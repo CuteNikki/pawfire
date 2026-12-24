@@ -10,10 +10,12 @@ export interface Beat {
   turn?: number;
   tilt?: number;
   nod?: number;
+  /** Scratches its cheek, if it has a paw free. */
+  scratch?: boolean;
 }
 
 /** What a cat is up to, as far as its face goes. */
-export type Mood = PickedEmote | 'idle' | 'walk' | 'hurt';
+export type Mood = PickedEmote | 'idle' | 'walk' | 'hurt' | 'guest';
 
 interface Faces {
   /** Seconds of just looking around calmly between two acts. Without it they follow each other. */
@@ -22,7 +24,12 @@ interface Faces {
   acts: readonly (readonly Beat[])[];
 }
 
-const beat = (eyes: EyesShape, mouth: MouthShape, seconds: number, head: Pick<Beat, 'turn' | 'tilt' | 'nod'> = {}) => ({
+const beat = (
+  eyes: EyesShape,
+  mouth: MouthShape,
+  seconds: number,
+  head: Pick<Beat, 'turn' | 'tilt' | 'nod' | 'scratch'> = {},
+) => ({
   eyes,
   mouth,
   seconds,
@@ -54,6 +61,26 @@ const FACES: Record<Mood, Faces> = {
       [beat('open', 'grin', 1.4, { tilt: 0.1 })],
       [beat('winkLeft', 'smile', 0.8, { tilt: 0.1 })],
       [beat('open', 'pout', 1.5, { tilt: -0.12 })],
+    ],
+  },
+  // A butterfly on its head
+  guest: {
+    pause: [1.5, 4],
+    acts: [
+      [beat('up', 'oh', 1.7, { nod: -0.24 }), beat('happy', 'grin', 1.8, { nod: -0.08, tilt: 0.1 })],
+      // Trying to see it from one side, and then from the other
+      [
+        beat('up', 'smile', 1.3, { nod: -0.18, tilt: 0.24 }),
+        beat('up', 'smile', 1.3, { nod: -0.18, tilt: -0.24 }),
+        beat('cozy', 'smile', 1.5),
+      ],
+      // It tickles
+      [
+        beat('up', 'pout', 1, { nod: -0.14 }),
+        beat('squeezed', 'smile', 1.9, { tilt: 0.22, nod: 0.02, scratch: true }),
+        beat('open', 'blep', 1.3),
+      ],
+      [beat('up', 'grin', 1.5, { nod: -0.2, turn: 0.16 }), beat('stars', 'grin', 1.5, { nod: -0.1 })],
     ],
   },
   walk: {

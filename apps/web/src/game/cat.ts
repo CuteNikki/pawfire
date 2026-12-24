@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { EMOTE_SECONDS, isLasting, isLying, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
-import { Change, flail, mirrored, perform, POSES, REST, Takes, type Action, type Joints } from './cat-poses';
+import { Change, flail, mirrored, perform, POSES, REST, scratch, Takes, type Action, type Joints } from './cat-poses';
 import { BELL, catShapes, JOINTS, onHead, SOLES, TAIL } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
@@ -28,7 +28,7 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const LEVEL = new THREE.Quaternion();
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
-const BLINKING = new Set(['open', 'wide', 'left', 'right']);
+const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 3;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
@@ -60,6 +60,8 @@ function lowestSpot(name: (typeof BONES)[number], { elements }: THREE.Matrix4) {
 
 export class Cat {
   readonly root = new THREE.Group();
+  /** Whether a butterfly sits on its head. */
+  hasGuest = false;
   private bones = Object.fromEntries(BONES.map((name) => [name, new THREE.Bone()])) as Record<
     (typeof BONES)[number],
     THREE.Bone
@@ -161,10 +163,17 @@ export class Cat {
     return this.emote;
   }
 
-  /** The highest spot on its head, whichever way it's turned: between the ears while standing, a cheek on its side. */
+  /**
+   * The highest spot on its head, whichever way it's turned: between the ears while standing, a cheek on its side.
+   * Looking around doesn't change which spot that is, so what sits there moves along.
+   */
   headTop() {
-    const { head } = this.bones;
-    const up = UP.clone().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const { joints } = this;
+    const { chest, head } = this.bones;
+    const calm = chest
+      .getWorldQuaternion(new THREE.Quaternion())
+      .multiply(this.planted.setFromEuler(this.angles.set(joints.nod, 0, joints.tilt)));
+    const up = UP.clone().applyQuaternion(calm.invert());
     return head.localToWorld(onHead(up));
   }
 
@@ -198,7 +207,10 @@ export class Cat {
     if (length && this.emoteTime > length) this.emote = null;
 
     const emote = isLying(this.emote) ? 'lie' : this.emote;
-    const mood = this.hurt < HURT_SECONDS ? 'hurt' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
+    const still = state.grounded && state.speed <= 0.1;
+    const calm = !this.emote || this.emote === 'sit' || isLying(this.emote);
+    const usual = this.hasGuest && still && calm ? 'guest' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
+    const mood = this.hurt < HURT_SECONDS ? 'hurt' : usual;
     this.beat = this.expressions.update(mood, seconds);
     const target = this.pose(state, seconds);
     // Changes are smooth by themselves
@@ -238,6 +250,7 @@ export class Cat {
     if (this.emote) perform(POSES[this.emote][style], pose, this.emoteTime);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
     const seen = side > 0 || walking ? pose : mirrored(pose);
+    if (this.beat.scratch && !isLying(this.emote)) scratch(seen, time);
     const way = `${action} ${style} ${side}`;
     if (way !== this.doing.way) {
       this.change = new Change({ ...this.joints }, this.doing.action, action);

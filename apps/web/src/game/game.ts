@@ -253,6 +253,8 @@ export class Game {
     const visitors = this.whoIsThere(seconds);
     this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
     this.creatures.update(seconds, visitors);
+    this.me.cat.hasGuest = this.guestOn('');
+    for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.portraits.takeNext(this.renderer);
@@ -272,6 +274,11 @@ export class Game {
       this.visitors.set(id, seen);
     }
     return [...this.visitors.values()];
+  }
+
+  private guestOn(id: string) {
+    const visitor = this.visitors.get(id);
+    return visitor !== undefined && this.creatures.sitsOn(visitor);
   }
 
   private walk(seconds: number) {

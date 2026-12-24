@@ -190,6 +190,7 @@ export class Creatures {
   private time = 0;
   /** The butterfly that is on, or on its way to, someone's head. */
   private guest: { animal: number; visitor: number; left: number } | null = null;
+  private visitors: readonly Visitor[] = [];
   private nextGuest = between(random, ...GUESTS.between) / 2;
 
   constructor(private flowers: readonly Spot[]) {
@@ -385,6 +386,7 @@ export class Creatures {
   update(seconds: number, visitors: readonly Visitor[]) {
     if (!this.root.visible) return;
     this.time += seconds;
+    this.visitors = visitors;
     this.inviteGuest(seconds, visitors);
     this.butterflies.update((animal, i) => this.moveButterfly(animal, i, seconds, visitors));
     this.bees.update((animal) => this.moveBee(animal, seconds));
@@ -433,6 +435,17 @@ export class Creatures {
       if (distanceTo(animal, someone) < distanceTo(all[nearest] ?? animal, someone)) nearest = i;
     });
     this.guest = { animal: nearest, visitor, left: between(Math.random, ...GUESTS.stay) };
+  }
+
+  /** Whether a butterfly sits on this visitor's head right now. */
+  sitsOn(visitor: Visitor) {
+    const { guest } = this;
+    return (
+      this.root.visible &&
+      guest !== null &&
+      this.visitors[guest.visitor] === visitor &&
+      !!this.butterflies.animals[guest.animal]?.resting
+    );
   }
 
   private moveButterfly(animal: Animal, index: number, seconds: number, visitors: readonly Visitor[]) {

@@ -28,6 +28,14 @@ describe('expressions', () => {
     expect(closed).toBeLessThan(0.35);
   });
 
+  test('a cat with a butterfly on its head looks up at once', () => {
+    for (let i = 0; i < 20; i++) {
+      const expressions = new Expressions();
+      expressions.start('idle');
+      expect(expressions.update('guest', STEP).eyes).toBe('up');
+    }
+  });
+
   test('a dancing cat keeps changing its face', () => {
     expect(watch('dance').kinds).toBeGreaterThan(7);
   });

@@ -565,6 +565,14 @@ export const POSES: Record<Action, readonly Take[]> = {
   ],
 };
 
+/** One paw at its cheek, which leans into it. Changes the pose. */
+export function scratch(pose: Joints, time: number) {
+  const rub = sin(time * 24);
+  pose.rightArm = 2.5 + rub * 0.16;
+  pose.rightArmSwing = 1.15 + rub * 0.2;
+  pose.chestSway += 0.05;
+}
+
 /** A burning tail comes before anything else: paws flapping, and hopping from one foot to the other. */
 export function flail(pose: Joints, time: number, standing: boolean) {
   const flap = sin(time * 26);

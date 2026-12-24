@@ -17,6 +17,7 @@ export type EyesShape =
   | 'wide'
   | 'left'
   | 'right'
+  | 'up'
   | 'sleepy'
   | 'closed'
   | 'cozy'
@@ -157,6 +158,12 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
           break;
         case 'right':
           openEye(x - GLANCE, 1);
+          break;
+        case 'up':
+          context.save();
+          context.translate(0, GLANCE);
+          openEye(x, 1);
+          context.restore();
           break;
         case 'sleepy':
           sleepyEye(x, side);
