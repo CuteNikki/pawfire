@@ -15,6 +15,7 @@ import {
   lightningAt,
   RACK,
   SEEDS,
+  seasonOn,
   SEND_RATE,
   shoreNear,
   SINK_DEPTH,
@@ -29,6 +30,7 @@ import {
   weatherAt,
   type Body,
   type CampTime,
+  type CampSeason,
   type CampWeather,
   type ClientEvent,
   type Dance,
@@ -216,6 +218,7 @@ export class Game {
   private precipitation = new Precipitation();
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
+  private campSeason: CampSeason = { season: seasonOn(new Date()), moves: true };
   private showing = false;
   /** What others did, for when they're seen to be there. */
   private soon: { at: number; run: () => void }[] = [];
@@ -387,9 +390,16 @@ export class Game {
 
   /** What the weather is like at the camp, and whether it changes by itself. */
   get weather() {
-    const { campWeather } = this;
+    const { campWeather, campSeason } = this;
     const time = this.clock.time(performance.now());
-    return campWeather && { kind: weatherAt(campWeather, time), changes: campWeather.picked === null };
+    return (
+      campWeather && { kind: weatherAt(campWeather, campSeason.season, time), changes: campWeather.picked === null }
+    );
+  }
+
+  /** Which season it is at the camp, and whether it follows the calendar. */
+  get season() {
+    return this.campSeason;
   }
 
   /** Whether tonight is one of the rare nights with an aurora. */
@@ -588,6 +598,7 @@ export class Game {
           if (player.id === event.you) {
             this.myName = player.name;
             this.moveTo(player.pose);
+        this.campSeason = event.campSeason;
           } else this.addOther(new RemoteAvatar(player), player.id);
         }
         if (this.playing) this.goOn();
@@ -634,6 +645,9 @@ export class Game {
         if (other) other.lamp.on = event.on;
         break;
       }
+      case 'season':
+        this.campSeason = event.campSeason;
+        break;
       case 'fishing':
         this.forAngler(event.id, now, (angler) => {
           if (event.at) angler.cast(event.at);

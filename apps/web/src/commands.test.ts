@@ -40,7 +40,7 @@ test('never takes a command that went wrong for a message', () => {
 });
 
 test('suggests commands, and then names', () => {
-  expect(names('/')).toEqual(['/whisper', '/time', '/weather', '/help']);
+  expect(names('/')).toEqual(['/whisper', '/time', '/weather', '/season', '/help']);
   expect(names('/w')).toEqual(['/whisper', '/weather']);
   expect(names('/he')).toEqual(['/help']);
   expect(names('/w ')).toEqual(['Mo', 'Mochi', 'Mochi the Cat']);
@@ -68,12 +68,15 @@ test('reads times as words and as on a clock', () => {
   expect(names('/time night please')).toEqual([]);
 });
 
-test('reads the weather', () => {
-  expect(read('/weather')).toEqual({ name: 'weather', sky: null });
-  expect(read('/weather Snow')).toEqual({ name: 'weather', sky: 'snow' });
-  expect(read('/weather auto')).toEqual({ name: 'weather', sky: 'auto' });
+test('reads the weather and the season', () => {
+  expect(read('/weather')).toEqual({ name: 'weather', change: null });
+  expect(read('/weather Snow')).toEqual({ name: 'weather', change: 'snow' });
+  expect(read('/weather stop')).toEqual({ name: 'weather', change: 'stop' });
+  expect(read('/season Fall')).toEqual({ name: 'season', change: 'fall' });
+  expect(read('/season rain')).toEqual({ error: expect.any(String) });
+  expect(names('/season s')).toEqual(['spring', 'summer', 'stop']);
   expect(read('/weather hail')).toEqual({ error: expect.any(String) });
-  expect(names('/weather s')).toEqual(['storm', 'snow']);
+  expect(names('/weather s')).toEqual(['storm', 'snow', 'stop']);
 });
 
 test('suggests names after an @, but not in the middle of a word', () => {

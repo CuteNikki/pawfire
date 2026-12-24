@@ -1,5 +1,6 @@
 import type { Catch } from './fish';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
+import { isSeason, type CampSeason, type Season } from './season';
 import type { CampTime, TimeChange } from './time';
 import { isWeather, type CampWeather, type Weather } from './weather';
 import type { Point } from './world';
@@ -15,6 +16,10 @@ export const SEEDS = 2 ** 32;
 export const TOUCH_REACH = 1.6;
 /** Close code for a camp that has no room left. */
 export const CLOSE_FULL = 4001;
+
+/** Whether something that changes by itself stays what it is, or goes on. */
+export type Pace = 'stop' | 'go';
+const isPace = (value: unknown): value is Pace => value === 'stop' || value === 'go';
 
 /** Where a player is, and what their legs are doing. */
 export interface Pose {
@@ -71,8 +76,9 @@ export type ClientEvent =
   | { type: 'light'; on: boolean }
   /** Changes what time it is for the whole camp. */
   | ({ type: 'time' } & TimeChange)
-  /** Picks the weather for the whole camp, or lets it change by itself again with null. */
-  | { type: 'weather'; weather: Weather | null }
+  /** Picks the weather or the season for the whole camp, which stays until someone lets it go on. */
+  | { type: 'weather'; change: Weather | Pace }
+  | { type: 'season'; change: Season | Pace }
   /** Casts a line. Walking off or doing something else ends it. */
   | { type: 'cast'; at: Point }
   /** Pulls the line in, hopefully with something on it. */
@@ -84,7 +90,15 @@ export type ClientEvent =
 
 export type ServerEvent =
   /** `time` is the server's clock in ms, here and below. */
-  | { type: 'welcome'; time: number; you: string; players: Player[]; campTime: CampTime; campWeather: CampWeather }
+  | {
+      type: 'welcome';
+      time: number;
+      you: string;
+      players: Player[];
+      campTime: CampTime;
+      campWeather: CampWeather;
+      campSeason: CampSeason;
+    }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
   /** Everyone who moved since the last one. */
@@ -99,7 +113,9 @@ export type ServerEvent =
   | { type: 'light'; id: string; on: boolean }
   /** Someone changed what time it is. `set` if that was to another time, rather than only stopping it or going on. */
   | { type: 'time'; id: string; campTime: CampTime; set: boolean; aurora: boolean }
-  | { type: 'weather'; id: string; campWeather: CampWeather }
+  | { type: 'weather'; id: string; campWeather: CampWeather; change: Weather | Pace }
+  /** Without an `id`, a new season began by itself. */
+  | { type: 'season'; id: string | null; campSeason: CampSeason; change: Season | Pace }
   /** Someone else casts a line, or null if a line is gone. One's own only comes back if it wasn't allowed. */
   | { type: 'fishing'; id: string; at: Point | null }
   /** Something pulls on someone's line, for `BITE_TIME`. */
@@ -186,8 +202,12 @@ export function parseClientEvent(message: string): ClientEvent | null {
       return { type: 'time', hour: hour as number | undefined, moves, aurora };
     }
     case 'weather': {
-      const { weather } = event;
-      return weather === null || isWeather(weather) ? { type: 'weather', weather } : null;
+      const { change } = event;
+      return isPace(change) || isWeather(change) ? { type: 'weather', change } : null;
+    }
+    case 'season': {
+      const { change } = event;
+      return isPace(change) || isSeason(change) ? { type: 'season', change } : null;
     }
     case 'cast':
     case 'release': {

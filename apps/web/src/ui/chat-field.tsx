@@ -2,8 +2,8 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { cleanText, clockTime, MAX_CHAT_LENGTH, type TimeChange, type Weather } from '@campfire/shared';
-import { COMMANDS, readCommand, suggest, TIMES, usageOf, weatherOf, type Sky, type Suggestion } from '@/commands';
+import { cleanText, clockTime, MAX_CHAT_LENGTH, type Season, type TimeChange, type Weather } from '@campfire/shared';
+import { COMMANDS, readCommand, suggest, TIMES, usageOf, type ChangeOf, type Suggestion } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isForInterface } from '@/game/controls';
@@ -26,6 +26,14 @@ const NOW: Record<Weather, string> = {
   fog: "It's foggy",
   snow: "It's snowing",
 };
+const SEASON_NOW: Record<Season, string> = {
+  spring: "It's spring",
+  summer: "It's summer",
+  fall: "It's fall",
+  winter: "It's winter",
+  christmas: "It's Christmas time",
+};
+const STAYS = ', and stays that way';
 
 /** For a label elsewhere to open it. */
 export const CHAT_INPUT = 'chat-input';
@@ -94,19 +102,31 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     const { time } = session;
-    if (time) addLine(null, `It's ${clockTime(time.hour)}${time.moves ? '' : ', and stays that way'}`);
+    if (time) addLine(null, `It's ${clockTime(time.hour)}${time.moves ? '' : STAYS}`);
   };
 
   /** The same for the weather. */
-  const setWeather = (sky: Sky | null) => {
+  const setWeather = (change: ChangeOf<'weather'> | null) => {
     write('');
-    if (sky) {
-      session.changeWeather(weatherOf(sky));
+    if (change) {
+      session.changeWeather(change);
       input.current?.blur();
       return;
     }
     const { weather } = session;
-    if (weather) addLine(null, `${NOW[weather.kind]}${weather.changes ? '' : ', and stays that way'}`);
+    if (weather) addLine(null, `${NOW[weather.kind]}${weather.changes ? '' : STAYS}`);
+  };
+
+  /** And for the season. */
+  const setSeason = (change: ChangeOf<'season'> | null) => {
+    write('');
+    if (change) {
+      session.changeSeason(change);
+      input.current?.blur();
+      return;
+    }
+    const { season, moves } = session.season;
+    addLine(null, `${SEASON_NOW[season]}${moves ? '' : STAYS}`);
   };
 
   /** Sends what was typed, or keeps it there if something is wrong with it. */
@@ -126,7 +146,11 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     if (asked?.name === 'weather') {
-      setWeather(asked.sky);
+      setWeather(asked.change);
+      return;
+    }
+    if (asked?.name === 'season') {
+      setSeason(asked.change);
       return;
     }
     const to = asked?.to ?? whisperTo;
@@ -155,6 +179,8 @@ export function ChatField({ session }: { session: Session }) {
       setTime(TIMES[picked.word].change);
     } else if (picked.kind === 'weather') {
       setWeather(picked.word);
+    } else if (picked.kind === 'season') {
+      setSeason(picked.word);
     } else if (picked.command.name === 'help') {
       showHelp();
       write('');
@@ -229,8 +255,8 @@ export function ChatField({ session }: { session: Session }) {
           else if (key === 'Escape') setClosedFor(text);
           // A name that's already there is ready to be sent
           else if (key === 'Enter' && suggestion.kind === 'mention' && suggestion.whole) return;
-          // On its own, it asks what time it is
-          else if (key === 'Enter' && /^\/time\s*$/i.test(text)) return;
+          // On its own, it only asks
+          else if (key === 'Enter' && /^\/(time|weather|season)\s*$/i.test(text)) return;
           else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
           else return;
           event.preventDefault();

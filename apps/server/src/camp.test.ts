@@ -238,10 +238,40 @@ test('the weather changes for everyone', () => {
   const { camp, join } = setup();
   const anna = join('anna');
   expect(anna[0]).toMatchObject({ campWeather: { picked: null } });
-  camp.handle('anna', { type: 'weather', weather: 'snow' });
+  camp.handle('anna', { type: 'weather', change: 'snow' });
   const campWeather = { picked: 'snow' as const, seed: expect.any(Number) };
-  expect(anna.at(-1)).toEqual({ type: 'weather', id: 'anna', campWeather });
+  expect(anna.at(-1)).toEqual({ type: 'weather', id: 'anna', campWeather, change: 'snow' });
   expect(join('ben')[0]).toMatchObject({ campWeather });
+  camp.handle('anna', { type: 'weather', change: 'go' });
+  expect(anna.at(-1)).toMatchObject({ campWeather: { picked: null } });
+  // It stays what it is right now, which is clear when a camp opens
+  camp.handle('anna', { type: 'weather', change: 'stop' });
+  expect(anna.at(-1)).toMatchObject({ campWeather: { picked: 'clear' }, change: 'stop' });
+});
+
+test('the season follows the calendar until someone stops it', () => {
+  let today = new Date(2026, 7, 31);
+  const camp = new Camp(
+    () => 0,
+    Math.random,
+    () => today,
+  );
+  const events: ServerEvent[] = [];
+  camp.join('anna', { type: 'join', name: 'anna', look: randomLook() }, (event) => events.push(event));
+  expect(events[0]).toMatchObject({ campSeason: { season: 'summer', moves: true } });
+  camp.turnSeason();
+  expect(events.length).toBe(1);
+  today = new Date(2026, 8, 1);
+  camp.turnSeason();
+  expect(events.at(-1)).toMatchObject({ type: 'season', id: null, campSeason: { season: 'fall' } });
+  camp.handle('anna', { type: 'season', change: 'stop' });
+  today = new Date(2026, 11, 24);
+  camp.turnSeason();
+  expect(events.at(-1)).toMatchObject({ campSeason: { season: 'fall', moves: false }, change: 'stop' });
+  camp.handle('anna', { type: 'season', change: 'spring' });
+  expect(events.at(-1)).toMatchObject({ campSeason: { season: 'spring', moves: false } });
+  camp.handle('anna', { type: 'season', change: 'go' });
+  expect(events.at(-1)).toMatchObject({ campSeason: { season: 'christmas', moves: true } });
 });
 
 test('a new look shows to everyone, also to those who join later', () => {

@@ -1,8 +1,8 @@
-import { SKIES, TIMES, type Suggestion } from '@/commands';
+import { aboutWord, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
 /** How many there are at most. More are found by typing on. */
-export const MOST_SUGGESTIONS = 7;
+export const MOST_SUGGESTIONS = 8;
 
 export const optionId = (list: string, index: number) => `${list}-${index}`;
 
@@ -62,7 +62,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
             {'word' in suggestion && (
               <>
                 <span className='font-bold'>{suggestion.word}</span>
-                <About>{suggestion.kind === 'time' ? TIMES[suggestion.word].about : SKIES[suggestion.word]}</About>
+                <About>{aboutWord(suggestion)}</About>
               </>
             )}
             {someone && (

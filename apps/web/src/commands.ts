@@ -1,4 +1,4 @@
-import { isWeather, type TimeChange, type Weather } from '@campfire/shared';
+import { type Pace, type Season, type TimeChange, type Weather } from '@campfire/shared';
 
 import { nameAtStart } from './mentions';
 
@@ -11,7 +11,8 @@ export interface Someone {
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
   { name: 'time', short: null, needs: 'night, 18:30, stop, go', about: 'What time it is, or changes it' },
-  { name: 'weather', short: null, needs: 'rain, snow, clear, auto', about: 'What the weather is, or changes it' },
+  { name: 'weather', short: null, needs: 'rain, snow, stop, go', about: 'What the weather is, or changes it' },
+  { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -29,7 +30,7 @@ export const TIMES = {
 export type TimeWord = keyof typeof TIMES;
 const isTimeWord = (word: string): word is TimeWord => Object.hasOwn(TIMES, word);
 
-/** What the weather can be, and `auto` for it to change by itself. */
+/** What the weather can be, and whether it changes by itself. */
 export const SKIES = {
   clear: 'Sun, or stars',
   cloudy: 'Mostly clouds',
@@ -37,10 +38,34 @@ export const SKIES = {
   storm: 'Rain and lightning',
   fog: "Can't see far",
   snow: 'It settles on everything',
-  auto: 'It comes and goes by itself',
-} as const satisfies Record<Weather | 'auto', string>;
-export type Sky = keyof typeof SKIES;
-export const weatherOf = (sky: Sky) => (sky === 'auto' ? null : sky);
+  stop: 'It stays what it is',
+  go: 'It comes and goes by itself',
+} as const satisfies Record<Weather | Pace, string>;
+
+/** The same for the season. */
+export const YEAR = {
+  spring: 'Trees in blossom',
+  summer: 'Green all over',
+  fall: 'Orange trees, and fallen leaves',
+  winter: 'Snow everywhere',
+  christmas: 'Winter with lights and a tree',
+  stop: 'It stays what it is',
+  go: 'It follows the calendar',
+} as const satisfies Record<Season | Pace, string>;
+
+/** The commands that take one word out of a few. */
+const WORDS = { weather: SKIES, season: YEAR };
+export type Changed = keyof typeof WORDS;
+export type ChangeOf<Name extends Changed> = keyof (typeof WORDS)[Name];
+const isOneOf = <Word extends string>(words: Record<Word, string>, word: string): word is Word =>
+  Object.hasOwn(words, word);
+/** What a word does. */
+export const aboutWord = (picked: Extract<Suggestion, { word: string }>): string =>
+  picked.kind === 'time'
+    ? TIMES[picked.word].about
+    : picked.kind === 'weather'
+      ? SKIES[picked.word]
+      : YEAR[picked.word];
 
 /** A word for a time, or one as on a clock, such as 18 or 18:30. */
 function readTime(typed: string): TimeChange | null {
@@ -59,7 +84,8 @@ export type Asked =
   /** Without a change, it only asks what time it is. */
   | { name: 'time'; change: TimeChange | null }
   /** The same. */
-  | { name: 'weather'; sky: Sky | null }
+  | { name: 'weather'; change: ChangeOf<'weather'> | null }
+  | { name: 'season'; change: ChangeOf<'season'> | null }
   | { name: 'whisper'; to: Someone; text: string }
   | { error: string };
 
@@ -77,12 +103,12 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
       ? { name: 'time', change }
       : { error: `Try /time with one of these: ${Object.keys(TIMES).join(', ')}, or a time such as 18:30` };
   }
-  if (command.name === 'weather') {
+  if (command.name === 'weather' || command.name === 'season') {
     const typed = rest.trim().toLowerCase();
-    if (!typed) return { name: 'weather', sky: null };
-    return typed === 'auto' || isWeather(typed)
-      ? { name: 'weather', sky: typed }
-      : { error: `Try /weather with one of these: ${Object.keys(SKIES).join(', ')}` };
+    if (!typed) return { name: command.name, change: null };
+    if (command.name === 'weather' && isOneOf(SKIES, typed)) return { name: 'weather', change: typed };
+    if (command.name === 'season' && isOneOf(YEAR, typed)) return { name: 'season', change: typed };
+    return { error: `Try /${command.name} with one of these: ${Object.keys(WORDS[command.name]).join(', ')}` };
   }
   const words = rest.replace(/^@/, '');
   if (!words) return { error: `Write it like this: ${usageOf(command)}` };
@@ -95,7 +121,8 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
 export type Suggestion =
   | { kind: 'command'; command: Command }
   | { kind: 'time'; word: TimeWord }
-  | { kind: 'weather'; word: Sky }
+  | { kind: 'weather'; word: ChangeOf<'weather'> }
+  | { kind: 'season'; word: ChangeOf<'season'> }
   /** Someone to whisper to. */
   | { kind: 'whisper'; someone: Someone }
   /** Someone's name in a message, in place of what was typed since `from`. */
@@ -110,15 +137,12 @@ export function suggest(typed: string, others: readonly Someone[]): Suggestion[]
       command,
     }));
   }
-  const time = /^\/time\s+(\p{L}*)$/iu.exec(typed)?.[1]?.toLowerCase();
-  if (time !== undefined) {
-    const words = Object.keys(TIMES) as TimeWord[];
-    return words.filter((word) => word.startsWith(time)).map((word) => ({ kind: 'time', word }));
-  }
-  const sky = /^\/weather\s+(\p{L}*)$/iu.exec(typed)?.[1]?.toLowerCase();
-  if (sky !== undefined) {
-    const words = Object.keys(SKIES) as Sky[];
-    return words.filter((word) => word.startsWith(sky)).map((word) => ({ kind: 'weather', word }));
+  const [, asked, begun = ''] = /^\/(time|weather|season)\s+(\p{L}*)$/iu.exec(typed.toLowerCase()) ?? [];
+  if (asked) {
+    const words = asked === 'time' ? TIMES : WORDS[asked as Changed];
+    return Object.keys(words)
+      .filter((word) => word.startsWith(begun))
+      .map((word) => ({ kind: asked, word }) as Suggestion);
   }
   const named = (part: string) => {
     const lower = part.toLowerCase();

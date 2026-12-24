@@ -12,6 +12,8 @@ import {
   type Eyes,
   type Hat,
   type Look,
+  type Pace,
+  type Season,
   type ServerEvent,
   type Species,
   type Weather,
@@ -199,14 +201,33 @@ export function setSettings(change: Partial<Settings>) {
   }
 }
 
-/** What someone did who picked the weather. */
-const CALLED: Record<Weather, string> = {
+/** What someone did who changed the weather, or the season. */
+const CALLED: Record<Weather | Pace, string> = {
   clear: 'cleared up the sky',
   cloudy: 'brought the clouds',
   rain: 'made it rain',
   storm: 'called a thunderstorm',
   fog: 'let the fog in',
   snow: 'made it snow',
+  stop: 'stopped the weather from changing',
+  go: 'let the weather change by itself',
+};
+const TURNED: Record<Season | Pace, string> = {
+  spring: 'turned it into spring',
+  summer: 'turned it into summer',
+  fall: 'turned it into fall',
+  winter: 'turned it into winter',
+  christmas: 'turned it into Christmas',
+  stop: 'stopped the seasons from changing',
+  go: 'let the seasons follow the calendar',
+};
+/** The same, when it came by itself. */
+const BEGAN: Record<Season, string> = {
+  spring: 'Spring is here',
+  summer: 'Summer is here',
+  fall: 'Fall is here',
+  winter: 'Winter is here',
+  christmas: 'Christmas time is here',
 };
 
 let lineKey = 0;
@@ -257,10 +278,12 @@ export function applyEvent(event: ServerEvent) {
       else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
       break;
     }
-    case 'weather': {
-      const who = players[event.id]?.name ?? 'Someone';
-      const { picked } = event.campWeather;
-      addLine(null, picked ? `${who} ${CALLED[picked]}` : `${who} let the weather change by itself`);
+    case 'weather':
+      addLine(null, `${players[event.id]?.name ?? 'Someone'} ${CALLED[event.change]}`);
+      break;
+    case 'season': {
+      const { id, change, campSeason } = event;
+      addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : BEGAN[campSeason.season]);
       break;
     }
     case 'chat':

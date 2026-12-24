@@ -1,0 +1,12 @@
+import { expect, test } from 'bun:test';
+
+import { natureOf, seasonOn } from './season';
+
+test('seasons follow the calendar, with Christmas in the middle of winter', () => {
+  const on = (month: number, day: number) => seasonOn(new Date(2026, month - 1, day, 12));
+  expect([on(1, 1), on(1, 6), on(1, 7), on(2, 28)]).toEqual(['christmas', 'christmas', 'winter', 'winter']);
+  expect([on(3, 1), on(5, 31), on(6, 1), on(8, 31)]).toEqual(['spring', 'spring', 'summer', 'summer']);
+  expect([on(9, 1), on(11, 30), on(12, 1), on(12, 31)]).toEqual(['fall', 'fall', 'christmas', 'christmas']);
+  expect(natureOf('christmas')).toBe('winter');
+  expect(natureOf('fall')).toBe('fall');
+});
