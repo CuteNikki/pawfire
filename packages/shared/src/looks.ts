@@ -174,9 +174,12 @@ export function parseLook(value: unknown): Look | null {
 /** Whether two cats look just the same. */
 export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
 
-/** The fur most of them have, until the player picks something else. A cat's can be anything. */
-export const SPECIES_COATS: Record<Species, Partial<Look>> = {
-  cat: {},
+/** What each animal has in colors of its own. Every part, or it would keep that of the animal the player was before. */
+type Fur = Pick<Look, 'coat' | 'pattern' | 'mark' | 'nose' | 'beans'>;
+
+/** The fur most of them have, until the player picks something else. */
+export const SPECIES_COATS: Record<Species, Fur> = {
+  cat: { coat: 'ginger', pattern: 'tabby', mark: 'cinnamon', nose: 'coral', beans: 'coral' },
   fox: { coat: 'ginger', pattern: 'mittens', mark: 'midnight', nose: 'ink', beans: 'mauve' },
   bunny: { coat: 'cream', pattern: 'plain', mark: 'cinnamon', nose: 'pink', beans: 'pink' },
   bear: { coat: 'cocoa', pattern: 'plain', mark: 'midnight', nose: 'ink', beans: 'mauve' },
