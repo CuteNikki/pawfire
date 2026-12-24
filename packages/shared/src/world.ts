@@ -131,15 +131,26 @@ export function woods(x: number, z: number) {
   return smoothstep(-0.35, 0.45, wave);
 }
 
+/** How far branches reach, in metres, for a tree that isn't scaled. */
+const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
+
 function scatter() {
   const random = createRandom(2412);
   const placed: Prop[] = [];
 
-  const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, spacing: number, lowest: number) => {
+  const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, lowest: number) => {
+    const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
     if (terrainHeight(x, z) < lowest) return false;
     if (Math.hypot(x, z) < CAMP_RADIUS + 1.5 || isOnPath(x, z, 1.8)) return false;
-    if (placed.some((prop) => Math.hypot(prop.x - x, prop.z - z) < spacing)) return false;
-    const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
+    // Branches may touch, but not grow through each other
+    const isTooClose = placed.some((prop) => {
+      const isRock = kind === 'rock' || prop.kind === 'rock';
+      const room = isRock
+        ? radius + prop.radius + 0.2
+        : (BRANCHES[kind] ?? 0) * size + (BRANCHES[prop.kind] ?? 0) * prop.scale;
+      return Math.hypot(prop.x - x, prop.z - z) < room;
+    });
+    if (isTooClose) return false;
     placed.push(place(kind, x, z, radius, random() * Math.PI * 2, size));
     return true;
   };
@@ -150,18 +161,18 @@ function scatter() {
   };
 
   // Oaks out in the open, pines close together with small ones at the edge of the woods
-  fill(16, (x, z) => woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 7, 1.2));
+  fill(16, (x, z) => woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 1.2));
   fill(135, (x, z) => {
     const depth = woods(x, z);
     if (random() > depth ** 2) return false;
-    return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 2.5, 1);
+    return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 1);
   });
   // Rocks lie together, a big one with smaller ones around it
   fill(13, (x, z) => {
-    if (!add('rock', x, z, between(random, 0.95, 1.4), 3, 0.1)) return false;
+    if (!add('rock', x, z, between(random, 0.95, 1.4), 0.1)) return false;
     for (let i = Math.floor(between(random, 0, 3)); i > 0; i--) {
       const turn = random() * Math.PI * 2;
-      add('rock', x + Math.cos(turn) * 1.7, z + Math.sin(turn) * 1.7, between(random, 0.45, 0.75), 1.3, 0.1);
+      add('rock', x + Math.cos(turn) * 2.1, z + Math.sin(turn) * 2.1, between(random, 0.45, 0.75), 0.1);
     }
     return true;
   });
