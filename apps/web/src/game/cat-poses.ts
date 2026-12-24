@@ -34,6 +34,8 @@ export const REST = {
   leftLeg: 0,
   rightLeg: 0,
   legSpread: 0,
+  /** 1 for legs that hang over an edge. */
+  dangle: 0,
   /** Every part of the tail further up than the one before, or to the left. */
   tailLift: 0,
   tailWag: 0,
@@ -918,6 +920,14 @@ export const POSES: Record<Action, readonly Take[]> = {
     },
   ],
 };
+
+/** Sitting on an edge, with its legs hanging down and swinging a little. Changes the pose. */
+export function dangle(pose: Joints, time: number) {
+  pose.dangle = 1;
+  pose.leftLeg += 0.6 + sin(time * 2.6) * 0.16;
+  pose.rightLeg += 0.6 + sin(time * 2.6 + PI) * 0.16;
+  pose.legSpread = 0.12;
+}
 
 /** One paw at its cheek, which leans into it. Changes the pose. */
 export function scratch(pose: Joints, time: number) {

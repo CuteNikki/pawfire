@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
+  DOCK,
   floorHeight,
   isInFire,
+  isOverDock,
   type Dance,
   type Emote,
   type Look,
@@ -14,6 +16,7 @@ import {
 import { splitMentions } from '@/mentions';
 
 import { Cat } from './cat';
+import { dangles } from './edge';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
@@ -26,6 +29,10 @@ const REACH = 0.4;
 function slopeAt({ x, y, z, yaw }: Pose) {
   // What there is to stand on is level, unlike the island itself
   if (y > floorHeight(x, z) + 0.05) return undefined;
+  if (isOverDock(x, z)) {
+    const toEdge = Math.min(x - DOCK.minX, DOCK.maxX - x, DOCK.maxZ - z);
+    return toEdge > REACH ? new THREE.Vector3(0, 1, 0) : undefined;
+  }
   const [ahead, side] = [
     new THREE.Vector2(Math.sin(yaw), Math.cos(yaw)),
     new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)),
@@ -109,7 +116,8 @@ export class Avatar {
     }
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
-    this.cat.update({ ...pose, ground: slopeAt(pose), time, view }, seconds);
+    const dangling = this.cat.currentEmote === 'sit' && dangles(pose, pose.yaw);
+    this.cat.update({ ...pose, ground: dangling ? undefined : slopeAt(pose), dangling, time, view }, seconds);
   }
 
   dispose() {

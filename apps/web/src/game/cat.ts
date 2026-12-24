@@ -16,6 +16,7 @@ import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
   Change,
   Choreography,
+  dangle,
   enjoy,
   flail,
   mirrored,
@@ -42,7 +43,9 @@ export interface CatState {
   speed: number;
   grounded: boolean;
   /** Which way is up from the ground, seen from the cat. Missing on top of things, which are level. */
-  ground?: THREE.Vector3;
+  ground?: THREE.Vector3 | undefined;
+  /** Whether it sits on an edge, with its legs over it. */
+  dangling?: boolean;
   /** The server's clock in ms, which dances go by. */
   time?: number;
   /** The way the camera looks from, in radians around y. */
@@ -388,7 +391,7 @@ export class Cat {
     this.updateFace(state, seconds);
   }
 
-  private pose({ speed, grounded, view = 0 }: CatState, seconds: number): Joints {
+  private pose({ speed, grounded, dangling = false, view = 0 }: CatState, seconds: number): Joints {
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = Math.sin(this.time * 2.2) * 0.012;
@@ -427,6 +430,7 @@ export class Cat {
       else if (!emote) POSES.idle[style]?.(pose, time, 0);
     }
     if (emote) perform(POSES[emote][style], pose, this.emoteTime);
+    if (emote === 'sit' && dangling) dangle(pose, time);
     if (emote === 'pat') {
       // Down to those who sit or lie
       const down = THREE.MathUtils.clamp(EASY_REACH - (this.reachFor.y - this.root.position.y), 0, 0.5);
@@ -539,11 +543,17 @@ export class Cat {
       .setPosition(head.position);
     const headLow = lowestSpot('head', calmHead.premultiply(trunk));
     let lowest = Math.min(headLow + joints.headSink, lowestSpot('hips', body), lowestSpot('chest', trunk));
-    for (const name of ['leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const) {
+    for (const name of ['leftArm', 'rightArm'] as const) {
       bones[name].updateMatrix();
-      const parent = name === 'leftArm' || name === 'rightArm' ? trunk : body;
-      lowest = Math.min(lowest, lowestSpot(name, matrix.multiplyMatrices(parent, bones[name].matrix)));
+      lowest = Math.min(lowest, lowestSpot(name, matrix.multiplyMatrices(trunk, bones[name].matrix)));
     }
+    let legs = lowest;
+    for (const name of ['leftLeg', 'rightLeg'] as const) {
+      bones[name].updateMatrix();
+      legs = Math.min(legs, lowestSpot(name, matrix.multiplyMatrices(body, bones[name].matrix)));
+    }
+    // Over an edge there's nothing below them
+    lowest = THREE.MathUtils.lerp(legs, lowest, joints.dangle);
     const lift = GAP - SINK * joints.rest - lowest;
     hips.position.y += lift > 0 ? lift : lift * joints.rest;
 

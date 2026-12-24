@@ -32,6 +32,7 @@ import type { Cat } from './cat';
 import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
 import { Creatures, type Visitor } from './creatures';
+import { seatNearby } from './edge';
 import { Island } from './island';
 import { Portraits } from './portraits';
 import { ServerClock, turn } from './remote-motion';
@@ -145,6 +146,8 @@ export class Game {
   /** On the way to someone, to touch them. `left` is how much longer it tries, in seconds. */
   private errand: { touch: Touch; to: string; left: number } | null = null;
   private before: Before | null = null;
+  /** The edge it's about to sit down on. `left` is how much longer it tries to get there, in seconds. */
+  private seat: { x: number; z: number; yaw: number; left: number } | null = null;
   /** Who pats the player. */
   private patting: Cat | null = null;
   /** Which way it turns past those it pats, 1 or -1: towards the camera. */
@@ -239,6 +242,12 @@ export class Game {
     }
     const emote = picked === 'lie' ? lieDown(currentEmote) : picked;
     this.choose(emote);
+    const seat = emote === 'sit' && this.body.grounded ? seatNearby(this.body, this.yaw) : null;
+    if (seat) {
+      this.stopEmote();
+      this.seat = { ...seat, left: ERRAND_SECONDS };
+      return;
+    }
     this.act(emote, emote === 'dance' ? this.danceNow(Math.floor(Math.random() * SEEDS)) : null);
   }
 
@@ -271,6 +280,7 @@ export class Game {
     const before = touch === 'hug' ? this.remember() : null;
     if (isLasting(this.currentEmote)) this.stopEmote();
     this.before = before;
+    this.seat = null;
     this.errand = { touch, to: neighbor.id, left: ERRAND_SECONDS };
   }
 
@@ -360,7 +370,7 @@ export class Game {
   }
 
   private act(emote: Exclude<Emote, Touch>, dance: Dance | null, other: string | null = null) {
-    this.errand = null;
+    this.errand = this.seat = null;
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
     if (this.keyboard.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
@@ -439,7 +449,7 @@ export class Game {
   /** Back to the menu. */
   stop() {
     this.playing = false;
-    this.errand = this.before = null;
+    this.errand = this.before = this.seat = null;
     this.clearOthers();
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
@@ -624,7 +634,7 @@ export class Game {
       jump = false;
     }
     // Whoever takes over the wheel has changed their mind
-    if (steering || jump) this.errand = this.before = null;
+    if (steering || jump) this.errand = this.before = this.seat = null;
     if (this.patting) this.before = this.remember();
     const back = this.goBack(seconds);
     const { errand } = this;
@@ -642,6 +652,13 @@ export class Game {
         if (Math.hypot(placeX - this.body.x, placeZ - this.body.z) < ARRIVED) this.finishErrand();
         else ({ x, z } = this.towards(placeX, placeZ));
       }
+    } else if (this.seat) {
+      const { seat } = this;
+      seat.left -= seconds;
+      const far = Math.hypot(seat.x - this.body.x, seat.z - this.body.z) > ARRIVED;
+      if (far) ({ x, z } = this.towards(seat.x, seat.z));
+      this.heading = { yaw: seat.yaw, calm: true };
+      if (seat.left <= 0 || (!far && Math.abs(turn(this.yaw, seat.yaw)) < TAP.ahead)) this.act('sit', null);
     } else if (back) {
       ({ x, z } = this.towards(back.x, back.z));
       wayBack = Math.atan2(x, z);
@@ -683,7 +700,7 @@ export class Game {
   private moveTo(pose: Pose) {
     Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, ...STANDING, grounded: pose.grounded });
     this.yaw = pose.yaw;
-    this.heading = this.before = null;
+    this.heading = this.before = this.seat = null;
     this.speed = 0;
     this.lastSent = JSON.stringify(this.pose());
   }
