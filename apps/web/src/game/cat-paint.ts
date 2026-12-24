@@ -460,6 +460,7 @@ export class CatPaint {
     coat: { value: new THREE.Color() },
     light: { value: new THREE.Color() },
     paws: { value: new THREE.Color() },
+    beans: { value: new THREE.Color() },
     bands: { value: new THREE.Color() },
     spots: { value: new THREE.Color() },
     leftEar: { value: new THREE.Color() },
@@ -490,6 +491,7 @@ export class CatPaint {
     uniforms.coat.value.set(colors.coat);
     uniforms.light.value.set(colors.light);
     uniforms.paws.value.set(colors.paws);
+    uniforms.beans.value.set(NOSE_PAINTS[look.nose].color);
     uniforms.bands.value.set(colors.bands);
     uniforms.spots.value.set(colors.spots);
     uniforms.spotted.value = look.pattern === 'patches';
@@ -638,6 +640,7 @@ export class CatPaint {
         uniform vec3 coat;
         uniform vec3 light;
         uniform vec3 paws;
+        uniform vec3 beans;
         uniform vec3 bands;
         uniform vec3 spots;
         uniform bool spotted;
@@ -650,6 +653,16 @@ export class CatPaint {
         float melt(float a, float b, float k) {
           float near = max(k - abs(a - b), 0.0) / k;
           return min(a, b) - near * near * k * 0.25;
+        }
+        float oval(vec2 at, vec2 size) {
+          return (length(at / size) - 1.0) * min(size.x, size.y);
+        }
+        // How far a spot is from the soft parts under a paw: a pad, and three toes further up
+        float toPaw(vec2 at) {
+          at.x = abs(at.x);
+          float pad = melt(oval(at - vec2(0.0, -0.012), vec2(0.024, 0.02)), oval(at - vec2(0.015, -0.023), vec2(0.017, 0.014)), 0.012);
+          float toes = min(oval(at - vec2(0.0, 0.034), vec2(0.0125, 0.0155)), oval(at - vec2(0.033, 0.021), vec2(0.0115, 0.0145)));
+          return min(pad, toes);
         }`,
       )
       .replace(
@@ -659,11 +672,15 @@ export class CatPaint {
         float toPaws = 1.0;
         float toBands = 1.0;
         float toSpots = 1.0;
+        float toBeans = 1.0;
+        // Whether a spot is on the side of the paw that has them
+        bool under = false;
         ${zones}
         vec3 fur = mix(coat, bands, below(0.0, toBands));
         fur = mix(fur, paws, below(0.0, toPaws));
         if (spotted) fur = mix(fur, spots, below(0.0, toSpots));
-        diffuseColor.rgb = mix(fur, light, below(0.0, toLight));`,
+        fur = mix(fur, light, below(0.0, toLight));
+        diffuseColor.rgb = mix(fur, beans, under ? below(0.0, toBeans) : 0.0);`,
       )
       .replace('#include <opaque_fragment>', RIM);
   }
@@ -680,6 +697,8 @@ export class CatPaint {
       toLight = max(toLight, p.y - ${NECK_HEIGHT.toFixed(4)});
       // Feet and the tip of the tail
       toPaws = p.z < -0.3 ? 0.4 - p.y : p.y - 0.1;
+      under = p.y < 0.077;
+      toBeans = toPaw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
       // Three strokes across the back that end in a point, and rings around the tail
       float curve = p.y - abs(p.x) * 0.3;
       float back = min(min(abs(curve - 0.2), abs(curve - 0.28)), abs(curve - 0.36));
@@ -697,6 +716,10 @@ export class CatPaint {
       `float outward = p.x * spot.w;
       toPaws = p.y + ${(ARM_LENGTH * 0.72).toFixed(4)};
       toBands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+      // On the palm, which faces ahead and down, with the toes towards the tip
+      vec3 q = p - vec3(0.0, ${(-ARM_LENGTH).toFixed(4)}, 0.006);
+      under = dot(q, vec3(0.0, -0.45, 0.893)) > 0.0;
+      toBeans = toPaw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
       // One arm only
       toSpots = spot.w > 0.0 ? ball(p, vec3(0.03, -0.17, 0.0), vec3(0.1, 0.075, 0.1)) : 1.0;`,
     );
