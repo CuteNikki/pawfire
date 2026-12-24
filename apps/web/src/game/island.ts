@@ -300,9 +300,21 @@ function grassColor(x: number, z: number) {
   return new THREE.Color().lerpColors(grass, meadow, patches(x, z));
 }
 
+/**
+ * Shadows keep a distance from what they fall on, so that shapes don't scratch themselves with their own.
+ * The ground casts none, and without that distance they start right under whatever stands on it.
+ */
+function closeShadows() {
+  const distance = 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias';
+  const chunk = THREE.ShaderChunk.shadowmap_vertex;
+  if (!chunk.includes(distance)) throw new Error('This version of Three.js moves shadows in another way');
+  return chunk.replace(distance, 'vec3( 0.0 )');
+}
+
 /** The ground's kinds are told apart on the graphics card, so their edges stay sharp from up close. */
 function makeGround() {
-  const segments = 160;
+  // Small enough squares for it to stay within a centimetre of the height players walk at
+  const segments = 300;
   const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments).rotateX(-Math.PI / 2);
   const position = geometry.getAttribute('position');
   const trodden = new Float32Array(position.count);
@@ -326,7 +338,8 @@ function makeGround() {
         '#include <common>',
         '#include <common>\nattribute float trodden;\nvarying float edge;\nvarying vec3 spot;',
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nedge = trodden;\nspot = position;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nedge = trodden;\nspot = position;')
+      .replace('#include <shadowmap_vertex>', closeShadows());
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
