@@ -1,5 +1,5 @@
 import { ceilingAt, HIGHEST_TOP, pushOut, surfaceAt } from './surfaces';
-import { DOCK, floorHeight, isOverDock, PROPS, SEA_END, WADE_DEPTH } from './world';
+import { DOCK, floorHeight, isOverDock, PROPS, SEA_END, WADE_DEPTH, type Prop } from './world';
 
 export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 6.4;
@@ -72,8 +72,8 @@ function speedUp(body: Body, { x, z, run }: MoveInput, seconds: number) {
   body.vz += dz * part;
 }
 
-/** Moves a player by one frame, changing `body`. */
-export function step(body: Body, input: MoveInput, seconds: number) {
+/** Moves a player by one frame, changing `body`. `extras` is what stands there besides the usual. */
+export function step(body: Body, input: MoveInput, seconds: number, extras: readonly Prop[] = []) {
   const wasGrounded = body.grounded;
   speedUp(body, input, seconds);
   const before = surfaceAt(body.x, body.z, body.y, PROP_STEP);
@@ -82,7 +82,7 @@ export function step(body: Body, input: MoveInput, seconds: number) {
 
   // Walking into something stops there and then. Whoever slips off its edge gets out of it bit by bit.
   const most = Math.hypot(body.vx, body.vz) * seconds + SLIP_SPEED * seconds;
-  for (const prop of PROPS) {
+  for (const prop of [...PROPS, ...extras]) {
     const push = pushOut(prop, x, z, body.y, PLAYER_RADIUS, PROP_STEP);
     if (!push) continue;
     const part = Math.min(1, most / Math.hypot(push.x, push.z));

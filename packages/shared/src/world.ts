@@ -11,7 +11,8 @@ export interface Point {
   z: number;
 }
 
-export type PropKind = 'pine' | 'oak' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign' | 'rack';
+export type PropKind =
+  'pine' | 'oak' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign' | 'rack' | 'snowman' | 'christmasTree' | 'cane';
 
 export interface Prop extends Point {
   kind: PropKind;

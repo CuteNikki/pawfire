@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+
+import { changeShader } from './scatter';
+
+export interface Bulb {
+  at: THREE.Vector3;
+  color: string;
+  /** Its radius, in metres. */
+  size: number;
+  /** How big its glow is, in metres. */
+  glow?: number;
+}
+
+const GLOW = 0.55;
+/** How much of their glow is left by day. */
+const BY_DAY = 0.14;
+
+/** Small bulbs that shine by themselves and twinkle a little, each in its own time, with a soft glow around them. */
+export class FairyLights {
+  readonly root = new THREE.Group();
+  private bulbs: THREE.InstancedMesh;
+  private glows: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private uniforms = { time: { value: 0 }, bright: { value: 1 }, pixels: { value: 1 } };
+
+  constructor(random: () => number, bulbs: readonly Bulb[]) {
+    const { time } = this.uniforms;
+    const beats = new Float32Array(bulbs.map(() => random() * 100));
+    const shape = new THREE.SphereGeometry(1, 10, 8);
+    shape.setAttribute('beat', new THREE.InstancedBufferAttribute(beats, 1));
+    const material = changeShader(new THREE.MeshBasicMaterial(), 'twinkle', (shader) => {
+      shader.uniforms.time = time;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float beat;\nuniform float time;')
+        .replace(
+          '#include <color_vertex>',
+          '#include <color_vertex>\nvColor.rgb *= 0.86 + 0.24 * sin(time * 1.7 + beat);',
+        );
+    });
+    this.bulbs = new THREE.InstancedMesh(shape, material, bulbs.length);
+    const matrix = new THREE.Matrix4();
+    bulbs.forEach(({ at, color, size }, i) => {
+      this.bulbs.setMatrixAt(i, matrix.makeScale(size, size * 1.25, size).setPosition(at));
+      this.bulbs.setColorAt(i, new THREE.Color(color));
+    });
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        bulbs.flatMap(({ at }) => [...at]),
+        3,
+      ),
+    );
+    geometry.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(
+        bulbs.flatMap(({ color }) => [...new THREE.Color(color)]),
+        3,
+      ),
+    );
+    geometry.setAttribute('beat', new THREE.BufferAttribute(beats, 1));
+    geometry.setAttribute(
+      'size',
+      new THREE.Float32BufferAttribute(
+        bulbs.map(({ glow = GLOW }) => glow),
+        1,
+      ),
+    );
+    this.glows = new THREE.Points(
+      geometry,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexColors: true,
+        uniforms: this.uniforms,
+        vertexShader: `
+          attribute float beat;
+          attribute float size;
+          uniform float time;
+          uniform float bright;
+          uniform float pixels;
+          varying vec3 glow;
+          void main() {
+            vec4 seen = modelViewMatrix * vec4(position, 1.0);
+            // In front of its bulb, which would hide half of it
+            seen.xyz *= 1.0 - 0.15 / max(0.5, -seen.z);
+            glow = color * bright * (0.8 + 0.3 * sin(time * 1.7 + beat));
+            gl_Position = projectionMatrix * seen;
+            gl_PointSize = pixels * size * projectionMatrix[1][1] / max(0.3, -seen.z);
+          }`,
+        fragmentShader: `
+          varying vec3 glow;
+          void main() {
+            float away = min(1.0, length(gl_PointCoord - 0.5) * 2.0);
+            gl_FragColor = vec4(glow * pow(1.0 - away, 2.4) * 0.5, 1.0);
+            #include <colorspace_fragment>
+          }`,
+      }),
+    );
+    this.root.add(this.bulbs, this.glows);
+  }
+
+  /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
+  update(seconds: number, dark: number, height: number) {
+    const { time, bright, pixels } = this.uniforms;
+    time.value += seconds;
+    bright.value = THREE.MathUtils.lerp(BY_DAY, 1, dark);
+    pixels.value = height / 2;
+  }
+
+  dispose() {
+    this.bulbs.dispose();
+    this.glows.material.dispose();
+  }
+}

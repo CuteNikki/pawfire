@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
+  extrasIn,
   FLOAT_DEPTH,
   floorHeight,
   hasAurora,
@@ -54,6 +55,7 @@ import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
 import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import { Creatures, type Visitor } from './creatures';
+import { Decorations } from './decorations';
 import { seatNearby } from './edge';
 import { SUN_ONLY } from './fire-light';
 import { PROUD, type Angler } from './fishing';
@@ -223,6 +225,7 @@ export class Game {
   private weatherNow = new WeatherNow();
   private seasonNow = new SeasonNow();
   private precipitation = new Precipitation();
+  private decorations = new Decorations();
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
   private showing = false;
@@ -274,6 +277,7 @@ export class Game {
       this.splashes.root,
       this.particles.root,
       this.precipitation.root,
+      this.decorations.root,
     );
 
     // The first to hear about a finger
@@ -739,6 +743,7 @@ export class Game {
     this.splashes.dispose();
     this.particles.dispose();
     this.precipitation.dispose();
+    this.decorations.dispose();
     this.island.dispose();
     this.lampLights.dispose();
     this.sky.dispose();
@@ -804,6 +809,7 @@ export class Game {
     this.sky.aurora = !this.isPosing && this.hasAurora;
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
+    this.decorations.update(this.campSeason.season, seconds, this.sky.dark, this.renderer.domElement.height);
     this.portraits.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
@@ -1170,7 +1176,12 @@ export class Game {
       z *= ahead;
     }
     const before = { x: this.body.x, z: this.body.z };
-    step(this.body, { x, z, run: this.controls.run, jump, floats: this.me.cat.hasFloatie }, seconds);
+    step(
+      this.body,
+      { x, z, run: this.controls.run, jump, floats: this.me.cat.hasFloatie },
+      seconds,
+      extrasIn(this.campSeason.season),
+    );
     if (this.body.y <= -WADE_DEPTH && isDeep(this.body.x, this.body.z)) {
       this.sinking = 0;
       this.body.grounded = false;
