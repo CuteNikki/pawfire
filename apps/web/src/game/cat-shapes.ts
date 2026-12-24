@@ -25,6 +25,8 @@ import {
 /** Where each joint sits while the cat is sculpted. */
 export const JOINTS = {
   hips: [0, 0.2, 0],
+  /** Where the waist bends. The head and the arms go along with it. */
+  chest: [0, 0.33, 0],
   head: [0, 0.795, 0.01],
   leftArm: [0.112, 0.425, 0],
   rightArm: [-0.112, 0.425, 0],
@@ -60,12 +62,15 @@ const tail = TAIL.slice(1).map((joint, i) =>
 /** How high up the round paws are cut off, for flat soles to stand on. */
 export const SOLES = 0.022;
 
+/** The chest's place among the joints, and between which heights the belly turns into it. */
+const CHEST = { joint: 6, from: 0.23, to: 0.43 };
+
 /** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
   [0, torso],
   [4, leg],
   [5, (x, y, z) => leg(-x, y, z)],
-  ...tail.map((field, i): [number, Field] => [6 + i, field]),
+  ...tail.map((field, i): [number, Field] => [7 + i, field]),
 ];
 
 function makeBody() {
@@ -80,6 +85,14 @@ function makeBody() {
   for (let i = 0; i < position.count; i++) {
     const spot: Vector = [position.getX(i), position.getY(i), position.getZ(i)];
     const pulls = SKIN.map(([joint, part]) => ({ joint, pull: Math.exp(-Math.max(0, part(...spot)) / 0.014) }))
+      .flatMap(({ joint, pull }) => {
+        if (joint > 0) return [{ joint, pull }];
+        const chest = THREE.MathUtils.smoothstep(spot[1], CHEST.from, CHEST.to);
+        return [
+          { joint, pull: pull * (1 - chest) },
+          { joint: CHEST.joint, pull: pull * chest },
+        ];
+      })
       .sort((a, b) => b.pull - a.pull)
       .slice(0, 4);
     const total = pulls.reduce((sum, { pull }) => sum + pull, 0);
@@ -241,6 +254,7 @@ function makeTouching() {
     skin.filter((_, i) => joints.getX(i) === index).map((spot) => spot.sub(new THREE.Vector3(...joint)));
   return {
     hips: outermost(skinOf(0, JOINTS.hips)),
+    chest: outermost(skinOf(CHEST.joint, JOINTS.chest)),
     leftLeg: outermost(skinOf(4, JOINTS.leftLeg)),
     rightLeg: outermost(skinOf(5, JOINTS.rightLeg)),
     head: outermost(spotsOf(catShapes.head)),
