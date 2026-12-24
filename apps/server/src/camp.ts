@@ -1,0 +1,115 @@
+import {
+  DistanceBudget,
+  EMOTE_SECONDS,
+  floorHeight,
+  isReachable,
+  MAX_PLAYERS,
+  SPAWN,
+  type ClientEvent,
+  type Player,
+  type Pose,
+  type ServerEvent,
+} from '@campfire/shared';
+
+import { RateLimit } from './rate-limit';
+
+interface Member {
+  player: Player;
+  send: (event: ServerEvent) => void;
+  distance: DistanceBudget;
+  chats: RateLimit;
+  emotes: RateLimit;
+  moved: boolean;
+}
+
+/** One island and the players on it. */
+export class Camp {
+  private members = new Map<string, Member>();
+
+  /** `now` is a clock in ms, which tests replace. */
+  constructor(private now: () => number = () => performance.now()) {}
+
+  get size() {
+    return this.members.size;
+  }
+
+  get isFull() {
+    return this.members.size >= MAX_PLAYERS;
+  }
+
+  join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send']) {
+    const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
+    const player: Player = { id, name: event.name, fur: event.fur, pose, emote: null };
+    const now = this.now();
+
+    this.broadcast({ type: 'joined', player });
+    this.members.set(id, {
+      player,
+      send,
+      distance: new DistanceBudget(now),
+      chats: new RateLimit(5, 5000, now),
+      emotes: new RateLimit(4, 3000, now),
+      moved: false,
+    });
+    send({ type: 'welcome', you: id, players: [...this.members.values()].map((member) => member.player) });
+  }
+
+  leave(id: string) {
+    if (this.members.delete(id)) this.broadcast({ type: 'left', id });
+  }
+
+  handle(id: string, event: Exclude<ClientEvent, { type: 'join' }>) {
+    const member = this.members.get(id);
+    if (!member) return;
+    const { player } = member;
+
+    switch (event.type) {
+      case 'move': {
+        const { pose } = event;
+        const distance = Math.hypot(pose.x - player.pose.x, pose.z - player.pose.z);
+        if (!isReachable(pose.x, pose.y, pose.z) || !member.distance.spend(distance, this.now())) {
+          member.send({ type: 'correct', pose: player.pose });
+          return;
+        }
+        player.pose = pose;
+        if (distance > 0) player.emote = null;
+        member.moved = true;
+        return;
+      }
+      case 'emote':
+        if (!member.emotes.take(this.now())) return;
+        player.emote = EMOTE_SECONDS[event.emote] === null ? event.emote : null;
+        this.broadcast({ type: 'emote', id, emote: event.emote }, id);
+        return;
+      case 'chat':
+        if (!member.chats.take(this.now())) return;
+        this.broadcast({ type: 'chat', id, name: player.name, text: event.text });
+    }
+  }
+
+  /** Tells everyone who moved since the last time. */
+  sendMoves() {
+    const moves: [string, Pose][] = [];
+    for (const [id, member] of this.members) {
+      if (!member.moved) continue;
+      member.moved = false;
+      moves.push([id, member.player.pose]);
+    }
+    if (moves.length) this.broadcast({ type: 'moves', time: Math.round(this.now()), moves });
+  }
+
+  private broadcast(event: ServerEvent, except?: string) {
+    for (const [id, member] of this.members) {
+      if (id !== except) member.send(event);
+    }
+  }
+
+  /** Spots around the spawn point, so players who join together don't stand inside each other. */
+  private spawnPose(): Pose {
+    const angle = this.members.size * 2.4;
+    const distance = this.members.size === 0 ? 0 : 1.6;
+    const x = SPAWN.x + Math.cos(angle) * distance;
+    const z = SPAWN.z + Math.sin(angle) * distance;
+    return { x, y: floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true };
+  }
+}

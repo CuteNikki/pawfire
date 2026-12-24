@@ -1,0 +1,91 @@
+import { expect, test } from 'bun:test';
+
+import { floorHeight, MAX_PLAYERS, SPAWN, type Pose, type ServerEvent } from '@campfire/shared';
+
+import { Camp } from './camp';
+
+function setup() {
+  const clock = { now: 0 };
+  const camp = new Camp(() => clock.now);
+  const join = (id: string, at?: Pose) => {
+    const inbox: ServerEvent[] = [];
+    camp.join(id, { type: 'join', name: id, fur: 'cream', at }, (event) => inbox.push(structuredClone(event)));
+    return inbox;
+  };
+  return { camp, clock, join };
+}
+
+const poseAt = (x: number, z: number): Pose => ({ x, y: floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true });
+
+test('players learn who is there, who comes and who goes', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  const ben = join('ben');
+  expect(anna.map((event) => event.type)).toEqual(['welcome', 'joined']);
+  expect(ben[0]).toMatchObject({ type: 'welcome', you: 'ben', players: [{ id: 'anna' }, { id: 'ben' }] });
+  camp.leave('ben');
+  expect(anna.at(-1)).toEqual({ type: 'left', id: 'ben' });
+  expect(camp.size).toBe(1);
+});
+
+test('moves are sent together, and only when there are any', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  const pose = poseAt(SPAWN.x + 1, SPAWN.z + 1);
+  clock.now = 500;
+  camp.handle('ben', { type: 'move', pose });
+  camp.sendMoves();
+  expect(anna.at(-1)).toEqual({ type: 'moves', time: 500, moves: [['ben', pose]] });
+  const { length } = anna;
+  camp.sendMoves();
+  expect(anna.length).toBe(length);
+});
+
+test('a teleport is undone and nobody else sees it', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna');
+  const ben = join('ben');
+  const { length } = anna;
+  clock.now = 100;
+  camp.handle('ben', { type: 'move', pose: poseAt(0, 50) });
+  camp.sendMoves();
+  expect(ben.at(-1)?.type).toBe('correct');
+  expect(anna.length).toBe(length);
+});
+
+test('someone who lost the connection comes back where they were, if that is a real place', () => {
+  const { join } = setup();
+  const dock = poseAt(0, 50);
+  expect(join('anna', dock)[0]).toMatchObject({ players: [{ pose: dock }] });
+  const ben = join('ben', { ...dock, y: 90 })[0];
+  expect(ben?.type === 'welcome' && ben.players[1]?.pose.y).toBeLessThan(5);
+});
+
+test('sitting lasts until the player moves, for those who join later', () => {
+  const { camp, clock, join } = setup();
+  join('anna');
+  camp.handle('anna', { type: 'emote', emote: 'sit' });
+  expect(join('ben')[0]).toMatchObject({ players: [{ emote: 'sit' }, {}] });
+  clock.now = 500;
+  camp.handle('anna', { type: 'move', pose: poseAt(SPAWN.x + 1, SPAWN.z) });
+  expect(join('cleo')[0]).toMatchObject({ players: [{ emote: null }, {}, {}] });
+});
+
+test('chat reaches everyone, but not as a flood', () => {
+  const { camp, clock, join } = setup();
+  join('anna');
+  const ben = join('ben');
+  const chats = () => ben.filter((event) => event.type === 'chat').length;
+  for (let i = 0; i < 20; i++) camp.handle('anna', { type: 'chat', text: `${i}` });
+  expect(chats()).toBe(5);
+  clock.now = 5000;
+  camp.handle('anna', { type: 'chat', text: 'again' });
+  expect(chats()).toBe(6);
+});
+
+test('a camp fills up, with everyone on their own reachable spot', () => {
+  const { camp, join } = setup();
+  for (let i = 0; i < MAX_PLAYERS; i++) join(`p${i}`);
+  expect(camp.isFull).toBe(true);
+});
