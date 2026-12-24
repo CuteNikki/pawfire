@@ -44,38 +44,47 @@ const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * 
 
 /**
  * Triangles in one color. The palest ones take on the color of the animal, the others are the same on all of them.
- * A `wing` turns around where it's attached, that many metres to the left, or to the right below 0.
+ * A wing turns around its `hinge`, that many metres to the left, or to the right below 0, and up.
  */
-function part(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, wing = 0) {
+function part(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, hinge = [0, 0]) {
   const plain = geometry.index ? geometry.toNonIndexed() : geometry;
   plain.deleteAttribute('uv');
   const { count } = plain.getAttribute('position');
-  plain.setAttribute('wing', new THREE.BufferAttribute(new Float32Array(count).fill(wing), 1));
+  plain.setAttribute('wing', new THREE.Float32BufferAttribute(Array(count).fill(hinge).flat(), 2));
   return painted(plain, color);
 }
 
-/** A flat wing on both sides, by the corners of the left one. */
-function wings(corners: readonly (readonly [x: number, z: number])[], color: THREE.ColorRepresentation, lift = 0) {
-  const root = Math.max(0.001, Math.min(...corners.map(([x]) => x)));
-  return [1, -1].map((side) => {
-    const position: number[] = [];
-    for (let i = 1; i < corners.length - 1; i++) {
-      for (const corner of [corners[0], corners[i], corners[i + 1]]) {
-        const [x, z] = corner ?? [0, 0];
-        position.push(x * side, lift, z);
+/** One color of a wing: the corners of the left one, and how far it lies on top of the others. */
+type Layer = readonly [
+  corners: readonly (readonly [x: number, z: number])[],
+  color: THREE.ColorRepresentation,
+  lift?: number,
+];
+
+/** A flat wing on both sides, `height` metres up. All its layers turn around the same hinge, so they stay together. */
+function wings(height: number, ...layers: Layer[]) {
+  const root = Math.max(0.001, Math.min(...layers.flatMap(([corners]) => corners.map(([x]) => x))));
+  return layers.flatMap(([corners, color, lift = 0]) =>
+    [1, -1].map((side) => {
+      const position: number[] = [];
+      for (let i = 1; i < corners.length - 1; i++) {
+        for (const corner of [corners[0], corners[i], corners[i + 1]]) {
+          const [x, z] = corner ?? [0, 0];
+          position.push(x * side, height + lift, z);
+        }
       }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute(
-      'normal',
-      new THREE.Float32BufferAttribute(
-        position.map((_, i) => (i % 3 === 1 ? 1 : 0)),
-        3,
-      ),
-    );
-    return part(geometry, color, side * root);
-  });
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+      geometry.setAttribute(
+        'normal',
+        new THREE.Float32BufferAttribute(
+          position.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+          3,
+        ),
+      );
+      return part(geometry, color, [side * root, height]);
+    }),
+  );
 }
 
 const ball = (x: number, y: number, z: number, [w, h, d]: readonly [number, number, number]) =>
@@ -97,15 +106,16 @@ class Flock {
     const material = toon({ vertexColors: true, side: THREE.DoubleSide });
     changeShader(material, 'animal', (shader) => {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float wing;\nattribute float angle;')
+        .replace('#include <common>', '#include <common>\nattribute vec2 wing;\nattribute float angle;')
         .replace(
           '#include <begin_vertex>',
           `vec3 transformed = position;
-          if (wing != 0.0) {
+          if (wing.x != 0.0) {
             // Folded away they take less room
-            float reach = (abs(position.x) - abs(wing)) * (angle < -1.0 ? 0.6 : 1.0);
-            transformed.x = wing + sign(wing) * cos(angle) * reach;
-            transformed.y += sin(angle) * reach;
+            float reach = (abs(position.x) - abs(wing.x)) * (angle < -1.0 ? 0.6 : 1.0);
+            float lift = position.y - wing.y;
+            transformed.x = wing.x + sign(wing.x) * (cos(angle) * reach - sin(angle) * lift);
+            transformed.y = wing.y + sin(angle) * reach + cos(angle) * lift;
           }`,
         )
         .replace(
@@ -227,12 +237,15 @@ export class Creatures {
     ] as const;
     this.butterflies = new Flock(
       [
-        ...wings(upper, '#5b4450'),
-        ...wings(lower, '#5b4450'),
-        ...wings(inner, '#ffffff', 0.003),
-        ...wings(innerLow, '#fff0e6', 0.003),
-        ...wings(inner, '#ffffff', -0.003),
-        ...wings(innerLow, '#fff0e6', -0.003),
+        ...wings(
+          0,
+          [upper, '#5b4450'],
+          [lower, '#5b4450'],
+          [inner, '#ffffff', 0.003],
+          [innerLow, '#fff0e6', 0.003],
+          [inner, '#ffffff', -0.003],
+          [innerLow, '#fff0e6', -0.003],
+        ),
         part(ball(0, 0, 0, [0.011, 0.011, 0.065]), '#4a3440'),
         part(ball(0, 0.003, 0.068, [0.015, 0.014, 0.015]), '#4a3440'),
       ],
@@ -245,7 +258,7 @@ export class Creatures {
         part(ball(0, 0, -0.014, [0.0425, 0.0405, 0.014]), '#4b3429'),
         part(ball(0, 0, -0.045, [0.026, 0.025, 0.014]), '#4b3429'),
         part(ball(0, 0.004, 0.047, [0.028, 0.027, 0.024]), '#4b3429'),
-        ...wings(
+        ...wings(0.034, [
           [
             [0.008, 0.012],
             [0.05, 0.035],
@@ -253,8 +266,7 @@ export class Creatures {
             [0.05, -0.022],
           ],
           '#f4fbff',
-          0.034,
-        ),
+        ]),
       ],
       Array.from({ length: 18 }, flower),
       ['#ffffff'],
@@ -287,7 +299,7 @@ export class Creatures {
         part(new THREE.CylinderGeometry(0.009, 0.005, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, -0.1), '#ffffff'),
         part(ball(0, 0.003, 0.02, [0.018, 0.018, 0.034]), '#e8f6ff'),
         part(ball(0, 0.004, 0.056, [0.02, 0.016, 0.014]), '#3f4a63'),
-        ...wings(
+        ...wings(0.012, [
           [
             [0.01, 0.03],
             [0.15, 0.052],
@@ -295,9 +307,8 @@ export class Creatures {
             [0.08, 0.012],
           ],
           '#cfe6f5',
-          0.012,
-        ),
-        ...wings(
+        ]),
+        ...wings(0.012, [
           [
             [0.01, 0.005],
             [0.14, -0.004],
@@ -305,8 +316,7 @@ export class Creatures {
             [0.07, -0.026],
           ],
           '#cfe6f5',
-          0.012,
-        ),
+        ]),
       ],
       Array.from({ length: 12 }, shore),
       ['#6fd3e8', '#7fa8ff', '#74dba0'],
@@ -330,7 +340,7 @@ export class Creatures {
         ...[-1, 1].map((side) =>
           part(new THREE.CylinderGeometry(0.005, 0.005, 0.06, 4).translate(side * 0.025, 0.028, 0), '#f0a04a'),
         ),
-        ...wings(
+        ...wings(0.14, [
           [
             [0.055, 0.05],
             [0.15, 0.055],
@@ -339,8 +349,7 @@ export class Creatures {
             [0.055, -0.07],
           ],
           '#dcdcea',
-          0.14,
-        ),
+        ]),
       ],
       Array.from({ length: 14 }, meadow),
       ['#8fbdf0', '#f3a58f', '#f6d27a', '#c7b2ea', '#b9a18c'],
@@ -352,25 +361,27 @@ export class Creatures {
         part(new THREE.ConeGeometry(0.03, 0.12, 5).rotateX(Math.PI / 2).translate(0, 0.04, 0.48), '#ffb13d'),
         part(new THREE.BoxGeometry(0.16, 0.03, 0.2).translate(0, 0.02, -0.38), '#f2f4f8'),
         ...wings(
-          [
-            [0.08, 0.14],
-            [0.5, 0.2],
-            [0.72, 0.12],
-            [0.5, -0.02],
-            [0.08, -0.14],
-          ],
-          '#e3e8f0',
           0.05,
-        ),
-        ...wings(
           [
-            [0.5, 0.2],
-            [0.98, 0.02],
-            [0.72, -0.02],
-            [0.5, -0.02],
+            [
+              [0.08, 0.14],
+              [0.5, 0.2],
+              [0.72, 0.12],
+              [0.5, -0.02],
+              [0.08, -0.14],
+            ],
+            '#e3e8f0',
           ],
-          '#5d6675',
-          0.052,
+          [
+            [
+              [0.5, 0.2],
+              [0.98, 0.02],
+              [0.72, -0.02],
+              [0.5, -0.02],
+            ],
+            '#5d6675',
+            0.002,
+          ],
         ),
       ],
       Array.from({ length: 7 }, () => ({ x: 0, y: between(random, 12, 19), z: 0 })),
