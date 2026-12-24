@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useCursor } from '@/mouse';
 import { useStore } from '@/store';
 
 import { ChatField } from './chat-field';
@@ -22,6 +23,7 @@ export function Chat({ onSend }: { onSend: (text: string, to?: string) => void }
   const [fadedAt, setFadedAt] = useState<number>();
   const whole = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  useCursor(open);
 
   // Open for as long as the focus is in here, as Tab goes from the text field to the lines above it
   useEffect(() => {

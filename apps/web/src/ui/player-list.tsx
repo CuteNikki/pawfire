@@ -5,6 +5,7 @@ import { MAX_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { isForInterface } from '@/game/controls';
+import { useCursor } from '@/mouse';
 import { useStore } from '@/store';
 
 /** Whether Tab is held. Whoever is going through the buttons with it keeps it for that. */
@@ -38,12 +39,14 @@ export function PlayerList() {
   const you = useStore((state) => state.you);
   const [clicked, setClicked] = useState(false);
   const held = useTabHeld();
+  const open = clicked || held;
+  useCursor(open);
 
   const everyone = Object.entries(players);
   const rows = [...everyone.filter(([id]) => id === you), ...everyone.filter(([id]) => id !== you)];
 
   return (
-    <Popover open={clicked || held} onOpenChange={setClicked}>
+    <Popover open={open} onOpenChange={setClicked}>
       <PopoverTrigger asChild>
         <Button
           variant='secondary'

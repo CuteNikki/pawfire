@@ -4,6 +4,7 @@ import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'reac
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
+import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
 
 import { LookEditor } from './look-editor';
@@ -100,6 +101,8 @@ function Character({
 
 /** The menu while playing. Escape opens it, and goes back from whatever is open in it. */
 export function Menu({ session, page, busy, onPageChange }: Props) {
+  useCursor(page !== null);
+
   useEffect(() => {
     if (busy || page) return;
     const listeners = new AbortController();

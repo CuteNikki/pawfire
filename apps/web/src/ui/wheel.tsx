@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { isForInterface } from '@/game/controls';
+import { mouse } from '@/mouse';
 import { pad } from '@/pad';
 import { useStore } from '@/store';
 
@@ -44,16 +45,19 @@ interface Props<Id extends string> {
   available?: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (id: Id) => void;
-  /** What is shown in the hole in the middle. */
+  /** What is shown in the hole in the middle, and what a click there does while there's no cursor. */
   children?: ReactNode;
+  onPickMiddle?: () => void;
 }
 
 /** Hold the key, point and let go. Or tap the key, or use a button that opens it, and click. */
 export function Wheel<Id extends string>(props: Props<Id>) {
-  const { label, slices, open, holdKey, available = true, onOpenChange, onPick, children } = props;
+  const { label, slices, open, holdKey, available = true, onOpenChange, onPick, onPickMiddle, children } = props;
   const [pointed, setPointed] = useState<Id | null>(null);
   const [middle, setMiddle] = useState(screenMiddle);
   const pointer = useRef(middle);
+  /** How far a mouse without a cursor went from the middle. */
+  const aim = useRef({ x: 0, y: 0 });
   const pressedAt = useRef<number | null>(null);
   const angle = (Math.PI * 2) / slices.length;
   const hasKeys = useStore((state) => state.device === 'keys');
@@ -72,17 +76,44 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     onOpenChange(false);
   };
 
+  // The mouse points at the slices instead of looking around
+  useEffect(() => {
+    if (!open) return;
+    mouse.pointing = true;
+    aim.current = { x: 0, y: 0 };
+    return () => {
+      mouse.pointing = false;
+    };
+  }, [open]);
+
   useEffect(() => {
     const listeners = new AbortController();
     const { signal } = listeners;
 
     window.addEventListener(
       'pointermove',
-      ({ clientX, clientY }) => {
+      ({ clientX, clientY, movementX, movementY }) => {
         pointer.current = { x: clientX, y: clientY };
         if (!open) return;
-        const [dx, dy] = [clientX - middle.x, clientY - middle.y];
+        let [dx, dy] = [clientX - middle.x, clientY - middle.y];
+        if (mouse.held) {
+          // Never further than the edge, so it's a small move back from there
+          [dx, dy] = [aim.current.x + movementX, aim.current.y + movementY];
+          const part = Math.min(1, OUTER / Math.hypot(dx, dy));
+          aim.current = { x: dx * part, y: dy * part };
+        }
         setPointed(Math.hypot(dx, dy) < INNER ? null : sliceAt(dx, dy));
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        // With a cursor, the buttons take care of it
+        if (!open || !mouse.held) return;
+        if (pointed) onPick(pointed);
+        else onPickMiddle?.();
+        close();
       },
       { signal },
     );
@@ -101,10 +132,10 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           return;
         }
         if (!available) return;
-        // In the middle for a controller, and else around the pointer, so every slice is the same small move away
+        // Around the cursor, or in the middle without one, so every slice is the same small move away
         const keepIn = (value: number, size: number) =>
           Math.min(Math.max(value, OUTER + 8), Math.max(OUTER + 8, size - OUTER - 8));
-        const { x, y } = event.isTrusted ? pointer.current : screenMiddle();
+        const { x, y } = event.isTrusted && !mouse.held ? pointer.current : screenMiddle();
         setMiddle({ x: keepIn(x, window.innerWidth), y: keepIn(y, window.innerHeight) });
         pressedAt.current = event.timeStamp;
         onOpenChange(true);

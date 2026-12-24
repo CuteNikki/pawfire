@@ -34,6 +34,7 @@ import {
   type ServerEvent,
   type Touch,
 } from '@campfire/shared';
+import { mouse } from '@/mouse';
 import { pad } from '@/pad';
 import { DEFAULT_SETTINGS, PLANTS, RESOLUTIONS, type Settings } from '@/settings';
 
@@ -525,6 +526,7 @@ export class Game {
         if (this.playing) this.goOn();
         else Object.assign(this.orbit, PLAY_CAMERA);
         this.playing = true;
+        mouse.start(this.renderer.domElement);
         // A press from before joining doesn't count
         this.controls.takeJump();
         this.orbit.spin = null;
@@ -601,6 +603,7 @@ export class Game {
   /** Back to the menu. */
   stop() {
     this.playing = false;
+    mouse.stop();
     this.posing = null;
     this.me.angler.stop();
     this.errand = this.before = this.seat = null;
@@ -616,6 +619,7 @@ export class Game {
 
   dispose() {
     this.renderer.setAnimationLoop(null);
+    mouse.stop();
     this.listeners.abort();
     this.resizes.disconnect();
     this.clearOthers();

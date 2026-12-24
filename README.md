@@ -23,7 +23,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                               |
 | Shift          | Run                                                                                              |
 | Space          | Jump, or get up                                                                                  |
-| Drag, scroll   | Turn the camera, zoom                                                                            |
+| Mouse, scroll  | Look around, zoom. Esc gives the cursor back                                                     |
 | Enter          | Chat. `/help` lists the commands, `@` finds names                                                |
 | Q              | Emote wheel: hold, point and let go, or tap and click                                            |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |

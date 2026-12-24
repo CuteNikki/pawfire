@@ -40,6 +40,7 @@ export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Prop
       open={open}
       onOpenChange={onOpenChange}
       onPick={onPick}
+      onPickMiddle={isLasting(current) ? onStop : undefined}
     >
       {isLasting(current) && (
         <button
