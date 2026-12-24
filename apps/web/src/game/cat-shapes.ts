@@ -42,7 +42,12 @@ export const TAIL: readonly Vector[] = [
 ];
 const TAIL_WIDTHS = [0.045, 0.055, 0.068, 0.08, 0.062];
 
-const torso = join(0.12, ball([0, 0.26, 0], [0.198, 0.165, 0.17]), ball([0, 0.42, 0], [0.142, 0.15, 0.128]));
+const torso = join(
+  0.04,
+  join(0.12, ball([0, 0.26, 0], [0.198, 0.165, 0.17]), ball([0, 0.42, 0], [0.142, 0.15, 0.128])),
+  // The neck, up into the head
+  stick([0, 0.42, 0.003], [0, 0.6, 0.003], 0.118, 0.118),
+);
 const leg = join(
   0.05,
   stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084),
@@ -66,7 +71,7 @@ const SKIN: [joint: number, field: Field][] = [
 function makeBody() {
   const whole = join(0.05, torso, mirrored(leg), join(0.05, ...tail));
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
-  const geometry = sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.62, 0.22], 0.0165);
+  const geometry = sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.75, 0.22], 0.0165);
 
   // Every spot follows the joints it's closest to, so the skin bends softly between them
   const position = geometry.getAttribute('position');
@@ -86,7 +91,13 @@ function makeBody() {
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
 
-  return markFolds(geometry, field);
+  markFolds(geometry, field);
+  // No line inside the neckwear, where it would only peek out
+  const folds = geometry.getAttribute('fold');
+  for (let i = 0; i < position.count; i++) {
+    folds.setX(i, Math.max(folds.getX(i), THREE.MathUtils.smoothstep(position.getY(i), 0.46, 0.5)));
+  }
+  return geometry;
 }
 
 /** From the shoulder to the middle of the paw. */
@@ -134,14 +145,15 @@ const EAR = [
 ] as const satisfies [Vector, Vector, Vector];
 
 /** Where neckwear goes, just under the chin. */
-const NECK: Vector = [0, 0.487, 0.004];
+export const NECK_HEIGHT = 0.487;
+const NECK: Vector = [0, NECK_HEIGHT, 0.004];
 
 function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
   const [, y] = NECK;
   switch (kind) {
     case 'collar':
       // A strap: thin, but tall
-      return ring([0, y - 0.004, 0.006], [0.158, 0.146], 0.015, 2.1);
+      return ring([0, y + 0.006, 0.005], [0.139, 0.134], 0.018, 1.7);
     case 'bandana': {
       const cloth = stick([0, y - 0.015, 0.138], [0, y - 0.155, 0.206], 0.098, 0.012, 0.3);
       const knot = mirrored(stick([0.01, y, -0.15], [0.06, y - 0.055, -0.185], 0.022, 0.026, 0.6));
@@ -159,7 +171,7 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
     case 'bow': {
       const loop = mirrored(stick([0.022, y - 0.03, 0.172], [0.098, y - 0.024, 0.176], 0.02, 0.054, 0.55));
       const middle = ball([0, y - 0.03, 0.179], [0.03, 0.034, 0.028]);
-      return join(0.01, ring(NECK, [0.146, 0.134], 0.02), loop, middle);
+      return join(0.01, ring(NECK, [0.132, 0.127], 0.021), loop, middle);
     }
   }
 }
@@ -167,13 +179,24 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
 function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
   const field = neckwearField(kind);
   const geometry = sculpt(field, [-0.26, 0.24, -0.24], [0.26, 0.6, 0.3], 0.008);
-  return markFolds(geometry, join(0.001, field, torso));
+  markFolds(geometry, join(0.001, field, torso));
+  // No line along the side that faces the neck, where it would only peek out
+  const folds = geometry.getAttribute('fold');
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    const outward = (x * normal.getX(i) + z * normal.getZ(i)) / Math.hypot(x, z);
+    if (Math.hypot(x, z) > 0.2) continue;
+    folds.setX(i, Math.max(folds.getX(i), 1 - THREE.MathUtils.smoothstep(outward, 0.1, 0.6)));
+  }
+  return geometry;
 }
 
 /** Where the bell hangs from the collar. It swings around this point. */
-export const BELL: Vector = [0, NECK[1] - 0.018, 0.176];
+export const BELL: Vector = [0, NECK[1] - 0.012, 0.172];
 /** The middle of the bell, from there. */
-export const BELL_MIDDLE: Vector = [0, -0.05, 0.016];
+export const BELL_MIDDLE: Vector = [0, -0.05, 0.034];
 
 function makeBell() {
   return markFolds(new THREE.SphereGeometry(0.05, 40, 28).translate(...BELL_MIDDLE), () => 1);
