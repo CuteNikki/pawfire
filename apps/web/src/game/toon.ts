@@ -2,12 +2,44 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Light falls on toon materials in these steps, from shadow to sun. */
-const steps = new THREE.DataTexture(new Uint8Array([130, 205, 255]), 3, 1, THREE.RedFormat);
+const steps = new THREE.DataTexture(new Uint8Array([88, 195, 255]), 3, 1, THREE.RedFormat);
 steps.needsUpdate = true;
 
 export function toon(parameters: THREE.MeshToonMaterialParameters) {
   return new THREE.MeshToonMaterial({ gradientMap: steps, ...parameters });
 }
+
+/**
+ * Gives cast shadows the same tone as the side away from the sun, in every toon material. By default they
+ * are darker, and where a round shape turns away from the light the two overlap in a smudge. Lamps and
+ * fires glow softly instead of in steps, as a second set of hard edges makes a mess of the sun's.
+ */
+function shareShadowTone() {
+  const chunks = THREE.ShaderChunk;
+  const castShadow = /directLight\.color \*= (.*getShadow\( directionalShadowMap.*);/;
+  const lightStep = 'return vec3( textureLod( gradientMap, coord, 0.0 ).r );';
+  if (!castShadow.test(chunks.lights_fragment_begin) || !chunks.gradientmap_pars_fragment.includes(lightStep)) {
+    throw new Error('This version of Three.js applies shadows in another way');
+  }
+  chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
+    castShadow,
+    `
+    #ifdef TOON
+      toonSun = true;
+      toonShadow = $1;
+    #else
+      directLight.color *= $1;
+    #endif`,
+  );
+  chunks.gradientmap_pars_fragment = `bool toonSun = false;\nfloat toonShadow = 1.0;\n${chunks.gradientmap_pars_fragment.replace(
+    lightStep,
+    `if ( ! toonSun ) return vec3( smoothstep( -0.4, 1.0, dotNL ) );
+    float darkest = textureLod( gradientMap, vec2( 0.0 ), 0.0 ).r;
+    float lit = mix( darkest, 1.0, smoothstep( 0.3, 0.7, toonShadow ) );
+    return vec3( min( lit, textureLod( gradientMap, coord, 0.0 ).r ) );`,
+  )}`;
+}
+shareShadowTone();
 
 const INK = '#2b2030';
 const OUTLINE_WIDTH = 0.011;

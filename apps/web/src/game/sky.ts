@@ -20,7 +20,7 @@ export class Sky {
   constructor() {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.bias = -0.00008;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 120;
 
