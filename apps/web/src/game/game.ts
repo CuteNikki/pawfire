@@ -3,13 +3,15 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
   floorHeight,
+  isLying,
+  lieDown,
   SEND_RATE,
   SPAWN,
   step,
   type Body,
   type ClientEvent,
-  type Emote,
   type Look,
+  type PickedEmote,
   type Pose,
   type ServerEvent,
 } from '@campfire/shared';
@@ -27,7 +29,7 @@ import { Sky } from './sky';
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
 /** The same for those who don't stand up. */
-const LOW_EYES: Partial<Record<Emote, number>> = { sit: 0.72, lie: 0.42 };
+const LOW_EYES = { sit: 0.72, lie: 0.42 };
 /** How far around the player there are shadows, in metres. The menu shows little of the island, but up close. */
 const SHADOW_REACH = { menu: 9, play: 26 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
@@ -135,8 +137,14 @@ export class Game {
     return { x: round(x), y: round(y), z: round(z), yaw: round(this.yaw), speed: round(this.speed), grounded };
   }
 
-  emote(emote: Emote) {
+  /** Whether the player's cat lies down, and would roll over if it was asked to do so again. */
+  get lying() {
+    return isLying(this.me.cat.currentEmote);
+  }
+
+  emote(picked: PickedEmote) {
     if (!this.playing) return;
+    const emote = picked === 'lie' ? lieDown(this.me.cat.currentEmote) : picked;
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
     if (this.keyboard.direction().lengthSq() === 0) this.speed = 0;
@@ -288,7 +296,8 @@ export class Game {
 
   private eyes() {
     const emote = this.me.cat.currentEmote;
-    const height = this.playing ? ((emote && LOW_EYES[emote]) ?? EYE_HEIGHT) : MENU_FRAME.middle;
+    const low = isLying(emote) ? LOW_EYES.lie : emote === 'sit' ? LOW_EYES.sit : EYE_HEIGHT;
+    const height = this.playing ? low : MENU_FRAME.middle;
     return new THREE.Vector3(this.body.x, this.body.y + height, this.body.z);
   }
 

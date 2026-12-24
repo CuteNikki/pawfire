@@ -48,10 +48,11 @@ export class Portraits {
 
   /**
    * Makes everything that takes long the first time a cat is drawn in `world`, or in a picture. Otherwise the
-   * game would stutter when someone joins with, say, the first scarf.
+   * game would stutter when someone joins with, say, the first scarf, or lies down.
    */
   prepare(renderer: THREE.WebGLRenderer, world: THREE.Scene) {
     for (const kind of NECKWEAR) if (kind !== 'none') catShapes.neckwear(kind);
+    void catShapes.touching;
     // This cat keeps the shaders in use, also when nobody else wears what they draw
     renderer.compile(this.cat.root, this.camera, world);
     renderer.compile(this.scene, this.camera);

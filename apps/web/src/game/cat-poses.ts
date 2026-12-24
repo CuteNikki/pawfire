@@ -21,6 +21,12 @@ export const REST = {
   lookTurn: 0,
   lookTilt: 0,
   lookNod: 0,
+  /** Around its own length, for lying on something else than the belly. */
+  roll: 0,
+  /** How far the bell slid around the collar. */
+  bellTurn: 0,
+  /** 1 to rest on whatever part of it is lowest, 0 to stand on its feet. */
+  rest: 0,
 };
 export type Joints = typeof REST;
 
@@ -59,14 +65,66 @@ const sit: Take = (pose) => {
 
 /** On its belly, with its head up and its paws ahead. */
 const lie: Take = (pose) => {
-  pose.hop = -0.045;
-  pose.lean = 1.42;
-  pose.nod = -1.38;
+  pose.rest = 1;
+  pose.lean = 1.34;
+  pose.nod = -1.3;
+  // Out from under it
+  pose.bellTurn = 1.15;
   pose.leftArm = pose.rightArm = 0.25;
   pose.leftArmSwing = pose.rightArmSwing = -2.75;
   pose.leftLeg = pose.rightLeg = 0.12;
   pose.legSpread = 0.15;
   pose.tailLift = -0.22;
+};
+
+/** On its left side, with its head on the ground. */
+const lieOnSide: Take = (pose) => {
+  pose.rest = 1;
+  pose.roll = -PI / 2;
+  pose.lean = 1.25;
+  // One paw under its cheek, where there'd be a gap otherwise
+  pose.leftArm = 0.5;
+  pose.rightArm = 0.1;
+  pose.leftArmSwing = -2.1;
+  pose.rightArmSwing = -1.1;
+  pose.leftLeg = -0.55;
+  pose.rightLeg = -0.3;
+  pose.tailLift = -0.1;
+};
+const SIDE_TAKES: readonly Take[] = [
+  lieOnSide,
+  // Curled up
+  (pose, time) => {
+    lieOnSide(pose, time, 0);
+    pose.nod = 0.22;
+    pose.leftLeg = -1.15;
+    pose.rightLeg = -0.95;
+    pose.rightArmSwing = -1.35;
+    pose.tailLift = -0.3;
+  },
+  // Stretched out, with a lazy paw
+  (pose, time) => {
+    lieOnSide(pose, time, 0);
+    pose.rightArm = 0.35;
+    pose.rightArmSwing = -0.9 + sin(time * 1.3) * 0.25;
+    pose.leftLeg = 0.1;
+    pose.rightLeg = -0.15 + sin(time * 1.3 + 1) * 0.12;
+    pose.tailWag = sin(time * 1.6) * 0.35;
+  },
+];
+
+/** On its back, with its paws on its tummy. */
+const lieOnBack: Take = (pose) => {
+  pose.rest = 1;
+  pose.roll = PI;
+  pose.lean = 1.4;
+  pose.nod = 0.12;
+  pose.leftArm = pose.rightArm = 0.12;
+  pose.leftArmSwing = pose.rightArmSwing = -0.75;
+  pose.leftLeg = pose.rightLeg = -0.35;
+  pose.legSpread = 0.35;
+  // Between its legs, where there's room
+  pose.tailLift = -1.3;
 };
 
 /** The different ways to do everything, described for one side: half of the time they're mirrored. */
@@ -299,7 +357,7 @@ export const POSES: Record<Action, readonly Take[]> = {
     // Chin on its paws
     (pose, time) => {
       lie(pose, time, 0);
-      pose.nod = -1.28;
+      pose.nod = -1.2;
       pose.leftArm = pose.rightArm = 0.05;
       pose.tailWag = sin(time * 1.1) * 0.4;
     },
@@ -310,15 +368,32 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.rightLeg = 0.35 - sin(time * 5) * 0.3;
       pose.tilt = sin(time * 1.6) * 0.08;
     },
-    // Rolled over onto its side
+  ],
+  lieLeft: SIDE_TAKES,
+  lieRight: SIDE_TAKES,
+  lieBack: [
+    lieOnBack,
+    // Like a star
     (pose, time) => {
-      lie(pose, time, 0);
-      pose.hop += 0.07;
-      pose.twist = 0.5;
-      pose.sway = 0.45;
-      pose.tilt = 0.3;
-      pose.rightArmSwing = -2.2;
-      pose.leftLeg = -0.25;
+      lieOnBack(pose, time, 0);
+      pose.leftArm = pose.rightArm = 1.75;
+      pose.leftArmSwing = pose.rightArmSwing = 0;
+      pose.leftLeg = pose.rightLeg = -0.1;
+      pose.legSpread = 0.6;
+    },
+    // Wiggling its feet in the air
+    (pose, time) => {
+      lieOnBack(pose, time, 0);
+      pose.leftLeg = -1.2 + sin(time * 4.5) * 0.3;
+      pose.rightLeg = -1.2 - sin(time * 4.5) * 0.3;
+      pose.tilt = sin(time * 1.5) * 0.1;
+    },
+    // Reaching for something up there
+    (pose, time) => {
+      lieOnBack(pose, time, 0);
+      pose.leftArmSwing = -1.5 + sin(time * 3.2) * 0.35;
+      pose.rightArmSwing = -1.5 - sin(time * 3.2) * 0.35;
+      pose.leftLeg = -0.8;
     },
   ],
   sit: [
@@ -376,6 +451,8 @@ export function mirrored(pose: Joints): Joints {
   return {
     ...pose,
     sway: -pose.sway,
+    roll: -pose.roll,
+    bellTurn: -pose.bellTurn,
     twist: -pose.twist,
     tilt: -pose.tilt,
     tailWag: -pose.tailWag,
@@ -395,7 +472,13 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   dance: [2.8, 4.8],
   sit: [5, 10],
   lie: [6, 12],
+  lieLeft: [6, 12],
+  lieBack: [6, 12],
+  lieRight: [6, 12],
 };
+
+/** What isn't up to chance: which side a cat lies on is the same for everyone who sees it. */
+const SIDES: Partial<Record<Action, 1 | -1>> = { lieLeft: 1, lieRight: -1 };
 
 /** Picks a way to do things, at random but never the same one twice in a row. */
 export class Takes {
@@ -424,7 +507,7 @@ export class Takes {
     const last = this.last[action];
     this.style = Math.floor(this.random() * (last === undefined ? count : count - 1));
     if (last !== undefined && this.style >= last) this.style++;
-    this.side = this.random() < 0.5 ? 1 : -1;
+    this.side = SIDES[action] ?? (this.random() < 0.5 ? 1 : -1);
     const [min, max] = LENGTHS[action] ?? [Infinity, Infinity];
     this.left = min === Infinity ? min : min + this.random() * (max - min);
     this.last[action] = this.style;

@@ -1,21 +1,28 @@
 import * as THREE from 'three';
 
-import { EMOTE_SECONDS, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
+import { EMOTE_SECONDS, isLying, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import { flail, mirrored, POSES, REST, Takes, type Joints } from './cat-poses';
 import { BELL, catShapes, JOINTS, SOLES, TAIL } from './cat-shapes';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
+import { turn } from './remote-motion';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
 
 export interface CatState {
   speed: number;
   grounded: boolean;
+  /** Which way is up from the ground, seen from the cat. Without it the ground is level. */
+  ground?: THREE.Vector3;
 }
 
-/** Puts the soles just off the ground, with room for the drawn line under them. */
-const STAND = OUTLINE_WIDTH + 0.001 - SOLES;
+/** Room for the drawn line under whatever touches the ground. */
+const GAP = OUTLINE_WIDTH + 0.001;
+/** Puts the soles just off the ground. */
+const STAND = GAP - SOLES;
+const UP = new THREE.Vector3(0, 1, 0);
+const LEVEL = new THREE.Quaternion();
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right']);
@@ -46,8 +53,12 @@ export class Cat {
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
   private bell = new THREE.Group();
+  /** Turns the bell around the neck. */
+  private bellRing = new THREE.Group();
   /** How far the bell hangs to the side and to the front, and how fast that changes. */
   private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
+  private matrix = new THREE.Matrix4();
+  private slope = new THREE.Quaternion();
 
   private joints: Joints = { ...REST };
   private time = Math.random() * 10;
@@ -98,6 +109,7 @@ export class Cat {
     this.neckwear.position.set(0, -JOINTS.hips[1], 0);
     bones.hips.add(this.neckwear);
     this.bell.position.set(...BELL);
+    this.bellRing.add(this.bell);
     this.bell.add(outlined(catShapes.bell, this.paint.bell, outline));
 
     this.setLook(look);
@@ -111,7 +123,7 @@ export class Cat {
     this.neckwear.clear();
     if (look.neck !== 'none') {
       this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, outline));
-      if (look.neck === 'collar') this.neckwear.add(this.bell);
+      if (look.neck === 'collar') this.neckwear.add(this.bellRing);
     }
     this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
@@ -132,7 +144,7 @@ export class Cat {
     this.takes.next();
     this.hurt = Infinity;
     this.emoteTime = 0;
-    this.expressions.start(emote);
+    this.expressions.start(isLying(emote) ? 'lie' : emote);
   }
 
   /** Someone sat down in the campfire. */
@@ -156,16 +168,21 @@ export class Cat {
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
 
-    const mood = this.hurt < HURT_SECONDS ? 'hurt' : (this.emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
+    const emote = isLying(this.emote) ? 'lie' : this.emote;
+    const mood = this.hurt < HURT_SECONDS ? 'hurt' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
     this.beat = this.expressions.update(mood, seconds);
     const target = this.pose(state, seconds);
     const blend = 1 - Math.exp(-14 * seconds);
     // Looking around is calmer than everything else
     const slowBlend = 1 - Math.exp(-6 * seconds);
+    // Rolling over goes the short way around, and takes a moment. Getting up doesn't.
+    target.roll = this.joints.roll + turn(this.joints.roll, target.roll);
     for (const key of Object.keys(target) as (keyof Joints)[]) {
-      this.joints[key] += (target[key] - this.joints[key]) * (key.startsWith('look') ? slowBlend : blend);
+      const slow = key.startsWith('look') || (key === 'roll' && target.rest > 0);
+      this.joints[key] += (target[key] - this.joints[key]) * (slow ? slowBlend : blend);
     }
     this.apply();
+    this.settle(state.ground ?? UP);
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
   }
@@ -195,8 +212,8 @@ export class Cat {
 
   private apply() {
     const { joints, bones } = this;
-    bones.hips.position.y = JOINTS.hips[1] + STAND + joints.hop;
-    bones.hips.rotation.set(joints.lean, joints.twist, joints.sway);
+    bones.hips.position.set(0, JOINTS.hips[1] + STAND + joints.hop, 0);
+    bones.hips.rotation.set(joints.lean, joints.twist + joints.roll, joints.sway);
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
     bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);
@@ -208,6 +225,31 @@ export class Cat {
       bone.rotation.x = joints.tailLift;
       bone.rotation.z = joints.tailWag * (0.3 + i * 0.2);
     });
+    this.bellRing.rotation.y = joints.bellTurn;
+  }
+
+  /** Lays the cat down on whatever part of it is lowest, so nothing sinks into the ground or floats. */
+  private settle(ground: THREE.Vector3) {
+    const { joints, bones } = this;
+    if (joints.rest < 0.01) return;
+    bones.hips.updateMatrix();
+    let lowest = Infinity;
+    for (const name of BONES) {
+      const bone = bones[name];
+      const matrix = this.matrix.copy(bones.hips.matrix);
+      if (name !== 'hips') {
+        bone.updateMatrix();
+        matrix.multiply(bone.matrix);
+      }
+      const [, x = 0, , , , y = 0, , , , z = 0, , , , up = 0] = matrix.elements;
+      for (const spot of catShapes.touching[name]) lowest = Math.min(lowest, spot.x * x + spot.y * y + spot.z * z + up);
+    }
+    const lift = GAP - lowest;
+    bones.hips.position.y += lift > 0 ? lift : lift * joints.rest;
+    // And along the slope
+    this.slope.setFromUnitVectors(UP, ground).slerp(LEVEL, 1 - joints.rest);
+    bones.hips.position.applyQuaternion(this.slope);
+    bones.hips.quaternion.premultiply(this.slope);
   }
 
   /** The bell trails behind the body like a little pendulum. */

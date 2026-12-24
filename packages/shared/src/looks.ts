@@ -97,8 +97,13 @@ export function randomLook(random: () => number = Math.random): Look {
   };
 }
 
+/** The emotes there are to pick from. */
 export const EMOTES = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'] as const;
-export type Emote = (typeof EMOTES)[number];
+/** On the belly, the left side, the back and the right side: the order in which a cat rolls over. */
+export const LYING = ['lie', 'lieLeft', 'lieBack', 'lieRight'] as const;
+export type Lying = (typeof LYING)[number];
+export type PickedEmote = (typeof EMOTES)[number];
+export type Emote = PickedEmote | Lying;
 
 /** How long an emote plays, in seconds. The ones without a time go on until the player moves. */
 export const EMOTE_SECONDS: Record<Emote, number | null> = {
@@ -108,4 +113,17 @@ export const EMOTE_SECONDS: Record<Emote, number | null> = {
   dance: null,
   sit: null,
   lie: null,
+  lieLeft: null,
+  lieBack: null,
+  lieRight: null,
 };
+
+export const isEmote = (value: unknown): value is Emote =>
+  typeof value === 'string' && Object.hasOwn(EMOTE_SECONDS, value);
+
+export const isLying = (emote: Emote | null): emote is Lying => (LYING as readonly unknown[]).includes(emote);
+
+/** What a cat does when it's asked to lie down: whoever already lies rolls over. */
+export function lieDown(current: Emote | null): Lying {
+  return LYING[(LYING.indexOf(current as Lying) + 1) % LYING.length] ?? 'lie';
+}

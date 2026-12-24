@@ -1,4 +1,4 @@
-import type { Emote } from '@campfire/shared';
+import type { PickedEmote } from '@campfire/shared';
 
 import type { EyesShape, MouthShape } from './cat-paint';
 
@@ -13,7 +13,7 @@ export interface Beat {
 }
 
 /** What a cat is up to, as far as its face goes. */
-export type Mood = Emote | 'idle' | 'walk' | 'hurt';
+export type Mood = PickedEmote | 'idle' | 'walk' | 'hurt';
 
 interface Faces {
   /** Seconds of just looking around calmly between two acts. Without it they follow each other. */

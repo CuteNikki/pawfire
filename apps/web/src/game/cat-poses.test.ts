@@ -4,7 +4,7 @@ import { mirrored, POSES, REST, Takes, type Action } from './cat-poses';
 
 const ACTIONS = Object.keys(POSES) as Action[];
 
-test('doing something again never looks the same twice in a row, and uses either side', () => {
+test('doing something again never looks the same twice in a row, and uses either side unless it lies on one', () => {
   for (const action of ACTIONS) {
     const takes = new Takes();
     const seen = new Set<string>();
@@ -17,7 +17,8 @@ test('doing something again never looks the same twice in a row, and uses either
       last = style;
       seen.add(`${style} ${side}`);
     }
-    expect(seen.size).toBe(POSES[action].length * 2);
+    const sides = action === 'lieLeft' || action === 'lieRight' ? 1 : 2;
+    expect(seen.size).toBe(POSES[action].length * sides);
   }
 });
 

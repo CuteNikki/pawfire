@@ -1,4 +1,4 @@
-import type { Emote, Player } from '@campfire/shared';
+import type { PickedEmote, Player } from '@campfire/shared';
 
 import { Game } from './game/game';
 import { Connection } from './net/connection';
@@ -64,7 +64,11 @@ export class Session {
     this.connection?.send({ type: 'chat', text });
   }
 
-  emote(emote: Emote) {
+  get lying() {
+    return this.game.lying;
+  }
+
+  emote(emote: PickedEmote) {
     this.game.emote(emote);
   }
 

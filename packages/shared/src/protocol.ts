@@ -1,4 +1,4 @@
-import { EMOTES, parseLook, type Emote, type Look } from './looks';
+import { isEmote, parseLook, type Emote, type Look } from './looks';
 
 export const MAX_PLAYERS = 12;
 export const MAX_NAME_LENGTH = 20;
@@ -92,7 +92,7 @@ export function parseClientEvent(message: string): ClientEvent | null {
       return pose && { type: 'move', pose };
     }
     case 'emote':
-      return EMOTES.includes(event.emote as Emote) ? { type: 'emote', emote: event.emote as Emote } : null;
+      return isEmote(event.emote) ? { type: 'emote', emote: event.emote } : null;
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       return text ? { type: 'chat', text } : null;

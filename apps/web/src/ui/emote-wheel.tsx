@@ -1,10 +1,10 @@
 import { Armchair, BedSingle, Hand, Laugh, Music, PartyPopper, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { EMOTES, type Emote } from '@campfire/shared';
+import { EMOTES, type PickedEmote } from '@campfire/shared';
 import { isForInterface } from '@/game/controls';
 
-const LOOKS: Record<Emote, { label: string; icon: LucideIcon }> = {
+const LOOKS: Record<PickedEmote, { label: string; icon: LucideIcon }> = {
   wave: { label: 'Wave', icon: Hand },
   cheer: { label: 'Cheer', icon: PartyPopper },
   laugh: { label: 'Laugh', icon: Laugh },
@@ -35,13 +35,15 @@ const screenMiddle = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 
 
 interface Props {
   open: boolean;
+  /** Whoever lies down already can roll over. */
+  lying: boolean;
   onOpenChange: (open: boolean) => void;
-  onPick: (emote: Emote) => void;
+  onPick: (emote: PickedEmote) => void;
 }
 
 /** Hold Q, point and let go. Or tap Q, or use the button, and click. */
-export function EmoteWheel({ open, onOpenChange, onPick }: Props) {
-  const [pointed, setPointed] = useState<Emote | null>(null);
+export function EmoteWheel({ open, lying, onOpenChange, onPick }: Props) {
+  const [pointed, setPointed] = useState<PickedEmote | null>(null);
   const [middle, setMiddle] = useState(screenMiddle);
   const pointer = useRef(middle);
   const pressedAt = useRef<number | null>(null);
@@ -142,7 +144,7 @@ export function EmoteWheel({ open, onOpenChange, onPick }: Props) {
               }}
             >
               <Icon className='size-6' aria-hidden />
-              {label}
+              {emote === 'lie' && lying ? 'Roll over' : label}
             </button>
           );
         })}

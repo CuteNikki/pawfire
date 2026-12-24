@@ -1,12 +1,30 @@
+import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-import { isInFire, type Emote, type Look, type Player, type Pose } from '@campfire/shared';
+import { floorHeight, isInFire, type Emote, type Look, type Player, type Pose } from '@campfire/shared';
 
 import { Cat } from './cat';
 import { PLAYBACK_DELAY, RemoteMotion } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
+
+/** Half the length of a cat that lies down. */
+const REACH = 0.4;
+
+/** Which way is up from the ground a cat is on, seen from the cat. */
+function slopeAt({ x, y, z, yaw }: Pose) {
+  // What there is to stand on is level, unlike the island itself
+  if (y > floorHeight(x, z) + 0.05) return new THREE.Vector3(0, 1, 0);
+  const [ahead, side] = [
+    new THREE.Vector2(Math.sin(yaw), Math.cos(yaw)),
+    new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)),
+  ];
+  const climb = (way: THREE.Vector2) =>
+    (floorHeight(x + way.x * REACH, z + way.y * REACH) - floorHeight(x - way.x * REACH, z - way.y * REACH)) /
+    (2 * REACH);
+  return new THREE.Vector3(-climb(side), 1, -climb(ahead)).normalize();
+}
 
 /** A cat with what floats above it: a name and what it just said. */
 export class Avatar {
@@ -57,7 +75,7 @@ export class Avatar {
     }
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
-    this.cat.update(pose, seconds);
+    this.cat.update({ ...pose, ground: slopeAt(pose) }, seconds);
   }
 
   dispose() {

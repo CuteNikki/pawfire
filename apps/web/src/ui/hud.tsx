@@ -1,7 +1,7 @@
 import { LogOut, Settings, Smile } from 'lucide-react';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 
-import { EMOTES, type Emote } from '@campfire/shared';
+import { EMOTES, type PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -30,7 +30,7 @@ function RoundButton({ label, ...props }: { label: string } & ComponentProps<typ
 export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheelOpen, setWheelOpen] = useState(false);
-  const pick = useCallback((emote: Emote) => session.emote(emote), [session]);
+  const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
 
   // The number keys are a shortcut past the wheel
   useEffect(() => {
@@ -89,7 +89,7 @@ export function Hud({ session }: { session: Session }) {
       )}
 
       <Chat onSend={(text) => session.say(text)} />
-      <EmoteWheel open={wheelOpen} onOpenChange={setWheelOpen} onPick={pick} />
+      <EmoteWheel open={wheelOpen} lying={session.lying} onOpenChange={setWheelOpen} onPick={pick} />
     </div>
   );
 }

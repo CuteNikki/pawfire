@@ -202,9 +202,47 @@ function makeBell() {
   return markFolds(new THREE.SphereGeometry(0.05, 40, 28).translate(...BELL_MIDDLE), () => 1);
 }
 
+/** Evenly spread directions, enough to find what sticks out of a shape. */
+const DIRECTIONS = Array.from({ length: 160 }, (_, i) => {
+  const y = 1 - (2 * i + 1) / 160;
+  const angle = i * Math.PI * (3 - Math.sqrt(5));
+  const width = Math.sqrt(1 - y * y);
+  return new THREE.Vector3(Math.cos(angle) * width, y, Math.sin(angle) * width);
+});
+
+/** The spots of a shape that touch the ground first, whichever way it's turned. */
+function outermost(spots: THREE.Vector3[]) {
+  const found = DIRECTIONS.map((direction) =>
+    spots.reduce((best, spot) => (spot.dot(direction) > best.dot(direction) ? spot : best)),
+  );
+  return [...new Set(found)];
+}
+
+function spotsOf(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute('position');
+  return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
+}
+
+/** What the cat can lie on, seen from the joint that moves it. The tail bends too much to lie on. */
+function makeTouching() {
+  const skin = spotsOf(catShapes.body);
+  const joints = catShapes.body.getAttribute('skinIndex');
+  const skinOf = (index: number, joint: Vector) =>
+    skin.filter((_, i) => joints.getX(i) === index).map((spot) => spot.sub(new THREE.Vector3(...joint)));
+  return {
+    hips: outermost(skinOf(0, JOINTS.hips)),
+    leftLeg: outermost(skinOf(4, JOINTS.leftLeg)),
+    rightLeg: outermost(skinOf(5, JOINTS.rightLeg)),
+    head: outermost(spotsOf(catShapes.head)),
+    leftArm: outermost(spotsOf(catShapes.leftArm)),
+    rightArm: outermost(spotsOf(catShapes.rightArm)),
+  };
+}
+
 /** Shapes every cat shares, each made when it's first needed. */
 class CatShapes {
   private made = new Map<string, THREE.BufferGeometry>();
+  private spots: ReturnType<typeof makeTouching> | null = null;
 
   private get(key: string, make: () => THREE.BufferGeometry) {
     let geometry = this.made.get(key);
@@ -230,6 +268,10 @@ class CatShapes {
 
   get bell() {
     return this.get('bell', makeBell);
+  }
+
+  get touching() {
+    return (this.spots ??= makeTouching());
   }
 
   neckwear(kind: Exclude<Neckwear, 'none'>) {

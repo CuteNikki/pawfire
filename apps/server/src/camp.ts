@@ -48,7 +48,7 @@ export class Camp {
       send,
       distance: new DistanceBudget(now),
       chats: new RateLimit(5, 5000, now),
-      emotes: new RateLimit(4, 3000, now),
+      emotes: new RateLimit(8, 3000, now),
       moved: false,
     });
     send({ type: 'welcome', you: id, players: [...this.members.values()].map((member) => member.player) });
