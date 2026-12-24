@@ -41,11 +41,8 @@ const EYE_HEIGHT = 0.85;
 const LOW_EYES = { sit: 0.72, lie: 0.42 };
 /** How far around the player there are shadows, in metres. The menu shows little of the island, but up close. */
 const SHADOW_REACH = { menu: 9, play: 26 };
-/** How close someone dancing has to be to dance along, in metres, and how far they can go before that ends. */
-const PARTNER = { near: 2.5, far: 3 };
-/** The same for a pat or a hug, and for whoever holds their arms open for one. */
-const NEIGHBOR = { near: 1.6, far: 2 };
-const OPEN_ARMS = { near: 2.5, far: 3 };
+/** How close someone has to be to do something together, in metres, and how far they can go before that ends. */
+const NEIGHBOR = { near: 2.5, far: 3 };
 /** The most one of them can be above the other. */
 const SAME_LEVEL = 0.6;
 /** What whoever opens their arms whispers. */
@@ -72,6 +69,13 @@ const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, and the height of its middle. */
 const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64 };
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
+
+/** Someone close by, whether they hold their arms open, and whether they dance something the player doesn't. */
+export interface Neighbor {
+  id: string;
+  open: boolean;
+  dances: boolean;
+}
 
 /** The 3D world: the island, the player's own cat and everyone else's. */
 export class Game {
@@ -101,13 +105,12 @@ export class Game {
   private myId = '';
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
-  /** Who there is to dance along with: the closest one who dances something else. */
-  private partner: string | null = null;
+  /** Who there is to do something with. */
+  private neighbor: Neighbor | null = null;
   /** Hears about it when that changes, and where on them to offer it. */
-  onPartner: (partner: { id: string; slot: HTMLElement } | null) => void = () => {};
-  /** Who there is to pat or hug, and whether they hold their arms open. */
-  private neighbor: { id: string; open: boolean } | null = null;
-  onNeighbor: (neighbor: { id: string; slot: HTMLElement; open: boolean } | null) => void = () => {};
+  onNeighbor: (neighbor: (Neighbor & { slot: HTMLElement }) | null) => void = () => {};
+  /** While this is on, the neighbor stays the same for as long as they're close. */
+  keepNeighbor = false;
   /** On the way to someone, to touch them. `left` is how much longer it tries, in seconds. */
   private errand: { touch: Touch; to: string; left: number } | null = null;
   /** Who pats the player. */
@@ -201,9 +204,9 @@ export class Game {
     this.act(emote, emote === 'dance' ? this.danceNow(Math.floor(Math.random() * SEEDS)) : null);
   }
 
-  /** Joins the closest dance, move for move. */
+  /** Joins the neighbor's dance, move for move. */
   danceAlong() {
-    const dance = this.partner && this.others.get(this.partner)?.cat.dance;
+    const dance = this.neighbor && this.others.get(this.neighbor.id)?.cat.dance;
     if (dance) this.act('dance', dance);
   }
 
@@ -378,7 +381,6 @@ export class Game {
     this.joinPaws();
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     for (const other of this.others.values()) other.show(this.clock, now, seconds, this.orbit.yaw);
-    this.findPartner();
     this.findNeighbor();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
 
@@ -396,44 +398,29 @@ export class Game {
     this.labels.render(this.scene, this.orbit.camera);
   }
 
-  private findPartner() {
-    const mine = this.me.cat.dance?.seed;
-    let closest: string | null = null;
-    let least = Infinity;
-    for (const [id, { cat }] of this.others) {
-      if (!cat.dance || cat.dance.seed === mine) continue;
-      const distance = cat.root.position.distanceTo(this.me.cat.root.position);
-      if (distance > (id === this.partner ? PARTNER.far : PARTNER.near) || distance >= least) continue;
-      closest = id;
-      least = distance;
-    }
-    if (closest === this.partner) return;
-    if (this.partner) this.others.get(this.partner)?.makeRoom('dance', false);
-    this.partner = closest;
-    const slot = closest && this.others.get(closest)?.makeRoom('dance', true);
-    this.onPartner(closest && slot ? { id: closest, slot } : null);
-  }
-
   private findNeighbor() {
     const { currentEmote, neighbor } = this;
-    const busy = !this.playing || this.errand || isTouch(currentEmote) || currentEmote === 'dance';
+    const busy = !this.playing || this.errand || isTouch(currentEmote);
     const mine = this.me.cat.root.position;
-    let closest: typeof neighbor = null;
+    let closest: Neighbor | null = null;
     let least = Infinity;
     for (const [id, { cat }] of busy ? [] : this.others) {
-      const open = cat.currentEmote === 'openArms';
-      const range = open ? OPEN_ARMS : NEIGHBOR;
       const { position } = cat.root;
       const distance = Math.hypot(position.x - mine.x, position.z - mine.z);
-      if (distance > (id === neighbor?.id ? range.far : range.near) || distance >= least) continue;
+      const known = id === neighbor?.id;
+      if (distance > (known ? NEIGHBOR.far : NEIGHBOR.near)) continue;
       if (Math.abs(position.y - mine.y) > SAME_LEVEL || cat.currentEmote === 'hug') continue;
-      closest = { id, open };
-      least = distance;
+      const kept = known && this.keepNeighbor;
+      if (distance >= least && !kept) continue;
+      const dances = cat.dance !== null && cat.dance.seed !== this.me.cat.dance?.seed;
+      closest = { id, open: cat.currentEmote === 'openArms', dances };
+      least = kept ? 0 : distance;
     }
-    if (closest?.id === neighbor?.id && closest?.open === neighbor?.open) return;
-    if (neighbor) this.others.get(neighbor.id)?.makeRoom('touch', false);
+    if (closest?.id === neighbor?.id && closest?.open === neighbor?.open && closest?.dances === neighbor?.dances)
+      return;
+    if (neighbor) this.others.get(neighbor.id)?.makeRoom(false);
     this.neighbor = closest;
-    const slot = closest && this.others.get(closest.id)?.makeRoom('touch', true);
+    const slot = closest && this.others.get(closest.id)?.makeRoom(true);
     this.onNeighbor(closest && slot ? { ...closest, slot } : null);
   }
 

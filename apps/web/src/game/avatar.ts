@@ -40,8 +40,8 @@ export class Avatar {
   readonly cat: Cat;
   private label = document.createElement('div');
   private tag = document.createElement('div');
-  /** Room on the label for something to click on: instead of the name, to dance along, and above it. */
-  private slots = { dance: document.createElement('div'), touch: document.createElement('div') };
+  /** Room on the label for something to click on, which then shows instead of the name. */
+  private slot = document.createElement('div');
   private bubble = document.createElement('div');
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
@@ -59,8 +59,9 @@ export class Avatar {
     if (name) {
       this.tag.className = 'player-name';
       this.tag.textContent = name;
-      this.slots.dance.hidden = this.slots.touch.hidden = true;
-      this.label.append(this.slots.touch, this.tag, this.slots.dance);
+      this.slot.hidden = true;
+      this.slot.className = 'max-w-full';
+      this.label.append(this.tag, this.slot);
     }
     this.labelObject = new CSS2DObject(this.label);
     this.labelObject.center.set(0.5, 1);
@@ -68,12 +69,11 @@ export class Avatar {
     this.cat.root.add(this.labelObject);
   }
 
-  /** Makes room for something, or takes it away again. */
-  makeRoom(what: 'dance' | 'touch', needed: boolean) {
-    const slot = this.slots[what];
-    slot.hidden = !needed;
-    if (what === 'dance') this.tag.hidden = needed;
-    return needed ? slot : null;
+  /** Shows the name again, or makes room for something in its place. */
+  makeRoom(needed: boolean) {
+    this.tag.hidden = needed;
+    this.slot.hidden = !needed;
+    return needed ? this.slot : null;
   }
 
   say(text: string, whispered: boolean) {

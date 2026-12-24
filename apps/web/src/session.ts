@@ -22,7 +22,6 @@ export class Session {
       if (look !== before.look) this.game.setLook(look);
       if (settings !== before.settings) this.game.setSettings(settings);
     });
-    this.game.onPartner = (partner) => useStore.setState({ partner });
     this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
@@ -79,7 +78,12 @@ export class Session {
     this.game.emote(emote);
   }
 
-  /** Dances the same as whoever dances closest. */
+  /** Keeps the neighbor from changing, for as long as there's a choice to make about them. */
+  keepNeighbor(keep: boolean) {
+    this.game.keepNeighbor = keep;
+  }
+
+  /** Dances the same as the neighbor. */
   danceAlong() {
     this.game.danceAlong();
   }

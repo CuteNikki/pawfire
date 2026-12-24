@@ -1,0 +1,115 @@
+import { Hand, Heart, MessageCircle, Music } from 'lucide-react';
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+
+import { Button } from '@/components/ui/button';
+import { isForInterface } from '@/game/controls';
+import type { Session } from '@/session';
+import { useStore } from '@/store';
+
+import { Key } from './key';
+import { Wheel, type Slice } from './wheel';
+
+type Interaction = 'pat' | 'hug' | 'dance' | 'whisper';
+
+interface Props {
+  session: Session;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** What two cats can do together. The name of whoever is close enough shows the key for it. */
+export function InteractWheel({ session, open, onOpenChange }: Props) {
+  const neighbor = useStore((state) => state.neighbor);
+  const name = useStore(({ players }) => (neighbor ? players[neighbor.id]?.name : undefined));
+  const there = neighbor !== null && name !== undefined;
+  const shown = open && there;
+
+  // Whoever it's about stays the same until it's closed
+  useEffect(() => {
+    session.keepNeighbor(shown);
+    return () => session.keepNeighbor(false);
+  }, [session, shown]);
+
+  // They walked off
+  useEffect(() => {
+    if (open && !there) onOpenChange(false);
+  }, [open, there, onOpenChange]);
+
+  const slices: Slice<Interaction>[] = [
+    { id: 'pat', label: 'Pat', icon: Hand },
+    { id: 'hug', label: 'Hug', icon: Heart },
+    { id: 'dance', label: 'Dance along', icon: Music, disabled: !neighbor?.dances },
+    { id: 'whisper', label: 'Whisper', icon: MessageCircle },
+  ];
+  const pick = (interaction: Interaction) => {
+    if (interaction === 'dance') session.danceAlong();
+    else if (interaction !== 'whisper') session.touch(interaction);
+    else if (neighbor && name) useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
+  };
+
+  useEffect(() => {
+    if (!there) return;
+    const listeners = new AbortController();
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
+        if (event.code === 'KeyR' && neighbor.open) session.touch('hug');
+        const slice = shown ? slices[Number(/^Digit(\d)$/.exec(event.code)?.[1]) - 1] : undefined;
+        if (!slice || slice.disabled) return;
+        // Or the number would end up in the whisper
+        event.preventDefault();
+        pick(slice.id);
+        onOpenChange(false);
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  });
+
+  return (
+    <>
+      {there &&
+        createPortal(
+          <div className='pointer-events-auto flex max-w-full animate-pop flex-col items-center gap-1'>
+            {/* Someone is waiting for this, so it's one press away */}
+            {neighbor.open && (
+              <Button className='rounded-full shadow-md' onClick={() => session.touch('hug')}>
+                <span className='text-foreground pointer-coarse:hidden'>
+                  <Key>R</Key>
+                </span>
+                <Heart className='hidden pointer-coarse:block' aria-hidden />
+                Hug
+              </Button>
+            )}
+            <Button
+              variant='secondary'
+              className='max-w-full rounded-full bg-card shadow-md'
+              aria-label={`Interact with ${name}`}
+              onClick={() => onOpenChange(true)}
+            >
+              <span className='pointer-coarse:hidden'>
+                <Key>E</Key>
+              </span>
+              <span className='truncate'>{name}</span>
+            </Button>
+          </div>,
+          neighbor.slot,
+        )}
+      <Wheel
+        label={`Interact with ${name}`}
+        holdKey='KeyE'
+        slices={slices}
+        open={shown}
+        available={there}
+        onOpenChange={onOpenChange}
+        onPick={pick}
+      >
+        <span className='max-w-20 truncate rounded-full bg-card/95 px-2.5 py-1 text-sm font-bold shadow-lg'>
+          {name}
+        </span>
+      </Wheel>
+    </>
+  );
+}

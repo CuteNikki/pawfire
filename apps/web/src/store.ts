@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { parseLook, randomLook, type Look, type ServerEvent } from '@campfire/shared';
 
+import type { Neighbor } from './game/game';
 import type { Session } from './session';
 import { parseSettings, type Settings } from './settings';
 
@@ -39,10 +40,8 @@ interface State {
   players: Record<string, Someone>;
   /** One's own id. */
   you: string | null;
-  /** Who there is to dance along with, and where on their label to offer it. */
-  partner: { id: string; slot: HTMLElement } | null;
-  /** The same to pat or hug. `open` is for whoever holds their arms open. */
-  neighbor: { id: string; slot: HTMLElement; open: boolean } | null;
+  /** Who is close enough to do something with, and where on their label to offer it. */
+  neighbor: (Neighbor & { slot: HTMLElement }) | null;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
@@ -80,7 +79,6 @@ export const useStore = create<State>(() => ({
   settings: readSettings(),
   players: {},
   you: null,
-  partner: null,
   neighbor: null,
   chat: [],
   whisperTo: null,

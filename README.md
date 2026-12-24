@@ -16,19 +16,18 @@ bun run dev
 
 Open http://localhost:5173 in two windows to see yourself from the other side.
 
-| Key            | What it does                                          |
-| -------------- | ----------------------------------------------------- |
-| WASD or arrows | Walk                                                  |
-| Shift          | Run                                                   |
-| Space          | Jump, or get up                                       |
-| Drag, scroll   | Turn the camera, zoom                                 |
-| Enter          | Chat, or `/w name` to whisper to one player           |
-| Q              | Emote wheel: hold, point and let go, or tap and click |
-| 1 to 6         | Emotes, straight away. Again to stop, or to roll over |
-| F              | Dance the same as someone who dances next to you      |
-| E              | Pat the cat next to you                               |
-| R              | Open your arms for a hug, or accept someone else's    |
-| Tab            | See who is here, while held                           |
+| Key            | What it does                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| WASD or arrows | Walk                                                                                          |
+| Shift          | Run                                                                                           |
+| Space          | Jump, or get up                                                                               |
+| Drag, scroll   | Turn the camera, zoom                                                                         |
+| Enter          | Chat, or `/w name` to whisper to one player                                                   |
+| Q              | Emote wheel: hold, point and let go, or tap and click                                         |
+| 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                         |
+| E              | Interact with the cat next to you: pat, hug, dance along, whisper. Works like the emote wheel |
+| R              | Accept a hug from someone with open arms                                                      |
+| Tab            | See who is here, while held                                                                   |
 
 The gear opens the graphics settings: resolution, shadows, plants and animals, for slower computers.
 

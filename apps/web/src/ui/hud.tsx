@@ -1,7 +1,7 @@
 import { LogOut, Settings, Smile } from 'lucide-react';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 
-import { EMOTES, type PickedEmote, type Touch } from '@campfire/shared';
+import { EMOTES, type PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -9,12 +9,11 @@ import { useStore } from '@/store';
 
 import { Chat } from './chat';
 import { ControlsHint } from './controls-hint';
-import { DanceAlong } from './dance-along';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
+import { InteractWheel } from './interact-wheel';
 import { PlayerList } from './player-list';
 import { SettingsDialog } from './settings-dialog';
-import { TouchButtons } from './touch-buttons';
 
 function RoundButton({ label, ...props }: { label: string } & ComponentProps<typeof Button>) {
   return (
@@ -31,15 +30,16 @@ function RoundButton({ label, ...props }: { label: string } & ComponentProps<typ
 
 export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
-  const [wheelOpen, setWheelOpen] = useState(false);
+  const [wheel, setWheel] = useState<'emotes' | 'interact' | null>(null);
+  const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
+  const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
   const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
 
   const stop = useCallback(() => session.stopEmote(), [session]);
-  const danceAlong = useCallback(() => session.danceAlong(), [session]);
-  const touch = useCallback((kind: Touch) => session.touch(kind), [session]);
 
-  // The number keys are a shortcut past the wheel
+  // The number keys are a shortcut past the wheel, unless they pick from the other one
   useEffect(() => {
+    if (wheel === 'interact') return;
     const listeners = new AbortController();
     window.addEventListener(
       'keydown',
@@ -51,7 +51,7 @@ export function Hud({ session }: { session: Session }) {
       { signal: listeners.signal },
     );
     return () => listeners.abort();
-  }, [pick]);
+  }, [pick, wheel]);
 
   // A button that was clicked would keep the focus, and take Space and Tab away from the game
   useEffect(() => {
@@ -71,7 +71,7 @@ export function Hud({ session }: { session: Session }) {
     <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-3 sm:p-4'>
       <div className='flex items-center justify-end gap-2'>
         <PlayerList />
-        <RoundButton label='Emotes (Q)' onClick={() => setWheelOpen(true)}>
+        <RoundButton label='Emotes (Q)' onClick={() => setWheel('emotes')}>
           <Smile />
         </RoundButton>
         <SettingsDialog>
@@ -86,8 +86,6 @@ export function Hud({ session }: { session: Session }) {
 
       <Fps session={session} />
 
-      <DanceAlong onJoin={danceAlong} />
-      <TouchButtons onTouch={touch} />
       <div className='absolute inset-x-4 top-16 flex justify-center'>
         {reconnecting ? (
           <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
@@ -100,12 +98,13 @@ export function Hud({ session }: { session: Session }) {
 
       <Chat onSend={(text, to) => session.say(text, to)} />
       <EmoteWheel
-        open={wheelOpen}
+        open={wheel === 'emotes'}
         current={session.currentEmote}
-        onOpenChange={setWheelOpen}
+        onOpenChange={openEmotes}
         onPick={pick}
         onStop={stop}
       />
+      <InteractWheel session={session} open={wheel === 'interact'} onOpenChange={openInteract} />
     </div>
   );
 }
