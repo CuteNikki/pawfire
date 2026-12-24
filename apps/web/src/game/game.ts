@@ -493,7 +493,11 @@ export class Game {
         this.others.get(event.id)?.cat.setFloatie(event.on);
         break;
       case 'fishing':
-        this.forAngler(event.id, now, (angler) => (event.at ? angler.cast(event.at) : angler.stop()));
+        this.forAngler(event.id, now, (angler) => {
+          if (event.at) angler.cast(event.at);
+          // What came up already is theirs to keep
+          else if (angler.isFishing) angler.stop();
+        });
         break;
       case 'bite':
         this.forAngler(event.id, now, (angler) => angler.bite(this.splashes));

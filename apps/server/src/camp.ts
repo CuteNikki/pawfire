@@ -188,7 +188,11 @@ export class Camp {
 
   private reel(member: Member) {
     const { line, player } = member;
-    if (!line) return;
+    if (!line) {
+      // They still see one, and would never get rid of it
+      member.send({ type: 'fishing', id: player.id, at: null });
+      return;
+    }
     member.line = player.fishing = null;
     const caught = line.until !== null && this.now() <= line.until + SLACK ? pickCatch(this.random) : null;
     player.carries = caught;

@@ -247,9 +247,8 @@ describe('fishing', () => {
       expect(event?.type === 'catch' && event.catch && CATCHES.includes(event.catch.kind)).toBe(true);
     }
     // One line, one fish
-    const { length } = ben;
     camp.handle('ben', { type: 'reel' });
-    expect(ben.length).toBe(length);
+    expect(ben.filter(({ type }) => type === 'catch').length).toBe(1);
   });
 
   test('too early there is nothing on it, and too late it got away until the next one', () => {
@@ -272,6 +271,13 @@ describe('fishing', () => {
     camp.handle('ben', { type: 'cast', at: spot });
     camp.handle('ben', { type: 'emote', emote: 'dance' });
     expect(anna.filter((event) => event.type === 'fishing' && event.at === null).length).toBe(2);
+  });
+
+  test('pulling in a line the camp knows nothing about takes it away', () => {
+    const { camp, join } = setup();
+    const ben = join('ben', poseAt(DOCK_END.x, DOCK_END.z));
+    camp.handle('ben', { type: 'reel' });
+    expect(last(ben)).toEqual({ type: 'fishing', id: 'ben', at: null });
   });
 
   test('a catch is carried around until it is thrown back', () => {
