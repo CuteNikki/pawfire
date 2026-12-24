@@ -1,8 +1,8 @@
 # Campfire
 
-A cozy multiplayer island for the browser. Pick a cat, walk around, chat and sit by the fire with up to 12 friends.
+A cozy multiplayer island for the browser. Make your own cat, walk around, chat and sit by the fire with up to 12 friends.
 
-This is the first step: walking together. Fishing, cooking, character customisation, proximity voice chat, camps with
+This is the first step: walking together. Fishing, cooking, clothes, proximity voice chat, camps with
 lobby codes and a bigger map are planned.
 
 ## Run it
@@ -28,7 +28,8 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 ## How it's built
 
 - `apps/web`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
-  made in code.
+  made in code: the cats are sculpted from
+  distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
 - `packages/shared`: what both need to agree on: the island's shape, how players move, and the messages.
 
