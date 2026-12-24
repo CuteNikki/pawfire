@@ -8,6 +8,12 @@ import type { Session } from './session';
 const CHAT_LINES = 60;
 const SAVED = 'campfire:look';
 
+export interface Someone {
+  name: string;
+  /** A picture of their cat, once it's taken. */
+  portrait: string | null;
+}
+
 export interface ChatLine {
   key: number;
   /** Nobody, for lines such as "Mochi joined". */
@@ -24,8 +30,10 @@ interface State {
   unsupported: boolean;
   name: string;
   look: Look;
-  /** Names by player id, one's own included. */
-  players: Record<string, string>;
+  /** Everyone at the camp by id, oneself included. */
+  players: Record<string, Someone>;
+  /** One's own id. */
+  you: string | null;
   chat: ChatLine[];
 }
 
@@ -51,6 +59,7 @@ export const useStore = create<State>(() => ({
   unsupported: false,
   ...readSaved(),
   players: {},
+  you: null,
   chat: [],
 }));
 
@@ -79,6 +88,13 @@ function addLine(name: string | null, text: string) {
   useStore.setState(({ chat }) => ({ chat: [...chat, { key: lineKey++, name, text }].slice(-CHAT_LINES) }));
 }
 
+export function setPortrait(id: string, portrait: string) {
+  const { players } = useStore.getState();
+  const player = players[id];
+  // They may have left while it was taken
+  if (player) useStore.setState({ players: { ...players, [id]: { ...player, portrait } } });
+}
+
 /** Keeps what the interface shows up to date with the server. */
 export function applyEvent(event: ServerEvent) {
   const { players, phase } = useStore.getState();
@@ -88,17 +104,18 @@ export function applyEvent(event: ServerEvent) {
       useStore.setState({
         phase: 'playing',
         error: null,
-        players: Object.fromEntries(event.players.map((player) => [player.id, player.name])),
+        players: Object.fromEntries(event.players.map(({ id, name }) => [id, { name, portrait: null }])),
+        you: event.you,
       });
       break;
     case 'joined':
-      useStore.setState({ players: { ...players, [event.player.id]: event.player.name } });
+      useStore.setState({ players: { ...players, [event.player.id]: { name: event.player.name, portrait: null } } });
       addLine(null, `${event.player.name} joined`);
       break;
     case 'left': {
-      const { [event.id]: name, ...rest } = players;
+      const { [event.id]: gone, ...rest } = players;
       useStore.setState({ players: rest });
-      if (name) addLine(null, `${name} left`);
+      if (gone) addLine(null, `${gone.name} left`);
       break;
     }
     case 'chat':

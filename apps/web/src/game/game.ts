@@ -18,6 +18,7 @@ import { Avatar, RemoteAvatar } from './avatar';
 import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
 import { Island } from './island';
+import { Portraits } from './portraits';
 import { ServerClock, turn } from './remote-motion';
 import { Sky } from './sky';
 
@@ -34,6 +35,7 @@ const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
 /** The 3D world: the island, the player's own cat and everyone else's. */
 export class Game {
+  readonly portraits: Portraits;
   private renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   private labels = new CSS2DRenderer();
   private scene = new THREE.Scene();
@@ -76,6 +78,7 @@ export class Game {
     Object.assign(this.orbit, MENU_CAMERA);
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root);
+    this.portraits = new Portraits(look);
     this.orbit.snap(this.eyes());
     // In the menu, dragging turns the cat around
     canvas.addEventListener(
@@ -178,6 +181,7 @@ export class Game {
     this.resizes.disconnect();
     this.clearOthers();
     this.me.dispose();
+    this.portraits.dispose();
     this.island.dispose();
     this.sky.dispose();
     catShapes.dispose();
@@ -202,6 +206,7 @@ export class Game {
     this.island.update(seconds);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
+    this.portraits.takeNext(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
   }

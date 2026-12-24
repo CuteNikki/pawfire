@@ -1,7 +1,7 @@
-import { LogOut, Smile, Users } from 'lucide-react';
+import { LogOut, Smile } from 'lucide-react';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 
-import { EMOTES, MAX_PLAYERS, type Emote } from '@campfire/shared';
+import { EMOTES, type Emote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -10,6 +10,7 @@ import { useStore } from '@/store';
 import { Chat } from './chat';
 import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
+import { PlayerList } from './player-list';
 
 function RoundButton({ label, ...props }: { label: string } & ComponentProps<typeof Button>) {
   return (
@@ -26,7 +27,6 @@ function RoundButton({ label, ...props }: { label: string } & ComponentProps<typ
 
 export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
-  const count = useStore((state) => Object.keys(state.players).length);
   const [wheelOpen, setWheelOpen] = useState(false);
   const pick = useCallback((emote: Emote) => session.emote(emote), [session]);
 
@@ -62,11 +62,7 @@ export function Hud({ session }: { session: Session }) {
   return (
     <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-3 sm:p-4'>
       <div className='flex items-center justify-end gap-2'>
-        <p className='flex h-9 items-center gap-2 rounded-full bg-card px-3 text-sm font-bold tabular-nums shadow-md'>
-          <Users className='size-4' aria-hidden />
-          <span className='sr-only'>Players:</span>
-          {count} / {MAX_PLAYERS}
-        </p>
+        <PlayerList />
         <RoundButton label='Emotes (Q)' onClick={() => setWheelOpen(true)}>
           <Smile />
         </RoundButton>

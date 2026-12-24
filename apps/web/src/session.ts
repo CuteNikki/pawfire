@@ -1,8 +1,8 @@
-import type { Emote } from '@campfire/shared';
+import type { Emote, Player } from '@campfire/shared';
 
 import { Game } from './game/game';
 import { Connection } from './net/connection';
-import { applyEvent, useStore } from './store';
+import { applyEvent, setPortrait, useStore } from './store';
 
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
@@ -34,6 +34,8 @@ export class Session {
       event: (event) => {
         this.game.handle(event);
         applyEvent(event);
+        if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
+        if (event.type === 'joined') this.takePortrait(event.player);
       },
       lost: () => useStore.setState({ phase: 'reconnecting' }),
       failed: (reason) => this.leave(ERRORS[reason]),
@@ -45,6 +47,10 @@ export class Session {
     this.connection = null;
     this.game.stop();
     useStore.setState({ phase: 'menu', error, players: {} });
+  }
+
+  private takePortrait({ id, look }: Player) {
+    void this.game.portraits.take(look).then((picture) => setPortrait(id, picture));
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */

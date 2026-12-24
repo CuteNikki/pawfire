@@ -25,6 +25,7 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | Enter          | Chat                                                  |
 | Q              | Emote wheel: hold, point and let go, or tap and click |
 | 1 to 5         | Emotes, straight away                                 |
+| Tab            | See who is here, while held                           |
 
 ## How it's built
 
