@@ -949,6 +949,16 @@ export function enjoy(pose: Joints, time: number, from: number) {
   pose.tailShake = 0.03;
 }
 
+/** Little steps, to turn around on the spot. `amount` goes up to 1. Changes the pose. */
+export function shuffle(pose: Joints, time: number, amount: number) {
+  const foot = sin(time * 13);
+  pose.leftLeg += max(0, foot) * -0.5 * amount;
+  pose.rightLeg += max(0, -foot) * -0.5 * amount;
+  pose.shift += foot * -0.012 * amount;
+  pose.sway += foot * 0.03 * amount;
+  pose.hop += abs(foot) * 0.018 * amount;
+}
+
 /** A burning tail comes before anything else: paws flapping, and hopping from one foot to the other. */
 export function flail(pose: Joints, time: number, standing: boolean) {
   const flap = sin(time * 26);

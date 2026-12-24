@@ -8,10 +8,12 @@ const STAY = 9000;
 
 const CONTROLS = [
   ['WASD', 'Walk'],
+  ['Tap WASD', 'Turn'],
   ['Shift', 'Run'],
   ['Space', 'Jump'],
   ['Drag', 'Look around'],
   ['Q', 'Emotes'],
+  ['E', 'Interact'],
   ['Enter', 'Chat'],
 ] as const;
 
@@ -44,11 +46,11 @@ export function ControlsHint() {
 
   return (
     <dl
-      className={`grid w-max max-w-full grid-cols-2 gap-x-6 gap-y-2 rounded-xl bg-card px-5 py-4 text-sm shadow-lg transition-[opacity,visibility] duration-700 sm:grid-cols-3 pointer-coarse:hidden ${faded ? 'invisible opacity-0' : ''}`}
+      className={`grid w-max max-w-full grid-cols-[auto_auto] gap-x-6 gap-y-2 rounded-xl bg-card px-5 py-4 text-sm shadow-lg transition-[opacity,visibility] duration-700 md:grid-cols-4 pointer-coarse:hidden ${faded ? 'invisible opacity-0' : ''}`}
     >
       {CONTROLS.map(([key, action]) => (
         <div key={key} className='flex items-center gap-2'>
-          <dt>
+          <dt className='whitespace-nowrap'>
             <Key>{key}</Key>
           </dt>
           <dd className='text-muted-foreground'>{action}</dd>

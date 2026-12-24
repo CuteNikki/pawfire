@@ -13,6 +13,7 @@ import {
   STANDING,
   step,
   TOUCH_REACH,
+  WALK_SPEED,
   type Body,
   type ClientEvent,
   type Dance,
@@ -63,6 +64,11 @@ const ERRAND_SECONDS = 1.8;
 const IN_LINE = 0.05;
 /** How long a hug waits for the other one to join in, in seconds. */
 const HUG_PATIENCE = 1;
+/**
+ * Tapping a direction turns on the spot, as a small push on a stick would, and holding it walks.
+ * `seconds` is how long a tap may take, and `ahead` how close, in radians, is facing that way already.
+ */
+const TAP = { seconds: 0.14, ahead: 0.2 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
@@ -96,6 +102,10 @@ export class Game {
   private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, ...STANDING };
   private yaw = 0;
   private speed = 0;
+  /** Where it turns to on the spot, after a tap of a direction. */
+  private heading: number | null = null;
+  /** The directions held a frame ago, and for how much longer they only turn, in seconds. */
+  private tap = { keys: 0, left: 0 };
   private playing = false;
   private menu = { left: 0, bottom: 0 };
   private settings = DEFAULT_SETTINGS;
@@ -186,6 +196,11 @@ export class Game {
     const round = (value: number) => Math.round(value * 1000) / 1000;
     const { x, y, z, grounded } = this.body;
     return { x: round(x), y: round(y), z: round(z), yaw: round(this.yaw), speed: round(this.speed), grounded };
+  }
+
+  /** Busy with someone, which decides where to look. */
+  private get isTouching() {
+    return this.errand !== null || isTouch(this.currentEmote);
   }
 
   /** What the player's cat is doing. */
@@ -488,14 +503,37 @@ export class Game {
     return visitor !== undefined && this.creatures.sitsOn(visitor);
   }
 
+  /** Whether the direction held only turns the cat for now, towards `yaw`. */
+  private isTapping(yaw: number, seconds: number) {
+    const keys = this.keyboard.directions;
+    const { tap } = this;
+    if (keys && !tap.keys) {
+      const settled = isLasting(this.currentEmote);
+      const stands = this.body.grounded && !this.keyboard.run && !this.isTouching && this.speed < WALK_SPEED / 4;
+      const turns = settled || Math.abs(turn(this.yaw, yaw)) > TAP.ahead;
+      tap.left = stands && turns ? TAP.seconds : 0;
+    } else {
+      tap.left -= seconds;
+    }
+    const taps = keys > 0 && tap.left > 0;
+    // Two keys are never let go of at quite the same time, so only another one changes the way
+    if (taps && keys > tap.keys) this.heading = yaw;
+    tap.keys = keys;
+    return taps;
+  }
+
   private walk(seconds: number) {
     const direction = this.keyboard.direction();
-    const moving = direction.lengthSq() > 0;
+    const steering = direction.lengthSq() > 0;
     // Up on the keyboard is away from the camera
     const sin = Math.sin(this.orbit.yaw);
     const cos = Math.cos(this.orbit.yaw);
     let x = direction.x * cos + direction.y * sin;
     let z = direction.y * cos - direction.x * sin;
+    const way = Math.atan2(x, z);
+    const moving = steering && !this.isTapping(way, seconds);
+    if (!steering) this.tap.keys = 0;
+    if (!moving) x = z = 0;
 
     let jump = this.keyboard.takeJump();
     if (jump && (this.currentEmote === 'sit' || isLying(this.currentEmote))) {
@@ -504,7 +542,7 @@ export class Game {
       jump = false;
     }
     // Whoever takes over the wheel has changed their mind
-    if (moving || jump) this.errand = null;
+    if (steering || jump) this.errand = null;
     const { errand } = this;
     if (errand) {
       const other = this.others.get(errand.to);
@@ -515,18 +553,22 @@ export class Game {
         // Something is in the way, so from here
         this.finishErrand();
       } else {
-        const way = this.placeBeside(other, errand.touch).sub(new THREE.Vector2(this.body.x, this.body.z));
-        const distance = way.length();
+        const path = this.placeBeside(other, errand.touch).sub(new THREE.Vector2(this.body.x, this.body.z));
+        const distance = path.length();
         if (distance < ARRIVED) this.finishErrand();
-        else ({ x, y: z } = way.multiplyScalar(Math.min(1, distance / SLOW_DOWN) / distance));
+        else ({ x, y: z } = path.multiplyScalar(Math.min(1, distance / SLOW_DOWN) / distance));
       }
     }
     const before = { x: this.body.x, z: this.body.z };
     step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
 
-    if (moving) this.yaw += turn(this.yaw, Math.atan2(x, z)) * (1 - Math.exp(-14 * seconds));
-    const facing = moving ? null : this.facing();
+    if (moving) this.yaw += turn(this.yaw, way) * (1 - Math.exp(-14 * seconds));
+    if (moving || this.isTouching) this.heading = null;
+    // Whoever turns away while they hold their arms open means it
+    if (this.heading !== null && this.currentEmote === 'openArms') this.me.cat.other = null;
+    const facing = moving ? null : (this.heading ?? this.facing());
     if (facing !== null) this.yaw += turn(this.yaw, facing) * (1 - Math.exp(-10 * seconds));
+    if (this.heading !== null && Math.abs(turn(this.yaw, this.heading)) < 0.01) this.heading = null;
     if (moving || !this.body.grounded) this.me.cat.stopLooping();
     if (seconds > 0) this.speed = Math.hypot(this.body.x - before.x, this.body.z - before.z) / seconds;
   }
@@ -543,6 +585,7 @@ export class Game {
   private moveTo(pose: Pose) {
     Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, ...STANDING, grounded: pose.grounded });
     this.yaw = pose.yaw;
+    this.heading = null;
     this.speed = 0;
     this.lastSent = JSON.stringify(this.pose());
   }

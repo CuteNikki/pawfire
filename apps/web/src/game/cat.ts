@@ -23,6 +23,7 @@ import {
   POSES,
   REST,
   scratch,
+  shuffle,
   TailTakes,
   Takes,
   type Action,
@@ -136,6 +137,8 @@ export class Cat {
   private tailTakes = new TailTakes();
   /** Where it was a moment ago, for the tail to trail behind. */
   private before = { yaw: 0, height: 0 };
+  /** How fast it turns, in radians a second. */
+  private turning = 0;
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
@@ -431,6 +434,7 @@ export class Cat {
       pose.chestSway += down * 1.1 * pose.rightReach;
       pose.tilt += down * 0.6 * pose.rightReach;
     }
+    if (!emote && still) shuffle(pose, time, THREE.MathUtils.clamp(Math.abs(this.turning) / 2 - 0.2, 0, 1));
     // Into it to get going, and back to stop
     if (!emote && grounded) pose.lean += THREE.MathUtils.clamp((speed - this.usualSpeed) * 0.05, -0.24, 0.12);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
@@ -565,6 +569,7 @@ export class Cat {
       ? { turning: turn(before.yaw, yaw) / seconds, rising: (height - before.height) / seconds }
       : { turning: 0, rising: 0 };
     this.before = { yaw, height };
+    this.turning += (push.turning - this.turning) * (1 - Math.exp(-12 * seconds));
     this.tail.update(joints, push, seconds);
     this.tailFire.update(this.time, seconds);
   }

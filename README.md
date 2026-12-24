@@ -18,7 +18,7 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 
 | Key            | What it does                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------- |
-| WASD or arrows | Walk                                                                                          |
+| WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                            |
 | Shift          | Run                                                                                           |
 | Space          | Jump, or get up                                                                               |
 | Drag, scroll   | Turn the camera, zoom                                                                         |

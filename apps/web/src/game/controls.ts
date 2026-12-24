@@ -54,6 +54,11 @@ export class Keyboard {
     return jumped;
   }
 
+  /** How many of the keys for a direction are held. */
+  get directions() {
+    return [...this.held].filter((code) => code in MOVE_KEYS).length;
+  }
+
   /** The direction held, seen from the camera, at most 1 long. */
   direction() {
     const direction = new THREE.Vector2();
