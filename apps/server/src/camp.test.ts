@@ -234,6 +234,16 @@ test('the time of day is the same for everyone, and changes for all of them', ()
   });
 });
 
+test('the weather changes for everyone', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  expect(anna[0]).toMatchObject({ campWeather: { picked: null } });
+  camp.handle('anna', { type: 'weather', weather: 'snow' });
+  const campWeather = { picked: 'snow' as const, seed: expect.any(Number) };
+  expect(anna.at(-1)).toEqual({ type: 'weather', id: 'anna', campWeather });
+  expect(join('ben')[0]).toMatchObject({ campWeather });
+});
+
 test('a new look shows to everyone, also to those who join later', () => {
   const { camp, join } = setup();
   const anna = join('anna');

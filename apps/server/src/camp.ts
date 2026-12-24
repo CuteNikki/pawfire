@@ -16,6 +16,7 @@ import {
   SPAWN,
   TOUCH_REACH,
   type CampTime,
+  type CampWeather,
   type ClientEvent,
   type Dance,
   type Player,
@@ -58,13 +59,16 @@ function isWashedAshore(from: Pose, to: Pose) {
 export class Camp {
   private members = new Map<string, Member>();
   private campTime: CampTime;
+  private campWeather: CampWeather;
 
   /** `now` is a clock in ms, which tests replace. */
   constructor(
     private now: () => number = () => performance.now(),
     private random: () => number = Math.random,
   ) {
-    this.campTime = { hour: MORNING, since: this.time, moves: true, seed: Math.floor(this.random() * 2 ** 31) };
+    const seed = () => Math.floor(this.random() * 2 ** 31);
+    this.campTime = { hour: MORNING, since: this.time, moves: true, seed: seed() };
+    this.campWeather = { picked: null, seed: seed() };
   }
 
   get size() {
@@ -108,6 +112,7 @@ export class Camp {
       you: id,
       players: [...this.members.values()].map((member) => member.player),
       campTime: this.campTime,
+      campWeather: this.campWeather,
     });
   }
 
@@ -167,6 +172,11 @@ export class Camp {
           set: event.hour !== undefined,
           aurora: event.aurora ?? false,
         });
+        return;
+      case 'weather':
+        if (!member.emotes.take(this.now())) return;
+        this.campWeather = { ...this.campWeather, picked: event.weather };
+        this.broadcast({ type: 'weather', id, campWeather: this.campWeather });
         return;
       case 'cast':
         this.cast(member, event.at);

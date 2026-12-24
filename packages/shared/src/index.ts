@@ -6,4 +6,5 @@ export * from './random';
 export * from './rock';
 export * from './surfaces';
 export * from './time';
+export * from './weather';
 export * from './world';
