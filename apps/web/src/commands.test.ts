@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { readCommand, suggest } from './commands';
+import { isQuestion, readCommand, suggest } from './commands';
 import { splitMentions } from './mentions';
 
 const [mo, mochi, long] = [
@@ -13,6 +13,8 @@ const read = (line: string) => readCommand(line, people);
 const names = (typed: string) =>
   suggest(typed, people).map((found) => {
     if (found.kind === 'command') return `/${found.command.name}`;
+    if (found.kind === 'rule') return found.rule;
+    if (found.kind === 'value') return found.value;
     return 'word' in found ? found.word : found.someone.name;
   });
 
@@ -40,7 +42,7 @@ test('never takes a command that went wrong for a message', () => {
 });
 
 test('suggests commands, and then names', () => {
-  expect(names('/')).toEqual(['/whisper', '/time', '/weather', '/season', '/help']);
+  expect(names('/')).toEqual(['/whisper', '/time', '/weather', '/season', '/rule', '/help']);
   expect(names('/w')).toEqual(['/whisper', '/weather']);
   expect(names('/he')).toEqual(['/help']);
   expect(names('/w ')).toEqual(['Mo', 'Mochi', 'Mochi the Cat']);
@@ -77,6 +79,31 @@ test('reads the weather and the season', () => {
   expect(names('/season s')).toEqual(['spring', 'summer', 'stop']);
   expect(read('/weather hail')).toEqual({ error: expect.any(String) });
   expect(names('/weather s')).toEqual(['storm', 'snow', 'stop']);
+});
+
+test('reads rules', () => {
+  const rule = (line: string) => {
+    const asked = read(line);
+    return asked && 'change' in asked && asked.change;
+  };
+  expect(read('/rule')).toEqual({ name: 'rule', rule: null, change: null });
+  expect(read('/rule daymInutes')).toEqual({ name: 'rule', rule: 'dayMinutes', change: null });
+  expect(rule('/rule dayMinutes 40')).toEqual({ rule: 'dayMinutes', value: 40 });
+  expect(rule('/rule timecycle off')).toEqual({ rule: 'timeCycle', value: false });
+  expect(rule('/rule seasonDays calendar')).toEqual({ rule: 'seasonDays', value: null });
+  for (const line of ['/rule gravity 2', '/rule dayMinutes 0', '/rule dayMinutes calendar', '/rule timeCycle 5'])
+    expect(read(line)).toEqual({ error: expect.any(String) });
+  expect(names('/rule s')).toEqual(['seasonCycle', 'seasonDays']);
+  expect(names('/rule timeCycle ')).toEqual(['on', 'off']);
+  expect(names('/rule dayMinutes 1')).toEqual(['10', '1440']);
+  expect(names('/rule day 1')).toEqual([]);
+});
+
+test('knows a whole question from a line that is still being typed', () => {
+  for (const line of ['/time', '/weather ', '/rule', '/rule dayMinutes', '/rule daymInutes '])
+    expect(isQuestion(line)).toBe(true);
+  for (const line of ['/time n', '/rule day', '/rule dayMinutes 4', '/w ', 'time'])
+    expect(isQuestion(line)).toBe(false);
 });
 
 test('suggests names after an @, but not in the middle of a word', () => {

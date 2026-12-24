@@ -10,9 +10,15 @@ export const natureOf = (season: Season): Nature => (season === 'christmas' ? 'w
 /** The season at a camp, the same for everyone there. */
 export interface CampSeason {
   season: Season;
-  /** Whether it follows the calendar, or stays what it is. */
+  /** Whether another one comes after it, or it stays what it is. */
   moves: boolean;
+  /** How many of the camp's days it has, or null to follow the calendar. */
+  days: number | null;
 }
+
+const YEAR = ['spring', 'summer', 'fall', 'winter'] as const satisfies Nature[];
+export const seasonAfter = (season: Season): Season =>
+  YEAR[(YEAR.indexOf(natureOf(season)) + 1) % YEAR.length] ?? 'spring';
 
 /** When each begins, as month and day, in the order they come in. */
 const STARTS: readonly [month: number, day: number, season: Season][] = [

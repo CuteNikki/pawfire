@@ -5,7 +5,7 @@ export const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'] as c
 export type Weather = (typeof WEATHERS)[number];
 export const isWeather = (value: unknown): value is Weather => WEATHERS.includes(value as Weather);
 
-/** How long it stays the same before it may change, in ms. */
+/** How long it stays the same before it may change in the beginning, in ms. */
 export const SPELL = 5 * 60_000;
 /** How often there's each kind, as shares of 1. */
 const CHANCES: Record<Nature, Record<Weather, number>> = {
@@ -24,18 +24,34 @@ export interface CampWeather {
   picked: Weather | null;
   /** Any number, for each camp to get its own. */
   seed: number;
+  /** How long each spell of it is, in ms. */
+  length: number;
+  /** A spell and when it began, on the server's clock in ms, for counting on from there. The first one is 0. */
+  spell: number;
+  since: number;
 }
 
+const spellAt = ({ length, spell, since }: CampWeather, now: number) => spell + Math.floor((now - since) / length);
+
 /** What the weather is like when the server's clock says `now`. */
-export function weatherAt({ picked, seed }: CampWeather, season: Season, now: number): Weather {
+export function weatherAt(weather: CampWeather, season: Season, now: number): Weather {
+  const { picked, seed } = weather;
   if (picked) return picked;
-  const spell = Math.floor(now / SPELL);
+  const spell = spellAt(weather, now);
   // A camp opens in the sun
   if (spell <= 0) return 'clear';
   let left = createRandom(seed + spell)();
   const chances = CHANCES[natureOf(season)];
   return WEATHERS.find((weather) => (left -= chances[weather]) < 0) ?? 'clear';
 }
+
+/** Makes its spells longer or shorter, beginning with the current one. */
+export const setSpells = (weather: CampWeather, length: number, now: number): CampWeather => ({
+  ...weather,
+  length,
+  spell: spellAt(weather, now),
+  since: now,
+});
 
 /** The last lightning in a storm: how many ms ago it was, and in which direction, in radians. */
 export function lightningAt({ seed }: CampWeather, now: number) {

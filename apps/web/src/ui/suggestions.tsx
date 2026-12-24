@@ -1,4 +1,4 @@
-import { aboutWord, type Suggestion } from '@/commands';
+import { aboutWord, RULES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
 /** How many there are at most. More are found by typing on. */
@@ -15,6 +15,8 @@ interface Props {
 
 function keyOf(suggestion: Suggestion) {
   if (suggestion.kind === 'command') return suggestion.command.name;
+  if (suggestion.kind === 'rule') return suggestion.rule;
+  if (suggestion.kind === 'value') return suggestion.value;
   return 'word' in suggestion ? suggestion.word : suggestion.someone.id;
 }
 
@@ -63,6 +65,18 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
               <>
                 <span className='font-bold'>{suggestion.word}</span>
                 <About>{aboutWord(suggestion)}</About>
+              </>
+            )}
+            {suggestion.kind === 'rule' && (
+              <>
+                <span className='font-bold'>{suggestion.rule}</span>
+                <About>{RULES[suggestion.rule].about}</About>
+              </>
+            )}
+            {suggestion.kind === 'value' && (
+              <>
+                <span className='font-bold'>{suggestion.value}</span>
+                <About>{RULES[suggestion.rule].values[suggestion.value] ?? ''}</About>
               </>
             )}
             {someone && (

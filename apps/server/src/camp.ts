@@ -3,6 +3,8 @@ import {
   BITE_TIME,
   CAST_REACH,
   changeTime,
+  DAY_LENGTH,
+  daysAt,
   DistanceBudget,
   floorHeight,
   hasFish,
@@ -10,11 +12,15 @@ import {
   isLasting,
   isReachable,
   MAX_PLAYERS,
+  MINUTE,
   MORNING,
   pickCatch,
+  seasonAfter,
   seasonOn,
+  setSpells,
   shoreNear,
   SPAWN,
+  SPELL,
   TOUCH_REACH,
   weatherAt,
   type CampSeason,
@@ -22,11 +28,15 @@ import {
   type CampWeather,
   type ClientEvent,
   type Dance,
+  type Pace,
   type Player,
   type Point,
   type Pose,
+  type RuleChange,
+  type Season,
   type ServerEvent,
   type Touch,
+  type Weather,
 } from '@campfire/shared';
 
 import { RateLimit } from './rate-limit';
@@ -64,6 +74,8 @@ export class Camp {
   private campTime: CampTime;
   private campWeather: CampWeather;
   private campSeason: CampSeason;
+  /** Which of the camp's days the season began on. */
+  private seasonStart = 0;
 
   /** `now` is a clock in ms and `today` a calendar, which tests replace. */
   constructor(
@@ -72,9 +84,9 @@ export class Camp {
     private today: () => Date = () => new Date(),
   ) {
     const seed = () => Math.floor(this.random() * 2 ** 31);
-    this.campTime = { hour: MORNING, since: this.time, moves: true, seed: seed() };
-    this.campWeather = { picked: null, seed: seed() };
-    this.campSeason = { season: seasonOn(this.today()), moves: true };
+    this.campTime = { hour: MORNING, since: this.time, moves: true, length: DAY_LENGTH, seed: seed() };
+    this.campWeather = { picked: null, seed: seed(), length: SPELL, spell: 0, since: this.time };
+    this.campSeason = { season: seasonOn(this.today()), moves: true, days: null };
   }
 
   get size() {
@@ -182,21 +194,21 @@ export class Camp {
         return;
       case 'weather': {
         if (!member.emotes.take(this.now())) return;
-        const { change } = event;
-        const now = weatherAt(this.campWeather, this.campSeason.season, this.time);
-        this.campWeather = { ...this.campWeather, picked: change === 'go' ? null : change === 'stop' ? now : change };
-        this.broadcast({ type: 'weather', id, campWeather: this.campWeather, change });
+        this.setWeather(event.change);
+        this.broadcast({ type: 'weather', id, campWeather: this.campWeather, change: event.change });
         return;
       }
       case 'season': {
         if (!member.emotes.take(this.now())) return;
-        const { change } = event;
-        const { season } = this.campSeason;
-        this.campSeason =
-          change === 'go'
-            ? { season: seasonOn(this.today()), moves: true }
-            : { season: change === 'stop' ? season : change, moves: false };
-        this.broadcast({ type: 'season', id, campSeason: this.campSeason, change });
+        this.setSeason(event.change);
+        this.broadcast({ type: 'season', id, campSeason: this.campSeason, change: event.change });
+        return;
+      }
+      case 'rule': {
+        if (!member.emotes.take(this.now())) return;
+        this.setRule(event);
+        const { campTime, campWeather, campSeason } = this;
+        this.broadcast({ ...event, id, campTime, campWeather, campSeason });
         return;
       }
       case 'cast':
@@ -217,11 +229,52 @@ export class Camp {
     }
   }
 
+  private setWeather(change: Weather | Pace) {
+    const now = weatherAt(this.campWeather, this.campSeason.season, this.time);
+    this.campWeather = { ...this.campWeather, picked: change === 'go' ? null : change === 'stop' ? now : change };
+  }
+
+  private setSeason(change: Season | Pace) {
+    const { season, days } = this.campSeason;
+    this.seasonStart = daysAt(this.campTime, this.time);
+    if (change !== 'go') this.campSeason = { season: change === 'stop' ? season : change, moves: false, days };
+    // With days of its own, a camp goes on from the season it has
+    else this.campSeason = { season: days === null ? seasonOn(this.today()) : season, moves: true, days };
+  }
+
+  private setRule({ rule, value }: RuleChange) {
+    switch (rule) {
+      case 'timeCycle':
+        this.campTime = changeTime(this.campTime, { moves: value }, this.time);
+        return;
+      case 'dayMinutes':
+        this.campTime = changeTime(this.campTime, { length: value * MINUTE }, this.time);
+        return;
+      case 'weatherCycle':
+        this.setWeather(value ? 'go' : 'stop');
+        return;
+      case 'weatherMinutes':
+        this.campWeather = setSpells(this.campWeather, value * MINUTE, this.time);
+        return;
+      case 'seasonDays':
+        this.campSeason = { ...this.campSeason, days: value };
+        if (this.campSeason.moves) this.setSeason('go');
+        return;
+      case 'seasonCycle':
+        this.setSeason(value ? 'go' : 'stop');
+    }
+  }
+
   /** Goes on to the next season once its day has come. */
   turnSeason() {
-    const season = seasonOn(this.today());
-    if (!this.campSeason.moves || season === this.campSeason.season) return;
-    this.campSeason = { season, moves: true };
+    const { season: last, moves, days } = this.campSeason;
+    if (!moves) return;
+    const today = daysAt(this.campTime, this.time);
+    const isOver = days !== null && today >= this.seasonStart + days;
+    const season = days === null ? seasonOn(this.today()) : isOver ? seasonAfter(last) : last;
+    if (season === last) return;
+    this.seasonStart = today;
+    this.campSeason = { season, moves, days };
     this.broadcast({ type: 'season', id: null, campSeason: this.campSeason, change: season });
   }
 

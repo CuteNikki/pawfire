@@ -15,6 +15,7 @@ import {
   lightningAt,
   natureOf,
   RACK,
+  rulesOf,
   seasonOn,
   SEEDS,
   SEND_RATE,
@@ -218,7 +219,7 @@ export class Game {
   private clock = new ServerClock();
   private campTime: CampTime | null = null;
   private campWeather: CampWeather | null = null;
-  private campSeason: CampSeason = { season: seasonOn(new Date()), moves: true };
+  private campSeason: CampSeason = { season: seasonOn(new Date()), moves: true, days: null };
   private weatherNow = new WeatherNow();
   private seasonNow = new SeasonNow();
   private precipitation = new Precipitation();
@@ -402,7 +403,13 @@ export class Game {
     );
   }
 
-  /** Which season it is at the camp, and whether it follows the calendar. */
+  /** What goes on by itself at the camp, and how fast. */
+  get rules() {
+    const { campTime, campWeather, campSeason } = this;
+    return campTime && campWeather && rulesOf(campTime, campWeather, campSeason);
+  }
+
+  /** Which season it is at the camp, and whether it changes by itself. */
   get season() {
     return this.campSeason;
   }
@@ -644,6 +651,11 @@ export class Game {
         break;
       case 'weather':
         this.campWeather = event.campWeather;
+        break;
+      case 'rule':
+        this.campTime = event.campTime;
+        this.campWeather = event.campWeather;
+        this.campSeason = event.campSeason;
         break;
       case 'season':
         this.campSeason = event.campSeason;

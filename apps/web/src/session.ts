@@ -1,4 +1,4 @@
-import type { Look, Pace, PickedEmote, Player, Season, TimeChange, Touch, Weather } from '@campfire/shared';
+import type { Look, Pace, PickedEmote, Player, RuleChange, Season, TimeChange, Touch, Weather } from '@campfire/shared';
 
 import { buzz } from './device';
 import { Game } from './game/game';
@@ -123,7 +123,7 @@ export class Session {
     this.connection?.send({ type: 'weather', change });
   }
 
-  /** Which season it is at the camp, and whether it follows the calendar. */
+  /** Which season it is at the camp, and whether it changes by itself. */
   get season() {
     return this.game.season;
   }
@@ -131,6 +131,15 @@ export class Session {
   /** Picks it for everyone, stops it or lets it go on. */
   changeSeason(change: Season | Pace) {
     this.connection?.send({ type: 'season', change });
+  }
+
+  /** What goes on by itself at the camp, and how fast. */
+  get rules() {
+    return this.game.rules;
+  }
+
+  changeRule(change: RuleChange) {
+    this.connection?.send({ type: 'rule', ...change });
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */

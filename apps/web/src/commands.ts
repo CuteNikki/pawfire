@@ -1,4 +1,14 @@
-import { type Pace, type Season, type TimeChange, type Weather } from '@campfire/shared';
+import {
+  LIMITS,
+  parseRule,
+  RULE_NAMES,
+  type Pace,
+  type RuleChange,
+  type RuleName,
+  type Season,
+  type TimeChange,
+  type Weather,
+} from '@campfire/shared';
 
 import { nameAtStart } from './mentions';
 
@@ -13,6 +23,7 @@ export const COMMANDS = [
   { name: 'time', short: null, needs: 'night, 18:30, stop, go', about: 'What time it is, or changes it' },
   { name: 'weather', short: null, needs: 'rain, snow, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
+  { name: 'rule', short: null, needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -50,8 +61,45 @@ export const YEAR = {
   winter: 'Snow everywhere',
   christmas: 'Winter with lights and a tree',
   stop: 'It stays what it is',
-  go: 'It follows the calendar',
+  go: 'It changes by itself',
 } as const satisfies Record<Season | Pace, string>;
+
+const SWITCH = { on: 'It changes by itself', off: 'It stays what it is' };
+/** What each rule is about, and what it can be. Other numbers work too. */
+export const RULES: Record<RuleName, { about: string; values: Record<string, string> }> = {
+  timeCycle: { about: 'Whether time goes on', values: SWITCH },
+  dayMinutes: {
+    about: 'How long a day takes',
+    values: { 10: 'Quick', 20: 'The usual', 60: 'An hour', 1440: 'As long as a real one' },
+  },
+  weatherCycle: { about: 'Whether the weather changes', values: SWITCH },
+  weatherMinutes: {
+    about: 'How long weather lasts',
+    values: { 2: 'Quick', 5: 'The usual', 20: 'As long as a usual day' },
+  },
+  seasonCycle: { about: 'Whether seasons change', values: SWITCH },
+  seasonDays: {
+    about: 'How many days a season has',
+    values: { calendar: 'The same as outside', 1: 'A new one every day', 3: 'Quick', 7: 'A week at the camp' },
+  },
+};
+/** A rule's value the way it's typed. */
+export const ruleText = (value: RuleChange['value']) =>
+  value === null ? 'calendar' : typeof value === 'boolean' ? (value ? 'on' : 'off') : String(value);
+const RULE_WORDS: Record<string, boolean | null> = { on: true, true: true, off: false, false: false, calendar: null };
+
+function readRule(typed: string): Asked {
+  const [name = '', word] = typed.toLowerCase().split(/\s+/);
+  if (!name) return { name: 'rule', rule: null, change: null };
+  const rule = RULE_NAMES.find((one) => one.toLowerCase() === name);
+  if (!rule) return { error: `Try /rule with one of these: ${RULE_NAMES.join(', ')}` };
+  if (!word) return { name: 'rule', rule, change: null };
+  const change = parseRule(rule, Object.hasOwn(RULE_WORDS, word) ? RULE_WORDS[word] : Number(word));
+  if (change) return { name: 'rule', rule, change };
+  if (!(rule in LIMITS)) return { error: `${rule} can be on or off` };
+  const [least, most] = LIMITS[rule as keyof typeof LIMITS];
+  return { error: `${rule} can be from ${least} to ${most}${rule === 'seasonDays' ? ', or calendar' : ''}` };
+}
 
 /** The commands that take one word out of a few. */
 const WORDS = { weather: SKIES, season: YEAR };
@@ -86,6 +134,8 @@ export type Asked =
   /** The same. */
   | { name: 'weather'; change: ChangeOf<'weather'> | null }
   | { name: 'season'; change: ChangeOf<'season'> | null }
+  /** Without a rule it asks for all of them, and without a change for that one. */
+  | { name: 'rule'; rule: RuleName | null; change: RuleChange | null }
   | { name: 'whisper'; to: Someone; text: string }
   | { error: string };
 
@@ -110,11 +160,21 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
     if (command.name === 'season' && isOneOf(YEAR, typed)) return { name: 'season', change: typed };
     return { error: `Try /${command.name} with one of these: ${Object.keys(WORDS[command.name]).join(', ')}` };
   }
+  if (command.name === 'rule') return readRule(rest.trim());
   const words = rest.replace(/^@/, '');
   if (!words) return { error: `Write it like this: ${usageOf(command)}` };
   const to = nameAtStart(words, others);
   if (!to) return { error: 'Nobody else here has that name' };
   return { name: 'whisper', to, text: words.slice(to.name.length).trim() };
+}
+
+/** Whether a line is a whole question, such as what time it is, and more would only change that. */
+export function isQuestion(line: string) {
+  const [, asked, rest = ''] = /^\/(time|weather|season|rule)\s*(\w*)\s*$/i.exec(line) ?? [];
+  if (!asked) return false;
+  return (
+    !rest || (asked.toLowerCase() === 'rule' && RULE_NAMES.some((rule) => rule.toLowerCase() === rest.toLowerCase()))
+  );
 }
 
 /** One way to finish what is being typed. */
@@ -123,6 +183,9 @@ export type Suggestion =
   | { kind: 'time'; word: TimeWord }
   | { kind: 'weather'; word: ChangeOf<'weather'> }
   | { kind: 'season'; word: ChangeOf<'season'> }
+  | { kind: 'rule'; rule: RuleName }
+  /** What to set a rule to. */
+  | { kind: 'value'; rule: RuleName; value: string }
   /** Someone to whisper to. */
   | { kind: 'whisper'; someone: Someone }
   /** Someone's name in a message, in place of what was typed since `from`. */
@@ -143,6 +206,14 @@ export function suggest(typed: string, others: readonly Someone[]): Suggestion[]
     return Object.keys(words)
       .filter((word) => word.startsWith(begun))
       .map((word) => ({ kind: asked, word }) as Suggestion);
+  }
+  const [, ruled, set] = /^\/rule\s+(\p{L}*)(?:\s+(\w*))?$/iu.exec(typed.toLowerCase()) ?? [];
+  if (ruled !== undefined) {
+    const rules = RULE_NAMES.filter((rule) => rule.toLowerCase().startsWith(ruled));
+    if (set === undefined) return rules.map((rule) => ({ kind: 'rule', rule }));
+    const rule = rules.find((one) => one.toLowerCase() === ruled);
+    const values = rule ? Object.keys(RULES[rule].values).filter((value) => value.startsWith(set)) : [];
+    return rule ? values.map((value) => ({ kind: 'value', rule, value })) : [];
   }
   const named = (part: string) => {
     const lower = part.toLowerCase();

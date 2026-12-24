@@ -1,5 +1,6 @@
 import type { Catch } from './fish';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
+import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
 import type { CampTime, TimeChange } from './time';
 import { isWeather, type CampWeather, type Weather } from './weather';
@@ -79,6 +80,8 @@ export type ClientEvent =
   /** Picks the weather or the season for the whole camp, which stays until someone lets it go on. */
   | { type: 'weather'; change: Weather | Pace }
   | { type: 'season'; change: Season | Pace }
+  /** Changes how the camp goes on by itself, and how fast. */
+  | ({ type: 'rule' } & RuleChange)
   /** Casts a line. Walking off or doing something else ends it. */
   | { type: 'cast'; at: Point }
   /** Pulls the line in, hopefully with something on it. */
@@ -116,6 +119,8 @@ export type ServerEvent =
   | { type: 'weather'; id: string; campWeather: CampWeather; change: Weather | Pace }
   /** Without an `id`, a new season began by itself. */
   | { type: 'season'; id: string | null; campSeason: CampSeason; change: Season | Pace }
+  /** Someone changed a rule, and this is what it's like at the camp with it. */
+  | ({ type: 'rule'; id: string; campTime: CampTime; campWeather: CampWeather; campSeason: CampSeason } & RuleChange)
   /** Someone else casts a line, or null if a line is gone. One's own only comes back if it wasn't allowed. */
   | { type: 'fishing'; id: string; at: Point | null }
   /** Something pulls on someone's line, for `BITE_TIME`. */
@@ -208,6 +213,10 @@ export function parseClientEvent(message: string): ClientEvent | null {
     case 'season': {
       const { change } = event;
       return isPace(change) || isSeason(change) ? { type: 'season', change } : null;
+    }
+    case 'rule': {
+      const change = parseRule(event.rule, event.value);
+      return change && { type: 'rule', ...change };
     }
     case 'cast':
     case 'release': {

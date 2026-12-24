@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
 
 import { SEASONS } from './season';
-import { lightningAt, SPELL, weatherAt } from './weather';
+import { lightningAt, setSpells, SPELL, weatherAt, type CampWeather } from './weather';
+
+const weather: CampWeather = { picked: null, seed: 12, length: SPELL, spell: 0, since: 0 };
 
 test('weather comes and goes, the same for everyone, and it suits the season', () => {
-  const camp = { picked: null, seed: 12 };
   const found = SEASONS.map((season) => {
-    expect(weatherAt(camp, season, 0)).toBe('clear');
-    expect(weatherAt(camp, season, SPELL * 7.9)).toBe(weatherAt(camp, season, SPELL * 7));
-    const spells = Array.from({ length: 2000 }, (_, i) => weatherAt(camp, season, (i + 1) * SPELL));
+    expect(weatherAt(weather, season, 0)).toBe('clear');
+    expect(weatherAt(weather, season, SPELL * 7.9)).toBe(weatherAt(weather, season, SPELL * 7));
+    const spells = Array.from({ length: 2000 }, (_, i) => weatherAt(weather, season, (i + 1) * SPELL));
     return (kind: string) => spells.filter((weather) => weather === kind).length / spells.length;
   });
   for (const share of found) expect(share('clear')).toBeGreaterThan(0.35);
@@ -17,14 +18,23 @@ test('weather comes and goes, the same for everyone, and it suits the season', (
 });
 
 test('weather someone has picked stays', () => {
-  for (const now of [0, SPELL, SPELL * 50]) expect(weatherAt({ picked: 'snow', seed: 3 }, 'summer', now)).toBe('snow');
+  for (const now of [0, SPELL, SPELL * 50])
+    expect(weatherAt({ ...weather, picked: 'snow' }, 'summer', now)).toBe('snow');
+});
+
+test('it stays what it is while its spells get longer or shorter, and then goes on', () => {
+  for (let i = 0; i < 40; i++) {
+    const now = SPELL * (i + 0.5);
+    const quick = setSpells(weather, SPELL / 10, now);
+    expect(weatherAt(quick, 'fall', now)).toBe(weatherAt(weather, 'fall', now));
+    expect(weatherAt(quick, 'fall', now + SPELL / 10)).toBe(weatherAt(weather, 'fall', now + SPELL));
+  }
 });
 
 test('lightning strikes now and then, never twice within a second', () => {
-  const camp = { picked: null, seed: 5 };
   const strikes: number[] = [];
   for (let now = 0; now < 600_000; now += 50) {
-    const lightning = lightningAt(camp, now);
+    const lightning = lightningAt(weather, now);
     if (!lightning) continue;
     const at = Math.round(now - lightning.ago);
     if (at !== strikes.at(-1)) strikes.push(at);

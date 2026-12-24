@@ -44,7 +44,13 @@ A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, a
 or `/time go` changes it for everyone there. Some nights have an aurora, and
 `/time aurora` brings one up. The weather comes and goes by itself: `/weather` tells what it's like, and `/weather snow`,
 `/weather rain`, `/weather storm`, `/weather fog`, `/weather cloudy` or `/weather clear` picks one for everyone.
-`/weather auto` lets it change by itself again.
+`/weather stop` keeps it from changing and `/weather go` lets it go on. The seasons follow the calendar, with their
+own colors and weather, and `/season` does the same for them: `spring`, `summer`, `fall`, `winter`, `christmas`,
+`stop` and `go`.
+
+`/rule` lists what goes on by itself and how fast: `timeCycle`, `dayMinutes`, `weatherCycle`, `weatherMinutes`,
+`seasonCycle` and `seasonDays`. `/rule dayMinutes 60` makes a day an hour long, and `/rule seasonDays 3` brings a new
+season every three days at the camp instead of following the calendar.
 
 Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
 

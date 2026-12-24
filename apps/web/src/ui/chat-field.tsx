@@ -2,8 +2,29 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { cleanText, clockTime, MAX_CHAT_LENGTH, type Season, type TimeChange, type Weather } from '@campfire/shared';
-import { COMMANDS, readCommand, suggest, TIMES, usageOf, type ChangeOf, type Suggestion } from '@/commands';
+import {
+  cleanText,
+  clockTime,
+  MAX_CHAT_LENGTH,
+  RULE_NAMES,
+  type RuleChange,
+  type RuleName,
+  type Season,
+  type TimeChange,
+  type Weather,
+} from '@campfire/shared';
+import {
+  COMMANDS,
+  isQuestion,
+  readCommand,
+  RULES,
+  ruleText,
+  suggest,
+  TIMES,
+  usageOf,
+  type ChangeOf,
+  type Suggestion,
+} from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isForInterface } from '@/game/controls';
@@ -129,6 +150,19 @@ export function ChatField({ session }: { session: Session }) {
     addLine(null, `${SEASON_NOW[season]}${moves ? '' : STAYS}`);
   };
 
+  /** Tells the player what the rules are, or changes one for everyone. */
+  const setRule = (rule: RuleName | null, change: RuleChange | null) => {
+    write('');
+    if (change) {
+      session.changeRule(change);
+      input.current?.blur();
+      return;
+    }
+    const { rules } = session;
+    if (!rules) return;
+    for (const name of rule ? [rule] : RULE_NAMES) addLine(`${name} ${ruleText(rules[name])}`, RULES[name].about);
+  };
+
   /** Sends what was typed, or keeps it there if something is wrong with it. */
   const submit = () => {
     const asked = readCommand(text, others);
@@ -151,6 +185,10 @@ export function ChatField({ session }: { session: Session }) {
     }
     if (asked?.name === 'season') {
       setSeason(asked.change);
+      return;
+    }
+    if (asked?.name === 'rule') {
+      setRule(asked.rule, asked.change);
       return;
     }
     const to = asked?.to ?? whisperTo;
@@ -181,6 +219,11 @@ export function ChatField({ session }: { session: Session }) {
       setWeather(picked.word);
     } else if (picked.kind === 'season') {
       setSeason(picked.word);
+    } else if (picked.kind === 'rule') {
+      write(`/rule ${picked.rule} `);
+    } else if (picked.kind === 'value') {
+      const asked = readCommand(`/rule ${picked.rule} ${picked.value}`, []);
+      if (asked && 'rule' in asked) setRule(asked.rule, asked.change);
     } else if (picked.command.name === 'help') {
       showHelp();
       write('');
@@ -255,8 +298,8 @@ export function ChatField({ session }: { session: Session }) {
           else if (key === 'Escape') setClosedFor(text);
           // A name that's already there is ready to be sent
           else if (key === 'Enter' && suggestion.kind === 'mention' && suggestion.whole) return;
-          // On its own, it only asks
-          else if (key === 'Enter' && /^\/(time|weather|season)\s*$/i.test(text)) return;
+          // Nothing was picked yet, so it only asks
+          else if (key === 'Enter' && selected === 0 && isQuestion(text)) return;
           else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
           else return;
           event.preventDefault();

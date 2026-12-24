@@ -1,6 +1,6 @@
 import { createRandom } from './random';
 
-/** How long a day and a night take together, in ms. */
+/** How long a day and a night take together in the beginning, in ms. */
 export const DAY_LENGTH = 20 * 60_000;
 const HOURS = 24;
 const NOON = HOURS / 2;
@@ -17,6 +17,8 @@ export interface CampTime {
   since: number;
   /** Whether it goes on from there, or stays what it is. */
   moves: boolean;
+  /** How long a day and a night take together, in ms. */
+  length: number;
   /** Any number, for each camp to get its own special nights. */
   seed: number;
 }
@@ -25,6 +27,7 @@ export interface CampTime {
 export type TimeChange = {
   hour?: number | undefined;
   moves?: boolean | undefined;
+  length?: number | undefined;
   /** Goes on to the next night with an aurora, if tonight has none. */
   aurora?: boolean | undefined;
 };
@@ -32,8 +35,11 @@ export type TimeChange = {
 /** Any number of hours as a time of day. */
 export const asHour = (hours: number) => ((hours % HOURS) + HOURS) % HOURS;
 
-const hoursAt = ({ hour, since, moves }: CampTime, now: number) =>
-  hour + (moves ? ((now - since) / DAY_LENGTH) * HOURS : 0);
+const hoursAt = ({ hour, since, moves, length }: CampTime, now: number) =>
+  hour + (moves ? ((now - since) / length) * HOURS : 0);
+
+/** How many days have passed since the midnight before the camp opened. */
+export const daysAt = (time: CampTime, now: number) => hoursAt(time, now) / HOURS;
 
 /** What time of day it is when the server's clock says `now`. */
 export const hourAt = (time: CampTime, now: number) => asHour(hoursAt(time, now));
@@ -46,7 +52,7 @@ const isAuroraNight = (seed: number, night: number) => createRandom(seed + night
 /** Whether tonight is one of the rare nights with an aurora. */
 export const hasAurora = (time: CampTime, now: number) => isAuroraNight(time.seed, nightOf(hoursAt(time, now)));
 
-export function changeTime(time: CampTime, { hour, moves, aurora }: TimeChange, now: number): CampTime {
+export function changeTime(time: CampTime, { hour, moves, length, aurora }: TimeChange, now: number): CampTime {
   const hours = hoursAt(time, now);
   let night = nightOf(hours);
   while (aurora && !isAuroraNight(time.seed, night)) night++;
@@ -57,6 +63,7 @@ export function changeTime(time: CampTime, { hour, moves, aurora }: TimeChange, 
     hour: night * HOURS + NOON + timeOfDay,
     since: now,
     moves: moves ?? time.moves,
+    length: length ?? time.length,
   };
 }
 

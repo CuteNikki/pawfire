@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { natureOf, seasonOn } from './season';
+import { natureOf, seasonAfter, seasonOn } from './season';
 
 test('seasons follow the calendar, with Christmas in the middle of winter', () => {
   const on = (month: number, day: number) => seasonOn(new Date(2026, month - 1, day, 12));
@@ -9,4 +9,5 @@ test('seasons follow the calendar, with Christmas in the middle of winter', () =
   expect([on(9, 1), on(11, 30), on(12, 1), on(12, 31)]).toEqual(['fall', 'fall', 'christmas', 'christmas']);
   expect(natureOf('christmas')).toBe('winter');
   expect(natureOf('fall')).toBe('fall');
+  expect((['spring', 'fall', 'christmas'] as const).map(seasonAfter)).toEqual(['summer', 'winter', 'spring']);
 });

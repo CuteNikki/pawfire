@@ -19,6 +19,7 @@ import {
   type Weather,
 } from '@campfire/shared';
 
+import { ruleText } from './commands';
 import type { Device } from './device';
 import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
@@ -219,7 +220,7 @@ const TURNED: Record<Season | Pace, string> = {
   winter: 'turned it into winter',
   christmas: 'turned it into Christmas',
   stop: 'stopped the seasons from changing',
-  go: 'let the seasons follow the calendar',
+  go: 'let the seasons change by themselves',
 };
 /** The same, when it came by itself. */
 const BEGAN: Record<Season, string> = {
@@ -280,6 +281,9 @@ export function applyEvent(event: ServerEvent) {
     }
     case 'weather':
       addLine(null, `${players[event.id]?.name ?? 'Someone'} ${CALLED[event.change]}`);
+      break;
+    case 'rule':
+      addLine(null, `${players[event.id]?.name ?? 'Someone'} set ${event.rule} to ${ruleText(event.value)}`);
       break;
     case 'season': {
       const { id, change, campSeason } = event;

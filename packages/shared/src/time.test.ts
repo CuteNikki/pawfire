@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { changeTime, clockTime, DAY_LENGTH, hasAurora, hourAt, type CampTime } from './time';
 
-const time: CampTime = { hour: 9, since: 1000, moves: true, seed: 5 };
+const time: CampTime = { hour: 9, since: 1000, moves: true, length: DAY_LENGTH, seed: 5 };
 
 test('a day goes around, and ends up at the same time again', () => {
   expect(hourAt(time, 1000)).toBe(9);
@@ -17,6 +17,13 @@ test('time stops where it is, goes on from there, and can be set either way', ()
   const night = changeTime(stopped, { hour: 23 }, later);
   expect(night).toEqual({ ...time, hour: 23, since: later, moves: false });
   expect(hourAt(changeTime(night, { moves: true }, later), later + DAY_LENGTH / 12)).toBeCloseTo(1);
+});
+
+test('days can get longer or shorter, from the time it is', () => {
+  const noon = 1000 + DAY_LENGTH / 8;
+  const quick = changeTime(time, { length: DAY_LENGTH / 4 }, noon);
+  expect(hourAt(quick, noon)).toBeCloseTo(12);
+  expect(hourAt(quick, noon + DAY_LENGTH / 8)).toBeCloseTo(0);
 });
 
 test('some nights have an aurora, all night long, and setting the time brings up no other night', () => {

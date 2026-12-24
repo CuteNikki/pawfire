@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
   CATCHES,
+  DAY_LENGTH,
   DOCK,
   floorHeight,
   isBlocked,
@@ -9,6 +10,7 @@ import {
   randomLook,
   shoreNear,
   SPAWN,
+  SPELL,
   type Pose,
   type ServerEvent,
 } from '@campfire/shared';
@@ -221,7 +223,7 @@ test('the time of day is the same for everyone, and changes for all of them', ()
   clock.now = 5000;
   camp.handle('anna', { type: 'time', hour: 22, moves: false });
   // In the morning that's the night before
-  const campTime = { hour: 22 - 24, since: 5000, moves: false, seed: expect.any(Number) };
+  const campTime = { hour: 22 - 24, since: 5000, moves: false, length: DAY_LENGTH, seed: expect.any(Number) };
   expect(anna.at(-1)).toEqual({ type: 'time', id: 'anna', campTime, set: true, aurora: false });
   expect(join('ben')[0]).toMatchObject({ type: 'welcome', campTime });
   camp.handle('ben', { type: 'time', moves: true });
@@ -239,8 +241,8 @@ test('the weather changes for everyone', () => {
   const anna = join('anna');
   expect(anna[0]).toMatchObject({ campWeather: { picked: null } });
   camp.handle('anna', { type: 'weather', change: 'snow' });
-  const campWeather = { picked: 'snow' as const, seed: expect.any(Number) };
-  expect(anna.at(-1)).toEqual({ type: 'weather', id: 'anna', campWeather, change: 'snow' });
+  const campWeather = { picked: 'snow' as const, length: SPELL };
+  expect(anna.at(-1)).toMatchObject({ type: 'weather', id: 'anna', campWeather, change: 'snow' });
   expect(join('ben')[0]).toMatchObject({ campWeather });
   camp.handle('anna', { type: 'weather', change: 'go' });
   expect(anna.at(-1)).toMatchObject({ campWeather: { picked: null } });
@@ -272,6 +274,35 @@ test('the season follows the calendar until someone stops it', () => {
   expect(events.at(-1)).toMatchObject({ campSeason: { season: 'spring', moves: false } });
   camp.handle('anna', { type: 'season', change: 'go' });
   expect(events.at(-1)).toMatchObject({ campSeason: { season: 'christmas', moves: true } });
+});
+
+test('rules decide what goes on by itself, and how fast', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna');
+  camp.handle('anna', { type: 'rule', rule: 'timeCycle', value: false });
+  expect(anna.at(-1)).toMatchObject({ type: 'rule', id: 'anna', rule: 'timeCycle', campTime: { moves: false } });
+  camp.handle('anna', { type: 'rule', rule: 'timeCycle', value: true });
+  camp.handle('anna', { type: 'rule', rule: 'dayMinutes', value: 1 });
+  camp.handle('anna', { type: 'rule', rule: 'weatherCycle', value: false });
+  camp.handle('anna', { type: 'rule', rule: 'weatherMinutes', value: 2 });
+  expect(anna.at(-1)).toMatchObject({
+    campTime: { length: 60_000 },
+    campWeather: { picked: 'clear', length: 120_000 },
+  });
+  camp.handle('anna', { type: 'season', change: 'fall' });
+  camp.handle('anna', { type: 'rule', rule: 'seasonDays', value: 2 });
+  clock.now += 200_000;
+  camp.turnSeason();
+  // It was picked, so it stays
+  expect(anna.at(-1)).toMatchObject({ campSeason: { season: 'fall', moves: false, days: 2 } });
+  camp.handle('anna', { type: 'rule', rule: 'seasonCycle', value: true });
+  const seasons = Array.from({ length: 8 }, () => {
+    clock.now += 60_100;
+    camp.turnSeason();
+    const last = anna.at(-1);
+    return last && 'campSeason' in last && last.campSeason.season;
+  });
+  expect(seasons).toEqual(['fall', 'winter', 'winter', 'spring', 'spring', 'summer', 'summer', 'fall']);
 });
 
 test('a new look shows to everyone, also to those who join later', () => {

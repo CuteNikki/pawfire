@@ -4,6 +4,7 @@ export * from './movement';
 export * from './protocol';
 export * from './random';
 export * from './rock';
+export * from './rules';
 export * from './season';
 export * from './surfaces';
 export * from './time';
