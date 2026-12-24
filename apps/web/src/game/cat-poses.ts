@@ -81,11 +81,13 @@ const step: Take = (pose, stride, effort) => {
   pose.tailLift = effort * 0.14;
 };
 
+/** With its paws beside its hips. Any further in or ahead they would be inside the legs. */
 const sit: Take = (pose) => {
   pose.rest = 1;
   pose.leftLeg = pose.rightLeg = -1.55;
   pose.legSpread = 0.3;
-  pose.leftArmSwing = pose.rightArmSwing = -0.35;
+  pose.leftArm = pose.rightArm = 0.72;
+  pose.leftArmSwing = pose.rightArmSwing = 0.15;
   pose.lean = -0.06;
   pose.tailLift = 0;
 };
@@ -537,6 +539,7 @@ export const POSES: Record<Action, readonly Take[]> = {
       sit(pose, time, 0);
       pose.leftLeg += sin(time * 4) * 0.14 - 0.18;
       pose.rightLeg += sin(time * 4 + PI) * 0.14 - 0.18;
+      pose.leftArmSwing = pose.rightArmSwing = 0.4;
     },
     // Leaning back on its paws
     (pose, time) => {
@@ -547,9 +550,11 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.leftArmSwing = pose.rightArmSwing = 0.6;
       pose.nod = 0.08;
     },
-    // Humming along to something
+    // Humming along to something, paws in its lap
     (pose, time) => {
       sit(pose, time, 0);
+      pose.leftArm = pose.rightArm = 0.22;
+      pose.leftArmSwing = pose.rightArmSwing = -1.2;
       pose.sway = sin(time * 2.1) * 0.06;
       pose.tilt = sin(time * 2.1) * 0.1;
       pose.tailWag = sin(time * 2.1) * 0.3;
@@ -558,8 +563,8 @@ export const POSES: Record<Action, readonly Take[]> = {
     (pose, time) => {
       sit(pose, time, 0);
       pose.lean = 0.05;
-      pose.leftArm = pose.rightArm = 0.25;
-      pose.leftArmSwing = pose.rightArmSwing = -0.95;
+      pose.leftArm = pose.rightArm = 0.42;
+      pose.leftArmSwing = pose.rightArmSwing = -1.1;
       pose.nod = -0.06;
     },
   ],
