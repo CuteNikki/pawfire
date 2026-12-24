@@ -5,6 +5,7 @@ import {
   CLOTHES_COLORS,
   HAT_COLORS,
   parseSavedLook,
+  placeOf,
   randomLook,
   sameLook,
   SPECIES_COATS,
@@ -272,10 +273,12 @@ export function applyEvent(event: ServerEvent) {
       break;
     }
     case 'time': {
+      if (event.id === null) break;
+      const { zone } = event.campTime;
       const time = clockTime(event.campTime.hour);
       const who = players[event.id]?.name ?? 'Someone';
       if (event.aurora) addLine(null, `${who} called an aurora`);
-      else if (event.set) addLine(null, `${who} set the time to ${time}`);
+      else if (event.set) addLine(null, `${who} set the time to ${time}${zone ? `, as in ${placeOf(zone)}` : ''}`);
       else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
       break;
     }

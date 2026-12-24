@@ -1,3 +1,4 @@
+import { clockTime, hourIn } from '@campfire/shared';
 import { aboutWord, RULES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
@@ -15,6 +16,7 @@ interface Props {
 
 function keyOf(suggestion: Suggestion) {
   if (suggestion.kind === 'command') return suggestion.command.name;
+  if (suggestion.kind === 'zone') return suggestion.place;
   if (suggestion.kind === 'rule') return suggestion.rule;
   if (suggestion.kind === 'value') return suggestion.value;
   return 'word' in suggestion ? suggestion.word : suggestion.someone.id;
@@ -65,6 +67,12 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
               <>
                 <span className='font-bold'>{suggestion.word}</span>
                 <About>{aboutWord(suggestion)}</About>
+              </>
+            )}
+            {suggestion.kind === 'zone' && (
+              <>
+                <span className='font-bold'>{suggestion.place}</span>
+                <About>{`${clockTime(hourIn(suggestion.zone, new Date()))} right now`}</About>
               </>
             )}
             {suggestion.kind === 'rule' && (

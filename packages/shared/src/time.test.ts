@@ -1,8 +1,18 @@
 import { expect, test } from 'bun:test';
 
-import { changeTime, clockTime, DAY_LENGTH, hasAurora, hourAt, type CampTime } from './time';
+import {
+  changeTime,
+  clockTime,
+  correctTime,
+  DAY_LENGTH,
+  hasAurora,
+  hourAt,
+  isZone,
+  placeOf,
+  type CampTime,
+} from './time';
 
-const time: CampTime = { hour: 9, since: 1000, moves: true, length: DAY_LENGTH, seed: 5 };
+const time: CampTime = { hour: 9, since: 1000, moves: true, length: DAY_LENGTH, zone: null, seed: 5 };
 
 test('a day goes around, and ends up at the same time again', () => {
   expect(hourAt(time, 1000)).toBe(9);
@@ -24,6 +34,30 @@ test('days can get longer or shorter, from the time it is', () => {
   const quick = changeTime(time, { length: DAY_LENGTH / 4 }, noon);
   expect(hourAt(quick, noon)).toBeCloseTo(12);
   expect(hourAt(quick, noon + DAY_LENGTH / 8)).toBeCloseTo(0);
+});
+
+test('follows the real time of a place, until it gets a time of its own', () => {
+  const real = 24 * 60 * 60_000;
+  const date = new Date('2026-07-01T10:30:00Z');
+  const tokyo = changeTime(changeTime(time, { moves: false }, 1000), { zone: 'Asia/Tokyo' }, 1000, date);
+  expect(hourAt(tokyo, 1000)).toBeCloseTo(19.5);
+  expect(hourAt(tokyo, 1000 + real / 4)).toBeCloseTo(1.5);
+  expect(changeTime(tokyo, { moves: true }, 5000).zone).toBe('Asia/Tokyo');
+  const own = changeTime(tokyo, { hour: 12 }, 1000);
+  expect(own).toMatchObject({ zone: null, length: DAY_LENGTH });
+  expect(hourAt(own, 1000 + DAY_LENGTH / 4)).toBeCloseTo(18);
+  expect(changeTime(tokyo, { moves: false }, 1000).zone).toBeNull();
+  expect([isZone('Europe/Berlin'), isZone('Atlantis'), isZone(5)]).toEqual([true, false, false]);
+  expect(placeOf('America/New_York')).toBe('New York');
+});
+
+test('puts its clock right when the real one changes', () => {
+  // The night when Berlin goes from 2:00 to 3:00
+  const before = new Date('2026-03-29T00:30:00Z');
+  const berlin = changeTime(time, { zone: 'Europe/Berlin' }, 0, before);
+  const later = (minutes: number) => [minutes * 60_000, new Date(before.getTime() + minutes * 60_000)] as const;
+  expect(correctTime(berlin, ...later(20))).toBe(berlin);
+  expect(hourAt(correctTime(berlin, ...later(40)), 40 * 60_000)).toBeCloseTo(3 + 10 / 60);
 });
 
 test('some nights have an aurora, all night long, and setting the time brings up no other night', () => {

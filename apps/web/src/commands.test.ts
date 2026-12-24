@@ -13,6 +13,7 @@ const read = (line: string) => readCommand(line, people);
 const names = (typed: string) =>
   suggest(typed, people).map((found) => {
     if (found.kind === 'command') return `/${found.command.name}`;
+    if (found.kind === 'zone') return found.place;
     if (found.kind === 'rule') return found.rule;
     if (found.kind === 'value') return found.value;
     return 'word' in found ? found.word : found.someone.name;
@@ -66,8 +67,17 @@ test('reads times as words and as on a clock', () => {
     expect(read(line)).toEqual({ error: expect.any(String) });
   }
   expect(names('/time ')).toContain('sunset');
-  expect(names('/time s')).toEqual(['sunrise', 'sunset', 'stop']);
   expect(names('/time night please')).toEqual([]);
+});
+
+test('finds the time of a place', () => {
+  expect(read('/time new york')).toEqual({ name: 'time', change: { zone: 'America/New_York' } });
+  expect(read('/time Munich')).toEqual({ name: 'time', change: { zone: 'Europe/Berlin' } });
+  expect(read('/time here')).toEqual({ name: 'time', change: { zone: expect.any(String) } });
+  expect(read('/time atlantis')).toEqual({ error: expect.any(String) });
+  expect(names('/time new y')).toEqual(['New York']);
+  expect(names('/time s').slice(0, 3)).toEqual(['sunrise', 'sunset', 'stop']);
+  expect(names('/time berl')).toEqual(['Berlin']);
 });
 
 test('reads the weather and the season', () => {

@@ -6,6 +6,7 @@ import {
   cleanText,
   clockTime,
   MAX_CHAT_LENGTH,
+  placeOf,
   RULE_NAMES,
   type RuleChange,
   type RuleName,
@@ -123,7 +124,11 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     const { time } = session;
-    if (time) addLine(null, `It's ${clockTime(time.hour)}${time.moves ? '' : STAYS}`);
+    if (time)
+      addLine(
+        null,
+        `It's ${clockTime(time.hour)}${time.zone ? `, as in ${placeOf(time.zone)}` : time.moves ? '' : STAYS}`,
+      );
   };
 
   /** The same for the weather. */
@@ -215,6 +220,8 @@ export function ChatField({ session }: { session: Session }) {
       write(before + rest.trimStart(), before.length);
     } else if (picked.kind === 'time') {
       setTime(TIMES[picked.word].change);
+    } else if (picked.kind === 'zone') {
+      setTime({ zone: picked.zone });
     } else if (picked.kind === 'weather') {
       setWeather(picked.word);
     } else if (picked.kind === 'season') {

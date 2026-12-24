@@ -42,7 +42,8 @@ To try it on a phone in the same network, start it with `LAN=1 bun run dev` and 
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
 or `/time go` changes it for everyone there. Some nights have an aurora, and
-`/time aurora` brings one up. The weather comes and goes by itself: `/weather` tells what it's like, and `/weather snow`,
+`/time aurora` brings one up. `/time Tokyo`, or another big city, lets the camp follow the real time there, and `/time here`
+your own. The weather comes and goes by itself: `/weather` tells what it's like, and `/weather snow`,
 `/weather rain`, `/weather storm`, `/weather fog`, `/weather cloudy` or `/weather clear` picks one for everyone.
 `/weather stop` keeps it from changing and `/weather go` lets it go on. The seasons follow the calendar, with their
 own colors and weather, and `/season` does the same for them: `spring`, `summer`, `fall`, `winter`, `christmas`,

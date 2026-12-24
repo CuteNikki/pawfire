@@ -19,6 +19,7 @@ test('reads the events it knows', () => {
   expect(parse({ type: 'touch', touch: 'pat', to: 'someone' })).toEqual({ type: 'touch', touch: 'pat', to: 'someone' });
   expect(parse({ type: 'time', hour: 23, moves: false })).toEqual({ type: 'time', hour: 23, moves: false });
   expect(parse({ type: 'time', aurora: true })).toEqual({ type: 'time', aurora: true });
+  expect(parse({ type: 'time', zone: 'Asia/Tokyo' })).toEqual({ type: 'time', zone: 'Asia/Tokyo' });
   expect(parse({ type: 'weather', change: 'rain' })).toEqual({ type: 'weather', change: 'rain' });
   expect(parse({ type: 'weather', change: 'stop' })).toEqual({ type: 'weather', change: 'stop' });
   expect(parse({ type: 'season', change: 'fall' })).toEqual({ type: 'season', change: 'fall' });
@@ -60,6 +61,7 @@ test('refuses anything else', () => {
     { type: 'time' },
     { type: 'time', hour: 'late' },
     { type: 'time', moves: 1 },
+    { type: 'time', zone: 'Atlantis' },
     { type: 'weather' },
     { type: 'weather', change: 'fish' },
     { type: 'season', change: 'rain' },

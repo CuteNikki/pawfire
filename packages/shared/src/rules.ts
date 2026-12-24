@@ -1,5 +1,5 @@
 import type { CampSeason } from './season';
-import type { CampTime } from './time';
+import { dayLength, type CampTime } from './time';
 import type { CampWeather } from './weather';
 
 /** How a camp goes on by itself, and how fast. */
@@ -57,7 +57,7 @@ export function parseRule(rule: unknown, value: unknown): RuleChange | null {
 /** What the rules at a camp are. */
 export const rulesOf = (time: CampTime, weather: CampWeather, season: CampSeason): Rules => ({
   timeCycle: time.moves,
-  dayMinutes: time.length / MINUTE,
+  dayMinutes: dayLength(time) / MINUTE,
   weatherCycle: weather.picked === null,
   weatherMinutes: weather.length / MINUTE,
   seasonCycle: season.moves,

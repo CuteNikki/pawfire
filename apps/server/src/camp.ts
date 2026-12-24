@@ -3,6 +3,7 @@ import {
   BITE_TIME,
   CAST_REACH,
   changeTime,
+  correctTime,
   DAY_LENGTH,
   daysAt,
   DistanceBudget,
@@ -84,7 +85,7 @@ export class Camp {
     private today: () => Date = () => new Date(),
   ) {
     const seed = () => Math.floor(this.random() * 2 ** 31);
-    this.campTime = { hour: MORNING, since: this.time, moves: true, length: DAY_LENGTH, seed: seed() };
+    this.campTime = { hour: MORNING, since: this.time, moves: true, length: DAY_LENGTH, zone: null, seed: seed() };
     this.campWeather = { picked: null, seed: seed(), length: SPELL, spell: 0, since: this.time };
     this.campSeason = { season: seasonOn(this.today()), moves: true, days: null };
   }
@@ -183,12 +184,12 @@ export class Camp {
       // Anyone can, until camps belong to someone
       case 'time':
         if (!member.emotes.take(this.now())) return;
-        this.campTime = changeTime(this.campTime, event, this.time);
+        this.campTime = changeTime(this.campTime, event, this.time, this.today());
         this.broadcast({
           type: 'time',
           id,
           campTime: this.campTime,
-          set: event.hour !== undefined,
+          set: event.hour !== undefined || event.zone !== undefined,
           aurora: event.aurora ?? false,
         });
         return;
@@ -263,6 +264,14 @@ export class Camp {
       case 'seasonCycle':
         this.setSeason(value ? 'go' : 'stop');
     }
+  }
+
+  /** Keeps the clock right while it follows a real one. */
+  correctTime() {
+    const campTime = correctTime(this.campTime, this.time, this.today());
+    if (campTime === this.campTime) return;
+    this.campTime = campTime;
+    this.broadcast({ type: 'time', id: null, campTime, set: false, aurora: false });
   }
 
   /** Goes on to the next season once its day has come. */

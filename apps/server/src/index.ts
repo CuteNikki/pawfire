@@ -49,6 +49,9 @@ setInterval(() => {
   camp.letBite();
 }, 1000 / SEND_RATE);
 
-setInterval(() => camp.turnSeason(), 1000);
+setInterval(() => {
+  camp.correctTime();
+  camp.turnSeason();
+}, 1000);
 
 console.log(`Game server on ${server.url}`);

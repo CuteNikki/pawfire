@@ -2,7 +2,7 @@ import type { Catch } from './fish';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
-import type { CampTime, TimeChange } from './time';
+import { isZone, type CampTime, type TimeChange } from './time';
 import { isWeather, type CampWeather, type Weather } from './weather';
 import type { Point } from './world';
 
@@ -114,8 +114,11 @@ export type ServerEvent =
   | { type: 'floatie'; id: string; on: boolean }
   /** Someone else takes out their lantern or torch, or puts it away. */
   | { type: 'light'; id: string; on: boolean }
-  /** Someone changed what time it is. `set` if that was to another time, rather than only stopping it or going on. */
-  | { type: 'time'; id: string; campTime: CampTime; set: boolean; aurora: boolean }
+  /**
+   * Someone changed what time it is. `set` if that was to another time, rather than only stopping it or going on.
+   * Without an `id` the clock was only put right.
+   */
+  | { type: 'time'; id: string | null; campTime: CampTime; set: boolean; aurora: boolean }
   | { type: 'weather'; id: string; campWeather: CampWeather; change: Weather | Pace }
   /** Without an `id`, a new season began by itself. */
   | { type: 'season'; id: string | null; campSeason: CampSeason; change: Season | Pace }
@@ -199,7 +202,8 @@ export function parseClientEvent(message: string): ClientEvent | null {
     case 'light':
       return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
     case 'time': {
-      const { hour, moves, aurora } = event;
+      const { hour, moves, aurora, zone } = event;
+      if (zone !== undefined) return isZone(zone) ? { type: 'time', zone } : null;
       if (hour !== undefined && !Number.isFinite(hour)) return null;
       if (moves !== undefined && typeof moves !== 'boolean') return null;
       if (aurora !== undefined && typeof aurora !== 'boolean') return null;

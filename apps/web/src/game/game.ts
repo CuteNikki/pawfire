@@ -395,7 +395,8 @@ export class Game {
   /** What time it is at the camp, from 0 up to 24, and whether it goes on. */
   get time() {
     const { campTime } = this;
-    return campTime && { hour: hourAt(campTime, this.clock.time(performance.now())), moves: campTime.moves };
+    const { moves, zone } = campTime ?? {};
+    return campTime && { hour: hourAt(campTime, this.clock.time(performance.now())), moves, zone };
   }
 
   /** What the weather is like at the camp, and whether it changes by itself. */

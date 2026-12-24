@@ -1,6 +1,7 @@
 import {
   LIMITS,
   parseRule,
+  placeOf,
   RULE_NAMES,
   type Pace,
   type RuleChange,
@@ -20,7 +21,7 @@ export interface Someone {
 /** What can be typed into the chat after a slash. */
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
-  { name: 'time', short: null, needs: 'night, 18:30, stop, go', about: 'What time it is, or changes it' },
+  { name: 'time', short: null, needs: 'night, 18:30, Berlin', about: 'What time it is, or changes it' },
   { name: 'weather', short: null, needs: 'rain, snow, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
   { name: 'rule', short: null, needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
@@ -35,11 +36,48 @@ export const TIMES = {
   sunset: { change: { hour: 19.5 }, about: '19:30' },
   night: { change: { hour: 23 }, about: '23:00' },
   aurora: { change: { hour: 23, aurora: true }, about: 'A night with northern lights' },
+  here: {
+    change: { zone: new Intl.DateTimeFormat().resolvedOptions().timeZone },
+    about: 'Your own time zone, for everyone',
+  },
   stop: { change: { moves: false }, about: 'It stays what it is' },
   go: { change: { moves: true }, about: 'It goes on' },
 } as const satisfies Record<string, { change: TimeChange; about: string }>;
 export type TimeWord = keyof typeof TIMES;
 const isTimeWord = (word: string): word is TimeWord => Object.hasOwn(TIMES, word);
+
+/** Big cities that no time zone is named after, with the one they're in. */
+const OTHER_PLACES: Record<string, string> = {
+  Barcelona: 'Europe/Madrid',
+  Beijing: 'Asia/Shanghai',
+  Boston: 'America/New_York',
+  Cologne: 'Europe/Berlin',
+  Delhi: 'Asia/Kolkata',
+  Edinburgh: 'Europe/London',
+  Frankfurt: 'Europe/Berlin',
+  Hamburg: 'Europe/Berlin',
+  Kyoto: 'Asia/Tokyo',
+  Kyiv: 'Europe/Kiev',
+  'Las Vegas': 'America/Los_Angeles',
+  Manchester: 'Europe/London',
+  Miami: 'America/New_York',
+  Milan: 'Europe/Rome',
+  Montreal: 'America/Toronto',
+  Mumbai: 'Asia/Kolkata',
+  Munich: 'Europe/Berlin',
+  Osaka: 'Asia/Tokyo',
+  'Rio de Janeiro': 'America/Sao_Paulo',
+  'San Francisco': 'America/Los_Angeles',
+  Seattle: 'America/Los_Angeles',
+  Washington: 'America/New_York',
+};
+/** Every place whose time can be picked, with its time zone, from A to Z. */
+const PLACES = Object.entries({
+  ...Object.fromEntries(Intl.supportedValuesOf('timeZone').map((zone) => [placeOf(zone), zone])),
+  ...OTHER_PLACES,
+})
+  .map(([place, zone]) => ({ place, zone }))
+  .sort((a, b) => a.place.localeCompare(b.place));
 
 /** What the weather can be, and whether it changes by itself. */
 export const SKIES = {
@@ -118,6 +156,8 @@ export const aboutWord = (picked: Extract<Suggestion, { word: string }>): string
 /** A word for a time, or one as on a clock, such as 18 or 18:30. */
 function readTime(typed: string): TimeChange | null {
   if (isTimeWord(typed)) return TIMES[typed].change;
+  const found = PLACES.find(({ place }) => place.toLowerCase() === typed);
+  if (found) return { zone: found.zone };
   const [, hours, minutes = 0] = (/^(\d{1,2})(?::(\d{2}))?$/.exec(typed) ?? []).map(Number);
   if (hours === undefined || hours > 23 || !(minutes < 60 || Number.isNaN(minutes))) return null;
   return { hour: hours + (minutes || 0) / 60 };
@@ -151,7 +191,7 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
     const change = readTime(typed);
     return change
       ? { name: 'time', change }
-      : { error: `Try /time with one of these: ${Object.keys(TIMES).join(', ')}, or a time such as 18:30` };
+      : { error: `Try /time with one of these: ${Object.keys(TIMES).join(', ')}, a time such as 18:30, or a big city` };
   }
   if (command.name === 'weather' || command.name === 'season') {
     const typed = rest.trim().toLowerCase();
@@ -181,6 +221,8 @@ export function isQuestion(line: string) {
 export type Suggestion =
   | { kind: 'command'; command: Command }
   | { kind: 'time'; word: TimeWord }
+  /** A place whose real time the camp's can follow. */
+  | { kind: 'zone'; place: string; zone: string }
   | { kind: 'weather'; word: ChangeOf<'weather'> }
   | { kind: 'season'; word: ChangeOf<'season'> }
   | { kind: 'rule'; rule: RuleName }
@@ -200,13 +242,18 @@ export function suggest(typed: string, others: readonly Someone[]): Suggestion[]
       command,
     }));
   }
+  const place = /^\/time\s+(\p{L}[\p{L} '-]*)$/iu.exec(typed.toLowerCase())?.[1];
+  const places = PLACES.filter((one) => place && one.place.toLowerCase().startsWith(place));
+  const zones = places.map((one): Suggestion => ({ kind: 'zone', ...one }));
   const [, asked, begun = ''] = /^\/(time|weather|season)\s+(\p{L}*)$/iu.exec(typed.toLowerCase()) ?? [];
   if (asked) {
     const words = asked === 'time' ? TIMES : WORDS[asked as Changed];
-    return Object.keys(words)
+    const found = Object.keys(words)
       .filter((word) => word.startsWith(begun))
       .map((word) => ({ kind: asked, word }) as Suggestion);
+    return [...found, ...zones];
   }
+  if (zones.length) return zones;
   const [, ruled, set] = /^\/rule\s+(\p{L}*)(?:\s+(\w*))?$/iu.exec(typed.toLowerCase()) ?? [];
   if (ruled !== undefined) {
     const rules = RULE_NAMES.filter((rule) => rule.toLowerCase().startsWith(ruled));
