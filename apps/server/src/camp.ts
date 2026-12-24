@@ -30,6 +30,7 @@ interface Member {
   distance: DistanceBudget;
   chats: RateLimit;
   emotes: RateLimit;
+  looks: RateLimit;
   moved: boolean;
   /** When the next fish bites, and until when one hangs on the line. */
   line: { bites: number; until: number | null } | null;
@@ -37,6 +38,8 @@ interface Member {
 
 /** How long fish take to bite, in ms. */
 const PATIENCE = [3500, 11_000] as const;
+/** How often someone can change how they look, with the window in ms. Clients send it once they've settled on one. */
+const LOOKS = { most: 10, window: 5000 };
 /** A reel that comes this late may only have been slow to get here, in ms. */
 const SLACK = 300;
 
@@ -88,6 +91,7 @@ export class Camp {
       distance: new DistanceBudget(now),
       chats: new RateLimit(5, 5000, now),
       emotes: new RateLimit(8, 3000, now),
+      looks: new RateLimit(LOOKS.most, LOOKS.window, now),
       moved: false,
       line: null,
     });
@@ -132,6 +136,11 @@ export class Camp {
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
         this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
+        return;
+      case 'look':
+        if (!member.looks.take(this.now())) return;
+        player.look = event.look;
+        this.broadcast({ type: 'look', id, look: event.look }, id);
         return;
       case 'floatie':
         if (!member.emotes.take(this.now())) return;

@@ -27,7 +27,7 @@ function isFirstVisit() {
 }
 
 /** The keys, shown once to someone who has never played, for a moment. */
-export function ControlsHint() {
+export function ControlsHint({ hidden }: { hidden: boolean }) {
   const [first] = useState(isFirstVisit);
   const [faded, setFaded] = useState(false);
 
@@ -46,7 +46,7 @@ export function ControlsHint() {
 
   return (
     <dl
-      className={`grid w-max max-w-full grid-cols-[auto_auto] gap-x-6 gap-y-2 rounded-xl bg-card px-5 py-4 text-sm shadow-lg transition-[opacity,visibility] duration-700 md:grid-cols-4 pointer-coarse:hidden ${faded ? 'invisible opacity-0' : ''}`}
+      className={`grid w-max max-w-full grid-cols-[auto_auto] gap-x-6 gap-y-2 rounded-xl bg-card px-5 py-4 text-sm shadow-lg transition-[opacity,visibility] duration-700 md:grid-cols-4 pointer-coarse:hidden ${faded || hidden ? 'invisible opacity-0' : ''}`}
     >
       {CONTROLS.map(([key, action]) => (
         <div key={key} className='flex items-center gap-2'>

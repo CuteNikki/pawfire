@@ -9,17 +9,25 @@ const ERRORS = {
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 
+/** How long a new look has to stay before the others see it, in ms, as finding one takes a few clicks. */
+const SETTLED = 500;
+
 /** Ties the world, the connection and the interface together. */
 export class Session {
   private connection: Connection | null = null;
   private game: Game;
   private unsubscribe: () => void;
+  private settling: ReturnType<typeof setTimeout> | undefined;
 
   constructor(container: HTMLElement) {
     this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
     this.game.setSettings(useStore.getState().settings);
     this.unsubscribe = useStore.subscribe(({ look, settings }, before) => {
-      if (look !== before.look) this.game.setLook(look);
+      if (look !== before.look) {
+        this.game.setLook(look);
+        clearTimeout(this.settling);
+        this.settling = setTimeout(() => this.showLook(), SETTLED);
+      }
       if (settings !== before.settings) this.game.setSettings(settings);
     });
     this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
@@ -40,6 +48,7 @@ export class Session {
         applyEvent(event);
         if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
         if (event.type === 'joined') this.takePortrait(event.player);
+        if (event.type === 'look') this.takePortrait(event);
       },
       lost: () => useStore.setState({ phase: 'reconnecting' }),
       failed: (reason) => this.leave(ERRORS[reason]),
@@ -53,13 +62,26 @@ export class Session {
     useStore.setState({ phase: 'menu', error, players: {} });
   }
 
-  private takePortrait({ id, look }: Player) {
+  /** To everyone at the camp. */
+  private showLook() {
+    const { look, you } = useStore.getState();
+    if (!this.connection || !you) return;
+    this.connection.send({ type: 'look', look });
+    this.takePortrait({ id: you, look });
+  }
+
+  private takePortrait({ id, look }: Pick<Player, 'id' | 'look'>) {
     void this.game.portraits.take(look).then((picture) => setPortrait(id, picture));
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */
   setMenuSize(left: number, bottom: number) {
     this.game.setMenuSize(left, bottom);
+  }
+
+  /** Has the player's cat look into the camera, for as long as they change how it looks. */
+  setPosing(on: boolean) {
+    this.game.setPosing(on);
   }
 
   /** To everyone, or only to the player with the id `to`. */
@@ -106,6 +128,7 @@ export class Session {
 
   dispose() {
     this.unsubscribe();
+    clearTimeout(this.settling);
     this.connection?.close();
     this.game.dispose();
     useStore.setState({ phase: 'menu', players: {} });

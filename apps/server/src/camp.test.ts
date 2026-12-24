@@ -215,6 +215,21 @@ test('floaties show to everyone, also to those who join later', () => {
   expect(join('cleo')[0]).toMatchObject({ players: [{ floatie: false }, { floatie: true }, {}] });
 });
 
+test('a new look shows to everyone, also to those who join later', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  const ben = join('ben');
+  const looks = Array.from({ length: 30 }, () => randomLook());
+  const { length } = ben;
+  camp.handle('ben', { type: 'look', look: looks[0]! });
+  expect(anna.at(-1)).toEqual({ type: 'look', id: 'ben', look: looks[0]! });
+  expect(ben.length).toBe(length);
+  expect(join('cleo')[0]).toMatchObject({ players: [{}, { look: looks[0]! }, {}] });
+  // Not as fast as a script can click
+  for (const look of looks) camp.handle('ben', { type: 'look', look });
+  expect(anna.filter(({ type }) => type === 'look').length).toBeLessThan(15);
+});
+
 describe('fishing', () => {
   const DOCK_END = { x: 0, z: DOCK.maxZ - 0.5 };
   const spot = { x: 0, z: DOCK.maxZ + 4 };

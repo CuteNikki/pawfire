@@ -1,5 +1,5 @@
 import { Dices, Settings } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import { cleanText, MAX_NAME_LENGTH, randomLook } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
@@ -9,10 +9,8 @@ import type { Session } from '@/session';
 import { setLook, setName, useStore } from '@/store';
 
 import { LookEditor } from './look-editor';
+import { useMenuSpace } from './menu-space';
 import { SettingsDialog } from './settings-dialog';
-
-/** From this share of the screen's width on, the card is at the bottom instead of next to the cat. */
-const FULL_WIDTH = 0.6;
 
 export function JoinCard({ session }: { session: Session | null }) {
   const name = useStore((state) => state.name);
@@ -23,20 +21,7 @@ export function JoinCard({ session }: { session: Session | null }) {
   const ready = !joining && !unsupported && cleanText(name, MAX_NAME_LENGTH) !== '';
   const message = unsupported ? 'This browser has no WebGL, which the game needs. Is hardware acceleration on?' : error;
 
-  // The cat stands in the space the card leaves free
-  useEffect(() => {
-    const element = card.current;
-    if (!element || !session) return;
-    const measure = () => {
-      const { left, right, top } = element.getBoundingClientRect();
-      const beside = right - left < window.innerWidth * FULL_WIDTH;
-      session.setMenuSize(beside ? right : 0, beside ? 0 : window.innerHeight - top);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, [session]);
+  useMenuSpace(card, session);
 
   return (
     <div className='pointer-events-none absolute inset-0 flex overflow-y-auto p-3 md:p-6 md:pl-[8vw]'>

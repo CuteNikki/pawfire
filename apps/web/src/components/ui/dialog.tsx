@@ -11,14 +11,14 @@ function DialogTrigger(props: React.ComponentProps<typeof DialogPrimitive.Trigge
   return <DialogPrimitive.Trigger data-slot='dialog-trigger' {...props} />;
 }
 
-function DialogContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+/** Goes where its classes put it, without anything over the rest of the page. */
+function DialogPanel({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay data-slot='dialog-overlay' className='fixed inset-0 z-50 bg-black/15' />
       <DialogPrimitive.Content
         data-slot='dialog-content'
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-1/2 gap-5 overflow-y-auto rounded-xl border bg-card p-6 text-card-foreground shadow-xl outline-none data-open:animate-pop sm:max-w-sm',
+          'fixed z-50 grid overflow-y-auto rounded-xl border bg-card text-card-foreground shadow-xl outline-none data-open:animate-pop',
           className,
         )}
         {...props}
@@ -36,6 +36,24 @@ function DialogContent({ className, children, ...props }: React.ComponentProps<t
   );
 }
 
+/** In the middle, over a darker page. */
+function DialogContent({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  return (
+    <>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay data-slot='dialog-overlay' className='fixed inset-0 z-50 bg-black/15' />
+      </DialogPrimitive.Portal>
+      <DialogPanel
+        className={cn(
+          'top-1/2 left-1/2 max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-1/2 gap-5 p-6 sm:max-w-sm',
+          className,
+        )}
+        {...props}
+      />
+    </>
+  );
+}
+
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
@@ -46,4 +64,4 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   );
 }
 
-export { Dialog, DialogContent, DialogTitle, DialogTrigger };
+export { Dialog, DialogContent, DialogPanel, DialogTitle, DialogTrigger };

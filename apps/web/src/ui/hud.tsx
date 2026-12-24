@@ -12,9 +12,9 @@ import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { InteractWheel } from './interact-wheel';
+import { Menu } from './menu';
 import { OfferButton } from './offer';
 import { PlayerList } from './player-list';
-import { SettingsDialog } from './settings-dialog';
 
 function RoundButton({ label, ...props }: { label: string } & ComponentProps<typeof Button>) {
   return (
@@ -32,6 +32,7 @@ function RoundButton({ label, ...props }: { label: string } & ComponentProps<typ
 export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheel, setWheel] = useState<'emotes' | 'interact' | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
   const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
@@ -75,11 +76,11 @@ export function Hud({ session }: { session: Session }) {
         <RoundButton label='Emotes (Q)' onClick={() => setWheel('emotes')}>
           <Smile />
         </RoundButton>
-        <SettingsDialog>
-          <RoundButton label='Settings'>
+        <Menu session={session} busy={wheel !== null} open={menuOpen} onOpenChange={setMenuOpen}>
+          <RoundButton label='Menu (Esc)'>
             <Settings />
           </RoundButton>
-        </SettingsDialog>
+        </Menu>
         <RoundButton label='Leave the camp' onClick={() => session.leave()}>
           <LogOut />
         </RoundButton>
@@ -93,7 +94,7 @@ export function Hud({ session }: { session: Session }) {
             Connection lost, reconnecting...
           </output>
         ) : (
-          <ControlsHint />
+          <ControlsHint hidden={menuOpen} />
         )}
       </div>
 

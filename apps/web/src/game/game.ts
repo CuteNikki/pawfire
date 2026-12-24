@@ -127,6 +127,8 @@ const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, and the height of its middle. */
 const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64 };
+/** Others this close to the line of sight are in the way, in metres, up to this part of the way to the cat. */
+const IN_THE_WAY = { near: 0.9, until: 0.95 };
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
 /** Someone close by, whether they hold their arms open, and whether they dance something the player doesn't. */
@@ -164,6 +166,10 @@ export class Game {
   private tap = { keys: 0, left: 0 };
   private playing = false;
   private menu = { left: 0, bottom: 0 };
+  /** How far the picture is moved over, in pixels, for the cat to stand next to the menu. */
+  private shift = new THREE.Vector2();
+  /** Where the camera was before the player's cat had to pose for it. */
+  private posing: { yaw: number; pitch: number; distance: number } | null = null;
   private settings = DEFAULT_SETTINGS;
   /** When the last frames were drawn. */
   private frames: number[] = [];
@@ -261,6 +267,27 @@ export class Game {
     this.menu = { left, bottom };
     this.resize();
     if (!this.playing) this.orbit.snap(this.eyes());
+  }
+
+  /** Whether the camera looks at the player's cat from the front, next to a menu, as it does before playing. */
+  setPosing(on: boolean) {
+    if (!this.playing || on === (this.posing !== null)) return;
+    const { yaw, pitch, distance } = this.orbit;
+    if (on) {
+      this.posing = { yaw, pitch, distance };
+      // The short way around
+      this.orbit.yaw += turn(yaw, this.yaw + MENU_CAMERA.yaw);
+      this.orbit.pitch = MENU_CAMERA.pitch;
+    } else {
+      const before = this.posing;
+      this.posing = null;
+      if (before) Object.assign(this.orbit, { ...before, yaw: yaw + turn(yaw, before.yaw) });
+    }
+    this.resize();
+  }
+
+  private get isPosing() {
+    return !this.playing || this.posing !== null;
   }
 
   /** Where the player is now. */
@@ -489,6 +516,9 @@ export class Game {
         else if (event.emote === 'hug') this.me.cat.play('hug', event.dance, event.to);
         else if (event.dance) this.me.cat.correct(event.dance);
         break;
+      case 'look':
+        this.others.get(event.id)?.cat.setLook(event.look);
+        break;
       case 'floatie':
         this.others.get(event.id)?.cat.setFloatie(event.on);
         break;
@@ -539,6 +569,7 @@ export class Game {
   /** Back to the menu. */
   stop() {
     this.playing = false;
+    this.posing = null;
     this.me.angler.stop();
     this.errand = this.before = this.seat = null;
     this.clearOthers();
@@ -590,8 +621,10 @@ export class Game {
     this.findOffer();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
 
+    if (this.playing) this.shiftView(1 - Math.exp(-12 * seconds));
     const eyes = this.eyes();
     this.orbit.update(eyes, seconds);
+    this.clearView(eyes);
     const visitors = this.whoIsThere(seconds);
     this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
     this.creatures.update(seconds, visitors);
@@ -609,6 +642,19 @@ export class Game {
     this.portraits.takeNext(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  /** While the player's cat poses, nobody stands in front of the camera. */
+  private clearView(eyes: THREE.Vector3) {
+    const { position } = this.orbit.camera;
+    const view = new THREE.Line3(position, eyes);
+    for (const { cat, angler } of this.others.values()) {
+      const chest = cat.root.position.clone().setY(eyes.y);
+      const part = view.closestPointToPointParameter(chest, true);
+      const distance = view.at(part, new THREE.Vector3()).distanceTo(chest);
+      cat.root.visible = angler.root.visible =
+        this.posing === null || part > IN_THE_WAY.until || distance > IN_THE_WAY.near;
+    }
   }
 
   private everyone() {
@@ -968,7 +1014,7 @@ export class Game {
   private eyes() {
     const emote = this.me.cat.currentEmote;
     const low = isLying(emote) ? LOW_EYES.lie : emote === 'sit' ? LOW_EYES.sit : EYE_HEIGHT;
-    const height = this.playing ? low : MENU_FRAME.middle;
+    const height = this.isPosing ? Math.min(low, MENU_FRAME.middle) : low;
     // The camera doesn't go under with it
     const y = this.sinking === null ? this.body.y : Math.max(this.body.y, -WADE_DEPTH);
     return new THREE.Vector3(this.body.x, y + height, this.body.z);
@@ -992,16 +1038,25 @@ export class Game {
     this.renderer.setSize(width, height);
     this.labels.setSize(width, height);
     camera.aspect = width / height;
-    if (this.playing) {
-      camera.clearViewOffset();
-    } else {
+    if (this.isPosing) {
       // The cat stands in the middle of what the menu leaves free, as big as fits
       const { left, bottom } = this.menu;
       const free = { width: Math.max(1, width - left), height: Math.max(1, height - bottom) };
       const metres = Math.max(MENU_FRAME.width / free.width, MENU_FRAME.height / free.height) * height;
       this.orbit.distance = metres / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      camera.setViewOffset(width, height, -left / 2, bottom / 2, width, height);
     }
+    this.shiftView(this.playing ? 0 : 1);
     camera.updateProjectionMatrix();
+  }
+
+  /** Moves the picture over to what the menu leaves free, or back: all the way at 1. */
+  private shiftView(part: number) {
+    const { left, bottom } = this.menu;
+    const target = this.isPosing ? new THREE.Vector2(-left / 2, bottom / 2) : new THREE.Vector2();
+    if (part > 0 && part < 1 && this.shift.equals(target)) return;
+    this.shift.lerp(target, part);
+    if (this.shift.distanceTo(target) < 0.5) this.shift.copy(target);
+    const { clientWidth: width, clientHeight: height } = this.container;
+    this.orbit.camera.setViewOffset(width, height, this.shift.x, this.shift.y, width, height);
   }
 }

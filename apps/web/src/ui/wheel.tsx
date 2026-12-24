@@ -80,7 +80,11 @@ export function Wheel<Id extends string>(props: Props<Id>) {
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (event.code === 'Escape' && open) close();
+        if (event.code === 'Escape' && open) {
+          // It doesn't open the menu as well
+          event.preventDefault();
+          close();
+        }
         if (event.code !== holdKey || isForInterface(event)) return;
         if (open) {
           close();

@@ -29,6 +29,8 @@ test('refuses anything else', () => {
     { type: 'admin' },
     { type: 'join', name: ' \u200b ', look },
     { type: 'join', name: 'Mochi', look: { ...look, coat: 'plaid' } },
+    { type: 'look' },
+    { type: 'look', look: { ...look, eyes: 'laser' } },
     { type: 'move', pose: { ...pose, x: 'far' } },
     { type: 'move', pose: { ...pose, y: null } },
     { type: 'emote', emote: 'fly' },
