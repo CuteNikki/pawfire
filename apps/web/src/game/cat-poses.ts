@@ -189,8 +189,8 @@ export const POSES: Record<Action, readonly Take[]> = {
     },
     // Paws together in front
     (pose, time) => {
-      pose.leftArm = pose.rightArm = 0.12;
-      pose.leftArmSwing = pose.rightArmSwing = -0.5;
+      pose.leftArm = pose.rightArm = 0.38;
+      pose.leftArmSwing = pose.rightArmSwing = -0.75;
       pose.twist = sin(time * 1.9) * 0.05;
       pose.chestTwist = sin(time * 1.9 - 0.4) * 0.1;
     },
@@ -201,8 +201,8 @@ export const POSES: Record<Action, readonly Take[]> = {
     },
     // Paws behind the back, tail up
     (pose, time) => {
-      pose.leftArmSwing = pose.rightArmSwing = 0.6;
-      pose.leftArm = pose.rightArm = 0.3;
+      pose.leftArmSwing = pose.rightArmSwing = 0.65;
+      pose.leftArm = pose.rightArm = 0.55;
       pose.tailWag = sin(time * 3.4) * 0.3;
       pose.tailLift = 0.08;
     },
