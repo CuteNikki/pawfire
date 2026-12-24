@@ -69,7 +69,7 @@ export function Presets() {
         // Arrows and letters are for the buttons while it's open
         data-keys
         data-pad='look'
-        className='flex w-72 flex-col gap-4 rounded-xl shadow-lg'
+        className='flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-4 overflow-y-auto overscroll-contain rounded-xl shadow-lg'
       >
         <section className='grid gap-3'>
           <h2 className='text-sm font-bold'>Yours</h2>
