@@ -25,8 +25,8 @@ bun make.ts
 ```
 
 The website's pictures come from the game. With `bun run dev` running, this takes them again (the number is a free port,
-the rest are the scenes; `ffmpeg` is needed for the film):
+the rest are the scenes; `ffmpeg` is needed for the films):
 
 ```sh
-bun scenes.ts 3403 camp fishing dancing
+bun scenes.ts 3403 hero hero-tall camp fishing dancing
 ```

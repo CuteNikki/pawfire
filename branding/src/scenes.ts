@@ -139,18 +139,32 @@ async function shoot(page: Page, name: string, { from, to, fov = 38, aside = [0,
   await Bun.write(`${OUT}${name}.webp`, Buffer.from(url.split(',')[1] ?? '', 'base64'));
   console.log(name);
 }
-/** Some seconds of the game going on, as a film without sound. */
-async function film(page: Page, name: string, seconds: number, { from, to, fov = 38 }: View) {
-  const { frames, times } = await page.evaluate(
-    ({ from, to, fov, seconds }) => {
+const FPS = 30;
+/** How long the end of a film takes to fade into its beginning, in seconds. */
+const SEAM = 1;
+/**
+ * Some seconds of the game going on, as a film without sound that repeats without a jump. The game's clock waits for every
+ * picture, so it's smooth however long they take.
+ */
+async function film(page: Page, name: string, seconds: number, view: View & { width: number; crf?: number }) {
+  const folder = `${process.env['TMPDIR'] ?? '/tmp'}/pawfire-film-${port}-${name}`;
+  await page.exposeFunction('keep', (i: number, url: string) =>
+    Bun.write(`${folder}/${i}.jpg`, Buffer.from(url.split(',')[1] ?? '', 'base64')),
+  );
+  const { from, to, fov = 38, width, crf = 26 } = view;
+  await page.evaluate(
+    async ({ from, to, fov, count, step }) => {
       // oxlint-disable-next-line typescript/no-explicit-any
-      const game = (window as any).game;
+      const { game, keep } = window as any;
       const { camera } = game.orbit;
-      const taken: Promise<string>[] = [];
-      const times: number[] = [];
-      const { promise, resolve } = Promise.withResolvers<{ frames: string[]; times: number[] }>();
-      const start = performance.now();
-      game.renderer.setAnimationLoop(() => {
+      game.renderer.setAnimationLoop(null);
+      game.renderer.setPixelRatio(2);
+      game.resize();
+      const real = performance.now.bind(performance);
+      let now = real();
+      performance.now = () => now;
+      for (let i = 0; i < count; i++) {
+        now += step;
         game.frame();
         game.me.cat.root.visible = false;
         camera.fov = fov;
@@ -159,69 +173,80 @@ async function film(page: Page, name: string, seconds: number, { from, to, fov =
         camera.lookAt(...to);
         camera.updateMatrixWorld();
         game.renderer.render(game.scene, camera);
-        const now = (performance.now() - start) / 1000;
-        if (now < (times.at(-1) ?? -1) + 1 / 31) return;
-        times.push(now);
-        taken.push(Promise.resolve(game.renderer.domElement.toDataURL('image/jpeg', 0.93)));
-        if (now < seconds) return;
-        game.renderer.setAnimationLoop(() => game.frame());
-        void Promise.all(taken).then((frames) => resolve({ frames, times }));
-      });
-      return promise;
+        await keep(i, game.renderer.domElement.toDataURL('image/jpeg', 0.95));
+      }
+      performance.now = real;
+      game.renderer.setPixelRatio(1);
+      game.resize();
+      game.renderer.setAnimationLoop(() => game.frame());
     },
-    { from, to, fov, seconds },
+    { from, to, fov, count: Math.round((seconds + SEAM) * FPS), step: 1000 / FPS },
   );
-  const folder = `${process.env['TMPDIR'] ?? '/tmp'}/pawfire-film-${port}`;
-  await Promise.all(
-    frames.map((url, i) => Bun.write(`${folder}/${i}.jpg`, Buffer.from(url.split(',')[1] ?? '', 'base64'))),
-  );
-  const list = times.map(
-    (time, i) => `file '${folder}/${i}.jpg'\nduration ${((times[i + 1] ?? time + 1 / 30) - time).toFixed(4)}`,
-  );
-  await Bun.write(`${folder}/list.txt`, list.join('\n'));
-  const made = Bun.spawnSync([
-    'ffmpeg',
-    '-y',
-    '-loglevel',
-    'error',
-    '-f',
-    'concat',
-    '-safe',
-    '0',
-    '-i',
-    `${folder}/list.txt`,
-    '-vf',
-    'fps=30,scale=1280:-2',
-    '-c:v',
-    'libx264',
-    '-crf',
-    '25',
-    '-preset',
-    'slow',
-    '-pix_fmt',
-    'yuv420p',
-    '-movflags',
-    '+faststart',
-    '-an',
-    `${OUT}${name}.mp4`,
-  ]);
-  console.log(name, frames.length, 'frames', made.stderr.toString());
+  const seamless = [
+    `scale=${width}:-2:flags=lanczos,split[a][b]`,
+    `[a]trim=start=${SEAM},setpts=PTS-STARTPTS[rest]`,
+    `[b]trim=end=${SEAM},setpts=PTS-STARTPTS[first]`,
+    `[rest][first]xfade=duration=${SEAM}:offset=${seconds - SEAM},format=yuv420p[film]`,
+  ];
+  const input = ['-framerate', String(FPS), '-i', `${folder}/%d.jpg`, '-filter_complex', seamless.join(';')];
+  const picture = ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-movflags', '+faststart', '-an'];
+  const run = (...args: string[]) => {
+    const { stderr } = Bun.spawnSync(['ffmpeg', '-y', '-loglevel', 'error', ...args]);
+    if (stderr.length) console.log(stderr.toString());
+  };
+  run(...input, '-map', '[film]', ...picture, `${OUT}${name}.mp4`);
+  // What's there before it plays is where it begins
+  run('-i', `${folder}/${SEAM * FPS}.jpg`, '-quality', '84', `${OUT}${name}.webp`);
+  console.log(name, 'film');
 }
 const ground = (x: number, z: number) => floorHeight(x, z);
 
+/** Films everyone at the fire in the evening. Heights are above the ground there. */
+async function opening(name: string, size: { width: number; height: number }, view: View & { width: number }) {
+  const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
+  const guests = FRIENDS.map((look, i) => {
+    const turn = PI + (seats[i] ?? 0);
+    const [x, z] = [CAMPFIRE.x + sin(turn) * 2.05, CAMPFIRE.z + cos(turn) * 2.05];
+    return guest(`Friend ${i}`, look, pose(x, z, turn + PI - (seats[i] ?? 0) * 0.42));
+  });
+  const page = await photographer(pose(9, 12, 0), size.width, size.height);
+  await Promise.all(guests.map(({ id }) => id));
+  await say(page, '/season summer', '/weather clear', '/time 18:50');
+  for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
+  await page.waitForTimeout(6500);
+  const floor = ground(2, 0);
+  const [from, to] = [view.from, view.to].map(([x, y, z]) => [x, y + floor, z] as [number, number, number]);
+  if (from && to) await film(page, name, 8, { ...view, from, to });
+}
+const FRIENDS = [
+  preset('dog', 'Golden'),
+  preset('otter', 'River otter'),
+  preset('raccoon', 'Raccoon'),
+  preset('bunny', 'Cottontail'),
+  preset('redPanda', 'Red panda'),
+  preset('cat', 'Rose'),
+];
+
 const SCENES: Record<string, () => Promise<void>> = {
+  /** The website's first screen: friends at the fire, with room in the sky for the headline. */
+  async hero() {
+    await opening(
+      'hero',
+      { width: 1280, height: 800 },
+      { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 1920 },
+    );
+  },
+  async 'hero-tall'() {
+    await opening(
+      'hero-tall',
+      { width: 480, height: 960 },
+      { from: [0, 0.95, 9], to: [0, 3.5, 0], fov: 60, width: 900 },
+    );
+  },
   /** The same place four times: put on top of each other, only the time changes. */
   async camp() {
     const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
-    const friends = [
-      preset('dog', 'Golden'),
-      preset('otter', 'River otter'),
-      preset('raccoon', 'Raccoon'),
-      preset('bunny', 'Cottontail'),
-      preset('redPanda', 'Red panda'),
-      preset('cat', 'Rose'),
-    ];
-    const guests = friends.map((look, i) => {
+    const guests = FRIENDS.map((look, i) => {
       const turn = PI + (seats[i] ?? 0);
       const [x, z] = [CAMPFIRE.x + sin(turn) * 2.05, CAMPFIRE.z + cos(turn) * 2.05];
       return guest(`Friend ${i}`, look, pose(x, z, turn + PI - (seats[i] ?? 0) * 0.42));
@@ -274,7 +299,7 @@ const SCENES: Record<string, () => Promise<void>> = {
     for (const { send } of guests) send({ type: 'emote', emote: 'dance', seed: 22 });
     const floor = ground(0, 5.6);
     await page.waitForTimeout(2300);
-    await film(page, 'dancing', 5, { from: [0.5, floor + 0.95, 9.4], to: [0, floor + 0.72, 5], fov: 40 });
+    await film(page, 'dancing', 5, { from: [0.5, floor + 0.95, 9.4], to: [0, floor + 0.72, 5], fov: 40, width: 1440 });
   },
   async hug() {
     const [x, z] = [3.4, 4.4];
