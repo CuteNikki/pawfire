@@ -36,6 +36,7 @@ import { DEFAULT_SETTINGS, PLANTS, RESOLUTIONS, type Settings } from '@/settings
 
 import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
+import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
 import { Creatures, type Visitor } from './creatures';
@@ -87,8 +88,6 @@ const HUG_PATIENCE = 1;
  * `seconds` is how long a tap may take, and `ahead` how close, in radians, is facing that way already.
  */
 const TAP = { seconds: 0.14, ahead: 0.2 };
-/** In deep water: how long a cat keeps its nose above it, and when it's gone, in seconds. */
-const SINK = { struggle: 1.7, gone: 2.6 };
 /** How fast it drifts off the ledge until there's room to sink, in m/s. */
 const DRIFT = 1.4;
 /** How far above the sand it comes back, in metres. */
@@ -537,8 +536,9 @@ export class Game {
     this.creatures.update(seconds, visitors);
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
     for (const { cat } of this.everyone().values()) {
-      if (!cat.isSoaked) continue;
       const { x, y, z } = cat.root.position;
+      if (cat.sinking !== null) this.splashes.struggle(x, y, z, cat.sinking, seconds);
+      if (!cat.isSoaked) continue;
       this.splashes.fling(x, y, z, cat.shaking, seconds);
     }
     this.splashes.update(seconds);
@@ -699,16 +699,15 @@ export class Game {
     const { body } = this;
     this.keyboard.takeJump();
     const time = (this.sinking = sinking + seconds);
-    const down = Math.max(0, (time - SINK.struggle) / (SINK.gone - SINK.struggle));
-    const target = -WADE_DEPTH - 0.08 + Math.sin(time * 8) * 0.06 - (SINK_DEPTH - WADE_DEPTH) * down ** 2;
-    body.y += (target - body.y) * (1 - Math.exp(-9 * seconds));
+    const target = -WADE_DEPTH - 0.04 - sinkDepth(time, SINK_DEPTH - WADE_DEPTH);
+    body.y += (target - body.y) * (1 - Math.exp(-14 * seconds));
     if (floorHeight(body.x, body.z) > -SINK_DEPTH) {
       const away = (DRIFT * seconds) / Math.hypot(body.x, body.z);
       body.x += body.x * away;
       body.z += body.z * away;
     }
     this.speed = 0;
-    if (time < SINK.gone) return;
+    if (time < SINKING.gone) return;
     const { x, z } = this.pose();
     const shore = shoreNear(x, z);
     this.sinking = null;
@@ -825,7 +824,9 @@ export class Game {
     const emote = this.me.cat.currentEmote;
     const low = isLying(emote) ? LOW_EYES.lie : emote === 'sit' ? LOW_EYES.sit : EYE_HEIGHT;
     const height = this.playing ? low : MENU_FRAME.middle;
-    return new THREE.Vector3(this.body.x, this.body.y + height, this.body.z);
+    // The camera doesn't go under with it
+    const y = this.sinking === null ? this.body.y : Math.max(this.body.y, -WADE_DEPTH);
+    return new THREE.Vector3(this.body.x, y + height, this.body.z);
   }
 
   private addOther(avatar: RemoteAvatar, id: string) {

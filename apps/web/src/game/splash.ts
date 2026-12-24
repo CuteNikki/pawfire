@@ -2,11 +2,15 @@ import * as THREE from 'three';
 
 import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
 
+import { SINKING, splashing } from './cat-poses';
+
 const RINGS = 28;
 const DROPS = 160;
 /** How long a ring takes to fade, in seconds. */
 const RING_LIFE = 1.3;
 const GRAVITY = 9;
+/** How fast bubbles rise, in m/s, and how long they last on the water, in seconds. */
+const BUBBLE = { speed: 0.9, lasts: 0.35 };
 /** Drops a second from wet fur, and how many more when it's shaken. */
 const DRIPS = 14;
 const FLUNG = 130;
@@ -41,6 +45,8 @@ export class Splashes {
     at: new THREE.Vector3(),
     speed: new THREE.Vector3(),
     size: 0,
+    /** For a bubble, how long it stays on the water before it bursts, in seconds. */
+    bubble: 0,
   }));
   private nextRing = 0;
   private nextDrop = 0;
@@ -74,7 +80,25 @@ export class Splashes {
       drop.at.set(x + Math.cos(turn) * 0.1, y, z + Math.sin(turn) * 0.1);
       drop.speed.set(Math.cos(turn) * out, speed * (0.4 + Math.random() * 0.6), Math.sin(turn) * out);
       drop.size = 0.014 + Math.random() * 0.018;
+      drop.bubble = 0;
     }
+  }
+
+  /** Someone in deep water, for `time` seconds: paws beating it up, and bubbles once they're going under. */
+  struggle(x: number, y: number, z: number, time: number, seconds: number) {
+    const strength = splashing(time);
+    if (Math.random() < seconds * 16 * strength) {
+      const turn = Math.random() * Math.PI * 2;
+      const [px, pz] = [x + Math.cos(turn) * 0.38, z + Math.sin(turn) * 0.38];
+      this.spray(px, SURFACE, pz, 4, 1.9);
+      this.ring(px, pz, 0.35);
+    }
+    if (time < SINKING.down || Math.random() > seconds * 14) return;
+    const drop = this.flying[this.nextDrop++ % DROPS];
+    if (!drop) return;
+    drop.at.set(x + (Math.random() - 0.5) * 0.35, Math.min(-0.05, y + 0.8), z + (Math.random() - 0.5) * 0.35);
+    drop.size = 0.022 + Math.random() * 0.03;
+    drop.bubble = BUBBLE.lasts * (0.5 + Math.random());
   }
 
   /** Water leaving someone's fur: it drips down, and flies off to all sides when they shake themselves, up to 1. */
@@ -93,6 +117,7 @@ export class Splashes {
       // Off along the way it turns
       drop.speed.set((dx - dz * 0.6) * speed, shaking * (0.4 + Math.random() * 1.2), (dz + dx * 0.6) * speed);
       drop.size = 0.012 + Math.random() * 0.014;
+      drop.bubble = 0;
     }
   }
 
@@ -131,7 +156,14 @@ export class Splashes {
       ring.mesh.material.opacity = 0.75 * (1 - part);
     }
     this.flying.forEach((drop, i) => {
-      if (drop.size > 0) {
+      if (drop.bubble > 0) {
+        if (drop.at.y < SURFACE) drop.at.y = Math.min(SURFACE, drop.at.y + BUBBLE.speed * seconds);
+        else drop.bubble -= seconds;
+        if (drop.bubble <= 0) {
+          this.ring(drop.at.x, drop.at.z, 0.16);
+          drop.size = drop.bubble = 0;
+        }
+      } else if (drop.size > 0) {
         drop.speed.y -= GRAVITY * seconds;
         drop.at.addScaledVector(drop.speed, seconds);
         if (drop.at.y < Math.max(0, terrainHeight(drop.at.x, drop.at.z))) drop.size = 0;

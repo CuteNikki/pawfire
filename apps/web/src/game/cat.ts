@@ -29,6 +29,7 @@ import {
   shakeOff,
   shaking,
   shuffle,
+  SINKING,
   struggle,
   swim,
   TailTakes,
@@ -188,6 +189,8 @@ export class Cat {
   private pattedFrom = 0;
   private hearts = new Hearts();
   private talking = 0;
+  /** Seconds it has been in deep water. */
+  private under = 0;
   /** Seconds since it got out of the water after going under. */
   private wet = Infinity;
   private emote: Emote | null = null;
@@ -356,6 +359,11 @@ export class Cat {
     return this.patted < PAT_SECONDS;
   }
 
+  /** Seconds it has been in deep water, or null if it isn't. */
+  get sinking() {
+    return this.under || null;
+  }
+
   /** How hard it shakes the water out of its fur, up to 1. */
   get shaking() {
     return shaking(this.wet);
@@ -392,6 +400,7 @@ export class Cat {
     this.offered += seconds;
     this.landed += seconds;
     // It starts over on the ground, not in the air
+    this.under = state.sinking ? this.under + seconds : 0;
     if (state.sinking) this.wet = 0;
     else if (state.grounded || this.wet > 0) this.wet += seconds;
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
@@ -488,8 +497,8 @@ export class Cat {
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
     if (this.floatie.root.visible) armsOverRing(pose, floating && !emote ? time : null, speed);
     if (floating && emote !== 'sit') swim(pose, time, speed);
-    if (sinking) struggle(pose, time);
-    if (isSoaked(this.wet)) shakeOff(pose, this.wet, walking);
+    if (sinking) struggle(pose, this.under);
+    if (this.isSoaked) shakeOff(pose, this.wet, walking);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
@@ -669,7 +678,8 @@ export class Cat {
     let { eyes, mouth } = this.beat;
     if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
-    if (sinking) [eyes, mouth] = ['wide', 'oh'];
+    // Holding its breath in the end
+    if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];
     if (this.isSoaked) [eyes, mouth] = this.soakedFace;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];

@@ -15,6 +15,7 @@ const TONGUE = '#ff9a9e';
 export type EyesShape =
   | 'open'
   | 'wide'
+  | 'scared'
   | 'left'
   | 'right'
   | 'up'
@@ -27,7 +28,7 @@ export type EyesShape =
   | 'squeezed'
   | 'teary'
   | 'stars';
-export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk' | 'ouch';
+export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk' | 'ouch' | 'wail';
 
 /** The parts of the head the eyes and the mouth are drawn on, in degrees around their middle. */
 const EYES_AREA = { width: 104, height: 36, y: -8 };
@@ -153,6 +154,15 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
         case 'wide':
           openEye(x, 1.13);
           break;
+        case 'scared': {
+          // Wide open, under brows that go up in the middle
+          openEye(x, 1.1);
+          context.beginPath();
+          context.moveTo(x - side * 8, EYE.y + 15.6);
+          context.quadraticCurveTo(x, EYE.y + 14.2, x + side * 8.5, EYE.y + 9.6);
+          context.stroke();
+          break;
+        }
         case 'left':
           openEye(x + GLANCE, 1);
           break;
@@ -257,6 +267,18 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
         }
         context.stroke();
         break;
+      case 'wail': {
+        // Wide open, with corners that hang down and a lip that trembles
+        const shape = new Path2D();
+        shape.moveTo(-7.6, -26.4);
+        shape.bezierCurveTo(-6.4, -17.4, 6.4, -17.4, 7.6, -26.4);
+        shape.quadraticCurveTo(5.4, -29.2, 3.6, -26.8);
+        shape.quadraticCurveTo(1.8, -24.6, 0, -26.8);
+        shape.quadraticCurveTo(-1.8, -29.2, -3.6, -26.8);
+        shape.quadraticCurveTo(-5.4, -24.6, -7.6, -26.4);
+        fillMouth(shape, -28.4, 5, 3.4);
+        break;
+      }
       case 'smile':
         lips();
         break;

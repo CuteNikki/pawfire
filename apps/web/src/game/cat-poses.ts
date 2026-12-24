@@ -983,19 +983,6 @@ export function flail(pose: Joints, time: number, standing: boolean) {
   pose.hop = abs(foot) * 0.06;
 }
 
-/** In deep water: paws up and paddling, with its nose just above it. Changes the pose. */
-export function struggle(pose: Joints, time: number) {
-  const paddle = sin(time * 15);
-  pose.leftArm = 1.9 + paddle * 0.45;
-  pose.rightArm = 1.9 - paddle * 0.45;
-  pose.leftArmSwing = pose.rightArmSwing = -0.4;
-  pose.leftLeg = paddle * 0.7;
-  pose.rightLeg = -paddle * 0.7;
-  pose.lean = 0.1;
-  pose.sway = sin(time * 7) * 0.12;
-  pose.nod = -0.3;
-}
-
 /** Paws resting on the ring around its belly, or paddling beside it. Changes the pose. */
 export function armsOverRing(pose: Joints, paddling: number | null, speed: number) {
   pose.leftArm = max(pose.leftArm, 1.05);
@@ -1027,6 +1014,54 @@ const smooth = (from: number, to: number, time: number) => {
 };
 /** Up from 0 to 1 and back down again, between two moments. */
 const during = (from: number, to: number, time: number) => sin(PI * smooth(from, to, time));
+
+/** What happens in deep water, in seconds: up from the first dip, struggling, going down, and gone. */
+export const SINKING = { up: 0.45, down: 1.9, gone: 3.4 };
+
+/** How hard it splashes around at a moment, up to 1. */
+export const splashing = (time: number) =>
+  smooth(0.15, SINKING.up, time) * (1 - smooth(SINKING.down - 0.2, SINKING.down + 0.35, time));
+
+/** How far down the cat is at a moment, in metres below where it can just breathe. */
+export function sinkDepth(time: number, deepest: number) {
+  const dip = during(0, SINKING.up, time) * 0.42 - splashing(time) * 0.27;
+  const bob = sin((time - SINKING.up) * 6.5) * 0.07 * smooth(0, SINKING.up, time);
+  // A little lower every time, and then slowly at first
+  const tired = smooth(SINKING.up, SINKING.down, time) * 0.1;
+  // On its back it's as low as it was standing, so it has to come up for its paws to be seen
+  const back = smooth(SINKING.down - 0.1, SINKING.down + 0.45, time) * 0.5;
+  const gone = smooth(SINKING.down + 0.45, SINKING.gone + 0.15, time);
+  return dip + (bob + tired - back) * (1 - gone) + deepest * gone;
+}
+
+/**
+ * In deep water: paws beating the surface and feet kicking, until it tips over backwards and the last to be seen are
+ * its paws, reaching up.
+ * Changes the pose.
+ */
+export function struggle(pose: Joints, time: number) {
+  const strength = splashing(time);
+  const last = smooth(SINKING.down, SINKING.down + 0.55, time);
+  const beat = sin(time * 13);
+  // Beating the water beside its head, and then straight up as it lies back
+  const wave = sin(time * 9) * 0.2 * last;
+  pose.leftArm = 2.05 + beat * 0.5 * strength - last * 1.75 + wave;
+  pose.rightArm = 2.05 - beat * 0.5 * strength - last * 1.75 - wave;
+  pose.leftArmSwing = -0.5 - last * 1;
+  pose.rightArmSwing = -0.5 - last * 1.15;
+  pose.leftLeg = sin(time * 10) * 0.75 * strength + last * 0.35;
+  pose.rightLeg = -sin(time * 10) * 0.75 * strength - last * 0.2;
+  pose.lean = -0.1 + sin(time * 4.1) * 0.07 * strength - last * 1.1;
+  pose.twist = sin(time * 5) * 0.28 * strength;
+  pose.sway = sin(time * 6.5) * 0.16 * strength;
+  pose.chestSway = beat * 0.08 * strength;
+  pose.lookTurn = sin(time * 3.4) * 0.45 * strength;
+  pose.lookNod = -0.12;
+  pose.nod = -0.18;
+  pose.stretch = strength * 0.5 + last * 0.9;
+  pose.tailLift = 0.15;
+  pose.tailWag = sin(time * 9) * 0.5 * strength;
+}
 
 /** What a soaked cat does, in seconds after it got out: drips, gets ready, shakes itself, and fluffs up. */
 const SOAKED = { ready: 0.75, shake: 1.05, calm: 2.15, fluffy: 2.5 };

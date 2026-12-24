@@ -126,7 +126,9 @@ export class Avatar {
     }
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
-    const sinking = !pose.grounded && pose.y < -WADE_DEPTH * 0.8 && isDeep(pose.x, pose.z);
+    // Once it is, it comes up a little now and then
+    const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;
+    const sinking = !pose.grounded && low && isDeep(pose.x, pose.z);
     const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
     // Sitting in it, it's the seat that floats
     this.lift +=
