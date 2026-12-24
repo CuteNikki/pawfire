@@ -8,6 +8,8 @@ import { drawn, softToon } from './toon';
 
 const INK = '#33242e';
 const WHITE = '#fffaf2';
+const MOUTH = '#b5485a';
+const TONGUE = '#ff9a9e';
 
 /** `left` and `right` look that way, and `winkLeft` winks with that eye, all from the cat's side. */
 export type EyesShape =
@@ -80,7 +82,22 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
     context.strokeStyle = line;
     context.lineWidth = 2.7;
 
-    const openEye = (x: number, size: number) => {
+    /** A shine with four points. */
+    const sparkle = (x: number, y: number, size: number) => {
+      context.fillStyle = WHITE;
+      context.beginPath();
+      context.moveTo(x, y + size);
+      for (const [dx, dy] of [
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+        [0, 1],
+      ] as const) {
+        context.quadraticCurveTo(x, y, x + dx * size, y + dy * size);
+      }
+      context.fill();
+    };
+    const openEye = (x: number, size: number, sparkling = false) => {
       const [width, height] = [EYE.width * size, EYE.height * size];
       oval(context, x, EYE.y, width, height, INK);
       // The color glows up from below, as it does where light falls through an eye
@@ -90,6 +107,11 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
       glow.addColorStop(1, INK);
       oval(context, x, EYE.y - 0.8, width - 1.5, height - 2, glow);
       // A big shine, a small one across from it and a tiny one, the same way round in both eyes
+      if (sparkling) {
+        sparkle(x - width * 0.12, EYE.y + height * 0.22, width * 0.78);
+        sparkle(x + width * 0.42, EYE.y - height * 0.46, width * 0.36);
+        return;
+      }
       oval(context, x - width * 0.28, EYE.y + height * 0.42, width * 0.42, height * 0.36, WHITE, 0.3);
       oval(context, x + width * 0.38, EYE.y - height * 0.42, width * 0.2, height * 0.17, WHITE);
       oval(context, x + width * 0.42, EYE.y + height * 0.2, width * 0.1, height * 0.08, WHITE);
@@ -120,20 +142,6 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
       else context.ellipse(x, y, 7.6, height, 0, Math.PI, Math.PI * 2);
       context.stroke();
     };
-    const star = (x: number) => {
-      oval(context, x, EYE.y, 9.6, 11, INK);
-      context.fillStyle = '#ffd95e';
-      context.beginPath();
-      for (let corner = 0; corner < 10; corner++) {
-        const angle = (corner / 10) * Math.PI * 2;
-        const reach = corner % 2 ? 3.9 : 8;
-        context.lineTo(x + Math.sin(angle) * reach, EYE.y + Math.cos(angle) * reach);
-      }
-      context.closePath();
-      context.fill();
-      oval(context, x - 2.6, EYE.y + 3.2, 1.5, 1.6, WHITE);
-    };
-
     for (const side of [-1, 1]) {
       const x = side * EYE.x;
       switch (shape) {
@@ -167,7 +175,7 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
           else arc(x, EYE.y - 3.5, 7.5, true);
           break;
         case 'stars':
-          star(x);
+          openEye(x, 1.13, true);
           break;
         case 'squeezed':
           context.beginPath();
@@ -185,28 +193,41 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
     context.strokeStyle = line;
     context.lineWidth = 2;
 
-    /** An open mouth hanging from the lip, as deep as given, with a tongue in it. */
-    const opened = (width: number, depth: number) => {
-      const top = -18.8;
+    /** The cat's smile, `size` times as wide as usual. */
+    const lips = (size = 1) => {
       context.beginPath();
-      context.moveTo(-width, top);
-      context.quadraticCurveTo(-width / 2, top - 2.6, 0, top + 0.4);
-      context.quadraticCurveTo(width / 2, top - 2.6, width, top);
-      context.bezierCurveTo(width, top - depth * 1.3, -width, top - depth * 1.3, -width, top);
-      context.fillStyle = '#6b2a38';
-      context.fill();
-      context.save();
-      context.clip();
-      oval(context, 0, top - depth * 1.02, width * 0.72, depth * 0.42, '#f2858f');
-      context.restore();
+      context.moveTo(-8.4 * size, -17.6);
+      context.quadraticCurveTo(-4.8 * size, -23, 0, -18.4);
+      context.quadraticCurveTo(4.8 * size, -23, 8.4 * size, -17.6);
       context.stroke();
     };
-    const lips = () => {
-      context.beginPath();
-      context.moveTo(-8.4, -17.6);
-      context.quadraticCurveTo(-4.8, -23, 0, -18.4);
-      context.quadraticCurveTo(4.8, -23, 8.4, -17.6);
-      context.stroke();
+    /** Colors an open mouth, with a tongue lying in the bottom of it. */
+    const fillMouth = (shape: Path2D, bottom: number, width: number, height: number) => {
+      context.fillStyle = MOUTH;
+      context.fill(shape);
+      context.save();
+      context.clip(shape);
+      oval(context, 0, bottom, width, height, TONGUE);
+      context.restore();
+      context.lineWidth = 1.6;
+      context.stroke(shape);
+      context.lineWidth = 2;
+    };
+    /** The smile, with a mouth open under the middle of it, as deep as given. */
+    const opened = (size: number, depth: number) => {
+      const [side, top] = [4.5 * size, -20.5];
+      const shape = new Path2D();
+      shape.moveTo(-side, top);
+      shape.quadraticCurveTo(-2.4 * size, -20.7, 0, -18.4);
+      shape.quadraticCurveTo(2.4 * size, -20.7, side, top);
+      shape.bezierCurveTo(side, top - depth * 1.33, -side, top - depth * 1.33, -side, top);
+      fillMouth(shape, top - depth, side * 0.8, depth * 0.5);
+      lips(size);
+    };
+    const roundMouth = (width: number, height: number) => {
+      const shape = new Path2D();
+      shape.ellipse(0, -18.4 - height, width, height, 0, 0, Math.PI * 2);
+      fillMouth(shape, -18.4 - height * 2, width * 0.8, height * 0.7);
     };
 
     switch (shape) {
@@ -214,27 +235,19 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
         lips();
         break;
       case 'grin':
-        opened(6.6, 8);
+        opened(1, 6);
         break;
       case 'laugh':
-        opened(9.6, 14.5);
+        opened(1.3, 9.5);
         break;
       case 'talk':
-        opened(4.8, 5.4);
+        opened(0.9, 4);
         break;
       case 'oh':
-        oval(context, 0, -22.6, 3, 3.6, '#6b2a38');
-        context.stroke();
+        roundMouth(2.3, 2.7);
         break;
       case 'yawn':
-        oval(context, 0, -25.4, 5.2, 6.8, '#6b2a38');
-        context.save();
-        context.clip();
-        oval(context, 0, -31, 4.4, 3.8, '#f2858f');
-        context.restore();
-        context.beginPath();
-        context.ellipse(0, -25.4, 5.2, 6.8, 0, 0, Math.PI * 2);
-        context.stroke();
+        roundMouth(4.4, 5.4);
         break;
       case 'pout':
         context.beginPath();
@@ -243,7 +256,7 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
         context.stroke();
         break;
       case 'blep': {
-        context.fillStyle = '#f2858f';
+        context.fillStyle = TONGUE;
         context.beginPath();
         context.moveTo(-0.4, -19);
         context.lineTo(5.6, -20.4);
