@@ -35,29 +35,44 @@ export function standing(
   return mesh;
 }
 
+/** How many corners the edge of a pine's layer has. */
+export const PINE_CORNERS = 14;
+
+/** A pine's layers of branches, from the lowest up: how wide and high they are, and where their middle is. */
+export const PINE_LAYERS = ['#3f7d55', '#4b8f5b', '#5ca262', '#74b56b'].map((color, i) => ({
+  radius: 1.75 - i * 0.38,
+  height: 2.1 - i * 0.16,
+  middle: 2.2 + i * 1.05,
+  turned: i * 0.7,
+  color,
+}));
+type PineLayer = (typeof PINE_LAYERS)[number];
+
+/** Every other branch hangs lower and further out. */
+export const isLongBranch = (corner: number) => corner % 2 === 1;
+
+/** The spot at a corner of a layer's edge, seen from the foot of the pine. */
+export function pineCorner({ radius, height, middle, turned }: PineLayer, corner: number) {
+  const long = isLongBranch(corner);
+  const turn = (corner / PINE_CORNERS) * Math.PI * 2 + turned;
+  const out = radius * (long ? 1.12 : 0.82);
+  const y = middle - height / 2 - (long ? 0.18 : -0.08);
+  return new THREE.Vector3(Math.sin(turn) * out, y, Math.cos(turn) * out);
+}
+
 /** Four layers of branches, lighter towards the top, around a trunk. */
 export function pineShape() {
-  const layers = [0, 1, 2, 3].map((i) => {
-    const cone = new THREE.ConeGeometry(1.75 - i * 0.38, 2.1 - i * 0.16, 14, 1, true);
+  const layers = PINE_LAYERS.map((layer) => {
+    const cone = new THREE.ConeGeometry(layer.radius, layer.height, PINE_CORNERS, 1, true);
+    cone.rotateY(layer.turned).translate(0, layer.middle, 0);
     const position = cone.getAttribute('position');
-    const cap = Array.from({ length: position.count }, (_, v) => Number(position.getY(v) > 0));
+    const cap = Array.from({ length: position.count }, (_, v) => Number(position.getY(v) > layer.middle));
     cone.setAttribute('cap', new THREE.Float32BufferAttribute(cap, 1));
-    // Every other branch hangs lower and further out
-    for (let v = 0; v < position.count; v++) {
-      if (position.getY(v) > 0) continue;
-      const long = v % 2 === 0;
-      position.setXYZ(
-        v,
-        position.getX(v) * (long ? 1.12 : 0.82),
-        position.getY(v) - (long ? 0.18 : -0.08),
-        position.getZ(v) * (long ? 1.12 : 0.82),
-      );
-    }
+    // The corners of the edge come after those at the top, and the first one once more at the end
+    for (let corner = 0; corner <= PINE_CORNERS; corner++)
+      position.setXYZ(PINE_CORNERS + 1 + corner, ...pineCorner(layer, corner % PINE_CORNERS).toArray());
     cone.computeVertexNormals();
-    return painted(
-      cone.rotateY(i * 0.7).translate(0, 2.2 + i * 1.05, 0),
-      ['#3f7d55', '#4b8f5b', '#5ca262', '#74b56b'][i] ?? '',
-    );
+    return painted(cone, layer.color);
   });
   const trunk = painted(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 9).translate(0, 0.6, 0), BARK);
   trunk.setAttribute('cap', new THREE.Float32BufferAttribute(trunk.getAttribute('position').count, 1));

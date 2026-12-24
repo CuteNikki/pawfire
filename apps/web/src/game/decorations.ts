@@ -20,7 +20,7 @@ import { CLOTH_PAINTS } from './looks';
 import { join, markFolds, ring, sculpt, stick } from './sculpt';
 import { snowCapped, snowy } from './settled';
 import { disposeTree, outlined, painted, softToon, thinner, toon } from './toon';
-import { pineShape } from './trees';
+import { isLongBranch, PINE_CORNERS, PINE_LAYERS, pineCorner, pineShape } from './trees';
 
 const { cos, PI, sin } = Math;
 const RED = '#d8433f';
@@ -158,25 +158,13 @@ function makeCane() {
   return standing(mergeGeometries([stick, ball(radius, CREAM, end)]));
 }
 
-/** The layers of a pine, as `pineShape` makes them. */
-const LAYERS = [0, 1, 2, 3].map((i) => ({
-  radius: 1.75 - i * 0.38,
-  top: 2.2 + i * 1.05 + (2.1 - i * 0.16) / 2,
-  bottom: 2.2 + i * 1.05 - (2.1 - i * 0.16) / 2,
-  turned: i * 0.7,
-}));
-const CORNERS = 14;
+type PineLayer = (typeof PINE_LAYERS)[number];
 /** How deep the tree is dug in, in metres, for its branches to hang lower than those in the woods. */
 const SUNK = 0.32;
-const TIP = (LAYERS.at(-1)?.top ?? 0) - SUNK;
-
-/** The spot at a corner of a layer's edge, every other one of which hangs lower and further out. */
-function edgeOf({ radius, bottom, turned }: (typeof LAYERS)[number], corner: number) {
-  const long = corner % 2 === 0;
-  const turn = (corner / CORNERS) * PI * 2 + turned;
-  const out = radius * (long ? 1.12 : 0.82);
-  return at(sin(turn) * out, bottom - (long ? 0.18 : -0.08) - SUNK, cos(turn) * out);
-}
+const topOf = ({ middle, height }: PineLayer) => middle + height / 2 - SUNK;
+const TIP = Math.max(...PINE_LAYERS.map(topOf));
+const edgeOf = (layer: PineLayer, corner: number) => pineCorner(layer, corner).sub(at(0, SUNK, 0));
+const CORNERS = Array.from({ length: PINE_CORNERS }, (_, corner) => corner);
 
 function makeStar() {
   const shape = new THREE.Shape(
@@ -228,13 +216,12 @@ function makeTree() {
   );
   green.castShadow = green.receiveShadow = true;
   const colors = [RED, GOLD, CREAM];
-  const baubles = LAYERS.flatMap((layer, i) =>
-    Array.from({ length: CORNERS / 2 }, (_, k) => {
-      // None in front of the presents
-      if (!i && !k) return [];
-      const hung = edgeOf(layer, k * 2);
-      return [ball(0.105 - i * 0.012, colors[(k + i) % colors.length] ?? RED, hung.setY(hung.y - 0.05))];
-    }).flat(),
+  // One hangs from the tip of each long branch, which reaches a little into it
+  const baubles = PINE_LAYERS.flatMap((layer, i) =>
+    CORNERS.filter(isLongBranch).map((corner, k) => {
+      const [radius, tip] = [0.105 - i * 0.012, edgeOf(layer, corner)];
+      return ball(radius, colors[(k + i) % colors.length] ?? RED, tip.setY(tip.y - radius * 0.7));
+    }),
   );
   tree.add(green, outlined(mergeGeometries(baubles), toon({ vertexColors: true })), makeStar());
   tree.add(standing(mergeGeometries(PRESENTS.map(makePresent))));
@@ -250,10 +237,10 @@ const placed = ({ x, y, z, rotation, scale }: Prop, spot: THREE.Vector3) =>
 
 /** Two rings of lights on each layer of the tree. */
 const treeLights = (): Bulb[] =>
-  LAYERS.flatMap((layer) =>
-    Array.from({ length: CORNERS }, (_, i) => {
-      const down = i % 2 ? 0.42 : 0.72;
-      const spot = at(0, layer.top - SUNK, 0).lerp(edgeOf(layer, i), down);
+  PINE_LAYERS.flatMap((layer) =>
+    CORNERS.map((corner) => {
+      const down = isLongBranch(corner) ? 0.72 : 0.42;
+      const spot = at(0, topOf(layer), 0).lerp(edgeOf(layer, corner), down);
       spot.add(at(spot.x, 0, spot.z).normalize().multiplyScalar(0.03));
       return { at: placed(CHRISTMAS_TREE, spot), color: WARM, size: 0.036, glow: 0.4 };
     }),
