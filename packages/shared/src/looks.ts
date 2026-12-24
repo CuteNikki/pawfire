@@ -97,7 +97,7 @@ export function randomLook(random: () => number = Math.random): Look {
   };
 }
 
-export const EMOTES = ['wave', 'cheer', 'laugh', 'dance', 'sit'] as const;
+export const EMOTES = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'] as const;
 export type Emote = (typeof EMOTES)[number];
 
 /** How long an emote plays, in seconds. The ones without a time go on until the player moves. */
@@ -107,4 +107,5 @@ export const EMOTE_SECONDS: Record<Emote, number | null> = {
   laugh: 2.4,
   dance: null,
   sit: null,
+  lie: null,
 };

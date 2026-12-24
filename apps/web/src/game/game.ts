@@ -26,6 +26,8 @@ import { Sky } from './sky';
 
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
+/** The same for those who don't stand up. */
+const LOW_EYES: Partial<Record<Emote, number>> = { sit: 0.72, lie: 0.42 };
 /** How far around the player there are shadows, in metres. The menu shows little of the island, but up close. */
 const SHADOW_REACH = { menu: 9, play: 26 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
@@ -285,7 +287,9 @@ export class Game {
   }
 
   private eyes() {
-    return new THREE.Vector3(this.body.x, this.body.y + (this.playing ? EYE_HEIGHT : MENU_FRAME.middle), this.body.z);
+    const emote = this.me.cat.currentEmote;
+    const height = this.playing ? ((emote && LOW_EYES[emote]) ?? EYE_HEIGHT) : MENU_FRAME.middle;
+    return new THREE.Vector3(this.body.x, this.body.y + height, this.body.z);
   }
 
   private addOther(avatar: RemoteAvatar, id: string) {

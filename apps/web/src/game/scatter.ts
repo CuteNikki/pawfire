@@ -227,20 +227,26 @@ export const giveWay = <Material extends THREE.Material>(material: Material, air
       );
   });
 
-/** Leaves out what's between the camera and the player, so that they can see themselves in the woods. */
-export const seeThrough = <Material extends THREE.Material>(material: Material, air: Air) =>
-  changeShader(material, 'see-through', (shader) => {
+/**
+ * Leaves out what's between the camera and the player, so that they can see themselves in the woods, up to
+ * `closest` metres in front of them.
+ */
+export const seeThrough = <Material extends THREE.Material>(material: Material, air: Air, closest = 0.5) =>
+  changeShader(material, `see-through-${closest}`, (shader) => {
     shader.uniforms.sight = air.sight;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 seen;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nseen = -mvPosition.xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float sight;')
+      .replace('#include <common>', '#include <common>\nuniform float sight;\nvarying vec3 seen;')
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-        float ahead = vViewPosition.z;
+        float ahead = seen.z;
         // Wide enough for the player and what's around them, with a soft edge of ever fewer dots
-        float aside = length(vViewPosition.xy) / max(ahead, 0.01);
-        float hidden = (1.0 - smoothstep(0.2, 0.26, aside)) * smoothstep(0.5, 1.1, sight - ahead);
-        hidden = max(hidden, 1.0 - smoothstep(1.0, 1.2, length(vViewPosition)));
+        float aside = length(seen.xy) / max(ahead, 0.01);
+        float hidden = (1.0 - smoothstep(0.2, 0.26, aside)) * smoothstep(${closest.toFixed(2)}, ${(closest * 2.2).toFixed(2)}, sight - ahead);
+        hidden = max(hidden, 1.0 - smoothstep(1.0, 1.2, length(seen)));
         float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (hidden > dots) discard;`,
       );

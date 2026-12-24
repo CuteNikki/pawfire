@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {
+  BED,
   between,
   CAMPFIRE,
   createRandom,
@@ -23,7 +24,7 @@ import { Flames } from './fire';
 import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
-import { disposeTree, drawn, outlined, painted, toon } from './toon';
+import { disposeTree, drawn, makeOutline, outlined, painted, toon } from './toon';
 
 const COLORS = {
   sand: '#efd9a4',
@@ -58,7 +59,7 @@ export class Island {
     for (const prop of PROPS) {
       const make = HAND_MADE[prop.kind];
       if (!make) continue;
-      const object = make();
+      const object = make(this.air);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
       this.root.add(object);
@@ -420,11 +421,11 @@ function makeCampfire() {
   return group;
 }
 
-/** A ridge tent, open at the front (+z). */
-function makeTent() {
+/** A ridge tent, open at the front (+z), with a bed inside. The cloth clears for whoever is in it. */
+function makeTent(air: Air) {
   const group = new THREE.Group();
   const { half, height, depth } = TENT;
-  const stripes = 5;
+  const stripes = 6;
   const sides: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     for (let i = 0; i < stripes; i++) {
@@ -436,7 +437,11 @@ function makeTent() {
       sides.push(painted(cloth, i % 2 ? COLORS.canvas : '#d9775a'));
     }
   }
-  group.add(outlined(mergeGeometries(sides), toon({ vertexColors: true })));
+  const closest = 0.12;
+  const cloth = outlined(mergeGeometries(sides), seeThrough(toon({ vertexColors: true }), air, closest));
+  for (const line of cloth.children) {
+    if (line instanceof THREE.Mesh) line.material = seeThrough(makeOutline(), air, closest);
+  }
 
   const triangle = new THREE.Shape([
     new THREE.Vector2(-half, 0),
@@ -445,16 +450,34 @@ function makeTent() {
   ]);
   const back = new THREE.Mesh(
     new THREE.ShapeGeometry(triangle),
-    toon({ color: COLORS.canvas, side: THREE.DoubleSide }),
+    seeThrough(toon({ color: COLORS.canvas, side: THREE.DoubleSide }), air, closest),
   );
   back.position.z = -depth + 0.06;
-  const bed = outlined(new THREE.BoxGeometry(1.1, 0.16, 2), toon({ color: '#5f93a8' }));
-  bed.position.y = 0.08;
-  const pillow = outlined(new THREE.SphereGeometry(1, 16, 12).scale(0.4, 0.12, 0.24), toon({ color: COLORS.canvas }));
-  pillow.position.set(0, 0.24, -0.65);
-  const pole = outlined(new THREE.CylinderGeometry(0.04, 0.04, height + 0.3, 8), toon({ color: COLORS.darkWood }));
-  pole.position.set(0, (height + 0.3) / 2, depth - 0.12);
-  group.add(back, bed, pillow, pole);
+
+  const [width, length] = [BED.half * 2, BED.front - BED.back];
+  const mattress = outlined(new THREE.BoxGeometry(width, BED.height, length), toon({ color: '#d8b48a' }));
+  mattress.position.set(0, BED.height / 2, (BED.front + BED.back) / 2);
+  // A blanket over the lower half, folded back at the top
+  const blanket = outlined(new THREE.BoxGeometry(width + 0.05, BED.height, length * 0.52), toon({ color: '#5f93a8' }));
+  blanket.position.set(0, BED.height / 2 + 0.012, BED.front - length * 0.26 + 0.02);
+  const fold = outlined(new THREE.BoxGeometry(width + 0.06, 0.03, 0.2), toon({ color: '#8fbccb' }));
+  fold.position.set(0, BED.height + 0.02, BED.front - length * 0.52 + 0.1);
+  const pillow = outlined(new THREE.SphereGeometry(1, 16, 12).scale(0.42, 0.1, 0.22), toon({ color: COLORS.canvas }));
+  pillow.position.set(0, BED.height + 0.05, BED.back + 0.26);
+
+  // Two poles that cross at the top, so that the way in is free
+  const slope = Math.hypot(half, height);
+  for (const side of [-1, 1]) {
+    const pole = outlined(new THREE.CylinderGeometry(0.04, 0.04, slope + 0.35, 8), toon({ color: COLORS.darkWood }));
+    pole.rotation.z = side * Math.atan2(half, height);
+    pole.position.set(
+      (side * half) / 2 - (side * 0.17 * half) / slope,
+      height / 2 + (0.17 * height) / slope,
+      depth + 0.03,
+    );
+    group.add(pole);
+  }
+  group.add(cloth, back, mattress, blanket, fold, pillow);
   return group;
 }
 
@@ -494,7 +517,7 @@ function makeSign() {
   return group;
 }
 
-const HAND_MADE: Partial<Record<Prop['kind'], () => THREE.Object3D>> = {
+const HAND_MADE: Partial<Record<Prop['kind'], (air: Air) => THREE.Object3D>> = {
   log: makeLog,
   campfire: makeCampfire,
   tent: makeTent,

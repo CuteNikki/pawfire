@@ -81,6 +81,21 @@ const FACES: Record<Mood, Faces> = {
       [beat('open', 'pout', 1.6, { tilt: 0.12 }), beat('happy', 'grin', 1.2)],
     ],
   },
+  lie: {
+    pause: [0.6, 2],
+    acts: [
+      YAWN,
+      YAWN,
+      BLEP,
+      GLAD,
+      [beat('left', 'smile', 1.6, { turn: 0.35 }), beat('sleepy', 'smile', 1.4, { turn: 0.2 })],
+      [beat('cozy', 'smile', 3.2, { tilt: 0.12 })],
+      // A nap
+      [beat('sleepy', 'smile', 1.6), beat('closed', 'smile', 5, { nod: 0.12, tilt: 0.1 }), beat('sleepy', 'smile', 1)],
+      [beat('sleepy', 'blep', 1.4), beat('closed', 'blep', 3.4, { nod: 0.1, tilt: -0.1 })],
+      [beat('open', 'pout', 1.4, { tilt: -0.15 })],
+    ],
+  },
   dance: {
     acts: [
       [beat('happy', 'grin', 1.6)],

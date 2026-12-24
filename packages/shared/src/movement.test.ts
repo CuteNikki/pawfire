@@ -58,7 +58,8 @@ test('running in any direction from anywhere never ends in deep water, a prop or
       expect(floorHeight(body.x, body.z)).toBeGreaterThanOrEqual(-WADE_DEPTH);
       expect(isReachable(body.x, body.y, body.z)).toBe(true);
     });
-    for (const prop of PROPS) {
+    // Tents are there to walk into
+    for (const prop of PROPS.filter(({ kind }) => kind !== 'tent')) {
       expect(Math.hypot(body.x - prop.x, body.z - prop.z)).toBeGreaterThan(prop.radius * 0.9);
     }
   }

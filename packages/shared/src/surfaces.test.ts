@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { isReachable, step, type Body, type MoveInput } from './movement';
 import { createRandom } from './random';
-import { isInFire, surfaceAt, topOf } from './surfaces';
+import { BED, isInFire, surfaceAt, tentAround, topOf } from './surfaces';
 import { floorHeight, PROPS, SPAWN, type Prop, type PropKind } from './world';
 
 const FRAME = 1 / 60;
@@ -17,7 +17,7 @@ function beside(prop: Prop, angle: number, distance: number): Body {
 }
 
 /** Walks to a prop's middle, jumping if asked to, and says whether the player got to stand on it. */
-function climbs(prop: Prop, angle: number, jump: boolean) {
+function climbs(prop: Prop, angle: number, jump: boolean, lowest = 0.25) {
   const body = beside(prop, angle, 2.6 * prop.scale);
   for (let time = 0; time < 3; time += FRAME) {
     const [dx, dz] = [prop.x - body.x, prop.z - body.z];
@@ -25,7 +25,7 @@ function climbs(prop: Prop, angle: number, jump: boolean) {
     const far = left > 0.08;
     const input: MoveInput = { x: far ? dx / left : 0, z: far ? dz / left : 0, run: false, jump };
     step(body, input, FRAME);
-    if (body.grounded && surfaceAt(body.x, body.z, body.y, 0.01).prop === prop) return true;
+    if (body.grounded && body.y > prop.y + lowest && surfaceAt(body.x, body.z, body.y, 0.01).prop === prop) return true;
   }
   return false;
 }
@@ -38,7 +38,42 @@ describe('jumping on things', () => {
   });
 
   test('tents', () => {
-    for (const tent of all('tent')) expect(around.some((angle) => climbs(tent, angle, true))).toBe(true);
+    for (const tent of all('tent')) expect(around.some((angle) => climbs(tent, angle, true, 0.6))).toBe(true);
+  });
+
+  test('tents can be walked into from the front, and only from there', () => {
+    for (const tent of all('tent')) {
+      const from = (angle: number, jump = false) => {
+        // Straight at its middle, from the front at 0
+        const [dx, dz] = [Math.sin(tent.rotation + angle), Math.cos(tent.rotation + angle)];
+        const [x, z] = [tent.x + dx * 3.4, tent.z + dz * 3.4];
+        const body: Body = { x, z, y: floorHeight(x, z), rise: 0, grounded: true };
+        for (let time = 0; time < 1.6; time += FRAME) step(body, { x: -dx, z: -dz, run: false, jump }, FRAME);
+        return body;
+      };
+      const inside = from(0);
+      expect(tentAround(inside)).toBe(tent);
+      // On the bed
+      expect(inside.y).toBeCloseTo(tent.y + BED.height);
+      for (const angle of [Math.PI / 2, Math.PI, -Math.PI / 2]) expect(tentAround(from(angle))).toBeNull();
+
+      // Nobody jumps through the roof from inside, and everybody gets out again
+      let highest = 0;
+      for (let i = 0; i < 90; i++) {
+        step(inside, { x: 0, z: 0, run: false, jump: true }, FRAME);
+        highest = Math.max(highest, inside.y - tent.y);
+        expect(tentAround(inside)).toBe(tent);
+      }
+      expect(highest).toBeGreaterThan(0.4);
+      for (const way of around) {
+        const body = { ...inside };
+        for (let i = 0; i < 60; i++)
+          step(body, { x: Math.cos(way), z: Math.sin(way), run: true, jump: i % 7 === 0 }, FRAME);
+        const out = { x: Math.sin(tent.rotation), z: Math.cos(tent.rotation) };
+        if (Math.cos(way) * out.x + Math.sin(way) * out.z > 0.8) expect(tentAround(body)).toBeNull();
+        else if (Math.cos(way) * out.x + Math.sin(way) * out.z < -0.1) expect(tentAround(body)).toBe(tent);
+      }
+    }
   });
 
   test('every rock with room around it', () => {

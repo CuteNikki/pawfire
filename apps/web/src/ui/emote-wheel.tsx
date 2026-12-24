@@ -1,4 +1,4 @@
-import { Armchair, Hand, Laugh, Music, PartyPopper, type LucideIcon } from 'lucide-react';
+import { Armchair, BedSingle, Hand, Laugh, Music, PartyPopper, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { EMOTES, type Emote } from '@campfire/shared';
@@ -10,6 +10,7 @@ const LOOKS: Record<Emote, { label: string; icon: LucideIcon }> = {
   laugh: { label: 'Laugh', icon: Laugh },
   dance: { label: 'Dance', icon: Music },
   sit: { label: 'Sit', icon: Armchair },
+  lie: { label: 'Lie down', icon: BedSingle },
 };
 
 const SIZE = 288;

@@ -57,6 +57,18 @@ const sit: Take = (pose) => {
   pose.tailLift = 0;
 };
 
+/** On its belly, with its head up and its paws ahead. */
+const lie: Take = (pose) => {
+  pose.hop = -0.045;
+  pose.lean = 1.42;
+  pose.nod = -1.38;
+  pose.leftArm = pose.rightArm = 0.25;
+  pose.leftArmSwing = pose.rightArmSwing = -2.75;
+  pose.leftLeg = pose.rightLeg = 0.12;
+  pose.legSpread = 0.15;
+  pose.tailLift = -0.22;
+};
+
 /** The different ways to do everything, described for one side: half of the time they're mirrored. */
 export const POSES: Record<Action, readonly Take[]> = {
   idle: [
@@ -282,6 +294,33 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.tailWag = side * 0.4;
     },
   ],
+  lie: [
+    lie,
+    // Chin on its paws
+    (pose, time) => {
+      lie(pose, time, 0);
+      pose.nod = -1.28;
+      pose.leftArm = pose.rightArm = 0.05;
+      pose.tailWag = sin(time * 1.1) * 0.4;
+    },
+    // Kicking its feet
+    (pose, time) => {
+      lie(pose, time, 0);
+      pose.leftLeg = 0.35 + sin(time * 5) * 0.3;
+      pose.rightLeg = 0.35 - sin(time * 5) * 0.3;
+      pose.tilt = sin(time * 1.6) * 0.08;
+    },
+    // Rolled over onto its side
+    (pose, time) => {
+      lie(pose, time, 0);
+      pose.hop += 0.07;
+      pose.twist = 0.5;
+      pose.sway = 0.45;
+      pose.tilt = 0.3;
+      pose.rightArmSwing = -2.2;
+      pose.leftLeg = -0.25;
+    },
+  ],
   sit: [
     sit,
     // Swinging its feet
@@ -355,6 +394,7 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   walk: [4, 9],
   dance: [2.8, 4.8],
   sit: [5, 10],
+  lie: [6, 12],
 };
 
 /** Picks a way to do things, at random but never the same one twice in a row. */

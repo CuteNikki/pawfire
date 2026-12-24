@@ -64,7 +64,7 @@ shareShadowTone();
 const INK = '#2b2030';
 export const OUTLINE_WIDTH = 0.011;
 
-function makeOutline() {
+export function makeOutline() {
   const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(

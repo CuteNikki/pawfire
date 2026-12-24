@@ -103,8 +103,8 @@ const CAMP: Prop[] = [
   place('log', -3.1, 0.4, 0.75, Math.PI / 2),
   place('log', 3.1, 0.4, 0.75, Math.PI / 2),
   place('log', 0, -3.1, 0.75),
-  place('tent', -6.6, -5.2, 2, 0.9),
-  place('tent', 6.4, -5.6, 2, -0.85),
+  place('tent', -6.8, -5.4, 2.4, 0.9),
+  place('tent', 6.6, -5.8, 2.4, -0.85),
   place('sign', 4.3, 9.5, 0.35, 0.25),
 ];
 

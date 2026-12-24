@@ -118,7 +118,10 @@ export class OrbitCamera {
 
   update(target: THREE.Vector3, seconds: number) {
     const glide = 1 - Math.exp(-12 * seconds);
+    const { y } = this.focus;
     this.focus.lerp(target, 1 - Math.exp(-18 * seconds));
+    // Gently up and down, for whoever lies down or gets up
+    this.focus.y = THREE.MathUtils.lerp(y, target.y, 1 - Math.exp(-10 * seconds));
     this.shown.yaw += (this.yaw - this.shown.yaw) * glide;
     this.shown.pitch += (this.pitch - this.shown.pitch) * glide;
     this.shown.distance += (this.distance - this.shown.distance) * (1 - Math.exp(-6 * seconds));

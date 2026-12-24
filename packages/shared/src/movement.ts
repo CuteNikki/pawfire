@@ -1,4 +1,4 @@
-import { HIGHEST_TOP, pushOut, surfaceAt } from './surfaces';
+import { ceilingAt, HIGHEST_TOP, pushOut, surfaceAt } from './surfaces';
 import { DOCK, floorHeight, isOverDock, PROPS, WADE_DEPTH, WORLD_HALF_SIZE } from './world';
 
 export const WALK_SPEED = 3.6;
@@ -81,6 +81,12 @@ export function step(body: Body, input: MoveInput, seconds: number) {
   body.grounded = false;
   body.rise -= GRAVITY * seconds;
   body.y += body.rise * seconds;
+  // Heads stay below the roof
+  const ceiling = Math.max(floor.height, ceilingAt(body.x, body.z, body.y));
+  if (body.y > ceiling) {
+    body.y = ceiling;
+    body.rise = Math.min(0, body.rise);
+  }
   if (body.y > floor.height) return;
   body.y = floor.height;
   // Nobody stays in a fire for long

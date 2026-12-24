@@ -4,7 +4,13 @@ import { CAMPFIRE, floorHeight, PROPS, terrainHeight, type Prop, type PropKind }
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
 /** Half the tent's width, its height and half its depth. Its cloth lies a little above that. */
-export const TENT = { half: 1.35, height: 1.75, depth: 1.45 };
+export const TENT = { half: 1.7, height: 2.3, depth: 1.75 };
+/** The bed in it: half its width, where it starts and ends, and its height. */
+export const BED = { half: 0.62, back: -1.55, front: 0.6, height: 0.18 };
+/** How far from its middle players get inside a tent, before their head touches the cloth. */
+const ROOM = 0.66;
+/** How much of a player has to fit under the cloth. */
+const PLAYER_HEIGHT = 1.15;
 const CLOTH = 0.045;
 const FIRE = { radius: 0.95, height: 0.45 };
 
@@ -22,6 +28,12 @@ interface Shape {
   top: (x: number, z: number) => number | null;
   /** What it takes up at a height, for those who are next to it. */
   outline: (y: number) => Outline;
+  /** How high what lies inside it is at a spot, below its top. */
+  floor?: (x: number, z: number) => number | null;
+  /** Its own way of keeping players out of its sides, for what they can walk into. */
+  push?: (x: number, z: number, y: number, radius: number) => { x: number; z: number } | null;
+  /** The highest a player inside it can get their feet, at a spot. */
+  ceiling?: (x: number, z: number) => number;
 }
 
 const log: Shape = {
@@ -44,6 +56,28 @@ const tent: Shape = {
     halfZ: TENT.depth,
     radius: 0,
   }),
+  floor: (x, z) => (Math.abs(x) < BED.half && z > BED.back && z < BED.front ? BED.height : null),
+  push: (x, z, y, radius) => {
+    const cloth = TENT.half * (1 - Math.min(1, Math.max(0, y) / TENT.height));
+    const [side, beside] = [x < 0 ? -1 : 1, Math.abs(x)];
+    const inwards = { x: side * Math.min(0, ROOM - beside), z: 0 };
+    if (z > TENT.depth || z < -TENT.depth) {
+      // In front of it or behind it
+      const [outX, outZ] = [Math.max(0, beside - cloth), Math.abs(z) - TENT.depth];
+      const far = Math.hypot(outX, outZ);
+      if (far >= radius || (z > 0 && beside <= ROOM)) return null;
+      const depth = (radius - far) / Math.max(far, 0.001);
+      // Through the opening, if that's closer
+      if (z > 0 && beside - ROOM < radius - far) return inwards;
+      return { x: side * outX * depth, z: Math.sign(z) * Math.max(outZ, 0.001) * depth };
+    }
+    if (beside >= cloth + radius) return null;
+    // Out through the cloth for those who are outside, and back in for everyone else
+    if (beside > (ROOM + cloth + radius) / 2) return { x: side * (cloth + radius - beside), z: 0 };
+    const back = Math.max(0, radius - TENT.depth - z);
+    return inwards.x || back ? { x: inwards.x, z: back } : null;
+  },
+  ceiling: (x) => TENT.height * (1 - Math.abs(x) / TENT.half) - PLAYER_HEIGHT,
 };
 
 const campfire: Shape = {
@@ -81,6 +115,9 @@ const SHAPES: Partial<Record<PropKind, Shape>> = { log, tent, campfire, rock: ma
 /** The highest anything to stand on gets above the ground. */
 export const HIGHEST_TOP = Math.max(...PROPS.map(({ kind, scale }) => (SHAPES[kind]?.height ?? 0) * scale));
 
+/** No prop reaches further from its middle than this, before it was scaled. */
+const REACH = 2.5;
+
 /** A spot as a prop sees it, from its middle, before it was turned and scaled. */
 function toLocal(prop: Prop, x: number, z: number) {
   const [dx, dz] = [(x - prop.x) / prop.scale, (z - prop.z) / prop.scale];
@@ -88,10 +125,16 @@ function toLocal(prop: Prop, x: number, z: number) {
   return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
 }
 
+/** A way to move as a prop sees it, turned and scaled like the prop. */
+function toWorld(prop: Prop, { x, z }: { x: number; z: number }) {
+  const [sin, cos] = [Math.sin(prop.rotation), Math.cos(prop.rotation)];
+  return { x: (x * cos + z * sin) * prop.scale, z: (z * cos - x * sin) * prop.scale };
+}
+
 /** How high a prop's top is at a spot, or null if there's nothing of it to stand on. */
 export function topOf(prop: Prop, x: number, z: number) {
   const shape = SHAPES[prop.kind];
-  if (!shape || Math.hypot(x - prop.x, z - prop.z) > 2.2 * prop.scale) return null;
+  if (!shape || Math.hypot(x - prop.x, z - prop.z) > REACH * prop.scale) return null;
   const local = toLocal(prop, x, z);
   const top = shape.top(local.x, local.z);
   return top === null ? null : prop.y + top * prop.scale;
@@ -110,9 +153,37 @@ export function surfaceAt(x: number, z: number, y: number, step: number): { heig
   let surface: { height: number; prop: Prop | null } = { height: floorHeight(x, z), prop: null };
   for (const prop of PROPS) {
     const top = topOf(prop, x, z);
-    if (top !== null && top <= y + step && top > surface.height) surface = { height: top, prop };
+    if (top === null) continue;
+    // On top of it, or on what lies inside it
+    const height = top <= y + step ? top : floorOf(prop, x, z);
+    if (height !== null && height <= y + step && height > surface.height) surface = { height, prop };
   }
   return surface;
+}
+
+function floorOf(prop: Prop, x: number, z: number) {
+  const local = toLocal(prop, x, z);
+  const floor = SHAPES[prop.kind]?.floor?.(local.x, local.z) ?? null;
+  return floor === null ? null : prop.y + floor * prop.scale;
+}
+
+/** The tent a player with their feet at `y` is in, if any. */
+export function tentAround({ x, y, z }: { x: number; y: number; z: number }) {
+  return (
+    PROPS.find((prop) => {
+      if (prop.kind !== 'tent') return false;
+      const top = topOf(prop, x, z);
+      return top !== null && y < top - PLAYER_HEIGHT / 2 && Math.abs(toLocal(prop, x, z).x) < ROOM + 0.1;
+    }) ?? null
+  );
+}
+
+/** The highest a player at a spot can get their feet, because of what's above them. */
+export function ceilingAt(x: number, z: number, y: number) {
+  const tent = tentAround({ x, y, z });
+  const local = tent && toLocal(tent, x, z);
+  const ceiling = local && SHAPES.tent?.ceiling?.(local.x, local.z);
+  return tent && ceiling !== undefined && ceiling !== null ? tent.y + ceiling * tent.scale : Infinity;
 }
 
 /**
@@ -128,7 +199,7 @@ export function pushOut(prop: Prop, x: number, z: number, y: number, radius: num
     if (depth <= 0) return null;
     return far === 0 ? { x: depth, z: 0 } : { x: ((x - prop.x) / far) * depth, z: ((z - prop.z) / far) * depth };
   }
-  if (far > 2.2 * prop.scale + radius) return null;
+  if (far > REACH * prop.scale + radius) return null;
 
   const feet = (y - prop.y + step) / prop.scale;
   if (feet >= shape.height) return null;
@@ -136,6 +207,10 @@ export function pushOut(prop: Prop, x: number, z: number, y: number, radius: num
   if (top !== null && top <= y + step) return null;
 
   const local = toLocal(prop, x, z);
+  if (shape.push) {
+    const push = shape.push(local.x, local.z, feet, radius / prop.scale);
+    return push && toWorld(prop, push);
+  }
   const outline = shape.outline(feet);
   const [overX, overZ] = [Math.abs(local.x) - outline.halfX, Math.abs(local.z) - outline.halfZ];
   const [signX, signZ] = [local.x < 0 ? -1 : 1, local.z < 0 ? -1 : 1];
@@ -150,6 +225,5 @@ export function pushOut(prop: Prop, x: number, z: number, y: number, radius: num
   }
   const depth = (outline.radius - distance) * prop.scale + radius;
   if (depth <= 0) return null;
-  const [sin, cos] = [Math.sin(prop.rotation), Math.cos(prop.rotation)];
-  return { x: (outX * cos + outZ * sin) * depth, z: (outZ * cos - outX * sin) * depth };
+  return toWorld(prop, { x: (outX * depth) / prop.scale, z: (outZ * depth) / prop.scale });
 }
