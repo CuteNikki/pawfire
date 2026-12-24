@@ -36,6 +36,8 @@ interface Animal {
 }
 
 const random = createRandom(404);
+/** Few enough that it's nice to find one. */
+const LADYBUGS = 7;
 const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
 
 /**
@@ -268,7 +270,7 @@ export class Creatures {
         part(ball(0, 0.012, 0.042, [0.021, 0.017, 0.016]), '#3a2530'),
         ...spots,
       ],
-      lowTops.slice(0, 22).map(({ x, y, z }) => ({ x, y, z })),
+      Array.from({ length: LADYBUGS }, () => lowTops[Math.floor(random() * lowTops.length)] ?? { x: 0, y: 0, z: 0 }),
       ['#e5453c', '#ef8a30', '#d63a52'],
     );
     const shore = () => {
@@ -385,7 +387,7 @@ export class Creatures {
     this.inviteGuest(seconds, visitors);
     this.butterflies.update((animal, i) => this.moveButterfly(animal, i, seconds, visitors));
     this.bees.update((animal) => this.moveBee(animal, seconds));
-    this.ladybugs.update((animal, i) => this.crawl(animal, i));
+    this.ladybugs.update((animal) => this.crawl(animal, seconds));
     this.dragonflies.update((animal) => this.moveDragonfly(animal, seconds));
     this.birds.update((animal) => this.moveBird(animal, seconds, visitors));
     this.gulls.update((animal, i) => this.glide(animal, i, seconds));
@@ -411,6 +413,8 @@ export class Creatures {
           .copy(animal.at)
           .add(new THREE.Vector3(between(Math.random, -3, 3), 1.2, between(Math.random, -3, 3)));
         animal.left = 2;
+        // With a start, faster than whoever jumps up under it
+        animal.speed.set(0, 2.5, 0);
       }
       this.guest = null;
       this.nextGuest = between(Math.random, 5, 15);
@@ -472,6 +476,13 @@ export class Creatures {
     animal.at.y += Math.cos(animal.beat * 0.5) * 0.5 * loose * seconds;
     animal.at.x += Math.sin(this.time * 3.1 + index) * 0.5 * loose * seconds;
     animal.at.z += Math.cos(this.time * 2.7 + index * 2) * 0.5 * loose * seconds;
+    // Over heads, never through them
+    for (const { x, y, z, head } of visitors) {
+      const lowest = head.y + (visitor ? 0 : 0.12);
+      if (Math.hypot(animal.at.x - x, animal.at.z - z) > 0.42 || animal.at.y < y || animal.at.y > lowest) continue;
+      animal.at.y = lowest;
+      animal.speed.y = Math.max(animal.speed.y, 0);
+    }
   }
 
   private moveBee(animal: Animal, seconds: number) {
@@ -498,21 +509,33 @@ export class Creatures {
     animal.wings = 0.35 + Math.sin(animal.beat) * 0.6;
   }
 
-  /** Round and round, on top of a log or a rock. */
-  private crawl(animal: Animal, index: number) {
-    const prop = PROPS.find(({ x, z }) => x === animal.home.x && z === animal.home.z);
+  /** Walks a little over its log or rock, and stops to think, for as long as it likes. */
+  private crawl(animal: Animal, seconds: number) {
+    const { at, home, target } = animal;
+    const prop = PROPS.find(({ x, z }) => x === home.x && z === home.z);
     if (!prop) return;
-    const along = this.time * 0.12 + index * 1.7;
-    const spot = (at: number) => {
-      const [side, far] = [Math.sin(at * 1.3) * 0.17, Math.sin(at) * (prop.kind === 'log' ? 0.8 : 0.34)];
-      const [sin, cos] = [Math.sin(prop.rotation), Math.cos(prop.rotation)];
-      const [x, z] = [prop.x + far * cos + side * sin, prop.z - far * sin + side * cos];
-      return new THREE.Vector3(x, topOf(prop, x, z) ?? prop.y, z);
-    };
-    animal.at.copy(spot(along));
-    const ahead = spot(along + 0.02).sub(animal.at);
-    animal.heading = Math.atan2(ahead.x, ahead.z);
-    animal.pitch = -Math.atan2(ahead.y, Math.hypot(ahead.x, ahead.z));
+    const [dx, dz] = [target.x - at.x, target.z - at.z];
+    const distance = Math.hypot(dx, dz);
+    animal.left -= seconds;
+    if (animal.left <= 0) {
+      const turn = Math.random() * Math.PI * 2;
+      const far = between(Math.random, 0.05, 0.3);
+      const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
+      // Not where it gets steep
+      const [here, there] = [topOf(prop, at.x, at.z), topOf(prop, x, z)];
+      if (here === null || there === null || Math.abs(there - here) > far) return;
+      target.set(x, there, z);
+      animal.left = far / 0.07 + (Math.random() < 0.5 ? between(Math.random, 1, 9) : 0);
+    } else if (distance > 0.01) {
+      const heading = Math.atan2(dx, dz);
+      animal.heading = turnTo(animal, heading, seconds * 4);
+      const pace = Math.min(distance, seconds * 0.07) * Math.max(0, Math.cos(heading - animal.heading));
+      at.x += Math.sin(heading) * pace;
+      at.z += Math.cos(heading) * pace;
+    }
+    at.y = topOf(prop, at.x, at.z) ?? at.y;
+    const [aheadX, aheadZ] = [at.x + Math.sin(animal.heading) * 0.03, at.z + Math.cos(animal.heading) * 0.03];
+    animal.pitch = -Math.atan2((topOf(prop, aheadX, aheadZ) ?? at.y) - at.y, 0.03);
   }
 
   private moveDragonfly(animal: Animal, seconds: number) {

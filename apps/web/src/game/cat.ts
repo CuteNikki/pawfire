@@ -42,7 +42,7 @@ const STAND = OUTLINE_WIDTH + 0.001 - SOLES;
 const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right']);
 /** How far the top of the head is above the neck. */
-const HEAD_TOP = 0.3;
+const HEAD_TOP = 0.29;
 
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
