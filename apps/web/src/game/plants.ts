@@ -139,16 +139,17 @@ function makeDaisies(room: Room, air: Air, found: Spot[], taken: Bed[]) {
   const heart = painted(new THREE.SphereGeometry(0.035, 6, 5).translate(0, 0.255, 0), '#ffd766');
   const stem = painted(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5).translate(0, 0.12, 0), '#6aa84f');
   const colors = ['#ffffff', '#ffc4d0', '#ffd98a', '#c9c2ff'];
-  const beds = makeBeds(random, 20, [1.1, 3], (spot) => isMeadow(spot, 1), taken);
+  const beds = makeBeds(random, 22, [1, 3.6], (spot) => isMeadow(spot, 1), taken);
   const material = giveWay(sway(toon({ vertexColors: true }), air, 0.3), air, 0.25);
   return scatter(mergeGeometries([bloom, heart, stem]), material, 900, (matrix, color) => {
-    const { bed, ...spot } = spotIn(random, beds);
-    if (spot.y < 1.1 || !isFree(spot, 0.2, 7.5)) return false;
+    // A few grow on their own, anywhere in the grass
+    const { bed, ...spot } = random() < 0.12 ? { ...randomSpot(random), bed: null } : spotIn(random, beds);
+    if (spot.y < 1.1 || !isFree(spot, 0.2, 7.5) || (!bed && woods(spot.x, spot.z) > 0.4)) return false;
     const scale = between(random, 0.8, 1.35);
     if (!room.take(spot, 0.085 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
     // Every bed has its own color, with a few others in between
-    const kind = random() < 0.85 ? beds.indexOf(bed) : Math.floor(random() * colors.length);
+    const kind = bed && random() < 0.8 ? beds.indexOf(bed) : Math.floor(random() * colors.length);
     color.set(colors[kind % colors.length] ?? '#fff');
     found.push({ ...spot, y: spot.y + 0.27 * scale });
     return true;
@@ -386,7 +387,7 @@ function makePebbles(room: Room) {
     return isOnBeach(spot) ? spot : null;
   };
   const kinds = [
-    { find: alongThePath, left: 170 },
+    { find: alongThePath, left: 60 },
     { find: inTheCamp, left: 26 },
     { find: onTheBeach, left: 170 },
   ];

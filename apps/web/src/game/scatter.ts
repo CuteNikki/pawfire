@@ -74,7 +74,26 @@ const AROUND = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x * SQUARE, z * 
 /** A patch that one kind of plant grows in. */
 export interface Bed extends Spot {
   radius: number;
+  /** The heaps it's made of, one next to the other, so that no two beds have the same shape. */
+  heaps: { x: number; z: number; radius: number }[];
 }
+
+/** Wanders off from a spot, leaving heaps of any size behind. */
+function makeHeaps(random: () => number, { x, z }: Spot, radius: number) {
+  const heaps = [];
+  let turn = random() * Math.PI * 2;
+  for (let left = Math.floor(between(random, 2, 6)); left > 0; left--) {
+    const size = radius * between(random, 0.25, 0.7);
+    heaps.push({ x, z, radius: size });
+    turn += between(random, -1.3, 1.3);
+    x += Math.cos(turn) * size * 1.3;
+    z += Math.sin(turn) * size * 1.3;
+  }
+  return heaps;
+}
+
+/** Around 0, mostly within 1 of it, and sometimes far off. */
+const spread = (random: () => number) => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(random() * Math.PI * 2);
 
 /** Picks places for beds, apart from each other and from the `taken` ones, to which it adds them. */
 export function makeBeds(
@@ -90,26 +109,28 @@ export function makeBeds(
     const radius = between(random, min, max);
     if (!fits(spot)) continue;
     if (taken.some((bed) => Math.hypot(bed.x - spot.x, bed.z - spot.z) < (bed.radius + radius) * 0.9)) continue;
-    const bed = { ...spot, radius };
+    const bed = { ...spot, radius, heaps: makeHeaps(random, spot, radius) };
     beds.push(bed);
     taken.push(bed);
   }
   return beds;
 }
 
-/** A spot in one of the beds: close together in the middle, thinning out towards a ragged edge. */
+/** A spot in one of the beds: close together in the middle, and thinning out until there's only one here and there. */
 export function spotIn(random: () => number, beds: readonly Bed[]): Spot & { bed: Bed } {
-  const widest = Math.max(...beds.map(({ radius }) => radius));
-  let bed: Bed | undefined;
-  // Big beds hold more
-  while (!bed || random() > (bed.radius / widest) ** 2) {
-    bed = beds[Math.floor(random() * beds.length)] ?? { x: 0, y: 0, z: 0, radius: widest };
+  const heaps = beds.flatMap((bed) => bed.heaps.map((heap) => ({ ...heap, bed })));
+  const widest = Math.max(...heaps.map(({ radius }) => radius));
+  for (;;) {
+    const heap = heaps[Math.floor(random() * heaps.length)];
+    if (!heap) throw new Error('Nowhere to grow');
+    // Big heaps hold more
+    if (random() > (heap.radius / widest) ** 1.6) continue;
+    const reach = heap.radius * (random() < 0.2 ? 1.7 : 0.62);
+    const [x, z] = [heap.x + spread(random) * reach, heap.z + spread(random) * reach];
+    // With holes in it
+    if (random() > patches(x * 7, z * 7) * 1.7) continue;
+    return { x, y: terrainHeight(x, z), z, bed: heap.bed };
   }
-  const turn = random() * Math.PI * 2;
-  const edge = 0.78 + 0.2 * Math.sin(turn * 2 + bed.x) + 0.14 * Math.sin(turn * 5 + bed.z);
-  const away = bed.radius * edge * random() ** 0.62;
-  const [x, z] = [bed.x + Math.cos(turn) * away, bed.z + Math.sin(turn) * away];
-  return { x, y: terrainHeight(x, z), z, bed };
 }
 
 /** Between 0 and 1, in soft patches a few metres wide. */
