@@ -1,1 +1,80 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/fredoka';
+@import '@fontsource-variable/nunito';
+
+:root {
+  --background: oklch(0.975 0.014 105);
+  --foreground: oklch(0.32 0.04 172);
+  --card: oklch(0.975 0.014 105);
+  --card-foreground: var(--foreground);
+  --primary: oklch(0.42 0.06 172);
+  --primary-foreground: oklch(0.98 0.014 105);
+  --secondary: oklch(0.92 0.03 140);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.93 0.02 120);
+  --muted-foreground: oklch(0.47 0.035 165);
+  --accent: oklch(0.92 0.03 140);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.52 0.17 25);
+  --border: oklch(0.86 0.025 130);
+  --input: oklch(0.8 0.03 140);
+  --ring: oklch(0.72 0.14 62);
+  --radius: 0.9rem;
+}
+
+@theme inline {
+  --font-sans: 'Nunito Variable', sans-serif;
+  --font-display: 'Fredoka Variable', sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply overflow-hidden bg-primary font-sans text-foreground;
+  }
+}
+
+/* What the game itself puts on the page, next to React */
+@layer components {
+  .game-canvas {
+    @apply absolute inset-0 touch-none;
+  }
+  .game-labels {
+    /* Labels stack among themselves, below the interface */
+    @apply pointer-events-none absolute! inset-0 isolate;
+  }
+  .player-label {
+    @apply flex w-max max-w-60 flex-col items-center gap-1;
+  }
+  .player-name {
+    @apply max-w-full truncate rounded-full bg-primary/75 px-2.5 py-0.5 text-sm font-bold text-primary-foreground;
+  }
+  .player-bubble {
+    @apply rounded-lg bg-card px-3 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
+  }
+  .player-bubble-text {
+    @apply line-clamp-4;
+  }
+}
