@@ -45,6 +45,20 @@ export function Hud({ session }: { session: Session }) {
     return () => listeners.abort();
   }, [pick]);
 
+  // A button that was clicked would keep the focus, and take Space and Tab away from the game
+  useEffect(() => {
+    const listeners = new AbortController();
+    window.addEventListener(
+      'click',
+      ({ detail }) => {
+        // 0 for the keyboard, which does need the focus to stay
+        if (detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  }, []);
+
   return (
     <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-3 sm:p-4'>
       <div className='flex items-center justify-end gap-2'>
