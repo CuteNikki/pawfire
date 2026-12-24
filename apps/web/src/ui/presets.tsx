@@ -68,6 +68,7 @@ export function Presets() {
         aria-label='Presets'
         // Arrows and letters are for the buttons while it's open
         data-keys
+        data-pad='look'
         className='flex w-72 flex-col gap-4 rounded-xl shadow-lg'
       >
         <section className='grid gap-3'>

@@ -7,7 +7,7 @@ import type { Offer } from '@/game/game';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
-import { Key } from './key';
+import { ActionKey } from './key';
 
 const LABELS: Record<Offer['kind'], string> = {
   takeFloatie: 'Take a floatie',
@@ -44,9 +44,7 @@ export function OfferButton({ session }: { session: Session }) {
       className='pointer-events-auto animate-pop rounded-full bg-card shadow-md'
       onClick={() => session.takeOffer()}
     >
-      <span className='pointer-coarse:hidden'>
-        <Key>F</Key>
-      </span>
+      <ActionKey name='F' button='west' />
       {LABELS[offer.kind]}
     </Button>,
     offer.slot,

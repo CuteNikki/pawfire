@@ -7,7 +7,7 @@ import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
-import { Key } from './key';
+import { ActionKey } from './key';
 import { Wheel, type Slice } from './wheel';
 
 type Interaction = 'pat' | 'hug' | 'dance' | 'whisper';
@@ -76,10 +76,10 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             {/* Someone is waiting for this, so it's one press away */}
             {neighbor.open && (
               <Button className='rounded-full shadow-md' onClick={() => session.touch('hug')}>
-                <span className='text-foreground pointer-coarse:hidden'>
-                  <Key>R</Key>
+                <span className='text-foreground empty:hidden'>
+                  <ActionKey name='R' button='east' />
                 </span>
-                <Heart className='hidden pointer-coarse:block' aria-hidden />
+                <Heart aria-hidden />
                 Hug
               </Button>
             )}
@@ -89,9 +89,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
               aria-label={`Interact with ${name}`}
               onClick={() => onOpenChange(true)}
             >
-              <span className='pointer-coarse:hidden'>
-                <Key>E</Key>
-              </span>
+              <ActionKey name='E' button='north' />
               <span className='truncate'>{name}</span>
             </Button>
           </div>,

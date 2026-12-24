@@ -34,13 +34,14 @@ import {
   type ServerEvent,
   type Touch,
 } from '@campfire/shared';
+import { pad } from '@/pad';
 import { DEFAULT_SETTINGS, PLANTS, RESOLUTIONS, type Settings } from '@/settings';
 
 import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
-import { DISTANCE, Keyboard, OrbitCamera } from './controls';
+import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import { Creatures, type Visitor } from './creatures';
 import { seatNearby } from './edge';
 import { PROUD, type Angler } from './fishing';
@@ -123,6 +124,10 @@ interface Before {
   left: number;
 }
 
+/** How far a stick has to be pushed for the cat to walk, rather than only turn around. */
+const LEAN = 0.4;
+/** How fast a controller turns, tilts and zooms the camera when pushed all the way. */
+const LOOK = { turn: 2.9, tilt: 1.9, zoom: 1.3 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
@@ -153,7 +158,8 @@ export class Game {
   private splashes = new Splashes();
   private visitors = new Map<string, Visitor>();
   private listeners = new AbortController();
-  private keyboard = new Keyboard(this.listeners.signal);
+  private stick: TouchStick;
+  private controls: Controls;
   private orbit: OrbitCamera;
   private resizes: ResizeObserver;
 
@@ -228,6 +234,10 @@ export class Game {
     prepareWardrobe();
     this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root);
 
+    // The first to hear about a finger
+    this.stick = new TouchStick(canvas, this.listeners.signal);
+    this.controls = new Controls(this.stick, this.listeners.signal);
+    canvas.after(this.stick.element);
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, MENU_CAMERA);
     this.me = new Avatar(look);
@@ -237,22 +247,18 @@ export class Game {
     this.portraits = new Portraits(look);
     this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
-    // In the menu, dragging turns the cat around, and shows it from above
-    canvas.addEventListener(
-      'pointermove',
-      (event) => {
-        if (this.playing || !event.buttons) return;
-        this.yaw += event.movementX * 0.012;
-        this.orbit.tilt(event.movementY);
-      },
-      { signal: this.listeners.signal },
-    );
+    this.orbit.spin = this.spinCat;
 
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
     this.resize();
     this.renderer.setAnimationLoop(() => this.frame());
   }
+
+  /** Before playing, dragging turns the cat around instead of the camera. */
+  private spinCat = (angle: number) => {
+    this.yaw += angle;
+  };
 
   setLook(look: Look) {
     this.me.cat.setLook(look);
@@ -285,6 +291,7 @@ export class Game {
   /** Whether the camera looks at the player's cat from the front, next to a menu, as it does before playing. */
   setPosing(on: boolean) {
     if (!this.playing || on === (this.posing !== null)) return;
+    this.stick.setOn(!on);
     const { yaw, pitch, distance } = this.orbit;
     if (on) {
       this.posing = { yaw, pitch, distance };
@@ -318,6 +325,11 @@ export class Game {
   /** What the player's cat is doing. */
   get currentEmote() {
     return this.me.cat.currentEmote;
+  }
+
+  /** The same as pressing Space. */
+  jump() {
+    if (this.playing) this.controls.jump();
   }
 
   /** Asking for the same thing again ends it, except that whoever lies down rolls over. */
@@ -464,7 +476,7 @@ export class Game {
     this.errand = this.seat = null;
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
-    if (this.keyboard.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
+    if (this.controls.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
     this.sendPose(performance.now());
     if (emote !== 'sit' && this.me.angler.isFishing) this.me.angler.stop();
     this.me.cat.play(emote, dance, other);
@@ -508,8 +520,9 @@ export class Game {
         else Object.assign(this.orbit, PLAY_CAMERA);
         this.playing = true;
         // A press from before joining doesn't count
-        this.keyboard.takeJump();
-        this.orbit.enabled = true;
+        this.controls.takeJump();
+        this.orbit.spin = null;
+        this.stick.setOn(true);
         this.resize();
         break;
       }
@@ -589,7 +602,8 @@ export class Game {
     this.me.cat.setFloatie(false);
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
-    Object.assign(this.orbit, MENU_CAMERA, { range: DISTANCE, enabled: false });
+    Object.assign(this.orbit, MENU_CAMERA, { range: DISTANCE, spin: this.spinCat });
+    this.stick.setOn(false);
     this.resize();
     this.orbit.snap(this.eyes());
   }
@@ -608,6 +622,7 @@ export class Game {
     catShapes.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+    this.stick.element.remove();
     this.labels.domElement.remove();
   }
 
@@ -619,6 +634,7 @@ export class Game {
     while ((this.frames[0] ?? now) <= now - 1000) this.frames.shift();
 
     if (this.playing) this.walk(seconds);
+    this.look(seconds);
     for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
     this.soon = this.soon.filter(({ at }) => now < at);
     this.joinPaws();
@@ -654,6 +670,20 @@ export class Game {
     this.portraits.takeNext(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  /** Turns and zooms the camera with a controller. */
+  private look(seconds: number) {
+    if (pad.mode === 'menu') return;
+    const { x, y } = pad.right;
+    // Slower close to the middle, to look at something exactly
+    const push = Math.hypot(x, y);
+    this.orbit.turn(x * push * LOOK.turn * seconds);
+    this.orbit.tilt(y * push * LOOK.tilt * seconds);
+    // The arrows go through the menu, where the triggers have nothing else to do
+    const [closer, further] = pad.mode === 'look' ? (['r2', 'l2'] as const) : (['up', 'down'] as const);
+    const zoom = Number(pad.held.has(further)) - Number(pad.held.has(closer));
+    if (zoom) this.orbit.zoom(Math.exp(zoom * LOOK.zoom * seconds));
   }
 
   /** While the player's cat poses, nobody stands in front of the camera. */
@@ -868,11 +898,18 @@ export class Game {
 
   /** Whether the direction held only turns the cat for now, towards `yaw`. */
   private isTapping(yaw: number, seconds: number) {
-    const keys = this.keyboard.directions;
+    // A stick only has to lean a little for that
+    const lean = this.controls.lean();
+    if (lean !== null) {
+      const turns = lean < LEAN && this.body.grounded && !this.isTouching;
+      if (turns) this.heading = { yaw, calm: false };
+      return turns;
+    }
+    const keys = this.controls.directions;
     const { tap } = this;
     if (keys && !tap.keys) {
       const settled = isLasting(this.currentEmote);
-      const stands = this.body.grounded && !this.keyboard.run && !this.isTouching && this.speed < WALK_SPEED / 4;
+      const stands = this.body.grounded && !this.controls.run && !this.isTouching && this.speed < WALK_SPEED / 4;
       const turns = settled || Math.abs(turn(this.yaw, yaw)) > TAP.ahead;
       tap.left = stands && turns ? TAP.seconds : 0;
     } else {
@@ -896,7 +933,7 @@ export class Game {
   /** Out of its depth: struggles, goes under, and washes up on the beach nearby. */
   private sink(seconds: number, sinking: number) {
     const { body } = this;
-    this.keyboard.takeJump();
+    this.controls.takeJump();
     const time = (this.sinking = sinking + seconds);
     const target = -WADE_DEPTH - 0.04 - sinkDepth(time, SINK_DEPTH - WADE_DEPTH);
     body.y += (target - body.y) * (1 - Math.exp(-14 * seconds));
@@ -922,7 +959,7 @@ export class Game {
       this.sink(seconds, this.sinking);
       return;
     }
-    const direction = this.keyboard.direction();
+    const direction = this.controls.direction();
     const steering = direction.lengthSq() > 0;
     // Up on the keyboard is away from the camera
     const sin = Math.sin(this.orbit.yaw);
@@ -934,7 +971,7 @@ export class Game {
     if (!steering) this.tap.keys = 0;
     if (!moving) x = z = 0;
 
-    let jump = this.keyboard.takeJump();
+    let jump = this.controls.takeJump();
     if (jump && (this.currentEmote === 'sit' || isLying(this.currentEmote))) {
       // Getting up comes first
       this.stopEmote();
@@ -975,7 +1012,7 @@ export class Game {
       z *= ahead;
     }
     const before = { x: this.body.x, z: this.body.z };
-    step(this.body, { x, z, run: this.keyboard.run, jump, floats: this.me.cat.hasFloatie }, seconds);
+    step(this.body, { x, z, run: this.controls.run, jump, floats: this.me.cat.hasFloatie }, seconds);
     if (this.body.y <= -WADE_DEPTH && isDeep(this.body.x, this.body.z)) {
       this.sinking = 0;
       this.body.grounded = false;

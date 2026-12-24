@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { pad, type Stick } from '@/pad';
+
 import { cameraFloor } from './island';
 
 const MOVE_KEYS: Record<string, [x: number, z: number]> = {
@@ -71,9 +73,153 @@ export class Keyboard {
   }
 }
 
+/** How far a thumb goes from the middle of the stick on the screen to its edge, in pixels, and to run. */
+const THUMB = { reach: 52, run: 78, still: 0.14 };
+/** The part of the screen, from the left and from the top, where a finger takes hold of the stick. */
+const STICK_AREA = { width: 0.45, top: 0.35 };
+
+/** A stick on the screen, for phones. It comes to wherever the thumb lands. */
+export class TouchStick {
+  readonly element = document.createElement('div');
+  /** How far it's pushed, at most 1. */
+  pushed: Stick = { x: 0, y: 0 };
+  run = false;
+  private knob = document.createElement('div');
+  private finger: number | null = null;
+  private middle = { x: 0, y: 0 };
+  private on = false;
+
+  /** Has to be there before the camera, which gets the fingers this one leaves. */
+  constructor(area: HTMLElement, signal: AbortSignal) {
+    this.element.className = 'game-stick';
+    this.knob.className = 'game-stick-knob';
+    this.element.append(this.knob);
+    area.addEventListener(
+      'pointerdown',
+      (event) => {
+        const { width, height, left, top } = area.getBoundingClientRect();
+        const [x, y] = [event.clientX - left, event.clientY - top];
+        const within = x < width * STICK_AREA.width && y > height * STICK_AREA.top;
+        if (!this.on || event.pointerType !== 'touch' || this.finger !== null || !within) return;
+        event.stopImmediatePropagation();
+        area.setPointerCapture(event.pointerId);
+        this.finger = event.pointerId;
+        this.middle = { x, y };
+        this.element.style.translate = `calc(${x}px - 50%) calc(${y}px - 50%)`;
+        this.element.dataset.held = '';
+      },
+      { signal },
+    );
+    area.addEventListener(
+      'pointermove',
+      (event) => {
+        if (event.pointerId !== this.finger) return;
+        event.stopImmediatePropagation();
+        const { left, top } = area.getBoundingClientRect();
+        this.push(event.clientX - left - this.middle.x, event.clientY - top - this.middle.y);
+      },
+      { signal },
+    );
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      area.addEventListener(type, (event) => event.pointerId === this.finger && this.letGo(), { signal });
+    }
+  }
+
+  /** Whether there's any walking to do. */
+  setOn(on: boolean) {
+    this.on = on;
+    this.element.toggleAttribute('data-on', on);
+    if (!on) this.letGo();
+  }
+
+  private push(x: number, y: number) {
+    const far = Math.hypot(x, y);
+    const part = Math.min(1, THUMB.reach / (far || 1));
+    this.knob.style.translate = `${x * part}px ${y * part}px`;
+    this.run = far > THUMB.run;
+    this.element.toggleAttribute('data-run', this.run);
+    const length = Math.min(1, far / THUMB.reach);
+    this.pushed = length < THUMB.still ? { x: 0, y: 0 } : { x: (x / far) * length, y: (y / far) * length };
+  }
+
+  private letGo() {
+    this.finger = null;
+    this.element.style.translate = '';
+    delete this.element.dataset.held;
+    this.push(0, 0);
+  }
+}
+
+/** How a player walks, with whatever they have. */
+export class Controls {
+  private keyboard: Keyboard;
+  private jumped = false;
+  /** Pressing the stick starts a run that lasts until it's let go of. */
+  private sprints = false;
+  private stopListening: () => void;
+
+  constructor(
+    private touch: TouchStick,
+    signal: AbortSignal,
+  ) {
+    this.keyboard = new Keyboard(signal);
+    this.stopListening = pad.listen((button, down) => {
+      if (button === 'l3' && down && pad.mode === 'play') this.sprints = true;
+    });
+    signal.addEventListener('abort', () => this.stopListening());
+  }
+
+  /** The stick that is being pushed, if it's not the keys. */
+  private get stick(): Stick | null {
+    if (this.keyboard.directions) return null;
+    const { left } = pad;
+    if (pad.mode === 'play' && (left.x || left.y)) return left;
+    const { pushed } = this.touch;
+    return pushed.x || pushed.y ? pushed : null;
+  }
+
+  get run() {
+    if (!this.stick) this.sprints = false;
+    return this.keyboard.run || this.touch.run || this.sprints || (pad.mode === 'play' && pad.held.has('r2'));
+  }
+
+  jump() {
+    this.jumped = true;
+  }
+
+  /** Whether jump was pressed since the last time this was asked, however short the tap. */
+  takeJump() {
+    const jumped = this.keyboard.takeJump() || this.jumped;
+    this.jumped = false;
+    return jumped;
+  }
+
+  /** How many of the keys for a direction are held. */
+  get directions() {
+    return this.keyboard.directions;
+  }
+
+  /** How far a stick is pushed, or null if it isn't one that says where to go. */
+  lean() {
+    const { stick } = this;
+    return stick && Math.hypot(stick.x, stick.y);
+  }
+
+  /** The direction to walk in, seen from the camera, at most 1 long: a stick pushed less walks slower. */
+  direction() {
+    const { stick } = this;
+    return stick ? new THREE.Vector2(stick.x, stick.y) : this.keyboard.direction();
+  }
+}
+
 const PITCH = { min: -0.1, max: 1.25 };
 /** How close the camera gets to the player's cat, and how far away, in metres. */
 export const DISTANCE = { min: 2, max: 12 };
+
+/** How far a drag goes, in radians for every pixel. */
+const DRAG = { turn: 0.005, tilt: 0.004 };
+/** The cat turns this much further than the camera would, as there's nothing else to look at. */
+const SPIN = 2.4;
 
 /** A camera on a string around the player: drag to turn, scroll to zoom. */
 export class OrbitCamera {
@@ -83,8 +229,10 @@ export class OrbitCamera {
   distance = 5.2;
   /** How close and how far away scrolling takes it. */
   range = DISTANCE;
-  /** Dragging does nothing while this is off. */
-  enabled = false;
+  /** Gets the sideways part of a drag instead, in radians, to turn something else than the camera. */
+  spin: ((angle: number) => void) | null = null;
+  /** Where the mouse, or every finger, was last. */
+  private fingers = new Map<number, { x: number; y: number }>();
   private focus = new THREE.Vector3();
   private shown = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
@@ -93,33 +241,60 @@ export class OrbitCamera {
     element.addEventListener(
       'pointerdown',
       (event) => {
-        if (this.enabled) element.setPointerCapture(event.pointerId);
+        element.setPointerCapture(event.pointerId);
+        this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       },
       { signal },
     );
     element.addEventListener(
       'pointermove',
       (event) => {
-        if (!this.enabled || !element.hasPointerCapture(event.pointerId)) return;
-        this.yaw -= event.movementX * 0.005;
-        this.tilt(event.movementY);
+        const finger = this.fingers.get(event.pointerId);
+        if (!finger) return;
+        const apart = this.apart();
+        const [x, y] = [event.clientX - finger.x, event.clientY - finger.y];
+        Object.assign(finger, { x: event.clientX, y: event.clientY });
+        // Two fingers each count for half, and zoom by how much further apart they get
+        const { size } = this.fingers;
+        if (apart) this.zoom(apart / Math.max(1, this.apart()));
+        this.turn((x / size) * DRAG.turn * (this.spin ? SPIN : 1));
+        this.tilt((y / size) * DRAG.tilt);
       },
       { signal },
     );
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      element.addEventListener(type, (event) => this.fingers.delete(event.pointerId), { signal });
+    }
     element.addEventListener(
       'wheel',
       (event) => {
         event.preventDefault();
-        const factor = Math.exp(THREE.MathUtils.clamp(event.deltaY, -120, 120) * 0.0012);
-        this.distance = THREE.MathUtils.clamp(this.distance * factor, this.range.min, this.range.max);
+        this.zoom(Math.exp(THREE.MathUtils.clamp(event.deltaY, -120, 120) * 0.0012));
       },
       { signal, passive: false },
     );
   }
 
-  /** Up and down, by as many pixels as the mouse moved. */
-  tilt(pixels: number) {
-    this.pitch = THREE.MathUtils.clamp(this.pitch + pixels * 0.004, PITCH.min, PITCH.max);
+  /** Around the cat, or the cat itself if it's the one that spins, in radians. */
+  turn(angle: number) {
+    if (this.spin) this.spin(angle);
+    else this.yaw -= angle;
+  }
+
+  /** Up and down, in radians. */
+  tilt(angle: number) {
+    this.pitch = THREE.MathUtils.clamp(this.pitch + angle, PITCH.min, PITCH.max);
+  }
+
+  /** Closer below 1, further away above it. */
+  zoom(factor: number) {
+    this.distance = THREE.MathUtils.clamp(this.distance * factor, this.range.min, this.range.max);
+  }
+
+  /** How far apart two fingers are, in pixels. */
+  private apart() {
+    const [a, b] = this.fingers.values();
+    return a && b && this.fingers.size === 2 ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   }
 
   /** Goes straight to where it is headed, without the glide. */

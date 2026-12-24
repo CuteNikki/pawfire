@@ -12,10 +12,11 @@ import {
   type ServerEvent,
 } from '@campfire/shared';
 
+import type { Device } from './device';
 import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
-import { parseSettings, type Settings } from './settings';
+import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
@@ -53,6 +54,8 @@ interface State {
   /** The characters they saved, to go back to. */
   kept: Look[];
   settings: Settings;
+  /** What the player used last to play. */
+  device: Device;
   /** Everyone at the camp by id, oneself included. */
   players: Record<string, Someone>;
   /** One's own id. */
@@ -87,11 +90,16 @@ function readSaved(): Pick<State, 'name' | 'look' | 'kept'> {
   }
 }
 
+/** Whether the screen is made for fingers, as on phones. */
+const isTouchScreen = window.matchMedia('(pointer: coarse)').matches;
+
 function readSettings() {
+  // Phones have less to draw with, and get hot
+  const usual = { ...DEFAULT_SETTINGS, ...(isTouchScreen && QUALITIES.medium) };
   try {
-    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'));
+    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'), usual);
   } catch {
-    return parseSettings(null);
+    return usual;
   }
 }
 
@@ -102,6 +110,7 @@ export const useStore = create<State>(() => ({
   unsupported: false,
   ...readSaved(),
   settings: readSettings(),
+  device: isTouchScreen ? 'touch' : 'keys',
   players: {},
   you: null,
   neighbor: null,

@@ -1,12 +1,14 @@
-import { LogOut, Menu as MenuIcon, Smile } from 'lucide-react';
+import { ChevronsUp, LogOut, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EMOTES, type PickedEmote } from '@campfire/shared';
+import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { Chat } from './chat';
+import { CHAT_INPUT } from './chat-field';
 import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
@@ -16,7 +18,26 @@ import { OfferButton } from './offer';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 
+/** Where the other thumb is, on phones. */
+function JumpButton({ session }: { session: Session }) {
+  return (
+    <div className='absolute right-0 bottom-0 screen-edges'>
+      <Button
+        variant='secondary'
+        className='pointer-events-auto mr-3 mb-6 size-18 touch-none rounded-full bg-card/80 shadow-md active:bg-primary active:text-primary-foreground'
+        aria-label='Jump'
+        // As soon as it's touched, not once the finger is gone
+        onPointerDown={() => session.jump()}
+        onClick={({ detail }) => detail === 0 && session.jump()}
+      >
+        <ChevronsUp className='size-8' />
+      </Button>
+    </div>
+  );
+}
+
 export function Hud({ session }: { session: Session }) {
+  const touch = useStore((state) => state.device === 'touch');
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheel, setWheel] = useState<'emotes' | 'interact' | null>(null);
   const [menu, setMenu] = useState<MenuPage | null>(null);
@@ -64,7 +85,7 @@ export function Hud({ session }: { session: Session }) {
   }, []);
 
   return (
-    <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-3 sm:p-4'>
+    <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
       <div className='flex items-center justify-end gap-2'>
         <PlayerList />
         <RoundButton label='Emotes (Q)' onClick={() => setWheel('emotes')}>
@@ -80,14 +101,25 @@ export function Hud({ session }: { session: Session }) {
         >
           <MenuIcon />
         </RoundButton>
-        <RoundButton label='Leave the camp' onClick={() => session.leave()}>
-          <LogOut />
-        </RoundButton>
+        {/* Small screens have no room for the text field, and leaving is in the menu too */}
+        {touch ? (
+          <RoundButton label='Chat' asChild>
+            <label htmlFor={CHAT_INPUT}>
+              <MessageCircle />
+            </label>
+          </RoundButton>
+        ) : (
+          <RoundButton label='Leave the camp' onClick={() => session.leave()}>
+            <LogOut />
+          </RoundButton>
+        )}
       </div>
+      {touch && menu === null && <JumpButton session={session} />}
 
       <Fps session={session} />
 
-      <div className='absolute inset-x-4 top-16 flex justify-center'>
+      {/* On phones there is chat in the corner, and thumbs at the bottom */}
+      <div className='absolute inset-x-4 top-16 flex justify-center touch:max-sm:top-28'>
         {reconnecting ? (
           <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
             Connection lost, reconnecting...

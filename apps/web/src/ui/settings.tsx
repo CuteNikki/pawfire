@@ -1,17 +1,17 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useStore } from '@/store';
 
-import { FIRST_CONTROLS, MORE_CONTROLS } from './controls';
+import { CONTROLS } from './controls';
 import { GraphicsSettings } from './graphics-settings';
 import { Key } from './key';
 
 function ControlsList() {
+  const { first, more } = CONTROLS[useStore((state) => state.device)];
   return (
-    <dl className='flex flex-1 flex-col justify-between gap-1 text-sm'>
-      {[...FIRST_CONTROLS, ...MORE_CONTROLS].map(([key, action]) => (
-        <div key={key} className='flex items-center justify-between gap-4'>
-          <dd className='order-last'>
-            <Key>{key}</Key>
-          </dd>
+    <dl className='flex flex-col gap-1.5 text-sm'>
+      {[...first, ...more].map(([key, action]) => (
+        <div key={action} className='flex items-center justify-between gap-4'>
+          <dd className='order-last'>{typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}</dd>
           <dt className='font-bold'>{action}</dt>
         </div>
       ))}

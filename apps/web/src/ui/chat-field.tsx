@@ -17,12 +17,16 @@ function showHelp() {
   }
 }
 
+/** For a label elsewhere to open it. */
+export const CHAT_INPUT = 'chat-input';
+
 /** Where messages, whispers and commands are typed. */
 export function ChatField({ onSend }: { onSend: (text: string, to?: string) => void }) {
   const whisperTo = useStore((state) => state.whisperTo);
   const players = useStore((state) => state.players);
   const you = useStore((state) => state.you);
   const lastWhisper = useStore((state) => state.lastWhisper);
+  const device = useStore((state) => state.device);
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -115,7 +119,7 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
 
   return (
     <form
-      className='pointer-events-auto relative flex h-9 items-center rounded-md border border-input bg-card/80 shadow-xs backdrop-blur-md transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:bg-card/95 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50'
+      className='pointer-events-auto relative flex h-9 items-center rounded-md border border-input bg-card/80 shadow-xs backdrop-blur-md transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:bg-card/95 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 touch:not-focus-within:sr-only'
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -141,9 +145,16 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
       )}
       <Input
         ref={input}
+        id={CHAT_INPUT}
         value={text}
         maxLength={MAX_CHAT_LENGTH}
-        placeholder={whisperTo ? 'Whisper something' : focused ? 'Say something, or / for more' : 'Press Enter to chat'}
+        placeholder={
+          whisperTo
+            ? 'Whisper something'
+            : focused || device !== 'keys'
+              ? 'Say something, or / for more'
+              : 'Press Enter to chat'
+        }
         aria-label='Chat message'
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
         role='combobox'

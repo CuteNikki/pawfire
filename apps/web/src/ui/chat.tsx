@@ -57,7 +57,7 @@ export function Chat({ onSend }: { onSend: (text: string, to?: string) => void }
   const faded = !open && fadedAt === chat.at(-1)?.key;
 
   return (
-    <div ref={whole} className='flex w-full max-w-sm flex-col gap-2'>
+    <div ref={whole} className='flex w-full max-w-sm flex-col gap-2 touch:flex-col-reverse'>
       <ul
         ref={list}
         data-keys

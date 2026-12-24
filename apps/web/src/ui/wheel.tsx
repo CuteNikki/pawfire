@@ -2,6 +2,8 @@ import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { isForInterface } from '@/game/controls';
+import { pad } from '@/pad';
+import { useStore } from '@/store';
 
 export interface Slice<Id extends string> {
   id: Id;
@@ -18,6 +20,8 @@ const INNER = 46;
 const GAP = 5;
 /** Letting go of the key within this time, in ms, leaves the wheel open to click on. */
 const TAP = 220;
+/** How far a stick has to be pushed to point at a slice. */
+const POINTED = 0.55;
 
 const point = (angle: number, radius: number) => [Math.sin(angle) * radius, -Math.cos(angle) * radius] as const;
 
@@ -52,6 +56,13 @@ export function Wheel<Id extends string>(props: Props<Id>) {
   const pointer = useRef(middle);
   const pressedAt = useRef<number | null>(null);
   const angle = (Math.PI * 2) / slices.length;
+  const hasKeys = useStore((state) => state.device === 'keys');
+
+  /** The slice in a direction from the middle, if it can be picked. */
+  const sliceAt = (dx: number, dy: number) => {
+    const slice = slices[Math.round(Math.atan2(dx, -dy) / angle + slices.length) % slices.length];
+    return !slice || slice.disabled ? null : slice.id;
+  };
 
   const close = () => {
     pressedAt.current = null;
@@ -71,8 +82,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         pointer.current = { x: clientX, y: clientY };
         if (!open) return;
         const [dx, dy] = [clientX - middle.x, clientY - middle.y];
-        const slice = slices[Math.round(Math.atan2(dx, -dy) / angle + slices.length) % slices.length];
-        setPointed(Math.hypot(dx, dy) < INNER || !slice || slice.disabled ? null : slice.id);
+        setPointed(Math.hypot(dx, dy) < INNER ? null : sliceAt(dx, dy));
       },
       { signal },
     );
@@ -91,13 +101,11 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           return;
         }
         if (!available) return;
-        // Around the pointer, so every slice is the same small move away
+        // In the middle for a controller, and else around the pointer, so every slice is the same small move away
         const keepIn = (value: number, size: number) =>
           Math.min(Math.max(value, OUTER + 8), Math.max(OUTER + 8, size - OUTER - 8));
-        setMiddle({
-          x: keepIn(pointer.current.x, window.innerWidth),
-          y: keepIn(pointer.current.y, window.innerHeight),
-        });
+        const { x, y } = event.isTrusted ? pointer.current : screenMiddle();
+        setMiddle({ x: keepIn(x, window.innerWidth), y: keepIn(y, window.innerHeight) });
         pressedAt.current = event.timeStamp;
         onOpenChange(true);
       },
@@ -118,10 +126,33 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     return () => listeners.abort();
   });
 
+  // With a controller, either stick points. What it pointed at last stays, as the stick springs back first.
+  useEffect(() => {
+    if (!open) return;
+    let frame = 0;
+    const point = () => {
+      frame = requestAnimationFrame(point);
+      const { left, right } = pad;
+      const { x, y } = Math.hypot(left.x, left.y) > Math.hypot(right.x, right.y) ? left : right;
+      if (Math.hypot(x, y) > POINTED) setPointed(sliceAt(x, y));
+    };
+    frame = requestAnimationFrame(point);
+    const stop = pad.listen((button, down) => {
+      if (!down) return;
+      if (button === 'south' && pointed) onPick(pointed);
+      if ((button === 'south' && pointed) || button === 'east' || button === 'menu') close();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
+  });
+
   if (!open) return null;
 
   return (
     <div
+      data-pad='wheel'
       className='pointer-events-auto absolute inset-0 touch-none'
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) close();
@@ -159,11 +190,13 @@ export function Wheel<Id extends string>(props: Props<Id>) {
               <span className='relative' aria-hidden>
                 <Icon className='size-6' />
                 {/* The key that does the same */}
-                <kbd
-                  className={`absolute -top-1 left-full ml-1 rounded-sm border px-1 font-sans text-xs pointer-coarse:hidden ${id === pointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
-                >
-                  {i + 1}
-                </kbd>
+                {hasKeys && (
+                  <kbd
+                    className={`absolute -top-1 left-full ml-1 rounded-sm border px-1 font-sans text-xs ${id === pointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
+                  >
+                    {i + 1}
+                  </kbd>
+                )}
               </span>
               {label}
             </button>

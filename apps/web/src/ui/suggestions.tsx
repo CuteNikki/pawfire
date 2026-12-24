@@ -23,7 +23,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a select can't show pictures, or leave the focus alone
       role='listbox'
       aria-label='Suggestions'
-      className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg'
+      className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg touch:top-full touch:bottom-auto touch:mt-2 touch:mb-0'
     >
       {suggestions.map((suggestion, i) => {
         const someone = suggestion.kind === 'command' ? null : suggestion.someone;

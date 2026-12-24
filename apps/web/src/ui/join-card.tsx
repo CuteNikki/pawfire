@@ -28,8 +28,8 @@ export function JoinCard({ session }: { session: Session | null }) {
   useMenuSpace(card, session);
 
   return (
-    <>
-      <div className='pointer-events-none absolute inset-0 flex overflow-y-auto p-3 md:p-6 md:pl-[8vw]'>
+    <div data-pad='look' className='contents'>
+      <div className='pointer-events-none absolute inset-0 flex overflow-y-auto screen-edges md:p-6 md:pl-[max(8vw,env(safe-area-inset-left))]'>
         <Card
           ref={card}
           className='pointer-events-auto mx-auto mt-auto w-full max-w-sm gap-4 py-4 shadow-xl max-md:max-h-[70dvh] md:mx-0 md:my-auto md:py-6'
@@ -67,7 +67,7 @@ export function JoinCard({ session }: { session: Session | null }) {
                   <Presets />
                   <SurpriseButton />
                 </div>
-                <Button size='lg' className='font-bold' disabled={!ready}>
+                <Button type='submit' size='lg' className='font-bold' disabled={!ready}>
                   {joining ? 'Joining...' : 'Join the camp'}
                 </Button>
               </div>
@@ -76,21 +76,18 @@ export function JoinCard({ session }: { session: Session | null }) {
                   {message}
                 </p>
               )}
-              <p className='hidden text-sm text-muted-foreground pointer-coarse:block'>
-                You need a keyboard to walk around for now.
-              </p>
             </form>
           </CardContent>
         </Card>
       </div>
       {/* Where the menu is while playing */}
-      <div className='pointer-events-none absolute top-0 right-0 p-3 sm:p-4'>
+      <div className='pointer-events-none absolute top-0 right-0 screen-edges'>
         <SettingsDialog>
           <RoundButton label='Settings'>
             <Settings />
           </RoundButton>
         </SettingsDialog>
       </div>
-    </>
+    </div>
   );
 }

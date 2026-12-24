@@ -1,4 +1,47 @@
-/** A key on the keyboard. */
-export function Key({ children }: { children: string }) {
-  return <kbd className='rounded-md border border-input bg-muted px-2 py-0.5 font-sans font-bold'>{children}</kbd>;
+import { Circle, Square, Triangle, X } from 'lucide-react';
+
+import { pad, type Button, type Family } from '@/pad';
+import { useStore } from '@/store';
+
+const NAMES: Record<Family, Partial<Record<Button, string>>> = {
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', view: 'View' },
+  playstation: { l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', view: 'Create' },
+  nintendo: { south: 'B', east: 'A', west: 'Y', north: 'X', l1: 'L', r1: 'R', l2: 'ZL', r2: 'ZR', view: '-' },
+};
+const MENU: Record<Family, string> = { xbox: 'Menu', playstation: 'Options', nintendo: '+' };
+/** PlayStation has shapes instead of letters. */
+const SHAPES = { south: X, east: Circle, west: Square, north: Triangle };
+
+const SHAPE_NAMES = { south: 'Cross', east: 'Circle', west: 'Square', north: 'Triangle' };
+
+const isShape = (button: Button): button is keyof typeof SHAPES => button in SHAPES;
+
+function ButtonName({ button }: { button: Button }) {
+  const { family } = pad;
+  if (family === 'playstation' && isShape(button)) {
+    const Shape = SHAPES[button];
+    return (
+      <>
+        <Shape className='size-3.5' strokeWidth={3} aria-hidden />
+        <span className='sr-only'>{SHAPE_NAMES[button]}</span>
+      </>
+    );
+  }
+  return button === 'menu' ? MENU[family] : (NAMES[family][button] ?? button);
+}
+
+/** A key on the keyboard, a button of the controller, or what to do with a finger. */
+export function Key({ children, button }: { children?: string; button?: Button }) {
+  return (
+    <kbd className='inline-flex h-6 items-center rounded-md border border-input bg-muted px-2 font-sans font-bold'>
+      {button ? <ButtonName button={button} /> : children}
+    </kbd>
+  );
+}
+
+/** What to press for something that can be tapped as well, with whatever the player uses. */
+export function ActionKey({ name, button }: { name: string; button: Button }) {
+  const device = useStore((state) => state.device);
+  if (device === 'touch') return null;
+  return device === 'pad' ? <Key button={button} /> : <Key>{name}</Key>;
 }

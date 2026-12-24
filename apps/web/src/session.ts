@@ -1,5 +1,6 @@
 import type { Look, PickedEmote, Player, Touch } from '@campfire/shared';
 
+import { buzz } from './device';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
 import { applyEvent, setPortrait, useStore } from './store';
@@ -31,7 +32,10 @@ export class Session {
       if (settings !== before.settings) this.game.setSettings(settings);
     });
     this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
-    this.game.onOffer = (offer) => useStore.setState({ offer });
+    this.game.onOffer = (offer) => {
+      if (offer?.kind === 'hooked') buzz();
+      useStore.setState({ offer });
+    };
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
 
@@ -77,6 +81,10 @@ export class Session {
 
   private takePortrait({ id, look }: Pick<Player, 'id' | 'look'>) {
     void this.game.portraits.take(look).then((picture) => setPortrait(id, picture));
+  }
+
+  jump() {
+    this.game.jump();
   }
 
   /** Shows the player's floatie on their cat, for as long as they pick its color. */

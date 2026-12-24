@@ -49,8 +49,8 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
 };
 
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */
-export function parseSettings(saved: unknown): Settings {
-  const settings: Settings = { ...DEFAULT_SETTINGS };
+export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Settings {
+  const settings: Settings = { ...usual };
   if (typeof saved !== 'object' || saved === null) return settings;
   const found = Object.entries(saved).filter(([key, value]) => {
     const options: readonly unknown[] | undefined = Object.hasOwn(OPTIONS, key)

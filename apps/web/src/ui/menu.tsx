@@ -83,6 +83,7 @@ function Character({
   return (
     <DialogPanel
       ref={panel}
+      data-pad='look'
       className='inset-x-3 bottom-3 flex max-h-[70dvh] flex-col gap-4 p-4 md:inset-y-0 md:right-auto md:left-6 md:my-auto md:h-fit md:max-h-[calc(100dvh-1.5rem)] md:w-96 md:p-6'
       onInteractOutside={(event) => isWorld(event.target) && event.preventDefault()}
       {...props}

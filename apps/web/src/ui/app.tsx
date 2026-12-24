@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
 
+import { watchDevice } from '@/device';
 import { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { Hud } from './hud';
 import { JoinCard } from './join-card';
+import { usePad } from './use-pad';
 
 export function App() {
   const container = useRef<HTMLDivElement>(null);
@@ -28,10 +30,17 @@ export function App() {
     };
   }, []);
 
+  usePad();
+  useEffect(() => {
+    const listeners = new AbortController();
+    watchDevice(listeners.signal);
+    return () => listeners.abort();
+  }, []);
+
   const inMenu = phase === 'menu' || phase === 'joining';
 
   return (
-    <main className='relative h-dvh overflow-hidden'>
+    <main className='relative h-dvh touch-manipulation overflow-hidden select-none'>
       <div ref={container} className='absolute inset-0' />
       {inMenu ? <JoinCard session={session} /> : session && <Hud session={session} />}
     </main>

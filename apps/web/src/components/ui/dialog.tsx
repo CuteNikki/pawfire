@@ -17,6 +17,8 @@ function DialogPanel({ className, children, ...props }: React.ComponentProps<typ
     <DialogPrimitive.Portal>
       <DialogPrimitive.Content
         data-slot='dialog-content'
+        // A controller goes through what's in here
+        data-pad=''
         className={cn(
           'fixed z-50 grid overflow-y-auto rounded-xl border bg-card text-card-foreground shadow-xl outline-none data-open:animate-pop',
           className,

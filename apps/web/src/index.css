@@ -4,6 +4,8 @@
 
 /* The game has one look, whatever the system prefers. shadcn's dark styles wait for a .dark that never comes. */
 @custom-variant dark (&:is(.dark *));
+/* While someone plays by touch, see device.ts */
+@custom-variant touch (html[data-device='touch'] &);
 
 :root {
   color-scheme: light;
@@ -53,6 +55,16 @@
   --animate-pop: pop 120ms ease-out;
 }
 
+/* Room to the edges of the screen, and to whatever a phone has there */
+@utility screen-edges {
+  --room: --spacing(3);
+  padding: max(var(--room), env(safe-area-inset-top)) max(var(--room), env(safe-area-inset-right))
+    max(var(--room), env(safe-area-inset-bottom)) max(var(--room), env(safe-area-inset-left));
+  @variant sm {
+    --room: --spacing(4);
+  }
+}
+
 @keyframes pop {
   from {
     opacity: 0;
@@ -69,10 +81,34 @@
   }
 }
 
+/* The browser only shows the focus for keys, and a controller isn't one. Over everything, as controls hide theirs. */
+html[data-device='pad'] :is(button, input:not([type='radio'])):focus,
+html[data-device='pad'] label:has(input[type='radio']:focus) {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
 /* What the game itself puts on the page, next to React */
 @layer components {
   .game-canvas {
     @apply absolute inset-0 touch-none;
+  }
+  .game-stick {
+    @apply pointer-events-none absolute top-0 left-0 hidden size-32 rounded-full border-2 border-card/70 bg-foreground/15 transition-opacity;
+    /* Where it waits for a thumb */
+    translate: calc(env(safe-area-inset-left) + --spacing(8)) calc(100dvh - 100% - --spacing(10));
+    html[data-device='touch'] &[data-on] {
+      @apply block;
+    }
+    &:not([data-held]) {
+      @apply opacity-60;
+    }
+    &[data-run] {
+      @apply border-primary;
+    }
+  }
+  .game-stick-knob {
+    @apply absolute inset-0 m-auto size-14 rounded-full bg-card shadow-md;
   }
   .game-labels {
     /* Labels stack among themselves, below the interface */

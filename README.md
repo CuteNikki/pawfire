@@ -2,7 +2,7 @@
 
 A cozy multiplayer island for the browser. Make your own cat, walk around, chat, fish and sit by the fire with up to 12 friends.
 
-It's still early: cooking, clothes, proximity voice chat, camps with
+It's still early: cooking, proximity voice chat, camps with
 lobby codes and a bigger map are planned.
 
 ## Run it
@@ -15,6 +15,8 @@ bun run dev
 ```
 
 Open http://localhost:5173 in two windows to see yourself from the other side.
+
+It plays with a keyboard and mouse, a controller, or on a phone. The hints on screen follow whatever was used last.
 
 | Key            | What it does                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------- |
@@ -30,6 +32,12 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock |
 | R              | Accept a hug from someone with open arms                                                      |
 | Tab            | See who is here, while held                                                                   |
+
+With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
+listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
+
+To try it on a phone in the same network, start it with `LAN=1 bun run dev` and open the address it prints under
+`Network`.
 
 Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
 
