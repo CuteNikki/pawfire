@@ -23,8 +23,8 @@ export const REST = {
   lookNod: 0,
   /** Around its own length, for lying on something else than the belly. */
   roll: 0,
-  /** How far the bell slid around the collar. */
-  bellTurn: 0,
+  /** 1 to press the bell against the neck, where there's no room for it to hang. */
+  bellTuck: 0,
   /** 1 to rest on whatever part of it is lowest, 0 to stand on its feet. */
   rest: 0,
 };
@@ -68,8 +68,7 @@ const lie: Take = (pose) => {
   pose.rest = 1;
   pose.lean = 1.34;
   pose.nod = -1.3;
-  // Out from under it
-  pose.bellTurn = 1.15;
+  pose.bellTuck = 1;
   pose.leftArm = pose.rightArm = 0.25;
   pose.leftArmSwing = pose.rightArmSwing = -2.75;
   pose.leftLeg = pose.rightLeg = 0.12;
@@ -452,7 +451,6 @@ export function mirrored(pose: Joints): Joints {
     ...pose,
     sway: -pose.sway,
     roll: -pose.roll,
-    bellTurn: -pose.bellTurn,
     twist: -pose.twist,
     tilt: -pose.tilt,
     tailWag: -pose.tailWag,

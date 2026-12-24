@@ -28,6 +28,8 @@ const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right']);
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 3;
+/** How far the bell gives way to the ground when the cat lies on it, in metres. */
+const TUCK = 0.045;
 /** One for every way to jump. */
 const JUMP_FACES: [EyesShape, MouthShape][] = [
   ['wide', 'oh'],
@@ -53,8 +55,6 @@ export class Cat {
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
   private bell = new THREE.Group();
-  /** Turns the bell around the neck. */
-  private bellRing = new THREE.Group();
   /** How far the bell hangs to the side and to the front, and how fast that changes. */
   private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
   private matrix = new THREE.Matrix4();
@@ -109,7 +109,6 @@ export class Cat {
     this.neckwear.position.set(0, -JOINTS.hips[1], 0);
     bones.hips.add(this.neckwear);
     this.bell.position.set(...BELL);
-    this.bellRing.add(this.bell);
     this.bell.add(outlined(catShapes.bell, this.paint.bell, outline));
 
     this.setLook(look);
@@ -123,7 +122,7 @@ export class Cat {
     this.neckwear.clear();
     if (look.neck !== 'none') {
       this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, outline));
-      if (look.neck === 'collar') this.neckwear.add(this.bellRing);
+      if (look.neck === 'collar') this.neckwear.add(this.bell);
     }
     this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
@@ -225,7 +224,7 @@ export class Cat {
       bone.rotation.x = joints.tailLift;
       bone.rotation.z = joints.tailWag * (0.3 + i * 0.2);
     });
-    this.bellRing.rotation.y = joints.bellTurn;
+    this.bell.position.z = BELL[2] - joints.bellTuck * TUCK;
   }
 
   /** Lays the cat down on whatever part of it is lowest, so nothing sinks into the ground or floats. */
@@ -258,7 +257,7 @@ export class Cat {
     const pull = 160;
     const drag = 5;
     const targetZ = joints.sway * -2.5 + joints.twist * -0.8 + Math.sin(this.stride) * Math.min(1, speed) * 0.25;
-    const targetX = joints.hop * -4 + joints.lean * -0.5;
+    const targetX = joints.hop * -4 + joints.lean * -0.5 * (1 - joints.bellTuck);
     swing.speedZ += ((targetZ - swing.z) * pull - swing.speedZ * drag) * seconds;
     swing.speedX += ((targetX - swing.x) * pull - swing.speedX * drag) * seconds;
     swing.z = THREE.MathUtils.clamp(swing.z + swing.speedZ * seconds, -0.8, 0.8);
