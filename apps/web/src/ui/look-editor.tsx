@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import {
   BLUSHES,
@@ -49,7 +49,11 @@ import { setClothes, setEyes, setHat, setLook, setSpecies, useStore } from '@/st
 
 import { Choices, Swatches } from './options';
 
-const FLOATIE = 'Floatie';
+const OUTFIT = 'Outfit';
+/** What it's made of, each with options of its own. */
+const PIECES = ['hat', 'neck', 'clothes', 'floatie'] as const;
+type Piece = (typeof PIECES)[number];
+const PIECE_NAMES: Record<Piece, string> = { hat: 'Hat', neck: 'Neck', clothes: 'Clothes', floatie: 'Floatie' };
 
 /** Whether anything on it has the color of the print. */
 const hasMark = (kind: Hat | Clothes | Neckwear, pattern: ClothPattern, printed = kind !== 'none') =>
@@ -59,13 +63,120 @@ export function LookEditor() {
   const look = useStore((state) => state.look);
   const session = useStore((state) => state.session);
   const [tab, setTab] = useState('Coat');
+  const [piece, setPiece] = useState<Piece>('hat');
+  const showsFloatie = tab === OUTFIT && piece === 'floatie';
 
   // They only see it on their character otherwise once they take one at the dock
   useEffect(() => {
-    if (tab !== FLOATIE) return;
+    if (!showsFloatie) return;
     session?.tryFloatie(true);
     return () => session?.tryFloatie(false);
-  }, [session, tab]);
+  }, [session, showsFloatie]);
+
+  const pieces: Record<Piece, ReactNode> = {
+    hat: (
+      <>
+        <Choices label='Wearing' options={HATS} names={HAT_NAMES} value={look.hat} onChange={setHat} />
+        <Swatches
+          label='Color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.hatColor}
+          disabled={look.hat === 'none'}
+          onChange={(hatColor) => setLook({ hatColor })}
+        />
+        <Choices
+          label='Print'
+          options={CLOTH_PATTERNS}
+          names={CLOTH_PATTERN_NAMES}
+          value={look.hatPattern}
+          disabled={!PRINTED_HATS.includes(look.hat)}
+          onChange={(hatPattern) => setLook({ hatPattern })}
+        />
+        <Swatches
+          label='Print color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.hatMark}
+          disabled={!hasMark(look.hat, look.hatPattern, PRINTED_HATS.includes(look.hat))}
+          onChange={(hatMark) => setLook({ hatMark })}
+        />
+      </>
+    ),
+    neck: (
+      <>
+        <Choices
+          label='Wearing'
+          options={NECKWEAR}
+          names={NECK_NAMES}
+          value={look.neck}
+          onChange={(neck) => setLook({ neck })}
+        />
+        <Swatches
+          label='Color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.neckColor}
+          disabled={look.neck === 'none'}
+          onChange={(neckColor) => setLook({ neckColor })}
+        />
+        <Choices
+          label='Print'
+          options={CLOTH_PATTERNS}
+          names={CLOTH_PATTERN_NAMES}
+          value={look.neckPattern}
+          disabled={look.neck === 'none'}
+          onChange={(neckPattern) => setLook({ neckPattern })}
+        />
+        <Swatches
+          label='Print color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.neckMark}
+          disabled={!hasMark(look.neck, look.neckPattern)}
+          onChange={(neckMark) => setLook({ neckMark })}
+        />
+      </>
+    ),
+    clothes: (
+      <>
+        <Choices label='Wearing' options={CLOTHES} names={CLOTHES_NAMES} value={look.clothes} onChange={setClothes} />
+        <Swatches
+          label='Color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.clothesColor}
+          disabled={look.clothes === 'none'}
+          onChange={(clothesColor) => setLook({ clothesColor })}
+        />
+        <Choices
+          label='Print'
+          options={CLOTH_PATTERNS}
+          names={CLOTH_PATTERN_NAMES}
+          value={look.clothesPattern}
+          disabled={look.clothes === 'none'}
+          onChange={(clothesPattern) => setLook({ clothesPattern })}
+        />
+        <Swatches
+          label='Print color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.clothesMark}
+          disabled={!hasMark(look.clothes, look.clothesPattern)}
+          onChange={(clothesMark) => setLook({ clothesMark })}
+        />
+      </>
+    ),
+    floatie: (
+      <Swatches
+        label='Color'
+        options={CLOTHS}
+        paints={CLOTH_PAINTS}
+        value={look.floatie}
+        onChange={(floatie) => setLook({ floatie })}
+      />
+    ),
+  };
 
   const tabs = [
     {
@@ -194,117 +305,12 @@ export function LookEditor() {
       ),
     },
     {
-      name: 'Hat',
+      name: OUTFIT,
       content: (
         <>
-          <Choices label='Wearing' options={HATS} names={HAT_NAMES} value={look.hat} onChange={setHat} />
-          <Swatches
-            label='Color'
-            options={CLOTHS}
-            paints={CLOTH_PAINTS}
-            value={look.hatColor}
-            disabled={look.hat === 'none'}
-            onChange={(hatColor) => setLook({ hatColor })}
-          />
-          <Choices
-            label='Print'
-            options={CLOTH_PATTERNS}
-            names={CLOTH_PATTERN_NAMES}
-            value={look.hatPattern}
-            disabled={!PRINTED_HATS.includes(look.hat)}
-            onChange={(hatPattern) => setLook({ hatPattern })}
-          />
-          <Swatches
-            label='Print color'
-            options={CLOTHS}
-            paints={CLOTH_PAINTS}
-            value={look.hatMark}
-            disabled={!hasMark(look.hat, look.hatPattern, PRINTED_HATS.includes(look.hat))}
-            onChange={(hatMark) => setLook({ hatMark })}
-          />
+          <Choices label='Piece' options={PIECES} names={PIECE_NAMES} value={piece} short onChange={setPiece} />
+          {pieces[piece]}
         </>
-      ),
-    },
-    {
-      name: 'Neck',
-      content: (
-        <>
-          <Choices
-            label='Wearing'
-            options={NECKWEAR}
-            names={NECK_NAMES}
-            value={look.neck}
-            onChange={(neck) => setLook({ neck })}
-          />
-          <Swatches
-            label='Color'
-            options={CLOTHS}
-            paints={CLOTH_PAINTS}
-            value={look.neckColor}
-            disabled={look.neck === 'none'}
-            onChange={(neckColor) => setLook({ neckColor })}
-          />
-          <Choices
-            label='Print'
-            options={CLOTH_PATTERNS}
-            names={CLOTH_PATTERN_NAMES}
-            value={look.neckPattern}
-            disabled={look.neck === 'none'}
-            onChange={(neckPattern) => setLook({ neckPattern })}
-          />
-          <Swatches
-            label='Print color'
-            options={CLOTHS}
-            paints={CLOTH_PAINTS}
-            value={look.neckMark}
-            disabled={!hasMark(look.neck, look.neckPattern)}
-            onChange={(neckMark) => setLook({ neckMark })}
-          />
-        </>
-      ),
-    },
-    {
-      name: 'Clothes',
-      content: (
-        <>
-          <Choices label='Wearing' options={CLOTHES} names={CLOTHES_NAMES} value={look.clothes} onChange={setClothes} />
-          <Swatches
-            label='Color'
-            options={CLOTHS}
-            paints={CLOTH_PAINTS}
-            value={look.clothesColor}
-            disabled={look.clothes === 'none'}
-            onChange={(clothesColor) => setLook({ clothesColor })}
-          />
-          <Choices
-            label='Print'
-            options={CLOTH_PATTERNS}
-            names={CLOTH_PATTERN_NAMES}
-            value={look.clothesPattern}
-            disabled={look.clothes === 'none'}
-            onChange={(clothesPattern) => setLook({ clothesPattern })}
-          />
-          <Swatches
-            label='Print color'
-            options={CLOTHS}
-            paints={CLOTH_PAINTS}
-            value={look.clothesMark}
-            disabled={!hasMark(look.clothes, look.clothesPattern)}
-            onChange={(clothesMark) => setLook({ clothesMark })}
-          />
-        </>
-      ),
-    },
-    {
-      name: FLOATIE,
-      content: (
-        <Swatches
-          label='Color'
-          options={CLOTHS}
-          paints={CLOTH_PAINTS}
-          value={look.floatie}
-          onChange={(floatie) => setLook({ floatie })}
-        />
       ),
     },
   ];
@@ -313,7 +319,7 @@ export function LookEditor() {
     <Tabs value={tab} onValueChange={setTab} className='min-h-0 gap-4'>
       <TabsList className='w-full shrink-0'>
         {tabs.map(({ name }) => (
-          <TabsTrigger key={name} value={name} className='px-0.5 font-bold max-md:text-xs md:px-1'>
+          <TabsTrigger key={name} value={name} className='font-bold'>
             {name}
           </TabsTrigger>
         ))}
