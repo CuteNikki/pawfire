@@ -37,15 +37,15 @@ const DAY = {
   dark: 0,
 };
 const NIGHT = {
-  top: '#121b45',
-  middle: '#24376f',
-  horizon: '#4a5f96',
+  top: '#080d28',
+  middle: '#121d47',
+  horizon: '#283965',
   sun: '#a9c4ff',
-  sunlight: 0.95,
-  above: '#7f9ae6',
-  below: '#40476e',
-  air: 1,
-  tint: '#56699f',
+  sunlight: 0.62,
+  above: '#6f8be0',
+  below: '#343a62',
+  air: 0.62,
+  tint: '#34436f',
   dark: 1,
 };
 /** When the sun rises and sets, and the moon. */
