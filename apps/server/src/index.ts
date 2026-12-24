@@ -44,6 +44,9 @@ const server = Bun.serve<SocketData>({
   },
 });
 
-setInterval(() => camp.sendMoves(), 1000 / SEND_RATE);
+setInterval(() => {
+  camp.sendMoves();
+  camp.letBite();
+}, 1000 / SEND_RATE);
 
 console.log(`Game server on ${server.url}`);

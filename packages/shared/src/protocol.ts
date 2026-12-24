@@ -1,4 +1,6 @@
+import type { Catch } from './fish';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
+import type { Point } from './world';
 
 export const MAX_PLAYERS = 12;
 export const MAX_NAME_LENGTH = 20;
@@ -45,6 +47,8 @@ export interface Player {
   dance: Dance | null;
   /** Whether they wear a floatie. */
   floatie: boolean;
+  /** Where their bobber floats, while they fish. */
+  fishing: Point | null;
 }
 
 export type ClientEvent =
@@ -56,6 +60,10 @@ export type ClientEvent =
   /** `to` is someone else's id. A hug only happens if they have their arms open. */
   | { type: 'touch'; touch: Touch; to: string }
   | { type: 'floatie'; on: boolean }
+  /** Casts a line. Walking off or doing something else ends it. */
+  | { type: 'cast'; at: Point }
+  /** Pulls the line in, hopefully with something on it. */
+  | { type: 'reel' }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined };
 
@@ -70,6 +78,12 @@ export type ServerEvent =
   | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string }
   /** Someone else puts on a floatie, or takes it off. */
   | { type: 'floatie'; id: string; on: boolean }
+  /** Someone else casts a line, or null if a line is gone. One's own only comes back if it wasn't allowed. */
+  | { type: 'fishing'; id: string; at: Point | null }
+  /** Something pulls on someone's line, for `BITE_TIME`. */
+  | { type: 'bite'; id: string }
+  /** Someone pulled in their line, with nothing on it if it's null. */
+  | { type: 'catch'; id: string; catch: Catch | null }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** The server didn't accept a move: go back here. */
@@ -134,6 +148,13 @@ export function parseClientEvent(message: string): ClientEvent | null {
     }
     case 'floatie':
       return typeof event.on === 'boolean' ? { type: 'floatie', on: event.on } : null;
+    case 'cast': {
+      const { at } = event;
+      if (!isRecord(at) || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return null;
+      return { type: 'cast', at: { x: at.x as number, z: at.z as number } };
+    }
+    case 'reel':
+      return { type: 'reel' };
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       const { to } = event;

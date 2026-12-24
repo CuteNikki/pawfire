@@ -1,6 +1,8 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
 import {
+  CATCHES,
+  DOCK,
   floorHeight,
   isBlocked,
   MAX_PLAYERS,
@@ -211,4 +213,76 @@ test('floaties show to everyone, also to those who join later', () => {
   camp.handle('ben', { type: 'floatie', on: true });
   expect(anna.at(-1)).toEqual({ type: 'floatie', id: 'ben', on: true });
   expect(join('cleo')[0]).toMatchObject({ players: [{ floatie: false }, { floatie: true }, {}] });
+});
+
+describe('fishing', () => {
+  const DOCK_END = { x: 0, z: DOCK.maxZ - 0.5 };
+  const spot = { x: 0, z: DOCK.maxZ + 4 };
+  const angler = () => {
+    const game = setup();
+    const anna = game.join('anna');
+    const ben = game.join('ben', poseAt(DOCK_END.x, DOCK_END.z));
+    const wait = (ms: number) => {
+      for (const until = game.clock.now + ms; game.clock.now < until; game.clock.now += 50) game.camp.letBite();
+    };
+    game.camp.handle('ben', { type: 'cast', at: spot });
+    return { ...game, anna, ben, wait };
+  };
+  const last = (inbox: ServerEvent[]) => inbox.at(-1);
+
+  test('a line is cast, something bites, and whoever is quick enough has it', () => {
+    const { camp, clock, anna, ben, join } = angler();
+    expect(last(anna)).toEqual({ type: 'fishing', id: 'ben', at: spot });
+    expect(join('cleo')[0]).toMatchObject({ players: [{ fishing: null }, { fishing: spot }, {}] });
+    while (last(ben)?.type !== 'bite') {
+      clock.now += 50;
+      camp.letBite();
+      expect(clock.now).toBeLessThan(12_000);
+    }
+    expect(clock.now).toBeGreaterThan(3000);
+    clock.now += 900;
+    camp.handle('ben', { type: 'reel' });
+    for (const inbox of [anna, ben]) {
+      const event = last(inbox);
+      expect(event?.type === 'catch' && event.catch && CATCHES.includes(event.catch.kind)).toBe(true);
+    }
+    // One line, one fish
+    const { length } = ben;
+    camp.handle('ben', { type: 'reel' });
+    expect(ben.length).toBe(length);
+  });
+
+  test('too early there is nothing on it, and too late it got away until the next one', () => {
+    const early = angler();
+    early.camp.handle('ben', { type: 'reel' });
+    expect(last(early.ben)).toEqual({ type: 'catch', id: 'ben', catch: null });
+
+    const { ben, wait } = angler();
+    wait(60_000);
+    expect(ben.filter(({ type }) => type === 'bite').length).toBeGreaterThan(3);
+  });
+
+  test('walking off or dancing ends it, sitting down does not', () => {
+    const { camp, clock, anna } = angler();
+    camp.handle('ben', { type: 'emote', emote: 'sit' });
+    expect(anna.filter((event) => event.type === 'fishing' && event.at === null)).toEqual([]);
+    clock.now += 500;
+    camp.handle('ben', { type: 'move', pose: poseAt(DOCK_END.x, DOCK_END.z - 1) });
+    expect(last(anna)).toEqual({ type: 'fishing', id: 'ben', at: null });
+    camp.handle('ben', { type: 'cast', at: spot });
+    camp.handle('ben', { type: 'emote', emote: 'dance' });
+    expect(anna.filter((event) => event.type === 'fishing' && event.at === null).length).toBe(2);
+  });
+
+  test('nobody fishes on land or across the sea', () => {
+    for (const at of [SPAWN, { x: 0, z: 80 }]) {
+      const { camp, clock, join } = setup();
+      const ben = join('ben', poseAt(DOCK_END.x, DOCK_END.z));
+      camp.handle('ben', { type: 'cast', at });
+      expect(last(ben)).toEqual({ type: 'fishing', id: 'ben', at: null });
+      clock.now = 30_000;
+      camp.letBite();
+      expect(last(ben)?.type).toBe('fishing');
+    }
+  });
 });

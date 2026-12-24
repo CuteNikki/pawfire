@@ -1,16 +1,22 @@
 import {
+  between,
+  BITE_TIME,
+  CAST_REACH,
   DistanceBudget,
   floorHeight,
+  hasFish,
   isDeep,
   isLasting,
   isReachable,
   MAX_PLAYERS,
+  pickCatch,
   shoreNear,
   SPAWN,
   TOUCH_REACH,
   type ClientEvent,
   type Dance,
   type Player,
+  type Point,
   type Pose,
   type ServerEvent,
   type Touch,
@@ -25,7 +31,14 @@ interface Member {
   chats: RateLimit;
   emotes: RateLimit;
   moved: boolean;
+  /** When the next fish bites, and until when one hangs on the line. */
+  line: { bites: number; until: number | null } | null;
 }
+
+/** How long fish take to bite, in ms. */
+const PATIENCE = [3500, 11_000] as const;
+/** A reel that comes this late may only have been slow to get here, in ms. */
+const SLACK = 300;
 
 /** Whether someone who went under comes back on the beach, which is the only way to get far at once. */
 function isWashedAshore(from: Pose, to: Pose) {
@@ -40,7 +53,10 @@ export class Camp {
   private members = new Map<string, Member>();
 
   /** `now` is a clock in ms, which tests replace. */
-  constructor(private now: () => number = () => performance.now()) {}
+  constructor(
+    private now: () => number = () => performance.now(),
+    private random: () => number = Math.random,
+  ) {}
 
   get size() {
     return this.members.size;
@@ -52,7 +68,16 @@ export class Camp {
 
   join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send']) {
     const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
-    const player: Player = { id, name: event.name, look: event.look, pose, emote: null, dance: null, floatie: false };
+    const player: Player = {
+      id,
+      name: event.name,
+      look: event.look,
+      pose,
+      emote: null,
+      dance: null,
+      floatie: false,
+      fishing: null,
+    };
     const now = this.now();
 
     this.broadcast({ type: 'joined', player });
@@ -63,6 +88,7 @@ export class Camp {
       chats: new RateLimit(5, 5000, now),
       emotes: new RateLimit(8, 3000, now),
       moved: false,
+      line: null,
     });
     send({
       type: 'welcome',
@@ -91,12 +117,17 @@ export class Camp {
           return;
         }
         player.pose = pose;
-        if (distance > 0 || !pose.grounded) player.emote = player.dance = null;
+        if (distance > 0 || !pose.grounded) {
+          player.emote = player.dance = null;
+          this.dropLine(member);
+        }
         member.moved = true;
         return;
       }
       case 'emote':
         if (!member.emotes.take(this.now())) return;
+        // Fishing goes on while sitting down and getting up
+        if (event.emote !== null && event.emote !== 'sit') this.dropLine(member);
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
         this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
@@ -106,6 +137,12 @@ export class Camp {
         player.floatie = event.on;
         this.broadcast({ type: 'floatie', id, on: event.on }, id);
         return;
+      case 'cast':
+        this.cast(member, event.at);
+        return;
+      case 'reel':
+        this.reel(member);
+        return;
       case 'touch':
         if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);
         return;
@@ -113,6 +150,50 @@ export class Camp {
         if (!member.chats.take(this.now())) return;
         this.say(member, event.text, event.to);
     }
+  }
+
+  /** Lets fish bite, and get away again. */
+  letBite() {
+    const now = this.now();
+    for (const [id, { line }] of this.members) {
+      if (!line) continue;
+      if (line.until !== null && now > line.until + SLACK) {
+        line.until = null;
+        line.bites = now + between(this.random, ...PATIENCE);
+      } else if (line.until === null && now >= line.bites) {
+        line.until = now + BITE_TIME;
+        this.broadcast({ type: 'bite', id });
+      }
+    }
+  }
+
+  private cast(member: Member, at: Point) {
+    const { player } = member;
+    const { x, z } = player.pose;
+    const isAllowed = player.pose.grounded && hasFish(at) && Math.hypot(at.x - x, at.z - z) < CAST_REACH + 1;
+    if (!isAllowed || !member.emotes.take(this.now())) {
+      member.send({ type: 'fishing', id: player.id, at: null });
+      return;
+    }
+    if (player.emote !== 'sit') player.emote = player.dance = null;
+    player.fishing = at;
+    member.line = { bites: this.now() + between(this.random, ...PATIENCE), until: null };
+    this.broadcast({ type: 'fishing', id: player.id, at }, player.id);
+  }
+
+  private reel(member: Member) {
+    const { line, player } = member;
+    if (!line) return;
+    member.line = player.fishing = null;
+    const caught = line.until !== null && this.now() <= line.until + SLACK ? pickCatch(this.random) : null;
+    this.broadcast({ type: 'catch', id: player.id, catch: caught });
+  }
+
+  private dropLine(member: Member) {
+    const { player } = member;
+    if (!member.line) return;
+    member.line = player.fishing = null;
+    this.broadcast({ type: 'fishing', id: player.id, at: null }, player.id);
   }
 
   /** Tells everyone who moved since the last time. */
