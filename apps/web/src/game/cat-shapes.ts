@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 
-import type { Neckwear, Species } from '@campfire/shared';
+import type { Hat, Neckwear, Species } from '@campfire/shared';
 
 import {
   ball,
   cut,
+  flap,
+  flat,
   join,
   markFolds,
   measure,
@@ -12,6 +14,7 @@ import {
   ring,
   sculpt,
   stick,
+  turned,
   wedge,
   type Field,
   type Vector,
@@ -77,9 +80,11 @@ interface TailShape {
   end: { bone: number; spot: Vector };
   /** The end that is as light as the belly, if it is. */
   light?: { middle: Vector; size: number };
+  /** Whether it has rings of another color, or is another color all over, whatever the pattern. */
+  kind?: 'ringed' | 'bare';
 }
 
-function longTail(line: TailLine, end: Vector, light?: TailShape['light']): TailShape {
+function longTail(line: TailLine, end: Vector, light?: TailShape['light']): TailShape & { line: TailLine } {
   const pieces = line.slice(1).map((to, i) => {
     const from = line[i] ?? to;
     return stick(from.spot.toArray(), to.spot.toArray(), from.width, to.width);
@@ -100,7 +105,42 @@ const TAILS: Record<Species, TailShape> = {
     light: { middle: [0, 0.238, -0.2], size: 0.1 },
   },
   bear: { field: ball([0, 0.232, -0.178], [0.062, 0.06, 0.058]), end: { bone: 0, spot: [0, 0.05, -0.1] } },
+  // Long, and just as thick all the way to its round end
+  redPanda: {
+    ...longTail(tailLine([...TAIL, [0, 0.58, -0.41]], [0.06, 0.088, 0.1, 0.104, 0.1, 0.078]), [0, 0.2, 0]),
+    kind: 'ringed',
+  },
+  raccoon: {
+    ...longTail(tailLine([...TAIL, [0, 0.54, -0.415]], [0.045, 0.07, 0.09, 0.096, 0.076, 0.03]), [0, 0.15, 0]),
+    kind: 'ringed',
+  },
+  // Thin, with a curl at its end
+  monkey: longTail(
+    tailLine(
+      [...TAIL, [0, 0.58, -0.455], [0, 0.615, -0.545], [0, 0.555, -0.62]],
+      [0.036, 0.036, 0.036, 0.036, 0.036, 0.037, 0.039, 0.042],
+    ),
+    [0, 0.24, -0.06],
+    { middle: [0, 0.54, -0.63], size: 0.075 },
+  ),
+  // Up in the air, from thick to a light tip
+  dog: longTail(tailLine(TAIL, [0.056, 0.064, 0.062, 0.052, 0.03]), [0, 0.09, 0], {
+    middle: [0, 0.5, -0.425],
+    size: 0.1,
+  }),
+  mouse: { ...longTail(tailLine(TAIL, [0.034, 0.032, 0.03, 0.027, 0.022]), [0, 0.08, 0]), kind: 'bare' },
+  // To steer with
+  otter: longTail(tailLine(TAIL, [0.092, 0.1, 0.09, 0.066, 0.034]), [0, 0.09, 0]),
+  deer: {
+    field: stick([0, 0.235, -0.15], [0, 0.275, -0.21], 0.05, 0.036),
+    end: { bone: 0, spot: [0, 0.09, -0.12] },
+    light: { middle: [0, 0.245, -0.235], size: 0.05 },
+  },
+  sheep: { field: ball([0, 0.238, -0.19], [0.076, 0.074, 0.07]), end: { bone: 0, spot: [0, 0.06, -0.12] } },
+  // A fin, thin from side to side
+  axolotl: longTail(tailLine(TAIL, [0.06, 0.11, 0.125, 0.105, 0.035]), [0, 0.09, 0]),
 };
+TAILS.axolotl.field = flat(TAILS.axolotl.field, 0.042);
 export const tailOf = (species: Species) => TAILS[species];
 
 /** How high up the round paws are cut off, for flat soles to stand on. */
@@ -143,11 +183,17 @@ function makeBody(species: Species) {
   const whole = join(0.05, torso, mirrored(leg), tail.field);
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
   const geometry = bend(
-    sculpt(field, [-0.46, -0.03, -0.62], [0.46, 0.75, 0.22], 0.0165),
+    sculpt(field, [-0.46, -0.03, -0.7], [0.46, 0.75, 0.22], 0.0165),
     [...SKIN, [TAIL_JOINT, tail.field]],
     tail.line,
   );
 
+  // For the rings around it
+  const { line } = tail;
+  if (tail.kind && line)
+    measure(geometry, 'side', (x, y, z) =>
+      z < -0.1 ? alongTail(line, [x, y, z]) * (1 - THREE.MathUtils.smoothstep(tail.field(x, y, z), 0.02, 0.05)) : 0,
+    );
   markFolds(geometry, field);
   // No line inside the neckwear, where it would only peek out. A tail can be as high up as that, but further back.
   const position = geometry.getAttribute('position');
@@ -260,6 +306,68 @@ const FOX_EAR: Corners = [
   [0.272, 0.476, 0.005],
 ];
 
+const RED_PANDA_EAR: Corners = [
+  [0.095, 0.2, 0],
+  [0.3, 0.095, 0],
+  [0.3, 0.372, 0],
+];
+const RACCOON_EAR: Corners = [
+  [0.115, 0.2, 0],
+  [0.285, 0.11, 0],
+  [0.27, 0.32, 0],
+];
+
+/** Where an ear is light: all of its front, and just around its edge. The back is like the rest of the head. */
+const lightEdge: Field = (x, y, z) => Math.max(0.335 - (Math.abs(x) + y) * Math.SQRT1_2, -0.012 - z);
+
+/** The same corners, closer to their middle, and so much further out. */
+function smaller(corners: Corners, share: number, out: number) {
+  const middle = [0, 1, 2].map((axis) => corners.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
+  return corners.map((corner) =>
+    corner.map((value, axis) => THREE.MathUtils.lerp(middle[axis] ?? 0, value, share) + (axis < 2 ? out : 0)),
+  ) as unknown as Corners;
+}
+
+const DOG_EAR = join(
+  0.05,
+  stick([0.23, 0.185, -0.015], [0.385, 0.14, -0.015], 0.055, 0.05),
+  // Hanging next to its face, so that it's wide from the front and from the side
+  turned(flap([0.43, 0.09, -0.015], [0.445, -0.045, -0.015], 0.072, 0.1, 0.03), [0.435, 0, -0.015], -0.75),
+);
+const DEER_EAR = join(
+  0.02,
+  stick([0.26, 0.16, -0.01], [0.4, 0.21, -0.015], 0.048, 0.07, 0.6),
+  stick([0.4, 0.21, -0.015], [0.51, 0.252, -0.015], 0.07, 0.02, 0.6),
+);
+const SHEEP_EAR = stick([0.31, 0.055, -0.01], [0.46, -0.015, 0], 0.046, 0.05, 0.6);
+/** Each a stalk with a fringe on both sides. */
+const GILLS = join(
+  0.016,
+  ...(
+    [
+      [0.3, 0.13, 0.47, 0.25],
+      [0.33, 0.03, 0.54, 0.06],
+      [0.32, -0.06, 0.5, -0.125],
+    ] as const
+  ).flatMap(([x, y, toX, toY]) => {
+    const [dx, dy] = [toX - x, toY - y];
+    const length = Math.hypot(dx, dy);
+    const [acrossX, acrossY] = [-dy / length, dx / length];
+    const tufts = [0.5, 0.86].flatMap((along, i) =>
+      [-1, 1].map((side) => {
+        const out = side * (0.04 - i * 0.01);
+        return stick(
+          [x + dx * (along - 0.1), y + dy * (along - 0.1), -0.02],
+          [x + dx * along + acrossX * out, y + dy * along + acrossY * out, -0.02],
+          0.026,
+          0.024 - i * 0.003,
+        );
+      }),
+    );
+    return [stick([x, y, -0.01], [toX, toY, -0.02], 0.036, 0.024), ...tufts];
+  }),
+);
+
 /** From an ear's inner corner to its outer one, down the side of the skull. */
 const EAR_BASE: Vector = [0.92, -0.39, 0];
 
@@ -272,6 +380,8 @@ interface EarShape {
   front: number;
   /** Below 0 where it has the color of the ears instead of the coat. */
   colored: Field;
+  /** Whether it stands off the side of the head, instead of growing out of its top. */
+  aside?: boolean;
   joints: readonly EarJoint[];
 }
 
@@ -355,7 +465,32 @@ function insideBunnyEar(from: number, to: number, width: number): Field {
   };
 }
 
-const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> = {
+interface HeadShape extends EarShape {
+  muzzle: Field;
+  muzzleMelt: number;
+  /** What there's no room for under a hat, and whether that has a color of its own. */
+  crown?: { field: Field; melt: number; horns: boolean };
+}
+
+/** Lying around the top of the head, on both sides. */
+const WOOL = join(
+  0.02,
+  ...(
+    [
+      [0, 0.255, 0.105, 0.085],
+      [0.115, 0.232, 0.1, 0.08],
+      [0.212, 0.175, 0.07, 0.074],
+      [0.272, 0.125, -0.02, 0.07],
+      [0.065, 0.275, -0.01, 0.09],
+      [0.175, 0.235, -0.04, 0.085],
+      [0, 0.255, -0.12, 0.085],
+      [0.12, 0.215, -0.14, 0.085],
+      [0.225, 0.13, -0.13, 0.078],
+    ] as const
+  ).map(([x, y, z, size]) => ball([x, y, z], [size, size, size])),
+);
+
+const HEADS: Record<Species, HeadShape> = {
   cat: {
     // From a straight line across their base up
     ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, [
@@ -436,20 +571,244 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     muzzle: ball([0, -0.105, 0.24], [0.118, 0.085, 0.09]),
     muzzleMelt: 0.04,
   },
+  redPanda: {
+    // Big, and pointing out to the sides
+    ear: wedge(RED_PANDA_EAR, 0.034, 0.1, 0),
+    melt: 0.07,
+    inside: wedge(smaller(RED_PANDA_EAR, 0.46, 0.022), 0.024, 1, 1),
+    front: 0.02,
+    colored: lightEdge,
+    joints: [
+      { at: [0.21, 0.18, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+    ],
+    // A short snout between round, fluffy cheeks
+    muzzle: join(
+      0.05,
+      ball([0, -0.1, 0.235], [0.1, 0.072, 0.085]),
+      mirrored(stick([0.25, -0.06, 0.02], [0.375, -0.12, 0.01], 0.14, 0.05)),
+    ),
+    muzzleMelt: 0.07,
+  },
+  raccoon: {
+    ear: wedge(RACCOON_EAR, 0.036, 0.09, 0),
+    melt: 0.07,
+    inside: wedge(smaller(RACCOON_EAR, 0.5, 0.014), 0.024, 1, 1),
+    front: 0.02,
+    colored: lightEdge,
+    joints: [
+      { at: [0.21, 0.18, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+    ],
+    // A pointed snout, and tufts on its cheeks
+    muzzle: join(
+      0.05,
+      stick([0, -0.09, 0.2], [0, -0.112, 0.285], 0.1, 0.058),
+      mirrored(stick([0.25, -0.06, 0.02], [0.4, -0.135, 0.01], 0.13, 0.024)),
+    ),
+    muzzleMelt: 0.09,
+  },
+  monkey: {
+    // On the sides, level with its eyes
+    ear: ball([0.405, 0.035, -0.02], [0.105, 0.112, 0.05]),
+    melt: 0.035,
+    inside: ball([0.424, 0.035, 0], [0.06, 0.072, 0.06]),
+    front: 0,
+    colored: () => 1,
+    aside: true,
+    joints: [
+      {
+        at: [0.34, 0.035, 0],
+        hinge: [0, -1, 0],
+        off: 0,
+        out: 0.3,
+        twist: 0,
+        fold: 0.4,
+        flop: 0,
+        swing: 0.3,
+        lean: 0.4,
+      },
+    ],
+    muzzle: ball([0, -0.118, 0.215], [0.17, 0.1, 0.1]),
+    muzzleMelt: 0.05,
+  },
+  dog: {
+    // Out to the side and down, clear of its cheek
+    ear: DOG_EAR,
+    melt: 0.03,
+    inside: () => 1,
+    front: 0,
+    colored: (x, y, z) => DOG_EAR(x, y, z) - 0.014,
+    aside: true,
+    joints: [
+      {
+        at: [0.27, 0.18, -0.01],
+        hinge: EAR_BASE,
+        off: 0,
+        out: 0.12,
+        twist: 0,
+        fold: 0.1,
+        flop: 0,
+        swing: 0.45,
+        lean: 0.3,
+      },
+    ],
+    muzzle: join(0.04, stick([0, -0.09, 0.2], [0, -0.1, 0.275], 0.115, 0.082)),
+    muzzleMelt: 0.05,
+  },
+  mouse: {
+    // Big and round
+    ear: flap([0.292, 0.29, -0.01], [0.292, 0.29, -0.01], 0.158, 0.158, 0.033),
+    melt: 0.04,
+    inside: ball([0.304, 0.31, 0], [0.106, 0.106, 0.106]),
+    front: 0,
+    colored: () => 1,
+    joints: [
+      {
+        at: [0.21, 0.19, 0],
+        hinge: EAR_BASE,
+        off: 0,
+        out: 0.22,
+        twist: 0,
+        fold: 0.35,
+        flop: 0,
+        swing: 0.25,
+        lean: 0.5,
+      },
+    ],
+    muzzle: stick([0, -0.09, 0.2], [0, -0.108, 0.292], 0.1, 0.046),
+    muzzleMelt: 0.09,
+  },
+  otter: {
+    // Small ones, low on the sides
+    ear: ball([0.33, 0.13, -0.02], [0.068, 0.066, 0.045]),
+    melt: 0.03,
+    inside: ball([0.342, 0.136, 0], [0.038, 0.038, 0.038]),
+    front: 0,
+    colored: () => 1,
+    aside: true,
+    joints: [
+      { at: [0.28, 0.1, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.3, flop: 0, swing: 0.3, lean: 0.4 },
+    ],
+    // Two full cheeks
+    muzzle: mirrored(ball([0.062, -0.1, 0.232], [0.098, 0.074, 0.075])),
+    muzzleMelt: 0.04,
+  },
+  deer: {
+    // Leaves that point to the side
+    ear: DEER_EAR,
+    melt: 0.04,
+    inside: join(
+      0.01,
+      stick([0.34, 0.19, 0], [0.4, 0.212, 0], 0.03, 0.036),
+      stick([0.4, 0.212, 0], [0.475, 0.24, 0], 0.036, 0.008),
+    ),
+    front: 0,
+    colored: () => 1,
+    aside: true,
+    joints: [
+      { at: [0.28, 0.16, 0], hinge: EAR_BASE, off: 0, out: 0.6, twist: 0, fold: 0.2, flop: 0, swing: 0.4, lean: 0.5 },
+    ],
+    muzzle: stick([0, -0.09, 0.2], [0, -0.112, 0.29], 0.108, 0.072),
+    muzzleMelt: 0.07,
+    crown: {
+      field: join(
+        0.02,
+        stick([0.1, 0.2, -0.01], [0.135, 0.345, -0.02], 0.028, 0.025),
+        stick([0.135, 0.345, -0.02], [0.125, 0.455, -0.03], 0.025, 0.019),
+        stick([0.135, 0.345, -0.02], [0.205, 0.415, -0.01], 0.024, 0.018),
+      ),
+      melt: 0.015,
+      horns: true,
+    },
+  },
+  sheep: {
+    // Out to the side, hanging a little
+    ear: SHEEP_EAR,
+    melt: 0.03,
+    inside: join(0.01, stick([0.37, 0.03, 0], [0.44, -0.005, 0], 0.024, 0.026)),
+    front: 0,
+    colored: (x, y, z) => SHEEP_EAR(x, y, z) - 0.014,
+    aside: true,
+    joints: [
+      { at: [0.32, 0.05, 0], hinge: EAR_BASE, off: 0, out: 0.4, twist: 0, fold: 0.2, flop: 0, swing: 0.45, lean: 0.4 },
+    ],
+    muzzle: ball([0, -0.1, 0.23], [0.1, 0.072, 0.075]),
+    muzzleMelt: 0.05,
+    crown: { field: WOOL, melt: 0.012, horns: false },
+  },
+  axolotl: {
+    // Not ears, but three feathery gills
+    ear: GILLS,
+    melt: 0.03,
+    inside: () => 1,
+    front: 0,
+    colored: (x, y, z) => GILLS(x, y, z) - 0.012,
+    aside: true,
+    joints: [
+      {
+        at: [0.33, 0.03, 0],
+        hinge: [0, -1, 0],
+        off: 0,
+        out: 0.25,
+        twist: 0,
+        fold: 0.35,
+        flop: 0,
+        swing: 0.35,
+        lean: 0.5,
+      },
+    ],
+    muzzle: ball([0, -0.105, 0.2], [0.17, 0.085, 0.095]),
+    muzzleMelt: 0.06,
+  },
 };
 
 export const earsOf = (species: Species) => HEADS[species].joints;
 
-/** How much further up the ears go than a cat's, in metres. */
-export const TALLER: Record<Species, number> = { cat: 0, fox: 0.07, bunny: 0.24, bear: 0 };
+/** Whether they're on the sides, where no hat covers them. */
+export const earsAside = (species: Species) => HEADS[species].aside ?? false;
 
-function makeHead(species: Species) {
-  const { ear, melt, inside, front, colored, muzzle, muzzleMelt } = HEADS[species];
-  const field = join(muzzleMelt, join(melt, SKULL, mirrored(ear)), muzzle);
-  const geometry = sculpt(field, [-0.5, -0.32, -0.36], [0.5, 0.7, 0.42], 0.0145);
+/** How much further up the ears go than a cat's, in metres. */
+export const TALLER: Record<Species, number> = {
+  cat: 0,
+  fox: 0.07,
+  bunny: 0.24,
+  bear: 0,
+  redPanda: 0,
+  raccoon: 0,
+  monkey: 0,
+  dog: 0,
+  mouse: 0.05,
+  otter: 0,
+  deer: 0.06,
+  sheep: 0,
+  axolotl: 0,
+};
+
+/** Whether there's no room for anything on top of a head. Flowers leave it free. */
+export const isCovered = (hat: Hat) => hat !== 'none' && hat !== 'flowers';
+/** Whether a head looks different then. */
+const hasCrown = (species: Species) => HEADS[species].crown !== undefined;
+const headKey = (species: Species, bare: boolean) =>
+  `${species} head${bare && hasCrown(species) ? ' under a hat' : ''}`;
+const bodyKey = (species: Species) => `${species} body`;
+
+function makeHead(species: Species, bare: boolean) {
+  const { ear, melt, inside, front, colored, muzzle, muzzleMelt, crown, aside } = HEADS[species];
+  const face = join(muzzleMelt, join(melt, SKULL, mirrored(ear)), muzzle);
+  const field = crown && !bare ? join(crown.melt, face, mirrored(crown.field)) : face;
+  const geometry = sculpt(field, [-0.58, -0.32, -0.36], [0.58, 0.7, 0.42], 0.0145);
   const soft = mirrored(inside);
-  measure(geometry, 'zones', (x, y, z) => Math.max(soft(x, y, 0), front - z), colored);
-  bendEars(geometry, HEADS[species].joints);
+  const paint = mirrored(colored);
+  // Where an ear on the side is off the head, or its colors would go on next to it
+  const offHead: Field = (x, y, z) => (aside ? 0.026 - SKULL(x, y, z) : -1);
+  const horns = mirrored(crown?.horns && !bare ? crown.field : () => 1);
+  measure(
+    geometry,
+    'zones',
+    (x, y, z) => Math.max(soft(x, y, 0), front - z, offHead(x, y, z)),
+    (x, y, z) => Math.max(paint(x, y, z), offHead(x, y, z)),
+    (x, y, z) => horns(x, y, z) - 0.008,
+  );
+  bendEars(geometry, HEADS[species]);
   return markFolds(geometry, field);
 }
 
@@ -457,7 +816,7 @@ function makeHead(species: Species) {
 const EAR_BEND = 0.05;
 
 /** Which of the head's joints moves each spot: 0 for the skull, then those of the left ear, and those of the right one. */
-function bendEars(geometry: THREE.BufferGeometry, ear: readonly EarJoint[]) {
+function bendEars(geometry: THREE.BufferGeometry, { ear: field, joints: ear, aside }: EarShape) {
   const position = geometry.getAttribute('position');
   const joints = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
@@ -471,7 +830,11 @@ function bendEars(geometry: THREE.BufferGeometry, ear: readonly EarJoint[]) {
     const first = x > 0 ? 1 : 1 + ear.length;
     // How much of a spot is past the skull, and past each joint after that
     const past = [
-      smoothstep(off, 0.005, 0.07) * smoothstep(y, root.at[1] - 0.04, root.at[1] + 0.05),
+      aside
+        ? // One that comes close to the head again further down is told by its own shape
+          (1 - smoothstep(field(Math.abs(x), y, z), 0.004, 0.02)) *
+          smoothstep(Math.hypot(Math.abs(x) - root.at[0], y - root.at[1]), 0.02, 0.09)
+        : smoothstep(off, 0.005, 0.07) * smoothstep(y, root.at[1] - 0.04, root.at[1] + 0.05),
       ...ear.slice(1).map((joint) => smoothstep(off, joint.off - EAR_BEND, joint.off + EAR_BEND)),
     ];
     const pulls = [{ joint: 0, pull: 1 - (past[0] ?? 0) }];
@@ -601,12 +964,13 @@ class CatShapes {
     return geometry;
   }
 
-  head(species: Species) {
-    return this.get(`${species} head`, () => makeHead(species));
+  /** `bare` for what fits under a hat. */
+  head(species: Species, bare = false) {
+    return this.get(headKey(species, bare), () => makeHead(species, bare));
   }
 
   body(species: Species) {
-    return this.get(`${species} body`, () => makeBody(species));
+    return this.get(bodyKey(species), () => makeBody(species));
   }
 
   get leftArm() {

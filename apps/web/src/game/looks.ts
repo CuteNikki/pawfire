@@ -69,7 +69,21 @@ export const CLOTH_PAINTS: Record<Cloth, Paint> = {
 
 export const LIGHT_NAMES: Record<Light, string> = { lantern: 'Lantern', torch: 'Torch' };
 
-export const SPECIES_NAMES: Record<Species, string> = { cat: 'Cat', fox: 'Fox', bunny: 'Bunny', bear: 'Bear' };
+export const SPECIES_NAMES: Record<Species, string> = {
+  cat: 'Cat',
+  dog: 'Dog',
+  fox: 'Fox',
+  bunny: 'Bunny',
+  bear: 'Bear',
+  redPanda: 'Red panda',
+  raccoon: 'Raccoon',
+  monkey: 'Monkey',
+  mouse: 'Mouse',
+  otter: 'Otter',
+  deer: 'Deer',
+  sheep: 'Sheep',
+  axolotl: 'Axolotl',
+};
 
 export const PATTERN_NAMES: Record<Pattern, string> = {
   plain: 'Plain',

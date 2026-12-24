@@ -19,7 +19,8 @@ export function ball([cx, cy, cz]: Vector, [rx, ry, rz]: Vector): Field {
 /** A stick with round ends, `from` and `to` thick. `flat` below 1 squeezes it from front to back. */
 export function stick(a: Vector, b: Vector, from: number, to: number, flat = 1): Field {
   const [bx, by, bz] = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / flat];
-  const length = bx * bx + by * by + bz * bz;
+  // Never 0, for one that ends where it starts
+  const length = bx * bx + by * by + bz * bz || 1;
   return (x, y, z) => {
     const [px, py, pz] = [x - a[0], y - a[1], (z - a[2]) / flat];
     const t = Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / length));
@@ -77,6 +78,29 @@ export function join(melt: number, ...fields: Field[]): Field {
 export function cut(melt: number, field: Field, away: Field): Field {
   const outside = join(melt, (x, y, z) => -field(x, y, z), away);
   return (x, y, z) => -outside(x, y, z);
+}
+
+/** Standing up and facing ahead: a flat piece with round edges, `from` and `to` wide around the ends of a line. */
+export function flap(a: Vector, b: Vector, from: number, to: number, round: number): Field {
+  const middle = stick([a[0], a[1], 0], [b[0], b[1], 0], from - round, to - round);
+  return (x, y, z) => Math.hypot(Math.max(0, middle(x, y, 0)), z - a[2]) - round;
+}
+
+/** The same shape, turned around an upright line through `middle`, by so many radians from its front to its left. */
+export function turned(field: Field, [cx, , cz]: Vector, angle: number): Field {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return (x, y, z) => field(cx + (x - cx) * cos - (z - cz) * sin, y, cz + (x - cx) * sin + (z - cz) * cos);
+}
+
+/** The same outline as a shape has from its side, but only half as thick as given, and thinner towards its edge. */
+export function flat(field: Field, thick: number): Field {
+  const edge = thick * 1.7;
+  return (x, y, z) => {
+    const [out, side] = [Math.max(0, field(0, y, z) + edge), x * (edge / thick)];
+    const far = Math.hypot(out, side);
+    // Divided by how fast that grows, which makes it a distance
+    return far === 0 ? -thick : ((far - edge) * far) / Math.hypot(out, side * (edge / thick));
+  };
 }
 
 /** The same shape on both sides. */

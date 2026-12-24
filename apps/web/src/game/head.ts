@@ -111,7 +111,7 @@ export class Head {
     this.root.add(this.still);
   }
 
-  become(species: Species) {
+  become(species: Species, bare: boolean) {
     this.joints = earsOf(species);
     this.skeleton?.dispose();
     this.root.clear();
@@ -137,7 +137,7 @@ export class Head {
     const skeleton = new THREE.Skeleton(bones, inverses);
     this.skeleton = skeleton;
     for (const material of [this.material, outline]) {
-      const skin = new THREE.SkinnedMesh(catShapes.head(species), material);
+      const skin = new THREE.SkinnedMesh(catShapes.head(species, bare), material);
       skin.bind(skeleton, new THREE.Matrix4());
       skin.castShadow = skin.receiveShadow = material !== outline;
       skin.boundingSphere = BOUNDS;

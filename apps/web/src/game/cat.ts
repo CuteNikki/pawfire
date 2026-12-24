@@ -37,7 +37,7 @@ import {
   type Action,
   type Joints,
 } from './cat-poses';
-import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
+import { ARM_LENGTH, BELL, catShapes, isCovered, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { Fabric } from './fabric';
@@ -312,11 +312,13 @@ export class Cat {
     this.apply();
   }
 
-  private become(species: Species) {
+  private become({ species, hat }: Look) {
+    const covered = isCovered(hat);
+    if (species !== this.species || covered !== this.head.underHat) this.head.become(species, covered);
+    this.head.underHat = covered;
     if (species === this.species) return;
     this.species = species;
     for (const skin of this.skins) skin.geometry = catShapes.body(species);
-    this.head.become(species);
     const { line, end } = tailOf(species);
     this.tail.short = !line;
     const bone = this.tail.bones[end.bone];
@@ -324,7 +326,7 @@ export class Cat {
   }
 
   setLook(look: Look) {
-    this.become(look.species);
+    this.become(look);
     this.paint.setLook(look);
     this.floatie.setColor(CLOTH_PAINTS[look.floatie].color);
     this.neckwear.clear();
@@ -344,8 +346,6 @@ export class Cat {
     hatFabric.set(look.hatColor, look.hatPattern, look.hatMark);
     clothesFabric.set(look.clothesColor, look.clothesPattern, look.clothesMark);
     this.crown = headWith(look.hat);
-    // Flowers leave them free
-    this.head.underHat = look.hat !== 'none' && look.hat !== 'flowers';
     hat.clear();
     if (look.hat !== 'none' && hatFabric.materials.hat) {
       hat.add(outlined(hatShape(look.hat), hatFabric.materials.hat, outline));

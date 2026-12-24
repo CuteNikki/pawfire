@@ -1,6 +1,20 @@
 /** Everything a player can pick for their character. The client decides what each looks like. */
 
-export const SPECIES = ['cat', 'fox', 'bunny', 'bear'] as const;
+export const SPECIES = [
+  'cat',
+  'dog',
+  'fox',
+  'bunny',
+  'bear',
+  'redPanda',
+  'raccoon',
+  'monkey',
+  'mouse',
+  'otter',
+  'deer',
+  'sheep',
+  'axolotl',
+] as const;
 export type Species = (typeof SPECIES)[number];
 
 export const COATS = [
@@ -166,6 +180,15 @@ export const SPECIES_COATS: Record<Species, Partial<Look>> = {
   fox: { coat: 'ginger', pattern: 'mittens', mark: 'midnight', nose: 'ink', beans: 'mauve' },
   bunny: { coat: 'cream', pattern: 'plain', mark: 'cinnamon', nose: 'pink', beans: 'pink' },
   bear: { coat: 'cocoa', pattern: 'plain', mark: 'midnight', nose: 'ink', beans: 'mauve' },
+  redPanda: { coat: 'cinnamon', pattern: 'mittens', mark: 'midnight', nose: 'ink', beans: 'mauve' },
+  raccoon: { coat: 'smoke', pattern: 'mittens', mark: 'midnight', nose: 'ink', beans: 'mauve' },
+  monkey: { coat: 'cocoa', pattern: 'plain', mark: 'cream', nose: 'cocoa', beans: 'pink' },
+  dog: { coat: 'honey', pattern: 'plain', mark: 'cinnamon', nose: 'ink', beans: 'mauve' },
+  mouse: { coat: 'smoke', pattern: 'plain', mark: 'slate', nose: 'pink', beans: 'pink' },
+  otter: { coat: 'cocoa', pattern: 'plain', mark: 'midnight', nose: 'ink', beans: 'mauve' },
+  deer: { coat: 'cinnamon', pattern: 'plain', mark: 'cocoa', nose: 'ink', beans: 'pink' },
+  sheep: { coat: 'snow', pattern: 'plain', mark: 'midnight', nose: 'pink', beans: 'pink' },
+  axolotl: { coat: 'rose', pattern: 'plain', mark: 'cinnamon', nose: 'pink', beans: 'coral' },
 };
 
 /** What each hat looks best in, until the player picks something else. */

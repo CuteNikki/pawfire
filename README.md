@@ -1,6 +1,6 @@
 # Campfire
 
-A cozy multiplayer island for the browser. Make your own cat, fox, bunny or bear, walk around, chat, fish and sit by the fire, by day and by night, with up to 12 friends.
+A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, fish and sit by the fire, by day and by night, with up to 12 friends.
 
 It's still early: cooking, proximity voice chat, camps with
 lobby codes and a bigger map are planned.
