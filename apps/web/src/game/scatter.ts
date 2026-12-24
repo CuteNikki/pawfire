@@ -261,8 +261,16 @@ export const sameFromBehind = <Material extends THREE.Material>(material: Materi
     );
   });
 
-/** For thin leaves, lit like the ground they stand on, so they blend into it. */
-export function leaves(air: Air, strength: number, parameters: THREE.MeshLambertMaterialParameters = {}) {
+/**
+ * For thin leaves, lit like the ground they stand on, so they blend into it. They give way by up to `reach` metres at
+ * `height`, and taller plants are stiffer.
+ */
+export function leaves(
+  air: Air,
+  strength: number,
+  [reach, height]: readonly [number, number],
+  parameters: THREE.MeshLambertMaterialParameters = {},
+) {
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...parameters });
-  return sameFromBehind(giveWay(sway(material, air, strength), air, 0.3, 0.35));
+  return sameFromBehind(giveWay(sway(material, air, strength), air, reach, height));
 }

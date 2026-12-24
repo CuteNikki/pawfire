@@ -116,7 +116,7 @@ function makeGrass(room: Room, air: Air) {
       .rotateY(i * 1.26)
       .translate(Math.cos(i * 2.1) * 0.07, 0, Math.sin(i * 2.1) * 0.07);
   });
-  return scatter(mergeGeometries(blades), leaves(air, 0.9), 26000, (matrix, color) => {
+  return scatter(mergeGeometries(blades), leaves(air, 0.9, [0.24, 0.35]), 26000, (matrix, color) => {
     const spot = randomSpot(random);
     if (spot.y < 1.05 || Math.hypot(spot.x, spot.z) < 7.5 || isOnPath(spot.x, spot.z, 0.2)) return false;
     // Not in the beds
@@ -270,15 +270,20 @@ function makeFerns(room: Room, air: Air) {
     [0.9, 2],
     (spot) => spot.y > 1.1 && woods(spot.x, spot.z) > 0.6 && isFree(spot, 0.3),
   );
-  return scatter(mergeGeometries(fronds), leaves(air, 0.12, { vertexColors: true }), 280, (matrix, color) => {
-    const { bed: _, ...spot } = spotIn(random, beds);
-    if (spot.y < 1 || !isFree(spot, 0.2)) return false;
-    const scale = between(random, 0.7, 1.35);
-    if (!room.take(spot, 0.27 * scale)) return false;
-    place(matrix, spot, random() * Math.PI * 2, scale);
-    color.set('#5d9f58').lerp(new THREE.Color('#86b957'), random());
-    return true;
-  });
+  return scatter(
+    mergeGeometries(fronds),
+    leaves(air, 0.12, [0.24, 0.45], { vertexColors: true }),
+    280,
+    (matrix, color) => {
+      const { bed: _, ...spot } = spotIn(random, beds);
+      if (spot.y < 1 || !isFree(spot, 0.2)) return false;
+      const scale = between(random, 0.7, 1.35);
+      if (!room.take(spot, 0.27 * scale)) return false;
+      place(matrix, spot, random() * Math.PI * 2, scale);
+      color.set('#5d9f58').lerp(new THREE.Color('#86b957'), random());
+      return true;
+    },
+  );
 }
 
 function makeMushrooms(room: Room, red: boolean) {
@@ -352,14 +357,19 @@ function makeReeds(room: Room, air: Air) {
   const isAwayFromDock = ({ x, z }: Spot) => z < 0 || Math.abs(x) > DOCK.maxX + 2;
   const fits = (spot: Spot) => spot.y > 0.1 && spot.y < 0.4 && isAwayFromDock(spot);
   const beds = makeBeds(random, 11, [1, 2.2], fits);
-  return scatter(mergeGeometries(parts), leaves(air, 0.09, { vertexColors: true }), 150, (matrix, color) => {
-    const { bed: _, ...spot } = spotIn(random, beds);
-    if (spot.y < 0.02 || spot.y > 0.5 || !isAwayFromDock(spot)) return false;
-    if (!room.take(spot, 0.15)) return false;
-    place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.3));
-    color.set('#fff').multiplyScalar(between(random, 0.92, 1.08));
-    return true;
-  });
+  return scatter(
+    mergeGeometries(parts),
+    leaves(air, 0.09, [0.36, 0.95], { vertexColors: true }),
+    150,
+    (matrix, color) => {
+      const { bed: _, ...spot } = spotIn(random, beds);
+      if (spot.y < 0.02 || spot.y > 0.5 || !isAwayFromDock(spot)) return false;
+      if (!room.take(spot, 0.15)) return false;
+      place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.3));
+      color.set('#fff').multiplyScalar(between(random, 0.92, 1.08));
+      return true;
+    },
+  );
 }
 
 /** How far the bare ground around the campfire reaches. */
