@@ -3,175 +3,505 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Pawfire</title>
-    <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
-    <meta name="theme-color" content="#fff6ea" />
+    <title>Pawfire: a cozy campfire game in your browser</title>
+    <meta
+      name="description"
+      content="Pawfire is a cozy little island in your browser. Go fishing, dance with your friends, or just sit by the fire together."
+    />
+    <meta name="theme-color" content="#fffaf3" />
     <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main>
-      <section class="hero" data-season="summer" aria-label="Welcome">
-        <div class="scenes" aria-hidden="true">
-          <img src="pictures/camp-spring.webp" data-scene="spring" alt="" />
-          <img src="pictures/camp-summer.webp" data-scene="summer" alt="" fetchpriority="high" />
-          <img src="pictures/camp-fall.webp" data-scene="fall" alt="" />
-          <img src="pictures/camp-winter.webp" data-scene="winter" alt="" />
-        </div>
-        <nav aria-label="On this page">
+    <a class="skip" href="#content">Skip to the content</a>
+    <header>
+      <div class="shell">
+        <a class="home" href="#top"><img src="../logo.svg" alt="Pawfire" width="795" height="250" /></a>
+        <nav aria-label="Main">
           <a href="#animals">Animals</a>
           <a href="#together">What to do</a>
-          <a href="#anywhere">Where it runs</a>
+          <a href="#seasons">Seasons</a>
+          <a href="#questions">Questions</a>
         </nav>
-        <div class="card">
-          <h1><img src="../logo.svg" alt="Pawfire" width="795" height="250" /></h1>
-          <p>A cozy little island for you and your friends, right in your browser.</p>
-          <a class="play" href="http://localhost:5173">
-            <span class="paws" aria-hidden="true"
-              ><img src="../paw.svg" alt="" /><img src="../lit/paw.svg" alt=""
-            /></span>
-            Play
-          </a>
-          <small>Nothing to install, no account needed.</small>
+        <a class="button small" href="http://localhost:5173">Play now</a>
+      </div>
+    </header>
+
+    <main id="content">
+      <section class="hero" id="top">
+        <div class="scene" aria-hidden="true">
+          <picture>
+            <source media="(max-aspect-ratio: 4 / 5)" srcset="pictures/hero-tall.webp" />
+            <img src="pictures/hero.webp" alt="" fetchpriority="high" />
+          </picture>
+          <video
+            muted
+            loop
+            playsinline
+            preload="none"
+            data-wide="pictures/hero.mp4"
+            data-tall="pictures/hero-tall.mp4"
+          ></video>
         </div>
-        <fieldset class="seasons">
-          <legend>Season</legend>
-          <label><input type="radio" name="season" value="spring" /><span>Spring</span></label>
-          <label><input type="radio" name="season" value="summer" checked /><span>Summer</span></label>
-          <label><input type="radio" name="season" value="fall" /><span>Fall</span></label>
-          <label><input type="radio" name="season" value="winter" /><span>Winter</span></label>
-        </fieldset>
+        <div class="shell">
+          <h1>Come sit by the fire.</h1>
+          <p class="lead">
+            Pawfire is a cozy little island in your browser. Go fishing, dance with your friends, or just watch the
+            flames together.
+          </p>
+          <div class="buttons">
+            <a class="button" href="http://localhost:5173">Play now</a>
+            <a class="button second" href="#animals">Look around</a>
+          </div>
+        </div>
+        <svg class="hills" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 62C210 14 420 20 690 62s520 44 750-14v72H0Z" opacity="0.45" />
+          <path d="M0 92c260-44 500-34 760-4s470 22 680-18v50H0Z" />
+        </svg>
       </section>
 
-      <section class="animals" id="animals">
-        <div class="inside">
+      <section class="shell part" id="animals">
+        <div class="title arrives">
+          <h2>Thirteen animals.<br />Dressed your way.</h2>
+          <p>Pick who you want to be, then change everything from the ears to the socks.</p>
+        </div>
+        <div class="card dresser arrives" style="--i: 1">
           <div class="stage">
-            <img id="friend" src="pictures/animals/redPanda-3.webp" alt="" width="720" height="840" />
+            <svg viewBox="0 0 600 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+              <path fill="#cfe3b4" d="M0 372c120-58 230-46 340-8s190 22 260-18v174H0Z" />
+              <path fill="#b4d28f" d="M0 428c150-40 300-34 420-10s130 10 180-2v104H0Z" />
+              <ellipse fill="#94b86e" cx="300" cy="469" rx="118" ry="17" />
+            </svg>
+            <div id="friend">
+              <img src="pictures/animals/redPanda-3.webp" alt="Red panda" width="720" height="840" />
+            </div>
           </div>
-          <div class="wardrobe">
-            <h2>Who will you be?</h2>
-            <p>Thirteen animals, and you choose everything from the ears to the socks.</p>
-            <fieldset class="faces" id="faces">
-              <legend>Animal</legend>
+          <div class="choices">
+            <fieldset>
+              <legend>Animal <output id="animal-name">Red panda</output></legend>
+              <div class="faces" id="faces"></div>
             </fieldset>
-            <fieldset class="outfits" id="outfits">
+            <fieldset>
               <legend>Outfit</legend>
+              <div class="outfits" id="outfits"></div>
             </fieldset>
+            <a class="more" href="http://localhost:5173"
+              >Make your own in the game
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14"></path>
+                <path d="m12 5 7 7-7 7"></path></svg
+            ></a>
           </div>
         </div>
       </section>
 
-      <section class="together" id="together">
-        <div class="inside">
-          <h2>Lots to do, or nothing at all</h2>
-          <div class="pictures">
-            <figure class="wide">
-              <video
-                src="pictures/dancing.mp4"
-                poster="pictures/dancing.webp"
-                autoplay
-                muted
-                loop
-                playsinline
-                aria-label="A fox, a sheep, a monkey, a panda and a deer dance next to each other"
-              ></video>
-              <figcaption><b>Dance together.</b> Join whoever is next to you and you move in step.</figcaption>
-            </figure>
-            <figure class="narrow">
-              <img
-                src="pictures/christmas.webp"
-                alt="Three friends in winter clothes in front of a Christmas tree with lights"
-                loading="lazy"
-              />
-              <figcaption><b>Live with the seasons.</b> In December the lights go up.</figcaption>
-            </figure>
-            <figure class="half">
-              <img
-                src="pictures/fishing.webp"
-                alt="An axolotl, a cat and a mouse on a dock at sunset, two of them fishing"
-                loading="lazy"
-              />
-              <figcaption><b>Fish off the dock.</b> You never know what's on the line.</figcaption>
-            </figure>
-            <figure class="half">
-              <img src="pictures/hug.webp" alt="A bunny and a bear hug, with little hearts above them" loading="lazy" />
-              <figcaption><b>Hug a friend.</b> They open their arms, you do the rest.</figcaption>
-            </figure>
-          </div>
+      <section class="shell part" id="together">
+        <div class="title arrives">
+          <h2>Do something together.<br />Or nothing at all.</h2>
         </div>
-      </section>
-
-      <section class="anywhere" id="anywhere">
-        <div class="inside">
-          <div>
-            <h2>Open a tab, and you're there</h2>
-            <ul>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="12" rx="2" />
-                  <path d="M8 20h8M12 16v4" />
-                </svg>
-                On your computer
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M7 7h10a5 5 0 0 1 5 5.5c0 3-1 5.5-3 5.5-1.7 0-2.3-3-4-3H9c-1.7 0-2.3 3-4 3-2 0-3-2.5-3-5.5A5 5 0 0 1 7 7ZM7 10v3M5.5 11.5h3M15.5 10.5v.01M17.5 12.5v.01"
-                  />
-                </svg>
-                With a controller
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
-                  <path d="M11 18.5h2" />
-                </svg>
-                On your phone
-              </li>
-              <li>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="9" cy="8" r="3.5" />
-                  <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 5.8" />
-                </svg>
-                Up to 12 of you around one fire
-              </li>
-            </ul>
-          </div>
-          <div class="phone">
+        <div class="cards">
+          <article class="card wide arrives" style="--i: 1">
+            <h3>Dance in step</h3>
+            <p>Join whoever is dancing next to you, and you all move together.</p>
+            <video
+              muted
+              loop
+              playsinline
+              preload="none"
+              poster="pictures/dancing.webp"
+              data-wide="pictures/dancing.mp4"
+              aria-label="A fox, a sheep, a monkey, a panda and a deer dancing side by side"
+            ></video>
+          </article>
+          <article class="card arrives" style="--i: 2">
+            <h3>Hug your friends</h3>
+            <p>Or give them a pat on the head. They'll like it.</p>
+            <img src="pictures/hug.webp" alt="A bunny and a bear hugging by the campfire" loading="lazy" />
+          </article>
+          <article class="card arrives" style="--i: 1">
+            <h3>Stay for the holidays</h3>
+            <p>In December, the camp gets a tree, lights and a snowman.</p>
             <img
-              src="pictures/phone.webp"
-              alt="The game on a phone, with a stick to walk on the left and a button to jump on the right"
-              width="1480"
-              height="720"
+              src="pictures/christmas.webp"
+              alt="Three friends in winter clothes in front of the Christmas tree"
               loading="lazy"
             />
+          </article>
+          <article class="card wide arrives" style="--i: 2">
+            <h3>Go fishing</h3>
+            <p>Cast your line off the dock and carry your catch around with you.</p>
+            <img
+              src="pictures/fishing.webp"
+              alt="An axolotl, a cat and a mouse on the dock at sunset, two of them fishing"
+              loading="lazy"
+            />
+          </article>
+        </div>
+        <ul class="extras arrives" style="--i: 1">
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M2 12q2.5 2 5 0t5 0 5 0 5 0"></path>
+              <path d="M2 19q2.5 2 5 0t5 0 5 0 5 0"></path>
+              <path d="M2 5q2.5 2 5 0t5 0 5 0 5 0"></path></svg
+            ><b>Swimming</b><span>With a floatie, you get out a bit further</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"
+              ></path></svg
+            ><b>Lanterns and torches</b><span>They light up whoever is around you</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
+              <path d="M16 14v6"></path>
+              <path d="M8 14v6"></path>
+              <path d="M12 16v6"></path></svg
+            ><b>Weather</b><span>Rain, snow, fog and sometimes northern lights</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M18 5h4"></path>
+              <path d="M20 3v4"></path>
+              <path
+                d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+              ></path></svg
+            ><b>Day and night</b><span>Sunsets, stars and fireflies</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M3.5 21 14 3"></path>
+              <path d="M20.5 21 10 3"></path>
+              <path d="M15.5 21 12 15l-3.5 6"></path>
+              <path d="M2 21h20"></path></svg
+            ><b>Tents</b><span>Walk in and lie down for a while</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M16 7h.01"></path>
+              <path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"></path>
+              <path d="m20 7 2 .5-2 .5"></path>
+              <path d="M10 18v3"></path>
+              <path d="M14 17.75V21"></path>
+              <path d="M7 18a6 6 0 0 0 3.84-10.61"></path></svg
+            ><b>Wildlife</b><span>Sit still, and a butterfly may land on you</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path d="M15 10V9"></path>
+              <path d="M16.472 15a6 6 0 0 1-8.943 0"></path>
+              <path d="M9 10V9"></path>
+              <circle cx="12" cy="12" r="10"></circle></svg
+            ><b>Emotes</b><span>Wave, cheer, sit down or roll over</span>
+          </li>
+          <li>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="icon"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
+              ></path></svg
+            ><b>Chat</b><span>Talk to everyone, or whisper to one friend</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="shell part" id="seasons">
+        <div class="title row arrives">
+          <div>
+            <h2>The same camp,<br />all year round.</h2>
+            <p>The island follows the calendar, so there's something new to come back to.</p>
           </div>
+          <fieldset class="tabs">
+            <legend>Season</legend>
+            <label><input type="radio" name="season" value="spring" checked /><span>Spring</span></label>
+            <label><input type="radio" name="season" value="summer" /><span>Summer</span></label>
+            <label><input type="radio" name="season" value="fall" /><span>Fall</span></label>
+            <label><input type="radio" name="season" value="winter" /><span>Winter</span></label>
+          </fieldset>
+        </div>
+        <div class="year arrives" style="--i: 1">
+          <img src="pictures/camp-winter.webp" data-season="winter" alt="" loading="lazy" />
+          <img src="pictures/camp-fall.webp" data-season="fall" alt="" loading="lazy" />
+          <img src="pictures/camp-summer.webp" data-season="summer" alt="" loading="lazy" />
+          <img
+            src="pictures/camp-spring.webp"
+            data-season="spring"
+            alt="Six friends around the campfire"
+            loading="lazy"
+          />
         </div>
       </section>
+
+      <section class="shell part devices">
+        <div>
+          <div class="title arrives">
+            <h2>Open a tab,<br />and you're there.</h2>
+          </div>
+          <ul class="arrives" style="--i: 1">
+            <li>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+                <line x1="8" x2="16" y1="21" y2="21"></line>
+                <line x1="12" x2="12" y1="17" y2="21"></line></svg
+              ><b>Computer</b><span>Any up-to-date browser will do</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect>
+                <path d="M12 18h.01"></path></svg
+              ><b>Phone</b><span>Walk with your left thumb, look with your right</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <line x1="6" x2="10" y1="11" y2="11"></line>
+                <line x1="8" x2="8" y1="9" y2="13"></line>
+                <line x1="15" x2="15.01" y1="12" y2="12"></line>
+                <line x1="18" x2="18.01" y1="10" y2="10"></line>
+                <path
+                  d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5"
+                ></path></svg
+              ><b>Controller</b><span>Plug it in and lean back</span>
+            </li>
+          </ul>
+        </div>
+        <div class="phone arrives" style="--i: 2">
+          <img
+            src="pictures/phone.webp"
+            alt="Pawfire on a phone, with a stick for walking and a button for jumping"
+            width="1480"
+            height="720"
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      <div class="dusk">
+        <section class="shell part questions" id="questions">
+          <div class="title arrives">
+            <h2>Good to know</h2>
+          </div>
+          <div class="answers arrives" style="--i: 1">
+            <details name="questions">
+              <summary>
+                Do I need an account?
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="M12 5v14"></path>
+                </svg>
+              </summary>
+              <p>No. Pick a name and an animal, and you're in. Your characters are remembered in your browser.</p>
+            </details>
+            <details name="questions">
+              <summary>
+                How many friends can I bring?
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="M12 5v14"></path>
+                </svg>
+              </summary>
+              <p>There's room for 12 at the campfire, you included.</p>
+            </details>
+            <details name="questions">
+              <summary>
+                Can we talk to each other?
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="M12 5v14"></path>
+                </svg>
+              </summary>
+              <p>In the chat, yes. Voice is on the way, and you'll hear whoever is standing near you.</p>
+            </details>
+            <details name="questions">
+              <summary>
+                What's coming next?
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="icon"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14"></path>
+                  <path d="M12 5v14"></path>
+                </svg>
+              </summary>
+              <p>Voice, cooking over the fire, and camps of your own to invite your friends to.</p>
+            </details>
+          </div>
+        </section>
+      </div>
 
       <section class="ending">
         <img
           src="pictures/dock.webp"
-          alt="A cat with a lantern and a fox sit at the end of the dock at night and look at the stars"
+          alt="A cat with a lantern and a fox sitting at the end of the dock, looking at the stars"
           loading="lazy"
         />
-        <div>
-          <h2>Bring a friend</h2>
-          <a class="play" href="http://localhost:5173">
-            <span class="paws" aria-hidden="true"
-              ><img src="../paw.svg" alt="" /><img src="../lit/paw.svg" alt=""
-            /></span>
-            Play
-          </a>
+        <div class="shell arrives">
+          <h2>There's a spot left for you.</h2>
+          <a class="button" href="http://localhost:5173">Play now</a>
         </div>
       </section>
     </main>
+
     <footer>
-      <img src="../logo-plain-on-dark.svg" alt="Pawfire" width="723" height="250" />
-      <nav aria-label="Legal">
-        <a href="#">Privacy</a>
-        <a href="#">Legal notice</a>
-      </nav>
+      <div class="shell">
+        <div>
+          <img src="../logo-plain-on-dark.svg" alt="Pawfire" width="723" height="250" />
+          <p>A cozy little island for you and your friends.</p>
+        </div>
+        <nav aria-label="Pawfire">
+          <b>Pawfire</b>
+          <a href="http://localhost:5173">Play now</a>
+          <a href="#animals">Animals</a>
+          <a href="#together">What to do</a>
+          <a href="#seasons">Seasons</a>
+          <a href="#questions">Questions</a>
+        </nav>
+        <nav aria-label="Legal">
+          <b>Legal</b>
+          <a href="#">Privacy</a>
+          <a href="#">Legal notice</a>
+        </nav>
+      </div>
     </footer>
     <script src="page.js"></script>
   </body>
