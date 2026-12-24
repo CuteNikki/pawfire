@@ -3,6 +3,7 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
   floorHeight,
+  isLasting,
   isLying,
   lieDown,
   SEND_RATE,
@@ -137,20 +138,32 @@ export class Game {
     return { x: round(x), y: round(y), z: round(z), yaw: round(this.yaw), speed: round(this.speed), grounded };
   }
 
-  /** Whether the player's cat lies down, and would roll over if it was asked to do so again. */
-  get lying() {
-    return isLying(this.me.cat.currentEmote);
+  /** What the player's cat is doing. */
+  get currentEmote() {
+    return this.me.cat.currentEmote;
   }
 
+  /** Asking for the same thing again ends it, except that whoever lies down rolls over. */
   emote(picked: PickedEmote) {
     if (!this.playing) return;
-    const emote = picked === 'lie' ? lieDown(this.me.cat.currentEmote) : picked;
+    const { currentEmote } = this;
+    if (picked === currentEmote && picked !== 'lie' && isLasting(picked)) {
+      this.stopEmote();
+      return;
+    }
+    const emote = picked === 'lie' ? lieDown(currentEmote) : picked;
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
     if (this.keyboard.direction().lengthSq() === 0) this.speed = 0;
     this.sendPose(performance.now());
     this.me.cat.play(emote);
     this.send({ type: 'emote', emote });
+  }
+
+  /** Gets up, or stops dancing. */
+  stopEmote() {
+    this.me.cat.stopLooping();
+    this.send({ type: 'emote', emote: null });
   }
 
   handle(event: ServerEvent) {
@@ -270,8 +283,14 @@ export class Game {
     const x = direction.x * cos + direction.y * sin;
     const z = direction.y * cos - direction.x * sin;
 
+    let jump = this.keyboard.takeJump();
+    if (jump && (this.currentEmote === 'sit' || isLying(this.currentEmote))) {
+      // Getting up comes first
+      this.stopEmote();
+      jump = false;
+    }
     const before = { x: this.body.x, z: this.body.z };
-    step(this.body, { x, z, run: this.keyboard.run, jump: this.keyboard.takeJump() }, seconds);
+    step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
 
     if (moving) this.yaw += turn(this.yaw, Math.atan2(x, z)) * (1 - Math.exp(-14 * seconds));
     if (moving || !this.body.grounded) this.me.cat.stopLooping();

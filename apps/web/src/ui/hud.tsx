@@ -89,7 +89,7 @@ export function Hud({ session }: { session: Session }) {
       )}
 
       <Chat onSend={(text) => session.say(text)} />
-      <EmoteWheel open={wheelOpen} lying={session.lying} onOpenChange={setWheelOpen} onPick={pick} />
+      <EmoteWheel open={wheelOpen} current={session.currentEmote} onOpenChange={setWheelOpen} onPick={pick} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { Armchair, BedSingle, Hand, Laugh, Music, PartyPopper, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { EMOTES, type PickedEmote } from '@campfire/shared';
+import { EMOTES, isLying, type Emote, type PickedEmote } from '@campfire/shared';
 import { isForInterface } from '@/game/controls';
 
 const LOOKS: Record<PickedEmote, { label: string; icon: LucideIcon }> = {
@@ -12,6 +12,15 @@ const LOOKS: Record<PickedEmote, { label: string; icon: LucideIcon }> = {
   sit: { label: 'Sit', icon: Armchair },
   lie: { label: 'Lie down', icon: BedSingle },
 };
+
+/** What picking an emote does instead, for someone who's sitting, lying or dancing. */
+function labelNow(emote: PickedEmote, current: Emote | null) {
+  if (emote === 'lie' && isLying(current)) return 'Roll over';
+  if (emote === 'sit' && isLying(current)) return 'Sit up';
+  if (emote === 'sit' && current === 'sit') return 'Stand up';
+  if (emote === 'dance' && current === 'dance') return 'Stop';
+  return null;
+}
 
 const SIZE = 288;
 const OUTER = SIZE / 2;
@@ -35,14 +44,14 @@ const screenMiddle = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 
 
 interface Props {
   open: boolean;
-  /** Whoever lies down already can roll over. */
-  lying: boolean;
+  /** What the player is doing already, which can be ended here. */
+  current: Emote | null;
   onOpenChange: (open: boolean) => void;
   onPick: (emote: PickedEmote) => void;
 }
 
 /** Hold Q, point and let go. Or tap Q, or use the button, and click. */
-export function EmoteWheel({ open, lying, onOpenChange, onPick }: Props) {
+export function EmoteWheel({ open, current, onOpenChange, onPick }: Props) {
   const [pointed, setPointed] = useState<PickedEmote | null>(null);
   const [middle, setMiddle] = useState(screenMiddle);
   const pointer = useRef(middle);
@@ -144,7 +153,7 @@ export function EmoteWheel({ open, lying, onOpenChange, onPick }: Props) {
               }}
             >
               <Icon className='size-6' aria-hidden />
-              {emote === 'lie' && lying ? 'Roll over' : label}
+              {labelNow(emote, current) ?? label}
             </button>
           );
         })}

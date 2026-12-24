@@ -1,7 +1,7 @@
 import {
   DistanceBudget,
-  EMOTE_SECONDS,
   floorHeight,
+  isLasting,
   isReachable,
   MAX_PLAYERS,
   SPAWN,
@@ -78,7 +78,7 @@ export class Camp {
       }
       case 'emote':
         if (!member.emotes.take(this.now())) return;
-        player.emote = EMOTE_SECONDS[event.emote] === null ? event.emote : null;
+        player.emote = isLasting(event.emote) ? event.emote : null;
         this.broadcast({ type: 'emote', id, emote: event.emote }, id);
         return;
       case 'chat':

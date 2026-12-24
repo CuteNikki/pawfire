@@ -88,7 +88,7 @@ export class Avatar {
 /** Another player. */
 export class RemoteAvatar extends Avatar {
   readonly motion: RemoteMotion;
-  private pending: { emote: Emote; at: number } | null = null;
+  private pending: { emote: Emote | null; at: number } | null = null;
 
   constructor(player: Player) {
     super(player.look, player.name);
@@ -98,7 +98,7 @@ export class RemoteAvatar extends Avatar {
   }
 
   /** Emotes wait as long as positions do, or a player would sit down before they arrive. */
-  playLater(emote: Emote, now: number) {
+  playLater(emote: Emote | null, now: number) {
     this.pending = { emote, at: now + PLAYBACK_DELAY + 50 };
   }
 
@@ -106,7 +106,8 @@ export class RemoteAvatar extends Avatar {
     const pose = this.motion.at(time);
     if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
     if (this.pending && now >= this.pending.at) {
-      this.cat.play(this.pending.emote);
+      if (this.pending.emote) this.cat.play(this.pending.emote);
+      else this.cat.stopLooping();
       this.pending = null;
     }
     this.update(pose, seconds);

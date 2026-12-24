@@ -64,8 +64,8 @@ export class Session {
     this.connection?.send({ type: 'chat', text });
   }
 
-  get lying() {
-    return this.game.lying;
+  get currentEmote() {
+    return this.game.currentEmote;
   }
 
   emote(emote: PickedEmote) {

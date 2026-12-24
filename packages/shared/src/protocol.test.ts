@@ -15,6 +15,7 @@ test('reads the events it knows', () => {
   });
   expect(parse({ type: 'move', pose: { ...pose, extra: 1 } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });
+  expect(parse({ type: 'emote', emote: null })).toEqual({ type: 'emote', emote: null });
   expect(parse({ type: 'chat', text: 'hi' })).toEqual({ type: 'chat', text: 'hi' });
 });
 

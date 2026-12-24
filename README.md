@@ -20,11 +20,11 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | -------------- | ----------------------------------------------------- |
 | WASD or arrows | Walk                                                  |
 | Shift          | Run                                                   |
-| Space          | Jump                                                  |
+| Space          | Jump, or get up                                       |
 | Drag, scroll   | Turn the camera, zoom                                 |
 | Enter          | Chat                                                  |
 | Q              | Emote wheel: hold, point and let go, or tap and click |
-| 1 to 6         | Emotes, straight away. 6 again to roll over           |
+| 1 to 6         | Emotes, straight away. Again to stop, or to roll over |
 | Tab            | See who is here, while held                           |
 
 The gear opens the graphics settings: resolution, shadows, plants and animals, for slower computers.

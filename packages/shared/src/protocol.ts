@@ -33,7 +33,8 @@ export type ClientEvent =
   /** `at` is where the player was before losing the connection. */
   | { type: 'join'; name: string; look: Look; at?: Pose | undefined }
   | { type: 'move'; pose: Pose }
-  | { type: 'emote'; emote: Emote }
+  /** Null to stop, such as to stand up again. */
+  | { type: 'emote'; emote: Emote | null }
   | { type: 'chat'; text: string };
 
 export type ServerEvent =
@@ -42,7 +43,7 @@ export type ServerEvent =
   | { type: 'left'; id: string }
   /** Everyone who moved since the last one. `time` is the server's clock in ms. */
   | { type: 'moves'; time: number; moves: [id: string, pose: Pose][] }
-  | { type: 'emote'; id: string; emote: Emote }
+  | { type: 'emote'; id: string; emote: Emote | null }
   | { type: 'chat'; id: string; name: string; text: string }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
@@ -92,7 +93,7 @@ export function parseClientEvent(message: string): ClientEvent | null {
       return pose && { type: 'move', pose };
     }
     case 'emote':
-      return isEmote(event.emote) ? { type: 'emote', emote: event.emote } : null;
+      return event.emote === null || isEmote(event.emote) ? { type: 'emote', emote: event.emote } : null;
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       return text ? { type: 'chat', text } : null;

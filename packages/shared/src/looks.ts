@@ -123,6 +123,9 @@ export const isEmote = (value: unknown): value is Emote =>
 
 export const isLying = (emote: Emote | null): emote is Lying => (LYING as readonly unknown[]).includes(emote);
 
+/** Whether an emote goes on until the player ends it. */
+export const isLasting = (emote: Emote | null) => emote !== null && EMOTE_SECONDS[emote] === null;
+
 /** What a cat does when it's asked to lie down: whoever already lies rolls over. */
 export function lieDown(current: Emote | null): Lying {
   return LYING[(LYING.indexOf(current as Lying) + 1) % LYING.length] ?? 'lie';
