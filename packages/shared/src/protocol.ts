@@ -43,6 +43,8 @@ export interface Player {
   emote: Emote | null;
   /** Which dance it is, while they dance. */
   dance: Dance | null;
+  /** Whether they wear a floatie. */
+  floatie: boolean;
 }
 
 export type ClientEvent =
@@ -53,6 +55,7 @@ export type ClientEvent =
   | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
   /** `to` is someone else's id. A hug only happens if they have their arms open. */
   | { type: 'touch'; touch: Touch; to: string }
+  | { type: 'floatie'; on: boolean }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined };
 
@@ -65,6 +68,8 @@ export type ServerEvent =
   | { type: 'moves'; time: number; moves: [id: string, pose: Pose][] }
   /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch is for. */
   | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string }
+  /** Someone else puts on a floatie, or takes it off. */
+  | { type: 'floatie'; id: string; on: boolean }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** The server didn't accept a move: go back here. */
@@ -127,6 +132,8 @@ export function parseClientEvent(message: string): ClientEvent | null {
       const { touch, to } = event;
       return isTouch(touch) && typeof to === 'string' ? { type: 'touch', touch, to } : null;
     }
+    case 'floatie':
+      return typeof event.on === 'boolean' ? { type: 'floatie', on: event.on } : null;
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       const { to } = event;

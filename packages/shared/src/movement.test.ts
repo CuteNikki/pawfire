@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 
 import {
   DistanceBudget,
+  FLOAT_DEPTH,
   isReachable,
   RUN_SPEED,
   STANDING,
@@ -130,6 +131,29 @@ test('the beach goes on into shallows to wade in, slower with every step, and th
   expect(body.grounded).toBe(true);
   expect(body.vx).toBeLessThan(WALK_SPEED * 0.65);
   expect(body.vx).toBeGreaterThan(WALK_SPEED * 0.5);
+});
+
+test('a floatie carries its wearer from the beach or the dock to the end of the sea, and back', () => {
+  const swim = (body: Body, input: Partial<MoveInput>, seconds: number) =>
+    walk(body, { ...input, floats: true }, seconds, () => {
+      expect(body.y).toBeGreaterThanOrEqual(-FLOAT_DEPTH);
+      expect(isReachable(body.x, body.y, body.z)).toBe(true);
+    });
+  const body = bodyAt(38, 0);
+  swim(body, { x: 1 }, 14);
+  expect(Math.hypot(body.x, body.z)).toBeGreaterThan(SEA_END - 0.5);
+  expect(Math.hypot(body.x, body.z)).toBeLessThanOrEqual(SEA_END);
+  expect(body.y).toBe(-FLOAT_DEPTH);
+  // Nobody jumps off the water
+  swim(body, { jump: true }, 0.5);
+  expect(body.y).toBe(-FLOAT_DEPTH);
+  swim(body, { x: -1 }, 14);
+  expect(body.y).toBeGreaterThan(0.5);
+
+  const diver = bodyAt(0, DOCK.maxZ - 1);
+  swim(diver, { z: 1, run: true }, 1.5);
+  expect(diver.z).toBeGreaterThan(DOCK.maxZ);
+  expect(diver.y).toBe(-FLOAT_DEPTH);
 });
 
 test('whoever goes under washes up on dry, free sand', () => {

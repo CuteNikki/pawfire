@@ -12,6 +12,7 @@ import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { InteractWheel } from './interact-wheel';
+import { OfferButton } from './offer';
 import { PlayerList } from './player-list';
 import { SettingsDialog } from './settings-dialog';
 
@@ -104,6 +105,7 @@ export function Hud({ session }: { session: Session }) {
         onPick={pick}
         onStop={stop}
       />
+      <OfferButton session={session} />
       <InteractWheel session={session} open={wheel === 'interact'} onOpenChange={openInteract} />
     </div>
   );

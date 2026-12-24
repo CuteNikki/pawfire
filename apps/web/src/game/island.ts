@@ -21,6 +21,7 @@ import {
 
 import type { Visitor } from './creatures';
 import { Flames } from './fire';
+import { Buoys, makeRack } from './floatie';
 import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
@@ -48,13 +49,14 @@ export class Island {
   private rustle = new Rustle();
   private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: 5 } };
   readonly plants = new Plants(this.air);
+  private buoys = new Buoys();
   private flames = new Flames();
   private embers: THREE.Points;
   private fireLight = new THREE.PointLight('#ff9a4a', 14, 12, 1.8);
 
   constructor() {
     this.root.add(makeGround(), this.makeSea(), makeDock(), makeRocks());
-    this.root.add(this.makePines(), this.makeOaks(), this.plants.root);
+    this.root.add(this.makePines(), this.makeOaks(), this.plants.root, this.buoys.mesh);
 
     for (const prop of PROPS) {
       const make = HAND_MADE[prop.kind];
@@ -75,6 +77,7 @@ export class Island {
     this.rustle.update(seconds, visitors, eyes);
     const time = this.air.time.value;
     this.flames.update(time);
+    this.buoys.update(time);
     this.fireLight.intensity = 14 + Math.sin(time * 11) * 1.6 + Math.sin(time * 7.3) * 1.6;
 
     const embers = this.embers.geometry.getAttribute('position');
@@ -219,9 +222,9 @@ export class Island {
           float ripple = noise(spot * 0.55 + time * 0.25) + noise(spot * 0.9 - time * 0.2);
 
           vec3 color = mix(shallow, deep, smoothstep(0.1, 3.4, depth + (ripple - 1.0) * 0.25));
-          // Long, thin glints that drift along, too fine to draw far away
+          // Long, thin glints that drift along, too fine to draw far away and too big from up close
           float glint = noise(vec2(spot.x * 0.5 + time * 0.3, spot.y * 2.2 - time * 0.12));
-          color = mix(color, foam, smoothstep(0.83, 0.87, glint) * 0.35 * (1.0 - smoothstep(25.0, 110.0, away)));
+          color = mix(color, foam, smoothstep(0.83, 0.87, glint) * 0.35 * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));
 
           // Waves that roll in and fade out on the beach
           float wave = fract(beach * 1.3 + time * 0.16);
@@ -230,7 +233,7 @@ export class Island {
           float white = max(line * 0.75, edge);
           color = mix(color, foam, white);
 
-          gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57));
+          gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,
@@ -527,6 +530,7 @@ const HAND_MADE: Partial<Record<Prop['kind'], (air: Air) => THREE.Object3D>> = {
   campfire: makeCampfire,
   tent: makeTent,
   sign: makeSign,
+  rack: makeRack,
 };
 
 function makeEmbers() {

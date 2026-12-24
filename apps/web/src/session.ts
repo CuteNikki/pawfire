@@ -23,6 +23,7 @@ export class Session {
       if (settings !== before.settings) this.game.setSettings(settings);
     });
     this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
+    this.game.onOffer = (offer) => useStore.setState({ offer });
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
 
@@ -86,6 +87,11 @@ export class Session {
   /** Dances the same as the neighbor. */
   danceAlong() {
     this.game.danceAlong();
+  }
+
+  /** Does what there is to do right here. */
+  takeOffer() {
+    this.game.takeOffer();
   }
 
   /** Pats or hugs whoever is next to the player. */

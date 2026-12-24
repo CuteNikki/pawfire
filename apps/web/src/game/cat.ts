@@ -14,6 +14,7 @@ import {
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
+  armsOverRing,
   Change,
   Choreography,
   dangle,
@@ -27,6 +28,7 @@ import {
   shakeOff,
   shuffle,
   struggle,
+  swim,
   TailTakes,
   Takes,
   type Action,
@@ -36,6 +38,7 @@ import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
+import { Floatie } from './floatie';
 import { Hearts } from './hearts';
 import { turn } from './remote-motion';
 import { Tail } from './tail';
@@ -50,6 +53,8 @@ export interface CatState {
   dangling?: boolean;
   /** Whether it's in deep water. */
   sinking?: boolean;
+  /** Whether its floatie carries it. */
+  floating?: boolean;
   /** The server's clock in ms, which dances go by. */
   time?: number;
   /** The way the camera looks from, in radians around y. */
@@ -151,6 +156,7 @@ export class Cat {
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
+  private floatie = new Floatie('#fff');
   private bell = new THREE.Group();
   /** How far the bell hangs to the side and to the front, and how fast that changes. */
   private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
@@ -241,6 +247,8 @@ export class Cat {
     this.bell.position.set(...BELL);
     this.bell.add(outlined(catShapes.bell, this.paint.bell, outline));
 
+    this.floatie.wear(bones.hips, JOINTS.hips[1]);
+    this.floatie.root.visible = false;
     this.setLook(look);
     this.bounce = 10;
     this.updateFace({ grounded: true, speed: 0 }, 0);
@@ -249,6 +257,7 @@ export class Cat {
 
   setLook(look: Look) {
     this.paint.setLook(look);
+    this.floatie.setColor(this.paint.cloth.color);
     this.neckwear.clear();
     if (look.neck !== 'none') {
       this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, outline));
@@ -261,6 +270,17 @@ export class Cat {
 
   get currentEmote() {
     return this.emote;
+  }
+
+  get hasFloatie() {
+    return this.floatie.root.visible;
+  }
+
+  /** Puts on its floatie or takes it off, with a little bounce. */
+  setFloatie(on: boolean) {
+    if (on === this.hasFloatie) return;
+    this.floatie.root.visible = on;
+    this.bounce = 0;
   }
 
   /**
@@ -405,7 +425,10 @@ export class Cat {
     this.updateFace(state, seconds);
   }
 
-  private pose({ speed, grounded, dangling = false, sinking = false, view = 0 }: CatState, seconds: number): Joints {
+  private pose(
+    { speed, grounded, dangling = false, sinking = false, floating = false, view = 0 }: CatState,
+    seconds: number,
+  ): Joints {
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = Math.sin(this.time * 2.2) * 0.012;
@@ -456,6 +479,8 @@ export class Cat {
     // Into it to get going, and back to stop
     if (!emote && grounded) pose.lean += THREE.MathUtils.clamp((speed - this.usualSpeed) * 0.05, -0.24, 0.12);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
+    if (this.floatie.root.visible) armsOverRing(pose, floating && !emote ? time : null, speed);
+    if (floating && emote !== 'sit') swim(pose, time, speed);
     if (sinking) struggle(pose, time);
     if (this.isShaking) shakeOff(pose, time);
     const seen = side > 0 || walking ? pose : mirrored(pose);
@@ -644,6 +669,7 @@ export class Cat {
   dispose() {
     this.root.removeFromParent();
     this.tailFire.dispose();
+    this.floatie.dispose();
     this.hearts.dispose();
     this.contactShadow.dispose();
     this.skeleton.dispose();

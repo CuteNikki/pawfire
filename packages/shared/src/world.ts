@@ -10,7 +10,7 @@ export interface Point {
   z: number;
 }
 
-export type PropKind = 'pine' | 'oak' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign';
+export type PropKind = 'pine' | 'oak' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign' | 'rack';
 
 export interface Prop extends Point {
   kind: PropKind;
@@ -43,6 +43,9 @@ export const CAMPFIRE: Point = { x: 0, z: 0 };
 
 /** The dock: a flat rectangle reaching out into the sea along +z. */
 export const DOCK = { minX: -1.5, maxX: 1.5, minZ: 38, maxZ: 58, top: 0.9 };
+
+/** Where the floaties hang, by the start of the dock. */
+export const RACK: Point = { x: 3.2, z: 37.4 };
 
 export const SPAWN: Point = { x: 0, z: 5 };
 
@@ -143,6 +146,7 @@ const CAMP: Prop[] = [
   place('tent', -6.8, -5.4, 2.4, 0.9),
   place('tent', 6.6, -5.8, 2.4, -0.85),
   place('sign', 4.3, 9.5, 0.35, 0.25),
+  place('rack', RACK.x, RACK.z, 0.4, -0.75),
 ];
 
 /** Metres to the edge of the path from the camp to the dock, below 0 on it. */

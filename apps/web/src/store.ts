@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { parseLook, randomLook, type Look, type ServerEvent } from '@campfire/shared';
 
-import type { Neighbor } from './game/game';
+import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
 import { parseSettings, type Settings } from './settings';
@@ -45,6 +45,8 @@ interface State {
   you: string | null;
   /** Who is close enough to do something with, and where on their label to offer it. */
   neighbor: (Neighbor & { slot: HTMLElement }) | null;
+  /** What there is to do right here, and where to show it. */
+  offer: (Offer & { slot: HTMLElement }) | null;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
@@ -85,6 +87,7 @@ export const useStore = create<State>(() => ({
   players: {},
   you: null,
   neighbor: null,
+  offer: null,
   chat: [],
   whisperTo: null,
   lastWhisper: null,

@@ -203,3 +203,12 @@ test('whoever goes under in deep water comes back on the beach, and nowhere else
   camp.handle('mia', { type: 'move', pose: back });
   expect(mia).toEqual([]);
 });
+
+test('floaties show to everyone, also to those who join later', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  camp.handle('ben', { type: 'floatie', on: true });
+  expect(anna.at(-1)).toEqual({ type: 'floatie', id: 'ben', on: true });
+  expect(join('cleo')[0]).toMatchObject({ players: [{ floatie: false }, { floatie: true }, {}] });
+});

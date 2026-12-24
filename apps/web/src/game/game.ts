@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
+  FLOAT_DEPTH,
   floorHeight,
   isDeep,
   isLasting,
   isLying,
   isTouch,
   lieDown,
+  RACK,
   SEEDS,
   SEND_RATE,
   shoreNear,
@@ -16,6 +18,7 @@ import {
   STANDING,
   step,
   surfaceAt,
+  terrainHeight,
   TOUCH_REACH,
   WADE_DEPTH,
   WALK_SPEED,
@@ -91,6 +94,14 @@ const DRIFT = 1.4;
 /** How far above the sand it comes back, in metres. */
 const WASHED_UP = 0.5;
 
+/** What there is to do where the player is, apart from other cats. */
+export interface Offer {
+  kind: 'takeFloatie' | 'returnFloatie';
+}
+/** How close to the rack someone can reach it, and how high above it that's offered, in metres. */
+const RACK_REACH = 1.7;
+const RACK_TOP = 1.55;
+
 /** What a cat did before someone patted or hugged it, and how long until it goes back to that. */
 interface Before {
   at: THREE.Vector3;
@@ -150,6 +161,10 @@ export class Game {
   private myName = '';
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
+  private offer: Offer | null = null;
+  /** Hears about it when that changes, and where in the world to show it. */
+  onOffer: (offer: (Offer & { slot: HTMLElement }) | null) => void = () => {};
+  private offerSpot = new CSS2DObject(document.createElement('div'));
   /** Who there is to do something with. */
   private neighbor: Neighbor | null = null;
   /** Hears about it when that changes, and where on them to offer it. */
@@ -189,6 +204,8 @@ export class Game {
     Object.assign(this.orbit, MENU_CAMERA);
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root);
+    this.offerSpot.center.set(0.5, 1);
+    this.scene.add(this.offerSpot);
     this.portraits = new Portraits(look);
     this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
@@ -255,7 +272,8 @@ export class Game {
       this.stopEmote();
       return;
     }
-    const emote = picked === 'lie' ? lieDown(currentEmote) : picked;
+    // There's only room to sit in a floatie
+    const emote = picked !== 'lie' ? picked : this.isFloating ? 'sit' : lieDown(currentEmote);
     this.choose(emote);
     const seat = emote === 'sit' && this.body.grounded ? seatNearby(this.body, this.yaw) : null;
     if (seat) {
@@ -397,6 +415,7 @@ export class Game {
   /** After losing the connection, the camp has to hear what the cat is still doing. */
   private goOn() {
     const { currentEmote } = this;
+    if (this.me.cat.hasFloatie) this.setFloatie(true);
     if (!currentEmote || isTouch(currentEmote) || !isLasting(currentEmote)) return;
     const seed = this.me.cat.dance?.seed;
     // The server's clock may be another one now
@@ -450,6 +469,9 @@ export class Game {
         else if (event.emote === 'hug') this.me.cat.play('hug', event.dance, event.to);
         else if (event.dance) this.me.cat.correct(event.dance);
         break;
+      case 'floatie':
+        this.others.get(event.id)?.cat.setFloatie(event.on);
+        break;
       case 'chat':
         (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined, [
           { name: this.myName },
@@ -467,6 +489,7 @@ export class Game {
     this.playing = false;
     this.errand = this.before = this.seat = null;
     this.clearOthers();
+    this.me.cat.setFloatie(false);
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
     Object.assign(this.orbit, MENU_CAMERA);
@@ -504,6 +527,7 @@ export class Game {
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     for (const other of this.others.values()) other.show(this.clock, now, seconds, this.orbit.yaw);
     this.findNeighbor();
+    this.findOffer();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
 
     const eyes = this.eyes();
@@ -529,6 +553,34 @@ export class Game {
 
   private everyone() {
     return new Map<string, Avatar>([[this.myId, this.me], ...this.others]);
+  }
+
+  private findOffer() {
+    const { x, z } = this.body;
+    let kind: Offer['kind'] | null = null;
+    if (this.playing && this.sinking === null && Math.hypot(x - RACK.x, z - RACK.z) < RACK_REACH) {
+      kind = this.me.cat.hasFloatie ? 'returnFloatie' : 'takeFloatie';
+      this.offerSpot.position.set(RACK.x, terrainHeight(RACK.x, RACK.z) + RACK_TOP, RACK.z);
+    }
+    if (kind === (this.offer?.kind ?? null)) return;
+    this.offer = kind && { kind };
+    this.onOffer(kind && { kind, slot: this.offerSpot.element });
+  }
+
+  takeOffer() {
+    if (!this.offer) return;
+    this.setFloatie(this.offer.kind === 'takeFloatie');
+  }
+
+  private setFloatie(on: boolean) {
+    this.me.cat.setFloatie(on);
+    this.send({ type: 'floatie', on });
+  }
+
+  /** Whether the player's floatie carries them right now. */
+  private get isFloating() {
+    const { x, y, z } = this.body;
+    return this.me.cat.hasFloatie && y <= -FLOAT_DEPTH && terrainHeight(x, z) < -FLOAT_DEPTH;
   }
 
   private findNeighbor() {
@@ -725,7 +777,7 @@ export class Game {
       z *= ahead;
     }
     const before = { x: this.body.x, z: this.body.z };
-    step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
+    step(this.body, { x, z, run: this.keyboard.run, jump, floats: this.me.cat.hasFloatie }, seconds);
     if (this.body.y <= -WADE_DEPTH && isDeep(this.body.x, this.body.z)) {
       this.sinking = 0;
       this.body.grounded = false;

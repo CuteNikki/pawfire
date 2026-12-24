@@ -52,7 +52,7 @@ export class Camp {
 
   join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send']) {
     const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
-    const player: Player = { id, name: event.name, look: event.look, pose, emote: null, dance: null };
+    const player: Player = { id, name: event.name, look: event.look, pose, emote: null, dance: null, floatie: false };
     const now = this.now();
 
     this.broadcast({ type: 'joined', player });
@@ -100,6 +100,11 @@ export class Camp {
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
         this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
+        return;
+      case 'floatie':
+        if (!member.emotes.take(this.now())) return;
+        player.floatie = event.on;
+        this.broadcast({ type: 'floatie', id, on: event.on }, id);
         return;
       case 'touch':
         if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);

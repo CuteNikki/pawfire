@@ -996,6 +996,31 @@ export function struggle(pose: Joints, time: number) {
   pose.nod = -0.3;
 }
 
+/** Paws resting on the ring around its belly, or paddling beside it. Changes the pose. */
+export function armsOverRing(pose: Joints, paddling: number | null, speed: number) {
+  pose.leftArm = max(pose.leftArm, 1.05);
+  pose.rightArm = max(pose.rightArm, 1.05);
+  if (paddling === null) return;
+  const stroke = Math.min(1, speed / 2);
+  pose.leftArm = pose.rightArm = 1.15;
+  pose.leftArmSwing = -0.25 + sin(paddling * 7) * 0.55 * stroke;
+  pose.rightArmSwing = -0.25 - sin(paddling * 7) * 0.55 * stroke;
+}
+
+/** Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose. */
+export function swim(pose: Joints, time: number, speed: number) {
+  const stroke = Math.min(1, speed / 2);
+  const kick = sin(time * (2.4 + stroke * 9)) * (0.22 + stroke * 0.3);
+  pose.leftLeg = 0.15 + stroke * 0.55 + kick;
+  pose.rightLeg = 0.15 + stroke * 0.55 - kick;
+  pose.surge = 0;
+  pose.twist = pose.shift = 0;
+  pose.lean = 0.04 + stroke * 0.22;
+  pose.nod = -0.04 - stroke * 0.18;
+  pose.hop = sin(time * 1.9) * 0.022;
+  pose.sway = sin(time * 1.4) * 0.05;
+}
+
 /** Shaking the water out of its fur, from its head down. Changes the pose. */
 export function shakeOff(pose: Joints, time: number) {
   const shake = sin(time * 34);

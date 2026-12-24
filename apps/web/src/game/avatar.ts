@@ -3,6 +3,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
   DOCK,
+  FLOAT_DEPTH,
   floorHeight,
   isDeep,
   isInFire,
@@ -19,10 +20,13 @@ import { splitMentions } from '@/mentions';
 
 import { Cat } from './cat';
 import { dangles } from './edge';
+import { carries } from './floatie';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
+/** How much higher someone sits in a floatie than they swim, in metres. */
+const SEAT_LIFT = 0.09;
 
 /** Half the length of a cat that lies down. */
 const REACH = 0.4;
@@ -57,6 +61,7 @@ export class Avatar {
   private words = document.createElement('div');
   private labelObject: CSS2DObject;
   private bubbleTime = 0;
+  private lift = 0;
   /** Where it is now. */
   pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, grounded: true };
 
@@ -122,8 +127,16 @@ export class Avatar {
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
     const sinking = !pose.grounded && pose.y < -WADE_DEPTH * 0.8 && isDeep(pose.x, pose.z);
+    const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
+    // Sitting in it, it's the seat that floats
+    this.lift +=
+      ((floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0) - this.lift) * (1 - Math.exp(-8 * seconds));
+    this.cat.root.position.y += this.lift;
     const dangling = this.cat.currentEmote === 'sit' && dangles(pose, pose.yaw);
-    this.cat.update({ ...pose, ground: dangling ? undefined : slopeAt(pose), dangling, sinking, time, view }, seconds);
+    this.cat.update(
+      { ...pose, ground: dangling ? undefined : slopeAt(pose), dangling, sinking, floating, time, view },
+      seconds,
+    );
   }
 
   dispose() {
@@ -142,6 +155,7 @@ export class RemoteAvatar extends Avatar {
     super(player.look, player.name);
     this.motion = new RemoteMotion(player.pose);
     this.place(player.pose);
+    this.cat.setFloatie(player.floatie);
     if (player.emote) this.cat.play(player.emote, player.dance);
   }
 

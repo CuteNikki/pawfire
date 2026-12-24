@@ -42,7 +42,12 @@ export interface MoveInput {
   z: number;
   run: boolean;
   jump: boolean;
+  /** Whether they wear a floatie, which carries them where it's deep. */
+  floats?: boolean;
 }
+
+/** How far a floatie lets someone sink in, in metres. */
+export const FLOAT_DEPTH = 0.28;
 
 /** How much slower players get in water up to their chin, as a part of their speed. */
 const WADING = 0.45;
@@ -96,7 +101,10 @@ export function step(body: Body, input: MoveInput, seconds: number) {
   }
 
   const floor = surfaceAt(body.x, body.z, body.y, PROP_STEP);
-  if (body.grounded && input.jump) {
+  const floating = input.floats && floor.height < -FLOAT_DEPTH;
+  if (floating) floor.height = -FLOAT_DEPTH;
+  // There's nothing to push off from
+  if (body.grounded && input.jump && !floating) {
     body.rise = JUMP_SPEED;
     body.grounded = false;
   }
