@@ -1,4 +1,4 @@
-import { rockHeight } from './rock';
+import { rockHeight, ROCKS } from './rock';
 import { CAMPFIRE, floorHeight, PROPS, terrainHeight, type Prop, type PropKind } from './world';
 
 /** The log's roundness and half its length, and how high its middle lies. */
@@ -91,11 +91,11 @@ const campfire: Shape = {
   outline: () => ({ halfX: 0, halfZ: 0, radius: FIRE.radius }),
 };
 
-function makeRock(): Shape {
+function makeRock(kind: number): Shape {
   const spots: { reach: number; y: number }[] = [];
   for (let x = -1.1; x <= 1.1; x += 0.04) {
     for (let z = -1.1; z <= 1.1; z += 0.04) {
-      const y = rockHeight(x, z);
+      const y = rockHeight(kind, x, z);
       if (y !== null) spots.push({ reach: Math.hypot(x, z), y });
     }
   }
@@ -110,15 +110,21 @@ function makeRock(): Shape {
   const edge = reachAt(height * 0.35);
   return {
     height,
-    top: (x, z) => (Math.hypot(x, z) > edge ? null : rockHeight(x, z)),
+    top: (x, z) => (Math.hypot(x, z) > edge ? null : rockHeight(kind, x, z)),
     outline: (y) => ({ halfX: 0, halfZ: 0, radius: reachAt(y) }),
   };
 }
 
-const SHAPES: Partial<Record<PropKind, Shape>> = { log, tent, campfire, rock: makeRock() };
+const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
+  log: [log],
+  tent: [tent],
+  campfire: [campfire],
+  rock: ROCKS.map((_, kind) => makeRock(kind)),
+};
+const shapeOf = ({ kind, shape }: Prop) => SHAPES[kind]?.[shape];
 
 /** The highest anything to stand on gets above the ground. */
-export const HIGHEST_TOP = Math.max(...PROPS.map(({ kind, scale }) => (SHAPES[kind]?.height ?? 0) * scale));
+export const HIGHEST_TOP = Math.max(...PROPS.map((prop) => (shapeOf(prop)?.height ?? 0) * prop.scale));
 
 /** No prop reaches further from its middle than this, before it was scaled. */
 const REACH = 2.5;
@@ -138,7 +144,7 @@ function toWorld(prop: Prop, { x, z }: { x: number; z: number }) {
 
 /** How high a prop's top is at a spot, or null if there's nothing of it to stand on. */
 export function topOf(prop: Prop, x: number, z: number) {
-  const shape = SHAPES[prop.kind];
+  const shape = shapeOf(prop);
   if (!shape || Math.hypot(x - prop.x, z - prop.z) > REACH * prop.scale) return null;
   const local = toLocal(prop, x, z);
   const top = shape.top(local.x, local.z);
@@ -168,7 +174,7 @@ export function surfaceAt(x: number, z: number, y: number, step: number): { heig
 
 function floorOf(prop: Prop, x: number, z: number) {
   const local = toLocal(prop, x, z);
-  const floor = SHAPES[prop.kind]?.floor?.(local.x, local.z) ?? null;
+  const floor = shapeOf(prop)?.floor?.(local.x, local.z) ?? null;
   return floor === null ? null : prop.y + floor * prop.scale;
 }
 
@@ -195,7 +201,7 @@ export const isUnderTent = (x: number, z: number, margin = 0) =>
 export function ceilingAt(x: number, z: number, y: number) {
   const tent = tentAround({ x, y, z });
   const local = tent && toLocal(tent, x, z);
-  const ceiling = local && SHAPES.tent?.ceiling?.(local.x, local.z);
+  const ceiling = local && shapeOf(tent)?.ceiling?.(local.x, local.z);
   return tent && ceiling !== undefined && ceiling !== null ? tent.y + ceiling * tent.scale : Infinity;
 }
 
@@ -204,7 +210,7 @@ export function ceilingAt(x: number, z: number, y: number) {
  * aren't in it, are over it, or can get onto it with a small `step`.
  */
 export function pushOut(prop: Prop, x: number, z: number, y: number, radius: number, step: number) {
-  const shape = SHAPES[prop.kind];
+  const shape = shapeOf(prop);
   const far = Math.hypot(x - prop.x, z - prop.z);
   if (!shape) {
     // A trunk or a post, too high to get on: a circle all the way up

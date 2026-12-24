@@ -9,7 +9,7 @@ import {
   isUnderTent,
   pathDistance,
   PROPS,
-  ROCK,
+  ROCKS,
   terrainHeight,
   woods,
 } from '@campfire/shared';
@@ -390,7 +390,7 @@ const CAMP_REACH = 6.8;
 function makePebbles(room: Room) {
   const random = createRandom(23);
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(ROCK, 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(ROCKS[0] ?? [], 3));
   geometry.computeVertexNormals();
   const colors = ['#a9adb2', '#c5b8a4', '#8e9299', '#d8cbb4'];
   const isClear = ({ x, z }: Spot) => PROPS.every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + 0.25);

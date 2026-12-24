@@ -59,25 +59,36 @@ export function rockTriangles(seed: number) {
   });
 }
 
-/** The rocks around the island: all one shape, turned and scaled. */
-export const ROCK: readonly number[] = rockTriangles(3).map(
-  (value, i) => value * ([0.95, 0.72, 0.85][i % 3] ?? 1) + (i % 3 === 1 ? 0.25 : 0),
+/** The rocks around the island: how each kind bulges, how long, high and wide it is, and how far it's out of the ground. */
+const KINDS = [
+  { seed: 3, size: [0.95, 0.72, 0.85], up: 0.14 },
+  { seed: 9, size: [1.02, 0.55, 0.78], up: 0.1 },
+  { seed: 16, size: [0.82, 0.84, 0.88], up: 0.16 },
+  { seed: 27, size: [1, 0.64, 0.92], up: 0.08 },
+  { seed: 34, size: [0.88, 0.7, 0.7], up: 0.12 },
+] as const;
+
+/** The triangles of each kind. */
+export const ROCKS: readonly (readonly number[])[] = KINDS.map(({ seed, size, up }) =>
+  rockTriangles(seed).map((value, i) => value * (size[i % 3] ?? 1) + (i % 3 === 1 ? up : 0)),
 );
 
-/** Its triangles seen from above, as what it takes to work out a height on them. */
-const SLABS = Array.from({ length: ROCK.length / 9 }, (_, i) => {
-  const [ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, cx = 0, cy = 0, cz = 0] = ROCK.slice(i * 9, i * 9 + 9);
-  const [b, c] = [
-    { x: bx - ax, y: by - ay, z: bz - az },
-    { x: cx - ax, y: cy - ay, z: cz - az },
-  ];
-  return { ax, ay, az, b, c, area: b.x * c.z - c.x * b.z };
-}).filter(({ area }) => area !== 0);
+/** Their triangles seen from above, as what it takes to work out a height on them. */
+const SLABS = ROCKS.map((rock) =>
+  Array.from({ length: rock.length / 9 }, (_, i) => {
+    const [ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, cx = 0, cy = 0, cz = 0] = rock.slice(i * 9, i * 9 + 9);
+    const [b, c] = [
+      { x: bx - ax, y: by - ay, z: bz - az },
+      { x: cx - ax, y: cy - ay, z: cz - az },
+    ];
+    return { ax, ay, az, b, c, area: b.x * c.z - c.x * b.z };
+  }).filter(({ area }) => area !== 0),
+);
 
-/** How high that rock is at a spot, or null next to it. */
-export function rockHeight(x: number, z: number) {
+/** How high a rock of some kind is at a spot, or null next to it. */
+export function rockHeight(kind: number, x: number, z: number) {
   let highest: number | null = null;
-  for (const { ax, ay, az, b, c, area } of SLABS) {
+  for (const { ax, ay, az, b, c, area } of SLABS[kind] ?? []) {
     const [dx, dz] = [x - ax, z - az];
     const alongB = (dx * c.z - c.x * dz) / area;
     const alongC = (b.x * dz - dx * b.z) / area;

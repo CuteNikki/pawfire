@@ -8,7 +8,7 @@ import {
   createRandom,
   DOCK,
   PROPS,
-  ROCK,
+  ROCKS,
   terrainHeight,
   WORLD_HALF_SIZE,
   type PropKind,
@@ -326,8 +326,8 @@ function makeGround() {
 }
 
 /** The props of one kind, as copies of one shape, each a little tinted. */
-function standing(kind: PropKind, geometry: THREE.BufferGeometry, material: THREE.Material, tint: string) {
-  const props = PROPS.filter((prop) => prop.kind === kind);
+function standing(kind: PropKind, geometry: THREE.BufferGeometry, material: THREE.Material, tint: string, shape = 0) {
+  const props = PROPS.filter((prop) => prop.kind === kind && prop.shape === shape);
   const mesh = new THREE.InstancedMesh(geometry, material, props.length);
   const matrix = new THREE.Matrix4();
   props.forEach((prop, i) => {
@@ -350,7 +350,10 @@ function shapeOf(triangles: readonly number[]) {
 }
 
 function makeRocks() {
-  return standing('rock', shapeOf(ROCK), toon({ color: COLORS.stone }), '#d8c9b4');
+  const material = toon({ color: COLORS.stone });
+  const rocks = new THREE.Group();
+  ROCKS.forEach((triangles, shape) => rocks.add(standing('rock', shapeOf(triangles), material, '#d8c9b4', shape)));
+  return rocks;
 }
 
 function makeDock() {

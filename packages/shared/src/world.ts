@@ -1,4 +1,5 @@
 import { between, createRandom } from './random';
+import { ROCKS } from './rock';
 
 /**
  * The island, as plain numbers: the client builds its models from this and walks on it, and the server
@@ -20,6 +21,8 @@ export interface Prop extends Point {
   scale: number;
   /** Players can't get closer to its middle than this. */
   radius: number;
+  /** Which of its shapes a rock has. */
+  shape: number;
 }
 
 /** How deep players can wade: up to their chin. Further out it goes down steeply. */
@@ -142,8 +145,8 @@ export function isBlocked(x: number, z: number) {
   return PROPS.some((prop) => Math.hypot(x - prop.x, z - prop.z) < prop.radius);
 }
 
-function place(kind: PropKind, x: number, z: number, radius: number, rotation = 0, scale = 1): Prop {
-  return { kind, x, z, y: terrainHeight(x, z), radius, rotation, scale };
+function place(kind: PropKind, x: number, z: number, radius: number, rotation = 0, scale = 1, shape = 0): Prop {
+  return { kind, x, z, y: terrainHeight(x, z), radius, rotation, scale, shape };
 }
 
 /** The camp around the fire, placed by hand. */
@@ -200,7 +203,9 @@ function scatter() {
       return Math.hypot(prop.x - x, prop.z - z) < room;
     });
     if (isTooClose) return false;
-    placed.push(place(kind, x, z, radius, random() * Math.PI * 2, size));
+    // One after the other, for no two next to each other to be the same
+    const shape = kind === 'rock' ? placed.filter((prop) => prop.kind === kind).length % ROCKS.length : 0;
+    placed.push(place(kind, x, z, radius, random() * Math.PI * 2, size, shape));
     return true;
   };
   const anywhere = () => between(random, -SHORE_RADIUS, SHORE_RADIUS);
