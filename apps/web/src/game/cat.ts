@@ -148,8 +148,10 @@ export class Cat {
   readonly reachFor = new THREE.Vector3(0, EASY_REACH, 1);
   /** What it does with its fishing rod, and where its paws are for that, seen from its chest. */
   fishing: {
-    phase: FishingPhase;
+    phase: FishingPhase | null;
     time: number;
+    /** How far the rod is out, from 0 to 1. */
+    drawn: number;
     caught: Catch | null;
     paws: { left?: THREE.Vector3; right: THREE.Vector3 };
   } | null = null;
@@ -515,7 +517,10 @@ export class Cat {
     if (floating && emote !== 'sit') swim(pose, time, speed);
     if (sinking) struggle(pose, this.under);
     if (this.wet.isDripping && !this.emote) this.wet.shakeOff(pose, !still);
-    if (this.fishing) fish(pose, this.fishing.phase, this.fishing.time, still && !emote && !floating);
+    if (this.fishing) {
+      const { phase, time: since, drawn } = this.fishing;
+      fish(pose, phase, since, drawn, still && !emote && !floating);
+    }
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking

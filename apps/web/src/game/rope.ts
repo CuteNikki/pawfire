@@ -96,42 +96,75 @@ export class Rope {
 }
 
 /** How a catch swings: how much of what the rod does gets to it, how the air holds it back, and how soon it's calm. */
-const SWING = { follows: 0.35, drag: 0.5, calm: 2.4 };
-/** How far to the side it gets at most, as a share of the line. */
-const WIDEST = 0.55;
+const SWING = { follows: 0.45, drag: 0.5, calm: 1.9 };
+/** The line gives a little: how hard it pulls back, how soon that's over, and how much of a jump gets to it. */
+const SPRING = { pull: 170, calm: 5, follows: 0.3 };
+/** How much a jerk on the line makes it swing, and how fast it gets over that. */
+const JERK = { swing: 0.16, calm: 1.6 };
+/** How far to the side it gets at most, as a share of the line, and how much longer or shorter that gets. */
+const WIDEST = 0.62;
+const GIVES = 0.35;
+
+/** Closer and closer to `most`, but never there. */
+const atMost = (value: number, most: number) => (value * most) / Math.hypot(most, value);
 
 /** Something heavy on a line. However wildly the other end moves, it stays below that. */
 export class Pendulum {
+  /** From 0 to 1, how much it was just shaken. */
+  shaken = 0;
   /** How far it is off to the side, how fast that changes, and the same for the end it hangs from. */
   private side = new THREE.Vector2();
   private speed = new THREE.Vector2();
-  private top: THREE.Vector2 | null = null;
-  private topSpeed = new THREE.Vector2();
+  private top: THREE.Vector3 | null = null;
+  private topSpeed = new THREE.Vector3();
+  /** How much longer the line is, and how fast that changes. */
+  private longer = 0;
+  private stretching = 0;
 
   /** Hangs still, wherever it is next. */
   reset() {
     this.top = null;
   }
 
-  /** Where it is, `length` metres below `from`. */
+  /** Where it is, about `length` metres below `from`. */
   update(from: THREE.Vector3, length: number, seconds: number) {
-    const { side, speed, topSpeed } = this;
-    const top = new THREE.Vector2(from.x, from.z);
+    const { side, speed } = this;
     if (!this.top) {
-      for (const each of [side, speed, topSpeed]) each.set(0, 0);
+      for (const each of [side, speed]) each.set(0, 0);
+      this.topSpeed.set(0, 0, 0);
+      this.longer = this.stretching = this.shaken = 0;
     } else if (seconds > 0) {
-      const now = top.clone().sub(this.top).divideScalar(seconds);
-      speed.addScaledVector(now.clone().sub(topSpeed), -SWING.follows);
-      speed.addScaledVector(now, -SWING.drag * seconds);
-      speed.addScaledVector(side, (-GRAVITY / length) * seconds).multiplyScalar(Math.exp(-SWING.calm * seconds));
-      side.addScaledVector(speed, seconds);
-      topSpeed.copy(now);
+      this.move(from.clone().sub(this.top).divideScalar(seconds), length, seconds);
     }
-    this.top = top;
+    this.top = from.clone();
     // Harder and harder to push, the further it is
-    const widest = length * WIDEST;
-    const shown = side.clone().multiplyScalar(widest / Math.hypot(widest, side.length()));
-    return new THREE.Vector3(from.x + shown.x, from.y - Math.sqrt(length ** 2 - shown.lengthSq()), from.z + shown.y);
+    const line = length + atMost(this.longer, length * GIVES);
+    const shown = side.clone().setLength(atMost(side.length(), line * WIDEST));
+    return new THREE.Vector3(from.x + shown.x, from.y - Math.sqrt(line ** 2 - shown.lengthSq()), from.z + shown.y);
+  }
+
+  private move(now: THREE.Vector3, length: number, seconds: number) {
+    const { side, speed, topSpeed } = this;
+    const change = now.clone().sub(topSpeed);
+    topSpeed.copy(now);
+    speed.x -= change.x * SWING.follows + now.x * SWING.drag * seconds;
+    speed.y -= change.z * SWING.follows + now.z * SWING.drag * seconds;
+    // Pulled up by a jump, or caught by the line after a landing: more of the way it was going already
+    const jerk = Math.max(0, change.y);
+    const way = speed.lengthSq() > 1e-4 ? speed.clone().normalize() : new THREE.Vector2(0.6, 0.8);
+    speed.addScaledVector(way, jerk * JERK.swing);
+    this.shaken = Math.min(1, (this.shaken + jerk * 0.25) * Math.exp(-JERK.calm * seconds));
+
+    this.stretching += change.y * SPRING.follows;
+    // In small steps, or slow frames would wind the spring up
+    const steps = Math.max(1, Math.ceil(seconds * 120));
+    const step = seconds / steps;
+    for (let i = 0; i < steps; i++) {
+      speed.addScaledVector(side, (-GRAVITY / length) * step).multiplyScalar(Math.exp(-SWING.calm * step));
+      side.addScaledVector(speed, step);
+      this.stretching = (this.stretching - this.longer * SPRING.pull * step) * Math.exp(-SPRING.calm * step);
+      this.longer += this.stretching * step;
+    }
   }
 }
 

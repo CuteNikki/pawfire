@@ -34,6 +34,11 @@ const THROW = { from: 0.42, to: 0.95 };
 /** How long something takes to fall back into the sea, and how high it flies, in metres above a straight line. */
 const TOSS_SECONDS = 0.8;
 const ARC = { cast: 0.9, pull: 0.5, toss: 0.6 };
+/** How long it takes to get the rod out and to put it away, and for a line that's still out to come back, in seconds. */
+const DRAW = { out: 0.6, away: 0.5, line: 0.28 };
+/** How someone holds the rod on their back, and halfway from there, for it to come around their head. */
+const ON_BACK = { spot: new THREE.Vector3(-0.1, 0, -0.17), up: 2.3, over: 0.25 };
+const BESIDE = { spot: new THREE.Vector3(-0.5, 0.16, -0.02), up: 1.7, over: 1.15 };
 /** How long someone is proud of a new catch, in seconds. */
 export const PROUD = 2.6;
 /** Seconds between two little nibbles. */
@@ -50,10 +55,15 @@ const LINE_WIDTH = 0.0045;
 const BOBBER = 0.055;
 
 /** What it looks like while it fishes, or null for whatever it looked like. */
-export function fishingFace(phase: FishingPhase, time: number, caught: Catch | null): [EyesShape, MouthShape] | null {
+export function fishingFace(
+  phase: FishingPhase | null,
+  time: number,
+  caught: Catch | null,
+): [EyesShape, MouthShape] | null {
   switch (phase) {
     case 'cast':
       return ['open', 'grin'];
+    case null:
     case 'wait':
       return null;
     case 'bite':
@@ -70,8 +80,21 @@ export function fishingFace(phase: FishingPhase, time: number, caught: Catch | n
   }
 }
 
-/** What the rest of the cat does while its paws are busy. Changes the pose. */
-export function fish(pose: Joints, phase: FishingPhase, time: number, standing: boolean) {
+/**
+ * What the rest of the cat does while its paws are busy. Changes the pose. `drawn` is how far it has its rod out,
+ * from 0 to 1.
+ */
+export function fish(pose: Joints, phase: FishingPhase | null, time: number, drawn: number, standing: boolean) {
+  if (drawn < 1) {
+    // Reaching behind its back, and swinging it to the front
+    const back = during(0, 0.6, drawn);
+    const ahead = during(0.45, 1, drawn);
+    pose.chestTwist += ahead * 0.16 - back * 0.42;
+    pose.chestLean += ahead * 0.12 - back * 0.06;
+    pose.lookTurn += back * 0.12;
+    if (standing) pose.squash += ahead * 0.04 - back * 0.03;
+    return;
+  }
   switch (phase) {
     case 'cast': {
       const back = smooth(0, 0.28, time) * (1 - smooth(0.32, 0.46, time));
@@ -239,6 +262,11 @@ export class Angler {
   private hook = new THREE.Vector3();
   private swing = new Pendulum();
   private held = { up: 0, over: 0, bend: 0 };
+  private grip = GRIPS.both.clone();
+  /** How far the rod is out, from 0 on its owner's back to 1 in their paws. */
+  private drawn = 0;
+  /** Seconds since its owner let go of a line that was still out. */
+  private returning: number | null = null;
 
   /** `tell` hears about it once there's something to show. */
   constructor(
@@ -272,6 +300,7 @@ export class Angler {
   cast({ x, z }: Point, already = false) {
     this.stop();
     this.spot.set(x, 0, z);
+    if (already) this.drawn = 1;
     this.start(already ? 'wait' : 'cast');
   }
 
@@ -299,6 +328,7 @@ export class Angler {
     this.caught = caught;
     this.addPrize(caught);
     this.start('carry');
+    this.drawn = 1;
     this.time = PROUD;
     this.swing.reset();
   }
@@ -319,17 +349,21 @@ export class Angler {
     this.root.add(this.prize.mesh, this.prize.loose);
   }
 
-  /** Puts everything away. */
+  /** Ends whatever it was, and puts the rod away. */
   stop() {
+    if (this.isFishing && this.bobber.visible) {
+      this.returning = 0;
+      this.from.copy(this.bobber.position);
+    }
     this.prize?.dispose();
     this.prize = null;
     this.caught = null;
     this.phase = null;
-    this.cat.fishing = null;
   }
 
   private start(phase: FishingPhase) {
     this.phase = phase;
+    this.returning = null;
     this.time = 0;
     this.nibble = 1;
     this.nextNibble = NIBBLES[0] + Math.random() * (NIBBLES[1] - NIBBLES[0]);
@@ -339,10 +373,15 @@ export class Angler {
   /** After the cat has moved. It's `stowed` while there's no paw left for the rod. */
   update(seconds: number, splashes: Splashes, stowed: boolean) {
     this.fallBack(seconds, splashes);
-    this.time += seconds;
     const { phase } = this;
+    const out = phase !== null && !stowed;
+    if (this.returning !== null && (this.returning += seconds) > DRAW.line) this.returning = null;
+    if (out) this.drawn = Math.min(1, this.drawn + seconds / DRAW.out);
+    else if (this.returning === null) this.drawn = Math.max(0, this.drawn - seconds / DRAW.away);
+    // Nobody casts before they have it in their paws
+    if (phase !== 'cast' || this.drawn === 1) this.time += seconds;
     if (phase && this.time > SECONDS[phase]) this.finish(phase, splashes);
-    this.show(seconds, splashes, stowed);
+    this.show(seconds, splashes, out);
   }
 
   private finish(phase: FishingPhase, splashes: Splashes) {
@@ -357,29 +396,29 @@ export class Angler {
     } else this.stop();
   }
 
-  private show(seconds: number, splashes: Splashes, stowed: boolean) {
-    const { phase, time, cat, rod, line, bobber, prize, spot, held } = this;
-    const visible = phase !== null && !stowed;
-    rod.visible = visible;
-    line.mesh.visible = visible && phase !== 'toss';
-    bobber.visible = (visible && this.isFishing) || phase === 'reel';
-    prize?.setVisible(visible);
+  private show(seconds: number, splashes: Splashes, out: boolean) {
+    const { phase, time, cat, rod, line, bobber, prize, spot, drawn } = this;
+    const ready = out && drawn === 1;
+    rod.visible = drawn > 0.12;
+    line.mesh.visible = (rod.visible && !!prize) || (ready && phase !== 'toss') || this.returning !== null;
+    bobber.visible = (ready && (this.isFishing || phase === 'reel')) || this.returning !== null;
+    // What hangs on it goes along
+    const size = smooth(0.15, 0.7, drawn);
+    prize?.setVisible(rod.visible && size > 0, ready);
+    prize?.mesh.scale.setScalar(Math.max(size, 0.01));
     cat.fishing = null;
-    if (!phase || !visible) return;
+    if (drawn === 0) return;
 
-    const one = phase === 'carry' || phase === 'toss' || (phase === 'pull' && time > SECONDS.pull / 2);
-    // Everything moves on from where it was, or starts there
-    const ease = phase === 'cast' && time < 0.1 ? 1 : 1 - Math.exp(-(phase === 'pull' || one ? 12 : 30) * seconds);
-    rod.position.lerp(one ? GRIPS.one : GRIPS.both, ease);
-    cat.fishing = { phase, time, caught: this.caught, paws: one ? { right: rod.position } : PAWS_ON_ROD };
-    const target = rodAt(phase, time);
-    for (const key of ['up', 'over', 'bend'] as const) held[key] += (target[key] - held[key]) * ease;
-    rod.rotation.set(-held.up, 0, held.over);
-    for (const [i, part] of this.parts.entries()) part.rotation.x = i * held.bend;
+    this.holdRod(seconds);
     cat.chest.updateWorldMatrix(true, true);
     const tip = this.tip.getWorldPosition(new THREE.Vector3());
 
-    if (phase === 'cast') {
+    if (this.returning !== null) {
+      const back = tip.clone().setY(tip.y - 0.16);
+      bobber.position.copy(fly(this.from, back, smooth(0, DRAW.line, this.returning), 0.4));
+      line.follow(hanging(tip, bobber.position, 0));
+    } else if (!ready && !prize) return;
+    else if (phase === 'cast') {
       const part = THREE.MathUtils.clamp((time - THROW.from) / (THROW.to - THROW.from), 0, 1);
       if (part === 0) this.from.copy(tip).setY(tip.y - 0.16);
       const wasFlying = bobber.position.y > 0.02;
@@ -428,6 +467,44 @@ export class Angler {
     }
   }
 
+  /** The rod in its owner's paws, or on the way there from their back. */
+  private holdRod(seconds: number) {
+    const { phase, time, cat, rod, held, grip, drawn } = this;
+    const one = phase === 'carry' || phase === 'toss' || (phase === 'pull' && time > SECONDS.pull / 2);
+    if (phase) {
+      // Everything moves on from where it was, or starts there
+      const starts = phase === 'cast' && time < 0.1;
+      const ease = starts ? 1 : 1 - Math.exp(-(phase === 'pull' || one ? 12 : 30) * seconds);
+      grip.lerp(one ? GRIPS.one : GRIPS.both, ease);
+      const target = rodAt(phase, time);
+      for (const key of ['up', 'over', 'bend'] as const) held[key] += (target[key] - held[key]) * ease;
+    }
+    // Around its owner's head, in a curve that passes beside it
+    const part = smooth(0.12, 0.75, drawn);
+    const curve = (from: number, middle: number, to: number) =>
+      from * (1 - part) ** 2 + middle * 2 * part * (1 - part) + to * part ** 2;
+    for (const axis of ['x', 'y', 'z'] as const) {
+      rod.position[axis] = curve(ON_BACK.spot[axis], BESIDE.spot[axis], grip[axis]);
+    }
+    // It whips past where it's going to be
+    const whip = during(0.6, 1, drawn);
+    rod.rotation.set(
+      -curve(ON_BACK.up, BESIDE.up, held.up) + whip * 0.3,
+      0,
+      curve(ON_BACK.over, BESIDE.over, held.over),
+    );
+    for (const [i, piece] of this.parts.entries()) {
+      piece.rotation.x = i * (held.bend - whip * 0.16);
+      if (i === 0) continue;
+      // The pieces slide out of each other, one after the other
+      const slid = smooth(0.3 + i * 0.17, 0.5 + i * 0.17, drawn);
+      piece.position.z = ((slid - 1) * ROD.length) / ROD.parts;
+      piece.scale.set(0.6 + slid * 0.4, 0.6 + slid * 0.4, 1);
+    }
+    const both = !one && drawn > 0.8 && phase !== null;
+    cat.fishing = { phase, time, drawn, caught: this.caught, paws: both ? PAWS_ON_ROD : { right: rod.position } };
+  }
+
   /** Hangs the catch on the hook, along the line, with its side to where the cat looks. */
   private hang(prize: THREE.Mesh, tip: THREE.Vector3, length: number) {
     const { time, caught } = this;
@@ -443,7 +520,10 @@ export class Angler {
     prize.quaternion.setFromRotationMatrix(prize.matrix);
     if (!star && caught?.kind !== 'boot') {
       // It wriggles a lot at first, and now and then later on
-      const lively = this.phase === 'pull' ? 1 : Math.max(Math.exp(-time * 0.9), smooth(0.8, 1, sin(time * 0.7)) * 0.6);
+      const lively =
+        this.phase === 'pull'
+          ? 1
+          : Math.max(this.swing.shaken, Math.exp(-time * 0.9), smooth(0.8, 1, sin(time * 0.7)) * 0.6);
       prize.rotateZ(sin(time * 24) * 0.2 * lively);
     }
     const middle = new THREE.Vector3(star ? 0 : HOOK, star ? HOOK : 0, 0).multiplyScalar(length);

@@ -254,8 +254,9 @@ export class Prize {
     for (const end of this.ends) end.update(this.mesh, seconds);
   }
 
-  setVisible(visible: boolean) {
-    this.mesh.visible = this.loose.visible = visible;
+  setVisible(visible: boolean, loose = visible) {
+    this.mesh.visible = visible;
+    this.loose.visible = visible && loose;
   }
 
   dispose() {

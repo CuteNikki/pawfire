@@ -74,8 +74,30 @@ describe('a catch on the line', () => {
         const tip = new THREE.Vector3(Math.sin(yaw) * ROD, 1, Math.cos(yaw) * ROD);
         const hook = swing.update(tip, LINE, frame);
         expect(hook.distanceTo(tip)).toBeCloseTo(LINE);
-        expect(tip.y - hook.y).toBeGreaterThan(LINE * 0.8);
+        expect(tip.y - hook.y).toBeGreaterThan(LINE * 0.75);
       }
+    }
+  });
+
+  test('bounces and swings when its owner jumps, and calms down again', () => {
+    for (const frame of [1 / 30, 1 / 60, 1 / 300]) {
+      const swing = new Pendulum();
+      const [lengths, sides] = [[] as number[], [] as number[]];
+      for (let time = 0; time < 8; time += frame) {
+        // Up at 5 m/s, and back on the ground after half a second
+        const height = time < 1 ? 0 : Math.max(0, 5 * (time - 1) - 10 * (time - 1) ** 2);
+        const tip = new THREE.Vector3(0, 1 + height, 0);
+        const hook = swing.update(tip, LINE, frame);
+        if (time > 7.5) expect(hook.distanceTo(tip.setY(tip.y - LINE))).toBeLessThan(0.01);
+        else if (time > 1) {
+          lengths.push(hook.distanceTo(tip));
+          sides.push(Math.hypot(hook.x, hook.z));
+        }
+      }
+      expect(Math.max(...lengths)).toBeGreaterThan(LINE * 1.1);
+      expect(Math.max(...lengths)).toBeLessThan(LINE * 1.4);
+      expect(Math.min(...lengths)).toBeGreaterThan(LINE * 0.6);
+      expect(Math.max(...sides)).toBeGreaterThan(LINE * 0.25);
     }
   });
 
