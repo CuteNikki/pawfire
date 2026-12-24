@@ -72,7 +72,8 @@ export class Keyboard {
 }
 
 const PITCH = { min: -0.1, max: 1.25 };
-const DISTANCE = { min: 2, max: 12 };
+/** How close the camera gets to the player's cat, and how far away, in metres. */
+export const DISTANCE = { min: 2, max: 12 };
 
 /** A camera on a string around the player: drag to turn, scroll to zoom. */
 export class OrbitCamera {
@@ -80,7 +81,9 @@ export class OrbitCamera {
   yaw = 0;
   pitch = 0.3;
   distance = 5.2;
-  /** Dragging and scrolling do nothing while this is off. */
+  /** How close and how far away scrolling takes it. */
+  range = DISTANCE;
+  /** Dragging does nothing while this is off. */
   enabled = false;
   private focus = new THREE.Vector3();
   private shown = { yaw: 0, pitch: 0.3, distance: 5.2 };
@@ -99,7 +102,7 @@ export class OrbitCamera {
       (event) => {
         if (!this.enabled || !element.hasPointerCapture(event.pointerId)) return;
         this.yaw -= event.movementX * 0.005;
-        this.pitch = THREE.MathUtils.clamp(this.pitch + event.movementY * 0.004, PITCH.min, PITCH.max);
+        this.tilt(event.movementY);
       },
       { signal },
     );
@@ -107,12 +110,16 @@ export class OrbitCamera {
       'wheel',
       (event) => {
         event.preventDefault();
-        if (!this.enabled) return;
         const factor = Math.exp(THREE.MathUtils.clamp(event.deltaY, -120, 120) * 0.0012);
-        this.distance = THREE.MathUtils.clamp(this.distance * factor, DISTANCE.min, DISTANCE.max);
+        this.distance = THREE.MathUtils.clamp(this.distance * factor, this.range.min, this.range.max);
       },
       { signal, passive: false },
     );
+  }
+
+  /** Up and down, by as many pixels as the mouse moved. */
+  tilt(pixels: number) {
+    this.pitch = THREE.MathUtils.clamp(this.pitch + pixels * 0.004, PITCH.min, PITCH.max);
   }
 
   /** Goes straight to where it is headed, without the glide. */

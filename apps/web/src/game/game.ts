@@ -40,7 +40,7 @@ import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
-import { Keyboard, OrbitCamera } from './controls';
+import { DISTANCE, Keyboard, OrbitCamera } from './controls';
 import { Creatures, type Visitor } from './creatures';
 import { seatNearby } from './edge';
 import { PROUD, type Angler } from './fishing';
@@ -127,6 +127,8 @@ const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, and the height of its middle. */
 const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64 };
+/** How much closer and further away than that scrolling goes there. */
+const MENU_ZOOM = { min: 0.58, max: 1.7 };
 /** Others this close to the line of sight are in the way, in metres, up to this part of the way to the cat. */
 const IN_THE_WAY = { near: 0.9, until: 0.95 };
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
@@ -168,6 +170,8 @@ export class Game {
   private menu = { left: 0, bottom: 0 };
   /** How far the picture is moved over, in pixels, for the cat to stand next to the menu. */
   private shift = new THREE.Vector2();
+  /** How far away the whole cat just fits next to the menu, in metres. */
+  private fit = MENU_CAMERA.distance;
   /** Where the camera was before the player's cat had to pose for it. */
   private posing: { yaw: number; pitch: number; distance: number } | null = null;
   private settings = DEFAULT_SETTINGS;
@@ -231,11 +235,13 @@ export class Game {
     this.portraits = new Portraits(look);
     this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
-    // In the menu, dragging turns the cat around
+    // In the menu, dragging turns the cat around, and shows it from above
     canvas.addEventListener(
       'pointermove',
       (event) => {
-        if (!this.playing && event.buttons) this.yaw += event.movementX * 0.012;
+        if (this.playing || !event.buttons) return;
+        this.yaw += event.movementX * 0.012;
+        this.orbit.tilt(event.movementY);
       },
       { signal: this.listeners.signal },
     );
@@ -576,8 +582,7 @@ export class Game {
     this.me.cat.setFloatie(false);
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
-    Object.assign(this.orbit, MENU_CAMERA);
-    this.orbit.enabled = false;
+    Object.assign(this.orbit, MENU_CAMERA, { range: DISTANCE, enabled: false });
     this.resize();
     this.orbit.snap(this.eyes());
   }
@@ -1014,7 +1019,9 @@ export class Game {
   private eyes() {
     const emote = this.me.cat.currentEmote;
     const low = isLying(emote) ? LOW_EYES.lie : emote === 'sit' ? LOW_EYES.sit : EYE_HEIGHT;
-    const height = this.isPosing ? Math.min(low, MENU_FRAME.middle) : low;
+    // From all of it up to its face, the closer the player zooms in on it
+    const closer = THREE.MathUtils.smoothstep(1 - this.orbit.distance / this.fit, 0, 1 - MENU_ZOOM.min);
+    const height = this.isPosing ? THREE.MathUtils.lerp(Math.min(low, MENU_FRAME.middle), low, closer) : low;
     // The camera doesn't go under with it
     const y = this.sinking === null ? this.body.y : Math.max(this.body.y, -WADE_DEPTH);
     return new THREE.Vector3(this.body.x, y + height, this.body.z);
@@ -1043,8 +1050,13 @@ export class Game {
       const { left, bottom } = this.menu;
       const free = { width: Math.max(1, width - left), height: Math.max(1, height - bottom) };
       const metres = Math.max(MENU_FRAME.width / free.width, MENU_FRAME.height / free.height) * height;
-      this.orbit.distance = metres / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    }
+      const fit = metres / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      // Still zoomed in as much as before
+      const zoom = this.orbit.range === DISTANCE ? 1 : this.orbit.distance / this.fit;
+      this.fit = fit;
+      this.orbit.distance = fit * zoom;
+      this.orbit.range = { min: fit * MENU_ZOOM.min, max: fit * MENU_ZOOM.max };
+    } else this.orbit.range = DISTANCE;
     this.shiftView(this.playing ? 0 : 1);
     camera.updateProjectionMatrix();
   }
