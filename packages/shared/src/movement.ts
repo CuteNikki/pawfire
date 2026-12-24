@@ -5,6 +5,8 @@ export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 6.4;
 export const JUMP_SPEED = 6.8;
 export const GRAVITY = 17;
+/** How fast players speed up, slow down once they let go, and do either in the air, in m/s per second. */
+const PUSH = { start: 42, stop: 34, air: 20 };
 /** The highest step players walk up without jumping. */
 const STEP_HEIGHT = 0.45;
 /** The same for logs, rocks and tents, which are there to jump on. */
@@ -24,9 +26,15 @@ export interface Body {
   /** Upward speed, while in the air. */
   rise: number;
   grounded: boolean;
-  /** How fast it moves when told to, in m/s. In the air that stays as it was on the ground. */
+  /** Speed over the ground, in m/s. */
+  vx: number;
+  vz: number;
+  /** The most it can move at in the air, which is how fast it left the ground. */
   pace: number;
 }
+
+/** What a player who just stands there has in common with every other one. */
+export const STANDING = { rise: 0, grounded: true, vx: 0, vz: 0, pace: WALK_SPEED } as const;
 
 export interface MoveInput {
   /** Direction on the ground, at most 1 long. */
@@ -43,18 +51,27 @@ function canStand(x: number, z: number, y: number) {
   return floorHeight(x, z) >= -WADE_DEPTH;
 }
 
+/** Brings a player closer to the speed they want. */
+function speedUp(body: Body, { x, z, run }: MoveInput, seconds: number) {
+  // There's nothing to push off from in the air, so running has to start before the jump
+  const speed = body.grounded ? (run ? RUN_SPEED : WALK_SPEED) : body.pace;
+  const push = body.grounded ? (x || z ? PUSH.start : PUSH.stop) : PUSH.air;
+  const [dx, dz] = [x * speed - body.vx, z * speed - body.vz];
+  const part = Math.min(1, (push * seconds) / (Math.hypot(dx, dz) || 1));
+  body.vx += dx * part;
+  body.vz += dz * part;
+}
+
 /** Moves a player by one frame, changing `body`. */
 export function step(body: Body, input: MoveInput, seconds: number) {
-  // There's nothing to push off from in the air, so running has to start before the jump
-  const moving = input.x !== 0 || input.z !== 0;
-  if (body.grounded) body.pace = input.run && moving ? RUN_SPEED : WALK_SPEED;
-  const speed = body.pace;
+  const wasGrounded = body.grounded;
+  speedUp(body, input, seconds);
   const before = surfaceAt(body.x, body.z, body.y, PROP_STEP);
-  let x = body.x + input.x * speed * seconds;
-  let z = body.z + input.z * speed * seconds;
+  let x = body.x + body.vx * seconds;
+  let z = body.z + body.vz * seconds;
 
   // Walking into something stops there and then. Whoever slips off its edge gets out of it bit by bit.
-  const most = Math.hypot(input.x, input.z) * speed * seconds + SLIP_SPEED * seconds;
+  const most = Math.hypot(body.vx, body.vz) * seconds + SLIP_SPEED * seconds;
   for (const prop of PROPS) {
     const push = pushOut(prop, x, z, body.y, PLAYER_RADIUS, PROP_STEP);
     if (!push) continue;
@@ -83,6 +100,7 @@ export function step(body: Body, input: MoveInput, seconds: number) {
     body.y = floor.height;
     return;
   }
+  if (wasGrounded) body.pace = Math.max(WALK_SPEED, Math.hypot(body.vx, body.vz));
   body.grounded = false;
   body.rise -= GRAVITY * seconds;
   body.y += body.rise * seconds;

@@ -130,6 +130,8 @@ export class Cat {
   private change: Change | null = null;
   /** Seconds it has been in the air, and since it landed from a real jump. */
   private airborne = 0;
+  /** Its speed of a moment ago, in m/s. */
+  private usualSpeed = 0;
   private landed = Infinity;
   /** Seconds since the look last changed, for a little bounce. */
   private bounce = 10;
@@ -248,6 +250,7 @@ export class Cat {
     this.bounce += seconds;
     this.hurt += seconds;
     this.landed += seconds;
+    this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
     this.tailFire.update(this.time, seconds);
@@ -300,6 +303,8 @@ export class Cat {
       else if (!this.emote) POSES.idle[style]?.(pose, time, 0);
     }
     if (this.emote) perform(POSES[this.emote][style], pose, this.emoteTime);
+    // Into it to get going, and back to stop
+    if (!this.emote && grounded) pose.lean += THREE.MathUtils.clamp((speed - this.usualSpeed) * 0.05, -0.24, 0.12);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(this.emote)) scratch(seen, time);

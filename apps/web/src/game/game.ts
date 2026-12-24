@@ -9,8 +9,8 @@ import {
   SEEDS,
   SEND_RATE,
   SPAWN,
+  STANDING,
   step,
-  WALK_SPEED,
   type Body,
   type ClientEvent,
   type Dance,
@@ -62,14 +62,7 @@ export class Game {
   private resizes: ResizeObserver;
 
   private readonly me: Avatar;
-  private body: Body = {
-    x: SPAWN.x,
-    y: floorHeight(SPAWN.x, SPAWN.z),
-    z: SPAWN.z,
-    rise: 0,
-    grounded: true,
-    pace: WALK_SPEED,
-  };
+  private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, ...STANDING };
   private yaw = 0;
   private speed = 0;
   private playing = false;
@@ -185,7 +178,7 @@ export class Game {
   private act(emote: Emote, dance: Dance | null) {
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
-    if (this.keyboard.direction().lengthSq() === 0) this.speed = 0;
+    if (this.keyboard.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
     this.sendPose(performance.now());
     this.me.cat.play(emote, dance);
     this.send({ type: 'emote', emote, seed: dance?.seed });
@@ -376,7 +369,7 @@ export class Game {
   }
 
   private moveTo(pose: Pose) {
-    Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, rise: 0, grounded: pose.grounded });
+    Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, ...STANDING, grounded: pose.grounded });
     this.yaw = pose.yaw;
     this.speed = 0;
     this.lastSent = JSON.stringify(this.pose());

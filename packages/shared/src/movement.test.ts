@@ -1,13 +1,22 @@
 import { expect, test } from 'bun:test';
 
-import { DistanceBudget, isReachable, RUN_SPEED, step, WALK_SPEED, type Body, type MoveInput } from './movement';
+import {
+  DistanceBudget,
+  isReachable,
+  RUN_SPEED,
+  STANDING,
+  step,
+  WALK_SPEED,
+  type Body,
+  type MoveInput,
+} from './movement';
 import { CAMPFIRE, DOCK, floorHeight, PROPS, SPAWN, WADE_DEPTH } from './world';
 
 const FRAME = 1 / 60;
 const still: MoveInput = { x: 0, z: 0, run: false, jump: false };
 
 function bodyAt(x: number, z: number): Body {
-  return { x, z, y: floorHeight(x, z), rise: 0, grounded: true, pace: WALK_SPEED };
+  return { x, z, y: floorHeight(x, z), ...STANDING };
 }
 
 function walk(body: Body, input: Partial<MoveInput>, seconds: number, eachFrame?: () => void) {
@@ -44,7 +53,8 @@ test('a jump comes back down', () => {
 
 test('a jump keeps the speed it began with, whatever happens to the run key', () => {
   const jumpLength = (run: boolean, runInAir: boolean) => {
-    const body = bodyAt(SPAWN.x, SPAWN.z);
+    const body = bodyAt(SPAWN.x - 2, SPAWN.z);
+    walk(body, { x: 1, run }, 0.4);
     step(body, { ...still, x: 1, run, jump: true }, FRAME);
     const from = body.x;
     let frames = 0;
@@ -56,6 +66,29 @@ test('a jump keeps the speed it began with, whatever happens to the run key', ()
   };
   expect(jumpLength(false, true)).toBeCloseTo(WALK_SPEED);
   expect(jumpLength(true, false)).toBeCloseTo(RUN_SPEED);
+});
+
+test('speeding up and slowing down take a moment, but not a long one', () => {
+  const body = bodyAt(SPAWN.x, SPAWN.z);
+  const speed = () => Math.hypot(body.vx, body.vz);
+  walk(body, { x: 1, run: true }, 0.05);
+  expect(speed()).toBeGreaterThan(1);
+  expect(speed()).toBeLessThan(RUN_SPEED * 0.6);
+  walk(body, { x: 1, run: true }, 0.15);
+  expect(speed()).toBeCloseTo(RUN_SPEED);
+  const from = body.x;
+  walk(body, {}, 0.25);
+  expect(speed()).toBe(0);
+  expect(body.x - from).toBeGreaterThan(0.2);
+  expect(body.x - from).toBeLessThan(0.8);
+});
+
+test('nobody speeds up to a run in the air', () => {
+  const body = bodyAt(SPAWN.x, SPAWN.z);
+  step(body, { ...still, x: 1, run: true, jump: true }, FRAME);
+  walk(body, { x: 1, run: true }, 0.4);
+  expect(body.grounded).toBe(false);
+  expect(Math.hypot(body.vx, body.vz)).toBeCloseTo(WALK_SPEED);
 });
 
 test('the dock can be walked onto from the beach, and its end stops nobody from standing there', () => {
