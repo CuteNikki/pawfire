@@ -54,6 +54,9 @@ const RUNNING = (WALK_SPEED + RUN_SPEED) / 2;
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
+/** How long a landing presses the cat down, and how long it has to fall for that, in seconds. */
+const LANDING = 0.22;
+const SHORT_FALL = 0.25;
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 3;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
@@ -125,6 +128,9 @@ export class Cat {
   private doing: { action: Action; way: string } = { action: 'idle', way: '' };
   /** How it gets there from what it did before. */
   private change: Change | null = null;
+  /** Seconds it has been in the air, and since it landed from a real jump. */
+  private airborne = 0;
+  private landed = Infinity;
   /** Seconds since the look last changed, for a little bounce. */
   private bounce = 10;
 
@@ -241,6 +247,9 @@ export class Cat {
     if (this.dance && state.time !== undefined) this.emoteTime = Math.max(0, (state.time - this.dance.since) / 1000);
     this.bounce += seconds;
     this.hurt += seconds;
+    this.landed += seconds;
+    if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
+    this.airborne = state.grounded ? 0 : this.airborne + seconds;
     this.tailFire.update(this.time, seconds);
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
@@ -309,11 +318,12 @@ export class Cat {
   private apply() {
     const { joints, bones } = this;
     bones.hips.rotation.set(joints.lean, joints.twist + joints.roll, joints.sway);
-    const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
+    const landing = this.landed < LANDING ? Math.sin((this.landed / LANDING) * Math.PI) * -0.16 : 0;
+    const squash = joints.squash + landing + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
     // Squashed from its soles up, which stay where they are
     const ground = STAND + joints.hop + SOLES;
-    bones.hips.position.set(joints.shift, ground + (JOINTS.hips[1] - SOLES) * (1 + squash), 0);
+    bones.hips.position.set(joints.shift, ground + (JOINTS.hips[1] - SOLES) * (1 + squash), joints.surge);
     bones.chest.rotation.set(joints.chestLean, joints.chestTwist, joints.chestSway);
     bones.head.position.copy(NECK).add(HEAD_OFFSET.set(joints.headShift, 0, joints.headAhead));
     bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);

@@ -10,6 +10,8 @@ export const REST = {
   sway: 0,
   twist: 0,
   shift: 0,
+  /** How far the whole cat is ahead of where it would be at an even speed, in metres. */
+  surge: 0,
   /** Of the chest against the hips. The head and the arms go along. */
   chestLean: 0,
   chestSway: 0,
@@ -52,12 +54,35 @@ type Take = (pose: Joints, time: number, effort: number) => void;
 const { sin, abs, max, PI } = Math;
 const beatOf = (time: number) => time * PI * 2;
 
-/** Little jumps, `height` high: stretched in the air and squashed on the ground. Returns how far up it is, up to 1. */
+/** How much of a little jump is spent on the ground, landing and pushing off again. */
+const GROUNDED = 0.24;
+
+/**
+ * Little jumps, `height` high, one for every half turn of `phase`: squashed on the ground, stretched on the way up
+ * and down. Returns how far up it is, up to 1.
+ */
 function bounce(pose: Joints, phase: number, height: number) {
-  const up = abs(sin(phase));
+  // From -0.5 to 0.5, with the landing in the middle
+  const part = phase / PI - Math.round(phase / PI);
+  if (abs(part) < GROUNDED / 2) {
+    pose.hop = 0;
+    pose.squash -= Math.cos((part / GROUNDED) * PI) * 0.1;
+    return 0;
+  }
+  // From 1 when it leaves the ground, to 0 at the top, and back
+  const fall = (0.5 - abs(part)) / (0.5 - GROUNDED / 2);
+  const up = 1 - fall * fall;
   pose.hop = up * height;
-  pose.squash += up * 0.1 - 0.065;
+  pose.squash += fall * 0.06;
   return up;
+}
+
+/**
+ * Nobody gets ahead evenly on their feet: every landing slows them down, and every push speeds them up again.
+ * `phase` is that of the jumps, or the steps, and `reach` how far they get ahead and behind, in metres.
+ */
+function surge(pose: Joints, phase: number, reach: number) {
+  pose.surge = sin(phase * 2) * -reach;
 }
 
 /** What every way of walking has in common. */
@@ -79,6 +104,7 @@ const step: Take = (pose, stride, effort) => {
   pose.chestSway = sin(stride) * -0.05;
   pose.tailWag = sin(stride) * 0.25;
   pose.tailLift = effort * 0.14;
+  surge(pose, stride, 0.03);
 };
 
 /** Skipping: a hop on every step, one knee up and the other paw ahead. */
@@ -86,6 +112,7 @@ const skip: Take = (pose, stride, effort) => {
   // Every hop takes as long as two steps
   const side = sin(stride / 2);
   const up = bounce(pose, stride / 2, 0.05 + effort * 0.15);
+  surge(pose, stride / 2, 0.07 + effort * 0.08);
   pose.leftLeg = max(0, side) * -1.15 + max(0, -side) * 0.5;
   pose.rightLeg = max(0, -side) * -1.15 + max(0, side) * 0.5;
   pose.leftArm = pose.rightArm = 0.6 + up * 0.35;
@@ -98,6 +125,30 @@ const skip: Take = (pose, stride, effort) => {
   pose.tilt = side * 0.1;
   pose.tailLift = 0.08 + up * 0.18;
   pose.tailWag = side * 0.4;
+};
+
+/** How much of a bound is spent on the ground. */
+const PUSH = 0.3;
+
+/** Bounding like a bunny, both feet at once: it slows down where it lands, pushes off and shoots ahead. */
+const bound: Take = (pose, stride, effort) => {
+  const part = (stride / (PI * 2.6)) % 1;
+  const landed = part < PUSH;
+  const time = landed ? part / PUSH : (part - PUSH) / (1 - PUSH);
+  // From 1 at the landing to -1 when it pushes off, and back in the air
+  const ahead = landed ? 1 - 2 * time : 2 * smooth(0, 1, time) - 1;
+  const up = landed ? 0 : 4 * time * (1 - time);
+  pose.hop = up * effort * 0.34;
+  pose.surge = (landed ? ahead : 2 * time - 1) * effort * 0.3;
+  pose.squash = landed ? sin(time * PI) * -0.16 : 0.09 * (1 - time);
+  // The feet stay behind while they push, and reach ahead for the landing
+  pose.leftLeg = pose.rightLeg = 0.1 - ahead * 0.85;
+  pose.leftArm = pose.rightArm = 0.75;
+  pose.leftArmSwing = pose.rightArmSwing = -0.15 + ahead * 0.75;
+  pose.lean = effort * (0.16 - ahead * 0.1);
+  pose.chestLean = 0.05 + ahead * 0.12;
+  pose.nod = -0.1 - ahead * 0.06;
+  pose.tailLift = 0.05 + up * 0.25;
 };
 
 /** With its paws beside its hips. Any further in or ahead they would be inside the legs. */
@@ -234,6 +285,7 @@ export const POSES: Record<Action, readonly Take[]> = {
     (pose, stride, effort) => {
       step(pose, stride, effort);
       pose.hop *= 1.7;
+      pose.surge *= 1.7;
       pose.tilt = sin(stride) * 0.09;
       pose.tailLift += 0.06;
     },
@@ -298,19 +350,7 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.chestTwist *= 0.4;
       pose.tailLift = 0.05;
     },
-    // Bounding like a bunny, both feet at once
-    (pose, stride, effort) => {
-      const up = bounce(pose, stride / 2, effort * 0.24);
-      // Behind when it pushes off, ahead when it lands
-      const reach = Math.cos(stride) * -0.35 - sin(stride) * 0.75;
-      pose.leftLeg = pose.rightLeg = -reach - 0.35;
-      pose.leftArm = pose.rightArm = 0.75;
-      pose.leftArmSwing = pose.rightArmSwing = reach * 0.9;
-      pose.lean = effort * 0.14;
-      pose.chestLean = 0.1 - up * 0.16;
-      pose.nod = -0.12;
-      pose.tailLift = up * 0.25;
-    },
+    bound,
     // Arms out, a plane that flies its curves
     (pose, stride, effort) => {
       step(pose, stride, effort);
