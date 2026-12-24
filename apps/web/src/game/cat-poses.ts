@@ -44,7 +44,7 @@ export const REST = {
 };
 export type Joints = typeof REST;
 
-export type Action = Emote | 'idle' | 'walk' | 'jump';
+export type Action = Emote | 'idle' | 'walk' | 'run' | 'jump';
 
 /** One way to do something: changes the pose, for a moment in seconds, or in steps while walking. */
 type Take = (pose: Joints, time: number, effort: number) => void;
@@ -79,6 +79,25 @@ const step: Take = (pose, stride, effort) => {
   pose.chestSway = sin(stride) * -0.05;
   pose.tailWag = sin(stride) * 0.25;
   pose.tailLift = effort * 0.14;
+};
+
+/** Skipping: a hop on every step, one knee up and the other paw ahead. */
+const skip: Take = (pose, stride, effort) => {
+  // Every hop takes as long as two steps
+  const side = sin(stride / 2);
+  const up = bounce(pose, stride / 2, 0.05 + effort * 0.15);
+  pose.leftLeg = max(0, side) * -1.15 + max(0, -side) * 0.5;
+  pose.rightLeg = max(0, -side) * -1.15 + max(0, side) * 0.5;
+  pose.leftArm = pose.rightArm = 0.6 + up * 0.35;
+  pose.leftArmSwing = side * 1.05;
+  pose.rightArmSwing = -side * 1.05;
+  pose.lean = effort * 0.08;
+  pose.twist = side * -0.1;
+  pose.chestTwist = side * 0.3;
+  pose.chestLean = 0.05 - up * 0.13;
+  pose.tilt = side * 0.1;
+  pose.tailLift = 0.08 + up * 0.18;
+  pose.tailWag = side * 0.4;
 };
 
 /** With its paws beside its hips. Any further in or ahead they would be inside the legs. */
@@ -234,6 +253,75 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.sway *= 1.8;
       pose.shift *= 2;
       pose.tailWag *= 1.5;
+    },
+    skip,
+    // Marching, knees and chin up
+    (pose, stride, effort) => {
+      step(pose, stride, effort);
+      const side = sin(stride);
+      pose.leftLeg = max(0, side) * 0.3 - max(0, -side) * 1.05;
+      pose.rightLeg = max(0, -side) * 0.3 - max(0, side) * 1.05;
+      pose.leftArmSwing = side * -0.95;
+      pose.rightArmSwing = side * 0.95;
+      pose.lean = 0;
+      pose.chestLean = -0.08;
+      pose.nod = -0.06;
+      pose.tailLift = 0.16;
+    },
+    // Waddling like a penguin
+    (pose, stride, effort) => {
+      step(pose, stride, effort);
+      const side = sin(stride);
+      pose.leftLeg *= 0.6;
+      pose.rightLeg *= 0.6;
+      pose.shift = side * 0.03;
+      pose.sway = side * 0.12;
+      pose.chestSway = side * 0.08;
+      pose.tilt = side * -0.1;
+      pose.leftArm = pose.rightArm = 0.85;
+      pose.leftArmSwing = pose.rightArmSwing = 0.25;
+      pose.tailWag = side * 0.5;
+    },
+  ],
+  run: [
+    step,
+    skip,
+    // Paws trailing behind, head first
+    (pose, stride, effort) => {
+      step(pose, stride, effort);
+      pose.lean = effort * 0.3;
+      pose.chestLean = 0.12;
+      pose.nod = -0.32;
+      pose.leftArm = 0.55 + sin(stride * 2) * 0.06;
+      pose.rightArm = 0.55 - sin(stride * 2) * 0.06;
+      pose.leftArmSwing = pose.rightArmSwing = 1.15;
+      pose.chestTwist *= 0.4;
+      pose.tailLift = 0.05;
+    },
+    // Bounding like a bunny, both feet at once
+    (pose, stride, effort) => {
+      const up = bounce(pose, stride / 2, effort * 0.24);
+      // Behind when it pushes off, ahead when it lands
+      const reach = Math.cos(stride) * -0.35 - sin(stride) * 0.75;
+      pose.leftLeg = pose.rightLeg = -reach - 0.35;
+      pose.leftArm = pose.rightArm = 0.75;
+      pose.leftArmSwing = pose.rightArmSwing = reach * 0.9;
+      pose.lean = effort * 0.14;
+      pose.chestLean = 0.1 - up * 0.16;
+      pose.nod = -0.12;
+      pose.tailLift = up * 0.25;
+    },
+    // Arms out, a plane that flies its curves
+    (pose, stride, effort) => {
+      step(pose, stride, effort);
+      const curve = sin(stride / 5);
+      pose.leftArm = 1.5 + curve * 0.35;
+      pose.rightArm = 1.5 - curve * 0.35;
+      pose.leftArmSwing = pose.rightArmSwing = 0.15;
+      pose.sway += curve * 0.08;
+      pose.chestSway = curve * 0.16;
+      pose.chestTwist = curve * 0.1;
+      pose.tilt = curve * -0.08;
     },
   ],
   jump: [
@@ -656,7 +744,7 @@ type Posture = 'up' | 'sit' | 'down';
 const postureOf = (action: Action): Posture =>
   action === 'sit'
     ? 'sit'
-    : action !== 'idle' && action !== 'walk' && action !== 'jump' && isLying(action)
+    : action !== 'idle' && action !== 'walk' && action !== 'run' && action !== 'jump' && isLying(action)
       ? 'down'
       : 'up';
 
@@ -703,7 +791,7 @@ export class Change {
       this.seconds = ROLL_SECONDS;
     } else if (after === 'jump') this.seconds = 0.12;
     // Whoever walks off doesn't take their time
-    else if (after === 'walk') this.seconds = was === 'up' ? 0.2 : 0.4;
+    else if (after === 'walk' || after === 'run') this.seconds = was === 'up' ? 0.2 : 0.4;
     else if (way) ({ seconds: this.seconds, halfway: this.halfway } = way);
     else this.seconds = before === after ? 0.55 : 0.32;
   }
@@ -766,6 +854,7 @@ export function mirrored(pose: Joints): Joints {
 const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   idle: [4, 9],
   walk: [4, 9],
+  run: [4, 8],
   dance: [2.8, 4.8],
   sit: [5, 10],
   lie: [6, 12],

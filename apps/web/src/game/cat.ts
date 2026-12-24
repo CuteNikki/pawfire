@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 
-import { EMOTE_SECONDS, isLasting, isLying, RUN_SPEED, type Dance, type Emote, type Look } from '@campfire/shared';
+import {
+  EMOTE_SECONDS,
+  isLasting,
+  isLying,
+  RUN_SPEED,
+  WALK_SPEED,
+  type Dance,
+  type Emote,
+  type Look,
+} from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
@@ -40,6 +49,8 @@ const SINK = 0.02;
 const UP = new THREE.Vector3(0, 1, 0);
 const ONE = new THREE.Vector3(1, 1, 1);
 const LEVEL = new THREE.Quaternion();
+/** Anything faster than this looks like running, in m/s. */
+const RUNNING = (WALK_SPEED + RUN_SPEED) / 2;
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
@@ -263,7 +274,8 @@ export class Cat {
     pose.tailWag = Math.sin(this.time * 1.7) * 0.16;
 
     const walking = grounded && speed > 0.1;
-    const action = this.emote ?? (walking ? 'walk' : grounded ? 'idle' : 'jump');
+    const gait = speed > RUNNING ? 'run' : 'walk';
+    const action = this.emote ?? (walking ? gait : grounded ? 'idle' : 'jump');
     const { style, side } =
       action === 'dance' && this.choreography
         ? this.choreography.at(this.emoteTime)
@@ -271,7 +283,7 @@ export class Cat {
     const { time } = this;
     if (walking) {
       this.stride += seconds * (5 + speed * 1.7);
-      POSES.walk[style]?.(pose, this.stride, Math.min(1, speed / RUN_SPEED));
+      POSES[gait][style]?.(pose, this.stride, Math.min(1, speed / RUN_SPEED));
     } else {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;
