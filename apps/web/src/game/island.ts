@@ -25,6 +25,7 @@ import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
 import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
+import { snowCapped, snowy, weathered } from './settled';
 import { makeTent } from './tent';
 import { disposeTree, drawn, outlined, painted, toon } from './toon';
 import { makeLog } from './wood';
@@ -106,6 +107,8 @@ export class Island {
     const layers = [0, 1, 2, 3].map((i) => {
       const cone = new THREE.ConeGeometry(1.75 - i * 0.38, 2.1 - i * 0.16, 14, 1, true);
       const position = cone.getAttribute('position');
+      const cap = Array.from({ length: position.count }, (_, v) => Number(position.getY(v) > 0));
+      cone.setAttribute('cap', new THREE.Float32BufferAttribute(cap, 1));
       // Every other branch hangs lower and further out
       for (let v = 0; v < position.count; v++) {
         if (position.getY(v) > 0) continue;
@@ -124,11 +127,12 @@ export class Island {
       );
     });
     const trunk = painted(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 9).translate(0, 0.6, 0), COLORS.bark);
+    trunk.setAttribute('cap', new THREE.Float32BufferAttribute(trunk.getAttribute('position').count, 1));
     const material = toon({ vertexColors: true, side: THREE.DoubleSide });
     return standing(
       'pine',
       mergeGeometries([...layers, trunk]),
-      seeThrough(sway(material, this.air, 0.0018), this.air),
+      snowCapped(seeThrough(sway(material, this.air, 0.0018), this.air)),
       '#d5e6c4',
     );
   }
@@ -156,7 +160,7 @@ export class Island {
     return standing(
       'oak',
       mergeGeometries([...crown, ...wood]),
-      sameFromBehind(seeThrough(sway(material, this.air, 0.0018), this.air)),
+      snowy(sameFromBehind(seeThrough(sway(material, this.air, 0.0018), this.air)), 0.3),
       '#e6f0b8',
     );
   }
@@ -337,7 +341,7 @@ function makeGround() {
       )
       .replace('#include <color_fragment>', GROUND_SHADER);
   };
-  const ground = new THREE.Mesh(geometry, material);
+  const ground = new THREE.Mesh(geometry, weathered(material));
   ground.receiveShadow = true;
   return ground;
 }
@@ -367,7 +371,7 @@ function shapeOf(triangles: readonly number[]) {
 }
 
 function makeRocks() {
-  const material = toon({ color: COLORS.stone });
+  const material = snowy(toon({ color: COLORS.stone }));
   const rocks = new THREE.Group();
   ROCKS.forEach((triangles, shape) => rocks.add(standing('rock', shapeOf(triangles), material, '#d8c9b4', shape)));
   return rocks;
@@ -399,16 +403,16 @@ function makeDock() {
       posts.push(painted(new THREE.CylinderGeometry(0.13, 0.15, 5, 9).translate(x, DOCK.top - 2.1, z), COLORS.bark));
     }
   }
-  const mesh = outlined(mergeGeometries([...planks, ...beams, ...posts]), toon({ vertexColors: true }));
+  const mesh = outlined(mergeGeometries([...planks, ...beams, ...posts]), snowy(toon({ vertexColors: true })));
   group.add(mesh);
   return group;
 }
 
 function makeSign() {
   const group = new THREE.Group();
-  const post = outlined(new THREE.CylinderGeometry(0.07, 0.08, 1.5, 8), toon({ color: COLORS.darkWood }));
+  const post = outlined(new THREE.CylinderGeometry(0.07, 0.08, 1.5, 8), snowy(toon({ color: COLORS.darkWood })));
   post.position.y = 0.6;
-  const board = outlined(new THREE.BoxGeometry(1.15, 0.52, 0.09), toon({ color: COLORS.wood }));
+  const board = outlined(new THREE.BoxGeometry(1.15, 0.52, 0.09), snowy(toon({ color: COLORS.wood })));
   board.position.set(0, 1.12, -0.09);
   const text = new THREE.Mesh(
     new THREE.PlaneGeometry(1.05, 0.44),

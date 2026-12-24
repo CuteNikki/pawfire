@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom } from '@campfire/shared';
 
 import { tube } from './loft';
+import { snowy } from './settled';
 import { outlined, painted, toon } from './toon';
 
 /** The bark is as plain as that of the trees. */
@@ -139,7 +140,7 @@ export function makeLog(index: number) {
       parts.push(plain(under.translate(at[0], at[1] - size * 0.14, at[2]), COLORS.underside));
     }
   }
-  const log = outlined(mergeGeometries(parts), toon({ vertexColors: true }));
+  const log = outlined(mergeGeometries(parts), snowy(toon({ vertexColors: true })));
   log.position.y = LOG.middle;
   return log;
 }

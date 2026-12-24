@@ -5,6 +5,7 @@ import { BED, TENT } from '@campfire/shared';
 
 import { tube } from './loft';
 import { seeThrough, type Air } from './scatter';
+import { snowy } from './settled';
 import { drawn, makeOutline, OUTLINE_WIDTH, outlined, painted, thinner, toon } from './toon';
 import { trunk } from './wood';
 
@@ -398,7 +399,7 @@ export function makeTent(air: Air, index: number) {
   const clears = <Material extends THREE.Material>(material: Material) => seeThrough(material, air, CLOSEST);
   const line = seeThrough(makeOutline(), air, LINES.closest, LINES.wider);
 
-  const cloth = outlined(makeCloth(), clears(toon({ map: drawCloth(style, index + 1) })), line, true);
+  const cloth = outlined(makeCloth(), snowy(clears(toon({ map: drawCloth(style, index + 1) })), 0.35), line, true);
   const { wall, map } = makeBack(style);
   const back = new THREE.Mesh(wall, clears(toon({ map, side: THREE.DoubleSide })));
   back.receiveShadow = true;

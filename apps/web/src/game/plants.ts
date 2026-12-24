@@ -33,6 +33,7 @@ import {
   type Bed,
   type Spot,
 } from './scatter';
+import { frosted, snowy } from './settled';
 import { painted, toon } from './toon';
 
 const grass = new THREE.Color('#7fb75c');
@@ -123,7 +124,7 @@ function makeGrass(room: Room, air: Air) {
       .rotateY(i * 1.26)
       .translate(Math.cos(i * 2.1) * 0.07, 0, Math.sin(i * 2.1) * 0.07);
   });
-  return scatter(mergeGeometries(blades), leaves(air, 0.9, [0.24, 0.35]), 26000, (matrix, color) => {
+  return scatter(mergeGeometries(blades), frosted(leaves(air, 0.9, [0.24, 0.35]), 0.72), 26000, (matrix, color) => {
     const spot = randomSpot(random);
     if (spot.y < 1.05 || Math.hypot(spot.x, spot.z) < 7.5 || isOnPath(spot.x, spot.z, 0.2)) return false;
     if (isUnderTent(spot.x, spot.z, 0.08)) return false;
@@ -150,7 +151,7 @@ function makeDaisies(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   const stem = painted(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5).translate(0, 0.12, 0), '#6aa84f');
   const colors = ['#ffffff', '#ffc4d0', '#ffd98a', '#c9c2ff'];
   const beds = makeBeds(random, 22, [1, 3.6], (spot) => isMeadow(spot, 1), taken);
-  const material = giveWay(sway(toon({ vertexColors: true }), air, 0.3), air, 0.25, 0.35);
+  const material = frosted(giveWay(sway(toon({ vertexColors: true }), air, 0.3), air, 0.25, 0.35), 0.4);
   return scatter(mergeGeometries([bloom, heart, stem]), material, 900, (matrix, color) => {
     // A few grow on their own, anywhere in the grass
     const { bed, ...spot } = random() < 0.12 ? { ...randomSpot(random), bed: null } : spotIn(random, beds);
@@ -192,7 +193,7 @@ function makeLavender(room: Room, air: Air, found: Loose[], taken: Bed[]) {
     ];
   });
   const colors = ['#ffffff', '#e2ecff', '#ffe4fb'];
-  const material = giveWay(sway(toon({ vertexColors: true }), air, 0.25), air, 0.3, 0.45);
+  const material = frosted(giveWay(sway(toon({ vertexColors: true }), air, 0.25), air, 0.3, 0.45), 0.4);
   const beds = makeBeds(random, 8, [1.2, 2.4], (spot) => isMeadow(spot, 1.2), taken);
   return scatter(mergeGeometries(stalks), material, 520, (matrix, color) => {
     const { bed: _, ...spot } = spotIn(random, beds);
@@ -233,7 +234,7 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
     }
   }
   const leafy = giveWay(sway(toon({ vertexColors: true, side: THREE.DoubleSide }), air, 0.02), air, 0.17, 0.8);
-  const material = sameFromBehind(seeThrough(leafy, air));
+  const material = snowy(sameFromBehind(seeThrough(leafy, air)), 0.3);
   // Thickets along the edge of the woods
   const isEdge = (spot: Spot) => {
     const depth = woods(spot.x, spot.z);
@@ -283,7 +284,7 @@ function makeFerns(room: Room, air: Air) {
   );
   return scatter(
     mergeGeometries(fronds),
-    leaves(air, 0.12, [0.24, 0.45], { vertexColors: true }),
+    frosted(leaves(air, 0.12, [0.24, 0.45], { vertexColors: true }), 0.5),
     280,
     (matrix, color) => {
       const { bed: _, ...spot } = spotIn(random, beds);
@@ -328,7 +329,7 @@ function makeMushrooms(room: Room, red: boolean) {
   const trees = PROPS.filter(({ kind }) => kind === 'pine' || kind === 'oak');
   let tree = trees[0];
   let left = 0;
-  const mesh = scatter(mergeGeometries(parts), toon({ vertexColors: true }), 80, (matrix, color) => {
+  const mesh = scatter(mergeGeometries(parts), snowy(toon({ vertexColors: true })), 80, (matrix, color) => {
     // A few together at the foot of a tree
     if (left-- <= 0) {
       tree = trees[Math.floor(random() * trees.length)];
@@ -371,7 +372,7 @@ function makeReeds(room: Room, air: Air) {
   const beds = makeBeds(random, 11, [1, 2.2], fits);
   return scatter(
     mergeGeometries(parts),
-    leaves(air, 0.09, [0.36, 0.95], { vertexColors: true }),
+    frosted(leaves(air, 0.09, [0.36, 0.95], { vertexColors: true }), 0.45),
     150,
     (matrix, color) => {
       const { bed: _, ...spot } = spotIn(random, beds);
@@ -418,7 +419,7 @@ function makePebbles(room: Room) {
     { find: onTheBeach, left: 170 },
   ];
   const count = kinds.reduce((sum, { left }) => sum + left, 0);
-  return scatter(geometry, toon({}), count, (matrix, color) => {
+  return scatter(geometry, snowy(toon({})), count, (matrix, color) => {
     const kind = kinds[Math.floor(random() * kinds.length)];
     const spot = kind?.left ? kind.find() : null;
     if (!kind || !spot || !isClear(spot)) return false;
