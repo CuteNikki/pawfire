@@ -7,6 +7,7 @@ import {
   randomLook,
   sameLook,
   type Clothes,
+  type Eyes,
   type Hat,
   type Look,
   type ServerEvent,
@@ -155,6 +156,12 @@ export function dropLook(look: Look) {
 /** The colors the player had each hat and piece of clothing in, to find it like that again. */
 const hatColors = { ...HAT_COLORS };
 const clothesColors = { ...CLOTHES_COLORS };
+
+/** Both eyes, as long as they are the same. */
+export function setEyes(color: Eyes) {
+  const { eyes, otherEye } = useStore.getState().look;
+  setLook(eyes === otherEye ? { eyes: color, otherEye: color } : { eyes: color });
+}
 
 export function setHat(hat: Hat) {
   const { hat: before, hatColor, hatPattern, hatMark } = useStore.getState().look;

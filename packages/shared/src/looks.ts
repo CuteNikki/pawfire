@@ -23,8 +23,26 @@ export type Eyes = (typeof EYES)[number];
 export const NOSES = ['pink', 'coral', 'mauve', 'cocoa', 'ink'] as const;
 export type Nose = (typeof NOSES)[number];
 
-export const CHEEKS = ['blush', 'freckles', 'whiskers', 'none'] as const;
+export const EYE_SHAPES = ['round', 'almond', 'dreamy', 'button', 'slit', 'sparkly'] as const;
+export type EyeShape = (typeof EYE_SHAPES)[number];
+
+export const LASHES = ['none', 'short', 'long'] as const;
+export type Lashes = (typeof LASHES)[number];
+
+export const BROWS = ['none', 'dots', 'lines'] as const;
+export type Brows = (typeof BROWS)[number];
+
+export const MOUTHS = ['cat', 'smile', 'fang', 'smirk', 'tiny', 'tongue'] as const;
+export type Mouth = (typeof MOUTHS)[number];
+
+export const CHEEKS = ['none', 'blush', 'rosy', 'freckles', 'hearts', 'lines'] as const;
 export type Cheeks = (typeof CHEEKS)[number];
+
+export const BLUSHES = ['pink', 'peach', 'berry', 'lilac'] as const;
+export type Blush = (typeof BLUSHES)[number];
+
+export const WHISKERS = ['none', 'short', 'long', 'curly', 'droopy', 'dots'] as const;
+export type Whiskers = (typeof WHISKERS)[number];
 
 export const NECKWEAR = ['none', 'collar', 'bandana', 'scarf', 'bow'] as const;
 export type Neckwear = (typeof NECKWEAR)[number];
@@ -58,10 +76,18 @@ export interface Look {
   /** The color of the pattern. */
   mark: Coat;
   eyes: Eyes;
+  /** The color of the eye on its left, which is the same for most cats. */
+  otherEye: Eyes;
+  eyeShape: EyeShape;
+  lashes: Lashes;
+  brows: Brows;
   nose: Nose;
+  mouth: Mouth;
   /** The color of the soft parts under the paws and in the ears. */
   beans: Nose;
   cheeks: Cheeks;
+  blush: Blush;
+  whiskers: Whiskers;
   neck: Neckwear;
   neckColor: Cloth;
   neckPattern: ClothPattern;
@@ -84,9 +110,16 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
   pattern: PATTERNS,
   mark: COATS,
   eyes: EYES,
+  otherEye: EYES,
+  eyeShape: EYE_SHAPES,
+  lashes: LASHES,
+  brows: BROWS,
   nose: NOSES,
+  mouth: MOUTHS,
   beans: NOSES,
   cheeks: CHEEKS,
+  blush: BLUSHES,
+  whiskers: WHISKERS,
   neck: NECKWEAR,
   neckColor: CLOTHS,
   neckPattern: CLOTH_PATTERNS,
@@ -134,8 +167,17 @@ export const CLOTHES_COLORS: Record<Clothes, Partial<Look>> = {
 /** Reads a look that may have been saved before there was all of this to pick, as the cat it was. */
 export function parseSavedLook(value: unknown): Look | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { neckColor, nose } = value as Record<string, unknown>;
+  const { neckColor, nose, eyes, cheeks } = value as Record<string, unknown>;
+  // They used to be one of the cheeks, together with blush
+  const hadWhiskers = cheeks === 'whiskers';
   return parseLook({
+    otherEye: eyes,
+    eyeShape: 'round',
+    lashes: 'none',
+    brows: 'none',
+    mouth: 'cat',
+    blush: 'pink',
+    whiskers: hadWhiskers ? 'short' : 'none',
     // The same as the nose, until there was a choice
     beans: nose,
     neckMark: neckColor === 'chalk' ? 'coal' : 'chalk',
@@ -146,6 +188,7 @@ export function parseSavedLook(value: unknown): Look | null {
     // It used to have the color of what they wear around the neck
     floatie: neckColor,
     ...value,
+    cheeks: hadWhiskers ? 'blush' : cheeks,
   });
 }
 
@@ -162,14 +205,23 @@ export function randomLook(random: () => number = Math.random): Look {
   // Not everyone wears something, or nobody's ears and pattern would show
   const hatKind = random() < 0.4 ? 'none' : pick(HATS);
   const clothesKind = random() < 0.4 ? 'none' : pick(CLOTHES);
+  const eyes = pick(EYES);
   return {
     coat,
     pattern: pick(PATTERNS),
     mark: pick(COATS.filter((color) => color !== coat)),
-    eyes: pick(EYES),
+    eyes,
+    // As rare as it is special
+    otherEye: random() < 0.1 ? pick(EYES) : eyes,
+    eyeShape: pick(EYE_SHAPES),
+    lashes: pick(LASHES),
+    brows: random() < 0.6 ? 'none' : pick(BROWS),
     nose: pick(NOSES),
+    mouth: pick(MOUTHS),
     beans: pick(NOSES),
     cheeks: pick(CHEEKS),
+    blush: pick(BLUSHES),
+    whiskers: pick(WHISKERS),
     neck: pick(NECKWEAR),
     neckColor: neck.color,
     neckPattern: neck.print,

@@ -33,6 +33,12 @@ test('a look saved before there were hats and clothes stays the same cat', () =>
   };
   expect(parseLook(old)).toBeNull();
   expect(parseSavedLook(old)).toMatchObject({ ...old, hat: 'none', clothes: 'none', floatie: 'plum', beans: 'pink' });
+  expect(parseSavedLook({ ...old, cheeks: 'whiskers' })).toMatchObject({
+    cheeks: 'blush',
+    whiskers: 'short',
+    mouth: 'cat',
+  });
+  expect(parseSavedLook(old)).toMatchObject({ otherEye: 'leaf', eyeShape: 'round', whiskers: 'none' });
   const now = randomLook();
   expect(parseSavedLook(now)).toEqual(now);
   expect(parseSavedLook(null)).toBeNull();

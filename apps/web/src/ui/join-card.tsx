@@ -32,7 +32,7 @@ export function JoinCard({ session }: { session: Session | null }) {
       <div className='pointer-events-none absolute inset-0 flex overflow-y-auto screen-edges md:p-6 md:pl-[max(8vw,env(safe-area-inset-left))]'>
         <Card
           ref={card}
-          className='pointer-events-auto mx-auto mt-auto w-full max-w-sm gap-4 py-4 shadow-xl max-md:max-h-[70dvh] md:mx-0 md:my-auto md:py-6'
+          className='pointer-events-auto mx-auto mt-auto max-h-[70dvh] w-full max-w-sm gap-4 py-4 shadow-xl md:mx-0 md:my-auto md:max-h-[calc(100dvh-3rem)] md:py-6'
         >
           <CardHeader className='px-4 max-md:sr-only md:px-6'>
             <CardTitle>

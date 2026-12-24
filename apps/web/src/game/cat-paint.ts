@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
-import { CLOTH_PATTERNS, type Look } from '@campfire/shared';
+import { CLOTH_PATTERNS, type Look, type Whiskers } from '@campfire/shared';
 
 import { ARM_LENGTH, BELL_MIDDLE, NECK_HEIGHT } from './cat-shapes';
-import { CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
+import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
 import { drawn, EDGE, RIM, SOFTER, softToon } from './toon';
 import { hatEdge } from './wardrobe';
 
@@ -32,7 +32,7 @@ export type EyesShape =
 export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk' | 'ouch' | 'wail';
 
 /** The parts of the head the eyes and the mouth are drawn on, in degrees around their middle. */
-const EYES_AREA = { width: 104, height: 36, y: -8 };
+const EYES_AREA = { width: 104, height: 40, y: -6 };
 const MOUTH_AREA = { width: 44, height: 34, y: -24 };
 const FACE_PIXELS = 9;
 const COAT_PIXELS = 4;
@@ -92,10 +92,22 @@ function drawOn(area: typeof EYES_AREA, draw: (context: CanvasRenderingContext2D
 }
 
 const EYE = { x: 30, y: -8, width: 8.2, height: 10.4 };
+/** How much higher or lower than usual the brows are, in degrees. */
+const BROW_LIFTS: Partial<Record<EyesShape, number>> = {
+  wide: 1.6,
+  stars: 1.6,
+  up: 2,
+  squeezed: -3,
+  closed: -2,
+  cozy: -1.5,
+  sleepy: -1,
+};
 /** How far the eyes move to look aside. */
 const GLANCE = 3.4;
 
-function drawEyes(shape: EyesShape, color: string, line: string) {
+type EyeLook = Pick<Look, 'eyes' | 'otherEye' | 'eyeShape' | 'lashes' | 'brows'>;
+
+function drawEyes(shape: EyesShape, { eyes, otherEye, eyeShape, lashes, brows }: EyeLook, line: string) {
   return drawOn(EYES_AREA, (context) => {
     context.strokeStyle = line;
     context.lineWidth = 2.7;
@@ -115,43 +127,135 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
       }
       context.fill();
     };
-    const openEye = (x: number, size: number, sparkling = false) => {
+    /** A round eye with its shine, as most shapes have it. */
+    const roundEye = (x: number, size: number, sparkling: boolean) => {
+      const color = EYE_PAINTS[x > 0 ? otherEye : eyes].color;
       const [width, height] = [EYE.width * size, EYE.height * size];
+      if (eyeShape === 'button') {
+        oval(context, x, EYE.y, width * 0.74, height * 0.72, mix(color, INK, 0.6));
+        oval(context, x - width * 0.2, EYE.y + height * 0.28, width * 0.28, height * 0.22, WHITE, 0.3);
+        return;
+      }
       oval(context, x, EYE.y, width, height, INK);
       // The color glows up from below, as it does where light falls through an eye
       const glow = context.createLinearGradient(0, EYE.y - height, 0, EYE.y + height * 0.35);
       glow.addColorStop(0, mix(color, WHITE, 0.25));
       glow.addColorStop(0.45, color);
-      glow.addColorStop(1, INK);
-      oval(context, x, EYE.y - 0.8, width - 1.5, height - 2, glow);
+      glow.addColorStop(1, eyeShape === 'slit' ? mix(color, INK, 0.25) : INK);
+      if (eyeShape === 'slit') {
+        // All color, with a narrow pupil
+        oval(context, x, EYE.y - 0.3, width - 1.4, height - 1.6, glow);
+        oval(context, x, EYE.y, width * 0.24, height * 0.72, INK);
+      } else oval(context, x, EYE.y - 0.8, width - 1.5, height - 2, glow);
       // A big shine, a small one across from it and a tiny one, the same way round in both eyes
       if (sparkling) {
         sparkle(x - width * 0.12, EYE.y + height * 0.22, width * 0.78);
         sparkle(x + width * 0.42, EYE.y - height * 0.46, width * 0.36);
         return;
       }
-      oval(context, x - width * 0.28, EYE.y + height * 0.42, width * 0.42, height * 0.36, WHITE, 0.3);
+      // Below the lid, for those with one
+      const top = eyeShape === 'almond' || eyeShape === 'dreamy' ? 0.2 : 0.42;
+      oval(context, x - width * 0.28, EYE.y + height * top, width * 0.42, height * 0.36, WHITE, 0.3);
       oval(context, x + width * 0.38, EYE.y - height * 0.42, width * 0.2, height * 0.17, WHITE);
       oval(context, x + width * 0.42, EYE.y + height * 0.2, width * 0.1, height * 0.08, WHITE);
     };
-    /** Half open, under a heavy lid. */
-    const sleepyEye = (x: number, side: number) => {
-      // It hangs down on the outside, as the other way around looks angry
-      const [inner, outer] = [x - side * (EYE.width + 0.4), x + side * (EYE.width + 0.8)];
-      const lid = () => {
-        context.moveTo(inner, EYE.y + 1);
-        context.quadraticCurveTo(x, EYE.y + 7.5, outer, EYE.y - 3);
+    /** Lashes at the outer corner of an eye, turned down by `turn` for closed ones, in radians. */
+    const drawLashes = (x: number, y: number, side: number, turn = 0) => {
+      if (lashes === 'none') return;
+      context.save();
+      context.lineWidth = 1.9;
+      context.beginPath();
+      for (const [dx, dy, angle, length] of lashes === 'short'
+        ? ([[0, 0, 0.45, 4.6]] as const)
+        : ([
+            [0.6, -2.6, 0.12, 4.4],
+            [0, 0, 0.55, 5.4],
+            [-2.2, 2.2, 1, 4.6],
+          ] as const)) {
+        const [fromX, fromY] = [x + side * dx, y + dy * (turn ? 0.4 : 1)];
+        context.moveTo(fromX, fromY);
+        const [toX, toY] = [Math.cos(angle - turn) * length, Math.sin(angle - turn) * length];
+        context.quadraticCurveTo(fromX + side * toX * 0.6, fromY + toY * 0.3, fromX + side * toX, fromY + toY);
+      }
+      context.stroke();
+      context.restore();
+    };
+    /** An eye that is cut off by its lid, which goes from the inside over the middle to the outside. */
+    const underLid = (x: number, size: number, sparkling: boolean, lid: readonly [number, number, number]) => {
+      const side = Math.sign(x);
+      const [inner, outer] = [x - side * (EYE.width + 0.4) * size, x + side * (EYE.width + 0.8) * size];
+      const edge = () => {
+        context.moveTo(inner, EYE.y + lid[0]);
+        context.quadraticCurveTo(x, EYE.y + lid[1], outer, EYE.y + lid[2]);
       };
       context.save();
       context.beginPath();
-      lid();
+      edge();
       context.lineTo(outer, EYE.y - 14);
       context.lineTo(inner, EYE.y - 14);
       context.clip();
-      openEye(x, 1);
+      roundEye(x, size, sparkling);
       context.restore();
       context.beginPath();
-      lid();
+      edge();
+      context.stroke();
+      drawLashes(outer, EYE.y + lid[2], side);
+    };
+    const openEye = (x: number, size: number, sparkling = eyeShape === 'sparkly') => {
+      const side = Math.sign(x);
+      // Wide awake, there's no heavy lid
+      if (eyeShape === 'dreamy' && size <= 1) return underLid(x, size, sparkling, [4, 10, 3]);
+      if (eyeShape !== 'almond') {
+        roundEye(x, size, sparkling);
+        const small = eyeShape === 'button' ? 0.74 : 1;
+        drawLashes(x + side * EYE.width * 0.86 * size * small, EYE.y + EYE.height * 0.56 * size * small, side);
+        return;
+      }
+      // Pointed at both ends, and up on the outside
+      const [inner, outer] = [x - side * 9.4 * size, x + side * 10 * size];
+      const [low, high] = [EYE.y - 3.2 * size, EYE.y + 3.8 * size];
+      const upper = () =>
+        context.bezierCurveTo(
+          x - side * 5 * size,
+          EYE.y + 10.5 * size,
+          x + side * 5 * size,
+          EYE.y + 12.5 * size,
+          outer,
+          high,
+        );
+      context.save();
+      context.beginPath();
+      context.moveTo(inner, low);
+      upper();
+      context.bezierCurveTo(
+        x + side * 7.5 * size,
+        EYE.y - 9.5 * size,
+        x - side * 4 * size,
+        EYE.y - 12.5 * size,
+        inner,
+        low,
+      );
+      context.fillStyle = INK;
+      context.fill();
+      context.clip();
+      roundEye(x, size * 1.02, sparkling);
+      context.restore();
+      context.beginPath();
+      context.moveTo(inner, low);
+      upper();
+      context.stroke();
+      drawLashes(outer, high, side);
+    };
+    /** Half open, under a heavy lid. It hangs down on the outside, as the other way around looks angry. */
+    const sleepyEye = (x: number) => underLid(x, 1, false, [1, 7.5, -3]);
+    /** Up in the middle by `worry`, and higher by `lift`. */
+    const brow = (side: number, worry = 0, lift = 0) => {
+      const y = EYE.y + 15.4 + lift;
+      if (brows === 'dots') oval(context, side * (EYE.x - 3.5), y, 3.3, 2.2, line, side * -0.25 - side * worry * 0.1);
+      if (brows !== 'lines') return;
+      context.beginPath();
+      context.moveTo(side * (EYE.x - 7), y - 0.6 + worry);
+      context.quadraticCurveTo(side * EYE.x, y + 2.6, side * (EYE.x + 7), y - 1.4 - worry);
       context.stroke();
     };
     const arc = (x: number, y: number, height: number, up: boolean) => {
@@ -159,6 +263,8 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
       if (up) context.ellipse(x, y, 7.6, height, 0, 0, Math.PI);
       else context.ellipse(x, y, 7.6, height, 0, Math.PI, Math.PI * 2);
       context.stroke();
+      const side = Math.sign(x);
+      drawLashes(x + side * 7.2, y + (up ? 1 : -1), side, 0.9);
     };
     for (const side of [-1, 1]) {
       const x = side * EYE.x;
@@ -191,7 +297,7 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
           context.restore();
           break;
         case 'sleepy':
-          sleepyEye(x, side);
+          sleepyEye(x);
           break;
         case 'closed':
           arc(x, EYE.y, 3.2, false);
@@ -225,22 +331,67 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
           context.lineTo(x + side * 6, EYE.y - 6);
           context.stroke();
       }
+      // Scared eyes come with their own
+      if (shape === 'scared') continue;
+      brow(side, shape === 'teary' ? 2 : 0, BROW_LIFTS[shape] ?? 0);
     }
   });
 }
 
-function drawMouth(shape: MouthShape, nose: string, line: string) {
+function drawMouth(shape: MouthShape, { mouth, nose }: Pick<Look, 'mouth' | 'nose'>, line: string) {
   return drawOn(MOUTH_AREA, (context) => {
     context.strokeStyle = line;
     context.lineWidth = 2;
 
     /** The cat's smile, `size` times as wide as usual. */
     const lips = (size = 1) => {
+      if (mouth === 'fang') {
+        // One little tooth, on its left
+        context.beginPath();
+        context.moveTo(2.6 * size, -20.4);
+        context.lineTo(4.4 * size, -24.6);
+        context.lineTo(6.6 * size, -20);
+        context.closePath();
+        context.fillStyle = WHITE;
+        context.fill();
+        context.lineWidth = 1.2;
+        context.stroke();
+        context.lineWidth = 2;
+      }
       context.beginPath();
-      context.moveTo(-8.4 * size, -17.6);
-      context.quadraticCurveTo(-4.8 * size, -23, 0, -18.4);
-      context.quadraticCurveTo(4.8 * size, -23, 8.4 * size, -17.6);
+      if (mouth === 'smile') {
+        context.moveTo(-7.4 * size, -18.8);
+        context.quadraticCurveTo(0, -25.4, 7.4 * size, -18.8);
+      } else if (mouth === 'smirk') {
+        // Up on one side
+        context.moveTo(-5.4 * size, -19.6);
+        context.quadraticCurveTo(-3.4 * size, -22.2, 0, -18.6);
+        context.quadraticCurveTo(6 * size, -23.4, 10.4 * size, -15.4);
+      } else {
+        context.moveTo(-8.4 * size, -17.6);
+        context.quadraticCurveTo(-4.8 * size, -23, 0, -18.4);
+        context.quadraticCurveTo(4.8 * size, -23, 8.4 * size, -17.6);
+      }
       context.stroke();
+    };
+    /** A tongue that sticks out, `size` times as far as usual. */
+    const tongue = (size: number) => {
+      context.fillStyle = TONGUE;
+      context.beginPath();
+      context.moveTo(2.6 - 3 * size, -19);
+      context.lineTo(2.6 + 3 * size, -20.4);
+      context.bezierCurveTo(
+        2.6 + 3.4 * size,
+        -20.4 - 8.1 * size,
+        2.6 - 2.6 * size,
+        -20.4 - 8.1 * size,
+        2.6 - 3 * size,
+        -19,
+      );
+      context.fill();
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.lineWidth = 2;
     };
     /** Colors an open mouth, with a tongue lying in the bottom of it. */
     const fillMouth = (shape: Path2D, bottom: number, width: number, height: number) => {
@@ -256,6 +407,16 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
     };
     /** The smile, with a mouth open under the middle of it, as deep as given. */
     const opened = (size: number, depth: number) => {
+      if (mouth === 'smile') {
+        // The same curve all the way across, open below
+        const [side, top] = [5.4 * size, -19.4];
+        const shape = new Path2D();
+        shape.moveTo(-side, top);
+        shape.quadraticCurveTo(0, top - 1.6, side, top);
+        shape.bezierCurveTo(side * 0.9, top - depth * 1.4, -side * 0.9, top - depth * 1.4, -side, top);
+        fillMouth(shape, top - depth, side * 0.8, depth * 0.5);
+        return;
+      }
       const [side, top] = [4.5 * size, -20.5];
       const shape = new Path2D();
       shape.moveTo(-side, top);
@@ -271,6 +432,7 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
       fillMouth(shape, -18.4 - height * 2, width * 0.8, height * 0.7);
     };
 
+    const small = mouth === 'tiny' ? 0.62 : 1;
     switch (shape) {
       case 'ouch':
         // Lips pressed together, trembling
@@ -295,16 +457,17 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
         break;
       }
       case 'smile':
-        lips();
+        if (mouth === 'tongue') tongue(0.62);
+        lips(small);
         break;
       case 'grin':
-        opened(1, 6);
+        opened(small, 6 * small);
         break;
       case 'laugh':
-        opened(1.3, 9.5);
+        opened(1.3 * small, 9.5 * small);
         break;
       case 'talk':
-        opened(0.9, 4);
+        opened(0.9 * small, 4 * small);
         break;
       case 'oh':
         roundMouth(2.3, 2.7);
@@ -318,25 +481,19 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
         context.quadraticCurveTo(0, -17.6, 4.2, -22);
         context.stroke();
         break;
-      case 'blep': {
-        context.fillStyle = TONGUE;
-        context.beginPath();
-        context.moveTo(-0.4, -19);
-        context.lineTo(5.6, -20.4);
-        context.bezierCurveTo(6, -28.5, 0, -28.5, -0.4, -19);
-        context.fill();
-        context.lineWidth = 1.5;
-        context.stroke();
-        context.lineWidth = 2;
-        lips();
-      }
+      case 'blep':
+        tongue(1);
+        lips(small);
     }
 
-    context.beginPath();
-    context.moveTo(0, -15);
-    context.lineTo(0, -18.4);
-    context.stroke();
-    context.fillStyle = nose;
+    // Down to the lips, which a plain smile stays clear of
+    if (mouth !== 'smile') {
+      context.beginPath();
+      context.moveTo(0, -15);
+      context.lineTo(0, -18.4);
+      context.stroke();
+    }
+    context.fillStyle = NOSE_PAINTS[nose].color;
     context.beginPath();
     context.moveTo(-3.7, -11.8);
     context.quadraticCurveTo(0, -10.2, 3.7, -11.8);
@@ -374,6 +531,59 @@ function coatColors({ coat: coatName, pattern, mark: markName }: Look): CoatColo
     case 'points':
       return { ...colors, light: coat, paws: mark, ears: mark };
   }
+}
+
+/** A color that lets this much less than all of what's under it through, from 0 to 1. */
+const clear = (color: string, amount: number) =>
+  `${color}${Math.round(amount * 255)
+    .toString(16)
+    .padStart(2, '0')}`;
+
+/** Whiskers on one side of the face, 1 being its left. They start by the middle of the cheek, at 0, 0. */
+const WHISKER_LINES: Record<Whiskers, readonly (readonly [number, number, number, number, number, number])[]> = {
+  none: [],
+  // From where, by where, and to where
+  short: [
+    [-1, 2.5, 6, 4.1, 13, 5.8],
+    [-1, -2.5, 6, -4.1, 13, -5.8],
+  ],
+  long: [
+    [0, 4, 14, 9, 27, 9.5],
+    [1, 0, 15, 1.5, 29, -0.5],
+    [0, -4, 13, -7, 26, -11],
+  ],
+  curly: [
+    [0, 3, 18, 4, 18, 12],
+    [0, -3, 18, -5, 21, 2],
+  ],
+  droopy: [
+    [0, 3, 14, 6, 19, -5],
+    [-1, -2, 10, -2, 14, -13],
+  ],
+  dots: [],
+};
+
+function drawWhiskers(context: CanvasRenderingContext2D, whiskers: Whiskers, side: number, color: string) {
+  const [x, y] = [side * 49, -23];
+  if (whiskers === 'dots') {
+    // Where they would grow, beside the mouth
+    for (const [dx, dy] of [
+      [-24, 0],
+      [-20, -3.6],
+      [-19, 2.4],
+    ] as const) {
+      oval(context, x + side * dx, y + dy, 1, 1, color);
+    }
+    return;
+  }
+  context.strokeStyle = color;
+  context.lineWidth = 1.7;
+  context.beginPath();
+  for (const [fromX, fromY, byX, byY, toX, toY] of WHISKER_LINES[whiskers]) {
+    context.moveTo(x + side * fromX, y + fromY);
+    context.quadraticCurveTo(x + side * byX, y + byY, x + side * toX, y + toY);
+  }
+  context.stroke();
 }
 
 /** Draws the head's fur, all the way around, with the cheeks. */
@@ -466,7 +676,43 @@ function drawCoat(look: Look, colors: CoatColors) {
 
     for (const side of [-1, 1]) {
       const [x, y] = [side * 49, -23];
-      if (look.cheeks !== 'none') oval(context, x, y, 9, 5.4, 'rgb(240 105 110 / 0.45)');
+      const blush = BLUSH_PAINTS[look.blush].color;
+      switch (look.cheeks) {
+        case 'blush':
+        case 'freckles':
+          oval(context, x, y, 9, 5.4, clear(blush, 0.45));
+          break;
+        case 'rosy': {
+          // Big, and fading out all around
+          context.save();
+          context.translate(x, y);
+          context.scale(1, 0.72);
+          const glow = context.createRadialGradient(0, 0, 0, 0, 0, 15);
+          glow.addColorStop(0, clear(blush, 0.62));
+          glow.addColorStop(0.45, clear(blush, 0.4));
+          glow.addColorStop(1, clear(blush, 0));
+          oval(context, 0, 0, 15, 15, glow);
+          context.restore();
+          break;
+        }
+        case 'hearts':
+          context.fillStyle = clear(blush, 0.8);
+          context.beginPath();
+          context.moveTo(x, y - 5.6);
+          context.bezierCurveTo(x - 9.5, y + 0.6, x - 5.6, y + 7.4, x, y + 2.6);
+          context.bezierCurveTo(x + 5.6, y + 7.4, x + 9.5, y + 0.6, x, y - 5.6);
+          context.fill();
+          break;
+        case 'lines':
+          context.strokeStyle = clear(blush, 0.8);
+          context.lineWidth = 1.8;
+          context.beginPath();
+          for (const dx of [-5, 0, 5]) {
+            context.moveTo(x + dx - 1.4, y - 3.2);
+            context.lineTo(x + dx + 1.4, y + 3.2);
+          }
+          context.stroke();
+      }
       if (look.cheeks === 'freckles') {
         for (const [dx, dy] of [
           [-5, 1.5],
@@ -476,16 +722,7 @@ function drawCoat(look: Look, colors: CoatColors) {
           oval(context, x + side * dx, y + dy, 1.15, 1.25, 'rgb(110 50 45 / 0.75)');
         }
       }
-      if (look.cheeks === 'whiskers') {
-        context.strokeStyle = INK;
-        context.lineWidth = 1.7;
-        context.beginPath();
-        for (const dy of [3.6, -3.6]) {
-          context.moveTo(x - side * 1, y + dy * 0.7);
-          context.lineTo(x + side * 13, y + dy * 1.6);
-        }
-        context.stroke();
-      }
+      drawWhiskers(context, look.whiskers, side, lineOn(look.pattern === 'points' ? mark : colors.light));
     }
   });
 }
@@ -561,12 +798,8 @@ export class CatPaint {
     if (!look) return;
     const { coat, light } = coatColors(look);
     const mask = look.pattern === 'points' ? COAT_PAINTS[look.mark].color : null;
-    uniforms.eyesMap.value = this.feature(eyes, () =>
-      drawEyes(eyes, EYE_PAINTS[look.eyes].color, lineOn(mask ?? coat)),
-    );
-    uniforms.mouthMap.value = this.feature(mouth, () =>
-      drawMouth(mouth, NOSE_PAINTS[look.nose].color, lineOn(mask ?? light)),
-    );
+    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(mask ?? coat)));
+    uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(mask ?? light)));
   }
 
   dispose() {

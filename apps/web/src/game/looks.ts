@@ -1,4 +1,21 @@
-import type { Cheeks, Cloth, Clothes, ClothPattern, Coat, Eyes, Hat, Neckwear, Nose, Pattern } from '@campfire/shared';
+import type {
+  Blush,
+  Brows,
+  Cheeks,
+  Cloth,
+  Clothes,
+  ClothPattern,
+  Coat,
+  Eyes,
+  EyeShape,
+  Hat,
+  Lashes,
+  Mouth,
+  Neckwear,
+  Nose,
+  Pattern,
+  Whiskers,
+} from '@campfire/shared';
 
 interface Paint {
   name: string;
@@ -58,10 +75,50 @@ export const PATTERN_NAMES: Record<Pattern, string> = {
 };
 
 export const CHEEK_NAMES: Record<Cheeks, string> = {
-  blush: 'Blush',
-  freckles: 'Freckles',
-  whiskers: 'Whiskers',
   none: 'None',
+  blush: 'Blush',
+  rosy: 'Rosy',
+  freckles: 'Freckles',
+  hearts: 'Hearts',
+  lines: 'Lines',
+};
+
+export const BLUSH_PAINTS: Record<Blush, Paint> = {
+  pink: { name: 'Pink', color: '#f0696e' },
+  peach: { name: 'Peach', color: '#f58a4e' },
+  berry: { name: 'Berry', color: '#d14b86' },
+  lilac: { name: 'Lilac', color: '#a06fd0' },
+};
+
+export const WHISKER_NAMES: Record<Whiskers, string> = {
+  none: 'None',
+  short: 'Short',
+  long: 'Long',
+  curly: 'Curly',
+  droopy: 'Droopy',
+  dots: 'Dots',
+};
+
+export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
+  round: 'Round',
+  almond: 'Almond',
+  dreamy: 'Dreamy',
+  button: 'Button',
+  slit: 'Kitty',
+  sparkly: 'Sparkly',
+};
+
+export const LASH_NAMES: Record<Lashes, string> = { none: 'None', short: 'Short', long: 'Long' };
+
+export const BROW_NAMES: Record<Brows, string> = { none: 'None', dots: 'Dots', lines: 'Lines' };
+
+export const MOUTH_NAMES: Record<Mouth, string> = {
+  cat: 'Cat',
+  smile: 'Smile',
+  fang: 'Fang',
+  smirk: 'Smirk',
+  tiny: 'Tiny',
+  tongue: 'Tongue',
 };
 
 export const NECK_NAMES: Record<Neckwear, string> = {

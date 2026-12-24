@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 
 import {
+  BLUSHES,
+  BROWS,
   CHEEKS,
   CLOTH_PATTERNS,
   CLOTHES,
   CLOTHS,
   COATS,
+  EYE_SHAPES,
   EYES,
   HATS,
+  LASHES,
+  MOUTHS,
   NECKWEAR,
   NOSES,
   PATTERNS,
+  WHISKERS,
   type Clothes,
   type ClothPattern,
   type Hat,
@@ -18,20 +24,26 @@ import {
 } from '@campfire/shared';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
+  BLUSH_PAINTS,
+  BROW_NAMES,
   CHEEK_NAMES,
   CLOTH_PAINTS,
   CLOTH_PATTERN_NAMES,
   CLOTHES_NAMES,
   COAT_PAINTS,
   EYE_PAINTS,
+  EYE_SHAPE_NAMES,
   HAT_NAMES,
+  LASH_NAMES,
   MARKED,
+  MOUTH_NAMES,
   NECK_NAMES,
   NOSE_PAINTS,
   PATTERN_NAMES,
   PRINTED_HATS,
+  WHISKER_NAMES,
 } from '@/game/looks';
-import { setClothes, setHat, setLook, useStore } from '@/store';
+import { setClothes, setEyes, setHat, setLook, useStore } from '@/store';
 
 import { Choices, Swatches } from './options';
 
@@ -91,16 +103,45 @@ export function LookEditor() {
       ),
     },
     {
+      name: 'Eyes',
+      content: (
+        <>
+          <Choices
+            label='Shape'
+            options={EYE_SHAPES}
+            names={EYE_SHAPE_NAMES}
+            value={look.eyeShape}
+            onChange={(eyeShape) => setLook({ eyeShape })}
+          />
+          <Swatches label='Color' options={EYES} paints={EYE_PAINTS} value={look.eyes} onChange={setEyes} />
+          <Swatches
+            label='Other eye'
+            options={EYES}
+            paints={EYE_PAINTS}
+            value={look.otherEye}
+            onChange={(otherEye) => setLook({ otherEye })}
+          />
+          <Choices
+            label='Lashes'
+            options={LASHES}
+            names={LASH_NAMES}
+            value={look.lashes}
+            onChange={(lashes) => setLook({ lashes })}
+          />
+          <Choices
+            label='Brows'
+            options={BROWS}
+            names={BROW_NAMES}
+            value={look.brows}
+            onChange={(brows) => setLook({ brows })}
+          />
+        </>
+      ),
+    },
+    {
       name: 'Face',
       content: (
         <>
-          <Swatches
-            label='Eyes'
-            options={EYES}
-            paints={EYE_PAINTS}
-            value={look.eyes}
-            onChange={(eyes) => setLook({ eyes })}
-          />
           <Swatches
             label='Nose'
             options={NOSES}
@@ -109,11 +150,33 @@ export function LookEditor() {
             onChange={(nose) => setLook({ nose })}
           />
           <Choices
+            label='Mouth'
+            options={MOUTHS}
+            names={MOUTH_NAMES}
+            value={look.mouth}
+            onChange={(mouth) => setLook({ mouth })}
+          />
+          <Choices
             label='Cheeks'
             options={CHEEKS}
             names={CHEEK_NAMES}
             value={look.cheeks}
             onChange={(cheeks) => setLook({ cheeks })}
+          />
+          <Swatches
+            label='Cheek color'
+            options={BLUSHES}
+            paints={BLUSH_PAINTS}
+            value={look.blush}
+            disabled={look.cheeks === 'none'}
+            onChange={(blush) => setLook({ blush })}
+          />
+          <Choices
+            label='Whiskers'
+            options={WHISKERS}
+            names={WHISKER_NAMES}
+            value={look.whiskers}
+            onChange={(whiskers) => setLook({ whiskers })}
           />
         </>
       ),
@@ -238,7 +301,7 @@ export function LookEditor() {
     <Tabs value={tab} onValueChange={setTab} className='min-h-0 gap-4'>
       <TabsList className='w-full shrink-0'>
         {tabs.map(({ name }) => (
-          <TabsTrigger key={name} value={name} className='px-1 font-bold max-md:text-xs'>
+          <TabsTrigger key={name} value={name} className='px-0.5 font-bold max-md:text-xs md:px-1'>
             {name}
           </TabsTrigger>
         ))}
