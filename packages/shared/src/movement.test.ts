@@ -7,7 +7,7 @@ const FRAME = 1 / 60;
 const still: MoveInput = { x: 0, z: 0, run: false, jump: false };
 
 function bodyAt(x: number, z: number): Body {
-  return { x, z, y: floorHeight(x, z), rise: 0, grounded: true };
+  return { x, z, y: floorHeight(x, z), rise: 0, grounded: true, pace: WALK_SPEED };
 }
 
 function walk(body: Body, input: Partial<MoveInput>, seconds: number, eachFrame?: () => void) {
@@ -40,6 +40,22 @@ test('a jump comes back down', () => {
   expect(highest).toBeGreaterThan(0.8);
   expect(body.y).toBeCloseTo(ground);
   expect(body.grounded).toBe(true);
+});
+
+test('a jump keeps the speed it began with, whatever happens to the run key', () => {
+  const jumpLength = (run: boolean, runInAir: boolean) => {
+    const body = bodyAt(SPAWN.x, SPAWN.z);
+    step(body, { ...still, x: 1, run, jump: true }, FRAME);
+    const from = body.x;
+    let frames = 0;
+    while (!body.grounded) {
+      step(body, { ...still, x: 1, run: runInAir }, FRAME);
+      frames++;
+    }
+    return (body.x - from) / (frames * FRAME);
+  };
+  expect(jumpLength(false, true)).toBeCloseTo(WALK_SPEED);
+  expect(jumpLength(true, false)).toBeCloseTo(RUN_SPEED);
 });
 
 test('the dock can be walked onto from the beach, and its end stops nobody from standing there', () => {

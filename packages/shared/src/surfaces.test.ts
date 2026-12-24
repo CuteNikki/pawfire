@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { isReachable, step, type Body, type MoveInput } from './movement';
+import { isReachable, step, WALK_SPEED, type Body, type MoveInput } from './movement';
 import { createRandom } from './random';
 import { BED, isInFire, surfaceAt, tentAround, topOf } from './surfaces';
 import { floorHeight, PROPS, SPAWN, type Prop, type PropKind } from './world';
@@ -13,7 +13,7 @@ const heightOf = (prop: Prop) => (topOf(prop, prop.x, prop.z) ?? 0) - prop.y;
 /** A player next to a prop, `distance` away in a direction, on the ground. */
 function beside(prop: Prop, angle: number, distance: number): Body {
   const [x, z] = [prop.x + Math.cos(angle) * distance, prop.z + Math.sin(angle) * distance];
-  return { x, z, y: floorHeight(x, z), rise: 0, grounded: true };
+  return { x, z, y: floorHeight(x, z), rise: 0, grounded: true, pace: WALK_SPEED };
 }
 
 /** Walks to a prop's middle, jumping if asked to, and says whether the player got to stand on it. */
@@ -47,7 +47,7 @@ describe('jumping on things', () => {
         // Straight at its middle, from the front at 0
         const [dx, dz] = [Math.sin(tent.rotation + angle), Math.cos(tent.rotation + angle)];
         const [x, z] = [tent.x + dx * 3.4, tent.z + dz * 3.4];
-        const body: Body = { x, z, y: floorHeight(x, z), rise: 0, grounded: true };
+        const body: Body = { x, z, y: floorHeight(x, z), rise: 0, grounded: true, pace: WALK_SPEED };
         for (let time = 0; time < 1.6; time += FRAME) step(body, { x: -dx, z: -dz, run: false, jump }, FRAME);
         return body;
       };
@@ -93,17 +93,17 @@ describe('jumping on things', () => {
   test('whoever stands on a log stays there', () => {
     const [log] = all('log');
     if (!log) throw new Error('No logs');
-    const body: Body = { x: log.x, y: log.y + heightOf(log), z: log.z, rise: 0, grounded: true };
+    const body: Body = { x: log.x, y: log.y + heightOf(log), z: log.z, rise: 0, grounded: true, pace: WALK_SPEED };
     for (let i = 0; i < 120; i++) step(body, { x: 0, z: 0, run: false, jump: false }, FRAME);
-    expect(body).toEqual({ x: log.x, y: log.y + heightOf(log), z: log.z, rise: 0, grounded: true });
+    expect(body).toEqual({ x: log.x, y: log.y + heightOf(log), z: log.z, rise: 0, grounded: true, pace: WALK_SPEED });
   });
 
   test('the fire can be jumped over, and throws back whoever lands in it', () => {
-    const body: Body = { x: 0, y: floorHeight(0, 2.4), z: 2.4, rise: 0, grounded: true };
+    const body: Body = { x: 0, y: floorHeight(0, 2.4), z: 2.4, rise: 0, grounded: true, pace: WALK_SPEED };
     for (let i = 0; i < 60; i++) step(body, { x: 0, z: -1, run: true, jump: i === 0 }, FRAME);
     expect(body.z).toBeLessThan(-1);
 
-    const landing: Body = { x: 0, y: floorHeight(0, 0) + 1.5, z: 0, rise: 0, grounded: false };
+    const landing: Body = { x: 0, y: floorHeight(0, 0) + 1.5, z: 0, rise: 0, grounded: false, pace: WALK_SPEED };
     let bounced = false;
     for (let i = 0; i < 60; i++) {
       step(landing, { x: 0, z: 0, run: false, jump: false }, FRAME);
@@ -117,7 +117,14 @@ describe('jumping on things', () => {
 test('running and jumping around at random never gets anyone stuck, or anywhere the server refuses', () => {
   const random = createRandom(5);
   for (let player = 0; player < 15; player++) {
-    const body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, rise: 0, grounded: true };
+    const body: Body = {
+      x: SPAWN.x,
+      y: floorHeight(SPAWN.x, SPAWN.z),
+      z: SPAWN.z,
+      rise: 0,
+      grounded: true,
+      pace: WALK_SPEED,
+    };
     for (let turn = 0; turn < 40; turn++) {
       // Often at something to jump on
       const target = PROPS[Math.floor(random() * PROPS.length)];

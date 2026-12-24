@@ -10,6 +10,7 @@ import {
   SEND_RATE,
   SPAWN,
   step,
+  WALK_SPEED,
   type Body,
   type ClientEvent,
   type Dance,
@@ -61,7 +62,14 @@ export class Game {
   private resizes: ResizeObserver;
 
   private readonly me: Avatar;
-  private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, rise: 0, grounded: true };
+  private body: Body = {
+    x: SPAWN.x,
+    y: floorHeight(SPAWN.x, SPAWN.z),
+    z: SPAWN.z,
+    rise: 0,
+    grounded: true,
+    pace: WALK_SPEED,
+  };
   private yaw = 0;
   private speed = 0;
   private playing = false;

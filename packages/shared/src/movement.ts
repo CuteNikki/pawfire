@@ -24,6 +24,8 @@ export interface Body {
   /** Upward speed, while in the air. */
   rise: number;
   grounded: boolean;
+  /** How fast it moves when told to, in m/s. In the air that stays as it was on the ground. */
+  pace: number;
 }
 
 export interface MoveInput {
@@ -43,7 +45,10 @@ function canStand(x: number, z: number, y: number) {
 
 /** Moves a player by one frame, changing `body`. */
 export function step(body: Body, input: MoveInput, seconds: number) {
-  const speed = input.run ? RUN_SPEED : WALK_SPEED;
+  // There's nothing to push off from in the air, so running has to start before the jump
+  const moving = input.x !== 0 || input.z !== 0;
+  if (body.grounded) body.pace = input.run && moving ? RUN_SPEED : WALK_SPEED;
+  const speed = body.pace;
   const before = surfaceAt(body.x, body.z, body.y, PROP_STEP);
   let x = body.x + input.x * speed * seconds;
   let z = body.z + input.z * speed * seconds;
