@@ -10,13 +10,13 @@ import {
   DOCK,
   PROPS,
   ROCK,
-  rockTriangles,
   TENT,
   terrainHeight,
   WORLD_HALF_SIZE,
   type PropKind,
 } from '@campfire/shared';
 
+import { makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
 import { Daylight } from './daylight';
 import { Flames } from './fire';
@@ -383,29 +383,6 @@ function makeDock() {
   }
   const mesh = outlined(mergeGeometries([...planks, ...beams, ...posts]), toon({ vertexColors: true }));
   group.add(mesh);
-  return group;
-}
-
-function makeCampfire() {
-  const group = new THREE.Group();
-  const stones = Array.from({ length: 10 }, (_, i) => {
-    const angle = (i / 10) * Math.PI * 2;
-    return shapeOf(rockTriangles(i + 20))
-      .scale(0.17, 0.14, 0.15)
-      .translate(Math.cos(angle) * 0.68, 0.08, Math.sin(angle) * 0.68);
-  });
-  group.add(outlined(mergeGeometries(stones), toon({ color: COLORS.stone })));
-  const wood = Array.from({ length: 5 }, (_, i) =>
-    new THREE.CylinderGeometry(0.06, 0.075, 0.8, 8)
-      .translate(0, 0.32, 0)
-      .rotateX(0.75)
-      .translate(0, 0, -0.32)
-      .rotateY((i / 5) * Math.PI * 2),
-  );
-  const logs = outlined(mergeGeometries(wood), toon({ color: COLORS.bark }));
-  // The fire burns all around them
-  logs.castShadow = false;
-  group.add(logs);
   return group;
 }
 
