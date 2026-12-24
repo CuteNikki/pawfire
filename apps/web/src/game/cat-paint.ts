@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 import { CLOTH_PATTERNS, type Look } from '@campfire/shared';
 
-import { ARM_LENGTH, BELL_MIDDLE } from './cat-shapes';
+import { ARM_LENGTH, BELL_MIDDLE, NECK_HEIGHT } from './cat-shapes';
 import { CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
-import { drawn, toon } from './toon';
+import { drawn, softToon } from './toon';
 
 const INK = '#33242e';
 const WHITE = '#fffaf2';
@@ -416,11 +416,11 @@ function drawCoat(look: Look, colors: CoatColors) {
 
 /** Everything that colors one cat. */
 export class CatPaint {
-  readonly head = toon({});
-  readonly body = toon({});
-  readonly arm = toon({});
-  readonly cloth = toon({});
-  readonly bell = toon({ color: '#f7bd35' });
+  readonly head = softToon({});
+  readonly body = softToon({});
+  readonly arm = softToon({});
+  readonly cloth = softToon({});
+  readonly bell = softToon({ color: '#f7bd35' });
   private uniforms = {
     coatMap: { value: null as THREE.Texture | null },
     eyesMap: { value: null as THREE.Texture | null },
@@ -509,8 +509,14 @@ export class CatPaint {
   private paintHead(shader: THREE.WebGLProgramParametersWithUniforms) {
     Object.assign(shader.uniforms, this.uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 zones;\nvarying vec2 ear;\nvarying vec3 spot;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\near = zones;\nspot = position;');
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec2 zones;\nvarying vec2 ear;\nvarying vec3 spot;\nvarying vec3 egg;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\near = zones;\nspot = position;\negg = normalMatrix * (position / vec3(0.13, 0.09, 0.09));',
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -523,6 +529,7 @@ export class CatPaint {
         uniform vec3 rightEar;
         varying vec2 ear;
         varying vec3 spot;
+        varying vec3 egg;
 
         // Lays a picture over the fur. Its middle is at 0, 0 and its edges are half a unit away.
         vec3 lay(vec3 fur, sampler2D picture, vec2 at) {
@@ -549,6 +556,8 @@ export class CatPaint {
 
         diffuseColor.rgb = mix(fur, vec3(0.86, 0.38, 0.38), below(0.0, ear.x));`,
       )
+      // Lit as if it were an egg: the muzzle and the ears would bend the edge of the shade into odd shapes
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(egg);')
       .replace('#include <opaque_fragment>', SOFTER);
   }
 
@@ -573,7 +582,9 @@ export class CatPaint {
         float stripe = abs(mod(sheet.x * 0.8 + sheet.y, 0.052) - 0.026) - 0.009;
         vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
         float marked = clothPattern > 1.5 ? length(cell) - 0.0095 : clothPattern > 0.5 ? stripe : 1.0;
-        diffuseColor.rgb = mix(diffuseColor.rgb, clothMark, below(0.0, marked));`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, clothMark, below(0.0, marked));
+        // Under the chin
+        toonShade = below(${(NECK_HEIGHT + 0.004).toFixed(4)}, spot.y);`,
       )
       .replace('#include <opaque_fragment>', RIM);
   }
@@ -632,6 +643,9 @@ export class CatPaint {
       toLight = melt(
         ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)),
         ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
+      // Shade under the chin, where the coat goes on without the belly
+      toonShade = p.z < -0.2 ? 1.0 : below(${(NECK_HEIGHT - 0.055).toFixed(4)} + p.x * p.x * 1.2, p.y);
+      toLight = max(toLight, p.y - ${NECK_HEIGHT.toFixed(4)});
       // Feet and the tip of the tail
       toPaws = p.z < -0.3 ? 0.4 - p.y : p.y - 0.1;
       // Three strokes across the back that end in a point, and rings around the tail

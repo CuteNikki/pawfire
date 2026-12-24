@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom } from '@campfire/shared';
 
-import { disposeTree, toon } from './toon';
+import { disposeTree, SHADOW_DEPTH, toon } from './toon';
 
 const HORIZON = '#fde3bf';
 const SUN_DIRECTION = new THREE.Vector3(0.55, 0.62, 0.52).normalize();
@@ -22,7 +22,7 @@ export class Sky {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.00008;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 120;
+    this.sun.shadow.camera.far = 1 + SHADOW_DEPTH;
 
     this.dome = makeDome();
     this.clouds = makeClouds();

@@ -9,6 +9,21 @@ export function toon(parameters: THREE.MeshToonMaterialParameters) {
   return new THREE.MeshToonMaterial({ gradientMap: steps, ...parameters });
 }
 
+/** How deep the space is that the sun's shadows cover, in metres. */
+export const SHADOW_DEPTH = 119;
+/** Nothing closer than this casts a shadow on a cat, which is a little more than its own size. */
+const OWN_SHADOW = 1.3;
+
+/**
+ * For the cats: a single, slightly soft edge between light and shade, and no shadows from their own ears and
+ * paws. Trees still cast theirs. What they do need, such as under the chin, is drawn with `toonShade`.
+ */
+export function softToon(parameters: THREE.MeshToonMaterialParameters) {
+  const material = toon(parameters);
+  material.defines = { ...material.defines, SOFT_TOON: '', OWN_SHADOW: (OWN_SHADOW / SHADOW_DEPTH).toFixed(5) };
+  return material;
+}
+
 /**
  * Gives cast shadows the same tone as the side away from the sun, in every toon material. By default they
  * are darker, and where a round shape turns away from the light the two overlap in a smudge. Lamps and
@@ -21,22 +36,27 @@ function shareShadowTone() {
   if (!castShadow.test(chunks.lights_fragment_begin) || !chunks.gradientmap_pars_fragment.includes(lightStep)) {
     throw new Error('This version of Three.js applies shadows in another way');
   }
+  const bias = 'directionalLightShadow.shadowBias';
   chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
     castShadow,
-    `
+    (_line, shadow: string) => `
     #ifdef TOON
       toonSun = true;
-      toonShadow = $1;
+      toonShadow = ${shadow.replace(bias, `${bias} - OWN_SHADOW`)};
     #else
-      directLight.color *= $1;
+      directLight.color *= ${shadow};
     #endif`,
   );
-  chunks.gradientmap_pars_fragment = `bool toonSun = false;\nfloat toonShadow = 1.0;\n${chunks.gradientmap_pars_fragment.replace(
+  chunks.gradientmap_pars_fragment = `bool toonSun = false;\nfloat toonShadow = 1.0;\nfloat toonShade = 1.0;\n#ifndef OWN_SHADOW\n#define OWN_SHADOW 0.0\n#endif\n${chunks.gradientmap_pars_fragment.replace(
     lightStep,
     `if ( ! toonSun ) return vec3( smoothstep( -0.4, 1.0, dotNL ) );
     float darkest = textureLod( gradientMap, vec2( 0.0 ), 0.0 ).r;
-    float lit = mix( darkest, 1.0, smoothstep( 0.3, 0.7, toonShadow ) );
-    return vec3( min( lit, textureLod( gradientMap, coord, 0.0 ).r ) );`,
+    float lit = mix( darkest, 1.0, min( toonShade, smoothstep( 0.3, 0.7, toonShadow ) ) );
+    #ifdef SOFT_TOON
+      return vec3( min( lit, mix( darkest, 1.0, smoothstep( -0.05, 0.05, dotNL ) ) ) );
+    #else
+      return vec3( min( lit, textureLod( gradientMap, coord, 0.0 ).r ) );
+    #endif`,
   )}`;
 }
 shareShadowTone();
