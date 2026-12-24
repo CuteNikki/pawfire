@@ -18,6 +18,19 @@ const FADES = 1.25;
 const SEEN = { from: 22, to: 28 };
 const SHADOW_PIXELS = 1024;
 
+/** Turns the shadows of a light on or off. They're this many pixels wide when they're fine, and half of that otherwise. */
+export function setLightShadows(light: THREE.PointLight, shadows: Settings['shadows'], fine: number) {
+  const { shadow } = light;
+  light.castShadow = shadows !== 'off';
+  const pixels = shadows === 'fine' ? fine : fine / 2;
+  if (shadow.mapSize.x === pixels) return;
+  shadow.mapSize.setScalar(pixels);
+  // Another one of the new size is made for the next frame
+  shadow.map?.dispose();
+  shadow.map = null;
+  shadow.needsUpdate = true;
+}
+
 /** The light of a fire, which throws shadows away from it to all sides. */
 export class FireLight {
   readonly light = new THREE.PointLight('#ff9a4a', BRIGHTNESS.usual, REACH, FADES);
@@ -36,15 +49,7 @@ export class FireLight {
   }
 
   setShadows(shadows: Settings['shadows']) {
-    const { shadow } = this.light;
-    this.light.castShadow = shadows !== 'off';
-    const pixels = shadows === 'fine' ? SHADOW_PIXELS : SHADOW_PIXELS / 2;
-    if (shadow.mapSize.x === pixels) return;
-    shadow.mapSize.setScalar(pixels);
-    // Another one of the new size is made for the next frame
-    shadow.map?.dispose();
-    shadow.map = null;
-    shadow.needsUpdate = true;
+    setLightShadows(this.light, shadows, SHADOW_PIXELS);
   }
 
   /** `away` is how far the player is from it, in metres. */

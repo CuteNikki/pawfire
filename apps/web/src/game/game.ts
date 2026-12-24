@@ -48,6 +48,7 @@ import { seatNearby } from './edge';
 import { SUN_ONLY } from './fire-light';
 import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
+import { LampLights } from './lamp';
 import { Particles } from './particles';
 import { Portraits } from './portraits';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
@@ -142,6 +143,10 @@ const MENU_ZOOM = { min: 0.58, max: 1.7 };
 const IN_THE_WAY = { near: 0.9, until: 0.95 };
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
+/** Whether a cat has no paw left to hold something. */
+const hasNoPaws = ({ currentEmote, sinking }: Cat) =>
+  isLying(currentEmote) || isTouch(currentEmote) || sinking !== null;
+
 /** Someone close by, whether they hold their arms open, and whether they dance something the player doesn't. */
 export interface Neighbor {
   id: string;
@@ -157,6 +162,7 @@ export class Game {
   private scene = new THREE.Scene();
   private sky = new Sky();
   private island = new Island();
+  private lampLights = new LampLights();
   private creatures = new Creatures(this.island.plants.flowers);
   private splashes = new Splashes();
   private particles = new Particles(this.island.plants.loose);
@@ -236,7 +242,14 @@ export class Game {
     this.scene.fog = this.sky.fog;
     prepareShoes();
     prepareWardrobe();
-    this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root, this.particles.root);
+    this.scene.add(
+      this.lampLights.root,
+      this.sky.root,
+      this.island.root,
+      this.creatures.root,
+      this.splashes.root,
+      this.particles.root,
+    );
 
     // The first to hear about a finger
     this.stick = new TouchStick(canvas, this.listeners.signal);
@@ -246,7 +259,7 @@ export class Game {
     Object.assign(this.orbit, MENU_CAMERA);
     this.orbit.camera.layers.enable(SUN_ONLY);
     this.me = new Avatar(look);
-    this.scene.add(this.me.cat.root, this.me.angler.root);
+    this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root);
     this.offerSpot.center.set(0.5, 1);
     this.scene.add(this.offerSpot);
     this.portraits = new Portraits(look);
@@ -267,7 +280,7 @@ export class Game {
 
   setLook(look: Look) {
     const { taller } = this.me.cat;
-    this.me.cat.setLook(look);
+    this.me.setLook(look);
     // Long ears need more room next to the menu
     if (this.me.cat.taller !== taller) this.resize();
   }
@@ -277,10 +290,23 @@ export class Game {
     this.me.cat.tryFloatie(on);
   }
 
+  /** Takes out the player's lantern or torch, or puts it away. */
+  setLight(on: boolean) {
+    if (!this.playing) return;
+    this.me.lamp.on = on;
+    this.send({ type: 'light', on });
+  }
+
+  /** Has the player's cat hold it only for them to look at. */
+  tryLight(on: boolean) {
+    this.me.lamp.tried = on;
+  }
+
   setSettings(settings: Settings) {
     this.settings = settings;
     this.sky.setShadows(settings.shadows);
     this.island.fireLight.setShadows(settings.shadows);
+    this.lampLights.setShadows(settings.shadows);
     this.island.plants.setAmount(PLANTS[settings.plants]);
     this.particles.amount = PLANTS[settings.plants];
     this.creatures.root.visible = settings.animals;
@@ -497,6 +523,7 @@ export class Game {
   private goOn() {
     const { currentEmote } = this;
     if (this.me.cat.hasFloatie) this.setFloatie(true);
+    if (this.me.lamp.on) this.setLight(true);
     if (!currentEmote || isTouch(currentEmote) || !isLasting(currentEmote)) return;
     const seed = this.me.cat.dance?.seed;
     // The server's clock may be another one now
@@ -554,11 +581,16 @@ export class Game {
         else if (event.dance) this.me.cat.correct(event.dance);
         break;
       case 'look':
-        this.others.get(event.id)?.cat.setLook(event.look);
+        this.others.get(event.id)?.setLook(event.look);
         break;
       case 'floatie':
         this.others.get(event.id)?.cat.setFloatie(event.on);
         break;
+      case 'light': {
+        const other = this.others.get(event.id);
+        if (other) other.lamp.on = event.on;
+        break;
+      }
       case 'fishing':
         this.forAngler(event.id, now, (angler) => {
           if (event.at) angler.cast(event.at);
@@ -612,6 +644,7 @@ export class Game {
     this.errand = this.before = this.seat = null;
     this.clearOthers();
     this.me.cat.setFloatie(false);
+    this.me.lamp.on = false;
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
     Object.assign(this.orbit, MENU_CAMERA, { range: DISTANCE, spin: this.spinCat });
@@ -632,6 +665,7 @@ export class Game {
     this.splashes.dispose();
     this.particles.dispose();
     this.island.dispose();
+    this.lampLights.dispose();
     this.sky.dispose();
     catShapes.dispose();
     this.renderer.dispose();
@@ -652,12 +686,12 @@ export class Game {
     for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
     this.soon = this.soon.filter(({ at }) => now < at);
     this.joinPaws();
+    for (const { cat, lamp } of this.everyone().values()) lamp.reach(seconds, hasNoPaws(cat));
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     for (const other of this.others.values()) other.show(this.clock, now, seconds, this.orbit.yaw);
     for (const { cat, angler, pose } of this.everyone().values()) {
       if (angler.isFishing && (pose.speed > 0.1 || !pose.grounded)) angler.stop();
-      const stowed = isLying(cat.currentEmote) || isTouch(cat.currentEmote) || cat.sinking !== null;
-      angler.update(seconds, this.splashes, stowed);
+      angler.update(seconds, this.splashes, hasNoPaws(cat));
     }
     this.findNeighbor();
     this.findOffer();
@@ -667,6 +701,9 @@ export class Game {
     const eyes = this.eyes();
     this.orbit.update(eyes, seconds);
     this.clearView(eyes);
+    const lamps = [...this.everyone().values()].map(({ lamp }) => lamp);
+    for (const lamp of lamps) lamp.update(seconds);
+    this.lampLights.update(lamps, eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
     this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
     this.creatures.update(seconds, visitors);
@@ -1090,7 +1127,7 @@ export class Game {
 
   private addOther(avatar: RemoteAvatar, id: string) {
     this.others.set(id, avatar);
-    this.scene.add(avatar.cat.root, avatar.angler.root);
+    this.scene.add(avatar.cat.root, avatar.angler.root, avatar.lamp.root);
   }
 
   private clearOthers() {

@@ -63,7 +63,7 @@ export class Session {
     this.connection?.close();
     this.connection = null;
     this.game.stop();
-    useStore.setState({ phase: 'menu', error, players: {} });
+    useStore.setState({ phase: 'menu', error, players: {}, light: false });
   }
 
   /** To everyone at the camp. */
@@ -90,6 +90,17 @@ export class Session {
   /** Shows the player's floatie on their cat, for as long as they pick its color. */
   tryFloatie(on: boolean) {
     this.game.tryFloatie(on);
+  }
+
+  /** Takes out the player's lantern or torch, or puts it away. */
+  setLight(on: boolean) {
+    this.game.setLight(on);
+    useStore.setState({ light: on });
+  }
+
+  /** The same, only for the player to see, for as long as they pick one. */
+  tryLight(on: boolean) {
+    this.game.tryLight(on);
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */

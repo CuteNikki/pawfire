@@ -16,6 +16,7 @@ import {
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
+  armOut,
   armsOverRing,
   Change,
   Choreography,
@@ -97,6 +98,10 @@ const TUCK = 0.01;
 /** From the middle of a paw to where it touches something, and how far an arm stretches. */
 const PAW = 0.07;
 const LONGEST_REACH = 0.9;
+/** How far down the paw it holds something, from its middle at 0 to where it ends at 1. */
+const GRIPPED = 0.7;
+/** These need both arms, whatever is in its paw. */
+const FREE_ARMS = new Set<Emote | null>(['cheer', 'laugh', 'dance', 'openArms']);
 /** How far a shoulder goes along. */
 const SHRUG = 0.05;
 /** A head this high is easy to reach. Lower ones need some bending down. */
@@ -128,6 +133,7 @@ const HEAD_OFFSET = new THREE.Vector3();
 
 /** Makes an arm longer, by that many times its own length. */
 function stretch(arm: THREE.Bone, longer: number) {
+  arm.userData.longer = longer;
   arm.traverse((part) => {
     if (part instanceof THREE.Mesh && part.morphTargetInfluences) part.morphTargetInfluences[0] = longer;
   });
@@ -164,6 +170,8 @@ export class Cat {
     caught: Catch | null;
     paws: { left?: THREE.Vector3; right: THREE.Vector3 };
   } | null = null;
+  /** Where its left paw holds a lantern or a torch, seen from its chest. */
+  lamp: THREE.Vector3 | null = null;
   private pawSpots = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   /** From 0 to 1, how much its paws are there. */
   private holding = { left: 0, right: 0 };
@@ -351,6 +359,13 @@ export class Cat {
       arm.clear();
       if (sleeve && clothesFabric.materials.sleeve) arm.add(outlined(sleeve, clothesFabric.materials.sleeve, outline));
     }
+  }
+
+  /** Where something in its left paw is, in the world. */
+  leftPaw(spot: THREE.Vector3) {
+    const { leftArm } = this.bones;
+    const longer: number = leftArm.userData.longer ?? 0;
+    return leftArm.localToWorld(spot.set(0, -ARM_LENGTH * (1 + longer) - PAW * GRIPPED, 0));
   }
 
   /** For what it holds. */
@@ -568,7 +583,8 @@ export class Cat {
         : action === 'hug' && this.hug
           ? { style: this.hug.seed % POSES.hug.length, side: 1 }
           : this.takes.update(action, seconds);
-    const side = action === 'pat' ? this.patSide : usualSide;
+    // Waves with the paw that's free
+    const side = action === 'pat' ? this.patSide : action === 'wave' && this.lamp ? 1 : usualSide;
     const { time } = this;
     if (isLying(emote)) pose.tailRoll = Math.sin(time * 1.7) * 0.16;
     // Emotes move the tail themselves, and those who dance together do so in sync
@@ -612,6 +628,7 @@ export class Cat {
       fish(pose, phase, since, drawn, still && !emote && !floating);
     }
     const seen = side > 0 || walking ? pose : mirrored(pose);
+    if (this.lamp && FREE_ARMS.has(emote)) armOut(seen);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
     if (emote === 'hug') seen.lookTurn = THREE.MathUtils.clamp(Math.sin(view - this.root.rotation.y) * 2, -1, 1) * 0.6;
@@ -677,7 +694,8 @@ export class Cat {
   private hold(seconds: number) {
     const { holding, pawSpots, bones } = this;
     for (const side of ['left', 'right'] as const) {
-      const spot = this.fishing?.paws[side];
+      const lamp = side === 'left' && !FREE_ARMS.has(this.emote) ? this.lamp : null;
+      const spot = this.fishing?.paws[side] ?? lamp ?? undefined;
       holding[side] += (Number(spot !== undefined) - holding[side]) * (1 - Math.exp(-14 * seconds));
       if (spot) pawSpots[side].lerp(spot, holding[side] < 0.05 ? 1 : 1 - Math.exp(-24 * seconds));
       if (holding[side] > 0.01) this.putPaw(bones[`${side}Arm`], holding[side], this.up.copy(pawSpots[side]));

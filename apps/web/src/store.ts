@@ -67,6 +67,8 @@ interface State {
   neighbor: (Neighbor & { slot: HTMLElement }) | null;
   /** What there is to do right here, and where to show it. */
   offer: (Offer & { slot: HTMLElement }) | null;
+  /** Whether the player holds their lantern or torch. */
+  light: boolean;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
@@ -118,6 +120,7 @@ export const useStore = create<State>(() => ({
   you: null,
   neighbor: null,
   offer: null,
+  light: false,
   chat: [],
   whisperTo: null,
   lastWhisper: null,

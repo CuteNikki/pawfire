@@ -75,7 +75,7 @@ export type Action = Emote | 'idle' | 'walk' | 'run' | 'jump';
 /** One way to do something: changes the pose, for a moment in seconds, or in steps while walking. */
 type Take = (pose: Joints, time: number, effort: number) => void;
 
-const { sin, abs, max, PI } = Math;
+const { sin, abs, max, min, PI } = Math;
 const beatOf = (time: number) => time * PI * 2;
 
 /** How much of a little jump is spent on the ground, landing and pushing off again. */
@@ -981,6 +981,12 @@ export function flail(pose: Joints, time: number, standing: boolean) {
   pose.leftLeg = max(0, foot) * -0.75;
   pose.rightLeg = max(0, -foot) * -0.75;
   pose.hop = abs(foot) * 0.06;
+}
+
+/** Keeps what hangs from its left paw off its body. Changes the pose. */
+export function armOut(pose: Joints) {
+  pose.leftArm = max(pose.leftArm, 1.05);
+  pose.leftArmSwing = min(max(pose.leftArmSwing, -0.6), 0.5);
 }
 
 /** Paws resting on the ring around its belly, or paddling beside it. Changes the pose. */

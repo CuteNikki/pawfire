@@ -12,6 +12,7 @@ import {
   EYES,
   HATS,
   LASHES,
+  LIGHTS,
   MOUTHS,
   NECKWEAR,
   NOSES,
@@ -36,6 +37,7 @@ import {
   EYE_SHAPE_NAMES,
   HAT_NAMES,
   LASH_NAMES,
+  LIGHT_NAMES,
   MARKED,
   MOUTH_NAMES,
   NECK_NAMES,
@@ -51,9 +53,15 @@ import { Choices, Swatches } from './options';
 
 const OUTFIT = 'Outfit';
 /** What it's made of, each with options of its own. */
-const PIECES = ['hat', 'neck', 'clothes', 'floatie'] as const;
+const PIECES = ['hat', 'neck', 'clothes', 'floatie', 'light'] as const;
 type Piece = (typeof PIECES)[number];
-const PIECE_NAMES: Record<Piece, string> = { hat: 'Hat', neck: 'Neck', clothes: 'Clothes', floatie: 'Floatie' };
+const PIECE_NAMES: Record<Piece, string> = {
+  hat: 'Hat',
+  neck: 'Neck',
+  clothes: 'Clothes',
+  floatie: 'Floatie',
+  light: 'Light',
+};
 
 /** Whether anything on it has the color of the print. */
 const hasMark = (kind: Hat | Clothes | Neckwear, pattern: ClothPattern, printed = kind !== 'none') =>
@@ -72,6 +80,12 @@ export function LookEditor() {
     session?.tryFloatie(true);
     return () => session?.tryFloatie(false);
   }, [session, showsFloatie]);
+  const showsLight = tab === OUTFIT && piece === 'light';
+  useEffect(() => {
+    if (!showsLight) return;
+    session?.tryLight(true);
+    return () => session?.tryLight(false);
+  }, [session, showsLight]);
 
   const pieces: Record<Piece, ReactNode> = {
     hat: (
@@ -175,6 +189,24 @@ export function LookEditor() {
         value={look.floatie}
         onChange={(floatie) => setLook({ floatie })}
       />
+    ),
+    light: (
+      <>
+        <Choices
+          label='Holding'
+          options={LIGHTS}
+          names={LIGHT_NAMES}
+          value={look.light}
+          onChange={(light) => setLook({ light })}
+        />
+        <Swatches
+          label='Color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.lightColor}
+          onChange={(lightColor) => setLook({ lightColor })}
+        />
+      </>
     ),
   };
 
@@ -308,7 +340,7 @@ export function LookEditor() {
       name: OUTFIT,
       content: (
         <>
-          <Choices label='Piece' options={PIECES} names={PIECE_NAMES} value={piece} short onChange={setPiece} />
+          <Choices label='Piece' options={PIECES} names={PIECE_NAMES} value={piece} onChange={setPiece} />
           {pieces[piece]}
         </>
       ),

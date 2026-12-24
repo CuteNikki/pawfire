@@ -1,4 +1,4 @@
-import { ChevronsUp, LogOut, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
+import { ChevronsUp, Flame, LogOut, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EMOTES, type PickedEmote } from '@campfire/shared';
@@ -33,6 +33,29 @@ function JumpButton({ session }: { session: Session }) {
         <ChevronsUp className='size-8' />
       </Button>
     </div>
+  );
+}
+
+/** Takes out a lantern or a torch, whichever the player has picked. */
+function LightButton({ session }: { session: Session }) {
+  const on = useStore((state) => state.light);
+  useEffect(() => {
+    const listeners = new AbortController();
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
+        if (event.code === 'KeyT') session.setLight(!on);
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  }, [on, session]);
+
+  return (
+    <RoundButton label='Light (T)' aria-pressed={on} onClick={() => session.setLight(!on)}>
+      <Flame className={on ? 'fill-primary text-primary' : undefined} />
+    </RoundButton>
   );
 }
 
@@ -91,6 +114,7 @@ export function Hud({ session }: { session: Session }) {
         <RoundButton label='Emotes (Q)' onClick={() => setWheel('emotes')}>
           <Smile />
         </RoundButton>
+        <LightButton session={session} />
         <RoundButton
           label='Menu (Esc)'
           aria-haspopup='dialog'

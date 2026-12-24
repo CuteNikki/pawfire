@@ -73,6 +73,9 @@ export type Hat = (typeof HATS)[number];
 export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as const;
 export type Clothes = (typeof CLOTHES)[number];
 
+export const LIGHTS = ['lantern', 'torch'] as const;
+export type Light = (typeof LIGHTS)[number];
+
 export interface Look {
   species: Species;
   coat: Coat;
@@ -107,6 +110,9 @@ export interface Look {
   clothesMark: Cloth;
   /** The color of the floatie they get when they take one. */
   floatie: Cloth;
+  /** What they hold when they want some light. */
+  light: Light;
+  lightColor: Cloth;
 }
 
 const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
@@ -138,6 +144,8 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
   clothesPattern: CLOTH_PATTERNS,
   clothesMark: CLOTHS,
   floatie: CLOTHS,
+  light: LIGHTS,
+  lightColor: CLOTHS,
 };
 const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 
@@ -180,7 +188,7 @@ export const CLOTHES_COLORS: Record<Clothes, Partial<Look>> = {
 /** Reads a look that may have been saved before there was all of this to pick, as the cat it was. */
 export function parseSavedLook(value: unknown): Look | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { neckColor, nose, eyes, cheeks } = value as Record<string, unknown>;
+  const { neckColor, nose, eyes, cheeks, floatie } = value as Record<string, unknown>;
   // They used to be one of the cheeks, together with blush
   const hadWhiskers = cheeks === 'whiskers';
   return parseLook({
@@ -201,6 +209,8 @@ export function parseSavedLook(value: unknown): Look | null {
     ...CLOTHES_COLORS.raincoat,
     // It used to have the color of what they wear around the neck
     floatie: neckColor,
+    light: 'lantern',
+    lightColor: floatie ?? neckColor,
     ...value,
     cheeks: hadWhiskers ? 'blush' : cheeks,
   });
@@ -253,6 +263,8 @@ export function randomLook(random: () => number = Math.random): Look {
     clothesMark: clothes.mark,
     ...(random() < 0.5 && CLOTHES_COLORS[clothesKind]),
     floatie: pick(CLOTHS),
+    light: pick(LIGHTS),
+    lightColor: pick(CLOTHS),
   };
 }
 

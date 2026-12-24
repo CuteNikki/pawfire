@@ -79,6 +79,7 @@ export class Camp {
       emote: null,
       dance: null,
       floatie: false,
+      light: false,
       fishing: null,
       carries: null,
     };
@@ -143,9 +144,10 @@ export class Camp {
         this.broadcast({ type: 'look', id, look: event.look }, id);
         return;
       case 'floatie':
+      case 'light':
         if (!member.emotes.take(this.now())) return;
-        player.floatie = event.on;
-        this.broadcast({ type: 'floatie', id, on: event.on }, id);
+        player[event.type] = event.on;
+        this.broadcast({ type: event.type, id, on: event.on }, id);
         return;
       case 'cast':
         this.cast(member, event.at);

@@ -30,6 +30,8 @@ const BASE: Look = {
   clothesPattern: 'plain',
   clothesMark: 'chalk',
   floatie: 'cherry',
+  light: 'lantern',
+  lightColor: 'cherry',
 };
 
 interface Preset {
@@ -50,11 +52,12 @@ const CATS: Preset[] = [
       neckColor: 'petal',
       neckPattern: 'dots',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
     name: 'Tuxedo',
-    look: { ...BASE, coat: 'midnight', pattern: 'socks', neck: 'bow', floatie: 'coal' },
+    look: { ...BASE, coat: 'midnight', pattern: 'socks', neck: 'bow', floatie: 'coal', lightColor: 'coal' },
   },
   {
     name: 'Ginger',
@@ -71,11 +74,20 @@ const CATS: Preset[] = [
       neck: 'bandana',
       neckColor: 'pine',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
     name: 'Calico',
-    look: { ...BASE, coat: 'cream', pattern: 'patches', mark: 'cocoa', neckColor: 'lagoon', floatie: 'lagoon' },
+    look: {
+      ...BASE,
+      coat: 'cream',
+      pattern: 'patches',
+      mark: 'cocoa',
+      neckColor: 'lagoon',
+      floatie: 'lagoon',
+      lightColor: 'lagoon',
+    },
   },
   {
     name: 'Siamese',
@@ -92,6 +104,7 @@ const CATS: Preset[] = [
       cheeks: 'none',
       neckColor: 'denim',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -110,6 +123,7 @@ const CATS: Preset[] = [
       cheeks: 'none',
       neckColor: 'plum',
       floatie: 'plum',
+      lightColor: 'plum',
     },
   },
   {
@@ -123,6 +137,7 @@ const CATS: Preset[] = [
       neck: 'scarf',
       neckColor: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -136,6 +151,7 @@ const CATS: Preset[] = [
       hatColor: 'pine',
       clothes: 'raincoat',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -155,6 +171,7 @@ const CATS: Preset[] = [
       hatColor: 'cherry',
       hatPattern: 'stripes',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -170,6 +187,7 @@ const CATS: Preset[] = [
       cheeks: 'rosy',
       neckColor: 'cherry',
       floatie: 'chalk',
+      lightColor: 'chalk',
     },
   },
   {
@@ -191,6 +209,7 @@ const CATS: Preset[] = [
       clothes: 'sweater',
       clothesColor: 'pumpkin',
       floatie: 'pumpkin',
+      lightColor: 'pumpkin',
     },
   },
   {
@@ -210,6 +229,7 @@ const CATS: Preset[] = [
       neckColor: 'cherry',
       neckPattern: 'dots',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -229,6 +249,7 @@ const CATS: Preset[] = [
       clothes: 'sweater',
       clothesColor: 'chalk',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
@@ -251,6 +272,7 @@ const CATS: Preset[] = [
       neckColor: 'plum',
       neckPattern: 'dots',
       floatie: 'plum',
+      lightColor: 'plum',
     },
   },
   {
@@ -274,6 +296,7 @@ const CATS: Preset[] = [
       clothesColor: 'petal',
       clothesPattern: 'dots',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
@@ -294,6 +317,7 @@ const CATS: Preset[] = [
       hat: 'mushroom',
       hatColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -315,6 +339,7 @@ const CATS: Preset[] = [
       clothes: 'overalls',
       clothesColor: 'denim',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -335,6 +360,7 @@ const CATS: Preset[] = [
       clothesPattern: 'stripes',
       clothesMark: 'denim',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -358,6 +384,7 @@ const CATS: Preset[] = [
       clothes: 'raincoat',
       clothesColor: 'sun',
       floatie: 'lagoon',
+      lightColor: 'lagoon',
     },
   },
   {
@@ -379,6 +406,7 @@ const CATS: Preset[] = [
       clothesPattern: 'stripes',
       clothesMark: 'coal',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
 ];
@@ -400,6 +428,7 @@ const FOXES: Preset[] = [
       neck: 'scarf',
       neckColor: 'pine',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -417,6 +446,7 @@ const FOXES: Preset[] = [
       neck: 'collar',
       neckColor: 'lagoon',
       floatie: 'lagoon',
+      lightColor: 'lagoon',
     },
   },
   {
@@ -435,6 +465,7 @@ const FOXES: Preset[] = [
       neck: 'bandana',
       neckColor: 'chalk',
       floatie: 'coal',
+      lightColor: 'coal',
     },
   },
   {
@@ -455,6 +486,7 @@ const FOXES: Preset[] = [
       neck: 'collar',
       neckColor: 'pumpkin',
       floatie: 'pumpkin',
+      lightColor: 'pumpkin',
     },
   },
   {
@@ -474,6 +506,7 @@ const FOXES: Preset[] = [
       neck: 'bandana',
       neckColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -490,6 +523,7 @@ const FOXES: Preset[] = [
       neck: 'scarf',
       neckColor: 'denim',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -508,6 +542,7 @@ const FOXES: Preset[] = [
       neck: 'collar',
       neckColor: 'plum',
       floatie: 'plum',
+      lightColor: 'plum',
     },
   },
   {
@@ -530,6 +565,8 @@ const FOXES: Preset[] = [
       neck: 'collar',
       neckColor: 'cherry',
       floatie: 'cherry',
+      light: 'torch',
+      lightColor: 'cherry',
     },
   },
   {
@@ -549,6 +586,7 @@ const FOXES: Preset[] = [
       neck: 'bow',
       neckColor: 'pumpkin',
       floatie: 'pumpkin',
+      lightColor: 'pumpkin',
     },
   },
   {
@@ -571,6 +609,8 @@ const FOXES: Preset[] = [
       neck: 'bandana',
       neckColor: 'sun',
       floatie: 'sun',
+      light: 'torch',
+      lightColor: 'sun',
     },
   },
   {
@@ -592,6 +632,7 @@ const FOXES: Preset[] = [
       clothes: 'sweater',
       clothesColor: 'sun',
       floatie: 'pumpkin',
+      lightColor: 'pumpkin',
     },
   },
   {
@@ -614,6 +655,7 @@ const FOXES: Preset[] = [
       hat: 'flowers',
       hatColor: 'petal',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
@@ -634,6 +676,7 @@ const FOXES: Preset[] = [
       hatColor: 'denim',
       hatPattern: 'stripes',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -656,6 +699,8 @@ const FOXES: Preset[] = [
       clothesPattern: 'stripes',
       clothesMark: 'chalk',
       floatie: 'coal',
+      light: 'torch',
+      lightColor: 'coal',
     },
   },
   {
@@ -681,6 +726,8 @@ const FOXES: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'sun',
       floatie: 'pine',
+      light: 'torch',
+      lightColor: 'pine',
     },
   },
   {
@@ -706,6 +753,7 @@ const FOXES: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'coal',
       floatie: 'chalk',
+      lightColor: 'chalk',
     },
   },
   {
@@ -727,6 +775,7 @@ const FOXES: Preset[] = [
       clothes: 'raincoat',
       clothesColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -755,6 +804,7 @@ const FOXES: Preset[] = [
       clothesPattern: 'stripes',
       clothesMark: 'coal',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -778,6 +828,7 @@ const FOXES: Preset[] = [
       hat: 'mushroom',
       hatColor: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -805,6 +856,7 @@ const FOXES: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'chalk',
       floatie: 'lagoon',
+      lightColor: 'lagoon',
     },
   },
 ];
@@ -825,6 +877,7 @@ const BUNNIES: Preset[] = [
       neck: 'bandana',
       neckColor: 'pine',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -841,6 +894,7 @@ const BUNNIES: Preset[] = [
       neck: 'collar',
       neckColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -859,6 +913,7 @@ const BUNNIES: Preset[] = [
       neck: 'collar',
       neckColor: 'denim',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -877,6 +932,7 @@ const BUNNIES: Preset[] = [
       neck: 'bow',
       neckColor: 'plum',
       floatie: 'plum',
+      lightColor: 'plum',
     },
   },
   {
@@ -895,6 +951,7 @@ const BUNNIES: Preset[] = [
       neck: 'bandana',
       neckColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -910,6 +967,7 @@ const BUNNIES: Preset[] = [
       neck: 'bow',
       neckColor: 'pine',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -929,6 +987,7 @@ const BUNNIES: Preset[] = [
       neckColor: 'plum',
       neckPattern: 'dots',
       floatie: 'plum',
+      lightColor: 'plum',
     },
   },
   {
@@ -946,6 +1005,7 @@ const BUNNIES: Preset[] = [
       neck: 'scarf',
       neckColor: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -967,6 +1027,7 @@ const BUNNIES: Preset[] = [
       neck: 'bow',
       neckColor: 'chalk',
       floatie: 'chalk',
+      lightColor: 'chalk',
     },
   },
   {
@@ -987,6 +1048,7 @@ const BUNNIES: Preset[] = [
       neck: 'bow',
       neckColor: 'lagoon',
       floatie: 'lagoon',
+      lightColor: 'lagoon',
     },
   },
   {
@@ -1005,6 +1067,7 @@ const BUNNIES: Preset[] = [
       clothes: 'sweater',
       clothesColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1024,6 +1087,7 @@ const BUNNIES: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'sun',
       floatie: 'coal',
+      lightColor: 'coal',
     },
   },
   {
@@ -1045,6 +1109,7 @@ const BUNNIES: Preset[] = [
       clothesPattern: 'dots',
       clothesMark: 'sun',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -1068,6 +1133,7 @@ const BUNNIES: Preset[] = [
       clothes: 'overalls',
       clothesColor: 'denim',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -1090,6 +1156,7 @@ const BUNNIES: Preset[] = [
       clothes: 'sweater',
       clothesColor: 'pumpkin',
       floatie: 'pumpkin',
+      lightColor: 'pumpkin',
     },
   },
   {
@@ -1112,6 +1179,7 @@ const BUNNIES: Preset[] = [
       clothesPattern: 'dots',
       clothesMark: 'sun',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1136,6 +1204,7 @@ const BUNNIES: Preset[] = [
       clothesPattern: 'stripes',
       clothesMark: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -1155,6 +1224,7 @@ const BUNNIES: Preset[] = [
       hatColor: 'petal',
       hatPattern: 'stripes',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
@@ -1173,6 +1243,7 @@ const BUNNIES: Preset[] = [
       clothes: 'raincoat',
       clothesColor: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -1195,6 +1266,7 @@ const BUNNIES: Preset[] = [
       clothes: 'shirt',
       clothesColor: 'petal',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
 ];
@@ -1216,6 +1288,7 @@ const BEARS: Preset[] = [
       neck: 'scarf',
       neckColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1233,6 +1306,7 @@ const BEARS: Preset[] = [
       neckColor: 'lagoon',
       neckPattern: 'stripes',
       floatie: 'lagoon',
+      lightColor: 'lagoon',
     },
   },
   {
@@ -1250,6 +1324,7 @@ const BEARS: Preset[] = [
       neck: 'bandana',
       neckColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1266,6 +1341,7 @@ const BEARS: Preset[] = [
       neck: 'collar',
       neckColor: 'pine',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -1287,6 +1363,7 @@ const BEARS: Preset[] = [
       neck: 'collar',
       neckColor: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -1307,6 +1384,8 @@ const BEARS: Preset[] = [
       neck: 'bandana',
       neckColor: 'denim',
       floatie: 'denim',
+      light: 'torch',
+      lightColor: 'denim',
     },
   },
   {
@@ -1326,6 +1405,7 @@ const BEARS: Preset[] = [
       neck: 'scarf',
       neckColor: 'pine',
       floatie: 'pine',
+      lightColor: 'pine',
     },
   },
   {
@@ -1343,6 +1423,7 @@ const BEARS: Preset[] = [
       neck: 'bow',
       neckColor: 'cherry',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1363,6 +1444,7 @@ const BEARS: Preset[] = [
       neck: 'scarf',
       neckColor: 'chalk',
       floatie: 'chalk',
+      lightColor: 'chalk',
     },
   },
   {
@@ -1383,6 +1465,7 @@ const BEARS: Preset[] = [
       neck: 'bow',
       neckColor: 'petal',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
@@ -1401,6 +1484,7 @@ const BEARS: Preset[] = [
       neck: 'collar',
       neckColor: 'petal',
       floatie: 'petal',
+      lightColor: 'petal',
     },
   },
   {
@@ -1420,6 +1504,7 @@ const BEARS: Preset[] = [
       neckColor: 'denim',
       neckPattern: 'dots',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -1446,6 +1531,8 @@ const BEARS: Preset[] = [
       clothesPattern: 'stripes',
       clothesMark: 'coal',
       floatie: 'cherry',
+      light: 'torch',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1468,6 +1555,7 @@ const BEARS: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
   {
@@ -1495,6 +1583,7 @@ const BEARS: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'cherry',
       floatie: 'chalk',
+      lightColor: 'chalk',
     },
   },
   {
@@ -1519,6 +1608,7 @@ const BEARS: Preset[] = [
       clothesColor: 'plum',
       clothesPattern: 'dots',
       floatie: 'plum',
+      lightColor: 'plum',
     },
   },
   {
@@ -1543,6 +1633,8 @@ const BEARS: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'sun',
       floatie: 'pine',
+      light: 'torch',
+      lightColor: 'pine',
     },
   },
   {
@@ -1567,6 +1659,7 @@ const BEARS: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'sun',
       floatie: 'denim',
+      lightColor: 'denim',
     },
   },
   {
@@ -1590,6 +1683,7 @@ const BEARS: Preset[] = [
       clothesPattern: 'dots',
       clothesMark: 'chalk',
       floatie: 'cherry',
+      lightColor: 'cherry',
     },
   },
   {
@@ -1614,6 +1708,7 @@ const BEARS: Preset[] = [
       clothesPattern: 'plain',
       clothesMark: 'sun',
       floatie: 'sun',
+      lightColor: 'sun',
     },
   },
 ];

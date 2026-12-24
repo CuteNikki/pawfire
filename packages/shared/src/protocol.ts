@@ -47,6 +47,8 @@ export interface Player {
   dance: Dance | null;
   /** Whether they wear a floatie. */
   floatie: boolean;
+  /** Whether they hold their lantern or torch. */
+  light: boolean;
   /** Where their bobber floats, while they fish. */
   fishing: Point | null;
   /** What hangs on their rod. */
@@ -64,6 +66,7 @@ export type ClientEvent =
   /** Changes how their cat looks. */
   | { type: 'look'; look: Look }
   | { type: 'floatie'; on: boolean }
+  | { type: 'light'; on: boolean }
   /** Casts a line. Walking off or doing something else ends it. */
   | { type: 'cast'; at: Point }
   /** Pulls the line in, hopefully with something on it. */
@@ -86,6 +89,8 @@ export type ServerEvent =
   | { type: 'look'; id: string; look: Look }
   /** Someone else puts on a floatie, or takes it off. */
   | { type: 'floatie'; id: string; on: boolean }
+  /** Someone else takes out their lantern or torch, or puts it away. */
+  | { type: 'light'; id: string; on: boolean }
   /** Someone else casts a line, or null if a line is gone. One's own only comes back if it wasn't allowed. */
   | { type: 'fishing'; id: string; at: Point | null }
   /** Something pulls on someone's line, for `BITE_TIME`. */
@@ -161,7 +166,8 @@ export function parseClientEvent(message: string): ClientEvent | null {
       return look && { type: 'look', look };
     }
     case 'floatie':
-      return typeof event.on === 'boolean' ? { type: 'floatie', on: event.on } : null;
+    case 'light':
+      return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
     case 'cast':
     case 'release': {
       const { at } = event;

@@ -10,6 +10,7 @@ import type {
   EyeShape,
   Hat,
   Lashes,
+  Light,
   Mouth,
   Neckwear,
   Nose,
@@ -65,6 +66,8 @@ export const CLOTH_PAINTS: Record<Cloth, Paint> = {
   chalk: { name: 'Chalk', color: '#f5efe4' },
   coal: { name: 'Coal', color: '#46414b' },
 };
+
+export const LIGHT_NAMES: Record<Light, string> = { lantern: 'Lantern', torch: 'Torch' };
 
 export const SPECIES_NAMES: Record<Species, string> = { cat: 'Cat', fox: 'Fox', bunny: 'Bunny', bear: 'Bear' };
 

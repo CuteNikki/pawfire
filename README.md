@@ -31,6 +31,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | Escape         | The menu: your character, the settings, leaving. Again to go back                                |
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
 | R              | Accept a hug from someone with open arms                                                         |
+| T              | Take out your lantern or torch, or put it away                                                   |
 | Tab            | See who is here, while held                                                                      |
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are

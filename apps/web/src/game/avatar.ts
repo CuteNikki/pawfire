@@ -23,6 +23,7 @@ import { Cat } from './cat';
 import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
+import { Lamp } from './lamp';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
@@ -57,6 +58,7 @@ function slopeAt({ x, y, z, yaw }: Pose) {
 export class Avatar {
   readonly cat: Cat;
   readonly angler: Angler;
+  readonly lamp: Lamp;
   private label = document.createElement('div');
   private tag = document.createElement('div');
   /** Room on the label for something to click on, which then shows instead of the name. */
@@ -76,6 +78,7 @@ export class Avatar {
   ) {
     this.cat = new Cat(look);
     this.angler = new Angler(this.cat, (caught) => this.tell([`${nameOf(caught)}! ${caught.size} cm`], CATCH_SECONDS));
+    this.lamp = new Lamp(this.cat, look);
     this.label.className = 'player-label';
     this.bubble.className = 'player-bubble';
     this.bubble.hidden = true;
@@ -92,6 +95,11 @@ export class Avatar {
     this.labelObject = new CSS2DObject(this.label);
     this.labelObject.center.set(0.5, 1);
     this.cat.root.add(this.labelObject);
+  }
+
+  setLook(look: Look) {
+    this.cat.setLook(look);
+    this.lamp.setLook(look);
   }
 
   /** Shows the name again, or makes room for something in its place. */
@@ -166,6 +174,7 @@ export class Avatar {
     this.labelObject.removeFromParent();
     this.label.remove();
     this.angler.dispose();
+    this.lamp.dispose();
     this.cat.dispose();
   }
 }
@@ -180,6 +189,7 @@ export class RemoteAvatar extends Avatar {
     this.motion = new RemoteMotion(player.pose);
     this.place(player.pose);
     this.cat.setFloatie(player.floatie);
+    if (player.light) this.lamp.hold();
     if (player.fishing) this.angler.cast(player.fishing, true);
     if (player.carries) this.angler.carry(player.carries);
     if (player.emote) this.cat.play(player.emote, player.dance);

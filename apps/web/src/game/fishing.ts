@@ -470,7 +470,9 @@ export class Angler {
   /** The rod in its owner's paws, or on the way there from their back. */
   private holdRod(seconds: number) {
     const { phase, time, cat, rod, held, grip, drawn } = this;
-    const one = phase === 'carry' || phase === 'toss' || (phase === 'pull' && time > SECONDS.pull / 2);
+    // The other paw may have a lantern in it
+    const one =
+      cat.lamp !== null || phase === 'carry' || phase === 'toss' || (phase === 'pull' && time > SECONDS.pull / 2);
     if (phase) {
       // Everything moves on from where it was, or starts there
       const starts = phase === 'cast' && time < 0.1;
