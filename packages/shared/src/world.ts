@@ -33,7 +33,7 @@ const SEABED = -4;
 /** Half the width of the square that holds the whole island and its shallows. */
 export const WORLD_HALF_SIZE = 72;
 /** Nobody gets further out than this from the middle, in metres. */
-export const SEA_END = 66;
+export const SEA_END = 84;
 
 const SHORE_RADIUS = 44;
 const CAMP_RADIUS = 10;

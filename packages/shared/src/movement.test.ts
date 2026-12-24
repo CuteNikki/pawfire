@@ -140,14 +140,14 @@ test('a floatie carries its wearer from the beach or the dock to the end of the 
       expect(isReachable(body.x, body.y, body.z)).toBe(true);
     });
   const body = bodyAt(38, 0);
-  swim(body, { x: 1 }, 14);
+  swim(body, { x: 1 }, 20);
   expect(Math.hypot(body.x, body.z)).toBeGreaterThan(SEA_END - 0.5);
   expect(Math.hypot(body.x, body.z)).toBeLessThanOrEqual(SEA_END);
   expect(body.y).toBe(-FLOAT_DEPTH);
   // Nobody jumps off the water
   swim(body, { jump: true }, 0.5);
   expect(body.y).toBe(-FLOAT_DEPTH);
-  swim(body, { x: -1 }, 14);
+  swim(body, { x: -1 }, 20);
   expect(body.y).toBeGreaterThan(0.5);
 
   const diver = bodyAt(0, DOCK.maxZ - 1);

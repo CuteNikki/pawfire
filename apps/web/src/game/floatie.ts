@@ -10,7 +10,7 @@ const RING = { radius: 0.262, thickness: 0.078, height: 0.3 };
 const STRIPES = 8;
 const WHITE = '#fbf6ea';
 /** Metres between two buoys. */
-const BUOY_EVERY = 7;
+const BUOY_EVERY = 8.5;
 
 /** Every other stripe of a swim ring, lying flat. */
 function stripes(first: number) {
