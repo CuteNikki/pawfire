@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-import type { Look } from '@campfire/shared';
+import { NECKWEAR, type Look } from '@campfire/shared';
 
 import { Cat } from './cat';
+import { catShapes } from './cat-shapes';
 import { SHADOW_DEPTH } from './toon';
 
 /** The width and height of a picture. Twice what the interface shows, for sharp screens. */
@@ -39,9 +40,21 @@ export class Portraits {
     this.sun.position.set(20, 40, 40);
     this.scene.add(this.sun, new THREE.HemisphereLight('#cfe6f5', '#c9b48a', 1.65));
 
-    this.cat = new Cat(look);
+    // With a bell, for every material a cat can have to be in use from the start
+    this.cat = new Cat({ ...look, neck: 'collar' });
     this.cat.root.rotation.y = 0.28;
     this.scene.add(this.cat.root);
+  }
+
+  /**
+   * Makes everything that takes long the first time a cat is drawn in `world`, or in a picture. Otherwise the
+   * game would stutter when someone joins with, say, the first scarf.
+   */
+  prepare(renderer: THREE.WebGLRenderer, world: THREE.Scene) {
+    for (const kind of NECKWEAR) if (kind !== 'none') catShapes.neckwear(kind);
+    // This cat keeps the shaders in use, also when nobody else wears what they draw
+    renderer.compile(this.cat.root, this.camera, world);
+    renderer.compile(this.scene, this.camera);
   }
 
   /** A picture of a cat with this look, as a data URL. */

@@ -79,6 +79,7 @@ export class Game {
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root);
     this.portraits = new Portraits(look);
+    this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
     // In the menu, dragging turns the cat around
     canvas.addEventListener(
