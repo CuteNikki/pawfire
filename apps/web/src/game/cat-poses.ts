@@ -1,4 +1,6 @@
-import type { Emote, Lying } from '@campfire/shared';
+import { isLying, type Emote, type Lying } from '@campfire/shared';
+
+import { turn } from './remote-motion';
 
 /** Everything that moves, as one set of numbers, so any pose can blend into any other. */
 export const REST = {
@@ -61,8 +63,8 @@ const step: Take = (pose, stride, effort) => {
 };
 
 const sit: Take = (pose) => {
-  pose.hop = -0.06;
-  pose.leftLeg = pose.rightLeg = -1.45;
+  pose.rest = 1;
+  pose.leftLeg = pose.rightLeg = -1.55;
   pose.legSpread = 0.3;
   pose.leftArmSwing = pose.rightArmSwing = -0.35;
   pose.lean = -0.06;
@@ -412,8 +414,8 @@ export const POSES: Record<Action, readonly Take[]> = {
     // Swinging its feet
     (pose, time) => {
       sit(pose, time, 0);
-      pose.leftLeg += sin(time * 4) * 0.14 - 0.1;
-      pose.rightLeg += sin(time * 4 + PI) * 0.14 - 0.1;
+      pose.leftLeg += sin(time * 4) * 0.14 - 0.18;
+      pose.rightLeg += sin(time * 4 + PI) * 0.14 - 0.18;
     },
     // Leaning back on its paws
     (pose, time) => {
@@ -457,9 +459,6 @@ export function flail(pose: Joints, time: number, standing: boolean) {
   pose.hop = abs(foot) * 0.06;
 }
 
-/** How long it takes to roll over, in seconds. */
-export const ROLL_SECONDS = 0.95;
-
 const smooth = (from: number, to: number, time: number) => {
   const t = Math.min(1, max(0, (time - from) / (to - from)));
   return t * t * (3 - 2 * t);
@@ -496,7 +495,7 @@ const ROLLS: Record<Lying, { swing: Partial<Joints>; tuck: Partial<Joints> }> = 
 };
 
 /** Rolling over from one pose into the next, lying on `onto`, at `time` from 0 to 1. */
-export function rollOver(from: Joints, to: Joints, onto: Lying, time: number): Joints {
+function rollOver(from: Joints, to: Joints, onto: Lying, time: number): Joints {
   const pose = { ...from };
   const settle = smooth(0.3, 0.95, time);
   for (const key of Object.keys(pose) as (keyof Joints)[]) pose[key] += (to[key] - from[key]) * settle;
@@ -510,14 +509,101 @@ export function rollOver(from: Joints, to: Joints, onto: Lying, time: number): J
   }
 
   // Always the same way around. First a little back to get going, and at the end a little too far.
-  const turn = PI * 2;
-  const way = (((from.roll - to.roll) % turn) + turn) % turn;
+  const way = (((from.roll - to.roll) % (PI * 2)) + PI * 2) % (PI * 2);
   pose.roll = from.roll - way * smooth(0.12, 0.8, time) + during(0, 0.3, time) * 0.13 - during(0.68, 1, time) * 0.12;
-  // The head goes first, and the tail keeps the balance
+  // The head goes first, and the tail keeps the balance, on the side where there's no ground
   pose.lookTurn -= during(0, 0.6, time) * 0.5;
-  pose.tailWag += during(0.1, 0.55, time) * 0.7 - during(0.5, 1, time) * 0.5;
+  pose.tailWag += during(0.1, 0.55, time) * (onto === 'lie' ? -0.7 : 0.7);
   pose.squash += during(0.72, 1, time) * -0.05;
   return pose;
+}
+
+type Posture = 'up' | 'sit' | 'down';
+const postureOf = (action: Action): Posture =>
+  action === 'sit'
+    ? 'sit'
+    : action !== 'idle' && action !== 'walk' && action !== 'jump' && isLying(action)
+      ? 'down'
+      : 'up';
+
+/** Paws on the ground ahead and knees under the belly, halfway between standing or sitting and lying. */
+const ON_ALL_FOURS: Partial<Joints> = {
+  leftArm: 0.35,
+  rightArm: 0.35,
+  leftArmSwing: -1.45,
+  rightArmSwing: -1.45,
+  leftLeg: -0.95,
+  rightLeg: -0.95,
+};
+
+/** Getting from one posture into another: how long it takes, in seconds, and what the limbs do on the way. */
+const WAYS: Partial<Record<`${Posture} ${Posture}`, { seconds: number; halfway: Partial<Joints> }>> = {
+  // Feeling for the ground behind it
+  'up sit': { seconds: 0.6, halfway: { lean: 0.3, leftArmSwing: 0.7, rightArmSwing: 0.7, nod: -0.15 } },
+  // Leaning ahead to get its weight over its feet
+  'sit up': { seconds: 0.6, halfway: { lean: 0.55, leftArmSwing: -1, rightArmSwing: -1, nod: -0.35 } },
+  'up down': { seconds: 0.95, halfway: ON_ALL_FOURS },
+  'down up': { seconds: 0.95, halfway: ON_ALL_FOURS },
+  'sit down': { seconds: 0.9, halfway: ON_ALL_FOURS },
+  'down sit': { seconds: 0.95, halfway: ON_ALL_FOURS },
+};
+const ROLL_SECONDS = 0.95;
+
+/** A pose turning into another one. */
+export class Change {
+  private time = 0;
+  private seconds: number;
+  private halfway: Partial<Joints> = {};
+  /** The side it's rolling over onto, if that's what it does. */
+  readonly onto: Lying | null = null;
+
+  constructor(
+    private from: Joints,
+    before: Action,
+    private after: Action,
+  ) {
+    const [was, is] = [postureOf(before), postureOf(after)];
+    const way = WAYS[`${was} ${is}`];
+    if (was === 'down' && isLying(after as Emote) && before !== after) {
+      this.onto = after as Lying;
+      this.seconds = ROLL_SECONDS;
+    } else if (after === 'jump') this.seconds = 0.12;
+    // Whoever walks off doesn't take their time
+    else if (after === 'walk') this.seconds = was === 'up' ? 0.2 : 0.4;
+    else if (way) ({ seconds: this.seconds, halfway: this.halfway } = way);
+    else this.seconds = before === after ? 0.55 : 0.32;
+  }
+
+  /** How far it is, from 0 to 1. */
+  get progress() {
+    return Math.min(1, this.time / this.seconds);
+  }
+
+  /** The pose `seconds` later, on the way to `to`. */
+  update(to: Joints, seconds: number): Joints {
+    this.time += seconds;
+    const time = this.progress;
+    if (this.onto) return rollOver(this.from, to, this.onto, time);
+
+    const { from } = this;
+    const pose = { ...from };
+    const gone = smooth(0, 1, time);
+    for (const key of Object.keys(pose) as (keyof Joints)[]) pose[key] += (to[key] - from[key]) * gone;
+    const strength = during(0, 1, time) * 0.9;
+    for (const key of Object.keys(this.halfway) as (keyof Joints)[]) {
+      pose[key] += ((this.halfway[key] ?? 0) - pose[key]) * strength;
+    }
+    // From its back or side it turns onto its belly first
+    pose.roll = from.roll + turn(from.roll, to.roll) * smooth(0, 0.65, time);
+    if (postureOf(this.after) !== 'down' && from.rest > 0.5)
+      pose.lean += (from.lean - to.lean) * (gone - smooth(0.2, 1, time));
+    // On the ground all the way, wherever its weight is
+    pose.rest =
+      to.rest > from.rest
+        ? smooth(0, 0.2, time) * to.rest + from.rest * (1 - smooth(0, 0.2, time))
+        : from.rest + (to.rest - from.rest) * smooth(0.8, 1, time);
+    return pose;
+  }
 }
 
 /** The same pose in a mirror. */

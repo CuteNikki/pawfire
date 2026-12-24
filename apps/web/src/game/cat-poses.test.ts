@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { LYING } from '@campfire/shared';
 
-import { mirrored, POSES, REST, rollOver, Takes, type Action, type Joints } from './cat-poses';
+import { Change, mirrored, POSES, REST, Takes, type Action, type Joints } from './cat-poses';
 
 const ACTIONS = Object.keys(POSES) as Action[];
 
@@ -45,23 +45,34 @@ test('a mirrored pose mirrored again is the same pose', () => {
   }
 });
 
-test('rolling over starts in one pose, ends in the next and always goes the same way around', () => {
-  const lying = LYING.map((emote) => {
-    const pose = { ...REST };
-    POSES[emote][0]?.(pose, 0.4, 0);
-    return emote === 'lieRight' ? mirrored(pose) : pose;
-  });
+const poseOf = (action: Action) => {
+  const pose = { ...REST };
+  POSES[action][0]?.(pose, 0.4, 0);
+  return action === 'lieRight' ? mirrored(pose) : pose;
+};
+
+test('every change starts in one pose and ends in the next', () => {
+  for (const before of ACTIONS) {
+    for (const after of ACTIONS) {
+      const [from, to] = [poseOf(before), poseOf(after)];
+      const near = (pose: Joints, other: Joints) => {
+        for (const key of Object.keys(REST) as (keyof Joints)[]) {
+          if (key === 'roll') expect(Math.cos(pose.roll - other.roll)).toBeCloseTo(1);
+          else expect(pose[key]).toBeCloseTo(other[key]);
+        }
+      };
+      const change = new Change(from, before, after);
+      near(change.update(to, 0), from);
+      near(change.update(to, 2), to);
+      expect(change.progress).toBe(1);
+    }
+  }
+});
+
+test('rolling over always goes the same way around', () => {
   LYING.forEach((onto, i) => {
-    const from = lying.at(i - 1) as Joints;
-    const to = lying[i] as Joints;
-    const near = (pose: Joints, other: Joints) => {
-      for (const key of Object.keys(REST) as (keyof Joints)[]) {
-        if (key === 'roll') expect(Math.cos(pose.roll - other.roll)).toBeCloseTo(1);
-        else expect(pose[key]).toBeCloseTo(other[key]);
-      }
-    };
-    near(rollOver(from, to, onto, 0), from);
-    near(rollOver(from, to, onto, 1), to);
-    expect(from.roll - rollOver(from, to, onto, 1).roll).toBeCloseTo(Math.PI / 2);
+    const before = LYING.at(i - 1) as Action;
+    const from = poseOf(before);
+    expect(from.roll - new Change(from, before, onto).update(poseOf(onto), 2).roll).toBeCloseTo(Math.PI / 2);
   });
 });

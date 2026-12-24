@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 
-import { EMOTE_SECONDS, isLying, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
+import { EMOTE_SECONDS, isLasting, isLying, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
-import { flail, mirrored, POSES, REST, ROLL_SECONDS, rollOver, Takes, type Joints } from './cat-poses';
+import { Change, flail, mirrored, POSES, REST, Takes, type Action, type Joints } from './cat-poses';
 import { BELL, catShapes, JOINTS, onHead, SOLES, TAIL } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
-import { turn } from './remote-motion';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
 
 export interface CatState {
@@ -90,8 +89,10 @@ export class Cat {
   private talking = 0;
   private emote: Emote | null = null;
   private emoteTime = 0;
-  /** The pose it started to roll over from, while it does. */
-  private rollFrom: Joints | null = null;
+  /** What it does now, and in which way. */
+  private doing: { action: Action; way: string } = { action: 'idle', way: '' };
+  /** How it gets there from what it did before. */
+  private change: Change | null = null;
   /** Seconds since the look last changed, for a little bounce. */
   private bounce = 10;
 
@@ -160,7 +161,6 @@ export class Cat {
   }
 
   play(emote: Emote) {
-    this.rollFrom = isLying(this.emote) && isLying(emote) ? { ...this.joints } : null;
     this.emote = emote;
     this.takes.next();
     this.hurt = Infinity;
@@ -177,7 +177,7 @@ export class Cat {
 
   /** Ends an emote that would otherwise go on, as sitting does. */
   stopLooping() {
-    if (this.emote && EMOTE_SECONDS[this.emote] === null) this.emote = null;
+    if (isLasting(this.emote)) this.emote = null;
   }
 
   update(state: CatState, seconds: number) {
@@ -193,18 +193,17 @@ export class Cat {
     const mood = this.hurt < HURT_SECONDS ? 'hurt' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
     this.beat = this.expressions.update(mood, seconds);
     const target = this.pose(state, seconds);
-    const blend = 1 - Math.exp(-14 * seconds);
+    // Changes are smooth by themselves
+    const blend = 1 - Math.exp((this.change ? -30 : -14) * seconds);
     // Looking around is calmer than everything else
     const slowBlend = 1 - Math.exp(-6 * seconds);
-    // Getting up goes the short way around
-    target.roll = this.joints.roll + turn(this.joints.roll, target.roll);
     for (const key of Object.keys(target) as (keyof Joints)[]) {
-      const slow = key.startsWith('look') && !this.rollFrom;
+      const slow = key.startsWith('look') && !this.change;
       this.joints[key] += (target[key] - this.joints[key]) * (slow ? slowBlend : blend);
     }
     this.apply();
     this.settle(state.ground ?? UP);
-    this.contactShadow.show(state.ground ? this.joints.rest : 0, this.slope);
+    this.contactShadow.show(state.ground ? this.joints.rest : 0, this.joints.lean, this.slope);
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
   }
@@ -216,7 +215,8 @@ export class Cat {
     pose.tailWag = Math.sin(this.time * 1.7) * 0.16;
 
     const walking = grounded && speed > 0.1;
-    const { style, side } = this.takes.update(this.emote ?? (walking ? 'walk' : grounded ? 'idle' : 'jump'), seconds);
+    const action = this.emote ?? (walking ? 'walk' : grounded ? 'idle' : 'jump');
+    const { style, side } = this.takes.update(action, seconds);
     const { time } = this;
     if (walking) {
       this.stride += seconds * (5 + speed * 1.7);
@@ -230,9 +230,16 @@ export class Cat {
     if (this.emote) POSES[this.emote][style]?.(pose, this.emoteTime, 0);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
     const seen = side > 0 || walking ? pose : mirrored(pose);
-    if (this.emoteTime > ROLL_SECONDS || !isLying(this.emote)) this.rollFrom = null;
-    if (!this.rollFrom || !isLying(this.emote)) return seen;
-    return rollOver(this.rollFrom, seen, this.emote, this.emoteTime / ROLL_SECONDS);
+    const way = `${action} ${style} ${side}`;
+    if (way !== this.doing.way) {
+      this.change = new Change({ ...this.joints }, this.doing.action, action);
+      this.doing = { action, way };
+    }
+    const next = this.change?.update(seen, seconds);
+    if (this.change?.progress === 1) this.change = null;
+    // However often it rolled over
+    seen.roll += Math.round((this.joints.roll - seen.roll) / (Math.PI * 2)) * Math.PI * 2;
+    return next ?? seen;
   }
 
   private apply() {
@@ -321,7 +328,7 @@ export class Cat {
     if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
     // It takes some effort, and then it's fun
-    if (this.rollFrom) [eyes, mouth] = this.emoteTime < ROLL_SECONDS * 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
+    if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
     // Mouths open and close about four times a second
     if (this.talking > 0) mouth = Math.sin(this.time * 26) > 0 ? 'talk' : 'smile';

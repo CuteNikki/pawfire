@@ -18,7 +18,7 @@ function makeFade() {
   return texture;
 }
 
-/** The darkness right under a cat that lies on the ground, where no light gets, wherever the sun is. */
+/** The darkness right under a cat that sits or lies on the ground, where no light gets, wherever the sun is. */
 export class ContactShadow {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
@@ -38,12 +38,14 @@ export class ContactShadow {
     this.mesh.visible = false;
   }
 
-  /** Shows it `strength` strong, from 0 to 1, along the slope the cat lies on. */
-  show(strength: number, slope: THREE.Quaternion) {
+  /** Shows it `strength` strong, from 0 to 1, along the slope the cat is on. Leaning ahead makes the cat longer. */
+  show(strength: number, lean: number, slope: THREE.Quaternion) {
+    const long = THREE.MathUtils.smoothstep(lean, 0.2, 1.3);
     this.mesh.visible = strength > 0.01;
     this.mesh.material.opacity = strength * DARKEST;
     this.mesh.quaternion.copy(slope);
-    this.mesh.position.set(0, 0.008, 0.36).applyQuaternion(slope);
+    this.mesh.scale.set(1, 1, 0.6 + long * 0.4);
+    this.mesh.position.set(0, 0.008, 0.1 + long * 0.26).applyQuaternion(slope);
   }
 
   dispose() {
