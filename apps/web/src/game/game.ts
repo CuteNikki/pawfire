@@ -67,6 +67,10 @@ const IN_LINE = 0.05;
 const SAME_HEIGHT = 0.05;
 /** After a pat or a hug, the moment before a cat goes back to what it did, in seconds. */
 const AFTERGLOW = 0.6;
+/** How long going back may take, in seconds. */
+const BACK_SECONDS = 4;
+/** Turning without a hurry: at most `speed` radians a second, less with `slowDown` times the rest of the way. */
+const CALM = { speed: 3.2, slowDown: 4, ease: 12 };
 /** How long a hug waits for the other one to join in, in seconds. */
 const HUG_PATIENCE = 1;
 /**
@@ -116,8 +120,10 @@ export class Game {
   private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, ...STANDING };
   private yaw = 0;
   private speed = 0;
-  /** Where it turns to on the spot, after a tap of a direction. */
-  private heading: number | null = null;
+  /** Where it turns to on the spot: quickly after a tap of a direction, calmly after a pat or a hug. */
+  private heading: { yaw: number; calm: boolean } | null = null;
+  /** How fast it turns when it's calm, in radians a second. */
+  private spin = 0;
   /** The directions held a frame ago, and for how much longer they only turn, in seconds. */
   private tap = { keys: 0, left: 0 };
   private playing = false;
@@ -274,7 +280,7 @@ export class Game {
     const { currentEmote } = this;
     return {
       at: new THREE.Vector3(this.body.x, this.body.y, this.body.z),
-      yaw: this.heading ?? this.yaw,
+      yaw: this.heading?.yaw ?? this.yaw,
       emote: isTouch(currentEmote) || currentEmote === 'openArms' || !isLasting(currentEmote) ? null : currentEmote,
       seed: this.me.cat.dance?.seed,
       left: AFTERGLOW,
@@ -293,6 +299,7 @@ export class Game {
     if (!before) return null;
     if (this.patting || this.isTouching || currentEmote === 'openArms') {
       before.left = AFTERGLOW;
+      if (this.heading?.calm) this.heading = null;
       return null;
     }
     before.left -= seconds;
@@ -301,10 +308,13 @@ export class Game {
     const far = Math.hypot(at.x - this.body.x, at.z - this.body.z) > ARRIVED;
     // There's no walking up onto a log
     const canReach = surfaceAt(at.x, at.z, this.body.y, 0).height > at.y - SAME_HEIGHT;
-    if (far && canReach && before.left > -ERRAND_SECONDS) return at;
+    if (far && canReach && before.left > -BACK_SECONDS) return at;
+    this.heading = { yaw, calm: true };
+    const resumes = !far && emote && !currentEmote;
+    // Sitting down or dancing comes after turning around
+    if (resumes && Math.abs(turn(this.yaw, yaw)) > TAP.ahead) return null;
     this.before = null;
-    this.heading = yaw;
-    if (far || !emote || currentEmote) return null;
+    if (!resumes) return null;
     const dances = [...this.others.values()].map(({ cat }) => cat.dance);
     this.act(emote, seed === undefined ? null : (dances.find((dance) => dance?.seed === seed) ?? this.danceNow(seed)));
     return null;
@@ -581,7 +591,7 @@ export class Game {
     }
     const taps = keys > 0 && tap.left > 0;
     // Two keys are never let go of at quite the same time, so only another one changes the way
-    if (taps && keys > tap.keys) this.heading = yaw;
+    if (taps && keys > tap.keys) this.heading = { yaw, calm: false };
     tap.keys = keys;
     return taps;
   }
@@ -618,6 +628,7 @@ export class Game {
     if (this.patting) this.before = this.remember();
     const back = this.goBack(seconds);
     const { errand } = this;
+    let wayBack: number | null = null;
     if (errand) {
       const other = this.others.get(errand.to);
       errand.left -= seconds;
@@ -633,6 +644,11 @@ export class Game {
       }
     } else if (back) {
       ({ x, z } = this.towards(back.x, back.z));
+      wayBack = Math.atan2(x, z);
+      // Turning around comes first
+      const ahead = Math.max(0, Math.cos(turn(this.yaw, wayBack)));
+      x *= ahead;
+      z *= ahead;
     }
     const before = { x: this.body.x, z: this.body.z };
     step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
@@ -641,9 +657,16 @@ export class Game {
     if (moving || this.isTouching) this.heading = null;
     // Whoever turns away while they hold their arms open means it
     if (this.heading !== null && this.currentEmote === 'openArms') this.me.cat.other = null;
-    const facing = moving ? null : back ? Math.atan2(x, z) : (this.heading ?? this.facing());
-    if (facing !== null) this.yaw += turn(this.yaw, facing) * (1 - Math.exp(-10 * seconds));
-    if (this.heading !== null && Math.abs(turn(this.yaw, this.heading)) < 0.01) this.heading = null;
+    const facing = moving ? null : (wayBack ?? this.heading?.yaw ?? this.facing());
+    if (facing !== null && (wayBack !== null || this.heading?.calm)) {
+      const speed = THREE.MathUtils.clamp(turn(this.yaw, facing) * CALM.slowDown, -CALM.speed, CALM.speed);
+      this.spin += (speed - this.spin) * (1 - Math.exp(-CALM.ease * seconds));
+      this.yaw += this.spin * seconds;
+    } else {
+      this.spin = 0;
+      if (facing !== null) this.yaw += turn(this.yaw, facing) * (1 - Math.exp(-10 * seconds));
+    }
+    if (this.heading && Math.abs(turn(this.yaw, this.heading.yaw)) < 0.01) this.heading = null;
     if (moving || !this.body.grounded) this.me.cat.stopLooping();
     if (seconds > 0) this.speed = Math.hypot(this.body.x - before.x, this.body.z - before.z) / seconds;
   }
