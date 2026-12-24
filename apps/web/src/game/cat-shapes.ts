@@ -294,11 +294,19 @@ interface EarJoint {
   lean: number;
 }
 
+/** How far up the inside of a pointed ear starts, from its base to its tip. */
+const INSIDE_FROM = 0.3;
+
 /** An ear with three corners, and the same triangle, smaller, on its front. */
 function pointedEar(corners: Corners, colored: Field, joints: readonly EarJoint[]): EarShape {
   const middle = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
-  const inner = corners.map(([x, y]): Vector => {
-    return [x + ((middle[0] ?? 0) - x) * 0.44, y + ((middle[1] ?? 0) + 0.015 - y) * 0.44, 0];
+  const small = corners.map(([x, y]): Vector => {
+    return [x + ((middle[0] ?? 0) - x) * 0.37, y + ((middle[1] ?? 0) + 0.015 - y) * 0.37, 0];
+  });
+  const tip = small[2] ?? [0, 0, 0];
+  // The corners at its base are inside the head, and this only starts where the ear comes out of it
+  const inner = small.map(([x, y, z]): Vector => {
+    return [THREE.MathUtils.lerp(x, tip[0], INSIDE_FROM), THREE.MathUtils.lerp(y, tip[1], INSIDE_FROM), z];
   });
   return {
     ear: wedge(corners, 0.024, 0.15, 0),
