@@ -1,0 +1,71 @@
+import { CLOSE_FULL, type ClientEvent, type ServerEvent } from '@campfire/shared';
+
+/** Waits between tries to reconnect, in ms. After the last one it gives up. */
+const RETRIES = [500, 1000, 2000, 4000, 8000, 8000, 8000];
+
+interface Handlers {
+  /** The first message of every connection. */
+  hello: () => ClientEvent;
+  event: (event: ServerEvent) => void;
+  /** The connection was lost, and is being tried again. */
+  lost: () => void;
+  /** It's over: the camp is full, or the server can't be reached. */
+  failed: (reason: 'full' | 'unreachable') => void;
+}
+
+/** The line to the game server, which picks itself up when it breaks. */
+export class Connection {
+  private socket: WebSocket | null = null;
+  private tries = 0;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  private welcomed = false;
+
+  constructor(private handlers: Handlers) {
+    this.open();
+  }
+
+  send(event: ClientEvent) {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(event));
+  }
+
+  close() {
+    clearTimeout(this.retry);
+    const { socket } = this;
+    this.socket = null;
+    socket?.close();
+  }
+
+  private open() {
+    const { protocol, host } = window.location;
+    const socket = new WebSocket(`${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws`);
+    this.socket = socket;
+
+    socket.addEventListener('open', () => {
+      if (socket === this.socket) this.send(this.handlers.hello());
+    });
+    socket.addEventListener('message', (message) => {
+      if (socket !== this.socket) return;
+      const event = JSON.parse(String(message.data)) as ServerEvent;
+      if (event.type === 'welcome') {
+        this.welcomed = true;
+        this.tries = 0;
+      }
+      this.handlers.event(event);
+    });
+    socket.addEventListener('close', ({ code }) => {
+      if (socket === this.socket) this.closed(code);
+    });
+  }
+
+  private closed(code: number) {
+    const wait = RETRIES[this.tries];
+    if (code === CLOSE_FULL || !this.welcomed || wait === undefined) {
+      this.close();
+      this.handlers.failed(code === CLOSE_FULL ? 'full' : 'unreachable');
+      return;
+    }
+    if (this.tries === 0) this.handlers.lost();
+    this.tries++;
+    this.retry = setTimeout(() => this.open(), wait);
+  }
+}
