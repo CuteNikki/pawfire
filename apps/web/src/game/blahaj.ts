@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { Shape } from './catches';
+import { tube } from './loft';
 import { painted } from './toon';
 
 const COLORS = {
@@ -44,12 +45,11 @@ const SEAM = [
 ] as const;
 /** Fins, from the body to the tip: how high, from where to where along the body, and half as thick. */
 const BACK_FIN = [
-  [214, 190, 290, 22],
-  [184, 203, 284, 17],
-  [158, 214, 281, 13],
-  [134, 224, 279, 11],
-  [108, 236, 274, 9],
-  [88, 247, 268, 6],
+  [214, 196, 280, 25],
+  [180, 216, 272, 17],
+  [155, 230, 271, 12],
+  [130, 248, 276, 8],
+  [112, 262, 281, 5],
 ] as const;
 const SMALL_FIN = [
   [254, 336, 376, 8],
@@ -83,11 +83,6 @@ const SIDE_FIN = [
 /** The corners of its mouth are this far out, and that's how far along its lips are in the middle and there. */
 const MOUTH = { corner: 60, upper: 24, lower: 60, end: 88 };
 const TOOTH = { width: 12, height: 10 };
-/**
- * Its back fin can't stand up on its own, so its tip flops over like a folded ear: from how far up, how tightly, and by
- * how many radians.
- */
-const FLOP = { from: 48, radius: 14, most: 2.55 };
 /** The last part of a fin is round. */
 const ROUND = 0.16;
 /** How much of the picture of its skin the skin takes up, as the corners are for everything else. */
@@ -156,41 +151,8 @@ function colorAt(part: number, around: number) {
   return COLORS.belly;
 }
 
-/** Rings from one end to the other, closed at both. `spot` puts a `part` of the way and of the way around somewhere. */
-function tube(rings: number, corners: number, spot: (part: number, turn: number) => THREE.Vector3) {
-  const places: number[] = [];
-  const index: number[] = [];
-  for (let ring = 0; ring <= rings; ring++) {
-    for (let corner = 0; corner <= corners; corner++) places.push(...spot(ring / rings, corner / corners).toArray());
-    if (ring === rings) continue;
-    for (let corner = 0; corner < corners; corner++) {
-      const a = ring * (corners + 1) + corner;
-      const b = a + corners + 1;
-      index.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((places.length / 3) * 2), 2));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** Where a spot on a fin ends up that is `up` from its lowest row, and `over` to its side, if the fin flops over. */
-function flop(up: number, over: number) {
-  const { from, radius, most } = FLOP;
-  const bent = THREE.MathUtils.clamp((up - from) / radius, 0, most);
-  const rest = Math.max(0, up - from - most * radius);
-  const [sin, cos] = [Math.sin(bent), Math.cos(bent)];
-  return {
-    up: Math.min(up, from) + radius * sin + rest * cos - over * sin,
-    over: radius * (1 - cos) + rest * sin + over * cos,
-  };
-}
-
 /** A fin that goes from one end of a table to the other, and is round at its tip. */
-function fin(rows: readonly (readonly number[])[], side = 0, flops = false) {
+function fin(rows: readonly (readonly number[])[], side = 0) {
   const row = reader(rows);
   const flips = side ? side > 0 : (rows.at(-1)?.[0] ?? 0) > (rows[0]?.[0] ?? 0);
   const geometry = tube(28, 16, (part, turn) => {
@@ -199,11 +161,6 @@ function fin(rows: readonly (readonly number[])[], side = 0, flops = false) {
     const open = Math.sqrt(1 - Math.max(0, (part - 1 + ROUND) / ROUND) ** 2);
     const along = (from + to) / 2 + (Math.cos(angle) * (to - from) * open) / 2;
     const over = (Math.sin(angle) * thick * open) / 500;
-    if (flops) {
-      const root = rows[0]?.[0] ?? 0;
-      const spot = flop(root - away, over * 500);
-      return new THREE.Vector3(x(along), y(root - spot.up), spot.over / 500);
-    }
     return side
       ? new THREE.Vector3(x(along), y(up) + over, (side * away) / 500)
       : new THREE.Vector3(x(along), y(away), over);
@@ -241,8 +198,7 @@ export function makeBlahaj(): Shape {
   );
   const parts = [
     painted(skin, '#ffffff'),
-    fin(BACK_FIN, 0, true),
-    ...[SMALL_FIN, TAIL_UP, TAIL_DOWN].map((rows) => fin(rows)),
+    ...[BACK_FIN, SMALL_FIN, TAIL_UP, TAIL_DOWN].map((rows) => fin(rows)),
     ...[-1, 1].flatMap((side) => [
       fin(SIDE_FIN, side),
       ball(EYE.along, EYE.up, (cheek - 5) * side, [size * 1.15, size, size * 0.7], COLORS.eyes),
