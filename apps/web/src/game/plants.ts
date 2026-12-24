@@ -140,7 +140,7 @@ function makeDaisies(room: Room, air: Air, found: Spot[], taken: Bed[]) {
   const stem = painted(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5).translate(0, 0.12, 0), '#6aa84f');
   const colors = ['#ffffff', '#ffc4d0', '#ffd98a', '#c9c2ff'];
   const beds = makeBeds(random, 22, [1, 3.6], (spot) => isMeadow(spot, 1), taken);
-  const material = giveWay(sway(toon({ vertexColors: true }), air, 0.3), air, 0.25);
+  const material = giveWay(sway(toon({ vertexColors: true }), air, 0.3), air, 0.25, 0.35);
   return scatter(mergeGeometries([bloom, heart, stem]), material, 900, (matrix, color) => {
     // A few grow on their own, anywhere in the grass
     const { bed, ...spot } = random() < 0.12 ? { ...randomSpot(random), bed: null } : spotIn(random, beds);
@@ -179,7 +179,7 @@ function makeLavender(room: Room, air: Air, found: Spot[], taken: Bed[]) {
     ];
   });
   const colors = ['#ffffff', '#e2ecff', '#ffe4fb'];
-  const material = giveWay(sway(toon({ vertexColors: true }), air, 0.25), air, 0.3);
+  const material = giveWay(sway(toon({ vertexColors: true }), air, 0.25), air, 0.3, 0.45);
   const beds = makeBeds(random, 8, [1.2, 2.4], (spot) => isMeadow(spot, 1.2), taken);
   return scatter(mergeGeometries(stalks), material, 520, (matrix, color) => {
     const { bed: _, ...spot } = spotIn(random, beds);
@@ -219,7 +219,7 @@ function makeBushes(room: Room, air: Air, berries: boolean, taken: Bed[]) {
       parts.push(painted(berry, i % 5 ? '#e2475b' : '#f58a7c'));
     }
   }
-  const leafy = giveWay(sway(toon({ vertexColors: true, side: THREE.DoubleSide }), air, 0.02), air, 0.22, true);
+  const leafy = giveWay(sway(toon({ vertexColors: true, side: THREE.DoubleSide }), air, 0.02), air, 0.17, 0.8);
   const material = sameFromBehind(seeThrough(leafy, air));
   // Thickets along the edge of the woods
   const isEdge = (spot: Spot) => {

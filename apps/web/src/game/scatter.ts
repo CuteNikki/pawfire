@@ -195,30 +195,34 @@ export const sway = <Material extends THREE.Material>(material: Material, air: A
   });
 
 /**
- * Lets a plant give way to whoever walks through it, by at most `reach` metres. Small ones lean aside as a whole.
- * Those that are `wide` part around the player instead.
+ * Lets a plant give way to whoever walks through it: it leans aside by at most `reach` metres, and shakes. All
+ * of it moves as one, as pushing every corner on its own would stretch its leaves and flowers. `size` is how
+ * high and wide it is, in metres.
  */
-export const giveWay = <Material extends THREE.Material>(material: Material, air: Air, reach: number, wide = false) =>
-  changeShader(material, `give-way-${reach}-${wide}`, (shader) => {
+export const giveWay = <Material extends THREE.Material>(material: Material, air: Air, reach: number, size: number) =>
+  changeShader(material, `give-way-${reach}-${size}`, (shader) => {
     shader.uniforms.pushes = air.pushes;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nuniform vec4 pushes[${PUSHES}];`)
       .replace(
         '#include <project_vertex>',
-        `vec3 place = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+        `vec3 root = instanceMatrix[3].xyz;
         vec2 give = vec2(0.0);
         for (int i = 0; i < ${PUSHES}; i++) {
-          vec2 away = ${wide ? 'place.xz' : 'instanceMatrix[3].xz'} - pushes[i].xz;
-          float distance_ = length(away);
-          // Not from high above them
-          float near = (1.0 - smoothstep(0.1, 0.85, distance_)) * (1.0 - smoothstep(0.5, 1.1, pushes[i].y - instanceMatrix[3].y));
-          give += away / max(distance_, 0.12) * near * pushes[i].w;
+          vec2 away = root.xz - pushes[i].xz;
+          float gap = length(away);
+          // Not from high above it
+          float near = (1.0 - smoothstep(0.1, ${(0.7 + size * 0.5).toFixed(3)}, gap)) * (1.0 - smoothstep(0.5, 1.1, pushes[i].y - root.y));
+          // Players push it aside, and what's more or less than that shakes it, each plant in its own direction
+          float shake = pushes[i].w > 0.72 ? pushes[i].w - 1.0 : pushes[i].w;
+          give += (away / max(gap, 0.12) * pushes[i].w + vec2(cos(root.x * 7.0), sin(root.z * 7.0)) * shake) * near;
         }
-        // Their roots stay where they are
-        give *= ${reach.toFixed(3)} / max(1.0, length(give)) * clamp((place.y - instanceMatrix[3].y) / 0.35, 0.0, 1.3);
-        vec3 bent = vec3(give.x, -0.35 * length(give), give.y);
+        // Its root stays where it is
+        float height = (instanceMatrix * vec4(transformed, 1.0)).y - root.y;
+        give *= ${reach.toFixed(3)} / max(1.0, length(give)) * max(0.0, height) / ${size.toFixed(3)};
+        vec3 lean = vec3(give.x, -0.35 * length(give), give.y);
         // Into the copy's own turn and scale
-        transformed += transpose(mat3(instanceMatrix)) * bent / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
+        transformed += transpose(mat3(instanceMatrix)) * lean / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
         #include <project_vertex>`,
       );
   });
@@ -235,8 +239,8 @@ export const seeThrough = <Material extends THREE.Material>(material: Material, 
         float ahead = vViewPosition.z;
         // Wide enough for the player and what's around them, with a soft edge of ever fewer dots
         float aside = length(vViewPosition.xy) / max(ahead, 0.01);
-        float hidden = (1.0 - smoothstep(0.17, 0.27, aside)) * smoothstep(0.5, 1.1, sight - ahead);
-        hidden = max(hidden, 1.0 - smoothstep(0.7, 1.4, length(vViewPosition)));
+        float hidden = (1.0 - smoothstep(0.2, 0.26, aside)) * smoothstep(0.5, 1.1, sight - ahead);
+        hidden = max(hidden, 1.0 - smoothstep(1.0, 1.2, length(vViewPosition)));
         float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (hidden > dots) discard;`,
       );
@@ -254,5 +258,5 @@ export const sameFromBehind = <Material extends THREE.Material>(material: Materi
 /** For thin leaves, lit like the ground they stand on, so they blend into it. */
 export function leaves(air: Air, strength: number, parameters: THREE.MeshLambertMaterialParameters = {}) {
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...parameters });
-  return sameFromBehind(giveWay(sway(material, air, strength), air, 0.3));
+  return sameFromBehind(giveWay(sway(material, air, strength), air, 0.3, 0.35));
 }
