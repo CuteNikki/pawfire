@@ -31,6 +31,8 @@ export function softToon(parameters: THREE.MeshToonMaterialParameters) {
  */
 function shareShadowTone() {
   const chunks = THREE.ShaderChunk;
+  // Already done, when this file reloads during development
+  if (chunks.gradientmap_pars_fragment.includes('toonSun')) return;
   const castShadow = /directLight\.color \*= (.*getShadow\( directionalShadowMap.*);/;
   const lightStep = 'return vec3( textureLod( gradientMap, coord, 0.0 ).r );';
   if (!castShadow.test(chunks.lights_fragment_begin) || !chunks.gradientmap_pars_fragment.includes(lightStep)) {
