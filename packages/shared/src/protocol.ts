@@ -95,7 +95,7 @@ export type ServerEvent =
   /** Someone else takes out their lantern or torch, or puts it away. */
   | { type: 'light'; id: string; on: boolean }
   /** Someone changed what time it is. `set` if that was to another time, rather than only stopping it or going on. */
-  | { type: 'time'; id: string; campTime: CampTime; set: boolean }
+  | { type: 'time'; id: string; campTime: CampTime; set: boolean; aurora: boolean }
   /** Someone else casts a line, or null if a line is gone. One's own only comes back if it wasn't allowed. */
   | { type: 'fishing'; id: string; at: Point | null }
   /** Something pulls on someone's line, for `BITE_TIME`. */
@@ -174,11 +174,12 @@ export function parseClientEvent(message: string): ClientEvent | null {
     case 'light':
       return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
     case 'time': {
-      const { hour, moves } = event;
+      const { hour, moves, aurora } = event;
       if (hour !== undefined && !Number.isFinite(hour)) return null;
       if (moves !== undefined && typeof moves !== 'boolean') return null;
-      if (hour === undefined && moves === undefined) return null;
-      return { type: 'time', hour: hour as number | undefined, moves };
+      if (aurora !== undefined && typeof aurora !== 'boolean') return null;
+      if (hour === undefined && moves === undefined && !aurora) return null;
+      return { type: 'time', hour: hour as number | undefined, moves, aurora };
     }
     case 'cast':
     case 'release': {

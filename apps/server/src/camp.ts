@@ -160,7 +160,13 @@ export class Camp {
       case 'time':
         if (!member.emotes.take(this.now())) return;
         this.campTime = changeTime(this.campTime, event, this.time);
-        this.broadcast({ type: 'time', id, campTime: this.campTime, set: event.hour !== undefined });
+        this.broadcast({
+          type: 'time',
+          id,
+          campTime: this.campTime,
+          set: event.hour !== undefined,
+          aurora: event.aurora ?? false,
+        });
         return;
       case 'cast':
         this.cast(member, event.at);

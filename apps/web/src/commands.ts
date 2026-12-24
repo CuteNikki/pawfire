@@ -21,6 +21,7 @@ export const TIMES = {
   day: { change: { hour: 12 }, about: '12:00' },
   sunset: { change: { hour: 19.5 }, about: '19:30' },
   night: { change: { hour: 23 }, about: '23:00' },
+  aurora: { change: { hour: 23, aurora: true }, about: 'A night with northern lights' },
   stop: { change: { moves: false }, about: 'It stays what it is' },
   go: { change: { moves: true }, about: 'It goes on' },
 } as const satisfies Record<string, { change: TimeChange; about: string }>;

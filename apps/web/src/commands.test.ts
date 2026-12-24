@@ -56,6 +56,7 @@ test('reads times as words and as on a clock', () => {
   };
   expect(change('/time')).toBeNull();
   expect(change('/time Night')).toEqual({ hour: 23 });
+  expect(change('/time aurora')).toEqual({ hour: 23, aurora: true });
   expect(change('/time stop')).toEqual({ moves: false });
   expect(change('/time 18:30')).toEqual({ hour: 18.5 });
   expect(change('/time 7')).toEqual({ hour: 7 });

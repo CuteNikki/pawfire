@@ -35,6 +35,18 @@ test('some nights have an aurora, all night long, and setting the time brings up
   expect(share).toBeLessThan(0.25);
 });
 
+test('an aurora can be asked for, which comes tonight or in the next night that has one', () => {
+  for (let night = 0; night < 50; night++) {
+    const day = { ...time, hour: 15 + night * 24 };
+    const found = changeTime(day, { hour: 23, aurora: true }, 1000);
+    expect(hourAt(found, 1000)).toBeCloseTo(23);
+    expect(hasAurora(found, 1000)).toBe(true);
+    if (hasAurora(day, 1000)) expect(found.hour).toBeCloseTo(23 + night * 24);
+    // Asking again stays there
+    expect(changeTime(found, { hour: 23, aurora: true }, 1000)).toEqual(found);
+  }
+});
+
 test('reads like a clock', () => {
   expect([0, 18.5, 23.999, 24, -1].map(clockTime)).toEqual(['0:00', '18:30', '23:59', '0:00', '23:00']);
 });

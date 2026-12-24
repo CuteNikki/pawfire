@@ -241,7 +241,8 @@ export function applyEvent(event: ServerEvent) {
     case 'time': {
       const time = clockTime(event.campTime.hour);
       const who = players[event.id]?.name ?? 'Someone';
-      if (event.set) addLine(null, `${who} set the time to ${time}`);
+      if (event.aurora) addLine(null, `${who} called an aurora`);
+      else if (event.set) addLine(null, `${who} set the time to ${time}`);
       else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
       break;
     }

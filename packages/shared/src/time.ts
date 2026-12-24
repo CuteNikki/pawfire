@@ -22,7 +22,12 @@ export interface CampTime {
 }
 
 /** What the player changes about it. What's missing stays as it is. */
-export type TimeChange = { hour?: number | undefined; moves?: boolean | undefined };
+export type TimeChange = {
+  hour?: number | undefined;
+  moves?: boolean | undefined;
+  /** Goes on to the next night with an aurora, if tonight has none. */
+  aurora?: boolean | undefined;
+};
 
 /** Any number of hours as a time of day. */
 export const asHour = (hours: number) => ((hours % HOURS) + HOURS) % HOURS;
@@ -36,16 +41,20 @@ export const hourAt = (time: CampTime, now: number) => asHour(hoursAt(time, now)
 /** Counts the nights. A new one comes up at noon, when nobody sees it. */
 const nightOf = (hours: number) => Math.floor((hours - NOON) / HOURS);
 
-/** Whether tonight is one of the rare nights with an aurora. */
-export const hasAurora = (time: CampTime, now: number) =>
-  createRandom(time.seed + nightOf(hoursAt(time, now)))() < AURORAS;
+const isAuroraNight = (seed: number, night: number) => createRandom(seed + night)() < AURORAS;
 
-export function changeTime(time: CampTime, { hour, moves }: TimeChange, now: number): CampTime {
+/** Whether tonight is one of the rare nights with an aurora. */
+export const hasAurora = (time: CampTime, now: number) => isAuroraNight(time.seed, nightOf(hoursAt(time, now)));
+
+export function changeTime(time: CampTime, { hour, moves, aurora }: TimeChange, now: number): CampTime {
   const hours = hoursAt(time, now);
+  let night = nightOf(hours);
+  while (aurora && !isAuroraNight(time.seed, night)) night++;
+  const timeOfDay = asHour((hour ?? hours) - NOON);
   return {
     ...time,
-    // Always within the same night, or setting it over and over would bring up an aurora
-    hour: hour === undefined ? hours : nightOf(hours) * HOURS + NOON + asHour(hour - NOON),
+    // Otherwise always within the same night, or setting it over and over would bring up an aurora
+    hour: night * HOURS + NOON + timeOfDay,
     since: now,
     moves: moves ?? time.moves,
   };

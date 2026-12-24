@@ -2,7 +2,7 @@ import { TIMES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
 /** How many there are at most. More are found by typing on. */
-export const MOST_SUGGESTIONS = 6;
+export const MOST_SUGGESTIONS = 7;
 
 export const optionId = (list: string, index: number) => `${list}-${index}`;
 
