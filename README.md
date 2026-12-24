@@ -1,0 +1,50 @@
+# Campfire
+
+A cozy multiplayer island for the browser. Pick a cat, walk around, chat and sit by the fire with up to 12 friends.
+
+This is the first step: walking together. Fishing, cooking, character customisation, proximity voice chat, camps with
+lobby codes and a bigger map are planned.
+
+## Run it
+
+You need [Bun](https://bun.sh).
+
+```sh
+bun install
+bun run dev
+```
+
+Open http://localhost:5173 in two windows to see yourself from the other side.
+
+| Key            | What it does          |
+| -------------- | --------------------- |
+| WASD or arrows | Walk                  |
+| Shift          | Run                   |
+| Space          | Jump                  |
+| Drag, scroll   | Turn the camera, zoom |
+| Enter          | Chat                  |
+| 1 to 5         | Emotes                |
+
+## How it's built
+
+- `apps/web`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
+  made in code.
+- `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
+- `packages/shared`: what both need to agree on: the island's shape, how players move, and the messages.
+
+Players move on their own screen right away, and send their position 15 times a second. Others are shown 150 ms late, so
+there is always a next position to move towards.
+
+The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` to it and everything
+else to the built files in `apps/web/dist`.
+
+## Checks
+
+```sh
+bun run typecheck
+bun run lint
+bun run lint:classes
+bun run format:check
+bun test
+bun run build
+```
