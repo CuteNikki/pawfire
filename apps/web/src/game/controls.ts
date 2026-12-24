@@ -221,6 +221,18 @@ const DRAG = { turn: 0.005, tilt: 0.004 };
 /** The cat turns this much further than the camera would, as there's nothing else to look at. */
 const SPIN = 2.4;
 
+/** How close to the edge of the window the mouse gets, in pixels, and how many moves like its last one it looks ahead. */
+const LEAVING = { margin: 48, ahead: 3 };
+
+/** Whether the mouse is about to leave the window. */
+function isLeaving({ clientX, clientY, movementX, movementY }: PointerEvent) {
+  const isOut = (at: number, movement: number, size: number) => {
+    const next = at + movement * LEAVING.ahead;
+    return (movement < 0 && next < LEAVING.margin) || (movement > 0 && next > size - LEAVING.margin);
+  };
+  return isOut(clientX, movementX, innerWidth) || isOut(clientY, movementY, innerHeight);
+}
+
 /** A camera on a string around the player: drag to turn, scroll to zoom. */
 export class OrbitCamera {
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900);
@@ -262,7 +274,7 @@ export class OrbitCamera {
           ? [event.movementX, event.movementY]
           : [event.clientX - finger.x, event.clientY - finger.y];
         if (!x && !y) return;
-        if (event.pointerType === 'mouse' && !this.isHeld) void this.holdMouse();
+        if (event.pointerType === 'mouse' && !this.isHeld && isLeaving(event)) void this.holdMouse();
         Object.assign(finger, { x: event.clientX, y: event.clientY });
         // Two fingers each count for half, and zoom by how much further apart they get
         const { size } = this.fingers;
@@ -298,7 +310,10 @@ export class OrbitCamera {
     return document.pointerLockElement === this.element;
   }
 
-  /** Keeps the mouse where it is while it looks around, or it would end up on another screen. */
+  /**
+   * Keeps the mouse where it is until it's let go, or it would end up on another screen. Only for when it's about
+   * to: browsers show a message every time, which can't be turned off.
+   */
   private async holdMouse() {
     try {
       await this.element.requestPointerLock();
