@@ -12,6 +12,7 @@ import {
   SPAWN,
   STANDING,
   step,
+  surfaceAt,
   TOUCH_REACH,
   WALK_SPEED,
   type Body,
@@ -62,6 +63,10 @@ const ERRAND_SECONDS = 1.8;
 /** Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way
  * between them, from 0 to 1, goes towards the camera or away from it. */
 const IN_LINE = 0.05;
+/** Two heights closer than this, in metres, are the same. */
+const SAME_HEIGHT = 0.05;
+/** After a pat or a hug, the moment before a cat goes back to what it did, in seconds. */
+const AFTERGLOW = 0.6;
 /** How long a hug waits for the other one to join in, in seconds. */
 const HUG_PATIENCE = 1;
 /**
@@ -69,6 +74,15 @@ const HUG_PATIENCE = 1;
  * `seconds` is how long a tap may take, and `ahead` how close, in radians, is facing that way already.
  */
 const TAP = { seconds: 0.14, ahead: 0.2 };
+/** What a cat did before someone patted or hugged it, and how long until it goes back to that. */
+interface Before {
+  at: THREE.Vector3;
+  yaw: number;
+  emote: Exclude<Emote, Touch> | null;
+  seed: number | undefined;
+  left: number;
+}
+
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
@@ -124,6 +138,7 @@ export class Game {
   keepNeighbor = false;
   /** On the way to someone, to touch them. `left` is how much longer it tries, in seconds. */
   private errand: { touch: Touch; to: string; left: number } | null = null;
+  private before: Before | null = null;
   /** Who pats the player. */
   private patting: Cat | null = null;
   /** Which way it turns past those it pats, 1 or -1: towards the camera. */
@@ -217,13 +232,16 @@ export class Game {
       return;
     }
     const emote = picked === 'lie' ? lieDown(currentEmote) : picked;
+    this.choose(emote);
     this.act(emote, emote === 'dance' ? this.danceNow(Math.floor(Math.random() * SEEDS)) : null);
   }
 
   /** Joins the neighbor's dance, move for move. */
   danceAlong() {
     const dance = this.neighbor && this.others.get(this.neighbor.id)?.cat.dance;
-    if (dance) this.act('dance', dance);
+    if (!dance) return;
+    this.choose('dance');
+    this.act('dance', dance);
   }
 
   private danceNow(seed: number): Dance {
@@ -237,14 +255,59 @@ export class Game {
     if (touch === 'hug' && !neighbor.open) {
       if (this.currentEmote === 'openArms') this.stopEmote();
       else {
+        this.choose('openArms');
         this.act('openArms', null, neighbor.id);
         const text = OFFERS[Math.floor(Math.random() * OFFERS.length)] ?? OFFERS[0];
         this.send({ type: 'chat', text, to: neighbor.id });
       }
       return;
     }
+    const before = touch === 'hug' ? this.remember() : null;
     if (isLasting(this.currentEmote)) this.stopEmote();
+    this.before = before;
     this.errand = { touch, to: neighbor.id, left: ERRAND_SECONDS };
+  }
+
+  /** What to go back to, which may be from before it all started. */
+  private remember(): Before {
+    if (this.before) return this.before;
+    const { currentEmote } = this;
+    return {
+      at: new THREE.Vector3(this.body.x, this.body.y, this.body.z),
+      yaw: this.heading ?? this.yaw,
+      emote: isTouch(currentEmote) || currentEmote === 'openArms' || !isLasting(currentEmote) ? null : currentEmote,
+      seed: this.me.cat.dance?.seed,
+      left: AFTERGLOW,
+    };
+  }
+
+  /** The player picks something to do, so that's what goes on after a pat. Open arms are only for now. */
+  private choose(emote: Emote | null) {
+    if (emote === 'openArms') this.before = this.remember();
+    else this.before = this.patting && this.before ? { ...this.before, emote: null } : null;
+  }
+
+  /** Back to how it was before a pat or a hug, once that's over. Returns the spot to walk to, if that's elsewhere. */
+  private goBack(seconds: number) {
+    const { before, currentEmote } = this;
+    if (!before) return null;
+    if (this.patting || this.isTouching || currentEmote === 'openArms') {
+      before.left = AFTERGLOW;
+      return null;
+    }
+    before.left -= seconds;
+    if (before.left > 0) return null;
+    const { at, yaw, emote, seed } = before;
+    const far = Math.hypot(at.x - this.body.x, at.z - this.body.z) > ARRIVED;
+    // There's no walking up onto a log
+    const canReach = surfaceAt(at.x, at.z, this.body.y, 0).height > at.y - SAME_HEIGHT;
+    if (far && canReach && before.left > -ERRAND_SECONDS) return at;
+    this.before = null;
+    this.heading = yaw;
+    if (far || !emote || currentEmote) return null;
+    const dances = [...this.others.values()].map(({ cat }) => cat.dance);
+    this.act(emote, seed === undefined ? null : (dances.find((dance) => dance?.seed === seed) ?? this.danceNow(seed)));
+    return null;
   }
 
   /** Arrived. A hug starts once the server says so, for both at once. */
@@ -308,6 +371,7 @@ export class Game {
 
   /** Gets up, or stops dancing. */
   stopEmote() {
+    this.choose(null);
     this.me.cat.stopLooping();
     this.send({ type: 'emote', emote: null });
   }
@@ -365,7 +429,7 @@ export class Game {
   /** Back to the menu. */
   stop() {
     this.playing = false;
-    this.errand = null;
+    this.errand = this.before = null;
     this.clearOthers();
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
@@ -522,6 +586,14 @@ export class Game {
     return taps;
   }
 
+  /** The way to a spot, slowing down close to it. */
+  private towards(x: number, z: number) {
+    const way = new THREE.Vector2(x - this.body.x, z - this.body.z);
+    const distance = way.length();
+    way.multiplyScalar(Math.min(1, distance / SLOW_DOWN) / distance);
+    return { x: way.x, z: way.y };
+  }
+
   private walk(seconds: number) {
     const direction = this.keyboard.direction();
     const steering = direction.lengthSq() > 0;
@@ -542,7 +614,9 @@ export class Game {
       jump = false;
     }
     // Whoever takes over the wheel has changed their mind
-    if (steering || jump) this.errand = null;
+    if (steering || jump) this.errand = this.before = null;
+    if (this.patting) this.before = this.remember();
+    const back = this.goBack(seconds);
     const { errand } = this;
     if (errand) {
       const other = this.others.get(errand.to);
@@ -553,11 +627,12 @@ export class Game {
         // Something is in the way, so from here
         this.finishErrand();
       } else {
-        const path = this.placeBeside(other, errand.touch).sub(new THREE.Vector2(this.body.x, this.body.z));
-        const distance = path.length();
-        if (distance < ARRIVED) this.finishErrand();
-        else ({ x, y: z } = path.multiplyScalar(Math.min(1, distance / SLOW_DOWN) / distance));
+        const { x: placeX, y: placeZ } = this.placeBeside(other, errand.touch);
+        if (Math.hypot(placeX - this.body.x, placeZ - this.body.z) < ARRIVED) this.finishErrand();
+        else ({ x, z } = this.towards(placeX, placeZ));
       }
+    } else if (back) {
+      ({ x, z } = this.towards(back.x, back.z));
     }
     const before = { x: this.body.x, z: this.body.z };
     step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
@@ -566,7 +641,7 @@ export class Game {
     if (moving || this.isTouching) this.heading = null;
     // Whoever turns away while they hold their arms open means it
     if (this.heading !== null && this.currentEmote === 'openArms') this.me.cat.other = null;
-    const facing = moving ? null : (this.heading ?? this.facing());
+    const facing = moving ? null : back ? Math.atan2(x, z) : (this.heading ?? this.facing());
     if (facing !== null) this.yaw += turn(this.yaw, facing) * (1 - Math.exp(-10 * seconds));
     if (this.heading !== null && Math.abs(turn(this.yaw, this.heading)) < 0.01) this.heading = null;
     if (moving || !this.body.grounded) this.me.cat.stopLooping();
@@ -585,7 +660,7 @@ export class Game {
   private moveTo(pose: Pose) {
     Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, ...STANDING, grounded: pose.grounded });
     this.yaw = pose.yaw;
-    this.heading = null;
+    this.heading = this.before = null;
     this.speed = 0;
     this.lastSent = JSON.stringify(this.pose());
   }
