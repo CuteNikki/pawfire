@@ -1,0 +1,539 @@
+/* An idea for the website. The colors are the logo's and the game's. */
+@font-face {
+  font-family: Fredoka;
+  src: url('fonts/fredoka.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Nunito;
+  src: url('fonts/nunito.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --cream: #fff6ea;
+  --sand: #f6dfc2;
+  --ink: #2b2030;
+  --soft: #6a5160;
+  --night: #2f2a52;
+  --dusk: #453a6b;
+  --meadow: #a8cf7d;
+  --ember: #b8481f;
+  --glow: #ffb83f;
+  --gutter: max(1.25rem, 5vw);
+  --round: 1.5rem;
+  /* Everything grows on large screens */
+  font-size: clamp(1rem, 0.6rem + 0.45vw, 1.5rem);
+  scroll-behavior: smooth;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font:
+    600 1.0625rem/1.5 Nunito,
+    ui-rounded,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+img,
+video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+h1,
+h2,
+p,
+figure,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+h2 {
+  font:
+    600 clamp(2rem, 1.4rem + 2.2vw, 3.1rem) / 1.08 Fredoka,
+    ui-rounded,
+    system-ui,
+    sans-serif;
+  text-wrap: balance;
+}
+legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+input[type='radio'] {
+  position: absolute;
+  opacity: 0;
+}
+label {
+  cursor: pointer;
+}
+:is(label:has(:focus-visible), a:focus-visible) {
+  outline: 3px solid var(--glow);
+  outline-offset: 3px;
+}
+.inside {
+  max-width: 76rem;
+  margin-inline: auto;
+}
+section:not(.hero, .ending) {
+  padding: clamp(3.5rem, 7vw, 6.5rem) var(--gutter);
+}
+
+/* The button's paw lights up */
+.play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.5rem;
+  padding: 0.4rem 2rem 0.4rem 1.4rem;
+  border-radius: 99rem;
+  background: var(--ember);
+  color: var(--cream);
+  font:
+    600 1.4rem/1 Fredoka,
+    ui-rounded,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+.play:is(:hover, :focus-visible) {
+  background: #a03a15;
+}
+.paws {
+  display: grid;
+  width: 2.5rem;
+}
+.paws img {
+  grid-area: 1 / 1;
+}
+.paws img + img {
+  clip-path: inset(100% 0 0);
+  transition: clip-path 0.45s ease-out;
+}
+.play:is(:hover, :focus-visible) .paws img + img {
+  clip-path: inset(0);
+}
+
+.hero {
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 100svh;
+  min-height: 36rem;
+  max-height: 62vw;
+  padding: 1.5rem var(--gutter);
+  isolation: isolate;
+  background: var(--night);
+}
+.scenes,
+.scenes img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 82% 100%;
+}
+.scenes img {
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+.hero[data-season='spring'] [data-scene='spring'],
+.hero[data-season='summer'] [data-scene='summer'],
+.hero[data-season='fall'] [data-scene='fall'],
+.hero[data-season='winter'] [data-scene='winter'] {
+  z-index: 0;
+  opacity: 1;
+}
+.hero > :not(.scenes) {
+  z-index: 1;
+}
+.hero nav {
+  position: absolute;
+  top: 1.5rem;
+  right: var(--gutter);
+  display: flex;
+  padding: 0.3rem;
+  border-radius: 99rem;
+  background: var(--cream);
+}
+.hero nav a {
+  padding: 0.55rem 1.1rem;
+  border-radius: 99rem;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+.hero nav a:hover {
+  background: var(--sand);
+}
+.card {
+  display: grid;
+  gap: 1.1rem;
+  width: min(25rem, 100%);
+  /* Above the ears of whoever sits at the fire */
+  margin-bottom: 14svh;
+  padding: 2rem;
+  border-radius: calc(var(--round) * 1.4);
+  background: var(--cream);
+}
+.card p {
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+.card small {
+  color: var(--soft);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+.seasons {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 1.5rem;
+  display: flex;
+  padding: 0.3rem;
+  border-radius: 99rem;
+  background: var(--cream);
+}
+.seasons span {
+  display: block;
+  padding: 0.55rem 1.1rem;
+  border-radius: 99rem;
+  font-weight: 800;
+}
+.seasons label {
+  border-radius: 99rem;
+}
+.seasons :checked + span {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.animals {
+  background: var(--meadow);
+}
+.animals .inside {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+}
+.stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.stage::before {
+  content: '';
+  position: absolute;
+  bottom: 2.5%;
+  width: min(62%, 19rem);
+  aspect-ratio: 5;
+  border-radius: 50%;
+  background: #86b35c;
+}
+.stage img {
+  position: relative;
+  width: min(100%, 30rem);
+}
+.wardrobe {
+  display: grid;
+  gap: 1.4rem;
+}
+.wardrobe p {
+  max-width: 30rem;
+  font-size: 1.2rem;
+}
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.faces label,
+.outfits label {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #cfe6b0;
+  box-shadow: 0 0 0 0 var(--ink);
+}
+.faces label {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 50%;
+}
+/* Only the head */
+.faces img {
+  width: 150%;
+  max-width: none;
+  margin: -34% 0 0 -25%;
+}
+.outfits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 7.5rem));
+  gap: 0.6rem;
+}
+.outfits label {
+  border-radius: var(--round);
+}
+:is(.faces, .outfits) label:hover {
+  background: #e0f0c8;
+}
+:is(.faces, .outfits) label:has(:checked) {
+  background: var(--cream);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2.2rem 1.5rem;
+  margin-top: 2.2rem;
+}
+.wide {
+  grid-column: span 8;
+}
+.narrow {
+  grid-column: span 4;
+}
+.half {
+  grid-column: span 6;
+}
+.pictures :is(img, video) {
+  width: 100%;
+  height: clamp(15rem, 34vw, 27rem);
+  border-radius: var(--round);
+  object-fit: cover;
+}
+.half img {
+  height: clamp(15rem, 27vw, 21rem);
+}
+figcaption {
+  margin-top: 0.8rem;
+  color: var(--soft);
+}
+figcaption b {
+  color: var(--ink);
+  font:
+    600 1.2rem/1.2 Fredoka,
+    ui-rounded,
+    system-ui,
+    sans-serif;
+}
+
+.anywhere {
+  background: var(--dusk);
+  color: var(--cream);
+}
+.anywhere .inside {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.anywhere ul {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.6rem;
+  list-style: none;
+  font-size: 1.2rem;
+}
+.anywhere li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.anywhere svg {
+  flex: none;
+  width: 1.8rem;
+  fill: none;
+  stroke: var(--glow);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.phone {
+  padding: 0.7rem;
+  border-radius: 2.4rem;
+  background: var(--ink);
+}
+.phone img {
+  border-radius: 1.8rem;
+}
+
+.ending {
+  position: relative;
+  display: grid;
+  background: #0f1840;
+  color: var(--cream);
+  text-align: center;
+}
+.ending > * {
+  grid-area: 1 / 1;
+}
+.ending > img {
+  width: 100%;
+  height: clamp(34rem, 50vw, 100svh);
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+.ending > div {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1.6rem;
+  padding: clamp(4rem, 8vw, 9rem) var(--gutter) 0;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: 1.6rem var(--gutter);
+  background: #1d1938;
+  color: var(--cream);
+}
+footer img {
+  width: 9rem;
+}
+footer nav {
+  display: flex;
+  gap: 1.6rem;
+}
+footer a {
+  padding-block: 0.6rem;
+  color: inherit;
+}
+
+@media (width < 76rem) {
+  .card {
+    gap: 0.8rem;
+    width: 17.5rem;
+    margin-bottom: 26svh;
+    padding: 1.3rem;
+  }
+  .card p {
+    font-size: 1.0625rem;
+  }
+}
+@media (width < 56rem) {
+  .hero {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0 0 2.5rem;
+    background: var(--cream);
+  }
+  .scenes {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    height: min(66svh, 100vw);
+  }
+  .scenes img {
+    object-position: 72% 100%;
+  }
+  .hero nav {
+    display: none;
+  }
+  .hero .seasons {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    order: 1;
+    margin-top: -1.5rem;
+  }
+  .card {
+    order: 2;
+    align-self: center;
+    justify-items: center;
+    width: min(26rem, 100%);
+    margin-bottom: 0;
+    padding: 1.6rem 1.25rem 0;
+    background: none;
+    text-align: center;
+  }
+  .card .play {
+    width: 100%;
+  }
+  .animals .inside,
+  .anywhere .inside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage img {
+    width: min(76%, 20rem);
+  }
+  .wide,
+  .narrow,
+  .half {
+    grid-column: 1 / -1;
+  }
+  .pictures :is(img, video) {
+    height: auto;
+    aspect-ratio: 3 / 2;
+  }
+  .pictures .narrow img {
+    aspect-ratio: 6 / 5;
+  }
+  .faces {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  }
+  .faces label {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+@media (width < 24rem) {
+  .seasons span {
+    padding-inline: 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage img.hop {
+    animation: hop 0.45s ease-out;
+  }
+}
+@keyframes hop {
+  35% {
+    translate: 0 -6%;
+    scale: 0.98 1.03;
+  }
+  75% {
+    translate: 0 0;
+    scale: 1.03 0.97;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+  *,
+  ::before {
+    transition: none !important;
+  }
+}

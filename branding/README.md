@@ -13,6 +13,7 @@
 | `discord-banner`     | Banner of the Discord app                        |
 | `lit/`               | The same with a glowing paw, for special moments |
 | `mascots/`           | The flame and the marshmallow                    |
+| `website/`           | An idea for the website: open its `index.html`   |
 | `earlier/`           | Ideas from the way there, drawn by `src/earlier` |
 
 Everything is drawn by code. After changing something in `src`:
@@ -21,4 +22,11 @@ Everything is drawn by code. After changing something in `src`:
 cd branding/src
 bun install
 bun make.ts
+```
+
+The website's pictures come from the game. With `bun run dev` running, this takes them again (the number is a free port,
+the rest are the scenes; `ffmpeg` is needed for the film):
+
+```sh
+bun scenes.ts 3403 camp fishing dancing
 ```
