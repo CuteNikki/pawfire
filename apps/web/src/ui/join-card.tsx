@@ -10,6 +10,7 @@ import { setName, useStore } from '@/store';
 
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
+import { Presets } from './presets';
 import { RoundButton } from './round-button';
 import { SettingsDialog } from './settings-dialog';
 import { SurpriseButton } from './surprise-button';
@@ -62,7 +63,10 @@ export function JoinCard({ session }: { session: Session | null }) {
               </div>
               <LookEditor />
               <div className='grid gap-2'>
-                <SurpriseButton />
+                <div className='grid grid-cols-2 gap-2'>
+                  <Presets />
+                  <SurpriseButton />
+                </div>
                 <Button size='lg' className='font-bold' disabled={!ready}>
                   {joining ? 'Joining...' : 'Join the camp'}
                 </Button>

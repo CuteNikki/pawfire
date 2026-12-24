@@ -8,6 +8,7 @@ import type { Session } from '@/session';
 
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
+import { Presets } from './presets';
 import { SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
@@ -88,7 +89,10 @@ function Character({
     >
       <Heading onBack={onBack}>Character</Heading>
       <LookEditor />
-      <SurpriseButton />
+      <div className='grid grid-cols-2 gap-2'>
+        <Presets />
+        <SurpriseButton />
+      </div>
     </DialogPanel>
   );
 }

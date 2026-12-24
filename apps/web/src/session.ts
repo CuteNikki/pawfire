@@ -1,4 +1,4 @@
-import type { PickedEmote, Player, Touch } from '@campfire/shared';
+import type { Look, PickedEmote, Player, Touch } from '@campfire/shared';
 
 import { Game } from './game/game';
 import { Connection } from './net/connection';
@@ -68,6 +68,11 @@ export class Session {
     if (!this.connection || !you) return;
     this.connection.send({ type: 'look', look });
     this.takePortrait({ id: you, look });
+  }
+
+  /** A picture of a cat with this look, as a data URL. */
+  takePicture(look: Look) {
+    return this.game.portraits.take(look);
   }
 
   private takePortrait({ id, look }: Pick<Player, 'id' | 'look'>) {

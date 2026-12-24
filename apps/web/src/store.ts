@@ -5,6 +5,7 @@ import {
   HAT_COLORS,
   parseSavedLook,
   randomLook,
+  sameLook,
   type Clothes,
   type Hat,
   type Look,
@@ -18,6 +19,8 @@ import { parseSettings, type Settings } from './settings';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
+/** How many characters a player can save. */
+export const KEPT_LOOKS = 4;
 const SAVED = 'campfire:look';
 const SAVED_SETTINGS = 'campfire:settings';
 
@@ -47,6 +50,8 @@ interface State {
   unsupported: boolean;
   name: string;
   look: Look;
+  /** The characters they saved, to go back to. */
+  kept: Look[];
   settings: Settings;
   /** Everyone at the camp by id, oneself included. */
   players: Record<string, Someone>;
@@ -63,14 +68,18 @@ interface State {
   lastWhisper: string | null;
 }
 
-function readSaved(): Pick<State, 'name' | 'look'> {
-  const fresh = { name: '', look: randomLook() };
+function readSaved(): Pick<State, 'name' | 'look' | 'kept'> {
+  const fresh = { name: '', look: randomLook(), kept: [] };
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(SAVED) ?? '{}');
     if (typeof saved !== 'object' || saved === null) return fresh;
+    const look = 'look' in saved ? parseSavedLook(saved.look) : null;
+    // Whoever made a character before they could save any doesn't lose it to the first other one they try
+    const kept = 'kept' in saved && Array.isArray(saved.kept) ? saved.kept.map(parseSavedLook) : [look];
     return {
       name: 'name' in saved && typeof saved.name === 'string' ? saved.name : fresh.name,
-      look: ('look' in saved && parseSavedLook(saved.look)) || fresh.look,
+      look: look ?? fresh.look,
+      kept: kept.filter((one) => one !== null).slice(0, KEPT_LOOKS),
     };
   } catch {
     // Storage can be blocked, or hold something else
@@ -103,9 +112,9 @@ export const useStore = create<State>(() => ({
 }));
 
 function save() {
-  const { name, look } = useStore.getState();
+  const { name, look, kept } = useStore.getState();
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ name, look }));
+    localStorage.setItem(SAVED, JSON.stringify({ name, look, kept }));
   } catch {
     // Then it's only for this visit
   }
@@ -118,6 +127,19 @@ export function setName(name: string) {
 
 export function setLook(change: Partial<Look>) {
   useStore.setState(({ look }) => ({ look: { ...look, ...change } }));
+  save();
+}
+
+/** Saves the character as it is now, next to the others. */
+export function keepLook() {
+  const { look, kept } = useStore.getState();
+  if (kept.length === KEPT_LOOKS || kept.some((other) => sameLook(other, look))) return;
+  useStore.setState({ kept: [...kept, look] });
+  save();
+}
+
+export function dropLook(look: Look) {
+  useStore.setState(({ kept }) => ({ kept: kept.filter((other) => !sameLook(other, look)) }));
   save();
 }
 

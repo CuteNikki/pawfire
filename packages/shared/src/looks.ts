@@ -111,6 +111,9 @@ export function parseLook(value: unknown): Look | null {
   return Object.fromEntries(PARTS.map((part) => [part, given[part]])) as unknown as Look;
 }
 
+/** Whether two cats look just the same. */
+export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
+
 /** What each hat looks best in, until the player picks something else. */
 export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   none: {},
