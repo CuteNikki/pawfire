@@ -85,6 +85,11 @@ export const mirrored =
   (x, y, z) =>
     field(Math.abs(x), y, z);
 
+/** How many spots wide the blocks are that are looked at as one. */
+const BLOCK = 5;
+/** Fields only roughly tell the distance, so a block has to be this many times further away than its size. */
+const SURE = 2.6;
+
 /** Turns a shape into a mesh, by finding its surface on a grid of `cell` metres (surface nets). */
 export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
   const [nx, ny, nz] = [0, 1, 2].map((axis) => Math.ceil(((max[axis] ?? 0) - (min[axis] ?? 0)) / cell) + 1) as [
@@ -94,10 +99,22 @@ export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
   ];
   const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
   const values = new Float32Array(nx * ny * nz);
-  for (let k = 0; k < nz; k++) {
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) {
-        values[at(i, j, k)] = field(min[0] + i * cell, min[1] + j * cell, min[2] + k * cell);
+  const measureAt = (i: number, j: number, k: number) => field(min[0] + i * cell, min[1] + j * cell, min[2] + k * cell);
+  // Most of it is nowhere near the surface, so that's found out for a whole block at once
+  const half = (BLOCK - 1) / 2;
+  const clear = Math.sqrt(3) * half * cell * SURE;
+  for (let k = 0; k < nz; k += BLOCK) {
+    for (let j = 0; j < ny; j += BLOCK) {
+      for (let i = 0; i < nx; i += BLOCK) {
+        const distance = measureAt(i + half, j + half, k + half);
+        const near = Math.abs(distance) < clear;
+        for (let c = k; c < Math.min(k + BLOCK, nz); c++) {
+          for (let b = j; b < Math.min(j + BLOCK, ny); b++) {
+            for (let a = i; a < Math.min(i + BLOCK, nx); a++) {
+              values[at(a, b, c)] = near ? measureAt(a, b, c) : distance;
+            }
+          }
+        }
       }
     }
   }
@@ -119,6 +136,8 @@ export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
   for (let k = 0; k < nz - 1; k++) {
     for (let j = 0; j < ny - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
+        const inside = value(i, j, k) < 0;
+        if (CELL_CORNERS.every(([a, b, c]) => value(i + a, j + b, k + c) < 0 === inside)) continue;
         const middle = new THREE.Vector3();
         let crossings = 0;
         for (const [a, b] of CELL_EDGES) {
@@ -131,7 +150,6 @@ export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
           middle.z += a[2] + (b[2] - a[2]) * t;
           crossings++;
         }
-        if (!crossings) continue;
         middle
           .divideScalar(crossings)
           .add(new THREE.Vector3(i, j, k))
@@ -183,7 +201,7 @@ export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
   return geometry;
 }
 
-const CELL_EDGES = [
+const CELL_CORNERS: Vector[] = [
   [0, 0, 0],
   [1, 0, 0],
   [0, 1, 0],
@@ -192,7 +210,8 @@ const CELL_EDGES = [
   [1, 0, 1],
   [0, 1, 1],
   [1, 1, 1],
-].flatMap((corner) =>
+];
+const CELL_EDGES = CELL_CORNERS.flatMap((corner) =>
   [0, 1, 2]
     .filter((axis) => corner[axis] === 0)
     .map((axis) => [corner, corner.map((value, i) => (i === axis ? 1 : value))] as unknown as [Vector, Vector]),
