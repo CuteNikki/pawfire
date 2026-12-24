@@ -227,9 +227,9 @@ export function ChatField({ session }: { session: Session }) {
     } else if (picked.kind === 'season') {
       setSeason(picked.word);
     } else if (picked.kind === 'rule') {
-      write(`/rule ${picked.rule} `);
+      write(`/gamerules ${picked.rule} `);
     } else if (picked.kind === 'value') {
-      const asked = readCommand(`/rule ${picked.rule} ${picked.value}`, []);
+      const asked = readCommand(`/gamerules ${picked.rule} ${picked.value}`, []);
       if (asked && 'rule' in asked) setRule(asked.rule, asked.change);
     } else if (picked.command.name === 'help') {
       showHelp();

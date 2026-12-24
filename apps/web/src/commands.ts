@@ -24,7 +24,7 @@ export const COMMANDS = [
   { name: 'time', short: null, needs: 'night, 18:30, Berlin', about: 'What time it is, or changes it' },
   { name: 'weather', short: null, needs: 'rain, snow, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
-  { name: 'rule', short: null, needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
+  { name: 'gamerules', short: 'gamerule', needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -130,7 +130,7 @@ function readRule(typed: string): Asked {
   const [name = '', word] = typed.toLowerCase().split(/\s+/);
   if (!name) return { name: 'rule', rule: null, change: null };
   const rule = RULE_NAMES.find((one) => one.toLowerCase() === name);
-  if (!rule) return { error: `Try /rule with one of these: ${RULE_NAMES.join(', ')}` };
+  if (!rule) return { error: `Try /gamerules with one of these: ${RULE_NAMES.join(', ')}` };
   if (!word) return { name: 'rule', rule, change: null };
   const change = parseRule(rule, Object.hasOwn(RULE_WORDS, word) ? RULE_WORDS[word] : Number(word));
   if (change) return { name: 'rule', rule, change };
@@ -200,7 +200,7 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
     if (command.name === 'season' && isOneOf(YEAR, typed)) return { name: 'season', change: typed };
     return { error: `Try /${command.name} with one of these: ${Object.keys(WORDS[command.name]).join(', ')}` };
   }
-  if (command.name === 'rule') return readRule(rest.trim());
+  if (command.name === 'gamerules') return readRule(rest.trim());
   const words = rest.replace(/^@/, '');
   if (!words) return { error: `Write it like this: ${usageOf(command)}` };
   const to = nameAtStart(words, others);
@@ -210,10 +210,11 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
 
 /** Whether a line is a whole question, such as what time it is, and more would only change that. */
 export function isQuestion(line: string) {
-  const [, asked, rest = ''] = /^\/(time|weather|season|rule)\s*(\w*)\s*$/i.exec(line) ?? [];
+  const [, asked, rest = ''] = /^\/(time|weather|season|gamerules?)\s*(\w*)\s*$/i.exec(line) ?? [];
   if (!asked) return false;
   return (
-    !rest || (asked.toLowerCase() === 'rule' && RULE_NAMES.some((rule) => rule.toLowerCase() === rest.toLowerCase()))
+    !rest ||
+    (asked.toLowerCase().startsWith('gamerule') && RULE_NAMES.some((rule) => rule.toLowerCase() === rest.toLowerCase()))
   );
 }
 
@@ -254,7 +255,7 @@ export function suggest(typed: string, others: readonly Someone[]): Suggestion[]
     return [...found, ...zones];
   }
   if (zones.length) return zones;
-  const [, ruled, set] = /^\/rule\s+(\p{L}*)(?:\s+(\w*))?$/iu.exec(typed.toLowerCase()) ?? [];
+  const [, ruled, set] = /^\/gamerules?\s+(\p{L}*)(?:\s+(\w*))?$/iu.exec(typed.toLowerCase()) ?? [];
   if (ruled !== undefined) {
     const rules = RULE_NAMES.filter((rule) => rule.toLowerCase().startsWith(ruled));
     if (set === undefined) return rules.map((rule) => ({ kind: 'rule', rule }));

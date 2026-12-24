@@ -49,8 +49,8 @@ your own. The weather comes and goes by itself: `/weather` tells what it's like,
 own colors and weather, and `/season` does the same for them: `spring`, `summer`, `fall`, `winter`, `christmas`,
 `stop` and `go`.
 
-`/rule` lists what goes on by itself and how fast: `timeCycle`, `dayMinutes`, `weatherCycle`, `weatherMinutes`,
-`seasonCycle` and `seasonDays`. `/rule dayMinutes 60` makes a day an hour long, and `/rule seasonDays 3` brings a new
+`/gamerules` lists what goes on by itself and how fast: `timeCycle`, `dayMinutes`, `weatherCycle`, `weatherMinutes`,
+`seasonCycle` and `seasonDays`. `/gamerules dayMinutes 60` makes a day an hour long, and `/gamerules seasonDays 3` brings a new
 season every three days at the camp instead of following the calendar.
 
 Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
