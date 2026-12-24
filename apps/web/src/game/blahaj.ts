@@ -8,7 +8,6 @@ const COLORS = {
   back: '#4f8ca8',
   belly: '#f7f6f2',
   mouth: '#e07f88',
-  lips: '#b9525f',
   teeth: '#ffffff',
   eyes: '#1d1a22',
   shine: '#ffffff',
@@ -82,7 +81,7 @@ const SIDE_FIN = [
   [168, 280, 297, 2, 329],
 ] as const;
 /** The corners of its mouth are this far out, and that's how far along its lips are in the middle and there. */
-const MOUTH = { corner: 58, upper: 25, lower: 56, end: 80, lips: 2.5 };
+const MOUTH = { corner: 58, upper: 25, lower: 56, end: 80 };
 /** The upper teeth and the lower ones: how wide each is, and how long. */
 const TEETH = [
   { width: 15, height: 11 },
@@ -159,12 +158,11 @@ function colorAt(part: number, around: number) {
     const lower = MOUTH.lower + (MOUTH.end - MOUTH.lower) * side ** 2;
     if (along > upper && along < lower) {
       const [fromUpper, fromLower] = [along - upper, lower - along];
-      if (Math.min(fromUpper, fromLower) < MOUTH.lips) return COLORS.lips;
       // One in the middle, and smaller ones towards its corners
       const room = (lower - upper) / (MOUTH.lower - MOUTH.upper);
       const isTooth = TEETH.some(({ width, height }, row) => {
         const beside = Math.abs((((out + (row * width) / 2) / width + 0.5) % 1) - 0.5) * 2;
-        return (row ? fromLower : fromUpper) - MOUTH.lips < height * room * (1 - beside ** 1.6);
+        return (row ? fromLower : fromUpper) < height * room * (1 - beside ** 1.6);
       });
       return isTooth ? COLORS.teeth : COLORS.mouth;
     }
