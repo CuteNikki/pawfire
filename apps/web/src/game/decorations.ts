@@ -17,7 +17,7 @@ import {
 import { FairyLights, type Bulb } from './fairy-lights';
 import { SUN_ONLY } from './fire-light';
 import { snowCapped, snowy } from './settled';
-import { disposeTree, outlined, painted, toon } from './toon';
+import { disposeTree, outlined, painted, thinner, toon } from './toon';
 import { pineShape } from './trees';
 
 const { cos, PI, sin } = Math;
@@ -37,9 +37,12 @@ function part(geometry: THREE.BufferGeometry, color: string) {
   return painted(plain, color);
 }
 const ball = (radius: number, color: string, { x, y, z }: THREE.Vector3, [w, h, d] = [1, 1, 1]) =>
-  part(new THREE.SphereGeometry(radius, 20, 14).scale(w ?? 1, h ?? 1, d ?? 1).translate(x, y, z), color);
+  part(new THREE.SphereGeometry(radius, 40, 28).scale(w ?? 1, h ?? 1, d ?? 1).translate(x, y, z), color);
 const standing = (geometry: THREE.BufferGeometry, line?: THREE.Material) =>
   outlined(geometry, snowy(toon({ vertexColors: true })), line);
+
+/** How thick his lines are, as a share of the usual ones: he's white on white, where they stand out. */
+const LINE = 0.5;
 
 /** Three balls of snow with a face, looking towards +z. */
 function makeSnowman() {
@@ -68,15 +71,18 @@ function makeSnowman() {
       RED,
     ),
   ];
+  const coal: THREE.BufferGeometry[] = [];
   const onFace = (turn: number, up: number, size: number) =>
-    ball(size, COAL, at(sin(turn) * cos(up) * 0.245, sin(up) * 0.225, cos(turn) * cos(up) * 0.232).add(face));
+    coal.push(
+      ball(size, COAL, at(sin(turn) * cos(up) * 0.245, sin(up) * 0.225, cos(turn) * cos(up) * 0.232).add(face)),
+    );
   for (const side of [-1, 1]) {
-    parts.push(onFace(side * 0.36, 0.24, 0.026));
+    onFace(side * 0.36, 0.24, 0.028);
     for (const [turn, up] of [
       [0.13, -0.42],
       [0.34, -0.32],
     ] as const)
-      parts.push(onFace(side * turn, up, 0.015));
+      onFace(side * turn, up, 0.016);
     const arm = (from: THREE.Vector3, to: THREE.Vector3, thick: number) => {
       const way = to.clone().sub(from);
       const turned = new THREE.Quaternion().setFromUnitVectors(at(0, 1, 0), way.clone().normalize());
@@ -92,10 +98,13 @@ function makeSnowman() {
     parts.push(arm(at(side * 0.24, 0.85, 0.04), elbow, 0.021), arm(elbow, hand, 0.017));
     parts.push(arm(elbow, at(side * 0.66, 0.98, 0.12), 0.013));
   }
-  for (const height of [0.72, 0.86]) parts.push(ball(0.024, COAL, at(0, height, height > 0.8 ? 0.302 : 0.304)));
+  for (const height of [0.72, 0.86]) coal.push(ball(0.024, COAL, at(0, height, height > 0.8 ? 0.302 : 0.304)));
   const snowman = new THREE.Group();
+  const line = thinner(LINE);
   // No snow settles on the rest of him, or he'd lose his eyes
-  snowman.add(standing(mergeGeometries(balls)), outlined(mergeGeometries(parts), toon({ vertexColors: true })));
+  const plain = toon({ vertexColors: true });
+  const coals = new THREE.Mesh(mergeGeometries(coal), plain);
+  snowman.add(standing(mergeGeometries(balls), line), outlined(mergeGeometries(parts), plain, line, true), coals);
   return snowman;
 }
 
