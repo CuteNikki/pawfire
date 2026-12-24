@@ -274,6 +274,32 @@ describe('fishing', () => {
     expect(anna.filter((event) => event.type === 'fishing' && event.at === null).length).toBe(2);
   });
 
+  test('a catch is carried around until it is thrown back', () => {
+    const { camp, clock, anna, ben, join } = angler();
+    while (last(ben)?.type !== 'bite') {
+      clock.now += 50;
+      camp.letBite();
+    }
+    camp.handle('ben', { type: 'reel' });
+    const event = last(ben);
+    const caught = event?.type === 'catch' ? event.catch : null;
+    expect(caught).not.toBeNull();
+
+    clock.now += 500;
+    camp.handle('ben', { type: 'move', pose: poseAt(DOCK_END.x, DOCK_END.z - 1) });
+    expect(join('cleo')[0]).toMatchObject({ players: [{ carries: null }, { carries: caught }, {}] });
+    // There's no room for another one
+    camp.handle('ben', { type: 'cast', at: spot });
+    expect(last(ben)).toEqual({ type: 'fishing', id: 'ben', at: null });
+
+    camp.handle('ben', { type: 'release', at: { x: 0, z: 80 } });
+    expect(last(anna)?.type).not.toBe('release');
+    camp.handle('ben', { type: 'release', at: spot });
+    expect(last(anna)).toEqual({ type: 'release', id: 'ben', at: spot });
+    camp.handle('ben', { type: 'cast', at: spot });
+    expect(last(anna)).toEqual({ type: 'fishing', id: 'ben', at: spot });
+  });
+
   test('nobody fishes on land or across the sea', () => {
     for (const at of [SPAWN, { x: 0, z: 80 }]) {
       const { camp, clock, join } = setup();

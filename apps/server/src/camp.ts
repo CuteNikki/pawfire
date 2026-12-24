@@ -77,6 +77,7 @@ export class Camp {
       dance: null,
       floatie: false,
       fishing: null,
+      carries: null,
     };
     const now = this.now();
 
@@ -143,6 +144,9 @@ export class Camp {
       case 'reel':
         this.reel(member);
         return;
+      case 'release':
+        this.release(member, event.at);
+        return;
       case 'touch':
         if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);
         return;
@@ -170,7 +174,8 @@ export class Camp {
   private cast(member: Member, at: Point) {
     const { player } = member;
     const { x, z } = player.pose;
-    const isAllowed = player.pose.grounded && hasFish(at) && Math.hypot(at.x - x, at.z - z) < CAST_REACH + 1;
+    const isAllowed =
+      player.pose.grounded && !player.carries && hasFish(at) && Math.hypot(at.x - x, at.z - z) < CAST_REACH + 1;
     if (!isAllowed || !member.emotes.take(this.now())) {
       member.send({ type: 'fishing', id: player.id, at: null });
       return;
@@ -186,7 +191,15 @@ export class Camp {
     if (!line) return;
     member.line = player.fishing = null;
     const caught = line.until !== null && this.now() <= line.until + SLACK ? pickCatch(this.random) : null;
+    player.carries = caught;
     this.broadcast({ type: 'catch', id: player.id, catch: caught });
+  }
+
+  private release({ player }: Member, at: Point) {
+    const { x, z } = player.pose;
+    if (!player.carries || Math.hypot(at.x - x, at.z - z) > CAST_REACH + 1) return;
+    player.carries = null;
+    this.broadcast({ type: 'release', id: player.id, at }, player.id);
   }
 
   private dropLine(member: Member) {

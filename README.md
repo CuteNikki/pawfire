@@ -1,8 +1,8 @@
 # Campfire
 
-A cozy multiplayer island for the browser. Make your own cat, walk around, chat and sit by the fire with up to 12 friends.
+A cozy multiplayer island for the browser. Make your own cat, walk around, chat, fish and sit by the fire with up to 12 friends.
 
-This is the first step: walking together. Fishing, cooking, clothes, proximity voice chat, camps with
+It's still early: cooking, clothes, proximity voice chat, camps with
 lobby codes and a bigger map are planned.
 
 ## Run it
@@ -26,7 +26,7 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | Q              | Emote wheel: hold, point and let go, or tap and click                                         |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                         |
 | E              | Interact with the cat next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| F              | Do what's offered right there, such as taking a floatie from the rack by the dock             |
+| F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock |
 | R              | Accept a hug from someone with open arms                                                      |
 | Tab            | See who is here, while held                                                                   |
 

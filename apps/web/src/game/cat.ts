@@ -7,6 +7,7 @@ import {
   isTouch,
   RUN_SPEED,
   WALK_SPEED,
+  type Catch,
   type Dance,
   type Emote,
   type Look,
@@ -38,6 +39,7 @@ import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
+import { fish, fishingFace, type FishingPhase } from './fishing';
 import { Floatie } from './floatie';
 import { Hearts } from './hearts';
 import { turn } from './remote-motion';
@@ -144,6 +146,16 @@ export class Cat {
   other: string | null = null;
   /** The spot in the world that it reaches for, while it pats someone. */
   readonly reachFor = new THREE.Vector3(0, EASY_REACH, 1);
+  /** What it does with its fishing rod, and where its paws are for that, seen from its chest. */
+  fishing: {
+    phase: FishingPhase;
+    time: number;
+    caught: Catch | null;
+    paws: { left?: THREE.Vector3; right: THREE.Vector3 };
+  } | null = null;
+  private pawSpots = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  /** From 0 to 1, how much its paws are there. */
+  private holding = { left: 0, right: 0 };
   private bones = Object.fromEntries(BONES.map((name) => [name, new THREE.Bone()])) as Record<
     (typeof BONES)[number],
     THREE.Bone
@@ -268,6 +280,11 @@ export class Cat {
     this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
     this.swing.speedZ += 4;
+  }
+
+  /** For what it holds. */
+  get chest(): THREE.Object3D {
+    return this.bones.chest;
   }
 
   get currentEmote() {
@@ -426,6 +443,7 @@ export class Cat {
     this.settle(state.ground ?? UP);
     this.reach(this.bones.leftArm, this.joints.leftReach);
     this.reach(this.bones.rightArm, this.joints.rightReach);
+    this.hold(seconds);
     this.contactShadow.show(state.ground ? this.joints.rest : 0, this.joints.lean, this.slope);
     this.swingTail(seconds);
     const loved = this.isPatted || (this.emote === 'hug' && this.emoteTime > 0.6);
@@ -497,6 +515,7 @@ export class Cat {
     if (floating && emote !== 'sit') swim(pose, time, speed);
     if (sinking) struggle(pose, this.under);
     if (this.wet.isDripping && !this.emote) this.wet.shakeOff(pose, !still);
+    if (this.fishing) fish(pose, this.fishing.phase, this.fishing.time, still && !emote && !floating);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
@@ -550,14 +569,29 @@ export class Cat {
   /** Brings a paw to the spot the cat reaches for, or as close as it gets. */
   private reach(arm: THREE.Bone, amount: number) {
     if (amount < 0.01) return;
-    const { chest } = this.bones;
     const { yaw, spot } = { yaw: this.root.rotation.y, spot: this.up.copy(this.reachFor) };
     const { reachSide, reachUp } = this.joints;
     spot.x += Math.cos(yaw) * reachSide;
     spot.z -= Math.sin(yaw) * reachSide;
     spot.y += reachUp;
-    chest.updateWorldMatrix(true, false);
-    chest.worldToLocal(spot).sub(arm.position);
+    this.bones.chest.updateWorldMatrix(true, false);
+    this.putPaw(arm, amount, this.bones.chest.worldToLocal(spot));
+  }
+
+  /** Its paws on what it holds. */
+  private hold(seconds: number) {
+    const { holding, pawSpots, bones } = this;
+    for (const side of ['left', 'right'] as const) {
+      const spot = this.fishing?.paws[side];
+      holding[side] += (Number(spot !== undefined) - holding[side]) * (1 - Math.exp(-14 * seconds));
+      if (spot) pawSpots[side].lerp(spot, holding[side] < 0.05 ? 1 : 1 - Math.exp(-24 * seconds));
+      if (holding[side] > 0.01) this.putPaw(bones[`${side}Arm`], holding[side], this.up.copy(pawSpots[side]));
+    }
+  }
+
+  /** Brings a paw to a spot, seen from the chest. */
+  private putPaw(arm: THREE.Bone, amount: number, spot: THREE.Vector3) {
+    spot.sub(arm.position);
     // The arm's joint goes along a little, and is put back by the next pose
     arm.position.addScaledVector(this.shrug.copy(spot).normalize(), SHRUG * amount);
     spot.addScaledVector(this.shrug, -SHRUG * amount);
@@ -673,6 +707,8 @@ export class Cat {
     // Holding its breath in the end
     if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];
     if (this.wet.face && !this.emote) [eyes, mouth] = this.wet.face;
+    const fishingLooks = this.fishing && fishingFace(this.fishing.phase, this.fishing.time, this.fishing.caught);
+    if (fishingLooks) [eyes, mouth] = fishingLooks;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';

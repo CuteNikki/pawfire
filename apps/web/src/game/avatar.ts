@@ -8,6 +8,7 @@ import {
   isDeep,
   isInFire,
   isOverDock,
+  nameOf,
   WADE_DEPTH,
   type Dance,
   type Emote,
@@ -20,11 +21,14 @@ import { splitMentions } from '@/mentions';
 
 import { Cat } from './cat';
 import { dangles } from './edge';
+import { Angler } from './fishing';
 import { carries } from './floatie';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
+/** How long it shows what someone caught, in seconds. */
+const CATCH_SECONDS = 3.4;
 /** How much higher someone sits in a floatie than they swim, in metres. */
 const SEAT_LIFT = 0.09;
 
@@ -52,6 +56,7 @@ function slopeAt({ x, y, z, yaw }: Pose) {
 /** A cat with what floats above it: a name and what it just said. */
 export class Avatar {
   readonly cat: Cat;
+  readonly angler: Angler;
   private label = document.createElement('div');
   private tag = document.createElement('div');
   /** Room on the label for something to click on, which then shows instead of the name. */
@@ -70,6 +75,7 @@ export class Avatar {
     readonly name = '',
   ) {
     this.cat = new Cat(look);
+    this.angler = new Angler(this.cat, (caught) => this.tell([`${nameOf(caught)}! ${caught.size} cm`], CATCH_SECONDS));
     this.label.className = 'player-label';
     this.bubble.className = 'player-bubble';
     this.bubble.hidden = true;
@@ -96,19 +102,23 @@ export class Avatar {
     return needed ? this.slot : null;
   }
 
-  /** `people` are those whose names stand out in it. */
-  say(text: string, whispered: boolean, people: { name: string }[]) {
-    this.words.replaceChildren(
-      ...splitMentions(text, people).map((part) => {
-        if (!part.mention) return part.text;
-        const name = document.createElement('strong');
-        name.textContent = part.text;
-        return name;
-      }),
-    );
+  /** Shows something in a bubble for a few seconds. */
+  tell(words: (string | Node)[], seconds: number, whispered = false) {
+    this.words.replaceChildren(...words);
     this.bubble.classList.toggle('player-bubble-whisper', whispered);
     this.bubble.hidden = false;
-    this.bubbleTime = BUBBLE_SECONDS;
+    this.bubbleTime = seconds;
+  }
+
+  /** `people` are those whose names stand out in it. */
+  say(text: string, whispered: boolean, people: { name: string }[]) {
+    const words = splitMentions(text, people).map((part) => {
+      if (!part.mention) return part.text;
+      const name = document.createElement('strong');
+      name.textContent = part.text;
+      return name;
+    });
+    this.tell(words, BUBBLE_SECONDS, whispered);
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
@@ -155,6 +165,7 @@ export class Avatar {
   dispose() {
     this.labelObject.removeFromParent();
     this.label.remove();
+    this.angler.dispose();
     this.cat.dispose();
   }
 }
@@ -169,6 +180,8 @@ export class RemoteAvatar extends Avatar {
     this.motion = new RemoteMotion(player.pose);
     this.place(player.pose);
     this.cat.setFloatie(player.floatie);
+    if (player.fishing) this.angler.cast(player.fishing, true);
+    if (player.carries) this.angler.carry(player.carries);
     if (player.emote) this.cat.play(player.emote, player.dance);
   }
 

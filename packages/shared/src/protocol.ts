@@ -49,6 +49,8 @@ export interface Player {
   floatie: boolean;
   /** Where their bobber floats, while they fish. */
   fishing: Point | null;
+  /** What hangs on their rod. */
+  carries: Catch | null;
 }
 
 export type ClientEvent =
@@ -64,6 +66,8 @@ export type ClientEvent =
   | { type: 'cast'; at: Point }
   /** Pulls the line in, hopefully with something on it. */
   | { type: 'reel' }
+  /** Gives the sea back what hangs on the rod. */
+  | { type: 'release'; at: Point }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined };
 
@@ -84,6 +88,8 @@ export type ServerEvent =
   | { type: 'bite'; id: string }
   /** Someone pulled in their line, with nothing on it if it's null. */
   | { type: 'catch'; id: string; catch: Catch | null }
+  /** Someone throws back what hung on their rod. */
+  | { type: 'release'; id: string; at: Point }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** The server didn't accept a move: go back here. */
@@ -148,10 +154,11 @@ export function parseClientEvent(message: string): ClientEvent | null {
     }
     case 'floatie':
       return typeof event.on === 'boolean' ? { type: 'floatie', on: event.on } : null;
-    case 'cast': {
+    case 'cast':
+    case 'release': {
       const { at } = event;
       if (!isRecord(at) || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return null;
-      return { type: 'cast', at: { x: at.x as number, z: at.z as number } };
+      return { type: event.type, at: { x: at.x as number, z: at.z as number } };
     }
     case 'reel':
       return { type: 'reel' };

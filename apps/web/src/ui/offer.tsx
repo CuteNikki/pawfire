@@ -12,6 +12,11 @@ import { Key } from './key';
 const LABELS: Record<Offer['kind'], string> = {
   takeFloatie: 'Take a floatie',
   returnFloatie: 'Hang it back up',
+  cast: 'Fish here',
+  reel: 'Reel in',
+  hooked: 'Reel in!',
+  letGo: 'Let it go',
+  throwBack: 'Throw it back',
 };
 
 /** What there is to do right here, shown where it is. */

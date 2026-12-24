@@ -1,18 +1,23 @@
 import { expect, test } from 'bun:test';
 
-import { CATCH_INFO, CATCHES, pickCatch } from './fish';
+import { CATCH_INFO, CATCHES, nameOf, pickCatch, STYLES } from './fish';
 import { createRandom } from './random';
 
 test('everything bites sooner or later, common ones more often, and in a size that fits', () => {
   const random = createRandom(3);
   const counts = new Map(CATCHES.map((kind) => [kind, 0]));
+  const shoes = new Set<string>();
   for (let i = 0; i < 5000; i++) {
-    const { kind, size } = pickCatch(random);
+    const caught = pickCatch(random);
+    const { kind, size, style } = caught;
+    if (kind === 'boot') shoes.add(nameOf(caught));
+    expect(style).toBeLessThan(STYLES);
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
     const [min, max] = CATCH_INFO[kind].size;
     expect(size).toBeGreaterThanOrEqual(min);
     expect(size).toBeLessThanOrEqual(max);
   }
+  expect([...shoes].toSorted()).toEqual(['Old boot', 'Rain boot', 'Sneaker']);
   for (const count of counts.values()) expect(count).toBeGreaterThan(20);
   expect(counts.get('minnow')).toBeGreaterThan((counts.get('tuna') ?? 0) * 3);
 });

@@ -4,6 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import {
   FLOAT_DEPTH,
   floorHeight,
+  hasFish,
   isDeep,
   isLasting,
   isLying,
@@ -28,6 +29,7 @@ import {
   type Emote,
   type Look,
   type PickedEmote,
+  type Point,
   type Pose,
   type ServerEvent,
   type Touch,
@@ -41,9 +43,10 @@ import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
 import { Creatures, type Visitor } from './creatures';
 import { seatNearby } from './edge';
+import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
 import { Portraits } from './portraits';
-import { ServerClock, turn } from './remote-motion';
+import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
 import { Sky } from './sky';
 import { Splashes } from './splash';
 
@@ -93,10 +96,18 @@ const DRIFT = 1.4;
 /** How far above the sand it comes back, in metres. */
 const WASHED_UP = 0.5;
 
-/** What there is to do where the player is, apart from other cats. */
+/** What there is to do where the player is, apart from other cats. Something `hooked` won't be for long. */
 export interface Offer {
-  kind: 'takeFloatie' | 'returnFloatie';
+  kind: 'takeFloatie' | 'returnFloatie' | 'cast' | 'reel' | 'hooked' | 'letGo' | 'throwBack';
 }
+/** How far ahead there may be fish, in metres, the best distance first. */
+const CASTS = [3.4, 2.8, 4, 2.3, 4.6, 5.2];
+/** Where there may be water to throw something into: straight ahead first, and then further and further to the sides. */
+const AROUND = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
+/** How high above the water that's offered, in metres. */
+const ABOVE_WATER = 0.3;
+/** How long to wonder about an empty hook, in seconds. */
+const MISSED_SECONDS = 2;
 /** How close to the rack someone can reach it, and how high above it that's offered, in metres. */
 const RACK_REACH = 1.7;
 const RACK_TOP = 1.55;
@@ -161,6 +172,10 @@ export class Game {
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
   private offer: Offer | null = null;
+  /** Whether the player shows what they just caught to the camera. */
+  private showing = false;
+  /** What others did, for when they're seen to be there. */
+  private soon: { at: number; run: () => void }[] = [];
   /** Hears about it when that changes, and where in the world to show it. */
   onOffer: (offer: (Offer & { slot: HTMLElement }) | null) => void = () => {};
   private offerSpot = new CSS2DObject(document.createElement('div'));
@@ -202,7 +217,7 @@ export class Game {
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, MENU_CAMERA);
     this.me = new Avatar(look);
-    this.scene.add(this.me.cat.root);
+    this.scene.add(this.me.cat.root, this.me.angler.root);
     this.offerSpot.center.set(0.5, 1);
     this.scene.add(this.offerSpot);
     this.portraits = new Portraits(look);
@@ -274,7 +289,9 @@ export class Game {
     // There's only room to sit in a floatie
     const emote = picked !== 'lie' ? picked : this.isFloating ? 'sit' : lieDown(currentEmote);
     this.choose(emote);
-    const seat = emote === 'sit' && this.body.grounded ? seatNearby(this.body, this.yaw) : null;
+    // With a line in the water it sits down right here
+    const seat =
+      emote === 'sit' && this.body.grounded && !this.me.angler.isFishing ? seatNearby(this.body, this.yaw) : null;
     if (seat) {
       this.stopEmote();
       this.seat = { ...seat, left: ERRAND_SECONDS };
@@ -407,6 +424,7 @@ export class Game {
     // or the last steps would end an emote that lasts until the player moves.
     if (this.keyboard.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
     this.sendPose(performance.now());
+    if (emote !== 'sit' && this.me.angler.isFishing) this.me.angler.stop();
     this.me.cat.play(emote, dance, other);
     this.send({ type: 'emote', emote, seed: dance?.seed });
   }
@@ -434,6 +452,7 @@ export class Game {
     switch (event.type) {
       case 'welcome': {
         this.clearOthers();
+        this.me.angler.stop();
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
         this.myId = event.you;
@@ -471,6 +490,21 @@ export class Game {
       case 'floatie':
         this.others.get(event.id)?.cat.setFloatie(event.on);
         break;
+      case 'fishing':
+        this.forAngler(event.id, now, (angler) => (event.at ? angler.cast(event.at) : angler.stop()));
+        break;
+      case 'bite':
+        this.forAngler(event.id, now, (angler) => angler.bite(this.splashes));
+        break;
+      case 'catch':
+        this.forAngler(event.id, now, (angler) => {
+          if (event.id === this.myId && !event.catch) this.me.tell(['Too early!'], MISSED_SECONDS);
+          angler.reel(event.catch);
+        });
+        break;
+      case 'release':
+        this.forAngler(event.id, now, (angler) => angler.release(event.at));
+        break;
       case 'chat':
         (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined, [
           { name: this.myName },
@@ -483,9 +517,23 @@ export class Game {
     }
   }
 
+  /** Others are seen a moment late, so what they do with their rods has to wait for that too. */
+  private forAngler(id: string, now: number, run: (angler: Angler) => void) {
+    if (id === this.myId) run(this.me.angler);
+    else
+      this.soon.push({
+        at: now + PLAYBACK_DELAY + 50,
+        run: () => {
+          const other = this.others.get(id);
+          if (other) run(other.angler);
+        },
+      });
+  }
+
   /** Back to the menu. */
   stop() {
     this.playing = false;
+    this.me.angler.stop();
     this.errand = this.before = this.seat = null;
     this.clearOthers();
     this.me.cat.setFloatie(false);
@@ -522,9 +570,16 @@ export class Game {
     while ((this.frames[0] ?? now) <= now - 1000) this.frames.shift();
 
     if (this.playing) this.walk(seconds);
+    for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
+    this.soon = this.soon.filter(({ at }) => now < at);
     this.joinPaws();
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     for (const other of this.others.values()) other.show(this.clock, now, seconds, this.orbit.yaw);
+    for (const { cat, angler, pose } of this.everyone().values()) {
+      if (angler.isFishing && (pose.speed > 0.1 || !pose.grounded)) angler.stop();
+      const stowed = isLying(cat.currentEmote) || isTouch(cat.currentEmote) || cat.sinking !== null;
+      angler.update(seconds, this.splashes, stowed);
+    }
     this.findNeighbor();
     this.findOffer();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
@@ -561,14 +616,89 @@ export class Game {
       kind = this.me.cat.hasFloatie ? 'returnFloatie' : 'takeFloatie';
       this.offerSpot.position.set(RACK.x, terrainHeight(RACK.x, RACK.z) + RACK_TOP, RACK.z);
     }
+    const { angler } = this.me;
+    if (angler.isFishing) {
+      kind = angler.phase === 'bite' ? 'hooked' : angler.phase === 'wait' ? 'reel' : null;
+      this.offerSpot.position.copy(angler.spot).setY(ABOVE_WATER);
+    } else if (angler.carried && this.findWater()) {
+      kind = angler.caught?.kind === 'boot' ? 'throwBack' : 'letGo';
+      this.offerSpot.position.copy(angler.carried);
+    } else if (!kind) {
+      const spot = this.findFish();
+      if (spot) {
+        kind = 'cast';
+        this.offerSpot.position.set(spot.x, ABOVE_WATER, spot.z);
+      }
+    }
     if (kind === (this.offer?.kind ?? null)) return;
     this.offer = kind && { kind };
     this.onOffer(kind && { kind, slot: this.offerSpot.element });
   }
 
   takeOffer() {
-    if (!this.offer) return;
-    this.setFloatie(this.offer.kind === 'takeFloatie');
+    switch (this.offer?.kind) {
+      case 'takeFloatie':
+      case 'returnFloatie':
+        this.setFloatie(this.offer.kind === 'takeFloatie');
+        break;
+      case 'cast':
+        this.cast();
+        break;
+      case 'reel':
+      case 'hooked':
+        this.send({ type: 'reel' });
+        break;
+      case 'letGo':
+      case 'throwBack':
+        this.letGo(this.findWater());
+    }
+  }
+
+  /** Where the player's line would go: into the water ahead, if they're standing or sitting still. */
+  private findFish() {
+    const { currentEmote, body } = this;
+    const settled = body.grounded && this.speed < 0.1 && this.sinking === null;
+    const busy = this.me.angler.phase || this.errand || this.seat || this.before || this.heading;
+    if (!this.playing || !settled || busy || (currentEmote && currentEmote !== 'sit')) return null;
+    const ahead = (distance: number) => ({
+      x: body.x + Math.sin(this.yaw) * distance,
+      z: body.z + Math.cos(this.yaw) * distance,
+    });
+    return CASTS.map(ahead).find(hasFish) ?? null;
+  }
+
+  /** Where to throw back a catch, if there's water close by. */
+  private findWater() {
+    if (!this.playing || this.sinking !== null || this.isTouching || isLying(this.currentEmote)) return null;
+    for (const turn of AROUND) {
+      const yaw = this.yaw + turn;
+      for (const distance of CASTS) {
+        const spot = { x: this.body.x + Math.sin(yaw) * distance, z: this.body.z + Math.cos(yaw) * distance };
+        if (hasFish(spot)) return spot;
+      }
+    }
+    return null;
+  }
+
+  private letGo(at: Point | null) {
+    if (!at || !this.me.angler.carried) return;
+    this.send({ type: 'release', at });
+    this.me.angler.release(at);
+    // Ready for the next one
+    if (this.speed < 0.1 && this.currentEmote !== 'sit') this.faceTo(at);
+  }
+
+  private faceTo({ x, z }: Point) {
+    this.heading = { yaw: Math.atan2(x - this.body.x, z - this.body.z), calm: true };
+  }
+
+  private cast() {
+    const spot = this.findFish();
+    if (!spot) return;
+    // The camp has to know that they've stopped, or it takes the last step for leaving again
+    this.sendPose(performance.now());
+    this.send({ type: 'cast', at: spot });
+    this.me.angler.cast(spot);
   }
 
   private setFloatie(on: boolean) {
@@ -630,6 +760,12 @@ export class Game {
 
   /** The way to face to see whoever the player is busy with. */
   private facing() {
+    const { angler } = this.me;
+    if ((angler.isFishing || this.showing) && this.currentEmote !== 'sit') {
+      // A catch is for everyone to see, which is where the camera is
+      if (this.showing) return this.orbit.yaw;
+      return Math.atan2(angler.spot.x - this.body.x, angler.spot.z - this.body.z);
+    }
     if (this.patting && (!this.currentEmote || this.currentEmote === 'dance') && !this.errand) {
       const { x, z } = this.patting.root.position;
       return Math.atan2(x - this.body.x, z - this.body.z);
@@ -780,16 +916,20 @@ export class Game {
       this.sinking = 0;
       this.body.grounded = false;
       this.errand = this.before = this.seat = this.heading = null;
+      this.letGo(this.body);
+      this.heading = null;
       this.me.cat.stopLooping();
       return;
     }
 
     if (moving) this.yaw += turn(this.yaw, way) * (1 - Math.exp(-14 * seconds));
-    if (moving || this.isTouching) this.heading = null;
+    if (moving || this.isTouching || this.me.angler.isFishing) this.heading = null;
     // Whoever turns away while they hold their arms open means it
     if (this.heading !== null && this.currentEmote === 'openArms') this.me.cat.other = null;
+    const { angler } = this.me;
+    this.showing = angler.phase === 'pull' || (angler.phase === 'carry' && angler.time < PROUD / 2);
     const facing = moving ? null : (wayBack ?? this.heading?.yaw ?? this.facing());
-    if (facing !== null && (wayBack !== null || this.heading?.calm)) {
+    if (facing !== null && (wayBack !== null || this.showing || this.heading?.calm)) {
       const speed = THREE.MathUtils.clamp(turn(this.yaw, facing) * CALM.slowDown, -CALM.speed, CALM.speed);
       this.spin += (speed - this.spin) * (1 - Math.exp(-CALM.ease * seconds));
       this.yaw += this.spin * seconds;
@@ -830,7 +970,7 @@ export class Game {
 
   private addOther(avatar: RemoteAvatar, id: string) {
     this.others.set(id, avatar);
-    this.scene.add(avatar.cat.root);
+    this.scene.add(avatar.cat.root, avatar.angler.root);
   }
 
   private clearOthers() {

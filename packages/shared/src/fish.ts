@@ -19,7 +19,12 @@ export interface Catch {
   kind: CatchKind;
   /** Its length in centimetres. */
   size: number;
+  /** Which color and style it comes in, below `STYLES`. */
+  style: number;
 }
+
+/** Divisible by everything up to 6, so that every number of styles gets an even share. */
+export const STYLES = 60;
 
 interface CatchInfo {
   name: string;
@@ -29,6 +34,9 @@ interface CatchInfo {
   /** Worth some extra joy. */
   rare?: boolean;
 }
+
+/** What people lose in the sea, by style. */
+const SHOES = ['Old boot', 'Rain boot', 'Sneaker'] as const;
 
 export const CATCH_INFO: Record<CatchKind, CatchInfo> = {
   minnow: { name: 'Minnow', chance: 24, size: [5, 11] },
@@ -58,5 +66,12 @@ export function pickCatch(random: () => number): Catch {
   const kind = CATCHES.find((one) => (left -= CATCH_INFO[one].chance) < 0) ?? 'minnow';
   // Big ones are rarer than small ones
   const [min, max] = CATCH_INFO[kind].size;
-  return { kind, size: Math.round(min + (max - min) * between(random, 0, 1) ** 1.6) };
+  return {
+    kind,
+    size: Math.round(min + (max - min) * between(random, 0, 1) ** 1.6),
+    style: Math.floor(random() * STYLES),
+  };
 }
+
+export const nameOf = ({ kind, style }: Catch) =>
+  kind === 'boot' ? (SHOES[style % SHOES.length] ?? SHOES[0]) : CATCH_INFO[kind].name;
