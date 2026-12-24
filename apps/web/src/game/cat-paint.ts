@@ -2,16 +2,19 @@ import * as THREE from 'three';
 
 import { CLOTH_PATTERNS, type Look } from '@campfire/shared';
 
+import { ARM_LENGTH, BELL_MIDDLE } from './cat-shapes';
 import { CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
 import { drawn, toon } from './toon';
 
 const INK = '#33242e';
 const WHITE = '#fffaf2';
 
-export type Face = 'open' | 'closed' | 'happy' | 'joy';
+export type EyesShape = 'open' | 'closed' | 'happy' | 'wink' | 'squeezed' | 'stars' | 'cozy' | 'wide';
+export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'oh' | 'talk';
 
-/** The part of the head the face is drawn on, in degrees. */
-const FACE_AREA = { width: 140, height: 100 };
+/** The parts of the head the eyes and the mouth are drawn on, in degrees around their middle. */
+const EYES_AREA = { width: 104, height: 36, y: -8 };
+const MOUTH_AREA = { width: 44, height: 34, y: -24 };
 const FACE_PIXELS = 9;
 const COAT_PIXELS = 4;
 
@@ -48,70 +51,161 @@ function lineOn(fur: string) {
   return r * 0.2126 + g * 0.7152 + b * 0.0722 < 0.13 ? mix(fur, WHITE, 0.5) : INK;
 }
 
-/** Draws eyes, nose and mouth. */
-function drawFace(face: Face, look: Look) {
-  const { eyes, nose } = look;
-  const { coat, light } = coatColors(look);
-  const mask = look.pattern === 'points' ? COAT_PAINTS[look.mark].color : null;
-  const { width, height } = FACE_AREA;
-  return drawn(width * FACE_PIXELS, height * FACE_PIXELS, (context) => {
-    useDegrees(context, FACE_PIXELS, width / 2, height / 2);
-    context.strokeStyle = lineOn(mask ?? coat);
+function drawOn(area: typeof EYES_AREA, draw: (context: CanvasRenderingContext2D) => void) {
+  return drawn(area.width * FACE_PIXELS, area.height * FACE_PIXELS, (context) => {
+    useDegrees(context, FACE_PIXELS, area.width / 2, area.height / 2 + area.y);
+    draw(context);
+  });
+}
 
-    const [eyeX, eyeY] = [31, -5];
-    for (const side of [-1, 1]) {
-      const x = side * eyeX;
-      context.lineWidth = 2.6;
+const EYE = { x: 30, y: -8, width: 8.2, height: 10.4 };
+
+function drawEyes(shape: EyesShape, color: string, line: string) {
+  return drawOn(EYES_AREA, (context) => {
+    context.strokeStyle = line;
+    context.lineWidth = 2.7;
+
+    const openEye = (x: number, size: number) => {
+      const [width, height] = [EYE.width * size, EYE.height * size];
+      oval(context, x, EYE.y, width, height, INK);
+      // The color glows up from below, as it does where light falls through an eye
+      const glow = context.createLinearGradient(0, EYE.y - height, 0, EYE.y + height * 0.35);
+      glow.addColorStop(0, mix(color, WHITE, 0.25));
+      glow.addColorStop(0.45, color);
+      glow.addColorStop(1, INK);
+      oval(context, x, EYE.y - 0.8, width - 1.5, height - 2, glow);
+      // A big shine, a small one across from it and a tiny one, the same way round in both eyes
+      oval(context, x - width * 0.28, EYE.y + height * 0.42, width * 0.42, height * 0.36, WHITE, 0.3);
+      oval(context, x + width * 0.38, EYE.y - height * 0.42, width * 0.2, height * 0.17, WHITE);
+      oval(context, x + width * 0.42, EYE.y + height * 0.2, width * 0.1, height * 0.08, WHITE);
+    };
+    const arc = (x: number, y: number, height: number, up: boolean) => {
       context.beginPath();
-      if (face === 'open') {
-        oval(context, x, eyeY, 7.4, 9.6, INK);
-        // The color glows up from below, as it does where light falls through an eye
-        const glow = context.createLinearGradient(0, eyeY - 9, 0, eyeY + 4);
-        glow.addColorStop(0, EYE_PAINTS[eyes].color);
-        glow.addColorStop(1, INK);
-        oval(context, x, eyeY - 0.8, 5.9, 7.6, glow);
-        oval(context, x - 2.2, eyeY + 4.2, 2.9, 3.3, WHITE);
-        oval(context, x + 2.6, eyeY - 4.4, 1.4, 1.6, WHITE);
-      } else if (face === 'closed') {
-        context.ellipse(x, eyeY, 7.4, 3.4, 0, Math.PI, Math.PI * 2);
-        context.stroke();
-      } else {
-        context.ellipse(x, eyeY - 3, 7.4, 7.4, 0, 0, Math.PI);
-        context.stroke();
+      if (up) context.ellipse(x, y, 7.6, height, 0, 0, Math.PI);
+      else context.ellipse(x, y, 7.6, height, 0, Math.PI, Math.PI * 2);
+      context.stroke();
+    };
+    const star = (x: number) => {
+      oval(context, x, EYE.y, 9.6, 11, INK);
+      context.fillStyle = '#ffd95e';
+      context.beginPath();
+      for (let corner = 0; corner < 10; corner++) {
+        const angle = (corner / 10) * Math.PI * 2;
+        const reach = corner % 2 ? 3.9 : 8;
+        context.lineTo(x + Math.sin(angle) * reach, EYE.y + Math.cos(angle) * reach);
+      }
+      context.closePath();
+      context.fill();
+      oval(context, x - 2.6, EYE.y + 3.2, 1.5, 1.6, WHITE);
+    };
+
+    for (const side of [-1, 1]) {
+      const x = side * EYE.x;
+      switch (shape) {
+        case 'open':
+          openEye(x, 1);
+          break;
+        case 'wide':
+          openEye(x, 1.13);
+          break;
+        case 'closed':
+          arc(x, EYE.y, 3.2, false);
+          break;
+        case 'cozy':
+          arc(x, EYE.y + 1, 5, false);
+          break;
+        case 'happy':
+          arc(x, EYE.y - 3.5, 8, true);
+          break;
+        case 'wink':
+          if (side === 1) openEye(x, 1);
+          else arc(x, EYE.y - 3.5, 7.5, true);
+          break;
+        case 'stars':
+          star(x);
+          break;
+        case 'squeezed':
+          context.beginPath();
+          context.moveTo(x + side * 6, EYE.y + 6);
+          context.lineTo(x - side * 5.5, EYE.y);
+          context.lineTo(x + side * 6, EYE.y - 6);
+          context.stroke();
       }
     }
+  });
+}
 
-    context.fillStyle = NOSE_PAINTS[nose].color;
-    context.beginPath();
-    context.moveTo(-3.8, -13.2);
-    context.quadraticCurveTo(0, -11.6, 3.8, -13.2);
-    context.quadraticCurveTo(2.2, -17, 0, -17);
-    context.quadraticCurveTo(-2.2, -17, -3.8, -13.2);
-    context.fill();
-
-    context.strokeStyle = lineOn(mask ?? light);
+function drawMouth(shape: MouthShape, nose: string, line: string) {
+  return drawOn(MOUTH_AREA, (context) => {
+    context.strokeStyle = line;
     context.lineWidth = 2;
-    if (face === 'joy') {
+
+    /** An open mouth hanging from the lip, as deep as given, with a tongue in it. */
+    const opened = (width: number, depth: number) => {
+      const top = -18.8;
       context.beginPath();
-      context.moveTo(-10.5, -20.5);
-      context.quadraticCurveTo(0, -17.5, 10.5, -20.5);
-      context.bezierCurveTo(10, -37, -10, -37, -10.5, -20.5);
-      context.fillStyle = '#5b2430';
+      context.moveTo(-width, top);
+      context.quadraticCurveTo(-width / 2, top - 2.6, 0, top + 0.4);
+      context.quadraticCurveTo(width / 2, top - 2.6, width, top);
+      context.bezierCurveTo(width, top - depth * 1.3, -width, top - depth * 1.3, -width, top);
+      context.fillStyle = '#6b2a38';
       context.fill();
       context.save();
       context.clip();
-      oval(context, 0, -33, 8, 5.5, '#ec7f86');
+      oval(context, 0, top - depth * 1.02, width * 0.72, depth * 0.42, '#f2858f');
       context.restore();
       context.stroke();
-    } else {
+    };
+    const lips = () => {
       context.beginPath();
-      context.moveTo(-9.5, -20);
-      context.quadraticCurveTo(-5.2, -25.5, 0, -20.5);
-      context.quadraticCurveTo(5.2, -25.5, 9.5, -20);
-      context.moveTo(0, -17);
-      context.lineTo(0, -20.5);
+      context.moveTo(-8.4, -17.6);
+      context.quadraticCurveTo(-4.8, -23, 0, -18.4);
+      context.quadraticCurveTo(4.8, -23, 8.4, -17.6);
       context.stroke();
+    };
+
+    switch (shape) {
+      case 'smile':
+        lips();
+        break;
+      case 'grin':
+        opened(6.6, 8);
+        break;
+      case 'laugh':
+        opened(9.6, 14.5);
+        break;
+      case 'talk':
+        opened(4.8, 5.4);
+        break;
+      case 'oh':
+        oval(context, 0, -22.6, 3, 3.6, '#6b2a38');
+        context.stroke();
+        break;
+      case 'blep': {
+        context.fillStyle = '#f2858f';
+        context.beginPath();
+        context.moveTo(-0.4, -19);
+        context.lineTo(5.6, -20.4);
+        context.bezierCurveTo(6, -28.5, 0, -28.5, -0.4, -19);
+        context.fill();
+        context.lineWidth = 1.5;
+        context.stroke();
+        context.lineWidth = 2;
+        lips();
+      }
     }
+
+    context.beginPath();
+    context.moveTo(0, -15);
+    context.lineTo(0, -18.4);
+    context.stroke();
+    context.fillStyle = nose;
+    context.beginPath();
+    context.moveTo(-3.7, -11.8);
+    context.quadraticCurveTo(0, -10.2, 3.7, -11.8);
+    context.quadraticCurveTo(2.4, -15.6, 0, -15.8);
+    context.quadraticCurveTo(-2.4, -15.6, -3.7, -11.8);
+    context.fill();
   });
 }
 
@@ -233,8 +327,8 @@ function drawCoat(look: Look, colors: CoatColors) {
     }
 
     for (const side of [-1, 1]) {
-      const [x, y] = [side * 50, -21];
-      if (look.cheeks !== 'none') oval(context, x, y, 9.5, 6, 'rgb(238 105 105 / 0.42)');
+      const [x, y] = [side * 49, -23];
+      if (look.cheeks !== 'none') oval(context, x, y, 9, 5.4, 'rgb(240 105 110 / 0.45)');
       if (look.cheeks === 'freckles') {
         for (const [dx, dy] of [
           [-5, 1.5],
@@ -262,11 +356,13 @@ function drawCoat(look: Look, colors: CoatColors) {
 export class CatPaint {
   readonly head = toon({});
   readonly body = toon({});
+  readonly arm = toon({});
   readonly cloth = toon({});
-  readonly bell = toon({ color: '#f4c542' });
+  readonly bell = toon({ color: '#f7bd35' });
   private uniforms = {
     coatMap: { value: null as THREE.Texture | null },
-    faceMap: { value: null as THREE.Texture | null },
+    eyesMap: { value: null as THREE.Texture | null },
+    mouthMap: { value: null as THREE.Texture | null },
     coat: { value: new THREE.Color() },
     light: { value: new THREE.Color() },
     paws: { value: new THREE.Color() },
@@ -276,8 +372,9 @@ export class CatPaint {
     rightEar: { value: new THREE.Color() },
     clothMark: { value: new THREE.Color() },
     clothPattern: { value: 0 },
+    spotted: { value: false },
   };
-  private faces = new Map<Face, THREE.Texture>();
+  private features = new Map<EyesShape | MouthShape, THREE.Texture>();
   private look: Look | null = null;
 
   constructor() {
@@ -285,8 +382,12 @@ export class CatPaint {
     this.head.customProgramCacheKey = () => 'cat-head';
     this.body.onBeforeCompile = (shader) => this.paintBody(shader);
     this.body.customProgramCacheKey = () => 'cat-body';
+    this.arm.onBeforeCompile = (shader) => this.paintArm(shader);
+    this.arm.customProgramCacheKey = () => 'cat-arm';
     this.cloth.onBeforeCompile = (shader) => this.paintCloth(shader);
     this.cloth.customProgramCacheKey = () => 'cat-cloth';
+    this.bell.onBeforeCompile = (shader) => this.paintBell(shader);
+    this.bell.customProgramCacheKey = () => 'cat-bell';
   }
 
   setLook(look: Look) {
@@ -297,6 +398,7 @@ export class CatPaint {
     uniforms.paws.value.set(colors.paws);
     uniforms.bands.value.set(colors.bands);
     uniforms.spots.value.set(colors.spots);
+    uniforms.spotted.value = look.pattern === 'patches';
     uniforms.leftEar.value.set(look.pattern === 'patches' ? colors.spots : colors.ears);
     uniforms.rightEar.value.set(colors.ears);
     uniforms.coatMap.value?.dispose();
@@ -306,26 +408,39 @@ export class CatPaint {
     // Light on every color but the lightest
     uniforms.clothMark.value.set(look.neckColor === 'chalk' ? CLOTH_PAINTS.coal.color : mix(cloth, WHITE, 0.85));
     uniforms.clothPattern.value = CLOTH_PATTERNS.indexOf(look.neckPattern);
-    this.clearFaces();
+    this.clearFeatures();
     this.look = look;
   }
 
-  setFace(face: Face) {
-    if (!this.look) return;
-    let texture = this.faces.get(face);
-    if (!texture) this.faces.set(face, (texture = drawFace(face, this.look)));
-    this.uniforms.faceMap.value = texture;
+  setFace(eyes: EyesShape, mouth: MouthShape) {
+    const { look, uniforms } = this;
+    if (!look) return;
+    const { coat, light } = coatColors(look);
+    const mask = look.pattern === 'points' ? COAT_PAINTS[look.mark].color : null;
+    uniforms.eyesMap.value = this.feature(eyes, () =>
+      drawEyes(eyes, EYE_PAINTS[look.eyes].color, lineOn(mask ?? coat)),
+    );
+    uniforms.mouthMap.value = this.feature(mouth, () =>
+      drawMouth(mouth, NOSE_PAINTS[look.nose].color, lineOn(mask ?? light)),
+    );
   }
 
   dispose() {
     this.uniforms.coatMap.value?.dispose();
-    this.clearFaces();
-    for (const material of [this.head, this.body, this.cloth, this.bell]) material.dispose();
+    this.clearFeatures();
+    for (const material of [this.head, this.body, this.arm, this.cloth, this.bell]) material.dispose();
   }
 
-  private clearFaces() {
-    for (const texture of this.faces.values()) texture.dispose();
-    this.faces.clear();
+  /** Draws every expression once, when it's first needed. */
+  private feature(shape: EyesShape | MouthShape, draw: () => THREE.Texture) {
+    let texture = this.features.get(shape);
+    if (!texture) this.features.set(shape, (texture = draw()));
+    return texture;
+  }
+
+  private clearFeatures() {
+    for (const texture of this.features.values()) texture.dispose();
+    this.features.clear();
   }
 
   /** Wraps the fur around the head by direction from its middle, and lays the face over its front. */
@@ -340,11 +455,19 @@ export class CatPaint {
         `#include <common>
         ${EDGE}
         uniform sampler2D coatMap;
-        uniform sampler2D faceMap;
+        uniform sampler2D eyesMap;
+        uniform sampler2D mouthMap;
         uniform vec3 leftEar;
         uniform vec3 rightEar;
         varying vec2 ear;
-        varying vec3 spot;`,
+        varying vec3 spot;
+
+        // Lays a picture over the fur. Its middle is at 0, 0 and its edges are half a unit away.
+        vec3 lay(vec3 fur, sampler2D picture, vec2 at) {
+          vec4 color = texture2D(picture, at + 0.5);
+          vec2 within = step(abs(at), vec2(0.49));
+          return mix(fur, color.rgb, color.a * within.x * within.y);
+        }`,
       )
       .replace(
         '#include <color_fragment>',
@@ -359,10 +482,8 @@ export class CatPaint {
         vec3 fur = textureGrad(coatMap, around, dx, dy).rgb;
         fur = mix(fur, spot.x > 0.0 ? leftEar : rightEar, below(0.0, ear.y));
 
-        vec2 front = angles / vec2(${FACE_AREA.width.toFixed(1)}, ${FACE_AREA.height.toFixed(1)}) + 0.5;
-        vec4 face = texture2D(faceMap, front);
-        vec2 within = step(abs(front - 0.5), vec2(0.49));
-        fur = mix(fur, face.rgb, face.a * within.x * within.y);
+        fur = lay(fur, eyesMap, (angles - vec2(0.0, ${EYES_AREA.y.toFixed(1)})) / vec2(${EYES_AREA.width.toFixed(1)}, ${EYES_AREA.height.toFixed(1)}));
+        fur = lay(fur, mouthMap, (angles - vec2(0.0, ${MOUTH_AREA.y.toFixed(1)})) / vec2(${MOUTH_AREA.width.toFixed(1)}, ${MOUTH_AREA.height.toFixed(1)}));
 
         diffuseColor.rgb = mix(fur, vec3(0.86, 0.38, 0.38), below(0.0, ear.x));`,
       )
@@ -395,11 +516,15 @@ export class CatPaint {
       .replace('#include <opaque_fragment>', RIM);
   }
 
-  private paintBody(shader: THREE.WebGLProgramParametersWithUniforms) {
+  /**
+   * Colors a part of the body by where a spot was when it was sculpted, so the pattern bends along with it.
+   * `zones` is the shader code that works out how far `p` is from the light, paws, bands and spots.
+   */
+  private paintFur(shader: THREE.WebGLProgramParametersWithUniforms, zones: string) {
     Object.assign(shader.uniforms, this.uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 zones;\nvarying vec4 zone;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nzone = zones;');
+      .replace('#include <common>', '#include <common>\nattribute float side;\nvarying vec4 spot;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = vec4(position, side);');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -410,18 +535,87 @@ export class CatPaint {
         uniform vec3 paws;
         uniform vec3 bands;
         uniform vec3 spots;
-        varying vec4 zone;`,
+        uniform bool spotted;
+        varying vec4 spot;
+
+        float ball(vec3 p, vec3 middle, vec3 size) {
+          vec3 q = (p - middle) / size;
+          return length(q) * (length(q) - 1.0) / max(length(q / size), 1e-4);
+        }
+        float melt(float a, float b, float k) {
+          float near = max(k - abs(a - b), 0.0) / k;
+          return min(a, b) - near * near * k * 0.25;
+        }`,
       )
       .replace(
         '#include <color_fragment>',
-        `vec3 fur = mix(coat, spots, below(0.0, zone.w));
-        fur = mix(fur, bands, below(0.0, zone.z));
-        fur = mix(fur, light, below(0.0, zone.x));
-        diffuseColor.rgb = mix(fur, paws, below(0.0, zone.y));`,
+        `vec3 p = spot.xyz;
+        float toLight = 1.0;
+        float toPaws = 1.0;
+        float toBands = 1.0;
+        float toSpots = 1.0;
+        ${zones}
+        vec3 fur = mix(coat, bands, below(0.0, toBands));
+        fur = mix(fur, paws, below(0.0, toPaws));
+        if (spotted) fur = mix(fur, spots, below(0.0, toSpots));
+        diffuseColor.rgb = mix(fur, light, below(0.0, toLight));`,
       )
       .replace('#include <opaque_fragment>', RIM);
   }
+
+  private paintBody(shader: THREE.WebGLProgramParametersWithUniforms) {
+    this.paintFur(
+      shader,
+      `// The belly, up to the chin
+      toLight = melt(
+        ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)),
+        ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
+      // Feet and the tip of the tail
+      toPaws = p.z < -0.3 ? 0.4 - p.y : p.y - 0.1;
+      // Three strokes across the back that end in a point, and rings around the tail
+      float curve = p.y - abs(p.x) * 0.3;
+      float back = min(min(abs(curve - 0.2), abs(curve - 0.28)), abs(curve - 0.36));
+      back -= 0.019 * smoothstep(0.0, -0.1, p.z) - 0.003;
+      toBands = p.z < -0.2 ? abs(mod(p.y - p.z * 0.8, 0.1) - 0.05) - 0.016 : back;
+      toSpots = min(
+        min(ball(p, vec3(0.14, 0.33, -0.1), vec3(0.12, 0.12, 0.13)), ball(p, vec3(-0.13, 0.15, 0.03), vec3(0.11, 0.12, 0.15))),
+        ball(p, vec3(0.0, 0.3, -0.42), vec3(0.12, 0.1, 0.12)));`,
+    );
+  }
+
+  private paintArm(shader: THREE.WebGLProgramParametersWithUniforms) {
+    this.paintFur(
+      shader,
+      `float outward = p.x * spot.w;
+      toPaws = p.y + ${(ARM_LENGTH * 0.72).toFixed(4)};
+      toBands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+      // One arm only
+      toSpots = spot.w > 0.0 ? ball(p, vec3(0.03, -0.17, 0.0), vec3(0.1, 0.075, 0.1)) : 1.0;`,
+    );
+  }
+
+  /** A seam, a slit that ends in a round hole, and a shine. */
+  private paintBell(shader: THREE.WebGLProgramParametersWithUniforms) {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 spot;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${EDGE}\nvarying vec3 spot;`)
+      .replace(
+        '#include <color_fragment>',
+        `vec3 p = spot - ${glsl(BELL_MIDDLE)};
+        float hole = min(length(p.xy - vec2(0.0, -0.02)) - 0.009, max(abs(p.x) - 0.0035, p.y + 0.02));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.06, 0.03), p.z > 0.0 ? below(0.0, hole) : 0.0);
+        // The seam between its two halves
+        float seam = abs(p.y - 0.004) - 0.0028;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.3, 0.05), below(0.0, seam));
+        float shine = length((p.xy - vec2(-0.019, 0.026)) * vec2(1.0, 1.5)) - 0.0085;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.75), p.z > 0.0 ? below(0.0, shine) : 0.0);`,
+      );
+  }
 }
+
+const glsl = (vector: readonly number[]) => `vec3(${vector.map((value) => value.toFixed(5)).join(', ')})`;
 
 /** 1 where a value is below an edge, softened by a pixel. */
 const EDGE = `float below(float edge, float value) {

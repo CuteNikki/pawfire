@@ -2,43 +2,50 @@ import * as THREE from 'three';
 
 import type { Neckwear } from '@campfire/shared';
 
-import { ball, carve, join, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
+import {
+  ball,
+  join,
+  markFolds,
+  measure,
+  mirrored,
+  ring,
+  sculpt,
+  stick,
+  wedge,
+  type Field,
+  type Vector,
+} from './sculpt';
 
 /**
  * The cat's shape, in metres, standing on y = 0 and looking along +z. The body is one skin over these
- * joints. The head, which never bends, is a shape of its own around its middle.
+ * joints. The head and the arms never bend, and are shapes of their own.
  */
 
 /** Where each joint sits while the cat is sculpted. */
 export const JOINTS = {
   hips: [0, 0.2, 0],
   head: [0, 0.795, 0.01],
-  leftArm: [0.125, 0.425, 0],
-  rightArm: [-0.125, 0.425, 0],
+  leftArm: [0.112, 0.425, 0],
+  rightArm: [-0.112, 0.425, 0],
   leftLeg: [0.1, 0.18, 0],
   rightLeg: [-0.1, 0.18, 0],
 } as const satisfies Record<string, Vector>;
 
 /** The tail's joints, from its root to its tip. */
 export const TAIL: readonly Vector[] = [
-  [0, 0.17, -0.12],
-  [0, 0.17, -0.25],
-  [0, 0.24, -0.36],
-  [0, 0.36, -0.41],
-  [0, 0.48, -0.4],
+  [0, 0.2, -0.1],
+  [0, 0.175, -0.24],
+  [0, 0.225, -0.36],
+  [0, 0.345, -0.42],
+  [0, 0.475, -0.425],
 ];
 const TAIL_WIDTHS = [0.045, 0.055, 0.068, 0.08, 0.062];
 
-const HAND: Vector = [0.3, 0.262, 0.015];
-/** How far the arms are held out while the cat is sculpted, as an angle from straight down. */
-export const ARM_REST = Math.atan2(HAND[0] - JOINTS.leftArm[0], JOINTS.leftArm[1] - HAND[1]);
-
 const torso = join(0.12, ball([0, 0.26, 0], [0.198, 0.165, 0.17]), ball([0, 0.42, 0], [0.142, 0.15, 0.128]));
-const arm = stick(JOINTS.leftArm, HAND, 0.054, 0.076);
 const leg = join(
   0.05,
-  stick(JOINTS.leftLeg, [0.103, 0.09, 0.005], 0.088, 0.084),
-  ball([0.105, 0.068, 0.03], [0.09, 0.058, 0.112]),
+  stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084),
+  ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]),
 );
 const tail = TAIL.slice(1).map((joint, i) =>
   stick(TAIL[i] ?? joint, joint, TAIL_WIDTHS[i] ?? 0, TAIL_WIDTHS[i + 1] ?? 0),
@@ -47,16 +54,14 @@ const tail = TAIL.slice(1).map((joint, i) =>
 /** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
   [0, torso],
-  [2, arm],
-  [3, (x, y, z) => arm(-x, y, z)],
   [4, leg],
   [5, (x, y, z) => leg(-x, y, z)],
   ...tail.map((field, i): [number, Field] => [6 + i, field]),
 ];
 
 function makeBody() {
-  const field = join(0.05, torso, mirrored(arm), mirrored(leg), join(0.02, ...tail));
-  const geometry = sculpt(field, [-0.42, -0.03, -0.53], [0.42, 0.62, 0.22], 0.0165);
+  const field = join(0.05, torso, mirrored(leg), join(0.05, ...tail));
+  const geometry = sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.62, 0.22], 0.0165);
 
   // Every spot follows the joints it's closest to, so the skin bends softly between them
   const position = geometry.getAttribute('position');
@@ -76,31 +81,19 @@ function makeBody() {
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
 
-  const paw: Field = (x, y, z) =>
-    Math.min(y - 0.085, Math.hypot(Math.abs(x) - HAND[0], y - HAND[1], z - HAND[2]) - 0.1);
-  const tailTip: Field = (_x, y, z) => (z < -0.3 ? 0.4 - y : 0.2);
-  measure(
-    geometry,
-    'zones',
-    // The belly, up to the chin
-    join(0.08, ball([0, 0.25, 0.17], [0.125, 0.15, 0.1]), ball([0, 0.42, 0.14], [0.085, 0.13, 0.08])),
-    (x, y, z) => Math.min(paw(x, y, z), tailTip(x, y, z)),
-    // Bands over the back, arms and tail
-    (x, y, z) => {
-      if (z < -0.2) return Math.abs(((y - z * 0.9 + 0.04) % 0.13) - 0.065) - 0.02;
-      if (Math.abs(x) > 0.19 && y > 0.2) return Math.abs(((Math.abs(x) - y * 0.75 + 0.5) % 0.085) - 0.0425) - 0.013;
-      return Math.max(z + 0.02, Math.abs(((y + Math.abs(x) * 0.35) % 0.11) - 0.055) - 0.017);
-    },
-    // Three big spots
-    (x, y, z) =>
-      Math.min(
-        ball([0.17, 0.3, -0.06], [0.13, 0.12, 0.15])(x, y, z),
-        ball([-0.12, 0.14, 0.02], [0.11, 0.13, 0.15])(x, y, z),
-        ball([-0.31, 0.25, 0], [0.1, 0.1, 0.12])(x, y, z),
-        ball([0, 0.33, -0.4], [0.12, 0.1, 0.12])(x, y, z),
-      ),
-  );
-  return geometry;
+  return markFolds(geometry, field);
+}
+
+/** From the shoulder to the middle of the paw. */
+export const ARM_LENGTH = 0.2;
+
+/** An arm hanging straight down from its shoulder, which sits inside the body. */
+function makeArm(side: number) {
+  const field = stick([0, 0, 0], [0, -ARM_LENGTH, 0.006], 0.06, 0.076);
+  const geometry = sculpt(field, [-0.11, -0.31, -0.11], [0.11, 0.09, 0.11], 0.0125);
+  measure(geometry, 'side', () => side);
+  // The line starts where the arm leaves the body
+  return measure(geometry, 'fold', (_x, y) => 1 - THREE.MathUtils.smoothstep(-y, 0.0, 0.1));
 }
 
 function makeHead() {
@@ -109,37 +102,45 @@ function makeHead() {
     ball([0, 0.02, 0], [0.335, 0.262, 0.285]),
     mirrored(ball([0.15, -0.075, 0.02], [0.235, 0.185, 0.252])),
   );
-  const ear = stick([0.185, 0.13, 0.085], [0.284, 0.366, 0.035], 0.15, 0.036, 0.6);
-  // Pressed in only a little, or the outline would show inside it
-  const hollow = stick([0.205, 0.225, 0.2], [0.275, 0.33, 0.115], 0.06, 0.02, 0.62);
+  const ear = wedge(EAR, 0.024, 0.15, 0);
   const muzzle = mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06]));
-  const solid = join(0.05, join(0.15, skull, mirrored(ear)), muzzle);
-  const geometry = sculpt(carve(0.04, solid, mirrored(hollow)), [-0.46, -0.32, -0.36], [0.46, 0.48, 0.36], 0.0145);
+  const field = join(0.05, join(0.09, skull, mirrored(ear)), muzzle);
+  const geometry = sculpt(field, [-0.46, -0.32, -0.36], [0.46, 0.5, 0.36], 0.0145);
 
-  const pink = mirrored(stick([0.212, 0.232, 0], [0.281, 0.352, 0], 0.056, 0.008));
-  return measure(
+  // The same triangle, smaller, on the front
+  const middle = [0, 1].map((axis) => EAR.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
+  const inner = EAR.map(([x, y]) => [x + ((middle[0] ?? 0) - x) * 0.44, y + ((middle[1] ?? 0) + 0.015 - y) * 0.44, 0]);
+  const pink = mirrored(wedge(inner as unknown as typeof EAR, 0.022, 1, 1));
+  measure(
     geometry,
     'zones',
     (x, y, z) => (z > 0.03 ? pink(x, y, 0) : 0.1),
     // The ears, from a straight line across their base up
     (x, y) => 0.325 - Math.abs(x) * 0.5 - y,
   );
+  return markFolds(geometry, field);
 }
+
+/** The left ear's corners: the base on the crown, the base on the side, and the tip. */
+const EAR = [
+  [0.08, 0.2, 0.02],
+  [0.3, 0.09, 0.02],
+  [0.286, 0.402, 0.012],
+] as const satisfies [Vector, Vector, Vector];
 
 /** Where neckwear goes, just under the chin. */
 const NECK: Vector = [0, 0.487, 0.004];
 
-function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
+function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
   const [, y] = NECK;
-  const low: Vector = [-0.26, 0.24, -0.24];
-  const high: Vector = [0.26, 0.6, 0.3];
   switch (kind) {
     case 'collar':
-      return sculpt(ring(NECK, [0.146, 0.134], 0.026, 1.15), low, high, 0.008);
+      // A strap: thin, but tall
+      return ring([0, y - 0.004, 0.006], [0.158, 0.146], 0.015, 2.1);
     case 'bandana': {
       const cloth = stick([0, y - 0.015, 0.138], [0, y - 0.155, 0.206], 0.098, 0.012, 0.3);
       const knot = mirrored(stick([0.01, y, -0.15], [0.06, y - 0.055, -0.185], 0.022, 0.026, 0.6));
-      return sculpt(join(0.035, ring(NECK, [0.15, 0.138], 0.032), cloth, knot), low, high, 0.008);
+      return join(0.035, ring(NECK, [0.15, 0.138], 0.032), cloth, knot);
     }
     case 'scarf': {
       const wrap = join(
@@ -148,14 +149,29 @@ function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
         ring([0, y - 0.03, 0.008], [0.17, 0.158], 0.038, 0.8),
       );
       const end = stick([0.075, y - 0.035, 0.175], [0.1, y - 0.19, 0.198], 0.042, 0.05, 0.5);
-      return sculpt(join(0.012, wrap, end), low, high, 0.008);
+      return join(0.012, wrap, end);
     }
     case 'bow': {
-      const loop = mirrored(stick([0.022, y - 0.03, 0.168], [0.098, y - 0.024, 0.172], 0.02, 0.054, 0.55));
-      const middle = ball([0, y - 0.03, 0.175], [0.03, 0.034, 0.028]);
-      return sculpt(join(0.01, ring(NECK, [0.146, 0.134], 0.02), loop, middle), low, high, 0.008);
+      const loop = mirrored(stick([0.022, y - 0.03, 0.172], [0.098, y - 0.024, 0.176], 0.02, 0.054, 0.55));
+      const middle = ball([0, y - 0.03, 0.179], [0.03, 0.034, 0.028]);
+      return join(0.01, ring(NECK, [0.146, 0.134], 0.02), loop, middle);
     }
   }
+}
+
+function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
+  const field = neckwearField(kind);
+  const geometry = sculpt(field, [-0.26, 0.24, -0.24], [0.26, 0.6, 0.3], 0.008);
+  return markFolds(geometry, join(0.001, field, torso));
+}
+
+/** Where the bell hangs from the collar. It swings around this point. */
+export const BELL: Vector = [0, NECK[1] - 0.018, 0.176];
+/** The middle of the bell, from there. */
+export const BELL_MIDDLE: Vector = [0, -0.05, 0.016];
+
+function makeBell() {
+  return markFolds(new THREE.SphereGeometry(0.05, 40, 28).translate(...BELL_MIDDLE), () => 1);
 }
 
 /** Shapes every cat shares, each made when it's first needed. */
@@ -176,8 +192,16 @@ class CatShapes {
     return this.get('body', makeBody);
   }
 
+  get leftArm() {
+    return this.get('leftArm', () => makeArm(1));
+  }
+
+  get rightArm() {
+    return this.get('rightArm', () => makeArm(-1));
+  }
+
   get bell() {
-    return this.get('bell', () => new THREE.SphereGeometry(0.036, 24, 16).translate(0, NECK[1] - 0.045, 0.18));
+    return this.get('bell', makeBell);
   }
 
   neckwear(kind: Exclude<Neckwear, 'none'>) {

@@ -44,21 +44,21 @@ shareShadowTone();
 const INK = '#2b2030';
 const OUTLINE_WIDTH = 0.011;
 
-function makeOutline(parameters?: THREE.MeshBasicMaterialParameters) {
-  const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, ...parameters });
+function makeOutline() {
+  const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      `vec3 transformed = position + normal * ${OUTLINE_WIDTH};`,
+      `vec3 transformed = position + normal * ${OUTLINE_WIDTH} * (1.0 - fold);`,
     );
+    // Shapes without folds don't have this, and get 0 for it
+    shader.vertexShader = `attribute float fold;\n${shader.vertexShader}`;
   };
   return material;
 }
 
 /** The usual line. */
 export const outline = makeOutline();
-/** For soft shapes: a little further away than it is, so the line stays out of their folds. */
-export const softOutline = makeOutline({ polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
 
 /**
  * A mesh with a drawn line around it: the same shape again, a little bigger and inside out, so only its

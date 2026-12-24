@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 import { EMOTE_SECONDS, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
-import { CatPaint, type Face } from './cat-paint';
-import { ARM_REST, catShapes, JOINTS, TAIL } from './cat-shapes';
-import { outline, outlined, softOutline } from './toon';
+import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
+import { BELL, catShapes, JOINTS, TAIL } from './cat-shapes';
+import { outline, outlined } from './toon';
 
 /** Everything that moves, as one set of numbers, so any pose can blend into any other. */
 const REST = {
@@ -15,8 +15,8 @@ const REST = {
   squash: 0,
   nod: 0,
   tilt: 0,
-  leftArm: 0.5,
-  rightArm: 0.5,
+  leftArm: 0.45,
+  rightArm: 0.45,
   leftArmSwing: 0,
   rightArmSwing: 0,
   leftLeg: 0,
@@ -32,6 +32,25 @@ export interface CatState {
   grounded: boolean;
 }
 
+type Expression = [EyesShape, MouthShape];
+
+const EMOTE_FACES: Record<Emote, Expression> = {
+  wave: ['wink', 'grin'],
+  cheer: ['stars', 'laugh'],
+  laugh: ['squeezed', 'laugh'],
+  dance: ['happy', 'grin'],
+  sit: ['cozy', 'smile'],
+};
+/** What crosses a cat's face now and then while nothing happens. */
+const MOODS: Expression[] = [
+  ['happy', 'smile'],
+  ['open', 'blep'],
+  ['cozy', 'smile'],
+];
+/** How long a blink and a mood last, in seconds. */
+const BLINK = 0.12;
+const MOOD = 1.6;
+
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
 
@@ -45,11 +64,17 @@ export class Cat {
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
+  private bell = new THREE.Group();
+  /** How far the bell hangs to the side and to the front, and how fast that changes. */
+  private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
 
   private joints: Joints = { ...REST };
   private time = Math.random() * 10;
   private stride = 0;
   private nextBlink = 2;
+  private nextMood = 5;
+  private mood: Expression = ['happy', 'smile'];
+  private talking = 0;
   private emote: Emote | null = null;
   private emoteTime = 0;
   /** Seconds since the look last changed, for a little bounce. */
@@ -73,21 +98,25 @@ export class Cat {
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail]);
 
-    for (const material of [this.paint.body, softOutline]) {
+    for (const material of [this.paint.body, outline]) {
       const skin = new THREE.SkinnedMesh(catShapes.body, material);
       skin.bind(this.skeleton, new THREE.Matrix4());
-      skin.castShadow = skin.receiveShadow = material !== softOutline;
+      skin.castShadow = skin.receiveShadow = material !== outline;
       // Its bounds would be worked out anew for every pose, for a shape this small
       skin.frustumCulled = false;
       this.root.add(skin);
     }
-    bones.head.add(outlined(catShapes.head, this.paint.head, softOutline));
+    bones.head.add(outlined(catShapes.head, this.paint.head, outline));
+    bones.leftArm.add(outlined(catShapes.leftArm, this.paint.arm, outline));
+    bones.rightArm.add(outlined(catShapes.rightArm, this.paint.arm, outline));
     this.neckwear.position.set(0, -JOINTS.hips[1], 0);
     bones.hips.add(this.neckwear);
+    this.bell.position.set(...BELL);
+    this.bell.add(outlined(catShapes.bell, this.paint.bell, outline));
 
     this.setLook(look);
     this.bounce = 10;
-    this.updateFace(0);
+    this.updateFace({ grounded: true, speed: 0 }, 0);
     this.apply();
   }
 
@@ -96,10 +125,11 @@ export class Cat {
     this.neckwear.clear();
     if (look.neck !== 'none') {
       this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, outline));
-      if (look.neck === 'collar') this.neckwear.add(outlined(catShapes.bell, this.paint.bell, outline));
+      if (look.neck === 'collar') this.neckwear.add(this.bell);
     }
-    this.updateFace(0);
+    this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
+    this.swing.speedZ += 4;
   }
 
   get currentEmote() {
@@ -129,7 +159,8 @@ export class Cat {
       this.joints[key] += (target[key] - this.joints[key]) * blend;
     }
     this.apply();
-    this.updateFace(seconds);
+    this.swingBell(state, seconds);
+    this.updateFace(state, seconds);
   }
 
   private pose({ speed, grounded }: CatState, seconds: number): Joints {
@@ -139,7 +170,7 @@ export class Cat {
     pose.tailWag = sin(this.time * 1.7) * 0.16;
 
     if (!grounded) {
-      Object.assign(pose, { leftArm: 1.5, rightArm: 1.5, leftLeg: -0.5, rightLeg: 0.5, squash: 0.06, tailLift: 0.18 });
+      Object.assign(pose, { leftArm: 1.7, rightArm: 1.7, leftLeg: -0.5, rightLeg: 0.5, squash: 0.06, tailLift: 0.18 });
     } else if (speed > 0.1) {
       const effort = Math.min(1, speed / RUN_SPEED);
       this.stride += seconds * (5 + speed * 1.7);
@@ -184,8 +215,8 @@ export class Cat {
         pose.twist = side * 0.35;
         pose.tilt = side * -0.2;
         pose.hop = abs(sin(beat * 1.05)) * 0.07;
-        pose.leftArm = 1.5 + side * 0.9;
-        pose.rightArm = 1.5 - side * 0.9;
+        pose.leftArm = 1.35 + side * 0.7;
+        pose.rightArm = 1.35 - side * 0.7;
         pose.leftLeg = side * 0.35;
         pose.rightLeg = side * -0.35;
         pose.tailWag = side * 0.45;
@@ -210,9 +241,8 @@ export class Cat {
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
     bones.head.rotation.set(joints.nod, 0, joints.tilt);
-    // Swings go around the shoulder, on top of how far the arm is held out
-    bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm - ARM_REST);
-    bones.rightArm.rotation.set(joints.rightArmSwing, 0, ARM_REST - joints.rightArm);
+    bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm);
+    bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
     bones.leftLeg.rotation.set(joints.leftLeg, joints.legSpread, 0, 'YXZ');
     bones.rightLeg.rotation.set(joints.rightLeg, -joints.legSpread, 0, 'YXZ');
     this.tail.forEach((bone, i) => {
@@ -221,13 +251,43 @@ export class Cat {
     });
   }
 
-  private updateFace(seconds: number) {
+  /** The bell trails behind the body like a little pendulum. */
+  private swingBell({ speed }: CatState, seconds: number) {
+    const { swing, joints } = this;
+    const pull = 160;
+    const drag = 5;
+    const targetZ = joints.sway * -2.5 + joints.twist * -0.8 + Math.sin(this.stride) * Math.min(1, speed) * 0.25;
+    const targetX = joints.hop * -4 + joints.lean * -0.5;
+    swing.speedZ += ((targetZ - swing.z) * pull - swing.speedZ * drag) * seconds;
+    swing.speedX += ((targetX - swing.x) * pull - swing.speedX * drag) * seconds;
+    swing.z = THREE.MathUtils.clamp(swing.z + swing.speedZ * seconds, -0.8, 0.8);
+    // Backwards there is a chest in the way
+    swing.x = THREE.MathUtils.clamp(swing.x + swing.speedX * seconds, -0.7, 0.05);
+    this.bell.rotation.set(swing.x, 0, swing.z);
+  }
+
+  /** Moves the mouth, for as long as it takes to say something. */
+  talk(seconds: number) {
+    this.talking = seconds;
+  }
+
+  private updateFace({ grounded }: CatState, seconds: number) {
+    this.talking -= seconds;
     this.nextBlink -= seconds;
-    if (this.nextBlink < -0.12) this.nextBlink = 2 + Math.random() * 4;
-    let face: Face = this.nextBlink < 0 ? 'closed' : 'open';
-    if (this.emote === 'wave' || this.emote === 'dance') face = 'happy';
-    if (this.emote === 'laugh' || this.emote === 'cheer') face = 'joy';
-    this.paint.setFace(face);
+    if (this.nextBlink < -BLINK) this.nextBlink = 1.5 + Math.random() * 4;
+    this.nextMood -= seconds;
+    if (this.nextMood < -MOOD) {
+      this.nextMood = 7 + Math.random() * 10;
+      this.mood = MOODS[Math.floor(Math.random() * MOODS.length)] ?? this.mood;
+    }
+
+    let [eyes, mouth] = this.nextMood < 0 ? this.mood : (['open', 'smile'] as Expression);
+    if (this.emote) [eyes, mouth] = EMOTE_FACES[this.emote];
+    else if (!grounded) [eyes, mouth] = ['wide', 'oh'];
+    if (this.nextBlink < 0 && (eyes === 'open' || eyes === 'wide')) eyes = 'closed';
+    // Mouths open and close about four times a second
+    if (this.talking > 0) mouth = Math.sin(this.time * 26) > 0 ? 'talk' : 'smile';
+    this.paint.setFace(eyes, mouth);
   }
 
   dispose() {

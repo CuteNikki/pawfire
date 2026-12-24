@@ -42,6 +42,7 @@ export class Avatar {
     this.words.textContent = text;
     this.bubble.hidden = false;
     this.bubbleTime = BUBBLE_SECONDS;
+    this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
   place(pose: Pose) {

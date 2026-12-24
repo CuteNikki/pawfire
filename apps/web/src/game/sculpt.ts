@@ -35,6 +35,31 @@ export function ring([cx, cy, cz]: Vector, [rx, rz]: readonly [number, number], 
   };
 }
 
+/**
+ * A triangle with round edges: two corners of its base, then its tip. Front to back it's `base` thick at the
+ * bottom and gets thinner all the way up to `tip`.
+ */
+export function wedge(corners: readonly [Vector, Vector, Vector], round: number, base: number, tip: number): Field {
+  const [a, b, c] = corners;
+  const foot = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as const;
+  const [ux, uy] = [c[0] - foot[0], c[1] - foot[1]];
+  return (x, y, z) => {
+    let nearest = Infinity;
+    let inside = true;
+    corners.forEach(([ax, ay], i) => {
+      const [bx, by] = corners[(i + 1) % 3] ?? [0, 0];
+      const [ex, ey, px, py] = [bx - ax, by - ay, x - ax, y - ay];
+      const t = Math.min(1, Math.max(0, (px * ex + py * ey) / (ex * ex + ey * ey)));
+      nearest = Math.min(nearest, Math.hypot(px - ex * t, py - ey * t));
+      if (ex * py - ey * px < 0) inside = false;
+    });
+    const up = Math.min(1, Math.max(0, ((x - foot[0]) * ux + (y - foot[1]) * uy) / (ux * ux + uy * uy)));
+    const across = inside ? -nearest : nearest;
+    const along = Math.abs(z - foot[2] - (c[2] - foot[2]) * up) - (base + (tip - base) * up) / 2;
+    return Math.hypot(Math.max(across, 0), Math.max(along, 0)) + Math.min(0, Math.max(across, along)) - round;
+  };
+}
+
 /** Joins shapes, melting them together where they are closer than `melt`. */
 export function join(melt: number, ...fields: Field[]): Field {
   return (x, y, z) => {
@@ -46,16 +71,6 @@ export function join(melt: number, ...fields: Field[]): Field {
     }
     return result;
   };
-}
-
-/** Takes one shape out of another, with a soft edge. */
-export function carve(melt: number, from: Field, out: Field): Field {
-  const joined = join(
-    melt,
-    (x, y, z) => -from(x, y, z),
-    (x, y, z) => out(x, y, z),
-  );
-  return (x, y, z) => -joined(x, y, z);
 }
 
 /** The same shape on both sides. */
@@ -176,6 +191,27 @@ const CELL_EDGES = [
     .filter((axis) => corner[axis] === 0)
     .map((axis) => [corner, corner.map((value, i) => (i === axis ? 1 : value))] as unknown as [Vector, Vector]),
 );
+
+/**
+ * Marks where a shape folds in on itself, or lies against `around`, for the drawn line to thin out there as
+ * a pen stroke would.
+ */
+export function markFolds(geometry: THREE.BufferGeometry, around: Field) {
+  const reach = 0.045;
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const folds = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    // Straight out from an open surface, the surface is as far away as we went
+    const room = around(
+      position.getX(i) + normal.getX(i) * reach,
+      position.getY(i) + normal.getY(i) * reach,
+      position.getZ(i) + normal.getZ(i) * reach,
+    );
+    folds[i] = 1 - THREE.MathUtils.smoothstep(room / reach, 0.55, 0.93);
+  }
+  return geometry.setAttribute('fold', new THREE.BufferAttribute(folds, 1));
+}
 
 /** Works out a number for every corner of a mesh, such as how far it is from a patch of another color. */
 export function measure(geometry: THREE.BufferGeometry, name: string, ...fields: Field[]) {
