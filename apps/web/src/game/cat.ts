@@ -41,6 +41,8 @@ const STAND = OUTLINE_WIDTH + 0.001 - SOLES;
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right']);
+/** How far the top of the head is above the neck. */
+const HEAD_TOP = 0.3;
 
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
@@ -125,6 +127,11 @@ export class Cat {
 
   get currentEmote() {
     return this.emote;
+  }
+
+  /** The middle of the top of its head, between the ears. */
+  headTop() {
+    return this.bones.head.localToWorld(new THREE.Vector3(0, HEAD_TOP, 0));
   }
 
   play(emote: Emote) {

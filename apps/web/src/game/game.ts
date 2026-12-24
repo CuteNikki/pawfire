@@ -17,6 +17,7 @@ import {
 import { Avatar, RemoteAvatar } from './avatar';
 import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
+import { Creatures, type Visitor } from './creatures';
 import { Island } from './island';
 import { Portraits } from './portraits';
 import { ServerClock, turn } from './remote-motion';
@@ -41,6 +42,8 @@ export class Game {
   private scene = new THREE.Scene();
   private sky = new Sky();
   private island = new Island();
+  private creatures = new Creatures(this.island.plants.flowers);
+  private visitors = new Map<string, Visitor>();
   private listeners = new AbortController();
   private keyboard = new Keyboard(this.listeners.signal);
   private orbit: OrbitCamera;
@@ -72,7 +75,7 @@ export class Game {
 
     this.renderer.shadowMap.enabled = true;
     this.scene.fog = this.sky.fog;
-    this.scene.add(this.sky.root, this.island.root);
+    this.scene.add(this.sky.root, this.island.root, this.creatures.root);
 
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, MENU_CAMERA);
@@ -183,6 +186,7 @@ export class Game {
     this.clearOthers();
     this.me.dispose();
     this.portraits.dispose();
+    this.creatures.dispose();
     this.island.dispose();
     this.sky.dispose();
     catShapes.dispose();
@@ -205,11 +209,25 @@ export class Game {
     const eyes = this.eyes();
     this.orbit.update(eyes, seconds);
     this.island.update(seconds);
+    this.creatures.update(seconds, this.whoIsThere(seconds));
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.portraits.takeNext(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  /** Everyone on the island, for the animals. */
+  private whoIsThere(seconds: number) {
+    const cats = new Map([['', this.me], ...this.others]);
+    for (const id of this.visitors.keys()) if (!cats.has(id)) this.visitors.delete(id);
+    for (const [id, { cat }] of cats) {
+      const { x, y, z } = cat.root.position;
+      const seen = this.visitors.get(id);
+      const moved = !seen || Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005;
+      this.visitors.set(id, { x, y, z, still: moved ? 0 : seen.still + seconds, head: cat.headTop() });
+    }
+    return [...this.visitors.values()];
   }
 
   private walk(seconds: number) {

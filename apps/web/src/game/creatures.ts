@@ -1,0 +1,613 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+import { between, createRandom, DOCK, floorHeight, PROPS, surfaceAt, terrainHeight, topOf } from '@campfire/shared';
+
+import { isFree, randomSpot, type Spot } from './scatter';
+import { disposeTree, painted, toon } from './toon';
+
+/** A player, as the animals see them. */
+export interface Visitor {
+  x: number;
+  y: number;
+  z: number;
+  /** How many seconds they've been standing or sitting still. */
+  still: number;
+  /** The top of their head, for a butterfly to sit on. */
+  head: THREE.Vector3;
+}
+
+/** One animal: where it is, where it's going and how it holds its wings. */
+interface Animal {
+  at: THREE.Vector3;
+  speed: THREE.Vector3;
+  target: THREE.Vector3;
+  heading: number;
+  pitch: number;
+  /** Seconds until it thinks of something else to do. */
+  left: number;
+  /** Where it is in its wing beat. */
+  beat: number;
+  /** How far up its wings are, in radians. */
+  wings: number;
+  resting: boolean;
+  home: Spot;
+  scale: number;
+}
+
+const random = createRandom(404);
+const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
+
+/**
+ * Triangles in one color. The palest ones take on the color of the animal, the others are the same on all of them.
+ * A `wing` turns around where it's attached, that many metres to the left, or to the right below 0.
+ */
+function part(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation, wing = 0) {
+  const plain = geometry.index ? geometry.toNonIndexed() : geometry;
+  plain.deleteAttribute('uv');
+  const { count } = plain.getAttribute('position');
+  plain.setAttribute('wing', new THREE.BufferAttribute(new Float32Array(count).fill(wing), 1));
+  return painted(plain, color);
+}
+
+/** A flat wing on both sides, by the corners of the left one. */
+function wings(corners: readonly (readonly [x: number, z: number])[], color: THREE.ColorRepresentation, lift = 0) {
+  const root = Math.max(0.001, Math.min(...corners.map(([x]) => x)));
+  return [1, -1].map((side) => {
+    const position: number[] = [];
+    for (let i = 1; i < corners.length - 1; i++) {
+      for (const corner of [corners[0], corners[i], corners[i + 1]]) {
+        const [x, z] = corner ?? [0, 0];
+        position.push(x * side, lift, z);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute(
+      'normal',
+      new THREE.Float32BufferAttribute(
+        position.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+        3,
+      ),
+    );
+    return part(geometry, color, side * root);
+  });
+}
+
+const ball = (x: number, y: number, z: number, [w, h, d]: readonly [number, number, number]) =>
+  new THREE.SphereGeometry(1, 10, 7).scale(w, h, d).translate(x, y, z);
+
+/** All animals of one kind, drawn together. */
+class Flock {
+  readonly mesh: THREE.InstancedMesh;
+  readonly animals: Animal[];
+  private angles: THREE.InstancedBufferAttribute;
+  private helper = new THREE.Object3D();
+
+  constructor(parts: THREE.BufferGeometry[], homes: Spot[], tints: string[]) {
+    const geometry = mergeGeometries(parts);
+    this.angles = new THREE.InstancedBufferAttribute(new Float32Array(homes.length), 1);
+    this.angles.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('angle', this.angles);
+
+    const material = toon({ vertexColors: true, side: THREE.DoubleSide });
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float wing;\nattribute float angle;')
+        .replace(
+          '#include <begin_vertex>',
+          `vec3 transformed = position;
+          if (wing != 0.0) {
+            // Folded away they take less room
+            float reach = (abs(position.x) - abs(wing)) * (angle < -1.0 ? 0.6 : 1.0);
+            transformed.x = wing + sign(wing) * cos(angle) * reach;
+            transformed.y += sin(angle) * reach;
+          }`,
+        )
+        .replace(
+          '#include <color_vertex>',
+          `#include <color_vertex>
+          vColor.rgb = mix(color.rgb, vColor.rgb, step(0.7, min(color.r, min(color.g, color.b))));`,
+        );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+      );
+    };
+    material.customProgramCacheKey = () => 'animal';
+
+    this.mesh = new THREE.InstancedMesh(geometry, material, homes.length);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // They move, past the bounds they started with
+    this.mesh.frustumCulled = false;
+    this.animals = homes.map((home, i) => {
+      this.mesh.setColorAt(i, new THREE.Color(tints[i % tints.length] ?? '#fff'));
+      const at = new THREE.Vector3(home.x, home.y, home.z);
+      return {
+        at,
+        speed: new THREE.Vector3(),
+        target: at.clone(),
+        heading: random() * Math.PI * 2,
+        pitch: 0,
+        left: random() * 3,
+        beat: random() * 10,
+        wings: 0,
+        resting: true,
+        home,
+        scale: between(random, 0.85, 1.2),
+      };
+    });
+  }
+
+  /** Lets every animal move, and puts them where they are now. */
+  update(move: (animal: Animal, index: number) => void) {
+    const { helper, mesh } = this;
+    this.animals.forEach((animal, i) => {
+      move(animal, i);
+      helper.position.copy(animal.at);
+      helper.rotation.set(animal.pitch, animal.heading, 0, 'YXZ');
+      helper.scale.setScalar(animal.scale);
+      helper.updateMatrix();
+      mesh.setMatrixAt(i, helper.matrix);
+      this.angles.setX(i, animal.wings);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    this.angles.needsUpdate = true;
+  }
+}
+
+/** Steers towards the target at `pace` metres a second, and returns how far away that still is. */
+function fly(animal: Animal, seconds: number, pace: number, agility: number) {
+  const { at, speed, target } = animal;
+  const way = target.clone().sub(at);
+  const distance = way.length();
+  way.multiplyScalar(Math.min(pace, distance * 3) / Math.max(distance, 1e-4));
+  speed.lerp(way, 1 - Math.exp(-agility * seconds));
+  at.addScaledVector(speed, seconds);
+  if (Math.hypot(speed.x, speed.z) > 0.08) animal.heading = turnTo(animal, Math.atan2(speed.x, speed.z), seconds * 9);
+  return distance;
+}
+
+function turnTo(animal: Animal, heading: number, most: number) {
+  const turn = Math.atan2(Math.sin(heading - animal.heading), Math.cos(heading - animal.heading));
+  return animal.heading + THREE.MathUtils.clamp(turn, -most, most);
+}
+
+const distanceTo = (animal: Animal, { x, z }: { x: number; z: number }) => Math.hypot(animal.at.x - x, animal.at.z - z);
+
+/** Everything on the island that has a life of its own. It only looks nice: every player sees their own. */
+export class Creatures {
+  readonly root = new THREE.Group();
+  private butterflies: Flock;
+  private bees: Flock;
+  private ladybugs: Flock;
+  private dragonflies: Flock;
+  private birds: Flock;
+  private gulls: Flock;
+  private time = 0;
+  /** The butterfly that is on, or on its way to, someone's head. */
+  private guest: { animal: number; visitor: number } | null = null;
+  private nextGuest = 6;
+
+  constructor(private flowers: readonly Spot[]) {
+    const flower = () => flowers[Math.floor(random() * flowers.length)] ?? { x: 8, y: 2, z: 8 };
+
+    const upper = [
+      [0, 0.01],
+      [0.05, 0.09],
+      [0.13, 0.12],
+      [0.155, 0.07],
+      [0.12, 0.01],
+      [0.02, -0.01],
+    ] as const;
+    const lower = [
+      [0, -0.005],
+      [0.09, 0],
+      [0.12, -0.05],
+      [0.08, -0.105],
+      [0.03, -0.07],
+    ] as const;
+    const inner = [
+      [0.02, 0.012],
+      [0.055, 0.075],
+      [0.115, 0.095],
+      [0.13, 0.065],
+      [0.1, 0.022],
+    ] as const;
+    const innerLow = [
+      [0.015, -0.012],
+      [0.08, -0.008],
+      [0.098, -0.045],
+      [0.072, -0.082],
+      [0.035, -0.055],
+    ] as const;
+    this.butterflies = new Flock(
+      [
+        ...wings(upper, '#5b4450'),
+        ...wings(lower, '#5b4450'),
+        ...wings(inner, '#ffffff', 0.003),
+        ...wings(innerLow, '#fff0e6', 0.003),
+        ...wings(inner, '#ffffff', -0.003),
+        ...wings(innerLow, '#fff0e6', -0.003),
+        part(ball(0, 0, 0, [0.011, 0.011, 0.065]), '#4a3440'),
+        part(ball(0, 0.003, 0.068, [0.015, 0.014, 0.015]), '#4a3440'),
+      ],
+      Array.from({ length: 26 }, flower),
+      ['#ffb347', '#8fc7ff', '#ff9ec4', '#fff3a8', '#c9a7ff', '#ffffff'],
+    );
+    this.bees = new Flock(
+      [
+        part(ball(0, 0, 0, [0.042, 0.04, 0.052]), '#ffc93d'),
+        part(ball(0, 0, -0.014, [0.0425, 0.0405, 0.014]), '#4b3429'),
+        part(ball(0, 0, -0.045, [0.026, 0.025, 0.014]), '#4b3429'),
+        part(ball(0, 0.004, 0.047, [0.028, 0.027, 0.024]), '#4b3429'),
+        ...wings(
+          [
+            [0.008, 0.012],
+            [0.05, 0.035],
+            [0.078, 0.01],
+            [0.05, -0.022],
+          ],
+          '#f4fbff',
+          0.034,
+        ),
+      ],
+      Array.from({ length: 18 }, flower),
+      ['#ffffff'],
+    );
+    const spots = [
+      [0.022, 0.012],
+      [-0.022, 0.012],
+      [0.018, -0.022],
+      [-0.018, -0.022],
+    ].map(([x = 0, z = 0]) => part(ball(x, 0.03, z, [0.0085, 0.006, 0.0085]), '#3a2530'));
+    const lowTops = PROPS.filter(({ kind }) => kind === 'log' || kind === 'rock');
+    this.ladybugs = new Flock(
+      [
+        part(ball(0, 0.008, 0, [0.04, 0.03, 0.046]), '#ffffff'),
+        part(ball(0, 0.012, 0.042, [0.021, 0.017, 0.016]), '#3a2530'),
+        ...spots,
+      ],
+      lowTops.slice(0, 22).map(({ x, y, z }) => ({ x, y, z })),
+      ['#e5453c', '#ef8a30', '#d63a52'],
+    );
+    const shore = () => {
+      for (let i = 0; i < 400; i++) {
+        const spot = randomSpot(random);
+        if (spot.y > -0.8 && spot.y < 0.3) return spot;
+      }
+      return { x: DOCK.maxX + 1, y: 0, z: DOCK.minZ + 4 };
+    };
+    this.dragonflies = new Flock(
+      [
+        part(new THREE.CylinderGeometry(0.009, 0.005, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, -0.1), '#ffffff'),
+        part(ball(0, 0.003, 0.02, [0.018, 0.018, 0.034]), '#e8f6ff'),
+        part(ball(0, 0.004, 0.056, [0.02, 0.016, 0.014]), '#3f4a63'),
+        ...wings(
+          [
+            [0.01, 0.03],
+            [0.15, 0.052],
+            [0.165, 0.036],
+            [0.08, 0.012],
+          ],
+          '#cfe6f5',
+          0.012,
+        ),
+        ...wings(
+          [
+            [0.01, 0.005],
+            [0.14, -0.004],
+            [0.15, -0.022],
+            [0.07, -0.026],
+          ],
+          '#cfe6f5',
+          0.012,
+        ),
+      ],
+      Array.from({ length: 12 }, shore),
+      ['#6fd3e8', '#7fa8ff', '#74dba0'],
+    );
+    const meadow = () => {
+      for (let i = 0; i < 400; i++) {
+        const spot = randomSpot(random);
+        if (spot.y > 1.1 && isFree(spot, 0.8, 9)) return spot;
+      }
+      return { x: 9, y: terrainHeight(9, 0), z: 0 };
+    };
+    this.birds = new Flock(
+      [
+        part(ball(0, 0.11, 0, [0.072, 0.07, 0.1]), '#ffffff'),
+        part(ball(0, 0.095, 0.03, [0.06, 0.058, 0.078]), '#fff0cf'),
+        part(ball(0, 0.185, 0.07, [0.055, 0.052, 0.054]), '#ffffff'),
+        part(ball(0, 0.172, 0.098, [0.038, 0.032, 0.034]), '#fff0cf'),
+        part(new THREE.ConeGeometry(0.014, 0.045, 5).rotateX(Math.PI / 2).translate(0, 0.182, 0.138), '#ffa632'),
+        ...[-1, 1].map((side) => part(ball(side * 0.036, 0.2, 0.108, [0.009, 0.01, 0.008]), '#2f2430')),
+        part(new THREE.BoxGeometry(0.05, 0.012, 0.11).rotateX(0.35).translate(0, 0.135, -0.13), '#e4e4ee'),
+        ...[-1, 1].map((side) =>
+          part(new THREE.CylinderGeometry(0.005, 0.005, 0.06, 4).translate(side * 0.025, 0.028, 0), '#f0a04a'),
+        ),
+        ...wings(
+          [
+            [0.055, 0.05],
+            [0.15, 0.055],
+            [0.24, 0],
+            [0.16, -0.06],
+            [0.055, -0.07],
+          ],
+          '#dcdcea',
+          0.14,
+        ),
+      ],
+      Array.from({ length: 14 }, meadow),
+      ['#8fbdf0', '#f3a58f', '#f6d27a', '#c7b2ea', '#b9a18c'],
+    );
+    this.gulls = new Flock(
+      [
+        part(ball(0, 0, 0, [0.13, 0.12, 0.34]), '#ffffff'),
+        part(ball(0, 0.05, 0.34, [0.09, 0.09, 0.11]), '#ffffff'),
+        part(new THREE.ConeGeometry(0.03, 0.12, 5).rotateX(Math.PI / 2).translate(0, 0.04, 0.48), '#ffb13d'),
+        part(new THREE.BoxGeometry(0.16, 0.03, 0.2).translate(0, 0.02, -0.38), '#f2f4f8'),
+        ...wings(
+          [
+            [0.08, 0.14],
+            [0.5, 0.2],
+            [0.72, 0.12],
+            [0.5, -0.02],
+            [0.08, -0.14],
+          ],
+          '#e3e8f0',
+          0.05,
+        ),
+        ...wings(
+          [
+            [0.5, 0.2],
+            [0.98, 0.02],
+            [0.72, -0.02],
+            [0.5, -0.02],
+          ],
+          '#5d6675',
+          0.052,
+        ),
+      ],
+      Array.from({ length: 7 }, () => ({ x: 0, y: between(random, 12, 19), z: 0 })),
+      ['#ffffff'],
+    );
+    for (const { mesh } of this.flocks) this.root.add(mesh);
+  }
+
+  private get flocks() {
+    return [this.butterflies, this.bees, this.ladybugs, this.dragonflies, this.birds, this.gulls];
+  }
+
+  update(seconds: number, visitors: readonly Visitor[]) {
+    if (!this.root.visible) return;
+    this.time += seconds;
+    this.inviteGuest(seconds, visitors);
+    this.butterflies.update((animal, i) => this.moveButterfly(animal, i, seconds, visitors));
+    this.bees.update((animal) => this.moveBee(animal, seconds));
+    this.ladybugs.update((animal, i) => this.crawl(animal, i));
+    this.dragonflies.update((animal) => this.moveDragonfly(animal, seconds));
+    this.birds.update((animal) => this.moveBird(animal, seconds, visitors));
+    this.gulls.update((animal, i) => this.glide(animal, i, seconds));
+  }
+
+  dispose() {
+    disposeTree(this.root);
+    for (const { mesh } of this.flocks) {
+      (mesh.material as THREE.Material).dispose();
+      mesh.dispose();
+    }
+  }
+
+  /** Every now and then a butterfly comes to sit on the head of someone who has been still for a while. */
+  private inviteGuest(seconds: number, visitors: readonly Visitor[]) {
+    if (this.guest) {
+      if ((visitors[this.guest.visitor]?.still ?? 0) > 0.3) return;
+      // Off it goes
+      const animal = this.butterflies.animals[this.guest.animal];
+      if (animal) {
+        animal.resting = false;
+        animal.target
+          .copy(animal.at)
+          .add(new THREE.Vector3(between(Math.random, -3, 3), 1.2, between(Math.random, -3, 3)));
+        animal.left = 2;
+      }
+      this.guest = null;
+      this.nextGuest = between(Math.random, 5, 15);
+      return;
+    }
+    this.nextGuest -= seconds;
+    if (this.nextGuest > 0) return;
+    this.nextGuest = 2;
+    const visitor = visitors.findIndex(({ still }) => still > 5);
+    const someone = visitors[visitor];
+    if (!someone) return;
+    let nearest = 0;
+    this.butterflies.animals.forEach((animal, i, all) => {
+      if (distanceTo(animal, someone) < distanceTo(all[nearest] ?? animal, someone)) nearest = i;
+    });
+    this.guest = { animal: nearest, visitor };
+  }
+
+  private moveButterfly(animal: Animal, index: number, seconds: number, visitors: readonly Visitor[]) {
+    const visitor = this.guest?.animal === index ? visitors[this.guest.visitor] : undefined;
+    if (visitor) {
+      animal.target.copy(visitor.head);
+      animal.resting = animal.at.distanceTo(animal.target) < 0.06;
+      if (animal.resting) animal.at.copy(animal.target);
+    } else {
+      const scared = visitors.some((person) => person.still < 0.5 && distanceTo(animal, person) < 1.3);
+      animal.left -= seconds;
+      if (scared && animal.resting) animal.left = 0;
+      if (animal.left <= 0) {
+        const rests = !animal.resting && Math.random() < 0.45;
+        const flower = pick(this.flowers);
+        const near = Math.hypot(flower.x - animal.home.x, flower.z - animal.home.z) < 9;
+        const spot = near || Math.random() < 0.1 ? flower : animal.home;
+        if (spot === flower) animal.home = flower;
+        animal.target.set(spot.x, spot.y + 0.02, spot.z);
+        if (!rests) {
+          animal.target.x += between(Math.random, -2.5, 2.5);
+          animal.target.z += between(Math.random, -2.5, 2.5);
+          animal.target.y = floorHeight(animal.target.x, animal.target.z) + between(Math.random, 0.6, 1.9);
+        }
+        animal.resting = false;
+        animal.left = rests ? between(Math.random, 5, 9) : between(Math.random, 1.5, 4);
+      }
+      if (animal.at.distanceTo(animal.target) < 0.05) animal.resting = true;
+    }
+
+    if (animal.resting) {
+      animal.speed.set(0, 0, 0);
+      // Slowly opening and closing
+      animal.beat += seconds * 2.4;
+      animal.wings = 0.75 + Math.sin(animal.beat) * 0.55;
+      return;
+    }
+    const distance = fly(animal, seconds, visitor ? 2.4 : 1.5, 2.6);
+    animal.beat += seconds * 24;
+    animal.wings = 0.3 + Math.sin(animal.beat) * 0.95;
+    // Up with every beat, and never quite straight, until it's about to land
+    const loose = Math.min(1, distance);
+    animal.at.y += Math.cos(animal.beat * 0.5) * 0.5 * loose * seconds;
+    animal.at.x += Math.sin(this.time * 3.1 + index) * 0.5 * loose * seconds;
+    animal.at.z += Math.cos(this.time * 2.7 + index * 2) * 0.5 * loose * seconds;
+  }
+
+  private moveBee(animal: Animal, seconds: number) {
+    animal.left -= seconds;
+    if (animal.left <= 0) {
+      // On to the next flower nearby
+      let next = pick(this.flowers);
+      for (let i = 0; i < 30; i++) {
+        const other = pick(this.flowers);
+        if (distanceTo(animal, other) < distanceTo(animal, next) && distanceTo(animal, other) > 0.3) next = other;
+      }
+      animal.home = next;
+      animal.left = between(Math.random, 2, 5);
+    }
+    const { x, y, z } = animal.home;
+    const hover = this.time * 2 + animal.scale * 40;
+    animal.target.set(
+      x + Math.sin(hover) * 0.09,
+      y + 0.09 + Math.sin(hover * 1.7) * 0.05,
+      z + Math.cos(hover * 0.8) * 0.09,
+    );
+    fly(animal, seconds, 2.2, 5);
+    animal.beat += seconds * 70;
+    animal.wings = 0.35 + Math.sin(animal.beat) * 0.6;
+  }
+
+  /** Round and round, on top of a log or a rock. */
+  private crawl(animal: Animal, index: number) {
+    const prop = PROPS.find(({ x, z }) => x === animal.home.x && z === animal.home.z);
+    if (!prop) return;
+    const along = this.time * 0.12 + index * 1.7;
+    const spot = (at: number) => {
+      const [side, far] = [Math.sin(at * 1.3) * 0.17, Math.sin(at) * (prop.kind === 'log' ? 0.8 : 0.34)];
+      const [sin, cos] = [Math.sin(prop.rotation), Math.cos(prop.rotation)];
+      const [x, z] = [prop.x + far * cos + side * sin, prop.z - far * sin + side * cos];
+      return new THREE.Vector3(x, topOf(prop, x, z) ?? prop.y, z);
+    };
+    animal.at.copy(spot(along));
+    const ahead = spot(along + 0.02).sub(animal.at);
+    animal.heading = Math.atan2(ahead.x, ahead.z);
+    animal.pitch = -Math.atan2(ahead.y, Math.hypot(ahead.x, ahead.z));
+  }
+
+  private moveDragonfly(animal: Animal, seconds: number) {
+    animal.left -= seconds;
+    if (animal.left <= 0) {
+      // A quick dash, and then it hangs still
+      animal.left = between(Math.random, 0.8, 3);
+      const x = animal.home.x + between(Math.random, -4, 4);
+      const z = animal.home.z + between(Math.random, -4, 4);
+      animal.target.set(x, Math.max(0, floorHeight(x, z)) + between(Math.random, 0.45, 1.3), z);
+    }
+    fly(animal, seconds, 6, 7);
+    animal.beat += seconds * 60;
+    animal.wings = Math.sin(animal.beat) * 0.35;
+  }
+
+  /** Hops and pecks, and flies off when someone comes too close. */
+  private moveBird(animal: Animal, seconds: number, visitors: readonly Visitor[]) {
+    const { at, target } = animal;
+    if (!animal.resting) {
+      const distance = Math.hypot(target.x - at.x, target.z - at.z);
+      const whole = Math.max(1, Math.hypot(target.x - animal.home.x, target.z - animal.home.z));
+      const done = THREE.MathUtils.clamp(1 - distance / whole, 0, 1);
+      const pace = 6.5 * Math.min(1, 0.35 + done * 4, 0.12 + distance * 0.35);
+      const [dx, dz] = [(target.x - at.x) / Math.max(distance, 0.01), (target.z - at.z) / Math.max(distance, 0.01)];
+      at.x += dx * pace * seconds;
+      at.z += dz * pace * seconds;
+      // Over the treetops, if it goes far
+      const height = Math.sin(Math.PI * Math.sqrt(done)) * Math.min(7.5, whole * 0.35);
+      const floor = THREE.MathUtils.lerp(animal.home.y, target.y, done);
+      at.y += (Math.max(floor + height, terrainHeight(at.x, at.z)) - at.y) * (1 - Math.exp(-6 * seconds));
+      animal.heading = turnTo(animal, Math.atan2(dx, dz), seconds * 7);
+      animal.beat += seconds * 26;
+      animal.wings = 0.15 + Math.sin(animal.beat) * 0.9;
+      animal.pitch = 0;
+      if (distance > 0.12) return;
+      at.copy(target);
+      animal.home = { x: at.x, y: at.y, z: at.z };
+      animal.resting = true;
+      animal.left = 1;
+      return;
+    }
+
+    // Folded against its sides
+    animal.wings = -1.25;
+    if (visitors.some((person) => distanceTo(animal, person) < (person.still > 3 ? 1.3 : 3.2))) {
+      this.sendAway(animal, visitors);
+      return;
+    }
+    animal.left -= seconds;
+    animal.beat += seconds;
+    const hop = animal.home;
+    if (animal.left <= 0) {
+      animal.left = between(Math.random, 0.7, 2.6);
+      animal.beat = 0;
+      const turn = animal.heading + between(Math.random, -1.4, 1.4);
+      const far = Math.random() < 0.6 ? between(Math.random, 0.15, 0.4) : 0;
+      const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
+      if (isFree({ x, y: 0, z }, 0.4, 9)) animal.home = { x, y: terrainHeight(x, z), z };
+      if (far) animal.heading = turn;
+    }
+    // A hop, and then a few pecks
+    const jump = Math.min(1, animal.beat / 0.22);
+    at.x += (hop.x - at.x) * Math.min(1, seconds * 14);
+    at.z += (hop.z - at.z) * Math.min(1, seconds * 14);
+    at.y = surfaceAt(at.x, at.z, at.y, 0.5).height + Math.sin(jump * Math.PI) * 0.07;
+    animal.pitch = animal.beat > 0.5 ? Math.max(0, Math.sin(animal.beat * 9)) * 0.55 : 0;
+  }
+
+  private sendAway(animal: Animal, visitors: readonly Visitor[]) {
+    for (let i = 0; i < 40; i++) {
+      const spot = randomSpot(Math.random);
+      const distance = distanceTo(animal, spot);
+      if (spot.y < 1.1 || distance < 8 || distance > 26 || !isFree(spot, 0.8, 9)) continue;
+      if (visitors.some(({ x, z }) => Math.hypot(spot.x - x, spot.z - z) < 7)) continue;
+      animal.home = { x: animal.at.x, y: animal.at.y, z: animal.at.z };
+      animal.target.set(spot.x, spot.y, spot.z);
+      animal.resting = false;
+      return;
+    }
+  }
+
+  /** Wide circles over the sea, with a few beats now and then. */
+  private glide(animal: Animal, index: number, seconds: number) {
+    const reach = 34 + index * 5;
+    const turn = this.time * (4.2 / reach) * (index % 2 ? 1 : -1) + index * 1.9;
+    const way = index % 2 ? 1 : -1;
+    animal.at.set(
+      Math.cos(turn) * reach,
+      animal.home.y + Math.sin(this.time * 0.35 + index) * 1.4,
+      Math.sin(turn) * reach + 8,
+    );
+    animal.heading = Math.atan2(-Math.sin(turn) * way, Math.cos(turn) * way);
+    const beats = Math.max(0, Math.sin(this.time * 0.5 + index * 2.3)) ** 2;
+    animal.beat += seconds * 8;
+    animal.wings = 0.14 + Math.sin(animal.beat) * 0.55 * beats;
+  }
+}
