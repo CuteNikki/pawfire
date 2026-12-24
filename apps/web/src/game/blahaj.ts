@@ -44,11 +44,12 @@ const SEAM = [
 ] as const;
 /** Fins, from the body to the tip: how high, from where to where along the body, and half as thick. */
 const BACK_FIN = [
-  [212, 202, 276, 25],
-  [180, 218, 269, 17],
-  [155, 231, 270, 12],
-  [130, 248, 276, 8],
-  [108, 264, 280, 4],
+  [214, 196, 280, 22],
+  [185, 212, 272, 16],
+  [158, 227, 271, 12],
+  [130, 245, 275, 9],
+  [104, 262, 283, 7],
+  [80, 281, 294, 4],
 ] as const;
 const SMALL_FIN = [
   [254, 336, 376, 8],
@@ -82,8 +83,13 @@ const SIDE_FIN = [
 /** The corners of its mouth are this far out, and that's how far along its lips are in the middle and there. */
 const MOUTH = { corner: 60, upper: 24, lower: 60, end: 88 };
 const TOOTH = { width: 12, height: 10 };
-/** Its back fin can't stand up on its own: from how far up it bends over to a side, how tightly, and by how much, in radians. */
-const FLOP = { from: 34, radius: 30, most: 2.2 };
+/**
+ * Its back fin can't stand up on its own. It leans over to a side in an ever steeper curve: from this many radians
+ * at its foot, by one more every `length`.
+ */
+const FLOP = { foot: 0.1, length: 78 };
+/** The last part of a fin is round. */
+const ROUND = 0.16;
 /** How much of the picture of its skin the skin takes up, as the corners are for everything else. */
 const SPREAD = 0.75;
 const EYE = { along: 69, up: 272, size: 11 };
@@ -173,13 +179,12 @@ function tube(rings: number, corners: number, spot: (part: number, turn: number)
 
 /** Where a spot on a fin ends up that is `up` from its lowest row, and `over` to its side, if the fin flops over. */
 function flop(up: number, over: number) {
-  const { from, radius, most } = FLOP;
-  const bent = THREE.MathUtils.clamp((up - from) / radius, 0, most);
-  const rest = Math.max(0, up - from - most * radius);
-  const [sin, cos] = [Math.sin(bent), Math.cos(bent)];
+  const { foot, length } = FLOP;
+  const lean = foot + Math.max(0, up) / length;
+  // Along a circle, up to where it leans like that
   return {
-    up: Math.min(up, from) + radius * sin + rest * cos - over * sin,
-    over: radius * (1 - cos) + rest * sin + over * cos,
+    up: Math.min(0, up) + length * (Math.sin(lean) - Math.sin(foot)) - over * Math.sin(lean),
+    over: length * (Math.cos(foot) - Math.cos(lean)) + over * Math.cos(lean),
   };
 }
 
@@ -187,11 +192,10 @@ function flop(up: number, over: number) {
 function fin(rows: readonly (readonly number[])[], side = 0, flops = false) {
   const row = reader(rows);
   const flips = side ? side > 0 : (rows.at(-1)?.[0] ?? 0) > (rows[0]?.[0] ?? 0);
-  const geometry = tube(16, 14, (part, turn) => {
+  const geometry = tube(28, 16, (part, turn) => {
     const [away = 0, from = 0, to = 0, thick = 0, up = 0] = row(part);
     const angle = (flips ? -turn : turn) * Math.PI * 2;
-    // The very end is closed
-    const open = part === 1 ? 0 : 1;
+    const open = Math.sqrt(1 - Math.max(0, (part - 1 + ROUND) / ROUND) ** 2);
     const along = (from + to) / 2 + (Math.cos(angle) * (to - from) * open) / 2;
     const over = (Math.sin(angle) * thick * open) / 500;
     if (flops) {
