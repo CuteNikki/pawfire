@@ -144,6 +144,7 @@ export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Prop
             <button
               key={emote}
               type='button'
+              aria-keyshortcuts={String(i + 1)}
               className={`absolute flex size-18 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring ${emote === pointed ? 'text-primary-foreground' : ''}`}
               style={{ left: OUTER + x, top: OUTER + y }}
               onClick={() => {
@@ -152,7 +153,15 @@ export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Prop
                 onOpenChange(false);
               }}
             >
-              <Icon className='size-6' aria-hidden />
+              <span className='relative' aria-hidden>
+                <Icon className='size-6' />
+                {/* The key that does the same without the wheel */}
+                <kbd
+                  className={`absolute -top-1 left-full ml-1 rounded-sm border px-1 font-sans text-xs pointer-coarse:hidden ${emote === pointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
+                >
+                  {i + 1}
+                </kbd>
+              </span>
               {labelNow(emote, current) ?? label}
             </button>
           );
