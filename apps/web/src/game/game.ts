@@ -253,11 +253,14 @@ export class Game {
       new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)),
     ];
     const inLine = THREE.MathUtils.clamp(way.dot(toCamera), -IN_LINE, IN_LINE);
-    const side = way.dot(across) < 0 ? -1 : 1;
+    // Those who lie down take up the room on one side of their head
+    const lies = touch === 'pat' && isLying(cat.currentEmote);
+    const body = head.clone().sub(root).normalize();
+    const free = lies ? body.dot(across) : 0;
+    const side = (Math.abs(free) > IN_LINE ? free : way.dot(across)) < 0 ? -1 : 1;
     way.copy(toCamera.multiplyScalar(inLine)).addScaledVector(across, side * Math.sqrt(1 - inLine ** 2));
-    if (touch === 'pat' && isLying(cat.currentEmote)) {
+    if (lies) {
       // Not on top of the rest of them
-      const body = head.clone().sub(root).normalize();
       const behind = way.dot(body);
       if (behind < 0) way.addScaledVector(body, -behind).normalize();
     }
