@@ -17,7 +17,6 @@ import {
   NECKWEAR,
   NOSES,
   PATTERNS,
-  SPECIES,
   WHISKERS,
   type Clothes,
   type ClothPattern,
@@ -44,11 +43,11 @@ import {
   NOSE_PAINTS,
   PATTERN_NAMES,
   PRINTED_HATS,
-  SPECIES_NAMES,
   WHISKER_NAMES,
 } from '@/game/looks';
 import { setClothes, setEyes, setHat, setLook, setSpecies, useStore } from '@/store';
 
+import { Animals } from './animals';
 import { Choices, Swatches } from './options';
 
 const OUTFIT = 'Outfit';
@@ -215,14 +214,7 @@ export function LookEditor() {
       name: 'Coat',
       content: (
         <>
-          <Choices
-            label='Animal'
-            options={SPECIES}
-            names={SPECIES_NAMES}
-            value={look.species}
-            short
-            onChange={setSpecies}
-          />
+          <Animals label='Animal' value={look.species} onChange={setSpecies} />
           <Swatches
             label='Color'
             options={COATS}

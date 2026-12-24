@@ -10,7 +10,7 @@ interface Props<Option extends string> {
   disabled?: boolean;
 }
 
-function OptionGroup({
+export function OptionGroup({
   label,
   value,
   disabled,

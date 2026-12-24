@@ -1,38 +1,14 @@
 import { Cat, Plus, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { sameLook, SPECIES, type Look } from '@campfire/shared';
+import { sameLook, type Look } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { SPECIES_NAMES } from '@/game/looks';
 import { PRESETS } from '@/game/presets';
 import { dropLook, keepLook, KEPT_LOOKS, setLook, useStore } from '@/store';
 
-import { Choices } from './options';
-
-/** The pictures taken so far, by what's on them. */
-const pictures = new Map<string, string>();
-
-function Picture({ look }: { look: Look }) {
-  const key = JSON.stringify(look);
-  const session = useStore((state) => state.session);
-  const [, setTaken] = useState<string>();
-  const picture = pictures.get(key);
-
-  useEffect(() => {
-    if (pictures.has(key)) return;
-    let gone = false;
-    void session?.takePicture(JSON.parse(key) as Look).then((taken) => {
-      pictures.set(key, taken);
-      if (!gone) setTaken(key);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [key, session]);
-
-  return picture && <img src={picture} alt='' className='size-full' />;
-}
+import { Animals } from './animals';
+import { Picture } from './picture';
 
 function Character({ look, name }: { look: Look; name: string }) {
   const current = useStore((state) => sameLook(state.look, look));
@@ -55,7 +31,7 @@ function Classics() {
   const [species, setSpecies] = useState(() => useStore.getState().look.species);
   return (
     <section className='grid gap-3'>
-      <Choices label='Classics' options={SPECIES} names={SPECIES_NAMES} value={species} short onChange={setSpecies} />
+      <Animals label='Classics' value={species} onChange={setSpecies} />
       {/* Three rows for everyone, so nothing moves from one animal to the next. The rest scrolls. */}
       <ul
         key={species}
