@@ -14,7 +14,7 @@ import { outline, OUTLINE_WIDTH, outlined } from './toon';
 export interface CatState {
   speed: number;
   grounded: boolean;
-  /** Which way is up from the ground, seen from the cat. Without it the ground is level. */
+  /** Which way is up from the ground, seen from the cat. Missing on top of things, which are level. */
   ground?: THREE.Vector3;
 }
 
@@ -67,6 +67,7 @@ export class Cat {
   private beat: Beat = this.expressions.update('idle', 0);
   private takes = new Takes();
   private tailFire = new TailFire();
+  private contactShadow = new ContactShadow();
   /** Seconds since it last burned itself. */
   private hurt = Infinity;
   private talking = 0;
@@ -89,7 +90,7 @@ export class Cat {
       bone.position.copy(between(TAIL[i - 1] ?? JOINTS.hips, TAIL[i] ?? JOINTS.hips));
       (tail[i - 1] ?? bones.hips).add(bone);
     });
-    this.root.add(bones.hips);
+    this.root.add(bones.hips, this.contactShadow.mesh);
     tail.at(-1)?.add(this.tailFire.root);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail]);
@@ -132,7 +133,7 @@ export class Cat {
     return this.emote;
   }
 
-  /** The middle of the top of its head, between the ears. */
+  /** The highest spot on its head, whichever way it's turned: between the ears while standing, a cheek on its side. */
   headTop() {
     const { head } = this.bones;
     const up = UP.clone().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
@@ -183,6 +184,7 @@ export class Cat {
     }
     this.apply();
     this.settle(state.ground ?? UP);
+    this.contactShadow.show(state.ground ? this.joints.rest : 0, this.slope);
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
   }
@@ -216,6 +218,7 @@ export class Cat {
     bones.hips.rotation.set(joints.lean, joints.twist + joints.roll, joints.sway);
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
+    bones.head.position.x = joints.headShift;
     bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);
     bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm);
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
@@ -289,6 +292,7 @@ export class Cat {
   dispose() {
     this.root.removeFromParent();
     this.tailFire.dispose();
+    this.contactShadow.dispose();
     this.skeleton.dispose();
     this.paint.dispose();
   }

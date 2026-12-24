@@ -12,10 +12,10 @@ const BUBBLE_SECONDS = 6;
 /** Half the length of a cat that lies down. */
 const REACH = 0.4;
 
-/** Which way is up from the ground a cat is on, seen from the cat. */
+/** Which way is up from the ground a cat is on, seen from the cat, or nothing if it's on top of something. */
 function slopeAt({ x, y, z, yaw }: Pose) {
   // What there is to stand on is level, unlike the island itself
-  if (y > floorHeight(x, z) + 0.05) return new THREE.Vector3(0, 1, 0);
+  if (y > floorHeight(x, z) + 0.05) return undefined;
   const [ahead, side] = [
     new THREE.Vector2(Math.sin(yaw), Math.cos(yaw)),
     new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)),

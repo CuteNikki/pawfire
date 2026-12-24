@@ -18,6 +18,8 @@ export const REST = {
   legSpread: 0,
   tailLift: 0,
   tailWag: 0,
+  /** How far the head is off the middle of the shoulders, to the left, in metres. */
+  headShift: 0,
   lookTurn: 0,
   lookTilt: 0,
   lookNod: 0,
@@ -80,9 +82,11 @@ const lie: Take = (pose) => {
 const lieOnSide: Take = (pose) => {
   pose.rest = 1;
   pose.roll = -PI / 2;
-  pose.lean = 1.25;
+  // Flat on the ground, with the head on the shoulder: it's wider than the body
+  pose.lean = 1.5;
+  pose.headShift = -0.15;
   // One paw under its cheek, where there'd be a gap otherwise
-  pose.leftArm = 0.5;
+  pose.leftArm = 0.22;
   pose.rightArm = 0.1;
   pose.leftArmSwing = -2.1;
   pose.rightArmSwing = -1.1;
@@ -453,6 +457,7 @@ export function mirrored(pose: Joints): Joints {
     roll: -pose.roll,
     twist: -pose.twist,
     tilt: -pose.tilt,
+    headShift: -pose.headShift,
     tailWag: -pose.tailWag,
     leftArm: pose.rightArm,
     rightArm: pose.leftArm,
