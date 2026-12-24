@@ -10,7 +10,7 @@ export interface Point {
   z: number;
 }
 
-export type PropKind = 'pine' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign';
+export type PropKind = 'pine' | 'oak' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign';
 
 export interface Prop extends Point {
   kind: PropKind;
@@ -125,27 +125,46 @@ function pathCenter(z: number) {
   return Math.sin(t * Math.PI * 2) * 2.6 * Math.sin(t * Math.PI);
 }
 
+/** How deep in the woods a spot is: 1 among the trees, 0 out in a clearing. */
+export function woods(x: number, z: number) {
+  const wave = Math.sin(x * 0.19 + Math.sin(z * 0.11 + 1) * 1.6) + Math.sin(z * 0.17 + Math.sin(x * 0.14) * 1.5 + 2);
+  return smoothstep(-0.35, 0.45, wave);
+}
+
 function scatter() {
   const random = createRandom(2412);
   const placed: Prop[] = [];
 
-  const add = (kind: 'pine' | 'rock', count: number, spacing: number, lowest: number) => {
+  const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, spacing: number, lowest: number) => {
+    if (terrainHeight(x, z) < lowest) return false;
+    if (Math.hypot(x, z) < CAMP_RADIUS + 1.5 || isOnPath(x, z, 1.8)) return false;
+    if (placed.some((prop) => Math.hypot(prop.x - x, prop.z - z) < spacing)) return false;
+    const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
+    placed.push(place(kind, x, z, radius, random() * Math.PI * 2, size));
+    return true;
+  };
+  const anywhere = () => between(random, -SHORE_RADIUS, SHORE_RADIUS);
+  const fill = (count: number, put: (x: number, z: number) => boolean) => {
     let left = count;
-    for (let attempt = 0; attempt < count * 60 && left > 0; attempt++) {
-      const x = between(random, -SHORE_RADIUS, SHORE_RADIUS);
-      const z = between(random, -SHORE_RADIUS, SHORE_RADIUS);
-      const scale = between(random, 0.75, 1.35);
-      const rotation = random() * Math.PI * 2;
-      if (terrainHeight(x, z) < lowest) continue;
-      if (Math.hypot(x, z) < CAMP_RADIUS + 1.5 || isOnPath(x, z, 1.8)) continue;
-      if (placed.some((prop) => Math.hypot(prop.x - x, prop.z - z) < spacing)) continue;
-      placed.push(place(kind, x, z, (kind === 'pine' ? 0.45 : 0.85) * scale, rotation, scale));
-      left--;
-    }
+    for (let attempt = 0; attempt < count * 100 && left > 0; attempt++) if (put(anywhere(), anywhere())) left--;
   };
 
-  add('pine', 130, 3, 1);
-  add('rock', 26, 2.4, 0.1);
+  // Oaks out in the open, pines close together with small ones at the edge of the woods
+  fill(16, (x, z) => woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 7, 1.2));
+  fill(135, (x, z) => {
+    const depth = woods(x, z);
+    if (random() > depth ** 2) return false;
+    return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 2.5, 1);
+  });
+  // Rocks lie together, a big one with smaller ones around it
+  fill(13, (x, z) => {
+    if (!add('rock', x, z, between(random, 0.95, 1.4), 3, 0.1)) return false;
+    for (let i = Math.floor(between(random, 0, 3)); i > 0; i--) {
+      const turn = random() * Math.PI * 2;
+      add('rock', x + Math.cos(turn) * 1.7, z + Math.sin(turn) * 1.7, between(random, 0.45, 0.75), 1.3, 0.1);
+    }
+    return true;
+  });
   return placed;
 }
 

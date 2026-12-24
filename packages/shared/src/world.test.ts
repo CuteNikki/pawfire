@@ -1,10 +1,15 @@
 import { expect, test } from 'bun:test';
 
-import { DOCK, floorHeight, isBlocked, isOnPath, PROPS, SPAWN, terrainHeight, WORLD_HALF_SIZE } from './world';
+import { DOCK, floorHeight, isBlocked, isOnPath, PROPS, SPAWN, terrainHeight, woods, WORLD_HALF_SIZE } from './world';
 
 test('the island has its trees and rocks, all on dry land', () => {
-  expect(PROPS.filter((prop) => prop.kind === 'pine').length).toBe(130);
-  expect(PROPS.filter((prop) => prop.kind === 'rock').length).toBe(26);
+  const pines = PROPS.filter((prop) => prop.kind === 'pine');
+  expect(pines.length).toBe(135);
+  // They stand in groups, with clearings in between
+  expect(pines.every(({ x, z }) => woods(x, z) > 0)).toBe(true);
+  expect(pines.filter(({ x, z }) => woods(x, z) > 0.5).length).toBeGreaterThan(110);
+  expect(PROPS.filter((prop) => prop.kind === 'rock').length).toBe(22);
+  expect(PROPS.filter((prop) => prop.kind === 'oak').length).toBe(16);
   for (const prop of PROPS) expect(prop.y).toBeGreaterThan(0);
 });
 

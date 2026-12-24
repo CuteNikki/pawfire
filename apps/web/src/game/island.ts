@@ -6,7 +6,6 @@ import {
   CAMPFIRE,
   createRandom,
   DOCK,
-  isOnPath,
   pathDistance,
   PROPS,
   ROCK,
@@ -19,11 +18,11 @@ import {
   type PropKind,
 } from '@campfire/shared';
 
+import { clump, grassColor, Plants } from './plants';
+import { place, sameFromBehind, sway, type Clock } from './scatter';
 import { disposeTree, drawn, outlined, painted, toon } from './toon';
 
 const COLORS = {
-  grass: '#7fb75c',
-  meadow: '#a3c962',
   sand: '#efd9a4',
   wetSand: '#cfb27c',
   dirt: '#c99a67',
@@ -43,14 +42,15 @@ const WORLD_SIZE = WORLD_HALF_SIZE * 2;
 export class Island {
   readonly root = new THREE.Group();
   /** Seconds, shared by everything that sways. */
-  private time = { value: 0 };
+  private time: Clock = { value: 0 };
+  readonly plants = new Plants(this.time);
   private flames: THREE.Mesh[] = [];
   private embers: THREE.Points;
   private fireLight = new THREE.PointLight('#ff9a4a', 14, 12, 1.8);
 
   constructor() {
-    this.root.add(makeGround(), this.makeSea(), this.makeGrass(), makeFlowers(), makeDock());
-    this.root.add(this.makePines(), makeRocks());
+    this.root.add(makeGround(), this.makeSea(), makeDock(), makeRocks());
+    this.root.add(this.makePines(), this.makeOaks(), this.plants.root);
 
     for (const prop of PROPS) {
       const make = HAND_MADE[prop.kind];
@@ -96,59 +96,6 @@ export class Island {
     });
   }
 
-  /** Lets a material's corners sway in the wind, more the higher up they are. */
-  private sway(material: THREE.Material, strength: number) {
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.time = this.time;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float time;')
-        .replace(
-          '#include <begin_vertex>',
-          `vec3 transformed = position;
-        vec2 spot = instanceMatrix[3].xz;
-        float wind = sin(time * 1.6 + spot.x * 0.35 + spot.y * 0.25) + 0.4 * sin(time * 3.7 + spot.x);
-        transformed.xz += wind * ${strength.toFixed(4)} * position.y * position.y;`,
-        );
-    };
-    material.customProgramCacheKey = () => `sway-${strength}`;
-    return material;
-  }
-
-  private makeGrass() {
-    const random = createRandom(77);
-    const blades = [0, 1, 2, 3, 4].map((i) => {
-      const height = 0.2 + (i % 3) * 0.07;
-      const blade = new THREE.BufferGeometry();
-      blade.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute([-0.035, 0, 0, 0.035, 0, 0, 0.02, height, height * 0.35], 3),
-      );
-      // Lit like the ground they stand on, so they blend into it
-      blade.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-      return blade.rotateY(i * 1.26).translate(Math.cos(i * 2.1) * 0.07, 0, Math.sin(i * 2.1) * 0.07);
-    });
-    // Turning the blades turned their normals with them, around the axis they point along, so they still point up
-    const geometry = mergeGeometries(blades);
-    const material = this.sway(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 0.9);
-    const { onBeforeCompile } = material;
-    material.onBeforeCompile = (shader, renderer) => {
-      onBeforeCompile.call(material, shader, renderer);
-      // Seen from behind, a blade would be lit from below
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
-      );
-    };
-
-    return scatter(geometry, material, 15000, (matrix, color) => {
-      const spot = randomSpot(random);
-      if (spot.y < 1.05 || Math.hypot(spot.x, spot.z) < 7.5 || isOnPath(spot.x, spot.z, 0.2)) return false;
-      place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.5));
-      color.copy(grassColor(spot.x, spot.z)).multiplyScalar(between(random, 0.9, 1.12));
-      return true;
-    });
-  }
-
   private makePines() {
     const layers = [0, 1, 2, 3].map((i) => {
       const cone = new THREE.ConeGeometry(1.75 - i * 0.38, 2.1 - i * 0.16, 14, 1, true);
@@ -172,7 +119,35 @@ export class Island {
     });
     const trunk = painted(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 9).translate(0, 0.6, 0), COLORS.bark);
     const material = toon({ vertexColors: true, side: THREE.DoubleSide });
-    return standing('pine', mergeGeometries([...layers, trunk]), this.sway(material, 0.0018), '#d5e6c4');
+    return standing('pine', mergeGeometries([...layers, trunk]), sway(material, this.time, 0.0018), '#d5e6c4');
+  }
+
+  private makeOaks() {
+    const random = createRandom(7);
+    const greens: [string, string] = ['#418a50', '#93cc6b'];
+    const crown = [
+      [0, 3.5, 0, 1.25],
+      [0.95, 2.95, 0.25, 0.9],
+      [-0.9, 3.05, 0.35, 0.92],
+      [0.1, 2.85, 0.95, 0.85],
+      [-0.15, 2.95, -0.95, 0.95],
+    ].map(([x = 0, y = 0, z = 0, size = 1]) => clump(random, [x, y, z], size, greens));
+    const wood = [
+      new THREE.CylinderGeometry(0.19, 0.34, 2.6, 9).translate(0, 1.1, 0),
+      new THREE.CylinderGeometry(0.07, 0.12, 1.1, 6).rotateZ(-0.8).translate(0.45, 2.3, 0.1),
+      new THREE.CylinderGeometry(0.07, 0.12, 1, 6).rotateZ(0.8).translate(-0.42, 2.35, 0.12),
+    ].map((part) => {
+      const plain = part.toNonIndexed();
+      plain.deleteAttribute('uv');
+      return painted(plain, '#8a6547');
+    });
+    const material = toon({ vertexColors: true, side: THREE.DoubleSide });
+    return standing(
+      'oak',
+      mergeGeometries([...crown, ...wood]),
+      sameFromBehind(sway(material, this.time, 0.0018)),
+      '#e6f0b8',
+    );
   }
 
   private makeFlames() {
@@ -292,17 +267,6 @@ function makeDepthMap() {
   return map;
 }
 
-const grass = new THREE.Color(COLORS.grass);
-const meadow = new THREE.Color(COLORS.meadow);
-
-function patches(x: number, z: number) {
-  return (Math.sin(x * 0.21 + Math.sin(z * 0.17) * 1.7) + Math.sin(z * 0.26 + Math.sin(x * 0.13) * 2.1)) / 4 + 0.5;
-}
-
-function grassColor(x: number, z: number) {
-  return new THREE.Color().lerpColors(grass, meadow, patches(x, z));
-}
-
 /**
  * Shadows keep a distance from what they fall on, so that shapes don't scratch themselves with their own.
  * The ground casts none, and without that distance they start right under whatever stands on it.
@@ -374,51 +338,6 @@ function makeGround() {
   return ground;
 }
 
-interface Spot {
-  x: number;
-  y: number;
-  z: number;
-}
-
-function randomSpot(random: () => number): Spot {
-  const x = between(random, -48, 48);
-  const z = between(random, -48, 48);
-  return { x, y: terrainHeight(x, z), z };
-}
-
-const helper = new THREE.Object3D();
-
-function place(matrix: THREE.Matrix4, spot: Spot, rotation: number, scale: number) {
-  helper.position.set(spot.x, spot.y, spot.z);
-  helper.rotation.set(0, rotation, 0);
-  helper.scale.setScalar(scale);
-  helper.updateMatrix();
-  matrix.copy(helper.matrix);
-}
-
-/** Many copies of one shape. `put` sets one copy's place and color, or returns false to try another spot. */
-function scatter(
-  geometry: THREE.BufferGeometry,
-  material: THREE.Material,
-  count: number,
-  put: (matrix: THREE.Matrix4, color: THREE.Color) => boolean,
-) {
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
-  const matrix = new THREE.Matrix4();
-  const color = new THREE.Color();
-  let placed = 0;
-  for (let attempt = 0; attempt < count * 6 && placed < count; attempt++) {
-    if (!put(matrix, color)) continue;
-    mesh.setMatrixAt(placed, matrix);
-    mesh.setColorAt(placed, color);
-    placed++;
-  }
-  mesh.count = placed;
-  mesh.receiveShadow = true;
-  mesh.computeBoundingSphere();
-  return mesh;
-}
-
 /** The props of one kind, as copies of one shape, each a little tinted. */
 function standing(kind: PropKind, geometry: THREE.BufferGeometry, material: THREE.Material, tint: string) {
   const props = PROPS.filter((prop) => prop.kind === kind);
@@ -444,30 +363,6 @@ function shapeOf(triangles: readonly number[]) {
 
 function makeRocks() {
   return standing('rock', shapeOf(ROCK), toon({ color: COLORS.stone }), '#d8c9b4');
-}
-
-function makeFlowers() {
-  const random = createRandom(31);
-  const petals = [0, 1, 2, 3, 4].map((i) =>
-    new THREE.SphereGeometry(0.05, 6, 4)
-      .scale(1, 0.4, 0.7)
-      .translate(0.055, 0.24, 0)
-      .rotateY((i / 5) * Math.PI * 2),
-  );
-  const bloom = mergeGeometries(petals.map((petal) => painted(petal, '#fff')));
-  const heart = painted(new THREE.SphereGeometry(0.035, 6, 5).translate(0, 0.255, 0), '#ffd766');
-  const stem = painted(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5).translate(0, 0.12, 0), '#6aa84f');
-  const geometry = mergeGeometries([bloom, heart, stem]);
-  const colors = ['#ffffff', '#ffc4d0', '#ffd98a', '#c9c2ff'];
-  return scatter(geometry, toon({ vertexColors: true }), 420, (matrix, color) => {
-    const spot = randomSpot(random);
-    // Only in the lighter patches of grass, so they grow together
-    if (spot.y < 1.1 || patches(spot.x, spot.z) < 0.62) return false;
-    if (Math.hypot(spot.x, spot.z) < 7.5 || isOnPath(spot.x, spot.z, 0.3)) return false;
-    place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.35));
-    color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
-    return true;
-  });
 }
 
 function makeDock() {
