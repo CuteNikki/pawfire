@@ -72,7 +72,7 @@ const HURT_SECONDS = 5;
 const TUCK = 0.01;
 /** From the middle of a paw to where it touches something, and how far an arm stretches. */
 const PAW = 0.07;
-const LONGEST_REACH = 1.9;
+const LONGEST_REACH = 0.9;
 /** How far a shoulder goes along. */
 const SHRUG = 0.05;
 /** A head this high is easy to reach. Lower ones need some bending down. */
@@ -101,6 +101,13 @@ const SHOULDERS = {
   rightArm: new THREE.Vector3(...JOINTS.rightArm).sub(new THREE.Vector3(...JOINTS.chest)),
 };
 const HEAD_OFFSET = new THREE.Vector3();
+
+/** Makes an arm longer, by that many times its own length. */
+function stretch(arm: THREE.Bone, longer: number) {
+  arm.traverse((part) => {
+    if (part instanceof THREE.Mesh && part.morphTargetInfluences) part.morphTargetInfluences[0] = longer;
+  });
+}
 
 /** How low a part of the cat reaches when it's placed by `matrix`. */
 function lowestSpot(name: (typeof BONES)[number], { elements }: THREE.Matrix4) {
@@ -212,8 +219,9 @@ export class Cat {
       this.root.add(skin);
     }
     bones.head.add(outlined(catShapes.head, this.paint.head, outline));
-    bones.leftArm.add(outlined(catShapes.leftArm, this.paint.arm, outline));
-    bones.rightArm.add(outlined(catShapes.rightArm, this.paint.arm, outline));
+    for (const name of ['leftArm', 'rightArm'] as const) {
+      bones[name].add(outlined(catShapes[name], this.paint.arm, outline));
+    }
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
     bones.chest.add(this.neckwear);
     this.bell.position.set(...BELL);
@@ -469,7 +477,8 @@ export class Cat {
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
     bones.leftArm.position.copy(SHOULDERS.leftArm);
     bones.rightArm.position.copy(SHOULDERS.rightArm);
-    bones.leftArm.scale.y = bones.rightArm.scale.y = 1 + joints.stretch;
+    stretch(bones.leftArm, joints.stretch);
+    stretch(bones.rightArm, joints.stretch);
     this.placeLeg(bones.leftLeg, 1, joints.leftLeg);
     this.placeLeg(bones.rightLeg, -1, joints.rightLeg);
     this.bell.position.z = BELL[2] - joints.bellTuck * TUCK;
@@ -489,9 +498,9 @@ export class Cat {
     // The arm's joint goes along a little, and is put back by the next pose
     arm.position.addScaledVector(this.shrug.copy(spot).normalize(), SHRUG * amount);
     spot.addScaledVector(this.shrug, -SHRUG * amount);
-    const length = THREE.MathUtils.clamp((spot.length() - PAW) / ARM_LENGTH, 1, LONGEST_REACH);
+    const longer = THREE.MathUtils.clamp((spot.length() - PAW) / ARM_LENGTH - 1, 0, LONGEST_REACH);
     arm.quaternion.slerp(this.planted.setFromUnitVectors(DOWN, spot.normalize()), amount);
-    arm.scale.y += (length - 1) * amount;
+    stretch(arm, longer * amount);
   }
 
   /** While it stands, the feet stay where they are and the hips move over them. */

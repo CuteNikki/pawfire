@@ -155,12 +155,22 @@ function makeBody() {
 
 /** From the shoulder to the middle of the paw. */
 export const ARM_LENGTH = 0.2;
+/** Where the paw begins. */
+const WRIST = -0.12;
 
 /** An arm hanging straight down from its shoulder, which sits inside the body. */
 function makeArm(side: number) {
   const field = stick([0, 0, 0], [0, -ARM_LENGTH, 0.006], 0.06, 0.076);
   const geometry = sculpt(field, [-0.11, -0.31, -0.11], [0.11, 0.09, 0.11], 0.0125);
   measure(geometry, 'side', () => side);
+  // Twice as long, for reaching: what's above the paw stretches, and the paw stays as round as it is
+  const position = geometry.getAttribute('position');
+  const longer = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    longer[i * 3 + 1] = -ARM_LENGTH * THREE.MathUtils.clamp(position.getY(i) / WRIST, 0, 1);
+  }
+  geometry.morphAttributes.position = [new THREE.BufferAttribute(longer, 3)];
+  geometry.morphTargetsRelative = true;
   // The line starts where the arm leaves the body
   return measure(geometry, 'fold', (_x, y) => 1 - THREE.MathUtils.smoothstep(-y, 0.0, 0.1));
 }

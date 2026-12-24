@@ -26,7 +26,7 @@ export const REST = {
   /** 1 for a paw that goes to the spot the cat reaches for, whatever its arm does otherwise. */
   leftReach: 0,
   rightReach: 0,
-  /** How much longer both arms get, to fit around someone. */
+  /** How much longer both arms get, to fit around someone. 1 for twice as long. */
   stretch: 0,
   /** How far beside and above that spot, in metres. */
   reachSide: 0,
@@ -398,7 +398,7 @@ const hug: Take = (pose, time) => {
   pose.leftArm = pose.rightArm = 0.24 - squeeze * 0.05;
   pose.leftArmSwing = -1;
   pose.rightArmSwing = -1.24;
-  pose.stretch = 1 + squeeze * 0.1;
+  pose.stretch = 0.7 + squeeze * 0.1;
   pose.squash = squeeze * -0.02;
   pose.tailWag = sin(time * 4) * 0.3;
 };
