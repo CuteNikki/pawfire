@@ -38,6 +38,8 @@ interface Animal {
 const random = createRandom(404);
 /** Few enough that it's nice to find one. */
 const LADYBUGS = 7;
+/** Birds hop around above this height, where no wave gets, in metres. */
+const DRY = 0.3;
 /** When a butterfly visits someone's head: after how long of holding still, how long it stays and what's between visits. */
 const GUESTS = { still: 20, stay: [8, 25], between: [60, 180] } as const;
 const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
@@ -620,7 +622,8 @@ export class Creatures {
       const turn = animal.heading + between(Math.random, -1.4, 1.4);
       const far = Math.random() < 0.6 ? between(Math.random, 0.15, 0.4) : 0;
       const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
-      if (isFree({ x, y: 0, z }, 0.4, 9)) animal.home = { x, y: terrainHeight(x, z), z };
+      const y = terrainHeight(x, z);
+      if (y > DRY && isFree({ x, y: 0, z }, 0.4, 9)) animal.home = { x, y, z };
       if (far) animal.heading = turn;
     }
     // A hop, and then a few pecks
