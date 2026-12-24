@@ -126,8 +126,8 @@ interface Before {
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
-/** The room the cat gets in the menu, in metres, and the height of its middle. */
-const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64 };
+/** The room the cat gets in the menu, in metres, the height of its middle, and the least part of the screen for it. */
+const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64, least: 0.25 };
 /** How much closer and further away than that scrolling goes there. */
 const MENU_ZOOM = { min: 0.58, max: 1.7 };
 /** Others this close to the line of sight are in the way, in metres, up to this part of the way to the cat. */
@@ -1055,7 +1055,11 @@ export class Game {
     if (this.isPosing) {
       // The cat stands in the middle of what the menu leaves free, as big as fits
       const { left, bottom } = this.menu;
-      const free = { width: Math.max(1, width - left), height: Math.max(1, height - bottom) };
+      // Not even next to a menu that covers nearly everything does it end up far away
+      const free = {
+        width: Math.max(width * MENU_FRAME.least, width - left),
+        height: Math.max(height * MENU_FRAME.least, height - bottom),
+      };
       const metres = Math.max(MENU_FRAME.width / free.width, MENU_FRAME.height / free.height) * height;
       const fit = metres / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       // Still zoomed in as much as before

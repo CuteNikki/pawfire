@@ -235,22 +235,22 @@ export function LookEditor() {
   ];
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className='gap-4'>
-      <TabsList className='w-full'>
+    <Tabs value={tab} onValueChange={setTab} className='min-h-0 gap-4'>
+      <TabsList className='w-full shrink-0'>
         {tabs.map(({ name }) => (
           <TabsTrigger key={name} value={name} className='px-1 font-bold max-md:text-xs'>
             {name}
           </TabsTrigger>
         ))}
       </TabsList>
-      {/* All in one place, so the card is as high as the highest and never changes size */}
-      <div className='grid grid-cols-1'>
+      {/* All in one place, so the card is as high as the highest and never changes size. They scroll if that's too high. */}
+      <div className='-m-1.5 grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)]'>
         {tabs.map(({ name, content }) => (
           <TabsContent
             key={name}
             value={name}
             forceMount
-            className='col-start-1 row-start-1 flex flex-col gap-4 data-[state=inactive]:invisible'
+            className='col-start-1 row-start-1 flex scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-4 overflow-y-auto p-1.5 data-[state=inactive]:invisible'
           >
             {content}
           </TabsContent>

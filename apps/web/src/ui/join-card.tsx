@@ -31,16 +31,16 @@ export function JoinCard({ session }: { session: Session | null }) {
       <div className='pointer-events-none absolute inset-0 flex overflow-y-auto p-3 md:p-6 md:pl-[8vw]'>
         <Card
           ref={card}
-          className='pointer-events-auto mx-auto mt-auto w-full max-w-sm gap-4 py-4 shadow-xl md:mx-0 md:my-auto md:py-6'
+          className='pointer-events-auto mx-auto mt-auto w-full max-w-sm gap-4 py-4 shadow-xl max-md:max-h-[70dvh] md:mx-0 md:my-auto md:py-6'
         >
           <CardHeader className='px-4 max-md:sr-only md:px-6'>
             <CardTitle>
               <h1 className='font-display text-3xl'>Campfire</h1>
             </CardTitle>
           </CardHeader>
-          <CardContent className='px-4 md:px-6'>
+          <CardContent className='flex min-h-0 flex-col px-4 md:px-6'>
             <form
-              className='flex flex-col gap-4'
+              className='flex min-h-0 flex-col gap-4'
               onSubmit={(event) => {
                 event.preventDefault();
                 if (ready) session?.join();
