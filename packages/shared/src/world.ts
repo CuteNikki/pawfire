@@ -1,0 +1,146 @@
+import { between, createRandom } from './random';
+
+/**
+ * The island, as plain numbers: the client builds its models from this and walks on it, and the server
+ * checks positions against it. One unit is one metre, y is up, and the sea is at y = 0.
+ */
+
+export interface Point {
+  x: number;
+  z: number;
+}
+
+export type PropKind = 'pine' | 'rock' | 'tent' | 'log' | 'campfire' | 'sign';
+
+export interface Prop extends Point {
+  kind: PropKind;
+  /** Height of the ground it stands on. */
+  y: number;
+  rotation: number;
+  scale: number;
+  /** Players can't get closer to its middle than this. */
+  radius: number;
+}
+
+/** How deep players can wade. */
+export const WADE_DEPTH = 0.35;
+/** The seabed stops here. */
+const SEABED = -4;
+/** Half the width of the square that holds the whole island and its shallows. */
+export const WORLD_HALF_SIZE = 72;
+
+const SHORE_RADIUS = 44;
+const CAMP_RADIUS = 10;
+const CAMP_HEIGHT = 1.6;
+
+export const CAMPFIRE: Point = { x: 0, z: 0 };
+
+/** The dock: a flat rectangle reaching out into the sea along +z. */
+export const DOCK = { minX: -1.5, maxX: 1.5, minZ: 38, maxZ: 58, top: 0.9 };
+
+export const SPAWN: Point = { x: 0, z: 5 };
+
+const HILLS = [
+  { x: -22, z: -14, height: 5.5, spread: 11 },
+  { x: 18, z: -22, height: 4, spread: 10 },
+  { x: 25, z: 12, height: 2.2, spread: 8 },
+  { x: -20, z: 18, height: 1.6, spread: 8 },
+];
+
+function smoothstep(from: number, to: number, value: number) {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Height of the ground, without the dock. */
+export function terrainHeight(x: number, z: number) {
+  const distance = Math.hypot(x, z);
+  const angle = Math.atan2(z, x);
+  // The coast wobbles in and out, but not at the dock, which has to meet the beach
+  const shore = SHORE_RADIUS + (Math.sin(angle * 3 + 0.6) * 2.4 + Math.sin(angle * 7) * 0.9) * (1 - dockSide(x, z));
+
+  let land = CAMP_HEIGHT;
+  for (const hill of HILLS) {
+    land += hill.height * Math.exp(-((x - hill.x) ** 2 + (z - hill.z) ** 2) / (hill.spread * hill.spread));
+  }
+  land += (Math.sin(x * 0.31) * Math.cos(z * 0.27) + Math.sin(x * 0.13 + z * 0.19)) * 0.22;
+
+  const flatness = 1 - smoothstep(CAMP_RADIUS * 0.7, CAMP_RADIUS * 1.6, distance);
+  land = land * (1 - flatness) + CAMP_HEIGHT * flatness;
+
+  const sea = smoothstep(shore - 11, shore + 13, distance);
+  return land * (1 - sea) + SEABED * sea;
+}
+
+/** 1 in the direction of the dock, falling to 0 around it. */
+function dockSide(x: number, z: number) {
+  return z > 0 ? 1 - smoothstep(6, 16, Math.abs(x)) : 0;
+}
+
+export function isOverDock(x: number, z: number) {
+  return x >= DOCK.minX && x <= DOCK.maxX && z >= DOCK.minZ && z <= DOCK.maxZ;
+}
+
+/** Height a player stands at: the dock where there is one, or the ground. */
+export function floorHeight(x: number, z: number) {
+  const terrain = terrainHeight(x, z);
+  return isOverDock(x, z) ? Math.max(DOCK.top, terrain) : terrain;
+}
+
+/** Whether something stands, or the sea is too deep, at a spot. */
+export function isBlocked(x: number, z: number) {
+  if (floorHeight(x, z) < -WADE_DEPTH) return true;
+  return PROPS.some((prop) => Math.hypot(x - prop.x, z - prop.z) < prop.radius);
+}
+
+function place(kind: PropKind, x: number, z: number, radius: number, rotation = 0, scale = 1): Prop {
+  return { kind, x, z, y: terrainHeight(x, z), radius, rotation, scale };
+}
+
+/** The camp around the fire, placed by hand. */
+const CAMP: Prop[] = [
+  place('campfire', CAMPFIRE.x, CAMPFIRE.z, 0.95),
+  place('log', -3.1, 0.4, 0.75, Math.PI / 2),
+  place('log', 3.1, 0.4, 0.75, Math.PI / 2),
+  place('log', 0, -3.1, 0.75),
+  place('tent', -6.6, -5.2, 2, 0.9),
+  place('tent', 6.4, -5.6, 2, -0.85),
+  place('sign', 2.7, 9.5, 0.35, 0.25),
+];
+
+/** The path from the camp to the dock, kept free. */
+export function isOnPath(x: number, z: number, margin = 0) {
+  return z > 0 && z < DOCK.minZ + 2 && Math.abs(x - pathCenter(z)) < 1.4 + margin;
+}
+
+/** The path swings gently, and is straight where it meets the camp and the dock. */
+function pathCenter(z: number) {
+  const t = Math.min(1, Math.max(0, z / DOCK.minZ));
+  return Math.sin(t * Math.PI * 2) * 2.6 * Math.sin(t * Math.PI);
+}
+
+function scatter() {
+  const random = createRandom(2412);
+  const placed: Prop[] = [];
+
+  const add = (kind: 'pine' | 'rock', count: number, spacing: number, lowest: number) => {
+    let left = count;
+    for (let attempt = 0; attempt < count * 60 && left > 0; attempt++) {
+      const x = between(random, -SHORE_RADIUS, SHORE_RADIUS);
+      const z = between(random, -SHORE_RADIUS, SHORE_RADIUS);
+      const scale = between(random, 0.75, 1.35);
+      const rotation = random() * Math.PI * 2;
+      if (terrainHeight(x, z) < lowest) continue;
+      if (Math.hypot(x, z) < CAMP_RADIUS + 1.5 || isOnPath(x, z, 1.8)) continue;
+      if (placed.some((prop) => Math.hypot(prop.x - x, prop.z - z) < spacing)) continue;
+      placed.push(place(kind, x, z, (kind === 'pine' ? 0.45 : 0.85) * scale, rotation, scale));
+      left--;
+    }
+  };
+
+  add('pine', 130, 3, 1);
+  add('rock', 26, 2.4, 0.1);
+  return placed;
+}
+
+export const PROPS: readonly Prop[] = [...CAMP, ...scatter()];

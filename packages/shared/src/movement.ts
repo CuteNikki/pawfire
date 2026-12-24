@@ -1,0 +1,127 @@
+import { DOCK, floorHeight, isOverDock, PROPS, WADE_DEPTH, WORLD_HALF_SIZE } from './world';
+
+export const WALK_SPEED = 3.6;
+export const RUN_SPEED = 6.4;
+export const JUMP_SPEED = 6;
+export const GRAVITY = 17;
+/** The highest step players walk up without jumping. */
+const STEP_HEIGHT = 0.45;
+/** The steepest ground players can walk up, as height gained per metre. */
+const MAX_SLOPE = 1.3;
+const PLAYER_RADIUS = 0.35;
+
+export interface Body {
+  x: number;
+  y: number;
+  z: number;
+  /** Upward speed, while in the air. */
+  rise: number;
+  grounded: boolean;
+}
+
+export interface MoveInput {
+  /** Direction on the ground, at most 1 long. */
+  x: number;
+  z: number;
+  run: boolean;
+  jump: boolean;
+}
+
+/** Whether a player at `y` can be at a spot: not in deep water, and not inside the dock's planks. */
+function canStand(x: number, z: number, y: number) {
+  if (Math.abs(x) > WORLD_HALF_SIZE || Math.abs(z) > WORLD_HALF_SIZE) return false;
+  if (isOverDock(x, z) && y < DOCK.top - STEP_HEIGHT) return false;
+  return floorHeight(x, z) >= -WADE_DEPTH;
+}
+
+/** Moves a player by one frame, changing `body`. */
+export function step(body: Body, input: MoveInput, seconds: number) {
+  const speed = input.run ? RUN_SPEED : WALK_SPEED;
+  let x = body.x + input.x * speed * seconds;
+  let z = body.z + input.z * speed * seconds;
+
+  for (const prop of PROPS) {
+    const reach = prop.radius + PLAYER_RADIUS;
+    const dx = x - prop.x;
+    const dz = z - prop.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance >= reach) continue;
+    // Right in the middle there is no direction to be pushed in, so any will do
+    const push = distance === 0 ? { x: 1, z: 0 } : { x: dx / distance, z: dz / distance };
+    x = prop.x + push.x * reach;
+    z = prop.z + push.z * reach;
+  }
+
+  // Blocked ahead, a player slides along whichever axis is still free
+  if (canEnter(body, x, z)) {
+    body.x = x;
+    body.z = z;
+  } else if (canEnter(body, x, body.z)) {
+    body.x = x;
+  } else if (canEnter(body, body.x, z)) {
+    body.z = z;
+  }
+
+  const floor = floorHeight(body.x, body.z);
+  if (body.grounded && input.jump) {
+    body.rise = JUMP_SPEED;
+    body.grounded = false;
+  }
+  // Walking down a slope or a small step keeps the feet on the ground
+  if (body.grounded && body.y - floor <= STEP_HEIGHT) {
+    body.y = floor;
+    return;
+  }
+  body.grounded = false;
+  body.rise -= GRAVITY * seconds;
+  body.y += body.rise * seconds;
+  if (body.y <= floor) {
+    body.y = floor;
+    body.rise = 0;
+    body.grounded = true;
+  }
+}
+
+function canEnter(body: Body, x: number, z: number) {
+  if (!canStand(x, z, body.y)) return false;
+  const climb = floorHeight(x, z) - body.y;
+  if (climb <= 0) return true;
+  // The dock's edge is a step, anything else a slope
+  if (isOverDock(x, z)) return climb <= STEP_HEIGHT;
+  return climb <= Math.max(0.02, Math.hypot(x - body.x, z - body.z) * MAX_SLOPE);
+}
+
+/** The highest a jump gets a player above where they jumped from. */
+const JUMP_HEIGHT = JUMP_SPEED ** 2 / (2 * GRAVITY);
+
+/** Whether a position a client sent is one a player can be at. */
+export function isReachable(x: number, y: number, z: number) {
+  const margin = 0.3;
+  const floor = floorHeight(x, z);
+  if (!canStand(x, z, Math.max(y, floor))) return false;
+  return y >= floor - margin && y <= floor + JUMP_HEIGHT + DOCK.top + margin;
+}
+
+/**
+ * Keeps a player's speed honest: distance is earned with time and spent by moving. A slow connection
+ * can deliver a few moves at once, so a little is saved up.
+ */
+export class DistanceBudget {
+  private static readonly most = RUN_SPEED * 1.5;
+  private left = DistanceBudget.most;
+  private last: number;
+
+  constructor(now: number) {
+    this.last = now;
+  }
+
+  /** Takes `distance` metres from the budget at `now` (in ms), or returns false if that's too far too soon. */
+  spend(distance: number, now: number) {
+    const earned = (Math.max(0, now - this.last) / 1000) * RUN_SPEED * 1.15;
+    this.left = Math.min(DistanceBudget.most, this.left + earned);
+    this.last = now;
+    if (distance > this.left) return false;
+    this.left -= distance;
+    return true;
+  }
+}
