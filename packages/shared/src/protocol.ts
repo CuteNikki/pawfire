@@ -5,6 +5,8 @@ export const MAX_NAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 160;
 /** How often positions are sent, both ways, per second. */
 export const SEND_RATE = 15;
+/** How many different dances there are. */
+export const SEEDS = 2 ** 32;
 /** Close code for a camp that has no room left. */
 export const CLOSE_FULL = 4001;
 
@@ -20,6 +22,13 @@ export interface Pose {
   grounded: boolean;
 }
 
+/** One dance. Its number decides which moves follow each other, so everyone with the same one dances in sync. */
+export interface Dance {
+  seed: number;
+  /** When it began, on the server's clock in ms. */
+  since: number;
+}
+
 export interface Player {
   id: string;
   name: string;
@@ -27,23 +36,27 @@ export interface Player {
   pose: Pose;
   /** An emote that goes on until they move, for those who join in the middle of it. */
   emote: Emote | null;
+  /** Which dance it is, while they dance. */
+  dance: Dance | null;
 }
 
 export type ClientEvent =
   /** `at` is where the player was before losing the connection. */
   | { type: 'join'; name: string; look: Look; at?: Pose | undefined }
   | { type: 'move'; pose: Pose }
-  /** Null to stop, such as to stand up again. */
-  | { type: 'emote'; emote: Emote | null }
+  /** Null to stop, such as to stand up again. `seed` is for dances: someone else's to dance along with them. */
+  | { type: 'emote'; emote: Emote | null; seed?: number | undefined }
   | { type: 'chat'; text: string };
 
 export type ServerEvent =
-  | { type: 'welcome'; you: string; players: Player[] }
+  /** `time` is the server's clock in ms, here and below. */
+  | { type: 'welcome'; time: number; you: string; players: Player[] }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
-  /** Everyone who moved since the last one. `time` is the server's clock in ms. */
+  /** Everyone who moved since the last one. */
   | { type: 'moves'; time: number; moves: [id: string, pose: Pose][] }
-  | { type: 'emote'; id: string; emote: Emote | null }
+  /** Dances also go to the dancer, who learns when theirs began. */
+  | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null }
   | { type: 'chat'; id: string; name: string; text: string }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
@@ -70,6 +83,9 @@ function parsePose(value: unknown): Pose | null {
   return { x, y, z, yaw, speed, grounded } as Pose;
 }
 
+const isSeed = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < SEEDS;
+
 /** Reads a client's message, or returns null if it isn't one. Never trust what a client sends. */
 export function parseClientEvent(message: string): ClientEvent | null {
   let event: unknown;
@@ -92,8 +108,12 @@ export function parseClientEvent(message: string): ClientEvent | null {
       const pose = parsePose(event.pose);
       return pose && { type: 'move', pose };
     }
-    case 'emote':
-      return event.emote === null || isEmote(event.emote) ? { type: 'emote', emote: event.emote } : null;
+    case 'emote': {
+      const { emote, seed } = event;
+      if (emote !== null && !isEmote(emote)) return null;
+      if (seed !== undefined && !isSeed(seed)) return null;
+      return { type: 'emote', emote, seed };
+    }
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       return text ? { type: 'chat', text } : null;

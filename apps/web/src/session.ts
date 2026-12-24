@@ -22,6 +22,7 @@ export class Session {
       if (look !== before.look) this.game.setLook(look);
       if (settings !== before.settings) this.game.setSettings(settings);
     });
+    this.game.onPartner = (partner) => useStore.setState({ partner });
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
 
@@ -74,6 +75,11 @@ export class Session {
 
   emote(emote: PickedEmote) {
     this.game.emote(emote);
+  }
+
+  /** Dances the same as whoever dances closest. */
+  danceAlong() {
+    this.game.danceAlong();
   }
 
   /** Frames drawn in the last second. */

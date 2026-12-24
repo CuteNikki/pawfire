@@ -1,9 +1,21 @@
 import * as THREE from 'three';
 
-import { EMOTE_SECONDS, isLasting, isLying, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
+import { EMOTE_SECONDS, isLasting, isLying, RUN_SPEED, type Dance, type Emote, type Look } from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
-import { Change, flail, mirrored, perform, POSES, REST, scratch, Takes, type Action, type Joints } from './cat-poses';
+import {
+  Change,
+  Choreography,
+  flail,
+  mirrored,
+  perform,
+  POSES,
+  REST,
+  scratch,
+  Takes,
+  type Action,
+  type Joints,
+} from './cat-poses';
 import { BELL, catShapes, JOINTS, onHead, SOLES, TAIL } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
@@ -15,6 +27,8 @@ export interface CatState {
   grounded: boolean;
   /** Which way is up from the ground, seen from the cat. Missing on top of things, which are level. */
   ground?: THREE.Vector3;
+  /** The server's clock in ms, which dances go by. */
+  time?: number;
 }
 
 /** Room for the drawn line under whatever touches the ground. */
@@ -88,6 +102,7 @@ export class Cat {
   private expressions = new Expressions();
   private beat: Beat = this.expressions.update('idle', 0);
   private takes = new Takes();
+  private choreography: Choreography | null = null;
   private tailFire = new TailFire();
   private contactShadow = new ContactShadow();
   /** Seconds since it last burned itself. */
@@ -177,8 +192,20 @@ export class Cat {
     return head.localToWorld(onHead(up));
   }
 
-  play(emote: Emote) {
+  /** The dance it's dancing. */
+  get dance() {
+    return this.emote === 'dance' ? (this.choreography?.dance ?? null) : null;
+  }
+
+  /** The server knows best when a dance began. */
+  correct(dance: Dance) {
+    if (this.dance?.seed === dance.seed && this.dance.since !== dance.since)
+      this.choreography = new Choreography(dance);
+  }
+
+  play(emote: Emote, dance: Dance | null = null) {
     this.emote = emote;
+    this.choreography = dance && new Choreography(dance);
     this.takes.next();
     this.hurt = Infinity;
     this.emoteTime = 0;
@@ -200,6 +227,7 @@ export class Cat {
   update(state: CatState, seconds: number) {
     this.time += seconds;
     this.emoteTime += seconds;
+    if (this.dance && state.time !== undefined) this.emoteTime = Math.max(0, (state.time - this.dance.since) / 1000);
     this.bounce += seconds;
     this.hurt += seconds;
     this.tailFire.update(this.time, seconds);
@@ -236,7 +264,10 @@ export class Cat {
 
     const walking = grounded && speed > 0.1;
     const action = this.emote ?? (walking ? 'walk' : grounded ? 'idle' : 'jump');
-    const { style, side } = this.takes.update(action, seconds);
+    const { style, side } =
+      action === 'dance' && this.choreography
+        ? this.choreography.at(this.emoteTime)
+        : this.takes.update(action, seconds);
     const { time } = this;
     if (walking) {
       this.stride += seconds * (5 + speed * 1.7);

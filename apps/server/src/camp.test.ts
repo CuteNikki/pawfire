@@ -98,3 +98,32 @@ test('a camp fills up, with everyone on a free spot of their own', () => {
     }
   }
 });
+
+test('those who dance along share one dance, also after the first one stops', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  clock.now = 1000;
+  camp.handle('anna', { type: 'emote', emote: 'dance', seed: 7 });
+  // The dancer learns when it began, too
+  expect(anna.at(-1)).toEqual({ type: 'emote', id: 'anna', emote: 'dance', dance: { seed: 7, since: 1000 } });
+  clock.now = 4000;
+  camp.handle('ben', { type: 'emote', emote: 'dance', seed: 7 });
+  expect(anna.at(-1)).toMatchObject({ id: 'ben', dance: { seed: 7, since: 1000 } });
+  camp.handle('anna', { type: 'emote', emote: null });
+  clock.now = 9000;
+  camp.handle('anna', { type: 'emote', emote: 'dance', seed: 7 });
+  expect(anna.at(-1)).toMatchObject({ id: 'anna', dance: { since: 1000 } });
+  camp.handle('anna', { type: 'emote', emote: 'dance', seed: 8 });
+  expect(anna.at(-1)).toMatchObject({ id: 'anna', dance: { seed: 8, since: 9000 } });
+});
+
+test('a dance ends when the dancer walks off', () => {
+  const { camp, clock, join } = setup();
+  join('anna');
+  camp.handle('anna', { type: 'emote', emote: 'dance', seed: 7 });
+  expect(join('ben')[0]).toMatchObject({ players: [{ emote: 'dance', dance: { seed: 7, since: 0 } }, {}] });
+  clock.now = 500;
+  camp.handle('anna', { type: 'move', pose: poseAt(SPAWN.x + 1, SPAWN.z) });
+  expect(join('cleo')[0]).toMatchObject({ players: [{ emote: null, dance: null }, {}, {}] });
+});

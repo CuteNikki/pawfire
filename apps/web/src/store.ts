@@ -37,6 +37,8 @@ interface State {
   players: Record<string, Someone>;
   /** One's own id. */
   you: string | null;
+  /** Who there is to dance along with, by id. */
+  partner: string | null;
   chat: ChatLine[];
 }
 
@@ -72,6 +74,7 @@ export const useStore = create<State>(() => ({
   settings: readSettings(),
   players: {},
   you: null,
+  partner: null,
   chat: [],
 }));
 

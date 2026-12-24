@@ -6,11 +6,14 @@ import {
   isLasting,
   isLying,
   lieDown,
+  SEEDS,
   SEND_RATE,
   SPAWN,
   step,
   type Body,
   type ClientEvent,
+  type Dance,
+  type Emote,
   type Look,
   type PickedEmote,
   type Pose,
@@ -33,6 +36,8 @@ const EYE_HEIGHT = 0.85;
 const LOW_EYES = { sit: 0.72, lie: 0.42 };
 /** How far around the player there are shadows, in metres. The menu shows little of the island, but up close. */
 const SHADOW_REACH = { menu: 9, play: 26 };
+/** How close someone dancing has to be to dance along, in metres, and how far they can go before that ends. */
+const PARTNER = { near: 5, far: 6 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
@@ -68,6 +73,10 @@ export class Game {
   private myId = '';
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
+  /** Who there is to dance along with: the closest one who dances something else. */
+  private partner: string | null = null;
+  /** Hears about it when that changes. */
+  onPartner: (id: string | null) => void = () => {};
   private lastSent = '';
   private lastSentAt = 0;
   private lastFrame = performance.now();
@@ -152,12 +161,36 @@ export class Game {
       return;
     }
     const emote = picked === 'lie' ? lieDown(currentEmote) : picked;
+    this.act(emote, emote === 'dance' ? this.danceNow(Math.floor(Math.random() * SEEDS)) : null);
+  }
+
+  /** Joins the closest dance, move for move. */
+  danceAlong() {
+    const dance = this.partner && this.others.get(this.partner)?.cat.dance;
+    if (dance) this.act('dance', dance);
+  }
+
+  private danceNow(seed: number): Dance {
+    return { seed, since: this.clock.time(performance.now()) };
+  }
+
+  private act(emote: Emote, dance: Dance | null) {
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
     if (this.keyboard.direction().lengthSq() === 0) this.speed = 0;
     this.sendPose(performance.now());
-    this.me.cat.play(emote);
-    this.send({ type: 'emote', emote });
+    this.me.cat.play(emote, dance);
+    this.send({ type: 'emote', emote, seed: dance?.seed });
+  }
+
+  /** After losing the connection, the camp has to hear what the cat is still doing. */
+  private goOn() {
+    const { currentEmote } = this;
+    if (!isLasting(currentEmote)) return;
+    const seed = this.me.cat.dance?.seed;
+    // The server's clock may be another one now
+    if (seed !== undefined) this.me.cat.correct(this.danceNow(seed));
+    this.send({ type: 'emote', emote: currentEmote, seed });
   }
 
   /** Gets up, or stops dancing. */
@@ -172,12 +205,14 @@ export class Game {
       case 'welcome': {
         this.clearOthers();
         this.clock = new ServerClock();
+        this.clock.sync(event.time, now);
         this.myId = event.you;
         for (const player of event.players) {
           if (player.id === event.you) this.moveTo(player.pose);
           else this.addOther(new RemoteAvatar(player), player.id);
         }
-        if (!this.playing) Object.assign(this.orbit, PLAY_CAMERA);
+        if (this.playing) this.goOn();
+        else Object.assign(this.orbit, PLAY_CAMERA);
         this.playing = true;
         // A press from before joining doesn't count
         this.keyboard.takeJump();
@@ -197,7 +232,8 @@ export class Game {
         for (const [id, pose] of event.moves) this.others.get(id)?.motion.add(event.time, pose);
         break;
       case 'emote':
-        this.others.get(event.id)?.playLater(event.emote, now);
+        if (event.id !== this.myId) this.others.get(event.id)?.playLater(event.emote, event.dance, now);
+        else if (event.dance) this.me.cat.correct(event.dance);
         break;
       case 'chat':
         (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text);
@@ -243,9 +279,9 @@ export class Game {
     while ((this.frames[0] ?? now) <= now - 1000) this.frames.shift();
 
     if (this.playing) this.walk(seconds);
-    this.me.update(this.pose(), seconds);
-    const time = this.clock.playbackTime(now);
-    for (const other of this.others.values()) other.show(time, now, seconds);
+    this.me.update(this.pose(), seconds, this.clock.time(now));
+    for (const other of this.others.values()) other.show(this.clock, now, seconds);
+    this.findPartner();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
 
     const eyes = this.eyes();
@@ -260,6 +296,22 @@ export class Game {
     this.portraits.takeNext(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  private findPartner() {
+    const mine = this.me.cat.dance?.seed;
+    let closest: string | null = null;
+    let least = Infinity;
+    for (const [id, { cat }] of this.others) {
+      if (!cat.dance || cat.dance.seed === mine) continue;
+      const distance = cat.root.position.distanceTo(this.me.cat.root.position);
+      if (distance > (id === this.partner ? PARTNER.far : PARTNER.near) || distance >= least) continue;
+      closest = id;
+      least = distance;
+    }
+    if (closest === this.partner) return;
+    this.partner = closest;
+    this.onPartner(closest);
   }
 
   /** Everyone on the island, for the animals. */

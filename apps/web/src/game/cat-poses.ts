@@ -1,4 +1,4 @@
-import { isLying, type Emote, type Lying } from '@campfire/shared';
+import { createRandom, isLying, type Dance, type Emote, type Lying } from '@campfire/shared';
 
 import { turn } from './remote-motion';
 
@@ -783,7 +783,8 @@ export class Takes {
   /** 1 as described, -1 mirrored. */
   side = 1;
   private action: Action | null = 'idle';
-  private left = 3;
+  /** Seconds until it does something else. */
+  left = 3;
   private last: Partial<Record<Action, number>> = {};
 
   constructor(private random: () => number = Math.random) {}
@@ -799,7 +800,7 @@ export class Takes {
     return this;
   }
 
-  private pick(action: Action) {
+  pick(action: Action) {
     const count = POSES[action].length;
     const last = this.last[action];
     this.style = Math.floor(this.random() * (last === undefined ? count : count - 1));
@@ -809,5 +810,24 @@ export class Takes {
     this.left = min === Infinity ? min : min + this.random() * (max - min);
     this.last[action] = this.style;
     this.action = action;
+  }
+}
+
+/** Which moves a dance is made of, and when: the same for everyone who dances it, on every screen. */
+export class Choreography {
+  private takes: Takes;
+  private until = 0;
+
+  constructor(readonly dance: Dance) {
+    this.takes = new Takes(createRandom(dance.seed));
+  }
+
+  /** The move that many seconds into the dance. Time only goes ahead. */
+  at(seconds: number): Pick<Takes, 'style' | 'side'> {
+    while (seconds >= this.until) {
+      this.takes.pick('dance');
+      this.until += this.takes.left;
+    }
+    return this.takes;
   }
 }

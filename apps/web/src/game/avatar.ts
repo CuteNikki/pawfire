@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-import { floorHeight, isInFire, type Emote, type Look, type Player, type Pose } from '@campfire/shared';
+import { floorHeight, isInFire, type Dance, type Emote, type Look, type Player, type Pose } from '@campfire/shared';
 
 import { Cat } from './cat';
-import { PLAYBACK_DELAY, RemoteMotion } from './remote-motion';
+import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
@@ -68,14 +68,15 @@ export class Avatar {
     this.cat.root.rotation.y = pose.yaw;
   }
 
-  update(pose: Pose, seconds: number) {
+  /** `time` is the server's clock. */
+  update(pose: Pose, seconds: number, time: number) {
     if (this.bubbleTime > 0) {
       this.bubbleTime -= seconds;
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
-    this.cat.update({ ...pose, ground: slopeAt(pose) }, seconds);
+    this.cat.update({ ...pose, ground: slopeAt(pose), time }, seconds);
   }
 
   dispose() {
@@ -88,28 +89,28 @@ export class Avatar {
 /** Another player. */
 export class RemoteAvatar extends Avatar {
   readonly motion: RemoteMotion;
-  private pending: { emote: Emote | null; at: number } | null = null;
+  private pending: { emote: Emote | null; dance: Dance | null; at: number } | null = null;
 
   constructor(player: Player) {
     super(player.look, player.name);
     this.motion = new RemoteMotion(player.pose);
     this.place(player.pose);
-    if (player.emote) this.cat.play(player.emote);
+    if (player.emote) this.cat.play(player.emote, player.dance);
   }
 
   /** Emotes wait as long as positions do, or a player would sit down before they arrive. */
-  playLater(emote: Emote | null, now: number) {
-    this.pending = { emote, at: now + PLAYBACK_DELAY + 50 };
+  playLater(emote: Emote | null, dance: Dance | null, now: number) {
+    this.pending = { emote, dance, at: now + PLAYBACK_DELAY + 50 };
   }
 
-  show(time: number, now: number, seconds: number) {
-    const pose = this.motion.at(time);
+  show(clock: ServerClock, now: number, seconds: number) {
+    const pose = this.motion.at(clock.playbackTime(now));
     if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
     if (this.pending && now >= this.pending.at) {
-      if (this.pending.emote) this.cat.play(this.pending.emote);
+      if (this.pending.emote) this.cat.play(this.pending.emote, this.pending.dance);
       else this.cat.stopLooping();
       this.pending = null;
     }
-    this.update(pose, seconds);
+    this.update(pose, seconds, clock.time(now));
   }
 }

@@ -2,9 +2,22 @@ import { expect, test } from 'bun:test';
 
 import { LYING } from '@campfire/shared';
 
-import { Change, mirrored, POSES, REST, Takes, type Action, type Joints } from './cat-poses';
+import { Change, Choreography, mirrored, POSES, REST, Takes, type Action, type Joints } from './cat-poses';
 
 const ACTIONS = Object.keys(POSES) as Action[];
+
+test('a dance looks the same to everyone, whenever they start watching', () => {
+  const dance = { seed: 1234, since: 0 };
+  const whole = new Choreography(dance);
+  const moves = new Set<string>();
+  for (let time = 0; time < 300; time += 0.7) {
+    const { style, side } = whole.at(time);
+    moves.add(`${style} ${side}`);
+    const late = new Choreography(dance).at(time);
+    expect([late.style, late.side]).toEqual([style, side]);
+  }
+  expect(moves.size).toBe(POSES.dance.length * 2);
+});
 
 test('doing something again never looks the same twice in a row, and uses either side unless it lies on one', () => {
   for (const action of ACTIONS) {

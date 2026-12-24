@@ -15,9 +15,14 @@ export class ServerClock {
     this.offset = this.offset === null ? offset : Math.max(offset, this.offset - 0.05);
   }
 
+  /** What the server's clock says. */
+  time(now: number) {
+    return now + (this.offset ?? 0);
+  }
+
   /** The moment to show, on the server's clock. */
   playbackTime(now: number) {
-    return now + (this.offset ?? 0) - PLAYBACK_DELAY;
+    return this.time(now) - PLAYBACK_DELAY;
   }
 }
 

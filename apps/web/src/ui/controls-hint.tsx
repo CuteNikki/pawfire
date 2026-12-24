@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { Key } from './key';
+
 const SEEN = 'campfire:seen-controls';
 /** How long it stays, in ms, before it fades. */
 const STAY = 9000;
@@ -42,12 +44,12 @@ export function ControlsHint() {
 
   return (
     <dl
-      className={`absolute top-16 left-1/2 grid w-max max-w-[calc(100%-2rem)] -translate-x-1/2 grid-cols-2 gap-x-6 gap-y-2 rounded-xl bg-card px-5 py-4 text-sm shadow-lg transition-[opacity,visibility] duration-700 sm:grid-cols-3 pointer-coarse:hidden ${faded ? 'invisible opacity-0' : ''}`}
+      className={`grid w-max max-w-full grid-cols-2 gap-x-6 gap-y-2 rounded-xl bg-card px-5 py-4 text-sm shadow-lg transition-[opacity,visibility] duration-700 sm:grid-cols-3 pointer-coarse:hidden ${faded ? 'invisible opacity-0' : ''}`}
     >
       {CONTROLS.map(([key, action]) => (
         <div key={key} className='flex items-center gap-2'>
           <dt>
-            <kbd className='rounded-md border border-input bg-muted px-2 py-0.5 font-sans font-bold'>{key}</kbd>
+            <Key>{key}</Key>
           </dt>
           <dd className='text-muted-foreground'>{action}</dd>
         </div>

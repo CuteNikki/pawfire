@@ -6,6 +6,7 @@ import {
   MAX_PLAYERS,
   SPAWN,
   type ClientEvent,
+  type Dance,
   type Player,
   type Pose,
   type ServerEvent,
@@ -39,7 +40,7 @@ export class Camp {
 
   join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send']) {
     const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
-    const player: Player = { id, name: event.name, look: event.look, pose, emote: null };
+    const player: Player = { id, name: event.name, look: event.look, pose, emote: null, dance: null };
     const now = this.now();
 
     this.broadcast({ type: 'joined', player });
@@ -51,7 +52,12 @@ export class Camp {
       emotes: new RateLimit(8, 3000, now),
       moved: false,
     });
-    send({ type: 'welcome', you: id, players: [...this.members.values()].map((member) => member.player) });
+    send({
+      type: 'welcome',
+      time: this.time,
+      you: id,
+      players: [...this.members.values()].map((member) => member.player),
+    });
   }
 
   leave(id: string) {
@@ -72,14 +78,15 @@ export class Camp {
           return;
         }
         player.pose = pose;
-        if (distance > 0 || !pose.grounded) player.emote = null;
+        if (distance > 0 || !pose.grounded) player.emote = player.dance = null;
         member.moved = true;
         return;
       }
       case 'emote':
         if (!member.emotes.take(this.now())) return;
         player.emote = isLasting(event.emote) ? event.emote : null;
-        this.broadcast({ type: 'emote', id, emote: event.emote }, id);
+        player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
+        this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
         return;
       case 'chat':
         if (!member.chats.take(this.now())) return;
@@ -95,7 +102,17 @@ export class Camp {
       member.moved = false;
       moves.push([id, member.player.pose]);
     }
-    if (moves.length) this.broadcast({ type: 'moves', time: Math.round(this.now()), moves });
+    if (moves.length) this.broadcast({ type: 'moves', time: this.time, moves });
+  }
+
+  private get time() {
+    return Math.round(this.now());
+  }
+
+  /** The dance with this number: the one someone is already dancing, or a new one. */
+  private dance(seed: number): Dance {
+    for (const { player } of this.members.values()) if (player.dance?.seed === seed) return player.dance;
+    return { seed, since: this.time };
   }
 
   private broadcast(event: ServerEvent, except?: string) {

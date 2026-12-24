@@ -30,6 +30,9 @@ test('refuses anything else', () => {
     { type: 'move', pose: { ...pose, x: 'far' } },
     { type: 'move', pose: { ...pose, y: null } },
     { type: 'emote', emote: 'fly' },
+    { type: 'emote', emote: 'dance', seed: 1.5 },
+    { type: 'emote', emote: 'dance', seed: -1 },
+    { type: 'emote', emote: 'dance', seed: 2 ** 32 },
     { type: 'chat', text: '   ' },
     { type: 'chat', text: 5 },
   ]) {

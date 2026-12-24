@@ -9,6 +9,7 @@ import { useStore } from '@/store';
 
 import { Chat } from './chat';
 import { ControlsHint } from './controls-hint';
+import { DanceAlong } from './dance-along';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { PlayerList } from './player-list';
@@ -33,6 +34,7 @@ export function Hud({ session }: { session: Session }) {
   const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
 
   const stop = useCallback(() => session.stopEmote(), [session]);
+  const danceAlong = useCallback(() => session.danceAlong(), [session]);
 
   // The number keys are a shortcut past the wheel
   useEffect(() => {
@@ -82,13 +84,18 @@ export function Hud({ session }: { session: Session }) {
 
       <Fps session={session} />
 
-      {reconnecting ? (
-        <output className='absolute top-16 left-1/2 -translate-x-1/2 rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
-          Connection lost, reconnecting...
-        </output>
-      ) : (
-        <ControlsHint />
-      )}
+      <div className='absolute inset-x-4 top-16 flex flex-col items-center gap-2'>
+        {reconnecting ? (
+          <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
+            Connection lost, reconnecting...
+          </output>
+        ) : (
+          <>
+            <DanceAlong onJoin={danceAlong} />
+            <ControlsHint />
+          </>
+        )}
+      </div>
 
       <Chat onSend={(text) => session.say(text)} />
       <EmoteWheel
