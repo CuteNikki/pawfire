@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 interface Props<Option extends string> {
   /** What is being picked, such as "Eyes". */
@@ -37,6 +37,8 @@ export function Swatches<Option extends string>({
   ...props
 }: Props<Option> & { paints: Record<Option, { name: string; color: string }> }) {
   const { label, value, onChange, disabled } = props;
+  // Of its own, as only one of all options with the same name can be picked
+  const name = useId();
   return (
     <OptionGroup label={label} value={disabled ? '-' : paints[value].name} disabled={disabled}>
       <div className='grid grid-cols-10 gap-1.5'>
@@ -49,7 +51,7 @@ export function Swatches<Option extends string>({
           >
             <input
               type='radio'
-              name={label}
+              name={name}
               className='sr-only'
               aria-label={paints[option].name}
               checked={option === value}
@@ -69,6 +71,8 @@ export function Choices<Option extends string>({
   ...props
 }: Props<Option> & { names: Record<Option, string> }) {
   const { label, value, onChange, disabled } = props;
+  // Of its own, as only one of all options with the same name can be picked
+  const name = useId();
   return (
     <OptionGroup label={label} value={names[value]} disabled={disabled}>
       <div className='grid grid-cols-3 gap-2'>
@@ -79,7 +83,7 @@ export function Choices<Option extends string>({
           >
             <input
               type='radio'
-              name={label}
+              name={name}
               className='sr-only'
               checked={option === value}
               onChange={() => onChange(option)}
