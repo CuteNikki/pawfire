@@ -59,7 +59,7 @@ function Classics() {
       {/* Three rows for everyone, so nothing moves from one animal to the next. The rest scrolls. */}
       <ul
         key={species}
-        className='-m-1 grid aspect-4/3 scrollbar-thin [scrollbar-color:var(--input)_transparent] [scrollbar-gutter:stable] grid-cols-4 content-start gap-3 overflow-y-auto overscroll-contain p-1'
+        className='-m-1 grid aspect-4/3 scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-4 content-start gap-3 overflow-y-auto overscroll-contain p-1'
       >
         {PRESETS[species].map(({ name, look }) => (
           <li key={name}>
