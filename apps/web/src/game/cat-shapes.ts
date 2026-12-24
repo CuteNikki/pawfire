@@ -112,12 +112,22 @@ function makeArm(side: number) {
   return measure(geometry, 'fold', (_x, y) => 1 - THREE.MathUtils.smoothstep(-y, 0.0, 0.1));
 }
 
+const skull = join(
+  0.16,
+  ball([0, 0.02, 0], [0.335, 0.262, 0.285]),
+  mirrored(ball([0.15, -0.075, 0.02], [0.235, 0.185, 0.252])),
+);
+
+/** Where the head ends in a direction from its middle, as if it had no ears. */
+export function onHead(direction: THREE.Vector3) {
+  const { x, y, z } = direction;
+  let distance = 0.5;
+  // Coming closer by as much as is certainly free
+  for (let i = 0; i < 12; i++) distance -= skull(x * distance, y * distance, z * distance);
+  return direction.clone().multiplyScalar(distance);
+}
+
 function makeHead() {
-  const skull = join(
-    0.16,
-    ball([0, 0.02, 0], [0.335, 0.262, 0.285]),
-    mirrored(ball([0.15, -0.075, 0.02], [0.235, 0.185, 0.252])),
-  );
   const ear = wedge(EAR, 0.024, 0.15, 0);
   const muzzle = mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06]));
   const field = join(0.05, join(0.09, skull, mirrored(ear)), muzzle);

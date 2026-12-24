@@ -4,7 +4,8 @@ import { EMOTE_SECONDS, isLying, RUN_SPEED, type Emote, type Look } from '@campf
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import { flail, mirrored, POSES, REST, Takes, type Joints } from './cat-poses';
-import { BELL, catShapes, JOINTS, SOLES, TAIL } from './cat-shapes';
+import { BELL, catShapes, JOINTS, onHead, SOLES, TAIL } from './cat-shapes';
+import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
 import { turn } from './remote-motion';
@@ -38,8 +39,6 @@ const JUMP_FACES: [EyesShape, MouthShape][] = [
   ['stars', 'laugh'],
   ['wide', 'grin'],
 ];
-/** How far the top of the head is above the neck. */
-const HEAD_TOP = 0.29;
 
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
@@ -135,7 +134,9 @@ export class Cat {
 
   /** The middle of the top of its head, between the ears. */
   headTop() {
-    return this.bones.head.localToWorld(new THREE.Vector3(0, HEAD_TOP, 0));
+    const { head } = this.bones;
+    const up = UP.clone().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()).invert());
+    return head.localToWorld(onHead(up));
   }
 
   play(emote: Emote) {
