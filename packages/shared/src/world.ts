@@ -140,9 +140,9 @@ function place(kind: PropKind, x: number, z: number, radius: number, rotation = 
 /** The camp around the fire, placed by hand. */
 const CAMP: Prop[] = [
   place('campfire', CAMPFIRE.x, CAMPFIRE.z, 0.95),
-  place('log', -3.1, 0.4, 0.75, Math.PI / 2),
-  place('log', 3.1, 0.4, 0.75, Math.PI / 2),
-  place('log', 0, -3.1, 0.75),
+  place('log', -3.1, 0.35, 0.75, Math.PI / 2 + 0.16),
+  place('log', 3, 0.75, 0.7, Math.PI / 2 - 0.24, 0.92),
+  place('log', 0.2, -3.2, 0.82, 0.08, 1.1),
   place('tent', -6.8, -5.4, 2.4, 0.9),
   place('tent', 6.6, -5.8, 2.4, -0.85),
   place('sign', 4.3, 9.5, 0.35, 0.25),

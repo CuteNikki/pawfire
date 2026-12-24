@@ -14,7 +14,6 @@ import {
   TENT,
   terrainHeight,
   WORLD_HALF_SIZE,
-  type Prop,
   type PropKind,
 } from '@campfire/shared';
 
@@ -28,6 +27,7 @@ import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
 import { disposeTree, drawn, makeOutline, outlined, painted, toon } from './toon';
+import { makeLog } from './wood';
 
 const COLORS = {
   bark: '#7a5238',
@@ -54,12 +54,16 @@ export class Island {
     this.root.add(makeGround(), this.makeSea(), makeDock(), makeRocks());
     this.root.add(this.makePines(), this.makeOaks(), this.plants.root, this.buoys.mesh);
 
+    const made: Partial<Record<PropKind, number>> = {};
     for (const prop of PROPS) {
       const make = HAND_MADE[prop.kind];
       if (!make) continue;
-      const object = make(this.air);
+      const index = made[prop.kind] ?? 0;
+      made[prop.kind] = index + 1;
+      const object = make(this.air, index);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
+      object.scale.setScalar(prop.scale);
       this.root.add(object);
     }
 
@@ -382,23 +386,6 @@ function makeDock() {
   return group;
 }
 
-function makeLog() {
-  const group = new THREE.Group();
-  const bark = outlined(
-    new THREE.CylinderGeometry(0.27, 0.29, 1.9, 14).rotateZ(Math.PI / 2),
-    toon({ color: COLORS.bark }),
-  );
-  for (const side of [-1, 1]) {
-    const end = new THREE.Mesh(new THREE.CircleGeometry(0.23, 14), toon({ color: '#e3bd8c' }));
-    end.position.x = side * 0.956;
-    end.rotation.y = (side * Math.PI) / 2;
-    bark.add(end);
-  }
-  bark.position.y = 0.24;
-  group.add(bark);
-  return group;
-}
-
 function makeCampfire() {
   const group = new THREE.Group();
   const stones = Array.from({ length: 10 }, (_, i) => {
@@ -518,8 +505,13 @@ function makeSign() {
   return group;
 }
 
-const HAND_MADE: Partial<Record<Prop['kind'], (air: Air) => THREE.Object3D>> = {
-  log: makeLog,
+/** `index` counts those of the same kind, for no two to be the same. */
+const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number) => THREE.Object3D>> = {
+  log: (_air, index) => {
+    const group = new THREE.Group();
+    group.add(makeLog(index));
+    return group;
+  },
   campfire: makeCampfire,
   tent: makeTent,
   sign: makeSign,
