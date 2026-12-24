@@ -1,5 +1,5 @@
 import { ceilingAt, HIGHEST_TOP, pushOut, surfaceAt } from './surfaces';
-import { DOCK, floorHeight, isOverDock, PROPS, WADE_DEPTH, WORLD_HALF_SIZE } from './world';
+import { DOCK, floorHeight, isOverDock, PROPS, SEA_END, WADE_DEPTH } from './world';
 
 export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 6.4;
@@ -44,17 +44,22 @@ export interface MoveInput {
   jump: boolean;
 }
 
-/** Whether a player at `y` can be at a spot: not in deep water, and not inside the dock's planks. */
+/** How much slower players get in water up to their chin, as a part of their speed. */
+const WADING = 0.45;
+/** The furthest down anyone sinks. */
+export const SINK_DEPTH = 1.9;
+
+/** Whether a player at `y` can be at a spot: not too far out, and not inside the dock's planks. */
 function canStand(x: number, z: number, y: number) {
-  if (Math.abs(x) > WORLD_HALF_SIZE || Math.abs(z) > WORLD_HALF_SIZE) return false;
-  if (isOverDock(x, z) && y < DOCK.top - STEP_HEIGHT) return false;
-  return floorHeight(x, z) >= -WADE_DEPTH;
+  if (Math.hypot(x, z) > SEA_END) return false;
+  return !isOverDock(x, z) || y >= DOCK.top - STEP_HEIGHT;
 }
 
 /** Brings a player closer to the speed they want. */
 function speedUp(body: Body, { x, z, run }: MoveInput, seconds: number) {
   // There's nothing to push off from in the air, so running has to start before the jump
-  const speed = body.grounded ? (run ? RUN_SPEED : WALK_SPEED) : body.pace;
+  const wading = 1 - WADING * Math.min(1, Math.max(0, -body.y / WADE_DEPTH));
+  const speed = body.grounded ? (run ? RUN_SPEED : WALK_SPEED) * wading : body.pace;
   const push = body.grounded ? (x || z ? PUSH.start : PUSH.stop) : PUSH.air;
   const [dx, dz] = [x * speed - body.vx, z * speed - body.vz];
   const part = Math.min(1, (push * seconds) / (Math.hypot(dx, dz) || 1));
@@ -135,7 +140,9 @@ export function isReachable(x: number, y: number, z: number) {
   const margin = 0.3;
   const floor = floorHeight(x, z);
   if (!canStand(x, z, Math.max(y, floor))) return false;
-  return y >= floor - margin && y <= floor + JUMP_HEIGHT + HIGHEST_TOP + margin;
+  return (
+    y >= Math.max(floor, -SINK_DEPTH) - margin && y <= Math.max(floor, -WADE_DEPTH) + JUMP_HEIGHT + HIGHEST_TOP + margin
+  );
 }
 
 /**

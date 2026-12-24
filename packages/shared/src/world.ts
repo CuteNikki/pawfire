@@ -22,12 +22,18 @@ export interface Prop extends Point {
   radius: number;
 }
 
-/** How deep players can wade. */
-export const WADE_DEPTH = 0.35;
+/** How deep players can wade: up to their chin. Further out it goes down steeply. */
+export const WADE_DEPTH = 0.62;
+/** The shallows: down to here the beach just goes on, and then it levels off until it's almost `WADE_DEPTH` deep. */
+const SHALLOWS = { beach: 0.35, floor: 0.6 };
+/** Where they end, as how deep the beach would be there if it went on, and where the seabed is reached again. */
+const DROP = { from: 1.6, to: 2.4 };
 /** The seabed stops here. */
 const SEABED = -4;
 /** Half the width of the square that holds the whole island and its shallows. */
 export const WORLD_HALF_SIZE = 72;
+/** Nobody gets further out than this from the middle, in metres. */
+export const SEA_END = 66;
 
 const SHORE_RADIUS = 44;
 const CAMP_RADIUS = 10;
@@ -52,8 +58,8 @@ function smoothstep(from: number, to: number, value: number) {
   return t * t * (3 - 2 * t);
 }
 
-/** Height of the ground, without the dock. */
-export function terrainHeight(x: number, z: number) {
+/** Height of the ground as if the beach went on evenly into the sea. */
+export function beachHeight(x: number, z: number) {
   const distance = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
   // The coast wobbles in and out, but not at the dock, which has to meet the beach
@@ -72,6 +78,17 @@ export function terrainHeight(x: number, z: number) {
   return land * (1 - sea) + SEABED * sea;
 }
 
+/** Height of the ground, without the dock. */
+export function terrainHeight(x: number, z: number) {
+  const height = beachHeight(x, z);
+  const { beach, floor } = SHALLOWS;
+  if (height > -beach) return height;
+  const room = floor - beach;
+  const shallow = beach + room * (1 - Math.exp((height + beach) / room));
+  const drop = smoothstep(DROP.from, DROP.to, -height);
+  return -(shallow + (Math.max(-height, floor - SEABED / 2) - shallow) * drop);
+}
+
 /** 1 in the direction of the dock, falling to 0 around it. */
 function dockSide(x: number, z: number) {
   return z > 0 ? 1 - smoothstep(6, 16, Math.abs(x)) : 0;
@@ -87,9 +104,29 @@ export function floorHeight(x: number, z: number) {
   return isOverDock(x, z) ? Math.max(DOCK.top, terrain) : terrain;
 }
 
+/** Whether the sea is too deep to stand in at a spot. */
+export const isDeep = (x: number, z: number) => floorHeight(x, z) < -WADE_DEPTH;
+
+/** The closest dry and free spot on the beach for someone out at sea. */
+export function shoreNear(x: number, z: number): Point {
+  const direction = Math.atan2(z, x);
+  for (let i = 0; i < 200; i++) {
+    // A little further to either side each time
+    const angle = direction + Math.ceil(i / 2) * 0.03 * (i % 2 ? 1 : -1);
+    for (let distance = SEA_END; distance > 0; distance -= 0.25) {
+      const spot = { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance };
+      if (terrainHeight(spot.x, spot.z) < 0.35) continue;
+      const free = Math.abs(spot.x) > DOCK.maxX + 0.6 || spot.z < DOCK.minZ - 0.6;
+      if (free && !isBlocked(spot.x, spot.z)) return spot;
+      break;
+    }
+  }
+  return SPAWN;
+}
+
 /** Whether something stands, or the sea is too deep, at a spot. */
 export function isBlocked(x: number, z: number) {
-  if (floorHeight(x, z) < -WADE_DEPTH) return true;
+  if (isDeep(x, z)) return true;
   return PROPS.some((prop) => Math.hypot(x - prop.x, z - prop.z) < prop.radius);
 }
 

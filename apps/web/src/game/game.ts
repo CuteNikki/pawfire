@@ -3,17 +3,21 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
   floorHeight,
+  isDeep,
   isLasting,
   isLying,
   isTouch,
   lieDown,
   SEEDS,
   SEND_RATE,
+  shoreNear,
+  SINK_DEPTH,
   SPAWN,
   STANDING,
   step,
   surfaceAt,
   TOUCH_REACH,
+  WADE_DEPTH,
   WALK_SPEED,
   type Body,
   type ClientEvent,
@@ -37,6 +41,7 @@ import { Island } from './island';
 import { Portraits } from './portraits';
 import { ServerClock, turn } from './remote-motion';
 import { Sky } from './sky';
+import { Splashes } from './splash';
 
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
@@ -79,6 +84,13 @@ const HUG_PATIENCE = 1;
  * `seconds` is how long a tap may take, and `ahead` how close, in radians, is facing that way already.
  */
 const TAP = { seconds: 0.14, ahead: 0.2 };
+/** In deep water: how long a cat keeps its nose above it, and when it's gone, in seconds. */
+const SINK = { struggle: 1.7, gone: 2.6 };
+/** How fast it drifts off the ledge until there's room to sink, in m/s. */
+const DRIFT = 1.4;
+/** How far above the sand it comes back, in metres. */
+const WASHED_UP = 0.5;
+
 /** What a cat did before someone patted or hugged it, and how long until it goes back to that. */
 interface Before {
   at: THREE.Vector3;
@@ -111,6 +123,7 @@ export class Game {
   private sky = new Sky();
   private island = new Island();
   private creatures = new Creatures(this.island.plants.flowers);
+  private splashes = new Splashes();
   private visitors = new Map<string, Visitor>();
   private listeners = new AbortController();
   private keyboard = new Keyboard(this.listeners.signal);
@@ -146,6 +159,8 @@ export class Game {
   /** On the way to someone, to touch them. `left` is how much longer it tries, in seconds. */
   private errand: { touch: Touch; to: string; left: number } | null = null;
   private before: Before | null = null;
+  /** How long it has been in deep water, in seconds. */
+  private sinking: number | null = null;
   /** The edge it's about to sit down on. `left` is how much longer it tries to get there, in seconds. */
   private seat: { x: number; z: number; yaw: number; left: number } | null = null;
   /** Who pats the player. */
@@ -168,7 +183,7 @@ export class Game {
 
     this.renderer.shadowMap.enabled = true;
     this.scene.fog = this.sky.fog;
-    this.scene.add(this.sky.root, this.island.root, this.creatures.root);
+    this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root);
 
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, MENU_CAMERA);
@@ -442,7 +457,8 @@ export class Game {
         ]);
         break;
       case 'correct':
-        this.moveTo(event.pose);
+        // Whoever is going under ends up on the beach anyway, and would only start over
+        if (this.sinking === null) this.moveTo(event.pose);
     }
   }
 
@@ -467,6 +483,7 @@ export class Game {
     this.me.dispose();
     this.portraits.dispose();
     this.creatures.dispose();
+    this.splashes.dispose();
     this.island.dispose();
     this.sky.dispose();
     catShapes.dispose();
@@ -494,6 +511,13 @@ export class Game {
     const visitors = this.whoIsThere(seconds);
     this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
     this.creatures.update(seconds, visitors);
+    this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
+    for (const { cat } of this.everyone().values()) {
+      if (!cat.isShaking || Math.random() > seconds * 60) continue;
+      const { x, y, z } = cat.headTop();
+      this.splashes.spray(x, y - 0.25, z, 2, 2);
+    }
+    this.splashes.update(seconds);
     this.me.cat.hasGuest = this.guestOn('');
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
@@ -501,6 +525,10 @@ export class Game {
     this.portraits.takeNext(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  private everyone() {
+    return new Map<string, Avatar>([[this.myId, this.me], ...this.others]);
   }
 
   private findNeighbor() {
@@ -531,7 +559,7 @@ export class Game {
 
   /** Brings those who pat or hug together, and ends it once one of them is gone. */
   private joinPaws() {
-    const cats = new Map([[this.myId, this.me], ...this.others]);
+    const cats = this.everyone();
     this.patting = null;
     for (const { cat } of cats.values()) {
       if (!isTouch(cat.currentEmote)) continue;
@@ -614,7 +642,36 @@ export class Game {
     return { x: way.x, z: way.y };
   }
 
+  /** Out of its depth: struggles, goes under, and washes up on the beach nearby. */
+  private sink(seconds: number, sinking: number) {
+    const { body } = this;
+    this.keyboard.takeJump();
+    const time = (this.sinking = sinking + seconds);
+    const down = Math.max(0, (time - SINK.struggle) / (SINK.gone - SINK.struggle));
+    const target = -WADE_DEPTH - 0.08 + Math.sin(time * 8) * 0.06 - (SINK_DEPTH - WADE_DEPTH) * down ** 2;
+    body.y += (target - body.y) * (1 - Math.exp(-9 * seconds));
+    if (floorHeight(body.x, body.z) > -SINK_DEPTH) {
+      const away = (DRIFT * seconds) / Math.hypot(body.x, body.z);
+      body.x += body.x * away;
+      body.z += body.z * away;
+    }
+    this.speed = 0;
+    if (time < SINK.gone) return;
+    const { x, z } = this.pose();
+    const shore = shoreNear(x, z);
+    this.sinking = null;
+    const y = floorHeight(shore.x, shore.z) + WASHED_UP;
+    // Looking at the sea it came from
+    Object.assign(body, { ...shore, ...STANDING, y, grounded: false });
+    this.yaw = Math.atan2(x - shore.x, z - shore.z);
+    this.sendPose(performance.now());
+  }
+
   private walk(seconds: number) {
+    if (this.sinking !== null) {
+      this.sink(seconds, this.sinking);
+      return;
+    }
     const direction = this.keyboard.direction();
     const steering = direction.lengthSq() > 0;
     // Up on the keyboard is away from the camera
@@ -669,6 +726,13 @@ export class Game {
     }
     const before = { x: this.body.x, z: this.body.z };
     step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
+    if (this.body.y <= -WADE_DEPTH && isDeep(this.body.x, this.body.z)) {
+      this.sinking = 0;
+      this.body.grounded = false;
+      this.errand = this.before = this.seat = this.heading = null;
+      this.me.cat.stopLooping();
+      return;
+    }
 
     if (moving) this.yaw += turn(this.yaw, way) * (1 - Math.exp(-14 * seconds));
     if (moving || this.isTouching) this.heading = null;
@@ -700,7 +764,7 @@ export class Game {
   private moveTo(pose: Pose) {
     Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, ...STANDING, grounded: pose.grounded });
     this.yaw = pose.yaw;
-    this.heading = this.before = this.seat = null;
+    this.heading = this.before = this.seat = this.sinking = null;
     this.speed = 0;
     this.lastSent = JSON.stringify(this.pose());
   }

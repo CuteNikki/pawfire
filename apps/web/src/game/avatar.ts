@@ -4,8 +4,10 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import {
   DOCK,
   floorHeight,
+  isDeep,
   isInFire,
   isOverDock,
+  WADE_DEPTH,
   type Dance,
   type Emote,
   type Look,
@@ -55,6 +57,8 @@ export class Avatar {
   private words = document.createElement('div');
   private labelObject: CSS2DObject;
   private bubbleTime = 0;
+  /** Where it is now. */
+  pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, grounded: true };
 
   constructor(
     look: Look,
@@ -104,6 +108,7 @@ export class Avatar {
   }
 
   place(pose: Pose) {
+    this.pose = pose;
     this.cat.root.position.set(pose.x, pose.y, pose.z);
     this.cat.root.rotation.y = pose.yaw;
   }
@@ -116,8 +121,9 @@ export class Avatar {
     }
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
+    const sinking = !pose.grounded && pose.y < -WADE_DEPTH * 0.8 && isDeep(pose.x, pose.z);
     const dangling = this.cat.currentEmote === 'sit' && dangles(pose, pose.yaw);
-    this.cat.update({ ...pose, ground: dangling ? undefined : slopeAt(pose), dangling, time, view }, seconds);
+    this.cat.update({ ...pose, ground: dangling ? undefined : slopeAt(pose), dangling, sinking, time, view }, seconds);
   }
 
   dispose() {

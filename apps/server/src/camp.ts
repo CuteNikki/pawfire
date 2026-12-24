@@ -1,9 +1,11 @@
 import {
   DistanceBudget,
   floorHeight,
+  isDeep,
   isLasting,
   isReachable,
   MAX_PLAYERS,
+  shoreNear,
   SPAWN,
   TOUCH_REACH,
   type ClientEvent,
@@ -23,6 +25,14 @@ interface Member {
   chats: RateLimit;
   emotes: RateLimit;
   moved: boolean;
+}
+
+/** Whether someone who went under comes back on the beach, which is the only way to get far at once. */
+function isWashedAshore(from: Pose, to: Pose) {
+  if (!isDeep(from.x, from.z) || from.y > 0) return false;
+  const shore = shoreNear(from.x, from.z);
+  // They may have drifted a little since they were last heard of
+  return Math.hypot(to.x - shore.x, to.z - shore.z) < 3;
 }
 
 /** One island and the players on it. */
@@ -75,7 +85,8 @@ export class Camp {
       case 'move': {
         const { pose } = event;
         const distance = Math.hypot(pose.x - player.pose.x, pose.z - player.pose.z);
-        if (!isReachable(pose.x, pose.y, pose.z) || !member.distance.spend(distance, this.now())) {
+        const isAllowed = isReachable(pose.x, pose.y, pose.z);
+        if (!isAllowed || !(isWashedAshore(player.pose, pose) || member.distance.spend(distance, this.now()))) {
           member.send({ type: 'correct', pose: player.pose });
           return;
         }

@@ -124,7 +124,9 @@ export class OrbitCamera {
   update(target: THREE.Vector3, seconds: number) {
     const glide = 1 - Math.exp(-12 * seconds);
     const { y } = this.focus;
-    this.focus.lerp(target, 1 - Math.exp(-18 * seconds));
+    // Over to wherever someone washes ashore at an even pace, rather than in a flash
+    const far = Math.max(0, this.focus.distanceTo(target) - 1);
+    this.focus.lerp(target, 1 - Math.exp((-18 / (1 + far * 1.5)) * seconds));
     // Gently up and down, for whoever lies down or gets up
     this.focus.y = THREE.MathUtils.lerp(y, target.y, 1 - Math.exp(-10 * seconds));
     this.shown.yaw += (this.yaw - this.shown.yaw) * glide;

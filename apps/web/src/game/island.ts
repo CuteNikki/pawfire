@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {
+  beachHeight,
   BED,
   between,
   CAMPFIRE,
@@ -13,7 +14,6 @@ import {
   rockTriangles,
   TENT,
   terrainHeight,
-  WADE_DEPTH,
   WORLD_HALF_SIZE,
   type Prop,
   type PropKind,
@@ -212,7 +212,10 @@ export class Island {
         }
 
         void main() {
-          float depth = -texture2D(ground, spot / ${WORLD_SIZE.toFixed(1)} + 0.5).r;
+          vec2 below = -texture2D(ground, spot / ${WORLD_SIZE.toFixed(1)} + 0.5).rg;
+          float depth = below.r;
+          // Waves don't care about the shallows levelling off
+          float beach = below.g;
           float ripple = noise(spot * 0.55 + time * 0.25) + noise(spot * 0.9 - time * 0.2);
 
           vec3 color = mix(shallow, deep, smoothstep(0.1, 3.4, depth + (ripple - 1.0) * 0.25));
@@ -221,9 +224,9 @@ export class Island {
           color = mix(color, foam, smoothstep(0.83, 0.87, glint) * 0.35 * (1.0 - smoothstep(25.0, 110.0, away)));
 
           // Waves that roll in and fade out on the beach
-          float wave = fract(depth * 1.3 + time * 0.16);
-          float line = smoothstep(0.86, 0.9, wave + (ripple - 1.0) * 0.12) * (1.0 - smoothstep(0.25, 1.1, depth));
-          float edge = 1.0 - smoothstep(0.05, 0.09, depth + (ripple - 1.0) * 0.07);
+          float wave = fract(beach * 1.3 + time * 0.16);
+          float line = smoothstep(0.86, 0.9, wave + (ripple - 1.0) * 0.12) * (1.0 - smoothstep(0.25, 1.1, beach));
+          float edge = 1.0 - smoothstep(0.05, 0.09, beach + (ripple - 1.0) * 0.07);
           float white = max(line * 0.75, edge);
           color = mix(color, foam, white);
 
@@ -238,18 +241,20 @@ export class Island {
   }
 }
 
-/** How high the ground is around the island, for the sea to know where it's shallow. */
+/** How high the ground is around the island, and how high if the beach went on, for the sea to know where it's shallow. */
 function makeDepthMap() {
   const size = 256;
-  const heights = new Uint16Array(size * size);
+  const heights = new Uint16Array(size * size * 2);
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
       const x = ((column + 0.5) / size - 0.5) * WORLD_SIZE;
       const z = ((row + 0.5) / size - 0.5) * WORLD_SIZE;
-      heights[row * size + column] = THREE.DataUtils.toHalfFloat(terrainHeight(x, z));
+      const i = (row * size + column) * 2;
+      heights[i] = THREE.DataUtils.toHalfFloat(terrainHeight(x, z));
+      heights[i + 1] = THREE.DataUtils.toHalfFloat(beachHeight(x, z));
     }
   }
-  const map = new THREE.DataTexture(heights, size, size, THREE.RedFormat, THREE.HalfFloatType);
+  const map = new THREE.DataTexture(heights, size, size, THREE.RGFormat, THREE.HalfFloatType);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   return map;
@@ -535,4 +540,4 @@ function makeEmbers() {
 }
 
 /** Where the camera may not go below. */
-export const cameraFloor = (x: number, z: number) => Math.max(terrainHeight(x, z), -WADE_DEPTH) + 0.45;
+export const cameraFloor = (x: number, z: number) => Math.max(terrainHeight(x, z) + 0.45, 0.1);

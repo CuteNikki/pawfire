@@ -1,0 +1,130 @@
+import * as THREE from 'three';
+
+import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
+
+const RINGS = 28;
+const DROPS = 90;
+/** How long a ring takes to fade, in seconds. */
+const RING_LIFE = 1.3;
+const GRAVITY = 9;
+/** Just above the sea, for rings to lie on it. */
+const SURFACE = 0.015;
+/** How often someone in the water makes a ring, in seconds: on the move, and just standing there. */
+const EVERY = { moving: 0.28, still: 1.5 };
+/** How fast someone has to come down to make a splash, in m/s. */
+const HARD = 1.5;
+
+/** Whether there's water at a spot, and nothing over it. */
+const isWet = (x: number, z: number) => terrainHeight(x, z) < -0.04 && !isOverDock(x, z);
+
+/** Rings on the water and drops in the air. */
+export class Splashes {
+  readonly root = new THREE.Group();
+  private ringShape = new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2);
+  private rings = Array.from({ length: RINGS }, () => {
+    const material = new THREE.MeshBasicMaterial({ color: '#f7fffb', transparent: true, depthWrite: false });
+    const mesh = new THREE.Mesh(this.ringShape, material);
+    mesh.visible = false;
+    // After the sea, which it lies on
+    mesh.renderOrder = 1;
+    return { mesh, age: RING_LIFE, size: 1 };
+  });
+  private drops = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 7, 5),
+    new THREE.MeshBasicMaterial({ color: '#dff6f4' }),
+    DROPS,
+  );
+  private flying = Array.from({ length: DROPS }, () => ({
+    at: new THREE.Vector3(),
+    speed: new THREE.Vector3(),
+    size: 0,
+  }));
+  private nextRing = 0;
+  private nextDrop = 0;
+  private helper = new THREE.Object3D();
+  /** Everyone who was seen in or over the water a moment ago. */
+  private seen = new Map<string, { y: number; wet: boolean; next: number }>();
+
+  constructor() {
+    this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.drops.frustumCulled = false;
+    this.root.add(this.drops, ...this.rings.map(({ mesh }) => mesh));
+  }
+
+  /** A ring that grows to `size` metres. */
+  ring(x: number, z: number, size: number) {
+    const ring = this.rings[this.nextRing++ % RINGS];
+    if (!ring) return;
+    Object.assign(ring, { age: 0, size });
+    ring.mesh.position.set(x, SURFACE, z);
+  }
+
+  /** Drops flying off a spot, up to `speed` metres a second. */
+  spray(x: number, y: number, z: number, count: number, speed: number) {
+    for (let i = 0; i < count; i++) {
+      const drop = this.flying[this.nextDrop++ % DROPS];
+      if (!drop) return;
+      const turn = Math.random() * Math.PI * 2;
+      const out = Math.random() * speed * 0.6;
+      drop.at.set(x + Math.cos(turn) * 0.1, y, z + Math.sin(turn) * 0.1);
+      drop.speed.set(Math.cos(turn) * out, speed * (0.4 + Math.random() * 0.6), Math.sin(turn) * out);
+      drop.size = 0.014 + Math.random() * 0.018;
+    }
+  }
+
+  /** Something falls into the water, as big as `size`, where 1 is a cat. */
+  plop(x: number, z: number, size: number) {
+    this.ring(x, z, 1.3 * size);
+    this.ring(x, z, 0.75 * size);
+    this.spray(x, SURFACE, z, Math.round(22 * size), 1.2 + 2.2 * size);
+  }
+
+  /** The water around everyone who is in it. */
+  follow(cats: ReadonlyMap<string, Pick<Pose, 'x' | 'y' | 'z' | 'speed'>>, seconds: number) {
+    for (const id of this.seen.keys()) if (!cats.has(id)) this.seen.delete(id);
+    for (const [id, { x, y, z, speed }] of cats) {
+      const wet = y < -0.02 && isWet(x, z);
+      const last = this.seen.get(id) ?? { y, wet, next: 0 };
+      const falls = seconds > 0 ? (last.y - y) / seconds : 0;
+      if (wet && !last.wet && falls > HARD) this.plop(x, z, Math.min(1, falls / 6));
+      last.next -= seconds;
+      if (wet && y > -1 && last.next <= 0) {
+        const moving = speed > 0.1;
+        this.ring(x, z, moving ? 0.55 : 0.42);
+        last.next = moving ? EVERY.moving : EVERY.still;
+      }
+      this.seen.set(id, Object.assign(last, { y, wet }));
+    }
+  }
+
+  update(seconds: number) {
+    for (const ring of this.rings) {
+      ring.age += seconds;
+      const part = ring.age / RING_LIFE;
+      ring.mesh.visible = part < 1;
+      if (part >= 1) continue;
+      ring.mesh.scale.setScalar(ring.size * (0.25 + 0.75 * (1 - (1 - part) ** 2)));
+      ring.mesh.material.opacity = 0.75 * (1 - part);
+    }
+    this.flying.forEach((drop, i) => {
+      if (drop.size > 0) {
+        drop.speed.y -= GRAVITY * seconds;
+        drop.at.addScaledVector(drop.speed, seconds);
+        if (drop.at.y < Math.max(0, terrainHeight(drop.at.x, drop.at.z))) drop.size = 0;
+      }
+      this.helper.position.copy(drop.at);
+      this.helper.scale.setScalar(drop.size);
+      this.helper.updateMatrix();
+      this.drops.setMatrixAt(i, this.helper.matrix);
+    });
+    this.drops.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose() {
+    this.ringShape.dispose();
+    for (const { mesh } of this.rings) mesh.material.dispose();
+    this.drops.geometry.dispose();
+    (this.drops.material as THREE.Material).dispose();
+    this.drops.dispose();
+  }
+}

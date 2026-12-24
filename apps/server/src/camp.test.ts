@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 
-import { floorHeight, isBlocked, MAX_PLAYERS, randomLook, SPAWN, type Pose, type ServerEvent } from '@campfire/shared';
+import {
+  floorHeight,
+  isBlocked,
+  MAX_PLAYERS,
+  randomLook,
+  shoreNear,
+  SPAWN,
+  type Pose,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { Camp } from './camp';
 
@@ -179,4 +188,18 @@ test('a whisper reaches one player and nobody else', () => {
   camp.handle('anna', { type: 'chat', text: 'still there?', to: 'gone' });
   expect(chats(cleo)).toEqual([]);
   expect(chats(anna).length).toBe(1);
+});
+
+test('whoever goes under in deep water comes back on the beach, and nowhere else', () => {
+  const { camp, clock, join } = setup();
+  const [x, z] = [58, 0];
+  const mia = join('mia', { x, y: -1.8, z, yaw: 0, speed: 0, grounded: false });
+  clock.now = 100;
+  const shore = shoreNear(x, z);
+  const back = { ...shore, y: floorHeight(shore.x, shore.z) + 0.5, yaw: 0, speed: 0, grounded: false };
+  camp.handle('mia', { type: 'move', pose: { ...back, x: -back.x, z: -back.z } });
+  expect(mia.at(-1)?.type).toBe('correct');
+  mia.length = 0;
+  camp.handle('mia', { type: 'move', pose: back });
+  expect(mia).toEqual([]);
 });

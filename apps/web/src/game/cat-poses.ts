@@ -983,6 +983,30 @@ export function flail(pose: Joints, time: number, standing: boolean) {
   pose.hop = abs(foot) * 0.06;
 }
 
+/** In deep water: paws up and paddling, with its nose just above it. Changes the pose. */
+export function struggle(pose: Joints, time: number) {
+  const paddle = sin(time * 15);
+  pose.leftArm = 1.9 + paddle * 0.45;
+  pose.rightArm = 1.9 - paddle * 0.45;
+  pose.leftArmSwing = pose.rightArmSwing = -0.4;
+  pose.leftLeg = paddle * 0.7;
+  pose.rightLeg = -paddle * 0.7;
+  pose.lean = 0.1;
+  pose.sway = sin(time * 7) * 0.12;
+  pose.nod = -0.3;
+}
+
+/** Shaking the water out of its fur, from its head down. Changes the pose. */
+export function shakeOff(pose: Joints, time: number) {
+  const shake = sin(time * 34);
+  pose.twist += shake * 0.16;
+  pose.chestTwist += sin(time * 34 - 0.8) * 0.28;
+  pose.tilt += sin(time * 34 - 1.6) * 0.24;
+  pose.leftArm = pose.rightArm = 0.75;
+  pose.lean += 0.16;
+  pose.tailShake = 0.2;
+}
+
 const smooth = (from: number, to: number, time: number) => {
   const t = Math.min(1, max(0, (time - from) / (to - from)));
   return t * t * (3 - 2 * t);

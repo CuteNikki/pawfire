@@ -24,7 +24,9 @@ import {
   POSES,
   REST,
   scratch,
+  shakeOff,
   shuffle,
+  struggle,
   TailTakes,
   Takes,
   type Action,
@@ -46,6 +48,8 @@ export interface CatState {
   ground?: THREE.Vector3 | undefined;
   /** Whether it sits on an edge, with its legs over it. */
   dangling?: boolean;
+  /** Whether it's in deep water. */
+  sinking?: boolean;
   /** The server's clock in ms, which dances go by. */
   time?: number;
   /** The way the camera looks from, in radians around y. */
@@ -70,6 +74,8 @@ const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 /** How long a landing presses the cat down, and how long it has to fall for that, in seconds. */
 const LANDING = 0.22;
 const SHORT_FALL = 0.25;
+/** When a wet cat shakes itself, in seconds after it got out. */
+const SHAKE = { from: 0.7, to: 1.9 };
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 5;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
@@ -176,6 +182,8 @@ export class Cat {
   private pattedFrom = 0;
   private hearts = new Hearts();
   private talking = 0;
+  /** Seconds since it got out of the water after going under. */
+  private wet = Infinity;
   private emote: Emote | null = null;
   private emoteTime = 0;
   /** When a hug began, so that both squeeze at the same time. */
@@ -328,6 +336,11 @@ export class Cat {
     return this.patted < PAT_SECONDS;
   }
 
+  /** Whether it shakes the water out of its fur. */
+  get isShaking() {
+    return this.wet > SHAKE.from && this.wet < SHAKE.to;
+  }
+
   /** Whether its paw is where it reaches for. */
   get isPatting() {
     return this.emote === 'pat' && Math.max(this.joints.leftReach, this.joints.rightReach) > 0.6;
@@ -353,6 +366,7 @@ export class Cat {
     this.patted += seconds;
     this.offered += seconds;
     this.landed += seconds;
+    this.wet = state.sinking ? 0 : this.wet + seconds;
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
@@ -391,7 +405,7 @@ export class Cat {
     this.updateFace(state, seconds);
   }
 
-  private pose({ speed, grounded, dangling = false, view = 0 }: CatState, seconds: number): Joints {
+  private pose({ speed, grounded, dangling = false, sinking = false, view = 0 }: CatState, seconds: number): Joints {
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = Math.sin(this.time * 2.2) * 0.012;
@@ -442,6 +456,8 @@ export class Cat {
     // Into it to get going, and back to stop
     if (!emote && grounded) pose.lean += THREE.MathUtils.clamp((speed - this.usualSpeed) * 0.05, -0.24, 0.12);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
+    if (sinking) struggle(pose, time);
+    if (this.isShaking) shakeOff(pose, time);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
@@ -607,7 +623,7 @@ export class Cat {
     this.talking = seconds;
   }
 
-  private updateFace({ grounded }: CatState, seconds: number) {
+  private updateFace({ grounded, sinking }: CatState, seconds: number) {
     this.talking -= seconds;
     this.nextBlink -= seconds;
     if (this.nextBlink < -BLINK) this.nextBlink = 1.5 + Math.random() * 4;
@@ -615,6 +631,8 @@ export class Cat {
     let { eyes, mouth } = this.beat;
     if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
+    if (sinking) [eyes, mouth] = ['wide', 'oh'];
+    if (this.isShaking) [eyes, mouth] = ['squeezed', 'smile'];
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
