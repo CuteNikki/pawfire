@@ -3,10 +3,13 @@ import * as THREE from 'three';
 import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
 
 const RINGS = 28;
-const DROPS = 90;
+const DROPS = 160;
 /** How long a ring takes to fade, in seconds. */
 const RING_LIFE = 1.3;
 const GRAVITY = 9;
+/** Drops a second from wet fur, and how many more when it's shaken. */
+const DRIPS = 14;
+const FLUNG = 130;
 /** Just above the sea, for rings to lie on it. */
 const SURFACE = 0.015;
 /** How often someone in the water makes a ring, in seconds: on the move, and just standing there. */
@@ -41,6 +44,8 @@ export class Splashes {
   }));
   private nextRing = 0;
   private nextDrop = 0;
+  /** Parts of a drop that are still to leave someone's fur. */
+  private toFling = 0;
   private helper = new THREE.Object3D();
   /** Everyone who was seen in or over the water a moment ago. */
   private seen = new Map<string, { y: number; wet: boolean; next: number }>();
@@ -69,6 +74,25 @@ export class Splashes {
       drop.at.set(x + Math.cos(turn) * 0.1, y, z + Math.sin(turn) * 0.1);
       drop.speed.set(Math.cos(turn) * out, speed * (0.4 + Math.random() * 0.6), Math.sin(turn) * out);
       drop.size = 0.014 + Math.random() * 0.018;
+    }
+  }
+
+  /** Water leaving someone's fur: it drips down, and flies off to all sides when they shake themselves, up to 1. */
+  fling(x: number, y: number, z: number, shaking: number, seconds: number) {
+    this.toFling += seconds * (DRIPS + shaking * FLUNG);
+    for (; this.toFling >= 1; this.toFling--) {
+      const drop = this.flying[this.nextDrop++ % DROPS];
+      if (!drop) return;
+      const turn = Math.random() * Math.PI * 2;
+      const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+      const speed = shaking * (1.2 + Math.random() * 1.8);
+      // The head is wider than the rest
+      const up = 0.15 + Math.random() * 0.95;
+      const from = up > 0.6 ? 0.3 : 0.2;
+      drop.at.set(x + dx * from, y + up, z + dz * from);
+      // Off along the way it turns
+      drop.speed.set((dx - dz * 0.6) * speed, shaking * (0.4 + Math.random() * 1.2), (dz + dx * 0.6) * speed);
+      drop.size = 0.012 + Math.random() * 0.014;
     }
   }
 

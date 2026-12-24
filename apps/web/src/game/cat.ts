@@ -20,12 +20,14 @@ import {
   dangle,
   enjoy,
   flail,
+  isSoaked,
   mirrored,
   perform,
   POSES,
   REST,
   scratch,
   shakeOff,
+  shaking,
   shuffle,
   struggle,
   swim,
@@ -79,8 +81,6 @@ const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 /** How long a landing presses the cat down, and how long it has to fall for that, in seconds. */
 const LANDING = 0.22;
 const SHORT_FALL = 0.25;
-/** When a wet cat shakes itself, in seconds after it got out. */
-const SHAKE = { from: 0.7, to: 1.9 };
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 5;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
@@ -356,9 +356,14 @@ export class Cat {
     return this.patted < PAT_SECONDS;
   }
 
-  /** Whether it shakes the water out of its fur. */
-  get isShaking() {
-    return this.wet > SHAKE.from && this.wet < SHAKE.to;
+  /** How hard it shakes the water out of its fur, up to 1. */
+  get shaking() {
+    return shaking(this.wet);
+  }
+
+  /** Whether there's still water in its fur. */
+  get isSoaked() {
+    return this.wet > 0 && isSoaked(this.wet);
   }
 
   /** Whether its paw is where it reaches for. */
@@ -386,7 +391,9 @@ export class Cat {
     this.patted += seconds;
     this.offered += seconds;
     this.landed += seconds;
-    this.wet = state.sinking ? 0 : this.wet + seconds;
+    // It starts over on the ground, not in the air
+    if (state.sinking) this.wet = 0;
+    else if (state.grounded || this.wet > 0) this.wet += seconds;
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
@@ -401,7 +408,7 @@ export class Cat {
     this.beat = this.expressions.update(mood, seconds);
     const target = this.pose(state, seconds);
     // Changes are smooth by themselves
-    const blend = 1 - Math.exp((this.change ? -30 : -14) * seconds);
+    const blend = 1 - Math.exp((this.shaking > 0 ? -90 : this.change ? -30 : -14) * seconds);
     // Looking around is calmer than everything else
     const slowBlend = 1 - Math.exp(-6 * seconds);
     for (const key of Object.keys(target) as (keyof Joints)[]) {
@@ -482,7 +489,7 @@ export class Cat {
     if (this.floatie.root.visible) armsOverRing(pose, floating && !emote ? time : null, speed);
     if (floating && emote !== 'sit') swim(pose, time, speed);
     if (sinking) struggle(pose, time);
-    if (this.isShaking) shakeOff(pose, time);
+    if (isSoaked(this.wet)) shakeOff(pose, this.wet, walking);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
@@ -648,6 +655,12 @@ export class Cat {
     this.talking = seconds;
   }
 
+  /** Not amused, then busy, and then as good as new. */
+  private get soakedFace(): [EyesShape, MouthShape] {
+    if (this.shaking > 0.1) return ['squeezed', 'smile'];
+    return this.wet < 1.2 ? ['closed', 'oh'] : ['happy', 'grin'];
+  }
+
   private updateFace({ grounded, sinking }: CatState, seconds: number) {
     this.talking -= seconds;
     this.nextBlink -= seconds;
@@ -657,7 +670,7 @@ export class Cat {
     if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
     if (sinking) [eyes, mouth] = ['wide', 'oh'];
-    if (this.isShaking) [eyes, mouth] = ['squeezed', 'smile'];
+    if (this.isSoaked) [eyes, mouth] = this.soakedFace;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';

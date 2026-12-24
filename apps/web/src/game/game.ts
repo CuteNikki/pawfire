@@ -537,9 +537,9 @@ export class Game {
     this.creatures.update(seconds, visitors);
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
     for (const { cat } of this.everyone().values()) {
-      if (!cat.isShaking || Math.random() > seconds * 60) continue;
-      const { x, y, z } = cat.headTop();
-      this.splashes.spray(x, y - 0.25, z, 2, 2);
+      if (!cat.isSoaked) continue;
+      const { x, y, z } = cat.root.position;
+      this.splashes.fling(x, y, z, cat.shaking, seconds);
     }
     this.splashes.update(seconds);
     this.me.cat.hasGuest = this.guestOn('');
