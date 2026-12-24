@@ -44,12 +44,12 @@ const SEAM = [
 ] as const;
 /** Fins, from the body to the tip: how high, from where to where along the body, and half as thick. */
 const BACK_FIN = [
-  [214, 196, 280, 22],
-  [185, 212, 272, 16],
-  [158, 227, 271, 12],
-  [130, 245, 275, 9],
-  [104, 262, 283, 7],
-  [80, 281, 294, 4],
+  [214, 190, 290, 22],
+  [184, 203, 284, 17],
+  [158, 214, 281, 13],
+  [134, 224, 279, 11],
+  [108, 236, 274, 9],
+  [88, 247, 268, 6],
 ] as const;
 const SMALL_FIN = [
   [254, 336, 376, 8],
@@ -84,10 +84,10 @@ const SIDE_FIN = [
 const MOUTH = { corner: 60, upper: 24, lower: 60, end: 88 };
 const TOOTH = { width: 12, height: 10 };
 /**
- * Its back fin can't stand up on its own. It leans over to a side in an ever steeper curve: from this many radians
- * at its foot, by one more every `length`.
+ * Its back fin can't stand up on its own, so its tip flops over like a folded ear: from how far up, how tightly, and by
+ * how many radians.
  */
-const FLOP = { foot: 0.1, length: 78 };
+const FLOP = { from: 48, radius: 14, most: 2.55 };
 /** The last part of a fin is round. */
 const ROUND = 0.16;
 /** How much of the picture of its skin the skin takes up, as the corners are for everything else. */
@@ -179,12 +179,13 @@ function tube(rings: number, corners: number, spot: (part: number, turn: number)
 
 /** Where a spot on a fin ends up that is `up` from its lowest row, and `over` to its side, if the fin flops over. */
 function flop(up: number, over: number) {
-  const { foot, length } = FLOP;
-  const lean = foot + Math.max(0, up) / length;
-  // Along a circle, up to where it leans like that
+  const { from, radius, most } = FLOP;
+  const bent = THREE.MathUtils.clamp((up - from) / radius, 0, most);
+  const rest = Math.max(0, up - from - most * radius);
+  const [sin, cos] = [Math.sin(bent), Math.cos(bent)];
   return {
-    up: Math.min(0, up) + length * (Math.sin(lean) - Math.sin(foot)) - over * Math.sin(lean),
-    over: length * (Math.cos(foot) - Math.cos(lean)) + over * Math.cos(lean),
+    up: Math.min(up, from) + radius * sin + rest * cos - over * sin,
+    over: radius * (1 - cos) + rest * sin + over * cos,
   };
 }
 
