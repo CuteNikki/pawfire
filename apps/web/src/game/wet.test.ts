@@ -1,0 +1,60 @@
+import { describe, expect, test } from 'bun:test';
+
+import { Wet } from './wet';
+
+/** Lets time pass, at 60 frames a second. */
+function pass(wet: Wet, seconds: number, { depth = 0, walking = false } = {}) {
+  let hardest = 0;
+  for (let time = 0; time < seconds; time += 1 / 60) {
+    wet.update(depth, true, walking, 1 / 60);
+    if (!depth) hardest = Math.max(hardest, wet.shaking);
+  }
+  return hardest;
+}
+
+describe('getting wet', () => {
+  test.each([
+    [0.1, 'feet'],
+    [0.35, 'belly'],
+    [0.6, 'all'],
+  ] as const)('%d m deep, it shakes its %s', (depth, soaked) => {
+    const wet = new Wet();
+    pass(wet, 0.5, { depth });
+    expect(wet.isDripping).toBe(false);
+    pass(wet, 0.1);
+    expect(wet.soaked).toBe(soaked);
+    expect(wet.isDripping).toBe(true);
+    expect(pass(wet, 3)).toBeGreaterThan(0.95);
+    expect(wet.isDripping).toBe(false);
+  });
+
+  test('all of it stays wet on the way out through the shallows', () => {
+    const wet = new Wet();
+    for (const depth of [0.1, 0.35, 0.6, 0.35, 0.1]) pass(wet, 0.3, { depth });
+    pass(wet, 0.1);
+    expect(wet.soaked).toBe('all');
+  });
+
+  test('once dry, it starts over', () => {
+    const wet = new Wet();
+    pass(wet, 0.5, { depth: 0.6 });
+    pass(wet, 4);
+    pass(wet, 0.5, { depth: 0.1 });
+    expect(wet.soaked).toBe('feet');
+  });
+
+  test('feet wait until it stands still, and dry on a long walk', () => {
+    const wet = new Wet();
+    pass(wet, 0.5, { depth: 0.1 });
+    expect(pass(wet, 2, { walking: true })).toBe(0);
+    expect(pass(wet, 3)).toBeGreaterThan(0.95);
+
+    pass(wet, 0.5, { depth: 0.1 });
+    pass(wet, 5, { walking: true });
+    expect(pass(wet, 3)).toBe(0);
+  });
+
+  test('it never shakes without getting wet', () => {
+    expect(pass(new Wet(), 5)).toBe(0);
+  });
+});

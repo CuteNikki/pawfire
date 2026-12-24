@@ -4,6 +4,7 @@ import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
 
 import { SINKING, splashing } from './cat-poses';
 import { makeWakeMaterial, Wake } from './wake';
+import type { Soaked } from './wet';
 
 const RINGS = 28;
 const DROPS = 160;
@@ -12,9 +13,12 @@ const RING_LIFE = 1.3;
 const GRAVITY = 9;
 /** How fast bubbles rise, in m/s, and how long they last on the water, in seconds. */
 const BUBBLE = { speed: 0.9, lasts: 0.35 };
-/** Drops a second from wet fur, and how many more when it's shaken. */
-const DRIPS = 14;
-const FLUNG = 130;
+/** Drops a second from wet fur, how many more when it's shaken, and from how far up, in metres. */
+const DROPS_FROM: Record<Soaked, { drips: number; flung: number; top: number }> = {
+  feet: { drips: 4, flung: 45, top: 0.14 },
+  belly: { drips: 9, flung: 95, top: 0.5 },
+  all: { drips: 14, flung: 130, top: 1.1 },
+};
 /** Just above the sea, for rings to lie on it. */
 const SURFACE = 0.015;
 /** How often someone who stands in the water makes a ring, in seconds. */
@@ -108,8 +112,9 @@ export class Splashes {
   }
 
   /** Water leaving someone's fur: it drips down, and flies off to all sides when they shake themselves, up to 1. */
-  fling(x: number, y: number, z: number, shaking: number, seconds: number) {
-    this.toFling += seconds * (DRIPS + shaking * FLUNG);
+  fling(x: number, y: number, z: number, soaked: Soaked, shaking: number, seconds: number) {
+    const { drips, flung, top } = DROPS_FROM[soaked];
+    this.toFling += seconds * (drips + shaking * flung);
     for (; this.toFling >= 1; this.toFling--) {
       const drop = this.flying[this.nextDrop++ % DROPS];
       if (!drop) return;
@@ -117,7 +122,7 @@ export class Splashes {
       const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
       const speed = shaking * (1.2 + Math.random() * 1.8);
       // The head is wider than the rest
-      const up = 0.15 + Math.random() * 0.95;
+      const up = top * (0.14 + Math.random() * 0.86);
       const from = up > 0.6 ? 0.3 : 0.2;
       drop.at.set(x + dx * from, y + up, z + dz * from);
       // Off along the way it turns

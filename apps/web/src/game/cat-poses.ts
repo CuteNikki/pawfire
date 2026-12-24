@@ -1008,12 +1008,13 @@ export function swim(pose: Joints, time: number, speed: number) {
   pose.sway = sin(time * 1.4) * 0.05;
 }
 
-const smooth = (from: number, to: number, time: number) => {
+/** From 0 to 1 between two moments, slowly at first and in the end. */
+export const smooth = (from: number, to: number, time: number) => {
   const t = Math.min(1, max(0, (time - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
 /** Up from 0 to 1 and back down again, between two moments. */
-const during = (from: number, to: number, time: number) => sin(PI * smooth(from, to, time));
+export const during = (from: number, to: number, time: number) => sin(PI * smooth(from, to, time));
 
 /** What happens in deep water, in seconds: up from the first dip, struggling, going down, and gone. */
 export const SINKING = { up: 0.45, down: 1.9, gone: 3.4 };
@@ -1061,47 +1062,6 @@ export function struggle(pose: Joints, time: number) {
   pose.stretch = strength * 0.5 + last * 0.9;
   pose.tailLift = 0.15;
   pose.tailWag = sin(time * 9) * 0.5 * strength;
-}
-
-/** What a soaked cat does, in seconds after it got out: drips, gets ready, shakes itself, and fluffs up. */
-const SOAKED = { ready: 0.75, shake: 1.05, calm: 2.15, fluffy: 2.5 };
-
-/** How hard it shakes itself at a moment, up to 1. */
-export const shaking = (time: number) =>
-  smooth(SOAKED.shake, SOAKED.shake + 0.2, time) * (1 - smooth(SOAKED.calm - 0.45, SOAKED.calm, time));
-
-export const isSoaked = (time: number) => time < SOAKED.fluffy;
-
-/**
- * Getting the water out of its fur. The head starts, and the turns run down through its chest and hips into the
- * tail. Changes the pose, and leaves the legs alone when it's `walking`.
- */
-export function shakeOff(pose: Joints, time: number, walking: boolean) {
-  const drips = 1 - smooth(SOAKED.ready, SOAKED.shake, time);
-  const crouch = during(SOAKED.ready, SOAKED.shake + 0.35, time);
-  const strength = shaking(time);
-  const at = (delay: number) => sin((time - SOAKED.shake) * 33 - delay);
-  // Sulking, with its arms held off its wet belly
-  const arms = max(drips * 0.95, crouch * 0.6, strength * 1.15);
-  pose.leftArm += (arms - pose.leftArm) * max(drips, crouch, strength);
-  pose.rightArm += (arms - pose.rightArm) * max(drips, crouch, strength);
-  pose.nod += drips * 0.2 - crouch * 0.12;
-  pose.lookTurn *= 1 - max(drips, strength);
-  pose.tilt += at(0) * 0.2 * strength;
-  // Everything further down turns a little later, and against what's above it
-  pose.chestTwist += at(0.6) * 0.42 * strength;
-  pose.twist += at(1.5) * 0.3 * strength;
-  pose.chestSway += at(1) * 0.07 * strength;
-  pose.leftArmSwing += at(1.2) * 0.45 * strength;
-  pose.rightArmSwing -= at(1.2) * 0.45 * strength;
-  pose.tailLift += strength * 0.12 - drips * 0.14;
-  if (strength > 0.1) pose.tailShake = 0.26 * strength;
-  pose.tailPuff = max(pose.tailPuff, smooth(SOAKED.calm - 0.3, SOAKED.calm, time) * 0.5);
-  if (walking) return;
-  pose.lean += crouch * 0.2 + strength * 0.14;
-  pose.squash -= crouch * 0.09 + strength * 0.03;
-  // And up on its toes, all fluffy
-  pose.squash += during(SOAKED.calm - 0.1, SOAKED.fluffy, time) * 0.1;
 }
 
 /**

@@ -20,14 +20,11 @@ import {
   dangle,
   enjoy,
   flail,
-  isSoaked,
   mirrored,
   perform,
   POSES,
   REST,
   scratch,
-  shakeOff,
-  shaking,
   shuffle,
   SINKING,
   struggle,
@@ -46,6 +43,7 @@ import { Hearts } from './hearts';
 import { turn } from './remote-motion';
 import { Tail } from './tail';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
+import { Wet } from './wet';
 
 export interface CatState {
   speed: number;
@@ -56,8 +54,8 @@ export interface CatState {
   dangling?: boolean;
   /** Whether it's in deep water. */
   sinking?: boolean;
-  /** Whether it stands or swims in water that gets its fur wet. */
-  wading?: boolean;
+  /** How deep it stands or swims in the water, in metres. */
+  depth?: number;
   /** Whether its floatie carries it. */
   floating?: boolean;
   /** The server's clock in ms, which dances go by. */
@@ -193,8 +191,7 @@ export class Cat {
   private talking = 0;
   /** Seconds it has been in deep water. */
   private under = 0;
-  /** Seconds since it got out of the water. */
-  private wet = Infinity;
+  private wet = new Wet();
   private emote: Emote | null = null;
   private emoteTime = 0;
   /** When a hug began, so that both squeeze at the same time. */
@@ -368,12 +365,12 @@ export class Cat {
 
   /** How hard it shakes the water out of its fur, up to 1. */
   get shaking() {
-    return this.emote ? 0 : shaking(this.wet);
+    return this.emote ? 0 : this.wet.shaking;
   }
 
-  /** Whether there's still water in its fur. */
-  get isSoaked() {
-    return this.wet > 0 && isSoaked(this.wet);
+  /** What's still dripping of it. */
+  get soaked() {
+    return this.wet.isDripping ? this.wet.soaked : null;
   }
 
   /** Whether its paw is where it reaches for. */
@@ -403,8 +400,7 @@ export class Cat {
     this.landed += seconds;
     // It starts over on the ground, not in the air
     this.under = state.sinking ? this.under + seconds : 0;
-    if (state.sinking || state.wading) this.wet = 0;
-    else if (state.grounded || this.wet > 0) this.wet += seconds;
+    this.wet.update(state.depth ?? 0, state.grounded, !state.grounded || state.speed > 0.1, seconds);
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
@@ -500,7 +496,7 @@ export class Cat {
     if (this.floatie.root.visible) armsOverRing(pose, floating && !emote ? time : null, speed);
     if (floating && emote !== 'sit') swim(pose, time, speed);
     if (sinking) struggle(pose, this.under);
-    if (this.isSoaked && !this.emote) shakeOff(pose, this.wet, walking);
+    if (this.wet.isDripping && !this.emote) this.wet.shakeOff(pose, !still);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
@@ -666,12 +662,6 @@ export class Cat {
     this.talking = seconds;
   }
 
-  /** Not amused, then busy, and then as good as new. */
-  private get soakedFace(): [EyesShape, MouthShape] {
-    if (this.shaking > 0.1) return ['squeezed', 'smile'];
-    return this.wet < 1.2 ? ['closed', 'oh'] : ['happy', 'grin'];
-  }
-
   private updateFace({ grounded, sinking }: CatState, seconds: number) {
     this.talking -= seconds;
     this.nextBlink -= seconds;
@@ -682,7 +672,7 @@ export class Cat {
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
     // Holding its breath in the end
     if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];
-    if (this.isSoaked && !this.emote) [eyes, mouth] = this.soakedFace;
+    if (this.wet.face && !this.emote) [eyes, mouth] = this.wet.face;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';

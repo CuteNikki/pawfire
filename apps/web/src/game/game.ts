@@ -538,8 +538,7 @@ export class Game {
     for (const { cat } of this.everyone().values()) {
       const { x, y, z } = cat.root.position;
       if (cat.sinking !== null) this.splashes.struggle(x, y, z, cat.sinking, seconds);
-      if (!cat.isSoaked) continue;
-      this.splashes.fling(x, y, z, cat.shaking, seconds);
+      if (cat.soaked) this.splashes.fling(x, y, z, cat.soaked, cat.shaking, seconds);
     }
     this.splashes.update(seconds);
     this.me.cat.hasGuest = this.guestOn('');
