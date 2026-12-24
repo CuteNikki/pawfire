@@ -38,6 +38,8 @@ interface Animal {
 const random = createRandom(404);
 /** Few enough that it's nice to find one. */
 const LADYBUGS = 7;
+/** When a butterfly visits someone's head: after how long of holding still, how long it stays and what's between visits. */
+const GUESTS = { still: 20, stay: [8, 25], between: [60, 180] } as const;
 const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
 
 /**
@@ -187,8 +189,8 @@ export class Creatures {
   private gulls: Flock;
   private time = 0;
   /** The butterfly that is on, or on its way to, someone's head. */
-  private guest: { animal: number; visitor: number } | null = null;
-  private nextGuest = 6;
+  private guest: { animal: number; visitor: number; left: number } | null = null;
+  private nextGuest = between(random, ...GUESTS.between) / 2;
 
   constructor(private flowers: readonly Spot[]) {
     const flower = () => flowers[Math.floor(random() * flowers.length)] ?? { x: 8, y: 2, z: 8 };
@@ -403,7 +405,8 @@ export class Creatures {
   /** Every now and then a butterfly comes to sit on the head of someone who has been still for a while. */
   private inviteGuest(seconds: number, visitors: readonly Visitor[]) {
     if (this.guest) {
-      if ((visitors[this.guest.visitor]?.still ?? 0) > 0.3) return;
+      this.guest.left -= seconds;
+      if (this.guest.left > 0 && (visitors[this.guest.visitor]?.still ?? 0) > 0.3) return;
       // Off it goes
       const animal = this.butterflies.animals[this.guest.animal];
       if (animal) {
@@ -416,20 +419,20 @@ export class Creatures {
         animal.speed.set(0, 2.5, 0);
       }
       this.guest = null;
-      this.nextGuest = between(Math.random, 5, 15);
+      this.nextGuest = between(Math.random, ...GUESTS.between);
       return;
     }
     this.nextGuest -= seconds;
     if (this.nextGuest > 0) return;
     this.nextGuest = 2;
-    const visitor = visitors.findIndex(({ still }) => still > 5);
+    const visitor = visitors.findIndex(({ still }) => still > GUESTS.still);
     const someone = visitors[visitor];
     if (!someone) return;
     let nearest = 0;
     this.butterflies.animals.forEach((animal, i, all) => {
       if (distanceTo(animal, someone) < distanceTo(all[nearest] ?? animal, someone)) nearest = i;
     });
-    this.guest = { animal: nearest, visitor };
+    this.guest = { animal: nearest, visitor, left: between(Math.random, ...GUESTS.stay) };
   }
 
   private moveButterfly(animal: Animal, index: number, seconds: number, visitors: readonly Visitor[]) {
