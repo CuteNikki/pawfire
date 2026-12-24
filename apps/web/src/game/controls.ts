@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+
+import { cameraFloor } from './island';
+
+const MOVE_KEYS: Record<string, [x: number, z: number]> = {
+  KeyW: [0, -1],
+  ArrowUp: [0, -1],
+  KeyS: [0, 1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
+};
+
+/** Whether a key press belongs to a text field, or to a button that has the focus. */
+export function isForInterface(event: KeyboardEvent) {
+  const { target } = event;
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.closest('input, textarea, [contenteditable]')) return true;
+  return ['Space', 'Enter'].includes(event.code) && !!target.closest('button, a');
+}
+
+/** Which keys are held. Keys go by their place on the keyboard, so WASD works on any layout. */
+export class Keyboard {
+  private held = new Set<string>();
+  private jumped = false;
+
+  constructor(signal: AbortSignal) {
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
+        this.held.add(event.code);
+        if (event.code === 'Space' && !event.repeat) this.jumped = true;
+        if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+      },
+      { signal },
+    );
+    window.addEventListener('keyup', (event) => this.held.delete(event.code), { signal });
+    // A key let go of in another window, or in a text field, never sends its keyup here
+    window.addEventListener('blur', () => this.held.clear(), { signal });
+    window.addEventListener('focusin', () => this.held.clear(), { signal });
+  }
+
+  get run() {
+    return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
+  }
+
+  /** Whether jump was pressed since the last time this was asked, however short the tap. */
+  takeJump() {
+    const { jumped } = this;
+    this.jumped = false;
+    return jumped;
+  }
+
+  /** The direction held, seen from the camera, at most 1 long. */
+  direction() {
+    const direction = new THREE.Vector2();
+    for (const code of this.held) {
+      const [x, z] = MOVE_KEYS[code] ?? [0, 0];
+      direction.x += x;
+      direction.y += z;
+    }
+    return direction.clampLength(0, 1);
+  }
+}
+
+const PITCH = { min: -0.1, max: 1.25 };
+const DISTANCE = { min: 2, max: 12 };
+
+/** A camera on a string around the player: drag to turn, scroll to zoom. */
+export class OrbitCamera {
+  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900);
+  yaw = 0;
+  pitch = 0.3;
+  distance = 5.2;
+  /** Dragging and scrolling do nothing while this is off. */
+  enabled = false;
+  private focus = new THREE.Vector3();
+  private shown = { yaw: 0, pitch: 0.3, distance: 5.2 };
+
+  constructor(element: HTMLElement, signal: AbortSignal) {
+    element.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
+    element.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (this.enabled) element.setPointerCapture(event.pointerId);
+      },
+      { signal },
+    );
+    element.addEventListener(
+      'pointermove',
+      (event) => {
+        if (!this.enabled || !element.hasPointerCapture(event.pointerId)) return;
+        this.yaw -= event.movementX * 0.005;
+        this.pitch = THREE.MathUtils.clamp(this.pitch + event.movementY * 0.004, PITCH.min, PITCH.max);
+      },
+      { signal },
+    );
+    element.addEventListener(
+      'wheel',
+      (event) => {
+        event.preventDefault();
+        if (!this.enabled) return;
+        const factor = Math.exp(THREE.MathUtils.clamp(event.deltaY, -120, 120) * 0.0012);
+        this.distance = THREE.MathUtils.clamp(this.distance * factor, DISTANCE.min, DISTANCE.max);
+      },
+      { signal, passive: false },
+    );
+  }
+
+  /** Goes straight to where it is headed, without the glide. */
+  snap(target: THREE.Vector3) {
+    this.focus.copy(target);
+    this.shown = { yaw: this.yaw, pitch: this.pitch, distance: this.distance };
+  }
+
+  update(target: THREE.Vector3, seconds: number) {
+    const glide = 1 - Math.exp(-12 * seconds);
+    this.focus.lerp(target, 1 - Math.exp(-18 * seconds));
+    this.shown.yaw += (this.yaw - this.shown.yaw) * glide;
+    this.shown.pitch += (this.pitch - this.shown.pitch) * glide;
+    this.shown.distance += (this.distance - this.shown.distance) * (1 - Math.exp(-6 * seconds));
+
+    const { yaw, pitch, distance } = this.shown;
+    const { position } = this.camera;
+    position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    position.multiplyScalar(distance).add(this.focus);
+    position.y = Math.max(position.y, cameraFloor(position.x, position.z));
+    this.camera.lookAt(this.focus);
+  }
+}

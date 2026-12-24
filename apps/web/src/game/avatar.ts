@@ -1,0 +1,97 @@
+import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+import type { Emote, Fur, Player, Pose } from '@campfire/shared';
+
+import { Cat } from './cat';
+import { PLAYBACK_DELAY, RemoteMotion } from './remote-motion';
+
+const LABEL_HEIGHT = 1.42;
+const BUBBLE_SECONDS = 6;
+
+/** A cat with what floats above it: a name and what it just said. */
+export class Avatar {
+  cat: Cat;
+  private label = document.createElement('div');
+  private bubble = document.createElement('div');
+  /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
+  private words = document.createElement('div');
+  private labelObject: CSS2DObject;
+  private bubbleTime = 0;
+
+  constructor(
+    public fur: Fur,
+    name?: string,
+  ) {
+    this.cat = new Cat(fur);
+    this.label.className = 'player-label';
+    this.bubble.className = 'player-bubble';
+    this.bubble.hidden = true;
+    this.words.className = 'player-bubble-text';
+    this.bubble.append(this.words);
+    this.label.append(this.bubble);
+    if (name) {
+      const tag = document.createElement('div');
+      tag.className = 'player-name';
+      tag.textContent = name;
+      this.label.append(tag);
+    }
+    this.labelObject = new CSS2DObject(this.label);
+    this.labelObject.center.set(0.5, 1);
+    this.labelObject.position.y = LABEL_HEIGHT;
+    this.cat.root.add(this.labelObject);
+  }
+
+  say(text: string) {
+    this.words.textContent = text;
+    this.bubble.hidden = false;
+    this.bubbleTime = BUBBLE_SECONDS;
+  }
+
+  place(pose: Pose) {
+    this.cat.root.position.set(pose.x, pose.y, pose.z);
+    this.cat.root.rotation.y = pose.yaw;
+  }
+
+  update(pose: Pose, seconds: number) {
+    if (this.bubbleTime > 0) {
+      this.bubbleTime -= seconds;
+      if (this.bubbleTime <= 0) this.bubble.hidden = true;
+    }
+    this.place(pose);
+    this.cat.update(pose, seconds);
+  }
+
+  dispose() {
+    this.labelObject.removeFromParent();
+    this.label.remove();
+    this.cat.dispose();
+  }
+}
+
+/** Another player. */
+export class RemoteAvatar extends Avatar {
+  readonly motion: RemoteMotion;
+  private pending: { emote: Emote; at: number } | null = null;
+
+  constructor(player: Player) {
+    super(player.fur, player.name);
+    this.motion = new RemoteMotion(player.pose);
+    this.place(player.pose);
+    if (player.emote) this.cat.play(player.emote);
+  }
+
+  /** Emotes wait as long as positions do, or a player would sit down before they arrive. */
+  playLater(emote: Emote, now: number) {
+    this.pending = { emote, at: now + PLAYBACK_DELAY + 50 };
+  }
+
+  show(time: number, now: number, seconds: number) {
+    const pose = this.motion.at(time);
+    if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
+    if (this.pending && now >= this.pending.at) {
+      this.cat.play(this.pending.emote);
+      this.pending = null;
+    }
+    this.update(pose, seconds);
+  }
+}

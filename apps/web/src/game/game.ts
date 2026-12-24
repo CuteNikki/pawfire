@@ -1,0 +1,255 @@
+import * as THREE from 'three';
+import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+
+import {
+  floorHeight,
+  SEND_RATE,
+  SPAWN,
+  step,
+  type Body,
+  type ClientEvent,
+  type Emote,
+  type Fur,
+  type Pose,
+  type ServerEvent,
+} from '@campfire/shared';
+
+import { Avatar, RemoteAvatar } from './avatar';
+import { disposeCats } from './cat';
+import { Keyboard, OrbitCamera } from './controls';
+import { Island } from './island';
+import { ServerClock, turn } from './remote-motion';
+import { Sky } from './sky';
+
+/** The point on the player the camera looks at. */
+const EYE_HEIGHT = 0.85;
+/** A frame never counts for more than this, so a pause doesn't end in a leap. */
+const LONGEST_FRAME = 0.05;
+const MENU_CAMERA = { yaw: 0.12, pitch: 0.06, distance: 3.6 };
+const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
+/** Below this width the menu covers the bottom of the screen instead of its left side. */
+const WIDE_SCREEN = 768;
+
+/** The 3D world: the island, the player's own cat and everyone else's. */
+export class Game {
+  private renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  private labels = new CSS2DRenderer();
+  private scene = new THREE.Scene();
+  private sky = new Sky();
+  private island = new Island();
+  private listeners = new AbortController();
+  private keyboard = new Keyboard(this.listeners.signal);
+  private orbit: OrbitCamera;
+  private resizes: ResizeObserver;
+
+  private me: Avatar;
+  private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, rise: 0, grounded: true };
+  private yaw = 0;
+  private speed = 0;
+  private playing = false;
+
+  private myId = '';
+  private others = new Map<string, RemoteAvatar>();
+  private clock = new ServerClock();
+  private lastSent = '';
+  private lastSentAt = 0;
+  private lastFrame = performance.now();
+
+  constructor(
+    private container: HTMLElement,
+    fur: Fur,
+    private send: (event: ClientEvent) => void,
+  ) {
+    const canvas = this.renderer.domElement;
+    canvas.className = 'game-canvas';
+    this.labels.domElement.className = 'game-labels';
+    container.append(canvas, this.labels.domElement);
+
+    this.renderer.shadowMap.enabled = true;
+    this.scene.fog = this.sky.fog;
+    this.scene.add(this.sky.root, this.island.root);
+
+    this.orbit = new OrbitCamera(canvas, this.listeners.signal);
+    Object.assign(this.orbit, MENU_CAMERA);
+    this.me = new Avatar(fur);
+    this.scene.add(this.me.cat.root);
+    this.orbit.snap(this.eyes());
+
+    this.resizes = new ResizeObserver(() => this.resize());
+    this.resizes.observe(container);
+    this.resize();
+    this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  setFur(fur: Fur) {
+    if (fur === this.me.fur) return;
+    this.me.dispose();
+    this.me = new Avatar(fur);
+    this.scene.add(this.me.cat.root);
+  }
+
+  /** Where the player is now. */
+  pose(): Pose {
+    const round = (value: number) => Math.round(value * 1000) / 1000;
+    const { x, y, z, grounded } = this.body;
+    return { x: round(x), y: round(y), z: round(z), yaw: round(this.yaw), speed: round(this.speed), grounded };
+  }
+
+  emote(emote: Emote) {
+    if (!this.playing) return;
+    // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
+    // or the last steps would end an emote that lasts until the player moves.
+    if (this.keyboard.direction().lengthSq() === 0) this.speed = 0;
+    this.sendPose(performance.now());
+    this.me.cat.play(emote);
+    this.send({ type: 'emote', emote });
+  }
+
+  handle(event: ServerEvent) {
+    const now = performance.now();
+    switch (event.type) {
+      case 'welcome': {
+        this.clearOthers();
+        this.clock = new ServerClock();
+        this.myId = event.you;
+        for (const player of event.players) {
+          if (player.id === event.you) this.moveTo(player.pose);
+          else this.addOther(new RemoteAvatar(player), player.id);
+        }
+        if (!this.playing) Object.assign(this.orbit, PLAY_CAMERA);
+        this.playing = true;
+        // A press from before joining doesn't count
+        this.keyboard.takeJump();
+        this.orbit.enabled = true;
+        this.resize();
+        break;
+      }
+      case 'joined':
+        this.addOther(new RemoteAvatar(event.player), event.player.id);
+        break;
+      case 'left':
+        this.others.get(event.id)?.dispose();
+        this.others.delete(event.id);
+        break;
+      case 'moves':
+        this.clock.sync(event.time, now);
+        for (const [id, pose] of event.moves) this.others.get(id)?.motion.add(event.time, pose);
+        break;
+      case 'emote':
+        this.others.get(event.id)?.playLater(event.emote, now);
+        break;
+      case 'chat':
+        (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text);
+        break;
+      case 'correct':
+        this.moveTo(event.pose);
+    }
+  }
+
+  /** Back to the menu. */
+  stop() {
+    this.playing = false;
+    this.clearOthers();
+    this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
+    this.me.cat.stopLooping();
+    Object.assign(this.orbit, MENU_CAMERA);
+    this.orbit.enabled = false;
+    this.orbit.snap(this.eyes());
+    this.resize();
+  }
+
+  dispose() {
+    this.renderer.setAnimationLoop(null);
+    this.listeners.abort();
+    this.resizes.disconnect();
+    this.clearOthers();
+    this.me.dispose();
+    this.island.dispose();
+    this.sky.dispose();
+    disposeCats();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+    this.labels.domElement.remove();
+  }
+
+  private frame() {
+    const now = performance.now();
+    const seconds = Math.min(LONGEST_FRAME, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+
+    if (this.playing) this.walk(seconds);
+    this.me.update(this.pose(), seconds);
+    const time = this.clock.playbackTime(now);
+    for (const other of this.others.values()) other.show(time, now, seconds);
+    if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
+
+    const eyes = this.eyes();
+    this.orbit.update(eyes, seconds);
+    this.island.update(seconds);
+    this.sky.update(seconds, eyes, this.orbit.camera.position);
+    this.renderer.render(this.scene, this.orbit.camera);
+    this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  private walk(seconds: number) {
+    const direction = this.keyboard.direction();
+    const moving = direction.lengthSq() > 0;
+    // Up on the keyboard is away from the camera
+    const sin = Math.sin(this.orbit.yaw);
+    const cos = Math.cos(this.orbit.yaw);
+    const x = direction.x * cos + direction.y * sin;
+    const z = direction.y * cos - direction.x * sin;
+
+    const before = { x: this.body.x, z: this.body.z };
+    step(this.body, { x, z, run: this.keyboard.run, jump: this.keyboard.takeJump() }, seconds);
+
+    if (moving) this.yaw += turn(this.yaw, Math.atan2(x, z)) * (1 - Math.exp(-14 * seconds));
+    if (moving || !this.body.grounded) this.me.cat.stopLooping();
+    if (seconds > 0) this.speed = Math.hypot(this.body.x - before.x, this.body.z - before.z) / seconds;
+  }
+
+  private sendPose(now: number) {
+    const pose = this.pose();
+    const text = JSON.stringify(pose);
+    if (text === this.lastSent) return;
+    this.lastSent = text;
+    this.lastSentAt = now;
+    this.send({ type: 'move', pose });
+  }
+
+  private moveTo(pose: Pose) {
+    Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, rise: 0, grounded: pose.grounded });
+    this.yaw = pose.yaw;
+    this.speed = 0;
+    this.lastSent = JSON.stringify(this.pose());
+  }
+
+  private eyes() {
+    return new THREE.Vector3(this.body.x, this.body.y + EYE_HEIGHT, this.body.z);
+  }
+
+  private addOther(avatar: RemoteAvatar, id: string) {
+    this.others.set(id, avatar);
+    this.scene.add(avatar.cat.root);
+  }
+
+  private clearOthers() {
+    for (const other of this.others.values()) other.dispose();
+    this.others.clear();
+  }
+
+  private resize() {
+    const { clientWidth: width, clientHeight: height } = this.container;
+    if (!width || !height) return;
+    const { camera } = this.orbit;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(width, height);
+    this.labels.setSize(width, height);
+    camera.aspect = width / height;
+    // The menu covers part of the screen, so the cat stands in the middle of the rest
+    if (this.playing) camera.clearViewOffset();
+    else if (width >= WIDE_SCREEN) camera.setViewOffset(width, height, -width * 0.18, 0, width, height);
+    else camera.setViewOffset(width, height, 0, height * 0.24, width, height);
+    camera.updateProjectionMatrix();
+  }
+}
