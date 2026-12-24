@@ -1,11 +1,14 @@
 import { Cat, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { sameLook, type Look } from '@campfire/shared';
+import { sameLook, SPECIES, type Look } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SPECIES_NAMES } from '@/game/looks';
 import { PRESETS } from '@/game/presets';
 import { dropLook, keepLook, KEPT_LOOKS, setLook, useStore } from '@/store';
+
+import { Choices } from './options';
 
 /** The pictures taken so far, by what's on them. */
 const pictures = new Map<string, string>();
@@ -44,6 +47,27 @@ function Character({ look, name }: { look: Look; name: string }) {
     >
       <Picture look={look} />
     </button>
+  );
+}
+
+/** Some to start with, for one animal at a time: the one the player is, until they look at another. */
+function Classics() {
+  const [species, setSpecies] = useState(() => useStore.getState().look.species);
+  return (
+    <section className='grid gap-3'>
+      <Choices label='Classics' options={SPECIES} names={SPECIES_NAMES} value={species} short onChange={setSpecies} />
+      {/* Three rows for everyone, so nothing moves from one animal to the next. The rest scrolls. */}
+      <ul
+        key={species}
+        className='-m-1 grid aspect-4/3 scrollbar-thin [scrollbar-color:var(--input)_transparent] [scrollbar-gutter:stable] grid-cols-4 content-start gap-3 overflow-y-auto overscroll-contain p-1'
+      >
+        {PRESETS[species].map(({ name, look }) => (
+          <li key={name}>
+            <Character look={look} name={name} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -108,16 +132,7 @@ export function Presets() {
             ))}
           </ul>
         </section>
-        <section className='grid gap-3'>
-          <h2 className='text-sm font-bold'>Classics</h2>
-          <ul className='grid grid-cols-4 gap-3'>
-            {PRESETS.map(({ name, look }) => (
-              <li key={name}>
-                <Character look={look} name={name} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Classics />
       </PopoverContent>
     </Popover>
   );
