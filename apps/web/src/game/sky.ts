@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom } from '@campfire/shared';
 import type { Settings } from '@/settings';
 
+import { Aurora } from './aurora';
 import { Daylight, tinted } from './daylight';
 import { LayeredShadow } from './layered-shadow';
 import { disposeTree } from './toon';
@@ -11,6 +12,8 @@ import { disposeTree } from './toon';
 const SHADOW_PIXELS = 2048;
 /** The haze in front of the other islands is painted in this color, which the time of day then changes. */
 const HORIZON = '#fde3bf';
+/** What an aurora does to the light that comes from the sky. */
+const AURORA = { color: new THREE.Color('#7ff0b8'), share: 0.45 };
 
 /** Light, air and everything in the distance. */
 export class Sky {
@@ -18,6 +21,8 @@ export class Sky {
   readonly fog = new THREE.Fog(HORIZON, 45, 260);
   /** The time of day everyone sees, up to 24. */
   hour = 12;
+  /** Whether there's one tonight. */
+  aurora = false;
   private daylight = new Daylight();
   /** The moon at night. */
   private sun = new THREE.DirectionalLight();
@@ -25,6 +30,7 @@ export class Sky {
   private shadow = new LayeredShadow();
   private dome = makeDome(this.daylight);
   private islands = makeFarIslands();
+  private lights = new Aurora();
   private clouds: THREE.Group;
   private detail = 1;
 
@@ -35,7 +41,7 @@ export class Sky {
     this.shadow.bias = -0.00008;
 
     this.clouds = makeClouds();
-    this.root.add(this.sun, this.sun.target, this.air, this.dome, this.clouds, this.islands);
+    this.root.add(this.sun, this.sun.target, this.air, this.dome, this.lights.root, this.clouds, this.islands);
   }
 
   setShadows(shadows: Settings['shadows']) {
@@ -71,6 +77,7 @@ export class Sky {
   update(seconds: number, player: THREE.Vector3, camera: THREE.Vector3) {
     this.shadow.center.copy(player);
     this.dome.position.copy(camera);
+    this.lights.root.position.copy(camera);
     this.clouds.rotation.y += seconds * 0.004;
 
     const { daylight, sun, air } = this;
@@ -79,7 +86,9 @@ export class Sky {
     sun.position.copy(daylight.source);
     sun.color.copy(light.sun);
     sun.intensity = light.sunlight;
-    air.color.copy(light.above);
+    // Not before the last of the sunset is gone
+    this.lights.update(this.aurora ? THREE.MathUtils.smoothstep(light.dark, 0.7, 1) : 0, seconds);
+    air.color.copy(light.above).lerp(AURORA.color, this.lights.strength * AURORA.share);
     air.groundColor.copy(light.below);
     air.intensity = light.air;
     this.fog.color.copy(light.horizon);

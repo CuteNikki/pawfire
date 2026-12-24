@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 
-import { changeTime, clockTime, DAY_LENGTH, hourAt, type CampTime } from './time';
+import { changeTime, clockTime, DAY_LENGTH, hasAurora, hourAt, type CampTime } from './time';
 
-const time: CampTime = { hour: 9, since: 1000, moves: true };
+const time: CampTime = { hour: 9, since: 1000, moves: true, seed: 5 };
 
 test('a day goes around, and ends up at the same time again', () => {
   expect(hourAt(time, 1000)).toBe(9);
@@ -15,8 +15,24 @@ test('time stops where it is, goes on from there, and can be set either way', ()
   const stopped = changeTime(time, { moves: false }, later);
   expect(hourAt(stopped, later + DAY_LENGTH / 3)).toBeCloseTo(15);
   const night = changeTime(stopped, { hour: 23 }, later);
-  expect(night).toEqual({ hour: 23, since: later, moves: false });
+  expect(night).toEqual({ ...time, hour: 23, since: later, moves: false });
   expect(hourAt(changeTime(night, { moves: true }, later), later + DAY_LENGTH / 12)).toBeCloseTo(1);
+});
+
+test('some nights have an aurora, all night long, and setting the time brings up no other night', () => {
+  const nights = Array.from({ length: 600 }, (_, night) => {
+    const evening = changeTime({ ...time, hour: 21 + night * 24 }, { moves: false }, 1000);
+    const aurora = hasAurora(evening, 1000);
+    for (const hour of [18, 23.9, 0, 4, 11, 22]) {
+      const changed = changeTime(evening, { hour }, 1000);
+      expect(hourAt(changed, 1000)).toBeCloseTo(hour);
+      expect(hasAurora(changed, 1000)).toBe(aurora);
+    }
+    return aurora;
+  });
+  const share = nights.filter(Boolean).length / nights.length;
+  expect(share).toBeGreaterThan(0.1);
+  expect(share).toBeLessThan(0.25);
 });
 
 test('reads like a clock', () => {

@@ -220,7 +220,8 @@ test('the time of day is the same for everyone, and changes for all of them', ()
   const anna = join('anna');
   clock.now = 5000;
   camp.handle('anna', { type: 'time', hour: 22, moves: false });
-  const campTime = { hour: 22, since: 5000, moves: false };
+  // In the morning that's the night before
+  const campTime = { hour: 22 - 24, since: 5000, moves: false, seed: expect.any(Number) };
   expect(anna.at(-1)).toEqual({ type: 'time', id: 'anna', campTime, set: true });
   expect(join('ben')[0]).toMatchObject({ type: 'welcome', campTime });
   camp.handle('ben', { type: 'time', moves: true });

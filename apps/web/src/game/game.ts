@@ -4,6 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import {
   FLOAT_DEPTH,
   floorHeight,
+  hasAurora,
   hasFish,
   hourAt,
   isDeep,
@@ -374,6 +375,11 @@ export class Game {
     return campTime && { hour: hourAt(campTime, this.clock.time(performance.now())), moves: campTime.moves };
   }
 
+  /** Whether tonight is one of the rare nights with an aurora. */
+  private get hasAurora() {
+    return this.campTime !== null && hasAurora(this.campTime, this.clock.time(performance.now()));
+  }
+
   /** The same as pressing Space. */
   jump() {
     if (this.playing) this.controls.jump();
@@ -734,6 +740,7 @@ export class Game {
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.hour = this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR);
+    this.sky.aurora = !this.isPosing && this.hasAurora;
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.portraits.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);

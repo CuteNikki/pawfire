@@ -64,7 +64,7 @@ export class Camp {
     private now: () => number = () => performance.now(),
     private random: () => number = Math.random,
   ) {
-    this.campTime = { hour: MORNING, since: this.time, moves: true };
+    this.campTime = { hour: MORNING, since: this.time, moves: true, seed: Math.floor(this.random() * 2 ** 31) };
   }
 
   get size() {
