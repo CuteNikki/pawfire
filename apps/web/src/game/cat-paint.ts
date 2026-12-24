@@ -351,6 +351,7 @@ function drawCoat(look: Look, colors: CoatColors) {
         context.moveTo(-width, length / 2);
         context.bezierCurveTo(-width, 0, -width * 0.7, -length / 2, 0, -length / 2);
         context.bezierCurveTo(width * 0.7, -length / 2, width, 0, width, length / 2);
+        context.bezierCurveTo(width, length / 2 + width, -width, length / 2 + width, -width, length / 2);
         context.fill();
         context.restore();
       };
