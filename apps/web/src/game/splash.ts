@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
 
 import { SINKING, splashing } from './cat-poses';
+import { makeWakeMaterial, Wake } from './wake';
 
 const RINGS = 28;
 const DROPS = 160;
@@ -16,15 +17,15 @@ const DRIPS = 14;
 const FLUNG = 130;
 /** Just above the sea, for rings to lie on it. */
 const SURFACE = 0.015;
-/** How often someone in the water makes a ring, in seconds: on the move, and just standing there. */
-const EVERY = { moving: 0.28, still: 1.5 };
+/** How often someone who stands in the water makes a ring, in seconds. */
+const EVERY = 1.5;
 /** How fast someone has to come down to make a splash, in m/s. */
 const HARD = 1.5;
 
 /** Whether there's water at a spot, and nothing over it. */
 const isWet = (x: number, z: number) => terrainHeight(x, z) < -0.04 && !isOverDock(x, z);
 
-/** Rings on the water and drops in the air. */
+/** Rings and trails on the water, and drops in the air. */
 export class Splashes {
   readonly root = new THREE.Group();
   private ringShape = new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2);
@@ -55,6 +56,11 @@ export class Splashes {
   private helper = new THREE.Object3D();
   /** Everyone who was seen in or over the water a moment ago. */
   private seen = new Map<string, { y: number; wet: boolean; next: number }>();
+  private wakeMaterial = makeWakeMaterial();
+  /** The trail everyone in the water makes. */
+  private wakes = new Map<string, Wake>();
+  /** Trails that nobody makes any longer. */
+  private oldWakes = new Set<Wake>();
 
   constructor() {
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -130,23 +136,54 @@ export class Splashes {
 
   /** The water around everyone who is in it. */
   follow(cats: ReadonlyMap<string, Pick<Pose, 'x' | 'y' | 'z' | 'speed'>>, seconds: number) {
-    for (const id of this.seen.keys()) if (!cats.has(id)) this.seen.delete(id);
+    for (const id of this.seen.keys()) {
+      if (cats.has(id)) continue;
+      this.seen.delete(id);
+      this.leaveWake(id);
+    }
     for (const [id, { x, y, z, speed }] of cats) {
       const wet = y < -0.02 && isWet(x, z);
       const last = this.seen.get(id) ?? { y, wet, next: 0 };
       const falls = seconds > 0 ? (last.y - y) / seconds : 0;
       if (wet && !last.wet && falls > HARD) this.plop(x, z, Math.min(1, falls / 6));
-      last.next -= seconds;
-      if (wet && y > -1 && last.next <= 0) {
-        const moving = speed > 0.1;
-        this.ring(x, z, moving ? 0.55 : 0.42);
-        last.next = moving ? EVERY.moving : EVERY.still;
-      }
+      const moving = speed > 0.1;
+      // Starting a moment after it stops
+      last.next = moving ? 0.3 : last.next - seconds;
+      if (wet && y > -1) {
+        if (last.next <= 0) {
+          this.ring(x, z, 0.42);
+          last.next = EVERY;
+        }
+        const wake = this.wakes.get(id) ?? this.startWake(id);
+        wake.follow(x, z, moving, seconds);
+        wake.update(seconds, { x, z });
+      } else this.leaveWake(id);
       this.seen.set(id, Object.assign(last, { y, wet }));
     }
   }
 
+  private startWake(id: string) {
+    const wake = new Wake(this.wakeMaterial, SURFACE);
+    this.wakes.set(id, wake);
+    this.root.add(wake.mesh);
+    return wake;
+  }
+
+  /** What's left of a trail fades on its own. */
+  private leaveWake(id: string) {
+    const wake = this.wakes.get(id);
+    if (!wake) return;
+    this.wakes.delete(id);
+    this.oldWakes.add(wake);
+  }
+
   update(seconds: number) {
+    for (const wake of this.oldWakes) {
+      wake.update(seconds, null);
+      if (!wake.isGone) continue;
+      wake.dispose();
+      this.oldWakes.delete(wake);
+    }
     for (const ring of this.rings) {
       ring.age += seconds;
       const part = ring.age / RING_LIFE;
@@ -177,6 +214,8 @@ export class Splashes {
   }
 
   dispose() {
+    for (const wake of [...this.wakes.values(), ...this.oldWakes]) wake.dispose();
+    this.wakeMaterial.dispose();
     this.ringShape.dispose();
     for (const { mesh } of this.rings) mesh.material.dispose();
     this.drops.geometry.dispose();
