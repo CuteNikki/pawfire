@@ -96,13 +96,13 @@ export const snowCapped = <Material extends THREE.Material>(material: Material) 
       );
   });
 
-/** Turns plants whiter in the snow, by up to `share`, as they're too thin for it to lie on them, and buries half of them. */
+/** Turns plants whiter in the snow, by up to `share`, as they're too thin for it to lie on them, and buries more than half of them. */
 export const frosted = <Material extends THREE.Material>(material: Material, share: number) =>
   changeShader(material, `frosted-${share}`, (shader) => {
     prepare(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float snowCover;')
-      .replace('#include <project_vertex>', 'transformed.y *= 1.0 - snowCover * 0.4;\n#include <project_vertex>');
+      .replace('#include <project_vertex>', 'transformed.y *= 1.0 - snowCover * 0.55;\n#include <project_vertex>');
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>

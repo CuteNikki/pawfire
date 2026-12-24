@@ -13,9 +13,10 @@ import {
   isTouch,
   lieDown,
   lightningAt,
+  natureOf,
   RACK,
-  SEEDS,
   seasonOn,
+  SEEDS,
   SEND_RATE,
   shoreNear,
   SINK_DEPTH,
@@ -29,8 +30,8 @@ import {
   WALK_SPEED,
   weatherAt,
   type Body,
-  type CampTime,
   type CampSeason,
+  type CampTime,
   type CampWeather,
   type ClientEvent,
   type Dance,
@@ -61,6 +62,7 @@ import { Particles } from './particles';
 import { Portraits } from './portraits';
 import { Precipitation } from './precipitation';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
+import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
 import { prepareShoes } from './shoes';
 import { Sky } from './sky';
@@ -68,6 +70,8 @@ import { Splashes } from './splash';
 import { prepareWardrobe } from './wardrobe';
 import { WeatherNow } from './weather';
 
+/** How much snow there always is in winter, from 0 to 1. */
+const WINTER_SNOW = 0.92;
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
 /** The same for those who don't stand up. */
@@ -214,11 +218,12 @@ export class Game {
   private clock = new ServerClock();
   private campTime: CampTime | null = null;
   private campWeather: CampWeather | null = null;
+  private campSeason: CampSeason = { season: seasonOn(new Date()), moves: true };
   private weatherNow = new WeatherNow();
+  private seasonNow = new SeasonNow();
   private precipitation = new Precipitation();
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
-  private campSeason: CampSeason = { season: seasonOn(new Date()), moves: true };
   private showing = false;
   /** What others did, for when they're seen to be there. */
   private soon: { at: number; run: () => void }[] = [];
@@ -593,12 +598,12 @@ export class Game {
         this.myId = event.you;
         this.campTime = event.campTime;
         this.campWeather = event.campWeather;
+        this.campSeason = event.campSeason;
         this.weatherNow = new WeatherNow();
         for (const player of event.players) {
           if (player.id === event.you) {
             this.myName = player.name;
             this.moveTo(player.pose);
-        this.campSeason = event.campSeason;
           } else this.addOther(new RemoteAvatar(player), player.id);
         }
         if (this.playing) this.goOn();
@@ -640,14 +645,14 @@ export class Game {
       case 'weather':
         this.campWeather = event.campWeather;
         break;
+      case 'season':
+        this.campSeason = event.campSeason;
+        break;
       case 'light': {
         const other = this.others.get(event.id);
         if (other) other.lamp.on = event.on;
         break;
       }
-      case 'season':
-        this.campSeason = event.campSeason;
-        break;
       case 'fishing':
         this.forAngler(event.id, now, (angler) => {
           if (event.at) angler.cast(event.at);
@@ -769,7 +774,7 @@ export class Game {
       seconds,
       visitors,
       this.sky.dark,
-      Math.max(rain, snow, this.weatherNow.settled.snow),
+      Math.max(rain, snow, this.weatherNow.settled.snow, shareOf('winter')),
       this.renderer.domElement.height,
     );
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
@@ -794,9 +799,17 @@ export class Game {
 
   /** Rain, snow, fog and lightning. While the player's cat poses it's always nice out, but snow stays where it is. */
   private changeWeather(seconds: number, eyes: THREE.Vector3) {
-    const { weatherNow, campWeather, sky } = this;
+    const { weatherNow, seasonNow, campWeather, sky } = this;
+    const nature = natureOf(this.campSeason.season);
+    seasonNow.update(nature, seconds);
+    this.island.plants.setNature(nature);
+    this.particles.nature = nature;
     const storm = campWeather && lightningAt(campWeather, this.clock.time(performance.now()));
-    weatherNow.update(this.weather?.kind ?? 'clear', seconds, storm?.ago ?? null, this.isPosing);
+    weatherNow.update(this.weather?.kind ?? 'clear', seconds, storm?.ago ?? null, {
+      hidden: this.isPosing,
+      lies: shareOf('winter') * WINTER_SNOW,
+      turning: seasonNow.turning,
+    });
     const { now, settled, flash } = weatherNow;
     Object.assign(sky.weather, { overcast: now.overcast, gloom: now.gloom, haze: now.haze, flash });
     if (storm) sky.lightning = storm;

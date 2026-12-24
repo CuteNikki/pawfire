@@ -29,6 +29,8 @@ const CONDITIONS: Record<Weather, Conditions> = {
 const EASE = 0.45;
 /** How long it takes until everything is white or wet, and until that's gone again, in seconds. */
 const SETTLES = { snow: { comes: 45, goes: 70 }, wet: { comes: 12, goes: 45 } };
+/** How long either takes when a new season begins. */
+const TURNING = 4;
 /** How a flash flickers: when it's at its brightest, in ms, and how bright. Soft and rare enough for everyone's eyes. */
 const FLICKERS = [
   [60, 0.6],
@@ -46,9 +48,15 @@ export class WeatherNow {
 
   /**
    * `weather` is what it's like at the camp, and `lightning` how many ms ago the last one struck. While it's
-   * `hidden` the sky is clear, but what lies on the ground stays.
+   * `hidden` the sky is clear, but what lies on the ground stays. There's always as much snow as `lies`, and it
+   * comes and goes quickly while the season is `turning`.
    */
-  update(weather: Weather, seconds: number, lightning: number | null, hidden: boolean) {
+  update(
+    weather: Weather,
+    seconds: number,
+    lightning: number | null,
+    { hidden, lies, turning }: { hidden: boolean; lies: number; turning: boolean },
+  ) {
     const target = CONDITIONS[hidden ? 'clear' : weather];
     const falling = CONDITIONS[weather];
     const { now, settled } = this;
@@ -60,8 +68,8 @@ export class WeatherNow {
       ['wet', Math.max(falling.rain, falling.snow * 0.3)],
     ] as const) {
       const { comes, goes } = SETTLES[key];
-      const goal = Math.min(1, falls * 1.5);
-      const step = this.started ? seconds / (goal > settled[key] ? comes : goes) : 1;
+      const goal = Math.min(1, Math.max(falls * 1.5, key === 'snow' ? lies * (1 - falling.rain * 0.5) : 0));
+      const step = this.started ? seconds / (turning ? TURNING : goal > settled[key] ? comes : goes) : 1;
       settled[key] += THREE.MathUtils.clamp(goal - settled[key], -step, step);
     }
     this.started = true;

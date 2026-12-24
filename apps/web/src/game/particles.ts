@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
-import { between, floorHeight, PROPS, surfaceAt, type Pose } from '@campfire/shared';
+import { between, floorHeight, PROPS, surfaceAt, type Nature, type Pose } from '@campfire/shared';
 
 import { Footprints } from './footprints';
 import { feltAt, type Ground } from './ground';
 import { grassColor } from './plants';
 import type { Loose } from './plants';
 import { litFromAbove, sameFromBehind, type Spot } from './scatter';
+import { BLOSSOM, drawn, FALL_LEAVES, lotOf, shareOf } from './seasons';
 import { SETTLED } from './settled';
 
 const PUFFS = 260;
@@ -78,8 +79,12 @@ const SHRINKING = 0.6;
 const LYING = 0.02;
 const WIND = { x: 0.34, z: 0.2 };
 
-/** Leaves come off trees that aren't further away than this in metres, this many a second. */
-const FALLING = { near: 20, often: 3 };
+/** Leaves come off trees that aren't further away than this in metres. */
+const FALLING = 20;
+/** How many a second. */
+const OFTEN: Record<Nature, number> = { spring: 7, summer: 3, fall: 10, winter: 0 };
+/** Blades of grass aren't green in fall. */
+const DRY = new THREE.Color('#e3c368');
 const LEAVES = {
   oak: ['#93cc6b', '#a9cf62', '#d8c755', '#e8a94e'],
   pine: ['#4b8f5b', '#5ca262', '#8a7a4c'],
@@ -178,6 +183,8 @@ export class Particles {
   private time = 0;
   /** The share of leaves that fall, from 0 to 1. */
   amount = 1;
+  /** The season, which they get their colors from. */
+  nature: Nature = 'summer';
 
   /** `loose` is what comes off the plants that someone walks through. */
   constructor(private loose: readonly Loose[]) {
@@ -225,7 +232,15 @@ export class Particles {
       speed.y = up * any(0.5, 1);
       const at = new THREE.Vector3(x + any(-0.1, 0.1), y + 0.04, z + any(-0.1, 0.1));
       if (grain) this.flake('grain', at, grain, speed);
-      else this.flake('blade', at, grassColor(x, z).lerp(SUNNY, 0.75), speed);
+      else
+        this.flake(
+          'blade',
+          at,
+          grassColor(x, z)
+            .lerp(SUNNY, 0.75)
+            .lerp(DRY, shareOf('fall') * 0.8),
+          speed,
+        );
     }
   }
 
@@ -303,7 +318,12 @@ export class Particles {
         plant.radius ? 0.5 : 0,
       );
       for (let i = roughly(plant.radius ? 1.5 : 0.7); i > 0; i--)
-        this.flake(plant.kind, at.clone(), pick(plant.colors) ?? '#fff', along());
+        this.flake(
+          plant.kind,
+          at.clone(),
+          pick(this.nature === 'fall' && plant.kind === 'leaf' ? FALL_LEAVES : plant.colors) ?? '#fff',
+          along(),
+        );
     }
     for (const flake of this.flakes) {
       if (!flake.rested || flake.kind !== 'leaf' || Math.abs(flake.at.y - y) > 0.3) continue;
@@ -357,11 +377,11 @@ export class Particles {
 
   /** Lets a leaf go now and then. */
   private shed({ x, z }: THREE.Vector3, seconds: number) {
-    this.toFall += seconds * FALLING.often * this.amount;
+    this.toFall += seconds * OFTEN[this.nature] * this.amount;
     for (; this.toFall >= 1; this.toFall--) {
-      const near = TREES.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING.near);
+      const near = TREES.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING);
       const oaks = near.filter(({ kind }) => kind === 'oak');
-      const tree = pick(oaks.length && random() < 0.6 ? oaks : near);
+      const tree = pick(oaks.length && random() < (this.nature === 'summer' ? 0.6 : 0.9) ? oaks : near);
       if (!tree) continue;
       const { reach, height }: Record<'reach' | 'height', readonly [number, number]> = CROWN[tree.kind];
       const [turn, out] = [any(0, Math.PI * 2), any(...reach) * tree.scale];
@@ -370,7 +390,15 @@ export class Particles {
         tree.y + any(...height) * tree.scale,
         tree.z + Math.sin(turn) * out,
       );
-      this.flake('leaf', at, pick(LEAVES[tree.kind]) ?? '#fff', new THREE.Vector3());
+      const isOak = tree.kind === 'oak';
+      // The same half of them as in their shader
+      const blossoms = isOak && this.nature === 'spring' && lotOf(tree) < 0.5;
+      const color = blossoms
+        ? BLOSSOM
+        : isOak && this.nature === 'fall'
+          ? drawn(FALL_LEAVES, tree)
+          : pick(LEAVES[tree.kind]);
+      this.flake(blossoms ? 'petal' : 'leaf', at, color ?? '#fff', new THREE.Vector3());
     }
   }
 

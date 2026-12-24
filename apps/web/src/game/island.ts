@@ -19,19 +19,20 @@ import { makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
 import { Daylight } from './daylight';
 import { Flames } from './fire';
-import { FireLight, SUN_ONLY } from './fire-light';
+import { FireLight } from './fire-light';
 import { Buoys, makeRack } from './floatie';
 import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
-import { clump, grassColor, Plants } from './plants';
+import { GRASS_TINTS, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
-import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
-import { snowCapped, snowy, weathered } from './settled';
+import type { Air } from './scatter';
+import { seasonal } from './seasons';
+import { snowy, weathered } from './settled';
 import { makeTent } from './tent';
 import { disposeTree, drawn, outlined, painted, toon } from './toon';
+import { BARK, makeOaks, makePines, standing } from './trees';
 import { makeLog } from './wood';
 
 const COLORS = {
-  bark: '#7a5238',
   wood: '#b98352',
   darkWood: '#96653f',
   stone: '#9ba1a8',
@@ -52,7 +53,7 @@ export class Island {
 
   constructor() {
     this.root.add(makeGround(), this.makeSea(), makeDock(), makeRocks());
-    this.root.add(this.makePines(), this.makeOaks(), this.plants.root, this.buoys.mesh);
+    this.root.add(makePines(this.air), makeOaks(this.air), this.plants.root, this.buoys.mesh);
 
     const made: Partial<Record<PropKind, number>> = {};
     for (const prop of PROPS) {
@@ -101,68 +102,6 @@ export class Island {
       }
       if (object instanceof THREE.InstancedMesh) object.dispose();
     });
-  }
-
-  private makePines() {
-    const layers = [0, 1, 2, 3].map((i) => {
-      const cone = new THREE.ConeGeometry(1.75 - i * 0.38, 2.1 - i * 0.16, 14, 1, true);
-      const position = cone.getAttribute('position');
-      const cap = Array.from({ length: position.count }, (_, v) => Number(position.getY(v) > 0));
-      cone.setAttribute('cap', new THREE.Float32BufferAttribute(cap, 1));
-      // Every other branch hangs lower and further out
-      for (let v = 0; v < position.count; v++) {
-        if (position.getY(v) > 0) continue;
-        const long = v % 2 === 0;
-        position.setXYZ(
-          v,
-          position.getX(v) * (long ? 1.12 : 0.82),
-          position.getY(v) - (long ? 0.18 : -0.08),
-          position.getZ(v) * (long ? 1.12 : 0.82),
-        );
-      }
-      cone.computeVertexNormals();
-      return painted(
-        cone.rotateY(i * 0.7).translate(0, 2.2 + i * 1.05, 0),
-        ['#3f7d55', '#4b8f5b', '#5ca262', '#74b56b'][i] ?? '',
-      );
-    });
-    const trunk = painted(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 9).translate(0, 0.6, 0), COLORS.bark);
-    trunk.setAttribute('cap', new THREE.Float32BufferAttribute(trunk.getAttribute('position').count, 1));
-    const material = toon({ vertexColors: true, side: THREE.DoubleSide });
-    return standing(
-      'pine',
-      mergeGeometries([...layers, trunk]),
-      snowCapped(seeThrough(sway(material, this.air, 0.0018), this.air)),
-      '#d5e6c4',
-    );
-  }
-
-  private makeOaks() {
-    const random = createRandom(7);
-    const greens: [string, string] = ['#418a50', '#93cc6b'];
-    const crown = [
-      [0, 3.5, 0, 1.25],
-      [0.95, 2.95, 0.25, 0.9],
-      [-0.9, 3.05, 0.35, 0.92],
-      [0.1, 2.85, 0.95, 0.85],
-      [-0.15, 2.95, -0.95, 0.95],
-    ].map(([x = 0, y = 0, z = 0, size = 1]) => clump(random, [x, y, z], size, greens));
-    const wood = [
-      new THREE.CylinderGeometry(0.19, 0.34, 2.6, 9).translate(0, 1.1, 0),
-      new THREE.CylinderGeometry(0.07, 0.12, 1.1, 6).rotateZ(-0.8).translate(0.45, 2.3, 0.1),
-      new THREE.CylinderGeometry(0.07, 0.12, 1, 6).rotateZ(0.8).translate(-0.42, 2.35, 0.12),
-    ].map((part) => {
-      const plain = part.toNonIndexed();
-      plain.deleteAttribute('uv');
-      return painted(plain, '#8a6547');
-    });
-    const material = toon({ vertexColors: true, side: THREE.DoubleSide });
-    return standing(
-      'oak',
-      mergeGeometries([...crown, ...wood]),
-      snowy(sameFromBehind(seeThrough(sway(material, this.air, 0.0018), this.air)), 0.3),
-      '#e6f0b8',
-    );
   }
 
   private makeFire() {
@@ -345,26 +284,9 @@ function makeGround() {
       )
       .replace('#include <color_fragment>', GROUND_SHADER);
   };
-  const ground = new THREE.Mesh(geometry, weathered(material));
+  const ground = new THREE.Mesh(geometry, weathered(seasonal(material, 'ground', GRASS_TINTS)));
   ground.receiveShadow = true;
   return ground;
-}
-
-/** The props of one kind, as copies of one shape, each a little tinted. */
-function standing(kind: PropKind, geometry: THREE.BufferGeometry, material: THREE.Material, tint: string, shape = 0) {
-  const props = PROPS.filter((prop) => prop.kind === kind && prop.shape === shape);
-  const mesh = new THREE.InstancedMesh(geometry, material, props.length);
-  const matrix = new THREE.Matrix4();
-  props.forEach((prop, i) => {
-    place(matrix, prop, prop.rotation, prop.scale);
-    mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, new THREE.Color('#fff').lerp(new THREE.Color(tint), (i * 0.37) % 1));
-  });
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.layers.set(SUN_ONLY);
-  mesh.computeBoundingSphere();
-  return mesh;
 }
 
 function shapeOf(triangles: readonly number[]) {
@@ -404,7 +326,7 @@ function makeDock() {
   const posts: THREE.BufferGeometry[] = [];
   for (let z = DOCK.minZ + 2; z <= DOCK.maxZ; z += 4.4) {
     for (const x of [DOCK.minX - 0.08, DOCK.maxX + 0.08]) {
-      posts.push(painted(new THREE.CylinderGeometry(0.13, 0.15, 5, 9).translate(x, DOCK.top - 2.1, z), COLORS.bark));
+      posts.push(painted(new THREE.CylinderGeometry(0.13, 0.15, 5, 9).translate(x, DOCK.top - 2.1, z), BARK));
     }
   }
   const mesh = outlined(mergeGeometries([...planks, ...beams, ...posts]), snowy(toon({ vertexColors: true })));
