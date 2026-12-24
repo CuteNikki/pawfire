@@ -1,29 +1,75 @@
-import { Dices } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { ArrowLeft, Cat, Dices, LogOut, Play, Settings } from 'lucide-react';
+import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'react';
 
 import { randomLook } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogPanel, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { setLook } from '@/store';
 
-import { GraphicsSettings } from './graphics-settings';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
+import { SettingsTabs } from './settings';
+
+/** The list to pick from, or what was picked there. */
+export type MenuPage = 'list' | 'character' | 'settings';
+
+interface Props {
+  session: Session;
+  page: MenuPage | null;
+  /** Something else that Escape closes is open. */
+  busy: boolean;
+  onPageChange: (page: MenuPage | null) => void;
+}
 
 const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
 
-function Panel({ session, byKeyboard }: { session: Session; byKeyboard: RefObject<boolean> }) {
+/** Up and down through the buttons. */
+function moveFocus(event: KeyboardEvent<HTMLElement>) {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const buttons = [...event.currentTarget.querySelectorAll('button')];
+  const at = buttons.findIndex((button) => button === document.activeElement);
+  buttons.at((at < 0 && step < 0 ? step : at + step) % buttons.length)?.focus();
+}
+
+function Entry(props: ComponentProps<typeof Button>) {
+  return <Button variant='outline' size='lg' className='justify-start gap-3 text-base font-bold' {...props} />;
+}
+
+function Heading({ children, onBack }: { children: string; onBack: () => void }) {
+  return (
+    <div className='flex items-center gap-2'>
+      <Button
+        variant='ghost'
+        size='icon-sm'
+        className='-ml-1.5 rounded-full'
+        aria-label='Back'
+        title='Back'
+        onClick={onBack}
+      >
+        <ArrowLeft />
+      </Button>
+      <DialogTitle className='font-display text-2xl font-normal'>{children}</DialogTitle>
+    </div>
+  );
+}
+
+/** Next to the cat, which looks into the camera meanwhile. */
+function Character({
+  session,
+  onBack,
+  ...props
+}: { session: Session; onBack: () => void } & ComponentProps<typeof DialogPanel>) {
   const panel = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState('Character');
   useMenuSpace(panel, session);
 
   useEffect(() => {
-    session.setPosing(tab === 'Character');
-  }, [session, tab]);
-  useEffect(() => () => session.setPosing(false), [session]);
+    session.setPosing(true);
+    return () => session.setPosing(false);
+  }, [session]);
 
   // Dragging the world turns the camera around the cat, and must not take the keys away from here
   useEffect(() => {
@@ -34,107 +80,97 @@ function Panel({ session, byKeyboard }: { session: Session; byKeyboard: RefObjec
     return () => listeners.abort();
   }, []);
 
-  const tabs = [
-    {
-      name: 'Character',
-      content: (
-        <>
-          <LookEditor />
-          <Button variant='outline' className='mt-auto font-bold' onClick={() => setLook(randomLook())}>
-            <Dices />
-            Surprise me
-          </Button>
-        </>
-      ),
-    },
-    { name: 'Graphics', content: <GraphicsSettings /> },
-  ];
-
   return (
     <DialogPanel
       ref={panel}
-      aria-describedby={undefined}
-      // Arrows and letters are for the menu while it's open
-      data-keys
-      className='inset-x-3 bottom-3 max-h-[calc(100dvh-1.5rem)] p-4 md:inset-y-0 md:right-auto md:left-6 md:my-auto md:h-fit md:w-96 md:p-6'
-      // On the menu itself: Tab goes on to what's in it
-      onOpenAutoFocus={(event) => {
-        event.preventDefault();
-        panel.current?.focus();
-      }}
-      // Back to the button for those who use the keyboard, and to the game for everyone else
-      onCloseAutoFocus={(event) => !byKeyboard.current && event.preventDefault()}
+      className='inset-x-3 bottom-3 max-h-[calc(100dvh-1.5rem)] gap-4 p-4 md:inset-y-0 md:right-auto md:left-6 md:my-auto md:h-fit md:w-96 md:p-6'
       onInteractOutside={(event) => isWorld(event.target) && event.preventDefault()}
+      {...props}
     >
-      <DialogTitle className='sr-only'>Menu</DialogTitle>
-      <Tabs value={tab} onValueChange={setTab} className='gap-5'>
-        <TabsList variant='line' className='h-8 gap-5 p-0'>
-          {tabs.map(({ name }) => (
-            <TabsTrigger key={name} value={name} className='flex-none px-0 font-display text-2xl font-normal'>
-              {name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {/* All in one place, so the menu never changes size */}
-        <div className='grid grid-cols-1'>
-          {tabs.map(({ name, content }) => (
-            <TabsContent
-              key={name}
-              value={name}
-              forceMount
-              className='col-start-1 row-start-1 flex min-w-0 flex-col gap-4 data-[state=inactive]:invisible'
-            >
-              {content}
-            </TabsContent>
-          ))}
-        </div>
-      </Tabs>
+      <Heading onBack={onBack}>Character</Heading>
+      <LookEditor />
+      <Button variant='outline' className='font-bold' onClick={() => setLook(randomLook())}>
+        <Dices />
+        Surprise me
+      </Button>
     </DialogPanel>
   );
 }
 
-interface Props {
-  session: Session;
-  /** Something else that Escape closes is open. */
-  busy: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** The button that opens it. */
-  children: ReactElement;
-}
-
-/** The menu while playing, which Escape opens too. */
-export function Menu({ session, busy, open, onOpenChange, children }: Props) {
-  const byKeyboard = useRef(false);
-
+/** The menu while playing. Escape opens it, and goes back from whatever is open in it. */
+export function Menu({ session, page, busy, onPageChange }: Props) {
   useEffect(() => {
-    if (busy) return;
+    if (busy || page) return;
     const listeners = new AbortController();
     window.addEventListener(
       'keydown',
       (event) => {
         // Whatever it has just closed has taken care of it
         if (event.code !== 'Escape' || event.repeat || event.defaultPrevented || isForInterface(event)) return;
-        byKeyboard.current = false;
-        onOpenChange(true);
+        event.preventDefault();
+        onPageChange('list');
       },
       { signal: listeners.signal },
     );
     return () => listeners.abort();
-  }, [busy, onOpenChange]);
+  }, [busy, page, onPageChange]);
+
+  const back = () => onPageChange(page === 'list' ? null : 'list');
+  const shared = {
+    'aria-describedby': undefined,
+    // Arrows and letters are for the menu while it's open
+    'data-keys': true,
+    onEscapeKeyDown: (event: globalThis.KeyboardEvent) => {
+      event.preventDefault();
+      if (!event.repeat) back();
+    },
+    onOpenAutoFocus: (event: Event) => {
+      // On the menu itself: Tab and the arrows go on to what's in it
+      event.preventDefault();
+      if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+    },
+    // To the game, which the button would take Space from
+    onCloseAutoFocus: (event: Event) => event.preventDefault(),
+  };
 
   return (
-    // The world stays within reach, to look at the cat from all sides
-    <Dialog modal={false} open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger
-        asChild
-        onClick={({ detail }) => {
-          byKeyboard.current = detail === 0;
-        }}
-      >
-        {children}
-      </DialogTrigger>
-      {open && <Panel session={session} byKeyboard={byKeyboard} />}
+    // The world stays within reach next to the character, to look at it from all sides
+    <Dialog
+      key={page}
+      modal={page !== 'character'}
+      open={page !== null}
+      onOpenChange={(open) => !open && onPageChange(null)}
+    >
+      {page === 'list' && (
+        <DialogContent {...shared} className='sm:max-w-xs' onKeyDown={moveFocus}>
+          <DialogTitle className='font-display text-3xl font-normal'>Campfire</DialogTitle>
+          <div className='grid gap-2'>
+            <Entry variant='default' onClick={() => onPageChange(null)}>
+              <Play />
+              Keep playing
+            </Entry>
+            <Entry onClick={() => onPageChange('character')}>
+              <Cat />
+              Character
+            </Entry>
+            <Entry onClick={() => onPageChange('settings')}>
+              <Settings />
+              Settings
+            </Entry>
+            <Entry onClick={() => session.leave()}>
+              <LogOut />
+              Leave the camp
+            </Entry>
+          </div>
+        </DialogContent>
+      )}
+      {page === 'character' && <Character {...shared} session={session} onBack={back} />}
+      {page === 'settings' && (
+        <DialogContent {...shared}>
+          <Heading onBack={back}>Settings</Heading>
+          <SettingsTabs />
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

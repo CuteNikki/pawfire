@@ -2,7 +2,7 @@ import { useRef, type ReactElement } from 'react';
 
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
-import { GraphicsSettings } from './graphics-settings';
+import { SettingsTabs } from './settings';
 
 /** The settings before joining, when the character is right there already. */
 export function SettingsDialog({ children }: { children: ReactElement }) {
@@ -20,8 +20,8 @@ export function SettingsDialog({ children }: { children: ReactElement }) {
         // Back to the button for those who use the keyboard, and to the game for everyone else
         onCloseAutoFocus={(event) => clicked.current && event.preventDefault()}
       >
-        <DialogTitle className='font-display text-2xl font-normal'>Graphics</DialogTitle>
-        <GraphicsSettings />
+        <DialogTitle className='font-display text-2xl font-normal'>Settings</DialogTitle>
+        <SettingsTabs />
       </DialogContent>
     </Dialog>
   );

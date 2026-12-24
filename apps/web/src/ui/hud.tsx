@@ -1,5 +1,5 @@
-import { LogOut, Settings, Smile } from 'lucide-react';
-import { useCallback, useEffect, useState, type ComponentProps } from 'react';
+import { LogOut, Menu as MenuIcon, Smile } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 
 import { EMOTES, type PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { InteractWheel } from './interact-wheel';
-import { Menu } from './menu';
+import { Menu, type MenuPage } from './menu';
 import { OfferButton } from './offer';
 import { PlayerList } from './player-list';
 
@@ -32,7 +32,14 @@ function RoundButton({ label, ...props }: { label: string } & ComponentProps<typ
 export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheel, setWheel] = useState<'emotes' | 'interact' | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuPage | null>(null);
+  /** The menu's button, if the keyboard pressed it, for the focus to go back to. */
+  const opener = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (menu !== null) return;
+    opener.current?.focus();
+    opener.current = null;
+  }, [menu]);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
   const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
@@ -76,11 +83,16 @@ export function Hud({ session }: { session: Session }) {
         <RoundButton label='Emotes (Q)' onClick={() => setWheel('emotes')}>
           <Smile />
         </RoundButton>
-        <Menu session={session} busy={wheel !== null} open={menuOpen} onOpenChange={setMenuOpen}>
-          <RoundButton label='Menu (Esc)'>
-            <Settings />
-          </RoundButton>
-        </Menu>
+        <RoundButton
+          label='Menu (Esc)'
+          aria-haspopup='dialog'
+          onClick={({ detail, currentTarget }) => {
+            opener.current = detail === 0 ? currentTarget : null;
+            setMenu('list');
+          }}
+        >
+          <MenuIcon />
+        </RoundButton>
         <RoundButton label='Leave the camp' onClick={() => session.leave()}>
           <LogOut />
         </RoundButton>
@@ -94,7 +106,7 @@ export function Hud({ session }: { session: Session }) {
             Connection lost, reconnecting...
           </output>
         ) : (
-          <ControlsHint hidden={menuOpen} />
+          <ControlsHint hidden={menu !== null} />
         )}
       </div>
 
@@ -106,6 +118,7 @@ export function Hud({ session }: { session: Session }) {
         onPick={pick}
         onStop={stop}
       />
+      <Menu session={session} page={menu} busy={wheel !== null} onPageChange={setMenu} />
       <OfferButton session={session} />
       <InteractWheel session={session} open={wheel === 'interact'} onOpenChange={openInteract} />
     </div>

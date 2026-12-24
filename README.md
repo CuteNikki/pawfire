@@ -26,12 +26,12 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | Q              | Emote wheel: hold, point and let go, or tap and click                                         |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                         |
 | E              | Interact with the cat next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu, to change your cat and the graphics                                                 |
+| Escape         | The menu: your cat, the settings, leaving. Again to go back                                   |
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock |
 | R              | Accept a hug from someone with open arms                                                      |
 | Tab            | See who is here, while held                                                                   |
 
-The gear opens the menu too. Under Graphics there are settings for slower computers: resolution, shadows, plants and animals.
+Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
 
 ## How it's built
 
