@@ -11,6 +11,7 @@ import {
   type Pose,
   type ServerEvent,
 } from '@campfire/shared';
+import { splitMentions } from '@/mentions';
 
 import { Cat } from './cat';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
@@ -48,7 +49,10 @@ export class Avatar {
   private labelObject: CSS2DObject;
   private bubbleTime = 0;
 
-  constructor(look: Look, name?: string) {
+  constructor(
+    look: Look,
+    readonly name = '',
+  ) {
     this.cat = new Cat(look);
     this.label.className = 'player-label';
     this.bubble.className = 'player-bubble';
@@ -76,8 +80,16 @@ export class Avatar {
     return needed ? this.slot : null;
   }
 
-  say(text: string, whispered: boolean) {
-    this.words.textContent = text;
+  /** `people` are those whose names stand out in it. */
+  say(text: string, whispered: boolean, people: { name: string }[]) {
+    this.words.replaceChildren(
+      ...splitMentions(text, people).map((part) => {
+        if (!part.mention) return part.text;
+        const name = document.createElement('strong');
+        name.textContent = part.text;
+        return name;
+      }),
+    );
     this.bubble.classList.toggle('player-bubble-whisper', whispered);
     this.bubble.hidden = false;
     this.bubbleTime = BUBBLE_SECONDS;

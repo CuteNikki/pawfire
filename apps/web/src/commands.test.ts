@@ -1,0 +1,64 @@
+import { expect, test } from 'bun:test';
+
+import { readCommand, suggest } from './commands';
+import { splitMentions } from './mentions';
+
+const [mo, mochi, long] = [
+  { id: '1', name: 'Mo' },
+  { id: '2', name: 'Mochi' },
+  { id: '3', name: 'Mochi the Cat' },
+];
+const people = [mo, mochi, long];
+const read = (line: string) => readCommand(line, people);
+const names = (typed: string) =>
+  suggest(typed, people).map((found) => (found.kind === 'command' ? `/${found.command.name}` : found.someone.name));
+
+test('finds who a whisper is for, also with spaces in the name and with or without an @', () => {
+  expect(read('/w Mochi hello there')).toEqual({ name: 'whisper', to: mochi, text: 'hello there' });
+  expect(read('/whisper @mo hi')).toEqual({ name: 'whisper', to: mo, text: 'hi' });
+  expect(read('/W @Mochi the cat  hi')).toEqual({ name: 'whisper', to: long, text: 'hi' });
+  expect(read('/w Mochi')).toEqual({ name: 'whisper', to: mochi, text: '' });
+});
+
+test('never takes a command that went wrong for a message', () => {
+  for (const line of [
+    '/w Clover secret',
+    '/w',
+    '/w @',
+    '/wisper Mochi secret',
+    '/',
+    '/ w Mochi hi',
+    '/123',
+    '  /nope',
+  ]) {
+    expect(read(line)).toEqual({ error: expect.any(String) });
+  }
+  for (const line of ['hello', 'what is /w for?', '', '1/2']) expect(read(line)).toBeNull();
+});
+
+test('suggests commands, and then names', () => {
+  expect(names('/')).toEqual(['/whisper', '/help']);
+  expect(names('/w')).toEqual(['/whisper']);
+  expect(names('/he')).toEqual(['/help']);
+  expect(names('/w ')).toEqual(['Mo', 'Mochi', 'Mochi the Cat']);
+  expect(names('/whisper @moc')).toEqual(['Mochi', 'Mochi the Cat']);
+  expect(names('/w mochi the')).toEqual(['Mochi the Cat']);
+  expect(names('/w Mochi hello')).toEqual([]);
+});
+
+test('suggests names after an @, but not in the middle of a word', () => {
+  expect(names('hi @moc')).toEqual(['Mochi', 'Mochi the Cat']);
+  expect(names('hi @mochi the')).toEqual(['Mochi the Cat']);
+  expect(suggest('@Mochi', [long, mochi]).map((found) => 'someone' in found && found.someone)).toEqual([mochi, long]);
+  expect(names('me@mo')).toEqual([]);
+  expect(names('hi @mo how are you')).toEqual([]);
+  expect(suggest('hi @Mo', [mo])).toEqual([{ kind: 'mention', someone: mo, from: 3, whole: true }]);
+});
+
+test('finds the names in a message', () => {
+  const mentions = (text: string) =>
+    splitMentions(text, people).map((part) => (part.mention ? `[${part.text}]` : part.text));
+  expect(mentions('hi @mochi the cat, and @Mo!')).toEqual(['hi ', '[@Mochi the Cat]', ', and ', '[@Mo]', '!']);
+  expect(mentions('@Mochis @nobody me@Mo')).toEqual(['@Mochis @nobody me@Mo']);
+  expect(splitMentions('', people)).toEqual([]);
+});

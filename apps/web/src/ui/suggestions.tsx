@@ -1,0 +1,65 @@
+import type { Suggestion } from '@/commands';
+import { useStore } from '@/store';
+
+/** How many there are at most. More are found by typing on. */
+export const MOST_SUGGESTIONS = 6;
+
+export const optionId = (list: string, index: number) => `${list}-${index}`;
+
+interface Props {
+  id: string;
+  suggestions: Suggestion[];
+  selected: number;
+  onPick: (suggestion: Suggestion) => void;
+}
+
+/** What to finish the typed text with, above the text field. */
+export function Suggestions({ id, suggestions, selected, onPick }: Props) {
+  const players = useStore((state) => state.players);
+
+  return (
+    <div
+      id={id}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a select can't show pictures, or leave the focus alone
+      role='listbox'
+      aria-label='Suggestions'
+      className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg'
+    >
+      {suggestions.map((suggestion, i) => {
+        const someone = suggestion.kind === 'command' ? null : suggestion.someone;
+        const portrait = someone && players[someone.id]?.portrait;
+        return (
+          <button
+            type='button'
+            key={suggestion.kind === 'command' ? suggestion.command.name : suggestion.someone.id}
+            id={optionId(id, i)}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- goes with the list
+            role='option'
+            aria-selected={i === selected}
+            tabIndex={-1}
+            className='flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-accent aria-selected:bg-accent'
+            // The text field keeps the focus
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => onPick(suggestion)}
+          >
+            {suggestion.kind === 'command' ? (
+              <>
+                <span className='min-w-0'>
+                  <span className='font-bold'>/{suggestion.command.name}</span> {suggestion.command.needs}
+                </span>
+                <span className='ml-auto text-right text-xs text-muted-foreground'>{suggestion.command.about}</span>
+              </>
+            ) : (
+              <>
+                <span className='size-7 shrink-0 overflow-hidden rounded-full bg-secondary'>
+                  {portrait && <img src={portrait} alt='' className='size-full' />}
+                </span>
+                <span className='truncate font-bold'>@{suggestion.someone.name}</span>
+              </>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

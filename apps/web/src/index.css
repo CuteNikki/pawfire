@@ -92,6 +92,6 @@
   }
   .player-bubble-text {
     /* It cuts off what sticks out, which slanted letters do */
-    @apply line-clamp-4 px-1;
+    @apply line-clamp-4 px-1 [&_strong]:font-extrabold;
   }
 }

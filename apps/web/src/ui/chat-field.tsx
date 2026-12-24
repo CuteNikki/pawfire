@@ -1,0 +1,182 @@
+import { X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+import { cleanText, MAX_CHAT_LENGTH } from '@campfire/shared';
+import { COMMANDS, readCommand, suggest, usageOf, type Suggestion } from '@/commands';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { isForInterface } from '@/game/controls';
+import { addLine, useStore } from '@/store';
+
+import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
+
+function showHelp() {
+  for (const command of COMMANDS) {
+    addLine(usageOf(command), command.short ? `${command.about}. Short: /${command.short}` : command.about);
+  }
+}
+
+/** Where messages, whispers and commands are typed. */
+export function ChatField({ onSend }: { onSend: (text: string, to?: string) => void }) {
+  const whisperTo = useStore((state) => state.whisperTo);
+  const players = useStore((state) => state.players);
+  const you = useStore((state) => state.you);
+  const lastWhisper = useStore((state) => state.lastWhisper);
+  const [text, setText] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [selected, setSelected] = useState(0);
+  /** The text for which the suggestions were closed. */
+  const [closedFor, setClosedFor] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
+
+  // Whoever whispered last comes first, so an answer is quick
+  const others = Object.entries(players)
+    .flatMap(([id, { name }]) => (id === you ? [] : [{ id, name }]))
+    .sort((a, b) => Number(b.id === lastWhisper) - Number(a.id === lastWhisper));
+  const suggestions =
+    focused && closedFor !== text ? suggest(text.slice(0, cursor), others).slice(0, MOST_SUGGESTIONS) : [];
+  const suggestion = suggestions[Math.min(selected, suggestions.length - 1)];
+
+  useEffect(() => {
+    const listeners = new AbortController();
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        const slash = event.key === '/';
+        if ((event.code !== 'Enter' && !slash) || isForInterface(event)) return;
+        // The slash itself is typed into the field
+        if (!slash) event.preventDefault();
+        input.current?.focus();
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  }, []);
+
+  useEffect(() => {
+    if (whisperTo?.write) input.current?.focus();
+  }, [whisperTo]);
+
+  const write = (next: string, at = next.length) => {
+    // At once, as the next letter may already be on its way and has to end up in the right place
+    flushSync(() => {
+      setText(next);
+      setCursor(at);
+      setSelected(0);
+      setClosedFor(null);
+    });
+    input.current?.setSelectionRange(at, at);
+  };
+
+  /** Sends what was typed, or keeps it there if something is wrong with it. */
+  const submit = () => {
+    const asked = readCommand(text, others);
+    if (asked && 'error' in asked) {
+      addLine(null, asked.error, 'error');
+      return;
+    }
+    if (asked?.name === 'help') {
+      showHelp();
+      write('');
+      return;
+    }
+    const to = asked?.to ?? whisperTo;
+    if (asked) useStore.setState({ whisperTo: to });
+    if (to && !players[to.id]) {
+      addLine(null, `${to.name} isn't here anymore`, 'error');
+      return;
+    }
+    const message = cleanText(asked?.text ?? text, MAX_CHAT_LENGTH);
+    write('');
+    // Only a name so far, so the message comes next
+    if (asked && !message) return;
+    if (message) onSend(message, to?.id);
+    input.current?.blur();
+  };
+
+  const complete = (picked: Suggestion) => {
+    const rest = text.slice(cursor);
+    if (picked.kind === 'whisper') {
+      useStore.setState({ whisperTo: picked.someone });
+      write(rest.trimStart(), 0);
+    } else if (picked.kind === 'mention') {
+      const before = `${text.slice(0, picked.from)}@${picked.someone.name} `;
+      write(before + rest.trimStart(), before.length);
+    } else if (picked.command.name === 'help') {
+      showHelp();
+      write('');
+    } else {
+      write(`/${picked.command.name} @`);
+    }
+  };
+
+  return (
+    <form
+      className='pointer-events-auto relative flex h-9 items-center rounded-md border border-input bg-card/80 shadow-xs backdrop-blur-md transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:bg-card/95 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50'
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      {suggestions.length > 0 && (
+        <Suggestions id={listId} suggestions={suggestions} selected={selected} onPick={complete} />
+      )}
+      {whisperTo && (
+        <span className='ml-1.5 flex max-w-2/5 shrink-0 items-center rounded-full bg-accent pl-2.5 text-sm font-bold text-accent-foreground'>
+          <span className='truncate'>@{whisperTo.name}</span>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            className='rounded-full'
+            aria-label='Talk to everyone again'
+            onClick={() => useStore.setState({ whisperTo: null })}
+          >
+            <X />
+          </Button>
+        </span>
+      )}
+      <Input
+        ref={input}
+        value={text}
+        maxLength={MAX_CHAT_LENGTH}
+        placeholder={whisperTo ? 'Whisper something' : focused ? 'Say something, or / for more' : 'Press Enter to chat'}
+        aria-label='Chat message'
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
+        role='combobox'
+        aria-autocomplete='list'
+        aria-expanded={suggestions.length > 0}
+        aria-controls={listId}
+        aria-activedescendant={suggestion && optionId(listId, suggestions.indexOf(suggestion))}
+        autoComplete='off'
+        // The box around it has the border and the ring
+        className='h-full border-0 shadow-none focus-visible:ring-0'
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={({ target }) => {
+          setText(target.value);
+          setCursor(target.selectionStart ?? target.value.length);
+          setSelected(0);
+          setClosedFor(null);
+        }}
+        onSelect={({ currentTarget }) => setCursor(currentTarget.selectionStart ?? 0)}
+        onKeyDown={(event) => {
+          const { key } = event;
+          if (key === 'Backspace' && !text) useStore.setState({ whisperTo: null });
+          if (!suggestion || event.nativeEvent.isComposing) return;
+          const step = { ArrowDown: 1, ArrowUp: -1 }[key];
+          if (step) setSelected((suggestions.indexOf(suggestion) + step + suggestions.length) % suggestions.length);
+          else if (key === 'Escape') setClosedFor(text);
+          // A name that's already there is ready to be sent
+          else if (key === 'Enter' && suggestion.kind === 'mention' && suggestion.whole) return;
+          else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
+          else return;
+          event.preventDefault();
+        }}
+      />
+    </form>
+  );
+}

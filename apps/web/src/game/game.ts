@@ -103,6 +103,7 @@ export class Game {
   private frames: number[] = [];
 
   private myId = '';
+  private myName = '';
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
   /** Who there is to do something with. */
@@ -305,8 +306,10 @@ export class Game {
         this.clock.sync(event.time, now);
         this.myId = event.you;
         for (const player of event.players) {
-          if (player.id === event.you) this.moveTo(player.pose);
-          else this.addOther(new RemoteAvatar(player), player.id);
+          if (player.id === event.you) {
+            this.myName = player.name;
+            this.moveTo(player.pose);
+          } else this.addOther(new RemoteAvatar(player), player.id);
         }
         if (this.playing) this.goOn();
         else Object.assign(this.orbit, PLAY_CAMERA);
@@ -334,7 +337,10 @@ export class Game {
         else if (event.dance) this.me.cat.correct(event.dance);
         break;
       case 'chat':
-        (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined);
+        (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined, [
+          { name: this.myName },
+          ...this.others.values(),
+        ]);
         break;
       case 'correct':
         this.moveTo(event.pose);

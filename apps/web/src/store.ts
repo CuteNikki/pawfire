@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { parseLook, randomLook, type Look, type ServerEvent } from '@campfire/shared';
 
 import type { Neighbor } from './game/game';
+import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
 import { parseSettings, type Settings } from './settings';
 
@@ -17,13 +18,15 @@ export interface Someone {
   portrait: string | null;
 }
 
+type Tone = 'whisper' | 'error';
+
 export interface ChatLine {
   key: number;
   /** Nobody, for lines such as "Mochi joined". */
   name: string | null;
-  text: string;
-  /** Only the two of them can read it. */
-  whisper?: boolean;
+  parts: Part[];
+  /** For what only two can read, and for what went wrong. */
+  tone?: Tone | undefined;
 }
 
 interface State {
@@ -45,6 +48,8 @@ interface State {
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
+  /** Who whispered to the player last. */
+  lastWhisper: string | null;
 }
 
 function readSaved(): Pick<State, 'name' | 'look'> {
@@ -82,6 +87,7 @@ export const useStore = create<State>(() => ({
   neighbor: null,
   chat: [],
   whisperTo: null,
+  lastWhisper: null,
 }));
 
 function save() {
@@ -115,8 +121,12 @@ export function setSettings(change: Partial<Settings>) {
 
 let lineKey = 0;
 
-export function addLine(name: string | null, text: string, whisper = false) {
-  useStore.setState(({ chat }) => ({ chat: [...chat, { key: lineKey++, name, text, whisper }].slice(-CHAT_LINES) }));
+export function addLine(name: string | null, text: string, tone?: Tone) {
+  useStore.setState(({ chat, players }) => {
+    // Found now, as they may be gone later
+    const parts = splitMentions(text, Object.values(players));
+    return { chat: [...chat, { key: lineKey++, name, parts, tone }].slice(-CHAT_LINES) };
+  });
 }
 
 export function setPortrait(id: string, portrait: string) {
@@ -151,6 +161,10 @@ export function applyEvent(event: ServerEvent) {
     }
     case 'chat':
       if (event.to === undefined) addLine(event.name, event.text);
-      else addLine(event.id === you ? `To ${players[event.to]?.name}` : `${event.name} whispers`, event.text, true);
+      else if (event.id === you) addLine(`To @${players[event.to]?.name}`, event.text, 'whisper');
+      else {
+        addLine(`${event.name} whispers`, event.text, 'whisper');
+        useStore.setState({ lastWhisper: event.id });
+      }
   }
 }
