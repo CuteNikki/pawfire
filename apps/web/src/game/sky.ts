@@ -148,10 +148,33 @@ function makeDome({ light, sun, moon }: Daylight) {
         float near = 1.0 - smoothstep(size * 0.4, size, length(at - cell - middle));
         return near * (0.75 + 0.25 * sin(time * (1.0 + any.z * 2.0) + any.y * 40.0));
       }
+      float hash(vec2 p) {
+        vec3 any = fract(p.xyx * 0.1031);
+        any += dot(any, any.yzx + 33.33);
+        return fract((any.x + any.y) * any.z);
+      }
+      float noise(vec2 p) {
+        vec2 cell = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
+          mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      // Thin veils of ice high above the clouds, drawn out by the wind
+      float wisps(vec3 look) {
+        vec2 at = look.xz / (look.y + 0.12) + time * 0.0016;
+        at += (noise(at * 1.1) - 0.5) * vec2(0.3, 0.22);
+        float strands = noise(at * vec2(1.1, 5.0)) * 0.5 + noise(at * vec2(2.6, 13.0) + 7.0) * 0.3 + noise(at * vec2(6.0, 31.0)) * 0.2;
+        return smoothstep(0.4, 0.95, strands) * smoothstep(0.42, 0.75, noise(at * 0.8 + 3.0)) * smoothstep(0.06, 0.3, look.y);
+      }
       void main() {
         vec3 look = normalize(direction);
         vec3 color = mix(horizon, middle, smoothstep(0.0, 0.22, look.y));
         color = mix(color, top, smoothstep(0.15, 0.75, look.y));
+        // Barely there at night
+        vec3 veil = mix(mix(vec3(1.0), glow, 0.35), horizon, smoothstep(0.4, 1.0, dark));
+        color = mix(color, veil, wisps(look) * mix(0.5, 0.3, dark));
         float near = max(dot(look, sun), 0.0);
         vec3 bright = mix(glow, vec3(1.0, 0.95, 0.8), 0.6);
         color = mix(color, bright, (smoothstep(0.9975, 0.998, near) + pow(near, 24.0) * 0.35) * (1.0 - smoothstep(0.7, 1.0, dark)));
