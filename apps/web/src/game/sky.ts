@@ -12,8 +12,8 @@ import { disposeTree } from './toon';
 const SHADOW_PIXELS = 2048;
 /** The haze in front of the other islands is painted in this color, which the time of day then changes. */
 const HORIZON = '#fde3bf';
-/** What an aurora does to the light that comes from the sky. */
-const AURORA = { color: new THREE.Color('#7ff0b8'), share: 0.45 };
+/** What an aurora does to the light that comes from the sky: its color, how much of it, and how much brighter it gets. */
+const AURORA = { color: new THREE.Color('#5ff0a8'), share: 0.5, brighter: 0.15 };
 
 /** Light, air and everything in the distance. */
 export class Sky {
@@ -88,9 +88,10 @@ export class Sky {
     sun.intensity = light.sunlight;
     // Not before the last of the sunset is gone
     this.lights.update(this.aurora ? THREE.MathUtils.smoothstep(light.dark, 0.7, 1) : 0, seconds);
-    air.color.copy(light.above).lerp(AURORA.color, this.lights.strength * AURORA.share);
+    const { strength } = this.lights;
+    air.color.copy(light.above).lerp(AURORA.color, strength * AURORA.share);
     air.groundColor.copy(light.below);
-    air.intensity = light.air;
+    air.intensity = light.air * (1 + strength * AURORA.brighter);
     this.fog.color.copy(light.horizon);
     // Whatever turns the haze into that of now
     const { r, g, b } = light.horizon;

@@ -14,6 +14,7 @@ import {
   type PropKind,
 } from '@campfire/shared';
 
+import { AURORA_MIRROR } from './aurora';
 import { makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
 import { Daylight } from './daylight';
@@ -180,6 +181,7 @@ export class Island {
         deep: { value: new THREE.Color('#2f8fae') },
         foam: { value: new THREE.Color('#f7fffb') },
         daylight: Daylight.tint,
+        ...AURORA_MIRROR.uniforms,
       },
       vertexShader: `
         varying vec2 spot;
@@ -204,8 +206,14 @@ export class Island {
         varying float away;
         #include <common>
         #include <fog_pars_fragment>
+        ${AURORA_MIRROR.pars}
 
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        // Made of nothing but fractions, as a sine isn't the same on both sides of a cell
+        float hash(vec2 p) {
+          vec3 any = fract(p.xyx * 0.1031);
+          any += dot(any, any.yzx + 33.33);
+          return fract((any.x + any.y) * any.z);
+        }
         float noise(vec2 p) {
           vec2 cell = floor(p);
           vec2 f = fract(p);
@@ -232,9 +240,17 @@ export class Island {
           float line = smoothstep(0.86, 0.9, wave + (ripple - 1.0) * 0.12) * (1.0 - smoothstep(0.25, 1.1, beach));
           float edge = 1.0 - smoothstep(0.05, 0.09, beach + (ripple - 1.0) * 0.07);
           float white = max(line * 0.75, edge);
-          color = mix(color, foam, white);
+          color = mix(color, foam, white) * daylight;
 
-          gl_FragColor = vec4(color * daylight, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
+          if (auroraStrength > 0.0) {
+            // Waves pull it apart, up and down more than to the sides
+            vec3 look = normalize(vec3(spot.x, 0.0, spot.y) - cameraPosition);
+            vec2 tilt = vec2(noise(spot * vec2(0.6, 1.9) + time * 0.5), noise(spot * vec2(0.5, 2.6) - time * 0.4)) - 0.5;
+            vec3 mirrored = vec3(look.x + tilt.x * 0.12, abs(look.y) + 0.12 + tilt.y * 0.34, look.z);
+            color += auroraFrom(mirrored) * 0.5 * (1.0 - white) * (1.0 - smoothstep(0.1, 0.9, abs(look.y)) * 0.7);
+          }
+
+          gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,
