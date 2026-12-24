@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 
-import { LooseEnd } from './rope';
+import { LooseEnd, Pendulum } from './rope';
 import { ball } from './sculpt';
 
 const LENGTH = 0.2;
@@ -58,5 +58,37 @@ describe('the loose end of a lace', () => {
       expect(-(places().at(-2) ?? 0)).toBeGreaterThan(LENGTH * 0.95);
       expect(-(places().at(-2) ?? 0)).toBeLessThan(LENGTH * 1.12);
     }
+  });
+});
+
+describe('a catch on the line', () => {
+  const LINE = 0.45;
+  const ROD = 1.1;
+
+  test('stays below the rod, however fast its owner spins around', () => {
+    for (const frame of [1 / 30, 1 / 60, 1 / 300]) {
+      const swing = new Pendulum();
+      for (let time = 0; time < 4; time += frame) {
+        // Back and forth, half a turn at a time
+        const yaw = Math.PI * Math.min(1, (time % 1) * 5) * (Math.floor(time) % 2 ? 1 : -1);
+        const tip = new THREE.Vector3(Math.sin(yaw) * ROD, 1, Math.cos(yaw) * ROD);
+        const hook = swing.update(tip, LINE, frame);
+        expect(hook.distanceTo(tip)).toBeCloseTo(LINE);
+        expect(tip.y - hook.y).toBeGreaterThan(LINE * 0.8);
+      }
+    }
+  });
+
+  test('swings on after a stop, and then hangs still', () => {
+    const swing = new Pendulum();
+    const tip = new THREE.Vector3(0, 1, 0);
+    let most = 0;
+    for (let i = 0; i < 600; i++) {
+      if (i < 60) tip.x += 0.05;
+      const hook = swing.update(tip, LINE, FRAME);
+      if (i > 60) most = Math.max(most, hook.x - tip.x);
+      if (i > 500) expect(hook.x).toBeCloseTo(tip.x, 2);
+    }
+    expect(most).toBeGreaterThan(LINE * 0.1);
   });
 });

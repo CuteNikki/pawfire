@@ -15,6 +15,8 @@ const ROUNDS = 14;
 const STEP = 1 / 60;
 /** What's left of its speed where it lies against something. */
 const GRIP = 0.6;
+/** How much of the way they go along with what they hang from, rather than being dragged behind. */
+const ALONG = 0.6;
 
 /** A thin tube through some points that can move. */
 export class Rope {
@@ -93,6 +95,46 @@ export class Rope {
   }
 }
 
+/** How a catch swings: how much of what the rod does gets to it, how the air holds it back, and how soon it's calm. */
+const SWING = { follows: 0.35, drag: 0.5, calm: 2.4 };
+/** How far to the side it gets at most, as a share of the line. */
+const WIDEST = 0.55;
+
+/** Something heavy on a line. However wildly the other end moves, it stays below that. */
+export class Pendulum {
+  /** How far it is off to the side, how fast that changes, and the same for the end it hangs from. */
+  private side = new THREE.Vector2();
+  private speed = new THREE.Vector2();
+  private top: THREE.Vector2 | null = null;
+  private topSpeed = new THREE.Vector2();
+
+  /** Hangs still, wherever it is next. */
+  reset() {
+    this.top = null;
+  }
+
+  /** Where it is, `length` metres below `from`. */
+  update(from: THREE.Vector3, length: number, seconds: number) {
+    const { side, speed, topSpeed } = this;
+    const top = new THREE.Vector2(from.x, from.z);
+    if (!this.top) {
+      for (const each of [side, speed, topSpeed]) each.set(0, 0);
+    } else if (seconds > 0) {
+      const now = top.clone().sub(this.top).divideScalar(seconds);
+      speed.addScaledVector(now.clone().sub(topSpeed), -SWING.follows);
+      speed.addScaledVector(now, -SWING.drag * seconds);
+      speed.addScaledVector(side, (-GRAVITY / length) * seconds).multiplyScalar(Math.exp(-SWING.calm * seconds));
+      side.addScaledVector(speed, seconds);
+      topSpeed.copy(now);
+    }
+    this.top = top;
+    // Harder and harder to push, the further it is
+    const widest = length * WIDEST;
+    const shown = side.clone().multiplyScalar(widest / Math.hypot(widest, side.length()));
+    return new THREE.Vector3(from.x + shown.x, from.y - Math.sqrt(length ** 2 - shown.lengthSq()), from.z + shown.y);
+  }
+}
+
 /** What a loose end hangs from: where on it, seen from the thing itself, and what it can't go through. */
 interface Hold {
   at: THREE.Vector3;
@@ -145,6 +187,11 @@ export class LooseEnd {
     const piece = hold.length / (LooseEnd.POINTS - 1);
     // The air only moves it as long as what it hangs from moves
     const moving = seconds > 0 ? Math.min((points[0]?.distanceTo(top) ?? 0) / seconds, 3) : 0;
+    const along = top
+      .clone()
+      .sub(points[0] ?? top)
+      .multiplyScalar(ALONG);
+    for (const [i, point] of points.entries()) if (i > 0) point.add(along);
     const before = points.map((point) => point.clone());
     const slower = Math.exp(-CALM * seconds);
     this.time += seconds;

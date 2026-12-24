@@ -7,7 +7,7 @@ import type { Cat } from './cat';
 import type { EyesShape, MouthShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { lengthOf, Prize } from './catches';
-import { Rope } from './rope';
+import { Pendulum, Rope } from './rope';
 import type { Splashes } from './splash';
 import { outline, outlined, painted, toon } from './toon';
 
@@ -43,8 +43,6 @@ const ROD = { length: 1.15, parts: 3 };
 /** Where the rod is held, seen from the chest, in metres: with both paws, or off to the side with one. */
 const GRIPS = { both: new THREE.Vector3(-0.02, 0.05, 0.25), one: new THREE.Vector3(-0.25, 0.04, 0.15) };
 const PAWS_ON_ROD = { left: new THREE.Vector3(0.02, 0.01, 0.2), right: new THREE.Vector3(-0.04, 0.07, 0.28) };
-/** How the catch swings: how fast it falls, and how soon it calms down. */
-const SWING = { gravity: 9, calm: 1.1 };
 /** From the middle of a catch to where the hook is, for one that's one long. */
 const HOOK = 0.46;
 const LINE_POINTS = 14;
@@ -237,9 +235,9 @@ export class Angler {
   private nextNibble = 0;
   private nibble = 1;
   private from = new THREE.Vector3();
-  /** Where the hook hangs, and how fast it moves. */
+  /** Where the hook hangs. */
   private hook = new THREE.Vector3();
-  private speed = new THREE.Vector3();
+  private swing = new Pendulum();
   private held = { up: 0, over: 0, bend: 0 };
 
   /** `tell` hears about it once there's something to show. */
@@ -302,7 +300,7 @@ export class Angler {
     this.addPrize(caught);
     this.start('carry');
     this.time = PROUD;
-    this.hook.set(0, -Infinity, 0);
+    this.swing.reset();
   }
 
   /** Throws back what it caught, to a spot in the sea. */
@@ -422,23 +420,12 @@ export class Angler {
       if (phase === 'pull') {
         const end = tip.clone().setY(tip.y - reach);
         this.hook.copy(fly(spot, end, smooth(0, SECONDS.pull, time), ARC.pull));
-        this.speed.set(0, 0, 0);
-      } else this.swing(tip, reach, seconds);
+        this.swing.reset();
+      } else this.hook.copy(this.swing.update(tip, reach, seconds));
       this.hang(prize.mesh, tip, length);
       prize.update(seconds);
       line.follow(hanging(tip, this.hook, 0));
     }
-  }
-
-  /** Lets the hook swing below the tip of the rod. */
-  private swing(tip: THREE.Vector3, reach: number, seconds: number) {
-    const { hook, speed } = this;
-    if (hook.distanceTo(tip) > 3) hook.copy(tip).setY(tip.y - reach);
-    const before = hook.clone();
-    speed.y -= SWING.gravity * seconds;
-    speed.multiplyScalar(Math.exp(-SWING.calm * seconds));
-    hook.addScaledVector(speed, seconds).sub(tip).setLength(reach).add(tip);
-    if (seconds > 0) speed.copy(hook).sub(before).divideScalar(seconds);
   }
 
   /** Hangs the catch on the hook, along the line, with its side to where the cat looks. */
