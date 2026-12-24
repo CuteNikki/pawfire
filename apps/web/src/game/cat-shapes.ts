@@ -204,9 +204,9 @@ function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
 }
 
 /** Where the bell hangs from the collar. It swings around this point. */
-export const BELL: Vector = [0, NECK[1] - 0.012, 0.172];
+export const BELL: Vector = [0, NECK[1] - 0.012, 0.158];
 /** The middle of the bell, from there. */
-export const BELL_MIDDLE: Vector = [0, -0.05, 0.034];
+export const BELL_MIDDLE: Vector = [0, -0.042, 0.016];
 
 function makeBell() {
   return markFolds(new THREE.SphereGeometry(0.05, 40, 28).translate(...BELL_MIDDLE), () => 1);

@@ -33,7 +33,7 @@ const BLINKING = new Set(['open', 'wide', 'left', 'right']);
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 3;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
-const TUCK = 0.045;
+const TUCK = 0.01;
 /** One for every way to jump. */
 const JUMP_FACES: [EyesShape, MouthShape][] = [
   ['wide', 'oh'],
