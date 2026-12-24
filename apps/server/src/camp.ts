@@ -72,7 +72,7 @@ export class Camp {
           return;
         }
         player.pose = pose;
-        if (distance > 0) player.emote = null;
+        if (distance > 0 || !pose.grounded) player.emote = null;
         member.moved = true;
         return;
       }
@@ -110,6 +110,7 @@ export class Camp {
     const distance = this.members.size === 0 ? 0 : 1.6;
     const x = SPAWN.x + Math.cos(angle) * distance;
     const z = SPAWN.z + Math.sin(angle) * distance;
-    return { x, y: floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true };
+    // Facing the fire
+    return { x, y: floorHeight(x, z), z, yaw: Math.PI, speed: 0, grounded: true };
   }
 }

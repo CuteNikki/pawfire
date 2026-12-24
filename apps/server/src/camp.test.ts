@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { floorHeight, MAX_PLAYERS, SPAWN, type Pose, type ServerEvent } from '@campfire/shared';
+import { floorHeight, isBlocked, MAX_PLAYERS, SPAWN, type Pose, type ServerEvent } from '@campfire/shared';
 
 import { Camp } from './camp';
 
@@ -84,8 +84,17 @@ test('chat reaches everyone, but not as a flood', () => {
   expect(chats()).toBe(6);
 });
 
-test('a camp fills up, with everyone on their own reachable spot', () => {
+test('a camp fills up, with everyone on a free spot of their own', () => {
   const { camp, join } = setup();
-  for (let i = 0; i < MAX_PLAYERS; i++) join(`p${i}`);
+  const inboxes = Array.from({ length: MAX_PLAYERS }, (_, i) => join(`p${i}`));
   expect(camp.isFull).toBe(true);
+  const welcome = inboxes.at(-1)?.[0];
+  if (welcome?.type !== 'welcome') throw new Error('No welcome');
+  const spots = welcome.players.map(({ pose }) => pose);
+  for (const spot of spots) {
+    expect(isBlocked(spot.x, spot.z)).toBe(false);
+    for (const other of spots) {
+      if (other !== spot) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(0.3);
+    }
+  }
 });
