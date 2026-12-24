@@ -259,6 +259,9 @@ const FOX_EAR: Corners = [
   [0.272, 0.476, 0.005],
 ];
 
+/** From an ear's inner corner to its outer one, down the side of the skull. */
+const EAR_BASE: Vector = [0.92, -0.39, 0];
+
 interface EarShape {
   /** The left one, and how softly it grows out of the head. */
   ear: Field;
@@ -273,14 +276,22 @@ interface EarShape {
 
 /** Where the left ear bends, from the head to its tip. */
 interface EarJoint {
-  /** On its outer edge, as the other side can stretch, but this one would be crushed when it hangs down. */
   at: Vector;
+  /** What it folds and leans around: the line where it grows out of the head. */
+  hinge: Vector;
   /** How far off the skull that is, in metres. */
   off: number;
-  /** How far it bends there, in radians, when it hangs all the way down, for every bit of a swing, and when it flops over. */
-  droop: number;
-  swing: number;
+  /**
+   * How far it bends there, in radians. When it hangs all the way down: a bit to the side, turned so that its inside
+   * faces there, and folded over that inside, which is the way that doesn't stretch it.
+   */
+  out: number;
+  twist: number;
+  fold: number;
+  /** When it flops over its inside, for every bit of a swing to the side, and for every bit of leaning back. */
   flop: number;
+  swing: number;
+  lean: number;
 }
 
 /** An ear with three corners, and the same triangle, smaller, on its front. */
@@ -302,13 +313,13 @@ function pointedEar(corners: Corners, colored: Field, joints: readonly EarJoint[
 /** The middle line of a bunny's left ear, from where it leaves the skull, and how each part of it bends. */
 const BUNNY_EAR = new THREE.Line3(new THREE.Vector3(0.115, 0.235, -0.012), new THREE.Vector3(0.172, 0.6, -0.034));
 const BUNNY_BENDS = [
-  [0.5, 0.5, 0],
-  [0.42, 0.12, 0],
-  [0.42, 0.12, 0.1],
-  [0.4, 0.14, 0.3],
-  [0.38, 0.16, 0.42],
-  [0.32, 0.18, 0.34],
-  [0.24, 0.2, 0.2],
+  [0.45, 0.5, 0.5, 0],
+  [0.45, 0.58, 0.12, 0],
+  [0, 0.56, 0.12, 0.1],
+  [0, 0.48, 0.14, 0.3],
+  [0, 0.4, 0.16, 0.42],
+  [0, 0.32, 0.18, 0.34],
+  [0, 0.22, 0.2, 0.2],
 ] as const;
 
 /** An ear along that line, as thick as given at even steps. */
@@ -339,8 +350,18 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
   cat: {
     // From a straight line across their base up
     ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, [
-      { at: [0.285, 0.15, 0.01], off: 0, droop: 0.8, swing: 0.8, flop: 0 },
-      { at: [0.3, 0.29, 0.01], off: 0.105, droop: 0.32, swing: 0.3, flop: 0 },
+      { at: [0.2, 0.17, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+      {
+        at: [0.25, 0.28, 0],
+        hinge: EAR_BASE,
+        off: 0.105,
+        out: 0.1,
+        twist: 0,
+        fold: 1.4,
+        flop: 0,
+        swing: 0.2,
+        lean: 0.2,
+      },
     ]),
     muzzle: mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06])),
     muzzleMelt: 0.05,
@@ -348,8 +369,18 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
   fox: {
     // Only the tips
     ...pointedEar(FOX_EAR, (_, y) => 0.375 - y, [
-      { at: [0.285, 0.16, 0.01], off: 0, droop: 0.8, swing: 0.8, flop: 0 },
-      { at: [0.295, 0.33, 0.01], off: 0.135, droop: 0.38, swing: 0.35, flop: 0 },
+      { at: [0.2, 0.18, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+      {
+        at: [0.25, 0.32, 0],
+        hinge: EAR_BASE,
+        off: 0.135,
+        out: 0.1,
+        twist: 0,
+        fold: 1.4,
+        flop: 0,
+        swing: 0.2,
+        lean: 0.2,
+      },
     ]),
     // A snout, and cheeks that end in a point
     muzzle: join(
@@ -366,10 +397,20 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     front: -0.02,
     colored: (_, y) => 0.3 - y,
     // Over in one soft curve, to hang beside its face
-    joints: BUNNY_BENDS.map(([droop, swing, flop], i) => {
+    joints: BUNNY_BENDS.map(([twist, fold, swing, flop], i) => {
       const part = i / BUNNY_BENDS.length;
       const { x, y, z } = BUNNY_EAR.at(part, new THREE.Vector3());
-      return { at: [x, y, z], off: part * BUNNY_EAR.distance(), droop, swing, flop };
+      return {
+        at: [x, y, z],
+        hinge: [1, 0, 0],
+        off: part * BUNNY_EAR.distance(),
+        out: 0.1,
+        twist,
+        fold,
+        flop,
+        swing,
+        lean: swing,
+      };
     }),
     muzzle: mirrored(ball([0.043, -0.1, 0.235], [0.074, 0.058, 0.064])),
     muzzleMelt: 0.05,
@@ -380,7 +421,9 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     inside: ball([0.248, 0.245, 0], [0.062, 0.062, 0.062]),
     front: 0.01,
     colored: (x, y) => 0.315 - (Math.abs(x) + y) * Math.SQRT1_2,
-    joints: [{ at: [0.3, 0.17, 0], off: 0, droop: 0.8, swing: 0.8, flop: 0 }],
+    joints: [
+      { at: [0.22, 0.2, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+    ],
     muzzle: ball([0, -0.105, 0.24], [0.118, 0.085, 0.09]),
     muzzleMelt: 0.04,
   },

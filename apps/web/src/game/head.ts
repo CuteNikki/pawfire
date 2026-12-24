@@ -6,7 +6,7 @@ import type { EyesShape, MouthShape } from './cat-paint';
 import { catShapes, earsOf } from './cat-shapes';
 import { outline } from './toon';
 
-/** How the ears are held: 1 for hanging all the way down to the side, and how far back, in radians. */
+/** How the ears are held: 1 for hanging all the way down, and how far they lean back, in radians. */
 interface EarPose {
   out: number;
   back: number;
@@ -78,6 +78,9 @@ export interface EarState extends EarPush {
   rest: number;
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+const FORWARD = new THREE.Vector3(0, 0, 1);
+
 const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
 const within = (value: number, most: number) => THREE.MathUtils.clamp(value, -most, most);
 
@@ -96,6 +99,9 @@ export class Head {
   private twitch = { side: 1, left: 3 };
   private nextFlop = 5;
   private time = 0;
+  private hinge = new THREE.Vector3();
+  private fold = new THREE.Quaternion();
+  private turn = new THREE.Quaternion();
   underHat = false;
 
   constructor(private material: THREE.Material) {
@@ -174,6 +180,7 @@ export class Head {
       const listening = (state.eyes === 'left' ? side : state.eyes === 'right' ? -side : 0) * 0.14;
       const winking = state.eyes === 'wink' ? side < 0 : state.eyes === 'winkLeft' && side > 0;
       const droop = THREE.MathUtils.clamp(mood.out + state.soaked * 0.7 + (winking ? 0.3 : 0), DROOP.min, DROOP.max);
+      const hanging = Math.max(0, droop);
       const swing = THREE.MathUtils.clamp(
         rising + (tilting - turning) * side + twitching * TWITCH.far + flapping,
         SWING.in,
@@ -181,15 +188,15 @@ export class Head {
       );
       const behind = mood.back + state.wind * 0.5 + nodding - listening + twitching * 0.2;
       // Down already, there's nothing left to flop over
-      const flopped = awake ? flop * calm * (1 - Math.max(0, droop)) : 0;
+      const flopped = awake ? flop * calm * (1 - hanging) : 0;
 
       this.joints.forEach((joint, i) => {
         const part = parts[i];
         const firmness = THREE.MathUtils.lerp(FIRMNESS.root, FIRMNESS.tip, i / parts.length);
         if (!part) return;
         const share = this.underHat && joint.at[1] < UNDER_HAT.top ? UNDER_HAT.share : 1;
-        const out = (droop * joint.droop + swing * joint.swing + flopped * joint.flop) * share;
-        const back = behind * joint.swing * share;
+        const out = (droop * joint.out + swing * joint.swing) * share;
+        const back = (behind * joint.lean - hanging * joint.fold - flopped * joint.flop) * share;
         const slowing = 2 * DAMPING * Math.sqrt(firmness);
         for (let n = 0; n < steps; n++) {
           part.speedOut += ((out - part.out) * firmness - part.speedOut * slowing) * step;
@@ -197,7 +204,13 @@ export class Head {
           part.out += part.speedOut * step;
           part.back += part.speedBack * step;
         }
-        part.bone.rotation.set(-part.back, 0, -side * part.out);
+        const [x, y, z] = joint.hinge;
+        // Mirrored, it runs the other way
+        this.hinge.set(x, y * side, z).normalize();
+        part.bone.quaternion
+          .setFromAxisAngle(FORWARD, -side * part.out)
+          .multiply(this.turn.setFromAxisAngle(UP, side * hanging * joint.twist * share))
+          .multiply(this.fold.setFromAxisAngle(this.hinge, -part.back));
       });
     }
   }
