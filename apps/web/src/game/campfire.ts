@@ -85,7 +85,7 @@ function makeStones() {
 /** Burnt at the top, where the pieces lean on each other. */
 function makeWood() {
   const pieces = WOOD.map(([turn, length, radius, steep], i) =>
-    trunk({ length, radius, seed: i * 5 + 40, taper: 0.15, bend: 0.025 - (i % 3) * 0.02, charred: -0.15, ridges: 5 })
+    trunk({ length, radius, seed: i * 5 + 40, taper: 0.15, bend: 0.025 - (i % 3) * 0.02, charred: -0.15 })
       .translate(-length / 2, 0, 0)
       .rotateZ(steep)
       // Every one leans past the middle a little
