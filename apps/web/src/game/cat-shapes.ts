@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Hat, Neckwear, Species } from '@campfire/shared';
+import { SPECIES, type Hat, type Neckwear, type Species } from '@campfire/shared';
 
 import {
   ball,
@@ -971,6 +971,25 @@ class CatShapes {
 
   body(species: Species) {
     return this.get(bodyKey(species), () => makeBody(species));
+  }
+
+  /** Whether an animal is made already. */
+  has(species: Species, bare: boolean) {
+    return this.made.has(headKey(species, bare)) && this.made.has(bodyKey(species));
+  }
+
+  /** Takes in a shape that was made elsewhere, unless it's here by now. */
+  keep(key: string, geometry: THREE.BufferGeometry) {
+    this.get(key, () => geometry);
+  }
+
+  /** The parts of every animal, and how to make each. */
+  animals() {
+    return SPECIES.flatMap((species) => [
+      { key: headKey(species, false), make: () => makeHead(species, false) },
+      { key: bodyKey(species), make: () => makeBody(species) },
+      ...(hasCrown(species) ? [{ key: headKey(species, true), make: () => makeHead(species, true) }] : []),
+    ]);
   }
 
   get leftArm() {

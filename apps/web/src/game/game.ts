@@ -67,6 +67,7 @@ import { Precipitation } from './precipitation';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
+import { makeShapes, stopMakingShapes } from './shape-maker';
 import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
@@ -268,6 +269,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.scene.fog = this.sky.fog;
     prepareShoes();
+    makeShapes();
     prepareWardrobe();
     this.scene.add(
       this.lampLights.root,
@@ -749,6 +751,7 @@ export class Game {
     this.island.dispose();
     this.lampLights.dispose();
     this.sky.dispose();
+    stopMakingShapes();
     catShapes.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

@@ -4,6 +4,7 @@ import { NECKWEAR, sameLook, type Look } from '@campfire/shared';
 
 import { Cat } from './cat';
 import { catShapes } from './cat-shapes';
+import { isShapeMade } from './shape-maker';
 import { SHADOW_DEPTH } from './toon';
 
 /** The width and height of a picture. Twice what the interface shows, for sharp screens. */
@@ -73,12 +74,16 @@ export class Portraits {
   /** Takes some of the pictures there are to take. The renderer's canvas has to be drawn on again after this. */
   takeWaiting(renderer: THREE.WebGLRenderer) {
     const start = performance.now();
-    while (this.waiting.length && performance.now() - start < BUDGET) this.takeNext(renderer);
+    while (performance.now() - start < BUDGET) {
+      // Whoever isn't sculpted yet has to wait a little longer
+      const at = this.waiting.findIndex(({ look }) => isShapeMade(look));
+      const [next] = at < 0 ? [] : this.waiting.splice(at, 1);
+      if (!next) return;
+      this.takeOne(renderer, next);
+    }
   }
 
-  private takeNext(renderer: THREE.WebGLRenderer) {
-    const next = this.waiting.shift();
-    if (!next) return;
+  private takeOne(renderer: THREE.WebGLRenderer, next: (typeof this.waiting)[number]) {
     this.cat.setLook(next.look);
 
     const { domElement } = renderer;

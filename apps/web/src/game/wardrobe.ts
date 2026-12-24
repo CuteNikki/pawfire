@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { SPECIES, type Clothes, type Hat } from '@campfire/shared';
+import { type Clothes, type Hat } from '@campfire/shared';
 
-import { ARM, bendWithBody, BODY, catShapes, onHead, SKULL, stretchable } from './cat-shapes';
+import { ARM, bendWithBody, BODY, onHead, SKULL, stretchable } from './cat-shapes';
 import { ball, cut, join, markFolds, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
 import { painted } from './toon';
 
@@ -426,10 +426,9 @@ export const THICKNESS: Record<Clothes, number> = {
   overalls: 0.018,
 };
 
-/** Makes everything there is ahead of time, one by one, as the first of each would make the game stop for a moment. */
+/** Makes all hats and clothes ahead of time, one by one, as the first of each would make the game stop for a moment. */
 export function prepareWardrobe() {
   const tasks = [
-    ...SPECIES.flatMap((species) => [() => catShapes.head(species), () => catShapes.body(species)]),
     ...(Object.keys(HATS) as Exclude<Hat, 'none'>[]).map((kind) => () => hatShape(kind)),
     ...(Object.keys(GARMENTS) as Exclude<Clothes, 'none'>[]).flatMap((kind) => [
       () => garmentShape(kind),
