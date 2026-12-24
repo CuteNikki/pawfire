@@ -414,17 +414,23 @@ export class Creatures {
     return [this.butterflies, this.bees, this.ladybugs, this.dragonflies, this.birds, this.gulls];
   }
 
-  /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
-  update(seconds: number, visitors: readonly Visitor[], dark: number, height: number) {
+  /**
+   * `dark` goes from 0 by day to 1 at night, `wet` from 0 in nice weather to 1 in heavy rain or snow, and
+   * `height` is how many pixels high the picture is.
+   */
+  update(seconds: number, visitors: readonly Visitor[], dark: number, wet: number, height: number) {
     if (!this.root.visible) return;
     this.time += seconds;
     this.visitors = visitors;
-    this.isBedtime = dark >= BEDTIME[0] / 2;
+    this.isBedtime = Math.max(dark, wet) >= BEDTIME[0] / 2;
     this.inviteGuest(seconds, visitors);
-    this.fireflies.update(this.time, dark, height);
-    for (const { animals } of [this.butterflies, this.bees, this.dragonflies, this.birds, this.gulls]) {
-      for (const animal of animals) {
-        const step = (dark < animal.bedtime ? seconds : -seconds) / LEAVES;
+    this.fireflies.update(this.time, dark * (1 - wet), height);
+    for (const flock of [this.butterflies, this.bees, this.ladybugs, this.dragonflies, this.birds, this.gulls]) {
+      // Birds don't mind the weather, and ladybugs sleep where they are
+      const [isBird, isLadybug] = [flock === this.birds || flock === this.gulls, flock === this.ladybugs];
+      const tired = Math.max(isLadybug ? 0 : dark, isBird ? 0 : wet);
+      for (const animal of flock.animals) {
+        const step = (tired < animal.bedtime ? seconds : -seconds) / LEAVES;
         animal.awake = THREE.MathUtils.clamp(animal.awake + step, 0, 1);
       }
     }

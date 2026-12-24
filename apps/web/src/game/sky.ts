@@ -15,14 +15,24 @@ const HORIZON = '#fde3bf';
 /** What an aurora does to the light that comes from the sky: its color, how much of it, and how much brighter it gets. */
 const AURORA = { color: new THREE.Color('#5ff0a8'), share: 0.5, brighter: 0.15 };
 
+/** From where on things fade into the distance, and where they're gone, in metres: usually, and in thick fog. */
+const SIGHT = { clear: { near: 45, far: 260 }, fog: { near: 2.5, far: 46 } };
+/** Lightning in the distance, for as long as it's this bright. */
+const BOLT = { from: 0.12, away: 330 };
+
 /** Light, air and everything in the distance. */
 export class Sky {
   readonly root = new THREE.Group();
-  readonly fog = new THREE.Fog(HORIZON, 45, 260);
+  readonly fog = new THREE.Fog(HORIZON, SIGHT.clear.near, SIGHT.clear.far);
   /** The time of day everyone sees, up to 24. */
   hour = 12;
   /** Whether there's one tonight. */
   aurora = false;
+  /** What the weather makes of it, each from 0 to 1. */
+  weather = { overcast: 0, gloom: 0, haze: 0, flash: 0 };
+  /** Which way the last lightning was, in radians, and any number for its shape. */
+  lightning = { turn: 0, shape: 0 };
+  private bolt = makeBolt();
   private daylight = new Daylight();
   /** The moon at night. */
   private sun = new THREE.DirectionalLight();
@@ -40,7 +50,16 @@ export class Sky {
     this.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
     this.shadow.bias = -0.00008;
 
-    this.root.add(this.sun, this.sun.target, this.air, this.dome, this.lights.root, this.clouds.root, this.islands);
+    this.root.add(
+      this.sun,
+      this.sun.target,
+      this.air,
+      this.dome,
+      this.lights.root,
+      this.clouds.root,
+      this.islands,
+      this.bolt,
+    );
   }
 
   setShadows(shadows: Settings['shadows']) {
@@ -79,30 +98,86 @@ export class Sky {
     this.lights.root.position.copy(camera);
     this.clouds.update(seconds);
 
-    const { daylight, sun, air } = this;
+    const { daylight, sun, air, fog, weather } = this;
+    const { overcast, haze, flash } = weather;
     const { light } = daylight;
-    daylight.update(this.hour, seconds);
+    daylight.update(this.hour, seconds, weather);
     sun.position.copy(daylight.source);
     sun.color.copy(light.sun);
     sun.intensity = light.sunlight;
     // Not before the last of the sunset is gone
-    this.lights.update(this.aurora ? THREE.MathUtils.smoothstep(light.dark, 0.7, 1) : 0, seconds);
+    this.lights.update(this.aurora ? THREE.MathUtils.smoothstep(light.dark, 0.7, 1) * (1 - overcast) : 0, seconds);
     const { strength } = this.lights;
     air.color.copy(light.above).lerp(AURORA.color, strength * AURORA.share);
     air.groundColor.copy(light.below);
-    air.intensity = light.air * (1 + strength * AURORA.brighter);
-    this.fog.color.copy(light.horizon);
+    air.intensity = light.air * (1 + strength * AURORA.brighter) + flash * 0.9;
+    fog.color.copy(light.horizon);
+    // Each step of the way halves it again, as a few metres more hardly matter far away
+    fog.near = SIGHT.clear.near * (SIGHT.fog.near / SIGHT.clear.near) ** haze;
+    fog.far = SIGHT.clear.far * (SIGHT.fog.far / SIGHT.clear.far) ** haze;
     // Whatever turns the haze into that of now
     const { r, g, b } = light.horizon;
     this.islands.material.color.setRGB(r / HAZE.r, g / HAZE.g, b / HAZE.b, THREE.ColorManagement.workingColorSpace);
-    this.dome.material.uniforms.dark!.value = light.dark;
-    this.dome.material.uniforms.time!.value += seconds;
+    this.islands.material.opacity = 1 - haze;
+    this.islands.visible = haze < 0.98;
+    // Nobody sees them behind a sky full of clouds
+    this.clouds.haze = Math.max(haze, THREE.MathUtils.smoothstep(overcast, 0.6, 0.9));
+    const { uniforms } = this.dome.material;
+    uniforms.dark!.value = light.dark;
+    uniforms.time!.value += seconds;
+    for (const key of ['overcast', 'haze', 'flash'] as const) uniforms[key]!.value = weather[key];
+    this.strike(camera);
+  }
+
+  /** Shows a bolt of lightning for as long as it flashes. */
+  private strike(camera: THREE.Vector3) {
+    const { bolt, lightning } = this;
+    bolt.visible = this.weather.flash > BOLT.from && this.weather.haze < 0.9;
+    if (!bolt.visible) return;
+    if (bolt.userData.shape !== lightning.shape) {
+      bolt.userData.shape = lightning.shape;
+      bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(boltShape(lightning.shape), 3));
+    }
+    bolt.position.set(
+      camera.x + Math.sin(lightning.turn) * BOLT.away,
+      0,
+      camera.z + Math.cos(lightning.turn) * BOLT.away,
+    );
+    bolt.rotation.y = lightning.turn;
   }
 
   dispose() {
     disposeTree(this.root);
     this.sun.dispose();
   }
+}
+
+/** A crooked line down to the sea, with a few branches, as thin triangles. */
+function boltShape(seed: number) {
+  const random = createRandom(seed);
+  const corners: number[] = [];
+  const line = (x: number, y: number, end: number, wide: number, branches: boolean) => {
+    while (y > end) {
+      const [nextX, nextY] = [x + between(random, -9, 9), y - between(random, 9, 20)];
+      const thinner = wide * 0.93;
+      corners.push(x - wide, y, 0, x + wide, y, 0, nextX - thinner, nextY, 0);
+      corners.push(x + wide, y, 0, nextX + thinner, nextY, 0, nextX - thinner, nextY, 0);
+      if (branches && random() < 0.3) line(nextX, nextY, nextY - between(random, 25, 60), wide * 0.45, false);
+      [x, y, wide] = [nextX, nextY, thinner];
+    }
+  };
+  line(0, 165, -4, 1.1, true);
+  return corners;
+}
+
+function makeBolt() {
+  const bolt = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ color: '#f4f1ff', fog: false, side: THREE.DoubleSide }),
+  );
+  bolt.visible = false;
+  bolt.frustumCulled = false;
+  return bolt;
 }
 
 function makeDome({ light, sun, moon }: Daylight) {
@@ -118,6 +193,9 @@ function makeDome({ light, sun, moon }: Daylight) {
       moon: { value: moon },
       dark: { value: 0 },
       time: { value: 0 },
+      overcast: { value: 0 },
+      haze: { value: 0 },
+      flash: { value: 0 },
     },
     vertexShader: `
       varying vec3 direction;
@@ -134,6 +212,9 @@ function makeDome({ light, sun, moon }: Daylight) {
       uniform vec3 moon;
       uniform float dark;
       uniform float time;
+      uniform float overcast;
+      uniform float haze;
+      uniform float flash;
       varying vec3 direction;
       #include <common>
 
@@ -168,6 +249,13 @@ function makeDome({ light, sun, moon }: Daylight) {
         float strands = noise(at * vec2(1.1, 5.0)) * 0.5 + noise(at * vec2(2.6, 13.0) + 7.0) * 0.3 + noise(at * vec2(6.0, 31.0)) * 0.2;
         return smoothstep(0.4, 0.95, strands) * smoothstep(0.42, 0.75, noise(at * 0.8 + 3.0)) * smoothstep(0.06, 0.3, look.y);
       }
+      // A cover of clouds from one side to the other: how thick it is, and how bright
+      vec2 cover(vec3 look) {
+        vec2 at = look.xz / (max(look.y, 0.0) + 0.2) * 1.3 + time * 0.012;
+        at += (noise(at * 0.9) - 0.5) * 0.5;
+        float heaps = noise(at) * 0.5 + noise(at * 2.3 + 5.0) * 0.28 + noise(at * 5.1 - time * 0.02) * 0.15 + noise(at * 11.0) * 0.07;
+        return vec2(smoothstep(0.98 - overcast * 1.05, 1.22 - overcast * 1.05, heaps), heaps);
+      }
       void main() {
         vec3 look = normalize(direction);
         vec3 color = mix(horizon, middle, smoothstep(0.0, 0.22, look.y));
@@ -195,6 +283,13 @@ function makeDome({ light, sun, moon }: Daylight) {
           vec3 face = mix(vec3(1.0, 0.97, 0.86), vec3(0.88, 0.86, 0.82), min(1.0, craters));
           color = mix(color, mix(face, color * 1.25, shade), full * night);
         }
+        if (overcast > 0.001) {
+          vec2 clouds = cover(look);
+          vec3 grey = mix(middle, horizon, 0.45) * (0.62 + clouds.y * 0.72);
+          color = mix(color, grey, clouds.x * smoothstep(-0.02, 0.22, look.y));
+        }
+        color = mix(color, horizon, haze * (1.0 - smoothstep(0.1, 1.0, look.y) * 0.45));
+        color += vec3(0.62, 0.64, 0.8) * flash * 0.3;
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -266,6 +361,12 @@ function makeFarIslands() {
   // They come with their own haze
   return new THREE.Mesh(
     geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      fog: false,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    }),
   );
 }

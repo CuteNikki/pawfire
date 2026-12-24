@@ -22,10 +22,11 @@ const DRIFT = 0.004;
 export class Clouds {
   readonly root = new THREE.Group();
   private time = { value: 0 };
+  private hidden = { value: 0 };
 
   constructor({ light, source }: Daylight) {
     const random = createRandom(12);
-    const material = makeMaterial(light, source, this.time);
+    const material = makeMaterial(light, source, this.time, this.hidden);
     const shapes = Array.from({ length: SHAPES }, () => makeCloud(random));
     for (const { count, away, low, high, size } of BANKS) {
       const start = random() * Math.PI * 2;
@@ -39,6 +40,12 @@ export class Clouds {
         this.root.add(cloud);
       }
     }
+  }
+
+  /** How far they fade into the haze, from 0 to 1. */
+  set haze(haze: number) {
+    this.hidden.value = haze;
+    this.root.visible = haze < 0.98;
   }
 
   update(seconds: number) {
@@ -121,10 +128,17 @@ function withoutHidden(
   return left;
 }
 
-function makeMaterial(light: Daylight['light'], source: THREE.Vector3, time: { value: number }) {
+function makeMaterial(
+  light: Daylight['light'],
+  source: THREE.Vector3,
+  time: { value: number },
+  haze: { value: number },
+) {
   return new THREE.ShaderMaterial({
+    transparent: true,
     uniforms: {
       time,
+      haze,
       top: { value: light.top },
       middle: { value: light.middle },
       horizon: { value: light.horizon },
@@ -157,6 +171,7 @@ function makeMaterial(light: Daylight['light'], source: THREE.Vector3, time: { v
       uniform vec3 daylight;
       uniform vec3 source;
       uniform float auroraStrength;
+      uniform float haze;
       varying vec3 facing;
       varying vec3 away;
       varying float up;
@@ -179,7 +194,7 @@ function makeMaterial(light: Daylight['light'], source: THREE.Vector3, time: { v
 
         // Their undersides melt into the sky
         color = mix(behind, color, 0.35 + 0.65 * smoothstep(-2.5, 9.0, up));
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(color, 1.0 - haze);
         #include <colorspace_fragment>
       }`,
   });

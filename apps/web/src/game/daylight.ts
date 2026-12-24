@@ -169,8 +169,34 @@ export function lightAt(hour: number): Light {
   } as Light;
 }
 
+/** Clouds take the color out of the sky, and light away: `overcast` is how much of it they cover, `gloom` how dark they are. */
+function cover(light: Light, overcast: number, gloom: number) {
+  if (overcast < 0.001) return light;
+  const [grey, shade] = [new THREE.Color(), 1 - gloom * 0.6];
+  for (const [key, bright] of [
+    ['top', 1.05],
+    ['middle', 0.95],
+    ['horizon', 0.9],
+    ['above', 0.95],
+    ['below', 0.8],
+    ['tint', 0.9],
+  ] as const) {
+    const { r, g, b } = light[key];
+    const level = (r * 0.25 + g * 0.55 + b * 0.2) * bright * shade;
+    light[key].lerp(
+      grey.setRGB(level * 0.92, level, level * 1.12, THREE.ColorManagement.workingColorSpace),
+      overcast * 0.85,
+    );
+  }
+  light.sunlight *= 1 - overcast * (0.55 + gloom * 0.3);
+  return light;
+}
+
 /** What's left of the colors that no light falls on, for the shaders that draw them. */
 const tint = { value: new THREE.Color('#ffffff') };
+
+/** How much of the sky is covered, for the sea. */
+const overcast = { value: 0 };
 
 /** Darkens a plain color along with the day. */
 export const tinted = <Material extends THREE.MeshBasicMaterial>(material: Material) =>
@@ -185,6 +211,7 @@ export const tinted = <Material extends THREE.MeshBasicMaterial>(material: Mater
 export class Daylight {
   /** For shaders that take care of it themselves. */
   static readonly tint = tint;
+  static readonly overcast = overcast;
   readonly light = lightAt(12);
   /** Where the sun and the moon are, and where the light comes from. */
   readonly sun = new THREE.Vector3(0, 1, 0);
@@ -192,11 +219,12 @@ export class Daylight {
   readonly source = new THREE.Vector3(0, 1, 0);
   private started = false;
 
-  update(hour: number, seconds: number) {
+  /** `sky` is how much of it is covered, and how dark that makes it. */
+  update(hour: number, seconds: number, sky = { overcast: 0, gloom: 0 }) {
     const { light } = this;
     const ease = this.started ? 1 - Math.exp(-EASE * seconds) : 1;
     this.started = true;
-    const now = lightAt(hour);
+    const now = cover(lightAt(hour), sky.overcast, sky.gloom);
     for (const key of COLORS) light[key].lerp(now[key], ease);
     for (const key of AMOUNTS) light[key] = MathUtils.lerp(light[key], now[key], ease);
     const isDay = after(hour, SUN.rises) < after(SUN.sets, SUN.rises);
@@ -211,5 +239,6 @@ export class Daylight {
       body.normalize();
     }
     tint.value.copy(light.tint);
+    overcast.value = sky.overcast;
   }
 }

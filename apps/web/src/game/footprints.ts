@@ -10,6 +10,7 @@ import { changeShader, litFromAbove } from './scatter';
 const PRINTS = 700;
 /** How well they show on each kind of ground, up to 1, and for how many seconds. The sea takes them sooner. */
 const KINDS: Partial<Record<Ground, { color: string; strength: number; lasts: number }>> = {
+  snow: { color: '#a9bbdc', strength: 0.8, lasts: 45 },
   sand: { color: '#a9854b', strength: 0.55, lasts: 16 },
   wetSand: { color: '#7d5f35', strength: 0.55, lasts: 8 },
   dirt: { color: '#7c5230', strength: 0.42, lasts: 12 },

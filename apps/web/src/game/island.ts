@@ -185,6 +185,7 @@ export class Island {
         deep: { value: new THREE.Color('#2f8fae') },
         foam: { value: new THREE.Color('#f7fffb') },
         daylight: Daylight.tint,
+        overcast: Daylight.overcast,
         ...AURORA_MIRROR.uniforms,
       },
       vertexShader: `
@@ -206,6 +207,7 @@ export class Island {
         uniform vec3 deep;
         uniform vec3 foam;
         uniform vec3 daylight;
+        uniform float overcast;
         varying vec2 spot;
         varying float away;
         #include <common>
@@ -244,6 +246,8 @@ export class Island {
           float line = smoothstep(0.86, 0.9, wave + (ripple - 1.0) * 0.12) * (1.0 - smoothstep(0.25, 1.1, beach));
           float edge = 1.0 - smoothstep(0.05, 0.09, beach + (ripple - 1.0) * 0.07);
           float white = max(line * 0.75, edge);
+          // It's only as blue as the sky
+          color = mix(color, dot(color, vec3(0.25, 0.55, 0.2)) * vec3(0.8, 1.0, 1.12), overcast * 0.6);
           color = mix(color, foam, white) * daylight;
 
           if (auroraStrength > 0.0) {

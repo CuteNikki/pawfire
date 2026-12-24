@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { between, floorHeight, PROPS, surfaceAt, type Pose } from '@campfire/shared';
 
 import { Footprints } from './footprints';
-import { groundAt, type Ground } from './ground';
+import { feltAt, type Ground } from './ground';
 import { grassColor } from './plants';
 import type { Loose } from './plants';
 import { litFromAbove, sameFromBehind, type Spot } from './scatter';
+import { SETTLED } from './settled';
 
 const PUFFS = 260;
 const FLAKES = 420;
@@ -15,6 +16,7 @@ const NEAR = 26;
 
 /** The dust each kind of ground gives off. Wet sand has none. */
 const DUST: Record<Ground, string | null> = {
+  snow: '#eef4ff',
   grass: '#c5d894',
   dirt: '#dfb98f',
   sand: '#f7e8c0',
@@ -23,12 +25,17 @@ const DUST: Record<Ground, string | null> = {
   stone: '#c9ccd0',
 };
 /** How much dust a step makes at a run, in puffs. Whoever walks makes less. */
-const STEP_DUST: Record<Ground, number> = { grass: 0, dirt: 4, sand: 4, wetSand: 0, wood: 1.6, stone: 1.6 };
+const STEP_DUST: Record<Ground, number> = { snow: 3, grass: 0, dirt: 4, sand: 4, wetSand: 0, wood: 1.6, stone: 1.6 };
 /** Grains and blades that a step throws up at a run. */
-const STEP_BITS: Partial<Record<Ground, number>> = { grass: 5, dirt: 1, sand: 3, wetSand: 4 };
+const STEP_BITS: Partial<Record<Ground, number>> = { snow: 4, grass: 5, dirt: 1, sand: 3, wetSand: 4 };
 /** Blades in the air are lighter than the grass, or nobody would see them. */
 const SUNNY = new THREE.Color('#e6f5a3');
-const GRAINS: Partial<Record<Ground, string>> = { dirt: '#a87a4c', sand: '#e2c583', wetSand: '#b89a66' };
+const GRAINS: Partial<Record<Ground, string>> = {
+  snow: '#f7faff',
+  dirt: '#a87a4c',
+  sand: '#e2c583',
+  wetSand: '#b89a66',
+};
 
 /** Between two steps there's this share of it, for every `BRUSH` metres. */
 const TRAIL = 0.15;
@@ -227,7 +234,7 @@ export class Particles {
    * -1, and 0 for in between. `share` is how much of the usual comes off the ground.
    */
   private step({ x, y, z, yaw, speed }: Pose, side: number, share: number) {
-    const ground = groundAt(x, y, z);
+    const ground = feltAt(x, y, z);
     if (!ground) return;
     const effort = Math.min(1, speed / 6.4) ** 1.5;
     const [ahead, right] = [
@@ -241,8 +248,10 @@ export class Particles {
         .multiplyScalar(-any(0.3, 1) * strength)
         .addScaledVector(right, any(-0.4, 0.4) * strength);
     const dust = DUST[ground];
+    // There's none in the rain
+    const dry = ground === 'snow' ? 1 : 1 - SETTLED.wetness.value;
     if (dust)
-      for (let i = roughly(STEP_DUST[ground] * effort * share); i > 0; i--)
+      for (let i = roughly(STEP_DUST[ground] * effort * share * dry); i > 0; i--)
         this.puff(
           px + any(-SPREAD, SPREAD),
           y,
@@ -258,7 +267,7 @@ export class Particles {
 
   /** A ring of dust around someone who jumps or lands, up to 1 for the hardest landing. */
   private thump(x: number, y: number, z: number, strength: number) {
-    const ground = groundAt(x, y, z);
+    const ground = feltAt(x, y, z);
     if (!ground) return;
     const dust = DUST[ground];
     const count = Math.round((ground === 'grass' ? 3 : 5) + strength * 7);
@@ -342,7 +351,7 @@ export class Particles {
   }
 
   private print(pose: Pose, side: number) {
-    const ground = groundAt(pose.x, pose.y, pose.z);
+    const ground = feltAt(pose.x, pose.y, pose.z);
     if (ground) this.prints.leave(pose, ground, side);
   }
 

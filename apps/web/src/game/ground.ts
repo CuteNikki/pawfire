@@ -1,4 +1,9 @@
-import { isOverDock, isUnderTent, pathDistance, surfaceAt, terrainHeight } from '@campfire/shared';
+import { CAMPFIRE, isOverDock, isUnderTent, pathDistance, surfaceAt, terrainHeight } from '@campfire/shared';
+
+import { MELTED, SETTLED } from './settled';
+
+/** Once this much of the ground is covered, people walk on snow. */
+const DEEP = 0.6;
 
 export const GROUND_COLORS = { sand: '#efd9a4', wetSand: '#cfb27c', dirt: '#c99a67' };
 
@@ -12,7 +17,7 @@ const RAGGED = { dirt: 1.6, sand: 0.6, wetSand: 0.15 };
 /** Someone this far above the ground stands on something else, in metres. */
 const ABOVE = 0.12;
 
-export type Ground = 'grass' | 'dirt' | 'sand' | 'wetSand' | 'wood' | 'stone';
+export type Ground = 'snow' | 'grass' | 'dirt' | 'sand' | 'wetSand' | 'wood' | 'stone';
 
 /** Metres to the bare ground of the path and the camp, below 0 on it. */
 export const troddenDistance = (x: number, z: number) => Math.min(pathDistance(x, z), Math.hypot(x, z) - CLEARING);
@@ -47,4 +52,12 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
   if (height + wavers * RAGGED.wetSand < WET_SAND) return 'wetSand';
   if (height + wavers * RAGGED.sand < SAND) return 'sand';
   return troddenDistance(x, z) + wavers * RAGGED.dirt < 0 ? 'dirt' : 'grass';
+}
+
+/** The same, but on snow once enough of it lies there. */
+export function feltAt(x: number, y: number, z: number): Ground | null {
+  const ground = groundAt(x, y, z);
+  if (SETTLED.snowCover.value < DEEP || !ground || ground === 'wetSand') return ground;
+  // On rocks and logs it's too thin for prints, but it still flies up
+  return Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < MELTED ? ground : 'snow';
 }

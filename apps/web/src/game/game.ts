@@ -12,6 +12,7 @@ import {
   isLying,
   isTouch,
   lieDown,
+  lightningAt,
   RACK,
   SEEDS,
   SEND_RATE,
@@ -25,8 +26,10 @@ import {
   TOUCH_REACH,
   WADE_DEPTH,
   WALK_SPEED,
+  weatherAt,
   type Body,
   type CampTime,
+  type CampWeather,
   type ClientEvent,
   type Dance,
   type Emote,
@@ -54,11 +57,14 @@ import { Island } from './island';
 import { LampLights } from './lamp';
 import { Particles } from './particles';
 import { Portraits } from './portraits';
+import { Precipitation } from './precipitation';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
+import { SETTLED } from './settled';
 import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
 import { prepareWardrobe } from './wardrobe';
+import { WeatherNow } from './weather';
 
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
@@ -205,6 +211,9 @@ export class Game {
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
   private campTime: CampTime | null = null;
+  private campWeather: CampWeather | null = null;
+  private weatherNow = new WeatherNow();
+  private precipitation = new Precipitation();
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
   private showing = false;
@@ -255,6 +264,7 @@ export class Game {
       this.creatures.root,
       this.splashes.root,
       this.particles.root,
+      this.precipitation.root,
     );
 
     // The first to hear about a finger
@@ -314,7 +324,7 @@ export class Game {
     this.island.fireLight.setShadows(settings.shadows);
     this.lampLights.setShadows(settings.shadows);
     this.island.plants.setAmount(PLANTS[settings.plants]);
-    this.particles.amount = PLANTS[settings.plants];
+    this.particles.amount = this.precipitation.share = PLANTS[settings.plants];
     this.creatures.root.visible = settings.animals;
     this.resize();
   }
@@ -373,6 +383,13 @@ export class Game {
   get time() {
     const { campTime } = this;
     return campTime && { hour: hourAt(campTime, this.clock.time(performance.now())), moves: campTime.moves };
+  }
+
+  /** What the weather is like at the camp, and whether it changes by itself. */
+  get weather() {
+    const { campWeather } = this;
+    const time = this.clock.time(performance.now());
+    return campWeather && { kind: weatherAt(campWeather, time), changes: campWeather.picked === null };
   }
 
   /** Whether tonight is one of the rare nights with an aurora. */
@@ -565,6 +582,8 @@ export class Game {
         this.clock.sync(event.time, now);
         this.myId = event.you;
         this.campTime = event.campTime;
+        this.campWeather = event.campWeather;
+        this.weatherNow = new WeatherNow();
         for (const player of event.players) {
           if (player.id === event.you) {
             this.myName = player.name;
@@ -606,6 +625,9 @@ export class Game {
         break;
       case 'time':
         this.campTime = event.campTime;
+        break;
+      case 'weather':
+        this.campWeather = event.campWeather;
         break;
       case 'light': {
         const other = this.others.get(event.id);
@@ -685,6 +707,7 @@ export class Game {
     this.creatures.dispose();
     this.splashes.dispose();
     this.particles.dispose();
+    this.precipitation.dispose();
     this.island.dispose();
     this.lampLights.dispose();
     this.sky.dispose();
@@ -727,7 +750,14 @@ export class Game {
     this.lampLights.update(lamps, eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
     this.island.update(seconds, visitors, this.orbit.camera, eyes);
-    this.creatures.update(seconds, visitors, this.sky.dark, this.renderer.domElement.height);
+    const { rain, snow } = this.weatherNow.now;
+    this.creatures.update(
+      seconds,
+      visitors,
+      this.sky.dark,
+      Math.max(rain, snow, this.weatherNow.settled.snow),
+      this.renderer.domElement.height,
+    );
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
     for (const { cat } of this.everyone().values()) {
       const { x, y, z } = cat.root.position;
@@ -741,10 +771,24 @@ export class Game {
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.hour = this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR);
     this.sky.aurora = !this.isPosing && this.hasAurora;
+    this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.portraits.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  /** Rain, snow, fog and lightning. While the player's cat poses it's always nice out, but snow stays where it is. */
+  private changeWeather(seconds: number, eyes: THREE.Vector3) {
+    const { weatherNow, campWeather, sky } = this;
+    const storm = campWeather && lightningAt(campWeather, this.clock.time(performance.now()));
+    weatherNow.update(this.weather?.kind ?? 'clear', seconds, storm?.ago ?? null, this.isPosing);
+    const { now, settled, flash } = weatherNow;
+    Object.assign(sky.weather, { overcast: now.overcast, gloom: now.gloom, haze: now.haze, flash });
+    if (storm) sky.lightning = storm;
+    SETTLED.snowCover.value = settled.snow;
+    SETTLED.wetness.value = settled.wet;
+    this.precipitation.update(seconds, now, eyes);
   }
 
   /** Turns and zooms the camera with a controller. */
