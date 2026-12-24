@@ -25,6 +25,7 @@ const STAND = GAP - SOLES;
 /** How far a lying cat sinks into the ground, in metres, as something soft and heavy would. */
 const SINK = 0.02;
 const UP = new THREE.Vector3(0, 1, 0);
+const ONE = new THREE.Vector3(1, 1, 1);
 const LEVEL = new THREE.Quaternion();
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
@@ -45,6 +46,17 @@ const JUMP_FACES: [EyesShape, MouthShape][] = [
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
 
+const HIPS = new THREE.Vector3(...JOINTS.hips);
+const HEAD_OFFSET = new THREE.Vector3();
+
+/** How low a part of the cat reaches when it's placed by `matrix`. */
+function lowestSpot(name: (typeof BONES)[number], { elements }: THREE.Matrix4) {
+  const [, x = 0, , , , y = 0, , , , z = 0, , , , height = 0] = elements;
+  let lowest = Infinity;
+  for (const spot of catShapes.touching[name]) lowest = Math.min(lowest, spot.x * x + spot.y * y + spot.z * z);
+  return lowest + height;
+}
+
 export class Cat {
   readonly root = new THREE.Group();
   private bones = Object.fromEntries(BONES.map((name) => [name, new THREE.Bone()])) as Record<
@@ -59,6 +71,9 @@ export class Cat {
   /** How far the bell hangs to the side and to the front, and how fast that changes. */
   private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
   private matrix = new THREE.Matrix4();
+  private still = new THREE.Matrix4();
+  private angles = new THREE.Euler();
+  private up = new THREE.Vector3();
   private slope = new THREE.Quaternion();
 
   private joints: Joints = { ...REST };
@@ -226,8 +241,10 @@ export class Cat {
     bones.hips.rotation.set(joints.lean, joints.twist + joints.roll, joints.sway);
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
-    bones.head.position.x = joints.headShift;
-    bones.head.position.z = JOINTS.head[2] - JOINTS.hips[2] + joints.headAhead;
+    bones.head.position
+      .set(...JOINTS.head)
+      .sub(HIPS)
+      .add(HEAD_OFFSET.set(joints.headShift, 0, joints.headAhead));
     bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);
     bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm);
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
@@ -240,25 +257,35 @@ export class Cat {
     this.bell.position.z = BELL[2] - joints.bellTuck * TUCK;
   }
 
-  /** Lays the cat down on whatever part of it is lowest, so nothing sinks into the ground or floats. */
+  /**
+   * Lays the cat down on whatever part of it is lowest, so nothing hangs in the air. Breathing and looking around
+   * don't count, or the whole cat would rock along: only the head makes up for where it looks.
+   */
   private settle(ground: THREE.Vector3) {
-    const { joints, bones } = this;
+    const { joints, bones, matrix } = this;
     if (joints.rest < 0.01) return;
-    bones.hips.updateMatrix();
-    let lowest = Infinity;
+    const { head, hips } = bones;
+    const body = this.still.compose(hips.position, hips.quaternion, ONE);
+    const calmHead = matrix
+      .makeRotationFromEuler(this.angles.set(joints.nod, 0, joints.tilt))
+      .setPosition(head.position);
+    const headLow = lowestSpot('head', calmHead.premultiply(body));
+    let lowest = Math.min(headLow + joints.headSink, lowestSpot('hips', body));
     for (const name of BONES) {
-      const bone = bones[name];
-      const matrix = this.matrix.copy(bones.hips.matrix);
-      if (name !== 'hips') {
-        bone.updateMatrix();
-        matrix.multiply(bone.matrix);
-      }
-      const [, x = 0, , , , y = 0, , , , z = 0, , , , height = 0] = matrix.elements;
-      const up = name === 'head' ? height + joints.headSink : height;
-      for (const spot of catShapes.touching[name]) lowest = Math.min(lowest, spot.x * x + spot.y * y + spot.z * z + up);
+      if (name === 'hips' || name === 'head') continue;
+      bones[name].updateMatrix();
+      lowest = Math.min(lowest, lowestSpot(name, matrix.multiplyMatrices(body, bones[name].matrix)));
     }
     const lift = GAP - SINK * joints.rest - lowest;
-    bones.hips.position.y += lift > 0 ? lift : lift * joints.rest;
+    hips.position.y += lift > 0 ? lift : lift * joints.rest;
+
+    head.updateMatrix();
+    const raise = headLow - lowestSpot('head', matrix.multiplyMatrices(body, head.matrix));
+    head.position.addScaledVector(
+      this.up.copy(UP).applyQuaternion(this.slope.copy(hips.quaternion).invert()),
+      raise * joints.rest,
+    );
+
     // And along the slope
     this.slope.setFromUnitVectors(UP, ground).slerp(LEVEL, 1 - joints.rest);
     bones.hips.position.applyQuaternion(this.slope);

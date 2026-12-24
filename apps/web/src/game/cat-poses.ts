@@ -375,9 +375,9 @@ export const POSES: Record<Action, readonly Take[]> = {
     // Kicking its feet
     (pose, time) => {
       lie(pose, time, 0);
-      pose.leftLeg = 0.35 + sin(time * 5) * 0.3;
-      pose.rightLeg = 0.35 - sin(time * 5) * 0.3;
-      pose.tilt = sin(time * 1.6) * 0.08;
+      pose.leftLeg = 0.48 + sin(time * 5) * 0.3;
+      pose.rightLeg = 0.48 - sin(time * 5) * 0.3;
+      pose.lookTilt += sin(time * 1.6) * 0.08;
     },
   ],
   lieLeft: SIDE_TAKES,
