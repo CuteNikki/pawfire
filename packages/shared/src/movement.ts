@@ -1,11 +1,18 @@
+import { HIGHEST_TOP, pushOut, surfaceAt } from './surfaces';
 import { DOCK, floorHeight, isOverDock, PROPS, WADE_DEPTH, WORLD_HALF_SIZE } from './world';
 
 export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 6.4;
-export const JUMP_SPEED = 6;
+export const JUMP_SPEED = 6.8;
 export const GRAVITY = 17;
 /** The highest step players walk up without jumping. */
 const STEP_HEIGHT = 0.45;
+/** The same for logs, rocks and tents, which are there to jump on. */
+const PROP_STEP = 0.2;
+/** How fast whoever slips off an edge is moved away from it. */
+const SLIP_SPEED = 2.5;
+/** How fast the campfire sends up whoever lands in it. */
+const HOT_SPEED = 4.5;
 /** The steepest ground players can walk up, as height gained per metre. */
 const MAX_SLOPE = 1.3;
 const PLAYER_RADIUS = 0.35;
@@ -37,19 +44,18 @@ function canStand(x: number, z: number, y: number) {
 /** Moves a player by one frame, changing `body`. */
 export function step(body: Body, input: MoveInput, seconds: number) {
   const speed = input.run ? RUN_SPEED : WALK_SPEED;
+  const before = surfaceAt(body.x, body.z, body.y, PROP_STEP);
   let x = body.x + input.x * speed * seconds;
   let z = body.z + input.z * speed * seconds;
 
+  // Walking into something stops there and then. Whoever slips off its edge gets out of it bit by bit.
+  const most = Math.hypot(input.x, input.z) * speed * seconds + SLIP_SPEED * seconds;
   for (const prop of PROPS) {
-    const reach = prop.radius + PLAYER_RADIUS;
-    const dx = x - prop.x;
-    const dz = z - prop.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance >= reach) continue;
-    // Right in the middle there is no direction to be pushed in, so any will do
-    const push = distance === 0 ? { x: 1, z: 0 } : { x: dx / distance, z: dz / distance };
-    x = prop.x + push.x * reach;
-    z = prop.z + push.z * reach;
+    const push = pushOut(prop, x, z, body.y, PLAYER_RADIUS, PROP_STEP);
+    if (!push) continue;
+    const part = Math.min(1, most / Math.hypot(push.x, push.z));
+    x += push.x * part;
+    z += push.z * part;
   }
 
   // Blocked ahead, a player slides along whichever axis is still free
@@ -62,24 +68,25 @@ export function step(body: Body, input: MoveInput, seconds: number) {
     body.z = z;
   }
 
-  const floor = floorHeight(body.x, body.z);
+  const floor = surfaceAt(body.x, body.z, body.y, PROP_STEP);
   if (body.grounded && input.jump) {
     body.rise = JUMP_SPEED;
     body.grounded = false;
   }
   // Walking down a slope or a small step keeps the feet on the ground
-  if (body.grounded && body.y - floor <= STEP_HEIGHT) {
-    body.y = floor;
+  if (body.grounded && body.y - floor.height <= (floor.prop === before.prop ? STEP_HEIGHT : PROP_STEP)) {
+    body.y = floor.height;
     return;
   }
   body.grounded = false;
   body.rise -= GRAVITY * seconds;
   body.y += body.rise * seconds;
-  if (body.y <= floor) {
-    body.y = floor;
-    body.rise = 0;
-    body.grounded = true;
-  }
+  if (body.y > floor.height) return;
+  body.y = floor.height;
+  // Nobody stays in a fire for long
+  const hot = floor.prop?.kind === 'campfire';
+  body.rise = hot ? HOT_SPEED : 0;
+  body.grounded = !hot;
 }
 
 function canEnter(body: Body, x: number, z: number) {
@@ -99,7 +106,7 @@ export function isReachable(x: number, y: number, z: number) {
   const margin = 0.3;
   const floor = floorHeight(x, z);
   if (!canStand(x, z, Math.max(y, floor))) return false;
-  return y >= floor - margin && y <= floor + JUMP_HEIGHT + DOCK.top + margin;
+  return y >= floor - margin && y <= floor + JUMP_HEIGHT + HIGHEST_TOP + margin;
 }
 
 /**

@@ -9,6 +9,9 @@ import {
   isOnPath,
   pathDistance,
   PROPS,
+  ROCK,
+  rockTriangles,
+  TENT,
   terrainHeight,
   WADE_DEPTH,
   WORLD_HALF_SIZE,
@@ -432,26 +435,15 @@ function standing(kind: PropKind, geometry: THREE.BufferGeometry, material: THRE
   return mesh;
 }
 
-function rock(seed: number, detail = 1) {
-  const random = createRandom(seed);
-  const geometry = new THREE.IcosahedronGeometry(1, detail);
-  const position = geometry.getAttribute('position');
-  // Corners come several times, once per face, and have to move together
-  const moved = new Map<string, number>();
-  for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const key = [x, y, z].map((value) => value.toFixed(3)).join();
-    const push = moved.get(key) ?? between(random, 0.8, 1.12);
-    moved.set(key, push);
-    position.setXYZ(i, x * push, y * push, z * push);
-  }
+function shapeOf(triangles: readonly number[]) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(triangles, 3));
   geometry.computeVertexNormals();
   return geometry;
 }
 
 function makeRocks() {
-  const geometry = rock(3).scale(0.95, 0.72, 0.85).translate(0, 0.25, 0);
-  return standing('rock', geometry, toon({ color: COLORS.stone }), '#d8c9b4');
+  return standing('rock', shapeOf(ROCK), toon({ color: COLORS.stone }), '#d8c9b4');
 }
 
 function makeFlowers() {
@@ -530,7 +522,7 @@ function makeCampfire() {
   const group = new THREE.Group();
   const stones = Array.from({ length: 10 }, (_, i) => {
     const angle = (i / 10) * Math.PI * 2;
-    return rock(i + 20, 1)
+    return shapeOf(rockTriangles(i + 20))
       .scale(0.17, 0.14, 0.15)
       .translate(Math.cos(angle) * 0.68, 0.08, Math.sin(angle) * 0.68);
   });
@@ -549,7 +541,7 @@ function makeCampfire() {
 /** A ridge tent, open at the front (+z). */
 function makeTent() {
   const group = new THREE.Group();
-  const [half, height, depth] = [1.35, 1.75, 1.45];
+  const { half, height, depth } = TENT;
   const stripes = 5;
   const sides: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
