@@ -38,7 +38,7 @@ export function Hud({ session }: { session: Session }) {
   return (
     <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 p-3 sm:p-4'>
       <div className='flex items-start justify-between gap-2'>
-        <p className='rounded-full bg-primary/75 px-3 py-1.5 text-sm font-semibold text-primary-foreground max-lg:hidden'>
+        <p className='rounded-full bg-foreground/75 px-3 py-1.5 text-sm font-semibold text-background max-lg:hidden'>
           WASD to walk, Shift to run, Space to jump, drag to look around
         </p>
         <div className='ml-auto flex items-center gap-2'>

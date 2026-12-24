@@ -48,10 +48,10 @@ export function Chat({ onSend }: { onSend: (text: string) => void }) {
         ref={list}
         aria-live='polite'
         aria-label='Chat'
-        className={`flex max-h-32 flex-col gap-1 rounded-lg text-sm text-primary-foreground transition-opacity duration-500 sm:max-h-48 ${typing ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden'} ${faded ? 'opacity-0' : ''}`}
+        className={`flex max-h-32 flex-col gap-1 rounded-lg text-sm text-background transition-opacity duration-500 sm:max-h-48 ${typing ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden'} ${faded ? 'opacity-0' : ''}`}
       >
         {(typing ? chat : chat.slice(-RECENT_LINES)).map((line) => (
-          <li key={line.key} className='w-fit max-w-full rounded-md bg-primary/75 px-2.5 py-1 wrap-anywhere'>
+          <li key={line.key} className='w-fit max-w-full rounded-md bg-foreground/75 px-2.5 py-1 wrap-anywhere'>
             {line.name === null ? (
               <span className='italic'>{line.text}</span>
             ) : (

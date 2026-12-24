@@ -3,22 +3,22 @@
 @import '@fontsource-variable/nunito';
 
 :root {
-  --background: oklch(0.975 0.014 105);
-  --foreground: oklch(0.32 0.04 172);
-  --card: oklch(0.975 0.014 105);
+  --background: oklch(0.98 0.016 82);
+  --foreground: oklch(0.33 0.045 45);
+  --card: oklch(0.98 0.016 82);
   --card-foreground: var(--foreground);
-  --primary: oklch(0.42 0.06 172);
-  --primary-foreground: oklch(0.98 0.014 105);
-  --secondary: oklch(0.92 0.03 140);
+  --primary: oklch(0.56 0.15 42);
+  --primary-foreground: oklch(0.99 0.012 82);
+  --secondary: oklch(0.93 0.035 72);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.93 0.02 120);
-  --muted-foreground: oklch(0.47 0.035 165);
-  --accent: oklch(0.92 0.03 140);
+  --muted: oklch(0.94 0.026 76);
+  --muted-foreground: oklch(0.49 0.05 48);
+  --accent: oklch(0.91 0.055 68);
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.52 0.17 25);
-  --border: oklch(0.86 0.025 130);
-  --input: oklch(0.8 0.03 140);
-  --ring: oklch(0.72 0.14 62);
+  --destructive: oklch(0.52 0.19 22);
+  --border: oklch(0.88 0.035 72);
+  --input: oklch(0.81 0.045 68);
+  --ring: oklch(0.68 0.15 50);
   --radius: 0.9rem;
 }
 
@@ -52,7 +52,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply overflow-hidden bg-primary font-sans text-foreground;
+    @apply overflow-hidden bg-accent font-sans text-foreground;
   }
 }
 
@@ -69,7 +69,7 @@
     @apply flex w-max max-w-60 flex-col items-center gap-1;
   }
   .player-name {
-    @apply max-w-full truncate rounded-full bg-primary/75 px-2.5 py-0.5 text-sm font-bold text-primary-foreground;
+    @apply max-w-full truncate rounded-full bg-foreground/75 px-2.5 py-0.5 text-sm font-bold text-background;
   }
   .player-bubble {
     @apply rounded-lg bg-card px-3 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
