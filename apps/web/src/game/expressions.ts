@@ -137,9 +137,15 @@ const FACES: Record<Mood, Faces> = {
   // Out of the fire, tail first
   hurt: {
     acts: [
-      [beat('wide', 'oh', 0.25), beat('squeezed', 'ouch', 1.5), beat('teary', 'pout', 2, { nod: 0.08 })],
-      [beat('squeezed', 'yawn', 0.8, { nod: -0.15 }), beat('squeezed', 'ouch', 0.9), beat('teary', 'ouch', 2)],
-      [beat('wide', 'yawn', 0.6), beat('squeezed', 'ouch', 1.1), beat('teary', 'pout', 2, { tilt: 0.12 })],
+      [beat('wide', 'oh', 0.25), beat('squeezed', 'ouch', 3), beat('teary', 'pout', 2.5, { nod: 0.08 })],
+      [
+        beat('squeezed', 'yawn', 0.8, { nod: -0.15 }),
+        beat('squeezed', 'ouch', 1.4),
+        beat('wide', 'oh', 0.5),
+        beat('squeezed', 'ouch', 0.7),
+        beat('teary', 'ouch', 2.5),
+      ],
+      [beat('wide', 'yawn', 0.6), beat('squeezed', 'ouch', 2.7), beat('teary', 'pout', 2.5, { tilt: 0.12 })],
     ],
   },
   wave: {

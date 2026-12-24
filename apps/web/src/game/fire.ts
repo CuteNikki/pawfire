@@ -46,11 +46,15 @@ export class Flames {
 }
 
 /** How long a tail burns, and how long it smokes after that, in seconds. */
-export const BURN_SECONDS = 1.6;
+export const BURN_SECONDS = 3.4;
+/** How long the wagging tail takes to put it out, at the end of that. */
+const FADE_SECONDS = 1.3;
 const SMOKE_SECONDS = 1.3;
 const FLAME_SIZE = 0.42;
 /** From the tail's last joint to its tip. */
-const TIP = 0.035;
+const TIP = 0.075;
+/** How much a flame points up, rather than along the tail. */
+const UPRIGHT = 0.85;
 const PUFFS = 5;
 
 /** What a cat gets from sitting down in a campfire: a little fire on the tip of its tail, and then smoke. */
@@ -59,6 +63,7 @@ export class TailFire {
   private flames = new Flames();
   private puffs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
   private smoke = new THREE.SphereGeometry(0.05, 8, 6);
+  private way = new THREE.Quaternion();
   /** Seconds since it last touched the fire. */
   private age = Infinity;
 
@@ -72,6 +77,10 @@ export class TailFire {
     this.root.visible = false;
   }
 
+  get burning() {
+    return this.age < BURN_SECONDS;
+  }
+
   light() {
     this.age = 0;
   }
@@ -81,8 +90,14 @@ export class TailFire {
     const smoking = this.age - BURN_SECONDS;
     this.root.visible = smoking < SMOKE_SECONDS;
     if (!this.root.visible) return;
-    // Up in a moment, and out just as fast
-    const size = THREE.MathUtils.smoothstep(-smoking, 0, 0.35) * FLAME_SIZE;
+    // Whichever way the tail points, fire and smoke go up
+    this.root.quaternion.identity();
+    if (this.root.parent) {
+      this.root.quaternion.slerp(this.root.parent.getWorldQuaternion(this.way).invert(), UPRIGHT);
+    }
+    // Smaller bit by bit, flaring up again in between
+    const fading = THREE.MathUtils.smoothstep(-smoking, 0, FADE_SECONDS);
+    const size = fading * (1 - Math.sin(this.age * 11) * 0.3 * (1 - fading)) * FLAME_SIZE;
     this.flames.root.visible = size > 0;
     this.flames.root.scale.setScalar(Math.max(size, 0.001));
     this.flames.update(time * 1.7);
