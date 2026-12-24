@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useCursor } from '@/mouse';
+import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { ChatField } from './chat-field';
@@ -16,7 +17,7 @@ const TONES = {
   error: 'bg-destructive/90 text-white',
 };
 
-export function Chat({ onSend }: { onSend: (text: string, to?: string) => void }) {
+export function Chat({ session }: { session: Session }) {
   const chat = useStore((state) => state.chat);
   const [open, setOpen] = useState(false);
   /** The last line there was when the chat faded. A new one brings it back. */
@@ -91,7 +92,7 @@ export function Chat({ onSend }: { onSend: (text: string, to?: string) => void }
           </li>
         ))}
       </ul>
-      <ChatField onSend={onSend} />
+      <ChatField session={session} />
     </div>
   );
 }

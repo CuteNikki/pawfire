@@ -5,4 +5,5 @@ export * from './protocol';
 export * from './random';
 export * from './rock';
 export * from './surfaces';
+export * from './time';
 export * from './world';

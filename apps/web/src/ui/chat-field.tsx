@@ -2,11 +2,12 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { cleanText, MAX_CHAT_LENGTH } from '@campfire/shared';
-import { COMMANDS, readCommand, suggest, usageOf, type Suggestion } from '@/commands';
+import { cleanText, clockTime, MAX_CHAT_LENGTH, type TimeChange } from '@campfire/shared';
+import { COMMANDS, readCommand, suggest, TIMES, usageOf, type Suggestion } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isForInterface } from '@/game/controls';
+import type { Session } from '@/session';
 import { addLine, useStore } from '@/store';
 
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
@@ -21,7 +22,7 @@ function showHelp() {
 export const CHAT_INPUT = 'chat-input';
 
 /** Where messages, whispers and commands are typed. */
-export function ChatField({ onSend }: { onSend: (text: string, to?: string) => void }) {
+export function ChatField({ session }: { session: Session }) {
   const whisperTo = useStore((state) => state.whisperTo);
   const players = useStore((state) => state.players);
   const you = useStore((state) => state.you);
@@ -75,6 +76,18 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
     input.current?.setSelectionRange(at, at);
   };
 
+  /** Tells the player what time it is, or changes it for everyone. */
+  const setTime = (change: TimeChange | null) => {
+    write('');
+    if (change) {
+      session.changeTime(change);
+      input.current?.blur();
+      return;
+    }
+    const { time } = session;
+    if (time) addLine(null, `It's ${clockTime(time.hour)}${time.moves ? '' : ', and stays that way'}`);
+  };
+
   /** Sends what was typed, or keeps it there if something is wrong with it. */
   const submit = () => {
     const asked = readCommand(text, others);
@@ -87,6 +100,10 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
       write('');
       return;
     }
+    if (asked?.name === 'time') {
+      setTime(asked.change);
+      return;
+    }
     const to = asked?.to ?? whisperTo;
     if (asked) useStore.setState({ whisperTo: to });
     if (to && !players[to.id]) {
@@ -97,7 +114,7 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
     write('');
     // Only a name so far, so the message comes next
     if (asked && !message) return;
-    if (message) onSend(message, to?.id);
+    if (message) session.say(message, to?.id);
     input.current?.blur();
   };
 
@@ -109,11 +126,13 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
     } else if (picked.kind === 'mention') {
       const before = `${text.slice(0, picked.from)}@${picked.someone.name} `;
       write(before + rest.trimStart(), before.length);
+    } else if (picked.kind === 'time') {
+      setTime(TIMES[picked.word].change);
     } else if (picked.command.name === 'help') {
       showHelp();
       write('');
     } else {
-      write(`/${picked.command.name} @`);
+      write(picked.command.name === 'whisper' ? '/whisper @' : `/${picked.command.name} `);
     }
   };
 
@@ -183,6 +202,8 @@ export function ChatField({ onSend }: { onSend: (text: string, to?: string) => v
           else if (key === 'Escape') setClosedFor(text);
           // A name that's already there is ready to be sent
           else if (key === 'Enter' && suggestion.kind === 'mention' && suggestion.whole) return;
+          // On its own, it asks what time it is
+          else if (key === 'Enter' && /^\/time\s*$/i.test(text)) return;
           else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
           else return;
           event.preventDefault();

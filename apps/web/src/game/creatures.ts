@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom, DOCK, floorHeight, PROPS, surfaceAt, terrainHeight, topOf } from '@campfire/shared';
 
+import { Fireflies } from './fireflies';
 import { changeShader, isFree, randomSpot, type Spot } from './scatter';
 import { disposeTree, painted, toon } from './toon';
 
@@ -33,6 +34,9 @@ interface Animal {
   resting: boolean;
   home: Spot;
   scale: number;
+  /** How dark it has to be for it to go to sleep, and how much of it is still there, from 0 to 1. */
+  bedtime: number;
+  awake: number;
 }
 
 const random = createRandom(404);
@@ -45,6 +49,10 @@ const DRY = 0.3;
  * long it stays and what's between visits.
  */
 const GUESTS = { still: 20, near: 4, stay: [8, 25], between: [60, 180] } as const;
+/** Animals go to sleep, and get up, one after the other while it's this dark, from 0 to 1. */
+const BEDTIME = [0.3, 0.85] as const;
+/** How long one takes to get out of sight, in seconds. */
+const LEAVES = 0.8;
 const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
 
 /**
@@ -153,6 +161,8 @@ class Flock {
         resting: true,
         home,
         scale: between(random, 0.85, 1.2),
+        bedtime: between(random, ...BEDTIME),
+        awake: 1,
       };
     });
   }
@@ -164,7 +174,7 @@ class Flock {
       move(animal, i);
       helper.position.copy(animal.at);
       helper.rotation.set(animal.pitch, animal.heading, 0, 'YXZ');
-      helper.scale.setScalar(animal.scale);
+      helper.scale.setScalar(Math.max(0.001, animal.scale * animal.awake));
       helper.updateMatrix();
       mesh.setMatrixAt(i, helper.matrix);
       this.angles.setX(i, animal.wings);
@@ -206,6 +216,9 @@ export class Creatures {
   /** The butterfly that is on, or on its way to, someone's head. */
   private guest: { animal: number; visitor: number; left: number } | null = null;
   private visitors: readonly Visitor[] = [];
+  /** Nobody comes to visit anymore. */
+  private isBedtime = false;
+  private fireflies: Fireflies;
   private nextGuest = between(random, ...GUESTS.between) / 2;
 
   constructor(private flowers: readonly Spot[]) {
@@ -393,17 +406,28 @@ export class Creatures {
       ['#ffffff'],
     );
     for (const { mesh } of this.flocks) this.root.add(mesh);
+    this.fireflies = new Fireflies(flowers);
+    this.root.add(this.fireflies.points);
   }
 
   private get flocks() {
     return [this.butterflies, this.bees, this.ladybugs, this.dragonflies, this.birds, this.gulls];
   }
 
-  update(seconds: number, visitors: readonly Visitor[]) {
+  /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
+  update(seconds: number, visitors: readonly Visitor[], dark: number, height: number) {
     if (!this.root.visible) return;
     this.time += seconds;
     this.visitors = visitors;
+    this.isBedtime = dark >= BEDTIME[0] / 2;
     this.inviteGuest(seconds, visitors);
+    this.fireflies.update(this.time, dark, height);
+    for (const { animals } of [this.butterflies, this.bees, this.dragonflies, this.birds, this.gulls]) {
+      for (const animal of animals) {
+        const step = (dark < animal.bedtime ? seconds : -seconds) / LEAVES;
+        animal.awake = THREE.MathUtils.clamp(animal.awake + step, 0, 1);
+      }
+    }
     this.butterflies.update((animal, i) => this.moveButterfly(animal, i, seconds, visitors));
     this.bees.update((animal) => this.moveBee(animal, seconds));
     this.ladybugs.update((animal) => this.crawl(animal, seconds));
@@ -414,6 +438,7 @@ export class Creatures {
 
   dispose() {
     disposeTree(this.root);
+    this.fireflies.dispose();
     for (const { mesh } of this.flocks) {
       (mesh.material as THREE.Material).dispose();
       mesh.dispose();
@@ -424,7 +449,7 @@ export class Creatures {
   private inviteGuest(seconds: number, visitors: readonly Visitor[]) {
     if (this.guest) {
       this.guest.left -= seconds;
-      if (this.guest.left > 0 && (visitors[this.guest.visitor]?.still ?? 0) > 0.3) return;
+      if (!this.isBedtime && this.guest.left > 0 && (visitors[this.guest.visitor]?.still ?? 0) > 0.3) return;
       // Off it goes
       const animal = this.butterflies.animals[this.guest.animal];
       if (animal) {
@@ -441,7 +466,7 @@ export class Creatures {
       return;
     }
     this.nextGuest -= seconds;
-    if (this.nextGuest > 0) return;
+    if (this.nextGuest > 0 || this.isBedtime) return;
     this.nextGuest = 2;
     // None of them leave their flowers for the beach, or the dock
     const visitor = visitors.findIndex(

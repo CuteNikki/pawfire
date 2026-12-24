@@ -4,34 +4,38 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom } from '@campfire/shared';
 import type { Settings } from '@/settings';
 
+import { Daylight, tinted } from './daylight';
 import { LayeredShadow } from './layered-shadow';
 import { disposeTree } from './toon';
 
 const SHADOW_PIXELS = 2048;
+/** The haze in front of the other islands is painted in this color, which the time of day then changes. */
 const HORIZON = '#fde3bf';
-const SUN_DIRECTION = new THREE.Vector3(0.55, 0.62, 0.52).normalize();
 
 /** Light, air and everything in the distance. */
 export class Sky {
   readonly root = new THREE.Group();
   readonly fog = new THREE.Fog(HORIZON, 45, 260);
-  private sun = new THREE.DirectionalLight('#ffe6bf', 2.5);
+  /** The time of day everyone sees, up to 24. */
+  hour = 12;
+  private daylight = new Daylight();
+  /** The moon at night. */
+  private sun = new THREE.DirectionalLight();
+  private air = new THREE.HemisphereLight();
   private shadow = new LayeredShadow();
-  private dome: THREE.Mesh;
+  private dome = makeDome(this.daylight);
+  private islands = makeFarIslands();
   private clouds: THREE.Group;
   private detail = 1;
 
   constructor() {
     this.sun.shadow = this.shadow;
     this.sun.castShadow = true;
-    this.sun.position.copy(SUN_DIRECTION);
     this.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
     this.shadow.bias = -0.00008;
 
-    this.dome = makeDome();
     this.clouds = makeClouds();
-    this.root.add(this.sun, this.sun.target, new THREE.HemisphereLight('#cfe6f5', '#c9b48a', 1.65));
-    this.root.add(this.dome, this.clouds, makeFarIslands());
+    this.root.add(this.sun, this.sun.target, this.air, this.dome, this.clouds, this.islands);
   }
 
   setShadows(shadows: Settings['shadows']) {
@@ -58,11 +62,32 @@ export class Sky {
     this.shadow.normalBias = (reach * 0.0028) / this.detail;
   }
 
+  /** How dark it is, from 0 by day to 1 at night. */
+  get dark() {
+    return this.daylight.light.dark;
+  }
+
   /** Keeps the shadows around the player and the sky around the camera. */
   update(seconds: number, player: THREE.Vector3, camera: THREE.Vector3) {
     this.shadow.center.copy(player);
     this.dome.position.copy(camera);
     this.clouds.rotation.y += seconds * 0.004;
+
+    const { daylight, sun, air } = this;
+    const { light } = daylight;
+    daylight.update(this.hour, seconds);
+    sun.position.copy(daylight.source);
+    sun.color.copy(light.sun);
+    sun.intensity = light.sunlight;
+    air.color.copy(light.above);
+    air.groundColor.copy(light.below);
+    air.intensity = light.air;
+    this.fog.color.copy(light.horizon);
+    // Whatever turns the haze into that of now
+    const { r, g, b } = light.horizon;
+    this.islands.material.color.setRGB(r / HAZE.r, g / HAZE.g, b / HAZE.b, THREE.ColorManagement.workingColorSpace);
+    this.dome.material.uniforms.dark!.value = light.dark;
+    this.dome.material.uniforms.time!.value += seconds;
   }
 
   dispose() {
@@ -71,15 +96,19 @@ export class Sky {
   }
 }
 
-function makeDome() {
+function makeDome({ light, sun, moon }: Daylight) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      top: { value: new THREE.Color('#79b8d9') },
-      middle: { value: new THREE.Color('#c4e0dc') },
-      horizon: { value: new THREE.Color(HORIZON) },
-      sun: { value: SUN_DIRECTION },
+      top: { value: light.top },
+      middle: { value: light.middle },
+      horizon: { value: light.horizon },
+      glow: { value: light.sun },
+      sun: { value: sun },
+      moon: { value: moon },
+      dark: { value: 0 },
+      time: { value: 0 },
     },
     vertexShader: `
       varying vec3 direction;
@@ -91,15 +120,49 @@ function makeDome() {
       uniform vec3 top;
       uniform vec3 middle;
       uniform vec3 horizon;
+      uniform vec3 glow;
       uniform vec3 sun;
+      uniform vec3 moon;
+      uniform float dark;
+      uniform float time;
       varying vec3 direction;
       #include <common>
+
+      // One in a few cells has a star, somewhere in it
+      float stars(vec3 look) {
+        vec3 at = look * 70.0;
+        vec3 cell = floor(at);
+        vec3 any = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
+        if (any.x > 0.07) return 0.0;
+        float size = 0.07 + any.y * any.y * 0.16;
+        vec3 middle = 0.25 + fract(any * 57.0) * 0.5;
+        float near = 1.0 - smoothstep(size * 0.4, size, length(at - cell - middle));
+        return near * (0.75 + 0.25 * sin(time * (1.0 + any.z * 2.0) + any.y * 40.0));
+      }
       void main() {
         vec3 look = normalize(direction);
         vec3 color = mix(horizon, middle, smoothstep(0.0, 0.22, look.y));
         color = mix(color, top, smoothstep(0.15, 0.75, look.y));
         float near = max(dot(look, sun), 0.0);
-        color = mix(color, vec3(1.0, 0.95, 0.8), smoothstep(0.9975, 0.998, near) + pow(near, 24.0) * 0.35);
+        vec3 bright = mix(glow, vec3(1.0, 0.95, 0.8), 0.6);
+        color = mix(color, bright, (smoothstep(0.9975, 0.998, near) + pow(near, 24.0) * 0.35) * (1.0 - smoothstep(0.7, 1.0, dark)));
+
+        float night = smoothstep(0.35, 1.0, dark);
+        if (night > 0.0) {
+          color += stars(look) * night * smoothstep(0.02, 0.3, look.y) * vec3(0.95, 0.97, 1.0);
+          float beside = max(dot(look, moon), 0.0);
+          color += pow(beside, 60.0) * 0.16 * night * vec3(0.75, 0.85, 1.0);
+          // Seen from the moon: to its right, and up
+          vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), moon));
+          vec2 spot = vec2(dot(look, right), dot(look, cross(moon, right))) / 0.055;
+          float full = (1.0 - smoothstep(0.97, 1.0, length(spot))) * step(0.0, dot(look, moon));
+          float shade = 1.0 - smoothstep(0.86, 0.9, length(spot - vec2(0.42, 0.16)));
+          float craters = 1.0 - smoothstep(0.13, 0.15, length(spot + vec2(0.62, 0.1)));
+          craters += 1.0 - smoothstep(0.08, 0.1, length(spot + vec2(0.45, -0.52)));
+          craters += 1.0 - smoothstep(0.06, 0.08, length(spot + vec2(0.4, 0.62)));
+          vec3 face = mix(vec3(1.0, 0.97, 0.86), vec3(0.88, 0.86, 0.82), min(1.0, craters));
+          color = mix(color, mix(face, color * 1.25, shade), full * night);
+        }
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -113,7 +176,7 @@ function makeDome() {
 function makeClouds() {
   const random = createRandom(12);
   const group = new THREE.Group();
-  const material = new THREE.MeshBasicMaterial({ color: '#fffaf0', fog: false, side: THREE.DoubleSide });
+  const material = tinted(new THREE.MeshBasicMaterial({ color: '#fffaf0', fog: false, side: THREE.DoubleSide }));
   for (let i = 0; i < 11; i++) {
     const length = 5 + Math.floor(random() * 3);
     const puffs = Array.from({ length }, (_, puff) => {
@@ -135,13 +198,13 @@ function makeClouds() {
   return group;
 }
 
+const HAZE = new THREE.Color(HORIZON);
 /** How far away the other islands are, in metres. */
 const FAR = 380;
 
 /** Other islands along the horizon, too far away for more than their outline: hazy hills, with woods on top. */
 function makeFarIslands() {
   const random = createRandom(40);
-  const haze = new THREE.Color(HORIZON);
   const places: number[] = [];
   const colors: number[] = [];
   const corners: number[] = [];
@@ -169,7 +232,7 @@ function makeFarIslands() {
       places.push(x, -2, z, x, top, z);
       // The haze is thickest right above the water
       const clear = Math.min(1, top / 26);
-      for (const { r, g, b } of [haze.clone().lerp(color, 0.35), haze.clone().lerp(color, 0.55 + clear * 0.45)]) {
+      for (const { r, g, b } of [HAZE.clone().lerp(color, 0.35), HAZE.clone().lerp(color, 0.55 + clear * 0.45)]) {
         colors.push(r, g, b);
       }
       if (i === steps) continue;

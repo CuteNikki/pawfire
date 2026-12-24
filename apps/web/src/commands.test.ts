@@ -11,7 +11,10 @@ const [mo, mochi, long] = [
 const people = [mo, mochi, long];
 const read = (line: string) => readCommand(line, people);
 const names = (typed: string) =>
-  suggest(typed, people).map((found) => (found.kind === 'command' ? `/${found.command.name}` : found.someone.name));
+  suggest(typed, people).map((found) => {
+    if (found.kind === 'command') return `/${found.command.name}`;
+    return found.kind === 'time' ? found.word : found.someone.name;
+  });
 
 test('finds who a whisper is for, also with spaces in the name and with or without an @', () => {
   expect(read('/w Mochi hello there')).toEqual({ name: 'whisper', to: mochi, text: 'hello there' });
@@ -37,13 +40,31 @@ test('never takes a command that went wrong for a message', () => {
 });
 
 test('suggests commands, and then names', () => {
-  expect(names('/')).toEqual(['/whisper', '/help']);
+  expect(names('/')).toEqual(['/whisper', '/time', '/help']);
   expect(names('/w')).toEqual(['/whisper']);
   expect(names('/he')).toEqual(['/help']);
   expect(names('/w ')).toEqual(['Mo', 'Mochi', 'Mochi the Cat']);
   expect(names('/whisper @moc')).toEqual(['Mochi', 'Mochi the Cat']);
   expect(names('/w mochi the')).toEqual(['Mochi the Cat']);
   expect(names('/w Mochi hello')).toEqual([]);
+});
+
+test('reads times as words and as on a clock', () => {
+  const change = (line: string) => {
+    const asked = read(line);
+    return asked && 'change' in asked ? asked.change : asked;
+  };
+  expect(change('/time')).toBeNull();
+  expect(change('/time Night')).toEqual({ hour: 23 });
+  expect(change('/time stop')).toEqual({ moves: false });
+  expect(change('/time 18:30')).toEqual({ hour: 18.5 });
+  expect(change('/time 7')).toEqual({ hour: 7 });
+  for (const line of ['/time 24', '/time 12:60', '/time noonish', '/time 1:2']) {
+    expect(read(line)).toEqual({ error: expect.any(String) });
+  }
+  expect(names('/time ')).toContain('sunset');
+  expect(names('/time s')).toEqual(['sunrise', 'sunset', 'stop']);
+  expect(names('/time night please')).toEqual([]);
 });
 
 test('suggests names after an @, but not in the middle of a word', () => {

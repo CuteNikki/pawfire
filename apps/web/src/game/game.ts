@@ -5,6 +5,7 @@ import {
   FLOAT_DEPTH,
   floorHeight,
   hasFish,
+  hourAt,
   isDeep,
   isLasting,
   isLying,
@@ -24,6 +25,7 @@ import {
   WADE_DEPTH,
   WALK_SPEED,
   type Body,
+  type CampTime,
   type ClientEvent,
   type Dance,
   type Emote,
@@ -141,6 +143,8 @@ const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64, least: 0.25 };
 const MENU_ZOOM = { min: 0.58, max: 1.7 };
 /** Others this close to the line of sight are in the way, in metres, up to this part of the way to the cat. */
 const IN_THE_WAY = { near: 0.9, until: 0.95 };
+/** The light for looking at characters and their colors, whatever time it is at the camp. */
+const MENU_HOUR = 10;
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
 /** Whether a cat has no paw left to hold something. */
@@ -199,6 +203,7 @@ export class Game {
   private myName = '';
   private others = new Map<string, RemoteAvatar>();
   private clock = new ServerClock();
+  private campTime: CampTime | null = null;
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
   private showing = false;
@@ -361,6 +366,12 @@ export class Game {
   /** What the player's cat is doing. */
   get currentEmote() {
     return this.me.cat.currentEmote;
+  }
+
+  /** What time it is at the camp, from 0 up to 24, and whether it goes on. */
+  get time() {
+    const { campTime } = this;
+    return campTime && { hour: hourAt(campTime, this.clock.time(performance.now())), moves: campTime.moves };
   }
 
   /** The same as pressing Space. */
@@ -547,6 +558,7 @@ export class Game {
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
         this.myId = event.you;
+        this.campTime = event.campTime;
         for (const player of event.players) {
           if (player.id === event.you) {
             this.myName = player.name;
@@ -585,6 +597,9 @@ export class Game {
         break;
       case 'floatie':
         this.others.get(event.id)?.cat.setFloatie(event.on);
+        break;
+      case 'time':
+        this.campTime = event.campTime;
         break;
       case 'light': {
         const other = this.others.get(event.id);
@@ -706,7 +721,7 @@ export class Game {
     this.lampLights.update(lamps, eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
     this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
-    this.creatures.update(seconds, visitors);
+    this.creatures.update(seconds, visitors, this.sky.dark, this.renderer.domElement.height);
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
     for (const { cat } of this.everyone().values()) {
       const { x, y, z } = cat.root.position;
@@ -718,6 +733,7 @@ export class Game {
     this.me.cat.hasGuest = this.guestOn('');
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
+    this.sky.hour = this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.portraits.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);

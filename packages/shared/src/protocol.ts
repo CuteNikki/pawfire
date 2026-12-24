@@ -1,5 +1,6 @@
 import type { Catch } from './fish';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
+import type { CampTime, TimeChange } from './time';
 import type { Point } from './world';
 
 export const MAX_PLAYERS = 12;
@@ -67,6 +68,8 @@ export type ClientEvent =
   | { type: 'look'; look: Look }
   | { type: 'floatie'; on: boolean }
   | { type: 'light'; on: boolean }
+  /** Changes what time it is for the whole camp. */
+  | ({ type: 'time' } & TimeChange)
   /** Casts a line. Walking off or doing something else ends it. */
   | { type: 'cast'; at: Point }
   /** Pulls the line in, hopefully with something on it. */
@@ -78,7 +81,7 @@ export type ClientEvent =
 
 export type ServerEvent =
   /** `time` is the server's clock in ms, here and below. */
-  | { type: 'welcome'; time: number; you: string; players: Player[] }
+  | { type: 'welcome'; time: number; you: string; players: Player[]; campTime: CampTime }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
   /** Everyone who moved since the last one. */
@@ -91,6 +94,8 @@ export type ServerEvent =
   | { type: 'floatie'; id: string; on: boolean }
   /** Someone else takes out their lantern or torch, or puts it away. */
   | { type: 'light'; id: string; on: boolean }
+  /** Someone changed what time it is. `set` if that was to another time, rather than only stopping it or going on. */
+  | { type: 'time'; id: string; campTime: CampTime; set: boolean }
   /** Someone else casts a line, or null if a line is gone. One's own only comes back if it wasn't allowed. */
   | { type: 'fishing'; id: string; at: Point | null }
   /** Something pulls on someone's line, for `BITE_TIME`. */
@@ -168,6 +173,13 @@ export function parseClientEvent(message: string): ClientEvent | null {
     case 'floatie':
     case 'light':
       return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
+    case 'time': {
+      const { hour, moves } = event;
+      if (hour !== undefined && !Number.isFinite(hour)) return null;
+      if (moves !== undefined && typeof moves !== 'boolean') return null;
+      if (hour === undefined && moves === undefined) return null;
+      return { type: 'time', hour: hour as number | undefined, moves };
+    }
     case 'cast':
     case 'release': {
       const { at } = event;

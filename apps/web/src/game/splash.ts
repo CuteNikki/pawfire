@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
 
 import { SINKING, splashing } from './cat-poses';
+import { tinted } from './daylight';
 import { makeWakeMaterial, Wake } from './wake';
 import type { Soaked } from './wet';
 
@@ -34,7 +35,7 @@ export class Splashes {
   readonly root = new THREE.Group();
   private ringShape = new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2);
   private rings = Array.from({ length: RINGS }, () => {
-    const material = new THREE.MeshBasicMaterial({ color: '#f7fffb', transparent: true, depthWrite: false });
+    const material = tinted(new THREE.MeshBasicMaterial({ color: '#f7fffb', transparent: true, depthWrite: false }));
     const mesh = new THREE.Mesh(this.ringShape, material);
     mesh.visible = false;
     // After the sea, which it lies on
@@ -43,7 +44,7 @@ export class Splashes {
   });
   private drops = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 7, 5),
-    new THREE.MeshBasicMaterial({ color: '#dff6f4' }),
+    tinted(new THREE.MeshBasicMaterial({ color: '#dff6f4' })),
     DROPS,
   );
   private flying = Array.from({ length: DROPS }, () => ({

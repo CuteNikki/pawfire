@@ -1,4 +1,4 @@
-import type { Look, PickedEmote, Player, Touch } from '@campfire/shared';
+import type { Look, PickedEmote, Player, TimeChange, Touch } from '@campfire/shared';
 
 import { buzz } from './device';
 import { Game } from './game/game';
@@ -101,6 +101,16 @@ export class Session {
   /** The same, only for the player to see, for as long as they pick one. */
   tryLight(on: boolean) {
     this.game.tryLight(on);
+  }
+
+  /** What time it is at the camp, and whether it goes on. */
+  get time() {
+    return this.game.time;
+  }
+
+  /** Changes that for everyone. */
+  changeTime(change: TimeChange) {
+    this.connection?.send({ type: 'time', ...change });
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */

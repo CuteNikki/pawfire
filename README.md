@@ -1,6 +1,6 @@
 # Campfire
 
-A cozy multiplayer island for the browser. Make your own cat, fox, bunny or bear, walk around, chat, fish and sit by the fire with up to 12 friends.
+A cozy multiplayer island for the browser. Make your own cat, fox, bunny or bear, walk around, chat, fish and sit by the fire, by day and by night, with up to 12 friends.
 
 It's still early: cooking, proximity voice chat, camps with
 lobby codes and a bigger map are planned.
@@ -39,6 +39,9 @@ listed in Settings > Controls. On a phone, the left thumb walks, the right one l
 
 To try it on a phone in the same network, start it with `LAN=1 bun run dev` and open the address it prints under
 `Network`.
+
+A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
+or `/time go` changes it for everyone there.
 
 Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
 

@@ -7,6 +7,7 @@ import type { Cat } from './cat';
 import type { EyesShape, MouthShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { lengthOf, Prize } from './catches';
+import { tinted } from './daylight';
 import { Pendulum, Rope } from './rope';
 import type { Splashes } from './splash';
 import { outline, outlined, painted, toon } from './toon';
@@ -186,7 +187,7 @@ function rodAt(phase: FishingPhase, time: number) {
 }
 
 const wood = toon({ vertexColors: true });
-const string = new THREE.MeshBasicMaterial({ color: '#f4efe4' });
+const string = tinted(new THREE.MeshBasicMaterial({ color: '#f4efe4' }));
 
 const shapes = (() => {
   const part = ROD.length / ROD.parts;

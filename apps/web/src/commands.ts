@@ -1,3 +1,5 @@
+import type { TimeChange } from '@campfire/shared';
+
 import { nameAtStart } from './mentions';
 
 export interface Someone {
@@ -8,15 +10,41 @@ export interface Someone {
 /** What can be typed into the chat after a slash. */
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
+  { name: 'time', short: null, needs: 'night, 18:30, stop, go', about: 'What time it is, or changes it' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
 ] as const;
 export type Command = (typeof COMMANDS)[number];
+
+/** What can be said instead of an hour, and what it does. */
+export const TIMES = {
+  sunrise: { change: { hour: 6 }, about: '6:00' },
+  day: { change: { hour: 12 }, about: '12:00' },
+  sunset: { change: { hour: 19.5 }, about: '19:30' },
+  night: { change: { hour: 23 }, about: '23:00' },
+  stop: { change: { moves: false }, about: 'It stays what it is' },
+  go: { change: { moves: true }, about: 'It goes on' },
+} as const satisfies Record<string, { change: TimeChange; about: string }>;
+export type TimeWord = keyof typeof TIMES;
+const isTimeWord = (word: string): word is TimeWord => Object.hasOwn(TIMES, word);
+
+/** A word for a time, or one as on a clock, such as 18 or 18:30. */
+function readTime(typed: string): TimeChange | null {
+  if (isTimeWord(typed)) return TIMES[typed].change;
+  const [, hours, minutes = 0] = (/^(\d{1,2})(?::(\d{2}))?$/.exec(typed) ?? []).map(Number);
+  if (hours === undefined || hours > 23 || !(minutes < 60 || Number.isNaN(minutes))) return null;
+  return { hour: hours + (minutes || 0) / 60 };
+}
 
 /** How to write a command. */
 export const usageOf = ({ name, needs }: Command) => (needs ? `/${name} ${needs}` : `/${name}`);
 
 /** What a typed line asks for. Null for a plain message: whatever starts with a slash is never one. */
-export type Asked = { name: 'help' } | { name: 'whisper'; to: Someone; text: string } | { error: string };
+export type Asked =
+  | { name: 'help' }
+  /** Without a change, it only asks what time it is. */
+  | { name: 'time'; change: TimeChange | null }
+  | { name: 'whisper'; to: Someone; text: string }
+  | { error: string };
 
 export function readCommand(line: string, others: readonly Someone[]): Asked | null {
   const [, typed, rest = ''] = /^\s*\/(\S*)\s*(.*)$/s.exec(line) ?? [];
@@ -24,6 +52,14 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
   const command = COMMANDS.find(({ name, short }) => [name, short].includes(typed.toLowerCase() as Command['name']));
   if (!command) return { error: `${typed ? `There is no /${typed}. ` : ''}Type /help to see what there is.` };
   if (command.name === 'help') return { name: 'help' };
+  if (command.name === 'time') {
+    const typed = rest.trim().toLowerCase();
+    if (!typed) return { name: 'time', change: null };
+    const change = readTime(typed);
+    return change
+      ? { name: 'time', change }
+      : { error: `Try /time with one of these: ${Object.keys(TIMES).join(', ')}, or a time such as 18:30` };
+  }
   const words = rest.replace(/^@/, '');
   if (!words) return { error: `Write it like this: ${usageOf(command)}` };
   const to = nameAtStart(words, others);
@@ -34,6 +70,7 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
 /** One way to finish what is being typed. */
 export type Suggestion =
   | { kind: 'command'; command: Command }
+  | { kind: 'time'; word: TimeWord }
   /** Someone to whisper to. */
   | { kind: 'whisper'; someone: Someone }
   /** Someone's name in a message, in place of what was typed since `from`. */
@@ -47,6 +84,11 @@ export function suggest(typed: string, others: readonly Someone[]): Suggestion[]
       kind: 'command',
       command,
     }));
+  }
+  const time = /^\/time\s+(\p{L}*)$/iu.exec(typed)?.[1]?.toLowerCase();
+  if (time !== undefined) {
+    const words = Object.keys(TIMES) as TimeWord[];
+    return words.filter((word) => word.startsWith(time)).map((word) => ({ kind: 'time', word }));
   }
   const named = (part: string) => {
     const lower = part.toLowerCase();

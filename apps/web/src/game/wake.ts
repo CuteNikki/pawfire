@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { Daylight } from './daylight';
+
 /** How long the water stays stirred up behind someone, in seconds. */
 const LIFE = 2.4;
 /** How far apart the points along a wake are, in metres, and how many there can be. */
@@ -37,7 +39,11 @@ export function makeWakeMaterial() {
     depthWrite: false,
     side: THREE.DoubleSide,
     fog: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), foam: { value: new THREE.Color('#f7fffb') } },
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      foam: { value: new THREE.Color('#f7fffb') },
+      daylight: Daylight.tint,
+    },
     vertexShader: `
       // From one side to the other in metres, half the width, how old it is up to 1, and how strong
       attribute vec4 wake;
@@ -54,6 +60,7 @@ export function makeWakeMaterial() {
       }`,
     fragmentShader: `
       uniform vec3 foam;
+      uniform vec3 daylight;
       varying vec4 at;
       varying float far;
       #include <common>
@@ -71,7 +78,7 @@ export function makeWakeMaterial() {
         float thin = max(0.0, 0.028 * (left - 0.25) * smoothstep(0.0, 0.1, at.z) + 0.02 * (uneven - 0.4) * at.z);
         float inner = 1.0 - smoothstep(thin, thin + soft * 2.0, abs(inside - follows));
         float alpha = max(line * 0.9, inner * 0.45 * step(0.001, thin)) * smoothstep(0.0, 0.4, left) * at.w;
-        gl_FragColor = vec4(foam, alpha);
+        gl_FragColor = vec4(foam * daylight, alpha);
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,

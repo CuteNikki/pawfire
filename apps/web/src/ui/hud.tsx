@@ -153,7 +153,7 @@ export function Hud({ session }: { session: Session }) {
         )}
       </div>
 
-      <Chat onSend={(text, to) => session.say(text, to)} />
+      <Chat session={session} />
       <EmoteWheel
         open={wheel === 'emotes'}
         current={session.currentEmote}

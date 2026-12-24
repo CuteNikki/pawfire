@@ -19,6 +19,7 @@ import {
 } from '@campfire/shared';
 
 import type { Visitor } from './creatures';
+import { Daylight } from './daylight';
 import { Flames } from './fire';
 import { FireLight, SUN_ONLY } from './fire-light';
 import { Buoys, makeRack } from './floatie';
@@ -175,6 +176,7 @@ export class Island {
         shallow: { value: new THREE.Color('#7fdccb') },
         deep: { value: new THREE.Color('#2f8fae') },
         foam: { value: new THREE.Color('#f7fffb') },
+        daylight: Daylight.tint,
       },
       vertexShader: `
         varying vec2 spot;
@@ -194,6 +196,7 @@ export class Island {
         uniform vec3 shallow;
         uniform vec3 deep;
         uniform vec3 foam;
+        uniform vec3 daylight;
         varying vec2 spot;
         varying float away;
         #include <common>
@@ -228,7 +231,7 @@ export class Island {
           float white = max(line * 0.75, edge);
           color = mix(color, foam, white);
 
-          gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
+          gl_FragColor = vec4(color * daylight, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,

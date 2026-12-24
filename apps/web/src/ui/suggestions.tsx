@@ -1,4 +1,4 @@
-import type { Suggestion } from '@/commands';
+import { TIMES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
 /** How many there are at most. More are found by typing on. */
@@ -13,6 +13,15 @@ interface Props {
   onPick: (suggestion: Suggestion) => void;
 }
 
+function keyOf(suggestion: Suggestion) {
+  if (suggestion.kind === 'command') return suggestion.command.name;
+  return suggestion.kind === 'time' ? suggestion.word : suggestion.someone.id;
+}
+
+const About = ({ children }: { children: string }) => (
+  <span className='ml-auto text-right text-xs text-muted-foreground'>{children}</span>
+);
+
 /** What to finish the typed text with, above the text field. */
 export function Suggestions({ id, suggestions, selected, onPick }: Props) {
   const players = useStore((state) => state.players);
@@ -26,12 +35,12 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
       className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg touch:top-full touch:bottom-auto touch:mt-2 touch:mb-0'
     >
       {suggestions.map((suggestion, i) => {
-        const someone = suggestion.kind === 'command' ? null : suggestion.someone;
+        const someone = 'someone' in suggestion ? suggestion.someone : null;
         const portrait = someone && players[someone.id]?.portrait;
         return (
           <button
             type='button'
-            key={suggestion.kind === 'command' ? suggestion.command.name : suggestion.someone.id}
+            key={keyOf(suggestion)}
             id={optionId(id, i)}
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- goes with the list
             role='option'
@@ -42,19 +51,26 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => onPick(suggestion)}
           >
-            {suggestion.kind === 'command' ? (
+            {suggestion.kind === 'command' && (
               <>
                 <span className='min-w-0'>
                   <span className='font-bold'>/{suggestion.command.name}</span> {suggestion.command.needs}
                 </span>
-                <span className='ml-auto text-right text-xs text-muted-foreground'>{suggestion.command.about}</span>
+                <About>{suggestion.command.about}</About>
               </>
-            ) : (
+            )}
+            {suggestion.kind === 'time' && (
+              <>
+                <span className='font-bold'>{suggestion.word}</span>
+                <About>{TIMES[suggestion.word].about}</About>
+              </>
+            )}
+            {someone && (
               <>
                 <span className='size-7 shrink-0 overflow-hidden rounded-full bg-secondary'>
                   {portrait && <img src={portrait} alt='' className='size-full' />}
                 </span>
-                <span className='truncate font-bold'>@{suggestion.someone.name}</span>
+                <span className='truncate font-bold'>@{someone.name}</span>
               </>
             )}
           </button>

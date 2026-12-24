@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import {
+  clockTime,
   CLOTHES_COLORS,
   HAT_COLORS,
   parseSavedLook,
@@ -235,6 +236,13 @@ export function applyEvent(event: ServerEvent) {
       const { [event.id]: gone, ...rest } = players;
       useStore.setState({ players: rest });
       if (gone) addLine(null, `${gone.name} left`);
+      break;
+    }
+    case 'time': {
+      const time = clockTime(event.campTime.hour);
+      const who = players[event.id]?.name ?? 'Someone';
+      if (event.set) addLine(null, `${who} set the time to ${time}`);
+      else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
       break;
     }
     case 'chat':

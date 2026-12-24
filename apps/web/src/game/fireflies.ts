@@ -1,0 +1,81 @@
+import * as THREE from 'three';
+
+import { between, createRandom } from '@campfire/shared';
+
+import type { Spot } from './scatter';
+
+const COUNT = 110;
+/** How far from a flower they are, and how high up, in metres. */
+const AROUND = 2.2;
+const HEIGHT = [0.35, 1.7] as const;
+/** How big their glow is, in metres. */
+const SIZE = 0.2;
+
+/** Little lights that drift over the meadows at night, each blinking in its own time. They move in the shader. */
+export class Fireflies {
+  readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+  constructor(flowers: readonly Spot[]) {
+    const random = createRandom(77);
+    const places: number[] = [];
+    const beats: number[] = [];
+    for (let i = 0; i < COUNT; i++) {
+      const { x, y, z } = flowers[Math.floor(random() * flowers.length)] ?? { x: 0, y: 0, z: 0 };
+      places.push(x + between(random, -AROUND, AROUND), y + between(random, ...HEIGHT));
+      places.push(z + between(random, -AROUND, AROUND));
+      beats.push(random() * 100);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+    geometry.setAttribute('beat', new THREE.Float32BufferAttribute(beats, 1));
+    const material = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { time: { value: 0 }, dark: { value: 0 }, pixels: { value: 1 } },
+      vertexShader: `
+        attribute float beat;
+        uniform float time;
+        uniform float dark;
+        uniform float pixels;
+        varying float glow;
+        void main() {
+          float t = time * 0.35 + beat;
+          vec3 at = position + vec3(sin(t) + sin(t * 1.7), sin(t * 1.3) * 0.45, cos(t * 0.9) + cos(t * 2.1)) * 0.55;
+          vec4 seen = modelViewMatrix * vec4(at, 1.0);
+          // Lights up slowly, and is out for a while in between
+          glow = smoothstep(0.1, 0.9, sin(time * 1.1 + beat * 7.0)) * dark;
+          gl_Position = projectionMatrix * seen;
+          gl_PointSize = pixels * ${SIZE.toFixed(2)} * projectionMatrix[1][1] / max(0.3, -seen.z);
+        }`,
+      fragmentShader: `
+        varying float glow;
+        void main() {
+          float away = length(gl_PointCoord - 0.5) * 2.0;
+          float light = smoothstep(0.24, 0.12, away) + pow(max(0.0, 1.0 - away), 2.2) * 0.45;
+          gl_FragColor = vec4(vec3(0.95, 1.0, 0.45) * light * glow, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.points = new THREE.Points(geometry, material);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+  }
+
+  /** `height` is how many pixels high the picture is. */
+  update(time: number, dark: number, height: number) {
+    const { uniforms } = this.points.material;
+    // They come out once it's nearly night
+    const out = THREE.MathUtils.smoothstep(dark, 0.5, 0.95);
+    this.points.visible = out > 0;
+    for (const [name, value] of Object.entries({ time, dark: out, pixels: height / 2 })) {
+      const uniform = uniforms[name];
+      if (uniform) uniform.value = value;
+    }
+  }
+
+  dispose() {
+    this.points.geometry.dispose();
+    this.points.material.dispose();
+  }
+}

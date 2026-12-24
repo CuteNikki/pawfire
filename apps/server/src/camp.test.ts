@@ -215,6 +215,18 @@ test.each(['floatie', 'light'] as const)('a %s shows to everyone, also to those 
   expect(join('cleo')[0]).toMatchObject({ players: [{ [type]: false }, { [type]: true }, {}] });
 });
 
+test('the time of day is the same for everyone, and changes for all of them', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna');
+  clock.now = 5000;
+  camp.handle('anna', { type: 'time', hour: 22, moves: false });
+  const campTime = { hour: 22, since: 5000, moves: false };
+  expect(anna.at(-1)).toEqual({ type: 'time', id: 'anna', campTime, set: true });
+  expect(join('ben')[0]).toMatchObject({ type: 'welcome', campTime });
+  camp.handle('ben', { type: 'time', moves: true });
+  expect(anna.at(-1)).toEqual({ type: 'time', id: 'ben', campTime: { ...campTime, moves: true }, set: false });
+});
+
 test('a new look shows to everyone, also to those who join later', () => {
   const { camp, join } = setup();
   const anna = join('anna');

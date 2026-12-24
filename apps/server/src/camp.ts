@@ -2,6 +2,7 @@ import {
   between,
   BITE_TIME,
   CAST_REACH,
+  changeTime,
   DistanceBudget,
   floorHeight,
   hasFish,
@@ -9,10 +10,12 @@ import {
   isLasting,
   isReachable,
   MAX_PLAYERS,
+  MORNING,
   pickCatch,
   shoreNear,
   SPAWN,
   TOUCH_REACH,
+  type CampTime,
   type ClientEvent,
   type Dance,
   type Player,
@@ -54,12 +57,15 @@ function isWashedAshore(from: Pose, to: Pose) {
 /** One island and the players on it. */
 export class Camp {
   private members = new Map<string, Member>();
+  private campTime: CampTime;
 
   /** `now` is a clock in ms, which tests replace. */
   constructor(
     private now: () => number = () => performance.now(),
     private random: () => number = Math.random,
-  ) {}
+  ) {
+    this.campTime = { hour: MORNING, since: this.time, moves: true };
+  }
 
   get size() {
     return this.members.size;
@@ -101,6 +107,7 @@ export class Camp {
       time: this.time,
       you: id,
       players: [...this.members.values()].map((member) => member.player),
+      campTime: this.campTime,
     });
   }
 
@@ -148,6 +155,12 @@ export class Camp {
         if (!member.emotes.take(this.now())) return;
         player[event.type] = event.on;
         this.broadcast({ type: event.type, id, on: event.on }, id);
+        return;
+      // Anyone can, until camps belong to someone
+      case 'time':
+        if (!member.emotes.take(this.now())) return;
+        this.campTime = changeTime(this.campTime, event, this.time);
+        this.broadcast({ type: 'time', id, campTime: this.campTime, set: event.hour !== undefined });
         return;
       case 'cast':
         this.cast(member, event.at);

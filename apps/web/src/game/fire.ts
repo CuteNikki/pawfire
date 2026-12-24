@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { tinted } from './daylight';
 import type { Vector } from './sculpt';
 
 const COLORS = ['#f2702e', '#ffa53b', '#ffe38a'];
@@ -69,7 +70,7 @@ export class TailFire {
 
   constructor() {
     this.puffs = Array.from({ length: PUFFS }, () => {
-      const material = new THREE.MeshBasicMaterial({ color: '#77707c', transparent: true, depthWrite: false });
+      const material = tinted(new THREE.MeshBasicMaterial({ color: '#77707c', transparent: true, depthWrite: false }));
       return new THREE.Mesh(this.smoke, material);
     });
     this.root.add(this.flames.root, ...this.puffs);
