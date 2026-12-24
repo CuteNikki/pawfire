@@ -2,8 +2,8 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { cleanText, clockTime, MAX_CHAT_LENGTH, type TimeChange } from '@campfire/shared';
-import { COMMANDS, readCommand, suggest, TIMES, usageOf, type Suggestion } from '@/commands';
+import { cleanText, clockTime, MAX_CHAT_LENGTH, type TimeChange, type Weather } from '@campfire/shared';
+import { COMMANDS, readCommand, suggest, TIMES, usageOf, weatherOf, type Sky, type Suggestion } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isForInterface } from '@/game/controls';
@@ -17,6 +17,15 @@ function showHelp() {
     addLine(usageOf(command), command.short ? `${command.about}. Short: /${command.short}` : command.about);
   }
 }
+
+const NOW: Record<Weather, string> = {
+  clear: "It's clear",
+  cloudy: "It's cloudy",
+  rain: "It's raining",
+  storm: "There's a thunderstorm",
+  fog: "It's foggy",
+  snow: "It's snowing",
+};
 
 /** For a label elsewhere to open it. */
 export const CHAT_INPUT = 'chat-input';
@@ -88,6 +97,18 @@ export function ChatField({ session }: { session: Session }) {
     if (time) addLine(null, `It's ${clockTime(time.hour)}${time.moves ? '' : ', and stays that way'}`);
   };
 
+  /** The same for the weather. */
+  const setWeather = (sky: Sky | null) => {
+    write('');
+    if (sky) {
+      session.changeWeather(weatherOf(sky));
+      input.current?.blur();
+      return;
+    }
+    const { weather } = session;
+    if (weather) addLine(null, `${NOW[weather.kind]}${weather.changes ? '' : ', and stays that way'}`);
+  };
+
   /** Sends what was typed, or keeps it there if something is wrong with it. */
   const submit = () => {
     const asked = readCommand(text, others);
@@ -102,6 +123,10 @@ export function ChatField({ session }: { session: Session }) {
     }
     if (asked?.name === 'time') {
       setTime(asked.change);
+      return;
+    }
+    if (asked?.name === 'weather') {
+      setWeather(asked.sky);
       return;
     }
     const to = asked?.to ?? whisperTo;
@@ -128,6 +153,8 @@ export function ChatField({ session }: { session: Session }) {
       write(before + rest.trimStart(), before.length);
     } else if (picked.kind === 'time') {
       setTime(TIMES[picked.word].change);
+    } else if (picked.kind === 'weather') {
+      setWeather(picked.word);
     } else if (picked.command.name === 'help') {
       showHelp();
       write('');

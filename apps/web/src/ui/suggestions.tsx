@@ -1,4 +1,4 @@
-import { TIMES, type Suggestion } from '@/commands';
+import { SKIES, TIMES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
 /** How many there are at most. More are found by typing on. */
@@ -15,7 +15,7 @@ interface Props {
 
 function keyOf(suggestion: Suggestion) {
   if (suggestion.kind === 'command') return suggestion.command.name;
-  return suggestion.kind === 'time' ? suggestion.word : suggestion.someone.id;
+  return 'word' in suggestion ? suggestion.word : suggestion.someone.id;
 }
 
 const About = ({ children }: { children: string }) => (
@@ -59,10 +59,10 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
                 <About>{suggestion.command.about}</About>
               </>
             )}
-            {suggestion.kind === 'time' && (
+            {'word' in suggestion && (
               <>
                 <span className='font-bold'>{suggestion.word}</span>
-                <About>{TIMES[suggestion.word].about}</About>
+                <About>{suggestion.kind === 'time' ? TIMES[suggestion.word].about : SKIES[suggestion.word]}</About>
               </>
             )}
             {someone && (

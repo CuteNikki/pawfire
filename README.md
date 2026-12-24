@@ -42,7 +42,9 @@ To try it on a phone in the same network, start it with `LAN=1 bun run dev` and 
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
 or `/time go` changes it for everyone there. Some nights have an aurora, and
-`/time aurora` brings one up.
+`/time aurora` brings one up. The weather comes and goes by itself: `/weather` tells what it's like, and `/weather snow`,
+`/weather rain`, `/weather storm`, `/weather fog`, `/weather cloudy` or `/weather clear` picks one for everyone.
+`/weather auto` lets it change by itself again.
 
 Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
 

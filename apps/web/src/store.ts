@@ -14,6 +14,7 @@ import {
   type Look,
   type ServerEvent,
   type Species,
+  type Weather,
 } from '@campfire/shared';
 
 import type { Device } from './device';
@@ -198,6 +199,16 @@ export function setSettings(change: Partial<Settings>) {
   }
 }
 
+/** What someone did who picked the weather. */
+const CALLED: Record<Weather, string> = {
+  clear: 'cleared up the sky',
+  cloudy: 'brought the clouds',
+  rain: 'made it rain',
+  storm: 'called a thunderstorm',
+  fog: 'let the fog in',
+  snow: 'made it snow',
+};
+
 let lineKey = 0;
 
 export function addLine(name: string | null, text: string, tone?: Tone) {
@@ -244,6 +255,12 @@ export function applyEvent(event: ServerEvent) {
       if (event.aurora) addLine(null, `${who} called an aurora`);
       else if (event.set) addLine(null, `${who} set the time to ${time}`);
       else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
+      break;
+    }
+    case 'weather': {
+      const who = players[event.id]?.name ?? 'Someone';
+      const { picked } = event.campWeather;
+      addLine(null, picked ? `${who} ${CALLED[picked]}` : `${who} let the weather change by itself`);
       break;
     }
     case 'chat':

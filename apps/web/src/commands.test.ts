@@ -13,7 +13,7 @@ const read = (line: string) => readCommand(line, people);
 const names = (typed: string) =>
   suggest(typed, people).map((found) => {
     if (found.kind === 'command') return `/${found.command.name}`;
-    return found.kind === 'time' ? found.word : found.someone.name;
+    return 'word' in found ? found.word : found.someone.name;
   });
 
 test('finds who a whisper is for, also with spaces in the name and with or without an @', () => {
@@ -40,8 +40,8 @@ test('never takes a command that went wrong for a message', () => {
 });
 
 test('suggests commands, and then names', () => {
-  expect(names('/')).toEqual(['/whisper', '/time', '/help']);
-  expect(names('/w')).toEqual(['/whisper']);
+  expect(names('/')).toEqual(['/whisper', '/time', '/weather', '/help']);
+  expect(names('/w')).toEqual(['/whisper', '/weather']);
   expect(names('/he')).toEqual(['/help']);
   expect(names('/w ')).toEqual(['Mo', 'Mochi', 'Mochi the Cat']);
   expect(names('/whisper @moc')).toEqual(['Mochi', 'Mochi the Cat']);
@@ -66,6 +66,14 @@ test('reads times as words and as on a clock', () => {
   expect(names('/time ')).toContain('sunset');
   expect(names('/time s')).toEqual(['sunrise', 'sunset', 'stop']);
   expect(names('/time night please')).toEqual([]);
+});
+
+test('reads the weather', () => {
+  expect(read('/weather')).toEqual({ name: 'weather', sky: null });
+  expect(read('/weather Snow')).toEqual({ name: 'weather', sky: 'snow' });
+  expect(read('/weather auto')).toEqual({ name: 'weather', sky: 'auto' });
+  expect(read('/weather hail')).toEqual({ error: expect.any(String) });
+  expect(names('/weather s')).toEqual(['storm', 'snow']);
 });
 
 test('suggests names after an @, but not in the middle of a word', () => {
