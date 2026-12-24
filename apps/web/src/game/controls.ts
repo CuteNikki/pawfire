@@ -236,7 +236,10 @@ export class OrbitCamera {
   private focus = new THREE.Vector3();
   private shown = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
-  constructor(element: HTMLElement, signal: AbortSignal) {
+  constructor(
+    private element: HTMLElement,
+    signal: AbortSignal,
+  ) {
     element.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
     element.addEventListener(
       'pointerdown',
@@ -251,8 +254,15 @@ export class OrbitCamera {
       (event) => {
         const finger = this.fingers.get(event.pointerId);
         if (!finger) return;
+        // Let go where nobody noticed
+        if (!event.buttons) return this.letGo(event.pointerId);
         const apart = this.apart();
-        const [x, y] = [event.clientX - finger.x, event.clientY - finger.y];
+        // A mouse that is held in place has no way to go but its movement
+        const [x, y] = this.isHeld
+          ? [event.movementX, event.movementY]
+          : [event.clientX - finger.x, event.clientY - finger.y];
+        if (!x && !y) return;
+        if (event.pointerType === 'mouse' && !this.isHeld) void this.holdMouse();
         Object.assign(finger, { x: event.clientX, y: event.clientY });
         // Two fingers each count for half, and zoom by how much further apart they get
         const { size } = this.fingers;
@@ -263,8 +273,17 @@ export class OrbitCamera {
       { signal },
     );
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      element.addEventListener(type, (event) => this.fingers.delete(event.pointerId), { signal });
+      element.addEventListener(
+        type,
+        (event) => {
+          // Which is what holding a mouse in place does to it
+          if (type === 'lostpointercapture' && event.pointerType === 'mouse') return;
+          this.letGo(event.pointerId);
+        },
+        { signal },
+      );
     }
+    signal.addEventListener('abort', () => this.freeMouse());
     element.addEventListener(
       'wheel',
       (event) => {
@@ -273,6 +292,30 @@ export class OrbitCamera {
       },
       { signal, passive: false },
     );
+  }
+
+  private get isHeld() {
+    return document.pointerLockElement === this.element;
+  }
+
+  /** Keeps the mouse where it is while it looks around, or it would end up on another screen. */
+  private async holdMouse() {
+    try {
+      await this.element.requestPointerLock();
+    } catch {
+      // Then it moves along, as it does in browsers that can't do this
+    }
+    // It may have been let go in the meantime
+    if (!this.fingers.size) this.freeMouse();
+  }
+
+  private freeMouse() {
+    if (this.isHeld) document.exitPointerLock();
+  }
+
+  private letGo(id: number) {
+    this.fingers.delete(id);
+    if (!this.fingers.size) this.freeMouse();
   }
 
   /** Around the cat, or the cat itself if it's the one that spins, in radians. */
