@@ -28,6 +28,9 @@ const BUBBLE_SECONDS = 6;
 /** How much higher someone sits in a floatie than they swim, in metres. */
 const SEAT_LIFT = 0.09;
 
+/** How deep someone has to go into the water to get wet, and how far back out to shake it off, in metres. */
+const SOAKING = { in: 0.15, out: 0.03 };
+
 /** Half the length of a cat that lies down. */
 const REACH = 0.4;
 
@@ -62,6 +65,8 @@ export class Avatar {
   private labelObject: CSS2DObject;
   private bubbleTime = 0;
   private lift = 0;
+  /** Whether it's in the water, on its feet or in a floatie. */
+  private wading = false;
   /** Where it is now. */
   pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, grounded: true };
 
@@ -130,13 +135,23 @@ export class Avatar {
     const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;
     const sinking = !pose.grounded && low && isDeep(pose.x, pose.z);
     const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
+    this.wading = !sinking && !isOverDock(pose.x, pose.z) && pose.y < -(this.wading ? SOAKING.out : SOAKING.in);
     // Sitting in it, it's the seat that floats
     this.lift +=
       ((floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0) - this.lift) * (1 - Math.exp(-8 * seconds));
     this.cat.root.position.y += this.lift;
     const dangling = this.cat.currentEmote === 'sit' && dangles(pose, pose.yaw);
     this.cat.update(
-      { ...pose, ground: dangling ? undefined : slopeAt(pose), dangling, sinking, floating, time, view },
+      {
+        ...pose,
+        ground: dangling ? undefined : slopeAt(pose),
+        dangling,
+        sinking,
+        wading: this.wading,
+        floating,
+        time,
+        view,
+      },
       seconds,
     );
   }
