@@ -26,6 +26,8 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | Q              | Emote wheel: hold, point and let go, or tap and click |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over |
 | F              | Dance the same as someone who dances next to you      |
+| E              | Pat the cat next to you                               |
+| R              | Open your arms for a hug, or accept someone else's    |
 | Tab            | See who is here, while held                           |
 
 The gear opens the graphics settings: resolution, shadows, plants and animals, for slower computers.

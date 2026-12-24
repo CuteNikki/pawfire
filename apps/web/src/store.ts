@@ -39,6 +39,8 @@ interface State {
   you: string | null;
   /** Who there is to dance along with, and where on their label to offer it. */
   partner: { id: string; slot: HTMLElement } | null;
+  /** The same to pat or hug. `open` is for whoever holds their arms open. */
+  neighbor: { id: string; slot: HTMLElement; open: boolean } | null;
   chat: ChatLine[];
 }
 
@@ -75,6 +77,7 @@ export const useStore = create<State>(() => ({
   players: {},
   you: null,
   partner: null,
+  neighbor: null,
   chat: [],
 }));
 

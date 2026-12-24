@@ -23,6 +23,14 @@ export const REST = {
   rightArm: 0.45,
   leftArmSwing: 0,
   rightArmSwing: 0,
+  /** 1 for a paw that goes to the spot the cat reaches for, whatever its arm does otherwise. */
+  leftReach: 0,
+  rightReach: 0,
+  /** How much longer both arms get, to fit around someone. */
+  stretch: 0,
+  /** How far beside and above that spot, in metres. */
+  reachSide: 0,
+  reachUp: 0,
   leftLeg: 0,
   rightLeg: 0,
   legSpread: 0,
@@ -353,6 +361,46 @@ export const TAILS: Record<TailMood, readonly Take[]> = {
     },
     flick,
   ],
+};
+
+/** Reaching for the head of someone to its right, and leaning away, or its own head would be in the way. */
+const reachOut: Take = (pose, time) => {
+  pose.rightReach = smooth(0.1, 0.5, time) * (1 - smooth(2.6, 2.95, time));
+  pose.sway = pose.rightReach * -0.2;
+  pose.chestSway = pose.rightReach * -0.23;
+  pose.tilt = pose.rightReach * -0.2;
+  pose.leftArm = 0.5;
+  pose.leftArmSwing = 0.2;
+  pose.tailWag = sin(time * 5) * 0.3;
+};
+
+/** Come here! */
+const openArms: Take = (pose, time) => {
+  pose.leftArm = pose.rightArm = 1.42 + sin(time * 3) * 0.08;
+  pose.leftArmSwing = pose.rightArmSwing = -0.5;
+  pose.chestLean = 0.06;
+  pose.nod = -0.08;
+  pose.tailWag = sin(time * 6) * 0.35;
+};
+
+/**
+ * Tummy to tummy with their heads together. Both do exactly the same, so that they fit all the time. Their heads are
+ * bigger than their tummies, so they lean back a little.
+ */
+const hug: Take = (pose, time) => {
+  // Every now and then a little tighter
+  const squeeze = 0.5 - Math.cos(time * 3) * 0.5;
+  pose.lean = -0.14;
+  pose.chestLean = -0.18 + squeeze * 0.02;
+  pose.nod = 0.06;
+  pose.tilt = 0.07;
+  // One arm higher than the other's, and one lower
+  pose.leftArm = pose.rightArm = 0.24 - squeeze * 0.05;
+  pose.leftArmSwing = -1;
+  pose.rightArmSwing = -1.24;
+  pose.stretch = 1 + squeeze * 0.1;
+  pose.squash = squeeze * -0.02;
+  pose.tailWag = sin(time * 4) * 0.3;
 };
 
 /** Moves start in the hips. This is how much later everything else follows, in seconds. */
@@ -746,6 +794,48 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.tailWag = side * -0.5;
     },
   ],
+  openArms: [
+    openArms,
+    // On its toes with excitement
+    (pose, time) => {
+      openArms(pose, time, 0);
+      bounce(pose, time * 7, 0.035);
+    },
+    // Tilting its head: please?
+    (pose, time) => {
+      openArms(pose, time, 0);
+      pose.tilt = sin(time * 1.8) * 0.16;
+      pose.chestSway = sin(time * 1.8) * 0.06;
+    },
+  ],
+  pat: [
+    // Stroking
+    (pose, time) => {
+      reachOut(pose, time, 0);
+      pose.reachSide = sin(time * 8) * 0.09;
+    },
+    // Pat, pat, pat
+    (pose, time) => {
+      reachOut(pose, time, 0);
+      pose.reachUp = abs(sin(time * 6)) * 0.09;
+    },
+  ],
+  hug: [
+    hug,
+    // Patting each other's back
+    (pose, time) => {
+      hug(pose, time, 0);
+      pose.rightArm += abs(sin(time * 7)) * 0.2;
+      pose.tailWag = sin(time * 7) * 0.35;
+    },
+    // Too happy to keep both feet on the ground
+    (pose, time) => {
+      hug(pose, time, 0);
+      const up = smooth(0.7, 1.1, time) * (1 - smooth(3.1, 3.5, time));
+      pose.leftLeg = up * 0.95;
+      pose.tailLift = up * 0.2;
+    },
+  ],
   lie: [
     lie,
     // Flat out, with its paws along its sides
@@ -835,6 +925,28 @@ export function scratch(pose: Joints, time: number) {
   pose.rightArm = 2.5 + rub * 0.16;
   pose.rightArmSwing = 1.15 + rub * 0.2;
   pose.chestSway += 0.05;
+}
+
+/**
+ * Enjoying a paw on its head, whatever else it's doing, and bowing down to it. `from` is the way to whoever that is,
+ * in radians to the left. Changes the pose.
+ */
+export function enjoy(pose: Joints, time: number, from: number) {
+  pose.lookNod = 0.14;
+  pose.lookTurn = 0;
+  pose.lookTilt = sin(time * 8) * 0.07;
+  if (abs(pose.lean) > 1) return;
+  // Backwards nobody bows
+  const [ahead, left] = [max(0, Math.cos(from)), sin(from)];
+  pose.chestLean += ahead * 0.34;
+  pose.chestSway -= left * 0.34;
+  if (pose.rest > 0) return;
+  // Far enough down that nobody has to reach up past their own head
+  pose.lean += ahead * 0.3;
+  pose.sway -= left * 0.3;
+  pose.squash -= 0.08;
+  raise(pose);
+  pose.tailShake = 0.03;
 }
 
 /** A burning tail comes before anything else: paws flapping, and hopping from one foot to the other. */
@@ -1018,6 +1130,9 @@ export function mirrored(pose: Joints): Joints {
     rightArm: pose.leftArm,
     leftArmSwing: pose.rightArmSwing,
     rightArmSwing: pose.leftArmSwing,
+    leftReach: pose.rightReach,
+    rightReach: pose.leftReach,
+    reachSide: -pose.reachSide,
     leftLeg: pose.rightLeg,
     rightLeg: pose.leftLeg,
   };
@@ -1036,8 +1151,8 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   lieRight: [6, 12],
 };
 
-/** What isn't up to chance: which side a cat lies on is the same for everyone who sees it. */
-const SIDES: Partial<Record<Action, 1 | -1>> = { lieLeft: 1, lieRight: -1 };
+/** What isn't up to chance: which side a cat lies on is the same for everyone who sees it, and hugs have to fit. */
+const SIDES: Partial<Record<Action, 1 | -1>> = { lieLeft: 1, lieRight: -1, hug: 1 };
 
 /** Picks a way to do things, at random but never the same one twice in a row. */
 export class Takes {

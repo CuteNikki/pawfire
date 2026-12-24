@@ -19,7 +19,7 @@ test('a dance looks the same to everyone, whenever they start watching', () => {
   expect(moves.size).toBe(POSES.dance.length * 2);
 });
 
-test('doing something again never looks the same twice in a row, and uses either side unless it lies on one', () => {
+test('doing something again never looks the same twice in a row, and uses either side where it can', () => {
   for (const action of ACTIONS) {
     const takes = new Takes();
     const seen = new Set<string>();
@@ -32,7 +32,7 @@ test('doing something again never looks the same twice in a row, and uses either
       last = style;
       seen.add(`${style} ${side}`);
     }
-    const sides = action === 'lieLeft' || action === 'lieRight' ? 1 : 2;
+    const sides = ['lieLeft', 'lieRight', 'hug'].includes(action) ? 1 : 2;
     expect(seen.size).toBe(POSES[action].length * sides);
   }
 });

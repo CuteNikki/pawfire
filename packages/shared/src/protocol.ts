@@ -1,4 +1,4 @@
-import { isEmote, parseLook, type Emote, type Look } from './looks';
+import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 
 export const MAX_PLAYERS = 12;
 export const MAX_NAME_LENGTH = 20;
@@ -7,6 +7,8 @@ export const MAX_CHAT_LENGTH = 160;
 export const SEND_RATE = 15;
 /** How many different dances there are. */
 export const SEEDS = 2 ** 32;
+/** How far someone can be for a pat or a hug, in metres, as those who touch walk up to them first. */
+export const TOUCH_REACH = 1.6;
 /** Close code for a camp that has no room left. */
 export const CLOSE_FULL = 4001;
 
@@ -22,7 +24,10 @@ export interface Pose {
   grounded: boolean;
 }
 
-/** One dance. Its number decides which moves follow each other, so everyone with the same one dances in sync. */
+/**
+ * One dance. Its number decides which moves follow each other, so everyone with the same one dances in sync.
+ * A hug is one for two.
+ */
 export interface Dance {
   seed: number;
   /** When it began, on the server's clock in ms. */
@@ -45,7 +50,9 @@ export type ClientEvent =
   | { type: 'join'; name: string; look: Look; at?: Pose | undefined }
   | { type: 'move'; pose: Pose }
   /** Null to stop, such as to stand up again. `seed` is for dances: someone else's to dance along with them. */
-  | { type: 'emote'; emote: Emote | null; seed?: number | undefined }
+  | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
+  /** `to` is someone else's id. A hug only happens if they have their arms open. */
+  | { type: 'touch'; touch: Touch; to: string }
   | { type: 'chat'; text: string };
 
 export type ServerEvent =
@@ -55,8 +62,8 @@ export type ServerEvent =
   | { type: 'left'; id: string }
   /** Everyone who moved since the last one. */
   | { type: 'moves'; time: number; moves: [id: string, pose: Pose][] }
-  /** Dances also go to the dancer, who learns when theirs began. */
-  | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null }
+  /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch is for. */
+  | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string }
   | { type: 'chat'; id: string; name: string; text: string }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
@@ -110,9 +117,13 @@ export function parseClientEvent(message: string): ClientEvent | null {
     }
     case 'emote': {
       const { emote, seed } = event;
-      if (emote !== null && !isEmote(emote)) return null;
+      if (emote !== null && (!isEmote(emote) || isTouch(emote))) return null;
       if (seed !== undefined && !isSeed(seed)) return null;
       return { type: 'emote', emote, seed };
+    }
+    case 'touch': {
+      const { touch, to } = event;
+      return isTouch(touch) && typeof to === 'string' ? { type: 'touch', touch, to } : null;
     }
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';

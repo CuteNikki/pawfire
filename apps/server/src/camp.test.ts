@@ -127,3 +127,42 @@ test('a dance ends when the dancer walks off', () => {
   camp.handle('anna', { type: 'move', pose: poseAt(SPAWN.x + 1, SPAWN.z) });
   expect(join('cleo')[0]).toMatchObject({ players: [{ emote: null, dance: null }, {}, {}] });
 });
+
+test('a hug takes two: one with open arms, and one close by who accepts', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna', poseAt(SPAWN.x, SPAWN.z));
+  const ben = join('ben', poseAt(SPAWN.x + 0.5, SPAWN.z));
+  const cleo = join('cleo', poseAt(SPAWN.x + 6, SPAWN.z));
+  const hugs = (inbox: ServerEvent[]) => inbox.filter((event) => event.type === 'emote' && event.emote === 'hug');
+  camp.handle('ben', { type: 'touch', touch: 'hug', to: 'anna' });
+  camp.handle('anna', { type: 'emote', emote: 'openArms' });
+  camp.handle('cleo', { type: 'touch', touch: 'hug', to: 'anna' });
+  expect(hugs(cleo)).toEqual([]);
+  clock.now = 700;
+  camp.handle('ben', { type: 'touch', touch: 'hug', to: 'anna' });
+  const dance = { seed: 700, since: 700 };
+  for (const inbox of [anna, ben, cleo]) {
+    expect(hugs(inbox)).toEqual([
+      { type: 'emote', id: 'ben', emote: 'hug', dance, to: 'anna' },
+      { type: 'emote', id: 'anna', emote: 'hug', dance, to: 'ben' },
+    ]);
+  }
+  // Once per time the arms are open
+  camp.handle('ben', { type: 'touch', touch: 'hug', to: 'anna' });
+  expect(hugs(anna).length).toBe(2);
+});
+
+test('pats reach whoever is close, whatever they are doing', () => {
+  const { camp, join } = setup();
+  const anna = join('anna', poseAt(SPAWN.x, SPAWN.z));
+  join('ben', poseAt(SPAWN.x + 0.8, SPAWN.z));
+  join('cleo', poseAt(SPAWN.x + 6, SPAWN.z));
+  camp.handle('anna', { type: 'emote', emote: 'sit' });
+  camp.handle('ben', { type: 'touch', touch: 'pat', to: 'anna' });
+  expect(anna.at(-1)).toEqual({ type: 'emote', id: 'ben', emote: 'pat', dance: null, to: 'anna' });
+  const { length } = anna;
+  for (const to of ['anna', 'cleo', 'nobody']) camp.handle('cleo', { type: 'touch', touch: 'pat', to });
+  expect(anna.length).toBe(length);
+  // Whoever is patted stays seated
+  expect(join('dora')[0]).toMatchObject({ players: [{ emote: 'sit' }, {}, {}, {}] });
+});

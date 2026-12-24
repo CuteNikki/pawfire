@@ -5,12 +5,14 @@ import {
   floorHeight,
   isLasting,
   isLying,
+  isTouch,
   lieDown,
   SEEDS,
   SEND_RATE,
   SPAWN,
   STANDING,
   step,
+  TOUCH_REACH,
   type Body,
   type ClientEvent,
   type Dance,
@@ -19,10 +21,12 @@ import {
   type PickedEmote,
   type Pose,
   type ServerEvent,
+  type Touch,
 } from '@campfire/shared';
 import { DEFAULT_SETTINGS, PLANTS, RESOLUTIONS, type Settings } from '@/settings';
 
 import { Avatar, RemoteAvatar } from './avatar';
+import type { Cat } from './cat';
 import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
 import { Creatures, type Visitor } from './creatures';
@@ -39,6 +43,27 @@ const LOW_EYES = { sit: 0.72, lie: 0.42 };
 const SHADOW_REACH = { menu: 9, play: 26 };
 /** How close someone dancing has to be to dance along, in metres, and how far they can go before that ends. */
 const PARTNER = { near: 2.5, far: 3 };
+/** The same for a pat or a hug, and for whoever holds their arms open for one. */
+const NEIGHBOR = { near: 1.6, far: 2 };
+const OPEN_ARMS = { near: 2.5, far: 3 };
+/** The most one of them can be above the other. */
+const SAME_LEVEL = 0.6;
+/** How far those who hug are apart, in metres. */
+const HUG_DISTANCE = 0.37;
+/**
+ * How far from the middle of a head it is patted from, and how far to turn past it, as an arm only gets past its own
+ * head to the side. `bow` is how long the other one bows down for it, in seconds.
+ */
+const PAT = { distance: 0.85, turn: 1.35, bow: 2.6 };
+/** How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds. */
+const ARRIVED = 0.04;
+const SLOW_DOWN = 0.4;
+const ERRAND_SECONDS = 1.8;
+/** Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way
+ * between them, from 0 to 1, goes towards the camera or away from it. */
+const IN_LINE = 0.05;
+/** How long a hug waits for the other one to join in, in seconds. */
+const HUG_PATIENCE = 1;
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
@@ -78,6 +103,15 @@ export class Game {
   private partner: string | null = null;
   /** Hears about it when that changes, and where on them to offer it. */
   onPartner: (partner: { id: string; slot: HTMLElement } | null) => void = () => {};
+  /** Who there is to pat or hug, and whether they hold their arms open. */
+  private neighbor: { id: string; open: boolean } | null = null;
+  onNeighbor: (neighbor: { id: string; slot: HTMLElement; open: boolean } | null) => void = () => {};
+  /** On the way to someone, to touch them. `left` is how much longer it tries, in seconds. */
+  private errand: { touch: Touch; to: string; left: number } | null = null;
+  /** Who pats the player. */
+  private patting: Cat | null = null;
+  /** Which way it turns past those it pats, 1 or -1: towards the camera. */
+  private patSide = 1;
   private lastSent = '';
   private lastSentAt = 0;
   private lastFrame = performance.now();
@@ -175,19 +209,69 @@ export class Game {
     return { seed, since: this.clock.time(performance.now()) };
   }
 
-  private act(emote: Emote, dance: Dance | null) {
+  /** Walks up to whoever is there, to pat or hug them. Those who don't expect a hug see open arms first. */
+  touch(touch: Touch) {
+    const { neighbor } = this;
+    if (!this.playing || !neighbor || this.errand) return;
+    if (touch === 'hug' && !neighbor.open) {
+      if (this.currentEmote === 'openArms') this.stopEmote();
+      else this.act('openArms', null, neighbor.id);
+      return;
+    }
+    if (isLasting(this.currentEmote)) this.stopEmote();
+    this.errand = { touch, to: neighbor.id, left: ERRAND_SECONDS };
+  }
+
+  /** Arrived. A hug starts once the server says so, for both at once. */
+  private finishErrand() {
+    const { errand } = this;
+    this.errand = null;
+    if (!errand) return;
+    this.speed = this.body.vx = this.body.vz = 0;
+    this.sendPose(performance.now());
+    if (errand.touch === 'pat') this.me.cat.play('pat', null, errand.to);
+    this.send({ type: 'touch', touch: errand.touch, to: errand.to });
+  }
+
+  /** Where to stand to touch someone, coming from where the player is. */
+  private placeBeside({ cat }: RemoteAvatar, touch: Touch) {
+    const root = new THREE.Vector2(cat.root.position.x, cat.root.position.z);
+    const top = cat.headTop();
+    const head = touch === 'pat' ? new THREE.Vector2(top.x, top.z) : root;
+    const way = new THREE.Vector2(this.body.x, this.body.z).sub(head);
+    if (way.lengthSq() < 1e-6) way.set(0, 1);
+    way.normalize();
+    const { yaw } = this.orbit;
+    const [toCamera, across] = [
+      new THREE.Vector2(Math.sin(yaw), Math.cos(yaw)),
+      new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)),
+    ];
+    const inLine = THREE.MathUtils.clamp(way.dot(toCamera), -IN_LINE, IN_LINE);
+    const side = way.dot(across) < 0 ? -1 : 1;
+    way.copy(toCamera.multiplyScalar(inLine)).addScaledVector(across, side * Math.sqrt(1 - inLine ** 2));
+    if (touch === 'pat' && isLying(cat.currentEmote)) {
+      // Not on top of the rest of them
+      const body = head.clone().sub(root).normalize();
+      const behind = way.dot(body);
+      if (behind < 0) way.addScaledVector(body, -behind).normalize();
+    }
+    return way.multiplyScalar(touch === 'pat' ? PAT.distance : HUG_DISTANCE).add(head);
+  }
+
+  private act(emote: Exclude<Emote, Touch>, dance: Dance | null, other: string | null = null) {
+    this.errand = null;
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
     if (this.keyboard.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
     this.sendPose(performance.now());
-    this.me.cat.play(emote, dance);
+    this.me.cat.play(emote, dance, other);
     this.send({ type: 'emote', emote, seed: dance?.seed });
   }
 
   /** After losing the connection, the camp has to hear what the cat is still doing. */
   private goOn() {
     const { currentEmote } = this;
-    if (!isLasting(currentEmote)) return;
+    if (!currentEmote || isTouch(currentEmote) || !isLasting(currentEmote)) return;
     const seed = this.me.cat.dance?.seed;
     // The server's clock may be another one now
     if (seed !== undefined) this.me.cat.correct(this.danceNow(seed));
@@ -233,7 +317,8 @@ export class Game {
         for (const [id, pose] of event.moves) this.others.get(id)?.motion.add(event.time, pose);
         break;
       case 'emote':
-        if (event.id !== this.myId) this.others.get(event.id)?.playLater(event.emote, event.dance, now);
+        if (event.id !== this.myId) this.others.get(event.id)?.playLater(event, now);
+        else if (event.emote === 'hug') this.me.cat.play('hug', event.dance, event.to);
         else if (event.dance) this.me.cat.correct(event.dance);
         break;
       case 'chat':
@@ -247,6 +332,7 @@ export class Game {
   /** Back to the menu. */
   stop() {
     this.playing = false;
+    this.errand = null;
     this.clearOthers();
     this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
     this.me.cat.stopLooping();
@@ -280,9 +366,11 @@ export class Game {
     while ((this.frames[0] ?? now) <= now - 1000) this.frames.shift();
 
     if (this.playing) this.walk(seconds);
-    this.me.update(this.pose(), seconds, this.clock.time(now));
-    for (const other of this.others.values()) other.show(this.clock, now, seconds);
+    this.joinPaws();
+    this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
+    for (const other of this.others.values()) other.show(this.clock, now, seconds, this.orbit.yaw);
     this.findPartner();
+    this.findNeighbor();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
 
     const eyes = this.eyes();
@@ -311,10 +399,71 @@ export class Game {
       least = distance;
     }
     if (closest === this.partner) return;
-    if (this.partner) this.others.get(this.partner)?.makeRoom(false);
+    if (this.partner) this.others.get(this.partner)?.makeRoom('dance', false);
     this.partner = closest;
-    const slot = closest && this.others.get(closest)?.makeRoom(true);
+    const slot = closest && this.others.get(closest)?.makeRoom('dance', true);
     this.onPartner(closest && slot ? { id: closest, slot } : null);
+  }
+
+  private findNeighbor() {
+    const { currentEmote, neighbor } = this;
+    const busy = !this.playing || this.errand || isTouch(currentEmote) || currentEmote === 'dance';
+    const mine = this.me.cat.root.position;
+    let closest: typeof neighbor = null;
+    let least = Infinity;
+    for (const [id, { cat }] of busy ? [] : this.others) {
+      const open = cat.currentEmote === 'openArms';
+      const range = open ? OPEN_ARMS : NEIGHBOR;
+      const { position } = cat.root;
+      const distance = Math.hypot(position.x - mine.x, position.z - mine.z);
+      if (distance > (id === neighbor?.id ? range.far : range.near) || distance >= least) continue;
+      if (Math.abs(position.y - mine.y) > SAME_LEVEL || cat.currentEmote === 'hug') continue;
+      closest = { id, open };
+      least = distance;
+    }
+    if (closest?.id === neighbor?.id && closest?.open === neighbor?.open) return;
+    if (neighbor) this.others.get(neighbor.id)?.makeRoom('touch', false);
+    this.neighbor = closest;
+    const slot = closest && this.others.get(closest.id)?.makeRoom('touch', true);
+    this.onNeighbor(closest && slot ? { ...closest, slot } : null);
+  }
+
+  /** Brings those who pat or hug together, and ends it once one of them is gone. */
+  private joinPaws() {
+    const cats = new Map([[this.myId, this.me], ...this.others]);
+    this.patting = null;
+    for (const { cat } of cats.values()) {
+      if (!isTouch(cat.currentEmote)) continue;
+      if (cat.other === this.myId && cat.currentEmote === 'pat') this.patting = cat;
+      const other = cats.get(cat.other ?? '')?.cat;
+      const distance = other?.root.position.distanceTo(cat.root.position) ?? Infinity;
+      if (!other || distance > TOUCH_REACH) {
+        cat.stopLooping();
+      } else if (cat.currentEmote === 'pat') {
+        cat.reachFor.copy(other.headSpot(cat.root.position));
+        if (cat.emoteSeconds < PAT.bow) other.pat(cat.root.position, cat.isPatting);
+      } else if (other.currentEmote !== 'hug' && cat.emoteSeconds > HUG_PATIENCE) {
+        cat.stopLooping();
+      }
+    }
+  }
+
+  /** The way to face to see whoever the player is busy with. */
+  private facing() {
+    if (this.patting && (!this.currentEmote || this.currentEmote === 'dance') && !this.errand) {
+      const { x, z } = this.patting.root.position;
+      return Math.atan2(x - this.body.x, z - this.body.z);
+    }
+    const id =
+      this.errand?.to ?? (isTouch(this.currentEmote) || this.currentEmote === 'openArms' ? this.me.cat.other : null);
+    const other = id === null ? undefined : this.others.get(id)?.cat;
+    if (!other) return null;
+    const pat = (this.errand?.touch ?? this.currentEmote) === 'pat';
+    const { x, z } = pat ? other.headTop() : other.root.position;
+    const yaw = Math.atan2(x - this.body.x, z - this.body.z);
+    if (pat && this.errand) this.patSide = Math.sign(turn(yaw, this.orbit.yaw)) || 1;
+    if (pat) return yaw + PAT.turn * this.patSide;
+    return yaw;
   }
 
   /** Everyone on the island, for the animals. */
@@ -324,7 +473,8 @@ export class Game {
     for (const [id, { cat }] of cats) {
       const { x, y, z } = cat.root.position;
       const seen = this.visitors.get(id) ?? { x: Infinity, y, z, still: 0, head: cat.headTop() };
-      const moved = Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005;
+      // A head with a paw on it is no place to land either
+      const moved = Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005 || cat.isPatted || isTouch(cat.currentEmote);
       Object.assign(seen, { x, y, z, still: moved ? 0 : seen.still + seconds, head: cat.headTop() });
       this.visitors.set(id, seen);
     }
@@ -342,8 +492,8 @@ export class Game {
     // Up on the keyboard is away from the camera
     const sin = Math.sin(this.orbit.yaw);
     const cos = Math.cos(this.orbit.yaw);
-    const x = direction.x * cos + direction.y * sin;
-    const z = direction.y * cos - direction.x * sin;
+    let x = direction.x * cos + direction.y * sin;
+    let z = direction.y * cos - direction.x * sin;
 
     let jump = this.keyboard.takeJump();
     if (jump && (this.currentEmote === 'sit' || isLying(this.currentEmote))) {
@@ -351,10 +501,30 @@ export class Game {
       this.stopEmote();
       jump = false;
     }
+    // Whoever takes over the wheel has changed their mind
+    if (moving || jump) this.errand = null;
+    const { errand } = this;
+    if (errand) {
+      const other = this.others.get(errand.to);
+      errand.left -= seconds;
+      if (!other) {
+        this.errand = null;
+      } else if (errand.left <= 0) {
+        // Something is in the way, so from here
+        this.finishErrand();
+      } else {
+        const way = this.placeBeside(other, errand.touch).sub(new THREE.Vector2(this.body.x, this.body.z));
+        const distance = way.length();
+        if (distance < ARRIVED) this.finishErrand();
+        else ({ x, y: z } = way.multiplyScalar(Math.min(1, distance / SLOW_DOWN) / distance));
+      }
+    }
     const before = { x: this.body.x, z: this.body.z };
     step(this.body, { x, z, run: this.keyboard.run, jump }, seconds);
 
     if (moving) this.yaw += turn(this.yaw, Math.atan2(x, z)) * (1 - Math.exp(-14 * seconds));
+    const facing = moving ? null : this.facing();
+    if (facing !== null) this.yaw += turn(this.yaw, facing) * (1 - Math.exp(-10 * seconds));
     if (moving || !this.body.grounded) this.me.cat.stopLooping();
     if (seconds > 0) this.speed = Math.hypot(this.body.x - before.x, this.body.z - before.z) / seconds;
   }

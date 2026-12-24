@@ -1,7 +1,7 @@
 import { LogOut, Settings, Smile } from 'lucide-react';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 
-import { EMOTES, type PickedEmote } from '@campfire/shared';
+import { EMOTES, type PickedEmote, type Touch } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -14,6 +14,7 @@ import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { PlayerList } from './player-list';
 import { SettingsDialog } from './settings-dialog';
+import { TouchButtons } from './touch-buttons';
 
 function RoundButton({ label, ...props }: { label: string } & ComponentProps<typeof Button>) {
   return (
@@ -35,6 +36,7 @@ export function Hud({ session }: { session: Session }) {
 
   const stop = useCallback(() => session.stopEmote(), [session]);
   const danceAlong = useCallback(() => session.danceAlong(), [session]);
+  const touch = useCallback((kind: Touch) => session.touch(kind), [session]);
 
   // The number keys are a shortcut past the wheel
   useEffect(() => {
@@ -85,6 +87,7 @@ export function Hud({ session }: { session: Session }) {
       <Fps session={session} />
 
       <DanceAlong onJoin={danceAlong} />
+      <TouchButtons onTouch={touch} />
       <div className='absolute inset-x-4 top-16 flex justify-center'>
         {reconnecting ? (
           <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>

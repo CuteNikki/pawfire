@@ -4,6 +4,7 @@ import {
   EMOTE_SECONDS,
   isLasting,
   isLying,
+  isTouch,
   RUN_SPEED,
   WALK_SPEED,
   type Dance,
@@ -15,6 +16,7 @@ import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
   Change,
   Choreography,
+  enjoy,
   flail,
   mirrored,
   perform,
@@ -26,10 +28,11 @@ import {
   type Action,
   type Joints,
 } from './cat-poses';
-import { BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes';
+import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
+import { Hearts } from './hearts';
 import { turn } from './remote-motion';
 import { Tail } from './tail';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
@@ -41,6 +44,8 @@ export interface CatState {
   ground?: THREE.Vector3;
   /** The server's clock in ms, which dances go by. */
   time?: number;
+  /** The way the camera looks from, in radians around y. */
+  view?: number;
 }
 
 /** Room for the drawn line under whatever touches the ground. */
@@ -50,6 +55,7 @@ const STAND = GAP - SOLES;
 /** How far a lying cat sinks into the ground, in metres, as something soft and heavy would. */
 const SINK = 0.02;
 const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
 const ONE = new THREE.Vector3(1, 1, 1);
 const LEVEL = new THREE.Quaternion();
 /** Anything faster than this looks like running, in m/s. */
@@ -64,6 +70,17 @@ const SHORT_FALL = 0.25;
 const HURT_SECONDS = 5;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
 const TUCK = 0.01;
+/** From the middle of a paw to where it touches something, and how far an arm stretches. */
+const PAW = 0.07;
+const LONGEST_REACH = 1.9;
+/** How far a shoulder goes along. */
+const SHRUG = 0.05;
+/** A head this high is easy to reach. Lower ones need some bending down. */
+const EASY_REACH = 0.75;
+/** How far to its own side of someone's head a cat puts its paw. 0 is right on top. */
+const PAT_SIDE = 0.9;
+/** How long someone still enjoys a paw on their head once it's gone, in seconds. */
+const PAT_SECONDS = 0.25;
 /** One for every way to jump. */
 const JUMP_FACES: [EyesShape, MouthShape][] = [
   ['wide', 'oh'],
@@ -79,6 +96,10 @@ const ON_CHEST = ['head', 'leftArm', 'rightArm'] as const;
 const ON_HIPS = ['chest', 'leftLeg', 'rightLeg'] as const;
 
 const NECK = new THREE.Vector3(...JOINTS.head).sub(new THREE.Vector3(...JOINTS.chest));
+const SHOULDERS = {
+  leftArm: new THREE.Vector3(...JOINTS.leftArm).sub(new THREE.Vector3(...JOINTS.chest)),
+  rightArm: new THREE.Vector3(...JOINTS.rightArm).sub(new THREE.Vector3(...JOINTS.chest)),
+};
 const HEAD_OFFSET = new THREE.Vector3();
 
 /** How low a part of the cat reaches when it's placed by `matrix`. */
@@ -89,10 +110,17 @@ function lowestSpot(name: (typeof BONES)[number], { elements }: THREE.Matrix4) {
   return lowest + height;
 }
 
+/** Whether a cat stands while it does this. */
+const emoteIsUp = (emote: Emote | null) => emote !== 'sit' && !isLying(emote);
+
 export class Cat {
   readonly root = new THREE.Group();
   /** Whether a butterfly sits on its head. */
   hasGuest = false;
+  /** Whose head it pats, or whom it hugs. */
+  other: string | null = null;
+  /** The spot in the world that it reaches for, while it pats someone. */
+  readonly reachFor = new THREE.Vector3(0, EASY_REACH, 1);
   private bones = Object.fromEntries(BONES.map((name) => [name, new THREE.Bone()])) as Record<
     (typeof BONES)[number],
     THREE.Bone
@@ -112,6 +140,7 @@ export class Cat {
   private stillChest = new THREE.Matrix4();
   private angles = new THREE.Euler();
   private up = new THREE.Vector3();
+  private shrug = new THREE.Vector3();
   private slope = new THREE.Quaternion();
   private planted = new THREE.Quaternion();
 
@@ -127,9 +156,17 @@ export class Cat {
   private contactShadow = new ContactShadow();
   /** Seconds since it last burned itself. */
   private hurt = Infinity;
+  /** Seconds since there was a paw on its head. */
+  private patted = Infinity;
+  /** The same for one that is on its way, and where that comes from. */
+  private offered = Infinity;
+  private pattedFrom = 0;
+  private hearts = new Hearts();
   private talking = 0;
   private emote: Emote | null = null;
   private emoteTime = 0;
+  /** When a hug began, so that both squeeze at the same time. */
+  private hug: Dance | null = null;
   /** What it does now, and in which way. */
   private doing: { action: Action; way: string } = { action: 'idle', way: '' };
   /** How it gets there from what it did before. */
@@ -161,7 +198,7 @@ export class Cat {
       root.position.sub(new THREE.Vector3(...JOINTS.hips));
       bones.hips.add(root);
     }
-    this.root.add(bones.hips, this.contactShadow.mesh);
+    this.root.add(bones.hips, this.contactShadow.mesh, this.hearts.root);
     tail.tip?.add(this.tailFire.root);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail.bones]);
@@ -218,6 +255,14 @@ export class Cat {
     return head.localToWorld(onHead(up));
   }
 
+  /** A spot on top of its head, a little to the side that `from` is on. */
+  headSpot(from: THREE.Vector3) {
+    const { head } = this.bones;
+    const middle = head.getWorldPosition(new THREE.Vector3());
+    const way = from.clone().sub(middle).setY(0).normalize().multiplyScalar(PAT_SIDE).add(UP).normalize();
+    return head.localToWorld(onHead(way.applyQuaternion(head.getWorldQuaternion(this.planted).invert())));
+  }
+
   /** The dance it's dancing. */
   get dance() {
     return this.emote === 'dance' ? (this.choreography?.dance ?? null) : null;
@@ -229,9 +274,11 @@ export class Cat {
       this.choreography = new Choreography(dance);
   }
 
-  play(emote: Emote, dance: Dance | null = null) {
+  play(emote: Emote, dance: Dance | null = null, other: string | null = null) {
     this.emote = emote;
-    this.choreography = dance && new Choreography(dance);
+    this.other = other;
+    this.choreography = emote === 'dance' && dance ? new Choreography(dance) : null;
+    this.hug = emote === 'hug' ? dance : null;
     this.takes.next();
     this.hurt = Infinity;
     this.emoteTime = 0;
@@ -245,17 +292,52 @@ export class Cat {
     this.tailFire.light();
   }
 
-  /** Ends an emote that would otherwise go on, as sitting does. */
+  /** Someone at `from` reaches for its head, and `touches` it. */
+  pat(from: THREE.Vector3, touches: boolean) {
+    this.offered = 0;
+    if (touches) this.patted = 0;
+    this.pattedFrom = this.wayTo(from);
+  }
+
+  /** Whether it bows down for a pat, which every other emote waits for. */
+  private get bows() {
+    return this.offered < PAT_SECONDS && !isTouch(this.emote);
+  }
+
+  /** The way to a spot in the world, in radians to its left. */
+  private wayTo({ x, z }: THREE.Vector3) {
+    const { position, rotation } = this.root;
+    return turn(rotation.y, Math.atan2(x - position.x, z - position.z));
+  }
+
+  get isPatted() {
+    return this.patted < PAT_SECONDS;
+  }
+
+  /** Whether its paw is where it reaches for. */
+  get isPatting() {
+    return this.emote === 'pat' && Math.max(this.joints.leftReach, this.joints.rightReach) > 0.6;
+  }
+
+  /** How long it has been doing what it does, in seconds. */
+  get emoteSeconds() {
+    return this.emoteTime;
+  }
+
+  /** Ends an emote that would otherwise go on, as sitting does, or that keeps it in its place. */
   stopLooping() {
-    if (isLasting(this.emote)) this.emote = null;
+    if (isLasting(this.emote) || isTouch(this.emote)) this.emote = null;
   }
 
   update(state: CatState, seconds: number) {
     this.time += seconds;
     this.emoteTime += seconds;
-    if (this.dance && state.time !== undefined) this.emoteTime = Math.max(0, (state.time - this.dance.since) / 1000);
+    const together = this.dance ?? (this.emote === 'hug' ? this.hug : null);
+    if (together && state.time !== undefined) this.emoteTime = Math.max(0, (state.time - together.since) / 1000);
     this.bounce += seconds;
     this.hurt += seconds;
+    this.patted += seconds;
+    this.offered += seconds;
     this.landed += seconds;
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
@@ -267,7 +349,7 @@ export class Cat {
     const still = state.grounded && state.speed <= 0.1;
     const calm = !this.emote || this.emote === 'sit' || isLying(this.emote);
     const usual = this.hasGuest && still && calm ? 'guest' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
-    const mood = this.hurt < HURT_SECONDS ? 'hurt' : usual;
+    const mood = this.hurt < HURT_SECONDS ? 'hurt' : this.isPatted && usual !== 'hug' ? 'patted' : usual;
     this.beat = this.expressions.update(mood, seconds);
     const target = this.pose(state, seconds);
     // Changes are smooth by themselves
@@ -280,29 +362,44 @@ export class Cat {
     }
     this.apply();
     this.settle(state.ground ?? UP);
+    this.reach(this.bones.leftArm, this.joints.leftReach);
+    this.reach(this.bones.rightArm, this.joints.rightReach);
     this.contactShadow.show(state.ground ? this.joints.rest : 0, this.joints.lean, this.slope);
     this.swingTail(seconds);
+    const loved = this.isPatted || (this.emote === 'hug' && this.emoteTime > 0.6);
+    this.hearts.update(
+      loved,
+      () => this.root.worldToLocal(this.headTop()),
+      (state.view ?? 0) - this.root.rotation.y,
+      seconds,
+    );
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
   }
 
-  private pose({ speed, grounded }: CatState, seconds: number): Joints {
+  private pose({ speed, grounded, view = 0 }: CatState, seconds: number): Joints {
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = Math.sin(this.time * 2.2) * 0.012;
 
     const walking = grounded && speed > 0.1;
     const gait = speed > RUNNING ? 'run' : 'walk';
-    const action = this.emote ?? (walking ? gait : grounded ? 'idle' : 'jump');
-    const { style, side } =
+    // Dancing and waving wait for a pat, and go on after it
+    const still = grounded && !walking;
+    const waits = this.bows && still && emoteIsUp(this.emote);
+    const emote = waits ? null : this.emote;
+    const action = emote ?? (walking ? gait : grounded ? 'idle' : 'jump');
+    const { style, side: usualSide } =
       action === 'dance' && this.choreography
         ? this.choreography.at(this.emoteTime)
-        : this.takes.update(action, seconds);
+        : action === 'hug' && this.hug
+          ? { style: this.hug.seed % POSES.hug.length, side: 1 }
+          : this.takes.update(action, seconds);
+    const side = action === 'pat' ? this.patSide : usualSide;
     const { time } = this;
-    if (isLying(this.emote)) pose.tailRoll = Math.sin(time * 1.7) * 0.16;
+    if (isLying(emote)) pose.tailRoll = Math.sin(time * 1.7) * 0.16;
     // Emotes move the tail themselves, and those who dance together do so in sync
-    else if (!walking && (!this.emote || this.emote === 'sit'))
-      this.tailTakes.update(this.tailMood(), pose, time, 0, seconds);
+    else if (!walking && (!emote || emote === 'sit')) this.tailTakes.update(this.tailMood(), pose, time, 0, seconds);
     if (this.hurt < HURT_SECONDS) pose.tailPuff = 1 - this.hurt / HURT_SECONDS;
     // Whatever it does, that fire has to go out
     if (this.tailFire.burning) pose.tailShake = 0.26;
@@ -316,14 +413,24 @@ export class Cat {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;
       if (!grounded) POSES.jump[style]?.(pose, time, 0);
-      else if (!this.emote) POSES.idle[style]?.(pose, time, 0);
+      else if (!emote) POSES.idle[style]?.(pose, time, 0);
     }
-    if (this.emote) perform(POSES[this.emote][style], pose, this.emoteTime);
+    if (emote) perform(POSES[emote][style], pose, this.emoteTime);
+    if (emote === 'pat') {
+      // Down to those who sit or lie
+      const down = THREE.MathUtils.clamp(EASY_REACH - (this.reachFor.y - this.root.position.y), 0, 0.5);
+      pose.sway += down * 0.9 * pose.rightReach;
+      pose.chestSway += down * 1.1 * pose.rightReach;
+      pose.tilt += down * 0.6 * pose.rightReach;
+    }
     // Into it to get going, and back to stop
-    if (!this.emote && grounded) pose.lean += THREE.MathUtils.clamp((speed - this.usualSpeed) * 0.05, -0.24, 0.12);
+    if (!emote && grounded) pose.lean += THREE.MathUtils.clamp((speed - this.usualSpeed) * 0.05, -0.24, 0.12);
     if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
     const seen = side > 0 || walking ? pose : mirrored(pose);
-    if (this.beat.scratch && !isLying(this.emote)) scratch(seen, time);
+    if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
+    // Cheek to cheek, with their faces to whoever is looking
+    if (emote === 'hug') seen.lookTurn = THREE.MathUtils.clamp(Math.sin(view - this.root.rotation.y) * 2, -1, 1) * 0.6;
+    if (this.bows && still) enjoy(seen, time, this.pattedFrom);
     const way = `${action} ${style} ${side}`;
     if (way !== this.doing.way) {
       this.change = new Change({ ...this.joints }, this.doing.action, action);
@@ -334,6 +441,11 @@ export class Cat {
     // However often it rolled over
     seen.roll += Math.round((this.joints.roll - seen.roll) / (Math.PI * 2)) * Math.PI * 2;
     return next ?? seen;
+  }
+
+  /** 1 if whoever it pats is on its right, and -1 on its left. */
+  private get patSide() {
+    return this.wayTo(this.reachFor) > 0 ? -1 : 1;
   }
 
   private tailMood() {
@@ -355,9 +467,31 @@ export class Cat {
     bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);
     bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm);
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
+    bones.leftArm.position.copy(SHOULDERS.leftArm);
+    bones.rightArm.position.copy(SHOULDERS.rightArm);
+    bones.leftArm.scale.y = bones.rightArm.scale.y = 1 + joints.stretch;
     this.placeLeg(bones.leftLeg, 1, joints.leftLeg);
     this.placeLeg(bones.rightLeg, -1, joints.rightLeg);
     this.bell.position.z = BELL[2] - joints.bellTuck * TUCK;
+  }
+
+  /** Brings a paw to the spot the cat reaches for, or as close as it gets. */
+  private reach(arm: THREE.Bone, amount: number) {
+    if (amount < 0.01) return;
+    const { chest } = this.bones;
+    const { yaw, spot } = { yaw: this.root.rotation.y, spot: this.up.copy(this.reachFor) };
+    const { reachSide, reachUp } = this.joints;
+    spot.x += Math.cos(yaw) * reachSide;
+    spot.z -= Math.sin(yaw) * reachSide;
+    spot.y += reachUp;
+    chest.updateWorldMatrix(true, false);
+    chest.worldToLocal(spot).sub(arm.position);
+    // The arm's joint goes along a little, and is put back by the next pose
+    arm.position.addScaledVector(this.shrug.copy(spot).normalize(), SHRUG * amount);
+    spot.addScaledVector(this.shrug, -SHRUG * amount);
+    const length = THREE.MathUtils.clamp((spot.length() - PAW) / ARM_LENGTH, 1, LONGEST_REACH);
+    arm.quaternion.slerp(this.planted.setFromUnitVectors(DOWN, spot.normalize()), amount);
+    arm.scale.y += (length - 1) * amount;
   }
 
   /** While it stands, the feet stay where they are and the hips move over them. */
@@ -468,6 +602,7 @@ export class Cat {
   dispose() {
     this.root.removeFromParent();
     this.tailFire.dispose();
+    this.hearts.dispose();
     this.contactShadow.dispose();
     this.skeleton.dispose();
     this.paint.dispose();

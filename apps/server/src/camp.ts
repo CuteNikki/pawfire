@@ -5,11 +5,13 @@ import {
   isReachable,
   MAX_PLAYERS,
   SPAWN,
+  TOUCH_REACH,
   type ClientEvent,
   type Dance,
   type Player,
   type Pose,
   type ServerEvent,
+  type Touch,
 } from '@campfire/shared';
 
 import { RateLimit } from './rate-limit';
@@ -88,6 +90,9 @@ export class Camp {
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
         this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
         return;
+      case 'touch':
+        if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);
+        return;
       case 'chat':
         if (!member.chats.take(this.now())) return;
         this.broadcast({ type: 'chat', id, name: player.name, text: event.text });
@@ -103,6 +108,28 @@ export class Camp {
       moves.push([id, member.player.pose]);
     }
     if (moves.length) this.broadcast({ type: 'moves', time: this.time, moves });
+  }
+
+  private touch(player: Player, touch: Touch, to: string) {
+    const other = this.members.get(to)?.player;
+    if (!other || other === player) return;
+    const [a, b] = [player.pose, other.pose];
+    if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > TOUCH_REACH) return;
+    if (touch === 'pat') {
+      player.emote = player.dance = null;
+      this.broadcast({ type: 'emote', id: player.id, emote: 'pat', dance: null, to }, player.id);
+      return;
+    }
+    // Nobody gets hugged who doesn't want to be
+    if (other.emote !== 'openArms') return;
+    const dance = { seed: this.time, since: this.time };
+    for (const [one, two] of [
+      [player, other],
+      [other, player],
+    ] as const) {
+      one.emote = one.dance = null;
+      this.broadcast({ type: 'emote', id: one.id, emote: 'hug', dance, to: two.id });
+    }
   }
 
   private get time() {

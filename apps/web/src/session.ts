@@ -1,4 +1,4 @@
-import type { PickedEmote, Player } from '@campfire/shared';
+import type { PickedEmote, Player, Touch } from '@campfire/shared';
 
 import { Game } from './game/game';
 import { Connection } from './net/connection';
@@ -23,6 +23,7 @@ export class Session {
       if (settings !== before.settings) this.game.setSettings(settings);
     });
     this.game.onPartner = (partner) => useStore.setState({ partner });
+    this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
 
@@ -80,6 +81,11 @@ export class Session {
   /** Dances the same as whoever dances closest. */
   danceAlong() {
     this.game.danceAlong();
+  }
+
+  /** Pats or hugs whoever is next to the player. */
+  touch(touch: Touch) {
+    this.game.touch(touch);
   }
 
   /** Frames drawn in the last second. */

@@ -1,4 +1,4 @@
-import type { PickedEmote } from '@campfire/shared';
+import type { PickedEmote, Touch } from '@campfire/shared';
 
 import type { EyesShape, MouthShape } from './cat-paint';
 
@@ -15,7 +15,7 @@ export interface Beat {
 }
 
 /** What a cat is up to, as far as its face goes. */
-export type Mood = PickedEmote | 'idle' | 'walk' | 'hurt' | 'guest';
+export type Mood = PickedEmote | Touch | 'openArms' | 'patted' | 'idle' | 'walk' | 'hurt' | 'guest';
 
 interface Faces {
   /** Seconds of just looking around calmly between two acts. Without it they follow each other. */
@@ -146,6 +146,34 @@ const FACES: Record<Mood, Faces> = {
         beat('teary', 'ouch', 2.5),
       ],
       [beat('wide', 'yawn', 0.6), beat('squeezed', 'ouch', 2.7), beat('teary', 'pout', 2.5, { tilt: 0.12 })],
+    ],
+  },
+  pat: {
+    acts: [
+      [beat('happy', 'smile', 1.6), beat('open', 'grin', 1.6)],
+      [beat('cozy', 'smile', 1.8), beat('happy', 'grin', 1.4)],
+      [beat('open', 'grin', 1.2), beat('wink', 'smile', 0.8), beat('happy', 'smile', 1.2)],
+    ],
+  },
+  patted: {
+    acts: [
+      [beat('happy', 'smile', 1.8), beat('squeezed', 'grin', 1.4)],
+      [beat('cozy', 'smile', 1.5), beat('happy', 'blep', 1.8)],
+      [beat('squeezed', 'smile', 1.4), beat('happy', 'grin', 1.8)],
+    ],
+  },
+  openArms: {
+    acts: [
+      [beat('wide', 'grin', 1.6), beat('happy', 'smile', 1.2)],
+      [beat('open', 'smile', 1.4), beat('stars', 'grin', 1.6)],
+      [beat('happy', 'grin', 1.4), beat('teary', 'smile', 1.6)],
+    ],
+  },
+  hug: {
+    acts: [
+      [beat('happy', 'smile', 2.6), beat('squeezed', 'smile', 1.8)],
+      [beat('cozy', 'smile', 2), beat('happy', 'grin', 2.4)],
+      [beat('squeezed', 'grin', 1.4), beat('happy', 'smile', 3)],
     ],
   },
   wave: {

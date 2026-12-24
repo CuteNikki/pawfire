@@ -103,7 +103,10 @@ export const EMOTES = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'] as const
 export const LYING = ['lie', 'lieLeft', 'lieBack', 'lieRight'] as const;
 export type Lying = (typeof LYING)[number];
 export type PickedEmote = (typeof EMOTES)[number];
-export type Emote = PickedEmote | Lying;
+/** What takes two: a pat on the head, and a hug, which one offers with open arms and the other accepts. */
+export const TOUCHES = ['pat', 'hug'] as const;
+export type Touch = (typeof TOUCHES)[number];
+export type Emote = PickedEmote | Lying | 'openArms' | Touch;
 
 /** How long an emote plays, in seconds. The ones without a time go on until the player moves. */
 export const EMOTE_SECONDS: Record<Emote, number | null> = {
@@ -116,12 +119,17 @@ export const EMOTE_SECONDS: Record<Emote, number | null> = {
   lieLeft: null,
   lieBack: null,
   lieRight: null,
+  openArms: null,
+  pat: 3,
+  hug: 4.2,
 };
 
 export const isEmote = (value: unknown): value is Emote =>
   typeof value === 'string' && Object.hasOwn(EMOTE_SECONDS, value);
 
 export const isLying = (emote: Emote | null): emote is Lying => (LYING as readonly unknown[]).includes(emote);
+
+export const isTouch = (emote: unknown): emote is Touch => (TOUCHES as readonly unknown[]).includes(emote);
 
 /** Whether an emote goes on until the player ends it. */
 export const isLasting = (emote: Emote | null) => emote !== null && EMOTE_SECONDS[emote] === null;

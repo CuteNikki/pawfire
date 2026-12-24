@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-import { floorHeight, isInFire, type Dance, type Emote, type Look, type Player, type Pose } from '@campfire/shared';
+import {
+  floorHeight,
+  isInFire,
+  type Dance,
+  type Emote,
+  type Look,
+  type Player,
+  type Pose,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { Cat } from './cat';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
@@ -31,8 +40,8 @@ export class Avatar {
   readonly cat: Cat;
   private label = document.createElement('div');
   private tag = document.createElement('div');
-  /** Room on the label for something to click on, which then shows instead of the name. */
-  private slot = document.createElement('div');
+  /** Room on the label for something to click on: instead of the name, to dance along, and above it. */
+  private slots = { dance: document.createElement('div'), touch: document.createElement('div') };
   private bubble = document.createElement('div');
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
@@ -50,8 +59,8 @@ export class Avatar {
     if (name) {
       this.tag.className = 'player-name';
       this.tag.textContent = name;
-      this.slot.hidden = true;
-      this.label.append(this.tag, this.slot);
+      this.slots.dance.hidden = this.slots.touch.hidden = true;
+      this.label.append(this.slots.touch, this.tag, this.slots.dance);
     }
     this.labelObject = new CSS2DObject(this.label);
     this.labelObject.center.set(0.5, 1);
@@ -59,11 +68,12 @@ export class Avatar {
     this.cat.root.add(this.labelObject);
   }
 
-  /** Shows the name again, or makes room for something in its place. */
-  makeRoom(needed: boolean) {
-    this.tag.hidden = needed;
-    this.slot.hidden = !needed;
-    return needed ? this.slot : null;
+  /** Makes room for something, or takes it away again. */
+  makeRoom(what: 'dance' | 'touch', needed: boolean) {
+    const slot = this.slots[what];
+    slot.hidden = !needed;
+    if (what === 'dance') this.tag.hidden = needed;
+    return needed ? slot : null;
   }
 
   say(text: string) {
@@ -78,15 +88,15 @@ export class Avatar {
     this.cat.root.rotation.y = pose.yaw;
   }
 
-  /** `time` is the server's clock. */
-  update(pose: Pose, seconds: number, time: number) {
+  /** `time` is the server's clock, and `view` the way the camera looks from. */
+  update(pose: Pose, seconds: number, time: number, view: number) {
     if (this.bubbleTime > 0) {
       this.bubbleTime -= seconds;
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
     this.place(pose);
     if (isInFire(pose)) this.cat.burn();
-    this.cat.update({ ...pose, ground: slopeAt(pose), time }, seconds);
+    this.cat.update({ ...pose, ground: slopeAt(pose), time, view }, seconds);
   }
 
   dispose() {
@@ -99,7 +109,7 @@ export class Avatar {
 /** Another player. */
 export class RemoteAvatar extends Avatar {
   readonly motion: RemoteMotion;
-  private pending: { emote: Emote | null; dance: Dance | null; at: number } | null = null;
+  private pending: { emote: Emote | null; dance: Dance | null; to: string | null; at: number } | null = null;
 
   constructor(player: Player) {
     super(player.look, player.name);
@@ -109,18 +119,18 @@ export class RemoteAvatar extends Avatar {
   }
 
   /** Emotes wait as long as positions do, or a player would sit down before they arrive. */
-  playLater(emote: Emote | null, dance: Dance | null, now: number) {
-    this.pending = { emote, dance, at: now + PLAYBACK_DELAY + 50 };
+  playLater({ emote, dance, to }: Extract<ServerEvent, { type: 'emote' }>, now: number) {
+    this.pending = { emote, dance, to: to ?? null, at: now + PLAYBACK_DELAY + 50 };
   }
 
-  show(clock: ServerClock, now: number, seconds: number) {
+  show(clock: ServerClock, now: number, seconds: number, view: number) {
     const pose = this.motion.at(clock.playbackTime(now));
     if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
     if (this.pending && now >= this.pending.at) {
-      if (this.pending.emote) this.cat.play(this.pending.emote, this.pending.dance);
+      if (this.pending.emote) this.cat.play(this.pending.emote, this.pending.dance, this.pending.to);
       else this.cat.stopLooping();
       this.pending = null;
     }
-    this.update(pose, seconds, clock.time(now));
+    this.update(pose, seconds, clock.time(now), view);
   }
 }
