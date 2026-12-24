@@ -47,6 +47,8 @@ const MOODS: Expression[] = [
   ['open', 'blep'],
   ['cozy', 'smile'],
 ];
+/** Room for the drawn line between the paws and the ground, in metres. */
+const LINE_ROOM = 0.01;
 /** How long a blink and a mood last, in seconds. */
 const BLINK = 0.12;
 const MOOD = 1.6;
@@ -223,7 +225,7 @@ export class Cat {
         break;
       }
       case 'sit':
-        pose.hop = -0.13;
+        pose.hop = -0.078;
         pose.leftLeg = pose.rightLeg = -1.45;
         pose.legSpread = 0.3;
         pose.leftArmSwing = pose.rightArmSwing = -0.35;
@@ -236,7 +238,7 @@ export class Cat {
 
   private apply() {
     const { joints, bones } = this;
-    bones.hips.position.y = JOINTS.hips[1] + joints.hop;
+    bones.hips.position.y = JOINTS.hips[1] + LINE_ROOM + joints.hop;
     bones.hips.rotation.set(joints.lean, joints.twist, joints.sway);
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
