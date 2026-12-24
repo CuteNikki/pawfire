@@ -46,7 +46,7 @@ export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Prop
         <button
           type='button'
           aria-label='Stop'
-          className='pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-card shadow-lg outline-none hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring'
+          className='pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-card shadow-lg outline-none group-data-aimed:bg-primary group-data-aimed:text-primary-foreground hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring'
           onClick={() => {
             onStop();
             onOpenChange(false);

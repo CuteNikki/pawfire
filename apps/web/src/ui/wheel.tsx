@@ -234,7 +234,13 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           );
         })}
         {children && (
-          <div className='pointer-events-none absolute inset-0 flex items-center justify-center'>{children}</div>
+          <div
+            // Without a cursor there's nothing to hover over it
+            data-aimed={(mouse.held && pointed === null) || undefined}
+            className='group pointer-events-none absolute inset-0 flex items-center justify-center'
+          >
+            {children}
+          </div>
         )}
       </fieldset>
     </div>
