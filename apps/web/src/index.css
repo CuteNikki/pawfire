@@ -2,7 +2,12 @@
 @import '@fontsource-variable/fredoka';
 @import '@fontsource-variable/nunito';
 
+/* The game has one look, whatever the system prefers. shadcn's dark styles wait for a .dark that never comes. */
+@custom-variant dark (&:is(.dark *));
+
 :root {
+  color-scheme: light;
+
   --background: oklch(0.98 0.016 82);
   --foreground: oklch(0.33 0.045 45);
   --card: oklch(0.98 0.016 82);
