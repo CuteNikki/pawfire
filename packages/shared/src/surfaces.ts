@@ -1,5 +1,5 @@
 import { rockHeight } from './rock';
-import { floorHeight, PROPS, type Prop, type PropKind } from './world';
+import { CAMPFIRE, floorHeight, PROPS, terrainHeight, type Prop, type PropKind } from './world';
 
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
@@ -95,6 +95,14 @@ export function topOf(prop: Prop, x: number, z: number) {
   const local = toLocal(prop, x, z);
   const top = shape.top(local.x, local.z);
   return top === null ? null : prop.y + top * prop.scale;
+}
+
+/** Whether someone is in the campfire, or so close above it that they feel it. */
+export function isInFire({ x, y, z }: { x: number; y: number; z: number }) {
+  return (
+    Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < FIRE.radius &&
+    y < terrainHeight(CAMPFIRE.x, CAMPFIRE.z) + FIRE.height + 0.2
+  );
 }
 
 /** What carries a player with their feet at `y`: the ground, or a prop that isn't more than `step` above them. */

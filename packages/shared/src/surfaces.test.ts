@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import { isReachable, step, type Body, type MoveInput } from './movement';
 import { createRandom } from './random';
-import { surfaceAt, topOf } from './surfaces';
+import { isInFire, surfaceAt, topOf } from './surfaces';
 import { floorHeight, PROPS, SPAWN, type Prop, type PropKind } from './world';
 
 const FRAME = 1 / 60;
@@ -73,7 +73,7 @@ describe('jumping on things', () => {
     for (let i = 0; i < 60; i++) {
       step(landing, { x: 0, z: 0, run: false, jump: false }, FRAME);
       expect(landing.grounded).toBe(false);
-      bounced ||= landing.rise > 3;
+      bounced ||= landing.rise > 3 && isInFire(landing);
     }
     expect(bounced).toBe(true);
   });

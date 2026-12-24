@@ -24,8 +24,9 @@ export type EyesShape =
   | 'wink'
   | 'winkLeft'
   | 'squeezed'
+  | 'teary'
   | 'stars';
-export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk';
+export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk' | 'ouch';
 
 /** The parts of the head the eyes and the mouth are drawn on, in degrees around their middle. */
 const EYES_AREA = { width: 104, height: 36, y: -8 };
@@ -177,6 +178,14 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
         case 'stars':
           openEye(x, 1.13, true);
           break;
+        case 'teary': {
+          openEye(x, 1.1);
+          // Wet all along the bottom, with a tear about to fall
+          oval(context, x, EYE.y - 8.6, 6.4, 2.6, '#d4f1ff');
+          oval(context, x + side * 6.2, EYE.y - 9.6, 2.5, 3.4, '#bfe8ff');
+          oval(context, x + side * 5.6, EYE.y - 8.8, 0.9, 1.1, WHITE);
+          break;
+        }
         case 'squeezed':
           context.beginPath();
           context.moveTo(x + side * 6, EYE.y + 6);
@@ -231,6 +240,16 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
     };
 
     switch (shape) {
+      case 'ouch':
+        // Lips pressed together, trembling
+        context.beginPath();
+        context.moveTo(-7.5, -22.4);
+        for (let i = 0; i < 5; i++) {
+          const x = -7.5 + i * 3;
+          context.quadraticCurveTo(x + 1.5, i % 2 ? -25.2 : -18.4, x + 3, i === 4 ? -22.4 : -21.8);
+        }
+        context.stroke();
+        break;
       case 'smile':
         lips();
         break;

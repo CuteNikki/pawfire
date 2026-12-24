@@ -1,6 +1,6 @@
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-import type { Emote, Look, Player, Pose } from '@campfire/shared';
+import { isInFire, type Emote, type Look, type Player, type Pose } from '@campfire/shared';
 
 import { Cat } from './cat';
 import { PLAYBACK_DELAY, RemoteMotion } from './remote-motion';
@@ -56,6 +56,7 @@ export class Avatar {
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
     this.place(pose);
+    if (isInFire(pose)) this.cat.burn();
     this.cat.update(pose, seconds);
   }
 

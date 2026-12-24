@@ -13,7 +13,7 @@ export interface Beat {
 }
 
 /** What a cat is up to, as far as its face goes. */
-export type Mood = Emote | 'idle' | 'walk';
+export type Mood = Emote | 'idle' | 'walk' | 'hurt';
 
 interface Faces {
   /** Seconds of just looking around calmly between two acts. Without it they follow each other. */
@@ -90,6 +90,14 @@ const FACES: Record<Mood, Faces> = {
       [beat('wink', 'grin', 0.7), beat('winkLeft', 'grin', 0.7)],
       [beat('left', 'smile', 0.6), beat('right', 'smile', 0.6), beat('happy', 'laugh', 1)],
       [beat('open', 'blep', 1.3)],
+    ],
+  },
+  // Out of the fire, tail first
+  hurt: {
+    acts: [
+      [beat('wide', 'oh', 0.25), beat('squeezed', 'ouch', 1.5), beat('teary', 'pout', 2, { nod: 0.08 })],
+      [beat('squeezed', 'yawn', 0.8, { nod: -0.15 }), beat('squeezed', 'ouch', 0.9), beat('teary', 'ouch', 2)],
+      [beat('wide', 'yawn', 0.6), beat('squeezed', 'ouch', 1.1), beat('teary', 'pout', 2, { tilt: 0.12 })],
     ],
   },
   wave: {

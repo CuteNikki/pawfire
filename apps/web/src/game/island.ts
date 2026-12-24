@@ -19,6 +19,7 @@ import {
 } from '@campfire/shared';
 
 import type { Visitor } from './creatures';
+import { Flames } from './fire';
 import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
@@ -46,7 +47,7 @@ export class Island {
   private rustle = new Rustle();
   private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: 5 } };
   readonly plants = new Plants(this.air);
-  private flames: THREE.Mesh[] = [];
+  private flames = new Flames();
   private embers: THREE.Points;
   private fireLight = new THREE.PointLight('#ff9a4a', 14, 12, 1.8);
 
@@ -64,7 +65,7 @@ export class Island {
     }
 
     this.embers = makeEmbers();
-    this.root.add(this.makeFlames(), this.embers);
+    this.root.add(this.makeFire(), this.embers);
   }
 
   update(seconds: number, visitors: readonly Visitor[], camera: THREE.Vector3, eyes: THREE.Vector3) {
@@ -72,11 +73,7 @@ export class Island {
     this.air.sight.value = camera.distanceTo(eyes);
     this.rustle.update(seconds, visitors, eyes);
     const time = this.air.time.value;
-    this.flames.forEach((flame, i) => {
-      const flicker = Math.sin(time * (9 + i * 2.3) + i * 2) * 0.12 + Math.sin(time * (5.3 + i)) * 0.08;
-      flame.scale.set(1 - flicker * 0.5, 1 + flicker, 1 - flicker * 0.5);
-      flame.rotation.y = time * (0.6 + i * 0.3);
-    });
+    this.flames.update(time);
     this.fireLight.intensity = 14 + Math.sin(time * 11) * 1.6 + Math.sin(time * 7.3) * 1.6;
 
     const embers = this.embers.geometry.getAttribute('position');
@@ -159,31 +156,12 @@ export class Island {
     );
   }
 
-  private makeFlames() {
+  private makeFire() {
     const group = new THREE.Group();
     group.position.set(CAMPFIRE.x, terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
-    const colors = ['#f2702e', '#ffa53b', '#ffe38a'];
-    colors.forEach((color, i) => {
-      const profile = [
-        [0, 0],
-        [0.3, 0.12],
-        [0.34, 0.3],
-        [0.2, 0.62],
-        [0.07, 0.9],
-        [0, 1.05],
-      ].map(([x = 0, y = 0]) => new THREE.Vector2(x, y));
-      const size = 1 - i * 0.27;
-      const geometry = new THREE.LatheGeometry(new THREE.SplineCurve(profile).getPoints(14), 9).scale(size, size, size);
-      const flame = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.82 }));
-      flame.position.y = 0.14;
-      // The smaller, brighter flames are inside, so they have to be drawn over the outer one
-      flame.renderOrder = i + 1;
-      flame.material.depthWrite = false;
-      this.flames.push(flame);
-      group.add(flame);
-    });
+    this.flames.root.position.y = 0.14;
     this.fireLight.position.y = 1;
-    group.add(this.fireLight);
+    group.add(this.flames.root, this.fireLight);
     return group;
   }
 

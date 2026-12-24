@@ -2,34 +2,12 @@ import * as THREE from 'three';
 
 import { EMOTE_SECONDS, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
-import { CatPaint } from './cat-paint';
+import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
+import { flail, mirrored, POSES, REST, Takes, type Joints } from './cat-poses';
 import { BELL, catShapes, JOINTS, SOLES, TAIL } from './cat-shapes';
 import { Expressions, type Beat } from './expressions';
+import { BURN_SECONDS, TailFire } from './fire';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
-
-/** Everything that moves, as one set of numbers, so any pose can blend into any other. */
-const REST = {
-  hop: 0,
-  lean: 0,
-  sway: 0,
-  twist: 0,
-  squash: 0,
-  nod: 0,
-  tilt: 0,
-  leftArm: 0.45,
-  rightArm: 0.45,
-  leftArmSwing: 0,
-  rightArmSwing: 0,
-  leftLeg: 0,
-  rightLeg: 0,
-  legSpread: 0,
-  tailLift: 0,
-  tailWag: 0,
-  lookTurn: 0,
-  lookTilt: 0,
-  lookNod: 0,
-};
-type Joints = typeof REST;
 
 export interface CatState {
   speed: number;
@@ -41,6 +19,16 @@ const STAND = OUTLINE_WIDTH + 0.001 - SOLES;
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
 const BLINKING = new Set(['open', 'wide', 'left', 'right']);
+/** How long a burned tail shows on a face. */
+const HURT_SECONDS = 3;
+/** One for every way to jump. */
+const JUMP_FACES: [EyesShape, MouthShape][] = [
+  ['wide', 'oh'],
+  ['happy', 'grin'],
+  ['open', 'grin'],
+  ['stars', 'laugh'],
+  ['wide', 'grin'],
+];
 /** How far the top of the head is above the neck. */
 const HEAD_TOP = 0.29;
 
@@ -67,6 +55,10 @@ export class Cat {
   private nextBlink = 2;
   private expressions = new Expressions();
   private beat: Beat = this.expressions.update('idle', 0);
+  private takes = new Takes();
+  private tailFire = new TailFire();
+  /** Seconds since it last burned itself. */
+  private hurt = Infinity;
   private talking = 0;
   private emote: Emote | null = null;
   private emoteTime = 0;
@@ -88,6 +80,7 @@ export class Cat {
       (tail[i - 1] ?? bones.hips).add(bone);
     });
     this.root.add(bones.hips);
+    tail.at(-1)?.add(this.tailFire.root);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail]);
 
@@ -136,8 +129,17 @@ export class Cat {
 
   play(emote: Emote) {
     this.emote = emote;
+    this.takes.next();
+    this.hurt = Infinity;
     this.emoteTime = 0;
     this.expressions.start(emote);
+  }
+
+  /** Someone sat down in the campfire. */
+  burn() {
+    if (this.hurt > 0.3) this.expressions.start('hurt');
+    this.hurt = 0;
+    this.tailFire.light();
   }
 
   /** Ends an emote that would otherwise go on, as sitting does. */
@@ -149,10 +151,13 @@ export class Cat {
     this.time += seconds;
     this.emoteTime += seconds;
     this.bounce += seconds;
+    this.hurt += seconds;
+    this.tailFire.update(this.time, seconds);
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
 
-    this.beat = this.expressions.update(this.emote ?? (state.speed > 0.1 ? 'walk' : 'idle'), seconds);
+    const mood = this.hurt < HURT_SECONDS ? 'hurt' : (this.emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
+    this.beat = this.expressions.update(mood, seconds);
     const target = this.pose(state, seconds);
     const blend = 1 - Math.exp(-14 * seconds);
     // Looking around is calmer than everything else
@@ -166,75 +171,26 @@ export class Cat {
   }
 
   private pose({ speed, grounded }: CatState, seconds: number): Joints {
-    const { sin, abs, PI } = Math;
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
-    pose.squash = sin(this.time * 2.2) * 0.012;
-    pose.tailWag = sin(this.time * 1.7) * 0.16;
+    pose.squash = Math.sin(this.time * 2.2) * 0.012;
+    pose.tailWag = Math.sin(this.time * 1.7) * 0.16;
 
-    if (!grounded) {
-      Object.assign(pose, { leftArm: 1.7, rightArm: 1.7, leftLeg: -0.5, rightLeg: 0.5, squash: 0.06, tailLift: 0.18 });
-    } else if (speed > 0.1) {
-      const effort = Math.min(1, speed / RUN_SPEED);
+    const walking = grounded && speed > 0.1;
+    const { style, side } = this.takes.update(this.emote ?? (walking ? 'walk' : grounded ? 'idle' : 'jump'), seconds);
+    const { time } = this;
+    if (walking) {
       this.stride += seconds * (5 + speed * 1.7);
-      const swing = sin(this.stride) * (0.45 + effort * 0.55);
-      pose.leftLeg = swing;
-      pose.rightLeg = -swing;
-      pose.leftArmSwing = -swing * 0.9;
-      pose.rightArmSwing = swing * 0.9;
-      pose.leftArm = pose.rightArm = 0.45 + effort * 0.25;
-      pose.hop = abs(sin(this.stride)) * (0.025 + effort * 0.04);
-      pose.lean = effort * 0.2;
-      pose.nod = effort * -0.12;
-      pose.sway = sin(this.stride) * 0.05;
-      pose.tailWag = sin(this.stride) * 0.25;
-      pose.tailLift = effort * 0.14;
+      POSES.walk[style]?.(pose, this.stride, Math.min(1, speed / RUN_SPEED));
+    } else {
+      // Every stop makes the next walk start with either foot
+      this.stride = side > 0 ? 0 : Math.PI;
+      if (!grounded) POSES.jump[style]?.(pose, time, 0);
+      else if (!this.emote) POSES.idle[style]?.(pose, time, 0);
     }
-
-    const beat = this.emoteTime * PI * 2;
-    switch (this.emote) {
-      case 'wave':
-        // Out to the side and forward, as straight up the head would hide it
-        pose.rightArm = 2.05 + sin(beat * 2.2) * 0.32;
-        pose.rightArmSwing = 0.6;
-        pose.tilt = 0.14;
-        break;
-      case 'cheer':
-        pose.leftArm = pose.rightArm = 2.1 + sin(beat * 2) * 0.2;
-        pose.leftArmSwing = pose.rightArmSwing = 0.5;
-        pose.hop = abs(sin(beat * 1.1)) * 0.22;
-        pose.nod = -0.12;
-        break;
-      case 'laugh':
-        pose.nod = -0.32 + sin(beat * 4) * 0.05;
-        pose.hop = abs(sin(beat * 2)) * 0.025;
-        pose.leftArm = pose.rightArm = 0.2;
-        pose.leftArmSwing = pose.rightArmSwing = -0.9;
-        pose.lean = -0.1;
-        break;
-      case 'dance': {
-        const side = sin(beat * 1.05);
-        pose.sway = side * 0.16;
-        pose.twist = side * 0.35;
-        pose.tilt = side * -0.2;
-        pose.hop = abs(sin(beat * 1.05)) * 0.07;
-        pose.leftArm = 1.35 + side * 0.7;
-        pose.rightArm = 1.35 - side * 0.7;
-        pose.leftLeg = side * 0.35;
-        pose.rightLeg = side * -0.35;
-        pose.tailWag = side * 0.45;
-        break;
-      }
-      case 'sit':
-        pose.hop = -0.06;
-        pose.leftLeg = pose.rightLeg = -1.45;
-        pose.legSpread = 0.3;
-        pose.leftArmSwing = pose.rightArmSwing = -0.35;
-        pose.lean = -0.06;
-        pose.tailLift = 0;
-        break;
-    }
-    return pose;
+    if (this.emote) POSES[this.emote][style]?.(pose, this.emoteTime, 0);
+    if (this.hurt < BURN_SECONDS) flail(pose, time, grounded && !walking);
+    return side > 0 || walking ? pose : mirrored(pose);
   }
 
   private apply() {
@@ -280,7 +236,8 @@ export class Cat {
     if (this.nextBlink < -BLINK) this.nextBlink = 1.5 + Math.random() * 4;
 
     let { eyes, mouth } = this.beat;
-    if (!this.emote && !grounded) [eyes, mouth] = ['wide', 'oh'];
+    if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
+      [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
     // Mouths open and close about four times a second
     if (this.talking > 0) mouth = Math.sin(this.time * 26) > 0 ? 'talk' : 'smile';
@@ -289,6 +246,7 @@ export class Cat {
 
   dispose() {
     this.root.removeFromParent();
+    this.tailFire.dispose();
     this.skeleton.dispose();
     this.paint.dispose();
   }
