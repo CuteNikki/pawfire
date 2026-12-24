@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom } from '@campfire/shared';
 import type { Settings } from '@/settings';
 
 import { Aurora } from './aurora';
-import { Daylight, tinted } from './daylight';
+import { Clouds } from './clouds';
+import { Daylight } from './daylight';
 import { LayeredShadow } from './layered-shadow';
 import { disposeTree } from './toon';
 
@@ -31,7 +31,7 @@ export class Sky {
   private dome = makeDome(this.daylight);
   private islands = makeFarIslands();
   private lights = new Aurora();
-  private clouds: THREE.Group;
+  private clouds = new Clouds(this.daylight);
   private detail = 1;
 
   constructor() {
@@ -40,8 +40,7 @@ export class Sky {
     this.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
     this.shadow.bias = -0.00008;
 
-    this.clouds = makeClouds();
-    this.root.add(this.sun, this.sun.target, this.air, this.dome, this.lights.root, this.clouds, this.islands);
+    this.root.add(this.sun, this.sun.target, this.air, this.dome, this.lights.root, this.clouds.root, this.islands);
   }
 
   setShadows(shadows: Settings['shadows']) {
@@ -78,7 +77,7 @@ export class Sky {
     this.shadow.center.copy(player);
     this.dome.position.copy(camera);
     this.lights.root.position.copy(camera);
-    this.clouds.rotation.y += seconds * 0.004;
+    this.clouds.update(seconds);
 
     const { daylight, sun, air } = this;
     const { light } = daylight;
@@ -181,31 +180,6 @@ function makeDome({ light, sun, moon }: Daylight) {
   dome.frustumCulled = false;
   dome.renderOrder = -1;
   return dome;
-}
-
-function makeClouds() {
-  const random = createRandom(12);
-  const group = new THREE.Group();
-  const material = tinted(new THREE.MeshBasicMaterial({ color: '#fffaf0', fog: false, side: THREE.DoubleSide }));
-  for (let i = 0; i < 11; i++) {
-    const length = 5 + Math.floor(random() * 3);
-    const puffs = Array.from({ length }, (_, puff) => {
-      // Biggest in the middle, and all resting on the same flat bottom
-      const middle = 1 - Math.abs((puff + 0.5) / length - 0.5) * 1.5;
-      const size = between(random, 8, 13) * middle + 2;
-      const x = (puff - (length - 1) / 2) * 8 + between(random, -2, 2);
-      return new THREE.SphereGeometry(size, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2)
-        .scale(1.15, 0.95, 0.8)
-        .translate(x, 0, 0);
-    });
-    const cloud = new THREE.Mesh(mergeGeometries(puffs), material);
-    const angle = (i / 11) * Math.PI * 2 + random() * 0.4;
-    cloud.position.set(Math.cos(angle) * 250, between(random, 48, 110), Math.sin(angle) * 250);
-    cloud.rotation.y = -angle + Math.PI / 2;
-    cloud.scale.setScalar(between(random, 0.6, 1.25));
-    group.add(cloud);
-  }
-  return group;
 }
 
 const HAZE = new THREE.Color(HORIZON);
