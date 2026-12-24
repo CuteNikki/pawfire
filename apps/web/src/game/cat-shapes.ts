@@ -4,6 +4,7 @@ import type { Neckwear } from '@campfire/shared';
 
 import {
   ball,
+  cut,
   join,
   markFolds,
   measure,
@@ -51,6 +52,9 @@ const tail = TAIL.slice(1).map((joint, i) =>
   stick(TAIL[i] ?? joint, joint, TAIL_WIDTHS[i] ?? 0, TAIL_WIDTHS[i + 1] ?? 0),
 );
 
+/** How high up the round paws are cut off, for flat soles to stand on. */
+export const SOLES = 0.022;
+
 /** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
   [0, torso],
@@ -60,7 +64,8 @@ const SKIN: [joint: number, field: Field][] = [
 ];
 
 function makeBody() {
-  const field = join(0.05, torso, mirrored(leg), join(0.05, ...tail));
+  const whole = join(0.05, torso, mirrored(leg), join(0.05, ...tail));
+  const field = cut(0.012, whole, (_x, y) => y - SOLES);
   const geometry = sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.62, 0.22], 0.0165);
 
   // Every spot follows the joints it's closest to, so the skin bends softly between them

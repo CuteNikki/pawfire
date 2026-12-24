@@ -42,7 +42,7 @@ function shareShadowTone() {
 shareShadowTone();
 
 const INK = '#2b2030';
-const OUTLINE_WIDTH = 0.011;
+export const OUTLINE_WIDTH = 0.011;
 
 function makeOutline() {
   const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });

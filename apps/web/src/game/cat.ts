@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { EMOTE_SECONDS, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
-import { BELL, catShapes, JOINTS, TAIL } from './cat-shapes';
-import { outline, outlined } from './toon';
+import { BELL, catShapes, JOINTS, SOLES, TAIL } from './cat-shapes';
+import { outline, OUTLINE_WIDTH, outlined } from './toon';
 
 /** Everything that moves, as one set of numbers, so any pose can blend into any other. */
 const REST = {
@@ -47,8 +47,8 @@ const MOODS: Expression[] = [
   ['open', 'blep'],
   ['cozy', 'smile'],
 ];
-/** Room for the drawn line between the paws and the ground, in metres. */
-const LINE_ROOM = 0.01;
+/** Puts the soles just off the ground, with room for the drawn line under them. */
+const STAND = OUTLINE_WIDTH + 0.001 - SOLES;
 /** How long a blink and a mood last, in seconds. */
 const BLINK = 0.12;
 const MOOD = 1.6;
@@ -225,7 +225,7 @@ export class Cat {
         break;
       }
       case 'sit':
-        pose.hop = -0.078;
+        pose.hop = -0.06;
         pose.leftLeg = pose.rightLeg = -1.45;
         pose.legSpread = 0.3;
         pose.leftArmSwing = pose.rightArmSwing = -0.35;
@@ -238,7 +238,7 @@ export class Cat {
 
   private apply() {
     const { joints, bones } = this;
-    bones.hips.position.y = JOINTS.hips[1] + LINE_ROOM + joints.hop;
+    bones.hips.position.y = JOINTS.hips[1] + STAND + joints.hop;
     bones.hips.rotation.set(joints.lean, joints.twist, joints.sway);
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);

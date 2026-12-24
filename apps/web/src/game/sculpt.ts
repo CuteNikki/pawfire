@@ -73,6 +73,12 @@ export function join(melt: number, ...fields: Field[]): Field {
   };
 }
 
+/** Takes `away` out of a shape, with a soft edge. */
+export function cut(melt: number, field: Field, away: Field): Field {
+  const outside = join(melt, (x, y, z) => -field(x, y, z), away);
+  return (x, y, z) => -outside(x, y, z);
+}
+
 /** The same shape on both sides. */
 export const mirrored =
   (field: Field): Field =>
