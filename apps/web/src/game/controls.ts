@@ -213,7 +213,8 @@ export class Controls {
   }
 }
 
-const PITCH = { min: -0.1, max: 1.25 };
+/** How far up and down the camera looks, in radians. Below `low` it stays where it is and only looks up. */
+const PITCH = { min: -1.2, low: -0.1, max: 1.25 };
 /** How close the camera gets to the player's cat, and how far away, in metres. */
 export const DISTANCE = { min: 2, max: 12 };
 
@@ -232,6 +233,8 @@ export class OrbitCamera {
   distance = 5.2;
   /** How close and how far away scrolling takes it. */
   range = DISTANCE;
+  /** Whether it can turn away from the player, up to the sky. */
+  looksUp = true;
   /** Gets the sideways part of a drag instead, in radians, to turn something else than the camera. */
   spin: ((angle: number) => void) | null = null;
   /** Where the mouse, or every finger, was last. */
@@ -295,7 +298,7 @@ export class OrbitCamera {
 
   /** Up and down, in radians. */
   tilt(angle: number) {
-    this.pitch = THREE.MathUtils.clamp(this.pitch + angle, PITCH.min, PITCH.max);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + angle, this.looksUp ? PITCH.min : PITCH.low, PITCH.max);
   }
 
   /** Closer below 1, further away above it. */
@@ -327,11 +330,13 @@ export class OrbitCamera {
     this.shown.pitch += (this.pitch - this.shown.pitch) * glide;
     this.shown.distance += (this.distance - this.shown.distance) * (1 - Math.exp(-6 * seconds));
 
-    const { yaw, pitch, distance } = this.shown;
+    const { yaw, distance } = this.shown;
+    const pitch = Math.max(this.shown.pitch, PITCH.low);
     const { position } = this.camera;
     position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     position.multiplyScalar(distance).add(this.focus);
     position.y = Math.max(position.y, cameraFloor(position.x, position.z));
     this.camera.lookAt(this.focus);
+    this.camera.rotateX(pitch - this.shown.pitch);
   }
 }

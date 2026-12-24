@@ -16,8 +16,8 @@ export interface Air {
   time: { value: number };
   /** Spots that push plants aside, and how far. */
   pushes: { value: THREE.Vector4[] };
-  /** Metres from the camera to the player it looks at. */
-  sight: { value: number };
+  /** Where the player is, seen from the camera, in metres: to the left, down and ahead. */
+  sight: { value: THREE.Vector3 };
 }
 
 const helper = new THREE.Object3D();
@@ -238,14 +238,14 @@ export const seeThrough = <Material extends THREE.Material>(material: Material, 
       .replace('#include <common>', '#include <common>\nvarying vec3 seen;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nseen = -mvPosition.xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float sight;\nvarying vec3 seen;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 sight;\nvarying vec3 seen;')
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         float ahead = seen.z;
         // Wide enough for the player and what's around them, with a soft edge of ever fewer dots
-        float aside = length(seen.xy) / max(ahead, 0.01);
-        float hidden = (1.0 - smoothstep(${(0.2 + wider).toFixed(2)}, ${(0.26 + wider).toFixed(2)}, aside)) * smoothstep(${closest.toFixed(2)}, ${(closest * 2.2).toFixed(2)}, sight - ahead);
+        float aside = length(seen.xy / max(ahead, 0.01) - sight.xy / max(sight.z, 0.01));
+        float hidden = (1.0 - smoothstep(${(0.2 + wider).toFixed(2)}, ${(0.26 + wider).toFixed(2)}, aside)) * smoothstep(${closest.toFixed(2)}, ${(closest * 2.2).toFixed(2)}, sight.z - ahead);
         hidden = max(hidden, 1.0 - smoothstep(${(1 + wider * 5).toFixed(2)}, ${(1.2 + wider * 5).toFixed(2)}, length(seen)));
         float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (hidden > dots) discard;`,

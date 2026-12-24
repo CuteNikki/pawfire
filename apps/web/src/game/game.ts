@@ -726,7 +726,7 @@ export class Game {
     for (const lamp of lamps) lamp.update(seconds);
     this.lampLights.update(lamps, eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
-    this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
+    this.island.update(seconds, visitors, this.orbit.camera, eyes);
     this.creatures.update(seconds, visitors, this.sky.dark, this.renderer.domElement.height);
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
     for (const { cat } of this.everyone().values()) {
@@ -1166,6 +1166,7 @@ export class Game {
     this.renderer.setSize(width, height);
     this.labels.setSize(width, height);
     camera.aspect = width / height;
+    this.orbit.looksUp = !this.isPosing;
     if (this.isPosing) {
       // The cat stands in the middle of what the menu leaves free, as big as fits
       const { left, bottom } = this.menu;

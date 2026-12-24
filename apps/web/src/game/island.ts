@@ -41,7 +41,7 @@ const WORLD_SIZE = WORLD_HALF_SIZE * 2;
 export class Island {
   readonly root = new THREE.Group();
   private rustle = new Rustle();
-  private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: 5 } };
+  private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: new THREE.Vector3() } };
   readonly plants = new Plants(this.air);
   private buoys = new Buoys();
   private flames = new Flames();
@@ -69,9 +69,10 @@ export class Island {
     this.root.add(this.makeFire(), this.embers);
   }
 
-  update(seconds: number, visitors: readonly Visitor[], camera: THREE.Vector3, eyes: THREE.Vector3) {
+  update(seconds: number, visitors: readonly Visitor[], camera: THREE.Camera, eyes: THREE.Vector3) {
     this.air.time.value += seconds;
-    this.air.sight.value = camera.distanceTo(eyes);
+    camera.updateMatrixWorld();
+    this.air.sight.value.copy(eyes).applyMatrix4(camera.matrixWorldInverse).negate();
     this.rustle.update(seconds, visitors, eyes);
     const time = this.air.time.value;
     this.flames.update(time);
