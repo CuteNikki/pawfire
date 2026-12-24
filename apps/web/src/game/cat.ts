@@ -2,8 +2,9 @@ import * as THREE from 'three';
 
 import { EMOTE_SECONDS, RUN_SPEED, type Emote, type Look } from '@campfire/shared';
 
-import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
+import { CatPaint } from './cat-paint';
 import { BELL, catShapes, JOINTS, SOLES, TAIL } from './cat-shapes';
+import { Expressions, type Beat } from './expressions';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
 
 /** Everything that moves, as one set of numbers, so any pose can blend into any other. */
@@ -24,6 +25,9 @@ const REST = {
   legSpread: 0,
   tailLift: 0,
   tailWag: 0,
+  lookTurn: 0,
+  lookTilt: 0,
+  lookNod: 0,
 };
 type Joints = typeof REST;
 
@@ -32,26 +36,11 @@ export interface CatState {
   grounded: boolean;
 }
 
-type Expression = [EyesShape, MouthShape];
-
-const EMOTE_FACES: Record<Emote, Expression> = {
-  wave: ['wink', 'grin'],
-  cheer: ['stars', 'laugh'],
-  laugh: ['squeezed', 'laugh'],
-  dance: ['happy', 'grin'],
-  sit: ['cozy', 'smile'],
-};
-/** What crosses a cat's face now and then while nothing happens. */
-const MOODS: Expression[] = [
-  ['happy', 'smile'],
-  ['open', 'blep'],
-  ['cozy', 'smile'],
-];
 /** Puts the soles just off the ground, with room for the drawn line under them. */
 const STAND = OUTLINE_WIDTH + 0.001 - SOLES;
-/** How long a blink and a mood last, in seconds. */
+/** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
-const MOOD = 1.6;
+const BLINKING = new Set(['open', 'wide', 'left', 'right']);
 
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] as const;
@@ -74,8 +63,8 @@ export class Cat {
   private time = Math.random() * 10;
   private stride = 0;
   private nextBlink = 2;
-  private nextMood = 5;
-  private mood: Expression = ['happy', 'smile'];
+  private expressions = new Expressions();
+  private beat: Beat = this.expressions.update('idle', 0);
   private talking = 0;
   private emote: Emote | null = null;
   private emoteTime = 0;
@@ -141,6 +130,7 @@ export class Cat {
   play(emote: Emote) {
     this.emote = emote;
     this.emoteTime = 0;
+    this.expressions.start(emote);
   }
 
   /** Ends an emote that would otherwise go on, as sitting does. */
@@ -155,10 +145,13 @@ export class Cat {
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
 
+    this.beat = this.expressions.update(this.emote ?? (state.speed > 0.1 ? 'walk' : 'idle'), seconds);
     const target = this.pose(state, seconds);
     const blend = 1 - Math.exp(-14 * seconds);
+    // Looking around is calmer than everything else
+    const slowBlend = 1 - Math.exp(-6 * seconds);
     for (const key of Object.keys(target) as (keyof Joints)[]) {
-      this.joints[key] += (target[key] - this.joints[key]) * blend;
+      this.joints[key] += (target[key] - this.joints[key]) * (key.startsWith('look') ? slowBlend : blend);
     }
     this.apply();
     this.swingBell(state, seconds);
@@ -167,7 +160,8 @@ export class Cat {
 
   private pose({ speed, grounded }: CatState, seconds: number): Joints {
     const { sin, abs, PI } = Math;
-    const pose = { ...REST };
+    const { turn = 0, tilt = 0, nod = 0 } = this.beat;
+    const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = sin(this.time * 2.2) * 0.012;
     pose.tailWag = sin(this.time * 1.7) * 0.16;
 
@@ -242,7 +236,7 @@ export class Cat {
     bones.hips.rotation.set(joints.lean, joints.twist, joints.sway);
     const squash = joints.squash + Math.sin(this.bounce * 22) * 0.09 * Math.exp(-this.bounce * 7);
     bones.hips.scale.set(1 - squash / 2, 1 + squash, 1 - squash / 2);
-    bones.head.rotation.set(joints.nod, 0, joints.tilt);
+    bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);
     bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm);
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
     bones.leftLeg.rotation.set(joints.leftLeg, joints.legSpread, 0, 'YXZ');
@@ -277,16 +271,10 @@ export class Cat {
     this.talking -= seconds;
     this.nextBlink -= seconds;
     if (this.nextBlink < -BLINK) this.nextBlink = 1.5 + Math.random() * 4;
-    this.nextMood -= seconds;
-    if (this.nextMood < -MOOD) {
-      this.nextMood = 7 + Math.random() * 10;
-      this.mood = MOODS[Math.floor(Math.random() * MOODS.length)] ?? this.mood;
-    }
 
-    let [eyes, mouth] = this.nextMood < 0 ? this.mood : (['open', 'smile'] as Expression);
-    if (this.emote) [eyes, mouth] = EMOTE_FACES[this.emote];
-    else if (!grounded) [eyes, mouth] = ['wide', 'oh'];
-    if (this.nextBlink < 0 && (eyes === 'open' || eyes === 'wide')) eyes = 'closed';
+    let { eyes, mouth } = this.beat;
+    if (!this.emote && !grounded) [eyes, mouth] = ['wide', 'oh'];
+    if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
     // Mouths open and close about four times a second
     if (this.talking > 0) mouth = Math.sin(this.time * 26) > 0 ? 'talk' : 'smile';
     this.paint.setFace(eyes, mouth);

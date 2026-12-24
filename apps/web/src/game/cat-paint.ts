@@ -9,8 +9,21 @@ import { drawn, toon } from './toon';
 const INK = '#33242e';
 const WHITE = '#fffaf2';
 
-export type EyesShape = 'open' | 'closed' | 'happy' | 'wink' | 'squeezed' | 'stars' | 'cozy' | 'wide';
-export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'oh' | 'talk';
+/** `left` and `right` look that way, and `winkLeft` winks with that eye, all from the cat's side. */
+export type EyesShape =
+  | 'open'
+  | 'wide'
+  | 'left'
+  | 'right'
+  | 'sleepy'
+  | 'closed'
+  | 'cozy'
+  | 'happy'
+  | 'wink'
+  | 'winkLeft'
+  | 'squeezed'
+  | 'stars';
+export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk';
 
 /** The parts of the head the eyes and the mouth are drawn on, in degrees around their middle. */
 const EYES_AREA = { width: 104, height: 36, y: -8 };
@@ -59,6 +72,8 @@ function drawOn(area: typeof EYES_AREA, draw: (context: CanvasRenderingContext2D
 }
 
 const EYE = { x: 30, y: -8, width: 8.2, height: 10.4 };
+/** How far the eyes move to look aside. */
+const GLANCE = 3.4;
 
 function drawEyes(shape: EyesShape, color: string, line: string) {
   return drawOn(EYES_AREA, (context) => {
@@ -78,6 +93,26 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
       oval(context, x - width * 0.28, EYE.y + height * 0.42, width * 0.42, height * 0.36, WHITE, 0.3);
       oval(context, x + width * 0.38, EYE.y - height * 0.42, width * 0.2, height * 0.17, WHITE);
       oval(context, x + width * 0.42, EYE.y + height * 0.2, width * 0.1, height * 0.08, WHITE);
+    };
+    /** Half open, under a heavy lid. */
+    const sleepyEye = (x: number, side: number) => {
+      // It hangs down on the outside, as the other way around looks angry
+      const [inner, outer] = [x - side * (EYE.width + 0.4), x + side * (EYE.width + 0.8)];
+      const lid = () => {
+        context.moveTo(inner, EYE.y + 1);
+        context.quadraticCurveTo(x, EYE.y + 7.5, outer, EYE.y - 3);
+      };
+      context.save();
+      context.beginPath();
+      lid();
+      context.lineTo(outer, EYE.y - 14);
+      context.lineTo(inner, EYE.y - 14);
+      context.clip();
+      openEye(x, 1);
+      context.restore();
+      context.beginPath();
+      lid();
+      context.stroke();
     };
     const arc = (x: number, y: number, height: number, up: boolean) => {
       context.beginPath();
@@ -108,6 +143,15 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
         case 'wide':
           openEye(x, 1.13);
           break;
+        case 'left':
+          openEye(x + GLANCE, 1);
+          break;
+        case 'right':
+          openEye(x - GLANCE, 1);
+          break;
+        case 'sleepy':
+          sleepyEye(x, side);
+          break;
         case 'closed':
           arc(x, EYE.y, 3.2, false);
           break;
@@ -118,7 +162,8 @@ function drawEyes(shape: EyesShape, color: string, line: string) {
           arc(x, EYE.y - 3.5, 8, true);
           break;
         case 'wink':
-          if (side === 1) openEye(x, 1);
+        case 'winkLeft':
+          if (side === (shape === 'wink' ? 1 : -1)) openEye(x, 1);
           else arc(x, EYE.y - 3.5, 7.5, true);
           break;
         case 'stars':
@@ -179,6 +224,22 @@ function drawMouth(shape: MouthShape, nose: string, line: string) {
         break;
       case 'oh':
         oval(context, 0, -22.6, 3, 3.6, '#6b2a38');
+        context.stroke();
+        break;
+      case 'yawn':
+        oval(context, 0, -25.4, 5.2, 6.8, '#6b2a38');
+        context.save();
+        context.clip();
+        oval(context, 0, -31, 4.4, 3.8, '#f2858f');
+        context.restore();
+        context.beginPath();
+        context.ellipse(0, -25.4, 5.2, 6.8, 0, 0, Math.PI * 2);
+        context.stroke();
+        break;
+      case 'pout':
+        context.beginPath();
+        context.moveTo(-4.2, -22);
+        context.quadraticCurveTo(0, -17.6, 4.2, -22);
         context.stroke();
         break;
       case 'blep': {

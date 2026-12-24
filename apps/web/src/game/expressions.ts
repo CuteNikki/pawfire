@@ -1,0 +1,163 @@
+import type { Emote } from '@campfire/shared';
+
+import type { EyesShape, MouthShape } from './cat-paint';
+
+/** One face, for a while, and how the head moves along with it, in radians: left, to its side and down. */
+export interface Beat {
+  eyes: EyesShape;
+  mouth: MouthShape;
+  seconds: number;
+  turn?: number;
+  tilt?: number;
+  nod?: number;
+}
+
+/** What a cat is up to, as far as its face goes. */
+export type Mood = Emote | 'idle' | 'walk';
+
+interface Faces {
+  /** Seconds of just looking around calmly between two acts. Without it they follow each other. */
+  pause?: readonly [min: number, max: number];
+  /** Little scenes, picked at random. */
+  acts: readonly (readonly Beat[])[];
+}
+
+const beat = (eyes: EyesShape, mouth: MouthShape, seconds: number, head: Pick<Beat, 'turn' | 'tilt' | 'nod'> = {}) => ({
+  eyes,
+  mouth,
+  seconds,
+  ...head,
+});
+
+const CALM = beat('open', 'smile', 0);
+
+const LOOK_AROUND = [beat('left', 'smile', 1.3, { turn: 0.32 }), beat('right', 'smile', 1.3, { turn: -0.32 })];
+const LOOK_BACK = [beat('right', 'smile', 1.1, { turn: -0.32 }), beat('left', 'blep', 1.5, { turn: 0.28 })];
+const YAWN = [
+  beat('sleepy', 'smile', 1.1, { nod: 0.06 }),
+  beat('closed', 'yawn', 1.3, { nod: -0.16 }),
+  beat('sleepy', 'smile', 0.9),
+];
+const BLEP = [beat('open', 'blep', 1.9, { tilt: 0.12 })];
+const GLAD = [beat('happy', 'smile', 1.6, { tilt: -0.1 })];
+
+const FACES: Record<Mood, Faces> = {
+  idle: {
+    pause: [3, 7],
+    acts: [
+      LOOK_AROUND,
+      LOOK_BACK,
+      YAWN,
+      BLEP,
+      GLAD,
+      [beat('cozy', 'smile', 1.5)],
+      [beat('open', 'grin', 1.4, { tilt: 0.1 })],
+      [beat('winkLeft', 'smile', 0.8, { tilt: 0.1 })],
+      [beat('open', 'pout', 1.5, { tilt: -0.12 })],
+    ],
+  },
+  walk: {
+    pause: [3, 6],
+    acts: [[beat('happy', 'smile', 1.4)], [beat('open', 'grin', 1.8)], [beat('open', 'blep', 1.8)]],
+  },
+  sit: {
+    pause: [1, 2.8],
+    acts: [
+      LOOK_AROUND,
+      LOOK_BACK,
+      YAWN,
+      BLEP,
+      GLAD,
+      [beat('cozy', 'smile', 2.2, { nod: 0.05 })],
+      // Something up in the sky
+      [beat('wide', 'oh', 1.4, { nod: -0.2, turn: 0.15 }), beat('stars', 'grin', 1.3, { nod: -0.2, turn: 0.15 })],
+      // Nods off, and wakes up with a start
+      [
+        beat('sleepy', 'smile', 1.2, { nod: 0.05 }),
+        beat('closed', 'smile', 1.7, { nod: 0.16, tilt: 0.08 }),
+        beat('wide', 'oh', 0.7, { nod: -0.05 }),
+      ],
+      [beat('wink', 'smile', 0.8, { tilt: -0.1 })],
+      [beat('open', 'pout', 1.6, { tilt: 0.12 }), beat('happy', 'grin', 1.2)],
+    ],
+  },
+  dance: {
+    acts: [
+      [beat('happy', 'grin', 1.6)],
+      [beat('open', 'laugh', 1.4)],
+      [beat('stars', 'grin', 1.6)],
+      [beat('squeezed', 'laugh', 1.2)],
+      [beat('wink', 'grin', 0.7), beat('winkLeft', 'grin', 0.7)],
+      [beat('left', 'smile', 0.6), beat('right', 'smile', 0.6), beat('happy', 'laugh', 1)],
+      [beat('open', 'blep', 1.3)],
+    ],
+  },
+  wave: {
+    acts: [
+      [beat('open', 'grin', 0.8), beat('wink', 'grin', 1.6)],
+      [beat('happy', 'grin', 2.4)],
+      [beat('wide', 'oh', 0.4), beat('happy', 'laugh', 2)],
+      [beat('winkLeft', 'smile', 0.9), beat('open', 'grin', 1.5)],
+    ],
+  },
+  cheer: {
+    acts: [
+      [beat('stars', 'laugh', 2.4)],
+      [beat('squeezed', 'laugh', 1.1), beat('stars', 'grin', 1.3)],
+      [beat('wide', 'oh', 0.4), beat('stars', 'laugh', 2)],
+      [beat('happy', 'laugh', 1.2), beat('open', 'laugh', 1.2)],
+    ],
+  },
+  laugh: {
+    acts: [
+      [beat('squeezed', 'laugh', 2.6)],
+      [beat('happy', 'laugh', 1.2), beat('squeezed', 'laugh', 1.4)],
+      [beat('squeezed', 'laugh', 1.5), beat('open', 'grin', 0.4), beat('squeezed', 'laugh', 0.7)],
+    ],
+  },
+};
+
+/** Decides which face a cat makes, one little scene after another. */
+export class Expressions {
+  private mood: Mood = 'idle';
+  private queue: Beat[] = [CALM];
+  private left = 2;
+  private last: readonly Beat[] | null = null;
+
+  constructor(private random: () => number = Math.random) {}
+
+  /** Starts on a mood, also when it's the one the cat is already in. */
+  start(mood: Mood) {
+    this.mood = mood;
+    this.queue = [];
+    // Emotes show at once, everything else comes along by itself
+    if (mood === 'idle' || mood === 'walk') this.rest();
+    else this.act();
+  }
+
+  update(mood: Mood, seconds: number): Beat {
+    if (mood !== this.mood) this.start(mood);
+    this.left -= seconds;
+    if (this.left <= 0) {
+      const done = this.queue.shift();
+      if (this.queue[0]) this.left = this.queue[0].seconds;
+      else if (done !== CALM && FACES[this.mood].pause) this.rest();
+      else this.act();
+    }
+    return this.queue[0] ?? CALM;
+  }
+
+  private rest() {
+    const [min, max] = FACES[this.mood].pause ?? [0, 0];
+    this.queue = [CALM];
+    this.left = min + this.random() * (max - min);
+  }
+
+  private act() {
+    // Never the same one twice in a row
+    const acts = FACES[this.mood].acts.filter((act) => act !== this.last);
+    this.last = acts[Math.floor(this.random() * acts.length)] ?? [CALM];
+    this.queue = [...this.last];
+    this.left = this.queue[0]?.seconds ?? 0;
+  }
+}
