@@ -7,7 +7,8 @@ import { painted } from './toon';
 const COLORS = {
   back: '#4f8ca8',
   belly: '#f7f6f2',
-  mouth: '#d9737c',
+  mouth: '#e07f88',
+  lips: '#b9525f',
   teeth: '#ffffff',
   eyes: '#1d1a22',
   shine: '#ffffff',
@@ -81,13 +82,18 @@ const SIDE_FIN = [
   [168, 280, 297, 2, 329],
 ] as const;
 /** The corners of its mouth are this far out, and that's how far along its lips are in the middle and there. */
-const MOUTH = { corner: 60, upper: 24, lower: 60, end: 88 };
-const TOOTH = { width: 12, height: 10 };
+const MOUTH = { corner: 58, upper: 25, lower: 56, end: 80, lips: 2.5 };
+/** The upper teeth and the lower ones: how wide each is, and how long. */
+const TEETH = [
+  { width: 15, height: 11 },
+  { width: 15, height: 6 },
+] as const;
 /** The last part of a fin is round. */
 const ROUND = 0.16;
 /** How much of the picture of its skin the skin takes up, as the corners are for everything else. */
 const SPREAD = 0.75;
-const EYE = { along: 69, up: 272, size: 11 };
+/** Where its eyes are, how big they are, and where the light is in them. */
+const EYE = { along: 69, up: 270, size: 10.5, shine: { along: -3, up: -4, size: 3.4 } };
 
 const x = (along: number) => 0.5 - along / 500;
 const y = (up: number) => (260 - up) / 500;
@@ -110,7 +116,14 @@ function catmullRom(t: number, a: number, b: number, c: number, d: number) {
   return (2 * b - 2 * c + v0 + v1) * t ** 3 + (-3 * b + 3 * c - 2 * v0 - v1) * t ** 2 + v0 * t + b;
 }
 
-const body = reader(BODY);
+const readBody = reader(BODY);
+const known = new Map<number, number[]>();
+/** Remembers what it has read, as every row of the picture of its skin asks for the same spots. */
+function body(part: number) {
+  const row = known.get(part) ?? readBody(part);
+  known.set(part, row);
+  return row;
+}
 
 /** A spot on its skin: `part` of the way to the tail, and `around` from 0 under its belly to 1 on its back. */
 function skinAt(part: number, around: number) {
@@ -135,6 +148,9 @@ const seamAt = (along: number) => {
 /** The color of its skin. */
 function colorAt(part: number, around: number) {
   const { along, up, out } = skinAt(part, around);
+  const [ahead, below] = [along - EYE.along, up - EYE.up];
+  if (Math.hypot(ahead - EYE.shine.along, below - EYE.shine.up) < EYE.shine.size) return COLORS.shine;
+  if (Math.hypot(ahead / 1.15, below) < EYE.size) return COLORS.eyes;
   if (along > 335 || up < seamAt(along)) return COLORS.back;
   const side = out / MOUTH.corner;
   if (around < 0.5 && side < 1) {
@@ -142,10 +158,15 @@ function colorAt(part: number, around: number) {
     const upper = MOUTH.upper + (MOUTH.end - MOUTH.upper) * side ** 2;
     const lower = MOUTH.lower + (MOUTH.end - MOUTH.lower) * side ** 2;
     if (along > upper && along < lower) {
-      const tooth = Math.abs(((out / TOOTH.width) % 1) - 0.5) * 2;
-      const lip = Math.min(along - upper, lower - along);
-      // Smaller ones towards its corners
-      return lip < Math.min(TOOTH.height, (lower - upper) * 0.32) * tooth ? COLORS.teeth : COLORS.mouth;
+      const [fromUpper, fromLower] = [along - upper, lower - along];
+      if (Math.min(fromUpper, fromLower) < MOUTH.lips) return COLORS.lips;
+      // One in the middle, and smaller ones towards its corners
+      const room = (lower - upper) / (MOUTH.lower - MOUTH.upper);
+      const isTooth = TEETH.some(({ width, height }, row) => {
+        const beside = Math.abs((((out + (row * width) / 2) / width + 0.5) % 1) - 0.5) * 2;
+        return (row ? fromLower : fromUpper) - MOUTH.lips < height * room * (1 - beside ** 1.6);
+      });
+      return isTooth ? COLORS.teeth : COLORS.mouth;
     }
   }
   return COLORS.belly;
@@ -168,14 +189,6 @@ function fin(rows: readonly (readonly number[])[], side = 0) {
   return painted(geometry, COLORS.back);
 }
 
-function ball(along: number, up: number, out: number, size: readonly [number, number, number], color: string) {
-  const [width, height, depth] = size;
-  return painted(
-    new THREE.SphereGeometry(1, 14, 10).scale(width, height, depth).translate(x(along), y(up), out / 500),
-    color,
-  );
-}
-
 /** The plush shark from the furniture store, one long and looking along x. Its body, which has the skin, is first. */
 export function makeBlahaj(): Shape {
   const [rings, corners] = [64, 48];
@@ -189,21 +202,10 @@ export function makeBlahaj(): Shape {
     const around = 1 - Math.abs((corner / corners) * 2 - 1);
     uv.setXY(i, 0.5 + (ring / rings - 0.5) * SPREAD, 0.5 + (around - 0.5) * SPREAD);
   }
-  const size = EYE.size / 500;
-  // As far out as its cheeks are there
-  const cheek = Math.max(
-    ...Array.from({ length: 200 }, (_, i) => skinAt(i / 600, 0.5)).map(({ along, out }) =>
-      along < EYE.along ? out : 0,
-    ),
-  );
   const parts = [
     painted(skin, '#ffffff'),
     ...[BACK_FIN, SMALL_FIN, TAIL_UP, TAIL_DOWN].map((rows) => fin(rows)),
-    ...[-1, 1].flatMap((side) => [
-      fin(SIDE_FIN, side),
-      ball(EYE.along, EYE.up, (cheek - 5) * side, [size * 1.15, size, size * 0.7], COLORS.eyes),
-      ball(EYE.along - 3, EYE.up - 4, (cheek + 1) * side, [size * 0.32, size * 0.32, size * 0.3], COLORS.shine),
-    ]),
+    ...[-1, 1].map((side) => fin(SIDE_FIN, side)),
   ];
   const within = (value: number) => THREE.MathUtils.clamp(value / SPREAD / 2 + 0.5, 0, 1);
   return { parts, skin: (along, up) => colorAt(within(along), within(up)), detail: 512 };
