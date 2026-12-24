@@ -1,16 +1,15 @@
-import { ArrowLeft, Cat, Dices, LogOut, Play, Settings } from 'lucide-react';
+import { ArrowLeft, Cat, LogOut, Play, Settings } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'react';
 
-import { randomLook } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
-import { setLook } from '@/store';
 
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { SettingsTabs } from './settings';
+import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
 export type MenuPage = 'list' | 'character' | 'settings';
@@ -89,10 +88,7 @@ function Character({
     >
       <Heading onBack={onBack}>Character</Heading>
       <LookEditor />
-      <Button variant='outline' className='font-bold' onClick={() => setLook(randomLook())}>
-        <Dices />
-        Surprise me
-      </Button>
+      <SurpriseButton />
     </DialogPanel>
   );
 }

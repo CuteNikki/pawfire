@@ -1,8 +1,7 @@
 import { LogOut, Menu as MenuIcon, Smile } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { EMOTES, type PickedEmote } from '@campfire/shared';
-import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
@@ -15,19 +14,7 @@ import { InteractWheel } from './interact-wheel';
 import { Menu, type MenuPage } from './menu';
 import { OfferButton } from './offer';
 import { PlayerList } from './player-list';
-
-function RoundButton({ label, ...props }: { label: string } & ComponentProps<typeof Button>) {
-  return (
-    <Button
-      variant='secondary'
-      size='icon'
-      className='pointer-events-auto rounded-full bg-card shadow-md'
-      aria-label={label}
-      title={label}
-      {...props}
-    />
-  );
-}
+import { RoundButton } from './round-button';
 
 export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
