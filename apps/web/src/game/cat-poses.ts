@@ -1,4 +1,4 @@
-import type { Emote } from '@campfire/shared';
+import type { Emote, Lying } from '@campfire/shared';
 
 /** Everything that moves, as one set of numbers, so any pose can blend into any other. */
 export const REST = {
@@ -455,6 +455,69 @@ export function flail(pose: Joints, time: number, standing: boolean) {
   pose.leftLeg = max(0, foot) * -0.75;
   pose.rightLeg = max(0, -foot) * -0.75;
   pose.hop = abs(foot) * 0.06;
+}
+
+/** How long it takes to roll over, in seconds. */
+export const ROLL_SECONDS = 0.95;
+
+const smooth = (from: number, to: number, time: number) => {
+  const t = Math.min(1, max(0, (time - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/** Up from 0 to 1 and back down again, between two moments. */
+const during = (from: number, to: number, time: number) => sin(PI * smooth(from, to, time));
+
+/**
+ * What the limbs do on the way onto each side. Cats roll over their left shoulder: the lower arm gets out of
+ * the way, and the upper arm and leg swing over and pull the body along. `swing` is that swing, `tuck` is
+ * everything pulled in halfway.
+ */
+const ROLLS: Record<Lying, { swing: Partial<Joints>; tuck: Partial<Joints> }> = {
+  // Pushing off the ground with the right paws
+  lieLeft: {
+    swing: { rightArm: 0.35, rightArmSwing: -1.35, rightLeg: -0.75, leftArm: 0.3, leftArmSwing: -1.9 },
+    tuck: { rightArm: 0.7, rightArmSwing: -0.9, leftLeg: -0.7, rightLeg: -1.05 },
+  },
+  // Falling open, once the tail is out from under it
+  lieBack: {
+    swing: { rightArm: 1.5, rightArmSwing: -0.5, rightLeg: -0.2, leftLeg: -0.8, tailLift: -1.45 },
+    tuck: { leftArm: 0.5, leftArmSwing: -1.2, leftLeg: -1.25, rightLeg: -1.05, legSpread: 0.45, tailLift: -1.45 },
+  },
+  // Reaching across the chest
+  lieRight: {
+    swing: { leftArm: -0.55, leftArmSwing: -1.5, leftLeg: -1.35, rightArm: 0.3, rightArmSwing: -1.9 },
+    tuck: { leftArm: -0.3, leftArmSwing: -1.7, leftLeg: -1.2, rightLeg: -0.7 },
+  },
+  // Putting the paws down on the other side
+  lie: {
+    swing: { leftArm: 0.5, leftArmSwing: -1.5, leftLeg: -1.1, rightArm: 0.5, rightArmSwing: -1.6 },
+    tuck: { leftArm: 0.9, leftArmSwing: -1.5, leftLeg: -0.5, rightLeg: -0.4 },
+  },
+};
+
+/** Rolling over from one pose into the next, lying on `onto`, at `time` from 0 to 1. */
+export function rollOver(from: Joints, to: Joints, onto: Lying, time: number): Joints {
+  const pose = { ...from };
+  const settle = smooth(0.3, 0.95, time);
+  for (const key of Object.keys(pose) as (keyof Joints)[]) pose[key] += (to[key] - from[key]) * settle;
+
+  const { swing, tuck } = ROLLS[onto];
+  for (const [joints, strength] of [
+    [swing, during(0, 0.62, time)],
+    [tuck, during(0.3, 0.9, time)],
+  ] as const) {
+    for (const key of Object.keys(joints) as (keyof Joints)[]) pose[key] += ((joints[key] ?? 0) - pose[key]) * strength;
+  }
+
+  // Always the same way around. First a little back to get going, and at the end a little too far.
+  const turn = PI * 2;
+  const way = (((from.roll - to.roll) % turn) + turn) % turn;
+  pose.roll = from.roll - way * smooth(0.12, 0.8, time) + during(0, 0.3, time) * 0.13 - during(0.68, 1, time) * 0.12;
+  // The head goes first, and the tail keeps the balance
+  pose.lookTurn -= during(0, 0.6, time) * 0.5;
+  pose.tailWag += during(0.1, 0.55, time) * 0.7 - during(0.5, 1, time) * 0.5;
+  pose.squash += during(0.72, 1, time) * -0.05;
+  return pose;
 }
 
 /** The same pose in a mirror. */

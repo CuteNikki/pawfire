@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 
-import { mirrored, POSES, REST, Takes, type Action } from './cat-poses';
+import { LYING } from '@campfire/shared';
+
+import { mirrored, POSES, REST, rollOver, Takes, type Action, type Joints } from './cat-poses';
 
 const ACTIONS = Object.keys(POSES) as Action[];
 
@@ -41,4 +43,25 @@ test('a mirrored pose mirrored again is the same pose', () => {
       expect(mirrored(mirrored(pose))).toEqual(pose);
     }
   }
+});
+
+test('rolling over starts in one pose, ends in the next and always goes the same way around', () => {
+  const lying = LYING.map((emote) => {
+    const pose = { ...REST };
+    POSES[emote][0]?.(pose, 0.4, 0);
+    return emote === 'lieRight' ? mirrored(pose) : pose;
+  });
+  LYING.forEach((onto, i) => {
+    const from = lying.at(i - 1) as Joints;
+    const to = lying[i] as Joints;
+    const near = (pose: Joints, other: Joints) => {
+      for (const key of Object.keys(REST) as (keyof Joints)[]) {
+        if (key === 'roll') expect(Math.cos(pose.roll - other.roll)).toBeCloseTo(1);
+        else expect(pose[key]).toBeCloseTo(other[key]);
+      }
+    };
+    near(rollOver(from, to, onto, 0), from);
+    near(rollOver(from, to, onto, 1), to);
+    expect(from.roll - rollOver(from, to, onto, 1).roll).toBeCloseTo(Math.PI / 2);
+  });
 });
