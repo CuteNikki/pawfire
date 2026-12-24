@@ -22,15 +22,15 @@ const DUST: Record<Ground, string | null> = {
   stone: '#c9ccd0',
 };
 /** How much dust a step makes at a run, in puffs. Whoever walks makes less. */
-const STEP_DUST: Record<Ground, number> = { grass: 0, dirt: 7, sand: 7, wetSand: 0, wood: 3, stone: 3 };
+const STEP_DUST: Record<Ground, number> = { grass: 0, dirt: 4, sand: 4, wetSand: 0, wood: 1.6, stone: 1.6 };
 /** Grains and blades that a step throws up at a run. */
-const STEP_BITS: Partial<Record<Ground, number>> = { grass: 9, dirt: 3, sand: 7, wetSand: 8 };
+const STEP_BITS: Partial<Record<Ground, number>> = { grass: 5, dirt: 1, sand: 3, wetSand: 4 };
 /** Blades in the air are lighter than the grass, or nobody would see them. */
 const SUNNY = new THREE.Color('#e6f5a3');
 const GRAINS: Partial<Record<Ground, string>> = { dirt: '#a87a4c', sand: '#e2c583', wetSand: '#b89a66' };
 
 /** Between two steps there's this share of it, for every `BRUSH` metres. */
-const TRAIL = 0.35;
+const TRAIL = 0.15;
 /** How far around a foot it comes up, in metres. */
 const SPREAD = 0.16;
 
@@ -69,7 +69,7 @@ const LYING = 0.02;
 const WIND = { x: 0.34, z: 0.2 };
 
 /** Leaves come off trees that aren't further away than this in metres, this many a second. */
-const FALLING = { near: 20, often: 5 };
+const FALLING = { near: 20, often: 3 };
 const LEAVES = {
   oak: ['#93cc6b', '#a9cf62', '#d8c755', '#e8a94e'],
   pine: ['#4b8f5b', '#5ca262', '#8a7a4c'],
@@ -223,7 +223,7 @@ export class Particles {
   private step({ x, y, z, yaw, speed }: Pose, side: number, share: number) {
     const ground = groundAt(x, y, z);
     if (!ground) return;
-    const effort = Math.min(1, speed / 6.4);
+    const effort = Math.min(1, speed / 6.4) ** 1.5;
     const [ahead, right] = [
       new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)),
       new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
