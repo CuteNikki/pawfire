@@ -16,8 +16,10 @@ import {
 
 import { FairyLights, type Bulb } from './fairy-lights';
 import { SUN_ONLY } from './fire-light';
+import { CLOTH_PAINTS } from './looks';
+import { join, markFolds, ring, sculpt, stick } from './sculpt';
 import { snowCapped, snowy } from './settled';
-import { disposeTree, outlined, painted, thinner, toon } from './toon';
+import { disposeTree, outlined, painted, softToon, thinner, toon } from './toon';
 import { pineShape } from './trees';
 
 const { cos, PI, sin } = Math;
@@ -44,6 +46,20 @@ const standing = (geometry: THREE.BufferGeometry, line?: THREE.Material) =>
 /** How thick his lines are, as a share of the usual ones: he's white on white, where they stand out. */
 const LINE = 0.5;
 
+/** The same scarf the characters wear, wrapped twice, for his wider neck. */
+function makeScarf(line: THREE.Material) {
+  const y = 0.985;
+  const wrap = join(
+    0.018,
+    ring([0, y + 0.022, 0], [0.205, 0.2], 0.052, 0.8),
+    ring([0, y - 0.036, 0.004], [0.232, 0.226], 0.052, 0.8),
+  );
+  const end = stick([0.1, y - 0.045, 0.252], [0.14, y - 0.255, 0.305], 0.056, 0.068, 0.5);
+  const field = join(0.015, wrap, end);
+  const scarf = markFolds(sculpt(field, [-0.34, 0.6, -0.34], [0.34, 1.12, 0.42], 0.0105), field);
+  return outlined(scarf, softToon({ color: CLOTH_PAINTS.cherry.color }), line);
+}
+
 /** Three balls of snow with a face, looking towards +z. */
 function makeSnowman() {
   const [snow, face] = ['#f4f8ff', at(0, 1.13, 0)];
@@ -52,35 +68,17 @@ function makeSnowman() {
     ball(0.31, snow, at(0, 0.79, 0), [1, 0.95, 1]),
     ball(0.235, snow, face, [1.06, 0.97, 1]),
   ];
-  const parts = [
-    part(new THREE.ConeGeometry(0.035, 0.21, 10).rotateX(PI / 2).translate(0, 1.12, 0.32), '#f08a3c'),
-    // The scarf, and its end hanging down in front
-    part(
-      new THREE.TorusGeometry(0.212, 0.068, 10, 28)
-        .rotateX(PI / 2)
-        .scale(1, 1.1, 1)
-        .translate(0, 0.97, 0),
-      RED,
-    ),
-    part(
-      new THREE.CapsuleGeometry(0.068, 0.15, 4, 12)
-        .scale(1, 1, 0.5)
-        .rotateX(-0.15)
-        .rotateZ(0.16)
-        .translate(0.13, 0.83, 0.3),
-      RED,
-    ),
-  ];
+  const parts = [part(new THREE.ConeGeometry(0.035, 0.21, 10).rotateX(PI / 2).translate(0, 1.155, 0.32), '#f08a3c')];
   const coal: THREE.BufferGeometry[] = [];
   const onFace = (turn: number, up: number, size: number) =>
     coal.push(
       ball(size, COAL, at(sin(turn) * cos(up) * 0.245, sin(up) * 0.225, cos(turn) * cos(up) * 0.232).add(face)),
     );
   for (const side of [-1, 1]) {
-    onFace(side * 0.36, 0.24, 0.028);
+    onFace(side * 0.36, 0.36, 0.028);
     for (const [turn, up] of [
-      [0.13, -0.42],
-      [0.34, -0.32],
+      [0.13, -0.24],
+      [0.34, -0.14],
     ] as const)
       onFace(side * turn, up, 0.016);
     const arm = (from: THREE.Vector3, to: THREE.Vector3, thick: number) => {
@@ -104,7 +102,12 @@ function makeSnowman() {
   // No snow settles on the rest of him, or he'd lose his eyes
   const plain = toon({ vertexColors: true });
   const coals = new THREE.Mesh(mergeGeometries(coal), plain);
-  snowman.add(standing(mergeGeometries(balls), line), outlined(mergeGeometries(parts), plain, line, true), coals);
+  snowman.add(
+    standing(mergeGeometries(balls), line),
+    outlined(mergeGeometries(parts), plain, line, true),
+    coals,
+    makeScarf(line),
+  );
   return snowman;
 }
 
