@@ -268,22 +268,23 @@ interface EarShape {
   front: number;
   /** Below 0 where it has the color of the ears instead of the coat. */
   colored: Field;
-  joints: EarJoints;
+  joints: readonly EarJoint[];
 }
 
-/** How the left ear moves. */
-interface EarJoints {
-  /** Where it's fixed to the head, and where its tip bends. */
-  root: Vector;
-  middle: Vector;
-  /** How much of what ears do it does at each. */
-  bends: { root: number; tip: number };
-  /** How far off the skull its tip begins, and where that moves all the way. */
-  tip: readonly [from: number, to: number];
+/** Where the left ear bends, from the head to its tip. */
+interface EarJoint {
+  /** On its outer edge, as the other side can stretch, but this one would be crushed when it hangs down. */
+  at: Vector;
+  /** How far off the skull that is, in metres. */
+  off: number;
+  /** How far it bends there, in radians, when it hangs all the way down, for every bit of a swing, and when it flops over. */
+  droop: number;
+  swing: number;
+  flop: number;
 }
 
 /** An ear with three corners, and the same triangle, smaller, on its front. */
-function pointedEar(corners: Corners, colored: Field, joints: EarJoints): EarShape {
+function pointedEar(corners: Corners, colored: Field, joints: readonly EarJoint[]): EarShape {
   const middle = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
   const inner = corners.map(([x, y]): Vector => {
     return [x + ((middle[0] ?? 0) - x) * 0.44, y + ((middle[1] ?? 0) + 0.015 - y) * 0.44, 0];
@@ -298,26 +299,58 @@ function pointedEar(corners: Corners, colored: Field, joints: EarJoints): EarSha
   };
 }
 
+/** The middle line of a bunny's left ear, from where it leaves the skull, and how each part of it bends. */
+const BUNNY_EAR = new THREE.Line3(new THREE.Vector3(0.115, 0.235, -0.012), new THREE.Vector3(0.172, 0.6, -0.034));
+const BUNNY_BENDS = [
+  [0.5, 0.5, 0],
+  [0.42, 0.12, 0],
+  [0.42, 0.12, 0.1],
+  [0.4, 0.14, 0.3],
+  [0.38, 0.16, 0.42],
+  [0.32, 0.18, 0.34],
+  [0.24, 0.2, 0.2],
+] as const;
+
+/** An ear along that line, as thick as given at even steps. */
+function bunnyEar(widths: readonly number[]) {
+  const spots = widths.map((_, i) => BUNNY_EAR.at(i / (widths.length - 1), new THREE.Vector3()).toArray());
+  const pieces = widths.slice(1).map((width, i) => {
+    return stick(spots[i] ?? [0, 0, 0], spots[i + 1] ?? [0, 0, 0], widths[i] ?? width, width, 0.5);
+  });
+  return join(0.01, ...pieces);
+}
+
+/**
+ * The soft part inside, a leaf that starts and ends at these parts of the line. Its slope is even all over, which
+ * a distance isn't in the middle of something this narrow, and that would give it a wavy edge.
+ */
+function insideBunnyEar(from: number, to: number, width: number): Field {
+  const point = new THREE.Vector3();
+  const flat = new THREE.Line3(BUNNY_EAR.start.clone().setZ(0), BUNNY_EAR.end.clone().setZ(0));
+  return (x, y) => {
+    const along = flat.closestPointToPointParameter(point.set(x, y, 0), false);
+    const across = flat.at(along, new THREE.Vector3()).distanceTo(point);
+    const part = (along - from) / (to - from);
+    return (across ** 2 - width ** 2 * 4 * part * (1 - part)) / (2 * width);
+  };
+}
+
 const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> = {
   cat: {
     // From a straight line across their base up
-    ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, {
-      root: [0.2, 0.2, 0.01],
-      middle: [0.245, 0.3, 0.01],
-      bends: { root: 0.8, tip: 0.25 },
-      tip: [0.07, 0.14],
-    }),
+    ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, [
+      { at: [0.285, 0.15, 0.01], off: 0, droop: 0.8, swing: 0.8, flop: 0 },
+      { at: [0.3, 0.29, 0.01], off: 0.105, droop: 0.32, swing: 0.3, flop: 0 },
+    ]),
     muzzle: mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06])),
     muzzleMelt: 0.05,
   },
   fox: {
     // Only the tips
-    ...pointedEar(FOX_EAR, (_, y) => 0.375 - y, {
-      root: [0.2, 0.2, 0.01],
-      middle: [0.24, 0.34, 0.01],
-      bends: { root: 0.8, tip: 0.3 },
-      tip: [0.09, 0.18],
-    }),
+    ...pointedEar(FOX_EAR, (_, y) => 0.375 - y, [
+      { at: [0.285, 0.16, 0.01], off: 0, droop: 0.8, swing: 0.8, flop: 0 },
+      { at: [0.295, 0.33, 0.01], off: 0.135, droop: 0.38, swing: 0.35, flop: 0 },
+    ]),
     // A snout, and cheeks that end in a point
     muzzle: join(
       0.05,
@@ -327,17 +360,17 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     muzzleMelt: 0.1,
   },
   bunny: {
-    ear: stick([0.105, 0.2, -0.01], [0.17, 0.585, -0.035], 0.052, 0.066, 0.55),
+    ear: bunnyEar([0.05, 0.057, 0.064, 0.069, 0.07, 0.066, 0.054]),
     melt: 0.06,
-    inside: stick([0.122, 0.3, 0], [0.169, 0.575, 0], 0.024, 0.036),
+    inside: insideBunnyEar(0.12, 1.06, 0.037),
     front: -0.02,
     colored: (_, y) => 0.3 - y,
-    joints: {
-      root: [0.108, 0.255, -0.012],
-      middle: [0.142, 0.43, -0.024],
-      bends: { root: 0.9, tip: 1 },
-      tip: [0.1, 0.23],
-    },
+    // Over in one soft curve, to hang beside its face
+    joints: BUNNY_BENDS.map(([droop, swing, flop], i) => {
+      const part = i / BUNNY_BENDS.length;
+      const { x, y, z } = BUNNY_EAR.at(part, new THREE.Vector3());
+      return { at: [x, y, z], off: part * BUNNY_EAR.distance(), droop, swing, flop };
+    }),
     muzzle: mirrored(ball([0.043, -0.1, 0.235], [0.074, 0.058, 0.064])),
     muzzleMelt: 0.05,
   },
@@ -347,7 +380,7 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     inside: ball([0.248, 0.245, 0], [0.062, 0.062, 0.062]),
     front: 0.01,
     colored: (x, y) => 0.315 - (Math.abs(x) + y) * Math.SQRT1_2,
-    joints: { root: [0.215, 0.205, 0], middle: [0.242, 0.235, 0], bends: { root: 0.8, tip: 0 }, tip: [1, 2] },
+    joints: [{ at: [0.3, 0.17, 0], off: 0, droop: 0.8, swing: 0.8, flop: 0 }],
     muzzle: ball([0, -0.105, 0.24], [0.118, 0.085, 0.09]),
     muzzleMelt: 0.04,
   },
@@ -363,26 +396,45 @@ function makeHead(species: Species) {
   const field = join(muzzleMelt, join(melt, SKULL, mirrored(ear)), muzzle);
   const geometry = sculpt(field, [-0.5, -0.32, -0.36], [0.5, 0.7, 0.42], 0.0145);
   const soft = mirrored(inside);
-  measure(geometry, 'zones', (x, y, z) => (z > front ? soft(x, y, 0) : 0.1), colored);
+  measure(geometry, 'zones', (x, y, z) => Math.max(soft(x, y, 0), front - z), colored);
   bendEars(geometry, HEADS[species].joints);
   return markFolds(geometry, field);
 }
 
-/** Which of the head's joints moves each spot: 0 for the skull, then the left ear, its tip, and the same on the right. */
-function bendEars(geometry: THREE.BufferGeometry, { tip }: EarJoints) {
+/** How far to each side of a joint its bend goes, in metres off the skull. */
+const EAR_BEND = 0.05;
+
+/** Which of the head's joints moves each spot: 0 for the skull, then those of the left ear, and those of the right one. */
+function bendEars(geometry: THREE.BufferGeometry, ear: readonly EarJoint[]) {
   const position = geometry.getAttribute('position');
   const joints = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
   const { smoothstep } = THREE.MathUtils;
+  const [root] = ear;
+  if (!root) return;
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
     // Whatever sticks out of the top of the skull is an ear, the more the further out
     const off = SKULL(x, y, z);
-    const ear = smoothstep(off, 0.005, 0.07) * smoothstep(y, 0.08, 0.16);
-    const end = ear * smoothstep(off, ...tip);
-    const first = x > 0 ? 1 : 3;
-    joints.set([0, first, first + 1, 0], i * 4);
-    weights.set([1 - ear, ear - end, end, 0], i * 4);
+    const first = x > 0 ? 1 : 1 + ear.length;
+    // How much of a spot is past the skull, and past each joint after that
+    const past = [
+      smoothstep(off, 0.005, 0.07) * smoothstep(y, root.at[1] - 0.04, root.at[1] + 0.05),
+      ...ear.slice(1).map((joint) => smoothstep(off, joint.off - EAR_BEND, joint.off + EAR_BEND)),
+    ];
+    const pulls = [{ joint: 0, pull: 1 - (past[0] ?? 0) }];
+    past.forEach((share, n) =>
+      pulls.push({ joint: first + n, pull: Math.min(share, past[0] ?? 0) - (past[n + 1] ?? 0) }),
+    );
+    const strongest = pulls
+      .map(({ joint, pull }) => ({ joint, pull: Math.max(0, pull) }))
+      .sort((a, b) => b.pull - a.pull)
+      .slice(0, 4);
+    const total = strongest.reduce((sum, { pull }) => sum + pull, 0);
+    strongest.forEach(({ joint, pull }, slot) => {
+      joints[i * 4 + slot] = joint;
+      weights[i * 4 + slot] = pull / total;
+    });
   }
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));

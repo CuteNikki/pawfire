@@ -6,7 +6,7 @@ import type { EyesShape, MouthShape } from './cat-paint';
 import { catShapes, earsOf } from './cat-shapes';
 import { outline } from './toon';
 
-/** How the ears are held, in radians: out to the side and down, and back. */
+/** How the ears are held: 1 for hanging all the way down to the side, and how far back, in radians. */
 interface EarPose {
   out: number;
   back: number;
@@ -39,22 +39,23 @@ const WITH_MOUTH: Partial<Record<MouthShape, EarPose>> = {
   oh: { out: -0.04, back: -0.06 },
 };
 
-/** How firmly the ears and their tips are held, and how soon they stop swinging. */
-const FIRMNESS = { root: 210, tip: 120 };
+/** How firmly each part of an ear follows the one before, and how soon it stops swinging. The tip is the loosest. */
+const FIRMNESS = { root: 210, tip: 115 };
 const DAMPING = 0.4;
 /** Longer steps would make the springs overshoot more and more. */
 const LONGEST_STEP = 1 / 60;
 /** How far they trail behind: for each m/s up, and each radian a second the head tilts, nods or turns. */
 const TRAIL = { rising: 0.07, tilting: 0.05, nodding: 0.045, turning: 0.02 };
 const MOST = { rising: 6, tilting: 6, nodding: 6, turning: 8 };
-/** The most and the least an ear goes to each side. */
-const REACH = { min: -0.16, max: 1.25 };
-/** How much is left of all that under a hat. */
-const UNDER_HAT = 0.35;
+/** The least and the most that an ear hangs down, and how far it swings to each side of that. */
+const DROOP = { min: -0.16, max: 1 };
+const SWING = { in: -0.25, out: 0.9 };
+/** How much is left of all that under a hat, and how high up on the head that ends. */
+const UNDER_HAT = { share: 0.35, top: 0.48 };
 /** One ear twitches every few seconds, for this long, and this far. */
 const TWITCH = { every: [2.5, 8], guest: [0.5, 1.6], seconds: 0.2, far: 0.42 } as const;
-/** Long ears bend over in the middle now and then, one or both, for a while in seconds. */
-const FLOP = { every: [4, 11], far: 1.15, chance: 0.55 } as const;
+/** Long ears flop over now and then, one or both, for a while in seconds. */
+const FLOP = { every: [4, 11], chance: 0.6 } as const;
 
 /** What moves the ears apart from a mood, all by the second. */
 export interface EarPush {
@@ -84,68 +85,61 @@ const within = (value: number, most: number) => THREE.MathUtils.clamp(value, -mo
 export class Head {
   readonly root = new THREE.Group();
   private still = new THREE.Bone();
-  private ears = [1, -1].map((side) => ({
-    side,
-    root: new THREE.Bone(),
-    tip: new THREE.Bone(),
-    /** Where the ear and its tip are now, and how fast that changes. */
-    now: { out: 0, back: 0, tipOut: 0, tipBack: 0 },
-    speed: { out: 0, back: 0, tipOut: 0, tipBack: 0 },
-    flop: 0,
-  }));
-  private skins: THREE.SkinnedMesh[] = [];
+  private ears: {
+    side: number;
+    /** From 0 to 1, how far it flops over. */
+    flop: number;
+    parts: { bone: THREE.Bone; out: number; back: number; speedOut: number; speedBack: number }[];
+  }[] = [];
   private skeleton: THREE.Skeleton | null = null;
-  private shape = earsOf('cat');
+  private joints = earsOf('cat');
   private twitch = { side: 1, left: 3 };
   private nextFlop = 5;
   private time = 0;
   underHat = false;
 
   constructor(private material: THREE.Material) {
-    for (const { root, tip } of this.ears) {
-      root.add(tip);
-      this.root.add(root);
-    }
     this.root.add(this.still);
   }
 
   become(species: Species) {
-    this.shape = earsOf(species);
-    const { root, middle } = this.shape;
+    this.joints = earsOf(species);
     this.skeleton?.dispose();
-    for (const ear of this.ears) {
-      ear.root.position.set(root[0] * ear.side, root[1], root[2]);
-      ear.tip.position.set((middle[0] - root[0]) * ear.side, middle[1] - root[1], middle[2] - root[2]);
-      ear.flop = 0;
-    }
-    const back = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(-x, -y, -z);
-    const skeleton = new THREE.Skeleton(
-      [this.still, ...this.ears.flatMap((ear) => [ear.root, ear.tip])],
-      // As seen from the head, wherever that is right now
-      [
-        new THREE.Matrix4(),
-        ...this.ears.flatMap(({ side }) => [
-          back(root[0] * side, root[1], root[2]),
-          back(middle[0] * side, middle[1], middle[2]),
-        ]),
-      ],
-    );
+    this.root.clear();
+    this.root.add(this.still);
+    // As seen from the head, wherever that is right now
+    const inverses = [new THREE.Matrix4()];
+    this.ears = [1, -1].map((side) => {
+      let before: THREE.Object3D = this.root;
+      const from = new THREE.Vector3();
+      const parts = this.joints.map(({ at }) => {
+        const bone = new THREE.Bone();
+        const spot = new THREE.Vector3(at[0] * side, at[1], at[2]);
+        inverses.push(new THREE.Matrix4().makeTranslation(-spot.x, -spot.y, -spot.z));
+        bone.position.subVectors(spot, from);
+        before.add(bone);
+        before = bone;
+        from.copy(spot);
+        return { bone, out: 0, back: 0, speedOut: 0, speedBack: 0 };
+      });
+      return { side, flop: 0, parts };
+    });
+    const bones = [this.still, ...this.ears.flatMap(({ parts }) => parts.map(({ bone }) => bone))];
+    const skeleton = new THREE.Skeleton(bones, inverses);
     this.skeleton = skeleton;
-    this.root.remove(...this.skins);
-    this.skins = [this.material, outline].map((material) => {
+    for (const material of [this.material, outline]) {
       const skin = new THREE.SkinnedMesh(catShapes.head(species), material);
       skin.bind(skeleton, new THREE.Matrix4());
       skin.castShadow = skin.receiveShadow = material !== outline;
       // Its bounds would be worked out anew for every pose, for a shape this small
       skin.frustumCulled = false;
-      return skin;
-    });
-    this.root.add(...this.skins);
+      this.root.add(skin);
+    }
   }
 
   update(state: EarState, seconds: number) {
     this.time += seconds;
-    const { shape, twitch } = this;
+    const { twitch } = this;
     const calm = 1 - state.rest;
     const awake = state.eyes !== 'closed' && state.eyes !== 'sleepy';
 
@@ -159,7 +153,7 @@ export class Head {
     this.nextFlop -= seconds;
     if (this.nextFlop < 0) {
       this.nextFlop = between(FLOP.every);
-      for (const ear of this.ears) ear.flop = Math.random() < FLOP.chance ? 0 : FLOP.far * (0.7 + Math.random() * 0.3);
+      for (const ear of this.ears) ear.flop = Math.random() < FLOP.chance ? 0 : 0.7 + Math.random() * 0.3;
     }
 
     const [eyes, mouth] = [WITH_EYES[state.eyes], WITH_MOUTH[state.mouth]];
@@ -168,40 +162,43 @@ export class Head {
     const tilting = within(state.tilting, MOST.tilting) * TRAIL.tilting * calm;
     const nodding = within(state.nodding, MOST.nodding) * TRAIL.nodding * calm;
     const turning = within(state.turning, MOST.turning) * TRAIL.turning * calm;
-    const share = this.underHat ? UNDER_HAT : 1;
 
-    for (const ear of this.ears) {
-      const { side, now, speed } = ear;
+    const steps = Math.max(1, Math.ceil(seconds / LONGEST_STEP));
+    const step = seconds / steps;
+
+    for (const { side, flop, parts } of this.ears) {
       const twitching =
         twitch.side === side && twitch.left < 0 ? Math.sin((-twitch.left / TWITCH.seconds) * Math.PI) : 0;
       const flapping = Math.sin(this.time * 42 + side) * state.shaking * 0.4;
       // The one on the side it looks to is ahead of the other
       const listening = (state.eyes === 'left' ? side : state.eyes === 'right' ? -side : 0) * 0.14;
       const winking = state.eyes === 'wink' ? side < 0 : state.eyes === 'winkLeft' && side > 0;
-      const swing = rising + (tilting - turning) * side;
-      const out = mood.out + state.soaked * 0.7 + (winking ? 0.3 : 0) + twitching * TWITCH.far + flapping + swing;
-      const behind = mood.back + state.wind * 0.45 + nodding - listening + twitching * 0.2;
-      // Long ones hang over as soon as they are down, and only stand up all the way when something is going on
-      const hanging = Math.max(0, mood.out + state.soaked * 0.7) * 1.3 + (awake ? ear.flop * calm : 0);
-      const target = {
-        out: THREE.MathUtils.clamp(out * shape.bends.root, REACH.min, REACH.max) * share,
-        back: behind * shape.bends.root * share,
-        tipOut:
-          THREE.MathUtils.clamp((hanging + swing * 1.6 + flapping) * shape.bends.tip, REACH.min, REACH.max) * share,
-        tipBack: (state.wind * 0.5 + nodding * 1.6) * shape.bends.tip * share,
-      };
-      const steps = Math.max(1, Math.ceil(seconds / LONGEST_STEP));
-      const step = seconds / steps;
-      for (const key of ['out', 'back', 'tipOut', 'tipBack'] as const) {
-        const firmness = key.startsWith('tip') ? FIRMNESS.tip : FIRMNESS.root;
+      const droop = THREE.MathUtils.clamp(mood.out + state.soaked * 0.7 + (winking ? 0.3 : 0), DROOP.min, DROOP.max);
+      const swing = THREE.MathUtils.clamp(
+        rising + (tilting - turning) * side + twitching * TWITCH.far + flapping,
+        SWING.in,
+        SWING.out,
+      );
+      const behind = mood.back + state.wind * 0.5 + nodding - listening + twitching * 0.2;
+      // Down already, there's nothing left to flop over
+      const flopped = awake ? flop * calm * (1 - Math.max(0, droop)) : 0;
+
+      this.joints.forEach((joint, i) => {
+        const part = parts[i];
+        const firmness = THREE.MathUtils.lerp(FIRMNESS.root, FIRMNESS.tip, i / parts.length);
+        if (!part) return;
+        const share = this.underHat && joint.at[1] < UNDER_HAT.top ? UNDER_HAT.share : 1;
+        const out = (droop * joint.droop + swing * joint.swing + flopped * joint.flop) * share;
+        const back = behind * joint.swing * share;
         const slowing = 2 * DAMPING * Math.sqrt(firmness);
         for (let n = 0; n < steps; n++) {
-          speed[key] += ((target[key] - now[key]) * firmness - speed[key] * slowing) * step;
-          now[key] += speed[key] * step;
+          part.speedOut += ((out - part.out) * firmness - part.speedOut * slowing) * step;
+          part.speedBack += ((back - part.back) * firmness - part.speedBack * slowing) * step;
+          part.out += part.speedOut * step;
+          part.back += part.speedBack * step;
         }
-      }
-      ear.root.rotation.set(-now.back, 0, -side * now.out);
-      ear.tip.rotation.set(-now.tipBack, 0, -side * now.tipOut);
+        part.bone.rotation.set(-part.back, 0, -side * part.out);
+      });
     }
   }
 
