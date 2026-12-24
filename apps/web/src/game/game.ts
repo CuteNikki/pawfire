@@ -45,6 +45,7 @@ import { catShapes } from './cat-shapes';
 import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import { Creatures, type Visitor } from './creatures';
 import { seatNearby } from './edge';
+import { SUN_ONLY } from './fire-light';
 import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
 import { Particles } from './particles';
@@ -243,6 +244,7 @@ export class Game {
     canvas.after(this.stick.element);
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, MENU_CAMERA);
+    this.orbit.camera.layers.enable(SUN_ONLY);
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root, this.me.angler.root);
     this.offerSpot.center.set(0.5, 1);
@@ -278,6 +280,7 @@ export class Game {
   setSettings(settings: Settings) {
     this.settings = settings;
     this.sky.setShadows(settings.shadows);
+    this.island.fireLight.setShadows(settings.shadows);
     this.island.plants.setAmount(PLANTS[settings.plants]);
     this.particles.amount = PLANTS[settings.plants];
     this.creatures.root.visible = settings.animals;

@@ -144,6 +144,9 @@ function lowestSpot(name: (typeof BONES)[number], { elements }: THREE.Matrix4) {
 /** Whether a cat stands while it does this. */
 const emoteIsUp = (emote: Emote | null) => emote !== 'sit' && !isLying(emote);
 
+/** Around a character in any pose. Without it that would be worked out anew for every one. */
+const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.6);
+
 export class Cat {
   readonly root = new THREE.Group();
   /** Whether a butterfly sits on its head. */
@@ -278,8 +281,7 @@ export class Cat {
       const skin = new THREE.SkinnedMesh(catShapes.body(look.species), material);
       skin.bind(this.skeleton, new THREE.Matrix4());
       skin.castShadow = skin.receiveShadow = material !== outline;
-      // Its bounds would be worked out anew for every pose, for a shape this small
-      skin.frustumCulled = false;
+      skin.boundingSphere = BOUNDS;
       this.root.add(skin);
       return skin;
     };

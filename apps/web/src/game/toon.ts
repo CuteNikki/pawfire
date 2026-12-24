@@ -20,7 +20,12 @@ const OWN_SHADOW = 1.3;
  */
 export function softToon(parameters: THREE.MeshToonMaterialParameters) {
   const material = toon(parameters);
-  material.defines = { ...material.defines, SOFT_TOON: '', OWN_SHADOW: (OWN_SHADOW / SHADOW_DEPTH).toFixed(5) };
+  material.defines = {
+    ...material.defines,
+    SOFT_TOON: '',
+    OWN_SHADOW: (OWN_SHADOW / SHADOW_DEPTH).toFixed(5),
+    OWN_SHADOW_METRES: OWN_SHADOW.toFixed(2),
+  };
   return material;
 }
 
@@ -53,6 +58,22 @@ function shareShadowTone() {
   if (!castShadow.test(chunks.lights_fragment_begin) || !chunks.gradientmap_pars_fragment.includes(lightStep)) {
     throw new Error('This version of Three.js applies shadows in another way');
   }
+  const fireShadow = 'vPointShadowCoord[ i ],';
+  if (!chunks.lights_fragment_begin.includes(fireShadow)) {
+    throw new Error('This version of Three.js applies the shadows of lamps in another way');
+  }
+  chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
+    fireShadow,
+    'fromFire( vPointShadowCoord[ i ] ),',
+  );
+  // As if everything were that much closer to the fire than it is, for what has no shadows of its own
+  chunks.shadowmap_pars_fragment = `#ifndef OWN_SHADOW_METRES
+    #define OWN_SHADOW_METRES 0.0
+  #endif
+  vec4 fromFire( vec4 way ) {
+    return vec4( way.xyz * max( 0.0, 1.0 - OWN_SHADOW_METRES / length( way.xyz ) ), way.w );
+  }
+  ${chunks.shadowmap_pars_fragment}`;
   const bias = 'directionalLightShadow.shadowBias';
   chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
     castShadow,

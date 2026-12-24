@@ -84,6 +84,9 @@ const FORWARD = new THREE.Vector3(0, 0, 1);
 const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
 const within = (value: number, most: number) => THREE.MathUtils.clamp(value, -most, most);
 
+/** Around it, however the ears hang. Without it that would be worked out anew for every pose. */
+const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.1, 0), 0.8);
+
 /** A head, with ears that move by themselves. */
 export class Head {
   readonly root = new THREE.Group();
@@ -137,8 +140,7 @@ export class Head {
       const skin = new THREE.SkinnedMesh(catShapes.head(species), material);
       skin.bind(skeleton, new THREE.Matrix4());
       skin.castShadow = skin.receiveShadow = material !== outline;
-      // Its bounds would be worked out anew for every pose, for a shape this small
-      skin.frustumCulled = false;
+      skin.boundingSphere = BOUNDS;
       this.root.add(skin);
     }
   }

@@ -20,6 +20,7 @@ import {
 
 import type { Visitor } from './creatures';
 import { Flames } from './fire';
+import { FireLight, SUN_ONLY } from './fire-light';
 import { Buoys, makeRack } from './floatie';
 import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
 import { clump, grassColor, Plants } from './plants';
@@ -46,7 +47,7 @@ export class Island {
   private buoys = new Buoys();
   private flames = new Flames();
   private embers: THREE.Points;
-  private fireLight = new THREE.PointLight('#ff9a4a', 14, 12, 1.8);
+  readonly fireLight = new FireLight(0, 1, 0);
 
   constructor() {
     this.root.add(makeGround(), this.makeSea(), makeDock(), makeRocks());
@@ -72,7 +73,7 @@ export class Island {
     const time = this.air.time.value;
     this.flames.update(time);
     this.buoys.update(time);
-    this.fireLight.intensity = 14 + Math.sin(time * 11) * 1.6 + Math.sin(time * 7.3) * 1.6;
+    this.fireLight.update(time, Math.hypot(eyes.x - CAMPFIRE.x, eyes.z - CAMPFIRE.z));
 
     const embers = this.embers.geometry.getAttribute('position');
     for (let i = 0; i < embers.count; i++) {
@@ -85,6 +86,7 @@ export class Island {
 
   dispose() {
     disposeTree(this.root);
+    this.fireLight.dispose();
     this.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
       for (const material of [object.material].flat() as THREE.Material[]) {
@@ -158,8 +160,7 @@ export class Island {
     const group = new THREE.Group();
     group.position.set(CAMPFIRE.x, terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
     this.flames.root.position.y = 0.14;
-    this.fireLight.position.y = 1;
-    group.add(this.flames.root, this.fireLight);
+    group.add(this.flames.root, this.fireLight.light);
     return group;
   }
 
@@ -331,6 +332,7 @@ function standing(kind: PropKind, geometry: THREE.BufferGeometry, material: THRE
   });
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  mesh.layers.set(SUN_ONLY);
   mesh.computeBoundingSphere();
   return mesh;
 }
@@ -410,7 +412,10 @@ function makeCampfire() {
       .translate(0, 0, -0.32)
       .rotateY((i / 5) * Math.PI * 2),
   );
-  group.add(outlined(mergeGeometries(wood), toon({ color: COLORS.bark })));
+  const logs = outlined(mergeGeometries(wood), toon({ color: COLORS.bark }));
+  // The fire burns all around them
+  logs.castShadow = false;
+  group.add(logs);
   return group;
 }
 

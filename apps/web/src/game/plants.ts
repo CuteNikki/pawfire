@@ -14,6 +14,7 @@ import {
   woods,
 } from '@campfire/shared';
 
+import { SUN_ONLY } from './fire-light';
 import {
   giveWay,
   isFree,
@@ -254,6 +255,7 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
     return true;
   });
   mesh.castShadow = true;
+  mesh.layers.set(SUN_ONLY);
   return mesh;
 }
 
@@ -345,6 +347,7 @@ function makeMushrooms(room: Room, red: boolean) {
     return true;
   });
   mesh.castShadow = true;
+  mesh.layers.set(SUN_ONLY);
   return mesh;
 }
 
