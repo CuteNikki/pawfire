@@ -16,6 +16,7 @@ import {
   NECKWEAR,
   NOSES,
   PATTERNS,
+  SPECIES,
   WHISKERS,
   type Clothes,
   type ClothPattern,
@@ -41,9 +42,10 @@ import {
   NOSE_PAINTS,
   PATTERN_NAMES,
   PRINTED_HATS,
+  SPECIES_NAMES,
   WHISKER_NAMES,
 } from '@/game/looks';
-import { setClothes, setEyes, setHat, setLook, useStore } from '@/store';
+import { setClothes, setEyes, setHat, setLook, setSpecies, useStore } from '@/store';
 
 import { Choices, Swatches } from './options';
 
@@ -58,7 +60,7 @@ export function LookEditor() {
   const session = useStore((state) => state.session);
   const [tab, setTab] = useState('Coat');
 
-  // They only see it on their cat otherwise once they take one at the dock
+  // They only see it on their character otherwise once they take one at the dock
   useEffect(() => {
     if (tab !== FLOATIE) return;
     session?.tryFloatie(true);
@@ -70,6 +72,14 @@ export function LookEditor() {
       name: 'Coat',
       content: (
         <>
+          <Choices
+            label='Animal'
+            options={SPECIES}
+            names={SPECIES_NAMES}
+            value={look.species}
+            short
+            onChange={setSpecies}
+          />
           <Swatches
             label='Color'
             options={COATS}
@@ -82,6 +92,7 @@ export function LookEditor() {
             options={PATTERNS}
             names={PATTERN_NAMES}
             value={look.pattern}
+            short
             onChange={(pattern) => setLook({ pattern })}
           />
           <Swatches
@@ -152,7 +163,8 @@ export function LookEditor() {
           <Choices
             label='Mouth'
             options={MOUTHS}
-            names={MOUTH_NAMES}
+            // A bunny has two of them, in the middle
+            names={look.species === 'bunny' ? { ...MOUTH_NAMES, fang: 'Teeth' } : MOUTH_NAMES}
             value={look.mouth}
             onChange={(mouth) => setLook({ mouth })}
           />

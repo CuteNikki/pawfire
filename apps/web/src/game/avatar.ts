@@ -91,7 +91,6 @@ export class Avatar {
     }
     this.labelObject = new CSS2DObject(this.label);
     this.labelObject.center.set(0.5, 1);
-    this.labelObject.position.y = LABEL_HEIGHT;
     this.cat.root.add(this.labelObject);
   }
 
@@ -135,6 +134,7 @@ export class Avatar {
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
     this.place(pose);
+    this.labelObject.position.y = LABEL_HEIGHT + this.cat.taller;
     if (isInFire(pose)) this.cat.burn();
     // Once it is, it comes up a little now and then
     const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;

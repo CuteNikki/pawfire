@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-import { CLOTH_PATTERNS, type Look, type Whiskers } from '@campfire/shared';
+import { CLOTH_PATTERNS, type Look, type Species, type Whiskers } from '@campfire/shared';
 
-import { ARM_LENGTH, BELL_MIDDLE, NECK_HEIGHT } from './cat-shapes';
+import { ARM_LENGTH, BELL_MIDDLE, NECK_HEIGHT, tailOf } from './cat-shapes';
 import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
 import { drawn, EDGE, RIM, SOFTER, softToon } from './toon';
 import { hatEdge } from './wardrobe';
@@ -338,14 +338,37 @@ function drawEyes(shape: EyesShape, { eyes, otherEye, eyeShape, lashes, brows }:
   });
 }
 
-function drawMouth(shape: MouthShape, { mouth, nose }: Pick<Look, 'mouth' | 'nose'>, line: string) {
+/** How wide and high the nose is, next to a cat's. */
+const NOSE_SIZES: Record<Species, readonly [number, number]> = {
+  cat: [1, 1],
+  fox: [1.35, 1.25],
+  bunny: [0.9, 0.9],
+  bear: [1.6, 1.4],
+};
+
+function drawMouth(
+  shape: MouthShape,
+  { species, mouth, nose }: Pick<Look, 'species' | 'mouth' | 'nose'>,
+  line: string,
+) {
   return drawOn(MOUTH_AREA, (context) => {
     context.strokeStyle = line;
     context.lineWidth = 2;
 
     /** The cat's smile, `size` times as wide as usual. */
     const lips = (size = 1) => {
-      if (mouth === 'fang') {
+      if (mouth === 'fang' && species === 'bunny') {
+        // Two front teeth, side by side
+        context.fillStyle = WHITE;
+        context.lineWidth = 1.2;
+        for (const side of [-1, 1]) {
+          context.beginPath();
+          context.roundRect(side === 1 ? 0 : -2.7 * size, -24.6, 2.7 * size, 5.6, 0.9);
+          context.fill();
+          context.stroke();
+        }
+        context.lineWidth = 2;
+      } else if (mouth === 'fang') {
         // One little tooth, on its left
         context.beginPath();
         context.moveTo(2.6 * size, -20.4);
@@ -494,6 +517,10 @@ function drawMouth(shape: MouthShape, { mouth, nose }: Pick<Look, 'mouth' | 'nos
       context.stroke();
     }
     context.fillStyle = NOSE_PAINTS[nose].color;
+    // Bigger ones grow up from the same spot
+    context.translate(0, -15.8);
+    context.scale(...NOSE_SIZES[species]);
+    context.translate(0, 15.8);
     context.beginPath();
     context.moveTo(-3.7, -11.8);
     context.quadraticCurveTo(0, -10.2, 3.7, -11.8);
@@ -530,6 +557,9 @@ function coatColors({ coat: coatName, pattern, mark: markName }: Look): CoatColo
       return { ...colors, spots: mark };
     case 'points':
       return { ...colors, light: coat, paws: mark, ears: mark };
+    case 'mittens':
+    case 'mask':
+      return { ...colors, paws: mark, ears: mark };
   }
 }
 
@@ -586,6 +616,47 @@ function drawWhiskers(context: CanvasRenderingContext2D, whiskers: Whiskers, sid
   context.stroke();
 }
 
+/** Draws the light part of a face. */
+function drawLight(context: CanvasRenderingContext2D, species: Species, color: string) {
+  switch (species) {
+    case 'bunny':
+      oval(context, 0, -24, 21, 13, color);
+      break;
+    case 'bear':
+      oval(context, 0, -20, 24, 16, color);
+      break;
+    case 'fox':
+      // Two cheeks that reach up beside the eyes, with the coat coming down to the nose between them
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(0, -12);
+      for (const side of [1, -1]) {
+        const curve = (...points: [number, number, number, number, number, number]) =>
+          context.bezierCurveTo(...(points.map((value, i) => (i % 2 ? value : value * side)) as typeof points));
+        context.moveTo(0, -12);
+        curve(8, -9, 14, -17, 26, -19.5);
+        curve(40, -22, 50, -8, 66, 4);
+        curve(80, -4, 104, -10, 104, -28);
+        curve(102, -52, 84, -76, 60, -90);
+        context.lineTo(0, -90);
+      }
+      context.fill();
+      break;
+    case 'cat':
+      // The lower half of the face, rising to a soft point between the eyes
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(0, 6);
+      context.bezierCurveTo(9, 2, 10, -10, 26, -15);
+      context.bezierCurveTo(48, -21, 62, -26, 66, -44);
+      context.bezierCurveTo(68, -70, 40, -90, 0, -90);
+      context.bezierCurveTo(-40, -90, -68, -70, -66, -44);
+      context.bezierCurveTo(-62, -26, -48, -21, -26, -15);
+      context.bezierCurveTo(-10, -10, -9, 2, 0, 6);
+      context.fill();
+  }
+}
+
 /** Draws the head's fur, all the way around, with the cheeks. */
 function drawCoat(look: Look, colors: CoatColors) {
   const mark = COAT_PAINTS[look.mark].color;
@@ -613,18 +684,10 @@ function drawCoat(look: Look, colors: CoatColors) {
       oval(context, 150, -25, 32, 26, mark);
     }
 
-    if (look.pattern !== 'points') {
-      context.fillStyle = colors.light;
-      // The lower half of the face, rising to a soft point between the eyes
-      context.beginPath();
-      context.moveTo(0, 6);
-      context.bezierCurveTo(9, 2, 10, -10, 26, -15);
-      context.bezierCurveTo(48, -21, 62, -26, 66, -44);
-      context.bezierCurveTo(68, -70, 40, -90, 0, -90);
-      context.bezierCurveTo(-40, -90, -68, -70, -66, -44);
-      context.bezierCurveTo(-62, -26, -48, -21, -26, -15);
-      context.bezierCurveTo(-10, -10, -9, 2, 0, 6);
-      context.fill();
+    if (look.pattern !== 'points') drawLight(context, look.species, colors.light);
+    if (look.pattern === 'mask') {
+      // Around the eyes, hanging down on the outside
+      for (const side of [-1, 1]) oval(context, side * 32, -10.5, 13.5, 17, mark, side * 0.45);
     }
 
     if (look.pattern === 'tabby') {
@@ -674,6 +737,9 @@ function drawCoat(look: Look, colors: CoatColors) {
       flame(0.5, 30, colors.light);
     }
 
+    // Only a small part of a bunny's or a bear's face is light
+    const lightCheeks = look.species === 'cat' || look.species === 'fox';
+    const whiskersOn = look.pattern === 'points' ? mark : lightCheeks ? colors.light : colors.coat;
     for (const side of [-1, 1]) {
       const [x, y] = [side * 49, -23];
       const blush = BLUSH_PAINTS[look.blush].color;
@@ -722,12 +788,15 @@ function drawCoat(look: Look, colors: CoatColors) {
           oval(context, x + side * dx, y + dy, 1.15, 1.25, 'rgb(110 50 45 / 0.75)');
         }
       }
-      drawWhiskers(context, look.whiskers, side, lineOn(look.pattern === 'points' ? mark : colors.light));
+      drawWhiskers(context, look.whiskers, side, lineOn(whiskersOn));
     }
   });
 }
 
-/** Everything that colors one cat. */
+/** Far away from any tail. */
+const NOWHERE = [0, 0, -9] as const;
+
+/** Everything that colors one character. */
 export class CatPaint {
   readonly head = softToon({});
   readonly body = softToon({});
@@ -752,6 +821,8 @@ export class CatPaint {
     clothMark: { value: new THREE.Color() },
     clothPattern: { value: 0 },
     spotted: { value: false },
+    /** The middle of the light end of its tail, and how far that goes. */
+    tailEnd: { value: new THREE.Vector4() },
   };
   private features = new Map<EyesShape | MouthShape, THREE.Texture>();
   private look: Look | null = null;
@@ -777,12 +848,14 @@ export class CatPaint {
     uniforms.paws.value.set(colors.paws);
     const soft = NOSE_PAINTS[look.beans].color;
     uniforms.beans.value.set(soft);
-    uniforms.innerEar.value.set(insideEar(soft, colors.ears));
+    uniforms.innerEar.value.set(insideEar(soft, look.species === 'fox' ? colors.coat : colors.ears));
     uniforms.bands.value.set(colors.bands);
     uniforms.spots.value.set(colors.spots);
     uniforms.spotted.value = look.pattern === 'patches';
     uniforms.leftEar.value.set(look.pattern === 'patches' ? colors.spots : colors.ears);
     uniforms.rightEar.value.set(colors.ears);
+    const { light } = tailOf(look.species);
+    uniforms.tailEnd.value.set(...(light?.middle ?? NOWHERE), light?.size ?? 0);
     uniforms.hatLine.value.set(...hatEdge(look.hat));
     uniforms.coatMap.value?.dispose();
     uniforms.coatMap.value = drawCoat(look, colors);
@@ -797,8 +870,10 @@ export class CatPaint {
     const { look, uniforms } = this;
     if (!look) return;
     const { coat, light } = coatColors(look);
-    const mask = look.pattern === 'points' ? COAT_PAINTS[look.mark].color : null;
-    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(mask ?? coat)));
+    const mark = COAT_PAINTS[look.mark].color;
+    const mask = look.pattern === 'points' ? mark : null;
+    const aroundEyes = look.pattern === 'mask' ? mark : (mask ?? coat);
+    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(aroundEyes)));
     uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(mask ?? light)));
   }
 
@@ -929,6 +1004,7 @@ export class CatPaint {
         uniform vec3 bands;
         uniform vec3 spots;
         uniform bool spotted;
+        uniform vec4 tailEnd;
         varying vec4 spot;
 
         float ball(vec3 p, vec3 middle, vec3 size) {
@@ -980,8 +1056,9 @@ export class CatPaint {
       // Shade under the chin, where the coat goes on without the belly
       toonShade = p.z < -0.2 ? 1.0 : below(${(NECK_HEIGHT - 0.055).toFixed(4)} + p.x * p.x * 1.2, p.y);
       toLight = max(toLight, p.y - ${NECK_HEIGHT.toFixed(4)});
-      // Feet and the tip of the tail
-      toPaws = p.z < -0.3 ? 0.4 - p.y : p.y - 0.1;
+      toLight = min(toLight, distance(p, tailEnd.xyz) - tailEnd.w);
+      // Feet and the tip of the tail, unless that is light
+      toPaws = p.z < -0.3 ? (tailEnd.w > 0.0 ? 1.0 : 0.4 - p.y) : p.y - 0.1;
       under = p.y < 0.077;
       toBeans = toPaw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
       // Three strokes across the back that end in a point, and rings around the tail

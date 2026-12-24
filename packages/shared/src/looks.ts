@@ -1,4 +1,7 @@
-/** Everything a player can pick for their cat. The client decides what each looks like. */
+/** Everything a player can pick for their character. The client decides what each looks like. */
+
+export const SPECIES = ['cat', 'fox', 'bunny', 'bear'] as const;
+export type Species = (typeof SPECIES)[number];
 
 export const COATS = [
   'snow',
@@ -14,7 +17,7 @@ export const COATS = [
 ] as const;
 export type Coat = (typeof COATS)[number];
 
-export const PATTERNS = ['plain', 'socks', 'tabby', 'flame', 'patches', 'points'] as const;
+export const PATTERNS = ['plain', 'socks', 'tabby', 'flame', 'patches', 'points', 'mittens', 'mask'] as const;
 export type Pattern = (typeof PATTERNS)[number];
 
 export const EYES = ['ink', 'amber', 'leaf', 'sea', 'violet', 'berry'] as const;
@@ -71,6 +74,7 @@ export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as c
 export type Clothes = (typeof CLOTHES)[number];
 
 export interface Look {
+  species: Species;
   coat: Coat;
   pattern: Pattern;
   /** The color of the pattern. */
@@ -106,6 +110,7 @@ export interface Look {
 }
 
 const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
+  species: SPECIES,
   coat: COATS,
   pattern: PATTERNS,
   mark: COATS,
@@ -147,6 +152,14 @@ export function parseLook(value: unknown): Look | null {
 /** Whether two cats look just the same. */
 export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
 
+/** The fur most of them have, until the player picks something else. A cat's can be anything. */
+export const SPECIES_COATS: Record<Species, Partial<Look>> = {
+  cat: {},
+  fox: { coat: 'ginger', pattern: 'mittens', mark: 'midnight', nose: 'ink', beans: 'mauve' },
+  bunny: { coat: 'cream', pattern: 'plain', mark: 'cinnamon', nose: 'pink', beans: 'pink' },
+  bear: { coat: 'cocoa', pattern: 'plain', mark: 'midnight', nose: 'ink', beans: 'mauve' },
+};
+
 /** What each hat looks best in, until the player picks something else. */
 export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   none: {},
@@ -171,6 +184,7 @@ export function parseSavedLook(value: unknown): Look | null {
   // They used to be one of the cheeks, together with blush
   const hadWhiskers = cheeks === 'whiskers';
   return parseLook({
+    species: 'cat',
     otherEye: eyes,
     eyeShape: 'round',
     lashes: 'none',
@@ -207,6 +221,7 @@ export function randomLook(random: () => number = Math.random): Look {
   const clothesKind = random() < 0.4 ? 'none' : pick(CLOTHES);
   const eyes = pick(EYES);
   return {
+    species: pick(SPECIES),
     coat,
     pattern: pick(PATTERNS),
     mark: pick(COATS.filter((color) => color !== coat)),

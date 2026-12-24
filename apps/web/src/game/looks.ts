@@ -14,6 +14,7 @@ import type {
   Neckwear,
   Nose,
   Pattern,
+  Species,
   Whiskers,
 } from '@campfire/shared';
 
@@ -65,6 +66,8 @@ export const CLOTH_PAINTS: Record<Cloth, Paint> = {
   coal: { name: 'Coal', color: '#46414b' },
 };
 
+export const SPECIES_NAMES: Record<Species, string> = { cat: 'Cat', fox: 'Fox', bunny: 'Bunny', bear: 'Bear' };
+
 export const PATTERN_NAMES: Record<Pattern, string> = {
   plain: 'Plain',
   socks: 'Socks',
@@ -72,6 +75,8 @@ export const PATTERN_NAMES: Record<Pattern, string> = {
   flame: 'Flame',
   patches: 'Patches',
   points: 'Points',
+  mittens: 'Mittens',
+  mask: 'Mask',
 };
 
 export const CHEEK_NAMES: Record<Cheeks, string> = {

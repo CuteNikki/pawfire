@@ -28,12 +28,16 @@ const DAMPING = 0.42;
 const TURN_BEND = 0.035;
 const RISE_BEND = 0.06;
 const MOST = { turning: 8, rising: 6 };
+/** How much of all that a short tail does. */
+const SHORT_SHARE = 0.4;
 /** Longer steps would make the springs overshoot more and more. */
 const LONGEST_STEP = 1 / 60;
 
 /** A tail in four parts that hang together like springs, each trailing behind the one before. */
 export class Tail {
   readonly bones = PARTS.map(() => new THREE.Bone());
+  /** A short one is a single piece, and moves less. */
+  short = false;
   private time = 0;
   private parts = PARTS.map(() => ({ bend: 0, side: 0, bending: 0, siding: 0 }));
 
@@ -47,16 +51,13 @@ export class Tail {
     });
   }
 
-  get tip() {
-    return this.bones.at(-1);
-  }
-
   update(joints: Joints, push: TailPush, seconds: number) {
     // Whoever lies down has the ground right there, so nothing swings about
     const free = 1 - joints.rest;
     const turning = THREE.MathUtils.clamp(push.turning, -MOST.turning, MOST.turning) * TURN_BEND * free;
     const rising = THREE.MathUtils.clamp(push.rising, -MOST.rising, MOST.rising) * RISE_BEND * free;
     const damping = DAMPING + (1 - DAMPING) * joints.rest;
+    const share = this.short ? SHORT_SHARE : 1;
     this.time += seconds;
     const steps = Math.max(1, Math.ceil(seconds / LONGEST_STEP));
 
@@ -66,8 +67,8 @@ export class Tail {
       const steepness = PARTS[i]?.steepness ?? 0;
       if (!part) return;
       const flat = (PARTS[i - 1]?.steepness ?? 0) - steepness;
-      const bend = joints.tailLift + joints.tailCurl * curl + joints.tailFlat * flat - rising;
-      const side = joints.tailWag * wag + joints.tailSwing + joints.tailTip * flick - turning;
+      const bend = (joints.tailLift + joints.tailCurl * curl + joints.tailFlat * flat - rising) * share;
+      const side = (joints.tailWag * wag + joints.tailSwing + joints.tailTip * flick - turning) * share;
       const slowing = 2 * damping * Math.sqrt(firmness);
       const step = seconds / steps;
       for (let n = 0; n < steps; n++) {

@@ -1,6 +1,6 @@
 # Campfire
 
-A cozy multiplayer island for the browser. Make your own cat, walk around, chat, fish and sit by the fire with up to 12 friends.
+A cozy multiplayer island for the browser. Make your own cat, fox, bunny or bear, walk around, chat, fish and sit by the fire with up to 12 friends.
 
 It's still early: cooking, proximity voice chat, camps with
 lobby codes and a bigger map are planned.
@@ -18,20 +18,20 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 
 It plays with a keyboard and mouse, a controller, or on a phone. The hints on screen follow whatever was used last.
 
-| Key            | What it does                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                            |
-| Shift          | Run                                                                                           |
-| Space          | Jump, or get up                                                                               |
-| Drag, scroll   | Turn the camera, zoom                                                                         |
-| Enter          | Chat. `/help` lists the commands, `@` finds names                                             |
-| Q              | Emote wheel: hold, point and let go, or tap and click                                         |
-| 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                         |
-| E              | Interact with the cat next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu: your cat, the settings, leaving. Again to go back                                   |
-| F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock |
-| R              | Accept a hug from someone with open arms                                                      |
-| Tab            | See who is here, while held                                                                   |
+| Key            | What it does                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                               |
+| Shift          | Run                                                                                              |
+| Space          | Jump, or get up                                                                                  |
+| Drag, scroll   | Turn the camera, zoom                                                                            |
+| Enter          | Chat. `/help` lists the commands, `@` finds names                                                |
+| Q              | Emote wheel: hold, point and let go, or tap and click                                            |
+| 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |
+| E              | Interact with whoever is next to you: pat, hug, dance along, whisper. Works like the emote wheel |
+| Escape         | The menu: your character, the settings, leaving. Again to go back                                |
+| F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
+| R              | Accept a hug from someone with open arms                                                         |
+| Tab            | See who is here, while held                                                                      |
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
@@ -44,7 +44,7 @@ Settings in the menu has graphics settings for slower computers: resolution, sha
 ## How it's built
 
 - `apps/web`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
-  made in code: the cats are sculpted from
+  made in code: the characters are sculpted from
   distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
 - `packages/shared`: what both need to agree on: the island's shape, how players move, and the messages.

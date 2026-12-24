@@ -11,6 +11,7 @@ import {
   type Dance,
   type Emote,
   type Look,
+  type Species,
 } from '@campfire/shared';
 
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
@@ -35,7 +36,7 @@ import {
   type Action,
   type Joints,
 } from './cat-poses';
-import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes';
+import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { Fabric } from './fabric';
@@ -174,6 +175,10 @@ export class Cat {
   private turning = 0;
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
+  /** Its body and the line around it, and its head. */
+  private skins: THREE.SkinnedMesh[] = [];
+  private head = new THREE.Group();
+  private species: Species | null = null;
   private neckwear = new THREE.Group();
   private hat = new THREE.Group();
   private hatFabric = new Fabric('hat');
@@ -261,12 +266,11 @@ export class Cat {
       bones.hips.add(root);
     }
     this.root.add(bones.hips, this.contactShadow.mesh, this.hearts.root);
-    tail.tip?.add(this.tailFire.root);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail.bones]);
 
     const onBones = (material: THREE.Material | undefined) => {
-      const skin = new THREE.SkinnedMesh(catShapes.body, material);
+      const skin = new THREE.SkinnedMesh(catShapes.body(look.species), material);
       skin.bind(this.skeleton, new THREE.Matrix4());
       skin.castShadow = skin.receiveShadow = material !== outline;
       // Its bounds would be worked out anew for every pose, for a shape this small
@@ -274,13 +278,12 @@ export class Cat {
       this.root.add(skin);
       return skin;
     };
-    for (const material of [this.paint.body, outline]) onBones(material);
+    this.skins = [this.paint.body, outline].map(onBones);
     this.garment = [this.clothesFabric.materials.body, outline].map(onBones);
-    bones.head.add(outlined(catShapes.head, this.paint.head, outline));
     for (const name of ['leftArm', 'rightArm'] as const) {
       bones[name].add(outlined(catShapes[name], this.paint.arm, outline), this.sleeves[name]);
     }
-    bones.head.add(this.hat);
+    bones.head.add(this.head, this.hat);
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
     bones.chest.add(this.neckwear);
     this.bell.position.set(...BELL);
@@ -294,7 +297,20 @@ export class Cat {
     this.apply();
   }
 
+  private become(species: Species) {
+    if (species === this.species) return;
+    this.species = species;
+    for (const skin of this.skins) skin.geometry = catShapes.body(species);
+    this.head.clear();
+    this.head.add(outlined(catShapes.head(species), this.paint.head, outline));
+    const { line, end } = tailOf(species);
+    this.tail.short = !line;
+    const bone = this.tail.bones[end.bone];
+    if (bone) this.tailFire.moveTo(bone, end.spot);
+  }
+
   setLook(look: Look) {
+    this.become(look.species);
     this.paint.setLook(look);
     this.floatie.setColor(CLOTH_PAINTS[look.floatie].color);
     this.neckwear.clear();
@@ -332,6 +348,11 @@ export class Cat {
   /** For what it holds. */
   get chest(): THREE.Object3D {
     return this.bones.chest;
+  }
+
+  /** How much higher it is than a cat, in metres. */
+  get taller() {
+    return this.species ? TALLER[this.species] : 0;
   }
 
   get currentEmote() {

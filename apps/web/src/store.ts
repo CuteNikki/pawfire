@@ -6,11 +6,13 @@ import {
   parseSavedLook,
   randomLook,
   sameLook,
+  SPECIES_COATS,
   type Clothes,
   type Eyes,
   type Hat,
   type Look,
   type ServerEvent,
+  type Species,
 } from '@campfire/shared';
 
 import type { Device } from './device';
@@ -153,7 +155,8 @@ export function dropLook(look: Look) {
   save();
 }
 
-/** The colors the player had each hat and piece of clothing in, to find it like that again. */
+/** The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again. */
+const speciesCoats = { ...SPECIES_COATS };
 const hatColors = { ...HAT_COLORS };
 const clothesColors = { ...CLOTHES_COLORS };
 
@@ -161,6 +164,12 @@ const clothesColors = { ...CLOTHES_COLORS };
 export function setEyes(color: Eyes) {
   const { eyes, otherEye } = useStore.getState().look;
   setLook(eyes === otherEye ? { eyes: color, otherEye: color } : { eyes: color });
+}
+
+export function setSpecies(species: Species) {
+  const { species: before, coat, pattern, mark, nose, beans } = useStore.getState().look;
+  speciesCoats[before] = { coat, pattern, mark, nose, beans };
+  setLook({ species, ...speciesCoats[species] });
 }
 
 export function setHat(hat: Hat) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Neckwear } from '@campfire/shared';
+import type { Neckwear, Species } from '@campfire/shared';
 
 import {
   ball,
@@ -20,6 +20,8 @@ import {
 /**
  * The cat's shape, in metres, standing on y = 0 and looking along +z. The body is one skin over these
  * joints. The head and the arms never bend, and are shapes of their own.
+ *
+ * The other animals only have ears, a muzzle and a tail of their own, so whatever fits a cat fits them too.
  */
 
 /** Where each joint sits while the cat is sculpted. */
@@ -42,7 +44,6 @@ export const TAIL: readonly Vector[] = [
   [0, 0.345, -0.42],
   [0, 0.475, -0.425],
 ];
-const TAIL_WIDTHS = [0.045, 0.055, 0.068, 0.08, 0.062];
 
 const torso = join(
   0.04,
@@ -55,21 +56,52 @@ const leg = join(
   stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084),
   ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]),
 );
-/** The tail's middle line in short pieces, as a curve through its joints. `along` counts joints from its root. */
-const TAIL_LINE = (() => {
-  const curve = new THREE.CatmullRomCurve3(TAIL.map((joint) => new THREE.Vector3(...joint)));
-  const pieces = 12;
+/** A tail's middle line in short pieces, as a curve through its joints. `along` counts joints from its root. */
+function tailLine(joints: readonly Vector[], widths: readonly number[]) {
+  const curve = new THREE.CatmullRomCurve3(joints.map((joint) => new THREE.Vector3(...joint)));
+  const pieces = (joints.length - 1) * 3;
   return Array.from({ length: pieces + 1 }, (_, i) => {
-    const along = (i / pieces) * (TAIL.length - 1);
-    const from = Math.min(Math.floor(along), TAIL.length - 2);
-    const width = THREE.MathUtils.lerp(TAIL_WIDTHS[from] ?? 0, TAIL_WIDTHS[from + 1] ?? 0, along - from);
+    const along = (i / pieces) * (joints.length - 1);
+    const from = Math.min(Math.floor(along), joints.length - 2);
+    const width = THREE.MathUtils.lerp(widths[from] ?? 0, widths[from + 1] ?? 0, along - from);
     return { spot: curve.getPoint(i / pieces), along, width };
   });
-})();
-const tail = TAIL_LINE.slice(1).map((end, i) => {
-  const start = TAIL_LINE[i] ?? end;
-  return stick(start.spot.toArray(), end.spot.toArray(), start.width, end.width);
-});
+}
+type TailLine = ReturnType<typeof tailLine>;
+
+interface TailShape {
+  /** Missing for short ones, which move in one piece. */
+  line?: TailLine;
+  field: Field;
+  /** Where it ends, for a fire: which of its bones that is on, and where from there. */
+  end: { bone: number; spot: Vector };
+  /** The end that is as light as the belly, if it is. */
+  light?: { middle: Vector; size: number };
+}
+
+function longTail(line: TailLine, end: Vector, light?: TailShape['light']): TailShape {
+  const pieces = line.slice(1).map((to, i) => {
+    const from = line[i] ?? to;
+    return stick(from.spot.toArray(), to.spot.toArray(), from.width, to.width);
+  });
+  return { line, field: join(0.05, ...pieces), end: { bone: TAIL.length - 2, spot: end }, ...(light && { light }) };
+}
+
+const TAILS: Record<Species, TailShape> = {
+  cat: longTail(tailLine(TAIL, [0.045, 0.055, 0.068, 0.08, 0.062]), [0, 0.075, 0]),
+  // A big brush that ends in a point
+  fox: longTail(tailLine([...TAIL, [0, 0.6, -0.4]], [0.045, 0.072, 0.102, 0.116, 0.085, 0.02]), [0, 0.2, 0.01], {
+    middle: [0, 0.6, -0.41],
+    size: 0.17,
+  }),
+  bunny: {
+    field: ball([0, 0.238, -0.2], [0.088, 0.086, 0.084]),
+    end: { bone: 0, spot: [0, 0.06, -0.13] },
+    light: { middle: [0, 0.238, -0.2], size: 0.1 },
+  },
+  bear: { field: ball([0, 0.232, -0.178], [0.062, 0.06, 0.058]), end: { bone: 0, spot: [0, 0.05, -0.1] } },
+};
+export const tailOf = (species: Species) => TAILS[species];
 
 /** How high up the round paws are cut off, for flat soles to stand on. */
 export const SOLES = 0.022;
@@ -81,11 +113,11 @@ const CHEST = { joint: 6, from: 0.23, to: 0.43 };
 const TAIL_JOINT = 7;
 
 /** Where along the tail a spot is, counted in parts from its root. */
-function alongTail(spot: Vector) {
+function alongTail(tail: TailLine, spot: Vector) {
   const point = new THREE.Vector3(...spot);
   let [sum, total] = [0, 0];
-  for (const [i, end] of TAIL_LINE.slice(1).entries()) {
-    const start = TAIL_LINE[i] ?? end;
+  for (const [i, end] of tail.slice(1).entries()) {
+    const start = tail[i] ?? end;
     const line = new THREE.Line3(start.spot, end.spot);
     const part = line.closestPointToPointParameter(point, true);
     // Close to a corner both pieces have a say, or there would be a crease
@@ -96,21 +128,25 @@ function alongTail(spot: Vector) {
   return total > 0 ? sum / total : 0;
 }
 
-/** The parts of the skin, by the joint that moves them. */
 /** The body without its tail, for clothes. */
 export const BODY = join(0.05, torso, mirrored(leg));
 
+/** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
   [0, torso],
   [4, leg],
   [5, (x, y, z) => leg(-x, y, z)],
-  [TAIL_JOINT, join(0.01, ...tail)],
 ];
 
-function makeBody() {
-  const whole = join(0.05, torso, mirrored(leg), join(0.05, ...tail));
+function makeBody(species: Species) {
+  const tail = TAILS[species];
+  const whole = join(0.05, torso, mirrored(leg), tail.field);
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
-  const geometry = bend(sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.75, 0.22], 0.0165), SKIN);
+  const geometry = bend(
+    sculpt(field, [-0.46, -0.03, -0.62], [0.46, 0.75, 0.22], 0.0165),
+    [...SKIN, [TAIL_JOINT, tail.field]],
+    tail.line,
+  );
 
   markFolds(geometry, field);
   // No line inside the neckwear, where it would only peek out
@@ -123,9 +159,9 @@ function makeBody() {
 }
 
 /** Clothes follow the same joints as what's below them, but not the tail that comes out of them. */
-export const bendWithBody = (geometry: THREE.BufferGeometry) => bend(geometry, SKIN.slice(0, 3));
+export const bendWithBody = (geometry: THREE.BufferGeometry) => bend(geometry, SKIN);
 
-function bend(geometry: THREE.BufferGeometry, skin: typeof SKIN) {
+function bend(geometry: THREE.BufferGeometry, skin: typeof SKIN, tail?: TailLine) {
   // Every spot follows the joints it's closest to, so the skin bends softly between them
   const position = geometry.getAttribute('position');
   const joints = new Uint16Array(position.count * 4);
@@ -138,16 +174,16 @@ function bend(geometry: THREE.BufferGeometry, skin: typeof SKIN) {
     const pulls = near
       .map(({ joint, distance }) => ({ joint, pull: Math.exp((nearest - distance) / 0.014) }))
       .flatMap(({ joint, pull }) => {
-        if (joint === TAIL_JOINT) {
+        if (joint === TAIL_JOINT && tail) {
           // Every part passes on to the next one all along its length, so the tail bends in one curve
-          const along = THREE.MathUtils.clamp(alongTail(spot) - 0.5, 0, TAIL.length - 2);
+          const along = THREE.MathUtils.clamp(alongTail(tail, spot) - 0.5, 0, TAIL.length - 2);
           const before = Math.min(Math.floor(along), TAIL.length - 3);
           return [
             { joint: joint + before, pull: pull * (1 - (along - before)) },
             { joint: joint + before + 1, pull: pull * (along - before) },
           ];
         }
-        if (joint > 0) return [{ joint, pull }];
+        if (joint !== 0) return [{ joint, pull }];
         const chest = THREE.MathUtils.smoothstep(spot[1], CHEST.from, CHEST.to);
         return [
           { joint, pull: pull * (1 - chest) },
@@ -209,32 +245,95 @@ export function onHead(direction: THREE.Vector3, field = SKULL) {
   return direction.clone().multiplyScalar(distance);
 }
 
-function makeHead() {
-  const ear = wedge(EAR, 0.024, 0.15, 0);
-  const muzzle = mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06]));
-  const field = join(0.05, join(0.09, SKULL, mirrored(ear)), muzzle);
-  const geometry = sculpt(field, [-0.46, -0.32, -0.36], [0.46, 0.5, 0.36], 0.0145);
-
-  // The same triangle, smaller, on the front
-  const middle = [0, 1].map((axis) => EAR.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
-  const inner = EAR.map(([x, y]) => [x + ((middle[0] ?? 0) - x) * 0.44, y + ((middle[1] ?? 0) + 0.015 - y) * 0.44, 0]);
-  const pink = mirrored(wedge(inner as unknown as typeof EAR, 0.022, 1, 1));
-  measure(
-    geometry,
-    'zones',
-    (x, y, z) => (z > 0.03 ? pink(x, y, 0) : 0.1),
-    // The ears, from a straight line across their base up
-    (x, y) => 0.325 - Math.abs(x) * 0.5 - y,
-  );
-  return markFolds(geometry, field);
-}
+type Corners = readonly [Vector, Vector, Vector];
 
 /** The left ear's corners: the base on the crown, the base on the side, and the tip. */
-const EAR = [
+const CAT_EAR: Corners = [
   [0.08, 0.2, 0.02],
   [0.3, 0.09, 0.02],
   [0.286, 0.402, 0.012],
-] as const satisfies [Vector, Vector, Vector];
+];
+const FOX_EAR: Corners = [
+  [0.075, 0.2, 0.02],
+  [0.305, 0.1, 0.02],
+  [0.272, 0.476, 0.005],
+];
+
+interface EarShape {
+  /** The left one, and how softly it grows out of the head. */
+  ear: Field;
+  melt: number;
+  /** What's soft inside, as far as it's in front of a certain depth. */
+  inside: Field;
+  front: number;
+  /** Below 0 where it has the color of the ears instead of the coat. */
+  colored: Field;
+}
+
+/** An ear with three corners, and the same triangle, smaller, on its front. */
+function pointedEar(corners: Corners, colored: Field): EarShape {
+  const middle = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
+  const inner = corners.map(([x, y]): Vector => {
+    return [x + ((middle[0] ?? 0) - x) * 0.44, y + ((middle[1] ?? 0) + 0.015 - y) * 0.44, 0];
+  });
+  return {
+    ear: wedge(corners, 0.024, 0.15, 0),
+    melt: 0.09,
+    inside: wedge(inner as unknown as Corners, 0.022, 1, 1),
+    front: 0.03,
+    colored,
+  };
+}
+
+const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> = {
+  cat: {
+    // From a straight line across their base up
+    ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y),
+    muzzle: mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06])),
+    muzzleMelt: 0.05,
+  },
+  fox: {
+    // Only the tips
+    ...pointedEar(FOX_EAR, (_, y) => 0.375 - y),
+    // A snout, and cheeks that end in a point
+    muzzle: join(
+      0.05,
+      stick([0, -0.095, 0.2], [0, -0.112, 0.298], 0.1, 0.062),
+      mirrored(stick([0.24, -0.06, 0.02], [0.44, -0.165, 0.01], 0.13, 0.014)),
+    ),
+    muzzleMelt: 0.1,
+  },
+  bunny: {
+    ear: stick([0.105, 0.2, -0.01], [0.17, 0.585, -0.035], 0.052, 0.066, 0.55),
+    melt: 0.06,
+    inside: stick([0.122, 0.3, 0], [0.169, 0.575, 0], 0.024, 0.036),
+    front: -0.02,
+    colored: (_, y) => 0.3 - y,
+    muzzle: mirrored(ball([0.043, -0.1, 0.235], [0.074, 0.058, 0.064])),
+    muzzleMelt: 0.05,
+  },
+  bear: {
+    ear: ball([0.242, 0.235, 0], [0.108, 0.108, 0.062]),
+    melt: 0.05,
+    inside: ball([0.248, 0.245, 0], [0.062, 0.062, 0.062]),
+    front: 0.01,
+    colored: (x, y) => 0.315 - (Math.abs(x) + y) * Math.SQRT1_2,
+    muzzle: ball([0, -0.105, 0.24], [0.118, 0.085, 0.09]),
+    muzzleMelt: 0.04,
+  },
+};
+
+/** How much further up the ears go than a cat's, in metres. */
+export const TALLER: Record<Species, number> = { cat: 0, fox: 0.07, bunny: 0.24, bear: 0 };
+
+function makeHead(species: Species) {
+  const { ear, melt, inside, front, colored, muzzle, muzzleMelt } = HEADS[species];
+  const field = join(muzzleMelt, join(melt, SKULL, mirrored(ear)), muzzle);
+  const geometry = sculpt(field, [-0.5, -0.32, -0.36], [0.5, 0.7, 0.42], 0.0145);
+  const soft = mirrored(inside);
+  measure(geometry, 'zones', (x, y, z) => (z > front ? soft(x, y, 0) : 0.1), colored);
+  return markFolds(geometry, field);
+}
 
 /** Where neckwear goes, just under the chin. */
 export const NECK_HEIGHT = 0.487;
@@ -315,10 +414,12 @@ function spotsOf(geometry: THREE.BufferGeometry) {
   return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
 }
 
-/** What the cat can lie on, seen from the joint that moves it. The tail bends too much to lie on. */
+/** What a character can lie on, seen from the joint that moves it. The tail bends too much to lie on. */
 function makeTouching() {
-  const skin = spotsOf(catShapes.body);
-  const joints = catShapes.body.getAttribute('skinIndex');
+  // Close enough for the others: only their ears and noses are different
+  const body = catShapes.body('cat');
+  const skin = spotsOf(body);
+  const joints = body.getAttribute('skinIndex');
   const skinOf = (index: number, joint: Vector) =>
     skin.filter((_, i) => joints.getX(i) === index).map((spot) => spot.sub(new THREE.Vector3(...joint)));
   return {
@@ -326,7 +427,7 @@ function makeTouching() {
     chest: outermost(skinOf(CHEST.joint, JOINTS.chest)),
     leftLeg: outermost(skinOf(4, JOINTS.leftLeg)),
     rightLeg: outermost(skinOf(5, JOINTS.rightLeg)),
-    head: outermost(spotsOf(catShapes.head)),
+    head: outermost(spotsOf(catShapes.head('cat'))),
     leftArm: outermost(spotsOf(catShapes.leftArm)),
     rightArm: outermost(spotsOf(catShapes.rightArm)),
   };
@@ -343,12 +444,12 @@ class CatShapes {
     return geometry;
   }
 
-  get head() {
-    return this.get('head', makeHead);
+  head(species: Species) {
+    return this.get(`${species} head`, () => makeHead(species));
   }
 
-  get body() {
-    return this.get('body', makeBody);
+  body(species: Species) {
+    return this.get(`${species} body`, () => makeBody(species));
   }
 
   get leftArm() {

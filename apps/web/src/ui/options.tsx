@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useId, type ReactNode } from 'react';
 
 interface Props<Option extends string> {
@@ -68,14 +69,15 @@ export function Swatches<Option extends string>({
 export function Choices<Option extends string>({
   names,
   options,
+  short = false,
   ...props
-}: Props<Option> & { names: Record<Option, string> }) {
+}: Props<Option> & { names: Record<Option, string>; /** For four words in a row. */ short?: boolean }) {
   const { label, value, onChange, disabled } = props;
   // Of its own, as only one of all options with the same name can be picked
   const name = useId();
   return (
     <OptionGroup label={label} value={names[value]} disabled={disabled}>
-      <div className='grid grid-cols-3 gap-2'>
+      <div className={cn('grid gap-2', short ? 'grid-cols-4' : 'grid-cols-3')}>
         {options.map((option) => (
           <label
             key={option}

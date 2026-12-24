@@ -263,7 +263,10 @@ export class Game {
   };
 
   setLook(look: Look) {
+    const { taller } = this.me.cat;
     this.me.cat.setLook(look);
+    // Long ears need more room next to the menu
+    if (this.me.cat.taller !== taller) this.resize();
   }
 
   /** Puts the player's floatie on their cat, only to look at it. */
@@ -1070,7 +1073,9 @@ export class Game {
     const low = isLying(emote) ? LOW_EYES.lie : emote === 'sit' ? LOW_EYES.sit : EYE_HEIGHT;
     // From all of it up to its face, the closer the player zooms in on it
     const closer = THREE.MathUtils.smoothstep(1 - this.orbit.distance / this.fit, 0, 1 - MENU_ZOOM.min);
-    const height = this.isPosing ? THREE.MathUtils.lerp(Math.min(low, MENU_FRAME.middle), low, closer) : low;
+    const height = this.isPosing
+      ? THREE.MathUtils.lerp(Math.min(low, MENU_FRAME.middle + this.me.cat.taller / 2), low, closer)
+      : low;
     // The camera doesn't go under with it
     const y = this.sinking === null ? this.body.y : Math.max(this.body.y, -WADE_DEPTH);
     return new THREE.Vector3(this.body.x, y + height, this.body.z);
@@ -1102,7 +1107,8 @@ export class Game {
         width: Math.max(width * MENU_FRAME.least, width - left),
         height: Math.max(height * MENU_FRAME.least, height - bottom),
       };
-      const metres = Math.max(MENU_FRAME.width / free.width, MENU_FRAME.height / free.height) * height;
+      const metres =
+        Math.max(MENU_FRAME.width / free.width, (MENU_FRAME.height + this.me.cat.taller) / free.height) * height;
       const fit = metres / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       // Still zoomed in as much as before
       const zoom = this.orbit.range === DISTANCE ? 1 : this.orbit.distance / this.fit;

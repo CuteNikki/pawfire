@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import type { Vector } from './sculpt';
+
 const COLORS = ['#f2702e', '#ffa53b', '#ffe38a'];
 const PROFILE = [
   [0, 0],
@@ -51,8 +53,6 @@ export const BURN_SECONDS = 3.4;
 const FADE_SECONDS = 1.3;
 const SMOKE_SECONDS = 1.3;
 const FLAME_SIZE = 0.42;
-/** From the tail's last joint to its tip. */
-const TIP = 0.075;
 /** How much a flame points up, rather than along the tail. */
 const UPRIGHT = 0.85;
 const PUFFS = 5;
@@ -73,8 +73,13 @@ export class TailFire {
       return new THREE.Mesh(this.smoke, material);
     });
     this.root.add(this.flames.root, ...this.puffs);
-    this.root.position.y = TIP;
     this.root.visible = false;
+  }
+
+  /** Puts it on a tail, on the bone and at the spot where that one ends. */
+  moveTo(bone: THREE.Object3D, spot: Vector) {
+    bone.add(this.root);
+    this.root.position.set(...spot);
   }
 
   get burning() {
