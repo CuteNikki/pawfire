@@ -140,6 +140,7 @@ export const NECK_NAMES: Record<Neckwear, string> = {
 export const HAT_NAMES: Record<Hat, string> = {
   none: 'None',
   beanie: 'Beanie',
+  santa: 'Santa hat',
   straw: 'Straw hat',
   flowers: 'Flowers',
   frog: 'Frog',
@@ -157,7 +158,15 @@ export const CLOTHES_NAMES: Record<Clothes, string> = {
 };
 
 /** Those with something in the color of the print, whatever is printed on them. */
-export const MARKED: readonly (Hat | Clothes)[] = ['beanie', 'flowers', 'mushroom', 'shirt', 'raincoat', 'overalls'];
+export const MARKED: readonly (Hat | Clothes)[] = [
+  'beanie',
+  'santa',
+  'flowers',
+  'mushroom',
+  'shirt',
+  'raincoat',
+  'overalls',
+];
 
 export const CLOTH_PATTERN_NAMES: Record<ClothPattern, string> = {
   plain: 'Plain',

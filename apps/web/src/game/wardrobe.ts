@@ -97,6 +97,32 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
       ],
     };
   })(),
+  santa: (() => {
+    // Bent over to one side, down to the pompom
+    const bend: [Vector, number][] = [
+      [[0.02, 0.36, -0.04], 0.15],
+      [[0.09, 0.45, -0.06], 0.105],
+      [[0.18, 0.475, -0.07], 0.075],
+      [[0.27, 0.42, -0.07], 0.052],
+    ];
+    const felt = join(0.07, cap(0.024, 0.13, 0.34), ...bend.map(([at, size]) => ball(at, [size, size, size])));
+    const edge = 0.16;
+    const fluff = (x: number, y: number, z: number) => (sin(x * 70) + sin(y * 70) + sin(z * 70)) * 0.004;
+    const brim: Field = keep(
+      (x, y, z) => SKULL(x, y, z) - 0.058 - fluff(x, y, z),
+      (_, y, z) => abs(y - edge - z * 0.34) - 0.045,
+    );
+    const pompom: Field = (x, y, z) => hypot(x - 0.315, y - 0.36, z + 0.07) - 0.068 - fluff(x * 2, y * 2, z * 2) * 0.8;
+    return {
+      field: union(felt, brim, pompom),
+      edge: [edge, 0.34],
+      pieces: () => [
+        piece(sculptHat(felt), 'plain'),
+        piece(sculptHat(brim, 0.0115), 'mark'),
+        piece(sculptHat(pompom, 0.0115), 'mark'),
+      ],
+    };
+  })(),
   straw: (() => {
     // Tilted back, for the face to stay in the sun
     const height = (x: number, z: number) => 0.2 + z * 0.2 + sin(atan2(x, z) * 3) * 0.01 - hypot(x, z) ** 2 * 0.12;

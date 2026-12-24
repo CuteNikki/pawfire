@@ -67,7 +67,7 @@ export type Cloth = (typeof CLOTHS)[number];
 export const CLOTH_PATTERNS = ['plain', 'stripes', 'dots'] as const;
 export type ClothPattern = (typeof CLOTH_PATTERNS)[number];
 
-export const HATS = ['none', 'beanie', 'straw', 'flowers', 'frog', 'mushroom'] as const;
+export const HATS = ['none', 'beanie', 'santa', 'straw', 'flowers', 'frog', 'mushroom'] as const;
 export type Hat = (typeof HATS)[number];
 
 export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as const;
@@ -172,6 +172,7 @@ export const SPECIES_COATS: Record<Species, Partial<Look>> = {
 export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   none: {},
   beanie: { hatColor: 'pumpkin', hatPattern: 'plain', hatMark: 'chalk' },
+  santa: { hatColor: 'cherry', hatPattern: 'plain', hatMark: 'chalk' },
   straw: { hatColor: 'cherry', hatPattern: 'plain', hatMark: 'chalk' },
   flowers: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'chalk' },
   frog: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
