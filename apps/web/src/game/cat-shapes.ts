@@ -313,13 +313,13 @@ function pointedEar(corners: Corners, colored: Field, joints: readonly EarJoint[
 /** The middle line of a bunny's left ear, from where it leaves the skull, and how each part of it bends. */
 const BUNNY_EAR = new THREE.Line3(new THREE.Vector3(0.115, 0.235, -0.012), new THREE.Vector3(0.172, 0.6, -0.034));
 const BUNNY_BENDS = [
-  [0.45, 0.5, 0.5, 0],
-  [0.45, 0.58, 0.12, 0],
-  [0, 0.56, 0.12, 0.1],
-  [0, 0.48, 0.14, 0.3],
-  [0, 0.4, 0.16, 0.42],
-  [0, 0.32, 0.18, 0.34],
-  [0, 0.22, 0.2, 0.2],
+  [0.45, 0.42, 0.5, 0],
+  [0.45, 0.5, 0.12, 0],
+  [0, 0.48, 0.12, 0.1],
+  [0, 0.42, 0.14, 0.3],
+  [0, 0.34, 0.16, 0.42],
+  [0, 0.26, 0.18, 0.34],
+  [0, 0.18, 0.2, 0.2],
 ] as const;
 
 /** An ear along that line, as thick as given at even steps. */
@@ -350,14 +350,14 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
   cat: {
     // From a straight line across their base up
     ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, [
-      { at: [0.2, 0.17, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+      { at: [0.2, 0.17, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.3, flop: 0, swing: 0.3, lean: 0.5 },
       {
         at: [0.25, 0.28, 0],
         hinge: EAR_BASE,
         off: 0.105,
         out: 0.1,
         twist: 0,
-        fold: 1.4,
+        fold: 1.05,
         flop: 0,
         swing: 0.2,
         lean: 0.2,
@@ -369,14 +369,14 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
   fox: {
     // Only the tips
     ...pointedEar(FOX_EAR, (_, y) => 0.375 - y, [
-      { at: [0.2, 0.18, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+      { at: [0.2, 0.18, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.3, flop: 0, swing: 0.3, lean: 0.5 },
       {
         at: [0.25, 0.32, 0],
         hinge: EAR_BASE,
         off: 0.135,
         out: 0.1,
         twist: 0,
-        fold: 1.4,
+        fold: 1.05,
         flop: 0,
         swing: 0.2,
         lean: 0.2,
@@ -422,7 +422,7 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     front: 0.01,
     colored: (x, y) => 0.315 - (Math.abs(x) + y) * Math.SQRT1_2,
     joints: [
-      { at: [0.22, 0.2, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.4, flop: 0, swing: 0.3, lean: 0.5 },
+      { at: [0.22, 0.2, 0], hinge: EAR_BASE, off: 0, out: 0.2, twist: 0, fold: 0.3, flop: 0, swing: 0.3, lean: 0.5 },
     ],
     muzzle: ball([0, -0.105, 0.24], [0.118, 0.085, 0.09]),
     muzzleMelt: 0.04,
