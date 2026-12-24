@@ -1,4 +1,4 @@
-import { Dices } from 'lucide-react';
+import { Dices, Settings } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { cleanText, MAX_NAME_LENGTH, randomLook } from '@campfire/shared';
@@ -9,6 +9,7 @@ import type { Session } from '@/session';
 import { setLook, setName, useStore } from '@/store';
 
 import { LookEditor } from './look-editor';
+import { SettingsDialog } from './settings-dialog';
 
 /** From this share of the screen's width on, the card is at the bottom instead of next to the cat. */
 const FULL_WIDTH = 0.6;
@@ -77,6 +78,11 @@ export function JoinCard({ session }: { session: Session | null }) {
               >
                 <Dices />
               </Button>
+              <SettingsDialog>
+                <Button type='button' variant='outline' size='icon-lg' aria-label='Settings' title='Settings'>
+                  <Settings />
+                </Button>
+              </SettingsDialog>
               <Button size='lg' className='flex-1 font-bold' disabled={!ready}>
                 {joining ? 'Joining...' : 'Join the camp'}
               </Button>

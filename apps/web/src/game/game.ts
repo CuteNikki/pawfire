@@ -13,6 +13,7 @@ import {
   type Pose,
   type ServerEvent,
 } from '@campfire/shared';
+import { DEFAULT_SETTINGS, PLANTS, RESOLUTIONS, type Settings } from '@/settings';
 
 import { Avatar, RemoteAvatar } from './avatar';
 import { catShapes } from './cat-shapes';
@@ -55,6 +56,9 @@ export class Game {
   private speed = 0;
   private playing = false;
   private menu = { left: 0, bottom: 0 };
+  private settings = DEFAULT_SETTINGS;
+  /** When the last frames were drawn. */
+  private frames: number[] = [];
 
   private myId = '';
   private others = new Map<string, RemoteAvatar>();
@@ -101,6 +105,19 @@ export class Game {
 
   setLook(look: Look) {
     this.me.cat.setLook(look);
+  }
+
+  setSettings(settings: Settings) {
+    this.settings = settings;
+    this.sky.setShadows(settings.shadows);
+    this.island.plants.setAmount(PLANTS[settings.plants]);
+    this.creatures.root.visible = settings.animals;
+    this.resize();
+  }
+
+  /** Frames drawn in the last second. */
+  get fps() {
+    return this.frames.length;
   }
 
   setMenuSize(left: number, bottom: number) {
@@ -199,6 +216,8 @@ export class Game {
     const now = performance.now();
     const seconds = Math.min(LONGEST_FRAME, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    this.frames.push(now);
+    while ((this.frames[0] ?? now) <= now - 1000) this.frames.shift();
 
     if (this.playing) this.walk(seconds);
     this.me.update(this.pose(), seconds);
@@ -283,7 +302,7 @@ export class Game {
     const { clientWidth: width, clientHeight: height } = this.container;
     if (!width || !height) return;
     const { camera } = this.orbit;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * RESOLUTIONS[this.settings.resolution]);
     this.renderer.setSize(width, height);
     this.labels.setSize(width, height);
     camera.aspect = width / height;

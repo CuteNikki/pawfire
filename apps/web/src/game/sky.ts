@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom } from '@campfire/shared';
+import type { Settings } from '@/settings';
 
 import { disposeTree, SHADOW_DEPTH, toon } from './toon';
 
+const SHADOW_PIXELS = 2048;
 const HORIZON = '#fde3bf';
 const SUN_DIRECTION = new THREE.Vector3(0.55, 0.62, 0.52).normalize();
 
@@ -16,10 +18,11 @@ export class Sky {
   private dome: THREE.Mesh;
   private clouds: THREE.Group;
   private reach = 0;
+  private detail = 1;
 
   constructor() {
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
     this.sun.shadow.bias = -0.00008;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 1 + SHADOW_DEPTH;
@@ -30,8 +33,25 @@ export class Sky {
     this.root.add(this.dome, this.clouds, makeFarIslands());
   }
 
+  setShadows(shadows: Settings['shadows']) {
+    const { shadow } = this.sun;
+    // Without any shadows at all, toon materials would take the sun for a lamp
+    shadow.intensity = shadows === 'off' ? 0 : 1;
+    shadow.autoUpdate = shadows !== 'off';
+    this.detail = shadows === 'fine' ? 1 : 0.5;
+    const size = SHADOW_PIXELS * this.detail;
+    if (shadow.mapSize.x === size) return;
+    shadow.mapSize.set(size, size);
+    // Another one of the new size is made for the next frame
+    shadow.map?.dispose();
+    shadow.map = null;
+    shadow.needsUpdate = true;
+  }
+
   /** Sets how far from the player there are shadows, in metres. Closer in, they are finer. */
-  setShadowReach(reach: number) {
+  setShadowReach(farthest: number) {
+    // With fewer pixels to them, simple ones would be too coarse all the way
+    const reach = farthest * (this.detail === 1 ? 1 : 0.7);
     if (reach === this.reach) return;
     this.reach = reach;
     const { camera } = this.sun.shadow;
@@ -39,7 +59,7 @@ export class Sky {
     camera.right = camera.top = reach;
     camera.updateProjectionMatrix();
     // Coarser shadows need more distance from the surface they fall on, or they leave scratches on it
-    this.sun.shadow.normalBias = reach * 0.0028;
+    this.sun.shadow.normalBias = (reach * 0.0028) / this.detail;
   }
 
   /** Keeps the shadows around the player and the sky around the camera. */

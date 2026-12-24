@@ -1,4 +1,4 @@
-import { LogOut, Smile } from 'lucide-react';
+import { LogOut, Settings, Smile } from 'lucide-react';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 
 import { EMOTES, type Emote } from '@campfire/shared';
@@ -10,7 +10,9 @@ import { useStore } from '@/store';
 import { Chat } from './chat';
 import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
+import { Fps } from './fps';
 import { PlayerList } from './player-list';
+import { SettingsDialog } from './settings-dialog';
 
 function RoundButton({ label, ...props }: { label: string } & ComponentProps<typeof Button>) {
   return (
@@ -66,10 +68,17 @@ export function Hud({ session }: { session: Session }) {
         <RoundButton label='Emotes (Q)' onClick={() => setWheelOpen(true)}>
           <Smile />
         </RoundButton>
+        <SettingsDialog>
+          <RoundButton label='Settings'>
+            <Settings />
+          </RoundButton>
+        </SettingsDialog>
         <RoundButton label='Leave the camp' onClick={() => session.leave()}>
           <LogOut />
         </RoundButton>
       </div>
+
+      <Fps session={session} />
 
       {reconnecting ? (
         <output className='absolute top-16 left-1/2 -translate-x-1/2 rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>

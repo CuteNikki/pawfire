@@ -3,10 +3,12 @@ import { create } from 'zustand';
 import { parseLook, randomLook, type Look, type ServerEvent } from '@campfire/shared';
 
 import type { Session } from './session';
+import { parseSettings, type Settings } from './settings';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
 const SAVED = 'campfire:look';
+const SAVED_SETTINGS = 'campfire:settings';
 
 export interface Someone {
   name: string;
@@ -30,6 +32,7 @@ interface State {
   unsupported: boolean;
   name: string;
   look: Look;
+  settings: Settings;
   /** Everyone at the camp by id, oneself included. */
   players: Record<string, Someone>;
   /** One's own id. */
@@ -52,12 +55,21 @@ function readSaved(): Pick<State, 'name' | 'look'> {
   }
 }
 
+function readSettings() {
+  try {
+    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'));
+  } catch {
+    return parseSettings(null);
+  }
+}
+
 export const useStore = create<State>(() => ({
   session: null,
   phase: 'menu',
   error: null,
   unsupported: false,
   ...readSaved(),
+  settings: readSettings(),
   players: {},
   you: null,
   chat: [],
@@ -80,6 +92,16 @@ export function setName(name: string) {
 export function setLook(change: Partial<Look>) {
   useStore.setState(({ look }) => ({ look: { ...look, ...change } }));
   save();
+}
+
+export function setSettings(change: Partial<Settings>) {
+  const settings = { ...useStore.getState().settings, ...change };
+  useStore.setState({ settings });
+  try {
+    localStorage.setItem(SAVED_SETTINGS, JSON.stringify(settings));
+  } catch {
+    // Then it's only for this visit
+  }
 }
 
 let lineKey = 0;

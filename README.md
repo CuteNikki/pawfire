@@ -27,6 +27,8 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | 1 to 5         | Emotes, straight away                                 |
 | Tab            | See who is here, while held                           |
 
+The gear opens the graphics settings: resolution, shadows, plants and animals, for slower computers.
+
 ## How it's built
 
 - `apps/web`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are

@@ -441,21 +441,22 @@ function makeShells(room: Room, stars: boolean) {
 /** Everything that grows on the island or lies around on it, apart from the trees. */
 export class Plants {
   readonly root = new THREE.Group();
-  /** The tops of all flowers. */
+  /** The tops of all flowers that are shown. */
   readonly flowers: Spot[] = [];
-  private all: { mesh: THREE.InstancedMesh; most: number }[];
+  private all: { mesh: THREE.InstancedMesh; most: number; flowers: { all: Spot[]; shown: Spot[] } }[];
 
   constructor(air: Air) {
     // So that no two kinds share a bed
     const taken: Bed[] = [];
     const room = new Room();
+    const [daisies, lavender]: [Spot[], Spot[]] = [[], []];
     const meshes = [
       makeBushes(room, air, false, taken),
       makeBushes(room, air, true, taken),
       makeMushrooms(room, true),
       makeMushrooms(room, false),
-      makeDaisies(room, air, this.flowers, taken),
-      makeLavender(room, air, this.flowers, taken),
+      makeDaisies(room, air, daisies, taken),
+      makeLavender(room, air, lavender, taken),
       makeFerns(room, air),
       makeReeds(room, air),
       makePebbles(room),
@@ -464,12 +465,21 @@ export class Plants {
       // Around all of the others
       makeGrass(room, air),
     ];
-    this.all = meshes.map((mesh) => ({ mesh, most: mesh.count }));
+    // In the order they're in above
+    const tops = [[], [], [], [], daisies, lavender];
+    this.all = meshes.map((mesh, i) => ({ mesh, most: mesh.count, flowers: { all: tops[i] ?? [], shown: [] } }));
+    this.setAmount(1);
     this.root.add(...meshes);
   }
 
   /** Shows only this share of them, from 0 to 1. */
   setAmount(amount: number) {
-    for (const { mesh, most } of this.all) mesh.count = Math.round(most * amount);
+    for (const { mesh, most, flowers } of this.all) {
+      mesh.count = Math.round(most * amount);
+      mesh.visible = mesh.count > 0;
+      flowers.shown = flowers.all.slice(0, mesh.count);
+    }
+    // The same list again, as the bees hold on to it
+    this.flowers.splice(0, Infinity, ...this.all.flatMap(({ flowers }) => flowers.shown));
   }
 }

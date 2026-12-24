@@ -17,8 +17,10 @@ export class Session {
 
   constructor(container: HTMLElement) {
     this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
-    this.unsubscribe = useStore.subscribe(({ look }, before) => {
+    this.game.setSettings(useStore.getState().settings);
+    this.unsubscribe = useStore.subscribe(({ look, settings }, before) => {
       if (look !== before.look) this.game.setLook(look);
+      if (settings !== before.settings) this.game.setSettings(settings);
     });
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
@@ -64,6 +66,11 @@ export class Session {
 
   emote(emote: Emote) {
     this.game.emote(emote);
+  }
+
+  /** Frames drawn in the last second. */
+  get fps() {
+    return this.game.fps;
   }
 
   dispose() {
