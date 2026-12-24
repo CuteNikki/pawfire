@@ -21,6 +21,8 @@ export interface ChatLine {
   /** Nobody, for lines such as "Mochi joined". */
   name: string | null;
   text: string;
+  /** Only the two of them can read it. */
+  whisper?: boolean;
 }
 
 interface State {
@@ -42,6 +44,8 @@ interface State {
   /** The same to pat or hug. `open` is for whoever holds their arms open. */
   neighbor: { id: string; slot: HTMLElement; open: boolean } | null;
   chat: ChatLine[];
+  /** Who gets what is typed into the chat, unless it's everyone. */
+  whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
 }
 
 function readSaved(): Pick<State, 'name' | 'look'> {
@@ -79,6 +83,7 @@ export const useStore = create<State>(() => ({
   partner: null,
   neighbor: null,
   chat: [],
+  whisperTo: null,
 }));
 
 function save() {
@@ -112,8 +117,8 @@ export function setSettings(change: Partial<Settings>) {
 
 let lineKey = 0;
 
-function addLine(name: string | null, text: string) {
-  useStore.setState(({ chat }) => ({ chat: [...chat, { key: lineKey++, name, text }].slice(-CHAT_LINES) }));
+export function addLine(name: string | null, text: string, whisper = false) {
+  useStore.setState(({ chat }) => ({ chat: [...chat, { key: lineKey++, name, text, whisper }].slice(-CHAT_LINES) }));
 }
 
 export function setPortrait(id: string, portrait: string) {
@@ -125,7 +130,7 @@ export function setPortrait(id: string, portrait: string) {
 
 /** Keeps what the interface shows up to date with the server. */
 export function applyEvent(event: ServerEvent) {
-  const { players, phase } = useStore.getState();
+  const { players, phase, you } = useStore.getState();
   switch (event.type) {
     case 'welcome':
       if (phase === 'reconnecting') addLine(null, 'Back online');
@@ -147,6 +152,7 @@ export function applyEvent(event: ServerEvent) {
       break;
     }
     case 'chat':
-      addLine(event.name, event.text);
+      if (event.to === undefined) addLine(event.name, event.text);
+      else addLine(event.id === you ? `To ${players[event.to]?.name}` : `${event.name} whispers`, event.text, true);
   }
 }

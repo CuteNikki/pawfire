@@ -1,4 +1,4 @@
-import { Users } from 'lucide-react';
+import { MessageCircle, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { MAX_PLAYERS } from '@campfire/shared';
@@ -72,10 +72,24 @@ export function PlayerList() {
                 {portrait && <img src={portrait} alt='' className='size-full' />}
               </span>
               <span className='min-w-0 flex-1 truncate font-bold'>{name}</span>
-              {id === you && (
+              {id === you ? (
                 <span className='rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground'>
                   You
                 </span>
+              ) : (
+                <Button
+                  variant='ghost'
+                  size='icon'
+                  className='rounded-full'
+                  aria-label={`Whisper to ${name}`}
+                  title='Whisper'
+                  onClick={() => {
+                    setClicked(false);
+                    useStore.setState({ whisperTo: { id, name, write: true } });
+                  }}
+                >
+                  <MessageCircle />
+                </Button>
               )}
             </li>
           ))}

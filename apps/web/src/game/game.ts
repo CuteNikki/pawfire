@@ -48,6 +48,8 @@ const NEIGHBOR = { near: 1.6, far: 2 };
 const OPEN_ARMS = { near: 2.5, far: 3 };
 /** The most one of them can be above the other. */
 const SAME_LEVEL = 0.6;
+/** What whoever opens their arms whispers. */
+const OFFERS = ['Hug?', 'Hug? :3', 'Wanna hug?'] as const;
 /** How far those who hug are apart, in metres. */
 const HUG_DISTANCE = 0.37;
 /**
@@ -215,7 +217,11 @@ export class Game {
     if (!this.playing || !neighbor || this.errand) return;
     if (touch === 'hug' && !neighbor.open) {
       if (this.currentEmote === 'openArms') this.stopEmote();
-      else this.act('openArms', null, neighbor.id);
+      else {
+        this.act('openArms', null, neighbor.id);
+        const text = OFFERS[Math.floor(Math.random() * OFFERS.length)] ?? OFFERS[0];
+        this.send({ type: 'chat', text, to: neighbor.id });
+      }
       return;
     }
     if (isLasting(this.currentEmote)) this.stopEmote();
@@ -322,7 +328,7 @@ export class Game {
         else if (event.dance) this.me.cat.correct(event.dance);
         break;
       case 'chat':
-        (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text);
+        (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined);
         break;
       case 'correct':
         this.moveTo(event.pose);

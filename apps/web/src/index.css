@@ -85,9 +85,13 @@
     @apply max-w-full truncate rounded-full bg-foreground/75 px-2.5 py-0.5 text-sm font-bold text-background;
   }
   .player-bubble {
-    @apply rounded-lg bg-card px-3 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
+    @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
+  }
+  .player-bubble-whisper {
+    @apply bg-accent text-accent-foreground italic;
   }
   .player-bubble-text {
-    @apply line-clamp-4;
+    /* It cuts off what sticks out, which slanted letters do */
+    @apply line-clamp-4 px-1;
   }
 }

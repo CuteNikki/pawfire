@@ -29,7 +29,7 @@ export class Session {
 
   join() {
     this.connection?.close();
-    useStore.setState({ phase: 'joining', error: null, chat: [] });
+    useStore.setState({ phase: 'joining', error: null, chat: [], whisperTo: null });
     this.connection = new Connection({
       hello: () => {
         const { name, look, phase } = useStore.getState();
@@ -62,8 +62,9 @@ export class Session {
     this.game.setMenuSize(left, bottom);
   }
 
-  say(text: string) {
-    this.connection?.send({ type: 'chat', text });
+  /** To everyone, or only to the player with the id `to`. */
+  say(text: string, to?: string) {
+    this.connection?.send({ type: 'chat', text, to });
   }
 
   get currentEmote() {

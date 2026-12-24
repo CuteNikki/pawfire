@@ -76,8 +76,9 @@ export class Avatar {
     return needed ? slot : null;
   }
 
-  say(text: string) {
+  say(text: string, whispered: boolean) {
     this.words.textContent = text;
+    this.bubble.classList.toggle('player-bubble-whisper', whispered);
     this.bubble.hidden = false;
     this.bubbleTime = BUBBLE_SECONDS;
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));

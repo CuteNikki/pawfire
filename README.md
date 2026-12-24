@@ -22,7 +22,7 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 | Shift          | Run                                                   |
 | Space          | Jump, or get up                                       |
 | Drag, scroll   | Turn the camera, zoom                                 |
-| Enter          | Chat                                                  |
+| Enter          | Chat, or `/w name` to whisper to one player           |
 | Q              | Emote wheel: hold, point and let go, or tap and click |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over |
 | F              | Dance the same as someone who dances next to you      |

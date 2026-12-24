@@ -53,7 +53,8 @@ export type ClientEvent =
   | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
   /** `to` is someone else's id. A hug only happens if they have their arms open. */
   | { type: 'touch'; touch: Touch; to: string }
-  | { type: 'chat'; text: string };
+  /** `to` is for a whisper, which only that player gets. */
+  | { type: 'chat'; text: string; to?: string | undefined };
 
 export type ServerEvent =
   /** `time` is the server's clock in ms, here and below. */
@@ -64,7 +65,8 @@ export type ServerEvent =
   | { type: 'moves'; time: number; moves: [id: string, pose: Pose][] }
   /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch is for. */
   | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string }
-  | { type: 'chat'; id: string; name: string; text: string }
+  /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
+  | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
 
@@ -127,7 +129,10 @@ export function parseClientEvent(message: string): ClientEvent | null {
     }
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
-      return text ? { type: 'chat', text } : null;
+      const { to } = event;
+      // A whisper with something wrong with it must never become a message to everyone
+      if (!text || (to !== undefined && typeof to !== 'string')) return null;
+      return { type: 'chat', text, to };
     }
     default:
       return null;

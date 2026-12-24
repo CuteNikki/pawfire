@@ -166,3 +166,17 @@ test('pats reach whoever is close, whatever they are doing', () => {
   // Whoever is patted stays seated
   expect(join('dora')[0]).toMatchObject({ players: [{ emote: 'sit' }, {}, {}, {}] });
 });
+
+test('a whisper reaches one player and nobody else', () => {
+  const { camp, join } = setup();
+  const [anna, ben, cleo] = [join('anna'), join('ben'), join('cleo')];
+  const chats = (inbox: ServerEvent[]) => inbox.filter((event) => event.type === 'chat');
+  camp.handle('anna', { type: 'chat', text: 'psst', to: 'ben' });
+  const whisper = { type: 'chat', id: 'anna', name: 'anna', text: 'psst', to: 'ben' } as const;
+  expect(chats(anna)).toEqual([whisper]);
+  expect(chats(ben)).toEqual([whisper]);
+  // Someone who has left doesn't make it a message to everyone
+  camp.handle('anna', { type: 'chat', text: 'still there?', to: 'gone' });
+  expect(chats(cleo)).toEqual([]);
+  expect(chats(anna).length).toBe(1);
+});

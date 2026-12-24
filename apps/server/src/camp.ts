@@ -95,7 +95,7 @@ export class Camp {
         return;
       case 'chat':
         if (!member.chats.take(this.now())) return;
-        this.broadcast({ type: 'chat', id, name: player.name, text: event.text });
+        this.say(member, event.text, event.to);
     }
   }
 
@@ -108,6 +108,16 @@ export class Camp {
       moves.push([id, member.player.pose]);
     }
     if (moves.length) this.broadcast({ type: 'moves', time: this.time, moves });
+  }
+
+  private say({ player: { id, name }, send }: Member, text: string, to: string | undefined) {
+    if (to === undefined) {
+      this.broadcast({ type: 'chat', id, name, text });
+      return;
+    }
+    const other = this.members.get(to);
+    if (!other || to === id) return;
+    for (const tell of [send, other.send]) tell({ type: 'chat', id, name, text, to });
   }
 
   private touch(player: Player, touch: Touch, to: string) {
