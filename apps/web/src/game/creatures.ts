@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom, DOCK, floorHeight, PROPS, surfaceAt, terrainHeight, topOf } from '@campfire/shared';
 
-import { isFree, randomSpot, type Spot } from './scatter';
+import { changeShader, isFree, randomSpot, type Spot } from './scatter';
 import { disposeTree, painted, toon } from './toon';
 
 /** A player, as the animals see them. */
@@ -93,7 +93,7 @@ class Flock {
     geometry.setAttribute('angle', this.angles);
 
     const material = toon({ vertexColors: true, side: THREE.DoubleSide });
-    material.onBeforeCompile = (shader) => {
+    changeShader(material, 'animal', (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float wing;\nattribute float angle;')
         .replace(
@@ -115,8 +115,7 @@ class Flock {
         '#include <normal_fragment_begin>',
         'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
       );
-    };
-    material.customProgramCacheKey = () => 'animal';
+    });
 
     this.mesh = new THREE.InstancedMesh(geometry, material, homes.length);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

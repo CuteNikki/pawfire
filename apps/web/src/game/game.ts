@@ -208,8 +208,9 @@ export class Game {
 
     const eyes = this.eyes();
     this.orbit.update(eyes, seconds);
-    this.island.update(seconds);
-    this.creatures.update(seconds, this.whoIsThere(seconds));
+    const visitors = this.whoIsThere(seconds);
+    this.island.update(seconds, visitors, this.orbit.camera.position, eyes);
+    this.creatures.update(seconds, visitors);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.portraits.takeNext(this.renderer);
@@ -223,9 +224,10 @@ export class Game {
     for (const id of this.visitors.keys()) if (!cats.has(id)) this.visitors.delete(id);
     for (const [id, { cat }] of cats) {
       const { x, y, z } = cat.root.position;
-      const seen = this.visitors.get(id);
-      const moved = !seen || Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005;
-      this.visitors.set(id, { x, y, z, still: moved ? 0 : seen.still + seconds, head: cat.headTop() });
+      const seen = this.visitors.get(id) ?? { x: Infinity, y, z, still: 0, head: cat.headTop() };
+      const moved = Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005;
+      Object.assign(seen, { x, y, z, still: moved ? 0 : seen.still + seconds, head: cat.headTop() });
+      this.visitors.set(id, seen);
     }
     return [...this.visitors.values()];
   }

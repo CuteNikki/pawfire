@@ -2,15 +2,22 @@ import * as THREE from 'three';
 
 import { between, isOnPath, PROPS, terrainHeight } from '@campfire/shared';
 
+import { PUSHES } from './rustle';
+
 export interface Spot {
   x: number;
   y: number;
   z: number;
 }
 
-/** Seconds, shared by everything that sways. */
-export interface Clock {
-  value: number;
+/** What moves plants, shared by all of their shaders. */
+export interface Air {
+  /** Seconds, for the wind. */
+  time: { value: number };
+  /** Spots that push plants aside, and how far. */
+  pushes: { value: THREE.Vector4[] };
+  /** Metres from the camera to the player it looks at. */
+  sight: { value: number };
 }
 
 const helper = new THREE.Object3D();
@@ -35,6 +42,34 @@ export function isFree({ x, z }: Spot, margin: number, camp = 8.5) {
   if (Math.hypot(x, z) < camp || isOnPath(x, z, margin)) return false;
   return PROPS.every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + margin);
 }
+
+/** Who grows where, so that nothing grows inside something else. */
+export class Room {
+  private taken = new Map<string, { x: number; z: number; radius: number }[]>();
+
+  /** Whether nothing is within `radius` metres of a spot. */
+  isFree({ x, z }: Spot, radius: number) {
+    // Nothing is wider than one of the squares it's kept in
+    for (const [dx, dz] of AROUND) {
+      const near = this.taken.get(key(x + dx, z + dz)) ?? [];
+      if (near.some((other) => Math.hypot(other.x - x, other.z - z) < other.radius + radius)) return false;
+    }
+    return true;
+  }
+
+  /** Takes a spot, unless it's too close to something. */
+  take(spot: Spot, radius: number) {
+    if (!this.isFree(spot, radius)) return false;
+    const square = this.taken.get(key(spot.x, spot.z)) ?? [];
+    square.push({ x: spot.x, z: spot.z, radius });
+    this.taken.set(key(spot.x, spot.z), square);
+    return true;
+  }
+}
+
+const SQUARE = 2;
+const key = (x: number, z: number) => `${Math.floor(x / SQUARE)} ${Math.floor(z / SQUARE)}`;
+const AROUND = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x * SQUARE, z * SQUARE] as const));
 
 /** A patch that one kind of plant grows in. */
 export interface Bed extends Spot {
@@ -93,7 +128,7 @@ export function scatter(
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   let placed = 0;
-  for (let attempt = 0; attempt < count * 12 && placed < count; attempt++) {
+  for (let attempt = 0; attempt < count * 20 && placed < count; attempt++) {
     if (!put(matrix, color)) continue;
     mesh.setMatrixAt(placed, matrix);
     mesh.setColorAt(placed, color);
@@ -105,10 +140,28 @@ export function scatter(
   return mesh;
 }
 
+type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
+
+/** Changes a material's shader, on top of earlier changes. The name tells different changes apart. */
+export function changeShader<Material extends THREE.Material>(
+  material: Material,
+  name: string,
+  change: (shader: Shader) => void,
+) {
+  const earlier = material.onBeforeCompile;
+  const key = Object.hasOwn(material, 'customProgramCacheKey') ? material.customProgramCacheKey() : '';
+  material.onBeforeCompile = (shader, renderer) => {
+    earlier.call(material, shader, renderer);
+    change(shader);
+  };
+  material.customProgramCacheKey = () => `${key} ${name}`;
+  return material;
+}
+
 /** Lets a material's corners sway in the wind, more the higher up they are. */
-export function sway<Material extends THREE.Material>(material: Material, time: Clock, strength: number) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.time = time;
+export const sway = <Material extends THREE.Material>(material: Material, air: Air, strength: number) =>
+  changeShader(material, `sway-${strength}`, (shader) => {
+    shader.uniforms.time = air.time;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float time;')
       .replace(
@@ -118,26 +171,67 @@ export function sway<Material extends THREE.Material>(material: Material, time: 
         float wind = sin(time * 1.6 + spot.x * 0.35 + spot.y * 0.25) + 0.4 * sin(time * 3.7 + spot.x);
         transformed.xz += wind * ${strength.toFixed(4)} * position.y * position.y;`,
       );
-  };
-  material.customProgramCacheKey = () => `sway-${strength}`;
-  return material;
-}
+  });
+
+/**
+ * Lets a plant give way to whoever walks through it, by at most `reach` metres. Small ones lean aside as a whole.
+ * Those that are `wide` part around the player instead.
+ */
+export const giveWay = <Material extends THREE.Material>(material: Material, air: Air, reach: number, wide = false) =>
+  changeShader(material, `give-way-${reach}-${wide}`, (shader) => {
+    shader.uniforms.pushes = air.pushes;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform vec4 pushes[${PUSHES}];`)
+      .replace(
+        '#include <project_vertex>',
+        `vec3 place = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+        vec2 give = vec2(0.0);
+        for (int i = 0; i < ${PUSHES}; i++) {
+          vec2 away = ${wide ? 'place.xz' : 'instanceMatrix[3].xz'} - pushes[i].xz;
+          float distance_ = length(away);
+          // Not from high above them
+          float near = (1.0 - smoothstep(0.1, 0.85, distance_)) * (1.0 - smoothstep(0.5, 1.1, pushes[i].y - instanceMatrix[3].y));
+          give += away / max(distance_, 0.12) * near * pushes[i].w;
+        }
+        // Their roots stay where they are
+        give *= ${reach.toFixed(3)} / max(1.0, length(give)) * clamp((place.y - instanceMatrix[3].y) / 0.35, 0.0, 1.3);
+        vec3 bent = vec3(give.x, -0.35 * length(give), give.y);
+        // Into the copy's own turn and scale
+        transformed += transpose(mat3(instanceMatrix)) * bent / dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz);
+        #include <project_vertex>`,
+      );
+  });
+
+/** Leaves out what's between the camera and the player, so that they can see themselves in the woods. */
+export const seeThrough = <Material extends THREE.Material>(material: Material, air: Air) =>
+  changeShader(material, 'see-through', (shader) => {
+    shader.uniforms.sight = air.sight;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float sight;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float ahead = vViewPosition.z;
+        // Wide enough for the player and what's around them, with a soft edge of ever fewer dots
+        float aside = length(vViewPosition.xy) / max(ahead, 0.01);
+        float hidden = (1.0 - smoothstep(0.17, 0.27, aside)) * smoothstep(0.5, 1.1, sight - ahead);
+        hidden = max(hidden, 1.0 - smoothstep(0.7, 1.4, length(vViewPosition)));
+        float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (hidden > dots) discard;`,
+      );
+  });
 
 /** Lights both sides of a material's triangles by the same normal. Leaves seen from behind would be dark. */
-export function sameFromBehind<Material extends THREE.Material>(material: Material) {
-  const { onBeforeCompile } = material;
-  const key = material.customProgramCacheKey();
-  material.onBeforeCompile = (shader, renderer) => {
-    onBeforeCompile.call(material, shader, renderer);
+export const sameFromBehind = <Material extends THREE.Material>(material: Material) =>
+  changeShader(material, 'both-sides', (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
     );
-  };
-  material.customProgramCacheKey = () => `${key}-both`;
-  return material;
-}
+  });
 
 /** For thin leaves, lit like the ground they stand on, so they blend into it. */
-export const leaves = (time: Clock, strength: number, parameters: THREE.MeshLambertMaterialParameters = {}) =>
-  sameFromBehind(sway(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...parameters }), time, strength));
+export function leaves(air: Air, strength: number, parameters: THREE.MeshLambertMaterialParameters = {}) {
+  const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...parameters });
+  return sameFromBehind(giveWay(sway(material, air, strength), air, 0.3));
+}

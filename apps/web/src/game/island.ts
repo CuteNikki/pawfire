@@ -18,8 +18,10 @@ import {
   type PropKind,
 } from '@campfire/shared';
 
+import type { Visitor } from './creatures';
 import { clump, grassColor, Plants } from './plants';
-import { place, sameFromBehind, sway, type Clock } from './scatter';
+import { Rustle } from './rustle';
+import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
 import { disposeTree, drawn, outlined, painted, toon } from './toon';
 
 const COLORS = {
@@ -41,9 +43,9 @@ const WORLD_SIZE = WORLD_HALF_SIZE * 2;
 /** Everything on the island that stands still or moves by itself. */
 export class Island {
   readonly root = new THREE.Group();
-  /** Seconds, shared by everything that sways. */
-  private time: Clock = { value: 0 };
-  readonly plants = new Plants(this.time);
+  private rustle = new Rustle();
+  private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: 5 } };
+  readonly plants = new Plants(this.air);
   private flames: THREE.Mesh[] = [];
   private embers: THREE.Points;
   private fireLight = new THREE.PointLight('#ff9a4a', 14, 12, 1.8);
@@ -65,9 +67,11 @@ export class Island {
     this.root.add(this.makeFlames(), this.embers);
   }
 
-  update(seconds: number) {
-    this.time.value += seconds;
-    const time = this.time.value;
+  update(seconds: number, visitors: readonly Visitor[], camera: THREE.Vector3, eyes: THREE.Vector3) {
+    this.air.time.value += seconds;
+    this.air.sight.value = camera.distanceTo(eyes);
+    this.rustle.update(seconds, visitors, eyes);
+    const time = this.air.time.value;
     this.flames.forEach((flame, i) => {
       const flicker = Math.sin(time * (9 + i * 2.3) + i * 2) * 0.12 + Math.sin(time * (5.3 + i)) * 0.08;
       flame.scale.set(1 - flicker * 0.5, 1 + flicker, 1 - flicker * 0.5);
@@ -119,7 +123,12 @@ export class Island {
     });
     const trunk = painted(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 9).translate(0, 0.6, 0), COLORS.bark);
     const material = toon({ vertexColors: true, side: THREE.DoubleSide });
-    return standing('pine', mergeGeometries([...layers, trunk]), sway(material, this.time, 0.0018), '#d5e6c4');
+    return standing(
+      'pine',
+      mergeGeometries([...layers, trunk]),
+      seeThrough(sway(material, this.air, 0.0018), this.air),
+      '#d5e6c4',
+    );
   }
 
   private makeOaks() {
@@ -145,7 +154,7 @@ export class Island {
     return standing(
       'oak',
       mergeGeometries([...crown, ...wood]),
-      sameFromBehind(sway(material, this.time, 0.0018)),
+      sameFromBehind(seeThrough(sway(material, this.air, 0.0018), this.air)),
       '#e6f0b8',
     );
   }
@@ -244,7 +253,7 @@ export class Island {
           #include <fog_fragment>
         }`,
     });
-    material.uniforms.time = this.time;
+    material.uniforms.time = this.air.time;
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), material);
     return sea;
   }
