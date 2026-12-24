@@ -26,8 +26,22 @@ export const REST = {
   leftLeg: 0,
   rightLeg: 0,
   legSpread: 0,
+  /** Every part of the tail further up than the one before, or to the left. */
   tailLift: 0,
   tailWag: 0,
+  /** Around its root instead of to the side, for lying down. */
+  tailRoll: 0,
+  /** The tip ahead, over the back, or below 0 away from it. */
+  tailCurl: 0,
+  /** All of it around to one side, and only the tip. */
+  tailSwing: 0,
+  tailTip: 0,
+  /** 1 for straight out behind instead of curved up. */
+  tailFlat: 0,
+  /** How far it shakes from side to side, too fast for anything but a tail. */
+  tailShake: 0,
+  /** 1 for all its fur on end. */
+  tailPuff: 0,
   /** How far the head is off the middle of the shoulders, to the left, in metres. */
   headShift: 0,
   /** The same, to the front. */
@@ -102,8 +116,6 @@ const step: Take = (pose, stride, effort) => {
   pose.shift = sin(stride) * 0.012;
   pose.sway = sin(stride) * 0.04;
   pose.chestSway = sin(stride) * -0.05;
-  pose.tailWag = sin(stride) * 0.25;
-  pose.tailLift = effort * 0.14;
   surge(pose, stride, 0.03);
 };
 
@@ -159,7 +171,6 @@ const sit: Take = (pose) => {
   pose.leftArm = pose.rightArm = 0.72;
   pose.leftArmSwing = pose.rightArmSwing = 0.15;
   pose.lean = -0.06;
-  pose.tailLift = 0;
 };
 
 /** On its belly, with its chin on the ground and its paws beside its shoulders: ahead is where the head is. */
@@ -210,7 +221,7 @@ const SIDE_TAKES: readonly Take[] = [
     pose.rightArmSwing = -0.9 + sin(time * 1.3) * 0.25;
     pose.leftLeg = 0.1;
     pose.rightLeg = -0.15 + sin(time * 1.3 + 1) * 0.12;
-    pose.tailWag = sin(time * 1.6) * 0.35;
+    pose.tailRoll = sin(time * 1.6) * 0.35;
   },
 ];
 
@@ -230,12 +241,126 @@ const lieOnBack: Take = (pose) => {
   pose.tailLift = -1.3;
 };
 
+/** Now and then, for a moment: up to 1 and back, `length` seconds long, every `every` seconds. */
+const nowAndThen = (time: number, every: number, length: number) => {
+  const part = (time % every) / length;
+  return part < 1 ? sin(part * PI) : 0;
+};
+
+/** Swishing gently, which goes with anything. */
+const sway: Take = (pose, time) => {
+  pose.tailWag = sin(time * 1.7) * 0.2;
+};
+
+/** Up in the air, all the way from its root, but clear of the back. */
+function raise(pose: Joints) {
+  pose.tailLift = 0.34;
+  pose.tailCurl = -0.5;
+}
+
+/** Up, with the tip bent over like a question mark: a happy cat. */
+const question: Take = (pose, time) => {
+  raise(pose);
+  pose.tailWag = sin(time * 1.3) * 0.12 - 0.12;
+  pose.tailTip = 0.85 + sin(time * 2.1) * 0.2;
+};
+
+/** Held still, but for the tip. */
+const flick: Take = (pose, time) => {
+  pose.tailWag = sin(time * 0.9) * 0.1;
+  pose.tailTip = nowAndThen(time, 1.9, 0.35) * 0.9 - nowAndThen(time + 1.5, 1.9, 0.35) * 0.9;
+};
+
+/** All of it from one side to the other, close to the ground. */
+const sweep: Take = (pose, time) => {
+  pose.tailFlat = 0.6;
+  pose.tailLift = 0.03;
+  pose.tailSwing = sin(time * 1.5) * 0.24;
+  pose.tailTip = sin(time * 1.5 - 1) * 0.35;
+};
+
+type TailMood = 'idle' | 'walk' | 'run' | 'sit' | 'guest';
+
+/**
+ * What tails do on their own, whatever the rest of the cat is up to. Moves that need the tail change it again.
+ * While walking, `time` counts steps as it does for the legs.
+ */
+export const TAILS: Record<TailMood, readonly Take[]> = {
+  idle: [
+    sway,
+    question,
+    flick,
+    sweep,
+    // Straight up and trembling: so happy to see you
+    (pose, time) => {
+      raise(pose);
+      pose.tailShake = 0.02 + nowAndThen(time, 2.4, 1.4) * 0.05;
+    },
+  ],
+  walk: [
+    (pose, stride, effort) => {
+      pose.tailWag = sin(stride) * 0.25;
+      pose.tailLift = effort * 0.14;
+    },
+    (pose, stride) => question(pose, stride / 4, 0),
+    // Swinging along with the hips
+    (pose, stride) => {
+      pose.tailFlat = 0.35;
+      pose.tailSwing = sin(stride) * -0.2;
+      pose.tailTip = sin(stride - 1) * -0.35;
+    },
+  ],
+  run: [
+    // Streaming behind
+    (pose, stride) => {
+      pose.tailFlat = 0.85;
+      pose.tailLift = 0.07 + sin(stride) * 0.06;
+      pose.tailSwing = sin(stride / 2) * 0.12;
+      pose.tailTip = sin(stride / 2 - 1.2) * 0.4;
+    },
+    // Up like a flag
+    (pose, stride) => {
+      raise(pose);
+      pose.tailCurl += sin(stride) * 0.12;
+      pose.tailWag = sin(stride) * 0.25;
+    },
+  ],
+  sit: [
+    sway,
+    flick,
+    // Around its paws, with the tip tapping
+    (pose, time) => {
+      pose.tailFlat = 1;
+      pose.tailLift = 0.02;
+      pose.tailSwing = 0.72;
+      pose.tailTip = nowAndThen(time, 2.3, 0.3) * -0.5 - nowAndThen(time + 1.9, 2.3, 0.3) * 0.4;
+    },
+    // Sweeping the ground
+    (pose, time) => {
+      pose.tailFlat = 1;
+      pose.tailLift = 0.045;
+      pose.tailSwing = sin(time * 1.4) * 0.24;
+      pose.tailTip = sin(time * 1.4 - 1) * 0.3;
+    },
+    question,
+  ],
+  // Reaching for the butterfly
+  guest: [
+    (pose, time) => {
+      raise(pose);
+      pose.tailCurl += sin(time * 3) * 0.12;
+      pose.tailTip = sin(time * 6) * 0.25;
+    },
+    flick,
+  ],
+};
+
 /** Moves start in the hips. This is how much later everything else follows, in seconds. */
 const LAGS: [seconds: number, joints: (keyof Joints)[]][] = [
   [0.045, ['chestLean', 'chestSway', 'chestTwist']],
   [0.08, ['leftArm', 'rightArm', 'nod', 'tilt']],
   [0.11, ['leftArmSwing', 'rightArmSwing']],
-  [0.16, ['tailWag', 'tailLift']],
+  [0.12, ['tailWag', 'tailLift', 'tailSwing']],
 ];
 
 /** Adds what a cat is doing to its pose, one part of the body after the other rather than all as one. */
@@ -409,6 +534,9 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.chestSway = -0.02 + wave * 0.035;
       pose.chestTwist = 0.12;
       pose.tilt = 0.12;
+      // The tail joins in
+      raise(pose);
+      pose.tailWag = wave * -0.45;
     },
     // With both, from one side to the other
     (pose, time) => {
@@ -456,7 +584,10 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.chestSway = side * 0.15;
       pose.chestTwist = side * -0.14;
       pose.nod = -0.1;
-      pose.tailWag = side * -0.3;
+      // Round and round
+      pose.tailFlat = 0.5;
+      pose.tailLift = 0.16 + Math.cos(beatOf(time) * 1.4) * 0.16;
+      pose.tailSwing = side * 0.3;
     },
     // Kicking its feet up
     (pose, time) => {
@@ -623,7 +754,7 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.nod = -1.2;
       pose.leftArm = pose.rightArm = 0.5;
       pose.leftArmSwing = pose.rightArmSwing = -0.15;
-      pose.tailWag = sin(time * 1.1) * 0.4;
+      pose.tailRoll = sin(time * 1.1) * 0.4;
     },
     // Kicking its feet
     (pose, time) => {
@@ -712,8 +843,7 @@ export function flail(pose: Joints, time: number, standing: boolean) {
   pose.leftArm = 1.75 + flap * 0.4;
   pose.rightArm = 1.75 - flap * 0.4;
   pose.leftArmSwing = pose.rightArmSwing = 0.3;
-  pose.tailLift = -0.06;
-  pose.tailWag = sin(time * 19) * 0.35;
+  raise(pose);
   if (!standing) return;
   const foot = sin(time * 17);
   pose.leftLeg = max(0, foot) * -0.75;
@@ -775,7 +905,7 @@ function rollOver(from: Joints, to: Joints, onto: Lying, time: number): Joints {
   pose.roll = from.roll - way * smooth(0.12, 0.8, time) + during(0, 0.3, time) * 0.13 - during(0.68, 1, time) * 0.12;
   // The head goes first, and the tail keeps the balance, on the side where there's no ground
   pose.lookTurn -= during(0, 0.6, time) * 0.5;
-  pose.tailWag += during(0.1, 0.55, time) * (onto === 'lie' ? -0.7 : 0.7);
+  pose.tailRoll += during(0.1, 0.55, time) * (onto === 'lie' ? -0.7 : 0.7);
   pose.squash += during(0.72, 1, time) * -0.05;
   return pose;
 }
@@ -881,6 +1011,9 @@ export function mirrored(pose: Joints): Joints {
     tilt: -pose.tilt,
     headShift: -pose.headShift,
     tailWag: -pose.tailWag,
+    tailRoll: -pose.tailRoll,
+    tailSwing: -pose.tailSwing,
+    tailTip: -pose.tailTip,
     leftArm: pose.rightArm,
     rightArm: pose.leftArm,
     leftArmSwing: pose.rightArmSwing,
@@ -939,6 +1072,29 @@ export class Takes {
     this.left = min === Infinity ? min : min + this.random() * (max - min);
     this.last[action] = this.style;
     this.action = action;
+  }
+}
+
+/** Picks what a tail does, on its own time, so that it doesn't always go with the same pose. */
+export class TailTakes {
+  private mood: TailMood = 'idle';
+  private take = sway;
+  private side = 1;
+  private left = 2;
+
+  /** Changes the pose, and says so if the tail starts on something else. */
+  update(mood: TailMood, pose: Joints, time: number, effort: number, seconds: number) {
+    this.left -= seconds;
+    if (mood !== this.mood || this.left <= 0) {
+      this.mood = mood;
+      const others = TAILS[mood].filter((take) => take !== this.take);
+      this.take = others[Math.floor(Math.random() * others.length)] ?? sway;
+      this.side = Math.random() < 0.5 ? 1 : -1;
+      this.left = 4 + Math.random() * 5;
+    }
+    this.take(pose, time, effort);
+    pose.tailSwing *= this.side;
+    pose.tailTip *= this.side;
   }
 }
 

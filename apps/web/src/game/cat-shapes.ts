@@ -55,9 +55,21 @@ const leg = join(
   stick(JOINTS.leftLeg, [0.103, 0.105, 0.005], 0.088, 0.084),
   ball([0.105, 0.077, 0.03], [0.09, 0.058, 0.112]),
 );
-const tail = TAIL.slice(1).map((joint, i) =>
-  stick(TAIL[i] ?? joint, joint, TAIL_WIDTHS[i] ?? 0, TAIL_WIDTHS[i + 1] ?? 0),
-);
+/** The tail's middle line in short pieces, as a curve through its joints. `along` counts joints from its root. */
+const TAIL_LINE = (() => {
+  const curve = new THREE.CatmullRomCurve3(TAIL.map((joint) => new THREE.Vector3(...joint)));
+  const pieces = 12;
+  return Array.from({ length: pieces + 1 }, (_, i) => {
+    const along = (i / pieces) * (TAIL.length - 1);
+    const from = Math.min(Math.floor(along), TAIL.length - 2);
+    const width = THREE.MathUtils.lerp(TAIL_WIDTHS[from] ?? 0, TAIL_WIDTHS[from + 1] ?? 0, along - from);
+    return { spot: curve.getPoint(i / pieces), along, width };
+  });
+})();
+const tail = TAIL_LINE.slice(1).map((end, i) => {
+  const start = TAIL_LINE[i] ?? end;
+  return stick(start.spot.toArray(), end.spot.toArray(), start.width, end.width);
+});
 
 /** How high up the round paws are cut off, for flat soles to stand on. */
 export const SOLES = 0.022;
@@ -65,12 +77,31 @@ export const SOLES = 0.022;
 /** The chest's place among the joints, and between which heights the belly turns into it. */
 const CHEST = { joint: 6, from: 0.23, to: 0.43 };
 
+/** The first of the tail's joints. */
+const TAIL_JOINT = 7;
+
+/** Where along the tail a spot is, counted in parts from its root. */
+function alongTail(spot: Vector) {
+  const point = new THREE.Vector3(...spot);
+  let [sum, total] = [0, 0];
+  for (const [i, end] of TAIL_LINE.slice(1).entries()) {
+    const start = TAIL_LINE[i] ?? end;
+    const line = new THREE.Line3(start.spot, end.spot);
+    const part = line.closestPointToPointParameter(point, true);
+    // Close to a corner both pieces have a say, or there would be a crease
+    const pull = Math.exp(-line.at(part, new THREE.Vector3()).distanceTo(point) / 0.012);
+    sum += THREE.MathUtils.lerp(start.along, end.along, part) * pull;
+    total += pull;
+  }
+  return total > 0 ? sum / total : 0;
+}
+
 /** The parts of the skin, by the joint that moves them. */
 const SKIN: [joint: number, field: Field][] = [
   [0, torso],
   [4, leg],
   [5, (x, y, z) => leg(-x, y, z)],
-  ...tail.map((field, i): [number, Field] => [7 + i, field]),
+  [TAIL_JOINT, join(0.01, ...tail)],
 ];
 
 function makeBody() {
@@ -86,6 +117,15 @@ function makeBody() {
     const spot: Vector = [position.getX(i), position.getY(i), position.getZ(i)];
     const pulls = SKIN.map(([joint, part]) => ({ joint, pull: Math.exp(-Math.max(0, part(...spot)) / 0.014) }))
       .flatMap(({ joint, pull }) => {
+        if (joint === TAIL_JOINT) {
+          // Every part passes on to the next one all along its length, so the tail bends in one curve
+          const along = THREE.MathUtils.clamp(alongTail(spot) - 0.5, 0, TAIL.length - 2);
+          const before = Math.min(Math.floor(along), TAIL.length - 3);
+          return [
+            { joint: joint + before, pull: pull * (1 - (along - before)) },
+            { joint: joint + before + 1, pull: pull * (along - before) },
+          ];
+        }
         if (joint > 0) return [{ joint, pull }];
         const chest = THREE.MathUtils.smoothstep(spot[1], CHEST.from, CHEST.to);
         return [

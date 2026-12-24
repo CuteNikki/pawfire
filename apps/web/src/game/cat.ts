@@ -21,14 +21,17 @@ import {
   POSES,
   REST,
   scratch,
+  TailTakes,
   Takes,
   type Action,
   type Joints,
 } from './cat-poses';
-import { BELL, catShapes, JOINTS, onHead, SOLES, TAIL } from './cat-shapes';
+import { BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
 import { BURN_SECONDS, TailFire } from './fire';
+import { turn } from './remote-motion';
+import { Tail } from './tail';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
 
 export interface CatState {
@@ -58,7 +61,7 @@ const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 const LANDING = 0.22;
 const SHORT_FALL = 0.25;
 /** How long a burned tail shows on a face. */
-const HURT_SECONDS = 3;
+const HURT_SECONDS = 5;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
 const TUCK = 0.01;
 /** One for every way to jump. */
@@ -94,7 +97,10 @@ export class Cat {
     (typeof BONES)[number],
     THREE.Bone
   >;
-  private tail = TAIL.slice(1).map(() => new THREE.Bone());
+  private tail = new Tail();
+  private tailTakes = new TailTakes();
+  /** Where it was a moment ago, for the tail to trail behind. */
+  private before = { yaw: 0, height: 0 };
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
@@ -150,14 +156,15 @@ export class Cat {
         bones[parent].add(bones[name]);
       }
     }
-    tail.forEach((bone, i) => {
-      bone.position.copy(between(TAIL[i - 1] ?? JOINTS.hips, TAIL[i] ?? JOINTS.hips));
-      (tail[i - 1] ?? bones.hips).add(bone);
-    });
+    const [root] = tail.bones;
+    if (root) {
+      root.position.sub(new THREE.Vector3(...JOINTS.hips));
+      bones.hips.add(root);
+    }
     this.root.add(bones.hips, this.contactShadow.mesh);
-    tail.at(-1)?.add(this.tailFire.root);
+    tail.tip?.add(this.tailFire.root);
     this.root.updateMatrixWorld(true);
-    this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail]);
+    this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail.bones]);
 
     for (const material of [this.paint.body, outline]) {
       const skin = new THREE.SkinnedMesh(catShapes.body, material);
@@ -253,7 +260,6 @@ export class Cat {
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
-    this.tailFire.update(this.time, seconds);
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
 
@@ -275,6 +281,7 @@ export class Cat {
     this.apply();
     this.settle(state.ground ?? UP);
     this.contactShadow.show(state.ground ? this.joints.rest : 0, this.joints.lean, this.slope);
+    this.swingTail(seconds);
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
   }
@@ -283,7 +290,6 @@ export class Cat {
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = Math.sin(this.time * 2.2) * 0.012;
-    pose.tailWag = Math.sin(this.time * 1.7) * 0.16;
 
     const walking = grounded && speed > 0.1;
     const gait = speed > RUNNING ? 'run' : 'walk';
@@ -293,9 +299,19 @@ export class Cat {
         ? this.choreography.at(this.emoteTime)
         : this.takes.update(action, seconds);
     const { time } = this;
+    if (isLying(this.emote)) pose.tailRoll = Math.sin(time * 1.7) * 0.16;
+    // Emotes move the tail themselves, and those who dance together do so in sync
+    else if (!walking && (!this.emote || this.emote === 'sit'))
+      this.tailTakes.update(this.tailMood(), pose, time, 0, seconds);
+    if (this.hurt < HURT_SECONDS) pose.tailPuff = 1 - this.hurt / HURT_SECONDS;
+    // Whatever it does, that fire has to go out
+    if (this.tailFire.burning) pose.tailShake = 0.26;
+    else if (this.hurt < HURT_SECONDS) pose.tailShake = 0.08;
     if (walking) {
       this.stride += seconds * (5 + speed * 1.7);
-      POSES[gait][style]?.(pose, this.stride, Math.min(1, speed / RUN_SPEED));
+      const effort = Math.min(1, speed / RUN_SPEED);
+      this.tailTakes.update(gait, pose, this.stride, effort, seconds);
+      POSES[gait][style]?.(pose, this.stride, effort);
     } else {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;
@@ -320,6 +336,11 @@ export class Cat {
     return next ?? seen;
   }
 
+  private tailMood() {
+    if (this.hasGuest) return 'guest';
+    return this.emote === 'sit' ? 'sit' : 'idle';
+  }
+
   private apply() {
     const { joints, bones } = this;
     bones.hips.rotation.set(joints.lean, joints.twist + joints.roll, joints.sway);
@@ -336,10 +357,6 @@ export class Cat {
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
     this.placeLeg(bones.leftLeg, 1, joints.leftLeg);
     this.placeLeg(bones.rightLeg, -1, joints.rightLeg);
-    this.tail.forEach((bone, i) => {
-      bone.rotation.x = joints.tailLift;
-      bone.rotation.z = joints.tailWag * (0.3 + i * 0.2);
-    });
     this.bell.position.z = BELL[2] - joints.bellTuck * TUCK;
   }
 
@@ -394,6 +411,19 @@ export class Cat {
     this.slope.setFromUnitVectors(UP, ground).slerp(LEVEL, 1 - joints.rest);
     bones.hips.position.applyQuaternion(this.slope);
     bones.hips.quaternion.premultiply(this.slope);
+  }
+
+  /** The tail trails behind when the cat turns, jumps or falls. */
+  private swingTail(seconds: number) {
+    const { before, joints, root } = this;
+    const yaw = root.rotation.y + joints.twist;
+    const height = root.position.y + joints.hop;
+    const push = seconds
+      ? { turning: turn(before.yaw, yaw) / seconds, rising: (height - before.height) / seconds }
+      : { turning: 0, rising: 0 };
+    this.before = { yaw, height };
+    this.tail.update(joints, push, seconds);
+    this.tailFire.update(this.time, seconds);
   }
 
   /** The bell trails behind the body like a little pendulum. */
