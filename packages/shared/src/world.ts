@@ -105,12 +105,18 @@ const CAMP: Prop[] = [
   place('log', 0, -3.1, 0.75),
   place('tent', -6.6, -5.2, 2, 0.9),
   place('tent', 6.4, -5.6, 2, -0.85),
-  place('sign', 2.7, 9.5, 0.35, 0.25),
+  place('sign', 4.3, 9.5, 0.35, 0.25),
 ];
 
-/** The path from the camp to the dock, kept free. */
+/** Metres to the edge of the path from the camp to the dock, below 0 on it. */
+export function pathDistance(x: number, z: number) {
+  const beyond = Math.max(0, -z, z - (DOCK.minZ + 2));
+  return Math.abs(x - pathCenter(z)) - 1.4 + beyond;
+}
+
+/** Whether a spot is on the path, which is kept free. */
 export function isOnPath(x: number, z: number, margin = 0) {
-  return z > 0 && z < DOCK.minZ + 2 && Math.abs(x - pathCenter(z)) < 1.4 + margin;
+  return pathDistance(x, z) < margin;
 }
 
 /** The path swings gently, and is straight where it meets the camp and the dock. */
