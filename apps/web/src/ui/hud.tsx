@@ -119,13 +119,13 @@ export function Hud({ session }: { session: Session }) {
       <Fps session={session} />
 
       {/* On phones there is chat in the corner, and thumbs at the bottom */}
-      <div className='absolute inset-x-4 top-16 flex justify-center touch:max-sm:top-28'>
+      <div className='absolute inset-x-4 top-16 flex justify-center'>
         {reconnecting ? (
           <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
             Connection lost, reconnecting...
           </output>
         ) : (
-          <ControlsHint hidden={menu !== null} />
+          <ControlsHint hidden={menu !== null || wheel !== null} />
         )}
       </div>
 
