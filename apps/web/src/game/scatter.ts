@@ -229,10 +229,10 @@ export const giveWay = <Material extends THREE.Material>(material: Material, air
 
 /**
  * Leaves out what's between the camera and the player, so that they can see themselves in the woods, up to
- * `closest` metres in front of them.
+ * `closest` metres in front of them. Drawn lines need to clear a little `wider`, or they are all that's left at the edge.
  */
-export const seeThrough = <Material extends THREE.Material>(material: Material, air: Air, closest = 0.5) =>
-  changeShader(material, `see-through-${closest}`, (shader) => {
+export const seeThrough = <Material extends THREE.Material>(material: Material, air: Air, closest = 0.5, wider = 0) =>
+  changeShader(material, `see-through-${closest}-${wider}`, (shader) => {
     shader.uniforms.sight = air.sight;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 seen;')
@@ -245,8 +245,8 @@ export const seeThrough = <Material extends THREE.Material>(material: Material, 
         float ahead = seen.z;
         // Wide enough for the player and what's around them, with a soft edge of ever fewer dots
         float aside = length(seen.xy) / max(ahead, 0.01);
-        float hidden = (1.0 - smoothstep(0.2, 0.26, aside)) * smoothstep(${closest.toFixed(2)}, ${(closest * 2.2).toFixed(2)}, sight - ahead);
-        hidden = max(hidden, 1.0 - smoothstep(1.0, 1.2, length(seen)));
+        float hidden = (1.0 - smoothstep(${(0.2 + wider).toFixed(2)}, ${(0.26 + wider).toFixed(2)}, aside)) * smoothstep(${closest.toFixed(2)}, ${(closest * 2.2).toFixed(2)}, sight - ahead);
+        hidden = max(hidden, 1.0 - smoothstep(${(1 + wider * 5).toFixed(2)}, ${(1.2 + wider * 5).toFixed(2)}, length(seen)));
         float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         if (hidden > dots) discard;`,
       );

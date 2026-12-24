@@ -6,10 +6,10 @@ import {
   createRandom,
   DOCK,
   isOnPath,
+  isUnderTent,
   pathDistance,
   PROPS,
   ROCK,
-  TENT,
   terrainHeight,
   woods,
 } from '@campfire/shared';
@@ -116,7 +116,6 @@ export function clump(random: () => number, [x, y, z]: readonly number[], size: 
 }
 
 function makeGrass(room: Room, air: Air) {
-  const tents = PROPS.filter(({ kind }) => kind === 'tent');
   const random = createRandom(77);
   const blades = [0, 1, 2, 3, 4].map((i) => {
     const height = 0.2 + (i % 3) * 0.07;
@@ -127,8 +126,7 @@ function makeGrass(room: Room, air: Air) {
   return scatter(mergeGeometries(blades), leaves(air, 0.9, [0.24, 0.35]), 26000, (matrix, color) => {
     const spot = randomSpot(random);
     if (spot.y < 1.05 || Math.hypot(spot.x, spot.z) < 7.5 || isOnPath(spot.x, spot.z, 0.2)) return false;
-    // Not in the beds
-    if (tents.some(({ x, z }) => Math.hypot(x - spot.x, z - spot.z) < TENT.half)) return false;
+    if (isUnderTent(spot.x, spot.z, 0.08)) return false;
     // Tall and thick in some places, short and thin in others
     const lush = THREE.MathUtils.smoothstep(patches(spot.x * 2.3 + 9, spot.z * 2.3), 0.35, 0.8);
     if (random() > 0.25 + lush * 0.75 || !room.isFree(spot, 0.02)) return false;

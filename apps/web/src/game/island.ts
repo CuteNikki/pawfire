@@ -3,14 +3,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import {
   beachHeight,
-  BED,
   between,
   CAMPFIRE,
   createRandom,
   DOCK,
   PROPS,
   ROCK,
-  TENT,
   terrainHeight,
   WORLD_HALF_SIZE,
   type PropKind,
@@ -26,7 +24,8 @@ import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
 import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
-import { disposeTree, drawn, makeOutline, outlined, painted, toon } from './toon';
+import { makeTent } from './tent';
+import { disposeTree, drawn, outlined, painted, toon } from './toon';
 import { makeLog } from './wood';
 
 const COLORS = {
@@ -34,7 +33,6 @@ const COLORS = {
   wood: '#b98352',
   darkWood: '#96653f',
   stone: '#9ba1a8',
-  canvas: '#f3e6cb',
 };
 
 const WORLD_SIZE = WORLD_HALF_SIZE * 2;
@@ -383,66 +381,6 @@ function makeDock() {
   }
   const mesh = outlined(mergeGeometries([...planks, ...beams, ...posts]), toon({ vertexColors: true }));
   group.add(mesh);
-  return group;
-}
-
-/** A ridge tent, open at the front (+z), with a bed inside. The cloth clears for whoever is in it. */
-function makeTent(air: Air) {
-  const group = new THREE.Group();
-  const { half, height, depth } = TENT;
-  const stripes = 6;
-  const sides: THREE.BufferGeometry[] = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < stripes; i++) {
-      const stripeDepth = (depth * 2) / stripes;
-      const slope = Math.hypot(half, height);
-      const cloth = new THREE.BoxGeometry(slope + 0.06, 0.05, stripeDepth)
-        .rotateZ(side * -Math.atan2(height, half))
-        .translate((side * half) / 2, height / 2, -depth + (i + 0.5) * stripeDepth);
-      sides.push(painted(cloth, i % 2 ? COLORS.canvas : '#d9775a'));
-    }
-  }
-  const closest = 0.12;
-  const cloth = outlined(mergeGeometries(sides), seeThrough(toon({ vertexColors: true }), air, closest));
-  for (const line of cloth.children) {
-    if (line instanceof THREE.Mesh) line.material = seeThrough(makeOutline(), air, closest);
-  }
-
-  const triangle = new THREE.Shape([
-    new THREE.Vector2(-half, 0),
-    new THREE.Vector2(half, 0),
-    new THREE.Vector2(0, height),
-  ]);
-  const back = new THREE.Mesh(
-    new THREE.ShapeGeometry(triangle),
-    seeThrough(toon({ color: COLORS.canvas, side: THREE.DoubleSide }), air, closest),
-  );
-  back.position.z = -depth + 0.06;
-
-  const [width, length] = [BED.half * 2, BED.front - BED.back];
-  const mattress = outlined(new THREE.BoxGeometry(width, BED.height, length), toon({ color: '#d8b48a' }));
-  mattress.position.set(0, BED.height / 2, (BED.front + BED.back) / 2);
-  // A blanket over the lower half, folded back at the top
-  const blanket = outlined(new THREE.BoxGeometry(width + 0.05, BED.height, length * 0.52), toon({ color: '#5f93a8' }));
-  blanket.position.set(0, BED.height / 2 + 0.012, BED.front - length * 0.26 + 0.02);
-  const fold = outlined(new THREE.BoxGeometry(width + 0.06, 0.03, 0.2), toon({ color: '#8fbccb' }));
-  fold.position.set(0, BED.height + 0.02, BED.front - length * 0.52 + 0.1);
-  const pillow = outlined(new THREE.SphereGeometry(1, 16, 12).scale(0.42, 0.1, 0.22), toon({ color: COLORS.canvas }));
-  pillow.position.set(0, BED.height + 0.05, BED.back + 0.26);
-
-  // Two poles that cross at the top, so that the way in is free
-  const slope = Math.hypot(half, height);
-  for (const side of [-1, 1]) {
-    const pole = outlined(new THREE.CylinderGeometry(0.04, 0.04, slope + 0.35, 8), toon({ color: COLORS.darkWood }));
-    pole.rotation.z = side * Math.atan2(half, height);
-    pole.position.set(
-      (side * half) / 2 - (side * 0.17 * half) / slope,
-      height / 2 + (0.17 * height) / slope,
-      depth + 0.03,
-    );
-    group.add(pole);
-  }
-  group.add(cloth, back, mattress, blanket, fold, pillow);
   return group;
 }
 

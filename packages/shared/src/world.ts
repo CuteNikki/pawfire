@@ -49,6 +49,12 @@ export const RACK: Point = { x: 3.2, z: 37.4 };
 
 export const SPAWN: Point = { x: 0, z: 5 };
 
+/** Where the tents stand, and which way they look. The ground is level there. */
+const TENTS = [
+  { x: -6.8, z: -5.4, rotation: 0.9 },
+  { x: 6.6, z: -5.8, rotation: -0.85 },
+];
+
 const HILLS = [
   { x: -22, z: -14, height: 5.5, spread: 11 },
   { x: 18, z: -22, height: 4, spread: 10 },
@@ -74,7 +80,10 @@ export function beachHeight(x: number, z: number) {
   }
   land += (Math.sin(x * 0.31) * Math.cos(z * 0.27) + Math.sin(x * 0.13 + z * 0.19)) * 0.22;
 
-  const flatness = 1 - smoothstep(CAMP_RADIUS * 0.7, CAMP_RADIUS * 1.6, distance);
+  let flatness = 1 - smoothstep(CAMP_RADIUS * 0.7, CAMP_RADIUS * 1.6, distance);
+  for (const tent of TENTS) {
+    flatness = Math.max(flatness, 1 - smoothstep(2.7, 6, Math.hypot(x - tent.x, z - tent.z)));
+  }
   land = land * (1 - flatness) + CAMP_HEIGHT * flatness;
 
   const sea = smoothstep(shore - 11, shore + 13, distance);
@@ -143,8 +152,7 @@ const CAMP: Prop[] = [
   place('log', -3.1, 0.35, 0.75, Math.PI / 2 + 0.16),
   place('log', 3, 0.75, 0.7, Math.PI / 2 - 0.24, 0.92),
   place('log', 0.2, -3.2, 0.82, 0.08, 1.1),
-  place('tent', -6.8, -5.4, 2.4, 0.9),
-  place('tent', 6.6, -5.8, 2.4, -0.85),
+  ...TENTS.map(({ x, z, rotation }) => place('tent', x, z, 2.4, rotation)),
   place('sign', 4.3, 9.5, 0.35, 0.25),
   place('rack', RACK.x, RACK.z, 0.4, -0.75),
 ];

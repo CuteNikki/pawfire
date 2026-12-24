@@ -4,9 +4,14 @@ import { CAMPFIRE, floorHeight, PROPS, terrainHeight, type Prop, type PropKind }
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
 /** Half the tent's width, its height and half its depth. Its cloth lies a little above that. */
-export const TENT = { half: 1.7, height: 2.3, depth: 1.75 };
+export const TENT = {
+  half: 1.7,
+  height: 2.3,
+  depth: 1.75,
+  /** How high the sheet lies on the ground in it. */ floor: 0.03,
+};
 /** The bed in it: half its width, where it starts and ends, and its height. */
-export const BED = { half: 0.62, back: -1.55, front: 0.6, height: 0.18 };
+export const BED = { half: 0.56, back: -1.55, front: 0.6, height: 0.2 };
 /** How far from its middle players get inside a tent, before their head touches the cloth. */
 const ROOM = 0.66;
 /** How much of a player has to fit under the cloth. */
@@ -56,7 +61,7 @@ const tent: Shape = {
     halfZ: TENT.depth,
     radius: 0,
   }),
-  floor: (x, z) => (Math.abs(x) < BED.half && z > BED.back && z < BED.front ? BED.height : null),
+  floor: (x, z) => (Math.abs(x) < BED.half && z > BED.back && z < BED.front ? BED.height : TENT.floor),
   push: (x, z, y, radius) => {
     const cloth = TENT.half * (1 - Math.min(1, Math.max(0, y) / TENT.height));
     const [side, beside] = [x < 0 ? -1 : 1, Math.abs(x)];
@@ -177,6 +182,14 @@ export function tentAround({ x, y, z }: { x: number; y: number; z: number }) {
     }) ?? null
   );
 }
+
+/** Whether a spot on the ground is in a tent, or within `margin` metres of one. */
+export const isUnderTent = (x: number, z: number, margin = 0) =>
+  PROPS.some((prop) => {
+    if (prop.kind !== 'tent') return false;
+    const local = toLocal(prop, x, z);
+    return Math.abs(local.x) < TENT.half + margin && Math.abs(local.z) < TENT.depth + margin;
+  });
 
 /** The highest a player at a spot can get their feet, because of what's above them. */
 export function ceilingAt(x: number, z: number, y: number) {

@@ -1,4 +1,4 @@
-import { isOverDock, pathDistance, surfaceAt, terrainHeight } from '@campfire/shared';
+import { isOverDock, isUnderTent, pathDistance, surfaceAt, terrainHeight } from '@campfire/shared';
 
 export const GROUND_COLORS = { sand: '#efd9a4', wetSand: '#cfb27c', dirt: '#c99a67' };
 
@@ -42,7 +42,7 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
     if (kind === 'rock') return 'stone';
     return kind === 'log' || (!kind && isOverDock(x, z)) ? 'wood' : null;
   }
-  if (height < 0) return null;
+  if (height < 0 || isUnderTent(x, z)) return null;
   const wavers = ragged(x, z);
   if (height + wavers * RAGGED.wetSand < WET_SAND) return 'wetSand';
   if (height + wavers * RAGGED.sand < SAND) return 'sand';
