@@ -675,7 +675,7 @@ export class Game {
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
-    this.portraits.takeNext(this.renderer);
+    this.portraits.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
   }

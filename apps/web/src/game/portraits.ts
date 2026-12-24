@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { NECKWEAR, type Look } from '@campfire/shared';
+import { NECKWEAR, sameLook, type Look } from '@campfire/shared';
 
 import { Cat } from './cat';
 import { catShapes } from './cat-shapes';
@@ -12,6 +12,8 @@ const PIXELS = 128;
 const FRAME = 1.16;
 const HEAD_HEIGHT = 0.79;
 const DISTANCE = 4;
+/** How much of a frame goes to taking them, in ms, for a whole menu to fill up quickly without the game stopping. */
+const BUDGET = 6;
 
 /** Takes pictures of cats' faces, for the interface. */
 export class Portraits {
@@ -25,7 +27,7 @@ export class Portraits {
   private sun = new THREE.DirectionalLight('#ffe6bf', 2.5);
   private cat: Cat;
   private canvas = document.createElement('canvas');
-  private waiting: { look: Look; done: (picture: string) => void }[] = [];
+  private waiting: { look: Look; done: (picture: string) => void; picture: Promise<string> }[] = [];
 
   constructor(look: Look) {
     this.canvas.width = this.canvas.height = PIXELS;
@@ -60,11 +62,21 @@ export class Portraits {
 
   /** A picture of a cat with this look, as a data URL. */
   take(look: Look) {
-    return new Promise<string>((done) => this.waiting.push({ look, done }));
+    // Not twice, if someone else is waiting for the same one
+    const same = this.waiting.find((other) => sameLook(other.look, look));
+    if (same) return same.picture;
+    const { promise: picture, resolve: done } = Promise.withResolvers<string>();
+    this.waiting.push({ look, done, picture });
+    return picture;
   }
 
-  /** Takes the next picture there is to take. The renderer's canvas has to be drawn on again after this. */
-  takeNext(renderer: THREE.WebGLRenderer) {
+  /** Takes some of the pictures there are to take. The renderer's canvas has to be drawn on again after this. */
+  takeWaiting(renderer: THREE.WebGLRenderer) {
+    const start = performance.now();
+    while (this.waiting.length && performance.now() - start < BUDGET) this.takeNext(renderer);
+  }
+
+  private takeNext(renderer: THREE.WebGLRenderer) {
     const next = this.waiting.shift();
     if (!next) return;
     this.cat.setLook(next.look);
