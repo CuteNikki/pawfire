@@ -84,16 +84,14 @@ export function Hud({ session }: { session: Session }) {
 
       <Fps session={session} />
 
-      <div className='absolute inset-x-4 top-16 flex flex-col items-center gap-2'>
+      <DanceAlong onJoin={danceAlong} />
+      <div className='absolute inset-x-4 top-16 flex justify-center'>
         {reconnecting ? (
           <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
             Connection lost, reconnecting...
           </output>
         ) : (
-          <>
-            <DanceAlong onJoin={danceAlong} />
-            <ControlsHint />
-          </>
+          <ControlsHint />
         )}
       </div>
 

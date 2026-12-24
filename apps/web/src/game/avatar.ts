@@ -30,6 +30,9 @@ function slopeAt({ x, y, z, yaw }: Pose) {
 export class Avatar {
   readonly cat: Cat;
   private label = document.createElement('div');
+  private tag = document.createElement('div');
+  /** Room on the label for something to click on, which then shows instead of the name. */
+  private slot = document.createElement('div');
   private bubble = document.createElement('div');
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
@@ -45,15 +48,22 @@ export class Avatar {
     this.bubble.append(this.words);
     this.label.append(this.bubble);
     if (name) {
-      const tag = document.createElement('div');
-      tag.className = 'player-name';
-      tag.textContent = name;
-      this.label.append(tag);
+      this.tag.className = 'player-name';
+      this.tag.textContent = name;
+      this.slot.hidden = true;
+      this.label.append(this.tag, this.slot);
     }
     this.labelObject = new CSS2DObject(this.label);
     this.labelObject.center.set(0.5, 1);
     this.labelObject.position.y = LABEL_HEIGHT;
     this.cat.root.add(this.labelObject);
+  }
+
+  /** Shows the name again, or makes room for something in its place. */
+  makeRoom(needed: boolean) {
+    this.tag.hidden = needed;
+    this.slot.hidden = !needed;
+    return needed ? this.slot : null;
   }
 
   say(text: string) {

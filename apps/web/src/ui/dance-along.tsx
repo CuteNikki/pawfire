@@ -1,5 +1,6 @@
 import { Music } from 'lucide-react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
@@ -7,9 +8,10 @@ import { useStore } from '@/store';
 
 import { Key } from './key';
 
-/** Shows up next to someone who dances, to dance the same moves together. */
+/** Takes the place of the name of someone who dances close by, to dance the same moves together. */
 export function DanceAlong({ onJoin }: { onJoin: () => void }) {
-  const name = useStore(({ partner, players }) => (partner ? players[partner]?.name : undefined));
+  const partner = useStore((state) => state.partner);
+  const name = useStore(({ players }) => (partner ? players[partner.id]?.name : undefined));
 
   useEffect(() => {
     if (!name) return;
@@ -25,9 +27,9 @@ export function DanceAlong({ onJoin }: { onJoin: () => void }) {
     return () => listeners.abort();
   }, [name, onJoin]);
 
-  if (!name) return null;
+  if (!partner || !name) return null;
 
-  return (
+  return createPortal(
     <Button
       variant='secondary'
       className='pointer-events-auto max-w-full animate-pop rounded-full bg-card shadow-md'
@@ -38,6 +40,7 @@ export function DanceAlong({ onJoin }: { onJoin: () => void }) {
       </span>
       <Music className='hidden pointer-coarse:block' aria-hidden />
       <span className='truncate'>Dance with {name}</span>
-    </Button>
+    </Button>,
+    partner.slot,
   );
 }

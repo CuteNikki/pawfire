@@ -38,7 +38,7 @@ const LOW_EYES = { sit: 0.72, lie: 0.42 };
 /** How far around the player there are shadows, in metres. The menu shows little of the island, but up close. */
 const SHADOW_REACH = { menu: 9, play: 26 };
 /** How close someone dancing has to be to dance along, in metres, and how far they can go before that ends. */
-const PARTNER = { near: 5, far: 6 };
+const PARTNER = { near: 2.5, far: 3 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
@@ -83,8 +83,8 @@ export class Game {
   private clock = new ServerClock();
   /** Who there is to dance along with: the closest one who dances something else. */
   private partner: string | null = null;
-  /** Hears about it when that changes. */
-  onPartner: (id: string | null) => void = () => {};
+  /** Hears about it when that changes, and where on them to offer it. */
+  onPartner: (partner: { id: string; slot: HTMLElement } | null) => void = () => {};
   private lastSent = '';
   private lastSentAt = 0;
   private lastFrame = performance.now();
@@ -318,8 +318,10 @@ export class Game {
       least = distance;
     }
     if (closest === this.partner) return;
+    if (this.partner) this.others.get(this.partner)?.makeRoom(false);
     this.partner = closest;
-    this.onPartner(closest);
+    const slot = closest && this.others.get(closest)?.makeRoom(true);
+    this.onPartner(closest && slot ? { id: closest, slot } : null);
   }
 
   /** Everyone on the island, for the animals. */

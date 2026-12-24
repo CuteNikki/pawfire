@@ -37,8 +37,8 @@ interface State {
   players: Record<string, Someone>;
   /** One's own id. */
   you: string | null;
-  /** Who there is to dance along with, by id. */
-  partner: string | null;
+  /** Who there is to dance along with, and where on their label to offer it. */
+  partner: { id: string; slot: HTMLElement } | null;
   chat: ChatLine[];
 }
 
