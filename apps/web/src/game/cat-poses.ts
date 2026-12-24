@@ -20,6 +20,10 @@ export const REST = {
   tailWag: 0,
   /** How far the head is off the middle of the shoulders, to the left, in metres. */
   headShift: 0,
+  /** The same, to the front. */
+  headAhead: 0,
+  /** How far the head presses into what it lies on, in metres. */
+  headSink: 0,
   lookTurn: 0,
   lookTilt: 0,
   lookNod: 0,
@@ -65,14 +69,14 @@ const sit: Take = (pose) => {
   pose.tailLift = 0;
 };
 
-/** On its belly, with its head up and its paws ahead. */
+/** On its belly, with its chin on the ground and its paws beside its shoulders: ahead is where the head is. */
 const lie: Take = (pose) => {
   pose.rest = 1;
   pose.lean = 1.34;
   pose.nod = -1.3;
   pose.bellTuck = 1;
-  pose.leftArm = pose.rightArm = 0.25;
-  pose.leftArmSwing = pose.rightArmSwing = -2.75;
+  pose.leftArm = pose.rightArm = 1.1;
+  pose.leftArmSwing = pose.rightArmSwing = -1.25;
   pose.leftLeg = pose.rightLeg = 0.12;
   pose.legSpread = 0.15;
   pose.tailLift = -0.22;
@@ -82,13 +86,14 @@ const lie: Take = (pose) => {
 const lieOnSide: Take = (pose) => {
   pose.rest = 1;
   pose.roll = -PI / 2;
-  // Flat on the ground, with the head on the shoulder: it's wider than the body
-  pose.lean = 1.5;
-  pose.headShift = -0.15;
+  // The head is wider than the body, which would hang in the air without a bit of give
+  pose.lean = 1.45;
+  pose.headShift = -0.075;
+  pose.headSink = 0.045;
   // One paw under its cheek, where there'd be a gap otherwise
-  pose.leftArm = 0.22;
+  pose.leftArm = 0.35;
   pose.rightArm = 0.1;
-  pose.leftArmSwing = -2.1;
+  pose.leftArmSwing = -1.8;
   pose.rightArmSwing = -1.1;
   pose.leftLeg = -0.55;
   pose.rightLeg = -0.3;
@@ -120,7 +125,9 @@ const SIDE_TAKES: readonly Take[] = [
 const lieOnBack: Take = (pose) => {
   pose.rest = 1;
   pose.roll = PI;
-  pose.lean = 1.4;
+  pose.lean = 1.57;
+  pose.headAhead = 0.085;
+  pose.headSink = 0.03;
   pose.nod = 0.12;
   pose.leftArm = pose.rightArm = 0.12;
   pose.leftArmSwing = pose.rightArmSwing = -0.75;
@@ -357,11 +364,12 @@ export const POSES: Record<Action, readonly Take[]> = {
   ],
   lie: [
     lie,
-    // Chin on its paws
+    // Flat out, with its paws along its sides
     (pose, time) => {
       lie(pose, time, 0);
       pose.nod = -1.2;
-      pose.leftArm = pose.rightArm = 0.05;
+      pose.leftArm = pose.rightArm = 0.5;
+      pose.leftArmSwing = pose.rightArmSwing = -0.15;
       pose.tailWag = sin(time * 1.1) * 0.4;
     },
     // Kicking its feet

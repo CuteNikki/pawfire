@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const PIXELS = 64;
 /** How dark it gets in the middle. */
-const DARKEST = 0.42;
+const DARKEST = 0.5;
 
 /** Dark in the middle, and gone at the edge. */
 function makeFade() {

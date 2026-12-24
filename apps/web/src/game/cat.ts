@@ -225,6 +225,7 @@ export class Cat {
     bones.leftLeg.rotation.set(joints.leftLeg, joints.legSpread, 0, 'YXZ');
     bones.rightLeg.rotation.set(joints.rightLeg, -joints.legSpread, 0, 'YXZ');
     this.tail.forEach((bone, i) => {
+    bones.head.position.z = JOINTS.head[2] - JOINTS.hips[2] + joints.headAhead;
       bone.rotation.x = joints.tailLift;
       bone.rotation.z = joints.tailWag * (0.3 + i * 0.2);
     });
@@ -244,7 +245,8 @@ export class Cat {
         bone.updateMatrix();
         matrix.multiply(bone.matrix);
       }
-      const [, x = 0, , , , y = 0, , , , z = 0, , , , up = 0] = matrix.elements;
+      const [, x = 0, , , , y = 0, , , , z = 0, , , , height = 0] = matrix.elements;
+      const up = name === 'head' ? height + joints.headSink : height;
       for (const spot of catShapes.touching[name]) lowest = Math.min(lowest, spot.x * x + spot.y * y + spot.z * z + up);
     }
     const lift = GAP - lowest;
