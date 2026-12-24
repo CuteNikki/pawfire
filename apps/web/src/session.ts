@@ -1,4 +1,14 @@
-import type { Look, Pace, PickedEmote, Player, RuleChange, Season, TimeChange, Touch, Weather } from '@campfire/shared';
+import type {
+  Look,
+  Pace,
+  PickedEmote,
+  Player,
+  RuleChange,
+  Season,
+  TimeChange,
+  Touch,
+  WeatherChange,
+} from '@campfire/shared';
 
 import { buzz } from './device';
 import { Game } from './game/game';
@@ -119,7 +129,7 @@ export class Session {
   }
 
   /** Picks it for everyone, stops it or lets it go on. */
-  changeWeather(change: Weather | Pace) {
+  changeWeather(change: WeatherChange) {
     this.connection?.send({ type: 'weather', change });
   }
 

@@ -8,7 +8,7 @@ import {
   type RuleName,
   type Season,
   type TimeChange,
-  type Weather,
+  type WeatherChange,
 } from '@campfire/shared';
 
 import { nameAtStart } from './mentions';
@@ -22,7 +22,7 @@ export interface Someone {
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
   { name: 'time', short: null, needs: 'night, 18:30, Berlin', about: 'What time it is, or changes it' },
-  { name: 'weather', short: null, needs: 'rain, snow, stop, go', about: 'What the weather is, or changes it' },
+  { name: 'weather', short: null, needs: 'rain, aurora, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
   { name: 'gamerules', short: 'gamerule', needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
@@ -35,7 +35,6 @@ export const TIMES = {
   day: { change: { hour: 12 }, about: '12:00' },
   sunset: { change: { hour: 19.5 }, about: '19:30' },
   night: { change: { hour: 23 }, about: '23:00' },
-  aurora: { change: { hour: 23, aurora: true }, about: 'A night with northern lights' },
   here: {
     change: { zone: new Intl.DateTimeFormat().resolvedOptions().timeZone },
     about: 'Your own time zone, for everyone',
@@ -87,9 +86,10 @@ export const SKIES = {
   storm: 'Rain and lightning',
   fog: "Can't see far",
   snow: 'It settles on everything',
+  aurora: 'A clear night with northern lights',
   stop: 'It stays what it is',
   go: 'It comes and goes by itself',
-} as const satisfies Record<Weather | Pace, string>;
+} as const satisfies Record<WeatherChange, string>;
 
 /** The same for the season. */
 export const YEAR = {

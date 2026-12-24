@@ -656,6 +656,7 @@ export class Game {
         break;
       case 'weather':
         this.campWeather = event.campWeather;
+        this.campTime = event.campTime;
         break;
       case 'rule':
         this.campTime = event.campTime;

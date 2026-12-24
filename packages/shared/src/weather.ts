@@ -1,9 +1,12 @@
+import type { Pace } from './protocol';
 import { createRandom } from './random';
 import { natureOf, type Nature, type Season } from './season';
 
 export const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'] as const;
 export type Weather = (typeof WEATHERS)[number];
 export const isWeather = (value: unknown): value is Weather => WEATHERS.includes(value as Weather);
+/** What can be asked for: weather, letting it change or not, or northern lights, which take a clear night. */
+export type WeatherChange = Weather | Pace | 'aurora';
 
 /** How long it stays the same before it may change in the beginning, in ms. */
 export const SPELL = 5 * 60_000;

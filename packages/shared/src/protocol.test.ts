@@ -18,9 +18,9 @@ test('reads the events it knows', () => {
   expect(parse({ type: 'emote', emote: null })).toEqual({ type: 'emote', emote: null });
   expect(parse({ type: 'touch', touch: 'pat', to: 'someone' })).toEqual({ type: 'touch', touch: 'pat', to: 'someone' });
   expect(parse({ type: 'time', hour: 23, moves: false })).toEqual({ type: 'time', hour: 23, moves: false });
-  expect(parse({ type: 'time', aurora: true })).toEqual({ type: 'time', aurora: true });
   expect(parse({ type: 'time', zone: 'Asia/Tokyo' })).toEqual({ type: 'time', zone: 'Asia/Tokyo' });
   expect(parse({ type: 'weather', change: 'rain' })).toEqual({ type: 'weather', change: 'rain' });
+  expect(parse({ type: 'weather', change: 'aurora' })).toEqual({ type: 'weather', change: 'aurora' });
   expect(parse({ type: 'weather', change: 'stop' })).toEqual({ type: 'weather', change: 'stop' });
   expect(parse({ type: 'season', change: 'fall' })).toEqual({ type: 'season', change: 'fall' });
   expect(parse({ type: 'season', change: 'go' })).toEqual({ type: 'season', change: 'go' });
@@ -70,7 +70,7 @@ test('refuses anything else', () => {
     { type: 'rule', rule: 'dayMinutes', value: 0 },
     { type: 'rule', rule: 'dayMinutes', value: null },
     { type: 'rule', rule: 'weatherMinutes', value: '5' },
-    { type: 'time', hour: 23, aurora: 'yes' },
+    { type: 'time', aurora: true },
     { type: 'chat', text: '   ' },
     { type: 'chat', text: 5 },
     { type: 'chat', text: 'hi', to: null },

@@ -37,7 +37,7 @@ import {
   type Season,
   type ServerEvent,
   type Touch,
-  type Weather,
+  type WeatherChange,
 } from '@campfire/shared';
 
 import { RateLimit } from './rate-limit';
@@ -60,6 +60,8 @@ const PATIENCE = [3500, 11_000] as const;
 const LOOKS = { most: 10, window: 5000 };
 /** A reel that comes this late may only have been slow to get here, in ms. */
 const SLACK = 300;
+/** When northern lights are at their best. */
+const AURORA_HOUR = 23;
 
 /** Whether someone who went under comes back on the beach, which is the only way to get far at once. */
 function isWashedAshore(from: Pose, to: Pose) {
@@ -190,13 +192,13 @@ export class Camp {
           id,
           campTime: this.campTime,
           set: event.hour !== undefined || event.zone !== undefined,
-          aurora: event.aurora ?? false,
         });
         return;
       case 'weather': {
         if (!member.emotes.take(this.now())) return;
         this.setWeather(event.change);
-        this.broadcast({ type: 'weather', id, campWeather: this.campWeather, change: event.change });
+        const { campWeather, campTime } = this;
+        this.broadcast({ type: 'weather', id, campWeather, campTime, change: event.change });
         return;
       }
       case 'season': {
@@ -230,7 +232,11 @@ export class Camp {
     }
   }
 
-  private setWeather(change: Weather | Pace) {
+  private setWeather(change: WeatherChange) {
+    if (change === 'aurora') {
+      this.campTime = changeTime(this.campTime, { hour: AURORA_HOUR, aurora: true }, this.time, this.today());
+      change = 'clear';
+    }
     const now = weatherAt(this.campWeather, this.campSeason.season, this.time);
     this.campWeather = { ...this.campWeather, picked: change === 'go' ? null : change === 'stop' ? now : change };
   }
@@ -271,7 +277,7 @@ export class Camp {
     const campTime = correctTime(this.campTime, this.time, this.today());
     if (campTime === this.campTime) return;
     this.campTime = campTime;
-    this.broadcast({ type: 'time', id: null, campTime, set: false, aurora: false });
+    this.broadcast({ type: 'time', id: null, campTime, set: false });
   }
 
   /** Goes on to the next season once its day has come. */

@@ -5,6 +5,7 @@ import {
   DAY_LENGTH,
   DOCK,
   floorHeight,
+  hasAurora,
   isBlocked,
   MAX_PLAYERS,
   randomLook,
@@ -231,7 +232,7 @@ test('the time of day is the same for everyone, and changes for all of them', ()
     zone: null,
     seed: expect.any(Number),
   };
-  expect(anna.at(-1)).toEqual({ type: 'time', id: 'anna', campTime, set: true, aurora: false });
+  expect(anna.at(-1)).toEqual({ type: 'time', id: 'anna', campTime, set: true });
   expect(join('ben')[0]).toMatchObject({ type: 'welcome', campTime });
   camp.handle('ben', { type: 'time', moves: true });
   expect(anna.at(-1)).toEqual({
@@ -239,7 +240,6 @@ test('the time of day is the same for everyone, and changes for all of them', ()
     id: 'ben',
     campTime: { ...campTime, moves: true },
     set: false,
-    aurora: false,
   });
 });
 
@@ -253,6 +253,13 @@ test('the weather changes for everyone', () => {
   expect(join('ben')[0]).toMatchObject({ campWeather });
   camp.handle('anna', { type: 'weather', change: 'go' });
   expect(anna.at(-1)).toMatchObject({ campWeather: { picked: null } });
+  // Northern lights take a clear sky, on a night that has some
+  camp.handle('anna', { type: 'weather', change: 'snow' });
+  camp.handle('anna', { type: 'weather', change: 'aurora' });
+  const event = anna.at(-1);
+  expect(event).toMatchObject({ type: 'weather', campWeather: { picked: 'clear' }, change: 'aurora' });
+  if (event?.type === 'weather') expect(hasAurora(event.campTime, 0)).toBe(true);
+  camp.handle('anna', { type: 'weather', change: 'go' });
   // It stays what it is right now, which is clear when a camp opens
   camp.handle('anna', { type: 'weather', change: 'stop' });
   expect(anna.at(-1)).toMatchObject({ campWeather: { picked: 'clear' }, change: 'stop' });

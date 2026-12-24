@@ -17,7 +17,7 @@ import {
   type Season,
   type ServerEvent,
   type Species,
-  type Weather,
+  type WeatherChange,
 } from '@campfire/shared';
 
 import { ruleText } from './commands';
@@ -204,13 +204,14 @@ export function setSettings(change: Partial<Settings>) {
 }
 
 /** What someone did who changed the weather, or the season. */
-const CALLED: Record<Weather | Pace, string> = {
+const CALLED: Record<WeatherChange, string> = {
   clear: 'cleared up the sky',
   cloudy: 'brought the clouds',
   rain: 'made it rain',
   storm: 'called a thunderstorm',
   fog: 'let the fog in',
   snow: 'made it snow',
+  aurora: 'called an aurora',
   stop: 'stopped the weather from changing',
   go: 'let the weather change by itself',
 };
@@ -277,8 +278,7 @@ export function applyEvent(event: ServerEvent) {
       const { zone } = event.campTime;
       const time = clockTime(event.campTime.hour);
       const who = players[event.id]?.name ?? 'Someone';
-      if (event.aurora) addLine(null, `${who} called an aurora`);
-      else if (event.set) addLine(null, `${who} set the time to ${time}${zone ? `, as in ${placeOf(zone)}` : ''}`);
+      if (event.set) addLine(null, `${who} set the time to ${time}${zone ? `, as in ${placeOf(zone)}` : ''}`);
       else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
       break;
     }
