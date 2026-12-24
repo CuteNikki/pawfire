@@ -191,7 +191,7 @@ function tongue(name: string, throat: Throat, color: string) {
         keep(
           flat(stick(high.toArray(), tip.toArray(), 0.024, 0.02), 0.066),
           // With round corners
-          stick(low.toArray(), throat.at(-0.24, 0.12).toArray(), 0.1, 0.088),
+          stick(low.toArray(), throat.at(-0.06, 0.12).toArray(), 0.1, 0.088),
         ),
       ),
     ),
