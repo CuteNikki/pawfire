@@ -40,8 +40,11 @@ const random = createRandom(404);
 const LADYBUGS = 7;
 /** Birds hop around above this height, where no wave gets, in metres. */
 const DRY = 0.3;
-/** When a butterfly visits someone's head: after how long of holding still, how long it stays and what's between visits. */
-const GUESTS = { still: 20, stay: [8, 25], between: [60, 180] } as const;
+/**
+ * When a butterfly visits someone's head: after how long of holding still, how close to flowers in metres, how
+ * long it stays and what's between visits.
+ */
+const GUESTS = { still: 20, near: 4, stay: [8, 25], between: [60, 180] } as const;
 const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
 
 /**
@@ -440,7 +443,11 @@ export class Creatures {
     this.nextGuest -= seconds;
     if (this.nextGuest > 0) return;
     this.nextGuest = 2;
-    const visitor = visitors.findIndex(({ still }) => still > GUESTS.still);
+    // None of them leave their flowers for the beach, or the dock
+    const visitor = visitors.findIndex(
+      ({ still, x, z }) =>
+        still > GUESTS.still && this.flowers.some((flower) => Math.hypot(flower.x - x, flower.z - z) < GUESTS.near),
+    );
     const someone = visitors[visitor];
     if (!someone) return;
     let nearest = 0;
