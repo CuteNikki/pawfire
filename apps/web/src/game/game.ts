@@ -47,6 +47,7 @@ import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
 import { Portraits } from './portraits';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
+import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
 
@@ -212,6 +213,7 @@ export class Game {
 
     this.renderer.shadowMap.enabled = true;
     this.scene.fog = this.sky.fog;
+    prepareShoes();
     this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root);
 
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);

@@ -3,7 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { Catch, CatchKind } from '@campfire/shared';
 
-import { outlined, painted, toon } from './toon';
+import { LooseEnd } from './rope';
+import type { Field } from './sculpt';
+import { makeShoe, pick } from './shoes';
+import { disposeTree, outlined, painted, toon } from './toon';
 
 const INK = '#33242e';
 const WHITE = '#fffaf0';
@@ -63,85 +66,8 @@ function makeFish({ height, width, skin, fins, eye }: Fish) {
   ];
 }
 
-/** One of some styles. */
-const pick = <T>(styles: readonly [T, ...T[]], style: number) => styles[style % styles.length] ?? styles[0];
-
-/** Weeds that came along. */
-const weeds = () => [
-  blob([-0.08, 0.3, 0.13], [0.035, 0.15, 0.02], '#5fa05a', 0.2),
-  blob([-0.24, 0.24, 0.155], [0.03, 0.2, 0.02], '#74b56b', -0.12),
-];
-/** From the sole up to a height. */
-const shaft = (top: number, color: string) =>
-  painted(new THREE.CylinderGeometry(0.15, 0.162, top + 0.24, 24).translate(-0.2, (top - 0.24) / 2, 0), color);
-const cuff = (up: number, thick: number, color: string) => [
-  painted(new THREE.TorusGeometry(0.155, thick, 8, 20).rotateX(Math.PI / 2).translate(-0.2, up, 0), color),
-  painted(new THREE.CylinderGeometry(0.135, 0.135, 0.04, 18).translate(-0.2, up + 0.005, 0), '#3b2a2a'),
-];
-const sole = (thick: number, color: string) =>
-  painted(new THREE.CylinderGeometry(0.17, 0.17, thick, 28).scale(2.25, 1, 1).translate(0.015, -0.25, 0), color);
-
-/** Worn leather, with a toe cap and laces. */
-function oldBoot(style: number) {
-  const [leather, cap, lace] = pick(
-    [
-      ['#8a5a3c', '#a87350', '#e7cfa4'],
-      ['#4c4a55', '#6b6875', '#d8564c'],
-      ['#7d3b3b', '#9d5450', '#f0dcc0'],
-      ['#6a6d45', '#888b5e', '#e7cfa4'],
-    ],
-    style,
-  );
-  return [
-    shaft(0.42, leather),
-    blob([0.05, -0.12, 0], [0.33, 0.14, 0.155], leather),
-    blob([0.27, -0.13, 0], [0.13, 0.11, 0.14], cap),
-    ...cuff(0.42, 0.035, '#c79b6d'),
-    sole(0.06, '#4f3a34'),
-    ...[0.04, 0.15, 0.26].map((up) => blob([-0.045, up, 0], [0.022, 0.018, 0.085], lace)),
-    ...weeds(),
-  ];
-}
-
-/** Rubber, tall and shiny, with a stripe around the top. */
-function rainBoot(style: number) {
-  const [rubber, stripe] = pick(
-    [
-      ['#ffc93d', '#fffaf0'],
-      ['#e8604f', '#fffaf0'],
-      ['#4aa8c0', '#ffd966'],
-      ['#7dbb62', '#fffaf0'],
-      ['#f29bb2', '#fffaf0'],
-    ],
-    style,
-  );
-  return [
-    shaft(0.54, rubber),
-    blob([0.06, -0.1, 0], [0.34, 0.16, 0.165], rubber),
-    painted(new THREE.CylinderGeometry(0.157, 0.157, 0.07, 18).translate(-0.2, 0.43, 0), stripe),
-    ...cuff(0.54, 0.024, rubber),
-    sole(0.07, stripe),
-    ...weeds(),
-  ];
-}
-
-/** Low, with laces and a white nose. */
-function sneaker(style: number) {
-  const cloth = pick(['#d8483e', '#3f6fb5', '#4d4a58', '#4fae93', '#a779c9'], style);
-  return [
-    shaft(0.14, cloth),
-    blob([0.03, -0.11, 0], [0.33, 0.15, 0.155], cloth),
-    blob([0.27, -0.15, 0], [0.135, 0.1, 0.145], WHITE),
-    ...cuff(0.14, 0.03, WHITE),
-    sole(0.09, WHITE),
-    ...[0, 1, 2].map((i) => blob([0.0 + i * 0.075, 0.035 - i * 0.022, 0], [0.018, 0.022, 0.09], WHITE, -0.3)),
-    ...[-1, 1].map((side) => blob([-0.2, 0.02, 0.153 * side], [0.05, 0.05, 0.014], WHITE)),
-    blob([-0.12, 0.09, 0.15], [0.03, 0.14, 0.02], '#5fa05a', 0.2),
-  ];
-}
-
 /** What each kind looks like, in every style there is of it. */
-const SHAPES: Record<CatchKind, (style: number) => THREE.BufferGeometry[]> = {
+const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.BufferGeometry[]> = {
   minnow: (style) => {
     const [back, side, fins] = pick(
       [
@@ -269,8 +195,6 @@ const SHAPES: Record<CatchKind, (style: number) => THREE.BufferGeometry[]> = {
       ...[-1, 1].map((side) => blob([side * 0.075, 0.03, 0.082], [0.026, 0.034, 0.014], INK)),
     ];
   },
-  // The name goes by the remainder, so colors have to go by the rest
-  boot: (style) => pick([oldBoot, rainBoot, sneaker], style)(Math.floor(style / 3)),
   tuna: () =>
     makeFish({
       height: 0.2,
@@ -296,9 +220,49 @@ export const lengthOf = ({ size }: Catch) => THREE.MathUtils.clamp(0.16 + size /
 const material = toon({ vertexColors: true });
 const goldMaterial = toon({ vertexColors: true, emissive: '#ffb300', emissiveIntensity: 0.25 });
 
-/** What was caught, looking along x. Its shape is the caller's to dispose. */
-export function makeCatch(caught: Catch) {
-  const length = lengthOf(caught);
-  const shape = mergeGeometries(SHAPES[caught.kind](caught.style)).scale(length, length, length);
-  return outlined(shape, caught.kind === 'goldfish' ? goldMaterial : material);
+/** What was caught, looking along x. */
+export class Prize {
+  readonly mesh: THREE.Mesh;
+  /** What moves on its own, apart from the mesh. */
+  readonly loose = new THREE.Group();
+  private ends: LooseEnd[] = [];
+  private materials: THREE.Material[] = [];
+
+  constructor(readonly caught: Catch) {
+    const { kind, style } = caught;
+    const length = lengthOf(caught);
+    const shoe = kind === 'boot' ? makeShoe(style) : null;
+    const parts = shoe?.parts ?? (kind === 'boot' ? [] : SHAPES[kind](style));
+    for (const part of parts) part.deleteAttribute('uv');
+    this.mesh = outlined(
+      mergeGeometries(parts).scale(length, length, length),
+      kind === 'goldfish' ? goldMaterial : material,
+    );
+    if (!shoe) return;
+    const solid: Field = (x, y, z) => shoe.solid(x / length, y / length, z / length) * length;
+    this.ends = shoe.loose.map(({ at, thickness, color, length: long }) => {
+      const own = toon({ color });
+      this.materials.push(own);
+      const hold = { at: new THREE.Vector3(...at).multiplyScalar(length), length: long * length, solid };
+      return new LooseEnd({ ...hold, thickness: thickness * length }, own);
+    });
+    for (const { mesh } of this.ends) this.loose.add(mesh);
+  }
+
+  /** After the mesh has moved. */
+  update(seconds: number) {
+    for (const end of this.ends) end.update(this.mesh, seconds);
+  }
+
+  setVisible(visible: boolean) {
+    this.mesh.visible = this.loose.visible = visible;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.loose.removeFromParent();
+    disposeTree(this.mesh);
+    for (const end of this.ends) end.dispose();
+    for (const own of this.materials) own.dispose();
+  }
 }

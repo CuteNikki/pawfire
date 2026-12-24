@@ -6,9 +6,10 @@ import { BITE_TIME, CATCH_INFO, type Catch, type Point } from '@campfire/shared'
 import type { Cat } from './cat';
 import type { EyesShape, MouthShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
-import { lengthOf, makeCatch } from './catches';
+import { lengthOf, Prize } from './catches';
+import { Rope } from './rope';
 import type { Splashes } from './splash';
-import { disposeTree, outline, outlined, painted, toon } from './toon';
+import { outline, outlined, painted, toon } from './toon';
 
 const { sin } = Math;
 
@@ -199,52 +200,14 @@ const shapes = (() => {
   return { rod, bobber };
 })();
 
-/** A thin string through some points, as round as anyone can tell. */
-class String {
-  private places = new Float32Array(LINE_POINTS * 3 * 3);
-  private geometry = new THREE.BufferGeometry();
-  readonly mesh = new THREE.Mesh(this.geometry, string);
-
-  constructor() {
-    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.places, 3).setUsage(THREE.DynamicDrawUsage));
-    const sides: number[] = [];
-    for (let i = 0; i < LINE_POINTS - 1; i++) {
-      for (let side = 0; side < 3; side++) {
-        const [a, b] = [i * 3 + side, i * 3 + ((side + 1) % 3)];
-        sides.push(a, b, a + 3, b, b + 3, a + 3);
-      }
-    }
-    this.geometry.setIndex(sides);
-    this.mesh.frustumCulled = false;
-  }
-
-  /** From one spot to another, hanging down `sag` metres in the middle, but not into the water. */
-  hang(from: THREE.Vector3, to: THREE.Vector3, sag: number) {
-    const across = Math.atan2(to.x - from.x, to.z - from.z);
-    for (let i = 0; i < LINE_POINTS; i++) {
-      const part = i / (LINE_POINTS - 1);
-      const low = Math.min(from.y, Math.max(to.y, 0.01));
-      const y = Math.max(low, THREE.MathUtils.lerp(from.y, to.y, part) - sag * 4 * part * (1 - part));
-      for (let side = 0; side < 3; side++) {
-        const turn = (side / 3) * Math.PI * 2;
-        const out = Math.cos(turn) * LINE_WIDTH;
-        this.places.set(
-          [
-            THREE.MathUtils.lerp(from.x, to.x, part) + Math.cos(across) * out,
-            y + Math.sin(turn) * LINE_WIDTH,
-            THREE.MathUtils.lerp(from.z, to.z, part) - Math.sin(across) * out,
-          ],
-          (i * 3 + side) * 3,
-        );
-      }
-    }
-    this.geometry.getAttribute('position').needsUpdate = true;
-  }
-
-  dispose() {
-    this.geometry.dispose();
-  }
-}
+/** Points from one spot to another, hanging down `sag` metres in the middle, but not into the water. */
+const hanging = (from: THREE.Vector3, to: THREE.Vector3, sag: number) =>
+  Array.from({ length: LINE_POINTS }, (_, i) => {
+    const part = i / (LINE_POINTS - 1);
+    const low = Math.min(from.y, Math.max(to.y, 0.01));
+    const y = Math.max(low, THREE.MathUtils.lerp(from.y, to.y, part) - sag * 4 * part * (1 - part));
+    return from.clone().lerp(to, part).setY(y);
+  });
 
 /** Along a straight line, but `height` metres above it halfway. */
 const fly = (from: THREE.Vector3, to: THREE.Vector3, part: number, height: number) =>
@@ -266,11 +229,11 @@ export class Angler {
   private rod = new THREE.Group();
   private parts: THREE.Group[] = [];
   private tip = new THREE.Object3D();
-  private line = new String();
+  private line = new Rope(LINE_POINTS, LINE_WIDTH, string);
   private bobber = outlined(shapes.bobber, wood, outline);
-  private prize: THREE.Mesh | null = null;
+  private prize: Prize | null = null;
   /** On their way back into the sea. */
-  private thrown: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; time: number }[] = [];
+  private thrown: { prize: Prize; from: THREE.Vector3; to: THREE.Vector3; time: number }[] = [];
   private nextNibble = 0;
   private nibble = 1;
   private from = new THREE.Vector3();
@@ -347,20 +310,20 @@ export class Angler {
     const { prize } = this;
     if (!prize) return;
     this.spot.set(x, 0, z);
-    this.thrown.push({ mesh: prize, from: prize.position.clone(), to: this.spot.clone(), time: 0 });
+    this.thrown.push({ prize, from: prize.mesh.position.clone(), to: this.spot.clone(), time: 0 });
     this.prize = this.caught = null;
-    prize.visible = true;
+    prize.setVisible(true);
     this.start('toss');
   }
 
   private addPrize(caught: Catch) {
-    this.prize = makeCatch(caught);
-    this.root.add(this.prize);
+    this.prize = new Prize(caught);
+    this.root.add(this.prize.mesh, this.prize.loose);
   }
 
   /** Puts everything away. */
   stop() {
-    if (this.prize) this.forget(this.prize);
+    this.prize?.dispose();
     this.prize = null;
     this.caught = null;
     this.phase = null;
@@ -402,7 +365,7 @@ export class Angler {
     rod.visible = visible;
     line.mesh.visible = visible && phase !== 'toss';
     bobber.visible = (visible && this.isFishing) || phase === 'reel';
-    if (prize) prize.visible = visible;
+    prize?.setVisible(visible);
     cat.fishing = null;
     if (!phase || !visible) return;
 
@@ -427,7 +390,7 @@ export class Angler {
         splashes.ring(spot.x, spot.z, 0.4);
         splashes.spray(spot.x, 0, spot.z, 5, 1.2);
       }
-      line.hang(tip, bobber.position, part * 0.15);
+      line.follow(hanging(tip, bobber.position, part * 0.15));
     } else if (phase === 'wait') {
       this.nibble += seconds;
       if (time > this.nextNibble) {
@@ -438,7 +401,7 @@ export class Angler {
       const dip = during(0, 0.3, this.nibble) * 0.035;
       bobber.position.set(spot.x, sin(time * 2.3) * 0.008 - dip, spot.z);
       bobber.rotation.set(sin(time * 1.7) * 0.12, 0, sin(time * 1.3) * 0.12);
-      line.hang(tip, bobber.position, 0.3);
+      line.follow(hanging(tip, bobber.position, 0.3));
     } else if (phase === 'bite') {
       const [dx, dz] = [sin(time * 13) * 0.09, sin(time * 17) * 0.09];
       bobber.position.set(spot.x + dx, -0.07 - Math.abs(sin(time * 9)) * 0.06, spot.z + dz);
@@ -446,12 +409,12 @@ export class Angler {
         splashes.ring(spot.x + dx, spot.z + dz, 0.35);
         splashes.spray(spot.x + dx, 0, spot.z + dz, 3, 1.5);
       }
-      line.hang(tip, bobber.position, 0);
+      line.follow(hanging(tip, bobber.position, 0));
     } else if (phase === 'reel') {
       const back = tip.clone().setY(tip.y - 0.16);
       // Nothing on it, so it comes flying
       if (!this.caught) bobber.position.copy(fly(this.from, back, smooth(0.05, SECONDS.reel, time), 0.5));
-      line.hang(tip, bobber.position, 0);
+      line.follow(hanging(tip, bobber.position, 0));
     } else if (prize && this.caught) {
       const length = lengthOf(this.caught);
       // Long ones hang on a shorter line, or they'd touch the ground
@@ -461,8 +424,9 @@ export class Angler {
         this.hook.copy(fly(spot, end, smooth(0, SECONDS.pull, time), ARC.pull));
         this.speed.set(0, 0, 0);
       } else this.swing(tip, reach, seconds);
-      this.hang(prize, tip, length);
-      line.hang(tip, this.hook, 0);
+      this.hang(prize.mesh, tip, length);
+      prize.update(seconds);
+      line.follow(hanging(tip, this.hook, 0));
     }
   }
 
@@ -503,23 +467,19 @@ export class Angler {
     this.thrown = this.thrown.filter((one) => {
       one.time += seconds;
       const part = Math.min(1, one.time / TOSS_SECONDS);
-      one.mesh.position.copy(fly(one.from, one.to, part, ARC.toss));
-      one.mesh.rotateZ(seconds * 9);
+      one.prize.mesh.position.copy(fly(one.from, one.to, part, ARC.toss));
+      one.prize.mesh.rotateZ(seconds * 9);
+      one.prize.update(seconds);
       if (part < 1) return true;
       splashes.plop(one.to.x, one.to.z, 0.55);
-      this.forget(one.mesh);
+      one.prize.dispose();
       return false;
     });
   }
 
-  private forget(mesh: THREE.Mesh) {
-    mesh.removeFromParent();
-    disposeTree(mesh);
-  }
-
   dispose() {
-    for (const { mesh } of this.thrown) this.forget(mesh);
-    if (this.prize) this.forget(this.prize);
+    for (const { prize } of this.thrown) prize.dispose();
+    this.prize?.dispose();
     this.line.dispose();
     this.rod.removeFromParent();
     this.root.removeFromParent();
