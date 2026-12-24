@@ -50,6 +50,7 @@ import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
 import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
+import { prepareWardrobe } from './wardrobe';
 
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
@@ -224,6 +225,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.scene.fog = this.sky.fog;
     prepareShoes();
+    prepareWardrobe();
     this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root);
 
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
@@ -254,6 +256,11 @@ export class Game {
 
   setLook(look: Look) {
     this.me.cat.setLook(look);
+  }
+
+  /** Puts the player's floatie on their cat, only to look at it. */
+  tryFloatie(on: boolean) {
+    this.me.cat.tryFloatie(on);
   }
 
   setSettings(settings: Settings) {

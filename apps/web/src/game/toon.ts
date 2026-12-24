@@ -24,6 +24,21 @@ export function softToon(parameters: THREE.MeshToonMaterialParameters) {
   return material;
 }
 
+/** 1 where a value is below an edge, softened by a pixel. */
+export const EDGE = `float below(float edge, float value) {
+  float soft = max(fwidth(value), 1e-5);
+  return 1.0 - smoothstep(edge - soft, edge + soft, value);
+}`;
+
+/** The sun would burn out the lighter colors. */
+export const SOFTER = `outgoingLight *= 0.9;
+  #include <opaque_fragment>`;
+
+/** That, and a thin line of light along the top of the shape, inside the drawn outline. */
+export const RIM = `float rim = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
+  outgoingLight += diffuseColor.rgb * smoothstep(0.62, 0.68, rim) * smoothstep(0.1, 0.5, normal.y) * 0.22;
+  ${SOFTER}`;
+
 /**
  * Gives cast shadows the same tone as the side away from the sun, in every toon material. By default they
  * are darker, and where a round shape turns away from the light the two overlap in a smudge. Lamps and

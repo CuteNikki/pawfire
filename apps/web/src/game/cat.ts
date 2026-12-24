@@ -38,13 +38,16 @@ import {
 import { ARM_LENGTH, BELL, catShapes, JOINTS, onHead, SOLES } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { Expressions, type Beat } from './expressions';
+import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
 import { Floatie } from './floatie';
 import { Hearts } from './hearts';
+import { CLOTH_PAINTS } from './looks';
 import { turn } from './remote-motion';
 import { Tail } from './tail';
 import { outline, OUTLINE_WIDTH, outlined } from './toon';
+import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
 
 export interface CatState {
@@ -171,7 +174,19 @@ export class Cat {
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
   private neckwear = new THREE.Group();
+  private hat = new THREE.Group();
+  private hatFabric = new Fabric('hat');
+  private clothesFabric = new Fabric('body', 'sleeve');
+  /** Its clothes and the line around them, on the same joints as its body. */
+  private garment: THREE.SkinnedMesh[] = [];
+  private sleeves = { leftArm: new THREE.Group(), rightArm: new THREE.Group() };
+  /** How far its clothes keep the bell from its chest, in metres. */
+  private padding = 0;
+  /** How its head ends, with a hat on. */
+  private crown = headWith('none');
   private floatie = new Floatie('#fff');
+  hasFloatie = false;
+  private triesFloatie = false;
   private bell = new THREE.Group();
   /** How far the bell hangs to the side and to the front, and how fast that changes. */
   private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
@@ -246,18 +261,22 @@ export class Cat {
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail.bones]);
 
-    for (const material of [this.paint.body, outline]) {
+    const onBones = (material: THREE.Material | undefined) => {
       const skin = new THREE.SkinnedMesh(catShapes.body, material);
       skin.bind(this.skeleton, new THREE.Matrix4());
       skin.castShadow = skin.receiveShadow = material !== outline;
       // Its bounds would be worked out anew for every pose, for a shape this small
       skin.frustumCulled = false;
       this.root.add(skin);
-    }
+      return skin;
+    };
+    for (const material of [this.paint.body, outline]) onBones(material);
+    this.garment = [this.clothesFabric.materials.body, outline].map(onBones);
     bones.head.add(outlined(catShapes.head, this.paint.head, outline));
     for (const name of ['leftArm', 'rightArm'] as const) {
-      bones[name].add(outlined(catShapes[name], this.paint.arm, outline));
+      bones[name].add(outlined(catShapes[name], this.paint.arm, outline), this.sleeves[name]);
     }
+    bones.head.add(this.hat);
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
     bones.chest.add(this.neckwear);
     this.bell.position.set(...BELL);
@@ -273,15 +292,37 @@ export class Cat {
 
   setLook(look: Look) {
     this.paint.setLook(look);
-    this.floatie.setColor(this.paint.cloth.color);
+    this.floatie.setColor(CLOTH_PAINTS[look.floatie].color);
     this.neckwear.clear();
     if (look.neck !== 'none') {
       this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, outline));
       if (look.neck === 'collar') this.neckwear.add(this.bell);
     }
+    this.dress(look);
     this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
     this.swing.speedZ += 4;
+  }
+
+  private dress(look: Look) {
+    this.padding = THICKNESS[look.clothes];
+    const { hat, hatFabric, clothesFabric, sleeves } = this;
+    hatFabric.set(look.hatColor, look.hatPattern, look.hatMark);
+    clothesFabric.set(look.clothesColor, look.clothesPattern, look.clothesMark);
+    this.crown = headWith(look.hat);
+    hat.clear();
+    if (look.hat !== 'none' && hatFabric.materials.hat) {
+      hat.add(outlined(hatShape(look.hat), hatFabric.materials.hat, outline));
+    }
+    for (const part of this.garment) {
+      part.visible = look.clothes !== 'none';
+      if (look.clothes !== 'none') part.geometry = garmentShape(look.clothes);
+    }
+    const sleeve = look.clothes === 'none' ? null : sleeveShape(look.clothes);
+    for (const arm of [sleeves.leftArm, sleeves.rightArm]) {
+      arm.clear();
+      if (sleeve && clothesFabric.materials.sleeve) arm.add(outlined(sleeve, clothesFabric.materials.sleeve, outline));
+    }
   }
 
   /** For what it holds. */
@@ -293,14 +334,23 @@ export class Cat {
     return this.emote;
   }
 
-  get hasFloatie() {
-    return this.floatie.root.visible;
-  }
-
   /** Puts on its floatie or takes it off, with a little bounce. */
   setFloatie(on: boolean) {
-    if (on === this.hasFloatie) return;
-    this.floatie.root.visible = on;
+    this.hasFloatie = on;
+    this.showFloatie();
+  }
+
+  /** Shows the floatie it would get, without it carrying anyone. */
+  tryFloatie(on: boolean) {
+    this.triesFloatie = on;
+    this.showFloatie();
+  }
+
+  private showFloatie() {
+    const { root } = this.floatie;
+    const shown = this.hasFloatie || this.triesFloatie;
+    if (shown === root.visible) return;
+    root.visible = shown;
     this.bounce = 0;
   }
 
@@ -315,7 +365,7 @@ export class Cat {
       .getWorldQuaternion(new THREE.Quaternion())
       .multiply(this.planted.setFromEuler(this.angles.set(joints.nod, 0, joints.tilt)));
     const up = UP.clone().applyQuaternion(calm.invert());
-    return head.localToWorld(onHead(up));
+    return head.localToWorld(onHead(up, this.crown));
   }
 
   /** A spot on top of its head, a little to the side that `from` is on. */
@@ -323,7 +373,7 @@ export class Cat {
     const { head } = this.bones;
     const middle = head.getWorldPosition(new THREE.Vector3());
     const way = from.clone().sub(middle).setY(0).normalize().multiplyScalar(PAT_SIDE).add(UP).normalize();
-    return head.localToWorld(onHead(way.applyQuaternion(head.getWorldQuaternion(this.planted).invert())));
+    return head.localToWorld(onHead(way.applyQuaternion(head.getWorldQuaternion(this.planted).invert()), this.crown));
   }
 
   /** The dance it's dancing. */
@@ -568,7 +618,7 @@ export class Cat {
     stretch(bones.rightArm, joints.stretch);
     this.placeLeg(bones.leftLeg, 1, joints.leftLeg);
     this.placeLeg(bones.rightLeg, -1, joints.rightLeg);
-    this.bell.position.z = BELL[2] - joints.bellTuck * TUCK;
+    this.bell.position.z = BELL[2] + this.padding - joints.bellTuck * TUCK;
   }
 
   /** Brings a paw to the spot the cat reaches for, or as close as it gets. */
@@ -730,5 +780,7 @@ export class Cat {
     this.contactShadow.dispose();
     this.skeleton.dispose();
     this.paint.dispose();
+    this.hatFabric.dispose();
+    this.clothesFabric.dispose();
   }
 }

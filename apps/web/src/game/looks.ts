@@ -1,4 +1,4 @@
-import type { Cheeks, Cloth, ClothPattern, Coat, Eyes, Neckwear, Nose, Pattern } from '@campfire/shared';
+import type { Cheeks, Cloth, Clothes, ClothPattern, Coat, Eyes, Hat, Neckwear, Nose, Pattern } from '@campfire/shared';
 
 interface Paint {
   name: string;
@@ -71,6 +71,28 @@ export const NECK_NAMES: Record<Neckwear, string> = {
   scarf: 'Scarf',
   bow: 'Bow',
 };
+
+export const HAT_NAMES: Record<Hat, string> = {
+  none: 'None',
+  beanie: 'Beanie',
+  straw: 'Straw hat',
+  flowers: 'Flowers',
+  frog: 'Frog',
+  mushroom: 'Mushroom',
+};
+/** Those with fabric to print on. */
+export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
+
+export const CLOTHES_NAMES: Record<Clothes, string> = {
+  none: 'None',
+  shirt: 'T-shirt',
+  sweater: 'Sweater',
+  raincoat: 'Raincoat',
+  overalls: 'Overalls',
+};
+
+/** Those with something in the color of the print, whatever is printed on them. */
+export const MARKED: readonly (Hat | Clothes)[] = ['beanie', 'flowers', 'mushroom', 'shirt', 'raincoat', 'overalls'];
 
 export const CLOTH_PATTERN_NAMES: Record<ClothPattern, string> = {
   plain: 'Plain',

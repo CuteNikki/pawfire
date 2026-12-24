@@ -40,8 +40,8 @@ export class Portraits {
     this.sun.position.set(20, 40, 40);
     this.scene.add(this.sun, new THREE.HemisphereLight('#cfe6f5', '#c9b48a', 1.65));
 
-    // With a bell, for every material a cat can have to be in use from the start
-    this.cat = new Cat({ ...look, neck: 'collar' });
+    // With a bell, a hat and sleeves, for every material a cat can have to be in use from the start
+    this.cat = new Cat({ ...look, neck: 'collar', hat: 'beanie', clothes: 'shirt' });
     this.cat.root.rotation.y = 0.28;
     this.scene.add(this.cat.root);
   }

@@ -97,6 +97,9 @@ function alongTail(spot: Vector) {
 }
 
 /** The parts of the skin, by the joint that moves them. */
+/** The body without its tail, for clothes. */
+export const BODY = join(0.05, torso, mirrored(leg));
+
 const SKIN: [joint: number, field: Field][] = [
   [0, torso],
   [4, leg],
@@ -107,15 +110,33 @@ const SKIN: [joint: number, field: Field][] = [
 function makeBody() {
   const whole = join(0.05, torso, mirrored(leg), join(0.05, ...tail));
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
-  const geometry = sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.75, 0.22], 0.0165);
+  const geometry = bend(sculpt(field, [-0.46, -0.03, -0.55], [0.46, 0.75, 0.22], 0.0165), SKIN);
 
+  markFolds(geometry, field);
+  // No line inside the neckwear, where it would only peek out
+  const position = geometry.getAttribute('position');
+  const folds = geometry.getAttribute('fold');
+  for (let i = 0; i < position.count; i++) {
+    folds.setX(i, Math.max(folds.getX(i), THREE.MathUtils.smoothstep(position.getY(i), 0.46, 0.5)));
+  }
+  return geometry;
+}
+
+/** Clothes follow the same joints as what's below them, but not the tail that comes out of them. */
+export const bendWithBody = (geometry: THREE.BufferGeometry) => bend(geometry, SKIN.slice(0, 3));
+
+function bend(geometry: THREE.BufferGeometry, skin: typeof SKIN) {
   // Every spot follows the joints it's closest to, so the skin bends softly between them
   const position = geometry.getAttribute('position');
   const joints = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
   for (let i = 0; i < position.count; i++) {
     const spot: Vector = [position.getX(i), position.getY(i), position.getZ(i)];
-    const pulls = SKIN.map(([joint, part]) => ({ joint, pull: Math.exp(-Math.max(0, part(...spot)) / 0.014) }))
+    const near = skin.map(([joint, part]) => ({ joint, distance: Math.max(0, part(...spot)) }));
+    // Only how much closer one is than another counts, however thick the clothes are
+    const nearest = Math.min(...near.map(({ distance }) => distance));
+    const pulls = near
+      .map(({ joint, distance }) => ({ joint, pull: Math.exp((nearest - distance) / 0.014) }))
       .flatMap(({ joint, pull }) => {
         if (joint === TAIL_JOINT) {
           // Every part passes on to the next one all along its length, so the tail bends in one curve
@@ -142,15 +163,7 @@ function makeBody() {
     });
   }
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
-  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-
-  markFolds(geometry, field);
-  // No line inside the neckwear, where it would only peek out
-  const folds = geometry.getAttribute('fold');
-  for (let i = 0; i < position.count; i++) {
-    folds.setX(i, Math.max(folds.getX(i), THREE.MathUtils.smoothstep(position.getY(i), 0.46, 0.5)));
-  }
-  return geometry;
+  return geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
 }
 
 /** From the shoulder to the middle of the paw. */
@@ -159,11 +172,10 @@ export const ARM_LENGTH = 0.2;
 const WRIST = -0.12;
 
 /** An arm hanging straight down from its shoulder, which sits inside the body. */
-function makeArm(side: number) {
-  const field = stick([0, 0, 0], [0, -ARM_LENGTH, 0.006], 0.06, 0.076);
-  const geometry = sculpt(field, [-0.11, -0.31, -0.11], [0.11, 0.09, 0.11], 0.0125);
-  measure(geometry, 'side', () => side);
-  // Twice as long, for reaching: what's above the paw stretches, and the paw stays as round as it is
+export const ARM = stick([0, 0, 0], [0, -ARM_LENGTH, 0.006], 0.06, 0.076);
+
+/** Lets an arm, or what's on it, get twice as long, for reaching. What's above the paw stretches, and the paw stays round. */
+export function stretchable(geometry: THREE.BufferGeometry) {
   const position = geometry.getAttribute('position');
   const longer = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
@@ -171,29 +183,36 @@ function makeArm(side: number) {
   }
   geometry.morphAttributes.position = [new THREE.BufferAttribute(longer, 3)];
   geometry.morphTargetsRelative = true;
+  return geometry;
+}
+
+function makeArm(side: number) {
+  const geometry = sculpt(ARM, [-0.11, -0.31, -0.11], [0.11, 0.09, 0.11], 0.0125);
+  measure(geometry, 'side', () => side);
+  stretchable(geometry);
   // The line starts where the arm leaves the body
   return measure(geometry, 'fold', (_x, y) => 1 - THREE.MathUtils.smoothstep(-y, 0.0, 0.1));
 }
 
-const skull = join(
+export const SKULL = join(
   0.16,
   ball([0, 0.02, 0], [0.335, 0.262, 0.285]),
   mirrored(ball([0.15, -0.075, 0.02], [0.235, 0.185, 0.252])),
 );
 
-/** Where the head ends in a direction from its middle, as if it had no ears. */
-export function onHead(direction: THREE.Vector3) {
+/** Where the head ends in a direction from its middle, as if it had no ears, or whatever `field` it is with a hat on. */
+export function onHead(direction: THREE.Vector3, field = SKULL) {
   const { x, y, z } = direction;
-  let distance = 0.5;
+  let distance = field === SKULL ? 0.5 : 0.75;
   // Coming closer by as much as is certainly free
-  for (let i = 0; i < 12; i++) distance -= skull(x * distance, y * distance, z * distance);
+  for (let i = 0; i < 16; i++) distance -= field(x * distance, y * distance, z * distance);
   return direction.clone().multiplyScalar(distance);
 }
 
 function makeHead() {
   const ear = wedge(EAR, 0.024, 0.15, 0);
   const muzzle = mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06]));
-  const field = join(0.05, join(0.09, skull, mirrored(ear)), muzzle);
+  const field = join(0.05, join(0.09, SKULL, mirrored(ear)), muzzle);
   const geometry = sculpt(field, [-0.46, -0.32, -0.36], [0.46, 0.5, 0.36], 0.0145);
 
   // The same triangle, smaller, on the front

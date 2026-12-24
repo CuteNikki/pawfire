@@ -1,6 +1,15 @@
 import { create } from 'zustand';
 
-import { parseLook, randomLook, type Look, type ServerEvent } from '@campfire/shared';
+import {
+  CLOTHES_COLORS,
+  HAT_COLORS,
+  parseSavedLook,
+  randomLook,
+  type Clothes,
+  type Hat,
+  type Look,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
@@ -61,7 +70,7 @@ function readSaved(): Pick<State, 'name' | 'look'> {
     if (typeof saved !== 'object' || saved === null) return fresh;
     return {
       name: 'name' in saved && typeof saved.name === 'string' ? saved.name : fresh.name,
-      look: ('look' in saved && parseLook(saved.look)) || fresh.look,
+      look: ('look' in saved && parseSavedLook(saved.look)) || fresh.look,
     };
   } catch {
     // Storage can be blocked, or hold something else
@@ -110,6 +119,22 @@ export function setName(name: string) {
 export function setLook(change: Partial<Look>) {
   useStore.setState(({ look }) => ({ look: { ...look, ...change } }));
   save();
+}
+
+/** The colors the player had each hat and piece of clothing in, to find it like that again. */
+const hatColors = { ...HAT_COLORS };
+const clothesColors = { ...CLOTHES_COLORS };
+
+export function setHat(hat: Hat) {
+  const { hat: before, hatColor, hatPattern, hatMark } = useStore.getState().look;
+  if (before !== 'none') hatColors[before] = { hatColor, hatPattern, hatMark };
+  setLook({ hat, ...hatColors[hat] });
+}
+
+export function setClothes(clothes: Clothes) {
+  const { clothes: before, clothesColor, clothesPattern, clothesMark } = useStore.getState().look;
+  if (before !== 'none') clothesColors[before] = { clothesColor, clothesPattern, clothesMark };
+  setLook({ clothes, ...clothesColors[clothes] });
 }
 
 export function setSettings(change: Partial<Settings>) {

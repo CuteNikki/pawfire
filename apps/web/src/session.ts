@@ -74,6 +74,11 @@ export class Session {
     void this.game.portraits.take(look).then((picture) => setPortrait(id, picture));
   }
 
+  /** Shows the player's floatie on their cat, for as long as they pick its color. */
+  tryFloatie(on: boolean) {
+    this.game.tryFloatie(on);
+  }
+
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */
   setMenuSize(left: number, bottom: number) {
     this.game.setMenuSize(left, bottom);

@@ -17,7 +17,7 @@ function stripes(first: number) {
   const arc = (Math.PI * 2) / STRIPES;
   return mergeGeometries(
     Array.from({ length: STRIPES / 2 }, (_, i) =>
-      new THREE.TorusGeometry(RING.radius, RING.thickness, 12, 6, arc)
+      new THREE.TorusGeometry(RING.radius, RING.thickness, 16, 12, arc)
         .rotateZ((i * 2 + first) * arc)
         .rotateX(-Math.PI / 2),
     ),
@@ -25,7 +25,7 @@ function stripes(first: number) {
 }
 
 const shapes = {
-  whole: new THREE.TorusGeometry(RING.radius, RING.thickness, 12, 48).rotateX(-Math.PI / 2),
+  whole: new THREE.TorusGeometry(RING.radius, RING.thickness, 16, 96).rotateX(-Math.PI / 2),
   colored: stripes(0),
   white: stripes(1),
 };

@@ -4,7 +4,8 @@ import { CLOTH_PATTERNS, type Look } from '@campfire/shared';
 
 import { ARM_LENGTH, BELL_MIDDLE, NECK_HEIGHT } from './cat-shapes';
 import { CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
-import { drawn, softToon } from './toon';
+import { drawn, EDGE, RIM, SOFTER, softToon } from './toon';
+import { hatEdge } from './wardrobe';
 
 const INK = '#33242e';
 const WHITE = '#fffaf2';
@@ -62,6 +63,20 @@ function oval(
 
 const mix = (a: string, b: string, amount: number) =>
   `#${new THREE.Color(a).lerp(new THREE.Color(b), amount).getHexString()}`;
+
+/** How different the inside of the ears has to be from the fur around it, out of 1. */
+const APART = 0.34;
+
+/** The color for the inside of the ears: darker where it would blend in with the fur, or lighter if that is dark. */
+function insideEar(color: string, fur: string) {
+  const [a, b] = [new THREE.Color(color), new THREE.Color(fur)].map((c) => c.convertLinearToSRGB()) as [
+    THREE.Color,
+    THREE.Color,
+  ];
+  const difference = Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+  const away = b.r + b.g + b.b < 1 ? WHITE : '#7a2530';
+  return mix(color, away, Math.max(0, 1 - difference / APART) * 0.4);
+}
 
 /** The color for a line drawn on fur: ink, or a lighter shade of the fur where ink wouldn't show. */
 function lineOn(fur: string) {
@@ -490,10 +505,13 @@ export class CatPaint {
     light: { value: new THREE.Color() },
     paws: { value: new THREE.Color() },
     beans: { value: new THREE.Color() },
+    innerEar: { value: new THREE.Color() },
     bands: { value: new THREE.Color() },
     spots: { value: new THREE.Color() },
     leftEar: { value: new THREE.Color() },
     rightEar: { value: new THREE.Color() },
+    /** See `hatEdge`. */
+    hatLine: { value: new THREE.Vector2() },
     clothMark: { value: new THREE.Color() },
     clothPattern: { value: 0 },
     spotted: { value: false },
@@ -520,18 +538,19 @@ export class CatPaint {
     uniforms.coat.value.set(colors.coat);
     uniforms.light.value.set(colors.light);
     uniforms.paws.value.set(colors.paws);
-    uniforms.beans.value.set(NOSE_PAINTS[look.nose].color);
+    const soft = NOSE_PAINTS[look.beans].color;
+    uniforms.beans.value.set(soft);
+    uniforms.innerEar.value.set(insideEar(soft, colors.ears));
     uniforms.bands.value.set(colors.bands);
     uniforms.spots.value.set(colors.spots);
     uniforms.spotted.value = look.pattern === 'patches';
     uniforms.leftEar.value.set(look.pattern === 'patches' ? colors.spots : colors.ears);
     uniforms.rightEar.value.set(colors.ears);
+    uniforms.hatLine.value.set(...hatEdge(look.hat));
     uniforms.coatMap.value?.dispose();
     uniforms.coatMap.value = drawCoat(look, colors);
-    const cloth = CLOTH_PAINTS[look.neckColor].color;
-    this.cloth.color.set(cloth);
-    // Light on every color but the lightest
-    uniforms.clothMark.value.set(look.neckColor === 'chalk' ? CLOTH_PAINTS.coal.color : mix(cloth, WHITE, 0.85));
+    this.cloth.color.set(CLOTH_PAINTS[look.neckColor].color);
+    uniforms.clothMark.value.set(CLOTH_PAINTS[look.neckMark].color);
     uniforms.clothPattern.value = CLOTH_PATTERNS.indexOf(look.neckPattern);
     this.clearFeatures();
     this.look = look;
@@ -590,6 +609,8 @@ export class CatPaint {
         uniform sampler2D mouthMap;
         uniform vec3 leftEar;
         uniform vec3 rightEar;
+        uniform vec3 innerEar;
+        uniform vec2 hatLine;
         varying vec2 ear;
         varying vec3 spot;
         varying vec3 egg;
@@ -617,7 +638,9 @@ export class CatPaint {
         fur = lay(fur, eyesMap, (angles - vec2(0.0, ${EYES_AREA.y.toFixed(1)})) / vec2(${EYES_AREA.width.toFixed(1)}, ${EYES_AREA.height.toFixed(1)}));
         fur = lay(fur, mouthMap, (angles - vec2(0.0, ${MOUTH_AREA.y.toFixed(1)})) / vec2(${MOUTH_AREA.width.toFixed(1)}, ${MOUTH_AREA.height.toFixed(1)}));
 
-        diffuseColor.rgb = mix(fur, vec3(0.86, 0.38, 0.38), below(0.0, ear.x));`,
+        // Only out of the top of a hat
+        float inner = below(0.0, ear.x) * step(hatLine.x + spot.z * hatLine.y, spot.y);
+        diffuseColor.rgb = mix(fur, innerEar, inner);`,
       )
       // Lit as if it were an egg: the muzzle and the ears would bend the edge of the shade into odd shapes
       .replace('#include <normal_fragment_maps>', 'normal = normalize(egg);')
@@ -776,18 +799,3 @@ export class CatPaint {
 }
 
 const glsl = (vector: readonly number[]) => `vec3(${vector.map((value) => value.toFixed(5)).join(', ')})`;
-
-/** 1 where a value is below an edge, softened by a pixel. */
-const EDGE = `float below(float edge, float value) {
-  float soft = max(fwidth(value), 1e-5);
-  return 1.0 - smoothstep(edge - soft, edge + soft, value);
-}`;
-
-/** The sun would burn out the lighter colors. */
-const SOFTER = `outgoingLight *= 0.9;
-  #include <opaque_fragment>`;
-
-/** That, and a thin line of light along the top of the shape, inside the drawn outline. */
-const RIM = `float rim = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
-  outgoingLight += diffuseColor.rgb * smoothstep(0.62, 0.68, rim) * smoothstep(0.1, 0.5, normal.y) * 0.22;
-  ${SOFTER}`;

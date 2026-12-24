@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { parseLook, randomLook } from './looks';
+import { parseLook, parseSavedLook, randomLook } from './looks';
 
 test('every random look is a valid one, with a pattern that shows', () => {
   for (let i = 0; i < 200; i++) {
@@ -17,4 +17,24 @@ test('refuses parts that are missing or made up, and drops anything extra', () =
   expect(parseLook({ ...look, eyes: undefined })).toBeNull();
   expect(parseLook('cat')).toBeNull();
   expect(parseLook(null)).toBeNull();
+});
+
+test('a look saved before there were hats and clothes stays the same cat', () => {
+  const old = {
+    coat: 'honey',
+    pattern: 'tabby',
+    mark: 'cocoa',
+    eyes: 'leaf',
+    nose: 'pink',
+    cheeks: 'blush',
+    neck: 'scarf',
+    neckColor: 'plum',
+    neckPattern: 'dots',
+  };
+  expect(parseLook(old)).toBeNull();
+  expect(parseSavedLook(old)).toMatchObject({ ...old, hat: 'none', clothes: 'none', floatie: 'plum', beans: 'pink' });
+  const now = randomLook();
+  expect(parseSavedLook(now)).toEqual(now);
+  expect(parseSavedLook(null)).toBeNull();
+  expect(parseSavedLook('cat')).toBeNull();
 });
