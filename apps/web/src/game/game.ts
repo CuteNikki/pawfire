@@ -9,13 +9,13 @@ import {
   type Body,
   type ClientEvent,
   type Emote,
-  type Fur,
+  type Look,
   type Pose,
   type ServerEvent,
 } from '@campfire/shared';
 
 import { Avatar, RemoteAvatar } from './avatar';
-import { disposeCats } from './cat';
+import { catShapes } from './cat-shapes';
 import { Keyboard, OrbitCamera } from './controls';
 import { Island } from './island';
 import { ServerClock, turn } from './remote-motion';
@@ -23,12 +23,14 @@ import { Sky } from './sky';
 
 /** The point on the player the camera looks at. */
 const EYE_HEIGHT = 0.85;
+/** How far around the player there are shadows, in metres. The menu shows little of the island, but up close. */
+const SHADOW_REACH = { menu: 9, play: 26 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
-const MENU_CAMERA = { yaw: 0.12, pitch: 0.06, distance: 3.6 };
+const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
+/** The room the cat gets in the menu, in metres, and the height of its middle. */
+const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64 };
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
-/** Below this width the menu covers the bottom of the screen instead of its left side. */
-const WIDE_SCREEN = 768;
 
 /** The 3D world: the island, the player's own cat and everyone else's. */
 export class Game {
@@ -42,11 +44,12 @@ export class Game {
   private orbit: OrbitCamera;
   private resizes: ResizeObserver;
 
-  private me: Avatar;
+  private readonly me: Avatar;
   private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, rise: 0, grounded: true };
   private yaw = 0;
   private speed = 0;
   private playing = false;
+  private menu = { left: 0, bottom: 0 };
 
   private myId = '';
   private others = new Map<string, RemoteAvatar>();
@@ -57,7 +60,7 @@ export class Game {
 
   constructor(
     private container: HTMLElement,
-    fur: Fur,
+    look: Look,
     private send: (event: ClientEvent) => void,
   ) {
     const canvas = this.renderer.domElement;
@@ -71,9 +74,17 @@ export class Game {
 
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, MENU_CAMERA);
-    this.me = new Avatar(fur);
+    this.me = new Avatar(look);
     this.scene.add(this.me.cat.root);
     this.orbit.snap(this.eyes());
+    // In the menu, dragging turns the cat around
+    canvas.addEventListener(
+      'pointermove',
+      (event) => {
+        if (!this.playing && event.buttons) this.yaw += event.movementX * 0.012;
+      },
+      { signal: this.listeners.signal },
+    );
 
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
@@ -81,11 +92,14 @@ export class Game {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
-  setFur(fur: Fur) {
-    if (fur === this.me.fur) return;
-    this.me.dispose();
-    this.me = new Avatar(fur);
-    this.scene.add(this.me.cat.root);
+  setLook(look: Look) {
+    this.me.cat.setLook(look);
+  }
+
+  setMenuSize(left: number, bottom: number) {
+    this.menu = { left, bottom };
+    this.resize();
+    if (!this.playing) this.orbit.snap(this.eyes());
   }
 
   /** Where the player is now. */
@@ -154,8 +168,8 @@ export class Game {
     this.me.cat.stopLooping();
     Object.assign(this.orbit, MENU_CAMERA);
     this.orbit.enabled = false;
-    this.orbit.snap(this.eyes());
     this.resize();
+    this.orbit.snap(this.eyes());
   }
 
   dispose() {
@@ -166,7 +180,7 @@ export class Game {
     this.me.dispose();
     this.island.dispose();
     this.sky.dispose();
-    disposeCats();
+    catShapes.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labels.domElement.remove();
@@ -186,6 +200,7 @@ export class Game {
     const eyes = this.eyes();
     this.orbit.update(eyes, seconds);
     this.island.update(seconds);
+    this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
@@ -225,7 +240,7 @@ export class Game {
   }
 
   private eyes() {
-    return new THREE.Vector3(this.body.x, this.body.y + EYE_HEIGHT, this.body.z);
+    return new THREE.Vector3(this.body.x, this.body.y + (this.playing ? EYE_HEIGHT : MENU_FRAME.middle), this.body.z);
   }
 
   private addOther(avatar: RemoteAvatar, id: string) {
@@ -246,10 +261,16 @@ export class Game {
     this.renderer.setSize(width, height);
     this.labels.setSize(width, height);
     camera.aspect = width / height;
-    // The menu covers part of the screen, so the cat stands in the middle of the rest
-    if (this.playing) camera.clearViewOffset();
-    else if (width >= WIDE_SCREEN) camera.setViewOffset(width, height, -width * 0.18, 0, width, height);
-    else camera.setViewOffset(width, height, 0, height * 0.24, width, height);
+    if (this.playing) {
+      camera.clearViewOffset();
+    } else {
+      // The cat stands in the middle of what the menu leaves free, as big as fits
+      const { left, bottom } = this.menu;
+      const free = { width: Math.max(1, width - left), height: Math.max(1, height - bottom) };
+      const metres = Math.max(MENU_FRAME.width / free.width, MENU_FRAME.height / free.height) * height;
+      this.orbit.distance = metres / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      camera.setViewOffset(width, height, -left / 2, bottom / 2, width, height);
+    }
     camera.updateProjectionMatrix();
   }
 }

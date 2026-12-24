@@ -16,8 +16,10 @@ export class Session {
   private unsubscribe: () => void;
 
   constructor(container: HTMLElement) {
-    this.game = new Game(container, useStore.getState().fur, (event) => this.connection?.send(event));
-    this.unsubscribe = useStore.subscribe(({ fur }) => this.game.setFur(fur));
+    this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
+    this.unsubscribe = useStore.subscribe(({ look }, before) => {
+      if (look !== before.look) this.game.setLook(look);
+    });
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
 
@@ -26,8 +28,8 @@ export class Session {
     useStore.setState({ phase: 'joining', error: null, chat: [] });
     this.connection = new Connection({
       hello: () => {
-        const { name, fur, phase } = useStore.getState();
-        return { type: 'join', name, fur, at: phase === 'reconnecting' ? this.game.pose() : undefined };
+        const { name, look, phase } = useStore.getState();
+        return { type: 'join', name, look, at: phase === 'reconnecting' ? this.game.pose() : undefined };
       },
       event: (event) => {
         this.game.handle(event);
@@ -43,6 +45,11 @@ export class Session {
     this.connection = null;
     this.game.stop();
     useStore.setState({ phase: 'menu', error, players: {} });
+  }
+
+  /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */
+  setMenuSize(left: number, bottom: number) {
+    this.game.setMenuSize(left, bottom);
   }
 
   say(text: string) {

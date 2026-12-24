@@ -1,72 +1,86 @@
-import { cleanText, FURS, MAX_NAME_LENGTH } from '@campfire/shared';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { FUR_COLORS } from '@/game/furs';
-import { setLook, useStore } from '@/store';
+import { Dices } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
-export function JoinCard({ onJoin }: { onJoin: () => void }) {
-  const { name, fur, phase, error, unsupported } = useStore();
-  const joining = phase === 'joining';
+import { cleanText, MAX_NAME_LENGTH, randomLook } from '@campfire/shared';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import type { Session } from '@/session';
+import { setLook, setName, useStore } from '@/store';
+
+import { LookEditor } from './look-editor';
+
+/** From this share of the screen's width on, the card is at the bottom instead of next to the cat. */
+const FULL_WIDTH = 0.6;
+
+export function JoinCard({ session }: { session: Session | null }) {
+  const name = useStore((state) => state.name);
+  const joining = useStore((state) => state.phase === 'joining');
+  const unsupported = useStore((state) => state.unsupported);
+  const error = useStore((state) => state.error);
+  const card = useRef<HTMLDivElement>(null);
+  const ready = !joining && !unsupported && cleanText(name, MAX_NAME_LENGTH) !== '';
   const message = unsupported ? 'This browser has no WebGL, which the game needs. Is hardware acceleration on?' : error;
 
+  // The cat stands in the space the card leaves free
+  useEffect(() => {
+    const element = card.current;
+    if (!element || !session) return;
+    const measure = () => {
+      const { left, right, top } = element.getBoundingClientRect();
+      const beside = right - left < window.innerWidth * FULL_WIDTH;
+      session.setMenuSize(beside ? right : 0, beside ? 0 : window.innerHeight - top);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, [session]);
+
   return (
-    <div className='pointer-events-none absolute inset-0 flex items-end justify-center overflow-y-auto p-4 md:items-center md:justify-start md:pl-[10vw]'>
-      <Card className='pointer-events-auto w-full max-w-sm shadow-xl'>
-        <CardHeader>
+    <div className='pointer-events-none absolute inset-0 flex overflow-y-auto p-3 md:p-6 md:pl-[8vw]'>
+      <Card
+        ref={card}
+        className='pointer-events-auto mx-auto mt-auto w-full max-w-sm gap-4 py-4 shadow-xl md:mx-0 md:my-auto md:py-6'
+      >
+        <CardHeader className='px-4 max-md:sr-only md:px-6'>
           <CardTitle>
             <h1 className='font-display text-3xl'>Campfire</h1>
           </CardTitle>
-          <CardDescription>A small island to hang out on with friends.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='px-4 md:px-6'>
           <form
-            className='flex flex-col gap-5'
+            className='flex flex-col gap-4'
             onSubmit={(event) => {
               event.preventDefault();
-              if (cleanText(name, MAX_NAME_LENGTH)) onJoin();
+              if (ready) session?.join();
             }}
           >
-            <div className='flex flex-col gap-2'>
-              <label htmlFor='name' className='text-sm font-bold'>
-                Name
-              </label>
-              <Input
-                id='name'
-                value={name}
-                maxLength={MAX_NAME_LENGTH}
-                placeholder='What should we call you?'
-                autoComplete='off'
-                spellCheck={false}
-                onChange={(event) => setLook({ name: event.target.value })}
-              />
+            <Input
+              value={name}
+              maxLength={MAX_NAME_LENGTH}
+              aria-label='Name'
+              placeholder='Your name'
+              autoComplete='off'
+              spellCheck={false}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <LookEditor />
+            <div className='flex gap-2'>
+              <Button
+                type='button'
+                variant='outline'
+                size='icon-lg'
+                aria-label='Surprise me'
+                title='Surprise me'
+                onClick={() => setLook(randomLook())}
+              >
+                <Dices />
+              </Button>
+              <Button size='lg' className='flex-1 font-bold' disabled={!ready}>
+                {joining ? 'Joining...' : 'Join the camp'}
+              </Button>
             </div>
-            <fieldset className='flex flex-col gap-2'>
-              <legend className='mb-2 text-sm font-bold'>
-                Fur: <span className='text-muted-foreground'>{FUR_COLORS[fur].name}</span>
-              </legend>
-              <div className='flex flex-wrap gap-2.5'>
-                {FURS.map((option) => (
-                  <label
-                    key={option}
-                    className='size-10 cursor-pointer rounded-full border-2 border-card ring-2 ring-input transition-shadow has-checked:ring-3 has-checked:ring-primary has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring'
-                    style={{ backgroundColor: FUR_COLORS[option].coat }}
-                  >
-                    <input
-                      type='radio'
-                      name='fur'
-                      className='sr-only'
-                      aria-label={FUR_COLORS[option].name}
-                      checked={option === fur}
-                      onChange={() => setLook({ fur: option })}
-                    />
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <Button size='lg' disabled={joining || unsupported || !cleanText(name, MAX_NAME_LENGTH)}>
-              {joining ? 'Joining...' : 'Join the camp'}
-            </Button>
             {message && (
               <p role='alert' className='text-sm font-semibold text-destructive'>
                 {message}

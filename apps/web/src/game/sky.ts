@@ -6,8 +6,6 @@ import { between, createRandom } from '@campfire/shared';
 import { disposeTree, toon } from './toon';
 
 const HORIZON = '#fde3bf';
-/** Half the width of the square around the player that has shadows. */
-const SHADOW_REACH = 26;
 const SUN_DIRECTION = new THREE.Vector3(0.55, 0.62, 0.52).normalize();
 
 /** Light, air and everything in the distance. */
@@ -17,17 +15,14 @@ export class Sky {
   private sun = new THREE.DirectionalLight('#ffe6bf', 2.5);
   private dome: THREE.Mesh;
   private clouds: THREE.Group;
+  private reach = 0;
 
   constructor() {
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.bias = -0.0004;
-    const { camera } = this.sun.shadow;
-    camera.left = camera.bottom = -SHADOW_REACH;
-    camera.right = camera.top = SHADOW_REACH;
-    camera.near = 1;
-    camera.far = 120;
+    this.sun.shadow.camera.near = 1;
+    this.sun.shadow.camera.far = 120;
 
     this.dome = makeDome();
     this.clouds = makeClouds();
@@ -35,10 +30,22 @@ export class Sky {
     this.root.add(this.dome, this.clouds, makeFarIslands());
   }
 
+  /** Sets how far from the player there are shadows, in metres. Closer in, they are finer. */
+  setShadowReach(reach: number) {
+    if (reach === this.reach) return;
+    this.reach = reach;
+    const { camera } = this.sun.shadow;
+    camera.left = camera.bottom = -reach;
+    camera.right = camera.top = reach;
+    camera.updateProjectionMatrix();
+    // Coarser shadows need more distance from the surface they fall on, or they leave scratches on it
+    this.sun.shadow.normalBias = reach * 0.0028;
+  }
+
   /** Keeps the shadows around the player and the sky around the camera. */
   update(seconds: number, player: THREE.Vector3, camera: THREE.Vector3) {
     // In whole steps, as shadows that slide along with every movement shimmer at their edges
-    const grid = (SHADOW_REACH * 2) / 64;
+    const grid = (this.reach * 2) / 64;
     const { target } = this.sun;
     target.position.set(Math.round(player.x / grid) * grid, 0, Math.round(player.z / grid) * grid);
     this.sun.position.copy(target.position).addScaledVector(SUN_DIRECTION, 60);

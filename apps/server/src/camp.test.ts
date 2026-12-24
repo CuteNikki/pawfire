@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { floorHeight, isBlocked, MAX_PLAYERS, SPAWN, type Pose, type ServerEvent } from '@campfire/shared';
+import { floorHeight, isBlocked, MAX_PLAYERS, randomLook, SPAWN, type Pose, type ServerEvent } from '@campfire/shared';
 
 import { Camp } from './camp';
 
@@ -9,7 +9,7 @@ function setup() {
   const camp = new Camp(() => clock.now);
   const join = (id: string, at?: Pose) => {
     const inbox: ServerEvent[] = [];
-    camp.join(id, { type: 'join', name: id, fur: 'cream', at }, (event) => inbox.push(structuredClone(event)));
+    camp.join(id, { type: 'join', name: id, look: randomLook(), at }, (event) => inbox.push(structuredClone(event)));
     return inbox;
   };
   return { camp, clock, join };

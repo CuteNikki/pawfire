@@ -1,15 +1,17 @@
 import { expect, test } from 'bun:test';
 
+import { randomLook } from './looks';
 import { cleanText, MAX_CHAT_LENGTH, parseClientEvent } from './protocol';
 
 const parse = (event: unknown) => parseClientEvent(JSON.stringify(event));
 const pose = { x: 1, y: 2, z: 3, yaw: 0, speed: 0, grounded: true };
+const look = randomLook();
 
 test('reads the events it knows', () => {
-  expect(parse({ type: 'join', name: '  Mochi ', fur: 'cream' })).toEqual({
+  expect(parse({ type: 'join', name: '  Mochi ', look })).toEqual({
     type: 'join',
     name: 'Mochi',
-    fur: 'cream',
+    look,
   });
   expect(parse({ type: 'move', pose: { ...pose, extra: 1 } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });
@@ -22,8 +24,8 @@ test('refuses anything else', () => {
     null,
     [],
     { type: 'admin' },
-    { type: 'join', name: ' \u200b ', fur: 'cream' },
-    { type: 'join', name: 'Mochi', fur: 'plaid' },
+    { type: 'join', name: ' \u200b ', look },
+    { type: 'join', name: 'Mochi', look: { ...look, coat: 'plaid' } },
     { type: 'move', pose: { ...pose, x: 'far' } },
     { type: 'move', pose: { ...pose, y: null } },
     { type: 'emote', emote: 'fly' },

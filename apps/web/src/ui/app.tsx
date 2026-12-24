@@ -33,7 +33,7 @@ export function App() {
   return (
     <main className='relative h-dvh overflow-hidden'>
       <div ref={container} className='absolute inset-0' />
-      {inMenu ? <JoinCard onJoin={() => session?.join()} /> : session && <Hud session={session} />}
+      {inMenu ? <JoinCard session={session} /> : session && <Hud session={session} />}
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-import type { Emote, Fur, Player, Pose } from '@campfire/shared';
+import type { Emote, Look, Player, Pose } from '@campfire/shared';
 
 import { Cat } from './cat';
 import { PLAYBACK_DELAY, RemoteMotion } from './remote-motion';
@@ -10,7 +10,7 @@ const BUBBLE_SECONDS = 6;
 
 /** A cat with what floats above it: a name and what it just said. */
 export class Avatar {
-  cat: Cat;
+  readonly cat: Cat;
   private label = document.createElement('div');
   private bubble = document.createElement('div');
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
@@ -18,11 +18,8 @@ export class Avatar {
   private labelObject: CSS2DObject;
   private bubbleTime = 0;
 
-  constructor(
-    public fur: Fur,
-    name?: string,
-  ) {
-    this.cat = new Cat(fur);
+  constructor(look: Look, name?: string) {
+    this.cat = new Cat(look);
     this.label.className = 'player-label';
     this.bubble.className = 'player-bubble';
     this.bubble.hidden = true;
@@ -74,7 +71,7 @@ export class RemoteAvatar extends Avatar {
   private pending: { emote: Emote; at: number } | null = null;
 
   constructor(player: Player) {
-    super(player.fur, player.name);
+    super(player.look, player.name);
     this.motion = new RemoteMotion(player.pose);
     this.place(player.pose);
     if (player.emote) this.cat.play(player.emote);

@@ -1,4 +1,4 @@
-import { EMOTES, FURS, type Emote, type Fur } from './looks';
+import { EMOTES, parseLook, type Emote, type Look } from './looks';
 
 export const MAX_PLAYERS = 12;
 export const MAX_NAME_LENGTH = 20;
@@ -23,7 +23,7 @@ export interface Pose {
 export interface Player {
   id: string;
   name: string;
-  fur: Fur;
+  look: Look;
   pose: Pose;
   /** An emote that goes on until they move, for those who join in the middle of it. */
   emote: Emote | null;
@@ -31,7 +31,7 @@ export interface Player {
 
 export type ClientEvent =
   /** `at` is where the player was before losing the connection. */
-  | { type: 'join'; name: string; fur: Fur; at?: Pose | undefined }
+  | { type: 'join'; name: string; look: Look; at?: Pose | undefined }
   | { type: 'move'; pose: Pose }
   | { type: 'emote'; emote: Emote }
   | { type: 'chat'; text: string };
@@ -81,10 +81,11 @@ export function parseClientEvent(message: string): ClientEvent | null {
 
   switch (event.type) {
     case 'join': {
-      if (typeof event.name !== 'string' || !FURS.includes(event.fur as Fur)) return null;
+      const look = parseLook(event.look);
+      if (typeof event.name !== 'string' || !look) return null;
       const name = cleanText(event.name, MAX_NAME_LENGTH);
       if (!name) return null;
-      return { type: 'join', name, fur: event.fur as Fur, at: parsePose(event.at) ?? undefined };
+      return { type: 'join', name, look, at: parsePose(event.at) ?? undefined };
     }
     case 'move': {
       const pose = parsePose(event.pose);

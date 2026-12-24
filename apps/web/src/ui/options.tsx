@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react';
+
+interface Props<Option extends string> {
+  /** What is being picked, such as "Eyes". */
+  label: string;
+  options: readonly Option[];
+  value: Option;
+  onChange: (option: Option) => void;
+  disabled?: boolean;
+}
+
+function OptionGroup({
+  label,
+  value,
+  disabled,
+  children,
+}: {
+  label: string;
+  value: string;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset disabled={disabled} className='transition-opacity disabled:opacity-40'>
+      <legend className='mb-2 text-sm font-bold'>
+        {label}: <span className='text-muted-foreground'>{value}</span>
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Colors to pick one from. */
+export function Swatches<Option extends string>({
+  paints,
+  options,
+  ...props
+}: Props<Option> & { paints: Record<Option, { name: string; color: string }> }) {
+  const { label, value, onChange, disabled } = props;
+  return (
+    <OptionGroup label={label} value={disabled ? '-' : paints[value].name} disabled={disabled}>
+      <div className='grid grid-cols-10 gap-1.5'>
+        {options.map((option) => (
+          <label
+            key={option}
+            title={paints[option].name}
+            className='aspect-square cursor-pointer rounded-full border-2 border-card ring-2 ring-input transition-shadow has-checked:ring-3 has-checked:ring-primary has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-ring has-disabled:cursor-default'
+            style={{ backgroundColor: paints[option].color }}
+          >
+            <input
+              type='radio'
+              name={label}
+              className='sr-only'
+              aria-label={paints[option].name}
+              checked={option === value}
+              onChange={() => onChange(option)}
+            />
+          </label>
+        ))}
+      </div>
+    </OptionGroup>
+  );
+}
+
+/** Words to pick one from. */
+export function Choices<Option extends string>({
+  names,
+  options,
+  ...props
+}: Props<Option> & { names: Record<Option, string> }) {
+  const { label, value, onChange, disabled } = props;
+  return (
+    <OptionGroup label={label} value={names[value]} disabled={disabled}>
+      <div className='grid grid-cols-3 gap-2'>
+        {options.map((option) => (
+          <label
+            key={option}
+            className='flex h-8 cursor-pointer items-center justify-center rounded-md border border-input text-sm font-semibold transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
+          >
+            <input
+              type='radio'
+              name={label}
+              className='sr-only'
+              checked={option === value}
+              onChange={() => onChange(option)}
+            />
+            {names[option]}
+          </label>
+        ))}
+      </div>
+    </OptionGroup>
+  );
+}

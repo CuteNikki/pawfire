@@ -12,29 +12,42 @@ export function toon(parameters: THREE.MeshToonMaterialParameters) {
 const INK = '#2b2030';
 const OUTLINE_WIDTH = 0.011;
 
-const outlineMaterial = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-outlineMaterial.onBeforeCompile = (shader) => {
-  shader.vertexShader = shader.vertexShader.replace(
-    '#include <begin_vertex>',
-    `vec3 transformed = position + normal * ${OUTLINE_WIDTH};`,
-  );
-};
+function makeOutline(parameters?: THREE.MeshBasicMaterialParameters) {
+  const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide, ...parameters });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `vec3 transformed = position + normal * ${OUTLINE_WIDTH};`,
+    );
+  };
+  return material;
+}
+
+/** The usual line. */
+export const outline = makeOutline();
+/** For soft shapes: a little further away than it is, so the line stays out of their folds. */
+export const softOutline = makeOutline({ polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 });
 
 /**
  * A mesh with a drawn line around it: the same shape again, a little bigger and inside out, so only its
- * rim shows. Scale the geometry rather than the mesh, or the line's width scales too.
+ * rim shows. Scale the geometry rather than the mesh, or the line's width scales too. Shapes with hard edges
+ * get them smoothed for the line. Round shapes don't need that: give those the `line` to draw with.
  */
-export function outlined(geometry: THREE.BufferGeometry, material: THREE.Material) {
+export function outlined(geometry: THREE.BufferGeometry, material: THREE.Material, line?: THREE.Material) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
+  if (line) {
+    mesh.add(new THREE.Mesh(geometry, line));
+    return mesh;
+  }
   // Shared corners get one normal between them, or the line would break open there
   const hull = geometry.clone();
   for (const name of Object.keys(hull.attributes)) if (name !== 'position') hull.deleteAttribute(name);
   const smooth = mergeVertices(hull, 1e-4);
   smooth.computeVertexNormals();
-  mesh.add(new THREE.Mesh(smooth, outlineMaterial));
+  mesh.add(new THREE.Mesh(smooth, outline));
   return mesh;
 }
 

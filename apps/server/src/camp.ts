@@ -39,7 +39,7 @@ export class Camp {
 
   join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send']) {
     const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
-    const player: Player = { id, name: event.name, fur: event.fur, pose, emote: null };
+    const player: Player = { id, name: event.name, look: event.look, pose, emote: null };
     const now = this.now();
 
     this.broadcast({ type: 'joined', player });

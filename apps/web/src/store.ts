@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { FURS, type Fur, type ServerEvent } from '@campfire/shared';
+import { parseLook, randomLook, type Look, type ServerEvent } from '@campfire/shared';
 
 import type { Session } from './session';
 
@@ -23,23 +23,25 @@ interface State {
   /** This browser can't draw the game. */
   unsupported: boolean;
   name: string;
-  fur: Fur;
+  look: Look;
   /** Names by player id, one's own included. */
   players: Record<string, string>;
   chat: ChatLine[];
 }
 
-function savedLook(): Pick<State, 'name' | 'fur'> {
-  const look = { name: '', fur: FURS[Math.floor(Math.random() * FURS.length)] ?? 'ginger' };
+function readSaved(): Pick<State, 'name' | 'look'> {
+  const fresh = { name: '', look: randomLook() };
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(SAVED) ?? '{}');
-    if (typeof saved !== 'object' || saved === null) return look;
-    if ('name' in saved && typeof saved.name === 'string') look.name = saved.name;
-    if ('fur' in saved && FURS.includes(saved.fur as Fur)) look.fur = saved.fur as Fur;
+    if (typeof saved !== 'object' || saved === null) return fresh;
+    return {
+      name: 'name' in saved && typeof saved.name === 'string' ? saved.name : fresh.name,
+      look: ('look' in saved && parseLook(saved.look)) || fresh.look,
+    };
   } catch {
     // Storage can be blocked, or hold something else
+    return fresh;
   }
-  return look;
 }
 
 export const useStore = create<State>(() => ({
@@ -47,19 +49,28 @@ export const useStore = create<State>(() => ({
   phase: 'menu',
   error: null,
   unsupported: false,
-  ...savedLook(),
+  ...readSaved(),
   players: {},
   chat: [],
 }));
 
-export function setLook(look: Partial<Pick<State, 'name' | 'fur'>>) {
-  useStore.setState(look);
-  const { name, fur } = useStore.getState();
+function save() {
+  const { name, look } = useStore.getState();
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ name, fur }));
+    localStorage.setItem(SAVED, JSON.stringify({ name, look }));
   } catch {
     // Then it's only for this visit
   }
+}
+
+export function setName(name: string) {
+  useStore.setState({ name });
+  save();
+}
+
+export function setLook(change: Partial<Look>) {
+  useStore.setState(({ look }) => ({ look: { ...look, ...change } }));
+  save();
 }
 
 let lineKey = 0;
