@@ -2,10 +2,11 @@ import * as THREE from 'three';
 
 import { between, floorHeight, PROPS, surfaceAt, type Pose } from '@campfire/shared';
 
+import { Footprints } from './footprints';
 import { groundAt, type Ground } from './ground';
 import { grassColor } from './plants';
 import type { Loose } from './plants';
-import { changeShader, sameFromBehind, type Spot } from './scatter';
+import { litFromAbove, sameFromBehind, type Spot } from './scatter';
 
 const PUFFS = 260;
 const FLAKES = 420;
@@ -40,6 +41,8 @@ const LANDING = { from: 1.6, hardest: 9 };
 const TOUCH = 0.3;
 /** They do so again every time they got this much further, in metres. */
 const BRUSH = 0.35;
+/** The same for footprints. */
+const STRIDE = 0.42;
 
 /** How quickly things stop in the air, how fast they fall in the end in m/s, and for how long they lie there. */
 interface Flight {
@@ -106,15 +109,6 @@ function flakeShape() {
   return geometry;
 }
 
-/** Lit like the ground, whichever way something is turned: shade would make a pebble of a puff of dust. */
-const litFromAbove = (parameters: THREE.MeshLambertMaterialParameters) =>
-  changeShader(new THREE.MeshLambertMaterial(parameters), 'from-above', (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <defaultnormal_vertex>',
-      'vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);',
-    );
-  });
-
 interface Puff {
   at: THREE.Vector3;
   speed: THREE.Vector3;
@@ -142,7 +136,7 @@ interface Flake {
 
 interface Walker {
   pose: Pose;
-  cat: { steps: number };
+  cat: { steps: number; feetTogether: boolean };
 }
 
 /** Dust and grass from under everyone's feet, what comes off plants, and leaves falling from the trees. */
@@ -160,8 +154,19 @@ export class Particles {
     sameFromBehind(litFromAbove({ side: THREE.DoubleSide })),
     FLAKES,
   );
+  private prints = new Footprints();
   private helper = new THREE.Object3D();
-  private seen = new Map<string, { y: number; falls: number; grounded: boolean; steps: number; brushed: Spot }>();
+  private seen = new Map<
+    string,
+    {
+      y: number;
+      falls: number;
+      grounded: boolean;
+      steps: number;
+      brushed: Spot;
+      print: { x: number; z: number; side: number };
+    }
+  >();
   private toFall = 0;
   private time = 0;
   /** The share of leaves that fall, from 0 to 1. */
@@ -169,6 +174,7 @@ export class Particles {
 
   /** `loose` is what comes off the plants that someone walks through. */
   constructor(private loose: readonly Loose[]) {
+    this.root.add(this.prints.mesh);
     for (const mesh of [this.puffMesh, this.flakeMesh]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // There from the start, as the shaders are made for whether there are colors
@@ -307,20 +313,37 @@ export class Particles {
       const last = this.seen.get(id);
       const falls = last ? (last.y - y) / seconds : 0;
       const brushed = last?.brushed ?? { x, y, z };
-      this.seen.set(id, { y, falls, grounded, steps: cat.steps, brushed });
+      const print = last?.print ?? { x, z, side: 1 };
+      this.seen.set(id, { y, falls, grounded, steps: cat.steps, brushed, print });
       if (!last || Math.hypot(x - eyes.x, z - eyes.z) > NEAR) continue;
       if (grounded && !last.grounded) {
         // The frame it lands in is shorter than the others
         const hard = (Math.max(last.falls, falls) - LANDING.from) / (LANDING.hardest - LANDING.from);
-        if (hard > 0) this.thump(x, y, z, Math.min(1, hard));
+        if (hard > 0) {
+          this.thump(x, y, z, Math.min(1, hard));
+          this.print(pose, 0);
+        }
       } else if (!grounded && last.grounded && falls < 0) this.thump(x, last.y, z, 0);
       if (Math.hypot(x - brushed.x, z - brushed.z) > BRUSH) {
         this.brush(pose);
         if (grounded) this.step(pose, 0, TRAIL);
         Object.assign(brushed, { x, y, z });
       }
-      if (grounded && cat.steps !== last.steps) this.step(pose, cat.steps % 2 ? 1 : -1, 1);
+      const steps = grounded && cat.steps !== last.steps;
+      if (steps) this.step(pose, cat.steps % 2 ? 1 : -1, 1);
+      // Hopping along, both feet leave one where they land
+      if (cat.feetTogether) {
+        if (steps) this.print(pose, 0);
+      } else if (grounded && Math.hypot(x - print.x, z - print.z) > STRIDE) {
+        this.print(pose, print.side);
+        Object.assign(print, { x, z, side: -print.side });
+      }
     }
+  }
+
+  private print(pose: Pose, side: number) {
+    const ground = groundAt(pose.x, pose.y, pose.z);
+    if (ground) this.prints.leave(pose, ground, side);
   }
 
   /** Lets a leaf go now and then. */
@@ -405,6 +428,7 @@ export class Particles {
 
   update(seconds: number, walkers: ReadonlyMap<string, Walker>, eyes: THREE.Vector3) {
     this.time += seconds;
+    this.prints.update(seconds);
     this.follow(walkers, eyes, seconds);
     this.shed(eyes, seconds);
     this.movePuffs(seconds);
@@ -412,6 +436,7 @@ export class Particles {
   }
 
   dispose() {
+    this.prints.dispose();
     for (const mesh of [this.puffMesh, this.flakeMesh]) {
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();

@@ -261,6 +261,15 @@ export const sameFromBehind = <Material extends THREE.Material>(material: Materi
     );
   });
 
+/** Lit like the ground, whichever way something is turned: shade would make a pebble of a puff of dust. */
+export const litFromAbove = (parameters: THREE.MeshLambertMaterialParameters) =>
+  changeShader(new THREE.MeshLambertMaterial(parameters), 'from-above', (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <defaultnormal_vertex>',
+      'vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);',
+    );
+  });
+
 /**
  * For thin leaves, lit like the ground they stand on, so they blend into it. They give way by up to `reach` metres at
  * `height`, and taller plants are stiffer.

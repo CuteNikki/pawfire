@@ -204,6 +204,8 @@ export class Cat {
   private time = Math.random() * 10;
   private stride = 0;
   private feet = new Footfalls();
+  /** Whether it hops along on both feet at once. */
+  feetTogether = false;
   private nextBlink = 2;
   private expressions = new Expressions();
   private beat: Beat = this.expressions.update('idle', 0);
@@ -552,6 +554,7 @@ export class Cat {
       this.tailTakes.update(gait, pose, this.stride, effort, seconds);
       POSES[gait][style]?.(pose, this.stride, effort);
       this.feet.update(pose.hop);
+      this.feetTogether = pose.leftLeg === pose.rightLeg;
     } else {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;
