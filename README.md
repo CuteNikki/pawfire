@@ -16,14 +16,15 @@ bun run dev
 
 Open http://localhost:5173 in two windows to see yourself from the other side.
 
-| Key            | What it does          |
-| -------------- | --------------------- |
-| WASD or arrows | Walk                  |
-| Shift          | Run                   |
-| Space          | Jump                  |
-| Drag, scroll   | Turn the camera, zoom |
-| Enter          | Chat                  |
-| 1 to 5         | Emotes                |
+| Key            | What it does                                          |
+| -------------- | ----------------------------------------------------- |
+| WASD or arrows | Walk                                                  |
+| Shift          | Run                                                   |
+| Space          | Jump                                                  |
+| Drag, scroll   | Turn the camera, zoom                                 |
+| Enter          | Chat                                                  |
+| Q              | Emote wheel: hold, point and let go, or tap and click |
+| 1 to 5         | Emotes, straight away                                 |
 
 ## How it's built
 
