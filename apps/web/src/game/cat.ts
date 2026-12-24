@@ -22,6 +22,8 @@ export interface CatState {
 const GAP = OUTLINE_WIDTH + 0.001;
 /** Puts the soles just off the ground. */
 const STAND = GAP - SOLES;
+/** How far a lying cat sinks into the ground, in metres, as something soft and heavy would. */
+const SINK = 0.02;
 const UP = new THREE.Vector3(0, 1, 0);
 const LEVEL = new THREE.Quaternion();
 /** How long a blink lasts, in seconds, and the eyes that do it. */
@@ -255,7 +257,7 @@ export class Cat {
       const up = name === 'head' ? height + joints.headSink : height;
       for (const spot of catShapes.touching[name]) lowest = Math.min(lowest, spot.x * x + spot.y * y + spot.z * z + up);
     }
-    const lift = GAP - lowest;
+    const lift = GAP - SINK * joints.rest - lowest;
     bones.hips.position.y += lift > 0 ? lift : lift * joints.rest;
     // And along the slope
     this.slope.setFromUnitVectors(UP, ground).slerp(LEVEL, 1 - joints.rest);
