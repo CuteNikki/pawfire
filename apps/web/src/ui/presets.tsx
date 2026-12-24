@@ -96,7 +96,12 @@ export function Presets() {
         className='flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-4 overflow-y-auto overscroll-contain rounded-xl shadow-lg'
       >
         <section className='grid gap-3'>
-          <h2 className='text-sm font-bold'>Yours</h2>
+          <h2 className='flex justify-between text-sm font-bold'>
+            Yours
+            <span className='text-muted-foreground tabular-nums'>
+              {kept.length}/{KEPT_LOOKS}
+            </span>
+          </h2>
           <ul className='grid grid-cols-4 gap-3'>
             {kept.map((look, i) => (
               <li key={JSON.stringify(look)} className='relative'>
@@ -114,22 +119,21 @@ export function Presets() {
                 </Button>
               </li>
             ))}
-            {/* As many places as there are, for nothing to move when one is filled */}
-            {Array.from({ length: KEPT_LOOKS - kept.length }, (_, i) => (
-              <li key={i}>
+            {kept.length < KEPT_LOOKS && (
+              <li>
                 <Button
                   type='button'
                   variant='outline'
                   className='aspect-square h-auto w-full rounded-full border-2 border-dashed p-0'
                   aria-label='Save this character'
                   title={isKept ? 'This character is saved' : 'Save this character'}
-                  disabled={isKept || i > 0}
+                  disabled={isKept}
                   onClick={keepLook}
                 >
-                  {i === 0 && <Plus />}
+                  <Plus />
                 </Button>
               </li>
-            ))}
+            )}
           </ul>
         </section>
         <Classics />

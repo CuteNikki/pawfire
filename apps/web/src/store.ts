@@ -24,7 +24,7 @@ import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './set
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
 /** How many characters a player can save. */
-export const KEPT_LOOKS = 4;
+export const KEPT_LOOKS = 12;
 const SAVED = 'campfire:look';
 const SAVED_SETTINGS = 'campfire:settings';
 
