@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom } from '@campfire/shared';
 import type { Settings } from '@/settings';
 
-import { disposeTree, SHADOW_DEPTH, toon } from './toon';
+import { disposeTree, SHADOW_DEPTH } from './toon';
 
 const SHADOW_PIXELS = 2048;
 const HORIZON = '#fde3bf';
@@ -143,20 +143,67 @@ function makeClouds() {
   return group;
 }
 
-/** Hills across the water, pale with distance. */
+/** How far away the other islands are, in metres. */
+const FAR = 380;
+
+/** Other islands along the horizon, too far away for more than their outline: hazy hills, with woods on top. */
 function makeFarIslands() {
   const random = createRandom(40);
-  const hills: THREE.BufferGeometry[] = [];
-  for (const angle of [0.35, 1.3, 2.6, 3.7, 4.5, 5.6]) {
-    for (let i = 0; i < 4; i++) {
-      const spread = angle + (i - 1.5) * 0.07;
-      const distance = between(random, 185, 215);
-      hills.push(
-        new THREE.SphereGeometry(1, 18, 10)
-          .scale(between(random, 14, 24), between(random, 7, 20), between(random, 12, 20))
-          .translate(Math.cos(spread) * distance, -1.5, Math.sin(spread) * distance),
-      );
+  const haze = new THREE.Color(HORIZON);
+  const places: number[] = [];
+  const colors: number[] = [];
+  const corners: number[] = [];
+
+  /** A row of hills around `middle`, in radians, as an outline that starts at the water. */
+  const ridge = (middle: number, width: number, height: number, distance: number, color: THREE.Color) => {
+    const hills = Array.from({ length: 4 }, () => ({
+      at: between(random, 0.15, 0.85),
+      wide: between(random, 0.12, 0.26),
+      high: between(random, 0.35, 1),
+    }));
+    const shift = random() * 100;
+    const steps = 160;
+    const first = places.length / 3;
+    for (let i = 0; i <= steps; i++) {
+      const part = i / steps;
+      const hill = hills.reduce((sum, { at, wide, high }) => sum + high * Math.exp(-(((part - at) / wide) ** 2)), 0);
+      // Down to the beach at both ends
+      const shore = Math.sin(part * Math.PI) ** 0.7;
+      const along = part * width * distance + shift;
+      const trees = Math.abs(Math.sin(along * 0.9)) * 0.5 + Math.abs(Math.sin(along * 0.53 + 1)) * 0.6;
+      const top = shore * (height * Math.min(1.2, hill * 0.7) + trees * Math.min(1, shore * 1.5));
+      const angle = middle + (part - 0.5) * width;
+      const [x, z] = [Math.cos(angle) * distance, Math.sin(angle) * distance];
+      places.push(x, -2, z, x, top, z);
+      // The haze is thickest right above the water
+      const clear = Math.min(1, top / 26);
+      for (const { r, g, b } of [haze.clone().lerp(color, 0.35), haze.clone().lerp(color, 0.55 + clear * 0.45)]) {
+        colors.push(r, g, b);
+      }
+      if (i === steps) continue;
+      const a = first + i * 2;
+      corners.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
+  };
+
+  for (const [middle, width, height] of [
+    [0.5, 0.34, 15],
+    [1.95, 0.2, 9],
+    [2.75, 0.42, 19],
+    [4.2, 0.26, 12],
+    [5.35, 0.36, 16],
+  ] as const) {
+    ridge(middle, width, height, FAR + 12, new THREE.Color('#c3d3bf'));
+    ridge(middle + width * between(random, -0.3, 0.3), width * 0.7, height * 0.6, FAR, new THREE.Color('#a5c2b0'));
   }
-  return new THREE.Mesh(mergeGeometries(hills), toon({ color: '#6fa787' }));
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(corners);
+  // They come with their own haze
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+  );
 }
