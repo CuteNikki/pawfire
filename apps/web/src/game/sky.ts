@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom } from '@campfire/shared';
 import type { Settings } from '@/settings';
 
-import { disposeTree, SHADOW_DEPTH } from './toon';
+import { LayeredShadow } from './layered-shadow';
+import { disposeTree } from './toon';
 
 const SHADOW_PIXELS = 2048;
 const HORIZON = '#fde3bf';
@@ -15,17 +16,17 @@ export class Sky {
   readonly root = new THREE.Group();
   readonly fog = new THREE.Fog(HORIZON, 45, 260);
   private sun = new THREE.DirectionalLight('#ffe6bf', 2.5);
+  private shadow = new LayeredShadow();
   private dome: THREE.Mesh;
   private clouds: THREE.Group;
-  private reach = 0;
   private detail = 1;
 
   constructor() {
+    this.sun.shadow = this.shadow;
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
-    this.sun.shadow.bias = -0.00008;
-    this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 1 + SHADOW_DEPTH;
+    this.sun.position.copy(SUN_DIRECTION);
+    this.shadow.mapSize.set(SHADOW_PIXELS, SHADOW_PIXELS);
+    this.shadow.bias = -0.00008;
 
     this.dome = makeDome();
     this.clouds = makeClouds();
@@ -34,7 +35,7 @@ export class Sky {
   }
 
   setShadows(shadows: Settings['shadows']) {
-    const { shadow } = this.sun;
+    const { shadow } = this;
     // Without any shadows at all, toon materials would take the sun for a lamp
     shadow.intensity = shadows === 'off' ? 0 : 1;
     shadow.autoUpdate = shadows !== 'off';
@@ -52,23 +53,14 @@ export class Sky {
   setShadowReach(farthest: number) {
     // With fewer pixels to them, simple ones would be too coarse all the way
     const reach = farthest * (this.detail === 1 ? 1 : 0.7);
-    if (reach === this.reach) return;
-    this.reach = reach;
-    const { camera } = this.sun.shadow;
-    camera.left = camera.bottom = -reach;
-    camera.right = camera.top = reach;
-    camera.updateProjectionMatrix();
+    this.shadow.reach = reach;
     // Coarser shadows need more distance from the surface they fall on, or they leave scratches on it
-    this.sun.shadow.normalBias = (reach * 0.0028) / this.detail;
+    this.shadow.normalBias = (reach * 0.0028) / this.detail;
   }
 
   /** Keeps the shadows around the player and the sky around the camera. */
   update(seconds: number, player: THREE.Vector3, camera: THREE.Vector3) {
-    // In whole steps, as shadows that slide along with every movement shimmer at their edges
-    const grid = (this.reach * 2) / 64;
-    const { target } = this.sun;
-    target.position.set(Math.round(player.x / grid) * grid, 0, Math.round(player.z / grid) * grid);
-    this.sun.position.copy(target.position).addScaledVector(SUN_DIRECTION, 60);
+    this.shadow.center.copy(player);
     this.dome.position.copy(camera);
     this.clouds.rotation.y += seconds * 0.004;
   }
