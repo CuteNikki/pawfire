@@ -149,10 +149,11 @@ function makeBody(species: Species) {
   );
 
   markFolds(geometry, field);
-  // No line inside the neckwear, where it would only peek out
+  // No line inside the neckwear, where it would only peek out. A tail can be as high up as that, but further back.
   const position = geometry.getAttribute('position');
   const folds = geometry.getAttribute('fold');
   for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) < -0.2) continue;
     folds.setX(i, Math.max(folds.getX(i), THREE.MathUtils.smoothstep(position.getY(i), 0.46, 0.5)));
   }
   return geometry;
