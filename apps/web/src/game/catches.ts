@@ -6,7 +6,7 @@ import type { Catch, CatchKind } from '@campfire/shared';
 import { LooseEnd } from './rope';
 import type { Field } from './sculpt';
 import { makeShoe, pick } from './shoes';
-import { disposeTree, outlined, painted, toon } from './toon';
+import { disposeTree, outlined, painted, thinner, toon } from './toon';
 
 const INK = '#33242e';
 const WHITE = '#fffaf0';
@@ -30,33 +30,39 @@ const eyes = (x: number, y: number, z: number, size: number) =>
     blob([x + size * 0.35, y + size * 0.4, (z + size * 0.5) * side], [size * 0.36, size * 0.36, size * 0.2], WHITE),
   ]);
 
+type Skin = (along: number, up: number) => string;
+
+/** `skin` paints whatever has its place on that as its uv. */
+interface Shape {
+  parts: THREE.BufferGeometry[];
+  skin?: Skin;
+}
+
 interface Fish {
   /** Half as high and as wide as it's long. */
   height: number;
   width: number;
   /** The color of a spot on its skin, from -1 at its tail to 1 at its mouth, and from -1 at its belly to 1. */
-  skin: (along: number, up: number) => string;
+  skin: Skin;
   fins: string;
   eye: number;
 }
 
 /** A fish that's one long, looking along x. */
-function makeFish({ height, width, skin, fins, eye }: Fish) {
+function makeFish({ height, width, skin, fins, eye }: Fish): Shape {
   const body = new THREE.SphereGeometry(1, 36, 20);
   const position = body.getAttribute('position');
-  const colors = new Float32Array(position.count * 3);
-  const color = new THREE.Color();
+  const uv = body.getAttribute('uv');
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
     // Thinner towards its tail
     const thin = 1 - 0.55 * Math.max(0, -x) ** 1.4;
     position.setXYZ(i, x * 0.38 + 0.1, y * height * thin, z * width * thin);
-    color.set(skin(x, y)).toArray(colors, i * 3);
+    uv.setXY(i, (x + 1) / 2, (y + 1) / 2);
   }
-  body.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   body.computeVertexNormals();
-  return [
-    body,
+  const parts = [
+    painted(body, '#ffffff'),
     blob([-0.36, 0.09, 0], [0.15, 0.055, 0.022], fins, -0.75),
     blob([-0.36, -0.09, 0], [0.15, 0.055, 0.022], fins, 0.75),
     blob([0.04, height * 0.95, 0], [0.15, 0.07, 0.02], fins, -0.25),
@@ -64,10 +70,43 @@ function makeFish({ height, width, skin, fins, eye }: Fish) {
     ...[-1, 1].map((side) => blob([0.1, -height * 0.25, width * 0.98 * side], [0.09, 0.045, 0.03], fins, 0.5)),
     ...eyes(0.32, height * 0.22, width * 0.72, eye),
   ];
+  return { parts, skin };
+}
+
+const SKIN_PIXELS = 192;
+
+/** A picture of a skin, so its edges are sharp. Its corners are off the fish, and white for everything else. */
+function drawSkin(skin: Skin) {
+  const pixels = new Uint8Array(SKIN_PIXELS ** 2 * 4).fill(255);
+  const colors = new Map<string, number[]>();
+  const place = (pixel: number) => ((pixel + 0.5) / SKIN_PIXELS) * 2 - 1;
+  for (let row = 0; row < SKIN_PIXELS; row++) {
+    for (let column = 0; column < SKIN_PIXELS; column++) {
+      const [along, up] = [place(column), place(row)];
+      // A little further out than the fish, for its edge not to turn white
+      if (Math.hypot(along, up) > 1.1) continue;
+      const name = skin(along, up);
+      let color = colors.get(name);
+      if (!color) {
+        const hex = new THREE.Color(name).getHex();
+        color = [hex >> 16, (hex >> 8) & 255, hex & 255];
+        colors.set(name, color);
+      }
+      pixels.set(color, (row * SKIN_PIXELS + column) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, SKIN_PIXELS, SKIN_PIXELS);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** What each kind looks like, in every style there is of it. */
-const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.BufferGeometry[]> = {
+const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => Shape> = {
   minnow: (style) => {
     const [back, side, fins] = pick(
       [
@@ -132,9 +171,11 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.Buffer
     return makeFish({
       height: 0.2,
       width: 0.12,
-      skin: (along) => {
-        const band = Math.min(Math.abs(along - 0.42), Math.abs(along + 0.18), Math.abs(along + 0.78));
-        return band < 0.11 ? WHITE : band < 0.16 ? INK : skin;
+      skin: (along, up) => {
+        // Three white bands that bulge towards its mouth
+        const bend = along + up * up * 0.16;
+        const band = Math.min(Math.abs(bend - 0.42), Math.abs(bend + 0.18) - 0.03, Math.abs(bend + 0.74));
+        return band < 0.09 ? WHITE : band < 0.135 ? INK : skin;
       },
       fins,
       eye: 0.055,
@@ -150,25 +191,24 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.Buffer
       ],
       style,
     );
-    return [
-      ...makeFish({
-        height: 0.3,
-        width: 0.27,
-        skin: (along, up) => (up < -0.2 ? '#fff4d6' : Math.sin(along * 9) * Math.sin(up * 9) > 0.55 ? spots : skin),
-        fins,
-        eye: 0.062,
-      }),
-      // Spikes, evenly all around
-      ...Array.from({ length: 34 }, (_, i) => {
-        const up = 1 - ((i + 0.5) / 34) * 2;
-        const [around, out] = [i * 2.4, Math.sqrt(1 - up * up)];
-        const way = new THREE.Vector3(Math.cos(around) * out, up, Math.sin(around) * out);
-        const spike = new THREE.ConeGeometry(0.016, 0.075, 6).applyQuaternion(
-          new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way),
-        );
-        return painted(spike.translate(way.x * 0.37 + 0.1, way.y * 0.31, way.z * 0.28), spikes);
-      }),
-    ];
+    const fish = makeFish({
+      height: 0.3,
+      width: 0.27,
+      skin: (along, up) => (up < -0.2 ? '#fff4d6' : Math.sin(along * 9) * Math.sin(up * 9) > 0.55 ? spots : skin),
+      fins,
+      eye: 0.062,
+    });
+    // Evenly all around
+    const all = Array.from({ length: 34 }, (_, i) => {
+      const up = 1 - ((i + 0.5) / 34) * 2;
+      const [around, out] = [i * 2.4, Math.sqrt(1 - up * up)];
+      const way = new THREE.Vector3(Math.cos(around) * out, up, Math.sin(around) * out);
+      const spike = new THREE.ConeGeometry(0.016, 0.075, 6).applyQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way),
+      );
+      return painted(spike.translate(way.x * 0.37 + 0.1, way.y * 0.31, way.z * 0.28), spikes);
+    });
+    return { ...fish, parts: [...fish.parts, ...all] };
   },
   starfish: (style) => {
     const [skin, dots] = pick(
@@ -181,7 +221,7 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.Buffer
       ],
       style,
     );
-    return [
+    const parts = [
       blob([0, 0, 0], [0.22, 0.22, 0.09], skin),
       ...Array.from({ length: 5 }, (_, i) => {
         const angle = Math.PI / 2 + (i / 5) * Math.PI * 2;
@@ -194,6 +234,7 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.Buffer
       }).flat(),
       ...[-1, 1].map((side) => blob([side * 0.075, 0.03, 0.082], [0.026, 0.034, 0.014], INK)),
     ];
+    return { parts };
   },
   tuna: () =>
     makeFish({
@@ -217,8 +258,9 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => THREE.Buffer
 /** How long something is to hold, in metres. The small ones are shown bigger than life, or nobody could tell them apart. */
 export const lengthOf = ({ size }: Catch) => THREE.MathUtils.clamp(0.16 + size / 115, 0.24, 0.85);
 
-const material = toon({ vertexColors: true });
-const goldMaterial = toon({ vertexColors: true, emissive: '#ffb300', emissiveIntensity: 0.25 });
+const GOLD = { emissive: '#ffb300', emissiveIntensity: 0.25 };
+/** How long something is that gets the usual line around it, in metres. Shorter ones get a thinner one, down to a share of it. */
+const USUAL_LINE = { length: 0.5, least: 0.45 };
 
 /** What was caught, looking along x. */
 export class Prize {
@@ -227,17 +269,26 @@ export class Prize {
   readonly loose = new THREE.Group();
   private ends: LooseEnd[] = [];
   private materials: THREE.Material[] = [];
+  private picture: THREE.Texture | null = null;
 
   constructor(readonly caught: Catch) {
     const { kind, style } = caught;
     const length = lengthOf(caught);
     const shoe = kind === 'boot' ? makeShoe(style) : null;
-    const parts = shoe?.parts ?? (kind === 'boot' ? [] : SHAPES[kind](style));
-    for (const part of parts) part.deleteAttribute('uv');
-    this.mesh = outlined(
-      mergeGeometries(parts).scale(length, length, length),
-      kind === 'goldfish' ? goldMaterial : material,
-    );
+    const { parts, skin }: Shape = shoe ?? (kind === 'boot' ? { parts: [] } : SHAPES[kind](style));
+    this.picture = skin ? drawSkin(skin) : null;
+    for (const part of parts) {
+      // Everything needs a place on the skin, and what doesn't have one gets a white corner
+      if (!skin) part.deleteAttribute('uv');
+      else if (part !== parts[0]) {
+        const { count } = part.getAttribute('position');
+        part.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+      }
+    }
+    const material = toon({ vertexColors: true, map: this.picture, ...(kind === 'goldfish' ? GOLD : {}) });
+    this.materials.push(material);
+    const line = THREE.MathUtils.clamp(length / USUAL_LINE.length, USUAL_LINE.least, 1);
+    this.mesh = outlined(mergeGeometries(parts).scale(length, length, length), material, thinner(line), true);
     if (!shoe) return;
     const solid: Field = (x, y, z) => shoe.solid(x / length, y / length, z / length) * length;
     this.ends = shoe.loose.map(({ at, thickness, color, length: long }) => {
@@ -265,5 +316,6 @@ export class Prize {
     disposeTree(this.mesh);
     for (const end of this.ends) end.dispose();
     for (const own of this.materials) own.dispose();
+    this.picture?.dispose();
   }
 }

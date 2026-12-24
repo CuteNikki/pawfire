@@ -64,12 +64,13 @@ shareShadowTone();
 const INK = '#2b2030';
 export const OUTLINE_WIDTH = 0.011;
 
-export function makeOutline() {
+export function makeOutline(width = OUTLINE_WIDTH) {
   const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+  material.defines = { LINE_WIDTH: width.toFixed(5) };
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      `vec3 transformed = position + normal * ${OUTLINE_WIDTH} * (1.0 - fold);`,
+      `vec3 transformed = position + normal * LINE_WIDTH * (1.0 - fold);`,
     );
     // Shapes without folds don't have this, and get 0 for it
     shader.vertexShader = `attribute float fold;\n${shader.vertexShader}`;
@@ -80,17 +81,31 @@ export function makeOutline() {
 /** The usual line. */
 export const outline = makeOutline();
 
+const thinLines = new Map<number, THREE.Material>();
+/** The usual line, but only a `share` of its width, for something small. */
+export function thinner(share: number) {
+  const tenths = Math.round(share * 10);
+  const line = thinLines.get(tenths) ?? (tenths >= 10 ? outline : makeOutline((OUTLINE_WIDTH * tenths) / 10));
+  thinLines.set(tenths, line);
+  return line;
+}
+
 /**
  * A mesh with a drawn line around it: the same shape again, a little bigger and inside out, so only its
  * rim shows. Scale the geometry rather than the mesh, or the line's width scales too. Shapes with hard edges
  * get them smoothed for the line. Round shapes don't need that: give those the `line` to draw with.
  */
-export function outlined(geometry: THREE.BufferGeometry, material: THREE.Material, line?: THREE.Material) {
+export function outlined(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  line?: THREE.Material,
+  smoothed = !line,
+) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
 
-  if (line) {
+  if (!smoothed) {
     mesh.add(new THREE.Mesh(geometry, line));
     return mesh;
   }
@@ -99,7 +114,7 @@ export function outlined(geometry: THREE.BufferGeometry, material: THREE.Materia
   for (const name of Object.keys(hull.attributes)) if (name !== 'position') hull.deleteAttribute(name);
   const smooth = mergeVertices(hull, 1e-4);
   smooth.computeVertexNormals();
-  mesh.add(new THREE.Mesh(smooth, outline));
+  mesh.add(new THREE.Mesh(smooth, line ?? outline));
   return mesh;
 }
 

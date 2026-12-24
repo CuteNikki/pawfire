@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { Field } from './sculpt';
-import { outline } from './toon';
+import { thinner } from './toon';
 
 const SIDES = 5;
 /** How fast loose ends fall, in m/s^2, and how soon they come to rest. */
@@ -55,7 +55,7 @@ export class Rope {
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.frustumCulled = false;
     if (!withLine) return;
-    const line = new THREE.Mesh(this.geometry, outline);
+    const line = new THREE.Mesh(this.geometry, thinner(0.8));
     line.frustumCulled = false;
     this.mesh.add(line);
     this.mesh.castShadow = true;
