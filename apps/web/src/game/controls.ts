@@ -13,11 +13,11 @@ const MOVE_KEYS: Record<string, [x: number, z: number]> = {
   ArrowRight: [1, 0],
 };
 
-/** Whether a key press belongs to a text field, or to a button that has the focus. */
+/** Whether a key press belongs to a text field, to something marked with `data-keys`, or to a focused button. */
 export function isForInterface(event: KeyboardEvent) {
   const { target } = event;
   if (!(target instanceof HTMLElement)) return false;
-  if (target.closest('input, textarea, [contenteditable]')) return true;
+  if (target.closest('input, textarea, [contenteditable], [data-keys]')) return true;
   return ['Space', 'Enter'].includes(event.code) && !!target.closest('button, a');
 }
 
