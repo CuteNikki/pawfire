@@ -68,6 +68,10 @@ export class Session {
     return this.game.currentEmote;
   }
 
+  stopEmote() {
+    this.game.stopEmote();
+  }
+
   emote(emote: PickedEmote) {
     this.game.emote(emote);
   }

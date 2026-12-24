@@ -32,6 +32,8 @@ export function Hud({ session }: { session: Session }) {
   const [wheelOpen, setWheelOpen] = useState(false);
   const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
 
+  const stop = useCallback(() => session.stopEmote(), [session]);
+
   // The number keys are a shortcut past the wheel
   useEffect(() => {
     const listeners = new AbortController();
@@ -89,7 +91,13 @@ export function Hud({ session }: { session: Session }) {
       )}
 
       <Chat onSend={(text) => session.say(text)} />
-      <EmoteWheel open={wheelOpen} current={session.currentEmote} onOpenChange={setWheelOpen} onPick={pick} />
+      <EmoteWheel
+        open={wheelOpen}
+        current={session.currentEmote}
+        onOpenChange={setWheelOpen}
+        onPick={pick}
+        onStop={stop}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
-import { Armchair, BedSingle, Hand, Laugh, Music, PartyPopper, type LucideIcon } from 'lucide-react';
+import { Armchair, BedSingle, Hand, Laugh, Music, PartyPopper, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { EMOTES, isLying, type Emote, type PickedEmote } from '@campfire/shared';
+import { EMOTES, isLasting, isLying, type Emote, type PickedEmote } from '@campfire/shared';
 import { isForInterface } from '@/game/controls';
 
 const LOOKS: Record<PickedEmote, { label: string; icon: LucideIcon }> = {
@@ -18,7 +18,6 @@ function labelNow(emote: PickedEmote, current: Emote | null) {
   if (emote === 'lie' && isLying(current)) return 'Roll over';
   if (emote === 'sit' && isLying(current)) return 'Sit up';
   if (emote === 'sit' && current === 'sit') return 'Stand up';
-  if (emote === 'dance' && current === 'dance') return 'Stop';
   return null;
 }
 
@@ -48,10 +47,11 @@ interface Props {
   current: Emote | null;
   onOpenChange: (open: boolean) => void;
   onPick: (emote: PickedEmote) => void;
+  onStop: () => void;
 }
 
 /** Hold Q, point and let go. Or tap Q, or use the button, and click. */
-export function EmoteWheel({ open, current, onOpenChange, onPick }: Props) {
+export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Props) {
   const [pointed, setPointed] = useState<PickedEmote | null>(null);
   const [middle, setMiddle] = useState(screenMiddle);
   const pointer = useRef(middle);
@@ -157,6 +157,19 @@ export function EmoteWheel({ open, current, onOpenChange, onPick }: Props) {
             </button>
           );
         })}
+        {isLasting(current) && (
+          <button
+            type='button'
+            aria-label='Stop'
+            className='absolute top-1/2 left-1/2 flex size-14 -translate-1/2 cursor-pointer items-center justify-center rounded-full bg-card shadow-lg outline-none hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring'
+            onClick={() => {
+              onStop();
+              onOpenChange(false);
+            }}
+          >
+            <X className='size-6' aria-hidden />
+          </button>
+        )}
       </fieldset>
     </div>
   );
