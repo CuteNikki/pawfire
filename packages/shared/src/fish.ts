@@ -11,6 +11,7 @@ export const CATCHES = [
   'boot',
   'tuna',
   'goldfish',
+  'blahaj',
 ] as const;
 export type CatchKind = (typeof CATCHES)[number];
 
@@ -48,6 +49,8 @@ export const CATCH_INFO: Record<CatchKind, CatchInfo> = {
   boot: { name: 'Old boot', chance: 6, size: [26, 31] },
   tuna: { name: 'Tuna', chance: 4, size: [70, 140], rare: true },
   goldfish: { name: 'Golden fish', chance: 1, size: [20, 40], rare: true },
+  // A secret: don't list it anywhere before someone has caught it
+  blahaj: { name: 'Blåhaj', chance: 0.5, size: [100, 100], rare: true },
 };
 
 /** How far someone can cast, in metres, and what else that has to do with. */

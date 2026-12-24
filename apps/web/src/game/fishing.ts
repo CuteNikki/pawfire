@@ -521,7 +521,7 @@ export class Angler {
     if (star) prize.matrix.makeBasis(across.negate(), up, side);
     else prize.matrix.makeBasis(up, across, side);
     prize.quaternion.setFromRotationMatrix(prize.matrix);
-    if (!star && caught?.kind !== 'boot') {
+    if (!star && caught?.kind !== 'boot' && caught?.kind !== 'blahaj') {
       // It wriggles a lot at first, and now and then later on
       const lively =
         this.phase === 'pull'

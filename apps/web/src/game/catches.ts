@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { Catch, CatchKind } from '@campfire/shared';
 
+import { makeBlahaj } from './blahaj';
 import { LooseEnd } from './rope';
 import type { Field } from './sculpt';
 import { makeShoe, pick } from './shoes';
@@ -30,12 +31,14 @@ const eyes = (x: number, y: number, z: number, size: number) =>
     blob([x + size * 0.35, y + size * 0.4, (z + size * 0.5) * side], [size * 0.36, size * 0.36, size * 0.2], WHITE),
   ]);
 
-type Skin = (along: number, up: number) => string;
+export type Skin = (along: number, up: number) => string;
 
 /** `skin` paints whatever has its place on that as its uv. */
-interface Shape {
+export interface Shape {
   parts: THREE.BufferGeometry[];
   skin?: Skin;
+  /** How many pixels wide and high its skin is, if there are small things on it. */
+  detail?: number;
 }
 
 interface Fish {
@@ -76,12 +79,12 @@ function makeFish({ height, width, skin, fins, eye }: Fish): Shape {
 const SKIN_PIXELS = 192;
 
 /** A picture of a skin, so its edges are sharp. Its corners are off the fish, and white for everything else. */
-function drawSkin(skin: Skin) {
-  const pixels = new Uint8Array(SKIN_PIXELS ** 2 * 4).fill(255);
+function drawSkin(skin: Skin, size: number) {
+  const pixels = new Uint8Array(size ** 2 * 4).fill(255);
   const colors = new Map<string, number[]>();
-  const place = (pixel: number) => ((pixel + 0.5) / SKIN_PIXELS) * 2 - 1;
-  for (let row = 0; row < SKIN_PIXELS; row++) {
-    for (let column = 0; column < SKIN_PIXELS; column++) {
+  const place = (pixel: number) => ((pixel + 0.5) / size) * 2 - 1;
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
       const [along, up] = [place(column), place(row)];
       // A little further out than the fish, for its edge not to turn white
       if (Math.hypot(along, up) > 1.1) continue;
@@ -92,10 +95,10 @@ function drawSkin(skin: Skin) {
         color = [hex >> 16, (hex >> 8) & 255, hex & 255];
         colors.set(name, color);
       }
-      pixels.set(color, (row * SKIN_PIXELS + column) * 4);
+      pixels.set(color, (row * size + column) * 4);
     }
   }
-  const texture = new THREE.DataTexture(pixels, SKIN_PIXELS, SKIN_PIXELS);
+  const texture = new THREE.DataTexture(pixels, size, size);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -253,6 +256,7 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => Shape> = {
       fins: '#ffd966',
       eye: 0.052,
     }),
+  blahaj: makeBlahaj,
 };
 
 /** How long something is to hold, in metres. The small ones are shown bigger than life, or nobody could tell them apart. */
@@ -275,8 +279,12 @@ export class Prize {
     const { kind, style } = caught;
     const length = lengthOf(caught);
     const shoe = kind === 'boot' ? makeShoe(style) : null;
-    const { parts, skin }: Shape = shoe ?? (kind === 'boot' ? { parts: [] } : SHAPES[kind](style));
-    this.picture = skin ? drawSkin(skin) : null;
+    const {
+      parts,
+      skin,
+      detail = SKIN_PIXELS,
+    }: Shape = shoe ?? (kind === 'boot' ? { parts: [] } : SHAPES[kind](style));
+    this.picture = skin ? drawSkin(skin, detail) : null;
     for (const part of parts) {
       // Everything needs a place on the skin, and what doesn't have one gets a white corner
       if (!skin) part.deleteAttribute('uv');

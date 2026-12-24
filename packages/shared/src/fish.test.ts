@@ -18,6 +18,7 @@ test('everything bites sooner or later, common ones more often, and in a size th
     expect(size).toBeLessThanOrEqual(max);
   }
   expect([...shoes].toSorted()).toEqual(['Old boot', 'Rain boot', 'Sneaker']);
-  for (const count of counts.values()) expect(count).toBeGreaterThan(20);
+  // About 50 of each one with a chance of 1
+  for (const [kind, count] of counts) expect(count).toBeGreaterThan(CATCH_INFO[kind].chance * 20);
   expect(counts.get('minnow')).toBeGreaterThan((counts.get('tuna') ?? 0) * 3);
 });
