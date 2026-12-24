@@ -42,6 +42,7 @@ import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
 import { Floatie } from './floatie';
+import { Footfalls } from './footfalls';
 import { Hearts } from './hearts';
 import { CLOTH_PAINTS } from './looks';
 import { turn } from './remote-motion';
@@ -202,6 +203,7 @@ export class Cat {
   private joints: Joints = { ...REST };
   private time = Math.random() * 10;
   private stride = 0;
+  private feet = new Footfalls();
   private nextBlink = 2;
   private expressions = new Expressions();
   private beat: Beat = this.expressions.update('idle', 0);
@@ -447,6 +449,11 @@ export class Cat {
     return this.emote === 'pat' && Math.max(this.joints.leftReach, this.joints.rightReach) > 0.6;
   }
 
+  /** How many steps it has taken. */
+  get steps() {
+    return this.feet.count;
+  }
+
   /** How long it has been doing what it does, in seconds. */
   get emoteSeconds() {
     return this.emoteTime;
@@ -544,6 +551,7 @@ export class Cat {
       const effort = Math.min(1, speed / RUN_SPEED);
       this.tailTakes.update(gait, pose, this.stride, effort, seconds);
       POSES[gait][style]?.(pose, this.stride, effort);
+      this.feet.update(pose.hop);
     } else {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;

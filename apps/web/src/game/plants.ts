@@ -42,6 +42,13 @@ export function grassColor(x: number, z: number) {
   return new THREE.Color().lerpColors(grass, meadow, patches(x, z)).lerp(shade, woods(x, z) * 0.6);
 }
 
+/** A plant that loses petals or leaves when someone walks through it. */
+export interface Loose extends Spot {
+  kind: 'petal' | 'leaf';
+  colors: readonly string[];
+  radius: number;
+}
+
 /** Whether flowers would grow there: on grass, out of the woods. */
 const isMeadow = (spot: Spot, margin: number) =>
   spot.y > 1.2 && woods(spot.x, spot.z) < 0.35 && isFree(spot, margin, 9);
@@ -131,7 +138,7 @@ function makeGrass(room: Room, air: Air) {
 }
 
 /** Remembers where its flowers are, for the bees. */
-function makeDaisies(room: Room, air: Air, found: Spot[], taken: Bed[]) {
+function makeDaisies(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   const random = createRandom(31);
   const petals = [0, 1, 2, 3, 4].map((i) =>
     new THREE.SphereGeometry(0.05, 6, 4)
@@ -154,13 +161,16 @@ function makeDaisies(room: Room, air: Air, found: Spot[], taken: Bed[]) {
     place(matrix, spot, random() * Math.PI * 2, scale);
     // Every bed has its own color, with a few others in between
     const kind = bed && random() < 0.8 ? beds.indexOf(bed) : Math.floor(random() * colors.length);
-    color.set(colors[kind % colors.length] ?? '#fff');
-    found.push({ ...spot, y: spot.y + 0.27 * scale });
+    const petals = colors[kind % colors.length] ?? '#fff';
+    color.set(petals);
+    found.push({ ...spot, y: spot.y + 0.27 * scale, kind: 'petal', colors: [petals], radius: 0 });
     return true;
   });
 }
 
-function makeLavender(room: Room, air: Air, found: Spot[], taken: Bed[]) {
+const LAVENDER = ['#9a80e0', '#b79cf2'];
+
+function makeLavender(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   const random = createRandom(58);
   const stalks = [0, 1, 2, 3, 4].flatMap((i) => {
     const height = 0.34 + (i % 3) * 0.07;
@@ -173,7 +183,7 @@ function makeLavender(room: Room, air: Air, found: Spot[], taken: Bed[]) {
       lean(
         painted(
           new THREE.SphereGeometry(0.03 - level * 0.004, 6, 4).translate(0, height + level * 0.036, 0),
-          level % 2 ? '#b79cf2' : '#9a80e0',
+          LAVENDER[level % 2] ?? '',
         ),
       ),
     );
@@ -192,12 +202,12 @@ function makeLavender(room: Room, air: Air, found: Spot[], taken: Bed[]) {
     if (!room.take(spot, 0.11 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
     color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
-    found.push({ ...spot, y: spot.y + 0.44 * scale });
+    found.push({ ...spot, y: spot.y + 0.44 * scale, kind: 'petal', colors: LAVENDER, radius: 0 });
     return true;
   });
 }
 
-function makeBushes(room: Room, air: Air, berries: boolean, taken: Bed[]) {
+function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], taken: Bed[]) {
   const random = createRandom(berries ? 91 : 90);
   const colors: [string, string] = berries ? ['#2f7350', '#6bb36a'] : ['#3c8752', '#86c96c'];
   const balls = [
@@ -240,6 +250,7 @@ function makeBushes(room: Room, air: Air, berries: boolean, taken: Bed[]) {
     if (!room.take(spot, 0.6 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
     color.set('#fff').multiplyScalar(between(random, 0.9, 1.06));
+    found.push({ ...spot, y: spot.y + 0.4 * scale, kind: 'leaf', colors, radius: 0.5 * scale });
     return true;
   });
   mesh.castShadow = true;
@@ -457,16 +468,18 @@ export class Plants {
   readonly root = new THREE.Group();
   /** The tops of all flowers that are shown. */
   readonly flowers: Spot[] = [];
-  private all: { mesh: THREE.InstancedMesh; most: number; flowers: { all: Spot[]; shown: Spot[] } }[];
+  /** Everything that loses something when it's touched, of what is shown. */
+  readonly loose: Loose[] = [];
+  private all: { mesh: THREE.InstancedMesh; most: number; loose: Loose[] }[];
 
   constructor(air: Air) {
     // So that no two kinds share a bed
     const taken: Bed[] = [];
     const room = new Room();
-    const [daisies, lavender]: [Spot[], Spot[]] = [[], []];
+    const [bushes, berries, daisies, lavender]: [Loose[], Loose[], Loose[], Loose[]] = [[], [], [], []];
     const meshes = [
-      makeBushes(room, air, false, taken),
-      makeBushes(room, air, true, taken),
+      makeBushes(room, air, false, bushes, taken),
+      makeBushes(room, air, true, berries, taken),
       makeMushrooms(room, true),
       makeMushrooms(room, false),
       makeDaisies(room, air, daisies, taken),
@@ -480,20 +493,21 @@ export class Plants {
       makeGrass(room, air),
     ];
     // In the order they're in above
-    const tops = [[], [], [], [], daisies, lavender];
-    this.all = meshes.map((mesh, i) => ({ mesh, most: mesh.count, flowers: { all: tops[i] ?? [], shown: [] } }));
+    const loose = [bushes, berries, [], [], daisies, lavender];
+    this.all = meshes.map((mesh, i) => ({ mesh, most: mesh.count, loose: loose[i] ?? [] }));
     this.setAmount(1);
     this.root.add(...meshes);
   }
 
   /** Shows only this share of them, from 0 to 1. */
   setAmount(amount: number) {
-    for (const { mesh, most, flowers } of this.all) {
+    this.loose.length = 0;
+    for (const { mesh, most, loose } of this.all) {
       mesh.count = Math.round(most * amount);
       mesh.visible = mesh.count > 0;
-      flowers.shown = flowers.all.slice(0, mesh.count);
+      this.loose.push(...loose.slice(0, mesh.count));
     }
     // The same list again, as the bees hold on to it
-    this.flowers.splice(0, Infinity, ...this.all.flatMap(({ flowers }) => flowers.shown));
+    this.flowers.splice(0, Infinity, ...this.loose.filter(({ kind }) => kind === 'petal'));
   }
 }

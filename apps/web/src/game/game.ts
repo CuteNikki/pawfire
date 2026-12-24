@@ -46,6 +46,7 @@ import { Creatures, type Visitor } from './creatures';
 import { seatNearby } from './edge';
 import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
+import { Particles } from './particles';
 import { Portraits } from './portraits';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
 import { prepareShoes } from './shoes';
@@ -156,6 +157,7 @@ export class Game {
   private island = new Island();
   private creatures = new Creatures(this.island.plants.flowers);
   private splashes = new Splashes();
+  private particles = new Particles(this.island.plants.loose);
   private visitors = new Map<string, Visitor>();
   private listeners = new AbortController();
   private stick: TouchStick;
@@ -232,7 +234,7 @@ export class Game {
     this.scene.fog = this.sky.fog;
     prepareShoes();
     prepareWardrobe();
-    this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root);
+    this.scene.add(this.sky.root, this.island.root, this.creatures.root, this.splashes.root, this.particles.root);
 
     // The first to hear about a finger
     this.stick = new TouchStick(canvas, this.listeners.signal);
@@ -273,6 +275,7 @@ export class Game {
     this.settings = settings;
     this.sky.setShadows(settings.shadows);
     this.island.plants.setAmount(PLANTS[settings.plants]);
+    this.particles.amount = PLANTS[settings.plants];
     this.creatures.root.visible = settings.animals;
     this.resize();
   }
@@ -617,6 +620,7 @@ export class Game {
     this.portraits.dispose();
     this.creatures.dispose();
     this.splashes.dispose();
+    this.particles.dispose();
     this.island.dispose();
     this.sky.dispose();
     catShapes.dispose();
@@ -663,6 +667,7 @@ export class Game {
       if (cat.soaked) this.splashes.fling(x, y, z, cat.soaked, cat.shaking, seconds);
     }
     this.splashes.update(seconds);
+    this.particles.update(seconds, this.everyone(), eyes);
     this.me.cat.hasGuest = this.guestOn('');
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);

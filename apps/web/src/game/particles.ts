@@ -1,0 +1,429 @@
+import * as THREE from 'three';
+
+import { between, floorHeight, PROPS, surfaceAt, type Pose } from '@campfire/shared';
+
+import { groundAt, type Ground } from './ground';
+import { grassColor } from './plants';
+import type { Loose } from './plants';
+import { changeShader, sameFromBehind, type Spot } from './scatter';
+
+const PUFFS = 260;
+const FLAKES = 420;
+/** Nobody sees what's under the feet of those who are further away than this, in metres. */
+const NEAR = 26;
+
+/** The dust each kind of ground gives off. Wet sand has none. */
+const DUST: Record<Ground, string | null> = {
+  grass: '#c5d894',
+  dirt: '#dfb98f',
+  sand: '#f7e8c0',
+  wetSand: null,
+  wood: '#e3cba6',
+  stone: '#c9ccd0',
+};
+/** How much dust a step makes at a run, in puffs. Whoever walks makes less. */
+const STEP_DUST: Record<Ground, number> = { grass: 0, dirt: 7, sand: 7, wetSand: 0, wood: 3, stone: 3 };
+/** Grains and blades that a step throws up at a run. */
+const STEP_BITS: Partial<Record<Ground, number>> = { grass: 9, dirt: 3, sand: 7, wetSand: 8 };
+/** Blades in the air are lighter than the grass, or nobody would see them. */
+const SUNNY = new THREE.Color('#e6f5a3');
+const GRAINS: Partial<Record<Ground, string>> = { dirt: '#a87a4c', sand: '#e2c583', wetSand: '#b89a66' };
+
+/** Between two steps there's this share of it, for every `BRUSH` metres. */
+const TRAIL = 0.35;
+/** How far around a foot it comes up, in metres. */
+const SPREAD = 0.16;
+
+/** Someone who comes down slower than this just steps down, and a landing is at its hardest at this, in m/s. */
+const LANDING = { from: 1.6, hardest: 9 };
+/** How far from their feet someone touches flowers and bushes, or fallen leaves, in metres. */
+const TOUCH = 0.3;
+/** They do so again every time they got this much further, in metres. */
+const BRUSH = 0.35;
+
+/** How quickly things stop in the air, how fast they fall in the end in m/s, and for how long they lie there. */
+interface Flight {
+  drag: number;
+  falls: number;
+  rests: number;
+}
+const FLIGHTS = {
+  grain: { drag: 0.6, falls: 6, rests: 0.1 },
+  blade: { drag: 3.2, falls: 1.5, rests: 1.2 },
+  petal: { drag: 3.4, falls: 0.65, rests: 2.5 },
+  leaf: { drag: 2.4, falls: 0.62, rests: 7 },
+} as const satisfies Record<string, Flight>;
+type FlakeKind = keyof typeof FLIGHTS;
+
+/** Width, thickness and length, in metres. */
+const SIZES: Record<FlakeKind, readonly [number, number, number]> = {
+  grain: [0.045, 0.08, 0.045],
+  blade: [0.06, 0.05, 0.24],
+  petal: [0.09, 0.08, 0.12],
+  leaf: [0.14, 0.13, 0.22],
+};
+/** How long flakes take to get smaller until they're gone, in seconds. */
+const SHRINKING = 0.6;
+/** Just above the ground, for flakes to lie on it. */
+const LYING = 0.02;
+const WIND = { x: 0.34, z: 0.2 };
+
+/** Leaves come off trees that aren't further away than this in metres, this many a second. */
+const FALLING = { near: 20, often: 5 };
+const LEAVES = {
+  oak: ['#93cc6b', '#a9cf62', '#d8c755', '#e8a94e'],
+  pine: ['#4b8f5b', '#5ca262', '#8a7a4c'],
+};
+/** Where on a tree they come off: how far out, and how high up, in metres for one that isn't scaled. */
+const CROWN = {
+  oak: { reach: [0.9, 1.7], height: [2.3, 3.2] },
+  pine: { reach: [0.7, 1.3], height: [1.6, 3] },
+} as const;
+
+const TREES = PROPS.flatMap((prop) =>
+  prop.kind === 'oak' || prop.kind === 'pine' ? [{ ...prop, kind: prop.kind }] : [],
+);
+
+const { random } = Math;
+const any = (min: number, max: number) => between(random, min, max);
+const pick = <Item>(items: readonly Item[]) => items[Math.floor(random() * items.length)];
+/** How many there are if it's `amount` on average. */
+const roughly = (amount: number) => Math.floor(amount + random());
+
+/** A leaf, petal, blade or grain, by how it's scaled: pointed at both ends, and folded along its middle. */
+function flakeShape() {
+  const [tip, end, left, right] = [
+    [0, 0, 0.5],
+    [0, 0, -0.5],
+    [-0.5, 0.18, 0.05],
+    [0.5, 0.18, 0.05],
+  ] as const;
+  const corners = [end, left, tip, end, tip, right].flat();
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+  // Not used, but Three.js has no light for shapes without them
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** Lit like the ground, whichever way something is turned: shade would make a pebble of a puff of dust. */
+const litFromAbove = (parameters: THREE.MeshLambertMaterialParameters) =>
+  changeShader(new THREE.MeshLambertMaterial(parameters), 'from-above', (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <defaultnormal_vertex>',
+      'vec3 transformedNormal = normalMatrix * vec3(0.0, 1.0, 0.0);',
+    );
+  });
+
+interface Puff {
+  at: THREE.Vector3;
+  speed: THREE.Vector3;
+  color: THREE.Color;
+  size: number;
+  age: number;
+  life: number;
+}
+
+interface Flake {
+  kind: FlakeKind;
+  at: THREE.Vector3;
+  speed: THREE.Vector3;
+  color: THREE.Color;
+  /** 1 is the usual one. */
+  size: number;
+  yaw: number;
+  /** How it tumbles: how far over it is, and how fast that goes. */
+  pitch: number;
+  spin: number;
+  age: number;
+  /** Seconds it has been lying there. */
+  rested: number;
+}
+
+interface Walker {
+  pose: Pose;
+  cat: { steps: number };
+}
+
+/** Dust and grass from under everyone's feet, what comes off plants, and leaves falling from the trees. */
+export class Particles {
+  readonly root = new THREE.Group();
+  private puffs: Puff[] = [];
+  private flakes: Flake[] = [];
+  private puffMesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 2),
+    litFromAbove({ transparent: true, opacity: 0.75, depthWrite: false }),
+    PUFFS,
+  );
+  private flakeMesh = new THREE.InstancedMesh(
+    flakeShape(),
+    sameFromBehind(litFromAbove({ side: THREE.DoubleSide })),
+    FLAKES,
+  );
+  private helper = new THREE.Object3D();
+  private seen = new Map<string, { y: number; falls: number; grounded: boolean; steps: number; brushed: Spot }>();
+  private toFall = 0;
+  private time = 0;
+  /** The share of leaves that fall, from 0 to 1. */
+  amount = 1;
+
+  /** `loose` is what comes off the plants that someone walks through. */
+  constructor(private loose: readonly Loose[]) {
+    for (const mesh of [this.puffMesh, this.flakeMesh]) {
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // There from the start, as the shaders are made for whether there are colors
+      mesh.setColorAt(0, new THREE.Color());
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.count = 0;
+      this.root.add(mesh);
+    }
+  }
+
+  private puff(x: number, y: number, z: number, color: string, size: number, speed: THREE.Vector3) {
+    if (this.puffs.length >= PUFFS) this.puffs.shift();
+    const shade = new THREE.Color(color).multiplyScalar(any(0.94, 1.05));
+    const at = new THREE.Vector3(x, y + size * 0.4, z);
+    this.puffs.push({ at, speed, color: shade, size: size * any(0.7, 1.2), age: 0, life: any(0.4, 0.65) });
+  }
+
+  private flake(kind: FlakeKind, at: THREE.Vector3, color: THREE.ColorRepresentation, speed: THREE.Vector3) {
+    if (this.flakes.length >= FLAKES) this.flakes.shift();
+    this.flakes.push({
+      kind,
+      at,
+      speed,
+      color: new THREE.Color(color).multiplyScalar(any(0.92, 1.08)),
+      size: any(0.75, 1.25),
+      yaw: any(0, Math.PI * 2),
+      pitch: any(0, Math.PI * 2),
+      spin: any(2, 6) * (random() < 0.5 ? -1 : 1),
+      age: 0,
+      rested: 0,
+    });
+  }
+
+  /** What the ground throws up at a spot, besides dust. */
+  private bits(x: number, y: number, z: number, ground: Ground, count: number, up: number, out: () => THREE.Vector3) {
+    const grain = GRAINS[ground];
+    if (!grain && ground !== 'grass') return;
+    for (let i = 0; i < count; i++) {
+      const speed = out();
+      speed.y = up * any(0.5, 1);
+      const at = new THREE.Vector3(x + any(-0.1, 0.1), y + 0.04, z + any(-0.1, 0.1));
+      if (grain) this.flake('grain', at, grain, speed);
+      else this.flake('blade', at, grassColor(x, z).lerp(SUNNY, 0.75), speed);
+    }
+  }
+
+  /**
+   * A foot comes down, pushing off against the way someone goes: the left one with `side` at 1, the right one at
+   * -1, and 0 for in between. `share` is how much of the usual comes off the ground.
+   */
+  private step({ x, y, z, yaw, speed }: Pose, side: number, share: number) {
+    const ground = groundAt(x, y, z);
+    if (!ground) return;
+    const effort = Math.min(1, speed / 6.4);
+    const [ahead, right] = [
+      new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)),
+      new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
+    ];
+    const [px, pz] = [x + right.x * side * 0.09 - ahead.x * 0.08, z + right.z * side * 0.09 - ahead.z * 0.08];
+    const back = (strength: number) =>
+      ahead
+        .clone()
+        .multiplyScalar(-any(0.3, 1) * strength)
+        .addScaledVector(right, any(-0.4, 0.4) * strength);
+    const dust = DUST[ground];
+    if (dust)
+      for (let i = roughly(STEP_DUST[ground] * effort * share); i > 0; i--)
+        this.puff(
+          px + any(-SPREAD, SPREAD),
+          y,
+          pz + any(-SPREAD, SPREAD),
+          dust,
+          0.05 + effort * 0.07,
+          back(effort).setY(any(0.15, 0.4)),
+        );
+    this.bits(px, y, pz, ground, roughly((STEP_BITS[ground] ?? 0) * effort * share), 1.2 + effort * 1.4, () =>
+      back(1.1 * effort),
+    );
+  }
+
+  /** A ring of dust around someone who jumps or lands, up to 1 for the hardest landing. */
+  private thump(x: number, y: number, z: number, strength: number) {
+    const ground = groundAt(x, y, z);
+    if (!ground) return;
+    const dust = DUST[ground];
+    const count = Math.round((ground === 'grass' ? 3 : 5) + strength * 7);
+    const start = any(0, Math.PI * 2);
+    if (dust)
+      for (let i = 0; i < count; i++) {
+        const turn = start + ((i + any(-0.25, 0.25)) / count) * Math.PI * 2;
+        const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+        const speed = new THREE.Vector3(dx, any(0.08, 0.3), dz).multiplyScalar(0.8 + strength * 1.6);
+        this.puff(x + dx * 0.15, y, z + dz * 0.15, dust, 0.08 + strength * 0.12, speed);
+      }
+    this.bits(x, y, z, ground, roughly(2 + strength * 9), 1 + strength * 1.5, () => {
+      const turn = any(0, Math.PI * 2);
+      return new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn)).multiplyScalar(any(0.4, 1.2) * (0.6 + strength));
+    });
+  }
+
+  /** What comes off plants, and fallen leaves, when someone moves through them. */
+  private brush({ x, y, z, yaw, speed }: Pose) {
+    const effort = Math.min(1, speed / 6.4);
+    const along = () =>
+      new THREE.Vector3(
+        Math.sin(yaw) * speed * 0.35 + any(-0.5, 0.5),
+        any(1, 2.2),
+        Math.cos(yaw) * speed * 0.35 + any(-0.5, 0.5),
+      );
+    for (const plant of this.loose) {
+      const distance = Math.hypot(plant.x - x, plant.z - z);
+      if (distance > plant.radius + TOUCH || y > plant.y + 0.2 || y < plant.y - 1.5) continue;
+      if (random() > 0.15 + effort * 0.45) continue;
+      const at = new THREE.Vector3(plant.x, plant.y, plant.z).lerp(
+        new THREE.Vector3(x, y + 0.3, z),
+        plant.radius ? 0.5 : 0,
+      );
+      for (let i = roughly(plant.radius ? 1.5 : 0.7); i > 0; i--)
+        this.flake(plant.kind, at.clone(), pick(plant.colors) ?? '#fff', along());
+    }
+    for (const flake of this.flakes) {
+      if (!flake.rested || flake.kind !== 'leaf' || Math.abs(flake.at.y - y) > 0.3) continue;
+      if (Math.hypot(flake.at.x - x, flake.at.z - z) > TOUCH) continue;
+      flake.speed.copy(along()).multiplyScalar(0.5 + effort * 0.5);
+      flake.rested = 0;
+    }
+  }
+
+  /** What everyone's feet do to the ground. `eyes` is where the player looks at. */
+  private follow(walkers: ReadonlyMap<string, Walker>, eyes: THREE.Vector3, seconds: number) {
+    for (const id of this.seen.keys()) if (!walkers.has(id)) this.seen.delete(id);
+    if (seconds <= 0) return;
+    for (const [id, { pose, cat }] of walkers) {
+      const { x, y, z, grounded } = pose;
+      const last = this.seen.get(id);
+      const falls = last ? (last.y - y) / seconds : 0;
+      const brushed = last?.brushed ?? { x, y, z };
+      this.seen.set(id, { y, falls, grounded, steps: cat.steps, brushed });
+      if (!last || Math.hypot(x - eyes.x, z - eyes.z) > NEAR) continue;
+      if (grounded && !last.grounded) {
+        // The frame it lands in is shorter than the others
+        const hard = (Math.max(last.falls, falls) - LANDING.from) / (LANDING.hardest - LANDING.from);
+        if (hard > 0) this.thump(x, y, z, Math.min(1, hard));
+      } else if (!grounded && last.grounded && falls < 0) this.thump(x, last.y, z, 0);
+      if (Math.hypot(x - brushed.x, z - brushed.z) > BRUSH) {
+        this.brush(pose);
+        if (grounded) this.step(pose, 0, TRAIL);
+        Object.assign(brushed, { x, y, z });
+      }
+      if (grounded && cat.steps !== last.steps) this.step(pose, cat.steps % 2 ? 1 : -1, 1);
+    }
+  }
+
+  /** Lets a leaf go now and then. */
+  private shed({ x, z }: THREE.Vector3, seconds: number) {
+    this.toFall += seconds * FALLING.often * this.amount;
+    for (; this.toFall >= 1; this.toFall--) {
+      const near = TREES.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING.near);
+      const oaks = near.filter(({ kind }) => kind === 'oak');
+      const tree = pick(oaks.length && random() < 0.6 ? oaks : near);
+      if (!tree) continue;
+      const { reach, height }: Record<'reach' | 'height', readonly [number, number]> = CROWN[tree.kind];
+      const [turn, out] = [any(0, Math.PI * 2), any(...reach) * tree.scale];
+      const at = new THREE.Vector3(
+        tree.x + Math.cos(turn) * out,
+        tree.y + any(...height) * tree.scale,
+        tree.z + Math.sin(turn) * out,
+      );
+      this.flake('leaf', at, pick(LEAVES[tree.kind]) ?? '#fff', new THREE.Vector3());
+    }
+  }
+
+  private movePuffs(seconds: number) {
+    this.puffs = this.puffs.filter((puff) => (puff.age += seconds) < puff.life);
+    this.puffs.forEach(({ at, speed, color, size, age, life }, i) => {
+      speed.multiplyScalar(Math.exp(-4.5 * seconds));
+      at.addScaledVector(speed, seconds);
+      const part = age / life;
+      this.helper.position.copy(at);
+      this.helper.rotation.set(0, 0, 0);
+      // Out quickly, and then slowly less and less
+      this.helper.scale.setScalar(size * Math.min(1, 0.4 + part * 4) * (1 - part ** 2));
+      this.helper.updateMatrix();
+      this.puffMesh.setMatrixAt(i, this.helper.matrix);
+      this.puffMesh.setColorAt(i, color);
+    });
+    show(this.puffMesh, this.puffs.length);
+  }
+
+  private moveFlakes(seconds: number) {
+    this.flakes = this.flakes.filter(({ kind, rested }) => rested < FLIGHTS[kind].rests + SHRINKING);
+    const gust = 1 + 0.6 * Math.sin(this.time * 0.7);
+    this.flakes.forEach((flake, i) => {
+      const { kind, at, speed, color, size } = flake;
+      const { drag, falls, rests } = FLIGHTS[kind];
+      const floats = kind === 'leaf' || kind === 'petal';
+      flake.age += seconds;
+      if (flake.rested) {
+        flake.rested += seconds;
+        // Down flat, on whichever side is closer
+        flake.pitch += (Math.round(flake.pitch / Math.PI) * Math.PI - flake.pitch) * (1 - Math.exp(-10 * seconds));
+      } else {
+        const slows = 1 - Math.exp(-drag * seconds);
+        // From side to side on the way down
+        const swings = floats ? Math.sin(flake.age * 2.6 + flake.yaw) * 0.9 : 0;
+        const wind = floats ? gust : 0;
+        speed.x += (WIND.x * wind + Math.cos(flake.yaw) * swings - speed.x) * slows;
+        speed.z += (WIND.z * wind + Math.sin(flake.yaw) * swings - speed.z) * slows;
+        speed.y += (-falls * (1 - Math.abs(swings) * 0.4) - speed.y) * slows;
+        at.addScaledVector(speed, seconds);
+        flake.pitch = floats ? Math.cos(flake.age * 2.6 + flake.yaw) * 0.9 : flake.pitch + flake.spin * seconds;
+        flake.yaw += floats ? flake.spin * 0.12 * seconds : 0;
+        // On the ground, on what stands there, or on the water
+        const ground = kind === 'leaf' ? surfaceAt(at.x, at.z, at.y, LYING).height : floorHeight(at.x, at.z);
+        const lowest = Math.max(0, ground) + LYING;
+        if (speed.y < 0 && at.y <= lowest) {
+          at.y = lowest;
+          flake.rested = seconds;
+        }
+      }
+      const grown = Math.min(1, flake.age / 0.25);
+      const left = Math.min(1, 1 - (flake.rested - rests) / SHRINKING);
+      const [width, thickness, length] = SIZES[kind];
+      this.helper.position.copy(at);
+      this.helper.rotation.set(flake.pitch, flake.yaw, 0, 'YXZ');
+      this.helper.scale.set(width, thickness, length).multiplyScalar(size * (floats ? grown : 1) * left);
+      this.helper.updateMatrix();
+      this.flakeMesh.setMatrixAt(i, this.helper.matrix);
+      this.flakeMesh.setColorAt(i, color);
+    });
+    show(this.flakeMesh, this.flakes.length);
+  }
+
+  update(seconds: number, walkers: ReadonlyMap<string, Walker>, eyes: THREE.Vector3) {
+    this.time += seconds;
+    this.follow(walkers, eyes, seconds);
+    this.shed(eyes, seconds);
+    this.movePuffs(seconds);
+    this.moveFlakes(seconds);
+  }
+
+  dispose() {
+    for (const mesh of [this.puffMesh, this.flakeMesh]) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+      mesh.dispose();
+    }
+  }
+}
+
+/** Draws the first `count` copies of a mesh, after they were moved. */
+function show(mesh: THREE.InstancedMesh, count: number) {
+  mesh.count = count;
+  mesh.visible = count > 0;
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+}

@@ -8,7 +8,6 @@ import {
   CAMPFIRE,
   createRandom,
   DOCK,
-  pathDistance,
   PROPS,
   ROCK,
   rockTriangles,
@@ -22,24 +21,19 @@ import {
 import type { Visitor } from './creatures';
 import { Flames } from './fire';
 import { Buoys, makeRack } from './floatie';
+import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
 import { clump, grassColor, Plants } from './plants';
 import { Rustle } from './rustle';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
 import { disposeTree, drawn, makeOutline, outlined, painted, toon } from './toon';
 
 const COLORS = {
-  sand: '#efd9a4',
-  wetSand: '#cfb27c',
-  dirt: '#c99a67',
   bark: '#7a5238',
   wood: '#b98352',
   darkWood: '#96653f',
   stone: '#9ba1a8',
   canvas: '#f3e6cb',
 };
-
-/** How far the bare ground around the fire reaches. */
-const CLEARING = 6.6;
 
 const WORLD_SIZE = WORLD_HALF_SIZE * 2;
 
@@ -285,7 +279,7 @@ function makeGround() {
   for (let i = 0; i < position.count; i++) {
     const [x, z] = [position.getX(i), position.getZ(i)];
     position.setY(i, terrainHeight(x, z));
-    trodden[i] = Math.min(pathDistance(x, z), Math.hypot(x, z) - CLEARING);
+    trodden[i] = troddenDistance(x, z);
     grassColor(x, z).toArray(greens, i * 3);
   }
   geometry.setAttribute('trodden', new THREE.BufferAttribute(trodden, 1));
@@ -295,7 +289,7 @@ function makeGround() {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     for (const name of ['sand', 'wetSand', 'dirt'] as const)
-      shader.uniforms[name] = { value: new THREE.Color(COLORS[name]) };
+      shader.uniforms[name] = { value: new THREE.Color(GROUND_COLORS[name]) };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -318,16 +312,7 @@ function makeGround() {
           return smoothstep(edge - soft, edge + soft, value);
         }`,
       )
-      .replace(
-        '#include <color_fragment>',
-        `vec2 p = spot.xz;
-        float ragged = sin(p.x * 2.3 + p.y * 1.1) * 0.1 + sin(p.y * 3.1 - p.x * 1.7) * 0.1
-          + sin(p.x * 9.0 + sin(p.y * 7.0) * 1.5) * 0.035 + sin(p.y * 11.0 + sin(p.x * 8.0) * 1.5) * 0.035;
-        vec3 ground = mix(dirt, vColor.rgb, above(0.0, edge + ragged * 1.6));
-        ground = mix(sand, ground, above(0.92, spot.y + ragged * 0.6));
-        ground = mix(wetSand, ground, above(0.12, spot.y + ragged * 0.15));
-        diffuseColor.rgb *= ground;`,
-      );
+      .replace('#include <color_fragment>', GROUND_SHADER);
   };
   const ground = new THREE.Mesh(geometry, material);
   ground.receiveShadow = true;
