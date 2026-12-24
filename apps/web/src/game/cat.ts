@@ -44,6 +44,7 @@ import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
 import { Floatie } from './floatie';
 import { Footfalls } from './footfalls';
+import { Head } from './head';
 import { Hearts } from './hearts';
 import { CLOTH_PAINTS } from './looks';
 import { turn } from './remote-motion';
@@ -175,9 +176,13 @@ export class Cat {
   private turning = 0;
   private skeleton: THREE.Skeleton;
   private paint = new CatPaint();
-  /** Its body and the line around it, and its head. */
+  /** Its body and the line around it. */
   private skins: THREE.SkinnedMesh[] = [];
-  private head = new THREE.Group();
+  private head = new Head(this.paint.head);
+  /** How its head was turned a moment ago, for the ears to trail behind. */
+  private headBefore = { tilt: 0, nod: 0 };
+  /** The face it makes, without blinking or talking. */
+  private face: [EyesShape, MouthShape] = ['open', 'smile'];
   private species: Species | null = null;
   private neckwear = new THREE.Group();
   private hat = new THREE.Group();
@@ -283,7 +288,7 @@ export class Cat {
     for (const name of ['leftArm', 'rightArm'] as const) {
       bones[name].add(outlined(catShapes[name], this.paint.arm, outline), this.sleeves[name]);
     }
-    bones.head.add(this.head, this.hat);
+    bones.head.add(this.head.root, this.hat);
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
     bones.chest.add(this.neckwear);
     this.bell.position.set(...BELL);
@@ -301,8 +306,7 @@ export class Cat {
     if (species === this.species) return;
     this.species = species;
     for (const skin of this.skins) skin.geometry = catShapes.body(species);
-    this.head.clear();
-    this.head.add(outlined(catShapes.head(species), this.paint.head, outline));
+    this.head.become(species);
     const { line, end } = tailOf(species);
     this.tail.short = !line;
     const bone = this.tail.bones[end.bone];
@@ -330,6 +334,8 @@ export class Cat {
     hatFabric.set(look.hatColor, look.hatPattern, look.hatMark);
     clothesFabric.set(look.clothesColor, look.clothesPattern, look.clothesMark);
     this.crown = headWith(look.hat);
+    // Flowers leave them free
+    this.head.underHat = look.hat !== 'none' && look.hat !== 'flowers';
     hat.clear();
     if (look.hat !== 'none' && hatFabric.materials.hat) {
       hat.add(outlined(hatShape(look.hat), hatFabric.materials.hat, outline));
@@ -527,7 +533,7 @@ export class Cat {
     this.reach(this.bones.rightArm, this.joints.rightReach);
     this.hold(seconds);
     this.contactShadow.show(state.ground ? this.joints.rest : 0, this.joints.lean, this.slope);
-    this.swingTail(seconds);
+    this.swingTail(state, seconds);
     const loved = this.isPatted || (this.emote === 'hug' && this.emoteTime > 0.6);
     this.hearts.update(
       loved,
@@ -746,8 +752,8 @@ export class Cat {
     bones.hips.quaternion.premultiply(this.slope);
   }
 
-  /** The tail trails behind when the cat turns, jumps or falls. */
-  private swingTail(seconds: number) {
+  /** The tail and the ears trail behind when the cat turns, jumps or falls. */
+  private swingTail({ speed, sinking = false }: CatState, seconds: number) {
     const { before, joints, root } = this;
     const yaw = root.rotation.y + joints.twist;
     const height = root.position.y + joints.hop;
@@ -758,6 +764,26 @@ export class Cat {
     this.turning += (push.turning - this.turning) * (1 - Math.exp(-12 * seconds));
     this.tail.update(joints, push, seconds);
     this.tailFire.update(this.time, seconds);
+
+    const tilt = joints.tilt + joints.lookTilt + joints.sway + joints.chestSway;
+    const nod = joints.nod + joints.lookNod + joints.lean + joints.chestLean;
+    const [eyes, mouth] = this.face;
+    this.head.update(
+      {
+        ...push,
+        tilting: seconds ? (tilt - this.headBefore.tilt) / seconds : 0,
+        nodding: seconds ? (nod - this.headBefore.nod) / seconds : 0,
+        eyes,
+        mouth,
+        soaked: Number(sinking || (this.wet.isDripping && this.wet.soaked !== 'feet' && !this.shaking)),
+        wind: Math.min(1, speed / RUN_SPEED) ** 2,
+        shaking: this.wet.soaked === 'feet' ? 0 : this.shaking,
+        tickled: this.hasGuest,
+        rest: joints.rest,
+      },
+      seconds,
+    );
+    this.headBefore = { tilt, nod };
   }
 
   /** The bell trails behind the body like a little pendulum. */
@@ -798,6 +824,7 @@ export class Cat {
     if (fishingLooks) [eyes, mouth] = fishingLooks;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
+    this.face = [eyes, mouth];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
     // Mouths open and close about four times a second
     if (this.talking > 0) mouth = Math.sin(this.time * 26) > 0 ? 'talk' : 'smile';
@@ -807,6 +834,7 @@ export class Cat {
   dispose() {
     this.root.removeFromParent();
     this.tailFire.dispose();
+    this.head.dispose();
     this.floatie.dispose();
     this.hearts.dispose();
     this.contactShadow.dispose();

@@ -268,10 +268,22 @@ interface EarShape {
   front: number;
   /** Below 0 where it has the color of the ears instead of the coat. */
   colored: Field;
+  joints: EarJoints;
+}
+
+/** How the left ear moves. */
+interface EarJoints {
+  /** Where it's fixed to the head, and where its tip bends. */
+  root: Vector;
+  middle: Vector;
+  /** How much of what ears do it does at each. */
+  bends: { root: number; tip: number };
+  /** How far off the skull its tip begins, and where that moves all the way. */
+  tip: readonly [from: number, to: number];
 }
 
 /** An ear with three corners, and the same triangle, smaller, on its front. */
-function pointedEar(corners: Corners, colored: Field): EarShape {
+function pointedEar(corners: Corners, colored: Field, joints: EarJoints): EarShape {
   const middle = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + (corner[axis] ?? 0), 0) / 3);
   const inner = corners.map(([x, y]): Vector => {
     return [x + ((middle[0] ?? 0) - x) * 0.44, y + ((middle[1] ?? 0) + 0.015 - y) * 0.44, 0];
@@ -282,19 +294,30 @@ function pointedEar(corners: Corners, colored: Field): EarShape {
     inside: wedge(inner as unknown as Corners, 0.022, 1, 1),
     front: 0.03,
     colored,
+    joints,
   };
 }
 
 const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> = {
   cat: {
     // From a straight line across their base up
-    ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y),
+    ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, {
+      root: [0.2, 0.2, 0.01],
+      middle: [0.245, 0.3, 0.01],
+      bends: { root: 0.8, tip: 0.25 },
+      tip: [0.07, 0.14],
+    }),
     muzzle: mirrored(ball([0.035, -0.1, 0.232], [0.075, 0.056, 0.06])),
     muzzleMelt: 0.05,
   },
   fox: {
     // Only the tips
-    ...pointedEar(FOX_EAR, (_, y) => 0.375 - y),
+    ...pointedEar(FOX_EAR, (_, y) => 0.375 - y, {
+      root: [0.2, 0.2, 0.01],
+      middle: [0.24, 0.34, 0.01],
+      bends: { root: 0.8, tip: 0.3 },
+      tip: [0.09, 0.18],
+    }),
     // A snout, and cheeks that end in a point
     muzzle: join(
       0.05,
@@ -309,6 +332,12 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     inside: stick([0.122, 0.3, 0], [0.169, 0.575, 0], 0.024, 0.036),
     front: -0.02,
     colored: (_, y) => 0.3 - y,
+    joints: {
+      root: [0.108, 0.255, -0.012],
+      middle: [0.142, 0.43, -0.024],
+      bends: { root: 0.9, tip: 1 },
+      tip: [0.1, 0.23],
+    },
     muzzle: mirrored(ball([0.043, -0.1, 0.235], [0.074, 0.058, 0.064])),
     muzzleMelt: 0.05,
   },
@@ -318,10 +347,13 @@ const HEADS: Record<Species, EarShape & { muzzle: Field; muzzleMelt: number }> =
     inside: ball([0.248, 0.245, 0], [0.062, 0.062, 0.062]),
     front: 0.01,
     colored: (x, y) => 0.315 - (Math.abs(x) + y) * Math.SQRT1_2,
+    joints: { root: [0.215, 0.205, 0], middle: [0.242, 0.235, 0], bends: { root: 0.8, tip: 0 }, tip: [1, 2] },
     muzzle: ball([0, -0.105, 0.24], [0.118, 0.085, 0.09]),
     muzzleMelt: 0.04,
   },
 };
+
+export const earsOf = (species: Species) => HEADS[species].joints;
 
 /** How much further up the ears go than a cat's, in metres. */
 export const TALLER: Record<Species, number> = { cat: 0, fox: 0.07, bunny: 0.24, bear: 0 };
@@ -332,7 +364,28 @@ function makeHead(species: Species) {
   const geometry = sculpt(field, [-0.5, -0.32, -0.36], [0.5, 0.7, 0.42], 0.0145);
   const soft = mirrored(inside);
   measure(geometry, 'zones', (x, y, z) => (z > front ? soft(x, y, 0) : 0.1), colored);
+  bendEars(geometry, HEADS[species].joints);
   return markFolds(geometry, field);
+}
+
+/** Which of the head's joints moves each spot: 0 for the skull, then the left ear, its tip, and the same on the right. */
+function bendEars(geometry: THREE.BufferGeometry, { tip }: EarJoints) {
+  const position = geometry.getAttribute('position');
+  const joints = new Uint16Array(position.count * 4);
+  const weights = new Float32Array(position.count * 4);
+  const { smoothstep } = THREE.MathUtils;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    // Whatever sticks out of the top of the skull is an ear, the more the further out
+    const off = SKULL(x, y, z);
+    const ear = smoothstep(off, 0.005, 0.07) * smoothstep(y, 0.08, 0.16);
+    const end = ear * smoothstep(off, ...tip);
+    const first = x > 0 ? 1 : 3;
+    joints.set([0, first, first + 1, 0], i * 4);
+    weights.set([1 - ear, ear - end, end, 0], i * 4);
+  }
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
 }
 
 /** Where neckwear goes, just under the chin. */
