@@ -114,6 +114,24 @@ function knock(random: Random, rings: readonly (readonly [pitch: number, seconds
   return add(samples, shape(filter(noise(0.03, random), 'low', 2600), hit(0.001, 0.004)), 0, 0.5);
 }
 
+/** Wood cracks open in a fire: a dull pop, sometimes with a few smaller ones right after it. */
+function pops(seconds: number, random: Random, count: number) {
+  const samples = silence(seconds);
+  for (let i = 0; i < count; i++) {
+    const start = random() * (seconds - 0.3);
+    const volume = 0.12 + 0.88 * random() ** 4;
+    const more = random() < 0.3 ? 2 + Math.floor(random() * 3) : 0;
+    for (let k = 0; k <= more; k++) {
+      const pitch = between(random, 260, 900);
+      const fades = between(random, 0.004, 0.011);
+      const pop = tone(fades * 6, slide(pitch * 1.5, pitch, fades), hit(0.0012, fades));
+      add(pop, shape(filter(noise(fades * 6, random), 'low', pitch * 2.6), hit(0.0012, fades * 0.6)), 0, 0.9);
+      add(samples, pop, start + k * between(random, 0.02, 0.06), volume * 0.6 ** k);
+    }
+  }
+  return samples;
+}
+
 /** Leaves brush past each other: every one is a soft little stroke, never a click, or they'd sound like plastic. */
 function leaves(random: Random, seconds: number, count: number, density: Curve) {
   const samples = silence(seconds + 0.1);
@@ -478,7 +496,7 @@ const RECIPES = {
     varies: 0.08,
     make: (random) => {
       const samples = shape(filter(noise(0.8, random), 'low', slide(350, 1500, 0.25)), swell(0.8, 0.22));
-      return add(samples, filter(crackle(0.7, random, 22, 0.002), 'high', 1500), 0.05, 0.5);
+      return add(samples, pops(0.75, random, 7), 0.05, 0.5);
     },
   },
   out: {
@@ -493,23 +511,28 @@ const RECIPES = {
     variants: 2,
     varies: 0.1,
     make: (random) => {
-      const samples = shape(filter(noise(1.4, random), 'high', 3300), hit(0.02, 0.36));
-      add(samples, filter(crackle(1.1, random, 90, 0.002, hit(0.01, 0.4)), 'high', 1800), 0, 0.8);
+      const samples = shape(filter(noise(1.4, random), 'band', slide(3600, 2200, 1), 0.7), hit(0.02, 0.36));
+      add(samples, pops(0.8, random, 9), 0, 0.5);
       return add(samples, shape(filter(noise(0.6, random), 'low', slide(400, 1300, 0.2)), swell(0.6, 0.2)), 0, 1.1);
     },
   },
   fire: {
     group: 'world',
-    level: 0.28,
+    level: 0.3,
     loops: true,
     make: (random) => {
-      const seconds = 9;
-      const samples = filter(noise(seconds, random), 'low', 260);
-      shape(samples, (time) => 0.6 + 0.4 * wave(seconds, 13)(time) * wave(seconds, 5, 0.3)(time));
-      for (let i = 0; i < samples.length; i++) samples[i]! *= 0.55;
-      add(samples, filter(crackle(seconds, random, 260, 0.0016), 'high', 1400), 0, 0.5);
-      add(samples, filter(crackle(seconds, random, 46, 0.006), 'band', 900, 0.6), 0, 1.3);
-      return goAround(samples, 0.4);
+      const seconds = 12;
+      // The flames flutter, and lick up now and then
+      const flames = filter(filter(noise(seconds, random), 'low', 210), 'high', 45);
+      shape(flames, (time) => 0.55 + 0.45 * wave(seconds, 31)(time) * wave(seconds, 7, 0.3)(time));
+      const licks = filter(noise(seconds, random), 'band', 520, 0.5);
+      add(
+        flames,
+        shape(licks, (time) => wave(seconds, 9, 0.6)(time) ** 3 * wave(seconds, 23)(time)),
+        0,
+        0.3,
+      );
+      return goAround(add(flames, pops(seconds, random, 42), 0, 0.75), 0.4);
     },
   },
 
