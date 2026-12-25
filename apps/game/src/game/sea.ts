@@ -18,6 +18,8 @@ const CALM = 3;
 const AWAY = 40;
 /** The river slows down towards its ends, this far from them, in metres. */
 const SLOWS = { from: 20, to: 6 };
+/** Where a river without a pond parts, to flow into the sea both ways, it's calm for this far, in metres. */
+const PARTS = { from: 4, to: 14 };
 
 /**
  * Out at sea, glints lie the way the wind blows, turning by up to `turns` radians every now and then. Where land is
@@ -47,6 +49,7 @@ const FRAGMENT = `
   uniform float lieWide;
   uniform float wide;
   uniform float river;
+  uniform float parts;
   uniform vec3 shallow;
   uniform vec3 deep;
   uniform vec3 foam;
@@ -77,7 +80,10 @@ const FRAGMENT = `
     float aside = below.a;
     // 1 in the middle of the river, where it's the fastest
     float flows = (1.0 - smoothstep(1.6, 4.0, abs(aside)))
-      * (1.0 - smoothstep(river - ${SLOWS.from.toFixed(1)}, river - ${SLOWS.to.toFixed(1)}, abs(along)));
+      * (1.0 - smoothstep(river - ${SLOWS.from.toFixed(1)}, river - ${SLOWS.to.toFixed(1)}, abs(along)))
+      * max(1.0 - parts, smoothstep(${PARTS.from.toFixed(1)}, ${PARTS.to.toFixed(1)}, abs(along)));
+    // Either way it's towards the sea, and not the same on both sides
+    float down = mix(along, abs(along) + step(0.0, along) * 57.0, parts);
     float ripple = noise(spot * 0.55 + time * 0.25) + noise(spot * 0.9 - time * 0.2);
 
     vec3 color = mix(shallow, deep, smoothstep(0.1, 3.4, depth + (ripple - 1.0) * 0.25));
@@ -87,7 +93,7 @@ const FRAGMENT = `
     float other = smoothstep(0.4, 0.6, fract(way)) * 0.4;
     float glint = max(streaks(floor(way)) - other, streaks(floor(way) + 1.0) - 0.4 + other) * (1.0 - flows);
     // Down the river they go along with it, and are pulled long
-    float drift = noise(vec2(along * 0.8 - time * 1.15, aside * 5.5 + noise(vec2(along * 0.5 - time * 0.7, 7.0)) * 2.0));
+    float drift = noise(vec2(down * 0.8 - time * 1.15, aside * 5.5 + noise(vec2(down * 0.5 - time * 0.7, 7.0)) * 2.0));
     float glints = max(smoothstep(0.83 - rough * 0.1, 0.87 - rough * 0.08, glint), smoothstep(0.78, 0.82, drift) * step(0.5, flows));
     // Too fine to draw far away and too big from up close
     color = mix(color, foam, glints * (0.35 + rough * 0.3) * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));
@@ -197,6 +203,7 @@ export class Sea {
         // Each of its pixels is in the middle of a corner
         wide: { value: land.half * 2 + EVERY * CELL },
         river: { value: (land.river?.length ?? 0) / 2 },
+        parts: { value: land.river?.pond ? 0 : 1 },
         shallow: { value: new THREE.Color(WATER_PARTS.colors.shallow) },
         deep: { value: new THREE.Color(WATER_PARTS.colors.deep) },
         foam: { value: new THREE.Color(WATER_PARTS.colors.foam) },
