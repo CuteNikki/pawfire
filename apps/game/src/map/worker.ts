@@ -5,7 +5,8 @@ import type { Mapped } from './maps';
 
 /** Draws maps apart from the page, which goes on meanwhile. */
 self.addEventListener('message', ({ data }: MessageEvent<Mapped & { width: number }>) => {
-  const context = new OffscreenCanvas(data.width, data.width).getContext('2d');
+  // Not on the graphics card, which leaves a faint edge around everything that is drawn onto the picture
+  const context = new OffscreenCanvas(data.width, data.width).getContext('2d', { willReadFrequently: true });
   if (!context) return;
   const { island, compares } = data;
   const land = new Land(island);
