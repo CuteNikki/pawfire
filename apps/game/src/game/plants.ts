@@ -579,6 +579,10 @@ const isAtDeck = (spot: Spot, margin: number) =>
     return along > -margin && along < deck.length + margin && Math.abs(across) < deck.half + margin;
   });
 
+/** Where people sit on the sand and walk into the sea, `REEDS_FROM` metres around the fire on a beach too. */
+const isBathed = ({ x, z }: Spot) => land.onStrand(x, z) > 0 || land.campDistance(x, z) < REEDS_FROM;
+const REEDS_FROM = 6;
+
 function makeReeds(room: Room, air: Air) {
   const random = createRandom(45);
   const parts = Array.from({ length: 9 }, (_, i) => {
@@ -601,7 +605,8 @@ function makeReeds(room: Room, air: Air) {
     spot.y > (isAtRiver(spot) ? -0.35 : least) &&
     spot.y < most &&
     !isAtDeck(spot, 2) &&
-    !land.isOnPath(spot.x, spot.z, 0.5);
+    !land.isOnPath(spot.x, spot.z, 0.5) &&
+    !isBathed(spot);
   const beds = makeBeds(random, many(13), [1, 2.2], (spot) => fits(spot, [0.1, 0.4]));
   const inBeds = spotsIn(random, beds);
   return scatter(
