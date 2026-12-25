@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import type { Session } from '@/session';
 import { setName, useStore } from '@/store';
 
+import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
@@ -36,7 +37,9 @@ export function JoinCard({ session }: { session: Session | null }) {
         >
           <CardHeader className='px-4 max-md:sr-only md:px-6'>
             <CardTitle>
-              <h1 className='font-display text-3xl'>Campfire</h1>
+              <h1>
+                <Logo className='-ml-1.5 h-14' />
+              </h1>
             </CardTitle>
           </CardHeader>
           <CardContent className='flex min-h-0 flex-col px-4 md:px-6'>
@@ -79,6 +82,10 @@ export function JoinCard({ session }: { session: Session | null }) {
             </form>
           </CardContent>
         </Card>
+      </div>
+      {/* The card has no room for it on a phone */}
+      <div aria-hidden className='pointer-events-none absolute top-0 left-0 screen-edges md:hidden'>
+        <Logo className='h-8' />
       </div>
       {/* Where the menu is while playing */}
       <div className='pointer-events-none absolute top-0 right-0 screen-edges'>

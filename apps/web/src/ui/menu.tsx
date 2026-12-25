@@ -7,6 +7,7 @@ import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
 
+import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
@@ -147,7 +148,9 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
     >
       {page === 'list' && (
         <DialogContent {...shared} className='sm:max-w-xs' onKeyDown={moveFocus}>
-          <DialogTitle className='font-display text-3xl font-normal'>Campfire</DialogTitle>
+          <DialogTitle>
+            <Logo className='-ml-1.5 h-12' />
+          </DialogTitle>
           <div className='grid gap-2'>
             <Entry variant='default' onClick={() => onPageChange(null)}>
               <Play />

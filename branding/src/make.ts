@@ -2,6 +2,7 @@
 import { png, svg } from './draw';
 import { C, CREAM, flame, INK, mallow, paw, PAW } from './marks';
 import { logo, STYLES } from './names';
+import { toGame } from './to-game';
 
 const out = new URL('../', import.meta.url).pathname;
 const save = async (name: string, w: number, h: number, inside: string, width = w, vector = true) => {
@@ -89,3 +90,5 @@ await save(
   2000,
   false,
 );
+
+await toGame();
