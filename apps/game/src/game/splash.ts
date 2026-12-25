@@ -79,6 +79,8 @@ export class Splashes {
 
   /** Hears when something falls into the water. */
   onPlop: (x: number, z: number, size: number) => void = () => {};
+  /** Someone jumps or falls into the water, up to 1 for the hardest. */
+  onJumpIn: (x: number, z: number, strength: number) => void = () => {};
 
   constructor() {
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -149,6 +151,11 @@ export class Splashes {
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
   plop(x: number, z: number, size: number) {
     this.onPlop(x, z, size);
+    this.rise(x, z, size);
+  }
+
+  /** The water makes room for what falls into it. */
+  private rise(x: number, z: number, size: number) {
     this.ring(x, z, 1.3 * size);
     this.ring(x, z, 0.75 * size);
     this.spray(x, SURFACE, z, Math.round(22 * size), 1.2 + 2.2 * size);
@@ -187,7 +194,11 @@ export class Splashes {
       const wet = y < -0.02 && isWet(x, z);
       const last = this.seen.get(id) ?? { y, wet, next: 0 };
       const falls = seconds > 0 ? (last.y - y) / seconds : 0;
-      if (wet && !last.wet && falls > HARD) this.plop(x, z, Math.min(1, falls / 6));
+      if (wet && !last.wet && falls > HARD) {
+        const strength = Math.min(1, falls / 6);
+        this.onJumpIn(x, z, strength);
+        this.rise(x, z, strength);
+      }
       const moving = speed > 0.1;
       // Starting a moment after it stops
       last.next = moving ? 0.3 : last.next - seconds;

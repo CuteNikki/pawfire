@@ -477,7 +477,9 @@ const RECIPES = {
   wings: { group: 'world', level: 0.34, variants: 6, varies: 0.12, make: flutter },
 
   // Water
-  splash: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splash', 4) },
+  /** Someone jumps in where all of them gets wet, and where it is shallower. */
+  splash: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splash', 6) },
+  splashShallow: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splashShallow', 8) },
   /** Both feet slap into a puddle, which sprays to all sides and patters down, and one that steps in it. */
   puddle: { group: 'world', level: 0.5, varies: 0.08, files: recordings('puddle', 5) },
   splat: { group: 'world', level: 0.3, varies: 0.12, files: recordings('splat', 6) },

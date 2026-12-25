@@ -7,7 +7,7 @@ const { max, sin } = Math;
 export type Soaked = 'feet' | 'belly' | 'all';
 
 /** How deep it has to stand in the water for that, in metres, and where it's out again. */
-const DEPTHS = { feet: 0.05, belly: 0.27, all: 0.45 };
+export const DEPTHS = { feet: 0.05, belly: 0.27, all: 0.45 };
 const OUT = 0.03;
 
 interface Moments {

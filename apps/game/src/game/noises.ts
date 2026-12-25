@@ -8,6 +8,7 @@ import type { Avatar } from './avatar';
 import { SINKING, splashing } from './cat-poses';
 import { feltAt } from './ground';
 import { land } from './here';
+import { DEPTHS } from './wet';
 
 /** From how far away sounds can be heard, in metres: of steps, of whatever else someone does, and of a big splash. */
 const REACH = { steps: 13, usual: 18, splash: 28, torch: 7 };
@@ -29,8 +30,8 @@ const GURGLES = 0.55;
 const CRUMBS = [0.55, 0.38, 0.26] as const;
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
 const CAST = { whip: 0.3, lands: 0.95 };
-/** Things smaller than this sound like the bobber, and those larger than the other one make a big splash. */
-const SIZES = { plop: 0.4, splash: 0.75 };
+/** Things smaller than this sound like the bobber, where 1 is a cat. */
+const SMALL = 0.4;
 /** How much of someone shakes: just a foot is quieter and quicker than all of them. */
 const SHAKES = {
   feet: { volume: 0.4, pitch: 1.45 },
@@ -131,8 +132,13 @@ export class Noises {
 
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
   plop(x: number, z: number, size: number) {
-    const name = size > SIZES.splash ? 'splash' : size > SIZES.plop ? 'plop' : 'bobber';
-    this.at({ x, y: 0, z }, name, REACH.splash, { volume: 0.4 + 0.6 * size });
+    this.at({ x, y: 0, z }, size > SMALL ? 'plop' : 'bobber', REACH.splash, { volume: 0.4 + 0.6 * size });
+  }
+
+  /** Someone jumps into the water, up to 1 for the hardest. Only where all of them gets wet do they dive in. */
+  jumpIn(x: number, z: number, strength: number) {
+    const name = land.terrainHeight(x, z) < -DEPTHS.all ? 'splash' : 'splashShallow';
+    this.at({ x, y: 0, z }, name, REACH.splash, { volume: 0.4 + 0.6 * strength });
   }
 
   /** A bird flies off. */
