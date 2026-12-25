@@ -1,4 +1,4 @@
-import { WEATHERS, type Weather } from '@campfire/shared';
+import { SEASONS, WEATHERS, type Season, type Weather } from '@campfire/shared';
 
 /** How the game looks on this computer, and how much that asks of it. */
 export interface Settings {
@@ -19,6 +19,8 @@ export interface Settings {
   /** What the sky looks like for this player alone, or as it is at the camp. */
   time: 'camp' | 'sunrise' | 'noon' | 'evening' | 'sunset' | 'night';
   weather: 'camp' | Weather;
+  /** What grows and lies around, what stands there for it, and what there is to hear. */
+  season: 'camp' | Season;
   /** In any weather, but only at night. */
   aurora: 'camp' | 'on' | 'off';
   brightness: 'dim' | 'usual' | 'bright';
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: false,
   time: 'camp',
   weather: 'camp',
+  season: 'camp',
   aurora: 'camp',
   brightness: 'usual',
   colors: 'usual',
@@ -156,6 +159,7 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   showFps: [true, false],
   time: ['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night'],
   weather: ['camp', ...WEATHERS],
+  season: ['camp', ...SEASONS],
   aurora: ['camp', 'on', 'off'],
   brightness: ['dim', 'usual', 'bright'],
   colors: ['soft', 'usual', 'vivid'],

@@ -9,14 +9,14 @@ const DARK: readonly Settings['time'][] = ['sunset', 'night'];
 
 /** How the player likes to see the world, whatever it's like at the camp. */
 export function ViewSettings() {
-  const { time, weather, aurora, brightness, colors, theme, fieldOfView } = useStore((state) => state.settings);
+  const { time, weather, season, aurora, brightness, colors, theme, fieldOfView } = useStore((state) => state.settings);
 
   const degrees = `${fieldOfView}°`;
 
   return (
     <>
       <p className='text-sm text-muted-foreground sm:col-span-full'>
-        Only you see these. The time and weather at the camp stay as they are.
+        Only you see these. The time, weather and season at the camp stay as they are.
       </p>
       <Choices
         label='Time'
@@ -47,6 +47,20 @@ export function ViewSettings() {
         short
         value={weather}
         onChange={(picked) => setSettings({ weather: picked })}
+      />
+      <Choices
+        label='Season'
+        names={{
+          camp: 'Camp',
+          spring: 'Spring',
+          summer: 'Summer',
+          fall: 'Fall',
+          winter: 'Winter',
+          christmas: 'Christmas',
+        }}
+        options={['camp', 'spring', 'summer', 'fall', 'winter', 'christmas']}
+        value={season}
+        onChange={(picked) => setSettings({ season: picked })}
       />
       <Choices
         label='Aurora'

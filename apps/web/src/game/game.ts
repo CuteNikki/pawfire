@@ -467,6 +467,12 @@ export class Game {
     return this.campSeason;
   }
 
+  /** Which season the player sees: their own, or the camp's. */
+  private get seasonSeen() {
+    const { season: own } = this.settings;
+    return own === 'camp' ? this.campSeason.season : own;
+  }
+
   /** The aurora tonight, if there is one: the player's own, or the camp's, where they are rare unless it says otherwise. */
   private get aurora() {
     const { campTime, campWeather } = this;
@@ -884,7 +890,7 @@ export class Game {
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
-    this.decorations.update(this.campSeason.season, seconds, this.sky.dark, this.renderer.domElement.height);
+    this.decorations.update(this.seasonSeen, seconds, this.sky.dark, this.renderer.domElement.height);
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
@@ -897,13 +903,16 @@ export class Game {
    */
   private changeWeather(seconds: number, eyes: THREE.Vector3) {
     const { weatherNow, seasonNow, campWeather, sky } = this;
-    const nature = natureOf(this.campSeason.season);
+    const nature = natureOf(this.seasonSeen);
     seasonNow.update(nature, seconds);
     this.island.plants.setNature(nature);
     this.particles.nature = nature;
-    const storm = campWeather && lightningAt(campWeather, this.clock.time(performance.now()));
+    const time = this.clock.time(performance.now());
+    const storm = campWeather && lightningAt(campWeather, time);
     const { weather: own } = this.settings;
-    weatherNow.update((own === 'camp' ? this.weather?.kind : own) ?? 'clear', seconds, storm?.ago ?? null, {
+    // In a season of their own, the weather goes along with it, unless the camp's is fixed
+    const atCamp = campWeather ? weatherAt(campWeather, this.seasonSeen, time) : 'clear';
+    weatherNow.update(own === 'camp' ? atCamp : own, seconds, storm?.ago ?? null, {
       hidden: own === 'camp' && this.isPosing,
       lies: shareOf('winter') * WINTER_SNOW,
       turning: seasonNow.turning,
@@ -925,7 +934,7 @@ export class Game {
       ears,
       dark: sky.dark,
       weather: weatherNow.now,
-      nature: natureOf(this.campSeason.season),
+      nature: natureOf(this.seasonSeen),
       lightning: campWeather && lightningAt(campWeather, this.now),
       creatures,
     });
@@ -1275,7 +1284,7 @@ export class Game {
       this.body,
       { x, z, run: this.controls.run, jump, floats: this.me.cat.hasFloatie },
       seconds,
-      extrasIn(this.campSeason.season),
+      extrasIn(this.seasonSeen),
     );
     if (this.body.y <= -WADE_DEPTH && isDeep(this.body.x, this.body.z)) {
       this.sinking = 0;
