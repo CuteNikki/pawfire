@@ -730,46 +730,10 @@ const RECIPES = {
   bird: { group: 'nature', level: 0.16, variants: 9, varies: 0.12, make: song },
   gull: { group: 'nature', level: 0.13, variants: 3, varies: 0.08, make: gull },
   owl: { group: 'nature', level: 0.18, variants: 2, varies: 0.06, make: owl },
-  /** The lightning itself, for those it's close to. */
-  strike: {
-    group: 'nature',
-    level: 0.62,
-    variants: 3,
-    varies: 0.1,
-    make: (random) =>
-      both(() => {
-        const samples = silence(2.2);
-        // The air tears along all of its branches
-        for (let i = 0; i < 16; i++) {
-          const start = i ? 0.01 + random() ** 1.6 * 0.42 : 0;
-          const fades = between(random, 0.006, 0.03);
-          const crack = filter(noise(fades * 7, random), 'low', between(random, 2200, 8000));
-          add(samples, shape(crack, hit(0.0008, fades)), start, i ? between(random, 0.25, 0.9) * (1 - start) : 1);
-        }
-        add(samples, shape(filter(noise(0.8, random), 'low', slide(5200, 500, 0.5)), hit(0.004, 0.13)), 0, 0.7);
-        // And then it's felt in the ground
-        const boom = filter(filter(noise(2.1, random), 'low', 120), 'low', 180);
-        add(samples, shape(boom, hit(0.03, 0.42)), 0.05, 5);
-        return add(samples, tone(1.2, slide(74, 38, 0.6), hit(0.01, 0.26)), 0.04, 0.55);
-      }),
-  },
-  thunder: {
-    group: 'nature',
-    level: 0.6,
-    variants: 3,
-    varies: 0.15,
-    make: (random) =>
-      both(() => {
-        const samples = silence(5.5);
-        const rolls = 5;
-        for (let i = 0; i < rolls; i++) {
-          const length = between(random, 1.4, 2.8);
-          const roll = filter(filter(noise(length, random), 'low', between(random, 110, 260)), 'low', 420);
-          add(samples, shape(roll, swell(length, 0.18)), i * between(random, 0.35, 0.7), 1 - i * 0.14);
-        }
-        return samples;
-      }),
-  },
+  /** Lightning that's close, and how it rolls away. */
+  strike: { group: 'nature', level: 0.75, varies: 0.06, files: recordings('strike', 4) },
+  /** From further away, where only the rumbling is left. */
+  thunder: { group: 'nature', level: 0.75, varies: 0.1, files: recordings('thunder', 3) },
 } as const satisfies Record<string, Made | Recorded>;
 
 export type SoundName = keyof typeof RECIPES;

@@ -20,7 +20,7 @@ type Kind = keyof typeof EVERY;
 const ANSWER = { chance: 0.4, after: 1.6 };
 /**
  * Thunder comes this long after its lightning, in ms, and those who come even later haven't seen it.
- * Closer than `cracks`, from 0 to 1, the strike itself is heard too.
+ * Closer than `cracks`, from 0 to 1, the strike itself is heard, and only its rumbling from further away.
  */
 const THUNDER = { first: 300, last: 2600, missed: 4000, cracks: 0.6 };
 /** From this much wind on it's a storm. */
@@ -153,9 +153,7 @@ export class Ambience {
     this.struck = lightning.shape;
     if (lightning.ago > THUNDER.missed) return;
     const side = Math.sin(lightning.turn - yaw) * 0.6;
-    // Far away, all that's left of it is the rumbling
-    if (far < THUNDER.cracks) sounds.play('strike', { volume: 1 - far / THUNDER.cracks, side });
-    sounds.play('thunder', { volume: 1 - 0.55 * far, pitch: 1 - 0.15 * far, side });
+    sounds.play(far < THUNDER.cracks ? 'strike' : 'thunder', { volume: 1 - 0.5 * far, side });
   }
 
   dispose() {
