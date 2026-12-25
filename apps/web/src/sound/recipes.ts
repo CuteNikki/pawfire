@@ -572,25 +572,7 @@ const RECIPES = {
       return add(samples, shape(filter(noise(0.6, random), 'low', slide(400, 1300, 0.2)), swell(0.6, 0.2)), 0, 1.1);
     },
   },
-  fire: {
-    group: 'world',
-    level: 0.3,
-    loops: true,
-    make: (random) => {
-      const seconds = 12;
-      // The flames flutter, and lick up now and then
-      const flames = filter(filter(noise(seconds, random), 'low', 210), 'high', 45);
-      shape(flames, (time) => 0.55 + 0.45 * wave(seconds, 31)(time) * wave(seconds, 7, 0.3)(time));
-      const licks = filter(noise(seconds, random), 'band', 520, 0.5);
-      add(
-        flames,
-        shape(licks, (time) => wave(seconds, 9, 0.6)(time) ** 3 * wave(seconds, 23)(time)),
-        0,
-        0.3,
-      );
-      return goAround(add(flames, pops(seconds, random, 42), 0, 0.75), 0.4);
-    },
-  },
+  fire: { group: 'world', level: 0.4, loops: true, files: recordings('fire') },
 
   // Nature
   wind: {
