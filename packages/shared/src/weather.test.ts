@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { SEASONS } from './season';
 import { lightningAt, setSpells, SPELL, weatherAt, type CampWeather } from './weather';
 
-const weather: CampWeather = { picked: null, seed: 12, length: SPELL, spell: 0, since: 0 };
+const weather: CampWeather = { picked: null, seed: 12, length: SPELL, spell: 0, since: 0, auroras: 'rare' };
 
 test('weather comes and goes, the same for everyone, and it suits the season', () => {
   const found = SEASONS.map((season) => {

@@ -449,9 +449,14 @@ export class Game {
     return this.campSeason;
   }
 
-  /** Whether tonight is one of the rare nights with an aurora. */
-  private get hasAurora() {
-    return this.campTime !== null && hasAurora(this.campTime, this.clock.time(performance.now()));
+  /** The aurora tonight, if there is one: the player's own, or the camp's, where they are rare unless it says otherwise. */
+  private get aurora() {
+    const { campTime, campWeather } = this;
+    const { aurora: own } = this.settings;
+    if (own !== 'camp') return own === 'on' ? 'always' : 'none';
+    if (this.isPosing || !campTime || campWeather?.auroras === 'never') return 'none';
+    if (campWeather?.auroras === 'always') return 'always';
+    return hasAurora(campTime, this.clock.time(performance.now())) ? 'clear' : 'none';
   }
 
   /** The same as pressing Space. */
@@ -853,9 +858,8 @@ export class Game {
     this.sky.setShadowReach(
       this.playing ? SHADOW_REACH.play * SHADOW_DISTANCES[this.settings.shadowDistance] : SHADOW_REACH.menu,
     );
-    const { time, weather } = this.settings;
-    this.sky.hour = HOURS[time] ?? (this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR));
-    this.sky.aurora = weather === 'aurora' || (!this.isPosing && this.hasAurora);
+    this.sky.hour = HOURS[this.settings.time] ?? (this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR));
+    this.sky.aurora = this.aurora;
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.decorations.update(this.campSeason.season, seconds, this.sky.dark, this.renderer.domElement.height);
@@ -877,8 +881,7 @@ export class Game {
     this.particles.nature = nature;
     const storm = campWeather && lightningAt(campWeather, this.clock.time(performance.now()));
     const { weather: own } = this.settings;
-    const kind = own === 'camp' ? this.weather?.kind : own === 'aurora' ? 'clear' : own;
-    weatherNow.update(kind ?? 'clear', seconds, storm?.ago ?? null, {
+    weatherNow.update((own === 'camp' ? this.weather?.kind : own) ?? 'clear', seconds, storm?.ago ?? null, {
       hidden: own === 'camp' && this.isPosing,
       lies: shareOf('winter') * WINTER_SNOW,
       turning: seasonNow.turning,

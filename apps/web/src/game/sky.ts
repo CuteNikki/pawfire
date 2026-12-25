@@ -30,8 +30,8 @@ export class Sky {
   readonly fog = new THREE.Fog(HORIZON, SIGHT.clear.near, SIGHT.clear.far);
   /** The time of day everyone sees, up to 24. */
   hour = 12;
-  /** Whether there's one tonight. */
-  aurora = false;
+  /** Whether there's one tonight: only where the sky is clear, or in any weather. */
+  aurora: 'none' | 'clear' | 'always' = 'none';
   /** What the weather makes of it, each from 0 to 1. */
   weather = { overcast: 0, gloom: 0, haze: 0, flash: 0 };
   /** Which way the last lightning was, in radians, and any number for its shape. */
@@ -118,7 +118,8 @@ export class Sky {
     sun.color.copy(light.sun);
     sun.intensity = light.sunlight;
     // Not before the last of the sunset is gone
-    this.lights.update(this.aurora ? THREE.MathUtils.smoothstep(light.dark, 0.7, 1) * (1 - overcast) : 0, seconds);
+    const shown = { none: 0, clear: 1 - overcast, always: 1 }[this.aurora];
+    this.lights.update(THREE.MathUtils.smoothstep(light.dark, 0.7, 1) * shown, seconds);
     const { strength } = this.lights;
     air.color.copy(light.above).lerp(AURORA.color, strength * AURORA.share);
     air.groundColor.copy(light.below);

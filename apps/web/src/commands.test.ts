@@ -104,7 +104,9 @@ test('reads rules', () => {
   expect(rule('/gamerules dayMinutes 40')).toEqual({ rule: 'dayMinutes', value: 40 });
   expect(rule('/gamerules timecycle off')).toEqual({ rule: 'timeCycle', value: false });
   expect(rule('/gamerules seasonDays calendar')).toEqual({ rule: 'seasonDays', value: null });
+  expect(rule('/gamerules auroras always')).toEqual({ rule: 'auroras', value: 'always' });
   for (const line of [
+    '/gamerules auroras on',
     '/gamerules gravity 2',
     '/gamerules dayMinutes 0',
     '/gamerules dayMinutes calendar',

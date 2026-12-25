@@ -1,6 +1,6 @@
 import type { CampSeason } from './season';
 import { dayLength, type CampTime } from './time';
-import type { CampWeather } from './weather';
+import { AURORAS, isAuroras, type Auroras, type CampWeather } from './weather';
 
 /** How a camp goes on by itself, and how fast. */
 export interface Rules {
@@ -13,6 +13,7 @@ export interface Rules {
   seasonCycle: boolean;
   /** How many of the camp's days a season has, or null to follow the calendar. */
   seasonDays: number | null;
+  auroras: Auroras;
 }
 export type RuleName = keyof Rules;
 export type RuleChange = { [Name in RuleName]: { rule: Name; value: Rules[Name] } }[RuleName];
@@ -23,6 +24,8 @@ export const LIMITS = {
   weatherMinutes: [1, 24 * 60],
   seasonDays: [1, 100],
 } as const satisfies Partial<Record<RuleName, readonly [number, number]>>;
+/** The words that can be set for those without a number, other than on and off. */
+export const RULE_OPTIONS = { auroras: AURORAS } as const;
 export const RULE_NAMES: readonly RuleName[] = [
   'timeCycle',
   'dayMinutes',
@@ -30,6 +33,7 @@ export const RULE_NAMES: readonly RuleName[] = [
   'weatherMinutes',
   'seasonCycle',
   'seasonDays',
+  'auroras',
 ];
 
 export const MINUTE = 60_000;
@@ -41,6 +45,8 @@ export function parseRule(rule: unknown, value: unknown): RuleChange | null {
     case 'weatherCycle':
     case 'seasonCycle':
       return typeof value === 'boolean' ? { rule, value } : null;
+    case 'auroras':
+      return isAuroras(value) ? { rule, value } : null;
     case 'seasonDays':
       if (value === null) return { rule, value };
     // falls through
@@ -62,4 +68,5 @@ export const rulesOf = (time: CampTime, weather: CampWeather, season: CampSeason
   weatherMinutes: weather.length / MINUTE,
   seasonCycle: season.moves,
   seasonDays: season.days,
+  auroras: weather.auroras,
 });

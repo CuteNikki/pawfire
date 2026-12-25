@@ -66,6 +66,7 @@ test('refuses anything else', () => {
     { type: 'weather', change: 'fish' },
     { type: 'season', change: 'rain' },
     { type: 'rule', rule: 'gravity', value: 1 },
+    { type: 'rule', rule: 'auroras', value: 'often' },
     { type: 'rule', rule: 'timeCycle', value: 1 },
     { type: 'rule', rule: 'dayMinutes', value: 0 },
     { type: 'rule', rule: 'dayMinutes', value: null },

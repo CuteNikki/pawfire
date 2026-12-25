@@ -259,6 +259,11 @@ test('the weather changes for everyone', () => {
   const event = anna.at(-1);
   expect(event).toMatchObject({ type: 'weather', campWeather: { picked: 'clear' }, change: 'aurora' });
   if (event?.type === 'weather') expect(hasAurora(event.campTime, 0)).toBe(true);
+  // Even at a camp that never has any by itself
+  camp.handle('anna', { type: 'rule', rule: 'auroras', value: 'never' });
+  expect(anna.at(-1)).toMatchObject({ campWeather: { auroras: 'never' } });
+  camp.handle('anna', { type: 'weather', change: 'aurora' });
+  expect(anna.at(-1)).toMatchObject({ campWeather: { auroras: 'rare' } });
   camp.handle('anna', { type: 'weather', change: 'go' });
   // It stays what it is right now, which is clear when a camp opens
   camp.handle('anna', { type: 'weather', change: 'stop' });

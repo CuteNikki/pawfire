@@ -18,7 +18,9 @@ export interface Settings {
   showFps: boolean;
   /** What the sky looks like for this player alone, or as it is at the camp. */
   time: 'camp' | 'sunrise' | 'noon' | 'evening' | 'sunset' | 'night';
-  weather: 'camp' | Weather | 'aurora';
+  weather: 'camp' | Weather;
+  /** In any weather, but only at night. */
+  aurora: 'camp' | 'on' | 'off';
   brightness: 'dim' | 'usual' | 'bright';
   colors: 'soft' | 'usual' | 'vivid';
   /** How much of the world is in the picture from top to bottom, in degrees. */
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: false,
   time: 'camp',
   weather: 'camp',
+  aurora: 'camp',
   brightness: 'usual',
   colors: 'usual',
   fieldOfView: FIELD_OF_VIEW.usual,
@@ -123,7 +126,8 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   frames: ['30', '60', 'all'],
   showFps: [true, false],
   time: ['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night'],
-  weather: ['camp', ...WEATHERS, 'aurora'],
+  weather: ['camp', ...WEATHERS],
+  aurora: ['camp', 'on', 'off'],
   brightness: ['dim', 'usual', 'bright'],
   colors: ['soft', 'usual', 'vivid'],
   fieldOfView: Array.from(

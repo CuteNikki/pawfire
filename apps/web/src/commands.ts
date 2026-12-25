@@ -3,6 +3,7 @@ import {
   parseRule,
   placeOf,
   RULE_NAMES,
+  RULE_OPTIONS,
   type Pace,
   type RuleChange,
   type RuleName,
@@ -120,6 +121,10 @@ export const RULES: Record<RuleName, { about: string; values: Record<string, str
     about: 'How many days a season has',
     values: { calendar: 'The same as outside', 1: 'A new one every day', 3: 'Quick', 7: 'A week at the camp' },
   },
+  auroras: {
+    about: 'How often there are northern lights',
+    values: { rare: 'On some clear nights', always: 'Every night, in any weather', never: 'None at all' },
+  },
 };
 /** A rule's value the way it's typed. */
 export const ruleText = (value: RuleChange['value']) =>
@@ -132,8 +137,12 @@ function readRule(typed: string): Asked {
   const rule = RULE_NAMES.find((one) => one.toLowerCase() === name);
   if (!rule) return { error: `Try /gamerules with one of these: ${RULE_NAMES.join(', ')}` };
   if (!word) return { name: 'rule', rule, change: null };
-  const change = parseRule(rule, Object.hasOwn(RULE_WORDS, word) ? RULE_WORDS[word] : Number(word));
+  const change = parseRule(
+    rule,
+    rule in RULE_OPTIONS ? word : Object.hasOwn(RULE_WORDS, word) ? RULE_WORDS[word] : Number(word),
+  );
   if (change) return { name: 'rule', rule, change };
+  if (rule === 'auroras') return { error: `${rule} can be ${RULE_OPTIONS[rule].join(', ')}` };
   if (!(rule in LIMITS)) return { error: `${rule} can be on or off` };
   const [least, most] = LIMITS[rule as keyof typeof LIMITS];
   return { error: `${rule} can be from ${least} to ${most}${rule === 'seasonDays' ? ', or calendar' : ''}` };

@@ -8,6 +8,11 @@ export const isWeather = (value: unknown): value is Weather => WEATHERS.includes
 /** What can be asked for: weather, letting it change or not, or northern lights, which take a clear night. */
 export type WeatherChange = Weather | Pace | 'aurora';
 
+/** How often there are northern lights: on rare clear nights, every night in any weather, or never. */
+export const AURORAS = ['rare', 'always', 'never'] as const;
+export type Auroras = (typeof AURORAS)[number];
+export const isAuroras = (value: unknown): value is Auroras => AURORAS.includes(value as Auroras);
+
 /** How long it stays the same before it may change in the beginning, in ms. */
 export const SPELL = 5 * 60_000;
 /** How often there's each kind, as shares of 1. */
@@ -32,6 +37,7 @@ export interface CampWeather {
   /** A spell and when it began, on the server's clock in ms, for counting on from there. The first one is 0. */
   spell: number;
   since: number;
+  auroras: Auroras;
 }
 
 const spellAt = ({ length, spell, since }: CampWeather, now: number) => spell + Math.floor((now - since) / length);

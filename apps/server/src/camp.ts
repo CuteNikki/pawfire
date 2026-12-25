@@ -88,7 +88,14 @@ export class Camp {
   ) {
     const seed = () => Math.floor(this.random() * 2 ** 31);
     this.campTime = { hour: MORNING, since: this.time, moves: true, length: DAY_LENGTH, zone: null, seed: seed() };
-    this.campWeather = { picked: null, seed: seed(), length: SPELL, spell: 0, since: this.time };
+    this.campWeather = {
+      picked: null,
+      seed: seed(),
+      length: SPELL,
+      spell: 0,
+      since: this.time,
+      auroras: 'rare',
+    };
     this.campSeason = { season: seasonOn(this.today()), moves: true, days: null };
   }
 
@@ -236,6 +243,7 @@ export class Camp {
     if (change === 'aurora') {
       this.campTime = changeTime(this.campTime, { hour: AURORA_HOUR, aurora: true }, this.time, this.today());
       change = 'clear';
+      if (this.campWeather.auroras === 'never') this.campWeather = { ...this.campWeather, auroras: 'rare' };
     }
     const now = weatherAt(this.campWeather, this.campSeason.season, this.time);
     this.campWeather = { ...this.campWeather, picked: change === 'go' ? null : change === 'stop' ? now : change };
@@ -262,6 +270,9 @@ export class Camp {
         return;
       case 'weatherMinutes':
         this.campWeather = setSpells(this.campWeather, value * MINUTE, this.time);
+        return;
+      case 'auroras':
+        this.campWeather = { ...this.campWeather, auroras: value };
         return;
       case 'seasonDays':
         this.campSeason = { ...this.campSeason, days: value };

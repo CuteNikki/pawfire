@@ -140,7 +140,7 @@ export class Session {
   /** Picks it for everyone, stops it or lets it go on. */
   changeWeather(change: WeatherChange) {
     this.connection?.send({ type: 'weather', change });
-    setSettings({ weather: 'camp', ...(change === 'aurora' && { time: 'camp' }) });
+    setSettings({ weather: 'camp', ...(change === 'aurora' && { time: 'camp', aurora: 'camp' }) });
   }
 
   /** Which season it is at the camp, and whether it changes by itself. */
@@ -160,6 +160,7 @@ export class Session {
 
   changeRule(change: RuleChange) {
     this.connection?.send({ type: 'rule', ...change });
+    if (change.rule === 'auroras') setSettings({ aurora: 'camp' });
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */
