@@ -231,7 +231,7 @@ test('running in any direction never ends in a prop or a place the server refuse
   for (let angle = 0; angle < Math.PI * 2; angle += 0.1) {
     const body = bodyAt(SPAWN.x, SPAWN.z);
     const input = { x: Math.cos(angle), z: Math.sin(angle), run: true, jump: false };
-    for (let time = 0; time < 25 && !land.isDeep(body.x, body.z); time += FRAME) {
+    for (let time = 0; time < 25 && !land.isDeep(body.x, body.z, body.y); time += FRAME) {
       step(land, body, input, FRAME);
       expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
     }
