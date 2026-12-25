@@ -150,7 +150,8 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
       onOpenChange={(open) => !open && onPageChange(null)}
     >
       {page === 'list' && (
-        <DialogContent {...shared} className='sm:max-w-xs' onKeyDown={moveFocus}>
+        // 'Keep playing' closes it
+        <DialogContent {...shared} showCloseButton={false} className='sm:max-w-xs' onKeyDown={moveFocus}>
           <DialogTitle>
             <Logo className='mx-auto h-12' />
           </DialogTitle>

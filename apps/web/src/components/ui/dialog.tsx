@@ -12,7 +12,12 @@ function DialogTrigger(props: React.ComponentProps<typeof DialogPrimitive.Trigge
 }
 
 /** Goes where its classes put it, without anything over the rest of the page. */
-function DialogPanel({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+function DialogPanel({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Content
@@ -26,20 +31,22 @@ function DialogPanel({ className, children, ...props }: React.ComponentProps<typ
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          data-slot='dialog-close'
-          className='absolute top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-3 focus-visible:outline-ring'
-        >
-          <XIcon className='size-4' />
-          <span className='sr-only'>Close</span>
-        </DialogPrimitive.Close>
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot='dialog-close'
+            className='absolute top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-3 focus-visible:outline-ring'
+          >
+            <XIcon className='size-4' />
+            <span className='sr-only'>Close</span>
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
 }
 
 /** In the middle, over a darker page. */
-function DialogContent({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+function DialogContent({ className, ...props }: React.ComponentProps<typeof DialogPanel>) {
   return (
     <>
       <DialogPrimitive.Portal>
