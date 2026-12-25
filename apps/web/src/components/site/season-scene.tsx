@@ -132,19 +132,19 @@ export function SeasonScene({ initial, children }: { initial: Season; children: 
       data-season={season}
       className='relative z-1 h-svh max-h-[62.5vw] min-h-160 bg-[#dcb9a4] text-center text-sky transition-colors duration-900 ease-in-out tall:max-h-[200vw]'
     >
-      <div
-        aria-hidden
-        className='falls-behind absolute inset-x-0 top-[min(0rem,-1*var(--rise))] bottom-(--rise) -z-1 overflow-clip'
-      >
-        {places.map(({ season: one, key }, index) => (
-          <Place
-            key={key}
-            season={one}
-            isFirst={key === 0}
-            isOnTop={index === places.length - 1}
-            onCovered={() => setPlaces((now) => now.filter((place) => place.key >= key))}
-          />
-        ))}
+      {/* The camp falls behind while scrolling, but never out of here */}
+      <div aria-hidden className='absolute inset-0 -z-1 overflow-clip'>
+        <div className='falls-behind absolute inset-x-0 top-[min(0rem,-1*var(--rise))] bottom-(--rise) overflow-clip'>
+          {places.map(({ season: one, key }, index) => (
+            <Place
+              key={key}
+              season={one}
+              isFirst={key === 0}
+              isOnTop={index === places.length - 1}
+              onCovered={() => setPlaces((now) => now.filter((place) => place.key >= key))}
+            />
+          ))}
+        </div>
       </div>
       {children}
       <SeasonPicker season={season} onChange={pick} />
