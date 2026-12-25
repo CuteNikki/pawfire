@@ -108,7 +108,8 @@ party always knows who of it is playing, and whoever leads a party still takes i
 Players hear those who are close to them: from where they are on the screen, quieter the further away they are, and not at all from 20
 meters on. Voices from further away aren't sent to anyone, not even to a changed browser. A microphone beside someone's name shows that
 theirs is on, and fills up with how loud they are. Hold V to talk, or keep the microphone on with Settings > Voice, where voice chat can be
-turned off too. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice.
+turned off too. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice. The microphone beside their name
+stays, struck through, so you still see that they talk to others.
 
 It needs a [LiveKit](https://livekit.io) server, which passes the voices on and doesn't record them. Without one, there's just no voice chat.
 `docker compose -f compose.dev.yaml up -d` starts one for this computer. Add it to `apps/server/.env.local`:

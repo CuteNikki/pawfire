@@ -1,6 +1,7 @@
 import { relationTo } from '../friends';
+import { partyOthers } from '../party';
 import { useStore } from '../store';
-import { Channel, type ChannelKind, type Company, type Pass } from './channel';
+import { Channel, type ChannelKind, type Pass } from './channel';
 import { whoIsNear, type Ears } from './hearing';
 import { Microphone } from './microphone';
 import type { Heard } from './sound';
@@ -81,20 +82,11 @@ export class Voice {
     if (!Object.values(this.channels).some(({ isOpen }) => isOpen)) this.microphone.close();
   }
 
-  private whoIsClose({ ears, others }: Places): Company {
-    const { friends, muted } = useStore.getState();
+  private whoIsClose({ ears, others }: Places) {
+    const { friends } = useStore.getState();
     const present = [...others].filter(([id]) => relationTo(id, friends) !== 'blocked');
     this.near = whoIsNear(ears, present, this.near);
-    return { talksTo: this.near, hears: new Set([...this.near].filter((id) => !muted[id])) };
-  }
-
-  private whoIsInParty(): Company {
-    const { party, muted } = useStore.getState();
-    const others = party?.members.filter(({ id }) => id !== party.you) ?? [];
-    return {
-      talksTo: new Set(others.map(({ id }) => id)),
-      hears: new Set(others.flatMap(({ id }) => (muted[id] ? [] : [id]))),
-    };
+    return this.near;
   }
 
   private step() {
@@ -107,13 +99,14 @@ export class Voice {
       const at = places.others.get(id);
       if (at) sound.move(places.ears, at);
     }
-    this.inParty = party.step(this.whoIsInParty(), now);
+    this.inParty = party.step(new Set(partyOthers().map(({ id }) => id)), now);
     // Those who are here as well
     for (const { id, player } of mine?.members ?? []) {
       const theirs = this.inParty.get(id);
       if (player && theirs && theirs.level >= (heard.get(player)?.level ?? 0)) heard.set(player, theirs);
     }
-    if (you && this.microphone.meter && (near.isOn || party.isOn)) heard.set(you, this.microphone.meter.read(now));
+    if (you && this.microphone.meter && (near.isOn || party.isOn))
+      heard.set(you, { ...this.microphone.meter.read(now), isSilenced: false });
 
     for (const [id, what] of heard) this.show(id, what);
     for (const id of this.shown) if (!heard.has(id)) this.show(id, null);

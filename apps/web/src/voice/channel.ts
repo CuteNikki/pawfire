@@ -13,15 +13,11 @@ export interface Pass {
   token: string;
 }
 
-/** Who gets the player's voice, and whose they want to hear. */
-export interface Company {
-  talksTo: ReadonlySet<string>;
-  hears: ReadonlySet<string>;
-}
-
 /** The settings each of them has for itself. */
 const MODES = { near: 'microphone', party: 'partyMicrophone' } as const;
 const VOLUMES = { near: 'voiceVolume', party: 'partyVolume' } as const;
+
+const isSilenced = (id: string) => id in useStore.getState().muted;
 
 /** How long the microphone stays on after the player lets go of the key, in ms, for the end of the last word. */
 const RELEASE = 200;
@@ -34,7 +30,8 @@ export class Channel {
   private pass: Pass | null = null;
   private room: Room | null = null;
   private isConnected = false;
-  private talksTo: ReadonlySet<string> = new Set();
+  /** Who gets the player's voice, and whose they get. */
+  private others: ReadonlySet<string> = new Set();
   /** What of the microphone goes out here, once the player has talked. */
   private sent: { publication: LocalTrackPublication; track: MediaStreamTrack } | null = null;
   /** Whether the microphone should be on, and whether it is. */
@@ -108,8 +105,12 @@ export class Channel {
       .on(RoomEvent.TrackSubscribed, ({ kind, mediaStreamTrack }, _, { identity }) => {
         if (kind !== Track.Kind.Audio) return;
         this.silence(identity);
-        const sound = new VoiceSound(this.context(), mediaStreamTrack, this.settings.volume, this.kind === 'near');
-        this.sounds.set(identity, sound);
+        const options = {
+          volume: this.settings.volume,
+          isSilenced: isSilenced(identity),
+          isPlaced: this.kind === 'near',
+        };
+        this.sounds.set(identity, new VoiceSound(this.context(), mediaStreamTrack, options));
       })
       .on(RoomEvent.TrackUnsubscribed, (_, __, { identity }) => this.silence(identity))
       .on(RoomEvent.Disconnected, () => room === this.room && tryAgain());
@@ -137,7 +138,7 @@ export class Channel {
     this.room = this.sent = null;
     for (const id of this.sounds.keys()) this.silence(id);
     this.wanted = this.isOn = this.isConnected = false;
-    this.talksTo = new Set();
+    this.others = new Set();
     this.tell();
     sent?.track.stop();
     void room?.disconnect();
@@ -149,23 +150,26 @@ export class Channel {
   }
 
   /** Only these get the player's voice from the server, whatever others' browsers ask for. */
-  private allow(talksTo: ReadonlySet<string>) {
-    this.talksTo = talksTo;
-    const allowed = [...talksTo].map((participantIdentity) => ({ participantIdentity, allowAll: true }));
+  private allow(others: ReadonlySet<string>) {
+    this.others = others;
+    const allowed = [...others].map((participantIdentity) => ({ participantIdentity, allowAll: true }));
     this.room?.localParticipant.setTrackSubscriptionPermissions(false, allowed);
   }
 
-  /** Keeps up with who is there. Returns those whose microphone is on, and what comes out of it. */
-  step({ talksTo, hears }: Company, now: number) {
+  /** Keeps up with who should hear each other. Returns those whose microphone is on, and what comes out of it. */
+  step(others: ReadonlySet<string>, now: number) {
     const heard = new Map<string, Heard>();
     if (!this.room || !this.isConnected) return heard;
-    if (talksTo.size !== this.talksTo.size || [...talksTo].some((id) => !this.talksTo.has(id))) this.allow(talksTo);
+    if (others.size !== this.others.size || [...others].some((id) => !this.others.has(id))) this.allow(others);
     for (const { identity, trackPublications } of this.room.remoteParticipants.values()) {
-      const isHeard = hears.has(identity);
+      const isHeard = others.has(identity);
       for (const publication of trackPublications.values()) {
         if (publication.isDesired !== isHeard) publication.setSubscribed(isHeard);
         const sound = this.sounds.get(identity);
-        if (sound && !publication.isMuted) heard.set(identity, sound.meter.read(now));
+        if (!sound) continue;
+        // Their voice still comes, to show that they talk to others
+        sound.isSilenced = isSilenced(identity);
+        if (!publication.isMuted) heard.set(identity, { ...sound.meter.read(now), isSilenced: sound.isSilenced });
       }
     }
     return heard;

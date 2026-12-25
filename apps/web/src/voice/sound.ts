@@ -7,12 +7,17 @@ const GAP = 250;
 /** How quickly a voice follows whoever it belongs to, in seconds. */
 const FOLLOWS = 0.05;
 
-/** What there is to see of a voice while its microphone is on. */
-export interface Heard {
+interface Loudness {
   /** Whether something is being said. */
   talks: boolean;
   /** How loud it is, from 0 to 1. */
   level: number;
+}
+
+/** What there is to see of a voice while its microphone is on. */
+export interface Heard extends Loudness {
+  /** Whether the player doesn't want to hear it. */
+  isSilenced: boolean;
 }
 
 /** Tells how loud a voice is that comes out of `source`. */
@@ -27,7 +32,7 @@ export class Meter {
     source.connect(this.analyser);
   }
 
-  read(now: number): Heard {
+  read(now: number): Loudness {
     this.analyser.getFloatTimeDomainData(this.samples);
     const loudness = Math.sqrt(this.samples.reduce((sum, sample) => sum + sample ** 2, 0) / this.samples.length);
     if (loudness > TALKING) this.heardAt = now;
@@ -39,22 +44,32 @@ export class Meter {
   }
 }
 
-/** Someone else's voice, which comes from where they are, unless it isn't `placed`. */
+interface Options {
+  volume: number;
+  isSilenced: boolean;
+  /** Whether it comes from where they are. */
+  isPlaced: boolean;
+}
+
+/** Someone else's voice. */
 export class VoiceSound {
   readonly meter: Meter;
   private source: MediaStreamAudioSourceNode;
   private panner: PannerNode | null;
   private gain: GainNode;
   private element = new Audio();
+  private loud: number;
+  private silenced: boolean;
 
-  constructor(context: AudioContext, track: MediaStreamTrack, volume: number, placed: boolean) {
+  constructor(context: AudioContext, track: MediaStreamTrack, options: Options) {
+    ({ volume: this.loud, isSilenced: this.silenced } = options);
     const stream = new MediaStream([track]);
     // Chrome only plays voices from elsewhere that an element plays too
     this.element.muted = true;
     this.element.srcObject = stream;
     void this.element.play().catch(() => {});
     this.source = context.createMediaStreamSource(stream);
-    this.panner = placed
+    this.panner = options.isPlaced
       ? new PannerNode(context, {
           panningModel: 'HRTF',
           distanceModel: 'linear',
@@ -64,7 +79,7 @@ export class VoiceSound {
           positionZ: SILENT_AT,
         })
       : null;
-    this.gain = new GainNode(context, { gain: volume });
+    this.gain = new GainNode(context, { gain: this.silenced ? 0 : this.loud });
     (this.panner ? this.source.connect(this.panner) : this.source).connect(this.gain).connect(context.destination);
     this.meter = new Meter(this.source);
   }
@@ -79,7 +94,21 @@ export class VoiceSound {
   }
 
   set volume(volume: number) {
-    this.gain.gain.setTargetAtTime(volume, this.gain.context.currentTime, FOLLOWS);
+    this.loud = volume;
+    this.applyVolume();
+  }
+
+  get isSilenced() {
+    return this.silenced;
+  }
+  set isSilenced(silenced: boolean) {
+    if (silenced === this.silenced) return;
+    this.silenced = silenced;
+    this.applyVolume();
+  }
+
+  private applyVolume() {
+    this.gain.gain.setTargetAtTime(this.silenced ? 0 : this.loud, this.gain.context.currentTime, FOLLOWS);
   }
 
   dispose() {

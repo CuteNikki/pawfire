@@ -161,6 +161,7 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     @apply relative max-w-full;
   }
   .player-microphone {
+    --back: var(--tag);
     @apply relative flex size-8 items-center justify-center rounded-full bg-tag/75 text-tag-foreground [&_svg]:size-5;
   }
   /* Beside the name, which stays where it is, and as high */
@@ -169,10 +170,18 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   }
   /* The same for the button that can be in its place */
   .player-name[hidden] ~ .player-microphone {
+    --back: var(--card);
     @apply size-9 bg-card text-card-foreground shadow-md [&_svg]:size-5;
   }
   .player-microphone-fill {
     @apply absolute text-ring transition-[clip-path] duration-100 ease-linear;
+  }
+  /* Only for those the player has muted */
+  .player-microphone-slash {
+    @apply absolute;
+  }
+  .player-microphone:not([data-silenced]) .player-microphone-slash {
+    @apply hidden;
   }
   .player-bubble {
     @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
