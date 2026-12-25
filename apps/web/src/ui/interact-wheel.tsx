@@ -1,4 +1,4 @@
-import { Ban, Hand, Heart, MessageCircle, Music, Undo2, UserCheck, UserPlus } from 'lucide-react';
+import { Ban, Hand, Heart, MessageCircle, Music, Undo2, UserCheck, UserPlus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -8,13 +8,13 @@ import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/frien
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
-import { useStore } from '@/store';
+import { setMuted, useStore } from '@/store';
 
 import { ActionKey } from './key';
 import { blockQuestion, Sure } from './sure';
 import { Wheel, type Slice } from './wheel';
 
-type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'block' | 'unblock';
+type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'mute' | 'block' | 'unblock';
 
 interface Props {
   session: Session;
@@ -32,6 +32,8 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
   useCursor(blocking !== null);
   const there = neighbor !== null && name !== undefined;
+  const hasVoice = useStore((state) => state.hasVoice);
+  const isMuted = useStore(({ muted }) => neighbor !== null && neighbor.id in muted);
   const isBlocked = relation === 'blocked';
   /** Whether they are waiting for a hug. */
   const waits = neighbor?.open === true && !isBlocked;
@@ -60,6 +62,20 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             icon: relation === 'friend' ? UserCheck : UserPlus,
             ...(relation ? ASKS[relation] : { label: 'Add friend' }),
           },
+        ]
+      : []),
+    ...(hasVoice
+      ? [
+          {
+            id: 'mute' as const,
+            label: isMuted ? 'Unmute' : 'Mute',
+            icon: isMuted ? Volume2 : VolumeX,
+            disabled: isBlocked,
+          },
+        ]
+      : []),
+    ...(hasAccounts
+      ? [
           isBlocked
             ? { id: 'unblock' as const, label: 'Unblock', icon: Undo2 }
             : { id: 'block' as const, label: 'Block', icon: Ban },
@@ -71,6 +87,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
+    else if (interaction === 'mute') setMuted(neighbor.id, name, !isMuted);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
     else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
