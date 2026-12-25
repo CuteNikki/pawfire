@@ -116,6 +116,9 @@ export async function blockPlayer(player: string, name: string) {
   const answer = await send('POST', '/api/blocks', { player });
   void readFriends();
   const result = answer?.['result'] as BlockResult | undefined;
+  // Whatever they were writing to them
+  if ((result === 'blocked' || result === 'guest') && useStore.getState().whisperTo?.id === player)
+    useStore.setState({ whisperTo: null });
   if (result === 'blocked') addLine(null, `You blocked ${name}`);
   else if (result === 'guest') addLine(null, `You blocked ${name} for a day, as they play without an account`);
   else addLine(null, result ? `${name} isn't here anymore` : FAILED, 'error');

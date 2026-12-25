@@ -95,6 +95,7 @@ interface RowProps {
 
 function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper }: RowProps) {
   const hasAccounts = useStore((state) => state.account !== null);
+  const isBlocked = useStore(({ friends }) => relationTo(id, friends) === 'blocked');
   const [open, setOpen] = useState(false);
   return (
     <li className='grid grid-cols-1 gap-2 px-1.5 py-1'>
@@ -121,6 +122,7 @@ function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper 
               className='rounded-full'
               aria-label={`Whisper to ${name}`}
               title='Whisper'
+              disabled={isBlocked}
               onClick={onWhisper}
             >
               <MessageCircle />

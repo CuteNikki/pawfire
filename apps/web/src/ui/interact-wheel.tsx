@@ -49,7 +49,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     { id: 'pat', label: 'Pat', icon: Hand },
     { id: 'hug', label: 'Hug', icon: Heart },
     { id: 'dance', label: 'Dance along', icon: Music, disabled: !neighbor?.dances },
-    { id: 'whisper', label: 'Whisper', icon: MessageCircle },
+    { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: relation === 'blocked' },
     ...(hasAccounts
       ? [
           {

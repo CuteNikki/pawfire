@@ -30,7 +30,7 @@ import {
 } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, unblock } from '@/friends';
+import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationTo, unblock } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { addLine, useStore } from '@/store';
@@ -251,6 +251,10 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     const to = asked?.to ?? whisperTo;
+    if (to && relationTo(to.id) === 'blocked') {
+      addLine(null, `You blocked ${to.name}. Unblock them first`, 'error');
+      return;
+    }
     if (asked) useStore.setState({ whisperTo: to });
     if (to && !players[to.id]) {
       addLine(null, `${to.name} isn't here anymore`, 'error');
