@@ -18,6 +18,7 @@ These don't have to be, as they're in the public domain. Thank you anyway:
 - **Gulls:** avphillips
 - **Waves and rustling leaves:** Dsw4
 - **Breaking waves:** earthcalling
+- **Rain in the fire:** natalie
 - **Bees:** soerena
 
 ## Fonts and icons

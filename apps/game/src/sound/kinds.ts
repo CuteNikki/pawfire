@@ -14,7 +14,7 @@ export const SOUND_KINDS = {
   plants: ['rustle'],
   water: ['wade', 'swim', 'splash', 'plop', 'struggle', 'gurgle', 'shake', 'floatie'],
   fishing: ['whip', 'bobber', 'nibble', 'bite', 'reel', 'caught', 'special', 'missed'],
-  fire: ['fire', 'flare', 'torch', 'lantern', 'out'],
+  fire: ['fire', 'flare', 'torch', 'lantern', 'out', 'sizzle'],
   hugs: ['clothes', 'pat'],
   eating: ['munch'],
 } as const satisfies Record<string, readonly SoundName[]>;

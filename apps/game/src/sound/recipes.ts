@@ -555,6 +555,8 @@ const RECIPES = {
   },
   flare: { group: 'world', level: 0.36, varies: 0.08, files: recordings('flare', 3) },
   fire: { group: 'world', level: 0.38, loops: true, files: recordings('fire') },
+  /** A drop of rain that lands in the fire. */
+  sizzle: { group: 'world', level: 0.42, varies: 0.14, files: recordings('sizzle', 12) },
 
   // Nature
   wind: {

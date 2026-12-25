@@ -8,7 +8,7 @@ import { burningNear, land } from './here';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
-const REACH = { fire: 17, sea: 34, river: 17, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
+const REACH = { fire: 17, sizzle: 11, sea: 34, river: 17, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
 /** On calm days the wind is only just there, and it gets louder quicker than it gets stronger. */
 const BREEZE = { least: 0.04, power: 2.5 };
 /** How many of them there are in each season, from 0 to 1. */
@@ -17,7 +17,7 @@ const BIRDS: Record<Nature, number> = { spring: 1, summer: 0.8, fall: 0.5, winte
 const GRASSHOPPERS: Record<Nature, number> = { spring: 0.3, summer: 1, fall: 0.4, winter: 0 };
 const LEAVES: Record<Nature, number> = { spring: 0.8, summer: 1, fall: 1, winter: 0.25 };
 /** Seconds between two of a kind, when there are as many as there can be. */
-const EVERY = { bird: [2.5, 8], gull: [14, 34], owl: [30, 75], grasshopper: [4, 11] } as const;
+const EVERY = { bird: [2.5, 8], gull: [14, 34], owl: [30, 75], grasshopper: [4, 11], sizzle: [0.05, 0.5] } as const;
 type Kind = keyof typeof EVERY;
 /** How likely another bird answers, and after how long, in seconds. */
 const ANSWER = { chance: 0.4, after: 1.6 };
@@ -67,7 +67,7 @@ export class Ambience {
     bee: sounds.loop('bee'),
     fire: sounds.loop('fire'),
   };
-  private left: Record<Kind, number> = { bird: 2, gull: 9, owl: 14, grasshopper: 4 };
+  private left: Record<Kind, number> = { bird: 2, gull: 9, owl: 14, grasshopper: 4, sizzle: 0 };
   private sea = { volume: 0, side: 0 };
   private shore = { volume: 0, side: 0 };
   private river = { volume: 0, side: 0 };
@@ -107,8 +107,14 @@ export class Ambience {
     loops.bee.set(buzz.volume, buzz.side);
 
     const { x, z } = burningNear(ears.x, ears.z);
-    const fire = heardFrom(ears, { x, y: land.terrainHeight(x, z), z }, REACH.fire);
+    const flames = { x, y: land.terrainHeight(x, z), z };
+    const fire = heardFrom(ears, flames, REACH.fire);
     loops.fire.set(fire.volume, fire.side);
+    // Most drops are small
+    this.now('sizzle', seconds, rain, () => {
+      const { volume, side } = heardFrom(ears, flames, REACH.sizzle);
+      sounds.play('sizzle', { volume: volume * (0.2 + 0.8 * Math.random() ** 2), side });
+    });
 
     this.nextLook -= seconds;
     if (this.nextLook <= 0) {
