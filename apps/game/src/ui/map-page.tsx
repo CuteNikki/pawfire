@@ -1,6 +1,6 @@
 import { cn } from 'cn';
 import { Navigation } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { beside, CAMPFIRE, GOAL_NAMES, type Point } from '@campfire/shared';
 import { relationTo } from '@/friends';
@@ -12,6 +12,10 @@ import { IslandMap } from './island-map';
 
 /** How far from the fire its name stands, in metres: behind it, as players start in front. */
 const BEHIND = 9;
+/** How far names move out of each other's way, in lines to the side and up or down, the closest first. */
+const NUDGES = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
+  .flatMap((aside) => [-3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3].map((up) => ({ aside, up })))
+  .toSorted((a, b) => Math.hypot(a.aside, a.up) - Math.hypot(b.aside, b.up));
 
 /** Where something is on the map, in percent of its width. The middle is the fire, and north is up. */
 const placeOf = ({ x, z }: Point) => {
@@ -19,14 +23,61 @@ const placeOf = ({ x, z }: Point) => {
   return { left: onMap(x), top: onMap(z) };
 };
 
-function PlaceName({ at, children }: { at: Point; children: string }) {
+/** Moves names until none covers another and all are whole on the map, as far as there's room. The first ones stay put. */
+function spreadOut(names: HTMLElement) {
+  const { offsetWidth: width, offsetHeight: height } = names;
+  const taken: { x: number; y: number; wide: number }[] = [];
+  for (const name of names.children) {
+    if (!(name instanceof HTMLElement)) continue;
+    const { offsetWidth: wide, offsetHeight: high, offsetLeft: left, offsetTop: top } = name;
+    const spots = NUDGES.map(({ aside, up }) => ({
+      x: Math.min(width - wide, Math.max(0, left - wide / 2 + aside * high)),
+      y: Math.min(height - high, Math.max(0, top - high / 2 + up * high)),
+      wide,
+    }));
+    const isFree = ({ x, y }: { x: number; y: number }) =>
+      taken.every((one) => x >= one.x + one.wide || x + wide <= one.x || Math.abs(y - one.y) >= high);
+    const spot = spots.find(isFree) ?? spots[0];
+    if (!spot) continue;
+    taken.push(spot);
+    name.style.translate = `${spot.x - left}px ${spot.y - top}px`;
+  }
+}
+
+/** What there is on the island, by name. */
+function PlaceNames() {
+  const names = useRef<HTMLDivElement>(null);
+  const places = [
+    { name: 'Camp', at: beside(CAMPFIRE, land.heading, -BEHIND) },
+    ...land.ways.flatMap(({ to, spots }) => {
+      const at = spots.at(-1);
+      return at ? [{ name: GOAL_NAMES[to], at }] : [];
+    }),
+    // No way leads there
+    ...land.spots.filter(({ isApart }) => isApart).map((spot) => ({ name: GOAL_NAMES[spot.kind], at: spot })),
+  ];
+
+  useLayoutEffect(() => {
+    const { current } = names;
+    if (!current) return;
+    const watcher = new ResizeObserver(() => spreadOut(current));
+    watcher.observe(current);
+    spreadOut(current);
+    return () => watcher.disconnect();
+  });
+
   return (
-    <span
-      className='absolute -translate-1/2 rounded-full bg-tag/70 px-2 py-px text-xs font-bold whitespace-nowrap text-tag-foreground'
-      style={placeOf(at)}
-    >
-      {children}
-    </span>
+    <div ref={names} className='@container absolute inset-0'>
+      {places.map(({ name, at }, i) => (
+        <span
+          key={i}
+          className='absolute rounded-full bg-tag/70 px-[0.5em] text-[clamp(0.5rem,1.9cqw,0.75rem)] leading-normal font-bold whitespace-nowrap text-tag-foreground'
+          style={placeOf(at)}
+        >
+          {name}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -86,17 +137,7 @@ export function MapPage({ session }: { session: Session }) {
 
   return (
     <IslandMap island={land} className='mx-auto w-full max-w-[calc(100dvh-9rem)] shrink-0'>
-      <PlaceName at={beside(CAMPFIRE, land.heading, -BEHIND)}>Camp</PlaceName>
-      {land.ways.map(({ to, spots }, i) => {
-        const end = spots.at(-1);
-        return (
-          end && (
-            <PlaceName key={i} at={end}>
-              {GOAL_NAMES[to]}
-            </PlaceName>
-          )
-        );
-      })}
+      <PlaceNames />
       {others.map((id) => (
         <Other
           key={id}
