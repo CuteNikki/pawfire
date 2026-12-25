@@ -1,9 +1,9 @@
 import { between } from '@campfire/shared';
 
+import { bee } from './animals';
 import {
   add,
   crackle,
-  fill,
   filter,
   finish,
   goAround,
@@ -719,21 +719,7 @@ const RECIPES = {
     loops: true,
     make: (random) => both(() => crickets(random, 11)),
   },
-  bee: {
-    group: 'nature',
-    level: 0.12,
-    loops: true,
-    make: (random) => {
-      const seconds = 3;
-      let turn = 0;
-      const samples = fill(seconds, (time) => {
-        const pitch = 205 + 22 * sin(2 * PI * (time / seconds) * 2) + 9 * sin(2 * PI * (time / seconds) * 7);
-        turn += pitch / 32_000;
-        return 2 * (turn % 1) - 1 + (random() - 0.5) * 0.15;
-      });
-      return goAround(filter(filter(samples, 'low', 1300), 'high', 180), 0.15);
-    },
-  },
+  bee: { group: 'nature', level: 0.1, loops: true, make: (random) => goAround(bee(random, 5), 0.2) },
   grasshopper: {
     group: 'nature',
     level: 0.06,
