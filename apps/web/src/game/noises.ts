@@ -22,6 +22,8 @@ const STROKE = 0.85;
 const EVERY = { pat: 0.42, struggle: 0.24, gurgle: 0.55 };
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
 const CAST = { whip: 0.3, lands: 0.95 };
+/** Things smaller than this just make a plunk, and those larger than the other one a real splash. */
+const SIZES = { plop: 0.4, splash: 0.75 };
 const SHAKES = { feet: 0.3, belly: 0.65, all: 1 };
 
 type Place = Pick<Pose, 'x' | 'y' | 'z'>;
@@ -80,8 +82,8 @@ export class Noises {
 
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
   plop(x: number, z: number, size: number) {
-    if (size > 0.7) this.at({ x, y: 0, z }, 'splash', REACH.splash, { volume: size });
-    else this.at({ x, y: 0, z }, 'plop', REACH.usual, { volume: 0.5 + size, pitch: 1.25 - size * 0.5 });
+    const name = size > SIZES.splash ? 'splash' : size > SIZES.plop ? 'plop' : 'plunk';
+    this.at({ x, y: 0, z }, name, REACH.splash, { volume: 0.4 + 0.6 * size });
   }
 
   /** A bird flies off. */
@@ -154,7 +156,7 @@ export class Noises {
   private fish({ pose, angler, news }: Avatar, last: Before, now: Before, isMe: boolean) {
     const passes = (moment: number) => now.phase === 'cast' && last.time < moment && now.time >= moment;
     if (passes(CAST.whip)) this.at(pose, 'whip');
-    if (passes(CAST.lands)) this.at(angler.spot, 'plop', REACH.usual, { volume: 0.4, pitch: 1.4 });
+    if (passes(CAST.lands)) this.at(angler.spot, 'plunk', REACH.usual, { volume: 0.6, pitch: 1.15 });
     if (now.phase === last.phase) return;
     if (now.phase === 'reel') this.at(pose, 'reel');
     if (now.phase === 'toss') this.at(pose, 'whip', REACH.usual, { volume: 0.6 });

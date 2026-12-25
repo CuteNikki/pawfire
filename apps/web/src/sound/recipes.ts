@@ -17,6 +17,7 @@ import {
   type Curve,
   type Samples,
 } from './dsp';
+import { drops, plunk, splash } from './water';
 
 export type Random = () => number;
 
@@ -111,14 +112,6 @@ function knock(random: Random, rings: readonly (readonly [pitch: number, seconds
   for (const [pitch, seconds, volume] of rings)
     add(samples, tone(seconds * 6, pitch * higher, hit(0.0015, seconds)), 0, volume * between(random, 0.75, 1.2));
   return add(samples, shape(filter(noise(0.03, random), 'low', 2600), hit(0.001, 0.004)), 0, 0.5);
-}
-
-function splash(random: Random, seconds: number, size: number) {
-  const samples = filter(noise(seconds, random), 'band', slide(2800, 800, seconds * 0.7), 0.55);
-  shape(samples, hit(0.012, seconds * 0.17));
-  for (let i = 0; i < samples.length; i++) samples[i]! *= 2.2;
-  add(samples, bubble(190 / size, 420 / size, 0.12), 0.02, 0.5);
-  return add(samples, bubbles(seconds * 0.75, random, Math.round(20 * size), 650, 1900), 0.05, 0.22);
 }
 
 /** Something that swings through the air. */
@@ -367,21 +360,30 @@ const RECIPES = {
   },
 
   // Water
-  splash: { group: 'world', level: 0.5, variants: 3, varies: 0.12, make: (random) => splash(random, 1.1, 1) },
+  splash: { group: 'world', level: 0.5, variants: 4, varies: 0.12, make: (random) => splash(random, 1.3, 1) },
+  /** As of a fish. */
   plop: {
     group: 'world',
-    level: 0.34,
+    level: 0.36,
     variants: 4,
-    varies: 0.2,
-    make: (random) => add(splash(random, 0.35, 0.6), bubble(260, 680, 0.09), 0, 1.4),
+    varies: 0.15,
+    make: (random) => add(splash(random, 0.6, 0.6), plunk(random, between(random, 300, 380)), 0.02, 0.9),
   },
-  struggle: { group: 'world', level: 0.3, variants: 4, varies: 0.2, make: (random) => splash(random, 0.45, 0.8) },
+  /** As of a bobber. */
+  plunk: {
+    group: 'world',
+    level: 0.32,
+    variants: 5,
+    varies: 0.15,
+    make: (random) => plunk(random, between(random, 400, 560)),
+  },
+  struggle: { group: 'world', level: 0.3, variants: 4, varies: 0.2, make: (random) => splash(random, 0.5, 0.7) },
   gurgle: {
     group: 'world',
     level: 0.4,
     variants: 3,
     varies: 0.1,
-    make: (random) => bubbles(0.9, random, 11, 220, 560),
+    make: (random) => add(drops(0.9, random, 13, [170, 460]), drops(0.9, random, 14, [600, 1400]), 0, 0.3),
   },
   shake: {
     group: 'world',
