@@ -482,6 +482,8 @@ describe('cooking', () => {
     camp.handle('anna', { type: 'accept', from: 'ben' });
     expect(snacks(ben).map(({ id, how }) => `${id} ${how}`)).toEqual(['ben cook', 'ben take', 'ben give', 'anna get']);
     expect(snacks(ben).at(-1)?.snack?.food).toBe('marshmallow');
+    // Everyone knows who to turn to
+    expect(snacks(ben).map(({ other }) => other)).toEqual([undefined, undefined, 'anna', 'ben']);
     // Now hers are full
     camp.handle('ben', { type: 'cook', food: 'corn' });
     clock.now += 8000;

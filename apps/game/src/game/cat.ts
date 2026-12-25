@@ -782,7 +782,7 @@ export class Cat {
     const { holding, pawSpots, bones } = this;
     for (const side of ['left', 'right'] as const) {
       const lamp = side === 'left' && !FREE_ARMS.has(this.emote) ? this.lamp : null;
-      const snackPaw = side === 'right' && this.snacking?.phase !== undefined ? this.snacking.paw : null;
+      const snackPaw = side === 'right' ? (this.snacking?.paw ?? null) : null;
       const spot = this.fishing?.paws[side] ?? snackPaw ?? lamp ?? undefined;
       holding[side] += (Number(spot !== undefined) - holding[side]) * (1 - Math.exp(-14 * seconds));
       if (spot) pawSpots[side].lerp(spot, holding[side] < 0.05 ? 1 : 1 - Math.exp(-24 * seconds));

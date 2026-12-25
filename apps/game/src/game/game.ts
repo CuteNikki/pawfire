@@ -118,17 +118,20 @@ const LEAP = 5;
 const FLIGHT_EASE = 7;
 /** What whoever opens their arms whispers. */
 const OFFERS = ['Hug?', 'Hug? :3', 'Wanna hug?'] as const;
-/** How far those who hug are apart, in metres. */
-const HUG_DISTANCE = 0.37;
+/** How far apart those who hug or hand over food are, and those who pat from the middle of the other's head, in metres. */
+const APART: Record<Touch | 'food', number> = { hug: 0.37, pat: 0.85, food: 0.95 };
 /**
- * How far from the middle of a head it is patted from, and how far to turn past it, as an arm only gets past its own
- * head to the side. `bow` is how long the other one bows down for it, in seconds.
+ * How far to turn past a head to pat it, as an arm only gets past its own head to the side. `bow` is how long the other
+ * one bows down for it, in seconds.
  */
-const PAT = { distance: 0.85, turn: 1.35, bow: 2.6 };
+const PAT = { turn: 1.35, bow: 2.6 };
 /** How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds. */
 const ARRIVED = 0.04;
 const SLOW_DOWN = 0.4;
 const ERRAND_SECONDS = 1.8;
+/** How far away someone can be to get food out of their paw, in metres, and how long both face each other then. */
+const ARMS_LENGTH = 1.25;
+const HANDING = 1.1;
 /** Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way
  * between them, from 0 to 1, goes towards the camera or away from it. */
 const IN_LINE = 0.05;
@@ -364,7 +367,9 @@ export class Game {
   /** While this is on, the neighbor stays the same for as long as they're close. */
   keepNeighbor = false;
   /** On the way to someone, to touch them. `left` is how much longer it tries, in seconds. */
-  private errand: { touch: Touch; to: string; left: number } | null = null;
+  private errand: { touch: Touch | 'food'; to: string; left: number } | null = null;
+  /** Who the player hands food to or gets it from, and for how long they face each other, in seconds. */
+  private hands: { other: string; left: number } | null = null;
   private before: Before | null = null;
   /** How long it has been in deep water, in seconds. */
   private sinking: number | null = null;
@@ -674,9 +679,14 @@ export class Game {
     this.send({ type: 'offer', to: this.neighbor.id });
   }
 
-  /** Takes what the neighbor offers. */
+  /** Takes what the neighbor offers, and walks up to them for that if they aren't close enough yet. */
   acceptFood() {
-    if (this.neighbor?.treat) this.send({ type: 'accept', from: this.neighbor.id });
+    const { neighbor } = this;
+    const other = neighbor?.treat && !this.errand ? this.others.get(neighbor.id) : null;
+    if (!neighbor || !other) return;
+    this.errand = { touch: 'food', to: neighbor.id, left: ERRAND_SECONDS };
+    if (Math.hypot(other.pose.x - this.body.x, other.pose.z - this.body.z) < ARMS_LENGTH) this.finishErrand();
+    else if (isLasting(this.currentEmote)) this.stopEmote();
   }
 
   private danceNow(seed: number): Dance {
@@ -757,12 +767,16 @@ export class Game {
     if (!errand) return;
     this.speed = this.body.vx = this.body.vz = 0;
     this.sendPose(performance.now());
+    if (errand.touch === 'food') {
+      this.send({ type: 'accept', from: errand.to });
+      return;
+    }
     if (errand.touch === 'pat') this.me.cat.play('pat', null, errand.to);
     this.send({ type: 'touch', touch: errand.touch, to: errand.to });
   }
 
   /** Where to stand to touch someone, coming from where the player is. */
-  private placeBeside({ cat }: RemoteAvatar, touch: Touch) {
+  private placeBeside({ cat }: RemoteAvatar, touch: Touch | 'food') {
     const root = new THREE.Vector2(cat.root.position.x, cat.root.position.z);
     const top = cat.headTop();
     const head = touch === 'pat' ? new THREE.Vector2(top.x, top.z) : root;
@@ -786,7 +800,7 @@ export class Game {
       const behind = way.dot(body);
       if (behind < 0) way.addScaledVector(body, -behind).normalize();
     }
-    return way.multiplyScalar(touch === 'pat' ? PAT.distance : HUG_DISTANCE).add(head);
+    return way.multiplyScalar(APART[touch]).add(head);
   }
 
   private act(emote: Exclude<Emote, Touch>, dance: Dance | null, other: string | null = null) {
@@ -936,7 +950,11 @@ export class Game {
         this.forOther(event.id, now, ({ angler }) => angler.release(event.at));
         break;
       case 'snack':
-        this.forOther(event.id, now, (avatar) => avatar.serve(event, this.clock.time(now)));
+        if (event.id === this.myId && event.other) this.hands = { other: event.other, left: HANDING };
+        this.forOther(event.id, now, (avatar) => {
+          const other = event.other === this.myId ? this.me : (this.others.get(event.other ?? '') ?? null);
+          avatar.serve(event, other, this.clock.time(now));
+        });
         break;
       case 'fire': {
         setLit(event.fire, event.lit);
@@ -1503,7 +1521,9 @@ export class Game {
       return Math.atan2(x - this.body.x, z - this.body.z);
     }
     const id =
-      this.errand?.to ?? (isTouch(this.currentEmote) || this.currentEmote === 'openArms' ? this.me.cat.other : null);
+      this.errand?.to ??
+      this.hands?.other ??
+      (isTouch(this.currentEmote) || this.currentEmote === 'openArms' ? this.me.cat.other : null);
     const other = id === null ? undefined : this.others.get(id)?.cat;
     if (!other) return null;
     const pat = (this.errand?.touch ?? this.currentEmote) === 'pat';
@@ -1658,7 +1678,8 @@ export class Game {
     if (steering || jump) this.errand = this.before = this.seat = null;
     if (this.patting) this.before = this.remember();
     const back = this.goBack(seconds);
-    const { errand } = this;
+    const { errand, hands } = this;
+    if (hands && ((hands.left -= seconds) <= 0 || steering || jump)) this.hands = null;
     let wayBack: number | null = null;
     if (errand) {
       const other = this.others.get(errand.to);

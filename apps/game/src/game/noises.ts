@@ -21,6 +21,8 @@ const IN_WATER = 0.05;
 const AFLOAT = 0.06;
 /** Someone slower than this in the water isn't getting anywhere, in m/s. */
 const DRIFTING = 0.4;
+/** A little stick falls to the ground. */
+const STICK = { volume: 0.4, pitch: 1.9 };
 /** How often bubbles come up from those who go under, in seconds. */
 const GURGLES = 0.55;
 /** What's crisp still crunches between the teeth, but less and less. */
@@ -52,10 +54,11 @@ interface Before {
   nibbles: number;
   shaking: boolean;
   burning: boolean;
-  /** What they do with food on a stick, how many bites they took, and whether it's on fire. */
+  /** What they do with food on a stick, how many bites they took, how many sticks they dropped, and whether it burns. */
   meal: Avatar['skewer']['phase'];
   bites: number;
   chews: number;
+  sticks: number;
   charred: boolean;
   floatie: boolean;
   afloat: boolean;
@@ -164,6 +167,7 @@ export class Noises {
         meal: skewer.phase,
         bites: skewer.bites,
         chews: skewer.chews,
+        sticks: skewer.landed,
         charred: skewer.isBurning,
         floatie: cat.hasFloatie,
         afloat: isAfloat(avatar),
@@ -248,9 +252,10 @@ export class Noises {
       this.at(pose, 'chew', REACH.steps);
       if (skewer.isCrisp) this.at(pose, 'crunch', REACH.steps, { volume: CRUMBS[last.chews % CRUMBS.length] ?? 0 });
     }
+    if (now.sticks > last.sticks) this.at(pose, 'wood', REACH.steps, STICK);
     if (now.charred && !last.charred) this.at(pose, 'flare', REACH.usual, { volume: 0.45, pitch: 1.3 });
     if (now.meal === last.meal) return;
-    if (now.meal === 'roast') this.at(pose, 'clothes', REACH.steps, { volume: 0.7 });
+    if (now.meal === 'roast' || last.meal === 'get') this.at(pose, 'clothes', REACH.steps, { volume: 0.7 });
     if (last.meal !== 'roast' || now.meal !== 'hold') return;
     if (skewer.stage === 'burning') this.at(pose, 'out');
     else this.at(pose, 'whip', REACH.usual, { volume: 0.4 });

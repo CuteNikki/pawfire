@@ -188,10 +188,12 @@ export class Avatar {
     this.bubbleTime = 0;
   }
 
-  /** What is on their stick now, and how that came about. `now` is the server's clock. */
-  serve({ snack, how }: Extract<ServerEvent, { type: 'snack' }>, now: number) {
+  /** What is on their stick now, how that came about, and with whom. `now` is the server's clock. */
+  serve({ snack, how }: Extract<ServerEvent, { type: 'snack' }>, other: Avatar | null, now: number) {
     if (how === 'cook') this.angler.stop();
-    if (snack) this.skewer.take(snack);
+    if (snack && how === 'get' && other) this.skewer.get(snack, other.skewer);
+    else if (snack) this.skewer.take(snack);
+    else if (how === 'give' && other) this.skewer.give(other.skewer);
     else if (how === 'eat') this.skewer.eat();
     else this.skewer.stop();
     // Nobody has to be asked anymore

@@ -593,8 +593,8 @@ export class Camp {
     if (giver?.offer?.to !== player.id || this.now() > giver.offer.until + SLACK) return;
     const { snack } = giver.player;
     if (!snack || !this.canHand(giver.player, player)) return;
-    this.serve(giver.player, null, 'give');
-    this.serve(player, snack, 'get');
+    this.serve(giver.player, null, 'give', player.id);
+    this.serve(player, snack, 'get', from);
   }
 
   /** Whether one has something ready on a stick, and the other is close and has their paws free. */
@@ -605,12 +605,17 @@ export class Camp {
     return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= GIVE_REACH;
   }
 
-  private serve(player: Player, snack: Snack | null, how: Extract<ServerEvent, { type: 'snack' }>['how']) {
+  private serve(
+    player: Player,
+    snack: Snack | null,
+    how: Extract<ServerEvent, { type: 'snack' }>['how'],
+    other?: string,
+  ) {
     player.snack = snack;
     // What they offered isn't there anymore
     const member = this.members.get(player.id);
     if (member) member.offer = null;
-    this.broadcast({ type: 'snack', id: player.id, snack, how });
+    this.broadcast({ type: 'snack', id: player.id, snack, how, ...(other && { other }) });
   }
 
   private dropLine(member: Member) {

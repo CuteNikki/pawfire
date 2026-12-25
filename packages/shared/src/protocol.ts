@@ -216,7 +216,14 @@ export type ServerEvent =
   /** Someone throws back what hung on their rod. */
   | { type: 'release'; id: string; at: Point }
   /** What someone has on a stick now, or null once it's gone, and how that came about. Everyone hears about their own. */
-  | { type: 'snack'; id: string; snack: Snack | null; how: 'cook' | 'take' | 'eat' | 'give' | 'get' }
+  /** `other` is who gets it from them, or who they get it from. */
+  | {
+      type: 'snack';
+      id: string;
+      snack: Snack | null;
+      how: 'cook' | 'take' | 'eat' | 'give' | 'get';
+      other?: string;
+    }
   /** Someone lit one of the smaller fires, or it went out as nobody was there anymore. */
   | { type: 'fire'; fire: number; lit: boolean }
   /** Someone offers what's on their stick, which only the two of them hear about. */
