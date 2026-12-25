@@ -820,7 +820,10 @@ export class Game {
     this.errand = this.seat = null;
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
-    if (this.controls.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
+    if (this.controls.direction().lengthSq() === 0) {
+      this.speed = this.body.vx = this.body.vz = 0;
+      this.drift.set(0, 0, 0);
+    }
     this.sendPose(performance.now());
     if (emote !== 'sit' && this.me.angler.isFishing) this.me.angler.stop();
     const seed = dance?.seed ?? this.countOf(emote);

@@ -99,6 +99,12 @@ function slopeAt({ x, y, z, yaw }: Pose) {
   return new THREE.Vector3(-climb(side), 1, -climb(ahead)).normalize();
 }
 
+/** Slower than this is standing, or staying where one is in the air, in metres a second. */
+const STILL = 0.1;
+/** Whether someone moves, which ends whatever they do that goes on until then. `rise` is how fast they go up. */
+export const movesOn = ({ speed, grounded }: Pick<Pose, 'speed' | 'grounded'>, rise: number) =>
+  speed > STILL || (!grounded && Math.abs(rise) > STILL);
+
 /** A cat with what floats above it: a name and what it just said. */
 export class Avatar {
   readonly cat: Cat;
@@ -363,7 +369,7 @@ export class RemoteAvatar extends Avatar {
     root.rests = false;
     const passed = this.owed;
     this.owed = 0;
-    if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
+    if (movesOn(pose, passed ? (pose.y - this.pose.y) / passed : 0)) this.cat.stopLooping();
     if (this.pending && now >= this.pending.at) {
       const { emote, dance, to, seed } = this.pending;
       if (emote) this.cat.play(emote, dance, to, seed);

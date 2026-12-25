@@ -113,6 +113,11 @@ const BLINKS = { every: [1.5, 5.5], times: 8 } as const;
 const MOMENT = 2;
 /** Not all of them breathe at the same time: some are up to this far ahead, in seconds. */
 const AHEAD = 600;
+/**
+ * Whoever is in the air for longer than any jump, in seconds, flies. Then it hovers if it's slower than this, in metres a
+ * second.
+ */
+const FLIES = { after: 1.3, still: 0.3 };
 const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 /** How long a landing presses the cat down, and how long it has to fall for that, in seconds. */
 const LANDING = 0.22;
@@ -327,6 +332,8 @@ export class Cat {
   private change: Change | null = null;
   /** Seconds it has been in the air, and since it landed from a real jump. */
   private airborne = 0;
+  /** How fast it goes up, in metres a second. */
+  private rising = 0;
   /** When it jumped, as a number for that jump. */
   private jumped = 0;
   /** Its speed of a moment ago, in m/s. */
@@ -579,6 +586,16 @@ export class Cat {
     this.mood = { name, time: 0, seed };
   }
 
+  /** Whether it's in the air for longer than any jump. */
+  private get flies() {
+    return this.airborne > FLIES.after;
+  }
+
+  /** Whether it stays where it is up there. */
+  private hovers(speed: number) {
+    return this.flies && Math.hypot(speed, this.rising) < FLIES.still;
+  }
+
   /** The way to a spot in the world, in radians to its left. */
   wayTo({ x, z }: THREE.Vector3) {
     const { position, rotation } = this.root;
@@ -665,7 +682,7 @@ export class Cat {
     if (state.grounded) this.airborne = 0;
     else {
       // One jump looks the same until the landing
-      if (!this.airborne) this.jumped = this.now;
+      if (!this.airborne || this.flies) this.jumped = this.now;
       this.airborne += seconds;
     }
     const length = this.emote && EMOTE_SECONDS[this.emote];
@@ -731,7 +748,8 @@ export class Cat {
     const still = grounded && !walking;
     const waits = this.bows && still && emoteIsUp(this.emote);
     const emote = waits ? null : this.emote;
-    const action = emote ?? (walking ? gait : grounded ? 'idle' : 'jump');
+    const hovers = this.hovers(speed);
+    const action = emote ?? (walking ? gait : grounded || hovers ? 'idle' : 'jump');
     const { style, side: usualSide } =
       action === 'dance' && this.choreography
         ? this.choreography.at(this.emoteTime)
@@ -981,6 +999,7 @@ export class Cat {
       ? { turning: turn(before.yaw, yaw) / seconds, rising: (height - before.height) / seconds }
       : { turning: 0, rising: 0 };
     this.before = { yaw, height };
+    this.rising = push.rising;
     this.turning += (push.turning - this.turning) * (1 - Math.exp(-12 * seconds));
     this.tail.update(joints, push, seconds);
     this.tailFire.update(this.time, seconds);
@@ -1042,11 +1061,11 @@ export class Cat {
     this.talking = Math.max(this.talking, seconds);
   }
 
-  private updateFace({ grounded, sinking }: CatState, seconds: number) {
+  private updateFace({ speed, grounded, sinking }: CatState, seconds: number) {
     this.talking -= seconds;
 
     let { eyes, mouth } = this.beat;
-    if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
+    if (!this.emote && !grounded && !this.hovers(speed) && this.hurt > HURT_SECONDS)
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
     // Holding its breath in the end
     if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];

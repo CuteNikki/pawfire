@@ -1530,7 +1530,7 @@ export class Change {
     if (was === 'down' && isLying(after as Emote) && before !== after) {
       this.onto = after as Lying;
       this.seconds = ROLL_SECONDS;
-    } else if (after === 'jump') this.seconds = 0.12;
+    } else if (after === 'jump') this.seconds = before === 'jump' ? 0.4 : 0.12;
     // Whoever walks off doesn't take their time
     else if (after === 'walk' || after === 'run') this.seconds = was === 'up' ? 0.2 : 0.4;
     else if (way) ({ seconds: this.seconds, halfway: this.halfway } = way);
