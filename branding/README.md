@@ -28,5 +28,5 @@ The website's pictures come from the game. With `bun run dev` running, this take
 the rest are the scenes; `ffmpeg` is needed for the films):
 
 ```sh
-bun scenes.ts 3403 hero hero-tall camp fishing dancing
+bun scenes.ts 3403 hero-summer-wide hero-summer-tall fishing dancing
 ```

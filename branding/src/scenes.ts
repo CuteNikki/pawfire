@@ -105,6 +105,8 @@ type View = {
   fov?: number;
   aside?: [number, number];
   open?: boolean;
+  /** Whatever is closer to the camera than this isn't in the picture. */
+  near?: number;
 };
 /** One picture without names, buttons or whoever holds the camera. */
 async function shoot(page: Page, name: string, { from, to, fov = 38, aside = [0, 0], open = true }: View) {
@@ -140,20 +142,55 @@ async function shoot(page: Page, name: string, { from, to, fov = 38, aside = [0,
   console.log(name);
 }
 const FPS = 30;
-/** How long the end of a film takes to fade into its beginning, in seconds. */
-const SEAM = 1;
+/** How many pictures the end of a film takes to turn into its beginning. */
+const SEAM = 12;
+/** How much longer than needed is filmed, in seconds, to find two moments that look the same. */
+const SPARE = 7;
+/** Between which pictures a film can repeat without anyone noticing: where they, and those before them, are most alike. */
+function findLoop(folder: string, shortest: number, seam: number) {
+  const [width, height] = [96, 60];
+  const small = Bun.spawnSync(
+    ['ffmpeg', '-loglevel', 'error', '-i', `${folder}/%d.jpg`, '-vf', `scale=${width}:${height}`].concat([
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'gray',
+      '-',
+    ]),
+  ).stdout;
+  const size = width * height;
+  const count = small.length / size;
+  const apart = (one: number, other: number) => {
+    let sum = 0;
+    for (let i = 0; i < size; i++) sum += ((small[one * size + i] ?? 0) - (small[other * size + i] ?? 0)) ** 2;
+    return sum / size;
+  };
+  let best = { start: seam, end: count, apart: Infinity };
+  for (let start = seam; start + shortest <= count; start++)
+    for (let end = start + shortest; end <= count; end++) {
+      let sum = 0;
+      for (let back = 1; back <= seam && sum < best.apart; back += 3) sum += apart(start - back, end - back);
+      if (sum < best.apart) best = { start, end, apart: sum };
+    }
+  return best;
+}
 /**
  * Some seconds of the game going on, as a film without sound that repeats without a jump. The game's clock waits for every
  * picture, so it's smooth however long they take.
  */
-async function film(page: Page, name: string, seconds: number, view: View & { width: number; crf?: number }) {
+async function film(
+  page: Page,
+  name: string,
+  seconds: number,
+  view: View & { width: number; crf?: number; seam?: number },
+) {
   const folder = `${process.env['TMPDIR'] ?? '/tmp'}/pawfire-film-${port}-${name}`;
   await page.exposeFunction('keep', (i: number, url: string) =>
     Bun.write(`${folder}/${i}.jpg`, Buffer.from(url.split(',')[1] ?? '', 'base64')),
   );
-  const { from, to, fov = 38, width, crf = 26 } = view;
+  const { from, to, fov = 38, near = 0.1, width, crf = 26, seam = SEAM } = view;
   await page.evaluate(
-    async ({ from, to, fov, count, step }) => {
+    async ({ from, to, fov, near, count, step }) => {
       // oxlint-disable-next-line typescript/no-explicit-any
       const { game, keep } = window as any;
       const { camera } = game.orbit;
@@ -168,6 +205,7 @@ async function film(page: Page, name: string, seconds: number, view: View & { wi
         game.frame();
         game.me.cat.root.visible = false;
         camera.fov = fov;
+        camera.near = near;
         camera.updateProjectionMatrix();
         camera.position.set(...from);
         camera.lookAt(...to);
@@ -180,13 +218,15 @@ async function film(page: Page, name: string, seconds: number, view: View & { wi
       game.resize();
       game.renderer.setAnimationLoop(() => game.frame());
     },
-    { from, to, fov, count: Math.round((seconds + SEAM) * FPS), step: 1000 / FPS },
+    { from, to, fov, near, count: Math.round((seconds + SPARE) * FPS), step: 1000 / FPS },
   );
+  const { start, end, apart } = findLoop(folder, seconds * FPS, seam);
+  const blend = `duration=${seam / FPS}:offset=${(end - start - seam) / FPS}`;
   const seamless = [
     `scale=${width}:-2:flags=lanczos,split[a][b]`,
-    `[a]trim=start=${SEAM},setpts=PTS-STARTPTS[rest]`,
-    `[b]trim=end=${SEAM},setpts=PTS-STARTPTS[first]`,
-    `[rest][first]xfade=duration=${SEAM}:offset=${seconds - SEAM},format=yuv420p[film]`,
+    `[a]trim=start_frame=${start}:end_frame=${end},setpts=PTS-STARTPTS[rest]`,
+    `[b]trim=start_frame=${start - seam}:end_frame=${start},setpts=PTS-STARTPTS[first]`,
+    `[rest][first]xfade=${blend},format=yuv420p[film]`,
   ];
   const input = ['-framerate', String(FPS), '-i', `${folder}/%d.jpg`, '-filter_complex', seamless.join(';')];
   const picture = ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-movflags', '+faststart', '-an'];
@@ -196,27 +236,51 @@ async function film(page: Page, name: string, seconds: number, view: View & { wi
   };
   run(...input, '-map', '[film]', ...picture, `${OUT}${name}.mp4`);
   // What's there before it plays is where it begins
-  run('-i', `${folder}/${SEAM * FPS}.jpg`, '-quality', '84', `${OUT}${name}.webp`);
-  console.log(name, 'film');
+  run('-i', `${folder}/${start}.jpg`, '-quality', '84', `${OUT}${name}.webp`);
+  console.log(name, `${((end - start) / FPS).toFixed(1)} s, ${apart.toFixed(1)} apart`);
 }
 const ground = (x: number, z: number) => floorHeight(x, z);
 
-/** Films everyone at the fire in the evening. Heights are above the ground there. */
-async function opening(name: string, size: { width: number; height: number }, view: View & { width: number }) {
+/** What the website's first screen looks like in each season. */
+const OPENINGS = {
+  spring: ['/season spring', '/weather clear', '/time 9:30'],
+  summer: ['/season summer', '/weather clear', '/time 18:50'],
+  fall: ['/season fall', '/weather aurora'],
+  winter: ['/season christmas', '/weather clear', '/time 18:55'],
+};
+/** The same place on a wide screen and on a phone. Heights are above the ground there. */
+const FRAMES = {
+  wide: { size: [1280, 800], view: { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 1920 } },
+  tall: { size: [480, 960], view: { from: [0, 0.95, 6.9], to: [0, 3.1, 0], fov: 72, width: 900, near: 2.2 } },
+} satisfies Record<string, { size: [number, number]; view: View & { width: number } }>;
+/** In winter from closer and a bit around the fire, or the Christmas tree would stand behind the words. */
+const WINTER = { around: -0.45, closer: 0.836 };
+/** Films everyone at the fire, with room in the sky for the headline. */
+async function opening(season: keyof typeof OPENINGS, frame: keyof typeof FRAMES) {
+  const { around, closer } = season === 'winter' ? WINTER : { around: 0, closer: 1 };
   const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
   const guests = FRIENDS.map((look, i) => {
-    const turn = PI + (seats[i] ?? 0);
+    const turn = around + PI + (seats[i] ?? 0);
     const [x, z] = [CAMPFIRE.x + sin(turn) * 2.05, CAMPFIRE.z + cos(turn) * 2.05];
     return guest(`Friend ${i}`, look, pose(x, z, turn + PI - (seats[i] ?? 0) * 0.42));
   });
-  const page = await photographer(pose(9, 12, 0), size.width, size.height);
+  const { size, view } = FRAMES[frame];
+  const page = await photographer(pose(9, 12, 0), ...size);
   await Promise.all(guests.map(({ id }) => id));
-  await say(page, '/season summer', '/weather clear', '/time 18:50');
+  await say(page, ...OPENINGS[season]);
   for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
   await page.waitForTimeout(6500);
   const floor = ground(2, 0);
-  const [from, to] = [view.from, view.to].map(([x, y, z]) => [x, y + floor, z] as [number, number, number]);
-  if (from && to) await film(page, name, 8, { ...view, from, to });
+  const above = ([x, y, z]: [number, number, number]): [number, number, number] => [
+    x * cos(around) + z * closer * sin(around),
+    y + floor,
+    z * closer * cos(around) - x * sin(around),
+  ];
+  // As wide as it gets narrower by being closer, so everyone at the fire stays as large
+  const fov = (2 * Math.atan(Math.tan((view.fov * PI) / 360) / closer) * 180) / PI;
+  // Northern lights move a lot, but softly
+  const seam = season === 'fall' ? 50 : SEAM;
+  await film(page, `hero-${season}-${frame}`, 8, { ...view, fov, seam, from: above(view.from), to: above(view.to) });
 }
 const FRIENDS = [
   preset('dog', 'Golden'),
@@ -228,47 +292,15 @@ const FRIENDS = [
 ];
 
 const SCENES: Record<string, () => Promise<void>> = {
-  /** The website's first screen: friends at the fire, with room in the sky for the headline. */
-  async hero() {
-    await opening(
-      'hero',
-      { width: 1280, height: 800 },
-      { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 1920 },
-    );
-  },
-  async 'hero-tall'() {
-    await opening(
-      'hero-tall',
-      { width: 480, height: 960 },
-      { from: [0, 0.95, 9], to: [0, 3.5, 0], fov: 60, width: 900 },
-    );
-  },
-  /** The same place four times: put on top of each other, only the time changes. */
-  async camp() {
-    const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
-    const guests = FRIENDS.map((look, i) => {
-      const turn = PI + (seats[i] ?? 0);
-      const [x, z] = [CAMPFIRE.x + sin(turn) * 2.05, CAMPFIRE.z + cos(turn) * 2.05];
-      return guest(`Friend ${i}`, look, pose(x, z, turn + PI - (seats[i] ?? 0) * 0.42));
-    });
-    const page = await photographer(pose(9, 12, 0), 1280, 720);
-    await Promise.all(guests.map(({ id }) => id));
-    const floor = ground(2, 0);
-    const view: View = { from: [0, floor + 1.5, 6.2], to: [0, floor + 1.72, 0], aside: [-0.17, 0] };
-    const times = {
-      spring: ['/season spring', '/weather clear', '/time 9:30'],
-      fall: ['/season fall', '/weather clear', '/time 18:40'],
-      winter: ['/season christmas', '/weather snow', '/time 17:40'],
-      // Last, as the northern lights stay around for the rest of that day
-      summer: ['/season summer', '/weather aurora'],
-    };
-    for (const [name, commands] of Object.entries(times)) {
-      await say(page, ...commands);
-      for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
-      await page.waitForTimeout(6500);
-      await shoot(page, `camp-${name}`, view);
-    }
-  },
+  /** The website's first screen, each on a server of its own as well: `hero-spring-wide` */
+  ...Object.fromEntries(
+    (Object.keys(OPENINGS) as (keyof typeof OPENINGS)[]).flatMap((season) =>
+      (Object.keys(FRAMES) as (keyof typeof FRAMES)[]).map((frame) => [
+        `hero-${season}-${frame}`,
+        () => opening(season, frame),
+      ]),
+    ),
+  ),
   async fishing() {
     const z = DOCK.maxZ - 0.35;
     const looks = [preset('axolotl', 'Snorkeler'), preset('cat', 'Fisher'), preset('mouse', 'Cheese')];
