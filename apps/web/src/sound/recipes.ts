@@ -114,6 +114,18 @@ function knock(random: Random, rings: readonly (readonly [pitch: number, seconds
   return add(samples, shape(filter(noise(0.03, random), 'low', 2600), hit(0.001, 0.004)), 0, 0.5);
 }
 
+/** Leaves brush past each other: every one is a soft little stroke, never a click, or they'd sound like plastic. */
+function leaves(random: Random, seconds: number, count: number, density: Curve) {
+  const samples = silence(seconds + 0.1);
+  for (let i = 0; i < count; i++) {
+    const start = random() * seconds;
+    const length = between(random, 0.025, 0.09);
+    const one = filter(noise(length, random), 'band', between(random, 600, 2300), 0.8);
+    add(samples, shape(one, swell(length, 0.35)), start, density(start) * between(random, 0.2, 1));
+  }
+  return filter(samples, 'low', 3200);
+}
+
 /** Something that swings through the air. */
 const swish = (random: Random, seconds: number, pitch: Curve, peak: number) =>
   shape(filter(noise(seconds, random), 'band', pitch, 0.9), swell(seconds, peak));
@@ -306,18 +318,15 @@ const RECIPES = {
   },
   rustle: {
     group: 'world',
-    level: 0.3,
-    variants: 5,
-    varies: 0.25,
+    level: 0.26,
+    variants: 6,
+    varies: 0.2,
     make: (random) => {
-      const seconds = between(random, 0.35, 0.5);
-      const leaves = filter(crackle(seconds, random, 260, 0.004, swell(seconds, 0.3)), 'band', 3600, 0.45);
-      return add(
-        leaves,
-        swish(random, seconds, () => 2600, 0.3),
-        0,
-        0.12,
-      );
+      const seconds = between(random, 0.4, 0.6);
+      // Twigs swing back once someone is through
+      const twice: Curve = (time) => swell(seconds * 0.6, 0.4)(time) + 0.6 * swell(seconds, 0.75)(time);
+      const samples = leaves(random, seconds, 60, twice);
+      return add(samples, shape(filter(noise(seconds, random), 'low', 700), twice), 0, 0.35);
     },
   },
   cloths: {
