@@ -197,6 +197,9 @@ export const sway = <Material extends THREE.Material>(material: Material, air: A
       );
   });
 
+/** How far away from the camera plants give way at most, in metres. */
+const GIVES_WAY = 20;
+
 /**
  * Lets a plant give way to whoever walks through it: it leans aside by at most `reach` metres, and shakes. All
  * of it moves as one, as pushing every corner on its own would stretch its leaves and flowers. `size` is how
@@ -211,7 +214,8 @@ export const giveWay = <Material extends THREE.Material>(material: Material, air
         '#include <project_vertex>',
         `vec3 root = instanceMatrix[3].xyz;
         vec2 give = vec2(0.0);
-        for (int i = 0; i < ${PUSHES}; i++) {
+        // Nobody sees it from far away
+        if (distance(root.xz, cameraPosition.xz) < ${GIVES_WAY.toFixed(1)}) for (int i = 0; i < ${PUSHES}; i++) {
           vec2 away = root.xz - pushes[i].xz;
           float gap = length(away);
           // Not from high above it

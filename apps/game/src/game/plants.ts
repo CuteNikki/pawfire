@@ -93,11 +93,21 @@ function flat(corners: number[], color: THREE.ColorRepresentation = '#fff') {
   return painted(geometry, color);
 }
 
+/** How many leaves a clump has, how wide they are, and how round what's under them is: from close by and from far away. */
+const CLOSE = { count: 46, wider: 1, detail: 1 };
+const FAR_OFF = { count: 16, wider: 1.7, detail: 0 };
+
 /**
  * A clump of leaves: a rough ball with leaves standing out all over it, lighter towards the top. All of it is
  * lit as if it were one ball.
  */
-export function clump(random: () => number, [x, y, z]: readonly number[], size: number, colors: [string, string]) {
+export function clump(
+  random: () => number,
+  [x, y, z]: readonly number[],
+  size: number,
+  colors: [string, string],
+  { count, wider, detail }: { count: number; wider: number; detail: number } = CLOSE,
+) {
   const [dark, light] = colors.map((color) => new THREE.Color(color)) as [THREE.Color, THREE.Color];
   const position: number[] = [];
   const normal: number[] = [];
@@ -109,12 +119,11 @@ export function clump(random: () => number, [x, y, z]: readonly number[], size: 
     color.push(r, g, b);
   };
 
-  const ball = new THREE.IcosahedronGeometry(0.88, 1).getAttribute('position');
+  const ball = new THREE.IcosahedronGeometry(0.88, detail).getAttribute('position');
   for (let i = 0; i < ball.count; i++) {
     const point = new THREE.Vector3().fromBufferAttribute(ball, i);
     corner(point, point.clone().normalize(), -0.18);
   }
-  const count = 46;
   for (let i = 0; i < count; i++) {
     // Spread evenly, along a spiral from top to bottom
     const height = 1 - ((i + 0.5) / count) * 1.75;
@@ -128,7 +137,7 @@ export function clump(random: () => number, [x, y, z]: readonly number[], size: 
       .multiplyScalar(1.1)
       .addScaledVector(along, between(random, 0.1, 0.26));
     const root = out.clone().multiplyScalar(0.84).addScaledVector(along, -0.2);
-    const wide = between(random, 0.13, 0.19);
+    const wide = between(random, 0.13, 0.19) * wider;
     const shade = between(random, -0.1, 0.22);
     const middle = out.clone().multiplyScalar(1.02);
     const [left, right] = [-wide, wide].map((by) => middle.clone().addScaledVector(side, by)) as [
@@ -144,6 +153,20 @@ export function clump(random: () => number, [x, y, z]: readonly number[], size: 
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
   return geometry;
 }
+
+/** From how many metres away on plants are only simple shapes. */
+const SIMPLE = { flowers: 14, bushes: 24, pebbles: 10 };
+/** At which share of how far it can be seen the first grass is gone. */
+const GRASS_THINS = 0.42;
+/** Something small from far away: eight triangles. */
+const speck = (color: THREE.ColorRepresentation, [w, h, d]: readonly [number, number, number]) => {
+  const geometry = new THREE.OctahedronGeometry(1).scale(w, h, d);
+  geometry.deleteAttribute('uv');
+  return painted(geometry, color);
+};
+/** A stem from far away, up from the ground. */
+const stick = (color: THREE.ColorRepresentation, thick: number, height: number) =>
+  speck(color, [thick, height / 2, thick]).translate(0, height / 2, 0);
 
 /** How far away the small ones can be seen, in metres. */
 const FAR = {
@@ -182,7 +205,7 @@ function makeGrass(room: Room, air: Air) {
       color.copy(grassColor(spot.x, spot.z)).multiplyScalar(between(random, 0.9, 1.12));
       return true;
     },
-    { far: FAR.grass },
+    { far: FAR.grass, thins: GRASS_THINS },
   );
 }
 
@@ -219,20 +242,40 @@ function makeDaisies(room: Room, air: Air, loose: Loose[], taken: Bed[]) {
     loose.push({ ...spot, y: spot.y + 0.27 * scale, kind: 'petal', colors: [petals], radius: 0 });
     return true;
   };
-  return scatter(mergeGeometries([bloom, heart, stem]), material, many(900), put, { far: FAR.flowers });
+  const simple = mergeGeometries([
+    ...[0, 1, 2, 3, 4].map((i) =>
+      speck('#fff', [0.055, 0.02, 0.036])
+        .translate(0.055, 0.24, 0)
+        .rotateY((i / 5) * Math.PI * 2),
+    ),
+    speck('#ffd766', [0.035, 0.035, 0.035]).translate(0, 0.255, 0),
+    stick('#6aa84f', 0.012, 0.24),
+  ]);
+  return scatter(mergeGeometries([bloom, heart, stem]), material, many(900), put, {
+    far: FAR.flowers,
+    simple: { geometry: simple, from: SIMPLE.flowers },
+  });
 }
 
 const LAVENDER = ['#9a80e0', '#b79cf2'];
 
 function makeLavender(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   const random = createRandom(58);
+  const heightOf = (i: number) => 0.34 + (i % 3) * 0.07;
+  const leaning = (part: THREE.BufferGeometry, i: number) =>
+    part
+      .rotateX(0.16)
+      .rotateY(i * 1.26)
+      .translate(Math.cos(i * 1.9) * 0.05, 0, Math.sin(i * 1.9) * 0.05);
+  const simple = mergeGeometries(
+    [0, 1, 2, 3, 4].flatMap((i) => [
+      leaning(stick('#7aa765', 0.01, heightOf(i)), i),
+      leaning(speck(LAVENDER[i % 2] ?? '', [0.03, 0.08, 0.03]).translate(0, heightOf(i) + 0.05, 0), i),
+    ]),
+  );
   const stalks = [0, 1, 2, 3, 4].flatMap((i) => {
-    const height = 0.34 + (i % 3) * 0.07;
-    const lean = (part: THREE.BufferGeometry) =>
-      part
-        .rotateX(0.16)
-        .rotateY(i * 1.26)
-        .translate(Math.cos(i * 1.9) * 0.05, 0, Math.sin(i * 1.9) * 0.05);
+    const height = heightOf(i);
+    const lean = (part: THREE.BufferGeometry) => leaning(part, i);
     const blossoms = [0, 1, 2, 3].map((level) =>
       lean(
         painted(
@@ -263,7 +306,10 @@ function makeLavender(room: Room, air: Air, found: Loose[], taken: Bed[]) {
     found.push({ x: spot.x, y: spot.y + 0.44 * scale, z: spot.z, kind: 'petal', colors: LAVENDER, radius: 0 });
     return true;
   };
-  return scatter(mergeGeometries(stalks), material, many(520), put, { far: FAR.flowers });
+  return scatter(mergeGeometries(stalks), material, many(520), put, {
+    far: FAR.flowers,
+    simple: { geometry: simple, from: SIMPLE.flowers },
+  });
 }
 
 const TULIPS = ['#f2596b', '#ffb84d', '#ff9dbb', '#fff3e2', '#b98ae0'];
@@ -306,7 +352,17 @@ function makeTulips(room: Room, air: Air, found: Loose[], taken: Bed[]) {
     found.push({ ...spot, y: spot.y + 0.33 * scale, kind: 'petal', colors: [petals], radius: 0 });
     return true;
   };
-  return scatter(mergeGeometries([...petals, stem, ...blades]), material, many(460), put, { far: FAR.flowers });
+  const simple = mergeGeometries([
+    speck('#fff', [0.055, 0.058, 0.055]).translate(0, 0.315, 0),
+    stick('#7fc46a', 0.012, 0.29),
+    ...[0, 2.6].map((turn) =>
+      speck('#8fd07a', [0.02, 0.1, 0.008]).rotateX(0.35).translate(0, 0.1, 0.045).rotateY(turn),
+    ),
+  ]);
+  return scatter(mergeGeometries([...petals, stem, ...blades]), material, many(460), put, {
+    far: FAR.flowers,
+    simple: { geometry: simple, from: SIMPLE.flowers },
+  });
 }
 
 /** Leaves on the ground in fall, most of them under the trees they came from. */
@@ -360,19 +416,20 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
     [-0.08, 0.25, -0.34, 0.34],
   ] as const;
   const parts = balls.map(([x, y, z, size]) => clump(random, [x, y, z], size, colors));
+  const any = createRandom(92);
+  const simple = balls.map(([x, y, z, size]) => clump(any, [x, y, z], size, colors, FAR_OFF));
   if (berries) {
     for (let i = 0; i < 22; i++) {
       const [x, y, z, size] = balls[i % balls.length] ?? balls[0];
       const turn = random() * Math.PI * 2;
       const height = between(random, 0.05, 0.85);
       const around = Math.sqrt(1 - height * height) * size * 1.03;
-      const berry = new THREE.IcosahedronGeometry(0.038, 1).translate(
-        x + Math.cos(turn) * around,
-        y + height * size * 0.9,
-        z + Math.sin(turn) * around,
-      );
+      const spot = [x + Math.cos(turn) * around, y + height * size * 0.9, z + Math.sin(turn) * around] as const;
+      const berry = new THREE.IcosahedronGeometry(0.038, 1).translate(...spot);
       berry.deleteAttribute('uv');
-      parts.push(painted(berry, i % 5 ? '#e2475b' : '#f58a7c'));
+      const color = i % 5 ? '#e2475b' : '#f58a7c';
+      parts.push(painted(berry, color));
+      simple.push(speck(color, [0.042, 0.042, 0.042]).translate(...spot));
     }
   }
   const leafy = giveWay(sway(toon({ vertexColors: true, side: THREE.DoubleSide }), air, 0.02), air, 0.17, 0.8);
@@ -397,7 +454,12 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
     found.push({ ...spot, y: spot.y + 0.4 * scale, kind: 'leaf', colors, radius: 0.5 * scale });
     return true;
   };
-  const options = { far: FAR.bushes, castShadow: true, layer: SUN_ONLY };
+  const options = {
+    far: FAR.bushes,
+    castShadow: true,
+    layer: SUN_ONLY,
+    simple: { geometry: mergeGeometries(simple), from: SIMPLE.bushes },
+  };
   return scatter(mergeGeometries(parts), material, many(berries ? 30 : 90), put, options);
 }
 
@@ -612,7 +674,11 @@ function makePebbles(room: Room) {
     color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
     return true;
   };
-  return scatter(geometry, snowy(toon({})), count, put, { far: FAR.pebbles });
+  const simple = new THREE.OctahedronGeometry(1).scale(0.92, 0.72, 0.8).translate(0, 0.17, 0);
+  return scatter(geometry, snowy(toon({})), count, put, {
+    far: FAR.pebbles,
+    simple: { geometry: simple, from: SIMPLE.pebbles },
+  });
 }
 
 function makeShells(room: Room, stars: boolean) {
@@ -712,6 +778,10 @@ export class Plants {
       crowd.root.visible = sizes?.[this.nature] !== 0;
       if (crowd.root.visible) crowd.look(camera);
     }
+  }
+
+  dispose() {
+    for (const { crowd } of this.all) crowd.dispose();
   }
 
   /** What loses something when it's touched, close to a spot. */

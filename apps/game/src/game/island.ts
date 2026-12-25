@@ -82,6 +82,8 @@ export class Island {
 
   dispose() {
     disposeTree(this.root);
+    this.plants.dispose();
+    for (const crowd of this.trees) crowd.dispose();
     this.terrain.dispose();
     this.sea.dispose();
     this.fireLight.dispose();

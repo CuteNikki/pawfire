@@ -17,14 +17,37 @@ interface Options {
   shadows?: THREE.Material;
   /** Which lights shine on them. */
   layer?: number;
+  /** What they look like from `from` metres away on, with fewer triangles. */
+  simple?: { geometry: THREE.BufferGeometry; from: number };
+  /** They get fewer with the distance: the first ones are gone at this share of `far`. */
+  thins?: number;
 }
 
-/** Copies get smaller towards `far` metres from the camera, for nobody to see where they end. */
-const fading = (material: THREE.Material, far: number) =>
-  changeShader(material, `fading-${far}`, (shader) => {
+/** Any number from 0 to 1 for a copy, which its shader finds out as well. */
+const rankAt = (x: number, z: number) => {
+  const turns = x * RANK.x + z * RANK.z;
+  return turns - Math.floor(turns);
+};
+const RANK = { x: 1.618, z: 7.236 };
+
+/** How many of these numbers, from the lowest up, are below a limit. */
+function countBelow(ranks: Float32Array, limit: number) {
+  let [low, high] = [0, ranks.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((ranks[middle] ?? 1) < limit) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Copies get smaller towards `far` metres from the camera, or earlier if they thin out, for nobody to see where they end. */
+const fading = (material: THREE.Material, far: number, thins: number) =>
+  changeShader(material, `fading-${far}-${thins}`, (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
-      `transformed *= 1.0 - smoothstep(${(far * FADES).toFixed(1)}, ${far.toFixed(1)}, distance(instanceMatrix[3].xz, cameraPosition.xz));
+      `float ends = ${far.toFixed(1)} * mix(1.0, ${thins.toFixed(3)}, fract(dot(instanceMatrix[3].xz, vec2(${RANK.x}, ${RANK.z}))));
+      transformed *= 1.0 - smoothstep(ends * ${FADES.toFixed(2)}, ends, distance(instanceMatrix[3].xz, cameraPosition.xz));
       #include <project_vertex>`,
     );
   });
@@ -36,20 +59,31 @@ const fading = (material: THREE.Material, far: number) =>
 export class Crowd {
   readonly root = new THREE.Group();
   private far: number;
-  private squares: { mesh: THREE.InstancedMesh; copies: readonly number[]; middle: THREE.Vector3; reach: number }[] =
-    [];
+  private squares: {
+    mesh: THREE.InstancedMesh;
+    copies: readonly number[];
+    /** In the order they go away in, for those that thin out. */
+    ranks: Float32Array | null;
+    shown: number;
+    middle: THREE.Vector3;
+    reach: number;
+  }[] = [];
+  private simple: Options['simple'];
+  private thins: number;
 
   constructor(
-    geometry: THREE.BufferGeometry,
+    private geometry: THREE.BufferGeometry,
     material: THREE.Material,
     /** The matrix and the color of each copy, one after the other. */
     matrices: Float32Array,
     colors: Float32Array,
     private count: number,
-    { far = Infinity, square = SQUARE, castShadow = false, shadows, layer = 0 }: Options = {},
+    { far = Infinity, square = SQUARE, castShadow = false, shadows, layer = 0, simple, thins = 1 }: Options = {},
   ) {
     this.far = far;
-    if (far < Infinity) fading(material, far);
+    this.simple = simple;
+    this.thins = thins;
+    if (far < Infinity) fading(material, far, thins);
     geometry.computeBoundingSphere();
     const { center, radius } = geometry.boundingSphere ?? new THREE.Sphere();
     const size = center.length() + radius;
@@ -62,7 +96,9 @@ export class Crowd {
       if (there) there.push(i);
       else sorted.set(key, [i]);
     }
+    const rankOf = (copy: number) => rankAt(matrices[copy * 16 + 12] ?? 0, matrices[copy * 16 + 14] ?? 0);
     for (const copies of sorted.values()) {
+      if (thins < 1) copies.sort((a, b) => rankOf(a) - rankOf(b));
       const mesh = new THREE.InstancedMesh(geometry, material, copies.length);
       const tints = new Float32Array(copies.length * 3);
       const box = new THREE.Box3();
@@ -84,22 +120,35 @@ export class Crowd {
       mesh.layers.set(layer);
       this.root.add(mesh);
       const { center: middle, radius: reach } = mesh.boundingSphere;
-      this.squares.push({ mesh, copies, middle, reach });
+      const ranks = thins < 1 ? Float32Array.from(copies, rankOf) : null;
+      this.squares.push({ mesh, copies, ranks, shown: copies.length, middle, reach });
     }
   }
 
-  /** Shows only this share of them, from 0 to 1: those that came first. */
+  /** Shows only this share of them, from 0 to 1. */
   setShare(share: number) {
     const last = Math.round(this.count * share);
-    for (const { mesh, copies } of this.squares) {
-      const hidden = copies.findIndex((copy) => copy >= last);
-      mesh.count = hidden < 0 ? copies.length : hidden;
+    for (const square of this.squares) {
+      const { mesh, copies, ranks } = square;
+      const hidden = ranks ? countBelow(ranks, share) : copies.findIndex((copy) => copy >= last);
+      mesh.count = square.shown = hidden < 0 || share === 1 ? copies.length : hidden;
     }
   }
 
-  /** Leaves out those that are too far away from the camera. */
+  /** Leaves out those that are too far away from the camera, and takes simpler ones from some way off. */
   look({ x, z }: THREE.Vector3) {
-    for (const { mesh, middle, reach } of this.squares)
-      mesh.visible = mesh.count > 0 && Math.hypot(middle.x - x, middle.z - z) - reach < this.far;
+    const { far, simple, thins, geometry } = this;
+    for (const { mesh, ranks, shown, middle, reach } of this.squares) {
+      const away = Math.hypot(middle.x - x, middle.z - z) - reach;
+      mesh.visible = shown > 0 && away < far;
+      if (!mesh.visible) continue;
+      if (simple) mesh.geometry = away > simple.from ? simple.geometry : geometry;
+      if (ranks) mesh.count = Math.min(shown, countBelow(ranks, (1 - away / far) / (1 - thins)));
+    }
+  }
+
+  dispose() {
+    this.geometry.dispose();
+    this.simple?.geometry.dispose();
   }
 }
