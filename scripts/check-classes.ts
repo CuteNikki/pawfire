@@ -12,13 +12,29 @@ import { __unstable__loadDesignSystem } from '@tailwindcss/node';
 import { Scanner } from '@tailwindcss/oxide';
 
 const root = resolve(import.meta.dirname, '..');
-const css = join(root, 'apps/game/src/index.css');
 const fix = process.argv.includes('--fix');
 
-const source = readFileSync(css, 'utf8');
-const designSystem = await __unstable__loadDesignSystem(source, {
-  base: join(root, 'apps/game/src'),
-});
+/** Everything with classes of its own, and the stylesheet they come from. */
+const APPS = [
+  { name: 'the game', source: 'apps/game/src', css: 'index.css' },
+  { name: 'the website', source: 'apps/web/src', css: 'app/globals.css' },
+];
+/** The one that's checked. */
+const app = APPS.find(({ source }) => process.argv.includes(source));
+if (!app) {
+  // Each in a process of its own, as Tailwind keeps what it knows for the one stylesheet
+  const codes = APPS.map(({ source }) => {
+    const { exitCode } = Bun.spawnSync([process.execPath, import.meta.path, source, ...process.argv.slice(2)], {
+      stdio: ['inherit', 'inherit', 'inherit'],
+    });
+    return exitCode ?? 1;
+  });
+  process.exit(Math.max(...codes));
+}
+
+const appSource = join(root, app.source);
+const source = readFileSync(join(appSource, app.css), 'utf8');
+const designSystem = await __unstable__loadDesignSystem(source, { base: appSource });
 const scanner = new Scanner({});
 
 /**
@@ -82,10 +98,9 @@ function same(written: string, suggested: string) {
   return css !== undefined && css === resolved(suggested);
 }
 
-const gameSource = join(root, 'apps/game/src');
-const files = readdirSync(gameSource, { recursive: true, encoding: 'utf8' })
+const files = readdirSync(appSource, { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.(tsx?|css)$/.test(file))
-  .map((file) => join(gameSource, file));
+  .map((file) => join(appSource, file));
 
 let found = 0;
 let kept = 0;
@@ -129,8 +144,10 @@ const plural = (n: number) => `${n} ${n === 1 ? 'class' : 'classes'}`;
 if (kept) console.log(`\n${plural(kept)} kept, not being the same here.`);
 if (found && !fix) {
   console.error(
-    `${plural(found)} Tailwind would write another way, in ${files.length} files: bun run lint:classes --fix writes them in.`,
+    `${plural(found)} Tailwind would write another way, in ${files.length} files of ${app.name}: bun run lint:classes --fix writes them in.`,
   );
   process.exit(1);
 }
-console.log(fix && found ? `Changed ${plural(found)}.` : `No classes to change, in ${files.length} files.`);
+console.log(
+  fix && found ? `Changed ${plural(found)}.` : `No classes to change, in ${files.length} files of ${app.name}.`,
+);

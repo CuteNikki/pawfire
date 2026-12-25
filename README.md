@@ -144,13 +144,29 @@ For playing over the internet, give it keys of its own (`docker run --rm livekit
 `wss://` address at which browsers reach it. Port 7880 can be behind a reverse proxy, but 7881 (TCP) and 7882 (UDP) have to be reachable
 directly, at the address in `node_ip`.
 
+## Website
+
+`apps/web` is the website about the game, in Next.js: what there is to do, who runs it, the privacy text and the credits.
+
+```sh
+bun run dev:web
+```
+
+Open http://localhost:3001. Its settings are listed in [.env.example](apps/web/.env.example): where the game is, and who runs the website,
+which the legal pages need. Put them into `apps/web/.env.local`. The addresses are built in, so they have to be there for
+`bun run build` too.
+
+The legal texts are in [apps/web/legal](apps/web/legal). They describe what this repository does: whoever runs a changed version, or runs it
+elsewhere, has to go over them.
+
 ## How it's built
 
 - `apps/game`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
   made in code: the characters are sculpted from
   distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
-- `packages/shared`: what both need to agree on: the shape of the islands, how players move, and the messages.
+- `apps/web`: the website, on its own.
+- `packages/shared`: what the game and its server need to agree on: the shape of the islands, how players move, and the messages.
 
 Players move on their own screen right away, and send their position 15 times a second. Others are shown 150 ms late, so
 there is always a next position to move towards. Those who are far away are heard of less often, shown a little later and

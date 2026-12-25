@@ -1,0 +1,79 @@
+# Privacy
+
+_Last updated: December 25, 2026_
+
+What the game Pawfire and this website store about you, why, on what legal basis and for how long, as required by the General Data Protection Regulation (GDPR).
+
+## In short
+
+You can play without an account, and then nothing about you is stored on our server for longer than you play or, if someone blocks you, for a day. With an account, we store what you save in it, until you delete it. There are no ads, no analytics and no trackers, and nothing is sold.
+
+## Who is responsible
+
+{name}\
+{address}\
+Email: [{email}](mailto:{email})
+
+## This website
+
+Your browser sends your IP address and details such as its version, which are needed to send you the pages. The website sets no cookies. If you pick light or dark colors, your browser remembers that under `theme`, until you clear it.
+
+**Legal basis:** showing you the website you asked for (Art. 6(1)(f) GDPR).
+
+## Playing
+
+While you play, the server knows the name and the character you picked, where you are, what you do and what you write, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. A party is forgotten when everyone in it has stopped playing.
+
+The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. They are never written to a disk.
+
+**Legal basis:** letting you play (Art. 6(1)(b) GDPR), and for blocks, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
+
+## In your browser
+
+The game keeps your name, your characters, what you caught, your settings and which island you were on in your browser's storage, along with the random number from above. That's needed for the game to work as you left it (§ 25(2) no. 2 TDDDG). It stays there until you clear it.
+
+## With an account
+
+You sign in with Discord, which tells us your ID there, your name and your picture. We don't get your email address, your servers or your messages. In your account we store:
+
+- your Discord ID, name and the address of your picture, as they were when you last signed in. Only you see the name and the picture, not other players
+- your name in the game, your characters and what you caught
+- your camp: its name, its code, who may join, its settings and its island
+- your friends, who asked whom to be friends, whom you blocked and whom you muted
+- what you chose under Settings > Privacy
+- when your account and your camp were made and last saved
+
+Friends see your name in the game, your character, whether you're online and at which camp. You can turn that off under Settings > Privacy.
+
+A cookie whose name ends in `session` keeps you signed in for 90 days since your last visit. While you're at Discord to sign in, one that ends in `sign-in` lasts 10 minutes. Both are needed for signing in, so there's no banner asking about them (§ 25(2) no. 2 TDDDG).
+
+**Legal basis:** providing the account you asked for (Art. 6(1)(b) GDPR). For blocks and mutes, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
+
+## Voice chat
+
+Voice chat is only for players with an account, and your microphone is only used once you talk. Your voice goes through our voice server to those who are close to you in the game, or to your party. It isn't recorded, and it isn't stored anywhere. The voice server sees your IP address and those who hear you don't.
+
+**Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR).
+
+## Who else gets data
+
+- **Discord** learns that you sign in to Pawfire. In the game's menu, your browser loads your own picture from Discord, which sees your IP address when it does. Discord's [privacy policy](https://discord.com/privacy) applies there.
+- **Other players** get what you show and say in the game, as described above.
+
+Nobody else does. The game, its database and the voice server run on our own server in {hosting}.
+
+## How long it's kept
+
+- Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
+- Your session, until you sign out or 90 days after your last visit.
+- What the server only has in memory, until you leave, or a day for blocks.
+
+## Your rights
+
+Under the GDPR, you have the right to **access** the data stored about you (Art. 15), to have it **corrected** (Art. 16) or **deleted** (Art. 17), to have its processing **restricted** (Art. 18), to get it in a common format to **take it elsewhere** (Art. 20), and to **object** to processing based on legitimate interest (Art. 21). An email is enough, and it's answered within a month.
+
+You can also complain to a data protection authority, such as the one where you live.
+
+## Changes
+
+This text changes when the game does. The date at the top says when it last did.

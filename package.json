@@ -8,8 +8,9 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun --filter '*' dev",
-    "build": "bun --filter '@campfire/game' build",
+    "dev": "bun --filter '@campfire/{game,server}' dev",
+    "dev:web": "bun --filter '@campfire/web' dev",
+    "build": "bun --filter '@campfire/{game,web}' build",
     "typecheck": "bun --bun tsc && bun --filter '*' typecheck",
     "lint": "bun --bun oxlint",
     "lint:classes": "bun scripts/check-classes.ts",

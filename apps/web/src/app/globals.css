@@ -1,0 +1,229 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+/* Phones, and tablets held upright: the camp in the hero has pictures of its own for them */
+@custom-variant tall {
+  @media (max-aspect-ratio: 4 / 5) {
+    @slot;
+  }
+}
+
+/* Ember is only for what can be clicked; everything else stays cream and plum. */
+:root {
+  color-scheme: light;
+
+  --background: #fffaf3;
+  --foreground: #2b2030;
+  --card: #fffefb;
+  --muted-foreground: #6c5a66;
+  --accent: #fbefdf;
+  --border: #f0e3d2;
+  --primary: #b2461f;
+  --primary-hover: #973815;
+  --primary-foreground: #fffaf3;
+  /* The same as words, which need more light on something dark */
+  --ember: var(--primary);
+  --ring: var(--primary);
+
+  /* The meadow someone stands on to be dressed */
+  --sky-from: #e4eef0;
+  --sky-to: #fdf0dd;
+  --meadow-far: #cfe3b4;
+  --meadow-near: #b4d28f;
+  --meadow-shade: #94b86e;
+
+  /* The end of the day, from the page down to the night */
+  --dusk-1: #fdeedd;
+  --dusk-2: #f3cfb4;
+  --dusk-3: #e4b5aa;
+  --dusk-4: #c993a0;
+  --dusk-5: #7e689e;
+  --dusk-6: #4c4884;
+  --dusk-7: #2a3167;
+  --dusk-8: #17214c;
+  --night: #0c193d;
+  --night-deep: #0a1230;
+  --night-foreground: #fff6ea;
+  --night-muted: #b9b6cf;
+
+  /* Words that stand in the sky */
+  --sky-foreground: #2b2030;
+  --header: 3.9rem;
+  --hills: clamp(3rem, 7.5vw, 7rem);
+  /* How far the camp stands up from the bottom, for the switch to fit under the fire */
+  --rise: 2rem;
+  @media (max-aspect-ratio: 4 / 5) {
+    --rise: 0rem;
+  }
+  /* On a tablet the camp has room to sit lower, away from the words */
+  @media (max-aspect-ratio: 4 / 5) and (width >= 45rem) {
+    --rise: -4rem;
+  }
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #211826;
+  --foreground: #f3ebe2;
+  --card: #2b2030;
+  --muted-foreground: #bdaebb;
+  --accent: #3b2d42;
+  --border: #40324a;
+  --ember: #f59a72;
+
+  --sky-from: #2a2f52;
+  --sky-to: #594b69;
+  --meadow-far: #46604f;
+  --meadow-near: #3a5245;
+  --meadow-shade: #2c4038;
+
+  --dusk-1: #251c30;
+  --dusk-2: #2f2342;
+  --dusk-3: #3a2b55;
+  --dusk-4: #403363;
+  --dusk-5: #3a3568;
+  --dusk-6: #2c2f60;
+  --dusk-7: #1d2753;
+  --dusk-8: #131f47;
+}
+
+/* Northern lights are above the words */
+html:has([data-season='fall']) {
+  --sky-foreground: #fff6ea;
+}
+
+@theme inline {
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ember: var(--ember);
+  --color-ring: var(--ring);
+  --color-sky: var(--sky-foreground);
+  --color-sky-from: var(--sky-from);
+  --color-sky-to: var(--sky-to);
+  --color-night: var(--night);
+  --color-night-deep: var(--night-deep);
+  --color-night-foreground: var(--night-foreground);
+  --color-night-muted: var(--night-muted);
+  /* Below this, a phone is too narrow for the usual */
+  --breakpoint-xs: 24rem;
+  --radius-lg: 0.9rem;
+  --radius-xl: 1.25rem;
+  --shadow-float: 0 0 0 1px rgb(43 32 48 / 0.06), 0 0.6rem 1.8rem -0.6rem rgb(43 32 48 / 0.28);
+  /* Quick at first, then settling */
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --text-hero: clamp(2.75rem, 1.6rem + 4.6vw, 5rem);
+  --text-title: clamp(2rem, 1.5rem + 1.9vw, 2.9rem);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  html {
+    /* Everything grows on large screens */
+    font-size: clamp(1rem, 0.55rem + 0.5vw, 1.5rem);
+    /* The space above each part already makes room for the header */
+    scroll-padding-top: 2rem;
+    interpolate-size: allow-keywords;
+  }
+  body {
+    @apply overflow-x-clip bg-background font-sans text-[1.0625rem] leading-relaxed font-medium text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-semibold text-balance;
+  }
+  :focus-visible,
+  label:has(:focus-visible) {
+    @apply outline-3 outline-offset-3;
+  }
+}
+
+@utility shell {
+  @apply mx-auto w-full max-w-312 px-5;
+}
+@utility part {
+  padding-block: clamp(3.5rem, 7vw, 6rem);
+}
+
+/* Everything arrives the same way: a little from below, one after another */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes behind {
+  to {
+    translate: 0 14%;
+  }
+}
+@layer components {
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .greets > * {
+      animation: arrive 0.9s var(--ease-settle) backwards;
+    }
+    .greets > :nth-child(2) {
+      animation-delay: 0.1s;
+    }
+    .greets > :nth-child(3) {
+      animation-delay: 0.2s;
+    }
+    .arrives {
+      transition:
+        opacity 0.8s ease-out calc(var(--turn, 0) * 110ms),
+        translate 0.9s var(--ease-settle) calc(var(--turn, 0) * 110ms);
+      &:not([data-there]) {
+        opacity: 0;
+        translate: 0 2rem;
+      }
+    }
+    /* What's far away falls behind while scrolling */
+    @supports (animation-timeline: scroll()) {
+      .falls-behind {
+        animation: behind linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100svh;
+      }
+    }
+  }
+
+  /* Answers open and close softly */
+  .answer::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 0.35s var(--ease-settle),
+      opacity 0.35s ease-out,
+      content-visibility 0.35s allow-discrete;
+  }
+  .answer[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::details-content {
+    transition: none !important;
+  }
+}

@@ -2,5 +2,8 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["dist"]
+  "ignorePatterns": ["dist", ".next", "next-env.d.ts"],
+  "overrides": [
+    { "files": ["apps/web/**"], "plugins": ["typescript", "react", "unicorn", "oxc", "jsx-a11y", "nextjs"] }
+  ]
 }
