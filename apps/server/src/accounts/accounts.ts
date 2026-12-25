@@ -1,4 +1,4 @@
-import { parsePrivacy, parseSave, type Person, type Privacy, type Save } from '@campfire/shared';
+import { parsePrivacy, parseSave, type Person, type Privacy, type Role, type Save } from '@campfire/shared';
 
 import type { Database } from '../database';
 import { pictureOf, type DiscordUser } from './discord';
@@ -13,6 +13,13 @@ export interface Account {
   id: string;
   revision: number;
   save: Save | null;
+}
+/** Whoever is signed in, as far as the rest of the server needs to know. */
+export interface Visitor {
+  id: string;
+  /** What Discord knows them by, which stays the same when they delete their account and come back. */
+  discordId: string;
+  role: Role | null;
 }
 interface Row {
   id: string;
@@ -29,7 +36,11 @@ const personOf = ({ discord_id: id, discord_name: name, discord_avatar: avatar }
 const read = ({ id, revision, save }: Row): Account => ({ id, revision, save: parseSave(save) });
 
 export class Accounts {
-  constructor(private database: Database) {}
+  /** `developers` are their IDs at Discord. */
+  constructor(
+    private database: Database,
+    private developers: ReadonlySet<string> = new Set(),
+  ) {}
 
   /** Finds or makes the account of someone from Discord, notes who they are there now, and gives back what goes into their cookie. */
   async signIn({ id: discordId, name, avatar }: DiscordUser) {
@@ -52,10 +63,12 @@ export class Accounts {
   }
 
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */
-  async find(token: string): Promise<(Account & { person: Person | null; privacy: Privacy; renewed: boolean }) | null> {
+  async find(
+    token: string,
+  ): Promise<(Account & Visitor & { person: Person | null; privacy: Privacy; renewed: boolean }) | null> {
     const sql = await this.database.get();
-    const [row]: (Row & Discord & { privacy: unknown; aging: boolean })[] = await sql`
-      SELECT accounts.id, revision, save, privacy, discord_id, discord_name, discord_avatar,
+    const [row]: (Row & Discord & { privacy: unknown; aging: boolean; is_moderator: boolean })[] = await sql`
+      SELECT accounts.id, revision, save, privacy, discord_id, discord_name, discord_avatar, is_moderator,
         expires_at < now() + make_interval(days => ${SESSION_DAYS - RENEW_AFTER}) AS aging
       FROM sessions JOIN accounts ON accounts.id = account_id
       WHERE token_hash = ${hash(token)} AND expires_at > now()`;
@@ -64,7 +77,15 @@ export class Accounts {
       await sql`
         UPDATE sessions SET expires_at = now() + make_interval(days => ${SESSION_DAYS})
         WHERE token_hash = ${hash(token)}`;
-    return { ...read(row), person: personOf(row), privacy: parsePrivacy(row.privacy), renewed: row.aging };
+    const { discord_id: discordId } = row;
+    return {
+      ...read(row),
+      discordId,
+      role: this.developers.has(discordId) ? 'developer' : row.is_moderator ? 'moderator' : null,
+      person: personOf(row),
+      privacy: parsePrivacy(row.privacy),
+      renewed: row.aging,
+    };
   }
 
   /** Saves what was made of `revision`. When there's a newer one from another device, nothing is lost: that one comes back. */

@@ -1,0 +1,448 @@
+import {
+  BANS,
+  CLOSE_AGAIN,
+  CLOSE_BANNED,
+  CLOSE_KICKED,
+  isBan,
+  outranks,
+  type Ban,
+  type Bar,
+  type Bars,
+  type Because,
+  type ClientEvent,
+  type Look,
+  type MeasureAsked,
+  type MeasureResult,
+  type ModerationAnswer,
+  type Playing,
+  type ReportResult,
+  type Role,
+  type ServerEvent,
+} from '@campfire/shared';
+
+import type { Visitor } from '../accounts/accounts';
+import type { Camp } from '../camps/camp';
+import { PassingBlocks, type Traces } from '../friends/passing-blocks';
+import type { ModerationStore, Taken, Whom } from './moderation-store';
+
+/** Someone who plays, or wants to. */
+export interface Person extends Omit<Traces, 'account'> {
+  visitor: Visitor | null;
+  name: string;
+  look: Look;
+}
+export interface Presence extends Person {
+  camp: Camp;
+  send: (event: ServerEvent) => void;
+  close: (code: number, reason: string) => void;
+}
+
+interface Line {
+  text: string;
+  /** Whom it was whispered to, or null for everyone. */
+  to: string | null;
+}
+interface Visit extends Presence {
+  /** What they wrote last, for a report to show it. */
+  lines: Line[];
+}
+
+const HOUR = 60 * 60_000;
+/** How often what's long over is deleted, in ms. */
+const CLEAN = 24 * HOUR;
+/** How much of what someone wrote a report has. */
+const LINES = 12;
+/** How long until someone can report the same person again, in ms. */
+const REPORTED = 10 * 60_000;
+/** How long to wait before asking the database again, after it wasn't there, in ms. */
+const AGAIN = 10_000;
+
+const tracesOf = ({ player, visitor, browser, address }: Person): Traces => ({
+  player,
+  account: visitor?.id ?? null,
+  browser,
+  address,
+});
+/** What someone is known by once they've left. */
+const whomOf = ({ visitor, browser, name, look }: Person): Whom => ({
+  discordId: visitor?.discordId ?? null,
+  browser: visitor ? null : browser,
+  name,
+  look,
+});
+const barOf = ({ reason, note, until }: Taken): Bar => ({ reason, note, until: until?.getTime() ?? null });
+
+/** Looks after the whole game: who can't play, talk or write, who does something about it, and what gets reported. */
+export class Moderation {
+  /** By their ids at the camps. */
+  private visits = new Map<string, Visit>();
+  /** The bans that are on, by their ids. The game can't wait for the database, so all of them are here. */
+  private bans = new Map<string, Taken>();
+  /** What else tells banned players apart, by the ids of their bans. Addresses are never written down. */
+  private passing: PassingBlocks;
+  /** When someone was last reported, by who did and who it was. */
+  private reported = new Map<string, number>();
+  /** When to load the bans, or null once that's done. */
+  private loadAt: number | null = 0;
+  private cleanAt = 0;
+  /** Hears when an account has to be given other passes for the voice chat. */
+  onVoice: (account: string) => void = () => {};
+
+  constructor(
+    private store: ModerationStore,
+    private developers: ReadonlySet<string>,
+    private now: () => number = Date.now,
+  ) {
+    this.passing = new PassingBlocks(now);
+  }
+
+  private async load() {
+    this.loadAt = Infinity;
+    try {
+      const bans = await this.store.bans();
+      for (const ban of bans) this.bans.set(ban.id, ban);
+      this.loadAt = null;
+      // Those who were faster than the database
+      for (const visit of this.visits.values()) this.check(visit);
+    } catch (error) {
+      console.error('Loading the bans:', error);
+      this.loadAt = this.now() + AGAIN;
+    }
+  }
+
+  /** For calling about once a second: ends what's over. */
+  goOn() {
+    const now = this.now();
+    if (this.loadAt !== null && now >= this.loadAt) void this.load();
+    if (now >= this.cleanAt) {
+      this.cleanAt = now + CLEAN;
+      this.store.clean().catch((error: unknown) => console.error('Deleting what is long over:', error));
+    }
+    for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.end(ban);
+    for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
+  }
+
+  private isAbout(ban: Taken, who: Person) {
+    if (ban.discordId !== null && ban.discordId === who.visitor?.discordId) return true;
+    // They may well have been at the same place as whom they banned
+    if (who.visitor?.role) return false;
+    if (ban.browser !== null && ban.browser === who.browser) return true;
+    return this.passing.has(ban.id, tracesOf(who));
+  }
+
+  /** What keeps someone from something, if anything does: what lasts the longest. */
+  private banOf(who: Person, kind: Ban) {
+    const until = (ban: Taken) => ban.until?.getTime() ?? Infinity;
+    return this.bans
+      .values()
+      .filter((ban) => ban.measure === kind && until(ban) > this.now() && this.isAbout(ban, who))
+      .reduce<Taken | null>((longest, ban) => (longest && until(longest) >= until(ban) ? longest : ban), null);
+  }
+
+  private barsOf(who: Person) {
+    const bars: Bars = {};
+    for (const kind of BANS) {
+      const ban = this.banOf(who, kind);
+      if (ban) bars[kind] = barOf(ban);
+    }
+    return bars;
+  }
+
+  /** Whether someone can play. If not, they hear why. */
+  letsIn(who: Person, send: (event: ServerEvent) => void) {
+    const ban = this.banOf(who, 'game');
+    if (!ban) return true;
+    // They may try again as a guest, or from somewhere else
+    this.passing.add(ban.id, { ...tracesOf(who), name: who.name, look: who.look }, this.here);
+    send({ type: 'measure', measure: 'game', lifted: false, ...barOf(ban) });
+    return false;
+  }
+
+  /** Whether it takes knowing someone's account to tell if they can play. */
+  isInDoubt(who: Person) {
+    return who.visitor === null && this.banOf(who, 'game') !== null;
+  }
+
+  mayTalk(who: Person) {
+    return this.banOf(who, 'voice') === null;
+  }
+
+  /** The same for an account, wherever it plays. */
+  mayAccountTalk(account: string) {
+    const visit = this.visits.values().find(({ visitor }) => visitor?.id === account);
+    return !visit || this.mayTalk(visit);
+  }
+
+  /** Whether someone at a camp can write. */
+  mayWrite(player: string) {
+    const visit = this.visits.get(player);
+    return !visit || this.banOf(visit, 'chat') === null;
+  }
+
+  private get here() {
+    return [...this.visits.values()].map(tracesOf);
+  }
+
+  /** Someone came to a camp. */
+  enter(presence: Presence) {
+    const visit = { ...presence, lines: [] };
+    this.visits.set(visit.player, visit);
+    if (!this.check(visit) || !visit.visitor?.role) return;
+    visit.camp.setRole(visit.player, visit.visitor.role);
+    void this.store
+      .countReports()
+      .then((open) => visit.send({ type: 'reports', open, news: null }))
+      .catch(cantTell);
+  }
+
+  leave(player: string) {
+    this.visits.delete(player);
+  }
+
+  /** Sends someone away who can't play, and tells the others what they can't do. */
+  private check(visit: Visit) {
+    if (!this.letsIn(visit, visit.send)) {
+      visit.close(CLOSE_BANNED, 'They are banned');
+      return false;
+    }
+    const bars = this.barsOf(visit);
+    if (Object.keys(bars).length) visit.send({ type: 'bars', bars });
+    return true;
+  }
+
+  /** Remembers what someone wrote, for a while. */
+  hear(player: string, text: string, to: string | null) {
+    const visit = this.visits.get(player);
+    if (visit) visit.lines = [...visit.lines, { text, to }].slice(-LINES);
+  }
+
+  private roleOf(player: string) {
+    return this.visits.get(player)?.visitor?.role ?? null;
+  }
+
+  /** What those who look after the game do at a camp. */
+  handle(player: string, event: Extract<ClientEvent, { type: 'ghost' | 'go-to' | 'bring' | 'announce' }>) {
+    const visit = this.visits.get(player);
+    const role = this.roleOf(player);
+    if (!visit?.visitor || !role) return;
+    switch (event.type) {
+      case 'ghost':
+        visit.camp.haunt(player, event);
+        return;
+      case 'go-to': {
+        const other = this.visits.get(event.to);
+        if (!other) return;
+        if (other.camp === visit.camp) {
+          visit.camp.putBeside(player, event.to);
+          return;
+        }
+        this.heading.set(visit.visitor.id, event.to);
+        const { code, name } = other.camp.about;
+        visit.send({ type: 'follow', name: other.name, camp: { code, name } });
+        return;
+      }
+      case 'bring': {
+        const other = this.visits.get(event.who);
+        if (other?.camp !== visit.camp || !outranks(role, other.visitor?.role ?? null)) return;
+        visit.camp.putBeside(event.who, player, visit.name);
+        return;
+      }
+      case 'announce':
+        if (role === 'developer')
+          for (const { send } of this.visits.values()) send({ type: 'announcement', text: event.text });
+    }
+  }
+
+  /** To whom at another camp someone is on their way, by their accounts. */
+  private heading = new Map<string, string>();
+
+  /** They got there. */
+  arrive(player: string) {
+    const visit = this.visits.get(player);
+    if (!visit?.visitor) return;
+    const to = this.heading.get(visit.visitor.id);
+    if (!to) return;
+    this.heading.delete(visit.visitor.id);
+    visit.camp.putBeside(player, to);
+  }
+
+  /** The visits of whoever something is about, who may be there more than once. */
+  private visitsOf(whom: Whom) {
+    return [...this.visits.values()].filter(({ visitor, browser }) =>
+      whom.discordId !== null
+        ? visitor?.discordId === whom.discordId
+        : !visitor && browser !== null && browser === whom.browser,
+    );
+  }
+
+  /** Does something about someone who plays, or whom a report is about, which is dealt with then. */
+  async measure(
+    by: Visitor,
+    { measure, hours, reason, note }: MeasureAsked,
+    target: { player: string } | { report: string },
+  ): Promise<MeasureResult> {
+    const there = 'player' in target ? this.visits.get(target.player) : undefined;
+    const whom = there ? whomOf(there) : 'report' in target ? await this.store.reported(target.report) : null;
+    if (!whom) return 'gone';
+    if (!outranks(by.role, await this.roleFor(whom))) return 'staff';
+    if (measure === 'voice' && whom.discordId === null) return 'guest';
+    const visits = there && !this.visitsOf(whom).includes(there) ? [there] : this.visitsOf(whom);
+    if (!isBan(measure) && !visits.length) return 'gone';
+
+    const at = new Date(this.now());
+    const until = isBan(measure) && hours !== null ? new Date(at.getTime() + hours * HOUR) : null;
+    const taken: Taken = {
+      ...whom,
+      id: crypto.randomUUID(),
+      measure,
+      reason,
+      note,
+      by: await this.nameOf(by),
+      at,
+      until,
+    };
+    if (isBan(measure)) {
+      this.bans.set(taken.id, taken);
+      for (const visit of visits)
+        this.passing.add(taken.id, { ...tracesOf(visit), name: visit.name, look: visit.look }, this.here);
+    }
+    for (const visit of visits) {
+      visit.send({ type: 'measure', measure, reason, note, until: until?.getTime() ?? null, lifted: false });
+      if (measure === 'kick') visit.close(CLOSE_KICKED, 'They were sent out');
+      if (measure === 'game') visit.close(CLOSE_BANNED, 'They are banned');
+      if (measure === 'chat') visit.send({ type: 'bars', bars: this.barsOf(visit) });
+    }
+    if (measure === 'voice') this.renewVoice(visits);
+    await this.store.add(taken);
+    if ('report' in target) await this.handleReport(by, target.report);
+    return 'done';
+  }
+
+  private async roleFor(whom: Whom): Promise<Role | null> {
+    if (whom.discordId === null) return null;
+    if (this.developers.has(whom.discordId)) return 'developer';
+    return (await this.store.isModerator(whom.discordId)) ? 'moderator' : null;
+  }
+
+  private async nameOf({ id }: Visitor) {
+    return this.visits.values().find(({ visitor }) => visitor?.id === id)?.name ?? (await this.store.nameOf(id));
+  }
+
+  /**
+   * The pass they have for the voice chat stays good for a while, whatever a changed browser does with it. As someone new
+   * at the camp, nobody listens to who they were before.
+   */
+  private renewVoice(visits: readonly Visit[]) {
+    for (const account of new Set(visits.map(({ visitor }) => visitor?.id))) if (account) this.onVoice(account);
+    for (const visit of visits) visit.close(CLOSE_AGAIN, 'They need another pass');
+  }
+
+  /** A ban is over. */
+  private end(ban: Taken) {
+    const visits = [...this.visits.values()].filter((visit) => this.isAbout(ban, visit));
+    this.bans.delete(ban.id);
+    this.passing.clear(ban.id);
+    const { measure, reason, note } = ban;
+    for (const visit of visits) {
+      // There may be another one
+      if (!isBan(measure) || this.banOf(visit, measure)) continue;
+      visit.send({ type: 'measure', measure, reason, note, until: null, lifted: true });
+      visit.send({ type: 'bars', bars: this.barsOf(visit) });
+      if (measure === 'voice') this.renewVoice([visit]);
+    }
+  }
+
+  /** Ends a ban early. */
+  async lift(by: Visitor, id: string) {
+    const ban = this.bans.get(id);
+    if (!ban) return false;
+    this.end(ban);
+    await this.store.lift(id, await this.nameOf(by));
+    return true;
+  }
+
+  /** Someone reports a player at the same camp. */
+  async report(from: string, player: string, because: Because): Promise<ReportResult> {
+    const other = this.visits.get(player);
+    const me = this.visits
+      .values()
+      .find(({ visitor, browser, camp }) => (visitor?.id ?? browser) === from && camp === other?.camp);
+    if (!other || !me || other === me) return 'gone';
+    const whom = whomOf(other);
+    const pair = `${from} ${whom.discordId ?? whom.browser ?? player}`;
+    if (this.reported.has(pair)) return 'often';
+    this.reported.set(pair, this.now());
+    // Only what they could read themselves
+    const lines = other.lines.filter(({ to }) => to === null || to === me.player).map(({ text }) => text);
+    try {
+      await this.store.addReport(whom, because, me.name, other.camp.about.name, lines);
+    } catch (error) {
+      this.reported.delete(pair);
+      throw error;
+    }
+    await this.tellStaff({ name: other.name, by: me.name });
+    return 'done';
+  }
+
+  private async tellStaff(news: { name: string; by: string } | null) {
+    const open = await this.store.countReports();
+    for (const { visitor, send } of this.visits.values()) if (visitor?.role) send({ type: 'reports', open, news });
+  }
+
+  async handleReport(by: Visitor, id: string) {
+    await this.store.handle(id, await this.nameOf(by));
+    await this.tellStaff(null);
+  }
+
+  /** Has someone at a camp help to look after the game. False if they have no account. */
+  async appoint(player: string) {
+    const other = this.visits.get(player)?.visitor;
+    if (!other) return false;
+    await this.setModerator(other.id, true);
+    return true;
+  }
+
+  async setModerator(account: string, on: boolean) {
+    await this.store.setModerator(account, on);
+    for (const visit of this.visits.values()) {
+      if (visit.visitor?.id !== account || visit.visitor.role === 'developer') continue;
+      visit.visitor = { ...visit.visitor, role: on ? 'moderator' : null };
+      visit.camp.setRole(visit.player, visit.visitor.role);
+      if (on) visit.send({ type: 'reports', open: await this.store.countReports(), news: null });
+    }
+  }
+
+  async answer({ role }: Visitor): Promise<ModerationAnswer> {
+    const [reports, measures, moderators] = await Promise.all([
+      this.store.reports(),
+      this.store.measures(),
+      role === 'developer' ? this.store.moderators() : [],
+    ]);
+    const playing = [...this.visits.values()].map((visit): Playing => {
+      const { code, name } = visit.camp.about;
+      return {
+        player: visit.player,
+        name: visit.name,
+        look: visit.look,
+        role: visit.visitor?.role ?? null,
+        isGuest: visit.visitor === null,
+        camp: { code, name },
+        bars: this.barsOf(visit),
+      };
+    });
+    return {
+      playing: playing.toSorted((a, b) => a.name.localeCompare(b.name)),
+      reports: reports.map(({ whom, ...report }) => ({ ...report, player: this.visitsOf(whom)[0]?.player ?? null })),
+      measures,
+      moderators,
+    };
+  }
+
+  /** Someone at a camp, for its owner to send them out. */
+  at(camp: Camp, player: string) {
+    const visit = this.visits.get(player);
+    return visit?.camp === camp ? visit : null;
+  }
+}
+
+const cantTell = (error: unknown) => console.error('Telling about reports:', error);

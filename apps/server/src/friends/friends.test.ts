@@ -26,7 +26,7 @@ describe.skipIf(!url)('friends', () => {
   let annas: Camp;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, reports, accounts, migrations`;
     await database.get();
   });
   beforeEach(async () => {
@@ -397,6 +397,7 @@ describe.skipIf(!url)('friends', () => {
   test('only answers those who are signed in, and only the game itself', async () => {
     const visitors = {
       origin: ORIGIN,
+      visitorOf: async () => null,
       accountOf: async (request: Request) => people[request.headers.get('Who') as Who] ?? null,
     };
     using server = Bun.serve({ port: 0, routes: friendRoutes(friends, visitors), fetch: () => new Response() });

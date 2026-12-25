@@ -3,6 +3,7 @@ import { isFood, type Food, type Snack } from './cooking';
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
+import type { Bars, Because, Measure, Role } from './moderation';
 import type { Party, PartyInvite, PartyNews } from './parties';
 import type { Point } from './props';
 import { parseRule, type RuleChange } from './rules';
@@ -30,6 +31,12 @@ export const CLOSE_GONE = 4002;
 export const CLOSE_BLOCKED = 4003;
 /** Close code for a guest at a camp that is only for players with an account. */
 export const CLOSE_GUEST = 4004;
+/** Close code for someone who isn't allowed to play. They hear why right before. */
+export const CLOSE_BANNED = 4005;
+/** Close code for someone who was sent out, and may come back. */
+export const CLOSE_KICKED = 4006;
+/** Close code for someone who has to come back right away, as someone new to the others: with another pass for the voice chat. */
+export const CLOSE_AGAIN = 4007;
 
 /** How many random bytes the id is made of that a browser gives itself. */
 export const BROWSER_BYTES = 16;
@@ -71,6 +78,8 @@ export interface Player {
   name: string;
   /** Whether the camp is theirs. */
   isOwner: boolean;
+  /** Whether they look after the whole game. */
+  role: Role | null;
   look: Look;
   pose: Pose;
   /** An emote that goes on until they move, for those who join in the middle of it. */
@@ -92,7 +101,8 @@ export interface Player {
 export type ClientEvent =
   /**
    * `camp` is its code, or null for everyone's. `browser` is an id the browser made up for itself, to know a blocked
-   * guest by. `at` is where the player was before losing the connection.
+   * guest by. `at` is where the player was before losing the connection. `hidden` is for those who look after the game, to
+   * come without anyone seeing them.
    */
   | {
       type: 'join';
@@ -101,6 +111,7 @@ export type ClientEvent =
       camp: string | null;
       browser: string | null;
       at?: Pose | undefined;
+      hidden?: boolean | undefined;
     }
   | { type: 'move'; pose: Pose }
   /** Null to stop, such as to stand up again. `seed` is for dances: someone else's to dance along with them. */
@@ -138,7 +149,14 @@ export type ClientEvent =
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
-  | { type: 'party-chat'; text: string };
+  | { type: 'party-chat'; text: string }
+  /** Only for those who look after the game: be seen by nobody, and fly. */
+  | { type: 'ghost'; hidden?: boolean | undefined; flying?: boolean | undefined }
+  /** Also only for them: go to someone, wherever they are, or have someone at the same camp come. */
+  | { type: 'go-to'; to: string }
+  | { type: 'bring'; who: string }
+  /** Only for developers: tell something to everyone who plays. */
+  | { type: 'announce'; text: string };
 
 export type ServerEvent =
   /** `time` is the server's clock in ms, here and below. */
@@ -206,15 +224,27 @@ export type ServerEvent =
   /** Someone in their party wrote to it, who may be themselves. */
   | { type: 'party-chat'; id: string; name: string; text: string }
   /** What lets them talk to their party, on servers with voice chat. */
-  | { type: 'party-voice'; party: string; url: string; token: string }
+  | { type: 'party-voice'; party: string; member: string; url: string; token: string }
   /** The leader of their party went to another camp, so they go there too. */
   | { type: 'follow'; name: string; camp: { code: string | null; name: string } }
   /** What lets them into the camp's voice chat, on servers that have one. */
   | { type: 'voice'; url: string; token: string }
   /** There is one, but only for those with an account. */
   | { type: 'voice-closed' }
-  /** The server didn't accept a move: go back here. */
-  | { type: 'correct'; pose: Pose };
+  /** The server didn't accept a move: go back here. Or someone who looks after the game, `by` name, put them there. */
+  | { type: 'correct'; pose: Pose; by?: string }
+  /** Someone looks after the game, or doesn't anymore. The first one to hear it is themselves, and what it lets them do. */
+  | { type: 'role'; id: string; role: Role | null; mayChange?: boolean }
+  /** Whether nobody sees them, and whether they can fly. */
+  | { type: 'ghost'; hidden: boolean; flying: boolean }
+  /** What they can't do for now. */
+  | { type: 'bars'; bars: Bars }
+  /** Something was done about them, `until` when, or it was `lifted`. */
+  | ({ type: 'measure'; measure: Measure; until: number | null; lifted: boolean } & Because)
+  /** For those who look after the game: how many reports there are to look at, and what the new one is. */
+  | { type: 'reports'; open: number; news: { name: string; by: string } | null }
+  /** From the developers to everyone. */
+  | { type: 'announcement'; text: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
@@ -251,7 +281,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       // Never to another camp than the one they meant
       if (!name || ((event.camp ?? null) !== null && !camp)) return null;
       const browser = parseBrowser(event.browser);
-      return { type: 'join', name, look, camp, browser, at: parsePose(event.at) ?? undefined };
+      const hidden = event.hidden === true || undefined;
+      return { type: 'join', name, look, camp, browser, at: parsePose(event.at) ?? undefined, hidden };
     }
     case 'move': {
       const pose = parsePose(event.pose);
@@ -326,6 +357,21 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'party-chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       return text ? { type: 'party-chat', text } : null;
+    }
+    case 'ghost': {
+      const { hidden, flying } = event;
+      const isSwitch = (value: unknown) => value === undefined || typeof value === 'boolean';
+      return isSwitch(hidden) && isSwitch(flying)
+        ? { type: 'ghost', hidden: hidden as boolean | undefined, flying: flying as boolean | undefined }
+        : null;
+    }
+    case 'go-to':
+      return typeof event.to === 'string' ? { type: 'go-to', to: event.to } : null;
+    case 'bring':
+      return typeof event.who === 'string' ? { type: 'bring', who: event.who } : null;
+    case 'announce': {
+      const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
+      return text ? { type: 'announce', text } : null;
     }
     default:
       return null;

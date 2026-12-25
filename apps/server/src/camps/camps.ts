@@ -15,7 +15,7 @@ interface OpenCamp {
   lastUsed: number;
 }
 
-const listingOf = ({ about, size }: Camp): CampListing => ({ ...about, players: size });
+const listingOf = ({ about, shown }: Camp): CampListing => ({ ...about, players: shown });
 
 /** All the camps on this server: everyone's, which is always open, and those that someone owns, while they're used. */
 export class Camps {
@@ -75,8 +75,8 @@ export class Camps {
   list(): CampListing[] {
     const others = [...this.open.values()]
       .map(({ camp }) => camp)
-      .filter((camp) => camp.about.isPublic && camp.size > 0);
-    return [this.everyones, ...others.toSorted((a, b) => b.size - a.size)].map(listingOf);
+      .filter((camp) => camp.about.isPublic && camp.shown > 0);
+    return [this.everyones, ...others.toSorted((a, b) => b.shown - a.shown)].map(listingOf);
   }
 
   /** What there is to know about a camp before joining it. */
@@ -120,7 +120,7 @@ export class Camps {
   }
 
   get players() {
-    return this.all.reduce((sum, { size }) => sum + size, 0);
+    return this.all.reduce((sum, { shown }) => sum + shown, 0);
   }
 
   /** For calling as often as positions are sent. */

@@ -1,4 +1,5 @@
 import {
+  CLOSE_BANNED,
   CLOSE_BLOCKED,
   CLOSE_FULL,
   CLOSE_GONE,
@@ -10,7 +11,8 @@ import {
   type ServerEvent,
 } from '@campfire/shared';
 
-import { setUpAccounts } from './accounts';
+import { readDevelopers, setUpAccounts } from './accounts';
+import type { Visitor } from './accounts/accounts';
 import { addressOf } from './address';
 import type { Camp } from './camps/camp';
 import { CampStore } from './camps/camp-store';
@@ -22,6 +24,10 @@ import { FriendStore } from './friends/friend-store';
 import { Friends } from './friends/friends';
 import { guestOf } from './friends/guests';
 import { friendRoutes } from './friends/routes';
+import { Doors } from './moderation/kept-out';
+import { Moderation, type Person } from './moderation/moderation';
+import { ModerationStore } from './moderation/moderation-store';
+import { moderationRoutes } from './moderation/routes';
 import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
 import { setUpVoice } from './voice';
@@ -29,7 +35,7 @@ import { setUpVoice } from './voice';
 interface SocketData {
   id: string;
   /** Who it is, if they are signed in. */
-  account: Promise<string | null>;
+  visitor: Promise<Visitor | null>;
   /** The id that their browser made up for itself, once they have asked to join. */
   browser: string | null;
   /** Where they connect from, if that can be told. */
@@ -49,6 +55,9 @@ const PROXIES = Number(Bun.env.PROXIES ?? 0);
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
 const { routes, visitors } = setUpAccounts(Bun.env, database);
 const friends = database && visitors && new Friends(new FriendStore(database));
+const moderation =
+  database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
+const doors = database && moderation && new Doors(database, moderation);
 const camps = new Camps(database && new CampStore(database), visitors !== null);
 
 const voice = setUpVoice(Bun.env);
@@ -57,14 +66,17 @@ const files = Bun.env.GAME_FILES ? await openFiles(Bun.env.GAME_FILES) : null;
 
 const parties =
   friends &&
-  new Parties(friends, (party, member, send) => {
-    void voice?.passFor(member, `party-${party}`).then((pass) => send({ type: 'party-voice', party, ...pass }));
+  new Parties(friends, (party, member, account, send) => {
+    void voice
+      ?.passFor(member, `party-${party}`, moderation?.mayAccountTalk(account))
+      .then((pass) => send({ type: 'party-voice', party, member, ...pass }));
   });
+if (moderation) moderation.onVoice = (account) => parties?.renew(account);
 
 const cantTell = (error: unknown) => console.error('Telling friends:', error);
 
 /** Their account, or what they go by as a guest. */
-const whoIs = async ({ account, browser }: SocketData) => (await account) ?? guestOf(browser);
+const whoIs = async ({ visitor, browser }: SocketData) => (await visitor)?.id ?? guestOf(browser);
 
 /** What was sent last, as most of it goes to everyone at a camp. */
 let last: { event: ServerEvent; text: string } | null = null;
@@ -79,40 +91,58 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     socket.close(CLOSE_GONE, 'There is no such camp');
     return;
   }
-  // Nobody owns everyone's camp, so nobody has to wait there either
-  const account = event.camp === null ? null : await socket.data.account;
+  const { id, address } = socket.data;
+  const { name, look, browser } = event;
+  const guest: Person = { player: id, visitor: null, name, look, browser, address };
+  // Nobody owns everyone's camp, so nearly nobody has to wait there either
+  const waits = event.camp !== null || event.hidden || moderation?.isInDoubt(guest);
+  const known: Person = { ...guest, visitor: waits ? await socket.data.visitor : null };
+  const account = known.visitor?.id ?? null;
+  const role = known.visitor?.role ?? null;
+  const send = (out: ServerEvent) => void socket.send(out.type === 'moves' ? packMoves(out) : textOf(out));
+  if (moderation?.letsIn(known, send) === false) {
+    socket.close(CLOSE_BANNED, 'They are banned');
+    return;
+  }
   if (camp.about.accountsOnly && account === null) {
     socket.close(CLOSE_GUEST, 'This camp is only for players with an account');
     return;
   }
-  const { id, address } = socket.data;
-  const { name, look, browser } = event;
   const who = { player: id, name, look, browser, address };
-  if (await friends?.isUnwanted({ ...who, account }, camp)) {
+  // Those who look after the game get in everywhere
+  if (!role && ((await friends?.isUnwanted({ ...who, account }, camp)) || (await doors?.isShut(camp, known)))) {
     socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
     return;
   }
   // They may have left while this took its time
   if (socket.readyState !== WebSocket.OPEN) return;
-  if (!camp.hasRoomFor(account)) {
+  if (!role && !camp.hasRoomFor(account)) {
     socket.close(CLOSE_FULL, 'The camp is full');
     return;
   }
   socket.data.camp = camp;
-  const send = (out: ServerEvent) => void socket.send(out.type === 'moves' ? packMoves(out) : textOf(out));
-  camp.join(id, event, send, account);
-  const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
+  camp.join(id, event, send, account, role);
   // They can already play while they get this
-  void socket.data.account.then((visitor) => {
+  void socket.data.visitor.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
+    const person: Person = { ...guest, visitor };
+    const close = (code: number, reason: string) => socket.close(code, reason);
+    moderation?.enter({ ...person, camp, send, close });
+    // It may have been their last visit
+    if (socket.readyState !== WebSocket.OPEN) return;
+    moderation?.arrive(id);
     // Without an account, someone who bothers others would just be the next guest. Where nobody has one, it's for everyone.
     if (voice && visitors && visitor === null) send({ type: 'voice-closed' });
     else
-      void voice?.passFor(id, event.camp ?? 'everyone').then((pass) => {
+      void voice?.passFor(id, event.camp ?? 'everyone', moderation?.mayTalk(person)).then((pass) => {
         if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
       });
-    friends?.enter({ ...who, account: visitor, camp, send, remove }).catch(cantTell);
-    const partyOf = visitor ?? guestOf(browser);
+    const remove = () => {
+      if (!visitor?.role) close(CLOSE_BLOCKED, 'The owner does not want them there');
+    };
+    const isHidden = () => camp.isHidden(id);
+    friends?.enter({ ...who, account: visitor?.id ?? null, camp, send, remove, isHidden }).catch(cantTell);
+    const partyOf = visitor?.id ?? guestOf(browser);
     if (partyOf) parties?.enter(partyOf);
   });
 }
@@ -125,6 +155,7 @@ const server = Bun.serve<SocketData>({
     ...campRoutes(camps, visitors),
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
+    ...(moderation && doors && visitors && moderationRoutes(moderation, doors, camps, visitors)),
   },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
@@ -135,9 +166,9 @@ const server = Bun.serve<SocketData>({
     if (pathname === '/ws') {
       // Another website that someone has open can't act as them
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
-      const account = isFromHere ? visitors.accountOf(request).catch(() => null) : Promise.resolve(null);
+      const visitor = isFromHere ? visitors.visitorOf(request).catch(() => null) : Promise.resolve(null);
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
-      const data = { id: crypto.randomUUID(), account, browser: null, address, joining: false, camp: null };
+      const data = { id: crypto.randomUUID(), visitor, browser: null, address, joining: false, camp: null };
       if (self.upgrade(request, { data })) return;
     }
     return files?.(request) ?? new Response('Not found', { status: 404 });
@@ -151,6 +182,13 @@ const server = Bun.serve<SocketData>({
       if (!event) return;
       const { data } = socket;
       if (event.type !== 'join') {
+        if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {
+          moderation?.handle(data.id, event);
+          if (event.type === 'ghost') friends?.vanish(data.id).catch(cantTell);
+          return;
+        }
+        // They know, as the game tells them when they try
+        if ((event.type === 'chat' || event.type === 'party-chat') && moderation?.mayWrite(data.id) === false) return;
         if (event.type === 'party-chat') {
           void whoIs(data).then((who) => who && parties?.say(who, event.text));
           return;
@@ -162,6 +200,7 @@ const server = Bun.serve<SocketData>({
           socket.send(JSON.stringify(closed));
           return;
         }
+        if (event.type === 'chat') moderation?.hear(data.id, event.text, event.to ?? null);
         data.camp?.handle(data.id, event);
         return;
       }
@@ -175,6 +214,7 @@ const server = Bun.serve<SocketData>({
     },
     close({ data }) {
       data.camp?.leave(data.id);
+      moderation?.leave(data.id);
       friends?.leave(data.id).catch(cantTell);
       void whoIs(data).then((who) => who && parties?.leave(who));
     },
@@ -183,8 +223,10 @@ const server = Bun.serve<SocketData>({
 
 setInterval(() => camps.move(), 1000 / SEND_RATE);
 camps.goOn();
+moderation?.goOn();
 setInterval(() => {
   camps.goOn();
+  moderation?.goOn();
   parties?.goOn();
 }, 1000);
 

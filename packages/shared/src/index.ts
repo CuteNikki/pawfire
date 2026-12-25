@@ -8,6 +8,7 @@ export * from './fish';
 export * from './friends';
 export * from './land';
 export * from './looks';
+export * from './moderation';
 export * from './movement';
 export * from './moves';
 export * from './parties';

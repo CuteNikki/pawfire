@@ -3,6 +3,9 @@ import type { Routes } from '../http';
 import { Accounts } from './accounts';
 import { accountRoutes, noAccounts, type Visitors } from './routes';
 
+/** The IDs at Discord of those who run the game, separated by commas or spaces. */
+export const readDevelopers = (list = '') => new Set(list.split(/[\s,]+/).filter(Boolean));
+
 /** Accounts need a database and an app at Discord. Without them, everyone plays as a guest. */
 export function setUpAccounts(
   env: Record<string, string | undefined>,
@@ -17,7 +20,7 @@ export function setUpAccounts(
   }
   const { origin } = new URL(PUBLIC_URL);
   return accountRoutes({
-    accounts: new Accounts(database),
+    accounts: new Accounts(database, readDevelopers(env['DEVELOPERS'])),
     discord: {
       id: DISCORD_CLIENT_ID,
       secret: DISCORD_CLIENT_SECRET,

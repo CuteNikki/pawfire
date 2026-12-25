@@ -1,0 +1,379 @@
+import { SQL } from 'bun';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+
+import {
+  CLOSE_AGAIN,
+  CLOSE_BANNED,
+  CLOSE_BLOCKED,
+  CLOSE_KICKED,
+  randomLook,
+  type CampDetails,
+  type MeasureAsked,
+  type Role,
+  type ServerEvent,
+} from '@campfire/shared';
+
+import type { Visitor } from '../accounts/accounts';
+import { Camp } from '../camps/camp';
+import type { Camps } from '../camps/camps';
+import { openDatabase } from '../database';
+import { Doors } from './kept-out';
+import { Moderation, type Person } from './moderation';
+import { ModerationStore } from './moderation-store';
+import { moderationRoutes } from './routes';
+
+/** These need a database of their own, which they empty: see the README. */
+const url = Bun.env['TEST_DATABASE_URL'];
+const ORIGIN = 'http://game.test';
+const HOUR = 60 * 60_000;
+const details: CampDetails = { name: 'Cozy corner', isPublic: true, accountsOnly: false, size: 4, tags: [], seed: 3 };
+
+describe.skipIf(!url)('moderation', () => {
+  const database = openDatabase(url ?? '');
+  const sql = new SQL(url ?? '');
+  const people = {
+    dev: Bun.randomUUIDv7(),
+    mod: Bun.randomUUIDv7(),
+    anna: Bun.randomUUIDv7(),
+    ben: Bun.randomUUIDv7(),
+  };
+  type Who = keyof typeof people;
+  const roles: Partial<Record<Who, Role>> = { dev: 'developer', mod: 'moderator' };
+  const clock = { now: 0 };
+  let store: ModerationStore;
+  let moderation: Moderation;
+  let hub: Camp;
+  let annas: Camp;
+
+  beforeAll(async () => {
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, reports, accounts, migrations`;
+    await database.get();
+  });
+  const start = async () => {
+    store = new ModerationStore(database);
+    moderation = new Moderation(store, new Set(['discord dev']), () => clock.now);
+    moderation.goOn();
+    // It loads the bans by itself
+    await store.bans();
+    await Bun.sleep(20);
+  };
+  beforeEach(async () => {
+    await sql`DELETE FROM accounts`;
+    await sql`DELETE FROM measures`;
+    await sql`DELETE FROM reports`;
+    for (const [name, id] of Object.entries(people))
+      await sql`
+        INSERT INTO accounts (id, discord_id, save, is_moderator)
+        VALUES (${id}, ${`discord ${name}`}, ${JSON.stringify({ name, look: randomLook() })}::text::jsonb, ${name === 'mod'})`;
+    clock.now = Date.now();
+    hub = new Camp(undefined, undefined, undefined, undefined, 'nobody');
+    annas = new Camp(undefined, undefined, undefined, { ...details, code: 'BCDFGH' }, { account: people.anna });
+    await start();
+  });
+  afterAll(async () => {
+    await Promise.all([database.close(), sql.close()]);
+  });
+
+  const visitorOf = (who: Who): Visitor => ({ id: people[who], discordId: `discord ${who}`, role: roles[who] ?? null });
+  const person = (who: Who | 'guest', more: Partial<Person> = {}): Person => ({
+    player: crypto.randomUUID(),
+    visitor: who === 'guest' ? null : visitorOf(who),
+    name: who,
+    look: randomLook(),
+    browser: null,
+    address: null,
+    ...more,
+  });
+  /** Someone at a camp, by an id that is their name. */
+  function visit(who: Who | 'guest', camp = hub, more: Partial<Person> = {}) {
+    const heard: ServerEvent[] = [];
+    const seen: { closed: number | null } = { closed: null };
+    const player = more.player ?? who;
+    const send = (event: ServerEvent) => void heard.push(structuredClone(event));
+    const one = person(who, { player, ...more });
+    camp.join(player, { type: 'join', name: who, look: one.look, camp: null, browser: null }, send);
+    const close = (code: number) => {
+      seen.closed = code;
+      camp.leave(player);
+      moderation.leave(player);
+    };
+    moderation.enter({ ...one, camp, send, close });
+    return { heard, seen, types: () => heard.splice(0).map(({ type }) => type) };
+  }
+  const letsIn = (one: Person) => moderation.letsIn(one, () => {});
+  const asked = (measure: MeasureAsked['measure'], hours: MeasureAsked['hours'] = null): MeasureAsked => ({
+    measure,
+    hours,
+    reason: 'insults',
+    note: 'not nice',
+  });
+  const act = (by: Who, player: string, ...what: Parameters<typeof asked>) =>
+    moderation.measure(visitorOf(by), asked(...what), { player });
+
+  test('a ban keeps someone out, also after deleting their account and as a guest', async () => {
+    visit('mod');
+    const ben = visit('ben', hub, { browser: 'bens', address: '1.2.3.4' });
+    expect(await act('mod', 'ben', 'game', 24)).toBe('done');
+    expect(ben.seen.closed).toBe(CLOSE_BANNED);
+    expect(ben.heard.at(-1)).toMatchObject({
+      type: 'measure',
+      measure: 'game',
+      note: 'not nice',
+      until: clock.now + 24 * HOUR,
+    });
+    expect(letsIn(person('ben'))).toBe(false);
+    expect(letsIn(person('ben', { visitor: { ...visitorOf('ben'), id: Bun.randomUUIDv7() } }))).toBe(false);
+    expect(letsIn(person('guest', { browser: 'bens' }))).toBe(false);
+    expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.4' }))).toBe(false);
+    // Whoever tries from another browser is known by that one from then on
+    expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.5' }))).toBe(false);
+    expect(letsIn(person('guest', { browser: 'new', address: '1.2.3.6' }))).toBe(true);
+    // Someone else with an account may live there too
+    expect(letsIn(person('anna', { address: '1.2.3.4' }))).toBe(true);
+    expect(letsIn(person('dev', { browser: 'bens' }))).toBe(true);
+
+    // The server starts again
+    await start();
+    expect(letsIn(person('ben'))).toBe(false);
+    clock.now += 25 * HOUR;
+    moderation.goOn();
+    expect(letsIn(person('ben'))).toBe(true);
+  });
+
+  test('a banned guest is known by their browser, and their address is never written down', async () => {
+    visit('mod');
+    visit('guest', hub, { browser: 'guests', address: '1.2.3.4' });
+    expect(await act('mod', 'guest', 'voice')).toBe('guest');
+    expect(await act('mod', 'guest', 'game')).toBe('done');
+    await start();
+    expect(letsIn(person('guest', { browser: 'guests' }))).toBe(false);
+    expect(letsIn(person('guest', { browser: 'other', address: '1.2.3.4' }))).toBe(true);
+    const [row] = await sql`SELECT * FROM measures`;
+    expect(JSON.stringify(row)).not.toContain('1.2.3.4');
+  });
+
+  test('nobody does anything about those who can do as much as they can', async () => {
+    visit('dev');
+    visit('mod');
+    visit('anna');
+    expect(await act('mod', 'dev', 'game')).toBe('staff');
+    expect(await act('mod', 'mod', 'kick')).toBe('staff');
+    expect(await act('anna', 'mod', 'kick')).toBe('staff');
+    expect(await act('anna', 'guest', 'kick')).toBe('gone');
+    expect(await act('dev', 'mod', 'chat')).toBe('done');
+    expect(moderation.mayWrite('mod')).toBe(false);
+  });
+
+  test('someone without a voice hears why, comes back with another pass, and talks again once it is over', async () => {
+    visit('mod');
+    const renewed: string[] = [];
+    moderation.onVoice = (account) => renewed.push(account);
+    let ben = visit('ben');
+    await act('mod', 'ben', 'voice', 1);
+    expect(ben.types().slice(-1)).toEqual(['measure']);
+    expect(ben.seen.closed).toBe(CLOSE_AGAIN);
+    expect(renewed).toEqual([people.ben]);
+    // At any camp
+    ben = visit('ben', annas);
+    expect(ben.heard.at(-1)).toMatchObject({ type: 'bars', bars: { voice: { reason: 'insults' } } });
+    expect(moderation.mayAccountTalk(people.ben)).toBe(false);
+    expect(moderation.mayWrite('ben')).toBe(true);
+    clock.now += HOUR;
+    moderation.goOn();
+    expect(ben.types().slice(-2)).toEqual(['measure', 'bars']);
+    expect(ben.seen.closed).toBe(CLOSE_AGAIN);
+    expect(moderation.mayTalk(person('ben'))).toBe(true);
+  });
+
+  test('a ban can end early, unless there is another one', async () => {
+    visit('dev');
+    visit('mod');
+    const ben = visit('ben');
+    await act('mod', 'ben', 'chat', 1);
+    await act('dev', 'ben', 'chat');
+    const ids = async () => (await store.measures()).filter(({ isOn }) => isOn).map(({ id }) => id);
+    const [last = '', first = ''] = await ids();
+    ben.types();
+    expect(await moderation.lift(visitorOf('mod'), last)).toBe(true);
+    expect(ben.types()).toEqual([]);
+    expect(moderation.mayWrite('ben')).toBe(false);
+    expect(await moderation.lift(visitorOf('mod'), first)).toBe(true);
+    expect(ben.types()).toEqual(['measure', 'bars']);
+    expect(await moderation.lift(visitorOf('mod'), first)).toBe(false);
+    expect(await store.measures()).toMatchObject([{ liftedBy: 'mod', isOn: false }, { liftedBy: 'mod' }]);
+  });
+
+  test('warnings and kicks are kept, and kicked players may come back', async () => {
+    visit('mod');
+    const ben = visit('ben');
+    await act('mod', 'ben', 'warn');
+    expect(ben.seen.closed).toBeNull();
+    clock.now += 1000;
+    await act('mod', 'ben', 'kick');
+    expect(ben.seen.closed).toBe(CLOSE_KICKED);
+    expect(letsIn(person('ben'))).toBe(true);
+    expect((await store.measures()).map(({ measure }) => measure)).toEqual(['kick', 'warn']);
+    expect(await act('mod', 'ben', 'kick')).toBe('gone');
+  });
+
+  test('a report has what the reporter could read, and something can be done once they are gone', async () => {
+    const mod = visit('mod');
+    visit('anna');
+    visit('guest', hub, { browser: 'guests' });
+    const ben = visit('ben');
+    moderation.hear('ben', 'hello', null);
+    moderation.hear('ben', 'psst', 'guest');
+    moderation.hear('ben', 'you smell', 'anna');
+    mod.types();
+    const because = { reason: 'insults', note: '' } as const;
+    expect(await moderation.report(people.anna, 'ben', because)).toBe('done');
+    expect(await moderation.report(people.anna, 'ben', because)).toBe('often');
+    expect(await moderation.report('guests', 'ben', because)).toBe('done');
+    expect(await moderation.report('nobody', 'ben', because)).toBe('gone');
+    expect(await moderation.report(people.ben, 'ben', because)).toBe('gone');
+    expect(mod.heard.at(-1)).toEqual({ type: 'reports', open: 2, news: { name: 'ben', by: 'guest' } });
+    expect(ben.heard.some(({ type }) => type === 'reports')).toBe(false);
+
+    const { reports, playing, moderators } = await moderation.answer(visitorOf('mod'));
+    expect(reports).toMatchObject([
+      { name: 'ben', by: 'anna', lines: ['hello', 'you smell'], player: 'ben', before: 0 },
+      { by: 'guest', lines: ['hello', 'psst'] },
+    ]);
+    expect(playing.map(({ name }) => name)).toEqual(['anna', 'ben', 'guest', 'mod']);
+    expect(moderators).toEqual([]);
+
+    moderation.leave('ben');
+    const report = reports[0]?.id ?? '';
+    expect(await moderation.measure(visitorOf('mod'), asked('kick'), { report })).toBe('gone');
+    expect(await moderation.measure(visitorOf('mod'), asked('game'), { report })).toBe('done');
+    expect(letsIn(person('ben'))).toBe(false);
+    expect((await moderation.answer(visitorOf('dev'))).reports).toMatchObject([
+      { by: 'guest', before: 1, player: null },
+    ]);
+  });
+
+  test('what is over is deleted after a year, without a restart', async () => {
+    visit('mod');
+    visit('ben');
+    await act('mod', 'ben', 'warn');
+    await act('mod', 'ben', 'chat');
+    await sql`UPDATE measures SET created_at = now() - interval '2 years'`;
+    moderation.goOn();
+    await Bun.sleep(50);
+    expect((await moderation.answer(visitorOf('mod'))).measures).toHaveLength(2);
+    clock.now += 24 * 60 * 60_000;
+    moderation.goOn();
+    await Bun.sleep(50);
+    // A ban for good stays
+    expect((await moderation.answer(visitorOf('mod'))).measures).toMatchObject([{ measure: 'chat' }]);
+  });
+
+  test('going to someone leads to other camps, and only those below can be brought', async () => {
+    const mod = visit('mod');
+    visit('dev');
+    const anna = visit('anna');
+    visit('ben', annas);
+    moderation.handle('mod', { type: 'go-to', to: 'anna' });
+    expect(mod.heard.at(-1)?.type).toBe('correct');
+    moderation.handle('mod', { type: 'bring', who: 'anna' });
+    expect(anna.heard.at(-1)).toMatchObject({ type: 'correct', by: 'mod' });
+    const { length } = mod.heard;
+    moderation.handle('mod', { type: 'bring', who: 'dev' });
+    moderation.handle('anna', { type: 'go-to', to: 'mod' });
+    moderation.handle('mod', { type: 'announce', text: 'hello' });
+    expect(mod.heard.length).toBe(length);
+
+    moderation.handle('mod', { type: 'go-to', to: 'ben' });
+    expect(mod.heard.at(-1)).toEqual({ type: 'follow', name: 'ben', camp: { code: 'BCDFGH', name: 'Cozy corner' } });
+    const there = visit('mod', annas, { player: 'mod again' });
+    moderation.arrive('mod again');
+    expect(there.heard.at(-1)?.type).toBe('correct');
+    moderation.handle('dev', { type: 'announce', text: 'hello' });
+    expect(anna.heard.at(-1)).toEqual({ type: 'announcement', text: 'hello' });
+  });
+
+  test('developers pick moderators, who can start right away', async () => {
+    visit('dev');
+    const anna = visit('anna');
+    visit('guest');
+    expect(await moderation.appoint('guest')).toBe(false);
+    expect(await moderation.appoint('anna')).toBe(true);
+    expect(anna.heard.slice(-2)).toMatchObject([
+      { type: 'role', role: 'moderator', mayChange: false },
+      { type: 'reports' },
+    ]);
+    expect((await moderation.answer(visitorOf('dev'))).moderators.map(({ name }) => name)).toEqual(['mod', 'anna']);
+    await moderation.setModerator(people.anna, false);
+    expect(anna.heard.at(-1)).toMatchObject({ type: 'role', role: null });
+    expect(await store.isModerator('discord anna')).toBe(false);
+  });
+
+  test('owners send others out of their camp, and keep them out', async () => {
+    const doors = new Doors(database, moderation, () => clock.now);
+    visit('anna', annas);
+    visit('mod', annas);
+    const ben = visit('ben', annas, { browser: 'bens' });
+    const guest = visit('guest', annas, { browser: 'guests' });
+    expect(await doors.sendOut(people.ben, annas, 'guest', false)).toBe('gone');
+    expect(await doors.sendOut(people.anna, annas, 'anna', false)).toBe('gone');
+    expect(await doors.sendOut(people.anna, annas, 'mod', false)).toBe('staff');
+    expect(await doors.sendOut(people.anna, annas, 'guest', false)).toBe('done');
+    expect(guest.seen.closed).toBe(CLOSE_KICKED);
+    expect(await doors.isShut(annas, person('guest', { browser: 'guests' }))).toBe(false);
+
+    expect(await doors.sendOut(people.anna, annas, 'ben', true)).toBe('done');
+    expect(ben.seen.closed).toBe(CLOSE_BLOCKED);
+    visit('guest', annas, { browser: 'guests' });
+    expect(await doors.sendOut(people.anna, annas, 'guest', true)).toBe('done');
+    expect(await doors.isShut(annas, person('ben'))).toBe(true);
+    expect(await doors.isShut(annas, person('guest', { browser: 'bens' }))).toBe(true);
+    expect(await doors.isShut(annas, person('guest', { browser: 'guests' }))).toBe(true);
+    expect(await doors.isShut(hub, person('ben'))).toBe(false);
+
+    const list = await doors.list(people.anna);
+    expect(list).toMatchObject([
+      { name: 'guest', isGuest: true },
+      { name: 'ben', isGuest: false },
+    ]);
+    for (const { id } of list) await doors.letIn(people.anna, id);
+    expect(await doors.list(people.anna)).toEqual([]);
+    expect(await doors.isShut(annas, person('ben'))).toBe(false);
+    expect(await doors.isShut(annas, person('guest', { browser: 'guests' }))).toBe(false);
+  });
+
+  test('only those who look after the game get to see and do anything', async () => {
+    const doors = new Doors(database, moderation);
+    const camps = { ownedBy: async () => null } as unknown as Camps;
+    const visitors = {
+      origin: ORIGIN,
+      visitorOf: async (request: Request) => {
+        const who = request.headers.get('Who') as Who | null;
+        return who && visitorOf(who);
+      },
+      accountOf: async (request: Request) => people[request.headers.get('Who') as Who] ?? null,
+    };
+    const server = Bun.serve({ port: 0, routes: moderationRoutes(moderation, doors, camps, visitors) });
+    const ask = async (who: Who | null, method: string, path: string, body?: unknown, origin = ORIGIN) => {
+      const response = await fetch(new URL(path, server.url), {
+        method,
+        headers: { Origin: origin, ...(who && { Who: who }) },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+    visit('ben');
+    const ban = { player: 'ben', ...asked('game') };
+    const statuses = [];
+    for (const who of [null, 'anna', 'mod', 'dev'] as const) statuses.push(await ask(who, 'GET', '/api/moderation'));
+    expect(statuses).toEqual([404, 404, 200, 200]);
+    expect(await ask('anna', 'POST', '/api/moderation/measures', ban)).toBe(404);
+    expect(await ask('mod', 'POST', '/api/moderation/measures', ban, 'http://elsewhere.test')).toBe(403);
+    expect(await ask('mod', 'POST', '/api/moderation/measures', { ...ban, hours: 5 })).toBe(400);
+    expect(await ask('mod', 'POST', '/api/moderation/moderators', { player: 'ben' })).toBe(403);
+    expect(letsIn(person('ben'))).toBe(true);
+    expect(await ask('mod', 'POST', '/api/moderation/measures', ban)).toBe(200);
+    expect(letsIn(person('ben'))).toBe(false);
+    expect(await ask(null, 'POST', '/api/reports', { player: 'ben', reason: 'spam' })).toBe(400);
+    await server.stop(true);
+  });
+});

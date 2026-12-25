@@ -10,6 +10,7 @@ import {
   EVERYONES_CAMP,
   hasFish,
   isEdible,
+  isInFlight,
   isLasting,
   isReachable,
   Land,
@@ -29,6 +30,7 @@ import {
   type Player,
   type Point,
   type Pose,
+  type Role,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -42,6 +44,9 @@ interface Member {
   player: Player;
   /** Whether they can change what the camp is like. */
   mayChange: boolean;
+  /** Whether nobody sees them, and whether they fly, for those who look after the game. */
+  hidden: boolean;
+  flies: boolean;
   send: (event: ServerEvent) => void;
   distance: DistanceBudget;
   chats: RateLimit;
@@ -78,6 +83,12 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 /** How far someone can be to hand them something, in metres. */
 const GIVE_REACH = 3.2;
+
+/** Where to put someone next to someone else: how far away in metres, and how many spots around them to look at. */
+const BESIDE = { away: 1.4, spots: 8 };
+
+/** What a hidden player does that everyone still hears about, without who it was. */
+const FOR_EVERYONE: readonly ServerEvent['type'][] = ['time', 'weather', 'season', 'rule', 'chat'];
 
 /** They may have drifted a little further since they were last heard of, in metres. */
 const DRIFTED = 3;
@@ -173,8 +184,13 @@ export class Camp {
     return this.members.size;
   }
 
+  /** How many there are for everyone to see. */
+  get shown() {
+    return this.members.values().reduce((sum, { hidden }) => sum + Number(!hidden), 0);
+  }
+
   get isFull() {
-    return this.members.size >= this.about.size;
+    return this.shown >= this.about.size;
   }
 
   /** The account it belongs to, if it's someone's. */
@@ -191,15 +207,28 @@ export class Camp {
     return account !== null && this.ownedBy === account;
   }
 
-  join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send'], account: string | null = null) {
+  /** Its owner can change it, and developers can change the one that belongs to nobody. */
+  private mayChange(isOwner: boolean, role: Role | null) {
+    return isOwner || this.owner === 'anyone' || (this.owner === 'nobody' && role === 'developer');
+  }
+
+  join(
+    id: string,
+    event: Extract<ClientEvent, { type: 'join' }>,
+    send: Member['send'],
+    account: string | null = null,
+    role: Role | null = null,
+  ) {
     const isOwner = this.isOwnedBy(account);
-    const mayChange = isOwner || this.owner === 'anyone';
+    const mayChange = this.mayChange(isOwner, role);
+    const hidden = role !== null && event.hidden === true;
     const pose = event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
     const player: Player = {
       id,
       number: this.freeNumber(),
       name: event.name,
       isOwner,
+      role,
       look: event.look,
       pose,
       emote: null,
@@ -212,10 +241,12 @@ export class Camp {
     };
     const now = this.now();
 
-    this.broadcast({ type: 'joined', player });
+    if (!hidden) this.broadcast({ type: 'joined', player });
     this.members.set(id, {
       player,
       mayChange,
+      hidden,
+      flies: false,
       send,
       distance: new DistanceBudget(now),
       chats: new RateLimit(5, 5000, now),
@@ -231,17 +262,81 @@ export class Camp {
       type: 'welcome',
       time: this.time,
       you: id,
-      players: [...this.members.values()].map((member) => member.player),
+      players: [...this.members.values()]
+        .filter((one) => !one.hidden || one.player === player)
+        .map((one) => one.player),
       about: this.about,
       mayChange,
       ...this.skyParts,
     });
+    if (hidden) send({ type: 'ghost', hidden, flying: false });
   }
 
   leave(id: string) {
-    if (!this.members.delete(id)) return;
+    const member = this.members.get(id);
+    if (!member) return;
+    this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
-    this.broadcast({ type: 'left', id });
+    if (!member.hidden) this.broadcast({ type: 'left', id });
+  }
+
+  /** Someone looks after the game, or doesn't anymore. */
+  setRole(id: string, role: Role | null) {
+    const member = this.members.get(id);
+    if (!member || member.player.role === role) return;
+    if (role === null) this.haunt(id, { hidden: false, flying: false });
+    member.player.role = role;
+    member.mayChange = this.mayChange(member.player.isOwner, role);
+    this.broadcast({ type: 'role', id, role }, id);
+    member.send({ type: 'role', id, role, mayChange: member.mayChange });
+  }
+
+  /** Lets someone who looks after the game vanish and fly, or come back. To everyone else it looks like they left. */
+  haunt(id: string, { hidden, flying }: { hidden?: boolean | undefined; flying?: boolean | undefined }) {
+    const member = this.members.get(id);
+    if (!member || member.player.role === null) return;
+    if (hidden !== undefined && hidden !== member.hidden) {
+      this.dropLine(member);
+      if (hidden) this.broadcast({ type: 'left', id }, id);
+      member.hidden = hidden;
+      if (!hidden) this.broadcast({ type: 'joined', player: member.player }, id);
+    }
+    if (flying !== undefined) member.flies = flying;
+    member.send({ type: 'ghost', hidden: member.hidden, flying: member.flies });
+  }
+
+  isHidden(id: string) {
+    return this.members.get(id)?.hidden === true;
+  }
+
+  /** Puts someone next to someone else. `by` is the name of who did that, if it wasn't themselves. */
+  putBeside(id: string, to: string, by?: string) {
+    const member = this.members.get(id);
+    const other = this.members.get(to);
+    if (!member || !other || member === other) return false;
+    const { player } = member;
+    this.dropLine(member);
+    this.takeOff(player);
+    player.pose = this.poseBeside(other.player.pose);
+    player.emote = player.dance = null;
+    member.movedAt = this.turn;
+    // Where they looked before doesn't matter there
+    member.send({ type: 'correct', pose: player.pose, ...(by !== undefined && { by }) });
+    return true;
+  }
+
+  /** The first free spot around someone, looking at them, or right where they are. */
+  private poseBeside(other: Pose): Pose {
+    const { land } = this;
+    for (let i = 0; i < BESIDE.spots; i++) {
+      // In front of them comes first
+      const angle = other.yaw + (i * 2 * Math.PI) / BESIDE.spots;
+      const [x, z] = [other.x + Math.sin(angle) * BESIDE.away, other.z + Math.cos(angle) * BESIDE.away];
+      const y = land.floorHeight(x, z, other.y + ROOM);
+      if (land.isBlocked(x, z) || land.isDeep(x, z) || Math.abs(y - other.y) > ROOM) continue;
+      if (isReachable(land, x, y, z)) return { x, y, z, yaw: angle + Math.PI, speed: 0, grounded: true };
+    }
+    return { ...other, speed: 0 };
   }
 
   handle(id: string, event: Exclude<ClientEvent, { type: 'join' }>) {
@@ -253,11 +348,9 @@ export class Camp {
       case 'move': {
         const { pose } = event;
         const distance = Math.hypot(pose.x - player.pose.x, pose.z - player.pose.z);
-        const isAllowed = isReachable(this.land, pose.x, pose.y, pose.z);
-        if (
-          !isAllowed ||
-          !(isWashedAshore(this.land, player.pose, pose) || member.distance.spend(distance, this.now()))
-        ) {
+        const isAllowed = (member.flies ? isInFlight : isReachable)(this.land, pose.x, pose.y, pose.z);
+        const isFree = member.flies || isWashedAshore(this.land, player.pose, pose);
+        if (!isAllowed || !(isFree || member.distance.spend(distance, this.now()))) {
           member.send({ type: 'correct', pose: player.pose });
           return;
         }
@@ -436,7 +529,7 @@ export class Camp {
   /** Nobody gets anything put into their paws: they have to take it. */
   private offer(member: Member, to: string) {
     const other = this.members.get(to);
-    if (!other || !this.canHand(member.player, other.player)) return;
+    if (!other || other.hidden || member.hidden || !this.canHand(member.player, other.player)) return;
     member.offer = { to, until: this.now() + OFFER_TIME };
     for (const { send } of [member, other]) send({ type: 'offer', id: member.player.id, to });
   }
@@ -479,7 +572,8 @@ export class Camp {
     for (const member of this.members.values()) {
       const { x, z } = member.player.pose;
       const moves: [number, Pose][] = [];
-      for (const [id, { player, movedAt, since }] of this.members) {
+      for (const [id, { player, movedAt, since, hidden }] of this.members) {
+        if (hidden) continue;
         const heardAt = member.heard.get(id) ?? Math.max(member.since, since);
         if (movedAt <= heardAt || player === member.player) continue;
         const { pose } = player;
@@ -493,8 +587,10 @@ export class Camp {
     this.turn++;
   }
 
-  private say({ player: { id, name }, send }: Member, text: string, to: string | undefined) {
+  private say({ player: { id, name }, send, hidden }: Member, text: string, to: string | undefined) {
     if (to === undefined) {
+      // They would give away that they are here
+      if (hidden) return;
       this.broadcast({ type: 'chat', id, name, text });
       return;
     }
@@ -505,7 +601,7 @@ export class Camp {
 
   private touch(player: Player, touch: Touch, to: string) {
     const other = this.members.get(to)?.player;
-    if (!other || other === player) return;
+    if (!other || other === player || this.isHidden(player.id) || this.isHidden(to)) return;
     const [a, b] = [player.pose, other.pose];
     if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > TOUCH_REACH) return;
     if (touch === 'pat') {
@@ -536,8 +632,10 @@ export class Camp {
   }
 
   private broadcast(event: ServerEvent, except?: string) {
+    const about = 'id' in event && !FOR_EVERYONE.includes(event.type) ? event.id : null;
+    const isSecret = about !== null && this.isHidden(about);
     for (const [id, member] of this.members) {
-      if (id !== except) member.send(event);
+      if (id !== except && (!isSecret || id === about)) member.send(event);
     }
   }
 

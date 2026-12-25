@@ -1,5 +1,6 @@
 import { joinCollections, parseCollection, sameCollection, type Collection } from './collection';
 import { parseSavedLook, sameLook, type Look } from './looks';
+import type { Role } from './moderation';
 import type { Privacy } from './privacy';
 import { MAX_NAME_LENGTH } from './protocol';
 import { cleanText } from './text';
@@ -30,7 +31,16 @@ export type AccountAnswer =
   | { status: 'off' }
   | { status: 'guest' }
   /** Nothing is saved yet right after signing in for the first time. */
-  | { status: 'signed-in'; id: string; person: Person | null; revision: number; save: Save | null; privacy: Privacy };
+  | {
+      status: 'signed-in';
+      id: string;
+      person: Person | null;
+      /** Whether they look after the whole game. */
+      role: Role | null;
+      revision: number;
+      save: Save | null;
+      privacy: Privacy;
+    };
 
 const has = (looks: Look[], look: Look) => looks.some((other) => sameLook(other, look));
 

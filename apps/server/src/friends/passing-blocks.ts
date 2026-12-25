@@ -113,6 +113,11 @@ export class PassingBlocks {
     return true;
   }
 
+  /** Forgets all of them. */
+  clear(account: string) {
+    this.blocks.delete(account);
+  }
+
   /** Forgets how to tell someone whose account isn't blocked anymore. */
   forgive(account: string, other: string) {
     const left = this.of(account).filter((block) => block.account !== other);

@@ -63,7 +63,7 @@ describe.skipIf(!url)('camps in the database', () => {
   };
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, reports, accounts, migrations`;
     await database.get();
     for (const id of [anna, ben]) await sql`INSERT INTO accounts (id, discord_id) VALUES (${id}, ${id})`;
   });
@@ -137,7 +137,11 @@ describe.skipIf(!url)('camps in the database', () => {
 
   test('camps are made and found on the website, but only from there', async () => {
     const camps = open();
-    const visitors = { origin: ORIGIN, accountOf: async (request: Request) => request.headers.get('Account') };
+    const visitors = {
+      origin: ORIGIN,
+      visitorOf: async () => null,
+      accountOf: async (request: Request) => request.headers.get('Account'),
+    };
     const server = Bun.serve({ port: 0, routes: campRoutes(camps, visitors) });
     const post = (body: unknown, headers: Record<string, string> = { Account: ben }) =>
       fetch(new URL('/api/camps', server.url), {

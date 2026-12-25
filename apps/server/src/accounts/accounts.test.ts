@@ -49,7 +49,7 @@ describe.skipIf(!url)('accounts', () => {
   const sql = new SQL(url ?? '');
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, reports, accounts, migrations`;
   });
   afterAll(async () => {
     await Promise.all([game.stop(true), discord.stop(true), sql.close()]);

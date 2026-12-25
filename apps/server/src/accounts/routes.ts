@@ -3,7 +3,7 @@ import type { BunRequest } from 'bun';
 import { parseSave, type AccountAnswer } from '@campfire/shared';
 
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
-import { SESSION_DAYS, type Accounts } from './accounts';
+import { SESSION_DAYS, type Accounts, type Visitor } from './accounts';
 import { discordUserOf, signInUrl, type DiscordApp } from './discord';
 
 /** The most a save can be, in bytes. A full one has about a third of that. */
@@ -29,7 +29,9 @@ export const noAccounts: Routes = {
 /** Whoever sends a request, as far as others need to know. */
 export interface Visitors {
   origin: string;
-  /** Someone's account, if they are signed in. */
+  /** Who it is, if they are signed in. */
+  visitorOf: (request: Request) => Promise<Visitor | null>;
+  /** Only their account. */
   accountOf: (request: Request) => Promise<string | null>;
 }
 
@@ -55,10 +57,12 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): { ro
   }
 
   const fromHere = (handler: Handler) => onlyFrom(origin, handler);
-  const accountOf = async (request: Request) => {
+  const visitorOf = async (request: Request): Promise<Visitor | null> => {
     const token = new Bun.CookieMap(request.headers.get('Cookie') ?? '').get(SESSION);
-    return token ? ((await accounts.find(token))?.id ?? null) : null;
+    const account = token ? await accounts.find(token) : null;
+    return account && { id: account.id, discordId: account.discordId, role: account.role };
   };
+  const accountOf = async (request: Request) => (await visitorOf(request))?.id ?? null;
 
   const failed = () => goTo(`${origin}/?sign-in=failed`);
 
@@ -67,8 +71,8 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): { ro
       GET: safely(async (request) => {
         const account = await whoIs(request);
         if (!account) return answer({ status: 'guest' } satisfies AccountAnswer);
-        const { id, person, revision, save, privacy } = account;
-        return answer({ status: 'signed-in', id, person, revision, save, privacy } satisfies AccountAnswer);
+        const { id, person, role, revision, save, privacy } = account;
+        return answer({ status: 'signed-in', id, person, role, revision, save, privacy } satisfies AccountAnswer);
       }),
       PUT: fromHere(async (request) => {
         const account = await whoIs(request);
@@ -127,5 +131,5 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): { ro
     },
   };
 
-  return { routes, visitors: { origin, accountOf } };
+  return { routes, visitors: { origin, visitorOf, accountOf } };
 }

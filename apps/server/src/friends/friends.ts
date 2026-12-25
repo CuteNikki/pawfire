@@ -24,6 +24,8 @@ interface Visit extends Traces {
   send: (event: ServerEvent) => void;
   /** Has them leave, as the camp's owner doesn't want them there. */
   remove: () => void;
+  /** Whether nobody sees them right now, as those who look after the game can have it. */
+  isHidden?: () => boolean;
 }
 
 interface Present extends Visit {
@@ -88,7 +90,8 @@ export class Friends {
   meets(account: string, other: string) {
     const camp = this.where(account)?.camp;
     if (!camp) return null;
-    for (const [player, visit] of this.visits) if (visit.who === other && visit.camp === camp) return player;
+    for (const [player, visit] of this.visits)
+      if (visit.who === other && visit.camp === camp && !visit.isHidden?.()) return player;
     return null;
   }
 
@@ -134,6 +137,7 @@ export class Friends {
 
   /** What friends get to see of someone. Nothing before that's known. */
   private seen(account: string) {
+    if (this.where(account)?.isHidden?.()) return 'nothing';
     return this.known.get(account)?.privacy.seen ?? 'nothing';
   }
 
@@ -187,6 +191,12 @@ export class Friends {
     for (const { account: other, kind } of await this.store.of(account)) if (kind === 'friend') this.tell(other, null);
     this.onSeen(account);
     return privacy;
+  }
+
+  /** Someone vanished, or can be seen again. */
+  async vanish(player: string) {
+    const visit = this.visits.get(player);
+    if (visit?.account) await this.tellOthers(visit.account, null, false);
   }
 
   private befriend(account: string, other: string) {

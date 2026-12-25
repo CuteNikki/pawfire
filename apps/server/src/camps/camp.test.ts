@@ -14,6 +14,7 @@ import {
   randomLook,
   SPELL,
   type Pose,
+  type Role,
   type ServerEvent,
   type Snack,
 } from '@campfire/shared';
@@ -628,4 +629,115 @@ test('a camp goes on where it was after a restart', () => {
   const { auroras: _, ...weather } = saved.weather;
   again.restoreSky({ weather });
   expect(events.at(-1)).toMatchObject({ campWeather: { picked: 'fog', auroras: 'always' } });
+});
+
+describe('those who look after the game', () => {
+  function withRoles() {
+    const clock = { now: 0 };
+    const camp = new Camp(() => clock.now, undefined, undefined, undefined, 'nobody');
+    const join = (id: string, role: Role | null = null, more: { hidden?: boolean; at?: Pose } = {}) => {
+      const inbox: ServerEvent[] = [];
+      const send = (event: ServerEvent) => void inbox.push(structuredClone(event));
+      const event = { type: 'join', name: id, look: randomLook(), camp: null, browser: null, ...more } as const;
+      camp.join(id, event, send, null, role);
+      return inbox;
+    };
+    return { camp, clock, join };
+  }
+  const about = (inbox: ServerEvent[], id: string) =>
+    inbox.filter((event) => JSON.stringify(event).includes(`"${id}"`)).map(({ type }) => type);
+
+  test('only developers change the camp that belongs to nobody', () => {
+    const { camp, clock, join } = withRoles();
+    const inboxes = [join('dev', 'developer'), join('mod', 'moderator'), join('anna')];
+    expect(inboxes.map(([welcome]) => welcome?.type === 'welcome' && welcome.mayChange)).toEqual([true, false, false]);
+    const { season } = camp.sky.season;
+    camp.handle('mod', { type: 'season', change: 'christmas' });
+    camp.handle('anna', { type: 'season', change: 'christmas' });
+    expect(camp.sky.season.season).toBe(season);
+    clock.now = 1000;
+    camp.handle('dev', { type: 'season', change: 'christmas' });
+    expect(camp.sky.season.season).toBe('christmas');
+  });
+
+  test('a role can come later, and go again', () => {
+    const { camp, join } = withRoles();
+    const [dev, anna] = [join('dev'), join('anna')];
+    camp.haunt('dev', { hidden: true });
+    expect(camp.isHidden('dev')).toBe(false);
+    camp.setRole('dev', 'developer');
+    expect(dev.at(-1)).toEqual({ type: 'role', id: 'dev', role: 'developer', mayChange: true });
+    expect(anna.at(-1)).toEqual({ type: 'role', id: 'dev', role: 'developer' });
+    camp.haunt('dev', { hidden: true, flying: true });
+    camp.setRole('dev', null);
+    // Nobody stays hidden without one
+    expect(camp.isHidden('dev')).toBe(false);
+    expect(anna.map(({ type }) => type).slice(-3)).toEqual(['left', 'joined', 'role']);
+  });
+
+  test('nobody hears anything of someone hidden', () => {
+    const { camp, clock, join } = withRoles();
+    const anna = join('anna');
+    const dev = join('dev', 'developer', { hidden: true });
+    const ben = join('ben');
+    expect(dev[0]).toMatchObject({ type: 'welcome', players: [{ id: 'anna' }, { id: 'dev' }] });
+    expect(ben[0]).toMatchObject({ type: 'welcome', players: [{ id: 'anna' }, { id: 'ben' }] });
+    expect([camp.size, camp.shown]).toEqual([3, 2]);
+
+    camp.handle('dev', { type: 'emote', emote: 'wave' });
+    camp.handle('dev', { type: 'light', on: true });
+    camp.handle('dev', { type: 'look', look: randomLook() });
+    camp.handle('dev', { type: 'chat', text: 'boo' });
+    camp.handle('dev', { type: 'touch', touch: 'pat', to: 'anna' });
+    clock.now = 1000;
+    camp.handle('dev', { type: 'move', pose: poseAt(SPAWN.x + 1, SPAWN.z) });
+    camp.sendMoves();
+    expect(about(anna, 'dev')).toEqual([]);
+    expect(anna.some(({ type }) => type === 'moves')).toBe(false);
+    // They still hear the others
+    camp.handle('anna', { type: 'emote', emote: 'wave' });
+    expect(dev.at(-1)).toMatchObject({ type: 'emote', id: 'anna' });
+
+    camp.haunt('dev', { hidden: false });
+    expect(anna.at(-1)).toMatchObject({ type: 'joined', player: { id: 'dev', light: true } });
+    camp.haunt('dev', { hidden: true });
+    expect(anna.at(-1)).toEqual({ type: 'left', id: 'dev' });
+    const { length } = anna;
+    camp.leave('dev');
+    expect(anna.length).toBe(length);
+  });
+
+  test('they fly as fast and as high as they want, and nobody else does', () => {
+    const { camp, join } = withRoles();
+    const [dev, anna] = [join('dev', 'developer'), join('anna')];
+    const up: Pose = { ...poseAt(SPAWN.x + 30, SPAWN.z), y: 40, grounded: false };
+    camp.handle('anna', { type: 'move', pose: up });
+    expect(anna.at(-1)?.type).toBe('correct');
+    camp.handle('dev', { type: 'move', pose: up });
+    expect(dev.at(-1)?.type).toBe('correct');
+    camp.haunt('dev', { flying: true });
+    camp.handle('dev', { type: 'move', pose: up });
+    expect(dev.at(-1)).toEqual({ type: 'ghost', hidden: false, flying: true });
+    camp.sendMoves();
+    expect(anna.at(-1)).toMatchObject({ type: 'moves', moves: [[0, { y: 40 }]] });
+    // Not out of the world
+    camp.handle('dev', { type: 'move', pose: { ...up, y: 400 } });
+    expect(dev.at(-1)?.type).toBe('correct');
+  });
+
+  test('someone is put next to someone else, in front of them', () => {
+    const { camp, join } = withRoles();
+    const far = { ...poseAt(along(3).x, along(3).z), yaw: 1 };
+    const anna = join('anna', null, { at: far });
+    const dev = join('dev', 'developer');
+    expect(camp.putBeside('dev', 'anna')).toBe(true);
+    const correct = dev.at(-1);
+    if (correct?.type !== 'correct') throw new Error('They stayed where they were');
+    const { x, z } = correct.pose;
+    expect(Math.hypot(x - far.x, z - far.z)).toBeLessThan(2);
+    expect(correct.by).toBeUndefined();
+    camp.putBeside('anna', 'dev', 'dev');
+    expect(anna.at(-1)).toMatchObject({ type: 'correct', by: 'dev' });
+    expect(camp.putBeside('dev', 'nobody')).toBe(false);
+  });
 });

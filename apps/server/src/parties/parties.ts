@@ -43,7 +43,7 @@ interface Group {
 }
 
 /** Gives someone what they need to talk to their party, if there's voice chat. */
-export type GiveVoice = (party: string, member: string, send: (event: ServerEvent) => void) => void;
+export type GiveVoice = (party: string, member: string, account: string, send: (event: ServerEvent) => void) => void;
 
 /** How many public parties are shown. */
 const MOST_SHOWN = 50;
@@ -123,7 +123,16 @@ export class Parties {
   private give({ id }: Group, member: Member) {
     const visit = this.friends.where(member.account);
     // Guests can only write, as someone who bothers others would just be the next guest
-    if (visit && visit.account !== null) this.giveVoice(id, member.id, visit.send);
+    if (visit && visit.account !== null) this.giveVoice(id, member.id, visit.account, visit.send);
+  }
+
+  /** Someone goes by another id from now on, so that nobody listens to the one before. */
+  renew(account: string) {
+    const mine = this.groupOf(account);
+    if (!mine) return;
+    mine.me.id = crypto.randomUUID();
+    this.give(mine.group, mine.me);
+    this.tellAll(mine.group);
   }
 
   /** Whether someone is at a camp. */
