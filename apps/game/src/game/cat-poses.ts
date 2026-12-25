@@ -1306,6 +1306,12 @@ export function armOut(pose: Joints) {
   pose.leftArmSwing = min(max(pose.leftArmSwing, -0.6), 0.5);
 }
 
+/** How quickly paws paddle, and beat the water in deep water, and how far they are behind what they're told. */
+const PADDLE = { swims: 7, struggles: 13, behind: 0.06 };
+/** How often its left paw has begun to pull through the water, and how often either of them has beaten it. */
+export const strokesUntil = (time: number) => Math.floor((time * PADDLE.swims) / (PI * 2) + 0.25);
+export const beatsUntil = (time: number) => Math.floor(((time - PADDLE.behind) * PADDLE.struggles) / PI + 0.5);
+
 /** Paws resting on the ring around its belly, or paddling beside it. Changes the pose. */
 export function armsOverRing(pose: Joints, paddling: number | null, speed: number) {
   pose.leftArm = max(pose.leftArm, 1.05);
@@ -1313,8 +1319,8 @@ export function armsOverRing(pose: Joints, paddling: number | null, speed: numbe
   if (paddling === null) return;
   const stroke = Math.min(1, speed / 2);
   pose.leftArm = pose.rightArm = 1.15;
-  pose.leftArmSwing = -0.25 + sin(paddling * 7) * 0.55 * stroke;
-  pose.rightArmSwing = -0.25 - sin(paddling * 7) * 0.55 * stroke;
+  pose.leftArmSwing = -0.25 + sin(paddling * PADDLE.swims) * 0.55 * stroke;
+  pose.rightArmSwing = -0.25 - sin(paddling * PADDLE.swims) * 0.55 * stroke;
 }
 
 /** Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose. */
@@ -1366,7 +1372,7 @@ export function sinkDepth(time: number, deepest: number) {
 export function struggle(pose: Joints, time: number) {
   const strength = splashing(time);
   const last = smooth(SINKING.down, SINKING.down + 0.55, time);
-  const beat = sin(time * 13);
+  const beat = sin(time * PADDLE.struggles);
   // Beating the water beside its head, and then straight up as it lies back
   const wave = sin(time * 9) * 0.2 * last;
   pose.leftArm = 2.05 + beat * 0.5 * strength - last * 1.75 + wave;

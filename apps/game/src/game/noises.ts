@@ -21,11 +21,8 @@ const IN_WATER = 0.05;
 const AFLOAT = 0.06;
 /** Someone slower than this in the water isn't getting anywhere, in m/s. */
 const DRIFTING = 0.4;
-/**
- * How often paws pull through the water, however fast someone swims, and how often they beat it and bubbles come up for
- * those who go under, in seconds.
- */
-const EVERY = { stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
+/** How often bubbles come up from those who go under, in seconds. */
+const GURGLES = 0.55;
 /** When someone chews after the last bite, in seconds after that. */
 const CHEWS = [0.72, 1.08, 1.5] as const;
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
@@ -66,9 +63,10 @@ interface Before {
   bell: number;
   rises: boolean;
   silent: number;
-  /** How often their paw came down on someone's head. */
+  /** How often their paw came down on someone's head, and how often they pulled or beat the water with them. */
   pats: number;
-  /** How long until the next splash, in seconds. */
+  strokes: number;
+  /** How long until the next bubbles, in seconds. */
   next: number;
 }
 
@@ -172,14 +170,16 @@ export class Noises {
         rises: false,
         silent: 0,
         pats: cat.pats?.count ?? 0,
+        strokes: cat.strokes,
         next: 0,
       };
       const last = this.before.get(id);
       this.before.set(id, now);
       if (!last) continue;
       now.next = last.next - seconds;
-      if (now.afloat && pose.speed > DRIFTING)
-        this.again(now, EVERY.stroke, () => this.at(pose, 'swim', REACH.usual, { volume: effort(pose) }));
+      const pulls = now.strokes !== last.strokes;
+      if (pulls && now.afloat && !now.emote && pose.speed > DRIFTING)
+        this.at(pose, 'swim', REACH.usual, { volume: effort(pose) });
       this.ring(avatar, last, now, seconds);
       this.fish(avatar, last, now, avatar === me);
       this.cook(avatar, last, now, avatar === me);
@@ -190,16 +190,9 @@ export class Noises {
       if (now.emote && now.emote !== last.emote && now.emote !== 'pat')
         this.at(pose, 'clothes', REACH.steps, { volume: now.emote === 'hug' ? 1 : 0.5 });
       if (cat.pats && now.pats !== last.pats) this.at(cat.headTop(), cat.pats.how, REACH.steps);
-      this.sink(pose, cat.sinking, now);
+      this.sink(pose, cat.sinking, now, pulls);
     }
     this.torch.set(torch.volume * 0.4, torch.side);
-  }
-
-  /** Does something every few seconds, with the first time right away. */
-  private again(now: Before, every: number, run: () => void) {
-    if (now.next > 0) return;
-    now.next = every * (0.85 + Math.random() * 0.3);
-    run();
   }
 
   /** The ball in a bell hits it whenever that's at its fastest. */
@@ -219,10 +212,15 @@ export class Noises {
     this.at(pose, 'bell', REACH.steps, { volume: strength ** 1.5 });
   }
 
-  private sink({ x, y, z }: Pose, sinking: number | null, now: Before) {
+  /** Goes under, `beats` the water in this moment. */
+  private sink(pose: Pose, sinking: number | null, now: Before, beats: boolean) {
     if (sinking === null) return;
-    if (sinking > SINKING.down) this.again(now, EVERY.gurgle, () => this.at({ x, y, z }, 'gurgle'));
-    else if (splashing(sinking) > 0.2) this.again(now, EVERY.struggle, () => this.at({ x, y, z }, 'struggle'));
+    if (sinking <= SINKING.down) {
+      if (beats && splashing(sinking) > 0.2) this.at(pose, 'struggle');
+    } else if (now.next <= 0) {
+      now.next = GURGLES * (0.85 + Math.random() * 0.3);
+      this.at(pose, 'gurgle');
+    }
   }
 
   /** The water is heard by itself, with whatever falls into it. */

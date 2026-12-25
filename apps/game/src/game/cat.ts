@@ -19,6 +19,7 @@ import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
   armOut,
   armsOverRing,
+  beatsUntil,
   Change,
   Choreography,
   dangle,
@@ -32,6 +33,7 @@ import {
   scratch,
   shuffle,
   SINKING,
+  strokesUntil,
   struggle,
   swim,
   TailTakes,
@@ -559,6 +561,11 @@ export class Cat {
   /** How it pats someone, and how often its paw came down by now. */
   get pats() {
     return this.isPatting ? patsUntil(this.takes.style, this.emoteTime) : null;
+  }
+
+  /** How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one. */
+  get strokes() {
+    return this.sinking === null ? strokesUntil(this.time) : beatsUntil(this.sinking);
   }
 
   /** How many steps it has taken. */
