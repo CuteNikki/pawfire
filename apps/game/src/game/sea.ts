@@ -122,18 +122,25 @@ function makeMap(river: River | null) {
   const values = new Uint16Array(size * size * 4);
   const half = (river?.length ?? 0) / 2;
   const { toHalfFloat } = THREE.DataUtils;
-  for (let row = 0; row < size; row++) {
-    for (let column = 0; column < size; column++) {
-      const [x, z] = [column * EVERY * CELL - land.half, row * EVERY * CELL - land.half];
-      const inland = smoothstep(INLAND.from, INLAND.to, -land.coastDistance(x, z));
-      const beach = land.beachHeight(x, z);
-      const near = river?.near(x, z);
-      const i = (row * size + column) * 4;
-      values[i] = toHalfFloat(land.terrainHeight(x, z));
-      values[i + 1] = toHalfFloat(beach + (-CALM - beach) * inland);
-      values[i + 2] = toHalfFloat((near?.along ?? half) - half);
-      values[i + 3] = toHalfFloat(near?.distance ?? AWAY);
-    }
+  const spots = Array.from({ length: size * size }, (_, i) => ({
+    x: (i % size) * EVERY * CELL - land.half,
+    z: Math.floor(i / size) * EVERY * CELL - land.half,
+  }));
+  const nears = spots.map(({ x, z }) => river?.near(x, z) ?? null);
+  /** Far away on the same side as the spots next to it, or the river would seem to run between the two. */
+  const farFrom = (i: number) => {
+    const beside = [i - 1, i + 1, i - size, i + size, i - size - 1, i - size + 1, i + size - 1, i + size + 1];
+    return beside.some((other) => (nears[other]?.distance ?? 0) < 0) ? -AWAY : AWAY;
+  };
+  for (const [at, { x, z }] of spots.entries()) {
+    const inland = smoothstep(INLAND.from, INLAND.to, -land.coastDistance(x, z));
+    const beach = land.beachHeight(x, z);
+    const near = nears[at];
+    const i = at * 4;
+    values[i] = toHalfFloat(land.terrainHeight(x, z));
+    values[i + 1] = toHalfFloat(beach + (-CALM - beach) * inland);
+    values[i + 2] = toHalfFloat((near?.along ?? half * 2) - half);
+    values[i + 3] = toHalfFloat(near?.distance ?? farFrom(at));
   }
   return asMap(values, size);
 }
