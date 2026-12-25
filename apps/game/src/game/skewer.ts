@@ -9,8 +9,9 @@ import { Flames } from './fire';
 import { BESIDE, ON_BACK } from './fishing';
 import { Morsel } from './foods';
 import { land } from './here';
+import { painted } from './painted';
 import { Quiet } from './quiet';
-import { outlined, painted, thinner, toon } from './toon';
+import { outlined, thinner, toon } from './toon';
 
 const { sin, max } = Math;
 

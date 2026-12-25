@@ -4,8 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Clothes, type Hat } from '@campfire/shared';
 
 import { ARM, bendWithBody, BODY, onHead, SKULL, stretchable } from './cat-shapes';
+import { painted } from './painted';
 import { ball, cut, join, markFolds, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
-import { painted } from './toon';
+import { once } from './shape-store';
 
 /**
  * Hats and clothes. A hat is seen from the middle of the head, which its ears stick out of, and clothes are the
@@ -390,14 +391,6 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   },
 };
 
-const made = new Map<string, THREE.BufferGeometry>();
-/** Every shape is made once, when it's first needed, for all cats. */
-function once(name: string, make: () => THREE.BufferGeometry) {
-  let geometry = made.get(name);
-  if (!geometry) made.set(name, (geometry = make()));
-  return geometry;
-}
-
 export const hatShape = (kind: Exclude<Hat, 'none'>) => once(kind, () => mergeGeometries(HATS[kind].pieces()));
 export const garmentShape = (kind: Exclude<Clothes, 'none'>) =>
   once(kind, () => bendWithBody(mergeGeometries(GARMENTS[kind].body())));
@@ -426,18 +419,11 @@ export const THICKNESS: Record<Clothes, number> = {
   overalls: 0.018,
 };
 
-/** Makes all hats and clothes ahead of time, one by one, as the first of each would make the game stop for a moment. */
-export function prepareWardrobe() {
-  const tasks = [
-    ...(Object.keys(HATS) as Exclude<Hat, 'none'>[]).map((kind) => () => hatShape(kind)),
-    ...(Object.keys(GARMENTS) as Exclude<Clothes, 'none'>[]).flatMap((kind) => [
-      () => garmentShape(kind),
-      () => sleeveShape(kind),
-    ]),
-  ];
-  const next = () => {
-    tasks.shift()?.();
-    if (tasks.length) setTimeout(next, 60);
-  };
-  setTimeout(next, 700);
-}
+/** What there is to do to have all hats and clothes ready. */
+export const wardrobeTasks = () => [
+  ...(Object.keys(HATS) as Exclude<Hat, 'none'>[]).map((kind) => () => hatShape(kind)),
+  ...(Object.keys(GARMENTS) as Exclude<Clothes, 'none'>[]).flatMap((kind) => [
+    () => garmentShape(kind),
+    () => sleeveShape(kind),
+  ]),
+];

@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { archAt, between, BRIDGE, createRandom, type Deck } from '@campfire/shared';
 
+import { painted } from './painted';
 import { seeThrough, type Air } from './scatter';
 import { snowy } from './settled';
-import { makeOutline, outlined, painted, toon } from './toon';
+import { makeOutline, outlined, toon } from './toon';
 import { BARK } from './trees';
 
 export const WOOD = { light: '#b98352', dark: '#96653f' };

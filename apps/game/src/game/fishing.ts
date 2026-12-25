@@ -8,10 +8,11 @@ import type { EyesShape, MouthShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { lengthOf, Prize } from './catches';
 import { tinted } from './daylight';
+import { painted } from './painted';
 import { Quiet } from './quiet';
 import { Pendulum, Rope } from './rope';
 import type { Splashes } from './splash';
-import { outline, outlined, painted, toon } from './toon';
+import { outline, outlined, toon } from './toon';
 
 const { sin } = Math;
 

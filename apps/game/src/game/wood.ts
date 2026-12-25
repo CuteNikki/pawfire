@@ -4,8 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom } from '@campfire/shared';
 
 import { tube } from './loft';
+import { painted } from './painted';
 import { snowy } from './settled';
-import { outlined, painted, toon } from './toon';
+import { outlined, toon } from './toon';
 
 /** The bark is as plain as that of the trees. */
 const COLORS = {

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
+import { painted } from './painted';
 import { ball, cut, join, sculpt, stick, type Field, type Vector } from './sculpt';
-import { painted } from './toon';
+import { once } from './shape-store';
 
 /** One of some styles. */
 export const pick = <T>(styles: readonly [T, ...T[]], style: number) => styles[style % styles.length] ?? styles[0];
@@ -89,15 +90,9 @@ function makeUpper(top: number, laced: boolean) {
   return { outside, field: cut(0.02, outside, laced ? join(0.03, hollow, slit) : hollow), throat };
 }
 
-const cache = new Map<string, THREE.BufferGeometry>();
-/** Shapes take a moment to sculpt, so every one of them is only made once. */
+/** Every style is made of the same few shapes. */
 function shape(name: string, field: Field, [from, to] = [-0.33, 0.72], cell = CELL) {
-  let geometry = cache.get(name);
-  if (!geometry) {
-    geometry = sculpt(field, [-0.52, from, -0.23], [0.52, to, 0.23], cell);
-    cache.set(name, geometry);
-  }
-  return geometry.clone();
+  return once(name, () => sculpt(field, [-0.52, from, -0.23], [0.52, to, 0.23], cell)).clone();
 }
 
 /** The spot on a surface that's the first on the way in from outside. `out` points away from it. */
@@ -368,11 +363,5 @@ function rainBoot(style: number): Shoe {
 /** The names in `nameOf` are in the same order. */
 export const makeShoe = (style: number) => pick([oldBoot, rainBoot, sneaker], style)(Math.floor(style / 3));
 
-/** Sculpts all of them ahead of time, one by one, as a catch shouldn't make the game stop for a moment. */
-export function prepareShoes() {
-  for (const kind of [0, 1, 2]) {
-    setTimeout(() => {
-      for (const part of makeShoe(kind).parts) part.dispose();
-    }, kind * 200);
-  }
-}
+/** What there is to do to have all of their shapes ready. */
+export const shoeTasks = () => [0, 1, 2].map((kind) => () => makeShoe(kind));

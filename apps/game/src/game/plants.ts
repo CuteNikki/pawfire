@@ -7,6 +7,7 @@ import type { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
 import { sandLine } from './ground';
 import { land } from './here';
+import { painted } from './painted';
 import {
   giveWay,
   isFree,
@@ -29,7 +30,7 @@ import {
 } from './scatter';
 import { drawn, FALL_LEAVES, growing, seasonal, type Tints } from './seasons';
 import { frosted, snowy } from './settled';
-import { painted, toon } from './toon';
+import { toon } from './toon';
 
 const grass = new THREE.Color('#7fb75c');
 const meadow = new THREE.Color('#a3c962');

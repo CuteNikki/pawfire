@@ -4,9 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BED, TENT } from '@campfire/shared';
 
 import { tube } from './loft';
+import { painted } from './painted';
 import { seeThrough, type Air } from './scatter';
 import { snowy } from './settled';
-import { drawn, makeOutline, OUTLINE_WIDTH, outlined, painted, thinner, toon } from './toon';
+import { drawn, makeOutline, OUTLINE_WIDTH, outlined, thinner, toon } from './toon';
 import { trunk } from './wood';
 
 /** What the two tents are made of, and the sleeping bags in them. */

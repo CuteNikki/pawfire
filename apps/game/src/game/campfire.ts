@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom, rockTriangles } from '@campfire/shared';
 
-import { outlined, painted, toon } from './toon';
+import { painted } from './painted';
+import { outlined, toon } from './toon';
 import { trunk } from './wood';
 
 const COLORS = { stones: ['#83888f', '#94897c', '#6f747e', '#8b8078', '#9a958f'], soot: '#3d3739' };

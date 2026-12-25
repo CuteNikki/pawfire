@@ -6,11 +6,12 @@ import { between, createRandom, type PropKind } from '@campfire/shared';
 import { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
 import { land } from './here';
+import { painted } from './painted';
 import { clump } from './plants';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
 import { BLOSSOM, FALL_LEAVES, seasonal, shedding } from './seasons';
 import { snowCapped, snowy } from './settled';
-import { painted, toon } from './toon';
+import { toon } from './toon';
 
 export const BARK = '#7a5238';
 

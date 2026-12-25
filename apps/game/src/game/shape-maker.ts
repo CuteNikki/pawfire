@@ -2,19 +2,24 @@ import * as THREE from 'three';
 
 import type { Look } from '@campfire/shared';
 
-import { catShapes, isCovered } from './cat-shapes';
+import { catShapes, isCovered, stretchBy } from './cat-shapes';
+import { once } from './shape-store';
 
 /** A shape on its way from the worker, in parts that can be handed over without copying them. */
 export interface MadeShape {
   key: string;
+  /** Whether it's part of an animal, or something to wear or to fish out of the water. */
+  isAnimal: boolean;
   attributes: { name: string; array: THREE.TypedArray; itemSize: number }[];
+  /** How far each corner moves when it's stretched, for what can be. */
+  stretched: THREE.TypedArray | null;
   index: THREE.TypedArray | null;
 }
 
 let worker: Worker | null = null;
 
 /**
- * Has the shapes of all animals made next to the game, which takes seconds. Whoever needs one before it's done makes
+ * Has the shapes of all animals, clothes and boots made next to the game, which takes seconds. Whoever needs one before it's done makes
  * it right away.
  */
 export function makeShapes() {
@@ -29,7 +34,9 @@ export function makeShapes() {
       geometry.setAttribute(name, new THREE.BufferAttribute(array, itemSize));
     }
     if (data.index) geometry.setIndex(new THREE.BufferAttribute(data.index, 1));
-    catShapes.keep(data.key, geometry);
+    if (data.stretched) stretchBy(geometry, data.stretched);
+    if (data.isAnimal) catShapes.keep(data.key, geometry);
+    else once(data.key, () => geometry);
   };
   worker.onerror = stopMakingShapes;
 }

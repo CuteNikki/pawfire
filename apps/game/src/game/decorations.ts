@@ -7,9 +7,10 @@ import { FairyLights, type Bulb } from './fairy-lights';
 import { keepStill, SUN_ONLY } from './fire-light';
 import { extras, land } from './here';
 import { CLOTH_PAINTS } from './looks';
+import { painted } from './painted';
 import { join, markFolds, ring, sculpt, stick } from './sculpt';
 import { snowCapped, snowy } from './settled';
-import { disposeTree, outlined, painted, softToon, thinner, toon } from './toon';
+import { disposeTree, outlined, softToon, thinner, toon } from './toon';
 import { isLongBranch, PINE_CORNERS, PINE_LAYERS, pineCorner, pineShape } from './trees';
 
 const { cos, PI, sin } = Math;

@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Catch, CatchKind } from '@campfire/shared';
 
 import { makeBlahaj } from './blahaj';
+import { painted } from './painted';
 import { LooseEnd } from './rope';
 import type { Field } from './sculpt';
 import { makeShoe, pick } from './shoes';
-import { disposeTree, outlined, painted, thinner, toon } from './toon';
+import { disposeTree, outlined, thinner, toon } from './toon';
 
 const INK = '#33242e';
 const WHITE = '#fffaf0';

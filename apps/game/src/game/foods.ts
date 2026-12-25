@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STAGE_STARTS, type Food, type Snack } from '@campfire/shared';
 
 import { lengthOf, Prize } from './catches';
-import { disposeTree, outlined, painted, thinner, toon } from './toon';
+import { painted } from './painted';
+import { disposeTree, outlined, thinner, toon } from './toon';
 
 /** The longest there can be on a stick, in metres. Bigger fish shrink a little. */
 const LONGEST = 0.4;

@@ -5,8 +5,9 @@ import { between, createRandom, surfaceAt, topOf, type Prop } from '@campfire/sh
 
 import { Fireflies } from './fireflies';
 import { land } from './here';
+import { painted } from './painted';
 import { changeShader, isFree, onGround, randomSpot, type Spot } from './scatter';
-import { disposeTree, painted, toon } from './toon';
+import { disposeTree, toon } from './toon';
 
 /** A player, as the animals see them. */
 export interface Visitor {

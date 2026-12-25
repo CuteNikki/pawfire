@@ -9,9 +9,10 @@ import { smooth } from './cat-poses';
 import { Flames } from './fire';
 import { setLightShadows, SUN_ONLY } from './fire-light';
 import { CLOTH_PAINTS } from './looks';
+import { painted } from './painted';
 import { Quiet } from './quiet';
 import { Pendulum } from './rope';
-import { drawn, outlined, painted, thinner, toon } from './toon';
+import { drawn, outlined, thinner, toon } from './toon';
 
 /** How long it takes to get it out and to put it away, in seconds. */
 const DRAW = { out: 0.55, away: 0.45 };

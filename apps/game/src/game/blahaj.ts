@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { Shape } from './catches';
 import { tube } from './loft';
-import { painted } from './toon';
+import { painted } from './painted';
 
 const COLORS = {
   back: '#4f8ca8',

@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { land } from './here';
+import { painted } from './painted';
 import { Quiet } from './quiet';
-import { outline, outlined, painted, toon } from './toon';
+import { outline, outlined, toon } from './toon';
 
 /** The ring's middle line and thickness, and how high around the belly it sits, in metres. */
 const RING = { radius: 0.262, thickness: 0.078, height: 0.3 };

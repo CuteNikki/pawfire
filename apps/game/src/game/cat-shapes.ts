@@ -264,6 +264,11 @@ export function stretchable(geometry: THREE.BufferGeometry) {
   for (let i = 0; i < position.count; i++) {
     longer[i * 3 + 1] = -ARM_LENGTH * THREE.MathUtils.clamp(position.getY(i) / WRIST, 0, 1);
   }
+  return stretchBy(geometry, longer);
+}
+
+/** Stretching it moves every corner by so much. */
+export function stretchBy(geometry: THREE.BufferGeometry, longer: THREE.TypedArray) {
   geometry.morphAttributes.position = [new THREE.BufferAttribute(longer, 3)];
   geometry.morphTargetsRelative = true;
   return geometry;

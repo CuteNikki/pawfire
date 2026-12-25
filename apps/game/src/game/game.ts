@@ -87,12 +87,10 @@ import { ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
 import { makeShapes, stopMakingShapes } from './shape-maker';
-import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
 import { showLines } from './toon';
 import { Waiting } from './waiting';
-import { prepareWardrobe } from './wardrobe';
 import { WeatherNow } from './weather';
 import { World } from './world';
 
@@ -362,9 +360,7 @@ export class Game {
     // Looking for mistakes in shaders means waiting for each of them
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.scene.fog = this.sky.fog;
-    prepareShoes();
     makeShapes();
-    prepareWardrobe();
     this.scene.add(this.lampLights.root, this.sky.root, this.world.root, this.splashes.root, this.precipitation.root);
 
     // The first to hear about a finger
