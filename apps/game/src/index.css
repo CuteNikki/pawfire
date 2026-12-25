@@ -149,7 +149,11 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   }
   .game-labels {
     /* Labels stack among themselves, below the interface */
-    @apply pointer-events-none absolute! inset-0 isolate;
+    @apply pointer-events-none absolute inset-0 isolate overflow-hidden;
+
+    > * {
+      @apply absolute top-0 left-0 select-none;
+    }
   }
   .player-label {
     @apply flex w-max max-w-60 flex-col items-center gap-1;

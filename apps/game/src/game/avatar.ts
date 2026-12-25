@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
   FLOAT_DEPTH,
@@ -26,6 +25,7 @@ import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
 import { land } from './here';
+import { Label } from './labels';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
 import { RemoteMotion, type ServerClock } from './remote-motion';
@@ -85,7 +85,7 @@ export class Avatar {
   readonly angler: Angler;
   readonly lamp: Lamp;
   readonly skewer: Skewer;
-  private label = document.createElement('div');
+  readonly label = new Label(document.createElement('div'));
   /** The name, or what's in its place, with the microphone beside it. */
   private named = document.createElement('div');
   private tag = document.createElement('div');
@@ -95,7 +95,6 @@ export class Avatar {
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
   private microphone = new MicrophoneMeter();
-  private labelObject: CSS2DObject;
   /** What's special about what they just caught, for the player's own. */
   news: string | null = null;
   private bubbleTime = 0;
@@ -119,12 +118,13 @@ export class Avatar {
     });
     this.lamp = new Lamp(this.cat, look);
     this.skewer = new Skewer(this.cat);
-    this.label.className = 'player-label';
+    const { element } = this.label;
+    element.className = 'player-label';
     this.bubble.className = 'player-bubble';
     this.bubble.hidden = true;
     this.words.className = 'player-bubble-text';
     this.bubble.append(this.words);
-    this.label.append(this.bubble);
+    element.append(this.bubble);
     if (name) {
       this.tag.className = 'player-name';
       this.tag.textContent = name;
@@ -132,11 +132,9 @@ export class Avatar {
       this.slot.className = 'max-w-full';
       this.named.className = 'player-named';
       this.named.append(this.tag, this.slot, this.microphone.element);
-      this.label.append(this.named);
-    } else this.label.append(this.microphone.element);
-    this.labelObject = new CSS2DObject(this.label);
-    this.labelObject.center.set(0.5, 1);
-    this.cat.root.add(this.labelObject);
+      element.append(this.named);
+    } else element.append(this.microphone.element);
+    this.cat.root.add(this.label);
   }
 
   setLook(look: Look) {
@@ -187,7 +185,7 @@ export class Avatar {
   }
 
   protected showLabel(shown: boolean) {
-    this.labelObject.visible = shown;
+    this.label.visible = shown;
   }
 
   place(pose: Pose) {
@@ -203,7 +201,7 @@ export class Avatar {
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
-    this.labelObject.position.y = LABEL_HEIGHT + this.cat.taller;
+    this.label.position.y = LABEL_HEIGHT + this.cat.taller;
     if (isInFire(land, pose)) this.cat.burn();
     // Once it is, it comes up a little now and then
     const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;
@@ -233,8 +231,6 @@ export class Avatar {
   }
 
   dispose() {
-    this.labelObject.removeFromParent();
-    this.label.remove();
     this.angler.dispose();
     this.lamp.dispose();
     this.skewer.dispose();

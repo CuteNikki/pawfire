@@ -77,6 +77,7 @@ import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
 import { extras, isHere, land, moveTo } from './here';
+import { Label, Labels } from './labels';
 import { LampLights } from './lamp';
 import { Noises } from './noises';
 import type { Feet } from './particles';
@@ -238,7 +239,7 @@ export class Game {
   readonly portraits: Portraits;
   readonly findPictures = new FindPictures();
   private renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  private labels = new CSS2DRenderer();
+  private labels = new Labels();
   private scene = new THREE.Scene();
   private sky = new Sky();
   private lampLights = new LampLights();
@@ -308,7 +309,7 @@ export class Game {
   onOffer: (offer: (Offer & { slot: HTMLElement }) | null) => void = () => {};
   /** Hears about what the player caught, and says what's special about it. */
   onCatch: (caught: Catch) => string | null = () => null;
-  private offerSpot = new CSS2DObject(document.createElement('div'));
+  private offerSpot = new Label(document.createElement('div'));
   /** Who there is to do something with. */
   private neighbor: Neighbor | null = null;
   /** Hears about it when that changes, and where on them to offer it. */
@@ -338,8 +339,8 @@ export class Game {
   ) {
     const canvas = this.renderer.domElement;
     canvas.className = 'game-canvas';
-    this.labels.domElement.className = 'game-labels';
-    container.append(canvas, this.labels.domElement);
+    this.labels.element.className = 'game-labels';
+    container.append(canvas, this.labels.element);
 
     this.renderer.shadowMap.enabled = true;
     this.scene.fog = this.sky.fog;
@@ -357,8 +358,9 @@ export class Game {
     this.orbit.camera.layers.enable(SUN_ONLY);
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root, this.me.skewer.root);
-    this.offerSpot.center.set(0.5, 1);
     this.scene.add(this.offerSpot);
+    this.labels.add(this.me.label);
+    this.labels.add(this.offerSpot);
     this.portraits = new Portraits(look);
     this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
@@ -893,7 +895,7 @@ export class Game {
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.stick.element.remove();
-    this.labels.domElement.remove();
+    this.labels.element.remove();
   }
 
   /** Whether it's time for the next frame, for those who don't want as many as their screen can show. */
@@ -972,7 +974,7 @@ export class Game {
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
-    this.labels.render(this.scene, this.orbit.camera);
+    this.labels.update(this.orbit.camera);
   }
 
   /** Adds those who were here before the player, as many as there's time for, and at least one. */
@@ -1559,11 +1561,13 @@ export class Game {
     this.others.set(id, avatar);
     this.numbered.set(avatar.number, avatar);
     this.scene.add(avatar.cat.root, avatar.angler.root, avatar.lamp.root, avatar.skewer.root);
+    this.labels.add(avatar.label);
   }
 
   private removeOther(id: string) {
     const other = this.others.get(id);
     if (!other) return;
+    this.labels.remove(other.label);
     other.dispose();
     this.others.delete(id);
     this.numbered.delete(other.number);
