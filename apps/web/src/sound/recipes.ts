@@ -94,6 +94,16 @@ function step(random: Random, { push, cracks, weight }: Step) {
   return add(samples, thud(between(random, 78, 96), 0.028), 0, weight);
 }
 
+/** A step on a blanket: the weight sinks in, and the fabric gives way with a soft brush. */
+function padded(random: Random) {
+  const seconds = 0.26;
+  const samples = filter(filter(noise(seconds, random), 'low', between(random, 300, 380)), 'low', 520);
+  shape(samples, swell(seconds, 0.25));
+  for (let i = 0; i < samples.length; i++) samples[i]! *= 5;
+  add(samples, shape(filter(noise(seconds, random), 'low', 1100), swell(seconds, 0.45)), 0, 0.22);
+  return add(samples, tone(0.2, between(random, 62, 72), swell(0.2, 0.2)), 0, 0.45);
+}
+
 /** Something hard, by what rings in it: how high and for how long. */
 function knock(random: Random, rings: readonly (readonly [pitch: number, seconds: number, volume: number])[]) {
   const samples = silence(0.3);
@@ -206,7 +216,6 @@ const STEPS = {
     cracks: { at: 2000, count: 170, volume: 0.9 },
     weight: 0.25,
   },
-  cloth: { push: { at: 480, q: 0.6, attack: 0.02, decay: 0.035, volume: 0.8 }, weight: 0.35 },
 } as const satisfies Record<string, Step>;
 const stepsOn = (ground: keyof typeof STEPS, level: number): Recipe => ({
   group: 'world',
@@ -275,7 +284,7 @@ const RECIPES = {
   sand: stepsOn('sand', 0.2),
   wetSand: stepsOn('wetSand', 0.26),
   snow: stepsOn('snow', 0.26),
-  cloth: stepsOn('cloth', 0.24),
+  cloth: { group: 'world', level: 0.24, variants: 5, varies: 0.12, make: padded },
   wood: {
     group: 'world',
     level: 0.3,
