@@ -6,7 +6,7 @@ What the game Pawfire and this website store about you, why, on what legal basis
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than you play or, if someone blocks you, for a day. With an account, we store what you save in it, until you delete it. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than you play, unless someone blocks or reports you or a moderator has to step in. With an account, we store what you save in it, until you delete it. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
@@ -22,9 +22,9 @@ Your browser sends your IP address and details such as its version, which are ne
 
 ## Playing
 
-While you play, the server knows the name and the character you picked, where you are, what you do and what you write, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. A party is forgotten when everyone in it has stopped playing.
+While you play, the server knows the name and the character you picked, where you are, what you do and what you write, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last few things you wrote stay in memory while you play, in case someone [reports](#reports-and-bans) you. A party is forgotten when everyone in it has stopped playing.
 
-The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. They are never written to a disk.
+The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. They are never written to a disk. The same goes for the IP address if you're banned from the game or kept out of a camp.
 
 **Legal basis:** letting you play (Art. 6(1)(b) GDPR), and for blocks, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
 
@@ -55,6 +55,16 @@ Voice chat is only for players with an account, and your microphone is only used
 
 **Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR).
 
+## Reports and bans
+
+Players can report each other to those who look after the game. A report has who reported whom, the reason, at which camp it was, and the last few things the reported player wrote, as far as whoever reported them could read them. That's the only way something you write is ever stored.
+
+If a moderator warns you, sends you out or bans you, we store what it was, the reason, until when it lasts and who did it, together with your name and character in the game. So that a ban can't be escaped, it's stored with your Discord ID and stays when you delete your account. If you play without an account, it's stored with the random number your browser made up.
+
+Owners of a camp can keep players with an account out of it. That's stored until they let them in again, or until one of the two deletes their account.
+
+**Legal basis:** the legitimate interest of all players in a game without insults, harassment and cheating (Art. 6(1)(f) GDPR). If you think a ban is wrong, write to us, and a person looks at it again.
+
 ## Who else gets data
 
 - **Discord** learns that you sign in to Pawfire. In the game's menu, your browser loads your own picture from Discord, which sees your IP address when it does. Discord's [privacy policy](https://discord.com/privacy) applies there.
@@ -66,7 +76,8 @@ Nobody else does. The game, its database and the voice server run on our own ser
 
 - Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
 - Your session, until you sign out or 90 days after your last visit.
-- What the server only has in memory, until you leave, or a day for blocks.
+- Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
+- What the server only has in memory, until you leave, or a day for blocks and bans.
 
 ## Your rights
 
