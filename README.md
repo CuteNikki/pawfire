@@ -67,7 +67,8 @@ name, how many fit in, whether it's on the list or only for those with an invite
 Friends get there with its six-letter code or the link from Escape > Camp, also without an account unless the
 owner only lets in players who have one.
 
-Only its owner can change a camp, in the menu or with the commands above. Going to another camp works from Escape > Other
+Only its owner can change a camp: there, in the menu or with the commands above, or from anywhere under Your camp in the menu that
+the game opens with. Going to another camp works from Escape > Other
 camps. On a server without accounts there's only the one camp, and anyone there can change it.
 
 ## Friends

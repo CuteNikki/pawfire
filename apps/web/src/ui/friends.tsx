@@ -2,12 +2,12 @@ import { Ellipsis, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import type { Acquaintance, Friend } from '@campfire/shared';
-import { signIn } from '@/account';
 import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { acceptFriend, blockFriend, dropFriend, inviteFriend, readFriends, unblock } from '@/friends';
 import { useStore } from '@/store';
 
+import { SignInFirst } from './account';
 import { Problem, useBusy } from './camps';
 import { Picture } from './picture';
 import { Scrolling } from './settings';
@@ -211,8 +211,7 @@ function Section({ title, children }: { title: string; children: ReactNode[] }) 
 export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void }) {
   const isSignedIn = useStore((state) => state.account === 'signed-in');
   const friends = useStore((state) => state.friends);
-  // Before playing, it's on the card that this closes for
-  const error = useStore((state) => (state.camp ? state.error : null));
+  const error = useStore((state) => state.error);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -221,16 +220,7 @@ export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void
     return () => clearInterval(timer);
   }, []);
 
-  if (!isSignedIn) {
-    return (
-      <div className='grid gap-4'>
-        <p>Sign in to add friends, see who is online and go to the same camp.</p>
-        <Button type='button' size='lg' className='font-bold' onClick={signIn}>
-          Sign in with Discord
-        </Button>
-      </div>
-    );
-  }
+  if (!isSignedIn) return <SignInFirst>Sign in to add friends, see who is online and go to the same camp.</SignInFirst>;
   if (!friends) return <div className='h-10 animate-pulse rounded-md bg-muted' />;
 
   const run: Run = (action) => {

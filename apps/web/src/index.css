@@ -6,6 +6,12 @@
 @custom-variant dark (&:is(.dark *));
 /* While someone plays by touch, see device.ts */
 @custom-variant touch (html[data-device='touch'] &);
+/* A phone, whichever way it's held: the menu needs two columns to fit */
+@custom-variant small {
+  @media (width < 48rem) or (height < 36rem) {
+    @slot;
+  }
+}
 
 :root {
   color-scheme: light;

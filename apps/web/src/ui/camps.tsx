@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { ArrowLeft, Tent, Users } from 'lucide-react';
+import { Tent, Users } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import {
@@ -18,14 +18,12 @@ import {
 import { signIn } from '@/account';
 import { listCamps, makeCamp, NO_SUCH_CAMP, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { CampDetails, TAG_NAMES } from './camp-details';
 import { SkySettings } from './camp-settings';
-import { Panels, Scrolling, SETTINGS_SIZE } from './settings';
+import { Panels, Scrolling } from './settings';
 
 /** How wide the list of camps is. */
 export const CAMPS_SIZE = 'flex flex-col sm:max-w-md';
@@ -36,7 +34,7 @@ const REFRESH = 5000;
 /** On the way to a camp, whether it's from another one or not. */
 export const useBusy = () => useStore(({ phase, moving }) => moving || phase === 'joining');
 
-const targetOf = ({ code, name }: CampListing): Target | null => (code === null ? null : { code, name });
+export const targetOf = ({ code, name }: CampListing): Target | null => (code === null ? null : { code, name });
 
 /** What went wrong, if anything did. */
 export function Problem({ children }: { children: string | null }) {
@@ -94,8 +92,6 @@ function CodeField({ onJoin }: { onJoin: (target: Target) => void }) {
       className='grid gap-2'
       onSubmit={(event) => {
         event.preventDefault();
-        // This is within the form for joining the last camp, as far as events go
-        event.stopPropagation();
         const code = parseCode(typed);
         setWrong(!code);
         if (code) onJoin({ code, name: null });
@@ -129,10 +125,8 @@ function CodeField({ onJoin }: { onJoin: (target: Target) => void }) {
   );
 }
 
-/** The camps to go to, with one's own on top. */
-export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) => void; onNew: () => void }) {
-  const account = useStore((state) => state.account);
-  const error = useStore((state) => state.error);
+/** The camps there are, read again and again. */
+export function useCampList() {
   const [answer, setAnswer] = useState<CampsAnswer | null>(null);
   const [unreachable, setUnreachable] = useState(false);
 
@@ -151,6 +145,14 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
       clearInterval(timer);
     };
   }, []);
+  return { answer, unreachable };
+}
+
+/** The camps to go to, with one's own on top where there's a place to make one. */
+export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) => void; onNew?: () => void }) {
+  const account = useStore((state) => state.account);
+  const error = useStore((state) => state.error);
+  const { answer, unreachable } = useCampList();
 
   const mine = answer?.mine;
   const open = answer?.camps.filter(({ code }) => code === null || code !== mine?.code);
@@ -158,7 +160,7 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
     <Scrolling>
       <div className='grid min-w-0 content-start gap-5'>
         <Problem>{error ?? (unreachable ? "Can't reach the camps. Check your connection." : null)}</Problem>
-        {account && (
+        {account && onNew && (
           <section className='grid gap-2'>
             <h3 className='text-sm font-bold'>Your camp</h3>
             {account === 'guest' ? (
@@ -261,67 +263,5 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
         Make camp and join
       </Button>
     </>
-  );
-}
-
-interface Props {
-  session: Session | null;
-  disabled: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-/** Where to pick a camp before playing, or to make one. */
-export function Camps({ session, disabled, open, onOpenChange }: Props) {
-  const [page, setPage] = useState<'list' | 'new'>('list');
-  const join = (target: Target | null) => session?.join(target);
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        setPage('list');
-        useStore.setState({ error: null });
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button type='button' variant='outline' size='lg' className='font-bold' disabled={disabled}>
-          <Tent />
-          Camps
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        key={page}
-        aria-describedby={undefined}
-        data-keys
-        className={page === 'new' ? SETTINGS_SIZE : CAMPS_SIZE}
-        onEscapeKeyDown={(event) => {
-          if (page === 'list') return;
-          event.preventDefault();
-          setPage('list');
-        }}
-      >
-        <div className='flex items-center gap-2'>
-          {page === 'new' && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-sm'
-              className='-ml-1.5 rounded-full'
-              aria-label='Back'
-              title='Back'
-              onClick={() => setPage('list')}
-            >
-              <ArrowLeft />
-            </Button>
-          )}
-          <DialogTitle className='font-display text-2xl font-normal'>
-            {page === 'new' ? 'Your camp' : 'Camps'}
-          </DialogTitle>
-        </div>
-        {page === 'new' ? <NewCamp onMade={join} /> : <CampList onJoin={join} onNew={() => setPage('new')} />}
-      </DialogContent>
-    </Dialog>
   );
 }

@@ -222,7 +222,7 @@ export class Game {
   /** The directions held a frame ago, and for how much longer they only turn, in seconds. */
   private tap = { keys: 0, left: 0 };
   private playing = false;
-  private menu = { left: 0, bottom: 0 };
+  private menu = { left: 0, bottom: 0, top: 0 };
   /** How far the picture is moved over, in pixels, for the cat to stand next to the menu. */
   private shift = new THREE.Vector2();
   /** How far away the whole cat just fits next to the menu, in metres. */
@@ -377,8 +377,8 @@ export class Game {
     return this.frames.length;
   }
 
-  setMenuSize(left: number, bottom: number) {
-    this.menu = { left, bottom };
+  setMenuSize(left: number, bottom: number, top: number) {
+    this.menu = { left, bottom, top };
     this.resize();
     if (!this.playing) this.orbit.snap(this.eyes());
   }
@@ -1335,11 +1335,11 @@ export class Game {
     this.orbit.looksUp = !this.isPosing;
     if (this.isPosing) {
       // The cat stands in the middle of what the menu leaves free, as big as fits
-      const { left, bottom } = this.menu;
+      const { left, bottom, top } = this.menu;
       // Not even next to a menu that covers nearly everything does it end up far away
       const free = {
         width: Math.max(width * MENU_FRAME.least, width - left),
-        height: Math.max(height * MENU_FRAME.least, height - bottom),
+        height: Math.max(height * MENU_FRAME.least, height - bottom - top),
       };
       const metres =
         Math.max(MENU_FRAME.width / free.width, (MENU_FRAME.height + this.me.cat.taller) / free.height) * height;
@@ -1356,8 +1356,8 @@ export class Game {
 
   /** Moves the picture over to what the menu leaves free, or back: all the way at 1. */
   private shiftView(part: number) {
-    const { left, bottom } = this.menu;
-    const target = this.isPosing ? new THREE.Vector2(-left / 2, bottom / 2) : new THREE.Vector2();
+    const { left, bottom, top } = this.menu;
+    const target = this.isPosing ? new THREE.Vector2(-left / 2, (bottom - top) / 2) : new THREE.Vector2();
     if (part > 0 && part < 1 && this.shift.equals(target)) return;
     this.shift.lerp(target, part);
     if (this.shift.distanceTo(target) < 0.5) this.shift.copy(target);

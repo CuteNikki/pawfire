@@ -100,7 +100,7 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
 
   return (
     <>
-      <p className='text-sm text-muted-foreground sm:col-span-full'>{children}</p>
+      <p className='text-sm text-muted-foreground @lg:col-span-full'>{children}</p>
       <TimeOfDay time={time} now={now} patient={patient} onChange={onChange} />
       <Choices
         label='A day takes'

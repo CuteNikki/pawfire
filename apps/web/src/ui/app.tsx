@@ -5,8 +5,8 @@ import { endLoading } from '@/loading';
 import { Session } from '@/session';
 import { useStore } from '@/store';
 
+import { Home } from './home';
 import { Hud } from './hud';
-import { JoinCard } from './join-card';
 import { usePad } from './use-pad';
 
 export function App() {
@@ -48,7 +48,7 @@ export function App() {
     <main className='relative h-dvh touch-manipulation overflow-hidden select-none'>
       <div ref={container} className='absolute inset-0' />
       {/* Another camp starts with nothing open */}
-      {inMenu ? <JoinCard session={session} /> : session && <Hud key={camp} session={session} />}
+      {inMenu ? <Home session={session} /> : session && <Hud key={camp} session={session} />}
     </main>
   );
 }

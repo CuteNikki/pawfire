@@ -246,9 +246,9 @@ export class Session {
     this.changeSky({ type: 'rule', ...change });
   }
 
-  /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */
-  setMenuSize(left: number, bottom: number) {
-    this.game.setMenuSize(left, bottom);
+  /** Tells the camera how much of the screen the menu covers, from the left, the bottom and the top. */
+  setMenuSize(left: number, bottom: number, top: number) {
+    this.game.setMenuSize(left, bottom, top);
   }
 
   /** Has the player's cat look into the camera, for as long as they change how it looks. */

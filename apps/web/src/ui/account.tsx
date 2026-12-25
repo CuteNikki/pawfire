@@ -144,6 +144,19 @@ function SignedIn() {
   );
 }
 
+/** For what only works with an account. */
+export function SignInFirst({ children }: { children: string }) {
+  return (
+    <div className='grid gap-4'>
+      <p>{children}</p>
+      <Button type='button' size='lg' className='font-bold' onClick={signIn}>
+        <DiscordIcon />
+        Continue with Discord
+      </Button>
+    </div>
+  );
+}
+
 /** Signing in and out. */
 export function AccountPanel() {
   const signedIn = useStore((state) => state.account === 'signed-in');

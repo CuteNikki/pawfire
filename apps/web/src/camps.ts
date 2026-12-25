@@ -1,4 +1,11 @@
-import { parseCode, type CampDetails, type CampListing, type CampsAnswer, type SkyChange } from '@campfire/shared';
+import {
+  parseCode,
+  type CampDetails,
+  type CampListing,
+  type CampsAnswer,
+  type OwnCamp,
+  type SkyChange,
+} from '@campfire/shared';
 
 import { useStore } from './store';
 
@@ -83,6 +90,28 @@ export async function listCamps(): Promise<CampsAnswer | 'unreachable'> {
     return response.ok ? ((await response.json()) as CampsAnswer) : 'unreachable';
   } catch {
     return 'unreachable';
+  }
+}
+
+const OWN = '/api/camps/mine';
+
+/** The player's own camp, or null if they have none. */
+export async function readOwnCamp(): Promise<OwnCamp | null | 'unreachable'> {
+  try {
+    const response = await fetch(OWN);
+    if (response.status === 404) return null;
+    return response.ok ? ((await response.json()) as OwnCamp) : 'unreachable';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+/** Changes it, for those who are there as well. Whether it worked. */
+export async function changeOwnCamp(details: CampDetails | undefined, changes: SkyChange[]) {
+  try {
+    return (await fetch(OWN, { method: 'PUT', body: JSON.stringify({ details, changes }) })).ok;
+  } catch {
+    return false;
   }
 }
 

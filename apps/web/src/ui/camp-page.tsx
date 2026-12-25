@@ -14,7 +14,7 @@ import { Panels } from './settings';
 const COPIED = 2000;
 
 /** The code of a camp, and an address that leads there. */
-function Invite({ code }: { code: string }) {
+export function Invite({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -23,7 +23,7 @@ function Invite({ code }: { code: string }) {
   }, [copied]);
 
   return (
-    <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 sm:col-span-full'>
+    <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 @lg:col-span-full'>
       <div className='min-w-0'>
         <p className='text-sm text-muted-foreground'>Code</p>
         <p className='font-display text-xl tracking-wider select-text'>{code}</p>
@@ -31,7 +31,7 @@ function Invite({ code }: { code: string }) {
       <Button
         type='button'
         variant='outline'
-        className='min-w-32 grow font-bold sm:grow-0'
+        className='min-w-32 font-bold'
         onClick={() =>
           navigator.clipboard.writeText(inviteTo(code)).then(
             () => setCopied(true),

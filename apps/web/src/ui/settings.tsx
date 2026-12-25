@@ -12,7 +12,7 @@ import { ViewSettings } from './view-settings';
 function ControlsList() {
   const { first, more } = CONTROLS[useStore((state) => state.device)];
   return (
-    <dl className='grid gap-x-8 gap-y-1.5 text-sm sm:col-span-full sm:grid-cols-2'>
+    <dl className='grid gap-x-8 gap-y-1.5 text-sm @lg:col-span-full @lg:grid-cols-2'>
       {[...first, ...more].map(([key, action]) => (
         <div key={action} className='flex items-center justify-between gap-4'>
           <dd className='order-last'>{typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}</dd>
@@ -33,7 +33,7 @@ const TABS = [
 export const SETTINGS_SIZE = 'flex flex-col sm:max-w-2xl';
 
 /** Two next to each other where there's room. */
-export const SETTINGS_ROWS = 'grid min-w-0 content-start gap-x-8 gap-y-4 sm:grid-cols-2';
+export const SETTINGS_ROWS = 'grid min-w-0 content-start gap-x-8 gap-y-4 @lg:grid-cols-2';
 
 /** What scrolls below a title, with room for the lines around what has the focus. */
 export function Scrolling({ children }: { children: ReactNode }) {

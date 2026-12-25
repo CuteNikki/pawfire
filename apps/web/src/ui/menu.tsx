@@ -1,31 +1,16 @@
-import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, Signpost, Tent, User, Users } from 'lucide-react';
-import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import { LogOut, Signpost, Tent } from 'lucide-react';
+import { useEffect, type ComponentProps } from 'react';
 
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
+import { DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
-import { AccountPanel } from './account';
-import { CampPage } from './camp-page';
-import { CampList, CAMPS_SIZE, NewCamp } from './camps';
-import { CollectionCount, CollectionList } from './collection';
-import { AskingCount, FriendList } from './friends';
+import { useCampList } from './camps';
 import { Logo } from './logo';
-import { LookEditor } from './look-editor';
-import { useMenuSpace } from './menu-space';
-import { Presets } from './presets';
-import { SETTINGS_SIZE, SettingsTabs } from './settings';
-import { SurpriseButton } from './surprise-button';
-
-/** The list to pick from, or what was picked there. */
-export type MenuPage =
-  'list' | 'character' | 'catches' | 'camp' | 'camps' | 'new-camp' | 'friends' | 'settings' | 'account';
-
-/** Where Escape and the arrow lead from a page, unless it's the list. */
-const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
+import { AccountEntry, count, Entries, Entry, Footer, FooterEntry, MainEntry } from './menu-entries';
+import { MenuPages, moveFocus, type MenuPage } from './menu-pages';
 
 interface Props {
   session: Session;
@@ -35,90 +20,64 @@ interface Props {
   onPageChange: (page: MenuPage | null) => void;
 }
 
-const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
-
-/** Up and down through the buttons. */
-function moveFocus(event: KeyboardEvent<HTMLElement>) {
-  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-  if (!step) return;
-  event.preventDefault();
-  const buttons = [...event.currentTarget.querySelectorAll('button')];
-  const at = buttons.findIndex((button) => button === document.activeElement);
-  buttons.at((at < 0 && step < 0 ? step : at + step) % buttons.length)?.focus();
-}
-
-function Entry(props: ComponentProps<typeof Button>) {
-  return <Button variant='outline' size='lg' className='justify-start gap-3 text-base font-bold' {...props} />;
-}
-
-function Heading({ children, note, onBack }: { children: string; note?: ReactNode; onBack: () => void }) {
-  return (
-    <div className='flex items-center gap-2'>
-      <Button
-        variant='ghost'
-        size='icon-sm'
-        className='-ml-1.5 rounded-full'
-        aria-label='Back'
-        title='Back'
-        onClick={onBack}
-      >
-        <ArrowLeft />
-      </Button>
-      <DialogTitle className='min-w-0 truncate pr-6 font-display text-2xl leading-normal font-normal'>
-        {children}
-      </DialogTitle>
-      {note}
-    </div>
-  );
-}
-
-/** Next to the cat, which looks into the camera meanwhile. */
-function Character({
-  session,
-  onBack,
+/** What Escape opens. */
+function List({
+  onPlay,
+  onOpen,
+  onLeave,
   ...props
-}: { session: Session; onBack: () => void } & ComponentProps<typeof DialogPanel>) {
-  const panel = useRef<HTMLDivElement>(null);
-  useMenuSpace(panel, session);
-
-  useEffect(() => {
-    session.setPosing(true);
-    return () => session.setPosing(false);
-  }, [session]);
-
-  // Dragging the world turns the camera around the cat, and must not take the keys away from here
-  useEffect(() => {
-    const listeners = new AbortController();
-    window.addEventListener('mousedown', (event) => isWorld(event.target) && event.preventDefault(), {
-      signal: listeners.signal,
-    });
-    return () => listeners.abort();
-  }, []);
+}: {
+  onPlay: () => void;
+  onOpen: (page: MenuPage) => void;
+  onLeave: () => void;
+} & ComponentProps<typeof DialogContent>) {
+  const hasAccounts = useStore((state) => state.account !== null);
+  const about = useStore((state) => state.camp?.about);
+  const players = useStore((state) => Object.keys(state.players).length);
+  const { answer } = useCampList();
+  const others = answer?.camps.filter(({ code }) => code !== about?.code).length;
+  const opens = (page: MenuPage) => ({ onClick: () => onOpen(page) });
 
   return (
-    <DialogPanel
-      ref={panel}
-      data-pad='look'
-      className='inset-x-3 bottom-3 flex max-h-[70dvh] flex-col gap-4 p-4 md:inset-y-0 md:right-auto md:left-6 md:my-auto md:h-fit md:max-h-[calc(100dvh-1.5rem)] md:w-96 md:p-6'
-      onInteractOutside={(event) => isWorld(event.target) && event.preventDefault()}
+    // 'Keep playing' closes it
+    <DialogContent
       {...props}
+      showCloseButton={false}
+      className='flex flex-col gap-5 sm:max-w-104 small:gap-3 small:p-4'
+      onKeyDown={moveFocus}
     >
-      <Heading onBack={onBack}>Character</Heading>
-      <LookEditor />
-      <div className='grid grid-cols-2 gap-2'>
-        <Presets />
-        <SurpriseButton />
-      </div>
-    </DialogPanel>
+      <DialogTitle>
+        <Logo className='mx-auto h-16 small:h-8' />
+      </DialogTitle>
+      <MainEntry title='Keep playing' status={about?.name ?? ''} onClick={onPlay} />
+      <Entries opens={opens}>
+        <Entry {...opens('camp')} icon={<Tent />} title='Camp' status={about && `${players} of ${about.size} here`} />
+        {hasAccounts && (
+          <Entry
+            {...opens('camps')}
+            icon={<Signpost />}
+            title='Other camps'
+            status={
+              others === undefined
+                ? undefined
+                : others
+                  ? `${count(others, 'camp')} to visit`
+                  : 'Make one, or use a code'
+            }
+          />
+        )}
+      </Entries>
+      <Footer>
+        {hasAccounts && <AccountEntry {...opens('account')} />}
+        <FooterEntry icon={<LogOut />} title='Leave the camp' onClick={onLeave} />
+      </Footer>
+    </DialogContent>
   );
 }
 
 /** The menu while playing. Escape opens it, and goes back from whatever is open in it. */
 export function Menu({ session, page, busy, onPageChange }: Props) {
   useCursor(page !== null);
-  const hasAccounts = useStore((state) => state.account !== null);
-  const camp = useStore((state) => state.camp?.about.name ?? 'Camp');
-  const mayChange = useStore((state) => state.camp?.mayChange ?? false);
 
   useEffect(() => {
     if (busy || page) return;
@@ -136,140 +95,21 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
     return () => listeners.abort();
   }, [busy, page, onPageChange]);
 
-  const back = () => {
-    const before = page && BEFORE[page];
-    onPageChange(before === undefined ? 'list' : before);
-  };
   /** One that may tell about a camp that couldn't be joined, but not about the last time. */
   const show = (page: MenuPage) => {
     useStore.setState({ error: null });
     onPageChange(page);
   };
-  const shared = {
-    'aria-describedby': undefined,
-    // Arrows and letters are for the menu while it's open
-    'data-keys': true,
-    onEscapeKeyDown: (event: globalThis.KeyboardEvent) => {
-      event.preventDefault();
-      if (!event.repeat) back();
-    },
-    onOpenAutoFocus: (event: Event) => {
-      // On the menu itself, or what scrolls in it: Tab and the arrows go on from there
-      event.preventDefault();
-      if (!(event.currentTarget instanceof HTMLElement)) return;
-      const { currentTarget: menu } = event;
-      (menu.querySelector<HTMLElement>('[data-scroll]') ?? menu).focus();
-    },
-    // To the game, which the button would take Space from
-    onCloseAutoFocus: (event: Event) => event.preventDefault(),
-  };
 
   return (
-    // The world stays within reach next to the character, to look at it from all sides
-    <Dialog
-      key={page}
-      modal={page !== 'character'}
-      open={page !== null}
-      onOpenChange={(open) => !open && onPageChange(null)}
-    >
-      {page === 'list' && (
-        // 'Keep playing' closes it
-        <DialogContent {...shared} showCloseButton={false} className='sm:max-w-xs' onKeyDown={moveFocus}>
-          <DialogTitle>
-            <Logo className='mx-auto h-12' />
-          </DialogTitle>
-          <div className='grid gap-2'>
-            <Entry variant='default' onClick={() => onPageChange(null)}>
-              <Play />
-              Keep playing
-            </Entry>
-            <Entry onClick={() => onPageChange('character')}>
-              <Cat />
-              Character
-            </Entry>
-            <Entry onClick={() => onPageChange('catches')}>
-              <Fish />
-              Catches
-            </Entry>
-            <Entry onClick={() => onPageChange('camp')}>
-              <Tent />
-              Camp
-            </Entry>
-            {hasAccounts && (
-              <>
-                <Entry onClick={() => show('camps')}>
-                  <Signpost />
-                  Other camps
-                </Entry>
-                <Entry onClick={() => show('friends')}>
-                  <Users />
-                  Friends
-                  <AskingCount className='ml-auto' />
-                </Entry>
-              </>
-            )}
-            <Entry onClick={() => onPageChange('settings')}>
-              <Settings />
-              Settings
-            </Entry>
-            {hasAccounts && (
-              <Entry onClick={() => onPageChange('account')}>
-                <User />
-                Account
-              </Entry>
-            )}
-            <Entry onClick={() => session.leave()}>
-              <LogOut />
-              Leave the camp
-            </Entry>
-          </div>
-        </DialogContent>
+    <MenuPages
+      session={session}
+      page={page}
+      onPageChange={onPageChange}
+      onJoin={(target) => session.move(target)}
+      list={(props) => (
+        <List {...props} onPlay={() => onPageChange(null)} onOpen={show} onLeave={() => session.leave()} />
       )}
-      {page === 'character' && <Character {...shared} session={session} onBack={back} />}
-      {page === 'catches' && (
-        <DialogContent {...shared} className='flex flex-col sm:max-w-3xl'>
-          <Heading onBack={back} note={<CollectionCount />}>
-            Catches
-          </Heading>
-          <CollectionList />
-        </DialogContent>
-      )}
-      {page === 'camp' && (
-        <DialogContent {...shared} className={mayChange ? SETTINGS_SIZE : undefined}>
-          <Heading onBack={back}>{camp}</Heading>
-          <CampPage session={session} />
-        </DialogContent>
-      )}
-      {page === 'camps' && (
-        <DialogContent {...shared} className={CAMPS_SIZE}>
-          <Heading onBack={back}>Other camps</Heading>
-          <CampList onJoin={(target) => session.move(target)} onNew={() => onPageChange('new-camp')} />
-        </DialogContent>
-      )}
-      {page === 'new-camp' && (
-        <DialogContent {...shared} className={SETTINGS_SIZE}>
-          <Heading onBack={back}>Your camp</Heading>
-          <NewCamp onMade={(target) => session.move(target)} />
-        </DialogContent>
-      )}
-      {page === 'friends' && (
-        <DialogContent {...shared} className={CAMPS_SIZE}>
-          <Heading onBack={back}>Friends</Heading>
-          <FriendList onJoin={(target) => session.move(target)} />
-        </DialogContent>
-      )}
-      {page === 'settings' && (
-        <DialogContent {...shared} className={SETTINGS_SIZE}>
-          <Heading onBack={back}>Settings</Heading>
-          <SettingsTabs />
-        </DialogContent>
-      )}
-      {page === 'account' && (
-        <DialogContent {...shared}>
-          <Heading onBack={back}>Account</Heading>
-          <AccountPanel />
-        </DialogContent>
-      )}
-    </Dialog>
+    />
   );
 }

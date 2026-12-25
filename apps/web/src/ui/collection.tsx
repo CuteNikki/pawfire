@@ -104,7 +104,7 @@ export function CollectionList() {
       data-scroll
       tabIndex={-1}
       aria-label='What there is to catch'
-      className='-mr-3 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-2 gap-x-3 gap-y-4 overflow-y-auto overscroll-contain outline-none sm:grid-cols-4'
+      className='relative -mr-3 grid min-h-0 grow scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-2 content-start gap-x-3 gap-y-4 overflow-y-auto overscroll-contain outline-none @xs:grid-cols-3 @lg:grid-cols-4'
     >
       {FINDS.map((find) => (
         <Entry key={find} find={find} caught={catches[find]} />
