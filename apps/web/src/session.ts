@@ -1,4 +1,5 @@
 import type {
+  Find,
   Look,
   Pace,
   PickedEmote,
@@ -13,7 +14,7 @@ import type {
 import { buzz } from './device';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
-import { applyEvent, setPortrait, useStore } from './store';
+import { applyEvent, countCatch, setPortrait, useStore } from './store';
 
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
@@ -42,6 +43,7 @@ export class Session {
       if (settings !== before.settings) this.game.setSettings(settings);
     });
     this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
+    this.game.onCatch = countCatch;
     this.game.onOffer = (offer) => {
       if (offer?.kind === 'hooked') buzz();
       useStore.setState({ offer });
@@ -87,6 +89,11 @@ export class Session {
   /** A picture of a cat with this look, as a data URL. */
   takePicture(look: Look) {
     return this.game.portraits.take(look);
+  }
+
+  /** A picture of something to catch, or only its shape. */
+  takeFindPicture(find: Find, known: boolean) {
+    return this.game.findPictures.take(find, known);
   }
 
   private takePortrait({ id, look }: Pick<Player, 'id' | 'look'>) {

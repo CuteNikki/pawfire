@@ -1,14 +1,18 @@
 import { create } from 'zustand';
 
 import {
+  addCatch,
   clockTime,
   CLOTHES_COLORS,
+  findOf,
   HAT_COLORS,
   KEPT_LOOKS,
   placeOf,
   sameLook,
   SPECIES_COATS,
+  type Catch,
   type Clothes,
+  type Collection,
   type Eyes,
   type Hat,
   type Look,
@@ -25,7 +29,7 @@ import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
 import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
-import { readAccount, readGuest } from './storage';
+import { readAccount, readCounter, readGuest } from './storage';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
@@ -59,6 +63,8 @@ interface State {
   look: Look;
   /** The characters they saved, to go back to. */
   kept: Look[];
+  /** What they have caught. */
+  catches: Collection;
   /** Whether they are signed in. Null until the server has said so, or when it has no accounts. */
   account: 'guest' | 'signed-in' | null;
   /** They came back from Discord without an account. */
@@ -133,6 +139,16 @@ export function keepLook() {
 
 export function dropLook(look: Look) {
   useStore.setState(({ kept }) => ({ kept: kept.filter((other) => !sameLook(other, look)) }));
+}
+
+/** Puts something into the player's collection. Says what's special about it. */
+export function countCatch(caught: Catch) {
+  const { catches } = useStore.getState();
+  const before = catches[findOf(caught)];
+  useStore.setState({ catches: addCatch(catches, caught, readCounter(), Date.now()) });
+  if (!before) return 'Your first!';
+  if (caught.size > before.biggest) return 'Your biggest!';
+  return caught.size < before.smallest ? 'Your smallest!' : null;
 }
 
 /** The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again. */

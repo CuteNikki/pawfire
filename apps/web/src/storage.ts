@@ -1,9 +1,19 @@
-import { KEPT_LOOKS, parseSave, parseSavedLook, randomLook, type Save } from '@campfire/shared';
+import {
+  COUNTER_LENGTH,
+  KEPT_LOOKS,
+  parseCollection,
+  parseSave,
+  parseSavedLook,
+  randomLook,
+  type Save,
+} from '@campfire/shared';
 
 /** What whoever plays without an account made theirs. */
 const GUEST = 'campfire:look';
 /** The account's save as this browser last had it. */
 const ACCOUNT = 'campfire:account';
+/** What this browser counts catches under. */
+const COUNTER = 'campfire:counter';
 
 export interface AccountCopy {
   id: string;
@@ -43,6 +53,7 @@ export function readGuest(): Save {
     name: typeof saved['name'] === 'string' ? saved['name'] : '',
     look: look ?? stranger,
     kept: kept.filter((one) => one !== null).slice(0, KEPT_LOOKS),
+    catches: parseCollection(saved['catches']),
   };
 }
 export const writeGuest = (save: Save) => write(GUEST, save);
@@ -64,3 +75,21 @@ export function writeAccount(copy: AccountCopy | null) {
     // Then there was none either
   }
 }
+
+const newCounter = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(COUNTER_LENGTH)), (byte) => (byte % 36).toString(36)).join('');
+let counter = newCounter();
+/** Starts counting anew, as what was counted so far now belongs to someone else. */
+export function renewCounter() {
+  counter = newCounter();
+  write(COUNTER, { counter });
+}
+/** The same for all windows of this browser. */
+export function readCounter() {
+  const saved = read(COUNTER)['counter'];
+  if (typeof saved === 'string' && saved.length === COUNTER_LENGTH) counter = saved;
+  else write(COUNTER, { counter });
+  return counter;
+}
+/** Whether something else was saved by another window, going by the name of what it changed. */
+export const isSave = (key: string | null) => key === GUEST || key === ACCOUNT;

@@ -77,7 +77,7 @@ describe.skipIf(!url)('accounts', () => {
       go('/api/account', { method: 'PUT', body: JSON.stringify({ revision, save }), headers });
     return { cookies, go, start, signIn, account, put };
   }
-  const save = (name: string): Save => ({ name, look: randomLook(), kept: [randomLook()] });
+  const save = (name: string): Save => ({ name, look: randomLook(), kept: [randomLook()], catches: {} });
 
   test('sends people to Discord, asking only who they are', async () => {
     const { start, account } = browser();

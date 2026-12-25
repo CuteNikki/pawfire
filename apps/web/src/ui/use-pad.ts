@@ -21,6 +21,8 @@ const DIRECTIONS: readonly Direction[] = ['up', 'down', 'left', 'right'];
 const REPEAT = { first: 380, next: 120 };
 /** How far the stick has to be pushed to go through a menu. */
 const PUSHED = 0.6;
+/** How much of what's shown of a list goes by with one step, where there's nothing to pick in it. */
+const SCROLLED = 0.3;
 
 const press = (type: 'keydown' | 'keyup', { code, key }: { code: string; key: string }, on: Element = document.body) =>
   on.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true }));
@@ -32,6 +34,12 @@ const topLayer = () => [...document.querySelectorAll<HTMLElement>('[data-pad]')]
 const boxOf = (element: HTMLElement) => element.closest('label') ?? element;
 
 function move(layer: HTMLElement, direction: Direction) {
+  const list = layer.querySelector('[data-scroll]');
+  const step = { up: -1, down: 1, left: 0, right: 0 }[direction];
+  if (list && step) {
+    list.scrollBy({ top: step * list.clientHeight * SCROLLED, behavior: 'smooth' });
+    return;
+  }
   const controls = [...layer.querySelectorAll<HTMLElement>('button, input')].filter(
     (control) => !control.matches(':disabled') && control.checkVisibility({ visibilityProperty: true }),
   );

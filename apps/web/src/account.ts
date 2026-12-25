@@ -1,15 +1,17 @@
 import {
   cleanText,
+  joinCollections,
   joinKept,
   MAX_NAME_LENGTH,
   mergeSaves,
   parseSave,
+  sameCollection,
   sameSave,
   type AccountAnswer,
   type Save,
 } from '@campfire/shared';
 
-import { readAccount, readGuest, writeAccount, writeGuest, type AccountCopy } from './storage';
+import { isSave, readAccount, readGuest, renewCounter, writeAccount, writeGuest, type AccountCopy } from './storage';
 import { useStore } from './store';
 
 /** How long nothing has to change before it's sent, in ms, as finding a look takes a few clicks. */
@@ -27,8 +29,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let sending: Promise<void> | null = null;
 
 const current = (): Save => {
-  const { name, look, kept } = useStore.getState();
-  return { name: cleanText(name, MAX_NAME_LENGTH), look, kept };
+  const { name, look, kept, catches } = useStore.getState();
+  return { name: cleanText(name, MAX_NAME_LENGTH), look, kept, catches };
 };
 /** Shows a save, leaving alone what's the same. */
 function show(save: Save) {
@@ -40,7 +42,13 @@ const ask = (method: string, address = ADDRESS, body?: unknown, options?: Reques
 /** Whether there's something the server doesn't have yet. */
 const isNews = ({ base, mine }: AccountCopy) => !base || !sameSave(base, mine);
 const bring = ({ base, mine }: AccountCopy, theirs: Save, newer: 'mine' | 'theirs') =>
-  base ? mergeSaves(base, mine, theirs, newer) : { ...theirs, kept: joinKept(theirs.kept, mine.kept).kept };
+  base
+    ? mergeSaves(base, mine, theirs, newer)
+    : {
+        ...theirs,
+        kept: joinKept(theirs.kept, mine.kept).kept,
+        catches: joinCollections(theirs.catches, mine.catches),
+      };
 
 function change(next: AccountCopy) {
   copy = next;
@@ -98,27 +106,45 @@ function becomeGuest() {
   stopTimer();
   if (copy) {
     const { mine } = copy;
-    writeGuest({ ...mine, kept: joinKept(mine.kept, readGuest().kept).kept });
+    const guest = readGuest();
+    writeGuest({
+      ...mine,
+      kept: joinKept(mine.kept, guest.kept).kept,
+      catches: joinCollections(mine.catches, guest.catches),
+    });
   }
+  leaveAccount();
+}
+/** Goes back to what's in this browser. */
+function leaveAccount() {
+  stopTimer();
   copy = null;
   writeAccount(null);
+  renewCounter();
   useStore.setState({ account: 'guest' });
   show(readGuest());
 }
 
 function signedIn({ id, revision, save }: Extract<AccountAnswer, { status: 'signed-in' }>) {
   // Someone else's, whose session ended
-  if (copy && copy.id !== id) becomeGuest();
+  if (copy && copy.id !== id) leaveAccount();
   const theirs = parseSave(save);
   if (copy) {
     // It goes on here. What reached the server is newer than what stayed behind in this browser
     change(theirs ? { id, revision, base: theirs, mine: bring(copy, theirs, 'theirs') } : { ...copy, revision });
   } else {
-    // For the first time in this browser: the characters saved here move into the account, as far as there's room
+    // For the first time in this browser: what was caught here moves into the account, and so do the characters saved
+    // here, as far as there's room
     const guest = readGuest();
     const { kept, left } = joinKept(theirs?.kept ?? [], guest.kept);
-    change({ id, revision, base: theirs, mine: { ...(theirs ?? guest), kept } });
-    writeGuest({ ...guest, kept: left });
+    change({
+      id,
+      revision,
+      base: theirs,
+      mine: { ...(theirs ?? guest), kept, catches: joinCollections(theirs?.catches ?? {}, guest.catches) },
+    });
+    writeGuest({ ...guest, kept: left, catches: {} });
+    renewCounter();
   }
   useStore.setState({ account: 'signed-in' });
   if (copy) show(copy.mine);
@@ -133,9 +159,21 @@ export function startAccount() {
   }
 
   useStore.subscribe((state, before) => {
-    if (state.name === before.name && state.look === before.look && state.kept === before.kept) return;
-    if (!copy) writeGuest({ name: state.name, look: state.look, kept: state.kept });
+    const { name, look, kept, catches } = state;
+    if (name === before.name && look === before.look && kept === before.kept && catches === before.catches) return;
+    if (!copy) writeGuest({ name, look, kept, catches });
     else if (!sameSave(copy.mine, current())) change({ ...copy, mine: current() });
+  });
+
+  // What was caught in another window, or the next change here would write over it
+  window.addEventListener('storage', ({ key }) => {
+    if (!isSave(key)) return;
+    const other = readAccount();
+    const there = copy ? other?.id === copy.id && other.mine.catches : !other && readGuest().catches;
+    if (!there) return;
+    const { catches } = useStore.getState();
+    const all = joinCollections(catches, there);
+    if (!sameCollection(all, catches)) useStore.setState({ catches: all });
   });
 
   // Whoever closes the page right after a change. The answer won't be heard, so it's compared the next time
@@ -175,11 +213,7 @@ export async function signOut() {
     becomeGuest();
     return true;
   }
-  stopTimer();
-  copy = null;
-  writeAccount(null);
-  useStore.setState({ account: 'guest' });
-  show(readGuest());
+  leaveAccount();
   return true;
 }
 

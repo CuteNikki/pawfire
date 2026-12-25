@@ -1,5 +1,5 @@
-import { ArrowLeft, Cat, LogOut, Play, Settings, User } from 'lucide-react';
-import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'react';
+import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, User } from 'lucide-react';
+import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
@@ -9,6 +9,7 @@ import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { AccountPanel } from './account';
+import { CollectionCount, CollectionList } from './collection';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
@@ -17,7 +18,7 @@ import { SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
-export type MenuPage = 'list' | 'character' | 'settings' | 'account';
+export type MenuPage = 'list' | 'character' | 'catches' | 'settings' | 'account';
 
 interface Props {
   session: Session;
@@ -43,7 +44,7 @@ function Entry(props: ComponentProps<typeof Button>) {
   return <Button variant='outline' size='lg' className='justify-start gap-3 text-base font-bold' {...props} />;
 }
 
-function Heading({ children, onBack }: { children: string; onBack: () => void }) {
+function Heading({ children, note, onBack }: { children: string; note?: ReactNode; onBack: () => void }) {
   return (
     <div className='flex items-center gap-2'>
       <Button
@@ -57,6 +58,7 @@ function Heading({ children, onBack }: { children: string; onBack: () => void })
         <ArrowLeft />
       </Button>
       <DialogTitle className='font-display text-2xl font-normal'>{children}</DialogTitle>
+      {note}
     </div>
   );
 }
@@ -133,9 +135,11 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
       if (!event.repeat) back();
     },
     onOpenAutoFocus: (event: Event) => {
-      // On the menu itself: Tab and the arrows go on to what's in it
+      // On the menu itself, or what scrolls in it: Tab and the arrows go on from there
       event.preventDefault();
-      if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+      if (!(event.currentTarget instanceof HTMLElement)) return;
+      const { currentTarget: menu } = event;
+      (menu.querySelector<HTMLElement>('[data-scroll]') ?? menu).focus();
     },
     // To the game, which the button would take Space from
     onCloseAutoFocus: (event: Event) => event.preventDefault(),
@@ -164,6 +168,10 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
               <Cat />
               Character
             </Entry>
+            <Entry onClick={() => onPageChange('catches')}>
+              <Fish />
+              Catches
+            </Entry>
             <Entry onClick={() => onPageChange('settings')}>
               <Settings />
               Settings
@@ -182,6 +190,14 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
         </DialogContent>
       )}
       {page === 'character' && <Character {...shared} session={session} onBack={back} />}
+      {page === 'catches' && (
+        <DialogContent {...shared} className='flex flex-col sm:max-w-3xl'>
+          <Heading onBack={back} note={<CollectionCount />}>
+            Catches
+          </Heading>
+          <CollectionList />
+        </DialogContent>
+      )}
       {page === 'settings' && (
         <DialogContent {...shared}>
           <Heading onBack={back}>Settings</Heading>

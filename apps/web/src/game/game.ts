@@ -35,6 +35,7 @@ import {
   type CampSeason,
   type CampTime,
   type CampWeather,
+  type Catch,
   type ClientEvent,
   type Dance,
   type Emote,
@@ -57,6 +58,7 @@ import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import { Creatures, type Visitor } from './creatures';
 import { Decorations } from './decorations';
 import { seatNearby } from './edge';
+import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
@@ -178,6 +180,7 @@ export interface Neighbor {
 /** The 3D world: the island, the player's own cat and everyone else's. */
 export class Game {
   readonly portraits: Portraits;
+  readonly findPictures = new FindPictures();
   private renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   private labels = new CSS2DRenderer();
   private scene = new THREE.Scene();
@@ -234,6 +237,8 @@ export class Game {
   private soon: { at: number; run: () => void }[] = [];
   /** Hears about it when that changes, and where in the world to show it. */
   onOffer: (offer: (Offer & { slot: HTMLElement }) | null) => void = () => {};
+  /** Hears about what the player caught, and says what's special about it. */
+  onCatch: (caught: Catch) => string | null = () => null;
   private offerSpot = new CSS2DObject(document.createElement('div'));
   /** Who there is to do something with. */
   private neighbor: Neighbor | null = null;
@@ -686,6 +691,7 @@ export class Game {
       case 'catch':
         this.forAngler(event.id, now, (angler) => {
           if (event.id === this.myId && !event.catch) this.me.tell(['Too early!'], MISSED_SECONDS);
+          if (event.id === this.myId) this.me.news = event.catch && this.onCatch(event.catch);
           angler.reel(event.catch);
         });
         break;
@@ -743,6 +749,7 @@ export class Game {
     this.clearOthers();
     this.me.dispose();
     this.portraits.dispose();
+    this.findPictures.dispose();
     this.creatures.dispose();
     this.splashes.dispose();
     this.particles.dispose();
@@ -816,6 +823,7 @@ export class Game {
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.decorations.update(this.campSeason.season, seconds, this.sky.dark, this.renderer.domElement.height);
     this.portraits.takeWaiting(this.renderer);
+    this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
   }

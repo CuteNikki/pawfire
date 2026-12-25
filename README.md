@@ -28,7 +28,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | Q              | Emote wheel: hold, point and let go, or tap and click                                            |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |
 | E              | Interact with whoever is next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu: your character, the settings, your account, leaving. Again to go back                  |
+| Escape         | The menu: your character, your catches, the settings, your account, leaving. Again to go back    |
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
 | R              | Accept a hug from someone with open arms                                                         |
 | T              | Take out your lantern or torch, or put it away                                                   |
@@ -72,7 +72,7 @@ everything else to the built files in `apps/web/dist`.
 
 ## Accounts
 
-Players can sign in with Discord to have their name and characters on all their devices. Without an account, or on a
+Players can sign in with Discord to have their name, characters and catches on all their devices. Without an account, or on a
 server without accounts, everything stays in the browser. Of a Discord account, only the ID is saved.
 
 Accounts need a Postgres database and an app from Discord's

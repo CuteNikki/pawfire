@@ -15,7 +15,7 @@ function DiscordIcon() {
 function Guest({ failed }: { failed: boolean }) {
   return (
     <>
-      <p>Sign in to save your characters, and to play with them on all your devices.</p>
+      <p>Sign in to save your characters and catches, and to have them on all your devices.</p>
       <Button type='button' size='lg' className='font-bold' onClick={signIn}>
         <DiscordIcon />
         Continue with Discord
@@ -50,7 +50,9 @@ function SignedIn() {
     <>
       {deleting ? (
         <>
-          <p>Delete your account? Your characters stay in this browser, but are gone from all other devices.</p>
+          <p>
+            Delete your account? Your characters and catches stay in this browser, but are gone from all other devices.
+          </p>
           {/* Not where the button before was, for those who click twice */}
           <div className='grid grid-cols-2 gap-2'>
             <Button
@@ -78,7 +80,8 @@ function SignedIn() {
       ) : (
         <>
           <p>
-            You're signed in with Discord. Your name and characters are saved, and come with you to all your devices.
+            You're signed in with Discord. Your name, characters and catches are saved, and come with you to all your
+            devices.
           </p>
           <div className='grid grid-cols-2 gap-2'>
             <Button

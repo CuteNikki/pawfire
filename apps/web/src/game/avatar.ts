@@ -67,6 +67,8 @@ export class Avatar {
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
   private labelObject: CSS2DObject;
+  /** What's special about what they just caught, for the player's own. */
+  news: string | null = null;
   private bubbleTime = 0;
   private lift = 0;
   /** Where it is now. */
@@ -77,7 +79,13 @@ export class Avatar {
     readonly name = '',
   ) {
     this.cat = new Cat(look);
-    this.angler = new Angler(this.cat, (caught) => this.tell([`${nameOf(caught)}! ${caught.size} cm`], CATCH_SECONDS));
+    this.angler = new Angler(this.cat, (caught) => {
+      const words = [
+        `${nameOf(caught)}! ${caught.size} cm`,
+        ...(this.news ? [document.createElement('br'), this.news] : []),
+      ];
+      this.tell(words, CATCH_SECONDS);
+    });
     this.lamp = new Lamp(this.cat, look);
     this.label.className = 'player-label';
     this.bubble.className = 'player-bubble';
