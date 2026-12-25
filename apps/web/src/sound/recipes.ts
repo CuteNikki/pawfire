@@ -17,7 +17,7 @@ import {
   type Curve,
   type Samples,
 } from './dsp';
-import { rain } from './recordings';
+import { recordings } from './recordings';
 import { drops, plunk, rush, splash, stroke, wade } from './water';
 
 export type Random = () => number;
@@ -687,7 +687,7 @@ const RECIPES = {
   },
   /** All around, on leaves and grass: a steady rush, with hardly a drop to be made out in it. */
   /** All around, on leaves and grass. */
-  rain: { group: 'nature', level: 0.65, loops: true, files: [rain] },
+  rain: { group: 'nature', level: 0.65, loops: true, files: recordings('rain') },
   /** As it falls on the cloth. */
   rainOnTent: {
     group: 'nature',

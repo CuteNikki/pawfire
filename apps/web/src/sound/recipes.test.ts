@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { readdir } from 'node:fs/promises';
+import { basename } from 'node:path';
 
 import { createRandom } from '@campfire/shared';
 
@@ -7,6 +9,15 @@ import { cook, filesOf, recipeOf, SOUND_NAMES } from './recipes';
 
 /** The longest any of them may be, in seconds, as all of them stay in memory. */
 const LONGEST = 16;
+
+test('every recording is there, and every one that is there is heard and says where it is from', async () => {
+  const folder = `${import.meta.dir}/recordings`;
+  const used = SOUND_NAMES.flatMap((name) => filesOf(name) ?? []).map((file) => basename(file));
+  const there = (await readdir(folder)).filter((file) => file.endsWith('.ogg'));
+  expect(there.toSorted()).toEqual(used.toSorted());
+  const sources = await Bun.file(`${folder}/README.md`).text();
+  for (const file of there) expect(sources).toContain(`| ${file.replace(/-\d+(?=\.ogg)/, '-*')} `);
+});
 
 test.each(SOUND_NAMES.filter((name) => !filesOf(name)))(
   '%s is loud enough, has no gaps, and does not click',
