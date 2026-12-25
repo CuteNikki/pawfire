@@ -114,8 +114,24 @@ const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14, beyond: 0.55, l
  * Roofs against the rain: how far the middle of one is at least from the clearing or the spot it belongs to, and how much
  * further away it can be, or where there's no room at `most`, from other ones, from ways, from bridges and from other things. The ground below one is at least
  * `low`, and not more uneven than `level`. All in metres.
+ *
+ * By the fire all spots are compared, in so many `steps` around it: more than a `gap` of so many metres to both sides
+ * isn't any nicer, and `behind` the tents is where the cosine of the turn away from the dock is lower.
  */
-const ROOFS = { near: 3.4, further: 7, most: 14, apart: 16, way: 2.7, bridge: 7, things: 2.5, low: 0.45, level: 0.17 };
+const ROOFS = {
+  near: 3.4,
+  further: 7,
+  most: 14,
+  apart: 16,
+  way: 2.7,
+  bridge: 7,
+  things: 2.5,
+  low: 0.45,
+  level: 0.17,
+  steps: 72,
+  gap: 5,
+  behind: -0.45,
+};
 /** Which ones there are around the fires, and where the ways lead: one of those, or else a hut. */
 const ROOFS_BY: Record<'fire' | Goals['to'], readonly ShelterKind[]> = {
   fire: ['hut', 'round', 'long'],
@@ -927,14 +943,26 @@ export class Land {
       if (!tryPut(at, near, turn, kind, ROOFS.further) && !(this.kind === 'hub' && isThere('hut')))
         tryPut(at, near, turn, 'hut', ROOFS.most);
     };
+    const tents = kept.slice(0, SPOTS.tents.length);
+    /** By the fire it's in the middle of a gap between ways and tents, close to everyone, and not behind the tents. */
+    const looks = (spot: Point) => {
+      const gap = Math.min(
+        this.pathDistance(spot.x, spot.z),
+        ...[...tents, ...placed].map((other) => flatDistance(other, spot) - other.radius),
+      );
+      const behind = (spot.x * sin(this.heading) + spot.z * cos(this.heading)) / hypot(spot.x, spot.z) < ROOFS.behind;
+      return Math.min(gap, ROOFS.gap) - hypot(spot.x, spot.z) - (behind ? ROOFS.most : 0);
+    };
     const tryPut = (at: Point, near: number, turn: number, kind: ShelterKind, further: number) => {
       const { ground } = SHELTERS[kind];
       const size = Math.max(ground.x, ground.z) + 0.6;
       const wider = size - 2.4;
+      let [best, most]: [Prop | null, number] = [null, -Infinity];
       for (let away = near + wider; away <= near + further; away += 0.5) {
-        for (let i = 0; i < 24; i++) {
+        const steps = at === CAMPFIRE ? ROOFS.steps : 24;
+        for (let i = 0; i < steps; i++) {
           // To both sides of where it's best to look first
-          const spot = beside(at, turn + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12, away);
+          const spot = beside(at, turn + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI * 2) / steps, away);
           // Open to where everyone is
           const rotation = atan2(at.x - spot.x, at.z - spot.z);
           const y = this.levelAt(spot, rotation, ground);
@@ -947,12 +975,17 @@ export class Land {
             )
           )
             continue;
-          if (flatDistance(this.spawn, spot) < ROOFS.near) continue;
-          placed.push({ ...this.place('shelter', spot, size, rotation, 1, SHELTER_KINDS.indexOf(kind)), y });
-          return true;
+          if (flatDistance(this.spawn, spot) < size + 0.5) continue;
+          const roof = { ...this.place('shelter', spot, size, rotation, 1, SHELTER_KINDS.indexOf(kind)), y };
+          // Anywhere else the first one will do
+          const nice = at === CAMPFIRE ? looks(spot) : Infinity;
+          if (nice > most) [best, most] = [roof, nice];
+          if (most === Infinity) break;
         }
+        if (most === Infinity) break;
       }
-      return false;
+      if (best) placed.push(best);
+      return best !== null;
     };
     const edge = this.clearing + 0.6;
     // Beside the fire rather than in front of the tents
