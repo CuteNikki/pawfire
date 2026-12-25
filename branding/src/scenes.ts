@@ -123,7 +123,9 @@ async function visit(options: Parameters<typeof browser.newContext>[0], at: Pose
     [port, at, SETTINGS, { name, look, kept: [], catches: {} }] as const,
   );
   await page.goto(WEB);
-  await page.click('[role=toolbar] button:has-text("Play")');
+  const play = page.locator('[role=toolbar] button:has-text("Play")').first();
+  // The game shows what goes with whatever it was started with
+  await (options?.hasTouch ? play.tap() : play.click());
   await page.waitForFunction('window.game?.playing');
   return page;
 }
@@ -226,6 +228,8 @@ async function shoot(page: Page, name: string, width: number, smiling = true) {
 const FPS = 30;
 /** How many pictures the end of a film takes to turn into its beginning. */
 const SEAM = 12;
+/** The same for northern lights, which move a lot, but softly. */
+const SOFT_SEAM = 50;
 /** How much longer than needed is filmed, in seconds, to find two moments that look the same. */
 const SPARE = 7;
 /** Between which pictures a film can repeat without anyone noticing: where they, and those before them, are most alike. */
@@ -372,8 +376,7 @@ async function opening(season: keyof typeof OPENINGS, frame: keyof typeof FRAMES
   await say(page, ...OPENINGS[season]);
   for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
   await page.waitForTimeout(6500);
-  // Northern lights move a lot, but softly
-  const seam = season === 'fall' ? 50 : SEAM;
+  const seam = season === 'fall' ? SOFT_SEAM : SEAM;
   await film(page, `hero-${season}-${frame}`, 8, { width: view.width, seam });
 }
 const FRIENDS = [
@@ -540,7 +543,7 @@ const SCENES: Record<string, () => Promise<void>> = {
     await page.waitForTimeout(900);
     await shoot(page, 'christmas', 1800);
   },
-  /** Two on the dock, looking at the stars. The sky has to be calm behind the words there. */
+  /** Two on the dock, looking at the northern lights. */
   async dock() {
     await open();
     const z = -0.3;
@@ -548,13 +551,13 @@ const SCENES: Record<string, () => Promise<void>> = {
       guest('One', preset('fox', 'Red fox'), pose(dock, -0.42, z, 0.12)),
       guest('Two', preset('cat', 'Rose'), pose(dock, 0.42, z, -0.12)),
     ];
-    const page = await photographer(pose(dock, 0, -14, 0), 1600, 800);
-    await say(page, '/season summer', '/gamerule auroras never', '/weather clear', '/time 22:30');
-    await aim(page, guests.length, { stage: dock, from: [0, 1.05, z - 4.6], to: [0, 1.5, z], fov: 44 });
+    const page = await photographer(pose(dock, 0, -14, 0), 1280, 512);
+    await aim(page, guests.length, { stage: dock, from: [0, 1.05, z - 4.6], to: [0, 1.35, z], fov: 36 });
+    await say(page, '/season summer', '/weather aurora');
     for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
     guests[1]?.send({ type: 'light', on: true });
     await page.waitForTimeout(5500);
-    await shoot(page, 'dock', 3200, false);
+    await film(page, 'dock', 8, { width: 2560, seam: SOFT_SEAM });
   },
   /** What a phone shows, with its buttons. */
   async phone() {
@@ -576,7 +579,7 @@ const SCENES: Record<string, () => Promise<void>> = {
     );
     await page.waitForTimeout(4500);
     guests[1]?.send({ type: 'emote', emote: 'wave' });
-    guests[0]?.send({ type: 'chat', text: 'marshmallows are ready!' });
+    guests[0]?.send({ type: 'chat', text: 'come sit with us!' });
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${DRAFTS}/phone.png` });
     toWebp(`${DRAFTS}/phone.png`, 'phone', 2220);
