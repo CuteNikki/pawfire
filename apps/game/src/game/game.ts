@@ -978,6 +978,7 @@ export class Game {
       visitors,
       this.sky.dark,
       Math.max(rain, snow, this.weatherNow.settled.snow, shareOf('winter')),
+      this.orbit.camera.position,
       this.renderer.domElement.height,
     );
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);

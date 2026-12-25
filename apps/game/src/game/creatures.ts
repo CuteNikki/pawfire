@@ -61,6 +61,14 @@ const GUESTS = { still: 20, near: 4, stay: [8, 25], between: [60, 180] } as cons
 const BEDTIME = [0.3, 0.85] as const;
 /** How long one takes to get out of sight, in seconds. */
 const LEAVES = 0.8;
+/** How far away the smallest ones can be seen, in metres, and how much of that they take to get out of sight. */
+const SEEN = { butterflies: 24, bees: 16, ladybugs: 14, dragonflies: 24, birds: 42 } as const satisfies Record<
+  keyof typeof COUNTS,
+  number
+>;
+const FADES = 0.2;
+/** Smaller than this, as a share of their size, there's nothing to see of them. */
+const TINY = 0.01;
 const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
 
 /**
@@ -115,10 +123,19 @@ const ball = (x: number, y: number, z: number, [w, h, d]: readonly [number, numb
 class Flock {
   readonly mesh: THREE.InstancedMesh;
   readonly animals: Animal[];
+  private colors: THREE.Color[];
+  /** Which animals the last picture had, in the order they're drawn. */
+  private drawn: number[] = [];
   private angles: THREE.InstancedBufferAttribute;
   private helper = new THREE.Object3D();
 
-  constructor(parts: THREE.BufferGeometry[], homes: Spot[], tints: string[]) {
+  /** `seen` is how far away they can be seen, in metres. */
+  constructor(
+    parts: THREE.BufferGeometry[],
+    homes: Spot[],
+    tints: string[],
+    private seen = Infinity,
+  ) {
     const geometry = mergeGeometries(parts);
     this.angles = new THREE.InstancedBufferAttribute(new Float32Array(homes.length), 1);
     this.angles.setUsage(THREE.DynamicDrawUsage);
@@ -154,8 +171,10 @@ class Flock {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // They move, past the bounds they started with
     this.mesh.frustumCulled = false;
-    this.animals = homes.map((home, i) => {
-      this.mesh.setColorAt(i, new THREE.Color(tints[i % tints.length] ?? '#fff'));
+    this.colors = homes.map((_, i) => new THREE.Color(tints[i % tints.length] ?? '#fff'));
+    this.colors.forEach((color, i) => this.mesh.setColorAt(i, color));
+    this.mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
+    this.animals = homes.map((home) => {
       const at = new THREE.Vector3(home.x, home.y, home.z);
       return {
         at,
@@ -175,20 +194,33 @@ class Flock {
     });
   }
 
-  /** Lets every animal move, and puts them where they are now. */
-  update(move: (animal: Animal, index: number) => void) {
-    const { helper, mesh } = this;
+  /** Lets the animals around the camera move, and puts them where they are now. The others wait for it to come back. */
+  update(eye: THREE.Vector3, move: (animal: Animal, index: number) => void) {
+    const { helper, mesh, seen } = this;
+    const drawn: number[] = [];
     this.animals.forEach((animal, i) => {
+      const nearness = seen === Infinity ? 1 : Math.min(1, (seen - animal.at.distanceTo(eye)) / (seen * FADES));
+      if (nearness <= 0) return;
       move(animal, i);
+      const size = animal.scale * animal.awake * nearness;
+      if (size < TINY) return;
       helper.position.copy(animal.at);
       helper.rotation.set(animal.pitch, animal.heading, 0, 'YXZ');
-      helper.scale.setScalar(Math.max(0.001, animal.scale * animal.awake));
+      helper.scale.setScalar(size);
       helper.updateMatrix();
-      mesh.setMatrixAt(i, helper.matrix);
-      this.angles.setX(i, animal.wings);
+      mesh.setMatrixAt(drawn.length, helper.matrix);
+      this.angles.setX(drawn.length, animal.wings);
+      drawn.push(i);
     });
+    mesh.count = drawn.length;
+    mesh.visible = drawn.length > 0;
+    if (!mesh.visible) return;
     mesh.instanceMatrix.needsUpdate = true;
     this.angles.needsUpdate = true;
+    if (drawn.length === this.drawn.length && drawn.every((animal, i) => animal === this.drawn[i])) return;
+    this.drawn = drawn;
+    drawn.forEach((animal, i) => mesh.setColorAt(i, this.colors[animal] as THREE.Color));
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }
 
@@ -284,6 +316,7 @@ export class Creatures {
       ],
       Array.from(some('butterflies'), flower),
       ['#ffb347', '#8fc7ff', '#ff9ec4', '#fff3a8', '#c9a7ff', '#ffffff'],
+      SEEN.butterflies,
     );
     this.bees = new Flock(
       [
@@ -303,6 +336,7 @@ export class Creatures {
       ],
       Array.from(some('bees'), flower),
       ['#ffffff'],
+      SEEN.bees,
     );
     const spots = [
       [0.022, 0.012],
@@ -323,6 +357,7 @@ export class Creatures {
         return prop ?? { x: 0, y: 0, z: 0 };
       }),
       ['#e5453c', '#ef8a30', '#d63a52'],
+      SEEN.ladybugs,
     );
     const shore = () => {
       for (let i = 0; i < 400; i++) {
@@ -358,6 +393,7 @@ export class Creatures {
       ],
       Array.from(some('dragonflies'), shore),
       ['#6fd3e8', '#7fa8ff', '#74dba0'],
+      SEEN.dragonflies,
     );
     const meadow = () => {
       for (let i = 0; i < 400; i++) {
@@ -391,6 +427,7 @@ export class Creatures {
       ],
       Array.from(some('birds'), meadow),
       ['#8fbdf0', '#f3a58f', '#f6d27a', '#c7b2ea', '#b9a18c'],
+      SEEN.birds,
     );
     this.gulls = new Flock(
       [
@@ -461,10 +498,10 @@ export class Creatures {
   }
 
   /**
-   * `dark` goes from 0 by day to 1 at night, `wet` from 0 in nice weather to 1 in heavy rain or snow, and
-   * `height` is how many pixels high the picture is.
+   * `dark` goes from 0 by day to 1 at night, `wet` from 0 in nice weather to 1 in heavy rain or snow, `eye` is where
+   * the camera is, and `height` how many pixels high the picture is.
    */
-  update(seconds: number, visitors: readonly Visitor[], dark: number, wet: number, height: number) {
+  update(seconds: number, visitors: readonly Visitor[], dark: number, wet: number, eye: THREE.Vector3, height: number) {
     if (!this.root.visible) return;
     this.time += seconds;
     this.visitors = visitors;
@@ -480,12 +517,12 @@ export class Creatures {
         animal.awake = THREE.MathUtils.clamp(animal.awake + step, 0, 1);
       }
     }
-    this.butterflies.update((animal, i) => this.moveButterfly(animal, i, seconds, visitors));
-    this.bees.update((animal) => this.moveBee(animal, seconds));
-    this.ladybugs.update((animal) => this.crawl(animal, seconds));
-    this.dragonflies.update((animal) => this.moveDragonfly(animal, seconds));
-    this.birds.update((animal) => this.moveBird(animal, seconds, visitors));
-    this.gulls.update((animal, i) => this.glide(animal, i, seconds));
+    this.butterflies.update(eye, (animal, i) => this.moveButterfly(animal, i, seconds, visitors));
+    this.bees.update(eye, (animal) => this.moveBee(animal, seconds));
+    this.ladybugs.update(eye, (animal) => this.crawl(animal, seconds));
+    this.dragonflies.update(eye, (animal) => this.moveDragonfly(animal, seconds));
+    this.birds.update(eye, (animal) => this.moveBird(animal, seconds, visitors));
+    this.gulls.update(eye, (animal, i) => this.glide(animal, i, seconds));
   }
 
   dispose() {
