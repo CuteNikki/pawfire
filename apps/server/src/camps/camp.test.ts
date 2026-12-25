@@ -31,7 +31,8 @@ const along = (distance: number) => beside(dock, dock.rotation, distance);
 function setup() {
   const clock = { now: 0 };
   const camp = new Camp(() => clock.now);
-  const join = (id: string, at?: Pose) => {
+  /** Everyone starts at the same spot, unless they should get one of the camp's. */
+  const join = (id: string, at: Pose | undefined = poseAt(SPAWN.x, SPAWN.z)) => {
     const inbox: ServerEvent[] = [];
     camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, browser: null, at }, (event) =>
       inbox.push(structuredClone(event)),
@@ -41,6 +42,8 @@ function setup() {
   return { camp, clock, join };
 }
 
+/** No spot that anyone can be at, so that the camp finds them one. */
+const NOWHERE: Pose = { x: 0, y: 500, z: 0, yaw: 0, speed: 0, grounded: true };
 const poseAt = (x: number, z: number): Pose => ({ x, y: land.floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true });
 
 test('players learn who is there, who comes and who goes', () => {
@@ -107,11 +110,10 @@ test('another island takes everyone back to the fire', () => {
   owned.handle('mia', { type: 'details', details });
   expect(inbox.at(-1)).toMatchObject({ type: 'about', about: { name: 'Elsewhere' } });
   owned.handle('mia', { type: 'details', details: { ...details, seed: 77 } });
-  const { spawn } = new Land(landOf({ seed: 77 }));
-  expect(inbox.slice(-2)).toMatchObject([
-    { type: 'about', about: { seed: 77 } },
-    { type: 'correct', pose: { x: spawn.x, z: spawn.z } },
-  ]);
+  expect(inbox.slice(-2)).toMatchObject([{ type: 'about', about: { seed: 77 } }, { type: 'correct' }]);
+  const moved = inbox.at(-1);
+  if (moved?.type !== 'correct') throw new Error('Still there');
+  expect(Math.hypot(moved.pose.x, moved.pose.z)).toBeLessThan(new Land(landOf({ seed: 77 })).clearing);
   expect(owned.land.seed).toBe(77);
 });
 
@@ -159,7 +161,7 @@ test('chat reaches everyone, but not as a flood', () => {
 
 test('a camp fills up, with everyone on a free spot of their own', () => {
   const { camp, join } = setup();
-  const inboxes = Array.from({ length: HUB_PLAYERS }, (_, i) => join(`p${i}`));
+  const inboxes = Array.from({ length: HUB_PLAYERS }, (_, i) => join(`p${i}`, NOWHERE));
   expect(camp.isFull).toBe(true);
   const welcome = inboxes.at(-1)?.[0];
   if (welcome?.type !== 'welcome') throw new Error('No welcome');
@@ -178,6 +180,7 @@ test('those who dance along share one dance, also after the first one stops', ()
   join('ben');
   clock.now = 1000;
   camp.handle('anna', { type: 'emote', emote: 'dance', seed: 7 });
+    expect(Math.hypot(spot.x, spot.z)).toBeLessThan(land.clearing);
   // The dancer learns when it began, too
   expect(anna.at(-1)).toEqual({ type: 'emote', id: 'anna', emote: 'dance', dance: { seed: 7, since: 1000 } });
   clock.now = 4000;

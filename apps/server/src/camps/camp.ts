@@ -1,4 +1,5 @@
 import {
+  beside,
   between,
   BITE_TIME,
   CAMPFIRE,
@@ -647,20 +648,30 @@ export class Camp {
     return number;
   }
 
-  /** As close to where everyone starts as there's room next to the others. */
+  /** Somewhere around the fire in the middle, where nobody else is. */
   private spawnPose(others: readonly Point[] = [...this.members.values()].map(({ player }) => player.pose)): Pose {
     const { land } = this;
-    let spot: Point = land.spawn;
-    for (let i = 0; i < SPOTS; i++) {
+    const isFree = (x: number, z: number, room: number) =>
+      !land.isBlocked(x, z) &&
+      land.terrainHeight(x, z) >= 0.3 &&
+      others.every((other) => Math.hypot(other.x - x, other.z - z) >= room);
+    let spot: Point | null = null;
+    for (let i = 0; i < SPOTS * 2 && !spot; i++) {
+      const { x, z } = beside(
+        CAMPFIRE,
+        this.random() * Math.PI * 2,
+        between(this.random, AROUND.least, land.clearing - AROUND.edge),
+      );
+      if (isFree(x, z, i < SPOTS ? APART : ROOM)) spot = { x, z };
+    }
+    // It's crowded there: as close as there's room
+    for (let i = 0; i < SPOTS && !spot; i++) {
       const [turned, out] = [i * GOLDEN, APART * Math.sqrt(i)];
       const x = land.spawn.x + Math.cos(turned) * out;
       const z = land.spawn.z + Math.sin(turned) * out;
-      if (land.isBlocked(x, z) || land.terrainHeight(x, z) < 0.3) continue;
-      if (others.some((other) => Math.hypot(other.x - x, other.z - z) < ROOM)) continue;
-      spot = { x, z };
-      break;
+      if (isFree(x, z, ROOM)) spot = { x, z };
     }
-    const { x, z } = spot;
+    const { x, z } = spot ?? land.spawn;
     // Facing the fire
     return { x, y: land.floorHeight(x, z), z, yaw: Math.atan2(-x, -z), speed: 0, grounded: true };
   }
