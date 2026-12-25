@@ -486,25 +486,8 @@ const RECIPES = {
       return add(samples, drops(seconds, random, 90, [900, 4200], swell(seconds, 0.55)), 0.15, 0.4);
     },
   },
-  /** A ring full of air goes on or off: a hollow bounce, a rub, and only a hint of a squeak. */
-  floatie: {
-    group: 'world',
-    level: 0.24,
-    variants: 3,
-    varies: 0.1,
-    make: (random) => {
-      const samples = silence(0.5);
-      for (const [start, pitch, volume] of [
-        [0.06, 172, 1],
-        [0.2, 205, 0.5],
-      ] as const) {
-        add(samples, tone(0.3, slide(pitch * 1.35, pitch, 0.05), hit(0.006, 0.055)), start, volume);
-        add(samples, tone(0.16, slide(pitch * 2.9, pitch * 2.2, 0.05), hit(0.004, 0.022)), start, volume * 0.35);
-      }
-      add(samples, swish(random, 0.28, slide(500, 1100, 0.2), 0.45), 0, 0.5);
-      return add(samples, tone(0.09, slide(620, 800, 0.08), swell(0.09)), 0.1, 0.06);
-    },
-  },
+  /** The squeak of a rubber duck, as it goes on or off. */
+  floatie: { group: 'world', level: 0.26, varies: 0.08, files: recordings('floatie', 3) },
 
   // Fishing
   whip: {
