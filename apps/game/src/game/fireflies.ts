@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { between, createRandom } from '@campfire/shared';
 
+import { fogUniforms, LOST_IN_FOG } from './in-fog';
 import type { Spot } from './scatter';
 
 const COUNT = 110;
@@ -32,29 +33,34 @@ export class Fireflies {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: { time: { value: 0 }, dark: { value: 0 }, pixels: { value: 1 } },
+      fog: true,
+      uniforms: { ...fogUniforms(), time: { value: 0 }, dark: { value: 0 }, pixels: { value: 1 } },
       vertexShader: `
         attribute float beat;
         uniform float time;
         uniform float dark;
         uniform float pixels;
         varying float glow;
+        #include <fog_pars_vertex>
         void main() {
           float t = time * 0.35 + beat;
           vec3 at = position + vec3(sin(t) + sin(t * 1.7), sin(t * 1.3) * 0.45, cos(t * 0.9) + cos(t * 2.1)) * 0.55;
-          vec4 seen = modelViewMatrix * vec4(at, 1.0);
+          vec4 mvPosition = modelViewMatrix * vec4(at, 1.0);
           // Lights up slowly, and is out for a while in between
           glow = smoothstep(0.1, 0.9, sin(time * 1.1 + beat * 7.0)) * dark;
-          gl_Position = projectionMatrix * seen;
-          gl_PointSize = pixels * ${SIZE.toFixed(2)} * projectionMatrix[1][1] / max(0.3, -seen.z);
+          gl_Position = projectionMatrix * mvPosition;
+          gl_PointSize = pixels * ${SIZE.toFixed(2)} * projectionMatrix[1][1] / max(0.3, -mvPosition.z);
+          #include <fog_vertex>
         }`,
       fragmentShader: `
         varying float glow;
+        #include <fog_pars_fragment>
         void main() {
           float away = length(gl_PointCoord - 0.5) * 2.0;
           float light = smoothstep(0.24, 0.12, away) + pow(max(0.0, 1.0 - away), 2.2) * 0.45;
           gl_FragColor = vec4(vec3(0.95, 1.0, 0.45) * light * glow, 1.0);
           #include <colorspace_fragment>
+          ${LOST_IN_FOG}
         }`,
     });
     this.points = new THREE.Points(geometry, material);

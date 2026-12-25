@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { fogUniforms, LOST_IN_FOG } from './in-fog';
 import { changeShader } from './scatter';
 
 export interface Bulb {
@@ -20,7 +21,7 @@ export class FairyLights {
   readonly root = new THREE.Group();
   private bulbs: THREE.InstancedMesh;
   private glows: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private uniforms = { time: { value: 0 }, bright: { value: 1 }, pixels: { value: 1 } };
+  private uniforms = { ...fogUniforms(), time: { value: 0 }, bright: { value: 1 }, pixels: { value: 1 } };
 
   constructor(random: () => number, bulbs: readonly Bulb[]) {
     const { time } = this.uniforms;
@@ -73,6 +74,7 @@ export class FairyLights {
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         vertexColors: true,
+        fog: true,
         uniforms: this.uniforms,
         vertexShader: `
           attribute float beat;
@@ -81,20 +83,24 @@ export class FairyLights {
           uniform float bright;
           uniform float pixels;
           varying vec3 glow;
+          #include <fog_pars_vertex>
           void main() {
-            vec4 seen = modelViewMatrix * vec4(position, 1.0);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
             // In front of its bulb, which would hide half of it
-            seen.xyz *= 1.0 - 0.15 / max(0.5, -seen.z);
+            mvPosition.xyz *= 1.0 - 0.15 / max(0.5, -mvPosition.z);
             glow = color * bright * (0.8 + 0.3 * sin(time * 1.7 + beat));
-            gl_Position = projectionMatrix * seen;
-            gl_PointSize = pixels * size * projectionMatrix[1][1] / max(0.3, -seen.z);
+            gl_Position = projectionMatrix * mvPosition;
+            gl_PointSize = pixels * size * projectionMatrix[1][1] / max(0.3, -mvPosition.z);
+            #include <fog_vertex>
           }`,
         fragmentShader: `
           varying vec3 glow;
+          #include <fog_pars_fragment>
           void main() {
             float away = min(1.0, length(gl_PointCoord - 0.5) * 2.0);
             gl_FragColor = vec4(glow * pow(1.0 - away, 2.4) * 0.5, 1.0);
             #include <colorspace_fragment>
+            ${LOST_IN_FOG}
           }`,
       }),
     );

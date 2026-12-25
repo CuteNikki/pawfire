@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { tinted } from './daylight';
+import { fogUniforms, LOST_IN_FOG } from './in-fog';
 import { Quiet } from './quiet';
 import type { Vector } from './sculpt';
 
@@ -23,9 +24,11 @@ export class Flames {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      uniforms: { time: { value: 0 } },
+      fog: true,
+      uniforms: { ...fogUniforms(), time: { value: 0 } },
       vertexShader: `
         varying vec2 spot;
+        #include <fog_pars_vertex>
         void main() {
           spot = vec2(position.x / ${(SIZE.width / 2).toFixed(3)}, position.y / ${SIZE.height.toFixed(3)});
           vec3 middle = modelMatrix[3].xyz;
@@ -37,11 +40,14 @@ export class Flames {
           // Seen from above it leans back, or there'd be next to nothing of it
           up = normalize(up - look * dot(up, look) * 0.6);
           vec3 right = normalize(cross(up, look));
-          gl_Position = projectionMatrix * viewMatrix * vec4(middle + (right * position.x + up * position.y) * size, 1.0);
+          vec4 mvPosition = viewMatrix * vec4(middle + (right * position.x + up * position.y) * size, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
         }`,
       fragmentShader: `
         uniform float time;
         varying vec2 spot;
+        #include <fog_pars_fragment>
         float hash(vec2 p) {
           vec3 at = fract(p.xyx * 0.1031);
           at += dot(at, at.yzx + 33.33);
@@ -82,6 +88,7 @@ export class Flames {
           color = mix(color, vec3(1.0, 0.86, 0.42), inside(flame(0.5, 1.2)));
           color = mix(color, vec3(1.0, 0.97, 0.78), inside(flame(0.3, 1.05)));
           gl_FragColor = vec4(color, outer * 0.95);
+          ${LOST_IN_FOG}
         }`,
     });
     this.sheet = new THREE.Mesh(geometry, material);

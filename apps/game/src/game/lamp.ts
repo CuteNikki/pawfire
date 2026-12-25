@@ -8,10 +8,12 @@ import type { Cat } from './cat';
 import { smooth } from './cat-poses';
 import { Flames } from './fire';
 import { setLightShadows, SUN_ONLY } from './fire-light';
+import { LOST_IN_FOG } from './in-fog';
 import { CLOTH_PAINTS } from './looks';
 import { painted } from './painted';
 import { Quiet } from './quiet';
 import { Pendulum } from './rope';
+import { changeShader } from './scatter';
 import { drawn, outlined, thinner, toon } from './toon';
 
 /** How long it takes to get it out and to put it away, in seconds. */
@@ -85,20 +87,26 @@ const shapes = (() => {
 })();
 const wood = toon({ vertexColors: true });
 const glass = new THREE.MeshBasicMaterial({ color: '#ffcf70', transparent: true, opacity: 0.42, depthWrite: false });
-const halo = new THREE.SpriteMaterial({
-  color: '#ff9d42',
-  opacity: 0.34,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  map: drawn(64, 64, (context) => {
-    const glow = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-    glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    glow.addColorStop(0.35, 'rgba(255, 255, 255, 0.38)');
-    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    context.fillStyle = glow;
-    context.fillRect(0, 0, 64, 64);
+const halo = changeShader(
+  new THREE.SpriteMaterial({
+    color: '#ff9d42',
+    opacity: 0.34,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    map: drawn(64, 64, (context) => {
+      const glow = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+      glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      glow.addColorStop(0.35, 'rgba(255, 255, 255, 0.38)');
+      glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      context.fillStyle = glow;
+      context.fillRect(0, 0, 64, 64);
+    }),
   }),
-});
+  'fades',
+  (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', LOST_IN_FOG);
+  },
+);
 
 /** Someone's lantern or torch, in the left paw: the other one is for the fishing rod. */
 export class Lamp {
