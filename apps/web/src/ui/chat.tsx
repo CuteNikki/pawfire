@@ -12,9 +12,9 @@ const RECENT_LINES = 5;
 const FADE_AFTER = 12_000;
 
 const TONES = {
-  plain: 'bg-foreground/65',
+  plain: 'bg-tag/65',
   whisper: 'bg-accent/90 text-accent-foreground',
-  error: 'bg-destructive/90 text-white',
+  error: 'bg-destructive-fill/90 text-white',
 };
 
 export function Chat({ session }: { session: Session }) {
@@ -66,7 +66,7 @@ export function Chat({ session }: { session: Session }) {
         data-keys
         aria-live='polite'
         aria-label='Chat'
-        className={`flex max-h-32 scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-1 rounded-lg text-sm text-background transition-opacity duration-500 sm:max-h-48 ${open ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden'} ${faded ? 'opacity-0' : ''}`}
+        className={`flex max-h-32 scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-1 rounded-lg text-sm text-tag-foreground transition-opacity duration-500 sm:max-h-48 ${open ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden'} ${faded ? 'opacity-0' : ''}`}
       >
         {(open ? chat : chat.slice(-RECENT_LINES)).map((line) => (
           <li

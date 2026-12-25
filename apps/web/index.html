@@ -5,14 +5,29 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fbe3c4" />
     <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
     <meta property="og:title" content="Pawfire" />
     <meta property="og:description" content="A cozy little island for you and your friends, right in your browser." />
     <meta property="og:type" content="website" />
     <title>Pawfire</title>
+    <script>
+      // Right away, so nobody gets blinded at night. From then on it's up to theme.ts.
+      let theme;
+      try {
+        theme = JSON.parse(localStorage.getItem('campfire:settings'))?.theme;
+      } catch {
+        // Then it's as the device is
+      }
+      const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      if (theme === 'dark' || (theme !== 'light' && prefersDark)) {
+        document.documentElement.classList.add('dark');
+        document.querySelector('meta[name="theme-color"]').content = '#2a201b';
+      }
+    </script>
     <style>
-      /* There before anything else has loaded, so its colors are written out: the background is the one in index.css */
+      /* There before anything else has loaded, so its colors are written out: the backgrounds are those in index.css */
       #loading {
         position: fixed;
         inset: 0;
@@ -21,6 +36,12 @@
         place-items: center;
         background: oklch(0.98 0.016 82);
         transition: opacity 0.4s ease-out;
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      .dark #loading {
+        background: oklch(0.255 0.018 50);
       }
       #loading.done {
         opacity: 0;

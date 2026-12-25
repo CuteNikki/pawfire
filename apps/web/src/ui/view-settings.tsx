@@ -9,7 +9,7 @@ const DARK: readonly Settings['time'][] = ['sunset', 'night'];
 
 /** How the player likes to see the world, whatever it's like at the camp. */
 export function ViewSettings() {
-  const { time, weather, aurora, brightness, colors, fieldOfView } = useStore((state) => state.settings);
+  const { time, weather, aurora, brightness, colors, theme, fieldOfView } = useStore((state) => state.settings);
 
   const degrees = `${fieldOfView}°`;
 
@@ -70,6 +70,13 @@ export function ViewSettings() {
         options={['soft', 'usual', 'vivid']}
         value={colors}
         onChange={(picked) => setSettings({ colors: picked })}
+      />
+      <Choices
+        label='Menus'
+        names={{ system: 'Automatic', light: 'Light', dark: 'Dark' }}
+        options={['system', 'light', 'dark']}
+        value={theme}
+        onChange={(picked) => setSettings({ theme: picked })}
       />
       <OptionGroup label='Field of view' value={degrees}>
         <Slider

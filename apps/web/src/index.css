@@ -2,7 +2,7 @@
 @import '@fontsource-variable/fredoka';
 @import '@fontsource-variable/nunito';
 
-/* The game has one look, whatever the system prefers. shadcn's dark styles wait for a .dark that never comes. */
+/* As theme.ts says */
 @custom-variant dark (&:is(.dark *));
 /* While someone plays by touch, see device.ts */
 @custom-variant touch (html[data-device='touch'] &);
@@ -23,10 +23,31 @@
   --accent: oklch(0.91 0.055 68);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.52 0.19 22);
+  /* Below white text */
+  --destructive-fill: oklch(0.52 0.19 22);
   --border: oklch(0.88 0.035 72);
   --input: oklch(0.81 0.045 68);
   --ring: oklch(0.68 0.15 50);
   --radius: 0.9rem;
+  /* On top of the world, which is the same by day and by night */
+  --tag: oklch(0.33 0.045 45);
+  --tag-foreground: oklch(0.98 0.016 82);
+}
+
+/* As if by the light of the fire */
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.255 0.018 50);
+  --foreground: oklch(0.93 0.022 80);
+  --card: oklch(0.255 0.018 50);
+  --secondary: oklch(0.33 0.028 55);
+  --muted: oklch(0.31 0.024 55);
+  --muted-foreground: oklch(0.75 0.035 72);
+  --accent: oklch(0.38 0.042 55);
+  --destructive: oklch(0.74 0.14 24);
+  --border: oklch(0.38 0.028 55);
+  --input: oklch(0.47 0.038 58);
 }
 
 @theme inline {
@@ -45,6 +66,9 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-tag: var(--tag);
+  --color-tag-foreground: var(--tag-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -94,7 +118,7 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     @apply absolute inset-0 touch-none;
   }
   .game-stick {
-    @apply pointer-events-none absolute top-0 left-0 hidden size-32 rounded-full border-2 border-card/70 bg-foreground/15 transition-opacity;
+    @apply pointer-events-none absolute top-0 left-0 hidden size-32 rounded-full border-2 border-card/70 bg-tag/15 transition-opacity;
     /* Where it waits for a thumb */
     translate: calc(env(safe-area-inset-left) + --spacing(8)) calc(100dvh - 100% - --spacing(10));
     html[data-device='touch'] &[data-on] {
@@ -118,7 +142,7 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     @apply flex w-max max-w-60 flex-col items-center gap-1;
   }
   .player-name {
-    @apply max-w-full truncate rounded-full bg-foreground/75 px-2.5 py-0.5 text-sm font-bold text-background;
+    @apply max-w-full truncate rounded-full bg-tag/75 px-2.5 py-0.5 text-sm font-bold text-tag-foreground;
   }
   .player-bubble {
     @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;

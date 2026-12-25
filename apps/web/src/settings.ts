@@ -23,6 +23,8 @@ export interface Settings {
   aurora: 'camp' | 'on' | 'off';
   brightness: 'dim' | 'usual' | 'bright';
   colors: 'soft' | 'usual' | 'vivid';
+  /** Whether the interface is light or dark, or as the device is. */
+  theme: 'system' | 'light' | 'dark';
   /** How much of the world is in the picture from top to bottom, in degrees. */
   fieldOfView: number;
 }
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aurora: 'camp',
   brightness: 'usual',
   colors: 'usual',
+  theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
 };
 
@@ -130,6 +133,7 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   aurora: ['camp', 'on', 'off'],
   brightness: ['dim', 'usual', 'bright'],
   colors: ['soft', 'usual', 'vivid'],
+  theme: ['system', 'light', 'dark'],
   fieldOfView: Array.from(
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
     (_, more) => FIELD_OF_VIEW.least + more,

@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 
 import { FINDS, nameOfFind, totalOf, type Caught, type Find } from '@campfire/shared';
@@ -24,7 +25,9 @@ function FindPicture({ find, known }: { find: Find; known: boolean }) {
     };
   }, [find, key, known, session]);
 
-  return picture && <img src={picture} alt='' className='size-full object-cover' />;
+  return (
+    picture && <img src={picture} alt='' className={cn('size-full object-cover', !known && 'dark:brightness-50')} />
+  );
 }
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
