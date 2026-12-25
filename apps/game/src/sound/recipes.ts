@@ -516,13 +516,7 @@ const RECIPES = {
   floatie: { group: 'world', level: 0.26, varies: 0.08, files: recordings('floatie', 3) },
 
   // Fishing
-  whip: {
-    group: 'world',
-    level: 0.26,
-    variants: 8,
-    varies: 0.1,
-    make: (random) => swish(random, 0.32, slide(500, 2900, 0.16), 0.45),
-  },
+  whip: { group: 'world', level: 0.26, varies: 0.1, files: recordings('whip', 6) },
   reel: { group: 'world', level: 0.6, varies: 0.08, files: recordings('reel', 4) },
   caught: { group: 'world', level: 0.7, varies: 0.04, files: recordings('caught', 8) },
   special: { group: 'world', level: 0.85, varies: 0.04, files: recordings('special', 5) },
