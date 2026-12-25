@@ -1,4 +1,4 @@
-import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, User } from 'lucide-react';
+import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, Tent, User } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -9,16 +9,17 @@ import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { AccountPanel } from './account';
+import { CampSettings } from './camp-settings';
 import { CollectionCount, CollectionList } from './collection';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
-import { SETTINGS_SIZE, SettingsTabs } from './settings';
+import { Scrolling, SETTINGS_ROWS, SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
-export type MenuPage = 'list' | 'character' | 'catches' | 'settings' | 'account';
+export type MenuPage = 'list' | 'character' | 'catches' | 'camp' | 'settings' | 'account';
 
 interface Props {
   session: Session;
@@ -172,6 +173,10 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
               <Fish />
               Catches
             </Entry>
+            <Entry onClick={() => onPageChange('camp')}>
+              <Tent />
+              Camp
+            </Entry>
             <Entry onClick={() => onPageChange('settings')}>
               <Settings />
               Settings
@@ -196,6 +201,16 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
             Catches
           </Heading>
           <CollectionList />
+        </DialogContent>
+      )}
+      {page === 'camp' && (
+        <DialogContent {...shared} className={SETTINGS_SIZE}>
+          <Heading onBack={back}>Camp</Heading>
+          <Scrolling>
+            <div className={SETTINGS_ROWS}>
+              <CampSettings session={session} />
+            </div>
+          </Scrolling>
         </DialogContent>
       )}
       {page === 'settings' && (

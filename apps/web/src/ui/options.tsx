@@ -70,13 +70,20 @@ export function Choices<Option extends string>({
   names,
   options,
   short = false,
+  note,
   ...props
-}: Props<Option> & { names: Record<Option, string>; /** For four words in a row. */ short?: boolean }) {
+}: Props<Option> & {
+  names: Record<Option, string>;
+  /** For four words in a row. */
+  short?: boolean;
+  /** More about the value. */
+  note?: string | undefined;
+}) {
   const { label, value, onChange, disabled } = props;
   // Of its own, as only one of all options with the same name can be picked
   const name = useId();
   return (
-    <OptionGroup label={label} value={names[value]} disabled={disabled}>
+    <OptionGroup label={label} value={note ? `${names[value]}, ${note}` : names[value]} disabled={disabled}>
       <div className={cn('grid gap-2', short ? 'grid-cols-4' : 'grid-cols-3')}>
         {options.map((option) => (
           <label

@@ -10,6 +10,9 @@ import {
   placeOf,
   sameLook,
   SPECIES_COATS,
+  type CampSeason,
+  type CampTime,
+  type CampWeather,
   type Catch,
   type Clothes,
   type Collection,
@@ -77,6 +80,8 @@ interface State {
   device: Device;
   /** Everyone at the camp by id, oneself included. */
   players: Record<string, Someone>;
+  /** What it's like at the camp, for everyone there. */
+  camp: { time: CampTime; weather: CampWeather; season: CampSeason } | null;
   /** One's own id. */
   you: string | null;
   /** Who is close enough to do something with, and where on their label to offer it. */
@@ -117,6 +122,7 @@ export const useStore = create<State>(() => ({
   settings: readSettings(),
   device: isTouchScreen ? 'touch' : 'keys',
   players: {},
+  camp: null,
   you: null,
   neighbor: null,
   offer: null,
@@ -241,8 +247,23 @@ export function setPortrait(id: string, portrait: string) {
   if (player) useStore.setState({ players: { ...players, [id]: { ...player, portrait } } });
 }
 
+/** Keeps what's new about the camp, which some events bring along. */
+function updateCamp(event: ServerEvent) {
+  const { camp } = useStore.getState();
+  if (event.type === 'welcome' || event.type === 'rule') {
+    const { campTime: time, campWeather: weather, campSeason: season } = event;
+    useStore.setState({ camp: { time, weather, season } });
+  } else if (!camp) return;
+  else if (event.type === 'time') useStore.setState({ camp: { ...camp, time: event.campTime } });
+  else if (event.type === 'season') useStore.setState({ camp: { ...camp, season: event.campSeason } });
+  else if (event.type === 'weather') {
+    useStore.setState({ camp: { ...camp, time: event.campTime, weather: event.campWeather } });
+  }
+}
+
 /** Keeps what the interface shows up to date with the server. */
 export function applyEvent(event: ServerEvent) {
+  updateCamp(event);
   const { players, phase, you } = useStore.getState();
   switch (event.type) {
     case 'welcome':

@@ -1,3 +1,6 @@
+import { cn } from 'cn';
+import type { ReactNode } from 'react';
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStore } from '@/store';
 
@@ -29,6 +32,18 @@ const TABS = [
 /** For what they're in: they scroll on their own, below its title. */
 export const SETTINGS_SIZE = 'flex flex-col sm:max-w-2xl';
 
+/** Two next to each other where there's room. */
+export const SETTINGS_ROWS = 'grid min-w-0 content-start gap-x-8 gap-y-4 sm:grid-cols-2';
+
+/** What scrolls below a title, with room for the lines around what has the focus. */
+export function Scrolling({ children }: { children: ReactNode }) {
+  return (
+    <div className='-mx-1 -my-1 -mr-4 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-1 overflow-y-auto overscroll-contain p-1'>
+      {children}
+    </div>
+  );
+}
+
 /** All the settings there are, the same before joining and while playing. */
 export function SettingsTabs() {
   return (
@@ -40,19 +55,19 @@ export function SettingsTabs() {
           </TabsTrigger>
         ))}
       </TabsList>
-      {/* All in one place, so it never changes size. With room for the lines around what has the focus */}
-      <div className='-mx-1 -my-1 -mr-4 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-1 overflow-y-auto overscroll-contain p-1'>
+      {/* All in one place, so it never changes size */}
+      <Scrolling>
         {TABS.map(({ name, content }) => (
           <TabsContent
             key={name}
             value={name}
             forceMount
-            className='col-start-1 row-start-1 grid min-w-0 content-start gap-x-8 gap-y-4 data-[state=inactive]:invisible sm:grid-cols-2'
+            className={cn('col-start-1 row-start-1 data-[state=inactive]:invisible', SETTINGS_ROWS)}
           >
             {content}
           </TabsContent>
         ))}
-      </div>
+      </Scrolling>
     </Tabs>
   );
 }

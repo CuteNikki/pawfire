@@ -51,8 +51,11 @@ own colors and weather, and `/season` does the same for them: `spring`, `summer`
 `stop` and `go`.
 
 `/gamerules` lists what goes on by itself and how fast: `timeCycle`, `dayMinutes`, `weatherCycle`, `weatherMinutes`,
-`seasonCycle` and `seasonDays`. `/gamerules dayMinutes 60` makes a day an hour long, and `/gamerules seasonDays 3` brings a new
-season every three days at the camp instead of following the calendar.
+`seasonCycle`, `seasonDays` and `auroras`. `/gamerules dayMinutes 60` makes a day an hour long, and `/gamerules seasonDays 3` brings a new
+season every three days at the camp instead of following the calendar. `/gamerules auroras always` brings northern lights every night, in
+any weather.
+
+All of this is in the menu as well, under Camp.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 Settings > View is about how you like to see the world: a time and weather of your own, brightness, colors and field of view.
