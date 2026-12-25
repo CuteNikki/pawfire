@@ -72,7 +72,7 @@ export class Splashes {
   private toFling = 0;
   private helper = new THREE.Object3D();
   /** Everyone who was seen in or over the water a moment ago. */
-  private seen = new Map<string, { y: number; wet: boolean; next: number }>();
+  private seen = new Map<string, { y: number; wet: boolean; warm: boolean; next: number }>();
   private wakeMaterial = makeWakeMaterial();
   /** The trail everyone in the water makes. */
   private wakes = new Map<string, Wake>();
@@ -81,8 +81,8 @@ export class Splashes {
 
   /** Hears when something falls into the water. */
   onPlop: (x: number, z: number, size: number) => void = () => {};
-  /** Someone jumps or falls into the water, up to 1 for the hardest. */
-  onJumpIn: (x: number, z: number, strength: number) => void = () => {};
+  /** Someone jumps or falls into water that is so deep, up to 1 for the hardest. */
+  onJumpIn: (at: Pick<Pose, 'x' | 'y' | 'z'>, depth: number, strength: number) => void = () => {};
 
   constructor() {
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -194,15 +194,19 @@ export class Splashes {
     }
     for (const [id, { x, y, z, speed }] of cats) {
       const wet = y < -0.02 && isWet(x, z);
-      const last = this.seen.get(id) ?? { y, wet, next: 0 };
+      const last = this.seen.get(id) ?? { y, wet, warm: false, next: 0 };
       const falls = seconds > 0 ? (last.y - y) / seconds : 0;
       if (wet && !last.wet && falls > HARD) {
         const strength = Math.min(1, falls / 6);
-        this.onJumpIn(x, z, strength);
+        this.onJumpIn({ x, y: 0, z }, -land.terrainHeight(x, z), strength);
         this.rise(x, z, strength);
       }
       const warm = land.inSpring({ x, y, z });
-      if (warm > 0 && falls > HARD) this.puddle({ x, y: y + warm, z }, Math.min(1, falls / 6));
+      if (warm > 0 && !last.warm && falls > HARD) {
+        const [top, strength] = [{ x, y: y + warm, z }, Math.min(1, falls / 6)];
+        this.onJumpIn(top, land.inSpring({ x, y: land.terrainHeight(x, z), z }), strength);
+        this.puddle(top, strength);
+      }
       const moving = speed > 0.1;
       // Starting a moment after it stops
       last.next = moving ? 0.3 : last.next - seconds;
@@ -219,7 +223,7 @@ export class Splashes {
         wake.follow(x, z, moving, seconds);
         wake.update(seconds, { x, z });
       } else this.leaveWake(id);
-      this.seen.set(id, Object.assign(last, { y, wet }));
+      this.seen.set(id, Object.assign(last, { y, wet, warm: warm > 0 }));
     }
   }
 

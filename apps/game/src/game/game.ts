@@ -423,7 +423,7 @@ export class Game {
     this.orbit.snap(this.eyes());
     this.orbit.spin = this.spinCat;
     this.splashes.onPlop = (x, z, size) => this.noises.plop(x, z, size);
-    this.splashes.onJumpIn = (x, z, strength) => this.noises.jumpIn(x, z, strength);
+    this.splashes.onJumpIn = (at, depth, strength) => this.noises.jumpIn(at, depth, strength);
     this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
 
     this.resizes = new ResizeObserver(() => this.resize());

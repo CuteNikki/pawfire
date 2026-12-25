@@ -139,10 +139,9 @@ export class Noises {
     this.at({ x, y: 0, z }, size > SMALL ? 'plop' : 'bobber', REACH.splash, { volume: 0.4 + 0.6 * size });
   }
 
-  /** Someone jumps into the water, up to 1 for the hardest. Only where all of them gets wet do they dive in. */
-  jumpIn(x: number, z: number, strength: number) {
-    const name = land.terrainHeight(x, z) < -DEPTHS.all ? 'splash' : 'splashShallow';
-    this.at({ x, y: 0, z }, name, REACH.splash, { volume: 0.4 + 0.6 * strength });
+  /** Someone jumps into water that is so deep, up to 1 for the hardest. Only where all of them gets wet do they dive in. */
+  jumpIn(at: Place, depth: number, strength: number) {
+    this.at(at, depth > DEPTHS.all ? 'splash' : 'splashShallow', REACH.splash, { volume: 0.4 + 0.6 * strength });
   }
 
   /** A bird flies off. */
