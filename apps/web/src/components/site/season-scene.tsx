@@ -3,6 +3,7 @@
 import { cn } from 'cn';
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 
+import { newest } from '@/lib/pictures';
 import { SEASON_NAMES, SEASONS, type Season } from '@/lib/seasons';
 import { useTime, type Time } from '@/lib/use-time';
 
@@ -16,8 +17,14 @@ const FILLS = 'absolute inset-0 size-full object-cover object-bottom';
 function Picture({ season, time, className, ...props }: ComponentProps<'img'> & { season: Season; time: Time }) {
   return (
     <picture className={className}>
-      <source media='(max-aspect-ratio: 4 / 5)' srcSet={`${file(season, time, 'tall')}.webp`} />
-      <img src={`${file(season, time, 'wide')}.webp`} alt='' fetchPriority='high' className={FILLS} {...props} />
+      <source media='(max-aspect-ratio: 4 / 5)' srcSet={newest(`${file(season, time, 'tall')}.webp`)} />
+      <img
+        src={newest(`${file(season, time, 'wide')}.webp`)}
+        alt=''
+        fetchPriority='high'
+        className={FILLS}
+        {...props}
+      />
     </picture>
   );
 }

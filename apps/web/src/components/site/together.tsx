@@ -3,7 +3,7 @@ import { Bird, CloudRain, Flame, Headset, MessageCircle, SunMoon, Tent, Waves, t
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 
-import { rems } from '@/lib/pictures';
+import { newest, rems } from '@/lib/pictures';
 
 import { Arrives } from './arrives';
 import { Film } from './film';
@@ -67,7 +67,7 @@ export const Together = () => (
       >
         <Film
           wide='/pictures/dancing'
-          poster='/pictures/dancing.webp'
+          poster={newest('/pictures/dancing.webp')}
           aria-label='A fox, a sheep, a monkey, a panda and a deer dancing side by side'
           className={PICTURE}
         />
@@ -75,7 +75,7 @@ export const Together = () => (
       <Card turn={2} title='Hug your friends' about="Or give them a pat on the head. They'll like it.">
         <Film
           wide='/pictures/hug'
-          poster='/pictures/hug.webp'
+          poster={newest('/pictures/hug.webp')}
           aria-label='A bunny and a bear hugging by the campfire'
           className={PICTURE}
         />

@@ -1,8 +1,21 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
 
 /** The repository, whose lockfile and packages this shares. */
 const root = resolve(import.meta.dirname, '../..');
+
+const PICTURES = resolve(import.meta.dirname, 'public/pictures');
+/** Changes with any of the films and the pictures they begin with. */
+function versionOfPictures() {
+  const hash = createHash('sha256');
+  const files = readdirSync(PICTURES, { withFileTypes: true }).filter((file) => file.isFile());
+  for (const name of files.map((file) => file.name).toSorted())
+    hash.update(name).update(readFileSync(resolve(PICTURES, name)));
+  return hash.digest('hex').slice(0, 10);
+}
+const isDevelopment = process.env.NODE_ENV === 'development';
 
 const nextConfig: NextConfig = {
   // A server of its own, with only the files it needs, for the Docker image
@@ -20,6 +33,7 @@ const nextConfig: NextConfig = {
     // Up to what large screens need, which have a place between the usual ones
     deviceSizes: [640, 828, 1080, 1280, 1600, 1920, 2560, 3200],
   },
+  env: { PICTURES_VERSION: versionOfPictures() },
   // Nobody needs to know what it's built with
   poweredByHeader: false,
 
@@ -36,7 +50,13 @@ const nextConfig: NextConfig = {
       // They nearly never change, and each page would ask whether they did
       {
         source: '/pictures/:path*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+        headers: [
+          {
+            key: 'Cache-Control',
+            // They do change while they're being made
+            value: isDevelopment ? 'no-cache' : 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
       },
     ]),
 };

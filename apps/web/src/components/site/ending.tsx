@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { newest } from '@/lib/pictures';
 import { GAME_URL } from '@/lib/site';
 
 import { Arrives } from './arrives';
@@ -39,7 +40,7 @@ export const Ending = () => (
     >
       <Film
         wide='/pictures/dock'
-        poster='/pictures/dock.webp'
+        poster={newest('/pictures/dock.webp')}
         aria-label='A cat with a lantern and a fox sitting at the end of the dock under the northern lights'
         // On phones it's as high as it has to be, with much of it cut off
         className='h-[clamp(23rem,33vw,42rem)] w-full mask-[linear-gradient(transparent,#000_45%,#000_86%,transparent)] object-cover object-bottom'

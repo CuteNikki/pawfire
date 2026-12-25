@@ -3,6 +3,7 @@
 import { cn } from 'cn';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 
+import { newest } from '@/lib/pictures';
 import { useCalm, useMedia } from '@/lib/use-media';
 import { useSeen } from '@/lib/use-seen';
 
@@ -34,7 +35,7 @@ export function Film({ wide, tall, isPlaying = true, className, ...props }: Prop
       element.pause();
       return;
     }
-    const file = `${name}${playsAv1(element) ? '.av1' : ''}.mp4`;
+    const file = newest(`${name}${playsAv1(element) ? '.av1' : ''}.mp4`);
     // Only loaded once it's needed
     if (element.getAttribute('src') !== file) element.src = file;
     // It isn't allowed to while saving battery: then its picture stays
