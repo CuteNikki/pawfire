@@ -1186,14 +1186,14 @@ export class Game {
     const { weather: own } = this.settings;
     // In a season of their own, the weather goes along with it, unless the camp's is fixed
     const atCamp = campWeather ? weatherAt(campWeather, this.seasonSeen, time) : 'clear';
-    weatherNow.update(own === 'camp' ? atCamp : own, seconds, storm?.ago ?? null, {
+    weatherNow.update(own === 'camp' ? atCamp : own, seconds, storm, {
       hidden: own === 'camp' && this.isPosing,
       lies: shareOf('winter') * WINTER_SNOW,
       turning: seasonNow.turning,
     });
-    const { now, settled, flash } = weatherNow;
-    Object.assign(sky.weather, { overcast: now.overcast, gloom: now.gloom, haze: now.haze, flash });
-    if (storm) sky.lightning = storm;
+    const { now, settled, bolt, flash } = weatherNow;
+    Object.assign(sky.weather, { overcast: now.overcast, gloom: now.gloom, haze: now.haze, bolt, flash });
+    sky.lightning = storm;
     SETTLED.snowCover.value = settled.snow;
     SETTLED.wetness.value = settled.wet;
     this.precipitation.update(seconds, now, eyes);
@@ -1203,14 +1203,14 @@ export class Game {
   /** What there is to hear around the player. */
   private listen(seconds: number) {
     const { ears } = this.places();
-    const { campWeather, sky, weatherNow } = this;
+    const { sky, weatherNow } = this;
     this.noises.update(seconds, this.everyone(), ears, this.me);
     this.ambience.update(seconds, {
       ears,
       dark: sky.dark,
       weather: weatherNow.now,
       nature: natureOf(this.seasonSeen),
-      lightning: campWeather && lightningAt(campWeather, this.now),
+      lightning: weatherNow.isStormy ? sky.lightning : null,
       creatures: this.world.creatures,
     });
   }

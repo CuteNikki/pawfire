@@ -42,7 +42,7 @@ test('lightning strikes now and then, never twice within a second', () => {
     const at = Math.round(now - lightning.ago);
     if (at !== strikes.at(-1)) strikes.push(at);
   }
-  expect(strikes.length).toBeGreaterThan(25);
-  expect(strikes.length).toBeLessThan(60);
+  expect(strikes.length).toBeGreaterThan(50);
+  expect(strikes.length).toBeLessThan(75);
   strikes.slice(1).forEach((at, i) => expect(at - (strikes[i] ?? 0)).toBeGreaterThan(1000));
 });

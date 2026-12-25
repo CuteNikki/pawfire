@@ -24,7 +24,20 @@ const CHANCES: Record<Nature, Record<Weather, number>> = {
 };
 
 /** Lightning comes at some time in each of these, or not at all, in ms. */
-const LIGHTNING = { every: 9000, chance: 0.65, latest: 0.8 };
+const LIGHTNING = { every: 8000, chance: 0.9, latest: 0.85 };
+/** How far away lightning may be, from 0 to 1, to strike right off the beach, and to be seen as more than a glow in the clouds. */
+export const STRIKES = { close: 0.28, seen: 0.7 };
+
+export interface Lightning {
+  /** How many ms ago it was. */
+  ago: number;
+  /** In which direction from the middle of the island, in radians. */
+  turn: number;
+  /** From 0 right off the beach to 1 beyond the horizon. */
+  far: number;
+  /** Any number, another one for each. */
+  shape: number;
+}
 
 /** The weather at a camp, the same for everyone there. */
 export interface CampWeather {
@@ -62,11 +75,11 @@ export const setSpells = (weather: CampWeather, length: number, now: number): Ca
   since: now,
 });
 
-/** The last lightning in a storm: how many ms ago it was, and in which direction, in radians. */
-export function lightningAt({ seed }: CampWeather, now: number) {
+/** The last lightning in a storm, the same for everyone at the camp. */
+export function lightningAt({ seed }: CampWeather, now: number): Lightning | null {
   const slot = Math.floor(now / LIGHTNING.every);
   const random = createRandom(seed + slot * 7);
   if (random() > LIGHTNING.chance) return null;
   const ago = now - (slot + random() * LIGHTNING.latest) * LIGHTNING.every;
-  return ago < 0 ? null : { ago, turn: random() * Math.PI * 2, shape: slot };
+  return ago < 0 ? null : { ago, turn: random() * Math.PI * 2, far: random(), shape: slot };
 }

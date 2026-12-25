@@ -132,6 +132,8 @@ const SWEEP = 2.7;
 const BELOW = 0.35;
 /** Light never comes in lower than this, in radians, as shadows would never end. */
 const LOWEST = 0.24;
+/** What lightning turns the light into, and how much of it. */
+export const FLASH = { color: new THREE.Color('#dfe6ff'), share: 0.75 };
 /** How quickly it changes to another time that someone has set, as a share of the rest of the way per second. */
 const EASE = 2.2;
 
@@ -219,8 +221,8 @@ export class Daylight {
   readonly source = new THREE.Vector3(0, 1, 0);
   private started = false;
 
-  /** `sky` is how much of it is covered, and how dark that makes it. */
-  update(hour: number, seconds: number, sky = { overcast: 0, gloom: 0 }) {
+  /** `sky` is how much of it is covered, how dark that makes it, and how much lightning lights it up. */
+  update(hour: number, seconds: number, sky = { overcast: 0, gloom: 0, flash: 0 }) {
     const { light } = this;
     const ease = this.started ? 1 - Math.exp(-EASE * seconds) : 1;
     this.started = true;
@@ -238,7 +240,7 @@ export class Daylight {
       if (body.lengthSq() < 0.01) body.copy(way);
       body.normalize();
     }
-    tint.value.copy(light.tint);
+    tint.value.copy(light.tint).lerp(FLASH.color, sky.flash * FLASH.share);
     overcast.value = sky.overcast;
   }
 }

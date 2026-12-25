@@ -1,4 +1,4 @@
-import { isUnderTent, smoothstep, type Nature } from '@campfire/shared';
+import { isUnderTent, smoothstep, type Lightning, type Nature } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
@@ -22,16 +22,14 @@ type Kind = keyof typeof EVERY;
 /** How likely another bird answers, and after how long, in seconds. */
 const ANSWER = { chance: 0.4, after: 1.6 };
 /**
- * Thunder comes this long after its lightning, in ms, and those who come even later haven't seen it.
+ * Thunder comes this long after its lightning, in seconds, and whoever comes after `missed` hasn't seen it.
  * Closer than `cracks`, from 0 to 1, the strike itself is heard, and only its rumbling from further away.
  */
-const THUNDER = { first: 300, last: 2600, missed: 4000, cracks: 0.6 };
+const THUNDER = { first: 0.15, last: 6, missed: 1, cracks: 0.45, faint: 0.6 };
 /** Wind gets rough from here on, up to where it's a storm, and then waves break. */
 const ROUGH = { from: 0.3, full: 1 };
 /** How much of the breeze and of the usual waves is left in one. */
 const LEFT = 0.35;
-/** From this much wind on it's a storm. */
-const STORM = 0.7;
 /** How often it looks for the beach, in seconds, how far away and in how many directions. */
 const LOOKS = { every: 0.25, distances: [1.5, 3, 6, 10, 15, 21, 28], ways: 10 };
 /** Further inland than this, in metres, water is that of the river. */
@@ -49,7 +47,7 @@ interface Surroundings {
   dark: number;
   weather: WeatherNow['now'];
   nature: Nature;
-  lightning: { ago: number; turn: number; shape: number } | null;
+  lightning: Lightning | null;
   creatures: Creatures;
 }
 
@@ -76,8 +74,9 @@ export class Ambience {
   private bank = { volume: 0, side: 0 };
   private nextLook = 0;
   private tented = 0;
-  /** The last lightning that was heard. */
+  /** The last lightning that was seen, and the thunder that's on its way, with the seconds until it's there. */
   private struck: number | null = null;
+  private coming: { left: number; far: number; turn: number }[] = [];
 
   update(seconds: number, { ears, dark, weather, nature, lightning, creatures }: Surroundings) {
     const { rain, snow, wind } = weather;
@@ -128,7 +127,7 @@ export class Ambience {
     loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind) * usual, this.sea.side);
     loops.surf.set(this.sea.volume * rough, this.sea.side);
     loops.river.set(this.river.volume, this.river.side);
-    this.thunder(ears, Math.min(wind, rain) > STORM ? lightning : null);
+    this.thunder(seconds, ears, lightning);
 
     const day = animals * (1 - dark);
     const dry = 1 - Math.max(rain, snow);
@@ -169,15 +168,22 @@ export class Ambience {
     if (bird) sounds.play('bird', { ...heardFrom(ears, bird, REACH.bird), after });
   }
 
-  private thunder({ yaw }: Ears, lightning: Surroundings['lightning']) {
-    if (!lightning || lightning.shape === this.struck) return;
-    // Some of them are closer than others, the same ones for everyone
-    const far = (Math.sin(lightning.shape * 12.9) + 1) / 2;
-    if (lightning.ago < THUNDER.first + (THUNDER.last - THUNDER.first) * far) return;
-    this.struck = lightning.shape;
-    if (lightning.ago > THUNDER.missed) return;
-    const side = Math.sin(lightning.turn - yaw) * 0.6;
-    sounds.play(far < THUNDER.cracks ? 'strike' : 'thunder', { volume: 1 - 0.5 * far, side });
+  /** Everyone hears it as late and as loud as they see it far away. */
+  private thunder(seconds: number, { yaw }: Ears, lightning: Lightning | null) {
+    if (lightning && lightning.shape !== this.struck) {
+      this.struck = lightning.shape;
+      const { far, turn } = lightning;
+      const ago = lightning.ago / 1000;
+      const late = THUNDER.first + (THUNDER.last - THUNDER.first) * far ** 2;
+      if (ago < THUNDER.missed) this.coming.push({ left: late - ago, far, turn });
+    }
+    for (const one of this.coming) one.left -= seconds;
+    for (const { far, turn } of this.coming.filter(({ left }) => left <= 0))
+      sounds.play(far < THUNDER.cracks ? 'strike' : 'thunder', {
+        volume: 1 - (1 - THUNDER.faint) * far,
+        side: Math.sin(turn - yaw) * 0.6,
+      });
+    this.coming = this.coming.filter(({ left }) => left > 0);
   }
 
   dispose() {

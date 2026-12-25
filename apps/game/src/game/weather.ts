@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Weather } from '@campfire/shared';
+import type { Lightning, Weather } from '@campfire/shared';
 
 const { lerp } = THREE.MathUtils;
 
@@ -32,30 +32,43 @@ const EASE = 0.45;
 const SETTLES = { snow: { comes: 45, goes: 70 }, wet: { comes: 12, goes: 45 } };
 /** How long either takes when a new season begins. */
 const TURNING = 4;
-/** How a flash flickers: when it's at its brightest, in ms, and how bright. Soft and rare enough for everyone's eyes. */
+/**
+ * How lightning flickers: when it lights up, in ms, how bright, and how quickly that fades, in ms. More than three
+ * flashes within a second would be dangerous for some people's eyes.
+ */
 const FLICKERS = [
-  [60, 0.6],
-  [260, 1],
-] as const;
+  { at: 0, bright: 0.7, fades: 60 },
+  { at: 150, bright: 0.85, fades: 90 },
+  { at: 150, bright: 0.15, fades: 420 },
+];
+/** It only glows once, slower and not as bright, for those who asked their computer for less motion. */
+const CALM_FLICKER = [{ at: 0, bright: 0.3, fades: 500 }];
+const RISES = { usual: 18, calm: 220 };
+const wantsCalm = matchMedia('(prefers-reduced-motion: reduce)');
+/** How much of it is left of lightning that's as far away as it gets. */
+const FAR_FLASH = 0.3;
+/** From this much rain and wind on, from 0 to 1, there's lightning. */
+const STORM = 0.7;
 
 /** The weather around the player, on its way from one kind to the next. */
 export class WeatherNow {
   readonly now: Conditions = { ...CONDITIONS.clear };
   /** How much snow lies around, and how wet everything is, from 0 to 1. */
   settled = { snow: 0, wet: 0 };
-  /** How much lightning lights up everything, from 0 to 1. */
+  /** How bright lightning itself is, and how much it lights up everything, from 0 to 1. */
+  bolt = 0;
   flash = 0;
   private started = false;
 
   /**
-   * `weather` is what it's like at the camp, and `lightning` how many ms ago the last one struck. While it's
+   * `weather` is what it's like at the camp, and `lightning` the last one there. While it's
    * `hidden` the sky is clear, but what lies on the ground stays. There's always as much snow as `lies`, and it
    * comes and goes quickly while the season is `turning`.
    */
   update(
     weather: Weather,
     seconds: number,
-    lightning: number | null,
+    lightning: Lightning | null,
     { hidden, lies, turning }: { hidden: boolean; lies: number; turning: boolean },
   ) {
     const target = CONDITIONS[hidden ? 'clear' : weather];
@@ -74,9 +87,25 @@ export class WeatherNow {
       settled[key] += THREE.MathUtils.clamp(goal - settled[key], -step, step);
     }
     this.started = true;
-    this.flash =
-      weather === 'storm' && !hidden && lightning !== null
-        ? FLICKERS.reduce((sum, [at, bright]) => sum + bright * Math.exp(-(((lightning - at) / 70) ** 2)), 0)
-        : 0;
+    this.bolt = this.isStormy && lightning ? glowOf(lightning.ago) : 0;
+    this.flash = this.bolt * (lightning ? lerp(1, FAR_FLASH, lightning.far) : 0);
   }
+
+  /** Whether there's lightning and thunder. */
+  get isStormy() {
+    return Math.min(this.now.rain, this.now.wind) > STORM;
+  }
+}
+
+/** How bright lightning is after so many ms, from 0 to 1. */
+function glowOf(ago: number) {
+  const rises = wantsCalm.matches ? RISES.calm : RISES.usual;
+  const flickers = wantsCalm.matches ? CALM_FLICKER : FLICKERS;
+  return flickers.reduce(
+    (sum, { at, bright, fades }) =>
+      ago < at
+        ? sum
+        : sum + bright * Math.min(1, (ago - at) / rises) * Math.exp(-Math.max(0, ago - at - rises) / fades),
+    0,
+  );
 }

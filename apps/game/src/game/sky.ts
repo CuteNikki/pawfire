@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
-import { between, createRandom } from '@campfire/shared';
+import { between, createRandom, STRIKES, type Lightning } from '@campfire/shared';
 import type { Settings } from '@/settings';
 
 import { Aurora } from './aurora';
 import { Clouds } from './clouds';
-import { Daylight } from './daylight';
+import { Daylight, FLASH } from './daylight';
 import { castStill } from './fire-light';
+import { land } from './here';
 import { LayeredShadow } from './layered-shadow';
 import { disposeTree } from './toon';
 
@@ -23,8 +24,20 @@ const SIGHT = { clear: { near: 45, far: 260 }, fog: { near: 2.5, far: 46 } };
  * usual, with the camera above a player on a hill.
  */
 const ABOVE = { from: 14, near: 1.05, far: 1.2, most: 430 };
-/** Lightning in the distance, for as long as it's this bright. */
-const BOLT = { from: 0.12, away: 330 };
+/** Less than this can't be seen. */
+const SMALL = 0.01;
+/** Lightning goes from the clouds down to the sea: how wide it is there, how much further it glows, in metres, and how bright. */
+const BOLT = { wide: 0.9, glows: 7, bright: 0.2 };
+/**
+ * Close by, it strikes this far off the beach, in metres. Otherwise it's in the distance, wherever the player goes.
+ * It bends after every `piece`.
+ */
+const CLOSE = { off: 30, step: 4, most: 300, tall: 190, scale: 0.75, piece: [0.8, 2.8] } as const;
+const DISTANT = { away: 330, tall: 250, scale: 1, piece: [3, 11] } as const;
+/** How high up the clouds light up around it, seen from below, in radians. */
+const GLOWS_AT = 0.42;
+/** How much brighter a flash makes the light that gets everywhere, and the haze. */
+const LIT = { air: 2.6, haze: 0.4 };
 
 /** Static shadows are drawn again after this many seconds, for the sun, or once the player is this far away, in metres. */
 const STILL = { lasts: 0.5, away: 1 };
@@ -38,9 +51,9 @@ export class Sky {
   /** Whether there's one tonight: only where the sky is clear, or in any weather. */
   aurora: 'none' | 'clear' | 'always' = 'none';
   /** What the weather makes of it, each from 0 to 1. */
-  weather = { overcast: 0, gloom: 0, haze: 0, flash: 0 };
-  /** Which way the last lightning was, in radians, and any number for its shape. */
-  lightning = { turn: 0, shape: 0 };
+  weather = { overcast: 0, gloom: 0, haze: 0, bolt: 0, flash: 0 };
+  /** The last lightning. */
+  lightning: Lightning | null = null;
   private bolt = makeBolt();
   private daylight = new Daylight();
   /** The moon at night. */
@@ -129,9 +142,10 @@ export class Sky {
     this.lights.update(THREE.MathUtils.smoothstep(light.dark, 0.7, 1) * shown, seconds);
     const { strength } = this.lights;
     air.color.copy(light.above).lerp(AURORA.color, strength * AURORA.share);
+    air.color.lerp(FLASH.color, flash * FLASH.share);
     air.groundColor.copy(light.below);
-    air.intensity = light.air * (1 + strength * AURORA.brighter) + flash * 0.9;
-    fog.color.copy(light.horizon);
+    air.intensity = light.air * (1 + strength * AURORA.brighter) + flash * LIT.air;
+    fog.color.copy(light.horizon).lerp(FLASH.color, flash * LIT.haze);
     // Each step of the way halves it again, as a few metres more hardly matter far away
     const above = Math.max(0, camera.y - ABOVE.from);
     const near = SIGHT.clear.near + above * ABOVE.near;
@@ -148,7 +162,7 @@ export class Sky {
     const { uniforms } = this.dome.material;
     uniforms.dark!.value = light.dark;
     uniforms.time!.value += seconds;
-    for (const key of ['overcast', 'haze', 'flash'] as const) uniforms[key]!.value = weather[key];
+    for (const key of ['overcast', 'haze', 'bolt', 'flash'] as const) uniforms[key]!.value = weather[key];
     this.strike(camera);
   }
 
@@ -163,21 +177,34 @@ export class Sky {
     if (this.still) shadow.needsUpdate = true;
   }
 
-  /** Shows a bolt of lightning for as long as it flashes. */
+  /** Shows a bolt of lightning for as long as it glows. Beyond the horizon, only the clouds light up. */
   private strike(camera: THREE.Vector3) {
     const { bolt, lightning } = this;
-    bolt.visible = this.weather.flash > BOLT.from && this.weather.haze < 0.9;
-    if (!bolt.visible) return;
-    if (bolt.userData.shape !== lightning.shape) {
-      bolt.userData.shape = lightning.shape;
-      bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(boltShape(lightning.shape), 3));
+    const { bolt: glow, haze } = this.weather;
+    bolt.visible = false;
+    if (!lightning || glow < SMALL) return;
+    const { turn, far, shape } = lightning;
+    const isClose = far < STRIKES.close;
+    if (bolt.userData.shape !== shape) {
+      bolt.userData.shape = shape;
+      const { corners, colors } = boltShape(shape, isClose ? CLOSE : DISTANT);
+      bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+      bolt.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+      if (isClose) bolt.position.copy(offTheBeach(turn));
     }
-    bolt.position.set(
-      camera.x + Math.sin(lightning.turn) * BOLT.away,
-      0,
-      camera.z + Math.cos(lightning.turn) * BOLT.away,
-    );
-    bolt.rotation.y = lightning.turn;
+    const [x, z] = [Math.sin(turn), Math.cos(turn)];
+    if (!isClose) bolt.position.set(camera.x + x * DISTANT.away, 0, camera.z + z * DISTANT.away);
+    // It's flat, so it faces the player
+    bolt.rotation.y = Math.atan2(camera.x - bolt.position.x, camera.z - bolt.position.z);
+    bolt.material.opacity = Math.min(1, glow * 1.4);
+    bolt.visible = far < STRIKES.seen && haze < 0.9;
+    const struck = this.dome.material.uniforms.struck!.value as THREE.Vector3;
+    struck
+      .subVectors(bolt.position, camera)
+      .setY(0)
+      .normalize()
+      .multiplyScalar(Math.cos(GLOWS_AT))
+      .setY(Math.sin(GLOWS_AT));
   }
 
   dispose() {
@@ -186,28 +213,73 @@ export class Sky {
   }
 }
 
-/** A crooked line down to the sea, with a few branches, as thin triangles. */
-function boltShape(seed: number) {
+/** Where lightning strikes that's close: in the sea, off the beach in that direction. */
+function offTheBeach(turn: number) {
+  let away = 0;
+  const at = new THREE.Vector3();
+  do at.set(Math.sin(turn) * away, 0, Math.cos(turn) * away);
+  while (land.coastDistance(at.x, at.z) < CLOSE.off && (away += CLOSE.step) < CLOSE.most);
+  return at;
+}
+
+/** A crooked line down to the sea, with a few branches, as thin triangles in a glow that fades to both sides. */
+function boltShape(seed: number, { tall, scale, piece: [short, long] }: typeof CLOSE | typeof DISTANT) {
   const random = createRandom(seed);
   const corners: number[] = [];
-  const line = (x: number, y: number, end: number, wide: number, branches: boolean) => {
-    while (y > end) {
-      const [nextX, nextY] = [x + between(random, -9, 9), y - between(random, 9, 20)];
-      const thinner = wide * 0.93;
-      corners.push(x - wide, y, 0, x + wide, y, 0, nextX - thinner, nextY, 0);
-      corners.push(x + wide, y, 0, nextX + thinner, nextY, 0, nextX - thinner, nextY, 0);
-      if (branches && random() < 0.3) line(nextX, nextY, nextY - between(random, 25, 60), wide * 0.45, false);
-      [x, y, wide] = [nextX, nextY, thinner];
+  const colors: number[] = [];
+  /** A piece from one height to the next, between `left` and `right` of the line, each with how bright it is there. */
+  const strip = (
+    [x, y, wide]: number[],
+    [nextX, nextY, thinner]: number[],
+    [left, leftBright]: number[],
+    [right, rightBright]: number[],
+  ) => {
+    const spots = [
+      [x! + left! * wide!, y!, leftBright!],
+      [x! + right! * wide!, y!, rightBright!],
+      [nextX! + left! * thinner!, nextY!, leftBright!],
+      [nextX! + right! * thinner!, nextY!, rightBright!],
+    ] as const;
+    for (const i of [0, 1, 2, 1, 3, 2] as const) {
+      const [cornerX, cornerY, bright] = spots[i];
+      corners.push(cornerX, cornerY, 0);
+      colors.push(1, 1, 1, bright);
     }
   };
-  line(0, 165, -4, 1.1, true);
-  return corners;
+  const line = (from: [number, number, number], end: number, leans: number, branches: number) => {
+    let at = from;
+    while (at[1] > end) {
+      const down = between(random, short, long);
+      const next: typeof at = [at[0] + (between(random, -1, 1) + leans) * down, at[1] - down, at[2] * 0.97];
+      strip(at, next, [-1, 1], [1, 1]);
+      strip(at, next, [-BOLT.glows, 0], [0, BOLT.bright]);
+      strip(at, next, [0, BOLT.bright], [BOLT.glows, 0]);
+      if (branches && random() < 0.13)
+        line(
+          [next[0], next[1], next[2] * 0.5],
+          Math.max(0, next[1] - between(random, 2.5, 6) * long),
+          (random() < 0.5 ? -1 : 1) * between(random, 0.35, 0.8),
+          branches - 1,
+        );
+      at = next;
+    }
+  };
+  line([0, tall, BOLT.wide * scale], -4, between(random, -0.15, 0.15), 2);
+  return { corners, colors };
 }
 
 function makeBolt() {
   const bolt = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ color: '#f4f1ff', fog: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({
+      color: '#e9ebff',
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
   );
   bolt.visible = false;
   bolt.frustumCulled = false;
@@ -229,7 +301,9 @@ function makeDome({ light, sun, moon }: Daylight) {
       time: { value: 0 },
       overcast: { value: 0 },
       haze: { value: 0 },
+      bolt: { value: 0 },
       flash: { value: 0 },
+      struck: { value: new THREE.Vector3(0, 1, 0) },
     },
     vertexShader: `
       varying vec3 direction;
@@ -248,7 +322,9 @@ function makeDome({ light, sun, moon }: Daylight) {
       uniform float time;
       uniform float overcast;
       uniform float haze;
+      uniform float bolt;
       uniform float flash;
+      uniform vec3 struck;
       varying vec3 direction;
       #include <common>
 
@@ -323,7 +399,12 @@ function makeDome({ light, sun, moon }: Daylight) {
           color = mix(color, grey, clouds.x * smoothstep(-0.02, 0.22, look.y));
         }
         color = mix(color, horizon, haze * (1.0 - smoothstep(0.1, 1.0, look.y) * 0.45));
-        color += vec3(0.62, 0.64, 0.8) * flash * 0.3;
+        if (bolt > 0.0) {
+          // The clouds light up from within, most of all where it is
+          float near = pow(max(dot(look, struck), 0.0), 9.0);
+          float heaps = cover(look).y;
+          color += vec3(0.62, 0.64, 0.8) * (flash * 0.4 + bolt * near * heaps * heaps * 1.7);
+        }
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }`,
