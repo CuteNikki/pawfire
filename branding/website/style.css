@@ -24,8 +24,13 @@
   --ember-dark: #973815;
   --night: #0c193d;
   --deep: #0a1230;
-  --header: 4.25rem;
+  --header: 3.9rem;
+  /* Words that stand in the sky */
+  --sky-ink: var(--ink);
   --round: 1.25rem;
+  --hills: clamp(3rem, 7.5vw, 7rem);
+  /* How far the camp stands up from the bottom, for the switch to fit under the fire */
+  --rise: 2rem;
   --display: Fredoka, ui-rounded, system-ui, sans-serif;
   /* Quick at first, then settling */
   --settle: cubic-bezier(0.22, 1, 0.36, 1);
@@ -33,8 +38,11 @@
   font-size: clamp(1rem, 0.55rem + 0.5vw, 1.5rem);
   scroll-behavior: smooth;
   /* The space above each part already makes room for the header */
-  scroll-padding-top: 0.75rem;
+  scroll-padding-top: 2rem;
   interpolate-size: allow-keywords;
+}
+[data-season='fall'] {
+  --sky-ink: #fff6ea;
 }
 * {
   box-sizing: border-box;
@@ -173,11 +181,11 @@ label {
   scale: 0.97;
 }
 .button.second {
-  background: rgb(255 250 243 / 0.82);
+  background: var(--page);
   color: var(--ink);
 }
 .button.second:hover {
-  background: var(--page);
+  background: var(--tint);
 }
 .button.small {
   height: 2.75rem;
@@ -185,20 +193,46 @@ label {
   font-size: 1rem;
 }
 
-header {
-  position: sticky;
+/* How far down the page still counts as its top */
+#start {
+  position: absolute;
   top: 0;
-  z-index: 10;
-  height: var(--header);
-  border-bottom: 1px solid rgb(43 32 48 / 0.08);
-  background: rgb(255 250 243 / 0.86);
-  backdrop-filter: blur(14px);
+  width: 1px;
+  height: 2rem;
 }
-header .shell {
+header {
+  position: fixed;
+  inset: 0.75rem 0 auto;
+  z-index: 10;
   display: flex;
   align-items: center;
-  gap: 2rem;
-  height: 100%;
+  gap: 1.5rem;
+  width: min(76rem, 100% - 1.5rem);
+  height: var(--header);
+  margin-inline: auto;
+  padding-inline: 1.1rem 0.65rem;
+  color: var(--sky-ink);
+  transition: color 0.4s ease-out;
+}
+header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 1.4rem;
+  background: rgb(255 250 243 / 0.92);
+  box-shadow:
+    0 0 0 1px rgb(43 32 48 / 0.06),
+    0 0.6rem 1.8rem -0.6rem rgb(43 32 48 / 0.28);
+  backdrop-filter: blur(14px);
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+header.floating {
+  color: var(--ink);
+}
+header.floating::before {
+  opacity: 1;
 }
 .home img {
   width: auto;
@@ -207,7 +241,12 @@ header .shell {
 header nav {
   display: flex;
   gap: 0.25rem;
-  margin-right: auto;
+  margin-left: auto;
+  transition: translate 0.5s var(--settle);
+}
+/* Up to the edge, until the button needs the room */
+header:not(.with-button) nav {
+  translate: var(--button, 0) 0;
 }
 header nav a {
   padding: 0.6rem 0.85rem;
@@ -218,23 +257,55 @@ header nav a {
   transition: background 0.2s ease-out;
 }
 header nav a:hover {
-  background: rgb(43 32 48 / 0.07);
+  background: rgb(from currentColor r g b / 0.1);
+}
+header .button {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    background 0.2s ease-out,
+    scale 0.2s ease-out,
+    opacity 0.35s ease-out,
+    visibility 0.35s;
+}
+header.with-button .button {
+  opacity: 1;
+  visibility: visible;
 }
 
 .hero {
   position: relative;
-  isolation: isolate;
-  overflow: clip;
-  height: calc(100svh - var(--header));
-  min-height: 38rem;
+  z-index: 1;
+  height: 100svh;
+  min-height: 40rem;
   max-height: 62.5vw;
   background: #dcb9a4;
+  color: var(--sky-ink);
+  transition: color 0.9s ease-in-out;
   text-align: center;
 }
 .hero .scene {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--rise)) 0 var(--rise);
+  overflow: clip;
   z-index: -1;
+}
+.place {
+  position: absolute;
+  inset: 0;
+}
+.place.on {
+  z-index: 1;
+}
+.place:not(.on) {
+  visibility: hidden;
+}
+/* Northern lights are bright: a bit of night behind the words */
+.place[data-season='fall']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(10 18 48 / 0.62) 38%, transparent 62%);
 }
 .scene :is(img, video) {
   position: absolute;
@@ -248,14 +319,14 @@ header nav a:hover {
   opacity: 0;
   transition: opacity 0.6s ease-out;
 }
-.scene video.on {
+.scene video.shown {
   opacity: 1;
 }
 .hero .shell {
   display: grid;
   justify-items: center;
   gap: 1.25rem;
-  padding-top: clamp(2.5rem, 9svh, 7rem);
+  padding-top: calc(var(--header) + clamp(2.25rem, 7svh, 6rem));
 }
 .lead {
   max-width: 37rem;
@@ -275,7 +346,7 @@ header nav a:hover {
   position: absolute;
   inset: auto 0 -1px;
   width: 100%;
-  height: clamp(2.5rem, 6vw, 5.5rem);
+  height: var(--hills);
   fill: var(--page);
 }
 
@@ -438,21 +509,21 @@ header nav a:hover {
   line-height: 1.4;
 }
 
-.title.row {
-  grid-template-columns: 1fr auto;
-  align-items: end;
-}
-.title.row > div {
-  display: grid;
-  gap: 1rem;
-}
 .tabs {
-  position: relative;
+  position: absolute;
+  /* On the edge of the hill, under the fire */
+  bottom: 0.6rem;
+  left: 50%;
+  z-index: 1;
   display: flex;
   padding: 0.3rem;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: var(--tint);
+  border-radius: 99rem;
+  background: var(--page);
+  box-shadow:
+    0 0 0 1px rgb(43 32 48 / 0.06),
+    0 0.6rem 1.8rem -0.6rem rgb(43 32 48 / 0.28);
+  color: var(--ink);
+  translate: -50% 0;
 }
 .tabs legend {
   position: absolute;
@@ -468,9 +539,8 @@ header nav a:hover {
   inset-block: 0.3rem;
   left: 0;
   width: var(--width, 0);
-  border-radius: 0.75rem;
-  background: var(--card);
-  box-shadow: 0 1px 3px rgb(43 32 48 / 0.16);
+  border-radius: 99rem;
+  background: var(--ink);
   translate: var(--left, 0) 0;
   transition:
     translate 0.45s var(--settle),
@@ -478,32 +548,16 @@ header nav a:hover {
 }
 .tabs label {
   position: relative;
-  border-radius: 0.75rem;
+  border-radius: 99rem;
 }
 .tabs span {
   display: block;
   padding: 0.55rem 1.1rem;
-  color: var(--soft);
   font-weight: 700;
   transition: color 0.3s ease-out;
 }
-.tabs :is(:checked + span, label:hover span) {
-  color: var(--ink);
-}
-.year {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 2;
-  border-radius: calc(var(--round) * 1.3);
-  background: var(--tint);
-}
-.year img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 80% 92%;
+.tabs :checked + span {
+  color: var(--page);
 }
 
 .devices {
@@ -536,23 +590,18 @@ header nav a:hover {
   border-radius: 1.6rem;
 }
 
-/* The day ends: first only under the questions, slowly, so there's no edge where it begins */
-.dusk {
-  padding-bottom: 34rem;
-  background: linear-gradient(
-    in oklab,
-    var(--page) calc(100% - 36rem),
-    #fdeedd calc(100% - 32rem),
-    #f3cfb4 calc(100% - 26rem),
-    #c993a0 calc(100% - 21rem),
-    #7e689e calc(100% - 16rem),
-    #4c4884 calc(100% - 11.5rem),
-    #2a3167 calc(100% - 7.5rem),
-    #17214c calc(100% - 3.5rem),
-    var(--night)
-  );
+/* The day ends in hills, like the one it began with */
+.sunset {
+  display: block;
+  width: 100%;
+  height: clamp(8rem, 17vw, 17rem);
+  background: var(--night);
+}
+.sunset .page {
+  fill: var(--page);
 }
 .questions {
+  padding-bottom: 1.5rem;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 1rem clamp(2.5rem, 6vw, 5.5rem);
@@ -612,17 +661,17 @@ details[open]::details-content {
 }
 .ending > img {
   width: 100%;
-  height: clamp(26rem, 46vw, 60rem);
+  height: clamp(27rem, 40vw, 50rem);
   object-fit: cover;
   object-position: 50% 100%;
-  mask: linear-gradient(transparent, #000 45%, #000 86%, transparent);
+  mask: linear-gradient(transparent, #000 30%, #000 86%, transparent);
 }
 .ending .shell {
   position: absolute;
-  inset: -9rem 0 auto;
+  inset: clamp(1.25rem, 5vw, 4.5rem) 0 auto;
   display: grid;
   justify-items: center;
-  gap: 1.75rem;
+  gap: 1.25rem;
 }
 
 footer {
@@ -633,7 +682,7 @@ footer .shell {
   display: grid;
   grid-template-columns: 1fr repeat(2, minmax(9rem, auto));
   gap: 2rem 4rem;
-  padding-block: 3.5rem;
+  padding-block: 2.5rem;
 }
 footer img {
   width: 9.5rem;
@@ -665,12 +714,23 @@ footer a:hover {
   .hero {
     max-height: 200vw;
   }
+  .hero {
+    --rise: 0rem;
+  }
+  .tabs {
+    bottom: calc(var(--hills) + 0.75rem);
+  }
+}
+/* On a tablet the camp has room to sit lower, away from the words */
+@media (max-aspect-ratio: 4 / 5) and (width >= 45rem) {
+  .hero {
+    --rise: -4rem;
+  }
 }
 @media (width < 60rem) {
   .dresser,
   .devices,
-  .questions,
-  .title.row {
+  .questions {
     grid-template-columns: minmax(0, 1fr);
   }
   .cards .card,
@@ -680,16 +740,24 @@ footer a:hover {
   .extras {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tabs {
-    justify-self: start;
+}
+@media (width < 24rem) {
+  .lead {
+    font-size: 1.1rem;
+  }
+  .buttons .button {
+    padding-inline: 1.1rem;
+  }
+  .tabs span {
+    padding-inline: 0.7rem;
   }
 }
 @media (width < 45rem) {
   header nav {
     display: none;
   }
-  header .shell {
-    justify-content: space-between;
+  header .button {
+    margin-left: auto;
   }
   .stage {
     min-height: 23rem;
@@ -715,31 +783,12 @@ footer a:hover {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem;
   }
-  .tabs {
-    justify-self: stretch;
-  }
-  .tabs label {
-    flex: 1;
-    text-align: center;
-  }
-  .tabs span {
-    padding-inline: 0.25rem;
-  }
-  .year {
-    aspect-ratio: 1;
-  }
-  .year img {
-    object-position: 72% 100%;
-  }
   .phone {
     padding: 0.4rem;
     border-radius: 1.5rem;
   }
   .phone img {
     border-radius: 1.15rem;
-  }
-  .ending > img {
-    height: 24rem;
   }
   footer .shell {
     grid-template-columns: 1fr 1fr;

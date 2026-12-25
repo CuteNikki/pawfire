@@ -14,34 +14,76 @@
   </head>
   <body>
     <a class="skip" href="#content">Skip to the content</a>
+    <div id="start" aria-hidden="true"></div>
     <header>
-      <div class="shell">
-        <a class="home" href="#top"><img src="../logo.svg" alt="Pawfire" width="795" height="250" /></a>
-        <nav aria-label="Main">
-          <a href="#animals">Animals</a>
-          <a href="#together">What to do</a>
-          <a href="#seasons">Seasons</a>
-          <a href="#questions">Questions</a>
-        </nav>
-        <a class="button small" href="http://localhost:5173">Play now</a>
-      </div>
+      <a class="home" href="#top"><img src="../logo.svg" alt="Pawfire" width="795" height="250" /></a>
+      <nav aria-label="Main">
+        <a href="#animals">Animals</a>
+        <a href="#together">What to do</a>
+        <a href="#questions">Questions</a>
+      </nav>
+      <a class="button small" href="http://localhost:5173">Play now</a>
     </header>
 
     <main id="content">
       <section class="hero" id="top">
         <div class="scene" aria-hidden="true">
-          <picture>
-            <source media="(max-aspect-ratio: 4 / 5)" srcset="pictures/hero-tall.webp" />
-            <img src="pictures/hero.webp" alt="" fetchpriority="high" />
-          </picture>
-          <video
-            muted
-            loop
-            playsinline
-            preload="none"
-            data-wide="pictures/hero.mp4"
-            data-tall="pictures/hero-tall.mp4"
-          ></video>
+          <div class="place" data-season="spring">
+            <picture>
+              <source media="(max-aspect-ratio: 4 / 5)" srcset="pictures/hero-spring-tall.webp" />
+              <img src="pictures/hero-spring-wide.webp" alt="" fetchpriority="low" />
+            </picture>
+            <video
+              muted
+              loop
+              playsinline
+              preload="none"
+              data-wide="pictures/hero-spring-wide.mp4"
+              data-tall="pictures/hero-spring-tall.mp4"
+            ></video>
+          </div>
+          <div class="place" data-season="fall">
+            <picture>
+              <source media="(max-aspect-ratio: 4 / 5)" srcset="pictures/hero-fall-tall.webp" />
+              <img src="pictures/hero-fall-wide.webp" alt="" fetchpriority="low" />
+            </picture>
+            <video
+              muted
+              loop
+              playsinline
+              preload="none"
+              data-wide="pictures/hero-fall-wide.mp4"
+              data-tall="pictures/hero-fall-tall.mp4"
+            ></video>
+          </div>
+          <div class="place" data-season="winter">
+            <picture>
+              <source media="(max-aspect-ratio: 4 / 5)" srcset="pictures/hero-winter-tall.webp" />
+              <img src="pictures/hero-winter-wide.webp" alt="" fetchpriority="low" />
+            </picture>
+            <video
+              muted
+              loop
+              playsinline
+              preload="none"
+              data-wide="pictures/hero-winter-wide.mp4"
+              data-tall="pictures/hero-winter-tall.mp4"
+            ></video>
+          </div>
+          <div class="place on" data-season="summer">
+            <picture>
+              <source media="(max-aspect-ratio: 4 / 5)" srcset="pictures/hero-summer-tall.webp" />
+              <img src="pictures/hero-summer-wide.webp" alt="" fetchpriority="high" />
+            </picture>
+            <video
+              muted
+              loop
+              playsinline
+              preload="none"
+              data-wide="pictures/hero-summer-wide.mp4"
+              data-tall="pictures/hero-summer-tall.mp4"
+            ></video>
+          </div>
         </div>
         <div class="shell">
           <h1>Come sit by the fire.</h1>
@@ -54,9 +96,16 @@
             <a class="button second" href="#animals">Look around</a>
           </div>
         </div>
-        <svg class="hills" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 62C210 14 420 20 690 62s520 44 750-14v72H0Z" opacity="0.45" />
-          <path d="M0 92c260-44 500-34 760-4s470 22 680-18v50H0Z" />
+        <fieldset class="tabs">
+          <legend>Season</legend>
+          <label><input type="radio" name="season" value="spring" /><span>Spring</span></label>
+          <label><input type="radio" name="season" value="summer" checked /><span>Summer</span></label>
+          <label><input type="radio" name="season" value="fall" /><span>Fall</span></label>
+          <label><input type="radio" name="season" value="winter" /><span>Winter</span></label>
+        </fieldset>
+        <svg class="hills" viewBox="0 0 1440 150" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 62C210 14 420 20 690 62s520 44 750-14v102H0Z" opacity="0.45" />
+          <path d="M0 92c260-44 500-34 760-4s470 22 680-18v80H0Z" />
         </svg>
       </section>
 
@@ -286,33 +335,6 @@
         </ul>
       </section>
 
-      <section class="shell part" id="seasons">
-        <div class="title row arrives">
-          <div>
-            <h2>The same camp,<br />all year round.</h2>
-            <p>The island follows the calendar, so there's something new to come back to.</p>
-          </div>
-          <fieldset class="tabs">
-            <legend>Season</legend>
-            <label><input type="radio" name="season" value="spring" checked /><span>Spring</span></label>
-            <label><input type="radio" name="season" value="summer" /><span>Summer</span></label>
-            <label><input type="radio" name="season" value="fall" /><span>Fall</span></label>
-            <label><input type="radio" name="season" value="winter" /><span>Winter</span></label>
-          </fieldset>
-        </div>
-        <div class="year arrives" style="--i: 1">
-          <img src="pictures/camp-winter.webp" data-season="winter" alt="" loading="lazy" />
-          <img src="pictures/camp-fall.webp" data-season="fall" alt="" loading="lazy" />
-          <img src="pictures/camp-summer.webp" data-season="summer" alt="" loading="lazy" />
-          <img
-            src="pictures/camp-spring.webp"
-            data-season="spring"
-            alt="Six friends around the campfire"
-            loading="lazy"
-          />
-        </div>
-      </section>
-
       <section class="shell part devices">
         <div>
           <div class="title arrives">
@@ -383,91 +405,97 @@
         </div>
       </section>
 
-      <div class="dusk">
-        <section class="shell part questions" id="questions">
-          <div class="title arrives">
-            <h2>Good to know</h2>
-          </div>
-          <div class="answers arrives" style="--i: 1">
-            <details name="questions">
-              <summary>
-                Do I need an account?
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="icon"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14"></path>
-                  <path d="M12 5v14"></path>
-                </svg>
-              </summary>
-              <p>No. Pick a name and an animal, and you're in. Your characters are remembered in your browser.</p>
-            </details>
-            <details name="questions">
-              <summary>
-                How many friends can I bring?
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="icon"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14"></path>
-                  <path d="M12 5v14"></path>
-                </svg>
-              </summary>
-              <p>There's room for 12 at the campfire, you included.</p>
-            </details>
-            <details name="questions">
-              <summary>
-                Can we talk to each other?
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="icon"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14"></path>
-                  <path d="M12 5v14"></path>
-                </svg>
-              </summary>
-              <p>In the chat, yes. Voice is on the way, and you'll hear whoever is standing near you.</p>
-            </details>
-            <details name="questions">
-              <summary>
-                What's coming next?
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="icon"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14"></path>
-                  <path d="M12 5v14"></path>
-                </svg>
-              </summary>
-              <p>Voice, cooking over the fire, and camps of your own to invite your friends to.</p>
-            </details>
-          </div>
-        </section>
-      </div>
+      <section class="shell part questions" id="questions">
+        <div class="title arrives">
+          <h2>Good to know</h2>
+        </div>
+        <div class="answers arrives" style="--i: 1">
+          <details name="questions">
+            <summary>
+              Do I need an account?
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14"></path>
+                <path d="M12 5v14"></path>
+              </svg>
+            </summary>
+            <p>No. Pick a name and an animal, and you're in. Your characters are remembered in your browser.</p>
+          </details>
+          <details name="questions">
+            <summary>
+              How many friends can I bring?
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14"></path>
+                <path d="M12 5v14"></path>
+              </svg>
+            </summary>
+            <p>There's room for 12 at the campfire, you included.</p>
+          </details>
+          <details name="questions">
+            <summary>
+              Can we talk to each other?
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14"></path>
+                <path d="M12 5v14"></path>
+              </svg>
+            </summary>
+            <p>In the chat, yes. Voice is on the way, and you'll hear whoever is standing near you.</p>
+          </details>
+          <details name="questions">
+            <summary>
+              What's coming next?
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="icon"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14"></path>
+                <path d="M12 5v14"></path>
+              </svg>
+            </summary>
+            <p>Voice, cooking over the fire, and camps of your own to invite your friends to.</p>
+          </details>
+        </div>
+      </section>
+
+      <svg class="sunset" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#3b3a78" d="M0 0h1440v196c-190 52-420 58-690 20S230 178 0 236Z" />
+        <path fill="#77609a" d="M0 0h1440v176c-240-34-470-10-720 24S220 226 0 172Z" />
+        <path fill="#c993a0" d="M0 0h1440v116c-210 46-440 50-700 16S210 98 0 146Z" />
+        <path fill="#f3cfb4" d="M0 0h1440v96c-250-28-480-6-730 22S200 134 0 92Z" />
+        <path class="page" d="M0 0h1440v40c-220 40-450 42-710 12S190 22 0 62Z" />
+      </svg>
 
       <section class="ending">
         <img
@@ -493,7 +521,6 @@
           <a href="http://localhost:5173">Play now</a>
           <a href="#animals">Animals</a>
           <a href="#together">What to do</a>
-          <a href="#seasons">Seasons</a>
           <a href="#questions">Questions</a>
         </nav>
         <nav aria-label="Legal">

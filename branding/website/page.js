@@ -14,8 +14,6 @@ const ANIMALS = {
   axolotl: 'Axolotl',
 };
 const OUTFITS = 4;
-/** How long each season stays before the next one, in ms. */
-const SEASON = 5000;
 const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const find = (query) => document.querySelector(query);
@@ -31,23 +29,37 @@ for (const element of document.querySelectorAll('.arrives'))
 
 // Films only play while they're seen, and never for those who want less motion
 const tall = matchMedia('(max-aspect-ratio: 4 / 5)');
-for (const film of document.querySelectorAll('video')) {
-  let seen = false;
-  const update = () => {
-    if (!seen || calm.matches) return film.pause();
-    const file = (tall.matches && film.dataset.tall) || film.dataset.wide;
-    if (film.getAttribute('src') !== file) film.src = file;
-    // It isn't allowed to while saving battery: then its picture stays
-    film.play().catch(() => {});
-  };
-  film.addEventListener('playing', () => film.classList.add('on'));
-  watch(film, (now) => {
-    seen = now;
-    update();
-  });
-  calm.addEventListener('change', update);
-  tall.addEventListener('change', update);
+const seen = new Set();
+function play(film) {
+  if (!seen.has(film) || calm.matches || film.closest('.place:not(.on)')) return film.pause();
+  const file = (tall.matches && film.dataset.tall) || film.dataset.wide;
+  if (film.getAttribute('src') !== file) film.src = file;
+  // It isn't allowed to while saving battery: then its picture stays
+  film.play().catch(() => {});
 }
+const films = [...document.querySelectorAll('video')];
+for (const film of films) {
+  film.addEventListener('playing', () => film.classList.add('shown'));
+  watch(film, (now) => {
+    if (now) seen.add(film);
+    else seen.delete(film);
+    play(film);
+  });
+}
+for (const change of [calm, tall]) change.addEventListener('change', () => films.forEach(play));
+
+// The bar at the top: part of the sky first, then on its own. Its button comes once the big one is gone
+const header = find('header');
+const headerButton = header.querySelector('.button');
+new ResizeObserver(() => {
+  const room = headerButton.offsetWidth + parseFloat(getComputedStyle(header).columnGap);
+  header.style.setProperty('--button', `${room}px`);
+}).observe(headerButton);
+watch(find('#start'), (atTop) => header.classList.toggle('floating', !atTop));
+watch(find('.hero .buttons'), (there) => {
+  header.classList.toggle('with-button', !there);
+  headerButton.inert = there;
+});
 
 // Who you are
 const friend = find('#friend');
@@ -104,47 +116,37 @@ find('#outfits').addEventListener('change', ({ target }) => {
   void dress();
 });
 
-// The seasons, which go on by themselves until one is picked
+// The seasons: the new one fades in on top while the last one stays underneath, so nothing shines through
 const tabs = find('.tabs');
-const year = find('.year');
-const seasons = [...tabs.querySelectorAll('input')];
+let layer = 1;
 function slide() {
   const label = tabs.querySelector(':checked').parentElement;
   tabs.style.setProperty('--left', `${label.offsetLeft}px`);
   tabs.style.setProperty('--width', `${label.offsetWidth}px`);
 }
 new ResizeObserver(slide).observe(tabs);
-/** The new one fades in on top while the last one stays underneath, so nothing shines through. */
 async function turnTo(season) {
   slide();
-  const next = year.querySelector(`[data-season="${season}"]`);
-  if (next === year.lastElementChild) return;
-  await next.decode().catch(() => {});
+  const next = find(`.place[data-season="${season}"]`);
+  await next
+    .querySelector('img')
+    .decode()
+    .catch(() => {});
   if (tabs.querySelector(':checked').value !== season) return;
-  year.lastElementChild.alt = '';
-  next.alt = `The camp in ${season}`;
-  year.append(next);
-  if (!calm.matches) next.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1100, easing: 'ease-in-out' });
+  document.documentElement.dataset.season = season;
+  next.style.zIndex = String(++layer);
+  next.classList.add('on');
+  play(next.querySelector('video'));
+  const duration = calm.matches ? 0 : 900;
+  await next.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'ease-in-out' }).finished;
+  if (document.documentElement.dataset.season !== season) return;
+  for (const place of document.querySelectorAll('.place.on')) {
+    if (place === next) continue;
+    place.classList.remove('on');
+    play(place.querySelector('video'));
+  }
 }
-let timer = 0;
-let chosen = false;
-let near = false;
-const goOn = () => {
-  clearInterval(timer);
-  if (chosen || !near || calm.matches) return;
-  timer = setInterval(() => {
-    const next = seasons[(seasons.findIndex((input) => input.checked) + 1) % seasons.length];
-    next.checked = true;
-    void turnTo(next.value);
-  }, SEASON);
-};
-watch(year, (seen) => {
-  near = seen;
-  if (seen) for (const image of year.children) image.loading = 'eager';
-  goOn();
-});
-tabs.addEventListener('change', ({ target }) => {
-  chosen = true;
-  goOn();
-  void turnTo(target.value);
-});
+tabs.addEventListener('change', ({ target }) => void turnTo(target.value));
+// Going back in the browser may bring an earlier choice along
+const { value } = tabs.querySelector(':checked');
+if (value !== 'summer') void turnTo(value);
