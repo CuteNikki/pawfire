@@ -561,17 +561,7 @@ const RECIPES = {
     varies: 0.08,
     make: (random) => shape(filter(noise(0.28, random), 'low', slide(1500, 350, 0.2)), hit(0.01, 0.06)),
   },
-  sizzle: {
-    group: 'world',
-    level: 0.3,
-    variants: 2,
-    varies: 0.1,
-    make: (random) => {
-      const samples = shape(filter(noise(1.4, random), 'band', slide(3600, 2200, 1), 0.7), hit(0.02, 0.36));
-      add(samples, pops(0.8, random, 9), 0, 0.5);
-      return add(samples, shape(filter(noise(0.6, random), 'low', slide(400, 1300, 0.2)), swell(0.6, 0.2)), 0, 1.1);
-    },
-  },
+  flare: { group: 'world', level: 0.36, varies: 0.08, files: recordings('flare', 3) },
   fire: { group: 'world', level: 0.4, loops: true, files: recordings('fire') },
 
   // Nature

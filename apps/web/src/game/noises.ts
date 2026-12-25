@@ -128,8 +128,10 @@ export class Noises {
     let torch = { volume: 0, side: 0 };
     for (const [id, avatar] of everyone) {
       const { cat, angler, lamp, pose } = avatar;
-      if (lamp.glow > 0 && lamp.kind === 'torch') {
-        const heard = heardFrom(ears, lamp.middle, REACH.torch);
+      // A tail that burns crackles as well
+      const burns = lamp.glow > 0 && lamp.kind === 'torch' ? lamp.middle : cat.isBurning && pose;
+      if (burns) {
+        const heard = heardFrom(ears, burns, REACH.torch);
         if (heard.volume > torch.volume) torch = heard;
       }
       const now: Before = {
@@ -155,7 +157,7 @@ export class Noises {
       this.ring(avatar, last, now, seconds);
       this.fish(avatar, last, now, avatar === me);
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
-      if (now.burning && !last.burning) this.at(pose, 'sizzle');
+      if (now.burning && !last.burning) this.at(pose, 'flare');
       if (now.floatie !== last.floatie) this.at(pose, 'floatie');
       if (now.lit !== last.lit) this.at(pose, now.lit ? lamp.kind : 'out');
       if (now.emote && now.emote !== last.emote && now.emote !== 'pat')
