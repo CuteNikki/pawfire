@@ -65,6 +65,7 @@ export class Island {
     camera.updateMatrixWorld();
     this.air.sight.value.copy(eyes).applyMatrix4(camera.matrixWorldInverse).negate();
     this.rustle.update(seconds, visitors, eyes);
+    this.sea.follow(camera.position);
     for (const part of [this.terrain, this.plants, ...this.trees]) part.look(camera.position);
     const time = this.air.time.value;
     this.flames.update(time);

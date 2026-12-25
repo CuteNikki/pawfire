@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import {
   CAMPFIRE,
+  canFlyTo,
   DANCE_MOVES,
   describeSnack,
   FLIGHT,
@@ -531,7 +532,14 @@ export class Game {
   /** Takes off, or comes down again. Only those who look after the game can. */
   fly(on: boolean) {
     if (on) this.send({ type: 'ghost', flying: true });
-    else if (this.flight) this.flight = 'landing';
+    else if (this.flight) {
+      this.flight = 'landing';
+      const { body } = this;
+      if (!land.isTooFar(body.x, body.z)) return;
+      // There's nothing out there to land on
+      Object.assign(body, land.shoreNear(body.x, body.z));
+      this.orbit.snap(this.eyes());
+    }
   }
 
   get isFlying() {
@@ -1541,7 +1549,7 @@ export class Game {
     this.drift.lerp(way, 1 - Math.exp(-FLIGHT_EASE * seconds));
 
     const [x, z] = [body.x + this.drift.x * seconds, body.z + this.drift.z * seconds];
-    if (!land.isTooFar(x, z)) Object.assign(body, { x, z });
+    if (canFlyTo(land, x, z)) Object.assign(body, { x, z });
     const floor = Math.max(land.terrainHeight(body.x, body.z), 0);
     body.y = THREE.MathUtils.clamp(body.y + this.drift.y * seconds, floor, FLIGHT.top);
     body.grounded = false;

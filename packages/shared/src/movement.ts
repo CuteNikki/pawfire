@@ -150,12 +150,17 @@ export function isReachable(land: Land, x: number, y: number, z: number) {
   );
 }
 
-/** How high someone who looks after the game can fly, in metres, and how fast: as usual, or in a hurry. */
-export const FLIGHT = { top: 60, speed: 9, fast: 26 };
+/**
+ * How high and how far out someone who looks after the game can fly, in metres, for the whole island to be in sight.
+ * And how fast: as usual, or in a hurry.
+ */
+export const FLIGHT = { top: 220, out: 100, speed: 9, fast: 40 };
+
+export const canFlyTo = (land: Land, x: number, z: number) => land.outAtSea(x, z) <= FLIGHT.out;
 
 /** The same for someone who flies, whom nothing is in the way of. */
 export const isInFlight = (land: Land, x: number, y: number, z: number) =>
-  !land.isTooFar(x, z) && y >= -SINK_DEPTH && y <= FLIGHT.top;
+  canFlyTo(land, x, z) && y >= -SINK_DEPTH && y <= FLIGHT.top;
 
 /**
  * Keeps a player's speed honest: distance is earned with time and spent by moving. A slow connection

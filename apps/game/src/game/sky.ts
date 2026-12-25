@@ -18,6 +18,11 @@ const AURORA = { color: new THREE.Color('#5ff0a8'), share: 0.5, brighter: 0.15 }
 
 /** From where on things fade into the distance, and where they're gone, in metres: usually, and in thick fog. */
 const SIGHT = { clear: { near: 45, far: 260 }, fog: { near: 2.5, far: 46 } };
+/**
+ * From high up, people see further: for every metre, and at most, as the sea ends somewhere. Below `from`, it's as
+ * usual, with the camera above a player on a hill.
+ */
+const ABOVE = { from: 14, near: 1.05, far: 1.2, most: 430 };
 /** Lightning in the distance, for as long as it's this bright. */
 const BOLT = { from: 0.12, away: 330 };
 
@@ -128,8 +133,11 @@ export class Sky {
     air.intensity = light.air * (1 + strength * AURORA.brighter) + flash * 0.9;
     fog.color.copy(light.horizon);
     // Each step of the way halves it again, as a few metres more hardly matter far away
-    fog.near = SIGHT.clear.near * (SIGHT.fog.near / SIGHT.clear.near) ** haze;
-    fog.far = SIGHT.clear.far * (SIGHT.fog.far / SIGHT.clear.far) ** haze;
+    const above = Math.max(0, camera.y - ABOVE.from);
+    const near = SIGHT.clear.near + above * ABOVE.near;
+    const far = Math.min(ABOVE.most, SIGHT.clear.far + above * ABOVE.far);
+    fog.near = near * (SIGHT.fog.near / SIGHT.clear.near) ** haze;
+    fog.far = far * (SIGHT.fog.far / SIGHT.clear.far) ** haze;
     // Whatever turns the haze into that of now
     const { r, g, b } = light.horizon;
     this.islands.material.color.setRGB(r / HAZE.r, g / HAZE.g, b / HAZE.b, THREE.ColorManagement.workingColorSpace);

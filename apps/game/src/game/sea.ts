@@ -163,6 +163,12 @@ export class Sea {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, WIDTH).rotateX(-Math.PI / 2), material);
   }
 
+  /** Goes along with the camera, for nobody to see where it ends. Its waves stay where they are. */
+  follow({ x, z }: THREE.Vector3) {
+    this.mesh.position.set(x, 0, z);
+    this.mesh.updateMatrixWorld();
+  }
+
   dispose() {
     this.map.dispose();
   }
