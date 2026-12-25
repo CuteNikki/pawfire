@@ -58,6 +58,8 @@ const NAMES = { usual: [13, 17], crowded: [8, 11], talking: [SILENT_AT - 4, SILE
 const BUBBLES_END = 26;
 /** In how many steps names get paler, as the browser draws them again for each. */
 const PALER = 12;
+/** Whoever has their feet this high isn't going under anymore, in metres. */
+const OUT_OF_WATER = 0.15;
 /** How far shadows can fall into the picture from outside of it: those of fires and lamps are long at night. */
 const AWAY = 14;
 /** How many seconds may pass until someone moves again: out of the picture, and further away than `far` metres. */
@@ -223,8 +225,8 @@ export class Avatar {
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
     this.label.position.y = LABEL_HEIGHT + this.cat.taller;
     if (isInFire(land, pose) && fireNear(pose.x, pose.z).burns) this.cat.burn();
-    // Once it is, it comes up a little now and then
-    const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;
+    // Once it is, it comes up a little now and then, but not out of the water
+    const low = pose.y < (this.cat.sinking === null ? -WADE_DEPTH / 2 : OUT_OF_WATER);
     const sinking = !pose.grounded && low && land.isDeep(pose.x, pose.z);
     const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
     // Swimming, all of it gets wet

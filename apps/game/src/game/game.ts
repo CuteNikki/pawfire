@@ -951,7 +951,12 @@ export class Game {
       case 'ghost':
         // Until they are down, the server lets them fall from as high as they are
         if (!event.flying) this.flight = null;
-        else if (this.flight !== 'landing') this.flight = 'up';
+        else if (this.flight !== 'landing') {
+          this.flight = 'up';
+          // Even out of the water while they're going under
+          if (this.sinking !== null) this.drift.set(0, 0, 0);
+          this.sinking = null;
+        }
         break;
       case 'correct': {
         // Whoever is going under ends up on the beach anyway, and would only start over
