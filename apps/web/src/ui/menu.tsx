@@ -1,4 +1,4 @@
-import { ArrowLeft, Cat, LogOut, Play, Settings } from 'lucide-react';
+import { ArrowLeft, Cat, LogOut, Play, Settings, User } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type KeyboardEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -6,7 +6,9 @@ import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
+import { useStore } from '@/store';
 
+import { AccountPanel } from './account';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
@@ -15,7 +17,7 @@ import { SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
-export type MenuPage = 'list' | 'character' | 'settings';
+export type MenuPage = 'list' | 'character' | 'settings' | 'account';
 
 interface Props {
   session: Session;
@@ -103,6 +105,7 @@ function Character({
 /** The menu while playing. Escape opens it, and goes back from whatever is open in it. */
 export function Menu({ session, page, busy, onPageChange }: Props) {
   useCursor(page !== null);
+  const hasAccounts = useStore((state) => state.account !== null);
 
   useEffect(() => {
     if (busy || page) return;
@@ -164,6 +167,12 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
               <Settings />
               Settings
             </Entry>
+            {hasAccounts && (
+              <Entry onClick={() => onPageChange('account')}>
+                <User />
+                Account
+              </Entry>
+            )}
             <Entry onClick={() => session.leave()}>
               <LogOut />
               Leave the camp
@@ -176,6 +185,12 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
         <DialogContent {...shared}>
           <Heading onBack={back}>Settings</Heading>
           <SettingsTabs />
+        </DialogContent>
+      )}
+      {page === 'account' && (
+        <DialogContent {...shared}>
+          <Heading onBack={back}>Account</Heading>
+          <AccountPanel />
         </DialogContent>
       )}
     </Dialog>

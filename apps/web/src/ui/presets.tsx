@@ -1,11 +1,11 @@
 import { Cat, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { sameLook, type Look } from '@campfire/shared';
+import { KEPT_LOOKS, sameLook, type Look } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { PRESETS } from '@/game/presets';
-import { dropLook, keepLook, KEPT_LOOKS, setLook, useStore } from '@/store';
+import { dropLook, keepLook, setLook, useStore } from '@/store';
 
 import { Animals } from './animals';
 import { Picture } from './picture';

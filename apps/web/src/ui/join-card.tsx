@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react';
+import { Settings, User } from 'lucide-react';
 import { useId, useRef } from 'react';
 
 import { cleanText, MAX_NAME_LENGTH } from '@campfire/shared';
@@ -8,13 +8,40 @@ import { Input } from '@/components/ui/input';
 import type { Session } from '@/session';
 import { setName, useStore } from '@/store';
 
+import { AccountPanel } from './account';
+import { CornerDialog } from './corner-dialog';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
 import { RoundButton } from './round-button';
-import { SettingsDialog } from './settings-dialog';
+import { SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
+
+/** Only there once it's known who plays, and not on a server without accounts. */
+function Account() {
+  const account = useStore((state) => state.account);
+  const failed = useStore((state) => state.signInFailed);
+  if (!account && !failed) return null;
+  const label = account === 'signed-in' ? 'Account' : 'Sign in';
+  return (
+    <CornerDialog
+      title={label}
+      defaultOpen={failed}
+      button={
+        <RoundButton
+          label={label}
+          className='pointer-events-auto rounded-full bg-card font-bold shadow-md md:w-auto md:px-4'
+        >
+          <User />
+          <span className='max-md:sr-only'>{label}</span>
+        </RoundButton>
+      }
+    >
+      <AccountPanel />
+    </CornerDialog>
+  );
+}
 
 export function JoinCard({ session }: { session: Session | null }) {
   const name = useStore((state) => state.name);
@@ -88,12 +115,18 @@ export function JoinCard({ session }: { session: Session | null }) {
         <Logo className='h-8' />
       </div>
       {/* Where the menu is while playing */}
-      <div className='pointer-events-none absolute top-0 right-0 screen-edges'>
-        <SettingsDialog>
-          <RoundButton label='Settings'>
-            <Settings />
-          </RoundButton>
-        </SettingsDialog>
+      <div className='pointer-events-none absolute top-0 right-0 flex gap-2 screen-edges'>
+        <Account />
+        <CornerDialog
+          title='Settings'
+          button={
+            <RoundButton label='Settings'>
+              <Settings />
+            </RoundButton>
+          }
+        >
+          <SettingsTabs />
+        </CornerDialog>
       </div>
     </div>
   );

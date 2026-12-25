@@ -1,17 +1,23 @@
-import { useRef, type ReactElement } from 'react';
+import { useRef, type ReactElement, type ReactNode } from 'react';
 
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
-import { SettingsTabs } from './settings';
+interface Props {
+  title: string;
+  /** The button in the corner that opens it. */
+  button: ReactElement;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}
 
-/** The settings before joining, when the character is right there already. */
-export function SettingsDialog({ children }: { children: ReactElement }) {
+/** What the menu has while playing, for before joining, when the character is right there already. */
+export function CornerDialog({ title, button, defaultOpen, children }: Props) {
   const clicked = useRef(false);
 
   return (
-    <Dialog>
+    <Dialog defaultOpen={defaultOpen ?? false}>
       <DialogTrigger asChild onClick={({ detail }) => (clicked.current = detail > 0)}>
-        {children}
+        {button}
       </DialogTrigger>
       <DialogContent
         aria-describedby={undefined}
@@ -20,8 +26,8 @@ export function SettingsDialog({ children }: { children: ReactElement }) {
         // Back to the button for those who use the keyboard, and to the game for everyone else
         onCloseAutoFocus={(event) => clicked.current && event.preventDefault()}
       >
-        <DialogTitle className='font-display text-2xl font-normal'>Settings</DialogTitle>
-        <SettingsTabs />
+        <DialogTitle className='font-display text-2xl font-normal'>{title}</DialogTitle>
+        {children}
       </DialogContent>
     </Dialog>
   );

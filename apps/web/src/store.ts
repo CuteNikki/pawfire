@@ -4,9 +4,8 @@ import {
   clockTime,
   CLOTHES_COLORS,
   HAT_COLORS,
-  parseSavedLook,
+  KEPT_LOOKS,
   placeOf,
-  randomLook,
   sameLook,
   SPECIES_COATS,
   type Clothes,
@@ -26,12 +25,10 @@ import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
 import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
+import { readAccount, readGuest } from './storage';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
-/** How many characters a player can save. */
-export const KEPT_LOOKS = 12;
-const SAVED = 'campfire:look';
 const SAVED_SETTINGS = 'campfire:settings';
 
 export interface Someone {
@@ -62,6 +59,10 @@ interface State {
   look: Look;
   /** The characters they saved, to go back to. */
   kept: Look[];
+  /** Whether they are signed in. Null until the server has said so, or when it has no accounts. */
+  account: 'guest' | 'signed-in' | null;
+  /** They came back from Discord without an account. */
+  signInFailed: boolean;
   settings: Settings;
   /** What the player used last to play. */
   device: Device;
@@ -82,25 +83,6 @@ interface State {
   lastWhisper: string | null;
 }
 
-function readSaved(): Pick<State, 'name' | 'look' | 'kept'> {
-  const fresh = { name: '', look: randomLook(), kept: [] };
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(SAVED) ?? '{}');
-    if (typeof saved !== 'object' || saved === null) return fresh;
-    const look = 'look' in saved ? parseSavedLook(saved.look) : null;
-    // Whoever made a character before they could save any doesn't lose it to the first other one they try
-    const kept = 'kept' in saved && Array.isArray(saved.kept) ? saved.kept.map(parseSavedLook) : [look];
-    return {
-      name: 'name' in saved && typeof saved.name === 'string' ? saved.name : fresh.name,
-      look: look ?? fresh.look,
-      kept: kept.filter((one) => one !== null).slice(0, KEPT_LOOKS),
-    };
-  } catch {
-    // Storage can be blocked, or hold something else
-    return fresh;
-  }
-}
-
 /** Whether the screen is made for fingers, as on phones. */
 const isTouchScreen = window.matchMedia('(pointer: coarse)').matches;
 
@@ -119,7 +101,9 @@ export const useStore = create<State>(() => ({
   phase: 'menu',
   error: null,
   unsupported: false,
-  ...readSaved(),
+  ...(readAccount()?.mine ?? readGuest()),
+  account: readAccount() ? 'signed-in' : null,
+  signInFailed: false,
   settings: readSettings(),
   device: isTouchScreen ? 'touch' : 'keys',
   players: {},
@@ -132,23 +116,12 @@ export const useStore = create<State>(() => ({
   lastWhisper: null,
 }));
 
-function save() {
-  const { name, look, kept } = useStore.getState();
-  try {
-    localStorage.setItem(SAVED, JSON.stringify({ name, look, kept }));
-  } catch {
-    // Then it's only for this visit
-  }
-}
-
 export function setName(name: string) {
   useStore.setState({ name });
-  save();
 }
 
 export function setLook(change: Partial<Look>) {
   useStore.setState(({ look }) => ({ look: { ...look, ...change } }));
-  save();
 }
 
 /** Saves the character as it is now, next to the others. */
@@ -156,12 +129,10 @@ export function keepLook() {
   const { look, kept } = useStore.getState();
   if (kept.length === KEPT_LOOKS || kept.some((other) => sameLook(other, look))) return;
   useStore.setState({ kept: [...kept, look] });
-  save();
 }
 
 export function dropLook(look: Look) {
   useStore.setState(({ kept }) => ({ kept: kept.filter((other) => !sameLook(other, look)) }));
-  save();
 }
 
 /** The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again. */
