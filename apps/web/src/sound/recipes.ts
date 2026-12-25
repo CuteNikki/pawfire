@@ -101,14 +101,26 @@ function step(random: Random, { push, cracks, weight }: Step) {
   return add(samples, thud(between(random, 78, 96), 0.028), 0, weight);
 }
 
-/** A step on a blanket: the weight sinks in, and the fabric gives way with a soft brush. */
+/** Fabric rubs over fabric: it catches and lets go all the time, so it's rough and uneven, and never a whoosh. */
+function rub(random: Random, seconds: number) {
+  const samples = filter(filter(noise(seconds, random), 'band', between(random, 1100, 1500), 0.5), 'low', 3000);
+  // How hard it rubs jumps around about 60 times a second
+  const grip: number[] = Array.from({ length: Math.ceil(seconds * 60) + 2 }, () => random() ** 2.2);
+  return shape(samples, (time) => {
+    const at = Math.floor(time * 60);
+    const part = time * 60 - at;
+    const rough = (grip[at] ?? 0) * (1 - part) + (grip[at + 1] ?? 0) * part;
+    return rough * Math.min(1, time / 0.006) * (1 - time / seconds) ** 0.7;
+  });
+}
+
+/** A step on a blanket: a dull pat, and the fabric shifts a little under it. */
 function padded(random: Random) {
-  const seconds = 0.26;
-  const samples = filter(filter(noise(seconds, random), 'low', between(random, 300, 380)), 'low', 520);
-  shape(samples, swell(seconds, 0.25));
-  for (let i = 0; i < samples.length; i++) samples[i]! *= 5;
-  add(samples, shape(filter(noise(seconds, random), 'low', 1100), swell(seconds, 0.45)), 0, 0.22);
-  return add(samples, tone(0.2, between(random, 62, 72), swell(0.2, 0.2)), 0, 0.45);
+  const samples = silence(0.24);
+  const pat = filter(filter(noise(0.16, random), 'low', between(random, 420, 560)), 'low', 900);
+  add(samples, shape(pat, hit(0.005, 0.022)), 0, 4);
+  add(samples, thud(between(random, 66, 78), 0.024), 0, 0.5);
+  return add(samples, rub(random, between(random, 0.08, 0.13)), between(random, 0.03, 0.05), 0.9);
 }
 
 /** What a hard ground adds to a paw's tap: how high, how clearly it rings, from 1 for not at all, and how loud. */
@@ -312,7 +324,7 @@ const RECIPES = {
   sand: stepsOn('sand', 0.2),
   wetSand: stepsOn('wetSand', 0.26),
   snow: stepsOn('snow', 0.26),
-  cloth: { group: 'world', level: 0.24, variants: 5, varies: 0.12, make: padded },
+  tentFloor: { group: 'world', level: 0.24, variants: 5, varies: 0.12, make: padded },
   wood: {
     group: 'world',
     level: 0.27,
@@ -408,12 +420,22 @@ const RECIPES = {
       return samples;
     },
   },
-  cloths: {
+  /** Whatever someone wears, as they move. */
+  clothes: {
     group: 'world',
-    level: 0.2,
-    variants: 2,
-    varies: 0.1,
-    make: (random) => swish(random, 0.45, slide(700, 1300, 0.4), 0.3),
+    level: 0.16,
+    variants: 5,
+    varies: 0.12,
+    make: (random) => {
+      const samples = silence(0.5);
+      let start = 0;
+      for (const volume of [1, 0.55, 0.75]) {
+        const seconds = between(random, 0.07, 0.15);
+        add(samples, rub(random, seconds), start, volume);
+        start += seconds * between(random, 0.7, 1.3);
+      }
+      return samples;
+    },
   },
   pat: {
     group: 'world',

@@ -89,7 +89,7 @@ export class Noises {
       return;
     }
     // Nothing comes off cloth, such as what's in a tent and what it's made of
-    const ground = feltAt(x, y, z) ?? 'cloth';
+    const ground = feltAt(x, y, z) ?? 'tentFloor';
     const volume = effort(pose) * extra * (isMe ? OWN : 1);
     this.at(pose, ground, REACH.steps, { volume });
   }
@@ -159,7 +159,7 @@ export class Noises {
       if (now.floatie !== last.floatie) this.at(pose, 'floatie');
       if (now.lit !== last.lit) this.at(pose, now.lit ? lamp.kind : 'out');
       if (now.emote && now.emote !== last.emote && now.emote !== 'pat')
-        this.at(pose, 'cloths', REACH.steps, { volume: now.emote === 'hug' ? 1 : 0.5 });
+        this.at(pose, 'clothes', REACH.steps, { volume: now.emote === 'hug' ? 1 : 0.5 });
       if (cat.isPatting) this.again(now, EVERY.pat, () => this.at(cat.headTop(), 'pat', REACH.steps));
       this.sink(pose, cat.sinking, now);
     }
