@@ -54,12 +54,22 @@ export class Wet {
     if (depth > DEPTHS.feet || (this.time === 0 && depth > OUT)) {
       const now = depth > DEPTHS.all ? 'all' : depth > DEPTHS.belly ? 'belly' : 'feet';
       if (dry || DEPTHS[now] > DEPTHS[this.soaked]) this.soaked = now;
-      this.time = this.busy = this.rained = 0;
+      this.time = this.busy = 0;
+      // Rain runs off into the sea, but not for those with only their feet in it
+      if (now !== 'feet') this.rained = 0;
       this.kicks = Math.random() < 0.5;
     } else if (this.soaked === 'feet' && walking && this.isWet) {
       this.busy += seconds;
       this.time = this.busy > DRY_FEET ? Infinity : 0.001;
     } else if (grounded || this.time > 0) this.time += seconds;
+  }
+
+  /** Its feet are in a puddle. Whoever is about to shake all of it off doesn't mind. */
+  splash() {
+    if (this.isWet && this.soaked !== 'feet') return;
+    if (this.time > 0) this.kicks = Math.random() < 0.5;
+    this.soaked = 'feet';
+    this.time = this.busy = 0;
   }
 
   /** Whoever was in the rain for long shakes it off once it's over, or under a roof, if it's `free` to. */
@@ -74,7 +84,7 @@ export class Wet {
     if (!this.rained) return;
     this.since += seconds;
     if (this.rained < soaks || this.since > dries) this.rained = Math.max(0, this.rained - seconds);
-    else if (free && !this.isWet && this.since > this.waits) {
+    else if (free && (!this.isWet || this.soaked === 'feet') && this.since > this.waits) {
       this.soaked = 'all';
       this.rained = this.busy = 0;
       this.time = 0.001;

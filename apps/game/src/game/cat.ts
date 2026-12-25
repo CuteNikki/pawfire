@@ -72,6 +72,8 @@ export interface CatState {
   sinking?: boolean;
   /** How deep it stands or swims in the water, in metres. */
   depth?: number;
+  /** Whether it stands in a puddle. */
+  splashes?: boolean;
   /** Whether it rains on it. */
   rained?: boolean;
   /** Whether its floatie carries it. */
@@ -587,6 +589,7 @@ export class Cat {
     // It starts over on the ground, not in the air
     this.under = state.sinking ? this.under + seconds : 0;
     this.wet.update(state.depth ?? 0, state.grounded, !state.grounded || state.speed > 0.1, seconds);
+    if (state.splashes) this.wet.splash();
     this.wet.weather(state.rained ?? false, state.grounded && (!this.emote || this.emote === 'sit'), seconds);
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;

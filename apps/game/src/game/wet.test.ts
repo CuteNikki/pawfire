@@ -100,6 +100,36 @@ describe('getting wet', () => {
     });
   });
 
+  describe('in a puddle', () => {
+    /** Its feet are in one for a while, in the rain or not. */
+    const stand = (wet: Wet, seconds: number, { puddle = false, rained = false } = {}) => {
+      let hardest = 0;
+      for (let time = 0; time < seconds; time += 1 / 60) {
+        wet.update(0, true, false, 1 / 60);
+        if (puddle) wet.splash();
+        wet.weather(rained, true, 1 / 60);
+        hardest = Math.max(hardest, wet.shaking);
+      }
+      return hardest;
+    };
+
+    test('its feet get wet, and are shaken once they are out of it, rain or not', () => {
+      for (const rained of [false, true]) {
+        const wet = new Wet();
+        expect(stand(wet, 3, { puddle: true, rained })).toBe(0);
+        expect(stand(wet, 3, { rained })).toBeGreaterThan(0.95);
+        expect(wet.soaked).toBe('feet');
+      }
+    });
+
+    test('it still shakes all of it once the rain is over, even in there', () => {
+      const wet = new Wet();
+      stand(wet, 12, { puddle: true, rained: true });
+      expect(stand(wet, 7, { puddle: true })).toBeGreaterThan(0.95);
+      expect(wet.soaked).toBe('feet');
+    });
+  });
+
   test('it never shakes without getting wet', () => {
     expect(pass(new Wet(), 5)).toBe(0);
   });

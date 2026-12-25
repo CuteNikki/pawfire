@@ -32,6 +32,7 @@ import { fireNear, land } from './here';
 import { Label } from './labels';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
+import { isInPuddle } from './puddles';
 import { RemoteMotion, type ServerClock } from './remote-motion';
 import { SETTLED } from './settled';
 import { Skewer } from './skewer';
@@ -280,6 +281,7 @@ export class Avatar {
         dangling,
         sinking,
         depth,
+        splashes: pose.grounded && isInPuddle(pose.x, pose.z),
         rained: SETTLED.rain.value > POURS && !isUnderTent(land, pose.x, pose.z),
         floating,
         ducked: this.ducked,
