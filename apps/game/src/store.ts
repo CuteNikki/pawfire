@@ -139,6 +139,8 @@ interface State {
   neighbor: (Neighbor & { slot: HTMLElement }) | null;
   /** What there is to do right here, and where to show it. */
   offer: (Offer & { slot: HTMLElement }) | null;
+  /** Whether there's snow within reach to make a snowball of, or one in the player's paw. */
+  snowball: 'near' | 'held' | null;
   /** Whether the player holds their lantern or torch. */
   light: boolean;
   /** The voice chats there are for the player, and whether their microphone is on in them. */
@@ -196,6 +198,7 @@ export const useStore = create<State>(() => ({
   you: null,
   neighbor: null,
   offer: null,
+  snowball: null,
   light: false,
   bars: {},
   ghost: { hidden: false, flying: false },

@@ -1,7 +1,7 @@
 import { ChevronsUp, Flame, Menu as MenuIcon, MessageCircle, Smile, Snowflake } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { natureOf, type DanceMove, type PickedEmote } from '@campfire/shared';
+import type { DanceMove, PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -23,6 +23,7 @@ import { OfferButton } from './offer';
 import { PartyList } from './party-list';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
+import { SnowHint } from './snow-hint';
 import { TalkButton } from './talk-button';
 
 /** What the number keys do without the wheel, from 1 on. */
@@ -46,36 +47,28 @@ function JumpButton({ session }: { session: Session }) {
   );
 }
 
-/** Makes a snowball and throws it, wherever there's winter. */
+/** Makes a snowball and throws it. On phones there's a button for it, wherever there's snow. */
 function SnowButton({ session, touch }: { session: Session; touch: boolean }) {
-  const isWinter = useStore(({ camp }) => camp !== null && natureOf(camp.season.season) === 'winter');
+  const isThere = useStore(({ snowball }) => snowball !== null);
   useEffect(() => {
-    if (!isWinter) return;
     const listeners = new AbortController();
     window.addEventListener(
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyG') session.snowball();
+        if (event.code === 'KeyX') session.snowball();
       },
       { signal: listeners.signal },
     );
     return () => listeners.abort();
-  }, [isWinter, session]);
+  }, [session]);
 
-  if (!isWinter) return null;
-  if (!touch) {
-    return (
-      <RoundButton label='Snowball (G)' onClick={() => session.snowball()}>
-        <Snowflake />
-      </RoundButton>
-    );
-  }
+  if (!touch) return null;
   return (
     <div className='absolute right-0 bottom-0 screen-edges'>
       <Button
         variant='secondary'
-        className='pointer-events-auto mr-5 mb-26 size-14 touch-none rounded-full bg-card/80 shadow-md active:bg-primary active:text-primary-foreground'
+        className={`pointer-events-auto mr-5 mb-26 size-14 touch-none rounded-full bg-card/80 shadow-md transition-[opacity,visibility] active:bg-primary active:text-primary-foreground ${isThere ? '' : 'invisible opacity-0'}`}
         aria-label='Snowball'
         onPointerDown={() => session.snowball()}
         onClick={({ detail }) => detail === 0 && session.snowball()}
@@ -166,7 +159,6 @@ export function Hud({ session }: { session: Session }) {
         {!touch && <TalkButton session={session} kind='party' />}
         <TalkButton session={session} kind='near' />
         <LightButton session={session} />
-        {!touch && <SnowButton session={session} touch={false} />}
         {/* Everyone else has keys for these, and a mouse that looks around instead of clicking */}
         {touch && (
           <>
@@ -193,9 +185,10 @@ export function Hud({ session }: { session: Session }) {
       {touch && menu === null && (
         <>
           <JumpButton session={session} />
-          <SnowButton session={session} touch />
         </>
       )}
+      {menu === null && <SnowButton session={session} touch={touch} />}
+      <SnowHint hidden={menu !== null || wheel !== null} />
 
       <Fps session={session} />
 

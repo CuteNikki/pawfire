@@ -91,6 +91,7 @@ export class Session {
       if (offer?.kind === 'hooked') buzz();
       useStore.setState({ offer });
     };
+    this.game.onSnowball = (snowball) => useStore.setState({ snowball });
     this.ready = this.game.start();
     if (!isGraphicsKept()) this.findQuality();
     if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });

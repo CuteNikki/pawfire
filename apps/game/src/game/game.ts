@@ -210,6 +210,8 @@ const RACK_HIGH = 1.6;
 
 /** How big a snowball is for the water, where 1 is a cat. */
 const SNOW_PLOP = 0.25;
+/** How often it looks for snow within reach, in seconds. */
+const SNOW_SEEN = 0.25;
 /** How long it says why there's no snowball, in seconds. */
 const NO_SNOW_SECONDS = 2;
 /** How much snow falls out of a tree that one hits, next to the ball itself, and how far below it, in metres. */
@@ -372,6 +374,10 @@ export class Game {
   private soon: { at: number; run: () => void }[] = [];
   /** Hears about it when that changes, and where in the world to show it. */
   onOffer: (offer: (Offer & { slot: HTMLElement }) | null) => void = () => {};
+  /** Hears about whether they could make a snowball right here, or have one. */
+  onSnowball: (snowball: 'near' | 'held' | null) => void = () => {};
+  private snowNow: 'near' | 'held' | null = null;
+  private snowSeen = 0;
   /** Hears about what the player caught, and says what's special about it. */
   onCatch: (caught: Catch) => string | null = () => null;
   private offerSpot = new Label(document.createElement('div'));
@@ -717,6 +723,25 @@ export class Game {
     this.act('dance', dance);
   }
 
+  /** Which way there's snow to make one of, for someone who has their paws free. */
+  private get snowWay() {
+    const { body, me } = this;
+    if (me.thrower.phase || this.isBusy || me.angler.phase || this.sinking !== null || !body.grounded) return null;
+    return hasSnow(land, this.campSeason.season, body) ? wayToSnow(body, this.yaw) : null;
+  }
+
+  /** Now and then, as nobody has to know right away. */
+  private findSnow(seconds: number) {
+    this.snowSeen += seconds;
+    if (this.snowSeen < SNOW_SEEN) return;
+    this.snowSeen = 0;
+    const isNear = this.playing && this.snowWay !== null;
+    const snowball = this.playing && this.me.thrower.phase ? 'held' : isNear ? 'near' : null;
+    if (snowball === this.snowNow) return;
+    this.snowNow = snowball;
+    this.onSnowball(snowball);
+  }
+
   /** Makes a snowball, or throws the one it has. */
   snowball() {
     const { body, me } = this;
@@ -736,7 +761,7 @@ export class Game {
       me.tell(['My paws are full'], NO_SNOW_SECONDS);
       return;
     }
-    const way = hasSnow(land, this.campSeason.season, body) ? wayToSnow(body, this.yaw) : null;
+    const way = this.snowWay;
     if (way === null) {
       me.tell(['No snow here'], NO_SNOW_SECONDS);
       return;
@@ -1238,6 +1263,7 @@ export class Game {
     this.snowballs.preview(this.me.thrower.isReady && !this.isPosing ? this.aimed() : null, this.winterThings);
     this.findNeighbor();
     this.findOffer();
+    this.findSnow(seconds);
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
 
     if (this.playing) this.shiftView(1 - Math.exp(-12 * seconds));

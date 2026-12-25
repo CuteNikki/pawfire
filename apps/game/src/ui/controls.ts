@@ -30,7 +30,7 @@ export const CONTROLS: Record<Device, Controls> = {
       ['F', "Do what's offered"],
       ['R', 'Accept a hug'],
       ['T', 'Lantern or torch'],
-      ['G', 'Make or throw a snowball'],
+      ['X', 'Make or throw a snowball'],
       ['V', 'Talk, while held'],
       ['B', 'Talk to your party'],
       ['Tab', 'See who is here'],
