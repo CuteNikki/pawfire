@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
+/* The footer, on pages that end at night */
+@custom-variant night (&:is(html:has([data-night]) footer *));
 /* Phones, and tablets held upright: the camp in the hero has pictures of its own for them */
 @custom-variant tall {
   @media (max-aspect-ratio: 4 / 5) {
@@ -91,6 +93,15 @@
   --dusk-6: #2c2f60;
   --dusk-7: #1d2753;
   --dusk-8: #131f47;
+}
+
+/* Below the northern lights, the footer is a part of the night. Everywhere else, of the page. */
+html:has([data-night]) footer {
+  --card: var(--night-deep);
+  --foreground: var(--night-foreground);
+  --muted-foreground: var(--night-muted);
+  --accent: #232a45;
+  --border: transparent;
 }
 
 /* Northern lights are above the words */

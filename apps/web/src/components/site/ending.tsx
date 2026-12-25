@@ -33,7 +33,10 @@ function Sunset() {
 export const Ending = () => (
   <>
     <Sunset />
-    <section className='relative grid bg-linear-to-b from-night from-60% to-night-deep text-center text-night-foreground'>
+    <section
+      data-night
+      className='relative grid bg-linear-to-b from-night from-60% to-night-deep text-center text-night-foreground'
+    >
       <Film
         wide='/pictures/dock'
         poster='/pictures/dock.webp'

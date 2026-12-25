@@ -22,13 +22,13 @@ export function ThemeSwitch() {
     () => false,
   );
   return (
-    <fieldset className='flex w-fit rounded-full bg-white/8 p-1'>
+    <fieldset className='flex w-fit rounded-full bg-accent p-1'>
       <legend className='sr-only'>Colors of this website</legend>
       {THEMES.map(({ value, label, icon: Icon }) => (
         <label
           key={value}
           title={label}
-          className='grid size-9 cursor-pointer place-items-center rounded-full text-night-muted transition-colors hover:text-night-foreground has-checked:bg-white/14 has-checked:text-night-foreground'
+          className='grid size-9 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground has-checked:bg-foreground/12 has-checked:text-foreground'
         >
           <input
             type='radio'
