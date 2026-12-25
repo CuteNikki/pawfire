@@ -261,6 +261,17 @@ describe('places to find', () => {
   });
 });
 
+test('ways that meet begin as one, so that none of them only goes around something', () => {
+  for (const { ways } of LANDS)
+    for (const way of ways)
+      for (const other of ways) {
+        const isOn = way.spots.map((spot) => other.spots.some((one) => one.x === spot.x && one.z === spot.z));
+        const last = isOn.lastIndexOf(true);
+        // Where they part, corners are cut in another way
+        if (last > 8) expect(isOn.slice(0, last - 8)).not.toContain(false);
+      }
+});
+
 test('signs only name what is too far away to see from there', () => {
   const signs = LANDS.flatMap((land) =>
     land.props.filter(({ kind }) => kind === 'sign').map((sign) => ({ land, sign })),

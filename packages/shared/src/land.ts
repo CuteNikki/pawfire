@@ -229,10 +229,12 @@ const UNEVEN = { bend: 1.7, bends: 6.5, width: 0.9, widths: 3.2, share: 0.42, in
 /** Right around a clearing, up to `wide` metres from it, walking is so much `harder`, for ways to lead straight out of it. */
 const LEAVING = { wide: 5, harder: 2.5 };
 /**
- * Ways share as much as they can: walking on one that's there already is `easier`, and up to `wide` metres beside it it's
- * up to so much `harder`, as nobody needs two next to each other.
+ * Ways share where they lead the same way: walking on one that's there already is easier by one of these, but with every
+ * other that goes along there it's less so, or most of them would leave the camp as one and split up again and again. Up
+ * to `wide` metres beside one it's up to so much `harder`, as nobody needs two next to each other. Closer to the camp
+ * that's less far, `spread` of the way there but `least` metres, for them to leave it in all directions.
  */
-const SHARED = { easier: 0.2, wide: 14, harder: 4 };
+const SHARED = { by: [0.35, 0.6, 1.6, 2.6], wide: 14, harder: 4, spread: 0.6, least: 7 };
 /** Where ways and clearings meet, their edges run into each other over this many metres. */
 const MEETS = 1.6;
 /**
@@ -356,6 +358,18 @@ const NOTHING: readonly Prop[] = [];
 
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 
+/** A way that comes to another one is that one up to there, or the two would only go around something and meet again. */
+function joined(way: Point[], others: readonly (readonly Point[])[]) {
+  for (let i = way.length - 1; i >= 0; i--) {
+    const spot = way[i];
+    for (const other of others) {
+      const at = other.findIndex((one) => one.x === spot?.x && one.z === spot.z);
+      if (at >= 0) return [...other.slice(0, at), ...way.slice(i)];
+    }
+  }
+  return way;
+}
+
 export class Land {
   readonly size: IslandSize;
   readonly seed: number;
@@ -456,10 +470,13 @@ export class Land {
     const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge));
     // How far squares are from the ways there are so far, in metres
     const beaten = new Map<number, number>();
+    // And how many of them go through each
+    const used = new Map<number, number>();
     const squareAt = (x: number, z: number) =>
       Math.round((x + plan.half) / STRIDE) * 1024 + Math.round((z + plan.half) / STRIDE);
     const tread = (way: readonly Point[]) => {
       for (const { x, z } of way) {
+        used.set(squareAt(x, z), (used.get(squareAt(x, z)) ?? 0) + 1);
         for (let dx = -SHARED.wide; dx <= SHARED.wide; dx += STRIDE) {
           for (let dz = -SHARED.wide; dz <= SHARED.wide; dz += STRIDE) {
             const square = squareAt(x + dx, z + dz);
@@ -480,14 +497,17 @@ export class Land {
       if (tents.some((tent) => flatDistance(tent, { x, z }) < ROOM.tent)) return null;
       const effort = this.effort(x, z);
       if (effort === null) return null;
-      const away = beaten.get(squareAt(x, z)) ?? Infinity;
-      const beside = away < 1 ? SHARED.easier : 1 + Math.max(0, 1 - away / SHARED.wide) * (SHARED.harder - 1);
+      const square = squareAt(x, z);
+      const others = used.get(square) ?? 0;
+      const wide = Math.min(SHARED.wide, Math.max(SHARED.least, (hypot(x, z) - edge) * SHARED.spread));
+      const near = Math.max(0, 1 - (beaten.get(square) ?? Infinity) / wide);
+      const beside = others ? (SHARED.by[others - 1] ?? SHARED.by.at(-1) ?? 1) : 1 + near * (SHARED.harder - 1);
       return effort * beside * (hypot(x, z) < edge + LEAVING.wide ? LEAVING.harder : 1);
     };
     // The closest ones first, for others to go on from there
     const found = new Map<Goals, Point[]>();
     for (const goal of goals.toSorted((a, b) => rough.lengthTo(a.at) - rough.lengthTo(b.at))) {
-      const way = new Trails(plan.half, starts, cost, links, seed + 1).wayTo(goal.at);
+      const way = joined(new Trails(plan.half, starts, cost, links, seed + 1).wayTo(goal.at), [...found.values()]);
       if (way.length < 2) continue;
       found.set(goal, way);
       tread(way);
