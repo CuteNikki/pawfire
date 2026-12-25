@@ -20,6 +20,7 @@ import {
   natureOf,
   OFFER_TIME,
   rulesOf,
+  RUN_SPEED,
   seasonOn,
   SEEDS,
   SEND_RATE,
@@ -559,6 +560,11 @@ export class Game {
     } else if (on) this.send({ type: 'ghost', flying: true });
     else if (this.flight) {
       this.flight = 'landing';
+      // On from there no faster than anyone can be on foot, or the server would put them back once they're down
+      const { x, y, z } = this.drift;
+      const slower = Math.min(1, RUN_SPEED / (Math.hypot(x, z) || 1));
+      Object.assign(body, { vx: x * slower, vz: z * slower, rise: Math.min(y, 0) });
+      body.pace = Math.max(WALK_SPEED, Math.hypot(body.vx, body.vz));
       if (!land.isTooFar(body.x, body.z)) return;
       // There's nothing out there to land on
       Object.assign(body, land.shoreNear(body.x, body.z));
@@ -981,9 +987,10 @@ export class Game {
         // Until they are down, the server lets them fall from as high as they are
         if (!event.flying) this.flight = null;
         else if (this.flight !== 'landing') {
-          this.flight = 'up';
-          // Even out of the water while they're going under
+          // As fast as they are now, not as they were when they last flew. Even out of the water while they're going under.
           if (this.sinking !== null) this.drift.set(0, 0, 0);
+          else if (this.flight === null) this.drift.set(this.body.vx, this.body.rise, this.body.vz);
+          this.flight = 'up';
           this.sinking = null;
         }
         break;
