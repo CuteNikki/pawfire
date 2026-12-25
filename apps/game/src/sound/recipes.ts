@@ -472,7 +472,7 @@ const RECIPES = {
   splat: { group: 'world', level: 0.3, varies: 0.12, files: recordings('splat', 6) },
   /** As of a fish. */
   plop: { group: 'world', level: 0.42, varies: 0.12, files: recordings('plop', 8) },
-  bobber: { group: 'world', level: 0.32, varies: 0.12, files: recordings('bobber', 10) },
+  bobber: { group: 'world', level: 0.32, varies: 0.12, files: recordings('bobber', 8) },
   /** Something small tugs on the line, twice. */
   nibble: { group: 'world', level: 0.4, varies: 0.1, files: recordings('nibble', 10) },
   /** Line runs off the reel while something large pulls on it. */
