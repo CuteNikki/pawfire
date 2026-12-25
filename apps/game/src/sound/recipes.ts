@@ -555,7 +555,7 @@ const RECIPES = {
   },
   leaves: {
     group: 'nature',
-    level: 0.13,
+    level: 0.09,
     loops: true,
     make: (random) =>
       both(() => {
@@ -586,7 +586,7 @@ const RECIPES = {
         return goAround(add(samples, filter(crackle(seconds, random, 2600, 0.0022), 'band', 2700, 0.4), 0, 1), 0.5);
       }),
   },
-  waves: { group: 'nature', level: 0.25, loops: true, files: recordings('waves') },
+  waves: { group: 'nature', level: 0.15, loops: true, files: recordings('waves') },
   river: { group: 'nature', level: 0.14, loops: true, files: recordings('river') },
   crickets: {
     group: 'nature',

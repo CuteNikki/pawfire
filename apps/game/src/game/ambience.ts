@@ -9,6 +9,8 @@ import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
 const REACH = { fire: 17, sea: 34, river: 17, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
+/** On calm days the wind is only just there, and it gets louder quicker than it gets stronger. */
+const BREEZE = { least: 0.04, power: 1.5 };
 /** How many of them there are in each season, from 0 to 1. */
 const CRICKETS: Record<Nature, number> = { spring: 0.6, summer: 1, fall: 0.5, winter: 0 };
 const BIRDS: Record<Nature, number> = { spring: 1, summer: 0.8, fall: 0.5, winter: 0.25 };
@@ -77,7 +79,7 @@ export class Ambience {
     const clear = 1 - 0.4 * snow;
     // Whoever doesn't see them doesn't want to hear them either
     const animals = Number(creatures.areOut);
-    loops.wind.set((0.14 + 0.86 * wind) * clear);
+    loops.wind.set((BREEZE.least + (1 - BREEZE.least) * wind ** BREEZE.power) * clear);
     loops.leaves.set(LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * land.woods(ears.x, ears.z)) * clear);
     this.tented += (Number(isUnderTent(land, ears.x, ears.z)) - this.tented) * (1 - Math.exp(-6 * seconds));
     loops.rain.set(rain * (1 - 0.7 * this.tented));
