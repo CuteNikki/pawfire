@@ -1092,10 +1092,11 @@ export class Game {
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     this.addWaiting(now);
     this.showOthers(now, seconds);
+    const cats = [...this.everyone().values()].map(({ cat }) => cat);
     for (const { cat, angler, skewer, pose } of this.everyone().values()) {
       if (angler.isFishing && (pose.speed > 0.1 || !pose.grounded)) angler.stop();
       angler.update(seconds, this.splashes, hasNoPaws(cat));
-      skewer.update(seconds, this.clock.time(now), hasNoPaws(cat) || angler.phase !== null);
+      skewer.update(seconds, this.clock.time(now), hasNoPaws(cat) || angler.phase !== null, cats);
     }
     this.findNeighbor();
     this.findOffer();

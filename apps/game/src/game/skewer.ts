@@ -29,25 +29,54 @@ const STICK = { length: 0.95, behind: 0.13, thick: 0.013, thin: 0.008, parts: 36
 const GRIPS: Record<SnackPhase, THREE.Vector3> = {
   roast: new THREE.Vector3(-0.11, 0.03, 0.25),
   hold: new THREE.Vector3(-0.25, 0.03, 0.16),
-  eat: new THREE.Vector3(-0.3, -0.07, 0.36),
+  // Ahead rather than to the side, where someone may sit
+  eat: new THREE.Vector3(-0.2, 0.24, 0.62),
   // Only until it's clear where they meet
   give: new THREE.Vector3(-0.1, 0.03, 0.4),
   get: new THREE.Vector3(-0.1, 0.03, 0.4),
 };
-/** Where the paw lets go of an empty stick, and how the stick points then. */
-const LET_GO = { spot: new THREE.Vector3(-0.36, -0.02, 0.28), aim: new THREE.Vector3(-0.95, -0.05, 0.3).normalize() };
+/**
+ * Which ways an empty stick may fly, seen from the chest, the best one first. It goes where nobody is: no spot of it, so
+ * far ahead of the paw, comes closer than `clear` to anyone, in metres.
+ */
+const TOSS = {
+  ways: [
+    [-0.95, 0.3],
+    [-0.72, 0.7],
+    [-0.25, 0.97],
+    [0.3, 0.95],
+  ].map(([x = 0, z = 0]) => new THREE.Vector3(x, -0.05, z).normalize()),
+  spots: [0.25, 0.65, 1.05],
+  clear: 0.6,
+};
+/** Where the paw lets go of it for one of those ways. */
+const letGoAt = (way: THREE.Vector3) => new THREE.Vector3(way.x * 0.17 - 0.2, -0.02, way.z * 0.25 + 0.2);
 /**
  * When a stick goes from one paw to the other, in seconds, and how long the other one waits for it at most. They meet a
- * little above the middle between them, unless they are too far apart, in metres. One paw is above the other then.
+ * little above the middle between them, unless they are too far apart, in metres. The paws are that far `apart` on it.
+ * Whoever has it takes it in both paws first, and holds it out from then on, and whoever gets it does so with the paw on
+ * that side: the left one for someone further than `across` to the left, in radians.
  */
-const HAND_OVER = { at: 0.55, waits: 0.5, above: 0.04, far: 1.7, apart: 0.09 };
+const HAND_OVER = { at: 0.8, waits: 0.5, above: 0.04, far: 1.7, apart: 0.1, across: 0.4, out: 0.3 };
+/** Where a stick is when it's in both paws, seen from the chest, and how it points: too far ahead to touch the face. */
+const BOTH = { spot: new THREE.Vector3(0, 0, 0.45), aim: new THREE.Vector3(-0.05, 0.8, 0.6).normalize() };
 /** Straight up, so that both hold it in the same way. */
 const UPRIGHT = new THREE.Vector3(0, 1, 0);
 /** How wide the line around the stick is, next to the usual one. */
 const THIN = 0.6;
 /** Which way the stick points while it's only held: up, away from its owner's face. */
-const HELD = new THREE.Vector3(-0.42, 0.8, 0.36).normalize();
-const BEHIND = new THREE.Vector3(0.1, 1, -0.35).normalize();
+const HELD = new THREE.Vector3(-0.3, 0.76, 0.58).normalize();
+/**
+ * How a stick comes out from behind its owner's back: it points backwards there, then off to the side, and never up through
+ * their head. It's small on the way, or it would hit whoever sits there, and nothing is left of how they held the last one.
+ */
+const COMES_OUT = {
+  back: new THREE.Vector3(-0.35, 0.05, -0.93).normalize(),
+  side: new THREE.Vector3(-1.5, 0.05, 0.1),
+  small: 0.35,
+  whole: 0.85,
+  anew: 0.2,
+};
 /** Where food is best over the fire: this far from its middle and this high above the ground, in metres. */
 const OVER_FIRE = { away: 0.2, high: 0.5 };
 /** Where a mouth is on a head, as a direction from its middle. */
@@ -65,7 +94,7 @@ const CHEWS = [0.3, 0.52, 0.74] as const;
 const JAW = 0.13;
 const CLOSES = BITES.flatMap((bite) => CHEWS.map((chew) => bite + chew));
 /** When everything has been swallowed. */
-const DONE = BITES[2] + CHEWS[2] + 0.12;
+export const DONE = BITES[2] + CHEWS[2] + 0.12;
 /** How big the flames on something that burns are, next to those of the campfire. */
 const FLAME = 0.24;
 const Z = new THREE.Vector3(0, 0, 1);
@@ -76,8 +105,8 @@ export interface Snacking {
   phase: SnackPhase;
   time: number;
   stage: Stage;
-  /** Where the paw holds the stick, seen from the chest, or null for one that's free again. */
-  paw: THREE.Vector3 | null;
+  /** Where the paws that hold the stick are, seen from the chest. */
+  paws: { left?: THREE.Vector3; right?: THREE.Vector3 };
 }
 
 /** How close the food is to the mouth, up to 1 for a bite. */
@@ -116,7 +145,6 @@ export function snack(pose: Joints, { phase, time, stage }: Snacking, standing: 
   }
   if (phase === 'give' || phase === 'get') {
     const reach = smooth(0, HAND_OVER.at * 0.8, time);
-    pose.lookTurn *= 1 - reach;
     pose.chestLean += reach * 0.1;
     if (standing) pose.lean += reach * 0.05;
     return;
@@ -176,6 +204,11 @@ export class Skewer {
   private spot = new THREE.Vector3();
   /** Who they hand it to, or who hands it to them. */
   private other: Skewer | null = null;
+  /** Who gave them what they have, or got what they had, if anyone. */
+  bond: { cat: Cat; gave: boolean } | null = null;
+  /** Which way the empty stick goes. */
+  private toss: THREE.Vector3 | null = null;
+  private people: readonly Cat[] = [];
   private burned = 0;
 
   constructor(private cat: Cat) {
@@ -188,7 +221,10 @@ export class Skewer {
   /** Has this on a stick from now on, or had it `already`. */
   take(snack: Snack, already = false) {
     const isSame = this.snack !== null && this.snack.since === snack.since;
-    if (!isSame) this.put(snack);
+    if (!isSame) {
+      this.put(snack);
+      this.bond = null;
+    }
     this.snack = snack;
     this.start(snack.taken === null ? 'roast' : 'hold');
     if (already) this.drawn = 1;
@@ -198,6 +234,7 @@ export class Skewer {
   give(other: Skewer) {
     if (!this.phase) return;
     this.other = other;
+    this.bond = { cat: other.cat, gave: true };
     this.start('give');
   }
 
@@ -206,6 +243,7 @@ export class Skewer {
     this.put(snack);
     this.snack = snack;
     this.other = other;
+    this.bond = { cat: other.cat, gave: false };
     this.drawn = 0;
     this.start('get');
   }
@@ -218,6 +256,11 @@ export class Skewer {
   /** Puts the stick away, with whatever is on it. */
   stop() {
     this.phase = null;
+  }
+
+  /** Where the food is, in the world. */
+  get at(): THREE.Vector3 {
+    return this.spot;
   }
 
   /** Where there's something to take or to eat, if there is. */
@@ -259,13 +302,18 @@ export class Skewer {
   }
 
   private start(phase: SnackPhase) {
+    this.toss = null;
     this.phase = phase;
     this.time = 0;
   }
 
-  /** After the cat has moved. `now` is the server's clock. It's `stowed` while there's no paw left for it. */
-  update(seconds: number, now: number, stowed: boolean) {
+  /**
+   * After the cat has moved. `now` is the server's clock. It's `stowed` while there's no paw left for it. `people` are all
+   * who are there.
+   */
+  update(seconds: number, now: number, stowed: boolean, people: readonly Cat[]) {
     const { cat, stick } = this;
+    this.people = people;
     this.time += seconds;
     for (const litter of this.litter) {
       const wasDown = litter.isDown;
@@ -282,7 +330,8 @@ export class Skewer {
     if (this.litter[0]?.isGone) this.litter.shift();
     if (this.phase === 'get' && !this.takeOver()) {
       stick.visible = false;
-      cat.snacking = { phase: 'get', time: this.time, stage: this.stage, paw: this.meet(this.grip, HAND_OVER.apart) };
+      const paw = this.meet(this.grip, HAND_OVER.apart);
+      cat.snacking = { phase: 'get', time: this.time, stage: this.stage, paws: { [this.takingPaw]: paw } };
       return;
     }
     // Whoever it was for isn't there anymore
@@ -300,7 +349,7 @@ export class Skewer {
       }
       this.burn(0);
       // Still chewing
-      if (this.phase === 'eat') cat.snacking = { phase: 'eat', time: this.time, stage: this.stage, paw: null };
+      if (this.phase === 'eat') cat.snacking = { phase: 'eat', time: this.time, stage: this.stage, paws: {} };
       return;
     }
     if (this.snack && this.phase !== 'eat') {
@@ -315,17 +364,36 @@ export class Skewer {
       phase: this.phase ?? 'hold',
       time: this.time,
       stage: this.stage,
-      paw: stick.position,
+      paws: this.paws,
     };
   }
 
-  /** Where the two paws meet, seen from the chest, or how it's held if they are too far apart for that. */
+  /** Its paws on the stick: both of them to give it to someone, the left one below the right one. */
+  private get paws() {
+    const { cat, phase, stick } = this;
+    if (phase !== 'give' || cat.lamp) return { right: stick.position };
+    const down = Z.clone().applyQuaternion(stick.quaternion).multiplyScalar(-HAND_OVER.apart);
+    return { right: stick.position, left: down.add(stick.position) };
+  }
+
+  /** The paw on the side of whoever hands it something, unless there's a lamp in it. */
+  private get takingPaw() {
+    const { cat, other } = this;
+    return other && !cat.lamp && cat.wayTo(other.cat.root.position) > HAND_OVER.across ? 'left' : 'right';
+  }
+
+  /** Where the two of them meet, seen from the chest, or how it's held if they are too far apart for that. */
   private meet(to: THREE.Vector3, higher = 0) {
-    const [mine, theirs] = [this.cat, this.other?.cat].map((cat) => cat?.chest.getWorldPosition(new THREE.Vector3()));
+    const { cat, other, phase } = this;
+    const [mine, theirs] = [cat, other?.cat].map((one) => one?.chest.getWorldPosition(new THREE.Vector3()));
     if (!mine || !theirs || mine.distanceTo(theirs) > HAND_OVER.far) return to.copy(GRIPS.give);
-    this.cat.chest.updateWorldMatrix(true, false);
+    cat.chest.updateWorldMatrix(true, false);
     to.lerpVectors(mine, theirs, 0.5).y += HAND_OVER.above + higher;
-    return this.cat.chest.worldToLocal(to);
+    // Sticks don't float, so whoever holds it does so for as long as the other one can't get there
+    cat.chest.worldToLocal(to);
+    if (phase === 'get') return cat.withinReach(this.takingPaw, to);
+    if (!cat.lamp) cat.withinReach('left', to);
+    return cat.withinReach('right', to);
   }
 
   /** Gets it from the other paw once both are there. Returns whether they have it now. */
@@ -348,6 +416,7 @@ export class Skewer {
       other.letGo();
     }
     stick.visible = true;
+    cat.passPaw(this.takingPaw, 'right');
     this.other = null;
     this.drawn = 1;
     this.start('hold');
@@ -380,19 +449,49 @@ export class Skewer {
     this.stick.visible = false;
   }
 
+  /** The first way for an empty stick on which nobody is, or the one with the most room. */
+  private freeWay() {
+    const { cat, people } = this;
+    const { x, z } = cat.root.position;
+    const taken: { x: number; z: number }[] = [land.fireNear(x, z)];
+    for (const other of people) if (other !== cat) taken.push(other.root.position);
+    const roomOn = (way: THREE.Vector3) =>
+      Math.min(
+        ...TOSS.spots.flatMap((ahead) => {
+          const spot = cat.chest.localToWorld(letGoAt(way).addScaledVector(way, ahead));
+          return taken.map((one) => Math.hypot(one.x - spot.x, one.z - spot.z));
+        }),
+      );
+    const ways = TOSS.ways.map((way) => ({ way, room: roomOn(way) }));
+    const most = ways.reduce((best, one) => (one.room > best.room ? one : best));
+    return (ways.find(({ room }) => room > TOSS.clear) ?? most).way;
+  }
+
   private hold(seconds: number) {
     const { cat, stick, grip, aim, morsel, drawn, time } = this;
     const phase = this.phase ?? 'hold';
-    const ease = 1 - Math.exp(-13 * seconds);
+    // Wherever it was the last time, it starts anew
+    const ease = drawn < COMES_OUT.anew ? 1 : 1 - Math.exp(-13 * seconds);
     cat.chest.updateWorldMatrix(true, false);
-    const lowered = phase === 'eat' && time > LOWERED;
-    grip.lerp(phase === 'give' ? this.meet(new THREE.Vector3()) : lowered ? LET_GO.spot : GRIPS[phase], ease);
+    if (phase === 'eat' && time > LOWERED) this.toss ??= this.freeWay();
+    const { toss } = this;
+    const closer = phase === 'give' && time < HAND_OVER.out;
+    const spot = closer
+      ? BOTH.spot
+      : phase === 'give'
+        ? this.meet(new THREE.Vector3())
+        : toss
+          ? letGoAt(toss)
+          : GRIPS[phase];
+    grip.lerp(spot, ease);
     const target = HELD.clone();
     let slid = 0;
-    if (phase === 'give') {
+    if (closer) {
+      target.copy(BOTH.aim);
+    } else if (phase === 'give') {
       target.copy(UPRIGHT).transformDirection(cat.chest.matrixWorld.clone().invert());
-    } else if (lowered) {
-      target.copy(LET_GO.aim);
+    } else if (toss) {
+      target.copy(toss);
     } else if (phase === 'roast') {
       const { x, z } = cat.root.position;
       const fire = land.fireNear(x, z);
@@ -414,13 +513,16 @@ export class Skewer {
     aim.lerp(target, ease).normalize();
     this.slid += (slid - this.slid) * ease;
 
-    // Around its owner's head, in a curve that passes beside it
     const part = smooth(0.1, 0.9, drawn);
-    for (const axis of ['x', 'y', 'z'] as const) {
-      stick.position[axis] =
-        ON_BACK.spot[axis] * (1 - part) ** 2 + BESIDE.spot[axis] * 2 * part * (1 - part) + grip[axis] * part ** 2;
-    }
-    stick.quaternion.setFromUnitVectors(Z, BEHIND.clone().lerp(aim, part).normalize());
+    const curve = (to: THREE.Vector3, from: THREE.Vector3, past: THREE.Vector3, end: THREE.Vector3) =>
+      to
+        .copy(from)
+        .multiplyScalar((1 - part) ** 2)
+        .addScaledVector(past, 2 * part * (1 - part))
+        .addScaledVector(end, part ** 2);
+    curve(stick.position, ON_BACK.spot, BESIDE.spot, grip);
+    stick.quaternion.setFromUnitVectors(Z, curve(new THREE.Vector3(), COMES_OUT.back, COMES_OUT.side, aim).normalize());
+    stick.scale.setScalar(COMES_OUT.small + (1 - COMES_OUT.small) * smooth(0, COMES_OUT.whole, drawn));
     const inner = stick.children[0];
     if (inner) inner.position.z = -this.slid * part;
     if (morsel) {

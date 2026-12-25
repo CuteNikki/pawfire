@@ -519,7 +519,7 @@ export class Cat {
   }
 
   /** The way to a spot in the world, in radians to its left. */
-  private wayTo({ x, z }: THREE.Vector3) {
+  wayTo({ x, z }: THREE.Vector3) {
     const { position, rotation } = this.root;
     return turn(rotation.y, Math.atan2(x - position.x, z - position.z));
   }
@@ -782,8 +782,7 @@ export class Cat {
     const { holding, pawSpots, bones } = this;
     for (const side of ['left', 'right'] as const) {
       const lamp = side === 'left' && !FREE_ARMS.has(this.emote) ? this.lamp : null;
-      const snackPaw = side === 'right' ? (this.snacking?.paw ?? null) : null;
-      const spot = this.fishing?.paws[side] ?? snackPaw ?? lamp ?? undefined;
+      const spot = this.fishing?.paws[side] ?? this.snacking?.paws[side] ?? lamp ?? undefined;
       holding[side] += (Number(spot !== undefined) - holding[side]) * (1 - Math.exp(-14 * seconds));
       if (spot) pawSpots[side].lerp(spot, holding[side] < 0.05 ? 1 : 1 - Math.exp(-24 * seconds));
       if (holding[side] > 0.01) this.putPaw(bones[`${side}Arm`], holding[side], this.up.copy(pawSpots[side]));
@@ -799,6 +798,19 @@ export class Cat {
     const longer = THREE.MathUtils.clamp((spot.length() - PAW) / ARM_LENGTH - 1, 0, LONGEST_REACH);
     arm.quaternion.slerp(this.planted.setFromUnitVectors(DOWN, spot.normalize()), amount);
     stretch(arm, longer * amount);
+  }
+
+  /** What one paw holds goes to the other. */
+  passPaw(from: 'left' | 'right', to: 'left' | 'right') {
+    if (from === to) return;
+    this.pawSpots[to].copy(this.pawSpots[from]);
+  }
+
+  /** Moves a spot, seen from the chest, to where one of its paws gets on the way there, if it's too far away. */
+  withinReach(side: 'left' | 'right', spot: THREE.Vector3) {
+    const { position } = this.bones[`${side}Arm`];
+    const reach = ARM_LENGTH * (1 + LONGEST_REACH) + PAW + SHRUG;
+    return spot.sub(position).clampLength(0, reach).add(position);
   }
 
   /** While it stands, the feet stay where they are and the hips move over them. */
