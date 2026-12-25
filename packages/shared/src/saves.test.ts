@@ -8,7 +8,7 @@ const looks = Array.from({ length: 30 }, () => randomLook()).filter(
   (look, i, all) => all.findIndex((other) => JSON.stringify(other) === JSON.stringify(look)) === i,
 );
 const [a, b, c, d] = looks as [Look, Look, Look, Look];
-const base: Save = { name: 'Mochi', look: a, kept: [a, b] };
+const base: Save = { name: 'Mochi', look: a, kept: [a, b], catches: {} };
 
 test('a save is read back as it was, and nonsense is not', () => {
   expect(parseSave(JSON.parse(JSON.stringify(base)))).toEqual(base);
@@ -22,7 +22,7 @@ test('a save is read back as it was, and nonsense is not', () => {
 test('only what one device changed counts', () => {
   const mine = { ...base, name: 'Biscuit', kept: [a, b, c] };
   const theirs = { ...base, look: d, kept: [b] };
-  expect(mergeSaves(base, mine, theirs, 'theirs')).toEqual({ name: 'Biscuit', look: d, kept: [b, c] });
+  expect(mergeSaves(base, mine, theirs, 'theirs')).toEqual({ ...base, name: 'Biscuit', look: d, kept: [b, c] });
 });
 
 test('where both changed the same thing, the newer one counts', () => {
@@ -38,6 +38,20 @@ test('a character removed on one device stays gone', () => {
   expect(mergeSaves(base, { ...base, kept: [a] }, base, 'theirs').kept).toEqual([a]);
   expect(mergeSaves(base, base, { ...base, kept: [a] }, 'mine').kept).toEqual([a]);
   expect(sameSave(mergeSaves(base, base, base, 'mine'), base)).toBe(true);
+});
+
+test('what was caught on either device counts, and saves from before there was a collection still work', () => {
+  const caught = { counts: { aaaaaaaa: 2 }, smallest: 5, biggest: 9, first: 1000 };
+  const merged = mergeSaves(
+    base,
+    { ...base, catches: { minnow: caught } },
+    { ...base, catches: { perch: caught } },
+    'mine',
+  );
+  expect(merged.catches).toEqual({ minnow: caught, perch: caught });
+  expect(sameSave(merged, base)).toBe(false);
+  const { catches: _, ...old } = base;
+  expect(parseSave(old)).toEqual(base);
 });
 
 test('what does not fit stays behind', () => {

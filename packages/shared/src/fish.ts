@@ -36,9 +36,6 @@ interface CatchInfo {
   rare?: boolean;
 }
 
-/** What people lose in the sea, by style. */
-const SHOES = ['Old boot', 'Rain boot', 'Sneaker'] as const;
-
 export const CATCH_INFO: Record<CatchKind, CatchInfo> = {
   minnow: { name: 'Minnow', chance: 24, size: [5, 11] },
   perch: { name: 'Perch', chance: 20, size: [14, 32] },
@@ -49,7 +46,6 @@ export const CATCH_INFO: Record<CatchKind, CatchInfo> = {
   boot: { name: 'Old boot', chance: 6, size: [26, 31] },
   tuna: { name: 'Tuna', chance: 4, size: [70, 140], rare: true },
   goldfish: { name: 'Golden fish', chance: 1, size: [20, 40], rare: true },
-  // A secret: don't list it anywhere before someone has caught it
   blahaj: { name: 'Blåhaj', chance: 0.5, size: [100, 100], rare: true },
 };
 
@@ -75,6 +71,3 @@ export function pickCatch(random: () => number): Catch {
     style: Math.floor(random() * STYLES),
   };
 }
-
-export const nameOf = ({ kind, style }: Catch) =>
-  kind === 'boot' ? (SHOES[style % SHOES.length] ?? SHOES[0]) : CATCH_INFO[kind].name;

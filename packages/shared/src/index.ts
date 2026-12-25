@@ -1,3 +1,4 @@
+export * from './collection';
 export * from './extras';
 export * from './fish';
 export * from './looks';

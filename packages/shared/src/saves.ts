@@ -1,3 +1,4 @@
+import { joinCollections, parseCollection, sameCollection, type Collection } from './collection';
 import { parseSavedLook, sameLook, type Look } from './looks';
 import { cleanText, MAX_NAME_LENGTH } from './protocol';
 
@@ -10,6 +11,8 @@ export interface Save {
   look: Look;
   /** The characters they saved, to go back to. */
   kept: Look[];
+  /** What they have caught. */
+  catches: Collection;
 }
 
 /** What the server says about whoever asks. */
@@ -24,7 +27,7 @@ const has = (looks: Look[], look: Look) => looks.some((other) => sameLook(other,
 
 export function parseSave(value: unknown): Save | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, look, kept } = value as Record<string, unknown>;
+  const { name, look, kept, catches } = value as Record<string, unknown>;
   const parsed = parseSavedLook(look);
   if (typeof name !== 'string' || !parsed || !Array.isArray(kept)) return null;
   const looks: Look[] = [];
@@ -32,14 +35,17 @@ export function parseSave(value: unknown): Save | null {
     const another = parseSavedLook(one);
     if (another && !has(looks, another)) looks.push(another);
   }
-  return { name: cleanText(name, MAX_NAME_LENGTH), look: parsed, kept: looks };
+  return { name: cleanText(name, MAX_NAME_LENGTH), look: parsed, kept: looks, catches: parseCollection(catches) };
 }
 
 const sameKept = (one: Look[], other: Look[]) =>
   one.length === other.length && one.every((look, i) => sameLook(look, other[i] as Look));
 
 export const sameSave = (one: Save, other: Save) =>
-  one.name === other.name && sameLook(one.look, other.look) && sameKept(one.kept, other.kept);
+  one.name === other.name &&
+  sameLook(one.look, other.look) &&
+  sameKept(one.kept, other.kept) &&
+  sameCollection(one.catches, other.catches);
 
 /** Both one after the other, without the same one twice. What doesn't fit is `left`. */
 export function joinKept(first: Look[], second: Look[]) {
@@ -64,5 +70,6 @@ export function mergeSaves(base: Save, mine: Save, theirs: Save, newer: 'mine' |
     name: pick((one, other) => one === other, base.name, mine.name, theirs.name),
     look: pick(sameLook, base.look, mine.look, theirs.look),
     kept: joinKept(left, added).kept,
+    catches: joinCollections(mine.catches, theirs.catches),
   };
 }

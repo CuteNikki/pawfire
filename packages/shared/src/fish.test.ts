@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
-import { CATCH_INFO, CATCHES, nameOf, pickCatch, STYLES } from './fish';
+import { nameOf } from './collection';
+import { CATCH_INFO, CATCHES, pickCatch, STYLES } from './fish';
 import { createRandom } from './random';
 
 test('everything bites sooner or later, common ones more often, and in a size that fits', () => {
