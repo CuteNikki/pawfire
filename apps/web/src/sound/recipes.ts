@@ -440,19 +440,38 @@ const RECIPES = {
   },
   reel: {
     group: 'world',
-    level: 0.18,
-    variants: 2,
-    varies: 0.06,
+    level: 0.24,
+    variants: 3,
+    varies: 0.05,
     make: (random) => {
-      const samples = silence(0.46);
-      for (let i = 0; i < 10; i++)
-        add(
-          samples,
-          tone(0.03, 2300 * between(random, 0.94, 1.06), hit(0.0008, 0.0035)),
-          i * 0.041,
-          between(random, 0.6, 1),
-        );
-      return samples;
+      const seconds = 1.05;
+      const samples = silence(seconds + 0.1);
+      // The handle goes around, quick at first, and the ratchet inside clicks over its teeth
+      const [turns, teeth] = [3.2, 11];
+      const speed: Curve = (time) => (0.75 + 0.5 * swell(seconds, 0.4)(time)) * (time > seconds - 0.2 ? 0.7 : 1);
+      for (let time = 0.01, tooth = 0; time < seconds; tooth++) {
+        // Every pull on the handle is heard
+        const push = 0.55 + 0.45 * sin((2 * PI * tooth) / teeth) ** 2;
+        const higher = tooth % 2 ? 1.06 : 1;
+        const click = tone(0.03, 1450 * higher, hit(0.0006, 0.0042));
+        add(click, tone(0.02, 2650 * higher, hit(0.0005, 0.0024)), 0, 0.5);
+        add(click, tone(0.05, 390 * higher, hit(0.001, 0.007)), 0, 0.75);
+        add(samples, click, time, push * between(random, 0.8, 1));
+        time += 1 / (turns * teeth * speed(time));
+      }
+      // The spool hums along, with the line running onto it
+      add(
+        samples,
+        tone(seconds, (time) => 96 * speed(time), swell(seconds, 0.35)),
+        0,
+        0.18,
+      );
+      return add(
+        samples,
+        swish(random, seconds, (time) => 1500 * speed(time), 0.4),
+        0,
+        0.3,
+      );
     },
   },
   caught: {
