@@ -120,7 +120,8 @@ export class Noises {
     if (pose.y < -IN_WATER && land.terrainHeight(pose.x, pose.z) < 0) return;
     if (feltAt(pose.x, pose.y, pose.z) === 'puddle')
       this.at(pose, 'puddle', REACH.usual, { volume: 0.6 + 0.4 * strength });
-    this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
+    // Water breaks the fall, and a thud would be all there is to hear of its splash
+    else this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
     this.step(pose, id, isMe, 1.2);
     if (this.before.get(id)?.bell) this.at(pose, 'bell', REACH.steps, { volume: strength });
   }
