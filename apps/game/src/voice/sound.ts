@@ -62,7 +62,10 @@ export class VoiceSound {
   private loud: number;
   private silenced: boolean;
 
-  constructor(track: MediaStreamTrack, options: Options) {
+  constructor(
+    readonly track: MediaStreamTrack,
+    options: Options,
+  ) {
     const { context, main } = sounds;
     ({ volume: this.loud, isSilenced: this.silenced } = options);
     const stream = new MediaStream([track]);

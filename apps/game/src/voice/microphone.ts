@@ -1,8 +1,13 @@
 import { mouse } from '../mouse';
 import { sounds } from '../sound/sounds';
+import { useStore } from '../store';
 import { Meter } from './sound';
 
-const CONSTRAINTS: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+/** What the browser does to the player's voice. */
+function constraints(): MediaTrackConstraints {
+  const { echoCancellation, noiseSuppression } = useStore.getState().settings;
+  return { echoCancellation, noiseSuppression, autoGainControl: true };
+}
 
 /** The player's microphone, opened once for everyone they talk to. */
 export class Microphone {
@@ -29,7 +34,7 @@ export class Microphone {
     const giveBack = mouse.lend();
     const { closed } = this;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: CONSTRAINTS });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: constraints() });
       const [track] = stream.getAudioTracks();
       if (closed !== this.closed) track?.stop();
       if (!track || closed !== this.closed) throw new Error('No microphone, or nobody needs it anymore');

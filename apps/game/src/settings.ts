@@ -48,6 +48,9 @@ export interface Settings {
   /** Whether it's on while they hold a key, or all the time: for those close by, and for their party. */
   microphone: 'push' | 'open';
   partyMicrophone: 'push' | 'open';
+  /** What the browser takes out of the player's voice: noise around them, and what comes out of their speakers. */
+  noiseSuppression: boolean;
+  echoCancellation: boolean;
   /** How loud others are, in percent. */
   voiceVolume: number;
   partyVolume: number;
@@ -120,6 +123,8 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   microphone: 'push',
   partyMicrophone: 'push',
+  noiseSuppression: true,
+  echoCancellation: true,
   voiceVolume: 100,
   partyVolume: 100,
 };
@@ -195,6 +200,8 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced'>]: readonly Settings
   voice: [true, false],
   microphone: ['push', 'open'],
   partyMicrophone: ['push', 'open'],
+  noiseSuppression: [true, false],
+  echoCancellation: [true, false],
   voiceVolume: PERCENT,
   partyVolume: PERCENT,
 };

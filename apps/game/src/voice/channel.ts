@@ -109,7 +109,10 @@ export class Channel {
         };
         this.sounds.set(identity, new VoiceSound(mediaStreamTrack, options));
       })
-      .on(RoomEvent.TrackUnsubscribed, (_, __, { identity }) => this.silence(identity))
+      .on(RoomEvent.TrackUnsubscribed, ({ mediaStreamTrack }, _, { identity }) => {
+        // Another one of theirs may have come already, if they opened their microphone anew
+        if (this.sounds.get(identity)?.track === mediaStreamTrack) this.silence(identity);
+      })
       .on(RoomEvent.Disconnected, () => room === this.room && tryAgain());
     try {
       await room.connect(pass.url, pass.token, { autoSubscribe: false });
@@ -217,6 +220,17 @@ export class Channel {
     this.changing = false;
     // They went to another camp meanwhile
     if (room !== this.room) void this.applyMicrophone();
+  }
+
+  /** The microphone was closed to be opened in another way, so what goes out here has to come from the new one. */
+  async renew() {
+    const { room, sent } = this;
+    if (!room || !sent) return;
+    this.sent = null;
+    this.isOn = false;
+    sent.track.stop();
+    await room.localParticipant.unpublishTrack(sent.track);
+    if (room === this.room) void this.applyMicrophone();
   }
 
   private async send(room: Room) {

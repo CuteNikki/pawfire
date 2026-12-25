@@ -147,6 +147,22 @@ export function AudioSettings() {
       {CHANNELS.map(({ volume, from }) => (
         <Volume key={volume} name={volume} label={from} disabled={!settings.voice} />
       ))}
+      <Toggle
+        label='Noise suppression'
+        value={settings.noiseSuppression}
+        disabled={isGuest || !settings.voice}
+        onChange={(noiseSuppression) => setSettings({ noiseSuppression })}
+      >
+        Takes out fans and keyboards. Turn it off if your voice cuts out.
+      </Toggle>
+      <Toggle
+        label='Echo cancellation'
+        value={settings.echoCancellation}
+        disabled={isGuest || !settings.voice}
+        onChange={(echoCancellation) => setSettings({ echoCancellation })}
+      >
+        Takes out what comes from your speakers. You don't need it with headphones.
+      </Toggle>
     </>
   );
 }

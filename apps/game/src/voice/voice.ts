@@ -49,6 +49,11 @@ export class Voice {
     this.steps = setInterval(() => this.step(), STEP);
     this.unsubscribe = useStore.subscribe(({ settings }, before) => {
       if (settings === before.settings) return;
+      const { echoCancellation, noiseSuppression } = before.settings;
+      if (settings.echoCancellation !== echoCancellation || settings.noiseSuppression !== noiseSuppression) {
+        this.microphone.close();
+        for (const channel of Object.values(this.channels)) void channel.renew();
+      }
       for (const channel of Object.values(this.channels)) channel.update();
       this.rest();
     });
