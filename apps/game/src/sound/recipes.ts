@@ -133,6 +133,32 @@ function rub(random: Random, seconds: number) {
   });
 }
 
+/** A bird takes off: every beat of its wings claps down on the air and rustles back up, quick at first, and then it's gone. */
+function flutter(random: Random) {
+  const seconds = 1.15;
+  const samples = silence(seconds);
+  let time = 0.01;
+  for (let beat = 0; time < seconds - 0.12; beat++) {
+    const volume = Math.exp(-time / 0.42) * between(random, 0.75, 1);
+    const every = (0.072 + time * 0.022) * between(random, 0.93, 1.07);
+    // Air under the wing: deep, and over in no time
+    const air = filter(noise(0.09, random), 'low', slide(1500, 380, 0.05), 0.9);
+    add(samples, shape(air, hit(0.007, 0.014)), time, volume * 1.5);
+    add(samples, thud(between(random, 105, 130), 0.011), time, volume * 0.5);
+    // Feathers rattle against each other, and a little less on the way up
+    const feathers = (loud: number, at: number) => {
+      const rattle = crackle(0.05, random, 46, 0.0012, swell(0.045, 0.3));
+      add(samples, filter(rattle, 'band', between(random, 2300, 3300), 0.6), at, volume * loud);
+    };
+    feathers(1.5, time + 0.004);
+    const up = filter(noise(0.05, random), 'band', between(random, 1300, 1800), 0.8);
+    add(samples, shape(up, swell(0.04, 0.6)), time + every * 0.5, volume * 0.5);
+    feathers(0.6, time + every * 0.5);
+    time += every;
+  }
+  return samples;
+}
+
 /** Teeth go through something soft with a thin crust: it gives way all at once, and then a little more. */
 function munch(random: Random) {
   const samples = silence(0.34);
@@ -414,19 +440,7 @@ const RECIPES = {
     varies: 0.12,
     make: (random) => add(thud(120, 0.03), shape(filter(noise(0.16, random), 'low', 900), hit(0.01, 0.03)), 0, 0.9),
   },
-  wings: {
-    group: 'world',
-    level: 0.24,
-    variants: 3,
-    varies: 0.15,
-    make: (random) => {
-      const flaps = between(random, 13, 17);
-      return shape(
-        filter(noise(0.75, random), 'band', 1250, 0.7),
-        (time) => Math.max(0, sin(2 * PI * flaps * time)) ** 2 * Math.exp(-time / 0.28),
-      );
-    },
-  },
+  wings: { group: 'world', level: 0.34, variants: 6, varies: 0.12, make: flutter },
 
   // Water
   splash: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splash', 4) },
