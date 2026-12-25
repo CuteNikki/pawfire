@@ -68,6 +68,7 @@ import type { Places } from '@/voice/voice';
 
 import { Ambience } from './ambience';
 import { Avatar, RemoteAvatar } from './avatar';
+import { Awareness } from './awareness';
 import { findCastersOnce } from './casters';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
@@ -349,6 +350,7 @@ export class Game {
   private weatherNow = new WeatherNow();
   private seasonNow = new SeasonNow();
   private precipitation = new Precipitation();
+  private awareness = new Awareness();
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
   private showing = false;
@@ -973,6 +975,7 @@ export class Game {
         const giver = event.id === this.myId ? this.me : this.others.get(event.id);
         const snack = giver?.skewer.ready;
         if (!snack) break;
+        this.awareness.offer(event.id, event.to, OFFER_TIME / 1000);
         if (event.to === this.myId) this.treat = { from: event.id, until: now + OFFER_TIME };
         const what = describeSnack(snack, this.clock.time(now));
         giver.tell([`${what.charAt(0).toUpperCase()}${what.slice(1)}?`], OFFER_SECONDS);
@@ -1088,6 +1091,7 @@ export class Game {
     for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
     this.soon = this.soon.filter(({ at }) => now < at);
     this.joinPaws();
+    this.awareness.update(seconds, this.everyone());
     for (const { cat, lamp } of this.everyone().values()) lamp.reach(seconds, hasNoPaws(cat));
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     this.addWaiting(now);
@@ -1239,6 +1243,8 @@ export class Game {
     });
     const { now, settled, bolt, flash } = weatherNow;
     Object.assign(sky.weather, { overcast: now.overcast, gloom: now.gloom, haze: now.haze, bolt, flash });
+    // Whoever chose a clear sky for themselves doesn't see any of it
+    if (weatherNow.isStormy && storm && storm.shape !== sky.lightning?.shape) this.awareness.flash(storm);
     sky.lightning = storm;
     SETTLED.snowCover.value = settled.snow;
     SETTLED.wetness.value = settled.wet;

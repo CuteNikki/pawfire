@@ -14,6 +14,7 @@ import {
   type Species,
 } from '@campfire/shared';
 
+import type { Feeling, Notice } from './awareness';
 import { castShadows } from './casters';
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
@@ -29,6 +30,7 @@ import {
   patsUntil,
   perform,
   POSES,
+  rejoice,
   REST,
   scratch,
   shuffle,
@@ -55,7 +57,7 @@ import { Head } from './head';
 import { CLOTH_PAINTS } from './looks';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
-import { snack, snackingFace, type Snacking } from './skewer';
+import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
 import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
@@ -130,6 +132,24 @@ const EASY_REACH = 0.75;
 const PAT_SIDE = 0.9;
 /** How long someone still enjoys a paw on their head once it's gone, in seconds. */
 const PAT_SECONDS = 0.25;
+/**
+ * How it turns to what has its attention, in radians: how much of the way its chest goes along, and how far at most, also
+ * while it `hands` something over, and then its `head`. Its `eyes` do the rest, and what's `behind` it is too far.
+ */
+const ATTENTION = {
+  chest: [0.3, 0.3],
+  hands: [0.7, 0.75],
+  head: 1,
+  eyes: 0.25,
+  behind: 2.5,
+  up: 0.4,
+  down: 0.35,
+  lean: 0.07,
+  /** How much of it is left while it has a stick in its mouth. */
+  eating: 0.2,
+} as const;
+/** It can hardly wait. */
+const LEANING = new Set<Feeling>(['hungry', 'hopeful']);
 /** One for every way to jump. */
 const JUMP_FACES: [EyesShape, MouthShape][] = [
   ['wide', 'oh'],
@@ -196,8 +216,12 @@ export class Cat {
   } | null = null;
   /** What it does with food on a stick, in its right paw. */
   snacking: Snacking | null = null;
+  /** What around it has its attention, and what it makes of that. */
+  notice: Notice | null = null;
   /** Where its left paw holds a lantern or a torch, seen from its chest. */
   lamp: THREE.Vector3 | null = null;
+  /** How far beside its nose what it looks at is, as far as its head goes, in radians to its left. */
+  private glance = 0;
   private pawSpots = { left: new THREE.Vector3(), right: new THREE.Vector3() };
   /** From 0 to 1, how much its paws are there. */
   private holding = { left: 0, right: 0 };
@@ -609,8 +633,10 @@ export class Cat {
     const still = state.grounded && state.speed <= 0.1;
     const calm = !this.emote || this.emote === 'sit' || isLying(this.emote);
     const usual = this.hasGuest && still && calm ? 'guest' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
-    const mood = this.hurt < HURT_SECONDS ? 'hurt' : this.isPatted && usual !== 'hug' ? 'patted' : usual;
+    const own = calm && this.notice && state.grounded ? this.notice.feeling : usual;
+    const mood = this.hurt < HURT_SECONDS ? 'hurt' : this.isPatted && usual !== 'hug' ? 'patted' : own;
     this.beat = this.expressions.update(mood, seconds);
+    this.glance = 0;
     const target = this.pose(state, seconds);
     // Changes are smooth by themselves
     const blend = 1 - Math.exp((this.shaking > 0 ? -90 : this.change ? -30 : -14) * seconds);
@@ -715,6 +741,7 @@ export class Cat {
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
     // Cheek to cheek, with their faces to whoever is looking
     if (emote === 'hug') seen.lookTurn = THREE.MathUtils.clamp(Math.sin(view - this.root.rotation.y) * 2, -1, 1) * 0.6;
+    if (this.notice && grounded && (!emote || emote === 'sit')) this.attend(seen, this.notice, still);
     if (this.bows && still) enjoy(seen, time, this.pattedFrom);
     const way = `${action} ${style} ${side}`;
     if (way !== this.doing.way) {
@@ -726,6 +753,33 @@ export class Cat {
     // However often it rolled over
     seen.roll += Math.round((this.joints.roll - seen.roll) / (Math.PI * 2)) * Math.PI * 2;
     return next ?? seen;
+  }
+
+  /** Turns to what has its attention, as far as what it does allows, and is happy with whom it's about. */
+  private attend(pose: Joints, { at, feeling, joy, time }: Notice, still: boolean) {
+    const phase = this.snacking?.phase;
+    const hands = phase === 'give' || phase === 'get';
+    const eats = phase === 'eat' && (this.snacking?.time ?? 0) < DONE;
+    const way = this.wayTo(at);
+    if (Math.abs(way) < ATTENTION.behind) {
+      // Whoever has something in its paws only turns its head
+      const free = still && ((!this.snacking && !this.fishing) || hands);
+      const [share, most] = hands ? ATTENTION.hands : ATTENTION.chest;
+      const body = free ? THREE.MathUtils.clamp(way * share, -most, most) : 0;
+      const { head } = ATTENTION;
+      const left = way - body - pose.twist - pose.chestTwist;
+      const turned = THREE.MathUtils.clamp(left, -head, head);
+      const eyes = this.up.setFromMatrixPosition(this.bones.head.matrixWorld);
+      const down = Math.atan2(eyes.y - at.y, Math.hypot(at.x - eyes.x, at.z - eyes.z));
+      const much = eats ? ATTENTION.eating : 1;
+      pose.chestTwist += body;
+      pose.lookTurn += (turned - pose.lookTurn) * much;
+      pose.lookNod += (THREE.MathUtils.clamp(down, -ATTENTION.up, ATTENTION.down) - pose.lookNod) * much;
+      this.glance = left - turned;
+    }
+    if (still && LEANING.has(feeling)) pose.chestLean += ATTENTION.lean;
+    const pawsFree = !this.snacking && !this.fishing && !this.lamp;
+    if (joy && still && !eats) rejoice(pose, time, joy, { standing: pose.rest === 0, claps: pawsFree });
   }
 
   /** 1 if whoever it pats is on its right, and -1 on its left. */
@@ -930,6 +984,11 @@ export class Cat {
     return this.neckwear.children.includes(this.bell) ? Math.hypot(this.swing.speedX, this.swing.speedZ) : 0;
   }
 
+  /** Whether it says something. */
+  get isTalking() {
+    return this.talking > 0;
+  }
+
   /** Moves the mouth, for as long as it takes to say something. */
   talk(seconds: number) {
     this.talking = Math.max(this.talking, seconds);
@@ -952,6 +1011,7 @@ export class Cat {
     if (snackingLooks) [eyes, mouth] = snackingLooks;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
+    if (eyes === 'open' && Math.abs(this.glance) > ATTENTION.eyes) eyes = this.glance > 0 ? 'left' : 'right';
     this.face = [eyes, mouth];
     if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
     // Mouths open and close about four times a second

@@ -1276,6 +1276,34 @@ export function enjoy(pose: Joints, time: number, from: number) {
   pose.tailShake = 0.03;
 }
 
+/** How long someone is beside themselves with joy for somebody else, in seconds. */
+const JOY = { from: 0.15, fades: 1.7, until: 2.3 };
+
+/** Happy for someone else: hopping on its feet or on its seat, and clapping if its paws are free. Changes the pose. */
+export function rejoice(
+  pose: Joints,
+  time: number,
+  joy: number,
+  { standing, claps }: { standing: boolean; claps: boolean },
+) {
+  const amount = joy * smooth(0, JOY.from, time) * (1 - smooth(JOY.fades, JOY.until, time));
+  if (amount <= 0) return;
+  const swing = sin(time * 9);
+  const up = abs(swing) * amount;
+  if (standing) pose.hop += up * 0.1;
+  pose.squash += (abs(swing) - 0.5) * 0.09 * amount;
+  pose.chestSway += swing * 0.07 * amount;
+  pose.lookTilt += swing * 0.06 * amount;
+  pose.tailWag += sin(time * 12) * 0.4 * amount;
+  if (!claps) return;
+  const clap = min(1, amount * 1.6);
+  const open = 0.5 - Math.cos(time * 18) / 2;
+  for (const arm of ['leftArm', 'rightArm'] as const) {
+    pose[arm] += (open * 0.55 - 0.32 - pose[arm]) * clap;
+    pose[`${arm}Swing`] += (-1.3 - pose[`${arm}Swing`]) * clap;
+  }
+}
+
 /** Little steps, to turn around on the spot. `amount` goes up to 1. Changes the pose. */
 export function shuffle(pose: Joints, time: number, amount: number) {
   const foot = sin(time * 13);

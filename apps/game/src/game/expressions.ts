@@ -1,5 +1,6 @@
 import type { PickedEmote, Touch } from '@campfire/shared';
 
+import type { Feeling } from './awareness';
 import type { EyesShape, MouthShape } from './cat-paint';
 
 /** One face, for a while, and how the head moves along with it, in radians: left, to its side and down. */
@@ -15,7 +16,7 @@ export interface Beat {
 }
 
 /** What a cat is up to, as far as its face goes. */
-export type Mood = PickedEmote | Touch | 'openArms' | 'patted' | 'idle' | 'walk' | 'hurt' | 'guest';
+export type Mood = Feeling | PickedEmote | Touch | 'openArms' | 'patted' | 'idle' | 'walk' | 'hurt' | 'guest';
 
 interface Faces {
   /** Seconds of just looking around calmly between two acts. Without it they follow each other. */
@@ -132,6 +133,71 @@ const FACES: Record<Mood, Faces> = {
       [beat('wink', 'grin', 0.7), beat('winkLeft', 'grin', 0.7)],
       [beat('left', 'smile', 0.6), beat('right', 'smile', 0.6), beat('happy', 'laugh', 1)],
       [beat('open', 'blep', 1.3)],
+    ],
+  },
+  // What others do makes them feel
+  curious: {
+    acts: [
+      [beat('open', 'smile', 2.4), beat('happy', 'smile', 1.2)],
+      [beat('open', 'smile', 1.6, { tilt: 0.12 }), beat('open', 'grin', 1.6)],
+      [beat('open', 'oh', 0.5), beat('open', 'smile', 2.2, { tilt: -0.1 })],
+    ],
+  },
+  glad: {
+    acts: [
+      [beat('happy', 'smile', 2), beat('open', 'grin', 1.4)],
+      [beat('open', 'grin', 1.2), beat('happy', 'grin', 1.8)],
+      [beat('cozy', 'smile', 1.4, { tilt: 0.1 }), beat('happy', 'smile', 1.6)],
+    ],
+  },
+  delighted: {
+    acts: [
+      [beat('wide', 'oh', 0.35), beat('happy', 'laugh', 1.7), beat('happy', 'smile', 1.4)],
+      [beat('stars', 'grin', 1.4), beat('happy', 'laugh', 1.6)],
+      [beat('open', 'laugh', 1.2), beat('happy', 'grin', 2)],
+    ],
+  },
+  thrilled: {
+    acts: [
+      [beat('wide', 'oh', 0.6), beat('stars', 'laugh', 2.6)],
+      [beat('stars', 'laugh', 1.8), beat('squeezed', 'laugh', 1), beat('stars', 'grin', 1.4)],
+    ],
+  },
+  amused: {
+    acts: [
+      [beat('wide', 'oh', 0.4), beat('squeezed', 'laugh', 1.8), beat('happy', 'grin', 1.4)],
+      [beat('happy', 'laugh', 1.5), beat('wink', 'grin', 0.8), beat('happy', 'smile', 1.2)],
+    ],
+  },
+  hopeful: {
+    acts: [
+      [beat('wide', 'smile', 1.4), beat('open', 'oh', 0.9)],
+      [beat('open', 'oh', 0.8), beat('wide', 'grin', 1.4)],
+    ],
+  },
+  hungry: {
+    acts: [
+      [beat('stars', 'grin', 1.6), beat('open', 'blep', 1.2)],
+      [beat('wide', 'oh', 0.4), beat('stars', 'smile', 1.6), beat('happy', 'blep', 1.2)],
+      [beat('open', 'blep', 1), beat('stars', 'laugh', 1.6)],
+    ],
+  },
+  worried: {
+    acts: [
+      [beat('wide', 'oh', 1.4), beat('teary', 'pout', 1.6)],
+      [beat('scared', 'oh', 1.2), beat('wide', 'pout', 1.6)],
+    ],
+  },
+  sorry: {
+    acts: [
+      [beat('teary', 'pout', 1.4, { tilt: 0.14 }), beat('cozy', 'smile', 1.6)],
+      [beat('open', 'pout', 1.3, { tilt: -0.14 }), beat('happy', 'smile', 1.6)],
+    ],
+  },
+  startled: {
+    acts: [
+      [beat('scared', 'oh', 0.7), beat('squeezed', 'ouch', 0.6), beat('wide', 'smile', 1)],
+      [beat('wide', 'yawn', 0.8), beat('scared', 'oh', 1.2)],
     ],
   },
   // Out of the fire, tail first
