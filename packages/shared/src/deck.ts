@@ -15,7 +15,11 @@ export interface Deck extends Point {
   arch: number;
 }
 
-export const DOCK = { length: 20, half: 1.5, top: 0.9 };
+/** How thick planks are, and how far the beams reach below the top of them, in metres. */
+export const PLANK = 0.1;
+export const BEAMS = 0.26;
+/** `aside` is how far next to the planks its posts stand, the first one at `from` and then one `every` so many metres. */
+export const DOCK = { length: 20, half: 1.5, top: 1, posts: { from: 2, every: 4.4, aside: 0.08, radius: 0.15 } };
 export const BRIDGE = {
   length: 9.8,
   half: 1.15,
@@ -24,9 +28,14 @@ export const BRIDGE = {
   /** How high its rails are above the planks, and half how thick. */
   rail: 0.78,
   thick: 0.07,
-  /** How far its beams reach below the top of the planks. */
-  beams: 0.26,
 };
+
+/** Where a dock's posts are, in metres from its beginning. */
+export const postsAlong = ({ length }: Pick<Deck, 'length'>) =>
+  Array.from(
+    { length: Math.floor((length - DOCK.posts.from) / DOCK.posts.every) + 1 },
+    (_, i) => DOCK.posts.from + i * DOCK.posts.every,
+  );
 
 /** How much higher than its ends a bridge is, `along` metres from its beginning. */
 export const archAt = ({ length, arch }: Pick<Deck, 'length' | 'arch'>, along: number) =>

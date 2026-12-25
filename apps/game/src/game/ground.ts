@@ -50,7 +50,7 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
   if (y > height + ABOVE) {
     const kind = surfaceAt(land, x, z, y, ABOVE).prop?.kind;
     if (kind === 'rock') return 'stone';
-    return kind === 'log' || kind === 'rail' || (!kind && land.deckAt(x, z)) ? 'wood' : null;
+    return kind === 'log' || kind === 'rail' || (!kind && land.floorHeight(x, z, y + ABOVE) > height) ? 'wood' : null;
   }
   if (height < 0 || isUnderTent(land, x, z)) return null;
   const wavers = ragged(x, z);

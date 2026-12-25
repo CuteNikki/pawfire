@@ -1,6 +1,6 @@
-import { archAt, BRIDGE, deckTop } from './deck';
+import { archAt, BEAMS, BRIDGE, deckTop } from './deck';
 import type { Land } from './land';
-import type { Prop, PropKind } from './props';
+import { seenFrom, type Prop, type PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
 
 /** The log's roundness and half its length, and how high its middle lies. */
@@ -16,8 +16,11 @@ export const TENT = {
 export const BED = { half: 0.56, back: -1.55, front: 0.6, height: 0.2 };
 /** How far from its middle players get inside a tent, before their head touches the cloth. */
 const ROOM = 0.66;
-/** How much of a player has to fit under the cloth. */
-const PLAYER_HEIGHT = 1.15;
+/** How much of a player has to fit under the cloth, or under planks. */
+export const PLAYER_HEIGHT = 1.15;
+/** Below this, players are only as wide as their feet, and above it as their head, in metres. */
+const HEAD_FROM = 0.55;
+const FEET_RADIUS = 0.14;
 /** The highest step players walk up without jumping. */
 export const STEP_HEIGHT = 0.45;
 const CLOTH = 0.045;
@@ -37,8 +40,8 @@ interface Shape {
   reach: number;
   /** How high its top is at a spot, or null where there's nothing to stand on. */
   top: (x: number, z: number) => number | null;
-  /** What it takes up at a height, for those who are next to it. */
-  outline: (y: number) => Outline;
+  /** What it takes up at a height, for those who are next to it on the side of a spot. */
+  outline: (y: number, x: number, z: number) => Outline;
   /** How high what lies inside it is at a spot, below its top. */
   floor?: (x: number, z: number) => number | null;
   /** Its own way of keeping players out of its sides, for what they can walk into. */
@@ -119,28 +122,38 @@ const rail: Shape = {
   },
 };
 
+/** In how many heights and ways around a rock is measured. */
+const [LEVELS, WAYS] = [24, 40];
+const levelOf = (part: number) => Math.min(LEVELS - 1, Math.max(0, Math.floor(part * LEVELS)));
+const wayOf = (x: number, z: number) => Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 1) * WAYS) % WAYS;
+
 function makeRock(kind: number): Shape {
-  const spots: { reach: number; y: number }[] = [];
+  const spots: { x: number; z: number; y: number }[] = [];
   for (let x = -1.1; x <= 1.1; x += 0.04) {
     for (let z = -1.1; z <= 1.1; z += 0.04) {
       const y = rockHeight(kind, x, z);
-      if (y !== null) spots.push({ reach: Math.hypot(x, z), y });
+      if (y !== null) spots.push({ x, z, y });
     }
   }
   const height = Math.max(...spots.map(({ y }) => y));
-  // How far from its middle it still reaches each height
-  const levels = Array.from({ length: 24 }, (_, i) => {
-    const y = (height * i) / 24;
-    return Math.max(...spots.filter((spot) => spot.y >= y).map(({ reach }) => reach));
-  });
-  const reachAt = (y: number) => levels[Math.min(23, Math.max(0, Math.floor((y / height) * 24)))] ?? 0;
+  // How far from its middle it still reaches each height, all around it
+  const levels = Array.from({ length: LEVELS }, () => new Float32Array(WAYS));
+  for (const { x, z, y } of spots) {
+    const reach = Math.hypot(x, z);
+    const way = wayOf(x, z);
+    for (let level = 0; level <= levelOf(y / height); level++) {
+      const around = levels[level]!;
+      around[way] = Math.max(around[way]!, reach);
+    }
+  }
+  const reachAt = (y: number, x: number, z: number) => levels[levelOf(y / height)]![wayOf(x, z)]!;
   // Further out than this its sides are too steep to stand on
-  const edge = reachAt(height * 0.35);
+  const edge = Math.max(...levels[levelOf(0.35)]!);
   return {
     height,
     reach: 1.6,
     top: (x, z) => (Math.hypot(x, z) > edge ? null : rockHeight(kind, x, z)),
-    outline: (y) => ({ halfX: 0, halfZ: 0, radius: reachAt(y) }),
+    outline: (y, x, z) => ({ halfX: 0, halfZ: 0, radius: reachAt(y, x, z) }),
   };
 }
 
@@ -231,8 +244,8 @@ export const isUnderTent = (land: Land, x: number, z: number, margin = 0) =>
 /** The highest a player at a spot can get their feet, because of what's above them. */
 export function ceilingAt(land: Land, x: number, z: number, y: number) {
   for (const deck of land.decks) {
-    const top = deck.kind === 'bridge' ? deckTop(deck, x, z) : null;
-    if (top !== null && y < top - STEP_HEIGHT) return top - BRIDGE.beams - PLAYER_HEIGHT;
+    const top = deckTop(deck, x, z);
+    if (top !== null && y < top - STEP_HEIGHT) return top - BEAMS - PLAYER_HEIGHT;
   }
   const tent = tentAround(land, { x, y, z });
   const local = tent && toLocal(tent, x, z);
@@ -240,12 +253,26 @@ export function ceilingAt(land: Land, x: number, z: number, y: number) {
   return tent && ceiling !== undefined && ceiling !== null ? tent.y + ceiling * tent.scale : Infinity;
 }
 
-/** Whether there's room for a player at `y`: not inside a dock, and on a bridge or all the way below it. */
-export function hasRoom(land: Land, x: number, z: number, y: number) {
+/** How high the planks are that someone is under, or within `margin` metres of being, or null if there are none. */
+export function planksOver(land: Land, { x, y, z }: { x: number; y: number; z: number }, margin: number) {
+  for (const deck of land.decks) {
+    const { along, across } = seenFrom(deck, deck.rotation, { x, z });
+    if (along < -margin || along > deck.length + margin || Math.abs(across) > deck.half + margin) continue;
+    const bottom = deck.top + archAt(deck, along) - BEAMS;
+    if (y < bottom) return bottom;
+  }
+  return null;
+}
+
+/**
+ * Whether there's room for a player at `y`: on a dock or a bridge, up to a `step` below its planks, or all the way
+ * under it, `ducking` by so many metres where it's deep enough.
+ */
+export function hasRoom(land: Land, x: number, z: number, y: number, step: number, ducking: number) {
   return land.decks.every((deck) => {
     const top = deckTop(deck, x, z);
-    if (top === null || y >= top - STEP_HEIGHT) return true;
-    return deck.kind === 'bridge' && y + PLAYER_HEIGHT <= top - BRIDGE.beams;
+    if (top === null || y >= top - step) return true;
+    return Math.max(land.terrainHeight(x, z), y - ducking) + PLAYER_HEIGHT <= top - BEAMS;
   });
 }
 
@@ -274,7 +301,16 @@ export function pushOut(prop: Prop, x: number, z: number, y: number, radius: num
     const push = shape.push(local.x, local.z, feet, radius / prop.scale);
     return push && toWorld(prop, push);
   }
-  const outline = shape.outline(feet);
+  const beside = (y: number, wide: number) => pushFrom(shape, prop.scale, local, y, wide);
+  const [low, high] = [beside(feet, Math.min(radius, FEET_RADIUS)), beside(feet + HEAD_FROM / prop.scale, radius)];
+  const { depth, x: outX, z: outZ } = low.depth > high.depth ? low : high;
+  return depth > 0 ? toWorld(prop, { x: (outX * depth) / prop.scale, z: (outZ * depth) / prop.scale }) : null;
+}
+
+/** How deep someone `wide` metres around is in a shape at a height, and the way out of it. */
+function pushFrom(shape: Shape, scale: number, local: { x: number; z: number }, y: number, wide: number) {
+  if (y >= shape.height) return { depth: 0, x: 0, z: 0 };
+  const outline = shape.outline(y, local.x, local.z);
   const [overX, overZ] = [Math.abs(local.x) - outline.halfX, Math.abs(local.z) - outline.halfZ];
   const [signX, signZ] = [local.x < 0 ? -1 : 1, local.z < 0 ? -1 : 1];
   let [outX, outZ] = [Math.max(0, overX) * signX, Math.max(0, overZ) * signZ];
@@ -286,7 +322,5 @@ export function pushOut(prop: Prop, x: number, z: number, y: number, radius: num
   } else {
     [outX, outZ] = [outX / distance, outZ / distance];
   }
-  const depth = (outline.radius - distance) * prop.scale + radius;
-  if (depth <= 0) return null;
-  return toWorld(prop, { x: (outX * depth) / prop.scale, z: (outZ * depth) / prop.scale });
+  return { depth: (outline.radius - distance) * scale + wide, x: outX, z: outZ };
 }

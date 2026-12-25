@@ -105,7 +105,7 @@ const DRIFTED = 3;
 
 /** Whether someone who went under comes back on a beach close by, which is the only way to get far at once. */
 function isWashedAshore(land: Land, from: Pose, to: Pose) {
-  if (!land.isDeep(from.x, from.z) || from.y > 0) return false;
+  if (!land.isDeep(from.x, from.z, from.y) || from.y > 0) return false;
   if (land.terrainHeight(to.x, to.z) < 0.3 || !land.isHome(to)) return false;
   const shore = land.shoreNear(from.x, from.z);
   return Math.hypot(to.x - from.x, to.z - from.z) < Math.hypot(shore.x - from.x, shore.z - from.z) + DRIFTED;

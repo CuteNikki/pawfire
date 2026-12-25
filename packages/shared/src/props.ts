@@ -15,6 +15,7 @@ export type PropKind =
   | 'sign'
   | 'rack'
   | 'rail'
+  | 'post'
   | 'snowman'
   | 'christmasTree'
   | 'cane';

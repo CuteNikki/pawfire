@@ -4,6 +4,8 @@ import {
   FLOAT_DEPTH,
   isInFire,
   nameOf,
+  planksOver,
+  PLAYER_HEIGHT,
   seenFrom,
   stageOf,
   STEP_HEIGHT,
@@ -60,6 +62,13 @@ const BUBBLES_END = 26;
 const PALER = 12;
 /** Whoever has their feet this high isn't going under anymore, in metres. */
 const OUT_OF_WATER = 0.15;
+/**
+ * Someone in a floatie ducks for planks this close, in metres, for their ears and hat to fit too, but only so `deep`
+ * that they still see where they're going.
+ */
+const DUCK = { margin: 0.5, ears: 0.2, deep: 0.36 };
+/** What's higher than that is a step rather than a slope, in metres, and how quickly it's taken. */
+const STEPS = { least: 0.05, slope: 1.3, most: STEP_HEIGHT + 0.1, speed: 14 };
 /** How far shadows can fall into the picture from outside of it: those of fires and lamps are long at night. */
 const AWAY = 14;
 /** How many seconds may pass until someone moves again: out of the picture, and further away than `far` metres. */
@@ -108,6 +117,10 @@ export class Avatar {
   /** How much of the name there is to see, from 0 to 1. */
   private nameShown = 1;
   private lift = 0;
+  /** How far it's still below where its feet are, after a step up, in metres, and above it after one down. */
+  private behind = 0;
+  /** From 0 to 1, how much it ducks to get under planks. */
+  private ducked = 0;
   /** Whether they are to be heard right now. */
   private talks = false;
   /** Where it is now. */
@@ -212,8 +225,25 @@ export class Avatar {
 
   place(pose: Pose) {
     this.pose = pose;
-    this.cat.root.position.set(pose.x, pose.y + this.lift, pose.z);
+    this.cat.root.position.set(pose.x, pose.y + this.lift - this.behind, pose.z);
     this.cat.root.rotation.y = pose.yaw;
+  }
+
+  /** How far it goes down in its floatie to fit under a dock or a bridge, ears and all. */
+  private duck(pose: Pose) {
+    const planks = planksOver(land, pose, DUCK.margin);
+    if (planks === null) return 0;
+    const room = planks - pose.y - PLAYER_HEIGHT - DUCK.ears;
+    return THREE.MathUtils.clamp(-room, 0, Math.min(DUCK.deep, pose.y - land.terrainHeight(pose.x, pose.z)));
+  }
+
+  /** Steps up and down take a moment, however quickly the feet are there. */
+  private step(pose: Pose, seconds: number) {
+    this.behind *= Math.exp(-STEPS.speed * seconds);
+    const climbed = pose.y - this.pose.y;
+    const slope = STEPS.least + pose.speed * STEPS.slope * seconds;
+    if (!pose.grounded || (climbed < 0 && !this.pose.grounded)) return;
+    if (Math.abs(climbed) > slope && Math.abs(climbed) < STEPS.most) this.behind += climbed;
   }
 
   /** `time` is the server's clock, and `view` the way the camera looks from. */
@@ -227,13 +257,16 @@ export class Avatar {
     if (isInFire(land, pose) && fireNear(pose.x, pose.z).burns) this.cat.burn();
     // Once it is, it comes up a little now and then, but not out of the water
     const low = pose.y < (this.cat.sinking === null ? -WADE_DEPTH / 2 : OUT_OF_WATER);
-    const sinking = !pose.grounded && low && land.isDeep(pose.x, pose.z);
+    const sinking = !pose.grounded && low && land.isDeep(pose.x, pose.z, pose.y);
     const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
     // Swimming, all of it gets wet
     const depth = sinking || floating ? Infinity : Math.max(0, -pose.y);
     // Sitting in it, it's the seat that floats
-    this.lift +=
-      ((floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0) - this.lift) * (1 - Math.exp(-8 * seconds));
+    const seated = floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0;
+    const deep = floating ? this.duck(pose) : 0;
+    this.lift += (seated - deep - this.lift) * (1 - Math.exp(-8 * seconds));
+    this.ducked += (deep / DUCK.deep - this.ducked) * (1 - Math.exp(-8 * seconds));
+    this.step(pose, seconds);
     this.place(pose);
     const dangling = this.cat.currentEmote === 'sit' && dangles(pose, pose.yaw);
     this.cat.update(
@@ -245,6 +278,7 @@ export class Avatar {
         sinking,
         depth,
         floating,
+        ducked: this.ducked,
         time,
         view,
       },

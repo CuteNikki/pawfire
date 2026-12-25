@@ -73,6 +73,8 @@ export interface CatState {
   depth?: number;
   /** Whether its floatie carries it. */
   floating?: boolean;
+  /** From 0 to 1, how much it ducks to get under something. */
+  ducked?: number;
   /** The server's clock in ms, which dances go by. */
   time?: number;
   /** The way the camera looks from, in radians around y. */
@@ -834,7 +836,7 @@ export class Cat {
   }
 
   /** The tail and the ears trail behind when the cat turns, jumps or falls. */
-  private swingTail({ speed, sinking = false }: CatState, seconds: number) {
+  private swingTail({ speed, sinking = false, ducked = 0 }: CatState, seconds: number) {
     const { before, joints, root } = this;
     const yaw = root.rotation.y + joints.twist;
     const height = root.position.y + joints.hop;
@@ -857,6 +859,7 @@ export class Cat {
         eyes,
         mouth,
         soaked: Number(sinking || (this.wet.isDripping && this.wet.soaked !== 'feet' && !this.shaking)),
+        ducked,
         wind: Math.min(1, speed / RUN_SPEED) ** 2,
         shaking: this.wet.soaked === 'feet' ? 0 : this.shaking,
         tickled: this.hasGuest,

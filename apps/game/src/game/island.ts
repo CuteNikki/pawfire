@@ -194,5 +194,5 @@ function makeEmbers() {
   return embers;
 }
 
-/** Where the camera may not go below. */
-export const cameraFloor = (x: number, z: number) => Math.max(land.floorHeight(x, z) + 0.45, 0.1);
+/** Where the camera may not go below while it looks at something this high up, which can be under a dock. */
+export const cameraFloor = (x: number, z: number, y: number) => Math.max(land.floorHeight(x, z, y) + 0.45, 0.1);

@@ -71,6 +71,8 @@ export interface EarState extends EarPush {
   mouth: MouthShape;
   /** From 0 to 1: how much they hang down, being wet, how much wind there is, and how hard it shakes itself. */
   soaked: number;
+  /** The same for how much they're laid back to get under something. */
+  ducked: number;
   wind: number;
   shaking: number;
   /** Whether something sits between them. */
@@ -183,14 +185,18 @@ export class Head {
       // The one on the side it looks to is ahead of the other
       const listening = (state.eyes === 'left' ? side : state.eyes === 'right' ? -side : 0) * 0.14;
       const winking = state.eyes === 'wink' ? side < 0 : state.eyes === 'winkLeft' && side > 0;
-      const droop = THREE.MathUtils.clamp(mood.out + state.soaked * 0.7 + (winking ? 0.3 : 0), DROOP.min, DROOP.max);
+      const droop = THREE.MathUtils.clamp(
+        mood.out + state.soaked * 0.7 + state.ducked + (winking ? 0.3 : 0),
+        DROOP.min,
+        DROOP.max,
+      );
       const hanging = Math.max(0, droop);
       const swing = THREE.MathUtils.clamp(
         rising + (tilting - turning) * side + twitching * TWITCH.far + flapping,
         SWING.in,
         SWING.out,
       );
-      const behind = mood.back + state.wind * 0.5 + nodding - listening + twitching * 0.2;
+      const behind = mood.back + state.wind * 0.5 + state.ducked * 0.5 + nodding - listening + twitching * 0.2;
       // Down already, there's nothing left to flop over
       const flopped = awake ? flop * calm * (1 - hanging) : 0;
 

@@ -33,7 +33,7 @@ describe.each(each)('the island of %s', (_, land) => {
     expect(all('rock').length).toBeGreaterThan(15);
     expect(new Set(all('rock').map(({ shape }) => shape)).size).toBe(ROCKS.length);
     expect(all('oak').length).toBeGreaterThan(15);
-    for (const { y } of land.props) expect(y).toBeGreaterThan(0);
+    for (const { kind, y } of land.props) if (kind !== 'post') expect(y).toBeGreaterThan(0);
   });
 
   test('has sea all around, deep enough that nobody walks off the map', () => {

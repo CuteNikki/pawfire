@@ -55,8 +55,12 @@ const WADING = 0.45;
 /** The furthest down anyone sinks. */
 export const SINK_DEPTH = 1.9;
 
+/** How much deeper someone with a floatie goes to get under planks, in metres. */
+export const DUCK_DEPTH = 0.26;
+
 /** Whether a player at `y` can be at a spot: not too far out, and not inside any planks. */
-const canStand = (land: Land, x: number, z: number, y: number) => !land.isTooFar(x, z) && hasRoom(land, x, z, y);
+const canStand = (land: Land, x: number, z: number, y: number, step: number, ducking: number) =>
+  !land.isTooFar(x, z) && hasRoom(land, x, z, y, step, ducking);
 
 /** Brings a player closer to the speed they want. */
 function speedUp(body: Body, { x, z, run }: MoveInput, seconds: number) {
@@ -89,17 +93,18 @@ export function step(land: Land, body: Body, input: MoveInput, seconds: number, 
   }
 
   // Blocked ahead, a player slides along whichever axis is still free
-  if (canEnter(land, body, x, z)) {
+  const floats = input.floats ?? false;
+  if (canEnter(land, body, x, z, floats)) {
     body.x = x;
     body.z = z;
-  } else if (canEnter(land, body, x, body.z)) {
+  } else if (canEnter(land, body, x, body.z, floats)) {
     body.x = x;
-  } else if (canEnter(land, body, body.x, z)) {
+  } else if (canEnter(land, body, body.x, z, floats)) {
     body.z = z;
   }
 
   const floor = surfaceAt(land, body.x, body.z, body.y, PROP_STEP);
-  const floating = input.floats && floor.height < -FLOAT_DEPTH;
+  const floating = floats && floor.height < -FLOAT_DEPTH;
   if (floating) floor.height = -FLOAT_DEPTH;
   // There's nothing to push off from
   if (body.grounded && input.jump && !floating) {
@@ -129,13 +134,15 @@ export function step(land: Land, body: Body, input: MoveInput, seconds: number, 
   body.grounded = !hot;
 }
 
-function canEnter(land: Land, body: Body, x: number, z: number) {
-  const floor = land.floorHeight(x, z, body.y + STEP_HEIGHT);
-  if (!canStand(land, x, z, Math.max(body.y, floor))) return false;
+function canEnter(land: Land, body: Body, x: number, z: number, floats: boolean) {
+  // In the air nobody gets up a step, only over it
+  const step = body.grounded ? STEP_HEIGHT : PROP_STEP;
+  const floor = land.floorHeight(x, z, body.y + step);
+  if (!canStand(land, x, z, Math.max(body.y, floor), step, floats ? DUCK_DEPTH : 0)) return false;
   const climb = floor - body.y;
   if (climb <= 0) return true;
   // The edge of planks is a step, anything else a slope
-  if (climb <= STEP_HEIGHT && land.deckAt(x, z)) return true;
+  if (climb <= step && land.deckAt(x, z)) return true;
   return climb <= Math.max(0.02, Math.hypot(x - body.x, z - body.z) * MAX_SLOPE);
 }
 
@@ -146,7 +153,7 @@ const JUMP_HEIGHT = JUMP_SPEED ** 2 / (2 * GRAVITY);
 export function isReachable(land: Land, x: number, y: number, z: number) {
   const margin = 0.3;
   const floor = land.floorHeight(x, z, y + STEP_HEIGHT);
-  if (!canStand(land, x, z, Math.max(y, floor))) return false;
+  if (!canStand(land, x, z, Math.max(y, floor), STEP_HEIGHT, DUCK_DEPTH)) return false;
   return (
     y >= Math.max(floor, -SINK_DEPTH) - margin && y <= Math.max(floor, -WADE_DEPTH) + JUMP_HEIGHT + HIGHEST_TOP + margin
   );

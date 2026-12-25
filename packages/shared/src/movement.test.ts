@@ -112,6 +112,52 @@ test('the dock can be walked onto from the beach, and off its end into the sea',
   expect(body.y).toBeLessThan(-WADE_DEPTH);
 });
 
+test('nobody gets onto the dock from below it, but over its edge from beside it', () => {
+  // Where it's deep enough to stand under it
+  let along = 0;
+  const under = () => beside(dock, dock.rotation, along);
+  while (land.terrainHeight(under().x, under().z) > -0.45) along += 0.1;
+  const { x, z } = under();
+  const body: Body = { x, z, y: land.terrainHeight(x, z), ...STANDING };
+  step(land, body, { ...still, jump: true }, FRAME);
+  let highest = body.y;
+  walk(body, {}, 1, () => (highest = Math.max(highest, body.y)));
+  expect(highest).toBeLessThan(DOCK.top - 1);
+
+  const next = beside(dock, dock.rotation, along, DOCK.half + 0.7);
+  const jumper: Body = { ...next, y: land.terrainHeight(next.x, next.z), ...STANDING };
+  const way = { x: -Math.cos(dock.rotation), z: Math.sin(dock.rotation) };
+  step(land, jumper, { ...still, ...way, jump: true }, FRAME);
+  let last = jumper.y;
+  walk(jumper, way, 1, () => {
+    // Never up in a flash
+    expect(jumper.y - last).toBeLessThan(0.25);
+    last = jumper.y;
+  });
+  expect(jumper.y).toBeCloseTo(DOCK.top);
+});
+
+test('a floatie carries someone under the dock and out on the other side', () => {
+  const start = beside(dock, dock.rotation, 14, -4);
+  const body: Body = { ...start, y: -FLOAT_DEPTH, ...STANDING };
+  const way = { x: Math.cos(dock.rotation), z: -Math.sin(dock.rotation) };
+  walk(body, { ...way, floats: true }, 3, () => {
+    expect(body.y).toBeCloseTo(-FLOAT_DEPTH);
+    expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
+  });
+  expect((body.x - dock.x) * way.x + (body.z - dock.z) * way.z).toBeGreaterThan(3);
+});
+
+test('players get close to logs with their feet, and to trees with their head', () => {
+  const log = PROPS.find(({ kind }) => kind === 'log')!;
+  const start = beside(log, log.rotation, 2);
+  const body = bodyAt(start.x, start.z);
+  walk(body, { x: -Math.sin(log.rotation), z: -Math.cos(log.rotation) }, 1.5);
+  const away = Math.hypot(body.x - log.x, body.z - log.z);
+  expect(away).toBeGreaterThan(0.3);
+  expect(away).toBeLessThan(0.45);
+});
+
 test('the beach goes on into shallows to wade in, slower with every step, and then drops off', () => {
   // Next to the dock
   const start = beside(dock, dock.rotation, -4, -6);

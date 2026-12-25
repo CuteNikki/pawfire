@@ -1,5 +1,5 @@
 import { makeCoast, type Plan } from './coast';
-import { BRIDGE, deckTop, DOCK, type Deck } from './deck';
+import { BRIDGE, deckTop, DOCK, postsAlong, type Deck } from './deck';
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
 import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
@@ -312,7 +312,14 @@ export class Land {
       const at = beside(dock, dock.rotation, -0.6, 3.2);
       return this.place('rack', at, 0.4, dock.rotation - 0.75);
     });
-    const props = [...this.camp(), ...this.racks, ...this.signs(), ...this.seats(goals), ...this.rails()];
+    const props = [
+      ...this.camp(),
+      ...this.racks,
+      ...this.signs(),
+      ...this.seats(goals),
+      ...this.rails(),
+      ...this.posts(),
+    ];
     for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
@@ -338,22 +345,19 @@ export class Land {
     return this.decks.find((deck) => deckTop(deck, x, z) !== null) ?? null;
   }
 
-  /**
-   * Height a player stands at whose feet can get up to `y`: on a dock or a bridge where there is one, or the ground.
-   * People can also be under a bridge.
-   */
+  /** Height a player stands at whose feet can get up to `y`: on a dock or a bridge that isn't higher up, or the ground. */
   floorHeight(x: number, z: number, y = Infinity) {
     let height = this.terrainHeight(x, z);
     for (const deck of this.decks) {
       const top = deckTop(deck, x, z);
-      if (top !== null && (top <= y || deck.kind === 'dock')) height = Math.max(height, top);
+      if (top !== null && top <= y) height = Math.max(height, top);
     }
     return height;
   }
 
-  /** Whether the sea is too deep to stand in at a spot. */
-  isDeep(x: number, z: number) {
-    return this.floorHeight(x, z) < -WADE_DEPTH;
+  /** Whether the sea is too deep to stand in at a spot, for someone whose feet can get up to `y`. */
+  isDeep(x: number, z: number, y = Infinity) {
+    return this.floorHeight(x, z, y) < -WADE_DEPTH;
   }
 
   /** How many metres a spot is out at sea, with every bay being a part of the island. */
@@ -640,7 +644,7 @@ export class Land {
       );
       if (!isOpen) continue;
       let back = 0;
-      while (back < 12 && this.terrainHeight(...spread(beside(at, turn, -back))) < 0.62) back += 0.25;
+      while (back < 12 && this.terrainHeight(...spread(beside(at, turn, -back))) < DOCK.top - 0.28) back += 0.25;
       const start = beside(at, turn, -back);
       const before = beside(start, turn, -5);
       if (reach.lengthTo(before) === Infinity) continue;
@@ -862,6 +866,22 @@ export class Land {
               : (BRANCHES[kind] ?? 0) * size + (BRANCHES[prop.kind] ?? 0) * prop.scale;
             if (hypot(prop.x - x, prop.z - z) < room) return false;
           }
+  /** What docks stand on, on both sides. */
+  private posts(): Prop[] {
+    return this.decks.flatMap((dock) => {
+      if (dock.kind !== 'dock') return [];
+      return postsAlong(dock).flatMap((along) =>
+        [-1, 1].map((side) =>
+          this.place(
+            'post',
+            beside(dock, dock.rotation, along, side * (dock.half + DOCK.posts.aside)),
+            DOCK.posts.radius,
+          ),
+        ),
+      );
+    });
+  }
+
         }
       }
       // One after the other, for no two next to each other to be the same

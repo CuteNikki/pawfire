@@ -28,8 +28,8 @@ const EVERY = 1.5;
 /** How fast someone has to come down to make a splash, in m/s. */
 const HARD = 1.5;
 
-/** Whether there's water at a spot, and nothing over it. */
-const isWet = (x: number, z: number) => land.terrainHeight(x, z) < -0.04 && !land.deckAt(x, z);
+/** Whether there's water at a spot. */
+const isWet = (x: number, z: number) => land.terrainHeight(x, z) < -0.04;
 
 /** Rings and trails on the water, and drops in the air. */
 export class Splashes {

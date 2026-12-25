@@ -360,7 +360,7 @@ export class OrbitCamera {
     const { position } = this.camera;
     position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     position.multiplyScalar(distance).add(this.focus);
-    position.y = Math.max(position.y, cameraFloor(position.x, position.z));
+    position.y = Math.max(position.y, cameraFloor(position.x, position.z, this.focus.y));
     this.camera.lookAt(this.focus);
     this.camera.rotateX(pitch - this.shown.pitch);
   }

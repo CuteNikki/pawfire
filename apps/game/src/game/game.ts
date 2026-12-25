@@ -1562,7 +1562,7 @@ export class Game {
     const time = (this.sinking = sinking + seconds);
     const target = -WADE_DEPTH - 0.04 - sinkDepth(time, SINK_DEPTH - WADE_DEPTH);
     body.y += (target - body.y) * (1 - Math.exp(-14 * seconds));
-    if (land.floorHeight(body.x, body.z) > -SINK_DEPTH) {
+    if (land.terrainHeight(body.x, body.z) > -SINK_DEPTH) {
       // Out to where the coast is further away
       const from = (dx: number, dz: number) => land.coastDistance(body.x + dx, body.z + dz);
       const [outX, outZ] = [from(1, 0) - from(-1, 0), from(0, 1) - from(0, -1)];
@@ -1689,7 +1689,7 @@ export class Game {
       seconds,
       extras.in(this.seasonSeen),
     );
-    if (this.body.y <= -WADE_DEPTH && land.isDeep(this.body.x, this.body.z)) {
+    if (this.body.y <= -WADE_DEPTH && land.isDeep(this.body.x, this.body.z, this.body.y)) {
       this.sinking = 0;
       this.body.grounded = false;
       this.errand = this.before = this.seat = this.heading = null;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { archAt, between, BRIDGE, createRandom, type Deck } from '@campfire/shared';
+import { archAt, BEAMS, between, BRIDGE, createRandom, DOCK, PLANK, postsAlong, type Deck } from '@campfire/shared';
 
 import { painted } from './painted';
 import { seeThrough, type Air } from './scatter';
@@ -22,10 +22,10 @@ function planks(random: () => number, { length, half, top }: Deck, size: number,
     const along = (i + 0.5) * step;
     const slope = (heightAt(along + 0.05) - heightAt(along - 0.05)) / 0.1;
     return painted(
-      new THREE.BoxGeometry(half * 2 + between(random, 0, 0.16), 0.1, step - 0.05)
+      new THREE.BoxGeometry(half * 2 + between(random, 0, 0.16), PLANK, step - 0.05)
         .rotateY(between(random, -0.012, 0.012))
         .rotateX(-Math.atan(slope))
-        .translate(between(random, -0.04, 0.04), top - 0.05 + heightAt(along), along),
+        .translate(between(random, -0.04, 0.04), top - PLANK / 2 + heightAt(along), along),
       new THREE.Color(WOOD.light).multiplyScalar(between(random, 0.88, 1.1)),
     );
   });
@@ -36,12 +36,17 @@ const post = (x: number, y: number, z: number, height: number, [thin, thick]: re
 
 function makeDock(deck: Deck, random: () => number) {
   const { half, length, top } = deck;
+  const high = BEAMS - PLANK;
   const beams = [-0.6, 0.6].map((part) =>
-    painted(new THREE.BoxGeometry(0.16, 0.18, length).translate(part * half, top - 0.19, length / 2), WOOD.dark),
+    painted(
+      new THREE.BoxGeometry(0.16, high, length).translate(part * half, top - PLANK - high / 2, length / 2),
+      WOOD.dark,
+    ),
   );
-  const posts: THREE.BufferGeometry[] = [];
-  for (let along = 2; along <= length; along += 4.4)
-    for (const side of [-1, 1]) posts.push(post(side * (half + 0.08), top + 0.4, along, 5, [0.13, 0.15]));
+  const { aside, radius } = DOCK.posts;
+  const posts = postsAlong(deck).flatMap((along) =>
+    [-1, 1].map((side) => post(side * (half + aside), top + 0.4, along, 5, [radius - 0.02, radius])),
+  );
   return [...planks(random, deck, 0.5, () => 0), ...beams, ...posts];
 }
 
@@ -57,7 +62,7 @@ function makeBridge(deck: Deck, random: () => number) {
     wood.computeVertexNormals();
     return painted(wood.translate(x, top + y, 0), color);
   };
-  const { beams, rail, thick } = BRIDGE;
+  const { rail, thick } = BRIDGE;
   const sides = [-1, 1].flatMap((side) => {
     const x = side * (half - thick);
     const posts = Array.from({ length: 6 }, (_, i) => {
@@ -72,7 +77,7 @@ function makeBridge(deck: Deck, random: () => number) {
     return [
       bent(x, rail - 0.05, [thick * 2, 0.1], WOOD.light, 0.05),
       bent(x, rail * 0.48, [0.05, 0.07], WOOD.dark),
-      bent(side * (half - 0.2), -beams + 0.08, [0.17, 0.2], WOOD.dark),
+      bent(side * (half - 0.2), 0.08 - BEAMS, [0.17, 0.2], WOOD.dark),
       ...posts,
       // What holds it up at the banks
       ...[1.7, length - 1.7].map((along) =>
