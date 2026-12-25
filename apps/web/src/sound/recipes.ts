@@ -275,23 +275,15 @@ const stepsOn = (ground: keyof typeof STEPS, level: number): Made => ({
 
 const RECIPES = {
   // Menus
-  click: { group: 'menus', level: 0.3, make: () => wood(NOTES.d5, 0.035) },
-  tick: { group: 'menus', level: 0.12, make: () => wood(NOTES.a5, 0.014) },
-  switchOn: { group: 'menus', level: 0.28, make: () => tune([NOTES.d5, NOTES.a5], 0.055, (note) => wood(note, 0.04)) },
-  switchOff: { group: 'menus', level: 0.28, make: () => tune([NOTES.a5, NOTES.d5], 0.055, (note) => wood(note, 0.04)) },
-  open: { group: 'menus', level: 0.26, make: () => tune([NOTES.g4, NOTES.d5], 0.05, (note) => wood(note, 0.07)) },
-  close: { group: 'menus', level: 0.22, make: () => tune([NOTES.d5, NOTES.g4], 0.05, (note) => wood(note, 0.06)) },
-  wrong: { group: 'menus', level: 0.35, make: () => tune([233, 196], 0.12, (note) => wood(note, 0.1)) },
-  talkOn: {
-    group: 'menus',
-    level: 0.16,
-    make: () => tune([NOTES.e5, NOTES.a5], 0.05, (note) => tone(0.1, note, swell(0.1, 0.2))),
-  },
-  talkOff: {
-    group: 'menus',
-    level: 0.13,
-    make: () => tune([NOTES.a5, NOTES.e5], 0.05, (note) => tone(0.1, note, swell(0.1, 0.2))),
-  },
+  click: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('click', 6) },
+  tick: { group: 'menus', level: 0.3, varies: 0.05, files: recordings('tick', 6) },
+  switchOn: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('switchOn', 4) },
+  switchOff: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('switchOff', 4) },
+  open: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('open', 4) },
+  close: { group: 'menus', level: 0.45, varies: 0.05, files: recordings('close', 4) },
+  wrong: { group: 'menus', level: 0.6, varies: 0.05, files: recordings('wrong', 3) },
+  talkOn: { group: 'menus', level: 0.45, varies: 0.05, files: recordings('talkOn', 3) },
+  talkOff: { group: 'menus', level: 0.4, varies: 0.05, files: recordings('talkOff', 3) },
 
   // Messages
   message: {
