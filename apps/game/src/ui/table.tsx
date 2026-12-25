@@ -14,6 +14,9 @@ const PIECES: Record<Promotion, string> = { q: 'Queen', r: 'Rook', b: 'Bishop', 
 /** From when on it shows how much time is left for a move, in seconds. */
 const HURRY = 30;
 
+/** How long it asks whether they really want to give up, in ms. */
+const ASKED_FOR = 4000;
+
 /** How many seconds are left until then, once there aren't many. */
 function useHurry(session: Session, until: number | null) {
   const [left, setLeft] = useState<number | null>(null);
@@ -60,6 +63,13 @@ export function TablePanel({ session, hidden }: { session: Session; hidden: bool
   const [isAsked, setAsked] = useState(false);
   const isOn = board !== null && board.turn !== null;
   if (!isOn && isAsked) setAsked(false);
+
+  // Whoever doesn't answer goes on
+  useEffect(() => {
+    if (!isAsked) return;
+    const timer = setTimeout(() => setAsked(false), ASKED_FOR);
+    return () => clearTimeout(timer);
+  }, [isAsked]);
 
   useEffect(() => {
     if (!isOn || hidden) return;
@@ -112,7 +122,6 @@ export function TablePanel({ session, hidden }: { session: Session; hidden: bool
               variant={isAsked ? 'destructive' : 'secondary'}
               className='font-bold'
               onClick={() => (isAsked ? session.giveUp() : setAsked(true))}
-              onBlur={() => setAsked(false)}
             >
               <ActionKey name='E' button='north' />
               {isAsked ? 'Sure?' : 'Give up'}
