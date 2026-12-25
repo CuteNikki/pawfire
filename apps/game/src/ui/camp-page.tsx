@@ -9,6 +9,7 @@ import { useStore } from '@/store';
 import { CampDetails } from './camp-details';
 import { SkySettings } from './camp-settings';
 import { IslandPicker } from './island-picker';
+import { KeptOutList } from './kept-out';
 import { Panels } from './settings';
 
 /** How long it says so after copying, in ms. */
@@ -97,6 +98,7 @@ export function CampPage({ session }: { session: Session }) {
           ),
         },
         { name: 'Time and weather', content: sky },
+        { name: 'Kept out', content: <KeptOutList /> },
       ]}
     />
   );

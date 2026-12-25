@@ -9,6 +9,7 @@ import { Invite } from './camp-page';
 import { SkySettings } from './camp-settings';
 import { NewCamp, Problem, targetOf, useBusy } from './camps';
 import { IslandPicker } from './island-picker';
+import { KeptOutList } from './kept-out';
 import { Panels } from './settings';
 
 /** The player's own camp, to change it or go there, or to make one. */
@@ -83,6 +84,7 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
               </SkySettings>
             ),
           },
+          { name: 'Kept out', content: <KeptOutList /> },
         ]}
       />
       {problem}
