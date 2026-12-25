@@ -463,7 +463,7 @@ const RECIPES = {
   /** Something small tugs on the line, twice. */
   nibble: { group: 'world', level: 0.4, varies: 0.1, files: recordings('nibble', 10) },
   /** Line runs off the reel while something large pulls on it. */
-  bite: { group: 'world', level: 0.5, varies: 0.08, files: recordings('bite', 8) },
+  bite: { group: 'world', level: 0.5, varies: 0.08, files: recordings('bite', 6) },
   struggle: { group: 'world', level: 0.3, variants: 4, varies: 0.2, make: (random) => splash(random, 0.5, 0.7) },
   gurgle: {
     group: 'world',
