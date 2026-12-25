@@ -4,7 +4,7 @@ import {
   beside,
   CATCHES,
   DAY_LENGTH,
-  EMPTY_TABLE,
+  emptyTable,
   EVERYONES_CAMP,
   GAMES,
   hasAurora,
@@ -317,9 +317,9 @@ describe('at a table', () => {
     const all = setup();
     const { camp, join } = all;
     const [anna, ben, cleo] = [join('anna', by(0)), join('ben', by(1)), join('cleo')];
-    camp.handle('anna', { type: 'sit-down', table, seat: 0 });
+    camp.handle('anna', { type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
     expect(cleo.at(-1)).toMatchObject({ type: 'table', table, state: { seats: ['anna', null], moves: null } });
-    camp.handle('ben', { type: 'sit-down', table, seat: 1 });
+    camp.handle('ben', { type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
     const play = (id: string, to: number, at: number) => camp.handle(id, { type: 'play', move: put(to), at });
     return { ...all, anna, ben, cleo, play };
   };
@@ -347,23 +347,57 @@ describe('at a table', () => {
     play('anna', 6, 4);
     expect(cleo.at(-1)).toMatchObject({ type: 'table', state: { ended: { winner: 0, how: 'played' } } });
     // Once more, with the other one beginning
-    camp.handle('anna', { type: 'again' });
-    expect(cleo.at(-1)).toMatchObject({ state: { again: [true, false], moves: { length: 5 } } });
-    camp.handle('ben', { type: 'again' });
-    expect(cleo.at(-1)).toMatchObject({ state: { first: 1, moves: [], ended: null, again: [false, false] } });
+    camp.handle('anna', { type: 'next-game', game: 'ticTacToe' });
+    expect(cleo.at(-1)).toMatchObject({ state: { wants: ['ticTacToe', null], moves: { length: 5 } } });
+    camp.handle('ben', { type: 'next-game', game: 'ticTacToe' });
+    expect(cleo.at(-1)).toMatchObject({ state: { first: 1, moves: [], ended: null, wants: [null, null] } });
+  });
+
+  test('any game can be played at any table, once both want the same', () => {
+    const { camp, clock, join } = setup();
+    const cleo = join('cleo');
+    join('anna', by(0));
+    join('ben', by(1));
+    camp.handle('anna', { type: 'sit-down', table, seat: 0, game: 'chess' });
+    expect(cleo.at(-1)).toMatchObject({ state: { game: 'chess', seats: ['anna', null], moves: null } });
+    // She changes her mind while she waits, which Ben hasn't seen yet
+    camp.handle('anna', { type: 'next-game', game: 'connectFour' });
+    expect(cleo.at(-1)).toMatchObject({ state: { game: 'connectFour', seats: ['anna', null] } });
+    camp.handle('ben', { type: 'sit-down', table, seat: 1, game: 'chess' });
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', null] } });
+    camp.handle('ben', { type: 'sit-down', table, seat: 1, game: 'connectFour' });
+    expect(cleo.at(-1)).toMatchObject({ state: { game: 'connectFour', seats: ['anna', 'ben'], moves: [] } });
+
+    // Not in the middle of a game
+    const { length } = cleo;
+    camp.handle('ben', { type: 'next-game', game: 'checkers' });
+    expect(cleo.length).toBe(length);
+    camp.handle('ben', { type: 'give-up' });
+    camp.handle('ben', { type: 'next-game', game: 'checkers' });
+    expect(cleo.at(-1)).toMatchObject({ state: { game: 'connectFour', wants: [null, 'checkers'] } });
+    clock.now = 3000;
+    camp.handle('anna', { type: 'next-game', game: 'connectFour' });
+    expect(cleo.at(-1)).toMatchObject({ state: { ended: { winner: 0 }, wants: ['connectFour', 'checkers'] } });
+    camp.handle('anna', { type: 'next-game', game: 'checkers' });
+    expect(cleo.at(-1)).toMatchObject({ state: { game: 'checkers', first: 1, moves: [], ended: null } });
+
+    // The last one stays on the table
+    camp.handle('anna', { type: 'get-up' });
+    camp.handle('ben', { type: 'get-up' });
+    expect(cleo.at(-1)).toMatchObject({ state: emptyTable('checkers') });
   });
 
   test('nobody gets a seat that is taken, or far away, or two of them', () => {
     const { camp, cleo, join } = sitDown();
-    camp.handle('cleo', { type: 'sit-down', table, seat: 0 });
+    camp.handle('cleo', { type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
     expect(cleo.at(-1)).toMatchObject({ type: 'table', state: { seats: ['anna', 'ben'] } });
-    camp.handle('cleo', { type: 'sit-down', table: table ? 0 : 1, seat: 0 });
+    camp.handle('cleo', { type: 'sit-down', table: table ? 0 : 1, seat: 0, game: 'chess' });
     expect(cleo.at(-1)).toMatchObject({ type: 'table', state: { seats: [null, null] } });
     camp.handle('ben', { type: 'get-up' });
-    camp.handle('anna', { type: 'sit-down', table, seat: 1 });
+    camp.handle('anna', { type: 'sit-down', table, seat: 1, game: 'ticTacToe' });
     expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', null] } });
     expect(join('dora')[0]).toMatchObject({ tables: { length: TABLES.length } });
-    camp.handle('dora', { type: 'sit-down', table: 99, seat: 0 });
+    camp.handle('dora', { type: 'sit-down', table: 99, seat: 0, game: 'chess' });
   });
 
   test('giving up, getting up and walking off lose the game', () => {
@@ -383,7 +417,7 @@ describe('at a table', () => {
     expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', null], ended: { winner: 0, how: 'left' } } });
     // The board is empty again once nobody is there
     camp.handle('anna', { type: 'get-up' });
-    expect(cleo.at(-1)).toMatchObject({ state: EMPTY_TABLE });
+    expect(cleo.at(-1)).toMatchObject({ state: emptyTable('ticTacToe') });
   });
 
   test('someone who lost the connection can go on, but only for a while', () => {
@@ -430,7 +464,7 @@ describe('at a table', () => {
     join('mod', by(0));
     camp.setRole('mod', 'moderator');
     camp.haunt('mod', { hidden: true });
-    camp.handle('mod', { type: 'sit-down', table, seat: 0 });
+    camp.handle('mod', { type: 'sit-down', table, seat: 0, game: 'ticTacToe' });
     expect(cleo.at(-1)).toEqual({ type: 'left', id: 'mod' });
   });
 });

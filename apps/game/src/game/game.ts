@@ -45,6 +45,7 @@ import {
   type DanceMove,
   type Emote,
   type Food,
+  type GameName,
   type LandSeed,
   type Look,
   type PickedEmote,
@@ -1088,9 +1089,10 @@ export class Game {
         break;
       }
       case 'table':
+        // Once, and not again for whatever they want next
+        if (!this.world.boards.views[event.table]?.state?.ended) this.celebrate(event);
         this.world.boards.set(event.table, event.state);
         this.table.check(event.table, this.body);
-        this.celebrate(event);
         break;
       case 'played':
         this.world.boards.played(event.table, event.move, event.until);
@@ -1587,7 +1589,10 @@ export class Game {
     if (this.table.sits) kind = null;
     const { offer } = this;
     const isSame =
-      seat?.at === offer?.seat?.at && seat?.seat === offer?.seat?.seat && seat?.other === offer?.seat?.other;
+      seat?.game === offer?.seat?.game &&
+      seat?.at === offer?.seat?.at &&
+      seat?.seat === offer?.seat?.seat &&
+      seat?.other === offer?.seat?.other;
     if (kind === (offer?.kind ?? null) && isSame) return;
     this.offer = kind && { kind, ...(seat && { seat }) };
     this.onOffer(this.offer && { ...this.offer, slot: this.offerSpot.element });
@@ -1615,8 +1620,14 @@ export class Game {
     this.table.next();
   }
 
+  /** Plays that at the table close by, or next at the one where they sit. */
+  playGame(game: GameName) {
+    if (this.table.sits) this.table.want(game);
+    else if (this.offer?.seat) this.sitDown(this.offer.seat, game);
+  }
+
   /** Walks to a seat and sits down there. */
-  private sitDown(free: FreeSeat) {
+  private sitDown(free: FreeSeat, game: GameName) {
     if (this.hidden) {
       this.me.tell(['Nobody can see me'], NO_SEAT_SECONDS);
       return;
@@ -1632,7 +1643,7 @@ export class Game {
         this.seat = null;
         this.speed = this.body.vx = this.body.vz = 0;
         this.sendPose(performance.now());
-        this.send({ type: 'sit-down', table: free.at, seat: free.seat });
+        this.send({ type: 'sit-down', table: free.at, seat: free.seat, game });
         return;
       }
       const yaw = next ? Math.atan2(next.x - spot.x, next.z - spot.z) : facing;
@@ -1703,7 +1714,8 @@ export class Game {
     }
     switch (this.offer?.kind) {
       case 'play':
-        if (this.offer.seat) this.sitDown(this.offer.seat);
+        // Whoever is there first picks one of them
+        if (this.offer.seat?.other) this.sitDown(this.offer.seat, this.offer.seat.game);
         break;
       case 'kindle':
         this.send({ type: 'kindle' });

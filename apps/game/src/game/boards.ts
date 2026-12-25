@@ -42,8 +42,8 @@ export interface Play {
   check: boolean;
   /** What their pawn would become, while they have to say so. */
   promotes: Promotion | null;
-  /** Who wants to play once more. */
-  again: { mine: boolean; theirs: boolean };
+  /** What both want to play next, once it's over. */
+  wants: { mine: GameName | null; theirs: GameName | null };
   /** Until when whoever's turn it is has to move, on the server's clock. */
   until: number;
 }
@@ -107,7 +107,7 @@ export class Boards {
     const { state, match, game } = found?.view ?? {};
     if (!found || !state || !game) return null;
     const { seat } = found;
-    const { ended, again, until, seats } = state;
+    const { ended, wants, until, seats } = state;
     const other = otherSeat(seat);
     const isOn = match && !match.result && !ended;
     const isMine = isOn && this.isTurnOf(found.view, seat);
@@ -122,7 +122,7 @@ export class Boards {
       outcome,
       check: Boolean(isOn && game === 'chess' && found.view.marked.length),
       promotes: this.promoting && this.into,
-      again: { mine: again[seat], theirs: again[other] },
+      wants: { mine: wants[seat], theirs: wants[other] },
       until,
     };
   }
@@ -255,8 +255,7 @@ export class Boards {
     for (const light of this.lights) light.glow = dark * SHINES.bright;
     this.glasses?.update(seconds, dark, height);
     for (const view of this.views) {
-      view.root.visible = view.root.position.distanceTo(eyes) < SEEN;
-      if (view.root.visible) view.update(seconds);
+      view.update(seconds, view.root.position.distanceTo(eyes) < SEEN);
     }
   }
 

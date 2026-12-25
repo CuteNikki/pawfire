@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import {
   EMPTY,
-  GAMES,
+  firstGame,
   lettered,
   Match,
   RULES,
@@ -27,6 +27,11 @@ const GOES = 0.28;
 const HELD = 0.035;
 /** How those that won hop, or a king in danger trembles. */
 const HOPS = { high: 0.03, speed: 7, apart: 0.7 };
+
+/** How long another board takes to be there, in seconds, how big it is at first, and how much too big it gets. */
+const GROWS = 0.3;
+const GROWN = 0.6;
+const BULGE = 0.05;
 
 const TINTS = {
   /** From where to where the last one went. */
@@ -65,12 +70,15 @@ const NO_CHOICE: Choice = { cursor: null, picked: null, targets: [] };
 /** The pieces on one table, which everyone sees, and what a player can do with them. */
 export class BoardView {
   readonly root = new THREE.Group();
-  readonly game: GameName;
+  game: GameName;
   state: TableState | null = null;
   match: Match | null = null;
   /** Hears when a piece is put down, and whether it takes another one. */
   onPiece: (at: THREE.Vector3, takes: boolean) => void = () => {};
-  /** Turned to the side of whoever began. */
+  /** What it's played on, and for how long that has been there, in seconds. */
+  private top: THREE.Object3D;
+  private changed = Infinity;
+  /** The pieces, turned to the side of whoever began. */
   private board = new THREE.Group();
   private pieces: Piece[] = [];
   /** The cells to look at: those that won, or a king in danger. */
@@ -88,14 +96,21 @@ export class BoardView {
     readonly table: Prop,
     private maker: PieceMaker,
   ) {
-    this.game = GAMES[table.shape] ?? GAMES[0];
+    this.game = firstGame(table);
     const { x, y, z, rotation } = table;
     this.root.position.set(x, y, z);
     this.root.rotation.y = rotation;
     this.root.add(this.board);
     this.root.updateMatrixWorld(true);
+    this.shapes = this.makeShapes();
+    this.top = this.maker.makeBoard(this.game);
+    this.root.add(this.top);
+  }
+
+  /** What cells are marked with. */
+  private makeShapes() {
     const cell = CELLS[this.game];
-    this.shapes = this.stands
+    return this.stands
       ? {
           square: new THREE.CircleGeometry(cell * 0.44, 24),
           dot: new THREE.RingGeometry(cell * 0.3, cell * 0.42, 24),
@@ -106,6 +121,21 @@ export class BoardView {
           dot: new THREE.CircleGeometry(cell * 0.17, 18).rotateX(-Math.PI / 2),
           ring: new THREE.RingGeometry(cell * 0.38, cell * 0.47, 28).rotateX(-Math.PI / 2),
         };
+  }
+
+  /** Puts another board on the table. The pieces of the last one go along with it. */
+  private change(game: GameName) {
+    this.game = game;
+    this.match = null;
+    for (const { mesh } of [...this.pieces, ...this.gone]) mesh.removeFromParent();
+    this.pieces = [];
+    this.gone = [];
+    for (const shape of Object.values(this.shapes)) shape.dispose();
+    this.shapes = this.makeShapes();
+    this.top.removeFromParent();
+    this.top = this.maker.makeBoard(game);
+    this.root.add(this.top);
+    this.changed = 0;
   }
 
   /** The middle of the board, in the world. */
@@ -122,6 +152,7 @@ export class BoardView {
   /** What's going on there now. */
   set(state: TableState) {
     const before = this.state;
+    if (state.game !== this.game) this.change(state.game);
     this.state = state;
     const isSame = this.match && state.moves && before?.moves && before.first === state.first;
     const known = this.match?.moves.length ?? 0;
@@ -256,7 +287,16 @@ export class BoardView {
     this.board.add(this.ghost);
   }
 
-  update(seconds: number) {
+  /** `isClose` is whether anyone could tell the pieces apart from there. */
+  update(seconds: number, isClose: boolean) {
+    this.changed += seconds;
+    const part = THREE.MathUtils.clamp(this.changed / GROWS, 0, 1);
+    // Out of the top of the table, a little too far, and back
+    this.top.scale.setScalar(1 + (GROWN - 1) * (1 - part) ** 2 + Math.sin(part * Math.PI) * BULGE);
+    // About the top of the table, not the ground
+    this.top.position.y = TABLE.height * (1 - this.top.scale.y);
+    this.board.visible = isClose;
+    if (!isClose) return;
     this.time += seconds;
     const isOver = this.match !== null && this.match.result !== null;
     for (const piece of this.pieces) this.move(piece, seconds, isOver);

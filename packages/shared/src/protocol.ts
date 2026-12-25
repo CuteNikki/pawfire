@@ -2,7 +2,7 @@ import { parseCode, parseDetails, type CampAbout, type CampDetails } from './cam
 import { isFood, type Food, type Snack } from './cooking';
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
-import { PROMOTIONS, type Move } from './games';
+import { isGame, PROMOTIONS, type GameName, type Move } from './games';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 import type { Bars, Because, Measure, Role } from './moderation';
 import type { Party, PartyInvite, PartyNews } from './parties';
@@ -163,14 +163,17 @@ export type ClientEvent =
   | { type: 'snowball' }
   | ({ type: 'throw' } & Throw)
   | { type: 'splat'; to: string }
-  /** Sits down at a table to play, where a game begins as soon as there are two, and gets up again. */
-  | { type: 'sit-down'; table: number; seat: Seat }
+  /**
+   * Sits down at a table to play, where a game begins as soon as there are two, and gets up again. Whoever is there first
+   * picks the game, and the other one has to want the same.
+   */
+  | { type: 'sit-down'; table: number; seat: Seat; game: GameName }
   | { type: 'get-up' }
   /** `at` is how many moves there were before that one, to know which position it's for. */
   | { type: 'play'; move: Move; at: number }
   | { type: 'give-up' }
-  /** Wants to play once more. */
-  | { type: 'again' }
+  /** Wants to play that next, while they wait for someone, or once it's over, where both have to want the same. */
+  | { type: 'next-game'; game: GameName }
   /** Goes back to the fire in the middle, such as when they are stuck. */
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. */
@@ -422,12 +425,14 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'snowball':
     case 'get-up':
     case 'give-up':
-    case 'again':
       return { type: event.type };
     case 'sit-down': {
-      const { table, seat } = event;
-      return isCell(table) && (seat === 0 || seat === 1) ? { type: 'sit-down', table, seat } : null;
+      const { table, seat, game } = event;
+      const isSeat = isCell(table) && (seat === 0 || seat === 1);
+      return isSeat && isGame(game) ? { type: 'sit-down', table, seat, game } : null;
     }
+    case 'next-game':
+      return isGame(event.game) ? { type: 'next-game', game: event.game } : null;
     case 'play': {
       const move = parseMove(event.move);
       return move && isCell(event.at) ? { type: 'play', move, at: event.at } : null;

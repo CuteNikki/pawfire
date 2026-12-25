@@ -4,6 +4,7 @@ import {
   type DanceMove,
   type Find,
   type Food,
+  type GameName,
   type Look,
   type Pace,
   type PickedEmote,
@@ -508,6 +509,11 @@ export class Session {
   /** What a pawn becomes, or null to leave it where it was. */
   promote(into: Promotion | null) {
     this.game.promote(into);
+  }
+
+  /** Plays that at the table close by, or next at the one where they sit. */
+  playGame(game: GameName) {
+    this.game.playGame(game);
   }
 
   /** Looks at the board or around, or plays once more when it's over. */

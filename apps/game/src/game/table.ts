@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { createRandom, GAMES, isDark, RULES, TABLE, type GameName, type Prop } from '@campfire/shared';
+import { createRandom, isDark, RULES, TABLE, type GameName } from '@campfire/shared';
 
 import { bench, box, DEEP, plankColor } from './carpentry';
 import { WOOD } from './decks';
@@ -112,10 +112,29 @@ export function makeLantern() {
   return lantern;
 }
 
-/** A table for a game, with a bench for each of the two. `index` counts them, for no two to be the same. */
-export function makeTable(_air: Air, index: number, { shape }: Prop) {
+/** What a game is played on, for putting it on a table. */
+export function makeBoard(game: GameName) {
+  const group = new THREE.Group();
+  const wood = toon({ vertexColors: true });
+  if (game === 'connectFour') {
+    const { walls, feet } = rack(game);
+    const blue = toon({ color: COLORS.rack });
+    group.add(
+      ...walls.map((wall) => outlined(wall, blue, fineLine, true)),
+      outlined(mergeGeometries(feet), wood, fineLine, true),
+    );
+    return group;
+  }
+  const { edge, squares } = flatBoard(game);
+  const board = new THREE.Mesh(mergeGeometries(squares), wood);
+  board.receiveShadow = true;
+  group.add(outlined(mergeGeometries(edge), wood, fineLine, true), board);
+  return group;
+}
+
+/** A table with a bench for each of the two, for any game. `index` counts them, for no two to be the same. */
+export function makeTable(_air: Air, index: number) {
   const random = createRandom(70 + index);
-  const game = GAMES[shape] ?? GAMES[0];
   const { half, depth, height, bench: seat } = TABLE;
   const wide = (depth * 2) / PLANKS_ACROSS;
   const top = Array.from({ length: PLANKS_ACROSS }, (_, i) =>
@@ -148,19 +167,6 @@ export function makeTable(_air: Air, index: number, { shape }: Prop) {
   // Nobody would play on a board under snow, but it stays on the benches
   group.add(outlined(mergeGeometries([...top, ...legs]), wood));
   group.add(outlined(mergeGeometries(benches), snowy(toon({ vertexColors: true }))));
-  if (game === 'connectFour') {
-    const { walls, feet } = rack(game);
-    const blue = toon({ color: COLORS.rack });
-    group.add(
-      ...walls.map((wall) => outlined(wall, blue, fineLine, true)),
-      outlined(mergeGeometries(feet), wood, fineLine, true),
-    );
-  } else {
-    const { edge, squares } = flatBoard(game);
-    const board = new THREE.Mesh(mergeGeometries(squares), wood);
-    board.receiveShadow = true;
-    group.add(outlined(mergeGeometries(edge), wood, fineLine, true), board);
-  }
   group.add(makeLantern());
   return group;
 }

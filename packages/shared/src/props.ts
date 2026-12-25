@@ -36,7 +36,7 @@ export interface Prop extends Point {
   scale: number;
   /** Players can't get closer to its middle than this. */
   radius: number;
-  /** Which of its shapes a rock has, or which of the games a table is for. */
+  /** Which of its shapes a rock has, or which of the games is on a table at first. */
   shape: number;
   /** The boards of a sign, from top to bottom. */
   boards?: readonly Board[];

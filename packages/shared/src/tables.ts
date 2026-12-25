@@ -1,4 +1,4 @@
-import type { GameName, Move } from './games';
+import { GAMES, type GameName, type Move } from './games';
 import { beside, type Point, type Prop } from './props';
 
 /** The two sides of a table that people sit on. */
@@ -19,14 +19,17 @@ export const TABLE = {
 /** How much room one needs all around, in metres. */
 export const TABLE_ROOM = 1.4;
 
-/** Which game is played where around the fire: how far around it and how far away from it, on everyone's island. */
+/**
+ * Where they are around the fire on everyone's island: how far around it and how far away from it. Any game can be played
+ * at any of them, but there's a different one on each at first, to see what there is.
+ */
 export const TABLES: readonly { game: GameName; turn: number; away: number }[] = [
   { game: 'chess', turn: -0.66, away: 9.6 },
   { game: 'checkers', turn: 0.7, away: 9.6 },
   { game: 'connectFour', turn: 2.45, away: 9.6 },
   { game: 'ticTacToe', turn: -2.05, away: 9.6 },
 ];
-/** The games of the tables on an island, in the order they have in `props`. */
+/** The tables on an island, in the order they have in `props`. */
 export const tablesOn = (props: readonly Prop[]) => props.filter(({ kind }) => kind === 'table');
 
 /** How far from a seat someone can be to sit down there, or before they have left it, in metres. */
@@ -48,6 +51,8 @@ export interface Ending {
 
 /** What's going on at a table. */
 export interface TableState {
+  /** The one that's played, or was played there last. */
+  game: GameName;
   /** The ids of those who sit there. */
   seats: readonly [string | null, string | null];
   /** Who began. */
@@ -58,18 +63,22 @@ export interface TableState {
   ended: Ending | null;
   /** Until when whoever's turn it is has to move, on the server's clock in ms. */
   until: number;
-  /** Who wants to play once more. */
-  again: readonly [boolean, boolean];
+  /** What each of them wants to play next, once it's over. */
+  wants: readonly [GameName | null, GameName | null];
 }
 
-export const EMPTY_TABLE: TableState = {
+/** A table with nobody at it. */
+export const emptyTable = (game: GameName): TableState => ({
+  game,
   seats: [null, null],
   first: 0,
   moves: null,
   ended: null,
   until: 0,
-  again: [false, false],
-};
+  wants: [null, null],
+});
+/** Which game is on a table before anyone has played there. */
+export const firstGame = ({ shape }: Prop): GameName => GAMES[shape] ?? GAMES[0];
 
 /** How long someone can think about a move, in ms. */
 export const THINK_TIME = 180_000;

@@ -1,6 +1,6 @@
 import {
-  EMPTY_TABLE,
-  GAMES,
+  emptyTable,
+  firstGame,
   Match,
   otherSeat,
   SEAT_REACH,
@@ -8,6 +8,7 @@ import {
   SEATS,
   THINK_TIME,
   type Ending,
+  type GameName,
   type Move,
   type Pose,
   type Prop,
@@ -39,7 +40,7 @@ export class Tables {
     private now: () => number,
     private tell: (event: ServerEvent) => void,
   ) {
-    this.tables = props.map(() => ({ state: EMPTY_TABLE, match: null, away: null }));
+    this.tables = props.map((prop) => ({ state: emptyTable(firstGame(prop)), match: null, away: null }));
   }
 
   get states() {
@@ -62,15 +63,16 @@ export class Tables {
     return null;
   }
 
-  /** Whether the seat was free. With two of them, it begins. */
-  sit(id: string, at: number, seat: Seat) {
+  /** Whether the seat was free, and whoever waits there wants to play the same. With two of them, it begins. */
+  sit(id: string, at: number, seat: Seat, game: GameName) {
     const table = this.tables[at];
     if (!table || table.state.seats[seat] !== null || this.seatOf(id)) return false;
     const other = table.state.seats[otherSeat(seat)];
+    if (other !== null && table.state.game !== game) return false;
     const seats = this.seated(table, seat, id);
     // Whoever has waited begins
-    if (other !== null) this.begin(at, table, seats, otherSeat(seat));
-    else this.change(at, table, { ...EMPTY_TABLE, seats });
+    if (other !== null) this.begin(at, table, game, seats, otherSeat(seat));
+    else this.wait(at, table, game, seats);
     return true;
   }
 
@@ -103,16 +105,25 @@ export class Tables {
     this.end(found.at, found.table, { winner: otherSeat(found.seat), how: 'gaveUp' });
   }
 
-  /** The other one begins, once both want to. */
-  again(id: string) {
+  /** Someone wants to play that next. Once both want the same, the other one begins. */
+  next(id: string, game: GameName) {
     const found = this.seatOf(id);
-    if (!found?.table.state.ended) return;
+    if (!found || this.isOn(found.table)) return;
     const { at, table, seat } = found;
     const { state } = table;
-    if (state.seats[otherSeat(seat)] === null) return;
-    const again = seat ? ([state.again[0], true] as const) : ([true, state.again[1]] as const);
-    if (again[0] && again[1]) this.begin(at, table, state.seats, otherSeat(state.first));
-    else this.change(at, table, { ...state, again });
+    if (state.seats[otherSeat(seat)] === null) {
+      this.wait(at, table, game, state.seats);
+      return;
+    }
+    const wants = seat ? ([state.wants[0], game] as const) : ([game, state.wants[1]] as const);
+    if (wants[0] === wants[1]) this.begin(at, table, game, state.seats, otherSeat(state.first));
+    else this.change(at, table, { ...state, wants });
+  }
+
+  /** Someone sits there alone. */
+  private wait(at: number, table: Table, game: GameName, seats: TableState['seats']) {
+    table.match = null;
+    this.change(at, table, { ...emptyTable(game), seats });
   }
 
   /** Someone isn't at the camp anymore. They may only have lost the connection. */
@@ -152,12 +163,10 @@ export class Tables {
     return seat ? [seats[0], id] : [id, seats[1]];
   }
 
-  private begin(at: number, table: Table, seats: TableState['seats'], first: Seat) {
-    const game = GAMES[this.props[at]?.shape ?? 0];
-    if (!game) return;
+  private begin(at: number, table: Table, game: GameName, seats: TableState['seats'], first: Seat) {
     table.match = new Match(game);
     table.away = null;
-    this.change(at, table, { ...EMPTY_TABLE, seats, first, moves: [], until: this.now() + THINK_TIME });
+    this.change(at, table, { ...emptyTable(game), seats, first, moves: [], until: this.now() + THINK_TIME });
   }
 
   private end(at: number, table: Table, ended: Ending) {
@@ -172,11 +181,11 @@ export class Tables {
     const { state } = table;
     if (seats[otherSeat(seat)] === null) {
       table.match = null;
-      this.change(at, table, EMPTY_TABLE);
+      this.change(at, table, emptyTable(state.game));
       return;
     }
     const ended = isOn ? { winner: otherSeat(seat), how } : state.ended;
-    this.change(at, table, { ...state, seats, ended, again: [false, false] });
+    this.change(at, table, { ...state, seats, ended, wants: [null, null] });
   }
 
   private change(at: number, table: Table, state: TableState) {

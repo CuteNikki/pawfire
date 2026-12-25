@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { EMPTY_TABLE, GAMES, HUB, type GameName, type Move, type TableState } from '@campfire/shared';
+import { emptyTable, GAMES, HUB, type GameName, type Move, type TableState } from '@campfire/shared';
 
 import { Boards } from './boards';
 import { moveTo } from './here';
@@ -11,8 +11,9 @@ const [ANN, BEN] = ['ann', 'ben'];
 /** Ann and Ben at the table for a game, where Ann begins. */
 function sitAt(game: GameName, moves: readonly Move[] = [], change: Partial<TableState> = {}) {
   const boards = new Boards();
-  const at = boards.views.findIndex((view) => view.game === game);
-  boards.set(at, { ...EMPTY_TABLE, seats: [ANN, BEN], moves, ...change });
+  // Any table will do
+  const at = 2;
+  boards.set(at, { ...emptyTable(game), seats: [ANN, BEN], moves, ...change });
   return { boards, at };
 }
 
@@ -31,6 +32,14 @@ const move = (from: number, to: number): Move => ({ from, to });
 describe('boards', () => {
   test('there is one for every game at the hub', () => {
     expect(new Boards().views.map(({ game }) => game).sort()).toEqual([...GAMES].sort());
+  });
+
+  test('another board comes without the pieces of the last one', () => {
+    const { boards, at } = sitAt('checkers');
+    expect(boards.views[at]?.game).toBe('checkers');
+    boards.set(at, { ...emptyTable('connectFour'), seats: [ANN, BEN], moves: [] });
+    expect(boards.playOf(ANN)).toMatchObject({ game: 'connectFour', turn: 'mine' });
+    expect(boards.views[at]?.match?.position.cells).toMatch(/^\.{42}$/);
   });
 
   test('nobody plays before there are two', () => {

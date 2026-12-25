@@ -34,11 +34,12 @@ function useHurry(session: Session, until: number | null) {
 }
 
 /** What's going on, in a few words. */
-function describe({ turn, outcome, check, again, other, game }: AtBoard, name: string | undefined) {
+function describe({ turn, outcome, check, wants, other, game }: AtBoard, name: string | undefined) {
   if (outcome) {
     const { result, how } = outcome;
     const who = name ?? 'The other one';
-    if (again.theirs && !again.mine) return `${who} wants to play again`;
+    if (wants.theirs)
+      return `${who} wants to play ${wants.theirs === game ? 'again' : GAME_NAMES[wants.theirs].toLowerCase()}`;
     if (result === 'draw') return "It's a draw";
     if (result === 'won')
       return {
@@ -55,8 +56,15 @@ function describe({ turn, outcome, check, again, other, game }: AtBoard, name: s
   return turn === 'mine' ? `Your turn${danger}` : `${name}'s turn${danger}`;
 }
 
+interface Props {
+  session: Session;
+  hidden: boolean;
+  /** Opens the wheel with all of the games. */
+  onGames: () => void;
+}
+
 /** What goes on at the table the player sits at, and what they can do besides playing. */
-export function TablePanel({ session, hidden }: { session: Session; hidden: boolean }) {
+export function TablePanel({ session, hidden, onGames }: Props) {
   const board = useStore((state) => state.board);
   const name = useStore(({ players }) => players[board?.other ?? '']?.name);
   const left = useHurry(session, board?.turn ? board.until : null);
@@ -88,10 +96,13 @@ export function TablePanel({ session, hidden }: { session: Session; hidden: bool
   }, [isOn, hidden, isAsked, session]);
 
   if (!board) return null;
-  const { promotes, outcome, other, again, looks } = board;
+  const { promotes, outcome, other, wants, looks, game } = board;
+  /** What they'd play next, and whether they have said so already. */
+  const next = wants.theirs ?? wants.mine ?? game;
+  const isWaiting = wants.mine === next;
   return (
     <section
-      aria-label={GAME_NAMES[board.game]}
+      aria-label={GAME_NAMES[game]}
       className={`pointer-events-auto absolute inset-x-4 bottom-4 mx-auto grid w-fit max-w-full gap-2 rounded-2xl bg-card p-3 text-center shadow-md ${hidden ? 'invisible' : ''}`}
     >
       <output className='text-sm font-bold text-balance'>
@@ -130,11 +141,19 @@ export function TablePanel({ session, hidden }: { session: Session; hidden: bool
         ) : (
           <>
             {outcome && other !== null && (
-              <Button size='sm' className='font-bold' disabled={again.mine} onClick={() => session.nextAtTable()}>
+              <Button size='sm' className='font-bold' disabled={isWaiting} onClick={() => session.nextAtTable()}>
                 <ActionKey name='F' button='west' />
-                {again.mine ? `Waiting for ${name ?? 'them'}` : 'Play again'}
+                {isWaiting
+                  ? `Waiting for ${name ?? 'them'}`
+                  : next === game
+                    ? 'Play again'
+                    : `Play ${GAME_NAMES[next].toLowerCase()}`}
               </Button>
             )}
+            <Button size='sm' variant='secondary' className='font-bold' onClick={onGames}>
+              <ActionKey name='E' button='north' />
+              Other games
+            </Button>
             <Button size='sm' variant='secondary' className='font-bold' onClick={() => session.getUp()}>
               <ActionKey name='Space' button='south' />
               Get up

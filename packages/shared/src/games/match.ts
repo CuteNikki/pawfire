@@ -5,6 +5,7 @@ import { CONNECT_FOUR, TIC_TAC_TOE } from './rows';
 
 export const GAMES = ['ticTacToe', 'connectFour', 'checkers', 'chess'] as const;
 export type GameName = (typeof GAMES)[number];
+export const isGame = (value: unknown): value is GameName => (GAMES as readonly unknown[]).includes(value);
 
 export const GAME_NAMES: Record<GameName, string> = {
   ticTacToe: 'Tic-tac-toe',

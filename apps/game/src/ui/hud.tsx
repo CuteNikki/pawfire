@@ -15,6 +15,7 @@ import { CookWheel } from './cook-wheel';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { AskingCount } from './friends';
+import { GameWheel } from './game-wheel';
 import { Ghost } from './ghost';
 import { InteractWheel } from './interact-wheel';
 import { Menu } from './menu';
@@ -107,10 +108,11 @@ export function Hud({ session }: { session: Session }) {
   const touch = useStore((state) => state.device === 'touch');
   const isAtTable = useStore((state) => state.board !== null);
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
-  const [wheel, setWheel] = useState<'emotes' | 'interact' | 'cook' | null>(null);
+  const [wheel, setWheel] = useState<'emotes' | 'interact' | 'cook' | 'games' | null>(null);
   const [menu, setMenu] = useState<MenuPage | null>(null);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
+  const openGames = useCallback((open: boolean) => setWheel(open ? 'games' : null), []);
   const openCook = useCallback((open: boolean) => setWheel(open ? 'cook' : null), []);
   const pick = useCallback((emote: PickedEmote, move?: DanceMove) => session.emote(emote, move), [session]);
 
@@ -185,7 +187,7 @@ export function Hud({ session }: { session: Session }) {
         )}
       </div>
       {touch && menu === null && !isAtTable && <JumpButton session={session} />}
-      <TablePanel session={session} hidden={menu !== null || wheel !== null} />
+      <TablePanel session={session} hidden={menu !== null || wheel !== null} onGames={() => setWheel('games')} />
       {menu === null && <SnowButton session={session} touch={touch} />}
       <SnowHint hidden={menu !== null || wheel !== null} />
 
@@ -214,7 +216,8 @@ export function Hud({ session }: { session: Session }) {
         onStop={stop}
       />
       <Menu session={session} page={menu} busy={wheel !== null} onPageChange={setMenu} />
-      <OfferButton session={session} onCook={() => setWheel('cook')} />
+      <OfferButton session={session} onWheel={setWheel} />
+      <GameWheel session={session} open={wheel === 'games'} onOpenChange={openGames} />
       <CookWheel session={session} open={wheel === 'cook'} onOpenChange={openCook} />
       <InteractWheel session={session} open={wheel === 'interact'} onOpenChange={openInteract} />
       <AskingDialog />

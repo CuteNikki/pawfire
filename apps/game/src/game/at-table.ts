@@ -45,6 +45,7 @@ export interface FreeSeat {
   at: number;
   seat: Seat;
   table: Prop;
+  /** The one that's on it, which is what whoever sits there wants to play. */
   game: GameName;
   /** The id of who sits there already. */
   other: string | null;
@@ -277,11 +278,17 @@ export class AtTable {
     this.send({ type: 'get-up' });
   }
 
-  /** Looks at the board or around, or plays once more when it's over. */
+  /** Asks for that game, while there's nobody to play with, or for after this one. */
+  want(game: GameName) {
+    this.send({ type: 'next-game', game });
+  }
+
+  /** Looks at the board or around, or plays what the other one wants when it's over, or else the same again. */
   next() {
     const play = this.boards().playOf(this.id());
     if (play?.outcome) {
-      if (play.other && !play.again.mine) this.send({ type: 'again' });
+      const game = play.wants.theirs ?? play.game;
+      if (play.other && play.wants.mine !== game) this.want(game);
     } else if (play?.turn) this.looksAround = !this.looksAround;
   }
 

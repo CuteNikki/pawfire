@@ -38,7 +38,6 @@ import {
   type Point,
   type Pose,
   type Role,
-  type Seat,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -493,7 +492,7 @@ export class Camp {
         this.accept(player, event.from);
         return;
       case 'sit-down':
-        if (member.emotes.take(this.now())) this.sitDown(member, event.table, event.seat);
+        if (member.emotes.take(this.now())) this.sitDown(member, event);
         return;
       case 'get-up':
         this.tables.getUp(id);
@@ -504,8 +503,8 @@ export class Camp {
       case 'give-up':
         this.tables.giveUp(id);
         return;
-      case 'again':
-        this.tables.again(id);
+      case 'next-game':
+        if (member.emotes.take(this.now())) this.tables.next(id, event.game);
         return;
       case 'snowball':
         this.scoop(member);
@@ -566,9 +565,9 @@ export class Camp {
     }
   }
 
-  private sitDown(member: Member, table: number, seat: Seat) {
+  private sitDown(member: Member, { table, seat, game }: Extract<ClientEvent, { type: 'sit-down' }>) {
     const { player } = member;
-    if (!member.hidden && this.tables.isAt(player.pose, table, seat) && this.tables.sit(player.id, table, seat)) {
+    if (!member.hidden && this.tables.isAt(player.pose, table, seat) && this.tables.sit(player.id, table, seat, game)) {
       this.dropLine(member);
       this.takeOff(player);
       this.dropBall(player);

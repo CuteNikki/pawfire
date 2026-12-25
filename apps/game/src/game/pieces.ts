@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sideOf, type GameName, type Side } from '@campfire/shared';
 
 import { painted } from './painted';
-import { CELLS, fineLine, RACK } from './table';
+import { CELLS, fineLine, makeBoard, RACK } from './table';
 import { outlined, toon } from './toon';
 
 /** Those of whoever begins, and those of the other one. */
@@ -177,9 +177,10 @@ function shapeOf(game: GameName, piece: string, side: Side) {
   }
 }
 
-/** Makes pieces, those of the same kind out of one shape. */
+/** Makes boards and pieces, those of the same kind out of one shape. */
 export class PieceMaker {
   private shapes = new Map<string, THREE.Mesh>();
+  private boards = new Map<GameName, THREE.Group>();
   private wood = toon({ vertexColors: true });
   private glass = toon({ vertexColors: true, transparent: true, opacity: 0.5 });
 
@@ -194,6 +195,12 @@ export class PieceMaker {
     return made.clone();
   }
 
+  makeBoard(game: GameName) {
+    const made = this.boards.get(game) ?? makeBoard(game);
+    this.boards.set(game, made);
+    return made.clone();
+  }
+
   /** Where it could go, for one's own eyes. */
   makeGhost(game: GameName, piece: string) {
     const mesh = this.make(game, piece);
@@ -203,6 +210,13 @@ export class PieceMaker {
   }
 
   dispose() {
+    for (const board of this.boards.values()) {
+      board.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        part.geometry.dispose();
+        for (const material of [part.material].flat()) material.dispose();
+      });
+    }
     for (const mesh of this.shapes.values()) {
       mesh.geometry.dispose();
       for (const line of mesh.children) if (line instanceof THREE.Mesh) line.geometry.dispose();
