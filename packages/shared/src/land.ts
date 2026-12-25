@@ -68,6 +68,13 @@ export const SEA_REACH = 40;
 const BUOYS = 0.7;
 /** The ground is this high where there are no hills. */
 const LEVEL = 1.6;
+/** No trees or rocks stand where this much of a spot belongs to that beach. */
+const STRAND_BARE = 0.4;
+/**
+ * The beach a way leads to is flat and full of sand, all of it up to `inner` metres away and none past `outer`, with
+ * edges that waver by up to `uneven`. It rises from `low` by the water by `slope` for every metre, up to `high`.
+ */
+const STRAND = { inner: 8, outer: 17, uneven: 9, lumps: 6, low: 0.3, slope: 0.04, high: 0.74 };
 /** Where the beach begins and where the seabed does, in metres from the coast. Some beaches are narrower than others. */
 const BEACH = { wide: 12, narrow: 6, out: 13 };
 
@@ -220,6 +227,9 @@ export class Land {
   /** From where on land people get to the camp. */
   private reach: Trails;
   private nearby = new Map<number, Prop[]>();
+  /** Where the beach is that a way leads to. */
+  private strand: Point | null = null;
+  private strandNoise: Noise;
   /** Moves the pattern of woods and meadows. */
   private shift: Point;
 
@@ -231,6 +241,7 @@ export class Land {
     // Every part has its own numbers, so that a change to one doesn't turn all the others upside down
     const randomFor = (part: number) => createRandom(Math.imul(seed ^ Math.imul(part, 0x9e3779b9), 0x85ebca6b));
 
+    this.strandNoise = makeNoise(seed + 3);
     const shift = randomFor(1);
     this.shift = { x: between(shift, -500, 500), z: between(shift, -500, 500) };
     // Until there's one with a river and a place for a bridge, and without a big piece of it far off
@@ -291,8 +302,10 @@ export class Land {
     const docks = goals.flatMap(({ dock }) => (dock ? [dock] : []));
     this.decks = [...docks, ...crossed];
     this.crossings = crossed.map((bridge) => beside(bridge, bridge.rotation, bridge.length / 2));
-    if (crossed.length < bridges.length) {
-      // The banks are gentle again where there's none
+    const strand = goals.find(({ to }) => to === 'beach');
+    if (strand) this.strand = strand.at;
+    if (strand || crossed.length < bridges.length) {
+      // With the beach, and with gentle banks again where there's no bridge
       this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
       this.terrain = this.makeTerrain();
     }
@@ -400,6 +413,13 @@ export class Land {
       const apart = Math.max(0, 1 - Math.abs(way - camp) / MEETS);
       return Math.min(way, camp) - (apart * apart * MEETS) / 4;
     };
+  }
+
+  /** How much a spot belongs to the beach that a way leads to, from 0 to 1. */
+  onStrand(x: number, z: number) {
+    if (!this.strand || hypot(x - this.strand.x, z - this.strand.z) > STRAND.outer + STRAND.uneven) return 0;
+    const wavers = (this.strandNoise(x / STRAND.lumps, z / STRAND.lumps) - 0.5) * STRAND.uneven;
+    return 1 - smoothstep(STRAND.inner, STRAND.outer, hypot(x - this.strand.x, z - this.strand.z) + wavers);
   }
 
   /** Metres to where nothing grows around the closest fire, below 0 there. */
@@ -571,7 +591,10 @@ export class Land {
     const dry = Math.min(coast, distance < core * 0.6 ? -BEACH.wide : coast);
     const sea = smoothstep(-from, BEACH.out, dry);
     const height = land * (1 - sea) + SEABED * sea;
-    return water && this.river ? this.river.carve(height, water.away, water.banks) : height;
+    const { low, slope, high } = STRAND;
+    const part = height > 0 ? this.onStrand(x, z) : 0;
+    const flattened = height + (Math.min(height, low - coast * slope, high) - height) * part;
+    return water && this.river ? this.river.carve(flattened, water.away, water.banks) : flattened;
   }
 
   /** How hard it is to walk at a spot, or null where nobody would. */
@@ -843,29 +866,6 @@ export class Land {
     });
   }
 
-  private scatter(random: () => number, taken: readonly Prop[]) {
-    const placed: Prop[] = [];
-    const cells = new Map<number, Prop[]>();
-    const rocks = () => placed.reduce((count, prop) => count + Number(prop.kind === 'rock'), 0);
-    const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, lowest: number) => {
-      const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
-      if (this.terrainHeight(x, z) < lowest) return false;
-      const [level] = this.plan.level;
-      if (hypot(x, z) < level + 1.5 || this.isOnPath(x, z, 1.8)) return false;
-      if (this.hangouts.length && this.campDistance(x, z) < 1.8) return false;
-      if (this.crossings.some((crossing) => hypot(crossing.x - x, crossing.z - z) < 7)) return false;
-      if (taken.some((prop) => hypot(prop.x - x, prop.z - z) < Math.min(2.4, prop.radius) + radius + 1.4)) return false;
-      // Branches may touch, but not grow through each other
-      const [column, row] = [Math.floor(x / NEARBY), Math.floor(z / NEARBY)];
-      for (let dx = -2; dx <= 2; dx++) {
-        for (let dz = -2; dz <= 2; dz++) {
-          for (const prop of cells.get(keyOf(column + dx, row + dz)) ?? []) {
-            const isRock = kind === 'rock' || prop.kind === 'rock';
-            const room = isRock
-              ? radius + prop.radius + 0.2
-              : (BRANCHES[kind] ?? 0) * size + (BRANCHES[prop.kind] ?? 0) * prop.scale;
-            if (hypot(prop.x - x, prop.z - z) < room) return false;
-          }
   /** What docks stand on, on both sides. */
   private posts(): Prop[] {
     return this.decks.flatMap((dock) => {
@@ -882,6 +882,30 @@ export class Land {
     });
   }
 
+  private scatter(random: () => number, taken: readonly Prop[]) {
+    const placed: Prop[] = [];
+    const cells = new Map<number, Prop[]>();
+    const rocks = () => placed.reduce((count, prop) => count + Number(prop.kind === 'rock'), 0);
+    const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, lowest: number) => {
+      const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
+      if (this.terrainHeight(x, z) < lowest) return false;
+      const [level] = this.plan.level;
+      if (hypot(x, z) < level + 1.5 || this.isOnPath(x, z, 1.8)) return false;
+      if (this.hangouts.length && this.campDistance(x, z) < 1.8) return false;
+      if (this.onStrand(x, z) > STRAND_BARE) return false;
+      if (this.crossings.some((crossing) => hypot(crossing.x - x, crossing.z - z) < 7)) return false;
+      if (taken.some((prop) => hypot(prop.x - x, prop.z - z) < Math.min(2.4, prop.radius) + radius + 1.4)) return false;
+      // Branches may touch, but not grow through each other
+      const [column, row] = [Math.floor(x / NEARBY), Math.floor(z / NEARBY)];
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          for (const prop of cells.get(keyOf(column + dx, row + dz)) ?? []) {
+            const isRock = kind === 'rock' || prop.kind === 'rock';
+            const room = isRock
+              ? radius + prop.radius + 0.2
+              : (BRANCHES[kind] ?? 0) * size + (BRANCHES[prop.kind] ?? 0) * prop.scale;
+            if (hypot(prop.x - x, prop.z - z) < room) return false;
+          }
         }
       }
       // One after the other, for no two next to each other to be the same

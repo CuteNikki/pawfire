@@ -21,8 +21,10 @@ const ABOVE = 0.12;
 export type Ground = 'snow' | 'grass' | 'dirt' | 'sand' | 'wetSand' | 'wood' | 'stone';
 
 /** Below this height there's sand at a spot. */
-export const sandLine = (x: number, z: number) =>
-  SAND.coast + (SAND.river - SAND.coast) * smoothstep(-INLAND.from, -INLAND.to, -land.coastDistance(x, z));
+export function sandLine(x: number, z: number) {
+  const inland = smoothstep(-INLAND.from, -INLAND.to, -land.coastDistance(x, z)) * (1 - land.onStrand(x, z));
+  return SAND.coast + (SAND.river - SAND.coast) * inland;
+}
 
 const { sin } = Math;
 /** The same as `ragged` in the shader below. */
