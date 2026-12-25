@@ -391,6 +391,12 @@ export function ChatField({ session }: { session: Session }) {
       setSeed(asked.seed);
       return;
     }
+    if (asked?.name === 'respawn') {
+      write('');
+      input.current?.blur();
+      session.respawn();
+      return;
+    }
     if (asked?.name === 'mute' || asked?.name === 'unmute') {
       write('');
       input.current?.blur();

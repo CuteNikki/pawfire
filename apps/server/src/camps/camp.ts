@@ -178,15 +178,21 @@ export class Camp {
     if (!isMoved) return;
     const taken: Pose[] = [];
     for (const member of this.members.values()) {
-      const { player } = member;
-      this.dropLine(member);
-      this.takeOff(player);
-      player.pose = this.spawnPose(taken);
-      taken.push(player.pose);
-      player.emote = player.dance = null;
-      member.movedAt = this.turn;
-      member.send({ type: 'correct', pose: player.pose });
+      this.putAt(member, this.spawnPose(taken));
+      taken.push(member.player.pose);
     }
+  }
+
+  /** Takes someone somewhere else at once. `by` is the name of who did that, if it wasn't themselves. */
+  private putAt(member: Member, pose: Pose, by?: string) {
+    const { player } = member;
+    this.dropLine(member);
+    this.takeOff(player);
+    player.pose = pose;
+    player.emote = player.dance = null;
+    member.movedAt = this.turn;
+    // Where they looked before doesn't matter there
+    member.send({ type: 'correct', pose, ...(by !== undefined && { by }) });
   }
 
   /** What events tell about it. */
@@ -283,13 +289,13 @@ export class Camp {
       about: this.about,
       mayChange,
       ...this.skyParts,
+      lit: [...this.fires.keys()],
     });
     if (hidden) send({ type: 'ghost', hidden, flying: false });
   }
 
   leave(id: string) {
     const member = this.members.get(id);
-      lit: [...this.fires.keys()],
     if (!member) return;
     this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
@@ -330,14 +336,7 @@ export class Camp {
     const member = this.members.get(id);
     const other = this.members.get(to);
     if (!member || !other || member === other) return false;
-    const { player } = member;
-    this.dropLine(member);
-    this.takeOff(player);
-    player.pose = this.poseBeside(other.player.pose);
-    player.emote = player.dance = null;
-    member.movedAt = this.turn;
-    // Where they looked before doesn't matter there
-    member.send({ type: 'correct', pose: player.pose, ...(by !== undefined && { by }) });
+    this.putAt(member, this.poseBeside(other.player.pose), by);
     return true;
   }
 
@@ -426,6 +425,12 @@ export class Camp {
       case 'cook':
         if (member.emotes.take(this.now())) this.cook(player, event.food);
         return;
+      case 'respawn':
+        if (member.emotes.take(this.now())) this.putAt(member, this.spawnPose());
+        return;
+      case 'kindle':
+        if (!member.hidden && member.emotes.take(this.now())) this.kindle(player);
+        return;
       case 'take':
         this.takeOff(player);
         return;
@@ -464,12 +469,12 @@ export class Camp {
 
   /** Keeps the clock right, goes on to the next season once its day has come, and lets fires go out. */
   goOn() {
+    this.burnDown();
     const { time, season } = this.sky;
     this.sky = turnSeason(correctSky(this.sky, this.time, this.today()), this.time, this.today());
     const { campTime, campSeason } = this.skyParts;
     if (campTime !== time) this.broadcast({ type: 'time', id: null, campTime, set: false });
     if (campSeason !== season) this.broadcast({ type: 'season', id: null, campSeason, change: campSeason.season });
-    this.burnDown();
   }
 
   /** Lets fish bite, and get away again. */
@@ -526,12 +531,6 @@ export class Camp {
     this.broadcast({ type: 'release', id: player.id, at }, player.id);
   }
 
-  private cook(player: Player, food: Food | 'catch') {
-    const { x, z } = player.pose;
-    const fire = this.land.fireNear(x, z);
-    const near = Math.hypot(x - fire.x, z - fire.z) < COOK_REACH && this.burns(this.land.fires.indexOf(fire));
-    const what = food === 'catch' ? player.carries : food;
-    if (!near || !player.pose.grounded || player.fishing || player.snack || !what) return;
   private burns(fire: number) {
     return fire === 0 || this.fires.has(fire);
   }
@@ -563,6 +562,12 @@ export class Camp {
     }
   }
 
+  private cook(player: Player, food: Food | 'catch') {
+    const { x, z } = player.pose;
+    const fire = this.land.fireNear(x, z);
+    const near = Math.hypot(x - fire.x, z - fire.z) < COOK_REACH && this.burns(this.land.fires.indexOf(fire));
+    const what = food === 'catch' ? player.carries : food;
+    if (!near || !player.pose.grounded || player.fishing || player.snack || !what) return;
     // Something else on the rod would be in the way
     if (player.carries && (food !== 'catch' || !isEdible(player.carries))) return;
     if (player.emote !== 'sit') player.emote = player.dance = null;

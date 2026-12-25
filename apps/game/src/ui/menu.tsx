@@ -1,4 +1,4 @@
-import { LogOut, Map, Shield, Signpost, Tent } from 'lucide-react';
+import { FlameKindling, LogOut, Map, Shield, Signpost, Tent } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
 
 import { DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -24,11 +24,13 @@ interface Props {
 function List({
   onPlay,
   onOpen,
+  onRespawn,
   onLeave,
   ...props
 }: {
   onPlay: () => void;
   onOpen: (page: MenuPage) => void;
+  onRespawn: () => void;
   onLeave: () => void;
 } & ComponentProps<typeof DialogContent>) {
   const hasAccounts = useStore((state) => state.account !== null);
@@ -81,6 +83,7 @@ function List({
       </Entries>
       <Footer>
         {hasAccounts && <AccountEntry {...opens('account')} />}
+        <FooterEntry icon={<FlameKindling />} title='Back to the fire' onClick={onRespawn} />
         <FooterEntry icon={<LogOut />} title='Leave the camp' onClick={onLeave} />
       </Footer>
     </DialogContent>
@@ -118,6 +121,11 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
     onPageChange(page);
   };
 
+  const respawn = () => {
+    session.respawn();
+    onPageChange(null);
+  };
+
   return (
     <MenuPages
       session={session}
@@ -125,7 +133,13 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
       onPageChange={(next) => onPageChange(isMapOnly && page === 'map' ? null : next)}
       onJoin={(target) => session.move(target)}
       list={(props) => (
-        <List {...props} onPlay={() => onPageChange(null)} onOpen={show} onLeave={() => session.leave()} />
+        <List
+          {...props}
+          onPlay={() => onPageChange(null)}
+          onOpen={show}
+          onRespawn={respawn}
+          onLeave={() => session.leave()}
+        />
       )}
     />
   );

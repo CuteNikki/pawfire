@@ -66,6 +66,7 @@ test('suggests commands, and then names', () => {
     '/season',
     '/gamerules',
     '/seed',
+    '/respawn',
     '/help',
   ]);
   expect(names('/w')).toEqual(['/whisper', '/weather']);

@@ -112,6 +112,7 @@ export const COMMANDS = [
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
   { name: 'gamerules', short: 'gamerule', needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
   { name: 'seed', short: null, needs: 'new, 123456', about: 'Which island this is, or goes to another one' },
+  { name: 'respawn', short: 'stuck', needs: null, about: 'Takes you back to the fire' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
   { name: 'fly', short: null, needs: null, about: 'Starts or stops flying' },
   { name: 'vanish', short: null, needs: null, about: 'Nobody sees you, or everyone again' },
@@ -306,6 +307,7 @@ export type Asked =
   /** Without a text, all that's written from now on goes to the party. */
   | { name: 'partychat'; text: string }
   | { name: 'block' | 'unblock'; to: Someone }
+  | { name: 'respawn' }
   | { name: 'fly' }
   | { name: 'vanish' }
   | { name: 'goto'; to: Someone }
@@ -375,7 +377,8 @@ export function readCommand(line: string, others: readonly Someone[], circle = N
     [name, short].includes(typed.toLowerCase() as Command['name']),
   );
   if (!command) return { error: `${typed ? `There is no /${typed}. ` : ''}Type /help to see what there is.` };
-  if (command.name === 'help' || command.name === 'fly' || command.name === 'vanish') return { name: command.name };
+  if (command.name === 'help' || command.name === 'respawn' || command.name === 'fly' || command.name === 'vanish')
+    return { name: command.name };
   if (command.name === 'announce') {
     const text = rest.trim();
     return text ? { name: 'announce', text } : { error: `Write it like this: ${usageOf(command)}` };

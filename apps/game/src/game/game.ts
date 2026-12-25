@@ -550,6 +550,12 @@ export class Game {
     }
   }
 
+  /** Goes back to the fire in the middle, even while going under. */
+  respawn() {
+    this.sinking = null;
+    this.send({ type: 'respawn' });
+  }
+
   get isFlying() {
     return this.flight === 'up';
   }
@@ -811,13 +817,13 @@ export class Game {
         this.me.angler.stop();
         this.me.skewer.stop();
         this.goTo(landOf(event.about));
+        land.fires.forEach((_, i) => setLit(i, event.lit.includes(i)));
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
         this.myId = event.you;
         this.campTime = event.campTime;
         this.campWeather = event.campWeather;
         this.campSeason = event.campSeason;
-        land.fires.forEach((_, i) => setLit(i, event.lit.includes(i)));
         this.weatherNow = new WeatherNow();
         for (const player of event.players) {
           if (player.id !== event.you) continue;
@@ -911,18 +917,18 @@ export class Game {
       case 'snack':
         this.forOther(event.id, now, (avatar) => avatar.serve(event, this.clock.time(now)));
         break;
-      case 'offer': {
-        const giver = event.id === this.myId ? this.me : this.others.get(event.id);
-        const snack = giver?.skewer.ready;
-        if (!snack) break;
-        if (event.to === this.myId) this.treat = { from: event.id, until: now + OFFER_TIME };
-        const what = describeSnack(snack, this.clock.time(now));
       case 'fire': {
         setLit(event.fire, event.lit);
         const fire = land.fires[event.fire];
         if (fire) this.noises.fire({ ...fire, y: land.terrainHeight(fire.x, fire.z) }, event.lit);
         break;
       }
+      case 'offer': {
+        const giver = event.id === this.myId ? this.me : this.others.get(event.id);
+        const snack = giver?.skewer.ready;
+        if (!snack) break;
+        if (event.to === this.myId) this.treat = { from: event.id, until: now + OFFER_TIME };
+        const what = describeSnack(snack, this.clock.time(now));
         giver.tell([`${what.charAt(0).toUpperCase()}${what.slice(1)}?`], OFFER_SECONDS);
         break;
       }
@@ -1311,15 +1317,15 @@ export class Game {
 
   takeOffer() {
     switch (this.offer?.kind) {
+      case 'kindle':
+        this.send({ type: 'kindle' });
+        break;
       case 'cookCatch':
         this.cook('catch');
         break;
       case 'takeOff':
       case 'takeOffDone':
       case 'takeOffBurning':
-      case 'kindle':
-        this.send({ type: 'kindle' });
-        break;
         this.send({ type: 'take' });
         break;
       case 'eat':
@@ -1359,13 +1365,13 @@ export class Game {
   /** Where to throw back a catch, if there's water close by. */
   private findWater() {
     if (!this.playing || this.sinking !== null || this.isTouching || isLying(this.currentEmote)) return null;
+    if (this.body.y > THROWS_FROM) return null;
     for (const turn of AROUND) {
       const yaw = this.yaw + turn;
       for (const distance of CASTS) {
         const spot = { x: this.body.x + Math.sin(yaw) * distance, z: this.body.z + Math.cos(yaw) * distance };
         if (hasFish(land, spot)) return spot;
       }
-    if (this.body.y > THROWS_FROM) return null;
     }
     return null;
   }

@@ -148,6 +148,8 @@ export type ClientEvent =
   | { type: 'offer'; to: string }
   /** Takes what someone offers. */
   | { type: 'accept'; from: string }
+  /** Goes back to the fire in the middle, such as when they are stuck. */
+  | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
@@ -173,10 +175,10 @@ export type ServerEvent =
       campTime: CampTime;
       campWeather: CampWeather;
       campSeason: CampSeason;
-    }
-  /** The owner changed something about the camp. */
       /** Which of the island's smaller fires burn. */
       lit: number[];
+    }
+  /** The owner changed something about the camp. */
   | { type: 'about'; about: CampAbout }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
@@ -215,10 +217,10 @@ export type ServerEvent =
   | { type: 'release'; id: string; at: Point }
   /** What someone has on a stick now, or null once it's gone, and how that came about. Everyone hears about their own. */
   | { type: 'snack'; id: string; snack: Snack | null; how: 'cook' | 'take' | 'eat' | 'give' | 'get' }
-  /** Someone offers what's on their stick, which only the two of them hear about. */
-  | { type: 'offer'; id: string; to: string }
   /** Someone lit one of the smaller fires, or it went out as nobody was there anymore. */
   | { type: 'fire'; fire: number; lit: boolean }
+  /** Someone offers what's on their stick, which only the two of them hear about. */
+  | { type: 'offer'; id: string; to: string }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** That player doesn't take whispers, or not from them. */
@@ -342,9 +344,10 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       return { type: event.type, at: { x: at.x as number, z: at.z as number } };
     }
     case 'reel':
+    case 'respawn':
+    case 'kindle':
     case 'take':
     case 'eat':
-    case 'kindle':
       return { type: event.type };
     case 'cook': {
       const { food } = event;

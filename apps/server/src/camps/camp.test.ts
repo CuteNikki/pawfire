@@ -99,6 +99,18 @@ test('numbers are given out again', () => {
   expect(join('dora')[0]).toMatchObject({ players: [{ number: 0 }, { number: 2 }, { number: 1 }] });
 });
 
+test('whoever is stuck gets back to the fire, and everyone sees them there', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  const ben = join('ben', poseAt(along(5).x, along(5).z));
+  camp.handle('ben', { type: 'respawn' });
+  const moved = ben.at(-1);
+  if (moved?.type !== 'correct') throw new Error('Still there');
+  expect(Math.hypot(moved.pose.x, moved.pose.z)).toBeLessThan(land.clearing);
+  camp.sendMoves();
+  expect(anna.at(-1)).toMatchObject({ type: 'moves', moves: [[1, moved.pose]] });
+});
+
 test('another island takes everyone back to the fire', () => {
   const owned = new Camp(() => 0, undefined, undefined, { ...EVERYONES_CAMP, code: 'ABC' }, { account: 'mia' });
   const inbox: ServerEvent[] = [];
@@ -168,6 +180,7 @@ test('a camp fills up, with everyone on a free spot of their own', () => {
   const spots = welcome.players.map(({ pose }) => pose);
   for (const spot of spots) {
     expect(land.isBlocked(spot.x, spot.z)).toBe(false);
+    expect(Math.hypot(spot.x, spot.z)).toBeLessThan(land.clearing);
     for (const other of spots) {
       if (other !== spot) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(0.9);
     }
@@ -180,7 +193,6 @@ test('those who dance along share one dance, also after the first one stops', ()
   join('ben');
   clock.now = 1000;
   camp.handle('anna', { type: 'emote', emote: 'dance', seed: 7 });
-    expect(Math.hypot(spot.x, spot.z)).toBeLessThan(land.clearing);
   // The dancer learns when it began, too
   expect(anna.at(-1)).toEqual({ type: 'emote', id: 'anna', emote: 'dance', dance: { seed: 7, since: 1000 } });
   clock.now = 4000;
@@ -485,18 +497,6 @@ describe('cooking', () => {
   });
 });
 
-describe('fishing', () => {
-  const DOCK_END = along(dock.length - 0.5);
-  const STEP_BACK = along(dock.length - 1.5);
-  const far = along(dock.length + 22);
-  const spot = along(dock.length + 4);
-  const angler = () => {
-    const game = setup();
-    const anna = game.join('anna');
-    const ben = game.join('ben', poseAt(DOCK_END.x, DOCK_END.z));
-    const wait = (ms: number) => {
-      for (const until = game.clock.now + ms; game.clock.now < until; game.clock.now += 50) game.camp.letBite();
-    };
 describe('the smaller fires', () => {
   const grove = land.hangouts.find(({ kind }) => kind === 'grove');
   if (!grove) throw new Error('No grove');
@@ -542,6 +542,18 @@ describe('the smaller fires', () => {
   });
 });
 
+describe('fishing', () => {
+  const DOCK_END = along(dock.length - 0.5);
+  const STEP_BACK = along(dock.length - 1.5);
+  const far = along(dock.length + 22);
+  const spot = along(dock.length + 4);
+  const angler = () => {
+    const game = setup();
+    const anna = game.join('anna');
+    const ben = game.join('ben', poseAt(DOCK_END.x, DOCK_END.z));
+    const wait = (ms: number) => {
+      for (const until = game.clock.now + ms; game.clock.now < until; game.clock.now += 50) game.camp.letBite();
+    };
     game.camp.handle('ben', { type: 'cast', at: spot });
     return { ...game, anna, ben, wait };
   };

@@ -396,6 +396,10 @@ export class Session {
     useStore.setState(({ ghost }) => ({ ghost: { ...ghost, flying: this.game.isFlying } }));
   }
 
+  respawn() {
+    this.game.respawn();
+  }
+
   /** Goes to someone, wherever they are. */
   goTo(to: string) {
     this.connection?.send({ type: 'go-to', to });
