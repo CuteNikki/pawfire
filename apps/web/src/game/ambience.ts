@@ -18,8 +18,11 @@ const EVERY = { bird: [2.5, 8], gull: [14, 34], owl: [30, 75], grasshopper: [4, 
 type Kind = keyof typeof EVERY;
 /** How likely another bird answers, and after how long, in seconds. */
 const ANSWER = { chance: 0.4, after: 1.6 };
-/** Thunder comes this long after its lightning, in ms, and those who come even later haven't seen it. */
-const THUNDER = { first: 500, last: 2600, missed: 4000 };
+/**
+ * Thunder comes this long after its lightning, in ms, and those who come even later haven't seen it.
+ * Closer than `cracks`, from 0 to 1, the strike itself is heard too.
+ */
+const THUNDER = { first: 300, last: 2600, missed: 4000, cracks: 0.6 };
 /** From this much wind on it's a storm. */
 const STORM = 0.7;
 /** How often it looks for the beach, in seconds, how far away and in how many directions. */
@@ -154,6 +157,8 @@ export class Ambience {
     this.struck = lightning.shape;
     if (lightning.ago > THUNDER.missed) return;
     const side = Math.sin(lightning.turn - yaw) * 0.6;
+    // Far away, all that's left of it is the rumbling
+    if (far < THUNDER.cracks) sounds.play('strike', { volume: 1 - far / THUNDER.cracks, side });
     sounds.play('thunder', { volume: 1 - 0.55 * far, pitch: 1 - 0.15 * far, side });
   }
 
