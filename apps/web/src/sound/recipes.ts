@@ -668,7 +668,7 @@ const RECIPES = {
     loops: true,
     make: (random) => both(() => crickets(random, 11)),
   },
-  bee: { group: 'nature', level: 0.2, loops: true, files: recordings('bee') },
+  bee: { group: 'nature', level: 0.08, loops: true, files: recordings('bee') },
   grasshopper: {
     group: 'nature',
     level: 0.06,
