@@ -1,4 +1,4 @@
-import { terrainHeight, type Pose } from '@campfire/shared';
+import { FLOAT_DEPTH, terrainHeight, type Pose } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import type { SoundName } from '@/sound/recipes';
 import { sounds, type HowToPlay } from '@/sound/sounds';
@@ -16,10 +16,15 @@ const OWN = 0.75;
 const RUNNING = 6.4;
 /** Feet further down than this are in the water, in metres. */
 const IN_WATER = 0.05;
-/** How far someone gets in the water with one stroke, in metres. */
-const STROKE = 0.85;
-/** How often a paw comes down for a pat, and how often paws beat the water and bubbles come up, in seconds. */
-const EVERY = { pat: 0.42, struggle: 0.24, gurgle: 0.55 };
+/** Someone with a floatie who is this close to how far it lets them in, in metres, is swimming. */
+const AFLOAT = 0.06;
+/** Someone slower than this in the water isn't getting anywhere, in m/s. */
+const DRIFTING = 0.4;
+/**
+ * How often a paw comes down for a pat, how often paws pull through the water, however fast someone swims, and how often
+ * they beat it and bubbles come up for those who go under, in seconds.
+ */
+const EVERY = { pat: 0.42, stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
 const CAST = { whip: 0.3, lands: 0.95 };
 /** Things smaller than this just make a plunk, and those larger than the other one a real splash. */
@@ -36,11 +41,17 @@ interface Before {
   shaking: boolean;
   burning: boolean;
   floatie: boolean;
+  afloat: boolean;
   lit: boolean;
-  /** Where their last stroke was, and how long until the next pat or splash, in seconds. */
-  stroke: { x: number; z: number };
+  /** How long until the next pat or splash, in seconds. */
   next: number;
 }
+
+/** How loud someone is for how fast they are. */
+const effort = ({ speed }: Pose) => 0.4 + 0.6 * Math.min(1, speed / RUNNING);
+
+const isAfloat = ({ cat, pose }: Avatar) =>
+  cat.hasFloatie && pose.y < AFLOAT - FLOAT_DEPTH && terrainHeight(pose.x, pose.z) < -FLOAT_DEPTH;
 
 /** What everyone sounds like, from where they are. */
 export class Noises {
@@ -55,12 +66,16 @@ export class Noises {
   }
 
   /** A foot comes down, harder the faster they are. `extra` is for those who come down on both. */
-  step(pose: Pose, isMe: boolean, extra = 1) {
-    const { x, y, z, speed } = pose;
-    if (y < -IN_WATER && terrainHeight(x, z) < 0) return;
+  step(pose: Pose, id: string, isMe: boolean, extra = 1) {
+    const { x, y, z } = pose;
+    if (y < -IN_WATER && terrainHeight(x, z) < 0) {
+      // Those with a floatie don't reach the ground
+      if (!this.before.get(id)?.afloat) this.at(pose, 'wade', REACH.usual, { volume: effort(pose) });
+      return;
+    }
     // Nothing comes off cloth, such as what's in a tent and what it's made of
     const ground = feltAt(x, y, z) ?? 'cloth';
-    const volume = (0.4 + 0.6 * Math.min(1, speed / RUNNING)) * extra * (isMe ? OWN : 1);
+    const volume = effort(pose) * extra * (isMe ? OWN : 1);
     this.at(pose, ground, REACH.steps, { volume });
   }
 
@@ -69,10 +84,10 @@ export class Noises {
   }
 
   /** Back on the ground, up to 1 for the hardest landing. */
-  land(pose: Pose, strength: number, isMe: boolean) {
+  land(pose: Pose, strength: number, id: string, isMe: boolean) {
     if (pose.y < -IN_WATER && terrainHeight(pose.x, pose.z) < 0) return;
     this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
-    this.step(pose, isMe, 1.2);
+    this.step(pose, id, isMe, 1.2);
   }
 
   /** Plants that someone walks through, up to 1 for bushes. */
@@ -108,15 +123,16 @@ export class Noises {
         shaking: cat.shaking > 0.15,
         burning: cat.isBurning,
         floatie: cat.hasFloatie,
+        afloat: isAfloat(avatar),
         lit: lamp.glow > 0,
-        stroke: { x: pose.x, z: pose.z },
         next: 0,
       };
       const last = this.before.get(id);
       this.before.set(id, now);
       if (!last) continue;
       now.next = last.next - seconds;
-      this.swim(pose, last, now);
+      if (now.afloat && pose.speed > DRIFTING)
+        this.again(now, EVERY.stroke, () => this.at(pose, 'swim', REACH.usual, { volume: effort(pose) }));
       this.fish(avatar, last, now, avatar === me);
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, { volume: SHAKES[cat.soaked ?? 'all'] });
       if (now.burning && !last.burning) this.at(pose, 'sizzle');
@@ -135,15 +151,6 @@ export class Noises {
     if (now.next > 0) return;
     now.next = every * (0.85 + Math.random() * 0.3);
     run();
-  }
-
-  private swim({ x, y, z, speed }: Pose, last: Before, now: Before) {
-    if (y > -IN_WATER || terrainHeight(x, z) > 0) return;
-    if (Math.hypot(x - last.stroke.x, z - last.stroke.z) < STROKE) {
-      now.stroke = last.stroke;
-      return;
-    }
-    this.at({ x, y, z }, 'wade', REACH.usual, { volume: 0.4 + 0.6 * Math.min(1, speed / RUNNING) });
   }
 
   private sink({ x, y, z }: Pose, sinking: number | null, now: Before) {

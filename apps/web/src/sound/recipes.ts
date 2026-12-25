@@ -17,7 +17,7 @@ import {
   type Curve,
   type Samples,
 } from './dsp';
-import { drops, plunk, splash } from './water';
+import { drops, plunk, splash, stroke, wade } from './water';
 
 export type Random = () => number;
 
@@ -282,19 +282,8 @@ const RECIPES = {
         [1480, 0.006, 0.3],
       ]),
   },
-  wade: {
-    group: 'world',
-    level: 0.26,
-    variants: 5,
-    varies: 0.2,
-    make: (random) => {
-      const samples = shape(
-        filter(noise(0.42, random), 'band', slide(1700, 700, 0.3), 0.6),
-        swell(0.42, between(random, 0.2, 0.35)),
-      );
-      return add(samples, bubbles(0.25, random, 4, 420, 1100), 0.05, 0.3);
-    },
-  },
+  wade: { group: 'world', level: 0.26, variants: 6, varies: 0.15, make: wade },
+  swim: { group: 'world', level: 0.26, variants: 6, varies: 0.12, make: stroke },
   landing: {
     group: 'world',
     level: 0.4,

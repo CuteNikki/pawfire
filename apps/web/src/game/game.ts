@@ -210,9 +210,9 @@ export class Game {
   private noises = new Noises();
   private ambience = new Ambience();
   private particles = new Particles(this.island.plants.loose, {
-    step: (pose, id) => this.noises.step(pose, id === this.myId),
+    step: (pose, id) => this.noises.step(pose, id, id === this.myId),
     jump: (pose, id) => this.noises.jump(pose, id === this.myId),
-    land: (pose, strength, id) => this.noises.land(pose, strength, id === this.myId),
+    land: (pose, strength, id) => this.noises.land(pose, strength, id, id === this.myId),
     brush: (pose, amount) => this.noises.brush(pose, amount),
   });
   private visitors = new Map<string, Visitor>();
