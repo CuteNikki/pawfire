@@ -82,7 +82,8 @@ camps. On a server without accounts there's only the one camp, and anyone there 
 
 Every camp is on an island of its own, with woods, a lookout, a beach, a dock and usually a river with a bridge or two. A number decides
 what it looks like, its seed: the same one always makes the same island, down to the last tree. Owners look through others on the map under
-Escape > Camp > Island and take everyone there, or type in the seed of an island that they liked.
+Escape > Camp > Island and take everyone there, or type in the seed of an island that they liked. `/seed` tells the one
+of this island, and `/seed new` or `/seed 123456` goes to another.
 
 Nothing of an island is stored or sent but its seed. The server and every browser grow it by themselves from
 [land.ts](packages/shared/src/land.ts), with math that has the same result everywhere ([exact.ts](packages/shared/src/exact.ts)).

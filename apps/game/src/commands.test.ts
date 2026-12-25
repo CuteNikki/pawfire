@@ -42,6 +42,14 @@ test('never takes a command that went wrong for a message', () => {
   for (const line of ['hello', 'what is /w for?', '', '1/2']) expect(read(line)).toBeNull();
 });
 
+test('asks for the seed of the island, or for another one', () => {
+  expect(read('/seed')).toEqual({ name: 'seed', seed: null });
+  expect(read('/seed 4711')).toEqual({ name: 'seed', seed: 4711 });
+  expect(read('/seed new')).toEqual({ name: 'seed', seed: expect.any(Number) });
+  for (const line of ['/seed -1', '/seed 99999999999', '/seed old'])
+    expect(read(line)).toEqual({ error: expect.any(String) });
+});
+
 test('suggests commands, and then names', () => {
   expect(names('/')).toEqual([
     '/whisper',
@@ -56,6 +64,7 @@ test('suggests commands, and then names', () => {
     '/weather',
     '/season',
     '/gamerules',
+    '/seed',
     '/help',
   ]);
   expect(names('/w')).toEqual(['/whisper', '/weather']);

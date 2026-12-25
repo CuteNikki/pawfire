@@ -1,5 +1,7 @@
 import {
+  isLandSeed,
   LIMITS,
+  newSeed,
   parseRule,
   placeOf,
   RULE_NAMES,
@@ -104,6 +106,7 @@ export const COMMANDS = [
   { name: 'weather', short: null, needs: 'rain, aurora, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
   { name: 'gamerules', short: 'gamerule', needs: 'dayMinutes 40', about: 'What changes by itself, and how fast' },
+  { name: 'seed', short: null, needs: 'new, 123456', about: 'Which island this is, or goes to another one' },
   { name: 'help', short: null, needs: null, about: 'Shows this list' },
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -260,6 +263,8 @@ export const usageOf = ({ name, needs }: Command) => (needs ? `/${name} ${needs}
 /** What a typed line asks for. Null for a plain message: whatever starts with a slash is never one. */
 export type Asked =
   | { name: 'help' }
+  /** Without a seed, it only asks for the one of this island. */
+  | { name: 'seed'; seed: number | null }
   /** Without a change, it only asks what time it is. */
   | { name: 'time'; change: TimeChange | null }
   /** The same. */
@@ -351,6 +356,14 @@ export function readCommand(line: string, others: readonly Someone[], circle = N
     if (command.name === 'season' && isOneOf(YEAR, typed)) return { name: 'season', change: typed };
     return { error: `Try /${command.name} with one of these: ${Object.keys(WORDS[command.name]).join(', ')}` };
   }
+  if (command.name === 'seed') {
+    const word = rest.trim().toLowerCase();
+    if (!word) return { name: 'seed', seed: null };
+    const seed = word === 'new' ? newSeed() : /^\d+$/.test(word) ? Number(word) : NaN;
+    return isLandSeed(seed)
+      ? { name: 'seed', seed }
+      : { error: 'Try /seed new, or /seed with the number of another island' };
+  }
   if (command.name === 'gamerules') return readRule(rest.trim());
   if (command.name === 'friend') return readFriend(rest.trim(), others, circle);
   if (command.name === 'party') return readParty(rest.trim(), others, circle);
@@ -366,7 +379,8 @@ export function readCommand(line: string, others: readonly Someone[], circle = N
 
 /** Whether a line is a whole question, such as what time it is, and more would only change that. */
 export function isQuestion(line: string) {
-  const [, asked, rest = ''] = /^\/(time|weather|season|gamerules?|friends?|p(?:arty)?)\s*(\w*)\s*$/i.exec(line) ?? [];
+  const [, asked, rest = ''] =
+    /^\/(time|weather|season|seed|gamerules?|friends?|p(?:arty)?)\s*(\w*)\s*$/i.exec(line) ?? [];
   if (!asked) return false;
   return (
     !rest ||

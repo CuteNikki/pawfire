@@ -243,6 +243,19 @@ export function ChatField({ session }: { session: Session }) {
     for (const name of rule ? [rule] : RULE_NAMES) addLine(`${name} ${ruleText(rules[name])}`, RULES[name].about);
   };
 
+  /** Tells the player which island this is, or takes everyone to another one. */
+  const setSeed = (seed: number | null) => {
+    write('');
+    const about = useStore.getState().camp?.about;
+    if (!about) return;
+    if (seed === null) {
+      addLine(null, `The seed of this island is ${about.seed}`);
+      return;
+    }
+    if (mayChange()) session.changeDetails({ ...about, seed });
+    input.current?.blur();
+  };
+
   /** Friends, and those who shouldn't be. */
   const setFriend = (asked: Extract<Asked, { name: 'friend' | 'block' | 'unblock' }>) => {
     write('');
@@ -336,6 +349,10 @@ export function ChatField({ session }: { session: Session }) {
     }
     if (asked?.name === 'rule') {
       setRule(asked.rule, asked.change);
+      return;
+    }
+    if (asked?.name === 'seed') {
+      setSeed(asked.seed);
       return;
     }
     if (asked?.name === 'mute' || asked?.name === 'unmute') {
