@@ -153,6 +153,22 @@ function leaves(random: Random, seconds: number, count: number, density: Curve) 
   return filter(samples, 'low', 3200);
 }
 
+/** A step on dry grass: many blades bend and brush by, light and high. */
+function grassy(random: Random) {
+  const samples = silence(0.3);
+  // It rolls from the heel to the toes
+  for (const [start, volume] of [
+    [0, 1],
+    [between(random, 0.07, 0.1), 0.7],
+  ] as const)
+    for (let i = 0; i < 26; i++) {
+      const length = between(random, 0.012, 0.04);
+      const blade = filter(noise(length, random), 'band', between(random, 2400, 5600), 1);
+      add(samples, shape(blade, swell(length, 0.3)), start + random() ** 1.5 * 0.1, volume * between(random, 0.15, 1));
+    }
+  return add(samples, thud(88, 0.018), 0.01, 0.3);
+}
+
 /** Something that swings through the air. */
 const swish = (random: Random, seconds: number, pitch: Curve, peak: number) =>
   shape(filter(noise(seconds, random), 'band', pitch, 0.9), swell(seconds, peak));
@@ -209,11 +225,6 @@ function crickets(random: Random, seconds: number) {
 
 /** Steps on every kind of ground, and what the player's own feet are in. */
 const STEPS = {
-  grass: {
-    push: { at: 1700, q: 0.5, attack: 0.018, decay: 0.03, volume: 0.5 },
-    cracks: { at: 2900, count: 34, volume: 0.35 },
-    weight: 0.35,
-  },
   dirt: {
     push: { at: 900, q: 0.5, attack: 0.007, decay: 0.026, volume: 0.6 },
     cracks: { at: 2400, count: 18, volume: 0.3 },
@@ -289,7 +300,7 @@ const RECIPES = {
   },
 
   // Feet and paws
-  grass: stepsOn('grass', 0.2),
+  grass: { group: 'world', level: 0.2, variants: 6, varies: 0.14, make: grassy },
   dirt: stepsOn('dirt', 0.24),
   sand: stepsOn('sand', 0.2),
   wetSand: stepsOn('wetSand', 0.26),
