@@ -15,6 +15,8 @@ const SIDE = CELLS + 1;
 const COARSE = { from: 44, times: 4 };
 /** How far its edges reach down, for no gaps to show between fine and coarse pieces, in metres. */
 const SKIRT = 0.7;
+/** For spots that nobody walks on, as how far away the bare ground is, in metres. */
+const FAR = 20;
 /** There's no ground where all of it is deeper than this, as nobody sees it through the water. */
 const UNSEEN = -3.6;
 
@@ -56,24 +58,21 @@ function closeShadows() {
 }
 
 /** The ground's kinds are told apart on the graphics card, so their edges stay sharp from up close. */
-function makeMaterial() {
+function makeMaterial(bare: THREE.DataTexture) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     for (const name of ['sand', 'wetSand', 'dirt'] as const)
       shader.uniforms[name] = { value: new THREE.Color(GROUND_COLORS[name]) };
+    shader.uniforms.bare = { value: bare };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec2 kinds;
-        varying float edge;
+        attribute float sand;
         varying float sandy;
         varying vec3 spot;`,
       )
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nedge = kinds.x;\nsandy = kinds.y;\nspot = position;',
-      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nsandy = sand;\nspot = position;')
       .replace('#include <shadowmap_vertex>', closeShadows());
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -82,7 +81,7 @@ function makeMaterial() {
         uniform vec3 sand;
         uniform vec3 wetSand;
         uniform vec3 dirt;
-        varying float edge;
+        uniform sampler2D bare;
         varying float sandy;
         varying vec3 spot;
         // 1 where value is above the edge, softened by a pixel
@@ -91,9 +90,22 @@ function makeMaterial() {
           return smoothstep(edge - soft, edge + soft, value);
         }`,
       )
-      .replace('#include <color_fragment>', GROUND_SHADER);
+      .replace(
+        '#include <color_fragment>',
+        `float edge = texture2D(bare, (spot.xz + ${land.half.toFixed(1)} + ${(CELL / 2).toFixed(2)}) / ${(bare.image.width * CELL).toFixed(1)}).r;
+        ${GROUND_SHADER}`,
+      );
   };
   return weathered(seasonal(material, 'ground', GRASS_TINTS));
+}
+
+/** With nothing bare anywhere yet. */
+function makePicture() {
+  const side = (land.half * 2) / CELL + 1;
+  const data = new Uint16Array(side * side).fill(THREE.DataUtils.toHalfFloat(FAR));
+  const picture = new THREE.DataTexture(data, side, side, THREE.RedFormat, THREE.HalfFloatType);
+  picture.minFilter = picture.magFilter = THREE.LinearFilter;
+  return picture;
 }
 
 interface Piece {
@@ -108,7 +120,12 @@ interface Piece {
 export class Terrain {
   readonly root = new THREE.Group();
   private pieces: Piece[] = [];
-  private material = makeMaterial();
+  /**
+   * How far every corner of the island's squares is from the bare ground. It's a picture, as ways are narrower than
+   * the squares of coarse pieces.
+   */
+  private bare = makePicture();
+  private material = makeMaterial(this.bare);
 
   constructor() {
     const [fine, coarse] = [triangles(1), triangles(COARSE.times)];
@@ -121,6 +138,7 @@ export class Terrain {
         this.root.add(piece.mesh);
       }
     }
+    this.bare.needsUpdate = true;
   }
 
   private makePiece(startX: number, startZ: number, fine: THREE.BufferAttribute, coarse: THREE.BufferAttribute) {
@@ -128,7 +146,8 @@ export class Terrain {
     const places = new Float32Array(count * 3);
     const normals = new Float32Array(count * 3);
     const greens = new Float32Array(count * 3);
-    const kinds = new Float32Array(count * 2);
+    const sands = new Float32Array(count);
+    const { data, width } = this.bare.image as { data: Uint16Array; width: number };
     const height = (x: number, z: number) => land.terrainHeight(x, z);
     let [lowest, highest] = [Infinity, -Infinity];
     // First only a few of them, as most of the sea has no ground to see
@@ -152,7 +171,10 @@ export class Terrain {
         if (y < -0.3) greens.fill(1, i * 3, i * 3 + 3);
         else {
           grassColor(x, z).toArray(greens, i * 3);
-          kinds.set([land.bareDistance(x, z), sandLine(x, z)], i * 2);
+          sands[i] = sandLine(x, z);
+          const [across, down] = [(x + land.half) / CELL, (z + land.half) / CELL];
+          if (across < width && down < width)
+            data[down * width + across] = THREE.DataUtils.toHalfFloat(land.bareDistance(x, z));
         }
       }
     }
@@ -162,7 +184,7 @@ export class Terrain {
         [places, 3],
         [normals, 3],
         [greens, 3],
-        [kinds, 2],
+        [sands, 1],
       ] as const)
         values.copyWithin(i * items, corner * items, (corner + 1) * items);
       places[i * 3 + 1] = (places[i * 3 + 1] ?? 0) - SKIRT;
@@ -175,7 +197,7 @@ export class Terrain {
       position: new THREE.BufferAttribute(places, 3),
       normal: new THREE.BufferAttribute(normals, 3),
       color: new THREE.BufferAttribute(greens, 3),
-      kinds: new THREE.BufferAttribute(kinds, 2),
+      sand: new THREE.BufferAttribute(sands, 1),
     });
     const [all, few] = [fine, coarse].map((index) => {
       const geometry = new THREE.BufferGeometry();
@@ -201,5 +223,6 @@ export class Terrain {
       coarse.dispose();
     }
     this.material.dispose();
+    this.bare.dispose();
   }
 }

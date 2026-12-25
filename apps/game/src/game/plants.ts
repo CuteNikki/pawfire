@@ -181,6 +181,9 @@ const FAR = {
   fallen: 44,
 };
 
+/** How far into a camp it grows where the ground isn't bare, in metres. */
+const GRASS_FROM = -2;
+
 function makeGrass(room: Room, air: Air) {
   const random = createRandom(77);
   const blades = [0, 1, 2, 3, 4].map((i) => {
@@ -196,7 +199,7 @@ function makeGrass(room: Room, air: Air) {
     (matrix, color) => {
       const spot = randomSpot(random);
       if (spot.y < sandLine(spot.x, spot.z) + 0.13 || land.bareDistance(spot.x, spot.z) < 0.2) return false;
-      if (Math.hypot(spot.x, spot.z) < land.clearing + 0.9 || land.deckAt(spot.x, spot.z)) return false;
+      if (land.campDistance(spot.x, spot.z) < GRASS_FROM || land.deckAt(spot.x, spot.z)) return false;
       if (isUnderTent(land, spot.x, spot.z, 0.08)) return false;
       // Tall and thick in some places, short and thin in others
       const lush = THREE.MathUtils.smoothstep(patches(spot.x * 2.3 + 9, spot.z * 2.3), 0.35, 0.8);

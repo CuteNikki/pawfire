@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
+import { EVERYONES_CAMP, landOf } from './camps';
 import { BRIDGE, DOCK } from './deck';
 import { CELL } from './field';
-import { Land, SEA_REACH, WADE_DEPTH } from './land';
+import { CAMPFIRE, Land, SEA_REACH, WADE_DEPTH } from './land';
 import { beside } from './props';
 import { ROCKS } from './rock';
 
@@ -124,4 +125,47 @@ test('the ground is made of the triangles that it is drawn as', () => {
     corners.reduce((sum, height) => sum + height / 3, 0),
     5,
   );
+});
+
+describe('smaller camps', () => {
+  const hub = new Land(landOf(EVERYONES_CAMP));
+
+  test("everyone's island has all of them, each with a fire and a way that leads there", () => {
+    expect(hub.hangouts.map(({ kind }) => kind).toSorted()).toEqual(['cove', 'grove', 'lookout', 'meadow']);
+    expect(hub.fires).toHaveLength(5);
+    expect(hub.props.filter(({ kind }) => kind === 'campfire').map(({ x, z }) => ({ x, z }))).toEqual(
+      hub.fires.map(({ x, z }) => ({ x, z })),
+    );
+    for (const { kind, heading, clearing, ...at } of hub.hangouts) {
+      expect(hub.ways.some(({ to }) => to === kind)).toBe(true);
+      expect(hub.isHome(beside(at, heading, clearing))).toBe(true);
+      expect(hub.fireNear(at.x + 1, at.z)).toMatchObject(at);
+    }
+  });
+
+  test('the cove is on the sand, with the sea in front of it', () => {
+    const cove = hub.hangouts.find(({ kind }) => kind === 'cove');
+    if (!cove) throw new Error('No cove');
+    expect(hub.terrainHeight(cove.x, cove.z)).toBeLessThan(1);
+    const sea = beside(cove, cove.heading + Math.PI, 14);
+    expect(hub.terrainHeight(sea.x, sea.z)).toBeLessThan(0);
+  });
+
+  test('camps of their own have only the one in the middle', () => {
+    expect(new Land({ kind: 'camp', seed: 5 }).fires).toEqual([CAMPFIRE]);
+  });
+});
+
+test('bare ground is uneven, but never far from the ways and clearings that are kept free', () => {
+  const land = new Land({ kind: 'camp', seed: 5 });
+  const edges = Array.from({ length: 48 }, (_, i) => {
+    const turn = (i / 48) * Math.PI * 2;
+    let out = 3;
+    while (out < 20 && land.bareDistance(Math.sin(turn) * out, Math.cos(turn) * out) < 0) out += 0.1;
+    return out;
+  }).filter((out) => out < 12);
+  expect(Math.max(...edges) - Math.min(...edges)).toBeGreaterThan(1);
+  expect(Math.min(...edges)).toBeGreaterThan(land.clearing * 0.75);
+  for (const { spots } of land.ways)
+    for (const { x, z } of spots.slice(4, -4)) expect(land.bareDistance(x, z)).toBeLessThan(0.6);
 });

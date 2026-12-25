@@ -102,6 +102,13 @@ const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14 };
 
 /** Half the width of the ways, in metres. */
 const WAY = { main: 1.4, trail: 1 };
+/**
+ * How far from straight and round the edges of bare ground are, in metres, and how wide the waves of that are. Ways
+ * bend, and get wider and narrower. Clearings are uneven by a `share` of their size, with more of that on the outside.
+ */
+const UNEVEN = { bend: 1.7, bends: 6.5, width: 0.9, widths: 3.2, share: 0.42, inside: 0.36, lumps: 4.6 };
+/** Where ways and clearings meet, their edges run into each other over this many metres. */
+const MEETS = 1.6;
 /** Where a way leaves the camp, signs stand this far from the fire and this far beside it. */
 const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4 };
 
@@ -117,6 +124,9 @@ export const GOAL_NAMES: Record<Goal, string> = {
   lookout: 'Lookout',
   beach: 'Beach',
   clearing: 'Clearing',
+  grove: 'Grove',
+  meadow: 'Meadow',
+  cove: 'Cove',
 };
 
 export interface Way {
@@ -124,9 +134,6 @@ export interface Way {
   spots: readonly Point[];
   /** Half its width. */
   half: number;
-  grove: 'Grove',
-  meadow: 'Meadow',
-  cove: 'Cove',
 }
 
 interface Hill extends Point {
@@ -134,13 +141,6 @@ interface Hill extends Point {
   spread: number;
 }
 
-/** How often to look for a better island, and how much of its land has to be in one piece. */
-const ATTEMPTS = 24;
-const WHOLE = 0.9;
-
-/** How wide the squares are that things are sorted into, to find those close to a spot. */
-const NEARBY = 4;
-const NOTHING: readonly Prop[] = [];
 interface Goals {
   to: Goal;
   at: Point;
@@ -166,6 +166,13 @@ const ROOM = { reach: 7.5, way: 5 };
 /** A fire on the beach is this high above the sea, with nothing around it lower than `least`, and there is water this far out from it, in metres. */
 const SHORE = { low: 0.45, high: 0.95, least: 0.05, slope: 0.5, reach: 4, water: [12, 18, 26, 34] } as const;
 
+/** How often to look for a better island, and how much of its land has to be in one piece. */
+const ATTEMPTS = 24;
+const WHOLE = 0.9;
+
+/** How wide the squares are that things are sorted into, to find those close to a spot. */
+const NEARBY = 4;
+const NOTHING: readonly Prop[] = [];
 
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 
@@ -182,6 +189,10 @@ export class Land {
   readonly ways: readonly Way[];
   /** Where the floaties hang, one by each dock. */
   readonly racks: readonly Prop[];
+  /** Smaller places to be, each with a fire. */
+  readonly hangouts: readonly Hangout[];
+  /** All campfires there are, the one in the middle first. */
+  readonly fires: readonly Point[];
   /** Everything that always stands there. */
   readonly props: readonly Prop[];
 
@@ -189,14 +200,11 @@ export class Land {
   private hills: Hill[] = [];
   /** The middles of the bridges. */
   private crossings: Point[] = [];
-  /** Smaller places to be, each with a fire. */
-  readonly hangouts: readonly Hangout[];
-  /** All campfires there are, the one in the middle first. */
-  readonly fires: readonly Point[];
   private coast: Field;
   private beach: Field;
   private terrain: Field;
   private trodden: Field;
+  private bare: Field;
   /** Squares of `STRIDE` with land in them, for finding spots on it. */
   private squares: Point[] = [];
   private outline: Outline;
@@ -236,6 +244,8 @@ export class Land {
     });
     const rough = new Trails(plan.half, [CAMPFIRE], this.effort, links, seed);
     const goals = this.placeGoals(randomFor(6), rough);
+    this.hangouts = kind === 'hub' ? this.placeHangouts(randomFor(8), rough, goals) : [];
+    this.fires = [CAMPFIRE, ...this.hangouts];
     const [first] = goals;
     const out = first && rough.wayTo(first.at).find((spot) => hypot(spot.x, spot.z) > plan.level[0]);
     this.heading = out ? atan2(out.x, out.z) : 0;
@@ -244,8 +254,6 @@ export class Land {
     const kept = this.standing();
     const isKept = (x: number, z: number, margin: number) =>
       kept.some((spot) => hypot(spot.x - x, spot.z - z) < spot.radius + margin);
-    this.hangouts = kind === 'hub' ? this.placeHangouts(randomFor(8), rough, goals) : [];
-    this.fires = [CAMPFIRE, ...this.hangouts];
     const edge = CLEARING[kind];
     const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge)).filter(
       ({ x, z }) => !isKept(x, z, 1.4),
@@ -283,6 +291,8 @@ export class Land {
       Math.min(...this.ways.map(({ spots, half }) => distanceTo(spots, { x, z }) - half), 20),
     );
 
+    this.bare = new Field(plan.half, this.unevenBare(makeNoise(seed + 2)));
+
     for (let x = -plan.half; x < plan.half; x += STRIDE) {
       for (let z = -plan.half; z < plan.half; z += STRIDE)
         if (this.terrainHeight(x, z) > -0.1) this.squares.push({ x, z });
@@ -294,6 +304,7 @@ export class Land {
       return this.place('rack', at, 0.4, dock.rotation - 0.75);
     });
     const props = [...this.camp(), ...this.racks, ...this.signs(), ...this.seats(goals), ...this.rails()];
+    for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
   }
@@ -304,7 +315,6 @@ export class Land {
   }
 
   /** Height of the ground as if the beach went on evenly into the sea. */
-    for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
   beachHeight(x: number, z: number) {
     return this.beach.get(x, z);
   }
@@ -357,9 +367,33 @@ export class Land {
     return this.pathDistance(x, z) < margin;
   }
 
-  /** Metres to the bare ground of the ways and the camp, below 0 on it. */
+  /** Metres to the bare ground of the ways and the camps, below 0 on it. It has uneven edges, unlike what is kept free. */
   bareDistance(x: number, z: number) {
-    return Math.min(this.pathDistance(x, z), hypot(x, z) - CLEARING[this.kind]);
+    return this.bare.get(x, z);
+  }
+
+  private unevenBare(noise: Noise) {
+    const wave = (x: number, z: number, wide: number) => noise(x / wide, z / wide) - 0.5;
+    return (x: number, z: number) => {
+      const { bend, bends, width, widths, share, inside, lumps } = UNEVEN;
+      const [bentX, bentZ] = [x + wave(x, z, bends) * bend, z + wave(x + 300, z, bends) * bend];
+      const way = this.pathDistance(bentX, bentZ) + wave(x, z + 300, widths) * width;
+      let camp = Infinity;
+      for (const { clearing, ...fire } of [{ ...CAMPFIRE, clearing: this.clearing }, ...this.hangouts]) {
+        const size = lumps * Math.min(1, clearing / this.clearing + 0.3);
+        const uneven = (noise(x / size, z / size + 600) - inside) * clearing * share;
+        camp = Math.min(camp, hypot(x - fire.x, z - fire.z) - clearing - uneven);
+      }
+      const apart = Math.max(0, 1 - Math.abs(way - camp) / MEETS);
+      return Math.min(way, camp) - (apart * apart * MEETS) / 4;
+    };
+  }
+
+  /** Metres to where nothing grows around the closest fire, below 0 there. */
+  campDistance(x: number, z: number) {
+    let least = hypot(x, z) - CLEARING[this.kind];
+    for (const one of this.hangouts) least = Math.min(least, hypot(x - one.x, z - one.z) - one.clearing);
+    return least;
   }
 
   /** The closest campfire. */
@@ -435,6 +469,20 @@ export class Land {
     return { kind, x, z, y: this.terrainHeight(x, z), radius, rotation, scale, shape };
   }
 
+  /** Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air. */
+  private placeLog(at: Point, radius: number, rotation: number, scale: number): Prop {
+    const { half, side, sunk, most } = BEDDED;
+    const log = this.place('log', at, radius, rotation, scale);
+    const below = [half, -half].flatMap((along) =>
+      [side, -side].map((aside) => {
+        // Their length is along x
+        const { x, z } = beside(at, rotation, aside * scale, along * scale);
+        return this.terrainHeight(x, z);
+      }),
+    );
+    return { ...log, y: Math.max(log.y - most, Math.min(log.y, ...below) - sunk) };
+  }
+
   /** A spot at the camp, by where it is when the path to the dock is ahead. */
   atCamp({ x, z }: Point) {
     const wider = this.kind === 'hub' ? 1.75 : 1;
@@ -469,20 +517,6 @@ export class Land {
     // Some of the coast slopes down gently, and some of it doesn't
     const gentle = sin(px * 0.047 + sin(pz * 0.031) * 2) * 0.5 + 0.5;
     const from = BEACH.narrow + (BEACH.wide - BEACH.narrow) * gentle;
-  /** Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air. */
-  private placeLog(at: Point, radius: number, rotation: number, scale: number): Prop {
-    const { half, side, sunk, most } = BEDDED;
-    const log = this.place('log', at, radius, rotation, scale);
-    const below = [half, -half].flatMap((along) =>
-      [side, -side].map((aside) => {
-        // Their length is along x
-        const { x, z } = beside(at, rotation, aside * scale, along * scale);
-        return this.terrainHeight(x, z);
-      }),
-    );
-    return { ...log, y: Math.max(log.y - most, Math.min(log.y, ...below) - sunk) };
-  }
-
     // Always all of it at the camp, which stays dry
     const dry = Math.min(coast, distance < core * 0.6 ? -BEACH.wide : coast);
     const sea = smoothstep(-from, BEACH.out, dry);
@@ -598,40 +632,6 @@ export class Land {
     return goals;
   }
 
-  /** What stands at the camp for at least part of the year, and how much room it needs. */
-  private standing() {
-    const room = (spot: Point, radius: number) => ({ ...this.atCamp(spot), radius });
-    return [
-      ...SPOTS.tents.map((spot) => room(spot, 2.4)),
-      room(SPOTS.tree, 1.2),
-      room(SPOTS.snowman, 0.5),
-      ...SPOTS.canes.map((spot) => room(spot, 0.9)),
-    ];
-  }
-
-  private camp(): Prop[] {
-    const { heading } = this;
-    const props = [this.place('campfire', CAMPFIRE, 0.95, heading)];
-    for (const log of SPOTS.logs) {
-      const at = beside(CAMPFIRE, heading, log.z, log.x);
-      props.push(this.placeLog(at, log.radius, heading + log.rotation, log.scale));
-    }
-    for (const tent of SPOTS.tents) props.push(this.place('tent', this.atCamp(tent), 2.4, heading + tent.rotation));
-    if (this.kind === 'hub') {
-      // More rows of logs around the fire, open towards the ways
-      for (let i = 0; i < 9; i++) {
-        const turn = heading + ((i + 0.5) / 9) * Math.PI * 2;
-        const at = beside(CAMPFIRE, turn, 6.6);
-        if (this.isOnPath(at.x, at.z, 1.2) || flatDistance(at, this.spawn) < 3) continue;
-        props.push(this.placeLog(at, 0.75, turn + (i % 2 ? 0.1 : -0.08), 1.05));
-      }
-    }
-    return props;
-  }
-
-  /** Where ways leave the camp. Those that begin as one share a sign. */
-  private signs(): Prop[] {
-    const signs: { at: Point; turn: number; text: string[] }[] = [];
   /** Finds a place for each of the smaller camps, and has a way lead there. */
   private placeHangouts(random: () => number, reach: Trails, goals: Goals[]) {
     const { river } = this;
@@ -711,6 +711,40 @@ export class Land {
     return props;
   }
 
+  /** What stands at the camp for at least part of the year, and how much room it needs. */
+  private standing() {
+    const room = (spot: Point, radius: number) => ({ ...this.atCamp(spot), radius });
+    return [
+      ...SPOTS.tents.map((spot) => room(spot, 2.4)),
+      room(SPOTS.tree, 1.2),
+      room(SPOTS.snowman, 0.5),
+      ...SPOTS.canes.map((spot) => room(spot, 0.9)),
+    ];
+  }
+
+  private camp(): Prop[] {
+    const { heading } = this;
+    const props = [this.place('campfire', CAMPFIRE, 0.95, heading)];
+    for (const log of SPOTS.logs) {
+      const at = beside(CAMPFIRE, heading, log.z, log.x);
+      props.push(this.placeLog(at, log.radius, heading + log.rotation, log.scale));
+    }
+    for (const tent of SPOTS.tents) props.push(this.place('tent', this.atCamp(tent), 2.4, heading + tent.rotation));
+    if (this.kind === 'hub') {
+      // More rows of logs around the fire, open towards the ways
+      for (let i = 0; i < 9; i++) {
+        const turn = heading + ((i + 0.5) / 9) * Math.PI * 2;
+        const at = beside(CAMPFIRE, turn, 6.6);
+        if (this.isOnPath(at.x, at.z, 1.2) || flatDistance(at, this.spawn) < 3) continue;
+        props.push(this.placeLog(at, 0.75, turn + (i % 2 ? 0.1 : -0.08), 1.05));
+      }
+    }
+    return props;
+  }
+
+  /** Where ways leave the camp. Those that begin as one share a sign. */
+  private signs(): Prop[] {
+    const signs: { at: Point; turn: number; text: string[] }[] = [];
     for (const { to, spots } of this.ways) {
       const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > SIGN.out[this.kind]);
       const [from, spot] = [spots[i - 1], spots[i]];
@@ -768,6 +802,7 @@ export class Land {
       if (this.terrainHeight(x, z) < lowest) return false;
       const [level] = this.plan.level;
       if (hypot(x, z) < level + 1.5 || this.isOnPath(x, z, 1.8)) return false;
+      if (this.hangouts.length && this.campDistance(x, z) < 1.8) return false;
       if (this.crossings.some((crossing) => hypot(crossing.x - x, crossing.z - z) < 7)) return false;
       if (taken.some((prop) => hypot(prop.x - x, prop.z - z) < Math.min(2.4, prop.radius) + radius + 1.4)) return false;
       // Branches may touch, but not grow through each other
@@ -802,7 +837,6 @@ export class Land {
     // Oaks out in the open, pines close together with small ones at the edge of the woods
     fill(DENSITY.oak, (x, z) => this.woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 1.2));
     fill(DENSITY.pine, (x, z) => {
-      if (this.hangouts.length && this.campDistance(x, z) < 1.8) return false;
       const depth = this.woods(x, z);
       if (random() > depth * depth) return false;
       return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 1);
