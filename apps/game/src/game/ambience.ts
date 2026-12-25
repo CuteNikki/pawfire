@@ -8,7 +8,7 @@ import { land } from './here';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
-const REACH = { fire: 17, sea: 34, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
+const REACH = { fire: 17, sea: 34, river: 17, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
 /** How many of them there are in each season, from 0 to 1. */
 const CRICKETS: Record<Nature, number> = { spring: 0.6, summer: 1, fall: 0.5, winter: 0 };
 const BIRDS: Record<Nature, number> = { spring: 1, summer: 0.8, fall: 0.5, winter: 0.25 };
@@ -30,9 +30,11 @@ const STORM = 0.7;
 const LOOKS = { every: 0.25, distances: [1.5, 3, 6, 10, 15, 21, 28], ways: 10 };
 /** Further inland than this, in metres, water is that of the river. */
 const INLAND = 4;
+/** How much further inland the river is heard as it is everywhere: towards the sea it slows down and gets quiet. */
+const CALMS = 8;
 /** What's left of the waves for someone far out, as they break at the beach. */
 const OUT_AT_SEA = 0.25;
-/** How quickly the sea gets louder and quieter, as a share of the rest of the way per second. */
+/** How quickly the sea and the river get louder and quieter, as a share of the rest of the way per second. */
 const EASE = 2.5;
 
 interface Surroundings {
@@ -53,6 +55,7 @@ export class Ambience {
     rain: sounds.loop('rain'),
     rainOnTent: sounds.loop('rainOnTent'),
     waves: sounds.loop('waves'),
+    river: sounds.loop('river'),
     crickets: sounds.loop('crickets'),
     bee: sounds.loop('bee'),
     fire: sounds.loop('fire'),
@@ -60,6 +63,8 @@ export class Ambience {
   private left: Record<Kind, number> = { bird: 2, gull: 9, owl: 14, grasshopper: 4 };
   private sea = { volume: 0, side: 0 };
   private shore = { volume: 0, side: 0 };
+  private river = { volume: 0, side: 0 };
+  private bank = { volume: 0, side: 0 };
   private nextLook = 0;
   private tented = 0;
   /** The last lightning that was heard. */
@@ -86,8 +91,22 @@ export class Ambience {
     const fire = heardFrom(ears, { ...CAMPFIRE, y: land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z) }, REACH.fire);
     loops.fire.set(fire.volume, fire.side);
 
-    this.listenToSea(ears, seconds);
+    this.nextLook -= seconds;
+    if (this.nextLook <= 0) {
+      this.nextLook = LOOKS.every;
+      this.shore = lookForSea(ears);
+      this.bank = lookForRiver(ears);
+    }
+    const ease = 1 - Math.exp(-EASE * seconds);
+    for (const [now, soon] of [
+      [this.sea, this.shore],
+      [this.river, this.bank],
+    ] as const) {
+      now.volume += (soon.volume - now.volume) * ease;
+      now.side += (soon.side - now.side) * ease;
+    }
     loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind), this.sea.side);
+    loops.river.set(this.river.volume, this.river.side);
     this.thunder(ears, wind > STORM ? lightning : null);
 
     const day = animals * (1 - dark);
@@ -129,31 +148,6 @@ export class Ambience {
     if (bird) sounds.play('bird', { ...heardFrom(ears, bird, REACH.bird), after });
   }
 
-  /** The closer the beach is, the louder, and from where the water is, or the land for someone out on it. */
-  private listenToSea(ears: Ears, seconds: number) {
-    this.nextLook -= seconds;
-    if (this.nextLook <= 0) {
-      this.nextLook = LOOKS.every;
-      const isSea = (x: number, z: number) => land.terrainHeight(x, z) < 0 && land.coastDistance(x, z) > -INLAND;
-      const isOut = isSea(ears.x, ears.z);
-      this.shore = { volume: isOut ? OUT_AT_SEA : 0, side: 0 };
-      for (const distance of LOOKS.distances) {
-        const beach = Array.from({ length: LOOKS.ways }, (_, way) => {
-          const turn = (way / LOOKS.ways) * Math.PI * 2;
-          return { x: ears.x + Math.sin(turn) * distance, y: ears.y, z: ears.z + Math.cos(turn) * distance };
-        }).filter(({ x, z }) => isSea(x, z) !== isOut);
-        if (!beach.length) continue;
-        const heard = beach.map((spot) => heardFrom(ears, spot, REACH.sea));
-        const side = heard.reduce((sum, one) => sum + one.side, 0) / heard.length;
-        this.shore = { volume: Math.max(this.shore.volume, heard[0]?.volume ?? 0), side };
-        break;
-      }
-    }
-    const ease = 1 - Math.exp(-EASE * seconds);
-    this.sea.volume += (this.shore.volume - this.sea.volume) * ease;
-    this.sea.side += (this.shore.side - this.sea.side) * ease;
-  }
-
   private thunder({ yaw }: Ears, lightning: Surroundings['lightning']) {
     if (!lightning || lightning.shape === this.struck) return;
     // Some of them are closer than others, the same ones for everyone
@@ -168,6 +162,36 @@ export class Ambience {
   dispose() {
     for (const loop of Object.values(this.loops)) loop.stop();
   }
+}
+
+/** The closer the beach is, the louder, and from where the water is, or the land for someone out on it. */
+function lookForSea(ears: Ears) {
+  const isSea = (x: number, z: number) => land.terrainHeight(x, z) < 0 && land.coastDistance(x, z) > -INLAND;
+  const isOut = isSea(ears.x, ears.z);
+  const least = isOut ? OUT_AT_SEA : 0;
+  for (const distance of LOOKS.distances) {
+    const beach = Array.from({ length: LOOKS.ways }, (_, way) => {
+      const turn = (way / LOOKS.ways) * Math.PI * 2;
+      return { x: ears.x + Math.sin(turn) * distance, y: ears.y, z: ears.z + Math.cos(turn) * distance };
+    }).filter(({ x, z }) => isSea(x, z) !== isOut);
+    if (!beach.length) continue;
+    const heard = beach.map((spot) => heardFrom(ears, spot, REACH.sea));
+    const side = heard.reduce((sum, one) => sum + one.side, 0) / heard.length;
+    return { volume: Math.max(least, heard[0]?.volume ?? 0), side };
+  }
+  return { volume: least, side: 0 };
+}
+
+/** Where the river is the closest. */
+function lookForRiver(ears: Ears) {
+  let loudest = { volume: 0, side: 0 };
+  for (const { x, z } of land.river?.bends ?? []) {
+    if (Math.hypot(x - ears.x, z - ears.z) > REACH.river) continue;
+    const { volume, side } = heardFrom(ears, { x, y: 0, z }, REACH.river);
+    const flows = Math.min(1, Math.max(0, (-land.coastDistance(x, z) - INLAND) / CALMS));
+    if (volume * flows > loudest.volume) loudest = { volume: volume * flows, side };
+  }
+  return loudest;
 }
 
 const any = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)];

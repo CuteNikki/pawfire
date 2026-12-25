@@ -571,7 +571,6 @@ const RECIPES = {
         );
       }),
   },
-  /** All around, on leaves and grass: a steady rush, with hardly a drop to be made out in it. */
   /** All around, on leaves and grass. */
   rain: { group: 'nature', level: 0.65, loops: true, files: recordings('rain') },
   /** As it falls on the cloth. */
@@ -588,6 +587,7 @@ const RECIPES = {
       }),
   },
   waves: { group: 'nature', level: 0.25, loops: true, files: recordings('waves') },
+  river: { group: 'nature', level: 0.14, loops: true, files: recordings('river') },
   crickets: {
     group: 'nature',
     level: 0.09,
