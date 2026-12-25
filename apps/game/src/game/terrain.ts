@@ -51,10 +51,13 @@ function triangles(step: number) {
  * The ground casts none, and without that distance they start right under whatever stands on it.
  */
 function closeShadows() {
-  const distance = 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias';
-  const chunk = THREE.ShaderChunk.shadowmap_vertex;
-  if (!chunk.includes(distance)) throw new Error('This version of Three.js moves shadows in another way');
-  return chunk.replace(distance, 'vec3( 0.0 )');
+  let chunk: string = THREE.ShaderChunk.shadowmap_vertex;
+  for (const light of ['directional', 'point']) {
+    const distance = `shadowWorldNormal * ${light}LightShadows[ i ].shadowNormalBias`;
+    if (!chunk.includes(distance)) throw new Error('This version of Three.js moves shadows in another way');
+    chunk = chunk.replace(distance, 'vec3( 0.0 )');
+  }
+  return chunk;
 }
 
 /** The ground's kinds are told apart on the graphics card, so their edges stay sharp from up close. */

@@ -82,7 +82,8 @@ function makeStones() {
     const [beside, out] = [at + share * 0.45, far + size * 0.6 + extra];
     stones.push(makeStone(random, i * 7 + 23, extra, Math.cos(beside) * out, Math.sin(beside) * out));
   });
-  return outlined(mergeGeometries(stones), toon({ vertexColors: true }));
+  // Light would get in under them if only their far side had a shadow, as they're round at the bottom
+  return outlined(mergeGeometries(stones), toon({ vertexColors: true, shadowSide: THREE.DoubleSide }));
 }
 
 /** Burnt at the top, where the pieces lean on each other. */
