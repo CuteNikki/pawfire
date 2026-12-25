@@ -135,6 +135,8 @@ const WAY = { main: 1.4, trail: 1 };
  * bend, and get wider and narrower. Clearings are uneven by a `share` of their size, with more of that on the outside.
  */
 const UNEVEN = { bend: 1.7, bends: 6.5, width: 0.9, widths: 3.2, share: 0.42, inside: 0.36, lumps: 4.6 };
+/** Right around a clearing, up to `wide` metres from it, walking is so much `harder`, for ways to lead straight out of it. */
+const LEAVING = { wide: 5, harder: 2.5 };
 /** Where ways and clearings meet, their edges run into each other over this many metres. */
 const MEETS = 1.6;
 /**
@@ -147,6 +149,12 @@ const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4, sight: 18 };
 const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
 /** How many grow on 100 square metres of land. */
 const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
+
+/**
+ * What only stands at the camp in winter makes room for the ways, by going around the fire in steps of `turn` radians. It
+ * takes up `radius` metres.
+ */
+const ASIDE = { turn: 0.05, tries: 40, radius: 0.6 };
 
 /** Where a way leads. */
 export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing' | HangoutKind;
@@ -230,6 +238,9 @@ export class Land {
   /** Everything that always stands there. */
   readonly props: readonly Prop[];
 
+  /** Where the snowman and the candy canes stand when it's time for them. */
+  readonly winter: { snowman: Point; canes: readonly Point[] };
+
   private plan: Plan;
   private hills: Hill[] = [];
   /** The middles of the bridges. */
@@ -289,7 +300,7 @@ export class Land {
     this.heading = out ? atan2(out.x, out.z) : 0;
     this.spawn = beside(CAMPFIRE, this.heading, SPOTS.spawn.z * (kind === 'hub' ? 1.8 : 1));
 
-    const kept = this.standing();
+    const kept = this.settled();
     const isKept = (x: number, z: number, margin: number) =>
       kept.some((spot) => hypot(spot.x - x, spot.z - z) < spot.radius + margin);
     const edge = CLEARING[kind];
@@ -302,7 +313,8 @@ export class Land {
       (x, z) => {
         if (hypot(x, z) < edge - 1 || isKept(x, z, 1.4)) return null;
         const isTaken = this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way);
-        return isTaken ? null : this.effort(x, z);
+        const effort = isTaken ? null : this.effort(x, z);
+        return effort && hypot(x, z) < edge + LEAVING.wide ? effort * LEAVING.harder : effort;
       },
       links,
       seed + 1,
@@ -339,6 +351,13 @@ export class Land {
     );
 
     this.bare = new Field(plan.half, this.unevenBare(makeNoise(seed + 2)));
+    const placed = [...this.settled()];
+    const [snowman = CAMPFIRE, ...canes] = [SPOTS.snowman, ...SPOTS.canes].map((spot) => {
+      const at = this.offWays(this.atCamp(spot), placed);
+      placed.push({ ...at, radius: ASIDE.radius });
+      return at;
+    });
+    this.winter = { snowman, canes };
 
     for (let x = -plan.half; x < plan.half; x += STRIDE) {
       for (let z = -plan.half; z < plan.half; z += STRIDE)
@@ -815,15 +834,29 @@ export class Land {
     return props;
   }
 
-  /** What stands at the camp for at least part of the year, and how much room it needs. */
-  private standing() {
-    const room = (spot: Point, radius: number) => ({ ...this.atCamp(spot), radius });
+  /** What ways lead around at the camp, and how much room it needs. */
+  private settled() {
     return [
-      ...SPOTS.tents.map((spot) => room(spot, 2.4)),
-      room(SPOTS.tree, 1.2),
-      room(SPOTS.snowman, 0.5),
-      ...SPOTS.canes.map((spot) => room(spot, 0.9)),
+      ...SPOTS.tents.map((spot) => ({ ...this.atCamp(spot), radius: 2.4 })),
+      { ...this.atCamp(SPOTS.tree), radius: 1.2 },
     ];
+  }
+
+  /** The same, with all that is only there in winter. */
+  private standing() {
+    const { snowman, canes } = this.winter;
+    return [...this.settled(), ...[snowman, ...canes].map((spot) => ({ ...spot, radius: ASIDE.radius }))];
+  }
+
+  /** The closest spot that is as far from the fire, but beside the ways and what is there already. */
+  private offWays(spot: Point, taken: readonly (Point & { radius: number })[]): Point {
+    const [turn, away] = [atan2(spot.x, spot.z), hypot(spot.x, spot.z)];
+    for (let i = 0; i < ASIDE.tries; i++) {
+      const at = beside(CAMPFIRE, turn + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * ASIDE.turn, away);
+      if (this.isOnPath(at.x, at.z, ASIDE.radius)) continue;
+      if (taken.every((other) => flatDistance(other, at) > other.radius + ASIDE.radius)) return at;
+    }
+    return spot;
   }
 
   private camp(): Prop[] {

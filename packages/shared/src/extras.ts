@@ -14,13 +14,12 @@ export class Extras {
 
   constructor(land: Land) {
     const extra = (kind: PropKind, spot: Point, radius: number, scale = 1): Prop => {
-      const at = land.atCamp(spot);
       // Everything looks towards the fire
-      return land.place(kind, at, radius, atan2(CAMPFIRE.x - at.x, CAMPFIRE.z - at.z), scale);
+      return land.place(kind, spot, radius, atan2(CAMPFIRE.x - spot.x, CAMPFIRE.z - spot.z), scale);
     };
-    this.snowman = extra('snowman', SPOTS.snowman, 0.42);
-    this.tree = extra('christmasTree', SPOTS.tree, 0.95, 0.95);
-    this.canes = SPOTS.canes.map((spot) => extra('cane', spot, 0.1));
+    this.snowman = extra('snowman', land.winter.snowman, 0.42);
+    this.tree = extra('christmasTree', land.atCamp(SPOTS.tree), 0.95, 0.95);
+    this.canes = land.winter.canes.map((spot) => extra('cane', spot, 0.1));
     this.bySeason = { winter: [this.snowman], christmas: [this.snowman, this.tree, ...this.canes] };
   }
 
