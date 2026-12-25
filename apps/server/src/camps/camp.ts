@@ -19,6 +19,7 @@ import {
   TOUCH_REACH,
   turnSeason,
   type CampAbout,
+  type CampDetails,
   type ClientEvent,
   type Dance,
   type Player,
@@ -97,6 +98,17 @@ export class Camp {
     };
     const { time: campTime, weather: campWeather } = shiftSky(saved, this.time - this.today().getTime());
     this.sky = { ...saved, time: time ? campTime : sky.time, weather: weather ? campWeather : sky.weather };
+    this.broadcast({ type: 'camp', ...this.skyParts });
+  }
+
+  /** For its owner, who may be somewhere else. */
+  change(details: CampDetails | null, changes: readonly SkyChange[]) {
+    if (details) {
+      this.about = { ...this.about, ...details };
+      this.broadcast({ type: 'about', about: this.about });
+    }
+    if (!changes.length) return;
+    this.sky = changes.reduce((sky, change) => changeSky(sky, change, this.time, this.today()), this.sky);
     this.broadcast({ type: 'camp', ...this.skyParts });
   }
 

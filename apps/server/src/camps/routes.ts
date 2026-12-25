@@ -32,6 +32,15 @@ export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
     },
   };
   if (!visitors) return routes;
+
+  /** What someone wants their camp to be like. */
+  const read = async (request: BunRequest) => {
+    const text = await request.text();
+    if (text.length > LARGEST) return null;
+    const { details, changes } = (parseJson(text) ?? {}) as Record<string, unknown>;
+    if (!Array.isArray(changes)) return null;
+    return { details, changes: changes.slice(-MOST_CHANGES).map(readClientEvent).filter(isSkyChange) };
+  };
   return {
     ...routes,
     '/api/camps': {
@@ -39,17 +48,30 @@ export function campRoutes(camps: Camps, visitors: Visitors | null): Routes {
       POST: onlyFrom(visitors.origin, async (request) => {
         const account = await visitors.accountOf(request);
         if (!account) return answer({ error: 'signed out' }, 401);
-        const text = await request.text();
-        if (text.length > LARGEST) return answer({ error: 'too large' }, 413);
-        const { details: wanted, changes } = (parseJson(text) ?? {}) as Record<string, unknown>;
-        const details = parseDetails(wanted);
-        if (!details || !Array.isArray(changes)) return answer({ error: 'not a camp' }, 400);
-        const camp = await camps.create(
-          account,
-          details,
-          changes.slice(-MOST_CHANGES).map(readClientEvent).filter(isSkyChange),
-        );
+        const wanted = await read(request);
+        const details = parseDetails(wanted?.details);
+        if (!wanted || !details) return answer({ error: 'not a camp' }, 400);
+        const camp = await camps.create(account, details, wanted.changes);
         return camp ? answer(camp, 201) : answer({ error: 'already has one' }, 409);
+      }),
+    },
+    // No code looks like this
+    '/api/camps/mine': {
+      GET: safely(async (request) => {
+        const account = await visitors.accountOf(request);
+        if (!account) return answer({ error: 'signed out' }, 401);
+        const own = await camps.own(account);
+        return own ? answer(own) : answer({ error: 'has none' }, 404);
+      }),
+      PUT: onlyFrom(visitors.origin, async (request) => {
+        const account = await visitors.accountOf(request);
+        if (!account) return answer({ error: 'signed out' }, 401);
+        const wanted = await read(request);
+        // Without any, only its sky changes
+        const details = wanted?.details === undefined ? null : parseDetails(wanted.details);
+        if (!wanted || (wanted.details !== undefined && !details)) return answer({ error: 'not a camp' }, 400);
+        const own = await camps.own(account, details, wanted.changes);
+        return own ? answer(own) : answer({ error: 'has none' }, 404);
       }),
     },
   };

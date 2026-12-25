@@ -1,3 +1,4 @@
+import type { Sky } from './sky';
 import { cleanText } from './text';
 
 /** The most a camp has room for. */
@@ -38,6 +39,14 @@ export interface CampsAnswer {
   camps: CampListing[];
   /** The one of whoever asks, if they are signed in and have one. */
   mine: CampListing | null;
+}
+
+/** Everything about someone's own camp, for them to change it from anywhere. */
+export interface OwnCamp {
+  camp: CampListing;
+  /** Its times are on the calendar's clock, as the server has it: `now`, in ms. */
+  sky: Sky;
+  now: number;
 }
 
 export const EVERYONES_CAMP: CampAbout = {

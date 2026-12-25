@@ -157,6 +157,29 @@ describe.skipIf(!url)('camps in the database', () => {
     expect(await get('/api/camps/nowhere')).toEqual({ error: 'no such camp' });
     expect(await get('/api/camps')).toMatchObject({ mine: null });
     expect(await get('/api/camps', ben)).toMatchObject({ mine: { code } });
+
+    // Its owner changes it from anywhere, and those who are there see it
+    const put = (body: unknown, headers: Record<string, string> = { Account: ben }) =>
+      fetch(new URL('/api/camps/mine', server.url), {
+        method: 'PUT',
+        headers: { Origin: ORIGIN, ...headers },
+        body: JSON.stringify(body),
+      });
+    const camp = await camps.find(code);
+    if (!camp) throw new Error('It has just been there');
+    const { inbox } = join(camp, 'someone');
+    expect(await get('/api/camps/mine', ben)).toMatchObject({
+      camp: { code, players: 1 },
+      sky: { season: { moves: false } },
+    });
+    expect((await put({ changes: [] }, {})).status).toBe(401);
+    expect((await put({ changes: [] }, { Account: ben, Origin: 'http://elsewhere.test' })).status).toBe(403);
+    expect((await put({ details: { ...details, size: 500 }, changes: [] })).status).toBe(400);
+    expect((await put({ details: { ...details, name: 'Cozier corner' }, changes: [] })).status).toBe(200);
+    expect(inbox.at(-1)).toMatchObject({ type: 'about', about: { code, name: 'Cozier corner' } });
+    expect((await put({ changes: [{ type: 'weather', change: 'snow' }] })).status).toBe(200);
+    expect(inbox.at(-1)).toMatchObject({ type: 'camp', campWeather: { picked: 'snow' } });
+    expect(camp.about.name).toBe('Cozier corner');
     await server.stop(true);
   });
 

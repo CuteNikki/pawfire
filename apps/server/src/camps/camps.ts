@@ -1,4 +1,4 @@
-import { changeSky, openSky, type CampDetails, type CampListing, type SkyChange } from '@campfire/shared';
+import { changeSky, openSky, type CampDetails, type CampListing, type OwnCamp, type SkyChange } from '@campfire/shared';
 
 import { Camp } from './camp';
 import { CampKeeper } from './camp-keeper';
@@ -92,6 +92,15 @@ export class Camps {
     if (there) return listingOf(there.camp);
     const stored = await this.store?.byOwner(account);
     return stored ? { ...stored.about, players: 0 } : null;
+  }
+
+  /** Someone's own camp to look at or change, which opens it. Null if they have none. */
+  async own(account: string, details: CampDetails | null = null, changes: SkyChange[] = []): Promise<OwnCamp | null> {
+    const code = (await this.ownedBy(account))?.code;
+    const camp = code ? await this.find(code) : null;
+    if (!camp) return null;
+    camp.change(details, changes);
+    return { camp: listingOf(camp), sky: camp.savedSky(), now: Date.now() };
   }
 
   /** Makes someone's camp, with the sky they want. Null if they have one already. */
