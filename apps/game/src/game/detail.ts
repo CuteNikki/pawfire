@@ -43,19 +43,43 @@ void import('three/addons/libs/meshopt_simplifier.module.js').then(async (module
   simplifier = module.MeshoptSimplifier;
 });
 
+/** What knows how far each corner of a head is from where a color begins, in metres, */
+const COLORS = 'zones';
+/** how close to there it matters, */
+const COLOR_EDGE = 0.02;
+/** and how much worse it is to move such an edge than the shape itself. Less than 2, and ears far away lose theirs. */
+const COLOR_WEIGHT = 4;
+
+/** How far each corner is from an edge between two colors, or nothing for shapes without any. */
+function colorEdges(shape: THREE.BufferGeometry) {
+  if (!shape.hasAttribute(COLORS)) return null;
+  const { array, itemSize } = shape.getAttribute(COLORS);
+  const edges = Float32Array.from(array, (away) => THREE.MathUtils.clamp(away, -COLOR_EDGE, COLOR_EDGE));
+  return { edges, itemSize };
+}
+
 /** Joins the same corners with fewer triangles, so what each corner knows stays right. */
 function simplify(shape: THREE.BufferGeometry, { share, error }: Level) {
   const position = shape.getAttribute('position');
   if (!simplifier || !shape.index || !(position.array instanceof Float32Array)) return shape;
   const target = Math.floor(shape.index.count * share);
-  const [index] = simplifier.simplify(
-    new Uint32Array(shape.index.array),
-    position.array,
-    3,
-    target - (target % 3),
-    error,
-    ['LockBorder'],
-  );
+  const count = target - (target % 3);
+  const all = new Uint32Array(shape.index.array);
+  const colors = colorEdges(shape);
+  const [index] = colors
+    ? simplifier.simplifyWithAttributes(
+        all,
+        position.array,
+        3,
+        colors.edges,
+        colors.itemSize,
+        Array.from({ length: colors.itemSize }, () => COLOR_WEIGHT),
+        null,
+        count,
+        error,
+        ['LockBorder'],
+      )
+    : simplifier.simplify(all, position.array, 3, count, error, ['LockBorder']);
   const less = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(shape.attributes)) less.setAttribute(name, attribute);
   less.morphAttributes = shape.morphAttributes;
