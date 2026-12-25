@@ -86,6 +86,10 @@ function tune(apart: number, decay: number, pitches: readonly number[]) {
   return samples;
 }
 
+/** Something soft goes over fur, the loudest at `peak` of the way through it. */
+const fur = (random: Random, seconds: number, pitch: number, peak: number) =>
+  shape(filter(filter(noise(seconds, random), 'low', pitch), 'high', 220), swell(seconds, peak));
+
 /** A small round pop, as of a finger out of a bottle: up if it ends higher, down if it ends lower. */
 function pop(from: number, to: number, seconds: number) {
   const samples = tone(seconds * 7, slide(from, to, seconds * 1.4), hit(0.003, seconds));
@@ -444,8 +448,21 @@ const RECIPES = {
     },
   },
   /** A paw comes down on fur, or goes over it. */
-  pat: { group: 'world', level: 0.56, varies: 0.1, files: recordings('pat', 8) },
-  stroke: { group: 'world', level: 0.62, varies: 0.1, files: recordings('stroke', 6) },
+  pat: {
+    group: 'world',
+    level: 0.2,
+    variants: 6,
+    varies: 0.1,
+    make: (random) =>
+      add(fur(random, between(random, 0.13, 0.17), 1000, 0.1), thud(between(random, 84, 98), 0.02), 0, 0.35),
+  },
+  stroke: {
+    group: 'world',
+    level: 0.16,
+    variants: 6,
+    varies: 0.1,
+    make: (random) => fur(random, between(random, 0.33, 0.38), 1150, 0.42),
+  },
   wings: { group: 'world', level: 0.34, variants: 6, varies: 0.12, make: flutter },
 
   // Water

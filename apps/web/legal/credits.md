@@ -21,7 +21,6 @@ These don't have to be, as they're in the public domain. Thank you anyway:
 - **Rain in the fire:** natalie
 - **Bees:** soerena
 - **Eating:** stephan and russiandoll
-- **Pats:** ezwa
 
 ## Fonts and icons
 
