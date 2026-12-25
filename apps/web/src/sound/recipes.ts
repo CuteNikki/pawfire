@@ -49,54 +49,6 @@ interface Recorded extends Sound {
 
 const { PI, sin } = Math;
 
-/** The notes everything with a tune is made of, which always sound well together. */
-const NOTES = { g4: 392, c5: 523.25, d5: 587.33, e5: 659.25, g5: 783.99, a5: 880, c6: 1046.5, e6: 1318.5, g6: 1568 };
-
-/** What's played for a catch, a new or rare one, and one that got away. */
-const CATCHES = [
-  [NOTES.c5, NOTES.e5, NOTES.g5],
-  [NOTES.g4, NOTES.c5, NOTES.e5],
-  [NOTES.e5, NOTES.g5, NOTES.c6],
-  [NOTES.c5, NOTES.g5, NOTES.e5],
-  [NOTES.g4, NOTES.d5, NOTES.g5],
-  [NOTES.d5, NOTES.e5, NOTES.a5],
-];
-const SPECIALS = [
-  [NOTES.c5, NOTES.e5, NOTES.g5, NOTES.c6, NOTES.e6],
-  [NOTES.g4, NOTES.c5, NOTES.e5, NOTES.g5, NOTES.c6],
-  [NOTES.c5, NOTES.g5, NOTES.e5, NOTES.c6, NOTES.g6],
-];
-const MISSES = [
-  [NOTES.d5, NOTES.g4],
-  [NOTES.e5, NOTES.c5],
-  [NOTES.c5, NOTES.g4],
-];
-
-/** A knock on wood that rings, as of a marimba. */
-function wood(note: number, rings = 0.16) {
-  const samples = tone(rings * 5, note, hit(0.002, rings));
-  add(samples, tone(rings * 2, note * 3.93, hit(0.001, rings * 0.28)), 0, 0.24);
-  return add(samples, tone(0.08, note * 9.2, hit(0.0005, 0.012)), 0, 0.05);
-}
-function bell(note: number, rings = 0.45) {
-  const samples = tone(rings * 4, note, hit(0.002, rings));
-  add(samples, tone(rings * 3, note * 2.005, hit(0.001, rings * 0.6)), 0, 0.35);
-  return add(samples, tone(rings * 2, note * 3.01, hit(0.001, rings * 0.35)), 0, 0.16);
-}
-/** One after the other, `apart` seconds. */
-function tune(notes: readonly number[], apart: number, play: (note: number) => Samples) {
-  const played = notes.map(play);
-  const samples = silence((notes.length - 1) * apart + Math.max(...played.map(({ length }) => length)) / 32_000);
-  played.forEach((note, i) => add(samples, note, i * apart, i === notes.length - 1 ? 1 : 0.8));
-  return samples;
-}
-
-/** A bubble on its way up: the higher it ends, the smaller it is. */
-function bubble(from: number, to: number, seconds: number) {
-  const samples = tone(seconds * 2.4, slide(from, to, seconds), hit(0.006, seconds * 0.5));
-  // Or it would be gone on small speakers
-  return add(samples, tone(seconds, slide(from * 2, to * 2, seconds), hit(0.004, seconds * 0.25)), 0, 0.14);
-}
 const thud = (pitch: number, seconds: number) =>
   tone(seconds * 5, slide(pitch * 1.6, pitch, 0.03), hit(0.004, seconds));
 
@@ -470,28 +422,9 @@ const RECIPES = {
     make: (random) => swish(random, 0.32, slide(500, 2900, 0.16), 0.45),
   },
   reel: { group: 'world', level: 0.6, varies: 0.08, files: recordings('reel', 10) },
-  caught: {
-    group: 'world',
-    level: 0.34,
-    variants: CATCHES.length,
-    make: (_, variant) => tune(CATCHES[variant] ?? [], 0.085, (note) => wood(note)),
-  },
-  special: {
-    group: 'world',
-    level: 0.38,
-    variants: SPECIALS.length,
-    make: (_, variant) => {
-      const samples = tune(SPECIALS[variant] ?? [], 0.085, (note) => wood(note, 0.2));
-      const longer = add(silence(2), samples);
-      return add(longer, bell(NOTES.g6, 0.4), 0.42, 0.3);
-    },
-  },
-  missed: {
-    group: 'world',
-    level: 0.26,
-    variants: MISSES.length,
-    make: (_, variant) => tune(MISSES[variant] ?? [], 0.14, (note) => bubble(note, note * 0.8, 0.12)),
-  },
+  caught: { group: 'world', level: 0.7, varies: 0.04, files: recordings('caught', 8) },
+  special: { group: 'world', level: 0.85, varies: 0.04, files: recordings('special', 5) },
+  missed: { group: 'world', level: 0.6, varies: 0.04, files: recordings('missed', 5) },
 
   // Fire and light
   lantern: {
