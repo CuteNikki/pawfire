@@ -735,7 +735,9 @@ export class Game {
   private get snowWay() {
     const { body, me } = this;
     if (me.thrower.phase || this.isBusy || me.angler.phase || this.sinking !== null || !body.grounded) return null;
-    return hasSnow(land, this.campSeason.season, body) ? wayToSnow(body, this.yaw) : null;
+    // Both where everyone is and in what this player sees, which they can choose
+    const isThere = [this.campSeason.season, this.seasonSeen].every((season) => hasSnow(land, season, body));
+    return isThere ? wayToSnow(body, this.yaw) : null;
   }
 
   /** Now and then, as nobody has to know right away. */
