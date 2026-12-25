@@ -62,7 +62,11 @@ const PULLED = { up: 0.2, bend: 0.2, chest: 0.16, lean: 0.06 };
 /** The bobber dives when it lands and comes back up: how deep in metres, bobs a second, and how quickly it calms down. */
 const DIVE = { deep: 0.16, bobs: 1.9, calms: 3.2 };
 
-const ROD = { length: 1.15, parts: 3 };
+/** In metres, with so many stiff pieces that it bends in a curve. Every few of them make up one that slides out. */
+const ROD = { length: 1.15, parts: 9, slides: 3, thick: 0.016, thin: 0.0064 };
+const PER_SLIDE = ROD.parts / ROD.slides;
+/** How much of the bend is in each piece: more and more towards the tip. */
+const FLEX = Array.from({ length: ROD.parts }, (_, i) => (6 * i) / (ROD.parts * (ROD.parts - 1)));
 /** Where the rod is held, seen from the chest, in metres: with both paws, or off to the side with one. */
 const GRIPS = { both: new THREE.Vector3(-0.02, 0.05, 0.25), one: new THREE.Vector3(-0.25, 0.04, 0.15) };
 const PAWS_ON_ROD = { left: new THREE.Vector3(0.02, 0.01, 0.2), right: new THREE.Vector3(-0.04, 0.07, 0.28) };
@@ -215,15 +219,20 @@ const string = tinted(new THREE.MeshBasicMaterial({ color: '#f4efe4' }));
 
 const shapes = (() => {
   const part = ROD.length / ROD.parts;
-  /** Lying along z, from `from` to `to` metres. */
-  const stick = (from: number, to: number, thick: number, thin: number, color: string) =>
+  /** Lying along z, from `from` to `to` metres. An `open` one has no ends, so there's no outline between it and the next. */
+  const stick = (from: number, to: number, thick: number, thin: number, color: string, open = false) =>
     painted(
-      new THREE.CylinderGeometry(thin, thick, to - from, 9).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2),
+      new THREE.CylinderGeometry(thin, thick, to - from, 9, 1, open)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0, (from + to) / 2),
       color,
     );
   const rod = Array.from({ length: ROD.parts }, (_, i) => {
-    const thickness = (along: number) => 0.016 - 0.0032 * along;
-    const parts = [stick(0, part, thickness(i), thickness(i + 1), i % 2 ? '#c98b55' : '#b67643')];
+    const thickness = (along: number) => THREE.MathUtils.lerp(ROD.thick, ROD.thin, along / ROD.parts);
+    const slide = Math.floor(i / PER_SLIDE);
+    const parts = [
+      stick(0, part, thickness(i), thickness(i + 1), slide % 2 ? '#c98b55' : '#b67643', i < ROD.parts - 1),
+    ];
     if (i === 0) {
       parts.push(stick(-0.14, 0.09, 0.024, 0.022, '#e7cfa4'));
       // The reel, below its paws
@@ -233,7 +242,10 @@ const shapes = (() => {
           '#e2574c',
         ),
       );
-    } else parts.push(stick(-0.008, 0.012, 0.018 - i * 0.002, 0.018 - i * 0.002, '#e2574c'));
+    } else if (i % PER_SLIDE === 0) {
+      const ring = thickness(i) + 0.003;
+      parts.push(stick(-0.008, 0.012, ring, ring, '#e2574c'));
+    }
     return mergeGeometries(parts);
   });
   const half = (top: boolean, color: string) =>
@@ -575,12 +587,14 @@ export class Angler {
       curve(ON_BACK.over, BESIDE.over, held.over),
     );
     for (const [i, piece] of this.parts.entries()) {
-      piece.rotation.x = i * (held.bend + this.pulled * PULLED.bend - whip * 0.16);
+      piece.rotation.x = (FLEX[i] ?? 0) * (held.bend + this.pulled * PULLED.bend - whip * 0.16);
       if (i === 0) continue;
       // The pieces slide out of each other, one after the other
-      const slid = smooth(0.3 + i * 0.17, 0.5 + i * 0.17, drawn);
+      const slide = Math.floor(i / PER_SLIDE);
+      const slid = slide ? smooth(0.3 + slide * 0.17, 0.5 + slide * 0.17, drawn) : 1;
       piece.position.z = ((slid - 1) * ROD.length) / ROD.parts;
-      piece.scale.set(0.6 + slid * 0.4, 0.6 + slid * 0.4, 1);
+      // Only the first of each is thinner while it's inside, as the others hang on that one
+      if (i % PER_SLIDE === 0) piece.scale.set(0.6 + slid * 0.4, 0.6 + slid * 0.4, 1);
     }
     const both = !one && drawn > 0.8 && phase !== null;
     cat.fishing = {
