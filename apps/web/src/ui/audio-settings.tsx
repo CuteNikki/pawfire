@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Slider } from '@/components/ui/slider';
 import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
@@ -43,6 +45,14 @@ function Volume({ name, label, disabled }: { name: VolumeName; label: string; di
   );
 }
 
+function Source({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a className='underline underline-offset-2 hover:text-foreground' href={href} target='_blank' rel='noreferrer'>
+      {children}
+    </a>
+  );
+}
+
 /** How loud everything is, and whether and how the player talks with others. */
 export function AudioSettings() {
   const settings = useStore((state) => state.settings);
@@ -85,6 +95,11 @@ export function AudioSettings() {
       {CHANNELS.map(({ volume, from }) => (
         <Volume key={volume} name={volume} label={from} disabled={disabled} />
       ))}
+      <p className='text-xs text-muted-foreground @lg:col-span-full'>
+        The <Source href='https://commons.wikimedia.org/wiki/File:Campfire_sound_ambience.ogg'>campfire</Source> was
+        recorded by Glaneur de sons, shortened and adjusted, under{' '}
+        <Source href='https://creativecommons.org/licenses/by/3.0/'>CC BY 3.0</Source>.
+      </p>
     </>
   );
 }

@@ -562,7 +562,7 @@ const RECIPES = {
     make: (random) => shape(filter(noise(0.28, random), 'low', slide(1500, 350, 0.2)), hit(0.01, 0.06)),
   },
   flare: { group: 'world', level: 0.36, varies: 0.08, files: recordings('flare', 3) },
-  fire: { group: 'world', level: 0.4, loops: true, files: recordings('fire') },
+  fire: { group: 'world', level: 0.38, loops: true, files: recordings('fire') },
 
   // Nature
   wind: {
