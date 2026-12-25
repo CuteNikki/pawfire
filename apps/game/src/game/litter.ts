@@ -67,6 +67,16 @@ const LYING = {
   line: dry(makeOutline(OUTLINE_WIDTH * 0.6), FADES.line),
 };
 
+/** Everything that lies around, whoever dropped it. */
+const lying = new Set<Litter>();
+/** As close as this to where something is held, in metres, it would look like a part of that. */
+const UNDER = 0.35;
+
+/** Has what lies right under a line disappear, as it does by itself after a while. */
+export function clearUnder(from: THREE.Vector3, to: THREE.Vector3) {
+  for (const litter of lying) if (litter.liesUnder(from, to)) litter.go();
+}
+
 /** Something long and thin along z that somebody dropped: it falls over, lies there for a while, and disappears. */
 export class Litter {
   readonly root = new Quiet();
@@ -127,6 +137,7 @@ export class Litter {
     this.to.y = (isLevel ? middle : Math.max(middle, (front + back) / 2)) + thick;
     if (!isLevel) way.setY((front - back) / (half * 2)).normalize();
     this.turnedTo.setFromUnitVectors(Z, way);
+    lying.add(this);
     this.falls = Math.sqrt((2 * Math.max(0.01, this.from.y - this.to.y)) / GRAVITY);
     this.place();
   }
@@ -138,6 +149,19 @@ export class Litter {
 
   get isGone() {
     return this.age >= LIES + GOES;
+  }
+
+  liesUnder(from: THREE.Vector3, to: THREE.Vector3) {
+    const line = new THREE.Line3(from.clone().setY(0), to.clone().setY(0));
+    return TOUCHES.some((part) => {
+      const spot = this.at(part * this.long).setY(0);
+      return line.closestPointToPoint(spot, true, new THREE.Vector3()).distanceTo(spot) < UNDER;
+    });
+  }
+
+  /** Starts to disappear, if it's down already. */
+  go() {
+    if (this.isDown) this.age = Math.max(this.age, LIES);
   }
 
   /** Whether any of it is in the water. */
@@ -185,6 +209,7 @@ export class Litter {
   }
 
   dispose() {
+    lying.delete(this);
     if (this.sunk) sunk.delete(this.sunk);
     for (const { geometry } of this.parts) geometry.dispose();
   }

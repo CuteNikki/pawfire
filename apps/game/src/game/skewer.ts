@@ -9,7 +9,7 @@ import { Flames } from './fire';
 import { BESIDE, ON_BACK } from './fishing';
 import { Morsel } from './foods';
 import { land } from './here';
-import { Litter } from './litter';
+import { clearUnder, Litter } from './litter';
 import { painted } from './painted';
 import { Quiet } from './quiet';
 import type { Splashes } from './splash';
@@ -47,6 +47,8 @@ const TOSS = {
     [0.3, 0.95],
   ].map(([x = 0, z = 0]) => new THREE.Vector3(x, -0.05, z).normalize()),
   spots: [0.25, 0.65, 1.05],
+  /** Where sticks are held over a fire, as parts of the way there. */
+  held: [0.4, 0.6, 0.8],
   clear: 0.6,
 };
 /** Where the paw lets go of it for one of those ways. */
@@ -358,6 +360,7 @@ export class Skewer {
       this.morsel?.brown(done);
     }
     this.hold(seconds);
+    if (this.phase === 'roast' && this.drawn === 1) clearUnder(stick.getWorldPosition(new THREE.Vector3()), this.spot);
     const isOnFire = this.stage === 'burning' && this.phase === 'roast';
     this.burn(THREE.MathUtils.clamp(this.burned + (isOnFire ? seconds : -seconds) * 2, 0, 1));
     cat.snacking = {
@@ -449,12 +452,21 @@ export class Skewer {
     this.stick.visible = false;
   }
 
-  /** The first way for an empty stick on which nobody is, or the one with the most room. */
+  /** The first way for an empty stick on which nobody is or holds something, or the one with the most room. */
   private freeWay() {
     const { cat, people } = this;
     const { x, z } = cat.root.position;
     const taken: { x: number; z: number }[] = [land.fireNear(x, z)];
-    for (const other of people) if (other !== cat) taken.push(other.root.position);
+    // Whoever has just eaten may well take the next one
+    for (const other of people) {
+      const { position } = other.root;
+      if (other !== cat) taken.push(position);
+      if (other !== cat && other.snacking?.phase !== 'roast') continue;
+      const fire = land.fireNear(position.x, position.z);
+      for (const part of TOSS.held) {
+        taken.push({ x: position.x + (fire.x - position.x) * part, z: position.z + (fire.z - position.z) * part });
+      }
+    }
     const roomOn = (way: THREE.Vector3) =>
       Math.min(
         ...TOSS.spots.flatMap((ahead) => {
