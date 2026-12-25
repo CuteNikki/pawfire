@@ -825,6 +825,7 @@ export class Game {
         this.campWeather = event.campWeather;
         this.campSeason = event.campSeason;
         this.weatherNow = new WeatherNow();
+        const before = { ...this.body, yaw: this.yaw };
         for (const player of event.players) {
           if (player.id !== event.you) continue;
           this.myName = player.name;
@@ -834,8 +835,17 @@ export class Game {
           event.players.filter(({ id }) => id !== event.you),
           this.body,
         );
-        if (this.playing) this.goOn();
-        else Object.assign(this.orbit, PLAY_CAMERA, { yaw: this.yaw + Math.PI });
+        if (!this.playing) {
+          Object.assign(this.orbit, PLAY_CAMERA, { yaw: this.yaw + Math.PI });
+          const { x, y, z } = this.body;
+          this.orbit.carry(new THREE.Vector3(x - before.x, y - before.y, z - before.z), this.yaw - before.yaw);
+        } else {
+          this.goOn();
+          if (Math.hypot(this.body.x - before.x, this.body.z - before.z) > LEAP) {
+            this.orbit.yaw = this.yaw + Math.PI;
+            this.orbit.snap(this.eyes());
+          }
+        }
         this.playing = true;
         mouse.start(this.renderer.domElement);
         // A press from before joining doesn't count

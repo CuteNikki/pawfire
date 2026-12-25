@@ -334,6 +334,15 @@ export class OrbitCamera {
     this.shown = { yaw: this.yaw, pitch: this.pitch, distance: this.distance };
   }
 
+  /** Goes along to where the player was put, seeing them from the same side as before, on its way to where it is headed. */
+  carry(shift: THREE.Vector3, turned: number) {
+    this.focus.add(shift);
+    const yaw = this.shown.yaw + turned;
+    // The short way around
+    const left = this.yaw - yaw;
+    this.shown.yaw = this.yaw - Math.atan2(Math.sin(left), Math.cos(left));
+  }
+
   update(target: THREE.Vector3, seconds: number) {
     const glide = 1 - Math.exp(-12 * seconds);
     const { y } = this.focus;
