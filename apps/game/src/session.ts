@@ -25,6 +25,8 @@ import { isHere } from './game/here';
 import { whileLoading } from './loading';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
+import { isGraphicsKept, QualityFinder } from './quality';
+import { QUALITIES, qualityOf } from './settings';
 import { playEvent } from './sound/messages';
 import { sounds } from './sound/sounds';
 import { readBrowser } from './storage';
@@ -57,6 +59,7 @@ export class Session {
   /** What the server said while an island is being made. */
   private waiting: (() => void)[] | null = null;
   private settling: ReturnType<typeof setTimeout> | undefined;
+  private watching: ReturnType<typeof setInterval> | undefined;
 
   constructor(container: HTMLElement) {
     this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
@@ -80,7 +83,24 @@ export class Session {
       useStore.setState({ offer });
     };
     this.ready = this.game.start();
+    if (!isGraphicsKept()) this.findQuality();
     if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });
+  }
+
+  /** Goes down with the quality if the computer is too slow for it, as few would look for that in the settings. */
+  private findQuality() {
+    const start = qualityOf(useStore.getState().settings);
+    if (!start) return;
+    const finder = new QualityFinder(start);
+    let now = start;
+    this.watching = setInterval(() => {
+      const { phase, settings } = useStore.getState();
+      // Or the player has found the settings
+      if (finder.isDone || isGraphicsKept() || qualityOf(settings) !== now) return clearInterval(this.watching);
+      if (document.hidden || phase !== 'playing' || settings.frames !== 'all') return finder.pause();
+      const next = finder.add(this.game.fps);
+      if (next) setSettings(QUALITIES[(now = next)]);
+    }, 1000);
   }
 
   /** Goes to a camp, or to everyone's with null. */
@@ -411,6 +431,7 @@ export class Session {
   dispose() {
     this.unsubscribe();
     clearTimeout(this.settling);
+    clearInterval(this.watching);
     this.disconnect();
     this.voice.dispose();
     this.game.dispose();
