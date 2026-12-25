@@ -494,6 +494,7 @@ export class Cat {
     if (this.hurt > 0.3) this.expressions.start('hurt');
     this.hurt = 0;
     this.tailFire.light();
+    this.wet.dry();
   }
 
   /** Someone at `from` reaches for its head, and `touches` it. */

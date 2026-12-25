@@ -52,6 +52,11 @@ export class Wet {
     } else if (grounded || this.time > 0) this.time += seconds;
   }
 
+  /** At once, as in a fire. */
+  dry() {
+    this.time = Infinity;
+  }
+
   private get isWet() {
     return this.time < MOMENTS[this.soaked].fluffy;
   }

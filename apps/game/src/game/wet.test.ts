@@ -35,6 +35,15 @@ describe('getting wet', () => {
     expect(wet.soaked).toBe('all');
   });
 
+  test('a fire dries it at once', () => {
+    const wet = new Wet();
+    pass(wet, 0.5, { depth: 0.1 });
+    pass(wet, 0.1);
+    wet.dry();
+    expect(wet.isDripping).toBe(false);
+    expect(pass(wet, 3)).toBe(0);
+  });
+
   test('once dry, it starts over', () => {
     const wet = new Wet();
     pass(wet, 0.5, { depth: 0.6 });
