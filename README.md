@@ -177,8 +177,8 @@ Players move on their own screen right away, and send their position 15 times a 
 there is always a next position to move towards. Those who are far away are heard of less often, shown a little later and
 drawn with fewer details, which is what lets a hundred of them be in one place.
 
-The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` and `/api` to it and
-everything else to the built files in `apps/game/dist`. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
+The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES=apps/game/dist` it hands out the built game too.
+Otherwise, a reverse proxy has to send `/ws` and `/api` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by their browser.
 
 What it would take to get to Steam and to consoles is in [docs/platforms.md](docs/platforms.md).

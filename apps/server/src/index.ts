@@ -17,6 +17,7 @@ import { CampStore } from './camps/camp-store';
 import { Camps } from './camps/camps';
 import { campRoutes } from './camps/routes';
 import { openDatabase } from './database';
+import { openFiles } from './files';
 import { FriendStore } from './friends/friend-store';
 import { Friends } from './friends/friends';
 import { guestOf } from './friends/guests';
@@ -51,6 +52,8 @@ const friends = database && visitors && new Friends(new FriendStore(database));
 const camps = new Camps(database && new CampStore(database), visitors !== null);
 
 const voice = setUpVoice(Bun.env);
+/** The built game, where nothing else hands it out. */
+const files = Bun.env.GAME_FILES ? await openFiles(Bun.env.GAME_FILES) : null;
 
 const parties =
   friends &&
@@ -137,7 +140,7 @@ const server = Bun.serve<SocketData>({
       const data = { id: crypto.randomUUID(), account, browser: null, address, joining: false, camp: null };
       if (self.upgrade(request, { data })) return;
     }
-    return new Response('Not found', { status: 404 });
+    return files?.(request) ?? new Response('Not found', { status: 404 });
   },
   websocket: {
     // Bun pings by itself. A browser that stops answering is gone after this many seconds.
