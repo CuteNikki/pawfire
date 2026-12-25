@@ -1,6 +1,6 @@
 import { between } from '@campfire/shared';
 
-import { bee } from './animals';
+import { bee, gull, owl } from './animals';
 import {
   add,
   crackle,
@@ -734,51 +734,8 @@ const RECIPES = {
     },
   },
   bird: { group: 'nature', level: 0.16, variants: 9, varies: 0.12, make: song },
-  gull: {
-    group: 'nature',
-    level: 0.12,
-    variants: 3,
-    varies: 0.1,
-    make: (random) => {
-      const samples = silence(1.5);
-      const calls = 2 + Math.floor(random() * 2);
-      for (let i = 0; i < calls; i++) {
-        const [seconds, top] = [between(random, 0.24, 0.36), between(random, 1250, 1500)];
-        const cry: Curve = (time) => top * (0.72 + 0.28 * sin(PI * Math.min(1, (time / seconds) * 1.25)));
-        for (const [overtone, volume] of [
-          [1, 1],
-          [2, 0.5],
-          [3, 0.25],
-        ] as const)
-          add(
-            samples,
-            tone(seconds, (time) => cry(time) * overtone, swell(seconds, 0.25)),
-            i * 0.42,
-            volume * (1 - i * 0.2),
-          );
-      }
-      return filter(samples, 'low', 3200);
-    },
-  },
-  owl: {
-    group: 'nature',
-    level: 0.2,
-    variants: 2,
-    varies: 0.08,
-    make: (random) => {
-      const samples = silence(2.4);
-      const hoo = (start: number, seconds: number, volume: number) => {
-        const note = tone(seconds, (time) => 345 + 28 * swell(seconds, 0.3)(time), swell(seconds, 0.3));
-        add(samples, note, start, volume);
-        add(samples, shape(filter(noise(seconds, random), 'band', 360, 4), swell(seconds, 0.3)), start, volume * 0.5);
-      };
-      hoo(0, 0.3, 0.8);
-      hoo(0.55, 0.16, 0.6);
-      hoo(0.8, 0.16, 0.6);
-      hoo(1.2, 0.65, 1);
-      return samples;
-    },
-  },
+  gull: { group: 'nature', level: 0.13, variants: 3, varies: 0.08, make: gull },
+  owl: { group: 'nature', level: 0.18, variants: 2, varies: 0.06, make: owl },
   thunder: {
     group: 'nature',
     level: 0.6,
