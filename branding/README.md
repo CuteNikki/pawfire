@@ -34,6 +34,3 @@ the rest are the scenes; `ffmpeg` is needed for the films):
 ```sh
 bun scenes.ts 3403 hero-summer-day-wide hero-winter-night-tall fishing dancing
 ```
-
-Look at the films afterwards: the animals go where they like, and a butterfly right in front of the camera is as big as a
-tent.

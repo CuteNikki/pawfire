@@ -228,12 +228,15 @@ async function shoot(page: Page, name: string, width: number, smiling = true) {
 const FPS = 30;
 /** How many pictures the end of a film takes to turn into its beginning. */
 const SEAM = 12;
-/** The same for northern lights, which move a lot, but softly. */
+/** The same for the sea under northern lights, which moves a lot, but softly. */
 const SOFT_SEAM = 50;
 /** How much longer than needed is filmed, in seconds, to find two moments that look the same. */
 const SPARE = 7;
-/** Between which pictures a film can repeat without anyone noticing: where they, and those before them, are most alike. */
-function findLoop(folder: string, shortest: number, seam: number) {
+/**
+ * Between which pictures, so many apart, a film can repeat without anyone noticing: where they, and those before them, are
+ * most alike.
+ */
+function findLoop(folder: string, length: number, seam: number) {
   const [width, height] = [96, 60];
   const small = Bun.spawnSync(
     ['ffmpeg', '-loglevel', 'error', '-i', `${folder}/%d.jpg`, '-vf', `scale=${width}:${height}`].concat([
@@ -252,12 +255,12 @@ function findLoop(folder: string, shortest: number, seam: number) {
     return sum / size;
   };
   let best = { start: seam, end: count, apart: Infinity };
-  for (let start = seam; start + shortest <= count; start++)
-    for (let end = start + shortest; end <= count; end++) {
-      let sum = 0;
-      for (let back = 1; back <= seam && sum < best.apart; back += 3) sum += apart(start - back, end - back);
-      if (sum < best.apart) best = { start, end, apart: sum };
-    }
+  for (let start = seam; start + length <= count; start++) {
+    const end = start + length;
+    let sum = 0;
+    for (let back = 1; back <= seam && sum < best.apart; back += 3) sum += apart(start - back, end - back);
+    if (sum < best.apart) best = { start, end, apart: sum };
+  }
   return best;
 }
 /** What a guest does at a moment of a film, in seconds: an emote with someone, or a few steps. */
@@ -275,17 +278,32 @@ interface Film {
  */
 async function film(page: Page, name: string, seconds: number, { width, seam = SEAM, spare = SPARE, cues = [] }: Film) {
   const folder = `${DRAFTS}/${name}`;
+  const loop = Math.round(seconds * FPS);
   await page.exposeFunction('keep', (i: number, url: string) => Bun.write(`${folder}/${i}.jpg`, bytesOf(url)));
   await page.evaluate(
-    async ({ count, step, cues }) => {
+    async ({ count, loop, step, cues }) => {
       const { game, keep } = window;
       game.renderer.setAnimationLoop(null);
       // The server's clock doesn't wait, so what it says from now on would only confuse
       game.handle = () => {};
+      // One that is there at the end and not at the beginning would disappear
+      const { creatures } = game.world;
+      for (const { mesh } of creatures.flocks) creatures.root.remove(mesh);
+      // What drifts by never comes back in time, so the sky goes back and forth instead, once for every round
+      const { sky } = game;
+      const { update, hour } = sky;
+      Object.defineProperty(sky, 'hour', { get: () => hour, set() {} });
+      sky.update = (_: number, ...rest: unknown[]) => update.call(sky, 0, ...rest);
+      const clocks = [sky.clouds.time, sky.dome.material.uniforms.time];
+      clocks.push(sky.lights.root.children[0].material.uniforms.auroraTime);
+      const starts = clocks.map(({ value }) => value);
+      const reach = (loop * step) / 1000 / 4;
       let now = performance.now();
       performance.now = () => now;
       for (let i = 0; i < count; i++) {
         now += step;
+        const swing = Math.sin((i / loop) * Math.PI * 2) * reach;
+        clocks.forEach((clock, k) => (clock.value = starts[k] + swing));
         for (const cue of cues) {
           const passed = (i * step) / 1000 - cue.at;
           const { motion } = game.others.get(cue.id);
@@ -306,9 +324,9 @@ async function film(page: Page, name: string, seconds: number, { width, seam = S
         await keep(i, game.renderer.domElement.toDataURL('image/jpeg', 0.97));
       }
     },
-    { count: Math.round((seconds + spare) * FPS), step: 1000 / FPS, cues },
+    { count: Math.round((seconds + spare) * FPS), loop, step: 1000 / FPS, cues },
   );
-  const { start, end, apart } = findLoop(folder, seconds * FPS, seam);
+  const { start, end, apart } = findLoop(folder, loop, seam);
   const blend = `duration=${seam / FPS}:offset=${(end - start - seam) / FPS}`;
   const seamless = [
     // Colors the way every browser expects them in a film
@@ -375,8 +393,7 @@ async function opening(season: Season, time: Time, frame: keyof typeof FRAMES) {
   await say(page, ...OPENINGS[season][time]);
   for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
   await page.waitForTimeout(6500);
-  const seam = isAurora ? SOFT_SEAM : SEAM;
-  await film(page, `hero-${season}-${time}-${frame}`, 8, { width: view.width, seam });
+  await film(page, `hero-${season}-${time}-${frame}`, 8, { width: view.width });
 }
 const FRIENDS = [
   preset('dog', 'Golden'),
