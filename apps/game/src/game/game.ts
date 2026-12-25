@@ -1039,6 +1039,7 @@ export class Game {
       this.around.center.copy(position);
       other.show(this.clock, now, seconds, yaw, {
         distance: position.distanceTo(camera.position),
+        away: position.distanceTo(this.me.cat.root.position),
         isSeen: this.view.intersectsSphere(this.around),
         crowded: this.crowded,
       });

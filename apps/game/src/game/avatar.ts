@@ -18,6 +18,7 @@ import {
   type Stage,
 } from '@campfire/shared';
 import { splitMentions } from '@/mentions';
+import { SILENT_AT } from '@/voice/hearing';
 import type { Heard } from '@/voice/sound';
 
 import { Cat } from './cat';
@@ -51,8 +52,12 @@ const SEAT_LIFT = 0.09;
 /** Half the length of a cat that lies down. */
 const REACH = 0.4;
 
-/** From where on names are left out if there are many, in metres. */
-const NAMES_END = 26;
+/** From where on names get paler, and where they're gone, in metres from the player. */
+const NAMES = { usual: [13, 17], crowded: [8, 11], talking: [SILENT_AT - 4, SILENT_AT] } as const;
+/** From where on nobody reads what someone says. */
+const BUBBLES_END = 26;
+/** In how many steps names get paler, as the browser draws them again for each. */
+const PALER = 12;
 /** How far shadows can fall into the picture from outside of it: those of fires and lamps are long at night. */
 const AWAY = 14;
 /** How many seconds may pass until someone moves again: out of the picture, and further away than `far` metres. */
@@ -98,6 +103,8 @@ export class Avatar {
   /** What's special about what they just caught, for the player's own. */
   news: string | null = null;
   private bubbleTime = 0;
+  /** How much of the name there is to see, from 0 to 1. */
+  private nameShown = 1;
   private lift = 0;
   /** Whether they are to be heard right now. */
   private talks = false;
@@ -184,8 +191,14 @@ export class Avatar {
     this.microphone.show(heard);
   }
 
-  protected showLabel(shown: boolean) {
-    this.label.visible = shown;
+  /** Hides the names of those who are `away` metres from the player, and what they say from even further. */
+  protected fadeLabel(away: number, crowded: boolean) {
+    const [from, until] = NAMES[this.talks ? 'talking' : crowded ? 'crowded' : 'usual'];
+    const shown = Math.round(THREE.MathUtils.clamp((until - away) / (until - from), 0, 1) * PALER) / PALER;
+    this.label.visible = shown > 0 || (this.bubbleTime > 0 && away < BUBBLES_END);
+    if (shown === this.nameShown) return;
+    this.nameShown = shown;
+    this.named.style.opacity = String(shown);
   }
 
   place(pose: Pose) {
@@ -266,18 +279,18 @@ export class RemoteAvatar extends Avatar {
     this.pending = { emote, dance, to: to ?? null, at: now + this.motion.delay + 50 };
   }
 
-  /** `distance` is how far away the camera is, and `isSeen` whether they're in the picture. */
+  /** `distance` is how far away the camera is, `away` the player, and `isSeen` whether they're in the picture. */
   show(
     clock: ServerClock,
     now: number,
     seconds: number,
     view: number,
-    { distance, isSeen, crowded }: { distance: number; isSeen: boolean; crowded: boolean },
+    { distance, away, isSeen, crowded }: { distance: number; away: number; isSeen: boolean; crowded: boolean },
   ) {
     const pose = this.motion.at(clock.playbackTime(now));
     this.cat.setDistance(distance, crowded);
     this.isAway = !isSeen && distance > AWAY;
-    this.showLabel(!crowded || distance < NAMES_END);
+    this.fadeLabel(away, crowded);
     this.owed += seconds;
     // From far away nobody sees every little move, but where they are matters
     const every = !isSeen ? UPDATES.unseen : distance > UPDATES.far ? UPDATES.slow : 0;
