@@ -1,4 +1,4 @@
-import { around, LOUD_UNTIL, SILENT_AT, type Ears } from './hearing';
+import { around, fillFor, LOUD_UNTIL, SILENT_AT, type Ears } from './hearing';
 
 /** How loud it has to be to count as talking, from 0 to 1. */
 const TALKING = 0.012;
@@ -7,23 +7,31 @@ const GAP = 250;
 /** How quickly a voice follows whoever it belongs to, in seconds. */
 const FOLLOWS = 0.05;
 
-/** Tells whether there's a voice in what comes out of `source`. */
-export class Talking {
+/** What there is to see of a voice while its microphone is on. */
+export interface Heard {
+  /** Whether something is being said. */
+  talks: boolean;
+  /** How loud it is, from 0 to 1. */
+  level: number;
+}
+
+/** Tells how loud a voice is that comes out of `source`. */
+export class Meter {
   private analyser: AnalyserNode;
   private samples: Float32Array<ArrayBuffer>;
   private heardAt = -Infinity;
 
   constructor(private source: AudioNode) {
-    this.analyser = new AnalyserNode(source.context, { fftSize: 1024 });
+    this.analyser = new AnalyserNode(source.context, { fftSize: 4096 });
     this.samples = new Float32Array(this.analyser.fftSize);
     source.connect(this.analyser);
   }
 
-  isOn(now: number) {
+  read(now: number): Heard {
     this.analyser.getFloatTimeDomainData(this.samples);
     const loudness = Math.sqrt(this.samples.reduce((sum, sample) => sum + sample ** 2, 0) / this.samples.length);
     if (loudness > TALKING) this.heardAt = now;
-    return now - this.heardAt < GAP;
+    return { talks: now - this.heardAt < GAP, level: fillFor(loudness) };
   }
 
   dispose() {
@@ -33,7 +41,7 @@ export class Talking {
 
 /** Someone else's voice, which comes from where they are. */
 export class VoiceSound {
-  readonly talking: Talking;
+  readonly meter: Meter;
   private source: MediaStreamAudioSourceNode;
   private panner: PannerNode;
   private gain: GainNode;
@@ -56,7 +64,7 @@ export class VoiceSound {
     });
     this.gain = new GainNode(context, { gain: volume });
     this.source.connect(this.panner).connect(this.gain).connect(context.destination);
-    this.talking = new Talking(this.source);
+    this.meter = new Meter(this.source);
   }
 
   move(ears: Ears, voice: { x: number; y: number; z: number }) {
@@ -72,7 +80,7 @@ export class VoiceSound {
   }
 
   dispose() {
-    this.talking.dispose();
+    this.meter.dispose();
     this.source.disconnect();
     this.panner.disconnect();
     this.gain.disconnect();

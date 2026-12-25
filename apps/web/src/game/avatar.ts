@@ -19,12 +19,14 @@ import {
   type ServerEvent,
 } from '@campfire/shared';
 import { splitMentions } from '@/mentions';
+import type { Heard } from '@/voice/sound';
 
 import { Cat } from './cat';
 import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
 import { Lamp } from './lamp';
+import { Microphone } from './microphone';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
@@ -63,12 +65,15 @@ export class Avatar {
   readonly angler: Angler;
   readonly lamp: Lamp;
   private label = document.createElement('div');
+  /** The name, or what's in its place, with the microphone beside it. */
+  private named = document.createElement('div');
   private tag = document.createElement('div');
   /** Room on the label for something to click on, which then shows instead of the name. */
   private slot = document.createElement('div');
   private bubble = document.createElement('div');
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
+  private microphone = new Microphone();
   private labelObject: CSS2DObject;
   /** What's special about what they just caught, for the player's own. */
   news: string | null = null;
@@ -103,8 +108,10 @@ export class Avatar {
       this.tag.textContent = name;
       this.slot.hidden = true;
       this.slot.className = 'max-w-full';
-      this.label.append(this.tag, this.slot);
-    }
+      this.named.className = 'player-named';
+      this.named.append(this.tag, this.slot, this.microphone.element);
+      this.label.append(this.named);
+    } else this.label.append(this.microphone.element);
     this.labelObject = new CSS2DObject(this.label);
     this.labelObject.center.set(0.5, 1);
     this.cat.root.add(this.labelObject);
@@ -142,10 +149,10 @@ export class Avatar {
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
-  showTalking(talks: boolean) {
-    if (talks === this.talks) return;
-    this.talks = talks;
-    this.label.classList.toggle('player-talks', talks);
+  /** Shows that their microphone is on, or that it's off with null. */
+  showVoice(heard: Heard | null) {
+    this.talks = heard?.talks ?? false;
+    this.microphone.show(heard);
   }
 
   place(pose: Pose) {

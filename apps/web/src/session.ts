@@ -48,7 +48,7 @@ export class Session {
     this.game.setSettings(useStore.getState().settings);
     this.voice = new Voice(
       () => this.game.places(),
-      (id, talks) => this.game.showTalking(id, talks),
+      (id, heard) => this.game.showVoice(id, heard),
     );
     this.unsubscribe = useStore.subscribe(({ look, settings }, before) => {
       if (look !== before.look) {

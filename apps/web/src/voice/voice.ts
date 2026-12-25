@@ -5,7 +5,7 @@ import { mouse } from '../mouse';
 import type { Settings } from '../settings';
 import { addLine, useStore } from '../store';
 import { whoIsNear, type Ears } from './hearing';
-import { Talking, VoiceSound } from './sound';
+import { Meter, VoiceSound, type Heard } from './sound';
 
 /** What lets the player into the voice chat of a camp. */
 interface Pass {
@@ -36,7 +36,7 @@ export class Voice {
   private near = new Set<string>();
   private heard = new Set<string>();
   /** The player's own voice, once there's a microphone. */
-  private own: Talking | null = null;
+  private own: Meter | null = null;
   /** Whether the microphone should be on, and whether it is. */
   private wanted = false;
   private isOn = false;
@@ -48,8 +48,8 @@ export class Voice {
 
   constructor(
     private places: () => Places,
-    /** Shows who talks, by their ids. */
-    private show: (id: string, talks: boolean) => void,
+    /** Shows whose microphone is on, by their ids, and what comes out of it. */
+    private show: (id: string, heard: Heard | null) => void,
   ) {
     this.steps = setInterval(() => this.step(), STEP);
     this.unsubscribe = useStore.subscribe(({ settings }, before) => {
@@ -135,6 +135,8 @@ export class Voice {
     const { room } = this;
     this.room = null;
     for (const id of this.sounds.keys()) this.silence(id);
+    const { you } = useStore.getState();
+    if (you) this.show(you, null);
     this.own?.dispose();
     this.own = null;
     this.wanted = this.isOn = false;
@@ -146,7 +148,7 @@ export class Voice {
 
   private silence(id: string) {
     this.sounds.get(id)?.dispose();
-    if (this.sounds.delete(id)) this.show(id, false);
+    if (this.sounds.delete(id)) this.show(id, null);
   }
 
   /** Only those who are close get the player's voice from the server, whatever their browser asks for. */
@@ -167,15 +169,19 @@ export class Voice {
     if (!isSame) this.allow(room);
 
     this.heard = new Set([...near].filter((id) => !muted[id]));
+    const open = new Set<string>();
     for (const { identity, trackPublications } of room.remoteParticipants.values())
-      for (const publication of trackPublications.values()) this.listen(publication, this.heard.has(identity));
+      for (const publication of trackPublications.values()) {
+        this.listen(publication, this.heard.has(identity));
+        if (!publication.isMuted) open.add(identity);
+      }
     const now = performance.now();
     for (const [id, sound] of this.sounds) {
       const at = others.get(id);
       if (at) sound.move(ears, at);
-      this.show(id, sound.talking.isOn(now));
+      this.show(id, open.has(id) ? sound.meter.read(now) : null);
     }
-    if (you && this.own) this.show(you, this.isOn && this.own.isOn(now));
+    if (you && this.own) this.show(you, this.isOn ? this.own.read(now) : null);
   }
 
   private listen(publication: RemoteTrackPublication, on: boolean) {
@@ -220,7 +226,7 @@ export class Voice {
           const track = publication?.track?.mediaStreamTrack;
           if (track && !this.own) {
             this.context ??= new AudioContext();
-            this.own = new Talking(this.context.createMediaStreamSource(new MediaStream([track])));
+            this.own = new Meter(this.context.createMediaStreamSource(new MediaStream([track])));
           }
           useStore.setState({ microphoneOn: on });
         } finally {

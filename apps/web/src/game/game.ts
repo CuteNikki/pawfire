@@ -59,6 +59,7 @@ import {
   SHARES,
   type Settings,
 } from '@/settings';
+import type { Heard } from '@/voice/sound';
 import type { Places } from '@/voice/voice';
 
 import { Avatar, RemoteAvatar } from './avatar';
@@ -1319,8 +1320,8 @@ export class Game {
     };
   }
 
-  showTalking(id: string, talks: boolean) {
-    this.everyone().get(id)?.showTalking(talks);
+  showVoice(id: string, heard: Heard | null) {
+    this.everyone().get(id)?.showVoice(heard);
   }
 
   private addOther(avatar: RemoteAvatar, id: string) {

@@ -151,10 +151,22 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   .player-name {
     @apply max-w-full truncate rounded-full bg-tag/75 px-2.5 py-0.5 text-sm font-bold text-tag-foreground;
   }
-  /* Around the name, or the button in its place */
-  .player-talks .player-name,
-  .player-talks button {
-    @apply ring-3 ring-primary;
+  .player-named {
+    @apply relative max-w-full;
+  }
+  .player-microphone {
+    @apply relative flex size-8 items-center justify-center rounded-full bg-tag/75 text-tag-foreground [&_svg]:size-5;
+  }
+  /* Beside the name, which stays where it is, and as high */
+  .player-named .player-microphone {
+    @apply absolute bottom-0 left-full ml-1 size-6 [&_svg]:size-4;
+  }
+  /* The same for the button that can be in its place */
+  .player-name[hidden] ~ .player-microphone {
+    @apply size-9 bg-card text-card-foreground shadow-md [&_svg]:size-5;
+  }
+  .player-microphone-fill {
+    @apply absolute text-ring transition-[clip-path] duration-100 ease-linear;
   }
   .player-bubble {
     @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;

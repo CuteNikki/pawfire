@@ -16,6 +16,15 @@ export interface Ears extends Point {
   yaw: number;
 }
 
+/** From the quietest to the loudest a voice usually is, in decibels below the most there can be. */
+const VOICES = { quiet: -45, loud: -14 };
+
+/** How far a loudness fills up a meter, from 0 to 1, evenly for how loud it seems. */
+export function fillFor(loudness: number) {
+  const decibels = 20 * Math.log10(loudness);
+  return Math.min(1, Math.max(0, (decibels - VOICES.quiet) / (VOICES.loud - VOICES.quiet)));
+}
+
 /** Where a voice comes from as the player sees it: to the right, up, and behind them. */
 export function around({ x, y, z, yaw }: Ears, voice: Point): Point {
   const [dx, dz] = [voice.x - x, voice.z - z];
