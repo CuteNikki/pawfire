@@ -523,7 +523,7 @@ const RECIPES = {
     varies: 0.1,
     make: (random) => swish(random, 0.32, slide(500, 2900, 0.16), 0.45),
   },
-  reel: { group: 'world', level: 0.6, varies: 0.08, files: recordings('reel', 10) },
+  reel: { group: 'world', level: 0.6, varies: 0.08, files: recordings('reel', 4) },
   caught: { group: 'world', level: 0.7, varies: 0.04, files: recordings('caught', 8) },
   special: { group: 'world', level: 0.85, varies: 0.04, files: recordings('special', 5) },
   missed: { group: 'world', level: 0.6, varies: 0.04, files: recordings('missed', 5) },
