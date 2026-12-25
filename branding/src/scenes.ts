@@ -1,72 +1,115 @@
 // Takes pictures of the game for the website: bun scenes.ts <port> <scene...>, while `bun run dev` runs.
-// Every scene gets a camp of its own on that port, so nobody's game is disturbed.
+// Every scene gets a server of its own on that port, so nobody's game is disturbed. Several can run at once on
+// different ports.
+import { rm } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright';
 
 import { PRESETS } from '../../apps/game/src/game/presets';
 import {
+  beside,
   CAMPFIRE,
-  CHRISTMAS_TREE,
-  DOCK,
-  floorHeight,
+  EVERYONES_CAMP,
+  Land,
+  parseSavedLook,
   SPECIES,
+  SPOTS,
   type ClientEvent,
-  type Look,
+  type Emote,
+  type Food,
+  type Point,
   type Pose,
   type ServerEvent,
   type Species,
+  type Touch,
 } from '../../packages/shared/src';
 
+declare global {
+  interface Window {
+    /** The game itself, which is only there while developing. */
+    // oxlint-disable-next-line typescript/no-explicit-any
+    game: any;
+    keep: (i: number, url: string) => Promise<void>;
+  }
+}
+
 const WEB = 'http://localhost:5173';
-const OUT = new URL('../website/pictures/', import.meta.url).pathname;
-const { cos, PI, sin } = Math;
+/** Into the website, or into a folder of your own with `PICTURES=/some/folder/` to try something. */
+const OUT = process.env['PICTURES'] ?? new URL('../../apps/web/public/pictures/', import.meta.url).pathname;
+const { atan2, cos, PI, sin } = Math;
 
 const [port = '3380', ...wanted] = process.argv.slice(2);
-const server = Bun.spawn(['bun', new URL('../../apps/server/src/index.ts', import.meta.url).pathname], {
-  env: { ...process.env, PORT: port },
-  stdout: 'ignore',
-});
-process.on('exit', () => server.kill());
-await Bun.sleep(700);
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'],
 });
 
+/** An island with room around the fire, and woods behind it. */
+const SEED = 42;
+/** Closer than this to where planks end counts as next to them, in metres. */
+const EDGE = 0.01;
+/** Where a scene takes place: everything in it is placed as if it looked along +z from there. */
+interface Stage extends Point {
+  rotation: number;
+}
+let land: Land;
+let fire: Stage;
+/** Right at the end of the dock, looking out to the sea. */
+let dock: Stage;
+/** Closes the camp that's open. */
+let close = () => {};
+process.on('exit', () => close());
+/** Opens a camp on the island made out of a seed, or on the big one. */
+async function open(seed: number | null = SEED) {
+  land = new Land(seed === null ? { kind: 'hub', seed: EVERYONES_CAMP.seed } : { kind: 'camp', seed });
+  fire = { ...CAMPFIRE, rotation: land.heading };
+  const [planks] = land.decks.filter(({ kind }) => kind === 'dock');
+  if (planks) dock = { ...beside(planks, planks.rotation, planks.length - EDGE), rotation: planks.rotation };
+  const server = Bun.spawn(['bun', new URL('scene-server.ts', import.meta.url).pathname], {
+    env: { ...process.env, PORT: port, SEED: seed === null ? '' : String(seed) },
+    stdout: 'ignore',
+  });
+  close = () => server.kill();
+  while (!(await fetch(`http://localhost:${port}/api/camps`).catch(() => null))) await Bun.sleep(100);
+}
+
 const preset = (species: Species, name: string) => {
   const found = PRESETS[species].find((one) => one.name === name);
-  if (!found) throw new Error(`No ${species} called ${name}`);
-  return found.look as Look;
+  const look = parseSavedLook(found?.look);
+  if (!look) throw new Error(`No ${species} called ${name}`);
+  return look;
 };
-const pose = (x: number, z: number, yaw: number, y = floorHeight(x, z)): Pose => ({
-  x,
-  y,
-  z,
-  yaw,
-  speed: 0,
-  grounded: true,
-});
-const facing = (x: number, z: number, to: { x: number; z: number }) => Math.atan2(to.x - x, to.z - z);
+type Look = ReturnType<typeof preset>;
+const pose = (stage: Stage, x: number, z: number, yaw: number): Pose => {
+  const at = beside(stage, stage.rotation, z, x);
+  return { ...at, y: land.floorHeight(at.x, at.z), yaw: yaw + stage.rotation, speed: 0, grounded: true };
+};
+const facing = (x: number, z: number, to: Point) => atan2(to.x - x, to.z - z);
 
 /** Someone at the camp, played by this script. */
 function guest(name: string, look: Look, at: Pose) {
   const socket = new WebSocket(`ws://localhost:${port}/ws`);
   const send = (event: ClientEvent) => socket.send(JSON.stringify(event));
   const { promise, resolve } = Promise.withResolvers<string>();
-  socket.onopen = () => send({ type: 'join', name, look, at });
+  socket.onopen = () => send({ type: 'join', name, look, camp: null, browser: null, at });
   socket.onmessage = ({ data }) => {
-    const event = JSON.parse(String(data)) as ServerEvent;
+    if (typeof data !== 'string') return;
+    const event = JSON.parse(data) as ServerEvent;
     if (event.type === 'welcome') resolve(event.you);
   };
   return { send, id: promise, leave: () => socket.close() };
 }
 
+/** The finest the game can look like. */
+const SETTINGS = { resolution: 'extra', shadowDistance: 'far', lamps: '12' };
 /** Only the script's own server, whichever the page asks for. */
-async function visit(options: Parameters<typeof browser.newContext>[0], at: Pose) {
+async function visit(options: Parameters<typeof browser.newContext>[0], at: Pose, name: string, look?: Look) {
   const page = await (await browser.newContext(options)).newPage();
   page.on('pageerror', (error) => console.log('page error', error.message));
   await page.addInitScript(
-    ([port, at]) => {
+    ([port, at, settings, save]) => {
       localStorage.setItem('campfire:seen-controls', 'yes');
+      localStorage.setItem('campfire:settings', JSON.stringify(settings));
+      localStorage.setItem('campfire:look', JSON.stringify(save));
       const Real = WebSocket;
       window.WebSocket = class extends Real {
         constructor(url: string | URL, protocols?: string | string[]) {
@@ -77,19 +120,16 @@ async function visit(options: Parameters<typeof browser.newContext>[0], at: Pose
         }
       };
     },
-    [port, at] as const,
+    [port, at, SETTINGS, { name, look, kept: [], catches: {} }] as const,
   );
   await page.goto(WEB);
-  await page.waitForFunction('window.game');
+  await page.click('[role=toolbar] button:has-text("Play")');
+  await page.waitForFunction('window.game?.playing');
   return page;
 }
-async function photographer(at: Pose, width = 1200, height = 675) {
-  const page = await visit({ viewport: { width, height } }, at);
-  await page.fill('input[placeholder="Your name"]', 'Camera');
-  await page.click('text=Join the camp');
-  await page.waitForFunction('game.playing');
-  return page;
-}
+/** Pictures get three times as sharp as the page is large, and are made smaller again. */
+const photographer = (at: Pose, width = 1200, height = 675) =>
+  visit({ viewport: { width, height }, deviceScaleFactor: 2 }, at, 'Camera');
 async function say(page: Page, ...commands: string[]) {
   for (const command of commands) {
     await page.keyboard.press('Enter');
@@ -99,46 +139,88 @@ async function say(page: Page, ...commands: string[]) {
   }
 }
 
+type Spot = [x: number, y: number, z: number];
 type View = {
-  from: [number, number, number];
-  to: [number, number, number];
+  stage: Stage;
+  /** Heights are above the floor where the stage is. */
+  from: Spot;
+  to: Spot;
   fov?: number;
-  aside?: [number, number];
-  open?: boolean;
   /** Whatever is closer to the camera than this isn't in the picture. */
   near?: number;
 };
-/** One picture without names, buttons or whoever holds the camera. */
-async function shoot(page: Page, name: string, { from, to, fov = 38, aside = [0, 0], open = true }: View) {
-  const url = await page.evaluate(
-    async ({ from, to, fov, aside, open }) => {
-      // oxlint-disable-next-line typescript/no-explicit-any
-      const game = (window as any).game;
-      const camera = game.orbit.camera;
-      game.renderer.setAnimationLoop(null);
-      game.renderer.setPixelRatio(2);
-      game.resize();
-      game.me.cat.root.visible = false;
-      if (open) for (const { cat } of game.others.values()) cat.paint.setFace('open', 'smile');
-      const size = game.renderer.getSize(new camera.position.constructor());
-      camera.fov = fov;
-      camera.setViewOffset(size.x, size.y, size.x * aside[0], size.y * aside[1], size.x, size.y);
-      camera.updateProjectionMatrix();
-      camera.position.set(...from);
-      camera.lookAt(...to);
-      camera.updateMatrixWorld();
-      game.renderer.render(game.scene, camera);
-      const picture = game.renderer.domElement.toDataURL('image/webp', 0.86);
-      game.me.cat.root.visible = true;
-      game.renderer.setPixelRatio(1);
-      game.resize();
-      camera.clearViewOffset();
-      game.renderer.setAnimationLoop(() => game.frame());
-      return picture as string;
+/** Where a spot of a scene is in the world. */
+const inWorld = ({ stage, from, to }: View) => {
+  const floor = land.floorHeight(stage.x, stage.z);
+  const spot = ([x, y, z]: Spot): Spot => {
+    const at = beside(stage, stage.rotation, z, x);
+    return [at.x, y + floor, at.z];
+  };
+  return { from: spot(from), to: spot(to) };
+};
+/** Runs ffmpeg, and says what went wrong if something did. */
+const convert = (...args: string[]) => {
+  // One of its encoders talks a lot otherwise
+  const env = { ...process.env, SVT_LOG: '1' };
+  const { stderr } = Bun.spawnSync(['ffmpeg', '-y', '-loglevel', 'error', ...args], { env });
+  if (stderr.length) console.log(stderr.toString());
+};
+const bytesOf = (url: string) => Buffer.from(url.split(',')[1] ?? '', 'base64');
+/** Where pictures go before they are what the website needs. */
+const DRAFTS = `${process.env['TMPDIR'] ?? '/tmp'}/pawfire-scenes-${port}`;
+/** What it takes for flat colors and thin lines to stay clean. */
+const QUALITY = '92';
+const toWebp = (from: string, name: string, width: number) =>
+  convert('-i', from, '-vf', `scale=${width}:-2:flags=lanczos`, '-quality', QUALITY, `${OUT}${name}.webp`);
+
+/**
+ * Puts the game's camera where a scene is seen from, and takes away whoever holds it. From then on everyone behaves for
+ * it: who isn't in the picture hardly moves, and those who hug show their faces. Waits until all guests are there.
+ */
+async function aim(page: Page, guests: number, view: View) {
+  await page.evaluate(
+    ({ from, to, fov, near }) => {
+      const { game } = window;
+      const { me, orbit, world } = game;
+      const { camera } = orbit;
+      // From behind whoever looks at it
+      orbit.yaw = Math.atan2(from[0] - to[0], from[2] - to[2]);
+      orbit.update = () => {
+        Object.assign(camera, { fov, near });
+        camera.updateProjectionMatrix();
+        camera.position.set(...from);
+        camera.lookAt(...to);
+        camera.updateMatrixWorld();
+      };
+      const { clearView } = game;
+      game.clearView = (eyes: unknown) => {
+        clearView.call(game, eyes);
+        me.cat.root.visible = false;
+      };
+      // Nothing has to be see-through for them to be seen: that's for what is between the camera and here
+      const { island } = world;
+      const { update } = island;
+      island.update = (...now: unknown[]) => {
+        update.apply(island, now);
+        island.air.sight.value.set(0, 0, -1);
+      };
     },
-    { from, to, fov, aside, open },
+    { ...inWorld(view), fov: view.fov ?? 38, near: view.near ?? 0.1 },
   );
-  await Bun.write(`${OUT}${name}.webp`, Buffer.from(url.split(',')[1] ?? '', 'base64'));
+  await page.waitForFunction((count) => window.game.others.size >= count, guests);
+}
+/** One picture of what the camera sees, with everyone's eyes open and smiling unless they do something else. */
+async function shoot(page: Page, name: string, width: number, smiling = true) {
+  const url = await page.evaluate((smiling) => {
+    const { game } = window;
+    game.renderer.setAnimationLoop(null);
+    game.frame();
+    if (smiling) for (const { cat } of game.others.values()) cat.paint.setFace('open', 'smile');
+    game.renderer.render(game.scene, game.orbit.camera);
+    return game.renderer.domElement.toDataURL('image/png') as string;
+  }, smiling);
+  await Bun.write(`${DRAFTS}/${name}.png`, bytesOf(url));
+  toWebp(`${DRAFTS}/${name}.png`, name, width);
   console.log(name);
 }
 const FPS = 30;
@@ -174,72 +256,75 @@ function findLoop(folder: string, shortest: number, seam: number) {
     }
   return best;
 }
+/** What a guest does at a moment of a film, in seconds: an emote with someone, or a few steps. */
+type Cue = { at: number; id: string } & ({ emote: Emote; to: string } | { from: Pose; to: Pose; seconds: number });
+interface Film {
+  width: number;
+  /** How many pictures its end takes to turn into its beginning. */
+  seam?: number;
+  spare?: number;
+  cues?: Cue[];
+}
 /**
  * Some seconds of the game going on, as a film without sound that repeats without a jump. The game's clock waits for every
  * picture, so it's smooth however long they take.
  */
-async function film(
-  page: Page,
-  name: string,
-  seconds: number,
-  view: View & { width: number; crf?: number; seam?: number },
-) {
-  const folder = `${process.env['TMPDIR'] ?? '/tmp'}/pawfire-film-${port}-${name}`;
-  await page.exposeFunction('keep', (i: number, url: string) =>
-    Bun.write(`${folder}/${i}.jpg`, Buffer.from(url.split(',')[1] ?? '', 'base64')),
-  );
-  const { from, to, fov = 38, near = 0.1, width, crf = 26, seam = SEAM } = view;
+async function film(page: Page, name: string, seconds: number, { width, seam = SEAM, spare = SPARE, cues = [] }: Film) {
+  const folder = `${DRAFTS}/${name}`;
+  await page.exposeFunction('keep', (i: number, url: string) => Bun.write(`${folder}/${i}.jpg`, bytesOf(url)));
   await page.evaluate(
-    async ({ from, to, fov, near, count, step }) => {
-      // oxlint-disable-next-line typescript/no-explicit-any
-      const { game, keep } = window as any;
-      const { camera } = game.orbit;
+    async ({ count, step, cues }) => {
+      const { game, keep } = window;
       game.renderer.setAnimationLoop(null);
-      game.renderer.setPixelRatio(2);
-      game.resize();
-      const real = performance.now.bind(performance);
-      let now = real();
+      // The server's clock doesn't wait, so what it says from now on would only confuse
+      game.handle = () => {};
+      let now = performance.now();
       performance.now = () => now;
       for (let i = 0; i < count; i++) {
         now += step;
+        for (const cue of cues) {
+          const passed = (i * step) / 1000 - cue.at;
+          const { motion } = game.others.get(cue.id);
+          if ('emote' in cue) {
+            if (passed < 0 || passed >= step / 1000) continue;
+            const { id, emote, to } = cue;
+            game.others.get(id).playLater({ id, emote, to, dance: { seed: 0, since: game.now } }, now);
+          } else if (passed >= 0 && passed < cue.seconds + step / 1000) {
+            const { from, to, seconds } = cue;
+            const part = Math.min(1, passed / seconds);
+            const mix = (a: number, b: number) => a + (b - a) * part;
+            const speed = part < 1 ? Math.hypot(to.x - from.x, to.z - from.z) / seconds : 0;
+            const [x, y, z, yaw] = [mix(from.x, to.x), mix(from.y, to.y), mix(from.z, to.z), mix(from.yaw, to.yaw)];
+            motion.add(game.now, { x, y, z, yaw, speed, grounded: true });
+          }
+        }
         game.frame();
-        game.me.cat.root.visible = false;
-        camera.fov = fov;
-        camera.near = near;
-        camera.updateProjectionMatrix();
-        camera.position.set(...from);
-        camera.lookAt(...to);
-        camera.updateMatrixWorld();
-        game.renderer.render(game.scene, camera);
-        await keep(i, game.renderer.domElement.toDataURL('image/jpeg', 0.95));
+        await keep(i, game.renderer.domElement.toDataURL('image/jpeg', 0.97));
       }
-      performance.now = real;
-      game.renderer.setPixelRatio(1);
-      game.resize();
-      game.renderer.setAnimationLoop(() => game.frame());
     },
-    { from, to, fov, near, count: Math.round((seconds + SPARE) * FPS), step: 1000 / FPS },
+    { count: Math.round((seconds + spare) * FPS), step: 1000 / FPS, cues },
   );
   const { start, end, apart } = findLoop(folder, seconds * FPS, seam);
   const blend = `duration=${seam / FPS}:offset=${(end - start - seam) / FPS}`;
   const seamless = [
-    `scale=${width}:-2:flags=lanczos,split[a][b]`,
+    // Colors the way every browser expects them in a film
+    `scale=${width}:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p,split[a][b]`,
     `[a]trim=start_frame=${start}:end_frame=${end},setpts=PTS-STARTPTS[rest]`,
     `[b]trim=start_frame=${start - seam}:end_frame=${start},setpts=PTS-STARTPTS[first]`,
     `[rest][first]xfade=${blend},format=yuv420p[film]`,
   ];
   const input = ['-framerate', String(FPS), '-i', `${folder}/%d.jpg`, '-filter_complex', seamless.join(';')];
-  const picture = ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-movflags', '+faststart', '-an'];
-  const run = (...args: string[]) => {
-    const { stderr } = Bun.spawnSync(['ffmpeg', '-y', '-loglevel', 'error', ...args]);
-    if (stderr.length) console.log(stderr.toString());
-  };
-  run(...input, '-map', '[film]', ...picture, `${OUT}${name}.mp4`);
+  const colors = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
+  const picture = ['-map', '[film]', ...colors, '-movflags', '+faststart', '-an'];
+  // Half the size for browsers that can read it, and one that all of them can
+  convert(...input, ...picture, '-c:v', 'libsvtav1', '-crf', '33', '-preset', '4', `${OUT}${name}.av1.mp4`);
+  convert(...input, ...picture, '-c:v', 'libx264', '-crf', '22', '-preset', 'slow', `${OUT}${name}.mp4`);
   // What's there before it plays is where it begins
-  run('-i', `${folder}/${start}.jpg`, '-quality', '84', `${OUT}${name}.webp`);
+  toWebp(`${folder}/${start}.jpg`, name, width);
+  // Hundreds of large pictures
+  await rm(folder, { recursive: true });
   console.log(name, `${((end - start) / FPS).toFixed(1)} s, ${apart.toFixed(1)} apart`);
 }
-const ground = (x: number, z: number) => floorHeight(x, z);
 
 /** What the website's first screen looks like in each season. */
 const OPENINGS = {
@@ -248,39 +333,48 @@ const OPENINGS = {
   fall: ['/season fall', '/weather aurora'],
   winter: ['/season christmas', '/weather clear', '/time 18:55'],
 };
-/** The same place on a wide screen and on a phone. Heights are above the ground there. */
+/** The same place on a wide screen and on a phone. */
 const FRAMES = {
-  wide: { size: [1280, 800], view: { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 1920 } },
-  tall: { size: [480, 960], view: { from: [0, 0.95, 6.9], to: [0, 3.1, 0], fov: 72, width: 900, near: 2.2 } },
-} satisfies Record<string, { size: [number, number]; view: View & { width: number } }>;
-/** In winter from closer and a bit around the fire, or the Christmas tree would stand behind the words. */
-const WINTER = { around: -0.45, closer: 0.836 };
+  wide: { size: [1280, 800], view: { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 2560 } },
+  tall: { size: [480, 960], view: { from: [0, 0.95, 6.9], to: [0, 3.1, 0], fov: 72, width: 1080, near: 2.2 } },
+} satisfies Record<string, { size: [number, number]; view: Omit<View, 'stage'> & { width: number } }>;
+/**
+ * In winter from closer and a bit around the fire, or the Christmas tree with its star would stand behind the words.
+ * On a wide screen, a log would be in the way there. On phones there's no room for the tree at all.
+ */
+const WINTER = {
+  wide: { around: 1, closer: 0.72, near: 2.9 },
+  tall: { around: 2.3, closer: 0.836, near: 0.1 },
+} satisfies Record<keyof typeof FRAMES, object>;
 /** Films everyone at the fire, with room in the sky for the headline. */
 async function opening(season: keyof typeof OPENINGS, frame: keyof typeof FRAMES) {
-  const { around, closer } = season === 'winter' ? WINTER : { around: 0, closer: 1 };
+  await open();
+  const { size, view } = FRAMES[frame];
+  const angle = season === 'winter' ? WINTER[frame] : { around: 0, closer: 1 };
+  const { around, closer } = angle;
   const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
   const guests = FRIENDS.map((look, i) => {
     const turn = around + PI + (seats[i] ?? 0);
-    const [x, z] = [CAMPFIRE.x + sin(turn) * 2.05, CAMPFIRE.z + cos(turn) * 2.05];
-    return guest(`Friend ${i}`, look, pose(x, z, turn + PI - (seats[i] ?? 0) * 0.42));
+    const [x, z] = [sin(turn) * 2.05, cos(turn) * 2.05];
+    return guest(`Friend ${i}`, look, pose(fire, x, z, turn + PI - (seats[i] ?? 0) * 0.42));
   });
-  const { size, view } = FRAMES[frame];
-  const page = await photographer(pose(9, 12, 0), ...size);
-  await Promise.all(guests.map(({ id }) => id));
+  const page = await photographer(pose(fire, 9, 12, 0), ...size);
+  const nearer = ([x, y, z]: Spot): Spot => [x, y, z * closer];
+  await aim(page, guests.length, {
+    ...view,
+    ...('near' in angle && { near: angle.near }),
+    stage: { ...fire, rotation: fire.rotation + around },
+    // As wide as it gets narrower by being closer, so everyone at the fire stays as large
+    fov: (2 * Math.atan(Math.tan((view.fov * PI) / 360) / closer) * 180) / PI,
+    from: nearer(view.from),
+    to: nearer(view.to),
+  });
   await say(page, ...OPENINGS[season]);
   for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
   await page.waitForTimeout(6500);
-  const floor = ground(2, 0);
-  const above = ([x, y, z]: [number, number, number]): [number, number, number] => [
-    x * cos(around) + z * closer * sin(around),
-    y + floor,
-    z * closer * cos(around) - x * sin(around),
-  ];
-  // As wide as it gets narrower by being closer, so everyone at the fire stays as large
-  const fov = (2 * Math.atan(Math.tan((view.fov * PI) / 360) / closer) * 180) / PI;
   // Northern lights move a lot, but softly
   const seam = season === 'fall' ? 50 : SEAM;
-  await film(page, `hero-${season}-${frame}`, 8, { ...view, fov, seam, from: above(view.from), to: above(view.to) });
+  await film(page, `hero-${season}-${frame}`, 8, { width: view.width, seam });
 }
 const FRIENDS = [
   preset('dog', 'Golden'),
@@ -302,19 +396,21 @@ const SCENES: Record<string, () => Promise<void>> = {
     ),
   ),
   async fishing() {
-    const z = DOCK.maxZ - 0.35;
+    await open();
+    const z = -0.35;
     const looks = [preset('axolotl', 'Snorkeler'), preset('cat', 'Fisher'), preset('mouse', 'Cheese')];
-    const guests = looks.map((look, i) => guest(`Fisher ${i}`, look, pose(-1.05 + i * 1.05, z, (i - 1) * 0.12)));
-    const page = await photographer(pose(0, 44, 0));
+    const guests = looks.map((look, i) => guest(`Fisher ${i}`, look, pose(dock, -1.05 + i * 1.05, z, (i - 1) * 0.12)));
+    const page = await photographer(pose(dock, 0, -14, 0));
     await say(page, '/season summer', '/weather clear', '/time 19:10');
-    await Promise.all(guests.map(({ id }) => id));
-    guests[0]?.send({ type: 'cast', at: { x: -2.4, z: z + 4 } });
-    guests[1]?.send({ type: 'cast', at: { x: 0.4, z: z + 4.4 } });
+    await aim(page, guests.length, { stage: dock, from: [2.7, 0.8, z + 4.6], to: [-0.35, 0.66, z], fov: 36 });
+    guests[0]?.send({ type: 'cast', at: beside(dock, dock.rotation, z + 4, -2.4) });
+    guests[1]?.send({ type: 'cast', at: beside(dock, dock.rotation, z + 4.4, 0.4) });
     guests[2]?.send({ type: 'emote', emote: 'sit' });
     await page.waitForTimeout(3200);
-    await shoot(page, 'fishing', { from: [2.7, DOCK.top + 0.8, z + 4.6], to: [-0.35, DOCK.top + 0.66, z], fov: 36 });
+    await shoot(page, 'fishing', 2400);
   },
   async dancing() {
+    await open();
     const looks = [
       preset('fox', 'Red fox'),
       preset('sheep', 'Cloud'),
@@ -323,32 +419,107 @@ const SCENES: Record<string, () => Promise<void>> = {
       preset('deer', 'Fawn'),
     ];
     const guests = looks.map((look, i) =>
-      guest(`Dancer ${i}`, look, pose(-1.9 + i * 0.95, 5.6 - Math.abs(i - 2) * 0.3, 0)),
+      guest(`Dancer ${i}`, look, pose(fire, -1.9 + i * 0.95, 5.6 - Math.abs(i - 2) * 0.3, 0)),
     );
-    const page = await photographer(pose(9, 14, 0));
+    const page = await photographer(pose(fire, 9, 14, 0));
     await say(page, '/season spring', '/weather clear', '/time 10:30');
-    await Promise.all(guests.map(({ id }) => id));
+    await aim(page, guests.length, { stage: fire, from: [0.5, 0.95, 9.4], to: [0, 0.72, 5], fov: 40 });
     for (const { send } of guests) send({ type: 'emote', emote: 'dance', seed: 22 });
-    const floor = ground(0, 5.6);
     await page.waitForTimeout(2300);
-    await film(page, 'dancing', 5, { from: [0.5, floor + 0.95, 9.4], to: [0, floor + 0.72, 5], fov: 40, width: 1440 });
+    await film(page, 'dancing', 5, { width: 2160 });
   },
+  /** They hug, take a step back, and one gets a pat on the head. */
   async hug() {
+    await open();
     const [x, z] = [3.4, 4.4];
-    const one = guest('One', preset('bunny', 'Lilac'), pose(x - 0.19, z, PI / 2));
-    const two = guest('Two', preset('bear', 'Teddy'), pose(x + 0.19, z, -PI / 2));
-    const page = await photographer(pose(12, 14, 0));
+    // Half towards each other, and half towards the camera
+    const yaws = [0.22, -0.75] as const;
+    const apart = [pose(fire, x - 0.43, z, yaws[0]), pose(fire, x + 0.43, z, yaws[1])] as const;
+    const close = [pose(fire, x - 0.19, z, yaws[0]), pose(fire, x + 0.19, z, yaws[1])] as const;
+    // Only while they hug, when their heads turn to the camera
+    const hugging = [pose(fire, x - 0.19, z, PI / 2), pose(fire, x + 0.19, z, -PI / 2)] as const;
+    const guests = [
+      guest('One', preset('bunny', 'Lilac'), apart[0]),
+      guest('Two', preset('bear', 'Teddy'), apart[1]),
+    ] as const;
+    const page = await photographer(pose(fire, 12, 14, 0));
     await say(page, '/season fall', '/weather clear', '/time 17:50');
-    const id = await one.id;
-    one.send({ type: 'emote', emote: 'openArms' });
-    await page.waitForTimeout(900);
-    two.send({ type: 'touch', touch: 'hug', to: id });
-    await page.waitForTimeout(1900);
-    const floor = ground(x, z);
-    await shoot(page, 'hug', { from: [x + 0.5, floor + 0.85, z + 3], to: [x, floor + 0.62, z], fov: 34, open: false });
+    await aim(page, guests.length, { stage: fire, from: [x + 0.5, 0.85, z + 3], to: [x, 0.62, z], fov: 34 });
+    const [one, two] = await Promise.all([guests[0].id, guests[1].id]);
+    await page.waitForTimeout(1500);
+    const ids = [one, two] as const;
+    const both = (at: number, seconds: number, from: typeof apart, to: typeof apart) =>
+      ([0, 1] as const).map((i): Cue => ({ at, id: ids[i], from: from[i], to: to[i], seconds }));
+    const cues: Cue[] = [
+      ...both(1.1, 0.45, apart, close),
+      { at: 1.6, id: one, emote: 'hug', to: two },
+      { at: 1.6, id: two, emote: 'hug', to: one },
+      ...both(1.75, 0.3, close, hugging),
+      ...both(5.45, 0.3, hugging, close),
+      ...both(5.85, 0.45, close, apart),
+      { at: 6.5, id: one, emote: 'pat', to: two },
+    ];
+    await film(page, 'hug', 9.2, { width: 1800, spare: 1.8, cues });
+  },
+  async cooking() {
+    await open(null);
+    const cooks: [look: Look, food: Food, turn: number, wait: number][] = [
+      [preset('raccoon', 'Camper'), 'mushroom', -1.6, 0],
+      [preset('redPanda', 'Red panda'), 'marshmallow', -2.35, 0],
+      [preset('cat', 'Calico'), 'sausage', 2.75, 1500],
+      [preset('bunny', 'Cottontail'), 'corn', 1.95, 0],
+    ];
+    const guests = cooks.map(([look, , turn], i) =>
+      guest(`Cook ${i}`, look, pose(fire, sin(turn) * 1.9, cos(turn) * 1.9, turn + PI)),
+    );
+    const page = await photographer(pose(fire, 9, 14, 0));
+    await say(page, '/season fall', '/weather clear', '/time 18:30');
+    await aim(page, guests.length, { stage: fire, from: [0, 1.5, 4.3], to: [0, 0.62, 0] });
+    await Promise.all(
+      cooks.map(async ([, food, , wait], i) => {
+        const cook = guests[i];
+        if (!cook) return;
+        cook.send({ type: 'emote', emote: 'sit' });
+        await Bun.sleep(800 + wait);
+        cook.send({ type: 'cook', food });
+      }),
+    );
+    await page.waitForTimeout(9500);
+    await shoot(page, 'cooking', 2400, false);
+  },
+  /** Many of them around the fire of the big island. */
+  async crowd() {
+    await open(null);
+    const kinds = Object.keys(PRESETS) as Species[];
+    const ring = (radius: number, from: number, count: number, emoteOf: (i: number) => Exclude<Emote, Touch>) =>
+      Array.from({ length: count }, (_, i) => ({
+        radius,
+        turn: from + (2 * (PI - from) * i) / (count - 1),
+        emote: emoteOf(i),
+      }));
+    const spots = [
+      ...ring(3.3, 1.2, 9, () => 'sit'),
+      ...ring(5.2, 1.5, 13, (i) => (i % 3 ? 'dance' : 'cheer')),
+      ...ring(7.6, 1.9, 11, (i) => (i % 2 ? 'wave' : 'dance')),
+    ]
+      .map(({ radius, turn, emote }) => ({ at: pose(fire, sin(turn) * radius, cos(turn) * radius, turn + PI), emote }))
+      .filter(({ at }) => !land.isBlocked(at.x, at.z));
+    const page = await photographer(pose(fire, 9, 24, 0), 1600, 800);
+    await say(page, '/season summer', '/weather clear', '/time 18:30');
+    const guests = spots.map(({ at, emote }, i) => {
+      const looks = PRESETS[kinds[(i * 5) % kinds.length] ?? 'cat'];
+      const look = parseSavedLook(looks[(i * 7 + Math.floor(i / kinds.length)) % looks.length]?.look);
+      return { emote, ...guest(`Guest ${i}`, look ?? preset('cat', 'Rose'), at) };
+    });
+    await aim(page, guests.length, { stage: fire, from: [0, 2.3, 9.5], to: [0, 1.5, 0], fov: 37 });
+    await page.waitForTimeout(4000);
+    for (const { send, emote } of guests) send({ type: 'emote', emote, seed: emote === 'dance' ? 22 : undefined });
+    await page.waitForTimeout(1200);
+    await shoot(page, 'crowd', 3200, false);
   },
   async christmas() {
-    const { x, z } = CHRISTMAS_TREE;
+    await open();
+    const { x, z } = SPOTS.tree;
     const spots = [
       [-1.35, 1.75],
       [-0.45, 2.15],
@@ -358,43 +529,39 @@ const SCENES: Record<string, () => Promise<void>> = {
     const camera = { x: x + 0.2, z: z + 5.4 };
     const guests = looks.map((look, i) => {
       const [dx, dz] = spots[i] ?? [0, 0];
-      return guest(`Carol ${i}`, look, pose(x + dx, z + dz, facing(x + dx, z + dz, camera)));
+      return guest(`Carol ${i}`, look, pose(fire, x + dx, z + dz, facing(x + dx, z + dz, camera)));
     });
-    const page = await photographer(pose(9, 12, 0), 900, 900);
+    const page = await photographer(pose(fire, 9, 12, 0), 900, 900);
     await say(page, '/season christmas', '/weather snow', '/time 21:00');
-    await Promise.all(guests.map(({ id }) => id));
+    await aim(page, guests.length, { stage: fire, from: [camera.x, 1.3, camera.z], to: [x, 1.55, z], fov: 52 });
     await page.waitForTimeout(3500);
     guests[1]?.send({ type: 'emote', emote: 'cheer' });
     guests[0]?.send({ type: 'light', on: true });
     await page.waitForTimeout(900);
-    const floor = ground(x, z + 2);
-    await shoot(page, 'christmas', { from: [camera.x, floor + 1.3, camera.z], to: [x, floor + 1.55, z], fov: 52 });
+    await shoot(page, 'christmas', 1800);
   },
-  /** Two on the dock, looking at the northern lights. */
+  /** Two on the dock, looking at the stars. The sky has to be calm behind the words there. */
   async dock() {
-    const z = DOCK.maxZ - 0.3;
+    await open();
+    const z = -0.3;
     const guests = [
-      guest('One', preset('fox', 'Red fox'), pose(-0.42, z, 0.12)),
-      guest('Two', preset('cat', 'Rose'), pose(0.42, z, -0.12)),
+      guest('One', preset('fox', 'Red fox'), pose(dock, -0.42, z, 0.12)),
+      guest('Two', preset('cat', 'Rose'), pose(dock, 0.42, z, -0.12)),
     ];
-    const page = await photographer(pose(0, 44, 0), 1280, 640);
-    await say(page, '/season summer', '/weather aurora');
-    await Promise.all(guests.map(({ id }) => id));
+    const page = await photographer(pose(dock, 0, -14, 0), 1600, 800);
+    await say(page, '/season summer', '/gamerule auroras never', '/weather clear', '/time 22:30');
+    await aim(page, guests.length, { stage: dock, from: [0, 1.05, z - 4.6], to: [0, 1.5, z], fov: 44 });
     for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
     guests[1]?.send({ type: 'light', on: true });
     await page.waitForTimeout(5500);
-    await shoot(page, 'dock', {
-      from: [0, DOCK.top + 1.05, z - 4.6],
-      to: [0, DOCK.top + 1.5, z],
-      fov: 44,
-      open: false,
-    });
+    await shoot(page, 'dock', 3200, false);
   },
   /** What a phone shows, with its buttons. */
   async phone() {
+    await open();
     const guests = [
-      guest('Mochi', preset('cat', 'Calico'), pose(-0.7, 2.6, 0.3)),
-      guest('Biscuit', preset('raccoon', 'Camper'), pose(0.9, 2.3, -0.3)),
+      guest('Mochi', preset('cat', 'Calico'), pose(fire, -0.7, 2.6, 0.3)),
+      guest('Biscuit', preset('raccoon', 'Camper'), pose(fire, 0.9, 2.3, -0.3)),
     ];
     await Promise.all(guests.map(({ id }) => id));
     guests[0]?.send({ type: 'season', change: 'summer' });
@@ -402,25 +569,47 @@ const SCENES: Record<string, () => Promise<void>> = {
     guests[0]?.send({ type: 'time', hour: 18.6 });
     await Bun.sleep(300);
     const page = await visit(
-      { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
-      pose(0.1, 4.4, PI),
+      { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 },
+      pose(fire, 0.1, 4.4, PI),
+      'You',
+      preset('fox', 'Little Red'),
     );
-    // oxlint-disable-next-line typescript/no-explicit-any
-    await page.evaluate((look) => (window as any).game.setLook(look), preset('fox', 'Little Red'));
-    await page.fill('input[placeholder="Your name"]', 'You');
-    await page.tap('text=Join the camp');
-    await page.waitForFunction('game.playing');
     await page.waitForTimeout(4500);
     guests[1]?.send({ type: 'emote', emote: 'wave' });
     guests[0]?.send({ type: 'chat', text: 'marshmallows are ready!' });
     await page.waitForTimeout(700);
-    await page.screenshot({ path: `${OUT}phone.png` });
-    // Then: ffmpeg -i phone.png phone.webp
+    await page.screenshot({ path: `${DRAFTS}/phone.png` });
+    toWebp(`${DRAFTS}/phone.png`, 'phone', 2220);
     console.log('phone');
+  },
+  /** Maps of a few islands, drawn by the game. */
+  async islands() {
+    const page = await browser.newPage();
+    await page.goto(WEB);
+    for (const seed of [3, 4, 11, 12, 16, 21]) {
+      const url = await page.evaluate(
+        async ([seed, shared, width]) => {
+          const { drawMap } = await import(/* @vite-ignore */ `${location.origin}/src/map/draw.ts`);
+          const { Land } = await import(/* @vite-ignore */ `${location.origin}/@fs${shared}`);
+          const map = new OffscreenCanvas(width, width);
+          drawMap(map.getContext('2d'), new Land({ kind: 'camp', seed }));
+          const picture = document.createElement('canvas');
+          picture.width = picture.height = width;
+          picture.getContext('2d')?.drawImage(map, 0, 0);
+          return picture.toDataURL('image/png');
+        },
+        [seed, new URL('../../packages/shared/src/index.ts', import.meta.url).pathname, 1600] as const,
+      );
+      await Bun.write(`${DRAFTS}/${seed}.png`, bytesOf(url));
+      toWebp(`${DRAFTS}/${seed}.png`, `islands/${seed}`, 1600);
+    }
+    console.log('islands');
   },
   /** Every animal in some of its outfits, cut out. */
   async animals() {
-    const page = await photographer(pose(0, 9, 0), 360, 420);
+    await open();
+    // Facing the sun, whichever way the camp looks
+    const page = await photographer(pose(fire, 0, 9, -fire.rotation), 360, 420);
     await say(page, '/season summer', '/weather clear', '/time 10:30');
     await page.waitForTimeout(1500);
     for (const species of SPECIES) {
@@ -432,8 +621,6 @@ const SCENES: Record<string, () => Promise<void>> = {
         const { cat } = game.me;
         const { camera } = game.orbit;
         renderer.setAnimationLoop(null);
-        renderer.setPixelRatio(2);
-        game.resize();
         const { width, height } = renderer.domElement;
         // Everything that can be seen but the character. The lamps have to stay.
         type Thing = {
@@ -488,17 +675,20 @@ const SCENES: Record<string, () => Promise<void>> = {
             b[i + 3] = seen;
           }
           black.context.putImageData(black.image, 0, 0);
-          return black.canvas.toDataURL('image/webp', 0.86);
+          return black.canvas.toDataURL('image/webp', 0.92);
         });
       }, looks);
-      for (const [i, url] of pictures.entries())
-        await Bun.write(`${OUT}animals/${species}-${i}.webp`, Buffer.from(url.split(',')[1] ?? '', 'base64'));
+      for (const [i, url] of pictures.entries()) await Bun.write(`${OUT}animals/${species}-${i}.webp`, bytesOf(url));
       console.log(species, pictures.length);
     }
   },
 };
 
-for (const name of wanted) await SCENES[name]?.();
+for (const name of wanted) {
+  await SCENES[name]?.();
+  for (const context of browser.contexts()) await context.close();
+  close();
+  await Bun.sleep(300);
+}
 await browser.close();
-server.kill();
 process.exit(0);
