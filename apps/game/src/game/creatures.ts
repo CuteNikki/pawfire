@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, isUnderTent, surfaceAt, topOf } from '@campfire/shared';
+import { between, createRandom, isUnderRoof, surfaceAt, topOf } from '@campfire/shared';
 
 import { Fireflies } from './fireflies';
 import { land } from './here';
@@ -250,7 +250,7 @@ function isClear(from: { x: number; z: number }, to: { x: number; z: number }) {
   for (let i = 1; i <= steps; i++) {
     const [x, z] = [from.x + ((to.x - from.x) * i) / steps, from.z + ((to.z - from.z) * i) / steps];
     // It may be close to one already
-    if (isUnderTent(land, x, z, i === steps ? TENTS.margin : TENTS.wings)) return false;
+    if (isUnderRoof(land, x, z, i === steps ? TENTS.margin : TENTS.wings)) return false;
   }
   return true;
 }
@@ -258,7 +258,7 @@ function isClear(from: { x: number; z: number }, to: { x: number; z: number }) {
 /** Stops a small one that came from `x` and `z` at the cloth of a tent, and returns whether it had to. */
 function stopAtTent({ at, speed }: Animal, x: number, z: number) {
   // One that is in there already gets out
-  if (!isUnderTent(land, at.x, at.z, TENTS.wings) || isUnderTent(land, x, z, TENTS.wings)) return false;
+  if (!isUnderRoof(land, at.x, at.z, TENTS.wings) || isUnderRoof(land, x, z, TENTS.wings)) return false;
   at.set(x, at.y, z);
   speed.set(0, speed.y, 0);
   return true;
@@ -594,7 +594,7 @@ export class Creatures {
     const visitor = visitors.findIndex(
       ({ still, x, z }) =>
         still > GUESTS.still &&
-        !isUnderTent(land, x, z, TENTS.margin) &&
+        !isUnderRoof(land, x, z, TENTS.margin) &&
         this.flowers.some((flower) => Math.hypot(flower.x - x, flower.z - z) < GUESTS.near),
     );
     const someone = visitors[visitor];

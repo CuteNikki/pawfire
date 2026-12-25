@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { beside, between, createRandom, isUnderTent, ROCKS, seenFrom, type Nature, type Point } from '@campfire/shared';
+import { beside, between, createRandom, isUnderRoof, ROCKS, seenFrom, type Nature, type Point } from '@campfire/shared';
 
 import type { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
@@ -202,7 +202,7 @@ function makeGrass(room: Room, air: Air) {
       const spot = randomSpot(random);
       if (spot.y < sandLine(spot.x, spot.z) + 0.13 || land.bareDistance(spot.x, spot.z) < 0.2) return false;
       if (land.campDistance(spot.x, spot.z) < GRASS_FROM || land.deckAt(spot.x, spot.z)) return false;
-      if (isUnderTent(land, spot.x, spot.z, 0.08)) return false;
+      if (isUnderRoof(land, spot.x, spot.z, 0.08)) return false;
       // Tall and thick in some places, short and thin in others
       const lush = THREE.MathUtils.smoothstep(patches(spot.x * 2.3 + 9, spot.z * 2.3), 0.35, 0.8);
       if (random() > 0.25 + lush * 0.75 || !room.isFree(spot, 0.02)) return false;
@@ -394,7 +394,7 @@ function makeFallen() {
       : randomSpot(random);
     spot.y = land.terrainHeight(spot.x, spot.z);
     if (spot.y < 0.5 || Math.hypot(spot.x, spot.z) < CLEARED || land.deckAt(spot.x, spot.z)) return false;
-    if (isUnderTent(land, spot.x, spot.z, 0.05)) return false;
+    if (isUnderRoof(land, spot.x, spot.z, 0.05)) return false;
     place(
       matrix,
       { ...spot, y: spot.y + between(random, 0.025, 0.05) },

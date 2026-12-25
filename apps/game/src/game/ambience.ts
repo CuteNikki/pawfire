@@ -1,4 +1,4 @@
-import { isUnderTent, smoothstep, STRIKES, type Lightning, type Nature } from '@campfire/shared';
+import { isUnderRoof, smoothstep, STRIKES, type Lightning, type Nature } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
@@ -97,7 +97,7 @@ export class Ambience {
     loops.leaves.set(
       LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * land.woods(ears.x, ears.z)) * clear * drowned,
     );
-    this.tented += (Number(isUnderTent(land, ears.x, ears.z)) - this.tented) * (1 - Math.exp(-6 * seconds));
+    this.tented += (Number(isUnderRoof(land, ears.x, ears.z)) - this.tented) * (1 - Math.exp(-6 * seconds));
     loops.rain.set(rain * (1 - 0.7 * this.tented));
     loops.rainOnTent.set(rain * this.tented);
     loops.crickets.set(animals * CRICKETS[nature] * Math.max(0, dark * 2 - 1) * (1 - Math.max(rain, snow)));

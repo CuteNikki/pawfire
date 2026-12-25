@@ -14,6 +14,23 @@ export const TENT = {
 };
 /** The bed in it: half its width, where it starts and ends, and its height. */
 export const BED = { half: 0.56, back: -1.55, front: 0.6, height: 0.2 };
+/**
+ * A roof on four posts, open all around: half its width and depth, and how high it is in the middle and at its sides. Under
+ * it are planks, and a bench to sit on at the back.
+ */
+export const SHELTER = {
+  half: 2.15,
+  depth: 1.8,
+  ridge: 3.1,
+  eaves: 2.25,
+  floor: { half: 1.8, depth: 1.5, height: 0.13 },
+  /** In front, for where the ground is lower than at its highest side, which is what heights are counted from. */
+  step: { half: 1.5, front: 1.8, height: -0.02 },
+  posts: { x: 1.6, z: 1.3, radius: 0.1 },
+  bench: { half: 1.35, back: -1.22, front: -0.74, height: 0.48 },
+  /** What people on the bench lean on, between the posts. There's no way over it, for those who hop onto the bench. */
+  rest: { half: 1.6, back: -1.32, front: -1.24, height: 2.25 },
+};
 /** How far from its middle players get inside a tent, before their head touches the cloth. */
 const ROOM = 0.66;
 /** How much of a player has to fit under the cloth, or under planks. */
@@ -96,6 +113,42 @@ const tent: Shape = {
   ceiling: (x) => TENT.height * (1 - Math.abs(x) / TENT.half) - PLAYER_HEIGHT,
 };
 
+const underRoof = (x: number) =>
+  SHELTER.ridge - ((SHELTER.ridge - SHELTER.eaves) * Math.min(SHELTER.half, Math.abs(x))) / SHELTER.half;
+
+const shelter: Shape = {
+  height: SHELTER.ridge + CLOTH,
+  reach: 2.9,
+  top: (x, z) => (Math.abs(x) > SHELTER.half || Math.abs(z) > SHELTER.depth ? null : underRoof(x) + CLOTH),
+  outline: () => ({ halfX: SHELTER.half, halfZ: SHELTER.depth, radius: 0 }),
+  floor: (x, z) => {
+    const { bench, floor, step } = SHELTER;
+    if (Math.abs(x) < bench.half && z > bench.back && z < bench.front) return bench.height;
+    if (Math.abs(x) < floor.half && Math.abs(z) < floor.depth) return floor.height;
+    return Math.abs(x) < step.half && z > 0 ? step.height : null;
+  },
+  // Only its posts, its bench, and a floor that's too high to step on are in the way
+  push: (x, z, y, radius) => {
+    const { posts, bench, rest, floor } = SHELTER;
+    const planks = { half: floor.half, back: -floor.depth, front: floor.depth, height: floor.height };
+    const feet = Math.min(radius, FEET_RADIUS);
+    for (const { half, back, front, height } of [rest, bench, planks]) {
+      const [toSide, toFront] = [half + feet - Math.abs(x), front + feet - z];
+      const toBack = z - back + feet;
+      if (y >= height || toSide <= 0 || toFront <= 0 || toBack <= 0) continue;
+      if (toSide < Math.min(toFront, toBack)) return { x: (Math.sign(x) || 1) * toSide, z: 0 };
+      return { x: 0, z: toFront < toBack ? toFront : -toBack };
+    }
+    const [dx, dz] = [Math.abs(x) - posts.x, Math.abs(z) - posts.z];
+    const far = Math.hypot(dx, dz);
+    const depth = posts.radius + radius - far;
+    if (depth <= 0) return null;
+    const [outX, outZ] = far ? [dx / far, dz / far] : [1, 0];
+    return { x: Math.sign(x) * outX * depth, z: Math.sign(z) * outZ * depth };
+  },
+  ceiling: (x) => underRoof(x) - PLAYER_HEIGHT,
+};
+
 const campfire: Shape = {
   height: FIRE.height,
   reach: FIRE.radius,
@@ -160,6 +213,7 @@ function makeRock(kind: number): Shape {
 const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
   log: [log],
   tent: [tent],
+  shelter: [shelter],
   campfire: [campfire],
   rail: [rail],
   rock: ROCKS.map((_, kind) => makeRock(kind)),
@@ -167,7 +221,7 @@ const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
 const shapeOf = ({ kind, shape }: Prop) => SHAPES[kind]?.[shape];
 
 /** The highest anything to stand on gets above the ground. */
-export const HIGHEST_TOP = TENT.height + CLOTH;
+export const HIGHEST_TOP = Math.max(TENT.height, SHELTER.ridge) + CLOTH;
 
 /** A spot as a prop sees it, from its middle, before it was turned and scaled. */
 function toLocal(prop: Prop, x: number, z: number) {
@@ -241,16 +295,33 @@ export const isUnderTent = (land: Land, x: number, z: number, margin = 0) =>
     return Math.abs(local.x) < TENT.half + margin && Math.abs(local.z) < TENT.depth + margin;
   });
 
+/** The roof a player with their feet at `y` is under, if any. */
+const shelterAround = (land: Land, { x, y, z }: { x: number; y: number; z: number }) =>
+  land.near(x, z).find((prop) => {
+    if (prop.kind !== 'shelter') return false;
+    const top = topOf(prop, x, z);
+    return top !== null && y < top - PLAYER_HEIGHT / 2;
+  }) ?? null;
+
+/** Whether a spot on the ground is in a tent or has another roof above it, or is within `margin` metres of that. */
+export const isUnderRoof = (land: Land, x: number, z: number, margin = 0) =>
+  isUnderTent(land, x, z, margin) ||
+  land.near(x, z).some((prop) => {
+    if (prop.kind !== 'shelter') return false;
+    const local = toLocal(prop, x, z);
+    return Math.abs(local.x) < SHELTER.half + margin && Math.abs(local.z) < SHELTER.depth + margin;
+  });
+
 /** The highest a player at a spot can get their feet, because of what's above them. */
 export function ceilingAt(land: Land, x: number, z: number, y: number) {
   for (const deck of land.decks) {
     const top = deckTop(deck, x, z);
     if (top !== null && y < top - STEP_HEIGHT) return top - BEAMS - PLAYER_HEIGHT;
   }
-  const tent = tentAround(land, { x, y, z });
-  const local = tent && toLocal(tent, x, z);
-  const ceiling = local && shapeOf(tent)?.ceiling?.(local.x, local.z);
-  return tent && ceiling !== undefined && ceiling !== null ? tent.y + ceiling * tent.scale : Infinity;
+  const roof = tentAround(land, { x, y, z }) ?? shelterAround(land, { x, y, z });
+  const local = roof && toLocal(roof, x, z);
+  const ceiling = local && shapeOf(roof)?.ceiling?.(local.x, local.z);
+  return roof && ceiling !== undefined && ceiling !== null ? roof.y + ceiling * roof.scale : Infinity;
 }
 
 /** How high the planks are that someone is under, or within `margin` metres of being, or null if there are none. */

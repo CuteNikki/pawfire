@@ -109,6 +109,15 @@ export const SPOTS = {
 /** Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `most` this much on slopes, and only so `low` for those who come from further up, or they'd just walk over it. */
 const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14, beyond: 0.55, low: 0.2 };
 
+/**
+ * Roofs against the rain: how far the middle of one is at least from the clearing or the spot it belongs to, and how much
+ * further away it can be, from other ones, from ways, from bridges and from other things. The ground below one is at least
+ * `low`, and not more uneven than `level`. All in metres.
+ */
+const ROOFS = { near: 3.4, further: 7, apart: 16, way: 2.7, bridge: 7, things: 2.5, low: 0.45, level: 0.17 };
+/** Where one touches the ground, to both sides and to the front and the back. */
+const FOOTPRINT = { x: 1.8, z: 1.5 };
+
 /** Half the width of the ways, in metres. */
 const WAY = { main: 1.4, trail: 1 };
 /**
@@ -337,6 +346,7 @@ export class Land {
       ...this.posts(),
     ];
     for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
+    props.push(...this.shelters(goals, props));
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
   }
@@ -849,6 +859,56 @@ export class Land {
         return this.isSolid(spot) ? [this.placeLog(spot, 0.75, turn + side * 0.22, 0.95)] : [];
       });
     });
+  }
+
+  /** Roofs to wait under until the rain is over: by the fire, and where the ways lead. */
+  private shelters(goals: Goals[], taken: readonly Prop[]): Prop[] {
+    const placed: Prop[] = [];
+    const kept = this.standing();
+    const put = (at: Point, near: number, turn: number) => {
+      for (let away = near; away <= near + ROOFS.further; away += 0.5) {
+        for (let i = 0; i < 24; i++) {
+          // To both sides of where it's best to look first
+          const spot = beside(at, turn + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12, away);
+          // Open to where everyone is
+          const rotation = atan2(at.x - spot.x, at.z - spot.z);
+          const y = this.levelAt(spot, rotation);
+          if (y === null || this.pathDistance(spot.x, spot.z) < ROOFS.way) continue;
+          if (placed.some((other) => flatDistance(other, spot) < ROOFS.apart)) continue;
+          if (this.crossings.some((crossing) => flatDistance(crossing, spot) < ROOFS.bridge)) continue;
+          if ([...taken, ...kept].some((one) => flatDistance(one, spot) < Math.min(2.4, one.radius) + ROOFS.things))
+            continue;
+          if (flatDistance(this.spawn, spot) < ROOFS.near) continue;
+          placed.push({ ...this.place('shelter', spot, 2.4, rotation), y });
+          return;
+        }
+      }
+    };
+    const edge = this.clearing + 0.6;
+    // Beside the fire rather than in front of the tents
+    put(CAMPFIRE, edge, this.heading + Math.PI / 2);
+    if (this.kind === 'hub') put(CAMPFIRE, edge, this.heading - Math.PI / 2);
+    for (const { to, at, turn } of goals) {
+      // There are tents in the woods
+      if (to === 'grove') continue;
+      const camp = this.hangouts.find(({ kind }) => kind === to);
+      if (camp) put(camp, camp.clearing + 0.4, camp.heading + Math.PI / 2);
+      else put(at, ROOFS.near, turn + Math.PI / 2);
+    }
+    return placed;
+  }
+
+  /** How high the ground is for a roof, or null where it's too uneven or too wet for one. */
+  private levelAt(spot: Point, rotation: number) {
+    const heights = [-1, 0, 1].flatMap((along) =>
+      [-1, 0, 1]
+        .map((across) => beside(spot, rotation, along * FOOTPRINT.z, across * FOOTPRINT.x))
+        .map((at) => {
+          return this.deckAt(at.x, at.z) ? -Infinity : this.terrainHeight(at.x, at.z);
+        }),
+    );
+    const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
+    return lowest < ROOFS.low || highest - lowest > ROOFS.level ? null : highest;
   }
 
   /** Whether it's dry enough at a spot to put something there by hand. */

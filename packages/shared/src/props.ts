@@ -10,6 +10,7 @@ export type PropKind =
   | 'oak'
   | 'rock'
   | 'tent'
+  | 'shelter'
   | 'log'
   | 'campfire'
   | 'sign'

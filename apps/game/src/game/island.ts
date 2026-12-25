@@ -16,6 +16,7 @@ import { Rustle } from './rustle';
 import type { Air } from './scatter';
 import { Sea } from './sea';
 import { melt, snowy } from './settled';
+import { makeShelter } from './shelter';
 import { makeSign } from './sign';
 import { makeTent } from './tent';
 import { Terrain } from './terrain';
@@ -187,6 +188,7 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) 
     return group;
   },
   tent: makeTent,
+  shelter: makeShelter,
   sign: (_air, _index, prop) => makeSign(prop),
   rack: makeRack,
 };

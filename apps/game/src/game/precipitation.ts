@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, HANGOUTS, isUnderTent, SPOTS, surfaceAt, TENT } from '@campfire/shared';
+import { between, isUnderRoof, SHELTER, surfaceAt, TENT } from '@campfire/shared';
 
 import { Daylight } from './daylight';
 import { land } from './here';
@@ -27,17 +27,19 @@ const SPLASHES = { count: 220, near: 9, takes: 0.38 };
 /** How wide they get on land and on water, in metres. */
 const WIDE = { land: [0.06, 0.13], water: [0.12, 0.28] } as const;
 
-/** The most an island has: those of the camp, and of the smaller ones. */
-const TENTS =
-  SPOTS.tents.length +
-  Object.values(HANGOUTS).flatMap(({ furniture }) => furniture.filter(({ kind }) => kind === 'tent')).length;
+/** The most tents and other roofs an island has. */
+const ROOFS = 14;
+/** Half as wide and as deep as they are, and how high in the middle and at their sides. */
+const TENT_ROOF = new THREE.Vector4(TENT.half, TENT.depth, TENT.height, 0);
+const SHELTER_ROOF = new THREE.Vector4(SHELTER.half, SHELTER.depth, SHELTER.ridge, SHELTER.eaves);
 
-/** Moves a drop or flake with the box, and keeps it out of the tents and the sea. */
+/** Moves a drop or flake with the box, and keeps it out from under roofs and out of the sea. */
 const FALL = `
   uniform vec3 center;
   uniform vec3 fallen;
   uniform float amount;
-  uniform vec4 tents[${TENTS}];
+  uniform vec4 roofs[${ROOFS}];
+  uniform vec4 sizes[${ROOFS}];
   attribute vec4 seat;
   const vec3 box = vec3(${BOX.x.toFixed(1)}, ${BOX.y.toFixed(1)}, ${BOX.z.toFixed(1)});
   vec3 fall(vec3 extra) {
@@ -46,13 +48,13 @@ const FALL = `
   }
   bool isDry(vec3 at) {
     if (seat.w > amount || at.y < 0.0) return true;
-    for (int i = 0; i < ${TENTS}; i++) {
-      vec2 away = at.xz - tents[i].xz;
-      float s = sin(tents[i].w);
-      float c = cos(tents[i].w);
+    for (int i = 0; i < ${ROOFS}; i++) {
+      vec2 away = at.xz - roofs[i].xz;
+      float s = sin(roofs[i].w);
+      float c = cos(roofs[i].w);
       vec2 spot = abs(vec2(away.x * c - away.y * s, away.x * s + away.y * c));
-      float roof = ${TENT.height.toFixed(2)} * (1.0 - spot.x / ${TENT.half.toFixed(2)});
-      if (spot.y < ${TENT.depth.toFixed(2)} && at.y - tents[i].y < roof) return true;
+      float roof = mix(sizes[i].z, sizes[i].w, spot.x / sizes[i].x);
+      if (spot.x < sizes[i].x && spot.y < sizes[i].y && at.y - roofs[i].y < roof) return true;
     }
     return false;
   }`;
@@ -60,16 +62,18 @@ const FALL = `
 /** Thin at the edges of the box, so nobody sees where it ends. */
 const EDGE = `1.0 - smoothstep(0.32, 0.5, length((at - center).xz) / box.x)`;
 
-const tents = { value: Array.from({ length: TENTS }, () => new THREE.Vector4()) };
-/** Keeps the rain out of the tents of the island that's there now. */
-export function findTents() {
-  const there = land.props.filter(({ kind }) => kind === 'tent');
-  tents.value.forEach((tent, i) => {
+const roofs = { value: Array.from({ length: ROOFS }, () => new THREE.Vector4()) };
+const sizes = { value: Array.from({ length: ROOFS }, () => TENT_ROOF) };
+/** Keeps the rain out from under the roofs of the island that's there now. */
+export function findRoofs() {
+  const there = land.props.filter(({ kind }) => kind === 'tent' || kind === 'shelter');
+  roofs.value.forEach((roof, i) => {
     const { x, y, z, rotation } = there[i] ?? { x: NOWHERE, y: NOWHERE, z: NOWHERE, rotation: 0 };
-    tent.set(x, y, z, rotation);
+    roof.set(x, y, z, rotation);
+    sizes.value[i] = there[i]?.kind === 'shelter' ? SHELTER_ROOF : TENT_ROOF;
   });
 }
-findTents();
+findRoofs();
 
 /** Copies of a flat square, each with its own place in the box. */
 function makeField(count: number, uniforms: Record<string, THREE.IUniform>, vertex: string, fragment: string) {
@@ -91,7 +95,8 @@ function makeField(count: number, uniforms: Record<string, THREE.IUniform>, vert
       fallen: { value: new THREE.Vector3() },
       amount: { value: 0 },
       daylight: Daylight.tint,
-      tents,
+      roofs,
+      sizes,
       ...uniforms,
     },
     vertexShader: `${FALL}\nvarying vec2 corner;\nvarying float shows;\n${vertex}`,
@@ -238,7 +243,7 @@ export class Precipitation {
       if (this.splashes.length >= SPLASHES.count) continue;
       const [turn, away] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * SPLASHES.near];
       const [x, z] = [eyes.x + Math.cos(turn) * away, eyes.z + Math.sin(turn) * away];
-      if (isUnderTent(land, x, z)) continue;
+      if (isUnderRoof(land, x, z)) continue;
       const height = surfaceAt(land, x, z, eyes.y + BOX.y, 0).height;
       const [least, most] = height < 0 || isInPuddle(x, z) ? WIDE.water : WIDE.land;
       this.splashes.push({ x, y: Math.max(0, height) + 0.02, z, wide: between(Math.random, least, most), age: 0 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, createRandom, isUnderTent } from '@campfire/shared';
+import { between, createRandom, isUnderRoof } from '@campfire/shared';
 
 import { Daylight } from './daylight';
 import { land } from './here';
@@ -84,7 +84,7 @@ function findPuddles() {
     const longer = between(random, ...SIZES.longer);
     const puddle = { x, z, size, longer, turn: random() * PI, bays: random(), more: random(), late: random() };
     const height = land.terrainHeight(x, z);
-    if (height < DRY_FROM || land.onStrand(x, z) > 0 || isUnderTent(land, x, z)) continue;
+    if (height < DRY_FROM || land.onStrand(x, z) > 0 || isUnderRoof(land, x, z)) continue;
     const reach = size * longer;
     if (land.bareDistance(x, z) > -INSIDE - size * 0.6) continue;
     if (land.fires.some((fire) => hypot(fire.x - x, fire.z - z) < PUDDLES.fire + reach)) continue;
@@ -103,7 +103,7 @@ function findPuddles() {
       land.bareDistance(spot.x, spot.z) < 0 &&
       !land.deckAt(spot.x, spot.z) &&
       !land.isBlocked(spot.x, spot.z) &&
-      !isUnderTent(land, spot.x, spot.z);
+      !isUnderRoof(land, spot.x, spot.z);
     if (isFree({ x, z }) && around.every(isFree)) found.push(puddle);
   }
   return found;

@@ -11,6 +11,7 @@ const PINE = { dark: '#2f6b4a', light: '#4d9160' };
 const OAK = { dark: '#4b8a45', light: '#86bf5f' };
 const ROCK = { dark: '#7d838c', light: '#a9aeb5' };
 const TENT = { dark: '#a8503c', light: '#ead6aa' };
+const SHELTER = { dark: '#8f4a36', light: '#b0614a' };
 const WOOD = { dark: '#6f482c', light: '#b98352' };
 const FIRE = { dark: '#e8622c', light: '#ffc84a' };
 
@@ -95,6 +96,17 @@ export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land) 
     context.restore();
   };
 
+  const shelter = ({ x, z, rotation }: Prop) => {
+    context.save();
+    context.translate(x, z);
+    context.rotate(-rotation);
+    context.fillStyle = SHELTER.dark;
+    context.fillRect(-2.2, -1.9, 4.4, 3.8);
+    context.fillStyle = SHELTER.light;
+    context.fillRect(-2.2, -1.9, 2, 3.8);
+    context.restore();
+  };
+
   land.decks.forEach(deck);
   // Those in the back first
   for (const prop of land.props.toSorted((a, b) => a.z - b.z)) {
@@ -103,6 +115,7 @@ export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land) 
     else if (prop.kind === 'rock') round(prop, 0.95 * prop.scale, ROCK);
     else if (prop.kind === 'log') log(prop);
     else if (prop.kind === 'tent') tent(prop);
+    else if (prop.kind === 'shelter') shelter(prop);
     else if (prop.kind === 'campfire') round(prop, 1.5, FIRE);
   }
 }
