@@ -95,7 +95,8 @@ function makeMaterial(bare: THREE.DataTexture) {
       )
       .replace(
         '#include <color_fragment>',
-        `float edge = texture2D(bare, (spot.xz + ${land.half.toFixed(1)} + ${(CELL / 2).toFixed(2)}) / ${(bare.image.width * CELL).toFixed(1)}).r;
+        `// The island is in the middle of its picture. Islands share this program, so none of their sizes can be in here.
+        float edge = texture2D(bare, spot.xz / (vec2(textureSize(bare, 0)) * ${CELL.toFixed(2)}) + 0.5).r;
         ${GROUND_SHADER}`,
       );
   };
