@@ -37,6 +37,8 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
 
+For link previews with a picture, build it with the address it will be at: `PUBLIC_URL=https://example.com bun run build`.
+
 To try it on a phone in the same network, start it with `LAN=1 bun run dev` and open the address it prints under
 `Network`.
 
