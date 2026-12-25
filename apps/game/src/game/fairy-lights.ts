@@ -104,6 +104,8 @@ export class FairyLights {
           }`,
       }),
     );
+    // After the sea, which would be painted over them otherwise
+    this.glows.renderOrder = 1;
     this.root.add(this.bulbs, this.glows);
   }
 
