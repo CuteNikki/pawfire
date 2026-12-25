@@ -19,8 +19,18 @@ export interface Someone {
   name: string;
 }
 /** Those the player has something to do with, wherever they are. */
-export type Circle = Record<'friends' | 'asking' | 'blocked' | 'invites' | 'party', readonly Someone[]>;
-export const NOBODY: Circle = { friends: [], asking: [], blocked: [], invites: [], party: [] };
+export type Circle = Record<
+  | 'friends'
+  | 'asking'
+  | 'blocked'
+  /** Friends who are somewhere else. */
+  | 'elsewhere'
+  /** Those who want the player in their party. */
+  | 'invites'
+  | 'party',
+  readonly Someone[]
+>;
+export const NOBODY: Circle = { friends: [], asking: [], blocked: [], elsewhere: [], invites: [], party: [] };
 
 /** What can be done about friends. */
 export const FRIEND_WORDS = {
@@ -34,7 +44,7 @@ export type FriendWord = keyof typeof FRIEND_WORDS;
 
 /** What can be done about parties. */
 export const PARTY_WORDS = {
-  invite: 'Asks a friend who is online',
+  invite: 'Asks someone here, or a friend',
   accept: 'Joins the party of someone who invites you',
   decline: 'Says no',
   leave: 'You go on without them',
@@ -53,7 +63,7 @@ const isAlone = (word: PartyWord): word is Alone => (ALONE as readonly string[])
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
   { name: 'friend', short: 'friends', needs: 'add @name', about: 'Who is online, or adds and removes someone' },
-  { name: 'party', short: 'p', needs: 'invite @friend', about: 'Stays together, across camps' },
+  { name: 'party', short: 'p', needs: 'invite @name', about: 'Stays together, across camps' },
   { name: 'partychat', short: 'pc', needs: 'message', about: 'Only your party can read it' },
   { name: 'mute', short: null, needs: '@name', about: "You don't hear their voice" },
   { name: 'unmute', short: null, needs: '@name', about: 'You hear them again' },
@@ -259,19 +269,20 @@ function readFriend(typed: string, others: readonly Someone[], circle: Circle): 
 }
 
 /** Whom something about a party can be about. */
-function peopleForParty(action: string, { friends, invites, party }: Circle) {
-  if (action === 'invite') return { people: friends, nobody: 'You have no friend with that name' };
+function peopleForParty(action: string, others: readonly Someone[], { elsewhere, invites, party }: Circle) {
+  if (action === 'invite')
+    return { people: [...others, ...elsewhere], nobody: 'Nobody here and no friend of yours has that name' };
   if (action === 'promote' || action === 'kick') return { people: party, nobody: 'Nobody in your party has that name' };
   return { people: invites, nobody: 'Nobody with that name invites you' };
 }
 
-function readParty(typed: string, circle: Circle): Asked {
+function readParty(typed: string, others: readonly Someone[], circle: Circle): Asked {
   const [, word = '', name = ''] = /^(\S*)\s*@?(.*)$/s.exec(typed) ?? [];
   const action = word.toLowerCase() || 'list';
   if (!isOneOf(PARTY_WORDS, action))
     return { error: `Try /party with one of these: ${Object.keys(PARTY_WORDS).join(', ')}` };
   if (isAlone(action)) return { name: 'party', action };
-  const { people, nobody } = peopleForParty(action, circle);
+  const { people, nobody } = peopleForParty(action, others, circle);
   // There's mostly only one to answer
   const only = people === circle.invites && people.length === 1 ? people[0] : undefined;
   if (!name && !only) return { error: `Write it like this: /party ${action} @name` };
@@ -302,7 +313,7 @@ export function readCommand(line: string, others: readonly Someone[], circle = N
   }
   if (command.name === 'gamerules') return readRule(rest.trim());
   if (command.name === 'friend') return readFriend(rest.trim(), others, circle);
-  if (command.name === 'party') return readParty(rest.trim(), circle);
+  if (command.name === 'party') return readParty(rest.trim(), others, circle);
   if (command.name === 'partychat') return { name: 'partychat', text: rest.trim() };
   const words = rest.replace(/^@/, '');
   if (!words) return { error: `Write it like this: ${usageOf(command)}` };
@@ -392,7 +403,7 @@ export function suggest(typed: string, others: readonly Someone[], circle = NOBO
   const [, partyCommand, partyAction = '', partyName = ''] =
     /^(\/p(?:arty)?\s+(invite|accept|decline|promote|kick)\s+)@?(.*)$/isu.exec(typed) ?? [];
   if (partyCommand)
-    return named(partyName, peopleForParty(partyAction.toLowerCase(), circle).people).map((someone) => ({
+    return named(partyName, peopleForParty(partyAction.toLowerCase(), others, circle).people).map((someone) => ({
       kind: 'person',
       command: partyCommand,
       someone,

@@ -86,7 +86,7 @@ function showParty() {
   if (!hasAccount()) return;
   const { party, partyInvites } = useStore.getState();
   for (const { name } of partyInvites) addLine(null, `${name} invites you to their party: /party accept ${name}`);
-  if (!party && !partyInvites.length) addLine(null, "You aren't in a party. /party invite @friend starts one");
+  if (!party && !partyInvites.length) addLine(null, "You aren't in a party. /party invite @name starts one");
   for (const member of party?.members ?? []) {
     const leads = member.id === party?.leader ? ', leads the party' : '';
     addLine(null, `${member.name}: ${member.id === party?.you ? 'You' : whereIs(member)}${leads}`);
@@ -112,7 +112,13 @@ export function ChatField({ session }: { session: Session }) {
   const party = useStore((state) => state.party);
   const invites = useStore((state) => state.partyInvites);
   const toParty = useStore((state) => state.toParty);
-  const circle: Circle = { ...NOBODY, ...friends, invites, party: partyOthers({ party }) };
+  const circle: Circle = {
+    ...NOBODY,
+    ...friends,
+    elsewhere: friends?.friends.filter(({ player, isOnline }) => !player && isOnline) ?? [],
+    invites,
+    party: partyOthers({ party }),
+  };
   const device = useStore((state) => state.device);
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -270,7 +276,7 @@ export function ChatField({ session }: { session: Session }) {
   /** Writes to the party, or has everything go there from now on if there's nothing to write yet. */
   const writeToParty = (typed: string) => {
     if (!party) {
-      addLine(null, "You aren't in a party. /party invite @friend starts one", 'error');
+      addLine(null, "You aren't in a party. /party invite @name starts one", 'error');
       return;
     }
     const message = cleanText(typed, MAX_CHAT_LENGTH);

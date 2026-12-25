@@ -22,10 +22,13 @@ let voices: string[];
 let everyones: Camp;
 let hidden: Camp;
 
-/** Everyone is friends with everyone, and the friendship goes by the other's name. */
+/** Everyone but the stranger is friends with everyone, and the friendship goes by the other's name. */
 const store = {
-  of: async () =>
-    ['anna', 'ben', 'cleo', ...Array.from({ length: PARTY_SIZE }, (_, i) => `extra${i}`)].map((name) => ({
+  of: async (account: string) =>
+    (account === 'stranger'
+      ? []
+      : ['anna', 'ben', 'cleo', ...Array.from({ length: PARTY_SIZE }, (_, i) => `extra${i}`)]
+    ).map((name) => ({
       id: name,
       account: name,
       name,
@@ -108,7 +111,7 @@ test('a friend who is invited can say yes or no', async () => {
   expect(anna.party()).toBeNull();
   expect(await parties.invite('anna', 'ben')).toBe('invited');
   expect(await parties.invite('anna', 'ben')).toBe('already');
-  expect(anna.party()?.waiting).toEqual(['ben']);
+  expect(anna.party()?.waiting).toMatchObject([{ name: 'ben' }]);
   expect(friends.isInParty('anna', 'ben')).toBe(true);
   expect(friends.isInParty('ben', 'anna')).toBe(false);
   expect(ben.invites()).toEqual(['anna']);
@@ -241,9 +244,42 @@ test('nobody is invited who does not want to be, or does not want to be seen', a
   await go('anna', everyones);
   await go('ben', everyones);
   await go('cleo', hidden);
-  await friends.changePrivacy('ben', { partyInvites: false });
-  await friends.changePrivacy('cleo', { seen: 'nothing', partyInvites: false });
+  await friends.changePrivacy('ben', { partyInvites: 'nobody' });
+  await friends.changePrivacy('cleo', { seen: 'nothing' });
   expect(await parties.invite('anna', 'ben')).toBe('closed');
   expect(await parties.invite('anna', 'cleo')).toBe('gone');
   expect(friends.isInParty('anna', 'ben')).toBe(false);
+});
+
+test('anyone at the same camp can be invited, friend or not', async () => {
+  const anna = await go('anna', everyones);
+  const stranger = await go('stranger', everyones);
+  expect(await parties.invite('stranger', anna.player)).toBe('invited');
+  expect(stranger.party()?.waiting).toEqual([{ name: 'anna', player: anna.player }]);
+  expect(anna.invites()).toEqual(['stranger']);
+  expect(await parties.invite('stranger', anna.player)).toBe('already');
+  expect(parties.join('anna', anna.inviteId())).toBe('joined');
+  expect(await parties.invite('anna', anna.player)).toBe('already');
+  // Not from another camp
+  const cleo = await go('cleo', hidden);
+  expect(await parties.invite('stranger', cleo.player)).toBe('gone');
+});
+
+test('strangers are kept out by those who only want friends, or have blocked them', async () => {
+  const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
+  const stranger = await go('stranger', everyones);
+  await friends.changePrivacy('ben', { partyInvites: 'friends' });
+  expect(await parties.invite('stranger', ben.player)).toBe('closed');
+  expect(await parties.invite('anna', ben.player)).toBe('invited');
+  await friends.block('anna', stranger.player);
+  expect(await parties.invite('stranger', anna.player)).toBe('closed');
+  expect(anna.invites()).toEqual([]);
+});
+
+test('guests have no parties', async () => {
+  await go('anna', everyones);
+  const send = () => {};
+  const who = { player: 'guest', account: null, browser: null, address: null, name: 'guest', look: randomLook() };
+  await friends.enter({ ...who, camp: everyones, send, remove: send });
+  expect(await parties.invite('anna', 'guest')).toBe('guest');
 });

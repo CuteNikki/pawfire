@@ -24,8 +24,8 @@ export interface Party {
   members: PartyMember[];
   /** Whether the one this is for goes along when the leader goes to another camp. */
   comesAlong: boolean;
-  /** The names of those who haven't answered yet. */
-  waiting: string[];
+  /** Those who haven't answered yet, with their ids at the camp while whoever this is for is there too. */
+  waiting: { name: string; player: string | null }[];
 }
 
 export interface PartyInvite {
@@ -36,13 +36,15 @@ export interface PartyInvite {
   look: Look;
 }
 
-/** What came of inviting a friend. */
+/** What came of inviting someone. */
 export type PartyInviteResult =
   | 'invited'
   | 'already'
   | 'full'
   | 'gone'
-  /** They don't want to be invited to parties. */
+  /** They play without an account. */
+  | 'guest'
+  /** They don't want to be invited to parties, or not by them. */
   | 'closed';
 /** What came of joining a party. */
 export type PartyJoinResult = 'joined' | 'full' | 'gone';

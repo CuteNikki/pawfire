@@ -75,7 +75,7 @@ test('finds friends, and those who are none', () => {
     { id: 'b', name: 'Bo' },
     { id: 'c', name: 'Cy' },
   ];
-  const circle = { friends: [ana], asking: [bo], blocked: [cy], invites: [], party: [] };
+  const circle = { friends: [ana], asking: [bo], blocked: [cy], elsewhere: [], invites: [], party: [] };
   const friend = (line: string) => readCommand(line, people, circle);
   expect(friend('/friend')).toEqual({ name: 'friend', action: 'list' });
   expect(friend('/friends list')).toEqual({ name: 'friend', action: 'list' });
@@ -190,11 +190,13 @@ test('finds the names in a message', () => {
 
 test('parties have their own words, as in other games', () => {
   const [ana, bo, cy] = ['Ana', 'Bo', 'Cy'].map((name) => ({ id: name, name })) as [Someone, Someone, Someone];
-  const circle = { ...NOBODY, friends: [ana], invites: [bo], party: [cy] };
-  const party = (line: string, one: Circle = circle) => readCommand(line, [], one);
+  const circle = { ...NOBODY, friends: [ana], elsewhere: [ana], invites: [bo], party: [cy] };
+  const party = (line: string, one: Circle = circle) => readCommand(line, [cy], one);
   expect(party('/party')).toEqual({ name: 'party', action: 'list' });
   expect(party('/p warp')).toEqual({ name: 'party', action: 'warp' });
   expect(party('/p invite @Ana')).toEqual({ name: 'party', action: 'invite', to: ana });
+  // Friends or not, as long as they are here
+  expect(party('/party invite cy')).toEqual({ name: 'party', action: 'invite', to: cy });
   expect(party('/party promote cy')).toEqual({ name: 'party', action: 'promote', to: cy });
   expect(party('/party accept')).toEqual({ name: 'party', action: 'accept', to: bo });
   for (const line of ['/party dance', '/party invite', '/party invite Bo', '/party kick Ana'])

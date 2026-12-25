@@ -1,27 +1,29 @@
-/** What friends get to see: the camp someone is at, only that they are online, or nothing. */
+/** What friends and those in the same party get to see: the camp someone is at, only that they are online, or nothing. */
 export const SEEN = ['camp', 'online', 'nothing'] as const;
-/** Whose whispers someone gets. */
-export const WHISPERERS = ['everyone', 'friends', 'nobody'] as const;
+/** From whom someone wants something. */
+export const SENDERS = ['everyone', 'friends', 'nobody'] as const;
+export type Senders = (typeof SENDERS)[number];
 
 /** What others can see of someone and ask of them. */
 export interface Privacy {
   /** Those at the same camp always see them, and so do those they have invited there. */
   seen: (typeof SEEN)[number];
-  whispers: (typeof WHISPERERS)[number];
+  whispers: Senders;
+  partyInvites: Senders;
   friendRequests: boolean;
   campInvites: boolean;
-  partyInvites: boolean;
 }
 
 export const DEFAULT_PRIVACY: Privacy = {
   seen: 'camp',
   whispers: 'everyone',
+  partyInvites: 'everyone',
   friendRequests: true,
   campInvites: true,
-  partyInvites: true,
 };
 
-const SWITCHES = ['friendRequests', 'campInvites', 'partyInvites'] as const;
+const FROM = ['whispers', 'partyInvites'] as const;
+const SWITCHES = ['friendRequests', 'campInvites'] as const;
 
 /** Only what is part of it, and makes sense. */
 export function parsePrivacyChanges(value: unknown): Partial<Privacy> {
@@ -29,9 +31,11 @@ export function parsePrivacyChanges(value: unknown): Partial<Privacy> {
   if (typeof value !== 'object' || value === null) return changes;
   const sent = value as Record<string, unknown>;
   const seen = SEEN.find((one) => one === sent['seen']);
-  const whispers = WHISPERERS.find((one) => one === sent['whispers']);
   if (seen) changes.seen = seen;
-  if (whispers) changes.whispers = whispers;
+  for (const name of FROM) {
+    const senders = SENDERS.find((one) => one === sent[name]);
+    if (senders) changes[name] = senders;
+  }
   for (const name of SWITCHES) {
     const isOn = sent[name];
     if (typeof isOn === 'boolean') changes[name] = isOn;

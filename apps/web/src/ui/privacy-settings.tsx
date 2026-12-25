@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { SEEN, WHISPERERS, type Privacy } from '@campfire/shared';
+import { SEEN, SENDERS, type Privacy } from '@campfire/shared';
 import { FAILED } from '@/friends';
 import { changePrivacy } from '@/privacy';
 import { useStore } from '@/store';
@@ -8,9 +8,13 @@ import { useStore } from '@/store';
 import { Problem } from './camps';
 import { Choices, Toggle } from './options';
 
+const FROM = [
+  { name: 'whispers', label: 'Whispers from' },
+  { name: 'partyInvites', label: 'Party invites from' },
+] as const;
+
 const REQUESTS = [
   { name: 'friendRequests', label: 'Friend requests' },
-  { name: 'partyInvites', label: 'Invites to parties' },
   { name: 'campInvites', label: 'Invites to camps' },
 ] as const;
 
@@ -27,8 +31,8 @@ export function PrivacySettings() {
   return (
     <>
       <p className='text-sm text-muted-foreground @lg:col-span-full'>
-        Players at the same camp always see you, and so do friends you invite there. Your party always sees that you're
-        online.
+        Players at the same camp always see you, and so do friends you invite there. For your party it's the same as for
+        friends, but they always see that you're online.
       </p>
       <Choices
         label='Friends see'
@@ -37,16 +41,21 @@ export function PrivacySettings() {
         value={privacy.seen}
         onChange={(seen) => change({ seen })}
       />
-      <Choices
-        label='Whispers from'
-        names={{ everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' }}
-        options={WHISPERERS}
-        value={privacy.whispers}
-        onChange={(whispers) => change({ whispers })}
-      />
-      {REQUESTS.map(({ name, label }) => (
-        <Toggle key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })} />
+      {FROM.map(({ name, label }) => (
+        <Choices
+          key={name}
+          label={label}
+          names={{ everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' }}
+          options={SENDERS}
+          value={privacy[name]}
+          onChange={(senders) => change({ [name]: senders })}
+        />
       ))}
+      <div className='grid content-start gap-4'>
+        {REQUESTS.map(({ name, label }) => (
+          <Toggle key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })} />
+        ))}
+      </div>
       <div className='empty:hidden @lg:col-span-full'>
         <Problem>{failed ? FAILED : null}</Problem>
       </div>

@@ -1,6 +1,6 @@
 import type { Party, PartyInviteResult, PartyJoinResult, PartyNews } from '@campfire/shared';
 
-import { FAILED, send } from './friends';
+import { FAILED, relationTo, send } from './friends';
 import { addLine, useStore } from './store';
 
 const ADDRESS = '/api/party';
@@ -22,9 +22,14 @@ const fail = (text = FAILED) => {
   return false;
 };
 
-/** Invites a friend, and tells in the chat how it went, as do all of these. */
+/** Whether someone at the camp is in the player's party, or has been invited to it. */
+export const isInParty = (player: string, { party }: { party: Party | null }) =>
+  party !== null && [...party.members, ...party.waiting].some((one) => one.player === player);
+
+/** Invites someone at the camp, or a friend by the id of the friendship, and tells in the chat how it went, as do all of these. */
 export async function inviteToParty({ id, name }: Known) {
-  const answer = await send('POST', `${ADDRESS}/invites`, { friend: id });
+  if (relationTo(id) === 'blocked') return fail(`You blocked ${name}. Unblock them first`);
+  const answer = await send('POST', `${ADDRESS}/invites`, { who: id });
   const result = answer?.['result'] as PartyInviteResult | undefined;
   if (result === 'invited') {
     addLine(null, `You invited ${name} to your party`);
@@ -34,7 +39,8 @@ export async function inviteToParty({ id, name }: Known) {
   const problems = {
     already: `${name} is in your party already, or hasn't answered yet`,
     full: 'There is no room for more in your party',
-    gone: `${name} isn't playing right now`,
+    gone: `${name} isn't there right now`,
+    guest: `${name} plays without an account, and needs one for parties`,
     closed: `${name} doesn't take invites to parties`,
   };
   return fail(problems[result]);

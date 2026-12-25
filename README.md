@@ -86,17 +86,18 @@ as a guest.
 
 ## Parties
 
-Friends can stay together in a party of up to 8, at whichever camps they are: Escape > Friends, the interact wheel or `/party invite @name`
-asks one who is online. When the leader goes to another camp, everyone goes along, unless they have turned that off for themselves. The
-leader can also call everyone (`/party warp`), have someone else lead (`/party promote @name`) or take someone out (`/party kick @name`).
-Hold B to talk only to your party, or write to it with `/pc`. Parties last as long as their members play.
+Up to 8 players with an account can stay together in a party, at whichever camps they are. The interact wheel, the list of players and
+`/party invite @name` ask anyone at the same camp, and friends wherever they are. When the leader goes to another camp, everyone goes along,
+unless they have turned that off for themselves. The leader can also call everyone (`/party warp`), have someone else lead
+(`/party promote @name`) or take someone out (`/party kick @name`). Hold B to talk only to your party, or write to it with `/pc`. Parties last
+as long as their members play.
 
 ## Privacy
 
-Under Settings > Privacy, players with an account choose what their friends see (the camp they are at, only that they are online, or nothing),
-who can whisper to them, and whether they take friend requests and invites to parties and camps. It's saved with their account and kept by the
-server, so a changed browser can't get around it. Players at the same camp always see each other, a party always knows who of it is playing,
-and whoever leads a party still takes it along.
+Under Settings > Privacy, players with an account choose what their friends and their party see (the camp they are at, only that they are
+online, or nothing), who can whisper to them and invite them to parties, and whether they take friend requests and invites to camps. It's
+saved with their account and kept by the server, so a changed browser can't get around it. Players at the same camp always see each other, a
+party always knows who of it is playing, and whoever leads a party still takes it along.
 
 ## Voice chat
 

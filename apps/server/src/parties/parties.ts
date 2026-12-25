@@ -41,7 +41,7 @@ export type GiveVoice = (party: string, member: string, send: (event: ServerEven
 /** How long someone who stopped playing keeps their place, in ms, such as while their page reloads. */
 const PLACE_KEPT = 2 * 60_000;
 
-/** Friends who stay together, wherever they are. Only for as long as they play, so they're only kept in memory. */
+/** Players who stay together, wherever they are. Only for as long as they play, so they're only kept in memory. */
 export class Parties {
   private groups = new Set<Group>();
 
@@ -75,7 +75,7 @@ export class Parties {
       you: me.id,
       leader: members[0]?.id ?? '',
       comesAlong: me.comesAlong,
-      waiting: [...invited.values()].map(({ name }) => name),
+      waiting: [...invited].map(([account, { name }]) => ({ name, player: this.friends.meets(me.account, account) })),
       members: members.map((member): PartyMember => {
         const { about } = this.friends.campSeen(me.account, member.account) ?? {};
         const player = member === me ? null : this.friends.meets(me.account, member.account);
@@ -182,14 +182,22 @@ export class Parties {
     };
   }
 
-  /** Invites a friend by the id of the friendship. It begins a party if there's none yet. */
-  async invite(account: string, friend: string): Promise<PartyInviteResult> {
-    const other = await this.friends.friendOf(account, friend);
+  /**
+   * Invites someone by their id at the camp, or a friend anywhere by the id of the friendship. It begins a party if there's
+   * none yet.
+   */
+  async invite(account: string, id: string): Promise<PartyInviteResult> {
+    const neighbor = this.friends.neighbor(account, id);
+    if (neighbor && neighbor.account === null) return 'guest';
+    const other = neighbor?.account ?? (await this.friends.friendOf(account, id));
+    if (other === account) return 'already';
     const visit = other && this.friends.where(other);
     if (!visit || !this.friends.seesOnline(account, other)) return 'gone';
     let group = this.groupOf(account)?.group;
     if (group?.members.some((member) => member.account === other) || group?.invited.has(other)) return 'already';
-    if (!this.friends.takes(other).partyInvites) return 'closed';
+    // They aren't told about a block
+    const isApart = this.friends.areApart(this.friends.where(account)?.player ?? '', visit.player);
+    if (isApart || !this.friends.takesPartyInvites(other, account)) return 'closed';
     if (group && group.members.length + group.invited.size >= PARTY_SIZE) return 'full';
     if (!group) {
       const me = this.newMember(account);

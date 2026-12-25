@@ -9,11 +9,13 @@ test('what was never changed is as it is for everyone', () => {
 });
 
 test('only what makes sense is changed', () => {
-  expect(parsePrivacyChanges({ seen: 'online', whispers: 'friends', partyInvites: false })).toEqual({
+  expect(parsePrivacyChanges({ seen: 'online', whispers: 'friends', campInvites: false })).toEqual({
     seen: 'online',
     whispers: 'friends',
-    partyInvites: false,
+    campInvites: false,
   });
-  expect(parsePrivacyChanges({ seen: 'everything', whispers: true, friendRequests: 'no', other: 1 })).toEqual({});
+  expect(
+    parsePrivacyChanges({ seen: 'everything', whispers: true, partyInvites: false, friendRequests: 'no', other: 1 }),
+  ).toEqual({});
   expect(parsePrivacyChanges('nothing')).toEqual({});
 });

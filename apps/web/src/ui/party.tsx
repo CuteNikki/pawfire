@@ -141,7 +141,9 @@ export function PartySections({ run, onJoin }: { run: Run; onJoin: (target: Targ
             ))}
           </Section>
           {party.waiting.length > 0 && (
-            <p className='text-sm wrap-anywhere text-muted-foreground'>Waiting for {party.waiting.join(', ')}</p>
+            <p className='text-sm wrap-anywhere text-muted-foreground'>
+              Waiting for {party.waiting.map(({ name }) => name).join(', ')}
+            </p>
           )}
           {!leads && (
             <Toggle

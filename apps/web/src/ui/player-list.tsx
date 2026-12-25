@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { MAX_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, blockPlayer, hasAccount, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
+import { inviteToParty, isInParty } from '@/party';
 import { setMuted, useStore, type Someone } from '@/store';
 
 import { blockQuestion, Sure } from './sure';
@@ -39,6 +40,7 @@ function useTabHeld() {
 /** What can be done about someone, besides writing to them. */
 function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
   const relation = useStore(({ friends }) => relationTo(id, friends));
+  const inParty = useStore((state) => isInParty(id, state));
   const [blocking, setBlocking] = useState(false);
   if (blocking) {
     return (
@@ -54,7 +56,7 @@ function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone:
     );
   }
   return (
-    <div className='grid grid-cols-2 gap-2'>
+    <div className='grid grid-cols-2 gap-2 *:last:odd:col-span-full'>
       <Button
         variant='outline'
         size='sm'
@@ -66,6 +68,18 @@ function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone:
         }}
       >
         {relation ? ASKS[relation].label : 'Add friend'}
+      </Button>
+      <Button
+        variant='outline'
+        size='sm'
+        className='font-bold'
+        disabled={inParty || relation === 'blocked'}
+        onClick={() => {
+          if (hasAccount()) void inviteToParty({ id, name });
+          onDone();
+        }}
+      >
+        {inParty ? 'In your party' : 'Invite to party'}
       </Button>
       <Button
         variant='outline'

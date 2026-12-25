@@ -40,10 +40,10 @@ export function partyRoutes(parties: Parties, visitors: Visitors): Routes {
     '/api/party/members/:id/promote': { POST: about((account, id) => worked(parties.promote(account, id))) },
     '/api/party/invites': {
       POST: mine(async (account, request) => {
-        const { friend } = await readBody(request);
-        if (!isId(friend)) return answer({ error: 'nobody meant' }, 400);
+        const { who } = await readBody(request);
+        if (!isId(who)) return answer({ error: 'nobody meant' }, 400);
         if (isTooOften(account)) return answer({ error: 'too often' }, 429);
-        return answer({ result: (await parties.invite(account, friend)) satisfies PartyInviteResult });
+        return answer({ result: (await parties.invite(account, who)) satisfies PartyInviteResult });
       }),
     },
     '/api/party/invites/:id': {

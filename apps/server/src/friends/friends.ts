@@ -1,4 +1,13 @@
-import type { AskResult, BlockResult, FriendNews, FriendsAnswer, Look, Privacy, ServerEvent } from '@campfire/shared';
+import type {
+  AskResult,
+  BlockResult,
+  FriendNews,
+  FriendsAnswer,
+  Look,
+  Privacy,
+  Senders,
+  ServerEvent,
+} from '@campfire/shared';
 
 import type { Camp } from '../camps/camp';
 import type { FriendStore } from './friend-store';
@@ -132,16 +141,25 @@ export class Friends {
 
   /** What a friend wants to be invited to. */
   takes(account: string) {
-    const { campInvites = false, partyInvites = false } = this.known.get(account)?.privacy ?? {};
-    return { campInvites, partyInvites };
+    const { campInvites = false, partyInvites = 'nobody' } = this.known.get(account)?.privacy ?? {};
+    return { campInvites, partyInvites: partyInvites !== 'nobody' };
+  }
+
+  /** Whether someone wants to be invited to parties by an account. */
+  takesPartyInvites(account: string, from: string) {
+    const known = this.known.get(account);
+    return known !== undefined && this.isFrom(known, known.privacy.partyInvites, from);
+  }
+
+  private isFrom({ friends }: Known, senders: Senders, from: string | null | undefined) {
+    return senders === 'everyone' || (senders === 'friends' && Boolean(from && friends.has(from)));
   }
 
   /** Whether a player takes whispers from another one. */
   hears(player: string, from: string) {
     const [me, other] = [this.visits.get(player)?.account, this.visits.get(from)?.account];
     const known = me && this.known.get(me);
-    if (!known || known.privacy.whispers === 'everyone') return true;
-    return known.privacy.whispers === 'friends' && Boolean(other && known.friends.has(other));
+    return !known || this.isFrom(known, known.privacy.whispers, other);
   }
 
   async changePrivacy(account: string, changes: Partial<Privacy>) {
@@ -297,6 +315,12 @@ export class Friends {
   async friendOf(account: string, id: string) {
     const ties = await this.store.of(account);
     return ties.find((one) => one.id === id && one.kind === 'friend')?.account ?? null;
+  }
+
+  /** Someone at the camp that `account` is at, by their id there. */
+  neighbor(account: string, player: string) {
+    const other = this.visits.get(player);
+    return other && other.camp === this.where(account)?.camp ? other : null;
   }
 
   /** Invites a friend to the camp someone is at. False if one of them isn't there anymore, or they don't want that. */
