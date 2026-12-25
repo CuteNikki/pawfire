@@ -359,6 +359,8 @@ export class Game {
 
     this.renderer.shadowMap.enabled = true;
     findCastersOnce(this.renderer);
+    // Looking for mistakes in shaders means waiting for each of them
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.scene.fog = this.sky.fog;
     prepareShoes();
     makeShapes();
@@ -387,7 +389,22 @@ export class Game {
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
     this.resize();
-    this.renderer.setAnimationLoop(() => this.isDue() && this.frame());
+  }
+
+  /**
+   * Starts to draw, once the graphics card is ready for all of it. Without that, the first picture would have it get
+   * ready for one thing after the other, with everything else standing still meanwhile.
+   */
+  async start() {
+    const { renderer, scene, listeners } = this;
+    // React makes everything twice while developing, and takes the first one away at once
+    await Promise.resolve();
+    if (listeners.signal.aborted) return;
+    // Not every browser tells when it's done
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, this.orbit.camera);
+    else renderer.compile(scene, this.orbit.camera);
+    if (listeners.signal.aborted) return;
+    renderer.setAnimationLoop(() => this.isDue() && this.frame());
   }
 
   /** Before playing, dragging turns the cat around instead of the camera. */

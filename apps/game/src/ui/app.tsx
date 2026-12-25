@@ -26,7 +26,9 @@ export function App() {
       return;
     }
     useStore.setState({ session: created });
-    endLoading();
+    void created.ready.finally(() => {
+      if (useStore.getState().session === created) endLoading();
+    });
     return () => {
       created.dispose();
       useStore.setState({ session: null });

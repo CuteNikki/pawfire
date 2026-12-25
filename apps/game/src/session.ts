@@ -51,6 +51,8 @@ export class Session {
   private following: string | null = null;
   private game: Game;
   readonly voice: Voice;
+  /** Settles once there's something to see. */
+  readonly ready: Promise<void>;
   private unsubscribe: () => void;
   /** What the server said while an island is being made. */
   private waiting: (() => void)[] | null = null;
@@ -77,6 +79,7 @@ export class Session {
       if (offer?.kind === 'hooked') buzz();
       useStore.setState({ offer });
     };
+    this.ready = this.game.start();
     if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });
   }
 
