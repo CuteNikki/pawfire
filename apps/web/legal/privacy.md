@@ -51,7 +51,7 @@ A cookie whose name ends in `session` keeps you signed in for 90 days since your
 
 ## Voice chat
 
-Voice chat is only for players with an account, and your microphone is only used once you talk. Your voice goes through our voice server to those who are close to you in the game, or to your party. It isn't recorded, and it isn't stored anywhere. The voice server sees your IP address and those who hear you don't.
+Only players with an account can talk in the voice chat, everyone else can listen. Your microphone is only used once you talk. Your voice goes through our voice server to those who are close to you in the game, or to your party. It isn't recorded, and it isn't stored anywhere. The voice server sees your IP address and those who hear you don't.
 
 **Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR).
 

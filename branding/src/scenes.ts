@@ -10,12 +10,13 @@ import {
   CAMPFIRE,
   EVERYONES_CAMP,
   Land,
+  landOf,
   parseSavedLook,
   SPECIES,
-  SPOTS,
   type ClientEvent,
   type Emote,
   type Food,
+  type LandSeed,
   type Point,
   type Pose,
   type ServerEvent,
@@ -60,7 +61,7 @@ let close = () => {};
 process.on('exit', () => close());
 /** Opens a camp on the island made out of a seed, or on the big one. */
 async function open(seed: number | null = SEED) {
-  land = new Land(seed === null ? { kind: 'hub', seed: EVERYONES_CAMP.seed } : { kind: 'camp', seed });
+  land = new Land(seed === null ? landOf(EVERYONES_CAMP) : { size: 'medium', seed });
   fire = { ...CAMPFIRE, rotation: land.heading };
   const [planks] = land.decks.filter(({ kind }) => kind === 'dock');
   if (planks) dock = { ...beside(planks, planks.rotation, planks.length - EDGE), rotation: planks.rotation };
@@ -199,6 +200,11 @@ async function aim(page: Page, guests: number, view: View) {
         clearView.call(game, eyes);
         me.cat.root.visible = false;
       };
+      // Rain and snow fall around whoever holds the camera otherwise
+      const { precipitation } = game;
+      const { update: fall } = precipitation;
+      precipitation.update = (seconds: number, weather: unknown) =>
+        fall.call(precipitation, seconds, weather, camera.position);
       // Nothing has to be see-through for them to be seen: that's for what is between the camera and here
       const { island } = world;
       const { update } = island;
@@ -263,28 +269,55 @@ function findLoop(folder: string, length: number, seam: number) {
   }
   return best;
 }
-/** What a guest does at a moment of a film, in seconds: an emote with someone, or a few steps. */
-type Cue = { at: number; id: string } & ({ emote: Emote; to: string } | { from: Pose; to: Pose; seconds: number });
+/** Half the size for browsers that can read it, and one that all of them can. What `input` calls `film` is what they show. */
+function encode(name: string, input: string[]) {
+  const colors = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
+  const picture = ['-map', '[film]', ...colors, '-movflags', '+faststart', '-an'];
+  convert(...input, ...picture, '-c:v', 'libsvtav1', '-crf', '33', '-preset', '4', `${OUT}${name}.av1.mp4`);
+  convert(...input, ...picture, '-c:v', 'libx264', '-crf', '22', '-preset', 'slow', `${OUT}${name}.mp4`);
+}
+
+/** Something on a stick, by how many seconds it has been over the fire, and whether it still is. */
+interface Cooked {
+  food: Food;
+  age: number;
+  isOver: boolean;
+}
+/** What a guest does at a moment of a film, in seconds: an emote, a few steps, or what the server would tell. */
+type Cue = { at: number; id: string } & (
+  | { emote: Emote; to?: string }
+  | { from: Pose; to: Pose; seconds: number }
+  | { event: Exclude<ServerEvent, { type: 'snack' }> }
+  | { how: Extract<ServerEvent, { type: 'snack' }>['how']; cooked: Cooked | null; other?: string }
+);
 interface Film {
   width: number;
   /** How many pictures its end takes to turn into its beginning. */
   seam?: number;
   spare?: number;
   cues?: Cue[];
+  /** Whose food stays as it is, so that it looks the same in the end, and how many seconds it has been over the fire. */
+  still?: Record<string, number>;
 }
 /**
  * Some seconds of the game going on, as a film without sound that repeats without a jump. The game's clock waits for every
  * picture, so it's smooth however long they take.
  */
-async function film(page: Page, name: string, seconds: number, { width, seam = SEAM, spare = SPARE, cues = [] }: Film) {
+async function film(
+  page: Page,
+  name: string,
+  seconds: number,
+  { width, seam = SEAM, spare = SPARE, cues = [], still = {} }: Film,
+) {
   const folder = `${DRAFTS}/${name}`;
   const loop = Math.round(seconds * FPS);
   await page.exposeFunction('keep', (i: number, url: string) => Bun.write(`${folder}/${i}.jpg`, bytesOf(url)));
   await page.evaluate(
-    async ({ count, loop, step, cues }) => {
+    async ({ count, loop, step, cues, still }) => {
       const { game, keep } = window;
       game.renderer.setAnimationLoop(null);
       // The server's clock doesn't wait, so what it says from now on would only confuse
+      const tell = game.handle.bind(game);
       game.handle = () => {};
       // One that is there at the end and not at the beginning would disappear
       const { creatures } = game.world;
@@ -307,10 +340,20 @@ async function film(page: Page, name: string, seconds: number, { width, seam = S
         for (const cue of cues) {
           const passed = (i * step) / 1000 - cue.at;
           const { motion } = game.others.get(cue.id);
-          if ('emote' in cue) {
+          if (!('from' in cue)) {
             if (passed < 0 || passed >= step / 1000) continue;
-            const { id, emote, to } = cue;
-            game.others.get(id).playLater({ id, emote, to, dance: { seed: 0, since: game.now } }, now);
+            const { id } = cue;
+            if ('emote' in cue)
+              game.others
+                .get(id)
+                .playLater({ id, emote: cue.emote, to: cue.to, dance: { seed: 0, since: game.now } }, now);
+            else if ('event' in cue) tell(cue.event, now);
+            else {
+              const { how, cooked, other } = cue;
+              const since = game.now - (cooked?.age ?? 0) * 1000;
+              const snack = cooked && { food: cooked.food, since, taken: cooked.isOver ? null : game.now };
+              tell({ type: 'snack', id, snack, how, other }, now);
+            }
           } else if (passed >= 0 && passed < cue.seconds + step / 1000) {
             const { from, to, seconds } = cue;
             const part = Math.min(1, passed / seconds);
@@ -320,11 +363,15 @@ async function film(page: Page, name: string, seconds: number, { width, seam = S
             motion.add(game.now, { x, y, z, yaw, speed, grounded: true });
           }
         }
+        for (const [id, age] of Object.entries(still)) {
+          const { snack } = game.others.get(id).skewer;
+          if (snack) snack.since = game.now - age * 1000;
+        }
         game.frame();
         await keep(i, game.renderer.domElement.toDataURL('image/jpeg', 0.97));
       }
     },
-    { count: Math.round((seconds + spare) * FPS), loop, step: 1000 / FPS, cues },
+    { count: Math.round((seconds + spare) * FPS), loop, step: 1000 / FPS, cues, still },
   );
   const { start, end, apart } = findLoop(folder, loop, seam);
   const blend = `duration=${seam / FPS}:offset=${(end - start - seam) / FPS}`;
@@ -335,12 +382,7 @@ async function film(page: Page, name: string, seconds: number, { width, seam = S
     `[b]trim=start_frame=${start - seam}:end_frame=${start},setpts=PTS-STARTPTS[first]`,
     `[rest][first]xfade=${blend},format=yuv420p[film]`,
   ];
-  const input = ['-framerate', String(FPS), '-i', `${folder}/%d.jpg`, '-filter_complex', seamless.join(';')];
-  const colors = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
-  const picture = ['-map', '[film]', ...colors, '-movflags', '+faststart', '-an'];
-  // Half the size for browsers that can read it, and one that all of them can
-  convert(...input, ...picture, '-c:v', 'libsvtav1', '-crf', '33', '-preset', '4', `${OUT}${name}.av1.mp4`);
-  convert(...input, ...picture, '-c:v', 'libx264', '-crf', '22', '-preset', 'slow', `${OUT}${name}.mp4`);
+  encode(name, ['-framerate', String(FPS), '-i', `${folder}/%d.jpg`, '-filter_complex', seamless.join(';')]);
   // What's there before it plays is where it begins
   toWebp(`${folder}/${start}.jpg`, name, width);
   // Hundreds of large pictures
@@ -404,6 +446,29 @@ const FRIENDS = [
   preset('cat', 'Rose'),
 ];
 
+/**
+ * How islands are flown around: for how many seconds each, how many pictures one takes to turn into the next, how far
+ * around, and from how high up as an angle.
+ */
+const FLIGHT = { seconds: 3.5, seam: 15, turns: { from: -0.15, by: 0.3 }, up: 1, fov: 48 };
+/** How much of the picture's width each one takes, larger ones more of it, and from where it's seen, for it to lie across. */
+const ISLANDS: { island: LandSeed; share: number; turn: number }[] = [
+  { island: { size: 'small', seed: 3 }, share: 0.5, turn: 0 },
+  { island: { size: 'medium', seed: 5 }, share: 0.66, turn: 0 },
+  { island: { size: 'large', seed: 7 }, share: 0.8, turn: PI / 2 },
+  { island: { size: 'huge', seed: 153 }, share: 0.9, turn: 0 },
+];
+/** The middle of an island with everything around it, and how far it reaches from there, in metres. */
+function extentOf(island: LandSeed) {
+  const land = new Land(island);
+  const dry: Point[] = [];
+  for (let x = -land.half; x < land.half; x += 3)
+    for (let z = -land.half; z < land.half; z += 3) if (land.terrainHeight(x, z) > 0) dry.push({ x, z });
+  const middle = (of: (spot: Point) => number) => (Math.max(...dry.map(of)) + Math.min(...dry.map(of))) / 2;
+  const at = { x: middle(({ x }) => x), z: middle(({ z }) => z) };
+  return { ...at, reach: Math.max(...dry.map(({ x, z }) => Math.hypot(x - at.x, z - at.z))) };
+}
+
 const SCENES: Record<string, () => Promise<void>> = {
   /** The website's first screen, each on a server of its own as well: `hero-spring-day-wide` */
   ...Object.fromEntries(
@@ -423,12 +488,22 @@ const SCENES: Record<string, () => Promise<void>> = {
     const guests = looks.map((look, i) => guest(`Fisher ${i}`, look, pose(dock, -1.05 + i * 1.05, z, (i - 1) * 0.12)));
     const page = await photographer(pose(dock, 0, -14, 0));
     await say(page, '/season summer', '/weather clear', '/time 19:10');
-    await aim(page, guests.length, { stage: dock, from: [2.7, 0.8, z + 4.6], to: [-0.35, 0.66, z], fov: 36 });
-    guests[0]?.send({ type: 'cast', at: beside(dock, dock.rotation, z + 4, -2.4) });
-    guests[1]?.send({ type: 'cast', at: beside(dock, dock.rotation, z + 4.4, 0.4) });
+    await aim(page, guests.length, { stage: dock, from: [-3, 0.8, z + 4.5], to: [0.45, 0.66, z], fov: 37 });
+    guests[0]?.send({ type: 'cast', at: beside(dock, dock.rotation, z + 4, -0.9) });
+    guests[1]?.send({ type: 'cast', at: beside(dock, dock.rotation, z + 4.4, 1.4) });
     guests[2]?.send({ type: 'emote', emote: 'sit' });
-    await page.waitForTimeout(3200);
-    await shoot(page, 'fishing', 2400);
+    const [id] = await Promise.all(guests.map((one) => one.id));
+    if (!id) return;
+    await page.waitForTimeout(5200);
+    const caught = { kind: 'perch', size: 28, style: 7 } as const;
+    // Throws it back, for the film to start over
+    const cues: Cue[] = [
+      { at: 2, id, event: { type: 'bite', id } },
+      { at: 2.7, id, event: { type: 'catch', id, catch: caught } },
+      { at: 6.6, id, event: { type: 'release', id, at: beside(dock, dock.rotation, z + 3.2, -0.8) } },
+      { at: 8, id, event: { type: 'fishing', id, at: beside(dock, dock.rotation, z + 4, -0.9) } },
+    ];
+    await film(page, 'fishing', 11, { width: 2160, spare: 1.5, cues });
   },
   async dancing() {
     await open();
@@ -484,29 +559,40 @@ const SCENES: Record<string, () => Promise<void>> = {
   },
   async cooking() {
     await open(null);
-    const cooks: [look: Look, food: Food, turn: number, wait: number][] = [
-      [preset('raccoon', 'Camper'), 'mushroom', -1.6, 0],
-      [preset('redPanda', 'Red panda'), 'marshmallow', -2.35, 0],
-      [preset('cat', 'Calico'), 'sausage', 2.75, 1500],
-      [preset('bunny', 'Cottontail'), 'corn', 1.95, 0],
+    // Those who hand something over sit closer together, where both of their faces can be seen past the fire
+    const cooks: [look: Look, food: Food | null, turn: number, age: number][] = [
+      [preset('raccoon', 'Camper'), 'marshmallow', -1.6, 0],
+      [preset('redPanda', 'Red panda'), null, -2.2, 0],
+      [preset('cat', 'Calico'), 'sausage', 2.6, 13],
+      [preset('bunny', 'Cottontail'), 'corn', 1.75, 14],
     ];
     const guests = cooks.map(([look, , turn], i) =>
       guest(`Cook ${i}`, look, pose(fire, sin(turn) * 1.9, cos(turn) * 1.9, turn + PI)),
     );
     const page = await photographer(pose(fire, 9, 14, 0));
     await say(page, '/season fall', '/weather clear', '/time 18:30');
-    await aim(page, guests.length, { stage: fire, from: [0, 1.5, 4.3], to: [0, 0.62, 0] });
-    await Promise.all(
-      cooks.map(async ([, food, , wait], i) => {
-        const cook = guests[i];
-        if (!cook) return;
-        cook.send({ type: 'emote', emote: 'sit' });
-        await Bun.sleep(800 + wait);
-        cook.send({ type: 'cook', food });
-      }),
-    );
-    await page.waitForTimeout(9500);
-    await shoot(page, 'cooking', 2400, false);
+    await aim(page, guests.length, { stage: fire, from: [1.28, 1.9, 2.5], to: [-1.1, 0.5, -0.65] });
+    for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
+    await page.waitForTimeout(800);
+    for (const [i, [, food]] of cooks.entries()) if (food) guests[i]?.send({ type: 'cook', food });
+    const ids = await Promise.all(guests.map(({ id }) => id));
+    const [giver, taker] = ids;
+    if (!giver || !taker) return;
+    await page.waitForTimeout(1500);
+    // The next one is as far in the end as this one is now
+    const [length, next] = [13, 6.4];
+    const age = length - next;
+    const golden = { food: 'marshmallow', age: age + 1.6, isOver: false } as const;
+    const cues: Cue[] = [
+      { at: 0, id: giver, how: 'cook', cooked: { ...golden, age, isOver: true } },
+      { at: 1.6, id: giver, how: 'take', cooked: golden },
+      { at: 2.7, id: giver, how: 'give', cooked: null, other: taker },
+      { at: 2.7, id: taker, how: 'get', cooked: golden, other: giver },
+      { at: 4.3, id: taker, how: 'eat', cooked: null },
+      { at: next, id: giver, how: 'cook', cooked: { ...golden, age: 0, isOver: true } },
+    ];
+    const still = Object.fromEntries(cooks.flatMap(([, , , age], i) => (age && ids[i] ? [[ids[i], age]] : [])));
+    await film(page, 'cooking', length, { width: 2160, spare: 1.2, cues, still });
   },
   /** Many of them around the fire of the big island. */
   async crowd() {
@@ -540,26 +626,33 @@ const SCENES: Record<string, () => Promise<void>> = {
   },
   async christmas() {
     await open();
-    const { x, z } = SPOTS.tree;
+    // Wherever this island has room for it, seen from the fire
+    const { x, z } = land.winter.tree;
+    const tree: Stage = { x, z, rotation: atan2(fire.x - x, fire.z - z) };
     const spots = [
       [-1.35, 1.75],
       [-0.45, 2.15],
       [1.25, 1.8],
     ] as const;
     const looks = [preset('deer', "Santa's helper"), preset('redPanda', 'Cookie'), preset('sheep', 'Snowed in')];
-    const camera = { x: x + 0.2, z: z + 5.4 };
+    const camera = { x: 0.2, z: 5.4 };
     const guests = looks.map((look, i) => {
       const [dx, dz] = spots[i] ?? [0, 0];
-      return guest(`Carol ${i}`, look, pose(fire, x + dx, z + dz, facing(x + dx, z + dz, camera)));
+      return guest(`Carol ${i}`, look, pose(tree, dx, dz, facing(dx, dz, camera)));
     });
     const page = await photographer(pose(fire, 9, 12, 0), 900, 900);
     await say(page, '/season christmas', '/weather snow', '/time 21:00');
-    await aim(page, guests.length, { stage: fire, from: [camera.x, 1.3, camera.z], to: [x, 1.55, z], fov: 52 });
-    await page.waitForTimeout(3500);
-    guests[1]?.send({ type: 'emote', emote: 'cheer' });
+    await aim(page, guests.length, { stage: tree, from: [camera.x, 1.3, camera.z], to: [0, 1.55, 0], fov: 52 });
     guests[0]?.send({ type: 'light', on: true });
-    await page.waitForTimeout(900);
-    await shoot(page, 'christmas', 1800);
+    const [deer, panda, sheep] = await Promise.all(guests.map(({ id }) => id));
+    if (!deer || !panda || !sheep) return;
+    await page.waitForTimeout(3500);
+    const cues: Cue[] = [
+      { at: 1.6, id: sheep, emote: 'wave' },
+      { at: 3.4, id: panda, emote: 'cheer' },
+      { at: 5.6, id: deer, emote: 'wave' },
+    ];
+    await film(page, 'christmas', 9, { width: 1440, spare: 2, cues });
   },
   /** Two on the dock, looking at the northern lights. */
   async dock() {
@@ -603,28 +696,98 @@ const SCENES: Record<string, () => Promise<void>> = {
     toWebp(`${DRAFTS}/phone.png`, 'phone', 2220);
     console.log('phone');
   },
-  /** Maps of a few islands, drawn by the game. */
+  /** Islands of every size from high above, one after the other. */
   async islands() {
-    const page = await browser.newPage();
-    await page.goto(WEB);
-    for (const seed of [3, 4, 11, 12, 16, 21]) {
-      const url = await page.evaluate(
-        async ([seed, shared, width]) => {
-          const { drawMap } = await import(/* @vite-ignore */ `${location.origin}/src/map/draw.ts`);
-          const { Land } = await import(/* @vite-ignore */ `${location.origin}/@fs${shared}`);
-          const map = new OffscreenCanvas(width, width);
-          drawMap(map.getContext('2d'), new Land({ kind: 'camp', seed }));
-          const picture = document.createElement('canvas');
-          picture.width = picture.height = width;
-          picture.getContext('2d')?.drawImage(map, 0, 0);
-          return picture.toDataURL('image/png');
+    await open(null);
+    const page = await photographer(pose(fire, 9, 24, 0), 1080, 810);
+    await say(page, '/season summer', '/weather clear', '/time 10:30');
+    const folder = `${DRAFTS}/islands`;
+    const [count, seam] = [FLIGHT.seconds * FPS, FLIGHT.seam];
+    await page.exposeFunction('keep', (i: number, url: string) => Bun.write(`${folder}/${i}.jpg`, bytesOf(url)));
+    for (const [k, { island, share, turn }] of ISLANDS.entries()) {
+      const { reach, ...middle } = extentOf(island);
+      const wide = Math.tan((FLIGHT.fov / 360) * PI) * (4 / 3);
+      const away = reach / wide / share;
+      await page.evaluate(
+        async ({ island, middle, away, starts, first, count, seam, step, flight }) => {
+          const { game, keep } = window;
+          game.handle = () => {};
+          game.goTo(island);
+          await new Promise((done) => setTimeout(done, 2500));
+          game.renderer.setAnimationLoop(null);
+          const { clearView } = game;
+          game.clearView = (eyes: unknown) => {
+            clearView.call(game, eyes);
+            game.me.cat.root.visible = false;
+          };
+          const { camera } = game.orbit;
+          // Nothing gets lost in the distance
+          const { sky } = game;
+          const { update } = sky;
+          sky.update = (...now: unknown[]) => {
+            update.apply(sky, now);
+            Object.assign(sky.fog, { near: away * 1.4, far: away * 5 });
+          };
+          let turn = 0;
+          game.orbit.update = () => {
+            Object.assign(camera, { fov: flight.fov });
+            camera.updateProjectionMatrix();
+            const [out, high] = [Math.cos(flight.up) * away, Math.sin(flight.up) * away];
+            camera.position.set(middle.x + Math.sin(turn) * out, high, middle.z + Math.cos(turn) * out);
+            camera.lookAt(middle.x, 0, middle.z);
+            camera.updateMatrixWorld();
+          };
+          const clock = performance.now;
+          let now = performance.now();
+          performance.now = () => now;
+          for (let i = 0; i < count + seam; i++) {
+            now += step;
+            turn = starts + flight.turns.from + (flight.turns.by * i) / count;
+            game.frame();
+            await keep(first + i, game.renderer.domElement.toDataURL('image/jpeg', 0.97));
+          }
+          performance.now = clock;
+          game.clearView = clearView;
+          sky.update = update;
+          game.renderer.setAnimationLoop(() => game.frame());
         },
-        [seed, new URL('../../packages/shared/src/index.ts', import.meta.url).pathname, 1600] as const,
+        {
+          island,
+          middle,
+          away,
+          starts: turn,
+          first: k * (count + seam),
+          count,
+          seam,
+          step: 1000 / FPS,
+          flight: FLIGHT,
+        },
       );
-      await Bun.write(`${DRAFTS}/${seed}.png`, bytesOf(url));
-      toWebp(`${DRAFTS}/${seed}.png`, `islands/${seed}`, 1600);
     }
-    console.log('islands');
+    // Each fades into the next one, and the last one into the first
+    const parts = ISLANDS.map((_, k) => {
+      const from = k * (count + seam);
+      return `[s${k}]trim=start_frame=${from}:end_frame=${from + count + seam},setpts=PTS-STARTPTS[p${k}]`;
+    });
+    const fades = ISLANDS.slice(1).map((_, k) => {
+      const offset = `duration=${seam / FPS}:offset=${((k + 1) * count) / FPS}`;
+      return `[${k ? `f${k}` : 'p0'}][p${k + 1}]xfade=${offset}[f${k + 1}]`;
+    });
+    const last = ISLANDS.length - 1;
+    const total = ISLANDS.length * count;
+    const seamless = [
+      `scale=1440:-2:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p,split=${ISLANDS.length}${ISLANDS.map((_, k) => `[s${k}]`).join('')}`,
+      ...parts,
+      ...fades,
+      `[f${last}]split[a][b]`,
+      `[a]trim=start_frame=${seam}:end_frame=${total + seam},setpts=PTS-STARTPTS[rest]`,
+      `[b]trim=start_frame=0:end_frame=${seam},setpts=PTS-STARTPTS[first]`,
+      `[rest][first]xfade=duration=${seam / FPS}:offset=${(total - seam) / FPS},format=yuv420p[film]`,
+    ];
+    encode('islands', ['-framerate', String(FPS), '-i', `${folder}/%d.jpg`, '-filter_complex', seamless.join(';')]);
+    toWebp(`${folder}/${seam}.jpg`, 'islands', 1440);
+    await rm(folder, { recursive: true });
+    console.log('islands', `${(total / FPS).toFixed(1)} s`);
   },
   /** Every animal in some of its outfits, cut out. */
   async animals() {
