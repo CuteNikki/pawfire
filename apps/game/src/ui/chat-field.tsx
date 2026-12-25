@@ -562,6 +562,14 @@ export function ChatField({ session }: { session: Session }) {
             return;
           // Nothing was picked yet, so it only asks
           else if (key === 'Enter' && selected === 0 && isQuestion(text)) return;
+          // Nor is there more to say
+          else if (
+            key === 'Enter' &&
+            suggestion.kind === 'command' &&
+            !suggestion.command.needs &&
+            text.trim().toLowerCase() === usageOf(suggestion.command)
+          )
+            return;
           else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
           else return;
           event.preventDefault();
