@@ -37,6 +37,8 @@ export const CLOSE_BANNED = 4005;
 export const CLOSE_KICKED = 4006;
 /** Close code for someone who has to come back right away, as someone new to the others: with another pass for the voice chat. */
 export const CLOSE_AGAIN = 4007;
+/** Close code for someone whose account plays somewhere else now. */
+export const CLOSE_ELSEWHERE = 4008;
 
 /** How many random bytes the id is made of that a browser gives itself. */
 export const BROWSER_BYTES = 16;
@@ -112,6 +114,8 @@ export type ClientEvent =
       browser: string | null;
       at?: Pose | undefined;
       hidden?: boolean | undefined;
+      /** The id they had until they lost the connection, for those who come back. */
+      was?: string | undefined;
     }
   | { type: 'move'; pose: Pose }
   /** Null to stop, such as to stand up again. `seed` decides what it looks like, on every screen. For dances it's someone else's to dance along with them. */
@@ -309,7 +313,9 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       if (!name || ((event.camp ?? null) !== null && !camp)) return null;
       const browser = parseBrowser(event.browser);
       const hidden = event.hidden === true || undefined;
-      return { type: 'join', name, look, camp, browser, at: parsePose(event.at) ?? undefined, hidden };
+      const at = parsePose(event.at) ?? undefined;
+      const was = typeof event.was === 'string' ? event.was : undefined;
+      return { type: 'join', name, look, camp, browser, at, hidden, was };
     }
     case 'move': {
       const pose = parsePose(event.pose);

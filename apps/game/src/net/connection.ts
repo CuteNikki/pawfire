@@ -1,6 +1,7 @@
 import {
   CLOSE_BANNED,
   CLOSE_BLOCKED,
+  CLOSE_ELSEWHERE,
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_GUEST,
@@ -21,6 +22,7 @@ const REASONS = {
   [CLOSE_GUEST]: 'guest',
   [CLOSE_BANNED]: 'banned',
   [CLOSE_KICKED]: 'kicked',
+  [CLOSE_ELSEWHERE]: 'elsewhere',
 } as const;
 export type Failure = (typeof REASONS)[keyof typeof REASONS] | 'unreachable';
 

@@ -41,6 +41,7 @@ const ERRORS = {
   guest: 'This camp is only for players with an account. Sign in to join.',
   banned: "You can't play right now.",
   kicked: 'The owner sent you out of the camp. You can come back, if you leave the others in peace.',
+  elsewhere: "You're playing in another tab or on another device. Press Play to go on here.",
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 
@@ -136,10 +137,11 @@ export class Session {
   private connect(target: Target | null) {
     const connection = new Connection({
       hello: (again) => {
-        const { name, look, ghost } = useStore.getState();
+        const { name, look, ghost, you } = useStore.getState();
         const at = again ? this.game.pose() : undefined;
+        const was = again ? (you ?? undefined) : undefined;
         const hidden = ghost.hidden || undefined;
-        return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at, hidden };
+        return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at, hidden, was };
       },
       event: (event) =>
         this.inTurn(connection, event, (arrived) => {
@@ -196,6 +198,8 @@ export class Session {
         }),
       lost: () => connection === this.connection && useStore.setState({ phase: 'reconnecting' }),
       failed: (reason) => {
+        // It's the player themselves who got in at the next camp
+        if (reason === 'elsewhere' && connection === this.connection && this.next) return;
         const error = (reason === 'banned' || reason === 'kicked') && this.measure ? this.measure : ERRORS[reason];
         this.measure = null;
         if (connection === this.next) {

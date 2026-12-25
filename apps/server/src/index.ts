@@ -1,6 +1,7 @@
 import {
   CLOSE_BANNED,
   CLOSE_BLOCKED,
+  CLOSE_ELSEWHERE,
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_GUEST,
@@ -30,6 +31,7 @@ import { ModerationStore } from './moderation/moderation-store';
 import { moderationRoutes } from './moderation/routes';
 import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
+import { Seats } from './seats';
 import { setUpVoice } from './voice';
 
 interface SocketData {
@@ -59,6 +61,9 @@ const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
 const doors = database && moderation && new Doors(database, moderation);
 const camps = new Camps(database && new CampStore(database), visitors !== null);
+
+/** Where each account plays, which is only one place at a time. */
+const seats = new Seats();
 
 const voice = setUpVoice(Bun.env);
 /** The built game, where nothing else hands it out. */
@@ -95,7 +100,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   const { id, address } = socket.data;
-  const { name, look, browser } = event;
+  const { name, look, browser, was } = event;
   const guest: Person = { player: id, visitor: null, name, look, browser, address };
   // Nobody owns everyone's camp, so nearly nobody has to wait there either
   const waits = event.camp !== null || event.hidden || moderation?.isInDoubt(guest);
@@ -123,13 +128,21 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     socket.close(CLOSE_FULL, 'The camp is full');
     return;
   }
+  const close = (code: number, reason: string) => socket.close(code, reason);
+  const sit = (visitor: string) => {
+    const isFree = seats.take(visitor, { id, close: () => close(CLOSE_ELSEWHERE, 'They play somewhere else') }, was);
+    if (!isFree) close(CLOSE_ELSEWHERE, 'They play somewhere else already');
+    return isFree;
+  };
+  if (account !== null && !sit(account)) return;
   socket.data.camp = camp;
   camp.join(id, event, send, account, role);
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
+    // Where nobody had to wait for it, it's only clear now who they are
+    if (visitor && account === null && !sit(visitor.id)) return;
     const person: Person = { ...guest, visitor };
-    const close = (code: number, reason: string) => socket.close(code, reason);
     moderation?.enter({ ...person, camp, send, close });
     // It may have been their last visit
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -227,6 +240,7 @@ const server = Bun.serve<SocketData>({
     },
     close({ data }) {
       data.camp?.leave(data.id);
+      void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
       moderation?.leave(data.id);
       friends?.leave(data.id).catch(cantTell);
       void whoIs(data).then((who) => who && parties?.leave(who));
