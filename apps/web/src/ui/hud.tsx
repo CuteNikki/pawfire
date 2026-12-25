@@ -19,6 +19,7 @@ import type { MenuPage } from './menu-pages';
 import { OfferButton } from './offer';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
+import { TalkButton } from './talk-button';
 
 /** Where the other thumb is, on phones. */
 function JumpButton({ session }: { session: Session }) {
@@ -109,6 +110,7 @@ export function Hud({ session }: { session: Session }) {
           <PlayerList />
           {!touch && <AskingCount className='absolute -top-1 -right-1' />}
         </div>
+        <TalkButton session={session} />
         <LightButton session={session} />
         {/* Everyone else has keys for these, and a mouse that looks around instead of clicking */}
         {touch && (

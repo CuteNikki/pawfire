@@ -169,6 +169,8 @@ export type ServerEvent =
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** Something about their friends has changed: who they are, or where. Without `news` there's nothing to say about it. */
   | { type: 'friends'; news: FriendNews | null }
+  /** What lets them into the camp's voice chat, on servers that have one. */
+  | { type: 'voice'; url: string; token: string }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
 

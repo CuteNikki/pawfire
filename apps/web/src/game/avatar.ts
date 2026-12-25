@@ -29,6 +29,8 @@ import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion'
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
+/** How long the mouth still moves after a voice was heard, in seconds. */
+const MOUTH_SECONDS = 0.1;
 /** How long it shows what someone caught, in seconds. */
 const CATCH_SECONDS = 3.4;
 /** How much higher someone sits in a floatie than they swim, in metres. */
@@ -72,6 +74,8 @@ export class Avatar {
   news: string | null = null;
   private bubbleTime = 0;
   private lift = 0;
+  /** Whether they are to be heard right now. */
+  private talks = false;
   /** Where it is now. */
   pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, grounded: true };
 
@@ -138,6 +142,12 @@ export class Avatar {
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
+  showTalking(talks: boolean) {
+    if (talks === this.talks) return;
+    this.talks = talks;
+    this.label.classList.toggle('player-talks', talks);
+  }
+
   place(pose: Pose) {
     this.pose = pose;
     this.cat.root.position.set(pose.x, pose.y, pose.z);
@@ -150,6 +160,7 @@ export class Avatar {
       this.bubbleTime -= seconds;
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
+    if (this.talks) this.cat.talk(MOUTH_SECONDS);
     this.place(pose);
     this.labelObject.position.y = LABEL_HEIGHT + this.cat.taller;
     if (isInFire(pose)) this.cat.burn();

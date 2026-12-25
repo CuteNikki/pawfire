@@ -1,4 +1,4 @@
-# The database for trying out accounts: docker compose -f compose.dev.yaml up -d
+# The database and the voice server for trying out accounts and voice chat: docker compose -f compose.dev.yaml up -d
 name: pawfire-dev
 
 services:
@@ -16,6 +16,25 @@ services:
     healthcheck:
       test: ['CMD', 'pg_isready', '-U', 'pawfire']
       interval: 5s
+
+  voice:
+    image: livekit/livekit-server:v1.14
+    environment:
+      # Only this computer can reach it, so its keys are no secret
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          node_ip: 127.0.0.1
+          use_external_ip: false
+        keys:
+          pawfire: only-for-development-on-this-computer
+    ports:
+      - '127.0.0.1:7880:7880'
+      - '127.0.0.1:7881:7881'
+      - '127.0.0.1:7882:7882/udp'
+    restart: unless-stopped
 
 volumes:
   database:

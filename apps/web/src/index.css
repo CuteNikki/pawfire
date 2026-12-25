@@ -151,6 +151,11 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   .player-name {
     @apply max-w-full truncate rounded-full bg-tag/75 px-2.5 py-0.5 text-sm font-bold text-tag-foreground;
   }
+  /* Around the name, or the button in its place */
+  .player-talks .player-name,
+  .player-talks button {
+    @apply ring-3 ring-primary;
+  }
   .player-bubble {
     @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
   }

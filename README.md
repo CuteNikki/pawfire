@@ -1,8 +1,8 @@
 # Pawfire
 
-A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, fish and sit by the fire, by day and by night, at a camp of your own with up to 11 friends.
+A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, at a camp of your own with up to 11 friends.
 
-It's still early: proximity voice chat, cooking and a bigger map are planned.
+It's still early: cooking and a bigger map are planned.
 
 ## Run it
 
@@ -31,6 +31,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
 | R              | Accept a hug from someone with open arms                                                         |
 | T              | Take out your lantern or torch, or put it away                                                   |
+| V              | Talk to those close by, while held                                                               |
 | Tab            | See who is here, while held                                                                      |
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
@@ -78,9 +79,28 @@ Escape > Friends shows who is online and at which camp, to join them there or to
 an invite, friends just see that someone is online. They see each other's characters, never the names at Discord.
 
 Blocking someone, from the same places or with `/block @name`, keeps them out of your camp and hides what they write. The two can't pat or
-hug each other, they can't ask to be friends either, and they aren't told. For guests it lasts a day: the server knows them by an id their
+hug each other or hear each other's voice, they can't ask to be friends either, and they aren't told. For guests it lasts a day: the server knows them by an id their
 browser gives itself and by their IP address, which it only keeps in memory. That also keeps someone with a blocked account from coming back
 as a guest.
+
+## Voice chat
+
+Players hear those who are close to them: from where they are on the screen, quieter the further away they are, and not at all from 20
+meters on. Voices from further away aren't sent to anyone, not even to a changed browser. Hold V to talk, or keep the microphone on
+with Settings > Voice, where voice chat can be turned off too. The list of players (Tab) and `/mute @name` turn off a single voice.
+
+It needs a [LiveKit](https://livekit.io) server, which passes the voices on and doesn't record them. Without one, there's just no voice chat.
+`docker compose -f compose.dev.yaml up -d` starts one for this computer. Add it to `apps/server/.env.local`:
+
+```sh
+LIVEKIT_URL=ws://localhost:7880
+LIVEKIT_API_KEY=pawfire
+LIVEKIT_API_SECRET=only-for-development-on-this-computer
+```
+
+For playing over the internet, give it keys of its own (`docker run --rm livekit/livekit-server generate-keys`) and set `LIVEKIT_URL` to the
+`wss://` address at which browsers reach it. Port 7880 can be behind a reverse proxy, but 7881 (TCP) and 7882 (UDP) have to be reachable
+directly, at the address in `node_ip`.
 
 ## How it's built
 

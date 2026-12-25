@@ -59,6 +59,7 @@ import {
   SHARES,
   type Settings,
 } from '@/settings';
+import type { Places } from '@/voice/voice';
 
 import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
@@ -1304,6 +1305,22 @@ export class Game {
     // The camera doesn't go under with it
     const y = this.sinking === null ? this.body.y : Math.max(this.body.y, -WADE_DEPTH);
     return new THREE.Vector3(this.body.x, y + height, this.body.z);
+  }
+
+  /** Where the player listens from, and where everyone else is. */
+  places(): Places {
+    const headOf = ({ cat }: Avatar) => {
+      const { x, y, z } = cat.root.position;
+      return { x, y, z };
+    };
+    return {
+      ears: { ...headOf(this.me), yaw: this.orbit.yaw },
+      others: new Map([...this.others].map(([id, other]) => [id, headOf(other)])),
+    };
+  }
+
+  showTalking(id: string, talks: boolean) {
+    this.everyone().get(id)?.showTalking(talks);
   }
 
   private addOther(avatar: RemoteAvatar, id: string) {

@@ -20,6 +20,7 @@ import { Game } from './game/game';
 import { Connection } from './net/connection';
 import { readBrowser } from './storage';
 import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
+import { Voice } from './voice/voice';
 
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
@@ -38,12 +39,17 @@ export class Session {
   /** To the camp the player is on their way to, while they are still at another one. */
   private next: Connection | null = null;
   private game: Game;
+  readonly voice: Voice;
   private unsubscribe: () => void;
   private settling: ReturnType<typeof setTimeout> | undefined;
 
   constructor(container: HTMLElement) {
     this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
     this.game.setSettings(useStore.getState().settings);
+    this.voice = new Voice(
+      () => this.game.places(),
+      (id, talks) => this.game.showTalking(id, talks),
+    );
     this.unsubscribe = useStore.subscribe(({ look, settings }, before) => {
       if (look !== before.look) {
         this.game.setLook(look);
@@ -58,7 +64,7 @@ export class Session {
       if (offer?.kind === 'hooked') buzz();
       useStore.setState({ offer });
     };
-    if (import.meta.env.DEV) Object.assign(window, { game: this.game });
+    if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice });
   }
 
   /** Goes to a camp, or to everyone's with null. */
@@ -91,6 +97,10 @@ export class Session {
         // Whoever is blocked talks to everyone else
         if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
         if (connection === this.next) this.arrive();
+        if (event.type === 'voice') {
+          this.voice.enter(event);
+          return;
+        }
         this.game.handle(event);
         applyEvent(event);
         if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
@@ -118,6 +128,7 @@ export class Session {
 
   /** The other camp has let the player in, so they leave this one. */
   private arrive() {
+    this.voice.leave();
     this.connection?.close();
     this.connection = this.next;
     this.next = null;
@@ -133,6 +144,7 @@ export class Session {
   }
 
   private disconnect() {
+    this.voice.leave();
     this.connection?.close();
     this.next?.close();
     this.connection = this.next = null;
@@ -302,6 +314,7 @@ export class Session {
     this.unsubscribe();
     clearTimeout(this.settling);
     this.disconnect();
+    this.voice.dispose();
     this.game.dispose();
     useStore.setState({ phase: 'menu', players: {} });
   }

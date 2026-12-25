@@ -19,6 +19,7 @@ import { openDatabase } from './database';
 import { FriendStore } from './friends/friend-store';
 import { Friends } from './friends/friends';
 import { friendRoutes } from './friends/routes';
+import { setUpVoice } from './voice';
 
 interface SocketData {
   id: string;
@@ -42,6 +43,8 @@ const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : nul
 const { routes, visitors } = setUpAccounts(Bun.env, database);
 const friends = database && visitors && new Friends(new FriendStore(database));
 const camps = new Camps(database && new CampStore(database), visitors !== null);
+
+const voice = setUpVoice(Bun.env);
 
 const cantTell = (error: unknown) => console.error('Telling friends:', error);
 
@@ -73,6 +76,10 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   socket.data.camp = camp;
   const send = (out: ServerEvent) => void socket.send(JSON.stringify(out));
   camp.join(id, event, send, account);
+  // They can already play while they get this
+  void voice?.passFor(id, event.camp).then((pass) => {
+    if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
+  });
   const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
   // Nobody waits for this either
   void socket.data.account.then((visitor) => {

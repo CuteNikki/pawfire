@@ -834,7 +834,7 @@ export class Cat {
 
   /** Moves the mouth, for as long as it takes to say something. */
   talk(seconds: number) {
-    this.talking = seconds;
+    this.talking = Math.max(this.talking, seconds);
   }
 
   private updateFace({ grounded, sinking }: CatState, seconds: number) {

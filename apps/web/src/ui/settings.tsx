@@ -8,6 +8,7 @@ import { CONTROLS } from './controls';
 import { GraphicsSettings } from './graphics-settings';
 import { Key } from './key';
 import { ViewSettings } from './view-settings';
+import { VoiceSettings } from './voice-settings';
 
 function ControlsList() {
   const { first, more } = CONTROLS[useStore((state) => state.device)];
@@ -26,6 +27,7 @@ function ControlsList() {
 const TABS = [
   { name: 'Graphics', content: <GraphicsSettings /> },
   { name: 'View', content: <ViewSettings /> },
+  { name: 'Voice', content: <VoiceSettings /> },
   { name: 'Controls', content: <ControlsList /> },
 ];
 
@@ -59,7 +61,7 @@ export function Panels({ panels }: { panels: { name: string; content: ReactNode 
     <Tabs defaultValue={first.name} className='min-h-0 gap-4'>
       <TabsList className='w-full'>
         {panels.map(({ name }) => (
-          <TabsTrigger key={name} value={name} className='font-bold'>
+          <TabsTrigger key={name} value={name} className='font-bold max-sm:text-xs'>
             {name}
           </TabsTrigger>
         ))}

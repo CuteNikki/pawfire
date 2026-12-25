@@ -27,6 +27,12 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   /** How much of the world is in the picture from top to bottom, in degrees. */
   fieldOfView: number;
+  /** Whether the player hears others and can talk to them. */
+  voice: boolean;
+  /** Whether it's on while they hold a key, or all the time. */
+  microphone: 'push' | 'open';
+  /** How loud others are, in percent. */
+  voiceVolume: number;
 }
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -82,6 +88,9 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: 'usual',
   theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
+  voice: true,
+  microphone: 'push',
+  voiceVolume: 100,
 };
 
 /** The share of the screen's pixels, along each side, that get drawn. */
@@ -138,6 +147,9 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
     (_, more) => FIELD_OF_VIEW.least + more,
   ),
+  voice: [true, false],
+  microphone: ['push', 'open'],
+  voiceVolume: Array.from({ length: 101 }, (_, percent) => percent),
 };
 
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */

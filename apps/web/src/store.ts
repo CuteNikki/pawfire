@@ -108,6 +108,12 @@ interface State {
   offer: (Offer & { slot: HTMLElement }) | null;
   /** Whether the player holds their lantern or torch. */
   light: boolean;
+  /** Whether there's voice chat at the camp, and whether the player is in it. */
+  hasVoice: boolean;
+  voice: 'on' | 'off';
+  microphoneOn: boolean;
+  /** Those at the camp whose voice the player doesn't want to hear. */
+  muted: Record<string, true>;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
@@ -148,6 +154,10 @@ export const useStore = create<State>(() => ({
   neighbor: null,
   offer: null,
   light: false,
+  hasVoice: false,
+  voice: 'off',
+  microphoneOn: false,
+  muted: {},
   chat: [],
   whisperTo: null,
   lastWhisper: null,
@@ -259,6 +269,13 @@ export function addLine(name: string | null, text: string, tone?: Tone) {
     const parts = splitMentions(text, Object.values(players));
     return { chat: [...chat, { key: lineKey++, name, parts, tone }].slice(-CHAT_LINES) };
   });
+}
+
+/** Turns someone's voice off for the player, or on again. */
+export function setMuted(id: string, name: string, on: boolean) {
+  const { [id]: _, ...others } = useStore.getState().muted;
+  useStore.setState({ muted: on ? { ...others, [id]: true } : others });
+  addLine(null, on ? `You muted ${name}` : `You unmuted ${name}`);
 }
 
 export function setPortrait(id: string, portrait: string) {

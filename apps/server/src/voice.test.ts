@@ -1,0 +1,30 @@
+import { expect, test } from 'bun:test';
+import { TokenVerifier } from 'livekit-server-sdk';
+
+import { setUpVoice } from './voice';
+
+const env = {
+  LIVEKIT_URL: 'ws://voice.test',
+  LIVEKIT_API_KEY: 'key',
+  LIVEKIT_API_SECRET: 'a-secret-that-is-long-enough-for-it',
+};
+
+test('there is only voice chat with a server for it', () => {
+  expect(setUpVoice({})).toBeNull();
+  expect(setUpVoice({ ...env, LIVEKIT_API_SECRET: '' })).toBeNull();
+});
+
+test('a pass is for one player at one camp, who can only talk and listen', async () => {
+  const verifier = new TokenVerifier(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+  const { url, token } = (await setUpVoice(env)?.passFor('anna', 'BCDFGH')) ?? { url: '', token: '' };
+  expect(url).toBe(env.LIVEKIT_URL);
+  const { sub, video } = await verifier.verify(token);
+  expect(sub).toBe('anna');
+  expect(video).toMatchObject({
+    room: 'BCDFGH',
+    roomJoin: true,
+    canPublishSources: ['microphone'],
+    canPublishData: false,
+  });
+  expect(video?.roomAdmin).toBeUndefined();
+});
