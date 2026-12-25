@@ -124,7 +124,7 @@ describe('getting wet', () => {
       let hardest = 0;
       for (let time = 0; time < seconds; time += 1 / 60) {
         wet.update(0, true, false, 1 / 60);
-        if (puddle) wet.splash();
+        wet.puddle(puddle, false, 1 / 60);
         wet.weather(rained, true, 1 / 60);
         hardest = Math.max(hardest, wet.shaking);
       }
@@ -138,6 +138,24 @@ describe('getting wet', () => {
         expect(stand(wet, 3, { rained })).toBeGreaterThan(0.95);
         expect(wet.soaked).toBe('feet');
       }
+    });
+
+    test('a quick step or two leave them dry, but not a jump, or many steps', () => {
+      const wet = new Wet();
+      stand(wet, 0.4, { puddle: true });
+      stand(wet, 0.3);
+      stand(wet, 0.4, { puddle: true });
+      expect(stand(wet, 3)).toBe(0);
+
+      for (let i = 0; i < 4; i++) {
+        stand(wet, 0.4, { puddle: true });
+        stand(wet, 0.1);
+      }
+      expect(stand(wet, 3)).toBeGreaterThan(0.95);
+
+      stand(wet, 5);
+      wet.puddle(true, true, 1 / 60);
+      expect(stand(wet, 3)).toBeGreaterThan(0.95);
     });
 
     test('it still shakes all of it once the rain is over, even in there', () => {

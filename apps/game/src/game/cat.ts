@@ -589,10 +589,11 @@ export class Cat {
     // It starts over on the ground, not in the air
     this.under = state.sinking ? this.under + seconds : 0;
     this.wet.update(state.depth ?? 0, state.grounded, !state.grounded || state.speed > 0.1, seconds);
-    if (state.splashes) this.wet.splash();
+    const lands = state.grounded && this.airborne > SHORT_FALL;
+    this.wet.puddle(state.splashes ?? false, lands, seconds);
     this.wet.weather(state.rain ?? 'none', state.grounded && (!this.emote || this.emote === 'sit'), seconds);
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
-    if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
+    if (lands) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;

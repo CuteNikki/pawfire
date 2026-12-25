@@ -27,6 +27,8 @@ const MOMENTS: Record<Soaked, Moments> = {
 const FOOT = 0.9;
 /** Feet that are still busy walking after this many seconds are dry. */
 const DRY_FEET = 4;
+/** A quick step or two in a puddle are fine, but not this many seconds of them. Out of it, they count for less again. */
+const PUDDLE = { soaks: 0.9, forgets: 0.5 } as const;
 
 /**
  * Rain takes this long to get through its fur, in seconds. Once it's over, each cat takes a moment of its own until it
@@ -46,6 +48,8 @@ export class Wet {
   private rained = 0;
   private since = 0;
   private waits = 0;
+  /** Seconds its feet were in puddles lately. */
+  private stepped = 0;
   /** Behind it, or else ahead. */
   private kicks = false;
 
@@ -67,9 +71,13 @@ export class Wet {
     } else if (grounded || this.time > 0) this.time += seconds;
   }
 
-  /** Its feet are in a puddle. Whoever is about to shake all of it off doesn't mind. */
-  splash() {
-    if (this.isWet && this.soaked !== 'feet') return;
+  /** Its feet get wet in puddles if it keeps walking in them, or `lands` in one from a jump. */
+  puddle(isIn: boolean, lands: boolean, seconds: number) {
+    const { soaks, forgets } = PUDDLE;
+    if (!isIn) this.stepped = Math.max(0, this.stepped - seconds * forgets);
+    else this.stepped = lands ? soaks : Math.min(soaks, this.stepped + seconds);
+    // Whoever is about to shake all of it off doesn't mind
+    if (!isIn || this.stepped < soaks || (this.isWet && this.soaked !== 'feet')) return;
     if (this.time > 0) this.kicks = Math.random() < 0.5;
     this.soaked = 'feet';
     this.time = this.busy = 0;
