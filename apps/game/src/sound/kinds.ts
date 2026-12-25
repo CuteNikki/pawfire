@@ -1,9 +1,9 @@
 import type { SoundName } from './recipes';
 
-/** Sounds that players can turn off by themselves, whatever their group's volume is. */
+/** Sounds that players can turn off by themselves, whatever their group's volume is. Those in two of them go with either one. */
 export const SOUND_KINDS = {
   wind: ['wind', 'gale', 'blizzard', 'leaves'],
-  rain: ['rain', 'rainOnTent'],
+  rain: ['rain', 'rainOnTent', 'sizzle'],
   thunder: ['strike', 'thunder'],
   waves: ['waves', 'surf'],
   river: ['river'],
@@ -21,8 +21,8 @@ export const SOUND_KINDS = {
 
 export type SoundKind = keyof typeof SOUND_KINDS;
 
-const KINDS = new Map<SoundName, SoundKind>(
-  (Object.keys(SOUND_KINDS) as SoundKind[]).flatMap((kind) => SOUND_KINDS[kind].map((name) => [name, kind] as const)),
-);
+const KINDS = new Map<SoundName, SoundKind[]>();
+for (const kind of Object.keys(SOUND_KINDS) as SoundKind[])
+  for (const name of SOUND_KINDS[kind]) KINDS.set(name, [...(KINDS.get(name) ?? []), kind]);
 /** None for those of menus and messages. */
-export const kindOf = (name: SoundName) => KINDS.get(name);
+export const kindsOf = (name: SoundName): readonly SoundKind[] => KINDS.get(name) ?? [];

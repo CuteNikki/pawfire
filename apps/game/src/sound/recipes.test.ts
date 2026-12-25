@@ -5,7 +5,7 @@ import { basename } from 'node:path';
 import { createRandom } from '@campfire/shared';
 
 import { RATE } from './dsp';
-import { SOUND_KINDS } from './kinds';
+import { kindsOf, SOUND_KINDS } from './kinds';
 import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from './recipes';
 
 /** The longest any of them may be, in seconds, as all of them stay in memory. */
@@ -45,7 +45,12 @@ test.each(SOUND_NAMES.filter((name) => !filesOf(name)))(
   },
 );
 
-test('every sound of the world and of nature can be turned off, once', () => {
+test('every sound of the world and of nature can be turned off', () => {
   const inGroups = SOUND_NAMES.filter((name) => ['world', 'nature'].includes(recipeOf(name).group));
-  expect((Object.values(SOUND_KINDS).flat() as SoundName[]).toSorted()).toEqual(inGroups.toSorted());
+  const canBe = new Set<SoundName>(Object.values(SOUND_KINDS).flat());
+  expect([...canBe].toSorted()).toEqual(inGroups.toSorted());
+});
+
+test('rain in the fire is off without the rain, and without the fire', () => {
+  expect(kindsOf('sizzle')).toEqual(['rain', 'fire']);
 });

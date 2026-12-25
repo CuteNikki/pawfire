@@ -1,7 +1,7 @@
 import type { Settings } from '../settings';
 import { useStore } from '../store';
 import { RATE } from './dsp';
-import { kindOf } from './kinds';
+import { kindsOf } from './kinds';
 import { filesOf, recipeOf, SOUND_GROUPS, SOUND_NAMES, type SoundGroup, type SoundName } from './recipes';
 import { PADDING } from './recordings';
 import type { Cooked } from './sound-worker';
@@ -31,9 +31,7 @@ const KEPT = 3000;
 /** Whether the player turned this one off. */
 function isSilenced(name: SoundName) {
   const { silenced } = useStore.getState().settings;
-  if (!silenced.length) return false;
-  const kind = kindOf(name);
-  return kind !== undefined && silenced.includes(kind);
+  return silenced.length > 0 && kindsOf(name).some((kind) => silenced.includes(kind));
 }
 
 export interface HowToPlay {
