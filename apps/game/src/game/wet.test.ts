@@ -63,6 +63,14 @@ describe('getting wet', () => {
     expect(pass(wet, 3)).toBe(0);
   });
 
+  test('whoever walks off while shaking them does not start over', () => {
+    const wet = new Wet();
+    pass(wet, 0.5, { depth: 0.1 });
+    expect(pass(wet, 0.8)).toBeGreaterThan(0.9);
+    expect(pass(wet, 0.5, { walking: true })).toBe(0);
+    expect(pass(wet, 3)).toBe(0);
+  });
+
   describe('in the rain', () => {
     const rain = (wet: Wet, seconds: number, { rained = 'none' as 'none' | 'falls' | 'roof', free = true } = {}) => {
       let hardest = 0;

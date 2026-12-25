@@ -61,7 +61,9 @@ export class Wet {
       this.kicks = Math.random() < 0.5;
     } else if (this.soaked === 'feet' && walking && this.isWet) {
       this.busy += seconds;
-      this.time = this.busy > DRY_FEET ? Infinity : 0.001;
+      // Whoever walks off in the middle of shaking them has had enough of it
+      const isDone = this.busy > DRY_FEET || this.time > MOMENTS.feet.shake;
+      this.time = isDone ? Infinity : 0.001;
     } else if (grounded || this.time > 0) this.time += seconds;
   }
 
