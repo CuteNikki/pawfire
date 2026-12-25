@@ -331,6 +331,35 @@ describe.skipIf(!url)('friends', () => {
     expect(anna.news()).toEqual([]);
   });
 
+  test("whoever is blocked can't touch those who blocked them, nor the other way around", async () => {
+    const apart = (one: string, other: string) => {
+      const either = friends.areApart(one, other);
+      expect(friends.areApart(other, one)).toBe(either);
+      return either;
+    };
+    await visit('anna', everyones);
+    await visit('ben', everyones);
+    await visit('cleo', everyones);
+    await visit('guest', everyones, 'guest', { browser: 'g' });
+    expect(['ben', 'cleo', 'guest', 'nobody'].map((other) => apart('anna', other))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    await friends.block(people.anna, 'ben');
+    await friends.block(people.anna, 'guest');
+    expect(['ben', 'cleo', 'guest'].map((other) => apart('anna', other))).toEqual([true, false, true]);
+    expect(apart('ben', 'cleo')).toBe(false);
+    // Only the database knows after a restart
+    friends = new Friends(new FriendStore(database), () => clock.now);
+    await visit('ben', everyones);
+    await visit('anna', everyones);
+    expect(apart('anna', 'ben')).toBe(true);
+    await friends.unblock(people.anna, await idOf('anna', 'blocked'));
+    expect(apart('anna', 'ben')).toBe(false);
+  });
+
   test('only answers those who are signed in, and only the game itself', async () => {
     const visitors = {
       origin: ORIGIN,

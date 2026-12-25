@@ -27,4 +27,4 @@ export function Sure({ question, action, onYes, onNo }: Props) {
 
 /** What blocking someone means. */
 export const blockQuestion = (name: string) =>
-  `Block ${name}? They can't come to your camp, talk to you or ask to be friends then. They aren't told.`;
+  `Block ${name}? They can't come to your camp, talk to you, pat or hug you, or ask to be friends then. They aren't told.`;

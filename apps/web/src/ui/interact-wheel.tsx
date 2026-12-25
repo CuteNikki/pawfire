@@ -32,6 +32,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
   useCursor(blocking !== null);
   const there = neighbor !== null && name !== undefined;
+  const isBlocked = relation === 'blocked';
+  /** Whether they are waiting for a hug. */
+  const waits = neighbor?.open === true && !isBlocked;
   const shown = open && there;
 
   // Whoever it's about stays the same until it's closed
@@ -46,10 +49,10 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   }, [open, there, onOpenChange]);
 
   const slices: Slice<Interaction>[] = [
-    { id: 'pat', label: 'Pat', icon: Hand },
-    { id: 'hug', label: 'Hug', icon: Heart },
+    { id: 'pat', label: 'Pat', icon: Hand, disabled: isBlocked },
+    { id: 'hug', label: 'Hug', icon: Heart, disabled: isBlocked },
     { id: 'dance', label: 'Dance along', icon: Music, disabled: !neighbor?.dances },
-    { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: relation === 'blocked' },
+    { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...(hasAccounts
       ? [
           {
@@ -57,7 +60,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             icon: relation === 'friend' ? UserCheck : UserPlus,
             ...(relation ? ASKS[relation] : { label: 'Add friend' }),
           },
-          relation === 'blocked'
+          isBlocked
             ? { id: 'unblock' as const, label: 'Unblock', icon: Undo2 }
             : { id: 'block' as const, label: 'Block', icon: Ban },
         ]
@@ -80,7 +83,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyR' && neighbor.open) session.touch('hug');
+        if (event.code === 'KeyR' && waits) session.touch('hug');
         const slice = shown ? slices[Number(/^Digit(\d)$/.exec(event.code)?.[1]) - 1] : undefined;
         if (!slice || slice.disabled) return;
         // Or the number would end up in the whisper
@@ -99,7 +102,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
         createPortal(
           <div className='pointer-events-auto flex max-w-full animate-pop flex-col items-center gap-1'>
             {/* Someone is waiting for this, so it's one press away */}
-            {neighbor.open && (
+            {waits && (
               <Button className='rounded-full shadow-md' onClick={() => session.touch('hug')}>
                 <span className='text-foreground empty:hidden'>
                   <ActionKey name='R' button='east' />

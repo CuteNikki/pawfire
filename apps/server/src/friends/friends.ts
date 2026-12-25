@@ -14,6 +14,11 @@ interface Visit extends Traces {
   remove: () => void;
 }
 
+interface Present extends Visit {
+  /** The accounts of everyone who has blocked theirs, as the game can't wait for the database. */
+  blockers: Set<string>;
+}
+
 /** How long someone has to be away for their friends to hear that they're back, in ms. */
 const AWAY = 5 * 60_000;
 
@@ -23,7 +28,7 @@ const isOpen = ({ about }: Camp) => about.code === null || about.isPublic;
 /** Who is friends with whom, and where they are. */
 export class Friends {
   /** By their ids at the camps. The last one of an account is where they are, as they may be on their way. */
-  private visits = new Map<string, Visit>();
+  private visits = new Map<string, Present>();
   /** When accounts were last here. */
   private left = new Map<string, number>();
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
@@ -61,8 +66,10 @@ export class Friends {
   async enter(visit: Visit) {
     const { player, account } = visit;
     const wasHere = account !== null && this.where(account) !== undefined;
-    this.visits.set(player, visit);
-    await this.warn(visit);
+    const present = { ...visit, blockers: new Set<string>() };
+    this.visits.set(player, present);
+    if (account !== null) for (const blocker of await this.store.blockersOf(account)) present.blockers.add(blocker);
+    this.warn(present);
     if (account === null) return;
     const isBack = !wasHere && this.now() - (this.left.get(account) ?? -Infinity) > AWAY;
     this.left.delete(account);
@@ -71,13 +78,22 @@ export class Friends {
   }
 
   /** Those at the camp who have blocked someone hear that they came, to not hear anything else from them. */
-  private async warn(visit: Visit) {
+  private warn(visit: Present) {
     const others = new Set<string>();
-    for (const { account, camp } of this.visits.values())
-      if (account !== null && account !== visit.account && camp === visit.camp) others.add(account);
-    if (!others.size) return;
-    const blockers = new Set(visit.account === null ? [] : await this.store.blockersOf(visit.account));
-    for (const other of others) if (blockers.has(other) || this.passing.has(other, visit)) this.tell(other, null);
+    for (const other of this.visits.values())
+      if (other.account !== null && other.camp === visit.camp && this.hasBlocked(other, visit))
+        others.add(other.account);
+    for (const other of others) this.tell(other, null);
+  }
+
+  private hasBlocked({ account }: Present, other: Present) {
+    return account !== null && (other.blockers.has(account) || this.passing.has(account, other));
+  }
+
+  /** Whether one of two players has blocked the other, so that they can't pat or hug each other. */
+  areApart(player: string, to: string) {
+    const [one, other] = [this.visits.get(player), this.visits.get(to)];
+    return one !== undefined && other !== undefined && (this.hasBlocked(one, other) || this.hasBlocked(other, one));
   }
 
   /** Someone left a camp, maybe for another one. */
@@ -214,8 +230,11 @@ export class Friends {
   private async blockAccount(account: string, other: string) {
     await this.store.block(account, other);
     for (const pair of [account + other, other + account]) this.invites.delete(pair);
-    for (const visit of this.visits.values())
-      if (visit.account === other) this.passing.add(account, visit, this.visits.values());
+    for (const visit of this.visits.values()) {
+      if (visit.account !== other) continue;
+      visit.blockers.add(account);
+      this.passing.add(account, visit, this.visits.values());
+    }
     this.sendAway(account);
     this.tell(other, null);
   }
@@ -229,7 +248,9 @@ export class Friends {
   async unblock(account: string, id: string) {
     if (this.passing.remove(account, id)) return;
     const other = await this.store.unblock(account, id);
-    if (other) this.passing.forgive(account, other);
+    if (!other) return;
+    this.passing.forgive(account, other);
+    for (const visit of this.visits.values()) if (visit.account === other) visit.blockers.delete(account);
   }
 
   private async nameOf(account: string) {

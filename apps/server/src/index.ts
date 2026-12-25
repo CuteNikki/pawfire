@@ -114,6 +114,8 @@ const server = Bun.serve<SocketData>({
       if (!event) return;
       const { data } = socket;
       if (event.type !== 'join') {
+        // Nobody is told that it did nothing
+        if (event.type === 'touch' && friends?.areApart(data.id, event.to)) return;
         data.camp?.handle(data.id, event);
         return;
       }
