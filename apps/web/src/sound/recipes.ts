@@ -286,37 +286,14 @@ const RECIPES = {
   talkOff: { group: 'menus', level: 0.4, varies: 0.05, files: recordings('talkOff', 3) },
 
   // Messages
-  message: {
-    group: 'messages',
-    level: 0.5,
-    make: () => add(add(silence(0.4), bubble(430, 900, 0.1)), bubble(640, 1280, 0.07), 0.085, 0.55),
-  },
-  sent: { group: 'messages', level: 0.32, make: () => bubble(340, 760, 0.085) },
-  whisper: {
-    group: 'messages',
-    level: 0.42,
-    make: (random) => {
-      const samples = add(add(silence(0.6), bubble(300, 520, 0.12)), bubble(420, 720, 0.12), 0.15, 0.8);
-      return add(samples, shape(filter(noise(0.4, random), 'band', 3400, 0.8), swell(0.4, 0.3)), 0, 0.18);
-    },
-  },
-  partyMessage: {
-    group: 'messages',
-    level: 0.45,
-    make: () => tune([NOTES.c5, NOTES.e5, NOTES.g5], 0.075, (note) => bubble(note * 0.72, note * 1.2, 0.08)),
-  },
-  joined: { group: 'messages', level: 0.3, make: () => tune([NOTES.g5, NOTES.c6], 0.11, (note) => wood(note)) },
-  left: { group: 'messages', level: 0.24, make: () => tune([NOTES.e5, NOTES.c5], 0.13, (note) => wood(note)) },
-  asked: {
-    group: 'messages',
-    level: 0.36,
-    make: () => tune([NOTES.e5, NOTES.g5, NOTES.c6], 0.12, (note) => bell(note)),
-  },
-  friendly: {
-    group: 'messages',
-    level: 0.32,
-    make: () => tune([NOTES.g5, NOTES.e6], 0.12, (note) => bell(note, 0.35)),
-  },
+  message: { group: 'messages', level: 0.8, varies: 0.05, files: recordings('message', 8) },
+  sent: { group: 'messages', level: 0.5, varies: 0.05, files: recordings('sent', 6) },
+  whisper: { group: 'messages', level: 0.6, varies: 0.05, files: recordings('whisper', 5) },
+  partyMessage: { group: 'messages', level: 0.75, varies: 0.05, files: recordings('partyMessage', 5) },
+  joined: { group: 'messages', level: 0.5, varies: 0.05, files: recordings('joined', 5) },
+  left: { group: 'messages', level: 0.35, varies: 0.05, files: recordings('left', 5) },
+  asked: { group: 'messages', level: 0.65, varies: 0.05, files: recordings('asked', 4) },
+  friendly: { group: 'messages', level: 0.6, varies: 0.05, files: recordings('friendly', 4) },
 
   // Feet and paws
   grass: { group: 'world', level: 0.2, variants: 6, varies: 0.14, make: grassy },
