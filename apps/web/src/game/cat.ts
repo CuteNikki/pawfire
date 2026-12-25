@@ -169,6 +169,8 @@ export class Cat {
     time: number;
     /** How far the rod is out, from 0 to 1. */
     drawn: number;
+    /** How much something pulls on it, up to about 1. */
+    pulled: number;
     caught: Catch | null;
     paws: { left?: THREE.Vector3; right: THREE.Vector3 };
   } | null = null;
@@ -637,8 +639,8 @@ export class Cat {
     if (sinking) struggle(pose, this.under);
     if (this.wet.isDripping && !this.emote) this.wet.shakeOff(pose, !still);
     if (this.fishing) {
-      const { phase, time: since, drawn } = this.fishing;
-      fish(pose, phase, since, drawn, still && !emote && !floating);
+      const { phase, time: since, drawn, pulled } = this.fishing;
+      fish(pose, phase, { time: since, drawn, pulled }, still && !emote && !floating);
     }
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.lamp && FREE_ARMS.has(emote)) armOut(seen);

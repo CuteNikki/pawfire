@@ -44,6 +44,23 @@ const BESIDE = { spot: new THREE.Vector3(-0.5, 0.16, -0.02), up: 1.7, over: 1.15
 export const PROUD = 2.6;
 /** Seconds between two little nibbles. */
 const NIBBLES = [1.6, 4] as const;
+/** A nibble is two tugs, the second one weaker: when each begins and ends in seconds, and how strong it is. */
+const TUGS = [
+  { from: 0, to: 0.2, strength: 1 },
+  { from: 0.26, to: 0.46, strength: 0.6 },
+] as const;
+/** How far a nibble pulls the bobber down, in metres. */
+const DIP = 0.075;
+/** How the rod springs back after a pull: swings a second, and how quickly it calms down. */
+const SPRING = { swings: 3.4, calms: 9 };
+/** How far something bends the rod at once, where 1 is as far as a bite. A line that goes slack lets it jump up. */
+const PULLS = { lands: -0.45, tug: 0.4, bite: 1, thrash: 0.5, slack: -0.6 };
+/** Seconds between two pulls of something that bites. */
+const THRASHES = [0.16, 0.36] as const;
+/** What a pull does to the rod and to whoever holds it, in radians. */
+const PULLED = { up: 0.2, bend: 0.2, chest: 0.16, lean: 0.06 };
+/** The bobber dives when it lands and comes back up: how deep in metres, bobs a second, and how quickly it calms down. */
+const DIVE = { deep: 0.16, bobs: 1.9, calms: 3.2 };
 
 const ROD = { length: 1.15, parts: 3 };
 /** Where the rod is held, seen from the chest, in metres: with both paws, or off to the side with one. */
@@ -83,9 +100,14 @@ export function fishingFace(
 
 /**
  * What the rest of the cat does while its paws are busy. Changes the pose. `drawn` is how far it has its rod out,
- * from 0 to 1.
+ * from 0 to 1, and `pulled` how much something pulls on it, up to about 1.
  */
-export function fish(pose: Joints, phase: FishingPhase | null, time: number, drawn: number, standing: boolean) {
+export function fish(
+  pose: Joints,
+  phase: FishingPhase | null,
+  { time, drawn, pulled }: { time: number; drawn: number; pulled: number },
+  standing: boolean,
+) {
   if (drawn < 1) {
     // Reaching behind its back, and swinging it to the front
     const back = during(0, 0.6, drawn);
@@ -96,6 +118,8 @@ export function fish(pose: Joints, phase: FishingPhase | null, time: number, dra
     if (standing) pose.squash += ahead * 0.04 - back * 0.03;
     return;
   }
+  pose.chestLean += pulled * PULLED.chest;
+  if (standing) pose.lean += pulled * PULLED.lean;
   switch (phase) {
     case 'cast': {
       const back = smooth(0, 0.28, time) * (1 - smooth(0.32, 0.46, time));
@@ -256,8 +280,16 @@ export class Angler {
   private prize: Prize | null = null;
   /** On their way back into the sea. */
   private thrown: { prize: Prize; from: THREE.Vector3; to: THREE.Vector3; time: number }[] = [];
+  /** How many times something nibbled. */
+  nibbles = 0;
   private nextNibble = 0;
+  /** Seconds since the last nibble, and since the bobber landed. */
   private nibble = 1;
+  private landed = Infinity;
+  /** How far the rod is bent by whatever pulls on it, how fast that changes, and when the next pull of a bite comes. */
+  private pulled = 0;
+  private pulling = 0;
+  private nextThrash = 0;
   private from = new THREE.Vector3();
   /** Where the hook hangs. */
   private hook = new THREE.Vector3();
@@ -302,12 +334,15 @@ export class Angler {
     this.stop();
     this.spot.set(x, 0, z);
     if (already) this.drawn = 1;
+    this.landed = Infinity;
     this.start(already ? 'wait' : 'cast');
   }
 
   bite(splashes: Splashes) {
     if (this.phase !== 'wait' && this.phase !== 'cast') return;
     this.start('bite');
+    this.nextThrash = THRASHES[1];
+    this.pull(PULLS.bite);
     splashes.plop(this.spot.x, this.spot.z, 0.35);
   }
 
@@ -350,6 +385,22 @@ export class Angler {
     this.root.add(this.prize.mesh, this.prize.loose);
   }
 
+  /** Something bends the rod all at once, and it springs back. */
+  private pull(strength: number) {
+    // About as fast as it has to be to get that far
+    this.pulling += strength * SPRING.swings * 2 * Math.PI * 1.45;
+  }
+
+  private spring(seconds: number) {
+    // In small steps, or it would never calm down with only a few pictures a second
+    const steps = Math.ceil(seconds / 0.008);
+    const step = Math.min(seconds, 0.1) / steps;
+    for (let i = 0; i < steps; i++) {
+      this.pulling -= ((SPRING.swings * 2 * Math.PI) ** 2 * this.pulled + 2 * SPRING.calms * this.pulling) * step;
+      this.pulled += this.pulling * step;
+    }
+  }
+
   /** Ends whatever it was, and puts the rod away. */
   stop() {
     if (this.isFishing && this.bobber.visible) {
@@ -374,6 +425,7 @@ export class Angler {
   /** After the cat has moved. It's `stowed` while there's no paw left for the rod. */
   update(seconds: number, splashes: Splashes, stowed: boolean) {
     this.fallBack(seconds, splashes);
+    if (seconds > 0) this.spring(seconds);
     const { phase } = this;
     const out = phase !== null && !stowed;
     if (this.returning !== null && (this.returning += seconds) > DRAW.line) this.returning = null;
@@ -382,10 +434,12 @@ export class Angler {
     // Nobody casts before they have it in their paws
     if (phase !== 'cast' || this.drawn === 1) this.time += seconds;
     if (phase && this.time > SECONDS[phase]) this.finish(phase, splashes);
+    this.landed += seconds;
     this.show(seconds, splashes, out);
   }
 
   private finish(phase: FishingPhase, splashes: Splashes) {
+    if (phase === 'bite') this.pull(PULLS.slack);
     if (phase === 'cast' || phase === 'bite') this.start('wait');
     else if (phase === 'reel' && this.caught) {
       this.start('pull');
@@ -422,27 +476,45 @@ export class Angler {
     else if (phase === 'cast') {
       const part = THREE.MathUtils.clamp((time - THROW.from) / (THROW.to - THROW.from), 0, 1);
       if (part === 0) this.from.copy(tip).setY(tip.y - 0.16);
-      const wasFlying = bobber.position.y > 0.02;
       bobber.position.copy(fly(this.from, spot, part, ARC.cast));
-      if (part === 1 && wasFlying) {
-        splashes.ring(spot.x, spot.z, 0.4);
-        splashes.spray(spot.x, 0, spot.z, 5, 1.2);
+      if (part < 1) this.landed = Infinity;
+      else if (this.landed === Infinity) {
+        this.landed = 0;
+        this.pull(PULLS.lands);
+        splashes.ring(spot.x, spot.z, 0.65);
+        splashes.ring(spot.x, spot.z, 0.35);
+        splashes.spray(spot.x, 0, spot.z, 16, 2.3);
       }
+      bobber.position.y += this.dive();
       line.follow(hanging(tip, bobber.position, part * 0.15));
     } else if (phase === 'wait') {
       this.nibble += seconds;
       if (time > this.nextNibble) {
         this.nextNibble = time + NIBBLES[0] + Math.random() * (NIBBLES[1] - NIBBLES[0]);
         this.nibble = 0;
-        splashes.ring(spot.x, spot.z, 0.28);
+        this.nibbles++;
       }
-      const dip = during(0, 0.3, this.nibble) * 0.035;
-      bobber.position.set(spot.x, sin(time * 2.3) * 0.008 - dip, spot.z);
+      let dip = 0;
+      for (const { from, to, strength } of TUGS) {
+        dip += during(from, to, this.nibble) * strength;
+        if (this.nibble < from || this.nibble - seconds >= from) continue;
+        this.pull(PULLS.tug * strength);
+        splashes.ring(spot.x, spot.z, 0.42 * strength);
+        splashes.spray(spot.x, 0, spot.z, 4, 1.1);
+      }
+      bobber.position.set(spot.x, sin(time * 2.3) * 0.008 - dip * DIP + this.dive(), spot.z);
       bobber.rotation.set(sin(time * 1.7) * 0.12, 0, sin(time * 1.3) * 0.12);
-      line.follow(hanging(tip, bobber.position, 0.3));
+      // Whatever pulls on it pulls it straight
+      line.follow(hanging(tip, bobber.position, 0.3 * (1 - dip * 0.8)));
     } else if (phase === 'bite') {
+      if (time > this.nextThrash) {
+        this.nextThrash = time + THRASHES[0] + Math.random() * (THRASHES[1] - THRASHES[0]);
+        this.pull(PULLS.thrash * (0.6 + Math.random() * 0.8));
+      }
       const [dx, dz] = [sin(time * 13) * 0.09, sin(time * 17) * 0.09];
-      bobber.position.set(spot.x + dx, -0.07 - Math.abs(sin(time * 9)) * 0.06, spot.z + dz);
+      // Down at once, and then it fights
+      const deep = 0.07 + Math.abs(sin(time * 9)) * 0.06 + during(0, 0.45, time) * 0.16;
+      bobber.position.set(spot.x + dx, -deep, spot.z + dz);
       if (Math.random() < seconds * 9) {
         splashes.ring(spot.x + dx, spot.z + dz, 0.35);
         splashes.spray(spot.x + dx, 0, spot.z + dz, 3, 1.5);
@@ -466,6 +538,12 @@ export class Angler {
       prize.update(seconds);
       line.follow(hanging(tip, this.hook, 0));
     }
+  }
+
+  /** How far the bobber is above or below the water after it landed, in metres. */
+  private dive() {
+    if (this.landed > 3) return 0;
+    return -DIVE.deep * sin(this.landed * DIVE.bobs * 2 * Math.PI) * Math.exp(-DIVE.calms * this.landed);
   }
 
   /** The rod in its owner's paws, or on the way there from their back. */
@@ -492,12 +570,12 @@ export class Angler {
     // It whips past where it's going to be
     const whip = during(0.6, 1, drawn);
     rod.rotation.set(
-      -curve(ON_BACK.up, BESIDE.up, held.up) + whip * 0.3,
+      -curve(ON_BACK.up, BESIDE.up, held.up) + whip * 0.3 + this.pulled * PULLED.up,
       0,
       curve(ON_BACK.over, BESIDE.over, held.over),
     );
     for (const [i, piece] of this.parts.entries()) {
-      piece.rotation.x = i * (held.bend - whip * 0.16);
+      piece.rotation.x = i * (held.bend + this.pulled * PULLED.bend - whip * 0.16);
       if (i === 0) continue;
       // The pieces slide out of each other, one after the other
       const slid = smooth(0.3 + i * 0.17, 0.5 + i * 0.17, drawn);
@@ -505,7 +583,14 @@ export class Angler {
       piece.scale.set(0.6 + slid * 0.4, 0.6 + slid * 0.4, 1);
     }
     const both = !one && drawn > 0.8 && phase !== null;
-    cat.fishing = { phase, time, drawn, caught: this.caught, paws: both ? PAWS_ON_ROD : { right: rod.position } };
+    cat.fishing = {
+      phase,
+      time,
+      drawn,
+      pulled: this.pulled,
+      caught: this.caught,
+      paws: both ? PAWS_ON_ROD : { right: rod.position },
+    };
   }
 
   /** Hangs the catch on the hook, along the line, with its side to where the cat looks. */
