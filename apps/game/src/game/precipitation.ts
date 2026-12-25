@@ -9,10 +9,15 @@ import { NOWHERE } from './settled';
 /** Rain and snow only fall in a box around the player, which goes along with them, in metres. */
 const BOX = new THREE.Vector3(24, 13, 24);
 const DROPS = 5000;
-const FLAKES = 4200;
+/** The share of the flakes that falls on a calm day. All of them only come in a blizzard. */
+const FLAKES = 9000;
+const CALM_FLAKES = 0.47;
 /** How fast they fall, and how fast the wind takes them along in a storm, in m/s. */
 const RAIN = { falls: 13, wind: 5 };
 const SNOW = { falls: 1.1, wind: 1.6 };
+const BLIZZARD = { falls: 2.6, wind: 9 };
+/** The wind turns snow into a blizzard between these, from 0 to 1. */
+const BLOWS = { from: 0.3, to: 1 };
 /** Which way the wind blows. */
 const WIND = new THREE.Vector2(0.86, 0.5);
 
@@ -104,6 +109,8 @@ export class Precipitation {
   share = 1;
   private time = { value: 0 };
   private velocity = { value: new THREE.Vector3() };
+  /** The same for snow. */
+  private blown = { value: new THREE.Vector3() };
   private rain = makeField(
     DROPS,
     { velocity: this.velocity },
@@ -129,8 +136,9 @@ export class Precipitation {
   );
   private snow = makeField(
     FLAKES,
-    { time: this.time },
+    { time: this.time, velocity: this.blown },
     `uniform float time;
+    uniform vec3 velocity;
     void main() {
       // Each one swings on its own way down
       float t = time * (0.5 + seat.x * 0.7) + seat.z * 40.0;
@@ -140,7 +148,12 @@ export class Precipitation {
       size = max(size, -seen.z * 0.0024);
       corner = position.xy * 2.0;
       shows = isDry(at) ? 0.0 : (${EDGE}) * smoothstep(0.4, 1.4, -seen.z);
-      seen.xy += position.xy * size;
+      // Pulled long the faster it goes by
+      vec2 way = (viewMatrix * vec4(velocity, 0.0)).xy;
+      float speed = length(way);
+      vec2 ahead = speed > 0.0 ? way / speed : vec2(0.0, 1.0);
+      float longer = 1.0 + max(0.0, speed - 2.0) * 0.4;
+      seen.xy += (ahead * position.y * longer + vec2(-ahead.y, ahead.x) * position.x) * size;
       gl_Position = shows > 0.0 ? projectionMatrix * seen : vec4(2.0, 2.0, 2.0, 1.0);
     }`,
     `void main() {
@@ -196,9 +209,13 @@ export class Precipitation {
     const speed = (way: { falls: number; wind: number }) =>
       new THREE.Vector3(WIND.x * way.wind * wind, -way.falls, WIND.y * way.wind * wind);
     this.velocity.value.copy(speed(RAIN));
+    const blows = THREE.MathUtils.smoothstep(wind, BLOWS.from, BLOWS.to);
+    const { lerp } = THREE.MathUtils;
+    const flakes = { falls: lerp(SNOW.falls, BLIZZARD.falls, blows), wind: lerp(SNOW.wind, BLIZZARD.wind, blows) };
+    this.blown.value.copy(speed(flakes));
     for (const [field, amount, way] of [
       [this.rain, rain, speed(RAIN)],
-      [this.snow, snow, speed(SNOW)],
+      [this.snow, snow * lerp(CALM_FLAKES, 1, blows), this.blown.value],
     ] as const) {
       const { uniforms } = field.material;
       field.visible = amount > 0.02;

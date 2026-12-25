@@ -24,6 +24,7 @@ const CONDITIONS: Record<Weather, Conditions> = {
   storm: { overcast: 1, gloom: 0.95, haze: 0.42, rain: 1, snow: 0, wind: 1 },
   fog: { overcast: 0.85, gloom: 0.15, haze: 1, rain: 0, snow: 0, wind: 0.05 },
   snow: { overcast: 0.85, gloom: 0, haze: 0.4, rain: 0, snow: 1, wind: 0.2 },
+  blizzard: { overcast: 1, gloom: 0.3, haze: 0.78, rain: 0, snow: 1, wind: 1 },
 };
 /** How quickly the sky changes, as a share of the rest of the way per second. */
 const EASE = 0.45;

@@ -2,7 +2,7 @@ import type { Pace } from './protocol';
 import { createRandom } from './random';
 import { natureOf, type Nature, type Season } from './season';
 
-export const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'] as const;
+export const WEATHERS = ['clear', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'blizzard'] as const;
 export type Weather = (typeof WEATHERS)[number];
 export const isWeather = (value: unknown): value is Weather => WEATHERS.includes(value as Weather);
 /** What can be asked for: weather, letting it change or not, or northern lights, which take a clear night. */
@@ -17,10 +17,10 @@ export const isAuroras = (value: unknown): value is Auroras => AURORAS.includes(
 export const SPELL = 5 * 60_000;
 /** How often there's each kind, as shares of 1. */
 const CHANCES: Record<Nature, Record<Weather, number>> = {
-  spring: { clear: 0.52, cloudy: 0.2, rain: 0.2, storm: 0.03, fog: 0.05, snow: 0 },
-  summer: { clear: 0.66, cloudy: 0.16, rain: 0.09, storm: 0.07, fog: 0.02, snow: 0 },
-  fall: { clear: 0.42, cloudy: 0.22, rain: 0.18, storm: 0.04, fog: 0.14, snow: 0 },
-  winter: { clear: 0.42, cloudy: 0.18, rain: 0, storm: 0, fog: 0.06, snow: 0.34 },
+  spring: { clear: 0.52, cloudy: 0.2, rain: 0.2, storm: 0.03, fog: 0.05, snow: 0, blizzard: 0 },
+  summer: { clear: 0.66, cloudy: 0.16, rain: 0.09, storm: 0.07, fog: 0.02, snow: 0, blizzard: 0 },
+  fall: { clear: 0.42, cloudy: 0.22, rain: 0.18, storm: 0.04, fog: 0.14, snow: 0, blizzard: 0 },
+  winter: { clear: 0.42, cloudy: 0.18, rain: 0, storm: 0, fog: 0.06, snow: 0.27, blizzard: 0.07 },
 };
 
 /** Lightning comes at some time in each of these, or not at all, in ms. */

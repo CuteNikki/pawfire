@@ -72,6 +72,7 @@ const NOW: Record<Weather, string> = {
   storm: "There's a thunderstorm",
   fog: "It's foggy",
   snow: "It's snowing",
+  blizzard: "There's a blizzard",
 };
 const SEASON_NOW: Record<Season, string> = {
   spring: "It's spring",

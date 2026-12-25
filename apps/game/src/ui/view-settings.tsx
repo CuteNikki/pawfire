@@ -39,8 +39,9 @@ export function ViewSettings() {
           storm: 'Storm',
           fog: 'Fog',
           snow: 'Snow',
+          blizzard: 'Blizzard',
         }}
-        options={['camp', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow']}
+        options={['camp', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'blizzard']}
         short
         value={weather}
         onChange={(picked) => setSettings({ weather: picked })}

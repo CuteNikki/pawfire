@@ -14,6 +14,9 @@ test('weather comes and goes, the same for everyone, and it suits the season', (
   });
   for (const share of found) expect(share('clear')).toBeGreaterThan(0.35);
   expect(found.map((share) => share('snow') > 0)).toEqual([false, false, false, true, true]);
+  // Much rarer than snow that just falls
+  expect(found.map((share) => share('blizzard') > 0)).toEqual([false, false, false, true, true]);
+  for (const share of found.slice(3)) expect(share('blizzard')).toBeLessThan(share('snow') / 2);
   expect(found.map((share) => share('rain') > 0)).toEqual([true, true, true, false, false]);
 });
 

@@ -283,6 +283,7 @@ const CALLED: Record<WeatherChange, string> = {
   storm: 'called a thunderstorm',
   fog: 'let the fog in',
   snow: 'made it snow',
+  blizzard: 'called a blizzard',
   aurora: 'called an aurora',
   stop: 'stopped the weather from changing',
   go: 'let the weather change by itself',

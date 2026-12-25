@@ -121,7 +121,15 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
       />
       <Choices
         label='Weather'
-        names={{ clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', storm: 'Storm', fog: 'Fog', snow: 'Snow' }}
+        names={{
+          clear: 'Clear',
+          cloudy: 'Cloudy',
+          rain: 'Rain',
+          storm: 'Storm',
+          fog: 'Fog',
+          snow: 'Snow',
+          blizzard: 'Blizzard',
+        }}
         options={WEATHERS}
         value={weatherAt(weather, season.season, now())}
         onChange={(picked) => onChange({ type: 'weather', change: picked })}

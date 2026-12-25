@@ -195,6 +195,7 @@ export const SKIES = {
   storm: 'Rain and lightning',
   fog: "Can't see far",
   snow: 'It settles on everything',
+  blizzard: 'Snow, and a storm that howls',
   aurora: 'A clear night with northern lights',
   stop: 'It stays what it is',
   go: 'It comes and goes by itself',
