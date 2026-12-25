@@ -15,7 +15,7 @@ import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
 import { RoundButton } from './round-button';
-import { SettingsTabs } from './settings';
+import { SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** Only there once it's known who plays, and not on a server without accounts. */
@@ -119,6 +119,7 @@ export function JoinCard({ session }: { session: Session | null }) {
         <Account />
         <CornerDialog
           title='Settings'
+          className={SETTINGS_SIZE}
           button={
             <RoundButton label='Settings'>
               <Settings />

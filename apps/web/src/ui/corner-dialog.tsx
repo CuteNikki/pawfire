@@ -7,11 +7,12 @@ interface Props {
   /** The button in the corner that opens it. */
   button: ReactElement;
   defaultOpen?: boolean;
+  className?: string;
   children: ReactNode;
 }
 
 /** What the menu has while playing, for before joining, when the character is right there already. */
-export function CornerDialog({ title, button, defaultOpen, children }: Props) {
+export function CornerDialog({ title, button, defaultOpen, className, children }: Props) {
   const clicked = useRef(false);
 
   return (
@@ -20,6 +21,7 @@ export function CornerDialog({ title, button, defaultOpen, children }: Props) {
         {button}
       </DialogTrigger>
       <DialogContent
+        className={className}
         aria-describedby={undefined}
         // Arrows and letters are for the dialog while it's open
         data-keys

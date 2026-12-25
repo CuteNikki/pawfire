@@ -12,6 +12,13 @@ const QUALITY_NAMES: Record<Quality | 'custom', string> = {
   high: 'High',
   custom: 'Custom',
 };
+const AMOUNTS = { few: 'Few', some: 'Some', all: 'All' };
+const TOGGLES = [
+  ['clouds', 'Clouds'],
+  ['outlines', 'Outlines'],
+  ['animals', 'Animals'],
+  ['showFps', 'Show FPS'],
+] as const;
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
   const id = useId();
@@ -25,7 +32,7 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   );
 }
 
-/** How the game looks. Changes show right away, behind whatever this is in. */
+/** How much there is to draw, and how well. Changes show right away, behind whatever this is in. */
 export function GraphicsSettings() {
   const settings = useStore((state) => state.settings);
 
@@ -39,11 +46,26 @@ export function GraphicsSettings() {
         onChange={(quality) => quality !== 'custom' && setSettings(QUALITIES[quality])}
       />
       <Choices
+        label='Frame rate'
+        names={{ 30: '30', 60: '60', all: 'Max' }}
+        options={['30', '60', 'all']}
+        value={settings.frames}
+        onChange={(frames) => setSettings({ frames })}
+      />
+      <Choices
         label='Resolution'
-        names={{ half: '50 %', most: '75 %', full: '100 %' }}
-        options={['half', 'most', 'full']}
+        names={{ half: '50%', most: '75%', full: '100%', extra: '150%' }}
+        options={['half', 'most', 'full', 'extra']}
+        short
         value={settings.resolution}
         onChange={(resolution) => setSettings({ resolution })}
+      />
+      <Choices
+        label='Lit lamps at once'
+        names={{ 1: '1', 4: '4', 8: '8' }}
+        options={['1', '4', '8']}
+        value={settings.lamps}
+        onChange={(lamps) => setSettings({ lamps })}
       />
       <Choices
         label='Shadows'
@@ -54,14 +76,30 @@ export function GraphicsSettings() {
         onChange={(shadows) => setSettings({ shadows })}
       />
       <Choices
+        label='Shadow distance'
+        names={{ near: 'Near', usual: 'Normal', far: 'Far' }}
+        options={['near', 'usual', 'far']}
+        value={settings.shadowDistance}
+        disabled={settings.shadows === 'off'}
+        onChange={(shadowDistance) => setSettings({ shadowDistance })}
+      />
+      <Choices
         label='Plants'
-        names={{ few: 'Few', some: 'Some', all: 'All' }}
+        names={AMOUNTS}
         options={['few', 'some', 'all']}
         value={settings.plants}
         onChange={(plants) => setSettings({ plants })}
       />
-      <Toggle label='Animals' value={settings.animals} onChange={(animals) => setSettings({ animals })} />
-      <Toggle label='Show FPS' value={settings.showFps} onChange={(showFps) => setSettings({ showFps })} />
+      <Choices
+        label='Particles'
+        names={AMOUNTS}
+        options={['few', 'some', 'all']}
+        value={settings.particles}
+        onChange={(particles) => setSettings({ particles })}
+      />
+      {TOGGLES.map(([key, label]) => (
+        <Toggle key={key} label={label} value={settings[key]} onChange={(on) => setSettings({ [key]: on })} />
+      ))}
     </>
   );
 }

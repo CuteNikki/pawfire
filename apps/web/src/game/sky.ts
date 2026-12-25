@@ -45,7 +45,7 @@ export class Sky {
   private dome = makeDome(this.daylight);
   private islands = makeFarIslands();
   private lights = new Aurora();
-  private clouds = new Clouds(this.daylight);
+  readonly clouds = new Clouds(this.daylight);
   private detail = 1;
   /** Whether the shadows are static, and how long ago they were drawn, in seconds. */
   private still = false;

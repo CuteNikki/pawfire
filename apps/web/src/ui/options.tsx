@@ -81,7 +81,10 @@ export function Choices<Option extends string>({
         {options.map((option) => (
           <label
             key={option}
-            className='relative flex h-8 cursor-pointer items-center justify-center rounded-md border border-input text-sm font-semibold transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
+            className={cn(
+              'relative flex h-8 cursor-pointer items-center justify-center rounded-md border border-input text-sm font-semibold transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+              short && 'max-sm:text-xs',
+            )}
           >
             <input
               type='radio'

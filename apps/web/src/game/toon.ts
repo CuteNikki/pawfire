@@ -102,6 +102,14 @@ shareShadowTone();
 const INK = '#2b2030';
 export const OUTLINE_WIDTH = 0.011;
 
+const lines = new Set<THREE.Material>();
+let linesShown = true;
+/** Draws the lines around everything, or leaves them all out. */
+export function showLines(on: boolean) {
+  linesShown = on;
+  for (const line of lines) line.visible = on;
+}
+
 export function makeOutline(width = OUTLINE_WIDTH) {
   const material = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
   material.defines = { LINE_WIDTH: width.toFixed(5) };
@@ -113,6 +121,8 @@ export function makeOutline(width = OUTLINE_WIDTH) {
     // Shapes without folds don't have this, and get 0 for it
     shader.vertexShader = `attribute float fold;\n${shader.vertexShader}`;
   };
+  material.visible = linesShown;
+  lines.add(material);
   return material;
 }
 

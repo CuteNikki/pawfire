@@ -14,7 +14,7 @@ import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
-import { SettingsTabs } from './settings';
+import { SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
@@ -199,7 +199,7 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
         </DialogContent>
       )}
       {page === 'settings' && (
-        <DialogContent {...shared}>
+        <DialogContent {...shared} className={SETTINGS_SIZE}>
           <Heading onBack={back}>Settings</Heading>
           <SettingsTabs />
         </DialogContent>

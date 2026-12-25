@@ -48,7 +48,7 @@ import {
 } from '@campfire/shared';
 import { mouse } from '@/mouse';
 import { pad } from '@/pad';
-import { DEFAULT_SETTINGS, PLANTS, RESOLUTIONS, type Settings } from '@/settings';
+import { DEFAULT_SETTINGS, RESOLUTIONS, SHADOW_DISTANCES, SHARES, type Settings } from '@/settings';
 
 import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
@@ -74,6 +74,7 @@ import { makeShapes, stopMakingShapes } from './shape-maker';
 import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
+import { showLines } from './toon';
 import { prepareWardrobe } from './wardrobe';
 import { WeatherNow } from './weather';
 
@@ -165,6 +166,8 @@ const MENU_ZOOM = { min: 0.58, max: 1.7 };
 const IN_THE_WAY = { near: 0.9, until: 0.95 };
 /** The light for looking at characters and their colors, whatever time it is at the camp. */
 const MENU_HOUR = 10;
+/** A frame may come this much before its time, in ms, as screens aren't that exact. */
+const EARLY = 1;
 const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
 
 /** Whether a cat has no paw left to hold something. */
@@ -261,6 +264,7 @@ export class Game {
   private lastSent = '';
   private lastSentAt = 0;
   private lastFrame = performance.now();
+  private dueAt = 0;
 
   constructor(
     private container: HTMLElement,
@@ -307,7 +311,7 @@ export class Game {
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
     this.resize();
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.renderer.setAnimationLoop(() => this.isDue() && this.frame());
   }
 
   /** Before playing, dragging turns the cat around instead of the camera. */
@@ -345,8 +349,11 @@ export class Game {
     this.island.fireLight.setShadows(settings.shadows);
     this.lampLights.setShadows(settings.shadows);
     UNDER_EVERYONE.value = settings.shadows === 'static';
-    this.island.plants.setAmount(PLANTS[settings.plants]);
-    this.particles.amount = this.precipitation.share = PLANTS[settings.plants];
+    this.island.plants.setAmount(SHARES[settings.plants]);
+    this.particles.amount = this.precipitation.share = SHARES[settings.particles];
+    this.lampLights.setCount(Number(settings.lamps));
+    this.sky.clouds.shown = settings.clouds;
+    showLines(settings.outlines);
     this.creatures.root.visible = settings.animals;
     this.resize();
   }
@@ -768,6 +775,17 @@ export class Game {
     this.labels.domElement.remove();
   }
 
+  /** Whether it's time for the next frame, for those who don't want as many as their screen can show. */
+  private isDue() {
+    const { frames } = this.settings;
+    if (frames === 'all') return true;
+    const [now, gap] = [performance.now(), 1000 / Number(frames)];
+    if (now < this.dueAt - EARLY) return false;
+    // Counted on from when it should have been, for the right number of them on every screen
+    this.dueAt = Math.max(this.dueAt + gap, now);
+    return true;
+  }
+
   private frame() {
     const now = performance.now();
     const seconds = Math.min(LONGEST_FRAME, (now - this.lastFrame) / 1000);
@@ -818,7 +836,9 @@ export class Game {
     this.particles.update(seconds, this.everyone(), eyes);
     this.me.cat.hasGuest = this.guestOn('');
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
-    this.sky.setShadowReach(this.playing ? SHADOW_REACH.play : SHADOW_REACH.menu);
+    this.sky.setShadowReach(
+      this.playing ? SHADOW_REACH.play * SHADOW_DISTANCES[this.settings.shadowDistance] : SHADOW_REACH.menu,
+    );
     this.sky.hour = this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR);
     this.sky.aurora = !this.isPosing && this.hasAurora;
     this.changeWeather(seconds, eyes);

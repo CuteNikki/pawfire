@@ -42,10 +42,13 @@ export class Clouds {
     }
   }
 
+  /** Whether there are any. */
+  shown = true;
+
   /** How far they fade into the haze, from 0 to 1. */
   set haze(haze: number) {
     this.hidden.value = haze;
-    this.root.visible = haze < 0.98;
+    this.root.visible = this.shown && haze < 0.98;
   }
 
   update(seconds: number) {

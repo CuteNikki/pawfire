@@ -240,11 +240,8 @@ export class Lamp {
   }
 }
 
-/**
- * How many lamps give light at once. The lights are there all the time, as every material has to be made anew for
- * another number of them.
- */
-const LIGHTS = 4;
+/** How many lamps can give light at once. */
+const LIGHTS = 8;
 const BRIGHTNESS = { usual: 2.4, flicker: 0.12 };
 /** How far the light of a lamp gets, in metres, and how quickly it fades: slowly, or it'd burn out whatever is close. */
 const REACH = 7.5;
@@ -258,6 +255,8 @@ const SWITCH = 0.25;
 /** The light of the closest lamps. Only the closest one of all has shadows. */
 export class LampLights {
   readonly root = new THREE.Group();
+  /** All of those in use are there all the time, as every material has to be made anew for another number of them. */
+  private used = LIGHTS;
   private slots = Array.from({ length: LIGHTS }, () => ({
     light: new THREE.PointLight('#ffa552', 0, REACH, FADES),
     lamp: null as Lamp | null,
@@ -274,6 +273,15 @@ export class LampLights {
     shadow.radius = 4;
   }
 
+  /** Sets how many lamps give light at once. */
+  setCount(count: number) {
+    this.used = count;
+    this.slots.forEach((slot, i) => {
+      slot.light.visible = i < count;
+      if (i >= count) Object.assign(slot, { lamp: null, strength: 0 });
+    });
+  }
+
   setShadows(shadows: Settings['shadows']) {
     const first = this.slots[0];
     if (first) setLightShadows(first.light, shadows, SHADOW_PIXELS);
@@ -281,8 +289,10 @@ export class LampLights {
 
   update(lamps: readonly Lamp[], eyes: THREE.Vector3, seconds: number, time: number) {
     const far = new Map(lamps.filter(({ glow }) => glow > 0).map((lamp) => [lamp, lamp.middle.distanceTo(eyes)]));
-    const [closest, ...rest] = [...far.keys()].sort((a, b) => (far.get(a) ?? 0) - (far.get(b) ?? 0)).slice(0, LIGHTS);
-    const [first, ...others] = this.slots;
+    const [closest, ...rest] = [...far.keys()]
+      .sort((a, b) => (far.get(a) ?? 0) - (far.get(b) ?? 0))
+      .slice(0, this.used);
+    const [first, ...others] = this.slots.slice(0, this.used);
     if (!first) return;
 
     const kept = first.lamp && far.get(first.lamp);

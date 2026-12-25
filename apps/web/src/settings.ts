@@ -1,51 +1,95 @@
 /** How the game looks on this computer, and how much that asks of it. */
 export interface Settings {
-  resolution: 'half' | 'most' | 'full';
+  resolution: 'half' | 'most' | 'full' | 'extra';
   /** Static ones are only those of what stands still, such as trees and tents. */
   shadows: 'off' | 'static' | 'simple' | 'fine';
+  shadowDistance: 'near' | 'usual' | 'far';
+  /** How many lanterns and torches give light at once. */
+  lamps: '1' | '4' | '8';
   plants: 'few' | 'some' | 'all';
+  particles: 'few' | 'some' | 'all';
+  clouds: boolean;
+  outlines: boolean;
   animals: boolean;
+  /** How many frames there are in a second at most. */
+  frames: '30' | '60' | 'all';
   showFps: boolean;
 }
 
 export type Quality = 'low' | 'medium' | 'high';
 
-type Graphics = Omit<Settings, 'showFps'>;
+type Graphics = Pick<
+  Settings,
+  'resolution' | 'shadows' | 'shadowDistance' | 'lamps' | 'plants' | 'particles' | 'clouds' | 'outlines' | 'animals'
+>;
+
+const ALL = { clouds: true, outlines: true, animals: true };
 
 export const QUALITIES: Record<Quality, Graphics> = {
-  low: { resolution: 'half', shadows: 'off', plants: 'few', animals: true },
-  medium: { resolution: 'most', shadows: 'simple', plants: 'some', animals: true },
-  high: { resolution: 'full', shadows: 'fine', plants: 'all', animals: true },
+  low: {
+    resolution: 'half',
+    shadows: 'off',
+    shadowDistance: 'near',
+    lamps: '1',
+    plants: 'few',
+    particles: 'few',
+    ...ALL,
+  },
+  medium: {
+    resolution: 'most',
+    shadows: 'simple',
+    shadowDistance: 'usual',
+    lamps: '4',
+    plants: 'some',
+    particles: 'some',
+    ...ALL,
+  },
+  high: {
+    resolution: 'full',
+    shadows: 'fine',
+    shadowDistance: 'usual',
+    lamps: '4',
+    plants: 'all',
+    particles: 'all',
+    ...ALL,
+  },
 };
 
-export const DEFAULT_SETTINGS: Settings = { ...QUALITIES.high, showFps: false };
+export const DEFAULT_SETTINGS: Settings = {
+  ...QUALITIES.high,
+  frames: 'all',
+  showFps: false,
+};
 
 /** The share of the screen's pixels, along each side, that get drawn. */
-export const RESOLUTIONS: Record<Settings['resolution'], number> = { half: 0.5, most: 0.75, full: 1 };
-/** The share of all plants that there are. */
-export const PLANTS: Record<Settings['plants'], number> = { few: 0.3, some: 0.65, all: 1 };
-
+export const RESOLUTIONS: Record<Settings['resolution'], number> = {
+  half: 0.5,
+  most: 0.75,
+  full: 1,
+  extra: 1.5,
+};
+/** The share of all plants or particles that there are. */
+export const SHARES: Record<Settings['plants' | 'particles'], number> = { few: 0.3, some: 0.65, all: 1 };
+/** How far shadows reach, next to the usual. */
+export const SHADOW_DISTANCES: Record<Settings['shadowDistance'], number> = { near: 0.6, usual: 1, far: 1.7 };
 /** Which quality the settings add up to, or null for a mix. */
 export function qualityOf(settings: Settings): Quality | null {
   const names = Object.keys(QUALITIES) as Quality[];
-  return (
-    names.find((name) => {
-      const { resolution, shadows, plants, animals } = QUALITIES[name];
-      return (
-        settings.resolution === resolution &&
-        settings.shadows === shadows &&
-        settings.plants === plants &&
-        settings.animals === animals
-      );
-    }) ?? null
-  );
+  const keys = Object.keys(QUALITIES.high) as (keyof Graphics)[];
+  return names.find((name) => keys.every((key) => settings[key] === QUALITIES[name][key])) ?? null;
 }
 
 const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
-  resolution: ['half', 'most', 'full'],
+  resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
+  shadowDistance: ['near', 'usual', 'far'],
+  lamps: ['1', '4', '8'],
   plants: ['few', 'some', 'all'],
+  particles: ['few', 'some', 'all'],
+  clouds: [true, false],
+  outlines: [true, false],
   animals: [true, false],
+  frames: ['30', '60', 'all'],
   showFps: [true, false],
 };
 
