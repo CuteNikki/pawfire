@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { beside, between, createRandom, isUnderTent, ROCKS, seenFrom, type Nature } from '@campfire/shared';
+import { beside, between, createRandom, isUnderTent, ROCKS, seenFrom, type Nature, type Point } from '@campfire/shared';
 
 import type { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
@@ -618,6 +618,28 @@ function makeReeds(room: Room, air: Air) {
   );
 }
 
+/** How many pebbles lie on a metre of a way. */
+const PEBBLES = 0.5;
+
+/** A spot for every metre of the ways, only once where several of them are the same. */
+function alongWays() {
+  const found: Point[] = [];
+  for (const { spots } of land.ways) {
+    const before = found.length;
+    let left = 0;
+    spots.slice(1).forEach((to, i) => {
+      const from = spots[i] ?? to;
+      const long = Math.hypot(to.x - from.x, to.z - from.z);
+      for (; left < long; left += 1) {
+        const at = { x: from.x + ((to.x - from.x) * left) / long, z: from.z + ((to.z - from.z) * left) / long };
+        if (found.slice(0, before).every((other) => Math.hypot(other.x - at.x, other.z - at.z) > 1)) found.push(at);
+      }
+      left -= long;
+    });
+  }
+  return found;
+}
+
 function makePebbles(room: Room) {
   const random = createRandom(23);
   const geometry = new THREE.BufferGeometry();
@@ -629,20 +651,15 @@ function makePebbles(room: Room) {
   const isOnBeach = ({ y }: Spot) => y > 0.05 && y < 0.95;
   const inBeds = spotsIn(random, makeBeds(random, many(34), [0.4, 1.3], isOnBeach));
   // All along the ways, more of them at their sides, where nobody walks
-  const pieces = land.ways.flatMap(({ spots, half }) =>
-    spots.slice(1).map((to, i) => ({ from: spots[i] ?? to, to, half })),
-  );
+  const along = alongWays();
   const alongTheWays = () => {
-    const piece = pieces[Math.floor(random() * pieces.length)];
-    if (!piece) return null;
-    const { from, to, half } = piece;
-    const [part, across] = [random(), between(random, -half, half)];
-    const middle = { x: from.x + (to.x - from.x) * part, z: from.z + (to.z - from.z) * part };
-    const { x, z } = beside(middle, Math.atan2(to.x - from.x, to.z - from.z), 0, across);
-    if (land.deckAt(x, z)) return null;
-    return random() < (land.pathDistance(x, z) > -0.6 ? 1 : 0.3) ? onGround(x, z) : null;
+    const middle = along[Math.floor(random() * along.length)];
+    if (!middle) return null;
+    const [x, z] = [middle.x + between(random, -1.6, 1.6), middle.z + between(random, -1.6, 1.6)];
+    const bare = land.bareDistance(x, z);
+    if (bare > -0.1 || land.campDistance(x, z) < 0 || land.deckAt(x, z)) return null;
+    return random() < (bare > -0.6 ? 1 : 0.3) ? onGround(x, z) : null;
   };
-  const long = pieces.reduce((sum, { from, to }) => sum + Math.hypot(to.x - from.x, to.z - from.z), 0);
   // And a few in the camp, towards its edge
   const inTheCamp = () => {
     const [turn, away] = [random() * Math.PI * 2, land.clearing * random() ** 0.35];
@@ -660,7 +677,7 @@ function makePebbles(room: Room) {
     return land.coastDistance(x, z) < -4 ? onGround(x, z) : null;
   };
   const kinds = [
-    { find: alongTheWays, left: Math.round(long * 1.5) },
+    { find: alongTheWays, left: Math.round(along.length * PEBBLES) },
     { find: inTheCamp, left: Math.round((26 * land.clearing) / 6.6) },
     { find: onTheBeach, left: many(170) },
     { find: inTheRiver, left: Math.round((land.river?.length ?? 0) * 3) },
