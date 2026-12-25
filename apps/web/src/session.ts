@@ -116,6 +116,10 @@ export class Session {
           this.voice.enterParty(event.party, event);
           return;
         }
+        if (event.type === 'whisper-closed') {
+          this.stopWhispering(event.to);
+          return;
+        }
         if (event.type === 'follow') {
           this.follow(event);
           return;
@@ -302,6 +306,17 @@ export class Session {
   /** To everyone, or only to the player with the id `to`. */
   say(text: string, to?: string) {
     this.connection?.send({ type: 'chat', text, to });
+  }
+
+  /** Someone didn't get a whisper, as they don't want it. */
+  private stopWhispering(to: string) {
+    const { players, whisperTo } = useStore.getState();
+    if (whisperTo?.id === to) useStore.setState({ whisperTo: null });
+    addLine(
+      null,
+      `${players[to]?.name ?? 'Someone'} doesn't take whispers right now, so they didn't get that`,
+      'error',
+    );
   }
 
   /** To the player's party, wherever they are. */

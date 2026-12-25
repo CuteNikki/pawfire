@@ -15,13 +15,17 @@ export interface Acquaintance {
 }
 
 export interface Friend extends Acquaintance {
+  /** False as well for those who don't want it seen. */
   isOnline: boolean;
-  /** Where they are, unless that camp is only for those with an invite. */
+  /** Where they are, unless that camp is only for those with an invite, or they don't want it seen. */
   camp: { code: string | null; name: string } | null;
   /** Whether they've asked whoever asks to come there. */
   invites: boolean;
   /** Whether they are in the same party, or have been invited to it. */
   inParty: boolean;
+  /** Whether they want to be invited. */
+  takesCampInvites: boolean;
+  takesPartyInvites: boolean;
 }
 
 /** Someone who can't come to a player's camp, ask to be friends or talk to them. */
@@ -56,6 +60,8 @@ export type AskResult =
   | 'guest'
   /** They aren't at the same camp anymore. */
   | 'gone'
+  /** They don't want to be asked. */
+  | 'closed'
   | 'full';
 
 /** What came of blocking someone. For guests it lasts a day. */

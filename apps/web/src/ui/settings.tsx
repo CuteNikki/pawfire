@@ -7,6 +7,7 @@ import { useStore } from '@/store';
 import { CONTROLS } from './controls';
 import { GraphicsSettings } from './graphics-settings';
 import { Key } from './key';
+import { PrivacySettings } from './privacy-settings';
 import { ViewSettings } from './view-settings';
 import { VoiceSettings } from './voice-settings';
 
@@ -28,6 +29,7 @@ const TABS = [
   { name: 'Graphics', content: <GraphicsSettings /> },
   { name: 'View', content: <ViewSettings /> },
   { name: 'Voice', content: <VoiceSettings /> },
+  { name: 'Privacy', content: <PrivacySettings /> },
   { name: 'Controls', content: <ControlsList /> },
 ];
 
@@ -61,7 +63,7 @@ export function Panels({ panels }: { panels: { name: string; content: ReactNode 
     <Tabs defaultValue={first.name} className='min-h-0 gap-4'>
       <TabsList className='w-full'>
         {panels.map(({ name }) => (
-          <TabsTrigger key={name} value={name} className='font-bold max-sm:text-xs'>
+          <TabsTrigger key={name} value={name} className='font-bold max-sm:flex-auto max-sm:px-0.5 max-sm:text-xs'>
             {name}
           </TabsTrigger>
         ))}
@@ -84,4 +86,8 @@ export function Panels({ panels }: { panels: { name: string; content: ReactNode 
 }
 
 /** All the settings there are, the same before joining and while playing. */
-export const SettingsTabs = () => <Panels panels={TABS} />;
+export function SettingsTabs() {
+  // Guests have nothing to do with anyone for longer than they play
+  const hasPrivacy = useStore((state) => state.privacy !== null);
+  return <Panels panels={hasPrivacy ? TABS : TABS.filter(({ name }) => name !== 'Privacy')} />;
+}

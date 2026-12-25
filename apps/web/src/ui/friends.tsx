@@ -36,12 +36,13 @@ export function AskingCount({ className = '' }: { className?: string }) {
 export const statusOf = ({ isOnline, player, camp, invites }: Friend) => {
   if (!isOnline) return 'Offline';
   if (player) return 'Here with you';
-  if (!camp) return 'At a private camp';
+  // At a private camp, or they don't want it seen
+  if (!camp) return 'Online';
   return invites ? `Invites you to ${camp.name}` : `At ${camp.name}`;
 };
 
 function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: (target: Target | null) => void }) {
-  const { name, isOnline, player, camp, inParty } = friend;
+  const { name, isOnline, player, camp, inParty, takesCampInvites, takesPartyInvites } = friend;
   const busy = useBusy();
   const here = useStore((state) => state.camp?.about);
   const [more, setMore] = useState<'closed' | 'open' | 'remove' | 'block'>('closed');
@@ -82,7 +83,7 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
               variant='outline'
               size='sm'
               className='font-bold'
-              disabled={busy || invited === here.code}
+              disabled={busy || invited === here.code || !takesCampInvites}
               onClick={() => {
                 setInvited(here.code);
                 run(
@@ -93,7 +94,7 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
                 );
               }}
             >
-              {invited === here.code ? 'Invited' : 'Invite here'}
+              {!takesCampInvites ? 'No camp invites' : invited === here.code ? 'Invited' : 'Invite here'}
             </Button>
           )}
           {canInvite && (
@@ -102,9 +103,10 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
               variant='outline'
               size='sm'
               className='font-bold'
+              disabled={!takesPartyInvites}
               onClick={() => run(inviteToParty(friend))}
             >
-              Invite to party
+              {takesPartyInvites ? 'Invite to party' : 'No party invites'}
             </Button>
           )}
         </div>

@@ -104,6 +104,7 @@ export async function askFriend(player: string, name: string) {
       blocked: `You blocked ${name}. Unblock them first`,
       guest: `${name} plays without an account, and needs one to be friends`,
       gone: `${name} isn't here anymore`,
+      closed: `${name} doesn't take friend requests`,
       full: 'There is no room for more friends',
     };
     addLine(null, problems[result], 'error');

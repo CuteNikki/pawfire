@@ -1,4 +1,4 @@
-import type { AskResult, BlockResult, FriendNews, FriendsAnswer, Look, ServerEvent } from '@campfire/shared';
+import type { AskResult, BlockResult, FriendNews, FriendsAnswer, Look, Privacy, ServerEvent } from '@campfire/shared';
 
 import type { Camp } from '../camps/camp';
 import type { FriendStore } from './friend-store';
@@ -19,6 +19,13 @@ interface Present extends Visit {
   blockers: Set<string>;
 }
 
+/** What the game has to know about an account without waiting for the database. */
+interface Known {
+  privacy: Privacy;
+  /** The accounts of their friends. */
+  friends: Set<string>;
+}
+
 /** How long someone has to be away for their friends to hear that they're back, in ms. */
 const AWAY = 5 * 60_000;
 
@@ -29,6 +36,8 @@ const isOpen = ({ about }: Camp) => about.code === null || about.isPublic;
 export class Friends {
   /** By their ids at the camps. The last one of an account is where they are, as they may be on their way. */
   private visits = new Map<string, Present>();
+  /** By their accounts, for as long as they play. */
+  private known = new Map<string, Known>();
   /** When accounts were last here. */
   private left = new Map<string, number>();
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
@@ -36,6 +45,8 @@ export class Friends {
   private passing: PassingBlocks;
   /** Hears whom an account has blocked. */
   onBlocked: (account: string, other: string) => void = () => {};
+  /** Hears when others may see more or less of an account than before. */
+  onSeen: (account: string) => void = () => {};
   /** Whether someone is in an account's party, or has been invited to it. */
   isInParty: (account: string, other: string) => boolean = () => false;
 
@@ -72,13 +83,84 @@ export class Friends {
     const wasHere = account !== null && this.where(account) !== undefined;
     const present = { ...visit, blockers: new Set<string>() };
     this.visits.set(player, present);
-    if (account !== null) for (const blocker of await this.store.blockersOf(account)) present.blockers.add(blocker);
+    if (account !== null) {
+      const [blockers] = await Promise.all([this.store.blockersOf(account), this.know(account)]);
+      for (const blocker of blockers) present.blockers.add(blocker);
+    }
     this.warn(present);
     if (account === null) return;
     const isBack = !wasHere && this.now() - (this.left.get(account) ?? -Infinity) > AWAY;
     this.left.delete(account);
     await this.tellOthers(account, isBack ? { kind: 'online', name: visit.name } : null);
     this.tell(account, null);
+  }
+
+  private async know(account: string) {
+    if (this.known.has(account)) return;
+    const [privacy, ties] = await Promise.all([this.store.privacyOf(account), this.store.of(account)]);
+    // They may have changed it meanwhile, or left
+    if (this.known.has(account) || !this.where(account)) return;
+    const friends = ties.filter(({ kind }) => kind === 'friend').map((tie) => tie.account);
+    this.known.set(account, { privacy, friends: new Set(friends) });
+    this.onSeen(account);
+  }
+
+  /** What friends get to see of someone. Nothing before that's known. */
+  private seen(account: string) {
+    return this.known.get(account)?.privacy.seen ?? 'nothing';
+  }
+
+  /** Where `account` sees someone, if they do. */
+  campSeen(account: string, other: string) {
+    const camp = this.where(other)?.camp;
+    if (!camp) return null;
+    if (this.isInvited(account, other) || this.meets(account, other) !== null) return camp;
+    return this.seen(other) === 'camp' && isOpen(camp) ? camp : null;
+  }
+
+  /** Whether someone has invited `account` to the camp they are at. */
+  private isInvited(account: string, other: string) {
+    const camp = this.where(other)?.camp;
+    return camp !== undefined && this.invites.get(other + account) === camp;
+  }
+
+  /** Whether `account` sees that a friend plays. */
+  seesOnline(account: string, other: string) {
+    if (!this.where(other)) return false;
+    return this.seen(other) !== 'nothing' || this.campSeen(account, other) !== null || this.isInParty(account, other);
+  }
+
+  /** What a friend wants to be invited to. */
+  takes(account: string) {
+    const { campInvites = false, partyInvites = false } = this.known.get(account)?.privacy ?? {};
+    return { campInvites, partyInvites };
+  }
+
+  /** Whether a player takes whispers from another one. */
+  hears(player: string, from: string) {
+    const [me, other] = [this.visits.get(player)?.account, this.visits.get(from)?.account];
+    const known = me && this.known.get(me);
+    if (!known || known.privacy.whispers === 'everyone') return true;
+    return known.privacy.whispers === 'friends' && Boolean(other && known.friends.has(other));
+  }
+
+  async changePrivacy(account: string, changes: Partial<Privacy>) {
+    const privacy = await this.store.changePrivacy(account, changes);
+    const known = this.known.get(account);
+    if (known) known.privacy = privacy;
+    for (const { account: other, kind } of await this.store.of(account)) if (kind === 'friend') this.tell(other, null);
+    this.onSeen(account);
+    return privacy;
+  }
+
+  private befriend(account: string, other: string) {
+    this.known.get(account)?.friends.add(other);
+    this.known.get(other)?.friends.add(account);
+  }
+  private part(account: string, other: string) {
+    this.known.get(account)?.friends.delete(other);
+    this.known.get(other)?.friends.delete(account);
+    for (const pair of [account + other, other + account]) this.invites.delete(pair);
   }
 
   /** Those at the camp who have blocked someone hear that they came, to not hear anything else from them. */
@@ -107,22 +189,36 @@ export class Friends {
     this.visits.delete(player);
     const { account, camp } = visit;
     if (account === null) return;
-    if (!this.where(account)) this.left.set(account, this.now());
+    const isHidden = this.seen(account) === 'nothing';
+    if (!this.where(account)) {
+      this.left.set(account, this.now());
+      this.known.delete(account);
+    }
     if (this.where(account)?.camp !== camp) {
       for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
     }
-    await this.tellOthers(account, null);
+    await this.tellOthers(account, null, isHidden, camp);
   }
 
-  /** Friends hear where someone is now, and those at the same camp who it is. */
-  private async tellOthers(account: string, news: FriendNews | null) {
+  /**
+   * Friends hear where someone is now, and those at the same camp who it is. If they are hidden, only friends there or
+   * at the camp they `left` do.
+   */
+  private async tellOthers(
+    account: string,
+    news: FriendNews | null,
+    isHidden = this.seen(account) === 'nothing',
+    left: Camp | null = null,
+  ) {
     // Nobody to tell, so there's nothing to look up
     if (!this.visits.values().some((visit) => visit.account !== null && visit.account !== account)) return;
     for (const { account: other, kind } of await this.store.of(account)) {
       const isHere = this.meets(other, account) !== null;
       // They see anyone who comes in
-      if (kind === 'friend') this.tell(other, isHere ? null : news);
-      else if (isHere) this.tell(other, null);
+      if (isHere) this.tell(other, null);
+      else if (kind !== 'friend') continue;
+      else if (!isHidden) this.tell(other, news);
+      else if (left && this.where(other)?.camp === left) this.tell(other, null);
     }
   }
 
@@ -138,15 +234,16 @@ export class Friends {
       }
       if (kind === 'asking' || kind === 'asked') answer[kind].push(one);
       if (kind !== 'friend') continue;
-      const camp = this.where(other)?.camp;
-      const invites = camp !== undefined && this.invites.get(other + account) === camp;
-      const shown = camp && (invites || one.player || isOpen(camp)) ? camp.about : null;
+      const { about } = this.campSeen(account, other) ?? {};
+      const { campInvites: takesCampInvites, partyInvites: takesPartyInvites } = this.takes(other);
       answer.friends.push({
         ...one,
-        isOnline: camp !== undefined,
-        camp: shown && { code: shown.code, name: shown.name },
-        invites,
+        isOnline: this.seesOnline(account, other),
+        camp: about ? { code: about.code, name: about.name } : null,
+        invites: this.isInvited(account, other),
         inParty: this.isInParty(account, other),
+        takesCampInvites,
+        takesPartyInvites,
       });
     }
     for (const { id, name, look, player } of this.passing.guestsOf(account))
@@ -171,7 +268,11 @@ export class Friends {
     if (other.account === null) return 'guest';
     // Themselves, in another window
     if (other.account === account) return 'already';
-    const { result, heard } = await this.store.ask(account, other.account, this.passing.has(other.account, me));
+    const { result, heard } = await this.store.ask(account, other.account, {
+      unwanted: this.passing.has(other.account, me),
+      closed: this.known.get(other.account)?.privacy.friendRequests === false,
+    });
+    if (result === 'friends') this.befriend(account, other.account);
     if (heard) this.tell(other.account, { kind: result === 'friends' ? 'accepted' : 'asked', name: me.name });
     return result;
   }
@@ -179,14 +280,16 @@ export class Friends {
   /** Whether they were still asking. */
   async accept(account: string, id: string) {
     const other = await this.store.accept(account, id);
-    if (other) this.tell(other, { kind: 'accepted', name: await this.nameOf(account) });
-    return other !== null;
+    if (!other) return false;
+    this.befriend(account, other);
+    this.tell(other, { kind: 'accepted', name: await this.nameOf(account) });
+    return true;
   }
 
   async drop(account: string, id: string) {
     const other = await this.store.drop(account, id);
     if (!other) return;
-    for (const pair of [account + other, other + account]) this.invites.delete(pair);
+    this.part(account, other);
     this.tell(other, null);
   }
 
@@ -196,11 +299,11 @@ export class Friends {
     return ties.find((one) => one.id === id && one.kind === 'friend')?.account ?? null;
   }
 
-  /** Invites a friend to the camp someone is at. False if one of them isn't there anymore. */
+  /** Invites a friend to the camp someone is at. False if one of them isn't there anymore, or they don't want that. */
   async invite(account: string, id: string) {
     const me = this.where(account);
     const friend = await this.friendOf(account, id);
-    if (!me || !friend || !this.where(friend)) return false;
+    if (!me || !friend || !this.seesOnline(account, friend) || !this.takes(friend).campInvites) return false;
     this.invites.set(account + friend, me.camp);
     this.tell(friend, { kind: 'invited', name: me.name, camp: me.camp.about.name });
     return true;
@@ -240,7 +343,7 @@ export class Friends {
 
   private async blockAccount(account: string, other: string) {
     await this.store.block(account, other);
-    for (const pair of [account + other, other + account]) this.invites.delete(pair);
+    this.part(account, other);
     for (const visit of this.visits.values()) {
       if (visit.account !== other) continue;
       visit.blockers.add(account);

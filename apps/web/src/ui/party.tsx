@@ -25,7 +25,8 @@ import { MoreButton, Row, Section, type Run } from './people';
 export const whereIs = ({ isOnline, player, camp }: PartyMember) => {
   if (!isOnline) return 'Away for a moment';
   if (player) return 'Here with you';
-  return camp ? `At ${camp.name}` : 'At a private camp';
+  // A private one, or they don't want it seen
+  return camp ? `At ${camp.name}` : 'At another camp';
 };
 
 function MemberRow({

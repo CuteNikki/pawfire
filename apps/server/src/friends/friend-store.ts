@@ -1,4 +1,13 @@
-import { cleanText, MAX_NAME_LENGTH, MOST_FRIENDS, parseSavedLook, type AskResult, type Look } from '@campfire/shared';
+import {
+  cleanText,
+  MAX_NAME_LENGTH,
+  MOST_FRIENDS,
+  parsePrivacy,
+  parseSavedLook,
+  type AskResult,
+  type Look,
+  type Privacy,
+} from '@campfire/shared';
 
 import type { Database } from '../database';
 
@@ -55,9 +64,13 @@ export class FriendStore {
 
   /**
    * Asks someone, or says yes if they had asked. `heard` is whether they get to know. If they are `unwanted`, it only
-   * looks as if they had asked.
+   * looks as if they had asked. If whom they ask is `closed`, they can't, whether they are unwanted or not.
    */
-  async ask(from: string, to: string, unwanted = false): Promise<{ result: AskResult; heard: boolean }> {
+  async ask(
+    from: string,
+    to: string,
+    { unwanted = false, closed = false } = {},
+  ): Promise<{ result: AskResult; heard: boolean }> {
     if (await this.isBlocked(from, to)) return { result: 'blocked', heard: false };
     const state: State = unwanted || (await this.isBlocked(to, from)) ? 'declined' : 'asked';
     const sql = await this.database.get();
@@ -66,6 +79,7 @@ export class FriendStore {
       WHERE asked_by = ${to} AND asked = ${from} AND state IN ('asked', 'declined')
       RETURNING id`;
     if (theirs) return { result: 'friends', heard: true };
+    if (closed) return { result: 'closed', heard: false };
     const [{ count }]: [{ count: number }] = await sql`
       SELECT count(*)::integer AS count FROM friends
       WHERE (asked_by = ${from} AND state <> 'dropped') OR (asked = ${from} AND state = 'friends')`;
@@ -140,6 +154,21 @@ export class FriendStore {
     const [row]: { blocked: string }[] = await sql`
       DELETE FROM blocks WHERE id = ${id} AND account = ${account} RETURNING blocked`;
     return row?.blocked ?? null;
+  }
+
+  async privacyOf(account: string) {
+    const sql = await this.database.get();
+    const [row]: { privacy: unknown }[] = await sql`SELECT privacy FROM accounts WHERE id = ${account}`;
+    return parsePrivacy(row?.privacy);
+  }
+
+  /** Gives back all of it. */
+  async changePrivacy(account: string, changes: Partial<Privacy>) {
+    const sql = await this.database.get();
+    const [row]: { privacy: unknown }[] = await sql`
+      UPDATE accounts SET privacy = privacy || ${JSON.stringify(changes)}::text::jsonb
+      WHERE id = ${account} RETURNING privacy`;
+    return parsePrivacy(row?.privacy);
   }
 
   /** What someone is called, for those who hear from them. */

@@ -170,6 +170,8 @@ export type ServerEvent =
   | { type: 'release'; id: string; at: Point }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
+  /** That player doesn't take whispers, or not from them. */
+  | { type: 'whisper-closed'; to: string }
   /** Something about their friends has changed: who they are, or where. Without `news` there's nothing to say about it. */
   | { type: 'friends'; news: FriendNews | null }
   /** What their party is like now, or null without one, and who else wants them. `news` is what has just happened. */

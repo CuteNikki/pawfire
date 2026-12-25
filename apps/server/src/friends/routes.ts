@@ -1,6 +1,6 @@
 import type { BunRequest } from 'bun';
 
-import type { AskResult, BlockResult } from '@campfire/shared';
+import { parsePrivacyChanges, type AskResult, type BlockResult } from '@campfire/shared';
 
 import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
@@ -57,6 +57,16 @@ export function friendRoutes(friends: Friends, visitors: Visitors): Routes {
     '/api/friends/:id/block': {
       POST: about(async (account, id) =>
         (await friends.blockTie(account, id)) ? answer({}) : answer({ error: 'no such friend' }, 404),
+      ),
+    },
+    '/api/privacy': {
+      PUT: onlyFrom(
+        origin,
+        signedIn(visitors, async (account, request) => {
+          const changes = parsePrivacyChanges(await readBody(request));
+          if (!Object.keys(changes).length) return answer({ error: 'nothing to change' }, 400);
+          return answer({ privacy: await friends.changePrivacy(account, changes) });
+        }),
       ),
     },
     '/api/blocks': {

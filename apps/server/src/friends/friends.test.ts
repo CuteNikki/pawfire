@@ -378,6 +378,14 @@ describe.skipIf(!url)('friends', () => {
     await visit('ben', everyones);
     expect(await ask('GET', '/api/friends')).toEqual([200, { ...none, unheard: {} }]);
     expect((await ask('GET', '/api/friends', 'nobody'))[0]).toBe(401);
+    // Only what is meant, one by one
+    expect((await ask('PUT', '/api/privacy', 'nobody', { seen: 'online' }))[0]).toBe(401);
+    expect((await ask('PUT', '/api/privacy', 'anna', { seen: 'everything' }))[0]).toBe(400);
+    expect((await ask('PUT', '/api/privacy', 'anna', { seen: 'online' }))[0]).toBe(200);
+    expect(await ask('PUT', '/api/privacy', 'anna', { whispers: 'friends' })).toMatchObject([
+      200,
+      { privacy: { seen: 'online', whispers: 'friends', friendRequests: true } },
+    ]);
     expect((await ask('POST', '/api/friends', 'anna', { player: 'ben' }, 'http://other.test'))[0]).toBe(403);
     expect((await ask('POST', '/api/friends', 'anna', { player: 5 }))[0]).toBe(400);
     expect(await ask('POST', '/api/friends', 'anna', { player: 'ben' })).toEqual([200, { result: 'asked' }]);
@@ -391,5 +399,101 @@ describe.skipIf(!url)('friends', () => {
     expect(await names('anna')).toEqual({ ...none, blocked: ['ben'] });
     expect((await ask('DELETE', `/api/blocks/${await idOf('anna', 'blocked')}`))[0]).toBe(200);
     expect(await names('anna')).toEqual(none);
+  });
+
+  describe('privacy', () => {
+    /** Ben, as Anna sees him in her list. */
+    const benSeen = async () => (await friends.of(people.anna)).friends[0];
+
+    test('friends only see as much as someone wants', async () => {
+      const anna = await visit('anna', everyones);
+      await visit('ben', everyones);
+      await befriend('anna', 'ben');
+      await visit('ben', new Camp(undefined, undefined, undefined, undefined, 'nobody'), 'ben 2');
+      await friends.leave('ben');
+      expect(await benSeen()).toMatchObject({ isOnline: true, camp: { code: null }, player: null });
+
+      anna.heard.length = 0;
+      await friends.changePrivacy(people.ben, { seen: 'online' });
+      expect(anna.heard).toEqual([null]);
+      expect(await benSeen()).toMatchObject({ isOnline: true, camp: null });
+      await friends.changePrivacy(people.ben, { seen: 'nothing' });
+      expect(await benSeen()).toMatchObject({ isOnline: false, camp: null });
+      expect(await friends.invite(people.anna, await idOf('anna', 'friends'))).toBe(false);
+    });
+
+    test('nobody hears about someone who is hidden, not even that something changed', async () => {
+      const anna = await visit('anna', everyones);
+      await visit('ben', everyones);
+      await befriend('anna', 'ben');
+      await friends.changePrivacy(people.ben, { seen: 'nothing' });
+      anna.heard.length = 0;
+      // Those at the same camp see them go
+      await friends.leave('ben');
+      expect(anna.heard).toEqual([null]);
+      clock.now += 60 * 60_000;
+      await visit('ben', annas, 'ben 2');
+      await friends.leave('ben 2');
+      expect(anna.heard).toEqual([null]);
+      // It stays that way, and those at the same camp still see each other
+      await visit('ben', everyones, 'ben 3');
+      expect(await benSeen()).toMatchObject({ isOnline: true, player: 'ben 3' });
+    });
+
+    test('whoever is invited sees where to, also by someone who is hidden', async () => {
+      const [anna] = [await visit('anna', everyones), await visit('ben', everyones)];
+      await befriend('anna', 'ben');
+      await friends.changePrivacy(people.ben, { seen: 'nothing' });
+      await visit('ben', annas, 'ben 2');
+      await friends.leave('ben');
+      expect((await benSeen())?.isOnline).toBe(false);
+      anna.heard.length = 0;
+      expect(await friends.invite(people.ben, await idOf('ben', 'friends'))).toBe(true);
+      expect(anna.news()).toMatchObject([{ kind: 'invited' }]);
+      expect(await benSeen()).toMatchObject({ isOnline: true, invites: true, camp: { code: 'BCDFGH' } });
+    });
+
+    test('someone who takes no requests only gets those they asked themselves', async () => {
+      const [, ben] = [await visit('anna', everyones), await visit('ben', everyones)];
+      await friends.changePrivacy(people.ben, { friendRequests: false });
+      expect(await friends.ask(people.anna, 'ben')).toBe('closed');
+      expect(ben.heard).toEqual([null]);
+      expect(await names('anna')).toEqual(none);
+      await friends.ask(people.ben, 'anna');
+      expect(await friends.ask(people.anna, 'ben')).toBe('friends');
+    });
+
+    test('someone who takes no invites to camps gets none', async () => {
+      const [, ben] = [await visit('anna', everyones), await visit('ben', everyones)];
+      await befriend('anna', 'ben');
+      await friends.changePrivacy(people.ben, { campInvites: false });
+      expect(await benSeen()).toMatchObject({ takesCampInvites: false, takesPartyInvites: true });
+      ben.heard.length = 0;
+      expect(await friends.invite(people.anna, await idOf('anna', 'friends'))).toBe(false);
+      expect(ben.heard).toEqual([]);
+    });
+
+    test('whispers only come from those someone wants them from', async () => {
+      await visit('anna', everyones);
+      await visit('ben', everyones);
+      await visit('cleo', everyones);
+      await visit('guest', everyones);
+      const heard = () => ['anna', 'cleo', 'guest'].filter((from) => friends.hears('ben', from));
+      expect(heard()).toEqual(['anna', 'cleo', 'guest']);
+      await friends.changePrivacy(people.ben, { whispers: 'friends' });
+      expect(heard()).toEqual([]);
+      await befriend('anna', 'ben');
+      expect(heard()).toEqual(['anna']);
+      await friends.drop(people.anna, await idOf('anna', 'friends'));
+      expect(heard()).toEqual([]);
+      await friends.changePrivacy(people.ben, { whispers: 'nobody' });
+      await befriend('anna', 'ben');
+      expect(heard()).toEqual([]);
+      // Known again after coming back
+      await friends.changePrivacy(people.ben, { whispers: 'friends' });
+      await friends.leave('ben');
+      await visit('ben', everyones);
+      expect(heard()).toEqual(['anna']);
+    });
   });
 });

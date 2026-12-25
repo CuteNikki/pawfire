@@ -35,6 +35,7 @@ export async function inviteToParty({ id, name }: Known) {
     already: `${name} is in your party already, or hasn't answered yet`,
     full: 'There is no room for more in your party',
     gone: `${name} isn't playing right now`,
+    closed: `${name} doesn't take invites to parties`,
   };
   return fail(problems[result]);
 }

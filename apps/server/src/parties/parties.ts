@@ -51,6 +51,10 @@ export class Parties {
     private now: () => number = () => performance.now(),
   ) {
     friends.onBlocked = (account, other) => this.separate(account, other);
+    friends.onSeen = (account) => {
+      const mine = this.groupOf(account);
+      if (mine) this.tellAll(mine.group);
+    };
     friends.isInParty = (account, other) => {
       const group = this.groupOf(account)?.group;
       return group !== undefined && (group.invited.has(other) || group === this.groupOf(other)?.group);
@@ -66,7 +70,6 @@ export class Parties {
   }
 
   private describe({ id, members, invited }: Group, me: Member): Party {
-    const here = this.friends.where(me.account)?.camp;
     return {
       id,
       you: me.id,
@@ -74,16 +77,15 @@ export class Parties {
       comesAlong: me.comesAlong,
       waiting: [...invited.values()].map(({ name }) => name),
       members: members.map((member): PartyMember => {
-        const { about } = this.friends.where(member.account)?.camp ?? {};
+        const { about } = this.friends.campSeen(me.account, member.account) ?? {};
         const player = member === me ? null : this.friends.meets(me.account, member.account);
-        const isShown = about && (about.code === null || about.isPublic || about.code === here?.about.code);
         return {
           id: member.id,
           name: member.name,
           look: member.look,
           player,
-          isOnline: about !== undefined,
-          camp: isShown ? { code: about.code, name: about.name } : null,
+          isOnline: this.friends.where(member.account) !== undefined,
+          camp: about ? { code: about.code, name: about.name } : null,
         };
       }),
     };
@@ -184,9 +186,10 @@ export class Parties {
   async invite(account: string, friend: string): Promise<PartyInviteResult> {
     const other = await this.friends.friendOf(account, friend);
     const visit = other && this.friends.where(other);
-    if (!visit) return 'gone';
+    if (!visit || !this.friends.seesOnline(account, other)) return 'gone';
     let group = this.groupOf(account)?.group;
     if (group?.members.some((member) => member.account === other) || group?.invited.has(other)) return 'already';
+    if (!this.friends.takes(other).partyInvites) return 'closed';
     if (group && group.members.length + group.invited.size >= PARTY_SIZE) return 'full';
     if (!group) {
       const me = this.newMember(account);

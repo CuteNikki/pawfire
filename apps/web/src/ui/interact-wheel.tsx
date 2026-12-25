@@ -38,6 +38,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   /** They can be in the same party. */
   const friend = useStore(({ friends }) => friends?.friends.find(({ player }) => player && player === neighbor?.id));
   const inParty = friend?.inParty === true;
+  const takesInvites = friend?.takesPartyInvites === true;
   const isBlocked = relation === 'blocked';
   /** Whether they are waiting for a hug. */
   const waits = neighbor?.open === true && !isBlocked;
@@ -64,9 +65,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
           friend
             ? {
                 id: 'party' as const,
-                label: inParty ? 'In your party' : 'Invite to party',
+                label: inParty ? 'In your party' : takesInvites ? 'Invite to party' : 'No party invites',
                 icon: Headset,
-                disabled: inParty,
+                disabled: inParty || !takesInvites,
               }
             : { id: 'friend' as const, icon: UserPlus, ...(relation ? ASKS[relation] : { label: 'Add friend' }) },
         ]

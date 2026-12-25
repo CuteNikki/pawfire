@@ -67,8 +67,8 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): { ro
       GET: safely(async (request) => {
         const account = await whoIs(request);
         if (!account) return answer({ status: 'guest' } satisfies AccountAnswer);
-        const { id, person, revision, save } = account;
-        return answer({ status: 'signed-in', id, person, revision, save } satisfies AccountAnswer);
+        const { id, person, revision, save, privacy } = account;
+        return answer({ status: 'signed-in', id, person, revision, save, privacy } satisfies AccountAnswer);
       }),
       PUT: fromHere(async (request) => {
         const account = await whoIs(request);

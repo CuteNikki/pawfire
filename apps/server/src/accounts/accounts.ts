@@ -1,4 +1,4 @@
-import { parseSave, type Person, type Save } from '@campfire/shared';
+import { parsePrivacy, parseSave, type Person, type Privacy, type Save } from '@campfire/shared';
 
 import type { Database } from '../database';
 import { pictureOf, type DiscordUser } from './discord';
@@ -52,10 +52,10 @@ export class Accounts {
   }
 
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */
-  async find(token: string): Promise<(Account & { person: Person | null; renewed: boolean }) | null> {
+  async find(token: string): Promise<(Account & { person: Person | null; privacy: Privacy; renewed: boolean }) | null> {
     const sql = await this.database.get();
-    const [row]: (Row & Discord & { aging: boolean })[] = await sql`
-      SELECT accounts.id, revision, save, discord_id, discord_name, discord_avatar,
+    const [row]: (Row & Discord & { privacy: unknown; aging: boolean })[] = await sql`
+      SELECT accounts.id, revision, save, privacy, discord_id, discord_name, discord_avatar,
         expires_at < now() + make_interval(days => ${SESSION_DAYS - RENEW_AFTER}) AS aging
       FROM sessions JOIN accounts ON accounts.id = account_id
       WHERE token_hash = ${hash(token)} AND expires_at > now()`;
@@ -64,7 +64,7 @@ export class Accounts {
       await sql`
         UPDATE sessions SET expires_at = now() + make_interval(days => ${SESSION_DAYS})
         WHERE token_hash = ${hash(token)}`;
-    return { ...read(row), person: personOf(row), renewed: row.aging };
+    return { ...read(row), person: personOf(row), privacy: parsePrivacy(row.privacy), renewed: row.aging };
   }
 
   /** Saves what was made of `revision`. When there's a newer one from another device, nothing is lost: that one comes back. */

@@ -121,11 +121,11 @@ function leaveAccount() {
   copy = null;
   writeAccount(null);
   renewCounter();
-  useStore.setState({ account: 'guest', person: null });
+  useStore.setState({ account: 'guest', person: null, privacy: null });
   show(readGuest());
 }
 
-function signedIn({ id, person, revision, save }: Extract<AccountAnswer, { status: 'signed-in' }>) {
+function signedIn({ id, person, revision, save, privacy }: Extract<AccountAnswer, { status: 'signed-in' }>) {
   // Someone else's, whose session ended
   if (copy && copy.id !== id) leaveAccount();
   const theirs = parseSave(save);
@@ -146,7 +146,7 @@ function signedIn({ id, person, revision, save }: Extract<AccountAnswer, { statu
     writeGuest({ ...guest, kept: left, catches: {} });
     renewCounter();
   }
-  useStore.setState({ account: 'signed-in', person });
+  useStore.setState({ account: 'signed-in', person, privacy });
   if (copy) show(copy.mine);
 }
 

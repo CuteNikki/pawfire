@@ -12,7 +12,7 @@ export interface PartyMember {
   /** Their id at the camp, while whoever this is for is there too. */
   player: string | null;
   isOnline: boolean;
-  /** Where they are, unless that camp is only for those with an invite. */
+  /** Where they are, unless that camp is only for those with an invite, or they don't want it seen. */
   camp: { code: string | null; name: string } | null;
 }
 
@@ -37,7 +37,13 @@ export interface PartyInvite {
 }
 
 /** What came of inviting a friend. */
-export type PartyInviteResult = 'invited' | 'already' | 'full' | 'gone';
+export type PartyInviteResult =
+  | 'invited'
+  | 'already'
+  | 'full'
+  | 'gone'
+  /** They don't want to be invited to parties. */
+  | 'closed';
 /** What came of joining a party. */
 export type PartyJoinResult = 'joined' | 'full' | 'gone';
 

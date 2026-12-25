@@ -1,6 +1,13 @@
 import { beforeEach, expect, test } from 'bun:test';
 
-import { PARTY_SIZE, randomLook, type CampDetails, type ServerEvent } from '@campfire/shared';
+import {
+  DEFAULT_PRIVACY,
+  PARTY_SIZE,
+  randomLook,
+  type CampDetails,
+  type Privacy,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { Camp } from '../camps/camp';
 import type { FriendStore } from '../friends/friend-store';
@@ -27,6 +34,8 @@ const store = {
     })),
   blockersOf: async () => [],
   block: async () => {},
+  privacyOf: async () => DEFAULT_PRIVACY,
+  changePrivacy: async (_: string, changes: Partial<Privacy>) => ({ ...DEFAULT_PRIVACY, ...changes }),
 } as unknown as FriendStore;
 
 beforeEach(() => {
@@ -212,4 +221,29 @@ test('there is only room for so many', async () => {
   expect(anna.party()?.waiting.length).toBe(PARTY_SIZE - 1);
   parties.quit('anna');
   expect(anna.party()).toBeNull();
+});
+
+test('the party only sees where someone is if they want that', async () => {
+  const anna = await go('anna', everyones);
+  const first = await go('ben', everyones);
+  await parties.invite('anna', 'ben');
+  parties.join('ben', anna.party()?.id ?? '');
+  const ben = () => anna.party()?.members.find(({ name }) => name === 'ben');
+  const away = await go('ben', new Camp(undefined, undefined, undefined, undefined, 'nobody'), first);
+  expect(ben()?.camp).not.toBeNull();
+  await friends.changePrivacy('ben', { seen: 'nothing' });
+  // They are in it together, so that much is known
+  expect(ben()).toMatchObject({ camp: null, isOnline: true, player: null });
+  expect(away.party()?.members).toHaveLength(2);
+});
+
+test('nobody is invited who does not want to be, or does not want to be seen', async () => {
+  await go('anna', everyones);
+  await go('ben', everyones);
+  await go('cleo', hidden);
+  await friends.changePrivacy('ben', { partyInvites: false });
+  await friends.changePrivacy('cleo', { seen: 'nothing', partyInvites: false });
+  expect(await parties.invite('anna', 'ben')).toBe('closed');
+  expect(await parties.invite('anna', 'cleo')).toBe('gone');
+  expect(friends.isInParty('anna', 'ben')).toBe(false);
 });

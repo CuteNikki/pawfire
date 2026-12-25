@@ -91,6 +91,13 @@ asks one who is online. When the leader goes to another camp, everyone goes alon
 leader can also call everyone (`/party warp`), have someone else lead (`/party promote @name`) or take someone out (`/party kick @name`).
 Hold B to talk only to your party, or write to it with `/pc`. Parties last as long as their members play.
 
+## Privacy
+
+Under Settings > Privacy, players with an account choose what their friends see (the camp they are at, only that they are online, or nothing),
+who can whisper to them, and whether they take friend requests and invites to parties and camps. It's saved with their account and kept by the
+server, so a changed browser can't get around it. Players at the same camp always see each other, a party always knows who of it is playing,
+and whoever leads a party still takes it along.
+
 ## Voice chat
 
 Players hear those who are close to them: from where they are on the screen, quieter the further away they are, and not at all from 20

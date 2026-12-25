@@ -25,6 +25,7 @@ import {
   type Party,
   type PartyInvite,
   type Person,
+  type Privacy,
   type Season,
   type ServerEvent,
   type Species,
@@ -83,6 +84,8 @@ interface State {
   account: 'guest' | 'signed-in' | null;
   /** Who they are at Discord, while they are signed in and the server knows. */
   person: Person | null;
+  /** What others see of them, while they are signed in and the server has said so. */
+  privacy: Privacy | null;
   /** Who their friends are, once the server has said so. */
   friends: FriendsAnswer | null;
   /** They came back from Discord without an account. */
@@ -149,6 +152,7 @@ export const useStore = create<State>(() => ({
   ...(readAccount()?.mine ?? readGuest()),
   account: readAccount() ? 'signed-in' : null,
   person: null,
+  privacy: null,
   friends: null,
   signInFailed: false,
   settings: readSettings(),
