@@ -393,33 +393,7 @@ const RECIPES = {
     },
   },
   /** The one on a collar: a little ball that jumps around in it. */
-  bell: {
-    group: 'world',
-    level: 0.09,
-    variants: 5,
-    varies: 0.03,
-    make: (random) => {
-      const samples = silence(0.4);
-      let start = 0;
-      // It hits the thin metal many times, as there's hardly any room
-      for (const volume of [0.6, 1, 0.7, 0.45, 0.3]) {
-        for (const [part, rings, share] of [
-          [1, 0.03, 0.8],
-          [1.17, 0.036, 1],
-          [1.62, 0.018, 0.5],
-          [2.3, 0.01, 0.3],
-        ] as const)
-          add(
-            samples,
-            tone(rings * 6, 4700 * part, hit(0.0008, rings)),
-            start,
-            volume * share * between(random, 0.7, 1),
-          );
-        start += between(random, 0.014, 0.045);
-      }
-      return samples;
-    },
-  },
+  bell: { group: 'world', level: 0.27, varies: 0.06, files: recordings('bell', 5) },
   /** Whatever someone wears, as they move. */
   clothes: {
     group: 'world',
