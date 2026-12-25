@@ -118,6 +118,24 @@ When the leader goes to another camp, everyone goes along, also to private ones,
 can call everyone (`/party warp`), have someone else lead (`/party promote @name`), take someone out (`/party kick @name`) and end the party
 (`/party disband`). Hold B to talk only to your party, or write to it with `/pc`. Parties last as long as their members play.
 
+## Moderation
+
+Whoever is listed in `DEVELOPERS` looks after the whole game, by their IDs at Discord (turn on Discord's Settings > Advanced > Developer
+Mode, then right-click a name and copy the user ID). Developers pick moderators in the game, by interacting with someone or in the list of
+players. A shield beside their name in that list shows who is one, which nobody can fake.
+
+Both warn, kick and ban: from writing, from talking or from the whole game, for an hour or for good, with a reason that the player gets to
+read. That's in the interact wheel, in the list of players and under Escape > Moderation, which also has what players reported, who plays at
+which camp, and everything that was done. They can fly (G), be invisible (H), go to anyone at any camp (`/goto @name`) and bring someone at
+the same camp to them (`/bring @name`). Nobody can do any of that to someone of their own rank or above. Only developers write to everyone
+who plays (`/announce`), and change the time, weather and season at everyone's camp.
+
+Bans are for the account at Discord, so deleting the account at Pawfire doesn't end them, and coming back as a guest doesn't either. Guests are
+known by the id their browser made up, and by their IP address for a day, which is only kept in memory.
+
+Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Owners can
+send players out of their camp, or keep them out until they let them in again under Camp > Kept out.
+
 ## Privacy
 
 Under Settings > Privacy, players with an account choose what their friends and their party see (the camp they are at, only that they are
@@ -220,6 +238,8 @@ DISCORD_CLIENT_ID=
 DISCORD_CLIENT_SECRET=
 # Where the game is opened in the browser
 PUBLIC_URL=http://localhost:5173
+# Who looks after the game, see Moderation: IDs at Discord, separated by commas
+DEVELOPERS=
 ```
 
 The server creates its tables by itself.
