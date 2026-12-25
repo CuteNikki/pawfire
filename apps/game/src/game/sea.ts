@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CELL, smoothstep, type River } from '@campfire/shared';
+import { CELL, makeNoise, smoothstep, type River } from '@campfire/shared';
 
 import { AURORA_MIRROR } from './aurora';
 import { Daylight } from './daylight';
@@ -18,6 +18,14 @@ const AWAY = 40;
 /** The river slows down towards its ends, this far from them, in metres. */
 const SLOWS = { from: 20, to: 6 };
 
+/**
+ * Out at sea, glints lie the way the wind blows, turning by up to `turns` radians every now and then. Where land is
+ * within a few `rings` of them, in metres, they turn along with it: all the way for ground this `steep`.
+ */
+const LIES = { every: 6, wind: 0.12, turns: 0.45, wide: 34, rings: [4, 9, 16], corners: 12, steep: 0.09 };
+/** In how many ways glints can lie, each of them drawn by itself, as noise that's bent would be torn. */
+const WAYS = 10;
+
 const VERTEX = `
   varying vec2 spot;
   varying float away;
@@ -34,6 +42,8 @@ const VERTEX = `
 const FRAGMENT = `
   uniform float time;
   uniform sampler2D ground;
+  uniform sampler2D lies;
+  uniform float lieWide;
   uniform float wide;
   uniform float river;
   uniform vec3 shallow;
@@ -62,6 +72,15 @@ const FRAGMENT = `
       mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
   }
 
+  /** Long, thin glints that drift along, all of them lying one way. */
+  float streaks(float way) {
+    way = mod(way, ${WAYS.toFixed(1)});
+    float turn = way * PI / ${WAYS.toFixed(1)};
+    vec2 ahead = vec2(cos(turn), sin(turn));
+    vec2 at = vec2(dot(spot, ahead), dot(spot, vec2(-ahead.y, ahead.x))) + way * 31.0;
+    return noise(vec2(at.x * 0.5 + time * 0.3, at.y * 2.2 - time * 0.12));
+  }
+
   void main() {
     vec4 below = texture2D(ground, spot / wide + 0.5);
     float depth = -below.r;
@@ -75,11 +94,15 @@ const FRAGMENT = `
     float ripple = noise(spot * 0.55 + time * 0.25) + noise(spot * 0.9 - time * 0.2);
 
     vec3 color = mix(shallow, deep, smoothstep(0.1, 3.4, depth + (ripple - 1.0) * 0.25));
-    // Long, thin glints that drift along, too fine to draw far away and too big from up close
-    float glint = noise(vec2(spot.x * 0.5 + time * 0.3, spot.y * 2.2 - time * 0.12)) * (1.0 - flows);
+    // Those of the two closest ways, one of which ends where the other begins
+    vec2 lie = texture2D(lies, spot / lieWide + 0.5).rg;
+    float way = atan(lie.y, lie.x) * 0.5 / PI * ${WAYS.toFixed(1)};
+    float other = smoothstep(0.4, 0.6, fract(way)) * 0.4;
+    float glint = max(streaks(floor(way)) - other, streaks(floor(way) + 1.0) - 0.4 + other) * (1.0 - flows);
     // Down the river they go along with it, and are pulled long
     float drift = noise(vec2(along * 0.8 - time * 1.15, aside * 5.5 + noise(vec2(along * 0.5 - time * 0.7, 7.0)) * 2.0));
     float glints = max(smoothstep(0.83, 0.87, glint), smoothstep(0.78, 0.82, drift) * step(0.5, flows));
+    // Too fine to draw far away and too big from up close
     color = mix(color, foam, glints * 0.35 * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));
 
     // Waves that roll in and fade out on the beach
@@ -126,6 +149,46 @@ function makeMap(river: River | null) {
       values[i + 3] = toHalfFloat(near?.distance ?? AWAY);
     }
   }
+  return asMap(values, size);
+}
+
+/**
+ * Which way glints lie: the cosine and sine of twice the angle, for the ways between two of its pixels to be right.
+ * The ground in circles around a spot tells where the shore is.
+ */
+function makeLies() {
+  const size = Math.round((land.half * 2) / LIES.every) + 1;
+  const values = new Uint16Array(size * size * 4);
+  const noise = makeNoise(land.seed);
+  const { toHalfFloat } = THREE.DataUtils;
+  const around = LIES.rings.flatMap((far) =>
+    Array.from({ length: LIES.corners }, (_, i) => {
+      const turn = (i / LIES.corners) * Math.PI * 2;
+      return { x: Math.cos(turn), z: Math.sin(turn), far };
+    }),
+  );
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      const [x, z] = [column * LIES.every - land.half, row * LIES.every - land.half];
+      const wind = LIES.wind + (noise(x / LIES.wide, z / LIES.wide) - 0.5) * 2 * LIES.turns;
+      // How steep it is on average, and which way
+      let [upX, upZ] = [0, 0];
+      for (const ring of around) {
+        const height = Math.min(1, land.terrainHeight(x + ring.x * ring.far, z + ring.z * ring.far));
+        upX += (ring.x * height * 2) / ring.far / around.length;
+        upZ += (ring.z * height * 2) / ring.far / around.length;
+      }
+      const near = smoothstep(0, LIES.steep, Math.hypot(upX, upZ));
+      const shore = Math.atan2(upZ, upX) + Math.PI / 2;
+      const i = (row * size + column) * 4;
+      values[i] = toHalfFloat(Math.cos(wind * 2) * (1 - near) + Math.cos(shore * 2) * near);
+      values[i + 1] = toHalfFloat(Math.sin(wind * 2) * (1 - near) + Math.sin(shore * 2) * near);
+    }
+  }
+  return { map: asMap(values, size), wide: size * LIES.every };
+}
+
+function asMap(values: Uint16Array<ArrayBuffer>, size: number) {
   const map = new THREE.DataTexture(values, size, size, THREE.RGBAFormat, THREE.HalfFloatType);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
@@ -136,6 +199,7 @@ function makeMap(river: River | null) {
 export class Sea {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private map: THREE.DataTexture;
+  private lies = makeLies();
 
   constructor(time: { value: number }) {
     this.map = makeMap(land.river);
@@ -146,6 +210,8 @@ export class Sea {
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
         ground: { value: this.map },
+        lies: { value: this.lies.map },
+        lieWide: { value: this.lies.wide },
         // Each of its pixels is in the middle of a corner
         wide: { value: land.half * 2 + EVERY * CELL },
         river: { value: (land.river?.length ?? 0) / 2 },
@@ -171,5 +237,6 @@ export class Sea {
 
   dispose() {
     this.map.dispose();
+    this.lies.map.dispose();
   }
 }

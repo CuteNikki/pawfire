@@ -12,6 +12,7 @@ export * from './looks';
 export * from './moderation';
 export * from './movement';
 export * from './moves';
+export * from './noise';
 export * from './parties';
 export * from './privacy';
 export * from './props';
