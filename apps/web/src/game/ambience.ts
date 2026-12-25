@@ -7,7 +7,7 @@ import type { Creatures } from './creatures';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
-const REACH = { fire: 17, sea: 34, bird: 42, gull: 75, grasshopper: 16 };
+const REACH = { fire: 17, sea: 34, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
 /** How many of them there are in each season, from 0 to 1. */
 const CRICKETS: Record<Nature, number> = { spring: 0.6, summer: 1, fall: 0.5, winter: 0 };
 const BIRDS: Record<Nature, number> = { spring: 1, summer: 0.8, fall: 0.5, winter: 0.25 };
@@ -51,6 +51,7 @@ export class Ambience {
     rainOnTent: sounds.loop('rainOnTent'),
     waves: sounds.loop('waves'),
     crickets: sounds.loop('crickets'),
+    bee: sounds.loop('bee'),
     fire: sounds.loop('fire'),
   };
   private left: Record<Kind, number> = { bird: 2, gull: 9, owl: 14, grasshopper: 4 };
@@ -74,6 +75,10 @@ export class Ambience {
     loops.rain.set(rain * (1 - 0.7 * this.tented));
     loops.rainOnTent.set(rain * this.tented);
     loops.crickets.set(animals * CRICKETS[nature] * Math.max(0, dark * 2 - 1) * (1 - Math.max(rain, snow)));
+
+    const bee = creatures.closestBee(ears);
+    const buzz = bee ? heardFrom(ears, bee, REACH.bee) : { volume: 0, side: 0 };
+    loops.bee.set(buzz.volume, buzz.side);
 
     const fire = heardFrom(ears, { ...CAMPFIRE, y: terrainHeight(CAMPFIRE.x, CAMPFIRE.z) }, REACH.fire);
     loops.fire.set(fire.volume, fire.side);
