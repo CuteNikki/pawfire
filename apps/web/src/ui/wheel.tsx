@@ -17,8 +17,9 @@ export interface Slice<Id extends string> {
 const SIZE = 304;
 const OUTER = SIZE / 2;
 const INNER = 46;
-/** Where the labels are, a bit further out than the middle of a slice as it's wider there. */
-const LABELS = (OUTER + INNER) / 2 + 6;
+/** How far from the middle the labels are, and the keys that do the same: at the edge, as on a clock. */
+const LABELS = 96;
+const KEYS = OUTER - 13;
 /** Space between the slices. */
 const GAP = 5;
 /** Letting go of the key within this time, in ms, leaves the wheel open to click on. */
@@ -207,31 +208,31 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         </svg>
         {slices.map(({ id, label, icon: Icon, disabled }, i) => {
           const [x, y] = point(i * angle, LABELS);
+          const [keyX, keyY] = point(i * angle, KEYS - LABELS);
           return (
             <button
               key={id}
               type='button'
               disabled={disabled}
               aria-keyshortcuts={String(i + 1)}
-              className={`absolute flex size-16 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${id === pointed ? 'text-primary-foreground' : ''}`}
+              className={`absolute flex size-16 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm leading-tight font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${id === pointed ? 'text-primary-foreground' : ''}`}
               style={{ left: OUTER + x, top: OUTER + y }}
               onClick={() => {
                 onPick(id);
                 close();
               }}
             >
-              <span className='relative' aria-hidden>
-                <Icon className='size-6' />
-                {/* The key that does the same */}
-                {hasKeys && (
-                  <kbd
-                    className={`absolute -top-1 left-full ml-1 rounded-sm border px-1 font-sans text-xs ${id === pointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
-                  >
-                    {i + 1}
-                  </kbd>
-                )}
-              </span>
+              <Icon className='size-6 shrink-0' aria-hidden />
               {label}
+              {hasKeys && (
+                <kbd
+                  aria-hidden
+                  className={`absolute top-1/2 left-1/2 rounded-sm border px-1 font-sans text-xs ${id === pointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
+                  style={{ transform: `translate(-50%, -50%) translate(${keyX}px, ${keyY}px)` }}
+                >
+                  {i + 1}
+                </kbd>
+              )}
             </button>
           );
         })}
