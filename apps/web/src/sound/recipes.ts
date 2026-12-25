@@ -52,6 +52,26 @@ const { PI, sin } = Math;
 /** The notes everything with a tune is made of, which always sound well together. */
 const NOTES = { g4: 392, c5: 523.25, d5: 587.33, e5: 659.25, g5: 783.99, a5: 880, c6: 1046.5, e6: 1318.5, g6: 1568 };
 
+/** What's played for a catch, a new or rare one, and one that got away. */
+const CATCHES = [
+  [NOTES.c5, NOTES.e5, NOTES.g5],
+  [NOTES.g4, NOTES.c5, NOTES.e5],
+  [NOTES.e5, NOTES.g5, NOTES.c6],
+  [NOTES.c5, NOTES.g5, NOTES.e5],
+  [NOTES.g4, NOTES.d5, NOTES.g5],
+  [NOTES.d5, NOTES.e5, NOTES.a5],
+];
+const SPECIALS = [
+  [NOTES.c5, NOTES.e5, NOTES.g5, NOTES.c6, NOTES.e6],
+  [NOTES.g4, NOTES.c5, NOTES.e5, NOTES.g5, NOTES.c6],
+  [NOTES.c5, NOTES.g5, NOTES.e5, NOTES.c6, NOTES.g6],
+];
+const MISSES = [
+  [NOTES.d5, NOTES.g4],
+  [NOTES.e5, NOTES.c5],
+  [NOTES.c5, NOTES.g4],
+];
+
 /** A knock on wood that rings, as of a marimba. */
 function wood(note: number, rings = 0.16) {
   const samples = tone(rings * 5, note, hit(0.002, rings));
@@ -476,7 +496,7 @@ const RECIPES = {
   whip: {
     group: 'world',
     level: 0.26,
-    variants: 3,
+    variants: 8,
     varies: 0.1,
     make: (random) => swish(random, 0.32, slide(500, 2900, 0.16), 0.45),
   },
@@ -484,13 +504,15 @@ const RECIPES = {
   caught: {
     group: 'world',
     level: 0.34,
-    make: () => tune([NOTES.c5, NOTES.e5, NOTES.g5], 0.085, (note) => wood(note)),
+    variants: CATCHES.length,
+    make: (_, variant) => tune(CATCHES[variant] ?? [], 0.085, (note) => wood(note)),
   },
   special: {
     group: 'world',
     level: 0.38,
-    make: () => {
-      const samples = tune([NOTES.c5, NOTES.e5, NOTES.g5, NOTES.c6, NOTES.e6], 0.085, (note) => wood(note, 0.2));
+    variants: SPECIALS.length,
+    make: (_, variant) => {
+      const samples = tune(SPECIALS[variant] ?? [], 0.085, (note) => wood(note, 0.2));
       const longer = add(silence(2), samples);
       return add(longer, bell(NOTES.g6, 0.4), 0.42, 0.3);
     },
@@ -498,7 +520,8 @@ const RECIPES = {
   missed: {
     group: 'world',
     level: 0.26,
-    make: () => tune([NOTES.d5, NOTES.g4], 0.14, (note) => bubble(note, note * 0.8, 0.12)),
+    variants: MISSES.length,
+    make: (_, variant) => tune(MISSES[variant] ?? [], 0.14, (note) => bubble(note, note * 0.8, 0.12)),
   },
 
   // Fire and light
