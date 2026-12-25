@@ -26,7 +26,13 @@ function FindPicture({ find, known }: { find: Find; known: boolean }) {
   }, [find, key, known, session]);
 
   return (
-    picture && <img src={picture} alt='' className={cn('size-full object-cover', !known && 'dark:brightness-50')} />
+    picture && (
+      <img
+        src={picture}
+        alt=''
+        className={cn('size-full object-cover', !known && 'dark:mix-blend-luminosity dark:brightness-50')}
+      />
+    )
   );
 }
 

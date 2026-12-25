@@ -23,7 +23,7 @@
       const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
       if (theme === 'dark' || (theme !== 'light' && prefersDark)) {
         document.documentElement.classList.add('dark');
-        document.querySelector('meta[name="theme-color"]').content = '#2a201b';
+        document.querySelector('meta[name="theme-color"]').content = '#2b2030';
       }
     </script>
     <style>
@@ -41,7 +41,7 @@
         color-scheme: dark;
       }
       .dark #loading {
-        background: oklch(0.255 0.018 50);
+        background: #2b2030;
       }
       #loading.done {
         opacity: 0;

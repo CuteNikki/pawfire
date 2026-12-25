@@ -1,7 +1,7 @@
 import { useStore } from './store';
 
 /** The color browsers put around the page on phones, the same as behind the paw in index.html. */
-const AROUND = { light: '#fbe3c4', dark: '#2a201b' };
+const AROUND = { light: '#fbe3c4', dark: '#2b2030' };
 
 /** Has the interface light or dark, as the player wants it or as everything else on their device is. */
 export function startTheme() {

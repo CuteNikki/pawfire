@@ -29,25 +29,26 @@
   --input: oklch(0.81 0.045 68);
   --ring: oklch(0.68 0.15 50);
   --radius: 0.9rem;
-  /* On top of the world, which is the same by day and by night */
+  /* On top of the world, where it stays dark in light menus too */
   --tag: oklch(0.33 0.045 45);
   --tag-foreground: oklch(0.98 0.016 82);
 }
 
-/* As if by the light of the fire */
+/* Around the ink that the logo is outlined with */
 .dark {
   color-scheme: dark;
 
-  --background: oklch(0.255 0.018 50);
-  --foreground: oklch(0.93 0.022 80);
-  --card: oklch(0.255 0.018 50);
-  --secondary: oklch(0.33 0.028 55);
-  --muted: oklch(0.31 0.024 55);
-  --muted-foreground: oklch(0.75 0.035 72);
-  --accent: oklch(0.38 0.042 55);
-  --destructive: oklch(0.74 0.14 24);
-  --border: oklch(0.38 0.028 55);
-  --input: oklch(0.47 0.038 58);
+  --background: #2b2030;
+  --foreground: oklch(0.94 0.018 80);
+  --card: #2b2030;
+  --secondary: oklch(0.34 0.035 312);
+  --muted: oklch(0.32 0.032 312);
+  --muted-foreground: oklch(0.76 0.025 320);
+  --accent: oklch(0.39 0.045 312);
+  --destructive: oklch(0.74 0.14 18);
+  --border: oklch(0.39 0.035 312);
+  --input: oklch(0.49 0.04 312);
+  --tag: #2b2030;
 }
 
 @theme inline {
