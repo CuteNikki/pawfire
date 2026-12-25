@@ -24,6 +24,8 @@ interface PassingBlock extends Traces {
 
 /** How long it lasts, in ms. Someone else may have the address after that. */
 const LASTS = 24 * 60 * 60_000;
+/** How often they are looked through for those that are over, in ms. */
+const SWEEP = 60_000;
 /** How many someone can have. */
 const MOST = 100;
 
@@ -39,10 +41,17 @@ function isSame(block: PassingBlock, { player, account, browser, address }: Trac
  * who could come back as a guest.
  */
 export class PassingBlocks {
-  /** By the account of whoever blocks them. */
+  /** By the account of whoever blocks them, or by the ban that keeps them from playing. */
   private blocks = new Map<string, PassingBlock[]>();
 
-  constructor(private now: () => number) {}
+  constructor(private now: () => number) {
+    setInterval(() => this.sweep(), SWEEP).unref();
+  }
+
+  /** Addresses are gone after a day, also if nobody asks for them. */
+  sweep() {
+    for (const account of this.blocks.keys()) this.of(account);
+  }
 
   private of(account: string) {
     const left = (this.blocks.get(account) ?? []).filter(({ until }) => until > this.now());
