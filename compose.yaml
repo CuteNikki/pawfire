@@ -1,0 +1,87 @@
+# Runs everything: the game, its website and its database, and a voice server if you want one. The settings are in .env:
+# start with a copy of .env.example. Put it behind a reverse proxy that serves both sites over HTTPS.
+name: pawfire
+
+services:
+  game:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+      args:
+        PUBLIC_URL: ${PUBLIC_URL:?Set it in .env}
+    restart: unless-stopped
+    # Passes on the signal to stop, which Bun wouldn't hear as the first program in the container
+    init: true
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+      PROXIES: ${PROXIES:-0}
+      DATABASE_URL: postgres://pawfire:${DATABASE_PASSWORD:?Set it in .env}@database:5432/pawfire
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+    # For a reverse proxy on the same machine. One in Docker can reach it on a shared network instead: add that in a
+    # compose.override.yaml.
+    ports:
+      - '127.0.0.1:${GAME_PORT:-3002}:3002'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:3002/health']
+      interval: 30s
+
+  website:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_GAME_URL: ${PUBLIC_URL}
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:?Set it in .env}
+    restart: unless-stopped
+    environment:
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_PHONE: ${LEGAL_PHONE:-}
+      LEGAL_HOSTING: ${LEGAL_HOSTING:-}
+    ports:
+      - '127.0.0.1:${SITE_PORT:-3001}:3001'
+
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: pawfire
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_DB: pawfire
+    volumes:
+      - database:/var/lib/postgresql
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'pawfire']
+      interval: 5s
+
+  # Only with COMPOSE_PROFILES=voice
+  voice:
+    image: livekit/livekit-server:v1.14
+    profiles: [voice]
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          # The address at which the internet sees it, which it finds out by itself
+          use_external_ip: true
+        keys:
+          "${LIVEKIT_API_KEY:-}": "${LIVEKIT_API_SECRET:-}"
+    # The first for the reverse proxy, the others for the players' browsers, which reach them directly
+    ports:
+      - '127.0.0.1:7880:7880'
+      - '7881:7881'
+      - '7882:7882/udp'
+    restart: unless-stopped
+
+volumes:
+  database:

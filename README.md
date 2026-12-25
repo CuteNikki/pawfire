@@ -183,6 +183,25 @@ that it reads players' addresses from `X-Forwarded-For`: without it, blocked gue
 
 What it would take to get to Steam and to consoles is in [docs/platforms.md](docs/platforms.md).
 
+## Put it online
+
+[compose.yaml](compose.yaml) runs the game, the website, the database and, if you want one, the voice server. You need Docker and a
+reverse proxy that serves two addresses over HTTPS.
+
+```sh
+cp .env.example .env
+```
+
+Fill in `.env`, which explains each setting, then start it. The same command updates it after a `git pull`:
+
+```sh
+docker compose up -d --build
+```
+
+The game is at port 3002 and the website at 3001, both only for this machine: point the reverse proxy there. `/ws` needs
+WebSockets, which some proxies have to be told. With voice chat, port 7880 needs an address as well, and 7881 (TCP) and 7882 (UDP) have to
+be open to the internet.
+
 ## Accounts
 
 Players can sign in with Discord to have their name, characters and catches on all their devices. Without an account, or on a

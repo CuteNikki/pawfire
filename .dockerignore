@@ -1,0 +1,9 @@
+# What the images are built without: installed and built inside them, secret, or not needed
+**/node_modules
+**/dist
+**/.next
+**/.env*
+**/*.tsbuildinfo
+.git
+branding
+docs
