@@ -68,7 +68,10 @@ const parties =
   friends &&
   new Parties(friends, (party, member, account, send) => {
     void voice
-      ?.passFor(member, `party-${party}`, moderation?.mayAccountTalk(account))
+      ?.passFor(member, `party-${party}`, {
+        listensOnly: account === null,
+        mayTalk: account === null || moderation?.mayAccountTalk(account),
+      })
       .then((pass) => send({ type: 'party-voice', party, member, ...pass }));
   });
 if (moderation) moderation.onVoice = (account) => parties?.renew(account);
@@ -131,10 +134,11 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     // It may have been their last visit
     if (socket.readyState !== WebSocket.OPEN) return;
     moderation?.arrive(id);
-    // Without an account, someone who bothers others would just be the next guest. Where nobody has one, it's for everyone.
-    if (voice && visitors && visitor === null) send({ type: 'voice-closed' });
-    else
-      void voice?.passFor(id, event.camp ?? 'everyone', moderation?.mayTalk(person)).then((pass) => {
+    // Without an account, someone who bothers others would just be the next guest. Where nobody has one, everyone can talk.
+    const listensOnly = visitors !== null && visitor === null;
+    void voice
+      ?.passFor(id, event.camp ?? 'everyone', { listensOnly, mayTalk: moderation?.mayTalk(person) })
+      .then((pass) => {
         if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
       });
     const remove = () => {

@@ -1,5 +1,7 @@
 import type { LocalTrackPublication, Room } from 'livekit-client';
 
+import type { VoicePass } from '@campfire/shared';
+
 import { sounds } from '../sound/sounds';
 import { addLine, useStore } from '../store';
 import type { Microphone } from './microphone';
@@ -7,12 +9,6 @@ import { VoiceSound, type Heard } from './sound';
 
 /** Those close by, or the player's party. */
 export type ChannelKind = 'near' | 'party';
-
-/** What lets the player into a voice chat. */
-export interface Pass {
-  url: string;
-  token: string;
-}
 
 /** The settings each of them has for itself. */
 const MODES = { near: 'microphone', party: 'partyMicrophone' } as const;
@@ -28,7 +24,7 @@ const AGAIN = 10_000;
 /** One voice chat the player is in. */
 export class Channel {
   readonly sounds = new Map<string, VoiceSound>();
-  private pass: Pass | null = null;
+  private pass: VoicePass | null = null;
   private room: Room | null = null;
   private isConnected = false;
   /** Who gets the player's voice, and whose they get. */
@@ -60,7 +56,8 @@ export class Channel {
 
   private tell() {
     const { kind, pass, isConnected, isOn } = this;
-    useStore.setState(({ channels }) => ({ channels: { ...channels, [kind]: pass && { isConnected, isOn } } }));
+    const state = pass && { isConnected, isOn, listensOnly: pass.listensOnly };
+    useStore.setState(({ channels }) => ({ channels: { ...channels, [kind]: state } }));
   }
 
   /** The player changed something in the settings. */
@@ -74,7 +71,7 @@ export class Channel {
   }
   private mode: 'push' | 'open' = 'push';
 
-  enter(pass: Pass) {
+  enter(pass: VoicePass) {
     this.disconnect();
     this.pass = pass;
     this.tell();
@@ -192,7 +189,7 @@ export class Channel {
   }
 
   private setMicrophone(on: boolean) {
-    this.wanted = on && this.isConnected && !useStore.getState().bars.voice;
+    this.wanted = on && this.isConnected && !this.pass?.listensOnly && !useStore.getState().bars.voice;
     void this.applyMicrophone();
   }
 

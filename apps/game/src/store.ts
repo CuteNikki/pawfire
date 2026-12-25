@@ -142,15 +142,13 @@ interface State {
   /** Whether the player holds their lantern or torch. */
   light: boolean;
   /** The voice chats there are for the player, and whether their microphone is on in them. */
-  channels: Record<ChannelKind, { isConnected: boolean; isOn: boolean } | null>;
+  channels: Record<ChannelKind, { isConnected: boolean; isOn: boolean; listensOnly: boolean } | null>;
   /** What the player can't do for now, and why. */
   bars: Bars;
   /** For those who look after the game: whether nobody sees them, whether they fly, and how many reports are open. */
   ghost: { hidden: boolean; flying: boolean };
   reports: number;
   asking: Asking | null;
-  /** Whether there is voice chat, but not for them, as they have no account. */
-  voiceClosed: boolean;
   /** Their party, and those who want them in theirs. */
   party: Party | null;
   partyInvites: PartyInvite[];
@@ -207,7 +205,6 @@ export const useStore = create<State>(() => ({
   party: null,
   partyInvites: [],
   muted: {},
-  voiceClosed: false,
   chat: [],
   whisperTo: null,
   toParty: false,
@@ -376,7 +373,6 @@ export function applyEvent(event: ServerEvent) {
         error: null,
         players: Object.fromEntries(event.players.map((player) => [player.id, someoneOf(player)])),
         you: event.you,
-        voiceClosed: false,
         bars: {},
       });
       break;
@@ -441,9 +437,6 @@ export function applyEvent(event: ServerEvent) {
       break;
     case 'correct':
       if (event.by) addLine(null, `${event.by} brought you here`);
-      break;
-    case 'voice-closed':
-      useStore.setState({ voiceClosed: true });
       break;
     case 'party':
       useStore.setState({

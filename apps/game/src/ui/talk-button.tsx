@@ -15,14 +15,12 @@ const TALKS = {
   party: { label: 'Talk to your party (B)', code: 'KeyB', on: Headset, off: Headset },
 };
 
-const sayClosed = () =>
-  addLine(null, 'Voice chat is only for players with an account. Sign in under Menu > Account', 'error');
+const saySignIn = () => addLine(null, 'Guests can only listen. Sign in under Menu > Account to talk', 'error');
 
 /** Shows whether those close by, or the party, can hear the player, and turns their microphone on. */
 export function TalkButton({ session, kind }: { session: Session; kind: ChannelKind }) {
-  /** They could talk if they had an account. */
-  const isClosed = useStore((state) => kind === 'near' && state.voiceClosed);
-  const shown = useStore((state) => state.settings.voice && (isClosed || state.channels[kind] !== null));
+  const shown = useStore((state) => state.settings.voice && state.channels[kind] !== null);
+  const listensOnly = useStore((state) => state.channels[kind]?.listensOnly ?? false);
   const isConnected = useStore((state) => state.channels[kind]?.isConnected ?? false);
   const on = useStore((state) => state.channels[kind]?.isOn ?? false);
   const { label, code, ...icons } = TALKS[kind];
@@ -38,7 +36,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
         if (event.code !== code) return;
-        if (isClosed) sayClosed();
+        if (listensOnly) saySignIn();
         else if (!isBarred('voice')) voice.press(kind, true);
       },
       { signal },
@@ -47,7 +45,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
     window.addEventListener('keyup', (event) => event.code === code && voice.press(kind, false), { signal });
     window.addEventListener('blur', () => voice.press(kind, false), { signal });
     return () => listeners.abort();
-  }, [session, shown, isClosed, kind, code]);
+  }, [session, shown, listensOnly, kind, code]);
 
   if (!shown) return null;
   return (
@@ -57,9 +55,9 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       variant={on ? 'default' : 'secondary'}
       className={cn('pointer-events-auto rounded-full shadow-md', !on && 'bg-card')}
       aria-pressed={on}
-      disabled={!isConnected && !isClosed}
+      disabled={!isConnected && !listensOnly}
       onClick={() => {
-        if (isClosed) sayClosed();
+        if (listensOnly) saySignIn();
         else if (!isBarred('voice')) session.voice.toggle(kind);
       }}
     >

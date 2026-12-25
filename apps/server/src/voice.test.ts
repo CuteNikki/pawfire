@@ -28,3 +28,11 @@ test('a pass is for one player at one camp, who can only talk and listen', async
   });
   expect(video?.roomAdmin).toBeUndefined();
 });
+
+test('whoever only listens can not talk, whatever their browser does', async () => {
+  const verifier = new TokenVerifier(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+  const pass = await setUpVoice(env)?.passFor('guest', 'BCDFGH', { listensOnly: true });
+  expect(pass?.listensOnly).toBe(true);
+  const { video } = await verifier.verify(pass?.token ?? '');
+  expect(video).toMatchObject({ canPublish: false, canSubscribe: true });
+});

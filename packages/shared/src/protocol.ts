@@ -164,6 +164,14 @@ export type ClientEvent =
   /** Only for developers: tell something to everyone who plays. */
   | { type: 'announce'; text: string };
 
+/** What lets someone into a voice chat. */
+export interface VoicePass {
+  url: string;
+  token: string;
+  /** They have no account, so they hear others but can't talk. */
+  listensOnly: boolean;
+}
+
 export type ServerEvent =
   /** `time` is the server's clock in ms, here and below. */
   | {
@@ -244,14 +252,12 @@ export type ServerEvent =
   | { type: 'party'; party: Party | null; invites: PartyInvite[]; news: PartyNews | null }
   /** Someone in their party wrote to it, who may be themselves. */
   | { type: 'party-chat'; id: string; name: string; text: string }
-  /** What lets them talk to their party, on servers with voice chat. */
-  | { type: 'party-voice'; party: string; member: string; url: string; token: string }
+  /** What lets them hear their party and talk to it, on servers with voice chat. */
+  | ({ type: 'party-voice'; party: string; member: string } & VoicePass)
   /** The leader of their party went to another camp, so they go there too. */
   | { type: 'follow'; name: string; camp: { code: string | null; name: string } }
   /** What lets them into the camp's voice chat, on servers that have one. */
-  | { type: 'voice'; url: string; token: string }
-  /** There is one, but only for those with an account. */
-  | { type: 'voice-closed' }
+  | ({ type: 'voice' } & VoicePass)
   /** The server didn't accept a move: go back here. Or someone who looks after the game, `by` name, put them there. */
   | { type: 'correct'; pose: Pose; by?: string }
   /** Someone looks after the game, or doesn't anymore. They hear themselves what it lets them do, and whether a developer has just decided it. */

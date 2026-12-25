@@ -1,7 +1,9 @@
+import type { VoicePass } from '@campfire/shared';
+
 import { relationTo } from '../friends';
 import { partyOthers } from '../party';
 import { useStore } from '../store';
-import { Channel, type ChannelKind, type Pass } from './channel';
+import { Channel, type ChannelKind } from './channel';
 import { whoIsNear, type Ears } from './hearing';
 import { Microphone } from './microphone';
 import type { Heard } from './sound';
@@ -53,7 +55,7 @@ export class Voice {
   }
 
   /** The player came to a camp, or came back to it. */
-  enterCamp(pass: Pass) {
+  enterCamp(pass: VoicePass) {
     this.channels.near.enter(pass);
   }
 
@@ -64,7 +66,7 @@ export class Voice {
   }
 
   /** They are in a party. It goes on while they go from camp to camp. */
-  enterParty({ party, member, ...pass }: Pass & { party: string; member: string }) {
+  enterParty({ party, member, ...pass }: VoicePass & { party: string; member: string }) {
     if (party === this.party && member === this.member && this.channels.party.isOpen) return;
     this.party = party;
     this.member = member;
