@@ -24,6 +24,8 @@ export class Voice {
   private channels: Record<ChannelKind, Channel>;
   /** The party the player can talk to. */
   private party: string | null = null;
+  /** What they go by there. */
+  private member: string | null = null;
   private near: ReadonlySet<string> = new Set();
   /** Whose microphone was on, by their ids at the camp. */
   private shown = new Set<string>();
@@ -62,15 +64,16 @@ export class Voice {
   }
 
   /** They are in a party. It goes on while they go from camp to camp. */
-  enterParty(party: string, pass: Pass) {
-    if (party === this.party && this.channels.party.isOpen) return;
+  enterParty({ party, member, ...pass }: Pass & { party: string; member: string }) {
+    if (party === this.party && member === this.member && this.channels.party.isOpen) return;
     this.party = party;
+    this.member = member;
     this.channels.party.enter(pass);
   }
 
   leaveParty() {
     if (this.party === null) return;
-    this.party = null;
+    this.party = this.member = null;
     this.channels.party.leave();
     this.rest();
   }

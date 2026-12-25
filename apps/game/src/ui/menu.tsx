@@ -1,11 +1,11 @@
-import { LogOut, Map, Signpost, Tent } from 'lucide-react';
+import { LogOut, Map, Shield, Signpost, Tent } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
 
 import { DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
-import { useStore } from '@/store';
+import { myRole, useStore } from '@/store';
 
 import { useCampList } from './camps';
 import { Logo } from './logo';
@@ -34,6 +34,8 @@ function List({
   const hasAccounts = useStore((state) => state.account !== null);
   const about = useStore((state) => state.camp?.about);
   const players = useStore((state) => Object.keys(state.players).length);
+  const isStaff = useStore((state) => myRole(state) !== null);
+  const reports = useStore((state) => state.reports);
   const { answer } = useCampList();
   const others = answer?.camps.filter(({ code }) => code !== about?.code).length;
   const opens = (page: MenuPage) => ({ onClick: () => onOpen(page) });
@@ -65,6 +67,15 @@ function List({
                   ? `${count(others, 'camp')} to visit`
                   : 'Make one, or use a code'
             }
+          />
+        )}
+        {isStaff && (
+          <Entry
+            {...opens('moderation')}
+            icon={<Shield />}
+            title='Moderation'
+            status={reports ? count(reports, 'open report') : 'Players, bans and tools'}
+            asks={reports > 0}
           />
         )}
       </Entries>

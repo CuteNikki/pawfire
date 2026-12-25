@@ -4,6 +4,7 @@ import {
   CAMPFIRE,
   DANCE_MOVES,
   describeSnack,
+  FLIGHT,
   FLOAT_DEPTH,
   hasAurora,
   hasFish,
@@ -109,6 +110,10 @@ const SHADOW_REACH = { menu: 9, play: 26 };
 const NEIGHBOR = { near: 2.5, far: 3 };
 /** The most one of them can be above the other. */
 const SAME_LEVEL = 0.6;
+/** Whoever is put further away than this, in metres, is there at once instead of the camera gliding over. */
+const LEAP = 5;
+/** How quickly those who fly get to their speed, and stop. */
+const FLIGHT_EASE = 7;
 /** What whoever opens their arms whispers. */
 const OFFERS = ['Hug?', 'Hug? :3', 'Wanna hug?'] as const;
 /** How far those who hug are apart, in metres. */
@@ -347,6 +352,8 @@ export class Game {
   private before: Before | null = null;
   /** How long it has been in deep water, in seconds. */
   private sinking: number | null = null;
+  /** Whether they fly, as those who look after the game can, or are on their way down from that. */
+  private flight: 'up' | 'landing' | null = null;
   /** The edge it's about to sit down on. `left` is how much longer it tries to get there, in seconds. */
   private seat: { x: number; z: number; yaw: number; left: number; arrive: () => void } | null = null;
   /** Who pats the player. */
@@ -519,6 +526,16 @@ export class Game {
     const round = (value: number) => Math.round(value * 1000) / 1000;
     const { x, y, z, grounded } = this.body;
     return { x: round(x), y: round(y), z: round(z), yaw: round(this.yaw), speed: round(this.speed), grounded };
+  }
+
+  /** Takes off, or comes down again. Only those who look after the game can. */
+  fly(on: boolean) {
+    if (on) this.send({ type: 'ghost', flying: true });
+    else if (this.flight) this.flight = 'landing';
+  }
+
+  get isFlying() {
+    return this.flight === 'up';
   }
 
   /** Busy with someone, which decides where to look. */
@@ -892,9 +909,19 @@ export class Game {
           ...this.others.values(),
         ]);
         break;
-      case 'correct':
+      case 'ghost':
+        // Until they are down, the server lets them fall from as high as they are
+        if (!event.flying) this.flight = null;
+        else if (this.flight !== 'landing') this.flight = 'up';
+        break;
+      case 'correct': {
         // Whoever is going under ends up on the beach anyway, and would only start over
-        if (this.sinking === null) this.moveTo(event.pose);
+        if (this.sinking !== null && event.by === undefined) break;
+        const isFar = Math.hypot(event.pose.x - this.body.x, event.pose.z - this.body.z) > LEAP;
+        this.moveTo(event.pose);
+        // Nobody wants to watch the whole way there
+        if (isFar) this.orbit.snap(this.eyes());
+      }
     }
   }
 
@@ -914,6 +941,7 @@ export class Game {
   /** Back to the menu. */
   stop() {
     this.playing = false;
+    this.flight = null;
     mouse.stop();
     this.posing = null;
     this.me.angler.stop();
@@ -1501,7 +1529,42 @@ export class Game {
     this.sendPose(performance.now());
   }
 
+  /** Straight ahead, up, down and through everything. */
+  private soar(seconds: number) {
+    const { body, controls, orbit } = this;
+    // On phones, every tap gives a little push
+    if (controls.takeJump()) this.drift.y = FLIGHT.speed;
+    const { x: side, y: back } = controls.direction();
+    const [sin, cos] = [Math.sin(orbit.yaw), Math.cos(orbit.yaw)];
+    const way = new THREE.Vector3(side * cos + back * sin, controls.lift, back * cos - side * sin);
+    way.clampLength(0, 1).multiplyScalar(controls.run ? FLIGHT.fast : FLIGHT.speed);
+    this.drift.lerp(way, 1 - Math.exp(-FLIGHT_EASE * seconds));
+
+    const [x, z] = [body.x + this.drift.x * seconds, body.z + this.drift.z * seconds];
+    if (!land.isTooFar(x, z)) Object.assign(body, { x, z });
+    const floor = Math.max(land.terrainHeight(body.x, body.z), 0);
+    body.y = THREE.MathUtils.clamp(body.y + this.drift.y * seconds, floor, FLIGHT.top);
+    body.grounded = false;
+    body.rise = 0;
+    const pace = Math.hypot(way.x, way.z);
+    if (pace > 0) this.yaw += turn(this.yaw, Math.atan2(way.x, way.z)) * (1 - Math.exp(-10 * seconds));
+    if (way.lengthSq() > 0) this.me.cat.stopLooping();
+    this.speed = Math.hypot(this.drift.x, this.drift.z);
+    this.errand = this.before = this.seat = this.heading = null;
+  }
+  private drift = new THREE.Vector3();
+
   private walk(seconds: number) {
+    this.orbit.keepsUp = this.flight !== null;
+    if (this.flight === 'up') {
+      this.soar(seconds);
+      return;
+    }
+    if (this.flight === 'landing' && this.body.grounded) {
+      this.flight = null;
+      this.sendPose(performance.now());
+      this.send({ type: 'ghost', flying: false });
+    }
     if (this.sinking !== null) {
       this.sink(seconds, this.sinking);
       return;

@@ -60,6 +60,7 @@ test('suggests commands, and then names', () => {
     '/unmute',
     '/block',
     '/unblock',
+    '/report',
     '/time',
     '/weather',
     '/season',
@@ -230,4 +231,19 @@ test('parties have their own words, as in other games', () => {
   expect(suggest('/p k', [], { ...circle, role: 'leader' })).toEqual([{ kind: 'party', word: 'kick' }]);
   expect(found('/p kick ')).toEqual(['Cy']);
   expect(found('/party invite @a')).toEqual(['Ana']);
+});
+
+test('only those who look after the game find out about their commands', () => {
+  const asMod = (line: string) => readCommand(line, people, { ...NOBODY, staff: 'moderator' });
+  expect(read('/fly')).toEqual({ error: expect.stringContaining('There is no /fly') });
+  expect(names('/fl')).toEqual([]);
+  expect(asMod('/fly')).toEqual({ name: 'fly' });
+  expect(asMod('/tp @Mochi')).toEqual({ name: 'goto', to: mochi });
+  expect(asMod('/moderate Clover')).toEqual({ error: expect.any(String) });
+  expect(asMod('/announce hi')).toEqual({ error: expect.any(String) });
+  expect(readCommand('/announce hi there', people, { ...NOBODY, staff: 'developer' })).toEqual({
+    name: 'announce',
+    text: 'hi there',
+  });
+  expect(read('/report @Mo')).toEqual({ name: 'report', to: mo });
 });

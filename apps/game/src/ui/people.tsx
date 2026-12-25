@@ -35,7 +35,7 @@ export function Row({
             <span className='truncate'>{name}</span>
             {mark}
           </p>
-          {status && <p className='truncate text-sm text-muted-foreground'>{status}</p>}
+          {status && <p className='line-clamp-2 text-sm wrap-anywhere text-muted-foreground'>{status}</p>}
         </div>
         {buttons}
       </div>

@@ -1,11 +1,21 @@
 import {
   Ban,
+  DoorClosed,
+  DoorOpen,
+  Flag,
+  Gavel,
   Hand,
   HandHeart,
   Headset,
   Heart,
   MessageCircle,
+  MessageCircleOff,
+  MicOff,
   Music,
+  Shield,
+  ShieldPlus,
+  Tent,
+  TriangleAlert,
   Undo2,
   UserPlus,
   UserRound,
@@ -16,21 +26,33 @@ import {
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { MEASURES, outranks, type Measure } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
-import { useCursor } from '@/mouse';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
-import { useStore } from '@/store';
+import { myRole, useStore, type Asking } from '@/store';
 
 import { ActionKey } from './key';
-import { blockQuestion, Sure } from './sure';
 import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
-type Interaction = 'give' | 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'block' | 'unblock';
+/** What is asked about once more, or needs a reason. */
+type Asked = Exclude<Asking['about'], 'measure'>;
+type Interaction =
+  'give' | 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'unblock' | Asked | `measure ${Measure}`;
+
+const ASKED: readonly Interaction[] = ['block', 'report', 'send-out', 'keep-out', 'appoint'] satisfies Asked[];
+const isAsked = (interaction: Interaction): interaction is Asked => ASKED.includes(interaction);
+
+const MEASURE_SLICES: readonly Slice<Interaction>[] = [
+  { id: 'measure warn', label: 'Warn', icon: TriangleAlert },
+  { id: 'measure kick', label: 'Kick', icon: DoorOpen },
+  { id: 'measure chat', label: 'Chat ban', icon: MessageCircleOff },
+  { id: 'measure voice', label: 'Voice ban', icon: MicOff },
+  { id: 'measure game', label: 'Ban', icon: Gavel },
+];
 
 interface Props {
   session: Session;
@@ -44,9 +66,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const name = useStore(({ players }) => (neighbor ? players[neighbor.id]?.name : undefined));
   const hasAccounts = useStore((state) => state.account !== null);
   const relation = useStore(({ friends }) => (neighbor ? relationTo(neighbor.id, friends) : null));
-  /** Whom they may block, once they've said so again. */
-  const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
-  useCursor(blocking !== null);
+  const role = useStore(myRole);
+  const theirs = useStore(({ players }) => (neighbor && players[neighbor.id]?.role) || null);
+  const isOwner = useStore(({ players, you }) => (you && players[you]?.isOwner) || false);
   const there = neighbor !== null && name !== undefined;
   const hasVoice = useStore((state) => state.channels.near !== null);
   const isMuted = useStore(({ muted }) => neighbor !== null && neighbor.id in muted);
@@ -106,9 +128,26 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
           isBlocked
             ? { id: 'unblock' as const, label: 'Unblock', icon: Undo2 }
             : { id: 'block' as const, label: 'Block', icon: Ban },
+          { id: 'report' as const, label: 'Report', icon: Flag },
         ]
       : []),
   ];
+  /** For the owner of the camp, and for those who look after all of them. */
+  const camp: Slice<Interaction>[] =
+    isOwner && !theirs
+      ? [
+          { id: 'send-out', label: 'Send out', icon: DoorOpen },
+          { id: 'keep-out', label: 'Keep out', icon: DoorClosed },
+        ]
+      : [];
+  const moderation: Slice<Interaction>[] = outranks(role, theirs)
+    ? [
+        ...MEASURE_SLICES,
+        ...(role === 'developer' && !theirs
+          ? [{ id: 'appoint' as const, label: 'Pick as mod', icon: ShieldPlus }]
+          : []),
+      ]
+    : [];
   const slices: Entry<Interaction>[] = [
     {
       id: 'group cuddle',
@@ -122,6 +161,8 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     },
     { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...groupOf({ id: 'group player', label: 'Player', icon: UserRound }, manage),
+    ...groupOf({ id: 'group camp', label: 'Camp', icon: Tent }, camp),
+    ...groupOf({ id: 'group moderation', label: 'Moderate', icon: Shield }, moderation),
     ...(gives ? [{ id: 'give' as const, label: 'Offer food', icon: Utensils, disabled: !hungry }] : []),
     // Last, so that all others have the same number either way
     ...(danced ? [{ id: 'dance' as const, label: 'Dance along', icon: Music, disabled: !dances }] : []),
@@ -135,8 +176,11 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'party') void inviteToParty({ id: neighbor.id, name });
     else if (interaction === 'mute') void setMuted(neighbor.id, name, !isMuted);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
-    else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
-    else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true }, toParty: false });
+    else if (isAsked(interaction)) useStore.setState({ asking: { about: interaction, id: neighbor.id, name } });
+    else if (interaction !== 'whisper') {
+      const measure = MEASURES.find((one) => interaction === `measure ${one}`);
+      if (measure) useStore.setState({ asking: { about: 'measure', target: { player: neighbor.id }, name, measure } });
+    } else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true }, toParty: false });
   };
 
   useEffect(() => {
@@ -198,27 +242,6 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
           {name}
         </span>
       </Wheel>
-      <Dialog open={blocking !== null} onOpenChange={(open) => !open && setBlocking(null)}>
-        {blocking && (
-          <DialogContent
-            aria-describedby={undefined}
-            data-keys
-            // To the game
-            onCloseAutoFocus={(event) => event.preventDefault()}
-          >
-            <DialogTitle className='font-display text-2xl font-normal'>Block</DialogTitle>
-            <Sure
-              question={blockQuestion(blocking.name)}
-              action='Block'
-              onYes={() => {
-                void blockPlayer(blocking.id, blocking.name);
-                setBlocking(null);
-              }}
-              onNo={() => setBlocking(null)}
-            />
-          </DialogContent>
-        )}
-      </Dialog>
     </>
   );
 }

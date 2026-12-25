@@ -192,7 +192,7 @@ export class Channel {
   }
 
   private setMicrophone(on: boolean) {
-    this.wanted = on && this.isConnected;
+    this.wanted = on && this.isConnected && !useStore.getState().bars.voice;
     void this.applyMicrophone();
   }
 

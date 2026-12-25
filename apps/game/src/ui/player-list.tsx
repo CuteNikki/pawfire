@@ -1,18 +1,19 @@
 import { Crown, Ellipsis, MessageCircle, Users, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { MAX_PLAYERS } from '@campfire/shared';
+import { MAX_PLAYERS, outranks } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
+import type { Session } from '@/session';
 import { useMenuSound } from '@/sound/interface';
-import { useStore, type Someone } from '@/store';
+import { myRole, useStore, type Someone } from '@/store';
 
-import { blockQuestion, Sure } from './sure';
+import { RoleBadge } from './role-badge';
 
 /** Whether Tab is held. Whoever is going through the buttons with it keeps it for that. */
 function useTabHeld() {
@@ -40,23 +41,27 @@ function useTabHeld() {
 }
 
 /** What can be done about someone, besides writing to them. */
-function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+function PlayerActions({
+  session,
+  id,
+  name,
+  onDone,
+}: {
+  session: Session;
+  id: string;
+  name: string;
+  onDone: () => void;
+}) {
   const relation = useStore(({ friends }) => relationTo(id, friends));
   const asked = useStore((state) => partyAsk(id, state));
-  const [blocking, setBlocking] = useState(false);
-  if (blocking) {
-    return (
-      <Sure
-        question={blockQuestion(name)}
-        action='Block'
-        onYes={() => {
-          void blockPlayer(id, name);
-          onDone();
-        }}
-        onNo={onDone}
-      />
-    );
-  }
+  const mine = useStore(myRole);
+  const theirs = useStore(({ players }) => players[id]?.role ?? null);
+  const isOwner = useStore(({ players, you }) => (you && players[you]?.isOwner) || false);
+  /** Asks once more, or for the reason. */
+  const ask = (about: 'block' | 'report' | 'send-out' | 'keep-out' | 'appoint') => {
+    useStore.setState({ asking: { about, id, name } });
+    onDone();
+  };
   return (
     <div className='grid grid-cols-2 gap-2 *:last:odd:col-span-full'>
       <Button
@@ -89,7 +94,7 @@ function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone:
         className='font-bold'
         onClick={() => {
           if (relation !== 'blocked') {
-            setBlocking(true);
+            ask('block');
             return;
           }
           void unblockPlayer(id, name);
@@ -98,18 +103,63 @@ function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone:
       >
         {relation === 'blocked' ? 'Unblock' : 'Block'}
       </Button>
+      <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('report')}>
+        Report
+      </Button>
+      {isOwner && !theirs && (
+        <>
+          <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('send-out')}>
+            Send out
+          </Button>
+          <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('keep-out')}>
+            Keep out
+          </Button>
+        </>
+      )}
+      {mine && (
+        <Button
+          variant='outline'
+          size='sm'
+          className='font-bold'
+          onClick={() => {
+            session.goTo(id);
+            onDone();
+          }}
+        >
+          Go to
+        </Button>
+      )}
+      {outranks(mine, theirs) && (
+        <Button
+          variant='outline'
+          size='sm'
+          className='font-bold'
+          onClick={() => {
+            useStore.setState({ asking: { about: 'measure', target: { player: id }, name, measure: 'warn' } });
+            onDone();
+          }}
+        >
+          Moderate
+        </Button>
+      )}
+      {mine === 'developer' && !theirs && (
+        <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('appoint')}>
+          Pick as mod
+        </Button>
+      )}
     </div>
   );
 }
 
 interface RowProps {
+  session: Session;
   id: string;
   someone: Someone;
   isYou: boolean;
   onWhisper: () => void;
 }
 
-function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper }: RowProps) {
+function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, isYou, onWhisper }: RowProps) {
   const hasAccounts = useStore((state) => state.account !== null);
   const isBlocked = useStore(({ friends }) => relationTo(id, friends) === 'blocked');
   const hasVoice = useStore((state) => state.channels.near !== null);
@@ -129,6 +179,7 @@ function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper 
               <span className='sr-only'>Owns this camp</span>
             </span>
           )}
+          <RoleBadge role={role} />
         </span>
         {isYou ? (
           <span className='rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground'>You</span>
@@ -175,13 +226,13 @@ function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper 
           </span>
         )}
       </div>
-      {open && <PlayerActions id={id} name={name} onDone={() => setOpen(false)} />}
+      {open && <PlayerActions session={session} id={id} name={name} onDone={() => setOpen(false)} />}
     </li>
   );
 }
 
 /** How many players there are. Click it, or hold Tab, to see who. */
-export function PlayerList() {
+export function PlayerList({ session }: { session: Session }) {
   const players = useStore((state) => state.players);
   const you = useStore((state) => state.you);
   const about = useStore((state) => state.camp?.about);
@@ -225,6 +276,7 @@ export function PlayerList() {
           {rows.map(([id, someone]) => (
             <PlayerRow
               key={id}
+              session={session}
               id={id}
               someone={someone}
               isYou={id === you}

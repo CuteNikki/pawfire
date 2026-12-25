@@ -15,7 +15,7 @@ import {
   type Weather,
 } from '@campfire/shared';
 import {
-  COMMANDS,
+  commandsFor,
   isQuestion,
   NOBODY,
   readCommand,
@@ -27,12 +27,14 @@ import {
   type Asked,
   type ChangeOf,
   type Circle,
+  type Command,
   type Suggestion,
 } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationTo, unblock } from '@/friends';
 import { isForInterface } from '@/game/controls';
+import { isBarred } from '@/moderation';
 import { setMuted } from '@/mutes';
 import {
   callParty,
@@ -50,14 +52,14 @@ import {
   setPublic,
 } from '@/party';
 import type { Session } from '@/session';
-import { addLine, useStore } from '@/store';
+import { addLine, myRole, useStore } from '@/store';
 
 import { statusOf } from './friends';
 import { whereIs } from './party';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
 
 function showHelp() {
-  for (const command of COMMANDS) {
+  for (const command of commandsFor({ staff: myRole() })) {
     const isShorter = command.short && command.short.length < command.name.length;
     addLine(usageOf(command), isShorter ? `${command.about}. Short: /${command.short}` : command.about);
   }
@@ -107,6 +109,18 @@ async function tell(action: Promise<boolean>, done: string) {
   else addLine(null, "That didn't work. Try again in a moment.", 'error');
 }
 
+/** The commands that are about someone at the camp. */
+const WITH_NAME: readonly Command['name'][] = [
+  'whisper',
+  'mute',
+  'unmute',
+  'block',
+  'report',
+  'goto',
+  'bring',
+  'moderate',
+];
+
 /** For a label elsewhere to open it. */
 export const CHAT_INPUT = 'chat-input';
 
@@ -128,6 +142,7 @@ export function ChatField({ session }: { session: Session }) {
     party: partyOthers({ party }),
     role: party && (isLeader({ party }) ? 'leader' : 'member'),
     isPublic: party?.isPublic ?? false,
+    staff: useStore(myRole),
   };
   const device = useStore((state) => state.device);
   const [text, setText] = useState('');
@@ -321,8 +336,27 @@ export function ChatField({ session }: { session: Session }) {
       useStore.setState({ toParty: true, whisperTo: null });
       return;
     }
-    session.sayToParty(message);
+    if (!isBarred('chat')) session.sayToParty(message);
     input.current?.blur();
+  };
+
+  /** What only those who look after the game do, and reporting someone to them. */
+  const moderate = (
+    asked: Extract<Asked, { name: 'fly' | 'vanish' | 'goto' | 'bring' | 'moderate' | 'report' | 'announce' }>,
+  ) => {
+    write('');
+    input.current?.blur();
+    const { ghost } = useStore.getState();
+    if (asked.name === 'fly') session.setFlying(!ghost.flying);
+    else if (asked.name === 'vanish') session.setHidden(!ghost.hidden);
+    else if (asked.name === 'announce') session.announce(asked.text);
+    else if ('to' in asked) {
+      const { id, name } = asked.to;
+      if (asked.name === 'goto') session.goTo(id);
+      else if (asked.name === 'bring') session.bring(id);
+      else if (asked.name === 'report') useStore.setState({ asking: { about: 'report', id, name } });
+      else useStore.setState({ asking: { about: 'measure', target: { player: id }, name, measure: 'warn' } });
+    }
   };
 
   /** Sends what was typed, or keeps it there if something is wrong with it. */
@@ -367,6 +401,18 @@ export function ChatField({ session }: { session: Session }) {
       setParty(asked);
       return;
     }
+    if (
+      asked?.name === 'fly' ||
+      asked?.name === 'vanish' ||
+      asked?.name === 'goto' ||
+      asked?.name === 'bring' ||
+      asked?.name === 'moderate' ||
+      asked?.name === 'report' ||
+      asked?.name === 'announce'
+    ) {
+      moderate(asked);
+      return;
+    }
     if (asked?.name === 'partychat' || (toParty && !asked)) {
       writeToParty(asked?.text ?? text);
       return;
@@ -389,7 +435,10 @@ export function ChatField({ session }: { session: Session }) {
     write('');
     // Only a name so far, so the message comes next
     if (asked && !message) return;
-    if (message) session.say(message, to?.id);
+    if (message && !isBarred('chat')) {
+      if (to || !useStore.getState().ghost.hidden) session.say(message, to?.id);
+      else addLine(null, "Nobody sees you right now, so you can't write to everyone", 'error');
+    }
     input.current?.blur();
   };
 
@@ -428,11 +477,7 @@ export function ChatField({ session }: { session: Session }) {
       showHelp();
       write('');
     } else {
-      write(
-        ['whisper', 'mute', 'unmute', 'block'].includes(picked.command.name)
-          ? `/${picked.command.name} @`
-          : `/${picked.command.name} `,
-      );
+      write(WITH_NAME.includes(picked.command.name) ? `/${picked.command.name} @` : `/${picked.command.name} `);
     }
   };
 

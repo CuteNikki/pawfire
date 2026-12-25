@@ -3,6 +3,7 @@ import { Headset, Mic, MicOff } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { isForInterface } from '@/game/controls';
+import { isBarred } from '@/moderation';
 import type { Session } from '@/session';
 import { addLine, useStore } from '@/store';
 import type { ChannelKind } from '@/voice/channel';
@@ -38,7 +39,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
         if (event.code !== code) return;
         if (isClosed) sayClosed();
-        else voice.press(kind, true);
+        else if (!isBarred('voice')) voice.press(kind, true);
       },
       { signal },
     );
@@ -57,7 +58,10 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       className={cn('pointer-events-auto rounded-full shadow-md', !on && 'bg-card')}
       aria-pressed={on}
       disabled={!isConnected && !isClosed}
-      onClick={() => (isClosed ? sayClosed() : session.voice.toggle(kind))}
+      onClick={() => {
+        if (isClosed) sayClosed();
+        else if (!isBarred('voice')) session.voice.toggle(kind);
+      }}
     >
       <Icon className={on ? undefined : 'text-muted-foreground'} />
     </RoundButton>

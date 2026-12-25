@@ -18,6 +18,7 @@ const TONES = {
   whisper: 'bg-accent/90 text-accent-foreground',
   party: 'bg-primary/85 text-primary-foreground',
   error: 'bg-destructive-fill/90 text-white',
+  news: 'bg-secondary text-secondary-foreground ring-2 ring-primary ring-inset',
 };
 
 export function Chat({ session }: { session: Session }) {

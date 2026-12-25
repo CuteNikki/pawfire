@@ -11,6 +11,7 @@ import {
   placeOf,
   sameLook,
   SPECIES_COATS,
+  type Bars,
   type CampAbout,
   type CampSeason,
   type CampTime,
@@ -22,11 +23,15 @@ import {
   type FriendsAnswer,
   type Hat,
   type Look,
+  type Measure,
   type Pace,
   type Party,
   type PartyInvite,
   type Person,
+  type Player,
   type Privacy,
+  type Reason,
+  type Role,
   type Season,
   type ServerEvent,
   type Species,
@@ -51,11 +56,25 @@ export interface Someone {
   name: string;
   /** Whether the camp is theirs. */
   isOwner: boolean;
+  /** Whether they look after the whole game. */
+  role: Role | null;
   /** A picture of their cat, once it's taken. */
   portrait: string | null;
 }
 
-type Tone = 'whisper' | 'party' | 'error';
+/** What the player is asked once more before it's done about someone, by their id at the camp. */
+export type Asking = { name: string } & (
+  | { about: 'block' | 'send-out' | 'keep-out' | 'appoint' | 'report'; id: string }
+  /** Someone who plays, or whom a report is about. */
+  | {
+      about: 'measure';
+      target: { player: string } | { report: string };
+      measure: Measure;
+      reason?: Reason;
+    }
+);
+
+type Tone = 'whisper' | 'party' | 'error' | 'news';
 
 export interface ChatLine {
   key: number;
@@ -117,6 +136,12 @@ interface State {
   light: boolean;
   /** The voice chats there are for the player, and whether their microphone is on in them. */
   channels: Record<ChannelKind, { isConnected: boolean; isOn: boolean } | null>;
+  /** What the player can't do for now, and why. */
+  bars: Bars;
+  /** For those who look after the game: whether nobody sees them, whether they fly, and how many reports are open. */
+  ghost: { hidden: boolean; flying: boolean };
+  reports: number;
+  asking: Asking | null;
   /** Whether there is voice chat, but not for them, as they have no account. */
   voiceClosed: boolean;
   /** Their party, and those who want them in theirs. */
@@ -167,6 +192,10 @@ export const useStore = create<State>(() => ({
   neighbor: null,
   offer: null,
   light: false,
+  bars: {},
+  ghost: { hidden: false, flying: false },
+  reports: 0,
+  asking: null,
   channels: { near: null, party: null },
   party: null,
   partyInvites: [],
@@ -293,6 +322,12 @@ export function setPortrait(id: string, portrait: string) {
   if (player) useStore.setState({ players: { ...players, [id]: { ...player, portrait } } });
 }
 
+const someoneOf = ({ name, isOwner, role }: Player): Someone => ({ name, isOwner, role, portrait: null });
+
+/** Whether the player looks after the whole game. */
+export const myRole = ({ players, you }: Pick<State, 'players' | 'you'> = useStore.getState()) =>
+  (you && players[you]?.role) || null;
+
 /** Keeps what's new about the camp, which some events bring along. */
 function updateCamp(event: ServerEvent) {
   const { camp } = useStore.getState();
@@ -327,19 +362,15 @@ export function applyEvent(event: ServerEvent) {
       useStore.setState({
         phase: 'playing',
         error: null,
-        players: Object.fromEntries(
-          event.players.map(({ id, name, isOwner }) => [id, { name, isOwner, portrait: null }]),
-        ),
+        players: Object.fromEntries(event.players.map((player) => [player.id, someoneOf(player)])),
         you: event.you,
         voiceClosed: false,
+        bars: {},
       });
       break;
     case 'joined':
       useStore.setState({
-        players: {
-          ...players,
-          [event.player.id]: { name: event.player.name, isOwner: event.player.isOwner, portrait: null },
-        },
+        players: { ...players, [event.player.id]: someoneOf(event.player) },
       });
       if (!isAtHub()) addLine(null, `${event.player.name} joined`);
       break;
@@ -369,6 +400,37 @@ export function applyEvent(event: ServerEvent) {
       addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : BEGAN[campSeason.season]);
       break;
     }
+    case 'role': {
+      const { id, role, mayChange } = event;
+      const player = players[id];
+      const { you } = useStore.getState();
+      if (player && id === you && role !== player.role)
+        addLine(
+          null,
+          role
+            ? 'You help to look after the game now. Look under Menu > Moderation, or interact with someone'
+            : "You don't look after the game anymore",
+          'news',
+        );
+      if (player) useStore.setState({ players: { ...players, [id]: { ...player, role } } });
+      const { camp } = useStore.getState();
+      if (camp && mayChange !== undefined) useStore.setState({ camp: { ...camp, mayChange } });
+      break;
+    }
+    case 'bars':
+      useStore.setState({ bars: event.bars });
+      break;
+    case 'reports':
+      useStore.setState({ reports: event.open });
+      if (event.news)
+        addLine(null, `${event.news.by} reported ${event.news.name}. Look under Menu > Moderation`, 'news');
+      break;
+    case 'announcement':
+      addLine('Pawfire', event.text, 'news');
+      break;
+    case 'correct':
+      if (event.by) addLine(null, `${event.by} brought you here`);
+      break;
     case 'voice-closed':
       useStore.setState({ voiceClosed: true });
       break;

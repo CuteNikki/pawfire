@@ -50,6 +50,11 @@ export class Keyboard {
     return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
   }
 
+  /** Up at 1 and down at -1, for those who fly. */
+  get lift() {
+    return Number(this.held.has('Space')) - Number(this.held.has('KeyC'));
+  }
+
   /** Whether jump was pressed since the last time this was asked, however short the tap. */
   takeJump() {
     const { jumped } = this;
@@ -184,6 +189,13 @@ export class Controls {
     return this.keyboard.run || this.touch.run || this.sprints || (pad.mode === 'play' && pad.held.has('r2'));
   }
 
+  /** The same with a controller. */
+  get lift() {
+    const { held, mode } = pad;
+    const lift = mode === 'play' ? Number(held.has('south')) - Number(held.has('east')) : 0;
+    return this.keyboard.lift || lift;
+  }
+
   jump() {
     this.jumped = true;
   }
@@ -235,6 +247,8 @@ export class OrbitCamera {
   range = DISTANCE;
   /** How much further than usual the camera turns when the player looks around. */
   sensitivity = 1;
+  /** Whether it stays right with the player, who may be faster than anyone on foot. */
+  keepsUp = false;
   /** Whether it can turn away from the player, up to the sky. */
   looksUp = true;
   /** Gets the sideways part of a drag instead, in radians, to turn something else than the camera. */
@@ -324,10 +338,10 @@ export class OrbitCamera {
     const glide = 1 - Math.exp(-12 * seconds);
     const { y } = this.focus;
     // Over to wherever someone washes ashore at an even pace, rather than in a flash
-    const far = Math.max(0, this.focus.distanceTo(target) - 1);
+    const far = this.keepsUp ? 0 : Math.max(0, this.focus.distanceTo(target) - 1);
     this.focus.lerp(target, 1 - Math.exp((-18 / (1 + far * 1.5)) * seconds));
     // Gently up and down, for whoever lies down or gets up
-    this.focus.y = THREE.MathUtils.lerp(y, target.y, 1 - Math.exp(-10 * seconds));
+    if (!this.keepsUp) this.focus.y = THREE.MathUtils.lerp(y, target.y, 1 - Math.exp(-10 * seconds));
     this.shown.yaw += (this.yaw - this.shown.yaw) * glide;
     this.shown.pitch += (this.pitch - this.shown.pitch) * glide;
     this.shown.distance += (this.distance - this.shown.distance) * (1 - Math.exp(-6 * seconds));

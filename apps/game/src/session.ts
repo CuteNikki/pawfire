@@ -23,6 +23,7 @@ import { hear, readFriends, relationTo } from './friends';
 import { Game } from './game/game';
 import { isHere } from './game/here';
 import { whileLoading } from './loading';
+import { describeMeasure } from './moderation';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
 import { isGraphicsKept, QualityFinder } from './quality';
@@ -38,6 +39,8 @@ const ERRORS = {
   gone: NO_SUCH_CAMP,
   blocked: "The owner of this camp doesn't let you in.",
   guest: 'This camp is only for players with an account. Sign in to join.',
+  banned: "You can't play right now.",
+  kicked: 'The owner sent you out of the camp. You can come back, if you leave the others in peace.',
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 
@@ -56,6 +59,8 @@ export class Session {
   /** Settles once there's something to see. */
   readonly ready: Promise<void>;
   private unsubscribe: () => void;
+  /** What was done about the player last, right before the connection ends. */
+  private measure: string | null = null;
   /** What the server said while an island is being made. */
   private waiting: (() => void)[] | null = null;
   private settling: ReturnType<typeof setTimeout> | undefined;
@@ -131,15 +136,24 @@ export class Session {
   private connect(target: Target | null) {
     const connection = new Connection({
       hello: (again) => {
-        const { name, look } = useStore.getState();
+        const { name, look, ghost } = useStore.getState();
         const at = again ? this.game.pose() : undefined;
-        return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at };
+        const hidden = ghost.hidden || undefined;
+        return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at, hidden };
       },
       event: (event) =>
         this.inTurn(connection, event, (arrived) => {
           // Whoever is blocked talks to everyone else
           if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
           playEvent(event);
+          // Before they are even there, if they don't get in
+          if (event.type === 'measure') {
+            const { lifted, measure } = event;
+            const text = describeMeasure(event);
+            if (!lifted && (measure === 'game' || measure === 'kick')) this.measure = text;
+            else addLine(null, text, lifted ? 'news' : 'error');
+            return;
+          }
           if (event.type === 'friends') {
             hear(event.news);
             return;
@@ -150,7 +164,7 @@ export class Session {
             return;
           }
           if (event.type === 'party-voice') {
-            this.voice.enterParty(event.party, event);
+            this.voice.enterParty(event);
             return;
           }
           if (event.type === 'whisper-closed') {
@@ -163,6 +177,8 @@ export class Session {
           }
           this.game.handle(event, arrived);
           applyEvent(event);
+          if (event.type === 'ghost')
+            useStore.setState({ ghost: { hidden: event.hidden, flying: this.game.isFlying } });
           if (event.type === 'party') {
             if (!event.party) this.voice.leaveParty();
             // It says who of them is in it
@@ -180,15 +196,17 @@ export class Session {
         }),
       lost: () => connection === this.connection && useStore.setState({ phase: 'reconnecting' }),
       failed: (reason) => {
+        const error = (reason === 'banned' || reason === 'kicked') && this.measure ? this.measure : ERRORS[reason];
+        this.measure = null;
         if (connection === this.next) {
           this.next = null;
-          useStore.setState({ moving: false, error: ERRORS[reason] });
-          if (this.following) addLine(null, `You couldn't go along with ${this.following}. ${ERRORS[reason]}`, 'error');
+          useStore.setState({ moving: false, error });
+          if (this.following) addLine(null, `You couldn't go along with ${this.following}. ${error}`, 'error');
           this.following = null;
           return;
         }
         if (reason === 'gone' || reason === 'blocked') setTarget(null);
-        this.leave(ERRORS[reason]);
+        this.leave(error);
       },
     });
     return connection;
@@ -243,7 +261,17 @@ export class Session {
   leave(error: string | null = null) {
     this.disconnect();
     this.game.stop();
-    useStore.setState({ phase: 'menu', error, players: {}, camp: null, light: false, party: null, partyInvites: [] });
+    useStore.setState({
+      phase: 'menu',
+      error,
+      players: {},
+      camp: null,
+      light: false,
+      party: null,
+      partyInvites: [],
+      ghost: { hidden: false, flying: false },
+      reports: 0,
+    });
   }
 
   /** To everyone at the camp. */
@@ -355,6 +383,32 @@ export class Session {
   /** Has the player's cat look into the camera, for as long as they change how it looks. */
   setPosing(on: boolean) {
     this.game.setPosing(on);
+  }
+
+  /** Has nobody see the player, or everyone again. Only for those who look after the game, as is everything up to `announce`. */
+  setHidden(hidden: boolean) {
+    this.connection?.send({ type: 'ghost', hidden });
+  }
+
+  setFlying(on: boolean) {
+    this.game.fly(on);
+    // Up in the air is only for as long as the server allows it, but nobody has to wait to come down
+    if (!on) useStore.setState(({ ghost }) => ({ ghost: { ...ghost, flying: false } }));
+  }
+
+  /** Goes to someone, wherever they are. */
+  goTo(to: string) {
+    this.connection?.send({ type: 'go-to', to });
+  }
+
+  /** Has someone at the same camp come. */
+  bring(who: string) {
+    this.connection?.send({ type: 'bring', who });
+  }
+
+  /** Tells something to everyone who plays. */
+  announce(text: string) {
+    this.connection?.send({ type: 'announce', text });
   }
 
   /** To everyone, or only to the player with the id `to`. */

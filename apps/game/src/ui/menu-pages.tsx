@@ -17,6 +17,7 @@ import { FriendList } from './friends';
 import { LookEditor } from './look-editor';
 import { MapPage } from './map-page';
 import { useMenuSpace } from './menu-space';
+import { ModerationPage } from './moderation-page';
 import { OwnCamp } from './own-camp';
 import { PartyPage } from './party';
 import { Presets } from './presets';
@@ -35,6 +36,7 @@ export type MenuPage =
   | 'own-camp'
   | 'friends'
   | 'party'
+  | 'moderation'
   | 'settings'
   | 'account';
 
@@ -256,6 +258,12 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
         <Page {...at(CAMPS_SIZE)}>
           <Heading onBack={back}>Party</Heading>
           <PartyPage onJoin={onJoin} />
+        </Page>
+      )}
+      {page === 'moderation' && session && (
+        <Page {...at(SETTINGS_SIZE)}>
+          <Heading onBack={back}>Moderation</Heading>
+          <ModerationPage session={session} onGo={() => onPageChange(null)} />
         </Page>
       )}
       {page === 'settings' && (

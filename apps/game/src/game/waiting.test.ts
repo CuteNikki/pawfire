@@ -9,6 +9,7 @@ const playerAt = (number: number, x: number): Player => ({
   number,
   name: `p${number}`,
   isOwner: false,
+  role: null,
   look: randomLook(),
   pose: { x, y: 0, z: 0, yaw: 0, speed: 0, grounded: true },
   emote: 'sit',

@@ -1,0 +1,331 @@
+import { useCallback, useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
+
+import {
+  cleanText,
+  MAX_CHAT_LENGTH,
+  outranks,
+  type Bars,
+  type MeasureTaken,
+  type ModerationAnswer,
+  type Playing,
+  type Report,
+} from '@campfire/shared';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  closeReport,
+  describeUntil,
+  dismiss,
+  liftMeasure,
+  MEASURE_NAMES,
+  momentOf,
+  readModeration,
+  REASON_NAMES,
+} from '@/moderation';
+import type { Session } from '@/session';
+import { myRole, useStore } from '@/store';
+
+import { Problem } from './camps';
+import { Toggle } from './options';
+import { Row, Section, type Run } from './people';
+import { RoleBadge } from './role-badge';
+import { Panels } from './settings';
+
+/** How often it's read again, in ms. */
+const REFRESH = 5000;
+
+interface Props {
+  session: Session;
+  /** Closes the menu, to see where the player went. */
+  onGo: () => void;
+}
+interface ListProps extends Props {
+  found: ModerationAnswer;
+  run: Run;
+}
+
+const Small = (props: Omit<ComponentProps<typeof Button>, 'size' | 'type'>) => (
+  <Button type='button' variant='outline' size='sm' className='font-bold' {...props} />
+);
+const Buttons = ({ children }: { children: ReactNode }) => (
+  <div className='grid grid-cols-2 gap-2 *:only:col-span-full empty:hidden'>{children}</div>
+);
+const Nothing = ({ children }: { children: string }) => (
+  <p className='text-muted-foreground @lg:col-span-full'>{children}</p>
+);
+/** One below the other, as wide as there's room. */
+const Whole = ({ children }: { children: ReactNode }) => (
+  <div className='grid min-w-0 grid-cols-1 content-start gap-6 @lg:col-span-full'>{children}</div>
+);
+
+const reasonOf = ({ reason, note }: Pick<Report, 'reason' | 'note'>) =>
+  [REASON_NAMES[reason], note].filter(Boolean).join(', ');
+
+function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<ListProps, 'found'>) {
+  const { id, name, isGuest, by, at, camp, lines, player, before } = report;
+  return (
+    <Row
+      one={report}
+      status={`${isGuest ? 'Guest. ' : ''}Reported by ${by}, ${momentOf(at)}`}
+      buttons={<Small onClick={() => run(closeReport(id))}>Done</Small>}
+    >
+      <div className='grid gap-1 rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere'>
+        <p className='font-bold'>{reasonOf(report)}</p>
+        <p className='text-muted-foreground'>
+          At {camp}.{' '}
+          {before ? `Warned, kicked or banned ${before === 1 ? 'once' : `${before} times`} before.` : 'Nothing before.'}
+        </p>
+        {lines.map((line, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- they never change
+          <p key={i}>&quot;{line}&quot;</p>
+        ))}
+      </div>
+      <Buttons>
+        {player && (
+          <Small
+            onClick={() => {
+              session.goTo(player);
+              onGo();
+            }}
+          >
+            Go to
+          </Small>
+        )}
+        <Small
+          onClick={() =>
+            useStore.setState({
+              asking: { about: 'measure', target: { report: id }, name, measure: 'warn', reason: report.reason },
+            })
+          }
+        >
+          Do something
+        </Small>
+      </Buttons>
+    </Row>
+  );
+}
+
+const barNames = (bars: Bars) => Object.keys(bars).map((ban) => MEASURE_NAMES[ban as keyof Bars]);
+
+function PlayingRow({ one, session, onGo }: { one: Playing } & Props) {
+  const you = useStore((state) => state.you);
+  const isHere = useStore((state) => one.player in state.players);
+  const mine = useStore((state) => myRole(state));
+  const { player, name, role, isGuest, camp, bars } = one;
+  const isBelow = outranks(mine, role);
+  return (
+    <Row
+      one={one}
+      mark={<RoleBadge role={role} />}
+      status={[camp.name, isGuest && 'guest', ...barNames(bars)].filter(Boolean).join(', ')}
+    >
+      {player !== you && (
+        <div className='grid grid-cols-3 gap-2'>
+          <Small
+            onClick={() => {
+              session.goTo(player);
+              onGo();
+            }}
+          >
+            Go to
+          </Small>
+          <Small disabled={!isBelow || !isHere} onClick={() => session.bring(player)}>
+            Bring
+          </Small>
+          <Small
+            disabled={!isBelow}
+            onClick={() =>
+              useStore.setState({ asking: { about: 'measure', target: { player }, name, measure: 'warn' } })
+            }
+          >
+            Moderate
+          </Small>
+        </div>
+      )}
+    </Row>
+  );
+}
+
+function Players({ found, ...props }: ListProps) {
+  const [search, setSearch] = useState('');
+  const wanted = search.trim().toLowerCase();
+  const players = found.playing.filter(
+    ({ name, camp }) => name.toLowerCase().includes(wanted) || camp.name.toLowerCase().includes(wanted),
+  );
+  return (
+    <Whole>
+      <Input
+        aria-label='Search players'
+        placeholder='Search by name or camp'
+        value={search}
+        onChange={({ target }) => setSearch(target.value)}
+      />
+      {players.length ? (
+        <Section title={`${found.playing.length} playing`}>
+          {players.map((one) => (
+            <PlayingRow key={one.player} one={one} {...props} />
+          ))}
+        </Section>
+      ) : (
+        <Nothing>Nobody here has that name.</Nothing>
+      )}
+    </Whole>
+  );
+}
+
+function MeasureRow({ taken, run }: { taken: MeasureTaken; run: Run }) {
+  const { id, measure, isGuest, by, at, until, liftedBy, isOn } = taken;
+  const what = [
+    `${MEASURE_NAMES[measure]}${isOn ? ` ${describeUntil(until)}` : ''}`,
+    isGuest && 'guest',
+    liftedBy && `ended by ${liftedBy}`,
+  ];
+  return (
+    <Row
+      one={taken}
+      status={what.filter(Boolean).join(', ')}
+      buttons={isOn && <Small onClick={() => run(liftMeasure(id))}>End it</Small>}
+    >
+      <p className='text-sm wrap-anywhere text-muted-foreground'>
+        {reasonOf(taken)}. By {by}, {momentOf(at)}
+      </p>
+    </Row>
+  );
+}
+
+function Measures({ found: { measures }, run }: ListProps) {
+  if (!measures.length) return <Nothing>Nobody had to be warned, kicked or banned yet.</Nothing>;
+  const rows = (isOn: boolean) =>
+    measures.filter((one) => one.isOn === isOn).map((taken) => <MeasureRow key={taken.id} taken={taken} run={run} />);
+  return (
+    <Whole>
+      <Section title='Going on'>{rows(true)}</Section>
+      <Section title='Over'>{rows(false)}</Section>
+    </Whole>
+  );
+}
+
+function Announce({ session }: { session: Session }) {
+  const id = useId();
+  const [text, setText] = useState('');
+  const message = cleanText(text, MAX_CHAT_LENGTH);
+  return (
+    <form
+      className='grid gap-2'
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!message) return;
+        session.announce(message);
+        setText('');
+      }}
+    >
+      <label htmlFor={id} className='text-sm font-bold'>
+        Tell everyone who plays
+      </label>
+      <Input
+        id={id}
+        value={text}
+        maxLength={MAX_CHAT_LENGTH}
+        autoComplete='off'
+        placeholder='The game restarts in 5 minutes'
+        onChange={({ target }) => setText(target.value)}
+      />
+      <Button type='submit' variant='outline' size='sm' className='font-bold' disabled={!message}>
+        Send
+      </Button>
+    </form>
+  );
+}
+
+/** What those who look after the game can do for themselves, and whom developers pick to help them. */
+function Tools({ found: { moderators }, session, run }: ListProps) {
+  const isDeveloper = useStore((state) => myRole(state) === 'developer');
+  const { hidden, flying } = useStore((state) => state.ghost);
+  const touch = useStore((state) => state.device === 'touch');
+  return (
+    <>
+      <div className='grid content-start gap-4'>
+        <Toggle label={touch ? 'Invisible' : 'Invisible (H)'} value={hidden} onChange={(on) => session.setHidden(on)} />
+        <Toggle label={touch ? 'Fly' : 'Fly (G)'} value={flying} onChange={(on) => session.setFlying(on)} />
+        <p className='text-sm text-muted-foreground'>
+          {touch
+            ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
+            : 'While flying, Space goes up and C down, and Shift is faster. Nothing is in your way.'}
+        </p>
+      </div>
+      {isDeveloper && <Announce session={session} />}
+      {isDeveloper && (
+        <Whole>
+          {moderators.length ? (
+            <Section title='Moderators'>
+              {moderators.map((one) => (
+                <Row key={one.id} one={one} buttons={<Small onClick={() => run(dismiss(one.id))}>Remove</Small>} />
+              ))}
+            </Section>
+          ) : (
+            <Nothing>
+              No moderators yet. Interact with someone, or find them in the list of players, to pick them.
+            </Nothing>
+          )}
+        </Whole>
+      )}
+    </>
+  );
+}
+
+/** For those who look after the whole game: what was reported, who plays, and what was done. */
+export function ModerationPage(props: Props) {
+  const [found, setFound] = useState<ModerationAnswer | null>(null);
+  const [failed, setFailed] = useState(false);
+  const open = useStore((state) => state.reports);
+  const isAsking = useStore((state) => state.asking !== null);
+
+  const take = useCallback((answer: ModerationAnswer | null) => {
+    setFailed(!answer);
+    if (answer) setFound(answer);
+  }, []);
+  // Also right after something was done, or reported
+  useEffect(() => {
+    if (isAsking) return;
+    const read = () => void readModeration().then(take);
+    read();
+    const timer = setInterval(read, REFRESH);
+    return () => clearInterval(timer);
+  }, [take, isAsking, open]);
+
+  const problem = <Problem>{failed ? "That didn't work. Check your connection and try again." : null}</Problem>;
+  if (!found) return failed ? problem : <div className='min-h-0 flex-1 animate-pulse rounded-lg bg-muted' />;
+  const run: Run = (action) => {
+    void action.then(async (worked) => {
+      take(await readModeration());
+      if (!worked) setFailed(true);
+    });
+  };
+  const list = { ...props, found, run };
+  return (
+    <>
+      <Panels
+        panels={[
+          {
+            name: found.reports.length ? `Reports (${found.reports.length})` : 'Reports',
+            content: found.reports.length ? (
+              <Whole>
+                <ul className='grid grid-cols-1 gap-6'>
+                  {found.reports.map((report) => (
+                    <ReportRow key={report.id} report={report} {...props} run={run} />
+                  ))}
+                </ul>
+              </Whole>
+            ) : (
+              <Nothing>Nothing was reported. All is well.</Nothing>
+            ),
+          },
+          { name: 'Players', content: <Players {...list} /> },
+          { name: 'Bans', content: <Measures {...list} /> },
+          { name: 'Tools', content: <Tools {...list} /> },
+        ]}
+      />
+      {problem}
+    </>
+  );
+}
