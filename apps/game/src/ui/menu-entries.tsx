@@ -116,7 +116,7 @@ export function Entries({
         status={[name, SPECIES_NAMES[look.species]].filter(Boolean).join(', ')}
       />
       <Entry {...opens('catches')} icon={<Fish />} title='Catches' status={`${found} of ${FINDS.length} found`} />
-      <Entry {...opens('settings')} icon={<Settings />} title='Settings' status='Graphics, view and controls' />
+      <Entry {...opens('settings')} icon={<Settings />} title='Settings' status='Graphics and controls' />
     </div>
   );
 }

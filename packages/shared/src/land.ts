@@ -104,7 +104,12 @@ const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
 
 /** Where a way leads. */
 export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing';
-const GOAL_NAMES: Record<Goal, string> = { dock: 'Dock', lookout: 'Lookout', beach: 'Beach', clearing: 'Clearing' };
+export const GOAL_NAMES: Record<Goal, string> = {
+  dock: 'Dock',
+  lookout: 'Lookout',
+  beach: 'Beach',
+  clearing: 'Clearing',
+};
 
 export interface Way {
   to: Goal;

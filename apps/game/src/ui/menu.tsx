@@ -1,5 +1,5 @@
-import { LogOut, Signpost, Tent } from 'lucide-react';
-import { useEffect, type ComponentProps } from 'react';
+import { LogOut, Map, Signpost, Tent } from 'lucide-react';
+import { useEffect, useState, type ComponentProps } from 'react';
 
 import { DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
@@ -52,6 +52,7 @@ function List({
       <MainEntry title='Keep playing' status={about?.name ?? ''} onClick={onPlay} />
       <Entries opens={opens}>
         <Entry {...opens('camp')} icon={<Tent />} title='Camp' status={about && `${players} of ${about.size} here`} />
+        <Entry {...opens('map')} icon={<Map />} title='Map' status='See who is where' />
         {hasAccounts && (
           <Entry
             {...opens('camps')}
@@ -77,6 +78,8 @@ function List({
 
 /** The menu while playing. Escape opens it, and goes back from whatever is open in it. */
 export function Menu({ session, page, busy, onPageChange }: Props) {
+  /** Whether the map was opened by its key, so that there's no menu to go back to. */
+  const [isMapOnly, setMapOnly] = useState(false);
   useCursor(page !== null);
 
   useEffect(() => {
@@ -86,9 +89,12 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
       'keydown',
       (event) => {
         // Whatever it has just closed has taken care of it
-        if (event.code !== 'Escape' || event.repeat || event.defaultPrevented || isForInterface(event)) return;
+        if (event.repeat || event.defaultPrevented || isForInterface(event)) return;
+        const opened = { Escape: 'list', KeyM: 'map' }[event.code] as MenuPage | undefined;
+        if (!opened || event.ctrlKey || event.metaKey || event.altKey) return;
         event.preventDefault();
-        onPageChange('list');
+        setMapOnly(opened === 'map');
+        onPageChange(opened);
       },
       { signal: listeners.signal },
     );
@@ -105,7 +111,7 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
     <MenuPages
       session={session}
       page={page}
-      onPageChange={onPageChange}
+      onPageChange={(next) => onPageChange(isMapOnly && page === 'map' ? null : next)}
       onJoin={(target) => session.move(target)}
       list={(props) => (
         <List {...props} onPlay={() => onPageChange(null)} onOpen={show} onLeave={() => session.leave()} />

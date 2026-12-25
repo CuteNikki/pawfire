@@ -33,6 +33,7 @@ export const CONTROLS: Record<Device, Controls> = {
       ['V', 'Talk, while held'],
       ['B', 'Talk to your party'],
       ['Tab', 'See who is here'],
+      ['M', 'Map'],
     ],
   },
   pad: {

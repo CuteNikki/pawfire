@@ -1430,6 +1430,11 @@ export class Game {
     };
   }
 
+  /** Which way the player looks, for the map. */
+  get direction() {
+    return this.me.cat.root.rotation.y;
+  }
+
   showVoice(id: string, heard: Heard | null) {
     this.everyone().get(id)?.showVoice(heard);
   }

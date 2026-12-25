@@ -8,7 +8,7 @@
 @custom-variant touch (html[data-device='touch'] &);
 /* Laptops, where long menus don't fit in one column */
 @custom-variant low {
-  @media (height < 48rem) {
+  @media (height < 54rem) {
     @slot;
   }
 }

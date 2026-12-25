@@ -34,6 +34,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | V              | Talk to those close by, while held                                                               |
 | B              | Talk to your party, while held                                                                   |
 | Tab            | See who is here, while held                                                                      |
+| M              | The map of the island, with everyone on it                                                       |
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.

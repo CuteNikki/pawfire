@@ -15,6 +15,7 @@ import { CampList, CAMPS_SIZE, NewCamp } from './camps';
 import { CollectionCount, CollectionList } from './collection';
 import { FriendList } from './friends';
 import { LookEditor } from './look-editor';
+import { MapPage } from './map-page';
 import { useMenuSpace } from './menu-space';
 import { OwnCamp } from './own-camp';
 import { PartyPage } from './party';
@@ -28,6 +29,7 @@ export type MenuPage =
   | 'character'
   | 'catches'
   | 'camp'
+  | 'map'
   | 'camps'
   | 'new-camp'
   | 'own-camp'
@@ -38,6 +40,9 @@ export type MenuPage =
 
 /** Where Escape and the arrow lead from a page, unless it's the list. */
 const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
+
+/** As wide as the window is high allows, for all of the map to be in sight. */
+const MAP_SIZE = 'flex flex-col sm:max-w-[min(48rem,calc(100dvh-4rem))]';
 
 const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
 
@@ -207,6 +212,16 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
         <Page {...at(mayChange ? SETTINGS_SIZE : undefined)}>
           <Heading onBack={back}>{here ?? 'Camp'}</Heading>
           <CampPage session={session} />
+        </Page>
+      )}
+      {page === 'map' && session && (
+        <Page
+          {...at(MAP_SIZE)}
+          // The key that opens it closes it, too
+          onKeyDown={({ code, repeat }) => code === 'KeyM' && !repeat && onPageChange(null)}
+        >
+          <Heading onBack={back}>Map</Heading>
+          <MapPage session={session} />
         </Page>
       )}
       {page === 'camps' && (

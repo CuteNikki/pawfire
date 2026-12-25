@@ -350,6 +350,12 @@ export class Session {
     this.connection?.send({ type: 'party-chat', text });
   }
 
+  /** Where the player and everyone else are, and which way the player looks. */
+  get whereabouts() {
+    const { ears, others } = this.game.places();
+    return { me: { ...ears, yaw: this.game.direction }, others };
+  }
+
   get currentEmote() {
     return this.game.currentEmote;
   }
