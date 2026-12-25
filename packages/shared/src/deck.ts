@@ -19,7 +19,9 @@ export interface Deck extends Point {
 export const PLANK = 0.1;
 export const BEAMS = 0.26;
 /** `aside` is how far next to the planks its posts stand, the first one at `from` and then one `every` so many metres. */
-export const DOCK = { length: 20, half: 1.5, top: 1, posts: { from: 2, every: 4.4, aside: 0.08, radius: 0.15 } };
+export const DOCK = { half: 1.5, top: 1, posts: { from: 2, every: 4.4, aside: 0.08, radius: 0.15 } };
+/** How long docks can be, in metres, each with a pair of posts more than the one before: they end just past the last one. */
+export const DOCK_LENGTHS = [1, 2, 3, 4].map((pairs) => DOCK.posts.from + pairs * DOCK.posts.every + 0.4);
 export const BRIDGE = {
   length: 9.8,
   half: 1.15,

@@ -91,11 +91,16 @@ camps. On a server without accounts there's only the one camp, and anyone there 
 
 ## Islands
 
-Every camp is on an island of its own, which is small, medium, large or huge, with woods, a lookout, a beach, a dock and usually a
-river with a bridge or two. A number decides what it looks like, its seed: the same one always makes the same island of each size,
-down to the last tree. Large and huge ones have smaller camps to find as well. Owners look through others on the map
-under Escape > Camp > Island and take everyone there, or type in the seed of an island that they liked. `/seed` tells the one of
-this island, and `/seed new` or `/seed 123456` goes to another.
+Every camp is on an island of its own, which is small, medium, large or huge, round, long, around a bay or with arms into the sea,
+full of woods or mostly meadows. All have a lookout, a beach and a dock, and nearly all a river or a lagoon with a bridge. Docks are
+as long as it takes to get to deep water, and larger islands have a big one where the sea is wide open. A number decides what an
+island looks like, its seed: the same one always makes the same island of each size, down to the last tree. Large and huge ones have
+smaller camps to find as well. Owners look through others on the map under Escape > Camp > Island and take everyone there, or type in
+the seed of an island that they liked. `/seed` tells the one of this island, and `/seed new` or `/seed 123456` goes to another.
+
+There are places to find, more of them on larger islands: an old tree with lanterns and a bench around it, a ring of standing stones,
+a hot spring to sit in, a field of flowers, a grove of birches, a stranded boat and a lighthouse. Many islands have a tiny one next to
+them with a fire and one of those places, which only those with a floatie get to.
 
 Nothing of an island is stored or sent but its size and its seed. The server and every browser grow it by themselves from
 [land.ts](packages/shared/src/land.ts), with math that has the same result everywhere ([exact.ts](packages/shared/src/exact.ts)).

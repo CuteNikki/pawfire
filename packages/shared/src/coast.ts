@@ -20,6 +20,8 @@ export interface Plan {
   river: readonly [number, number];
   hills: readonly [number, number];
   docks: number;
+  /** Whether one of them is a big one, if there's a place for that. */
+  harbor: boolean;
   bridges: number;
   /** How far the bare ground around the fire reaches, in metres. */
   clearing: number;

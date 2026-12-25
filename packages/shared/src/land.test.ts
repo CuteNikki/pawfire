@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { EVERYONES_CAMP, landOf } from './camps';
-import { BRIDGE, DOCK } from './deck';
+import { BRIDGE, DOCK, DOCK_LENGTHS } from './deck';
 import { CELL } from './field';
 import { CAMPFIRE, GOAL_NAMES, ISLAND_SIZES, Land, SEA_REACH, SPOTS, WADE_DEPTH } from './land';
 import { beside, type Point } from './props';
@@ -107,6 +107,23 @@ describe.each(each)('the island of %s', (_, land) => {
     expect(land.terrainHeight(end.x, end.z)).toBeLessThan(-1);
     const isle = land.spots.filter(({ isApart }) => isApart);
     expect(land.racks.length).toBe(land.decks.filter(({ kind }) => kind === 'dock').length + isle.length);
+  });
+
+  test('has docks into deep water, each on a side of its own', () => {
+    const docks = land.decks.filter(({ kind }) => kind === 'dock');
+    expect(docks.length).toBeLessThanOrEqual({ small: 1, medium: 1, large: 2, huge: 3 }[land.size]);
+    const big = docks.filter(({ length }) => length === Math.max(...DOCK_LENGTHS));
+    if (land.size === 'small' || land.size === 'medium') expect(big).toEqual([]);
+    for (const dock of docks) {
+      expect(DOCK_LENGTHS).toContain(dock.length);
+      const end = beside(dock, dock.rotation, dock.length - 0.5);
+      expect(land.terrainHeight(end.x, end.z)).toBeLessThan(-WADE_DEPTH);
+      for (const other of docks) {
+        if (other === dock) continue;
+        const apart = Math.abs(Math.atan2(dock.x, dock.z) - Math.atan2(other.x, other.z));
+        expect(Math.min(apart, Math.PI * 2 - apart)).toBeGreaterThan(Math.PI / 2);
+      }
+    }
   });
 
   test('has bridges over water, with both ends on the ground', () => {

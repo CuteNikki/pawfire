@@ -1,5 +1,5 @@
 import { makeCharacter, makeCoast, type Character, type Plan, type Round } from './coast';
-import { BRIDGE, deckTop, DOCK, postsAlong, type Deck } from './deck';
+import { BRIDGE, deckTop, DOCK, DOCK_LENGTHS, postsAlong, type Deck } from './deck';
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
 import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
@@ -53,6 +53,7 @@ const PLANS: Record<IslandSize, Plan> = {
     river: [18.5, 25],
     hills: [2, 4],
     docks: 1,
+    harbor: false,
     bridges: 1,
     clearing: 6.6,
     wider: 1,
@@ -72,6 +73,7 @@ const PLANS: Record<IslandSize, Plan> = {
     river: [18.5, 27],
     hills: [4, 7],
     docks: 1,
+    harbor: false,
     bridges: 2,
     clearing: 6.6,
     wider: 1,
@@ -91,6 +93,7 @@ const PLANS: Record<IslandSize, Plan> = {
     river: [25, 34.5],
     hills: [5, 8],
     docks: 2,
+    harbor: true,
     bridges: 2,
     clearing: 9.2,
     wider: 1.35,
@@ -110,6 +113,7 @@ const PLANS: Record<IslandSize, Plan> = {
     river: [32, 42],
     hills: [6, 10],
     docks: 3,
+    harbor: true,
     bridges: 3,
     clearing: 12.5,
     wider: 1.75,
@@ -301,6 +305,16 @@ interface Goals {
   dock?: Deck;
   turn: number;
 }
+
+/**
+ * A dock ends where the sea is `deep`, or up to `beyond` metres further out. A big one has nothing in front of it so many
+ * metres out, or `clear` metres around there.
+ */
+const PIER = { deep: 2.2, beyond: 2.5, open: [18, 26, 36, 48, 60], clear: 7 } as const;
+
+/** Docks are at least this much of a turn around the camp apart, with land between them that goes so many metres inland. */
+const SIDES = (100 / 180) * Math.PI;
+const INLAND = 6;
 
 /** Where smaller camps can be: how far from the big one, and from water, in metres, and how many spots to look at. */
 const AWAY = { least: 38, most: 125, river: 12, tries: 6000 };
@@ -910,7 +924,7 @@ export class Land {
     for (const { one } of order.toSorted((a, b) => a.score - b.score)) {
       if (docks.length >= plan.docks) break;
       const { at, turn } = one;
-      if (docks.some((dock) => flatDistance(dock, at) < 45)) continue;
+      if (docks.some((dock) => !this.isElsewhere(dock, at))) continue;
       // Out into open water
       const isOpen = [8, 12, 16, 20, 24].every((out) =>
         [-7, 0, 7].every((side) => {
@@ -924,10 +938,22 @@ export class Land {
       const start = beside(at, turn, -back);
       const before = beside(start, turn, -5);
       if (reach.lengthTo(before) === Infinity) continue;
-      const dock: Deck = { kind: 'dock', ...start, rotation: turn, ...DOCK, arch: 0 };
+      const { half, top } = DOCK;
+      const dock: Deck = {
+        kind: 'dock',
+        ...start,
+        rotation: turn,
+        length: this.dockLength(start, turn),
+        half,
+        top,
+        arch: 0,
+      };
       docks.push(dock);
       goals.push({ to: 'dock', at: before, after: [start, beside(start, turn, 2)], dock, turn });
     }
+    // One big dock for the open sea, on islands that are big enough for it
+    const long = plan.harbor ? docks.find((dock) => this.isAtOpenSea(dock)) : undefined;
+    if (long) long.length = Math.max(...DOCK_LENGTHS);
     const [highest] = this.hills;
     if (highest && reach.lengthTo(highest) < Infinity)
       goals.push({ to: 'lookout', at: highest, after: [], turn: atan2(highest.x, highest.z) });
@@ -956,6 +982,37 @@ export class Land {
       break;
     }
     return goals;
+  }
+
+  /** Whether a spot at the shore is on another side of the island than a dock, and at other water: one is enough for each. */
+  private isElsewhere(dock: Deck, at: Point) {
+    const apart = Math.abs(atan2(dock.x, dock.z) - atan2(at.x, at.z));
+    if (Math.min(apart, Math.PI * 2 - apart) < SIDES) return false;
+    const { x, z } = beside(dock, dock.rotation, dock.length);
+    const steps = Math.ceil(flatDistance({ x, z }, at) / 3);
+    return Array.from({ length: steps }, (_, i) => i / steps).some(
+      (t) => this.coast.get(x + (at.x - x) * t, z + (at.z - z) * t) < -INLAND,
+    );
+  }
+
+  /** Only as long as it takes to get to deep water. */
+  private dockLength(start: Point, turn: number) {
+    const { deep, beyond } = PIER;
+    const isEnough = (length: number) => {
+      const { x, z } = beside(start, turn, length - beyond);
+      return this.terrainHeight(x, z) < -deep;
+    };
+    return DOCK_LENGTHS.find(isEnough) ?? Math.max(...DOCK_LENGTHS);
+  }
+
+  /** Whether there's nothing but the sea in front of it, far out and to both sides. */
+  private isAtOpenSea(dock: Deck) {
+    return PIER.open.every((out) =>
+      [-0.6, -0.3, 0, 0.3, 0.6].every((aside) => {
+        const { x, z } = beside(dock, dock.rotation, out, aside * out);
+        return Math.max(Math.abs(x), Math.abs(z)) > this.half || this.coast.get(x, z) > PIER.clear;
+      }),
+    );
   }
 
   /** Finds a place for each of the smaller camps, and has a way lead there. */
