@@ -319,7 +319,11 @@ export function addLine(name: string | null, text: string, tone?: Tone) {
   useStore.setState(({ chat, players }) => {
     // Found now, as they may be gone later
     const parts = splitMentions(text, Object.values(players));
-    return { chat: [...chat, { key: lineKey++, name, parts, tone }].slice(-CHAT_LINES) };
+    const last = chat.at(-1);
+    // The game says the same thing only once, however often it's asked for
+    const isSame = name === null && last?.name === null && JSON.stringify(last.parts) === JSON.stringify(parts);
+    const before = isSame ? chat.slice(0, -1) : chat;
+    return { chat: [...before, { key: lineKey++, name, parts, tone }].slice(-CHAT_LINES) };
   });
 }
 
