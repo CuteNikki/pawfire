@@ -576,7 +576,7 @@ const RECIPES = {
   /** Wind that roars, in gusts, and howls around everything it meets. */
   gale: {
     group: 'nature',
-    level: 0.42,
+    level: 0.2,
     loops: true,
     make: (random) => {
       const seconds = 15;
@@ -599,7 +599,7 @@ const RECIPES = {
   /** What a blizzard has more than a storm: whistling, and snow that is swept along. */
   blizzard: {
     group: 'nature',
-    level: 0.26,
+    level: 0.13,
     loops: true,
     make: (random) => {
       const seconds = 13;
@@ -649,7 +649,7 @@ const RECIPES = {
   },
   waves: { group: 'nature', level: 0.15, loops: true, files: recordings('waves') },
   /** Big ones that break, in a storm. */
-  surf: { group: 'nature', level: 0.32, loops: true, files: recordings('surf') },
+  surf: { group: 'nature', level: 0.17, loops: true, files: recordings('surf') },
   river: { group: 'nature', level: 0.14, loops: true, files: recordings('river') },
   crickets: {
     group: 'nature',
