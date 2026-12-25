@@ -12,7 +12,8 @@ import { land } from './here';
 import { Litter } from './litter';
 import { painted } from './painted';
 import { Quiet } from './quiet';
-import { isLine, makeOutline, OUTLINE_WIDTH, outlined, thinner, toon } from './toon';
+import type { Splashes } from './splash';
+import { outlined, thinner, toon } from './toon';
 
 const { sin, max } = Math;
 
@@ -21,8 +22,8 @@ export type SnackPhase = 'roast' | 'hold' | 'eat' | 'give' | 'get';
 
 /** How long it takes to get a stick out and to put it away, in seconds. */
 const DRAW = { out: 0.55, away: 0.4 };
-/** From the paw to the tip, and how much of it sticks out behind the paw, in metres. */
-const STICK = { length: 0.95, behind: 0.13, thick: 0.013, thin: 0.008 };
+/** From the paw to the tip, and how much of it sticks out behind the paw, in metres. It has many `parts` to be wet in some. */
+const STICK = { length: 0.95, behind: 0.13, thick: 0.013, thin: 0.008, parts: 36 };
 /** Where the paw is for each, seen from the chest, in metres. */
 const GRIPS: Record<SnackPhase, THREE.Vector3> = {
   roast: new THREE.Vector3(-0.11, 0.03, 0.25),
@@ -135,13 +136,10 @@ export function snack(pose: Joints, { phase, time, stage }: Snacking, standing: 
 }
 
 const wood = toon({ vertexColors: true });
-/** The same for one that lies on the ground, drawn after the puddles there, which would cover it otherwise. */
-const LYING = { wood: toon({ vertexColors: true, transparent: true }), line: makeOutline(OUTLINE_WIDTH * THIN) };
-LYING.line.transparent = true;
 const shapes = (() => {
   const { length, behind, thick, thin } = STICK;
   const stick = painted(
-    new THREE.CylinderGeometry(thin, thick, length + behind, 7)
+    new THREE.CylinderGeometry(thin, thick, length + behind, 7, STICK.parts)
       .rotateX(Math.PI / 2)
       .translate(0, 0, (length - behind) / 2),
     '#8d6242',
@@ -157,7 +155,7 @@ export class Skewer {
   private litter: Litter[] = [];
   /** How many sticks have hit the ground so far. */
   landed = 0;
-  /** Whether the last one landed in a puddle. */
+  /** Whether the last one landed in water. */
   landedWet = false;
   phase: SnackPhase | null = null;
   /** Seconds since that began. */
@@ -275,7 +273,10 @@ export class Skewer {
         this.landed++;
         this.landedWet = litter.isWet;
       }
-      if (litter.isGone) litter.root.removeFromParent();
+      if (litter.isGone) {
+        litter.root.removeFromParent();
+        litter.dispose();
+      }
     }
     if (this.litter[0]?.isGone) this.litter.shift();
     if (this.phase === 'get' && !this.takeOver()) {
@@ -361,15 +362,17 @@ export class Skewer {
     this.morsel = this.snack = null;
   }
 
+  /** What the sticks it dropped do to the water they lie in. */
+  stir(splashes: Splashes) {
+    for (const litter of this.litter) litter.stir(splashes);
+  }
+
   /** There's nothing left on it. */
   private drop() {
     const inner = this.stick.children[0];
     const stick = inner?.children[0];
     if (!stick) return;
     const litter = new Litter(stick, -STICK.behind, STICK.length, STICK.thick);
-    litter.root.traverse((part) => {
-      if (part instanceof THREE.Mesh) part.material = isLine(part) ? LYING.line : LYING.wood;
-    });
     this.litter.push(litter);
     this.root.add(litter.root);
     this.drawn = 0;
@@ -443,6 +446,7 @@ export class Skewer {
   }
 
   dispose() {
+    for (const litter of this.litter) litter.dispose();
     this.morsel?.dispose();
     this.flames?.dispose();
     this.stick.removeFromParent();

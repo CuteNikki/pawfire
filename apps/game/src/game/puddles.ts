@@ -22,6 +22,8 @@ const REACH = 1.45;
 /** Of how many parts it's made, around and outwards, to lie on uneven ground, and how far above that, in metres. */
 const PARTS = { around: 24, out: 6 };
 const LYING = 0.014;
+/** This close to the edge the water is too thin to splash, in metres. */
+const SHORE = 0.03;
 /** Nobody sees them from further away, in metres. */
 const FADES = [38, 52] as const;
 
@@ -64,18 +66,20 @@ function within({ x, z, size, longer, turn, bays, more }: Puddle, atX: number, a
   return hypot(along, across) / rim(atan2(across, along), bays, more);
 }
 
-/** Whether there's a puddle at a spot. */
-export function isInPuddle(x: number, z: number) {
+/** How far a spot is from the edge of the puddle it's in, in metres, or below 0 next to one or without any around. */
+export function depthInPuddle(x: number, z: number) {
   const level = howFull();
-  if (level <= 0) return false;
-  return puddles.some((puddle) => {
-    if (Math.abs(puddle.x - x) > REACH * 2 || Math.abs(puddle.z - z) > REACH * 2) return false;
-    return within(puddle, x, z) < grown(puddle.late, level) * 0.95;
-  });
+  let most = -1;
+  if (level <= 0) return most;
+  for (const puddle of puddles) {
+    if (Math.abs(puddle.x - x) > REACH * 2 || Math.abs(puddle.z - z) > REACH * 2) continue;
+    most = Math.max(most, (grown(puddle.late, level) - within(puddle, x, z)) * puddle.size);
+  }
+  return most;
 }
 
-/** How high the water of puddles is above the ground at a spot, in metres. */
-export const puddleAbove = (x: number, z: number) => (isInPuddle(x, z) ? LYING : 0);
+/** Whether there's a puddle at a spot, and not only its edge. */
+export const isInPuddle = (x: number, z: number) => depthInPuddle(x, z) > SHORE;
 
 /** Level spots on the ways and around the fires, the same ones for everyone. */
 function findPuddles() {

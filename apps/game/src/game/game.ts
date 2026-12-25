@@ -1112,8 +1112,9 @@ export class Game {
       this.renderer.domElement.height,
     );
     this.splashes.follow(new Map([...this.everyone()].map(([id, { pose }]) => [id, pose])), seconds);
-    for (const { cat } of this.everyone().values()) {
+    for (const { cat, skewer } of this.everyone().values()) {
       const { x, y, z } = cat.root.position;
+      skewer.stir(this.splashes);
       if (cat.sinking !== null) this.splashes.struggle(x, y, z, cat.sinking, seconds);
       if (cat.soaked) this.splashes.fling(x, y, z, cat.soaked, cat.shaking, seconds);
     }
