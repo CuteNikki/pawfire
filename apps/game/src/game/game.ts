@@ -181,6 +181,8 @@ const ABOVE_FOOD = 0.3;
 const CASTS = [3.4, 2.8, 4, 2.3, 4.6, 5.2];
 /** Where there may be water to throw something into: straight ahead first, and then further and further to the sides. */
 const AROUND = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
+/** The highest above the sea that someone can throw something back from, in metres. */
+const THROWS_FROM = 4;
 /** How high above the water that's offered, in metres. */
 const ABOVE_WATER = 0.3;
 /** How long to wonder about an empty hook, in seconds. */
@@ -190,6 +192,8 @@ const OFFER_SECONDS = 4;
 /** How close to the rack someone can reach it, and how high above it that's offered, in metres. */
 const RACK_REACH = 1.7;
 const RACK_TOP = 1.55;
+/** Someone further above or below it than this doesn't, such as when they fly. */
+const RACK_HIGH = 1.6;
 
 /** What a cat did before someone patted or hugged it, and how long until it goes back to that. */
 interface Before {
@@ -1215,9 +1219,11 @@ export class Game {
   }
 
   private findOffer() {
-    const { x, z } = this.body;
+    const { x, y, z } = this.body;
     let kind: Offer['kind'] | null = null;
-    const rack = land.racks.find((one) => Math.hypot(x - one.x, z - one.z) < RACK_REACH);
+    const rack = land.racks.find(
+      (one) => Math.hypot(x - one.x, z - one.z) < RACK_REACH && Math.abs(y - one.y) < RACK_HIGH,
+    );
     if (this.playing && this.sinking === null && rack) {
       kind = this.me.cat.hasFloatie ? 'returnFloatie' : 'takeFloatie';
       this.offerSpot.position.set(rack.x, rack.y + RACK_TOP, rack.z);
@@ -1359,6 +1365,7 @@ export class Game {
   }
 
   private faceTo({ x, z }: Point) {
+    if (this.body.y > THROWS_FROM) return null;
     this.heading = { yaw: Math.atan2(x - this.body.x, z - this.body.z), calm: true };
   }
 
