@@ -65,7 +65,7 @@ export const EVERYONES_CAMP: CampAbout = {
   size: HUB_PLAYERS,
   tags: [],
   island: 'huge',
-  seed: 2,
+  seed: 153,
 };
 
 /** Whether it's everyone's, on the big island. */

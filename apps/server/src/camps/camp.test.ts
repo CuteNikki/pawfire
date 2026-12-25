@@ -27,6 +27,7 @@ const [dock] = land.decks;
 if (!dock) throw new Error('No dock');
 /** A spot along the dock, or out at sea. */
 const along = (distance: number) => beside(dock, dock.rotation, distance);
+const END = along(dock.length - 1);
 
 function setup() {
   const clock = { now: 0 };
@@ -73,7 +74,7 @@ test('moves are sent together, and only when there are any', () => {
 
 test('those far away hear less often of someone who walks, but at once of where they end up', () => {
   const { camp, clock, join } = setup();
-  const [near, far] = [join('near'), join('far', poseAt(along(14).x, along(14).z))];
+  const [near, far] = [join('near'), join('far', poseAt(END.x, END.z))];
   const at = SPAWN.z > 0 ? -1 : 1;
   join('ben');
   const count = (inbox: ServerEvent[]) => inbox.filter(({ type }) => type === 'moves').length;
@@ -146,7 +147,7 @@ test('a teleport is undone and nobody else sees it', () => {
 
 test('someone who lost the connection comes back where they were, if that is a real place', () => {
   const { join } = setup();
-  const there = poseAt(along(12).x, along(12).z);
+  const there = poseAt(END.x, END.z);
   expect(join('anna', there)[0]).toMatchObject({ players: [{ pose: there }] });
   const ben = join('ben', { ...there, y: 90 })[0];
   expect(ben?.type === 'welcome' && ben.players[1]?.pose.y).toBeLessThan(5);
