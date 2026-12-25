@@ -29,7 +29,7 @@ const THUNDER = { first: 0.15, last: 6, missed: 1, cracks: 0.45, faint: 0.6 };
 /** Wind gets rough from here on, up to where it's a storm, and then waves break. */
 const ROUGH = { from: 0.3, full: 1 };
 /** How much of the breeze and of the usual waves is left in one. */
-const LEFT = 0.35;
+const LEFT = { breeze: 0.2, waves: 0.35 };
 /** How often it looks for the beach, in seconds, how far away and in how many directions. */
 const LOOKS = { every: 0.25, distances: [1.5, 3, 6, 10, 15, 21, 28], ways: 10 };
 /** Further inland than this, in metres, water is that of the river. */
@@ -88,12 +88,12 @@ export class Ambience {
     // Whoever doesn't see them doesn't want to hear them either
     const animals = Number(creatures.areOut);
     const rough = smoothstep(ROUGH.from, ROUGH.full, wind);
-    const usual = 1 - (1 - LEFT) * rough;
+    const usual = (left: number) => 1 - (1 - left) * rough;
     // Cloth keeps some of it out
     const outside = 1 - 0.4 * this.tented;
     loops.gale.set(rough * outside);
     loops.blizzard.set(rough * snow * outside);
-    loops.wind.set(usual * (BREEZE.least + (1 - BREEZE.least) * wind ** BREEZE.power) * clear * drowned);
+    loops.wind.set(usual(LEFT.breeze) * (BREEZE.least + (1 - BREEZE.least) * wind ** BREEZE.power) * clear * drowned);
     loops.leaves.set(
       LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * land.woods(ears.x, ears.z)) * clear * drowned,
     );
@@ -130,7 +130,7 @@ export class Ambience {
       now.volume += (soon.volume - now.volume) * ease;
       now.side += (soon.side - now.side) * ease;
     }
-    loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind) * usual, this.sea.side);
+    loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind) * usual(LEFT.waves), this.sea.side);
     loops.surf.set(this.sea.volume * rough, this.sea.side);
     loops.river.set(this.river.volume, this.river.side);
     this.thunder(seconds, ears, lightning);

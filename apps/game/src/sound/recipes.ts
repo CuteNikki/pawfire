@@ -578,7 +578,7 @@ const RECIPES = {
   /** Wind that roars, in gusts, and howls around everything it meets. */
   gale: {
     group: 'nature',
-    level: 0.2,
+    level: 0.12,
     loops: true,
     make: (random) => {
       const seconds = 15;
