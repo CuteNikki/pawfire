@@ -1,6 +1,6 @@
 import type { Acquaintance, AskResult, BlockResult, FriendNews, FriendsAnswer } from '@campfire/shared';
 
-import { addLine, useStore } from './store';
+import { addLine, useStore, type Whispered } from './store';
 
 const ADDRESS = '/api/friends';
 export const FAILED = "That didn't work. Try again in a moment.";
@@ -28,6 +28,12 @@ export function relationTo(player: string, friends = useStore.getState().friends
   if (friends?.unheard[player]) return 'blocked';
   const kinds = Object.keys(KINDS) as Relation[];
   return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
+}
+
+/** Someone at the camp to whisper to, who gets it anywhere if they are a friend. */
+export function whispered(id: string, name: string, friends = useStore.getState().friends): Whispered {
+  const friend = friends?.friends.find(({ player }) => player === id)?.id;
+  return { id, name, ...(friend && { friend }) };
 }
 
 export async function send(method: string, address: string, body?: unknown, headers: Record<string, string> = {}) {

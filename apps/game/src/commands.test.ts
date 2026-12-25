@@ -199,6 +199,19 @@ test('finds the names in a message', () => {
   expect(splitMentions('', people)).toEqual([]);
 });
 
+test('whispers get to those who are here, and to friends elsewhere', () => {
+  const [ana, bo] = [
+    { id: 'f1', name: 'Ana', friend: 'f1' },
+    { id: 'p2', name: 'Bo' },
+  ] as [Someone, Someone];
+  const circle: Circle = { ...NOBODY, elsewhere: [ana] };
+  expect(readCommand('/w @Ana hello', [bo], circle)).toEqual({ name: 'whisper', to: ana, text: 'hello' });
+  expect(readCommand('/w Bo hi', [bo], circle)).toEqual({ name: 'whisper', to: bo, text: 'hi' });
+  expect(suggest('/w ', [bo], circle).map((one) => 'someone' in one && one.someone)).toEqual([bo, ana]);
+  // They can't do anything else with someone who isn't here
+  expect(readCommand('/mute @Ana', [bo], circle)).toEqual({ error: expect.any(String) });
+});
+
 test('parties have their own words, as in other games', () => {
   const [ana, bo, cy] = ['Ana', 'Bo', 'Cy'].map((name) => ({ id: name, name })) as [Someone, Someone, Someone];
   const circle: Circle = { ...NOBODY, friends: [ana], elsewhere: [ana], invites: [bo], party: [cy] };

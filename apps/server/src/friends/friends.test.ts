@@ -506,6 +506,54 @@ describe.skipIf(!url)('friends', () => {
       expect(await friends.ask(people.anna, 'ben')).toBe('friends');
     });
 
+    test('friends can write to each other from anywhere', async () => {
+      const heard: Record<string, string[]> = { anna: [], ben: [] };
+      const enter = (who: Who, camp: Camp) =>
+        friends.enter({
+          ...tracesOf(who, who),
+          look: randomLook(),
+          name: who,
+          camp,
+          remove: () => {},
+          send: (event) => {
+            if (event.type === 'friend-chat')
+              heard[who]?.push(`${event.sent ? 'to' : 'from'} ${event.name}: ${event.text}`);
+            if (event.type === 'friend-missed') heard[who]?.push(event.why);
+          },
+        });
+      const read = (who: Who) => heard[who]?.splice(0);
+      await enter('anna', everyones);
+      await enter('ben', everyones);
+      await befriend('anna', 'ben');
+      const id = await idOf('anna', 'friends');
+      await friends.leave('ben');
+      expect(await friends.write('anna', id, 'hello')).toBeNull();
+      expect(read('anna')).toEqual(['away']);
+
+      await enter('ben', annas);
+      expect(await friends.write('anna', id, 'hello')).toBe('ben');
+      expect([read('anna'), read('ben')]).toEqual([['to ben: hello'], ['from anna: hello']]);
+
+      // Whoever is hidden can't be told apart from someone who doesn't play, until they write themselves
+      await friends.changePrivacy(people.ben, { seen: 'nothing' });
+      expect(await friends.write('anna', id, 'still there?')).toBeNull();
+      expect([read('anna'), read('ben')]).toEqual([['away'], []]);
+      expect(await friends.write('ben', id, 'yes')).toBe('anna');
+      expect(await friends.write('anna', id, 'good')).toBe('ben');
+      expect(read('ben')).toEqual(['to anna: yes', 'from anna: good']);
+
+      await friends.changePrivacy(people.ben, { whispers: 'nobody' });
+      read('anna');
+      expect(await friends.write('anna', id, 'hello?')).toBeNull();
+      expect(read('anna')).toEqual(['closed']);
+
+      // Nobody else can use it, and not that much at once
+      await visit('cleo', everyones);
+      expect(await friends.write('cleo', id, 'hi')).toBeNull();
+      for (let i = 0; i < 9; i++) await friends.write('ben', id, 'spam');
+      expect(read('ben')?.length).toBeLessThan(6);
+    });
+
     test('someone who takes no invites to camps gets none', async () => {
       const [, ben] = [await visit('anna', everyones), await visit('ben', everyones)];
       await befriend('anna', 'ben');

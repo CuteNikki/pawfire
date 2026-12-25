@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { outranks, USUAL_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { askFriend, ASKS, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { setMuted } from '@/mutes';
@@ -282,7 +282,7 @@ export function PlayerList({ session }: { session: Session }) {
               isYou={id === you}
               onWhisper={() => {
                 setClicked(false);
-                useStore.setState({ whisperTo: { id, name: someone.name, write: true }, toParty: false });
+                useStore.setState({ whisperTo: { ...whispered(id, someone.name), write: true }, toParty: false });
               }}
             />
           ))}

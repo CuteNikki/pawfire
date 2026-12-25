@@ -12,6 +12,7 @@ import {
 } from '@campfire/shared';
 
 import type { Camp } from '../camps/camp';
+import { RateLimit } from '../rate-limit';
 import type { FriendStore } from './friend-store';
 import { guestOf, isGuest } from './guests';
 import { PassingBlocks, type Traces } from './passing-blocks';
@@ -33,6 +34,8 @@ interface Present extends Visit {
   who: string | null;
   /** The accounts of everyone who has blocked theirs, as the game can't wait for the database. */
   blockers: Set<string>;
+  /** How much they can write to friends. */
+  chats: RateLimit;
 }
 
 /** What the game has to know about someone without waiting for the database. */
@@ -60,6 +63,8 @@ export class Friends {
   private left = new Map<string, number>();
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
   private invites = new Map<string, Camp>();
+  /** Who has written to whom, by the accounts of both, for the other one to be able to answer someone who is hidden. */
+  private wrote = new Set<string>();
   private passing: PassingBlocks;
   /** Hears whom an account has blocked, who may be a guest. */
   onBlocked: (account: string, who: string) => void = () => {};
@@ -107,7 +112,7 @@ export class Friends {
     if (account === null && who)
       this.known.set(who, { privacy: DEFAULT_PRIVACY, friends: new Set(), muted: new Set() });
     const wasHere = account !== null && this.where(account) !== undefined;
-    const present = { ...visit, who, blockers: new Set<string>() };
+    const present = { ...visit, who, blockers: new Set<string>(), chats: new RateLimit(5, 5000, this.now()) };
     this.visits.set(player, present);
     if (account !== null) {
       const [blockers] = await Promise.all([this.store.blockersOf(account), this.know(account)]);
@@ -158,13 +163,18 @@ export class Friends {
   /** Whether `account` sees that a friend plays. */
   seesOnline(account: string, other: string) {
     if (!this.where(other)) return false;
-    return this.seen(other) !== 'nothing' || this.campSeen(account, other) !== null || this.isInParty(account, other);
+    if (this.seen(other) !== 'nothing' || this.wrote.has(other + account)) return true;
+    return this.campSeen(account, other) !== null || this.isInParty(account, other);
   }
 
-  /** What a friend wants to be invited to. */
+  /** What a friend wants to be invited to, and whether they can be written to. */
   takes(account: string) {
-    const { campInvites = false, partyInvites = 'nobody' } = this.known.get(account)?.privacy ?? {};
-    return { campInvites, partyInvites: partyInvites !== 'nobody' };
+    const {
+      campInvites = false,
+      partyInvites = 'nobody',
+      whispers = 'nobody',
+    } = this.known.get(account)?.privacy ?? {};
+    return { campInvites, partyInvites: partyInvites !== 'nobody', whispers: whispers !== 'nobody' };
   }
 
   /** Whether someone wants to be invited to parties by an account. */
@@ -188,6 +198,7 @@ export class Friends {
     const privacy = await this.store.changePrivacy(account, changes);
     const known = this.known.get(account);
     if (known) known.privacy = privacy;
+    if (changes.seen) this.hide(account);
     for (const { account: other, kind } of await this.store.of(account)) if (kind === 'friend') this.tell(other, null);
     this.onSeen(account);
     return privacy;
@@ -196,7 +207,14 @@ export class Friends {
   /** Someone vanished, or can be seen again. */
   async vanish(player: string) {
     const visit = this.visits.get(player);
-    if (visit?.account) await this.tellOthers(visit.account, null, false);
+    if (!visit?.account) return;
+    this.hide(visit.account);
+    await this.tellOthers(visit.account, null, false);
+  }
+
+  /** Whoever someone wrote to doesn't see them because of that anymore. */
+  private hide(account: string) {
+    for (const pair of this.wrote) if (pair.startsWith(account)) this.wrote.delete(pair);
   }
 
   private befriend(account: string, other: string) {
@@ -206,7 +224,10 @@ export class Friends {
   private part(account: string, other: string) {
     this.known.get(account)?.friends.delete(other);
     this.known.get(other)?.friends.delete(account);
-    for (const pair of [account + other, other + account]) this.invites.delete(pair);
+    for (const pair of [account + other, other + account]) {
+      this.invites.delete(pair);
+      this.wrote.delete(pair);
+    }
   }
 
   /** Those at the camp who have blocked or muted someone hear that they came, to not hear anything else from them. */
@@ -250,6 +271,7 @@ export class Friends {
     if (!this.where(account)) {
       this.left.set(account, this.now());
       this.known.delete(account);
+      this.hide(account);
     }
     if (this.where(account)?.camp !== camp) {
       for (const [who, where] of this.invites) if (who.startsWith(account) && where === camp) this.invites.delete(who);
@@ -292,15 +314,16 @@ export class Friends {
       if (kind === 'asking' || kind === 'asked') answer[kind].push(one);
       if (kind !== 'friend') continue;
       const { about } = this.campSeen(account, other) ?? {};
-      const { campInvites: takesCampInvites, partyInvites: takesPartyInvites } = this.takes(other);
+      const takes = this.takes(other);
       answer.friends.push({
         ...one,
         isOnline: this.seesOnline(account, other),
         camp: about ? { code: about.code, name: about.name } : null,
         invites: this.isInvited(account, other),
         inParty: this.isInParty(account, other),
-        takesCampInvites,
-        takesPartyInvites,
+        takesCampInvites: takes.campInvites,
+        takesPartyInvites: takes.partyInvites,
+        takesWhispers: takes.whispers,
       });
     }
     for (const { id, name, look, player } of this.passing.guestsOf(account))
@@ -374,6 +397,32 @@ export class Friends {
     this.invites.set(account + friend, me.camp);
     this.tell(friend, { kind: 'invited', name: me.name, camp: me.camp.about.name });
     return true;
+  }
+
+  /**
+   * Someone at a camp writes to a friend, by the id of the friendship, wherever that one is. Says who got it, by their id
+   * at their camp.
+   */
+  async write(player: string, id: string, text: string) {
+    const me = this.visits.get(player);
+    if (!me || me.account === null || !me.chats.take(this.now())) return null;
+    const friend = await this.friendOf(me.account, id);
+    const other = friend && this.seesOnline(me.account, friend) ? this.where(friend) : null;
+    if (!friend || !other) {
+      me.send({ type: 'friend-missed', friend: id, why: 'away' });
+      return null;
+    }
+    if (!this.takes(friend).whispers) {
+      me.send({ type: 'friend-missed', friend: id, why: 'closed' });
+      return null;
+    }
+    const isFirst = !this.wrote.has(me.account + friend);
+    this.wrote.add(me.account + friend);
+    // Those who are hidden can be seen by whom they write to
+    if (isFirst) this.tell(friend, null);
+    other.send({ type: 'friend-chat', friend: id, name: me.name, text, sent: false });
+    me.send({ type: 'friend-chat', friend: id, name: other.name, text, sent: true });
+    return other.player;
   }
 
   /** Turns the voice of someone at the same camp or in the same party off for an account, or on again. */

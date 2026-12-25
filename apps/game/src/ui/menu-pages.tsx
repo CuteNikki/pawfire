@@ -251,7 +251,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
       {page === 'friends' && (
         <Page {...at(CAMPS_SIZE)}>
           <Heading onBack={back}>Friends</Heading>
-          <FriendList onJoin={onJoin} />
+          <FriendList onJoin={onJoin} onWrite={() => onPageChange(null)} />
         </Page>
       )}
       {page === 'party' && (

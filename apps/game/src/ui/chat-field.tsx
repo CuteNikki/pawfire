@@ -32,7 +32,16 @@ import {
 } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationTo, unblock } from '@/friends';
+import {
+  acceptFriend,
+  askFriend,
+  blockPlayer,
+  dropFriend,
+  hasAccount,
+  relationTo,
+  unblock,
+  whispered,
+} from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { isBarred } from '@/moderation';
 import { setMuted } from '@/mutes';
@@ -52,7 +61,7 @@ import {
   setPublic,
 } from '@/party';
 import type { Session } from '@/session';
-import { addLine, myRole, useStore } from '@/store';
+import { addLine, myRole, useStore, type Whispered } from '@/store';
 
 import { statusOf } from './friends';
 import { whereIs } from './party';
@@ -138,7 +147,10 @@ export function ChatField({ session }: { session: Session }) {
   const circle: Circle = {
     ...NOBODY,
     ...friends,
-    elsewhere: friends?.friends.filter(({ player, isOnline }) => !player && isOnline) ?? [],
+    elsewhere:
+      friends?.friends.flatMap(({ id, name, player, isOnline }) =>
+        !player && isOnline ? [{ id, name, friend: id }] : [],
+      ) ?? [],
     invites,
     party: partyOthers({ party }),
     role: party && (isLeader({ party }) ? 'leader' : 'member'),
@@ -156,9 +168,10 @@ export function ChatField({ session }: { session: Session }) {
   const listId = useId();
 
   // Whoever whispered last comes first, so an answer is quick
+  const isLast = ({ id, friend }: Whispered) => id === lastWhisper || friend === lastWhisper;
   const others = Object.entries(players)
-    .flatMap(([id, { name }]) => (id === you ? [] : [{ id, name }]))
-    .sort((a, b) => Number(b.id === lastWhisper) - Number(a.id === lastWhisper));
+    .flatMap(([id, { name }]) => (id === you ? [] : [whispered(id, name, friends)]))
+    .sort((a, b) => Number(isLast(b)) - Number(isLast(a)));
   const suggestions =
     focused && closedFor !== text ? suggest(text.slice(0, cursor), others, circle).slice(0, MOST_SUGGESTIONS) : [];
   const suggestion = suggestions[Math.min(selected, suggestions.length - 1)];
@@ -434,7 +447,7 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     if (asked) useStore.setState({ whisperTo: to, toParty: false });
-    if (to && !players[to.id]) {
+    if (to && !players[to.id] && !to.friend) {
       addLine(null, `${to.name} isn't here anymore`, 'error');
       return;
     }
@@ -443,7 +456,8 @@ export function ChatField({ session }: { session: Session }) {
     // Only a name so far, so the message comes next
     if (asked && !message) return;
     if (message && !isBarred('chat')) {
-      if (to || !useStore.getState().ghost.hidden) session.say(message, to?.id);
+      if (to?.friend && !players[to.id]) session.sayToFriend(message, to.friend);
+      else if (to || !useStore.getState().ghost.hidden) session.say(message, to?.id);
       else addLine(null, "Nobody sees you right now, so you can't write to everyone", 'error');
     }
     input.current?.blur();

@@ -28,7 +28,7 @@ import { createPortal } from 'react-dom';
 
 import { MEASURES, outranks, type Measure } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
-import { askFriend, ASKS, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
@@ -180,7 +180,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction !== 'whisper') {
       const measure = MEASURES.find((one) => interaction === `measure ${one}`);
       if (measure) useStore.setState({ asking: { about: 'measure', target: { player: neighbor.id }, name, measure } });
-    } else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true }, toParty: false });
+    } else useStore.setState({ whisperTo: { ...whispered(neighbor.id, name), write: true }, toParty: false });
   };
 
   useEffect(() => {

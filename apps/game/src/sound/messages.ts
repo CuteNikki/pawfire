@@ -35,6 +35,9 @@ export function playEvent(event: ServerEvent) {
     const name = event.type === 'party-chat' ? 'partyMessage' : event.to === undefined ? 'message' : 'whisper';
     if (isMine) sounds.play('sent');
     else sounds.play(name, { pitch: voiceOf(event.name) });
+  } else if (event.type === 'friend-chat') {
+    if (event.sent) sounds.play('sent');
+    else sounds.play('whisper', { pitch: voiceOf(event.name) });
   } else if (event.type === 'joined' || event.type === 'left') {
     if (!isAtHub()) sounds.play(event.type);
   } else if (event.type === 'friends' && event.news) sounds.play(FRIENDS[event.news.kind]);

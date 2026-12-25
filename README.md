@@ -106,6 +106,9 @@ Players with an account can be friends: interact with someone (E), find them in 
 Escape > Friends shows who is online and at which camp, to join them there or to invite them. At a camp that is only for those with
 an invite, friends just see that someone is online. They see each other's characters, never the names at Discord.
 
+Friends can write to each other from any camp: with Message under Escape > Friends, or with `/w @name`, as for whispers to anyone at the
+same camp. It only gets to those who are online, and nothing of it is saved.
+
 Blocking someone, from the same places or with `/block @name`, keeps them out of your camp and hides what they write. The two can't pat or
 hug each other or hear each other's voice, they can't ask to be friends either, and they aren't told. For guests it lasts a day: the server knows them by an id their
 browser gives itself and by their IP address, which it only keeps in memory. That also keeps someone with a blocked account from coming back

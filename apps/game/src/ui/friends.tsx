@@ -40,16 +40,23 @@ export const statusOf = ({ isOnline, player, camp, invites }: Friend) => {
   return invites ? `Invites you to ${camp.name}` : `At ${camp.name}`;
 };
 
-function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: (target: Target | null) => void }) {
-  const { name, isOnline, player, camp, inParty, takesCampInvites, takesPartyInvites } = friend;
+interface ListProps {
+  onJoin: (target: Target | null) => void;
+  /** Goes to the chat, once there's someone to write to. */
+  onWrite: () => void;
+}
+
+function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Friend; run: Run }) {
+  const { id, name, isOnline, player, camp, inParty, takesCampInvites, takesPartyInvites, takesWhispers } = friend;
   const busy = useBusy();
   const here = useStore((state) => state.camp?.about);
   const [more, setMore] = useState<'closed' | 'open' | 'remove' | 'block'>('closed');
   /** The camp they were invited to. */
   const [invited, setInvited] = useState<string | null>();
   const isElsewhere = isOnline && !player;
-  /** Parties are only for those who play, and `player` is only their id at the same camp. */
-  const canInvite = useStore(({ phase }) => phase === 'playing') && isOnline && !inParty;
+  /** Parties and messages are only for those who play, and `player` is only their id at the same camp. */
+  const canWrite = useStore(({ phase }) => phase === 'playing') && isOnline;
+  const canInvite = canWrite && !inParty;
 
   return (
     <Row
@@ -63,7 +70,7 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
         />
       }
     >
-      {(isElsewhere || canInvite) && more === 'closed' && (
+      {(isElsewhere || canWrite) && more === 'closed' && (
         <div className='grid grid-cols-2 gap-2 *:only:col-span-full *:last:odd:col-span-full empty:hidden'>
           {isElsewhere && camp && (
             <Button
@@ -74,6 +81,21 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
               onClick={() => onJoin(camp.code === null ? null : { code: camp.code, name: camp.name })}
             >
               Join
+            </Button>
+          )}
+          {canWrite && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='font-bold'
+              disabled={!takesWhispers}
+              onClick={() => {
+                onWrite();
+                useStore.setState({ whisperTo: { id: player ?? id, name, friend: id, write: true }, toParty: false });
+              }}
+            >
+              {takesWhispers ? 'Message' : 'No whispers'}
             </Button>
           )}
           {isElsewhere && here && (
@@ -167,7 +189,7 @@ function AskingRow({ one, run }: { one: Acquaintance; run: Run }) {
 }
 
 /** Who the player's friends are and where, and who wants to be one. */
-export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void }) {
+export function FriendList({ onJoin, onWrite }: ListProps) {
   const isSignedIn = useStore((state) => state.account === 'signed-in');
   const friends = useStore((state) => state.friends);
   const error = useStore((state) => state.error);
@@ -200,7 +222,7 @@ export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void
             title={`${friends.friends.filter((one) => one.isOnline).length} of ${friends.friends.length} online`}
           >
             {friends.friends.map((friend) => (
-              <FriendRow key={friend.id} friend={friend} run={run} onJoin={onJoin} />
+              <FriendRow key={friend.id} friend={friend} run={run} onJoin={onJoin} onWrite={onWrite} />
             ))}
           </Section>
         ) : (

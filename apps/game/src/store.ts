@@ -74,6 +74,13 @@ export type Asking = { name: string } & (
     }
 );
 
+/** Someone to whisper to, by their id at the camp, and that of the friendship for a friend, who gets it anywhere. */
+export interface Whispered {
+  id: string;
+  name: string;
+  friend?: string;
+}
+
 type Tone = 'whisper' | 'party' | 'error' | 'news';
 
 export interface ChatLine {
@@ -151,7 +158,7 @@ interface State {
   muted: Record<string, true>;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
-  whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
+  whisperTo: (Whispered & { /** Opens the chat to write to them. */ write?: boolean }) | null;
   /** Or whether that's their party. */
   toParty: boolean;
   /** Who whispered to the player last. */
@@ -444,6 +451,16 @@ export function applyEvent(event: ServerEvent) {
     case 'party-chat':
       addLine(`Party > ${event.name}`, event.text, 'party');
       break;
+    case 'friend-chat':
+      addLine(event.sent ? `To @${event.name}` : `${event.name} whispers`, event.text, 'whisper');
+      if (!event.sent) useStore.setState({ lastWhisper: event.friend });
+      break;
+    case 'friend-missed': {
+      const name = useStore.getState().friends?.friends.find(({ id }) => id === event.friend)?.name ?? 'Your friend';
+      const why = event.why === 'away' ? "isn't online anymore" : "doesn't take whispers right now";
+      addLine(null, `${name} ${why}, so they didn't get that`, 'error');
+      break;
+    }
     case 'chat':
       if (event.to === undefined) addLine(event.name, event.text);
       else if (event.id === you) addLine(`To @${players[event.to]?.name}`, event.text, 'whisper');

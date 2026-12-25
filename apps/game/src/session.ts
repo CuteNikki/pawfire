@@ -236,12 +236,12 @@ export class Session {
     this.connection = this.next;
     this.next = null;
     this.game.stop();
-    useStore.setState(({ chat }) => ({
+    useStore.setState(({ chat, whisperTo }) => ({
       phase: 'playing',
       moving: false,
-      // The party goes on
-      chat: chat.filter(({ tone }) => tone === 'party'),
-      whisperTo: null,
+      // The party goes on, and so does talking to friends
+      chat: chat.filter(({ tone }) => tone === 'party' || tone === 'whisper'),
+      whisperTo: whisperTo?.friend ? { id: whisperTo.friend, name: whisperTo.name, friend: whisperTo.friend } : null,
       lastWhisper: null,
       light: false,
     }));
@@ -418,6 +418,11 @@ export class Session {
   /** To everyone, or only to the player with the id `to`. */
   say(text: string, to?: string) {
     this.connection?.send({ type: 'chat', text, to });
+  }
+
+  /** To a friend, wherever they are. */
+  sayToFriend(text: string, friend: string) {
+    this.connection?.send({ type: 'friend-chat', to: friend, text });
   }
 
   /** Someone didn't get a whisper, as they don't want it. */

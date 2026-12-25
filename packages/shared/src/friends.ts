@@ -26,6 +26,7 @@ export interface Friend extends Acquaintance {
   /** Whether they want to be invited. */
   takesCampInvites: boolean;
   takesPartyInvites: boolean;
+  takesWhispers: boolean;
 }
 
 /** Someone who can't come to a player's camp, ask to be friends or talk to them. */

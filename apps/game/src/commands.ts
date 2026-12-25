@@ -20,6 +20,8 @@ import { nameAtStart } from './mentions';
 export interface Someone {
   id: string;
   name: string;
+  /** The id of the friendship, for writing to them wherever they go. */
+  friend?: string;
 }
 /** Those the player has something to do with, wherever they are. */
 export type Circle = Record<
@@ -98,7 +100,7 @@ function partyWordsFor({ role, isPublic, invites }: Circle): PartyWord[] {
 
 /** What can be typed into the chat after a slash. */
 export const COMMANDS = [
-  { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
+  { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it, and friends anywhere' },
   { name: 'friend', short: 'friends', needs: 'add @name', about: 'Who is online, or adds and removes someone' },
   { name: 'party', short: 'p', needs: 'invite @name', about: 'Stays together, across camps' },
   { name: 'partychat', short: 'pc', needs: 'message', about: 'Only your party can read it' },
@@ -321,9 +323,11 @@ export type Asked =
   | { error: string };
 
 /** Whom a command can be about, and what to say if it's nobody. */
-function peopleFor(command: string, others: readonly Someone[], { friends, asking, blocked }: Circle) {
+function peopleFor(command: string, others: readonly Someone[], { friends, asking, blocked, elsewhere }: Circle) {
   if (command === 'accept' || command === 'decline') return { people: asking, nobody: 'Nobody with that name asks' };
   if (command === 'remove') return { people: friends, nobody: 'You have no friend with that name' };
+  if (command === 'whisper')
+    return { people: [...others, ...elsewhere], nobody: 'Nobody here and no friend who is online has that name' };
   if (command === 'unblock') return { people: blocked, nobody: "You haven't blocked anyone with that name" };
   return { people: others, nobody: 'Nobody else here has that name' };
 }
@@ -523,7 +527,7 @@ export function suggest(typed: string, others: readonly Someone[], circle = NOBO
     }));
   }
   const whisper = /^\/w(?:hisper)?\s+@?(.*)$/isu.exec(typed)?.[1];
-  const to = whisper === undefined ? [] : named(whisper);
+  const to = whisper === undefined ? [] : named(whisper, peopleFor('whisper', others, circle).people);
   if (to.length) return to.map((someone) => ({ kind: 'whisper', someone }));
 
   const from = typed.search(/(?<!\S)@[^@]*$/);

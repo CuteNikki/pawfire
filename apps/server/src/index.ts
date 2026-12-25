@@ -188,7 +188,16 @@ const server = Bun.serve<SocketData>({
           return;
         }
         // They know, as the game tells them when they try
-        if ((event.type === 'chat' || event.type === 'party-chat') && moderation?.mayWrite(data.id) === false) return;
+        const writes = event.type === 'chat' || event.type === 'party-chat' || event.type === 'friend-chat';
+        if (writes && moderation?.mayWrite(data.id) === false) return;
+        if (event.type === 'friend-chat') {
+          const { to, text } = event;
+          void friends
+            ?.write(data.id, to, text)
+            .then((player) => player && moderation?.hear(data.id, text, player))
+            .catch(cantTell);
+          return;
+        }
         if (event.type === 'party-chat') {
           void whoIs(data).then((who) => who && parties?.say(who, event.text));
           return;

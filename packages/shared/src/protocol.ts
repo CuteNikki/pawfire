@@ -154,6 +154,8 @@ export type ClientEvent =
   | { type: 'chat'; text: string; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
   | { type: 'party-chat'; text: string }
+  /** To a friend, wherever they are: `to` is the friendship's id. */
+  | { type: 'friend-chat'; to: string; text: string }
   /** Only for those who look after the game: be seen by nobody, and fly. */
   | { type: 'ghost'; hidden?: boolean | undefined; flying?: boolean | undefined }
   /** Also only for them: go to someone, wherever they are, or have someone at the same camp come. */
@@ -232,6 +234,10 @@ export type ServerEvent =
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** That player doesn't take whispers, or not from them. */
   | { type: 'whisper-closed'; to: string }
+  /** A friend wrote, wherever they are, or they did themselves if it was `sent`. The `name` is always the friend's. */
+  | { type: 'friend-chat'; friend: string; name: string; text: string; sent: boolean }
+  /** A friend didn't get that, as they don't play anymore, or don't take whispers. */
+  | { type: 'friend-missed'; friend: string; why: 'away' | 'closed' }
   /** Something about their friends has changed: who they are, or where. Without `news` there's nothing to say about it. */
   | { type: 'friends'; news: FriendNews | null }
   /** What their party is like now, or null without one, and who else wants them. `news` is what has just happened. */
@@ -374,6 +380,10 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'party-chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       return text ? { type: 'party-chat', text } : null;
+    }
+    case 'friend-chat': {
+      const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
+      return text && typeof event.to === 'string' ? { type: 'friend-chat', to: event.to, text } : null;
     }
     case 'ghost': {
       const { hidden, flying } = event;
