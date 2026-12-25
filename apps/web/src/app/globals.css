@@ -17,6 +17,9 @@
   --card: #fffefb;
   --muted-foreground: #6c5a66;
   --accent: #fbefdf;
+  /* What floats above the page, and has to stand out from it and from the cards */
+  --bar: #fffefb;
+  --bar-edge: #eadbc8;
   --border: #f0e3d2;
   --primary: #b2461f;
   --primary-hover: #973815;
@@ -69,6 +72,8 @@
   --card: #2b2030;
   --muted-foreground: #bdaebb;
   --accent: #3b2d42;
+  --bar: #392b41;
+  --bar-edge: #57455f;
   --border: #40324a;
   --ember: #f59a72;
 
@@ -101,6 +106,7 @@ html:has([data-season='fall']) {
   --color-card: var(--card);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-bar: var(--bar);
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
@@ -118,7 +124,7 @@ html:has([data-season='fall']) {
   --breakpoint-xs: 24rem;
   --radius-lg: 0.9rem;
   --radius-xl: 1.25rem;
-  --shadow-float: 0 0 0 1px rgb(43 32 48 / 0.06), 0 0.6rem 1.8rem -0.6rem rgb(43 32 48 / 0.28);
+  --shadow-float: 0 0 0 1px var(--bar-edge), 0 0.6rem 1.8rem -0.6rem rgb(43 32 48 / 0.28);
   /* Quick at first, then settling */
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
   --text-hero: clamp(2.75rem, 1.6rem + 4.6vw, 5rem);

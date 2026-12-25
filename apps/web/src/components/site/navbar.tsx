@@ -42,7 +42,7 @@ export function Navbar() {
       <header
         className={cn(
           'fixed inset-x-0 top-3 z-10 mx-auto flex h-(--header) w-[calc(100%-1.5rem)] max-w-304 items-center gap-3 pr-2.5 pl-4.5 transition-colors duration-400 ease-out',
-          'before:absolute before:inset-0 before:-z-10 before:rounded-[1.4rem] before:bg-background/92 before:shadow-float before:backdrop-blur-lg before:transition-opacity before:duration-350 before:ease-out',
+          'before:absolute before:inset-0 before:-z-10 before:rounded-[1.4rem] before:bg-bar/94 before:shadow-float before:backdrop-blur-lg before:transition-opacity before:duration-350 before:ease-out',
           floats ? 'text-foreground' : 'text-sky before:opacity-0',
         )}
       >
