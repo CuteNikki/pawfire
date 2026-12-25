@@ -28,6 +28,8 @@ const STONE = '#9ba1a8';
 /** How high above the ground a fire's light comes from, and from how far away it can be seen, in metres. */
 const LIGHT_ABOVE = 1;
 const SEEN = 45;
+/** The eyes of whoever is on a dock or a bridge are at least this far above where it begins, in metres. */
+const ON_DECK = 0.3;
 /** How long a fire takes to burn after someone lit it, and to go out, in seconds. */
 const CATCHES = 2.2;
 const GOES_OUT = 6;
@@ -37,6 +39,8 @@ export class Island {
   readonly root = new THREE.Group();
   private rustle = new Rustle();
   private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: new THREE.Vector3() } };
+  /** The same for docks and bridges, each with its own. */
+  private belowDecks = land.decks.map((deck) => ({ deck, sight: { value: new THREE.Vector3() } }));
   readonly plants = new Plants(this.air);
   private terrain = new Terrain();
   private sea = new Sea(this.air.time);
@@ -48,7 +52,11 @@ export class Island {
   readonly fireLight = new FireLight(this.fires[0] as Fire);
 
   constructor() {
-    this.root.add(this.terrain.root, this.sea.mesh, ...land.decks.map((deck, i) => makeDeck(deck, i, this.air)));
+    this.root.add(
+      this.terrain.root,
+      this.sea.mesh,
+      ...this.belowDecks.map(({ deck, sight }, i) => makeDeck(deck, i, { ...this.air, sight })),
+    );
     this.root.add(...this.trees.map(({ root }) => root), this.plants.root, this.buoys.mesh, this.puddles.mesh);
 
     const made: Partial<Record<PropKind, number>> = {};
@@ -78,6 +86,11 @@ export class Island {
     this.air.time.value += seconds;
     camera.updateMatrixWorld();
     this.air.sight.value.copy(eyes).applyMatrix4(camera.matrixWorldInverse).negate();
+    // Whoever is on top of one, or higher up than that, has nothing of it in the way
+    for (const { deck, sight } of this.belowDecks) {
+      sight.value.copy(this.air.sight.value);
+      if (eyes.y > deck.top + ON_DECK) sight.value.z = -SEEN;
+    }
     this.rustle.update(seconds, visitors, eyes);
     this.sea.follow(camera.position);
     for (const part of [this.terrain, this.plants, ...this.trees]) part.look(camera.position);
