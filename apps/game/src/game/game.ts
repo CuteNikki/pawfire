@@ -531,10 +531,14 @@ export class Game {
 
   /** Takes off, or comes down again. Only those who look after the game can. */
   fly(on: boolean) {
-    if (on) this.send({ type: 'ghost', flying: true });
+    const { body } = this;
+    if (on && this.flight === 'landing') {
+      // Still allowed to until they are down, and caught in the middle of the fall
+      this.flight = 'up';
+      this.drift.set(body.vx, body.rise, body.vz);
+    } else if (on) this.send({ type: 'ghost', flying: true });
     else if (this.flight) {
       this.flight = 'landing';
-      const { body } = this;
       if (!land.isTooFar(body.x, body.z)) return;
       // There's nothing out there to land on
       Object.assign(body, land.shoreNear(body.x, body.z));

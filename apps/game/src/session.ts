@@ -392,8 +392,8 @@ export class Session {
 
   setFlying(on: boolean) {
     this.game.fly(on);
-    // Up in the air is only for as long as the server allows it, but nobody has to wait to come down
-    if (!on) useStore.setState(({ ghost }) => ({ ghost: { ...ghost, flying: false } }));
+    // Taking off has to wait for the server, but not coming down, or going up again before that
+    useStore.setState(({ ghost }) => ({ ghost: { ...ghost, flying: this.game.isFlying } }));
   }
 
   /** Goes to someone, wherever they are. */
