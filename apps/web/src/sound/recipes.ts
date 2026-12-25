@@ -18,7 +18,7 @@ import {
   type Samples,
 } from './dsp';
 import { recordings } from './recordings';
-import { drops, rush, stroke, wade } from './water';
+import { drops, stroke, wade } from './water';
 
 export type Random = () => number;
 
@@ -442,25 +442,29 @@ const RECIPES = {
   gurgle: { group: 'world', level: 0.55, varies: 0.1, files: recordings('gurgle', 3) },
   shake: {
     group: 'world',
-    level: 0.34,
-    variants: 3,
+    level: 0.36,
+    variants: 4,
     varies: 0.08,
     make: (random) => {
-      const seconds = 1.15;
-      const samples = silence(seconds + 0.2);
-      // Wet fur flaps from one side to the other, the fastest in the middle, and gets lighter as it dries
+      const seconds = 1.2;
+      const samples = silence(seconds + 0.3);
+      const spray = silence(seconds + 0.3);
+      // Wet fur and ears slap from one side to the other, the fastest in the middle, and get lighter as they dry
       for (let time = 0.02, side = 1; time < seconds; side = -side) {
         const part = time / seconds;
-        const volume = swell(seconds, 0.35)(time) * between(random, 0.8, 1);
-        const flap = filter(noise(0.13, random), 'low', (side > 0 ? 1050 : 760) * (1 + part * 0.6));
-        add(samples, shape(flap, hit(0.014, 0.024)), time, volume * 1.5);
-        add(samples, thud(side > 0 ? 125 : 104, 0.02), time, volume * 0.45);
-        time += between(random, 0.95, 1.05) / (7.5 + 3.5 * swell(1, 0.45)(part));
+        const volume = swell(seconds, 0.35)(time) * between(random, 0.7, 1);
+        const fur = filter(noise(0.12, random), 'low', (side > 0 ? 1500 : 1000) * (1 + part * 0.6));
+        add(samples, shape(fur, hit(0.007, 0.018)), time, volume * 1.5);
+        add(samples, thud(side > 0 ? 125 : 104, 0.02), time, volume * 0.5);
+        const ears = filter(noise(0.05, random), 'band', between(random, 2600, 4200), 0.5);
+        add(samples, shape(ears, hit(0.002, 0.007)), time + 0.012, volume * between(random, 0.5, 1.1));
+        // Every time, water flies off
+        add(spray, crackle(0.16, random, 70, 0.0016, hit(0.03, 0.045)), time + 0.01, volume);
+        time += between(random, 0.93, 1.07) / (7.5 + 3.5 * swell(1, 0.45)(part));
       }
-      // What flies off patters down all around
-      const patter = drops(seconds, random, 90, [900, 3600], swell(seconds, 0.45));
-      add(samples, patter, 0.1, 0.5);
-      return add(samples, rush(random, seconds, 1700, swell(seconds, 0.35)), 0, 0.22);
+      add(samples, filter(spray, 'high', 2400), 0, 0.9);
+      // And it patters down all around
+      return add(samples, drops(seconds, random, 90, [900, 4200], swell(seconds, 0.55)), 0.15, 0.4);
     },
   },
   /** A ring full of air goes on or off: a hollow bounce, a rub, and only a hint of a squeak. */

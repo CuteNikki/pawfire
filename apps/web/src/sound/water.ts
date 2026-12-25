@@ -32,7 +32,7 @@ export function drops(
 }
 
 /** Water that's pushed aside, without anything hissing in it. */
-export const rush = (random: Random, seconds: number, pitch: number | Curve, volume: Curve) =>
+const rush = (random: Random, seconds: number, pitch: number | Curve, volume: Curve) =>
   shape(filter(filter(noise(seconds, random), 'low', pitch), 'high', 140), volume);
 
 /** A paw pulls through the water, and lifts out of it with a few drops. */
