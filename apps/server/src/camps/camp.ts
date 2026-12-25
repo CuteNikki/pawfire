@@ -114,13 +114,18 @@ export class Camp {
     return this.members.size >= this.about.size;
   }
 
-  /** Whether an account may come in. Its owner always can. */
+  /** The account it belongs to, if it's someone's. */
+  get ownedBy() {
+    return typeof this.owner === 'object' ? this.owner.account : null;
+  }
+
+  /** Whether there's a place for an account. For its owner there always is. */
   hasRoomFor(account: string | null) {
     return !this.isFull || this.isOwnedBy(account);
   }
 
-  private isOwnedBy(account: string | null) {
-    return typeof this.owner === 'object' && this.owner.account === account;
+  isOwnedBy(account: string | null) {
+    return account !== null && this.ownedBy === account;
   }
 
   join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send'], account: string | null = null) {

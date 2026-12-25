@@ -1,4 +1,12 @@
-import { CLOSE_FULL, CLOSE_GONE, parseClientEvent, SEND_RATE, type ClientEvent } from '@campfire/shared';
+import {
+  CLOSE_BLOCKED,
+  CLOSE_FULL,
+  CLOSE_GONE,
+  parseClientEvent,
+  SEND_RATE,
+  type ClientEvent,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { setUpAccounts } from './accounts';
 import type { Camp } from './camps/camp';
@@ -6,6 +14,9 @@ import { CampStore } from './camps/camp-store';
 import { Camps } from './camps/camps';
 import { campRoutes } from './camps/routes';
 import { openDatabase } from './database';
+import { FriendStore } from './friends/friend-store';
+import { Friends } from './friends/friends';
+import { friendRoutes } from './friends/routes';
 
 interface SocketData {
   id: string;
@@ -22,7 +33,10 @@ const CLOSE_ERROR = 1011;
 
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
 const { routes, visitors } = setUpAccounts(Bun.env, database);
+const friends = database && visitors && new Friends(new FriendStore(database));
 const camps = new Camps(database && new CampStore(database), visitors !== null);
+
+const cantTell = (error: unknown) => console.error('Telling friends:', error);
 
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
   const camp = await camps.find(event.camp);
@@ -32,6 +46,10 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   }
   // Nobody owns everyone's camp, so nobody has to wait there either
   const account = event.camp === null ? null : await socket.data.account;
+  if (await friends?.isUnwanted(account, camp)) {
+    socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
+    return;
+  }
   // They may have left while this took its time
   if (socket.readyState !== WebSocket.OPEN) return;
   if (!camp.hasRoomFor(account)) {
@@ -39,13 +57,25 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   socket.data.camp = camp;
-  camp.join(socket.data.id, event, (out) => socket.send(JSON.stringify(out)), account);
+  const { id } = socket.data;
+  const send = (out: ServerEvent) => void socket.send(JSON.stringify(out));
+  camp.join(id, event, send, account);
+  const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
+  // Nobody waits for this either
+  void socket.data.account.then((visitor) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    friends?.enter(id, { account: visitor, name: event.name, camp, send, remove }).catch(cantTell);
+  });
 }
 
 const server = Bun.serve<SocketData>({
   hostname: Bun.env.HOST ?? 'localhost',
   port: Number(Bun.env.PORT ?? 3002),
-  routes: { ...routes, ...campRoutes(camps, visitors) },
+  routes: {
+    ...routes,
+    ...campRoutes(camps, visitors),
+    ...(friends && visitors && friendRoutes(friends, visitors)),
+  },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
   fetch(request, self) {
@@ -81,6 +111,7 @@ const server = Bun.serve<SocketData>({
     },
     close({ data }) {
       data.camp?.leave(data.id);
+      friends?.leave(data.id).catch(cantTell);
     },
   },
 });

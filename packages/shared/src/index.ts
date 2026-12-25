@@ -2,6 +2,7 @@ export * from './camps';
 export * from './collection';
 export * from './extras';
 export * from './fish';
+export * from './friends';
 export * from './looks';
 export * from './movement';
 export * from './protocol';

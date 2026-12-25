@@ -56,7 +56,7 @@ describe.skipIf(!url)('camps in the database', () => {
   };
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, accounts, migrations`;
     await database.get();
     for (const id of [anna, ben]) await sql`INSERT INTO accounts (id, discord_id) VALUES (${id}, ${id})`;
   });

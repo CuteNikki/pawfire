@@ -1,5 +1,6 @@
 import { parseCode, parseDetails, type CampAbout, type CampDetails } from './camps';
 import type { Catch } from './fish';
+import type { FriendNews } from './friends';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
@@ -20,6 +21,8 @@ export const TOUCH_REACH = 1.6;
 export const CLOSE_FULL = 4001;
 /** Close code when there's no camp with that code. */
 export const CLOSE_GONE = 4002;
+/** Close code for someone whom the camp's owner has blocked. */
+export const CLOSE_BLOCKED = 4003;
 
 /** Whether something that changes by itself stays what it is, or goes on. */
 export type Pace = 'stop' | 'go';
@@ -148,6 +151,8 @@ export type ServerEvent =
   | { type: 'release'; id: string; at: Point }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
+  /** Something about their friends has changed: who they are, or where. Without `news` there's nothing to say about it. */
+  | { type: 'friends'; news: FriendNews | null }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
 
