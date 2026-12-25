@@ -51,3 +51,14 @@ export function wade(random: Random) {
   add(samples, drop(between(random, 260, 400), 0.25), 0.03, 0.35);
   return add(samples, drops(seconds - 0.12, random, 26, [500, 2600], swell(seconds, 0.35)), 0.04, 0.35);
 }
+
+/** Something large goes in: it slaps the water, sinks with a deep plunge, and what flew up rains back down. */
+export function splash(random: Random, seconds: number, size: number) {
+  const samples = silence(seconds + 0.2);
+  add(samples, rush(random, 0.12, 3600, hit(0.002, 0.022)), 0, 0.9);
+  add(samples, rush(random, seconds, slide(3000, 500, seconds * 0.45), hit(0.02, seconds * 0.17)), 0, 1.1);
+  add(samples, drop(150 / size, 0.35), 0.06, 0.8 * size);
+  add(samples, drop(255 / size, 0.35), 0.1, 0.5 * size);
+  add(samples, drops(seconds, random, Math.round(210 * size), [320, 2600], swell(seconds, 0.28)), 0.02, 0.5);
+  return add(samples, drops(seconds * 0.6, random, 34, [1100, 4200], swell(seconds * 0.6, 0.4)), seconds * 0.45, 0.35);
+}
