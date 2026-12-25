@@ -456,7 +456,7 @@ const RECIPES = {
   splashShallow: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splashShallow', 8) },
   /** Both feet slap into a puddle, which sprays to all sides and patters down, and one that steps in it. */
   puddle: { group: 'world', level: 0.62, varies: 0.08, files: recordings('puddle', 6) },
-  splat: { group: 'world', level: 0.3, varies: 0.12, files: recordings('splat', 6) },
+  splat: { group: 'world', level: 0.66, varies: 0.12, files: recordings('splat', 6) },
   /** As of a fish. */
   plop: { group: 'world', level: 0.42, varies: 0.12, files: recordings('plop', 8) },
   bobber: { group: 'world', level: 0.32, varies: 0.12, files: recordings('bobber', 8) },
