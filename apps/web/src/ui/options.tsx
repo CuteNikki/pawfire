@@ -1,6 +1,8 @@
 import { cn } from 'cn';
 import { useId, type ReactNode } from 'react';
 
+import { Switch } from '@/components/ui/switch';
+
 interface Props<Option extends string> {
   /** What is being picked, such as "Eyes". */
   label: string;
@@ -147,5 +149,26 @@ export function Picks<Option extends string>({
         })}
       </div>
     </OptionGroup>
+  );
+}
+
+/** On or off. */
+export function Toggle({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className='flex items-center justify-between'>
+      <label htmlFor={id} className='flex-1 cursor-pointer text-sm font-bold'>
+        {label}
+      </label>
+      <Switch id={id} checked={value} onCheckedChange={onChange} />
+    </div>
   );
 }

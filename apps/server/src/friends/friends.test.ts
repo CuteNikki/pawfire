@@ -12,7 +12,7 @@ import { friendRoutes } from './routes';
 /** These need a database of their own, which they empty: see the README. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
-const details: CampDetails = { name: 'Cozy corner', isPublic: false, size: 4, tags: [] };
+const details: CampDetails = { name: 'Cozy corner', isPublic: false, accountsOnly: false, size: 4, tags: [] };
 
 describe.skipIf(!url)('friends', () => {
   const database = openDatabase(url ?? '');

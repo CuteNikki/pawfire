@@ -1,10 +1,7 @@
-import { useId } from 'react';
-
-import { Switch } from '@/components/ui/switch';
 import { QUALITIES, qualityOf, type Quality } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { Choices } from './options';
+import { Choices, Toggle } from './options';
 
 const QUALITY_NAMES: Record<Quality | 'custom', string> = {
   low: 'Low',
@@ -19,18 +16,6 @@ const TOGGLES = [
   ['animals', 'Animals'],
   ['showFps', 'Show FPS'],
 ] as const;
-
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className='flex items-center justify-between'>
-      <label htmlFor={id} className='flex-1 cursor-pointer text-sm font-bold'>
-        {label}
-      </label>
-      <Switch id={id} checked={value} onCheckedChange={onChange} />
-    </div>
-  );
-}
 
 /** How much there is to draw, and how well. Changes show right away, behind whatever this is in. */
 export function GraphicsSettings() {

@@ -24,6 +24,7 @@ const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
   gone: NO_SUCH_CAMP,
   blocked: "The owner of this camp doesn't let you in.",
+  guest: 'This camp is only for players with an account. Sign in to join.',
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 

@@ -64,7 +64,8 @@ Settings > View is about how you like to see the world: a time and weather of yo
 
 Everyone's camp is always open, and belongs to nobody. Whoever signs in can make one camp of their own under Camps: its
 name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
-Friends get there with its six-letter code or the link from Escape > Camp, also without an account.
+Friends get there with its six-letter code or the link from Escape > Camp, also without an account unless the
+owner only lets in players who have one.
 
 Only its owner can change a camp, in the menu or with the commands above. Going to another camp works from Escape > Other
 camps. On a server without accounts there's only the one camp, and anyone there can change it.

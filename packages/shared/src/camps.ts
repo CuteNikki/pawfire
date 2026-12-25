@@ -16,6 +16,8 @@ export interface CampDetails {
   name: string;
   /** Whether it's on the list for everyone, or only for those who have its code. */
   isPublic: boolean;
+  /** Whether guests have to stay out, as they can't be blocked. */
+  accountsOnly: boolean;
   size: CampSize;
   tags: Tag[];
 }
@@ -42,6 +44,7 @@ export const EVERYONES_CAMP: CampAbout = {
   code: null,
   name: "Everyone's camp",
   isPublic: true,
+  accountsOnly: false,
   size: MAX_PLAYERS,
   tags: [],
 };
@@ -74,12 +77,18 @@ const isTag = (value: unknown): value is Tag => TAGS.includes(value as Tag);
 /** Reads what someone wants their camp to be like, or returns null if something is wrong with it. */
 export function parseDetails(value: unknown): CampDetails | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, isPublic, size, tags } = value as Record<string, unknown>;
-  if (typeof name !== 'string' || typeof isPublic !== 'boolean' || !Array.isArray(tags)) return null;
+  const { name, isPublic, accountsOnly = false, size, tags } = value as Record<string, unknown>;
+  if (
+    typeof name !== 'string' ||
+    typeof isPublic !== 'boolean' ||
+    typeof accountsOnly !== 'boolean' ||
+    !Array.isArray(tags)
+  )
+    return null;
   const cleaned = cleanText(name, MAX_CAMP_NAME_LENGTH);
   if (!cleaned || !CAMP_SIZES.includes(size as CampSize)) return null;
   // Always in the same order, and none of them twice
   const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
   if (found.length > MOST_TAGS) return null;
-  return { name: cleaned, isPublic, size: size as CampSize, tags: found };
+  return { name: cleaned, isPublic, accountsOnly, size: size as CampSize, tags: found };
 }

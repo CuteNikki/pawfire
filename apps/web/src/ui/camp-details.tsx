@@ -12,7 +12,7 @@ import {
 } from '@campfire/shared';
 import { Input } from '@/components/ui/input';
 
-import { Choices, Picks } from './options';
+import { Choices, Picks, Toggle } from './options';
 
 export const TAG_NAMES: Record<Tag, string> = {
   chill: 'Chill',
@@ -90,6 +90,14 @@ export function CampDetails({ details, onChange }: { details: Details; onChange:
         picked={details.tags}
         onChange={(tags) => change({ tags })}
       />
+      <div className='grid content-start gap-1'>
+        <Toggle
+          label='Only players with an account'
+          value={details.accountsOnly}
+          onChange={(accountsOnly) => change({ accountsOnly })}
+        />
+        <p className='text-sm text-muted-foreground'>Keeps guests out, who can't be blocked. Those here can stay.</p>
+      </div>
     </>
   );
 }

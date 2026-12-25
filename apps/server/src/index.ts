@@ -2,6 +2,7 @@ import {
   CLOSE_BLOCKED,
   CLOSE_FULL,
   CLOSE_GONE,
+  CLOSE_GUEST,
   parseClientEvent,
   SEND_RATE,
   type ClientEvent,
@@ -46,6 +47,10 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   }
   // Nobody owns everyone's camp, so nobody has to wait there either
   const account = event.camp === null ? null : await socket.data.account;
+  if (camp.about.accountsOnly && account === null) {
+    socket.close(CLOSE_GUEST, 'This camp is only for players with an account');
+    return;
+  }
   if (await friends?.isUnwanted(account, camp)) {
     socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
     return;

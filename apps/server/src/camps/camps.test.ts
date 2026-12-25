@@ -12,7 +12,7 @@ import { campRoutes } from './routes';
 /** These need a database of their own, which they empty: see the README. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
-const details: CampDetails = { name: 'Cozy corner', isPublic: true, size: 2, tags: ['chill'] };
+const details: CampDetails = { name: 'Cozy corner', isPublic: true, accountsOnly: false, size: 2, tags: ['chill'] };
 
 function join(camp: Camp, id: string, account: string | null = null) {
   const inbox: ServerEvent[] = [];
@@ -93,7 +93,7 @@ describe.skipIf(!url)('camps in the database', () => {
     const owner = join(camp, 'owner', anna);
     expect(owner.inbox[0]).toMatchObject({ mayChange: true, players: [{ isOwner: false }, { isOwner: true }] });
     owner.send({ type: 'weather', change: 'rain' });
-    owner.send({ type: 'details', details: { ...details, name: 'Rainy corner' } });
+    owner.send({ type: 'details', details: { ...details, name: 'Rainy corner', accountsOnly: true } });
     expect(guest.inbox.slice(-2)).toMatchObject([
       { type: 'weather' },
       { type: 'about', about: { name: 'Rainy corner' } },
@@ -103,7 +103,7 @@ describe.skipIf(!url)('camps in the database', () => {
 
     await goOn(camps);
     const restarted = open();
-    expect(await restarted.look(code)).toMatchObject({ name: 'Rainy corner', players: 0 });
+    expect(await restarted.look(code)).toMatchObject({ name: 'Rainy corner', accountsOnly: true, players: 0 });
     expect((await restarted.find(code))?.sky.weather.picked).toBe('rain');
   });
 

@@ -51,10 +51,12 @@ export function Problem({ children }: { children: string | null }) {
 
 function CampRow({ camp, isMine = false, onJoin }: { camp: CampListing; isMine?: boolean; onJoin: () => void }) {
   const busy = useBusy();
+  const isGuest = useStore((state) => state.account === 'guest');
   const isHere = useStore((state) => state.camp?.about.code === camp.code);
   const about = [
     isHere && "You're here",
     !camp.isPublic && 'With an invite',
+    camp.accountsOnly && 'Account needed',
     ...camp.tags.map((tag) => TAG_NAMES[tag]),
   ].filter(Boolean);
   // There's always room for its owner
@@ -64,7 +66,7 @@ function CampRow({ camp, isMine = false, onJoin }: { camp: CampListing; isMine?:
       type='button'
       variant='outline'
       className={cn('h-14 w-full justify-between gap-4 px-4 text-left', isHere && 'bg-muted disabled:opacity-100')}
-      disabled={busy || isHere || isFull}
+      disabled={busy || isHere || isFull || (camp.accountsOnly && isGuest)}
       onClick={onJoin}
     >
       <span className='min-w-0 leading-snug'>
@@ -195,6 +197,7 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
   const [details, setDetails] = useState<Details>(() => ({
     name: cleanText(`${cleanText(owner, MAX_CAMP_NAME_LENGTH - "'s camp".length)}'s camp`, MAX_CAMP_NAME_LENGTH),
     isPublic: false,
+    accountsOnly: false,
     size: MAX_PLAYERS,
     tags: [],
   }));

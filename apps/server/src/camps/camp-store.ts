@@ -27,14 +27,15 @@ interface Row {
   owner_id: string;
   name: string;
   is_public: boolean;
+  accounts_only: boolean;
   size: number;
   tags: Tag[];
   sky: Partial<Sky>;
 }
-const read = ({ id, code, owner_id: owner, name, is_public: isPublic, size, tags, sky }: Row): StoredCamp => ({
+const read = ({ id, code, owner_id, name, is_public, accounts_only, size, tags, sky }: Row): StoredCamp => ({
   id,
-  owner,
-  about: { code, name, isPublic, size: size as CampSize, tags },
+  owner: owner_id,
+  about: { code, name, isPublic: is_public, accountsOnly: accounts_only, size: size as CampSize, tags },
   sky,
 });
 
@@ -71,13 +72,13 @@ export class CampStore {
   }
 
   /** Makes someone's camp, or returns null if they have one already. */
-  async create(account: string, { name, isPublic, size, tags }: CampDetails, sky: Sky) {
+  async create(account: string, { name, isPublic, accountsOnly, size, tags }: CampDetails, sky: Sky) {
     const sql = await this.database.get();
     // Another code, in case there already is a camp with the first one
     for (;;) {
       const [row]: Row[] = await sql`
-        INSERT INTO camps (code, owner_id, name, is_public, size, tags, sky)
-        VALUES (${newCode()}, ${account}, ${name}, ${isPublic}, ${size}, ${JSON.stringify(tags)}::text::jsonb,
+        INSERT INTO camps (code, owner_id, name, is_public, accounts_only, size, tags, sky)
+        VALUES (${newCode()}, ${account}, ${name}, ${isPublic}, ${accountsOnly}, ${size}, ${JSON.stringify(tags)}::text::jsonb,
           ${JSON.stringify(sky)}::text::jsonb)
         ON CONFLICT DO NOTHING
         RETURNING *`;
@@ -86,10 +87,10 @@ export class CampStore {
     }
   }
 
-  async save(id: string, { name, isPublic, size, tags }: CampDetails, sky: Sky) {
+  async save(id: string, { name, isPublic, accountsOnly, size, tags }: CampDetails, sky: Sky) {
     const sql = await this.database.get();
     await sql`
-      UPDATE camps SET name = ${name}, is_public = ${isPublic}, size = ${size},
+      UPDATE camps SET name = ${name}, is_public = ${isPublic}, accounts_only = ${accountsOnly}, size = ${size},
         tags = ${JSON.stringify(tags)}::text::jsonb, sky = ${JSON.stringify(sky)}::text::jsonb, saved_at = now()
       WHERE id = ${id}`;
   }

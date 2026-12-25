@@ -23,6 +23,8 @@ export const CLOSE_FULL = 4001;
 export const CLOSE_GONE = 4002;
 /** Close code for someone whom the camp's owner has blocked. */
 export const CLOSE_BLOCKED = 4003;
+/** Close code for a guest at a camp that is only for players with an account. */
+export const CLOSE_GUEST = 4004;
 
 /** Whether something that changes by itself stays what it is, or goes on. */
 export type Pace = 'stop' | 'go';
