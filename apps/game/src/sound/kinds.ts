@@ -2,10 +2,10 @@ import type { SoundName } from './recipes';
 
 /** Sounds that players can turn off by themselves, whatever their group's volume is. */
 export const SOUND_KINDS = {
-  wind: ['wind', 'leaves'],
+  wind: ['wind', 'gale', 'blizzard', 'leaves'],
   rain: ['rain', 'rainOnTent'],
   thunder: ['strike', 'thunder'],
-  waves: ['waves'],
+  waves: ['waves', 'surf'],
   river: ['river'],
   birds: ['bird', 'gull', 'owl', 'wings'],
   insects: ['bee', 'crickets', 'grasshopper'],

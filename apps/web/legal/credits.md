@@ -17,6 +17,7 @@ These don't have to be, as they're in the public domain. Thank you anyway:
 - **Thunder, bells and a knock on wood:** stephan
 - **Gulls:** avphillips
 - **Waves and rustling leaves:** Dsw4
+- **Breaking waves:** earthcalling
 - **Bees:** soerena
 
 ## Fonts and icons

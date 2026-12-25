@@ -51,6 +51,7 @@ const FRAGMENT = `
   uniform vec3 foam;
   uniform vec3 daylight;
   uniform float overcast;
+  uniform float rough;
   varying vec2 spot;
   varying float away;
   #include <common>
@@ -101,13 +102,15 @@ const FRAGMENT = `
     float glint = max(streaks(floor(way)) - other, streaks(floor(way) + 1.0) - 0.4 + other) * (1.0 - flows);
     // Down the river they go along with it, and are pulled long
     float drift = noise(vec2(along * 0.8 - time * 1.15, aside * 5.5 + noise(vec2(along * 0.5 - time * 0.7, 7.0)) * 2.0));
-    float glints = max(smoothstep(0.83, 0.87, glint), smoothstep(0.78, 0.82, drift) * step(0.5, flows));
+    float glints = max(smoothstep(0.83 - rough * 0.1, 0.87 - rough * 0.08, glint), smoothstep(0.78, 0.82, drift) * step(0.5, flows));
     // Too fine to draw far away and too big from up close
-    color = mix(color, foam, glints * 0.35 * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));
+    color = mix(color, foam, glints * (0.35 + rough * 0.3) * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));
 
     // Waves that roll in and fade out on the beach
     float wave = fract(beach * 1.3 + time * 0.16);
-    float line = smoothstep(0.86, 0.9, wave + (ripple - 1.0) * 0.12) * (1.0 - smoothstep(0.25, 1.1, beach));
+    // Further out in a storm, and wider
+    float line = smoothstep(0.86 - rough * 0.16, 0.9 - rough * 0.12, wave + (ripple - 1.0) * (0.12 + rough * 0.2))
+      * (1.0 - smoothstep(0.25 + rough * 0.8, 1.1 + rough * 1.1, beach));
     float edge = 1.0 - smoothstep(0.05, 0.09, depth + (ripple - 1.0) * 0.07);
     float white = max(line * 0.75, edge);
     // It's only as blue as the sky
@@ -199,6 +202,8 @@ function asMap(values: Uint16Array<ArrayBuffer>, size: number) {
 export class Sea {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private map: THREE.DataTexture;
+  /** How much of a storm there is, from 0 to 1. */
+  readonly rough = { value: 0 };
   private lies = makeLies();
 
   constructor(time: { value: number }) {
@@ -220,6 +225,7 @@ export class Sea {
         foam: { value: new THREE.Color('#f7fffb') },
         daylight: Daylight.tint,
         overcast: Daylight.overcast,
+        rough: this.rough,
         ...AURORA_MIRROR.uniforms,
       },
       vertexShader: VERTEX,

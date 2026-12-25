@@ -1,4 +1,4 @@
-import { isUnderTent, type Nature } from '@campfire/shared';
+import { isUnderTent, smoothstep, type Nature } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
@@ -26,6 +26,10 @@ const ANSWER = { chance: 0.4, after: 1.6 };
  * Closer than `cracks`, from 0 to 1, the strike itself is heard, and only its rumbling from further away.
  */
 const THUNDER = { first: 300, last: 2600, missed: 4000, cracks: 0.6 };
+/** Wind gets rough from here on, up to where it's a storm, and then waves break. */
+const ROUGH = { from: 0.3, full: 1 };
+/** How much of the breeze and of the usual waves is left in one. */
+const LEFT = 0.35;
 /** From this much wind on it's a storm. */
 const STORM = 0.7;
 /** How often it looks for the beach, in seconds, how far away and in how many directions. */
@@ -53,10 +57,13 @@ interface Surroundings {
 export class Ambience {
   private loops = {
     wind: sounds.loop('wind'),
+    gale: sounds.loop('gale'),
+    blizzard: sounds.loop('blizzard'),
     leaves: sounds.loop('leaves'),
     rain: sounds.loop('rain'),
     rainOnTent: sounds.loop('rainOnTent'),
     waves: sounds.loop('waves'),
+    surf: sounds.loop('surf'),
     river: sounds.loop('river'),
     crickets: sounds.loop('crickets'),
     bee: sounds.loop('bee'),
@@ -81,7 +88,13 @@ export class Ambience {
     const drowned = (1 - rain * (1 - wind)) ** 2;
     // Whoever doesn't see them doesn't want to hear them either
     const animals = Number(creatures.areOut);
-    loops.wind.set((BREEZE.least + (1 - BREEZE.least) * wind ** BREEZE.power) * clear * drowned);
+    const rough = smoothstep(ROUGH.from, ROUGH.full, wind);
+    const usual = 1 - (1 - LEFT) * rough;
+    // Cloth keeps some of it out
+    const outside = 1 - 0.4 * this.tented;
+    loops.gale.set(rough * outside);
+    loops.blizzard.set(rough * snow * outside);
+    loops.wind.set(usual * (BREEZE.least + (1 - BREEZE.least) * wind ** BREEZE.power) * clear * drowned);
     loops.leaves.set(
       LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * land.woods(ears.x, ears.z)) * clear * drowned,
     );
@@ -112,9 +125,10 @@ export class Ambience {
       now.volume += (soon.volume - now.volume) * ease;
       now.side += (soon.side - now.side) * ease;
     }
-    loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind), this.sea.side);
+    loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind) * usual, this.sea.side);
+    loops.surf.set(this.sea.volume * rough, this.sea.side);
     loops.river.set(this.river.volume, this.river.side);
-    this.thunder(ears, wind > STORM ? lightning : null);
+    this.thunder(ears, Math.min(wind, rain) > STORM ? lightning : null);
 
     const day = animals * (1 - dark);
     const dry = 1 - Math.max(rain, snow);

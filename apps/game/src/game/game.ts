@@ -1197,6 +1197,7 @@ export class Game {
     SETTLED.snowCover.value = settled.snow;
     SETTLED.wetness.value = settled.wet;
     this.precipitation.update(seconds, now, eyes);
+    this.world.island.wind = now.wind;
   }
 
   /** What there is to hear around the player. */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { ROCKS, type Prop, type PropKind } from '@campfire/shared';
+import { ROCKS, smoothstep, type Prop, type PropKind } from '@campfire/shared';
 
 import { COALS, makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
@@ -64,6 +64,11 @@ export class Island {
 
     keepStill(this.root);
     this.root.add(...this.fires.map(({ root }) => root), this.fireLight.light);
+  }
+
+  /** How windy it is, from 0 to 1. The sea gets rough in a storm. */
+  set wind(wind: number) {
+    this.sea.rough.value = smoothstep(CALM, 1, wind);
   }
 
   update(seconds: number, visitors: readonly Visitor[], camera: THREE.Camera, eyes: THREE.Vector3) {
@@ -194,5 +199,7 @@ function makeEmbers() {
   return embers;
 }
 
+/** Up to this much wind the sea is as always. */
+const CALM = 0.35;
 /** Where the camera may not go below while it looks at something this high up, which can be under a dock. */
 export const cameraFloor = (x: number, z: number, y: number) => Math.max(land.floorHeight(x, z, y) + 0.45, 0.1);

@@ -249,6 +249,29 @@ const wave =
   (time) =>
     0.5 + 0.5 * sin(2 * PI * ((time / seconds) * times + shift));
 
+/** Wind out of several bands of noise, each around a pitch that rises with the gusts, the narrower the more it howls. */
+function howling(
+  seconds: number,
+  random: Random,
+  gusts: Curve,
+  bands: readonly { from: number; rises: number; narrow: number; loud: number }[],
+) {
+  const samples = silence(seconds);
+  for (const [i, { from, rises, narrow, loud }] of bands.entries()) {
+    // Each gets the gust a moment after the one before
+    const blows: Curve = (time) => gusts(time - i * 0.8);
+    const band = filter(noise(seconds, random), 'band', (time) => from + rises * blows(time), narrow);
+    // Narrow ones let less through
+    add(
+      samples,
+      shape(band, (time) => 0.15 + 0.85 * blows(time) ** 2),
+      0,
+      loud * Math.sqrt(narrow),
+    );
+  }
+  return goAround(samples, 1);
+}
+
 /** Three kinds of birds sing: a whistle that falls, a trill, and two notes. */
 function song(random: Random, variant: number) {
   const pitch = between(random, 2500, 3500);
@@ -550,6 +573,47 @@ const RECIPES = {
         );
       }),
   },
+  /** Wind that roars, in gusts, and howls around everything it meets. */
+  gale: {
+    group: 'nature',
+    level: 0.42,
+    loops: true,
+    make: (random) => {
+      const seconds = 15;
+      const shift = random();
+      const gusts: Curve = (time) =>
+        0.5 * wave(seconds, 2, shift)(time) +
+        0.3 * wave(seconds, 3, shift * 5)(time) +
+        0.2 * wave(seconds, 7, shift * 3)(time);
+      return both(() =>
+        howling(seconds, random, gusts, [
+          // The roar, two howls that rise with every gust, and the hiss of leaves
+          { from: 120, rises: 180, narrow: 0.6, loud: 1 },
+          { from: 260, rises: 300, narrow: 3.2, loud: 1.1 },
+          { from: 480, rises: 520, narrow: 5, loud: 0.55 },
+          { from: 2200, rises: 900, narrow: 0.4, loud: 0.12 },
+        ]),
+      );
+    },
+  },
+  /** What a blizzard has more than a storm: whistling, and snow that is swept along. */
+  blizzard: {
+    group: 'nature',
+    level: 0.26,
+    loops: true,
+    make: (random) => {
+      const seconds = 13;
+      const shift = random();
+      const gusts: Curve = (time) => 0.6 * wave(seconds, 2, shift)(time) + 0.4 * wave(seconds, 5, shift * 4)(time);
+      return both(() =>
+        howling(seconds, random, gusts, [
+          { from: 620, rises: 480, narrow: 6, loud: 1 },
+          { from: 1050, rises: 800, narrow: 9, loud: 0.45 },
+          { from: 5200, rises: 1500, narrow: 0.6, loud: 0.4 },
+        ]),
+      );
+    },
+  },
   leaves: {
     group: 'nature',
     level: 0.09,
@@ -584,6 +648,8 @@ const RECIPES = {
       }),
   },
   waves: { group: 'nature', level: 0.15, loops: true, files: recordings('waves') },
+  /** Big ones that break, in a storm. */
+  surf: { group: 'nature', level: 0.32, loops: true, files: recordings('surf') },
   river: { group: 'nature', level: 0.14, loops: true, files: recordings('river') },
   crickets: {
     group: 'nature',
