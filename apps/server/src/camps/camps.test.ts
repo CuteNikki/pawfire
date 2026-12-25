@@ -18,7 +18,7 @@ function join(camp: Camp, id: string, account: string | null = null) {
   const inbox: ServerEvent[] = [];
   camp.join(
     id,
-    { type: 'join', name: id, look: randomLook(), camp: null },
+    { type: 'join', name: id, look: randomLook(), camp: null, browser: null },
     (event) => inbox.push(structuredClone(event)),
     account,
   );

@@ -1,12 +1,13 @@
 import { SQL } from 'bun';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
-import { randomLook, type CampDetails, type FriendNews, type FriendsAnswer } from '@campfire/shared';
+import { randomLook, type CampDetails, type FriendNews } from '@campfire/shared';
 
 import { Camp } from '../camps/camp';
 import { openDatabase } from '../database';
 import { FriendStore } from './friend-store';
 import { Friends } from './friends';
+import type { Traces } from './passing-blocks';
 import { friendRoutes } from './routes';
 
 /** These need a database of their own, which they empty: see the README. */
@@ -44,12 +45,24 @@ describe.skipIf(!url)('friends', () => {
     await Promise.all([database.close(), sql.close()]);
   });
 
+  const tracesOf = (who: Who | 'guest', player: string, traces: Partial<Traces> = {}): Traces => ({
+    player,
+    account: who === 'guest' ? null : people[who],
+    browser: null,
+    address: null,
+    ...traces,
+  });
+  /** Whether someone would be kept out. */
+  const isUnwanted = (who: Who | 'guest', camp: Camp, traces: Partial<Traces> = {}) =>
+    friends.isUnwanted({ ...tracesOf(who, crypto.randomUUID(), traces), name: who, look: randomLook() }, camp);
+
   /** Someone at a camp. Their id there is their name, unless they're there twice. */
-  async function visit(who: Who | 'guest', camp: Camp, player: string = who) {
+  async function visit(who: Who | 'guest', camp: Camp, player: string = who, traces: Partial<Traces> = {}) {
     const heard: (FriendNews | null)[] = [];
     const seen = { removed: false };
-    await friends.enter(player, {
-      account: who === 'guest' ? null : people[who],
+    await friends.enter({
+      ...tracesOf(who, player, traces),
+      look: randomLook(),
       name: who,
       camp,
       send: (event) => event.type === 'friends' && heard.push(event.news),
@@ -57,13 +70,12 @@ describe.skipIf(!url)('friends', () => {
     });
     return { heard, seen, news: () => heard.splice(0).filter((news) => news !== null) };
   }
+  const KINDS = ['friends', 'asking', 'asked', 'blocked'] as const;
   const names = async (who: Who) => {
     const answer = await friends.of(people[who]);
-    return Object.fromEntries(
-      (Object.keys(answer) as (keyof FriendsAnswer)[]).map((kind) => [kind, answer[kind].map(({ name }) => name)]),
-    );
+    return Object.fromEntries(KINDS.map((kind) => [kind, answer[kind].map(({ name }) => name)]));
   };
-  const idOf = async (who: Who, kind: keyof FriendsAnswer) => (await friends.of(people[who]))[kind][0]?.id ?? '';
+  const idOf = async (who: Who, kind: (typeof KINDS)[number]) => (await friends.of(people[who]))[kind][0]?.id ?? '';
   const befriend = async (one: Who, other: Who) => {
     expect(await friends.ask(people[one], other)).toBe('asked');
     expect(await friends.accept(people[other], await idOf(other, 'asking'))).toBe(true);
@@ -180,14 +192,14 @@ describe.skipIf(!url)('friends', () => {
     const [anna, ben] = [await visit('anna', annas), await visit('ben', annas)];
     await befriend('anna', 'ben');
     ben.news();
-    expect(await friends.isUnwanted(people.ben, annas)).toBe(false);
+    expect(await isUnwanted('ben', annas)).toBe(false);
     expect(await friends.block(people.anna, 'ben')).toBe('blocked');
     expect(ben.seen.removed).toBe(true);
     expect(ben.news()).toEqual([]);
-    expect(await friends.isUnwanted(people.ben, annas)).toBe(true);
-    expect(await friends.isUnwanted(people.ben, everyones)).toBe(false);
-    expect(await friends.isUnwanted(people.cleo, annas)).toBe(false);
-    expect(await friends.isUnwanted(null, annas)).toBe(false);
+    expect(await isUnwanted('ben', annas)).toBe(true);
+    expect(await isUnwanted('ben', everyones)).toBe(false);
+    expect(await isUnwanted('cleo', annas)).toBe(false);
+    expect(await isUnwanted('guest', annas)).toBe(false);
     expect(await names('anna')).toEqual({ ...none, blocked: ['ben'] });
     expect(await names('ben')).toEqual(none);
 
@@ -200,23 +212,119 @@ describe.skipIf(!url)('friends', () => {
     expect(await friends.ask(people.anna, 'ben')).toBe('blocked');
 
     await friends.unblock(people.anna, await idOf('anna', 'blocked'));
-    expect(await friends.isUnwanted(people.ben, annas)).toBe(false);
+    expect(await isUnwanted('ben', annas)).toBe(false);
     expect(await friends.ask(people.anna, 'ben')).toBe('friends');
   });
 
-  test('someone who asks can be blocked, and guests only have to leave', async () => {
+  test('someone who asks can be blocked', async () => {
     await visit('anna', annas);
     const ben = await visit('ben', annas);
-    const guest = await visit('guest', annas);
     await friends.ask(people.ben, 'anna');
     expect(await friends.blockTie(people.cleo, await idOf('anna', 'asking'))).toBe(false);
     expect(await friends.blockTie(people.anna, await idOf('anna', 'asking'))).toBe(true);
     expect(ben.seen.removed).toBe(true);
     expect(await names('anna')).toEqual({ ...none, blocked: ['ben'] });
-    expect(await friends.block(people.ben, 'guest')).toBe('guest');
-    expect(guest.seen.removed).toBe(false);
+  });
+
+  test('guests are blocked for a day, by their browser and their address', async () => {
+    const home = { address: '203.0.113.5' };
+    await visit('anna', annas, 'anna', home);
+    const guest = await visit('guest', annas, 'guest', { browser: 'one', ...home });
+    const sibling = await visit('guest', annas, 'sibling', { browser: 'two', ...home });
+    expect(await friends.block(people.ben, 'guest')).toBe('gone');
     expect(await friends.block(people.anna, 'guest')).toBe('guest');
-    expect(guest.seen.removed).toBe(true);
+    expect([guest.seen.removed, sibling.seen.removed]).toEqual([true, false]);
+    expect((await friends.of(people.anna)).blocked).toMatchObject([{ name: 'guest', isGuest: true }]);
+    await friends.leave('guest');
+
+    // From elsewhere, with a new browser, or with an account
+    expect(await isUnwanted('guest', annas, { browser: 'one', address: '198.51.100.1' })).toBe(true);
+    expect(await isUnwanted('guest', annas, { browser: 'new', ...home })).toBe(true);
+    expect(await isUnwanted('guest', annas, home)).toBe(true);
+    expect(await isUnwanted('ben', annas, { browser: 'one' })).toBe(true);
+    // But nobody else
+    expect(await isUnwanted('guest', annas, { browser: 'two', ...home })).toBe(false);
+    expect(await isUnwanted('guest', annas, { browser: 'new', address: '198.51.100.1' })).toBe(false);
+    expect(await isUnwanted('guest', annas)).toBe(false);
+    expect(await isUnwanted('ben', annas, { browser: 'new', ...home })).toBe(false);
+    expect(await isUnwanted('anna', annas, { browser: 'one', ...home })).toBe(false);
+
+    clock.now += 25 * 60 * 60_000;
+    expect(await isUnwanted('guest', annas, { browser: 'one' })).toBe(false);
+    expect(await names('anna')).toEqual(none);
+  });
+
+  test('a blocked guest can be let in again', async () => {
+    await visit('anna', annas);
+    await visit('guest', annas, 'guest', { browser: 'one' });
+    await friends.block(people.anna, 'guest');
+    const id = await idOf('anna', 'blocked');
+    await friends.unblock(people.ben, id);
+    expect(await isUnwanted('guest', annas, { browser: 'one' })).toBe(true);
+    await friends.unblock(people.anna, id);
+    expect(await isUnwanted('guest', annas, { browser: 'one' })).toBe(false);
+  });
+
+  test('unblocking a guest counts more than someone else at the same address', async () => {
+    const home = { address: '203.0.113.5' };
+    await visit('anna', annas);
+    await visit('guest', annas, 'guest', { browser: 'one', ...home });
+    await friends.block(people.anna, 'guest');
+    await friends.leave('guest');
+    await visit('ben', annas, 'ben', { browser: 'bens', ...home });
+    await friends.block(people.anna, 'ben');
+    await friends.leave('ben');
+    const guest = (await friends.of(people.anna)).blocked.find(({ isGuest }) => isGuest);
+    await friends.unblock(people.anna, guest?.id ?? '');
+    expect(await isUnwanted('guest', annas, { browser: 'one', ...home })).toBe(false);
+    expect(await isUnwanted('ben', annas, { browser: 'bens', ...home })).toBe(true);
+    expect(await isUnwanted('guest', annas, { browser: 'one', ...home })).toBe(false);
+    expect(await isUnwanted('guest', annas, { browser: 'bens', ...home })).toBe(true);
+  });
+
+  test('someone with a blocked account can not come back as a guest', async () => {
+    await visit('anna', annas);
+    await visit('ben', annas, 'ben', { browser: 'bens' });
+    await friends.block(people.anna, 'ben');
+    expect(await isUnwanted('guest', annas, { browser: 'bens' })).toBe(true);
+    // Only the account is on the list
+    expect((await friends.of(people.anna)).blocked).toMatchObject([{ name: 'ben', isGuest: false }]);
+
+    // Nor much later, after they've tried with the account
+    clock.now += 25 * 60 * 60_000;
+    expect(await isUnwanted('guest', annas, { browser: 'bens' })).toBe(false);
+    expect(await isUnwanted('ben', annas, { browser: 'bens' })).toBe(true);
+    expect(await isUnwanted('guest', annas, { browser: 'bens' })).toBe(true);
+
+    await friends.unblock(people.anna, await idOf('anna', 'blocked'));
+    expect(await isUnwanted('guest', annas, { browser: 'bens' })).toBe(false);
+  });
+
+  test("whoever is blocked isn't heard when they come back to everyone's camp", async () => {
+    const anna = await visit('anna', everyones);
+    await visit('ben', everyones, 'ben', { browser: 'bens' });
+    await visit('guest', everyones, 'guest', { browser: 'one' });
+    await visit('guest', everyones, 'other', { browser: 'two' });
+    await friends.block(people.anna, 'ben');
+    await friends.block(people.anna, 'guest');
+    const unheard = async () => (await friends.of(people.anna)).unheard;
+    expect(await unheard()).toEqual(['ben', 'guest']);
+    await friends.leave('ben');
+    await friends.leave('guest');
+    expect(await unheard()).toEqual([]);
+
+    anna.heard.length = 0;
+    await visit('ben', everyones, 'ben 2', { browser: 'elsewhere' });
+    await visit('guest', everyones, 'ben 3', { browser: 'bens' });
+    await visit('guest', everyones, 'guest 2', { browser: 'one' });
+    expect(anna.heard).toEqual([null, null, null]);
+    expect(await unheard()).toEqual(['ben 2', 'ben 3', 'guest 2']);
+
+    // Nor do they get to ask with an account
+    await visit('cleo', everyones, 'cleo', { browser: 'one' });
+    expect(await friends.ask(people.cleo, 'anna')).toBe('asked');
+    expect((await friends.of(people.anna)).asking).toEqual([]);
+    expect(anna.news()).toEqual([]);
   });
 
   test('only answers those who are signed in, and only the game itself', async () => {
@@ -235,7 +343,7 @@ describe.skipIf(!url)('friends', () => {
     };
     await visit('anna', everyones);
     await visit('ben', everyones);
-    expect(await ask('GET', '/api/friends')).toEqual([200, none]);
+    expect(await ask('GET', '/api/friends')).toEqual([200, { ...none, unheard: [] }]);
     expect((await ask('GET', '/api/friends', 'nobody'))[0]).toBe(401);
     expect((await ask('POST', '/api/friends', 'anna', { player: 'ben' }, 'http://other.test'))[0]).toBe(403);
     expect((await ask('POST', '/api/friends', 'anna', { player: 5 }))[0]).toBe(400);

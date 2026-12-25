@@ -22,6 +22,12 @@ export interface Friend extends Acquaintance {
   invites: boolean;
 }
 
+/** Someone who can't come to a player's camp, ask to be friends or talk to them. */
+export interface Blocked extends Acquaintance {
+  /** Whether they play without an account, so that it only lasts a day. */
+  isGuest: boolean;
+}
+
 /** What the server says about someone's friends. */
 export interface FriendsAnswer {
   /** Those who are online first. */
@@ -30,8 +36,9 @@ export interface FriendsAnswer {
   asking: Acquaintance[];
   /** Whom they've asked themselves. They don't hear about a no. */
   asked: Acquaintance[];
-  /** Who can't come to their camp, ask to be friends or talk to them. */
-  blocked: Acquaintance[];
+  blocked: Blocked[];
+  /** The ids of everyone at the same camp who is blocked, also if they came back as a guest. */
+  unheard: string[];
 }
 
 /** What came of asking someone. */
@@ -49,7 +56,7 @@ export type AskResult =
   | 'gone'
   | 'full';
 
-/** What came of blocking someone. Guests have to leave the camp of whoever does, but could come back. */
+/** What came of blocking someone. For guests it lasts a day. */
 export type BlockResult = 'blocked' | 'guest' | 'gone';
 
 /** Something a friend, or someone who wants to be one, did. */

@@ -18,6 +18,7 @@ import { buzz } from './device';
 import { hear, relationTo } from './friends';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
+import { readBrowser } from './storage';
 import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
 
 const ERRORS = {
@@ -79,7 +80,8 @@ export class Session {
     const connection = new Connection({
       hello: (again) => {
         const { name, look } = useStore.getState();
-        return { type: 'join', name, look, camp: target?.code ?? null, at: again ? this.game.pose() : undefined };
+        const at = again ? this.game.pose() : undefined;
+        return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at };
       },
       event: (event) => {
         if (event.type === 'friends') {

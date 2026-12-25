@@ -1,4 +1,5 @@
 import {
+  BROWSER_BYTES,
   COUNTER_LENGTH,
   KEPT_LOOKS,
   parseCollection,
@@ -14,6 +15,8 @@ const GUEST = 'campfire:look';
 const ACCOUNT = 'campfire:account';
 /** What this browser counts catches under. */
 const COUNTER = 'campfire:counter';
+/** What the server knows this browser by. */
+const BROWSER = 'campfire:browser';
 
 export interface AccountCopy {
   id: string;
@@ -90,6 +93,16 @@ export function readCounter() {
   if (typeof saved === 'string' && saved.length === COUNTER_LENGTH) counter = saved;
   else write(COUNTER, { counter });
   return counter;
+}
+const newBrowser = Array.from(crypto.getRandomValues(new Uint8Array(BROWSER_BYTES)), (byte) =>
+  byte.toString(16).padStart(2, '0'),
+).join('');
+/** A random id that stays the same for this browser. It's only good for keeping blocked guests out. */
+export function readBrowser() {
+  const { id } = read(BROWSER);
+  if (typeof id === 'string') return id;
+  write(BROWSER, { id: newBrowser });
+  return newBrowser;
 }
 /** Whether something else was saved by another window, going by the name of what it changed. */
 export const isSave = (key: string | null) => key === GUEST || key === ACCOUNT;

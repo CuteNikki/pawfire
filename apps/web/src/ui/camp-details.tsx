@@ -96,7 +96,9 @@ export function CampDetails({ details, onChange }: { details: Details; onChange:
           value={details.accountsOnly}
           onChange={(accountsOnly) => change({ accountsOnly })}
         />
-        <p className='text-sm text-muted-foreground'>Keeps guests out, who can't be blocked. Those here can stay.</p>
+        <p className='text-sm text-muted-foreground'>
+          Keeps guests out, who can only be blocked for a day. Those here can stay.
+        </p>
       </div>
     </>
   );

@@ -7,7 +7,7 @@ import { CampKeeper } from './camp-keeper';
 
 function open(saved: Partial<Sky> | null) {
   const camp = new Camp();
-  camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null }, () => {});
+  camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null, browser: null }, () => {});
   const saves: Sky[] = [];
   const keeper = new CampKeeper(
     camp,

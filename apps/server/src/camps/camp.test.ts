@@ -24,7 +24,7 @@ function setup() {
   const camp = new Camp(() => clock.now);
   const join = (id: string, at?: Pose) => {
     const inbox: ServerEvent[] = [];
-    camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, at }, (event) =>
+    camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, browser: null, at }, (event) =>
       inbox.push(structuredClone(event)),
     );
     return inbox;
@@ -281,7 +281,9 @@ test('the season follows the calendar until someone stops it', () => {
     () => today,
   );
   const events: ServerEvent[] = [];
-  camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null }, (event) => events.push(event));
+  camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null, browser: null }, (event) =>
+    events.push(event),
+  );
   expect(events[0]).toMatchObject({ campSeason: { season: 'summer', moves: true } });
   camp.goOn();
   expect(events.length).toBe(1);
@@ -456,7 +458,9 @@ test('a camp goes on where it was after a restart', () => {
     );
   const join = (camp: Camp) => {
     const events: ServerEvent[] = [];
-    camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null }, (event) => events.push(event));
+    camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null, browser: null }, (event) =>
+      events.push(event),
+    );
     return events;
   };
   const before = { now: 70_000 };

@@ -7,7 +7,7 @@ const FAILED = "That didn't work. Try again in a moment.";
 
 /** What someone is to the player. */
 export type Relation = 'friend' | 'asking' | 'asked' | 'blocked';
-const KINDS: Record<Relation, keyof FriendsAnswer> = {
+const KINDS: Record<Relation, Exclude<keyof FriendsAnswer, 'unheard'>> = {
   friend: 'friends',
   asking: 'asking',
   asked: 'asked',
@@ -24,6 +24,7 @@ export const ASKS: Record<Relation, { label: string; disabled: boolean }> = {
 
 /** What someone at the camp is to the player, if anything. */
 export function relationTo(player: string, friends = useStore.getState().friends): Relation | null {
+  if (friends?.unheard.includes(player)) return 'blocked';
   const kinds = Object.keys(KINDS) as Relation[];
   return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
 }
@@ -111,14 +112,11 @@ export async function askFriend(player: string, name: string) {
 /** Blocks someone at the camp, and tells in the chat how it went. */
 export async function blockPlayer(player: string, name: string) {
   if (!hasAccount()) return;
-  const isOwner = useStore.getState().players[useStore.getState().you ?? '']?.isOwner;
   const answer = await send('POST', '/api/blocks', { player });
   void readFriends();
   const result = answer?.['result'] as BlockResult | undefined;
   if (result === 'blocked') addLine(null, `You blocked ${name}`);
-  else if (result === 'guest' && isOwner)
-    addLine(null, `${name} had to leave, but could come back, as they play without an account`);
-  else if (result === 'guest') addLine(null, `${name} plays without an account, so they can't be blocked`, 'error');
+  else if (result === 'guest') addLine(null, `You blocked ${name} for a day, as they play without an account`);
   else addLine(null, result ? `${name} isn't here anymore` : FAILED, 'error');
 }
 

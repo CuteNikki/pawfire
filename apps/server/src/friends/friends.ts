@@ -1,13 +1,13 @@
-import type { AskResult, BlockResult, FriendNews, FriendsAnswer, ServerEvent } from '@campfire/shared';
+import type { AskResult, BlockResult, FriendNews, FriendsAnswer, Look, ServerEvent } from '@campfire/shared';
 
 import type { Camp } from '../camps/camp';
 import type { FriendStore } from './friend-store';
+import { PassingBlocks, type Traces } from './passing-blocks';
 
 /** Someone who plays right now. */
-interface Visit {
-  /** Null for guests. */
-  account: string | null;
+interface Visit extends Traces {
   name: string;
+  look: Look;
   camp: Camp;
   send: (event: ServerEvent) => void;
   /** Has them leave, as the camp's owner doesn't want them there. */
@@ -28,11 +28,14 @@ export class Friends {
   private left = new Map<string, number>();
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
   private invites = new Map<string, Camp>();
+  private passing: PassingBlocks;
 
   constructor(
     private store: FriendStore,
     private now: () => number = () => performance.now(),
-  ) {}
+  ) {
+    this.passing = new PassingBlocks(now);
+  }
 
   private where(account: string) {
     return this.visits
@@ -55,15 +58,26 @@ export class Friends {
   }
 
   /** Someone came to a camp. */
-  async enter(player: string, visit: Visit) {
-    const { account } = visit;
+  async enter(visit: Visit) {
+    const { player, account } = visit;
     const wasHere = account !== null && this.where(account) !== undefined;
     this.visits.set(player, visit);
+    await this.warn(visit);
     if (account === null) return;
     const isBack = !wasHere && this.now() - (this.left.get(account) ?? -Infinity) > AWAY;
     this.left.delete(account);
     await this.tellOthers(account, isBack ? { kind: 'online', name: visit.name } : null);
     this.tell(account, null);
+  }
+
+  /** Those at the camp who have blocked someone hear that they came, to not hear anything else from them. */
+  private async warn(visit: Visit) {
+    const others = new Set<string>();
+    for (const { account, camp } of this.visits.values())
+      if (account !== null && account !== visit.account && camp === visit.camp) others.add(account);
+    if (!others.size) return;
+    const blockers = new Set(visit.account === null ? [] : await this.store.blockersOf(visit.account));
+    for (const other of others) if (blockers.has(other) || this.passing.has(other, visit)) this.tell(other, null);
   }
 
   /** Someone left a camp, maybe for another one. */
@@ -93,13 +107,12 @@ export class Friends {
   }
 
   async of(account: string): Promise<FriendsAnswer> {
-    const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [] };
+    const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [], unheard: [] };
     for (const { id, account: other, name, look, kind } of await this.store.of(account)) {
       const one = { id, name, look, player: this.meets(account, other) };
-      if (kind !== 'friend') {
-        answer[kind].push(one);
-        continue;
-      }
+      if (kind === 'blocked') answer.blocked.push({ ...one, isGuest: false });
+      else if (kind !== 'friend') answer[kind].push(one);
+      if (kind !== 'friend') continue;
       const camp = this.where(other)?.camp;
       const invites = camp !== undefined && this.invites.get(other + account) === camp;
       const shown = camp && (invites || one.player || isOpen(camp)) ? camp.about : null;
@@ -110,6 +123,13 @@ export class Friends {
         invites,
       });
     }
+    for (const { id, name, look, player } of this.passing.guestsOf(account))
+      answer.blocked.push({ id, name, look, player: this.visits.has(player) ? player : null, isGuest: true });
+    const blocked = new Set(answer.blocked.map(({ player }) => player));
+    const camp = this.where(account)?.camp;
+    for (const visit of this.visits.values())
+      if (visit.camp === camp && (blocked.has(visit.player) || this.passing.has(account, visit)))
+        answer.unheard.push(visit.player);
     answer.friends.sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || a.name.localeCompare(b.name));
     return answer;
   }
@@ -122,7 +142,7 @@ export class Friends {
     if (other.account === null) return 'guest';
     // Themselves, in another window
     if (other.account === account) return 'already';
-    const { result, heard } = await this.store.ask(account, other.account);
+    const { result, heard } = await this.store.ask(account, other.account, this.passing.has(other.account, me));
     if (heard) this.tell(other.account, { kind: result === 'friends' ? 'accepted' : 'asked', name: me.name });
     return result;
   }
@@ -152,8 +172,14 @@ export class Friends {
   }
 
   /** Whether someone can't come to a camp because of its owner. */
-  async isUnwanted(account: string | null, { ownedBy }: Camp) {
-    return account !== null && ownedBy !== null && this.store.isBlocked(ownedBy, account);
+  async isUnwanted(who: Traces & Pick<Visit, 'name' | 'look'>, { ownedBy }: Camp) {
+    if (ownedBy === null) return false;
+    if (who.account !== null && (await this.store.isBlocked(ownedBy, who.account))) {
+      // They may try again as a guest
+      this.passing.add(ownedBy, who, this.visits.values());
+      return true;
+    }
+    return this.passing.has(ownedBy, who);
   }
 
   /** Blocks someone at the same camp. */
@@ -165,7 +191,8 @@ export class Friends {
       await this.blockAccount(account, other.account);
       return 'blocked';
     }
-    if (camp.isOwnedBy(account)) other.remove();
+    this.passing.add(account, other, this.visits.values());
+    this.sendAway(account);
     return 'guest';
   }
 
@@ -180,12 +207,21 @@ export class Friends {
     await this.store.block(account, other);
     for (const pair of [account + other, other + account]) this.invites.delete(pair);
     for (const visit of this.visits.values())
-      if (visit.account === other && visit.camp.isOwnedBy(account)) visit.remove();
+      if (visit.account === other) this.passing.add(account, visit, this.visits.values());
+    this.sendAway(account);
     this.tell(other, null);
   }
 
-  unblock(account: string, id: string) {
-    return this.store.unblock(account, id);
+  /** Has everyone leave someone's camp whom they have just blocked. */
+  private sendAway(account: string) {
+    for (const visit of this.visits.values())
+      if (visit.camp.isOwnedBy(account) && this.passing.has(account, visit)) visit.remove();
+  }
+
+  async unblock(account: string, id: string) {
+    if (this.passing.remove(account, id)) return;
+    const other = await this.store.unblock(account, id);
+    if (other) this.passing.forgive(account, other);
   }
 
   private async nameOf(account: string) {

@@ -1,0 +1,107 @@
+import type { Look } from '@campfire/shared';
+
+/** What tells players apart when they have no account. Only ever kept in memory, never in the database. */
+export interface Traces {
+  /** Their id at the camp. */
+  player: string;
+  /** Null for guests. */
+  account: string | null;
+  /** The id that their browser made up for itself. */
+  browser: string | null;
+  /** Where they connect from. */
+  address: string | null;
+}
+
+/** Someone who is blocked for a while, by what they can be told by. */
+interface PassingBlock extends Traces {
+  id: string;
+  name: string;
+  look: Look;
+  /** The browsers of others who may play from the same address, such as those they live with. */
+  others: Set<string>;
+  until: number;
+}
+
+/** How long it lasts, in ms. Someone else may have the address after that. */
+const LASTS = 24 * 60 * 60_000;
+/** How many someone can have. */
+const MOST = 100;
+
+function isSame(block: PassingBlock, { player, account, browser, address }: Traces) {
+  if (player === block.player || (browser !== null && browser === block.browser)) return true;
+  // Those with an account are who they are, wherever they play
+  if (account !== null || address === null || address !== block.address) return false;
+  return browser === null || !block.others.has(browser);
+}
+
+/**
+ * Whom players have blocked for now: guests, who have nothing else to block, and those with a blocked account,
+ * who could come back as a guest.
+ */
+export class PassingBlocks {
+  /** By the account of whoever blocks them. */
+  private blocks = new Map<string, PassingBlock[]>();
+
+  constructor(private now: () => number) {}
+
+  private of(account: string) {
+    const left = (this.blocks.get(account) ?? []).filter(({ until }) => until > this.now());
+    if (left.length) this.blocks.set(account, left);
+    else this.blocks.delete(account);
+    return left;
+  }
+
+  /** `here` is everyone who plays right now. */
+  add(account: string, who: Traces & { name: string; look: Look }, here: Iterable<Traces>) {
+    const { player, browser, address, name, look } = who;
+    const blocks = this.of(account);
+    const others = new Set<string>();
+    for (const block of blocks) if (block.address === address) for (const other of block.others) others.add(other);
+    if (browser !== null) others.delete(browser);
+    for (const one of here)
+      if (one.address === address && one.browser !== null && one.browser !== browser) others.add(one.browser);
+    const block = {
+      id: crypto.randomUUID(),
+      player,
+      account: who.account,
+      browser,
+      address,
+      name,
+      look,
+      others,
+      until: this.now() + LASTS,
+    };
+    // Whoever keeps trying is still only one
+    const rest = blocks.filter(
+      (one) => one.account !== who.account || one.browser !== browser || one.address !== address,
+    );
+    this.blocks.set(account, [...rest, block].slice(-MOST));
+  }
+
+  has(account: string, who: Traces) {
+    return who.account !== account && this.of(account).some((block) => isSame(block, who));
+  }
+
+  /** The guests among them. */
+  guestsOf(account: string) {
+    return this.of(account).filter((block) => block.account === null);
+  }
+
+  /** Whether there was one with that id. */
+  remove(account: string, id: string) {
+    const blocks = this.of(account);
+    const removed = blocks.find((block) => block.id === id);
+    if (!removed) return false;
+    const left = blocks.filter((block) => block !== removed);
+    // Someone else at the same address may still be blocked
+    if (removed.browser !== null) for (const block of left) block.others.add(removed.browser);
+    this.blocks.set(account, left);
+    return true;
+  }
+
+  /** Forgets how to tell someone whose account isn't blocked anymore. */
+  forgive(account: string, other: string) {
+    const left = this.of(account).filter((block) => block.account !== other);
+    this.blocks.set(account, left);
+  }
+}

@@ -14,7 +14,11 @@ test('reads the events it knows', () => {
     name: 'Mochi',
     look,
     camp: null,
+    browser: null,
   });
+  const browser = 'a'.repeat(32);
+  expect(parse({ type: 'join', name: 'Mochi', look, browser })).toMatchObject({ browser });
+  expect(parse({ type: 'join', name: 'Mochi', look, browser: 'mine' })).toMatchObject({ browser: null });
   expect(parse({ type: 'join', name: 'Mochi', look, camp: 'bcd-fgh' })).toMatchObject({ camp: 'BCDFGH' });
   expect(parse({ type: 'move', pose: { ...pose, extra: 1 } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });

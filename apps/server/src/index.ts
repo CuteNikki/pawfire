@@ -10,6 +10,7 @@ import {
 } from '@campfire/shared';
 
 import { setUpAccounts } from './accounts';
+import { addressOf } from './address';
 import type { Camp } from './camps/camp';
 import { CampStore } from './camps/camp-store';
 import { Camps } from './camps/camps';
@@ -23,6 +24,8 @@ interface SocketData {
   id: string;
   /** Who it is, if they are signed in. */
   account: Promise<string | null>;
+  /** Where they connect from, if that can be told. */
+  address: string | null;
   /** Once they have asked to join, and where they then are. */
   joining: boolean;
   camp: Camp | null;
@@ -31,6 +34,9 @@ type Socket = Bun.ServerWebSocket<SocketData>;
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
+
+/** How many reverse proxies are in front of this server. */
+const PROXIES = Number(Bun.env.PROXIES ?? 0);
 
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
 const { routes, visitors } = setUpAccounts(Bun.env, database);
@@ -51,7 +57,10 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     socket.close(CLOSE_GUEST, 'This camp is only for players with an account');
     return;
   }
-  if (await friends?.isUnwanted(account, camp)) {
+  const { id, address } = socket.data;
+  const { name, look, browser } = event;
+  const who = { player: id, name, look, browser, address };
+  if (await friends?.isUnwanted({ ...who, account }, camp)) {
     socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
     return;
   }
@@ -62,14 +71,13 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   socket.data.camp = camp;
-  const { id } = socket.data;
   const send = (out: ServerEvent) => void socket.send(JSON.stringify(out));
   camp.join(id, event, send, account);
   const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
   // Nobody waits for this either
   void socket.data.account.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
-    friends?.enter(id, { account: visitor, name: event.name, camp, send, remove }).catch(cantTell);
+    friends?.enter({ ...who, account: visitor, camp, send, remove }).catch(cantTell);
   });
 }
 
@@ -91,7 +99,9 @@ const server = Bun.serve<SocketData>({
       // Another website that someone has open can't act as them
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
       const account = isFromHere ? visitors.accountOf(request).catch(() => null) : Promise.resolve(null);
-      if (self.upgrade(request, { data: { id: crypto.randomUUID(), account, joining: false, camp: null } })) return;
+      const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
+      const data = { id: crypto.randomUUID(), account, address, joining: false, camp: null };
+      if (self.upgrade(request, { data })) return;
     }
     return new Response('Not found', { status: 404 });
   },

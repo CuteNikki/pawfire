@@ -53,11 +53,13 @@ export class FriendStore {
     }));
   }
 
-  /** Asks someone, or says yes if they had asked. `heard` is whether they get to know. */
-  async ask(from: string, to: string): Promise<{ result: AskResult; heard: boolean }> {
+  /**
+   * Asks someone, or says yes if they had asked. `heard` is whether they get to know. If they are `unwanted`, it only
+   * looks as if they had asked.
+   */
+  async ask(from: string, to: string, unwanted = false): Promise<{ result: AskResult; heard: boolean }> {
     if (await this.isBlocked(from, to)) return { result: 'blocked', heard: false };
-    // It only looks as if they had been asked
-    const state: State = (await this.isBlocked(to, from)) ? 'declined' : 'asked';
+    const state: State = unwanted || (await this.isBlocked(to, from)) ? 'declined' : 'asked';
     const sql = await this.database.get();
     const [theirs] = await sql`
       UPDATE friends SET state = 'friends'
@@ -111,6 +113,13 @@ export class FriendStore {
     return row !== undefined;
   }
 
+  /** The accounts of everyone who has blocked someone. */
+  async blockersOf(account: string) {
+    const sql = await this.database.get();
+    const rows: { account: string }[] = await sql`SELECT account FROM blocks WHERE blocked = ${account}`;
+    return rows.map((row) => row.account);
+  }
+
   /** From now on they have nothing to do with each other. */
   async block(account: string, other: string) {
     const sql = await this.database.get();
@@ -125,9 +134,12 @@ export class FriendStore {
     });
   }
 
-  async unblock(account: string, id: string) {
+  /** Whose account that was, or null if there was no such block. */
+  async unblock(account: string, id: string): Promise<string | null> {
     const sql = await this.database.get();
-    await sql`DELETE FROM blocks WHERE id = ${id} AND account = ${account}`;
+    const [row]: { blocked: string }[] = await sql`
+      DELETE FROM blocks WHERE id = ${id} AND account = ${account} RETURNING blocked`;
+    return row?.blocked ?? null;
   }
 
   /** What someone is called, for those who hear from them. */

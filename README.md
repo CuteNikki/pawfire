@@ -77,7 +77,8 @@ Escape > Friends shows who is online and at which camp, to join them there or to
 an invite, friends just see that someone is online. They see each other's characters, never the names at Discord.
 
 Blocking someone, from the same places or with `/block @name`, keeps them out of your camp and hides what they write. They can't ask to
-be friends either, and aren't told. Guests have no account to block: they only have to leave, and could come back.
+be friends either, and aren't told. For guests it lasts a day: the server knows them by an id their browser gives itself and by their IP address,
+which it only keeps in memory. That also keeps someone with a blocked account from coming back as a guest.
 
 ## How it's built
 
@@ -91,7 +92,8 @@ Players move on their own screen right away, and send their position 15 times a 
 there is always a next position to move towards.
 
 The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` and `/api` to it and
-everything else to the built files in `apps/web/dist`.
+everything else to the built files in `apps/web/dist`. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
+that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by their browser.
 
 ## Accounts
 

@@ -16,7 +16,7 @@ export interface CampDetails {
   name: string;
   /** Whether it's on the list for everyone, or only for those who have its code. */
   isPublic: boolean;
-  /** Whether guests have to stay out, as they can't be blocked. */
+  /** Whether guests have to stay out, as they can only be blocked for a day. */
   accountsOnly: boolean;
   size: CampSize;
   tags: Tag[];

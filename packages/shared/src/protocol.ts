@@ -26,6 +26,10 @@ export const CLOSE_BLOCKED = 4003;
 /** Close code for a guest at a camp that is only for players with an account. */
 export const CLOSE_GUEST = 4004;
 
+/** How many random bytes the id is made of that a browser gives itself. */
+export const BROWSER_BYTES = 16;
+const BROWSER = new RegExp(`^[\\da-f]{${BROWSER_BYTES * 2}}$`);
+
 /** Whether something that changes by itself stays what it is, or goes on. */
 export type Pace = 'stop' | 'go';
 const isPace = (value: unknown): value is Pace => value === 'stop' || value === 'go';
@@ -74,8 +78,18 @@ export interface Player {
 }
 
 export type ClientEvent =
-  /** `camp` is its code, or null for everyone's. `at` is where the player was before losing the connection. */
-  | { type: 'join'; name: string; look: Look; camp: string | null; at?: Pose | undefined }
+  /**
+   * `camp` is its code, or null for everyone's. `browser` is an id the browser made up for itself, to know a blocked
+   * guest by. `at` is where the player was before losing the connection.
+   */
+  | {
+      type: 'join';
+      name: string;
+      look: Look;
+      camp: string | null;
+      browser: string | null;
+      at?: Pose | undefined;
+    }
   | { type: 'move'; pose: Pose }
   /** Null to stop, such as to stand up again. `seed` is for dances: someone else's to dance along with them. */
   | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
@@ -192,7 +206,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       const camp = parseCode(event.camp);
       // Never to another camp than the one they meant
       if (!name || ((event.camp ?? null) !== null && !camp)) return null;
-      return { type: 'join', name, look, camp, at: parsePose(event.at) ?? undefined };
+      const browser = typeof event.browser === 'string' && BROWSER.test(event.browser) ? event.browser : null;
+      return { type: 'join', name, look, camp, browser, at: parsePose(event.at) ?? undefined };
     }
     case 'move': {
       const pose = parsePose(event.pose);

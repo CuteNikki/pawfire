@@ -287,6 +287,7 @@ export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void
             <Row
               key={one.id}
               one={one}
+              {...(one.isGuest && { status: 'Guest, for a day' })}
               buttons={
                 <Button
                   type='button'
