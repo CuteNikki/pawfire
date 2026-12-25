@@ -5,6 +5,7 @@ import { CELL, makeNoise, smoothstep, type River } from '@campfire/shared';
 import { AURORA_MIRROR } from './aurora';
 import { Daylight } from './daylight';
 import { land } from './here';
+import { WATER_PARTS } from './water';
 
 /** How wide the sea is, in metres, and how much of the land's detail it knows: every so many of its squares. */
 const WIDTH = 900;
@@ -56,22 +57,7 @@ const FRAGMENT = `
   varying float away;
   #include <common>
   #include <fog_pars_fragment>
-  ${AURORA_MIRROR.pars}
-
-  // Made of nothing but fractions, as a sine isn't the same on both sides of a cell
-  float hash(vec2 p) {
-    vec3 any = fract(p.xyx * 0.1031);
-    any += dot(any, any.yzx + 33.33);
-    return fract((any.x + any.y) * any.z);
-  }
-  float noise(vec2 p) {
-    vec2 cell = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
-      mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
-  }
+  ${WATER_PARTS.pars}
 
   /** Long, thin glints that drift along, all of them lying one way. */
   float streaks(float way) {
@@ -113,17 +99,8 @@ const FRAGMENT = `
       * (1.0 - smoothstep(0.25 + rough * 0.8, 1.1 + rough * 1.1, beach));
     float edge = 1.0 - smoothstep(0.05, 0.09, depth + (ripple - 1.0) * 0.07);
     float white = max(line * 0.75, edge);
-    // It's only as blue as the sky
-    color = mix(color, dot(color, vec3(0.25, 0.55, 0.2)) * vec3(0.8, 1.0, 1.12), overcast * 0.6);
-    color = mix(color, foam, white) * daylight;
-
-    if (auroraStrength > 0.0) {
-      // Waves pull it apart, up and down more than to the sides
-      vec3 look = normalize(vec3(spot.x, 0.0, spot.y) - cameraPosition);
-      vec2 tilt = vec2(noise(spot * vec2(0.6, 1.9) + time * 0.5), noise(spot * vec2(0.5, 2.6) - time * 0.4)) - 0.5;
-      vec3 mirrored = vec3(look.x + tilt.x * 0.12, abs(look.y) + 0.12 + tilt.y * 0.34, look.z);
-      color += auroraFrom(mirrored) * 0.5 * (1.0 - white) * (1.0 - smoothstep(0.1, 0.9, abs(look.y)) * 0.7);
-    }
+    color = mix(underClouds(color, overcast), foam, white) * daylight;
+    color += auroraIn(vec3(spot.x, 0.0, spot.y), time) * (1.0 - white);
 
     gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
     #include <colorspace_fragment>
@@ -220,9 +197,9 @@ export class Sea {
         // Each of its pixels is in the middle of a corner
         wide: { value: land.half * 2 + EVERY * CELL },
         river: { value: (land.river?.length ?? 0) / 2 },
-        shallow: { value: new THREE.Color('#7fdccb') },
-        deep: { value: new THREE.Color('#2f8fae') },
-        foam: { value: new THREE.Color('#f7fffb') },
+        shallow: { value: new THREE.Color(WATER_PARTS.colors.shallow) },
+        deep: { value: new THREE.Color(WATER_PARTS.colors.deep) },
+        foam: { value: new THREE.Color(WATER_PARTS.colors.foam) },
         daylight: Daylight.tint,
         overcast: Daylight.overcast,
         rough: this.rough,

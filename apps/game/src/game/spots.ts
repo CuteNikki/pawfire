@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { beside, between, createRandom, OLD_TREE, SPRING, WRECK, wreckWidth, type Prop } from '@campfire/shared';
 
+import { AURORA_MIRROR } from './aurora';
 import { box, colored, plankColor, shaded, wooden } from './carpentry';
 import { Daylight } from './daylight';
 import { WOOD } from './decks';
@@ -14,6 +15,7 @@ import { seeThrough, type Air } from './scatter';
 import { melting, snowy } from './settled';
 import { makeOutline, outlined, toon } from './toon';
 import { LANTERNS } from './trees';
+import { WATER_PARTS } from './water';
 import { trunk } from './wood';
 
 const { PI, sin, cos, abs } = Math;
@@ -398,7 +400,7 @@ const WATER = { reach: SPRING.radius + 0.45, melts: SPRING.radius + 2 };
 const STEAM = { puffs: 26, high: 2.4, lasts: 6.5 };
 
 function makeWater(springs: typeof land.springs, uniforms: Record<string, THREE.IUniform>) {
-  const [around, out] = [48, 10];
+  const [around, out] = [96, 28];
   const shapes = springs.map(({ x, z, water }) => {
     const disc = new THREE.RingGeometry(0.001, WATER.reach, around, out).rotateX(-PI / 2).translate(x, water, z);
     const position = disc.getAttribute('position');
@@ -413,44 +415,55 @@ function makeWater(springs: typeof land.springs, uniforms: Record<string, THREE.
     new THREE.ShaderMaterial({
       transparent: true,
       fog: true,
-      uniforms: { ...uniforms, daylight: Daylight.tint, mirror: Daylight.mirror },
+      uniforms: {
+        ...uniforms,
+        daylight: Daylight.tint,
+        overcast: Daylight.overcast,
+        shallow: { value: new THREE.Color(WATER_PARTS.colors.shallow) },
+        deep: { value: new THREE.Color(WATER_PARTS.colors.deep) },
+        foam: { value: new THREE.Color(WATER_PARTS.colors.foam) },
+        ...AURORA_MIRROR.uniforms,
+      },
       vertexShader: `
         attribute float depth;
-        varying float deep;
+        varying float under;
         varying vec3 place;
+        varying float away;
         #include <fog_pars_vertex>
         void main() {
-          deep = depth;
+          under = depth;
           place = position;
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          away = -mvPosition.z;
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }`,
+      // The sea, only smaller and calmer
       fragmentShader: `
         uniform float time;
         uniform vec3 daylight;
-        uniform vec3 mirror;
-        varying float deep;
+        uniform float overcast;
+        uniform vec3 shallow;
+        uniform vec3 deep;
+        uniform vec3 foam;
+        varying float under;
         varying vec3 place;
+        varying float away;
+        #include <common>
         #include <fog_pars_fragment>
-        float band(float edge, float value) {
-          float soft = fwidth(value) + 0.002;
-          return smoothstep(edge - soft, edge + soft, value);
-        }
+        ${WATER_PARTS.pars}
         void main() {
-          vec2 p = place.xz;
-          float waves = sin(p.x * 3.1 + sin(p.y * 2.3 + time * 0.7) + time * 0.9) + sin(p.y * 3.7 - sin(p.x * 2.1 - time * 0.5) - time * 0.8);
-          float depth = deep + waves * 0.012;
-          vec3 color = mix(vec3(0.62, 0.93, 0.86), vec3(0.36, 0.82, 0.8), band(0.13, depth));
-          color = mix(color, vec3(0.2, 0.68, 0.72), band(0.29, depth));
-          // Light that wanders over it
-          color = mix(color, vec3(0.86, 1.0, 0.95), band(1.62, waves) * 0.55);
-          vec3 view = normalize(cameraPosition - place);
-          color = mix(color * daylight, mirror, 0.3 * pow(1.0 - clamp(view.y, 0.0, 1.0), 2.5));
-          // Foam where it ends
-          float foam = 1.0 - band(0.05 + 0.012 * sin(p.x * 9.0 + time), deep);
-          color = mix(color, daylight * vec3(0.95, 1.0, 0.98), foam * 0.8);
-          gl_FragColor = vec4(color, mix(0.72, 0.9, band(0.13, depth)) * smoothstep(-0.01, 0.01, deep));
+          vec2 spot = place.xz;
+          float ripple = noise(spot * 1.6 + time * 0.25) + noise(spot * 2.6 - time * 0.2);
+          vec3 color = mix(shallow, deep, smoothstep(0.02, 0.5, under + (ripple - 1.0) * 0.07));
+          float glint = noise(vec2(spot.x * 1.1 + time * 0.16, spot.y * 5.0 - time * 0.2));
+          color = mix(color, foam, smoothstep(0.8, 0.85, glint) * 0.4 * smoothstep(1.5, 5.0, away) * (1.0 - smoothstep(25.0, 70.0, away)));
+          float ends = under + (ripple - 1.0) * 0.022;
+          float soft = fwidth(ends);
+          float edge = 1.0 - smoothstep(0.032 - soft, 0.032 + soft, ends);
+          color = mix(underClouds(color, overcast), foam, edge) * daylight;
+          color += auroraIn(place, time) * (1.0 - edge);
+          gl_FragColor = vec4(color, max(edge, smoothstep(0.0, 0.3, under) * 0.25 + 0.6) * smoothstep(-0.01, 0.01, under));
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,
