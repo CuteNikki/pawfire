@@ -286,7 +286,7 @@ header.with-button .button {
 }
 .hero .scene {
   position: absolute;
-  inset: calc(-1 * var(--rise)) 0 var(--rise);
+  inset: min(0rem, -1 * var(--rise)) 0 var(--rise);
   overflow: clip;
   z-index: -1;
 }
