@@ -160,18 +160,6 @@ function pops(seconds: number, random: Random, count: number) {
   return samples;
 }
 
-/** Leaves brush past each other: every one is a soft little stroke, never a click, or they'd sound like plastic. */
-function leaves(random: Random, seconds: number, count: number, density: Curve) {
-  const samples = silence(seconds + 0.1);
-  for (let i = 0; i < count; i++) {
-    const start = random() * seconds;
-    const length = between(random, 0.025, 0.09);
-    const one = filter(noise(length, random), 'band', between(random, 600, 2300), 0.8);
-    add(samples, shape(one, swell(length, 0.35)), start, density(start) * between(random, 0.2, 1));
-  }
-  return filter(samples, 'low', 3200);
-}
-
 /** A step on dry grass: many blades bend and brush by, light and high. */
 function grassy(random: Random) {
   const samples = silence(0.3);
@@ -379,19 +367,7 @@ const RECIPES = {
         0.3,
       ),
   },
-  rustle: {
-    group: 'world',
-    level: 0.26,
-    variants: 6,
-    varies: 0.2,
-    make: (random) => {
-      const seconds = between(random, 0.4, 0.6);
-      // Twigs swing back once someone is through
-      const twice: Curve = (time) => swell(seconds * 0.6, 0.4)(time) + 0.6 * swell(seconds, 0.75)(time);
-      const samples = leaves(random, seconds, 60, twice);
-      return add(samples, shape(filter(noise(seconds, random), 'low', 700), twice), 0, 0.35);
-    },
-  },
+  rustle: { group: 'world', level: 0.4, varies: 0.15, files: recordings('rustle', 6) },
   /** The one on a collar: a little ball that jumps around in it. */
   bell: { group: 'world', level: 0.27, varies: 0.06, files: recordings('bell', 5) },
   /** Whatever someone wears, as they move. */
