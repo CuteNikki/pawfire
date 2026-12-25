@@ -413,20 +413,23 @@ const RECIPES = {
       return add(samples, rush(random, seconds, 1700, swell(seconds, 0.35)), 0, 0.22);
     },
   },
-  squeak: {
+  /** A ring full of air goes on or off: a hollow bounce, a rub, and only a hint of a squeak. */
+  floatie: {
     group: 'world',
-    level: 0.14,
+    level: 0.24,
     variants: 3,
-    varies: 0.15,
-    make: () => {
-      const pitch: Curve = (time) => 760 + 420 * sin(PI * Math.min(1, time / 0.2)) + 25 * sin(2 * PI * 45 * time);
-      const samples = tone(0.24, pitch, swell(0.24, 0.3));
-      return add(
-        samples,
-        tone(0.24, (time) => pitch(time) * 2, swell(0.24, 0.3)),
-        0,
-        0.3,
-      );
+    varies: 0.1,
+    make: (random) => {
+      const samples = silence(0.5);
+      for (const [start, pitch, volume] of [
+        [0.06, 172, 1],
+        [0.2, 205, 0.5],
+      ] as const) {
+        add(samples, tone(0.3, slide(pitch * 1.35, pitch, 0.05), hit(0.006, 0.055)), start, volume);
+        add(samples, tone(0.16, slide(pitch * 2.9, pitch * 2.2, 0.05), hit(0.004, 0.022)), start, volume * 0.35);
+      }
+      add(samples, swish(random, 0.28, slide(500, 1100, 0.2), 0.45), 0, 0.5);
+      return add(samples, tone(0.09, slide(620, 800, 0.08), swell(0.09)), 0.1, 0.06);
     },
   },
 
