@@ -7,33 +7,39 @@ import * as THREE from 'three';
 export type Field = (x: number, y: number, z: number) => number;
 export type Vector = readonly [x: number, y: number, z: number];
 
+/** Fields are asked about millions of points, for which Math.hypot and lists of numbers are far too slow. */
+const long = (x: number, y: number) => Math.sqrt(x * x + y * y);
+const longest = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+
 export function ball([cx, cy, cz]: Vector, [rx, ry, rz]: Vector): Field {
   return (x, y, z) => {
-    const [px, py, pz] = [(x - cx) / rx, (y - cy) / ry, (z - cz) / rz];
-    const outer = Math.hypot(px, py, pz);
-    const inner = Math.hypot(px / rx, py / ry, pz / rz);
+    const px = (x - cx) / rx;
+    const py = (y - cy) / ry;
+    const pz = (z - cz) / rz;
+    const outer = longest(px, py, pz);
+    const inner = longest(px / rx, py / ry, pz / rz);
     return inner === 0 ? -Math.min(rx, ry, rz) : (outer * (outer - 1)) / inner;
   };
 }
 
 /** A stick with round ends, `from` and `to` thick. `flat` below 1 squeezes it from front to back. */
 export function stick(a: Vector, b: Vector, from: number, to: number, flat = 1): Field {
-  const [bx, by, bz] = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) / flat];
+  const [ax, ay, az] = a;
+  const [bx, by, bz] = [b[0] - ax, b[1] - ay, (b[2] - az) / flat];
   // Never 0, for one that ends where it starts
   const length = bx * bx + by * by + bz * bz || 1;
   return (x, y, z) => {
-    const [px, py, pz] = [x - a[0], y - a[1], (z - a[2]) / flat];
+    const px = x - ax;
+    const py = y - ay;
+    const pz = (z - az) / flat;
     const t = Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / length));
-    return Math.hypot(px - bx * t, py - by * t, pz - bz * t) - (from + (to - from) * t);
+    return longest(px - bx * t, py - by * t, pz - bz * t) - (from + (to - from) * t);
   };
 }
 
 /** A ring lying flat. */
 export function ring([cx, cy, cz]: Vector, [rx, rz]: readonly [number, number], thickness: number, height = 1): Field {
-  return (x, y, z) => {
-    const [px, py, pz] = [x - cx, (y - cy) / height, ((z - cz) * rx) / rz];
-    return Math.hypot(Math.hypot(px, pz) - rx, py) - thickness;
-  };
+  return (x, y, z) => long(long(x - cx, ((z - cz) * rx) / rz) - rx, (y - cy) / height) - thickness;
 }
 
 /**
@@ -44,20 +50,25 @@ export function wedge(corners: readonly [Vector, Vector, Vector], round: number,
   const [a, b, c] = corners;
   const foot = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as const;
   const [ux, uy] = [c[0] - foot[0], c[1] - foot[1]];
+  const sides = corners.map(([ax, ay], i) => {
+    const [bx, by] = corners[(i + 1) % 3] ?? [0, 0];
+    const [ex, ey] = [bx - ax, by - ay];
+    return { ax, ay, ex, ey, length: ex * ex + ey * ey };
+  });
   return (x, y, z) => {
     let nearest = Infinity;
     let inside = true;
-    corners.forEach(([ax, ay], i) => {
-      const [bx, by] = corners[(i + 1) % 3] ?? [0, 0];
-      const [ex, ey, px, py] = [bx - ax, by - ay, x - ax, y - ay];
-      const t = Math.min(1, Math.max(0, (px * ex + py * ey) / (ex * ex + ey * ey)));
-      nearest = Math.min(nearest, Math.hypot(px - ex * t, py - ey * t));
+    for (const { ax, ay, ex, ey, length } of sides) {
+      const px = x - ax;
+      const py = y - ay;
+      const t = Math.min(1, Math.max(0, (px * ex + py * ey) / length));
+      nearest = Math.min(nearest, long(px - ex * t, py - ey * t));
       if (ex * py - ey * px < 0) inside = false;
-    });
+    }
     const up = Math.min(1, Math.max(0, ((x - foot[0]) * ux + (y - foot[1]) * uy) / (ux * ux + uy * uy)));
     const across = inside ? -nearest : nearest;
     const along = Math.abs(z - foot[2] - (c[2] - foot[2]) * up) - (base + (tip - base) * up) / 2;
-    return Math.hypot(Math.max(across, 0), Math.max(along, 0)) + Math.min(0, Math.max(across, along)) - round;
+    return long(Math.max(across, 0), Math.max(along, 0)) + Math.min(0, Math.max(across, along)) - round;
   };
 }
 
@@ -65,8 +76,8 @@ export function wedge(corners: readonly [Vector, Vector, Vector], round: number,
 export function join(melt: number, ...fields: Field[]): Field {
   return (x, y, z) => {
     let result = Infinity;
-    for (const field of fields) {
-      const distance = field(x, y, z);
+    for (let i = 0; i < fields.length; i++) {
+      const distance = (fields[i] as Field)(x, y, z);
       const near = Math.max(0, melt - Math.abs(result - distance)) / melt;
       result = Math.min(result, distance) - (near === 0 ? 0 : (near * near * melt) / 4);
     }
@@ -83,7 +94,7 @@ export function cut(melt: number, field: Field, away: Field): Field {
 /** Standing up and facing ahead: a flat piece with round edges, `from` and `to` wide around the ends of a line. */
 export function flap(a: Vector, b: Vector, from: number, to: number, round: number): Field {
   const middle = stick([a[0], a[1], 0], [b[0], b[1], 0], from - round, to - round);
-  return (x, y, z) => Math.hypot(Math.max(0, middle(x, y, 0)), z - a[2]) - round;
+  return (x, y, z) => long(Math.max(0, middle(x, y, 0)), z - a[2]) - round;
 }
 
 /** The same shape, turned around an upright line through `middle`, by so many radians from its front to its left. */
@@ -96,10 +107,11 @@ export function turned(field: Field, [cx, , cz]: Vector, angle: number): Field {
 export function flat(field: Field, thick: number): Field {
   const edge = thick * 1.7;
   return (x, y, z) => {
-    const [out, side] = [Math.max(0, field(0, y, z) + edge), x * (edge / thick)];
-    const far = Math.hypot(out, side);
+    const out = Math.max(0, field(0, y, z) + edge);
+    const side = x * (edge / thick);
+    const far = long(out, side);
     // Divided by how fast that grows, which makes it a distance
-    return far === 0 ? -thick : ((far - edge) * far) / Math.hypot(out, side * (edge / thick));
+    return far === 0 ? -thick : ((far - edge) * far) / long(out, side * (edge / thick));
   };
 }
 
@@ -143,30 +155,40 @@ export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
     }
   }
   const value = (i: number, j: number, k: number) => values[at(i, j, k)] ?? 1;
+  const isInside = (spot: number) => (values[spot] ?? 1) < 0;
+  const around = CELL_CORNERS.map(([a, b, c]) => at(a, b, c));
 
+  const direction = new THREE.Vector3();
   const slope = (x: number, y: number, z: number) => {
     const e = cell * 0.25;
-    return new THREE.Vector3(
-      field(x + e, y, z) - field(x - e, y, z),
-      field(x, y + e, z) - field(x, y - e, z),
-      field(x, y, z + e) - field(x, y, z - e),
-    ).divideScalar(e * 2);
+    return direction
+      .set(
+        field(x + e, y, z) - field(x - e, y, z),
+        field(x, y + e, z) - field(x, y - e, z),
+        field(x, y, z + e) - field(x, y, z - e),
+      )
+      .divideScalar(e * 2);
   };
 
   // One corner in every cell the surface passes through, in the middle of where it crosses the cell's edges
   const corners = new Int32Array(nx * ny * nz).fill(-1);
   const positions: number[] = [];
   const normals: number[] = [];
+  const edges = CELL_EDGES.map(([a, b]) => ({ a, b, start: at(...a), end: at(...b) }));
+  const [middle, grid] = [new THREE.Vector3(), new THREE.Vector3()];
   for (let k = 0; k < nz - 1; k++) {
     for (let j = 0; j < ny - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
-        const inside = value(i, j, k) < 0;
-        if (CELL_CORNERS.every(([a, b, c]) => value(i + a, j + b, k + c) < 0 === inside)) continue;
-        const middle = new THREE.Vector3();
+        const spot = at(i, j, k);
+        const inside = isInside(spot);
+        let corner = 1;
+        while (corner < 8 && isInside(spot + (around[corner] as number)) === inside) corner++;
+        if (corner === 8) continue;
+        middle.set(0, 0, 0);
         let crossings = 0;
-        for (const [a, b] of CELL_EDGES) {
-          const from = value(i + a[0], j + a[1], k + a[2]);
-          const to = value(i + b[0], j + b[1], k + b[2]);
+        for (const { a, b, start, end } of edges) {
+          const from = values[spot + start] ?? 1;
+          const to = values[spot + end] ?? 1;
           if (from < 0 === to < 0) continue;
           const t = from / (from - to);
           middle.x += a[0] + (b[0] - a[0]) * t;
@@ -176,16 +198,16 @@ export function sculpt(field: Field, min: Vector, max: Vector, cell: number) {
         }
         middle
           .divideScalar(crossings)
-          .add(new THREE.Vector3(i, j, k))
+          .add(grid.set(i, j, k))
           .multiplyScalar(cell)
-          .add(new THREE.Vector3(...min));
+          .add(grid.set(...min));
         // The grid only gets close to the surface, so move onto it
         for (let round = 0; round < 2; round++) {
-          const direction = slope(middle.x, middle.y, middle.z);
+          slope(middle.x, middle.y, middle.z);
           const steepness = Math.max(0.25, direction.lengthSq());
           middle.addScaledVector(direction, -field(middle.x, middle.y, middle.z) / steepness);
         }
-        corners[at(i, j, k)] = positions.length / 3;
+        corners[spot] = positions.length / 3;
         positions.push(middle.x, middle.y, middle.z);
         const normal = slope(middle.x, middle.y, middle.z).normalize();
         normals.push(normal.x, normal.y, normal.z);
