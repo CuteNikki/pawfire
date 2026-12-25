@@ -4,8 +4,8 @@ import { CLOSE_FULL, CLOSE_GONE, type ClientEvent, type ServerEvent } from '@cam
 const RETRIES = [500, 1000, 2000, 4000, 8000, 8000, 8000];
 
 interface Handlers {
-  /** The first message of every connection. */
-  hello: () => ClientEvent;
+  /** The first message of every connection, which may not be the first one to this camp. */
+  hello: (again: boolean) => ClientEvent;
   event: (event: ServerEvent) => void;
   /** The connection was lost, and is being tried again. */
   lost: () => void;
@@ -41,7 +41,7 @@ export class Connection {
     this.socket = socket;
 
     socket.addEventListener('open', () => {
-      if (socket === this.socket) this.send(this.handlers.hello());
+      if (socket === this.socket) this.send(this.handlers.hello(this.welcomed));
     });
     socket.addEventListener('message', (message) => {
       if (socket !== this.socket) return;

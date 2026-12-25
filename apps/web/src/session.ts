@@ -31,6 +31,8 @@ const SETTLED = 500;
 /** Ties the world, the connection and the interface together. */
 export class Session {
   private connection: Connection | null = null;
+  /** To the camp the player is on their way to, while they are still at another one. */
+  private next: Connection | null = null;
   private game: Game;
   private unsubscribe: () => void;
   private settling: ReturnType<typeof setTimeout> | undefined;
@@ -57,41 +59,77 @@ export class Session {
 
   /** Goes to a camp, or to everyone's with null. */
   join(target: Target | null = useStore.getState().target) {
-    this.connection?.close();
+    this.disconnect();
     setTarget(target);
     useStore.setState({ phase: 'joining', error: null, chat: [], whisperTo: null });
-    this.connection = new Connection({
-      hello: () => {
-        const { name, look, phase } = useStore.getState();
-        return {
-          type: 'join',
-          name,
-          look,
-          camp: target?.code ?? null,
-          at: phase === 'reconnecting' ? this.game.pose() : undefined,
-        };
+    this.connection = this.connect(target);
+  }
+
+  /** Goes from this camp to another one. The player stays here until they are let in there. */
+  move(target: Target | null) {
+    this.next?.close();
+    useStore.setState({ moving: true, error: null });
+    this.next = this.connect(target);
+  }
+
+  private connect(target: Target | null) {
+    const connection = new Connection({
+      hello: (again) => {
+        const { name, look } = useStore.getState();
+        return { type: 'join', name, look, camp: target?.code ?? null, at: again ? this.game.pose() : undefined };
       },
       event: (event) => {
+        if (connection === this.next) this.arrive();
         this.game.handle(event);
         applyEvent(event);
         if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
         // The next time it's this one again, by the name it has now
-        if ((event.type === 'welcome' || event.type === 'about') && event.about.code)
-          setTarget({ code: event.about.code, name: event.about.name });
+        if (event.type === 'welcome' || event.type === 'about') {
+          const { code, name } = event.about;
+          setTarget(code === null ? null : { code, name });
+        }
         if (event.type === 'joined') this.takePortrait(event.player);
         if (event.type === 'look') this.takePortrait(event);
       },
-      lost: () => useStore.setState({ phase: 'reconnecting' }),
+      lost: () => connection === this.connection && useStore.setState({ phase: 'reconnecting' }),
       failed: (reason) => {
+        if (connection === this.next) {
+          this.next = null;
+          useStore.setState({ moving: false, error: ERRORS[reason] });
+          return;
+        }
         if (reason === 'gone') setTarget(null);
         this.leave(ERRORS[reason]);
       },
     });
+    return connection;
+  }
+
+  /** The other camp has let the player in, so they leave this one. */
+  private arrive() {
+    this.connection?.close();
+    this.connection = this.next;
+    this.next = null;
+    this.game.stop();
+    useStore.setState({
+      phase: 'playing',
+      moving: false,
+      chat: [],
+      whisperTo: null,
+      lastWhisper: null,
+      light: false,
+    });
+  }
+
+  private disconnect() {
+    this.connection?.close();
+    this.next?.close();
+    this.connection = this.next = null;
+    useStore.setState({ moving: false });
   }
 
   leave(error: string | null = null) {
-    this.connection?.close();
-    this.connection = null;
+    this.disconnect();
     this.game.stop();
     useStore.setState({ phase: 'menu', error, players: {}, camp: null, light: false });
   }
@@ -252,7 +290,7 @@ export class Session {
   dispose() {
     this.unsubscribe();
     clearTimeout(this.settling);
-    this.connection?.close();
+    this.disconnect();
     this.game.dispose();
     useStore.setState({ phase: 'menu', players: {} });
   }

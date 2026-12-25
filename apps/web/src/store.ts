@@ -65,6 +65,8 @@ interface State {
   session: Session | null;
   phase: 'menu' | 'joining' | 'playing' | 'reconnecting';
   error: string | null;
+  /** They are at a camp, and on their way to another one. */
+  moving: boolean;
   /** This browser can't draw the game. */
   unsupported: boolean;
   name: string;
@@ -127,6 +129,7 @@ export const useStore = create<State>(() => ({
   session: null,
   phase: 'menu',
   error: null,
+  moving: false,
   unsupported: false,
   ...(readAccount()?.mine ?? readGuest()),
   account: readAccount() ? 'signed-in' : null,

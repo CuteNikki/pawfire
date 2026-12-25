@@ -40,12 +40,15 @@ export function App() {
     return () => listeners.abort();
   }, []);
 
+  const camp = useStore((state) => state.camp?.about.code);
+
   const inMenu = phase === 'menu' || phase === 'joining';
 
   return (
     <main className='relative h-dvh touch-manipulation overflow-hidden select-none'>
       <div ref={container} className='absolute inset-0' />
-      {inMenu ? <JoinCard session={session} /> : session && <Hud session={session} />}
+      {/* Another camp starts with nothing open */}
+      {inMenu ? <JoinCard session={session} /> : session && <Hud key={camp} session={session} />}
     </main>
   );
 }

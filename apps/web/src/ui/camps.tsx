@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { ArrowLeft, Tent, Users } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -27,12 +28,13 @@ import { SkySettings } from './camp-settings';
 import { Panels, Scrolling, SETTINGS_SIZE } from './settings';
 
 /** How wide the list of camps is. */
-const CAMPS_SIZE = 'flex flex-col sm:max-w-md';
+export const CAMPS_SIZE = 'flex flex-col sm:max-w-md';
 
 /** How often the list is read again, in ms. */
 const REFRESH = 5000;
 
-const useBusy = () => useStore(({ phase }) => phase === 'joining');
+/** On the way to a camp, whether it's from another one or not. */
+const useBusy = () => useStore(({ phase, moving }) => moving || phase === 'joining');
 
 const targetOf = ({ code, name }: CampListing): Target | null => (code === null ? null : { code, name });
 
@@ -48,15 +50,20 @@ function Problem({ children }: { children: string | null }) {
 
 function CampRow({ camp, isMine = false, onJoin }: { camp: CampListing; isMine?: boolean; onJoin: () => void }) {
   const busy = useBusy();
-  const about = [!camp.isPublic && 'With an invite', ...camp.tags.map((tag) => TAG_NAMES[tag])].filter(Boolean);
+  const isHere = useStore((state) => state.camp?.about.code === camp.code);
+  const about = [
+    isHere && "You're here",
+    !camp.isPublic && 'With an invite',
+    ...camp.tags.map((tag) => TAG_NAMES[tag]),
+  ].filter(Boolean);
   // There's always room for its owner
   const isFull = !isMine && camp.players >= camp.size;
   return (
     <Button
       type='button'
       variant='outline'
-      className='h-14 w-full justify-between gap-4 px-4 text-left'
-      disabled={busy || isFull}
+      className={cn('h-14 w-full justify-between gap-4 px-4 text-left', isHere && 'bg-muted disabled:opacity-100')}
+      disabled={busy || isHere || isFull}
       onClick={onJoin}
     >
       <span className='min-w-0 leading-snug'>
@@ -68,7 +75,7 @@ function CampRow({ camp, isMine = false, onJoin }: { camp: CampListing; isMine?:
       <span className='flex items-center gap-2 font-bold tabular-nums'>
         <Users aria-hidden />
         <span className='sr-only'>Players:</span>
-        {isFull ? 'Full' : `${camp.players} / ${camp.size}`}
+        {isFull && !isHere ? 'Full' : `${camp.players} / ${camp.size}`}
       </span>
     </Button>
   );
@@ -120,7 +127,7 @@ function CodeField({ onJoin }: { onJoin: (target: Target) => void }) {
 }
 
 /** The camps to go to, with one's own on top. */
-function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) => void; onNew: () => void }) {
+export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) => void; onNew: () => void }) {
   const account = useStore((state) => state.account);
   const error = useStore((state) => state.error);
   const [answer, setAnswer] = useState<CampsAnswer | null>(null);
@@ -180,7 +187,7 @@ function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) => void; 
 }
 
 /** Everything about a camp is decided before it's made, and can be changed there later. */
-function NewCamp({ onMade }: { onMade: (target: Target | null) => void }) {
+export function NewCamp({ onMade }: { onMade: (target: Target | null) => void }) {
   const owner = useStore((state) => state.name);
   const error = useStore((state) => state.error);
   const joining = useBusy();

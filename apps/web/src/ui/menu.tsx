@@ -1,4 +1,4 @@
-import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, Tent, User } from 'lucide-react';
+import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, Signpost, Tent, User } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { useStore } from '@/store';
 
 import { AccountPanel } from './account';
 import { CampPage } from './camp-page';
+import { CampList, CAMPS_SIZE, NewCamp } from './camps';
 import { CollectionCount, CollectionList } from './collection';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
@@ -19,7 +20,10 @@ import { SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
-export type MenuPage = 'list' | 'character' | 'catches' | 'camp' | 'settings' | 'account';
+export type MenuPage = 'list' | 'character' | 'catches' | 'camp' | 'camps' | 'new-camp' | 'settings' | 'account';
+
+/** Where Escape and the arrow lead from a page, unless it's the list. */
+const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
 
 interface Props {
   session: Session;
@@ -130,7 +134,14 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
     return () => listeners.abort();
   }, [busy, page, onPageChange]);
 
-  const back = () => onPageChange(page === 'list' ? null : 'list');
+  const back = () => {
+    const before = page && BEFORE[page];
+    onPageChange(before === undefined ? 'list' : before);
+  };
+  const showCamps = () => {
+    useStore.setState({ error: null });
+    onPageChange('camps');
+  };
   const shared = {
     'aria-describedby': undefined,
     // Arrows and letters are for the menu while it's open
@@ -181,6 +192,12 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
               <Tent />
               Camp
             </Entry>
+            {hasAccounts && (
+              <Entry onClick={showCamps}>
+                <Signpost />
+                Other camps
+              </Entry>
+            )}
             <Entry onClick={() => onPageChange('settings')}>
               <Settings />
               Settings
@@ -211,6 +228,18 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
         <DialogContent {...shared} className={mayChange ? SETTINGS_SIZE : undefined}>
           <Heading onBack={back}>{camp}</Heading>
           <CampPage session={session} />
+        </DialogContent>
+      )}
+      {page === 'camps' && (
+        <DialogContent {...shared} className={CAMPS_SIZE}>
+          <Heading onBack={back}>Other camps</Heading>
+          <CampList onJoin={(target) => session.move(target)} onNew={() => onPageChange('new-camp')} />
+        </DialogContent>
+      )}
+      {page === 'new-camp' && (
+        <DialogContent {...shared} className={SETTINGS_SIZE}>
+          <Heading onBack={back}>Your camp</Heading>
+          <NewCamp onMade={(target) => session.move(target)} />
         </DialogContent>
       )}
       {page === 'settings' && (

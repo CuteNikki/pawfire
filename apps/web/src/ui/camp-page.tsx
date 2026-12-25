@@ -66,7 +66,7 @@ export function CampPage({ session }: { session: Session }) {
         <p>
           {about.code
             ? 'Bring your friends along with an invite. Only the owner can change this camp, or its time and weather.'
-            : 'This camp belongs to everyone, so nobody can change it. To decide on the time, the weather and who can come, make a camp of your own: leave this one, and pick Camps.'}
+            : 'This camp belongs to everyone, so nobody can change it. To decide on the time, the weather and who can come, make a camp of your own in Menu > Other camps.'}
         </p>
       </div>
     );
