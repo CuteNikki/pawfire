@@ -9,7 +9,7 @@ import { makeWakeMaterial, Wake } from './wake';
 import type { Soaked } from './wet';
 
 const RINGS = 28;
-const DROPS = 160;
+const DROPS = 320;
 /** How long a ring takes to fade, in seconds. */
 const RING_LIFE = 1.3;
 const GRAVITY = 9;
@@ -27,6 +27,15 @@ const SURFACE = 0.015;
 const EVERY = 1.5;
 /** How fast someone has to come down to make a splash, in m/s. */
 const HARD = 1.5;
+
+/**
+ * What a puddle does under one foot, and under all of someone who jumps into it: how many drops, how fast they fly up and to
+ * the sides in m/s, how big they are, and how wide the ring gets, in metres.
+ */
+const CROWN = {
+  foot: { drops: 5, up: 0.9, out: 0.7, big: 0.016, ring: 0.22 },
+  jump: { drops: 95, up: 3.6, out: 2.5, big: 0.038, ring: 1 },
+};
 
 /** Whether there's water at a spot. */
 const isWet = (x: number, z: number) => land.terrainHeight(x, z) < -0.04;
@@ -147,8 +156,24 @@ export class Splashes {
 
   /** A foot comes down in a puddle, or all of someone, up to 1 for the hardest. */
   puddle({ x, y, z }: Pick<Pose, 'x' | 'y' | 'z'>, strength: number) {
-    this.ring(x, z, 0.2 + 0.25 * strength, y);
-    this.spray(x, y + SURFACE, z, Math.round(3 + 15 * strength), 0.9 + 1.5 * strength);
+    const { foot, jump } = CROWN;
+    const [drops, up, out, big, ring] = (['drops', 'up', 'out', 'big', 'ring'] as const).map((what) =>
+      THREE.MathUtils.lerp(foot[what], jump[what], strength),
+    ) as [number, number, number, number, number];
+    this.ring(x, z, ring, y);
+    if (strength > 0.5) this.ring(x, z, ring * 0.55, y);
+    // Most of it is pushed away to the sides, and a little goes straight up
+    for (let i = 0; i < drops; i++) {
+      const drop = this.flying[this.nextDrop++ % DROPS];
+      if (!drop) return;
+      const turn = Math.random() * Math.PI * 2;
+      const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
+      const wide = 0.35 + 0.65 * Math.random();
+      drop.at.set(x + dx * 0.16, y + SURFACE, z + dz * 0.16);
+      drop.speed.set(dx * out * wide, up * (0.35 + 0.65 * Math.random()) * (1.25 - 0.5 * wide), dz * out * wide);
+      drop.size = big * (0.4 + 0.6 * Math.random());
+      drop.bubble = 0;
+    }
   }
 
   /** The water around everyone who is in it. */

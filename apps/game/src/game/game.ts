@@ -88,6 +88,7 @@ import { Noises } from './noises';
 import type { Feet } from './particles';
 import { Portraits } from './portraits';
 import { Precipitation } from './precipitation';
+import { isInPuddle } from './puddles';
 import { ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
@@ -283,12 +284,15 @@ export class Game {
   private feet: Feet = {
     step: (pose, id) => {
       this.noises.step(pose, id, id === this.myId);
-      if (feltAt(pose.x, pose.y, pose.z) === 'puddle') this.splashes.puddle(pose, Math.min(0.5, pose.speed / 13));
+      if (feltAt(pose.x, pose.y, pose.z) === 'puddle') this.splashes.puddle(pose, Math.min(0.35, pose.speed / 18));
     },
-    jump: (pose, id) => this.noises.jump(pose, id === this.myId),
+    jump: (pose, id) => {
+      this.noises.jump(pose, id === this.myId);
+      if (isInPuddle(pose.x, pose.z)) this.splashes.puddle(pose, 0.3);
+    },
     land: (pose, strength, id) => {
       this.noises.land(pose, strength, id, id === this.myId);
-      if (feltAt(pose.x, pose.y, pose.z) === 'puddle') this.splashes.puddle(pose, 0.5 + strength / 2);
+      if (feltAt(pose.x, pose.y, pose.z) === 'puddle') this.splashes.puddle(pose, 0.7 + 0.3 * strength);
     },
     brush: (pose, amount) => this.noises.brush(pose, amount),
   };
