@@ -1,4 +1,4 @@
-import { Crown, Ellipsis, MessageCircle, Users } from 'lucide-react';
+import { Crown, Ellipsis, MessageCircle, Users, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { MAX_PLAYERS } from '@campfire/shared';
@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
-import { useStore, type Someone } from '@/store';
+import { setMuted, useStore, type Someone } from '@/store';
 
 import { blockQuestion, Sure } from './sure';
 
@@ -96,6 +96,8 @@ interface RowProps {
 function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper }: RowProps) {
   const hasAccounts = useStore((state) => state.account !== null);
   const isBlocked = useStore(({ friends }) => relationTo(id, friends) === 'blocked');
+  const hasVoice = useStore((state) => state.hasVoice);
+  const isMuted = useStore((state) => id in state.muted);
   const [open, setOpen] = useState(false);
   return (
     <li className='grid grid-cols-1 gap-2 px-1.5 py-1'>
@@ -127,6 +129,20 @@ function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper 
             >
               <MessageCircle />
             </Button>
+            {hasVoice && (
+              <Button
+                variant='ghost'
+                size='icon'
+                className='rounded-full'
+                aria-label={`Mute ${name}`}
+                aria-pressed={isMuted}
+                title={isMuted ? 'Unmute' : 'Mute'}
+                disabled={isBlocked}
+                onClick={() => setMuted(id, name, !isMuted)}
+              >
+                {isMuted ? <VolumeX className='text-destructive' /> : <Volume2 />}
+              </Button>
+            )}
             {hasAccounts && (
               <Button
                 variant='ghost'
@@ -179,7 +195,7 @@ export function PlayerList() {
         sideOffset={8}
         collisionPadding={12}
         aria-label='Players'
-        className='flex max-h-(--radix-popover-content-available-height) w-64 flex-col overflow-hidden rounded-xl p-0 shadow-lg'
+        className='flex max-h-(--radix-popover-content-available-height) w-72 flex-col overflow-hidden rounded-xl p-0 shadow-lg'
         // The keys stay with the game
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}

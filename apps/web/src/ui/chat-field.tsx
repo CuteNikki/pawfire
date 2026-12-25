@@ -33,7 +33,7 @@ import { Input } from '@/components/ui/input';
 import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationTo, unblock } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
-import { addLine, useStore } from '@/store';
+import { addLine, setMuted, useStore } from '@/store';
 
 import { statusOf } from './friends';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
@@ -246,6 +246,12 @@ export function ChatField({ session }: { session: Session }) {
       setRule(asked.rule, asked.change);
       return;
     }
+    if (asked?.name === 'mute' || asked?.name === 'unmute') {
+      write('');
+      input.current?.blur();
+      setMuted(asked.to.id, asked.to.name, asked.name === 'mute');
+      return;
+    }
     if (asked && asked.name !== 'whisper') {
       setFriend(asked);
       return;
@@ -300,7 +306,9 @@ export function ChatField({ session }: { session: Session }) {
       write('');
     } else {
       write(
-        ['whisper', 'block'].includes(picked.command.name) ? `/${picked.command.name} @` : `/${picked.command.name} `,
+        ['whisper', 'mute', 'unmute', 'block'].includes(picked.command.name)
+          ? `/${picked.command.name} @`
+          : `/${picked.command.name} `,
       );
     }
   };

@@ -46,6 +46,8 @@ test('suggests commands, and then names', () => {
   expect(names('/')).toEqual([
     '/whisper',
     '/friend',
+    '/mute',
+    '/unmute',
     '/block',
     '/unblock',
     '/time',
@@ -79,6 +81,8 @@ test('finds friends, and those who are none', () => {
   expect(friend('/friend remove ana')).toEqual({ name: 'friend', action: 'remove', to: ana });
   expect(friend('/friend Accept bo')).toEqual({ name: 'friend', action: 'accept', to: bo });
   expect(friend('/block @Mo')).toEqual({ name: 'block', to: mo });
+  expect(friend('/mute @Mo')).toEqual({ name: 'mute', to: mo });
+  expect(friend('/unmute mo')).toEqual({ name: 'unmute', to: mo });
   expect(friend('/unblock cy')).toEqual({ name: 'unblock', to: cy });
   for (const line of ['/friend mochi', '/friend add', '/friend remove Bo', '/friend add Ana', '/block', '/unblock Mo'])
     expect(friend(line)).toEqual({ error: expect.any(String) });
@@ -90,6 +94,7 @@ test('finds friends, and those who are none', () => {
   expect(found('/friend decline ')).toEqual(['Bo']);
   expect(found('/block @moc')).toEqual(['Mochi', 'Mochi the Cat']);
   expect(found('/unblock ')).toEqual(['Cy']);
+  expect(found('/mute @moc')).toEqual(['Mochi', 'Mochi the Cat']);
   expect(isQuestion('/friend')).toBe(true);
 });
 

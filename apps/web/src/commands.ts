@@ -36,6 +36,8 @@ export type FriendWord = keyof typeof FRIEND_WORDS;
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
   { name: 'friend', short: 'friends', needs: 'add @name', about: 'Who is online, or adds and removes someone' },
+  { name: 'mute', short: null, needs: '@name', about: "You don't hear their voice" },
+  { name: 'unmute', short: null, needs: '@name', about: 'You hear them again' },
   { name: 'block', short: null, needs: '@name', about: "They can't come to your camp or talk to you" },
   { name: 'unblock', short: null, needs: 'name', about: 'Lets them again' },
   { name: 'time', short: null, needs: 'night, 18:30, Berlin', about: 'What time it is, or changes it' },
@@ -207,6 +209,8 @@ export type Asked =
   | { name: 'friend'; action: 'list' }
   | { name: 'friend'; action: Exclude<FriendWord, 'list'>; to: Someone }
   | { name: 'block' | 'unblock'; to: Someone }
+  | { name: 'mute'; to: Someone }
+  | { name: 'unmute'; to: Someone }
   | { error: string };
 
 /** Whom a command can be about, and what to say if it's nobody. */
@@ -332,7 +336,7 @@ export function suggest(typed: string, others: readonly Someone[], circle = NOBO
     return words.filter((one) => one.startsWith(word)).map((one) => ({ kind: 'friend', word: one }));
   }
   const [, command, action, block, name = ''] =
-    /^(\/friends?\s+(add|accept|decline|remove)\s+|\/(block|unblock)\s+)@?(.*)$/isu.exec(typed) ?? [];
+    /^(\/friends?\s+(add|accept|decline|remove)\s+|\/(block|unblock|mute|unmute)\s+)@?(.*)$/isu.exec(typed) ?? [];
   if (command) {
     const { people } = peopleFor((action ?? block ?? '').toLowerCase(), others, circle);
     return named(name, people).map((someone) => ({
