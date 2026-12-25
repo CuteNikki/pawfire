@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   FLOAT_DEPTH,
   isInFire,
+  isUnderTent,
   nameOf,
   planksOver,
   PLAYER_HEIGHT,
@@ -32,7 +33,9 @@ import { Label } from './labels';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
 import { RemoteMotion, type ServerClock } from './remote-motion';
+import { SETTLED } from './settled';
 import { Skewer } from './skewer';
+import { POURS } from './weather';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
@@ -277,6 +280,7 @@ export class Avatar {
         dangling,
         sinking,
         depth,
+        rained: SETTLED.rain.value > POURS && !isUnderTent(land, pose.x, pose.z),
         floating,
         ducked: this.ducked,
         time,

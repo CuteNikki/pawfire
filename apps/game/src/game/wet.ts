@@ -28,6 +28,12 @@ const FOOT = 0.9;
 /** Feet that are still busy walking after this many seconds are dry. */
 const DRY_FEET = 4;
 
+/**
+ * Rain takes this long to get through its fur, in seconds. Once it's over, each cat takes a moment of its own until it
+ * shakes itself, and one that's too busy for this long is dry by then.
+ */
+const RAIN = { soaks: 10, waits: [0.4, 3.5], dries: 40 } as const;
+
 /** How wet a cat is, and how it gets rid of that. */
 export class Wet {
   /** The most that got wet since it was dry. */
@@ -35,6 +41,10 @@ export class Wet {
   /** Seconds since it got out of the water, without the ones its feet had no time to be shaken. */
   private time = Infinity;
   private busy = 0;
+  /** Seconds in the rain, up to when it's soaked, since then, and until it shakes itself. */
+  private rained = 0;
+  private since = 0;
+  private waits = 0;
   /** Behind it, or else ahead. */
   private kicks = false;
 
@@ -44,7 +54,7 @@ export class Wet {
     if (depth > DEPTHS.feet || (this.time === 0 && depth > OUT)) {
       const now = depth > DEPTHS.all ? 'all' : depth > DEPTHS.belly ? 'belly' : 'feet';
       if (dry || DEPTHS[now] > DEPTHS[this.soaked]) this.soaked = now;
-      this.time = this.busy = 0;
+      this.time = this.busy = this.rained = 0;
       this.kicks = Math.random() < 0.5;
     } else if (this.soaked === 'feet' && walking && this.isWet) {
       this.busy += seconds;
@@ -52,9 +62,29 @@ export class Wet {
     } else if (grounded || this.time > 0) this.time += seconds;
   }
 
+  /** Whoever was in the rain for long shakes it off once it's over, or under a roof, if it's `free` to. */
+  weather(rained: boolean, free: boolean, seconds: number) {
+    const { soaks, waits, dries } = RAIN;
+    if (rained) {
+      this.rained = Math.min(soaks, this.rained + seconds);
+      this.since = 0;
+      this.waits = waits[0] + Math.random() * (waits[1] - waits[0]);
+      return;
+    }
+    if (!this.rained) return;
+    this.since += seconds;
+    if (this.rained < soaks || this.since > dries) this.rained = Math.max(0, this.rained - seconds);
+    else if (free && !this.isWet && this.since > this.waits) {
+      this.soaked = 'all';
+      this.rained = this.busy = 0;
+      this.time = 0.001;
+    }
+  }
+
   /** At once, as in a fire. */
   dry() {
     this.time = Infinity;
+    this.rained = 0;
   }
 
   private get isWet() {

@@ -71,6 +71,8 @@ export interface CatState {
   sinking?: boolean;
   /** How deep it stands or swims in the water, in metres. */
   depth?: number;
+  /** Whether it rains on it. */
+  rained?: boolean;
   /** Whether its floatie carries it. */
   floating?: boolean;
   /** From 0 to 1, how much it ducks to get under something. */
@@ -533,7 +535,12 @@ export class Cat {
 
   /** How hard it shakes the water out of its fur, up to 1. */
   get shaking() {
-    return this.emote ? 0 : this.wet.shaking;
+    return this.shakes ? this.wet.shaking : 0;
+  }
+
+  /** Whether it has the time for that. What's more than its feet, it can do while it sits. */
+  private get shakes() {
+    return !this.emote || (this.emote === 'sit' && this.wet.soaked !== 'feet');
   }
 
   /** What's still dripping of it. */
@@ -574,6 +581,7 @@ export class Cat {
     // It starts over on the ground, not in the air
     this.under = state.sinking ? this.under + seconds : 0;
     this.wet.update(state.depth ?? 0, state.grounded, !state.grounded || state.speed > 0.1, seconds);
+    this.wet.weather(state.rained ?? false, state.grounded && (!this.emote || this.emote === 'sit'), seconds);
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (state.grounded && this.airborne > SHORT_FALL) this.landed = 0;
     this.airborne = state.grounded ? 0 : this.airborne + seconds;
@@ -679,7 +687,7 @@ export class Cat {
     if (this.floatie.root.visible) armsOverRing(pose, floating && !emote ? time : null, speed);
     if (floating && emote !== 'sit') swim(pose, time, speed);
     if (sinking) struggle(pose, this.under);
-    if (this.wet.isDripping && !this.emote) this.wet.shakeOff(pose, !still);
+    if (this.wet.isDripping && this.shakes) this.wet.shakeOff(pose, !still || emote === 'sit');
     if (this.fishing) {
       const { phase, time: since, drawn, pulled } = this.fishing;
       fish(pose, phase, { time: since, drawn, pulled }, still && !emote && !floating);
@@ -908,7 +916,7 @@ export class Cat {
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
     // Holding its breath in the end
     if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];
-    if (this.wet.face && !this.emote) [eyes, mouth] = this.wet.face;
+    if (this.wet.face && this.shakes) [eyes, mouth] = this.wet.face;
     const fishingLooks = this.fishing && fishingFace(this.fishing.phase, this.fishing.time, this.fishing.caught);
     if (fishingLooks) [eyes, mouth] = fishingLooks;
     const snackingLooks = this.snacking && snackingFace(this.snacking);

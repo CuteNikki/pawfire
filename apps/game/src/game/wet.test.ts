@@ -63,6 +63,43 @@ describe('getting wet', () => {
     expect(pass(wet, 3)).toBe(0);
   });
 
+  describe('in the rain', () => {
+    const rain = (wet: Wet, seconds: number, { rained = false, free = true } = {}) => {
+      let hardest = 0;
+      for (let time = 0; time < seconds; time += 1 / 60) {
+        wet.update(0, true, false, 1 / 60);
+        wet.weather(rained, free, 1 / 60);
+        hardest = Math.max(hardest, wet.shaking);
+      }
+      return hardest;
+    };
+
+    test('it shakes itself once that is over, and only once', () => {
+      const wet = new Wet();
+      expect(rain(wet, 15, { rained: true })).toBe(0);
+      expect(rain(wet, 7)).toBeGreaterThan(0.95);
+      expect(wet.soaked).toBe('all');
+      expect(rain(wet, 60)).toBe(0);
+    });
+
+    test('a few drops are nothing', () => {
+      const wet = new Wet();
+      rain(wet, 4, { rained: true });
+      expect(rain(wet, 20)).toBe(0);
+    });
+
+    test('it waits until it has the time, but dries by itself', () => {
+      const wet = new Wet();
+      rain(wet, 15, { rained: true });
+      expect(rain(wet, 10, { free: false })).toBe(0);
+      expect(rain(wet, 3)).toBeGreaterThan(0.95);
+
+      rain(wet, 15, { rained: true });
+      rain(wet, 60, { free: false });
+      expect(rain(wet, 20)).toBe(0);
+    });
+  });
+
   test('it never shakes without getting wet', () => {
     expect(pass(new Wet(), 5)).toBe(0);
   });
