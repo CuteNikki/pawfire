@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   CAMPFIRE,
   DANCE_MOVES,
+  describeSnack,
   FLOAT_DEPTH,
   hasAurora,
   hasFish,
@@ -16,6 +17,7 @@ import {
   lieDown,
   lightningAt,
   natureOf,
+  OFFER_TIME,
   rulesOf,
   seasonOn,
   SEEDS,
@@ -176,6 +178,8 @@ const AROUND = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
 const ABOVE_WATER = 0.3;
 /** How long to wonder about an empty hook, in seconds. */
 const MISSED_SECONDS = 2;
+/** How long it shows what someone offers, in seconds. */
+const OFFER_SECONDS = 4;
 /** How close to the rack someone can reach it, and how high above it that's offered, in metres. */
 const RACK_REACH = 1.7;
 const RACK_TOP = 1.55;
@@ -228,9 +232,11 @@ export interface Neighbor {
   dances: boolean;
   /** Whether they could have what the player has on a stick. */
   hungry: boolean;
+  /** What they offer the player, in words. */
+  treat: string | null;
 }
 
-const NEIGHBOR_PARTS = ['id', 'open', 'dances', 'hungry'] as const satisfies (keyof Neighbor)[];
+const NEIGHBOR_PARTS = ['id', 'open', 'dances', 'hungry', 'treat'] as const satisfies (keyof Neighbor)[];
 
 /** Someone on the island, as the animals see them. */
 class Someone implements Visitor {
@@ -325,6 +331,8 @@ export class Game {
   private offerSpot = new Label(document.createElement('div'));
   /** Who there is to do something with. */
   private neighbor: Neighbor | null = null;
+  /** Who offers the player something to eat, and until when. */
+  private treat: { from: string; until: number } | null = null;
   /** Hears about it when that changes, and where on them to offer it. */
   onNeighbor: (neighbor: (Neighbor & { slot: HTMLElement }) | null) => void = () => {};
   /** While this is on, the neighbor stays the same for as long as they're close. */
@@ -601,13 +609,18 @@ export class Game {
     this.act('dance', dance);
   }
 
-  /** Hands what's on the stick to the neighbor. */
-  give() {
+  /** Offers what's on the stick to the neighbor. */
+  offerFood() {
     if (!this.neighbor?.hungry) return;
     const other = this.others.get(this.neighbor.id);
     if (other) this.faceTo(other.pose);
     this.sendPose(performance.now());
-    this.send({ type: 'give', to: this.neighbor.id });
+    this.send({ type: 'offer', to: this.neighbor.id });
+  }
+
+  /** Takes what the neighbor offers. */
+  acceptFood() {
+    if (this.neighbor?.treat) this.send({ type: 'accept', from: this.neighbor.id });
   }
 
   private danceNow(seed: number): Dance {
@@ -858,6 +871,15 @@ export class Game {
       case 'snack':
         this.forOther(event.id, now, (avatar) => avatar.serve(event, this.clock.time(now)));
         break;
+      case 'offer': {
+        const giver = event.id === this.myId ? this.me : this.others.get(event.id);
+        const snack = giver?.skewer.ready;
+        if (!snack) break;
+        if (event.to === this.myId) this.treat = { from: event.id, until: now + OFFER_TIME };
+        const what = describeSnack(snack, this.clock.time(now));
+        giver.tell([`${what.charAt(0).toUpperCase()}${what.slice(1)}?`], OFFER_SECONDS);
+        break;
+      }
       case 'chat':
         (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined, [
           { name: this.myName },
@@ -1294,6 +1316,8 @@ export class Game {
     const { currentEmote, neighbor } = this;
     const busy = !this.playing || this.errand || isTouch(currentEmote);
     const mine = this.me.cat.root.position;
+    const isFree = !this.me.skewer.phase && !this.me.angler.phase;
+    if (this.treat && performance.now() > this.treat.until) this.treat = null;
     let closest: Neighbor | null = null;
     let least = Infinity;
     for (const [id, { cat, angler, skewer }] of busy ? [] : this.others) {
@@ -1303,11 +1327,15 @@ export class Game {
       if (distance > (known ? NEIGHBOR.far : NEIGHBOR.near)) continue;
       if (Math.abs(position.y - mine.y) > SAME_LEVEL || cat.currentEmote === 'hug') continue;
       const kept = known && this.keepNeighbor;
-      if (distance >= least && !kept) continue;
+      const food = isFree && this.treat?.from === id ? skewer.ready : null;
+      // Whoever holds something out to the player comes first
+      const rank = kept ? -1 : food ? 0 : distance;
+      if (rank >= least) continue;
       const dances = cat.dance !== null && cat.dance.seed !== this.me.cat.dance?.seed;
       const hungry = this.me.skewer.phase === 'hold' && !skewer.phase && !angler.phase;
-      closest = { id, open: cat.currentEmote === 'openArms', dances, hungry };
-      least = kept ? 0 : distance;
+      const treat = food && describeSnack(food, this.clock.time(performance.now()));
+      closest = { id, open: cat.currentEmote === 'openArms', dances, hungry, treat };
+      least = rank;
     }
     const isSame = NEIGHBOR_PARTS.every((part) => closest?.[part] === neighbor?.[part]);
     if (isSame) return;

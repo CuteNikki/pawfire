@@ -14,6 +14,7 @@ import {
   isReachable,
   Land,
   landOf,
+  OFFER_TIME,
   openSky,
   pickCatch,
   shiftSky,
@@ -53,6 +54,8 @@ interface Member {
   heard: Map<string, number>;
   /** When the next fish bites, and until when one hangs on the line. */
   line: { bites: number; until: number | null } | null;
+  /** To whom they offer what's on their stick, and until when. */
+  offer: { to: string; until: number } | null;
 }
 
 /** How long fish take to bite, in ms. */
@@ -222,6 +225,7 @@ export class Camp {
       movedAt: 0,
       heard: new Map(),
       line: null,
+      offer: null,
     });
     send({
       type: 'welcome',
@@ -319,8 +323,11 @@ export class Camp {
       case 'eat':
         if (player.snack && player.snack.taken !== null) this.serve(player, null, 'eat');
         return;
-      case 'give':
-        if (member.emotes.take(this.now())) this.give(player, event.to);
+      case 'offer':
+        if (member.emotes.take(this.now())) this.offer(member, event.to);
+        return;
+      case 'accept':
+        this.accept(player, event.from);
         return;
       case 'touch':
         if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);
@@ -426,19 +433,36 @@ export class Camp {
     if (snack && snack.taken === null) this.serve(player, { ...snack, taken: this.time }, 'take');
   }
 
-  private give(player: Player, to: string) {
-    const other = this.members.get(to)?.player;
-    const { snack } = player;
-    if (!other || other === player || !snack || snack.taken === null) return;
-    if (other.snack || other.fishing || other.carries) return;
-    const [a, b] = [player.pose, other.pose];
-    if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > GIVE_REACH) return;
-    this.serve(player, null, 'give');
-    this.serve(other, snack, 'get');
+  /** Nobody gets anything put into their paws: they have to take it. */
+  private offer(member: Member, to: string) {
+    const other = this.members.get(to);
+    if (!other || !this.canHand(member.player, other.player)) return;
+    member.offer = { to, until: this.now() + OFFER_TIME };
+    for (const { send } of [member, other]) send({ type: 'offer', id: member.player.id, to });
+  }
+
+  private accept(player: Player, from: string) {
+    const giver = this.members.get(from);
+    if (giver?.offer?.to !== player.id || this.now() > giver.offer.until + SLACK) return;
+    const { snack } = giver.player;
+    if (!snack || !this.canHand(giver.player, player)) return;
+    this.serve(giver.player, null, 'give');
+    this.serve(player, snack, 'get');
+  }
+
+  /** Whether one has something ready on a stick, and the other is close and has their paws free. */
+  private canHand(giver: Player, other: Player) {
+    if (other === giver || !giver.snack || giver.snack.taken === null) return false;
+    if (other.snack || other.fishing || other.carries) return false;
+    const [a, b] = [giver.pose, other.pose];
+    return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= GIVE_REACH;
   }
 
   private serve(player: Player, snack: Snack | null, how: Extract<ServerEvent, { type: 'snack' }>['how']) {
     player.snack = snack;
+    // What they offered isn't there anymore
+    const member = this.members.get(player.id);
+    if (member) member.offer = null;
     this.broadcast({ type: 'snack', id: player.id, snack, how });
   }
 

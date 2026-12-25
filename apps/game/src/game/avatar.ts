@@ -164,12 +164,19 @@ export class Avatar {
     this.bubbleTime = seconds;
   }
 
+  private hush() {
+    this.bubble.hidden = true;
+    this.bubbleTime = 0;
+  }
+
   /** What is on their stick now, and how that came about. `now` is the server's clock. */
   serve({ snack, how }: Extract<ServerEvent, { type: 'snack' }>, now: number) {
     if (how === 'cook') this.angler.stop();
     if (snack) this.skewer.take(snack);
     else if (how === 'eat') this.skewer.eat();
     else this.skewer.stop();
+    // Nobody has to be asked anymore
+    if (how === 'give') this.hush();
     if (snack && how === 'take') this.tell([VERDICTS[stageOf(snack, now)]], CATCH_SECONDS);
   }
 
@@ -211,7 +218,7 @@ export class Avatar {
   update(pose: Pose, seconds: number, time: number, view: number) {
     if (this.bubbleTime > 0) {
       this.bubbleTime -= seconds;
-      if (this.bubbleTime <= 0) this.bubble.hidden = true;
+      if (this.bubbleTime <= 0) this.hush();
     }
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
     this.label.position.y = LABEL_HEIGHT + this.cat.taller;

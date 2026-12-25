@@ -57,6 +57,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const isBlocked = relation === 'blocked';
   /** Whether they are waiting for a hug. */
   const waits = neighbor?.open === true && !isBlocked;
+  const treat = isBlocked ? null : (neighbor?.treat ?? null);
   const shown = open && there;
   const hungry = neighbor?.hungry === true && !isBlocked;
   const dances = neighbor?.dances === true;
@@ -121,13 +122,13 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     },
     { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...groupOf({ id: 'group player', label: 'Player', icon: UserRound }, manage),
-    ...(gives ? [{ id: 'give' as const, label: 'Share food', icon: Utensils, disabled: !hungry }] : []),
+    ...(gives ? [{ id: 'give' as const, label: 'Offer food', icon: Utensils, disabled: !hungry }] : []),
     // Last, so that all others have the same number either way
     ...(danced ? [{ id: 'dance' as const, label: 'Dance along', icon: Music, disabled: !dances }] : []),
   ];
   const pick = (interaction: Interaction) => {
     if (interaction === 'dance') session.danceAlong();
-    else if (interaction === 'give') session.give();
+    else if (interaction === 'give') session.offerFood();
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
@@ -139,13 +140,15 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   };
 
   useEffect(() => {
-    if (!waits) return;
+    if (!waits && !treat) return;
     const listeners = new AbortController();
     window.addEventListener(
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyR') session.touch('hug');
+        if (event.code !== 'KeyR') return;
+        if (treat) session.acceptFood();
+        else session.touch('hug');
       },
       { signal: listeners.signal },
     );
@@ -158,13 +161,16 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
         createPortal(
           <div className='pointer-events-auto flex max-w-full animate-pop flex-col items-center gap-1'>
             {/* Someone is waiting for this, so it's one press away */}
-            {waits && (
-              <Button className='rounded-full shadow-md' onClick={() => session.touch('hug')}>
+            {(treat || waits) && (
+              <Button
+                className='rounded-full shadow-md'
+                onClick={() => (treat ? session.acceptFood() : session.touch('hug'))}
+              >
                 <span className='text-foreground empty:hidden'>
                   <ActionKey name='R' button='east' />
                 </span>
-                <Heart aria-hidden />
-                Hug
+                {treat ? <Utensils aria-hidden /> : <Heart aria-hidden />}
+                {treat ? `Take ${treat}` : 'Hug'}
               </Button>
             )}
             <Button

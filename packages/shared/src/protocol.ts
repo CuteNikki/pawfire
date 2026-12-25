@@ -131,8 +131,10 @@ export type ClientEvent =
   /** Takes it off the fire. Walking off does that too. */
   | { type: 'take' }
   | { type: 'eat' }
-  /** Hands it to someone who has their paws free. */
-  | { type: 'give'; to: string }
+  /** Offers it to someone who has their paws free, who can take it for `OFFER_TIME`. */
+  | { type: 'offer'; to: string }
+  /** Takes what someone offers. */
+  | { type: 'accept'; from: string }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
@@ -191,6 +193,8 @@ export type ServerEvent =
   | { type: 'release'; id: string; at: Point }
   /** What someone has on a stick now, or null once it's gone, and how that came about. Everyone hears about their own. */
   | { type: 'snack'; id: string; snack: Snack | null; how: 'cook' | 'take' | 'eat' | 'give' | 'get' }
+  /** Someone offers what's on their stick, which only the two of them hear about. */
+  | { type: 'offer'; id: string; to: string }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** That player doesn't take whispers, or not from them. */
@@ -308,8 +312,10 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       const { food } = event;
       return food === 'catch' || isFood(food) ? { type: 'cook', food } : null;
     }
-    case 'give':
-      return typeof event.to === 'string' ? { type: 'give', to: event.to } : null;
+    case 'offer':
+      return typeof event.to === 'string' ? { type: 'offer', to: event.to } : null;
+    case 'accept':
+      return typeof event.from === 'string' ? { type: 'accept', from: event.from } : null;
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       const { to } = event;

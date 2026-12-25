@@ -10,6 +10,7 @@ import {
   HUB_PLAYERS,
   Land,
   landOf,
+  OFFER_TIME,
   randomLook,
   SPELL,
   type Pose,
@@ -401,6 +402,7 @@ test('a new look shows to everyone, also to those who join later', () => {
 describe('cooking', () => {
   const FIRE = { x: 1.5, z: 0 };
   const snacks = (inbox: ServerEvent[]) => inbox.flatMap((event) => (event.type === 'snack' ? [event] : []));
+  const offers = (inbox: ServerEvent[]) => inbox.filter(({ type }) => type === 'offer');
   const cook = () => {
     const game = setup();
     const anna = game.join('anna', poseAt(1.5, 1));
@@ -447,22 +449,35 @@ describe('cooking', () => {
     expect(snacks(ben)).toEqual([]);
   });
 
-  test('something cooked can be handed to someone close by whose paws are free', () => {
+  test('something cooked can be offered to someone close by whose paws are free, who takes it if they like', () => {
     const { camp, clock, anna, ben } = cook();
-    camp.handle('ben', { type: 'give', to: 'anna' });
-    expect(snacks(anna)).toHaveLength(1);
+    camp.handle('ben', { type: 'offer', to: 'anna' });
+    expect(offers(anna)).toHaveLength(0);
     clock.now += 8000;
     camp.handle('ben', { type: 'take' });
-    camp.handle('ben', { type: 'give', to: 'nobody' });
-    camp.handle('ben', { type: 'give', to: 'anna' });
+    camp.handle('ben', { type: 'offer', to: 'nobody' });
+    camp.handle('anna', { type: 'accept', from: 'ben' });
+    camp.handle('ben', { type: 'offer', to: 'anna' });
+    expect(offers(anna)).toEqual([{ type: 'offer', id: 'ben', to: 'anna' }]);
+    expect(offers(ben)).toHaveLength(1);
+    // It's still his until she takes it
+    expect(snacks(ben).at(-1)?.how).toBe('take');
+    camp.handle('anna', { type: 'accept', from: 'ben' });
+    camp.handle('anna', { type: 'accept', from: 'ben' });
     expect(snacks(ben).map(({ id, how }) => `${id} ${how}`)).toEqual(['ben cook', 'ben take', 'ben give', 'anna get']);
     expect(snacks(ben).at(-1)?.snack?.food).toBe('marshmallow');
     // Now hers are full
     camp.handle('ben', { type: 'cook', food: 'corn' });
     clock.now += 8000;
     camp.handle('ben', { type: 'take' });
-    camp.handle('ben', { type: 'give', to: 'anna' });
-    expect(snacks(ben).at(-1)?.how).toBe('take');
+    camp.handle('ben', { type: 'offer', to: 'anna' });
+    expect(offers(anna)).toHaveLength(1);
+    // He can have it back, but an offer doesn't last forever
+    camp.handle('ben', { type: 'eat' });
+    camp.handle('anna', { type: 'offer', to: 'ben' });
+    clock.now += OFFER_TIME + 1000;
+    camp.handle('ben', { type: 'accept', from: 'anna' });
+    expect(snacks(ben).at(-1)?.how).toBe('eat');
   });
 });
 

@@ -1,3 +1,4 @@
+import { nameOf } from './collection';
 import type { Catch, CatchKind } from './fish';
 
 /** What there is to put on a stick, for everyone and as often as they like. */
@@ -50,3 +51,11 @@ export const isFood = (value: unknown): value is Food => (FOODS as readonly unkn
 
 /** How close to the middle of the fire someone has to be to cook on it, in metres. */
 export const COOK_REACH = 2;
+
+/** How long someone can take what's offered to them, in ms. */
+export const OFFER_TIME = 30_000;
+
+const LOOKS: Record<Stage, string> = { raw: 'raw', warm: 'warm', golden: 'golden', dark: 'dark', burning: 'burnt' };
+/** What it is and how it turned out, such as "golden marshmallow". */
+export const describeSnack = (snack: Snack, now: number) =>
+  `${LOOKS[stageOf(snack, now)]} ${typeof snack.food === 'string' ? snack.food : nameOf(snack.food).toLowerCase()}`;

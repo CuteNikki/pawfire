@@ -76,7 +76,10 @@ export class Session {
       }
       if (settings !== before.settings) this.game.setSettings(settings);
     });
-    this.game.onNeighbor = (neighbor) => useStore.setState({ neighbor });
+    this.game.onNeighbor = (neighbor) => {
+      if (neighbor?.treat && !useStore.getState().neighbor?.treat) buzz();
+      useStore.setState({ neighbor });
+    };
     this.game.onCatch = countCatch;
     this.game.onOffer = (offer) => {
       if (offer?.kind === 'hooked') buzz();
@@ -403,9 +406,14 @@ export class Session {
     this.game.cook(food);
   }
 
-  /** Hands what's on the stick to the neighbor. */
-  give() {
-    this.game.give();
+  /** Offers what's on the stick to the neighbor. */
+  offerFood() {
+    this.game.offerFood();
+  }
+
+  /** Takes what the neighbor offers. */
+  acceptFood() {
+    this.game.acceptFood();
   }
 
   /** Dances the same as the neighbor. */

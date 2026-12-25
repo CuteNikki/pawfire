@@ -167,6 +167,11 @@ export class Skewer {
     return this.phase === 'eat' ? BITES.filter((bite) => this.time >= bite).length : 0;
   }
 
+  /** What it is that they could offer someone, if there's something. */
+  get ready() {
+    return this.phase === 'hold' ? this.snack : null;
+  }
+
   get isBurning() {
     return this.burned > 0;
   }
