@@ -153,7 +153,7 @@ export function AudioSettings() {
         disabled={isGuest || !settings.voice}
         onChange={(noiseSuppression) => setSettings({ noiseSuppression })}
       >
-        Takes out fans and keyboards. Turn it off if your voice cuts out.
+        Takes out fans and keyboards, but can cut into your voice.
       </Toggle>
       <Toggle
         label='Echo cancellation'

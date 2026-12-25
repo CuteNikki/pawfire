@@ -123,7 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   microphone: 'push',
   partyMicrophone: 'push',
-  noiseSuppression: true,
+  noiseSuppression: false,
   echoCancellation: true,
   voiceVolume: 100,
   partyVolume: 100,
