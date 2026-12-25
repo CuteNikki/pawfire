@@ -80,6 +80,7 @@ import { FarShadows } from './far-shadows';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
+import { feltAt } from './ground';
 import { extras, fireNear, isHere, land, moveTo, setLit } from './here';
 import { Label, Labels } from './labels';
 import { LampLights } from './lamp';
@@ -280,9 +281,15 @@ export class Game {
   private noises = new Noises();
   private ambience = new Ambience();
   private feet: Feet = {
-    step: (pose, id) => this.noises.step(pose, id, id === this.myId),
+    step: (pose, id) => {
+      this.noises.step(pose, id, id === this.myId);
+      if (feltAt(pose.x, pose.y, pose.z) === 'puddle') this.splashes.puddle(pose, Math.min(0.5, pose.speed / 13));
+    },
     jump: (pose, id) => this.noises.jump(pose, id === this.myId),
-    land: (pose, strength, id) => this.noises.land(pose, strength, id, id === this.myId),
+    land: (pose, strength, id) => {
+      this.noises.land(pose, strength, id, id === this.myId);
+      if (feltAt(pose.x, pose.y, pose.z) === 'puddle') this.splashes.puddle(pose, 0.5 + strength / 2);
+    },
     brush: (pose, amount) => this.noises.brush(pose, amount),
   };
   private world = new World(this.feet);
@@ -1196,6 +1203,8 @@ export class Game {
     sky.lightning = storm;
     SETTLED.snowCover.value = settled.snow;
     SETTLED.wetness.value = settled.wet;
+    SETTLED.puddles.value = settled.puddles;
+    SETTLED.rain.value = now.rain;
     this.precipitation.update(seconds, now, eyes);
     this.world.island.wind = now.wind;
   }

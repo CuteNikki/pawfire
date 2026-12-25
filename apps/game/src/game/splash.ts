@@ -77,12 +77,12 @@ export class Splashes {
     this.root.add(this.drops, ...this.rings.map(({ mesh }) => mesh));
   }
 
-  /** A ring that grows to `size` metres. */
-  ring(x: number, z: number, size: number) {
+  /** A ring that grows to `size` metres, on the sea or on water that's higher up. */
+  ring(x: number, z: number, size: number, y = 0) {
     const ring = this.rings[this.nextRing++ % RINGS];
     if (!ring) return;
     Object.assign(ring, { age: 0, size });
-    ring.mesh.position.set(x, SURFACE, z);
+    ring.mesh.position.set(x, y + SURFACE, z);
   }
 
   /** Drops flying off a spot, up to `speed` metres a second. */
@@ -143,6 +143,12 @@ export class Splashes {
     this.ring(x, z, 1.3 * size);
     this.ring(x, z, 0.75 * size);
     this.spray(x, SURFACE, z, Math.round(22 * size), 1.2 + 2.2 * size);
+  }
+
+  /** A foot comes down in a puddle, or all of someone, up to 1 for the hardest. */
+  puddle({ x, y, z }: Pick<Pose, 'x' | 'y' | 'z'>, strength: number) {
+    this.ring(x, z, 0.2 + 0.25 * strength, y);
+    this.spray(x, y + SURFACE, z, Math.round(3 + 15 * strength), 0.9 + 1.5 * strength);
   }
 
   /** The water around everyone who is in it. */

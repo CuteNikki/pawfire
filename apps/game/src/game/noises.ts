@@ -19,6 +19,8 @@ const RUNNING = 6.4;
 const IN_WATER = 0.05;
 /** Someone with a floatie who is this close to how far it lets them in, in metres, is swimming. */
 const AFLOAT = 0.06;
+/** Steps in a puddle are lighter than those of someone who wades. */
+const PUDDLE = { volume: 0.7, pitch: 1.25 };
 /** Someone slower than this in the water isn't getting anywhere, in m/s. */
 const DRIFTING = 0.4;
 /**
@@ -97,6 +99,10 @@ export class Noises {
     // Nothing comes off cloth, such as what's in a tent and what it's made of
     const ground = feltAt(x, y, z) ?? 'tentFloor';
     const volume = effort(pose) * extra * (isMe ? OWN : 1);
+    if (ground === 'puddle') {
+      this.at(pose, 'wade', REACH.steps, { ...PUDDLE, volume: volume * PUDDLE.volume });
+      return;
+    }
     this.at(pose, ground, REACH.steps, { volume });
   }
 

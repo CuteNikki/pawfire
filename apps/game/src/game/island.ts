@@ -11,6 +11,7 @@ import { FireLight, keepStill } from './fire-light';
 import { Buoys, makeRack } from './floatie';
 import { isLit, land } from './here';
 import { Plants } from './plants';
+import { Puddles } from './puddles';
 import { Rustle } from './rustle';
 import type { Air } from './scatter';
 import { Sea } from './sea';
@@ -39,6 +40,7 @@ export class Island {
   private terrain = new Terrain();
   private sea = new Sea(this.air.time);
   private buoys = new Buoys();
+  private puddles = new Puddles(this.air.time);
   private trees: readonly Crowd[] = [makePines(this.air), makeOaks(this.air), ...makeRocks()];
   private fires = land.props.filter(({ kind }) => kind === 'campfire').map((prop, i) => new Fire(prop, i));
   /** There's only one of them, as it's a lot to draw: it's in the fire that is the closest. */
@@ -46,7 +48,7 @@ export class Island {
 
   constructor() {
     this.root.add(this.terrain.root, this.sea.mesh, ...land.decks.map((deck, i) => makeDeck(deck, i, this.air)));
-    this.root.add(...this.trees.map(({ root }) => root), this.plants.root, this.buoys.mesh);
+    this.root.add(...this.trees.map(({ root }) => root), this.plants.root, this.buoys.mesh, this.puddles.mesh);
 
     const made: Partial<Record<PropKind, number>> = {};
     for (const prop of land.props) {
@@ -81,6 +83,7 @@ export class Island {
     const time = this.air.time.value;
     for (const fire of this.fires) fire.update(time, seconds);
     this.buoys.update(time);
+    this.puddles.update();
     const [near] = this.fires
       .filter(({ glow }) => glow > 0)
       .toSorted((a, b) => a.middle.distanceTo(eyes) - b.middle.distanceTo(eyes));
@@ -98,6 +101,7 @@ export class Island {
     for (const crowd of this.trees) crowd.dispose();
     this.terrain.dispose();
     this.sea.dispose();
+    this.puddles.dispose();
     this.fireLight.dispose();
     this.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;

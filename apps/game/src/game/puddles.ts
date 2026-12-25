@@ -1,0 +1,262 @@
+import * as THREE from 'three';
+
+import { between, createRandom, isUnderTent } from '@campfire/shared';
+
+import { Daylight } from './daylight';
+import { land } from './here';
+import { SETTLED } from './settled';
+
+/** How many an island has at most, how far apart they are, and how far from a fire, in metres. */
+const PUDDLES = { most: 34, apart: 5.5, fire: 2.8, tries: 6000 };
+/** Half as wide as one is, and how much longer than that, in metres. */
+const SIZES = { least: 0.42, most: 1, longer: [1, 1.7] } as const;
+/** Water only stays where the ground is this level around it, and this far from the grass, in metres. */
+const LEVEL = 0.07;
+const INSIDE = 0.35;
+/** Low ground belongs to the beach, where water seeps away. */
+const DRY_FROM = 0.5;
+/** Some of them are there later than others. Each takes this share of the time to fill up. */
+const FILLS = 0.5;
+/** How far its shape reaches at most, next to its usual size, for its bays and the wet ground around it. */
+const REACH = 1.45;
+/** Of how many parts it's made, around and outwards, to lie on uneven ground, and how far above that, in metres. */
+const PARTS = { around: 24, out: 6 };
+const LYING = 0.014;
+/** Nobody sees them from further away, in metres. */
+const FADES = [38, 52] as const;
+
+interface Puddle {
+  x: number;
+  z: number;
+  size: number;
+  longer: number;
+  turn: number;
+  /** For its bays, and for how early it fills up, each any number from 0 to 1. */
+  bays: number;
+  more: number;
+  late: number;
+}
+
+/** Those of the island that's there now. */
+let puddles: readonly Puddle[] = [];
+
+const { sin, cos, atan2, hypot, PI } = Math;
+/** How far out the edge is in a direction, next to its usual size: the same as `rim` in the shader below. */
+const rim = (angle: number, bays: number, more: number) =>
+  1 +
+  0.17 * sin(angle * 2 + bays * PI * 2) +
+  0.1 * sin(angle * 3 + more * PI * 2) +
+  0.05 * sin(angle * 5 + bays * PI * 6);
+/** How large one is by now, next to how large it gets. */
+const grown = (late: number, level: number) =>
+  Math.sqrt(THREE.MathUtils.smoothstep(level, late * (1 - FILLS), late * (1 - FILLS) + FILLS));
+
+/** How much water there is on the ground, from 0 to 1. What's under the snow doesn't count. */
+const howFull = () => SETTLED.puddles.value * (1 - SETTLED.snowCover.value);
+
+/** Where a spot is in a puddle: from 0 in its middle to 1 where it reaches when it's full. */
+function within({ x, z, size, longer, turn, bays, more }: Puddle, atX: number, atZ: number) {
+  const [dx, dz] = [atX - x, atZ - z];
+  const [along, across] = [
+    (dx * cos(turn) + dz * sin(turn)) / (size * longer),
+    (dz * cos(turn) - dx * sin(turn)) / size,
+  ];
+  return hypot(along, across) / rim(atan2(across, along), bays, more);
+}
+
+/** Whether there's a puddle at a spot. */
+export function isInPuddle(x: number, z: number) {
+  const level = howFull();
+  if (level <= 0) return false;
+  return puddles.some((puddle) => {
+    if (Math.abs(puddle.x - x) > REACH * 2 || Math.abs(puddle.z - z) > REACH * 2) return false;
+    return within(puddle, x, z) < grown(puddle.late, level) * 0.95;
+  });
+}
+
+/** Level spots on the ways and around the fires, the same ones for everyone. */
+function findPuddles() {
+  const random = createRandom(land.seed + 77);
+  const found: Puddle[] = [];
+  for (let i = 0; i < PUDDLES.tries && found.length < PUDDLES.most; i++) {
+    const { x, z } = land.anywhere(random);
+    const size = between(random, SIZES.least, SIZES.most);
+    const longer = between(random, ...SIZES.longer);
+    const puddle = { x, z, size, longer, turn: random() * PI, bays: random(), more: random(), late: random() };
+    const height = land.terrainHeight(x, z);
+    if (height < DRY_FROM || land.onStrand(x, z) > 0 || isUnderTent(land, x, z)) continue;
+    const reach = size * longer;
+    if (land.bareDistance(x, z) > -INSIDE - size * 0.6) continue;
+    if (land.fires.some((fire) => hypot(fire.x - x, fire.z - z) < PUDDLES.fire + reach)) continue;
+    if (found.some((other) => hypot(other.x - x, other.z - z) < PUDDLES.apart)) continue;
+    const around = Array.from({ length: 12 }, (_, i) => {
+      const angle = (i / 12) * PI * 2;
+      const far = rim(angle, puddle.bays, puddle.more);
+      const [along, across] = [cos(angle) * far * reach, sin(angle) * far * size];
+      return {
+        x: x + along * cos(puddle.turn) - across * sin(puddle.turn),
+        z: z + along * sin(puddle.turn) + across * cos(puddle.turn),
+      };
+    });
+    const isFree = (spot: { x: number; z: number }) =>
+      Math.abs(land.terrainHeight(spot.x, spot.z) - height) < LEVEL &&
+      land.bareDistance(spot.x, spot.z) < 0 &&
+      !land.deckAt(spot.x, spot.z) &&
+      !land.isBlocked(spot.x, spot.z) &&
+      !isUnderTent(land, spot.x, spot.z);
+    if (isFree({ x, z }) && around.every(isFree)) found.push(puddle);
+  }
+  return found;
+}
+
+/** All of them in one piece, as they all are filled by the same rain. */
+function shapeOf(all: readonly Puddle[]) {
+  const places: number[] = [];
+  const spots: number[] = [];
+  const kinds: number[] = [];
+  const corners: number[] = [];
+  for (const { x, z, size, longer, turn, bays, more, late } of all) {
+    const first = places.length / 3;
+    for (let out = 0; out <= PARTS.out; out++) {
+      for (let i = 0; i <= PARTS.around; i++) {
+        const angle = (i / PARTS.around) * PI * 2;
+        const far = (out / PARTS.out) * REACH;
+        const [along, across] = [cos(angle) * far, sin(angle) * far];
+        const [dx, dz] = [along * size * longer, across * size];
+        const [atX, atZ] = [x + dx * cos(turn) - dz * sin(turn), z + dx * sin(turn) + dz * cos(turn)];
+        places.push(atX, land.terrainHeight(atX, atZ) + LYING, atZ);
+        spots.push(along, across);
+        kinds.push(bays, more, late);
+        if (out === PARTS.out || i === PARTS.around) continue;
+        const corner = first + out * (PARTS.around + 1) + i;
+        const next = corner + PARTS.around + 1;
+        corners.push(corner, corner + 1, next, corner + 1, next + 1, next);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+  geometry.setAttribute('spot', new THREE.Float32BufferAttribute(spots, 2));
+  geometry.setAttribute('kind', new THREE.Float32BufferAttribute(kinds, 3));
+  geometry.setIndex(corners);
+  return geometry;
+}
+
+const VERTEX = `
+  attribute vec2 spot;
+  attribute vec3 kind;
+  varying vec2 at;
+  varying vec3 bays;
+  varying vec3 place;
+  #include <fog_pars_vertex>
+  void main() {
+    at = spot;
+    bays = kind;
+    place = position;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
+  }`;
+
+const FRAGMENT = `
+  uniform float level;
+  uniform float rain;
+  uniform float time;
+  uniform vec3 mud;
+  uniform vec3 daylight;
+  uniform vec3 mirror;
+  varying vec2 at;
+  varying vec3 bays;
+  varying vec3 place;
+  #include <common>
+  #include <fog_pars_fragment>
+
+  float rim(float angle) {
+    return 1.0 + 0.17 * sin(angle * 2.0 + bays.x * PI2) + 0.1 * sin(angle * 3.0 + bays.y * PI2)
+      + 0.05 * sin(angle * 5.0 + bays.x * PI2 * 3.0);
+  }
+  // Rings of drops, one after the other in every square
+  float rings(vec2 p, float shift) {
+    vec2 cell = floor(p);
+    vec3 any = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(113.5, 271.9))) + shift) * 43758.5453);
+    float turn = time * (0.9 + any.z * 0.6) + any.x * 7.0;
+    float age = fract(turn);
+    // Another place each time
+    vec2 middle = 0.5 + (fract(any.xy * 57.0 + floor(turn) * vec2(0.37, 0.71)) - 0.5) * 0.45;
+    float away = length(p - cell - middle);
+    float soft = fwidth(away) + 0.015;
+    float ring = 1.0 - smoothstep(0.0, soft + 0.02, abs(away - age * 0.27));
+    return ring * (1.0 - age) * step(any.y, rain);
+  }
+  void main() {
+    float late = bays.z * ${(1 - FILLS).toFixed(2)};
+    float full = sqrt(smoothstep(late, late + ${FILLS.toFixed(2)}, level));
+    float far = length(at) / rim(atan(at.y, at.x));
+    float inside = full - far;
+    float soft = fwidth(far) + 0.004;
+    float water = smoothstep(-soft, soft, inside);
+    // The ground around it is darker, up to where it was a moment ago
+    float damp = smoothstep(-0.2, -0.02, inside) * step(0.01, full) * 0.3;
+    if (max(water, damp) < 0.01) discard;
+
+    vec3 view = normalize(cameraPosition - place);
+    // The flatter someone looks at it, the more of the sky is in it, and from above it's the wet ground
+    float shine = mix(0.1, 0.9, pow(1.0 - clamp(view.y, 0.0, 1.0), 2.2));
+    vec3 sky = mirror * vec3(0.62, 0.86, 1.08);
+    // Deeper in two steps, as the sea is
+    float deep = 0.5 * smoothstep(0.16 - soft, 0.16 + soft, inside) + 0.5 * smoothstep(0.42 - soft, 0.42 + soft, inside);
+    vec3 color = mix(mud * daylight * mix(0.5, 0.24, deep), sky, shine);
+    float line = smoothstep(0.02, 0.035, inside) * (1.0 - smoothstep(0.05, 0.065, inside));
+    color = mix(color, mix(mirror, daylight, 0.5), line * 0.4);
+    if (rain > 0.0) {
+      float drops = rings(place.xz * 3.2, 0.0) + rings(place.xz * 4.3 + 17.0, 3.0);
+      color = mix(color, mix(mirror, daylight, 0.7), min(1.0, drops) * 0.6);
+    }
+    float shows = 1.0 - smoothstep(${FADES[0].toFixed(1)}, ${FADES[1].toFixed(1)}, distance(cameraPosition, place));
+    gl_FragColor = vec4(mix(mud * daylight * 0.45, color, water), max(water * 0.94, damp) * shows);
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }`;
+
+/** Water that stays on the ground when it pours, and dries up later. */
+export class Puddles {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private level = { value: 0 };
+
+  constructor(time: { value: number }) {
+    puddles = findPuddles();
+    const material = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      uniforms: {
+        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+        level: this.level,
+        rain: SETTLED.rain,
+        mud: { value: new THREE.Color('#8a6038') },
+        daylight: Daylight.tint,
+        mirror: Daylight.mirror,
+      },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+    });
+    material.uniforms.time = time;
+    this.mesh = new THREE.Mesh(shapeOf(puddles), material);
+    this.mesh.name = 'puddles';
+    // Over the prints that were there before, and under everything else that can be seen through
+    this.mesh.renderOrder = -0.5;
+  }
+
+  update() {
+    this.level.value = howFull();
+    this.mesh.visible = this.level.value > 0;
+  }
+
+  dispose() {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}

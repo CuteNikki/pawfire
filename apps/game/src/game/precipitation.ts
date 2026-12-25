@@ -4,6 +4,7 @@ import { between, HANGOUTS, isUnderTent, SPOTS, surfaceAt, TENT } from '@campfir
 
 import { Daylight } from './daylight';
 import { land } from './here';
+import { isInPuddle } from './puddles';
 import { NOWHERE } from './settled';
 
 /** Rain and snow only fall in a box around the player, which goes along with them, in metres. */
@@ -239,7 +240,7 @@ export class Precipitation {
       const [x, z] = [eyes.x + Math.cos(turn) * away, eyes.z + Math.sin(turn) * away];
       if (isUnderTent(land, x, z)) continue;
       const height = surfaceAt(land, x, z, eyes.y + BOX.y, 0).height;
-      const [least, most] = height < 0 ? WIDE.water : WIDE.land;
+      const [least, most] = height < 0 || isInPuddle(x, z) ? WIDE.water : WIDE.land;
       this.splashes.push({ x, y: Math.max(0, height) + 0.02, z, wide: between(Math.random, least, most), age: 0 });
     }
     this.splashes.forEach(({ x, y, z, wide, age }, i) => {

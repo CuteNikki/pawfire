@@ -4,8 +4,8 @@ import { HANGOUTS, type Point } from '@campfire/shared';
 
 import { changeShader } from './scatter';
 
-/** How much snow lies on everything, and how wet it is, from 0 to 1. */
-export const SETTLED = { snowCover: { value: 0 }, wetness: { value: 0 } };
+/** How much snow lies on everything, how wet it is, how much water stays on the ground, and how much it rains, from 0 to 1. */
+export const SETTLED = { snowCover: { value: 0 }, wetness: { value: 0 }, puddles: { value: 0 }, rain: { value: 0 } };
 
 const SNOW = new THREE.Color('#f3f8ff').multiplyScalar(1.12);
 /** A fire keeps the ground around it free of snow, this far out in metres. */

@@ -1,6 +1,7 @@
 import { isUnderTent, smoothstep, surfaceAt } from '@campfire/shared';
 
 import { burningNear, land } from './here';
+import { isInPuddle } from './puddles';
 import { MELTED, SETTLED } from './settled';
 
 /** Once this much of the ground is covered, people walk on snow. */
@@ -61,9 +62,10 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
   return land.bareDistance(x, z) + wavers * RAGGED.dirt < 0 ? 'dirt' : 'grass';
 }
 
-/** The same, but on snow once enough of it lies there. */
-export function feltAt(x: number, y: number, z: number): Ground | null {
+/** The same, but on snow once enough of it lies there, and in puddles after it poured. */
+export function feltAt(x: number, y: number, z: number): Ground | 'puddle' | null {
   const ground = groundAt(x, y, z);
+  if (ground === 'dirt' && isInPuddle(x, z)) return 'puddle';
   if (SETTLED.snowCover.value < DEEP || !ground || ground === 'wetSand') return ground;
   // On rocks and logs it's too thin for prints, but it still flies up
   const fire = burningNear(x, z);

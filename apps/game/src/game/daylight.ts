@@ -197,6 +197,8 @@ function cover(light: Light, overcast: number, gloom: number) {
 /** What's left of the colors that no light falls on, for the shaders that draw them. */
 const tint = { value: new THREE.Color('#ffffff') };
 
+/** What still water shows of the sky. */
+const mirror = { value: new THREE.Color('#ffffff') };
 /** How much of the sky is covered, for the sea. */
 const overcast = { value: 0 };
 
@@ -213,6 +215,7 @@ export const tinted = <Material extends THREE.MeshBasicMaterial>(material: Mater
 export class Daylight {
   /** For shaders that take care of it themselves. */
   static readonly tint = tint;
+  static readonly mirror = mirror;
   static readonly overcast = overcast;
   readonly light = lightAt(12);
   /** Where the sun and the moon are, and where the light comes from. */
@@ -241,6 +244,10 @@ export class Daylight {
       body.normalize();
     }
     tint.value.copy(light.tint).lerp(FLASH.color, sky.flash * FLASH.share);
+    mirror.value
+      .copy(light.middle)
+      .lerp(light.horizon, 0.4)
+      .lerp(FLASH.color, sky.flash * FLASH.share);
     overcast.value = sky.overcast;
   }
 }

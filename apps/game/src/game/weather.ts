@@ -29,7 +29,9 @@ const CONDITIONS: Record<Weather, Conditions> = {
 /** How quickly the sky changes, as a share of the rest of the way per second. */
 const EASE = 0.45;
 /** How long it takes until everything is white or wet, and until that's gone again, in seconds. */
-const SETTLES = { snow: { comes: 45, goes: 70 }, wet: { comes: 12, goes: 45 } };
+const SETTLES = { snow: { comes: 45, goes: 70 }, wet: { comes: 12, goes: 45 }, puddles: { comes: 40, goes: 130 } };
+/** Water only stays on the ground when it rains more than this, from 0 to 1. */
+export const POURS = 0.3;
 /** How long either takes when a new season begins. */
 const TURNING = 4;
 /**
@@ -53,8 +55,8 @@ const STORM = 0.7;
 /** The weather around the player, on its way from one kind to the next. */
 export class WeatherNow {
   readonly now: Conditions = { ...CONDITIONS.clear };
-  /** How much snow lies around, and how wet everything is, from 0 to 1. */
-  settled = { snow: 0, wet: 0 };
+  /** How much snow lies around, how wet everything is, and how full the puddles are, from 0 to 1. */
+  settled = { snow: 0, wet: 0, puddles: 0 };
   /** How bright lightning itself is, and how much it lights up everything, from 0 to 1. */
   bolt = 0;
   flash = 0;
@@ -80,6 +82,7 @@ export class WeatherNow {
     for (const [key, falls] of [
       ['snow', falling.snow],
       ['wet', Math.max(falling.rain, falling.snow * 0.3)],
+      ['puddles', Math.max(0, falling.rain - POURS) / (1 - POURS)],
     ] as const) {
       const { comes, goes } = SETTLES[key];
       const goal = Math.min(1, Math.max(falls * 1.5, key === 'snow' ? lies * (1 - falling.rain * 0.5) : 0));

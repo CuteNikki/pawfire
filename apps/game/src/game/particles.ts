@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { between, surfaceAt, type Nature, type Pose } from '@campfire/shared';
 
 import { Footprints } from './footprints';
-import { feltAt, type Ground } from './ground';
+import { feltAt } from './ground';
 import { land } from './here';
 import { grassColor, type Plants } from './plants';
 import { litFromAbove, sameFromBehind, type Spot } from './scatter';
@@ -15,8 +15,10 @@ const FLAKES = 420;
 /** Nobody sees what's under the feet of those who are further away than this, in metres. */
 const NEAR = 26;
 
+type Felt = NonNullable<ReturnType<typeof feltAt>>;
 /** The dust each kind of ground gives off. Wet sand has none. */
-const DUST: Record<Ground, string | null> = {
+const DUST: Record<Felt, string | null> = {
+  puddle: null,
   snow: '#eef4ff',
   grass: '#c5d894',
   dirt: '#dfb98f',
@@ -26,12 +28,21 @@ const DUST: Record<Ground, string | null> = {
   stone: '#c9ccd0',
 };
 /** How much dust a step makes at a run, in puffs. Whoever walks makes less. */
-const STEP_DUST: Record<Ground, number> = { snow: 3, grass: 0, dirt: 4, sand: 4, wetSand: 0, wood: 1.6, stone: 1.6 };
+const STEP_DUST: Record<Felt, number> = {
+  puddle: 0,
+  snow: 3,
+  grass: 0,
+  dirt: 4,
+  sand: 4,
+  wetSand: 0,
+  wood: 1.6,
+  stone: 1.6,
+};
 /** Grains and blades that a step throws up at a run. */
-const STEP_BITS: Partial<Record<Ground, number>> = { snow: 4, grass: 5, dirt: 1, sand: 3, wetSand: 4 };
+const STEP_BITS: Partial<Record<Felt, number>> = { snow: 4, grass: 5, dirt: 1, sand: 3, wetSand: 4 };
 /** Blades in the air are lighter than the grass, or nobody would see them. */
 const SUNNY = new THREE.Color('#e6f5a3');
-const GRAINS: Partial<Record<Ground, string>> = {
+const GRAINS: Partial<Record<Felt, string>> = {
   snow: '#f7faff',
   dirt: '#a87a4c',
   sand: '#e2c583',
@@ -241,7 +252,7 @@ export class Particles {
   }
 
   /** What the ground throws up at a spot, besides dust. */
-  private bits(x: number, y: number, z: number, ground: Ground, count: number, up: number, out: () => THREE.Vector3) {
+  private bits(x: number, y: number, z: number, ground: Felt, count: number, up: number, out: () => THREE.Vector3) {
     const grain = GRAINS[ground];
     if (!grain && ground !== 'grass') return;
     for (let i = 0; i < count; i++) {
