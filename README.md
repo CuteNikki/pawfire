@@ -181,6 +181,8 @@ The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse
 everything else to the built files in `apps/game/dist`. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by their browser.
 
+What it would take to get to Steam and to consoles is in [docs/platforms.md](docs/platforms.md).
+
 ## Accounts
 
 Players can sign in with Discord to have their name, characters and catches on all their devices. Without an account, or on a
