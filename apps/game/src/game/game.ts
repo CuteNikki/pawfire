@@ -23,6 +23,7 @@ import {
   rulesOf,
   RUN_SPEED,
   seasonOn,
+  seatAt,
   SEEDS,
   SEND_RATE,
   SINK_DEPTH,
@@ -49,6 +50,7 @@ import {
   type PickedEmote,
   type Point,
   type Pose,
+  type Promotion,
   type ServerEvent,
   type Throw,
   type Touch,
@@ -70,6 +72,7 @@ import type { Heard } from '@/voice/sound';
 import type { Places } from '@/voice/voice';
 
 import { Ambience } from './ambience';
+import { AtTable, PANEL, type AtBoard, type FreeSeat } from './at-table';
 import { Avatar, RemoteAvatar } from './avatar';
 import { Awareness } from './awareness';
 import { findCastersOnce } from './casters';
@@ -179,7 +182,10 @@ export interface Offer {
     | 'takeOff'
     | 'takeOffDone'
     | 'takeOffBurning'
-    | 'eat';
+    | 'eat'
+    | 'play';
+  /** The table to play at. */
+  seat?: FreeSeat;
 }
 /** From how far away someone goes to the fire to cook, where they stand for that, and how far from others, in metres. */
 const COOK_OFFERED = 3;
@@ -190,6 +196,10 @@ const BESIDE_FIRE = Array.from({ length: 13 }, (_, i) => Math.ceil(i / 2) * (i %
 /** How high above the ground at the fire that's offered, and above the food what there is to do with it, in metres. */
 const ABOVE_FIRE = 1.15;
 const ABOVE_FOOD = 0.3;
+/** The same above a table, which may have a board that stands upright. */
+const ABOVE_TABLE = { flat: 0.95, stands: 1.45 };
+/** How long it says why there's no sitting down, in seconds. */
+const NO_SEAT_SECONDS = 2.5;
 /** How far ahead there may be fish, in metres, the best distance first. */
 const CASTS = [3.4, 2.8, 4, 2.3, 4.6, 5.2];
 /** Where there may be water to throw something into: straight ahead first, and then further and further to the sides. */
@@ -326,6 +336,11 @@ export class Game {
   private resizes: ResizeObserver;
 
   private readonly me: Avatar;
+  private table: AtTable;
+  /** Hears about the game the player plays at a table. */
+  onBoard: (board: AtBoard | null) => void = () => {};
+  /** Whether nobody sees the player. */
+  private hidden = false;
   private body: Body = { ...land.spawn, y: land.floorHeight(land.spawn.x, land.spawn.z), ...STANDING };
   private yaw = land.heading;
   private speed = 0;
@@ -437,6 +452,16 @@ export class Game {
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
     Object.assign(this.orbit, menuCamera());
     this.orbit.camera.layers.enable(SUN_ONLY);
+    this.table = new AtTable(
+      canvas,
+      this.orbit.camera,
+      (event) => this.send(event),
+      () => this.world.boards,
+      () => this.myId,
+      this.listeners.signal,
+    );
+    this.table.onChange = (board) => this.onBoard(board);
+    this.hearBoards();
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root, this.me.skewer.root);
     this.scene.add(this.offerSpot);
@@ -521,6 +546,12 @@ export class Game {
     this.me.lamp.tried = on;
   }
 
+  /** Every piece that is put down. */
+  private hearBoards() {
+    for (const view of this.world.boards.views)
+      view.onPiece = (at, takes) => this.noises.piece(at, view.stands ? 'falls' : takes ? 'takes' : 'put');
+  }
+
   /** Goes to another island: everything on it is made anew, which takes a moment. */
   private goTo(seed: LandSeed) {
     if (isHere(seed)) return;
@@ -529,6 +560,8 @@ export class Game {
     const before = this.world;
     this.world = new World(this.feet);
     this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
+    this.hearBoards();
+    this.table.forget();
     this.scene.remove(before.root);
     this.scene.add(this.world.root);
     this.setSettings(this.settings);
@@ -701,7 +734,8 @@ export class Game {
 
   /** Asking for the same thing again ends it, except that whoever lies down rolls over. */
   emote(picked: PickedEmote, move?: DanceMove) {
-    if (!this.playing) return;
+    // On a bench there's only room to sit
+    if (!this.playing || (this.table.sits && isLasting(picked))) return;
     const { currentEmote } = this;
     const seed = move === undefined ? undefined : DANCE_MOVES.indexOf(move);
     const isSame = picked === currentEmote && (seed === undefined || seed === this.me.cat.dance?.seed);
@@ -734,7 +768,15 @@ export class Game {
   /** Which way there's snow to make one of, for someone who has their paws free. */
   private get snowWay() {
     const { body, me } = this;
-    if (me.thrower.phase || this.isBusy || me.angler.phase || this.sinking !== null || !body.grounded) return null;
+    if (
+      this.table.sits ||
+      me.thrower.phase ||
+      this.isBusy ||
+      me.angler.phase ||
+      this.sinking !== null ||
+      !body.grounded
+    )
+      return null;
     // Both where everyone is and in what this player sees, which they can choose
     const isThere = [this.campSeason.season, this.seasonSeen].every((season) => hasSnow(land, season, body));
     return isThere ? wayToSnow(body, this.yaw) : null;
@@ -755,7 +797,7 @@ export class Game {
   /** Makes a snowball, or throws the one it has. */
   snowball() {
     const { body, me } = this;
-    if (!this.playing || this.sinking !== null || this.scooping > 0) return;
+    if (!this.playing || this.sinking !== null || this.scooping > 0 || this.table.sits) return;
     if (me.thrower.isReady) {
       const { thrown, yaw } = this.aimed();
       me.thrower.throw(yaw);
@@ -985,6 +1027,7 @@ export class Game {
 
   /** Gets up, or stops dancing. */
   stopEmote() {
+    if (this.table.sits) return;
     this.choose(null);
     this.me.cat.stopLooping();
     this.send({ type: 'emote', emote: null });
@@ -1004,7 +1047,11 @@ export class Game {
         land.fires.forEach((_, i) => setLit(i, event.lit.includes(i)));
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
+        // Until the server knows that they are back, the seat belongs to who they were
+        const sat = event.tables.some(({ seats }) => this.myId !== '' && seats.includes(this.myId));
         this.myId = event.you;
+        event.tables.forEach((state, at) => this.world.boards.set(at, state));
+        if (!sat) this.table.forget();
         this.me.cat.setWho(event.you);
         this.campTime = event.campTime;
         this.campWeather = event.campWeather;
@@ -1040,6 +1087,15 @@ export class Game {
         this.resize();
         break;
       }
+      case 'table':
+        this.world.boards.set(event.table, event.state);
+        this.table.check(event.table, this.body);
+        this.celebrate(event);
+        break;
+      case 'played':
+        this.world.boards.played(event.table, event.move, event.until);
+        this.table.changed(event.table);
+        break;
       case 'about':
         if (isHere(landOf(event.about))) break;
         // Where everyone is on the new one comes next
@@ -1151,6 +1207,7 @@ export class Game {
         ]);
         break;
       case 'ghost':
+        this.hidden = event.hidden;
         // Until they are down, the server lets them fall from as high as they are
         if (!event.flying) this.flight = null;
         else if (this.flight !== 'landing') {
@@ -1166,10 +1223,19 @@ export class Game {
         if (this.sinking !== null && event.by === undefined) break;
         const isFar = Math.hypot(event.pose.x - this.body.x, event.pose.z - this.body.z) > LEAP;
         this.moveTo(event.pose);
+        this.table.forget();
+        // Unless the server still has them at a table
+        this.table.check(-1, this.body);
         // Nobody wants to watch the whole way there
         if (isFar) this.orbit.snap(this.eyes());
       }
     }
+  }
+
+  /** Whoever wins is happy about it, unless the other one just left. */
+  private celebrate({ state: { ended, seats } }: Extract<ServerEvent, { type: 'table' }>) {
+    if (ended?.how !== 'played' || ended.winner === null || seats[ended.winner] !== this.myId) return;
+    if (this.currentEmote === 'sit') this.act('cheer', null);
   }
 
   /** Others are seen a moment late, so what they do with their rods and sticks has to wait for that too. */
@@ -1195,6 +1261,7 @@ export class Game {
     this.me.skewer.stop();
     this.me.thrower.stop();
     this.snowballs.clear();
+    this.table.stop();
     this.errand = this.before = this.seat = null;
     this.clearOthers();
     this.me.cat.setFloatie(false);
@@ -1257,7 +1324,7 @@ export class Game {
     for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
     this.soon = this.soon.filter(({ at }) => now < at);
     this.joinPaws();
-    this.awareness.update(seconds, this.everyone());
+    this.awareness.update(seconds, this.everyone(), (id) => this.world.boards.watchedBy(id));
     for (const { cat, lamp } of this.everyone().values()) lamp.reach(seconds, hasNoPaws(cat));
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     this.addWaiting(now);
@@ -1279,10 +1346,17 @@ export class Game {
     if (this.playing) this.shiftView(1 - Math.exp(-12 * seconds));
     const eyes = this.eyes();
     this.orbit.update(eyes, seconds);
+    this.leanOver(seconds);
     this.clearView(eyes);
+    this.world.boards.update(seconds, this.orbit.camera.position, this.sky.dark, this.renderer.domElement.height);
     const lamps = [...this.everyone().values()].map(({ lamp }) => lamp);
     for (const lamp of lamps) lamp.update(seconds);
-    this.lampLights.update([...lamps, ...this.world.island.otherFires(eyes)], eyes, seconds, now / 1000);
+    this.lampLights.update(
+      [...lamps, ...this.world.boards.lights, ...this.world.island.otherFires(eyes)],
+      eyes,
+      seconds,
+      now / 1000,
+    );
     const visitors = this.whoIsThere(seconds);
     this.world.island.update(
       seconds,
@@ -1327,6 +1401,18 @@ export class Game {
     this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.update(this.orbit.camera);
+  }
+
+  /** Looks at the board while the player plays. */
+  private leanOver(seconds: number) {
+    const { table, orbit, stick } = this;
+    table.look(seconds, this.isPosing);
+    table.tell();
+    if (orbit.isOff !== table.leans) {
+      orbit.isOff = table.leans;
+      stick.setOn(!table.leans && !this.isPosing);
+    }
+    this.me.cat.root.visible = !table.isInside;
   }
 
   /** Adds those who were here before the player, as many as there's time for, and at least one. */
@@ -1441,7 +1527,7 @@ export class Game {
 
   /** Turns and zooms the camera with a controller. */
   private look(seconds: number) {
-    if (pad.mode === 'menu') return;
+    if (pad.mode === 'menu' || this.table.leans) return;
     const { x, y } = pad.right;
     // Slower close to the middle, to look at something exactly
     const pushed = Math.hypot(x, y) * this.orbit.sensitivity * seconds;
@@ -1496,9 +1582,63 @@ export class Game {
       }
     }
     if (this.playing) kind = this.findMeal() ?? kind;
-    if (kind === (this.offer?.kind ?? null)) return;
-    this.offer = kind && { kind };
-    this.onOffer(kind && { kind, slot: this.offerSpot.element });
+    const seat = kind ? null : this.findSeat();
+    if (seat) kind = 'play';
+    if (this.table.sits) kind = null;
+    const { offer } = this;
+    const isSame =
+      seat?.at === offer?.seat?.at && seat?.seat === offer?.seat?.seat && seat?.other === offer?.seat?.other;
+    if (kind === (offer?.kind ?? null) && isSame) return;
+    this.offer = kind && { kind, ...(seat && { seat }) };
+    this.onOffer(this.offer && { ...this.offer, slot: this.offerSpot.element });
+  }
+
+  /** A free seat to play at, for those who have nothing else to do. */
+  private findSeat() {
+    const { angler, skewer } = this.me;
+    const isBusy = angler.phase || skewer.phase || this.errand || this.seat || this.sinking !== null || this.flight;
+    if (!this.playing || isBusy || !this.body.grounded || this.isTouching) return null;
+    const seat = this.table.findSeat(this.body);
+    if (!seat) return null;
+    const { x, y, z } = seat.table;
+    this.offerSpot.position.set(x, y + (seat.game === 'connectFour' ? ABOVE_TABLE.stands : ABOVE_TABLE.flat), z);
+    return seat;
+  }
+
+  /** What a pawn becomes, or null to leave it where it was. */
+  promote(into: Promotion | null) {
+    this.table.promote(into);
+  }
+
+  /** Looks at the board or around, or plays once more when it's over. */
+  nextAtTable() {
+    this.table.next();
+  }
+
+  /** Walks to a seat and sits down there. */
+  private sitDown(free: FreeSeat) {
+    if (this.hidden) {
+      this.me.tell(['Nobody can see me'], NO_SEAT_SECONDS);
+      return;
+    }
+    if (isLasting(this.currentEmote)) this.stopEmote();
+    this.before = this.errand = null;
+    this.me.thrower.stop();
+    const spots = this.table.wayTo(free, this.body);
+    const { yaw: facing } = seatAt(free.table, free.seat);
+    const goOn = (i: number) => {
+      const [spot, next] = [spots[i], spots[i + 1]];
+      if (!spot) {
+        this.seat = null;
+        this.speed = this.body.vx = this.body.vz = 0;
+        this.sendPose(performance.now());
+        this.send({ type: 'sit-down', table: free.at, seat: free.seat });
+        return;
+      }
+      const yaw = next ? Math.atan2(next.x - spot.x, next.z - spot.z) : facing;
+      this.seat = { ...spot, yaw, left: ERRAND_SECONDS, arrive: () => goOn(i + 1) };
+    };
+    goOn(0);
   }
 
   /** What there is to cook, or to do with what's on the stick. */
@@ -1557,7 +1697,14 @@ export class Game {
   }
 
   takeOffer() {
+    if (this.table.sits) {
+      this.table.next();
+      return;
+    }
     switch (this.offer?.kind) {
+      case 'play':
+        if (this.offer.seat) this.sitDown(this.offer.seat);
+        break;
       case 'kindle':
         this.send({ type: 'kindle' });
         break;
@@ -1659,7 +1806,7 @@ export class Game {
 
   private findNeighbor() {
     const { currentEmote, neighbor } = this;
-    const busy = !this.playing || this.errand || isTouch(currentEmote);
+    const busy = !this.playing || this.errand || isTouch(currentEmote) || this.table.sits;
     const mine = this.me.cat.root.position;
     const isFree = !this.me.skewer.phase && !this.me.angler.phase;
     if (this.treat && performance.now() > this.treat.until) this.treat = null;
@@ -1848,6 +1995,7 @@ export class Game {
   private walk(seconds: number) {
     this.orbit.keepsUp = this.flight !== null;
     if (this.flight === 'up') {
+      if (this.table.sits) this.table.forget();
       this.soar(seconds);
       return;
     }
@@ -1858,6 +2006,10 @@ export class Game {
     }
     if (this.sinking !== null) {
       this.sink(seconds, this.sinking);
+      return;
+    }
+    if (this.table.sits) {
+      this.stay(seconds);
       return;
     }
     this.scooping = Math.max(0, this.scooping - seconds);
@@ -1962,6 +2114,18 @@ export class Game {
     if (this.heading && Math.abs(turn(this.yaw, this.heading.yaw)) < 0.01) this.heading = null;
     if (moving || !this.body.grounded) this.me.cat.stopLooping();
     if (seconds > 0) this.speed = Math.hypot(this.body.x - before.x, this.body.z - before.z) / seconds;
+  }
+
+  /** On a bench at a table, or on the way onto it or off it. */
+  private stay(seconds: number) {
+    this.errand = this.before = this.seat = this.heading = this.hands = null;
+    this.speed = 0;
+    const { yaw, arrived } = this.table.keep(this.body, this.yaw, seconds, this.controls);
+    this.yaw = yaw;
+    if (!this.body.grounded) this.me.cat.stopLooping();
+    // The camera is behind them when they look up from the board
+    if (arrived) this.orbit.yaw += turn(this.orbit.yaw, yaw + Math.PI);
+    if (this.table.isSettled && !this.currentEmote) this.act('sit', null);
   }
 
   private sendPose(now: number) {
@@ -2077,7 +2241,9 @@ export class Game {
   /** Moves the picture over to what the menu leaves free, or back: all the way at 1. */
   private shiftView(part: number) {
     const { left, bottom, top } = this.menu;
-    const target = this.isPosing ? new THREE.Vector2(-left / 2, (bottom - top) / 2) : new THREE.Vector2();
+    const target = this.isPosing
+      ? new THREE.Vector2(-left / 2, (bottom - top) / 2)
+      : new THREE.Vector2(0, this.table.wants ? PANEL / 2 : 0);
     if (part > 0 && part < 1 && this.shift.equals(target)) return;
     this.shift.lerp(target, part);
     if (this.shift.distanceTo(target) < 0.5) this.shift.copy(target);

@@ -25,6 +25,7 @@ import {
   openSky,
   pickCatch,
   shiftSky,
+  tablesOn,
   TOUCH_REACH,
   turnsAt,
   turnSeason,
@@ -37,6 +38,7 @@ import {
   type Point,
   type Pose,
   type Role,
+  type Seat,
   type ServerEvent,
   type Sky,
   type SkyChange,
@@ -45,6 +47,7 @@ import {
 } from '@campfire/shared';
 
 import { RateLimit } from '../rate-limit';
+import { Tables } from './tables';
 
 interface Member {
   player: Player;
@@ -129,6 +132,7 @@ const onFoot = ({ x, y, z, yaw, speed, grounded }: Pose): Pose => ({ x, y, z, ya
 export class Camp {
   private members = new Map<string, Member>();
   private island: Land | null = null;
+  private games: Tables | null = null;
   /** The smaller fires that burn, and when someone was last there. */
   private fires = new Map<number, number>();
   /** Counts how often positions were sent. */
@@ -180,12 +184,18 @@ export class Camp {
     return this.island;
   }
 
+  /** What is played there. */
+  private get tables() {
+    this.games ??= new Tables(tablesOn(this.land.props), this.now, (event) => this.broadcast(event));
+    return this.games;
+  }
+
   /** What its owner wants it to be like. On another island, everyone starts at the fire. */
   private decide(details: CampDetails) {
     const isMoved = details.seed !== this.about.seed || details.island !== this.about.island;
     this.about = { ...this.about, ...details };
     if (isMoved) {
-      this.island = null;
+      this.island = this.games = null;
       this.fires.clear();
     }
     this.broadcast({ type: 'about', about: this.about });
@@ -203,6 +213,7 @@ export class Camp {
     this.dropLine(member);
     this.takeOff(player);
     this.dropBall(player);
+    this.tables.getUp(player.id);
     player.pose = pose;
     player.emote = player.dance = null;
     member.movedAt = this.turn;
@@ -310,7 +321,9 @@ export class Camp {
       mayChange,
       ...this.skyParts,
       lit: [...this.fires.keys()],
+      tables: this.tables.states,
     });
+    if (event.was !== undefined) this.tables.comeBack(event.was, id);
     if (hidden) send({ type: 'ghost', hidden, flying: false });
   }
 
@@ -320,6 +333,7 @@ export class Camp {
     this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
     if (!member.hidden) this.broadcast({ type: 'left', id });
+    this.tables.leave(id);
   }
 
   /** Someone looks after the game, or doesn't anymore. */
@@ -339,6 +353,7 @@ export class Camp {
     if (!member || member.player.role === null) return;
     if (hidden !== undefined && hidden !== member.hidden) {
       this.dropLine(member);
+      this.tables.getUp(id);
       if (hidden) this.broadcast({ type: 'left', id }, id);
       member.hidden = hidden;
       if (!hidden) this.broadcast({ type: 'joined', player: member.player }, id);
@@ -395,6 +410,8 @@ export class Camp {
           this.dropLine(member);
           this.takeOff(player);
         }
+        const seated = this.tables.seatOf(id);
+        if (seated && !this.tables.isAt(pose, seated.at, seated.seat)) this.tables.getUp(id);
         member.movedAt = this.turn;
         return;
       }
@@ -475,6 +492,21 @@ export class Camp {
       case 'accept':
         this.accept(player, event.from);
         return;
+      case 'sit-down':
+        if (member.emotes.take(this.now())) this.sitDown(member, event.table, event.seat);
+        return;
+      case 'get-up':
+        this.tables.getUp(id);
+        return;
+      case 'play':
+        this.tables.play(id, event.move, event.at);
+        return;
+      case 'give-up':
+        this.tables.giveUp(id);
+        return;
+      case 'again':
+        this.tables.again(id);
+        return;
       case 'snowball':
         this.scoop(member);
         return;
@@ -511,6 +543,7 @@ export class Camp {
   /** Keeps the clock right, goes on to the next season once its day has come, and lets fires go out. */
   goOn() {
     this.burnDown();
+    this.games?.goOn();
     const { time, season } = this.sky;
     this.sky = turnSeason(correctSky(this.sky, this.time, this.today()), this.time, this.today());
     const { campTime, campSeason } = this.skyParts;
@@ -531,6 +564,19 @@ export class Camp {
         this.broadcast({ type: 'bite', id });
       }
     }
+  }
+
+  private sitDown(member: Member, table: number, seat: Seat) {
+    const { player } = member;
+    if (!member.hidden && this.tables.isAt(player.pose, table, seat) && this.tables.sit(player.id, table, seat)) {
+      this.dropLine(member);
+      this.takeOff(player);
+      this.dropBall(player);
+      return;
+    }
+    // Someone else was faster
+    const state = this.tables.states[table];
+    if (state) member.send({ type: 'table', table, state });
   }
 
   private cast(member: Member, at: Point) {

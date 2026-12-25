@@ -59,6 +59,13 @@ const SNOW_SOUNDS = {
   ],
 } as const satisfies Record<string, readonly ({ name: SoundName } & HowToPlay)[]>;
 
+/** A piece is put down on a board, on another one, or falls into its place. */
+const PIECES = {
+  put: { volume: 0.4, pitch: 2.1 },
+  takes: { volume: 0.6, pitch: 1.7 },
+  falls: { volume: 0.45, pitch: 2.6 },
+} as const satisfies Record<string, HowToPlay>;
+
 type Place = Pick<Pose, 'x' | 'y' | 'z'>;
 
 /** What someone was doing a moment ago. */
@@ -164,6 +171,10 @@ export class Noises {
   /** Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on someone or on something. */
   snow(place: Place, what: keyof typeof SNOW_SOUNDS) {
     for (const { name, ...how } of SNOW_SOUNDS[what]) this.at(place, name, REACH.usual, how);
+  }
+
+  piece(at: Place, how: keyof typeof PIECES) {
+    this.at(at, 'wood', REACH.steps, PIECES[how]);
   }
 
   /** A bird flies off. */

@@ -24,6 +24,7 @@ import { PartyList } from './party-list';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 import { SnowHint } from './snow-hint';
+import { TablePanel } from './table';
 import { TalkButton } from './talk-button';
 
 /** What the number keys do without the wheel, from 1 on. */
@@ -104,6 +105,7 @@ function LightButton({ session }: { session: Session }) {
 
 export function Hud({ session }: { session: Session }) {
   const touch = useStore((state) => state.device === 'touch');
+  const isAtTable = useStore((state) => state.board !== null);
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheel, setWheel] = useState<'emotes' | 'interact' | 'cook' | null>(null);
   const [menu, setMenu] = useState<MenuPage | null>(null);
@@ -182,11 +184,8 @@ export function Hud({ session }: { session: Session }) {
           </>
         )}
       </div>
-      {touch && menu === null && (
-        <>
-          <JumpButton session={session} />
-        </>
-      )}
+      {touch && menu === null && !isAtTable && <JumpButton session={session} />}
+      <TablePanel session={session} hidden={menu !== null || wheel !== null} />
       {menu === null && <SnowButton session={session} touch={touch} />}
       <SnowHint hidden={menu !== null || wheel !== null} />
 

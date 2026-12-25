@@ -1,9 +1,10 @@
 import { deckTop } from './deck';
 import type { Land } from './land';
-import type { Prop, PropKind } from './props';
+import { seenFrom, type Prop, type PropKind } from './props';
 import { natureOf, type Season } from './season';
 import { OLD_TREE } from './spots';
 import { topOf } from './surfaces';
+import { TABLE } from './tables';
 
 /** Somewhere in the world, or a way through it. */
 export interface Place {
@@ -93,6 +94,10 @@ function hitsProp(prop: Prop, before: Place, at: Place): Hit | null {
   const far = Math.hypot(at.x - prop.x, at.z - prop.z);
   const up = (at.y - prop.y) / scale;
   if (kind === 'oldTree') return far < OLD_TREE.trunk * scale && up < 5 ? 'solid' : null;
+  if (kind === 'table') {
+    const { along, across } = seenFrom(prop, prop.rotation, at);
+    return up < TABLE.height && Math.abs(along) < TABLE.depth && Math.abs(across) < TABLE.half ? 'solid' : null;
+  }
   const branches = BRANCHES[kind];
   if (branches && up > branches.from && up < branches.to) {
     const wide = (branches.wide * (branches.to - up)) / (branches.to - branches.from);

@@ -1,10 +1,12 @@
 import { archAt, BEAMS, BRIDGE, deckTop } from './deck';
 import { hypot } from './exact';
+import { GAMES } from './games';
 import type { Land } from './land';
 import { seenFrom, type Prop, type PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
 import { floorBelow, pushOutOf, roofOver, SHELTER_KINDS, shelterKind, SHELTERS, type Shelter } from './shelters';
 import { OLD_TREE, WRECK, wreckWidth } from './spots';
+import { TABLE } from './tables';
 
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
@@ -28,8 +30,9 @@ const FEET_RADIUS = 0.14;
 export const STEP_HEIGHT = 0.45;
 const CLOTH = 0.045;
 const FIRE = { radius: 0.95, height: 0.45 };
-/** Nobody gets over a trunk, in metres. */
+/** Nobody gets over a trunk, or jumps this high, in metres. */
 const TREE_HEIGHT = 9;
+const NO_JUMPING = 2;
 
 /** A flat shape: a rectangle with round corners, or a circle if it has no sides. */
 interface Outline {
@@ -116,6 +119,14 @@ const makeShelter = (shelter: Shelter): Shape => ({
   push: (x, z, y, radius) => pushOutOf(shelter, x, z, y, Math.min(radius, FEET_RADIUS), radius),
   ceiling: (x, z) => (roofOver(shelter, x, z) ?? shelter.roof.eaves) - PLAYER_HEIGHT,
 });
+
+/** A table with its benches: one block, as nobody fits in between, and too high to jump onto the board. */
+const table: Shape = {
+  height: NO_JUMPING,
+  reach: hypot(TABLE.half, TABLE.bench.to),
+  top: () => null,
+  outline: () => ({ halfX: TABLE.half, halfZ: TABLE.bench.to, radius: 0 }),
+};
 
 const campfire: Shape = {
   height: FIRE.height,
@@ -206,6 +217,7 @@ const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
   tent: [tent],
   shelter: SHELTER_KINDS.map((kind) => makeShelter(SHELTERS[kind])),
   campfire: [campfire],
+  table: GAMES.map(() => table),
   rail: [rail],
   oldTree: [oldTree],
   wreck: [wreck],

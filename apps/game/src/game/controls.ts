@@ -251,6 +251,8 @@ export class OrbitCamera {
   keepsUp = false;
   /** Whether it can turn away from the player, up to the sky. */
   looksUp = true;
+  /** Whether something else has the mouse and the fingers. */
+  isOff = false;
   /** Gets the sideways part of a drag instead, in radians, to turn something else than the camera. */
   spin: ((angle: number) => void) | null = null;
   /** Where the mouse, or every finger, was last. */
@@ -263,7 +265,7 @@ export class OrbitCamera {
     element.addEventListener(
       'pointerdown',
       (event) => {
-        if (mouse.held) return;
+        if (mouse.held || this.isOff) return;
         element.setPointerCapture(event.pointerId);
         this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       },
@@ -279,7 +281,7 @@ export class OrbitCamera {
           return;
         }
         const finger = this.fingers.get(event.pointerId);
-        if (!finger) return;
+        if (!finger || this.isOff) return;
         // Let go where nobody noticed
         if (!event.buttons) return void this.fingers.delete(event.pointerId);
         const apart = this.apart();
@@ -300,6 +302,7 @@ export class OrbitCamera {
       'wheel',
       (event) => {
         event.preventDefault();
+        if (this.isOff) return;
         this.zoom(Math.exp(THREE.MathUtils.clamp(event.deltaY, -120, 120) * 0.0012));
       },
       { signal, passive: false },

@@ -29,6 +29,7 @@ export * from './sky';
 export * from './snowballs';
 export * from './spots';
 export * from './surfaces';
+export * from './tables';
 export * from './text';
 export * from './time';
 export * from './weather';

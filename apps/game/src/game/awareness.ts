@@ -156,7 +156,12 @@ export class Awareness {
     if (far < STARTLING.far && ago < STARTLING.late) this.startled = { turn, since: this.time };
   }
 
-  update(seconds: number, people: ReadonlyMap<string, Person>) {
+  /** `boards` is where those who play look, while nothing else happens. */
+  update(
+    seconds: number,
+    people: ReadonlyMap<string, Person>,
+    boards: (id: string) => THREE.Vector3 | null = () => null,
+  ) {
     this.time += seconds;
     for (const id of this.minds.keys()) {
       if (people.has(id)) continue;
@@ -174,8 +179,15 @@ export class Awareness {
       else if (known.name !== name) Object.assign(known, { name, count: known.count + 1 });
     }
     for (const [id, person] of people) {
-      person.cat.notice = person.isAway ? null : this.think(id, person, people, seconds);
+      person.cat.notice = person.isAway
+        ? null
+        : (this.think(id, person, people, seconds) ?? this.ponder(boards(id), person));
     }
+  }
+
+  /** Whoever plays looks at the board. */
+  private ponder(at: THREE.Vector3 | null, person: Person): Notice | null {
+    return at && isOpen(person) ? { feeling: 'curious', at, joy: 0, time: this.time, about: 0 } : null;
   }
 
   private think(id: string, person: Person, people: ReadonlyMap<string, Person>, seconds: number): Notice | null {

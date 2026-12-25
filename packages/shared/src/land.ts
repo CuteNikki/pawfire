@@ -2,6 +2,7 @@ import { makeCharacter, makeCoast, type Character, type Plan, type Round } from 
 import { BRIDGE, deckTop, DOCK, DOCK_LENGTHS, postsAlong, type Deck } from './deck';
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
+import { GAMES } from './games';
 import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
 import { makeNoise, type Noise } from './noise';
 import { Outline } from './outline';
@@ -21,6 +22,7 @@ import {
   type Spot,
   type SpotKind,
 } from './spots';
+import { TABLE_ROOM, TABLES } from './tables';
 import { smoothed, STRIDE, Trails } from './trails';
 
 /**
@@ -40,6 +42,8 @@ export interface LandSeed {
 }
 /** How many different islands there are of each size. */
 export const LAND_SEEDS = 2 ** 32;
+/** Everyone's island, the only one with tables to play at. */
+export const HUB: LandSeed = { size: 'huge', seed: 153 };
 export const isLandSeed = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < LAND_SEEDS;
 
@@ -668,6 +672,7 @@ export class Land {
     for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
     for (const spot of this.spots) props.push(...this.standsAt(spot));
     props.push(...this.shelters(randomFor(9), goals, props));
+    props.push(...this.tables());
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
   }
@@ -1437,6 +1442,14 @@ export class Land {
       if (near.length > 1) follow(near);
     }
     return signs;
+  }
+
+  /** Where people play games with each other, side by side with the fire. */
+  private tables(): Prop[] {
+    if (this.size !== HUB.size || this.seed !== HUB.seed) return [];
+    return TABLES.map(({ game, turn, away }) =>
+      this.place('table', beside(CAMPFIRE, turn, away), TABLE_ROOM, turn + Math.PI / 2, 1, GAMES.indexOf(game)),
+    );
   }
 
   /** Logs to sit on where the ways end, with something to look at. */

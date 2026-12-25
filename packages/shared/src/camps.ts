@@ -1,4 +1,4 @@
-import { isIslandSize, isLandSeed, type IslandSize, type LandSeed } from './land';
+import { HUB, isIslandSize, isLandSeed, type IslandSize, type LandSeed } from './land';
 import type { Sky } from './sky';
 import { cleanText } from './text';
 
@@ -64,8 +64,8 @@ export const EVERYONES_CAMP: CampAbout = {
   accountsOnly: false,
   size: HUB_PLAYERS,
   tags: [],
-  island: 'huge',
-  seed: 153,
+  island: HUB.size,
+  seed: HUB.seed,
 };
 
 /** Whether it's everyone's, on the big island. */

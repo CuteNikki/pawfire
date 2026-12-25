@@ -24,7 +24,8 @@ export type PropKind =
   | 'oldTree'
   | 'stone'
   | 'wreck'
-  | 'lighthouse';
+  | 'lighthouse'
+  | 'table';
 
 /** Something that stands on an island. */
 export interface Prop extends Point {
@@ -35,7 +36,7 @@ export interface Prop extends Point {
   scale: number;
   /** Players can't get closer to its middle than this. */
   radius: number;
-  /** Which of its shapes a rock has. */
+  /** Which of its shapes a rock has, or which of the games a table is for. */
   shape: number;
   /** The boards of a sign, from top to bottom. */
   boards?: readonly Board[];

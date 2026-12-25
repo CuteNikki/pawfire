@@ -41,6 +41,7 @@ import {
 import type { Target } from './camps';
 import { ruleText } from './commands';
 import type { Device } from './device';
+import type { AtBoard } from './game/at-table';
 import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
@@ -139,6 +140,8 @@ interface State {
   neighbor: (Neighbor & { slot: HTMLElement }) | null;
   /** What there is to do right here, and where to show it. */
   offer: (Offer & { slot: HTMLElement }) | null;
+  /** The game they play at a table, if they sit at one. */
+  board: AtBoard | null;
   /** Whether there's snow within reach to make a snowball of, or one in the player's paw. */
   snowball: 'near' | 'held' | null;
   /** Whether the player holds their lantern or torch. */
@@ -198,6 +201,7 @@ export const useStore = create<State>(() => ({
   you: null,
   neighbor: null,
   offer: null,
+  board: null,
   snowball: null,
   light: false,
   bars: {},

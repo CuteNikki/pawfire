@@ -2,6 +2,7 @@ import { parseCode, parseDetails, type CampAbout, type CampDetails } from './cam
 import { isFood, type Food, type Snack } from './cooking';
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
+import { PROMOTIONS, type Move } from './games';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 import type { Bars, Because, Measure, Role } from './moderation';
 import type { Party, PartyInvite, PartyNews } from './parties';
@@ -9,6 +10,7 @@ import type { Point } from './props';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
 import type { Place, Throw } from './snowballs';
+import type { Seat, TableState } from './tables';
 import { cleanText } from './text';
 import { isZone, type CampTime, type TimeChange } from './time';
 import { isWeather, type CampWeather, type WeatherChange } from './weather';
@@ -161,6 +163,14 @@ export type ClientEvent =
   | { type: 'snowball' }
   | ({ type: 'throw' } & Throw)
   | { type: 'splat'; to: string }
+  /** Sits down at a table to play, where a game begins as soon as there are two, and gets up again. */
+  | { type: 'sit-down'; table: number; seat: Seat }
+  | { type: 'get-up' }
+  /** `at` is how many moves there were before that one, to know which position it's for. */
+  | { type: 'play'; move: Move; at: number }
+  | { type: 'give-up' }
+  /** Wants to play once more. */
+  | { type: 'again' }
   /** Goes back to the fire in the middle, such as when they are stuck. */
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. */
@@ -200,6 +210,8 @@ export type ServerEvent =
       campSeason: CampSeason;
       /** Which of the island's smaller fires burn. */
       lit: number[];
+      /** What is going on at its tables. */
+      tables: TableState[];
     }
   /** The owner changed something about the camp. */
   | { type: 'about'; about: CampAbout }
@@ -249,6 +261,10 @@ export type ServerEvent =
     }
   /** Someone lit one of the smaller fires, or it went out as nobody was there anymore. */
   | { type: 'fire'; fire: number; lit: boolean }
+  /** Someone sat down at a table or got up, or a game began or ended. Or it says that a seat was taken already. */
+  | { type: 'table'; table: number; state: TableState }
+  /** Someone moved at a table, and until when the next one has to. */
+  | { type: 'played'; table: number; move: Move; until: number }
   /** Someone makes a snowball, or doesn't have one anymore. One's own only comes back if they couldn't. */
   | { type: 'snowball'; id: string; on: boolean }
   /** Someone else throws theirs. It leaves their paw a moment later. */
@@ -306,6 +322,14 @@ function parsePlace(value: unknown): Place | null {
   if (!isRecord(value)) return null;
   const { x, y, z } = value;
   return [x, y, z].every((number) => Number.isFinite(number)) ? ({ x, y, z } as Place) : null;
+}
+
+const isCell = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+/** Whether it's one of the possible ones is up to the game. */
+function parseMove(value: unknown): Move | null {
+  if (!isRecord(value) || !isCell(value.to) || (value.from !== null && !isCell(value.from))) return null;
+  const into = PROMOTIONS.find((piece) => piece === value.into);
+  return { from: value.from, to: value.to, ...(into && { into }) };
 }
 
 const isSeed = (value: unknown): value is number =>
@@ -396,7 +420,18 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'take':
     case 'eat':
     case 'snowball':
+    case 'get-up':
+    case 'give-up':
+    case 'again':
       return { type: event.type };
+    case 'sit-down': {
+      const { table, seat } = event;
+      return isCell(table) && (seat === 0 || seat === 1) ? { type: 'sit-down', table, seat } : null;
+    }
+    case 'play': {
+      const move = parseMove(event.move);
+      return move && isCell(event.at) ? { type: 'play', move, at: event.at } : null;
+    }
     case 'throw': {
       const [from, velocity] = [parsePlace(event.from), parsePlace(event.velocity)];
       return from && velocity && { type: 'throw', from, velocity };

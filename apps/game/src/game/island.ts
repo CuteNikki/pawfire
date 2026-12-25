@@ -19,6 +19,7 @@ import { melt, snowy } from './settled';
 import { makeShelter } from './shelter';
 import { makeSign } from './sign';
 import { makeLighthouse, makeOldTree, makeStone, makeWreck, Spots } from './spots';
+import { makeTable } from './table';
 import { makeTent } from './tent';
 import { Terrain } from './terrain';
 import { disposeTree, toon } from './toon';
@@ -226,6 +227,7 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) 
   stone: makeStone,
   wreck: makeWreck,
   lighthouse: makeLighthouse,
+  table: makeTable,
 };
 
 function makeEmbers() {

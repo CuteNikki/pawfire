@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+
+import { GAME_NAMES, PROMOTIONS, type Promotion } from '@campfire/shared';
+import { Button } from '@/components/ui/button';
+import type { AtBoard } from '@/game/at-table';
+import { isForInterface } from '@/game/controls';
+import type { Session } from '@/session';
+import { useStore } from '@/store';
+
+import { ActionKey } from './key';
+
+const PIECES: Record<Promotion, string> = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
+
+/** From when on it shows how much time is left for a move, in seconds. */
+const HURRY = 30;
+
+/** How many seconds are left until then, once there aren't many. */
+function useHurry(session: Session, until: number | null) {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (until === null) return;
+    const look = () => {
+      const seconds = Math.ceil((until - session.now) / 1000);
+      setLeft(seconds <= HURRY ? Math.max(0, seconds) : null);
+    };
+    look();
+    const timer = setInterval(look, 250);
+    return () => clearInterval(timer);
+  }, [session, until]);
+  return until === null ? null : left;
+}
+
+/** What's going on, in a few words. */
+function describe({ turn, outcome, check, again, other, game }: AtBoard, name: string | undefined) {
+  if (outcome) {
+    const { result, how } = outcome;
+    const who = name ?? 'The other one';
+    if (again.theirs && !again.mine) return `${who} wants to play again`;
+    if (result === 'draw') return "It's a draw";
+    if (result === 'won')
+      return {
+        played: 'You won!',
+        gaveUp: `${who} gave up, you won`,
+        left: 'They left, you won',
+        slow: 'They took too long, you won',
+      }[how];
+    return how === 'gaveUp' ? 'You gave up' : `${who} won`;
+  }
+  if (!turn) return `${GAME_NAMES[game]}: waiting for someone to join`;
+  if (other !== null && name === undefined) return 'Waiting for them to come back';
+  const danger = check ? ', check!' : '';
+  return turn === 'mine' ? `Your turn${danger}` : `${name}'s turn${danger}`;
+}
+
+/** What goes on at the table the player sits at, and what they can do besides playing. */
+export function TablePanel({ session, hidden }: { session: Session; hidden: boolean }) {
+  const board = useStore((state) => state.board);
+  const name = useStore(({ players }) => players[board?.other ?? '']?.name);
+  const left = useHurry(session, board?.turn ? board.until : null);
+  const [isAsked, setAsked] = useState(false);
+  const isOn = board !== null && board.turn !== null;
+  if (!isOn && isAsked) setAsked(false);
+
+  useEffect(() => {
+    if (!isOn || hidden) return;
+    const listeners = new AbortController();
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
+        if (event.code !== 'KeyE') return;
+        if (isAsked) session.giveUp();
+        else setAsked(true);
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  }, [isOn, hidden, isAsked, session]);
+
+  if (!board) return null;
+  const { promotes, outcome, other, again, looks } = board;
+  return (
+    <section
+      aria-label={GAME_NAMES[board.game]}
+      className={`pointer-events-auto absolute inset-x-4 bottom-4 mx-auto grid w-fit max-w-full gap-2 rounded-2xl bg-card p-3 text-center shadow-md ${hidden ? 'invisible' : ''}`}
+    >
+      <output className='text-sm font-bold text-balance'>
+        {promotes ? 'What does your pawn become?' : describe(board, name)}
+        {left !== null && <span className='text-destructive tabular-nums'> {left}s</span>}
+      </output>
+      <div className='flex flex-wrap justify-center gap-2'>
+        {promotes ? (
+          PROMOTIONS.map((piece) => (
+            <Button
+              key={piece}
+              size='sm'
+              variant={piece === promotes ? 'default' : 'secondary'}
+              className='font-bold'
+              onClick={() => session.promote(piece)}
+            >
+              {PIECES[piece]}
+            </Button>
+          ))
+        ) : isOn ? (
+          <>
+            <Button size='sm' variant='secondary' className='font-bold' onClick={() => session.nextAtTable()}>
+              <ActionKey name='F' button='west' />
+              {looks === 'board' ? 'Look around' : 'Back to the board'}
+            </Button>
+            <Button
+              size='sm'
+              variant={isAsked ? 'destructive' : 'secondary'}
+              className='font-bold'
+              onClick={() => (isAsked ? session.giveUp() : setAsked(true))}
+              onBlur={() => setAsked(false)}
+            >
+              <ActionKey name='E' button='north' />
+              {isAsked ? 'Sure?' : 'Give up'}
+            </Button>
+          </>
+        ) : (
+          <>
+            {outcome && other !== null && (
+              <Button size='sm' className='font-bold' disabled={again.mine} onClick={() => session.nextAtTable()}>
+                <ActionKey name='F' button='west' />
+                {again.mine ? `Waiting for ${name ?? 'them'}` : 'Play again'}
+              </Button>
+            )}
+            <Button size='sm' variant='secondary' className='font-bold' onClick={() => session.getUp()}>
+              <ActionKey name='Space' button='south' />
+              Get up
+            </Button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

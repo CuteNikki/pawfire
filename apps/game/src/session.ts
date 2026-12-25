@@ -8,6 +8,7 @@ import {
   type Pace,
   type PickedEmote,
   type Player,
+  type Promotion,
   type RuleChange,
   type Season,
   type ServerEvent,
@@ -90,6 +91,11 @@ export class Session {
     this.game.onOffer = (offer) => {
       if (offer?.kind === 'hooked') buzz();
       useStore.setState({ offer });
+    };
+    this.game.onBoard = (board) => {
+      const before = useStore.getState().board;
+      if (board?.turn === 'mine' && before?.turn === 'theirs') buzz();
+      useStore.setState({ board });
     };
     this.game.onSnowball = (snowball) => useStore.setState({ snowball });
     this.ready = this.game.start();
@@ -497,6 +503,26 @@ export class Session {
   /** Does what there is to do right here. */
   takeOffer() {
     this.game.takeOffer();
+  }
+
+  /** What a pawn becomes, or null to leave it where it was. */
+  promote(into: Promotion | null) {
+    this.game.promote(into);
+  }
+
+  /** Looks at the board or around, or plays once more when it's over. */
+  nextAtTable() {
+    this.game.nextAtTable();
+  }
+
+  /** Loses the game, but stays at the table. */
+  giveUp() {
+    this.connection?.send({ type: 'give-up' });
+  }
+
+  /** Leaves the table. */
+  getUp() {
+    this.connection?.send({ type: 'get-up' });
   }
 
   /** Pats or hugs whoever is next to the player. */

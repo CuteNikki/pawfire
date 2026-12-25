@@ -28,6 +28,10 @@ test('reads the events it knows', () => {
   expect(parse({ type: 'move', pose: { ...pose, flies: 'yes' } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });
   expect(parse({ type: 'emote', emote: null })).toEqual({ type: 'emote', emote: null });
+  const move = { from: 52, to: 60, into: 'q' };
+  expect(parse({ type: 'play', move, at: 9 })).toEqual({ type: 'play', move, at: 9 } as never);
+  expect(parse({ type: 'play', move: { ...move, into: 'king' }, at: 9 })).toMatchObject({ move: { from: 52, to: 60 } });
+  expect(parse({ type: 'sit-down', table: 3, seat: 1 })).toEqual({ type: 'sit-down', table: 3, seat: 1 });
   expect(parse({ type: 'touch', touch: 'pat', to: 'someone' })).toEqual({ type: 'touch', touch: 'pat', to: 'someone' });
   expect(parse({ type: 'time', hour: 23, moves: false })).toEqual({ type: 'time', hour: 23, moves: false });
   expect(parse({ type: 'time', zone: 'Asia/Tokyo' })).toEqual({ type: 'time', zone: 'Asia/Tokyo' });
@@ -82,6 +86,12 @@ test('refuses anything else', () => {
     // These take two
     { type: 'emote', emote: 'hug' },
     { type: 'emote', emote: 'openArms', to: 7 },
+    { type: 'sit-down', table: 0, seat: 2 },
+    { type: 'sit-down', table: -1, seat: 0 },
+    { type: 'play', move: { from: null, to: 1.5 }, at: 0 },
+    { type: 'play', move: { from: 'e2', to: 3 }, at: 0 },
+    { type: 'play', move: { to: 3 }, at: 0 },
+    { type: 'play', move: { from: 1, to: 3 } },
     { type: 'touch', touch: 'wave', to: 'someone' },
     { type: 'touch', touch: 'pat' },
     { type: 'cook', food: 'boot' },

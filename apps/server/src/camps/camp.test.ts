@@ -4,7 +4,9 @@ import {
   beside,
   CATCHES,
   DAY_LENGTH,
+  EMPTY_TABLE,
   EVERYONES_CAMP,
+  GAMES,
   hasAurora,
   hasSnow,
   hourAt,
@@ -13,8 +15,12 @@ import {
   landOf,
   OFFER_TIME,
   randomLook,
+  seatAt,
   SNOWBALL,
   SPELL,
+  TABLES,
+  tablesOn,
+  THINK_TIME,
   type Pose,
   type Role,
   type ServerEvent,
@@ -295,6 +301,138 @@ test('a whisper reaches one player and nobody else', () => {
   camp.handle('anna', { type: 'chat', text: 'still there?', to: 'gone' });
   expect(chats(cleo)).toEqual([]);
   expect(chats(anna).length).toBe(1);
+});
+
+describe('at a table', () => {
+  const props = tablesOn(land.props);
+  const table = props.findIndex(({ shape }) => GAMES[shape] === 'ticTacToe');
+  const by = (seat: 0 | 1, away = 0): Pose => {
+    const { x, z } = seatAt(props[table]!, seat);
+    return poseAt(x + away, z);
+  };
+  const put = (to: number) => ({ from: null, to });
+
+  /** Anna and Ben sit at opposite sides, where Anna begins as she was there first, and Cleo watches. */
+  const sitDown = () => {
+    const all = setup();
+    const { camp, join } = all;
+    const [anna, ben, cleo] = [join('anna', by(0)), join('ben', by(1)), join('cleo')];
+    camp.handle('anna', { type: 'sit-down', table, seat: 0 });
+    expect(cleo.at(-1)).toMatchObject({ type: 'table', table, state: { seats: ['anna', null], moves: null } });
+    camp.handle('ben', { type: 'sit-down', table, seat: 1 });
+    const play = (id: string, to: number, at: number) => camp.handle(id, { type: 'play', move: put(to), at });
+    return { ...all, anna, ben, cleo, play };
+  };
+
+  test('a game begins with two, for everyone to see, and goes on until someone wins', () => {
+    const { camp, cleo, play, join } = sitDown();
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', 'ben'], first: 0, moves: [], ended: null } });
+    play('ben', 0, 0);
+    expect(cleo.at(-1)?.type).toBe('table');
+    play('anna', 4, 0);
+    expect(cleo.at(-1)).toMatchObject({ type: 'played', table, move: put(4) });
+    const { length } = cleo;
+    // Not twice, not where something is, not for another position, and not by others
+    play('anna', 0, 1);
+    play('ben', 4, 1);
+    play('ben', 0, 0);
+    play('cleo', 0, 1);
+    expect(cleo.length).toBe(length);
+    play('ben', 0, 1);
+    play('anna', 2, 2);
+    expect(join('dora')[0]).toMatchObject({
+      tables: { [table]: { moves: [put(4), put(0), put(2)] } },
+    });
+    play('ben', 1, 3);
+    play('anna', 6, 4);
+    expect(cleo.at(-1)).toMatchObject({ type: 'table', state: { ended: { winner: 0, how: 'played' } } });
+    // Once more, with the other one beginning
+    camp.handle('anna', { type: 'again' });
+    expect(cleo.at(-1)).toMatchObject({ state: { again: [true, false], moves: { length: 5 } } });
+    camp.handle('ben', { type: 'again' });
+    expect(cleo.at(-1)).toMatchObject({ state: { first: 1, moves: [], ended: null, again: [false, false] } });
+  });
+
+  test('nobody gets a seat that is taken, or far away, or two of them', () => {
+    const { camp, cleo, join } = sitDown();
+    camp.handle('cleo', { type: 'sit-down', table, seat: 0 });
+    expect(cleo.at(-1)).toMatchObject({ type: 'table', state: { seats: ['anna', 'ben'] } });
+    camp.handle('cleo', { type: 'sit-down', table: table ? 0 : 1, seat: 0 });
+    expect(cleo.at(-1)).toMatchObject({ type: 'table', state: { seats: [null, null] } });
+    camp.handle('ben', { type: 'get-up' });
+    camp.handle('anna', { type: 'sit-down', table, seat: 1 });
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', null] } });
+    expect(join('dora')[0]).toMatchObject({ tables: { length: TABLES.length } });
+    camp.handle('dora', { type: 'sit-down', table: 99, seat: 0 });
+  });
+
+  test('giving up, getting up and walking off lose the game', () => {
+    for (const [event, how] of [
+      [{ type: 'give-up' }, 'gaveUp'],
+      [{ type: 'get-up' }, 'left'],
+      [{ type: 'respawn' }, 'left'],
+    ] as const) {
+      const { camp, cleo } = sitDown();
+      camp.handle('anna', event);
+      const said = cleo.findLast((one) => one.type === 'table');
+      expect(said).toMatchObject({ state: { ended: { winner: 1, how } } });
+    }
+    const { camp, clock, cleo } = sitDown();
+    clock.now = 3000;
+    camp.handle('ben', { type: 'move', pose: by(1, 3.5) });
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', null], ended: { winner: 0, how: 'left' } } });
+    // The board is empty again once nobody is there
+    camp.handle('anna', { type: 'get-up' });
+    expect(cleo.at(-1)).toMatchObject({ state: EMPTY_TABLE });
+  });
+
+  test('someone who lost the connection can go on, but only for a while', () => {
+    const { camp, clock, cleo, play } = sitDown();
+    play('anna', 4, 0);
+    camp.leave('ben');
+    expect(cleo.at(-1)).toEqual({ type: 'left', id: 'ben' });
+    clock.now = 5000;
+    camp.goOn();
+    camp.join(
+      'ben2',
+      { type: 'join', name: 'ben', look: randomLook(), camp: null, browser: null, at: by(1), was: 'ben' },
+      () => {},
+    );
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: ['anna', 'ben2'], moves: [put(4)], ended: null } });
+    play('ben2', 0, 1);
+    expect(cleo.at(-1)).toMatchObject({ type: 'played', move: put(0) });
+    // Nobody else can be them
+    camp.join(
+      'eve',
+      { type: 'join', name: 'eve', look: randomLook(), camp: null, browser: null, was: 'anna' },
+      () => {},
+    );
+    expect(cleo.at(-1)).toMatchObject({ type: 'joined' });
+    camp.leave('anna');
+    clock.now = 60_000;
+    camp.goOn();
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, 'ben2'], ended: { winner: 1, how: 'left' } } });
+  });
+
+  test('whoever takes far too long has lost, and their seat is free again', () => {
+    const { camp, clock, cleo } = sitDown();
+    clock.now = THINK_TIME;
+    camp.goOn();
+    expect(cleo.at(-1)).toMatchObject({ state: { ended: null } });
+    clock.now += 1;
+    camp.goOn();
+    expect(cleo.at(-1)).toMatchObject({ state: { seats: [null, 'ben'], ended: { winner: 1, how: 'slow' } } });
+  });
+
+  test('nobody who is hidden sits down', () => {
+    const { camp, join } = setup();
+    const cleo = join('cleo');
+    join('mod', by(0));
+    camp.setRole('mod', 'moderator');
+    camp.haunt('mod', { hidden: true });
+    camp.handle('mod', { type: 'sit-down', table, seat: 0 });
+    expect(cleo.at(-1)).toEqual({ type: 'left', id: 'mod' });
+  });
 });
 
 test('whoever goes under in deep water comes back on the beach, and nowhere else', () => {
