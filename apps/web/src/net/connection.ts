@@ -1,4 +1,4 @@
-import { CLOSE_FULL, CLOSE_GONE, type ClientEvent, type ServerEvent } from '@campfire/shared';
+import { CLOSE_BLOCKED, CLOSE_FULL, CLOSE_GONE, type ClientEvent, type ServerEvent } from '@campfire/shared';
 
 /** Waits between tries to reconnect, in ms. After the last one it gives up. */
 const RETRIES = [500, 1000, 2000, 4000, 8000, 8000, 8000];
@@ -9,8 +9,8 @@ interface Handlers {
   event: (event: ServerEvent) => void;
   /** The connection was lost, and is being tried again. */
   lost: () => void;
-  /** It's over: the camp is full or gone, or the server can't be reached. */
-  failed: (reason: 'full' | 'gone' | 'unreachable') => void;
+  /** It's over: the camp is full or gone, its owner doesn't want the player there, or the server can't be reached. */
+  failed: (reason: 'full' | 'gone' | 'blocked' | 'unreachable') => void;
 }
 
 /** The line to the game server, which picks itself up when it breaks. */
@@ -59,7 +59,8 @@ export class Connection {
 
   private closed(code: number) {
     const wait = RETRIES[this.tries];
-    const reason = ({ [CLOSE_FULL]: 'full', [CLOSE_GONE]: 'gone' } as const)[code] ?? 'unreachable';
+    const reason =
+      ({ [CLOSE_FULL]: 'full', [CLOSE_GONE]: 'gone', [CLOSE_BLOCKED]: 'blocked' } as const)[code] ?? 'unreachable';
     if (reason !== 'unreachable' || !this.welcomed || wait === undefined) {
       this.close();
       this.handlers.failed(reason);

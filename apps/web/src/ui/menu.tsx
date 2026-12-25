@@ -1,4 +1,4 @@
-import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, Signpost, Tent, User } from 'lucide-react';
+import { ArrowLeft, Cat, Fish, LogOut, Play, Settings, Signpost, Tent, User, Users } from 'lucide-react';
 import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { AccountPanel } from './account';
 import { CampPage } from './camp-page';
 import { CampList, CAMPS_SIZE, NewCamp } from './camps';
 import { CollectionCount, CollectionList } from './collection';
+import { AskingCount, FriendList } from './friends';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
@@ -20,7 +21,8 @@ import { SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
-export type MenuPage = 'list' | 'character' | 'catches' | 'camp' | 'camps' | 'new-camp' | 'settings' | 'account';
+export type MenuPage =
+  'list' | 'character' | 'catches' | 'camp' | 'camps' | 'new-camp' | 'friends' | 'settings' | 'account';
 
 /** Where Escape and the arrow lead from a page, unless it's the list. */
 const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
@@ -138,9 +140,10 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
     const before = page && BEFORE[page];
     onPageChange(before === undefined ? 'list' : before);
   };
-  const showCamps = () => {
+  /** One that may tell about a camp that couldn't be joined, but not about the last time. */
+  const show = (page: MenuPage) => {
     useStore.setState({ error: null });
-    onPageChange('camps');
+    onPageChange(page);
   };
   const shared = {
     'aria-describedby': undefined,
@@ -193,10 +196,17 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
               Camp
             </Entry>
             {hasAccounts && (
-              <Entry onClick={showCamps}>
-                <Signpost />
-                Other camps
-              </Entry>
+              <>
+                <Entry onClick={() => show('camps')}>
+                  <Signpost />
+                  Other camps
+                </Entry>
+                <Entry onClick={() => show('friends')}>
+                  <Users />
+                  Friends
+                  <AskingCount className='ml-auto' />
+                </Entry>
+              </>
             )}
             <Entry onClick={() => onPageChange('settings')}>
               <Settings />
@@ -240,6 +250,12 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
         <DialogContent {...shared} className={SETTINGS_SIZE}>
           <Heading onBack={back}>Your camp</Heading>
           <NewCamp onMade={(target) => session.move(target)} />
+        </DialogContent>
+      )}
+      {page === 'friends' && (
+        <DialogContent {...shared} className={CAMPS_SIZE}>
+          <Heading onBack={back}>Friends</Heading>
+          <FriendList onJoin={(target) => session.move(target)} />
         </DialogContent>
       )}
       {page === 'settings' && (

@@ -1,12 +1,15 @@
-import { Crown, MessageCircle, Users } from 'lucide-react';
+import { Crown, Ellipsis, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { MAX_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { askFriend, ASKS, blockPlayer, relationTo } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
-import { useStore } from '@/store';
+import { useStore, type Someone } from '@/store';
+
+import { blockQuestion, Sure } from './sure';
 
 /** Whether Tab is held. Whoever is going through the buttons with it keeps it for that. */
 function useTabHeld() {
@@ -31,6 +34,110 @@ function useTabHeld() {
   }, []);
 
   return held;
+}
+
+/** What can be done about someone, besides writing to them. */
+function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const relation = useStore(({ friends }) => relationTo(id, friends));
+  const [blocking, setBlocking] = useState(false);
+  if (blocking) {
+    return (
+      <Sure
+        question={blockQuestion(name)}
+        action='Block'
+        onYes={() => {
+          void blockPlayer(id, name);
+          onDone();
+        }}
+        onNo={onDone}
+      />
+    );
+  }
+  return (
+    <div className='grid grid-cols-2 gap-2'>
+      <Button
+        variant='outline'
+        size='sm'
+        className='font-bold'
+        disabled={relation !== null && relation !== 'asking'}
+        onClick={() => {
+          void askFriend(id, name);
+          onDone();
+        }}
+      >
+        {relation ? ASKS[relation].label : 'Add friend'}
+      </Button>
+      <Button
+        variant='outline'
+        size='sm'
+        className='font-bold'
+        disabled={relation === 'blocked'}
+        onClick={() => setBlocking(true)}
+      >
+        Block
+      </Button>
+    </div>
+  );
+}
+
+interface RowProps {
+  id: string;
+  someone: Someone;
+  isYou: boolean;
+  onWhisper: () => void;
+}
+
+function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper }: RowProps) {
+  const hasAccounts = useStore((state) => state.account !== null);
+  const [open, setOpen] = useState(false);
+  return (
+    <li className='grid gap-2 px-1.5 py-1'>
+      <div className='flex items-center gap-3'>
+        <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
+          {portrait && <img src={portrait} alt='' className='size-full' />}
+        </span>
+        <span className='flex min-w-0 flex-1 items-center gap-1.5 font-bold'>
+          <span className='truncate'>{name}</span>
+          {isOwner && (
+            <span title='Owns this camp' className='shrink-0 text-primary'>
+              <Crown aria-hidden className='size-4' />
+              <span className='sr-only'>Owns this camp</span>
+            </span>
+          )}
+        </span>
+        {isYou ? (
+          <span className='rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground'>You</span>
+        ) : (
+          <span className='flex shrink-0'>
+            <Button
+              variant='ghost'
+              size='icon'
+              className='rounded-full'
+              aria-label={`Whisper to ${name}`}
+              title='Whisper'
+              onClick={onWhisper}
+            >
+              <MessageCircle />
+            </Button>
+            {hasAccounts && (
+              <Button
+                variant='ghost'
+                size='icon'
+                className='rounded-full'
+                aria-label={`More about ${name}`}
+                title='More'
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+              >
+                <Ellipsis />
+              </Button>
+            )}
+          </span>
+        )}
+      </div>
+      {open && <PlayerActions id={id} name={name} onDone={() => setOpen(false)} />}
+    </li>
+  );
 }
 
 /** How many players there are. Click it, or hold Tab, to see who. */
@@ -71,40 +178,17 @@ export function PlayerList() {
       >
         <p className='truncate px-3.5 pt-3 font-bold'>{about?.name}</p>
         <ul className='flex scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col overflow-y-auto p-2'>
-          {rows.map(([id, { name, isOwner, portrait }]) => (
-            <li key={id} className='flex items-center gap-3 px-1.5 py-1'>
-              <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
-                {portrait && <img src={portrait} alt='' className='size-full' />}
-              </span>
-              <span className='flex min-w-0 flex-1 items-center gap-1.5 font-bold'>
-                <span className='truncate'>{name}</span>
-                {isOwner && (
-                  <span title='Owns this camp' className='shrink-0 text-primary'>
-                    <Crown aria-hidden className='size-4' />
-                    <span className='sr-only'>Owns this camp</span>
-                  </span>
-                )}
-              </span>
-              {id === you ? (
-                <span className='rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground'>
-                  You
-                </span>
-              ) : (
-                <Button
-                  variant='ghost'
-                  size='icon'
-                  className='rounded-full'
-                  aria-label={`Whisper to ${name}`}
-                  title='Whisper'
-                  onClick={() => {
-                    setClicked(false);
-                    useStore.setState({ whisperTo: { id, name, write: true } });
-                  }}
-                >
-                  <MessageCircle />
-                </Button>
-              )}
-            </li>
+          {rows.map(([id, someone]) => (
+            <PlayerRow
+              key={id}
+              id={id}
+              someone={someone}
+              isYou={id === you}
+              onWhisper={() => {
+                setClicked(false);
+                useStore.setState({ whisperTo: { id, name: someone.name, write: true } });
+              }}
+            />
           ))}
         </ul>
         {rows.length === 1 && (

@@ -2,6 +2,8 @@ import { clockTime, hourIn } from '@campfire/shared';
 import { aboutWord, RULES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
+import { Picture } from './picture';
+
 /** How many there are at most. More are found by typing on. */
 export const MOST_SUGGESTIONS = 8;
 
@@ -29,6 +31,12 @@ const About = ({ children }: { children: string }) => (
 /** What to finish the typed text with, above the text field. */
 export function Suggestions({ id, suggestions, selected, onPick }: Props) {
   const players = useStore((state) => state.players);
+  /** Not everyone is at the camp. */
+  const friends = useStore((state) => state.friends);
+  const lookOf = (id: string) =>
+    Object.values(friends ?? {})
+      .flat()
+      .find((one) => one.id === id)?.look;
 
   return (
     <div
@@ -41,6 +49,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
       {suggestions.map((suggestion, i) => {
         const someone = 'someone' in suggestion ? suggestion.someone : null;
         const portrait = someone && players[someone.id]?.portrait;
+        const look = someone && !portrait && lookOf(someone.id);
         return (
           <button
             type='button'
@@ -91,6 +100,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
               <>
                 <span className='size-7 shrink-0 overflow-hidden rounded-full bg-secondary'>
                   {portrait && <img src={portrait} alt='' className='size-full' />}
+                  {look && <Picture look={look} />}
                 </span>
                 <span className='truncate font-bold'>@{someone.name}</span>
               </>

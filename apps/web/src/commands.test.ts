@@ -43,7 +43,17 @@ test('never takes a command that went wrong for a message', () => {
 });
 
 test('suggests commands, and then names', () => {
-  expect(names('/')).toEqual(['/whisper', '/time', '/weather', '/season', '/gamerules', '/help']);
+  expect(names('/')).toEqual([
+    '/whisper',
+    '/friend',
+    '/block',
+    '/unblock',
+    '/time',
+    '/weather',
+    '/season',
+    '/gamerules',
+    '/help',
+  ]);
   expect(names('/w')).toEqual(['/whisper', '/weather']);
   expect(names('/gamerule')).toEqual(['/gamerules']);
   expect(read('/gamerule dayMinutes 40')).toEqual(read('/gamerules dayMinutes 40'));
@@ -53,6 +63,34 @@ test('suggests commands, and then names', () => {
   expect(names('/whisper @moc')).toEqual(['Mochi', 'Mochi the Cat']);
   expect(names('/w mochi the')).toEqual(['Mochi the Cat']);
   expect(names('/w Mochi hello')).toEqual([]);
+});
+
+test('finds friends, and those who are none', () => {
+  const [ana, bo, cy] = [
+    { id: 'a', name: 'Ana' },
+    { id: 'b', name: 'Bo' },
+    { id: 'c', name: 'Cy' },
+  ];
+  const circle = { friends: [ana], asking: [bo], blocked: [cy] };
+  const friend = (line: string) => readCommand(line, people, circle);
+  expect(friend('/friend')).toEqual({ name: 'friend', action: 'list' });
+  expect(friend('/friends list')).toEqual({ name: 'friend', action: 'list' });
+  expect(friend('/friend add @mochi the cat')).toEqual({ name: 'friend', action: 'add', to: long });
+  expect(friend('/friend remove ana')).toEqual({ name: 'friend', action: 'remove', to: ana });
+  expect(friend('/friend Accept bo')).toEqual({ name: 'friend', action: 'accept', to: bo });
+  expect(friend('/block @Mo')).toEqual({ name: 'block', to: mo });
+  expect(friend('/unblock cy')).toEqual({ name: 'unblock', to: cy });
+  for (const line of ['/friend mochi', '/friend add', '/friend remove Bo', '/friend add Ana', '/block', '/unblock Mo'])
+    expect(friend(line)).toEqual({ error: expect.any(String) });
+
+  const found = (typed: string) =>
+    suggest(typed, people, circle).map((one) => ('someone' in one ? one.someone.name : 'word' in one && one.word));
+  expect(found('/friend a')).toEqual(['add', 'accept']);
+  expect(found('/friend remove @')).toEqual(['Ana']);
+  expect(found('/friend decline ')).toEqual(['Bo']);
+  expect(found('/block @moc')).toEqual(['Mochi', 'Mochi the Cat']);
+  expect(found('/unblock ')).toEqual(['Cy']);
+  expect(isQuestion('/friend')).toBe(true);
 });
 
 test('reads times as words and as on a clock', () => {

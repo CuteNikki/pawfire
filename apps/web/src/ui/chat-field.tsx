@@ -23,20 +23,25 @@ import {
   suggest,
   TIMES,
   usageOf,
+  type Asked,
   type ChangeOf,
+  type Circle,
   type Suggestion,
 } from '@/commands';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, unblock } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { addLine, useStore } from '@/store';
 
+import { statusOf } from './friends';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
 
 function showHelp() {
   for (const command of COMMANDS) {
-    addLine(usageOf(command), command.short ? `${command.about}. Short: /${command.short}` : command.about);
+    const isShorter = command.short && command.short.length < command.name.length;
+    addLine(usageOf(command), isShorter ? `${command.about}. Short: /${command.short}` : command.about);
   }
 }
 
@@ -57,6 +62,20 @@ const SEASON_NOW: Record<Season, string> = {
 };
 const STAYS = ', and stays that way';
 
+function showFriends() {
+  if (!hasAccount()) return;
+  const { friends = [], asking = [] } = useStore.getState().friends ?? {};
+  if (!friends.length && !asking.length) addLine(null, 'No friends here yet. /friend add @name asks someone');
+  for (const { name } of asking) addLine(null, `${name} wants to be friends: /friend accept ${name}`);
+  for (const friend of friends) addLine(null, `${friend.name}: ${statusOf(friend)}`);
+}
+
+/** Changes something about someone, and says how it went. */
+async function tell(action: Promise<boolean>, done: string) {
+  if (await action) addLine(null, done);
+  else addLine(null, "That didn't work. Try again in a moment.", 'error');
+}
+
 /** For a label elsewhere to open it. */
 export const CHAT_INPUT = 'chat-input';
 
@@ -66,6 +85,8 @@ export function ChatField({ session }: { session: Session }) {
   const players = useStore((state) => state.players);
   const you = useStore((state) => state.you);
   const lastWhisper = useStore((state) => state.lastWhisper);
+  const friends = useStore((state) => state.friends);
+  const circle: Circle | undefined = friends ?? undefined;
   const device = useStore((state) => state.device);
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -81,7 +102,7 @@ export function ChatField({ session }: { session: Session }) {
     .flatMap(([id, { name }]) => (id === you ? [] : [{ id, name }]))
     .sort((a, b) => Number(b.id === lastWhisper) - Number(a.id === lastWhisper));
   const suggestions =
-    focused && closedFor !== text ? suggest(text.slice(0, cursor), others).slice(0, MOST_SUGGESTIONS) : [];
+    focused && closedFor !== text ? suggest(text.slice(0, cursor), others, circle).slice(0, MOST_SUGGESTIONS) : [];
   const suggestion = suggestions[Math.min(selected, suggestions.length - 1)];
 
   useEffect(() => {
@@ -180,9 +201,26 @@ export function ChatField({ session }: { session: Session }) {
     for (const name of rule ? [rule] : RULE_NAMES) addLine(`${name} ${ruleText(rules[name])}`, RULES[name].about);
   };
 
+  /** Friends, and those who shouldn't be. */
+  const setFriend = (asked: Extract<Asked, { name: 'friend' | 'block' | 'unblock' }>) => {
+    write('');
+    if (!('to' in asked)) {
+      showFriends();
+      return;
+    }
+    input.current?.blur();
+    const { to } = asked;
+    if (asked.name === 'block') void blockPlayer(to.id, to.name);
+    else if (asked.name !== 'friend') void tell(unblock(to), `You unblocked ${to.name}`);
+    else if (asked.action === 'add') void askFriend(to.id, to.name);
+    else if (asked.action === 'accept') void tell(acceptFriend(to), `You and ${to.name} are friends now`);
+    else if (asked.action === 'decline') void tell(dropFriend(to), `You said no to ${to.name}`);
+    else void tell(dropFriend(to), `You removed ${to.name}`);
+  };
+
   /** Sends what was typed, or keeps it there if something is wrong with it. */
   const submit = () => {
-    const asked = readCommand(text, others);
+    const asked = readCommand(text, others, circle);
     if (asked && 'error' in asked) {
       addLine(null, asked.error, 'error');
       return;
@@ -208,6 +246,10 @@ export function ChatField({ session }: { session: Session }) {
       setRule(asked.rule, asked.change);
       return;
     }
+    if (asked && asked.name !== 'whisper') {
+      setFriend(asked);
+      return;
+    }
     const to = asked?.to ?? whisperTo;
     if (asked) useStore.setState({ whisperTo: to });
     if (to && !players[to.id]) {
@@ -230,6 +272,12 @@ export function ChatField({ session }: { session: Session }) {
     } else if (picked.kind === 'mention') {
       const before = `${text.slice(0, picked.from)}@${picked.someone.name} `;
       write(before + rest.trimStart(), before.length);
+    } else if (picked.kind === 'friend') {
+      if (picked.word === 'list') setFriend({ name: 'friend', action: 'list' });
+      else write(`/friend ${picked.word} @`);
+    } else if (picked.kind === 'person') {
+      // Only written, as it's worth another look
+      write(`${picked.command}@${picked.someone.name}`);
     } else if (picked.kind === 'time') {
       setTime(TIMES[picked.word].change);
     } else if (picked.kind === 'zone') {
@@ -247,7 +295,9 @@ export function ChatField({ session }: { session: Session }) {
       showHelp();
       write('');
     } else {
-      write(picked.command.name === 'whisper' ? '/whisper @' : `/${picked.command.name} `);
+      write(
+        ['whisper', 'block'].includes(picked.command.name) ? `/${picked.command.name} @` : `/${picked.command.name} `,
+      );
     }
   };
 
@@ -316,7 +366,12 @@ export function ChatField({ session }: { session: Session }) {
           if (step) setSelected((suggestions.indexOf(suggestion) + step + suggestions.length) % suggestions.length);
           else if (key === 'Escape') setClosedFor(text);
           // A name that's already there is ready to be sent
-          else if (key === 'Enter' && suggestion.kind === 'mention' && suggestion.whole) return;
+          else if (
+            key === 'Enter' &&
+            (suggestion.kind === 'mention' || suggestion.kind === 'person') &&
+            suggestion.whole
+          )
+            return;
           // Nothing was picked yet, so it only asks
           else if (key === 'Enter' && selected === 0 && isQuestion(text)) return;
           else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);

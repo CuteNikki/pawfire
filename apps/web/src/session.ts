@@ -15,6 +15,7 @@ import type {
 
 import { NO_SUCH_CAMP, setTarget, type Target } from './camps';
 import { buzz } from './device';
+import { hear, relationTo } from './friends';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
 import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
@@ -22,6 +23,7 @@ import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './st
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
   gone: NO_SUCH_CAMP,
+  blocked: "The owner of this camp doesn't let you in.",
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 
@@ -79,6 +81,12 @@ export class Session {
         return { type: 'join', name, look, camp: target?.code ?? null, at: again ? this.game.pose() : undefined };
       },
       event: (event) => {
+        if (event.type === 'friends') {
+          hear(event.news);
+          return;
+        }
+        // Whoever is blocked talks to everyone else
+        if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
         if (connection === this.next) this.arrive();
         this.game.handle(event);
         applyEvent(event);
@@ -98,7 +106,7 @@ export class Session {
           useStore.setState({ moving: false, error: ERRORS[reason] });
           return;
         }
-        if (reason === 'gone') setTarget(null);
+        if (reason === 'gone' || reason === 'blocked') setTarget(null);
         this.leave(ERRORS[reason]);
       },
     });

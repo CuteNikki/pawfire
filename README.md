@@ -2,7 +2,7 @@
 
 A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, fish and sit by the fire, by day and by night, at a camp of your own with up to 11 friends.
 
-It's still early: a friends list, proximity voice chat, cooking and a bigger map are planned.
+It's still early: proximity voice chat, cooking and a bigger map are planned.
 
 ## Run it
 
@@ -27,7 +27,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | Q              | Emote wheel: hold, point and let go, or tap and click                                            |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |
 | E              | Interact with whoever is next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu: your character, your catches, camps, the settings, your account. Again to go back      |
+| Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back           |
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
 | R              | Accept a hug from someone with open arms                                                         |
 | T              | Take out your lantern or torch, or put it away                                                   |
@@ -68,6 +68,15 @@ Friends get there with its six-letter code or the link from Escape > Camp, also 
 
 Only its owner can change a camp, in the menu or with the commands above. Going to another camp works from Escape > Other
 camps. On a server without accounts there's only the one camp, and anyone there can change it.
+
+## Friends
+
+Players with an account can be friends: interact with someone (E), find them in the list of players (Tab), or type `/friend add @name`.
+Escape > Friends shows who is online and at which camp, to join them there or to invite them. At a camp that is only for those with
+an invite, friends just see that someone is online. They see each other's characters, never the names at Discord.
+
+Blocking someone, from the same places or with `/block @name`, keeps them out of your camp and hides what they write. They can't ask to
+be friends either, and aren't told. Guests have no account to block: they only have to leave, and could come back.
 
 ## How it's built
 
@@ -116,7 +125,7 @@ bun test
 bun run build
 ```
 
-The tests for accounts and saved camps are skipped without a database. They need one of their own, as they empty it:
+The tests for accounts, friends and saved camps are skipped without a database. They need one of their own, as they empty it:
 
 ```sh
 docker compose -f compose.dev.yaml exec database createdb -U pawfire pawfire_test

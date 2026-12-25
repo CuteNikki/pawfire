@@ -18,10 +18,26 @@ export interface Someone {
   id: string;
   name: string;
 }
+/** Those the player has something to do with, wherever they are. */
+export type Circle = Record<'friends' | 'asking' | 'blocked', readonly Someone[]>;
+const NOBODY: Circle = { friends: [], asking: [], blocked: [] };
+
+/** What can be done about friends. */
+export const FRIEND_WORDS = {
+  add: 'Asks someone at the camp',
+  accept: 'Says yes to someone who asks',
+  decline: 'Says no, without telling them',
+  remove: 'Ends it',
+  list: 'Who is online, and where',
+};
+export type FriendWord = keyof typeof FRIEND_WORDS;
 
 /** What can be typed into the chat after a slash. */
 export const COMMANDS = [
   { name: 'whisper', short: 'w', needs: '@name message', about: 'Only they can read it' },
+  { name: 'friend', short: 'friends', needs: 'add @name', about: 'Who is online, or adds and removes someone' },
+  { name: 'block', short: null, needs: '@name', about: "They can't come to your camp or talk to you" },
+  { name: 'unblock', short: null, needs: 'name', about: 'Lets them again' },
   { name: 'time', short: null, needs: 'night, 18:30, Berlin', about: 'What time it is, or changes it' },
   { name: 'weather', short: null, needs: 'rain, aurora, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
@@ -160,7 +176,9 @@ export const aboutWord = (picked: Extract<Suggestion, { word: string }>): string
     ? TIMES[picked.word].about
     : picked.kind === 'weather'
       ? SKIES[picked.word]
-      : YEAR[picked.word];
+      : picked.kind === 'friend'
+        ? FRIEND_WORDS[picked.word]
+        : YEAR[picked.word];
 
 /** A word for a time, or one as on a clock, such as 18 or 18:30. */
 function readTime(typed: string): TimeChange | null {
@@ -186,9 +204,32 @@ export type Asked =
   /** Without a rule it asks for all of them, and without a change for that one. */
   | { name: 'rule'; rule: RuleName | null; change: RuleChange | null }
   | { name: 'whisper'; to: Someone; text: string }
+  | { name: 'friend'; action: 'list' }
+  | { name: 'friend'; action: Exclude<FriendWord, 'list'>; to: Someone }
+  | { name: 'block' | 'unblock'; to: Someone }
   | { error: string };
 
-export function readCommand(line: string, others: readonly Someone[]): Asked | null {
+/** Whom a command can be about, and what to say if it's nobody. */
+function peopleFor(command: string, others: readonly Someone[], { friends, asking, blocked }: Circle) {
+  if (command === 'accept' || command === 'decline') return { people: asking, nobody: 'Nobody with that name asks' };
+  if (command === 'remove') return { people: friends, nobody: 'You have no friend with that name' };
+  if (command === 'unblock') return { people: blocked, nobody: "You haven't blocked anyone with that name" };
+  return { people: others, nobody: 'Nobody else here has that name' };
+}
+
+function readFriend(typed: string, others: readonly Someone[], circle: Circle): Asked {
+  const [, word = '', name = ''] = /^(\S*)\s*@?(.*)$/s.exec(typed) ?? [];
+  const action = word.toLowerCase();
+  if (!action || action === 'list') return { name: 'friend', action: 'list' };
+  if (!isOneOf(FRIEND_WORDS, action) || action === 'list')
+    return { error: `Try /friend with one of these: ${Object.keys(FRIEND_WORDS).join(', ')}` };
+  if (!name) return { error: `Write it like this: /friend ${action} @name` };
+  const { people, nobody } = peopleFor(action, others, circle);
+  const to = nameAtStart(name, people);
+  return to ? { name: 'friend', action, to } : { error: nobody };
+}
+
+export function readCommand(line: string, others: readonly Someone[], circle = NOBODY): Asked | null {
   const [, typed, rest = ''] = /^\s*\/(\S*)\s*(.*)$/s.exec(line) ?? [];
   if (typed === undefined) return null;
   const command = COMMANDS.find(({ name, short }) => [name, short].includes(typed.toLowerCase() as Command['name']));
@@ -210,16 +251,19 @@ export function readCommand(line: string, others: readonly Someone[]): Asked | n
     return { error: `Try /${command.name} with one of these: ${Object.keys(WORDS[command.name]).join(', ')}` };
   }
   if (command.name === 'gamerules') return readRule(rest.trim());
+  if (command.name === 'friend') return readFriend(rest.trim(), others, circle);
   const words = rest.replace(/^@/, '');
   if (!words) return { error: `Write it like this: ${usageOf(command)}` };
-  const to = nameAtStart(words, others);
-  if (!to) return { error: 'Nobody else here has that name' };
+  const { people, nobody } = peopleFor(command.name, others, circle);
+  const to = nameAtStart(words, people);
+  if (!to) return { error: nobody };
+  if (command.name !== 'whisper') return { name: command.name, to };
   return { name: 'whisper', to, text: words.slice(to.name.length).trim() };
 }
 
 /** Whether a line is a whole question, such as what time it is, and more would only change that. */
 export function isQuestion(line: string) {
-  const [, asked, rest = ''] = /^\/(time|weather|season|gamerules?)\s*(\w*)\s*$/i.exec(line) ?? [];
+  const [, asked, rest = ''] = /^\/(time|weather|season|gamerules?|friends?)\s*(\w*)\s*$/i.exec(line) ?? [];
   if (!asked) return false;
   return (
     !rest ||
@@ -235,6 +279,9 @@ export type Suggestion =
   | { kind: 'zone'; place: string; zone: string }
   | { kind: 'weather'; word: ChangeOf<'weather'> }
   | { kind: 'season'; word: ChangeOf<'season'> }
+  | { kind: 'friend'; word: FriendWord }
+  /** Whom a command is about, which is written before their name. */
+  | { kind: 'person'; command: string; someone: Someone; whole: boolean }
   | { kind: 'rule'; rule: RuleName }
   /** What to set a rule to. */
   | { kind: 'value'; rule: RuleName; value: string }
@@ -244,7 +291,7 @@ export type Suggestion =
   | { kind: 'mention'; someone: Someone; from: number; whole: boolean };
 
 /** What the text in front of the cursor could become. */
-export function suggest(typed: string, others: readonly Someone[]): Suggestion[] {
+export function suggest(typed: string, others: readonly Someone[], circle = NOBODY): Suggestion[] {
   const start = /^\/(\p{L}*)$/u.exec(typed)?.[1]?.toLowerCase();
   if (start !== undefined) {
     return COMMANDS.filter(({ name, short }) => name.startsWith(start) || short === start).map((command) => ({
@@ -272,13 +319,29 @@ export function suggest(typed: string, others: readonly Someone[]): Suggestion[]
     const values = rule ? Object.keys(RULES[rule].values).filter((value) => value.startsWith(set)) : [];
     return rule ? values.map((value) => ({ kind: 'value', rule, value })) : [];
   }
-  const named = (part: string) => {
+  const named = (part: string, people = others) => {
     const lower = part.toLowerCase();
-    const found = others.filter(({ name }) => name.toLowerCase().startsWith(lower));
+    const found = people.filter(({ name }) => name.toLowerCase().startsWith(lower));
     // Whoever is called exactly that comes before those whose names go on
     const isWhole = ({ name }: Someone) => name.toLowerCase() === lower;
     return [...found.filter(isWhole), ...found.filter((one) => !isWhole(one))];
   };
+  const word = /^\/friends?\s+(\p{L}*)$/iu.exec(typed)?.[1]?.toLowerCase();
+  if (word !== undefined) {
+    const words = Object.keys(FRIEND_WORDS) as FriendWord[];
+    return words.filter((one) => one.startsWith(word)).map((one) => ({ kind: 'friend', word: one }));
+  }
+  const [, command, action, block, name = ''] =
+    /^(\/friends?\s+(add|accept|decline|remove)\s+|\/(block|unblock)\s+)@?(.*)$/isu.exec(typed) ?? [];
+  if (command) {
+    const { people } = peopleFor((action ?? block ?? '').toLowerCase(), others, circle);
+    return named(name, people).map((someone) => ({
+      kind: 'person',
+      command,
+      someone,
+      whole: someone.name.toLowerCase() === name.toLowerCase(),
+    }));
+  }
   const whisper = /^\/w(?:hisper)?\s+@?(.*)$/isu.exec(typed)?.[1];
   const to = whisper === undefined ? [] : named(whisper);
   if (to.length) return to.map((someone) => ({ kind: 'whisper', someone }));

@@ -5,6 +5,7 @@ import './index.css';
 
 import { startAccount } from './account';
 import { startCamps } from './camps';
+import { startFriends } from './friends';
 import { startTheme } from './theme';
 import { App } from './ui/app';
 
@@ -17,6 +18,7 @@ await document.fonts.load('600 16px "Fredoka Variable"').catch(() => undefined);
 startTheme();
 startAccount();
 startCamps();
+startFriends();
 createRoot(root).render(
   <StrictMode>
     <App />

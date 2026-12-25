@@ -1,0 +1,137 @@
+import type { Acquaintance, AskResult, BlockResult, FriendNews, FriendsAnswer } from '@campfire/shared';
+
+import { addLine, useStore } from './store';
+
+const ADDRESS = '/api/friends';
+const FAILED = "That didn't work. Try again in a moment.";
+
+/** What someone is to the player. */
+export type Relation = 'friend' | 'asking' | 'asked' | 'blocked';
+const KINDS: Record<Relation, keyof FriendsAnswer> = {
+  friend: 'friends',
+  asking: 'asking',
+  asked: 'asked',
+  blocked: 'blocked',
+};
+
+/** What asking someone to be friends is called, and whether that's still to be done. */
+export const ASKS: Record<Relation, { label: string; disabled: boolean }> = {
+  friend: { label: 'Friends', disabled: true },
+  asking: { label: 'Be friends', disabled: false },
+  asked: { label: 'Asked', disabled: true },
+  blocked: { label: 'Blocked', disabled: true },
+};
+
+/** What someone at the camp is to the player, if anything. */
+export function relationTo(player: string, friends = useStore.getState().friends): Relation | null {
+  const kinds = Object.keys(KINDS) as Relation[];
+  return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
+}
+
+async function send(method: string, address: string, body?: unknown) {
+  try {
+    const response = await fetch(address, { method, ...(body !== undefined && { body: JSON.stringify(body) }) });
+    return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The number of the last question, as an older answer may come later. */
+let asked = 0;
+
+/** Finds out who the player's friends are, and where. */
+export async function readFriends() {
+  if (useStore.getState().account !== 'signed-in') return;
+  const number = ++asked;
+  const answer = await send('GET', ADDRESS);
+  if (answer && number === asked) useStore.setState({ friends: answer as unknown as FriendsAnswer });
+}
+
+/** Knows the player's friends from now on, whenever they are signed in. */
+export function startFriends() {
+  const check = () => {
+    if (useStore.getState().account === 'signed-in') void readFriends();
+    else {
+      asked++;
+      useStore.setState({ friends: null });
+    }
+  };
+  useStore.subscribe(({ account }, before) => account !== before.account && check());
+  check();
+}
+
+/** Does something about a friend, and shows what came of it. False when it didn't work. */
+async function change(method: string, address: string) {
+  const answer = await send(method, address);
+  await readFriends();
+  return answer !== null;
+}
+export const acceptFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('PUT', `${ADDRESS}/${id}`);
+/** Ends it, says no, or takes asking back. */
+export const dropFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('DELETE', `${ADDRESS}/${id}`);
+/** To the camp the player is at. */
+export const inviteFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('POST', `${ADDRESS}/${id}/invite`);
+export const blockFriend = ({ id }: Pick<Acquaintance, 'id'>) => change('POST', `${ADDRESS}/${id}/block`);
+export const unblock = ({ id }: Pick<Acquaintance, 'id'>) => change('DELETE', `/api/blocks/${id}`);
+
+/** Whether the player has an account. Tells them if they need one. */
+export function hasAccount() {
+  const { account } = useStore.getState();
+  if (account === 'signed-in') return true;
+  addLine(null, account ? 'Sign in first, under Menu > Account' : 'There are no accounts on this server', 'error');
+  return false;
+}
+
+/** Asks someone at the camp to be friends, or says yes if they had asked, and tells in the chat how it went. */
+export async function askFriend(player: string, name: string) {
+  if (!hasAccount()) return;
+  const relation = relationTo(player);
+  const answer = await send('POST', ADDRESS, { player });
+  void readFriends();
+  if (!answer) {
+    addLine(null, FAILED, 'error');
+    return;
+  }
+  const result = answer['result'] as AskResult;
+  if (result === 'asked') addLine(null, `You asked ${name} to be friends`);
+  else if (result === 'friends') addLine(null, `You and ${name} are friends now`);
+  else {
+    const problems = {
+      already: relation === 'friend' ? `${name} is your friend already` : `${name} hasn't answered yet`,
+      blocked: `You blocked ${name}. Unblock them first`,
+      guest: `${name} plays without an account, and needs one to be friends`,
+      gone: `${name} isn't here anymore`,
+      full: 'There is no room for more friends',
+    };
+    addLine(null, problems[result], 'error');
+  }
+}
+
+/** Blocks someone at the camp, and tells in the chat how it went. */
+export async function blockPlayer(player: string, name: string) {
+  if (!hasAccount()) return;
+  const isOwner = useStore.getState().players[useStore.getState().you ?? '']?.isOwner;
+  const answer = await send('POST', '/api/blocks', { player });
+  void readFriends();
+  const result = answer?.['result'] as BlockResult | undefined;
+  if (result === 'blocked') addLine(null, `You blocked ${name}`);
+  else if (result === 'guest' && isOwner)
+    addLine(null, `${name} had to leave, but could come back, as they play without an account`);
+  else if (result === 'guest') addLine(null, `${name} plays without an account, so they can't be blocked`, 'error');
+  else addLine(null, result ? `${name} isn't here anymore` : FAILED, 'error');
+}
+
+/** The server told about a friend. */
+export function hear(news: FriendNews | null) {
+  void readFriends();
+  if (!news) return;
+  const { kind, name, camp } = news;
+  const lines = {
+    asked: `${name} wants to be friends. Answer under Menu > Friends`,
+    accepted: `You and ${name} are friends now`,
+    online: `${name} is online`,
+    invited: `${name} invites you to ${camp}. Join under Menu > Friends`,
+  };
+  addLine(null, lines[kind]);
+}

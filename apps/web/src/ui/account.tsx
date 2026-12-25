@@ -72,8 +72,8 @@ function SignedIn() {
       {deleting ? (
         <>
           <p>
-            Delete your account? Your camp is gone then. Your characters and catches stay in this browser, but are gone
-            from all other devices.
+            Delete your account? Your camp and your friends are gone then. Your characters and catches stay in this
+            browser, but are gone from all other devices.
           </p>
           {/* Not where the button before was, for those who click twice */}
           <div className='grid grid-cols-2 gap-2'>

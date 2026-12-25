@@ -12,6 +12,7 @@ import { CHAT_INPUT } from './chat-field';
 import { ControlsHint } from './controls-hint';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
+import { AskingCount } from './friends';
 import { InteractWheel } from './interact-wheel';
 import { Menu, type MenuPage } from './menu';
 import { OfferButton } from './offer';
@@ -117,6 +118,7 @@ export function Hud({ session }: { session: Session }) {
         <LightButton session={session} />
         <RoundButton
           label='Menu (Esc)'
+          className='pointer-events-auto relative rounded-full bg-card shadow-md'
           aria-haspopup='dialog'
           onClick={({ detail, currentTarget }) => {
             opener.current = detail === 0 ? currentTarget : null;
@@ -124,6 +126,7 @@ export function Hud({ session }: { session: Session }) {
           }}
         >
           <MenuIcon />
+          <AskingCount className='absolute -top-1 -right-1' />
         </RoundButton>
         {/* Small screens have no room for the text field, and leaving is in the menu too */}
         {touch ? (

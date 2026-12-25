@@ -7,16 +7,19 @@ interface Props {
   /** The button in the corner that opens it. */
   button: ReactElement;
   defaultOpen?: boolean;
+  /** For those who open and close it themselves. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
   children: ReactNode;
 }
 
 /** What the menu has while playing, for before joining, when the character is right there already. */
-export function CornerDialog({ title, button, defaultOpen, className, children }: Props) {
+export function CornerDialog({ title, button, defaultOpen = false, open, onOpenChange, className, children }: Props) {
   const clicked = useRef(false);
 
   return (
-    <Dialog defaultOpen={defaultOpen ?? false}>
+    <Dialog {...(open === undefined ? { defaultOpen } : { open })} {...(onOpenChange && { onOpenChange })}>
       <DialogTrigger asChild onClick={({ detail }) => (clicked.current = detail > 0)}>
         {button}
       </DialogTrigger>

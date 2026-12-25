@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react';
+import { Settings, Users } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { cleanText, EVERYONES_CAMP, MAX_NAME_LENGTH } from '@campfire/shared';
@@ -9,8 +9,9 @@ import type { Session } from '@/session';
 import { setName, useStore } from '@/store';
 
 import { AccountPanel, PersonPicture } from './account';
-import { Camps } from './camps';
+import { Camps, CAMPS_SIZE } from './camps';
 import { CornerDialog } from './corner-dialog';
+import { AskingCount, FriendList } from './friends';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
@@ -40,6 +41,38 @@ function Account() {
       }
     >
       <AccountPanel />
+    </CornerDialog>
+  );
+}
+
+/** Where one's friends are, for those who are signed in. */
+function Friends({ session }: { session: Session | null }) {
+  const isSignedIn = useStore((state) => state.account === 'signed-in');
+  const [open, setOpen] = useState(false);
+  if (!isSignedIn) return null;
+  return (
+    <CornerDialog
+      title='Friends'
+      className={CAMPS_SIZE}
+      open={open}
+      onOpenChange={setOpen}
+      button={
+        <RoundButton
+          label='Friends'
+          className='pointer-events-auto relative rounded-full bg-card font-bold shadow-md md:w-auto md:px-4'
+        >
+          <Users />
+          <span className='max-md:sr-only'>Friends</span>
+          <AskingCount className='absolute -top-1 -right-1' />
+        </RoundButton>
+      }
+    >
+      <FriendList
+        onJoin={(target) => {
+          setOpen(false);
+          session?.join(target);
+        }}
+      />
     </CornerDialog>
   );
 }
@@ -124,6 +157,7 @@ export function JoinCard({ session }: { session: Session | null }) {
       </div>
       {/* Where the menu is while playing */}
       <div className='pointer-events-none absolute top-0 right-0 flex gap-2 screen-edges'>
+        <Friends session={session} />
         <Account />
         <CornerDialog
           title='Settings'

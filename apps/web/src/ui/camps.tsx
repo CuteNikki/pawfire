@@ -34,11 +34,12 @@ export const CAMPS_SIZE = 'flex flex-col sm:max-w-md';
 const REFRESH = 5000;
 
 /** On the way to a camp, whether it's from another one or not. */
-const useBusy = () => useStore(({ phase, moving }) => moving || phase === 'joining');
+export const useBusy = () => useStore(({ phase, moving }) => moving || phase === 'joining');
 
 const targetOf = ({ code, name }: CampListing): Target | null => (code === null ? null : { code, name });
 
-function Problem({ children }: { children: string | null }) {
+/** What went wrong, if anything did. */
+export function Problem({ children }: { children: string | null }) {
   return (
     children && (
       <p role='alert' className='text-sm font-semibold text-destructive'>

@@ -1,8 +1,9 @@
-import { Hand, Heart, MessageCircle, Music } from 'lucide-react';
+import { Hand, Heart, MessageCircle, Music, UserCheck, UserPlus } from 'lucide-react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { askFriend, ASKS, relationTo } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
@@ -10,7 +11,7 @@ import { useStore } from '@/store';
 import { ActionKey } from './key';
 import { Wheel, type Slice } from './wheel';
 
-type Interaction = 'pat' | 'hug' | 'dance' | 'whisper';
+type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend';
 
 interface Props {
   session: Session;
@@ -22,6 +23,8 @@ interface Props {
 export function InteractWheel({ session, open, onOpenChange }: Props) {
   const neighbor = useStore((state) => state.neighbor);
   const name = useStore(({ players }) => (neighbor ? players[neighbor.id]?.name : undefined));
+  const hasAccounts = useStore((state) => state.account !== null);
+  const relation = useStore(({ friends }) => (neighbor ? relationTo(neighbor.id, friends) : null));
   const there = neighbor !== null && name !== undefined;
   const shown = open && there;
 
@@ -41,11 +44,22 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     { id: 'hug', label: 'Hug', icon: Heart },
     { id: 'dance', label: 'Dance along', icon: Music, disabled: !neighbor?.dances },
     { id: 'whisper', label: 'Whisper', icon: MessageCircle },
+    ...(hasAccounts
+      ? [
+          {
+            id: 'friend' as const,
+            icon: relation === 'friend' ? UserCheck : UserPlus,
+            ...(relation ? ASKS[relation] : { label: 'Add friend' }),
+          },
+        ]
+      : []),
   ];
   const pick = (interaction: Interaction) => {
     if (interaction === 'dance') session.danceAlong();
-    else if (interaction !== 'whisper') session.touch(interaction);
-    else if (neighbor && name) useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
+    else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
+    else if (!neighbor || !name) return;
+    else if (interaction === 'friend') void askFriend(neighbor.id, name);
+    else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
   };
 
   useEffect(() => {
