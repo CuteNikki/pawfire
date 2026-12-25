@@ -14,9 +14,11 @@ export interface Slice<Id extends string> {
   disabled?: boolean;
 }
 
-const SIZE = 288;
+const SIZE = 304;
 const OUTER = SIZE / 2;
 const INNER = 46;
+/** Where the labels are, a bit further out than the middle of a slice as it's wider there. */
+const LABELS = (OUTER + INNER) / 2 + 6;
 /** Space between the slices. */
 const GAP = 5;
 /** Letting go of the key within this time, in ms, leaves the wheel open to click on. */
@@ -204,7 +206,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           ))}
         </svg>
         {slices.map(({ id, label, icon: Icon, disabled }, i) => {
-          const [x, y] = point(i * angle, (OUTER + INNER) / 2);
+          const [x, y] = point(i * angle, LABELS);
           return (
             <button
               key={id}
