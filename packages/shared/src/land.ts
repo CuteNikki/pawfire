@@ -2,6 +2,8 @@ import { makeCoast, type Plan } from './coast';
 import { BRIDGE, deckTop, DOCK, type Deck } from './deck';
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
+import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
+import { makeNoise, type Noise } from './noise';
 import { Outline } from './outline';
 import { beside, smoothstep, type Point, type Prop, type PropKind } from './props';
 import { between, createRandom } from './random';
@@ -95,11 +97,11 @@ export const SPOTS = {
   ],
 } as const;
 
-/** Half the width of the ways, in metres. */
-const WAY = { main: 1.4, trail: 1 };
 /** Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `most` this much on slopes, or people would just walk over it. */
 const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14 };
 
+/** Half the width of the ways, in metres. */
+const WAY = { main: 1.4, trail: 1 };
 /** Where a way leaves the camp, signs stand this far from the fire and this far beside it. */
 const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4 };
 
@@ -109,7 +111,7 @@ const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
 const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
 
 /** Where a way leads. */
-export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing';
+export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing' | HangoutKind;
 export const GOAL_NAMES: Record<Goal, string> = {
   dock: 'Dock',
   lookout: 'Lookout',
@@ -122,6 +124,9 @@ export interface Way {
   spots: readonly Point[];
   /** Half its width. */
   half: number;
+  grove: 'Grove',
+  meadow: 'Meadow',
+  cove: 'Cove',
 }
 
 interface Hill extends Point {
@@ -136,6 +141,31 @@ const WHOLE = 0.9;
 /** How wide the squares are that things are sorted into, to find those close to a spot. */
 const NEARBY = 4;
 const NOTHING: readonly Prop[] = [];
+interface Goals {
+  to: Goal;
+  at: Point;
+  after: Point[];
+  dock?: Deck;
+  turn: number;
+}
+
+/** Where smaller camps can be: how far from the big one, and from water, in metres, and how many spots to look at. */
+const AWAY = { least: 38, most: 125, river: 12, tries: 6000 };
+/**
+ * How far apart they are, and from wherever else ways lead, and how much the ground there goes up and down, in metres:
+ * less and less of a good place, until there's one. `like` is how much it has to be one in the woods, or out of them.
+ */
+const PLACES = [
+  { apart: 36, level: 0.7, like: 0.8 },
+  { apart: 28, level: 0.9, like: 0.7 },
+  { apart: 24, level: 1.2, like: 0.6 },
+  { apart: 18, level: 1.6, like: 0.5 },
+] as const;
+/** Everything at one is closer to its fire than this, and no way leads through there. */
+const ROOM = { reach: 7.5, way: 5 };
+/** A fire on the beach is this high above the sea, with nothing around it lower than `least`, and there is water this far out from it, in metres. */
+const SHORE = { low: 0.45, high: 0.95, least: 0.05, slope: 0.5, reach: 4, water: [12, 18, 26, 34] } as const;
+
 
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 
@@ -159,6 +189,10 @@ export class Land {
   private hills: Hill[] = [];
   /** The middles of the bridges. */
   private crossings: Point[] = [];
+  /** Smaller places to be, each with a fire. */
+  readonly hangouts: readonly Hangout[];
+  /** All campfires there are, the one in the middle first. */
+  readonly fires: readonly Point[];
   private coast: Field;
   private beach: Field;
   private terrain: Field;
@@ -210,6 +244,8 @@ export class Land {
     const kept = this.standing();
     const isKept = (x: number, z: number, margin: number) =>
       kept.some((spot) => hypot(spot.x - x, spot.z - z) < spot.radius + margin);
+    this.hangouts = kind === 'hub' ? this.placeHangouts(randomFor(8), rough, goals) : [];
+    this.fires = [CAMPFIRE, ...this.hangouts];
     const edge = CLEARING[kind];
     const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge)).filter(
       ({ x, z }) => !isKept(x, z, 1.4),
@@ -217,7 +253,11 @@ export class Land {
     const trails = new Trails(
       plan.half,
       starts,
-      (x, z) => (hypot(x, z) < edge - 1 || isKept(x, z, 1.4) ? null : this.effort(x, z)),
+      (x, z) => {
+        if (hypot(x, z) < edge - 1 || isKept(x, z, 1.4)) return null;
+        const isTaken = this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way);
+        return isTaken ? null : this.effort(x, z);
+      },
       links,
       seed + 1,
     );
@@ -264,6 +304,7 @@ export class Land {
   }
 
   /** Height of the ground as if the beach went on evenly into the sea. */
+    for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
   beachHeight(x: number, z: number) {
     return this.beach.get(x, z);
   }
@@ -321,7 +362,17 @@ export class Land {
     return Math.min(this.pathDistance(x, z), hypot(x, z) - CLEARING[this.kind]);
   }
 
-  /** How far around the fire nothing grows, in metres. */
+  /** The closest campfire. */
+  fireNear(x: number, z: number): Point {
+    let [closest, least]: [Point, number] = [CAMPFIRE, Infinity];
+    for (const fire of this.fires) {
+      const away = hypot(x - fire.x, z - fire.z);
+      if (away < least) [closest, least] = [fire, away];
+    }
+    return closest;
+  }
+
+  /** How far around the fire in the middle nothing grows, in metres. */
   get clearing() {
     return CLEARING[this.kind];
   }
@@ -418,6 +469,20 @@ export class Land {
     // Some of the coast slopes down gently, and some of it doesn't
     const gentle = sin(px * 0.047 + sin(pz * 0.031) * 2) * 0.5 + 0.5;
     const from = BEACH.narrow + (BEACH.wide - BEACH.narrow) * gentle;
+  /** Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air. */
+  private placeLog(at: Point, radius: number, rotation: number, scale: number): Prop {
+    const { half, side, sunk, most } = BEDDED;
+    const log = this.place('log', at, radius, rotation, scale);
+    const below = [half, -half].flatMap((along) =>
+      [side, -side].map((aside) => {
+        // Their length is along x
+        const { x, z } = beside(at, rotation, aside * scale, along * scale);
+        return this.terrainHeight(x, z);
+      }),
+    );
+    return { ...log, y: Math.max(log.y - most, Math.min(log.y, ...below) - sunk) };
+  }
+
     // Always all of it at the camp, which stays dry
     const dry = Math.min(coast, distance < core * 0.6 ? -BEACH.wide : coast);
     const sea = smoothstep(-from, BEACH.out, dry);
@@ -462,27 +527,13 @@ export class Land {
   /** Where the ways lead: to the docks, up the highest hill, and to a beach far away from them. */
   private placeGoals(random: () => number, reach: Trails) {
     const { plan, river } = this;
-    const goals: { to: Goal; at: Point; after: Point[]; dock?: Deck; turn: number }[] = [];
+    const goals: Goals[] = [];
     const shore: { at: Point; turn: number; length: number }[] = [];
     const steps = 160;
     for (let i = 0; i < steps; i++) {
       // Along rays from the camp, so also into the bays
       const angle = (i / steps) * Math.PI * 2;
       for (let distance = plan.level[0]; distance < plan.half - 24; distance += 1.5) {
-  /** Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air. */
-  private placeLog(at: Point, radius: number, rotation: number, scale: number): Prop {
-    const { half, side, sunk, most } = BEDDED;
-    const log = this.place('log', at, radius, rotation, scale);
-    const below = [half, -half].flatMap((along) =>
-      [side, -side].map((aside) => {
-        // Their length is along x
-        const { x, z } = beside(at, rotation, aside * scale, along * scale);
-        return this.terrainHeight(x, z);
-      }),
-    );
-    return { ...log, y: Math.max(log.y - most, Math.min(log.y, ...below) - sunk) };
-  }
-
         const { x, z } = beside(CAMPFIRE, angle, distance);
         if (this.coast.get(x, z) < -4 || this.coast.get(x, z) > -2.4) continue;
         const across = this.coast.get(x + 3, z) - this.coast.get(x - 3, z);
@@ -581,6 +632,85 @@ export class Land {
   /** Where ways leave the camp. Those that begin as one share a sign. */
   private signs(): Prop[] {
     const signs: { at: Point; turn: number; text: string[] }[] = [];
+  /** Finds a place for each of the smaller camps, and has a way lead there. */
+  private placeHangouts(random: () => number, reach: Trails, goals: Goals[]) {
+    const { river } = this;
+    const placed: Hangout[] = [];
+    const top = goals.find(({ to }) => to === 'lookout');
+    if (top) placed.push({ kind: 'lookout', ...top.at, heading: top.turn, clearing: HANGOUTS.lookout.clearing });
+    const kinds = ['cove', 'grove', 'meadow'] as const;
+    const spots = Array.from({ length: AWAY.tries }, () => {
+      const [turn, away] = [random() * Math.PI * 2, between(random, AWAY.least, AWAY.most)];
+      return beside(CAMPFIRE, turn, away);
+    });
+    const isLike: Record<(typeof kinds)[number], (spot: Point, like: number) => boolean> = {
+      cove: ({ x, z }) => this.coast.get(x, z) > -11 && this.coast.get(x, z) < -4 && this.isShore({ x, z }),
+      grove: ({ x, z }, like) => this.coast.get(x, z) < -15 && this.woods(x, z) > like,
+      meadow: ({ x, z }, like) => this.coast.get(x, z) < -15 && this.woods(x, z) < 1 - like,
+    };
+    const ring = (spot: Point, away: number) =>
+      Array.from({ length: 12 }, (_, i) => beside(spot, (i / 12) * Math.PI * 2, away));
+    for (const kind of kinds) {
+      const reaches = kind === 'cove' ? SHORE.reach : ROOM.reach;
+      let spot: Point | undefined;
+      for (const { apart, level, like } of PLACES) {
+        spot ??= spots.find((one) => {
+          if (!isLike[kind](one, like)) return false;
+          if ([...goals.map(({ at }) => at), ...placed].some((other) => flatDistance(other, one) < apart)) return false;
+          if (river && river.bank(one.x, one.z, []).away < AWAY.river) return false;
+          const floor = [one, ...ring(one, 3), ...ring(one, reaches)].map(({ x, z }) => this.terrainHeight(x, z));
+          const [lowest, highest] = [Math.min(...floor), Math.max(...floor)];
+          if (kind === 'cove') return lowest > SHORE.least && highest - lowest < level + SHORE.slope;
+          if (lowest < 0.45 || highest - lowest > level) return false;
+          return ring(one, reaches).every(({ x, z }) => this.effort(x, z) !== null);
+        });
+      }
+      if (!spot) continue;
+      // Open to where people come from
+      const inland = this.seaward(spot) + Math.PI;
+      const [at] =
+        kind === 'cove'
+          ? [beside(spot, inland, ROOM.way + 1.5)]
+          : ring(spot, ROOM.way + 1.5).toSorted((a, b) => reach.lengthTo(a) - reach.lengthTo(b));
+      if (!at || reach.lengthTo(at) === Infinity) continue;
+      const heading = atan2(at.x - spot.x, at.z - spot.z);
+      const { clearing } = HANGOUTS[kind];
+      placed.push({ kind, ...spot, heading, clearing });
+      goals.push({ to: kind, at, after: [beside(spot, heading, clearing - 0.6)], turn: heading });
+    }
+    return placed;
+  }
+
+  /** Which way the sea is. */
+  private seaward({ x, z }: Point) {
+    const [across, along] = [
+      this.coast.get(x + 3, z) - this.coast.get(x - 3, z),
+      this.coast.get(x, z + 3) - this.coast.get(x, z - 3),
+    ];
+    return atan2(across, along);
+  }
+
+  /** Whether it's on the sand, with nothing but the sea in front of it. */
+  private isShore(spot: Point) {
+    const height = this.terrainHeight(spot.x, spot.z);
+    if (height < SHORE.low || height > SHORE.high) return false;
+    const turn = this.seaward(spot);
+    return SHORE.water.every((out) => {
+      const { x, z } = beside(spot, turn, out);
+      return this.terrainHeight(x, z) < 0;
+    });
+  }
+
+  /** The fire of a smaller camp, and what is around it. */
+  private furnish({ kind, x, z, heading }: Hangout): Prop[] {
+    const props = [this.place('campfire', { x, z }, 0.95, heading)];
+    for (const { kind: what, scale, rotation, ...at } of HANGOUTS[kind].furniture) {
+      const [spot, turn] = [beside({ x, z }, heading, at.z, at.x), heading + rotation];
+      props.push(what === 'log' ? this.placeLog(spot, 0.75, turn, scale) : this.place(what, spot, 2.4, turn, scale));
+    }
+    return props;
+  }
+
     for (const { to, spots } of this.ways) {
       const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > SIGN.out[this.kind]);
       const [from, spot] = [spots[i - 1], spots[i]];
@@ -598,7 +728,7 @@ export class Land {
   /** Logs to sit on where the ways end, with something to look at. */
   private seats(goals: ReturnType<Land['placeGoals']>): Prop[] {
     return goals.flatMap(({ to, at, turn }) => {
-      if (to === 'dock') return [];
+      if (to === 'dock' || this.hangouts.some(({ kind }) => kind === to)) return [];
       return [-1, 1].flatMap((side) => {
         const spot = beside(at, turn, to === 'beach' ? 1 : 1.4, side * 1.5);
         return this.isSolid(spot) ? [this.placeLog(spot, 0.75, turn + side * 0.22, 0.95)] : [];
@@ -672,6 +802,7 @@ export class Land {
     // Oaks out in the open, pines close together with small ones at the edge of the woods
     fill(DENSITY.oak, (x, z) => this.woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 1.2));
     fill(DENSITY.pine, (x, z) => {
+      if (this.hangouts.length && this.campDistance(x, z) < 1.8) return false;
       const depth = this.woods(x, z);
       if (random() > depth * depth) return false;
       return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 1);

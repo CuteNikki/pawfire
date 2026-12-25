@@ -5,6 +5,7 @@ import { Decorations } from './decorations';
 import { Island } from './island';
 import { Particles, type Feet } from './particles';
 import { findTents } from './precipitation';
+import { forgetFires } from './settled';
 
 /** Everything that belongs to one island, and is made anew for the next one. */
 export class World {
@@ -17,6 +18,7 @@ export class World {
   constructor(feet: Feet) {
     this.particles = new Particles(this.island.plants, feet);
     findTents();
+    forgetFires();
     this.root.add(this.island.root, this.creatures.root, this.particles.root, this.decorations.root);
   }
 

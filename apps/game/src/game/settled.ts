@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CAMPFIRE } from '@campfire/shared';
+import { HANGOUTS, type Point } from '@campfire/shared';
 
 import { changeShader } from './scatter';
 
@@ -8,8 +8,21 @@ import { changeShader } from './scatter';
 export const SETTLED = { snowCover: { value: 0 }, wetness: { value: 0 } };
 
 const SNOW = new THREE.Color('#f3f8ff').multiplyScalar(1.12);
-/** The fire keeps the ground around it free of snow, this far out in metres. */
+/** A fire keeps the ground around it free of snow, this far out in metres. */
 export const MELTED = 2.3;
+/** How much less snow lies where everyone walks, for the ways to be found: only patches of it are left. */
+const TRODDEN = 0.8;
+/** Something that isn't on this island, for shaders that always have as many. */
+export const NOWHERE = -1000;
+/** The most fires an island has: the one in the middle and those of the smaller camps. */
+const FIRES = 1 + Object.keys(HANGOUTS).length;
+const fires = { value: Array.from({ length: FIRES }, () => new THREE.Vector3(NOWHERE, NOWHERE, 0)) };
+/** Forgets where the fires of the last island were. */
+export const forgetFires = () => fires.value.forEach((spot) => spot.set(NOWHERE, NOWHERE, 0));
+/** Keeps the snow away from one of the island's fires, by how much it burns, from 0 to 1. */
+export function melt(index: number, { x, z }: Point, burns: number) {
+  fires.value[index]?.set(x, z, MELTED * burns);
+}
 
 const NOISE = `
   // 1 above 0, with an edge as soft as a pixel
@@ -110,21 +123,33 @@ export const frosted = <Material extends THREE.Material>(material: Material, sha
     );
   });
 
-/** The ground gets white in patches that grow together, away from the fire and the waves, and darker when it's wet. */
+/**
+ * The ground gets white in patches that grow together, away from fires and the waves, and darker when it's wet. `edge` is
+ * how far it is to the bare ground, which people walk on.
+ */
 export const weathered = <Material extends THREE.Material>(material: Material) =>
   changeShader(material, 'weathered', (shader) => {
     prepare(shader);
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_maps>',
-      `#include <normal_fragment_maps>
+    Object.assign(shader.uniforms, { settledFires: fires });
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 settledFires[${FIRES}];`)
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
       diffuseColor.rgb *= 1.0 - wetness * 0.24;
       if (snowCover > 0.0) {
         float drift = settledNoise(settledAt.xz * 0.45) * 0.6 + settledNoise(settledAt.xz * 1.7) * 0.28 + settledNoise(settledAt.xz * 7.0) * 0.12;
-        float lies = settledAbove(snowCover * 1.12 - 0.06 - drift);
-        float fire = length(settledAt.xz - vec2(${CAMPFIRE.x.toFixed(2)}, ${CAMPFIRE.z.toFixed(2)})) + (drift - 0.5) * 1.6;
-        lies *= settledAbove(fire - ${MELTED.toFixed(2)});
+        // Turned, for its squares not to show
+        vec2 turned = vec2(settledAt.x * 0.8 - settledAt.z * 0.6, settledAt.x * 0.6 + settledAt.z * 0.8);
+        float patches = settledNoise(turned * 0.7) * 0.5 + settledNoise(turned.yx * 1.9) * 0.35 + settledNoise(turned * 5.0) * 0.15;
+        float trodden = 1.0 - smoothstep(-0.55, 0.45, edge + (patches - 0.5) * 1.3);
+        float lies = settledAbove(snowCover * 1.12 - 0.06 - mix(drift, patches, trodden) - trodden * ${TRODDEN.toFixed(2)});
+        for (int i = 0; i < ${FIRES}; i++) {
+          float fire = length(settledAt.xz - settledFires[i].xy) + (drift - 0.5) * 1.6;
+          if (settledFires[i].z > 0.0) lies *= settledAbove(fire - settledFires[i].z);
+        }
         lies *= settledAbove(settledAt.y + (drift - 0.5) * 0.3 - 0.23);
         diffuseColor.rgb = mix(diffuseColor.rgb, snowColor * (0.93 + drift * 0.1), lies);
       }`,
-    );
+      );
   });

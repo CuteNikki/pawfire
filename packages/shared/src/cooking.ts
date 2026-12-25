@@ -51,6 +51,8 @@ export const isFood = (value: unknown): value is Food => (FOODS as readonly unkn
 
 /** How close to the middle of the fire someone has to be to cook on it, in metres. */
 export const COOK_REACH = 2;
+/** How close someone has to be to light a fire, in metres. */
+export const KINDLE_REACH = 3.5;
 
 /** How long someone can take what's offered to them, in ms. */
 export const OFFER_TIME = 30_000;

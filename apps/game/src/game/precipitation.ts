@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
-import { between, isUnderTent, SPOTS, surfaceAt, TENT } from '@campfire/shared';
+import { between, HANGOUTS, isUnderTent, SPOTS, surfaceAt, TENT } from '@campfire/shared';
 
 import { Daylight } from './daylight';
 import { land } from './here';
+import { NOWHERE } from './settled';
 
 /** Rain and snow only fall in a box around the player, which goes along with them, in metres. */
 const BOX = new THREE.Vector3(24, 13, 24);
@@ -20,8 +21,10 @@ const SPLASHES = { count: 220, near: 9, takes: 0.38 };
 /** How wide they get on land and on water, in metres. */
 const WIDE = { land: [0.06, 0.13], water: [0.12, 0.28] } as const;
 
-/** Every island has as many. */
-const TENTS = SPOTS.tents.length;
+/** The most an island has: those of the camp, and of the smaller ones. */
+const TENTS =
+  SPOTS.tents.length +
+  Object.values(HANGOUTS).flatMap(({ furniture }) => furniture.filter(({ kind }) => kind === 'tent')).length;
 
 /** Moves a drop or flake with the box, and keeps it out of the tents and the sea. */
 const FALL = `
@@ -54,9 +57,11 @@ const EDGE = `1.0 - smoothstep(0.32, 0.5, length((at - center).xz) / box.x)`;
 const tents = { value: Array.from({ length: TENTS }, () => new THREE.Vector4()) };
 /** Keeps the rain out of the tents of the island that's there now. */
 export function findTents() {
-  land.props
-    .filter(({ kind }) => kind === 'tent')
-    .forEach(({ x, y, z, rotation }, i) => tents.value[i]?.set(x, y, z, rotation));
+  const there = land.props.filter(({ kind }) => kind === 'tent');
+  tents.value.forEach((tent, i) => {
+    const { x, y, z, rotation } = there[i] ?? { x: NOWHERE, y: NOWHERE, z: NOWHERE, rotation: 0 };
+    tent.set(x, y, z, rotation);
+  });
 }
 findTents();
 

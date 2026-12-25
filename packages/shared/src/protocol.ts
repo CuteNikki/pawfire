@@ -139,6 +139,8 @@ export type ClientEvent =
   | { type: 'release'; at: Point }
   /** Holds something over the fire on a stick: `catch` is what hangs on their rod. */
   | { type: 'cook'; food: Food | 'catch' }
+  /** Lights the campfire they stand at. */
+  | { type: 'kindle' }
   /** Takes it off the fire. Walking off does that too. */
   | { type: 'take' }
   | { type: 'eat' }
@@ -173,6 +175,8 @@ export type ServerEvent =
       campSeason: CampSeason;
     }
   /** The owner changed something about the camp. */
+      /** Which of the island's smaller fires burn. */
+      lit: number[];
   | { type: 'about'; about: CampAbout }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
@@ -213,6 +217,8 @@ export type ServerEvent =
   | { type: 'snack'; id: string; snack: Snack | null; how: 'cook' | 'take' | 'eat' | 'give' | 'get' }
   /** Someone offers what's on their stick, which only the two of them hear about. */
   | { type: 'offer'; id: string; to: string }
+  /** Someone lit one of the smaller fires, or it went out as nobody was there anymore. */
+  | { type: 'fire'; fire: number; lit: boolean }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** That player doesn't take whispers, or not from them. */
@@ -338,6 +344,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'reel':
     case 'take':
     case 'eat':
+    case 'kindle':
       return { type: event.type };
     case 'cook': {
       const { food } = event;

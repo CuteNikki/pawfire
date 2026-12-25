@@ -28,7 +28,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                                                |
 | E              | Interact with whoever is next to you: pat, hug, whisper, add as a friend, block and more. Works like the emote wheel |
 | Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back                               |
-| F              | Do what's offered right there: cook at the fire, fish, eat, or take a floatie from the rack                          |
+| F              | Do what's offered right there: light a fire, cook at it, fish, eat, or take a floatie from the rack                  |
 | R              | Accept a hug from someone with open arms                                                                             |
 | T              | Take out your lantern or torch, or put it away                                                                       |
 | V              | Talk to those close by, while held                                                                                   |
@@ -38,6 +38,10 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
+
+The big island has smaller camps to find: a grove, a meadow, a cove by the sea and a lookout, each with a way that leads there. Their
+fires are out until someone lights them with F, and go out again a while after everyone has left. The one in the middle always burns.
+Whoever gets stuck can go back to it, with 'Back to the fire' in the menu or `/respawn`.
 
 At the fire, F puts something on a stick: a marshmallow, stick bread, a sausage, corn, mushrooms, or the fish on your rod. It
 takes 9 to 15 seconds to be just right, and burns if you forget it. Off the fire it can be eaten, or shared with someone

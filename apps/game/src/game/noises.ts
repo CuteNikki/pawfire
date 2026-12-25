@@ -128,6 +128,11 @@ export class Noises {
     this.at(at, 'wings', REACH.usual);
   }
 
+  /** A campfire is lit, or goes out. */
+  fire(at: Place, lit: boolean) {
+    this.at(at, lit ? 'flare' : 'out', REACH.usual);
+  }
+
   update(seconds: number, everyone: ReadonlyMap<string, Avatar>, ears: Ears, me: Avatar) {
     this.ears = ears;
     for (const id of this.before.keys()) if (!everyone.has(id)) this.before.delete(id);

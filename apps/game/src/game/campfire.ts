@@ -8,7 +8,9 @@ import { outlined, toon } from './toon';
 import { trunk } from './wood';
 
 const COLORS = { stones: ['#83888f', '#94897c', '#6f747e', '#8b8078', '#9a958f'], soot: '#3d3739' };
-const ASH = { edge: '#4d4039', ash: '#6e6562', coal: '#2a2225' };
+const ASH = { edge: '#4d4039', ash: '#6e6562', coal: '#2a2225', hot: '#ff8a3a' };
+/** What the glowing bits look like when they are hot, and when it's out. */
+export const COALS = { hot: new THREE.Color(ASH.hot), cold: new THREE.Color(ASH.coal) };
 /** How far from the fire its stones lie, in metres. */
 const RING = 0.7;
 /** How big they are, one next to the other. Those with a second number have another one lying on the outside. */
@@ -134,13 +136,14 @@ function makeAsh() {
     mergeGeometries(bits.cold.map((bit) => painted(bit, ASH.coal))),
     toon({ vertexColors: true }),
   );
-  const hot = new THREE.Mesh(mergeGeometries(bits.hot), new THREE.MeshBasicMaterial({ color: '#ff8a3a' }));
-  return [ground, cold, hot];
+  const hot = new THREE.Mesh(mergeGeometries(bits.hot), new THREE.MeshBasicMaterial({ color: ASH.hot }));
+  return [ground, cold, hot] as const;
 }
 
-/** What a campfire is made of, without its flames. */
+/** What a campfire is made of, without its flames, and the bits of coal in it that glow while it burns. */
 export function makeCampfire() {
-  const group = new THREE.Group();
-  group.add(makeStones(), makeWood(), ...makeAsh());
-  return group;
+  const root = new THREE.Group();
+  const [ground, cold, hot] = makeAsh();
+  root.add(makeStones(), makeWood(), ground, cold, hot);
+  return { root, coals: hot.material };
 }

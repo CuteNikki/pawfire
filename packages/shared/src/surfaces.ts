@@ -1,5 +1,5 @@
 import { archAt, BRIDGE, deckTop } from './deck';
-import { CAMPFIRE, type Land } from './land';
+import type { Land } from './land';
 import type { Prop, PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
 
@@ -180,10 +180,8 @@ export function topOf(prop: Prop, x: number, z: number) {
 
 /** Whether someone is in the campfire, or so close above it that they feel it. */
 export function isInFire(land: Land, { x, y, z }: { x: number; y: number; z: number }) {
-  return (
-    Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < FIRE.radius &&
-    y < land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z) + FIRE.height + 0.2
-  );
+  const fire = land.fireNear(x, z);
+  return Math.hypot(x - fire.x, z - fire.z) < FIRE.radius && y < land.terrainHeight(fire.x, fire.z) + FIRE.height + 0.2;
 }
 
 /** What carries a player with their feet at `y`: the ground, or a prop that isn't more than `step` above them. */

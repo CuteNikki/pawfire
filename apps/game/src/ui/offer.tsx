@@ -17,6 +17,7 @@ const LABELS: Record<Offer['kind'], string> = {
   hooked: 'Reel in!',
   letGo: 'Let it go',
   throwBack: 'Throw it back',
+  kindle: 'Light the fire',
   cook: 'Cook something',
   cookCatch: 'Cook it',
   takeOff: 'Take it off',

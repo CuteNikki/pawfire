@@ -43,6 +43,8 @@ export interface MoveInput {
   jump: boolean;
   /** Whether they wear a floatie, which carries them where it's deep. */
   floats?: boolean;
+  /** Whether the campfire they're at doesn't burn, and is nothing but wood. */
+  isCold?: boolean;
 }
 
 /** How far a floatie lets someone sink in, in metres. */
@@ -122,7 +124,7 @@ export function step(land: Land, body: Body, input: MoveInput, seconds: number, 
   if (body.y > floor.height) return;
   body.y = floor.height;
   // Nobody stays in a fire for long
-  const hot = floor.prop?.kind === 'campfire';
+  const hot = floor.prop?.kind === 'campfire' && !input.isCold;
   body.rise = hot ? HOT_SPEED : 0;
   body.grounded = !hot;
 }

@@ -1,10 +1,10 @@
-import { CAMPFIRE, isUnderTent, type Nature } from '@campfire/shared';
+import { isUnderTent, type Nature } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
 
 import type { Creatures } from './creatures';
-import { land } from './here';
+import { burningNear, land } from './here';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
@@ -94,7 +94,8 @@ export class Ambience {
     const buzz = bee ? heardFrom(ears, bee, REACH.bee) : { volume: 0, side: 0 };
     loops.bee.set(buzz.volume, buzz.side);
 
-    const fire = heardFrom(ears, { ...CAMPFIRE, y: land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z) }, REACH.fire);
+    const { x, z } = burningNear(ears.x, ears.z);
+    const fire = heardFrom(ears, { x, y: land.terrainHeight(x, z), z }, REACH.fire);
     loops.fire.set(fire.volume, fire.side);
 
     this.nextLook -= seconds;

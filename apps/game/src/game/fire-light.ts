@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 import type { Settings } from '@/settings';
 
+import type { Glowing } from './lamp';
+
 /** For what only the sun has shadows of: a fire would have to draw all of it six more times. */
 export const SUN_ONLY = 2;
 /** For what always stands in the same place, which is all that static shadows are of. */
@@ -19,6 +21,8 @@ const FADES = 1.25;
 /** From this far away, in metres, its shadows fade, until they are gone and don't have to be drawn. */
 const SEEN = { from: 22, to: 28 };
 const SHADOW_PIXELS = 1024;
+/** How long it takes to go out in one fire, and to light up in another one, in seconds. */
+const MOVES = 0.5;
 
 /** Marks everything in a group as standing still, right where it is now. */
 export const keepStill = (root: THREE.Object3D) =>
@@ -48,11 +52,11 @@ export function setLightShadows(light: THREE.PointLight, shadows: Settings['shad
 /** The light of a fire, which throws shadows away from it to all sides. */
 export class FireLight {
   readonly light = new THREE.PointLight('#ff9a4a', BRIGHTNESS.usual, REACH, FADES);
-  private middle = new THREE.Vector3();
+  /** From 0 to 1: it goes out before it moves on to another fire. */
+  private strength = 0;
 
-  constructor(x: number, y: number, z: number) {
-    this.middle.set(x, y, z);
-    this.light.position.copy(this.middle);
+  constructor(public fire: Glowing) {
+    this.light.position.copy(fire.middle);
     const { shadow } = this.light;
     shadow.mapSize.setScalar(SHADOW_PIXELS);
     shadow.camera.near = 0.15;
@@ -66,13 +70,17 @@ export class FireLight {
     setLightShadows(this.light, shadows, SHADOW_PIXELS);
   }
 
-  /** `away` is how far the player is from it, in metres. */
-  update(time: number, away: number) {
+  /** `wanted` is the burning fire that is the closest to the player, whose eyes are there. */
+  update(time: number, seconds: number, wanted: Glowing, eyes: THREE.Vector3) {
+    this.strength = THREE.MathUtils.clamp(this.strength + (wanted === this.fire ? seconds : -seconds) / MOVES, 0, 1);
+    if (this.strength === 0) this.fire = wanted;
+    const { middle, glow } = this.fire;
+    const away = eyes.distanceTo(middle);
     const { light } = this;
     const { usual, flicker } = BRIGHTNESS;
-    light.intensity = usual + (Math.sin(time * 11) + Math.sin(time * 7.3)) * flicker;
+    light.intensity = (usual + (Math.sin(time * 11) + Math.sin(time * 7.3)) * flicker) * this.strength * glow;
     light.position.set(Math.sin(time * 8.1), Math.sin(time * 6.7), Math.sin(time * 9.7)).multiplyScalar(WANDER);
-    light.position.add(this.middle);
+    light.position.add(middle);
     light.shadow.intensity = 1 - THREE.MathUtils.smoothstep(away, SEEN.from, SEEN.to);
     light.shadow.autoUpdate = light.shadow.intensity > 0;
   }

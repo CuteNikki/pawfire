@@ -254,6 +254,9 @@ const CLOSER = 1.5;
 /** How long a light takes to go from one lamp to another, in seconds. */
 const SWITCH = 0.25;
 
+/** Something with a light in its middle, from 0 to 1: a lamp, or a fire that is further away. */
+export type Glowing = Pick<Lamp, 'glow' | 'middle'>;
+
 /** The light of the closest lamps. Only the closest one of all has shadows. */
 export class LampLights {
   readonly root = new THREE.Group();
@@ -261,7 +264,7 @@ export class LampLights {
   private used = LIGHTS;
   private slots = Array.from({ length: LIGHTS }, () => ({
     light: new THREE.PointLight('#ffa552', 0, REACH, FADES),
-    lamp: null as Lamp | null,
+    lamp: null as Glowing | null,
     strength: 0,
   }));
 
@@ -294,7 +297,7 @@ export class LampLights {
     if (first) setLightShadows(first.light, shadows, SHADOW_PIXELS);
   }
 
-  update(lamps: readonly Lamp[], eyes: THREE.Vector3, seconds: number, time: number) {
+  update(lamps: readonly Glowing[], eyes: THREE.Vector3, seconds: number, time: number) {
     const far = new Map(lamps.filter(({ glow }) => glow > 0).map((lamp) => [lamp, lamp.middle.distanceTo(eyes)]));
     const [closest, ...rest] = [...far.keys()]
       .sort((a, b) => (far.get(a) ?? 0) - (far.get(b) ?? 0))
@@ -305,7 +308,7 @@ export class LampLights {
     const kept = first.lamp && far.get(first.lamp);
     const stays = typeof kept === 'number' && closest && kept < (far.get(closest) ?? 0) + CLOSER;
     const shadowed = stays ? first.lamp : (closest ?? null);
-    const lit = [closest, ...rest].filter((lamp) => lamp !== undefined && lamp !== shadowed) as Lamp[];
+    const lit = [closest, ...rest].filter((lamp) => lamp !== undefined && lamp !== shadowed) as Glowing[];
     this.shine(first, shadowed, seconds, time);
     const taken = new Set(others.map(({ lamp }) => lamp));
     const waiting = lit.filter((lamp) => !taken.has(lamp));
@@ -318,7 +321,7 @@ export class LampLights {
   }
 
   /** Goes over to the lamp that is wanted, once the light of the last one is out. */
-  private shine(slot: (typeof this.slots)[number], wanted: Lamp | null, seconds: number, time: number) {
+  private shine(slot: (typeof this.slots)[number], wanted: Glowing | null, seconds: number, time: number) {
     const stays = slot.lamp === wanted && wanted !== null;
     slot.strength = THREE.MathUtils.clamp(slot.strength + (stays ? seconds : -seconds) / SWITCH, 0, 1);
     if (slot.strength === 0) slot.lamp = wanted;

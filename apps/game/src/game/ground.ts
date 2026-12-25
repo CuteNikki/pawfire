@@ -1,6 +1,6 @@
-import { CAMPFIRE, isUnderTent, smoothstep, surfaceAt } from '@campfire/shared';
+import { isUnderTent, smoothstep, surfaceAt } from '@campfire/shared';
 
-import { land } from './here';
+import { burningNear, land } from './here';
 import { MELTED, SETTLED } from './settled';
 
 /** Once this much of the ground is covered, people walk on snow. */
@@ -64,5 +64,7 @@ export function feltAt(x: number, y: number, z: number): Ground | null {
   const ground = groundAt(x, y, z);
   if (SETTLED.snowCover.value < DEEP || !ground || ground === 'wetSand') return ground;
   // On rocks and logs it's too thin for prints, but it still flies up
-  return Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < MELTED ? ground : 'snow';
+  const fire = burningNear(x, z);
+  // Nor is there much where everyone walks
+  return ground === 'dirt' || Math.hypot(x - fire.x, z - fire.z) < MELTED ? ground : 'snow';
 }

@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 
-import { CAMPFIRE, ROCKS, type Prop, type PropKind } from '@campfire/shared';
+import { ROCKS, type Prop, type PropKind } from '@campfire/shared';
 
-import { makeCampfire } from './campfire';
+import { COALS, makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
 import type { Crowd } from './crowd';
 import { makeDeck } from './decks';
 import { Flames } from './fire';
 import { FireLight, keepStill } from './fire-light';
 import { Buoys, makeRack } from './floatie';
-import { land } from './here';
+import { isLit, land } from './here';
 import { Plants } from './plants';
 import { Rustle } from './rustle';
 import type { Air } from './scatter';
 import { Sea } from './sea';
-import { snowy } from './settled';
+import { melt, snowy } from './settled';
 import { makeSign } from './sign';
 import { makeTent } from './tent';
 import { Terrain } from './terrain';
@@ -23,6 +23,12 @@ import { makeOaks, makePines, standing } from './trees';
 import { makeLog } from './wood';
 
 const STONE = '#9ba1a8';
+/** How high above the ground a fire's light comes from, and from how far away it can be seen, in metres. */
+const LIGHT_ABOVE = 1;
+const SEEN = 45;
+/** How long a fire takes to burn after someone lit it, and to go out, in seconds. */
+const CATCHES = 2.2;
+const GOES_OUT = 6;
 
 /** Everything on the island that stands still or moves by itself. */
 export class Island {
@@ -34,9 +40,9 @@ export class Island {
   private sea = new Sea(this.air.time);
   private buoys = new Buoys();
   private trees: readonly Crowd[] = [makePines(this.air), makeOaks(this.air), ...makeRocks()];
-  private flames = new Flames();
-  private embers: THREE.Points;
-  readonly fireLight = new FireLight(CAMPFIRE.x, 1, CAMPFIRE.z);
+  private fires = land.props.filter(({ kind }) => kind === 'campfire').map((prop, i) => new Fire(prop, i));
+  /** There's only one of them, as it's a lot to draw: it's in the fire that is the closest. */
+  readonly fireLight = new FireLight(this.fires[0] as Fire);
 
   constructor() {
     this.root.add(this.terrain.root, this.sea.mesh, ...land.decks.map((deck, i) => makeDeck(deck, i, this.air)));
@@ -54,10 +60,10 @@ export class Island {
       object.scale.setScalar(prop.scale);
       this.root.add(object);
     }
+    this.root.add(...this.fires.map(({ wood }) => wood));
 
-    this.embers = makeEmbers();
     keepStill(this.root);
-    this.root.add(this.makeFire(), this.embers);
+    this.root.add(...this.fires.map(({ root }) => root), this.fireLight.light);
   }
 
   update(seconds: number, visitors: readonly Visitor[], camera: THREE.Camera, eyes: THREE.Vector3) {
@@ -68,17 +74,17 @@ export class Island {
     this.sea.follow(camera.position);
     for (const part of [this.terrain, this.plants, ...this.trees]) part.look(camera.position);
     const time = this.air.time.value;
-    this.flames.update(time);
+    for (const fire of this.fires) fire.update(time, seconds);
     this.buoys.update(time);
-    this.fireLight.update(time, Math.hypot(eyes.x - CAMPFIRE.x, eyes.z - CAMPFIRE.z));
+    const [near] = this.fires
+      .filter(({ glow }) => glow > 0)
+      .toSorted((a, b) => a.middle.distanceTo(eyes) - b.middle.distanceTo(eyes));
+    if (near) this.fireLight.update(time, seconds, near, eyes);
+  }
 
-    const embers = this.embers.geometry.getAttribute('position');
-    for (let i = 0; i < embers.count; i++) {
-      const age = (time * 0.35 + i / embers.count) % 1;
-      const angle = i * 2.4 + time * 0.8;
-      embers.setXYZ(i, Math.cos(angle) * 0.35 * age, 0.4 + age * 2.6, Math.sin(angle) * 0.35 * age);
-    }
-    embers.needsUpdate = true;
+  /** Those that are in sight, but don't have the light. */
+  otherFires(eyes: THREE.Vector3) {
+    return this.fires.filter((fire) => fire !== this.fireLight.fire && fire.middle.distanceTo(eyes) < SEEN);
   }
 
   dispose() {
@@ -97,13 +103,58 @@ export class Island {
       if (object instanceof THREE.InstancedMesh) object.dispose();
     });
   }
+}
 
-  private makeFire() {
-    const group = new THREE.Group();
-    group.position.set(CAMPFIRE.x, land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
+/** A campfire, with its flames, and the embers above them. */
+class Fire {
+  readonly root = new THREE.Group();
+  /** Where its light comes from. */
+  readonly middle: THREE.Vector3;
+  /** What it burns, which stands still. */
+  readonly wood: THREE.Group;
+  /** How much it burns, from 0 to 1. */
+  glow: number;
+  private coals: THREE.MeshBasicMaterial;
+  private flames = new Flames();
+  private embers = makeEmbers();
+
+  /** `index` is which one of the island's it is. */
+  constructor(
+    private prop: Prop,
+    private index: number,
+  ) {
+    const { x, y, z, rotation, scale } = prop;
+    const { root, coals } = makeCampfire();
+    root.position.set(x, y, z);
+    root.rotation.y = rotation;
+    root.scale.setScalar(scale);
+    this.wood = root;
+    this.coals = coals;
+    this.glow = Number(isLit(index));
+    this.middle = new THREE.Vector3(x, y + LIGHT_ABOVE, z);
+    this.root.position.set(x, y, z);
     this.flames.root.position.y = 0.14;
-    group.add(this.flames.root, this.fireLight.light);
-    return group;
+    this.root.add(this.flames.root, this.embers);
+  }
+
+  update(time: number, seconds: number) {
+    const burns = isLit(this.index);
+    this.glow = THREE.MathUtils.clamp(this.glow + (burns ? seconds / CATCHES : -seconds / GOES_OUT), 0, 1);
+    const { glow } = this;
+    this.root.visible = glow > 0;
+    this.coals.color.lerpColors(COALS.cold, COALS.hot, glow);
+    melt(this.index, this.prop, glow);
+    if (!glow) return;
+    this.flames.root.scale.setScalar(glow);
+    this.embers.material.opacity = glow;
+    this.flames.update(time);
+    const embers = this.embers.geometry.getAttribute('position');
+    for (let i = 0; i < embers.count; i++) {
+      const age = (time * 0.35 + i / embers.count) % 1;
+      const angle = i * 2.4 + time * 0.8;
+      embers.setXYZ(i, Math.cos(angle) * 0.35 * age, 0.4 + age * 2.6, Math.sin(angle) * 0.35 * age);
+    }
+    embers.needsUpdate = true;
   }
 }
 
@@ -126,7 +177,6 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) 
     group.add(makeLog(index));
     return group;
   },
-  campfire: makeCampfire,
   tent: makeTent,
   sign: (_air, _index, prop) => makeSign(prop),
   rack: makeRack,
@@ -135,8 +185,10 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) 
 function makeEmbers() {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18 * 3), 3));
-  const embers = new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#ffb45a', size: 0.045 }));
-  embers.position.set(CAMPFIRE.x, land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
+  const embers = new THREE.Points(
+    geometry,
+    new THREE.PointsMaterial({ color: '#ffb45a', size: 0.045, transparent: true }),
+  );
   // They move every frame, past the bounds they started with
   embers.frustumCulled = false;
   return embers;

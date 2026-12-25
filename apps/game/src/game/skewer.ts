@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CAMPFIRE, doneness, stageAt, type Snack, type Stage } from '@campfire/shared';
+import { doneness, stageAt, type Snack, type Stage } from '@campfire/shared';
 
 import type { Cat } from './cat';
 import type { EyesShape, MouthShape } from './cat-paint';
@@ -233,8 +233,9 @@ export class Skewer {
     let slid = 0;
     if (phase === 'roast') {
       const { x, z } = cat.root.position;
-      const out = new THREE.Vector2(x - CAMPFIRE.x, z - CAMPFIRE.z).setLength(OVER_FIRE.away);
-      const [atX, atZ] = [CAMPFIRE.x + out.x, CAMPFIRE.z + out.y];
+      const fire = land.fireNear(x, z);
+      const out = new THREE.Vector2(x - fire.x, z - fire.z).setLength(OVER_FIRE.away);
+      const [atX, atZ] = [fire.x + out.x, fire.z + out.y];
       const high = land.terrainHeight(atX, atZ) + OVER_FIRE.high + sin(time * 1.3) * 0.02;
       cat.chest
         .worldToLocal(target.set(atX, high, atZ))

@@ -10,7 +10,7 @@ import { snowy } from './settled';
 import { drawn, makeOutline, OUTLINE_WIDTH, outlined, thinner, toon } from './toon';
 import { trunk } from './wood';
 
-/** What the two tents are made of, and the sleeping bags in them. */
+/** What tents are made of, and the sleeping bags in them, one after the other. */
 const STYLES = [
   {
     canvas: '#ead6aa',
@@ -31,6 +31,26 @@ const STYLES = [
     foot: '#96432f',
     lining: '#f3dcb0',
     mat: '#6f8794',
+  },
+  {
+    canvas: '#d9a066',
+    seam: '#b57d45',
+    trim: '#5f7f86',
+    patch: '#efd9a8',
+    bag: '#7a8f4e',
+    foot: '#5e7038',
+    lining: '#f2c879',
+    mat: '#8b7a92',
+  },
+  {
+    canvas: '#a7bcc4',
+    seam: '#7f98a2',
+    trim: '#c98a52',
+    patch: '#e8d3a4',
+    bag: '#8c5f86',
+    foot: '#6f4869',
+    lining: '#f0c9a0',
+    mat: '#7d8f6c',
   },
 ] as const;
 type Style = (typeof STYLES)[number];

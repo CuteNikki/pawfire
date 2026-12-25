@@ -14,6 +14,7 @@ import {
   isInFlight,
   isLasting,
   isReachable,
+  KINDLE_REACH,
   Land,
   landOf,
   OFFER_TIME,
@@ -74,6 +75,14 @@ const SLACK = 300;
 /** Whose camp it is: an account's, nobody's, or anyone's on a server without accounts. */
 export type Owner = { account: string } | 'nobody' | 'anyone';
 
+/**
+ * How close someone has to be for a smaller fire to go on burning, in metres, and how long it does after everyone has
+ * left, in ms. The one in the middle never goes out.
+ */
+const KEPT = { near: 14, after: 15_000 };
+
+/** Where players start around the fire: how far from it, and from the edge of its clearing, in metres. */
+const AROUND = { least: 4, edge: 1 };
 /** How far apart players start, and what everyone needs around them, in metres. */
 const APART = 1.6;
 const ROOM = 1;
@@ -106,6 +115,8 @@ function isWashedAshore(land: Land, from: Pose, to: Pose) {
 export class Camp {
   private members = new Map<string, Member>();
   private island: Land | null = null;
+  /** The smaller fires that burn, and when someone was last there. */
+  private fires = new Map<number, number>();
   /** Counts how often positions were sent. */
   private turn = 1;
   /** What time, weather and season it is. */
@@ -159,7 +170,10 @@ export class Camp {
   private decide(details: CampDetails) {
     const isMoved = details.seed !== this.about.seed;
     this.about = { ...this.about, ...details };
-    if (isMoved) this.island = null;
+    if (isMoved) {
+      this.island = null;
+      this.fires.clear();
+    }
     this.broadcast({ type: 'about', about: this.about });
     if (!isMoved) return;
     const taken: Pose[] = [];
@@ -275,6 +289,7 @@ export class Camp {
 
   leave(id: string) {
     const member = this.members.get(id);
+      lit: [...this.fires.keys()],
     if (!member) return;
     this.members.delete(id);
     for (const { heard } of this.members.values()) heard.delete(id);
@@ -447,13 +462,14 @@ export class Camp {
     }
   }
 
-  /** Keeps the clock right, and goes on to the next season once its day has come. */
+  /** Keeps the clock right, goes on to the next season once its day has come, and lets fires go out. */
   goOn() {
     const { time, season } = this.sky;
     this.sky = turnSeason(correctSky(this.sky, this.time, this.today()), this.time, this.today());
     const { campTime, campSeason } = this.skyParts;
     if (campTime !== time) this.broadcast({ type: 'time', id: null, campTime, set: false });
     if (campSeason !== season) this.broadcast({ type: 'season', id: null, campSeason, change: campSeason.season });
+    this.burnDown();
   }
 
   /** Lets fish bite, and get away again. */
@@ -512,9 +528,41 @@ export class Camp {
 
   private cook(player: Player, food: Food | 'catch') {
     const { x, z } = player.pose;
-    const near = Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < COOK_REACH;
+    const fire = this.land.fireNear(x, z);
+    const near = Math.hypot(x - fire.x, z - fire.z) < COOK_REACH && this.burns(this.land.fires.indexOf(fire));
     const what = food === 'catch' ? player.carries : food;
     if (!near || !player.pose.grounded || player.fishing || player.snack || !what) return;
+  private burns(fire: number) {
+    return fire === 0 || this.fires.has(fire);
+  }
+
+  private kindle({ pose }: Player) {
+    const fire = this.land.fireNear(pose.x, pose.z);
+    const index = this.land.fires.indexOf(fire);
+    const near = Math.hypot(pose.x - fire.x, pose.z - fire.z) < KINDLE_REACH;
+    if (!near || !pose.grounded || this.burns(index)) return;
+    this.fires.set(index, this.now());
+    this.broadcast({ type: 'fire', fire: index, lit: true });
+  }
+
+  /** Smaller fires go out a while after everyone has left. */
+  private burnDown() {
+    const now = this.now();
+    for (const [index, seen] of this.fires) {
+      const fire = this.land.fires[index];
+      const isKept = this.members
+        .values()
+        .some(
+          ({ player: { pose }, hidden }) => !hidden && fire && Math.hypot(pose.x - fire.x, pose.z - fire.z) < KEPT.near,
+        );
+      if (isKept) this.fires.set(index, now);
+      else if (now - seen > KEPT.after) {
+        this.fires.delete(index);
+        this.broadcast({ type: 'fire', fire: index, lit: false });
+      }
+    }
+  }
+
     // Something else on the rod would be in the way
     if (player.carries && (food !== 'catch' || !isEdible(player.carries))) return;
     if (player.emote !== 'sit') player.emote = player.dance = null;

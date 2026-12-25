@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
 import {
-  CAMPFIRE,
   canFlyTo,
   DANCE_MOVES,
   describeSnack,
@@ -81,7 +80,7 @@ import { FarShadows } from './far-shadows';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
-import { extras, isHere, land, moveTo } from './here';
+import { extras, fireNear, isHere, land, moveTo, setLit } from './here';
 import { Label, Labels } from './labels';
 import { LampLights } from './lamp';
 import { Noises } from './noises';
@@ -161,6 +160,7 @@ export interface Offer {
     | 'hooked'
     | 'letGo'
     | 'throwBack'
+    | 'kindle'
     | 'cook'
     | 'cookCatch'
     | 'takeOff'
@@ -817,6 +817,7 @@ export class Game {
         this.campTime = event.campTime;
         this.campWeather = event.campWeather;
         this.campSeason = event.campSeason;
+        land.fires.forEach((_, i) => setLit(i, event.lit.includes(i)));
         this.weatherNow = new WeatherNow();
         for (const player of event.players) {
           if (player.id !== event.you) continue;
@@ -916,6 +917,12 @@ export class Game {
         if (!snack) break;
         if (event.to === this.myId) this.treat = { from: event.id, until: now + OFFER_TIME };
         const what = describeSnack(snack, this.clock.time(now));
+      case 'fire': {
+        setLit(event.fire, event.lit);
+        const fire = land.fires[event.fire];
+        if (fire) this.noises.fire({ ...fire, y: land.terrainHeight(fire.x, fire.z) }, event.lit);
+        break;
+      }
         giver.tell([`${what.charAt(0).toUpperCase()}${what.slice(1)}?`], OFFER_SECONDS);
         break;
       }
@@ -1042,7 +1049,7 @@ export class Game {
     this.clearView(eyes);
     const lamps = [...this.everyone().values()].map(({ lamp }) => lamp);
     for (const lamp of lamps) lamp.update(seconds);
-    this.lampLights.update(lamps, eyes, seconds, now / 1000);
+    this.lampLights.update([...lamps, ...this.world.island.otherFires(eyes)], eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
     this.world.island.update(seconds, visitors, this.orbit.camera, eyes);
     const { rain, snow } = this.weatherNow.now;
@@ -1258,23 +1265,26 @@ export class Game {
       return skewer.stage === 'golden' ? 'takeOffDone' : 'takeOff';
     }
     const { x, y, z } = this.body;
-    const far = Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z);
+    const fire = fireNear(x, z);
+    const far = Math.hypot(x - fire.x, z - fire.z);
     const isBusy = skewer.phase || angler.isFishing || this.errand || this.seat || this.sinking !== null;
-    if (far > COOK_OFFERED || !this.body.grounded || isBusy || this.isTouching || isInFire(land, this.body))
-      return null;
+    if (far > COOK_OFFERED || !this.body.grounded || isBusy || this.isTouching) return null;
+    if (fire.burns && isInFire(land, this.body)) return null;
     const caught = angler.carried && angler.caught;
     if (angler.phase && !(caught && isEdible(caught))) return null;
-    this.offerSpot.position.set(CAMPFIRE.x, y + ABOVE_FIRE, CAMPFIRE.z);
+    this.offerSpot.position.set(fire.x, y + ABOVE_FIRE, fire.z);
+    if (!fire.burns) return 'kindle';
     return caught ? 'cookCatch' : 'cook';
   }
 
   /** Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. */
   cook(food: Food | 'catch') {
     if (!this.playing || (this.offer?.kind !== 'cook' && this.offer?.kind !== 'cookCatch')) return;
-    const way = Math.atan2(this.body.x - CAMPFIRE.x, this.body.z - CAMPFIRE.z);
+    const fire = land.fireNear(this.body.x, this.body.z);
+    const way = Math.atan2(this.body.x - fire.x, this.body.z - fire.z);
     const spots = BESIDE_FIRE.map((turned) => ({
-      x: CAMPFIRE.x + Math.sin(way + turned) * COOK_AT,
-      z: CAMPFIRE.z + Math.cos(way + turned) * COOK_AT,
+      x: fire.x + Math.sin(way + turned) * COOK_AT,
+      z: fire.z + Math.cos(way + turned) * COOK_AT,
     }));
     const isFree = ({ x, z }: Point) =>
       !land.isBlocked(x, z) &&
@@ -1283,7 +1293,7 @@ export class Game {
     if (!spot) return;
     if (isLasting(this.currentEmote)) this.stopEmote();
     this.before = this.errand = null;
-    const yaw = Math.atan2(CAMPFIRE.x - spot.x, CAMPFIRE.z - spot.z);
+    const yaw = Math.atan2(fire.x - spot.x, fire.z - spot.z);
     const arrive = () => {
       this.seat = null;
       this.speed = this.body.vx = this.body.vz = 0;
@@ -1307,6 +1317,9 @@ export class Game {
       case 'takeOff':
       case 'takeOffDone':
       case 'takeOffBurning':
+      case 'kindle':
+        this.send({ type: 'kindle' });
+        break;
         this.send({ type: 'take' });
         break;
       case 'eat':
@@ -1352,6 +1365,7 @@ export class Game {
         const spot = { x: this.body.x + Math.sin(yaw) * distance, z: this.body.z + Math.cos(yaw) * distance };
         if (hasFish(land, spot)) return spot;
       }
+    if (this.body.y > THROWS_FROM) return null;
     }
     return null;
   }
@@ -1365,7 +1379,6 @@ export class Game {
   }
 
   private faceTo({ x, z }: Point) {
-    if (this.body.y > THROWS_FROM) return null;
     this.heading = { yaw: Math.atan2(x - this.body.x, z - this.body.z), calm: true };
   }
 
@@ -1644,7 +1657,14 @@ export class Game {
     step(
       land,
       this.body,
-      { x, z, run: this.controls.run, jump, floats: this.me.cat.hasFloatie },
+      {
+        x,
+        z,
+        run: this.controls.run,
+        jump,
+        floats: this.me.cat.hasFloatie,
+        isCold: !fireNear(this.body.x, this.body.z).burns,
+      },
       seconds,
       extras.in(this.seasonSeen),
     );

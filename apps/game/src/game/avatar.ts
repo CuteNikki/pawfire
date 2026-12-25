@@ -25,7 +25,7 @@ import { Cat } from './cat';
 import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
-import { land } from './here';
+import { fireNear, land } from './here';
 import { Label } from './labels';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
@@ -222,7 +222,7 @@ export class Avatar {
     }
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
     this.label.position.y = LABEL_HEIGHT + this.cat.taller;
-    if (isInFire(land, pose)) this.cat.burn();
+    if (isInFire(land, pose) && fireNear(pose.x, pose.z).burns) this.cat.burn();
     // Once it is, it comes up a little now and then
     const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;
     const sinking = !pose.grounded && low && land.isDeep(pose.x, pose.z);

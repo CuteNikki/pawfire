@@ -40,9 +40,9 @@ export function randomSpot(random: () => number): Spot {
   return onGround(x, z);
 }
 
-/** Whether nothing stands within `margin` metres of a spot, and it's `beyond` as many of the camp and off the ways. */
+/** Whether nothing stands within `margin` metres of a spot, and it's `beyond` as many of any camp and off the ways. */
 export function isFree({ x, z }: Spot, margin: number, beyond = 1.9) {
-  if (Math.hypot(x, z) < land.clearing + beyond || land.isOnPath(x, z, margin)) return false;
+  if (land.campDistance(x, z) < beyond || land.isOnPath(x, z, margin)) return false;
   return land.near(x, z).every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + margin);
 }
 

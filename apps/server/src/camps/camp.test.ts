@@ -497,6 +497,51 @@ describe('fishing', () => {
     const wait = (ms: number) => {
       for (const until = game.clock.now + ms; game.clock.now < until; game.clock.now += 50) game.camp.letBite();
     };
+describe('the smaller fires', () => {
+  const grove = land.hangouts.find(({ kind }) => kind === 'grove');
+  if (!grove) throw new Error('No grove');
+  const index = land.fires.indexOf(grove);
+  const atGrove = beside(grove, grove.heading, 1.6);
+  const fires = (inbox: ServerEvent[]) => inbox.filter(({ type }) => type === 'fire');
+
+  test('someone has to light them, which everyone sees, also those who come later', () => {
+    const { camp, join } = setup();
+    const [anna, ben] = [join('anna'), join('ben', poseAt(atGrove.x, atGrove.z))];
+    camp.handle('ben', { type: 'cook', food: 'marshmallow' });
+    expect(ben.some(({ type }) => type === 'snack')).toBe(false);
+    // Nobody can from far away, and the one in the middle burns already
+    camp.handle('anna', { type: 'kindle' });
+    expect(fires(anna)).toEqual([]);
+    camp.handle('ben', { type: 'kindle' });
+    camp.handle('ben', { type: 'kindle' });
+    expect(fires(anna)).toEqual([{ type: 'fire', fire: index, lit: true }]);
+    camp.handle('ben', { type: 'cook', food: 'marshmallow' });
+    expect(ben.at(-1)).toMatchObject({ type: 'snack', how: 'cook' });
+    expect(join('cleo')[0]).toMatchObject({ type: 'welcome', lit: [index] });
+  });
+
+  test('they go out a while after everyone has left', () => {
+    const { camp, clock, join } = setup();
+    const anna = join('anna');
+    join('ben', poseAt(atGrove.x, atGrove.z));
+    camp.handle('ben', { type: 'kindle' });
+    const wait = (seconds: number) => {
+      for (let i = 0; i < seconds; i++) {
+        clock.now += 1000;
+        camp.goOn();
+      }
+    };
+    wait(60);
+    expect(fires(anna)).toHaveLength(1);
+    camp.leave('ben');
+    wait(10);
+    expect(fires(anna)).toHaveLength(1);
+    wait(10);
+    expect(fires(anna).at(-1)).toEqual({ type: 'fire', fire: index, lit: false });
+    expect(join('cleo')[0]).toMatchObject({ lit: [] });
+  });
+});
+
     game.camp.handle('ben', { type: 'cast', at: spot });
     return { ...game, anna, ben, wait };
   };
