@@ -657,15 +657,25 @@ const RECIPES = {
       }),
   },
   /** All around, on leaves and grass: a steady rush, with hardly a drop to be made out in it. */
+  /** All around: a rush that comes and goes, soft taps on leaves and grass, and here and there a drop in a puddle. */
   rain: {
     group: 'nature',
     level: 0.3,
     loops: true,
     make: (random) =>
       both(() => {
-        const seconds = 7;
-        const samples = filter(filter(noise(seconds, random), 'high', 500), 'low', 3800);
-        return goAround(filter(samples, 'low', 7000), 0.5);
+        const seconds = 9;
+        const samples = filter(filter(noise(seconds, random), 'low', 1500), 'high', 220);
+        shape(samples, (time) => 0.16 + 0.1 * wave(seconds, 2)(time) + 0.06 * wave(seconds, 5, 0.4)(time));
+        for (let i = 0; i < 2400; i++) {
+          // Most of them are fine, and large ones sound lower
+          const size = random() ** 4;
+          const length = 0.005 + 0.014 * size + 0.004 * random();
+          const leaf = filter(noise(length, random), 'band', between(random, 1900, 3800) * (1 - 0.55 * size), 0.9);
+          add(samples, shape(leaf, swell(length, 0.2)), random() * seconds, 0.12 + 0.75 * size);
+        }
+        add(samples, drops(seconds - 0.1, random, 150, [650, 2400]), 0, 0.22);
+        return goAround(samples, 0.5);
       }),
   },
   /** As it falls on the cloth. */
