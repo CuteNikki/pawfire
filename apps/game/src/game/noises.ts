@@ -19,10 +19,6 @@ const RUNNING = 6.4;
 const IN_WATER = 0.05;
 /** Someone with a floatie who is this close to how far it lets them in, in metres, is swimming. */
 const AFLOAT = 0.06;
-/** Steps in a puddle are lighter than those of someone who wades. */
-const PUDDLE = { volume: 0.7, pitch: 1.25 };
-/** Someone jumps into one: a splash, but of much less water than the sea has. */
-const JUMPED = { volume: 0.45, harder: 0.3, pitch: 1.4 };
 /** Someone slower than this in the water isn't getting anywhere, in m/s. */
 const DRIFTING = 0.4;
 /**
@@ -106,7 +102,7 @@ export class Noises {
     const ground = feltAt(x, y, z) ?? 'tentFloor';
     const volume = effort(pose) * extra * (isMe ? OWN : 1);
     if (ground === 'puddle') {
-      this.at(pose, 'wade', REACH.steps, { ...PUDDLE, volume: volume * PUDDLE.volume });
+      this.at(pose, 'splat', REACH.steps, { volume });
       return;
     }
     this.at(pose, ground, REACH.steps, { volume });
@@ -120,7 +116,7 @@ export class Noises {
   land(pose: Pose, strength: number, id: string, isMe: boolean) {
     if (pose.y < -IN_WATER && land.terrainHeight(pose.x, pose.z) < 0) return;
     if (feltAt(pose.x, pose.y, pose.z) === 'puddle')
-      this.at(pose, 'splash', REACH.usual, { volume: JUMPED.volume + JUMPED.harder * strength, pitch: JUMPED.pitch });
+      this.at(pose, 'puddle', REACH.usual, { volume: 0.6 + 0.4 * strength });
     this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
     this.step(pose, id, isMe, 1.2);
     if (this.before.get(id)?.bell) this.at(pose, 'bell', REACH.steps, { volume: strength });
