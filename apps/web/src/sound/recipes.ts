@@ -668,14 +668,24 @@ const RECIPES = {
   },
   rainOnTent: {
     group: 'nature',
-    level: 0.4,
+    level: 0.36,
     loops: true,
     make: (random) =>
       both(() => {
-        const seconds = 6;
-        const samples = filter(noise(seconds, random), 'low', 500);
-        for (let i = 0; i < samples.length; i++) samples[i]! *= 0.25;
-        return goAround(add(samples, filter(crackle(seconds, random, 520, 0.006), 'band', 620, 0.6), 0, 2), 0.5);
+        const seconds = 7;
+        // It pours outside, behind the cloth
+        const samples = filter(filter(noise(seconds, random), 'low', 750), 'high', 160);
+        for (let i = 0; i < samples.length; i++) samples[i]! *= 0.1;
+        // Every drop drums on it: the cloth gives way with a soft thump, and here and there a large one comes from the trees
+        for (let i = 0; i < 900; i++) {
+          const size = random() ** 5;
+          const pitch = between(random, 260, 520) * (1 - size * 0.45);
+          const fades = 0.006 + size * 0.014;
+          const one = tone(fades * 6, slide(pitch * 1.5, pitch, fades), hit(0.0018, fades));
+          add(one, shape(filter(noise(fades * 4, random), 'low', 1500), hit(0.001, 0.004)), 0, 0.8);
+          add(samples, one, random() * seconds, 0.07 + size * 0.75);
+        }
+        return goAround(filter(samples, 'low', 2600), 0.5);
       }),
   },
   waves: {
