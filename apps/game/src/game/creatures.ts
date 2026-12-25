@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, surfaceAt, topOf, type Prop } from '@campfire/shared';
+import { between, createRandom, isUnderTent, surfaceAt, topOf, type Prop } from '@campfire/shared';
 
 import { Fireflies } from './fireflies';
 import { land } from './here';
@@ -48,6 +48,8 @@ const COUNTS = { butterflies: 26, bees: 18, ladybugs: 7, dragonflies: 12, birds:
 const some = (kind: keyof typeof COUNTS) => ({ length: Math.round((COUNTS[kind] * land.area) / LAND) });
 /** How far from the middle gulls circle, as shares of half the island, and how many of them. */
 const GULLS = { least: 0.35, most: 0.85, count: 9 };
+/** How far the small ones stay away from tents, how closely they look at the way there, in metres, and how many they try. */
+const TENTS = { margin: 0.35, wings: 0.12, step: 0.3, tries: 12 };
 /** Bees look at this many flowers for the closest one. */
 const FLOWERS = 60;
 /** Birds hop around above this height, where no wave gets, in metres. */
@@ -239,6 +241,26 @@ function fly(animal: Animal, seconds: number, pace: number, agility: number) {
 function turnTo(animal: Animal, heading: number, most: number) {
   const turn = Math.atan2(Math.sin(heading - animal.heading), Math.cos(heading - animal.heading));
   return animal.heading + THREE.MathUtils.clamp(turn, -most, most);
+}
+
+/** Whether a small one gets from one spot to another without flying through a tent. */
+function isClear(from: { x: number; z: number }, to: { x: number; z: number }) {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / TENTS.step);
+  for (let i = 1; i <= steps; i++) {
+    const [x, z] = [from.x + ((to.x - from.x) * i) / steps, from.z + ((to.z - from.z) * i) / steps];
+    // It may be close to one already
+    if (isUnderTent(land, x, z, i === steps ? TENTS.margin : TENTS.wings)) return false;
+  }
+  return true;
+}
+
+/** Stops a small one that came from `x` and `z` at the cloth of a tent, and returns whether it had to. */
+function stopAtTent({ at, speed }: Animal, x: number, z: number) {
+  // One that is in there already gets out
+  if (!isUnderTent(land, at.x, at.z, TENTS.wings) || isUnderTent(land, x, z, TENTS.wings)) return false;
+  at.set(x, at.y, z);
+  speed.set(0, speed.y, 0);
+  return true;
 }
 
 function distanceTo({ at }: Animal, { x, z }: { x: number; z: number }) {
@@ -560,7 +582,9 @@ export class Creatures {
     // None of them leave their flowers for the beach, or the dock
     const visitor = visitors.findIndex(
       ({ still, x, z }) =>
-        still > GUESTS.still && this.flowers.some((flower) => Math.hypot(flower.x - x, flower.z - z) < GUESTS.near),
+        still > GUESTS.still &&
+        !isUnderTent(land, x, z, TENTS.margin) &&
+        this.flowers.some((flower) => Math.hypot(flower.x - x, flower.z - z) < GUESTS.near),
     );
     const someone = visitors[visitor];
     if (!someone) return;
@@ -594,15 +618,19 @@ export class Creatures {
       if (scared && animal.resting) animal.left = 0;
       if (animal.left <= 0) {
         const rests = !animal.resting && Math.random() < 0.45;
-        const flower = pick(this.flowers);
-        const near = Math.hypot(flower.x - animal.home.x, flower.z - animal.home.z) < 9;
-        const spot = near || Math.random() < 0.1 ? flower : animal.home;
-        if (spot === flower) animal.home = flower;
-        animal.target.set(spot.x, spot.y + 0.02, spot.z);
-        if (!rests) {
-          animal.target.x += between(Math.random, -2.5, 2.5);
-          animal.target.z += between(Math.random, -2.5, 2.5);
-          animal.target.y = land.floorHeight(animal.target.x, animal.target.z) + between(Math.random, 0.6, 1.9);
+        for (let i = 0; i < TENTS.tries; i++) {
+          const flower = pick(this.flowers);
+          const near = Math.hypot(flower.x - animal.home.x, flower.z - animal.home.z) < 9;
+          const spot = near || Math.random() < 0.1 ? flower : animal.home;
+          animal.target.set(spot.x, spot.y + 0.02, spot.z);
+          if (!rests) {
+            animal.target.x += between(Math.random, -2.5, 2.5);
+            animal.target.z += between(Math.random, -2.5, 2.5);
+            animal.target.y = land.floorHeight(animal.target.x, animal.target.z) + between(Math.random, 0.6, 1.9);
+          }
+          if (!isClear(animal.at, animal.target)) continue;
+          animal.home = spot;
+          break;
         }
         animal.resting = false;
         animal.left = rests ? between(Math.random, 5, 9) : between(Math.random, 1.5, 4);
@@ -617,6 +645,7 @@ export class Creatures {
       animal.wings = 0.75 + Math.sin(animal.beat) * 0.55;
       return;
     }
+    const { x, z } = animal.at;
     const distance = fly(animal, seconds, visitor ? 2.4 : 1.5, 2.6);
     animal.beat += seconds * 24;
     animal.wings = 0.3 + Math.sin(animal.beat) * 0.95;
@@ -625,6 +654,10 @@ export class Creatures {
     animal.at.y += Math.cos(animal.beat * 0.5) * 0.5 * loose * seconds;
     animal.at.x += Math.sin(this.time * 3.1 + index) * 0.5 * loose * seconds;
     animal.at.z += Math.cos(this.time * 2.7 + index * 2) * 0.5 * loose * seconds;
+    if (stopAtTent(animal, x, z)) {
+      animal.left = 0;
+      if (visitor && this.guest) this.guest.left = 0;
+    }
     // Over heads, never through them
     for (const person of visitors) {
       if (distanceTo(animal, person) > 0.42 || animal.at.y < person.y) continue;
@@ -642,9 +675,10 @@ export class Creatures {
       let next = pick(this.flowers);
       for (let i = 0; i < FLOWERS; i++) {
         const other = pick(this.flowers);
-        if (distanceTo(animal, other) < distanceTo(animal, next) && distanceTo(animal, other) > 0.3) next = other;
+        const isCloser = distanceTo(animal, other) < distanceTo(animal, next) && distanceTo(animal, other) > 0.3;
+        if (isCloser && isClear(animal.at, other)) next = other;
       }
-      animal.home = next;
+      if (isClear(animal.at, next)) animal.home = next;
       animal.left = between(Math.random, 2, 5);
     }
     const { x, y, z } = animal.home;
@@ -654,7 +688,9 @@ export class Creatures {
       y + 0.09 + Math.sin(hover * 1.7) * 0.05,
       z + Math.cos(hover * 0.8) * 0.09,
     );
+    const { x: beforeX, z: beforeZ } = animal.at;
     fly(animal, seconds, 2.2, 5);
+    if (stopAtTent(animal, beforeX, beforeZ)) animal.left = 0;
     animal.beat += seconds * 70;
     animal.wings = 0.35 + Math.sin(animal.beat) * 0.6;
   }
