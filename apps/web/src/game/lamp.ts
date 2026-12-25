@@ -241,7 +241,7 @@ export class Lamp {
 }
 
 /** How many lamps can give light at once. */
-const LIGHTS = 8;
+const LIGHTS = 12;
 const BRIGHTNESS = { usual: 2.4, flicker: 0.12 };
 /** How far the light of a lamp gets, in metres, and how quickly it fades: slowly, or it'd burn out whatever is close. */
 const REACH = 7.5;

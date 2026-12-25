@@ -62,8 +62,9 @@ export function GraphicsSettings() {
       />
       <Choices
         label='Lit lamps at once'
-        names={{ 1: '1', 4: '4', 8: '8' }}
-        options={['1', '4', '8']}
+        names={{ 1: '1', 4: '4', 8: '8', 12: '12' }}
+        options={['1', '4', '8', '12']}
+        short
         value={settings.lamps}
         onChange={(lamps) => setSettings({ lamps })}
       />

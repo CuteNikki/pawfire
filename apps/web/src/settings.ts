@@ -7,7 +7,7 @@ export interface Settings {
   shadows: 'off' | 'static' | 'simple' | 'fine';
   shadowDistance: 'near' | 'usual' | 'far';
   /** How many lanterns and torches give light at once. */
-  lamps: '1' | '4' | '8';
+  lamps: '1' | '4' | '8' | '12';
   plants: 'few' | 'some' | 'all';
   particles: 'few' | 'some' | 'all';
   clouds: boolean;
@@ -112,7 +112,7 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
   shadowDistance: ['near', 'usual', 'far'],
-  lamps: ['1', '4', '8'],
+  lamps: ['1', '4', '8', '12'],
   plants: ['few', 'some', 'all'],
   particles: ['few', 'some', 'all'],
   clouds: [true, false],
