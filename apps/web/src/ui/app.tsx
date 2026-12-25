@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { watchDevice } from '@/device';
+import { endLoading } from '@/loading';
 import { Session } from '@/session';
 import { useStore } from '@/store';
 
@@ -21,9 +22,11 @@ export function App() {
     } catch (error) {
       console.error(error);
       useStore.setState({ unsupported: true });
+      endLoading();
       return;
     }
     useStore.setState({ session: created });
+    endLoading();
     return () => {
       created.dispose();
       useStore.setState({ session: null });

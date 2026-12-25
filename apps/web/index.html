@@ -11,8 +11,74 @@
     <meta property="og:description" content="A cozy little island for you and your friends, right in your browser." />
     <meta property="og:type" content="website" />
     <title>Pawfire</title>
+    <style>
+      /* There before anything else has loaded, so its colors are written out: the background is the one in index.css */
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        background: oklch(0.98 0.016 82);
+        transition: opacity 0.4s ease-out;
+      }
+      #loading.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loading div {
+        position: relative;
+        width: 8rem;
+        height: 8rem;
+      }
+      #loading img {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #loading .light {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      /* The light rises by moving two boxes against each other: that goes on while the browser is busy building the world */
+      @media (prefers-reduced-motion: no-preference) {
+        #loading .light {
+          animation: rise 1.8s ease-in-out infinite alternate;
+        }
+        #loading .light img {
+          animation: stay 1.8s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes rise {
+        0%,
+        8% {
+          transform: translateY(100%);
+        }
+        85%,
+        100% {
+          transform: translateY(0);
+        }
+      }
+      @keyframes stay {
+        0%,
+        8% {
+          transform: translateY(-100%);
+        }
+        85%,
+        100% {
+          transform: translateY(0);
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="loading" role="status" aria-label="Loading Pawfire">
+      <div>
+        <img src="/paw.svg" alt="" />
+        <div class="light"><img src="/paw-lit.svg" alt="" /></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
