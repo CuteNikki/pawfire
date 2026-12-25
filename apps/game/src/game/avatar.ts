@@ -282,7 +282,7 @@ export class Avatar {
         sinking,
         depth,
         splashes: pose.grounded && isInPuddle(pose.x, pose.z),
-        rained: SETTLED.rain.value > POURS && !isUnderTent(land, pose.x, pose.z),
+        rain: SETTLED.rain.value < POURS ? 'none' : isUnderTent(land, pose.x, pose.z) ? 'roof' : 'falls',
         floating,
         ducked: this.ducked,
         time,

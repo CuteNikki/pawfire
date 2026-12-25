@@ -30,9 +30,10 @@ const DRY_FEET = 4;
 
 /**
  * Rain takes this long to get through its fur, in seconds. Once it's over, each cat takes a moment of its own until it
- * shakes itself, and one that's too busy for this long is dry by then.
+ * shakes itself, but under a roof it does so at once, without sulking for the first `skips` seconds. One that's too busy
+ * for as long as it takes to dry doesn't.
  */
-const RAIN = { soaks: 10, waits: [0.4, 3.5], dries: 40 } as const;
+const RAIN = { soaks: 3, waits: [0.4, 3.5], dries: 40, skips: 0.7 } as const;
 
 /** How wet a cat is, and how it gets rid of that. */
 export class Wet {
@@ -72,10 +73,10 @@ export class Wet {
     this.time = this.busy = 0;
   }
 
-  /** Whoever was in the rain for long shakes it off once it's over, or under a roof, if it's `free` to. */
-  weather(rained: boolean, free: boolean, seconds: number) {
-    const { soaks, waits, dries } = RAIN;
-    if (rained) {
+  /** Whoever was in the rain shakes it off once it's over, or under a roof, if it's `free` to. */
+  weather(rain: 'none' | 'falls' | 'roof', free: boolean, seconds: number) {
+    const { soaks, waits, dries, skips } = RAIN;
+    if (rain === 'falls') {
       this.rained = Math.min(soaks, this.rained + seconds);
       this.since = 0;
       this.waits = waits[0] + Math.random() * (waits[1] - waits[0]);
@@ -84,10 +85,10 @@ export class Wet {
     if (!this.rained) return;
     this.since += seconds;
     if (this.rained < soaks || this.since > dries) this.rained = Math.max(0, this.rained - seconds);
-    else if (free && (!this.isWet || this.soaked === 'feet') && this.since > this.waits) {
+    else if (free && (!this.isWet || this.soaked === 'feet') && (rain === 'roof' || this.since > this.waits)) {
       this.soaked = 'all';
       this.rained = this.busy = 0;
-      this.time = 0.001;
+      this.time = rain === 'roof' ? skips : 0.001;
     }
   }
 

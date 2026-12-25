@@ -64,7 +64,7 @@ describe('getting wet', () => {
   });
 
   describe('in the rain', () => {
-    const rain = (wet: Wet, seconds: number, { rained = false, free = true } = {}) => {
+    const rain = (wet: Wet, seconds: number, { rained = 'none' as 'none' | 'falls' | 'roof', free = true } = {}) => {
       let hardest = 0;
       for (let time = 0; time < seconds; time += 1 / 60) {
         wet.update(0, true, false, 1 / 60);
@@ -76,25 +76,31 @@ describe('getting wet', () => {
 
     test('it shakes itself once that is over, and only once', () => {
       const wet = new Wet();
-      expect(rain(wet, 15, { rained: true })).toBe(0);
+      expect(rain(wet, 15, { rained: 'falls' })).toBe(0);
       expect(rain(wet, 7)).toBeGreaterThan(0.95);
       expect(wet.soaked).toBe('all');
       expect(rain(wet, 60)).toBe(0);
     });
 
+    test('under a roof it does so at once', () => {
+      const wet = new Wet();
+      rain(wet, 5, { rained: 'falls' });
+      expect(rain(wet, 0.7, { rained: 'roof' })).toBeGreaterThan(0.95);
+    });
+
     test('a few drops are nothing', () => {
       const wet = new Wet();
-      rain(wet, 4, { rained: true });
+      rain(wet, 2, { rained: 'falls' });
       expect(rain(wet, 20)).toBe(0);
     });
 
     test('it waits until it has the time, but dries by itself', () => {
       const wet = new Wet();
-      rain(wet, 15, { rained: true });
+      rain(wet, 15, { rained: 'falls' });
       expect(rain(wet, 10, { free: false })).toBe(0);
       expect(rain(wet, 3)).toBeGreaterThan(0.95);
 
-      rain(wet, 15, { rained: true });
+      rain(wet, 15, { rained: 'falls' });
       rain(wet, 60, { free: false });
       expect(rain(wet, 20)).toBe(0);
     });
@@ -102,7 +108,11 @@ describe('getting wet', () => {
 
   describe('in a puddle', () => {
     /** Its feet are in one for a while, in the rain or not. */
-    const stand = (wet: Wet, seconds: number, { puddle = false, rained = false } = {}) => {
+    const stand = (
+      wet: Wet,
+      seconds: number,
+      { puddle = false, rained = 'none' as 'none' | 'falls' | 'roof' } = {},
+    ) => {
       let hardest = 0;
       for (let time = 0; time < seconds; time += 1 / 60) {
         wet.update(0, true, false, 1 / 60);
@@ -114,7 +124,7 @@ describe('getting wet', () => {
     };
 
     test('its feet get wet, and are shaken once they are out of it, rain or not', () => {
-      for (const rained of [false, true]) {
+      for (const rained of ['none', 'falls'] as const) {
         const wet = new Wet();
         expect(stand(wet, 3, { puddle: true, rained })).toBe(0);
         expect(stand(wet, 3, { rained })).toBeGreaterThan(0.95);
@@ -124,7 +134,7 @@ describe('getting wet', () => {
 
     test('it still shakes all of it once the rain is over, even in there', () => {
       const wet = new Wet();
-      stand(wet, 12, { puddle: true, rained: true });
+      stand(wet, 12, { puddle: true, rained: 'falls' });
       expect(stand(wet, 7, { puddle: true })).toBeGreaterThan(0.95);
       expect(wet.soaked).toBe('feet');
     });
