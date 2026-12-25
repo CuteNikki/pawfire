@@ -20,6 +20,8 @@ import { hear, readFriends, relationTo } from './friends';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
+import { playEvent } from './sound/messages';
+import { sounds } from './sound/sounds';
 import { readBrowser } from './storage';
 import { addLine, applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
 import { Voice } from './voice/voice';
@@ -68,7 +70,7 @@ export class Session {
       if (offer?.kind === 'hooked') buzz();
       useStore.setState({ offer });
     };
-    if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice });
+    if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });
   }
 
   /** Goes to a camp, or to everyone's with null. */
@@ -101,12 +103,13 @@ export class Session {
         return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at };
       },
       event: (event) => {
+        // Whoever is blocked talks to everyone else
+        if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
+        playEvent(event);
         if (event.type === 'friends') {
           hear(event.news);
           return;
         }
-        // Whoever is blocked talks to everyone else
-        if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
         if (connection === this.next) this.arrive();
         if (event.type === 'voice') {
           this.voice.enterCamp(event);

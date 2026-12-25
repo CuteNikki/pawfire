@@ -1,3 +1,4 @@
+import { sounds } from '../sound/sounds';
 import { around, fillFor, LOUD_UNTIL, SILENT_AT, type Ears } from './hearing';
 
 /** How loud it has to be to count as talking, from 0 to 1. */
@@ -61,7 +62,8 @@ export class VoiceSound {
   private loud: number;
   private silenced: boolean;
 
-  constructor(context: AudioContext, track: MediaStreamTrack, options: Options) {
+  constructor(track: MediaStreamTrack, options: Options) {
+    const { context, main } = sounds;
     ({ volume: this.loud, isSilenced: this.silenced } = options);
     const stream = new MediaStream([track]);
     // Chrome only plays voices from elsewhere that an element plays too
@@ -80,7 +82,7 @@ export class VoiceSound {
         })
       : null;
     this.gain = new GainNode(context, { gain: this.silenced ? 0 : this.loud });
-    (this.panner ? this.source.connect(this.panner) : this.source).connect(this.gain).connect(context.destination);
+    (this.panner ? this.source.connect(this.panner) : this.source).connect(this.gain).connect(main);
     this.meter = new Meter(this.source);
   }
 

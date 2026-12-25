@@ -108,7 +108,7 @@ export class Lamp {
   on = false;
   /** Shows it to its owner, for as long as they pick one. */
   tried = false;
-  private kind: Light = 'lantern';
+  kind: Light = 'lantern';
   private paint = toon({ vertexColors: true });
   private kinds: Record<Light, THREE.Group>;
   private flames = new Flames();

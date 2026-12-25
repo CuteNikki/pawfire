@@ -1,5 +1,6 @@
 import type { LocalTrackPublication, Room } from 'livekit-client';
 
+import { sounds } from '../sound/sounds';
 import { addLine, useStore } from '../store';
 import type { Microphone } from './microphone';
 import { VoiceSound, type Heard } from './sound';
@@ -44,7 +45,6 @@ export class Channel {
   constructor(
     private kind: ChannelKind,
     private microphone: Microphone,
-    private context: () => AudioContext,
   ) {}
 
   private get settings() {
@@ -110,7 +110,7 @@ export class Channel {
           isSilenced: isSilenced(identity),
           isPlaced: this.kind === 'near',
         };
-        this.sounds.set(identity, new VoiceSound(this.context(), mediaStreamTrack, options));
+        this.sounds.set(identity, new VoiceSound(mediaStreamTrack, options));
       })
       .on(RoomEvent.TrackUnsubscribed, (_, __, { identity }) => this.silence(identity))
       .on(RoomEvent.Disconnected, () => room === this.room && tryAgain());
@@ -209,6 +209,7 @@ export class Channel {
         else await this.send(room);
         if (room !== this.room) break;
         this.isOn = on;
+        sounds.play(on ? 'talkOn' : 'talkOff');
         this.tell();
       }
     } catch (error) {

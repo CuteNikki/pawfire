@@ -9,6 +9,7 @@ import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
+import { useMenuSound } from '@/sound/interface';
 import { useStore, type Someone } from '@/store';
 
 import { blockQuestion, Sure } from './sure';
@@ -188,6 +189,7 @@ export function PlayerList() {
   const held = useTabHeld();
   const open = clicked || held;
   useCursor(open);
+  useMenuSound(open);
 
   const everyone = Object.entries(players);
   const rows = [...everyone.filter(([id]) => id === you), ...everyone.filter(([id]) => id !== you)];

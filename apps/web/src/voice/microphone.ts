@@ -1,4 +1,5 @@
 import { mouse } from '../mouse';
+import { sounds } from '../sound/sounds';
 import { Meter } from './sound';
 
 const CONSTRAINTS: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -11,8 +12,6 @@ export class Microphone {
   private closed = 0;
   /** How loud the player is, while it's open. */
   meter: Meter | null = null;
-
-  constructor(private context: () => AudioContext) {}
 
   /** What comes out of it, for one more to send. The browser asks the player the first time. */
   async take() {
@@ -35,7 +34,7 @@ export class Microphone {
       if (closed !== this.closed) track?.stop();
       if (!track || closed !== this.closed) throw new Error('No microphone, or nobody needs it anymore');
       this.track = track;
-      this.meter = new Meter(this.context().createMediaStreamSource(stream));
+      this.meter = new Meter(sounds.context.createMediaStreamSource(stream));
       // It was unplugged, or the player took it back
       track.addEventListener('ended', () => track === this.track && this.close());
       return track;

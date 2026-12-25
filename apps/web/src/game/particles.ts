@@ -151,6 +151,20 @@ interface Walker {
   cat: { steps: number; feetTogether: boolean };
 }
 
+/** Hears what everyone's feet do, by their ids. */
+export interface Feet {
+  step: (pose: Pose, id: string) => void;
+  jump: (pose: Pose, id: string) => void;
+  /** Up to 1 for the hardest landing. */
+  land: (pose: Pose, strength: number, id: string) => void;
+  /** They get through plants, up to 1 for the most leaves. */
+  brush: (pose: Pose, amount: number) => void;
+}
+
+/** What flowers sound like next to bushes, and leaves on the ground. */
+const PETALS = 0.3;
+const LITTER = 0.45;
+
 /** Dust and grass from under everyone's feet, what comes off plants, and leaves falling from the trees. */
 export class Particles {
   readonly root = new THREE.Group();
@@ -187,7 +201,10 @@ export class Particles {
   nature: Nature = 'summer';
 
   /** `loose` is what comes off the plants that someone walks through. */
-  constructor(private loose: readonly Loose[]) {
+  constructor(
+    private loose: readonly Loose[],
+    private feet: Feet,
+  ) {
     this.root.add(this.prints.mesh);
     for (const mesh of [this.puffMesh, this.flakeMesh]) {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -301,7 +318,9 @@ export class Particles {
   }
 
   /** What comes off plants, and fallen leaves, when someone moves through them. */
-  private brush({ x, y, z, yaw, speed }: Pose) {
+  private brush(pose: Pose) {
+    const { x, y, z, yaw, speed } = pose;
+    let amount = 0;
     const effort = Math.min(1, speed / 6.4);
     const along = () =>
       new THREE.Vector3(
@@ -312,6 +331,7 @@ export class Particles {
     for (const plant of this.loose) {
       const distance = Math.hypot(plant.x - x, plant.z - z);
       if (distance > plant.radius + TOUCH || y > plant.y + 0.2 || y < plant.y - 1.5) continue;
+      amount = Math.max(amount, plant.kind === 'leaf' ? 1 : PETALS);
       if (random() > 0.15 + effort * 0.45) continue;
       const at = new THREE.Vector3(plant.x, plant.y, plant.z).lerp(
         new THREE.Vector3(x, y + 0.3, z),
@@ -330,7 +350,9 @@ export class Particles {
       if (Math.hypot(flake.at.x - x, flake.at.z - z) > TOUCH) continue;
       flake.speed.copy(along()).multiplyScalar(0.5 + effort * 0.5);
       flake.rested = 0;
+      amount = Math.max(amount, LITTER);
     }
+    if (amount) this.feet.brush(pose, amount);
   }
 
   /** What everyone's feet do to the ground. `eyes` is where the player looks at. */
@@ -350,16 +372,23 @@ export class Particles {
         const hard = (Math.max(last.falls, falls) - LANDING.from) / (LANDING.hardest - LANDING.from);
         if (hard > 0) {
           this.thump(x, y, z, Math.min(1, hard));
+          this.feet.land(pose, Math.min(1, hard), id);
           this.print(pose, 0);
         }
-      } else if (!grounded && last.grounded && falls < 0) this.thump(x, last.y, z, 0);
+      } else if (!grounded && last.grounded && falls < 0) {
+        this.thump(x, last.y, z, 0);
+        this.feet.jump(pose, id);
+      }
       if (Math.hypot(x - brushed.x, z - brushed.z) > BRUSH) {
         this.brush(pose);
         if (grounded) this.step(pose, 0, TRAIL);
         Object.assign(brushed, { x, y, z });
       }
       const steps = grounded && cat.steps !== last.steps;
-      if (steps) this.step(pose, cat.steps % 2 ? 1 : -1, 1);
+      if (steps) {
+        this.step(pose, cat.steps % 2 ? 1 : -1, 1);
+        this.feet.step(pose, id);
+      }
       // Hopping along, both feet leave one where they land
       if (cat.feetTogether) {
         if (steps) this.print(pose, 0);

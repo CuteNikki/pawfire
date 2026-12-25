@@ -4,12 +4,12 @@ import type { ReactNode } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStore } from '@/store';
 
+import { AudioSettings } from './audio-settings';
 import { CONTROLS } from './controls';
 import { GraphicsSettings } from './graphics-settings';
 import { Key } from './key';
 import { PrivacySettings } from './privacy-settings';
 import { ViewSettings } from './view-settings';
-import { VoiceSettings } from './voice-settings';
 
 function ControlsList() {
   const { first, more } = CONTROLS[useStore((state) => state.device)];
@@ -28,7 +28,7 @@ function ControlsList() {
 const TABS = [
   { name: 'Graphics', content: <GraphicsSettings /> },
   { name: 'View', content: <ViewSettings /> },
-  { name: 'Voice', content: <VoiceSettings /> },
+  { name: 'Audio', content: <AudioSettings /> },
   { name: 'Privacy', content: <PrivacySettings /> },
   { name: 'Controls', content: <ControlsList /> },
 ];

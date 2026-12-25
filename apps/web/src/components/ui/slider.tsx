@@ -2,11 +2,14 @@ import { cn } from 'cn';
 import { Slider as SliderPrimitive } from 'radix-ui';
 import * as React from 'react';
 
+import { sounds } from '@/sound/sounds';
+
 /** One value to drag. Its name and the text for its value belong to what gets the focus. */
 function Slider({
   className,
   'aria-label': label,
   'aria-valuetext': text,
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root>) {
   return (
@@ -16,6 +19,10 @@ function Slider({
         'relative flex h-8 w-full cursor-pointer touch-none items-center select-none data-disabled:cursor-default data-disabled:opacity-50',
         className,
       )}
+      onValueChange={(values) => {
+        onValueChange?.(values);
+        sounds.play('tick');
+      }}
       {...props}
     >
       <SliderPrimitive.Track

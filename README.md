@@ -62,6 +62,10 @@ like that after the server has started again, and time has gone on meanwhile.
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 Settings > View is about how you like to see the world: a time and weather of your own, brightness, colors, field of view, and light or dark menus.
 
+Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
+All of it is made by the game itself, in [recipes.ts](apps/web/src/sound/recipes.ts), so there are no files to load. Settings > Audio
+says how loud nature, steps, messages and menus are.
+
 ## Camps
 
 Everyone's camp is always open, and belongs to nobody. Whoever signs in can make one camp of their own under Camps: its
@@ -107,7 +111,7 @@ party always knows who of it is playing, and whoever leads a party still takes i
 
 Players hear those who are close to them: from where they are on the screen, quieter the further away they are, and not at all from 20
 meters on. Voices from further away aren't sent to anyone, not even to a changed browser. A microphone beside someone's name shows that
-theirs is on, and fills up with how loud they are. Hold V to talk, or keep the microphone on with Settings > Voice, where voice chat can be
+theirs is on, and fills up with how loud they are. Hold V to talk, or keep the microphone on with Settings > Audio, where voice chat can be
 turned off too. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice. The microphone beside their name
 stays, struck through, so you still see that they talk to others. The server keeps whom you have muted with your account.
 

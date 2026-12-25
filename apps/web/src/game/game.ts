@@ -62,6 +62,7 @@ import {
 import type { Heard } from '@/voice/sound';
 import type { Places } from '@/voice/voice';
 
+import { Ambience } from './ambience';
 import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
@@ -76,6 +77,7 @@ import { SUN_ONLY } from './fire-light';
 import { PROUD, type Angler } from './fishing';
 import { Island } from './island';
 import { LampLights } from './lamp';
+import { Noises } from './noises';
 import { Particles } from './particles';
 import { Portraits } from './portraits';
 import { Precipitation } from './precipitation';
@@ -205,7 +207,14 @@ export class Game {
   private lampLights = new LampLights();
   private creatures = new Creatures(this.island.plants.flowers);
   private splashes = new Splashes();
-  private particles = new Particles(this.island.plants.loose);
+  private noises = new Noises();
+  private ambience = new Ambience();
+  private particles = new Particles(this.island.plants.loose, {
+    step: (pose, id) => this.noises.step(pose, id === this.myId),
+    jump: (pose, id) => this.noises.jump(pose, id === this.myId),
+    land: (pose, strength, id) => this.noises.land(pose, strength, id === this.myId),
+    brush: (pose, amount) => this.noises.brush(pose, amount),
+  });
   private visitors = new Map<string, Visitor>();
   private listeners = new AbortController();
   private stick: TouchStick;
@@ -319,6 +328,8 @@ export class Game {
     this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
     this.orbit.spin = this.spinCat;
+    this.splashes.onPlop = (x, z, size) => this.noises.plop(x, z, size);
+    this.creatures.onTakeOff = (at) => this.noises.takeOff(at);
 
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
@@ -786,6 +797,8 @@ export class Game {
     this.me.dispose();
     this.portraits.dispose();
     this.findPictures.dispose();
+    this.noises.dispose();
+    this.ambience.dispose();
     this.creatures.dispose();
     this.splashes.dispose();
     this.particles.dispose();
@@ -870,6 +883,7 @@ export class Game {
     this.sky.aurora = this.aurora;
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
+    this.listen(seconds);
     this.decorations.update(this.campSeason.season, seconds, this.sky.dark, this.renderer.domElement.height);
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
@@ -900,6 +914,21 @@ export class Game {
     SETTLED.snowCover.value = settled.snow;
     SETTLED.wetness.value = settled.wet;
     this.precipitation.update(seconds, now, eyes);
+  }
+
+  /** What there is to hear around the player. */
+  private listen(seconds: number) {
+    const { ears } = this.places();
+    const { campWeather, creatures, sky, weatherNow } = this;
+    this.noises.update(seconds, this.everyone(), ears, this.me);
+    this.ambience.update(seconds, {
+      ears,
+      dark: sky.dark,
+      weather: weatherNow.now,
+      nature: natureOf(this.campSeason.season),
+      lightning: campWeather && lightningAt(campWeather, this.now),
+      creatures,
+    });
   }
 
   /** Turns and zooms the camera with a controller. */

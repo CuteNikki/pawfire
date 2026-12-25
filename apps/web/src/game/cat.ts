@@ -474,6 +474,11 @@ export class Cat {
     return turn(rotation.y, Math.atan2(x - position.x, z - position.z));
   }
 
+  /** Whether its tail is on fire. */
+  get isBurning() {
+    return this.tailFire.burning;
+  }
+
   get isPatted() {
     return this.patted < PAT_SECONDS;
   }

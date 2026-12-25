@@ -214,6 +214,8 @@ export class Creatures {
   private gulls: Flock;
   private time = 0;
   /** The butterfly that is on, or on its way to, someone's head. */
+  /** Hears when a bird flies off. */
+  onTakeOff: (at: THREE.Vector3) => void = () => {};
   private guest: { animal: number; visitor: number; left: number } | null = null;
   private visitors: readonly Visitor[] = [];
   /** Nobody comes to visit anymore. */
@@ -412,6 +414,32 @@ export class Creatures {
 
   private get flocks() {
     return [this.butterflies, this.bees, this.ladybugs, this.dragonflies, this.birds, this.gulls];
+  }
+
+  /** Whether there are any to be seen, which is up to the player. */
+  get areOut() {
+    return this.root.visible;
+  }
+
+  get birdsAwake() {
+    return this.whereAwake(this.birds);
+  }
+  get gullsAwake() {
+    return this.whereAwake(this.gulls);
+  }
+  private whereAwake({ animals }: Flock) {
+    return this.areOut ? animals.filter(({ awake }) => awake > 0.5).map(({ at }) => at) : [];
+  }
+
+  /** The bee that is the closest to a spot, or null while they sleep. */
+  closestBee({ x, y, z }: { x: number; y: number; z: number }) {
+    if (!this.areOut) return null;
+    let [closest, least]: [THREE.Vector3 | null, number] = [null, Infinity];
+    for (const { at, awake } of this.bees.animals) {
+      const distance = awake > 0.5 ? (at.x - x) ** 2 + (at.y - y) ** 2 + (at.z - z) ** 2 : Infinity;
+      if (distance < least) [closest, least] = [at, distance];
+    }
+    return closest;
   }
 
   /**
@@ -681,6 +709,7 @@ export class Creatures {
       animal.home = { x: animal.at.x, y: animal.at.y, z: animal.at.z };
       animal.target.set(spot.x, spot.y, spot.z);
       animal.resting = false;
+      if (this.root.visible) this.onTakeOff(animal.at);
       return;
     }
   }

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isForInterface } from '@/game/controls';
 import { mouse } from '@/mouse';
 import { pad } from '@/pad';
+import { useMenuSound } from '@/sound/interface';
+import { sounds } from '@/sound/sounds';
 import { useStore } from '@/store';
 
 export interface Slice<Id extends string> {
@@ -79,6 +81,8 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     onOpenChange(false);
   };
 
+  useMenuSound(open);
+
   // The mouse points at the slices instead of looking around
   useEffect(() => {
     if (!open) return;
@@ -88,6 +92,10 @@ export function Wheel<Id extends string>(props: Props<Id>) {
       mouse.pointing = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (pointed) sounds.play('tick');
+  }, [pointed]);
 
   useEffect(() => {
     const listeners = new AbortController();

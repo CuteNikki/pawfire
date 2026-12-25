@@ -6,6 +6,7 @@ import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
 import type { Session } from '@/session';
+import { useMenuSound } from '@/sound/interface';
 import { useStore } from '@/store';
 
 import { AccountPanel, SignInFirst } from './account';
@@ -146,6 +147,8 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
   /** What the camp is called that they are at. */
   const here = useStore((state) => state.camp?.about.name);
   const mayChange = useStore((state) => state.camp?.mayChange ?? false);
+
+  useMenuSound(page !== null);
 
   const back = () => {
     const before = page && BEFORE[page];

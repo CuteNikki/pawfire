@@ -27,6 +27,12 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   /** How much of the world is in the picture from top to bottom, in degrees. */
   fieldOfView: number;
+  /** How loud everything is, in percent, voices too, and how loud each kind of sound is next to that. */
+  mainVolume: number;
+  natureVolume: number;
+  worldVolume: number;
+  menuVolume: number;
+  messageVolume: number;
   /** Whether the player hears others and can talk to them. */
   voice: boolean;
   /** Whether it's on while they hold a key, or all the time: for those close by, and for their party. */
@@ -90,6 +96,11 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: 'usual',
   theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
+  mainVolume: 100,
+  natureVolume: 100,
+  worldVolume: 100,
+  menuVolume: 100,
+  messageVolume: 100,
   voice: true,
   microphone: 'push',
   partyMicrophone: 'push',
@@ -153,6 +164,11 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
     (_, more) => FIELD_OF_VIEW.least + more,
   ),
+  mainVolume: PERCENT,
+  natureVolume: PERCENT,
+  worldVolume: PERCENT,
+  menuVolume: PERCENT,
+  messageVolume: PERCENT,
   voice: [true, false],
   microphone: ['push', 'open'],
   partyMicrophone: ['push', 'open'],

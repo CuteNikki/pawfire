@@ -20,7 +20,6 @@ const STEP = 100;
  * are. Others aren't even sent.
  */
 export class Voice {
-  private context: AudioContext | null = null;
   private microphone: Microphone;
   private channels: Record<ChannelKind, Channel>;
   /** The party the player can talk to. */
@@ -38,11 +37,10 @@ export class Voice {
     /** Shows whose microphone is on, by their ids, and what comes out of it. */
     private show: (id: string, heard: Heard | null) => void,
   ) {
-    const context = () => (this.context ??= new AudioContext());
-    this.microphone = new Microphone(context);
+    this.microphone = new Microphone();
     this.channels = {
-      near: new Channel('near', this.microphone, context),
-      party: new Channel('party', this.microphone, context),
+      near: new Channel('near', this.microphone),
+      party: new Channel('party', this.microphone),
     };
     this.steps = setInterval(() => this.step(), STEP);
     this.unsubscribe = useStore.subscribe(({ settings }, before) => {
@@ -131,6 +129,5 @@ export class Voice {
     this.leaveParty();
     clearInterval(this.steps);
     this.unsubscribe();
-    void this.context?.close();
   }
 }

@@ -6,6 +6,8 @@ import './index.css';
 import { startAccount } from './account';
 import { startCamps } from './camps';
 import { startFriends } from './friends';
+import { startInterfaceSounds } from './sound/interface';
+import { startMessageSounds } from './sound/messages';
 import { startTheme } from './theme';
 import { App } from './ui/app';
 
@@ -19,6 +21,8 @@ startTheme();
 startAccount();
 startCamps();
 startFriends();
+startInterfaceSounds();
+startMessageSounds();
 createRoot(root).render(
   <StrictMode>
     <App />

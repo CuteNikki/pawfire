@@ -1,0 +1,165 @@
+import { CAMPFIRE, isUnderTent, terrainHeight, woods, type Nature } from '@campfire/shared';
+import { heardFrom } from '@/sound/hearing';
+import { sounds } from '@/sound/sounds';
+import type { Ears } from '@/voice/hearing';
+
+import type { Creatures } from './creatures';
+import type { WeatherNow } from './weather';
+
+/** From how far away they can be heard, in metres. */
+const REACH = { fire: 17, sea: 34, bee: 4.5, bird: 42, gull: 75, grasshopper: 16 };
+/** How many of them there are in each season, from 0 to 1. */
+const CRICKETS: Record<Nature, number> = { spring: 0.6, summer: 1, fall: 0.5, winter: 0 };
+const BIRDS: Record<Nature, number> = { spring: 1, summer: 0.8, fall: 0.5, winter: 0.25 };
+const GRASSHOPPERS: Record<Nature, number> = { spring: 0.3, summer: 1, fall: 0.4, winter: 0 };
+const LEAVES: Record<Nature, number> = { spring: 0.8, summer: 1, fall: 1, winter: 0.25 };
+/** Seconds between two of a kind, when there are as many as there can be. */
+const EVERY = { bird: [2.5, 8], gull: [14, 34], owl: [30, 75], grasshopper: [4, 11] } as const;
+type Kind = keyof typeof EVERY;
+/** How likely another bird answers, and after how long, in seconds. */
+const ANSWER = { chance: 0.4, after: 1.6 };
+/** Thunder comes this long after its lightning, in ms, and those who come even later haven't seen it. */
+const THUNDER = { first: 500, last: 2600, missed: 4000 };
+/** From this much wind on it's a storm. */
+const STORM = 0.7;
+/** How often it looks for the beach, in seconds, how far away and in how many directions. */
+const LOOKS = { every: 0.25, distances: [1.5, 3, 6, 10, 15, 21, 28], ways: 10 };
+/** What's left of the waves for someone far out, as they break at the beach. */
+const OUT_AT_SEA = 0.25;
+/** How quickly the sea gets louder and quieter, as a share of the rest of the way per second. */
+const EASE = 2.5;
+
+interface Surroundings {
+  ears: Ears;
+  /** From 0 by day to 1 at night. */
+  dark: number;
+  weather: WeatherNow['now'];
+  nature: Nature;
+  lightning: { ago: number; turn: number; shape: number } | null;
+  creatures: Creatures;
+}
+
+/** What the island sounds like around the player: wind and rain, the sea, the fire, and its animals. */
+export class Ambience {
+  private loops = {
+    wind: sounds.loop('wind'),
+    leaves: sounds.loop('leaves'),
+    rain: sounds.loop('rain'),
+    rainOnTent: sounds.loop('rainOnTent'),
+    waves: sounds.loop('waves'),
+    crickets: sounds.loop('crickets'),
+    bee: sounds.loop('bee'),
+    fire: sounds.loop('fire'),
+  };
+  private left: Record<Kind, number> = { bird: 2, gull: 9, owl: 14, grasshopper: 4 };
+  private sea = { volume: 0, side: 0 };
+  private shore = { volume: 0, side: 0 };
+  private nextLook = 0;
+  private tented = 0;
+  /** The last lightning that was heard. */
+  private struck: number | null = null;
+
+  update(seconds: number, { ears, dark, weather, nature, lightning, creatures }: Surroundings) {
+    const { rain, snow, wind } = weather;
+    const { loops } = this;
+    // Snow swallows a lot of it
+    const clear = 1 - 0.4 * snow;
+    // Whoever doesn't see them doesn't want to hear them either
+    const animals = Number(creatures.areOut);
+    loops.wind.set((0.14 + 0.86 * wind) * clear);
+    loops.leaves.set(LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * woods(ears.x, ears.z)) * clear);
+    this.tented += (Number(isUnderTent(ears.x, ears.z)) - this.tented) * (1 - Math.exp(-6 * seconds));
+    loops.rain.set(rain * (1 - 0.7 * this.tented));
+    loops.rainOnTent.set(rain * this.tented);
+    loops.crickets.set(animals * CRICKETS[nature] * Math.max(0, dark * 2 - 1) * (1 - Math.max(rain, snow)));
+
+    const fire = heardFrom(ears, { ...CAMPFIRE, y: terrainHeight(CAMPFIRE.x, CAMPFIRE.z) }, REACH.fire);
+    loops.fire.set(fire.volume, fire.side);
+    const bee = creatures.closestBee(ears);
+    const buzz = bee ? heardFrom(ears, bee, REACH.bee) : { volume: 0, side: 0 };
+    loops.bee.set(buzz.volume, buzz.side);
+
+    this.listenToSea(ears, seconds);
+    loops.waves.set(this.sea.volume * (0.75 + 0.25 * wind), this.sea.side);
+    this.thunder(ears, wind > STORM ? lightning : null);
+
+    const day = animals * (1 - dark);
+    const dry = 1 - Math.max(rain, snow);
+    this.now('bird', seconds, BIRDS[nature] * day * (0.15 + 0.85 * dry), () => {
+      this.sing(ears, creatures);
+      if (Math.random() < ANSWER.chance) this.sing(ears, creatures, ANSWER.after * (0.6 + Math.random()));
+    });
+    this.now('gull', seconds, day * (0.3 + 0.7 * dry), () => {
+      const gull = any(creatures.gullsAwake);
+      if (gull) sounds.play('gull', heardFrom(ears, gull, REACH.gull));
+    });
+    // Somewhere in the woods, wherever that is
+    this.now('owl', seconds, dark > 0.7 ? animals * dry : 0, () =>
+      sounds.play('owl', { volume: 0.4 + Math.random() * 0.6, side: Math.random() * 1.4 - 0.7 }),
+    );
+    this.now('grasshopper', seconds, GRASSHOPPERS[nature] * day * dry, () => {
+      const turn = Math.random() * Math.PI * 2;
+      const far = 3 + Math.random() * 8;
+      const [x, z] = [ears.x + Math.sin(turn) * far, ears.z + Math.cos(turn) * far];
+      const y = terrainHeight(x, z);
+      // They live in the grass
+      if (y > 1) sounds.play('grasshopper', heardFrom(ears, { x, y, z }, REACH.grasshopper));
+    });
+  }
+
+  /** Does something every now and then, as often as there are `many` of a kind, from 0 to 1. */
+  private now(kind: Kind, seconds: number, many: number, run: () => void) {
+    this.left[kind] -= seconds * many;
+    if (this.left[kind] > 0 || many <= 0) return;
+    const [least, most] = EVERY[kind];
+    this.left[kind] = least + Math.random() * (most - least);
+    run();
+  }
+
+  /** One of the birds that are there, close by or in the distance. */
+  private sing(ears: Ears, creatures: Creatures, after = 0) {
+    const bird = any(creatures.birdsAwake);
+    if (bird) sounds.play('bird', { ...heardFrom(ears, bird, REACH.bird), after });
+  }
+
+  /** The closer the beach is, the louder, and from where the water is, or the land for someone out on it. */
+  private listenToSea(ears: Ears, seconds: number) {
+    this.nextLook -= seconds;
+    if (this.nextLook <= 0) {
+      this.nextLook = LOOKS.every;
+      const isOut = terrainHeight(ears.x, ears.z) < 0;
+      this.shore = { volume: isOut ? OUT_AT_SEA : 0, side: 0 };
+      for (const distance of LOOKS.distances) {
+        const beach = Array.from({ length: LOOKS.ways }, (_, way) => {
+          const turn = (way / LOOKS.ways) * Math.PI * 2;
+          return { x: ears.x + Math.sin(turn) * distance, y: ears.y, z: ears.z + Math.cos(turn) * distance };
+        }).filter(({ x, z }) => terrainHeight(x, z) < 0 !== isOut);
+        if (!beach.length) continue;
+        const heard = beach.map((spot) => heardFrom(ears, spot, REACH.sea));
+        const side = heard.reduce((sum, one) => sum + one.side, 0) / heard.length;
+        this.shore = { volume: Math.max(this.shore.volume, heard[0]?.volume ?? 0), side };
+        break;
+      }
+    }
+    const ease = 1 - Math.exp(-EASE * seconds);
+    this.sea.volume += (this.shore.volume - this.sea.volume) * ease;
+    this.sea.side += (this.shore.side - this.sea.side) * ease;
+  }
+
+  private thunder({ yaw }: Ears, lightning: Surroundings['lightning']) {
+    if (!lightning || lightning.shape === this.struck) return;
+    // Some of them are closer than others, the same ones for everyone
+    const far = (Math.sin(lightning.shape * 12.9) + 1) / 2;
+    if (lightning.ago < THUNDER.first + (THUNDER.last - THUNDER.first) * far) return;
+    this.struck = lightning.shape;
+    if (lightning.ago > THUNDER.missed) return;
+    const side = Math.sin(lightning.turn - yaw) * 0.6;
+    sounds.play('thunder', { volume: 1 - 0.55 * far, pitch: 1 - 0.15 * far, side });
+  }
+
+  dispose() {
+    for (const loop of Object.values(this.loops)) loop.stop();
+  }
+}
+
+const any = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)];

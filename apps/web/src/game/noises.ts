@@ -1,0 +1,170 @@
+import { terrainHeight, type Pose } from '@campfire/shared';
+import { heardFrom } from '@/sound/hearing';
+import type { SoundName } from '@/sound/recipes';
+import { sounds, type HowToPlay } from '@/sound/sounds';
+import type { Ears } from '@/voice/hearing';
+
+import type { Avatar } from './avatar';
+import { SINKING, splashing } from './cat-poses';
+import { feltAt } from './ground';
+
+/** From how far away sounds can be heard, in metres: of steps, of whatever else someone does, and of a big splash. */
+const REACH = { steps: 13, usual: 18, splash: 28, torch: 7 };
+/** How loud someone's own steps are next to those of others, as they hear them all the time. */
+const OWN = 0.75;
+/** Someone runs this fast, in m/s. */
+const RUNNING = 6.4;
+/** Feet further down than this are in the water, in metres. */
+const IN_WATER = 0.05;
+/** How far someone gets in the water with one stroke, in metres. */
+const STROKE = 0.85;
+/** How often a paw comes down for a pat, and how often paws beat the water and bubbles come up, in seconds. */
+const EVERY = { pat: 0.42, struggle: 0.24, gurgle: 0.55 };
+/** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
+const CAST = { whip: 0.3, lands: 0.95 };
+const SHAKES = { feet: 0.3, belly: 0.65, all: 1 };
+
+type Place = Pick<Pose, 'x' | 'y' | 'z'>;
+
+/** What someone was doing a moment ago. */
+interface Before {
+  emote: Avatar['cat']['currentEmote'];
+  phase: Avatar['angler']['phase'];
+  time: number;
+  shaking: boolean;
+  burning: boolean;
+  floatie: boolean;
+  lit: boolean;
+  /** Where their last stroke was, and how long until the next pat or splash, in seconds. */
+  stroke: { x: number; z: number };
+  next: number;
+}
+
+/** What everyone sounds like, from where they are. */
+export class Noises {
+  private ears: Ears = { x: 0, y: 0, z: 0, yaw: 0 };
+  private before = new Map<string, Before>();
+  private torch = sounds.loop('fire');
+
+  /** Something at a spot, heard from there. */
+  private at(place: Place, name: SoundName, reach = REACH.usual, { volume = 1, ...how }: HowToPlay = {}) {
+    const heard = heardFrom(this.ears, place, reach);
+    sounds.play(name, { ...how, side: heard.side, volume: heard.volume * volume });
+  }
+
+  /** A foot comes down, harder the faster they are. `extra` is for those who come down on both. */
+  step(pose: Pose, isMe: boolean, extra = 1) {
+    const { x, y, z, speed } = pose;
+    if (y < -IN_WATER && terrainHeight(x, z) < 0) return;
+    // Nothing comes off cloth, such as what's in a tent and what it's made of
+    const ground = feltAt(x, y, z) ?? 'cloth';
+    const volume = (0.4 + 0.6 * Math.min(1, speed / RUNNING)) * extra * (isMe ? OWN : 1);
+    this.at(pose, ground, REACH.steps, { volume });
+  }
+
+  jump(pose: Pose, isMe: boolean) {
+    this.at(pose, 'jump', REACH.steps, { volume: isMe ? OWN : 1 });
+  }
+
+  /** Back on the ground, up to 1 for the hardest landing. */
+  land(pose: Pose, strength: number, isMe: boolean) {
+    if (pose.y < -IN_WATER && terrainHeight(pose.x, pose.z) < 0) return;
+    this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
+    this.step(pose, isMe, 1.2);
+  }
+
+  /** Plants that someone walks through, up to 1 for bushes. */
+  brush(pose: Pose, amount: number) {
+    this.at(pose, 'rustle', REACH.steps, { volume: amount * (0.35 + 0.65 * Math.min(1, pose.speed / RUNNING)) });
+  }
+
+  /** Something falls into the water, as big as `size`, where 1 is a cat. */
+  plop(x: number, z: number, size: number) {
+    if (size > 0.7) this.at({ x, y: 0, z }, 'splash', REACH.splash, { volume: size });
+    else this.at({ x, y: 0, z }, 'plop', REACH.usual, { volume: 0.5 + size, pitch: 1.25 - size * 0.5 });
+  }
+
+  /** A bird flies off. */
+  takeOff(at: Place) {
+    this.at(at, 'wings', REACH.usual);
+  }
+
+  update(seconds: number, everyone: ReadonlyMap<string, Avatar>, ears: Ears, me: Avatar) {
+    this.ears = ears;
+    for (const id of this.before.keys()) if (!everyone.has(id)) this.before.delete(id);
+    let torch = { volume: 0, side: 0 };
+    for (const [id, avatar] of everyone) {
+      const { cat, angler, lamp, pose } = avatar;
+      if (lamp.glow > 0 && lamp.kind === 'torch') {
+        const heard = heardFrom(ears, lamp.middle, REACH.torch);
+        if (heard.volume > torch.volume) torch = heard;
+      }
+      const now: Before = {
+        emote: cat.currentEmote,
+        phase: angler.phase,
+        time: angler.time,
+        shaking: cat.shaking > 0.15,
+        burning: cat.isBurning,
+        floatie: cat.hasFloatie,
+        lit: lamp.glow > 0,
+        stroke: { x: pose.x, z: pose.z },
+        next: 0,
+      };
+      const last = this.before.get(id);
+      this.before.set(id, now);
+      if (!last) continue;
+      now.next = last.next - seconds;
+      this.swim(pose, last, now);
+      this.fish(avatar, last, now, avatar === me);
+      if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, { volume: SHAKES[cat.soaked ?? 'all'] });
+      if (now.burning && !last.burning) this.at(pose, 'sizzle');
+      if (now.floatie !== last.floatie) this.at(pose, 'squeak');
+      if (now.lit !== last.lit) this.at(pose, now.lit ? lamp.kind : 'out');
+      if (now.emote && now.emote !== last.emote && now.emote !== 'pat')
+        this.at(pose, 'cloths', REACH.steps, { volume: now.emote === 'hug' ? 1 : 0.5 });
+      if (cat.isPatting) this.again(now, EVERY.pat, () => this.at(cat.headTop(), 'pat', REACH.steps));
+      this.sink(pose, cat.sinking, now);
+    }
+    this.torch.set(torch.volume * 0.4, torch.side);
+  }
+
+  /** Does something every few seconds, with the first time right away. */
+  private again(now: Before, every: number, run: () => void) {
+    if (now.next > 0) return;
+    now.next = every * (0.85 + Math.random() * 0.3);
+    run();
+  }
+
+  private swim({ x, y, z, speed }: Pose, last: Before, now: Before) {
+    if (y > -IN_WATER || terrainHeight(x, z) > 0) return;
+    if (Math.hypot(x - last.stroke.x, z - last.stroke.z) < STROKE) {
+      now.stroke = last.stroke;
+      return;
+    }
+    this.at({ x, y, z }, 'wade', REACH.usual, { volume: 0.4 + 0.6 * Math.min(1, speed / RUNNING) });
+  }
+
+  private sink({ x, y, z }: Pose, sinking: number | null, now: Before) {
+    if (sinking === null) return;
+    if (sinking > SINKING.down) this.again(now, EVERY.gurgle, () => this.at({ x, y, z }, 'gurgle'));
+    else if (splashing(sinking) > 0.2) this.again(now, EVERY.struggle, () => this.at({ x, y, z }, 'struggle'));
+  }
+
+  /** The water is heard by itself, with whatever falls into it. */
+  private fish({ pose, angler, news }: Avatar, last: Before, now: Before, isMe: boolean) {
+    const passes = (moment: number) => now.phase === 'cast' && last.time < moment && now.time >= moment;
+    if (passes(CAST.whip)) this.at(pose, 'whip');
+    if (passes(CAST.lands)) this.at(angler.spot, 'plop', REACH.usual, { volume: 0.4, pitch: 1.4 });
+    if (now.phase === last.phase) return;
+    if (now.phase === 'reel') this.at(pose, 'reel');
+    if (now.phase === 'toss') this.at(pose, 'whip', REACH.usual, { volume: 0.6 });
+    // Whoever has it for longer already carries it from the start
+    if (now.phase === 'carry' && last.phase === 'pull')
+      this.at(pose, isMe && news ? 'special' : 'caught', REACH.steps, { volume: isMe ? 1 : 0.6 });
+    if (last.phase === 'reel' && now.phase === null && isMe) sounds.play('missed');
+  }
+
+  dispose() {
+    this.torch.stop();
+  }
+}

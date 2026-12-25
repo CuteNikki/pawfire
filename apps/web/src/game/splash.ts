@@ -67,6 +67,9 @@ export class Splashes {
   /** Trails that nobody makes any longer. */
   private oldWakes = new Set<Wake>();
 
+  /** Hears when something falls into the water. */
+  onPlop: (x: number, z: number, size: number) => void = () => {};
+
   constructor() {
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.drops.frustumCulled = false;
@@ -135,6 +138,7 @@ export class Splashes {
 
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
   plop(x: number, z: number, size: number) {
+    this.onPlop(x, z, size);
     this.ring(x, z, 1.3 * size);
     this.ring(x, z, 0.75 * size);
     this.spray(x, SURFACE, z, Math.round(22 * size), 1.2 + 2.2 * size);
