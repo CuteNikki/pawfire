@@ -224,10 +224,11 @@ const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
 const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
 
 /**
- * What only stands at the camp in winter makes room for the ways, by going around the fire in steps of `turn` radians. It
- * takes up `radius` metres.
+ * Whatever stands at the camp makes room for the ways, by going around the fire in steps of `turn` radians. It takes up
+ * that many metres around its middle, and ropes and branches a little more.
  */
-const ASIDE = { turn: 0.05, tries: 40, radius: 0.6 };
+const ASIDE = { turn: 0.05, tries: 100 };
+const TAKES = { tent: 3, tree: 1.6, small: 0.6 };
 
 /** Where a way leads. */
 export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing' | HangoutKind;
@@ -251,6 +252,11 @@ export interface Way {
 interface Hill extends Point {
   height: number;
   spread: number;
+}
+
+/** A spot that something needs room at, `radius` metres around it. */
+interface Taken extends Point {
+  radius: number;
 }
 
 interface Goals {
@@ -311,9 +317,11 @@ export class Land {
   /** Everything that always stands there. */
   readonly props: readonly Prop[];
 
-  /** Where the snowman and the candy canes stand when it's time for them. */
-  readonly winter: { snowman: Point; canes: readonly Point[] };
+  /** Where the snowman, the tree and the candy canes stand when it's time for them. */
+  readonly winter: { snowman: Point; tree: Point; canes: readonly Point[] };
 
+  /** Where the tents of the camp in the middle stand, beside the ways. */
+  private tents: readonly (Point & { rotation: number })[];
   private plan: Plan;
   private hills: Hill[] = [];
   /** The middles of the bridges. */
@@ -373,13 +381,8 @@ export class Land {
     this.heading = out ? atan2(out.x, out.z) : 0;
     this.spawn = beside(CAMPFIRE, this.heading, plan.spawn);
 
-    const kept = this.settled();
-    const isKept = (x: number, z: number, margin: number) =>
-      kept.some((spot) => hypot(spot.x - x, spot.z - z) < spot.radius + margin);
     const edge = plan.clearing;
-    const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge)).filter(
-      ({ x, z }) => !isKept(x, z, 1.4),
-    );
+    const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge));
     // How far squares are from the ways there are so far, in metres
     const apart = new Map<number, number>();
     const squareAt = (x: number, z: number) =>
@@ -395,7 +398,7 @@ export class Land {
       }
     };
     const cost = (x: number, z: number) => {
-      if (hypot(x, z) < edge - 1 || isKept(x, z, 1.4)) return null;
+      if (hypot(x, z) < edge - 1) return null;
       if (this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way)) return null;
       const effort = this.effort(x, z);
       if (effort === null) return null;
@@ -444,13 +447,20 @@ export class Land {
     );
 
     this.bare = new Field(plan.half, this.unevenBare(makeNoise(seed + 2)));
-    const placed = [...this.settled()];
-    const [snowman = CAMPFIRE, ...canes] = [SPOTS.snowman, ...SPOTS.canes].map((spot) => {
-      const at = this.offWays(this.atCamp(spot), placed);
-      placed.push({ ...at, radius: ASIDE.radius });
+    // The ways are where they lead somewhere, and what stands around the fire goes between them
+    const placed: Taken[] = [];
+    const settle = (spot: Point, radius: number) => {
+      const at = this.offWays(this.atCamp(spot), radius, placed);
+      placed.push({ x: at.x, z: at.z, radius });
       return at;
+    };
+    this.tents = SPOTS.tents.map((tent) => {
+      const { x, z, turned } = settle(tent, TAKES.tent);
+      return { x, z, rotation: this.heading + tent.rotation + turned };
     });
-    this.winter = { snowman, canes };
+    const tree = settle(SPOTS.tree, TAKES.tree);
+    const [snowman = CAMPFIRE, ...canes] = [SPOTS.snowman, ...SPOTS.canes].map((spot) => settle(spot, TAKES.small));
+    this.winter = { snowman, tree, canes };
 
     for (let x = -plan.half; x < plan.half; x += STRIDE) {
       for (let z = -plan.half; z < plan.half; z += STRIDE)
@@ -929,29 +939,26 @@ export class Land {
     return props;
   }
 
-  /** What ways lead around at the camp, and how much room it needs. */
-  private settled() {
+  /** What stands around the fire, with all that is only there in winter, and how much room it needs. */
+  private standing(): Taken[] {
+    const { snowman, tree, canes } = this.winter;
     return [
-      ...SPOTS.tents.map((spot) => ({ ...this.atCamp(spot), radius: 2.4 })),
-      { ...this.atCamp(SPOTS.tree), radius: 1.2 },
+      ...this.tents.map(({ x, z }) => ({ x, z, radius: 2.4 })),
+      { ...tree, radius: 1.2 },
+      ...[snowman, ...canes].map((spot) => ({ ...spot, radius: TAKES.small })),
     ];
   }
 
-  /** The same, with all that is only there in winter. */
-  private standing() {
-    const { snowman, canes } = this.winter;
-    return [...this.settled(), ...[snowman, ...canes].map((spot) => ({ ...spot, radius: ASIDE.radius }))];
-  }
-
-  /** The closest spot that is as far from the fire, but beside the ways and what is there already. */
-  private offWays(spot: Point, taken: readonly (Point & { radius: number })[]): Point {
+  /** The closest spot that is as far from the fire, but beside the ways and what is there already, and how far it `turned`. */
+  private offWays(spot: Point, radius: number, taken: readonly Taken[]): Point & { turned: number } {
     const [turn, away] = [atan2(spot.x, spot.z), hypot(spot.x, spot.z)];
     for (let i = 0; i < ASIDE.tries; i++) {
-      const at = beside(CAMPFIRE, turn + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * ASIDE.turn, away);
-      if (this.isOnPath(at.x, at.z, ASIDE.radius)) continue;
-      if (taken.every((other) => flatDistance(other, at) > other.radius + ASIDE.radius)) return at;
+      const turned = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * ASIDE.turn;
+      const at = beside(CAMPFIRE, turn + turned, away);
+      if (this.isOnPath(at.x, at.z, radius)) continue;
+      if (taken.every((other) => flatDistance(other, at) > other.radius + radius)) return { ...at, turned };
     }
-    return spot;
+    return { ...spot, turned: 0 };
   }
 
   private camp(): Prop[] {
@@ -961,7 +968,7 @@ export class Land {
       const at = beside(CAMPFIRE, heading, log.z, log.x);
       props.push(this.placeLog(at, log.radius, heading + log.rotation, log.scale));
     }
-    for (const tent of SPOTS.tents) props.push(this.place('tent', this.atCamp(tent), 2.4, heading + tent.rotation));
+    for (const tent of this.tents) props.push(this.place('tent', tent, 2.4, tent.rotation));
     const { seats } = this.plan;
     if (seats) {
       // More logs around the fire, open towards the ways
@@ -1024,7 +1031,7 @@ export class Land {
       if (!tryPut(at, near, turn, kind, ROOFS.further) && !(unique && isThere('hut')))
         tryPut(at, near, turn, 'hut', ROOFS.most);
     };
-    const tents = kept.slice(0, SPOTS.tents.length);
+    const tents = kept.slice(0, this.tents.length);
     /** By the fire it's in the middle of a gap between ways and tents, close to everyone, and not behind the tents. */
     const looks = (spot: Point) => {
       const gap = Math.min(

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { createRandom, SEASONS, TENT, type Prop, type PropKind, type Season } from '@campfire/shared';
+import { createRandom, SEASONS, SPOTS, TENT, type Prop, type PropKind, type Season } from '@campfire/shared';
 
 import { FairyLights, type Bulb } from './fairy-lights';
 import { keepStill, SUN_ONLY } from './fire-light';
@@ -240,16 +240,19 @@ const treeLights = (): Bulb[] =>
 /** How far apart the lights on a string are, in metres. */
 const APART = 0.42;
 
-/** The lights around the camp: from the tree over the tents to the canes, and open towards the path. */
+/** The lights around the camp, from each of the tents, the canes and the tree to the next one. */
 function strings() {
+  // Only those of the camp in the middle, which come first
   const tents = land.props
     .filter(({ kind }) => kind === 'tent')
+    .slice(0, SPOTS.tents.length)
     .map((tent) => placed(tent, at(0, TENT.height + 0.05, TENT.depth)));
-  const [left, right] = tents;
-  if (!left || !right) return [];
   const tops = extras.canes.map((cane) => placed(cane, at(0, 2.97, -0.24)));
-  const tree = placed(extras.tree, at(0, 3.6, 0));
-  const hung = [tree, left, ...tops, right, tree];
+  // Around the fire, as they stand wherever there's room between the ways
+  const around = [...tents, ...tops, placed(extras.tree, at(0, 3.6, 0))].toSorted(
+    (a, b) => Math.atan2(a.x, a.z) - Math.atan2(b.x, b.z),
+  );
+  const hung = [...around, ...around.slice(0, 1)];
   return hung.slice(1).map((to, i) => {
     const from = hung[i] ?? to;
     const sag = from.distanceTo(to) * 0.085;

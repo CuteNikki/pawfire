@@ -1,5 +1,5 @@
 import { atan2 } from './exact';
-import { CAMPFIRE, SPOTS, type Land } from './land';
+import { CAMPFIRE, type Land } from './land';
 import type { Point, Prop, PropKind } from './props';
 import type { Season } from './season';
 
@@ -18,7 +18,7 @@ export class Extras {
       return land.place(kind, spot, radius, atan2(CAMPFIRE.x - spot.x, CAMPFIRE.z - spot.z), scale);
     };
     this.snowman = extra('snowman', land.winter.snowman, 0.42);
-    this.tree = extra('christmasTree', land.atCamp(SPOTS.tree), 0.95, 0.95);
+    this.tree = extra('christmasTree', land.winter.tree, 0.95, 0.95);
     this.canes = land.winter.canes.map((spot) => extra('cane', spot, 0.1));
     this.bySeason = { winter: [this.snowman], christmas: [this.snowman, this.tree, ...this.canes] };
   }

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { EVERYONES_CAMP, landOf } from './camps';
 import { BRIDGE, DOCK } from './deck';
 import { CELL } from './field';
-import { CAMPFIRE, GOAL_NAMES, ISLAND_SIZES, Land, SEA_REACH, WADE_DEPTH } from './land';
+import { CAMPFIRE, GOAL_NAMES, ISLAND_SIZES, Land, SEA_REACH, SPOTS, WADE_DEPTH } from './land';
 import { beside } from './props';
 import { ROCKS } from './rock';
 
@@ -76,6 +76,14 @@ describe.each(each)('the island of %s', (_, land) => {
         const { x, z } = beside({ x: 0, z: 0 }, angle, distance);
         expect(Math.abs(land.terrainHeight(x, z) - 1.6)).toBeLessThan(0.25);
       }
+  });
+
+  test('has nothing of the camp in the way of its ways', () => {
+    const tents = land.props.filter(({ kind }) => kind === 'tent').slice(0, SPOTS.tents.length);
+    expect(tents.length).toBe(SPOTS.tents.length);
+    for (const { x, z } of tents) expect(land.isOnPath(x, z, 2.9)).toBe(false);
+    const { snowman, tree, canes } = land.winter;
+    for (const { x, z } of [snowman, tree, ...canes]) expect(land.isOnPath(x, z, 0.5)).toBe(false);
   });
 
   test('has free ways, the first one to a dock that meets the beach', () => {
