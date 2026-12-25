@@ -30,9 +30,13 @@ export function relationTo(player: string, friends = useStore.getState().friends
   return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
 }
 
-export async function send(method: string, address: string, body?: unknown) {
+export async function send(method: string, address: string, body?: unknown, headers: Record<string, string> = {}) {
   try {
-    const response = await fetch(address, { method, ...(body !== undefined && { body: JSON.stringify(body) }) });
+    const response = await fetch(address, {
+      method,
+      headers,
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
     return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
   } catch {
     return null;

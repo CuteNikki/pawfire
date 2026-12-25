@@ -30,6 +30,9 @@ export const CLOSE_GUEST = 4004;
 /** How many random bytes the id is made of that a browser gives itself. */
 export const BROWSER_BYTES = 16;
 const BROWSER = new RegExp(`^[\\da-f]{${BROWSER_BYTES * 2}}$`);
+export const parseBrowser = (value: unknown) => (typeof value === 'string' && BROWSER.test(value) ? value : null);
+/** What tells the server who a guest is, for what isn't sent through the game's connection. */
+export const BROWSER_HEADER = 'Pawfire-Browser';
 
 /** Whether something that changes by itself stays what it is, or goes on. */
 export type Pace = 'stop' | 'go';
@@ -221,7 +224,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       const camp = parseCode(event.camp);
       // Never to another camp than the one they meant
       if (!name || ((event.camp ?? null) !== null && !camp)) return null;
-      const browser = typeof event.browser === 'string' && BROWSER.test(event.browser) ? event.browser : null;
+      const browser = parseBrowser(event.browser);
       return { type: 'join', name, look, camp, browser, at: parsePose(event.at) ?? undefined };
     }
     case 'move': {

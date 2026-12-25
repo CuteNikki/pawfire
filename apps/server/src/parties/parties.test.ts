@@ -12,6 +12,7 @@ import {
 import { Camp } from '../camps/camp';
 import type { FriendStore } from '../friends/friend-store';
 import { Friends } from '../friends/friends';
+import { guestOf } from '../friends/guests';
 import { Parties } from './parties';
 
 const details: CampDetails = { name: 'Cozy corner', isPublic: false, accountsOnly: false, size: 4, tags: [] };
@@ -276,12 +277,30 @@ test('strangers are kept out by those who only want friends, or have blocked the
   expect(anna.invites()).toEqual([]);
 });
 
-test('guests have no parties', async () => {
-  await go('anna', everyones);
-  const send = () => {};
-  const who = { player: 'guest', account: null, browser: null, address: null, name: 'guest', look: randomLook() };
-  await friends.enter({ ...who, camp: everyones, send, remove: send });
-  expect(await parties.invite('anna', 'guest')).toBe('guest');
+test('guests are in parties as anyone else, going by their browser', async () => {
+  const anna = await go('anna', everyones);
+  const inbox: ServerEvent[] = [];
+  const guest = guestOf('browser') ?? '';
+  const visit = (player: string, camp: Camp) => {
+    const who = { player, account: null, browser: 'browser', address: null, name: 'guest', look: randomLook() };
+    const entered = friends.enter({ ...who, camp, send: (event) => void inbox.push(event), remove: () => {} });
+    parties.enter(guest);
+    return entered;
+  };
+  await visit('guest', everyones);
+  expect(await parties.invite('anna', 'guest')).toBe('invited');
+  expect(parties.join(guest, anna.party()?.id ?? '')).toBe('joined');
+  expect(anna.party()?.members.map(({ name }) => name)).toEqual(['anna', 'guest']);
+  // At another camp they are still the same, and can invite others
+  await friends.leave('guest');
+  parties.leave(guest);
+  await visit('guest again', everyones);
+  await go('ben', everyones).then((ben) => parties.invite(guest, ben.player));
+  expect(anna.party()?.waiting).toMatchObject([{ name: 'ben' }]);
+  // Until someone doesn't want them there
+  await friends.block('anna', 'guest again');
+  expect(anna.party()).toBeNull();
+  expect(inbox.findLast((event) => event.type === 'party')?.party).toBeNull();
 });
 
 test('a party can be there before anyone else is in it', async () => {

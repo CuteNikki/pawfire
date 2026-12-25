@@ -53,8 +53,6 @@ export type PartyInviteResult =
   | 'already'
   | 'full'
   | 'gone'
-  /** They play without an account. */
-  | 'guest'
   /** They don't want to be invited to parties, or not by them. */
   | 'closed';
 /** What came of joining a party. It's `gone` as well if it isn't for them. */

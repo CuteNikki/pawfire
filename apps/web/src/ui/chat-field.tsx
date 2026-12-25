@@ -38,6 +38,7 @@ import {
   createParty,
   declineParty,
   endParty,
+  hasParties,
   inviteToParty,
   isLeader,
   joinPartyOf,
@@ -89,7 +90,7 @@ function showFriends() {
 const NO_PARTY = "You aren't in a party. /party create starts one";
 
 function showParty() {
-  if (!hasAccount()) return;
+  if (!hasParties()) return;
   const { party, partyInvites } = useStore.getState();
   for (const { name } of partyInvites) addLine(null, `${name} invites you to their party: /party join ${name}`);
   if (!party && !partyInvites.length) addLine(null, NO_PARTY);
@@ -266,7 +267,7 @@ export function ChatField({ session }: { session: Session }) {
         return;
       }
       input.current?.blur();
-      if (!hasAccount()) return;
+      if (!hasParties()) return;
       const actions = {
         create: createParty,
         leave: leaveParty,
@@ -281,7 +282,7 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     input.current?.blur();
-    if (!hasAccount()) return;
+    if (!hasParties()) return;
     const actions = {
       invite: inviteToParty,
       join: joinPartyOf,

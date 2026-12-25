@@ -1,17 +1,30 @@
 import type { BunRequest } from 'bun';
 
-import type { PartyInviteResult, PartyJoinResult, PublicParty } from '@campfire/shared';
+import {
+  BROWSER_HEADER,
+  parseBrowser,
+  type PartyInviteResult,
+  type PartyJoinResult,
+  type PublicParty,
+} from '@campfire/shared';
 
-import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
+import { countAsking, isId, readBody } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
+import { guestOf } from '../friends/guests';
 import { answer, onlyFrom, safely, type Handler, type Routes } from '../http';
 import type { Parties } from './parties';
 
 /** What someone can do about their party, and those they're invited to. They hear what it's like by themselves. */
 export function partyRoutes(parties: Parties, visitors: Visitors): Routes {
   const isTooOften = countAsking();
-  const mine = (handle: (account: string, request: BunRequest) => Response | Promise<Response>): Handler =>
-    onlyFrom(visitors.origin, signedIn(visitors, handle));
+  type Handle = (account: string, request: BunRequest) => Response | Promise<Response>;
+  /** For those with an account, and guests while they play. */
+  const known = (handle: Handle) => async (request: BunRequest) => {
+    const guest = guestOf(parseBrowser(request.headers.get(BROWSER_HEADER)));
+    const who = (await visitors.accountOf(request)) ?? (guest && parties.plays(guest) ? guest : null);
+    return who ? handle(who, request) : answer({ error: 'not playing' }, 401);
+  };
+  const mine = (handle: Handle): Handler => onlyFrom(visitors.origin, known(handle));
   const about = (handle: (account: string, id: string) => Response) =>
     mine((account, request) => {
       const { id } = (request as BunRequest<'/api/party/members/:id'>).params;
@@ -56,9 +69,7 @@ export function partyRoutes(parties: Parties, visitors: Visitors): Routes {
       }),
     },
     '/api/parties': {
-      GET: safely(
-        signedIn(visitors, (account) => answer({ parties: parties.listFor(account) satisfies PublicParty[] })),
-      ),
+      GET: safely(known((account) => answer({ parties: parties.listFor(account) satisfies PublicParty[] }))),
       POST: mine(async (account, request) => {
         const { who } = await readBody(request);
         if (!isId(who)) return answer({ error: 'nobody meant' }, 400);

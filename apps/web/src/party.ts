@@ -1,10 +1,29 @@
-import type { Party, PartyInviteResult, PartyJoinResult, PartyNews, PublicParty } from '@campfire/shared';
+import {
+  BROWSER_HEADER,
+  type Party,
+  type PartyInviteResult,
+  type PartyJoinResult,
+  type PartyNews,
+  type PublicParty,
+} from '@campfire/shared';
 
-import { FAILED, relationTo, send } from './friends';
+import { FAILED, relationTo, send as sendAs } from './friends';
+import { readBrowser } from './storage';
 import { addLine, useStore } from './store';
 
 const ADDRESS = '/api/party';
 const PARTIES = '/api/parties';
+
+/** Guests can be in parties too, so it says who they are. */
+const send = (method: string, address: string, body?: unknown) =>
+  sendAs(method, address, body, { [BROWSER_HEADER]: readBrowser() });
+
+/** Whether this server has parties. Tells the player if not. */
+export function hasParties() {
+  if (useStore.getState().account !== null) return true;
+  addLine(null, 'There are no parties on this server', 'error');
+  return false;
+}
 
 /** Something of the player's or of others that goes by an id. */
 interface Known {
@@ -44,7 +63,6 @@ export async function inviteToParty({ id, name }: Known) {
     already: `${name} is in your party already, or hasn't answered yet`,
     full: 'There is no room for more in your party',
     gone: `${name} isn't there right now`,
-    guest: `${name} plays without an account, and needs one for parties`,
     closed: `${name} doesn't take invites to parties`,
   };
   return fail(problems[result]);

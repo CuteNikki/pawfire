@@ -21,7 +21,6 @@ import {
 } from '@/party';
 import { useStore } from '@/store';
 
-import { SignInFirst } from './account';
 import { Problem, useBusy } from './camps';
 import { Toggle } from './options';
 import { MoreButton, Row, Section, type Run } from './people';
@@ -183,7 +182,7 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
       )}
       {!others.length && !party.waiting.length && (
         <p className='text-sm text-muted-foreground'>
-          Invite friends under Friends, or anyone at this camp in the list of players.
+          Invite anyone at this camp in the list of players, or friends elsewhere under Friends.
         </p>
       )}
       <div className='grid grid-cols-1 gap-4'>
@@ -235,12 +234,10 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
 
 /** Those who stay together wherever they go, or the parties there are to join. */
 export function PartyPage({ onJoin }: { onJoin: (target: Target | null) => void }) {
-  const isSignedIn = useStore((state) => state.account === 'signed-in');
   const party = useStore((state) => state.party);
   const invites = useStore((state) => state.partyInvites);
   const error = useStore((state) => state.error);
   const [failed, setFailed] = useState(false);
-  if (!isSignedIn) return <SignInFirst>Sign in to stay together with others, at whichever camp you are.</SignInFirst>;
 
   const run: Run = (action) => {
     setFailed(false);

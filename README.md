@@ -86,7 +86,8 @@ as a guest.
 
 ## Parties
 
-Up to 8 players with an account can stay together in a party, at whichever camps they are. Escape > Party or `/party create` starts one, and
+Up to 8 players can stay together in a party, at whichever camps they are. Guests can too, on servers that have accounts: the server knows
+them by the random id their browser made up, as it does for blocks. Escape > Party or `/party create` starts one, and
 inviting someone does too: the interact wheel, the list of players and `/party invite @name` ask anyone at the same camp, and friends
 wherever they are. The leader can also make it public (`/party public`, and `/party private` again). Then it shows under Escape > Party for
 everyone, and anyone can join there or with `/party join @name`, except those the leader took out.

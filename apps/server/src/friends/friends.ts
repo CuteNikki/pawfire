@@ -1,16 +1,18 @@
-import type {
-  AskResult,
-  BlockResult,
-  FriendNews,
-  FriendsAnswer,
-  Look,
-  Privacy,
-  Senders,
-  ServerEvent,
+import {
+  DEFAULT_PRIVACY,
+  type AskResult,
+  type BlockResult,
+  type FriendNews,
+  type FriendsAnswer,
+  type Look,
+  type Privacy,
+  type Senders,
+  type ServerEvent,
 } from '@campfire/shared';
 
 import type { Camp } from '../camps/camp';
 import type { FriendStore } from './friend-store';
+import { guestOf, isGuest } from './guests';
 import { PassingBlocks, type Traces } from './passing-blocks';
 
 /** Someone who plays right now. */
@@ -24,11 +26,13 @@ interface Visit extends Traces {
 }
 
 interface Present extends Visit {
+  /** Their account, or what they go by as a guest. */
+  who: string | null;
   /** The accounts of everyone who has blocked theirs, as the game can't wait for the database. */
   blockers: Set<string>;
 }
 
-/** What the game has to know about an account without waiting for the database. */
+/** What the game has to know about someone without waiting for the database. */
 interface Known {
   privacy: Privacy;
   /** The accounts of their friends. */
@@ -45,15 +49,15 @@ const isOpen = ({ about }: Camp) => about.code === null || about.isPublic;
 export class Friends {
   /** By their ids at the camps. The last one of an account is where they are, as they may be on their way. */
   private visits = new Map<string, Present>();
-  /** By their accounts, for as long as they play. */
+  /** By who they are, for as long as they play. */
   private known = new Map<string, Known>();
   /** When accounts were last here. */
   private left = new Map<string, number>();
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
   private invites = new Map<string, Camp>();
   private passing: PassingBlocks;
-  /** Hears whom an account has blocked. */
-  onBlocked: (account: string, other: string) => void = () => {};
+  /** Hears whom an account has blocked, who may be a guest. */
+  onBlocked: (account: string, who: string) => void = () => {};
   /** Hears when others may see more or less of an account than before. */
   onSeen: (account: string) => void = () => {};
   /** Whether someone is in an account's party, or has been invited to it. */
@@ -66,10 +70,11 @@ export class Friends {
     this.passing = new PassingBlocks(now);
   }
 
-  where(account: string) {
+  /** Someone's account, or what they go by as a guest. */
+  where(who: string) {
     return this.visits
       .values()
-      .filter((visit) => visit.account === account)
+      .filter((visit) => visit.who === who)
       .toArray()
       .at(-1);
   }
@@ -78,7 +83,7 @@ export class Friends {
   meets(account: string, other: string) {
     const camp = this.where(account)?.camp;
     if (!camp) return null;
-    for (const [player, visit] of this.visits) if (visit.account === other && visit.camp === camp) return player;
+    for (const [player, visit] of this.visits) if (visit.who === other && visit.camp === camp) return player;
     return null;
   }
 
@@ -89,8 +94,11 @@ export class Friends {
   /** Someone came to a camp. */
   async enter(visit: Visit) {
     const { player, account } = visit;
+    const who = account ?? guestOf(visit.browser);
+    // Guests have nothing to change about it, and no friends
+    if (account === null && who) this.known.set(who, { privacy: DEFAULT_PRIVACY, friends: new Set() });
     const wasHere = account !== null && this.where(account) !== undefined;
-    const present = { ...visit, blockers: new Set<string>() };
+    const present = { ...visit, who, blockers: new Set<string>() };
     this.visits.set(player, present);
     if (account !== null) {
       const [blockers] = await Promise.all([this.store.blockersOf(account), this.know(account)]);
@@ -205,8 +213,11 @@ export class Friends {
     const visit = this.visits.get(player);
     if (!visit) return;
     this.visits.delete(player);
-    const { account, camp } = visit;
-    if (account === null) return;
+    const { account, who, camp } = visit;
+    if (account === null) {
+      if (who && !this.where(who)) this.known.delete(who);
+      return;
+    }
     const isHidden = this.seen(account) === 'nothing';
     if (!this.where(account)) {
       this.left.set(account, this.now());
@@ -313,6 +324,7 @@ export class Friends {
 
   /** A friend's account, by the id of the friendship. */
   async friendOf(account: string, id: string) {
+    if (isGuest(account)) return null;
     const ties = await this.store.of(account);
     return ties.find((one) => one.id === id && one.kind === 'friend')?.account ?? null;
   }
@@ -355,6 +367,7 @@ export class Friends {
     }
     this.passing.add(account, other, this.visits.values());
     this.sendAway(account);
+    if (other.who) this.onBlocked(account, other.who);
     return 'guest';
   }
 

@@ -18,6 +18,7 @@ import { campRoutes } from './camps/routes';
 import { openDatabase } from './database';
 import { FriendStore } from './friends/friend-store';
 import { Friends } from './friends/friends';
+import { guestOf } from './friends/guests';
 import { friendRoutes } from './friends/routes';
 import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
@@ -27,6 +28,8 @@ interface SocketData {
   id: string;
   /** Who it is, if they are signed in. */
   account: Promise<string | null>;
+  /** The id that their browser made up for itself, once they have asked to join. */
+  browser: string | null;
   /** Where they connect from, if that can be told. */
   address: string | null;
   /** Once they have asked to join, and where they then are. */
@@ -55,6 +58,9 @@ const parties =
   });
 
 const cantTell = (error: unknown) => console.error('Telling friends:', error);
+
+/** Their account, or what they go by as a guest. */
+const whoIs = async ({ account, browser }: SocketData) => (await account) ?? guestOf(browser);
 
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
   const camp = await camps.find(event.camp);
@@ -93,7 +99,8 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   void socket.data.account.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
     friends?.enter({ ...who, account: visitor, camp, send, remove }).catch(cantTell);
-    if (visitor) parties?.enter(visitor);
+    const partyOf = visitor ?? guestOf(browser);
+    if (partyOf) parties?.enter(partyOf);
   });
 }
 
@@ -117,7 +124,7 @@ const server = Bun.serve<SocketData>({
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
       const account = isFromHere ? visitors.accountOf(request).catch(() => null) : Promise.resolve(null);
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
-      const data = { id: crypto.randomUUID(), account, address, joining: false, camp: null };
+      const data = { id: crypto.randomUUID(), account, browser: null, address, joining: false, camp: null };
       if (self.upgrade(request, { data })) return;
     }
     return new Response('Not found', { status: 404 });
@@ -132,7 +139,7 @@ const server = Bun.serve<SocketData>({
       const { data } = socket;
       if (event.type !== 'join') {
         if (event.type === 'party-chat') {
-          void data.account.then((account) => account && parties?.say(account, event.text));
+          void whoIs(data).then((who) => who && parties?.say(who, event.text));
           return;
         }
         // Nobody is told that it did nothing
@@ -147,6 +154,7 @@ const server = Bun.serve<SocketData>({
       }
       if (data.joining) return;
       data.joining = true;
+      data.browser = event.browser;
       join(socket, event).catch((error: unknown) => {
         console.error('Joining a camp:', error);
         socket.close(CLOSE_ERROR, 'Try again later');
@@ -155,7 +163,7 @@ const server = Bun.serve<SocketData>({
     close({ data }) {
       data.camp?.leave(data.id);
       friends?.leave(data.id).catch(cantTell);
-      void data.account.then((account) => account && parties?.leave(account));
+      void whoIs(data).then((who) => who && parties?.leave(who));
     },
   },
 });

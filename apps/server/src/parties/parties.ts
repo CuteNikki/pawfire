@@ -50,7 +50,10 @@ const MOST_SHOWN = 50;
 /** How long someone who stopped playing keeps their place, in ms, such as while their page reloads. */
 const PLACE_KEPT = 2 * 60_000;
 
-/** Players who stay together, wherever they are. Only for as long as they play, so they're only kept in memory. */
+/**
+ * Players who stay together, wherever they are. Only for as long as they play, so they're only kept in memory. Guests can too:
+ * where it says account, that's what they go by instead.
+ */
 export class Parties {
   private groups = new Set<Group>();
 
@@ -119,6 +122,11 @@ export class Parties {
   private give({ id }: Group, member: Member) {
     const visit = this.friends.where(member.account);
     if (visit) this.giveVoice(id, member.id, visit.send);
+  }
+
+  /** Whether someone is at a camp. */
+  plays(account: string) {
+    return this.friends.where(account) !== undefined;
   }
 
   /** Someone came to a camp. */
@@ -270,7 +278,7 @@ export class Parties {
 
   /** Someone's account, by their id at the camp or that of a friendship. */
   private async accountOf(account: string, id: string) {
-    return this.friends.neighbor(account, id)?.account ?? (await this.friends.friendOf(account, id));
+    return this.friends.neighbor(account, id)?.who ?? (await this.friends.friendOf(account, id));
   }
 
   /**
@@ -278,7 +286,6 @@ export class Parties {
    * none yet.
    */
   async invite(account: string, id: string): Promise<PartyInviteResult> {
-    if (this.friends.neighbor(account, id)?.account === null) return 'guest';
     const other = await this.accountOf(account, id);
     if (other === account) return 'already';
     const visit = other && this.friends.where(other);

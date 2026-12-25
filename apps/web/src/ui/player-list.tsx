@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { MAX_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { askFriend, ASKS, blockPlayer, hasAccount, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { inviteToParty, partyAsk } from '@/party';
@@ -75,7 +75,7 @@ function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone:
         className='font-bold'
         disabled={asked !== null || relation === 'blocked'}
         onClick={() => {
-          if (hasAccount()) void inviteToParty({ id, name });
+          void inviteToParty({ id, name });
           onDone();
         }}
       >
