@@ -34,6 +34,8 @@ export class Friends {
   /** The camps people have invited their friends to, by the accounts of both. They count for as long as they stay there. */
   private invites = new Map<string, Camp>();
   private passing: PassingBlocks;
+  /** Hears whom an account has blocked. */
+  onBlocked: (account: string, other: string) => void = () => {};
 
   constructor(
     private store: FriendStore,
@@ -42,7 +44,7 @@ export class Friends {
     this.passing = new PassingBlocks(now);
   }
 
-  private where(account: string) {
+  where(account: string) {
     return this.visits
       .values()
       .filter((visit) => visit.account === account)
@@ -51,7 +53,7 @@ export class Friends {
   }
 
   /** Someone's id at the camp that `account` is at. */
-  private meets(account: string, other: string) {
+  meets(account: string, other: string) {
     const camp = this.where(account)?.camp;
     if (!camp) return null;
     for (const [player, visit] of this.visits) if (visit.account === other && visit.camp === camp) return player;
@@ -185,13 +187,19 @@ export class Friends {
     this.tell(other, null);
   }
 
+  /** A friend's account, by the id of the friendship. */
+  async friendOf(account: string, id: string) {
+    const ties = await this.store.of(account);
+    return ties.find((one) => one.id === id && one.kind === 'friend')?.account ?? null;
+  }
+
   /** Invites a friend to the camp someone is at. False if one of them isn't there anymore. */
   async invite(account: string, id: string) {
     const me = this.where(account);
-    const friend = (await this.store.of(account)).find((one) => one.id === id && one.kind === 'friend');
-    if (!me || !friend || !this.where(friend.account)) return false;
-    this.invites.set(account + friend.account, me.camp);
-    this.tell(friend.account, { kind: 'invited', name: me.name, camp: me.camp.about.name });
+    const friend = await this.friendOf(account, id);
+    if (!me || !friend || !this.where(friend)) return false;
+    this.invites.set(account + friend, me.camp);
+    this.tell(friend, { kind: 'invited', name: me.name, camp: me.camp.about.name });
     return true;
   }
 
@@ -237,6 +245,7 @@ export class Friends {
     }
     this.sendAway(account);
     this.tell(other, null);
+    this.onBlocked(account, other);
   }
 
   /** Has everyone leave someone's camp whom they have just blocked. */

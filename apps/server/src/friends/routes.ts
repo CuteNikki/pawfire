@@ -2,38 +2,22 @@ import type { BunRequest } from 'bun';
 
 import type { AskResult, BlockResult } from '@campfire/shared';
 
+import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
-import { answer, onlyFrom, parseJson, safely, type Routes } from '../http';
+import { answer, onlyFrom, safely, type Routes } from '../http';
 import type { Friends } from './friends';
 
-/** The most a request can be, in bytes, and how often someone can ask, invite or block others in a minute. */
-const LARGEST = 1024;
-const MOST_ASKED = 20;
-/** Ids that aren't any would be an error in the database. */
-const ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-
 /** Someone's friends and those they've blocked, for those with an account. */
-export function friendRoutes(friends: Friends, { origin, accountOf }: Visitors): Routes {
-  const asked = new Map<string, number>();
-  setInterval(() => asked.clear(), 60_000).unref();
-  const isTooOften = (account: string) => {
-    const count = (asked.get(account) ?? 0) + 1;
-    asked.set(account, count);
-    return count > MOST_ASKED;
-  };
-
-  const signedIn =
-    (handle: (account: string, request: BunRequest) => Promise<Response>) => async (request: BunRequest) => {
-      const account = await accountOf(request);
-      return account ? handle(account, request) : answer({ error: 'signed out' }, 401);
-    };
-  /** The same for one of their friends, or someone who wants to be one. */
+export function friendRoutes(friends: Friends, visitors: Visitors): Routes {
+  const { origin } = visitors;
+  const isTooOften = countAsking();
+  /** For one of their friends, or someone who wants to be one. */
   const about = (handle: (account: string, id: string) => Promise<Response>) =>
     onlyFrom(
       origin,
-      signedIn(async (account, request) => {
+      signedIn(visitors, async (account, request) => {
         const { id } = (request as BunRequest<'/api/friends/:id'>).params;
-        return ID.test(id) ? handle(account, id) : answer({ error: 'no such friend' }, 404);
+        return isId(id) ? handle(account, id) : answer({ error: 'no such friend' }, 404);
       }),
     );
 
@@ -41,9 +25,8 @@ export function friendRoutes(friends: Friends, { origin, accountOf }: Visitors):
   const withPlayer = (handle: (account: string, player: string) => Promise<Response>) =>
     onlyFrom(
       origin,
-      signedIn(async (account, request) => {
-        const text = await request.text();
-        const { player } = ((text.length <= LARGEST && parseJson(text)) || {}) as Record<string, unknown>;
+      signedIn(visitors, async (account, request) => {
+        const { player } = await readBody(request);
         if (typeof player !== 'string') return answer({ error: 'nobody meant' }, 400);
         return isTooOften(account) ? answer({ error: 'too often' }, 429) : handle(account, player);
       }),
@@ -51,7 +34,7 @@ export function friendRoutes(friends: Friends, { origin, accountOf }: Visitors):
 
   return {
     '/api/friends': {
-      GET: safely(signedIn(async (account) => answer(await friends.of(account)))),
+      GET: safely(signedIn(visitors, async (account) => answer(await friends.of(account)))),
       POST: withPlayer(async (account, player) =>
         answer({ result: (await friends.ask(account, player)) satisfies AskResult }),
       ),

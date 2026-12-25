@@ -1,0 +1,213 @@
+import { beforeEach, expect, test } from 'bun:test';
+
+import { PARTY_SIZE, randomLook, type CampDetails, type ServerEvent } from '@campfire/shared';
+
+import { Camp } from '../camps/camp';
+import type { FriendStore } from '../friends/friend-store';
+import { Friends } from '../friends/friends';
+import { Parties } from './parties';
+
+const details: CampDetails = { name: 'Cozy corner', isPublic: false, accountsOnly: false, size: 4, tags: [] };
+const clock = { now: 0 };
+let friends: Friends;
+let parties: Parties;
+let voices: string[];
+let everyones: Camp;
+let hidden: Camp;
+
+/** Everyone is friends with everyone, and the friendship goes by the other's name. */
+const store = {
+  of: async () =>
+    ['anna', 'ben', 'cleo', ...Array.from({ length: PARTY_SIZE }, (_, i) => `extra${i}`)].map((name) => ({
+      id: name,
+      account: name,
+      name,
+      look: null,
+      kind: 'friend',
+    })),
+  blockersOf: async () => [],
+  block: async () => {},
+} as unknown as FriendStore;
+
+beforeEach(() => {
+  clock.now = 0;
+  voices = [];
+  friends = new Friends(store, () => clock.now);
+  parties = new Parties(
+    friends,
+    (_, member) => void voices.push(member),
+    () => clock.now,
+  );
+  everyones = new Camp(undefined, undefined, undefined, undefined, 'nobody');
+  hidden = new Camp(undefined, undefined, undefined, { ...details, code: 'BCDFGH' }, { account: 'anna' });
+});
+
+let visits = 0;
+/** Goes to a camp, and leaves the one before. */
+async function go(name: string, camp: Camp, before?: { player: string }) {
+  const player = `${name}-${visits++}`;
+  const inbox: ServerEvent[] = [];
+  const entered = friends.enter({
+    player,
+    account: name,
+    browser: null,
+    address: null,
+    name,
+    look: randomLook(),
+    camp,
+    send: (event) => void inbox.push(event),
+    remove: () => {},
+  });
+  parties.enter(name);
+  await entered;
+  if (before) await quit(name, before);
+  const last = () => inbox.findLast((event) => event.type === 'party');
+  return {
+    player,
+    party: () => last()?.party ?? null,
+    invites: () => last()?.invites.map((invite) => invite.name),
+    inviteId: () => last()?.invites[0]?.id ?? '',
+    news: () => inbox.flatMap((event) => (event.type === 'party' && event.news ? [event.news.kind] : [])),
+    follows: () => inbox.flatMap((event) => (event.type === 'follow' ? [event.camp.code] : [])),
+    chats: () => inbox.flatMap((event) => (event.type === 'party-chat' ? [`${event.name}: ${event.text}`] : [])),
+  };
+}
+async function quit(name: string, { player }: { player: string }) {
+  await friends.leave(player);
+  parties.leave(name);
+}
+type Visit = Awaited<ReturnType<typeof go>>;
+const memberId = (visit: Visit, name: string) => visit.party()?.members.find((one) => one.name === name)?.id ?? '';
+const names = (visit: Visit) => visit.party()?.members.map(({ name }) => name) ?? null;
+
+/** Anna leads, and the others are in it. */
+async function together(...others: string[]) {
+  const anna = await go('anna', everyones);
+  const rest: Visit[] = [];
+  for (const name of others) {
+    const visit = await go(name, everyones);
+    expect(await parties.invite('anna', name)).toBe('invited');
+    expect(parties.join(name, visit.inviteId())).toBe('joined');
+    rest.push(visit);
+  }
+  return [anna, ...rest] as [Visit, Visit, Visit];
+}
+
+test('a friend who is invited can say yes or no', async () => {
+  const [anna, ben] = [await go('anna', everyones), await go('ben', everyones)];
+  expect(await parties.invite('anna', 'cleo')).toBe('gone');
+  expect(anna.party()).toBeNull();
+  expect(await parties.invite('anna', 'ben')).toBe('invited');
+  expect(await parties.invite('anna', 'ben')).toBe('already');
+  expect(anna.party()?.waiting).toEqual(['ben']);
+  expect(ben.invites()).toEqual(['anna']);
+  parties.decline('ben', ben.inviteId());
+  // Nobody is left in it
+  expect(anna.party()).toBeNull();
+  expect(anna.news()).toEqual(['declined']);
+  expect(ben.invites()).toEqual([]);
+
+  await parties.invite('anna', 'ben');
+  expect(parties.join('ben', ben.inviteId())).toBe('joined');
+  for (const visit of [anna, ben]) expect(names(visit)).toEqual(['anna', 'ben']);
+  expect(anna.party()?.leader).toBe(memberId(ben, 'anna'));
+  expect(ben.party()?.you).toBe(memberId(anna, 'ben'));
+  expect(new Set(voices).has(memberId(anna, 'ben'))).toBe(true);
+  // Nobody comes in without having been asked
+  await go('cleo', everyones);
+  expect(parties.join('cleo', anna.party()?.id ?? '')).toBe('gone');
+});
+
+test('the leader takes along those who want to', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  parties.setComesAlong('cleo', false);
+  const there = await go('anna', hidden, anna);
+  expect(ben.follows()).toEqual(['BCDFGH']);
+  expect(cleo.follows()).toEqual([]);
+  // Nobody else sees where that is
+  expect(cleo.party()?.members[0]).toMatchObject({ isOnline: true, camp: null, player: null });
+  const benThere = await go('ben', hidden, ben);
+  expect(benThere.party()?.members[0]).toMatchObject({ camp: { code: 'BCDFGH' }, player: there.player });
+  expect(there.follows()).toEqual([]);
+
+  // Only the leader does, and only when it's somewhere else
+  const benBack = await go('ben', everyones, benThere);
+  expect(there.follows()).toEqual([]);
+  const again = await go('anna', hidden, there);
+  expect(benBack.follows()).toEqual([]);
+  expect(parties.bring('ben')).toBe(false);
+  expect(parties.bring('anna')).toBe(true);
+  expect(benBack.follows()).toEqual(['BCDFGH']);
+  expect(cleo.follows()).toEqual([]);
+  expect(cleo.news()).toContain('called');
+  expect(names(again)).toEqual(['anna', 'ben', 'cleo']);
+});
+
+test('someone else can lead, and the leader can take someone out', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  expect(parties.promote('ben', memberId(ben, 'cleo'))).toBe(false);
+  expect(parties.remove('ben', memberId(ben, 'cleo'))).toBe(false);
+  expect(parties.promote('anna', memberId(anna, 'ben'))).toBe(true);
+  expect(names(cleo)).toEqual(['ben', 'anna', 'cleo']);
+  expect(cleo.party()?.leader).toBe(memberId(cleo, 'ben'));
+  await go('ben', hidden, ben);
+  expect(anna.follows()).toEqual(['BCDFGH']);
+  expect(parties.remove('ben', memberId(cleo, 'cleo'))).toBe(true);
+  expect(cleo.party()).toBeNull();
+  expect(cleo.news()).toContain('removed');
+  // With only one left it's over
+  parties.quit('anna');
+  expect(anna.party()).toBeNull();
+  expect(parties.promote('ben', '')).toBe(false);
+});
+
+test('whoever leads is followed by the next one, and those away keep their place for a while', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  await quit('anna', anna);
+  expect(ben.party()?.members[0]).toMatchObject({ name: 'anna', isOnline: false });
+  clock.now += 60_000;
+  parties.goOn();
+  const back = await go('anna', everyones);
+  expect(names(back)).toEqual(['anna', 'ben', 'cleo']);
+  await quit('anna', back);
+  clock.now += 121_000;
+  parties.goOn();
+  expect(names(cleo)).toEqual(['ben', 'cleo']);
+  expect(cleo.party()?.leader).toBe(memberId(cleo, 'ben'));
+});
+
+test('only the party reads what is written to it, wherever they are', async () => {
+  const [anna, ben] = await together('ben');
+  const cleo = await go('cleo', everyones);
+  const there = await go('ben', hidden, ben);
+  parties.say('ben', 'hello');
+  parties.say('cleo', 'let me in');
+  expect(anna.chats()).toEqual(['ben: hello']);
+  expect(there.chats()).toEqual(['ben: hello']);
+  expect(cleo.chats()).toEqual([]);
+  for (let i = 0; i < 20; i++) parties.say('ben', 'spam');
+  expect(anna.chats().length).toBeLessThan(10);
+});
+
+test('a block ends being in the same party, and invitations', async () => {
+  const [anna, ben, cleo] = await together('ben', 'cleo');
+  await friends.block('anna', cleo.player);
+  expect(names(anna)).toEqual(['anna', 'ben']);
+  expect(cleo.party()).toBeNull();
+  await parties.invite('ben', 'cleo');
+  expect(parties.join('cleo', cleo.inviteId())).toBe('gone');
+  // Whoever doesn't lead goes themselves
+  await friends.block('ben', anna.player);
+  expect(ben.party()).toBeNull();
+});
+
+test('there is only room for so many', async () => {
+  const anna = await go('anna', everyones);
+  for (let i = 0; i < PARTY_SIZE; i++) await go(`extra${i}`, everyones);
+  const results = [];
+  for (let i = 0; i < PARTY_SIZE; i++) results.push(await parties.invite('anna', `extra${i}`));
+  expect(results).toEqual([...Array.from({ length: PARTY_SIZE - 1 }, () => 'invited' as const), 'full']);
+  expect(anna.party()?.waiting.length).toBe(PARTY_SIZE - 1);
+  parties.quit('anna');
+  expect(anna.party()).toBeNull();
+});

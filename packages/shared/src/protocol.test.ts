@@ -42,6 +42,7 @@ test('reads the events it knows', () => {
     value: null,
   });
   expect(parse({ type: 'chat', text: 'hi' })).toEqual({ type: 'chat', text: 'hi' });
+  expect(parse({ type: 'party-chat', text: ' hi ' })).toEqual({ type: 'party-chat', text: 'hi' });
   expect(parse({ type: 'chat', text: 'hi', to: 'you' })).toEqual({ type: 'chat', text: 'hi', to: 'you' });
 });
 
@@ -83,6 +84,7 @@ test('refuses anything else', () => {
     { type: 'time', aurora: true },
     { type: 'chat', text: '   ' },
     { type: 'chat', text: 5 },
+    { type: 'party-chat', text: ' ' },
     { type: 'chat', text: 'hi', to: null },
   ]) {
     expect(parse(event)).toBeNull();

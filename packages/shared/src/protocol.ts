@@ -2,6 +2,7 @@ import { parseCode, parseDetails, type CampAbout, type CampDetails } from './cam
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
+import type { Party, PartyInvite, PartyNews } from './parties';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
 import { cleanText } from './text';
@@ -115,7 +116,9 @@ export type ClientEvent =
   /** Gives the sea back what hangs on the rod. */
   | { type: 'release'; at: Point }
   /** `to` is for a whisper, which only that player gets. */
-  | { type: 'chat'; text: string; to?: string | undefined };
+  | { type: 'chat'; text: string; to?: string | undefined }
+  /** To everyone in their party, wherever they are. */
+  | { type: 'party-chat'; text: string };
 
 export type ServerEvent =
   /** `time` is the server's clock in ms, here and below. */
@@ -169,6 +172,14 @@ export type ServerEvent =
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** Something about their friends has changed: who they are, or where. Without `news` there's nothing to say about it. */
   | { type: 'friends'; news: FriendNews | null }
+  /** What their party is like now, or null without one, and who else wants them. `news` is what has just happened. */
+  | { type: 'party'; party: Party | null; invites: PartyInvite[]; news: PartyNews | null }
+  /** Someone in their party wrote to it, who may be themselves. */
+  | { type: 'party-chat'; id: string; name: string; text: string }
+  /** What lets them talk to their party, on servers with voice chat. */
+  | { type: 'party-voice'; party: string; url: string; token: string }
+  /** The leader of their party went to another camp, so they go there too. */
+  | { type: 'follow'; name: string; camp: { code: string | null; name: string } }
   /** What lets them into the camp's voice chat, on servers that have one. */
   | { type: 'voice'; url: string; token: string }
   /** The server didn't accept a move: go back here. */
@@ -270,6 +281,10 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       // A whisper with something wrong with it must never become a message to everyone
       if (!text || (to !== undefined && typeof to !== 'string')) return null;
       return { type: 'chat', text, to };
+    }
+    case 'party-chat': {
+      const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
+      return text ? { type: 'party-chat', text } : null;
     }
     default:
       return null;

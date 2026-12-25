@@ -19,6 +19,8 @@ import { openDatabase } from './database';
 import { FriendStore } from './friends/friend-store';
 import { Friends } from './friends/friends';
 import { friendRoutes } from './friends/routes';
+import { Parties } from './parties/parties';
+import { partyRoutes } from './parties/routes';
 import { setUpVoice } from './voice';
 
 interface SocketData {
@@ -45,6 +47,12 @@ const friends = database && visitors && new Friends(new FriendStore(database));
 const camps = new Camps(database && new CampStore(database), visitors !== null);
 
 const voice = setUpVoice(Bun.env);
+
+const parties =
+  friends &&
+  new Parties(friends, (party, member, send) => {
+    void voice?.passFor(member, `party-${party}`).then((pass) => send({ type: 'party-voice', party, ...pass }));
+  });
 
 const cantTell = (error: unknown) => console.error('Telling friends:', error);
 
@@ -77,7 +85,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   const send = (out: ServerEvent) => void socket.send(JSON.stringify(out));
   camp.join(id, event, send, account);
   // They can already play while they get this
-  void voice?.passFor(id, event.camp).then((pass) => {
+  void voice?.passFor(id, event.camp ?? 'everyone').then((pass) => {
     if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
   });
   const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
@@ -85,6 +93,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   void socket.data.account.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
     friends?.enter({ ...who, account: visitor, camp, send, remove }).catch(cantTell);
+    if (visitor) parties?.enter(visitor);
   });
 }
 
@@ -95,6 +104,7 @@ const server = Bun.serve<SocketData>({
     ...routes,
     ...campRoutes(camps, visitors),
     ...(friends && visitors && friendRoutes(friends, visitors)),
+    ...(parties && visitors && partyRoutes(parties, visitors)),
   },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
@@ -121,6 +131,10 @@ const server = Bun.serve<SocketData>({
       if (!event) return;
       const { data } = socket;
       if (event.type !== 'join') {
+        if (event.type === 'party-chat') {
+          void data.account.then((account) => account && parties?.say(account, event.text));
+          return;
+        }
         // Nobody is told that it did nothing
         if (event.type === 'touch' && friends?.areApart(data.id, event.to)) return;
         data.camp?.handle(data.id, event);
@@ -136,12 +150,16 @@ const server = Bun.serve<SocketData>({
     close({ data }) {
       data.camp?.leave(data.id);
       friends?.leave(data.id).catch(cantTell);
+      void data.account.then((account) => account && parties?.leave(account));
     },
   },
 });
 
 setInterval(() => camps.move(), 1000 / SEND_RATE);
 camps.goOn();
-setInterval(() => camps.goOn(), 1000);
+setInterval(() => {
+  camps.goOn();
+  parties?.goOn();
+}, 1000);
 
 console.log(`Game server on ${server.url}`);

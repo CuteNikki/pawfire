@@ -5,6 +5,7 @@ export * from './fish';
 export * from './friends';
 export * from './looks';
 export * from './movement';
+export * from './parties';
 export * from './protocol';
 export * from './random';
 export * from './rock';

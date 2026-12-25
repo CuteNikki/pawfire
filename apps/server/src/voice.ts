@@ -7,12 +7,12 @@ const LASTS = 24 * 60 * 60;
 export function setUpVoice({ LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET }: Record<string, string | undefined>) {
   if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) return null;
   return {
-    /** What a player's browser needs to talk at a camp, which goes by its code, or null for everyone's. */
-    async passFor(player: string, camp: string | null) {
-      const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: player, ttl: LASTS });
+    /** What a player's browser needs to talk in a room, where they go by `id`. */
+    async passFor(id: string, room: string) {
+      const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: id, ttl: LASTS });
       token.addGrant({
         roomJoin: true,
-        room: camp ?? 'everyone',
+        room,
         canPublish: true,
         canPublishSources: [TrackSource.MICROPHONE],
         canPublishData: false,
