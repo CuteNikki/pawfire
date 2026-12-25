@@ -52,11 +52,11 @@ import {
   BRIGHTNESS,
   COLORFULNESS,
   DEFAULT_SETTINGS,
+  FIELD_OF_VIEW,
   HOURS,
   RESOLUTIONS,
   SHADOW_DISTANCES,
   SHARES,
-  VIEWS,
   type Settings,
 } from '@/settings';
 
@@ -1311,11 +1311,18 @@ export class Game {
     const { clientWidth: width, clientHeight: height } = this.container;
     if (!width || !height) return;
     const { camera } = this.orbit;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * RESOLUTIONS[this.settings.resolution]);
-    this.renderer.setSize(width, height);
-    this.labels.setSize(width, height);
+    const ratio = Math.min(window.devicePixelRatio, 2) * RESOLUTIONS[this.settings.resolution];
+    const size = this.renderer.getSize(new THREE.Vector2());
+    // Only when it changes, as that clears the picture
+    if (ratio !== this.renderer.getPixelRatio() || size.x !== width || size.y !== height) {
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(width, height);
+      this.labels.setSize(width, height);
+      // The next one can't wait
+      this.dueAt = 0;
+    }
     camera.aspect = width / height;
-    camera.fov = VIEWS[this.isPosing ? 'usual' : this.settings.view];
+    camera.fov = this.isPosing ? FIELD_OF_VIEW.usual : this.settings.fieldOfView;
     this.orbit.looksUp = !this.isPosing;
     if (this.isPosing) {
       // The cat stands in the middle of what the menu leaves free, as big as fits

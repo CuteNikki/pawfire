@@ -21,7 +21,8 @@ export interface Settings {
   weather: 'camp' | Weather | 'aurora';
   brightness: 'dim' | 'usual' | 'bright';
   colors: 'soft' | 'usual' | 'vivid';
-  view: 'narrow' | 'usual' | 'wide';
+  /** How much of the world is in the picture from top to bottom, in degrees. */
+  fieldOfView: number;
 }
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -63,6 +64,9 @@ export const QUALITIES: Record<Quality, Graphics> = {
   },
 };
 
+/** In degrees. */
+export const FIELD_OF_VIEW = { least: 40, usual: 50, most: 80 };
+
 export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
   frames: 'all',
@@ -71,7 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weather: 'camp',
   brightness: 'usual',
   colors: 'usual',
-  view: 'usual',
+  fieldOfView: FIELD_OF_VIEW.usual,
 };
 
 /** The share of the screen's pixels, along each side, that get drawn. */
@@ -94,8 +98,6 @@ export const HOURS: Record<Settings['time'], number | null> = {
 };
 /** How far shadows reach, next to the usual. */
 export const SHADOW_DISTANCES: Record<Settings['shadowDistance'], number> = { near: 0.6, usual: 1, far: 1.7 };
-/** How much of the world is in the picture from top to bottom, in degrees. */
-export const VIEWS: Record<Settings['view'], number> = { narrow: 40, usual: 50, wide: 65 };
 /** How bright the picture is, next to how it's drawn. */
 export const BRIGHTNESS: Record<Settings['brightness'], number> = { dim: 0.8, usual: 1, bright: 1.15 };
 /** The same for how colorful it is. */
@@ -124,7 +126,10 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   weather: ['camp', ...WEATHERS, 'aurora'],
   brightness: ['dim', 'usual', 'bright'],
   colors: ['soft', 'usual', 'vivid'],
-  view: ['narrow', 'usual', 'wide'],
+  fieldOfView: Array.from(
+    { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
+    (_, more) => FIELD_OF_VIEW.least + more,
+  ),
 };
 
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */

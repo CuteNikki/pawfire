@@ -1,12 +1,19 @@
 import { expect, test } from 'bun:test';
 
-import { DEFAULT_SETTINGS, parseSettings, QUALITIES, qualityOf } from './settings';
+import { DEFAULT_SETTINGS, FIELD_OF_VIEW, parseSettings, QUALITIES, qualityOf } from './settings';
 
 test('saved settings are kept, and anything odd becomes the default', () => {
   expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
   expect(parseSettings('low')).toEqual(DEFAULT_SETTINGS);
   const mixed = { shadows: 'off', plants: 'jungle', animals: 'yes', toString: 'few', showFps: true };
   expect(parseSettings(mixed)).toEqual({ ...DEFAULT_SETTINGS, shadows: 'off', showFps: true });
+});
+
+test('a field of view is a whole number of degrees within its limits', () => {
+  const { least, most, usual } = FIELD_OF_VIEW;
+  const read = (fieldOfView: unknown) => parseSettings({ fieldOfView }).fieldOfView;
+  expect([least, 63, most].map(read)).toEqual([least, 63, most]);
+  expect([least - 1, most + 1, 55.5, '60', null].map(read)).toEqual(Array(5).fill(usual));
 });
 
 test('a quality is recognised by its settings, and a mix is none of them', () => {

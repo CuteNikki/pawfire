@@ -40,7 +40,13 @@ function move(layer: HTMLElement, direction: Direction) {
     list.scrollBy({ top: step * list.clientHeight * SCROLLED, behavior: 'smooth' });
     return;
   }
-  const controls = [...layer.querySelectorAll<HTMLElement>('button, input')].filter(
+  const slider = layer.querySelector('[role=slider]:focus');
+  if (slider && !step) {
+    const key = direction === 'left' ? 'ArrowLeft' : 'ArrowRight';
+    press('keydown', { code: key, key }, slider);
+    return;
+  }
+  const controls = [...layer.querySelectorAll<HTMLElement>('button, input, [role=slider]')].filter(
     (control) => !control.matches(':disabled') && control.checkVisibility({ visibilityProperty: true }),
   );
   const { activeElement } = document;
