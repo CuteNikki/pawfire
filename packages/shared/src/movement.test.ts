@@ -14,6 +14,7 @@ import {
   type MoveInput,
 } from './movement';
 import { beside } from './props';
+import { topOf } from './surfaces';
 
 const FRAME = 1 / 60;
 const land = new Land({ kind: 'camp', seed: 5 });
@@ -186,7 +187,9 @@ test('running in any direction never ends in a prop or a place the server refuse
     }
     // Tents are there to walk into, and bridges to walk on
     for (const prop of PROPS.filter(({ kind }) => kind !== 'tent' && kind !== 'rail')) {
-      expect(Math.hypot(body.x - prop.x, body.z - prop.z)).toBeGreaterThan(prop.radius * 0.9);
+      // Logs are long and thin, so someone beside one may be close to its middle
+      if (prop.kind === 'log') expect(topOf(prop, body.x, body.z)).toBeNull();
+      else expect(Math.hypot(body.x - prop.x, body.z - prop.z)).toBeGreaterThan(prop.radius * 0.9);
     }
   }
 });

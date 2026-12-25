@@ -97,6 +97,9 @@ export const SPOTS = {
 
 /** Half the width of the ways, in metres. */
 const WAY = { main: 1.4, trail: 1 };
+/** Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `most` this much on slopes, or people would just walk over it. */
+const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14 };
+
 /** Where a way leaves the camp, signs stand this far from the fire and this far beside it. */
 const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4 };
 
@@ -466,6 +469,20 @@ export class Land {
       // Along rays from the camp, so also into the bays
       const angle = (i / steps) * Math.PI * 2;
       for (let distance = plan.level[0]; distance < plan.half - 24; distance += 1.5) {
+  /** Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air. */
+  private placeLog(at: Point, radius: number, rotation: number, scale: number): Prop {
+    const { half, side, sunk, most } = BEDDED;
+    const log = this.place('log', at, radius, rotation, scale);
+    const below = [half, -half].flatMap((along) =>
+      [side, -side].map((aside) => {
+        // Their length is along x
+        const { x, z } = beside(at, rotation, aside * scale, along * scale);
+        return this.terrainHeight(x, z);
+      }),
+    );
+    return { ...log, y: Math.max(log.y - most, Math.min(log.y, ...below) - sunk) };
+  }
+
         const { x, z } = beside(CAMPFIRE, angle, distance);
         if (this.coast.get(x, z) < -4 || this.coast.get(x, z) > -2.4) continue;
         const across = this.coast.get(x + 3, z) - this.coast.get(x - 3, z);
@@ -546,7 +563,7 @@ export class Land {
     const props = [this.place('campfire', CAMPFIRE, 0.95, heading)];
     for (const log of SPOTS.logs) {
       const at = beside(CAMPFIRE, heading, log.z, log.x);
-      props.push(this.place('log', at, log.radius, heading + log.rotation, log.scale));
+      props.push(this.placeLog(at, log.radius, heading + log.rotation, log.scale));
     }
     for (const tent of SPOTS.tents) props.push(this.place('tent', this.atCamp(tent), 2.4, heading + tent.rotation));
     if (this.kind === 'hub') {
@@ -555,7 +572,7 @@ export class Land {
         const turn = heading + ((i + 0.5) / 9) * Math.PI * 2;
         const at = beside(CAMPFIRE, turn, 6.6);
         if (this.isOnPath(at.x, at.z, 1.2) || flatDistance(at, this.spawn) < 3) continue;
-        props.push(this.place('log', at, 0.75, turn + (i % 2 ? 0.1 : -0.08), 1.05));
+        props.push(this.placeLog(at, 0.75, turn + (i % 2 ? 0.1 : -0.08), 1.05));
       }
     }
     return props;
@@ -584,7 +601,7 @@ export class Land {
       if (to === 'dock') return [];
       return [-1, 1].flatMap((side) => {
         const spot = beside(at, turn, to === 'beach' ? 1 : 1.4, side * 1.5);
-        return this.isSolid(spot) ? [this.place('log', spot, 0.75, turn + side * 0.22, 0.95)] : [];
+        return this.isSolid(spot) ? [this.placeLog(spot, 0.75, turn + side * 0.22, 0.95)] : [];
       });
     });
   }
