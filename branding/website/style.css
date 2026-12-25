@@ -590,11 +590,11 @@ header.with-button .button {
   border-radius: 1.6rem;
 }
 
-/* The day ends in hills, like the one it began with */
+/* The day ends: the page turns into the night sky along a soft curve */
 .sunset {
   display: block;
   width: 100%;
-  height: clamp(8rem, 17vw, 17rem);
+  height: clamp(11rem, 16vw, 16rem);
   background: var(--night);
 }
 .sunset .page {

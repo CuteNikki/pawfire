@@ -489,12 +489,21 @@
         </div>
       </section>
 
-      <svg class="sunset" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
-        <path fill="#3b3a78" d="M0 0h1440v196c-190 52-420 58-690 20S230 178 0 236Z" />
-        <path fill="#77609a" d="M0 0h1440v176c-240-34-470-10-720 24S220 226 0 172Z" />
-        <path fill="#c993a0" d="M0 0h1440v116c-210 46-440 50-700 16S210 98 0 146Z" />
-        <path fill="#f3cfb4" d="M0 0h1440v96c-250-28-480-6-730 22S200 134 0 92Z" />
-        <path class="page" d="M0 0h1440v40c-220 40-450 42-710 12S190 22 0 62Z" />
+      <svg class="sunset" viewBox="0 0 1440 275" preserveAspectRatio="none" aria-hidden="true">
+        <filter id="soft" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">
+          <feGaussianBlur stdDeviation="13" />
+        </filter>
+        <g filter="url(#soft)">
+          <path fill="#17214c" d="M-120-90H1560V200C1290 266 1010 270 720 226S170 176-120 244Z" />
+          <path fill="#2a3167" d="M-120-90H1560V182C1290 248 1010 252 720 208S170 158-120 226Z" />
+          <path fill="#4c4884" d="M-120-90H1560V162C1290 228 1010 232 720 188S170 138-120 206Z" />
+          <path fill="#7e689e" d="M-120-90H1560V138C1290 204 1010 208 720 164S170 114-120 182Z" />
+          <path fill="#c993a0" d="M-120-90H1560V112C1290 178 1010 182 720 138S170 88-120 156Z" />
+          <path fill="#e4b5aa" d="M-120-90H1560V92C1290 158 1010 162 720 118S170 68-120 136Z" />
+          <path fill="#f3cfb4" d="M-120-90H1560V72C1290 138 1010 142 720 98S170 48-120 116Z" />
+          <path fill="#fdeedd" d="M-120-90H1560V46C1290 112 1010 116 720 72S170 22-120 90Z" />
+          <path class="page" d="M-120-90H1560V24C1290 90 1010 94 720 50S170 0-120 68Z" />
+        </g>
       </svg>
 
       <section class="ending">
