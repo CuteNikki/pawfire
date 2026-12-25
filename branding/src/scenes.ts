@@ -335,44 +335,25 @@ const OPENINGS = {
   spring: ['/season spring', '/weather clear', '/time 9:30'],
   summer: ['/season summer', '/weather clear', '/time 18:50'],
   fall: ['/season fall', '/weather aurora'],
-  winter: ['/season christmas', '/weather clear', '/time 18:55'],
+  winter: ['/season winter', '/weather clear', '/time 8:00'],
 };
 /** The same place on a wide screen and on a phone. */
 const FRAMES = {
   wide: { size: [1280, 800], view: { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 2560 } },
   tall: { size: [480, 960], view: { from: [0, 0.95, 6.9], to: [0, 3.1, 0], fov: 72, width: 1080, near: 2.2 } },
 } satisfies Record<string, { size: [number, number]; view: Omit<View, 'stage'> & { width: number } }>;
-/**
- * In winter from closer and a bit around the fire, or the Christmas tree with its star would stand behind the words.
- * On a wide screen, a log would be in the way there. On phones there's no room for the tree at all.
- */
-const WINTER = {
-  wide: { around: 1, closer: 0.72, near: 2.9 },
-  tall: { around: 2.3, closer: 0.836, near: 0.1 },
-} satisfies Record<keyof typeof FRAMES, object>;
 /** Films everyone at the fire, with room in the sky for the headline. */
 async function opening(season: keyof typeof OPENINGS, frame: keyof typeof FRAMES) {
   await open();
   const { size, view } = FRAMES[frame];
-  const angle = season === 'winter' ? WINTER[frame] : { around: 0, closer: 1 };
-  const { around, closer } = angle;
   const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
   const guests = FRIENDS.map((look, i) => {
-    const turn = around + PI + (seats[i] ?? 0);
+    const turn = PI + (seats[i] ?? 0);
     const [x, z] = [sin(turn) * 2.05, cos(turn) * 2.05];
     return guest(`Friend ${i}`, look, pose(fire, x, z, turn + PI - (seats[i] ?? 0) * 0.42));
   });
   const page = await photographer(pose(fire, 9, 12, 0), ...size);
-  const nearer = ([x, y, z]: Spot): Spot => [x, y, z * closer];
-  await aim(page, guests.length, {
-    ...view,
-    ...('near' in angle && { near: angle.near }),
-    stage: { ...fire, rotation: fire.rotation + around },
-    // As wide as it gets narrower by being closer, so everyone at the fire stays as large
-    fov: (2 * Math.atan(Math.tan((view.fov * PI) / 360) / closer) * 180) / PI,
-    from: nearer(view.from),
-    to: nearer(view.to),
-  });
+  await aim(page, guests.length, { ...view, stage: fire });
   await say(page, ...OPENINGS[season]);
   for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
   await page.waitForTimeout(6500);
