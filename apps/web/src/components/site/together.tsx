@@ -9,19 +9,25 @@ import { Islands } from './islands';
 import { SectionTitle } from './section';
 
 const PICTURE = 'aspect-4/3 w-full object-cover md:aspect-auto md:h-88';
-/** How wide pictures are drawn in the wide cards and in the others. */
-const SIZES = { wide: '(min-width: 64rem) 46rem, 100vw', narrow: '(min-width: 64rem) 32rem, 100vw' };
+/** How wide pictures are drawn in each kind of card. */
+const SIZES = {
+  narrow: '(min-width: 64rem) 32rem, 100vw',
+  wide: '(min-width: 64rem) 46rem, 100vw',
+  full: '(min-width: 80rem) 78rem, 100vw',
+};
+/** How much of a row a card takes, out of 12 columns. */
+const WIDTHS = { narrow: 'lg:col-span-5', wide: 'lg:col-span-7', full: 'lg:col-span-12' };
 
 function Card({
   title,
   about,
-  wide = false,
+  width = 'narrow',
   turn,
   children,
 }: {
   title: string;
   about: string;
-  wide?: boolean;
+  width?: keyof typeof WIDTHS;
   turn: number;
   children: ReactNode;
 }) {
@@ -29,10 +35,7 @@ function Card({
     <Arrives
       as='article'
       turn={turn}
-      className={cn(
-        'flex flex-col overflow-hidden rounded-xl border bg-card',
-        wide ? 'lg:col-span-7' : 'lg:col-span-5',
-      )}
+      className={cn('flex flex-col overflow-hidden rounded-xl border bg-card', WIDTHS[width])}
     >
       <h3 className='px-5.5 pt-5.5 text-[1.4rem] leading-tight md:px-7 md:pt-7'>{title}</h3>
       <p className='px-5.5 pt-1.5 pb-5 text-muted-foreground md:px-7 md:pt-2 md:pb-6'>{about}</p>
@@ -56,7 +59,12 @@ export const Together = () => (
   <section id='together' className='shell part'>
     <SectionTitle lines={['Do something together.', 'Or nothing at all.']} />
     <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
-      <Card wide turn={1} title='Dance in step' about='Join whoever is dancing next to you, and you all move together.'>
+      <Card
+        width='wide'
+        turn={1}
+        title='Dance in step'
+        about='Join whoever is dancing next to you, and you all move together.'
+      >
         <Film
           wide='/pictures/dancing.mp4'
           poster='/pictures/dancing.webp'
@@ -77,7 +85,12 @@ export const Together = () => (
       <Card turn={1} title='An island of your own' about='Every camp gets one that no other camp has.'>
         <Islands className={PICTURE} />
       </Card>
-      <Card wide turn={2} title='Go fishing' about='Cast your line off the dock and carry your catch around with you.'>
+      <Card
+        width='wide'
+        turn={2}
+        title='Go fishing'
+        about='Cast your line off the dock and carry your catch around with you.'
+      >
         <Image
           src='/pictures/fishing.webp'
           alt='An axolotl, a cat and a mouse on the dock at sunset, two of them fishing'
@@ -88,18 +101,18 @@ export const Together = () => (
         />
       </Card>
       <Card
-        wide
+        width='wide'
         turn={1}
-        title='Meet everyone'
-        about='The big island has room for 100 players, and someone to say hello to.'
+        title='Cook over the fire'
+        about='Roast marshmallows or the fish you just caught, and share them before they burn.'
       >
         <Image
-          src='/pictures/crowd.webp'
-          alt='Many animals sitting and dancing around a big campfire'
-          width={1600}
-          height={800}
+          src='/pictures/cooking.webp'
+          alt='A raccoon, two cats and a bunny sitting around the campfire, each holding food over it on a stick'
+          width={1400}
+          height={788}
           sizes={SIZES.wide}
-          className={PICTURE}
+          className={cn(PICTURE, 'object-[50%_60%]')}
         />
       </Card>
       <Card turn={2} title='Stay for the holidays' about="In December, there's a tree, lights and a snowman.">
@@ -110,6 +123,21 @@ export const Together = () => (
           height={900}
           sizes={SIZES.narrow}
           className={cn(PICTURE, 'object-[50%_88%]')}
+        />
+      </Card>
+      <Card
+        width='full'
+        turn={1}
+        title='Meet everyone'
+        about='The big island has room for 100 players, and someone to say hello to.'
+      >
+        <Image
+          src='/pictures/crowd.webp'
+          alt='Many animals sitting and dancing around a big campfire'
+          width={1600}
+          height={800}
+          sizes={SIZES.full}
+          className={cn(PICTURE, 'lg:h-112')}
         />
       </Card>
     </div>

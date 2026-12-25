@@ -25,7 +25,7 @@ const QUESTIONS = [
   },
   {
     question: "What's coming next?",
-    answer: 'Cooking over the fire, and more to find on the islands.',
+    answer: 'More to find on the islands, and more to do together.',
   },
 ];
 
