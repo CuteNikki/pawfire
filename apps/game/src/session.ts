@@ -1,6 +1,7 @@
 import {
   landOf,
   type CampDetails,
+  type DanceMove,
   type Find,
   type Look,
   type Pace,
@@ -364,8 +365,8 @@ export class Session {
     this.game.stopEmote();
   }
 
-  emote(emote: PickedEmote) {
-    this.game.emote(emote);
+  emote(emote: PickedEmote, move?: DanceMove) {
+    this.game.emote(emote, move);
   }
 
   /** Keeps the neighbor from changing, for as long as there's a choice to make about them. */

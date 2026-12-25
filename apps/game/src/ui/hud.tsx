@@ -1,7 +1,7 @@
 import { ChevronsUp, Flame, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { EMOTES, type PickedEmote } from '@campfire/shared';
+import type { DanceMove, PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -21,6 +21,9 @@ import { PartyList } from './party-list';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 import { TalkButton } from './talk-button';
+
+/** What the number keys do without the wheel, from 1 on. */
+const QUICK_EMOTES: readonly PickedEmote[] = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'];
 
 /** Where the other thumb is, on phones. */
 function JumpButton({ session }: { session: Session }) {
@@ -70,7 +73,7 @@ export function Hud({ session }: { session: Session }) {
   const [menu, setMenu] = useState<MenuPage | null>(null);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
-  const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
+  const pick = useCallback((emote: PickedEmote, move?: DanceMove) => session.emote(emote, move), [session]);
 
   const stop = useCallback(() => session.stopEmote(), [session]);
 
@@ -82,7 +85,7 @@ export function Hud({ session }: { session: Session }) {
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        const emote = EMOTES[Number(/^Digit(\d)$/.exec(event.code)?.[1]) - 1];
+        const emote = QUICK_EMOTES[Number(/^Digit(\d)$/.exec(event.code)?.[1]) - 1];
         if (emote) pick(emote);
       },
       { signal: listeners.signal },

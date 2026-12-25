@@ -46,9 +46,9 @@ import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
 import { Floatie } from './floatie';
+import { Floating } from './floating';
 import { Footfalls } from './footfalls';
 import { Head } from './head';
-import { Hearts } from './hearts';
 import { CLOTH_PAINTS } from './looks';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
@@ -106,7 +106,10 @@ const LONGEST_REACH = 0.9;
 /** How far down the paw it holds something, from its middle at 0 to where it ends at 1. */
 const GRIPPED = 0.7;
 /** These need both arms, whatever is in its paw. */
-const FREE_ARMS = new Set<Emote | null>(['cheer', 'laugh', 'dance', 'openArms']);
+const FREE_ARMS = new Set<Emote | null>(['cheer', 'laugh', 'dance', 'shrug', 'stretch', 'openArms']);
+/** When the hearts begin to float up, in seconds, and the snoring once it's asleep. */
+const HEARTS_AFTER: Partial<Record<Emote, number>> = { hug: 0.6, love: 0.3, kiss: 0.8 };
+const SNORES_AFTER = 2;
 /** How far a shoulder goes along. */
 const SHRUG = 0.05;
 /** A head this high is easy to reach. Lower ones need some bending down. */
@@ -153,6 +156,8 @@ function lowestSpot(name: (typeof BONES)[number], { elements }: THREE.Matrix4) {
 }
 
 /** Whether a cat stands while it does this. */
+/** What its face goes by: whichever side it lies on, it's the same, unless it sleeps. */
+const moodOf = (emote: Emote) => (emote !== 'sleep' && isLying(emote) ? 'lie' : emote);
 const emoteIsUp = (emote: Emote | null) => emote !== 'sit' && !isLying(emote);
 
 /** Around a character in any pose. Without it that would be worked out anew for every one. */
@@ -249,7 +254,8 @@ export class Cat {
   /** The same for one that is on its way, and where that comes from. */
   private offered = Infinity;
   private pattedFrom = 0;
-  private hearts = new Hearts();
+  private hearts = new Floating('heart');
+  private snores = new Floating('snore');
   private talking = 0;
   /** Seconds it has been in deep water. */
   private under = 0;
@@ -291,7 +297,7 @@ export class Cat {
       root.position.sub(new THREE.Vector3(...JOINTS.hips));
       bones.hips.add(root);
     }
-    this.root.add(bones.hips, this.contactShadow.mesh, this.hearts.root);
+    this.root.add(bones.hips, this.contactShadow.mesh, this.hearts.root, this.snores.root);
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...BONES.map((name) => bones[name]), ...tail.bones]);
 
@@ -464,7 +470,7 @@ export class Cat {
     this.takes.next();
     this.hurt = Infinity;
     this.emoteTime = 0;
-    this.expressions.start(isLying(emote) ? 'lie' : emote);
+    this.expressions.start(moodOf(emote));
   }
 
   /** Someone sat down in the campfire. */
@@ -555,7 +561,7 @@ export class Cat {
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
 
-    const emote = isLying(this.emote) ? 'lie' : this.emote;
+    const emote = this.emote && moodOf(this.emote);
     const still = state.grounded && state.speed <= 0.1;
     const calm = !this.emote || this.emote === 'sit' || isLying(this.emote);
     const usual = this.hasGuest && still && calm ? 'guest' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
@@ -582,13 +588,12 @@ export class Cat {
       state.above ?? null,
     );
     this.swingTail(state, seconds);
-    const loved = this.isPatted || (this.emote === 'hug' && this.emoteTime > 0.6);
-    this.hearts.update(
-      loved,
-      () => this.root.worldToLocal(this.headTop()),
-      (state.view ?? 0) - this.root.rotation.y,
-      seconds,
-    );
+    const from = () => this.root.worldToLocal(this.headTop());
+    const toCamera = (state.view ?? 0) - this.root.rotation.y;
+    const heartsAfter = this.emote && HEARTS_AFTER[this.emote];
+    const loved = this.isPatted || (typeof heartsAfter === 'number' && this.emoteTime > heartsAfter);
+    this.hearts.update(loved, from, toCamera, seconds);
+    this.snores.update(this.emote === 'sleep' && this.emoteTime > SNORES_AFTER, from, toCamera, seconds);
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
   }
@@ -697,7 +702,11 @@ export class Cat {
     bones.hips.position.set(joints.shift, ground + (JOINTS.hips[1] - SOLES) * (1 + squash), joints.surge);
     bones.chest.rotation.set(joints.chestLean, joints.chestTwist, joints.chestSway);
     bones.head.position.copy(NECK).add(HEAD_OFFSET.set(joints.headShift, 0, joints.headAhead));
-    bones.head.rotation.set(joints.nod + joints.lookNod, joints.lookTurn, joints.tilt + joints.lookTilt);
+    bones.head.rotation.set(
+      joints.nod + joints.lookNod,
+      joints.headTurn + joints.lookTurn,
+      joints.tilt + joints.lookTilt,
+    );
     bones.leftArm.rotation.set(joints.leftArmSwing, 0, joints.leftArm);
     bones.rightArm.rotation.set(joints.rightArmSwing, 0, -joints.rightArm);
     bones.leftArm.position.copy(SHOULDERS.leftArm);
@@ -893,6 +902,7 @@ export class Cat {
     this.head.dispose();
     this.floatie.dispose();
     this.hearts.dispose();
+    this.snores.dispose();
     this.contactShadow.dispose();
     this.skeleton.dispose();
     this.paint.dispose();

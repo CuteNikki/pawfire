@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
+  DANCE_MOVES,
   FLOAT_DEPTH,
   hasAurora,
   hasFish,
@@ -32,6 +33,7 @@ import {
   type Catch,
   type ClientEvent,
   type Dance,
+  type DanceMove,
   type Emote,
   type LandSeed,
   type Look,
@@ -186,6 +188,9 @@ const MENU_HOUR = 10;
 const EARLY = 1;
 const PLAY_CAMERA = { pitch: 0.3, distance: 5.2 };
 const menuCamera = () => ({ ...MENU_CAMERA, yaw: land.heading + MENU_CAMERA.yaw });
+
+/** The number of a dance with all moves in it. */
+const mixedDance = () => DANCE_MOVES.length + Math.floor(Math.random() * (SEEDS - DANCE_MOVES.length));
 
 /** Whether a cat has no paw left to hold something. */
 const hasNoPaws = ({ currentEmote, sinking }: Cat) =>
@@ -505,15 +510,17 @@ export class Game {
   }
 
   /** Asking for the same thing again ends it, except that whoever lies down rolls over. */
-  emote(picked: PickedEmote) {
+  emote(picked: PickedEmote, move?: DanceMove) {
     if (!this.playing) return;
     const { currentEmote } = this;
-    if (picked === currentEmote && picked !== 'lie' && isLasting(picked)) {
+    const seed = move === undefined ? undefined : DANCE_MOVES.indexOf(move);
+    const isSame = picked === currentEmote && (seed === undefined || seed === this.me.cat.dance?.seed);
+    if (isSame && picked !== 'lie' && isLasting(picked)) {
       this.stopEmote();
       return;
     }
     // There's only room to sit in a floatie
-    const emote = picked !== 'lie' ? picked : this.isFloating ? 'sit' : lieDown(currentEmote);
+    const emote = isLying(picked) && this.isFloating ? 'sit' : picked === 'lie' ? lieDown(currentEmote) : picked;
     this.choose(emote);
     // With a line in the water it sits down right here
     const seat =
@@ -523,7 +530,7 @@ export class Game {
       this.seat = { ...seat, left: ERRAND_SECONDS };
       return;
     }
-    this.act(emote, emote === 'dance' ? this.danceNow(Math.floor(Math.random() * SEEDS)) : null);
+    this.act(emote, emote === 'dance' ? this.danceNow(seed ?? mixedDance()) : null);
   }
 
   /** Joins the neighbor's dance, move for move. */

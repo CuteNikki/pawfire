@@ -1,4 +1,4 @@
-import { createRandom, isLying, type Dance, type Emote, type Lying } from '@campfire/shared';
+import { createRandom, DANCE_MOVES, isLying, type Dance, type Emote, type Lying } from '@campfire/shared';
 
 import { turn } from './remote-motion';
 
@@ -58,6 +58,8 @@ export const REST = {
   headAhead: 0,
   /** How far the head presses into what it lies on, in metres. */
   headSink: 0,
+  /** The head turned to its left, for shaking it. */
+  headTurn: 0,
   lookTurn: 0,
   lookTilt: 0,
   lookNod: 0,
@@ -408,7 +410,7 @@ const hug: Take = (pose, time) => {
 /** Moves start in the hips. This is how much later everything else follows, in seconds. */
 const LAGS: [seconds: number, joints: (keyof Joints)[]][] = [
   [0.045, ['chestLean', 'chestSway', 'chestTwist']],
-  [0.08, ['leftArm', 'rightArm', 'nod', 'tilt']],
+  [0.08, ['leftArm', 'rightArm', 'nod', 'tilt', 'headTurn']],
   [0.11, ['leftArmSwing', 'rightArmSwing']],
   [0.12, ['tailWag', 'tailLift', 'tailSwing']],
 ];
@@ -423,6 +425,22 @@ export function perform(take: Take | undefined, pose: Joints, time: number) {
     for (const joint of joints) pose[joint] = late[joint];
   }
 }
+
+/** Up to 1 at `from`, and back down to 0 at `to`, `ease` seconds each. */
+const held = (from: number, to: number, time: number, ease = 0.35) =>
+  smooth(from, from + ease, time) * (1 - smooth(to - ease, to, time));
+
+/** Curled up on its side, breathing slowly. */
+const sleep: Take = (pose, time) => {
+  lieOnSide(pose, time, 0);
+  const breath = sin(time * 1.3);
+  pose.nod = 0.2 + breath * 0.02;
+  pose.leftLeg = -1.1;
+  pose.rightLeg = -0.92;
+  pose.rightArmSwing = -1.32;
+  pose.squash = breath * 0.022;
+  pose.tailLift = -0.3;
+};
 
 /** The different ways to do everything, described for one side: half of the time they're mirrored. */
 export const POSES: Record<Action, readonly Take[]> = {
@@ -609,6 +627,295 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.chestSway = 0.1 + wave * 0.04;
       pose.chestLean = -0.06;
       pose.tailWag = sin(beatOf(time) * 1.3) * 0.35;
+    },
+  ],
+  bow: [
+    // One paw on its belly, and the other one out of the way
+    (pose, time) => {
+      const down = held(0.1, 2, time, 0.5);
+      pose.lean = down * 0.24;
+      pose.chestLean = down * 0.5;
+      pose.nod = down * 0.22;
+      pose.rightArm = 0.3;
+      pose.rightArmSwing = -0.95;
+      pose.leftArm = 0.4 + down * 0.8;
+      pose.leftArmSwing = down * 0.6;
+      pose.tailLift = down * 0.22;
+    },
+    // Paws out and one foot back, as with a dress
+    (pose, time) => {
+      const down = held(0.1, 2, time, 0.45);
+      pose.leftArm = pose.rightArm = 0.5 + down * 0.55;
+      pose.leftArmSwing = pose.rightArmSwing = 0.15;
+      pose.leftLeg = down * 0.5;
+      pose.squash = down * -0.08;
+      pose.chestLean = down * 0.22;
+      pose.nod = down * 0.2;
+      pose.tilt = down * 0.14;
+      pose.tailWag = sin(time * 5) * 0.25;
+    },
+  ],
+  yes: [
+    (pose, time) => {
+      const nod = max(0, sin(beatOf(time) * 1.9)) * held(0, 1.6, time, 0.15);
+      pose.nod = nod * 0.34 - 0.06;
+      pose.chestLean = nod * 0.09;
+      pose.leftArm = pose.rightArm = 0.35;
+    },
+    // With all of it
+    (pose, time) => {
+      const nod = bounce(pose, beatOf(time) * 1.15, 0.05);
+      pose.nod = 0.26 - nod * 0.36;
+      pose.chestLean = 0.12 - nod * 0.14;
+      pose.leftArm = pose.rightArm = 0.45;
+      pose.leftArmSwing = pose.rightArmSwing = -0.95 + nod * 0.3;
+      pose.tailLift = 0.1 + nod * 0.15;
+    },
+  ],
+  no: [
+    (pose, time) => {
+      const side = sin(beatOf(time) * 1.5) * held(0, 1.8, time, 0.15);
+      pose.headTurn = side * 0.42;
+      pose.chestTwist = side * -0.08;
+      pose.nod = 0.05;
+      pose.leftArm = pose.rightArm = 0.3;
+    },
+    // Paws going along: no no no
+    (pose, time) => {
+      const side = sin(beatOf(time) * 1.8) * held(0, 1.8, time, 0.15);
+      pose.headTurn = side * -0.36;
+      pose.leftArm = pose.rightArm = 0.55 + side * 0.3;
+      pose.rightArm = 0.55 - side * 0.3;
+      pose.leftArmSwing = pose.rightArmSwing = -1.25;
+      pose.chestLean = -0.06;
+      pose.tailWag = side * 0.3;
+    },
+  ],
+  shrug: [
+    (pose, time) => {
+      const up = held(0.05, 1.7, time);
+      pose.leftArm = pose.rightArm = 0.3 + up * 0.95;
+      pose.leftArmSwing = pose.rightArmSwing = up * -0.55;
+      pose.squash = up * -0.03;
+      pose.nod = up * 0.06;
+      pose.tilt = up * 0.24;
+      pose.chestSway = up * -0.05;
+    },
+    // Who knows? Looking to either side
+    (pose, time) => {
+      const up = held(0.05, 1.7, time);
+      pose.leftArm = 0.3 + up * (0.95 + sin(time * 7) * 0.12);
+      pose.rightArm = 0.3 + up * (0.95 - sin(time * 7) * 0.12);
+      pose.leftArmSwing = pose.rightArmSwing = up * -0.45;
+      pose.headTurn = sin(time * 3.6) * 0.3 * up;
+      pose.chestLean = up * -0.08;
+      pose.tilt = up * -0.1;
+    },
+  ],
+  kiss: [
+    // From the mouth, and off it goes
+    (pose, time) => {
+      const away = smooth(0.75, 1.15, time);
+      const up = held(0, 2.1, time, 0.3);
+      pose.rightArm = up * (0.1 + away * 1);
+      pose.rightArmSwing = up * (-2.05 + away * 0.75);
+      pose.stretch = up * (1 - away) * 0.35;
+      pose.chestLean = up * (-0.04 + away * 0.18);
+      pose.nod = up * (0.02 - away * 0.12);
+      pose.tilt = away * up * 0.14;
+      pose.leftArm = 0.35;
+      pose.leftArmSwing = away * up * 0.5;
+      pose.leftLeg = away * up * 0.5;
+      raise(pose);
+    },
+    // One with either paw
+    (pose, time) => {
+      const away = smooth(0.7, 1.15, time);
+      const up = held(0, 2.1, time, 0.3);
+      pose.leftArm = pose.rightArm = up * (0.05 + away * 1.25);
+      pose.leftArmSwing = pose.rightArmSwing = up * (-2 + away * 0.9);
+      pose.stretch = up * (1 - away) * 0.35;
+      pose.chestLean = up * (0.02 + away * 0.1);
+      pose.hop = during(0.7, 1.2, time) * 0.07;
+      raise(pose);
+    },
+  ],
+  love: [
+    // Paws at its cheeks, swaying
+    (pose, time) => {
+      const up = held(0, 2.7, time);
+      const side = sin(time * 3.4);
+      pose.leftArm = pose.rightArm = up * 2.5;
+      pose.leftArmSwing = pose.rightArmSwing = up * 1.1;
+      pose.shift = side * 0.03;
+      pose.sway = side * 0.05;
+      pose.chestSway = side * 0.1;
+      pose.tilt = side * 0.12;
+      raise(pose);
+      pose.tailWag = side * 0.4;
+    },
+    // Paws at its heart, and up on its toes
+    (pose, time) => {
+      const up = held(0, 2.7, time);
+      bounce(pose, beatOf(time) * 1.2, 0.035);
+      pose.leftArm = pose.rightArm = 0.2 * up;
+      pose.leftArmSwing = pose.rightArmSwing = -1.15 * up;
+      pose.tilt = sin(time * 2.6) * 0.16;
+      pose.chestTwist = sin(time * 2.6) * 0.16;
+      pose.nod = -0.04;
+      raise(pose);
+      pose.tailTip = 0.7;
+    },
+  ],
+  shy: [
+    // Turning from side to side, with a foot that doesn't know where to go
+    (pose, time) => {
+      const side = sin(time * 3);
+      pose.leftArm = pose.rightArm = 0.26;
+      pose.leftArmSwing = pose.rightArmSwing = -0.8;
+      pose.twist = side * 0.2;
+      pose.chestTwist = side * 0.16;
+      pose.nod = 0.15;
+      pose.tilt = 0.14;
+      pose.leftLeg = 0.3 + sin(time * 6) * 0.12;
+      pose.tailLift = -0.15;
+      pose.tailSwing = 0.4;
+    },
+    // Hiding its face, and having a look after all
+    (pose, time) => {
+      const hidden = held(0, 2.6, time) * (1 - during(1.1, 1.9, time) * 0.7);
+      pose.leftArm = pose.rightArm = hidden * 0.25;
+      pose.leftArmSwing = pose.rightArmSwing = hidden * -2.42;
+      pose.stretch = hidden * 0.85;
+      pose.nod = hidden * 0.16;
+      pose.chestLean = 0.05;
+      pose.twist = sin(time * 3.4) * 0.08;
+      pose.squash = hidden * -0.04;
+      pose.tailLift = -0.2;
+    },
+  ],
+  gasp: [
+    // A jump back
+    (pose, time) => {
+      const start = 1 - smooth(0.25, 1.7, time);
+      pose.hop = during(0, 0.35, time) * 0.16;
+      pose.surge = smooth(0, 0.3, time) * -0.08 * start;
+      pose.lean = start * -0.12;
+      pose.chestLean = start * -0.14;
+      pose.leftArm = pose.rightArm = 0.4 + start * 1.15;
+      pose.leftArmSwing = pose.rightArmSwing = start * -0.35;
+      pose.tailLift = start * 0.35;
+      pose.tailPuff = start * 0.7;
+    },
+    // Paws at its cheeks
+    (pose, time) => {
+      const start = held(0, 1.8, time, 0.18);
+      pose.hop = during(0, 0.3, time) * 0.08;
+      pose.leftArm = pose.rightArm = start * 2.45;
+      pose.leftArmSwing = pose.rightArmSwing = start * 1.1;
+      pose.nod = start * -0.12;
+      pose.chestLean = start * -0.1;
+      pose.tailLift = start * 0.3;
+      pose.tailPuff = start * 0.7;
+    },
+  ],
+  cry: [
+    // Rubbing its eyes
+    (pose, time) => {
+      const up = held(0, 3.1, time);
+      const rub = sin(time * 11);
+      pose.leftArm = up * (0.3 + rub * 0.09);
+      pose.rightArm = up * (0.3 - rub * 0.09);
+      pose.leftArmSwing = up * (-2.42 + rub * 0.08);
+      pose.rightArmSwing = up * (-2.42 - rub * 0.08);
+      pose.stretch = up * 0.85;
+      pose.chestLean = up * 0.12;
+      pose.nod = up * 0.14;
+      pose.squash = sin(time * 14) * 0.012 - up * 0.04;
+      pose.tailLift = -0.28;
+    },
+    // Head back, for everyone to hear
+    (pose, time) => {
+      const up = held(0, 3.1, time);
+      const sob = sin(time * 9);
+      pose.nod = up * (-0.3 + sob * 0.03);
+      pose.chestLean = up * (-0.08 + sob * 0.025);
+      pose.leftArm = pose.rightArm = 0.3 + up * (0.2 + sob * 0.05);
+      pose.leftArmSwing = pose.rightArmSwing = up * 0.2;
+      pose.squash = up * sob * 0.02;
+      pose.tailLift = -0.28;
+    },
+  ],
+  grumpy: [
+    // Stomping
+    (pose, time) => {
+      const side = sin(beatOf(time) * 1.1);
+      const foot = abs(side) ** 0.6;
+      pose.leftLeg = side > 0 ? foot * -0.75 : 0;
+      pose.rightLeg = side < 0 ? foot * -0.75 : 0;
+      pose.sway = side * -0.05;
+      pose.squash = (1 - foot) * -0.05;
+      pose.leftArm = pose.rightArm = 0.45;
+      pose.leftArmSwing = 0.25 - side * 0.3;
+      pose.rightArmSwing = 0.25 + side * 0.3;
+      pose.chestLean = 0.13;
+      pose.nod = 0.06;
+      pose.tailSwing = side * 0.6;
+      pose.tailLift = -0.05;
+    },
+    // Arms crossed, not looking, one foot tapping
+    (pose, time) => {
+      const away = held(0, 2.5, time);
+      pose.leftArm = pose.rightArm = away * -0.1;
+      pose.leftArmSwing = away * -1.05;
+      pose.rightArmSwing = away * -0.85;
+      pose.twist = away * 0.22;
+      pose.headTurn = away * 0.4;
+      pose.nod = away * -0.1;
+      pose.leftLeg = away * -0.28 * max(0, sin(time * 15));
+      pose.tailSwing = sin(time * 6) * 0.6;
+    },
+  ],
+  stretch: [
+    // Paws up as high as they go
+    (pose, time) => {
+      const up = held(0.1, 2.6, time, 0.7);
+      const shake = sin(time * 26) * 0.02 * held(0.9, 2, time, 0.3);
+      pose.leftArm = 0.3 + up * (2 + shake);
+      pose.rightArm = 0.3 + up * (2 - shake);
+      pose.leftArmSwing = pose.rightArmSwing = up * 0.45;
+      pose.stretch = up * 0.25;
+      pose.squash = up * 0.08;
+      pose.chestLean = up * -0.16;
+      pose.nod = up * -0.14;
+      raise(pose);
+      pose.tailLift = 0.05 + up * 0.3;
+    },
+    // To one side, and to the other
+    (pose, time) => {
+      const side = held(0, 1.4, time, 0.45) - held(1.25, 2.7, time, 0.45);
+      pose.leftArm = 0.5 + max(0, side) * 1.75;
+      pose.rightArm = 0.5 + max(0, -side) * 1.75;
+      pose.leftArmSwing = max(0, side) * 0.35;
+      pose.rightArmSwing = max(0, -side) * 0.35;
+      pose.stretch = abs(side) * 0.2;
+      pose.shift = side * 0.04;
+      pose.sway = side * -0.05;
+      pose.chestSway = side * -0.3;
+      pose.tilt = side * -0.16;
+      pose.tailWag = side * 0.4;
+    },
+  ],
+  sleep: [
+    sleep,
+    // Dreaming of running
+    (pose, time) => {
+      sleep(pose, time, 0);
+      const dream = nowAndThen(time, 7, 1.6);
+      pose.leftLeg += sin(time * 17) * 0.14 * dream;
+      pose.rightLeg -= sin(time * 17) * 0.14 * dream;
+      pose.rightArmSwing += sin(time * 15) * 0.12 * dream;
+      pose.tailSwing = sin(time * 9) * 0.25 * dream;
     },
   ],
   cheer: [
@@ -1091,6 +1398,11 @@ const ROLLS: Record<Lying, { swing: Partial<Joints>; tuck: Partial<Joints> }> = 
     swing: { leftArm: -0.55, leftArmSwing: -1.5, leftLeg: -1.35, rightArm: 0.3, rightArmSwing: -1.9 },
     tuck: { leftArm: -0.3, leftArmSwing: -1.7, leftLeg: -1.2, rightLeg: -0.7 },
   },
+  // The same as onto its left side
+  sleep: {
+    swing: { rightArm: 0.35, rightArmSwing: -1.35, rightLeg: -0.75, leftArm: 0.3, leftArmSwing: -1.9 },
+    tuck: { rightArm: 0.7, rightArmSwing: -0.9, leftLeg: -0.7, rightLeg: -1.05 },
+  },
   // Putting the paws down on the other side
   lie: {
     swing: { leftArm: 0.5, leftArmSwing: -1.5, leftLeg: -1.1, rightArm: 0.5, rightArmSwing: -1.6 },
@@ -1113,7 +1425,9 @@ function rollOver(from: Joints, to: Joints, onto: Lying, time: number): Joints {
   }
 
   // Always the same way around. First a little back to get going, and at the end a little too far.
-  const way = (((from.roll - to.roll) % (PI * 2)) + PI * 2) % (PI * 2);
+  const around = (((from.roll - to.roll) % (PI * 2)) + PI * 2) % (PI * 2);
+  // Not all the way around when it's on that side already
+  const way = around > PI * 1.9 ? 0 : around;
   pose.roll = from.roll - way * smooth(0.12, 0.8, time) + during(0, 0.3, time) * 0.13 - during(0.68, 1, time) * 0.12;
   // The head goes first, and the tail keeps the balance, on the side where there's no ground
   pose.lookTurn -= during(0, 0.6, time) * 0.5;
@@ -1222,6 +1536,7 @@ export function mirrored(pose: Joints): Joints {
     chestTwist: -pose.chestTwist,
     tilt: -pose.tilt,
     headShift: -pose.headShift,
+    headTurn: -pose.headTurn,
     tailWag: -pose.tailWag,
     tailRoll: -pose.tailRoll,
     tailSwing: -pose.tailSwing,
@@ -1249,10 +1564,11 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   lieLeft: [6, 12],
   lieBack: [6, 12],
   lieRight: [6, 12],
+  sleep: [14, 26],
 };
 
 /** What isn't up to chance: which side a cat lies on is the same for everyone who sees it, and hugs have to fit. */
-const SIDES: Partial<Record<Action, 1 | -1>> = { lieLeft: 1, lieRight: -1, hug: 1 };
+const SIDES: Partial<Record<Action, 1 | -1>> = { lieLeft: 1, lieRight: -1, sleep: 1, hug: 1 };
 
 /** Picks a way to do things, at random but never the same one twice in a row. */
 export class Takes {
@@ -1317,9 +1633,12 @@ export class TailTakes {
 export class Choreography {
   private takes: Takes;
   private until = 0;
+  /** The only move there is, for some. */
+  private only: number | null;
 
   constructor(readonly dance: Dance) {
     this.takes = new Takes(createRandom(dance.seed));
+    this.only = dance.seed < DANCE_MOVES.length ? dance.seed : null;
   }
 
   /** The move that many seconds into the dance. Time only goes ahead. */
@@ -1328,6 +1647,6 @@ export class Choreography {
       this.takes.pick('dance');
       this.until += this.takes.left;
     }
-    return this.takes;
+    return { style: this.only ?? this.takes.style, side: this.takes.side };
   }
 }

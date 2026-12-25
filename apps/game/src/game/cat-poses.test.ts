@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { LYING } from '@campfire/shared';
+import { DANCE_MOVES, LYING } from '@campfire/shared';
 
 import { Change, Choreography, mirrored, POSES, REST, Takes, type Action, type Joints } from './cat-poses';
 
@@ -19,6 +19,14 @@ test('a dance looks the same to everyone, whenever they start watching', () => {
   expect(moves.size).toBe(POSES.dance.length * 2);
 });
 
+test('there is a dance of nothing but one move, for each of them', () => {
+  expect(POSES.dance).toHaveLength(DANCE_MOVES.length);
+  for (const seed of DANCE_MOVES.keys()) {
+    const dance = new Choreography({ seed, since: 0 });
+    for (let time = 0; time < 60; time += 1.3) expect(dance.at(time).style).toBe(seed);
+  }
+});
+
 test('doing something again never looks the same twice in a row, and uses either side where it can', () => {
   for (const action of ACTIONS) {
     const takes = new Takes();
@@ -32,7 +40,7 @@ test('doing something again never looks the same twice in a row, and uses either
       last = style;
       seen.add(`${style} ${side}`);
     }
-    const sides = ['lieLeft', 'lieRight', 'hug'].includes(action) ? 1 : 2;
+    const sides = ['lieLeft', 'lieRight', 'sleep', 'hug'].includes(action) ? 1 : 2;
     expect(seen.size).toBe(POSES[action].length * sides);
   }
 });

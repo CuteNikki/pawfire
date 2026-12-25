@@ -296,10 +296,29 @@ export function randomLook(random: () => number = Math.random): Look {
 }
 
 /** The emotes there are to pick from. */
-export const EMOTES = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'] as const;
+export const EMOTES = [
+  'wave',
+  'bow',
+  'yes',
+  'no',
+  'shrug',
+  'kiss',
+  'cheer',
+  'laugh',
+  'love',
+  'shy',
+  'gasp',
+  'cry',
+  'grumpy',
+  'dance',
+  'sit',
+  'lie',
+  'sleep',
+  'stretch',
+] as const;
 /** On the belly, the left side, the back and the right side: the order in which a cat rolls over. */
 export const LYING = ['lie', 'lieLeft', 'lieBack', 'lieRight'] as const;
-export type Lying = (typeof LYING)[number];
+export type Lying = (typeof LYING)[number] | 'sleep';
 export type PickedEmote = (typeof EMOTES)[number];
 /** What takes two: a pat on the head, and a hug, which one offers with open arms and the other accepts. */
 export const TOUCHES = ['pat', 'hug'] as const;
@@ -309,14 +328,26 @@ export type Emote = PickedEmote | Lying | 'openArms' | Touch;
 /** How long an emote plays, in seconds. The ones without a time go on until the player moves. */
 export const EMOTE_SECONDS: Record<Emote, number | null> = {
   wave: 2.2,
+  bow: 2.2,
+  yes: 1.7,
+  no: 1.9,
+  shrug: 1.8,
+  kiss: 2.2,
   cheer: 2.2,
   laugh: 2.4,
+  love: 2.8,
+  shy: 2.8,
+  gasp: 1.9,
+  cry: 3.2,
+  grumpy: 2.6,
   dance: null,
   sit: null,
   lie: null,
   lieLeft: null,
   lieBack: null,
   lieRight: null,
+  sleep: null,
+  stretch: 2.8,
   openArms: null,
   pat: 3,
   hug: 4.2,
@@ -325,14 +356,15 @@ export const EMOTE_SECONDS: Record<Emote, number | null> = {
 export const isEmote = (value: unknown): value is Emote =>
   typeof value === 'string' && Object.hasOwn(EMOTE_SECONDS, value);
 
-export const isLying = (emote: Emote | null): emote is Lying => (LYING as readonly unknown[]).includes(emote);
+export const isLying = (emote: Emote | null): emote is Lying =>
+  emote === 'sleep' || (LYING as readonly unknown[]).includes(emote);
 
 export const isTouch = (emote: unknown): emote is Touch => (TOUCHES as readonly unknown[]).includes(emote);
 
 /** Whether an emote goes on until the player ends it. */
 export const isLasting = (emote: Emote | null) => emote !== null && EMOTE_SECONDS[emote] === null;
 
-/** What a cat does when it's asked to lie down: whoever already lies rolls over. */
+/** What a cat does when it's asked to lie down: whoever already lies rolls over, or wakes up. */
 export function lieDown(current: Emote | null): Lying {
-  return LYING[(LYING.indexOf(current as Lying) + 1) % LYING.length] ?? 'lie';
+  return LYING[((LYING as readonly unknown[]).indexOf(current) + 1) % LYING.length] ?? 'lie';
 }

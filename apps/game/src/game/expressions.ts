@@ -192,6 +192,66 @@ const FACES: Record<Mood, Faces> = {
       [beat('happy', 'laugh', 1.2), beat('open', 'laugh', 1.2)],
     ],
   },
+  bow: {
+    acts: [[beat('closed', 'smile', 2.2)], [beat('cozy', 'smile', 1.5), beat('wink', 'smile', 0.9)]],
+  },
+  yes: {
+    acts: [[beat('happy', 'grin', 1.8)], [beat('open', 'grin', 0.8), beat('happy', 'smile', 1)]],
+  },
+  no: {
+    acts: [[beat('closed', 'pout', 2)], [beat('open', 'pout', 1), beat('squeezed', 'pout', 1)]],
+  },
+  shrug: {
+    acts: [[beat('up', 'pout', 1.9)], [beat('left', 'pout', 0.9), beat('right', 'smile', 1)]],
+  },
+  kiss: {
+    acts: [
+      [beat('closed', 'oh', 0.85), beat('wink', 'grin', 1.4)],
+      [beat('happy', 'oh', 0.85), beat('winkLeft', 'smile', 1.4)],
+    ],
+  },
+  love: {
+    acts: [
+      [beat('stars', 'grin', 2.8)],
+      [beat('happy', 'smile', 1.5), beat('stars', 'laugh', 1.4)],
+      [beat('cozy', 'smile', 1.3), beat('happy', 'grin', 1.6)],
+    ],
+  },
+  shy: {
+    acts: [
+      [beat('left', 'smile', 1), beat('happy', 'smile', 0.9), beat('right', 'smile', 1)],
+      [beat('squeezed', 'smile', 1.1), beat('wide', 'smile', 0.8), beat('happy', 'smile', 1)],
+    ],
+  },
+  gasp: {
+    acts: [[beat('wide', 'oh', 2)], [beat('wide', 'yawn', 1.1), beat('wide', 'oh', 0.9)]],
+  },
+  cry: {
+    acts: [
+      [beat('teary', 'wail', 1.2), beat('squeezed', 'wail', 2.1)],
+      [beat('squeezed', 'wail', 1.6), beat('teary', 'pout', 0.6), beat('teary', 'wail', 1.1)],
+    ],
+  },
+  grumpy: {
+    acts: [
+      [beat('squeezed', 'pout', 1.2), beat('open', 'pout', 1.5)],
+      [beat('closed', 'pout', 1.4), beat('left', 'pout', 1.3)],
+    ],
+  },
+  stretch: {
+    acts: [
+      [beat('sleepy', 'smile', 0.7), beat('closed', 'yawn', 1.4), beat('happy', 'smile', 0.8)],
+      [beat('squeezed', 'smile', 1.9), beat('cozy', 'smile', 1)],
+    ],
+  },
+  sleep: {
+    acts: [
+      [beat('closed', 'smile', 9)],
+      [beat('closed', 'smile', 6), beat('closed', 'blep', 5)],
+      // Something to eat, in its dream
+      [beat('closed', 'smile', 5), beat('closed', 'grin', 1.2), beat('happy', 'smile', 2)],
+    ],
+  },
   laugh: {
     acts: [
       [beat('squeezed', 'laugh', 2.6)],

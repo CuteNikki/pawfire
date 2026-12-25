@@ -16,6 +16,9 @@ export const MAX_CHAT_LENGTH = 160;
 export const SEND_RATE = 15;
 /** How many different dances there are. */
 export const SEEDS = 2 ** 32;
+/** The moves a dance is made of. A dance whose number is that of a move, from 0 on, has no others. */
+export const DANCE_MOVES = ['sidestep', 'groove', 'kick', 'arms', 'disco', 'hips', 'twist'] as const;
+export type DanceMove = (typeof DANCE_MOVES)[number];
 /** How far someone can be for a pat or a hug, in metres, as those who touch walk up to them first. */
 export const TOUCH_REACH = 1.6;
 /** Close code for a camp that has no room left. */
