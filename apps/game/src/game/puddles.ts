@@ -191,7 +191,8 @@ const FRAGMENT = `
     // Another place each time
     vec2 middle = 0.5 + (fract(any.xy * 57.0 + floor(turn) * vec2(0.37, 0.71)) - 0.5) * 0.45;
     float away = length(p - cell - middle);
-    float soft = fwidth(away) + 0.015;
+    // That of the spot itself, as where a ring is jumps from one square to the next
+    float soft = max(length(dFdx(p)), length(dFdy(p))) + 0.015;
     float ring = 1.0 - smoothstep(0.0, soft + 0.02, abs(away - age * 0.27));
     return ring * (1.0 - age) * step(any.y, rain);
   }
