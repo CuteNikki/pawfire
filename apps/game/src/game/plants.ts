@@ -183,6 +183,8 @@ const FAR = {
 
 /** How far into a camp it grows where the ground isn't bare, in metres. */
 const GRASS_FROM = -2;
+/** What logs take up: circles along them, and how wide those are, in metres. */
+const LOGS = { along: [-0.75, -0.375, 0, 0.375, 0.75], wide: 0.36 };
 
 function makeGrass(room: Room, air: Air) {
   const random = createRandom(77);
@@ -751,6 +753,10 @@ export class Plants {
     // So that no two kinds share a bed
     const taken: Bed[] = [];
     const room = new Room();
+    // Nothing grows through logs
+    for (const log of land.props.filter(({ kind }) => kind === 'log'))
+      for (const along of LOGS.along)
+        room.reserve(beside(log, log.rotation + Math.PI / 2, along * log.scale), LOGS.wide * log.scale);
     const add = (
       make: (found: Loose[]) => Crowd,
       sizes: Record<Nature, number> | null = null,

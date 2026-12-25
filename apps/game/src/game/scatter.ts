@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between } from '@campfire/shared';
+import { between, type Point } from '@campfire/shared';
 
 import { Crowd } from './crowd';
 import { land } from './here';
@@ -63,10 +63,15 @@ export class Room {
   /** Takes a spot, unless it's too close to something. */
   take(spot: Spot, radius: number) {
     if (!this.isFree(spot, radius)) return false;
-    const square = this.taken.get(key(spot.x, spot.z)) ?? [];
-    square.push({ x: spot.x, z: spot.z, radius });
-    this.taken.set(key(spot.x, spot.z), square);
+    this.reserve(spot, radius);
     return true;
+  }
+
+  /** Takes it whatever is there. */
+  reserve({ x, z }: Point, radius: number) {
+    const square = this.taken.get(key(x, z)) ?? [];
+    square.push({ x, z, radius });
+    this.taken.set(key(x, z), square);
   }
 }
 

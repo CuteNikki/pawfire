@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom } from '@campfire/shared';
+import { between, createRandom, type Prop } from '@campfire/shared';
 
 import { tube } from './loft';
 import { painted } from './painted';
@@ -34,6 +34,7 @@ interface Trunk {
 }
 
 const { sin, cos, PI } = Math;
+const DOWN = new THREE.Vector3(0, -1, 0);
 
 /** An uneven piece of a tree that lies along x, with its rings at both ends. */
 export function trunk({ length, radius, seed, taper = 0, bend = 0, charred = 2, sides = 9 }: Trunk) {
@@ -54,6 +55,17 @@ export function trunk({ length, radius, seed, taper = 0, bend = 0, charred = 2, 
     const { y, z } = middle(along);
     return new THREE.Vector3(along * half, y + sin(angle) * out, z + cos(angle) * out);
   };
+  const slants = [-1, 1].map((side) => ({
+    side,
+    up: between(random, -0.09, 0.09),
+    aside: between(random, -0.09, 0.09),
+  }));
+  /** Where an end is, `year` of the way from its middle out to the bark: not sawn off straight. */
+  const atEnd = ({ side, up, aside }: (typeof slants)[number], year: number, angle: number) => {
+    const spot = place(side, angle, reach(side, angle) * year);
+    spot.x += up * (spot.y - middle(side).y) + aside * (spot.z - middle(side).z);
+    return spot;
+  };
   /** Paints it, and burns what's past where it's charred. */
   const paint = (geometry: THREE.BufferGeometry, name: string) => {
     geometry.deleteAttribute('uv');
@@ -72,25 +84,45 @@ export function trunk({ length, radius, seed, taper = 0, bend = 0, charred = 2, 
 
   const bark = tube(rings, sides, (part, turn) => {
     const [along, angle] = [part * 2 - 1, (1 - turn) * PI * 2];
-    return place(along, angle, reach(along, angle));
+    const end = slants.find(({ side }) => side === along);
+    return end ? atEnd(end, 1, angle) : place(along, angle, reach(along, angle));
   });
 
-  const ends = [-1, 1].flatMap((side) => {
+  const ends = slants.flatMap((end) => {
     // The bark, and a few of the rings in the wood
     const years = [1, 0.86, 0.6, 0.52, 0.24, 0.16, 0];
-    const [upwards, sideways] = [between(random, -0.09, 0.09), between(random, -0.09, 0.09)];
-    const at = (year: number, angle: number) => {
-      const spot = place(side, angle, reach(side, angle) * year);
-      // Not sawn off straight
-      spot.x += upwards * (spot.y - middle(side).y) + sideways * (spot.z - middle(side).z);
-      return spot;
-    };
     return years.slice(1).map((inner, i) => {
-      const band = tube(1, sides, (part, turn) => at(part ? inner : (years[i] ?? 1), side * -turn * PI * 2));
+      const band = tube(1, sides, (part, turn) =>
+        atEnd(end, part ? inner : (years[i] ?? 1), end.side * -turn * PI * 2),
+      );
       return paint(band, i === 0 ? COLORS.rim : i % 2 ? COLORS.wood : COLORS.ring);
     });
   });
   return mergeGeometries([paint(bark, COLORS.bark), ...ends]);
+}
+
+/** How high the top of a log really is at a spot, uneven as it is, or null next to it. */
+export class LogTop {
+  private log: THREE.Mesh;
+  private ray = new THREE.Raycaster();
+  private from = new THREE.Vector3();
+
+  constructor(index: number, { x, y, z, rotation, scale }: Prop) {
+    this.log = new THREE.Mesh(logShape(index).translate(0, LOG.middle, 0));
+    this.log.position.set(x, y, z);
+    this.log.rotation.y = rotation;
+    this.log.scale.setScalar(scale);
+    this.log.updateMatrixWorld();
+  }
+
+  at(x: number, z: number) {
+    this.ray.set(this.from.set(x, this.log.position.y + LOG.length, z), DOWN);
+    return this.ray.intersectObject(this.log)[0]?.point.y ?? null;
+  }
+
+  dispose() {
+    this.log.geometry.dispose();
+  }
 }
 
 /** Without what a trunk doesn't have, for the two to be merged. */
@@ -117,8 +149,8 @@ const LOGS = [
 /** About as round, long and high as players find it, who climb on it. */
 const LOG = { radius: 0.28, length: 1.9, middle: 0.24, sides: 14 };
 
-/** A log to sit on, each of them another one. */
-export function makeLog(index: number) {
+/** The shape of a log to sit on, each of them another one. */
+export function logShape(index: number) {
   const { seed: usual, taper, bend, stubs, mushrooms } = LOGS[index % LOGS.length] ?? LOGS[0];
   const seed = usual + Math.floor(index / LOGS.length) * 31;
   const parts = [trunk({ ...LOG, seed, taper, bend })];
@@ -142,7 +174,11 @@ export function makeLog(index: number) {
       parts.push(plain(under.translate(at[0], at[1] - size * 0.14, at[2]), COLORS.underside));
     }
   }
-  const log = outlined(mergeGeometries(parts), snowy(toon({ vertexColors: true })));
+  return mergeGeometries(parts);
+}
+
+export function makeLog(index: number) {
+  const log = outlined(logShape(index), snowy(toon({ vertexColors: true })));
   log.position.y = LOG.middle;
   return log;
 }

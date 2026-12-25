@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, isUnderTent, surfaceAt, topOf, type Prop } from '@campfire/shared';
+import { between, createRandom, isUnderTent, surfaceAt, topOf } from '@campfire/shared';
 
 import { Fireflies } from './fireflies';
 import { land } from './here';
 import { painted } from './painted';
 import { changeShader, isFree, onGround, randomSpot, type Spot } from './scatter';
 import { disposeTree, toon } from './toon';
+import { LogTop } from './wood';
 
 /** A player, as the animals see them. */
 export interface Visitor {
@@ -283,8 +284,9 @@ export class Creatures {
   /** The butterfly that is on, or on its way to, someone's head. */
   private guest: { animal: number; visitor: number; left: number } | null = null;
   private visitors: readonly Visitor[] = [];
-  /** What each ladybug crawls over, by where it lives. */
-  private crawled = new Map<Spot, Prop>();
+  /** How high what each ladybug crawls over is at a spot, by where it lives. */
+  private crawled = new Map<Spot, (x: number, z: number) => number | null>();
+  private logTops: LogTop[] = [];
   /** Nobody comes to visit anymore. */
   private isBedtime = false;
   private fireflies: Fireflies;
@@ -366,6 +368,7 @@ export class Creatures {
       [0.018, -0.022],
       [-0.018, -0.022],
     ].map(([x = 0, z = 0]) => part(ball(x, 0.03, z, [0.0085, 0.006, 0.0085]), '#3a2530'));
+    const logs = land.props.filter(({ kind }) => kind === 'log');
     const lowTops = land.props.filter(({ kind }) => kind === 'log' || kind === 'rock');
     this.ladybugs = new Flock(
       [
@@ -375,7 +378,14 @@ export class Creatures {
       ],
       Array.from(some('ladybugs'), () => {
         const prop = lowTops[Math.floor(random() * lowTops.length)];
-        if (prop) this.crawled.set(prop, prop);
+        if (prop?.kind === 'log') {
+          // None of them is as round as the one players climb on
+          const top = new LogTop(logs.indexOf(prop), prop);
+          this.logTops.push(top);
+          this.crawled.set(prop, (x, z) => top.at(x, z));
+        } else if (prop) {
+          this.crawled.set(prop, (x, z) => topOf(prop, x, z));
+        }
         return prop ?? { x: 0, y: 0, z: 0 };
       }),
       ['#e5453c', '#ef8a30', '#d63a52'],
@@ -550,6 +560,7 @@ export class Creatures {
   dispose() {
     disposeTree(this.root);
     this.fireflies.dispose();
+    for (const top of this.logTops) top.dispose();
     for (const { mesh } of this.flocks) {
       (mesh.material as THREE.Material).dispose();
       mesh.dispose();
@@ -698,8 +709,8 @@ export class Creatures {
   /** Walks a little over its log or rock, and stops to think, for as long as it likes. */
   private crawl(animal: Animal, seconds: number) {
     const { at, home, target } = animal;
-    const prop = this.crawled.get(home);
-    if (!prop) return;
+    const topAt = this.crawled.get(home);
+    if (!topAt) return;
     const [dx, dz] = [target.x - at.x, target.z - at.z];
     const distance = Math.hypot(dx, dz);
     animal.left -= seconds;
@@ -708,7 +719,7 @@ export class Creatures {
       const far = between(Math.random, 0.05, 0.3);
       const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
       // Not where it gets steep
-      const [here, there] = [topOf(prop, at.x, at.z), topOf(prop, x, z)];
+      const [here, there] = [topAt(at.x, at.z), topAt(x, z)];
       if (here === null || there === null || Math.abs(there - here) > far) return;
       target.set(x, there, z);
       animal.left = far / 0.07 + (Math.random() < 0.5 ? between(Math.random, 1, 9) : 0);
@@ -719,9 +730,9 @@ export class Creatures {
       at.x += Math.sin(heading) * pace;
       at.z += Math.cos(heading) * pace;
     }
-    at.y = topOf(prop, at.x, at.z) ?? at.y;
+    at.y = topAt(at.x, at.z) ?? at.y;
     const [aheadX, aheadZ] = [at.x + Math.sin(animal.heading) * 0.03, at.z + Math.cos(animal.heading) * 0.03];
-    animal.pitch = -Math.atan2((topOf(prop, aheadX, aheadZ) ?? at.y) - at.y, 0.03);
+    animal.pitch = -Math.atan2((topAt(aheadX, aheadZ) ?? at.y) - at.y, 0.03);
   }
 
   private moveDragonfly(animal: Animal, seconds: number) {
