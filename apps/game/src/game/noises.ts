@@ -152,8 +152,8 @@ export class Noises {
   }
 
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
-  plop(x: number, z: number, size: number) {
-    this.at({ x, y: 0, z }, size > SMALL ? 'plop' : 'bobber', REACH.splash, { volume: 0.4 + 0.6 * size });
+  plop(at: Place, size: number) {
+    this.at(at, size > SMALL ? 'plop' : 'bobber', REACH.splash, { volume: 0.4 + 0.6 * size });
   }
 
   /** Someone jumps into water that is so deep, up to 1 for the hardest. Only where all of them gets wet do they dive in. */

@@ -446,7 +446,7 @@ export class Game {
     this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
     this.orbit.spin = this.spinCat;
-    this.splashes.onPlop = (x, z, size) => this.noises.plop(x, z, size);
+    this.splashes.onPlop = (at, size) => this.noises.plop(at, size);
     this.splashes.onJumpIn = (at, depth, strength) => this.noises.jumpIn(at, depth, strength);
     this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
     this.snowballs.onThrow = (at) => this.noises.snow(at, 'throw');
@@ -593,7 +593,15 @@ export class Game {
   pose(): Pose {
     const round = (value: number) => Math.round(value * 1000) / 1000;
     const { x, y, z, grounded } = this.body;
-    return { x: round(x), y: round(y), z: round(z), yaw: round(this.yaw), speed: round(this.speed), grounded };
+    return {
+      x: round(x),
+      y: round(y),
+      z: round(z),
+      yaw: round(this.yaw),
+      speed: round(this.speed),
+      grounded,
+      ...(this.isFlying && { flies: true }),
+    };
   }
 
   /** Takes off, or comes down again. Only those who look after the game can. */

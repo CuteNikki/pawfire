@@ -80,7 +80,7 @@ export class Splashes {
   private oldWakes = new Set<Wake>();
 
   /** Hears when something falls into the water. */
-  onPlop: (x: number, z: number, size: number) => void = () => {};
+  onPlop: (at: Pick<Pose, 'x' | 'y' | 'z'>, size: number) => void = () => {};
   /** Someone jumps or falls into water that is so deep, up to 1 for the hardest. */
   onJumpIn: (at: Pick<Pose, 'x' | 'y' | 'z'>, depth: number, strength: number) => void = () => {};
 
@@ -150,17 +150,25 @@ export class Splashes {
     }
   }
 
+  /** How high the water is at a spot: that of a hot spring, or the sea. */
+  private waterAt(x: number, z: number) {
+    const y = land.terrainHeight(x, z);
+    const spring = land.inSpring({ x, y, z });
+    return spring > 0 ? y + spring : 0;
+  }
+
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
   plop(x: number, z: number, size: number) {
-    this.onPlop(x, z, size);
+    this.onPlop({ x, y: this.waterAt(x, z), z }, size);
     this.rise(x, z, size);
   }
 
   /** The water makes room for what falls into it. */
   private rise(x: number, z: number, size: number) {
-    this.ring(x, z, 1.3 * size);
-    this.ring(x, z, 0.75 * size);
-    this.spray(x, SURFACE, z, Math.round(22 * size), 1.2 + 2.2 * size);
+    const y = this.waterAt(x, z);
+    this.ring(x, z, 1.3 * size, y);
+    this.ring(x, z, 0.75 * size, y);
+    this.spray(x, y + SURFACE, z, Math.round(22 * size), 1.2 + 2.2 * size);
   }
 
   /** A foot comes down in a puddle, or all of someone, up to 1 for the hardest. */
