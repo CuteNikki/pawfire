@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Prop } from '@campfire/shared';
+import type { Board, Prop } from '@campfire/shared';
 
 import { WOOD } from './decks';
 import { snowy } from './settled';
@@ -21,9 +21,21 @@ function measure(text: string) {
   return context.measureText(text).width;
 }
 
-/** A board that says where a way leads, with an arrow straight ahead. */
-function makeBoard(text: string) {
-  const letters = measure(text);
+/** How far each arrow is turned, in radians. */
+const TURNED: Record<Board['way'], number> = { left: -Math.PI / 2, ahead: 0, right: Math.PI / 2 };
+const ARROW = [
+  [0, -53],
+  [44, -1],
+  [14, -1],
+  [14, 53],
+  [-14, 53],
+  [-14, -1],
+  [-44, -1],
+] as const;
+
+/** A board that says where a way leads, with an arrow on the side it points to. */
+function makeBoard({ name, way }: Board) {
+  const letters = measure(name);
   const [width, height] = [ROOM.edge * 2 + letters + ROOM.gap + ROOM.arrow, (BOARD.height - 0.06) * PIXELS];
   const board = outlined(
     new THREE.BoxGeometry(width / PIXELS + 0.08, BOARD.height, BOARD.thick),
@@ -37,19 +49,12 @@ function makeBoard(text: string) {
         context.fillStyle = '#4a2f20';
         context.font = FONT;
         context.textBaseline = 'middle';
-        context.fillText(text, ROOM.edge, height / 2 + 6);
-        const [left, top] = [ROOM.edge + letters + ROOM.gap, (height - 106) / 2];
-        const arrow = [
-          [44, 0],
-          [88, 52],
-          [58, 52],
-          [58, 106],
-          [30, 106],
-          [30, 52],
-          [0, 52],
-        ] as const;
+        const isLeft = way === 'left';
+        context.fillText(name, ROOM.edge + (isLeft ? ROOM.arrow + ROOM.gap : 0), height / 2 + 6);
+        context.translate(ROOM.edge + ROOM.arrow / 2 + (isLeft ? 0 : letters + ROOM.gap), height / 2);
+        context.rotate(TURNED[way]);
         context.beginPath();
-        for (const [x, y] of arrow) context.lineTo(left + x, top + y);
+        for (const [x, y] of ARROW) context.lineTo(x, y);
         context.fill();
       }),
     }),
@@ -62,15 +67,15 @@ function makeBoard(text: string) {
 }
 
 /** A post at the beginning of a way, with a board for each place it leads to. */
-export function makeSign({ text = [] }: Prop) {
+export function makeSign({ boards = [] }: Prop) {
   const group = new THREE.Group();
-  const top = BOARD.highest + (text.length - 1) * BOARD.apart;
+  const top = BOARD.highest + (boards.length - 1) * BOARD.apart;
   const height = top + BOARD.height / 2 + 0.6;
   const post = outlined(new THREE.CylinderGeometry(0.07, 0.08, height, 8), snowy(toon({ color: WOOD.dark })));
   post.position.y = top + BOARD.height / 2 + 0.06 - height / 2;
   group.add(post);
-  text.forEach((name, i) => {
-    const board = makeBoard(name);
+  boards.forEach((one, i) => {
+    const board = makeBoard(one);
     board.position.set(0, top - i * BOARD.apart, -BOARD.thick);
     // Nailed on by hand
     board.rotation.z = i % 2 ? -0.05 : 0.03;

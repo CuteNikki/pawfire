@@ -4,7 +4,7 @@ import { EVERYONES_CAMP, landOf } from './camps';
 import { BRIDGE, DOCK, DOCK_LENGTHS } from './deck';
 import { CELL } from './field';
 import { CAMPFIRE, GOAL_NAMES, ISLAND_SIZES, Land, SEA_REACH, SPOTS, WADE_DEPTH } from './land';
-import { beside, type Point } from './props';
+import { beside, seenFrom, type Point } from './props';
 import { ROCKS } from './rock';
 import { SPOT_KINDS, SPRING, STONES } from './spots';
 
@@ -261,6 +261,59 @@ describe('places to find', () => {
   });
 });
 
+test('nobody needs signs for what they can see from there', () => {
+  const signs = LANDS.flatMap((land) =>
+    land.props.filter(({ kind }) => kind === 'sign').map((sign) => ({ land, sign })),
+  );
+  expect(signs.length).toBeGreaterThan(LANDS.length);
+  for (const { land, sign } of signs) {
+    const ends = (name: string) =>
+      land.ways.filter(({ to }) => GOAL_NAMES[to] === name).map(({ spots }) => spots.at(-1));
+    const isFar = (sign.boards ?? []).some(({ name }) =>
+      ends(name).some((end) => end && Math.hypot(end.x - sign.x, end.z - sign.z) > 15),
+    );
+    expect(isFar).toBe(true);
+  }
+});
+
+test('left and right on signs are where the ways go', () => {
+  let count = 0;
+  for (const land of LANDS) {
+    for (const sign of land.props.filter(({ kind }) => kind === 'sign')) {
+      const boards = sign.boards ?? [];
+      expect(boards.length).toBeLessThan(6);
+      const away = (spot: Point) => Math.hypot(spot.x - sign.x, spot.z - sign.z);
+      /** How far to the left of the sign the way is that begins there, a few metres later. */
+      const side = (name: string) => {
+        const ways = land.ways
+          .filter(({ to }) => GOAL_NAMES[to] === name)
+          .map(({ spots }) => {
+            const steps = spots.flatMap((spot, i) => {
+              const from = spots[i - 1] ?? spot;
+              const count = Math.ceil(Math.hypot(spot.x - from.x, spot.z - from.z)) || 1;
+              return Array.from({ length: count }, (_, k) => ({
+                x: from.x + ((spot.x - from.x) * k) / count,
+                z: from.z + ((spot.z - from.z) * k) / count,
+              }));
+            });
+            const next = steps.reduce((best, step, i) => (away(step) < away(steps[best] ?? step) ? i : best), 0);
+            return { closest: away(steps[next] ?? CAMPFIRE), later: steps[Math.min(steps.length - 1, next + 9)] };
+          })
+          .sort((a, b) => a.closest - b.closest);
+        return seenFrom(sign, sign.rotation, ways[0]?.later ?? CAMPFIRE).across;
+      };
+      for (const left of boards.filter(({ way }) => way === 'left')) {
+        for (const right of boards.filter(({ way }) => way === 'right')) {
+          if (left.name === right.name) continue;
+          expect(side(left.name)).toBeGreaterThan(side(right.name));
+          count++;
+        }
+      }
+    }
+  }
+  expect(count).toBeGreaterThan(10);
+});
+
 test('ways that meet begin as one, so that none of them only goes around something', () => {
   for (const { ways } of LANDS)
     for (const way of ways)
@@ -270,19 +323,6 @@ test('ways that meet begin as one, so that none of them only goes around somethi
         // Where they part, corners are cut in another way
         if (last > 8) expect(isOn.slice(0, last - 8)).not.toContain(false);
       }
-});
-
-test('signs only name what is too far away to see from there', () => {
-  const signs = LANDS.flatMap((land) =>
-    land.props.filter(({ kind }) => kind === 'sign').map((sign) => ({ land, sign })),
-  );
-  expect(signs.length).toBeGreaterThan(LANDS.length);
-  for (const { land, sign } of signs) {
-    const ends = (name: string) =>
-      land.ways.filter(({ to }) => GOAL_NAMES[to] === name).map(({ spots }) => spots.at(-1));
-    for (const name of sign.text ?? [])
-      expect(ends(name).some((end) => end && Math.hypot(end.x - sign.x, end.z - sign.z) > 15)).toBe(true);
-  }
 });
 
 test('bare ground is uneven, but never far from the ways and clearings that are kept free', () => {

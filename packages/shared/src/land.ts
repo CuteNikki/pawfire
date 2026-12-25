@@ -5,7 +5,7 @@ import { Field } from './field';
 import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
 import { makeNoise, type Noise } from './noise';
 import { Outline } from './outline';
-import { beside, smoothstep, type Point, type Prop, type PropKind } from './props';
+import { beside, smoothstep, type Board, type Point, type Prop, type PropKind } from './props';
 import { between, createRandom } from './random';
 import { makeRiver, type River } from './river';
 import { ROCKS } from './rock';
@@ -238,10 +238,23 @@ const SHARED = { by: [0.35, 0.6, 1.6, 2.6], wide: 14, harder: 4, spread: 0.6, le
 /** Where ways and clearings meet, their edges run into each other over this many metres. */
 const MEETS = 1.6;
 /**
- * Where a way leaves the camp, signs stand this far beside it. Nobody needs one for what is within `sight` of it. All in
- * metres.
+ * Signs stand where ways leave the camp and where they fork. Ways that begin closer than `apart` leave as one, and those
+ * that are still `close` are a fork right at the camp. They have forked once they are `split`. The sign is `between` them
+ * then, or so far `aside`, a little `before` that. There's no other at the camp if this one is closer than `next`. Nobody
+ * needs one if everything it could name is within `sight`. All in metres.
  */
-const SIGN = { aside: 2.5, apart: 4, sight: 18 };
+const SIGN = {
+  aside: 2.5,
+  apart: 4,
+  close: 10,
+  split: 3.2,
+  between: [4, 5, 6, 7, 8, 10, 12],
+  before: [2, 4, 0, 6],
+  next: 13,
+  sight: 18,
+};
+/** Whoever turns less than this at a fork goes straight ahead, in radians. How far that looks back and ahead, in metres. */
+const FORK = { straight: 0.4, back: 5, ahead: 7 };
 
 /** How far branches reach, in metres, for a tree that isn't scaled. */
 const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1, birch: 1.05 };
@@ -358,6 +371,41 @@ const NOTHING: readonly Prop[] = [];
 
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 
+/** A way to somewhere, as a spot for every metre. */
+interface Route {
+  to: Goal;
+  steps: readonly Point[];
+  /** Those that are behind already. */
+  past: readonly Point[];
+}
+/** The rest of a way, after so many metres. */
+const onwards = ({ to, steps, past }: Route, after: number): Route => ({
+  to,
+  steps: steps.slice(after),
+  past: [...past, ...steps.slice(0, after)],
+});
+
+/** Ways that go on from a sign together, and where to. */
+interface Branch {
+  way: Board['way'];
+  group: Route[];
+}
+
+/** The same way with a spot for every metre. */
+function evenly(spots: readonly Point[]) {
+  const steps: Point[] = [];
+  let owed = 0;
+  spots.forEach((to, i) => {
+    const from = spots[i - 1];
+    if (!from) return;
+    const long = flatDistance(from, to);
+    for (; owed < long; owed++)
+      steps.push({ x: from.x + ((to.x - from.x) * owed) / long, z: from.z + ((to.z - from.z) * owed) / long });
+    owed -= long;
+  });
+  return steps;
+}
+
 /** A way that comes to another one is that one up to there, or the two would only go around something and meet again. */
 function joined(way: Point[], others: readonly (readonly Point[])[]) {
   for (let i = way.length - 1; i >= 0; i--) {
@@ -368,6 +416,31 @@ function joined(way: Point[], others: readonly (readonly Point[])[]) {
     }
   }
   return way;
+}
+
+/** Those that are no more than `apart` from each other after so many metres. */
+function grouped(routes: readonly Route[], after: number, apart: number) {
+  const groups: Route[][] = [];
+  for (const route of routes) {
+    const at = route.steps[after];
+    if (!at) continue;
+    const group = groups.find((all) => all.some(({ steps }) => flatDistance(steps[after] ?? CAMPFIRE, at) < apart));
+    if (group) group.push(route);
+    else groups.push([route]);
+  }
+  return groups;
+}
+
+/** After how many metres the first one of some ways isn't where all the others are anymore, or where it ends. */
+function forkOf([first, ...others]: readonly Route[]) {
+  const steps = first?.steps ?? [];
+  const at = steps.findIndex((spot, i) =>
+    others.some((other) => {
+      const near = other.steps.slice(Math.max(0, i - 6), i + 7);
+      return !near.length || Math.min(...near.map((one) => flatDistance(one, spot))) > SIGN.split;
+    }),
+  );
+  return at < 0 ? steps.length : at;
 }
 
 export class Land {
@@ -1260,21 +1333,110 @@ export class Land {
     return props;
   }
 
-  /** Where ways leave the camp. Those that begin as one share a sign. */
+  /** Where ways leave the camp, and where they fork. */
   private signs(): Prop[] {
-    const signs: { at: Point; turn: number; text: string[] }[] = [];
-    for (const { to, spots } of this.ways) {
-      const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > this.plan.signs);
-      const [from, spot, end] = [spots[i - 1], spots[i], spots.at(-1)];
-      if (!spot || !from || !end || flatDistance(spot, end) < SIGN.sight) continue;
+    /** Each way as a spot for every metre, from where it leaves the camp. */
+    const routes = this.ways.flatMap(({ to, spots }): Route[] => {
+      const steps = evenly(spots);
+      const out = steps.findIndex((spot) => hypot(spot.x, spot.z) > this.plan.signs);
+      return out < 0 ? [] : [{ to, steps: steps.slice(out), past: steps.slice(0, out) }];
+    });
+    const signs: Prop[] = [];
+    const isFree = (at: Point) =>
+      this.isSolid(at) &&
+      !this.isOnPath(at.x, at.z, 0.6) &&
+      this.hangouts.every((one) => flatDistance(one, at) > ROOM.way) &&
+      signs.every((one) => flatDistance(one, at) > SIGN.next / 2);
+    /** Puts up a sign at the first of some spots where it can stand, for those who walk in the direction of `turn`. */
+    const put = (spots: readonly Point[], turn: number, branches: Branch[]) => {
+      const at = spots.find(isFree);
+      if (!at) return;
+      const ends = branches.flatMap(({ group }) => group.flatMap(({ steps }) => steps.at(-1) ?? []));
+      if (ends.every((end) => flatDistance(at, end) < SIGN.sight)) return;
+      const boards = branches.flatMap(({ way, group }) =>
+        group
+          .toSorted((a, b) => a.steps.length - b.steps.length)
+          .map(({ to }) => GOAL_NAMES[to])
+          .filter((name, i, all) => all.indexOf(name) === i)
+          .map((name) => ({ name, way })),
+      );
+      signs.push({ ...this.place('sign', at, 0.35, turn), boards });
+    };
+    const besideWay = (spots: readonly Point[], turn: number) =>
+      spots.flatMap((spot) => {
+        // Away from others, or it would seem to be about those
+        const sides = [1, -1].map((side) => beside(spot, turn, 0, SIGN.aside * side));
+        const room = (at: Point) => {
+          const further = beside(at, atan2(at.x - spot.x, at.z - spot.z), SIGN.aside);
+          return this.pathDistance(further.x, further.z);
+        };
+        return sides.toSorted((a, b) => room(b) - room(a));
+      });
+    /** Tells ways apart that go on from a spot, for those who get there in the direction of `turn`. */
+    const fork = (groups: Route[][], from: Point, turn: number, beforehand: readonly Point[]) => {
+      const branches = groups
+        .map((group) => {
+          const ahead = group[0]?.steps[FORK.ahead] ?? from;
+          const away = atan2(ahead.x - from.x, ahead.z - from.z) - turn;
+          return { group, turned: atan2(sin(away), cos(away)) };
+        })
+        .sort((a, b) => b.turned - a.turned);
+      const [first, second] = branches;
+      if (first && second && branches.length === 2) {
+        const [left, right] = [first.group[0]?.steps ?? [], second.group[0]?.steps ?? []];
+        const between = SIGN.between.flatMap((after) => {
+          const [a, b] = [left[after], right[after]];
+          return a && b ? [{ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }] : [];
+        });
+        put([...between, ...besideWay(beforehand, turn)], turn, [
+          { way: 'left', group: first.group },
+          { way: 'right', group: second.group },
+        ]);
+      } else if (branches.length > 2) {
+        const pointing = branches.map(({ group, turned }): Branch => {
+          if (Math.abs(turned) < FORK.straight) return { way: 'ahead', group };
+          return { way: turned > 0 ? 'left' : 'right', group };
+        });
+        put(besideWay(beforehand, turn), turn, pointing);
+      }
+      for (const { group } of branches) {
+        // From where they were told apart
+        if (group.length > 1) follow(group.map((route) => onwards(route, FORK.ahead)));
+      }
+    };
+    /** Along ways that begin as one, to where they fork. */
+    const follow = (group: Route[]) => {
+      const [first] = group;
+      const at = forkOf(group);
+      const spot = first?.steps[at];
+      if (!first || !spot) return;
+      const { past } = onwards(first, at);
+      const from = past.at(-FORK.back) ?? CAMPFIRE;
+      // Those that end here have nothing more to be told about
+      const rest = group.map((route) => onwards(route, at));
       const turn = atan2(spot.x - from.x, spot.z - from.z);
-      const at = [1, -1].map((side) => beside(spot, turn, 0, SIGN.aside * side)).find(this.isSolid);
-      if (!at) continue;
-      const shared = signs.find((sign) => flatDistance(sign.at, at) < SIGN.apart);
-      if (!shared) signs.push({ at, turn, text: [GOAL_NAMES[to]] });
-      else if (!shared.text.includes(GOAL_NAMES[to])) shared.text.push(GOAL_NAMES[to]);
+      const beforehand = SIGN.before.flatMap((back) => past.at(-1 - back) ?? []);
+      fork(grouped(rest, FORK.ahead, SIGN.apart), spot, turn, beforehand);
+    };
+    for (const near of grouped(routes, 0, SIGN.close)) {
+      const groups = grouped(near, 0, SIGN.apart);
+      const starts = groups.flatMap(([one]) => one?.steps[0] ?? []);
+      const middle = {
+        x: starts.reduce((sum, { x }) => sum + x, 0) / starts.length,
+        z: starts.reduce((sum, { z }) => sum + z, 0) / starts.length,
+      };
+      if (groups.length > 1) {
+        fork(groups, CAMPFIRE, atan2(middle.x, middle.z), [middle]);
+        continue;
+      }
+      const [start, next] = [near[0]?.steps[0], near[0]?.steps[3]];
+      if (!start || !next) continue;
+      const turn = atan2(next.x - start.x, next.z - start.z);
+      const isLone = forkOf(near) > SIGN.next;
+      if (isLone) put(besideWay([start, next], turn), turn, [{ way: 'ahead', group: near }]);
+      if (near.length > 1) follow(near);
     }
-    return signs.map(({ at, turn, text }) => ({ ...this.place('sign', at, 0.35, turn + 0.25), text }));
+    return signs;
   }
 
   /** Logs to sit on where the ways end, with something to look at. */

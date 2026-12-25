@@ -37,8 +37,14 @@ export interface Prop extends Point {
   radius: number;
   /** Which of its shapes a rock has. */
   shape: number;
-  /** What's written on a sign. */
-  text?: readonly string[];
+  /** The boards of a sign, from top to bottom. */
+  boards?: readonly Board[];
+}
+
+/** A place that a sign tells the way to, for someone who comes from the camp. */
+export interface Board {
+  name: string;
+  way: 'left' | 'ahead' | 'right';
 }
 
 /** From 0 to 1 while `value` goes from one edge to the other, slowly at both ends. */
