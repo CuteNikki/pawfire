@@ -6,6 +6,7 @@ import {
   DOCK,
   floorHeight,
   hasAurora,
+  hourAt,
   isBlocked,
   MAX_PLAYERS,
   randomLook,
@@ -441,4 +442,45 @@ describe('fishing', () => {
       expect(last(ben)?.type).toBe('fishing');
     }
   });
+});
+
+test('a camp goes on where it was after a restart', () => {
+  let date = new Date(2026, 11, 25).getTime();
+  const open = (clock: { now: number }) =>
+    new Camp(
+      () => clock.now,
+      Math.random,
+      () => new Date(date),
+    );
+  const join = (camp: Camp) => {
+    const events: ServerEvent[] = [];
+    camp.join('anna', { type: 'join', name: 'anna', look: randomLook() }, (event) => events.push(event));
+    return events;
+  };
+  const before = { now: 70_000 };
+  const camp = open(before);
+  join(camp);
+  camp.handle('anna', { type: 'time', hour: 12 });
+  camp.handle('anna', { type: 'weather', change: 'fog' });
+  camp.handle('anna', { type: 'rule', rule: 'auroras', value: 'always' });
+  camp.handle('anna', { type: 'season', change: 'fall' });
+  const saved = JSON.parse(JSON.stringify(camp.saved()));
+
+  // A quarter of a day later, on a clock that has started over
+  date += DAY_LENGTH / 4;
+  const after = { now: 10 };
+  const again = open(after);
+  const events = join(again);
+  again.restore(saved);
+  const event = events.at(-1);
+  expect(event).toMatchObject({
+    type: 'camp',
+    campWeather: { picked: 'fog', auroras: 'always' },
+    campSeason: { season: 'fall', moves: false },
+  });
+  if (event?.type === 'camp') expect(hourAt(event.campTime, after.now)).toBeCloseTo(18);
+  // Without what an older server didn't know about yet
+  const { auroras: _, ...weather } = saved.weather;
+  again.restore({ weather });
+  expect(events.at(-1)).toMatchObject({ campWeather: { picked: 'fog', auroras: 'always' } });
 });

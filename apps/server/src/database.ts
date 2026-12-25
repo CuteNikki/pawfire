@@ -1,7 +1,7 @@
 import { SQL } from 'bun';
 import { readdir } from 'node:fs/promises';
 
-const MIGRATIONS = new URL('../../migrations/', import.meta.url).pathname;
+const MIGRATIONS = new URL('../migrations/', import.meta.url).pathname;
 /** Any number, as long as every server takes the same: only one of them changes the tables at a time. */
 const MIGRATING = 7_291_533;
 

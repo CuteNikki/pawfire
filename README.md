@@ -55,7 +55,8 @@ own colors and weather, and `/season` does the same for them: `spring`, `summer`
 season every three days at the camp instead of following the calendar. `/gamerules auroras always` brings northern lights every night, in
 any weather.
 
-All of this is in the menu as well, under Camp.
+All of this is in the menu as well, under Camp. With a database (see [Accounts](#accounts)) the camp is still like that after the
+server has started again, and time has gone on meanwhile.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 Settings > View is about how you like to see the world: a time and weather of your own, brightness, colors and field of view.

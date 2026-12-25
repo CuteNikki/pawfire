@@ -1,6 +1,6 @@
 import { parseSave, type Person, type Save } from '@campfire/shared';
 
-import type { Database } from './database';
+import type { Database } from '../database';
 import { pictureOf, type DiscordUser } from './discord';
 
 /** How long someone stays signed in without coming back, in days, and after how many it starts over. */

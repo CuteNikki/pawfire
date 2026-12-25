@@ -250,7 +250,7 @@ export function setPortrait(id: string, portrait: string) {
 /** Keeps what's new about the camp, which some events bring along. */
 function updateCamp(event: ServerEvent) {
   const { camp } = useStore.getState();
-  if (event.type === 'welcome' || event.type === 'rule') {
+  if (event.type === 'welcome' || event.type === 'camp' || event.type === 'rule') {
     const { campTime: time, campWeather: weather, campSeason: season } = event;
     useStore.setState({ camp: { time, weather, season } });
   } else if (!camp) return;

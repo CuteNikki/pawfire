@@ -54,6 +54,14 @@ interface Member {
   line: { bites: number; until: number | null } | null;
 }
 
+/** What a camp has to remember. The times in it are on the server's clock, and on the calendar's once it's saved. */
+export interface CampState {
+  time: CampTime;
+  weather: CampWeather;
+  season: CampSeason;
+  seasonStart: number;
+}
+
 /** How long fish take to bite, in ms. */
 const PATIENCE = [3500, 11_000] as const;
 /** How often someone can change how they look, with the window in ms. Clients send it once they've settled on one. */
@@ -97,6 +105,33 @@ export class Camp {
       auroras: 'rare',
     };
     this.campSeason = { season: seasonOn(this.today()), moves: true, days: null };
+  }
+
+  get state(): CampState {
+    const { campTime: time, campWeather: weather, campSeason: season, seasonStart } = this;
+    return { time, weather, season, seasonStart };
+  }
+
+  /** The same for another day, when the server's clock has started over. */
+  saved(): CampState {
+    const { time, weather, ...rest } = this.state;
+    const shift = this.today().getTime() - this.time;
+    return {
+      ...rest,
+      time: { ...time, since: time.since + shift },
+      weather: { ...weather, since: weather.since + shift },
+    };
+  }
+
+  /** Makes it what it was, with everything having gone on since then. */
+  restore({ time, weather, season, seasonStart }: Partial<CampState>) {
+    const shift = this.time - this.today().getTime();
+    if (time) this.campTime = { ...this.campTime, ...time, since: time.since + shift };
+    if (weather) this.campWeather = { ...this.campWeather, ...weather, since: weather.since + shift };
+    if (season) this.campSeason = { ...this.campSeason, ...season };
+    this.seasonStart = seasonStart ?? this.seasonStart;
+    const { campTime, campWeather, campSeason } = this;
+    this.broadcast({ type: 'camp', campTime, campWeather, campSeason });
   }
 
   get size() {

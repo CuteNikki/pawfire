@@ -2,6 +2,8 @@ import { CLOSE_FULL, MAX_PLAYERS, parseClientEvent, SEND_RATE } from '@campfire/
 
 import { setUpAccounts } from './accounts';
 import { Camp } from './camp';
+import { CampKeeper } from './camp-keeper';
+import { openDatabase } from './database';
 
 interface SocketData {
   id: string;
@@ -9,11 +11,14 @@ interface SocketData {
 }
 
 const camp = new Camp();
+const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
+const keeper = database && new CampKeeper(camp, database, 'main');
+void keeper?.update();
 
 const server = Bun.serve<SocketData>({
   hostname: Bun.env.HOST ?? 'localhost',
   port: Number(Bun.env.PORT ?? 3002),
-  routes: setUpAccounts(Bun.env),
+  routes: setUpAccounts(Bun.env, database),
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
   fetch(request, self) {
@@ -56,6 +61,7 @@ setInterval(() => {
 setInterval(() => {
   camp.correctTime();
   camp.turnSeason();
+  void keeper?.update();
 }, 1000);
 
 console.log(`Game server on ${server.url}`);
