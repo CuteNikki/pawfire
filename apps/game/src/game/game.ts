@@ -65,6 +65,7 @@ import type { Places } from '@/voice/voice';
 
 import { Ambience } from './ambience';
 import { Avatar, RemoteAvatar } from './avatar';
+import { findCastersOnce } from './casters';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
@@ -343,6 +344,7 @@ export class Game {
     container.append(canvas, this.labels.element);
 
     this.renderer.shadowMap.enabled = true;
+    findCastersOnce(this.renderer);
     this.scene.fog = this.sky.fog;
     prepareShoes();
     makeShapes();
