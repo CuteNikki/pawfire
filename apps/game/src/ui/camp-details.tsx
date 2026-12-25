@@ -23,6 +23,7 @@ export const TAG_NAMES: Record<Tag, string> = {
   roleplay: 'Roleplay',
 };
 const SIZES = CAMP_SIZES.map((size) => String(size) as `${CampSize}`);
+const SIZE_NAMES = Object.fromEntries(SIZES.map((size) => [size, size])) as Record<`${CampSize}`, string>;
 /** How long nobody has to type before a name counts, in ms. */
 const SETTLED = 700;
 
@@ -76,10 +77,10 @@ export function CampDetails({ details, onChange }: { details: Details; onChange:
       />
       <Choices
         label='Room for'
-        names={{ 2: '2', 4: '4', 8: '8', 12: '12' }}
+        names={SIZE_NAMES}
         options={SIZES}
         short
-        value={`${details.size}`}
+        value={`${details.size as CampSize}`}
         onChange={(size) => change({ size: Number(size) as CampSize })}
       />
       <Picks

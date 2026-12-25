@@ -1,7 +1,7 @@
 import { Crown, Ellipsis, MessageCircle, Users, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { MAX_PLAYERS, outranks } from '@campfire/shared';
+import { outranks, USUAL_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { askFriend, ASKS, relationTo, unblockPlayer } from '@/friends';
@@ -258,7 +258,7 @@ export function PlayerList({ session }: { session: Session }) {
         >
           <Users aria-hidden />
           <span className='sr-only'>Players:</span>
-          {everyone.length} / {about?.size ?? MAX_PLAYERS}
+          {everyone.length} / {about?.size ?? USUAL_PLAYERS}
         </Button>
       </PopoverTrigger>
       <PopoverContent

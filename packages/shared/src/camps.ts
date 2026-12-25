@@ -2,12 +2,12 @@ import { isIslandSize, isLandSeed, type IslandSize, type LandSeed } from './land
 import type { Sky } from './sky';
 import { cleanText } from './text';
 
-/** The most a camp has room for. */
-export const MAX_PLAYERS = 12;
+/** How many a new camp has room for, until its owner decides otherwise. */
+export const USUAL_PLAYERS = 12;
 /** The same for the island in the middle, which belongs to everyone. */
 export const HUB_PLAYERS = 100;
 /** How many a camp can be made for. */
-export const CAMP_SIZES = [2, 4, 8, MAX_PLAYERS] as const;
+export const CAMP_SIZES = [2, 4, 6, 8, USUAL_PLAYERS, 20, 30, 50] as const;
 export type CampSize = (typeof CAMP_SIZES)[number];
 export const MAX_CAMP_NAME_LENGTH = 24;
 /** What kind of camp it is, for others to find the right one. */

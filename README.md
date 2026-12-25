@@ -1,6 +1,6 @@
 # Pawfire
 
-A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, on a big island with up to 100 players or at a camp of your own with 11 friends.
+A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, on a big island with up to 100 players or at a camp of your own with up to 49 friends.
 
 It's still early, and there's more to come.
 
