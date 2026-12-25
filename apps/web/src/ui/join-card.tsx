@@ -120,7 +120,7 @@ export function JoinCard({ session }: { session: Session | null }) {
       </div>
       {/* The card has no room for it on a phone */}
       <div aria-hidden className='pointer-events-none absolute top-0 left-0 screen-edges md:hidden'>
-        <Logo className='h-8' />
+        <Logo onWorld className='h-8' />
       </div>
       {/* Where the menu is while playing */}
       <div className='pointer-events-none absolute top-0 right-0 flex gap-2 screen-edges'>
