@@ -37,8 +37,8 @@ export interface FriendsAnswer {
   /** Whom they've asked themselves. They don't hear about a no. */
   asked: Acquaintance[];
   blocked: Blocked[];
-  /** The ids of everyone at the same camp who is blocked, also if they came back as a guest. */
-  unheard: string[];
+  /** Everyone at the same camp who is blocked, also if they came back as a guest: their ids, and that of the block. */
+  unheard: Record<string, string>;
 }
 
 /** What came of asking someone. */

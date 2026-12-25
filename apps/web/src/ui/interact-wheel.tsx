@@ -1,10 +1,10 @@
-import { Ban, Hand, Heart, MessageCircle, Music, UserCheck, UserPlus } from 'lucide-react';
+import { Ban, Hand, Heart, MessageCircle, Music, Undo2, UserCheck, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { askFriend, ASKS, blockPlayer, relationTo } from '@/friends';
+import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
@@ -14,7 +14,7 @@ import { ActionKey } from './key';
 import { blockQuestion, Sure } from './sure';
 import { Wheel, type Slice } from './wheel';
 
-type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'block';
+type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'block' | 'unblock';
 
 interface Props {
   session: Session;
@@ -57,7 +57,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             icon: relation === 'friend' ? UserCheck : UserPlus,
             ...(relation ? ASKS[relation] : { label: 'Add friend' }),
           },
-          { id: 'block' as const, label: 'Block', icon: Ban, disabled: relation === 'blocked' },
+          relation === 'blocked'
+            ? { id: 'unblock' as const, label: 'Unblock', icon: Undo2 }
+            : { id: 'block' as const, label: 'Block', icon: Ban },
         ]
       : []),
   ];
@@ -66,6 +68,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
+    else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
     else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
   };

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { MAX_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { askFriend, ASKS, blockPlayer, relationTo } from '@/friends';
+import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { useStore, type Someone } from '@/store';
@@ -71,10 +71,16 @@ function PlayerActions({ id, name, onDone }: { id: string; name: string; onDone:
         variant='outline'
         size='sm'
         className='font-bold'
-        disabled={relation === 'blocked'}
-        onClick={() => setBlocking(true)}
+        onClick={() => {
+          if (relation !== 'blocked') {
+            setBlocking(true);
+            return;
+          }
+          void unblockPlayer(id, name);
+          onDone();
+        }}
       >
-        Block
+        {relation === 'blocked' ? 'Unblock' : 'Block'}
       </Button>
     </div>
   );

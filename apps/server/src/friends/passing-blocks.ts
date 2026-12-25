@@ -78,8 +78,13 @@ export class PassingBlocks {
     this.blocks.set(account, [...rest, block].slice(-MOST));
   }
 
+  /** What keeps someone away, if anything does. */
+  find(account: string, who: Traces) {
+    return who.account === account ? undefined : this.of(account).find((block) => isSame(block, who));
+  }
+
   has(account: string, who: Traces) {
-    return who.account !== account && this.of(account).some((block) => isSame(block, who));
+    return this.find(account, who) !== undefined;
   }
 
   /** The guests among them. */

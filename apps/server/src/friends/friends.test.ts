@@ -307,7 +307,7 @@ describe.skipIf(!url)('friends', () => {
     await visit('guest', everyones, 'other', { browser: 'two' });
     await friends.block(people.anna, 'ben');
     await friends.block(people.anna, 'guest');
-    const unheard = async () => (await friends.of(people.anna)).unheard;
+    const unheard = async () => Object.keys((await friends.of(people.anna)).unheard);
     expect(await unheard()).toEqual(['ben', 'guest']);
     await friends.leave('ben');
     await friends.leave('guest');
@@ -319,6 +319,10 @@ describe.skipIf(!url)('friends', () => {
     await visit('guest', everyones, 'guest 2', { browser: 'one' });
     expect(anna.heard).toEqual([null, null, null]);
     expect(await unheard()).toEqual(['ben 2', 'ben 3', 'guest 2']);
+    // Whichever way they came, it's known what to take back
+    const { blocked, unheard: blocks } = await friends.of(people.anna);
+    const [bens, guests] = blocked.map(({ id }) => id);
+    expect(blocks).toEqual({ 'ben 2': bens ?? '', 'ben 3': bens ?? '', 'guest 2': guests ?? '' });
 
     // Nor do they get to ask with an account
     await visit('cleo', everyones, 'cleo', { browser: 'one' });
@@ -343,7 +347,7 @@ describe.skipIf(!url)('friends', () => {
     };
     await visit('anna', everyones);
     await visit('ben', everyones);
-    expect(await ask('GET', '/api/friends')).toEqual([200, { ...none, unheard: [] }]);
+    expect(await ask('GET', '/api/friends')).toEqual([200, { ...none, unheard: {} }]);
     expect((await ask('GET', '/api/friends', 'nobody'))[0]).toBe(401);
     expect((await ask('POST', '/api/friends', 'anna', { player: 'ben' }, 'http://other.test'))[0]).toBe(403);
     expect((await ask('POST', '/api/friends', 'anna', { player: 5 }))[0]).toBe(400);

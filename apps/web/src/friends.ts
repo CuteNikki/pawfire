@@ -19,12 +19,13 @@ export const ASKS: Record<Relation, { label: string; disabled: boolean }> = {
   friend: { label: 'Friends', disabled: true },
   asking: { label: 'Be friends', disabled: false },
   asked: { label: 'Asked', disabled: true },
-  blocked: { label: 'Blocked', disabled: true },
+  // Not before they are unblocked
+  blocked: { label: 'Add friend', disabled: true },
 };
 
 /** What someone at the camp is to the player, if anything. */
 export function relationTo(player: string, friends = useStore.getState().friends): Relation | null {
-  if (friends?.unheard.includes(player)) return 'blocked';
+  if (friends?.unheard[player]) return 'blocked';
   const kinds = Object.keys(KINDS) as Relation[];
   return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
 }
@@ -118,6 +119,13 @@ export async function blockPlayer(player: string, name: string) {
   if (result === 'blocked') addLine(null, `You blocked ${name}`);
   else if (result === 'guest') addLine(null, `You blocked ${name} for a day, as they play without an account`);
   else addLine(null, result ? `${name} isn't here anymore` : FAILED, 'error');
+}
+
+/** Lets someone at the camp again, and tells in the chat how it went. */
+export async function unblockPlayer(player: string, name: string) {
+  const id = useStore.getState().friends?.unheard[player];
+  const worked = id !== undefined && (await unblock({ id }));
+  addLine(null, worked ? `You unblocked ${name}` : FAILED, worked ? undefined : 'error');
 }
 
 /** The server told about a friend. */

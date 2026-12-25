@@ -107,11 +107,16 @@ export class Friends {
   }
 
   async of(account: string): Promise<FriendsAnswer> {
-    const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [], unheard: [] };
+    const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [], unheard: {} };
+    /** The blocks by whose account is blocked. */
+    const blocks = new Map<string, string>();
     for (const { id, account: other, name, look, kind } of await this.store.of(account)) {
       const one = { id, name, look, player: this.meets(account, other) };
-      if (kind === 'blocked') answer.blocked.push({ ...one, isGuest: false });
-      else if (kind !== 'friend') answer[kind].push(one);
+      if (kind === 'blocked') {
+        blocks.set(other, id);
+        answer.blocked.push({ ...one, isGuest: false });
+      }
+      if (kind === 'asking' || kind === 'asked') answer[kind].push(one);
       if (kind !== 'friend') continue;
       const camp = this.where(other)?.camp;
       const invites = camp !== undefined && this.invites.get(other + account) === camp;
@@ -125,11 +130,14 @@ export class Friends {
     }
     for (const { id, name, look, player } of this.passing.guestsOf(account))
       answer.blocked.push({ id, name, look, player: this.visits.has(player) ? player : null, isGuest: true });
-    const blocked = new Set(answer.blocked.map(({ player }) => player));
     const camp = this.where(account)?.camp;
-    for (const visit of this.visits.values())
-      if (visit.camp === camp && (blocked.has(visit.player) || this.passing.has(account, visit)))
-        answer.unheard.push(visit.player);
+    for (const visit of this.visits.values()) {
+      if (visit.camp !== camp) continue;
+      const passing = this.passing.find(account, visit);
+      // As a guest, they are still whose account it was
+      const id = blocks.get(visit.account ?? '') ?? (passing?.account ? blocks.get(passing.account) : passing?.id);
+      if (id) answer.unheard[visit.player] = id;
+    }
     answer.friends.sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || a.name.localeCompare(b.name));
     return answer;
   }
