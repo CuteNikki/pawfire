@@ -12,6 +12,7 @@
 | `share-picture`      | Link previews, 1200 x 630                        |
 | `discord-banner`     | Banner of the Discord app                        |
 | `lit/`               | The same with a glowing paw, for special moments |
+| `loading/`           | The paw filling up, as a loop                    |
 | `mascots/`           | The flame and the marshmallow                    |
 | `website/`           | An idea for the website: open its `index.html`   |
 | `earlier/`           | Ideas from the way there, drawn by `src/earlier` |
@@ -23,6 +24,8 @@ cd branding/src
 bun install
 bun make.ts
 ```
+
+`bun loading.ts` films the paw from the game's own loading screen, which needs `ffmpeg` and Chrome.
 
 The website's pictures come from the game. With `bun run dev` running, this takes them again (the number is a free port,
 the rest are the scenes; `ffmpeg` is needed for the films):
