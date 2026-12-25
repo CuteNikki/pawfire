@@ -38,9 +38,10 @@ export const Ending = () => (
       <Image
         src='/pictures/dock.webp'
         alt='A cat with a lantern and a fox sitting at the end of the dock, looking at the stars'
-        width={1280}
-        height={640}
-        sizes='100vw'
+        width={3200}
+        height={1600}
+        // On phones it's as high as it has to be, with much of it cut off
+        sizes='max(100vw, 54rem)'
         className='h-[clamp(27rem,40vw,50rem)] w-full mask-[linear-gradient(transparent,#000_30%,#000_86%,transparent)] object-cover object-bottom'
       />
       <Arrives className='absolute inset-x-0 top-[clamp(1.25rem,5vw,4.5rem)] shell grid justify-items-center gap-5'>

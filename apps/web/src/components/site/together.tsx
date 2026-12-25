@@ -3,18 +3,18 @@ import { Bird, CloudRain, Flame, Headset, MessageCircle, SunMoon, Tent, Waves, t
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 
+import { rems } from '@/lib/pictures';
+
 import { Arrives } from './arrives';
 import { Film } from './film';
 import { Islands } from './islands';
 import { SectionTitle } from './section';
 
 const PICTURE = 'aspect-4/3 w-full object-cover md:aspect-auto md:h-88';
+/** They fill their cards, so what's cut off at the sides counts too: on phones, that's a third more. */
+const sizes = (width: number) => `(min-width: 64rem) ${rems(width)}, (min-width: 48rem) 100vw, 134vw`;
 /** How wide pictures are drawn in each kind of card. */
-const SIZES = {
-  narrow: '(min-width: 64rem) 32rem, 100vw',
-  wide: '(min-width: 64rem) 46rem, 100vw',
-  full: '(min-width: 80rem) 78rem, 100vw',
-};
+const SIZES = { narrow: sizes(39), wide: sizes(45), full: sizes(76) };
 /** How much of a row a card takes, out of 12 columns. */
 const WIDTHS = { narrow: 'lg:col-span-5', wide: 'lg:col-span-7', full: 'lg:col-span-12' };
 
@@ -66,24 +66,22 @@ export const Together = () => (
         about='Join whoever is dancing next to you, and you all move together.'
       >
         <Film
-          wide='/pictures/dancing.mp4'
+          wide='/pictures/dancing'
           poster='/pictures/dancing.webp'
           aria-label='A fox, a sheep, a monkey, a panda and a deer dancing side by side'
           className={PICTURE}
         />
       </Card>
       <Card turn={2} title='Hug your friends' about="Or give them a pat on the head. They'll like it.">
-        <Image
-          src='/pictures/hug.webp'
-          alt='A bunny and a bear hugging by the campfire'
-          width={1200}
-          height={675}
-          sizes={SIZES.narrow}
+        <Film
+          wide='/pictures/hug'
+          poster='/pictures/hug.webp'
+          aria-label='A bunny and a bear hugging by the campfire'
           className={PICTURE}
         />
       </Card>
       <Card turn={1} title='An island of your own' about='Every camp gets one that no other camp has.'>
-        <Islands className={PICTURE} />
+        <Islands className={PICTURE} sizes={SIZES.narrow} />
       </Card>
       <Card
         width='wide'
@@ -94,8 +92,8 @@ export const Together = () => (
         <Image
           src='/pictures/fishing.webp'
           alt='An axolotl, a cat and a mouse on the dock at sunset, two of them fishing'
-          width={1200}
-          height={675}
+          width={2400}
+          height={1350}
           sizes={SIZES.wide}
           className={PICTURE}
         />
@@ -109,8 +107,8 @@ export const Together = () => (
         <Image
           src='/pictures/cooking.webp'
           alt='A raccoon, two cats and a bunny sitting around the campfire, each holding food over it on a stick'
-          width={1400}
-          height={788}
+          width={2400}
+          height={1350}
           sizes={SIZES.wide}
           className={cn(PICTURE, 'object-[50%_60%]')}
         />
@@ -119,8 +117,8 @@ export const Together = () => (
         <Image
           src='/pictures/christmas.webp'
           alt='Three friends in winter clothes in front of the Christmas tree'
-          width={900}
-          height={900}
+          width={1800}
+          height={1800}
           sizes={SIZES.narrow}
           className={cn(PICTURE, 'object-[50%_88%]')}
         />
@@ -134,8 +132,8 @@ export const Together = () => (
         <Image
           src='/pictures/crowd.webp'
           alt='Many animals sitting and dancing around a big campfire'
-          width={1600}
-          height={800}
+          width={3200}
+          height={1600}
           sizes={SIZES.full}
           className={cn(PICTURE, 'lg:h-112')}
         />

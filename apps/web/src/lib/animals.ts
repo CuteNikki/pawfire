@@ -21,6 +21,6 @@ export type Outfit = (typeof OUTFITS)[number];
 
 export const pictureOf = (animal: Animal, outfit: Outfit) => ({
   src: `/pictures/animals/${animal}-${outfit}.webp`,
-  width: 360,
-  height: 420,
+  width: 1080,
+  height: 1260,
 });

@@ -9,10 +9,10 @@ import { Button } from '@/components/ui/button';
 
 /** Maps of a few islands, drawn by the game from these numbers. */
 const SEEDS = [4, 11, 16, 3, 21, 12];
-const mapOf = (seed: number) => ({ src: `/pictures/islands/${seed}.webp`, width: 880, height: 880, sizes: '32rem' });
+const mapOf = (seed: number) => ({ src: `/pictures/islands/${seed}.webp`, width: 1600, height: 1600 });
 
 /** Goes through a few of the islands a camp can get. */
-export function Islands({ className }: { className?: string }) {
+export function Islands({ className, sizes }: { className?: string; sizes: string }) {
   const [at, setAt] = useState(0);
   const [hasStarted, setStarted] = useState(false);
 
@@ -25,6 +25,7 @@ export function Islands({ className }: { className?: string }) {
           <Image
             key={seed}
             {...mapOf(seed)}
+            sizes={sizes}
             alt={i === at ? 'An island from above, with a river, a bridge and a dock' : ''}
             className={cn(
               className,

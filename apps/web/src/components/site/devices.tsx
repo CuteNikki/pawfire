@@ -1,6 +1,8 @@
 import { Gamepad2, Monitor, Smartphone } from 'lucide-react';
 import Image from 'next/image';
 
+import { rems } from '@/lib/pictures';
+
 import { Arrives } from './arrives';
 import { SectionTitle } from './section';
 
@@ -31,9 +33,9 @@ export const Devices = () => (
       <Image
         src='/pictures/phone.webp'
         alt='Pawfire on a phone, with a stick for walking and a button for jumping'
-        width={1480}
-        height={720}
-        sizes='(min-width: 64rem) 44rem, 100vw'
+        width={2220}
+        height={1080}
+        sizes={`(min-width: 64rem) ${rems(44)}, 100vw`}
         className='rounded-[1.15rem] md:rounded-[1.6rem]'
       />
     </Arrives>

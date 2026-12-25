@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useState, type ReactNode } from 'react';
 
 import { ANIMALS, OUTFITS, pictureOf, type Animal, type Outfit } from '@/lib/animals';
+import { rems } from '@/lib/pictures';
 import { GAME_URL } from '@/lib/site';
 
 const NAMES = Object.entries(ANIMALS) as [Animal, string][];
@@ -47,7 +48,7 @@ function Friend({ animal, outfit }: { animal: Animal; outfit: Outfit }) {
   const picture = (one: { animal: Animal; outfit: Outfit }) => ({
     ...pictureOf(one.animal, one.outfit),
     alt: ANIMALS[one.animal],
-    sizes: '(min-width: 48rem) 23rem, 18rem',
+    sizes: `(min-width: 48rem) ${rems(23)}, 18rem`,
   });
 
   return (
@@ -112,7 +113,12 @@ export function Dresser() {
                 className='aspect-square'
               >
                 {/* Only the head */}
-                <Image {...pictureOf(one, 0)} alt='' sizes='6rem' className='mt-[-19%] ml-[-11%] w-[122%] max-w-none' />
+                <Image
+                  {...pictureOf(one, 0)}
+                  alt=''
+                  sizes={rems(6)}
+                  className='mt-[-19%] ml-[-11%] w-[122%] max-w-none'
+                />
               </Choice>
             ))}
           </div>
@@ -129,7 +135,7 @@ export function Dresser() {
                 onPick={() => setOutfit(one)}
                 className='p-1'
               >
-                <Image {...pictureOf(animal, one)} alt='' sizes='9rem' />
+                <Image {...pictureOf(animal, one)} alt='' sizes={rems(9)} />
               </Choice>
             ))}
           </div>

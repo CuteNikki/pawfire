@@ -7,8 +7,7 @@ import { SEASON_NAMES, SEASONS, type Season } from '@/lib/seasons';
 
 import { Film } from './film';
 
-const file = (season: Season, shape: 'wide' | 'tall', kind: 'webp' | 'mp4') =>
-  `/pictures/hero-${season}-${shape}.${kind}`;
+const file = (season: Season, shape: 'wide' | 'tall') => `/pictures/hero-${season}-${shape}`;
 
 const FILLS = 'absolute inset-0 size-full object-cover object-bottom';
 
@@ -42,13 +41,13 @@ function Place({
       onAnimationEnd={({ target, currentTarget }) => target === currentTarget && onCovered()}
     >
       <picture>
-        <source media='(max-aspect-ratio: 4 / 5)' srcSet={file(season, 'tall', 'webp')} />
+        <source media='(max-aspect-ratio: 4 / 5)' srcSet={`${file(season, 'tall')}.webp`} />
         {/* Two crops of one place, which next/image has no way to choose between */}
-        <img ref={picture} src={file(season, 'wide', 'webp')} alt='' fetchPriority='high' className={FILLS} />
+        <img ref={picture} src={`${file(season, 'wide')}.webp`} alt='' fetchPriority='high' className={FILLS} />
       </picture>
       <Film
-        wide={file(season, 'wide', 'mp4')}
-        tall={file(season, 'tall', 'mp4')}
+        wide={file(season, 'wide')}
+        tall={file(season, 'tall')}
         isPlaying={isReady && isOnTop}
         className={cn(FILLS, 'transition-opacity duration-600 ease-out')}
       />

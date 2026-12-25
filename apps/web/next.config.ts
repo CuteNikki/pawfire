@@ -14,6 +14,12 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  images: {
+    // Flat colors and thin lines show it early when a picture is compressed a lot
+    qualities: [88],
+    // Up to what large screens need, which have a place between the usual ones
+    deviceSizes: [640, 828, 1080, 1280, 1600, 1920, 2560, 3200],
+  },
   // Nobody needs to know what it's built with
   poweredByHeader: false,
 
