@@ -47,8 +47,9 @@ export function GraphicsSettings() {
       />
       <Choices
         label='Shadows'
-        names={{ off: 'Off', simple: 'Simple', fine: 'Fine' }}
-        options={['off', 'simple', 'fine']}
+        names={{ off: 'Off', static: 'Static', simple: 'Simple', fine: 'Fine' }}
+        options={['off', 'static', 'simple', 'fine']}
+        short
         value={settings.shadows}
         onChange={(shadows) => setSettings({ shadows })}
       />

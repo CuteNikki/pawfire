@@ -1,7 +1,8 @@
 /** How the game looks on this computer, and how much that asks of it. */
 export interface Settings {
   resolution: 'half' | 'most' | 'full';
-  shadows: 'off' | 'simple' | 'fine';
+  /** Static ones are only those of what stands still, such as trees and tents. */
+  shadows: 'off' | 'static' | 'simple' | 'fine';
   plants: 'few' | 'some' | 'all';
   animals: boolean;
   showFps: boolean;
@@ -42,7 +43,7 @@ export function qualityOf(settings: Settings): Quality | null {
 
 const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   resolution: ['half', 'most', 'full'],
-  shadows: ['off', 'simple', 'fine'],
+  shadows: ['off', 'static', 'simple', 'fine'],
   plants: ['few', 'some', 'all'],
   animals: [true, false],
   showFps: [true, false],

@@ -59,6 +59,8 @@ export interface CatState {
   grounded: boolean;
   /** Which way is up from the ground, seen from the cat. Missing on top of things, which are level. */
   ground?: THREE.Vector3 | undefined;
+  /** How high it is over what's below it, in metres, or null for water. */
+  above?: number | null;
   /** Whether it sits on an edge, with its legs over it. */
   dangling?: boolean;
   /** Whether it's in deep water. */
@@ -219,6 +221,7 @@ export class Cat {
   private up = new THREE.Vector3();
   private shrug = new THREE.Vector3();
   private slope = new THREE.Quaternion();
+  private shadowSlope = new THREE.Quaternion();
   private planted = new THREE.Quaternion();
 
   private joints: Joints = { ...REST };
@@ -549,7 +552,12 @@ export class Cat {
     this.reach(this.bones.leftArm, this.joints.leftReach);
     this.reach(this.bones.rightArm, this.joints.rightReach);
     this.hold(seconds);
-    this.contactShadow.show(state.ground ? this.joints.rest : 0, this.joints.lean, this.slope);
+    this.contactShadow.show(
+      state.ground ? this.joints.rest : 0,
+      this.joints.lean,
+      this.shadowSlope.setFromUnitVectors(UP, state.ground ?? UP),
+      state.above ?? null,
+    );
     this.swingTail(state, seconds);
     const loved = this.isPatted || (this.emote === 'hug' && this.emoteTime > 0.6);
     this.hearts.update(

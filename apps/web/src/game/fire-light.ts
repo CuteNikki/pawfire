@@ -4,6 +4,8 @@ import type { Settings } from '@/settings';
 
 /** For what only the sun has shadows of: a fire would have to draw all of it six more times. */
 export const SUN_ONLY = 2;
+/** For what always stands in the same place, which is all that static shadows are of. */
+const STILL = 4;
 /** For nothing, as a shadow only has layers of its own if it has more than the first one. */
 const UNUSED = 3;
 
@@ -18,11 +20,18 @@ const FADES = 1.25;
 const SEEN = { from: 22, to: 28 };
 const SHADOW_PIXELS = 1024;
 
-/** Turns the shadows of a light on or off. They're this many pixels wide when they're fine, and half of that otherwise. */
+/** Marks everything in a group as standing still. */
+export const keepStill = (root: THREE.Object3D) => root.traverse((part) => part.layers.enable(STILL));
+/** Has a light only cast the shadows of that, or of everything. */
+export function castStill(shadow: THREE.LightShadow, only: boolean) {
+  shadow.camera.layers.set(only ? STILL : 0);
+}
+
+/** Turns the shadows of a light on or off. Static ones are only the sun's, as lamps and fires flicker. They're this many pixels wide when they're fine, and half of that otherwise. */
 export function setLightShadows(light: THREE.PointLight, shadows: Settings['shadows'], fine: number) {
   const { shadow } = light;
-  light.castShadow = shadows !== 'off';
-  const pixels = shadows === 'fine' ? fine : fine / 2;
+  light.castShadow = shadows === 'simple' || shadows === 'fine';
+  const pixels = shadows === 'simple' ? fine / 2 : fine;
   if (shadow.mapSize.x === pixels) return;
   shadow.mapSize.setScalar(pixels);
   // Another one of the new size is made for the next frame

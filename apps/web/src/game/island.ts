@@ -19,7 +19,7 @@ import { makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
 import { Daylight } from './daylight';
 import { Flames } from './fire';
-import { FireLight } from './fire-light';
+import { FireLight, keepStill } from './fire-light';
 import { Buoys, makeRack } from './floatie';
 import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
 import { GRASS_TINTS, grassColor, Plants } from './plants';
@@ -69,6 +69,7 @@ export class Island {
     }
 
     this.embers = makeEmbers();
+    keepStill(this.root);
     this.root.add(this.makeFire(), this.embers);
   }
 

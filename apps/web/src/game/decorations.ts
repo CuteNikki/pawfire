@@ -15,7 +15,7 @@ import {
 } from '@campfire/shared';
 
 import { FairyLights, type Bulb } from './fairy-lights';
-import { SUN_ONLY } from './fire-light';
+import { keepStill, SUN_ONLY } from './fire-light';
 import { CLOTH_PAINTS } from './looks';
 import { join, markFolds, ring, sculpt, stick } from './sculpt';
 import { snowCapped, snowy } from './settled';
@@ -293,6 +293,7 @@ export class Decorations {
       object.rotation.y = prop.rotation;
       object.scale.setScalar(prop.scale);
       object.traverse((one) => one.layers.set(SUN_ONLY));
+      keepStill(object);
       this.extras.push({ prop, object });
       this.root.add(object);
     }

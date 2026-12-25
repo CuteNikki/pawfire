@@ -54,6 +54,7 @@ import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
+import { UNDER_EVERYONE } from './contact-shadow';
 import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import { Creatures, type Visitor } from './creatures';
 import { Decorations } from './decorations';
@@ -343,6 +344,7 @@ export class Game {
     this.sky.setShadows(settings.shadows);
     this.island.fireLight.setShadows(settings.shadows);
     this.lampLights.setShadows(settings.shadows);
+    UNDER_EVERYONE.value = settings.shadows === 'static';
     this.island.plants.setAmount(PLANTS[settings.plants]);
     this.particles.amount = this.precipitation.share = PLANTS[settings.plants];
     this.creatures.root.visible = settings.animals;

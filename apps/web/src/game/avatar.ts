@@ -9,6 +9,7 @@ import {
   isInFire,
   isOverDock,
   nameOf,
+  surfaceAt,
   WADE_DEPTH,
   type Dance,
   type Emote,
@@ -167,6 +168,7 @@ export class Avatar {
       {
         ...pose,
         ground: dangling ? undefined : slopeAt(pose),
+        above: depth > 0 ? null : pose.grounded ? 0 : pose.y - surfaceAt(pose.x, pose.z, pose.y, 0).height,
         dangling,
         sinking,
         depth,

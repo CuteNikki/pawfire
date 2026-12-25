@@ -6,6 +6,7 @@ import type { Settings } from '@/settings';
 import { Aurora } from './aurora';
 import { Clouds } from './clouds';
 import { Daylight } from './daylight';
+import { castStill } from './fire-light';
 import { LayeredShadow } from './layered-shadow';
 import { disposeTree } from './toon';
 
@@ -19,6 +20,9 @@ const AURORA = { color: new THREE.Color('#5ff0a8'), share: 0.5, brighter: 0.15 }
 const SIGHT = { clear: { near: 45, far: 260 }, fog: { near: 2.5, far: 46 } };
 /** Lightning in the distance, for as long as it's this bright. */
 const BOLT = { from: 0.12, away: 330 };
+
+/** Static shadows are drawn again after this many seconds, for the sun, or once the player is this far away, in metres. */
+const STILL = { lasts: 0.5, away: 1 };
 
 /** Light, air and everything in the distance. */
 export class Sky {
@@ -43,6 +47,9 @@ export class Sky {
   private lights = new Aurora();
   private clouds = new Clouds(this.daylight);
   private detail = 1;
+  /** Whether the shadows are static, and how long ago they were drawn, in seconds. */
+  private still = false;
+  private age = 0;
 
   constructor() {
     this.sun.shadow = this.shadow;
@@ -66,8 +73,12 @@ export class Sky {
     const { shadow } = this;
     // Without any shadows at all, toon materials would take the sun for a lamp
     shadow.intensity = shadows === 'off' ? 0 : 1;
-    shadow.autoUpdate = shadows !== 'off';
-    this.detail = shadows === 'fine' ? 1 : 0.5;
+    this.still = shadows === 'static';
+    this.age = Infinity;
+    castStill(shadow, this.still);
+    shadow.autoUpdate = shadows !== 'off' && !this.still;
+    // Drawn that rarely, static ones can be as fine
+    this.detail = shadows === 'simple' || shadows === 'off' ? 0.5 : 1;
     const size = SHADOW_PIXELS * this.detail;
     if (shadow.mapSize.x === size) return;
     shadow.mapSize.set(size, size);
@@ -81,6 +92,7 @@ export class Sky {
   setShadowReach(farthest: number) {
     // With fewer pixels to them, simple ones would be too coarse all the way
     const reach = farthest * (this.detail === 1 ? 1 : 0.7);
+    if (this.shadow.reach !== reach) this.age = Infinity;
     this.shadow.reach = reach;
     // Coarser shadows need more distance from the surface they fall on, or they leave scratches on it
     this.shadow.normalBias = (reach * 0.0028) / this.detail;
@@ -93,7 +105,7 @@ export class Sky {
 
   /** Keeps the shadows around the player and the sky around the camera. */
   update(seconds: number, player: THREE.Vector3, camera: THREE.Vector3) {
-    this.shadow.center.copy(player);
+    this.moveShadows(seconds, player);
     this.dome.position.copy(camera);
     this.lights.root.position.copy(camera);
     this.clouds.update(seconds);
@@ -127,6 +139,16 @@ export class Sky {
     uniforms.time!.value += seconds;
     for (const key of ['overcast', 'haze', 'flash'] as const) uniforms[key]!.value = weather[key];
     this.strike(camera);
+  }
+
+  /** Static ones stay where they are for a while, which is a lot less to draw. */
+  private moveShadows(seconds: number, player: THREE.Vector3) {
+    const { shadow } = this;
+    this.age += seconds;
+    if (this.still && this.age < STILL.lasts && shadow.center.distanceTo(player) < STILL.away) return;
+    shadow.center.copy(player);
+    this.age = 0;
+    if (this.still) shadow.needsUpdate = true;
   }
 
   /** Shows a bolt of lightning for as long as it flashes. */
