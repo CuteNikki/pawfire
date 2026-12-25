@@ -62,6 +62,8 @@ export interface Pose {
   /** Speed over the ground in m/s, for the walk. */
   speed: number;
   grounded: boolean;
+  /** Whether they fly, which only those who look after the game can. */
+  flies?: true;
 }
 
 /**
@@ -294,10 +296,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 function parsePose(value: unknown): Pose | null {
   if (!isRecord(value)) return null;
-  const { x, y, z, yaw, speed, grounded } = value;
+  const { x, y, z, yaw, speed, grounded, flies } = value;
   const numbers = [x, y, z, yaw, speed];
   if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
-  return { x, y, z, yaw, speed, grounded } as Pose;
+  return { x, y, z, yaw, speed, grounded, ...(flies === true && { flies }) } as Pose;
 }
 
 function parsePlace(value: unknown): Place | null {

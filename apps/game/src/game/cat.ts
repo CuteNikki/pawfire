@@ -52,6 +52,7 @@ import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
 import { Floatie } from './floatie';
 import { Floating } from './floating';
+import { Wings } from './flying';
 import { Footfalls } from './footfalls';
 import { Head } from './head';
 import { CLOTH_PAINTS } from './looks';
@@ -68,6 +69,8 @@ import { Wet } from './wet';
 export interface CatState {
   speed: number;
   grounded: boolean;
+  /** Whether it flies, instead of only being in the air. */
+  flies?: boolean;
   /** Which way is up from the ground, seen from the cat. Missing on top of things, which are level. */
   ground?: THREE.Vector3 | undefined;
   /** How high it is over what's below it, in metres, or null for water. */
@@ -114,11 +117,8 @@ const BLINKS = { every: [1.5, 5.5], times: 8 } as const;
 const MOMENT = 2;
 /** Not all of them breathe at the same time: some are up to this far ahead, in seconds. */
 const AHEAD = 600;
-/**
- * Whoever is in the air for longer than any jump, in seconds, flies. Then it hovers if it's slower than this, in metres a
- * second.
- */
-const FLIES = { after: 1.3, still: 0.3 };
+/** Whoever is in the air for longer than any jump, in seconds, falls, and gets ready to land this high up, in metres. */
+const FALLS = { after: 1.1, lands: 2.5 };
 const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 /** How long a landing presses the cat down, and how long it has to fall for that, in seconds. */
 const LANDING = 0.22;
@@ -336,6 +336,7 @@ export class Cat {
   private change: Change | null = null;
   /** Seconds it has been in the air, and since it landed from a real jump. */
   private airborne = 0;
+  private wings = new Wings();
   /** How fast it goes up, in metres a second. */
   private rising = 0;
   /** When it jumped, as a number for that jump. */
@@ -603,14 +604,11 @@ export class Cat {
     this.mood = { name, time: 0, seed };
   }
 
-  /** Whether it's in the air for longer than any jump. */
-  private get flies() {
-    return this.airborne > FLIES.after;
-  }
-
-  /** Whether it stays where it is up there. */
-  private hovers(speed: number) {
-    return this.flies && Math.hypot(speed, this.rising) < FLIES.still;
+  /** What it does in the air. */
+  private inTheAir({ flies = false, above }: CatState) {
+    if (flies) return this.wings.action;
+    // Feet first in the end
+    return this.airborne > FALLS.after && (above ?? 0) > FALLS.lands ? 'fall' : 'jump';
   }
 
   /** The way to a spot in the world, in radians to its left. */
@@ -697,10 +695,14 @@ export class Cat {
     this.wet.weather(state.rain ?? 'none', state.grounded && (!this.emote || this.emote === 'sit'), seconds);
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (lands) this.landed = 0;
+    if (state.flies) this.wings.update(state.speed, this.rising, this.turning, seconds);
+    else this.wings.rest();
+    // Whoever stops flying hasn't jumped, but falls from there
     if (state.grounded) this.airborne = 0;
+    else if (state.flies) this.airborne = FALLS.after;
     else {
       // One jump looks the same until the landing
-      if (!this.airborne || this.flies) this.jumped = this.now;
+      if (!this.airborne) this.jumped = this.now;
       this.airborne += seconds;
     }
     const length = this.emote && EMOTE_SECONDS[this.emote];
@@ -752,10 +754,8 @@ export class Cat {
     this.updateFace(state, seconds);
   }
 
-  private pose(
-    { speed, grounded, dangling = false, sinking = false, floating = false, view = 0 }: CatState,
-    seconds: number,
-  ): Joints {
+  private pose(state: CatState, seconds: number): Joints {
+    const { speed, grounded, dangling = false, sinking = false, floating = false, view = 0 } = state;
     const { turn = 0, tilt = 0, nod = 0 } = this.beat;
     const pose = { ...REST, lookTurn: turn, lookTilt: tilt, lookNod: nod };
     pose.squash = Math.sin(this.time * 2.2) * 0.012;
@@ -766,8 +766,7 @@ export class Cat {
     const still = grounded && !walking;
     const waits = this.bows && still && emoteIsUp(this.emote);
     const emote = waits ? null : this.emote;
-    const hovers = this.hovers(speed);
-    const action = emote ?? (walking ? gait : grounded || hovers ? 'idle' : 'jump');
+    const action = emote ?? (walking ? gait : grounded ? 'idle' : this.inTheAir(state));
     const { style, side: usualSide } =
       action === 'dance' && this.choreography
         ? this.choreography.at(this.emoteTime)
@@ -794,7 +793,7 @@ export class Cat {
     } else {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;
-      if (action === 'jump' || action === 'idle') POSES[action][style]?.(pose, time, 0);
+      if (!emote) POSES[action][style]?.(pose, time, 0);
     }
     if (emote) perform(POSES[emote][style], pose, this.emoteTime);
     if (emote === 'sit' && dangling) dangle(pose, time);
@@ -827,6 +826,7 @@ export class Cat {
     if (emote === 'hug') seen.lookTurn = THREE.MathUtils.clamp(Math.sin(view - this.root.rotation.y) * 2, -1, 1) * 0.6;
     if (this.notice && grounded && (!emote || emote === 'sit')) this.attend(seen, this.notice, still);
     if (this.bows && still) enjoy(seen, time, this.pattedFrom);
+    if (state.flies && !emote) this.wings.steer(seen);
     const way = `${action} ${style} ${side}`;
     if (way !== this.doing.way) {
       this.change = new Change({ ...this.joints }, this.doing.action, action);
@@ -956,7 +956,7 @@ export class Cat {
   private placeLeg(leg: THREE.Bone, side: number, swing: number) {
     const { joints, planted } = this;
     const { hips } = this.bones;
-    const planting = 1 - joints.rest;
+    const planting = 1 - Math.max(joints.rest, joints.loose);
     leg.rotation.set(swing, joints.legSpread * side, 0, 'YXZ');
     leg.position.set(JOINTS.leftLeg[0] * side, JOINTS.leftLeg[1] - JOINTS.hips[1], 0);
     if (planting < 0.01) return;
@@ -1082,12 +1082,14 @@ export class Cat {
     this.talking = Math.max(this.talking, seconds);
   }
 
-  private updateFace({ speed, grounded, sinking }: CatState, seconds: number) {
+  private updateFace(state: CatState, seconds: number) {
+    const { grounded, sinking } = state;
     this.talking -= seconds;
 
     let { eyes, mouth } = this.beat;
-    if (!this.emote && !grounded && !this.hovers(speed) && this.hurt > HURT_SECONDS)
+    if (!this.emote && !grounded && !state.flies && this.hurt > HURT_SECONDS)
       [eyes, mouth] = JUMP_FACES[this.takes.style] ?? ['wide', 'oh'];
+    if (state.flies && !this.emote && this.wings.action === 'soar') mouth = 'grin';
     // Holding its breath in the end
     if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];
     if (this.wet.face && this.shakes) [eyes, mouth] = this.wet.face;

@@ -121,6 +121,9 @@ function isWashedAshore(land: Land, from: Pose, to: Pose) {
 }
 
 /** One island and the players on it. */
+/** Nobody flies just because they say so. */
+const onFoot = ({ x, y, z, yaw, speed, grounded }: Pose): Pose => ({ x, y, z, yaw, speed, grounded });
+
 export class Camp {
   private members = new Map<string, Member>();
   private island: Land | null = null;
@@ -253,7 +256,8 @@ export class Camp {
     const isOwner = this.isOwnedBy(account);
     const mayChange = this.mayChange(isOwner, role);
     const hidden = role !== null && event.hidden === true;
-    const pose = event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
+    const pose =
+      event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? onFoot(event.at) : this.spawnPose();
     const player: Player = {
       id,
       number: this.freeNumber(),
@@ -374,7 +378,7 @@ export class Camp {
 
     switch (event.type) {
       case 'move': {
-        const { pose } = event;
+        const pose = member.flies ? event.pose : onFoot(event.pose);
         const distance = Math.hypot(pose.x - player.pose.x, pose.z - player.pose.z);
         const isAllowed = (member.flies ? isInFlight : isReachable)(this.land, pose.x, pose.y, pose.z);
         const isFree = member.flies || isWashedAshore(this.land, player.pose, pose);

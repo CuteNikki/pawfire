@@ -1,10 +1,10 @@
-import { SEND_RATE, turnsAt, type Pose } from '@campfire/shared';
+import { FLIGHT, SEND_RATE, turnsAt, type Pose } from '@campfire/shared';
 
 /** How far behind the server other players are shown, in ms, so the next position is usually there already. */
 export const PLAYBACK_DELAY = 150;
 const INTERVAL = 1000 / SEND_RATE;
 /** Nobody walks this far between two messages, in metres, or runs this fast, so they've been put somewhere else. */
-const LEAP = { far: 4, fast: 8 };
+const LEAP = { far: 4, fast: 8, flies: FLIGHT.fast * 1.5 };
 /** Someone heard of less often has stood still in between if it took longer than this, in ms. */
 const LONGEST_GAP = turnsAt(Infinity) * INTERVAL * 1.5;
 /** Slower than this is standing, in m/s. */
@@ -71,7 +71,8 @@ export class RemoteMotion {
     if (!to || time <= from.time) return from.pose;
     if (time >= to.time) return to.pose;
     const far = Math.hypot(to.pose.x - from.pose.x, to.pose.z - from.pose.z);
-    if (far > Math.max(LEAP.far, (LEAP.fast * (to.time - from.time)) / 1000)) return from.pose;
+    if (far > Math.max(LEAP.far, ((to.pose.flies ? LEAP.flies : LEAP.fast) * (to.time - from.time)) / 1000))
+      return from.pose;
 
     const t = (time - from.time) / (to.time - from.time);
     const mix = (a: number, b: number) => a + (b - a) * t;
@@ -82,6 +83,7 @@ export class RemoteMotion {
       yaw: from.pose.yaw + turn(from.pose.yaw, to.pose.yaw) * t,
       speed: mix(from.pose.speed, to.pose.speed),
       grounded: to.pose.grounded,
+      ...(to.pose.flies && { flies: true }),
     };
   }
 

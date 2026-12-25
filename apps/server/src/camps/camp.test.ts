@@ -74,6 +74,23 @@ test('moves are sent together, and only when there are any', () => {
   expect(anna.length).toBe(length);
 });
 
+test('nobody is seen flying just because they say so', () => {
+  const { camp, join } = setup();
+  const anna = join('anna');
+  join('ben');
+  const pose = poseAt(SPAWN.x + 1, SPAWN.z + 1);
+  const seen = () => {
+    camp.handle('ben', { type: 'move', pose: { ...pose, flies: true } });
+    camp.sendMoves();
+    const last = anna.at(-1);
+    return last?.type === 'moves' && last.moves[0]?.[1].flies;
+  };
+  expect(seen()).toBeUndefined();
+  camp.setRole('ben', 'moderator');
+  camp.haunt('ben', { flying: true });
+  expect(seen()).toBe(true);
+});
+
 test('those far away hear less often of someone who walks, but at once of where they end up', () => {
   const { camp, clock, join } = setup();
   const [near, far] = [join('near'), join('far', poseAt(END.x, END.z))];

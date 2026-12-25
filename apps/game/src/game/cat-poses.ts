@@ -1,5 +1,6 @@
-import { DANCE_MOVES, isLying, type Dance, type Emote, type Lying } from '@campfire/shared';
+import { DANCE_MOVES, isLying, LYING, type Dance, type Emote, type Lying } from '@campfire/shared';
 
+import { FALLING, FLYING, HOVERING, SOARING } from './flying';
 import { turn } from './remote-motion';
 import { Rounds } from './rounds';
 
@@ -68,15 +69,19 @@ export const REST = {
   roll: 0,
   /** 1 to press the bell against the neck, where there's no room for it to hang. */
   bellTuck: 0,
+  /** 1 for legs that go along with the hips in the air, instead of standing on the ground. */
+  loose: 0,
   /** 1 to rest on whatever part of it is lowest, 0 to stand on its feet. */
   rest: 0,
 };
 export type Joints = typeof REST;
 
-export type Action = Emote | 'idle' | 'walk' | 'run' | 'jump';
+/** What it does without being told to. */
+type OnItsOwn = 'idle' | 'walk' | 'run' | 'jump' | 'hover' | 'fly' | 'soar' | 'fall';
+export type Action = Emote | OnItsOwn;
 
 /** One way to do something: changes the pose, for a moment in seconds, or in steps while walking. */
-type Take = (pose: Joints, time: number, effort: number) => void;
+export type Take = (pose: Joints, time: number, effort: number) => void;
 
 const { sin, abs, max, min, PI } = Math;
 const beatOf = (time: number) => time * PI * 2;
@@ -602,6 +607,10 @@ export const POSES: Record<Action, readonly Take[]> = {
       pose.tailLift = 0.2;
     },
   ],
+  hover: HOVERING,
+  fly: FLYING,
+  soar: SOARING,
+  fall: FALLING,
   wave: [
     // Out to the side and forward, as straight up the head would hide it
     (pose, time) => {
@@ -1483,11 +1492,7 @@ function rollOver(from: Joints, to: Joints, onto: Lying, time: number): Joints {
 
 type Posture = 'up' | 'sit' | 'down';
 const postureOf = (action: Action): Posture =>
-  action === 'sit'
-    ? 'sit'
-    : action !== 'idle' && action !== 'walk' && action !== 'run' && action !== 'jump' && isLying(action)
-      ? 'down'
-      : 'up';
+  action === 'sit' ? 'sit' : LYING.some((way) => way === action) || action === 'sleep' ? 'down' : 'up';
 
 /** Paws on the ground ahead and knees under the belly, halfway between standing or sitting and lying. */
 const ON_ALL_FOURS: Partial<Joints> = {
@@ -1511,6 +1516,7 @@ const WAYS: Partial<Record<`${Posture} ${Posture}`, { seconds: number; halfway: 
   'down sit': { seconds: 0.95, halfway: ON_ALL_FOURS },
 };
 const ROLL_SECONDS = 0.95;
+const IN_THE_AIR = new Set<Action>(['hover', 'fly', 'soar', 'fall']);
 
 /** A pose turning into another one. */
 export class Change {
@@ -1531,6 +1537,8 @@ export class Change {
       this.onto = after as Lying;
       this.seconds = ROLL_SECONDS;
     } else if (after === 'jump') this.seconds = before === 'jump' ? 0.4 : 0.12;
+    // Air is soft
+    else if (IN_THE_AIR.has(after)) this.seconds = 0.5;
     // Whoever walks off doesn't take their time
     else if (after === 'walk' || after === 'run') this.seconds = was === 'up' ? 0.2 : 0.4;
     else if (way) ({ seconds: this.seconds, halfway: this.halfway } = way);
@@ -1603,6 +1611,9 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   idle: [4, 9],
   walk: [4, 9],
   run: [4, 8],
+  hover: [6, 11],
+  fly: [5, 9],
+  soar: [6, 11],
   dance: [2.8, 4.8],
   sit: [5, 10],
   openArms: [5, 9],

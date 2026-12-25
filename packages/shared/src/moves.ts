@@ -15,8 +15,13 @@ type Moves = Extract<ServerEvent, { type: 'moves' }>;
 /** The time, and then every player's number and where they are. */
 const HEAD = 8;
 const EACH = 11;
+/** What someone is up to, as bits. */
+const GROUNDED = 1;
+const FLIES = 2;
 /** Steps per metre, per turn and per metre a second. */
 const FINE = { flat: 128, up: 256, turn: 65_536 / (Math.PI * 2), speed: 20 };
+/** Whoever flies is higher up and faster than those would reach, so they are coarser for them. */
+const FLYING = { ...FINE, up: 128, speed: 5 };
 
 const rounded = (value: number, low: number, high: number) => Math.min(high, Math.max(low, Math.round(value)));
 const short = (value: number) => rounded(value, -32_768, 32_767);
@@ -25,16 +30,17 @@ const short = (value: number) => rounded(value, -32_768, 32_767);
 export function packMoves({ time, moves }: Omit<Moves, 'type'>) {
   const view = new DataView(new ArrayBuffer(HEAD + moves.length * EACH));
   view.setFloat64(0, time);
-  moves.forEach(([number, { x, y, z, yaw, speed, grounded }], i) => {
+  moves.forEach(([number, { x, y, z, yaw, speed, grounded, flies }], i) => {
     const at = HEAD + i * EACH;
+    const { flat, up, turn, speed: pace } = flies ? FLYING : FINE;
     view.setUint8(at, number);
-    view.setUint8(at + 1, Number(grounded));
-    view.setInt16(at + 2, short(x * FINE.flat));
-    view.setInt16(at + 4, short(y * FINE.up));
-    view.setInt16(at + 6, short(z * FINE.flat));
+    view.setUint8(at + 1, (grounded ? GROUNDED : 0) | (flies ? FLIES : 0));
+    view.setInt16(at + 2, short(x * flat));
+    view.setInt16(at + 4, short(y * up));
+    view.setInt16(at + 6, short(z * flat));
     // Goes around by itself
-    view.setInt16(at + 8, Math.round(yaw * FINE.turn));
-    view.setUint8(at + 10, rounded(speed * FINE.speed, 0, 255));
+    view.setInt16(at + 8, Math.round(yaw * turn));
+    view.setUint8(at + 10, rounded(speed * pace, 0, 255));
   });
   return new Uint8Array(view.buffer);
 }
@@ -43,15 +49,19 @@ export function readMoves(buffer: ArrayBuffer): Moves {
   const view = new DataView(buffer);
   const moves: [number, Pose][] = [];
   for (let at = HEAD; at + EACH <= buffer.byteLength; at += EACH) {
+    const doing = view.getUint8(at + 1);
+    const flies = (doing & FLIES) > 0;
+    const { flat, up, turn, speed } = flies ? FLYING : FINE;
     moves.push([
       view.getUint8(at),
       {
-        x: view.getInt16(at + 2) / FINE.flat,
-        y: view.getInt16(at + 4) / FINE.up,
-        z: view.getInt16(at + 6) / FINE.flat,
-        yaw: view.getInt16(at + 8) / FINE.turn,
-        speed: view.getUint8(at + 10) / FINE.speed,
-        grounded: view.getUint8(at + 1) === 1,
+        x: view.getInt16(at + 2) / flat,
+        y: view.getInt16(at + 4) / up,
+        z: view.getInt16(at + 6) / flat,
+        yaw: view.getInt16(at + 8) / turn,
+        speed: view.getUint8(at + 10) / speed,
+        grounded: (doing & GROUNDED) > 0,
+        ...(flies && { flies }),
       },
     ]);
   }

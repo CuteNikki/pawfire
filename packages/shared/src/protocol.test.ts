@@ -21,6 +21,11 @@ test('reads the events it knows', () => {
   expect(parse({ type: 'join', name: 'Mochi', look, browser: 'mine' })).toMatchObject({ browser: null });
   expect(parse({ type: 'join', name: 'Mochi', look, camp: 'bcd-fgh' })).toMatchObject({ camp: 'BCDFGH' });
   expect(parse({ type: 'move', pose: { ...pose, extra: 1 } })).toEqual({ type: 'move', pose });
+  expect(parse({ type: 'move', pose: { ...pose, flies: true } })).toEqual({
+    type: 'move',
+    pose: { ...pose, flies: true },
+  });
+  expect(parse({ type: 'move', pose: { ...pose, flies: 'yes' } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });
   expect(parse({ type: 'emote', emote: null })).toEqual({ type: 'emote', emote: null });
   expect(parse({ type: 'touch', touch: 'pat', to: 'someone' })).toEqual({ type: 'touch', touch: 'pat', to: 'someone' });
