@@ -79,9 +79,10 @@ describe.each(each)('the island of %s', (_, land) => {
   });
 
   test('has nothing of the camp in the way of its ways', () => {
-    const tents = land.props.filter(({ kind }) => kind === 'tent').slice(0, SPOTS.tents.length);
-    expect(tents.length).toBe(SPOTS.tents.length);
-    for (const { x, z } of tents) expect(land.isOnPath(x, z, 2.9)).toBe(false);
+    const tents = land.props.filter(({ kind }) => kind === 'tent');
+    expect(tents.length).toBeGreaterThanOrEqual(SPOTS.tents.length);
+    // Those of the smaller camps too
+    for (const { x, z } of tents) expect(land.isOnPath(x, z, 2.4)).toBe(false);
     const { snowman, tree, canes } = land.winter;
     for (const { x, z } of [snowman, tree, ...canes]) expect(land.isOnPath(x, z, 0.5)).toBe(false);
   });

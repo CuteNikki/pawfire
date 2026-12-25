@@ -279,8 +279,8 @@ const PLACES = [
   { apart: 24, level: 1.2, like: 0.6 },
   { apart: 18, level: 1.6, like: 0.5 },
 ] as const;
-/** Everything at one is closer to its fire than this, and no way leads through there. */
-const ROOM = { reach: 7.5, way: 5 };
+/** Everything at one is closer to its fire than this, and no way leads through there, or that close to one of its tents. */
+const ROOM = { reach: 7.5, way: 5, tent: 5 };
 /** A fire on the beach is this high above the sea, with nothing around it lower than `least`, and there is water this far out from it, in metres. */
 const SHORE = { low: 0.45, high: 0.95, least: 0.05, slope: 0.5, reach: 4, water: [12, 18, 26, 34] } as const;
 
@@ -397,9 +397,15 @@ export class Land {
         }
       }
     };
+    const tents = this.hangouts.flatMap((camp) =>
+      HANGOUTS[camp.kind].furniture
+        .filter(({ kind }) => kind === 'tent')
+        .map((tent) => beside(camp, camp.heading, tent.z, tent.x)),
+    );
     const cost = (x: number, z: number) => {
       if (hypot(x, z) < edge - 1) return null;
       if (this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way)) return null;
+      if (tents.some((tent) => flatDistance(tent, { x, z }) < ROOM.tent)) return null;
       const effort = this.effort(x, z);
       if (effort === null) return null;
       const away = apart.get(squareAt(x, z)) ?? Infinity;
