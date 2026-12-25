@@ -16,13 +16,24 @@ import { FriendList } from './friends';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { OwnCamp } from './own-camp';
+import { PartyPage } from './party';
 import { Presets } from './presets';
 import { SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. `own-camp` is where to change it, or make it. */
 export type MenuPage =
-  'list' | 'character' | 'catches' | 'camp' | 'camps' | 'new-camp' | 'own-camp' | 'friends' | 'settings' | 'account';
+  | 'list'
+  | 'character'
+  | 'catches'
+  | 'camp'
+  | 'camps'
+  | 'new-camp'
+  | 'own-camp'
+  | 'friends'
+  | 'party'
+  | 'settings'
+  | 'account';
 
 /** Where Escape and the arrow lead from a page, unless it's the list. */
 const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
@@ -221,6 +232,12 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
         <Page {...at(CAMPS_SIZE)}>
           <Heading onBack={back}>Friends</Heading>
           <FriendList onJoin={onJoin} />
+        </Page>
+      )}
+      {page === 'party' && (
+        <Page {...at(CAMPS_SIZE)}>
+          <Heading onBack={back}>Party</Heading>
+          <PartyPage onJoin={onJoin} />
         </Page>
       )}
       {page === 'settings' && (

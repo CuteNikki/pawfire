@@ -43,7 +43,7 @@ function List({
     <DialogContent
       {...props}
       showCloseButton={false}
-      className='flex flex-col gap-5 sm:max-w-104 small:gap-3 small:p-4'
+      className='flex flex-col gap-5 sm:max-w-104 sm:low:max-w-xl small:gap-3 small:p-4'
       onKeyDown={moveFocus}
     >
       <DialogTitle>

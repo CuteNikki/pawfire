@@ -75,7 +75,7 @@ test('finds friends, and those who are none', () => {
     { id: 'b', name: 'Bo' },
     { id: 'c', name: 'Cy' },
   ];
-  const circle = { friends: [ana], asking: [bo], blocked: [cy], elsewhere: [], invites: [], party: [] };
+  const circle = { ...NOBODY, friends: [ana], asking: [bo], blocked: [cy] };
   const friend = (line: string) => readCommand(line, people, circle);
   expect(friend('/friend')).toEqual({ name: 'friend', action: 'list' });
   expect(friend('/friends list')).toEqual({ name: 'friend', action: 'list' });
@@ -190,7 +190,7 @@ test('finds the names in a message', () => {
 
 test('parties have their own words, as in other games', () => {
   const [ana, bo, cy] = ['Ana', 'Bo', 'Cy'].map((name) => ({ id: name, name })) as [Someone, Someone, Someone];
-  const circle = { ...NOBODY, friends: [ana], elsewhere: [ana], invites: [bo], party: [cy] };
+  const circle: Circle = { ...NOBODY, friends: [ana], elsewhere: [ana], invites: [bo], party: [cy] };
   const party = (line: string, one: Circle = circle) => readCommand(line, [cy], one);
   expect(party('/party')).toEqual({ name: 'party', action: 'list' });
   expect(party('/p warp')).toEqual({ name: 'party', action: 'warp' });
@@ -198,7 +198,9 @@ test('parties have their own words, as in other games', () => {
   // Friends or not, as long as they are here
   expect(party('/party invite cy')).toEqual({ name: 'party', action: 'invite', to: cy });
   expect(party('/party promote cy')).toEqual({ name: 'party', action: 'promote', to: cy });
-  expect(party('/party accept')).toEqual({ name: 'party', action: 'accept', to: bo });
+  expect(party('/party accept')).toEqual({ name: 'party', action: 'join', to: bo });
+  expect(party('/party join Cy')).toEqual({ name: 'party', action: 'join', to: cy });
+  expect(party('/party create')).toEqual({ name: 'party', action: 'create' });
   for (const line of ['/party dance', '/party invite', '/party invite Bo', '/party kick Ana'])
     expect(party(line)).toEqual({ error: expect.any(String) });
   expect(party('/party accept', NOBODY)).toEqual({ error: expect.any(String) });
@@ -209,8 +211,14 @@ test('parties have their own words, as in other games', () => {
     suggest(typed, [], circle).map((one) =>
       'word' in one ? one.word : 'someone' in one ? one.someone.name : one.kind,
     );
-  expect(found('/party ')).toEqual(['invite', 'accept', 'decline', 'leave', 'warp', 'promote', 'kick', 'list']);
-  expect(found('/p k')).toEqual(['kick']);
+  const role = (one: Partial<Circle>) =>
+    suggest('/party ', [], { ...circle, invites: [], ...one }).map((one) => 'word' in one && one.word);
+  expect(role({})).toEqual(['create', 'invite', 'join', 'list']);
+  expect(role({ invites: [bo] })).toEqual(['join', 'decline', 'create', 'invite', 'list']);
+  expect(role({ role: 'member' })).toEqual(['invite', 'leave', 'list']);
+  expect(role({ role: 'leader', isPublic: true })).toContain('private');
+  expect(found('/party join ')).toEqual(['Bo', 'Ana']);
+  expect(suggest('/p k', [], { ...circle, role: 'leader' })).toEqual([{ kind: 'party', word: 'kick' }]);
   expect(found('/p kick ')).toEqual(['Cy']);
   expect(found('/party invite @a')).toEqual(['Ana']);
 });

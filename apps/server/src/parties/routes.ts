@@ -1,10 +1,10 @@
 import type { BunRequest } from 'bun';
 
-import type { PartyInviteResult, PartyJoinResult } from '@campfire/shared';
+import type { PartyInviteResult, PartyJoinResult, PublicParty } from '@campfire/shared';
 
 import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
-import { answer, onlyFrom, type Handler, type Routes } from '../http';
+import { answer, onlyFrom, safely, type Handler, type Routes } from '../http';
 import type { Parties } from './parties';
 
 /** What someone can do about their party, and those they're invited to. They hear what it's like by themselves. */
@@ -21,16 +21,19 @@ export function partyRoutes(parties: Parties, visitors: Visitors): Routes {
 
   return {
     '/api/party': {
+      POST: mine((account) => worked(parties.create(account))),
       PUT: mine(async (account, request) => {
-        const { comesAlong } = await readBody(request);
-        if (typeof comesAlong !== 'boolean') return answer({ error: 'nothing to change' }, 400);
-        return worked(parties.setComesAlong(account, comesAlong));
+        const { comesAlong, isPublic } = await readBody(request);
+        if (typeof comesAlong === 'boolean') return worked(parties.setComesAlong(account, comesAlong));
+        if (typeof isPublic === 'boolean') return worked(parties.setPublic(account, isPublic));
+        return answer({ error: 'nothing to change' }, 400);
       }),
       DELETE: mine((account) => {
         parties.quit(account);
         return answer({});
       }),
     },
+    '/api/party/end': { POST: mine((account) => worked(parties.end(account))) },
     '/api/party/call': {
       POST: mine((account) =>
         isTooOften(account) ? answer({ error: 'too often' }, 429) : worked(parties.bring(account)),
@@ -47,11 +50,23 @@ export function partyRoutes(parties: Parties, visitors: Visitors): Routes {
       }),
     },
     '/api/party/invites/:id': {
-      PUT: about((account, id) => answer({ result: parties.join(account, id) satisfies PartyJoinResult })),
       DELETE: about((account, id) => {
         parties.decline(account, id);
         return answer({});
       }),
+    },
+    '/api/parties': {
+      GET: safely(
+        signedIn(visitors, (account) => answer({ parties: parties.listFor(account) satisfies PublicParty[] })),
+      ),
+      POST: mine(async (account, request) => {
+        const { who } = await readBody(request);
+        if (!isId(who)) return answer({ error: 'nobody meant' }, 400);
+        return answer({ result: (await parties.joinWith(account, who)) satisfies PartyJoinResult });
+      }),
+    },
+    '/api/parties/:id': {
+      PUT: about((account, id) => answer({ result: parties.join(account, id) satisfies PartyJoinResult })),
     },
   };
 }

@@ -86,11 +86,14 @@ as a guest.
 
 ## Parties
 
-Up to 8 players with an account can stay together in a party, at whichever camps they are. The interact wheel, the list of players and
-`/party invite @name` ask anyone at the same camp, and friends wherever they are. When the leader goes to another camp, everyone goes along,
-unless they have turned that off for themselves. The leader can also call everyone (`/party warp`), have someone else lead
-(`/party promote @name`) or take someone out (`/party kick @name`). Hold B to talk only to your party, or write to it with `/pc`. Parties last
-as long as their members play.
+Up to 8 players with an account can stay together in a party, at whichever camps they are. Escape > Party or `/party create` starts one, and
+inviting someone does too: the interact wheel, the list of players and `/party invite @name` ask anyone at the same camp, and friends
+wherever they are. The leader can also make it public (`/party public`, and `/party private` again). Then it shows under Escape > Party for
+everyone, and anyone can join there or with `/party join @name`, except those the leader took out.
+
+When the leader goes to another camp, everyone goes along, also to private ones, unless they have turned that off for themselves. The leader
+can call everyone (`/party warp`), have someone else lead (`/party promote @name`), take someone out (`/party kick @name`) and end the party
+(`/party disband`). Hold B to talk only to your party, or write to it with `/pc`. Parties last as long as their members play.
 
 ## Privacy
 

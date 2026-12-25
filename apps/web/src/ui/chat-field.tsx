@@ -35,13 +35,17 @@ import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationT
 import { isForInterface } from '@/game/controls';
 import {
   callParty,
+  createParty,
   declineParty,
+  endParty,
   inviteToParty,
-  joinParty,
+  isLeader,
+  joinPartyOf,
   leaveParty,
   partyOthers,
   promote,
   removeFromParty,
+  setPublic,
 } from '@/party';
 import type { Session } from '@/session';
 import { addLine, setMuted, useStore } from '@/store';
@@ -82,11 +86,13 @@ function showFriends() {
   for (const friend of friends) addLine(null, `${friend.name}: ${statusOf(friend)}`);
 }
 
+const NO_PARTY = "You aren't in a party. /party create starts one";
+
 function showParty() {
   if (!hasAccount()) return;
   const { party, partyInvites } = useStore.getState();
-  for (const { name } of partyInvites) addLine(null, `${name} invites you to their party: /party accept ${name}`);
-  if (!party && !partyInvites.length) addLine(null, "You aren't in a party. /party invite @name starts one");
+  for (const { name } of partyInvites) addLine(null, `${name} invites you to their party: /party join ${name}`);
+  if (!party && !partyInvites.length) addLine(null, NO_PARTY);
   for (const member of party?.members ?? []) {
     const leads = member.id === party?.leader ? ', leads the party' : '';
     addLine(null, `${member.name}: ${member.id === party?.you ? 'You' : whereIs(member)}${leads}`);
@@ -118,6 +124,8 @@ export function ChatField({ session }: { session: Session }) {
     elsewhere: friends?.friends.filter(({ player, isOnline }) => !player && isOnline) ?? [],
     invites,
     party: partyOthers({ party }),
+    role: party && (isLeader({ party }) ? 'leader' : 'member'),
+    isPublic: party?.isPublic ?? false,
   };
   const device = useStore((state) => state.device);
   const [text, setText] = useState('');
@@ -258,14 +266,25 @@ export function ChatField({ session }: { session: Session }) {
         return;
       }
       input.current?.blur();
-      void (asked.action === 'leave' ? leaveParty() : callParty());
+      if (!hasAccount()) return;
+      const actions = {
+        create: createParty,
+        leave: leaveParty,
+        public: () => setPublic(true),
+        private: () => setPublic(false),
+        warp: callParty,
+        disband: endParty,
+      };
+      if (asked.action !== 'create' && !party) addLine(null, NO_PARTY, 'error');
+      else if (asked.action === 'create' || asked.action === 'leave' || isLeader()) void actions[asked.action]();
+      else addLine(null, 'Only the leader of the party can do that', 'error');
       return;
     }
     input.current?.blur();
     if (!hasAccount()) return;
     const actions = {
       invite: inviteToParty,
-      accept: joinParty,
+      join: joinPartyOf,
       decline: declineParty,
       promote,
       kick: removeFromParty,
@@ -276,7 +295,7 @@ export function ChatField({ session }: { session: Session }) {
   /** Writes to the party, or has everything go there from now on if there's nothing to write yet. */
   const writeToParty = (typed: string) => {
     if (!party) {
-      addLine(null, "You aren't in a party. /party invite @name starts one", 'error');
+      addLine(null, NO_PARTY, 'error');
       return;
     }
     const message = cleanText(typed, MAX_CHAT_LENGTH);

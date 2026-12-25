@@ -10,7 +10,6 @@ import { useStore } from '@/store';
 
 import { SignInFirst } from './account';
 import { Problem, useBusy } from './camps';
-import { PartySections } from './party';
 import { MoreButton, Row, Section, type Run } from './people';
 import { Scrolling } from './settings';
 import { blockQuestion, Sure } from './sure';
@@ -191,7 +190,6 @@ export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void
     <Scrolling>
       <div className='grid min-w-0 grid-cols-1 content-start gap-6'>
         <Problem>{failed ? "That didn't work. Check your connection and try again." : error}</Problem>
-        <PartySections run={run} onJoin={onJoin} />
         <Section title='Want to be friends'>
           {friends.asking.map((one) => (
             <AskingRow key={one.id} one={one} run={run} />

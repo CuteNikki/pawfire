@@ -1,7 +1,7 @@
-import { ChevronRight, Fish, Settings, Users } from 'lucide-react';
+import { ChevronRight, Fish, Headset, Settings, Users } from 'lucide-react';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 
-import { cleanText, FINDS, MAX_NAME_LENGTH } from '@campfire/shared';
+import { cleanText, FINDS, MAX_NAME_LENGTH, PARTY_SIZE } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { readFriends } from '@/friends';
 import { SPECIES_NAMES } from '@/game/looks';
@@ -74,6 +74,19 @@ function useFriendStatus() {
   return `${friends.friends.filter(({ isOnline }) => isOnline).length} of ${friends.friends.length} online`;
 }
 
+/** Parties are only for those who play. */
+function PartyEntry(props: ComponentProps<'button'>) {
+  const party = useStore((state) => state.party);
+  const invites = useStore((state) => state.partyInvites.length);
+  const leader = party?.members.find(({ id }) => id === party.leader);
+  const status = party
+    ? `${party.members.length} of ${PARTY_SIZE}, ${party.leader === party.you ? 'you lead' : `led by ${leader?.name}`}`
+    : invites
+      ? count(invites, 'invitation')
+      : 'Create or join one';
+  return <Entry {...props} icon={<Headset />} title='Party' status={status} asks={invites > 0} />;
+}
+
 /** What there is to open: `children` are the camps. */
 export function Entries({
   opens,
@@ -86,14 +99,16 @@ export function Entries({
   const name = useStore((state) => cleanText(state.name, MAX_NAME_LENGTH));
   const look = useStore((state) => state.look);
   const found = useStore((state) => FINDS.filter((find) => state.catches[find]).length);
-  const asks = useStore((state) => Boolean(state.friends?.asking.length || state.partyInvites.length));
+  const asks = useStore((state) => Boolean(state.friends?.asking.length));
   const friendStatus = useFriendStatus();
+  const isPlaying = useStore((state) => state.phase !== 'menu');
   return (
-    <div className='grid gap-1 small:grid-cols-2 small:gap-2'>
+    <div className='grid gap-1 low:@lg:grid-cols-2 small:grid-cols-2 small:gap-2 small:*:last:odd:col-span-full small:@lg:grid-cols-3'>
       {children}
       {hasAccounts && (
         <Entry {...opens('friends')} icon={<Users />} title='Friends' status={friendStatus} asks={asks} />
       )}
+      {hasAccounts && isPlaying && <PartyEntry {...opens('party')} />}
       <Entry
         {...opens('character')}
         icon={<Picture look={look} />}
@@ -108,7 +123,7 @@ export function Entries({
 
 /** Below the rest, for what isn't about the game. */
 export const Footer = ({ children }: { children: ReactNode }) => (
-  <div className='mt-auto grid gap-1 border-t pt-4 small:pt-2 md:small:flex'>{children}</div>
+  <div className='mt-auto grid gap-1 border-t pt-4 small:pt-2 sm:small:flex'>{children}</div>
 );
 
 export function FooterEntry({ icon, title, ...props }: { icon: ReactNode; title: string } & ComponentProps<'button'>) {
@@ -116,7 +131,7 @@ export function FooterEntry({ icon, title, ...props }: { icon: ReactNode; title:
     <Button
       type='button'
       variant='ghost'
-      className='h-11 w-full min-w-0 justify-start gap-3 rounded-lg px-2 font-bold small:gap-2 md:small:w-auto'
+      className='h-11 w-full min-w-0 justify-start gap-3 rounded-lg px-2 font-bold small:gap-2 sm:small:w-auto'
       {...props}
     >
       <span className='mx-1 grid size-8 shrink-0 place-items-center rounded-full bg-accent small:mx-0'>{icon}</span>

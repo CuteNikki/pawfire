@@ -6,6 +6,7 @@ import {
   type PartyJoinResult,
   type PartyMember,
   type PartyNews,
+  type PublicParty,
   type ServerEvent,
 } from '@campfire/shared';
 
@@ -31,6 +32,12 @@ interface Group {
   members: Member[];
   /** Who has been invited, by their account, and by which account. */
   invited: Map<string, { name: string; by: string }>;
+  /** The accounts of those the leader took out, who can't come back without an invite. */
+  removed: Set<string>;
+  /** Whether anyone can join. */
+  isPublic: boolean;
+  /** Whether someone made it to be there, also with nobody else in it. */
+  stays: boolean;
   /** Where the leader took everyone last. */
   camp: Camp | null;
 }
@@ -38,6 +45,8 @@ interface Group {
 /** Gives someone what they need to talk to their party, if there's voice chat. */
 export type GiveVoice = (party: string, member: string, send: (event: ServerEvent) => void) => void;
 
+/** How many public parties are shown. */
+const MOST_SHOWN = 50;
 /** How long someone who stopped playing keeps their place, in ms, such as while their page reloads. */
 const PLACE_KEPT = 2 * 60_000;
 
@@ -69,12 +78,13 @@ export class Parties {
     return null;
   }
 
-  private describe({ id, members, invited }: Group, me: Member): Party {
+  private describe({ id, members, invited, isPublic }: Group, me: Member): Party {
     return {
       id,
       you: me.id,
       leader: members[0]?.id ?? '',
       comesAlong: me.comesAlong,
+      isPublic,
       waiting: [...invited].map(([account, { name }]) => ({ name, player: this.friends.meets(me.account, account) })),
       members: members.map((member): PartyMember => {
         const { about } = this.friends.campSeen(me.account, member.account) ?? {};
@@ -151,12 +161,88 @@ export class Parties {
     }
   }
 
+  /** The party that an account leads, if it does. */
+  private ledBy(account: string) {
+    const group = this.groupOf(account)?.group;
+    return group?.members[0]?.account === account ? group : null;
+  }
+
   /** The leader wants everyone at their camp. False if someone else does. */
   bring(account: string) {
-    const mine = this.groupOf(account);
-    if (!mine || mine.group.members[0] !== mine.me) return false;
-    this.call(mine.group, true);
+    const group = this.ledBy(account);
+    if (group) this.call(group, true);
+    return group !== null;
+  }
+
+  /** The leader lets anyone join, or only those with an invite. */
+  setPublic(account: string, isPublic: boolean) {
+    const group = this.ledBy(account);
+    if (!group) return false;
+    if (group.isPublic === isPublic) return true;
+    group.isPublic = isPublic;
+    // It would be gone at once if they are the only one
+    group.stays = true;
+    this.tellAll(group, { kind: isPublic ? 'public' : 'private', name: group.members[0]?.name ?? '' });
     return true;
+  }
+
+  /** The leader ends it for everyone. */
+  end(account: string) {
+    const group = this.ledBy(account);
+    if (!group) return false;
+    this.groups.delete(group);
+    const name = group.members[0]?.name ?? '';
+    for (const member of group.members) this.tell(member.account, { kind: 'ended', name });
+    for (const other of group.invited.keys()) this.tell(other);
+    return true;
+  }
+
+  /** Those that `account` can join without an invite, the biggest first. */
+  listFor(account: string): PublicParty[] {
+    const { group: mine } = this.groupOf(account) ?? {};
+    return [...this.groups]
+      .filter((group) => group !== mine && group.isPublic && this.canJoin(group, account))
+      .filter(({ members }) => members.length < PARTY_SIZE)
+      .toSorted((a, b) => b.members.length - a.members.length)
+      .slice(0, MOST_SHOWN)
+      .flatMap(({ id, members }) => {
+        const [leader] = members;
+        return leader ? [{ id, name: leader.name, look: leader.look, size: members.length }] : [];
+      });
+  }
+
+  /** Whether someone is invited, or needs no invite. Nobody ends up with someone they have blocked. */
+  private canJoin({ members, invited, removed, isPublic }: Group, account: string) {
+    if (!invited.has(account) && (!isPublic || removed.has(account))) return false;
+    const player = this.friends.where(account)?.player ?? '';
+    return !members.some((member) => this.friends.areApart(player, this.friends.where(member.account)?.player ?? ''));
+  }
+
+  /** Begins a party. False if they are in one already. */
+  create(account: string) {
+    if (this.groupOf(account)) return false;
+    const group = this.begin(account);
+    if (!group) return false;
+    group.stays = true;
+    this.tell(account);
+    return true;
+  }
+
+  private begin(account: string) {
+    const me = this.newMember(account);
+    if (!me) return null;
+    const group: Group = {
+      id: crypto.randomUUID(),
+      members: [me],
+      invited: new Map(),
+      removed: new Set(),
+      isPublic: false,
+      stays: false,
+      camp: this.friends.where(account)?.camp ?? null,
+    };
+    this.groups.add(group);
+    this.give(group, me);
+    return group;
   }
 
   setComesAlong(account: string, comesAlong: boolean) {
@@ -182,14 +268,18 @@ export class Parties {
     };
   }
 
+  /** Someone's account, by their id at the camp or that of a friendship. */
+  private async accountOf(account: string, id: string) {
+    return this.friends.neighbor(account, id)?.account ?? (await this.friends.friendOf(account, id));
+  }
+
   /**
    * Invites someone by their id at the camp, or a friend anywhere by the id of the friendship. It begins a party if there's
    * none yet.
    */
   async invite(account: string, id: string): Promise<PartyInviteResult> {
-    const neighbor = this.friends.neighbor(account, id);
-    if (neighbor && neighbor.account === null) return 'guest';
-    const other = neighbor?.account ?? (await this.friends.friendOf(account, id));
+    if (this.friends.neighbor(account, id)?.account === null) return 'guest';
+    const other = await this.accountOf(account, id);
     if (other === account) return 'already';
     const visit = other && this.friends.where(other);
     if (!visit || !this.friends.seesOnline(account, other)) return 'gone';
@@ -199,18 +289,8 @@ export class Parties {
     const isApart = this.friends.areApart(this.friends.where(account)?.player ?? '', visit.player);
     if (isApart || !this.friends.takesPartyInvites(other, account)) return 'closed';
     if (group && group.members.length + group.invited.size >= PARTY_SIZE) return 'full';
-    if (!group) {
-      const me = this.newMember(account);
-      if (!me) return 'gone';
-      group = {
-        id: crypto.randomUUID(),
-        members: [me],
-        invited: new Map(),
-        camp: this.friends.where(account)?.camp ?? null,
-      };
-      this.groups.add(group);
-      this.give(group, me);
-    }
+    group ??= this.begin(account) ?? undefined;
+    if (!group) return 'gone';
     group.invited.set(other, { name: visit.name, by: account });
     this.tellAll(group);
     const by = group.members.find((member) => member.account === account);
@@ -223,19 +303,21 @@ export class Parties {
     return null;
   }
 
-  /** Says yes to an invitation, and leaves the party they were in. */
+  /** Joins the party that someone at the camp or a friend is in, if it's public or they are invited to it. */
+  async joinWith(account: string, id: string): Promise<PartyJoinResult> {
+    const other = await this.accountOf(account, id);
+    const group = other && this.friends.seesOnline(account, other) ? this.groupOf(other)?.group : undefined;
+    return group ? this.join(account, group.id) : 'gone';
+  }
+
+  /** Says yes to an invitation or joins a public party, and leaves the party they were in. */
   join(account: string, id: string): PartyJoinResult {
     const group = this.find(id);
     const me = this.newMember(account);
-    if (!group?.invited.has(account) || !me) return 'gone';
-    // Nobody ends up with someone they have blocked
-    const player = this.friends.where(account)?.player ?? '';
-    const isApart = group.members.some((member) =>
-      this.friends.areApart(player, this.friends.where(member.account)?.player ?? ''),
-    );
-    if (isApart) return 'gone';
+    if (!group || !me || group === this.groupOf(account)?.group || !this.canJoin(group, account)) return 'gone';
     if (group.members.length >= PARTY_SIZE) return 'full';
     group.invited.delete(account);
+    group.removed.delete(account);
     this.quit(account);
     group.members.push(me);
     this.give(group, me);
@@ -264,6 +346,7 @@ export class Parties {
     const mine = this.groupOf(account);
     const other = mine?.group.members.find((member) => member.id === id);
     if (!mine || !other || other === mine.me || mine.group.members[0] !== mine.me) return false;
+    mine.group.removed.add(other.account);
     this.take(mine.group, other, 'removed');
     return true;
   }
@@ -306,9 +389,10 @@ export class Parties {
     this.endIfAlone(group);
   }
 
-  /** There's no party with only one, unless someone may still come. */
+  /** There's no party with only one, unless someone may still come or they want it to be there. */
   private endIfAlone(group: Group) {
-    if (group.members.length > 1 || group.invited.size) return;
+    const { members, invited, stays } = group;
+    if (members.length > 1 || (members.length === 1 && (invited.size > 0 || stays))) return;
     this.groups.delete(group);
     for (const { account } of group.members) this.tell(account);
   }

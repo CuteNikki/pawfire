@@ -283,3 +283,80 @@ test('guests have no parties', async () => {
   await friends.enter({ ...who, camp: everyones, send, remove: send });
   expect(await parties.invite('anna', 'guest')).toBe('guest');
 });
+
+test('a party can be there before anyone else is in it', async () => {
+  const anna = await go('anna', everyones);
+  expect(parties.create('anna')).toBe(true);
+  expect(parties.create('anna')).toBe(false);
+  expect(anna.party()).toMatchObject({ isPublic: false, members: [{ name: 'anna' }] });
+  expect(parties.create('nobody')).toBe(false);
+  // It stays when someone has come and gone, and ends with the last one
+  await go('ben', everyones);
+  await parties.invite('anna', 'ben');
+  parties.join('ben', anna.party()?.id ?? '');
+  parties.quit('ben');
+  expect(anna.party()?.members).toHaveLength(1);
+  parties.quit('anna');
+  expect(anna.party()).toBeNull();
+  expect(friends.isInParty('anna', 'anna')).toBe(false);
+});
+
+test('anyone can join a public party, until the leader changes that', async () => {
+  const [anna, stranger] = [await go('anna', everyones), await go('stranger', everyones)];
+  parties.create('anna');
+  const id = anna.party()?.id ?? '';
+  expect(parties.join('stranger', id)).toBe('gone');
+  expect(parties.listFor('stranger')).toEqual([]);
+
+  expect(parties.setPublic('stranger', true)).toBe(false);
+  expect(parties.setPublic('anna', true)).toBe(true);
+  expect(parties.listFor('stranger')).toMatchObject([{ id, name: 'anna', size: 1 }]);
+  expect(parties.listFor('anna')).toEqual([]);
+  expect(parties.join('stranger', id)).toBe('joined');
+  expect(parties.join('stranger', id)).toBe('gone');
+  expect(stranger.party()).toMatchObject({ isPublic: true });
+  expect(anna.news()).toEqual(['public', 'joined']);
+
+  // Whoever was taken out needs an invite
+  parties.remove('anna', memberId(anna, 'stranger'));
+  expect(parties.listFor('stranger')).toEqual([]);
+  expect(parties.join('stranger', id)).toBe('gone');
+  await parties.invite('anna', stranger.player);
+  expect(parties.join('stranger', id)).toBe('joined');
+
+  await go('ben', everyones);
+  parties.setPublic('anna', false);
+  expect(parties.join('ben', id)).toBe('gone');
+});
+
+test('someone joins the party of whoever they see', async () => {
+  const [anna] = [await go('anna', everyones), await go('stranger', everyones), await go('ben', hidden)];
+  expect(await parties.joinWith('stranger', anna.player)).toBe('gone');
+  parties.create('anna');
+  expect(await parties.joinWith('stranger', anna.player)).toBe('gone');
+  parties.setPublic('anna', true);
+  expect(await parties.joinWith('stranger', anna.player)).toBe('joined');
+  // A friend at another camp
+  expect(await parties.joinWith('ben', 'anna')).toBe('joined');
+  expect(anna.party()?.members).toHaveLength(3);
+});
+
+test('nobody sees the public party of someone who has blocked them', async () => {
+  await go('anna', everyones);
+  const stranger = await go('stranger', everyones);
+  parties.create('anna');
+  parties.setPublic('anna', true);
+  await friends.block('anna', stranger.player);
+  expect(parties.listFor('stranger')).toEqual([]);
+});
+
+test('the leader ends the party for everyone', async () => {
+  const [anna, ben, cleo] = [await go('anna', everyones), await go('ben', everyones), await go('cleo', everyones)];
+  await parties.invite('anna', 'ben');
+  parties.join('ben', anna.party()?.id ?? '');
+  await parties.invite('anna', 'cleo');
+  expect(parties.end('ben')).toBe(false);
+  expect(parties.end('anna')).toBe(true);
+  for (const one of [anna, ben]) expect([one.party(), one.news().at(-1)]).toEqual([null, 'ended']);
+  expect(cleo.invites()).toEqual([]);
+});

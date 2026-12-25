@@ -22,10 +22,21 @@ export interface Party {
   you: string;
   leader: string;
   members: PartyMember[];
+  /** Whether anyone can join it without an invite. */
+  isPublic: boolean;
   /** Whether the one this is for goes along when the leader goes to another camp. */
   comesAlong: boolean;
   /** Those who haven't answered yet, with their ids at the camp while whoever this is for is there too. */
   waiting: { name: string; player: string | null }[];
+}
+
+/** A party that anyone can join, as everyone sees it. */
+export interface PublicParty {
+  id: string;
+  /** Who leads it. */
+  name: string;
+  look: Look;
+  size: number;
 }
 
 export interface PartyInvite {
@@ -46,12 +57,12 @@ export type PartyInviteResult =
   | 'guest'
   /** They don't want to be invited to parties, or not by them. */
   | 'closed';
-/** What came of joining a party. */
+/** What came of joining a party. It's `gone` as well if it isn't for them. */
 export type PartyJoinResult = 'joined' | 'full' | 'gone';
 
 /** Something that happened with a party. */
 export interface PartyNews {
-  kind: 'invited' | 'joined' | 'left' | 'declined' | 'removed' | 'promoted' | 'called';
+  kind: 'invited' | 'joined' | 'left' | 'declined' | 'removed' | 'promoted' | 'called' | 'public' | 'private' | 'ended';
   name: string;
   /** Where the leader wants everyone. */
   camp?: string;

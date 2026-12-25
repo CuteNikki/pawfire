@@ -1,9 +1,10 @@
-import type { Party, PartyInviteResult, PartyJoinResult, PartyNews } from '@campfire/shared';
+import type { Party, PartyInviteResult, PartyJoinResult, PartyNews, PublicParty } from '@campfire/shared';
 
 import { FAILED, relationTo, send } from './friends';
 import { addLine, useStore } from './store';
 
 const ADDRESS = '/api/party';
+const PARTIES = '/api/parties';
 
 /** Something of the player's or of others that goes by an id. */
 interface Known {
@@ -22,9 +23,12 @@ const fail = (text = FAILED) => {
   return false;
 };
 
-/** Whether someone at the camp is in the player's party, or has been invited to it. */
-export const isInParty = (player: string, { party }: { party: Party | null }) =>
-  party !== null && [...party.members, ...party.waiting].some((one) => one.player === player);
+/** What asking someone at the camp to join the party is called, and whether that's still to be done. */
+export function partyAsk(player: string, { party }: { party: Party | null }) {
+  const isThem = (one: { player: string | null }) => one.player === player;
+  if (party?.members.some(isThem)) return 'In your party';
+  return party?.waiting.some(isThem) ? 'Invited' : null;
+}
 
 /** Invites someone at the camp, or a friend by the id of the friendship, and tells in the chat how it went, as do all of these. */
 export async function inviteToParty({ id, name }: Known) {
@@ -46,27 +50,47 @@ export async function inviteToParty({ id, name }: Known) {
   return fail(problems[result]);
 }
 
-export async function joinParty({ id, name }: Known) {
-  const answer = await send('PUT', `${ADDRESS}/invites/${id}`);
+function joined(answer: Record<string, unknown> | null, name: string) {
   const result = answer?.['result'] as PartyJoinResult | undefined;
   if (result === 'joined') {
     addLine(null, `You joined the party of ${name}`);
     return true;
   }
   if (!result) return fail();
-  return fail(result === 'full' ? 'There is no room in that party anymore' : "You can't join that party anymore");
+  return fail(result === 'full' ? 'There is no room in that party anymore' : `${name} isn't in a party you can join`);
+}
+/** A public one, or one that the player is invited to. */
+export const joinParty = async ({ id, name }: Known) => joined(await send('PUT', `${PARTIES}/${id}`), name);
+/** The one that someone at the camp or a friend is in. An invitation goes by its party instead. */
+export async function joinPartyOf({ id, name }: Known) {
+  if (useStore.getState().partyInvites.some((invite) => invite.id === id)) return joinParty({ id, name });
+  return joined(await send('POST', PARTIES, { who: id }), name);
+}
+
+/** Those that anyone can join, or null if they can't be read. */
+export async function readPublicParties() {
+  const answer = await send('GET', PARTIES);
+  return answer && (answer['parties'] as PublicParty[]);
 }
 
 const change = async (method: string, path = '', body?: unknown) =>
   (await send(method, `${ADDRESS}${path}`, body)) !== null || fail();
 
+export async function createParty() {
+  if (useStore.getState().party) return fail('You are in a party already');
+  const worked = await change('POST');
+  if (worked) addLine(null, 'You started a party. /party invite @name asks someone to join');
+  return worked;
+}
 export const declineParty = ({ id }: Known) => change('DELETE', `/invites/${id}`);
 export const leaveParty = async () => {
   const worked = await change('DELETE');
   if (worked) addLine(null, 'You left the party');
   return worked;
 };
-/** Only the leader can do these three. */
+/** Only the leader can do these. */
+export const setPublic = (isPublic: boolean) => change('PUT', '', { isPublic });
+export const endParty = () => change('POST', '/end');
 export const removeFromParty = ({ id }: Known) => change('DELETE', `/members/${id}`);
 export const promote = ({ id }: Known) => change('POST', `/members/${id}/promote`);
 export const callParty = async () => {
@@ -80,13 +104,16 @@ export const setComesAlong = (comesAlong: boolean) => change('PUT', '', { comesA
 /** Tells in the chat what happened. */
 export function hearFromParty({ kind, name, camp }: PartyNews) {
   const lines = {
-    invited: `${name} invites you to their party. Answer under Menu > Friends`,
+    invited: `${name} invites you to their party. Answer under Menu > Party`,
     joined: `${name} joined the party`,
     left: `${name} left the party`,
     declined: `${name} doesn't want to join the party right now`,
     removed: "You aren't in the party anymore",
     promoted: isLeader() ? 'You lead the party now' : `${name} leads the party now`,
-    called: `${name} wants everyone at ${camp}. Go there under Menu > Friends`,
+    called: `${name} wants everyone at ${camp}. Go there under Menu > Party`,
+    public: 'Anyone can join the party now',
+    private: 'The party is only for those with an invite now',
+    ended: `${name} ended the party`,
   };
   addLine(null, lines[kind]);
 }

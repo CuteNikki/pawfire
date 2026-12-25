@@ -26,7 +26,7 @@ function DialogPanel({
         data-pad=''
         className={cn(
           // What's in it goes by its width, not by the screen's
-          '@container fixed z-50 grid overflow-y-auto rounded-xl border bg-card text-card-foreground shadow-xl outline-none data-open:animate-pop',
+          '@container fixed z-50 grid scrollbar-thin [scrollbar-color:var(--input)_transparent] overflow-y-auto rounded-xl border bg-card text-card-foreground shadow-xl outline-none data-open:animate-pop',
           className,
         )}
         {...props}

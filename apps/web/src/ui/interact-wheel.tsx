@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { askFriend, ASKS, blockPlayer, hasAccount, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
-import { inviteToParty, isInParty } from '@/party';
+import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
 import { setMuted, useStore } from '@/store';
 
@@ -36,7 +36,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const hasVoice = useStore((state) => state.channels.near !== null);
   const isMuted = useStore(({ muted }) => neighbor !== null && neighbor.id in muted);
   const friend = useStore(({ friends }) => friends?.friends.find(({ player }) => player && player === neighbor?.id));
-  const inParty = useStore((state) => neighbor !== null && isInParty(neighbor.id, state));
+  const asked = useStore((state) => neighbor && partyAsk(neighbor.id, state));
   /** Only friends know before they ask. */
   const takesInvites = friend?.takesPartyInvites !== false;
   const isBlocked = relation === 'blocked';
@@ -65,9 +65,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
           { id: 'friend' as const, icon: UserPlus, ...(relation ? ASKS[relation] : { label: 'Add friend' }) },
           {
             id: 'party' as const,
-            label: inParty ? 'In your party' : takesInvites ? 'Invite to party' : 'No party invites',
+            label: asked ?? (takesInvites ? 'Invite to party' : 'No party invites'),
             icon: Headset,
-            disabled: inParty || !takesInvites || isBlocked,
+            disabled: asked !== null || !takesInvites || isBlocked,
           },
         ]
       : []),
