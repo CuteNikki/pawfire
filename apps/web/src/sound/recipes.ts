@@ -104,13 +104,23 @@ function padded(random: Random) {
   return add(samples, tone(0.2, between(random, 62, 72), swell(0.2, 0.2)), 0, 0.45);
 }
 
-/** Something hard, by what rings in it: how high and for how long. */
-function knock(random: Random, rings: readonly (readonly [pitch: number, seconds: number, volume: number])[]) {
-  const samples = silence(0.3);
-  const higher = between(random, 0.92, 1.1);
-  for (const [pitch, seconds, volume] of rings)
-    add(samples, tone(seconds * 6, pitch * higher, hit(0.0015, seconds)), 0, volume * between(random, 0.75, 1.2));
-  return add(samples, shape(filter(noise(0.03, random), 'low', 2600), hit(0.001, 0.004)), 0, 0.5);
+/** What a hard ground adds to a paw's tap: how high, how clearly it rings, from 1 for not at all, and how loud. */
+type Mode = readonly [pitch: number, rings: number, volume: number];
+/** A paw on something hard: a dull tap that the ground colors, without any clear note in it, or it would sound hollow. */
+function tap(random: Random, modes: readonly Mode[], weight: number) {
+  const seconds = 0.2;
+  const samples = silence(seconds);
+  const touch = shape(noise(seconds, random), hit(0.0025, 0.009));
+  const higher = between(random, 0.88, 1.12);
+  for (const [pitch, rings, volume] of modes) {
+    const at = pitch * higher * between(random, 0.94, 1.06);
+    // The narrower it is, the less of the tap comes through
+    add(samples, filter(touch.slice(), 'band', at, rings), 0, volume * Math.sqrt(rings * (2000 / at)));
+  }
+  add(samples, thud(between(random, 88, 104), 0.016), 0, weight);
+  // The other toes, and the fur
+  add(samples, shape(filter(noise(0.07, random), 'low', 1800), hit(0.004, 0.012)), between(random, 0.018, 0.032), 0.18);
+  return samples;
 }
 
 /** Wood cracks open in a fire: a dull pop, sometimes with a few smaller ones right after it. */
@@ -287,28 +297,35 @@ const RECIPES = {
   cloth: { group: 'world', level: 0.24, variants: 5, varies: 0.12, make: padded },
   wood: {
     group: 'world',
-    level: 0.3,
-    variants: 5,
+    level: 0.27,
+    variants: 6,
     varies: 0.1,
     make: (random) =>
-      knock(random, [
-        [158, 0.045, 1],
-        [276, 0.032, 0.6],
-        [455, 0.018, 0.3],
-        [810, 0.008, 0.16],
-      ]),
+      tap(
+        random,
+        [
+          [240, 2.2, 0.9],
+          [520, 3, 0.5],
+          [1150, 2.5, 0.3],
+        ],
+        0.45,
+      ),
   },
   stone: {
     group: 'world',
     level: 0.2,
-    variants: 5,
-    varies: 0.12,
+    variants: 6,
+    varies: 0.1,
     make: (random) =>
-      knock(random, [
-        [120, 0.02, 0.9],
-        [690, 0.009, 0.4],
-        [1480, 0.006, 0.3],
-      ]),
+      tap(
+        random,
+        [
+          [480, 1, 0.6],
+          [1500, 1.2, 0.5],
+          [3100, 1, 0.3],
+        ],
+        0.5,
+      ),
   },
   wade: { group: 'world', level: 0.26, variants: 6, varies: 0.15, make: wade },
   swim: { group: 'world', level: 0.26, variants: 6, varies: 0.12, make: stroke },
