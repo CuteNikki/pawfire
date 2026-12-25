@@ -704,12 +704,15 @@ function shallows(height: number) {
 function distanceTo(spots: readonly Point[], { x, z }: Point) {
   let least = Infinity;
   for (let i = 1; i < spots.length; i++) {
-    const [a, b] = [spots[i - 1], spots[i]];
+    const a = spots[i - 1];
+    const b = spots[i];
     if (!a || !b) continue;
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
     const length = dx * dx + dz * dz;
     const part = length ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length)) : 0;
-    const [px, pz] = [x - a.x - dx * part, z - a.z - dz * part];
+    const px = x - a.x - dx * part;
+    const pz = z - a.z - dz * part;
     least = Math.min(least, px * px + pz * pz);
   }
   return Math.sqrt(least);

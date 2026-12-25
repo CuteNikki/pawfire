@@ -27,15 +27,17 @@ export class Field {
     return this.values[i] ?? 0;
   }
 
+  /** Asked for millions of times while an island is made, so without any lists. */
   get(x: number, z: number) {
     const last = this.side - 1;
-    const [gx, gz] = [
-      Math.min(last, Math.max(0, (x + this.half) / CELL)),
-      Math.min(last, Math.max(0, (z + this.half) / CELL)),
-    ];
-    const [column, row] = [Math.min(last - 1, Math.floor(gx)), Math.min(last - 1, Math.floor(gz))];
-    const [fx, fz] = [gx - column, gz - row];
-    const [right, below] = [this.corner(column + 1, row), this.corner(column, row + 1)];
+    const gx = Math.min(last, Math.max(0, (x + this.half) / CELL));
+    const gz = Math.min(last, Math.max(0, (z + this.half) / CELL));
+    const column = Math.min(last - 1, Math.floor(gx));
+    const row = Math.min(last - 1, Math.floor(gz));
+    const fx = gx - column;
+    const fz = gz - row;
+    const right = this.corner(column + 1, row);
+    const below = this.corner(column, row + 1);
     if (fx + fz <= 1) {
       const corner = this.corner(column, row);
       return corner + fx * (right - corner) + fz * (below - corner);

@@ -54,8 +54,8 @@ export class Room {
   isFree({ x, z }: Spot, radius: number) {
     // Nothing is wider than one of the squares it's kept in
     for (const [dx, dz] of AROUND) {
-      const near = this.taken.get(key(x + dx, z + dz)) ?? [];
-      if (near.some((other) => Math.hypot(other.x - x, other.z - z) < other.radius + radius)) return false;
+      const near = this.taken.get(key(x + dx, z + dz));
+      if (near?.some((other) => (other.x - x) ** 2 + (other.z - z) ** 2 < (other.radius + radius) ** 2)) return false;
     }
     return true;
   }
