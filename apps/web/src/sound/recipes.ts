@@ -345,6 +345,32 @@ const RECIPES = {
       return add(samples, shape(filter(noise(seconds, random), 'low', 700), twice), 0, 0.35);
     },
   },
+  /** The one on a collar: a little ball that jumps around in it. */
+  bell: {
+    group: 'world',
+    level: 0.13,
+    variants: 5,
+    varies: 0.03,
+    make: (random) => {
+      const samples = silence(0.55);
+      let start = 0;
+      for (const volume of [1, 0.55, 0.35]) {
+        for (const [part, rings, share] of [
+          [1, 0.075, 1],
+          [1.48, 0.05, 0.5],
+          [2.11, 0.03, 0.22],
+        ] as const)
+          add(
+            samples,
+            tone(rings * 6, 2350 * part, hit(0.0012, rings)),
+            start,
+            volume * share * between(random, 0.7, 1),
+          );
+        start += between(random, 0.025, 0.065);
+      }
+      return samples;
+    },
+  },
   cloths: {
     group: 'world',
     level: 0.2,

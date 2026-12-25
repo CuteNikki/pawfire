@@ -837,6 +837,11 @@ export class Cat {
     this.bell.rotation.set(swing.x, 0, swing.z);
   }
 
+  /** How fast the bell on its collar swings, in radians per second, or 0 without one. */
+  get bellSpeed() {
+    return this.neckwear.children.includes(this.bell) ? Math.hypot(this.swing.speedX, this.swing.speedZ) : 0;
+  }
+
   /** Moves the mouth, for as long as it takes to say something. */
   talk(seconds: number) {
     this.talking = Math.max(this.talking, seconds);

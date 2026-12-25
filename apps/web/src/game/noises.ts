@@ -36,6 +36,9 @@ const SHAKES = {
   all: { volume: 1, pitch: 0.95 },
 };
 
+/** A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. */
+const BELL = { from: 1.2, loudest: 15, apart: 0.3 };
+
 type Place = Pick<Pose, 'x' | 'y' | 'z'>;
 
 /** What someone was doing a moment ago. */
@@ -48,6 +51,10 @@ interface Before {
   floatie: boolean;
   afloat: boolean;
   lit: boolean;
+  /** How fast their bell swings, whether that's getting faster, and how long until it can ring again, in seconds. */
+  bell: number;
+  rises: boolean;
+  silent: number;
   /** How long until the next pat or splash, in seconds. */
   next: number;
 }
@@ -93,6 +100,7 @@ export class Noises {
     if (pose.y < -IN_WATER && terrainHeight(pose.x, pose.z) < 0) return;
     this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
     this.step(pose, id, isMe, 1.2);
+    if (this.before.get(id)?.bell) this.at(pose, 'bell', REACH.steps, { volume: strength });
   }
 
   /** Plants that someone walks through, up to 1 for bushes. */
@@ -130,6 +138,9 @@ export class Noises {
         floatie: cat.hasFloatie,
         afloat: isAfloat(avatar),
         lit: lamp.glow > 0,
+        bell: cat.bellSpeed,
+        rises: false,
+        silent: 0,
         next: 0,
       };
       const last = this.before.get(id);
@@ -138,6 +149,7 @@ export class Noises {
       now.next = last.next - seconds;
       if (now.afloat && pose.speed > DRIFTING)
         this.again(now, EVERY.stroke, () => this.at(pose, 'swim', REACH.usual, { volume: effort(pose) }));
+      this.ring(pose, last, now, seconds);
       this.fish(avatar, last, now, avatar === me);
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
       if (now.burning && !last.burning) this.at(pose, 'sizzle');
@@ -156,6 +168,16 @@ export class Noises {
     if (now.next > 0) return;
     now.next = every * (0.85 + Math.random() * 0.3);
     run();
+  }
+
+  /** The ball in a bell hits it whenever that's at its fastest. */
+  private ring(pose: Pose, last: Before, now: Before, seconds: number) {
+    now.rises = now.bell > last.bell;
+    now.silent = last.silent - seconds;
+    if (now.rises || !last.rises || now.silent > 0 || last.bell < BELL.from) return;
+    now.silent = BELL.apart;
+    const strength = Math.min(1, last.bell / BELL.loudest);
+    this.at(pose, 'bell', REACH.steps, { volume: strength ** 1.5 });
   }
 
   private sink({ x, y, z }: Pose, sinking: number | null, now: Before) {
