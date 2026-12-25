@@ -461,7 +461,7 @@ const RECIPES = {
   plop: { group: 'world', level: 0.42, varies: 0.12, files: recordings('plop', 8) },
   bobber: { group: 'world', level: 0.32, varies: 0.12, files: recordings('bobber', 8) },
   /** Something small tugs on the line, twice. */
-  nibble: { group: 'world', level: 0.4, varies: 0.1, files: recordings('nibble', 10) },
+  nibble: { group: 'world', level: 0.4, varies: 0.1, files: recordings('nibble', 8) },
   /** Line runs off the reel while something large pulls on it. */
   bite: { group: 'world', level: 0.5, varies: 0.08, files: recordings('bite', 6) },
   struggle: { group: 'world', level: 0.3, variants: 4, varies: 0.2, make: (random) => splash(random, 0.5, 0.7) },
