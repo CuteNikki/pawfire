@@ -1,0 +1,21 @@
+# The database for trying out accounts: docker compose -f compose.dev.yaml up -d
+name: pawfire-dev
+
+services:
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: pawfire
+      POSTGRES_PASSWORD: pawfire
+      POSTGRES_DB: pawfire
+    ports:
+      - '127.0.0.1:5435:5432'
+    volumes:
+      - database:/var/lib/postgresql
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'pawfire']
+      interval: 5s
+
+volumes:
+  database:

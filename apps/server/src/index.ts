@@ -1,5 +1,6 @@
 import { CLOSE_FULL, MAX_PLAYERS, parseClientEvent, SEND_RATE } from '@campfire/shared';
 
+import { setUpAccounts } from './accounts';
 import { Camp } from './camp';
 
 interface SocketData {
@@ -12,6 +13,9 @@ const camp = new Camp();
 const server = Bun.serve<SocketData>({
   hostname: Bun.env.HOST ?? 'localhost',
   port: Number(Bun.env.PORT ?? 3002),
+  routes: setUpAccounts(Bun.env),
+  // Nobody sends more than their characters
+  maxRequestBodySize: 65_536,
   fetch(request, self) {
     const { pathname } = new URL(request.url);
     if (pathname === '/health') return Response.json({ status: 'ok' });

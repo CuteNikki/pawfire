@@ -28,7 +28,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | Q              | Emote wheel: hold, point and let go, or tap and click                                            |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |
 | E              | Interact with whoever is next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu: your character, the settings, leaving. Again to go back                                |
+| Escape         | The menu: your character, the settings, your account, leaving. Again to go back                  |
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
 | R              | Accept a hug from someone with open arms                                                         |
 | T              | Take out your lantern or torch, or put it away                                                   |
@@ -67,8 +67,30 @@ Settings in the menu has graphics settings for slower computers: resolution, sha
 Players move on their own screen right away, and send their position 15 times a second. Others are shown 150 ms late, so
 there is always a next position to move towards.
 
-The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` to it and everything
-else to the built files in `apps/web/dist`.
+The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` and `/api` to it and
+everything else to the built files in `apps/web/dist`.
+
+## Accounts
+
+Players can sign in with Discord to have their name and characters on all their devices. Without an account, or on a
+server without accounts, everything stays in the browser. Of a Discord account, only the ID is saved.
+
+Accounts need a Postgres database and an app from Discord's
+[Developer Portal](https://discord.com/developers/applications):
+
+1. Start a database: `docker compose -f compose.dev.yaml up -d`
+2. In the app's OAuth2 settings, add the redirect `http://localhost:5173/api/auth/discord/callback`
+3. Create `apps/server/.env.local`:
+
+```sh
+DATABASE_URL=postgres://pawfire:pawfire@localhost:5435/pawfire
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+# Where the game is opened in the browser
+PUBLIC_URL=http://localhost:5173
+```
+
+The server creates its tables by itself.
 
 ## Checks
 
@@ -79,4 +101,11 @@ bun run lint:classes
 bun run format:check
 bun test
 bun run build
+```
+
+The tests for accounts are skipped without a database. They need one of their own, as they empty it:
+
+```sh
+docker compose -f compose.dev.yaml exec database createdb -U pawfire pawfire_test
+TEST_DATABASE_URL=postgres://pawfire:pawfire@localhost:5435/pawfire_test bun test
 ```
