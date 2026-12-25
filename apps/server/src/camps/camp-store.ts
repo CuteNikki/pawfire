@@ -1,4 +1,12 @@
-import { EVERYONES_CAMP, newCode, type CampAbout, type CampDetails, type Sky, type Tag } from '@campfire/shared';
+import {
+  EVERYONES_CAMP,
+  newCode,
+  type CampAbout,
+  type CampDetails,
+  type IslandSize,
+  type Sky,
+  type Tag,
+} from '@campfire/shared';
 
 import type { Database } from '../database';
 
@@ -22,11 +30,24 @@ interface Row {
   accounts_only: boolean;
   size: number;
   tags: Tag[];
+  island: IslandSize;
   /** As text, since it could be larger than a number. */
   seed: string;
   sky: Partial<Sky>;
 }
-const read = ({ id, code, owner_id, name, is_public, accounts_only, size, tags, seed, sky }: Row): StoredCamp => ({
+const read = ({
+  id,
+  code,
+  owner_id,
+  name,
+  is_public,
+  accounts_only,
+  size,
+  tags,
+  island,
+  seed,
+  sky,
+}: Row): StoredCamp => ({
   id,
   owner: owner_id,
   about: {
@@ -36,6 +57,7 @@ const read = ({ id, code, owner_id, name, is_public, accounts_only, size, tags, 
     accountsOnly: accounts_only,
     size,
     tags,
+    island,
     seed: Number(seed),
   },
   sky,
@@ -53,10 +75,10 @@ export class CampStore {
 
   async saveEveryonesSky(sky: Sky) {
     const sql = await this.database.get();
-    const { name, isPublic, size, tags, seed } = EVERYONES_CAMP;
+    const { name, isPublic, size, tags, island, seed } = EVERYONES_CAMP;
     await sql`
-      INSERT INTO camps (code, name, is_public, size, tags, seed, sky)
-      VALUES (${EVERYONES}, ${name}, ${isPublic}, ${size}, ${JSON.stringify(tags)}::text::jsonb, ${seed},
+      INSERT INTO camps (code, name, is_public, size, tags, island, seed, sky)
+      VALUES (${EVERYONES}, ${name}, ${isPublic}, ${size}, ${JSON.stringify(tags)}::text::jsonb, ${island}, ${seed},
         ${JSON.stringify(sky)}::text::jsonb)
       ON CONFLICT (code) DO UPDATE SET sky = excluded.sky, saved_at = now()`;
   }
@@ -74,14 +96,14 @@ export class CampStore {
   }
 
   /** Makes someone's camp, or returns null if they have one already. */
-  async create(account: string, { name, isPublic, accountsOnly, size, tags, seed }: CampDetails, sky: Sky) {
+  async create(account: string, { name, isPublic, accountsOnly, size, tags, island, seed }: CampDetails, sky: Sky) {
     const sql = await this.database.get();
     // Another code, in case there already is a camp with the first one
     for (;;) {
       const [row]: Row[] = await sql`
-        INSERT INTO camps (code, owner_id, name, is_public, accounts_only, size, tags, seed, sky)
+        INSERT INTO camps (code, owner_id, name, is_public, accounts_only, size, tags, island, seed, sky)
         VALUES (${newCode()}, ${account}, ${name}, ${isPublic}, ${accountsOnly}, ${size}, ${JSON.stringify(tags)}::text::jsonb,
-          ${seed}, ${JSON.stringify(sky)}::text::jsonb)
+          ${island}, ${seed}, ${JSON.stringify(sky)}::text::jsonb)
         ON CONFLICT DO NOTHING
         RETURNING *`;
       if (row) return read(row);
@@ -89,11 +111,11 @@ export class CampStore {
     }
   }
 
-  async save(id: string, { name, isPublic, accountsOnly, size, tags, seed }: CampDetails, sky: Sky) {
+  async save(id: string, { name, isPublic, accountsOnly, size, tags, island, seed }: CampDetails, sky: Sky) {
     const sql = await this.database.get();
     await sql`
       UPDATE camps SET name = ${name}, is_public = ${isPublic}, accounts_only = ${accountsOnly}, size = ${size},
-        tags = ${JSON.stringify(tags)}::text::jsonb, seed = ${seed}, sky = ${JSON.stringify(sky)}::text::jsonb, saved_at = now()
+        tags = ${JSON.stringify(tags)}::text::jsonb, island = ${island}, seed = ${seed}, sky = ${JSON.stringify(sky)}::text::jsonb, saved_at = now()
       WHERE id = ${id}`;
   }
 }

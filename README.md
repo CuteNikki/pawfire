@@ -79,7 +79,7 @@ Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recip
 
 ## Camps
 
-Everyone's camp is always open, and belongs to nobody. It's on an island twice as big as the others, with room for 100 players.
+Everyone's camp is always open, and belongs to nobody. It's on a huge island, with room for 100 players.
 Whoever signs in can make one camp of their own under Camps: its
 name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
 Friends get there with its six-letter code or the link from Escape > Camp, also without an account unless the
@@ -91,12 +91,13 @@ camps. On a server without accounts there's only the one camp, and anyone there 
 
 ## Islands
 
-Every camp is on an island of its own, with woods, a lookout, a beach, a dock and usually a river with a bridge or two. A number decides
-what it looks like, its seed: the same one always makes the same island, down to the last tree. Owners look through others on the map under
-Escape > Camp > Island and take everyone there, or type in the seed of an island that they liked. `/seed` tells the one
-of this island, and `/seed new` or `/seed 123456` goes to another.
+Every camp is on an island of its own, which is small, medium, large or huge, with woods, a lookout, a beach, a dock and usually a
+river with a bridge or two. A number decides what it looks like, its seed: the same one always makes the same island of each size,
+down to the last tree. Large and huge ones have smaller camps to find as well. Owners look through others on the map
+under Escape > Camp > Island and take everyone there, or type in the seed of an island that they liked. `/seed` tells the one of
+this island, and `/seed new` or `/seed 123456` goes to another.
 
-Nothing of an island is stored or sent but its seed. The server and every browser grow it by themselves from
+Nothing of an island is stored or sent but its size and its seed. The server and every browser grow it by themselves from
 [land.ts](packages/shared/src/land.ts), with math that has the same result everywhere ([exact.ts](packages/shared/src/exact.ts)).
 
 ## Friends

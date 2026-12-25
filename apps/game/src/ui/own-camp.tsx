@@ -46,8 +46,8 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
   if (own === null) return <NewCamp onMade={onJoin} />;
   if (!own) return failed ? problem : <div className='min-h-0 flex-1 animate-pulse rounded-lg bg-muted' />;
   const { camp, sky } = own;
-  const change = ({ name, isPublic, accountsOnly, size, tags, seed }: Details) => {
-    const details = { name, isPublic, accountsOnly, size, tags, seed };
+  const change = ({ name, isPublic, accountsOnly, size, tags, island, seed }: Details) => {
+    const details = { name, isPublic, accountsOnly, size, tags, island, seed };
     setOwn((before) => before && { ...before, camp: { ...before.camp, ...details } });
     send(details, []);
   };
@@ -66,7 +66,13 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
           },
           {
             name: 'Island',
-            content: <IslandPicker key={camp.seed} seed={camp.seed} onChange={(seed) => change({ ...camp, seed })} />,
+            content: (
+              <IslandPicker
+                key={`${camp.island} ${camp.seed}`}
+                picked={camp}
+                onChange={(picked) => change({ ...camp, ...picked })}
+              />
+            ),
           },
           {
             name: 'Time and weather',

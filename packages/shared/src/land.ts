@@ -18,20 +18,40 @@ import { smoothed, STRIDE, Trails } from './trails';
  * in the middle.
  */
 
-/** A camp's own island, or the big one where everyone meets. */
-export type LandKind = 'camp' | 'hub';
+/** How big an island can be. The one where everyone meets is a huge one. */
+export const ISLAND_SIZES = ['small', 'medium', 'large', 'huge'] as const;
+export type IslandSize = (typeof ISLAND_SIZES)[number];
+export const isIslandSize = (value: unknown): value is IslandSize => ISLAND_SIZES.includes(value as IslandSize);
 /** What it takes to make an island. */
 export interface LandSeed {
-  kind: LandKind;
+  size: IslandSize;
   seed: number;
 }
-/** How many different islands there are of each kind. */
+/** How many different islands there are of each size. */
 export const LAND_SEEDS = 2 ** 32;
 export const isLandSeed = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < LAND_SEEDS;
 
-const PLANS: Record<LandKind, Plan> = {
-  camp: {
+const PLANS: Record<IslandSize, Plan> = {
+  small: {
+    half: 104,
+    area: 7500,
+    core: 21,
+    arms: [2, 3],
+    level: [10, 18],
+    river: [18.5, 25],
+    hills: [2, 4],
+    docks: 1,
+    bridges: 1,
+    clearing: 6.6,
+    wider: 1,
+    spawn: 5,
+    signs: 9.5,
+    seats: null,
+    hangouts: [],
+    roofs: { fire: 1, unique: false },
+  },
+  medium: {
     half: 120,
     area: 12_500,
     core: 23,
@@ -41,8 +61,33 @@ const PLANS: Record<LandKind, Plan> = {
     hills: [4, 7],
     docks: 1,
     bridges: 2,
+    clearing: 6.6,
+    wider: 1,
+    spawn: 5,
+    signs: 9.5,
+    seats: null,
+    hangouts: [],
+    roofs: { fire: 1, unique: false },
   },
-  hub: {
+  large: {
+    half: 136,
+    area: 18_500,
+    core: 28,
+    arms: [3, 4],
+    level: [14.5, 24.5],
+    river: [25, 34.5],
+    hills: [5, 8],
+    docks: 2,
+    bridges: 2,
+    clearing: 9.2,
+    wider: 1.35,
+    spawn: 7,
+    signs: 12,
+    seats: { count: 7, away: 6 },
+    hangouts: ['lookout', 'cove', 'grove'],
+    roofs: { fire: 1, unique: true },
+  },
+  huge: {
     half: 152,
     area: 25_000,
     core: 33,
@@ -52,8 +97,18 @@ const PLANS: Record<LandKind, Plan> = {
     hills: [6, 10],
     docks: 3,
     bridges: 3,
+    clearing: 12.5,
+    wider: 1.75,
+    spawn: 9,
+    signs: 15,
+    seats: { count: 9, away: 6.6 },
+    hangouts: ['lookout', 'cove', 'grove', 'meadow'],
+    roofs: { fire: 2, unique: true },
   },
 };
+
+/** Half the width of the square that holds the largest islands. */
+export const WIDEST = Math.max(...Object.values(PLANS).map(({ half }) => half));
 
 /** How deep players can wade: up to their chin. Further out it goes down steeply. */
 export const WADE_DEPTH = 0.62;
@@ -82,12 +137,9 @@ const STRAND = { inner: 8, outer: 17, uneven: 9, lumps: 6, low: 0.3, slope: 0.04
 const BEACH = { wide: 12, narrow: 6, out: 13 };
 
 export const CAMPFIRE: Point = { x: 0, z: 0 };
-/** How far the bare ground around the fire reaches. */
-const CLEARING = { camp: 6.6, hub: 12.5 };
 
 /** Where things stand at a camp, as seen from the fire when looking along the path to the dock, which is +z. */
 export const SPOTS = {
-  spawn: { x: 0, z: 5 },
   tents: [
     { x: -6.8, z: -5.4, rotation: 0.9 },
     { x: 6.6, z: -5.8, rotation: -0.85 },
@@ -156,10 +208,10 @@ const LEAVING = { wide: 5, harder: 2.5 };
 /** Where ways and clearings meet, their edges run into each other over this many metres. */
 const MEETS = 1.6;
 /**
- * Where a way leaves the camp, signs stand this far from the fire and this far beside it. Nobody needs one for what is
- * within `sight` of it. All in metres.
+ * Where a way leaves the camp, signs stand this far beside it. Nobody needs one for what is within `sight` of it. All in
+ * metres.
  */
-const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4, sight: 18 };
+const SIGN = { aside: 2.5, apart: 4, sight: 18 };
 
 /** How far branches reach, in metres, for a tree that isn't scaled. */
 const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
@@ -235,7 +287,7 @@ const NOTHING: readonly Prop[] = [];
 const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
 
 export class Land {
-  readonly kind: LandKind;
+  readonly size: IslandSize;
   readonly seed: number;
   /** Half the width of the square that holds the whole island and its shallows. */
   readonly half: number;
@@ -278,10 +330,10 @@ export class Land {
   /** Moves the pattern of woods and meadows. */
   private shift: Point;
 
-  constructor({ kind, seed }: LandSeed) {
-    this.kind = kind;
+  constructor({ size, seed }: LandSeed) {
+    this.size = size;
     this.seed = seed;
-    const plan = (this.plan = PLANS[kind]);
+    const plan = (this.plan = PLANS[size]);
     this.half = plan.half;
     // Every part has its own numbers, so that a change to one doesn't turn all the others upside down
     const randomFor = (part: number) => createRandom(Math.imul(seed ^ Math.imul(part, 0x9e3779b9), 0x85ebca6b));
@@ -309,17 +361,17 @@ export class Land {
     });
     const rough = new Trails(plan.half, [CAMPFIRE], this.effort, links, seed);
     const goals = this.placeGoals(randomFor(6), rough);
-    this.hangouts = kind === 'hub' ? this.placeHangouts(randomFor(8), rough, goals) : [];
+    this.hangouts = this.placeHangouts(randomFor(8), rough, goals);
     this.fires = [CAMPFIRE, ...this.hangouts];
     const [first] = goals;
     const out = first && rough.wayTo(first.at).find((spot) => hypot(spot.x, spot.z) > plan.level[0]);
     this.heading = out ? atan2(out.x, out.z) : 0;
-    this.spawn = beside(CAMPFIRE, this.heading, SPOTS.spawn.z * (kind === 'hub' ? 1.8 : 1));
+    this.spawn = beside(CAMPFIRE, this.heading, plan.spawn);
 
     const kept = this.settled();
     const isKept = (x: number, z: number, margin: number) =>
       kept.some((spot) => hypot(spot.x - x, spot.z - z) < spot.radius + margin);
-    const edge = CLEARING[kind];
+    const edge = plan.clearing;
     const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge)).filter(
       ({ x, z }) => !isKept(x, z, 1.4),
     );
@@ -485,7 +537,7 @@ export class Land {
 
   /** Metres to where nothing grows around the closest fire, below 0 there. */
   campDistance(x: number, z: number) {
-    let least = hypot(x, z) - CLEARING[this.kind];
+    let least = hypot(x, z) - this.plan.clearing;
     for (const one of this.hangouts) least = Math.min(least, hypot(x - one.x, z - one.z) - one.clearing);
     return least;
   }
@@ -502,7 +554,7 @@ export class Land {
 
   /** How far around the fire in the middle nothing grows, in metres. */
   get clearing() {
-    return CLEARING[this.kind];
+    return this.plan.clearing;
   }
 
   /** How deep in the woods a spot is: 1 among the trees, 0 out in a clearing. */
@@ -589,7 +641,7 @@ export class Land {
 
   /** A spot at the camp, by where it is when the path to the dock is ahead. */
   atCamp({ x, z }: Point) {
-    const wider = this.kind === 'hub' ? 1.75 : 1;
+    const { wider } = this.plan;
     return beside(CAMPFIRE, this.heading, z * wider, x * wider);
   }
 
@@ -774,15 +826,16 @@ export class Land {
   /** Finds a place for each of the smaller camps, and has a way lead there. */
   private placeHangouts(random: () => number, reach: Trails, goals: Goals[]) {
     const { river } = this;
+    const kinds = this.plan.hangouts;
     const placed: Hangout[] = [];
     const top = goals.find(({ to }) => to === 'lookout');
-    if (top) placed.push({ kind: 'lookout', ...top.at, heading: top.turn, clearing: HANGOUTS.lookout.clearing });
-    const kinds = ['cove', 'grove', 'meadow'] as const;
+    if (top && kinds.includes('lookout'))
+      placed.push({ kind: 'lookout', ...top.at, heading: top.turn, clearing: HANGOUTS.lookout.clearing });
     const spots = Array.from({ length: AWAY.tries }, () => {
       const [turn, away] = [random() * Math.PI * 2, between(random, AWAY.least, AWAY.most)];
       return beside(CAMPFIRE, turn, away);
     });
-    const isLike: Record<(typeof kinds)[number], (spot: Point, like: number) => boolean> = {
+    const isLike: Record<Exclude<HangoutKind, 'lookout'>, (spot: Point, like: number) => boolean> = {
       cove: ({ x, z }) => this.coast.get(x, z) > -11 && this.coast.get(x, z) < -4 && this.isShore({ x, z }),
       grove: ({ x, z }, like) => this.coast.get(x, z) < -15 && this.woods(x, z) > like,
       meadow: ({ x, z }, like) => this.coast.get(x, z) < -15 && this.woods(x, z) < 1 - like,
@@ -790,6 +843,7 @@ export class Land {
     const ring = (spot: Point, away: number) =>
       Array.from({ length: 12 }, (_, i) => beside(spot, (i / 12) * Math.PI * 2, away));
     for (const kind of kinds) {
+      if (kind === 'lookout') continue;
       const reaches = kind === 'cove' ? SHORE.reach : ROOM.reach;
       let spot: Point | undefined;
       for (const { apart, level, like } of PLACES) {
@@ -883,11 +937,12 @@ export class Land {
       props.push(this.placeLog(at, log.radius, heading + log.rotation, log.scale));
     }
     for (const tent of SPOTS.tents) props.push(this.place('tent', this.atCamp(tent), 2.4, heading + tent.rotation));
-    if (this.kind === 'hub') {
-      // More rows of logs around the fire, open towards the ways
-      for (let i = 0; i < 9; i++) {
-        const turn = heading + ((i + 0.5) / 9) * Math.PI * 2;
-        const at = beside(CAMPFIRE, turn, 6.6);
+    const { seats } = this.plan;
+    if (seats) {
+      // More logs around the fire, open towards the ways
+      for (let i = 0; i < seats.count; i++) {
+        const turn = heading + ((i + 0.5) / seats.count) * Math.PI * 2;
+        const at = beside(CAMPFIRE, turn, seats.away);
         if (this.isOnPath(at.x, at.z, 1.2) || flatDistance(at, this.spawn) < 3) continue;
         props.push(this.placeLog(at, 0.75, turn + (i % 2 ? 0.1 : -0.08), 1.05));
       }
@@ -899,7 +954,7 @@ export class Land {
   private signs(): Prop[] {
     const signs: { at: Point; turn: number; text: string[] }[] = [];
     for (const { to, spots } of this.ways) {
-      const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > SIGN.out[this.kind]);
+      const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > this.plan.signs);
       const [from, spot, end] = [spots[i - 1], spots[i], spots.at(-1)];
       if (!spot || !from || !end || flatDistance(spot, end) < SIGN.sight) continue;
       const turn = atan2(spot.x - from.x, spot.z - from.z);
@@ -927,6 +982,7 @@ export class Land {
   private shelters(random: () => number, goals: Goals[], taken: readonly Prop[]): Prop[] {
     const placed: Prop[] = [];
     const kept = this.standing();
+    const { fire, unique } = this.plan.roofs;
     /** Those that aren't there yet come first. */
     const wish = (kinds: readonly ShelterKind[]) => {
       const mixed = kinds.map((kind) => ({ kind, at: random() })).sort((a, b) => a.at - b.at);
@@ -935,12 +991,12 @@ export class Land {
     };
     const isThere = (kind: ShelterKind) => placed.some(({ shape }) => shelterKind(shape) === kind);
     const put = (at: Point, near: number, turn: number, kinds: readonly ShelterKind[]) => {
-      // There are enough of them on the hub with one of each
+      // There are enough of them on a big island with one of each
       const missing = kinds.filter((kind) => !isThere(kind));
-      if (this.kind === 'hub' && !missing.length) return;
-      const kind = wish(this.kind === 'hub' ? missing : kinds);
+      if (unique && !missing.length) return;
+      const kind = wish(unique ? missing : kinds);
       // The small one fits in more places
-      if (!tryPut(at, near, turn, kind, ROOFS.further) && !(this.kind === 'hub' && isThere('hut')))
+      if (!tryPut(at, near, turn, kind, ROOFS.further) && !(unique && isThere('hut')))
         tryPut(at, near, turn, 'hut', ROOFS.most);
     };
     const tents = kept.slice(0, SPOTS.tents.length);
@@ -990,7 +1046,7 @@ export class Land {
     const edge = this.clearing + 0.6;
     // Beside the fire rather than in front of the tents
     put(CAMPFIRE, edge, this.heading + Math.PI / 2, ROOFS_BY.fire);
-    if (this.kind === 'hub') put(CAMPFIRE, edge, this.heading - Math.PI / 2, ROOFS_BY.fire);
+    if (fire > 1) put(CAMPFIRE, edge, this.heading - Math.PI / 2, ROOFS_BY.fire);
     for (const { to, at, turn } of goals) {
       // There are tents in the woods
       if (to === 'grove') continue;

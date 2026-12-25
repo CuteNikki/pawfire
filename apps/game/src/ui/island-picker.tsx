@@ -1,13 +1,23 @@
 import { Dices, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { isLandSeed, landOf, newSeed } from '@campfire/shared';
+import { ISLAND_SIZES, isLandSeed, landOf, newSeed, type CampDetails, type IslandSize } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 import { IslandMap } from './island-map';
+import { Choices } from './options';
 import { Sure } from './sure';
 
+type Picked = Pick<CampDetails, 'island' | 'seed'>;
+
+const ISLAND_NAMES: Record<IslandSize, string> = { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge' };
+const ABOUT: Record<IslandSize, string> = {
+  small: 'Everything is close by.',
+  medium: 'With a lookout, a beach and a river.',
+  large: 'With two docks, and smaller camps to find.',
+  huge: "As big as everyone's island.",
+};
 /** Digits of the largest seed. */
 const LONGEST = 10;
 /** How long nobody has to type before a seed counts, in ms. */
@@ -45,7 +55,7 @@ function SeedField({ seed, onChange }: { seed: number; onChange: (seed: number) 
           setTyped(null);
         }}
       />
-      <p className='text-sm text-muted-foreground'>The same number always makes the same island.</p>
+      <p className='text-sm text-muted-foreground'>The same number always makes the same island, one of each size.</p>
     </div>
   );
 }
@@ -55,19 +65,20 @@ function SeedField({ seed, onChange }: { seed: number; onChange: (seed: number) 
  * that they're sure.
  */
 export function IslandPicker({
-  seed,
+  picked,
   isNew = false,
   onChange,
 }: {
-  seed: number;
+  picked: Picked;
   isNew?: boolean;
-  onChange: (seed: number) => void;
+  onChange: (picked: Picked) => void;
 }) {
-  const [looked, setLooked] = useState(seed);
+  const ours = { island: picked.island, seed: picked.seed };
+  const [looked, setLooked] = useState<Picked>(ours);
   const [asking, setAsking] = useState(false);
-  const shown = isNew ? seed : looked;
-  const isOther = shown !== seed;
-  const show = (next: number) => {
+  const shown = isNew ? ours : looked;
+  const isOther = shown.seed !== ours.seed || shown.island !== ours.island;
+  const show = (next: Picked) => {
     setAsking(false);
     if (isNew) onChange(next);
     else setLooked(next);
@@ -75,25 +86,41 @@ export function IslandPicker({
 
   return (
     <>
-      <IslandMap island={landOf({ seed: shown })} className='w-full' />
+      <IslandMap island={landOf(shown)} compares className='w-full' />
       <div className='grid content-start gap-4'>
+        <div className='grid gap-2'>
+          <Choices
+            label='Size'
+            names={ISLAND_NAMES}
+            options={ISLAND_SIZES}
+            short
+            value={shown.island}
+            onChange={(island) => show({ ...shown, island })}
+          />
+          <p className='text-sm text-muted-foreground'>{ABOUT[shown.island]}</p>
+        </div>
         <div className='grid grid-cols-2 gap-2 *:font-bold'>
-          <Button type='button' variant='outline' className={isNew ? 'col-span-2' : ''} onClick={() => show(newSeed())}>
+          <Button
+            type='button'
+            variant='outline'
+            className={isNew ? 'col-span-2' : ''}
+            onClick={() => show({ ...shown, seed: newSeed() })}
+          >
             <Dices />
             Another one
           </Button>
           {!isNew && (
-            <Button type='button' variant='outline' disabled={!isOther} onClick={() => show(seed)}>
+            <Button type='button' variant='outline' disabled={!isOther} onClick={() => show(ours)}>
               <Undo2 />
               Back to ours
             </Button>
           )}
         </div>
-        <SeedField seed={shown} onChange={show} />
+        <SeedField seed={shown.seed} onChange={(seed) => show({ ...shown, seed })} />
         {!isNew &&
           (asking && isOther ? (
             <Sure
-              question={`Everyone at the camp goes to this island right away. To get the one from now back, keep its seed: ${seed}`}
+              question={`Everyone at the camp goes to this island right away. To get the one from now back, keep its seed: ${ours.seed}, ${ISLAND_NAMES[ours.island].toLowerCase()}`}
               action='Switch'
               onNo={() => setAsking(false)}
               onYes={() => {

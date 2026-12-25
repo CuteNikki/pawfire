@@ -54,14 +54,14 @@ function colorAt(land: Land, x: number, z: number): Color {
   return [color[0] * light, color[1] * light, color[2] * light];
 }
 
-/** Draws a map of an island, with north up, as wide as the canvas. */
-export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land) {
+/** Draws a map of an island up to `half` metres from its middle, with north up, as wide as the canvas. */
+export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land, half: number) {
   const { width } = context.canvas;
-  const scale = width / (land.half * 2);
+  const scale = width / (half * 2);
   const picture = context.createImageData(width, width);
   for (let row = 0; row < width; row++) {
     for (let column = 0; column < width; column++) {
-      const color = colorAt(land, (column + 0.5) / scale - land.half, (row + 0.5) / scale - land.half);
+      const color = colorAt(land, (column + 0.5) / scale - half, (row + 0.5) / scale - half);
       const i = (row * width + column) * 4;
       picture.data.set(color, i);
       picture.data[i + 3] = 255;

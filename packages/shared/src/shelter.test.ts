@@ -9,8 +9,10 @@ import { hasRoofAbove, isUnderRoof, surfaceAt } from './surfaces';
 
 const FRAME = 1 / 60;
 const lands = [
-  ...[2, 7].map((seed) => new Land({ kind: 'hub', seed })),
-  ...[1, 5, 12, 33].map((seed) => new Land({ kind: 'camp', seed })),
+  ...[2, 7].map((seed) => new Land({ size: 'huge', seed })),
+  ...[2, 7].map((seed) => new Land({ size: 'large', seed })),
+  ...[2, 7].map((seed) => new Land({ size: 'small', seed })),
+  ...[1, 5, 12, 33].map((seed) => new Land({ size: 'medium', seed })),
 ];
 const all = lands.flatMap((land) =>
   land.props.filter(({ kind }) => kind === 'shelter').map((shelter) => ({ land, shelter })),
@@ -21,7 +23,7 @@ describe('shelters', () => {
   test('are on every island, one of them close to the fire', () => {
     for (const land of lands) {
       const away = land.props.filter(({ kind }) => kind === 'shelter').map(({ x, z }) => Math.hypot(x, z));
-      expect(away.length).toBeGreaterThanOrEqual(3);
+      expect(away.length).toBeGreaterThanOrEqual(land.size === 'small' ? 2 : 3);
       expect(Math.min(...away)).toBeLessThan(land.clearing + 8);
     }
   });

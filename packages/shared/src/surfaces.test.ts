@@ -7,7 +7,7 @@ import { createRandom } from './random';
 import { BED, isInFire, surfaceAt, tentAround, topOf } from './surfaces';
 
 const FRAME = 1 / 60;
-const land = new Land({ kind: 'camp', seed: 5 });
+const land = new Land({ size: 'medium', seed: 5 });
 const all = (kind: PropKind) => land.props.filter((prop) => prop.kind === kind);
 
 const heightOf = (prop: Prop) => (topOf(prop, prop.x, prop.z) ?? 0) - prop.y;

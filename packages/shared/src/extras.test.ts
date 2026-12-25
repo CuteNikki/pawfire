@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 
 import { Extras } from './extras';
-import { Land } from './land';
+import { ISLAND_SIZES, Land } from './land';
 import { STANDING, step } from './movement';
 import { SEASONS } from './season';
 
-const LANDS = [1, 2, 3, 4, 5].map((seed) => new Land({ kind: seed === 5 ? 'hub' : 'camp', seed }));
+const LANDS = [1, 2, 3, 4, 5].map(
+  (seed) => new Land({ size: ISLAND_SIZES[seed % ISLAND_SIZES.length] ?? 'medium', seed }),
+);
 
 test('extras stand where nothing else does, and off the paths', () => {
   for (const land of LANDS) {

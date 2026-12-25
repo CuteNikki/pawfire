@@ -3,18 +3,26 @@ import { describe, expect, test } from 'bun:test';
 import { EVERYONES_CAMP, landOf } from './camps';
 import { BRIDGE, DOCK } from './deck';
 import { CELL } from './field';
-import { CAMPFIRE, GOAL_NAMES, Land, SEA_REACH, WADE_DEPTH } from './land';
+import { CAMPFIRE, GOAL_NAMES, ISLAND_SIZES, Land, SEA_REACH, WADE_DEPTH } from './land';
 import { beside } from './props';
 import { ROCKS } from './rock';
 
 const LANDS = [
-  ...Array.from({ length: 12 }, (_, i) => new Land({ kind: 'camp', seed: 7 + i * 1009 })),
-  new Land({ kind: 'hub', seed: 4 }),
+  ...Array.from({ length: 12 }, (_, i) => new Land({ size: 'medium', seed: 7 + i * 1009 })),
+  ...[3, 8, 21].map((seed) => new Land({ size: 'small', seed })),
+  ...[3, 8, 21].map((seed) => new Land({ size: 'large', seed })),
+  new Land({ size: 'huge', seed: 4 }),
 ];
-const each = LANDS.map((land) => [`${land.kind} ${land.seed}`, land] as const);
+const each = LANDS.map((land) => [`${land.size} ${land.seed}`, land] as const);
+
+test('islands of every size have more land than smaller ones', () => {
+  const areas = ISLAND_SIZES.map((size) => new Land({ size, seed: 5 }).area);
+  expect(areas).toEqual(areas.toSorted((a, b) => a - b));
+  expect((areas.at(-1) ?? 0) / (areas[0] ?? 1)).toBeGreaterThan(2.5);
+});
 
 test('the same seed makes the same island, and another one another', () => {
-  const [a, b, c] = [1, 1, 2].map((seed) => new Land({ kind: 'camp', seed }));
+  const [a, b, c] = [1, 1, 2].map((seed) => new Land({ size: 'medium', seed }));
   expect(a?.props).toEqual(b?.props ?? []);
   expect(a?.decks).toEqual(b?.decks ?? []);
   expect(a?.terrainHeight(31.7, -12.3)).toBe(b?.terrainHeight(31.7, -12.3) ?? 0);
@@ -152,7 +160,7 @@ describe('smaller camps', () => {
   });
 
   test('camps of their own have only the one in the middle', () => {
-    expect(new Land({ kind: 'camp', seed: 5 }).fires).toEqual([CAMPFIRE]);
+    expect(new Land({ size: 'medium', seed: 5 }).fires).toEqual([CAMPFIRE]);
   });
 });
 
@@ -170,7 +178,7 @@ test('signs only name what is too far away to see from there', () => {
 });
 
 test('bare ground is uneven, but never far from the ways and clearings that are kept free', () => {
-  const land = new Land({ kind: 'camp', seed: 5 });
+  const land = new Land({ size: 'medium', seed: 5 });
   const edges = Array.from({ length: 48 }, (_, i) => {
     const turn = (i / 48) * Math.PI * 2;
     let out = 3;

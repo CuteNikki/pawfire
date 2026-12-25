@@ -123,10 +123,13 @@ test('another island takes everyone back to the fire', () => {
   expect(inbox.at(-1)).toMatchObject({ type: 'about', about: { name: 'Elsewhere' } });
   owned.handle('mia', { type: 'details', details: { ...details, seed: 77 } });
   expect(inbox.slice(-2)).toMatchObject([{ type: 'about', about: { seed: 77 } }, { type: 'correct' }]);
+  // One of another size with the same seed is another one as well
+  owned.handle('mia', { type: 'details', details: { ...details, island: 'small', seed: 77 } });
+  expect(inbox.slice(-2)).toMatchObject([{ type: 'about', about: { island: 'small' } }, { type: 'correct' }]);
   const moved = inbox.at(-1);
   if (moved?.type !== 'correct') throw new Error('Still there');
-  expect(Math.hypot(moved.pose.x, moved.pose.z)).toBeLessThan(new Land(landOf({ seed: 77 })).clearing);
-  expect(owned.land.seed).toBe(77);
+  expect(Math.hypot(moved.pose.x, moved.pose.z)).toBeLessThan(new Land(landOf({ island: 'small', seed: 77 })).clearing);
+  expect([owned.land.size, owned.land.seed]).toEqual(['small', 77]);
 });
 
 test('a teleport is undone and nobody else sees it', () => {

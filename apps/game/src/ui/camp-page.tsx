@@ -91,9 +91,9 @@ export function CampPage({ session }: { session: Session }) {
           name: 'Island',
           content: (
             <IslandPicker
-              key={about.seed}
-              seed={about.seed}
-              onChange={(seed) => session.changeDetails({ ...about, seed })}
+              key={`${about.island} ${about.seed}`}
+              picked={about}
+              onChange={(picked) => session.changeDetails({ ...about, ...picked })}
             />
           ),
         },

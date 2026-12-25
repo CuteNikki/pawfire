@@ -1,4 +1,4 @@
-import { isLandSeed, type LandSeed } from './land';
+import { isIslandSize, isLandSeed, type IslandSize, type LandSeed } from './land';
 import type { Sky } from './sky';
 import { cleanText } from './text';
 
@@ -25,7 +25,9 @@ export interface CampDetails {
   /** One of `CAMP_SIZES`. */
   size: number;
   tags: Tag[];
-  /** What its island is made out of: the same one makes the same island. */
+  /** How big its island is. */
+  island: IslandSize;
+  /** What the island is made out of: the same one makes the same island. */
   seed: number;
 }
 
@@ -62,6 +64,7 @@ export const EVERYONES_CAMP: CampAbout = {
   accountsOnly: false,
   size: HUB_PLAYERS,
   tags: [],
+  island: 'huge',
   seed: 2,
 };
 
@@ -69,10 +72,7 @@ export const EVERYONES_CAMP: CampAbout = {
 export const isHub = ({ code }: Pick<CampAbout, 'code'>) => code === null;
 
 /** What it takes to make a camp's island. */
-export const landOf = ({ code, seed }: Pick<CampAbout, 'seed'> & Partial<CampAbout>): LandSeed => ({
-  kind: code === null ? 'hub' : 'camp',
-  seed,
-});
+export const landOf = ({ island, seed }: Pick<CampDetails, 'island' | 'seed'>): LandSeed => ({ size: island, seed });
 
 /** For an island that nobody has seen yet. */
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
@@ -105,12 +105,13 @@ const isTag = (value: unknown): value is Tag => TAGS.includes(value as Tag);
 /** Reads what someone wants their camp to be like, or returns null if something is wrong with it. */
 export function parseDetails(value: unknown): CampDetails | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, isPublic, accountsOnly = false, size, tags, seed } = value as Record<string, unknown>;
+  const { name, isPublic, accountsOnly = false, size, tags, island, seed } = value as Record<string, unknown>;
   if (
     typeof name !== 'string' ||
     typeof isPublic !== 'boolean' ||
     typeof accountsOnly !== 'boolean' ||
     !Array.isArray(tags) ||
+    !isIslandSize(island) ||
     !isLandSeed(seed)
   )
     return null;
@@ -119,5 +120,5 @@ export function parseDetails(value: unknown): CampDetails | null {
   // Always in the same order, and none of them twice
   const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
   if (found.length > MOST_TAGS) return null;
-  return { name: cleaned, isPublic, accountsOnly, size: Number(size), tags: found, seed };
+  return { name: cleaned, isPublic, accountsOnly, size: Number(size), tags: found, island, seed };
 }

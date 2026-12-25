@@ -18,6 +18,7 @@ const details: CampDetails = {
   accountsOnly: false,
   size: 2,
   tags: ['chill'],
+  island: 'large',
   seed: 4_294_967_295,
 };
 

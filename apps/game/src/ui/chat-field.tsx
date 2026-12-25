@@ -265,7 +265,7 @@ export function ChatField({ session }: { session: Session }) {
     const about = useStore.getState().camp?.about;
     if (!about) return;
     if (seed === null) {
-      addLine(null, `The seed of this island is ${about.seed}`);
+      addLine(null, `The seed of this island is ${about.seed}, and its size is ${about.island}`);
       return;
     }
     // Everyone's stays where it is, also on a server without accounts, where anyone can change the rest

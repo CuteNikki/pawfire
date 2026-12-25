@@ -24,12 +24,12 @@ export function burningNear(x: number, z: number): Point {
   return land.fires.filter((_, i) => isLit(i)).reduce((best, fire) => (away(fire) < away(best) ? fire : best));
 }
 
-export const isHere = ({ kind, seed }: LandSeed) => land.kind === kind && land.seed === seed;
+export const isHere = ({ size, seed }: LandSeed) => land.size === size && land.seed === seed;
 
 /** Goes to another island. Everything that stands on the old one has to be made anew. */
-export function moveTo({ kind, seed }: LandSeed) {
-  land = new Land({ kind, seed });
+export function moveTo({ size, seed }: LandSeed) {
+  land = new Land({ size, seed });
   extras = new Extras(land);
   lit.clear();
-  writeIsland({ kind, seed });
+  writeIsland({ size, seed });
 }

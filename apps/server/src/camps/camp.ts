@@ -168,7 +168,7 @@ export class Camp {
 
   /** What its owner wants it to be like. On another island, everyone starts at the fire. */
   private decide(details: CampDetails) {
-    const isMoved = details.seed !== this.about.seed;
+    const isMoved = details.seed !== this.about.seed || details.island !== this.about.island;
     this.about = { ...this.about, ...details };
     if (isMoved) {
       this.island = null;

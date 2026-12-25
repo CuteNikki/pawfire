@@ -15,7 +15,15 @@ import { Friends } from '../friends/friends';
 import { guestOf } from '../friends/guests';
 import { Parties } from './parties';
 
-const details: CampDetails = { name: 'Cozy corner', isPublic: false, accountsOnly: false, size: 4, tags: [], seed: 3 };
+const details: CampDetails = {
+  name: 'Cozy corner',
+  isPublic: false,
+  accountsOnly: false,
+  size: 4,
+  tags: [],
+  island: 'medium',
+  seed: 3,
+};
 const clock = { now: 0 };
 let friends: Friends;
 let parties: Parties;

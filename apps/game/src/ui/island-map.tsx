@@ -2,34 +2,38 @@ import { cn } from 'cn';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { LandSeed } from '@campfire/shared';
-import { MAP_WIDTH, mapOf } from '@/map/maps';
+import { MAP_WIDTH, mapOf, nameOf } from '@/map/maps';
 
 /** An island from above. The one from before stays until the next one is drawn. */
 export function IslandMap({
-  island: { kind, seed },
+  island: { size, seed },
+  compares = false,
   className,
   children,
 }: {
   island: LandSeed;
+  /** Drawn in the same scale as those of other sizes. */
+  compares?: boolean;
   className?: string;
   /** On top of it. */
   children?: ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [shown, setShown] = useState<string | null>(null);
-  const wanted = `${kind} ${seed}`;
+  const wanted = nameOf({ island: { size, seed }, compares });
 
   useEffect(() => {
     let isWanted = true;
-    void mapOf({ kind, seed }).then((picture) => {
+    const mapped = { island: { size, seed }, compares };
+    void mapOf(mapped).then((picture) => {
       if (!isWanted) return;
       canvas.current?.getContext('2d')?.drawImage(picture, 0, 0);
-      setShown(`${kind} ${seed}`);
+      setShown(nameOf(mapped));
     });
     return () => {
       isWanted = false;
     };
-  }, [kind, seed]);
+  }, [size, seed, compares]);
 
   return (
     <figure

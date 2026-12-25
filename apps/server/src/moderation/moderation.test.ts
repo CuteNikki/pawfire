@@ -26,7 +26,15 @@ import { moderationRoutes } from './routes';
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 const HOUR = 60 * 60_000;
-const details: CampDetails = { name: 'Cozy corner', isPublic: true, accountsOnly: false, size: 4, tags: [], seed: 3 };
+const details: CampDetails = {
+  name: 'Cozy corner',
+  isPublic: true,
+  accountsOnly: false,
+  size: 4,
+  tags: [],
+  island: 'medium',
+  seed: 3,
+};
 
 describe.skipIf(!url)('moderation', () => {
   const database = openDatabase(url ?? '');

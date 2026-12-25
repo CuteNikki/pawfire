@@ -1,9 +1,10 @@
 import { cos, hypot, sin } from './exact';
+import type { HangoutKind } from './hangouts';
 import { makeNoise } from './noise';
 import { smoothstep, type Point } from './props';
 import { between } from './random';
 
-/** What makes one kind of island different from another one. */
+/** What makes islands of one size different from others. */
 export interface Plan {
   /** Half the width of the square that holds it with its shallows, in metres. */
   half: number;
@@ -20,6 +21,20 @@ export interface Plan {
   hills: readonly [number, number];
   docks: number;
   bridges: number;
+  /** How far the bare ground around the fire reaches, in metres. */
+  clearing: number;
+  /** How much further apart everything stands at the camp than usual. */
+  wider: number;
+  /** How far from the fire players start, in metres. */
+  spawn: number;
+  /** The same for the signs, where ways leave the camp. */
+  signs: number;
+  /** More logs around the fire, and how far away. */
+  seats: { count: number; away: number } | null;
+  /** Its smaller camps. */
+  hangouts: readonly HangoutKind[];
+  /** How many roofs there are by the fire at most, and whether there's only one of each kind on the whole island. */
+  roofs: { fire: number; unique: boolean };
 }
 
 interface Round extends Point {

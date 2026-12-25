@@ -1,6 +1,7 @@
 import {
   BROWSER_BYTES,
   COUNTER_LENGTH,
+  isIslandSize,
   isLandSeed,
   KEPT_LOOKS,
   parseCollection,
@@ -110,8 +111,8 @@ export function readBrowser() {
 }
 
 export function readIsland(): LandSeed | null {
-  const { kind, seed } = read(ISLAND);
-  return (kind === 'camp' || kind === 'hub') && isLandSeed(seed) ? { kind, seed } : null;
+  const { size, seed } = read(ISLAND);
+  return isIslandSize(size) && isLandSeed(seed) ? { size, seed } : null;
 }
 export const writeIsland = (island: LandSeed) => write(ISLAND, island);
 

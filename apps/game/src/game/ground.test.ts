@@ -5,7 +5,7 @@ import { beside, topOf } from '@campfire/shared';
 import { groundAt } from './ground';
 import { land, moveTo } from './here';
 
-moveTo({ kind: 'camp', seed: 5 });
+moveTo({ size: 'medium', seed: 5 });
 const on = ({ x, z }: { x: number; z: number }) => groundAt(x, land.floorHeight(x, z), z);
 const [dock] = land.decks;
 if (!dock) throw new Error('No dock');

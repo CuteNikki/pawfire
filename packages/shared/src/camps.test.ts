@@ -13,13 +13,22 @@ test('codes are read however they are written', () => {
 });
 
 test('a camp has a name, a size and a few tags', () => {
-  const details = { name: 'Camp', isPublic: true, accountsOnly: true, size: 8, tags: ['quiet', 'chill'], seed: 12 };
+  const details = {
+    name: 'Camp',
+    isPublic: true,
+    accountsOnly: true,
+    size: 8,
+    tags: ['quiet', 'chill'],
+    island: 'large',
+    seed: 12,
+  };
   expect(parseDetails({ ...details, name: '  My\u200b   camp ', more: 1 })).toEqual({
     name: 'My camp',
     isPublic: true,
     accountsOnly: true,
     size: 8,
     tags: ['chill', 'quiet'],
+    island: 'large',
     seed: 12,
   });
   expect(parseDetails({ ...details, tags: ['chill', 'chill', 'loud'] })?.tags).toEqual(['chill']);
@@ -30,6 +39,8 @@ test('a camp has a name, a size and a few tags', () => {
     { isPublic: 'yes' },
     { accountsOnly: 1 },
     { tags: 'chill' },
+    { island: 'gigantic' },
+    { island: undefined },
     { seed: undefined },
     { seed: 1.5 },
     { seed: 2 ** 32 },

@@ -18,7 +18,7 @@ import { beside } from './props';
 import { HIGHEST_TOP, topOf } from './surfaces';
 
 const FRAME = 1 / 60;
-const land = new Land({ kind: 'camp', seed: 5 });
+const land = new Land({ size: 'medium', seed: 5 });
 const { spawn: SPAWN, props: PROPS } = land;
 const dock = land.decks[0] ?? { x: 0, z: 0, rotation: 0, length: 0 };
 /** Along the dock, and out into the sea. */
@@ -206,7 +206,7 @@ test('a floatie carries its wearer from the beach or the dock to the end of the 
 });
 
 test('whoever goes under washes up on dry, free sand that they get home from', () => {
-  for (const island of [land, new Land({ kind: 'camp', seed: 21 }), new Land({ kind: 'hub', seed: 4 })]) {
+  for (const island of [land, new Land({ size: 'medium', seed: 21 }), new Land({ size: 'huge', seed: 4 })]) {
     let tried = 0;
     for (let x = -island.half; x < island.half; x += 5.3) {
       for (let z = -island.half; z < island.half; z += 5.3) {

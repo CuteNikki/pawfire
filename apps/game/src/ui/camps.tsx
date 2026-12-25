@@ -206,6 +206,7 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
     accountsOnly: false,
     size: MAX_PLAYERS,
     tags: [],
+    island: 'medium',
     seed: newSeed(),
   }));
   /** Shown as it will be, and made by the server from the same changes. */
@@ -238,7 +239,7 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
           },
           {
             name: 'Island',
-            content: <IslandPicker isNew seed={details.seed} onChange={(seed) => change({ ...details, seed })} />,
+            content: <IslandPicker isNew picked={details} onChange={(picked) => change({ ...details, ...picked })} />,
           },
           {
             name: 'Time and weather',
