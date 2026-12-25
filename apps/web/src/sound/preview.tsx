@@ -7,7 +7,7 @@ import '../index.css';
 import { Button } from '@/components/ui/button';
 
 import { startTheme } from '../theme';
-import { recipeOf, SOUND_GROUPS, SOUND_NAMES, type SoundGroup, type SoundName } from './recipes';
+import { filesOf, recipeOf, SOUND_GROUPS, SOUND_NAMES, type SoundGroup, type SoundName } from './recipes';
 import { sounds } from './sounds';
 
 const TITLES: Record<SoundGroup, string> = {
@@ -25,6 +25,7 @@ const inWords = (name: SoundName) =>
 
 function OneSound({ name }: { name: SoundName }) {
   const { loops, variants = 1 } = recipeOf(name);
+  const count = filesOf(name)?.length ?? variants;
   const [isOn, setOn] = useState(false);
   useEffect(() => {
     if (!isOn) return;
@@ -46,9 +47,9 @@ function OneSound({ name }: { name: SoundName }) {
     >
       <Icon />
       {inWords(name)}
-      {variants > 1 && (
-        <span className='ml-auto text-xs text-muted-foreground' title={`${variants} different ones, in turn`}>
-          {variants}
+      {count > 1 && (
+        <span className='ml-auto text-xs text-muted-foreground' title={`${count} different ones, in turn`}>
+          {count}
         </span>
       )}
     </Button>
