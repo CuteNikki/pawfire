@@ -312,9 +312,4 @@ export const LANTERNS = HANGING.flatMap(([which, along, long]) => {
   return [[x, y - long, z, long] as const];
 });
 
-export function makeOldTrees(air: Air) {
-  const strings = LANTERNS.map(([x, y, z, long]) =>
-    firm(new THREE.CylinderGeometry(0.012, 0.012, long, 5).translate(x, y + long / 2, z), '#4a3a30'),
-  );
-  return makeLeafy('oldTree', air, OLD, strings);
-}
+export const makeOldTrees = (air: Air) => makeLeafy('oldTree', air, OLD);

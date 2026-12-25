@@ -32,7 +32,7 @@ function solid(parts: readonly THREE.BufferGeometry[], air: Air, material = snow
 
 // ---------------------------------------------------------------- The old tree
 
-const LANTERN = { paper: '#ffcf7a', wood: '#6b4630', half: 0.17, high: 0.4 };
+const LANTERN = { paper: '#ffcf7a', wood: '#6b4630', string: '#4a3a30', half: 0.17, high: 0.4 };
 
 /** The bench around its trunk, and the lanterns in its branches. */
 export function makeOldTree(air: Air) {
@@ -60,7 +60,10 @@ export function makeOldTree(air: Air) {
   const frames: THREE.BufferGeometry[] = [];
   const paper: THREE.BufferGeometry[] = [];
   const { half, high } = LANTERN;
-  for (const [x, y, z] of LANTERNS) {
+  const strings: THREE.BufferGeometry[] = [];
+  for (const [x, y, z, long] of LANTERNS) {
+    const string = new THREE.CylinderGeometry(0.012, 0.012, long, 5).translate(x, y + long / 2, z);
+    strings.push(wooden(string, LANTERN.string));
     paper.push(
       wooden(new THREE.CylinderGeometry(half * 0.82, half * 0.7, high - 0.06, 8), LANTERN.paper).translate(
         x,
@@ -75,10 +78,14 @@ export function makeOldTree(air: Air) {
       frames.push(wooden(new THREE.CylinderGeometry(wide, wide * 1.06, 0.05, 8), LANTERN.wood).translate(x, y + up, z));
     frames.push(wooden(new THREE.ConeGeometry(half * 1.15, 0.12, 8), LANTERN.wood).translate(x, y + 0.08, z));
   }
+  const lanterns = solid(frames, air);
+  // They glow, so dark spots and lines across the trunk would only look wrong
+  lanterns.castShadow = false;
   const group = new THREE.Group();
   group.add(
     bench,
-    solid(frames, air),
+    lanterns,
+    new THREE.Mesh(mergeGeometries(strings), seeThrough(toon({ vertexColors: true }), air, CLEARS.closest)),
     new THREE.Mesh(mergeGeometries(paper), new THREE.MeshBasicMaterial({ vertexColors: true })),
   );
   return group;
