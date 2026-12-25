@@ -21,7 +21,7 @@ const PARTY: Partial<Record<PartyNews['kind'], SoundName>> = {
   ended: 'left',
 };
 
-/** Everyone's bubbles are a little higher or lower than those of others, and always the same. */
+/** Everyone's notes are a little higher or lower than those of others, and always the same. */
 function voiceOf(name: string) {
   const sum = [...name].reduce((sum, letter) => (sum * 31 + (letter.codePointAt(0) ?? 0)) % 997, 7);
   return 2 ** ((sum / 997 - 0.5) * 0.6);

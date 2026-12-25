@@ -49,6 +49,43 @@ interface Recorded extends Sound {
 
 const { PI, sin } = Math;
 
+/** What messages are made of. Nothing in the world has notes, so that they stand out from all of it. */
+const NOTES = {
+  e5: 659,
+  g5: 784,
+  a5: 880,
+  b5: 988,
+  cis6: 1109,
+  d6: 1175,
+  e6: 1319,
+  fis6: 1480,
+  g6: 1568,
+};
+const MESSAGES = [
+  [NOTES.a5, NOTES.e6],
+  [NOTES.b5, NOTES.e6],
+  [NOTES.g5, NOTES.d6],
+  [NOTES.a5, NOTES.d6],
+];
+const WHISPERS = [
+  [NOTES.e6, NOTES.b5],
+  [NOTES.d6, NOTES.a5],
+];
+
+/** A clear, soft note that fades to about a third every `decay` seconds. */
+function note(pitch: number, decay: number) {
+  const samples = tone(decay * 7, pitch, hit(0.005, decay));
+  add(samples, tone(decay * 5, pitch * 2, hit(0.004, decay * 0.6)), 0, 0.3);
+  return add(samples, tone(decay * 3, pitch * 3, hit(0.003, decay * 0.3)), 0, 0.14);
+}
+/** One note after the other, `apart` seconds, with the last one the loudest. */
+function tune(apart: number, decay: number, pitches: readonly number[]) {
+  const last = pitches.length - 1;
+  const samples = silence(last * apart + decay * 7);
+  pitches.forEach((pitch, i) => add(samples, note(pitch, decay), i * apart, i === last ? 1 : 0.8));
+  return samples;
+}
+
 /** A small round pop, as of a finger out of a bottle: up if it ends higher, down if it ends lower. */
 function pop(from: number, to: number, seconds: number) {
   const samples = tone(seconds * 7, slide(from, to, seconds * 1.4), hit(0.003, seconds));
@@ -253,14 +290,24 @@ const RECIPES = {
   talkOff: { group: 'menus', level: 0.26, varies: 0.05, make: () => twice(0.045, [620, 480, 0.013], [440, 320, 0.02]) },
 
   // Messages
-  message: { group: 'messages', level: 0.8, varies: 0.05, files: recordings('message', 8) },
-  sent: { group: 'messages', level: 0.5, varies: 0.05, files: recordings('sent', 6) },
-  whisper: { group: 'messages', level: 0.6, varies: 0.05, files: recordings('whisper', 5) },
-  partyMessage: { group: 'messages', level: 0.75, varies: 0.05, files: recordings('partyMessage', 5) },
-  joined: { group: 'messages', level: 0.5, varies: 0.05, files: recordings('joined', 5) },
-  left: { group: 'messages', level: 0.35, varies: 0.05, files: recordings('left', 5) },
-  asked: { group: 'messages', level: 0.65, varies: 0.05, files: recordings('asked', 4) },
-  friendly: { group: 'messages', level: 0.6, varies: 0.05, files: recordings('friendly', 4) },
+  message: {
+    group: 'messages',
+    level: 0.38,
+    variants: MESSAGES.length,
+    make: (_, variant) => tune(0.085, 0.09, MESSAGES[variant] ?? []),
+  },
+  sent: { group: 'messages', level: 0.18, make: () => tune(0, 0.05, [NOTES.d6]) },
+  whisper: {
+    group: 'messages',
+    level: 0.25,
+    variants: WHISPERS.length,
+    make: (_, variant) => tune(0.12, 0.12, WHISPERS[variant] ?? []),
+  },
+  partyMessage: { group: 'messages', level: 0.39, make: () => tune(0.07, 0.09, [NOTES.a5, NOTES.cis6, NOTES.e6]) },
+  joined: { group: 'messages', level: 0.22, make: () => tune(0.11, 0.11, [NOTES.e5, NOTES.b5]) },
+  left: { group: 'messages', level: 0.16, make: () => tune(0.11, 0.11, [NOTES.b5, NOTES.e5]) },
+  asked: { group: 'messages', level: 0.38, make: () => tune(0.13, 0.12, [NOTES.b5, NOTES.b5, NOTES.fis6]) },
+  friendly: { group: 'messages', level: 0.37, make: () => tune(0.085, 0.11, [NOTES.g5, NOTES.b5, NOTES.d6, NOTES.g6]) },
 
   // Feet and paws
   grass: { group: 'world', level: 0.2, variants: 6, varies: 0.14, make: grassy },
