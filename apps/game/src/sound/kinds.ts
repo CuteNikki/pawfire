@@ -16,7 +16,7 @@ export const SOUND_KINDS = {
   fishing: ['whip', 'bobber', 'nibble', 'bite', 'reel', 'caught', 'special', 'missed'],
   fire: ['fire', 'flare', 'torch', 'lantern', 'out', 'sizzle'],
   hugs: ['clothes', 'pat'],
-  eating: ['munch'],
+  eating: ['munch', 'crunch', 'chew'],
 } as const satisfies Record<string, readonly SoundName[]>;
 
 export type SoundKind = keyof typeof SOUND_KINDS;

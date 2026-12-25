@@ -37,6 +37,8 @@ const MOUTH = new THREE.Vector3(0, -0.36, 0.93).normalize();
 /** When it's bitten into, in seconds, how much is left then, and how long eating takes until the stick is put away. */
 const BITES = [0.6, 1.3, 2] as const;
 const LEFT = [1, 0.68, 0.36, 0] as const;
+/** Everything has a crust by then. */
+const CRUST: readonly Stage[] = ['dark', 'burning'];
 const EATEN = 2.5;
 const EATING = 3.6;
 /** How big the flames on something that burns are, next to those of the campfire. */
@@ -165,6 +167,17 @@ export class Skewer {
   /** How many times it has been bitten into. */
   get bites() {
     return this.phase === 'eat' ? BITES.filter((bite) => this.time >= bite).length : 0;
+  }
+
+  /** Whether nothing is left of it. */
+  get isEaten() {
+    return this.bites === BITES.length;
+  }
+
+  /** Whether it crunches. */
+  get isCrisp() {
+    const food = this.snack?.food;
+    return food === 'corn' || (food === 'bread' && this.stage === 'golden') || CRUST.includes(this.stage);
   }
 
   /** What it is that they could offer someone, if there's something. */

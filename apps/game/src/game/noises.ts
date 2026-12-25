@@ -28,6 +28,8 @@ const DRIFTING = 0.4;
  * they beat it and bubbles come up for those who go under, in seconds.
  */
 const EVERY = { pat: 0.42, stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
+/** When someone chews after the last bite, in seconds after that. */
+const CHEWS = [0.72, 1.08, 1.5] as const;
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
 const CAST = { whip: 0.3, lands: 0.95 };
 /** Things smaller than this sound like the bobber, and those larger than the other one make a big splash. */
@@ -237,7 +239,10 @@ export class Noises {
   }
 
   private cook({ pose, skewer }: Avatar, last: Before, now: Before, isMe: boolean) {
-    if (now.bites > last.bites) this.at(pose, 'munch', REACH.steps);
+    if (now.bites > last.bites) {
+      this.at(pose, skewer.isCrisp ? 'crunch' : 'munch', REACH.steps);
+      if (skewer.isEaten) for (const after of CHEWS) this.at(pose, 'chew', REACH.steps, { after });
+    }
     if (now.charred && !last.charred) this.at(pose, 'flare', REACH.usual, { volume: 0.45, pitch: 1.3 });
     if (now.meal === last.meal) return;
     if (now.meal === 'roast') this.at(pose, 'clothes', REACH.steps, { volume: 0.7 });

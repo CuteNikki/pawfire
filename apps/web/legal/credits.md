@@ -20,6 +20,7 @@ These don't have to be, as they're in the public domain. Thank you anyway:
 - **Breaking waves:** earthcalling
 - **Rain in the fire:** natalie
 - **Bees:** soerena
+- **Eating:** stephan and russiandoll
 
 ## Fonts and icons
 

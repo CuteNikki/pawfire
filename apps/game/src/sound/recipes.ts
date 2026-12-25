@@ -159,22 +159,6 @@ function flutter(random: Random) {
   return samples;
 }
 
-/** Teeth go through something soft with a thin crust: it gives way all at once, and then a little more. */
-function munch(random: Random) {
-  const samples = silence(0.34);
-  const parts = [
-    { at: 0, volume: 1 },
-    { at: between(random, 0.09, 0.14), volume: between(random, 0.35, 0.6) },
-  ];
-  for (const { at, volume } of parts) {
-    const crust = crackle(0.1, random, 26, 0.0035, (time) => Math.exp(-time / 0.03));
-    add(samples, filter(filter(crust, 'low', between(random, 1700, 2300)), 'high', 260), at, volume * 2.2);
-    add(samples, shape(filter(noise(0.12, random), 'low', 620), hit(0.012, 0.022)), at, volume * 1.7);
-    add(samples, thud(between(random, 115, 145), 0.02), at, volume * 0.5);
-  }
-  return samples;
-}
-
 /** A step on a blanket: a dull pat, and the fabric shifts a little under it. */
 function padded(random: Random) {
   const samples = silence(0.24);
@@ -438,8 +422,11 @@ const RECIPES = {
   rustle: { group: 'world', level: 0.4, varies: 0.15, files: recordings('rustle', 6) },
   /** The one on a collar: a little ball that jumps around in it. */
   bell: { group: 'world', level: 0.27, varies: 0.06, files: recordings('bell', 5) },
+  /** A bite of something soft or of something crisp, and how it's chewed after the last one. */
+  munch: { group: 'world', level: 0.42, varies: 0.08, files: recordings('munch', 8) },
+  crunch: { group: 'world', level: 0.42, varies: 0.08, files: recordings('crunch', 8) },
+  chew: { group: 'world', level: 0.3, varies: 0.1, files: recordings('chew', 4) },
   /** Whatever someone wears, as they move. */
-  munch: { group: 'world', level: 0.34, variants: 8, varies: 0.12, make: munch },
   clothes: {
     group: 'world',
     level: 0.16,
