@@ -443,13 +443,9 @@ const RECIPES = {
       return samples;
     },
   },
-  pat: {
-    group: 'world',
-    level: 0.24,
-    variants: 4,
-    varies: 0.12,
-    make: (random) => add(thud(120, 0.03), shape(filter(noise(0.16, random), 'low', 900), hit(0.01, 0.03)), 0, 0.9),
-  },
+  /** A paw comes down on fur, or goes over it. */
+  pat: { group: 'world', level: 0.56, varies: 0.1, files: recordings('pat', 8) },
+  stroke: { group: 'world', level: 0.62, varies: 0.1, files: recordings('stroke', 6) },
   wings: { group: 'world', level: 0.34, variants: 6, varies: 0.12, make: flutter },
 
   // Water

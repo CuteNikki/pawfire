@@ -24,10 +24,10 @@ const PUDDLE = { volume: 0.7, pitch: 1.25 };
 /** Someone slower than this in the water isn't getting anywhere, in m/s. */
 const DRIFTING = 0.4;
 /**
- * How often a paw comes down for a pat, how often paws pull through the water, however fast someone swims, and how often
- * they beat it and bubbles come up for those who go under, in seconds.
+ * How often paws pull through the water, however fast someone swims, and how often they beat it and bubbles come up for
+ * those who go under, in seconds.
  */
-const EVERY = { pat: 0.42, stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
+const EVERY = { stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
 /** When someone chews after the last bite, in seconds after that. */
 const CHEWS = [0.72, 1.08, 1.5] as const;
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
@@ -68,7 +68,9 @@ interface Before {
   bell: number;
   rises: boolean;
   silent: number;
-  /** How long until the next pat or splash, in seconds. */
+  /** How often their paw came down on someone's head. */
+  pats: number;
+  /** How long until the next splash, in seconds. */
   next: number;
 }
 
@@ -169,6 +171,7 @@ export class Noises {
         bell: cat.bellSpeed,
         rises: false,
         silent: 0,
+        pats: cat.pats?.count ?? 0,
         next: 0,
       };
       const last = this.before.get(id);
@@ -186,7 +189,7 @@ export class Noises {
       if (now.lit !== last.lit) this.at(pose, now.lit ? lamp.kind : 'out');
       if (now.emote && now.emote !== last.emote && now.emote !== 'pat')
         this.at(pose, 'clothes', REACH.steps, { volume: now.emote === 'hug' ? 1 : 0.5 });
-      if (cat.isPatting) this.again(now, EVERY.pat, () => this.at(cat.headTop(), 'pat', REACH.steps));
+      if (cat.pats && now.pats !== last.pats) this.at(cat.headTop(), cat.pats.how, REACH.steps);
       this.sink(pose, cat.sinking, now);
     }
     this.torch.set(torch.volume * 0.4, torch.side);

@@ -442,6 +442,16 @@ const sleep: Take = (pose, time) => {
   pose.tailLift = -0.3;
 };
 
+/** How quickly a paw goes over someone's fur, or up and down on it, and how long it takes to follow, in seconds. */
+const PATS = { stroke: 8, pat: 6, behind: 0.07 };
+/** What a paw does for a pat, by which way of doing it that is, and how often it has done so. */
+export function patsUntil(style: number, time: number) {
+  const how = style === 0 ? 'stroke' : 'pat';
+  // Each stroke begins where the last one turned around
+  const turned = how === 'stroke' ? 0.5 : 0;
+  return { how, count: Math.floor(((time - PATS.behind) * PATS[how]) / Math.PI - turned) } as const;
+}
+
 /** The different ways to do everything, described for one side: half of the time they're mirrored. */
 export const POSES: Record<Action, readonly Take[]> = {
   idle: [
@@ -1121,12 +1131,12 @@ export const POSES: Record<Action, readonly Take[]> = {
     // Stroking
     (pose, time) => {
       reachOut(pose, time, 0);
-      pose.reachSide = sin(time * 8) * 0.09;
+      pose.reachSide = sin(time * PATS.stroke) * 0.09;
     },
     // Pat, pat, pat
     (pose, time) => {
       reachOut(pose, time, 0);
-      pose.reachUp = abs(sin(time * 6)) * 0.09;
+      pose.reachUp = abs(sin(time * PATS.pat)) * 0.09;
     },
   ],
   hug: [

@@ -25,6 +25,7 @@ import {
   enjoy,
   flail,
   mirrored,
+  patsUntil,
   perform,
   POSES,
   REST,
@@ -551,6 +552,11 @@ export class Cat {
   /** Whether its paw is where it reaches for. */
   get isPatting() {
     return this.emote === 'pat' && Math.max(this.joints.leftReach, this.joints.rightReach) > 0.6;
+  }
+
+  /** How it pats someone, and how often its paw came down by now. */
+  get pats() {
+    return this.isPatting ? patsUntil(this.takes.style, this.emoteTime) : null;
   }
 
   /** How many steps it has taken. */
