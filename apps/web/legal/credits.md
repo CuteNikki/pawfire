@@ -4,16 +4,15 @@ Pawfire's animals, islands and pictures are made for it, and so are most of its 
 
 ## Recordings
 
-These have to be named, and it's well deserved. All of them were changed for the game: cut, made slower or deeper, and mixed.
+This one has to be named, and it's well deserved. It was changed for the game: cut, made slower and deeper, and mixed.
 
 - **The campfire and its flare:** [Campfire sound ambience](https://commons.wikimedia.org/wiki/File:Campfire_sound_ambience.ogg) by Glaneur de sons, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-- **Nibbles and bites while fishing:** [Roue libre Campagnolo](https://commons.wikimedia.org/wiki/File:Roue_libre_Campagnolo.oga) by Ludovic Péron, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The game's versions are under the same license, and they are in [its repository](https://github.com/CuteNikki/pawfire/tree/main/apps/game/src/sound/recordings).
 
-These don't have to be, as they're in the public domain. Thank you anyway:
+The others don't have to be, as they're in the public domain. Thank you anyway:
 
 - **Rain:** kvgarlic
-- **Splashes and drops:** gradha, DrTrumpet and stephan
-- **The bobber, puddles, the fishing reel and the rod:** the [USC and Sunset Editorial sound effects](https://archive.org/details/Red_Library_Water_2)
+- **Drops:** gradha, DrTrumpet and stephan
+- **Birds taking off, splashes, puddles and fishing:** the [USC and Sunset Editorial sound effects](https://archive.org/details/Red_Library_Water_2)
 - **Thunder, bells and a knock on wood:** stephan
 - **Gulls:** avphillips
 - **Waves and rustling leaves:** Dsw4
