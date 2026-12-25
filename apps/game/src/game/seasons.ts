@@ -12,6 +12,8 @@ const TURNS = 4;
 
 /** The leaves of trees in fall, and in blossom in spring. */
 export const FALL_LEAVES = ['#ea8a35', '#d9572f', '#efb83a'] as const;
+/** Those of birches in fall. */
+export const GOLDEN = ['#f7c63f', '#ffd95e', '#f3b235'] as const;
 export const BLOSSOM = '#ffb9cf';
 
 /** The season around the player, on its way from one to the next. */

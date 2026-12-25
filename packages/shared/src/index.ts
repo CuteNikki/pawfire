@@ -25,6 +25,7 @@ export * from './saves';
 export * from './season';
 export * from './shelters';
 export * from './sky';
+export * from './spots';
 export * from './surfaces';
 export * from './text';
 export * from './time';

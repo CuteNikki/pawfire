@@ -25,6 +25,8 @@ const DROPS_FROM: Record<Soaked, { drips: number; flung: number; top: number }> 
 const SURFACE = 0.015;
 /** How often someone who stands in the water makes a ring, in seconds. */
 const EVERY = 1.5;
+/** How many of them someone makes a second who walks through a hot spring. */
+const RIPPLES = 5;
 /** How fast someone has to come down to make a splash, in m/s. */
 const HARD = 1.5;
 
@@ -199,9 +201,15 @@ export class Splashes {
         this.onJumpIn(x, z, strength);
         this.rise(x, z, strength);
       }
+      const warm = land.inSpring({ x, y, z });
+      if (warm > 0 && falls > HARD) this.puddle({ x, y: y + warm, z }, Math.min(1, falls / 6));
       const moving = speed > 0.1;
       // Starting a moment after it stops
       last.next = moving ? 0.3 : last.next - seconds;
+      if (warm > 0 && (last.next <= 0 || (moving && Math.random() < seconds * RIPPLES))) {
+        this.ring(x, z, moving ? 0.3 : 0.42, y + warm);
+        last.next = EVERY;
+      }
       if (wet && y > -1) {
         if (last.next <= 0) {
           this.ring(x, z, 0.42);

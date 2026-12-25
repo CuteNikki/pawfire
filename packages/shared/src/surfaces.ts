@@ -4,6 +4,7 @@ import type { Land } from './land';
 import { seenFrom, type Prop, type PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
 import { floorBelow, pushOutOf, roofOver, SHELTER_KINDS, shelterKind, SHELTERS, type Shelter } from './shelters';
+import { OLD_TREE, WRECK, wreckWidth } from './spots';
 
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
@@ -27,6 +28,8 @@ const FEET_RADIUS = 0.14;
 export const STEP_HEIGHT = 0.45;
 const CLOTH = 0.045;
 const FIRE = { radius: 0.95, height: 0.45 };
+/** Nobody gets over a trunk, in metres. */
+const TREE_HEIGHT = 9;
 
 /** A flat shape: a rectangle with round corners, or a circle if it has no sides. */
 interface Outline {
@@ -140,6 +143,29 @@ const rail: Shape = {
   },
 };
 
+const oldTree: Shape = {
+  height: TREE_HEIGHT,
+  reach: OLD_TREE.bench.to,
+  top: (x, z) => {
+    const away = Math.hypot(x, z);
+    return away < OLD_TREE.bench.from || away > OLD_TREE.bench.to ? null : OLD_TREE.bench.height;
+  },
+  outline: (y) => ({ halfX: 0, halfZ: 0, radius: y < OLD_TREE.bench.height ? OLD_TREE.bench.to : OLD_TREE.trunk }),
+};
+
+/** Its deck leans to one side. */
+const deckOfWreck = (x: number) => WRECK.deck + x * Math.tan(WRECK.tilt);
+const wreck: Shape = {
+  height: deckOfWreck(WRECK.wide),
+  reach: WRECK.half,
+  top: (x, z) => (Math.abs(z) > WRECK.half || Math.abs(x) > wreckWidth(z / WRECK.half) ? null : deckOfWreck(x)),
+  outline: (_y, _x, z) => ({
+    halfX: wreckWidth(Math.min(1, Math.max(-1, z / WRECK.half))),
+    halfZ: WRECK.half,
+    radius: 0,
+  }),
+};
+
 /** In how many heights and ways around a rock is measured. */
 const [LEVELS, WAYS] = [24, 40];
 const levelOf = (part: number) => Math.min(LEVELS - 1, Math.max(0, Math.floor(part * LEVELS)));
@@ -181,6 +207,8 @@ const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
   shelter: SHELTER_KINDS.map((kind) => makeShelter(SHELTERS[kind])),
   campfire: [campfire],
   rail: [rail],
+  oldTree: [oldTree],
+  wreck: [wreck],
   rock: ROCKS.map((_, kind) => makeRock(kind)),
 };
 const shapeOf = ({ kind, shape }: Prop) => SHAPES[kind]?.[shape];

@@ -78,6 +78,9 @@ interface Before {
 /** How loud someone is for how fast they are. */
 const effort = ({ speed }: Pose) => 0.4 + 0.6 * Math.min(1, speed / RUNNING);
 
+const isInWater = (pose: Pose) =>
+  (pose.y < -IN_WATER && land.terrainHeight(pose.x, pose.z) < 0) || land.inSpring(pose) > 0;
+
 const isAfloat = ({ cat, pose }: Avatar) =>
   cat.hasFloatie && pose.y < AFLOAT - FLOAT_DEPTH && land.terrainHeight(pose.x, pose.z) < -FLOAT_DEPTH;
 
@@ -96,7 +99,7 @@ export class Noises {
   /** A foot comes down, harder the faster they are. `extra` is for those who come down on both. */
   step(pose: Pose, id: string, isMe: boolean, extra = 1) {
     const { x, y, z } = pose;
-    if (y < -IN_WATER && land.terrainHeight(x, z) < 0) {
+    if (isInWater(pose)) {
       // Those with a floatie don't reach the ground
       if (!this.before.get(id)?.afloat) this.at(pose, 'wade', REACH.usual, { volume: effort(pose) });
       return;
@@ -117,7 +120,7 @@ export class Noises {
 
   /** Back on the ground, up to 1 for the hardest landing. */
   land(pose: Pose, strength: number, id: string, isMe: boolean) {
-    if (pose.y < -IN_WATER && land.terrainHeight(pose.x, pose.z) < 0) return;
+    if (isInWater(pose)) return;
     this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
     // The splash of both feet has all there is to hear of a step
     if (feltAt(pose.x, pose.y, pose.z) === 'puddle')

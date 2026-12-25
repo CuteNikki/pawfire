@@ -7,7 +7,7 @@ import { feltAt } from './ground';
 import { land } from './here';
 import { grassColor, type Plants } from './plants';
 import { litFromAbove, sameFromBehind, type Spot } from './scatter';
-import { BLOSSOM, drawn, FALL_LEAVES, lotOf, shareOf } from './seasons';
+import { BLOSSOM, drawn, FALL_LEAVES, GOLDEN, lotOf, shareOf } from './seasons';
 import { SETTLED } from './settled';
 
 const PUFFS = 260;
@@ -98,11 +98,15 @@ const OFTEN: Record<Nature, number> = { spring: 7, summer: 3, fall: 10, winter: 
 const DRY = new THREE.Color('#e3c368');
 const LEAVES = {
   oak: ['#93cc6b', '#a9cf62', '#d8c755', '#e8a94e'],
+  birch: ['#b9d968', '#cfdc62', '#f2cf5a'],
+  oldTree: ['#93cc6b', '#a9cf62', '#a3d271'],
   pine: ['#4b8f5b', '#5ca262', '#8a7a4c'],
 };
 /** Where on a tree they come off: how far out, and how high up, in metres for one that isn't scaled. */
 const CROWN = {
   oak: { reach: [0.9, 1.7], height: [2.3, 3.2] },
+  birch: { reach: [0.4, 0.9], height: [2.4, 4.4] },
+  oldTree: { reach: [1.5, 4.2], height: [4, 5.4] },
   pine: { reach: [0.7, 1.3], height: [1.6, 3] },
 } as const;
 
@@ -208,7 +212,9 @@ export class Particles {
   nature: Nature = 'summer';
 
   private trees = land.props.flatMap((prop) =>
-    prop.kind === 'oak' || prop.kind === 'pine' ? [{ ...prop, kind: prop.kind }] : [],
+    prop.kind === 'oak' || prop.kind === 'pine' || prop.kind === 'birch' || prop.kind === 'oldTree'
+      ? [{ ...prop, kind: prop.kind }]
+      : [],
   );
 
   /** `plants` lose something when someone walks through them. */
@@ -420,7 +426,7 @@ export class Particles {
     this.toFall += seconds * OFTEN[this.nature] * this.amount;
     for (; this.toFall >= 1; this.toFall--) {
       const near = this.trees.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING);
-      const oaks = near.filter(({ kind }) => kind === 'oak');
+      const oaks = near.filter(({ kind }) => kind !== 'pine');
       const tree = pick(oaks.length && random() < (this.nature === 'summer' ? 0.6 : 0.9) ? oaks : near);
       if (!tree) continue;
       const { reach, height }: Record<'reach' | 'height', readonly [number, number]> = CROWN[tree.kind];
@@ -430,13 +436,14 @@ export class Particles {
         tree.y + any(...height) * tree.scale,
         tree.z + Math.sin(turn) * out,
       );
-      const isOak = tree.kind === 'oak';
+      const isRound = tree.kind !== 'pine';
       // The same half of them as in their shader
-      const blossoms = isOak && this.nature === 'spring' && lotOf(tree) < 0.5;
+      const blossoms =
+        this.nature === 'spring' && (tree.kind === 'oldTree' || (tree.kind === 'oak' && lotOf(tree) < 0.5));
       const color = blossoms
         ? BLOSSOM
-        : isOak && this.nature === 'fall'
-          ? drawn(FALL_LEAVES, tree)
+        : isRound && this.nature === 'fall'
+          ? drawn(tree.kind === 'birch' ? GOLDEN : FALL_LEAVES, tree)
           : pick(LEAVES[tree.kind]);
       this.flake(blossoms ? 'petal' : 'leaf', at, color ?? '#fff', new THREE.Vector3());
     }

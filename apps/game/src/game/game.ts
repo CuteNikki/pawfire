@@ -1109,7 +1109,14 @@ export class Game {
     for (const lamp of lamps) lamp.update(seconds);
     this.lampLights.update([...lamps, ...this.world.island.otherFires(eyes)], eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
-    this.world.island.update(seconds, visitors, this.orbit.camera, eyes);
+    this.world.island.update(
+      seconds,
+      visitors,
+      this.orbit.camera,
+      eyes,
+      this.sky.dark,
+      this.renderer.domElement.height,
+    );
     const { rain, snow } = this.weatherNow.now;
     this.world.creatures.update(
       seconds,

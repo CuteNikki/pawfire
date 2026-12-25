@@ -1,4 +1,4 @@
-import { makeCoast, type Plan } from './coast';
+import { makeCharacter, makeCoast, type Character, type Plan, type Round } from './coast';
 import { BRIDGE, deckTop, DOCK, postsAlong, type Deck } from './deck';
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
@@ -10,6 +10,17 @@ import { between, createRandom } from './random';
 import { makeRiver, type River } from './river';
 import { ROCKS } from './rock';
 import { SHELTER_KINDS, shelterKind, SHELTERS, type Shelter, type ShelterKind } from './shelters';
+import {
+  BIRCHES,
+  SPOT_KINDS,
+  SPOT_PLACES,
+  SPOTS_APART,
+  SPRING,
+  STANDS,
+  STONES,
+  type Spot,
+  type SpotKind,
+} from './spots';
 import { smoothed, STRIDE, Trails } from './trails';
 
 /**
@@ -49,6 +60,7 @@ const PLANS: Record<IslandSize, Plan> = {
     signs: 9.5,
     seats: null,
     hangouts: [],
+    spots: 1,
     roofs: { fire: 1, unique: false },
   },
   medium: {
@@ -67,6 +79,7 @@ const PLANS: Record<IslandSize, Plan> = {
     signs: 9.5,
     seats: null,
     hangouts: [],
+    spots: 2,
     roofs: { fire: 1, unique: false },
   },
   large: {
@@ -85,6 +98,7 @@ const PLANS: Record<IslandSize, Plan> = {
     signs: 12,
     seats: { count: 7, away: 6 },
     hangouts: ['lookout', 'cove', 'grove'],
+    spots: 3,
     roofs: { fire: 1, unique: true },
   },
   huge: {
@@ -103,6 +117,7 @@ const PLANS: Record<IslandSize, Plan> = {
     signs: 15,
     seats: { count: 9, away: 6.6 },
     hangouts: ['lookout', 'cove', 'grove', 'meadow'],
+    spots: 5,
     roofs: { fire: 2, unique: true },
   },
 };
@@ -185,7 +200,7 @@ const ROOFS = {
   behind: -0.45,
 };
 /** Which ones there are around the fires, and where the ways lead: one of those, or else a hut. */
-const ROOFS_BY: Record<'fire' | Goals['to'], readonly ShelterKind[]> = {
+const ROOFS_BY: Record<'fire' | Exclude<Goals['to'], SpotKind>, readonly ShelterKind[]> = {
   fire: ['hut', 'round', 'long'],
   dock: ['mushroom', 'hut', 'boat', 'round'],
   beach: ['boat', 'round'],
@@ -193,8 +208,12 @@ const ROOFS_BY: Record<'fire' | Goals['to'], readonly ShelterKind[]> = {
   lookout: ['round', 'hut'],
   meadow: ['mushroom', 'long'],
   clearing: ['mushroom', 'round'],
+  // There are tents in the woods
   grove: [],
+  isle: [],
 };
+
+const isRoofed = (to: Goal): to is Exclude<Goal, SpotKind> => to in ROOFS_BY;
 
 /** Half the width of the ways, in metres. */
 const WAY = { main: 1.4, trail: 1 };
@@ -219,9 +238,17 @@ const MEETS = 1.6;
 const SIGN = { aside: 2.5, apart: 4, sight: 18 };
 
 /** How far branches reach, in metres, for a tree that isn't scaled. */
-const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
+const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1, birch: 1.05 };
 /** How many grow on 100 square metres of land. */
 const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
+/** Moves where the woods begin: more of the island is one, or less of it. */
+const WOODED: Record<Character['woods'], number> = { few: 0.6, some: 0, many: -0.55 };
+/** How many more hills there are than usual, how high all but the first one are, and how high that one is, in metres. */
+const HILLY: Record<Character['hills'], { times: number; height: [number, number]; first: [number, number] }> = {
+  few: { times: 0.2, height: [1, 2.2], first: [5.2, 6.4] },
+  some: { times: 1, height: [1.4, 4.6], first: [5.2, 7.6] },
+  many: { times: 1.7, height: [2.4, 5.6], first: [7, 8.6] },
+};
 
 /**
  * Whatever stands at the camp makes room for the ways, by going around the fire in steps of `turn` radians. It takes up
@@ -231,7 +258,7 @@ const ASIDE = { turn: 0.05, tries: 100 };
 const TAKES = { tent: 3, tree: 1.6, small: 0.6 };
 
 /** Where a way leads. */
-export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing' | HangoutKind;
+export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing' | HangoutKind | SpotKind;
 export const GOAL_NAMES: Record<Goal, string> = {
   dock: 'Dock',
   lookout: 'Lookout',
@@ -240,6 +267,14 @@ export const GOAL_NAMES: Record<Goal, string> = {
   grove: 'Grove',
   meadow: 'Meadow',
   cove: 'Cove',
+  isle: 'Isle',
+  oldTree: 'Old tree',
+  stones: 'Stone circle',
+  spring: 'Hot spring',
+  flowers: 'Flower field',
+  birches: 'Birch wood',
+  wreck: 'Wreck',
+  lighthouse: 'Lighthouse',
 };
 
 export interface Way {
@@ -284,6 +319,16 @@ const ROOM = { reach: 7.5, way: 5, tent: 5 };
 /** A fire on the beach is this high above the sea, with nothing around it lower than `least`, and there is water this far out from it, in metres. */
 const SHORE = { low: 0.45, high: 0.95, least: 0.05, slope: 0.5, reach: 4, water: [12, 18, 26, 34] } as const;
 
+/**
+ * The other places are as far from everything else as they can be, but at least `apart` from it, and so far from the
+ * river, in metres. `far` is how much each metre from the camp counts next to that.
+ */
+const FINDS = { apart: 17, river: 9, least: 26, tries: 2500, far: 0.12 };
+/** On an isle: how far its fire and the other place are from its middle, and how far it's level and up to where it's as usual, in metres. */
+const APART = { fire: 4.4, place: 4.8, inner: 8, outer: 12, height: 1.15 };
+/** What is made level gets as high as the ground around it this much further out, in metres. */
+const LEVELED = 3.5;
+
 /** How often to look for a better island, and how much of its land has to be in one piece. */
 const ATTEMPTS = 24;
 const WHOLE = 0.9;
@@ -308,10 +353,16 @@ export class Land {
   readonly river: River | null;
   readonly decks: readonly Deck[];
   readonly ways: readonly Way[];
-  /** Where the floaties hang, one by each dock. */
+  /** Where the floaties hang, one by each dock, and one on the isle. */
   readonly racks: readonly Prop[];
   /** Smaller places to be, each with a fire. */
   readonly hangouts: readonly Hangout[];
+  /** Places that are something special. */
+  readonly spots: readonly Spot[];
+  /** The hot springs among them, and how high their water is. */
+  readonly springs: readonly (Point & { water: number })[];
+  /** What the island looks like as a whole. */
+  readonly character: Character;
   /** All campfires there are, the one in the middle first. */
   readonly fires: readonly Point[];
   /** Everything that always stands there. */
@@ -340,6 +391,8 @@ export class Land {
   /** Where the beach is that a way leads to. */
   private strand: Point | null = null;
   private strandNoise: Noise;
+  /** What is made level, and how high it is there. */
+  private leveled: { x: number; z: number; inner: number; outer: number; height: number }[] = [];
   /** Moves the pattern of woods and meadows. */
   private shift: Point;
 
@@ -355,10 +408,11 @@ export class Land {
     const shift = randomFor(1);
     this.shift = { x: between(shift, -500, 500), z: between(shift, -500, 500) };
     // Until there's one with a river and a place for a bridge, and without a big piece of it far off
-    let [coast, river, bridges] = this.draw(randomFor(2), randomFor(3), randomFor(4));
-    for (let attempt = 1; attempt < ATTEMPTS && !(river && bridges.length && isWhole(coast, plan)); attempt++) {
+    this.character = makeCharacter(randomFor(10));
+    let [coast, isle, river, bridges] = this.draw(randomFor(2), randomFor(3), randomFor(4));
+    for (let attempt = 1; attempt < ATTEMPTS && !(river && bridges.length && isWhole(coast, isle, plan)); attempt++) {
       const part = 100 + attempt * 10;
-      [coast, river, bridges] = this.draw(randomFor(part), randomFor(part + 1), randomFor(part + 2));
+      [coast, isle, river, bridges] = this.draw(randomFor(part), randomFor(part + 1), randomFor(part + 2));
     }
     this.coast = coast;
     this.river = river;
@@ -375,6 +429,9 @@ export class Land {
     const rough = new Trails(plan.half, [CAMPFIRE], this.effort, links, seed);
     const goals = this.placeGoals(randomFor(6), rough);
     this.hangouts = this.placeHangouts(randomFor(8), rough, goals);
+    const apart = isle && this.settle(randomFor(11), isle);
+    if (apart) this.hangouts = [...this.hangouts, apart.hangout];
+    this.spots = [...this.placeSpots(randomFor(12), rough, goals, apart?.spot.kind), ...(apart ? [apart.spot] : [])];
     this.fires = [CAMPFIRE, ...this.hangouts];
     const [first] = goals;
     const out = first && rough.wayTo(first.at).find((spot) => hypot(spot.x, spot.z) > plan.level[0]);
@@ -384,7 +441,7 @@ export class Land {
     const edge = plan.clearing;
     const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge));
     // How far squares are from the ways there are so far, in metres
-    const apart = new Map<number, number>();
+    const beaten = new Map<number, number>();
     const squareAt = (x: number, z: number) =>
       Math.round((x + plan.half) / STRIDE) * 1024 + Math.round((z + plan.half) / STRIDE);
     const tread = (way: readonly Point[]) => {
@@ -392,7 +449,7 @@ export class Land {
         for (let dx = -SHARED.wide; dx <= SHARED.wide; dx += STRIDE) {
           for (let dz = -SHARED.wide; dz <= SHARED.wide; dz += STRIDE) {
             const square = squareAt(x + dx, z + dz);
-            apart.set(square, Math.min(apart.get(square) ?? Infinity, hypot(dx, dz)));
+            beaten.set(square, Math.min(beaten.get(square) ?? Infinity, hypot(dx, dz)));
           }
         }
       }
@@ -405,10 +462,11 @@ export class Land {
     const cost = (x: number, z: number) => {
       if (hypot(x, z) < edge - 1) return null;
       if (this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way)) return null;
+      if (this.spots.some((one) => hypot(one.x - x, one.z - z) < SPOT_PLACES[one.kind].way)) return null;
       if (tents.some((tent) => flatDistance(tent, { x, z }) < ROOM.tent)) return null;
       const effort = this.effort(x, z);
       if (effort === null) return null;
-      const away = apart.get(squareAt(x, z)) ?? Infinity;
+      const away = beaten.get(squareAt(x, z)) ?? Infinity;
       const beside = away < 1 ? SHARED.easier : 1 + Math.max(0, 1 - away / SHARED.wide) * (SHARED.harder - 1);
       return effort * beside * (hypot(x, z) < edge + LEAVING.wide ? LEAVING.harder : 1);
     };
@@ -436,13 +494,20 @@ export class Land {
     this.crossings = crossed.map((bridge) => beside(bridge, bridge.rotation, bridge.length / 2));
     const strand = goals.find(({ to }) => to === 'beach');
     if (strand) this.strand = strand.at;
-    if (strand || crossed.length < bridges.length) {
+    this.springs = this.spots
+      .filter(({ kind }) => kind === 'spring')
+      .map(({ x, z }) => ({ x, z, water: this.levelOf({ x, z }) - SPRING.below }));
+    if (strand || crossed.length < bridges.length || this.leveled.length) {
       // With the beach, and with gentle banks again where there's no bridge. The rest of it is as it was.
       const before = this.beach;
       const gone = bridges
         .filter((bridge) => !crossed.includes(bridge))
         .map((bridge) => ({ ...beside(bridge, bridge.rotation, bridge.length / 2), reach: CROSSING.outer }));
-      const changed = [...gone, ...(strand ? [{ ...strand.at, reach: STRAND.outer + STRAND.uneven }] : [])];
+      const changed = [
+        ...gone,
+        ...(strand ? [{ ...strand.at, reach: STRAND.outer + STRAND.uneven }] : []),
+        ...this.leveled.map(({ x, z, outer }) => ({ x, z, reach: outer })),
+      ];
       this.beach = new Field(plan.half, (x, z) =>
         changed.some((spot) => hypot(spot.x - x, spot.z - z) <= spot.reach) ? this.rawBeach(x, z) : before.get(x, z),
       );
@@ -478,6 +543,13 @@ export class Land {
       const at = beside(dock, dock.rotation, -0.6, 3.2);
       return this.place('rack', at, 0.4, dock.rotation - 0.75);
     });
+    // Whoever swam to the isle needs one to get back
+    if (isle) {
+      const home = atan2(-isle.x, -isle.z);
+      let out = isle.radius;
+      while (out > APART.inner && !this.isSolid(beside(isle, home, out))) out -= 0.5;
+      this.racks = [...this.racks, this.place('rack', beside(isle, home, out), 0.4, home + 0.4)];
+    }
     const props = [
       ...this.camp(),
       ...this.racks,
@@ -487,6 +559,7 @@ export class Land {
       ...this.posts(),
     ];
     for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
+    for (const spot of this.spots) props.push(...this.standsAt(spot));
     props.push(...this.shelters(randomFor(9), goals, props));
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
@@ -559,7 +632,8 @@ export class Land {
       const [bentX, bentZ] = [x + wave(x, z, bends) * bend, z + wave(x + 300, z, bends) * bend];
       const way = this.pathDistance(bentX, bentZ) + wave(x, z + 300, widths) * width;
       let camp = Infinity;
-      for (const { clearing, ...fire } of [{ ...CAMPFIRE, clearing: this.clearing }, ...this.hangouts]) {
+      const springs = this.springs.map((spring) => ({ ...spring, clearing: SPRING.radius + SPRING.shore }));
+      for (const { clearing, ...fire } of [{ ...CAMPFIRE, clearing: this.clearing }, ...this.hangouts, ...springs]) {
         const size = lumps * Math.min(1, clearing / this.clearing + 0.3);
         const uneven = (noise(x / size, z / size + 600) - inside) * clearing * share;
         camp = Math.min(camp, hypot(x - fire.x, z - fire.z) - clearing - uneven);
@@ -583,6 +657,14 @@ export class Land {
     return least;
   }
 
+  /** How far below the water of a hot spring something is, in metres, or 0 if it isn't in one. */
+  inSpring({ x, y, z }: { x: number; y: number; z: number }) {
+    for (const spring of this.springs) {
+      if (hypot(x - spring.x, z - spring.z) < SPRING.radius + SPRING.shore) return Math.max(0, spring.water - y);
+    }
+    return 0;
+  }
+
   /** The closest campfire. */
   fireNear(x: number, z: number): Point {
     let [closest, least]: [Point, number] = [CAMPFIRE, Infinity];
@@ -603,7 +685,8 @@ export class Land {
     x += this.shift.x;
     z += this.shift.z;
     const wave = sin(x * 0.19 + sin(z * 0.11 + 1) * 1.6) + sin(z * 0.17 + sin(x * 0.14) * 1.5 + 2);
-    return smoothstep(-0.35, 0.45, wave);
+    const from = WOODED[this.character.woods];
+    return smoothstep(from - 0.35, from + 0.45, wave);
   }
 
   /** Any spot on land, or just beside it. */
@@ -688,9 +771,10 @@ export class Land {
 
   private draw(...[coasts, rivers, bridges]: [() => number, () => number, () => number]) {
     const { plan } = this;
-    const coast = new Field(plan.half, makeCoast(coasts, plan));
+    const { shore, isle } = makeCoast(coasts, plan, this.character.shape);
+    const coast = new Field(plan.half, shore);
     const river = makeRiver(rivers, coast, plan);
-    return [coast, river, river ? placeBridges(bridges, river, coast, plan) : []] as const;
+    return [coast, isle, river, river ? placeBridges(bridges, river, coast, plan) : []] as const;
   }
 
   /** Deep water is always a part of the open sea: holes in the shallows of a bay are filled up. */
@@ -752,7 +836,16 @@ export class Land {
     const height = land * (1 - sea) + SEABED * sea;
     const { low, slope, high } = STRAND;
     const part = height > 0 ? this.onStrand(x, z) : 0;
-    const flattened = height + (Math.min(height, low - coast * slope, high) - height) * part;
+    let flattened = height + (Math.min(height, low - coast * slope, high) - height) * part;
+    for (const one of this.leveled) {
+      const level = 1 - smoothstep(one.inner, one.outer, hypot(x - one.x, z - one.z));
+      flattened += (one.height - flattened) * level;
+    }
+    for (const spring of this.springs ?? []) {
+      const { radius, below, deep, shore } = SPRING;
+      flattened -=
+        (below + deep) * (1 - smoothstep(radius - shore, radius + shore / 2, hypot(x - spring.x, z - spring.z)));
+    }
     return water && this.river ? this.river.carve(flattened, water.away, water.banks) : flattened;
   }
 
@@ -773,11 +866,12 @@ export class Land {
   private placeHills(random: () => number) {
     const { plan, river } = this;
     const hills: Hill[] = [];
-    const count = Math.round(between(random, ...plan.hills));
+    const { times, height: usual, first } = HILLY[this.character.hills];
+    const count = Math.max(1, Math.round(between(random, ...plan.hills) * times));
     for (let attempt = 0; attempt < 400 && hills.length < count; attempt++) {
       const spot = { x: between(random, -plan.half, plan.half), z: between(random, -plan.half, plan.half) };
       // The first one is the highest
-      const height = hills.length ? between(random, 1.4, 4.6) : between(random, 5.2, 7.6);
+      const height = between(random, ...(hills.length ? usual : first));
       const spread = hills.length ? between(random, 7, 12) : between(random, 11.5, 14);
       if (this.coast.get(spot.x, spot.z) > -spread * 0.95) continue;
       if (hypot(spot.x, spot.z) < plan.level[1] + spread * 0.7) continue;
@@ -876,7 +970,7 @@ export class Land {
       const [turn, away] = [random() * Math.PI * 2, between(random, AWAY.least, AWAY.most)];
       return beside(CAMPFIRE, turn, away);
     });
-    const isLike: Record<Exclude<HangoutKind, 'lookout'>, (spot: Point, like: number) => boolean> = {
+    const isLike: Record<Exclude<HangoutKind, 'lookout' | 'isle'>, (spot: Point, like: number) => boolean> = {
       cove: ({ x, z }) => this.coast.get(x, z) > -11 && this.coast.get(x, z) < -4 && this.isShore({ x, z }),
       grove: ({ x, z }, like) => this.coast.get(x, z) < -15 && this.woods(x, z) > like,
       meadow: ({ x, z }, like) => this.coast.get(x, z) < -15 && this.woods(x, z) < 1 - like,
@@ -884,7 +978,7 @@ export class Land {
     const ring = (spot: Point, away: number) =>
       Array.from({ length: 12 }, (_, i) => beside(spot, (i / 12) * Math.PI * 2, away));
     for (const kind of kinds) {
-      if (kind === 'lookout') continue;
+      if (kind === 'lookout' || kind === 'isle') continue;
       const reaches = kind === 'cove' ? SHORE.reach : ROOM.reach;
       let spot: Point | undefined;
       for (const { apart, level, like } of PLACES) {
@@ -913,6 +1007,107 @@ export class Land {
       goals.push({ to: kind, at, after: [beside(spot, heading, clearing - 0.6)], turn: heading });
     }
     return placed;
+  }
+
+  /** Puts a fire on an isle, and something to find. */
+  private settle(random: () => number, isle: Round): { hangout: Hangout; spot: Spot } {
+    const kind = SPOTS_APART[Math.floor(random() * SPOTS_APART.length)] ?? 'stones';
+    // Both of them beside where people get out of the water
+    const turn = atan2(-isle.x, -isle.z) + (random() < 0.5 ? 1 : -1) * between(random, 1.3, 1.8);
+    this.leveled.push({ x: isle.x, z: isle.z, inner: APART.inner, outer: APART.outer, height: APART.height });
+    // There's room for a fire in a circle of stones, and a boat only gets as far as the beach
+    const fire = kind === 'stones' ? isle : beside(isle, turn, APART.fire);
+    let away = kind === 'stones' ? 0 : APART.place;
+    if (kind === 'wreck')
+      while (away < isle.radius && this.coast.get(...spread(beside(isle, turn, -away))) < -4.5) away++;
+    const at = beside(isle, turn, -away);
+    return {
+      hangout: { kind: 'isle', x: fire.x, z: fire.z, heading: turn + Math.PI, clearing: HANGOUTS.isle.clearing },
+      spot: { kind, ...at, heading: kind === 'wreck' ? turn + 1.2 : turn, isApart: true },
+    };
+  }
+
+  /** Finds places for something special where there's nothing else yet, and has a way lead there. */
+  private placeSpots(random: () => number, reach: Trails, goals: Goals[], taken?: SpotKind) {
+    const { river } = this;
+    const placed: Spot[] = [];
+    const kinds = SPOT_KINDS.filter((kind) => kind !== taken)
+      .map((kind) => ({ kind, at: random() }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ kind }) => kind);
+    const reaches = this.half - 30;
+    const candidates = Array.from({ length: FINDS.tries }, () => ({
+      x: between(random, -reaches, reaches),
+      z: between(random, -reaches, reaches),
+    })).filter(({ x, z }) => this.coast.get(x, z) < -4 && hypot(x, z) > this.plan.clearing + FINDS.least);
+    const ring = (spot: Point, away: number) =>
+      Array.from({ length: 12 }, (_, i) => beside(spot, (i / 12) * Math.PI * 2, away));
+    for (const kind of kinds) {
+      if (placed.length >= this.plan.spots) break;
+      const { room, uneven, level, way, inland } = SPOT_PLACES[kind];
+      const others = [...goals.map(({ at }) => at), ...this.hangouts, ...placed];
+      const free = candidates
+        .filter(({ x, z }) => {
+          const coast = -this.coast.get(x, z);
+          return coast > inland[0] && coast < inland[1];
+        })
+        .map((at) => ({ at, gap: Math.min(...others.map((other) => flatDistance(other, at))) }))
+        .filter(({ gap }) => gap > FINDS.apart + room)
+        .sort((a, b) => b.gap - a.gap + (hypot(b.at.x, b.at.z) - hypot(a.at.x, a.at.z)) * FINDS.far);
+      for (const { at: spot } of free) {
+        if (river && river.bank(spot.x, spot.z, []).away < FINDS.river + room) continue;
+        if (this.crossings.some((crossing) => flatDistance(crossing, spot) < CROSSING.outer + room)) continue;
+        const heights = [spot, ...ring(spot, room / 2), ...ring(spot, room)].map(({ x, z }) =>
+          this.terrainHeight(x, z),
+        );
+        const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
+        if (highest - lowest > uneven) continue;
+        if (kind === 'wreck' ? lowest < 0.05 || highest > 0.95 || !this.isShore(spot) : lowest < 0.75) continue;
+        // From where people get there the easiest
+        const [edge] = way ? ring(spot, way + 1.5).toSorted((a, b) => reach.lengthTo(a) - reach.lengthTo(b)) : [spot];
+        if (!edge || reach.lengthTo(edge) === Infinity) continue;
+        const heading = way ? atan2(edge.x - spot.x, edge.z - spot.z) : 0;
+        if (level) {
+          const height = heights.reduce((sum, one) => sum + one, 0) / heights.length;
+          this.leveled.push({ ...spot, inner: room, outer: room + LEVELED, height });
+        }
+        const turn = kind === 'wreck' ? this.seaward(spot) + 0.9 : heading;
+        placed.push({ kind, ...spot, heading: turn, isApart: false });
+        goals.push({ to: kind, at: edge, after: kind === 'stones' ? [spot] : [], turn: heading });
+        break;
+      }
+    }
+    return placed;
+  }
+
+  /** How high a spot was made that is level now. */
+  private levelOf(spot: Point) {
+    return (
+      this.leveled.find((one) => flatDistance(one, spot) < one.inner)?.height ?? this.terrainHeight(spot.x, spot.z)
+    );
+  }
+
+  /** What makes a place special, apart from what grows there. */
+  private standsAt(spot: Spot): Prop[] {
+    const { kind, heading } = spot;
+    const stands = STANDS[kind];
+    if (stands) return [this.place(stands.kind, spot, stands.radius, heading)];
+    // Open to where people come from
+    const ring = ({ count, away }: { count: number; away: number }) =>
+      Array.from({ length: count }, (_, i) => heading + ((i + 1) / (count + 1)) * Math.PI * 2).map((turn, i) => ({
+        i,
+        turn,
+        at: beside(spot, turn, away),
+      }));
+    if (kind === 'stones')
+      return ring(STONES).map(({ i, turn, at }) => this.place('stone', at, STONES.radius, turn, 1, i));
+    if (kind === 'spring')
+      return ring(SPRING.rocks).map(({ i, turn, at }) => {
+        const { sizes } = SPRING.rocks;
+        const size = sizes[i % sizes.length] ?? 1;
+        return this.place('rock', at, 0.85 * size, turn * 3, size, i % ROCKS.length);
+      });
+    return [];
   }
 
   /** Which way the sea is. */
@@ -1008,7 +1203,10 @@ export class Land {
   /** Logs to sit on where the ways end, with something to look at. */
   private seats(goals: ReturnType<Land['placeGoals']>): Prop[] {
     return goals.flatMap(({ to, at, turn }) => {
+      const isSpot = this.spots.some(({ kind }) => kind === to);
       if (to === 'dock' || this.hangouts.some(({ kind }) => kind === to)) return [];
+      // There's enough to see at the others
+      if (isSpot && to !== 'flowers' && to !== 'birches') return [];
       return [-1, 1].flatMap((side) => {
         const spot = beside(at, turn, to === 'beach' ? 1 : 1.4, side * 1.5);
         return this.isSolid(spot) ? [this.placeLog(spot, 0.75, turn + side * 0.22, 0.95)] : [];
@@ -1086,11 +1284,11 @@ export class Land {
     put(CAMPFIRE, edge, this.heading + Math.PI / 2, ROOFS_BY.fire);
     if (fire > 1) put(CAMPFIRE, edge, this.heading - Math.PI / 2, ROOFS_BY.fire);
     for (const { to, at, turn } of goals) {
-      // There are tents in the woods
-      if (to === 'grove') continue;
+      const roofs = isRoofed(to) ? ROOFS_BY[to] : [];
+      if (!roofs.length) continue;
       const camp = this.hangouts.find(({ kind }) => kind === to);
-      if (camp) put(camp, camp.clearing + 0.4, camp.heading + Math.PI / 2, ROOFS_BY[to]);
-      else put(at, ROOFS.near, turn + Math.PI / 2, ROOFS_BY[to]);
+      if (camp) put(camp, camp.clearing + 0.4, camp.heading + Math.PI / 2, roofs);
+      else put(at, ROOFS.near, turn + Math.PI / 2, roofs);
     }
     return placed;
   }
@@ -1151,13 +1349,19 @@ export class Land {
     const placed: Prop[] = [];
     const cells = new Map<number, Prop[]>();
     const rocks = () => placed.reduce((count, prop) => count + Number(prop.kind === 'rock'), 0);
-    const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, lowest: number) => {
+    const add = (kind: 'pine' | 'oak' | 'birch' | 'rock', x: number, z: number, size: number, lowest: number) => {
       const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
       if (this.terrainHeight(x, z) < lowest) return false;
       const [level] = this.plan.level;
       if (hypot(x, z) < level + 1.5 || this.isOnPath(x, z, 1.8)) return false;
       if (this.hangouts.length && this.campDistance(x, z) < 1.8) return false;
       if (this.onStrand(x, z) > STRAND_BARE) return false;
+      for (const spot of this.spots) {
+        const away = hypot(spot.x - x, spot.z - z);
+        if (away < SPOT_PLACES[spot.kind].keep + radius) return false;
+        // Birches keep to themselves
+        if (spot.kind === 'birches' && kind !== 'birch' && kind !== 'rock' && away < BIRCHES.apart) return false;
+      }
       if (this.crossings.some((crossing) => hypot(crossing.x - x, crossing.z - z) < 7)) return false;
       if (taken.some((prop) => hypot(prop.x - x, prop.z - z) < Math.min(2.4, prop.radius) + radius + 1.4)) return false;
       // Branches may touch, but not grow through each other
@@ -1189,6 +1393,14 @@ export class Land {
       }
     };
 
+    for (const wood of this.spots.filter(({ kind }) => kind === 'birches')) {
+      let left = Math.round(BIRCHES.per * BIRCHES.reach ** 2 * Math.PI);
+      for (let attempt = left * 40; attempt > 0 && left > 0; attempt--) {
+        // Fewer of them further out
+        const { x, z } = beside(wood, random() * Math.PI * 2, random() * BIRCHES.reach);
+        if (add('birch', x, z, between(random, 0.8, 1.25), 1)) left--;
+      }
+    }
     // Oaks out in the open, pines close together with small ones at the edge of the woods
     fill(DENSITY.oak, (x, z) => this.woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 1.2));
     fill(DENSITY.pine, (x, z) => {
@@ -1284,9 +1496,10 @@ function placeBridges(random: () => number, river: River, coast: Field, plan: Pl
   });
 }
 
-/** Whether most of the land is in one piece with the camp, rivers aside. */
-function isWhole(coast: Field, { half }: Plan) {
-  const isLand = (x: number, z: number) => coast.get(x, z) < -2;
+/** Whether most of the land is in one piece with the camp, rivers and an isle aside. */
+function isWhole(coast: Field, isle: Round | null, { half }: Plan) {
+  const isLand = (x: number, z: number) =>
+    coast.get(x, z) < -2 && !(isle && hypot(isle.x - x, isle.z - z) < isle.radius + 4);
   const step = 6;
   const seen = new Set<number>();
   const next = [CAMPFIRE];

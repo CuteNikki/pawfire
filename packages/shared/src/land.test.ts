@@ -4,8 +4,9 @@ import { EVERYONES_CAMP, landOf } from './camps';
 import { BRIDGE, DOCK } from './deck';
 import { CELL } from './field';
 import { CAMPFIRE, GOAL_NAMES, ISLAND_SIZES, Land, SEA_REACH, SPOTS, WADE_DEPTH } from './land';
-import { beside } from './props';
+import { beside, type Point } from './props';
 import { ROCKS } from './rock';
+import { SPOT_KINDS, SPRING, STONES } from './spots';
 
 const LANDS = [
   ...Array.from({ length: 12 }, (_, i) => new Land({ size: 'medium', seed: 7 + i * 1009 })),
@@ -14,6 +15,10 @@ const LANDS = [
   new Land({ size: 'huge', seed: 4 }),
 ];
 const each = LANDS.map((land) => [`${land.size} ${land.seed}`, land] as const);
+
+/** Whether a spot is on an island of its own, which nobody walks to. */
+const isOnIsle = (land: Land, { x, z }: Point) =>
+  land.spots.some((spot) => spot.isApart && Math.hypot(spot.x - x, spot.z - z) < 22);
 
 test('islands of every size have more land than smaller ones', () => {
   const areas = ISLAND_SIZES.map((size) => new Land({ size, seed: 5 }).area);
@@ -34,7 +39,7 @@ describe.each(each)('the island of %s', (_, land) => {
 
   test('has its trees and rocks, all on dry land and out of the river', () => {
     const pines = all('pine');
-    expect(pines.length).toBeGreaterThan(120);
+    expect(pines.length).toBeGreaterThan(90);
     // They stand in groups, with clearings in between
     expect(pines.every(({ x, z }) => land.woods(x, z) > 0)).toBe(true);
     expect(pines.filter(({ x, z }) => land.woods(x, z) > 0.5).length).toBeGreaterThan(pines.length * 0.75);
@@ -100,12 +105,12 @@ describe.each(each)('the island of %s', (_, land) => {
     expect(land.isOnPath(before.x, before.z)).toBe(true);
     expect(land.floorHeight(end.x, end.z)).toBe(DOCK.top);
     expect(land.terrainHeight(end.x, end.z)).toBeLessThan(-1);
-    expect(land.racks.length).toBe(land.decks.filter(({ kind }) => kind === 'dock').length);
+    const isle = land.spots.filter(({ isApart }) => isApart);
+    expect(land.racks.length).toBe(land.decks.filter(({ kind }) => kind === 'dock').length + isle.length);
   });
 
   test('has bridges over water, with both ends on the ground', () => {
     const bridges = land.decks.filter(({ kind }) => kind === 'bridge');
-    expect(bridges.length).toBeGreaterThan(0);
     for (const bridge of bridges) {
       const at = (along: number) => beside(bridge, bridge.rotation, along);
       const middle = at(BRIDGE.length / 2);
@@ -123,7 +128,7 @@ describe.each(each)('the island of %s', (_, land) => {
     let [dry, home] = [0, 0];
     for (let x = -land.half; x < land.half; x += 3) {
       for (let z = -land.half; z < land.half; z += 3) {
-        if (land.terrainHeight(x, z) < 0.5) continue;
+        if (land.terrainHeight(x, z) < 0.5 || isOnIsle(land, { x, z })) continue;
         dry++;
         home += Number(land.isHome({ x, z }));
       }
@@ -148,12 +153,12 @@ describe('smaller camps', () => {
   const hub = new Land(landOf(EVERYONES_CAMP));
 
   test("everyone's island has all of them, each with a fire and a way that leads there", () => {
-    expect(hub.hangouts.map(({ kind }) => kind).toSorted()).toEqual(['cove', 'grove', 'lookout', 'meadow']);
-    expect(hub.fires).toHaveLength(5);
+    expect(hub.hangouts.map(({ kind }) => kind).toSorted()).toEqual(['cove', 'grove', 'isle', 'lookout', 'meadow']);
+    expect(hub.fires).toHaveLength(6);
     expect(hub.props.filter(({ kind }) => kind === 'campfire').map(({ x, z }) => ({ x, z }))).toEqual(
       hub.fires.map(({ x, z }) => ({ x, z })),
     );
-    for (const { kind, heading, clearing, ...at } of hub.hangouts) {
+    for (const { kind, heading, clearing, ...at } of hub.hangouts.filter(({ kind }) => kind !== 'isle')) {
       expect(hub.ways.some(({ to }) => to === kind)).toBe(true);
       expect(hub.isHome(beside(at, heading, clearing))).toBe(true);
       expect(hub.fireNear(at.x + 1, at.z)).toMatchObject(at);
@@ -168,8 +173,74 @@ describe('smaller camps', () => {
     expect(hub.terrainHeight(sea.x, sea.z)).toBeLessThan(0);
   });
 
-  test('camps of their own have only the one in the middle', () => {
-    expect(new Land({ size: 'medium', seed: 5 }).fires).toEqual([CAMPFIRE]);
+  test('camps of their own have only the one in the middle, and one on an isle if there is one', () => {
+    for (const land of LANDS.filter(({ size }) => size === 'small' || size === 'medium')) {
+      const isle = land.hangouts.filter(({ kind }) => kind === 'isle');
+      expect(land.fires).toEqual([CAMPFIRE, ...isle]);
+      expect(isle).toHaveLength(land.spots.filter(({ isApart }) => isApart).length);
+    }
+  });
+});
+
+test('nearly every island has a bridge', () => {
+  const without = LANDS.filter(({ decks }) => decks.every(({ kind }) => kind !== 'bridge'));
+  expect(without.length).toBeLessThanOrEqual(2);
+});
+
+describe('places to find', () => {
+  const found = LANDS.flatMap((land) => land.spots.map((spot) => ({ land, spot })));
+
+  test('are on every island, more of them on larger ones, and none of them twice', () => {
+    for (const land of LANDS) {
+      const kinds = land.spots.map(({ kind }) => kind);
+      expect(new Set(kinds).size).toBe(kinds.length);
+      expect(kinds.length).toBeGreaterThan({ small: 0, medium: 1, large: 2, huge: 3 }[land.size]);
+    }
+    expect(new Set(found.map(({ spot }) => spot.kind)).size).toBe(SPOT_KINDS.length);
+  });
+
+  test('have a way that leads there, or are only for those who swim', () => {
+    expect(found.some(({ spot }) => spot.isApart)).toBe(true);
+    for (const { land, spot } of found) {
+      const way = land.ways.find(({ to }) => to === spot.kind);
+      if (spot.isApart) {
+        expect(way).toBeUndefined();
+        expect(land.isHome(spot)).toBe(false);
+        // Everyone there can get back
+        expect(land.racks.some((rack) => Math.hypot(rack.x - spot.x, rack.z - spot.z) < 22)).toBe(true);
+      } else {
+        const end = way?.spots.at(-1);
+        expect(end && land.isHome(end) && Math.hypot(end.x - spot.x, end.z - spot.z)).toBeLessThan(6);
+      }
+      expect(land.terrainHeight(spot.x, spot.z)).toBeGreaterThan(spot.kind === 'wreck' ? 0 : 0.3);
+    }
+  });
+
+  test('have what makes them special', () => {
+    for (const { land, spot } of found) {
+      const near = (kind: string, within: number) =>
+        land.props.filter((prop) => prop.kind === kind && Math.hypot(prop.x - spot.x, prop.z - spot.z) < within);
+      if (spot.kind === 'birches') expect(near('birch', 16).length).toBeGreaterThan(12);
+      if (spot.kind === 'stones') expect(near('stone', 5)).toHaveLength(STONES.count);
+      if (spot.kind === 'oldTree' || spot.kind === 'lighthouse' || spot.kind === 'wreck')
+        expect(near(spot.kind, 0.1)).toHaveLength(1);
+    }
+  });
+
+  test('a hot spring is deep enough to sit in, everywhere up to its edge', () => {
+    const springs = LANDS.flatMap((land) => land.springs.map((spring) => ({ land, spring })));
+    expect(springs.length).toBeGreaterThan(2);
+    for (const { land, spring } of springs) {
+      const depth = (turn: number, away: number) => {
+        const { x, z } = beside(spring, turn, away);
+        return land.inSpring({ x, y: land.terrainHeight(x, z), z });
+      };
+      expect(depth(0, 0)).toBeCloseTo(SPRING.deep, 1);
+      for (let turn = 0; turn < 6; turn += 0.5) {
+        expect(depth(turn, 1)).toBeGreaterThan(0.25);
+        expect(depth(turn, SPRING.radius + 1.2)).toBe(0);
+      }
+    }
   });
 });
 

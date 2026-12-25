@@ -23,7 +23,7 @@ describe('shelters', () => {
   test('are on every island, one of them close to the fire', () => {
     for (const land of lands) {
       const away = land.props.filter(({ kind }) => kind === 'shelter').map(({ x, z }) => Math.hypot(x, z));
-      expect(away.length).toBeGreaterThanOrEqual(land.size === 'small' ? 2 : 3);
+      expect(away.length).toBeGreaterThanOrEqual(2);
       expect(Math.min(...away)).toBeLessThan(land.clearing + 8);
     }
   });

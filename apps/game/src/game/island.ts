@@ -18,10 +18,11 @@ import { Sea } from './sea';
 import { melt, snowy } from './settled';
 import { makeShelter } from './shelter';
 import { makeSign } from './sign';
+import { makeLighthouse, makeOldTree, makeStone, makeWreck, Spots } from './spots';
 import { makeTent } from './tent';
 import { Terrain } from './terrain';
 import { disposeTree, toon } from './toon';
-import { makeOaks, makePines, standing } from './trees';
+import { makeBirches, makeOaks, makeOldTrees, makePines, standing } from './trees';
 import { makeLog } from './wood';
 
 const STONE = '#9ba1a8';
@@ -46,7 +47,14 @@ export class Island {
   private sea = new Sea(this.air.time);
   private buoys = new Buoys();
   private puddles = new Puddles(this.air.time);
-  private trees: readonly Crowd[] = [makePines(this.air), makeOaks(this.air), ...makeRocks()];
+  private trees: readonly Crowd[] = [
+    makePines(this.air),
+    makeOaks(this.air),
+    makeBirches(this.air),
+    makeOldTrees(this.air),
+    ...makeRocks(),
+  ];
+  private spots = new Spots();
   private fires = land.props.filter(({ kind }) => kind === 'campfire').map((prop, i) => new Fire(prop, i));
   /** There's only one of them, as it's a lot to draw: it's in the fire that is the closest. */
   readonly fireLight = new FireLight(this.fires[0] as Fire);
@@ -74,7 +82,7 @@ export class Island {
     this.root.add(...this.fires.map(({ wood }) => wood));
 
     keepStill(this.root);
-    this.root.add(...this.fires.map(({ root }) => root), this.fireLight.light);
+    this.root.add(...this.fires.map(({ root }) => root), this.fireLight.light, this.spots.root);
   }
 
   /** How windy it is, from 0 to 1. The sea gets rough in a storm. */
@@ -82,7 +90,15 @@ export class Island {
     this.sea.rough.value = smoothstep(CALM, 1, wind);
   }
 
-  update(seconds: number, visitors: readonly Visitor[], camera: THREE.Camera, eyes: THREE.Vector3) {
+  /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
+  update(
+    seconds: number,
+    visitors: readonly Visitor[],
+    camera: THREE.Camera,
+    eyes: THREE.Vector3,
+    dark: number,
+    height: number,
+  ) {
     this.air.time.value += seconds;
     camera.updateMatrixWorld();
     this.air.sight.value.copy(eyes).applyMatrix4(camera.matrixWorldInverse).negate();
@@ -98,6 +114,7 @@ export class Island {
     for (const fire of this.fires) fire.update(time, seconds);
     this.buoys.update(time);
     this.puddles.update();
+    this.spots.update(seconds, dark, height);
     const [near] = this.fires
       .filter(({ glow }) => glow > 0)
       .toSorted((a, b) => a.middle.distanceTo(eyes) - b.middle.distanceTo(eyes));
@@ -116,6 +133,7 @@ export class Island {
     this.terrain.dispose();
     this.sea.dispose();
     this.puddles.dispose();
+    this.spots.dispose();
     this.fireLight.dispose();
     this.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
@@ -204,6 +222,10 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) 
   shelter: makeShelter,
   sign: (_air, _index, prop) => makeSign(prop),
   rack: makeRack,
+  oldTree: makeOldTree,
+  stone: makeStone,
+  wreck: makeWreck,
+  lighthouse: makeLighthouse,
 };
 
 function makeEmbers() {

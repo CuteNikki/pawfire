@@ -8,6 +8,7 @@ export interface Point {
 export type PropKind =
   | 'pine'
   | 'oak'
+  | 'birch'
   | 'rock'
   | 'tent'
   | 'shelter'
@@ -19,7 +20,11 @@ export type PropKind =
   | 'post'
   | 'snowman'
   | 'christmasTree'
-  | 'cane';
+  | 'cane'
+  | 'oldTree'
+  | 'stone'
+  | 'wreck'
+  | 'lighthouse';
 
 /** Something that stands on an island. */
 export interface Prop extends Point {

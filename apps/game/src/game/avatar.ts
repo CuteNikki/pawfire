@@ -266,7 +266,7 @@ export class Avatar {
     const sinking = !pose.grounded && low && land.isDeep(pose.x, pose.z, pose.y);
     const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
     // Swimming, all of it gets wet
-    const depth = sinking || floating ? Infinity : Math.max(0, -pose.y);
+    const depth = sinking || floating ? Infinity : Math.max(0, -pose.y, land.inSpring(pose));
     // Sitting in it, it's the seat that floats
     const seated = floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0;
     const deep = floating ? this.duck(pose) : 0;

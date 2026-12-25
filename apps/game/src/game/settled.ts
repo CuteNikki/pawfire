@@ -16,13 +16,17 @@ const TRODDEN = 0.8;
 export const NOWHERE = -1000;
 /** The most fires an island has: the one in the middle and those of the smaller camps. */
 const FIRES = 1 + Object.keys(HANGOUTS).length;
-const fires = { value: Array.from({ length: FIRES }, () => new THREE.Vector3(NOWHERE, NOWHERE, 0)) };
+/** What keeps the snow away: those, and a hot spring. */
+const WARM = FIRES + 1;
+const fires = { value: Array.from({ length: WARM }, () => new THREE.Vector3(NOWHERE, NOWHERE, 0)) };
 /** Forgets where the fires of the last island were. */
 export const forgetFires = () => fires.value.forEach((spot) => spot.set(NOWHERE, NOWHERE, 0));
 /** Keeps the snow away from one of the island's fires, by how much it burns, from 0 to 1. */
 export function melt(index: number, { x, z }: Point, burns: number) {
   fires.value[index]?.set(x, z, MELTED * burns);
 }
+/** Keeps it away from a hot spring, `reach` metres around it. */
+export const melting = ({ x, z }: Point, reach: number) => fires.value[FIRES]?.set(x, z, reach);
 
 const NOISE = `
   // 1 above 0, with an edge as soft as a pixel
@@ -132,7 +136,7 @@ export const weathered = <Material extends THREE.Material>(material: Material) =
     prepare(shader);
     Object.assign(shader.uniforms, { settledFires: fires });
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 settledFires[${FIRES}];`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 settledFires[${WARM}];`)
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -144,7 +148,7 @@ export const weathered = <Material extends THREE.Material>(material: Material) =
         float patches = settledNoise(turned * 0.7) * 0.5 + settledNoise(turned.yx * 1.9) * 0.35 + settledNoise(turned * 5.0) * 0.15;
         float trodden = 1.0 - smoothstep(-0.55, 0.45, edge + (patches - 0.5) * 1.3);
         float lies = settledAbove(snowCover * 1.12 - 0.06 - mix(drift, patches, trodden) - trodden * ${TRODDEN.toFixed(2)});
-        for (int i = 0; i < ${FIRES}; i++) {
+        for (int i = 0; i < ${WARM}; i++) {
           float fire = length(settledAt.xz - settledFires[i].xy) + (drift - 0.5) * 1.6;
           if (settledFires[i].z > 0.0) lies *= settledAbove(fire - settledFires[i].z);
         }

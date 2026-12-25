@@ -60,7 +60,7 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
       ? 'wood'
       : null;
   }
-  if (height < 0 || isUnderTent(land, x, z)) return null;
+  if (height < 0 || isUnderTent(land, x, z) || land.inSpring({ x, y, z }) > 0) return null;
   const wavers = ragged(x, z);
   if (height + wavers * RAGGED.wetSand < WET_SAND) return 'wetSand';
   if (height + wavers * RAGGED.sand < sandLine(x, z)) return 'sand';

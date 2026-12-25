@@ -33,13 +33,77 @@ export interface Plan {
   seats: { count: number; away: number } | null;
   /** Its smaller camps. */
   hangouts: readonly HangoutKind[];
+  /** How many places there are to find, besides those. */
+  spots: number;
   /** How many roofs there are by the fire at most, and whether there's only one of each kind on the whole island. */
   roofs: { fire: number; unique: boolean };
 }
 
-interface Round extends Point {
+export interface Round extends Point {
   radius: number;
 }
+
+/**
+ * What an island looks like as a whole, whatever its size: with arms to all sides, stretched out, around a bay, or in one
+ * piece. Then how much of it is woods, and how hilly it is.
+ */
+export interface Character {
+  shape: 'arms' | 'long' | 'bay' | 'round';
+  woods: 'few' | 'some' | 'many';
+  hills: 'few' | 'some' | 'many';
+}
+const one = <Item>(random: () => number, items: readonly Item[]) => items[Math.floor(random() * items.length)] as Item;
+export const makeCharacter = (random: () => number): Character => ({
+  shape: one(random, ['arms', 'long', 'bay', 'round']),
+  woods: one(random, ['few', 'some', 'some', 'many']),
+  hills: one(random, ['few', 'some', 'some', 'many']),
+});
+
+/** An arm of land: which way it goes, how it bends, and what it's made of. */
+interface Arm {
+  turn: number;
+  bend: number;
+  pieces: number;
+  radius: readonly [number, number];
+}
+function makeArms(random: () => number, shape: Character['shape'], plan: Plan): Arm[] {
+  const start = random() * Math.PI * 2;
+  if (shape === 'long')
+    return [0, Math.PI].map((turn) => ({
+      turn: start + turn + between(random, -0.4, 0.4),
+      bend: between(random, -0.3, 0.3),
+      pieces: Math.floor(between(random, 3, 6)),
+      radius: [9, 15],
+    }));
+  if (shape === 'bay')
+    // Both of them bend towards each other, with the bay in between
+    return [-1, 1].map((side) => ({
+      turn: start + side * between(random, 1.2, 1.6),
+      bend: -side * between(random, 0.34, 0.5),
+      pieces: Math.floor(between(random, 3, 5.4)),
+      radius: [10, 16],
+    }));
+  const count = shape === 'round' ? 6 : Math.round(between(random, ...plan.arms));
+  return Array.from({ length: count }, (_, i) => ({
+    turn: start + ((i + between(random, -0.28, 0.28)) / count) * Math.PI * 2,
+    bend: between(random, -0.75, 0.75),
+    pieces: shape === 'round' ? 1 : Math.floor(between(random, 1, 4.6)),
+    radius: shape === 'round' ? [14, 22] : [10, 21],
+  }));
+}
+
+/**
+ * An island of its own beside the big one: how often there's one, how wide it is, how much water is around it at least,
+ * and from how far away people swim there at most, in metres.
+ */
+const ISLE = { chance: 0.6, radius: [12, 14.5], water: 14, reach: 26, tries: 500 } as const;
+
+/** A piece of an arm, and the one before it. */
+interface Piece extends Round {
+  after: Piece | null;
+}
+/** Land between two pieces that aren't close enough to touch: how wide it is next to the smaller one, and at least, in metres. */
+const NECK = { share: 0.62, least: 9 };
 
 /** How softly round pieces of land grow together, in metres. */
 const SOFT = 9;
@@ -69,33 +133,51 @@ export function lastShore(shore: (x: number, z: number) => number, angle: number
   return 0;
 }
 
+/** A place in the sea with water all around it, but not too far from the coast. */
+function findIsle(random: () => number, shore: (x: number, z: number) => number, half: number): Round | null {
+  for (let i = 0; i < ISLE.tries; i++) {
+    const radius = between(random, ...ISLE.radius);
+    const most = half - EDGE - radius - 2;
+    const [x, z] = [between(random, -most, most), between(random, -most, most)];
+    if (shore(x, z) < radius) continue;
+    const around = (away: number) =>
+      Array.from({ length: 48 }, (_, k) => {
+        const angle = (k / 48) * Math.PI * 2;
+        return shore(x + sin(angle) * away, z + cos(angle) * away);
+      });
+    if (around(radius + ISLE.water).some((away) => away < 4)) continue;
+    if (around(radius + ISLE.water / 2).some((away) => away < 1.5)) continue;
+    if (around(radius + ISLE.reach).some((away) => away < -2)) return { x, z, radius };
+  }
+  return null;
+}
+
 /**
  * The shape of an island: about how many metres a spot is from its coast, below 0 on land. It's made of round pieces
- * of land in a few arms that grow into each other, with coves cut out of it, and a coast that wanders.
+ * of land in a few arms that grow into each other, with coves cut out of it, and a coast that wanders. Some have an `isle`
+ * beside them.
  */
-export function makeCoast(random: () => number, plan: Plan) {
+export function makeCoast(random: () => number, plan: Plan, shape: Character['shape']) {
   const { half, core } = plan;
   const far = half - 34;
-  const arms: Round[] = [];
-  const count = Math.round(between(random, ...plan.arms));
-  const start = random() * Math.PI * 2;
-  for (let arm = 0; arm < count; arm++) {
-    let turn = start + ((arm + between(random, -0.28, 0.28)) / count) * Math.PI * 2;
+  const arms: Piece[] = [];
+  for (const arm of makeArms(random, shape, plan)) {
+    let { turn } = arm;
     let [x, z] = [sin(turn) * core * 0.5, cos(turn) * core * 0.5];
-    const bend = between(random, -0.75, 0.75);
-    const pieces = Math.floor(between(random, 1, 4.6));
-    for (let i = 0; i < pieces; i++) {
-      const radius = between(random, 10, 21) * (1 - i * 0.1);
+    let after: Piece | null = null;
+    for (let i = 0; i < arm.pieces; i++) {
+      const radius = between(random, ...arm.radius) * (1 - i * 0.1);
       const stride = radius * between(random, 0.75, 1.25) + 5;
       x += sin(turn) * stride;
       z += cos(turn) * stride;
-      turn += bend + between(random, -0.3, 0.3);
-      arms.push({ x, z, radius });
+      turn += arm.bend + between(random, -0.3, 0.3);
+      after = { x, z, radius, after };
+      arms.push(after);
     }
   }
   // Stretched until it's as big as it should be, apart from the camp's own piece
   const noises = [makeNoise(Math.floor(random() * 2 ** 31)), makeNoise(Math.floor(random() * 2 ** 31))] as const;
-  let land: Round[] = [];
+  let land: (Round & { from: Round })[] = [];
   let cuts: Round[] = [];
   let islets: Round[] = [];
   const shore = (x: number, z: number) => {
@@ -103,7 +185,14 @@ export function makeCoast(random: () => number, plan: Plan) {
       (noises[0](x / WANDERS.long, z / WANDERS.long) - 0.5) * 2 * WANDERS.far +
       (noises[1](x / WANDERS.short, z / WANDERS.short) - 0.5) * 2 * WANDERS.near;
     let distance = hypot(x, z) - core;
-    for (const one of land) distance = softMin(distance, hypot(x - one.x, z - one.z) - one.radius, SOFT);
+    for (const one of land) {
+      distance = softMin(distance, hypot(x - one.x, z - one.z) - one.radius, SOFT);
+      const { from } = one;
+      const [dx, dz] = [one.x - from.x, one.z - from.z];
+      const part = Math.min(1, Math.max(0, ((x - from.x) * dx + (z - from.z) * dz) / Math.max(1, dx * dx + dz * dz)));
+      const wide = Math.max(NECK.least, Math.min(one.radius, from.radius) * NECK.share);
+      distance = softMin(distance, hypot(x - from.x - dx * part, z - from.z - dz * part) - wide, SOFT);
+    }
     // Less of it at the camp, which needs its room
     distance += wander * smoothstep(core * 0.5, core * 1.1, hypot(x, z));
     for (const cut of cuts) distance = -softMin(-distance, hypot(x - cut.x, z - cut.z) - cut.radius, SOFT * 0.8);
@@ -114,12 +203,14 @@ export function makeCoast(random: () => number, plan: Plan) {
   };
   let scale = 1;
   for (let i = 0; i < 5; i++) {
-    land = arms.map((one) => {
+    const middle = { x: 0, z: 0, radius: core };
+    const scaled = (one: Piece): Round => {
       const reach = hypot(one.x, one.z) * scale;
       const radius = one.radius * scale;
       const pull = Math.min(1, (far - radius) / Math.max(1, reach));
       return { x: one.x * scale * pull, z: one.z * scale * pull, radius };
-    });
+    };
+    land = arms.map((one) => ({ ...scaled(one), from: one.after ? scaled(one.after) : middle }));
     // Not all of the way at once, or it goes too far
     scale *= 1 + (Math.min(1.3, Math.sqrt(plan.area / area((x, z) => shore(x, z) < -3, half))) - 1) * 0.9;
   }
@@ -141,5 +232,7 @@ export function makeCoast(random: () => number, plan: Plan) {
     if (reach < half - 32) small.push({ x: sin(turn) * reach, z: cos(turn) * reach, radius });
   }
   islets = small;
-  return shore;
+  const isle = random() < ISLE.chance ? findIsle(random, shore, half) : null;
+  if (isle) islets = [...small, isle];
+  return { shore, isle };
 }

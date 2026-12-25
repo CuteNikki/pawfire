@@ -4,6 +4,7 @@ import { Land } from './land';
 import { isReachable, STANDING, step, type Body, type MoveInput } from './movement';
 import { beside as spotBeside, type Prop, type PropKind } from './props';
 import { createRandom } from './random';
+import { OLD_TREE } from './spots';
 import { BED, isInFire, surfaceAt, tentAround, topOf } from './surfaces';
 
 const FRAME = 1 / 60;
@@ -204,6 +205,28 @@ test('running and jumping around at random never gets anyone stuck, or anywhere 
         return Math.hypot(copy.x - body.x, copy.z - body.z) > 1.5;
       });
       expect(ways.length).toBeGreaterThan(2);
+    }
+  }
+});
+
+test('the bench around the old tree and the deck of the wreck can be stood on', () => {
+  const lands = [3, 7, 21, 1016].map((seed) => new Land({ size: 'large', seed }));
+  for (const [kind, away] of [
+    ['oldTree', (OLD_TREE.bench.from + OLD_TREE.bench.to) / 2],
+    ['wreck', 0],
+  ] as const) {
+    const those = lands.flatMap((one) =>
+      one.props.filter((prop) => prop.kind === kind).map((prop) => ({ on: one, prop })),
+    );
+    expect(those.length).toBeGreaterThan(0);
+    for (const { on, prop } of those) {
+      const { x, z } = spotBeside(prop, 1, away);
+      const { height, prop: below } = surfaceAt(on, x, z, prop.y + 3, 0);
+      expect(below).toBe(prop);
+      const body: Body = { x, z, y: height + 0.5, ...STANDING, grounded: false };
+      for (let i = 0; i < 90; i++) step(on, body, { x: 0, z: 0, run: false, jump: false }, FRAME);
+      expect(body.grounded).toBe(true);
+      expect(body.y).toBeGreaterThan(on.terrainHeight(body.x, body.z) + 0.2);
     }
   }
 });

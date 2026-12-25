@@ -7,8 +7,8 @@ import { land } from './here';
 import { SETTLED } from './settled';
 import { STICK_COLOR } from './wood';
 
-/** How many an island has at most, how far apart they are, and how far from a fire, in metres. */
-const PUDDLES = { most: 34, apart: 5.5, fire: 2.8, tries: 6000 };
+/** How many an island has at most, how far apart they are, and how far from a fire and a hot spring, in metres. */
+const PUDDLES = { most: 34, apart: 5.5, fire: 2.8, spring: 4, tries: 6000 };
 /** Half as wide as one is, and how much longer than that, in metres. */
 const SIZES = { least: 0.42, most: 1, longer: [1, 1.7] } as const;
 /** Water only stays where the ground is this level around it, and this far from the grass, in metres. */
@@ -107,6 +107,7 @@ function findPuddles() {
     const reach = size * longer;
     if (land.bareDistance(x, z) > -INSIDE - size * 0.6) continue;
     if (land.fires.some((fire) => hypot(fire.x - x, fire.z - z) < PUDDLES.fire + reach)) continue;
+    if (land.springs.some((spring) => hypot(spring.x - x, spring.z - z) < PUDDLES.spring + reach)) continue;
     if (found.some((other) => hypot(other.x - x, other.z - z) < PUDDLES.apart)) continue;
     const around = Array.from({ length: 12 }, (_, i) => {
       const angle = (i / 12) * PI * 2;

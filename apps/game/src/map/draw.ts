@@ -1,8 +1,10 @@
 import {
   beside,
+  FLOWERS,
   shelterKind,
   SHELTERS,
   smoothstep,
+  SPRING,
   type Deck,
   type Land,
   type Point,
@@ -16,9 +18,18 @@ const SEA = { shallow: [140, 219, 205], deep: [74, 157, 187], far: [58, 137, 171
   string,
   Color
 >;
-const LAND = { sand: [240, 219, 168], meadow: [158, 199, 98], woods: [104, 164, 86], way: [208, 163, 112] } as const;
+const LAND = {
+  sand: [240, 219, 168],
+  meadow: [158, 199, 98],
+  woods: [104, 164, 86],
+  way: [208, 163, 112],
+  flowers: [226, 164, 190],
+} as const;
 const PINE = { dark: '#2f6b4a', light: '#4d9160' };
 const OAK = { dark: '#4b8a45', light: '#86bf5f' };
+const BIRCH = { dark: '#8fb04c', light: '#cfe07c' };
+const LIGHTHOUSE = { dark: '#d14b3f', light: '#fff3e0' };
+const STONE = { dark: '#4f5566', light: '#8b90a3' };
 const ROCK = { dark: '#7d838c', light: '#a9aeb5' };
 const TENT = { dark: '#a8503c', light: '#ead6aa' };
 /** Roofs from above: the side in the shadow and the one in the light. */
@@ -38,6 +49,8 @@ const mix = (a: Color, b: Color, part: number): Color => [
   a[2] + (b[2] - a[2]) * part,
 ];
 
+const isIn = (spot: Point, radius: number, x: number, z: number) => Math.hypot(spot.x - x, spot.z - z) < radius;
+
 /** The color of the ground or the water at a spot. */
 function colorAt(land: Land, x: number, z: number): Color {
   const height = land.terrainHeight(x, z);
@@ -50,7 +63,9 @@ function colorAt(land: Land, x: number, z: number): Color {
   const light = Math.min(1.14, Math.max(0.78, 1 - slope * 0.16));
   const inland = smoothstep(8, 15, -land.coastDistance(x, z));
   let color: Color = height < 0.92 - 0.66 * inland ? LAND.sand : mix(LAND.meadow, LAND.woods, land.woods(x, z) * 0.75);
+  if (land.spots.some((spot) => spot.kind === 'flowers' && isIn(spot, FLOWERS.reach, x, z))) color = LAND.flowers;
   if (height > 0.4 && land.bareDistance(x, z) < 0) color = LAND.way;
+  if (land.springs.some((spring) => isIn(spring, SPRING.radius, x, z))) return SEA.shallow;
   return [color[0] * light, color[1] * light, color[2] * light];
 }
 
@@ -102,6 +117,11 @@ export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land, 
     const [from, to] = [-0.9, 0.9].map((across) => beside({ x, z }, rotation, 0, across)) as [Point, Point];
     bar(from, to, 0.9, WOOD.dark);
   };
+  const wreck = ({ x, z, rotation }: Prop) => {
+    const [from, to] = [-2.3, 2.3].map((along) => beside({ x, z }, rotation, along)) as [Point, Point];
+    bar(from, to, 2.4, WOOD.dark);
+    bar(from, to, 1.2, WOOD.light);
+  };
   const tent = ({ x, z, rotation }: Prop) => {
     context.save();
     context.translate(x, z);
@@ -140,6 +160,11 @@ export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land, 
   for (const prop of land.props.toSorted((a, b) => a.z - b.z)) {
     if (prop.kind === 'pine') round(prop, 1.5 * prop.scale, PINE);
     else if (prop.kind === 'oak') round(prop, 2 * prop.scale, OAK);
+    else if (prop.kind === 'birch') round(prop, 1.1 * prop.scale, BIRCH);
+    else if (prop.kind === 'oldTree') round(prop, 4.6, OAK);
+    else if (prop.kind === 'stone') round(prop, 0.8, STONE);
+    else if (prop.kind === 'lighthouse') round(prop, 2.1, LIGHTHOUSE);
+    else if (prop.kind === 'wreck') wreck(prop);
     else if (prop.kind === 'rock') round(prop, 0.95 * prop.scale, ROCK);
     else if (prop.kind === 'log') log(prop);
     else if (prop.kind === 'tent') tent(prop);

@@ -1,8 +1,8 @@
 import { cos, sin } from './exact';
 import type { Point } from './props';
 
-/** Smaller places with a fire on the big island, away from the middle. */
-export type HangoutKind = 'grove' | 'meadow' | 'cove' | 'lookout';
+/** Smaller places with a fire: those on big islands, away from the middle, and one on an `isle` that people swim to. */
+export type HangoutKind = 'grove' | 'meadow' | 'cove' | 'lookout' | 'isle';
 
 export interface Hangout extends Point {
   kind: HangoutKind;
@@ -40,6 +40,11 @@ export const HANGOUTS: Record<HangoutKind, { clearing: number; furniture: readon
   meadow: { clearing: 5.4, furniture: around(4, [0.95, 1.85, 2.72, 3.6, 4.45, 5.35]) },
   /** On the beach, for looking over the fire at the sea. */
   cove: { clearing: 4.2, furniture: around(3.2, [0.72, 1.7, 4.6, 5.5]) },
+  /** For whoever made it there, with room for something else beside it. */
+  isle: {
+    clearing: 2.5,
+    furniture: [log(-2.6, 0.2, Math.PI / 2 + 0.2, 0.95), log(2.6, 0.4, Math.PI / 2 - 0.25, 0.95)],
+  },
   lookout: {
     clearing: 2.7,
     furniture: [log(-2.8, -0.5, Math.PI / 2 + 0.3, 0.95), log(2.8, -0.5, Math.PI / 2 - 0.3, 0.95)],

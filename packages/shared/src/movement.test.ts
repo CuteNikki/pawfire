@@ -106,7 +106,9 @@ test('nobody speeds up to a run in the air', () => {
 test('the dock can be walked onto from the beach, and off its end into the sea', () => {
   const start = beside(dock, dock.rotation, -3);
   const body = bodyAt(start.x, start.z);
-  while (alongDock(body) < dock.length - 0.2) step(land, body, { ...still, ...out, run: true }, FRAME);
+  for (let i = 0; i < 600 && alongDock(body) < dock.length - 0.2; i++)
+    step(land, body, { ...still, ...out, run: true }, FRAME);
+  expect(alongDock(body)).toBeGreaterThan(dock.length - 0.3);
   expect(body.y).toBeCloseTo(DOCK.top);
   walk(body, { ...out, run: true }, 0.8);
   expect(land.isDeep(body.x, body.z)).toBe(true);
@@ -161,7 +163,7 @@ test('players get close to logs with their feet, and to trees with their head', 
 
 test('the beach goes on into shallows to wade in, slower with every step, and then drops off', () => {
   // Next to the dock
-  const start = beside(dock, dock.rotation, -4, -6);
+  const start = beside(dock, dock.rotation, -4, 6);
   const heights = Array.from({ length: 300 }, (_, i) => {
     const { x, z } = beside(start, dock.rotation, i / 10);
     return land.terrainHeight(x, z);
@@ -172,7 +174,8 @@ test('the beach goes on into shallows to wade in, slower with every step, and th
   // And over a cat's head within a metre or so
   expect(width(WADE_DEPTH, 1.4)).toBeLessThan(1.5);
   const body = bodyAt(start.x, start.z);
-  while (body.y > -0.55) step(land, body, { ...still, ...out }, FRAME);
+  for (let i = 0; i < 600 && body.y > -0.55; i++) step(land, body, { ...still, ...out }, FRAME);
+  expect(body.y).toBeLessThanOrEqual(-0.55);
   expect(body.grounded).toBe(true);
   const speed = Math.hypot(body.vx, body.vz);
   expect(speed).toBeLessThan(WALK_SPEED * 0.65);
