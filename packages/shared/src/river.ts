@@ -1,18 +1,22 @@
 import type { Plan } from './coast';
 import { atan2, cos, hypot, sin } from './exact';
 import type { Field } from './field';
-import { makeNoise } from './noise';
+import { makeNoise, type Noise } from './noise';
 import { smoothstep, type Point } from './props';
 import { between } from './random';
 
 /** How far apart the spots are that its middle goes through, in metres. */
 const STEP = 2.5;
 /** Half its width, in metres: where it's narrow and where it's wide. */
-const WIDTH = { narrow: 2.1, wide: 3.1, mouth: 4.4 };
+const WIDTH = { narrow: 1.8, wide: 3.9, mouth: 4.8, bridge: 2.6 };
+/** How far its edges, and those of a pond, are from smooth, in metres, and how wide the waves of that are. */
+const UNEVEN = { river: 1.7, waves: 5, pond: 5.5, bays: 7.5, fine: 0.8, ripples: 2.2 };
+/** Where a pond and its brook meet, their edges run into each other over this many metres. */
+const MEETS = 4;
 /** How far below the sea its bed is. Players can wade through it, and fish can swim in it. */
 const BED = 0.72;
 /** How far its banks go up beside the water, in metres, and how far next to a bridge. */
-const BANKS = { gentle: 6, bridge: 2.5 };
+const BANKS = { steep: 2.6, gentle: 8.5, wide: 13, bridge: 2.5 };
 
 /** Nobody asks about anything further away from it than this, in metres. */
 const REACH = 24;
@@ -35,6 +39,7 @@ export class River {
     readonly bends: readonly Bend[],
     /** Where it begins, if that isn't the sea. */
     readonly pond: (Point & { radius: number }) | null,
+    private noise: Noise,
   ) {}
 
   get length() {
@@ -81,10 +86,24 @@ export class River {
   bank(x: number, z: number, bridges: readonly Point[]) {
     const near = this.near(x, z);
     const { pond } = this;
-    let away = near ? Math.abs(near.distance) - near.width : REACH;
-    if (pond) away = Math.min(away, hypot(x - pond.x, z - pond.z) - pond.radius);
-    const bridge = Math.min(Infinity, ...bridges.map((one) => hypot(one.x - x, one.z - z)));
-    return { away, banks: BANKS.bridge + (BANKS.gentle - BANKS.bridge) * smoothstep(6, 12, bridge) };
+    const wave = (wide: number, part: number) => this.noise(x / wide + part * 100, z / wide) - 0.5;
+    // Bridges are all equally long, so it's calm and not too wide below them
+    const free = smoothstep(6, 12, Math.min(Infinity, ...bridges.map((one) => hypot(one.x - x, one.z - z))));
+    const { river, waves, pond: lobes, bays, fine, ripples } = UNEVEN;
+    const small = wave(ripples, 1) * fine;
+    let away = REACH;
+    if (near) {
+      const width = Math.min(near.width, WIDTH.bridge) * (1 - free) + near.width * free;
+      away = Math.abs(near.distance) - width + (wave(waves, 2) * river + small) * free;
+    }
+    if (pond) {
+      const shore = hypot(x - pond.x, z - pond.z) - pond.radius + wave(bays, 3) * lobes + small;
+      const apart = Math.max(0, 1 - Math.abs(away - shore) / MEETS);
+      away = Math.min(away, shore) - (apart * apart * MEETS) / 4;
+    }
+    // Grass down to the water in some places, and sand in others
+    const gentle = BANKS.steep + (BANKS.gentle - BANKS.steep) * this.noise(x / BANKS.wide, z / BANKS.wide + 400);
+    return { away, banks: BANKS.bridge + (gentle - BANKS.bridge) * free };
   }
 
   /** Cuts its way through land of some height. */
@@ -162,7 +181,7 @@ export function makeRiver(random: () => number, coast: Field, plan: Plan) {
       };
     });
     const pond = hasPond ? { ...source, radius: between(random, 5.5, 8) } : null;
-    best = { river: new River(bends, pond), score };
+    best = { river: new River(bends, pond, makeNoise(Math.floor(random() * 2 ** 31))), score };
   }
   return best?.river ?? null;
 }
