@@ -676,8 +676,8 @@ const RECIPES = {
   bird: { group: 'nature', level: 0.16, variants: 9, varies: 0.12, make: song },
   gull: { group: 'nature', level: 0.08, varies: 0.06, files: recordings('gull', 4) },
   owl: { group: 'nature', level: 0.18, variants: 2, varies: 0.06, make: owl },
-  /** Lightning that's close, and how it rolls away. */
-  strike: { group: 'nature', level: 0.95, varies: 0.06, files: recordings('strike', 6) },
+  /** Lightning that's close hits all at once, louder than anything else, and rolls away. */
+  strike: { group: 'nature', level: 1.6, varies: 0.06, files: recordings('strike', 6) },
   /** From further away, where only the rumbling is left. */
   thunder: { group: 'nature', level: 0.9, varies: 0.1, files: recordings('thunder', 8) },
 } as const satisfies Record<string, Made | Recorded>;

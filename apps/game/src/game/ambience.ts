@@ -1,4 +1,4 @@
-import { isUnderTent, smoothstep, type Lightning, type Nature } from '@campfire/shared';
+import { isUnderTent, smoothstep, STRIKES, type Lightning, type Nature } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
@@ -23,9 +23,9 @@ type Kind = keyof typeof EVERY;
 const ANSWER = { chance: 0.4, after: 1.6 };
 /**
  * Thunder comes this long after its lightning, in seconds, and whoever comes after `missed` hasn't seen it.
- * Closer than `cracks`, from 0 to 1, the strike itself is heard, and only its rumbling from further away.
+ * Off the beach, the strike itself is heard, and only its rumbling from further away, down to `faint`.
  */
-const THUNDER = { first: 0.15, last: 6, missed: 1, cracks: 0.45, faint: 0.6 };
+const THUNDER = { first: 0.15, last: 6, missed: 1, faint: 0.6 };
 /** Wind gets rough from here on, up to where it's a storm, and then waves break. */
 const ROUGH = { from: 0.3, full: 1 };
 /** How much of the breeze and of the usual waves is left in one. */
@@ -185,8 +185,8 @@ export class Ambience {
     }
     for (const one of this.coming) one.left -= seconds;
     for (const { far, turn } of this.coming.filter(({ left }) => left <= 0))
-      sounds.play(far < THUNDER.cracks ? 'strike' : 'thunder', {
-        volume: 1 - (1 - THUNDER.faint) * far,
+      sounds.play(far < STRIKES.close ? 'strike' : 'thunder', {
+        volume: far < STRIKES.close ? 1 : 1 - (1 - THUNDER.faint) * far,
         side: Math.sin(turn - yaw) * 0.6,
       });
     this.coming = this.coming.filter(({ left }) => left > 0);
