@@ -5,7 +5,8 @@ import { basename } from 'node:path';
 import { createRandom } from '@campfire/shared';
 
 import { RATE } from './dsp';
-import { cook, filesOf, recipeOf, SOUND_NAMES } from './recipes';
+import { SOUND_KINDS } from './kinds';
+import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from './recipes';
 
 /** The longest any of them may be, in seconds, as all of them stay in memory. */
 const LONGEST = 16;
@@ -43,3 +44,8 @@ test.each(SOUND_NAMES.filter((name) => !filesOf(name)))(
     }
   },
 );
+
+test('every sound of the world and of nature can be turned off, once', () => {
+  const inGroups = SOUND_NAMES.filter((name) => ['world', 'nature'].includes(recipeOf(name).group));
+  expect((Object.values(SOUND_KINDS).flat() as SoundName[]).toSorted()).toEqual(inGroups.toSorted());
+});

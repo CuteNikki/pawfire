@@ -71,7 +71,7 @@ Settings > Controls has the sensitivity and the field of view, next to every key
 
 Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
 Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recipes.ts), and what's hard to make is
-[recorded](apps/game/src/sound/recordings/README.md). Settings > Audio says how loud nature, steps, messages and menus are. http://localhost:5173/sounds.html plays each of them by itself while developing.
+[recorded](apps/game/src/sound/recordings/README.md). Settings > Audio says how loud nature, steps, messages and menus are. Single sounds, such as collar bells or waves, can be turned off there. http://localhost:5173/sounds.html plays each of them by itself while developing.
 
 ## Camps
 

@@ -9,6 +9,11 @@ test('saved settings are kept, and anything odd becomes the default', () => {
   expect(parseSettings(mixed)).toEqual({ ...DEFAULT_SETTINGS, shadows: 'off', showFps: true });
 });
 
+test('only sounds that there are can be turned off', () => {
+  expect(parseSettings({ silenced: ['bell', 'toString', 'waves', 7, 'bell'] }).silenced).toEqual(['waves', 'bell']);
+  expect(parseSettings({ silenced: 'bell' }).silenced).toEqual([]);
+});
+
 test('a field of view is a whole number of degrees within its limits', () => {
   const { least, most, usual } = FIELD_OF_VIEW;
   const read = (fieldOfView: unknown) => parseSettings({ fieldOfView }).fieldOfView;

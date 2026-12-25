@@ -1,6 +1,7 @@
 import type { Settings } from '../settings';
 import { useStore } from '../store';
 import { RATE } from './dsp';
+import { kindOf } from './kinds';
 import { filesOf, recipeOf, SOUND_GROUPS, SOUND_NAMES, type SoundGroup, type SoundName } from './recipes';
 import { PADDING } from './recordings';
 import type { Cooked } from './sound-worker';
@@ -27,6 +28,14 @@ const APART = 25;
 /** How long something that goes on is kept in case it comes back, in ms, once nobody hears it. */
 const KEPT = 3000;
 
+/** Whether the player turned this one off. */
+function isSilenced(name: SoundName) {
+  const { silenced } = useStore.getState().settings;
+  if (!silenced.length) return false;
+  const kind = kindOf(name);
+  return kind !== undefined && silenced.includes(kind);
+}
+
 export interface HowToPlay {
   /** How loud it is, next to how loud it usually is. */
   volume?: number;
@@ -51,7 +60,8 @@ export class Loop {
   ) {}
 
   /** To be called all the time, as the sound may not be there yet the first time. */
-  set(volume: number, side = 0) {
+  set(wanted: number, side = 0) {
+    const volume = isSilenced(this.name) ? 0 : wanted;
     const isLoud = volume > SMALL;
     if (isLoud && !this.playing) {
       this.playing = this.sounds.start(this.name);
@@ -180,7 +190,7 @@ export class Sounds {
 
   /** Plays a sound once, as another one of its kind than the last time. Without it being there yet, it's just not heard. */
   play(name: SoundName, { volume = 1, pitch = 1, side = 0, after = 0 }: HowToPlay = {}) {
-    if (volume <= SMALL || !this.isReady || !this.audio) return;
+    if (volume <= SMALL || isSilenced(name) || !this.isReady || !this.audio) return;
     const variants = this.cooked.get(name);
     const last = this.lastPlayed.get(name);
     const now = performance.now();

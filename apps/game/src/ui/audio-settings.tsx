@@ -1,5 +1,6 @@
 import { Slider } from '@/components/ui/slider';
 import type { Settings } from '@/settings';
+import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
 import { SILENT_AT } from '@/voice/hearing';
 
@@ -17,13 +18,45 @@ const CHANNELS = [
 ] as const satisfies { microphone: keyof Settings; volume: keyof Settings; to: string; from: string; key: string }[];
 
 const VOLUMES = [
-  { name: 'natureVolume', label: 'Nature' },
-  { name: 'worldVolume', label: 'Steps and actions' },
   { name: 'messageVolume', label: 'Messages' },
   { name: 'menuVolume', label: 'Menus' },
 ] as const;
+/** Those with sounds that can be turned off one by one. */
+const MIXED = [
+  {
+    name: 'natureVolume',
+    label: 'Nature',
+    kinds: {
+      wind: 'Wind',
+      waves: 'Waves',
+      river: 'River',
+      rain: 'Rain',
+      thunder: 'Thunder',
+      birds: 'Birds',
+      insects: 'Insects',
+    },
+  },
+  {
+    name: 'worldVolume',
+    label: 'Steps and actions',
+    kinds: {
+      steps: 'Steps',
+      bell: 'Collar bells',
+      plants: 'Plants',
+      water: 'Splashing',
+      fishing: 'Fishing',
+      fire: 'Fire',
+      hugs: 'Cuddles',
+      eating: 'Eating',
+    },
+  },
+] as const satisfies { name: keyof Settings; label: string; kinds: Partial<Record<SoundKind, string>> }[];
 
-type VolumeName = (typeof VOLUMES)[number]['name'] | (typeof CHANNELS)[number]['volume'] | 'mainVolume';
+type VolumeName =
+  | (typeof VOLUMES)[number]['name']
+  | (typeof MIXED)[number]['name']
+  | (typeof CHANNELS)[number]['volume']
+  | 'mainVolume';
 
 function Volume({ name, label, disabled }: { name: VolumeName; label: string; disabled?: boolean }) {
   const volume = useStore((state) => state.settings[name]);
@@ -43,6 +76,25 @@ function Volume({ name, label, disabled }: { name: VolumeName; label: string; di
   );
 }
 
+/** Turns sounds on and off, one kind at a time. */
+function Kinds({ label, kinds }: { label: string; kinds: Partial<Record<SoundKind, string>> }) {
+  const silenced = useStore((state) => state.settings.silenced);
+  return (
+    <fieldset aria-label={`${label} sounds`} className='grid grid-cols-2 gap-x-6 gap-y-2.5'>
+      {(Object.keys(kinds) as SoundKind[]).map((kind) => (
+        <Toggle
+          key={kind}
+          label={kinds[kind] ?? kind}
+          value={!silenced.includes(kind)}
+          onChange={(on) =>
+            setSettings({ silenced: on ? silenced.filter((one) => one !== kind) : [...silenced, kind] })
+          }
+        />
+      ))}
+    </fieldset>
+  );
+}
+
 /** How loud everything is, and whether and how the player talks with others. */
 export function AudioSettings() {
   const settings = useStore((state) => state.settings);
@@ -54,6 +106,12 @@ export function AudioSettings() {
       <div className='@lg:col-span-full'>
         <Volume name='mainVolume' label='Everything' />
       </div>
+      {MIXED.map(({ name, label, kinds }) => (
+        <div key={name} className='grid content-start gap-4'>
+          <Volume name={name} label={label} />
+          <Kinds label={label} kinds={kinds} />
+        </div>
+      ))}
       {VOLUMES.map(({ name, label }) => (
         <Volume key={name} name={name} label={label} />
       ))}

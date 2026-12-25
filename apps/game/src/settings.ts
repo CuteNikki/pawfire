@@ -1,5 +1,7 @@
 import { SEASONS, WEATHERS, type Season, type Weather } from '@campfire/shared';
 
+import { SOUND_KINDS, type SoundKind } from './sound/kinds';
+
 /** How the game looks on this computer, and how much that asks of it. */
 export interface Settings {
   resolution: 'half' | 'most' | 'full' | 'extra';
@@ -37,6 +39,8 @@ export interface Settings {
   worldVolume: number;
   menuVolume: number;
   messageVolume: number;
+  /** Which sounds the player doesn't want to hear at all. */
+  silenced: readonly SoundKind[];
   /** Whether the player hears others and can talk to them. */
   voice: boolean;
   /** Whether it's on while they hold a key, or all the time: for those close by, and for their party. */
@@ -109,6 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   worldVolume: 100,
   menuVolume: 100,
   messageVolume: 100,
+  silenced: [],
   voice: true,
   microphone: 'push',
   partyMicrophone: 'push',
@@ -150,7 +155,8 @@ export function qualityOf(settings: Settings): Quality | null {
 
 const PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
 
-const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
+/** For everything there's one pick of. */
+const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced'>]: readonly Settings[Key][] } = {
   resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
   shadowDistance: ['near', 'usual', 'far'],
@@ -195,9 +201,13 @@ export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Setting
   if (typeof saved !== 'object' || saved === null) return settings;
   const found = Object.entries(saved).filter(([key, value]) => {
     const options: readonly unknown[] | undefined = Object.hasOwn(OPTIONS, key)
-      ? OPTIONS[key as keyof Settings]
+      ? OPTIONS[key as keyof typeof OPTIONS]
       : undefined;
     return options?.includes(value);
   });
+  if ('silenced' in saved && Array.isArray(saved.silenced)) {
+    const silenced: readonly unknown[] = saved.silenced;
+    settings.silenced = (Object.keys(SOUND_KINDS) as SoundKind[]).filter((kind) => silenced.includes(kind));
+  }
   return Object.assign(settings, Object.fromEntries(found));
 }
