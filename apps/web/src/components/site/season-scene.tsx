@@ -81,14 +81,13 @@ function SeasonPicker({ season, onChange }: { season: Season; onChange: (season:
       className='absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 rounded-full bg-background p-1.25 text-foreground shadow-float tall:bottom-[calc(var(--hills)+0.75rem)]'
     >
       <legend className='sr-only'>Season</legend>
-      <span
-        aria-hidden
-        style={mark}
-        className={cn(
-          'absolute inset-y-1.25 left-0 rounded-full bg-foreground',
-          mark && 'transition-[translate,width] duration-450 ease-settle',
-        )}
-      />
+      {mark && (
+        <span
+          aria-hidden
+          style={mark}
+          className='absolute inset-y-1.25 left-0 rounded-full bg-foreground transition-[translate,width] duration-450 ease-settle'
+        />
+      )}
       {SEASONS.map((one) => (
         <label key={one} data-value={one} className='relative cursor-pointer rounded-full'>
           <input
@@ -101,9 +100,9 @@ function SeasonPicker({ season, onChange }: { season: Season; onChange: (season:
           />
           <span
             className={cn(
-              'block px-4.5 py-2 font-bold transition-colors duration-300 ease-out peer-checked:text-background max-xs:px-2.5',
+              'block rounded-full px-4.5 py-2 font-bold transition-[color] duration-300 ease-out peer-checked:text-background max-xs:px-2.5',
               // Before it's known where the mark goes
-              !mark && 'rounded-full peer-checked:bg-foreground',
+              !mark && 'peer-checked:bg-foreground',
             )}
           >
             {SEASON_NAMES[one]}
