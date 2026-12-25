@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "bun --filter '*' dev",
-    "build": "bun --filter '@campfire/web' build",
+    "build": "bun --filter '@campfire/game' build",
     "typecheck": "bun --bun tsc && bun --filter '*' typecheck",
     "lint": "bun --bun oxlint",
     "lint:classes": "bun scripts/check-classes.ts",

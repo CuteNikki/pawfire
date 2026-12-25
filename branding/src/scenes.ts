@@ -2,7 +2,7 @@
 // Every scene gets a camp of its own on that port, so nobody's game is disturbed.
 import { chromium, type Page } from 'playwright';
 
-import { PRESETS } from '../../apps/web/src/game/presets';
+import { PRESETS } from '../../apps/game/src/game/presets';
 import {
   CAMPFIRE,
   CHRISTMAS_TREE,

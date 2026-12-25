@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
-const WEB = join(import.meta.dir, '../../apps/web');
+const WEB = join(import.meta.dir, '../../apps/game');
 const OUT = join(import.meta.dir, '../loading');
 const SIZE = 512;
 /** GIFs count in hundredths of a second, so this is one that comes out even. */

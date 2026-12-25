@@ -12,12 +12,12 @@ import { __unstable__loadDesignSystem } from '@tailwindcss/node';
 import { Scanner } from '@tailwindcss/oxide';
 
 const root = resolve(import.meta.dirname, '..');
-const css = join(root, 'apps/web/src/index.css');
+const css = join(root, 'apps/game/src/index.css');
 const fix = process.argv.includes('--fix');
 
 const source = readFileSync(css, 'utf8');
 const designSystem = await __unstable__loadDesignSystem(source, {
-  base: join(root, 'apps/web/src'),
+  base: join(root, 'apps/game/src'),
 });
 const scanner = new Scanner({});
 
@@ -82,10 +82,10 @@ function same(written: string, suggested: string) {
   return css !== undefined && css === resolved(suggested);
 }
 
-const webSource = join(root, 'apps/web/src');
-const files = readdirSync(webSource, { recursive: true, encoding: 'utf8' })
+const gameSource = join(root, 'apps/game/src');
+const files = readdirSync(gameSource, { recursive: true, encoding: 'utf8' })
   .filter((file) => /\.(tsx?|css)$/.test(file))
-  .map((file) => join(webSource, file));
+  .map((file) => join(gameSource, file));
 
 let found = 0;
 let kept = 0;

@@ -64,8 +64,8 @@ Settings > View is about how you like to see the world: a time, weather and seas
 Settings > Controls has the sensitivity and the field of view, next to every key.
 
 Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
-Most of it is made by the game itself, in [recipes.ts](apps/web/src/sound/recipes.ts), and what's hard to make is
-[recorded](apps/web/src/sound/recordings/README.md). Settings > Audio says how loud nature, steps, messages and menus are. http://localhost:5173/sounds.html plays each of them by itself while developing.
+Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recipes.ts), and what's hard to make is
+[recorded](apps/game/src/sound/recordings/README.md). Settings > Audio says how loud nature, steps, messages and menus are. http://localhost:5173/sounds.html plays each of them by itself while developing.
 
 ## Camps
 
@@ -134,7 +134,7 @@ directly, at the address in `node_ip`.
 
 ## How it's built
 
-- `apps/web`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
+- `apps/game`: the game. Three.js draws the world (`src/game`), React and shadcn the interface (`src/ui`). All models are
   made in code: the characters are sculpted from
   distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
@@ -144,7 +144,7 @@ Players move on their own screen right away, and send their position 15 times a 
 there is always a next position to move towards.
 
 The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` and `/api` to it and
-everything else to the built files in `apps/web/dist`. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
+everything else to the built files in `apps/game/dist`. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by their browser.
 
 ## Accounts

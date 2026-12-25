@@ -2,7 +2,7 @@ import { CREAM, INK } from './marks';
 
 // Copies what the game shows of the branding to where it serves it from. make.ts does this at its end.
 const from = (file: string) => Bun.file(new URL(`../${file}`, import.meta.url));
-const to = (file: string) => new URL(`../../apps/web/public/${file}`, import.meta.url).pathname;
+const to = (file: string) => new URL(`../../apps/game/public/${file}`, import.meta.url).pathname;
 
 /** The outline for the name on dark menus, which are as dark as the ink. */
 const PLUM = '#75608a';
