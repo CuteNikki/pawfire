@@ -304,6 +304,11 @@ export class Session {
     this.game.jump();
   }
 
+  /** Makes a snowball, or throws it. */
+  snowball() {
+    this.game.snowball();
+  }
+
   /** Shows the player's floatie on their cat, for as long as they pick its color. */
   tryFloatie(on: boolean) {
     this.game.tryFloatie(on);

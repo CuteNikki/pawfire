@@ -1,7 +1,7 @@
-import { ChevronsUp, Flame, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
+import { ChevronsUp, Flame, Menu as MenuIcon, MessageCircle, Smile, Snowflake } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { DanceMove, PickedEmote } from '@campfire/shared';
+import { natureOf, type DanceMove, type PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
@@ -41,6 +41,46 @@ function JumpButton({ session }: { session: Session }) {
         onClick={({ detail }) => detail === 0 && session.jump()}
       >
         <ChevronsUp className='size-8' />
+      </Button>
+    </div>
+  );
+}
+
+/** Makes a snowball and throws it, wherever there's winter. */
+function SnowButton({ session, touch }: { session: Session; touch: boolean }) {
+  const isWinter = useStore(({ camp }) => camp !== null && natureOf(camp.season.season) === 'winter');
+  useEffect(() => {
+    if (!isWinter) return;
+    const listeners = new AbortController();
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
+        if (event.code === 'KeyG') session.snowball();
+      },
+      { signal: listeners.signal },
+    );
+    return () => listeners.abort();
+  }, [isWinter, session]);
+
+  if (!isWinter) return null;
+  if (!touch) {
+    return (
+      <RoundButton label='Snowball (G)' onClick={() => session.snowball()}>
+        <Snowflake />
+      </RoundButton>
+    );
+  }
+  return (
+    <div className='absolute right-0 bottom-0 screen-edges'>
+      <Button
+        variant='secondary'
+        className='pointer-events-auto mr-5 mb-26 size-14 touch-none rounded-full bg-card/80 shadow-md active:bg-primary active:text-primary-foreground'
+        aria-label='Snowball'
+        onPointerDown={() => session.snowball()}
+        onClick={({ detail }) => detail === 0 && session.snowball()}
+      >
+        <Snowflake className='size-6' />
       </Button>
     </div>
   );
@@ -126,6 +166,7 @@ export function Hud({ session }: { session: Session }) {
         {!touch && <TalkButton session={session} kind='party' />}
         <TalkButton session={session} kind='near' />
         <LightButton session={session} />
+        {!touch && <SnowButton session={session} touch={false} />}
         {/* Everyone else has keys for these, and a mouse that looks around instead of clicking */}
         {touch && (
           <>
@@ -149,7 +190,12 @@ export function Hud({ session }: { session: Session }) {
           </>
         )}
       </div>
-      {touch && menu === null && <JumpButton session={session} />}
+      {touch && menu === null && (
+        <>
+          <JumpButton session={session} />
+          <SnowButton session={session} touch />
+        </>
+      )}
 
       <Fps session={session} />
 

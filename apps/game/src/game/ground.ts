@@ -67,6 +67,28 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
   return land.bareDistance(x, z) + wavers * RAGGED.dirt < 0 ? 'dirt' : 'grass';
 }
 
+/** How far away the snow can be that someone reaches for, and in how many ways around them to look, in metres. */
+const SNOW_REACH = 0.7;
+const WAYS = 12;
+/** Which ones snow stays on, unlike where everyone walks and where the waves get to. */
+const KEEPS_SNOW = new Set<Ground | null>(['grass', 'sand']);
+
+/** The closest way to where there's snow in winter, in radians around y, or null if there's none within reach. Right here is `yaw`. */
+export function wayToSnow({ x, y, z }: { x: number; y: number; z: number }, yaw: number) {
+  const lies = (atX: number, atZ: number) => {
+    const fire = burningNear(atX, atZ);
+    const isCold = Math.hypot(atX - fire.x, atZ - fire.z) > MELTED + SNOW_REACH;
+    return isCold && KEEPS_SNOW.has(groundAt(atX, y, atZ));
+  };
+  if (lies(x, z)) return yaw;
+  // Straight ahead first, and then further and further to both sides
+  for (let i = 0; i < WAYS; i++) {
+    const way = yaw + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI * 2) / WAYS;
+    if (lies(x + sin(way) * SNOW_REACH, z + Math.cos(way) * SNOW_REACH)) return way;
+  }
+  return null;
+}
+
 /** The same, but on snow once enough of it lies there, and in puddles after it poured. */
 export function feltAt(x: number, y: number, z: number): Ground | 'puddle' | null {
   const ground = groundAt(x, y, z);

@@ -49,6 +49,9 @@ const GRAINS: Partial<Record<Felt, string>> = {
   wetSand: '#b89a66',
 };
 
+/** What snowballs are made of. */
+const [SNOW_DUST, SNOW_GRAINS] = ['#eef4ff', '#f7faff'];
+
 /** Between two steps there's this share of it, for every `BRUSH` metres. */
 const TRAIL = 0.15;
 /** How far around a foot it comes up, in metres. */
@@ -312,6 +315,19 @@ export class Particles {
     this.bits(px, y, pz, ground, roughly((STEP_BITS[ground] ?? 0) * effort * share), 1.2 + effort * 1.4, () =>
       back(1.1 * effort),
     );
+  }
+
+  /** A snowball breaks apart, or snow falls off something: up to 1 for the most of it, going on `way` a little. */
+  burst({ x, y, z }: Spot, much: number, way = new THREE.Vector3()) {
+    const out = (speed: number, up: number) =>
+      new THREE.Vector3(any(-1, 1), any(0.1, 1) * up, any(-1, 1))
+        .multiplyScalar(speed)
+        .addScaledVector(way, any(0, 0.16));
+    const spread = () => any(-0.08, 0.08);
+    for (let i = roughly(7 * much); i > 0; i--)
+      this.puff(x + spread(), y + spread(), z + spread(), SNOW_DUST, 0.12, out(1.3, 0.7));
+    for (let i = roughly(18 * much); i > 0; i--)
+      this.flake('grain', new THREE.Vector3(x + spread(), y + spread(), z + spread()), SNOW_GRAINS, out(1.7, 1.5));
   }
 
   /** A ring of dust around someone who jumps or lands, up to 1 for the hardest landing. */

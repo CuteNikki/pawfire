@@ -36,6 +36,7 @@ import { isInPuddle } from './puddles';
 import { RemoteMotion, type ServerClock } from './remote-motion';
 import { SETTLED } from './settled';
 import { Skewer } from './skewer';
+import { Thrower } from './snow';
 import { POURS } from './weather';
 
 const LABEL_HEIGHT = 1.42;
@@ -111,6 +112,7 @@ export class Avatar {
   readonly angler: Angler;
   readonly lamp: Lamp;
   readonly skewer: Skewer;
+  readonly thrower: Thrower;
   readonly label = new Label(document.createElement('div'));
   /** The name, or what's in its place, with the microphone beside it. */
   private named = document.createElement('div');
@@ -150,6 +152,7 @@ export class Avatar {
     });
     this.lamp = new Lamp(this.cat, look);
     this.skewer = new Skewer(this.cat);
+    this.thrower = new Thrower(this.cat);
     const { element } = this.label;
     element.className = 'player-label';
     this.bubble.className = 'player-bubble';
@@ -305,6 +308,7 @@ export class Avatar {
     this.angler.dispose();
     this.lamp.dispose();
     this.skewer.dispose();
+    this.thrower.dispose();
     this.cat.dispose();
   }
 }
@@ -336,6 +340,7 @@ export class RemoteAvatar extends Avatar {
     if (player.fishing) this.angler.cast(player.fishing, true);
     if (player.carries) this.angler.carry(player.carries);
     if (player.snack) this.skewer.take(player.snack, true);
+    if (player.snowball) this.thrower.have();
     if (player.emote) this.cat.play(player.emote, player.dance);
   }
 

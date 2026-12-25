@@ -3,6 +3,7 @@ import {
   between,
   BITE_TIME,
   CAMPFIRE,
+  canThrow,
   CAST_REACH,
   changeSky,
   COOK_REACH,
@@ -10,6 +11,7 @@ import {
   DistanceBudget,
   EVERYONES_CAMP,
   hasFish,
+  hasSnow,
   isEdible,
   isInFlight,
   isLasting,
@@ -17,6 +19,8 @@ import {
   KINDLE_REACH,
   Land,
   landOf,
+  LONGEST_THROW,
+  mayHit,
   OFFER_TIME,
   openSky,
   pickCatch,
@@ -37,6 +41,7 @@ import {
   type Sky,
   type SkyChange,
   type Snack,
+  type Throw,
 } from '@campfire/shared';
 
 import { RateLimit } from '../rate-limit';
@@ -62,12 +67,17 @@ interface Member {
   line: { bites: number; until: number | null } | null;
   /** To whom they offer what's on their stick, and until when. */
   offer: { to: string; until: number } | null;
+  /** Their snowballs that may still be in the air, and since when. */
+  thrown: { ball: Throw; at: number }[];
+  snow: RateLimit;
 }
 
 /** How long fish take to bite, in ms. */
 const PATIENCE = [3500, 11_000] as const;
 /** How often someone can change how they look, with the window in ms. Clients send it once they've settled on one. */
 const LOOKS = { most: 10, window: 5000 };
+/** How many snowballs someone can make, with the window in ms. It takes them a moment each time. */
+const SNOW = { most: 8, window: 5000 };
 /** A reel that comes this late may only have been slow to get here, in ms. */
 const SLACK = 300;
 
@@ -187,6 +197,7 @@ export class Camp {
     const { player } = member;
     this.dropLine(member);
     this.takeOff(player);
+    this.dropBall(player);
     player.pose = pose;
     player.emote = player.dance = null;
     member.movedAt = this.turn;
@@ -258,6 +269,7 @@ export class Camp {
       fishing: null,
       carries: null,
       snack: null,
+      snowball: false,
     };
     const now = this.now();
 
@@ -277,6 +289,8 @@ export class Camp {
       heard: new Map(),
       line: null,
       offer: null,
+      thrown: [],
+      snow: new RateLimit(SNOW.most, SNOW.window, now),
     });
     send({
       type: 'welcome',
@@ -383,6 +397,7 @@ export class Camp {
         if (event.emote !== null && event.emote !== 'sit') {
           this.dropLine(member);
           this.takeOff(player);
+          this.dropBall(player);
         }
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
@@ -444,6 +459,15 @@ export class Camp {
         return;
       case 'accept':
         this.accept(player, event.from);
+        return;
+      case 'snowball':
+        this.scoop(member);
+        return;
+      case 'throw':
+        this.throwBall(member, event);
+        return;
+      case 'splat':
+        this.splat(member, event.to);
         return;
       case 'touch':
         if (member.emotes.take(this.now())) this.touch(player, event);
@@ -508,6 +532,7 @@ export class Camp {
       return;
     }
     if (player.emote !== 'sit') player.emote = player.dance = null;
+    this.dropBall(player);
     player.fishing = at;
     member.line = { bites: this.now() + between(this.random, ...PATIENCE), until: null };
     this.broadcast({ type: 'fishing', id: player.id, at }, player.id);
@@ -574,6 +599,7 @@ export class Camp {
     if (player.carries && (food !== 'catch' || !isEdible(player.carries))) return;
     if (player.emote !== 'sit') player.emote = player.dance = null;
     player.carries = null;
+    this.dropBall(player);
     this.serve(player, { food: what, since: this.time, taken: null }, 'cook');
   }
 
@@ -595,6 +621,7 @@ export class Camp {
     if (giver?.offer?.to !== player.id || this.now() > giver.offer.until + SLACK) return;
     const { snack } = giver.player;
     if (!snack || !this.canHand(giver.player, player)) return;
+    this.dropBall(player);
     this.serve(giver.player, null, 'give', player.id);
     this.serve(player, snack, 'get', from);
   }
@@ -618,6 +645,50 @@ export class Camp {
     const member = this.members.get(player.id);
     if (member) member.offer = null;
     this.broadcast({ type: 'snack', id: player.id, snack, how, ...(other && { other }) });
+  }
+
+  private scoop(member: Member) {
+    const { player } = member;
+    if (player.snowball) return;
+    const isFree = !player.fishing && !player.carries && !player.snack && player.pose.grounded;
+    if (!isFree || !hasSnow(this.land, this.sky.season.season, player.pose) || !member.snow.take(this.now())) {
+      member.send({ type: 'snowball', id: player.id, on: false });
+      return;
+    }
+    if (player.emote !== 'sit') player.emote = player.dance = null;
+    player.snowball = true;
+    this.broadcast({ type: 'snowball', id: player.id, on: true }, player.id);
+  }
+
+  private throwBall(member: Member, { from, velocity }: Throw) {
+    const { player } = member;
+    if (!player.snowball) return;
+    player.snowball = false;
+    const ball = { from, velocity };
+    if (!canThrow(ball, player.pose)) {
+      this.broadcast({ type: 'snowball', id: player.id, on: false }, player.id);
+      return;
+    }
+    const now = this.now();
+    member.thrown = [...member.thrown.filter(({ at }) => now - at < LONGEST_THROW * 1000), { ball, at: now }];
+    this.broadcast({ type: 'throw', id: player.id, ...ball }, player.id);
+  }
+
+  /** Who throws one sees best whom it hits. Here it only has to be possible. */
+  private splat(member: Member, to: string) {
+    const other = this.members.get(to);
+    if (!other || other === member || other.hidden || member.hidden) return;
+    const now = this.now();
+    const hit = member.thrown.find(({ ball, at }) => mayHit(ball, (now - at + SLACK) / 1000, other.player.pose));
+    if (!hit) return;
+    member.thrown = member.thrown.filter((one) => one !== hit);
+    this.broadcast({ type: 'splat', id: member.player.id, to }, member.player.id);
+  }
+
+  private dropBall(player: Player) {
+    if (!player.snowball) return;
+    player.snowball = false;
+    this.broadcast({ type: 'snowball', id: player.id, on: false }, player.id);
   }
 
   private dropLine(member: Member) {
@@ -665,6 +736,7 @@ export class Camp {
     if (!other || other === player || this.isHidden(player.id) || this.isHidden(to)) return;
     const [a, b] = [player.pose, other.pose];
     if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > TOUCH_REACH) return;
+    this.dropBall(player);
     if (touch === 'pat') {
       player.emote = player.dance = null;
       this.broadcast({ type: 'emote', id: player.id, emote: 'pat', dance: null, to, seed }, player.id);

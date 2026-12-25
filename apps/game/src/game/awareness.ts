@@ -49,6 +49,8 @@ const SIGHTS = {
   hurt: { feeling: 'worried', weight: 9, far: 9, lasts: 3.4 },
   sinks: { feeling: 'worried', weight: 9, far: 16, lasts: 6 },
   chars: { feeling: 'worried', weight: 4, far: 5, lasts: 2.6 },
+  /** A snowball got them. */
+  pelted: { feeling: 'amused', joy: 0.25, weight: 6, far: 10, lasts: 2.2 },
   cries: { feeling: 'sorry', weight: 6, far: 7, lasts: 4 },
   waves: { feeling: 'glad', weight: 5, far: 10, lasts: 2.6 },
   cheers: { feeling: 'glad', joy: 0.5, weight: 4, far: 8, lasts: 2.6 },
@@ -97,6 +99,7 @@ export type Person = Pick<Avatar, 'cat' | 'angler' | 'skewer' | 'pose'> & { isAw
 export function sightOf({ cat, angler, skewer }: Person): SightName | null {
   if (cat.isBurning) return 'hurt';
   if (cat.sinking !== null) return 'sinks';
+  if (cat.isPelted) return 'pelted';
   const { phase, caught, time } = angler;
   if (phase === 'carry' && caught && time < PROUD) {
     if (caught.kind === 'boot') return 'boot';

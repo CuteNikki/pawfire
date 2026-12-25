@@ -38,6 +38,8 @@ export class Waiting {
     if (!player) return;
     if (event.type === 'look') player.look = event.look;
     else if (event.type === 'floatie' || event.type === 'light') player[event.type] = event.on;
+    else if (event.type === 'snowball') player.snowball = event.on;
+    else if (event.type === 'throw') player.snowball = false;
     else if (event.type === 'fishing') player.fishing = event.at;
     else if (event.type === 'catch') Object.assign(player, { fishing: null, carries: event.catch });
     else if (event.type === 'release') player.carries = null;

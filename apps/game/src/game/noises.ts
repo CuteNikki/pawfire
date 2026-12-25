@@ -26,6 +26,8 @@ const DRIFTING = 0.4;
 const STICK = { dry: { volume: 0.4, pitch: 1.9 }, wet: { volume: 0.18, pitch: 1.9 } };
 /** How often bubbles come up from those who go under, in seconds. */
 const GURGLES = 0.55;
+/** When someone presses a snowball together, in seconds after they began to make it. */
+const PRESSED = 0.4;
 /** What's crisp still crunches between the teeth, but less and less. */
 const CRUMBS = [0.55, 0.38, 0.26] as const;
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
@@ -45,6 +47,18 @@ const SHAKES = {
  */
 const BELL = { from: 1.2, loudest: 15, apart: 0.3, shaken: 0.13 };
 
+/** What there is to hear of a snowball. */
+const SNOW_SOUNDS = {
+  scoop: [{ name: 'snow', volume: 0.8, pitch: 0.95 }],
+  press: [{ name: 'snow', volume: 0.5, pitch: 1.3 }],
+  throw: [{ name: 'clothes', volume: 0.9, pitch: 1.3 }],
+  breaks: [{ name: 'snow', volume: 1, pitch: 0.75 }],
+  hits: [
+    { name: 'snow', volume: 1.2, pitch: 0.8 },
+    { name: 'landing', volume: 0.5, pitch: 1.3 },
+  ],
+} as const satisfies Record<string, readonly ({ name: SoundName } & HowToPlay)[]>;
+
 type Place = Pick<Pose, 'x' | 'y' | 'z'>;
 
 /** What someone was doing a moment ago. */
@@ -61,6 +75,9 @@ interface Before {
   chews: number;
   sticks: number;
   charred: boolean;
+  /** What they do with a snowball, and for how long. */
+  snow: Avatar['thrower']['phase'];
+  snowTime: number;
   floatie: boolean;
   afloat: boolean;
   lit: boolean;
@@ -144,6 +161,11 @@ export class Noises {
     this.at(at, depth > DEPTHS.all ? 'splash' : 'splashShallow', REACH.splash, { volume: 0.4 + 0.6 * strength });
   }
 
+  /** Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on someone or on something. */
+  snow(place: Place, what: keyof typeof SNOW_SOUNDS) {
+    for (const { name, ...how } of SNOW_SOUNDS[what]) this.at(place, name, REACH.usual, how);
+  }
+
   /** A bird flies off. */
   takeOff(at: Place) {
     this.at(at, 'wings', REACH.usual);
@@ -159,7 +181,7 @@ export class Noises {
     for (const id of this.before.keys()) if (!everyone.has(id)) this.before.delete(id);
     let torch = { volume: 0, side: 0 };
     for (const [id, avatar] of everyone) {
-      const { cat, angler, lamp, skewer, pose } = avatar;
+      const { cat, angler, lamp, skewer, thrower, pose } = avatar;
       // A tail that burns crackles as well
       const burns = lamp.glow > 0 && lamp.kind === 'torch' ? lamp.middle : cat.isBurning && pose;
       if (burns) {
@@ -178,6 +200,8 @@ export class Noises {
         chews: skewer.chews,
         sticks: skewer.landed,
         charred: skewer.isBurning,
+        snow: thrower.phase,
+        snowTime: thrower.time,
         floatie: cat.hasFloatie,
         afloat: isAfloat(avatar),
         lit: lamp.glow > 0,
@@ -198,6 +222,10 @@ export class Noises {
       this.ring(avatar, last, now, seconds);
       this.fish(avatar, last, now, avatar === me);
       this.cook(avatar, last, now, avatar === me);
+      if (now.snow === 'scoop') {
+        if (last.snow !== 'scoop') this.snow(pose, 'scoop');
+        else if (last.snowTime < PRESSED && now.snowTime >= PRESSED) this.snow(pose, 'press');
+      }
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
       if (now.burning && !last.burning) this.at(pose, 'flare');
       if (now.floatie !== last.floatie) this.at(pose, now.floatie ? 'floatie' : 'floatieOff');

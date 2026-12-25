@@ -8,6 +8,7 @@ import type { Party, PartyInvite, PartyNews } from './parties';
 import type { Point } from './props';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
+import type { Place, Throw } from './snowballs';
 import { cleanText } from './text';
 import { isZone, type CampTime, type TimeChange } from './time';
 import { isWeather, type CampWeather, type WeatherChange } from './weather';
@@ -98,6 +99,8 @@ export interface Player {
   carries: Catch | null;
   /** What they have on a stick. */
   snack: Snack | null;
+  /** Whether they have a snowball in their paw. */
+  snowball: boolean;
 }
 
 export type ClientEvent =
@@ -152,6 +155,10 @@ export type ClientEvent =
   | { type: 'offer'; to: string }
   /** Takes what someone offers. */
   | { type: 'accept'; from: string }
+  /** Makes a snowball, throws the one they have, and says whom it hit. */
+  | { type: 'snowball' }
+  | ({ type: 'throw' } & Throw)
+  | { type: 'splat'; to: string }
   /** Goes back to the fire in the middle, such as when they are stuck. */
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. */
@@ -240,6 +247,12 @@ export type ServerEvent =
     }
   /** Someone lit one of the smaller fires, or it went out as nobody was there anymore. */
   | { type: 'fire'; fire: number; lit: boolean }
+  /** Someone makes a snowball, or doesn't have one anymore. One's own only comes back if they couldn't. */
+  | { type: 'snowball'; id: string; on: boolean }
+  /** Someone else throws theirs. It leaves their paw a moment later. */
+  | ({ type: 'throw'; id: string } & Throw)
+  /** It hit someone, `to`. */
+  | { type: 'splat'; id: string; to: string }
   /** Someone offers what's on their stick, which only the two of them hear about. */
   | { type: 'offer'; id: string; to: string }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
@@ -285,6 +298,12 @@ function parsePose(value: unknown): Pose | null {
   const numbers = [x, y, z, yaw, speed];
   if (!numbers.every((number) => Number.isFinite(number)) || typeof grounded !== 'boolean') return null;
   return { x, y, z, yaw, speed, grounded } as Pose;
+}
+
+function parsePlace(value: unknown): Place | null {
+  if (!isRecord(value)) return null;
+  const { x, y, z } = value;
+  return [x, y, z].every((number) => Number.isFinite(number)) ? ({ x, y, z } as Place) : null;
 }
 
 const isSeed = (value: unknown): value is number =>
@@ -374,13 +393,19 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'kindle':
     case 'take':
     case 'eat':
+    case 'snowball':
       return { type: event.type };
+    case 'throw': {
+      const [from, velocity] = [parsePlace(event.from), parsePlace(event.velocity)];
+      return from && velocity && { type: 'throw', from, velocity };
+    }
     case 'cook': {
       const { food } = event;
       return food === 'catch' || isFood(food) ? { type: 'cook', food } : null;
     }
     case 'offer':
-      return typeof event.to === 'string' ? { type: 'offer', to: event.to } : null;
+    case 'splat':
+      return typeof event.to === 'string' ? { type: event.type, to: event.to } : null;
     case 'accept':
       return typeof event.from === 'string' ? { type: 'accept', from: event.from } : null;
     case 'chat': {

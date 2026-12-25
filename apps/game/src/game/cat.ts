@@ -59,6 +59,7 @@ import { Quiet } from './quiet';
 import { turn } from './remote-motion';
 import { chanceOf, Rounds, seedOf } from './rounds';
 import { DONE, snack, snackingFace, type Snacking } from './skewer';
+import { Pelted, playInSnow, snowyFace, type Snowing } from './snow';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
 import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
@@ -230,6 +231,9 @@ export class Cat {
   } | null = null;
   /** What it does with food on a stick, in its right paw. */
   snacking: Snacking | null = null;
+  /** What it does with a snowball. */
+  snowing: Snowing | null = null;
+  private pelted = new Pelted();
   /** What around it has its attention, and what it makes of that. */
   notice: Notice | null = null;
   /** Where its left paw holds a lantern or a torch, seen from its chest. */
@@ -381,7 +385,7 @@ export class Cat {
     for (const name of ['leftArm', 'rightArm'] as const) {
       bones[name].add(outlined(catShapes[name], this.paint.arm, outline), this.sleeves[name]);
     }
-    bones.head.add(this.head.root, this.hat);
+    bones.head.add(this.head.root, this.hat, this.pelted.root);
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
     bones.chest.add(this.neckwear);
     this.bell.position.set(...BELL);
@@ -559,6 +563,19 @@ export class Cat {
     this.wet.dry();
   }
 
+  /** A snowball hits it, coming from `from`. */
+  pelt(from: THREE.Vector3) {
+    this.pelted.hit(this.wayTo(from), chanceOf(this.seed, this.now));
+  }
+
+  /** Whether there's snow on its head. */
+  get isPelted() {
+    return this.pelted.isOn;
+  }
+
+  /** Hears when the snow flies off its head again. */
+  onSnowOff: () => void = () => {};
+
   /** Someone at `from` reaches for its head, and `touches` it. */
   pat(from: THREE.Vector3, touches: boolean) {
     this.offered = 0;
@@ -667,6 +684,7 @@ export class Cat {
     const together = this.dance ?? (this.emote === 'hug' ? this.hug : null);
     if (together && state.time !== undefined) this.emoteTime = Math.max(0, (state.time - together.since) / 1000);
     this.bounce += seconds;
+    if (this.pelted.update(onHead(UP, this.crown), seconds)) this.onSnowOff();
     this.hurt += seconds;
     this.patted += seconds;
     this.offered += seconds;
@@ -703,7 +721,7 @@ export class Cat {
     this.glance = 0;
     const target = this.pose(state, seconds);
     // Changes are smooth by themselves
-    const blend = 1 - Math.exp((this.shaking > 0 ? -90 : this.change ? -30 : -14) * seconds);
+    const blend = 1 - Math.exp((this.shaking > 0 || this.pelted.shaking > 0 ? -90 : this.change ? -30 : -14) * seconds);
     // Looking around is calmer than everything else
     const slowBlend = 1 - Math.exp(-6 * seconds);
     for (const key of Object.keys(target) as (keyof Joints)[]) {
@@ -800,6 +818,8 @@ export class Cat {
       fish(pose, phase, { time: since, drawn, pulled }, still && !emote && !floating);
     }
     if (this.snacking) snack(pose, this.snacking, still && !emote && !floating);
+    if (this.snowing) playInSnow(pose, this.snowing, still && !emote && !floating);
+    this.pelted.flinch(pose, still && !isLying(emote));
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.lamp && FREE_ARMS.has(emote)) armOut(seen);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
@@ -900,7 +920,8 @@ export class Cat {
     const { holding, pawSpots, bones } = this;
     for (const side of ['left', 'right'] as const) {
       const lamp = side === 'left' && !FREE_ARMS.has(this.emote) ? this.lamp : null;
-      const spot = this.fishing?.paws[side] ?? this.snacking?.paws[side] ?? lamp ?? undefined;
+      const spot =
+        this.fishing?.paws[side] ?? this.snacking?.paws[side] ?? this.snowing?.paws[side] ?? lamp ?? undefined;
       holding[side] += (Number(spot !== undefined) - holding[side]) * (1 - Math.exp(-14 * seconds));
       if (spot) pawSpots[side].lerp(spot, holding[side] < 0.05 ? 1 : 1 - Math.exp(-24 * seconds));
       if (holding[side] > 0.01) this.putPaw(bones[`${side}Arm`], holding[side], this.up.copy(pawSpots[side]));
@@ -1070,6 +1091,8 @@ export class Cat {
     // Holding its breath in the end
     if (sinking) [eyes, mouth] = this.under < SINKING.down + 0.2 ? ['scared', 'wail'] : ['squeezed', 'ouch'];
     if (this.wet.face && this.shakes) [eyes, mouth] = this.wet.face;
+    const snowLooks = this.pelted.face ?? (this.snowing && snowyFace(this.snowing));
+    if (snowLooks) [eyes, mouth] = snowLooks;
     const fishingLooks = this.fishing && fishingFace(this.fishing.phase, this.fishing.time, this.fishing.caught);
     if (fishingLooks) [eyes, mouth] = fishingLooks;
     const snackingLooks = this.snacking && snackingFace(this.snacking);
@@ -1086,6 +1109,7 @@ export class Cat {
 
   dispose() {
     this.root.removeFromParent();
+    this.pelted.dispose();
     this.tailFire.dispose();
     this.head.dispose();
     this.floatie.dispose();

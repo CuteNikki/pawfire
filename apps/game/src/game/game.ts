@@ -8,6 +8,7 @@ import {
   FLOAT_DEPTH,
   hasAurora,
   hasFish,
+  hasSnow,
   hourAt,
   isEdible,
   isInFire,
@@ -25,6 +26,7 @@ import {
   SEEDS,
   SEND_RATE,
   SINK_DEPTH,
+  SNOWBALL,
   STANDING,
   step,
   surfaceAt,
@@ -48,6 +50,7 @@ import {
   type Point,
   type Pose,
   type ServerEvent,
+  type Throw,
   type Touch,
 } from '@campfire/shared';
 import { mouse } from '@/mouse';
@@ -82,7 +85,7 @@ import { FarShadows } from './far-shadows';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
-import { feltAt } from './ground';
+import { feltAt, wayToSnow } from './ground';
 import { extras, fireNear, isHere, land, moveTo, setLit } from './here';
 import { Label, Labels } from './labels';
 import { LampLights } from './lamp';
@@ -96,6 +99,7 @@ import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
 import { makeShapes, stopMakingShapes } from './shape-maker';
 import { Sky } from './sky';
+import { aim, pawOf, Snowballs } from './snowballs';
 import { Splashes } from './splash';
 import { showLines } from './toon';
 import { Waiting } from './waiting';
@@ -204,6 +208,13 @@ const RACK_TOP = 1.55;
 /** Someone further above or below it than this doesn't, such as when they fly. */
 const RACK_HIGH = 1.6;
 
+/** How big a snowball is for the water, where 1 is a cat. */
+const SNOW_PLOP = 0.25;
+/** How long it says why there's no snowball, in seconds. */
+const NO_SNOW_SECONDS = 2;
+/** How much snow falls out of a tree that one hits, next to the ball itself, and how far below it, in metres. */
+const OFF_BRANCHES = { much: 2.2, low: 0.5 };
+
 /** What a cat did before someone patted or hugged it, and how long until it goes back to that. */
 interface Before {
   at: THREE.Vector3;
@@ -287,6 +298,7 @@ export class Game {
   private farShadows = new FarShadows();
   private splashes = new Splashes();
   private noises = new Noises();
+  private snowballs = new Snowballs();
   private ambience = new Ambience();
   private feet: Feet = {
     step: (pose, id) => {
@@ -378,6 +390,8 @@ export class Game {
   private before: Before | null = null;
   /** How long it has been in deep water, in seconds. */
   private sinking: number | null = null;
+  /** How much longer it has its paws in the snow, in seconds, and stays where it is. */
+  private scooping = 0;
   /** Whether they fly, as those who look after the game can, or are on their way down from that. */
   private flight: 'up' | 'landing' | null = null;
   /** The edge it's about to sit down on. `left` is how much longer it tries to get there, in seconds. */
@@ -408,7 +422,7 @@ export class Game {
     this.scene.fog = this.sky.fog;
     makeShapes();
     this.scene.add(this.lampLights.root, this.sky.root, this.world.root, this.splashes.root, this.precipitation.root);
-    this.scene.add(this.farShadows.root);
+    this.scene.add(this.farShadows.root, this.snowballs.root);
 
     // The first to hear about a finger
     this.stick = new TouchStick(canvas, this.listeners.signal);
@@ -429,6 +443,27 @@ export class Game {
     this.splashes.onPlop = (x, z, size) => this.noises.plop(x, z, size);
     this.splashes.onJumpIn = (at, depth, strength) => this.noises.jumpIn(at, depth, strength);
     this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
+    this.snowballs.onThrow = (at) => this.noises.snow(at, 'throw');
+    this.snowballs.onHit = (to) => {
+      this.send({ type: 'splat', to });
+      this.splat(this.myId, to);
+    };
+    this.snowballs.onLand = (at, hit, way) => {
+      if (hit === 'water') {
+        this.splashes.plop(at.x, at.z, SNOW_PLOP);
+        return;
+      }
+      this.noises.snow(at, 'breaks');
+      this.world.particles.burst(at, 1, way);
+      if (hit === 'branches') this.world.particles.burst({ ...at, y: at.y - OFF_BRANCHES.low }, OFF_BRANCHES.much);
+    };
+    canvas.addEventListener(
+      'pointerdown',
+      ({ button }) => {
+        if (mouse.held && button === 0 && this.me.thrower.isReady) this.snowball();
+      },
+      { signal: this.listeners.signal },
+    );
 
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
@@ -682,6 +717,66 @@ export class Game {
     this.act('dance', dance);
   }
 
+  /** Makes a snowball, or throws the one it has. */
+  snowball() {
+    const { body, me } = this;
+    if (!this.playing || this.sinking !== null || this.scooping > 0) return;
+    if (me.thrower.isReady) {
+      const { thrown, yaw } = this.aimed();
+      me.thrower.throw(yaw);
+      this.sendPose(performance.now());
+      this.send({ type: 'throw', ...thrown });
+      this.snowballs.add(this.myId, thrown, this.winterThings);
+      // Whoever stands there turns along
+      if (this.speed < 0.1 && this.currentEmote !== 'sit') this.heading = { yaw, calm: false };
+      return;
+    }
+    if (me.thrower.phase || !body.grounded || this.errand || this.seat || isTouch(this.currentEmote)) return;
+    if (this.isBusy || me.angler.phase) {
+      me.tell(['My paws are full'], NO_SNOW_SECONDS);
+      return;
+    }
+    const way = hasSnow(land, this.campSeason.season, body) ? wayToSnow(body, this.yaw) : null;
+    if (way === null) {
+      me.tell(['No snow here'], NO_SNOW_SECONDS);
+      return;
+    }
+    if (isLasting(this.currentEmote) && this.currentEmote !== 'sit') this.stopEmote();
+    this.scooping = SNOWBALL.scoop;
+    this.heading = { yaw: way, calm: false };
+    this.speed = body.vx = body.vz = 0;
+    this.sendPose(performance.now());
+    this.send({ type: 'snowball' });
+    me.thrower.scoop();
+  }
+
+  /** Where the player's snowball would go, and the way they face then. */
+  private aimed(): { thrown: Throw; yaw: number; target: Pose | null } {
+    const { body, orbit } = this;
+    const from = pawOf(body, orbit.yaw + Math.PI, body);
+    const { velocity, target } = aim(from, orbit.yaw + Math.PI, orbit.pitch, this.others.values());
+    return { thrown: { from, velocity }, yaw: Math.atan2(velocity.x, velocity.z), target };
+  }
+
+  /** What only stands there in winter, which snowballs hit as well. */
+  private get winterThings() {
+    return extras.in(this.campSeason.season);
+  }
+
+  /** Someone's snowball hit someone. */
+  private splat(id: string, to: string) {
+    const target = to === this.myId ? this.me : this.others.get(to);
+    const way = this.snowballs.end(id);
+    if (!target) return;
+    const { cat } = target;
+    const thrower = this.everyone().get(id)?.cat.root.position ?? cat.root.position;
+    const at = cat.headTop();
+    cat.pelt(thrower);
+    cat.onSnowOff = () => this.world.particles.burst(cat.headTop(), 0.8);
+    this.noises.snow(at, 'hits');
+    this.world.particles.burst(at, 1, way ?? undefined);
+  }
+
   /** Offers what's on the stick to the neighbor. */
   offerFood() {
     if (!this.neighbor?.hungry) return;
@@ -723,6 +818,7 @@ export class Game {
     if (isLasting(this.currentEmote)) this.stopEmote();
     this.before = before;
     this.seat = null;
+    this.me.thrower.stop();
     this.errand = { touch, to: neighbor.id, left: ERRAND_SECONDS };
   }
 
@@ -826,6 +922,7 @@ export class Game {
     }
     this.sendPose(performance.now());
     if (emote !== 'sit' && this.me.angler.isFishing) this.me.angler.stop();
+    if (emote !== 'sit') this.me.thrower.stop();
     const seed = dance?.seed ?? this.countOf(emote);
     this.me.cat.play(emote, dance, other, seed);
     this.send({ type: 'emote', emote, seed });
@@ -866,6 +963,8 @@ export class Game {
         this.clearOthers();
         this.me.angler.stop();
         this.me.skewer.stop();
+        this.me.thrower.stop();
+        this.snowballs.clear();
         this.goTo(landOf(event.about));
         land.fires.forEach((_, i) => setLit(i, event.lit.includes(i)));
         this.clock = new ServerClock();
@@ -982,6 +1081,18 @@ export class Game {
           avatar.serve(event, other, this.clock.time(now));
         });
         break;
+      case 'snowball':
+        this.forOther(event.id, now, ({ thrower }) => (event.on ? thrower.scoop() : thrower.stop()));
+        break;
+      case 'throw':
+        this.forOther(event.id, now, ({ thrower }) => {
+          thrower.throw(Math.atan2(event.velocity.x, event.velocity.z));
+          this.snowballs.add(event.id, event, this.winterThings);
+        });
+        break;
+      case 'splat':
+        this.forOther(event.id, now, () => this.splat(event.id, event.to));
+        break;
       case 'fire': {
         setLit(event.fire, event.lit);
         const fire = land.fires[event.fire];
@@ -1047,6 +1158,8 @@ export class Game {
     this.posing = null;
     this.me.angler.stop();
     this.me.skewer.stop();
+    this.me.thrower.stop();
+    this.snowballs.clear();
     this.errand = this.before = this.seat = null;
     this.clearOthers();
     this.me.cat.setFloatie(false);
@@ -1072,6 +1185,7 @@ export class Game {
     this.noises.dispose();
     this.ambience.dispose();
     this.splashes.dispose();
+    this.snowballs.dispose();
     this.farShadows.dispose();
     this.precipitation.dispose();
     this.world.dispose();
@@ -1114,11 +1228,14 @@ export class Game {
     this.addWaiting(now);
     this.showOthers(now, seconds);
     const cats = [...this.everyone().values()].map(({ cat }) => cat);
-    for (const { cat, angler, skewer, pose } of this.everyone().values()) {
+    for (const { cat, angler, skewer, thrower, pose } of this.everyone().values()) {
+      thrower.update(seconds, hasNoPaws(cat));
       if (angler.isFishing && (pose.speed > 0.1 || !pose.grounded)) angler.stop();
       angler.update(seconds, this.splashes, hasNoPaws(cat));
       skewer.update(seconds, this.clock.time(now), hasNoPaws(cat) || angler.phase !== null, cats);
     }
+    this.snowballs.update(seconds, this.myId, this.everyone());
+    this.snowballs.preview(this.me.thrower.isReady && !this.isPosing ? this.aimed() : null, this.winterThings);
     this.findNeighbor();
     this.findOffer();
     if (this.playing && now - this.lastSentAt >= 1000 / SEND_RATE) this.sendPose(now);
@@ -1392,6 +1509,7 @@ export class Game {
       this.speed = this.body.vx = this.body.vz = 0;
       // The camp has to know that they've stopped, or the last step would take it off the fire again
       this.sendPose(performance.now());
+      this.me.thrower.stop();
       this.send({ type: 'cook', food });
     };
     this.seat = { ...spot, yaw, left: ERRAND_SECONDS, arrive };
@@ -1480,6 +1598,7 @@ export class Game {
     if (!spot) return;
     // The camp has to know that they've stopped, or it takes the last step for leaving again
     this.sendPose(performance.now());
+    this.me.thrower.stop();
     this.send({ type: 'cast', at: spot });
     this.me.angler.cast(spot);
   }
@@ -1701,6 +1820,12 @@ export class Game {
     }
     if (this.sinking !== null) {
       this.sink(seconds, this.sinking);
+      return;
+    }
+    this.scooping = Math.max(0, this.scooping - seconds);
+    if (this.scooping > 0) {
+      this.controls.takeJump();
+      if (this.heading) this.yaw += turn(this.yaw, this.heading.yaw) * (1 - Math.exp(-14 * seconds));
       return;
     }
     const direction = this.controls.direction();

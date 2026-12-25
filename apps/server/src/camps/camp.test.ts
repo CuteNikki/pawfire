@@ -6,12 +6,14 @@ import {
   DAY_LENGTH,
   EVERYONES_CAMP,
   hasAurora,
+  hasSnow,
   hourAt,
   HUB_PLAYERS,
   Land,
   landOf,
   OFFER_TIME,
   randomLook,
+  SNOWBALL,
   SPELL,
   type Pose,
   type Role,
@@ -806,5 +808,92 @@ describe('those who look after the game', () => {
     camp.putBeside('anna', 'dev', 'dev');
     expect(anna.at(-1)).toMatchObject({ type: 'correct', by: 'dev' });
     expect(camp.putBeside('dev', 'nobody')).toBe(false);
+  });
+});
+
+describe('snowballs', () => {
+  const spots = Array.from({ length: 900 }, (_, i) => poseAt((i % 30) * 2 - 30, Math.floor(i / 30) * 2 - 30));
+  const snowy = spots.find((spot) => hasSnow(land, 'winter', spot) && land.near(spot.x, spot.z).length === 0);
+  if (!snowy) throw new Error('No snow');
+  const from = { x: snowy.x, y: snowy.y + SNOWBALL.high, z: snowy.z };
+  const velocity = { x: 0, y: 1, z: SNOWBALL.speed * 0.9 };
+  const winter = () => {
+    const all = setup();
+    const anna = all.join('anna', snowy);
+    const ben = all.join('ben', poseAt(snowy.x, snowy.z + 5));
+    all.camp.handle('anna', { type: 'season', change: 'winter' });
+    return { ...all, anna, ben, act: (event: Parameters<typeof all.camp.handle>[1]) => all.camp.handle('anna', event) };
+  };
+  const last = (inbox: ServerEvent[]) => inbox.at(-1);
+
+  test('are made of snow, so not in summer', () => {
+    const { act, anna, ben } = winter();
+    act({ type: 'season', change: 'summer' });
+    act({ type: 'snowball' });
+    expect(last(anna)).toEqual({ type: 'snowball', id: 'anna', on: false });
+    expect(last(ben)).toMatchObject({ type: 'season' });
+    act({ type: 'season', change: 'christmas' });
+    act({ type: 'snowball' });
+    expect(last(ben)).toEqual({ type: 'snowball', id: 'anna', on: true });
+  });
+
+  test('are seen by whoever comes later', () => {
+    const { act, join } = winter();
+    act({ type: 'snowball' });
+    expect(join('cleo')[0]).toMatchObject({
+      players: [{ id: 'anna', snowball: true }, { id: 'ben', snowball: false }, {}],
+    });
+  });
+
+  test('are thrown once, and hit whoever is in their way once', () => {
+    const { act, clock, ben } = winter();
+    act({ type: 'snowball' });
+    act({ type: 'throw', from, velocity });
+    expect(last(ben)).toEqual({ type: 'throw', id: 'anna', from, velocity });
+    const { length } = ben;
+    act({ type: 'throw', from, velocity });
+    expect(ben.length).toBe(length);
+    clock.now += 700;
+    act({ type: 'splat', to: 'ben' });
+    expect(last(ben)).toEqual({ type: 'splat', id: 'anna', to: 'ben' });
+    act({ type: 'splat', to: 'ben' });
+    expect(ben.length).toBe(length + 1);
+  });
+
+  test('hit nobody who is somewhere else, and nobody without being thrown', () => {
+    const { act, clock, ben } = winter();
+    act({ type: 'splat', to: 'ben' });
+    act({ type: 'snowball' });
+    act({ type: 'throw', from, velocity: { ...velocity, z: -velocity.z } });
+    clock.now += 700;
+    const { length } = ben;
+    act({ type: 'splat', to: 'ben' });
+    act({ type: 'splat', to: 'anna' });
+    act({ type: 'splat', to: 'nobody' });
+    expect(ben.length).toBe(length);
+    expect(ben.some(({ type }) => type === 'splat')).toBe(false);
+  });
+
+  test('are gone when thrown from somewhere impossible', () => {
+    const { act, ben } = winter();
+    act({ type: 'snowball' });
+    act({ type: 'throw', from: { ...from, x: from.x + 20 }, velocity });
+    expect(last(ben)).toEqual({ type: 'snowball', id: 'anna', on: false });
+  });
+
+  test('are dropped for anything else that needs paws', () => {
+    const { act, ben } = winter();
+    act({ type: 'snowball' });
+    act({ type: 'emote', emote: 'wave' });
+    expect(ben).toContainEqual({ type: 'snowball', id: 'anna', on: false });
+  });
+
+  test('cannot be made without end', () => {
+    const { act, ben } = winter();
+    for (let i = 0; i < 40; i++) {
+      act({ type: 'snowball' });
+      act({ type: 'throw', from, velocity });
+    }
+    expect(ben.filter(({ type }) => type === 'throw').length).toBeLessThan(12);
   });
 });

@@ -41,6 +41,13 @@ test('reads the events it knows', () => {
     rule: 'seasonDays',
     value: null,
   });
+  const [from, velocity] = [
+    { x: 1, y: 2, z: 3 },
+    { x: 4, y: 5, z: 6 },
+  ];
+  expect(parse({ type: 'snowball' })).toEqual({ type: 'snowball' });
+  expect(parse({ type: 'throw', from: { ...from, extra: 1 }, velocity })).toEqual({ type: 'throw', from, velocity });
+  expect(parse({ type: 'splat', to: 'someone' })).toEqual({ type: 'splat', to: 'someone' });
   expect(parse({ type: 'chat', text: 'hi' })).toEqual({ type: 'chat', text: 'hi' });
   expect(parse({ type: 'party-chat', text: ' hi ' })).toEqual({ type: 'party-chat', text: 'hi' });
   expect(parse({ type: 'chat', text: 'hi', to: 'you' })).toEqual({ type: 'chat', text: 'hi', to: 'you' });
@@ -56,6 +63,9 @@ test('refuses anything else', () => {
     { type: 'join', name: 'Mochi', look: { ...look, coat: 'plaid' } },
     { type: 'join', name: 'Mochi', look, camp: 'nowhere' },
     { type: 'details', details: { name: 'Camp', isPublic: true, size: 5, tags: [] } },
+    { type: 'throw', from: { x: 1, y: 2, z: 3 } },
+    { type: 'throw', from: { x: 1, y: 2, z: 3 }, velocity: { x: 1, y: '2', z: 3 } },
+    { type: 'splat' },
     { type: 'look' },
     { type: 'look', look: { ...look, eyes: 'laser' } },
     { type: 'move', pose: { ...pose, x: 'far' } },
