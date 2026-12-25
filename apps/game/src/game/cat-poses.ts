@@ -1,6 +1,7 @@
-import { createRandom, DANCE_MOVES, isLying, type Dance, type Emote, type Lying } from '@campfire/shared';
+import { DANCE_MOVES, isLying, type Dance, type Emote, type Lying } from '@campfire/shared';
 
 import { turn } from './remote-motion';
+import { Rounds } from './rounds';
 
 /** Everything that moves, as one set of numbers, so any pose can blend into any other. */
 export const REST = {
@@ -1604,6 +1605,7 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
   run: [4, 8],
   dance: [2.8, 4.8],
   sit: [5, 10],
+  openArms: [5, 9],
   lie: [6, 12],
   lieLeft: [6, 12],
   lieBack: [6, 12],
@@ -1614,83 +1616,69 @@ const LENGTHS: Partial<Record<Action, readonly [min: number, max: number]>> = {
 /** What isn't up to chance: which side a cat lies on is the same for everyone who sees it, and hugs have to fit. */
 const SIDES: Partial<Record<Action, 1 | -1>> = { lieLeft: 1, lieRight: -1, sleep: 1, hug: 1 };
 
-/** Picks a way to do things, at random but never the same one twice in a row. */
+/** One way after another. */
+const ONE_EACH = 1;
+
+/** Picks a way to do things: any of them, but never the same one twice in a row, and the same one on every screen. */
 export class Takes {
   style = 0;
   /** 1 as described, -1 mirrored. */
   side = 1;
-  private action: Action | null = 'idle';
-  /** Seconds until it does something else. */
-  left = 3;
-  private last: Partial<Record<Action, number>> = {};
+  private rounds = new Map<Action, Rounds>();
 
-  constructor(private random: () => number = Math.random) {}
-
-  /** Forgets what's going on, so that doing the same again looks different. */
-  next() {
-    this.action = null;
-  }
-
-  update(action: Action, seconds: number) {
-    this.left -= seconds;
-    if (action !== this.action || this.left <= 0) this.pick(action);
+  /**
+   * `seed` is who does it. What goes on for longer changes with the `time`, in seconds, and what doesn't is the same until
+   * the `count` of how many times they did it changes.
+   */
+  update(action: Action, seed: number, time: number, count: number) {
+    const lasts = LENGTHS[action];
+    let rounds = this.rounds.get(action);
+    if (!rounds) {
+      const lengths = POSES[action].map(() => (lasts ? 0 : ONE_EACH));
+      this.rounds.set(action, (rounds = new Rounds(lengths, lasts)));
+    }
+    const { which, chance } = rounds.at(seed, lasts ? time : count * ONE_EACH);
+    this.style = which;
+    this.side = SIDES[action] ?? (chance < 0.5 ? 1 : -1);
     return this;
-  }
-
-  pick(action: Action) {
-    const count = POSES[action].length;
-    const last = this.last[action];
-    this.style = Math.floor(this.random() * (last === undefined ? count : count - 1));
-    if (last !== undefined && this.style >= last) this.style++;
-    this.side = SIDES[action] ?? (this.random() < 0.5 ? 1 : -1);
-    const [min, max] = LENGTHS[action] ?? [Infinity, Infinity];
-    this.left = min === Infinity ? min : min + this.random() * (max - min);
-    this.last[action] = this.style;
-    this.action = action;
   }
 }
 
+/** How long a tail stays with one thing, in seconds. */
+const TAIL_LENGTHS = [4, 9] as const;
+
 /** Picks what a tail does, on its own time, so that it doesn't always go with the same pose. */
 export class TailTakes {
-  private mood: TailMood = 'idle';
-  private take = sway;
-  private side = 1;
-  private left = 2;
+  private rounds = new Map<TailMood, Rounds>();
 
-  /** Changes the pose, and says so if the tail starts on something else. */
-  update(mood: TailMood, pose: Joints, time: number, effort: number, seconds: number) {
-    this.left -= seconds;
-    if (mood !== this.mood || this.left <= 0) {
-      this.mood = mood;
-      const others = TAILS[mood].filter((take) => take !== this.take);
-      this.take = others[Math.floor(Math.random() * others.length)] ?? sway;
-      this.side = Math.random() < 0.5 ? 1 : -1;
-      this.left = 4 + Math.random() * 5;
+  /** Changes the pose. `beat` is what the tail moves to, which are its owner's steps while they walk. */
+  update(mood: TailMood, pose: Joints, seed: number, time: number, beat = time, effort = 0) {
+    let rounds = this.rounds.get(mood);
+    if (!rounds) {
+      const lengths = TAILS[mood].map(() => 0);
+      this.rounds.set(mood, (rounds = new Rounds(lengths, TAIL_LENGTHS)));
     }
-    this.take(pose, time, effort);
-    pose.tailSwing *= this.side;
-    pose.tailTip *= this.side;
+    const { which, chance } = rounds.at(seed, time);
+    TAILS[mood][which]?.(pose, beat, effort);
+    const side = chance < 0.5 ? 1 : -1;
+    pose.tailSwing *= side;
+    pose.tailTip *= side;
   }
 }
 
 /** Which moves a dance is made of, and when: the same for everyone who dances it, on every screen. */
 export class Choreography {
-  private takes: Takes;
-  private until = 0;
+  private takes = new Takes();
   /** The only move there is, for some. */
   private only: number | null;
 
   constructor(readonly dance: Dance) {
-    this.takes = new Takes(createRandom(dance.seed));
     this.only = dance.seed < DANCE_MOVES.length ? dance.seed : null;
   }
 
-  /** The move that many seconds into the dance. Time only goes ahead. */
+  /** The move that many seconds into the dance. */
   at(seconds: number): Pick<Takes, 'style' | 'side'> {
-    while (seconds >= this.until) {
-      this.takes.pick('dance');
-      this.until += this.takes.left;
-    }
-    return { style: this.only ?? this.takes.style, side: this.takes.side };
+    const { style, side } = this.takes.update('dance', this.dance.seed, seconds, 0);
+    return { style: this.only ?? style, side };
   }
 }

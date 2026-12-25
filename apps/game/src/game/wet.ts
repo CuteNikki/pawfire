@@ -53,6 +53,9 @@ export class Wet {
   /** Behind it, or else ahead. */
   private kicks = false;
 
+  /** `chance` gives a number between 0 and 1, the same one on every screen. */
+  constructor(private chance: () => number = Math.random) {}
+
   /** `depth` is how deep it is in the water, in metres. */
   update(depth: number, grounded: boolean, walking: boolean, seconds: number) {
     const dry = !this.isWet;
@@ -62,7 +65,7 @@ export class Wet {
       this.time = this.busy = 0;
       // Rain runs off into the sea, but not for those with only their feet in it
       if (now !== 'feet') this.rained = 0;
-      this.kicks = Math.random() < 0.5;
+      this.kicks = this.chance() < 0.5;
     } else if (this.soaked === 'feet' && walking && this.isWet) {
       this.busy += seconds;
       // Whoever walks off in the middle of shaking them has had enough of it
@@ -78,7 +81,7 @@ export class Wet {
     else this.stepped = lands ? soaks : Math.min(soaks, this.stepped + seconds);
     // Whoever is about to shake all of it off doesn't mind
     if (!isIn || this.stepped < soaks || (this.isWet && this.soaked !== 'feet')) return;
-    if (this.time > 0) this.kicks = Math.random() < 0.5;
+    if (this.time > 0) this.kicks = this.chance() < 0.5;
     this.soaked = 'feet';
     this.time = this.busy = 0;
   }
@@ -89,7 +92,7 @@ export class Wet {
     if (rain === 'falls') {
       this.rained = Math.min(soaks, this.rained + seconds);
       this.since = 0;
-      this.waits = waits[0] + Math.random() * (waits[1] - waits[0]);
+      this.waits = waits[0] + this.chance() * (waits[1] - waits[0]);
       return;
     }
     if (!this.rained) return;

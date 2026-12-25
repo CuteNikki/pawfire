@@ -252,8 +252,8 @@ export class Avatar {
     if (Math.abs(climbed) > slope && Math.abs(climbed) < STEPS.most) this.behind += climbed;
   }
 
-  /** `time` is the server's clock, and `view` the way the camera looks from. */
-  update(pose: Pose, seconds: number, time: number, view: number) {
+  /** `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from. */
+  update(pose: Pose, seconds: number, time: number, view: number, moment = time) {
     if (this.bubbleTime > 0) {
       this.bubbleTime -= seconds;
       if (this.bubbleTime <= 0) this.hush();
@@ -288,6 +288,7 @@ export class Avatar {
         floating,
         ducked: this.ducked,
         time,
+        moment,
         view,
       },
       seconds,
@@ -310,10 +311,17 @@ export class RemoteAvatar extends Avatar {
   isAway = false;
   /** Seconds that passed since they last moved a limb. */
   private owed = 0;
-  private pending: { emote: Emote | null; dance: Dance | null; to: string | null; at: number } | null = null;
+  private pending: {
+    emote: Emote | null;
+    dance: Dance | null;
+    to: string | null;
+    seed: number | undefined;
+    at: number;
+  } | null = null;
 
   constructor(player: Player) {
     super(player.look, player.name);
+    this.cat.setWho(player.id);
     this.motion = new RemoteMotion(player.pose);
     this.number = player.number;
     this.place(player.pose);
@@ -326,8 +334,8 @@ export class RemoteAvatar extends Avatar {
   }
 
   /** Emotes wait as long as positions do, or a player would sit down before they arrive. */
-  playLater({ emote, dance, to }: Extract<ServerEvent, { type: 'emote' }>, now: number) {
-    this.pending = { emote, dance, to: to ?? null, at: now + this.motion.delay + 50 };
+  playLater({ emote, dance, to, seed }: Extract<ServerEvent, { type: 'emote' }>, now: number) {
+    this.pending = { emote, dance, to: to ?? null, seed, at: now + this.motion.delay + 50 };
   }
 
   /** `distance` is how far away the camera is, `away` the player, and `isSeen` whether they're in the picture. */
@@ -357,10 +365,11 @@ export class RemoteAvatar extends Avatar {
     this.owed = 0;
     if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
     if (this.pending && now >= this.pending.at) {
-      if (this.pending.emote) this.cat.play(this.pending.emote, this.pending.dance, this.pending.to);
+      const { emote, dance, to, seed } = this.pending;
+      if (emote) this.cat.play(emote, dance, to, seed);
       else this.cat.stopLooping();
       this.pending = null;
     }
-    this.update(pose, passed, clock.time(now), view);
+    this.update(pose, passed, clock.time(now), view, this.motion.moment);
   }
 }

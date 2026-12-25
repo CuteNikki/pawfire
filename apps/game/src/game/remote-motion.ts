@@ -42,6 +42,8 @@ export class RemoteMotion {
   /** How much later that has to be. */
   private wanted = 0;
   private lastTime = 0;
+  /** The moment they were last shown in, on the server's clock. */
+  moment = 0;
 
   constructor(pose: Pose) {
     // The server's clock starts at 0, so this is before anything that follows
@@ -62,6 +64,7 @@ export class RemoteMotion {
   /** Where they are, at a time that only ever goes on. */
   at(playback: number): Pose {
     const time = playback - this.lateness(playback);
+    this.moment = time;
     while (this.samples.length > 2 && (this.samples[1]?.time ?? Infinity) <= time) this.samples.shift();
     const [from, to] = this.samples;
     if (!from) throw new Error('A player always has a position');

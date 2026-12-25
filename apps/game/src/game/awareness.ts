@@ -5,6 +5,7 @@ import { CATCH_INFO, isLying, type Emote, type Lightning } from '@campfire/share
 import type { Avatar } from './avatar';
 import type { Cat } from './cat';
 import { PROUD } from './fishing';
+import { chanceOf, seedOf } from './rounds';
 import { DONE } from './skewer';
 
 /** What someone feels because of what happens around them. */
@@ -20,6 +21,8 @@ export interface Notice {
   joy: number;
   /** For how long it has, in seconds. */
   time: number;
+  /** A number for what it is, to react to it in the same way on every screen. */
+  about: number;
 }
 
 /** Something that others look up for. */
@@ -73,6 +76,8 @@ const EMOTES: Partial<Record<Emote, SightName>> = {
 const AGAIN = [9, 20] as const;
 /** Nobody notices right away, or at the same time as the others, in seconds. */
 const DELAY = [0.08, 0.45] as const;
+/** How much sooner or later than usual someone has seen enough. */
+const LASTS = [0.85, 1.15] as const;
 /** Whoever was this far away is greeted again, in metres. */
 const GONE = 9;
 /** What's this much higher or lower is out of sight, in metres. */
@@ -82,7 +87,8 @@ const THANKS = 1.5;
 /** Lightning this close makes them jump, from 0 to 1, for so long, in seconds. */
 const STARTLING = { far: 0.3, lasts: 1.8, late: 600, away: 60, high: 12 };
 
-const pick = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
+/** How it goes for this one depends on who and what it is about, so it's the same on every screen. */
+const pick = ([min, max]: readonly [number, number], ...about: string[]) => min + chanceOf(...about) * (max - min);
 
 /** As much of an avatar as others take notice of. */
 export type Person = Pick<Avatar, 'cat' | 'angler' | 'skewer' | 'pose'> & { isAway?: boolean };
@@ -176,7 +182,7 @@ export class Awareness {
     if (between) {
       if (mind.between?.feeling !== between.feeling) mind.between = { feeling: between.feeling, time: 0 };
       mind.between.time += seconds;
-      return { ...between, time: mind.between.time };
+      return { ...between, time: mind.between.time, about: 0 };
     }
     mind.between = null;
     if (!isOpen(person)) {
@@ -189,10 +195,10 @@ export class Awareness {
       at.x += Math.sin(startled.turn) * STARTLING.away;
       at.z += Math.cos(startled.turn) * STARTLING.away;
       at.y += STARTLING.high;
-      return { feeling: 'startled', at, joy: 0, time: this.time - startled.since };
+      return { feeling: 'startled', at, joy: 0, time: this.time - startled.since, about: startled.turn };
     }
     this.lookAround(id, person, people, mind);
-    return this.watch(mind, people, seconds);
+    return this.watch(id, mind, people, seconds);
   }
 
   /** What there is between someone and who they share their food with. */
@@ -256,11 +262,12 @@ export class Awareness {
     }
     if (!best) return;
     // Whoever looks there already sees at once what comes next
-    const delay = mind.watches?.who === best.who ? 0 : pick(DELAY);
-    mind.watches = { ...best, delay, left: SIGHTS[best.name].lasts * pick([0.85, 1.15]), time: 0 };
+    const delay = mind.watches?.who === best.who ? 0 : pick(DELAY, id, best.who, best.name);
+    const left = SIGHTS[best.name].lasts * pick(LASTS, id, best.who, best.name, 'lasts');
+    mind.watches = { ...best, delay, left, time: 0 };
   }
 
-  private watch(mind: Mind, people: ReadonlyMap<string, Person>, seconds: number): Notice | null {
+  private watch(id: string, mind: Mind, people: ReadonlyMap<string, Person>, seconds: number): Notice | null {
     const { watches } = mind;
     const other = watches && people.get(watches.who);
     if (!watches || !other) {
@@ -271,7 +278,7 @@ export class Awareness {
     watches.time += seconds;
     if ((watches.left -= seconds) <= 0) {
       for (const [key, until] of mind.bored) if (until < this.time) mind.bored.delete(key);
-      mind.bored.set(watches.key, this.time + pick(AGAIN));
+      mind.bored.set(watches.key, this.time + pick(AGAIN, id, watches.who, watches.name));
       mind.met.add(watches.who);
       mind.watches = null;
       return null;
@@ -280,6 +287,12 @@ export class Awareness {
     const { angler } = other;
     // The fish on the line, where it's pulling, or whoever it is
     const at = angler.carried?.clone() ?? (angler.phase === 'bite' ? angler.spot.clone() : null) ?? headOf(other.cat);
-    return { feeling: sight.feeling, joy: sight.joy ?? 0, at, time: watches.time };
+    return {
+      feeling: sight.feeling,
+      joy: sight.joy ?? 0,
+      at,
+      time: watches.time,
+      about: seedOf(watches.who, other.cat.count),
+    };
   }
 }

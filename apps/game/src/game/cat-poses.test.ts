@@ -32,9 +32,11 @@ test('doing something again never looks the same twice in a row, and uses either
     const takes = new Takes();
     const seen = new Set<string>();
     let last = -1;
-    for (let i = 0; i < 300; i++) {
-      takes.next();
-      const { style, side } = takes.update(action, 0.1);
+    let before = '';
+    for (let i = 0; i < 6000; i++) {
+      const { style, side } = takes.update(action, 1, i / 2, Math.floor(i / 8));
+      if (`${style} ${side}` === before) continue;
+      before = `${style} ${side}`;
       expect(style).not.toBe(last);
       expect(POSES[action][style]).toBeDefined();
       last = style;
@@ -49,7 +51,7 @@ test('whoever keeps dancing changes their moves, but a jump stays the same until
   const count = (action: Action) => {
     const takes = new Takes();
     const styles = new Set<number>();
-    for (let time = 0; time < 60; time += 0.1) styles.add(takes.update(action, 0.1).style);
+    for (let time = 0; time < 60; time += 0.1) styles.add(takes.update(action, 1, time, 0).style);
     return styles.size;
   };
   expect(count('dance')).toBeGreaterThan(3);

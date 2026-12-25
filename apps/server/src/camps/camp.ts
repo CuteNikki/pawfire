@@ -37,7 +37,6 @@ import {
   type Sky,
   type SkyChange,
   type Snack,
-  type Touch,
 } from '@campfire/shared';
 
 import { RateLimit } from '../rate-limit';
@@ -387,7 +386,10 @@ export class Camp {
         }
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
-        this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
+        this.broadcast(
+          { type: 'emote', id, emote: event.emote, dance: player.dance, seed: event.seed },
+          player.dance ? undefined : id,
+        );
         return;
       case 'look':
         if (!member.looks.take(this.now())) return;
@@ -444,7 +446,7 @@ export class Camp {
         this.accept(player, event.from);
         return;
       case 'touch':
-        if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);
+        if (member.emotes.take(this.now())) this.touch(player, event);
         return;
       case 'chat':
         if (!member.chats.take(this.now())) return;
@@ -658,14 +660,14 @@ export class Camp {
     for (const tell of [send, other.send]) tell({ type: 'chat', id, name, text, to });
   }
 
-  private touch(player: Player, touch: Touch, to: string) {
+  private touch(player: Player, { touch, to, seed }: Extract<ClientEvent, { type: 'touch' }>) {
     const other = this.members.get(to)?.player;
     if (!other || other === player || this.isHidden(player.id) || this.isHidden(to)) return;
     const [a, b] = [player.pose, other.pose];
     if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > TOUCH_REACH) return;
     if (touch === 'pat') {
       player.emote = player.dance = null;
-      this.broadcast({ type: 'emote', id: player.id, emote: 'pat', dance: null, to }, player.id);
+      this.broadcast({ type: 'emote', id: player.id, emote: 'pat', dance: null, to, seed }, player.id);
       return;
     }
     // Nobody gets hugged who doesn't want to be

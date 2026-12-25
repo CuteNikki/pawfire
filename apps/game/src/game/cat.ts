@@ -46,7 +46,7 @@ import {
 import { ARM_LENGTH, BELL, catShapes, isCovered, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { levelAt, setDetail } from './detail';
-import { Expressions, type Beat } from './expressions';
+import { Expressions, isOngoing, type Beat, type Mood } from './expressions';
 import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
@@ -57,6 +57,7 @@ import { Head } from './head';
 import { CLOTH_PAINTS } from './looks';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
+import { chanceOf, Rounds, seedOf } from './rounds';
 import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
@@ -86,6 +87,8 @@ export interface CatState {
   ducked?: number;
   /** The server's clock in ms, which dances go by. */
   time?: number;
+  /** The moment on that clock in which it is seen, in ms. Others are always seen a little late. */
+  moment?: number;
   /** The way the camera looks from, in radians around y. */
   view?: number;
 }
@@ -104,6 +107,12 @@ const LEVEL = new THREE.Quaternion();
 const RUNNING = (WALK_SPEED + RUN_SPEED) / 2;
 /** How long a blink lasts, in seconds, and the eyes that do it. */
 const BLINK = 0.12;
+/** How long until it blinks again, and so many times until that starts over. */
+const BLINKS = { every: [1.5, 5.5], times: 8 } as const;
+/** What it does for a moment is the same on every screen if it began within the same so many seconds. */
+const MOMENT = 2;
+/** Not all of them breathe at the same time: some are up to this far ahead, in seconds. */
+const AHEAD = 600;
 const BLINKING = new Set(['open', 'wide', 'left', 'right', 'up']);
 /** How long a landing presses the cat down, and how long it has to fall for that, in seconds. */
 const LANDING = 0.22;
@@ -273,14 +282,24 @@ export class Cat {
   private planted = new THREE.Quaternion();
 
   private joints: Joints = { ...REST };
-  private time = Math.random() * 10;
+  /** Who it is, which decides what it does when. */
+  private seed = Math.floor(Math.random() * AHEAD);
+  /** Goes on in the same way on every screen, in seconds. */
+  private time = this.seed;
   private stride = 0;
   private feet = new Footfalls();
   /** Whether it hops along on both feet at once. */
   feetTogether = false;
-  private nextBlink = 2;
+  private blinks = new Rounds(
+    Array.from({ length: BLINKS.times }, () => BLINK),
+    BLINKS.every,
+  );
   private expressions = new Expressions();
-  private beat: Beat = this.expressions.update('idle', 0);
+  private beat: Beat = this.expressions.at('idle', this.seed, this.time);
+  /** What it's up to, since when in seconds, and a number for this time. */
+  private mood: { name: Mood; time: number; seed: number } = { name: 'idle', time: 0, seed: 0 };
+  /** How many times it did what it does now, as far as everyone who sees it knows. */
+  count = 0;
   private takes = new Takes();
   private choreography: Choreography | null = null;
   private tailFire = new TailFire();
@@ -297,7 +316,7 @@ export class Cat {
   private talking = 0;
   /** Seconds it has been in deep water. */
   private under = 0;
-  private wet = new Wet();
+  private wet = new Wet(() => chanceOf(this.seed, this.now));
   private emote: Emote | null = null;
   private emoteTime = 0;
   /** When a hug began, so that both squeeze at the same time. */
@@ -308,6 +327,8 @@ export class Cat {
   private change: Change | null = null;
   /** Seconds it has been in the air, and since it landed from a real jump. */
   private airborne = 0;
+  /** When it jumped, as a number for that jump. */
+  private jumped = 0;
   /** Its speed of a moment ago, in m/s. */
   private usualSpeed = 0;
   private landed = Infinity;
@@ -511,20 +532,21 @@ export class Cat {
       this.choreography = new Choreography(dance);
   }
 
-  play(emote: Emote, dance: Dance | null = null, other: string | null = null) {
+  /** `count` is how many times it did that, for it to look the same on every screen. */
+  play(emote: Emote, dance: Dance | null = null, other: string | null = null, count = this.now) {
     this.emote = emote;
     this.other = other;
     this.choreography = emote === 'dance' && dance ? new Choreography(dance) : null;
     this.hug = emote === 'hug' ? dance : null;
-    this.takes.next();
     this.hurt = Infinity;
     this.emoteTime = 0;
-    this.expressions.start(moodOf(emote));
+    this.count = count;
+    this.feel(moodOf(emote), dance?.seed ?? seedOf(this.seed, count));
   }
 
   /** Someone sat down in the campfire. */
   burn() {
-    if (this.hurt > 0.3) this.expressions.start('hurt');
+    if (this.hurt > 0.3) this.feel('hurt');
     this.hurt = 0;
     this.tailFire.light();
     this.wet.dry();
@@ -540,6 +562,21 @@ export class Cat {
   /** Whether it bows down for a pat, which every other emote waits for. */
   private get bows() {
     return this.offered < PAT_SECONDS && !isTouch(this.emote);
+  }
+
+  /** Who it is, for it to do the same on every screen. */
+  setWho(id: string) {
+    this.seed = seedOf(id);
+  }
+
+  /** The moment it is, for what begins now to be the same on every screen. */
+  private get now() {
+    return Math.floor(this.time / MOMENT);
+  }
+
+  /** Starts on a mood, also when it's the one it is in already. */
+  private feel(name: Mood, seed = seedOf(this.seed, name, this.now)) {
+    this.mood = { name, time: 0, seed };
   }
 
   /** The way to a spot in the world, in radians to its left. */
@@ -608,7 +645,7 @@ export class Cat {
   }
 
   update(state: CatState, seconds: number) {
-    this.time += seconds;
+    this.time = state.moment === undefined ? this.time + seconds : state.moment / 1000 + (this.seed % AHEAD);
     this.emoteTime += seconds;
     const together = this.dance ?? (this.emote === 'hug' ? this.hug : null);
     if (together && state.time !== undefined) this.emoteTime = Math.max(0, (state.time - together.since) / 1000);
@@ -625,7 +662,12 @@ export class Cat {
     this.wet.weather(state.rain ?? 'none', state.grounded && (!this.emote || this.emote === 'sit'), seconds);
     this.usualSpeed += (state.speed - this.usualSpeed) * (1 - Math.exp(-6 * seconds));
     if (lands) this.landed = 0;
-    this.airborne = state.grounded ? 0 : this.airborne + seconds;
+    if (state.grounded) this.airborne = 0;
+    else {
+      // One jump looks the same until the landing
+      if (!this.airborne) this.jumped = this.now;
+      this.airborne += seconds;
+    }
     const length = this.emote && EMOTE_SECONDS[this.emote];
     if (length && this.emoteTime > length) this.emote = null;
 
@@ -635,7 +677,12 @@ export class Cat {
     const usual = this.hasGuest && still && calm ? 'guest' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
     const own = calm && this.notice && state.grounded ? this.notice.feeling : usual;
     const mood = this.hurt < HURT_SECONDS ? 'hurt' : this.isPatted && usual !== 'hug' ? 'patted' : own;
-    this.beat = this.expressions.update(mood, seconds);
+    if (mood !== this.mood.name)
+      this.feel(mood, mood === this.notice?.feeling ? seedOf(this.seed, this.notice.about) : undefined);
+    else this.mood.time += seconds;
+    this.beat = isOngoing(mood)
+      ? this.expressions.at(mood, this.seed, this.time)
+      : this.expressions.at(mood, this.mood.seed, this.mood.time);
     this.glance = 0;
     const target = this.pose(state, seconds);
     // Changes are smooth by themselves
@@ -690,13 +737,13 @@ export class Cat {
         ? this.choreography.at(this.emoteTime)
         : action === 'hug' && this.hug
           ? { style: this.hug.seed % POSES.hug.length, side: 1 }
-          : this.takes.update(action, seconds);
+          : this.takes.update(action, this.seed, this.time, emote ? this.count : this.jumped);
     // Waves with the paw that's free
     const side = action === 'pat' ? this.patSide : action === 'wave' && this.lamp ? 1 : usualSide;
     const { time } = this;
     if (isLying(emote)) pose.tailRoll = Math.sin(time * 1.7) * 0.16;
     // Emotes move the tail themselves, and those who dance together do so in sync
-    else if (!walking && (!emote || emote === 'sit')) this.tailTakes.update(this.tailMood(), pose, time, 0, seconds);
+    else if (!walking && (!emote || emote === 'sit')) this.tailTakes.update(this.tailMood(), pose, this.seed, time);
     if (this.hurt < HURT_SECONDS) pose.tailPuff = 1 - this.hurt / HURT_SECONDS;
     // Whatever it does, that fire has to go out
     if (this.tailFire.burning) pose.tailShake = 0.26;
@@ -704,15 +751,14 @@ export class Cat {
     if (walking) {
       this.stride += seconds * (5 + speed * 1.7);
       const effort = Math.min(1, speed / RUN_SPEED);
-      this.tailTakes.update(gait, pose, this.stride, effort, seconds);
+      this.tailTakes.update(gait, pose, this.seed, time, this.stride, effort);
       POSES[gait][style]?.(pose, this.stride, effort);
       this.feet.update(pose.hop);
       this.feetTogether = pose.leftLeg === pose.rightLeg;
     } else {
       // Every stop makes the next walk start with either foot
       this.stride = side > 0 ? 0 : Math.PI;
-      if (!grounded) POSES.jump[style]?.(pose, time, 0);
-      else if (!emote) POSES.idle[style]?.(pose, time, 0);
+      if (action === 'jump' || action === 'idle') POSES[action][style]?.(pose, time, 0);
     }
     if (emote) perform(POSES[emote][style], pose, this.emoteTime);
     if (emote === 'sit' && dangling) dangle(pose, time);
@@ -955,6 +1001,8 @@ export class Cat {
         shaking: this.wet.soaked === 'feet' ? 0 : this.shaking,
         tickled: this.hasGuest,
         rest: joints.rest,
+        seed: this.seed,
+        time: this.time,
       },
       seconds,
     );
@@ -996,8 +1044,6 @@ export class Cat {
 
   private updateFace({ grounded, sinking }: CatState, seconds: number) {
     this.talking -= seconds;
-    this.nextBlink -= seconds;
-    if (this.nextBlink < -BLINK) this.nextBlink = 1.5 + Math.random() * 4;
 
     let { eyes, mouth } = this.beat;
     if (!this.emote && !grounded && this.hurt > HURT_SECONDS)
@@ -1013,7 +1059,7 @@ export class Cat {
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     if (eyes === 'open' && Math.abs(this.glance) > ATTENTION.eyes) eyes = this.glance > 0 ? 'left' : 'right';
     this.face = [eyes, mouth];
-    if (this.nextBlink < 0 && BLINKING.has(eyes)) eyes = 'closed';
+    if (BLINKING.has(eyes) && this.blinks.at(this.seed, this.time).since < BLINK) eyes = 'closed';
     // Mouths open and close about four times a second
     if (this.talking > 0) mouth = Math.sin(this.time * 26) > 0 ? 'talk' : 'smile';
     this.paint.setFace(eyes, mouth);

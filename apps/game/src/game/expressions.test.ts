@@ -8,12 +8,11 @@ const CLOSED = ['closed', 'cozy', 'happy', 'squeezed'];
 /** Every face a cat makes in ten minutes, and how much of that its eyes are closed. */
 function watch(mood: Mood) {
   const expressions = new Expressions();
-  expressions.start(mood);
   const faces: string[] = [];
   let closed = 0;
   const steps = 600 / STEP;
   for (let i = 0; i < steps; i++) {
-    const { eyes, mouth } = expressions.update(mood, STEP);
+    const { eyes, mouth } = expressions.at(mood, 5, i * STEP);
     if (CLOSED.includes(eyes)) closed++;
     if (faces.at(-1) !== `${eyes} ${mouth}`) faces.push(`${eyes} ${mouth}`);
   }
@@ -29,21 +28,22 @@ describe('expressions', () => {
   });
 
   test('a cat with a butterfly on its head looks up at once', () => {
-    for (let i = 0; i < 20; i++) {
-      const expressions = new Expressions();
-      expressions.start('idle');
-      expect(expressions.update('guest', STEP).eyes).toBe('up');
-    }
+    for (let seed = 0; seed < 20; seed++) expect(new Expressions().at('guest', seed, 0).eyes).toBe('up');
   });
 
   test('a dancing cat keeps changing its face', () => {
     expect(watch('dance').kinds).toBeGreaterThan(7);
   });
 
-  test('an emote shows its own face at once, and ends with it', () => {
-    const expressions = new Expressions(() => 0);
-    expressions.start('laugh');
-    expect(expressions.update('laugh', STEP).mouth).toBe('laugh');
-    expect(expressions.update('idle', STEP)).toMatchObject({ eyes: 'open', mouth: 'smile' });
+  test('an emote shows its own face at once', () => {
+    for (let seed = 0; seed < 20; seed++) expect(new Expressions().at('laugh', seed, 0).mouth).toBe('laugh');
+  });
+
+  test('everyone sees the same face, whenever they start to watch', () => {
+    const whole = new Expressions();
+    for (let time = 0; time < 200; time += 0.7) {
+      const mood = time % 20 < 10 ? 'idle' : 'sit';
+      expect(new Expressions().at(mood, 9, time)).toEqual(whole.at(mood, 9, time));
+    }
   });
 });

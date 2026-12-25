@@ -783,8 +783,9 @@ export class Game {
       this.send({ type: 'accept', from: errand.to });
       return;
     }
-    if (errand.touch === 'pat') this.me.cat.play('pat', null, errand.to);
-    this.send({ type: 'touch', touch: errand.touch, to: errand.to });
+    const seed = this.countOf(errand.touch);
+    if (errand.touch === 'pat') this.me.cat.play('pat', null, errand.to, seed);
+    this.send({ type: 'touch', touch: errand.touch, to: errand.to, seed });
   }
 
   /** Where to stand to touch someone, coming from where the player is. */
@@ -822,9 +823,18 @@ export class Game {
     if (this.controls.direction().lengthSq() === 0) this.speed = this.body.vx = this.body.vz = 0;
     this.sendPose(performance.now());
     if (emote !== 'sit' && this.me.angler.isFishing) this.me.angler.stop();
-    this.me.cat.play(emote, dance, other);
-    this.send({ type: 'emote', emote, seed: dance?.seed });
+    const seed = dance?.seed ?? this.countOf(emote);
+    this.me.cat.play(emote, dance, other, seed);
+    this.send({ type: 'emote', emote, seed });
   }
+
+  /** How many times they did it by now, from any number on, for everyone to see the same way of doing it. */
+  private countOf(emote: Emote) {
+    const count = ((this.counts[emote] ?? Math.floor(Math.random() * SEEDS)) + 1) % SEEDS;
+    this.counts[emote] = count;
+    return count;
+  }
+  private counts: Partial<Record<Emote, number>> = {};
 
   /** After losing the connection, the camp has to hear what the cat is still doing. */
   private goOn() {
@@ -858,6 +868,7 @@ export class Game {
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
         this.myId = event.you;
+        this.me.cat.setWho(event.you);
         this.campTime = event.campTime;
         this.campWeather = event.campWeather;
         this.campSeason = event.campSeason;

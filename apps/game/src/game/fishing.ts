@@ -11,6 +11,7 @@ import { tinted } from './daylight';
 import { painted } from './painted';
 import { Quiet } from './quiet';
 import { Pendulum, Rope } from './rope';
+import { chanceOf } from './rounds';
 import type { Splashes } from './splash';
 import { outline, outlined, toon } from './toon';
 
@@ -432,8 +433,14 @@ export class Angler {
     this.returning = null;
     this.time = 0;
     this.nibble = 1;
-    this.nextNibble = NIBBLES[0] + Math.random() * (NIBBLES[1] - NIBBLES[0]);
+    this.nextNibble = this.pick(NIBBLES, 0);
     this.from.copy(this.bobber.position);
+  }
+
+  /** How long until something tugs again, in seconds: the same on every screen, as it depends on where the bobber is. */
+  private pick([min, max]: readonly [number, number], time: number) {
+    const { x, z } = this.spot;
+    return min + chanceOf(x.toFixed(1), z.toFixed(1), Math.round(time)) * (max - min);
   }
 
   /** After the cat has moved. It's `stowed` while there's no paw left for the rod. */
@@ -504,7 +511,7 @@ export class Angler {
     } else if (phase === 'wait') {
       this.nibble += seconds;
       if (time > this.nextNibble) {
-        this.nextNibble = time + NIBBLES[0] + Math.random() * (NIBBLES[1] - NIBBLES[0]);
+        this.nextNibble = time + this.pick(NIBBLES, time);
         this.nibble = 0;
         this.nibbles++;
       }
@@ -522,7 +529,7 @@ export class Angler {
       line.follow(hanging(tip, bobber.position, 0.3 * (1 - dip * 0.8)));
     } else if (phase === 'bite') {
       if (time > this.nextThrash) {
-        this.nextThrash = time + THRASHES[0] + Math.random() * (THRASHES[1] - THRASHES[0]);
+        this.nextThrash = time + this.pick(THRASHES, time);
         this.pull(PULLS.thrash * (0.6 + Math.random() * 0.8));
       }
       const [dx, dz] = [sin(time * 13) * 0.09, sin(time * 17) * 0.09];

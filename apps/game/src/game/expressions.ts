@@ -2,6 +2,7 @@ import type { PickedEmote, Touch } from '@campfire/shared';
 
 import type { Feeling } from './awareness';
 import type { EyesShape, MouthShape } from './cat-paint';
+import { Rounds } from './rounds';
 
 /** One face, for a while, and how the head moves along with it, in radians: left, to its side and down. */
 export interface Beat {
@@ -21,7 +22,7 @@ export type Mood = Feeling | PickedEmote | Touch | 'openArms' | 'patted' | 'idle
 interface Faces {
   /** Seconds of just looking around calmly between two acts. Without it they follow each other. */
   pause?: readonly [min: number, max: number];
-  /** Little scenes, picked at random. */
+  /** Little scenes, in any order. */
   acts: readonly (readonly Beat[])[];
 }
 
@@ -112,7 +113,6 @@ const FACES: Record<Mood, Faces> = {
   lie: {
     pause: [0.6, 2],
     acts: [
-      YAWN,
       YAWN,
       BLEP,
       GLAD,
@@ -327,47 +327,25 @@ const FACES: Record<Mood, Faces> = {
   },
 };
 
-/** Decides which face a cat makes, one little scene after another. */
+/** What goes on for long enough for others to come along in the middle of it. */
+const ONGOING: ReadonlySet<Mood> = new Set(['idle', 'walk', 'sit', 'lie', 'sleep', 'openArms', 'pat', 'patted']);
+/** Whether the face for a mood goes by the clock, or else by when the mood began. */
+export const isOngoing = (mood: Mood) => ONGOING.has(mood);
+
+const secondsOf = (act: readonly Beat[]) => act.reduce((sum, { seconds }) => sum + seconds, 0);
+
+/** Decides which face a cat makes, one little scene after another: the same one on every screen. */
 export class Expressions {
-  private mood: Mood = 'idle';
-  private queue: Beat[] = [CALM];
-  private left = 2;
-  private last: readonly Beat[] | null = null;
+  private rounds = new Map<Mood, Rounds>();
 
-  constructor(private random: () => number = Math.random) {}
-
-  /** Starts on a mood, also when it's the one the cat is already in. */
-  start(mood: Mood) {
-    this.mood = mood;
-    this.queue = [];
-    // Emotes show at once, everything else comes along by itself
-    if (mood === 'idle' || mood === 'walk') this.rest();
-    else this.act();
-  }
-
-  update(mood: Mood, seconds: number): Beat {
-    if (mood !== this.mood) this.start(mood);
-    this.left -= seconds;
-    if (this.left <= 0) {
-      const done = this.queue.shift();
-      if (this.queue[0]) this.left = this.queue[0].seconds;
-      else if (done !== CALM && FACES[this.mood].pause) this.rest();
-      else this.act();
-    }
-    return this.queue[0] ?? CALM;
-  }
-
-  private rest() {
-    const [min, max] = FACES[this.mood].pause ?? [0, 0];
-    this.queue = [CALM];
-    this.left = min + this.random() * (max - min);
-  }
-
-  private act() {
-    // Never the same one twice in a row
-    const acts = FACES[this.mood].acts.filter((act) => act !== this.last);
-    this.last = acts[Math.floor(this.random() * acts.length)] ?? [CALM];
-    this.queue = [...this.last];
-    this.left = this.queue[0]?.seconds ?? 0;
+  /** `seed` is whose face it is, or which time it is that they do this, and `time` goes on by itself, in seconds. */
+  at(mood: Mood, seed: number, time: number): Beat {
+    const { acts, pause } = FACES[mood];
+    let rounds = this.rounds.get(mood);
+    if (!rounds) this.rounds.set(mood, (rounds = new Rounds(acts.map(secondsOf), pause)));
+    const { which, since } = rounds.at(seed, time);
+    let left = since;
+    for (const beat of acts[which] ?? []) if ((left -= beat.seconds) < 0) return beat;
+    return CALM;
   }
 }

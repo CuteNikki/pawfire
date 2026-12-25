@@ -5,6 +5,7 @@ import type { Species } from '@campfire/shared';
 import { castShadows } from './casters';
 import type { EyesShape, MouthShape } from './cat-paint';
 import { catShapes, earsOf } from './cat-shapes';
+import { chanceOf, Rounds } from './rounds';
 import { jointOutline } from './toon';
 
 /** How the ears are held: 1 for hanging all the way down, and how far they lean back, in radians. */
@@ -56,7 +57,9 @@ const UNDER_HAT = { share: 0.35, top: 0.48 };
 /** One ear twitches every few seconds, for this long, and this far. */
 const TWITCH = { every: [2.5, 8], guest: [0.5, 1.6], seconds: 0.2, far: 0.42 } as const;
 /** Long ears flop over now and then, one or both, for a while in seconds. */
-const FLOP = { every: [4, 11], chance: 0.6 } as const;
+const FLOP = { every: [4, 11], chance: 0.6, least: 0.7 } as const;
+/** So many of them until their order starts over. */
+const many = (seconds: number) => Array.from({ length: 8 }, () => seconds);
 
 /** What moves the ears apart from a mood, all by the second. */
 export interface EarPush {
@@ -79,12 +82,14 @@ export interface EarState extends EarPush {
   tickled: boolean;
   /** 1 for lying down, where nothing swings about. */
   rest: number;
+  /** Whose ears they are, and the time that what they do by themselves goes by, in seconds. */
+  seed: number;
+  time: number;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
 const FORWARD = new THREE.Vector3(0, 0, 1);
 
-const between = ([min, max]: readonly [number, number]) => min + Math.random() * (max - min);
 const within = (value: number, most: number) => THREE.MathUtils.clamp(value, -most, most);
 
 /** Around it, however the ears hang. Without it that would be worked out anew for every pose. */
@@ -102,9 +107,13 @@ export class Head {
   }[] = [];
   private skeleton: THREE.Skeleton | null = null;
   private joints = earsOf('cat');
-  private twitch = { side: 1, left: 3 };
-  private nextFlop = 5;
-  private time = 0;
+  private twitches = {
+    every: new Rounds(many(TWITCH.seconds), TWITCH.every),
+    guest: new Rounds(many(TWITCH.seconds), TWITCH.guest),
+  };
+  private flops = new Rounds(many(0), FLOP.every);
+  /** Which of those there was last. */
+  private flopped = NaN;
   private hinge = new THREE.Vector3();
   private fold = new THREE.Quaternion();
   private turn = new THREE.Quaternion();
@@ -150,22 +159,20 @@ export class Head {
   }
 
   update(state: EarState, seconds: number) {
-    this.time += seconds;
-    const { twitch } = this;
+    const { seed, time } = state;
     const calm = 1 - state.rest;
     const awake = state.eyes !== 'closed' && state.eyes !== 'sleepy';
 
-    twitch.left -= seconds;
-    if (twitch.left < -TWITCH.seconds) {
-      Object.assign(twitch, {
-        side: Math.random() < 0.5 ? 1 : -1,
-        left: between(state.tickled ? TWITCH.guest : TWITCH.every),
-      });
-    }
-    this.nextFlop -= seconds;
-    if (this.nextFlop < 0) {
-      this.nextFlop = between(FLOP.every);
-      for (const ear of this.ears) ear.flop = Math.random() < FLOP.chance ? 0 : 0.7 + Math.random() * 0.3;
+    const twitch = this.twitches[state.tickled ? 'guest' : 'every'].at(seed, time);
+    const twitchingSide = twitch.chance < 0.5 ? 1 : -1;
+    const { count } = this.flops.at(seed, time);
+    if (count !== this.flopped) {
+      this.flopped = count;
+      for (const ear of this.ears) {
+        const chance = chanceOf(seed, count, ear.side);
+        ear.flop =
+          chance < FLOP.chance ? 0 : FLOP.least + (1 - FLOP.least) * ((chance - FLOP.chance) / (1 - FLOP.chance));
+      }
     }
 
     const [eyes, mouth] = [WITH_EYES[state.eyes], WITH_MOUTH[state.mouth]];
@@ -180,8 +187,10 @@ export class Head {
 
     for (const { side, flop, parts } of this.ears) {
       const twitching =
-        twitch.side === side && twitch.left < 0 ? Math.sin((-twitch.left / TWITCH.seconds) * Math.PI) : 0;
-      const flapping = Math.sin(this.time * 42 + side) * state.shaking * 0.4;
+        twitchingSide === side && twitch.since < TWITCH.seconds
+          ? Math.sin((twitch.since / TWITCH.seconds) * Math.PI)
+          : 0;
+      const flapping = Math.sin(time * 42 + side) * state.shaking * 0.4;
       // The one on the side it looks to is ahead of the other
       const listening = (state.eyes === 'left' ? side : state.eyes === 'right' ? -side : 0) * 0.14;
       const winking = state.eyes === 'wink' ? side < 0 : state.eyes === 'winkLeft' && side > 0;

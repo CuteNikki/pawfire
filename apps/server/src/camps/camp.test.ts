@@ -198,7 +198,7 @@ test('those who dance along share one dance, also after the first one stops', ()
   clock.now = 1000;
   camp.handle('anna', { type: 'emote', emote: 'dance', seed: 7 });
   // The dancer learns when it began, too
-  expect(anna.at(-1)).toEqual({ type: 'emote', id: 'anna', emote: 'dance', dance: { seed: 7, since: 1000 } });
+  expect(anna.at(-1)).toMatchObject({ type: 'emote', id: 'anna', emote: 'dance', dance: { seed: 7, since: 1000 } });
   clock.now = 4000;
   camp.handle('ben', { type: 'emote', emote: 'dance', seed: 7 });
   expect(anna.at(-1)).toMatchObject({ id: 'ben', dance: { seed: 7, since: 1000 } });
@@ -250,8 +250,9 @@ test('pats reach whoever is close, whatever they are doing', () => {
   join('ben', poseAt(SPAWN.x + 0.8, SPAWN.z));
   join('cleo', poseAt(SPAWN.x + 6, SPAWN.z));
   camp.handle('anna', { type: 'emote', emote: 'sit' });
-  camp.handle('ben', { type: 'touch', touch: 'pat', to: 'anna' });
-  expect(anna.at(-1)).toEqual({ type: 'emote', id: 'ben', emote: 'pat', dance: null, to: 'anna' });
+  camp.handle('ben', { type: 'touch', touch: 'pat', to: 'anna', seed: 3 });
+  // How it looks goes along, to be the same for everyone
+  expect(anna.at(-1)).toEqual({ type: 'emote', id: 'ben', emote: 'pat', dance: null, to: 'anna', seed: 3 });
   const { length } = anna;
   for (const to of ['anna', 'cleo', 'nobody']) camp.handle('cleo', { type: 'touch', touch: 'pat', to });
   expect(anna.length).toBe(length);

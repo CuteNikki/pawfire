@@ -114,10 +114,10 @@ export type ClientEvent =
       hidden?: boolean | undefined;
     }
   | { type: 'move'; pose: Pose }
-  /** Null to stop, such as to stand up again. `seed` is for dances: someone else's to dance along with them. */
+  /** Null to stop, such as to stand up again. `seed` decides what it looks like, on every screen. For dances it's someone else's to dance along with them. */
   | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
   /** `to` is someone else's id. A hug only happens if they have their arms open. */
-  | { type: 'touch'; touch: Touch; to: string }
+  | { type: 'touch'; touch: Touch; to: string; seed?: number | undefined }
   /** Changes how their cat looks. */
   | { type: 'look'; look: Look }
   | { type: 'floatie'; on: boolean }
@@ -198,7 +198,7 @@ export type ServerEvent =
    */
   | { type: 'moves'; time: number; moves: [number: number, pose: Pose][] }
   /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch is for. */
-  | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string }
+  | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string; seed?: number }
   /** Someone else changes how their cat looks. */
   | { type: 'look'; id: string; look: Look }
   /** Someone else puts on a floatie, or takes it off. */
@@ -322,8 +322,9 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       return { type: 'emote', emote, seed };
     }
     case 'touch': {
-      const { touch, to } = event;
-      return isTouch(touch) && typeof to === 'string' ? { type: 'touch', touch, to } : null;
+      const { touch, to, seed } = event;
+      if (!isTouch(touch) || typeof to !== 'string' || (seed !== undefined && !isSeed(seed))) return null;
+      return { type: 'touch', touch, to, seed };
     }
     case 'look': {
       const look = parseLook(event.look);
