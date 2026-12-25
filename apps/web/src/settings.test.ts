@@ -12,7 +12,7 @@ test('saved settings are kept, and anything odd becomes the default', () => {
 test('a quality is recognised by its settings, and a mix is none of them', () => {
   expect(qualityOf({ ...DEFAULT_SETTINGS, ...QUALITIES.low, showFps: true })).toBe('low');
   expect(qualityOf(DEFAULT_SETTINGS)).toBe('high');
-  expect(qualityOf({ ...DEFAULT_SETTINGS, frames: '30' })).toBe('high');
+  expect(qualityOf({ ...DEFAULT_SETTINGS, time: 'night', frames: '30' })).toBe('high');
   expect(qualityOf({ ...DEFAULT_SETTINGS, ...QUALITIES.low, plants: 'all' })).toBeNull();
   expect(qualityOf({ ...DEFAULT_SETTINGS, shadows: 'static' })).toBeNull();
 });

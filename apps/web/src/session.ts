@@ -14,7 +14,7 @@ import type {
 import { buzz } from './device';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
-import { applyEvent, countCatch, setPortrait, useStore } from './store';
+import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
 
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
@@ -128,6 +128,8 @@ export class Session {
   /** Changes that for everyone. */
   changeTime(change: TimeChange) {
     this.connection?.send({ type: 'time', ...change });
+    // Whoever changes the sky for everyone wants to see that, instead of one of their own
+    setSettings({ time: 'camp' });
   }
 
   /** What the weather is like at the camp, and whether it changes by itself. */
@@ -138,6 +140,7 @@ export class Session {
   /** Picks it for everyone, stops it or lets it go on. */
   changeWeather(change: WeatherChange) {
     this.connection?.send({ type: 'weather', change });
+    setSettings({ weather: 'camp', ...(change === 'aurora' && { time: 'camp' }) });
   }
 
   /** Which season it is at the camp, and whether it changes by itself. */

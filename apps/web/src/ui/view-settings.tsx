@@ -1,0 +1,74 @@
+import type { Settings } from '@/settings';
+import { setSettings, useStore } from '@/store';
+
+import { Choices } from './options';
+
+/** When there's an aurora to see. */
+const DARK: readonly Settings['time'][] = ['sunset', 'night'];
+
+/** How the player likes to see the world, whatever it's like at the camp. */
+export function ViewSettings() {
+  const { time, weather, brightness, colors, view } = useStore((state) => state.settings);
+
+  return (
+    <>
+      <p className='text-sm text-muted-foreground sm:col-span-full'>
+        Only you see these. The time and weather at the camp stay as they are.
+      </p>
+      <Choices
+        label='Time'
+        names={{
+          camp: 'Camp',
+          sunrise: 'Sunrise',
+          noon: 'Noon',
+          evening: 'Evening',
+          sunset: 'Sunset',
+          night: 'Night',
+        }}
+        options={['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night']}
+        value={time}
+        onChange={(picked) => setSettings({ time: picked })}
+      />
+      <Choices
+        label='Weather'
+        names={{
+          camp: 'Camp',
+          clear: 'Clear',
+          cloudy: 'Cloudy',
+          rain: 'Rain',
+          storm: 'Storm',
+          fog: 'Fog',
+          snow: 'Snow',
+          aurora: 'Aurora',
+        }}
+        options={['camp', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'aurora']}
+        short
+        value={weather}
+        onChange={(picked) =>
+          setSettings({ weather: picked, ...(picked === 'aurora' && !DARK.includes(time) && { time: 'night' }) })
+        }
+      />
+      <Choices
+        label='Brightness'
+        names={{ dim: 'Dim', usual: 'Normal', bright: 'Bright' }}
+        options={['dim', 'usual', 'bright']}
+        value={brightness}
+        onChange={(picked) => setSettings({ brightness: picked })}
+      />
+      <Choices
+        label='Colors'
+        names={{ soft: 'Soft', usual: 'Normal', vivid: 'Vivid' }}
+        options={['soft', 'usual', 'vivid']}
+        value={colors}
+        onChange={(picked) => setSettings({ colors: picked })}
+      />
+      <Choices
+        label='Field of view'
+        names={{ narrow: 'Narrow', usual: 'Normal', wide: 'Wide' }}
+        options={['narrow', 'usual', 'wide']}
+        value={view}
+        onChange={(picked) => setSettings({ view: picked })}
+      />
+    </>
+  );
+}

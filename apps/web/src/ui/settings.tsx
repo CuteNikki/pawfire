@@ -4,6 +4,7 @@ import { useStore } from '@/store';
 import { CONTROLS } from './controls';
 import { GraphicsSettings } from './graphics-settings';
 import { Key } from './key';
+import { ViewSettings } from './view-settings';
 
 function ControlsList() {
   const { first, more } = CONTROLS[useStore((state) => state.device)];
@@ -21,6 +22,7 @@ function ControlsList() {
 
 const TABS = [
   { name: 'Graphics', content: <GraphicsSettings /> },
+  { name: 'View', content: <ViewSettings /> },
   { name: 'Controls', content: <ControlsList /> },
 ];
 

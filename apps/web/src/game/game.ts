@@ -48,7 +48,17 @@ import {
 } from '@campfire/shared';
 import { mouse } from '@/mouse';
 import { pad } from '@/pad';
-import { DEFAULT_SETTINGS, RESOLUTIONS, SHADOW_DISTANCES, SHARES, type Settings } from '@/settings';
+import {
+  BRIGHTNESS,
+  COLORFULNESS,
+  DEFAULT_SETTINGS,
+  HOURS,
+  RESOLUTIONS,
+  SHADOW_DISTANCES,
+  SHARES,
+  VIEWS,
+  type Settings,
+} from '@/settings';
 
 import { Avatar, RemoteAvatar } from './avatar';
 import type { Cat } from './cat';
@@ -354,6 +364,10 @@ export class Game {
     this.lampLights.setCount(Number(settings.lamps));
     this.sky.clouds.shown = settings.clouds;
     showLines(settings.outlines);
+    const [brightness, colors] = [BRIGHTNESS[settings.brightness], COLORFULNESS[settings.colors]];
+    // Only when there's something to change, as it's one more thing to do for every frame
+    this.renderer.domElement.style.filter =
+      brightness === 1 && colors === 1 ? '' : `brightness(${brightness}) saturate(${colors})`;
     this.creatures.root.visible = settings.animals;
     this.resize();
   }
@@ -839,8 +853,9 @@ export class Game {
     this.sky.setShadowReach(
       this.playing ? SHADOW_REACH.play * SHADOW_DISTANCES[this.settings.shadowDistance] : SHADOW_REACH.menu,
     );
-    this.sky.hour = this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR);
-    this.sky.aurora = !this.isPosing && this.hasAurora;
+    const { time, weather } = this.settings;
+    this.sky.hour = HOURS[time] ?? (this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR));
+    this.sky.aurora = weather === 'aurora' || (!this.isPosing && this.hasAurora);
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.decorations.update(this.campSeason.season, seconds, this.sky.dark, this.renderer.domElement.height);
@@ -850,7 +865,10 @@ export class Game {
     this.labels.render(this.scene, this.orbit.camera);
   }
 
-  /** Rain, snow, fog and lightning. While the player's cat poses it's always nice out, but snow stays where it is. */
+  /**
+   * Rain, snow, fog and lightning, as the player wants it or as it is at the camp. That's always nice while their cat poses,
+   * but snow stays where it is.
+   */
   private changeWeather(seconds: number, eyes: THREE.Vector3) {
     const { weatherNow, seasonNow, campWeather, sky } = this;
     const nature = natureOf(this.campSeason.season);
@@ -858,8 +876,10 @@ export class Game {
     this.island.plants.setNature(nature);
     this.particles.nature = nature;
     const storm = campWeather && lightningAt(campWeather, this.clock.time(performance.now()));
-    weatherNow.update(this.weather?.kind ?? 'clear', seconds, storm?.ago ?? null, {
-      hidden: this.isPosing,
+    const { weather: own } = this.settings;
+    const kind = own === 'camp' ? this.weather?.kind : own === 'aurora' ? 'clear' : own;
+    weatherNow.update(kind ?? 'clear', seconds, storm?.ago ?? null, {
+      hidden: own === 'camp' && this.isPosing,
       lies: shareOf('winter') * WINTER_SNOW,
       turning: seasonNow.turning,
     });
@@ -1295,6 +1315,7 @@ export class Game {
     this.renderer.setSize(width, height);
     this.labels.setSize(width, height);
     camera.aspect = width / height;
+    camera.fov = VIEWS[this.isPosing ? 'usual' : this.settings.view];
     this.orbit.looksUp = !this.isPosing;
     if (this.isPosing) {
       // The cat stands in the middle of what the menu leaves free, as big as fits

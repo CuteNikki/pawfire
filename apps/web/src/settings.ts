@@ -1,3 +1,5 @@
+import { WEATHERS, type Weather } from '@campfire/shared';
+
 /** How the game looks on this computer, and how much that asks of it. */
 export interface Settings {
   resolution: 'half' | 'most' | 'full' | 'extra';
@@ -14,6 +16,12 @@ export interface Settings {
   /** How many frames there are in a second at most. */
   frames: '30' | '60' | 'all';
   showFps: boolean;
+  /** What the sky looks like for this player alone, or as it is at the camp. */
+  time: 'camp' | 'sunrise' | 'noon' | 'evening' | 'sunset' | 'night';
+  weather: 'camp' | Weather | 'aurora';
+  brightness: 'dim' | 'usual' | 'bright';
+  colors: 'soft' | 'usual' | 'vivid';
+  view: 'narrow' | 'usual' | 'wide';
 }
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -59,6 +67,11 @@ export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
   frames: 'all',
   showFps: false,
+  time: 'camp',
+  weather: 'camp',
+  brightness: 'usual',
+  colors: 'usual',
+  view: 'usual',
 };
 
 /** The share of the screen's pixels, along each side, that get drawn. */
@@ -70,8 +83,24 @@ export const RESOLUTIONS: Record<Settings['resolution'], number> = {
 };
 /** The share of all plants or particles that there are. */
 export const SHARES: Record<Settings['plants' | 'particles'], number> = { few: 0.3, some: 0.65, all: 1 };
+/** The hour of the day the sky stays at. */
+export const HOURS: Record<Settings['time'], number | null> = {
+  camp: null,
+  sunrise: 6,
+  noon: 12,
+  evening: 18.5,
+  sunset: 20.1,
+  night: 0,
+};
 /** How far shadows reach, next to the usual. */
 export const SHADOW_DISTANCES: Record<Settings['shadowDistance'], number> = { near: 0.6, usual: 1, far: 1.7 };
+/** How much of the world is in the picture from top to bottom, in degrees. */
+export const VIEWS: Record<Settings['view'], number> = { narrow: 40, usual: 50, wide: 65 };
+/** How bright the picture is, next to how it's drawn. */
+export const BRIGHTNESS: Record<Settings['brightness'], number> = { dim: 0.8, usual: 1, bright: 1.15 };
+/** The same for how colorful it is. */
+export const COLORFULNESS: Record<Settings['colors'], number> = { soft: 0.75, usual: 1, vivid: 1.25 };
+
 /** Which quality the settings add up to, or null for a mix. */
 export function qualityOf(settings: Settings): Quality | null {
   const names = Object.keys(QUALITIES) as Quality[];
@@ -91,6 +120,11 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   animals: [true, false],
   frames: ['30', '60', 'all'],
   showFps: [true, false],
+  time: ['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night'],
+  weather: ['camp', ...WEATHERS, 'aurora'],
+  brightness: ['dim', 'usual', 'bright'],
+  colors: ['soft', 'usual', 'vivid'],
+  view: ['narrow', 'usual', 'wide'],
 };
 
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */
