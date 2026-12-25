@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
+  CAMPFIRE,
   DANCE_MOVES,
   FLOAT_DEPTH,
   hasAurora,
   hasFish,
   hourAt,
+  isEdible,
+  isInFire,
   isLasting,
   isLying,
   isTouch,
@@ -35,6 +38,7 @@ import {
   type Dance,
   type DanceMove,
   type Emote,
+  type Food,
   type LandSeed,
   type Look,
   type PickedEmote,
@@ -71,7 +75,7 @@ import { startDetail } from './detail';
 import { seatNearby } from './edge';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
-import { PROUD, type Angler } from './fishing';
+import { PROUD } from './fishing';
 import { extras, isHere, land, moveTo } from './here';
 import { LampLights } from './lamp';
 import { Noises } from './noises';
@@ -141,8 +145,30 @@ const WASHED_UP = 0.5;
 
 /** What there is to do where the player is, apart from other cats. Something `hooked` won't be for long. */
 export interface Offer {
-  kind: 'takeFloatie' | 'returnFloatie' | 'cast' | 'reel' | 'hooked' | 'letGo' | 'throwBack';
+  kind:
+    | 'takeFloatie'
+    | 'returnFloatie'
+    | 'cast'
+    | 'reel'
+    | 'hooked'
+    | 'letGo'
+    | 'throwBack'
+    | 'cook'
+    | 'cookCatch'
+    | 'takeOff'
+    | 'takeOffDone'
+    | 'takeOffBurning'
+    | 'eat';
 }
+/** From how far away someone goes to the fire to cook, where they stand for that, and how far from others, in metres. */
+const COOK_OFFERED = 3;
+const COOK_AT = 1.5;
+const ELBOW_ROOM = 0.6;
+/** How far around the fire from the closest spot, in radians, for the first one that's free. */
+const BESIDE_FIRE = Array.from({ length: 13 }, (_, i) => Math.ceil(i / 2) * (i % 2 ? 0.45 : -0.45));
+/** How high above the ground at the fire that's offered, and above the food what there is to do with it, in metres. */
+const ABOVE_FIRE = 1.15;
+const ABOVE_FOOD = 0.3;
 /** How far ahead there may be fish, in metres, the best distance first. */
 const CASTS = [3.4, 2.8, 4, 2.3, 4.6, 5.2];
 /** Where there may be water to throw something into: straight ahead first, and then further and further to the sides. */
@@ -201,7 +227,11 @@ export interface Neighbor {
   id: string;
   open: boolean;
   dances: boolean;
+  /** Whether they could have what the player has on a stick. */
+  hungry: boolean;
 }
+
+const NEIGHBOR_PARTS = ['id', 'open', 'dances', 'hungry'] as const satisfies (keyof Neighbor)[];
 
 /** The 3D world: the island, the player's own cat and everyone else's. */
 export class Game {
@@ -291,7 +321,7 @@ export class Game {
   /** How long it has been in deep water, in seconds. */
   private sinking: number | null = null;
   /** The edge it's about to sit down on. `left` is how much longer it tries to get there, in seconds. */
-  private seat: { x: number; z: number; yaw: number; left: number } | null = null;
+  private seat: { x: number; z: number; yaw: number; left: number; arrive: () => void } | null = null;
   /** Who pats the player. */
   private patting: Cat | null = null;
   /** Which way it turns past those it pats, 1 or -1: towards the camera. */
@@ -326,7 +356,7 @@ export class Game {
     Object.assign(this.orbit, menuCamera());
     this.orbit.camera.layers.enable(SUN_ONLY);
     this.me = new Avatar(look);
-    this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root);
+    this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root, this.me.skewer.root);
     this.offerSpot.center.set(0.5, 1);
     this.scene.add(this.offerSpot);
     this.portraits = new Portraits(look);
@@ -522,12 +552,11 @@ export class Game {
     // There's only room to sit in a floatie
     const emote = isLying(picked) && this.isFloating ? 'sit' : picked === 'lie' ? lieDown(currentEmote) : picked;
     this.choose(emote);
-    // With a line in the water it sits down right here
-    const seat =
-      emote === 'sit' && this.body.grounded && !this.me.angler.isFishing ? seatNearby(this.body, this.yaw) : null;
+    // With a line in the water or something over the fire it sits down right here
+    const seat = emote === 'sit' && this.body.grounded && !this.isBusy ? seatNearby(this.body, this.yaw) : null;
     if (seat) {
       this.stopEmote();
-      this.seat = { ...seat, left: ERRAND_SECONDS };
+      this.seat = { ...seat, left: ERRAND_SECONDS, arrive: () => this.act('sit', null) };
       return;
     }
     this.act(emote, emote === 'dance' ? this.danceNow(seed ?? mixedDance()) : null);
@@ -539,6 +568,15 @@ export class Game {
     if (!dance) return;
     this.choose('dance');
     this.act('dance', dance);
+  }
+
+  /** Hands what's on the stick to the neighbor. */
+  give() {
+    if (!this.neighbor?.hungry) return;
+    const other = this.others.get(this.neighbor.id);
+    if (other) this.faceTo(other.pose);
+    this.sendPose(performance.now());
+    this.send({ type: 'give', to: this.neighbor.id });
   }
 
   private danceNow(seed: number): Dance {
@@ -688,6 +726,7 @@ export class Game {
       case 'welcome': {
         this.clearOthers();
         this.me.angler.stop();
+        this.me.skewer.stop();
         this.goTo(landOf(event.about));
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
@@ -766,24 +805,27 @@ export class Game {
         break;
       }
       case 'fishing':
-        this.forAngler(event.id, now, (angler) => {
+        this.forOther(event.id, now, ({ angler }) => {
           if (event.at) angler.cast(event.at);
           // What came up already is theirs to keep
           else if (angler.isFishing) angler.stop();
         });
         break;
       case 'bite':
-        this.forAngler(event.id, now, (angler) => angler.bite(this.splashes));
+        this.forOther(event.id, now, ({ angler }) => angler.bite(this.splashes));
         break;
       case 'catch':
-        this.forAngler(event.id, now, (angler) => {
+        this.forOther(event.id, now, ({ angler }) => {
           if (event.id === this.myId && !event.catch) this.me.tell(['Too early!'], MISSED_SECONDS);
           if (event.id === this.myId) this.me.news = event.catch && this.onCatch(event.catch);
           angler.reel(event.catch);
         });
         break;
       case 'release':
-        this.forAngler(event.id, now, (angler) => angler.release(event.at));
+        this.forOther(event.id, now, ({ angler }) => angler.release(event.at));
+        break;
+      case 'snack':
+        this.forOther(event.id, now, (avatar) => avatar.serve(event, this.clock.time(now)));
         break;
       case 'chat':
         (event.id === this.myId ? this.me : this.others.get(event.id))?.say(event.text, event.to !== undefined, [
@@ -797,15 +839,15 @@ export class Game {
     }
   }
 
-  /** Others are seen a moment late, so what they do with their rods has to wait for that too. */
-  private forAngler(id: string, now: number, run: (angler: Angler) => void) {
-    if (id === this.myId) run(this.me.angler);
+  /** Others are seen a moment late, so what they do with their rods and sticks has to wait for that too. */
+  private forOther(id: string, now: number, run: (avatar: Avatar) => void) {
+    if (id === this.myId) run(this.me);
     else
       this.soon.push({
         at: now + (this.others.get(id)?.motion.delay ?? 0) + 50,
         run: () => {
           const other = this.others.get(id);
-          if (other) run(other.angler);
+          if (other) run(other);
         },
       });
   }
@@ -816,6 +858,7 @@ export class Game {
     mouse.stop();
     this.posing = null;
     this.me.angler.stop();
+    this.me.skewer.stop();
     this.errand = this.before = this.seat = null;
     this.clearOthers();
     this.me.cat.setFloatie(false);
@@ -880,9 +923,10 @@ export class Game {
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     this.addWaiting(now);
     this.showOthers(now, seconds);
-    for (const { cat, angler, pose } of this.everyone().values()) {
+    for (const { cat, angler, skewer, pose } of this.everyone().values()) {
       if (angler.isFishing && (pose.speed > 0.1 || !pose.grounded)) angler.stop();
       angler.update(seconds, this.splashes, hasNoPaws(cat));
+      skewer.update(seconds, this.clock.time(now), hasNoPaws(cat) || angler.phase !== null);
     }
     this.findNeighbor();
     this.findOffer();
@@ -1067,13 +1111,76 @@ export class Game {
         this.offerSpot.position.set(spot.x, ABOVE_WATER, spot.z);
       }
     }
+    if (this.playing) kind = this.findMeal() ?? kind;
     if (kind === (this.offer?.kind ?? null)) return;
     this.offer = kind && { kind };
     this.onOffer(kind && { kind, slot: this.offerSpot.element });
   }
 
+  /** What there is to cook, or to do with what's on the stick. */
+  private findMeal(): Offer['kind'] | null {
+    const { angler, skewer } = this.me;
+    if (skewer.food) {
+      this.offerSpot.position.copy(skewer.food).setY(skewer.food.y + ABOVE_FOOD);
+      if (skewer.phase === 'hold') return 'eat';
+      if (skewer.stage === 'burning') return 'takeOffBurning';
+      return skewer.stage === 'golden' ? 'takeOffDone' : 'takeOff';
+    }
+    const { x, y, z } = this.body;
+    const far = Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z);
+    const isBusy = skewer.phase || angler.isFishing || this.errand || this.seat || this.sinking !== null;
+    if (far > COOK_OFFERED || !this.body.grounded || isBusy || this.isTouching || isInFire(land, this.body))
+      return null;
+    const caught = angler.carried && angler.caught;
+    if (angler.phase && !(caught && isEdible(caught))) return null;
+    this.offerSpot.position.set(CAMPFIRE.x, y + ABOVE_FIRE, CAMPFIRE.z);
+    return caught ? 'cookCatch' : 'cook';
+  }
+
+  /** Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. */
+  cook(food: Food | 'catch') {
+    if (!this.playing || (this.offer?.kind !== 'cook' && this.offer?.kind !== 'cookCatch')) return;
+    const way = Math.atan2(this.body.x - CAMPFIRE.x, this.body.z - CAMPFIRE.z);
+    const spots = BESIDE_FIRE.map((turned) => ({
+      x: CAMPFIRE.x + Math.sin(way + turned) * COOK_AT,
+      z: CAMPFIRE.z + Math.cos(way + turned) * COOK_AT,
+    }));
+    const isFree = ({ x, z }: Point) =>
+      !land.isBlocked(x, z) &&
+      [...this.others.values()].every(({ pose }) => Math.hypot(pose.x - x, pose.z - z) > ELBOW_ROOM);
+    const spot = spots.find(isFree) ?? spots[0];
+    if (!spot) return;
+    if (isLasting(this.currentEmote)) this.stopEmote();
+    this.before = this.errand = null;
+    const yaw = Math.atan2(CAMPFIRE.x - spot.x, CAMPFIRE.z - spot.z);
+    const arrive = () => {
+      this.seat = null;
+      this.speed = this.body.vx = this.body.vz = 0;
+      // The camp has to know that they've stopped, or the last step would take it off the fire again
+      this.sendPose(performance.now());
+      this.send({ type: 'cook', food });
+    };
+    this.seat = { ...spot, yaw, left: ERRAND_SECONDS, arrive };
+  }
+
+  /** Whether there's something in its paws that goes on while it sits down. */
+  private get isBusy() {
+    return this.me.angler.isFishing || this.me.skewer.phase !== null;
+  }
+
   takeOffer() {
     switch (this.offer?.kind) {
+      case 'cookCatch':
+        this.cook('catch');
+        break;
+      case 'takeOff':
+      case 'takeOffDone':
+      case 'takeOffBurning':
+        this.send({ type: 'take' });
+        break;
+      case 'eat':
+        this.send({ type: 'eat' });
+        break;
       case 'takeFloatie':
       case 'returnFloatie':
         this.setFloatie(this.offer.kind === 'takeFloatie');
@@ -1095,7 +1202,8 @@ export class Game {
   private findFish() {
     const { currentEmote, body } = this;
     const settled = body.grounded && this.speed < 0.1 && this.sinking === null;
-    const busy = this.me.angler.phase || this.errand || this.seat || this.before || this.heading;
+    const busy =
+      this.me.angler.phase || this.me.skewer.phase || this.errand || this.seat || this.before || this.heading;
     if (!this.playing || !settled || busy || (currentEmote && currentEmote !== 'sit')) return null;
     const ahead = (distance: number) => ({
       x: body.x + Math.sin(this.yaw) * distance,
@@ -1155,7 +1263,7 @@ export class Game {
     const mine = this.me.cat.root.position;
     let closest: Neighbor | null = null;
     let least = Infinity;
-    for (const [id, { cat }] of busy ? [] : this.others) {
+    for (const [id, { cat, angler, skewer }] of busy ? [] : this.others) {
       const { position } = cat.root;
       const distance = Math.hypot(position.x - mine.x, position.z - mine.z);
       const known = id === neighbor?.id;
@@ -1164,11 +1272,12 @@ export class Game {
       const kept = known && this.keepNeighbor;
       if (distance >= least && !kept) continue;
       const dances = cat.dance !== null && cat.dance.seed !== this.me.cat.dance?.seed;
-      closest = { id, open: cat.currentEmote === 'openArms', dances };
+      const hungry = this.me.skewer.phase === 'hold' && !skewer.phase && !angler.phase;
+      closest = { id, open: cat.currentEmote === 'openArms', dances, hungry };
       least = kept ? 0 : distance;
     }
-    if (closest?.id === neighbor?.id && closest?.open === neighbor?.open && closest?.dances === neighbor?.dances)
-      return;
+    const isSame = NEIGHBOR_PARTS.every((part) => closest?.[part] === neighbor?.[part]);
+    if (isSame) return;
     if (neighbor) this.others.get(neighbor.id)?.makeRoom(false);
     this.neighbor = closest;
     const slot = closest && this.others.get(closest.id)?.makeRoom(true);
@@ -1348,7 +1457,7 @@ export class Game {
       const far = Math.hypot(seat.x - this.body.x, seat.z - this.body.z) > ARRIVED;
       if (far) ({ x, z } = this.towards(seat.x, seat.z));
       this.heading = { yaw: seat.yaw, calm: true };
-      if (seat.left <= 0 || (!far && Math.abs(turn(this.yaw, seat.yaw)) < TAP.ahead)) this.act('sit', null);
+      if (seat.left <= 0 || (!far && Math.abs(turn(this.yaw, seat.yaw)) < TAP.ahead)) seat.arrive();
     } else if (back) {
       ({ x, z } = this.towards(back.x, back.z));
       wayBack = Math.atan2(x, z);
@@ -1449,7 +1558,7 @@ export class Game {
   private addOther(avatar: RemoteAvatar, id: string) {
     this.others.set(id, avatar);
     this.numbered.set(avatar.number, avatar);
-    this.scene.add(avatar.cat.root, avatar.angler.root, avatar.lamp.root);
+    this.scene.add(avatar.cat.root, avatar.angler.root, avatar.lamp.root, avatar.skewer.root);
   }
 
   private removeOther(id: string) {

@@ -1,12 +1,15 @@
 import {
   between,
   BITE_TIME,
+  CAMPFIRE,
   CAST_REACH,
   changeSky,
+  COOK_REACH,
   correctSky,
   DistanceBudget,
   EVERYONES_CAMP,
   hasFish,
+  isEdible,
   isLasting,
   isReachable,
   Land,
@@ -21,12 +24,14 @@ import {
   type CampDetails,
   type ClientEvent,
   type Dance,
+  type Food,
   type Player,
   type Point,
   type Pose,
   type ServerEvent,
   type Sky,
   type SkyChange,
+  type Snack,
   type Touch,
 } from '@campfire/shared';
 
@@ -67,6 +72,9 @@ const ROOM = 1;
 const SPOTS = 200;
 /** How far to turn from one to the next, for them to fill a circle evenly, in radians. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+/** How far someone can be to hand them something, in metres. */
+const GIVE_REACH = 3.2;
 
 /** They may have drifted a little further since they were last heard of, in metres. */
 const DRIFTED = 3;
@@ -143,6 +151,7 @@ export class Camp {
     for (const member of this.members.values()) {
       const { player } = member;
       this.dropLine(member);
+      this.takeOff(player);
       player.pose = this.spawnPose(taken);
       taken.push(player.pose);
       player.emote = player.dance = null;
@@ -196,6 +205,7 @@ export class Camp {
       light: false,
       fishing: null,
       carries: null,
+      snack: null,
     };
     const now = this.now();
 
@@ -251,14 +261,18 @@ export class Camp {
         if (distance > 0 || !pose.grounded) {
           player.emote = player.dance = null;
           this.dropLine(member);
+          this.takeOff(player);
         }
         member.movedAt = this.turn;
         return;
       }
       case 'emote':
         if (!member.emotes.take(this.now())) return;
-        // Fishing goes on while sitting down and getting up
-        if (event.emote !== null && event.emote !== 'sit') this.dropLine(member);
+        // Fishing and cooking go on while sitting down and getting up
+        if (event.emote !== null && event.emote !== 'sit') {
+          this.dropLine(member);
+          this.takeOff(player);
+        }
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
         this.broadcast({ type: 'emote', id, emote: event.emote, dance: player.dance }, player.dance ? undefined : id);
@@ -295,6 +309,18 @@ export class Camp {
         return;
       case 'release':
         this.release(member, event.at);
+        return;
+      case 'cook':
+        if (member.emotes.take(this.now())) this.cook(player, event.food);
+        return;
+      case 'take':
+        this.takeOff(player);
+        return;
+      case 'eat':
+        if (player.snack && player.snack.taken !== null) this.serve(player, null, 'eat');
+        return;
+      case 'give':
+        if (member.emotes.take(this.now())) this.give(player, event.to);
         return;
       case 'touch':
         if (member.emotes.take(this.now())) this.touch(player, event.touch, event.to);
@@ -350,6 +376,7 @@ export class Camp {
     const isAllowed =
       player.pose.grounded &&
       !player.carries &&
+      !player.snack &&
       hasFish(this.land, at) &&
       Math.hypot(at.x - x, at.z - z) < CAST_REACH + 1;
     if (!isAllowed || !member.emotes.take(this.now())) {
@@ -380,6 +407,39 @@ export class Camp {
     if (!player.carries || Math.hypot(at.x - x, at.z - z) > CAST_REACH + 1) return;
     player.carries = null;
     this.broadcast({ type: 'release', id: player.id, at }, player.id);
+  }
+
+  private cook(player: Player, food: Food | 'catch') {
+    const { x, z } = player.pose;
+    const near = Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < COOK_REACH;
+    const what = food === 'catch' ? player.carries : food;
+    if (!near || !player.pose.grounded || player.fishing || player.snack || !what) return;
+    // Something else on the rod would be in the way
+    if (player.carries && (food !== 'catch' || !isEdible(player.carries))) return;
+    if (player.emote !== 'sit') player.emote = player.dance = null;
+    player.carries = null;
+    this.serve(player, { food: what, since: this.time, taken: null }, 'cook');
+  }
+
+  private takeOff(player: Player) {
+    const { snack } = player;
+    if (snack && snack.taken === null) this.serve(player, { ...snack, taken: this.time }, 'take');
+  }
+
+  private give(player: Player, to: string) {
+    const other = this.members.get(to)?.player;
+    const { snack } = player;
+    if (!other || other === player || !snack || snack.taken === null) return;
+    if (other.snack || other.fishing || other.carries) return;
+    const [a, b] = [player.pose, other.pose];
+    if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > GIVE_REACH) return;
+    this.serve(player, null, 'give');
+    this.serve(other, snack, 'get');
+  }
+
+  private serve(player: Player, snack: Snack | null, how: Extract<ServerEvent, { type: 'snack' }>['how']) {
+    player.snack = snack;
+    this.broadcast({ type: 'snack', id: player.id, snack, how });
   }
 
   private dropLine(member: Member) {

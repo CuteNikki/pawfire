@@ -2,7 +2,7 @@
 
 A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, on a big island with up to 100 players or at a camp of your own with 11 friends.
 
-It's still early: cooking is planned.
+It's still early, and there's more to come.
 
 ## Run it
 
@@ -28,7 +28,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                                                |
 | E              | Interact with whoever is next to you: pat, hug, whisper, add as a friend, block and more. Works like the emote wheel |
 | Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back                               |
-| F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock                        |
+| F              | Do what's offered right there: cook at the fire, fish, eat, or take a floatie from the rack                          |
 | R              | Accept a hug from someone with open arms                                                                             |
 | T              | Take out your lantern or torch, or put it away                                                                       |
 | V              | Talk to those close by, while held                                                                                   |
@@ -38,6 +38,10 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
+
+At the fire, F puts something on a stick: a marshmallow, stick bread, a sausage, corn, mushrooms, or the fish on your rod. It
+takes 9 to 15 seconds to be just right, and burns if you forget it. Off the fire it can be eaten, or shared with someone
+next to you.
 
 For link previews with a picture, build it with the address it will be at: `PUBLIC_URL=https://example.com bun run build`.
 

@@ -313,6 +313,11 @@ export class Prize {
     for (const end of this.ends) end.update(this.mesh, seconds);
   }
 
+  /** Multiplies its colors with this one. */
+  tint(color: THREE.Color) {
+    for (const own of this.materials) if (own instanceof THREE.MeshToonMaterial) own.color.copy(color);
+  }
+
   setVisible(visible: boolean, loose = visible) {
     this.mesh.visible = visible;
     this.loose.visible = visible && loose;

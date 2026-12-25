@@ -17,6 +17,7 @@ const playerAt = (number: number, x: number): Player => ({
   light: false,
   fishing: null,
   carries: null,
+  snack: null,
 });
 
 test('whoever is closest comes first, as they are by then', () => {

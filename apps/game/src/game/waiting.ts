@@ -41,6 +41,8 @@ export class Waiting {
     else if (event.type === 'fishing') player.fishing = event.at;
     else if (event.type === 'catch') Object.assign(player, { fishing: null, carries: event.catch });
     else if (event.type === 'release') player.carries = null;
+    else if (event.type === 'snack')
+      Object.assign(player, { snack: event.snack, ...(event.how === 'cook' && { carries: null }) });
     else if (event.type === 'emote')
       Object.assign(player, { emote: isLasting(event.emote) ? event.emote : null, dance: event.dance });
   }

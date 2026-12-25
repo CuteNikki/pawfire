@@ -17,11 +17,19 @@ const LABELS: Record<Offer['kind'], string> = {
   hooked: 'Reel in!',
   letGo: 'Let it go',
   throwBack: 'Throw it back',
+  cook: 'Cook something',
+  cookCatch: 'Cook it',
+  takeOff: 'Take it off',
+  takeOffDone: 'Just right!',
+  takeOffBurning: 'It burns!',
+  eat: 'Eat it',
 };
 
 /** What there is to do right here, shown where it is. */
-export function OfferButton({ session }: { session: Session }) {
+export function OfferButton({ session, onCook }: { session: Session; onCook: () => void }) {
   const offer = useStore((state) => state.offer);
+  /** Its wheel takes care of the key itself. */
+  const hasWheel = offer?.kind === 'cook';
 
   useEffect(() => {
     const listeners = new AbortController();
@@ -29,12 +37,12 @@ export function OfferButton({ session }: { session: Session }) {
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyF') session.takeOffer();
+        if (event.code === 'KeyF' && !hasWheel) session.takeOffer();
       },
       { signal: listeners.signal },
     );
     return () => listeners.abort();
-  }, [session]);
+  }, [hasWheel, session]);
 
   if (!offer) return null;
   return createPortal(
@@ -42,7 +50,7 @@ export function OfferButton({ session }: { session: Session }) {
       key={offer.kind}
       variant='secondary'
       className='pointer-events-auto animate-pop rounded-full bg-card shadow-md'
-      onClick={() => session.takeOffer()}
+      onClick={() => (hasWheel ? onCook() : session.takeOffer())}
     >
       <ActionKey name='F' button='west' />
       {LABELS[offer.kind]}

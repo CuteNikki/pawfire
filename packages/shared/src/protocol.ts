@@ -1,4 +1,5 @@
 import { parseCode, parseDetails, type CampAbout, type CampDetails } from './camps';
+import { isFood, type Food, type Snack } from './cooking';
 import type { Catch } from './fish';
 import type { FriendNews } from './friends';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
@@ -84,6 +85,8 @@ export interface Player {
   fishing: Point | null;
   /** What hangs on their rod. */
   carries: Catch | null;
+  /** What they have on a stick. */
+  snack: Snack | null;
 }
 
 export type ClientEvent =
@@ -123,6 +126,13 @@ export type ClientEvent =
   | { type: 'reel' }
   /** Gives the sea back what hangs on the rod. */
   | { type: 'release'; at: Point }
+  /** Holds something over the fire on a stick: `catch` is what hangs on their rod. */
+  | { type: 'cook'; food: Food | 'catch' }
+  /** Takes it off the fire. Walking off does that too. */
+  | { type: 'take' }
+  | { type: 'eat' }
+  /** Hands it to someone who has their paws free. */
+  | { type: 'give'; to: string }
   /** `to` is for a whisper, which only that player gets. */
   | { type: 'chat'; text: string; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
@@ -179,6 +189,8 @@ export type ServerEvent =
   | { type: 'catch'; id: string; catch: Catch | null }
   /** Someone throws back what hung on their rod. */
   | { type: 'release'; id: string; at: Point }
+  /** What someone has on a stick now, or null once it's gone, and how that came about. Everyone hears about their own. */
+  | { type: 'snack'; id: string; snack: Snack | null; how: 'cook' | 'take' | 'eat' | 'give' | 'get' }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string }
   /** That player doesn't take whispers, or not from them. */
@@ -289,7 +301,15 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       return { type: event.type, at: { x: at.x as number, z: at.z as number } };
     }
     case 'reel':
-      return { type: 'reel' };
+    case 'take':
+    case 'eat':
+      return { type: event.type };
+    case 'cook': {
+      const { food } = event;
+      return food === 'catch' || isFood(food) ? { type: 'cook', food } : null;
+    }
+    case 'give':
+      return typeof event.to === 'string' ? { type: 'give', to: event.to } : null;
     case 'chat': {
       const text = typeof event.text === 'string' ? cleanText(event.text, MAX_CHAT_LENGTH) : '';
       const { to } = event;

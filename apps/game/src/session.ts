@@ -3,6 +3,7 @@ import {
   type CampDetails,
   type DanceMove,
   type Find,
+  type Food,
   type Look,
   type Pace,
   type PickedEmote,
@@ -372,6 +373,16 @@ export class Session {
   /** Keeps the neighbor from changing, for as long as there's a choice to make about them. */
   keepNeighbor(keep: boolean) {
     this.game.keepNeighbor = keep;
+  }
+
+  /** Puts something on a stick and holds it over the fire. */
+  cook(food: Food) {
+    this.game.cook(food);
+  }
+
+  /** Hands what's on the stick to the neighbor. */
+  give() {
+    this.game.give();
   }
 
   /** Dances the same as the neighbor. */

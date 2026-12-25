@@ -6,6 +6,7 @@ import {
   isInFire,
   nameOf,
   seenFrom,
+  stageOf,
   STEP_HEIGHT,
   surfaceAt,
   WADE_DEPTH,
@@ -15,6 +16,7 @@ import {
   type Player,
   type Pose,
   type ServerEvent,
+  type Stage,
 } from '@campfire/shared';
 import { splitMentions } from '@/mentions';
 import type { Heard } from '@/voice/sound';
@@ -27,6 +29,7 @@ import { land } from './here';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
 import { RemoteMotion, type ServerClock } from './remote-motion';
+import { Skewer } from './skewer';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
@@ -34,6 +37,14 @@ const BUBBLE_SECONDS = 6;
 const MOUTH_SECONDS = 0.15;
 /** How long it shows what someone caught, in seconds. */
 const CATCH_SECONDS = 3.4;
+/** What they think of what comes off the fire. */
+const VERDICTS: Record<Stage, string> = {
+  raw: 'Still raw...',
+  warm: 'Nice and warm',
+  golden: 'Just right!',
+  dark: 'A bit too dark',
+  burning: 'Burnt to a crisp',
+};
 /** How much higher someone sits in a floatie than they swim, in metres. */
 const SEAT_LIFT = 0.09;
 
@@ -73,6 +84,7 @@ export class Avatar {
   readonly cat: Cat;
   readonly angler: Angler;
   readonly lamp: Lamp;
+  readonly skewer: Skewer;
   private label = document.createElement('div');
   /** The name, or what's in its place, with the microphone beside it. */
   private named = document.createElement('div');
@@ -106,6 +118,7 @@ export class Avatar {
       this.tell(words, CATCH_SECONDS);
     });
     this.lamp = new Lamp(this.cat, look);
+    this.skewer = new Skewer(this.cat);
     this.label.className = 'player-label';
     this.bubble.className = 'player-bubble';
     this.bubble.hidden = true;
@@ -144,6 +157,15 @@ export class Avatar {
     this.bubble.classList.toggle('player-bubble-whisper', whispered);
     this.bubble.hidden = false;
     this.bubbleTime = seconds;
+  }
+
+  /** What is on their stick now, and how that came about. `now` is the server's clock. */
+  serve({ snack, how }: Extract<ServerEvent, { type: 'snack' }>, now: number) {
+    if (how === 'cook') this.angler.stop();
+    if (snack) this.skewer.take(snack);
+    else if (how === 'eat') this.skewer.eat();
+    else this.skewer.stop();
+    if (snack && how === 'take') this.tell([VERDICTS[stageOf(snack, now)]], CATCH_SECONDS);
   }
 
   /** `people` are those whose names stand out in it. */
@@ -215,6 +237,7 @@ export class Avatar {
     this.label.remove();
     this.angler.dispose();
     this.lamp.dispose();
+    this.skewer.dispose();
     this.cat.dispose();
   }
 }
@@ -238,6 +261,7 @@ export class RemoteAvatar extends Avatar {
     if (player.light) this.lamp.hold();
     if (player.fishing) this.angler.cast(player.fishing, true);
     if (player.carries) this.angler.carry(player.carries);
+    if (player.snack) this.skewer.take(player.snack, true);
     if (player.emote) this.cat.play(player.emote, player.dance);
   }
 

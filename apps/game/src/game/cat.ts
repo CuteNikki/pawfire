@@ -52,6 +52,7 @@ import { Head } from './head';
 import { CLOTH_PAINTS } from './looks';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
+import { snack, snackingFace, type Snacking } from './skewer';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
 import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
@@ -110,6 +111,8 @@ const FREE_ARMS = new Set<Emote | null>(['cheer', 'laugh', 'dance', 'shrug', 'st
 /** When the hearts begin to float up, in seconds, and the snoring once it's asleep. */
 const HEARTS_AFTER: Partial<Record<Emote, number>> = { hug: 0.6, love: 0.3, kiss: 0.8 };
 const SNORES_AFTER = 2;
+/** And once it has eaten something that was just right. */
+const DELICIOUS_AFTER = 1.4;
 /** How far a shoulder goes along. */
 const SHRUG = 0.05;
 /** A head this high is easy to reach. Lower ones need some bending down. */
@@ -182,6 +185,8 @@ export class Cat {
     caught: Catch | null;
     paws: { left?: THREE.Vector3; right: THREE.Vector3 };
   } | null = null;
+  /** What it does with food on a stick, in its right paw. */
+  snacking: Snacking | null = null;
   /** Where its left paw holds a lantern or a torch, seen from its chest. */
   lamp: THREE.Vector3 | null = null;
   private pawSpots = { left: new THREE.Vector3(), right: new THREE.Vector3() };
@@ -395,6 +400,11 @@ export class Cat {
     return leftArm.localToWorld(spot.set(0, -ARM_LENGTH * (1 + longer) - PAW * GRIPPED, 0));
   }
 
+  /** Where its head ends in a direction from its middle, in the world. */
+  surfaceOfHead(way: THREE.Vector3, spot: THREE.Vector3) {
+    return this.bones.head.localToWorld(spot.copy(onHead(way)));
+  }
+
   /** For what it holds. */
   get chest(): THREE.Object3D {
     return this.bones.chest;
@@ -591,7 +601,9 @@ export class Cat {
     const from = () => this.root.worldToLocal(this.headTop());
     const toCamera = (state.view ?? 0) - this.root.rotation.y;
     const heartsAfter = this.emote && HEARTS_AFTER[this.emote];
-    const loved = this.isPatted || (typeof heartsAfter === 'number' && this.emoteTime > heartsAfter);
+    const { snacking } = this;
+    const isDelicious = snacking?.phase === 'eat' && snacking.stage === 'golden' && snacking.time > DELICIOUS_AFTER;
+    const loved = this.isPatted || isDelicious || (typeof heartsAfter === 'number' && this.emoteTime > heartsAfter);
     this.hearts.update(loved, from, toCamera, seconds);
     this.snores.update(this.emote === 'sleep' && this.emoteTime > SNORES_AFTER, from, toCamera, seconds);
     this.swingBell(state, seconds);
@@ -663,6 +675,7 @@ export class Cat {
       const { phase, time: since, drawn, pulled } = this.fishing;
       fish(pose, phase, { time: since, drawn, pulled }, still && !emote && !floating);
     }
+    if (this.snacking) snack(pose, this.snacking, still && !emote && !floating);
     const seen = side > 0 || walking ? pose : mirrored(pose);
     if (this.lamp && FREE_ARMS.has(emote)) armOut(seen);
     if (this.beat.scratch && !isLying(emote)) scratch(seen, time);
@@ -735,7 +748,8 @@ export class Cat {
     const { holding, pawSpots, bones } = this;
     for (const side of ['left', 'right'] as const) {
       const lamp = side === 'left' && !FREE_ARMS.has(this.emote) ? this.lamp : null;
-      const spot = this.fishing?.paws[side] ?? lamp ?? undefined;
+      const snackPaw = side === 'right' && this.snacking?.phase !== undefined ? this.snacking.paw : null;
+      const spot = this.fishing?.paws[side] ?? snackPaw ?? lamp ?? undefined;
       holding[side] += (Number(spot !== undefined) - holding[side]) * (1 - Math.exp(-14 * seconds));
       if (spot) pawSpots[side].lerp(spot, holding[side] < 0.05 ? 1 : 1 - Math.exp(-24 * seconds));
       if (holding[side] > 0.01) this.putPaw(bones[`${side}Arm`], holding[side], this.up.copy(pawSpots[side]));
@@ -887,6 +901,8 @@ export class Cat {
     if (this.wet.face && !this.emote) [eyes, mouth] = this.wet.face;
     const fishingLooks = this.fishing && fishingFace(this.fishing.phase, this.fishing.time, this.fishing.caught);
     if (fishingLooks) [eyes, mouth] = fishingLooks;
+    const snackingLooks = this.snacking && snackingFace(this.snacking);
+    if (snackingLooks) [eyes, mouth] = snackingLooks;
     // It takes some effort, and then it's fun
     if (this.change?.onto) [eyes, mouth] = this.change.progress < 0.6 ? ['squeezed', 'smile'] : ['happy', 'grin'];
     this.face = [eyes, mouth];

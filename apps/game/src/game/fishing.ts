@@ -39,8 +39,8 @@ const ARC = { cast: 0.9, pull: 0.5, toss: 0.6 };
 /** How long it takes to get the rod out and to put it away, and for a line that's still out to come back, in seconds. */
 const DRAW = { out: 0.6, away: 0.5, line: 0.28 };
 /** How someone holds the rod on their back, and halfway from there, for it to come around their head. */
-const ON_BACK = { spot: new THREE.Vector3(-0.1, 0, -0.17), up: 2.3, over: 0.25 };
-const BESIDE = { spot: new THREE.Vector3(-0.5, 0.16, -0.02), up: 1.7, over: 1.15 };
+export const ON_BACK = { spot: new THREE.Vector3(-0.1, 0, -0.17), up: 2.3, over: 0.25 };
+export const BESIDE = { spot: new THREE.Vector3(-0.5, 0.16, -0.02), up: 1.7, over: 1.15 };
 /** How long someone is proud of a new catch, in seconds. */
 export const PROUD = 2.6;
 /** Seconds between two little nibbles. */

@@ -53,6 +53,10 @@ interface Before {
   nibbles: number;
   shaking: boolean;
   burning: boolean;
+  /** What they do with food on a stick, how many bites they took, and whether it's on fire. */
+  meal: Avatar['skewer']['phase'];
+  bites: number;
+  charred: boolean;
   floatie: boolean;
   afloat: boolean;
   lit: boolean;
@@ -129,7 +133,7 @@ export class Noises {
     for (const id of this.before.keys()) if (!everyone.has(id)) this.before.delete(id);
     let torch = { volume: 0, side: 0 };
     for (const [id, avatar] of everyone) {
-      const { cat, angler, lamp, pose } = avatar;
+      const { cat, angler, lamp, skewer, pose } = avatar;
       // A tail that burns crackles as well
       const burns = lamp.glow > 0 && lamp.kind === 'torch' ? lamp.middle : cat.isBurning && pose;
       if (burns) {
@@ -143,6 +147,9 @@ export class Noises {
         nibbles: angler.nibbles,
         shaking: cat.shaking > 0.15,
         burning: cat.isBurning,
+        meal: skewer.phase,
+        bites: skewer.bites,
+        charred: skewer.isBurning,
         floatie: cat.hasFloatie,
         afloat: isAfloat(avatar),
         lit: lamp.glow > 0,
@@ -159,6 +166,7 @@ export class Noises {
         this.again(now, EVERY.stroke, () => this.at(pose, 'swim', REACH.usual, { volume: effort(pose) }));
       this.ring(avatar, last, now, seconds);
       this.fish(avatar, last, now, avatar === me);
+      this.cook(avatar, last, now, avatar === me);
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
       if (now.burning && !last.burning) this.at(pose, 'flare');
       if (now.floatie !== last.floatie) this.at(pose, 'floatie');
@@ -215,6 +223,17 @@ export class Noises {
     if (now.phase === 'carry' && last.phase === 'pull')
       this.at(pose, isMe && news ? 'special' : 'caught', REACH.steps, { volume: isMe ? 1 : 0.6 });
     if (last.phase === 'reel' && now.phase === null && isMe) sounds.play('missed');
+  }
+
+  private cook({ pose, skewer }: Avatar, last: Before, now: Before, isMe: boolean) {
+    if (now.bites > last.bites) this.at(pose, 'munch', REACH.steps);
+    if (now.charred && !last.charred) this.at(pose, 'flare', REACH.usual, { volume: 0.45, pitch: 1.3 });
+    if (now.meal === last.meal) return;
+    if (now.meal === 'roast') this.at(pose, 'clothes', REACH.steps, { volume: 0.7 });
+    if (last.meal !== 'roast' || now.meal !== 'hold') return;
+    if (skewer.stage === 'burning') this.at(pose, 'out');
+    else this.at(pose, 'whip', REACH.usual, { volume: 0.4 });
+    if (skewer.stage === 'golden') this.at(pose, 'caught', REACH.steps, { volume: isMe ? 0.8 : 0.4 });
   }
 
   dispose() {

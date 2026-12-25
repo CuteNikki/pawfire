@@ -10,6 +10,7 @@ import { useStore } from '@/store';
 import { Chat } from './chat';
 import { CHAT_INPUT } from './chat-field';
 import { ControlsHint } from './controls-hint';
+import { CookWheel } from './cook-wheel';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
 import { AskingCount } from './friends';
@@ -69,10 +70,11 @@ function LightButton({ session }: { session: Session }) {
 export function Hud({ session }: { session: Session }) {
   const touch = useStore((state) => state.device === 'touch');
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
-  const [wheel, setWheel] = useState<'emotes' | 'interact' | null>(null);
+  const [wheel, setWheel] = useState<'emotes' | 'interact' | 'cook' | null>(null);
   const [menu, setMenu] = useState<MenuPage | null>(null);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
+  const openCook = useCallback((open: boolean) => setWheel(open ? 'cook' : null), []);
   const pick = useCallback((emote: PickedEmote, move?: DanceMove) => session.emote(emote, move), [session]);
 
   const stop = useCallback(() => session.stopEmote(), [session]);
@@ -169,7 +171,8 @@ export function Hud({ session }: { session: Session }) {
         onStop={stop}
       />
       <Menu session={session} page={menu} busy={wheel !== null} onPageChange={setMenu} />
-      <OfferButton session={session} />
+      <OfferButton session={session} onCook={() => setWheel('cook')} />
+      <CookWheel session={session} open={wheel === 'cook'} onOpenChange={openCook} />
       <InteractWheel session={session} open={wheel === 'interact'} onOpenChange={openInteract} />
     </div>
   );

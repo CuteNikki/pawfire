@@ -127,7 +127,7 @@ export function usePad() {
       // A wheel takes care of the rest itself
       const isWheel = layer?.dataset.pad === 'wheel';
       if (layer && !isWheel) useInMenu(layer, button);
-      else if (key && (!isWheel || button === 'l1' || button === 'north')) {
+      else if (key && (!isWheel || button === 'l1' || button === 'north' || button === 'west')) {
         down.set(button, key);
         press('keydown', key);
       }

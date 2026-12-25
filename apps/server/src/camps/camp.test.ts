@@ -14,6 +14,7 @@ import {
   SPELL,
   type Pose,
   type ServerEvent,
+  type Snack,
 } from '@campfire/shared';
 
 import { Camp } from './camp';
@@ -395,6 +396,74 @@ test('a new look shows to everyone, also to those who join later', () => {
   // Not as fast as a script can click
   for (const look of looks) camp.handle('ben', { type: 'look', look });
   expect(anna.filter(({ type }) => type === 'look').length).toBeLessThan(15);
+});
+
+describe('cooking', () => {
+  const FIRE = { x: 1.5, z: 0 };
+  const snacks = (inbox: ServerEvent[]) => inbox.flatMap((event) => (event.type === 'snack' ? [event] : []));
+  const cook = () => {
+    const game = setup();
+    const anna = game.join('anna', poseAt(1.5, 1));
+    const ben = game.join('ben', poseAt(FIRE.x, FIRE.z));
+    game.camp.handle('ben', { type: 'cook', food: 'marshmallow' });
+    return { ...game, anna, ben };
+  };
+
+  test('everyone sees it over the fire, and how long it has been there', () => {
+    const { camp, clock, anna, ben, join } = cook();
+    const since = clock.now;
+    const snack: Snack = { food: 'marshmallow', since, taken: null };
+    for (const inbox of [anna, ben]) expect(snacks(inbox)).toEqual([{ type: 'snack', id: 'ben', snack, how: 'cook' }]);
+    expect(join('cleo')[0]).toMatchObject({ players: [{ snack: null }, { snack }, {}] });
+    clock.now += 9000;
+    camp.handle('ben', { type: 'take' });
+    expect(snacks(anna).at(-1)?.snack?.taken).toBe(since + 9000);
+    // Only once
+    camp.handle('ben', { type: 'take' });
+    expect(snacks(anna)).toHaveLength(2);
+    camp.handle('ben', { type: 'eat' });
+    camp.handle('ben', { type: 'eat' });
+    expect(snacks(anna).map(({ how }) => how)).toEqual(['cook', 'take', 'eat']);
+  });
+
+  test('walking off and dancing take it off the fire, sitting down does not, and nobody eats it while it is there', () => {
+    const { camp, clock, anna } = cook();
+    camp.handle('ben', { type: 'emote', emote: 'sit' });
+    camp.handle('ben', { type: 'eat' });
+    expect(snacks(anna)).toHaveLength(1);
+    clock.now += 500;
+    camp.handle('ben', { type: 'move', pose: poseAt(FIRE.x + 0.5, 0) });
+    expect(snacks(anna).at(-1)).toMatchObject({ how: 'take' });
+    // One at a time
+    camp.handle('ben', { type: 'cook', food: 'corn' });
+    expect(snacks(anna)).toHaveLength(2);
+  });
+
+  test('there is no cooking without a fire', () => {
+    const { camp, join } = setup();
+    const ben = join('ben', poseAt(5, 0));
+    camp.handle('ben', { type: 'cook', food: 'marshmallow' });
+    camp.handle('ben', { type: 'cook', food: 'catch' });
+    expect(snacks(ben)).toEqual([]);
+  });
+
+  test('something cooked can be handed to someone close by whose paws are free', () => {
+    const { camp, clock, anna, ben } = cook();
+    camp.handle('ben', { type: 'give', to: 'anna' });
+    expect(snacks(anna)).toHaveLength(1);
+    clock.now += 8000;
+    camp.handle('ben', { type: 'take' });
+    camp.handle('ben', { type: 'give', to: 'nobody' });
+    camp.handle('ben', { type: 'give', to: 'anna' });
+    expect(snacks(ben).map(({ id, how }) => `${id} ${how}`)).toEqual(['ben cook', 'ben take', 'ben give', 'anna get']);
+    expect(snacks(ben).at(-1)?.snack?.food).toBe('marshmallow');
+    // Now hers are full
+    camp.handle('ben', { type: 'cook', food: 'corn' });
+    clock.now += 8000;
+    camp.handle('ben', { type: 'take' });
+    camp.handle('ben', { type: 'give', to: 'anna' });
+    expect(snacks(ben).at(-1)?.how).toBe('take');
+  });
 });
 
 describe('fishing', () => {

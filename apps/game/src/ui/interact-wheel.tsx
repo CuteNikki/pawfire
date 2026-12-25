@@ -9,6 +9,7 @@ import {
   Undo2,
   UserPlus,
   UserRound,
+  Utensils,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -29,7 +30,7 @@ import { ActionKey } from './key';
 import { blockQuestion, Sure } from './sure';
 import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
-type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'block' | 'unblock';
+type Interaction = 'give' | 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'block' | 'unblock';
 
 interface Props {
   session: Session;
@@ -57,10 +58,13 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   /** Whether they are waiting for a hug. */
   const waits = neighbor?.open === true && !isBlocked;
   const shown = open && there;
+  const hungry = neighbor?.hungry === true && !isBlocked;
   const dances = neighbor?.dances === true;
   /** As of when it was opened, as the slices would move under the pointer. */
   const [danced, setDanced] = useState(dances);
+  const [gives, setGives] = useState(hungry);
   if (!shown && danced !== dances) setDanced(dances);
+  if (!shown && gives !== hungry) setGives(hungry);
 
   // Whoever it's about stays the same until it's closed
   useEffect(() => {
@@ -117,11 +121,13 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     },
     { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...groupOf({ id: 'group player', label: 'Player', icon: UserRound }, manage),
+    ...(gives ? [{ id: 'give' as const, label: 'Share food', icon: Utensils, disabled: !hungry }] : []),
     // Last, so that all others have the same number either way
     ...(danced ? [{ id: 'dance' as const, label: 'Dance along', icon: Music, disabled: !dances }] : []),
   ];
   const pick = (interaction: Interaction) => {
     if (interaction === 'dance') session.danceAlong();
+    else if (interaction === 'give') session.give();
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);

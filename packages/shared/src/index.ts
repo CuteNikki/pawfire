@@ -1,5 +1,6 @@
 export * from './camps';
 export * from './collection';
+export * from './cooking';
 export * from './deck';
 export * from './extras';
 export * from './field';

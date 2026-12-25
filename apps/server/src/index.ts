@@ -153,7 +153,7 @@ const server = Bun.serve<SocketData>({
           return;
         }
         // Nobody is told that it did nothing
-        if (event.type === 'touch' && friends?.areApart(data.id, event.to)) return;
+        if ((event.type === 'touch' || event.type === 'give') && friends?.areApart(data.id, event.to)) return;
         if (event.type === 'chat' && event.to !== undefined && friends?.hears(event.to, data.id) === false) {
           const closed: ServerEvent = { type: 'whisper-closed', to: event.to };
           socket.send(JSON.stringify(closed));
