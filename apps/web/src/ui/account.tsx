@@ -51,17 +51,8 @@ function SignedIn() {
       {deleting ? (
         <>
           <p>Delete your account? Your characters stay in this browser, but are gone from all other devices.</p>
+          {/* Not where the button before was, for those who click twice */}
           <div className='grid grid-cols-2 gap-2'>
-            <Button
-              type='button'
-              variant='outline'
-              size='lg'
-              className='font-bold'
-              disabled={busy}
-              onClick={() => setDeleting(false)}
-            >
-              Cancel
-            </Button>
             <Button
               type='button'
               variant='destructive'
@@ -71,6 +62,16 @@ function SignedIn() {
               onClick={() => void run(deleteAccount)}
             >
               Delete
+            </Button>
+            <Button
+              type='button'
+              variant='outline'
+              size='lg'
+              className='font-bold'
+              disabled={busy}
+              onClick={() => setDeleting(false)}
+            >
+              Cancel
             </Button>
           </div>
         </>
@@ -92,9 +93,9 @@ function SignedIn() {
             </Button>
             <Button
               type='button'
-              variant='ghost'
+              variant='destructive'
               size='lg'
-              className='font-bold text-destructive hover:text-destructive'
+              className='font-bold'
               disabled={busy}
               onClick={() => setDeleting(true)}
             >
