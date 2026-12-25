@@ -17,7 +17,7 @@ import {
   type Curve,
   type Samples,
 } from './dsp';
-import { drops, plunk, splash, stroke, wade } from './water';
+import { drops, plunk, rush, splash, stroke, wade } from './water';
 
 export type Random = () => number;
 
@@ -70,17 +70,6 @@ function bubble(from: number, to: number, seconds: number) {
   // Or it would be gone on small speakers
   return add(samples, tone(seconds, slide(from * 2, to * 2, seconds), hit(0.004, seconds * 0.25)), 0, 0.14);
 }
-/** Many small ones, at any time. */
-function bubbles(seconds: number, random: Random, count: number, lowest: number, highest: number) {
-  const samples = silence(seconds + 0.15);
-  for (let i = 0; i < count; i++) {
-    const from = between(random, lowest, highest);
-    const one = bubble(from, from * between(random, 1.25, 1.9), between(random, 0.025, 0.06));
-    add(samples, one, random() ** 1.4 * seconds, between(random, 0.2, 1));
-  }
-  return samples;
-}
-
 const thud = (pitch: number, seconds: number) =>
   tone(seconds * 5, slide(pitch * 1.6, pitch, 0.03), hit(0.004, seconds));
 
@@ -403,16 +392,25 @@ const RECIPES = {
   },
   shake: {
     group: 'world',
-    level: 0.32,
+    level: 0.34,
     variants: 3,
-    varies: 0.1,
+    varies: 0.08,
     make: (random) => {
-      const flaps = between(random, 9, 11);
-      const samples = shape(
-        filter(noise(0.95, random), 'band', 1700, 0.55),
-        (time) => (0.15 + 0.85 * sin(PI * flaps * time) ** 2) * swell(0.95, 0.3)(time),
-      );
-      return add(samples, bubbles(0.75, random, 14, 1100, 2400), 0.15, 0.12);
+      const seconds = 1.15;
+      const samples = silence(seconds + 0.2);
+      // Wet fur flaps from one side to the other, the fastest in the middle, and gets lighter as it dries
+      for (let time = 0.02, side = 1; time < seconds; side = -side) {
+        const part = time / seconds;
+        const volume = swell(seconds, 0.35)(time) * between(random, 0.8, 1);
+        const flap = filter(noise(0.13, random), 'low', (side > 0 ? 1050 : 760) * (1 + part * 0.6));
+        add(samples, shape(flap, hit(0.014, 0.024)), time, volume * 1.5);
+        add(samples, thud(side > 0 ? 125 : 104, 0.02), time, volume * 0.45);
+        time += between(random, 0.95, 1.05) / (7.5 + 3.5 * swell(1, 0.45)(part));
+      }
+      // What flies off patters down all around
+      const patter = drops(seconds, random, 90, [900, 3600], swell(seconds, 0.45));
+      add(samples, patter, 0.1, 0.5);
+      return add(samples, rush(random, seconds, 1700, swell(seconds, 0.35)), 0, 0.22);
     },
   },
   squeak: {

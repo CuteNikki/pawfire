@@ -29,7 +29,12 @@ const EVERY = { pat: 0.42, stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
 const CAST = { whip: 0.3, lands: 0.95 };
 /** Things smaller than this just make a plunk, and those larger than the other one a real splash. */
 const SIZES = { plop: 0.4, splash: 0.75 };
-const SHAKES = { feet: 0.3, belly: 0.65, all: 1 };
+/** How much of someone shakes: just a foot is quieter and quicker than all of them. */
+const SHAKES = {
+  feet: { volume: 0.4, pitch: 1.45 },
+  belly: { volume: 0.7, pitch: 1.12 },
+  all: { volume: 1, pitch: 0.95 },
+};
 
 type Place = Pick<Pose, 'x' | 'y' | 'z'>;
 
@@ -134,7 +139,7 @@ export class Noises {
       if (now.afloat && pose.speed > DRIFTING)
         this.again(now, EVERY.stroke, () => this.at(pose, 'swim', REACH.usual, { volume: effort(pose) }));
       this.fish(avatar, last, now, avatar === me);
-      if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, { volume: SHAKES[cat.soaked ?? 'all'] });
+      if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
       if (now.burning && !last.burning) this.at(pose, 'sizzle');
       if (now.floatie !== last.floatie) this.at(pose, 'squeak');
       if (now.lit !== last.lit) this.at(pose, now.lit ? lamp.kind : 'out');
