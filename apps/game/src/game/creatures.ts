@@ -15,8 +15,8 @@ export interface Visitor {
   z: number;
   /** How many seconds they've been standing or sitting still. */
   still: number;
-  /** The top of their head, for a butterfly to sit on. */
-  head: THREE.Vector3;
+  /** The top of their head, for a butterfly to sit on. Only for those who get close, as it takes a while to find. */
+  readonly head: THREE.Vector3;
 }
 
 /** One animal: where it is, where it's going and how it holds its wings. */
@@ -208,7 +208,10 @@ function turnTo(animal: Animal, heading: number, most: number) {
   return animal.heading + THREE.MathUtils.clamp(turn, -most, most);
 }
 
-const distanceTo = (animal: Animal, { x, z }: { x: number; z: number }) => Math.hypot(animal.at.x - x, animal.at.z - z);
+function distanceTo({ at }: Animal, { x, z }: { x: number; z: number }) {
+  // For every animal and everyone who's there, which Math.hypot is too slow for
+  return Math.sqrt((at.x - x) ** 2 + (at.z - z) ** 2);
+}
 
 /** Everything on the island that has a life of its own. It only looks nice: every player sees their own. */
 export class Creatures {
@@ -585,9 +588,10 @@ export class Creatures {
     animal.at.x += Math.sin(this.time * 3.1 + index) * 0.5 * loose * seconds;
     animal.at.z += Math.cos(this.time * 2.7 + index * 2) * 0.5 * loose * seconds;
     // Over heads, never through them
-    for (const { x, y, z, head } of visitors) {
-      const lowest = head.y + (visitor ? 0 : 0.12);
-      if (Math.hypot(animal.at.x - x, animal.at.z - z) > 0.42 || animal.at.y < y || animal.at.y > lowest) continue;
+    for (const person of visitors) {
+      if (distanceTo(animal, person) > 0.42 || animal.at.y < person.y) continue;
+      const lowest = person.head.y + (visitor ? 0 : 0.12);
+      if (animal.at.y > lowest) continue;
       animal.at.y = lowest;
       animal.speed.y = Math.max(animal.speed.y, 0);
     }

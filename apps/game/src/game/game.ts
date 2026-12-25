@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
   CAMPFIRE,
@@ -235,6 +234,21 @@ export interface Neighbor {
 
 const NEIGHBOR_PARTS = ['id', 'open', 'dances', 'hungry'] as const satisfies (keyof Neighbor)[];
 
+/** Someone on the island, as the animals see them. */
+class Someone implements Visitor {
+  // Not there yet, so they've just moved
+  x = Infinity;
+  y = 0;
+  z = 0;
+  still = 0;
+
+  constructor(readonly cat: Cat) {}
+
+  get head() {
+    return this.cat.headTop();
+  }
+}
+
 /** The 3D world: the island, the player's own cat and everyone else's. */
 export class Game {
   readonly portraits: Portraits;
@@ -254,7 +268,7 @@ export class Game {
     brush: (pose, amount) => this.noises.brush(pose, amount),
   };
   private world = new World(this.feet);
-  private visitors = new Map<string, Visitor>();
+  private visitors = new Map<string, Someone>();
   private listeners = new AbortController();
   private stick: TouchStick;
   private controls: Controls;
@@ -1338,10 +1352,11 @@ export class Game {
     for (const id of this.visitors.keys()) if (!cats.has(id)) this.visitors.delete(id);
     for (const [id, { cat }] of cats) {
       const { x, y, z } = cat.root.position;
-      const seen = this.visitors.get(id) ?? { x: Infinity, y, z, still: 0, head: cat.headTop() };
+      const known = this.visitors.get(id);
+      const seen = known?.cat === cat ? known : new Someone(cat);
       // A head with a paw on it is no place to land either
       const moved = Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005 || cat.isPatted || isTouch(cat.currentEmote);
-      Object.assign(seen, { x, y, z, still: moved ? 0 : seen.still + seconds, head: cat.headTop() });
+      Object.assign(seen, { x, y, z, still: moved ? 0 : seen.still + seconds });
       this.visitors.set(id, seen);
     }
     return [...this.visitors.values()];

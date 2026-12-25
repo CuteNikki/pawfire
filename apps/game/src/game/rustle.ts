@@ -29,16 +29,19 @@ export class Rustle {
       if (last) this.trail.push({ ...last, y: visitor.y, age: 0 });
     }
 
+    const at = (spot: { x: number; y: number; z: number }, push: number) => ({
+      x: spot.x,
+      y: spot.y,
+      z: spot.z,
+      push,
+      distance: Math.hypot(spot.x - x, spot.z - z),
+    });
     const pushes = [
       // Whoever walks shakes them too
-      ...visitors.map((visitor) => ({
-        ...visitor,
-        push: 1 + (visitor.still < 0.1 ? Math.sin(this.time * 24) * 0.25 : 0),
-      })),
-      ...this.trail.map((step) => ({ ...step, push: Math.sin(step.age * 15) * Math.exp(-step.age * 3) * 0.7 })),
+      ...visitors.map((visitor) => at(visitor, 1 + (visitor.still < 0.1 ? Math.sin(this.time * 24) * 0.25 : 0))),
+      ...this.trail.map((step) => at(step, Math.sin(step.age * 15) * Math.exp(-step.age * 3) * 0.7)),
     ];
-    const distance = (spot: { x: number; z: number }) => Math.hypot(spot.x - x, spot.z - z);
-    pushes.sort((a, b) => distance(a) - distance(b));
+    pushes.sort((a, b) => a.distance - b.distance);
     this.pushes.value.forEach((value, i) => {
       const spot = pushes[i];
       if (spot) value.set(spot.x, spot.y, spot.z, spot.push);
