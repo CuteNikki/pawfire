@@ -16,39 +16,6 @@ function echoing(samples: Samples, random: Random, seconds: number, share: numbe
   return longer;
 }
 
-/** One cry of a gull: up in no time, and then down, sharp and a little hoarse. */
-function cry(random: Random, seconds: number, top: number) {
-  const pitch: Curve = (time) => {
-    const part = time / seconds;
-    return top * (part < 0.16 ? 0.68 + 2 * part : 1 - 0.36 * ((part - 0.16) / 0.84) ** 1.3);
-  };
-  const samples = silence(seconds);
-  const loud: Curve = (time) => Math.min(1, time / 0.02) * swell(seconds * 2, 0.02 / seconds)(time);
-  for (const [i, volume] of [0.55, 1, 0.8, 0.5, 0.25].entries())
-    add(
-      samples,
-      tone(seconds, (time) => pitch(time) * (i + 1), loud),
-      0,
-      volume,
-    );
-  const rough = between(random, 62, 78);
-  shape(samples, (time) => 0.72 + 0.28 * sin(2 * PI * rough * time));
-  return add(samples, shape(filter(noise(seconds, random), 'band', 2400, 1.2), loud), 0, 0.5);
-}
-
-/** A long cry and then the laughing gulls are known for, only a few of those, or one that trails off. */
-export function gull(random: Random, variant: number) {
-  const top = between(random, 1000, 1150);
-  const samples = silence(3);
-  if (variant % 3 === 0) {
-    add(samples, cry(random, 0.62, top), 0);
-    for (let i = 0; i < 6; i++) add(samples, cry(random, 0.23, top * (1.12 - i * 0.025)), 0.78 + i * 0.29, 1 - i * 0.1);
-  } else if (variant % 3 === 1)
-    for (let i = 0; i < 3; i++) add(samples, cry(random, 0.27, top * (1.08 - i * 0.03)), i * 0.36, 1 - i * 0.15);
-  else add(samples, cry(random, 0.85, top * 0.92));
-  return echoing(filter(samples, 'low', 5200), random, 0.5, 0.07);
-}
-
 /** One hoot, breathed more than sung. It trembles as fast as `trembles` says, per second. */
 function hoot(random: Random, seconds: number, pitch: number, trembles = 0) {
   const bent: Curve = (time) => {
