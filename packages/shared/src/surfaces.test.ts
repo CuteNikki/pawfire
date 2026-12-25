@@ -1,19 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 
+import { Land } from './land';
 import { isReachable, STANDING, step, type Body, type MoveInput } from './movement';
+import { beside as spotBeside, type Prop, type PropKind } from './props';
 import { createRandom } from './random';
 import { BED, isInFire, surfaceAt, tentAround, topOf } from './surfaces';
-import { floorHeight, PROPS, SPAWN, type Prop, type PropKind } from './world';
 
 const FRAME = 1 / 60;
-const all = (kind: PropKind) => PROPS.filter((prop) => prop.kind === kind);
+const land = new Land({ kind: 'camp', seed: 5 });
+const all = (kind: PropKind) => land.props.filter((prop) => prop.kind === kind);
 
 const heightOf = (prop: Prop) => (topOf(prop, prop.x, prop.z) ?? 0) - prop.y;
 
 /** A player next to a prop, `distance` away in a direction, on the ground. */
 function beside(prop: Prop, angle: number, distance: number): Body {
   const [x, z] = [prop.x + Math.cos(angle) * distance, prop.z + Math.sin(angle) * distance];
-  return { x, z, y: floorHeight(x, z), ...STANDING };
+  return { x, z, y: land.floorHeight(x, z), ...STANDING };
 }
 
 /** Walks to a prop's middle, jumping if asked to, and says whether the player got to stand on it. */
@@ -24,12 +26,16 @@ function climbs(prop: Prop, angle: number, jump: boolean, lowest = 0.25) {
     const left = Math.hypot(dx, dz);
     const far = left > 0.08;
     const input: MoveInput = { x: far ? dx / left : 0, z: far ? dz / left : 0, run: false, jump };
-    step(body, input, FRAME);
-    if (body.grounded && body.y > prop.y + lowest && surfaceAt(body.x, body.z, body.y, 0.01).prop === prop) return true;
+    step(land, body, input, FRAME);
+    if (body.grounded && body.y > prop.y + lowest && surfaceAt(land, body.x, body.z, body.y, 0.01).prop === prop)
+      return true;
   }
   return false;
 }
 
+/** Those that nothing else is close to. */
+const alone = (prop: Prop) =>
+  land.props.every((other) => other === prop || Math.hypot(other.x - prop.x, other.z - prop.z) > 3.2 + other.radius);
 const around = Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2);
 
 describe('jumping on things', () => {
@@ -47,37 +53,37 @@ describe('jumping on things', () => {
         // Straight at its middle, from the front at 0
         const [dx, dz] = [Math.sin(tent.rotation + angle), Math.cos(tent.rotation + angle)];
         const [x, z] = [tent.x + dx * 3.4, tent.z + dz * 3.4];
-        const body: Body = { x, z, y: floorHeight(x, z), ...STANDING };
-        for (let time = 0; time < 1.6; time += FRAME) step(body, { x: -dx, z: -dz, run: false, jump }, FRAME);
+        const body: Body = { x, z, y: land.floorHeight(x, z), ...STANDING };
+        for (let time = 0; time < 1.6; time += FRAME) step(land, body, { x: -dx, z: -dz, run: false, jump }, FRAME);
         return body;
       };
       const inside = from(0);
-      expect(tentAround(inside)).toBe(tent);
+      expect(tentAround(land, inside)).toBe(tent);
       // On the bed
       expect(inside.y).toBeCloseTo(tent.y + BED.height);
-      for (const angle of [Math.PI / 2, Math.PI, -Math.PI / 2]) expect(tentAround(from(angle))).toBeNull();
+      for (const angle of [Math.PI / 2, Math.PI, -Math.PI / 2]) expect(tentAround(land, from(angle))).toBeNull();
 
       // Nobody jumps through the roof from inside, and everybody gets out again
       let highest = 0;
       for (let i = 0; i < 90; i++) {
-        step(inside, { x: 0, z: 0, run: false, jump: true }, FRAME);
+        step(land, inside, { x: 0, z: 0, run: false, jump: true }, FRAME);
         highest = Math.max(highest, inside.y - tent.y);
-        expect(tentAround(inside)).toBe(tent);
+        expect(tentAround(land, inside)).toBe(tent);
       }
       expect(highest).toBeGreaterThan(0.4);
       for (const way of around) {
         const body = { ...inside };
         for (let i = 0; i < 60; i++)
-          step(body, { x: Math.cos(way), z: Math.sin(way), run: true, jump: i % 7 === 0 }, FRAME);
+          step(land, body, { x: Math.cos(way), z: Math.sin(way), run: true, jump: i % 7 === 0 }, FRAME);
         const out = { x: Math.sin(tent.rotation), z: Math.cos(tent.rotation) };
-        if (Math.cos(way) * out.x + Math.sin(way) * out.z > 0.8) expect(tentAround(body)).toBeNull();
-        else if (Math.cos(way) * out.x + Math.sin(way) * out.z < -0.1) expect(tentAround(body)).toBe(tent);
+        if (Math.cos(way) * out.x + Math.sin(way) * out.z > 0.8) expect(tentAround(land, body)).toBeNull();
+        else if (Math.cos(way) * out.x + Math.sin(way) * out.z < -0.1) expect(tentAround(land, body)).toBe(tent);
       }
     }
   });
 
   test('every rock with room around it', () => {
-    for (const rock of all('rock')) expect(around.some((angle) => climbs(rock, angle, true))).toBe(true);
+    for (const rock of all('rock').filter(alone)) expect(around.some((angle) => climbs(rock, angle, true))).toBe(true);
   });
 
   test('walking alone gets nobody up there', () => {
@@ -94,24 +100,74 @@ describe('jumping on things', () => {
     const [log] = all('log');
     if (!log) throw new Error('No logs');
     const body: Body = { x: log.x, y: log.y + heightOf(log), z: log.z, ...STANDING };
-    for (let i = 0; i < 120; i++) step(body, { x: 0, z: 0, run: false, jump: false }, FRAME);
+    for (let i = 0; i < 120; i++) step(land, body, { x: 0, z: 0, run: false, jump: false }, FRAME);
     expect(body).toEqual({ x: log.x, y: log.y + heightOf(log), z: log.z, ...STANDING });
   });
 
   test('the fire can be jumped over, and throws back whoever lands in it', () => {
-    const body: Body = { x: 0, y: floorHeight(0, 4.5), z: 4.5, ...STANDING };
-    // With a run-up
-    for (let i = 0; i < 80; i++) step(body, { x: 0, z: -1, run: true, jump: body.z < 2.4 }, FRAME);
-    expect(body.z).toBeLessThan(-1);
+    // From where nothing else is in the way, with a run-up
+    const [sin, cos] = [Math.sin(land.heading), Math.cos(land.heading)];
+    const body: Body = { x: sin * 4.5, y: land.floorHeight(sin * 4.5, cos * 4.5), z: cos * 4.5, ...STANDING };
+    const left = () => body.x * sin + body.z * cos;
+    for (let i = 0; i < 80; i++) step(land, body, { x: -sin, z: -cos, run: true, jump: left() < 2.4 }, FRAME);
+    expect(left()).toBeLessThan(-1);
 
-    const landing: Body = { x: 0, y: floorHeight(0, 0) + 1.5, z: 0, ...STANDING, grounded: false };
+    const landing: Body = { x: 0, y: land.floorHeight(0, 0) + 1.5, z: 0, ...STANDING, grounded: false };
     let bounced = false;
     for (let i = 0; i < 60; i++) {
-      step(landing, { x: 0, z: 0, run: false, jump: false }, FRAME);
+      step(land, landing, { x: 0, z: 0, run: false, jump: false }, FRAME);
       expect(landing.grounded).toBe(false);
-      bounced ||= landing.rise > 3 && isInFire(landing);
+      bounced ||= landing.rise > 3 && isInFire(land, landing);
     }
     expect(bounced).toBe(true);
+  });
+});
+
+describe('bridges', () => {
+  const [bridge] = land.decks.filter(({ kind }) => kind === 'bridge');
+  if (!bridge) throw new Error('No bridge');
+  const at = (along: number, across = 0) => spotBeside(bridge, bridge.rotation, along, across);
+  const [ahead, aside] = [
+    { x: Math.sin(bridge.rotation), z: Math.cos(bridge.rotation) },
+    { x: Math.cos(bridge.rotation), z: -Math.sin(bridge.rotation) },
+  ];
+
+  test('can be walked across without getting wet', () => {
+    const body: Body = { ...at(-2), y: 0, ...STANDING };
+    body.y = land.floorHeight(body.x, body.z);
+    let highest = 0;
+    for (let i = 0; i < 260; i++) {
+      step(land, body, { ...ahead, run: false, jump: false }, FRAME);
+      expect(body.y).toBeGreaterThan(1);
+      expect(body.grounded).toBe(true);
+      expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
+      highest = Math.max(highest, body.y);
+    }
+    expect(highest).toBeCloseTo(bridge.top + bridge.arch, 1);
+    expect((body.x - bridge.x) * ahead.x + (body.z - bridge.z) * ahead.z).toBeGreaterThan(bridge.length + 1);
+  });
+
+  test('have rails, which take a jump to get over', () => {
+    const middle = at(bridge.length / 2);
+    const start = (): Body => ({ ...middle, y: land.floorHeight(middle.x, middle.z), ...STANDING });
+    const out = (body: Body) => Math.abs((body.x - middle.x) * aside.x + (body.z - middle.z) * aside.z);
+    const body = start();
+    for (let i = 0; i < 60; i++) step(land, body, { ...aside, run: true, jump: false }, FRAME);
+    expect(out(body)).toBeLessThan(bridge.half);
+    const jumper = start();
+    for (let i = 0; i < 90; i++) step(land, jumper, { ...aside, run: true, jump: i < 8 }, FRAME);
+    expect(out(jumper)).toBeGreaterThan(bridge.half);
+    expect(jumper.y).toBeLessThan(0.6);
+  });
+
+  test('can be waded under, along the river', () => {
+    const from = at(bridge.length / 2, -4);
+    const body: Body = { ...from, y: land.terrainHeight(from.x, from.z), ...STANDING };
+    for (let i = 0; i < 300; i++) {
+      step(land, body, { ...aside, run: false, jump: i % 40 === 0 }, FRAME);
+      expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
+    }
+    expect((body.x - from.x) * aside.x + (body.z - from.z) * aside.z).toBeGreaterThan(6);
   });
 });
 
@@ -119,32 +175,32 @@ test('running and jumping around at random never gets anyone stuck, or anywhere 
   const random = createRandom(5);
   for (let player = 0; player < 15; player++) {
     const body: Body = {
-      x: SPAWN.x,
-      y: floorHeight(SPAWN.x, SPAWN.z),
-      z: SPAWN.z,
+      x: land.spawn.x,
+      y: land.floorHeight(land.spawn.x, land.spawn.z),
+      z: land.spawn.z,
       ...STANDING,
     };
     for (let turn = 0; turn < 40; turn++) {
       // Often at something to jump on
-      const target = PROPS[Math.floor(random() * PROPS.length)];
+      const target = land.props[Math.floor(random() * land.props.length)];
       const angle =
         target && random() < 0.6 ? Math.atan2(target.z - body.z, target.x - body.x) : random() * Math.PI * 2;
       const input = { x: Math.cos(angle), z: Math.sin(angle), run: random() < 0.6, jump: random() < 0.6 };
       for (let i = 0; i < 45; i++) {
         const before = { ...body };
-        step(body, input, FRAME);
+        step(land, body, input, FRAME);
         expect(Math.hypot(body.x - before.x, body.z - before.z)).toBeLessThan(0.4);
-        expect(isReachable(body.x, body.y, body.z)).toBe(true);
+        expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
       }
       // Left alone they come to rest: on the ground, or on something
-      for (let i = 0; i < 90; i++) step(body, { x: 0, z: 0, run: false, jump: false }, FRAME);
+      for (let i = 0; i < 90; i++) step(land, body, { x: 0, z: 0, run: false, jump: false }, FRAME);
       if (Math.hypot(body.x, body.z) < 1) continue;
       expect(body.grounded).toBe(true);
       // And they can always get away again
       const ways = around.filter((way) => {
         const copy = { ...body };
         const away = { x: Math.cos(way), z: Math.sin(way), run: true, jump: true };
-        for (let i = 0; i < 40; i++) step(copy, away, FRAME);
+        for (let i = 0; i < 40; i++) step(land, copy, away, FRAME);
         return Math.hypot(copy.x - body.x, copy.z - body.z) > 1.5;
       });
       expect(ways.length).toBeGreaterThan(2);

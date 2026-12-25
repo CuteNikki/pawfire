@@ -1,0 +1,757 @@
+import { makeCoast, type Plan } from './coast';
+import { BRIDGE, deckTop, DOCK, type Deck } from './deck';
+import { atan2, cos, exp, hypot, sin } from './exact';
+import { Field } from './field';
+import { beside, smoothstep, type Point, type Prop, type PropKind } from './props';
+import { between, createRandom } from './random';
+import { makeRiver, type River } from './river';
+import { ROCKS } from './rock';
+import { smoothed, STRIDE, Trails } from './trails';
+
+/**
+ * Islands as plain numbers, made out of a seed: the client builds its models from this and walks on it, and the
+ * server checks positions against it. One unit is one metre, y is up, and the sea is at y = 0. The campfire is always
+ * in the middle.
+ */
+
+/** A camp's own island, or the big one where everyone meets. */
+export type LandKind = 'camp' | 'hub';
+/** What it takes to make an island. */
+export interface LandSeed {
+  kind: LandKind;
+  seed: number;
+}
+/** How many different islands there are of each kind. */
+export const LAND_SEEDS = 2 ** 32;
+export const isLandSeed = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < LAND_SEEDS;
+
+const PLANS: Record<LandKind, Plan> = {
+  camp: {
+    half: 120,
+    area: 12_500,
+    core: 23,
+    arms: [2, 4],
+    level: [10, 19],
+    river: [18.5, 27],
+    hills: [4, 7],
+    docks: 1,
+    bridges: 2,
+  },
+  hub: {
+    half: 152,
+    area: 25_000,
+    core: 33,
+    arms: [3, 5],
+    level: [19, 30],
+    river: [32, 42],
+    hills: [6, 10],
+    docks: 3,
+    bridges: 3,
+  },
+};
+
+/** How deep players can wade: up to their chin. Further out it goes down steeply. */
+export const WADE_DEPTH = 0.62;
+/** The shallows: down to here the beach just goes on, and then it levels off until it's almost `WADE_DEPTH` deep. */
+const SHALLOWS = { beach: 0.35, floor: 0.6 };
+/** Where they end, as how deep the beach would be there if it went on, and where the seabed is reached again. */
+const DROP = { from: 1.6, to: 2.4 };
+/** The seabed stops here. */
+export const SEABED = -4;
+/** Nobody gets further away from the coast than this, in metres. */
+export const SEA_REACH = 27;
+/** The ground is this high where there are no hills. */
+const LEVEL = 1.6;
+/** Where the beach begins and where the seabed does, in metres from the coast. Some beaches are narrower than others. */
+const BEACH = { wide: 12, narrow: 6, out: 13 };
+
+export const CAMPFIRE: Point = { x: 0, z: 0 };
+/** How far the bare ground around the fire reaches. */
+const CLEARING = { camp: 6.6, hub: 12.5 };
+
+/** Where things stand at a camp, as seen from the fire when looking along the path to the dock, which is +z. */
+export const SPOTS = {
+  spawn: { x: 0, z: 5 },
+  tents: [
+    { x: -6.8, z: -5.4, rotation: 0.9 },
+    { x: 6.6, z: -5.8, rotation: -0.85 },
+  ],
+  logs: [
+    { x: -3.1, z: 0.35, radius: 0.75, rotation: Math.PI / 2 + 0.16, scale: 1 },
+    { x: 3, z: 0.75, radius: 0.7, rotation: Math.PI / 2 - 0.24, scale: 0.92 },
+    { x: 0.2, z: -3.2, radius: 0.82, rotation: 0.08, scale: 1.1 },
+  ],
+  snowman: { x: -4.9, z: 2.7 },
+  tree: { x: 0.15, z: -7 },
+  canes: [
+    { x: -6.7, z: -0.3 },
+    { x: -4.7, z: 5 },
+    { x: 4.7, z: 5 },
+    { x: 6.7, z: -0.2 },
+  ],
+} as const;
+
+/** Half the width of the ways, in metres. */
+const WAY = { main: 1.4, trail: 1 };
+/** Where a way leaves the camp, signs stand this far from the fire and this far beside it. */
+const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4 };
+
+/** How far branches reach, in metres, for a tree that isn't scaled. */
+const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
+/** How many grow on 100 square metres of land. */
+const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
+
+/** Where a way leads. */
+export type Goal = 'dock' | 'lookout' | 'beach' | 'clearing';
+const GOAL_NAMES: Record<Goal, string> = { dock: 'Dock', lookout: 'Lookout', beach: 'Beach', clearing: 'Clearing' };
+
+export interface Way {
+  to: Goal;
+  spots: readonly Point[];
+  /** Half its width. */
+  half: number;
+}
+
+interface Hill extends Point {
+  height: number;
+  spread: number;
+}
+
+/** How often to look for a better island, and how much of its land has to be in one piece. */
+const ATTEMPTS = 24;
+const WHOLE = 0.9;
+
+/** How wide the squares are that things are sorted into, to find those close to a spot. */
+const NEARBY = 4;
+const NOTHING: readonly Prop[] = [];
+
+const flatDistance = (a: Point, b: Point) => hypot(a.x - b.x, a.z - b.z);
+
+export class Land {
+  readonly kind: LandKind;
+  readonly seed: number;
+  /** Half the width of the square that holds the whole island and its shallows. */
+  readonly half: number;
+  readonly spawn: Point;
+  /** Which way the camp looks: along the path to the dock. */
+  readonly heading: number;
+  readonly river: River | null;
+  readonly decks: readonly Deck[];
+  readonly ways: readonly Way[];
+  /** Where the floaties hang, one by each dock. */
+  readonly racks: readonly Prop[];
+  /** Everything that always stands there. */
+  readonly props: readonly Prop[];
+
+  private plan: Plan;
+  private hills: Hill[] = [];
+  /** The middles of the bridges. */
+  private crossings: Point[] = [];
+  private coast: Field;
+  private beach: Field;
+  private terrain: Field;
+  private trodden: Field;
+  /** Squares of `STRIDE` with land in them, for finding spots on it. */
+  private squares: Point[] = [];
+  /** From where on land people get to the camp. */
+  private reach: Trails;
+  private nearby = new Map<number, Prop[]>();
+  /** Moves the pattern of woods and meadows. */
+  private shift: Point;
+
+  constructor({ kind, seed }: LandSeed) {
+    this.kind = kind;
+    this.seed = seed;
+    const plan = (this.plan = PLANS[kind]);
+    this.half = plan.half;
+    // Every part has its own numbers, so that a change to one doesn't turn all the others upside down
+    const randomFor = (part: number) => createRandom(Math.imul(seed ^ Math.imul(part, 0x9e3779b9), 0x85ebca6b));
+
+    const shift = randomFor(1);
+    this.shift = { x: between(shift, -500, 500), z: between(shift, -500, 500) };
+    // Until there's one with a river and a place for a bridge, and without a big piece of it far off
+    let [coast, river, bridges] = this.draw(randomFor(2), randomFor(3), randomFor(4));
+    for (let attempt = 1; attempt < ATTEMPTS && !(river && bridges.length && isWhole(coast, plan)); attempt++) {
+      const part = 100 + attempt * 10;
+      [coast, river, bridges] = this.draw(randomFor(part), randomFor(part + 1), randomFor(part + 2));
+    }
+    this.coast = coast;
+    this.river = river;
+    this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
+    this.terrain = new Field(plan.half, (x, z) => shallows(this.beach.get(x, z)));
+    this.crossings = bridges.map((bridge) => beside(bridge, bridge.rotation, bridge.length / 2));
+    this.hills = this.placeHills(randomFor(5));
+
+    // How people get around decides where everything goes
+    const links = bridges.map(({ x, z, rotation, length }) => {
+      const ends = [-1.8, length + 1.8].map((along) => beside({ x, z }, rotation, along));
+      return [ends[0] ?? { x, z }, ends[1] ?? { x, z }] as const;
+    });
+    const rough = new Trails(plan.half, [CAMPFIRE], this.effort, links, seed);
+    const goals = this.placeGoals(randomFor(6), rough);
+    const [first] = goals;
+    const out = first && rough.wayTo(first.at).find((spot) => hypot(spot.x, spot.z) > plan.level[0]);
+    this.heading = out ? atan2(out.x, out.z) : 0;
+    this.spawn = beside(CAMPFIRE, this.heading, SPOTS.spawn.z * (kind === 'hub' ? 1.8 : 1));
+
+    const kept = this.standing();
+    const isKept = (x: number, z: number, margin: number) =>
+      kept.some((spot) => hypot(spot.x - x, spot.z - z) < spot.radius + margin);
+    const edge = CLEARING[kind];
+    const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge)).filter(
+      ({ x, z }) => !isKept(x, z, 1.4),
+    );
+    const trails = new Trails(
+      plan.half,
+      starts,
+      (x, z) => (hypot(x, z) < edge - 1 || isKept(x, z, 1.4) ? null : this.effort(x, z)),
+      links,
+      seed + 1,
+    );
+    this.ways = goals.flatMap(({ to, at, after }): Way[] => {
+      const way = trails.wayTo(at);
+      if (way.length < 2) return [];
+      return [{ to, spots: smoothed([...way.slice(0, -1), at, ...after]), half: to === 'dock' ? WAY.main : WAY.trail }];
+    });
+    // Only bridges that a way leads across, or people would wonder about the others
+    const crossed = bridges.filter((_, i) => {
+      const middle = this.crossings[i];
+      return middle && this.ways.some(({ spots }) => distanceTo(spots, middle) < 1.2);
+    });
+    const docks = goals.flatMap(({ dock }) => (dock ? [dock] : []));
+    this.decks = [...docks, ...crossed];
+    this.crossings = crossed.map((bridge) => beside(bridge, bridge.rotation, bridge.length / 2));
+    if (crossed.length < bridges.length) {
+      // The banks are gentle again where there's none
+      this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
+      this.terrain = new Field(plan.half, (x, z) => shallows(this.beach.get(x, z)));
+    }
+    this.trodden = new Field(plan.half, (x, z) =>
+      Math.min(...this.ways.map(({ spots, half }) => distanceTo(spots, { x, z }) - half), 20),
+    );
+
+    for (let x = -plan.half; x < plan.half; x += STRIDE) {
+      for (let z = -plan.half; z < plan.half; z += STRIDE)
+        if (this.terrainHeight(x, z) > -0.1) this.squares.push({ x, z });
+    }
+    this.reach = new Trails(plan.half, [CAMPFIRE], (x, z) => (this.isDeep(x, z) ? null : 1), [], seed);
+    this.racks = docks.map((dock) => {
+      const at = beside(dock, dock.rotation, -0.6, 3.2);
+      return this.place('rack', at, 0.4, dock.rotation - 0.75);
+    });
+    const props = [...this.camp(), ...this.racks, ...this.signs(), ...this.seats(goals), ...this.rails()];
+    this.props = [...props, ...this.scatter(randomFor(7), props)];
+    for (const prop of this.props) this.sort(prop);
+  }
+
+  /** How many metres a spot is from the coast, below 0 on land. It's only about right far away from it. */
+  coastDistance(x: number, z: number) {
+    return this.coast.get(x, z);
+  }
+
+  /** Height of the ground as if the beach went on evenly into the sea. */
+  beachHeight(x: number, z: number) {
+    return this.beach.get(x, z);
+  }
+
+  /** Height of the ground, without docks and bridges. */
+  terrainHeight(x: number, z: number) {
+    return this.terrain.get(x, z);
+  }
+
+  /** The dock or bridge at a spot, if any. */
+  deckAt(x: number, z: number) {
+    return this.decks.find((deck) => deckTop(deck, x, z) !== null) ?? null;
+  }
+
+  /**
+   * Height a player stands at whose feet can get up to `y`: on a dock or a bridge where there is one, or the ground.
+   * People can also be under a bridge.
+   */
+  floorHeight(x: number, z: number, y = Infinity) {
+    let height = this.terrainHeight(x, z);
+    for (const deck of this.decks) {
+      const top = deckTop(deck, x, z);
+      if (top !== null && (top <= y || deck.kind === 'dock')) height = Math.max(height, top);
+    }
+    return height;
+  }
+
+  /** Whether the sea is too deep to stand in at a spot. */
+  isDeep(x: number, z: number) {
+    return this.floorHeight(x, z) < -WADE_DEPTH;
+  }
+
+  /** Whether a spot is further out than anyone gets. */
+  isTooFar(x: number, z: number) {
+    return this.coastDistance(x, z) > SEA_REACH;
+  }
+
+  /** Metres to the edge of the closest way, below 0 on it. */
+  pathDistance(x: number, z: number) {
+    return this.trodden.get(x, z);
+  }
+
+  /** Whether a spot is on a way, which is kept free. */
+  isOnPath(x: number, z: number, margin = 0) {
+    return this.pathDistance(x, z) < margin;
+  }
+
+  /** Metres to the bare ground of the ways and the camp, below 0 on it. */
+  bareDistance(x: number, z: number) {
+    return Math.min(this.pathDistance(x, z), hypot(x, z) - CLEARING[this.kind]);
+  }
+
+  /** How far around the fire nothing grows, in metres. */
+  get clearing() {
+    return CLEARING[this.kind];
+  }
+
+  /** How deep in the woods a spot is: 1 among the trees, 0 out in a clearing. */
+  woods(x: number, z: number) {
+    x += this.shift.x;
+    z += this.shift.z;
+    const wave = sin(x * 0.19 + sin(z * 0.11 + 1) * 1.6) + sin(z * 0.17 + sin(x * 0.14) * 1.5 + 2);
+    return smoothstep(-0.35, 0.45, wave);
+  }
+
+  /** Any spot on land, or just beside it. */
+  anywhere(random: () => number): Point {
+    const square = this.squares[Math.floor(random() * this.squares.length)] ?? CAMPFIRE;
+    return { x: square.x + random() * STRIDE, z: square.z + random() * STRIDE };
+  }
+
+  /** How much land there is, in square metres. */
+  get area() {
+    return this.squares.length * STRIDE * STRIDE;
+  }
+
+  /** What stands so close to a spot that players could touch it. */
+  near(x: number, z: number): readonly Prop[] {
+    return this.nearby.get(squareOf(x, z)) ?? NOTHING;
+  }
+
+  /** Whether something stands, or the sea is too deep, at a spot. */
+  isBlocked(x: number, z: number) {
+    if (this.isDeep(x, z)) return true;
+    return this.near(x, z).some((prop) => prop.kind !== 'rail' && hypot(x - prop.x, z - prop.z) < prop.radius);
+  }
+
+  /** The closest dry and free spot on the beach for someone out at sea, from where they get to the camp. */
+  shoreNear(x: number, z: number): Point {
+    for (let distance = 0; distance < this.half * 2; distance += 0.5) {
+      const count = Math.max(1, Math.ceil(distance * 5));
+      for (let i = 0; i < count; i++) {
+        const spot = beside({ x, z }, (i / count) * Math.PI * 2, distance);
+        if (this.terrainHeight(spot.x, spot.z) < 0.35 || this.deckAt(spot.x, spot.z)) continue;
+        if (!this.isBlocked(spot.x, spot.z) && this.isHome(spot)) return spot;
+      }
+    }
+    return this.spawn;
+  }
+
+  /** Whether someone gets from there to the camp without swimming. */
+  isHome(spot: Point) {
+    return this.reach.lengthTo(spot) < Infinity;
+  }
+
+  /** Where buoys float, `every` so many metres, a little further out than anyone gets. */
+  buoys(every: number) {
+    const found: Point[] = [];
+    const step = 1.5;
+    for (let x = -this.half; x <= this.half; x += step) {
+      for (let z = -this.half; z <= this.half; z += step) {
+        if (Math.abs(this.coastDistance(x, z) - SEA_REACH - 0.7) > step * 0.6) continue;
+        if (found.every((other) => hypot(other.x - x, other.z - z) > every)) found.push({ x, z });
+      }
+    }
+    return found;
+  }
+
+  /** A prop that stands on the ground. */
+  place(kind: PropKind, { x, z }: Point, radius: number, rotation = 0, scale = 1, shape = 0): Prop {
+    return { kind, x, z, y: this.terrainHeight(x, z), radius, rotation, scale, shape };
+  }
+
+  /** A spot at the camp, by where it is when the path to the dock is ahead. */
+  atCamp({ x, z }: Point) {
+    const wider = this.kind === 'hub' ? 1.75 : 1;
+    return beside(CAMPFIRE, this.heading, z * wider, x * wider);
+  }
+
+  private draw(...[coasts, rivers, bridges]: [() => number, () => number, () => number]) {
+    const { plan } = this;
+    const coast = new Field(plan.half, makeCoast(coasts, plan));
+    const river = makeRiver(rivers, coast, plan);
+    return [coast, river, river ? placeBridges(bridges, river, coast, plan) : []] as const;
+  }
+
+  private rawBeach(x: number, z: number) {
+    const { level, core } = this.plan;
+    const distance = hypot(x, z);
+    const coast = this.coast.get(x, z);
+    let land = LEVEL;
+    for (const hill of this.hills) {
+      const [dx, dz] = [x - hill.x, z - hill.z];
+      land += hill.height * exp(-(dx * dx + dz * dz) / (hill.spread * hill.spread));
+    }
+    const [px, pz] = [x + this.shift.x, z + this.shift.z];
+    land += (sin(px * 0.31) * cos(pz * 0.27) + sin(px * 0.13 + pz * 0.19)) * 0.22;
+    const flat = 1 - smoothstep(level[0], level[1], distance);
+    land = land * (1 - flat) + LEVEL * flat;
+    const water = this.river?.bank(x, z, this.crossings);
+    for (const crossing of this.crossings) {
+      const part = 1 - smoothstep(6.5, 12, hypot(x - crossing.x, z - crossing.z));
+      land = land * (1 - part) + (BRIDGE.top - 0.02) * part;
+    }
+    // Some of the coast slopes down gently, and some of it doesn't
+    const gentle = sin(px * 0.047 + sin(pz * 0.031) * 2) * 0.5 + 0.5;
+    const from = BEACH.narrow + (BEACH.wide - BEACH.narrow) * gentle;
+    // Always all of it at the camp, which stays dry
+    const dry = Math.min(coast, distance < core * 0.6 ? -BEACH.wide : coast);
+    const sea = smoothstep(-from, BEACH.out, dry);
+    const height = land * (1 - sea) + SEABED * sea;
+    return water && this.river ? this.river.carve(height, water.away, water.banks) : height;
+  }
+
+  /** How hard it is to walk at a spot, or null where nobody would. */
+  private effort = (x: number, z: number) => {
+    const height = this.terrainHeight(x, z);
+    if (height < 0.5) return null;
+    const slope =
+      hypot(
+        this.terrainHeight(x + 1, z) - this.terrainHeight(x - 1, z),
+        this.terrainHeight(x, z + 1) - this.terrainHeight(x, z - 1),
+      ) / 2;
+    if (slope > 0.75) return null;
+    // Around the hills and away from the beach
+    return 1 + slope * 5 + smoothstep(1.3, 0.6, height) * 2;
+  };
+
+  private placeHills(random: () => number) {
+    const { plan, river } = this;
+    const hills: Hill[] = [];
+    const count = Math.round(between(random, ...plan.hills));
+    for (let attempt = 0; attempt < 400 && hills.length < count; attempt++) {
+      const spot = { x: between(random, -plan.half, plan.half), z: between(random, -plan.half, plan.half) };
+      // The first one is the highest
+      const height = hills.length ? between(random, 1.4, 4.6) : between(random, 5.2, 7.6);
+      const spread = hills.length ? between(random, 7, 12) : between(random, 11.5, 14);
+      if (this.coast.get(spot.x, spot.z) > -spread * 0.95) continue;
+      if (hypot(spot.x, spot.z) < plan.level[1] + spread * 0.7) continue;
+      const water = river?.bank(spot.x, spot.z, this.crossings);
+      if (water && water.away < spread * 0.85) continue;
+      if (this.crossings.some((crossing) => flatDistance(crossing, spot) < spread + 9)) continue;
+      if (hills.some((hill) => flatDistance(hill, spot) < (hill.spread + spread) * 0.75)) continue;
+      hills.push({ ...spot, height, spread });
+    }
+    return hills;
+  }
+
+  /** Where the ways lead: to the docks, up the highest hill, and to a beach far away from them. */
+  private placeGoals(random: () => number, reach: Trails) {
+    const { plan, river } = this;
+    const goals: { to: Goal; at: Point; after: Point[]; dock?: Deck; turn: number }[] = [];
+    const shore: { at: Point; turn: number; length: number }[] = [];
+    const steps = 160;
+    for (let i = 0; i < steps; i++) {
+      // Along rays from the camp, so also into the bays
+      const angle = (i / steps) * Math.PI * 2;
+      for (let distance = plan.level[0]; distance < plan.half - 24; distance += 1.5) {
+        const { x, z } = beside(CAMPFIRE, angle, distance);
+        if (this.coast.get(x, z) < -4 || this.coast.get(x, z) > -2.4) continue;
+        const across = this.coast.get(x + 3, z) - this.coast.get(x - 3, z);
+        const along = this.coast.get(x, z + 3) - this.coast.get(x, z - 3);
+        const turn = atan2(across, along);
+        const inland = beside({ x, z }, turn, -8);
+        const length = reach.lengthTo(inland);
+        if (length === Infinity || (river && river.bank(x, z, []).away < 10)) continue;
+        shore.push({ at: { x, z }, turn, length });
+      }
+    }
+    const docks: Deck[] = [];
+    const order = shore.map((one) => ({ one, score: Math.abs(one.length - plan.core * 2.6) * 0.5 + random() * 40 }));
+    for (const { one } of order.toSorted((a, b) => a.score - b.score)) {
+      if (docks.length >= plan.docks) break;
+      const { at, turn } = one;
+      if (docks.some((dock) => flatDistance(dock, at) < 45)) continue;
+      // Out into open water
+      const isOpen = [8, 12, 16, 20, 24].every((out) =>
+        [-7, 0, 7].every((side) => {
+          const spot = beside(at, turn, out, side);
+          return this.coast.get(spot.x, spot.z) > out * 0.55 - Math.abs(side) * 0.5;
+        }),
+      );
+      if (!isOpen) continue;
+      let back = 0;
+      while (back < 12 && this.terrainHeight(...spread(beside(at, turn, -back))) < 0.62) back += 0.25;
+      const start = beside(at, turn, -back);
+      const before = beside(start, turn, -5);
+      if (reach.lengthTo(before) === Infinity) continue;
+      const dock: Deck = { kind: 'dock', ...start, rotation: turn, ...DOCK, arch: 0 };
+      docks.push(dock);
+      goals.push({ to: 'dock', at: before, after: [start, beside(start, turn, 2)], dock, turn });
+    }
+    const [highest] = this.hills;
+    if (highest && reach.lengthTo(highest) < Infinity)
+      goals.push({ to: 'lookout', at: highest, after: [], turn: atan2(highest.x, highest.z) });
+    // At least one of the ways goes across the river
+    const crosses = (spot: Point) =>
+      reach.wayTo(spot).some((at, i, way) => flatDistance(at, way[i - 1] ?? at) > STRIDE * 2);
+    const isCrossed = goals.some(({ at }) => crosses(at));
+    const beaches = shore
+      .map(({ at, turn, length }) => {
+        const spot = beside(at, turn, -3.5);
+        const gap = Math.min(...goals.map((goal) => flatDistance(goal.at, spot)));
+        return { spot, turn, length, gap };
+      })
+      .filter(
+        ({ spot, gap }) => gap > 38 && this.terrainHeight(spot.x, spot.z) > 0.5 && reach.lengthTo(spot) < Infinity,
+      )
+      .map((one) => ({ ...one, score: one.length + one.gap + (isCrossed || !crosses(one.spot) ? 0 : 1000) }));
+    const beach = beaches.toSorted((a, b) => b.score - a.score)[Math.floor(random() * 4)] ?? beaches[0];
+    if (beach) goals.push({ to: 'beach', at: beach.spot, after: [], turn: beach.turn });
+    // Or at least to the other side of it
+    for (const crossing of goals.some(({ at }) => crosses(at)) ? [] : this.crossings) {
+      const beyond = Array.from({ length: 24 }, (_, i) => beside(crossing, (i / 24) * Math.PI * 2, 16));
+      const at = beyond.find((spot) => reach.lengthTo(spot) < Infinity && crosses(spot));
+      if (!at) continue;
+      goals.push({ to: 'clearing', at, after: [], turn: atan2(at.x - crossing.x, at.z - crossing.z) });
+      break;
+    }
+    return goals;
+  }
+
+  /** What stands at the camp for at least part of the year, and how much room it needs. */
+  private standing() {
+    const room = (spot: Point, radius: number) => ({ ...this.atCamp(spot), radius });
+    return [
+      ...SPOTS.tents.map((spot) => room(spot, 2.4)),
+      room(SPOTS.tree, 1.2),
+      room(SPOTS.snowman, 0.5),
+      ...SPOTS.canes.map((spot) => room(spot, 0.9)),
+    ];
+  }
+
+  private camp(): Prop[] {
+    const { heading } = this;
+    const props = [this.place('campfire', CAMPFIRE, 0.95, heading)];
+    for (const log of SPOTS.logs) {
+      const at = beside(CAMPFIRE, heading, log.z, log.x);
+      props.push(this.place('log', at, log.radius, heading + log.rotation, log.scale));
+    }
+    for (const tent of SPOTS.tents) props.push(this.place('tent', this.atCamp(tent), 2.4, heading + tent.rotation));
+    if (this.kind === 'hub') {
+      // More rows of logs around the fire, open towards the ways
+      for (let i = 0; i < 9; i++) {
+        const turn = heading + ((i + 0.5) / 9) * Math.PI * 2;
+        const at = beside(CAMPFIRE, turn, 6.6);
+        if (this.isOnPath(at.x, at.z, 1.2) || flatDistance(at, this.spawn) < 3) continue;
+        props.push(this.place('log', at, 0.75, turn + (i % 2 ? 0.1 : -0.08), 1.05));
+      }
+    }
+    return props;
+  }
+
+  /** Where ways leave the camp. Those that begin as one share a sign. */
+  private signs(): Prop[] {
+    const signs: { at: Point; turn: number; text: string[] }[] = [];
+    for (const { to, spots } of this.ways) {
+      const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > SIGN.out[this.kind]);
+      const [from, spot] = [spots[i - 1], spots[i]];
+      if (!spot || !from) continue;
+      const turn = atan2(spot.x - from.x, spot.z - from.z);
+      const at = [1, -1].map((side) => beside(spot, turn, 0, SIGN.aside * side)).find(this.isSolid);
+      if (!at) continue;
+      const shared = signs.find((sign) => flatDistance(sign.at, at) < SIGN.apart);
+      if (!shared) signs.push({ at, turn, text: [GOAL_NAMES[to]] });
+      else if (!shared.text.includes(GOAL_NAMES[to])) shared.text.push(GOAL_NAMES[to]);
+    }
+    return signs.map(({ at, turn, text }) => ({ ...this.place('sign', at, 0.35, turn + 0.25), text }));
+  }
+
+  /** Logs to sit on where the ways end, with something to look at. */
+  private seats(goals: ReturnType<Land['placeGoals']>): Prop[] {
+    return goals.flatMap(({ to, at, turn }) => {
+      if (to === 'dock') return [];
+      return [-1, 1].flatMap((side) => {
+        const spot = beside(at, turn, to === 'beach' ? 1 : 1.4, side * 1.5);
+        return this.isSolid(spot) ? [this.place('log', spot, 0.75, turn + side * 0.22, 0.95)] : [];
+      });
+    });
+  }
+
+  /** Whether it's dry enough at a spot to put something there by hand. */
+  private isSolid = ({ x, z }: Point) => this.terrainHeight(x, z) > 0.4 && !this.deckAt(x, z);
+
+  private rails(): Prop[] {
+    return this.decks.flatMap((deck) => {
+      if (deck.kind !== 'bridge') return [];
+      return [-1, 1].map((side): Prop => {
+        const { x, z } = beside(deck, deck.rotation, deck.length / 2, side * (deck.half - BRIDGE.thick));
+        // Turned to have its length along x, as logs do
+        return {
+          kind: 'rail',
+          x,
+          z,
+          y: deck.top,
+          radius: deck.length / 2,
+          rotation: deck.rotation - Math.PI / 2,
+          scale: 1,
+          shape: 0,
+        };
+      });
+    });
+  }
+
+  private scatter(random: () => number, taken: readonly Prop[]) {
+    const placed: Prop[] = [];
+    const cells = new Map<number, Prop[]>();
+    const rocks = () => placed.reduce((count, prop) => count + Number(prop.kind === 'rock'), 0);
+    const add = (kind: 'pine' | 'oak' | 'rock', x: number, z: number, size: number, lowest: number) => {
+      const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
+      if (this.terrainHeight(x, z) < lowest) return false;
+      const [level] = this.plan.level;
+      if (hypot(x, z) < level + 1.5 || this.isOnPath(x, z, 1.8)) return false;
+      if (this.crossings.some((crossing) => hypot(crossing.x - x, crossing.z - z) < 7)) return false;
+      if (taken.some((prop) => hypot(prop.x - x, prop.z - z) < Math.min(2.4, prop.radius) + radius + 1.4)) return false;
+      // Branches may touch, but not grow through each other
+      const [column, row] = [Math.floor(x / NEARBY), Math.floor(z / NEARBY)];
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          for (const prop of cells.get(keyOf(column + dx, row + dz)) ?? []) {
+            const isRock = kind === 'rock' || prop.kind === 'rock';
+            const room = isRock
+              ? radius + prop.radius + 0.2
+              : (BRANCHES[kind] ?? 0) * size + (BRANCHES[prop.kind] ?? 0) * prop.scale;
+            if (hypot(prop.x - x, prop.z - z) < room) return false;
+          }
+        }
+      }
+      // One after the other, for no two next to each other to be the same
+      const shape = kind === 'rock' ? rocks() % ROCKS.length : 0;
+      const prop = this.place(kind, { x, z }, radius, random() * Math.PI * 2, size, shape);
+      placed.push(prop);
+      const cell = keyOf(column, row);
+      cells.set(cell, [...(cells.get(cell) ?? []), prop]);
+      return true;
+    };
+    const fill = (many: number, put: (x: number, z: number) => boolean) => {
+      let left = Math.round((many * this.area) / 100);
+      for (let attempt = left * 60; attempt > 0 && left > 0; attempt--) {
+        const { x, z } = this.anywhere(random);
+        if (put(x, z)) left--;
+      }
+    };
+
+    // Oaks out in the open, pines close together with small ones at the edge of the woods
+    fill(DENSITY.oak, (x, z) => this.woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 1.2));
+    fill(DENSITY.pine, (x, z) => {
+      const depth = this.woods(x, z);
+      if (random() > depth * depth) return false;
+      return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 1);
+    });
+    // Rocks lie together, a big one with smaller ones around it
+    fill(DENSITY.rock, (x, z) => {
+      if (!add('rock', x, z, between(random, 0.95, 1.4), 0.1)) return false;
+      for (let i = Math.floor(between(random, 0, 3)); i > 0; i--) {
+        const { x: besideX, z: besideZ } = beside({ x, z }, random() * Math.PI * 2, 2.1);
+        add('rock', besideX, besideZ, between(random, 0.45, 0.75), 0.1);
+      }
+      return true;
+    });
+    return placed;
+  }
+
+  private sort(prop: Prop) {
+    // Its size, and that of a player who walks into it
+    const reach = Math.max(prop.radius, 2.5 * prop.scale) + 0.5;
+    const [least, most] = [-reach, reach].map((by) => [
+      Math.floor((prop.x + by) / NEARBY),
+      Math.floor((prop.z + by) / NEARBY),
+    ]);
+    for (let column = least?.[0] ?? 0; column <= (most?.[0] ?? 0); column++) {
+      for (let row = least?.[1] ?? 0; row <= (most?.[1] ?? 0); row++) {
+        const key = keyOf(column, row);
+        const there = this.nearby.get(key);
+        if (there) there.push(prop);
+        else this.nearby.set(key, [prop]);
+      }
+    }
+  }
+}
+
+const spread = ({ x, z }: Point) => [x, z] as const;
+const keyOf = (column: number, row: number) => (column + 512) * 1024 + row + 512;
+const squareOf = (x: number, z: number) => keyOf(Math.floor(x / NEARBY), Math.floor(z / NEARBY));
+
+/** What becomes of the beach under water: it stays shallow for a while, and then it suddenly gets deep. */
+function shallows(height: number) {
+  const { beach, floor } = SHALLOWS;
+  if (height > -beach) return height;
+  const room = floor - beach;
+  const shallow = beach + room * (1 - exp((height + beach) / room));
+  const drop = smoothstep(DROP.from, DROP.to, -height);
+  return -(shallow + (Math.max(-height, floor - SEABED / 2) - shallow) * drop);
+}
+
+function distanceTo(spots: readonly Point[], { x, z }: Point) {
+  let least = Infinity;
+  for (let i = 1; i < spots.length; i++) {
+    const [a, b] = [spots[i - 1], spots[i]];
+    if (!a || !b) continue;
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const length = dx * dx + dz * dz;
+    const part = length ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / length)) : 0;
+    const [px, pz] = [x - a.x - dx * part, z - a.z - dz * part];
+    least = Math.min(least, px * px + pz * pz);
+  }
+  return Math.sqrt(least);
+}
+
+/** Where the river can be crossed: close to the camp first, and then far away from the other bridges. */
+function placeBridges(random: () => number, river: River, coast: Field, plan: Plan): Deck[] {
+  const [least, closest] = plan.river;
+  const sites = river.bends.flatMap((bend, i) => {
+    const [before, after] = [river.bends[i - 2], river.bends[i + 2]];
+    const far = hypot(bend.x, bend.z);
+    if (!before || !after || far < least || coast.get(bend.x, bend.z) > -10) return [];
+    if (river.pond && flatDistance(river.pond, bend) < river.pond.radius + 7) return [];
+    const bent = Math.abs(sin(after.turn - before.turn));
+    if (bent > 0.75) return [];
+    // Land on both sides
+    const rotation = bend.turn + Math.PI / 2;
+    const ends = [-10, 10].map((along) => beside(bend, rotation, along));
+    if (ends.some((end) => coast.get(end.x, end.z) > -8)) return [];
+    return [{ bend, rotation, score: Math.max(0, far - closest) + bent * 12 + random() * 6 }];
+  });
+  const chosen: typeof sites = [];
+  for (const site of sites.toSorted((a, b) => a.score - b.score)) {
+    if (chosen.length >= plan.bridges) break;
+    if (chosen.every(({ bend }) => flatDistance(bend, site.bend) > 34)) chosen.push(site);
+  }
+  return chosen.map(({ bend, rotation }) => {
+    const { length, half, top, arch } = BRIDGE;
+    return { kind: 'bridge', ...beside(bend, rotation, -length / 2), rotation, length, half, top, arch };
+  });
+}
+
+/** Whether most of the land is in one piece with the camp, rivers aside. */
+function isWhole(coast: Field, { half }: Plan) {
+  const isLand = (x: number, z: number) => coast.get(x, z) < -2;
+  const step = 6;
+  const seen = new Set<number>();
+  const next = [CAMPFIRE];
+  for (let spot = next.pop(); spot; spot = next.pop()) {
+    const key = keyOf(Math.round(spot.x / step), Math.round(spot.z / step));
+    if (seen.has(key) || !isLand(spot.x, spot.z)) continue;
+    seen.add(key);
+    const { x, z } = spot;
+    next.push({ x: x + step, z }, { x: x - step, z }, { x, z: z + step }, { x, z: z - step });
+  }
+  let all = 0;
+  const steps = Math.floor(half / step);
+  for (let i = -steps; i <= steps; i++) for (let j = -steps; j <= steps; j++) all += Number(isLand(i * step, j * step));
+  return seen.size > all * WHOLE;
+}

@@ -1,5 +1,7 @@
+import { archAt, BRIDGE, deckTop } from './deck';
+import { CAMPFIRE, type Land } from './land';
+import type { Prop, PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
-import { CAMPFIRE, floorHeight, PROPS, terrainHeight, type Prop, type PropKind } from './world';
 
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
@@ -16,6 +18,8 @@ export const BED = { half: 0.56, back: -1.55, front: 0.6, height: 0.2 };
 const ROOM = 0.66;
 /** How much of a player has to fit under the cloth. */
 const PLAYER_HEIGHT = 1.15;
+/** The highest step players walk up without jumping. */
+export const STEP_HEIGHT = 0.45;
 const CLOTH = 0.045;
 const FIRE = { radius: 0.95, height: 0.45 };
 
@@ -29,6 +33,8 @@ interface Outline {
 /** Something players can get on top of, around 0, 0 and not turned. */
 interface Shape {
   height: number;
+  /** How far it reaches from its middle. */
+  reach: number;
   /** How high its top is at a spot, or null where there's nothing to stand on. */
   top: (x: number, z: number) => number | null;
   /** What it takes up at a height, for those who are next to it. */
@@ -43,6 +49,7 @@ interface Shape {
 
 const log: Shape = {
   height: LOG.middle + LOG.radius,
+  reach: 1,
   top: (x, z) =>
     Math.abs(x) > LOG.half || Math.abs(z) > LOG.radius ? null : LOG.middle + Math.sqrt(LOG.radius ** 2 - z ** 2),
   outline: (y) => ({
@@ -54,6 +61,7 @@ const log: Shape = {
 
 const tent: Shape = {
   height: TENT.height + CLOTH,
+  reach: 2.5,
   top: (x, z) =>
     Math.abs(x) > TENT.half || Math.abs(z) > TENT.depth ? null : TENT.height * (1 - Math.abs(x) / TENT.half) + CLOTH,
   outline: (y) => ({
@@ -87,8 +95,28 @@ const tent: Shape = {
 
 const campfire: Shape = {
   height: FIRE.height,
+  reach: FIRE.radius,
   top: (x, z) => (Math.hypot(x, z) > FIRE.radius ? null : FIRE.height),
   outline: () => ({ halfX: 0, halfZ: 0, radius: FIRE.radius }),
+};
+
+/** The rail of a bridge, along x: thin, as high above the planks everywhere, and nothing below them. */
+const rail: Shape = {
+  height: BRIDGE.arch + BRIDGE.rail,
+  reach: BRIDGE.length / 2 + 0.1,
+  top: (x, z) =>
+    Math.abs(x) > BRIDGE.length / 2 || Math.abs(z) > BRIDGE.thick
+      ? null
+      : archAt(BRIDGE, x + BRIDGE.length / 2) + BRIDGE.rail,
+  outline: () => ({ halfX: BRIDGE.length / 2, halfZ: BRIDGE.thick, radius: 0 }),
+  push: (x, z, y, radius) => {
+    const planks = archAt(BRIDGE, x + BRIDGE.length / 2);
+    if (y > planks + BRIDGE.rail || y + PLAYER_HEIGHT < planks) return null;
+    const [beyond, beside] = [Math.max(0, Math.abs(x) - BRIDGE.length / 2), Math.abs(z)];
+    const reach = Math.sqrt(Math.max(0, radius ** 2 - beyond ** 2));
+    if (!reach || beside >= BRIDGE.thick + reach) return null;
+    return { x: 0, z: (z < 0 ? -1 : 1) * (BRIDGE.thick + reach - beside) };
+  },
 };
 
 function makeRock(kind: number): Shape {
@@ -110,6 +138,7 @@ function makeRock(kind: number): Shape {
   const edge = reachAt(height * 0.35);
   return {
     height,
+    reach: 1.6,
     top: (x, z) => (Math.hypot(x, z) > edge ? null : rockHeight(kind, x, z)),
     outline: (y) => ({ halfX: 0, halfZ: 0, radius: reachAt(y) }),
   };
@@ -119,15 +148,13 @@ const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
   log: [log],
   tent: [tent],
   campfire: [campfire],
+  rail: [rail],
   rock: ROCKS.map((_, kind) => makeRock(kind)),
 };
 const shapeOf = ({ kind, shape }: Prop) => SHAPES[kind]?.[shape];
 
 /** The highest anything to stand on gets above the ground. */
-export const HIGHEST_TOP = Math.max(...PROPS.map((prop) => (shapeOf(prop)?.height ?? 0) * prop.scale));
-
-/** No prop reaches further from its middle than this, before it was scaled. */
-const REACH = 2.5;
+export const HIGHEST_TOP = TENT.height + CLOTH;
 
 /** A spot as a prop sees it, from its middle, before it was turned and scaled. */
 function toLocal(prop: Prop, x: number, z: number) {
@@ -145,24 +172,30 @@ function toWorld(prop: Prop, { x, z }: { x: number; z: number }) {
 /** How high a prop's top is at a spot, or null if there's nothing of it to stand on. */
 export function topOf(prop: Prop, x: number, z: number) {
   const shape = shapeOf(prop);
-  if (!shape || Math.hypot(x - prop.x, z - prop.z) > REACH * prop.scale) return null;
+  if (!shape || Math.hypot(x - prop.x, z - prop.z) > shape.reach * prop.scale) return null;
   const local = toLocal(prop, x, z);
   const top = shape.top(local.x, local.z);
   return top === null ? null : prop.y + top * prop.scale;
 }
 
 /** Whether someone is in the campfire, or so close above it that they feel it. */
-export function isInFire({ x, y, z }: { x: number; y: number; z: number }) {
+export function isInFire(land: Land, { x, y, z }: { x: number; y: number; z: number }) {
   return (
     Math.hypot(x - CAMPFIRE.x, z - CAMPFIRE.z) < FIRE.radius &&
-    y < terrainHeight(CAMPFIRE.x, CAMPFIRE.z) + FIRE.height + 0.2
+    y < land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z) + FIRE.height + 0.2
   );
 }
 
 /** What carries a player with their feet at `y`: the ground, or a prop that isn't more than `step` above them. */
-export function surfaceAt(x: number, z: number, y: number, step: number): { height: number; prop: Prop | null } {
-  let surface: { height: number; prop: Prop | null } = { height: floorHeight(x, z), prop: null };
-  for (const prop of PROPS) {
+export function surfaceAt(
+  land: Land,
+  x: number,
+  z: number,
+  y: number,
+  step: number,
+): { height: number; prop: Prop | null } {
+  let surface: { height: number; prop: Prop | null } = { height: land.floorHeight(x, z, y + STEP_HEIGHT), prop: null };
+  for (const prop of land.near(x, z)) {
     const top = topOf(prop, x, z);
     if (top === null) continue;
     // On top of it, or on what lies inside it
@@ -179,9 +212,9 @@ function floorOf(prop: Prop, x: number, z: number) {
 }
 
 /** The tent a player with their feet at `y` is in, if any. */
-export function tentAround({ x, y, z }: { x: number; y: number; z: number }) {
+export function tentAround(land: Land, { x, y, z }: { x: number; y: number; z: number }) {
   return (
-    PROPS.find((prop) => {
+    land.near(x, z).find((prop) => {
       if (prop.kind !== 'tent') return false;
       const top = topOf(prop, x, z);
       return top !== null && y < top - PLAYER_HEIGHT / 2 && Math.abs(toLocal(prop, x, z).x) < ROOM + 0.1;
@@ -190,19 +223,32 @@ export function tentAround({ x, y, z }: { x: number; y: number; z: number }) {
 }
 
 /** Whether a spot on the ground is in a tent, or within `margin` metres of one. */
-export const isUnderTent = (x: number, z: number, margin = 0) =>
-  PROPS.some((prop) => {
+export const isUnderTent = (land: Land, x: number, z: number, margin = 0) =>
+  land.near(x, z).some((prop) => {
     if (prop.kind !== 'tent') return false;
     const local = toLocal(prop, x, z);
     return Math.abs(local.x) < TENT.half + margin && Math.abs(local.z) < TENT.depth + margin;
   });
 
 /** The highest a player at a spot can get their feet, because of what's above them. */
-export function ceilingAt(x: number, z: number, y: number) {
-  const tent = tentAround({ x, y, z });
+export function ceilingAt(land: Land, x: number, z: number, y: number) {
+  for (const deck of land.decks) {
+    const top = deck.kind === 'bridge' ? deckTop(deck, x, z) : null;
+    if (top !== null && y < top - STEP_HEIGHT) return top - BRIDGE.beams - PLAYER_HEIGHT;
+  }
+  const tent = tentAround(land, { x, y, z });
   const local = tent && toLocal(tent, x, z);
   const ceiling = local && shapeOf(tent)?.ceiling?.(local.x, local.z);
   return tent && ceiling !== undefined && ceiling !== null ? tent.y + ceiling * tent.scale : Infinity;
+}
+
+/** Whether there's room for a player at `y`: not inside a dock, and on a bridge or all the way below it. */
+export function hasRoom(land: Land, x: number, z: number, y: number) {
+  return land.decks.every((deck) => {
+    const top = deckTop(deck, x, z);
+    if (top === null || y >= top - STEP_HEIGHT) return true;
+    return deck.kind === 'bridge' && y + PLAYER_HEIGHT <= top - BRIDGE.beams;
+  });
 }
 
 /**
@@ -218,7 +264,7 @@ export function pushOut(prop: Prop, x: number, z: number, y: number, radius: num
     if (depth <= 0) return null;
     return far === 0 ? { x: depth, z: 0 } : { x: ((x - prop.x) / far) * depth, z: ((z - prop.z) / far) * depth };
   }
-  if (far > REACH * prop.scale + radius) return null;
+  if (far > shape.reach * prop.scale + radius) return null;
 
   const feet = (y - prop.y + step) / prop.scale;
   if (feet >= shape.height) return null;

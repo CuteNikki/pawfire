@@ -8,6 +8,7 @@ import { useStore } from '@/store';
 
 import { CampDetails } from './camp-details';
 import { SkySettings } from './camp-settings';
+import { IslandPicker } from './island-picker';
 import { Panels } from './settings';
 
 /** How long it says so after copying, in ms. */
@@ -83,6 +84,16 @@ export function CampPage({ session }: { session: Session }) {
               {invite}
               <CampDetails details={about} onChange={(details) => session.changeDetails(details)} />
             </>
+          ),
+        },
+        {
+          name: 'Island',
+          content: (
+            <IslandPicker
+              key={about.seed}
+              seed={about.seed}
+              onChange={(seed) => session.changeDetails({ ...about, seed })}
+            />
           ),
         },
         { name: 'Time and weather', content: sky },

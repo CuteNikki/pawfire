@@ -1,21 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {
-  CANES,
-  CHRISTMAS_TREE,
-  createRandom,
-  extrasIn,
-  PROPS,
-  SEASONS,
-  TENT,
-  type Prop,
-  type PropKind,
-  type Season,
-} from '@campfire/shared';
+import { createRandom, SEASONS, TENT, type Prop, type PropKind, type Season } from '@campfire/shared';
 
 import { FairyLights, type Bulb } from './fairy-lights';
 import { keepStill, SUN_ONLY } from './fire-light';
+import { extras, land } from './here';
 import { CLOTH_PAINTS } from './looks';
 import { join, markFolds, ring, sculpt, stick } from './sculpt';
 import { snowCapped, snowy } from './settled';
@@ -242,7 +232,7 @@ const treeLights = (): Bulb[] =>
       const down = isLongBranch(corner) ? 0.72 : 0.42;
       const spot = at(0, topOf(layer), 0).lerp(edgeOf(layer, corner), down);
       spot.add(at(spot.x, 0, spot.z).normalize().multiplyScalar(0.03));
-      return { at: placed(CHRISTMAS_TREE, spot), color: WARM, size: 0.036, glow: 0.4 };
+      return { at: placed(extras.tree, spot), color: WARM, size: 0.036, glow: 0.4 };
     }),
   );
 
@@ -251,13 +241,13 @@ const APART = 0.42;
 
 /** The lights around the camp: from the tree over the tents to the canes, and open towards the path. */
 function strings() {
-  const tents = PROPS.filter(({ kind }) => kind === 'tent').map((tent) =>
-    placed(tent, at(0, TENT.height + 0.05, TENT.depth)),
-  );
+  const tents = land.props
+    .filter(({ kind }) => kind === 'tent')
+    .map((tent) => placed(tent, at(0, TENT.height + 0.05, TENT.depth)));
   const [left, right] = tents;
   if (!left || !right) return [];
-  const tops = CANES.map((cane) => placed(cane, at(0, 2.97, -0.24)));
-  const tree = placed(CHRISTMAS_TREE, at(0, 3.6, 0));
+  const tops = extras.canes.map((cane) => placed(cane, at(0, 2.97, -0.24)));
+  const tree = placed(extras.tree, at(0, 3.6, 0));
   const hung = [tree, left, ...tops, right, tree];
   return hung.slice(1).map((to, i) => {
     const from = hung[i] ?? to;
@@ -281,12 +271,12 @@ const MAKE: Partial<Record<PropKind, () => THREE.Object3D>> = {
 /** What only stands at the camp for part of the year. */
 export class Decorations {
   readonly root = new THREE.Group();
-  private extras: { prop: Prop; object: THREE.Object3D }[] = [];
+  private things: { prop: Prop; object: THREE.Object3D }[] = [];
   private festive = new THREE.Group();
   private lights: FairyLights;
 
   constructor() {
-    for (const prop of new Set(SEASONS.flatMap(extrasIn))) {
+    for (const prop of new Set(SEASONS.flatMap((season) => extras.in(season)))) {
       const object = MAKE[prop.kind]?.();
       if (!object) continue;
       object.position.set(prop.x, prop.y, prop.z);
@@ -294,7 +284,7 @@ export class Decorations {
       object.scale.setScalar(prop.scale);
       object.traverse((one) => one.layers.set(SUN_ONLY));
       keepStill(object);
-      this.extras.push({ prop, object });
+      this.things.push({ prop, object });
       this.root.add(object);
     }
     const lines = strings();
@@ -310,7 +300,7 @@ export class Decorations {
       ...treeLights(),
       ...hung,
       // The star's glow, with the star itself around its light
-      { at: placed(CHRISTMAS_TREE, at(0, TIP + 0.17, 0)), color: GOLD, size: 0.02, glow: 1.1 },
+      { at: placed(extras.tree, at(0, TIP + 0.17, 0)), color: GOLD, size: 0.02, glow: 1.1 },
     ]);
     const wires = mergeGeometries(lines.map((line) => new THREE.TubeGeometry(line, 40, 0.012, 5)));
     this.festive.add(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })), this.lights.root);
@@ -319,8 +309,8 @@ export class Decorations {
 
   /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
   update(season: Season, seconds: number, dark: number, height: number) {
-    const there = extrasIn(season);
-    for (const { prop, object } of this.extras) object.visible = there.includes(prop);
+    const there = extras.in(season);
+    for (const { prop, object } of this.things) object.visible = there.includes(prop);
     this.festive.visible = season === 'christmas';
     if (this.festive.visible) this.lights.update(seconds, dark, height);
   }

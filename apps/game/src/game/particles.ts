@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
-import { between, floorHeight, PROPS, surfaceAt, type Nature, type Pose } from '@campfire/shared';
+import { between, surfaceAt, type Nature, type Pose } from '@campfire/shared';
 
 import { Footprints } from './footprints';
 import { feltAt, type Ground } from './ground';
-import { grassColor } from './plants';
-import type { Loose } from './plants';
+import { land } from './here';
+import { grassColor, type Plants } from './plants';
 import { litFromAbove, sameFromBehind, type Spot } from './scatter';
 import { BLOSSOM, drawn, FALL_LEAVES, lotOf, shareOf } from './seasons';
 import { SETTLED } from './settled';
@@ -94,10 +94,6 @@ const CROWN = {
   oak: { reach: [0.9, 1.7], height: [2.3, 3.2] },
   pine: { reach: [0.7, 1.3], height: [1.6, 3] },
 } as const;
-
-const TREES = PROPS.flatMap((prop) =>
-  prop.kind === 'oak' || prop.kind === 'pine' ? [{ ...prop, kind: prop.kind }] : [],
-);
 
 const { random } = Math;
 const any = (min: number, max: number) => between(random, min, max);
@@ -200,9 +196,13 @@ export class Particles {
   /** The season, which they get their colors from. */
   nature: Nature = 'summer';
 
-  /** `loose` is what comes off the plants that someone walks through. */
+  private trees = land.props.flatMap((prop) =>
+    prop.kind === 'oak' || prop.kind === 'pine' ? [{ ...prop, kind: prop.kind }] : [],
+  );
+
+  /** `plants` lose something when someone walks through them. */
   constructor(
-    private loose: readonly Loose[],
+    private plants: Plants,
     private feet: Feet,
   ) {
     this.root.add(this.prints.mesh);
@@ -328,7 +328,7 @@ export class Particles {
         any(1, 2.2),
         Math.cos(yaw) * speed * 0.35 + any(-0.5, 0.5),
       );
-    for (const plant of this.loose) {
+    for (const plant of this.plants.looseNear(x, z)) {
       const distance = Math.hypot(plant.x - x, plant.z - z);
       if (distance > plant.radius + TOUCH || y > plant.y + 0.2 || y < plant.y - 1.5) continue;
       amount = Math.max(amount, plant.kind === 'leaf' ? 1 : PETALS);
@@ -408,7 +408,7 @@ export class Particles {
   private shed({ x, z }: THREE.Vector3, seconds: number) {
     this.toFall += seconds * OFTEN[this.nature] * this.amount;
     for (; this.toFall >= 1; this.toFall--) {
-      const near = TREES.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING);
+      const near = this.trees.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING);
       const oaks = near.filter(({ kind }) => kind === 'oak');
       const tree = pick(oaks.length && random() < (this.nature === 'summer' ? 0.6 : 0.9) ? oaks : near);
       if (!tree) continue;
@@ -472,7 +472,7 @@ export class Particles {
         flake.pitch = floats ? Math.cos(flake.age * 2.6 + flake.yaw) * 0.9 : flake.pitch + flake.spin * seconds;
         flake.yaw += floats ? flake.spin * 0.12 * seconds : 0;
         // On the ground, on what stands there, or on the water
-        const ground = kind === 'leaf' ? surfaceAt(at.x, at.z, at.y, LYING).height : floorHeight(at.x, at.z);
+        const ground = kind === 'leaf' ? surfaceAt(land, at.x, at.z, at.y, LYING).height : land.floorHeight(at.x, at.z);
         const lowest = Math.max(0, ground) + LYING;
         if (speed.y < 0 && at.y <= lowest) {
           at.y = lowest;

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
-import { between, isUnderTent, PROPS, surfaceAt, TENT } from '@campfire/shared';
+import { between, isUnderTent, SPOTS, surfaceAt, TENT } from '@campfire/shared';
 
 import { Daylight } from './daylight';
+import { land } from './here';
 
 /** Rain and snow only fall in a box around the player, which goes along with them, in metres. */
 const BOX = new THREE.Vector3(24, 13, 24);
@@ -19,14 +20,15 @@ const SPLASHES = { count: 220, near: 9, takes: 0.38 };
 /** How wide they get on land and on water, in metres. */
 const WIDE = { land: [0.06, 0.13], water: [0.12, 0.28] } as const;
 
-const TENTS = PROPS.filter(({ kind }) => kind === 'tent');
+/** Every island has as many. */
+const TENTS = SPOTS.tents.length;
 
 /** Moves a drop or flake with the box, and keeps it out of the tents and the sea. */
 const FALL = `
   uniform vec3 center;
   uniform vec3 fallen;
   uniform float amount;
-  uniform vec4 tents[${TENTS.length}];
+  uniform vec4 tents[${TENTS}];
   attribute vec4 seat;
   const vec3 box = vec3(${BOX.x.toFixed(1)}, ${BOX.y.toFixed(1)}, ${BOX.z.toFixed(1)});
   vec3 fall(vec3 extra) {
@@ -35,7 +37,7 @@ const FALL = `
   }
   bool isDry(vec3 at) {
     if (seat.w > amount || at.y < 0.0) return true;
-    for (int i = 0; i < ${TENTS.length}; i++) {
+    for (int i = 0; i < ${TENTS}; i++) {
       vec2 away = at.xz - tents[i].xz;
       float s = sin(tents[i].w);
       float c = cos(tents[i].w);
@@ -49,7 +51,14 @@ const FALL = `
 /** Thin at the edges of the box, so nobody sees where it ends. */
 const EDGE = `1.0 - smoothstep(0.32, 0.5, length((at - center).xz) / box.x)`;
 
-const tents = { value: TENTS.map(({ x, y, z, rotation }) => new THREE.Vector4(x, y, z, rotation)) };
+const tents = { value: Array.from({ length: TENTS }, () => new THREE.Vector4()) };
+/** Keeps the rain out of the tents of the island that's there now. */
+export function findTents() {
+  land.props
+    .filter(({ kind }) => kind === 'tent')
+    .forEach(({ x, y, z, rotation }, i) => tents.value[i]?.set(x, y, z, rotation));
+}
+findTents();
 
 /** Copies of a flat square, each with its own place in the box. */
 function makeField(count: number, uniforms: Record<string, THREE.IUniform>, vertex: string, fragment: string) {
@@ -206,8 +215,8 @@ export class Precipitation {
       if (this.splashes.length >= SPLASHES.count) continue;
       const [turn, away] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * SPLASHES.near];
       const [x, z] = [eyes.x + Math.cos(turn) * away, eyes.z + Math.sin(turn) * away];
-      if (isUnderTent(x, z)) continue;
-      const height = surfaceAt(x, z, eyes.y + BOX.y, 0).height;
+      if (isUnderTent(land, x, z)) continue;
+      const height = surfaceAt(land, x, z, eyes.y + BOX.y, 0).height;
       const [least, most] = height < 0 ? WIDE.water : WIDE.land;
       this.splashes.push({ x, y: Math.max(0, height) + 0.02, z, wide: between(Math.random, least, most), age: 0 });
     }

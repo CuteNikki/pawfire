@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { terrainHeight } from '@campfire/shared';
-
 import type { Ground } from './ground';
+import { land } from './here';
 import { changeShader, litFromAbove } from './scatter';
 
 /** How many there are at most. After that, the oldest ones go. */
@@ -97,7 +96,7 @@ export class Footprints {
     const [px, pz] = [x + Math.cos(yaw) * ASIDE * side, z - Math.sin(yaw) * ASIDE * side];
     const i = this.next++ % PRINTS;
     const { helper, lives, mesh } = this;
-    helper.position.set(px, terrainHeight(px, pz) + LYING, pz);
+    helper.position.set(px, land.terrainHeight(px, pz) + LYING, pz);
     // Flat on the slope, with its toes ahead
     const [ahead, across] = [slope(px, pz, Math.sin(yaw), Math.cos(yaw)), slope(px, pz, Math.cos(yaw), -Math.sin(yaw))];
     helper.rotation.set(-Math.atan(ahead), yaw - side * 0.1, Math.atan(across), 'YXZ');
@@ -127,5 +126,8 @@ export class Footprints {
 /** How steeply the ground goes up in a direction. */
 function slope(x: number, z: number, dx: number, dz: number) {
   const reach = 0.1;
-  return (terrainHeight(x + dx * reach, z + dz * reach) - terrainHeight(x - dx * reach, z - dz * reach)) / (2 * reach);
+  return (
+    (land.terrainHeight(x + dx * reach, z + dz * reach) - land.terrainHeight(x - dx * reach, z - dz * reach)) /
+    (2 * reach)
+  );
 }

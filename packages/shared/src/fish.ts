@@ -1,5 +1,6 @@
+import type { Land } from './land';
+import type { Point } from './props';
 import { between } from './random';
-import { isOverDock, terrainHeight, type Point } from './world';
 
 export const CATCHES = [
   'minnow',
@@ -56,7 +57,7 @@ const FISH_DEPTH = 0.4;
 /** How long there is to reel in once something bites, in ms. */
 export const BITE_TIME = 1400;
 
-export const hasFish = ({ x, z }: Point) => terrainHeight(x, z) < -FISH_DEPTH && !isOverDock(x, z);
+export const hasFish = (land: Land, { x, z }: Point) => land.terrainHeight(x, z) < -FISH_DEPTH && !land.deckAt(x, z);
 
 /** Who's on the hook. */
 export function pickCatch(random: () => number): Catch {

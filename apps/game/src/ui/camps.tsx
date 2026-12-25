@@ -8,6 +8,7 @@ import {
   CODE_LENGTH,
   MAX_CAMP_NAME_LENGTH,
   MAX_PLAYERS,
+  newSeed,
   openSky,
   parseCode,
   type CampListing,
@@ -23,6 +24,7 @@ import { useStore } from '@/store';
 
 import { CampDetails, TAG_NAMES } from './camp-details';
 import { SkySettings } from './camp-settings';
+import { IslandPicker } from './island-picker';
 import { Panels, Scrolling } from './settings';
 
 /** How wide the list of camps is. */
@@ -202,6 +204,7 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
     accountsOnly: false,
     size: MAX_PLAYERS,
     tags: [],
+    seed: newSeed(),
   }));
   /** Shown as it will be, and made by the server from the same changes. */
   const [sky, setSky] = useState(() => openSky(performance.now(), new Date()));
@@ -210,6 +213,10 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
   const [failed, setFailed] = useState(false);
   const latest = useRef(details);
 
+  const change = (next: Details) => {
+    latest.current = next;
+    setDetails(next);
+  };
   const make = async () => {
     setBusy(true);
     setFailed(false);
@@ -225,15 +232,11 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
         panels={[
           {
             name: 'Camp',
-            content: (
-              <CampDetails
-                details={details}
-                onChange={(next) => {
-                  latest.current = next;
-                  setDetails(next);
-                }}
-              />
-            ),
+            content: <CampDetails details={details} onChange={change} />,
+          },
+          {
+            name: 'Island',
+            content: <IslandPicker isNew seed={details.seed} onChange={(seed) => change({ ...details, seed })} />,
           },
           {
             name: 'Time and weather',

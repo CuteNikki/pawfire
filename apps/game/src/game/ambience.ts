@@ -1,9 +1,10 @@
-import { CAMPFIRE, isUnderTent, terrainHeight, woods, type Nature } from '@campfire/shared';
+import { CAMPFIRE, isUnderTent, type Nature } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
 
 import type { Creatures } from './creatures';
+import { land } from './here';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
@@ -27,6 +28,8 @@ const THUNDER = { first: 300, last: 2600, missed: 4000, cracks: 0.6 };
 const STORM = 0.7;
 /** How often it looks for the beach, in seconds, how far away and in how many directions. */
 const LOOKS = { every: 0.25, distances: [1.5, 3, 6, 10, 15, 21, 28], ways: 10 };
+/** Further inland than this, in metres, water is that of the river. */
+const INLAND = 4;
 /** What's left of the waves for someone far out, as they break at the beach. */
 const OUT_AT_SEA = 0.25;
 /** How quickly the sea gets louder and quieter, as a share of the rest of the way per second. */
@@ -70,8 +73,8 @@ export class Ambience {
     // Whoever doesn't see them doesn't want to hear them either
     const animals = Number(creatures.areOut);
     loops.wind.set((0.14 + 0.86 * wind) * clear);
-    loops.leaves.set(LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * woods(ears.x, ears.z)) * clear);
-    this.tented += (Number(isUnderTent(ears.x, ears.z)) - this.tented) * (1 - Math.exp(-6 * seconds));
+    loops.leaves.set(LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * land.woods(ears.x, ears.z)) * clear);
+    this.tented += (Number(isUnderTent(land, ears.x, ears.z)) - this.tented) * (1 - Math.exp(-6 * seconds));
     loops.rain.set(rain * (1 - 0.7 * this.tented));
     loops.rainOnTent.set(rain * this.tented);
     loops.crickets.set(animals * CRICKETS[nature] * Math.max(0, dark * 2 - 1) * (1 - Math.max(rain, snow)));
@@ -80,7 +83,7 @@ export class Ambience {
     const buzz = bee ? heardFrom(ears, bee, REACH.bee) : { volume: 0, side: 0 };
     loops.bee.set(buzz.volume, buzz.side);
 
-    const fire = heardFrom(ears, { ...CAMPFIRE, y: terrainHeight(CAMPFIRE.x, CAMPFIRE.z) }, REACH.fire);
+    const fire = heardFrom(ears, { ...CAMPFIRE, y: land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z) }, REACH.fire);
     loops.fire.set(fire.volume, fire.side);
 
     this.listenToSea(ears, seconds);
@@ -105,7 +108,7 @@ export class Ambience {
       const turn = Math.random() * Math.PI * 2;
       const far = 3 + Math.random() * 8;
       const [x, z] = [ears.x + Math.sin(turn) * far, ears.z + Math.cos(turn) * far];
-      const y = terrainHeight(x, z);
+      const y = land.terrainHeight(x, z);
       // They live in the grass
       if (y > 1) sounds.play('grasshopper', heardFrom(ears, { x, y, z }, REACH.grasshopper));
     });
@@ -131,13 +134,14 @@ export class Ambience {
     this.nextLook -= seconds;
     if (this.nextLook <= 0) {
       this.nextLook = LOOKS.every;
-      const isOut = terrainHeight(ears.x, ears.z) < 0;
+      const isSea = (x: number, z: number) => land.terrainHeight(x, z) < 0 && land.coastDistance(x, z) > -INLAND;
+      const isOut = isSea(ears.x, ears.z);
       this.shore = { volume: isOut ? OUT_AT_SEA : 0, side: 0 };
       for (const distance of LOOKS.distances) {
         const beach = Array.from({ length: LOOKS.ways }, (_, way) => {
           const turn = (way / LOOKS.ways) * Math.PI * 2;
           return { x: ears.x + Math.sin(turn) * distance, y: ears.y, z: ears.z + Math.cos(turn) * distance };
-        }).filter(({ x, z }) => terrainHeight(x, z) < 0 !== isOut);
+        }).filter(({ x, z }) => isSea(x, z) !== isOut);
         if (!beach.length) continue;
         const heard = beach.map((spot) => heardFrom(ears, spot, REACH.sea));
         const side = heard.reduce((sum, one) => sum + one.side, 0) / heard.length;

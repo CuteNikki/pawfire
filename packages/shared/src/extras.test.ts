@@ -1,26 +1,36 @@
 import { expect, test } from 'bun:test';
 
-import { extrasIn } from './extras';
+import { Extras } from './extras';
+import { Land } from './land';
 import { STANDING, step } from './movement';
 import { SEASONS } from './season';
-import { isBlocked, isOnPath } from './world';
 
-test('extras stand where nothing else does, and off the path', () => {
-  for (const { x, z, radius } of SEASONS.flatMap(extrasIn)) {
-    for (let turn = 0; turn < 6; turn++)
-      expect(isBlocked(x + Math.cos(turn) * radius, z + Math.sin(turn) * radius)).toBe(false);
-    expect(isOnPath(x, z, radius)).toBe(false);
+const LANDS = [1, 2, 3, 4, 5].map((seed) => new Land({ kind: seed === 5 ? 'hub' : 'camp', seed }));
+
+test('extras stand where nothing else does, and off the paths', () => {
+  for (const land of LANDS) {
+    const extras = new Extras(land);
+    for (const { x, z, radius } of SEASONS.flatMap((season) => extras.in(season))) {
+      for (let turn = 0; turn < 6; turn++)
+        expect(land.isBlocked(x + Math.cos(turn) * radius, z + Math.sin(turn) * radius)).toBe(false);
+      expect(land.isOnPath(x, z, radius)).toBe(false);
+    }
   }
 });
 
 test('nobody walks through them, but only while they are there', () => {
-  const [snowman] = extrasIn('winter');
-  if (!snowman) throw new Error('No snowman');
-  const walk = (season: 'summer' | 'winter') => {
-    const body = { ...STANDING, x: snowman.x - 2, y: snowman.y, z: snowman.z };
-    for (let i = 0; i < 60; i++) step(body, { x: 1, z: 0, run: false, jump: false }, 1 / 60, extrasIn(season));
-    return body.x;
-  };
-  expect(walk('summer')).toBeGreaterThan(snowman.x + 1);
-  expect(walk('winter')).toBeLessThan(snowman.x - snowman.radius);
+  for (const land of LANDS) {
+    const extras = new Extras(land);
+    const { snowman } = extras;
+    const walk = (season: 'summer' | 'winter') => {
+      // Towards the fire, which it looks at
+      const [dx, dz] = [Math.sin(snowman.rotation), Math.cos(snowman.rotation)];
+      const body = { ...STANDING, x: snowman.x - dx * 1.5, y: snowman.y, z: snowman.z - dz * 1.5 };
+      for (let i = 0; i < 45; i++)
+        step(land, body, { x: dx, z: dz, run: false, jump: false }, 1 / 60, extras.in(season));
+      return (body.x - snowman.x) * dx + (body.z - snowman.z) * dz;
+    };
+    expect(walk('summer')).toBeGreaterThan(0.5);
+    expect(walk('winter')).toBeLessThan(-snowman.radius);
+  }
 });

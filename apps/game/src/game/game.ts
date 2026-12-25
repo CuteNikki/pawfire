@@ -2,31 +2,25 @@ import * as THREE from 'three';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
-  extrasIn,
   FLOAT_DEPTH,
-  floorHeight,
   hasAurora,
   hasFish,
   hourAt,
-  isDeep,
   isLasting,
   isLying,
   isTouch,
+  landOf,
   lieDown,
   lightningAt,
   natureOf,
-  RACK,
   rulesOf,
   seasonOn,
   SEEDS,
   SEND_RATE,
-  shoreNear,
   SINK_DEPTH,
-  SPAWN,
   STANDING,
   step,
   surfaceAt,
-  terrainHeight,
   TOUCH_REACH,
   WADE_DEPTH,
   WALK_SPEED,
@@ -39,6 +33,7 @@ import {
   type ClientEvent,
   type Dance,
   type Emote,
+  type LandSeed,
   type Look,
   type PickedEmote,
   type Point,
@@ -69,16 +64,15 @@ import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
 import { UNDER_EVERYONE } from './contact-shadow';
 import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
-import { Creatures, type Visitor } from './creatures';
-import { Decorations } from './decorations';
+import type { Visitor } from './creatures';
 import { seatNearby } from './edge';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD, type Angler } from './fishing';
-import { Island } from './island';
+import { extras, isHere, land, moveTo } from './here';
 import { LampLights } from './lamp';
 import { Noises } from './noises';
-import { Particles } from './particles';
+import type { Feet } from './particles';
 import { Portraits } from './portraits';
 import { Precipitation } from './precipitation';
 import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
@@ -91,6 +85,7 @@ import { Splashes } from './splash';
 import { showLines } from './toon';
 import { prepareWardrobe } from './wardrobe';
 import { WeatherNow } from './weather';
+import { World } from './world';
 
 /** How much snow there always is in winter, from 0 to 1. */
 const WINTER_SNOW = 0.92;
@@ -171,6 +166,7 @@ const LEAN = 0.4;
 const LOOK = { turn: 2.9, tilt: 1.9, zoom: 1.3 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
+/** `yaw` is from where the cat looks. */
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, the height of its middle, and the least part of the screen for it. */
 const MENU_FRAME = { width: 1.15, height: 1.6, middle: 0.64, least: 0.25 };
@@ -182,7 +178,8 @@ const IN_THE_WAY = { near: 0.9, until: 0.95 };
 const MENU_HOUR = 10;
 /** A frame may come this much before its time, in ms, as screens aren't that exact. */
 const EARLY = 1;
-const PLAY_CAMERA = { yaw: 0, pitch: 0.3, distance: 5.2 };
+const PLAY_CAMERA = { pitch: 0.3, distance: 5.2 };
+const menuCamera = () => ({ ...MENU_CAMERA, yaw: land.heading + MENU_CAMERA.yaw });
 
 /** Whether a cat has no paw left to hold something. */
 const hasNoPaws = ({ currentEmote, sinking }: Cat) =>
@@ -203,18 +200,17 @@ export class Game {
   private labels = new CSS2DRenderer();
   private scene = new THREE.Scene();
   private sky = new Sky();
-  private island = new Island();
   private lampLights = new LampLights();
-  private creatures = new Creatures(this.island.plants.flowers);
   private splashes = new Splashes();
   private noises = new Noises();
   private ambience = new Ambience();
-  private particles = new Particles(this.island.plants.loose, {
+  private feet: Feet = {
     step: (pose, id) => this.noises.step(pose, id, id === this.myId),
     jump: (pose, id) => this.noises.jump(pose, id === this.myId),
     land: (pose, strength, id) => this.noises.land(pose, strength, id, id === this.myId),
     brush: (pose, amount) => this.noises.brush(pose, amount),
-  });
+  };
+  private world = new World(this.feet);
   private visitors = new Map<string, Visitor>();
   private listeners = new AbortController();
   private stick: TouchStick;
@@ -223,8 +219,8 @@ export class Game {
   private resizes: ResizeObserver;
 
   private readonly me: Avatar;
-  private body: Body = { x: SPAWN.x, y: floorHeight(SPAWN.x, SPAWN.z), z: SPAWN.z, ...STANDING };
-  private yaw = 0;
+  private body: Body = { ...land.spawn, y: land.floorHeight(land.spawn.x, land.spawn.z), ...STANDING };
+  private yaw = land.heading;
   private speed = 0;
   /** Where it turns to on the spot: quickly after a tap of a direction, calmly after a pat or a hug. */
   private heading: { yaw: number; calm: boolean } | null = null;
@@ -254,7 +250,6 @@ export class Game {
   private weatherNow = new WeatherNow();
   private seasonNow = new SeasonNow();
   private precipitation = new Precipitation();
-  private decorations = new Decorations();
   private offer: Offer | null = null;
   /** Whether the player shows what they just caught to the camera. */
   private showing = false;
@@ -302,23 +297,14 @@ export class Game {
     prepareShoes();
     makeShapes();
     prepareWardrobe();
-    this.scene.add(
-      this.lampLights.root,
-      this.sky.root,
-      this.island.root,
-      this.creatures.root,
-      this.splashes.root,
-      this.particles.root,
-      this.precipitation.root,
-      this.decorations.root,
-    );
+    this.scene.add(this.lampLights.root, this.sky.root, this.world.root, this.splashes.root, this.precipitation.root);
 
     // The first to hear about a finger
     this.stick = new TouchStick(canvas, this.listeners.signal);
     this.controls = new Controls(this.stick, this.listeners.signal);
     canvas.after(this.stick.element);
     this.orbit = new OrbitCamera(canvas, this.listeners.signal);
-    Object.assign(this.orbit, MENU_CAMERA);
+    Object.assign(this.orbit, menuCamera());
     this.orbit.camera.layers.enable(SUN_ONLY);
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root);
@@ -329,7 +315,7 @@ export class Game {
     this.orbit.snap(this.eyes());
     this.orbit.spin = this.spinCat;
     this.splashes.onPlop = (x, z, size) => this.noises.plop(x, z, size);
-    this.creatures.onTakeOff = (at) => this.noises.takeOff(at);
+    this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
 
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
@@ -366,14 +352,29 @@ export class Game {
     this.me.lamp.tried = on;
   }
 
+  /** Goes to another island: everything on it is made anew, which takes a moment. */
+  private goTo(seed: LandSeed) {
+    if (isHere(seed)) return;
+    moveTo(seed);
+    this.sinking = null;
+    const before = this.world;
+    this.world = new World(this.feet);
+    this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
+    this.scene.remove(before.root);
+    this.scene.add(this.world.root);
+    this.setSettings(this.settings);
+    // Both use the same shaders, which are kept for as long as something needs them
+    requestAnimationFrame(() => before.dispose());
+  }
+
   setSettings(settings: Settings) {
     this.settings = settings;
     this.sky.setShadows(settings.shadows);
-    this.island.fireLight.setShadows(settings.shadows);
+    this.world.island.fireLight.setShadows(settings.shadows);
     this.lampLights.setShadows(settings.shadows);
     UNDER_EVERYONE.value = settings.shadows === 'static';
-    this.island.plants.setAmount(SHARES[settings.plants]);
-    this.particles.amount = this.precipitation.share = SHARES[settings.particles];
+    this.world.island.plants.setAmount(SHARES[settings.plants]);
+    this.world.particles.amount = this.precipitation.share = SHARES[settings.particles];
     this.lampLights.setCount(Number(settings.lamps));
     this.sky.clouds.shown = settings.clouds;
     showLines(settings.outlines);
@@ -381,7 +382,7 @@ export class Game {
     // Only when there's something to change, as it's one more thing to do for every frame
     this.renderer.domElement.style.filter =
       brightness === 1 && colors === 1 ? '' : `brightness(${brightness}) saturate(${colors})`;
-    this.creatures.root.visible = settings.animals;
+    this.world.creatures.root.visible = settings.animals;
     this.orbit.sensitivity = settings.sensitivity / 100;
     this.resize();
   }
@@ -577,7 +578,7 @@ export class Game {
     const { at, yaw, emote, seed } = before;
     const far = Math.hypot(at.x - this.body.x, at.z - this.body.z) > ARRIVED;
     // There's no walking up onto a log
-    const canReach = surfaceAt(at.x, at.z, this.body.y, 0).height > at.y - SAME_HEIGHT;
+    const canReach = surfaceAt(land, at.x, at.z, this.body.y, 0).height > at.y - SAME_HEIGHT;
     if (far && canReach && before.left > -BACK_SECONDS) return at;
     this.heading = { yaw, calm: true };
     const resumes = !far && emote && !currentEmote;
@@ -659,12 +660,13 @@ export class Game {
     this.send({ type: 'emote', emote: null });
   }
 
-  handle(event: ServerEvent) {
-    const now = performance.now();
+  /** `now` is when it arrived. */
+  handle(event: ServerEvent, now: number) {
     switch (event.type) {
       case 'welcome': {
         this.clearOthers();
         this.me.angler.stop();
+        this.goTo(landOf(event.about));
         this.clock = new ServerClock();
         this.clock.sync(event.time, now);
         this.myId = event.you;
@@ -679,7 +681,7 @@ export class Game {
           } else this.addOther(new RemoteAvatar(player), player.id);
         }
         if (this.playing) this.goOn();
-        else Object.assign(this.orbit, PLAY_CAMERA);
+        else Object.assign(this.orbit, PLAY_CAMERA, { yaw: this.yaw + Math.PI });
         this.playing = true;
         mouse.start(this.renderer.domElement);
         // A press from before joining doesn't count
@@ -689,6 +691,13 @@ export class Game {
         this.resize();
         break;
       }
+      case 'about':
+        if (isHere(landOf(event.about))) break;
+        // Where everyone is on the new one comes next
+        this.me.angler.stop();
+        this.goTo(landOf(event.about));
+        this.orbit.yaw = land.heading;
+        break;
       case 'joined':
         this.addOther(new RemoteAvatar(event.player), event.player.id);
         break;
@@ -787,9 +796,10 @@ export class Game {
     this.clearOthers();
     this.me.cat.setFloatie(false);
     this.me.lamp.on = false;
-    this.moveTo({ ...SPAWN, y: floorHeight(SPAWN.x, SPAWN.z), yaw: 0, speed: 0, grounded: true });
+    const { heading, spawn } = land;
+    this.moveTo({ ...spawn, y: land.floorHeight(spawn.x, spawn.z), yaw: heading, speed: 0, grounded: true });
     this.me.cat.stopLooping();
-    Object.assign(this.orbit, MENU_CAMERA, { range: DISTANCE, spin: this.spinCat });
+    Object.assign(this.orbit, menuCamera(), { range: DISTANCE, spin: this.spinCat });
     this.stick.setOn(false);
     this.resize();
     this.orbit.snap(this.eyes());
@@ -806,12 +816,9 @@ export class Game {
     this.findPictures.dispose();
     this.noises.dispose();
     this.ambience.dispose();
-    this.creatures.dispose();
     this.splashes.dispose();
-    this.particles.dispose();
     this.precipitation.dispose();
-    this.decorations.dispose();
-    this.island.dispose();
+    this.world.dispose();
     this.lampLights.dispose();
     this.sky.dispose();
     stopMakingShapes();
@@ -864,9 +871,9 @@ export class Game {
     for (const lamp of lamps) lamp.update(seconds);
     this.lampLights.update(lamps, eyes, seconds, now / 1000);
     const visitors = this.whoIsThere(seconds);
-    this.island.update(seconds, visitors, this.orbit.camera, eyes);
+    this.world.island.update(seconds, visitors, this.orbit.camera, eyes);
     const { rain, snow } = this.weatherNow.now;
-    this.creatures.update(
+    this.world.creatures.update(
       seconds,
       visitors,
       this.sky.dark,
@@ -880,7 +887,7 @@ export class Game {
       if (cat.soaked) this.splashes.fling(x, y, z, cat.soaked, cat.shaking, seconds);
     }
     this.splashes.update(seconds);
-    this.particles.update(seconds, this.everyone(), eyes);
+    this.world.particles.update(seconds, this.everyone(), eyes);
     this.me.cat.hasGuest = this.guestOn('');
     for (const [id, { cat }] of this.others) cat.hasGuest = this.guestOn(id);
     this.sky.setShadowReach(
@@ -891,7 +898,7 @@ export class Game {
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
-    this.decorations.update(this.seasonSeen, seconds, this.sky.dark, this.renderer.domElement.height);
+    this.world.decorations.update(this.seasonSeen, seconds, this.sky.dark, this.renderer.domElement.height);
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
@@ -906,8 +913,8 @@ export class Game {
     const { weatherNow, seasonNow, campWeather, sky } = this;
     const nature = natureOf(this.seasonSeen);
     seasonNow.update(nature, seconds);
-    this.island.plants.setNature(nature);
-    this.particles.nature = nature;
+    this.world.island.plants.setNature(nature);
+    this.world.particles.nature = nature;
     const time = this.clock.time(performance.now());
     const storm = campWeather && lightningAt(campWeather, time);
     const { weather: own } = this.settings;
@@ -929,7 +936,7 @@ export class Game {
   /** What there is to hear around the player. */
   private listen(seconds: number) {
     const { ears } = this.places();
-    const { campWeather, creatures, sky, weatherNow } = this;
+    const { campWeather, sky, weatherNow } = this;
     this.noises.update(seconds, this.everyone(), ears, this.me);
     this.ambience.update(seconds, {
       ears,
@@ -937,7 +944,7 @@ export class Game {
       weather: weatherNow.now,
       nature: natureOf(this.seasonSeen),
       lightning: campWeather && lightningAt(campWeather, this.now),
-      creatures,
+      creatures: this.world.creatures,
     });
   }
 
@@ -975,9 +982,10 @@ export class Game {
   private findOffer() {
     const { x, z } = this.body;
     let kind: Offer['kind'] | null = null;
-    if (this.playing && this.sinking === null && Math.hypot(x - RACK.x, z - RACK.z) < RACK_REACH) {
+    const rack = land.racks.find((one) => Math.hypot(x - one.x, z - one.z) < RACK_REACH);
+    if (this.playing && this.sinking === null && rack) {
       kind = this.me.cat.hasFloatie ? 'returnFloatie' : 'takeFloatie';
-      this.offerSpot.position.set(RACK.x, terrainHeight(RACK.x, RACK.z) + RACK_TOP, RACK.z);
+      this.offerSpot.position.set(rack.x, rack.y + RACK_TOP, rack.z);
     }
     const { angler } = this.me;
     if (angler.isFishing) {
@@ -1027,7 +1035,7 @@ export class Game {
       x: body.x + Math.sin(this.yaw) * distance,
       z: body.z + Math.cos(this.yaw) * distance,
     });
-    return CASTS.map(ahead).find(hasFish) ?? null;
+    return CASTS.map(ahead).find((spot) => hasFish(land, spot)) ?? null;
   }
 
   /** Where to throw back a catch, if there's water close by. */
@@ -1037,7 +1045,7 @@ export class Game {
       const yaw = this.yaw + turn;
       for (const distance of CASTS) {
         const spot = { x: this.body.x + Math.sin(yaw) * distance, z: this.body.z + Math.cos(yaw) * distance };
-        if (hasFish(spot)) return spot;
+        if (hasFish(land, spot)) return spot;
       }
     }
     return null;
@@ -1072,7 +1080,7 @@ export class Game {
   /** Whether the player's floatie carries them right now. */
   private get isFloating() {
     const { x, y, z } = this.body;
-    return this.me.cat.hasFloatie && y <= -FLOAT_DEPTH && terrainHeight(x, z) < -FLOAT_DEPTH;
+    return this.me.cat.hasFloatie && y <= -FLOAT_DEPTH && land.terrainHeight(x, z) < -FLOAT_DEPTH;
   }
 
   private findNeighbor() {
@@ -1162,7 +1170,7 @@ export class Game {
 
   private guestOn(id: string) {
     const visitor = this.visitors.get(id);
-    return visitor !== undefined && this.creatures.sitsOn(visitor);
+    return visitor !== undefined && this.world.creatures.sitsOn(visitor);
   }
 
   /** Whether the direction held only turns the cat for now, towards `yaw`. */
@@ -1206,17 +1214,20 @@ export class Game {
     const time = (this.sinking = sinking + seconds);
     const target = -WADE_DEPTH - 0.04 - sinkDepth(time, SINK_DEPTH - WADE_DEPTH);
     body.y += (target - body.y) * (1 - Math.exp(-14 * seconds));
-    if (floorHeight(body.x, body.z) > -SINK_DEPTH) {
-      const away = (DRIFT * seconds) / Math.hypot(body.x, body.z);
-      body.x += body.x * away;
-      body.z += body.z * away;
+    if (land.floorHeight(body.x, body.z) > -SINK_DEPTH) {
+      // Out to where the coast is further away
+      const from = (dx: number, dz: number) => land.coastDistance(body.x + dx, body.z + dz);
+      const [outX, outZ] = [from(1, 0) - from(-1, 0), from(0, 1) - from(0, -1)];
+      const away = (DRIFT * seconds) / Math.max(0.01, Math.hypot(outX, outZ));
+      body.x += outX * away;
+      body.z += outZ * away;
     }
     this.speed = 0;
     if (time < SINKING.gone) return;
     const { x, z } = this.pose();
-    const shore = shoreNear(x, z);
+    const shore = land.shoreNear(x, z);
     this.sinking = null;
-    const y = floorHeight(shore.x, shore.z) + WASHED_UP;
+    const y = land.floorHeight(shore.x, shore.z) + WASHED_UP;
     // Looking at the sea it came from
     Object.assign(body, { ...shore, ...STANDING, y, grounded: false });
     this.yaw = Math.atan2(x - shore.x, z - shore.z);
@@ -1282,12 +1293,13 @@ export class Game {
     }
     const before = { x: this.body.x, z: this.body.z };
     step(
+      land,
       this.body,
       { x, z, run: this.controls.run, jump, floats: this.me.cat.hasFloatie },
       seconds,
-      extrasIn(this.seasonSeen),
+      extras.in(this.seasonSeen),
     );
-    if (this.body.y <= -WADE_DEPTH && isDeep(this.body.x, this.body.z)) {
+    if (this.body.y <= -WADE_DEPTH && land.isDeep(this.body.x, this.body.z)) {
       this.sinking = 0;
       this.body.grounded = false;
       this.errand = this.before = this.seat = this.heading = null;

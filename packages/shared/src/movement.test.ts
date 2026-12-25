@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 
+import { DOCK } from './deck';
+import { CAMPFIRE, Land, SEA_REACH, WADE_DEPTH } from './land';
 import {
   DistanceBudget,
   FLOAT_DEPTH,
@@ -11,45 +13,39 @@ import {
   type Body,
   type MoveInput,
 } from './movement';
-import {
-  CAMPFIRE,
-  DOCK,
-  floorHeight,
-  isBlocked,
-  isDeep,
-  isOverDock,
-  PROPS,
-  SEA_END,
-  shoreNear,
-  SPAWN,
-  terrainHeight,
-  WADE_DEPTH,
-} from './world';
+import { beside } from './props';
 
 const FRAME = 1 / 60;
+const land = new Land({ kind: 'camp', seed: 5 });
+const { spawn: SPAWN, props: PROPS } = land;
+const dock = land.decks[0] ?? { x: 0, z: 0, rotation: 0, length: 0 };
+/** Along the dock, and out into the sea. */
+const out = { x: Math.sin(dock.rotation), z: Math.cos(dock.rotation) };
+const alongDock = (body: Body) => (body.x - dock.x) * out.x + (body.z - dock.z) * out.z;
 const still: MoveInput = { x: 0, z: 0, run: false, jump: false };
 
 function bodyAt(x: number, z: number): Body {
-  return { x, z, y: floorHeight(x, z), ...STANDING };
+  return { x, z, y: land.floorHeight(x, z), ...STANDING };
 }
 
 function walk(body: Body, input: Partial<MoveInput>, seconds: number, eachFrame?: () => void) {
   for (let time = 0; time < seconds; time += FRAME) {
-    step(body, { ...still, ...input }, FRAME);
+    step(land, body, { ...still, ...input }, FRAME);
     eachFrame?.();
   }
 }
 
 test('walking covers ground at walking speed', () => {
   const body = bodyAt(SPAWN.x, SPAWN.z);
-  walk(body, { z: 1 }, 1);
-  expect(body.z - SPAWN.z).toBeCloseTo(WALK_SPEED, 0);
+  walk(body, { x: Math.sin(land.heading), z: Math.cos(land.heading) }, 1);
+  expect(Math.hypot(body.x - SPAWN.x, body.z - SPAWN.z)).toBeCloseTo(WALK_SPEED, 0);
   expect(body.grounded).toBe(true);
 });
 
 test('the campfire is solid', () => {
   const body = bodyAt(SPAWN.x, SPAWN.z);
-  walk(body, { z: -1 }, 3, () => {
+  const away = Math.hypot(SPAWN.x, SPAWN.z);
+  walk(body, { x: -SPAWN.x / away, z: -SPAWN.z / away }, 3, () => {
     expect(Math.hypot(body.x - CAMPFIRE.x, body.z - CAMPFIRE.z)).toBeGreaterThan(0.95);
   });
 });
@@ -58,7 +54,7 @@ test('a jump comes back down', () => {
   const body = bodyAt(SPAWN.x, SPAWN.z);
   const ground = body.y;
   let highest = 0;
-  step(body, { ...still, jump: true }, FRAME);
+  step(land, body, { ...still, jump: true }, FRAME);
   walk(body, {}, 1.5, () => (highest = Math.max(highest, body.y - ground)));
   expect(highest).toBeGreaterThan(0.8);
   expect(body.y).toBeCloseTo(ground);
@@ -69,11 +65,11 @@ test('a jump keeps the speed it began with, whatever happens to the run key', ()
   const jumpLength = (run: boolean, runInAir: boolean) => {
     const body = bodyAt(SPAWN.x - 2, SPAWN.z);
     walk(body, { x: 1, run }, 0.4);
-    step(body, { ...still, x: 1, run, jump: true }, FRAME);
+    step(land, body, { ...still, x: 1, run, jump: true }, FRAME);
     const from = body.x;
     let frames = 0;
     while (!body.grounded) {
-      step(body, { ...still, x: 1, run: runInAir }, FRAME);
+      step(land, body, { ...still, x: 1, run: runInAir }, FRAME);
       frames++;
     }
     return (body.x - from) / (frames * FRAME);
@@ -99,98 +95,111 @@ test('speeding up and slowing down take a moment, but not a long one', () => {
 
 test('nobody speeds up to a run in the air', () => {
   const body = bodyAt(SPAWN.x, SPAWN.z);
-  step(body, { ...still, x: 1, run: true, jump: true }, FRAME);
+  step(land, body, { ...still, x: 1, run: true, jump: true }, FRAME);
   walk(body, { x: 1, run: true }, 0.4);
   expect(body.grounded).toBe(false);
   expect(Math.hypot(body.vx, body.vz)).toBeCloseTo(WALK_SPEED);
 });
 
 test('the dock can be walked onto from the beach, and off its end into the sea', () => {
-  const body = bodyAt(0, DOCK.minZ - 3);
-  while (body.z < DOCK.maxZ - 0.2) step(body, { ...still, z: 1, run: true }, FRAME);
+  const start = beside(dock, dock.rotation, -3);
+  const body = bodyAt(start.x, start.z);
+  while (alongDock(body) < dock.length - 0.2) step(land, body, { ...still, ...out, run: true }, FRAME);
   expect(body.y).toBeCloseTo(DOCK.top);
-  walk(body, { z: 1, run: true }, 0.8);
-  expect(isDeep(body.x, body.z)).toBe(true);
+  walk(body, { ...out, run: true }, 0.8);
+  expect(land.isDeep(body.x, body.z)).toBe(true);
   expect(body.y).toBeLessThan(-WADE_DEPTH);
 });
 
 test('the beach goes on into shallows to wade in, slower with every step, and then drops off', () => {
-  // Away from the dock
-  for (const angle of [0, 1, 2.6, 4, 5.5]) {
-    const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
-    const heights = Array.from({ length: 300 }, (_, i) => terrainHeight(dx * (36 + i / 10), dz * (36 + i / 10)));
-    const width = (from: number, to: number) => heights.filter((y) => y < -from && y >= -to).length / 10;
-    // Up to the chin, for a few metres
-    expect(width(0.3, WADE_DEPTH)).toBeGreaterThan(2.5);
-    // And over a cat's head within a metre
-    expect(width(WADE_DEPTH, 1.4)).toBeLessThan(1);
-  }
-  const body = bodyAt(40, 0);
-  walk(body, { x: 1 }, 0.3);
-  while (body.y > -0.55) step(body, { ...still, x: 1 }, FRAME);
+  // Next to the dock
+  const start = beside(dock, dock.rotation, -4, -6);
+  const heights = Array.from({ length: 300 }, (_, i) => {
+    const { x, z } = beside(start, dock.rotation, i / 10);
+    return land.terrainHeight(x, z);
+  });
+  const width = (from: number, to: number) => heights.filter((y) => y < -from && y >= -to).length / 10;
+  // Up to the chin, for a few metres
+  expect(width(0.3, WADE_DEPTH)).toBeGreaterThan(1.8);
+  // And over a cat's head within a metre or so
+  expect(width(WADE_DEPTH, 1.4)).toBeLessThan(1.5);
+  const body = bodyAt(start.x, start.z);
+  while (body.y > -0.55) step(land, body, { ...still, ...out }, FRAME);
   expect(body.grounded).toBe(true);
-  expect(body.vx).toBeLessThan(WALK_SPEED * 0.65);
-  expect(body.vx).toBeGreaterThan(WALK_SPEED * 0.5);
+  const speed = Math.hypot(body.vx, body.vz);
+  expect(speed).toBeLessThan(WALK_SPEED * 0.65);
+  expect(speed).toBeGreaterThan(WALK_SPEED * 0.5);
 });
 
 test('a floatie carries its wearer from the beach or the dock to the end of the sea, and back', () => {
   const swim = (body: Body, input: Partial<MoveInput>, seconds: number) =>
     walk(body, { ...input, floats: true }, seconds, () => {
       expect(body.y).toBeGreaterThanOrEqual(-FLOAT_DEPTH);
-      expect(isReachable(body.x, body.y, body.z)).toBe(true);
+      expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
     });
-  const body = bodyAt(38, 0);
-  swim(body, { x: 1 }, 20);
-  expect(Math.hypot(body.x, body.z)).toBeGreaterThan(SEA_END - 0.5);
-  expect(Math.hypot(body.x, body.z)).toBeLessThanOrEqual(SEA_END);
+  const start = beside(dock, dock.rotation, 0, -6);
+  const body = bodyAt(start.x, start.z);
+  swim(body, out, 20);
+  expect(land.coastDistance(body.x, body.z)).toBeGreaterThan(SEA_REACH - 0.6);
+  expect(land.coastDistance(body.x, body.z)).toBeLessThanOrEqual(SEA_REACH);
   expect(body.y).toBe(-FLOAT_DEPTH);
   // Nobody jumps off the water
   swim(body, { jump: true }, 0.5);
   expect(body.y).toBe(-FLOAT_DEPTH);
-  swim(body, { x: -1 }, 20);
+  swim(body, { x: -out.x, z: -out.z }, 20);
   expect(body.y).toBeGreaterThan(0.5);
 
-  const diver = bodyAt(0, DOCK.maxZ - 1);
-  swim(diver, { z: 1, run: true }, 1.5);
-  expect(diver.z).toBeGreaterThan(DOCK.maxZ);
+  const end = beside(dock, dock.rotation, dock.length - 1);
+  const diver = bodyAt(end.x, end.z);
+  swim(diver, { ...out, run: true }, 1.5);
+  expect(alongDock(diver)).toBeGreaterThan(dock.length);
   expect(diver.y).toBe(-FLOAT_DEPTH);
 });
 
-test('whoever goes under washes up on dry, free sand', () => {
-  for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
-    for (const distance of [50, 58, SEA_END]) {
-      const [x, z] = [Math.cos(angle) * distance, Math.sin(angle) * distance];
-      const shore = shoreNear(x, z);
-      expect(terrainHeight(shore.x, shore.z)).toBeGreaterThan(0.3);
-      expect(terrainHeight(shore.x, shore.z)).toBeLessThan(1);
-      expect(isBlocked(shore.x, shore.z) || isOverDock(shore.x, shore.z)).toBe(false);
-      expect(Math.hypot(shore.x - x, shore.z - z)).toBeLessThan(distance - 30);
+test('whoever goes under washes up on dry, free sand that they get home from', () => {
+  for (const island of [land, new Land({ kind: 'camp', seed: 21 }), new Land({ kind: 'hub', seed: 4 })]) {
+    let tried = 0;
+    for (let x = -island.half; x < island.half; x += 5.3) {
+      for (let z = -island.half; z < island.half; z += 5.3) {
+        if (!island.isDeep(x, z) || island.isTooFar(x, z)) continue;
+        tried++;
+        const shore = island.shoreNear(x, z);
+        const height = island.terrainHeight(shore.x, shore.z);
+        expect(height).toBeGreaterThan(0.3);
+        expect(height).toBeLessThan(1.4);
+        expect(island.isBlocked(shore.x, shore.z) || island.deckAt(shore.x, shore.z) !== null).toBe(false);
+        expect(island.isHome(shore)).toBe(true);
+      }
     }
+    expect(tried).toBeGreaterThan(200);
   }
 });
 
-test('running in any direction ends in the sea, never in a prop or a place the server refuses', () => {
+test('running in any direction never ends in a prop or a place the server refuses', () => {
   for (let angle = 0; angle < Math.PI * 2; angle += 0.1) {
     const body = bodyAt(SPAWN.x, SPAWN.z);
     const input = { x: Math.cos(angle), z: Math.sin(angle), run: true, jump: false };
-    for (let time = 0; time < 20 && !isDeep(body.x, body.z); time += FRAME) {
-      step(body, input, FRAME);
-      expect(isReachable(body.x, body.y, body.z)).toBe(true);
+    for (let time = 0; time < 25 && !land.isDeep(body.x, body.z); time += FRAME) {
+      step(land, body, input, FRAME);
+      expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
     }
-    // Tents are there to walk into
-    for (const prop of PROPS.filter(({ kind }) => kind !== 'tent')) {
+    // Tents are there to walk into, and bridges to walk on
+    for (const prop of PROPS.filter(({ kind }) => kind !== 'tent' && kind !== 'rail')) {
       expect(Math.hypot(body.x - prop.x, body.z - prop.z)).toBeGreaterThan(prop.radius * 0.9);
     }
   }
 });
 
 test('the server refuses the open sea, the sky and the underground', () => {
-  const ground = floorHeight(SPAWN.x, SPAWN.z);
-  expect(isReachable(SPAWN.x, ground, SPAWN.z)).toBe(true);
-  expect(isReachable(SPAWN.x, ground + 5, SPAWN.z)).toBe(false);
-  expect(isReachable(SPAWN.x, ground - 1, SPAWN.z)).toBe(false);
-  expect(isReachable(SEA_END + 1, 0, 0)).toBe(false);
-  expect(isReachable(60, -4, 0)).toBe(false);
+  const ground = land.floorHeight(SPAWN.x, SPAWN.z);
+  expect(isReachable(land, SPAWN.x, ground, SPAWN.z)).toBe(true);
+  expect(isReachable(land, SPAWN.x, ground + 5, SPAWN.z)).toBe(false);
+  expect(isReachable(land, SPAWN.x, ground - 1, SPAWN.z)).toBe(false);
+  const far = beside(dock, dock.rotation, dock.length + SEA_REACH + 5);
+  expect(isReachable(land, far.x, 0, far.z)).toBe(false);
+  const near = beside(dock, dock.rotation, dock.length + 3);
+  expect(isReachable(land, near.x, 0, near.z)).toBe(true);
+  expect(isReachable(land, near.x, -4, near.z)).toBe(false);
 });
 
 test('running is within the budget, teleporting is not', () => {

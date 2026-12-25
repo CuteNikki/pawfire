@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
-import { isOverDock, terrainHeight, type Pose } from '@campfire/shared';
+import type { Pose } from '@campfire/shared';
 
 import { SINKING, splashing } from './cat-poses';
 import { tinted } from './daylight';
+import { land } from './here';
 import { makeWakeMaterial, Wake } from './wake';
 import type { Soaked } from './wet';
 
@@ -28,7 +29,7 @@ const EVERY = 1.5;
 const HARD = 1.5;
 
 /** Whether there's water at a spot, and nothing over it. */
-const isWet = (x: number, z: number) => terrainHeight(x, z) < -0.04 && !isOverDock(x, z);
+const isWet = (x: number, z: number) => land.terrainHeight(x, z) < -0.04 && !land.deckAt(x, z);
 
 /** Rings and trails on the water, and drops in the air. */
 export class Splashes {
@@ -213,7 +214,7 @@ export class Splashes {
       } else if (drop.size > 0) {
         drop.speed.y -= GRAVITY * seconds;
         drop.at.addScaledVector(drop.speed, seconds);
-        if (drop.at.y < Math.max(0, terrainHeight(drop.at.x, drop.at.z))) drop.size = 0;
+        if (drop.at.y < Math.max(0, land.terrainHeight(drop.at.x, drop.at.z))) drop.size = 0;
       }
       this.helper.position.copy(drop.at);
       this.helper.scale.setScalar(drop.size);

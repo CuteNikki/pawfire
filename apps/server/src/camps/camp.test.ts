@@ -1,23 +1,29 @@
 import { describe, expect, test } from 'bun:test';
 
 import {
+  beside,
   CATCHES,
   DAY_LENGTH,
-  DOCK,
-  floorHeight,
+  EVERYONES_CAMP,
   hasAurora,
   hourAt,
-  isBlocked,
+  Land,
+  landOf,
   MAX_PLAYERS,
   randomLook,
-  shoreNear,
-  SPAWN,
   SPELL,
   type Pose,
   type ServerEvent,
 } from '@campfire/shared';
 
 import { Camp } from './camp';
+
+const land = new Land(landOf(EVERYONES_CAMP));
+const SPAWN = land.spawn;
+const [dock] = land.decks;
+if (!dock) throw new Error('No dock');
+/** A spot along the dock, or out at sea. */
+const along = (distance: number) => beside(dock, dock.rotation, distance);
 
 function setup() {
   const clock = { now: 0 };
@@ -32,7 +38,7 @@ function setup() {
   return { camp, clock, join };
 }
 
-const poseAt = (x: number, z: number): Pose => ({ x, y: floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true });
+const poseAt = (x: number, z: number): Pose => ({ x, y: land.floorHeight(x, z), z, yaw: 0, speed: 0, grounded: true });
 
 test('players learn who is there, who comes and who goes', () => {
   const { camp, join } = setup();
@@ -59,6 +65,25 @@ test('moves are sent together, and only when there are any', () => {
   expect(anna.length).toBe(length);
 });
 
+test('another island takes everyone back to the fire', () => {
+  const owned = new Camp(() => 0, undefined, undefined, { ...EVERYONES_CAMP, code: 'ABC' }, { account: 'mia' });
+  const inbox: ServerEvent[] = [];
+  const send = (event: ServerEvent) => void inbox.push(structuredClone(event));
+  const at = poseAt(along(5).x, along(5).z);
+  owned.join('mia', { type: 'join', name: 'mia', look: randomLook(), camp: 'ABC', browser: null, at }, send, 'mia');
+  expect(inbox[0]).toMatchObject({ players: [{ pose: at }] });
+  const { code: _, ...details } = { ...EVERYONES_CAMP, name: 'Elsewhere', size: 4 as const };
+  owned.handle('mia', { type: 'details', details });
+  expect(inbox.at(-1)).toMatchObject({ type: 'about', about: { name: 'Elsewhere' } });
+  owned.handle('mia', { type: 'details', details: { ...details, seed: 77 } });
+  const { spawn } = new Land(landOf({ seed: 77 }));
+  expect(inbox.slice(-2)).toMatchObject([
+    { type: 'about', about: { seed: 77 } },
+    { type: 'correct', pose: { x: spawn.x, z: spawn.z } },
+  ]);
+  expect(owned.land.seed).toBe(77);
+});
+
 test('a teleport is undone and nobody else sees it', () => {
   const { camp, clock, join } = setup();
   const anna = join('anna');
@@ -73,9 +98,9 @@ test('a teleport is undone and nobody else sees it', () => {
 
 test('someone who lost the connection comes back where they were, if that is a real place', () => {
   const { join } = setup();
-  const dock = poseAt(0, 50);
-  expect(join('anna', dock)[0]).toMatchObject({ players: [{ pose: dock }] });
-  const ben = join('ben', { ...dock, y: 90 })[0];
+  const there = poseAt(along(12).x, along(12).z);
+  expect(join('anna', there)[0]).toMatchObject({ players: [{ pose: there }] });
+  const ben = join('ben', { ...there, y: 90 })[0];
   expect(ben?.type === 'welcome' && ben.players[1]?.pose.y).toBeLessThan(5);
 });
 
@@ -109,7 +134,7 @@ test('a camp fills up, with everyone on a free spot of their own', () => {
   if (welcome?.type !== 'welcome') throw new Error('No welcome');
   const spots = welcome.players.map(({ pose }) => pose);
   for (const spot of spots) {
-    expect(isBlocked(spot.x, spot.z)).toBe(false);
+    expect(land.isBlocked(spot.x, spot.z)).toBe(false);
     for (const other of spots) {
       if (other !== spot) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(0.3);
     }
@@ -200,12 +225,12 @@ test('a whisper reaches one player and nobody else', () => {
 
 test('whoever goes under in deep water comes back on the beach, and nowhere else', () => {
   const { camp, clock, join } = setup();
-  const [x, z] = [58, 0];
+  const { x, z } = along(dock.length + 6);
   const mia = join('mia', { x, y: -1.8, z, yaw: 0, speed: 0, grounded: false });
   clock.now = 100;
-  const shore = shoreNear(x, z);
-  const back = { ...shore, y: floorHeight(shore.x, shore.z) + 0.5, yaw: 0, speed: 0, grounded: false };
-  camp.handle('mia', { type: 'move', pose: { ...back, x: -back.x, z: -back.z } });
+  const shore = land.shoreNear(x, z);
+  const back = { ...shore, y: land.floorHeight(shore.x, shore.z) + 0.5, yaw: 0, speed: 0, grounded: false };
+  camp.handle('mia', { type: 'move', pose: poseAt(0, 5) });
   expect(mia.at(-1)?.type).toBe('correct');
   mia.length = 0;
   camp.handle('mia', { type: 'move', pose: back });
@@ -345,8 +370,10 @@ test('a new look shows to everyone, also to those who join later', () => {
 });
 
 describe('fishing', () => {
-  const DOCK_END = { x: 0, z: DOCK.maxZ - 0.5 };
-  const spot = { x: 0, z: DOCK.maxZ + 4 };
+  const DOCK_END = along(dock.length - 0.5);
+  const STEP_BACK = along(dock.length - 1.5);
+  const far = along(dock.length + 22);
+  const spot = along(dock.length + 4);
   const angler = () => {
     const game = setup();
     const anna = game.join('anna');
@@ -395,7 +422,7 @@ describe('fishing', () => {
     camp.handle('ben', { type: 'emote', emote: 'sit' });
     expect(anna.filter((event) => event.type === 'fishing' && event.at === null)).toEqual([]);
     clock.now += 500;
-    camp.handle('ben', { type: 'move', pose: poseAt(DOCK_END.x, DOCK_END.z - 1) });
+    camp.handle('ben', { type: 'move', pose: poseAt(STEP_BACK.x, STEP_BACK.z) });
     expect(last(anna)).toEqual({ type: 'fishing', id: 'ben', at: null });
     camp.handle('ben', { type: 'cast', at: spot });
     camp.handle('ben', { type: 'emote', emote: 'dance' });
@@ -421,13 +448,13 @@ describe('fishing', () => {
     expect(caught).not.toBeNull();
 
     clock.now += 500;
-    camp.handle('ben', { type: 'move', pose: poseAt(DOCK_END.x, DOCK_END.z - 1) });
+    camp.handle('ben', { type: 'move', pose: poseAt(STEP_BACK.x, STEP_BACK.z) });
     expect(join('cleo')[0]).toMatchObject({ players: [{ carries: null }, { carries: caught }, {}] });
     // There's no room for another one
     camp.handle('ben', { type: 'cast', at: spot });
     expect(last(ben)).toEqual({ type: 'fishing', id: 'ben', at: null });
 
-    camp.handle('ben', { type: 'release', at: { x: 0, z: 80 } });
+    camp.handle('ben', { type: 'release', at: far });
     expect(last(anna)?.type).not.toBe('release');
     camp.handle('ben', { type: 'release', at: spot });
     expect(last(anna)).toEqual({ type: 'release', id: 'ben', at: spot });
@@ -436,7 +463,7 @@ describe('fishing', () => {
   });
 
   test('nobody fishes on land or across the sea', () => {
-    for (const at of [SPAWN, { x: 0, z: 80 }]) {
+    for (const at of [SPAWN, far]) {
       const { camp, clock, join } = setup();
       const ben = join('ben', poseAt(DOCK_END.x, DOCK_END.z));
       camp.handle('ben', { type: 'cast', at });

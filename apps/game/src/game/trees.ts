@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, PROPS, type PropKind } from '@campfire/shared';
+import { between, createRandom, type PropKind } from '@campfire/shared';
 
+import { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
+import { land } from './here';
 import { clump } from './plants';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
 import { BLOSSOM, FALL_LEAVES, seasonal, shedding } from './seasons';
@@ -12,27 +14,35 @@ import { painted, toon } from './toon';
 
 export const BARK = '#7a5238';
 
+/** How wide the squares are that they are drawn in, in metres. */
+const SQUARE = 40;
+
 /** The props of one kind, as copies of one shape, each a little tinted. */
 export function standing(
   kind: PropKind,
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
   tint: string,
-  shape = 0,
+  { shape = 0, shadows }: { shape?: number; shadows?: THREE.Material } = {},
 ) {
-  const props = PROPS.filter((prop) => prop.kind === kind && prop.shape === shape);
-  const mesh = new THREE.InstancedMesh(geometry, material, props.length);
+  const props = land.props.filter((prop) => prop.kind === kind && prop.shape === shape);
+  const [matrices, colors] = [new Float32Array(props.length * 16), new Float32Array(props.length * 3)];
   const matrix = new THREE.Matrix4();
+  const [white, tinted] = [new THREE.Color('#fff'), new THREE.Color(tint)];
   props.forEach((prop, i) => {
     place(matrix, prop, prop.rotation, prop.scale);
-    mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, new THREE.Color('#fff').lerp(new THREE.Color(tint), (i * 0.37) % 1));
+    matrix.toArray(matrices, i * 16);
+    white
+      .clone()
+      .lerp(tinted, (i * 0.37) % 1)
+      .toArray(colors, i * 3);
   });
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.layers.set(SUN_ONLY);
-  mesh.computeBoundingSphere();
-  return mesh;
+  return new Crowd(geometry, material, matrices, colors, props.length, {
+    square: SQUARE,
+    castShadow: true,
+    layer: SUN_ONLY,
+    ...(shadows && { shadows }),
+  });
 }
 
 /** How many corners the edge of a pine's layer has. */
@@ -147,13 +157,13 @@ export function makeOaks(air: Air) {
   );
   const material = toon({ vertexColors: true, side: THREE.DoubleSide });
   const leafy = shedding(seasonal(sway(material, air, 0.0018), 'oak', OAK_TINTS));
-  const oaks = standing(
+  // Bare branches cast the shadow of bare branches
+  const shadows = shedding(new THREE.MeshDepthMaterial());
+  return standing(
     'oak',
     mergeGeometries([...crown, ...wood]),
     snowy(sameFromBehind(seeThrough(leafy, air)), 0.3),
     '#e6f0b8',
+    { shadows },
   );
-  // Bare branches cast the shadow of bare branches
-  oaks.customDepthMaterial = shedding(new THREE.MeshDepthMaterial());
-  return oaks;
 }

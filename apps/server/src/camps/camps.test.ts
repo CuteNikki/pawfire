@@ -12,7 +12,14 @@ import { campRoutes } from './routes';
 /** These need a database of their own, which they empty: see the README. */
 const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
-const details: CampDetails = { name: 'Cozy corner', isPublic: true, accountsOnly: false, size: 2, tags: ['chill'] };
+const details: CampDetails = {
+  name: 'Cozy corner',
+  isPublic: true,
+  accountsOnly: false,
+  size: 2,
+  tags: ['chill'],
+  seed: 4_294_967_295,
+};
 
 function join(camp: Camp, id: string, account: string | null = null) {
   const inbox: ServerEvent[] = [];

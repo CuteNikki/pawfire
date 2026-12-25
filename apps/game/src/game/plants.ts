@@ -1,27 +1,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {
-  between,
-  createRandom,
-  DOCK,
-  isOnPath,
-  isUnderTent,
-  pathDistance,
-  PROPS,
-  ROCKS,
-  terrainHeight,
-  woods,
-  type Nature,
-} from '@campfire/shared';
+import { beside, between, createRandom, isUnderTent, ROCKS, seenFrom, type Nature } from '@campfire/shared';
 
+import type { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
+import { sandLine } from './ground';
+import { land } from './here';
 import {
   giveWay,
   isFree,
   leaves,
   litFromAbove,
   makeBeds,
+  onGround,
   patches,
   place,
   randomSpot,
@@ -29,7 +21,7 @@ import {
   sameFromBehind,
   scatter,
   seeThrough,
-  spotIn,
+  spotsIn,
   sway,
   type Air,
   type Bed,
@@ -44,7 +36,7 @@ const meadow = new THREE.Color('#a3c962');
 const shade = new THREE.Color('#69a656');
 
 export function grassColor(x: number, z: number) {
-  return new THREE.Color().lerpColors(grass, meadow, patches(x, z)).lerp(shade, woods(x, z) * 0.6);
+  return new THREE.Color().lerpColors(grass, meadow, patches(x, z)).lerp(shade, land.woods(x, z) * 0.6);
 }
 
 /** For the grass and the ground under it. */
@@ -85,7 +77,11 @@ export interface Loose extends Spot {
 
 /** Whether flowers would grow there: on grass, out of the woods. */
 const isMeadow = (spot: Spot, margin: number) =>
-  spot.y > 1.2 && woods(spot.x, spot.z) < 0.35 && isFree(spot, margin, 9);
+  spot.y > 1.2 && land.woods(spot.x, spot.z) < 0.35 && isFree(spot, margin, 2.4);
+
+/** Everything below is counted for an island with this much land, in square metres. */
+const LAND = 5000;
+const many = (count: number) => Math.round((count * land.area) / LAND);
 
 /** Triangles with their light coming from straight above, for `leaves`. */
 function flat(corners: number[], color: THREE.ColorRepresentation = '#fff') {
@@ -148,6 +144,19 @@ export function clump(random: () => number, [x, y, z]: readonly number[], size: 
   return geometry;
 }
 
+/** How far away the small ones can be seen, in metres. */
+const FAR = {
+  grass: 46,
+  flowers: 52,
+  bushes: 130,
+  ferns: 52,
+  mushrooms: 36,
+  reeds: 70,
+  pebbles: 40,
+  shells: 34,
+  fallen: 44,
+};
+
 function makeGrass(room: Room, air: Air) {
   const random = createRandom(77);
   const blades = [0, 1, 2, 3, 4].map((i) => {
@@ -159,11 +168,12 @@ function makeGrass(room: Room, air: Air) {
   return scatter(
     mergeGeometries(blades),
     frosted(seasonal(leaves(air, 0.9, [0.24, 0.35]), 'grass', GRASS_TINTS), 0.72),
-    26000,
+    many(26_000),
     (matrix, color) => {
       const spot = randomSpot(random);
-      if (spot.y < 1.05 || Math.hypot(spot.x, spot.z) < 7.5 || isOnPath(spot.x, spot.z, 0.2)) return false;
-      if (isUnderTent(spot.x, spot.z, 0.08)) return false;
+      if (spot.y < sandLine(spot.x, spot.z) + 0.13 || land.bareDistance(spot.x, spot.z) < 0.2) return false;
+      if (Math.hypot(spot.x, spot.z) < land.clearing + 0.9 || land.deckAt(spot.x, spot.z)) return false;
+      if (isUnderTent(land, spot.x, spot.z, 0.08)) return false;
       // Tall and thick in some places, short and thin in others
       const lush = THREE.MathUtils.smoothstep(patches(spot.x * 2.3 + 9, spot.z * 2.3), 0.35, 0.8);
       if (random() > 0.25 + lush * 0.75 || !room.isFree(spot, 0.02)) return false;
@@ -171,11 +181,12 @@ function makeGrass(room: Room, air: Air) {
       color.copy(grassColor(spot.x, spot.z)).multiplyScalar(between(random, 0.9, 1.12));
       return true;
     },
+    { far: FAR.grass },
   );
 }
 
 /** Remembers where its flowers are, for the bees. */
-function makeDaisies(room: Room, air: Air, found: Loose[], taken: Bed[]) {
+function makeDaisies(room: Room, air: Air, loose: Loose[], taken: Bed[]) {
   const random = createRandom(31);
   const petals = [0, 1, 2, 3, 4].map((i) =>
     new THREE.SphereGeometry(0.05, 6, 4)
@@ -187,13 +198,16 @@ function makeDaisies(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   const heart = painted(new THREE.SphereGeometry(0.035, 6, 5).translate(0, 0.255, 0), '#ffd766');
   const stem = painted(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5).translate(0, 0.12, 0), '#6aa84f');
   const colors = ['#ffffff', '#ffc4d0', '#ffd98a', '#c9c2ff'];
-  const beds = makeBeds(random, 22, [1, 3.6], (spot) => isMeadow(spot, 1), taken);
+  const beds = makeBeds(random, many(22), [1, 3.6], (spot) => isMeadow(spot, 1), taken);
+  const inBeds = spotsIn(random, beds);
   const blooming = growing(sway(toon({ vertexColors: true }), air, 0.3), SIZES.daisies);
   const material = frosted(giveWay(blooming, air, 0.25, 0.35), 0.4);
-  return scatter(mergeGeometries([bloom, heart, stem]), material, 900, (matrix, color) => {
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     // A few grow on their own, anywhere in the grass
-    const { bed, ...spot } = random() < 0.12 ? { ...randomSpot(random), bed: null } : spotIn(random, beds);
-    if (spot.y < 1.1 || !isFree(spot, 0.2, 7.5) || (!bed && woods(spot.x, spot.z) > 0.4)) return false;
+    const found = random() < 0.12 ? { ...randomSpot(random), bed: null } : inBeds();
+    if (!found) return false;
+    const { bed, ...spot } = found;
+    if (spot.y < 1.1 || !isFree(spot, 0.2, 0.9) || (!bed && land.woods(spot.x, spot.z) > 0.4)) return false;
     const scale = between(random, 0.8, 1.35);
     if (!room.take(spot, 0.085 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
@@ -201,9 +215,10 @@ function makeDaisies(room: Room, air: Air, found: Loose[], taken: Bed[]) {
     const kind = bed && random() < 0.8 ? beds.indexOf(bed) : Math.floor(random() * colors.length);
     const petals = colors[kind % colors.length] ?? '#fff';
     color.set(petals);
-    found.push({ ...spot, y: spot.y + 0.27 * scale, kind: 'petal', colors: [petals], radius: 0 });
+    loose.push({ ...spot, y: spot.y + 0.27 * scale, kind: 'petal', colors: [petals], radius: 0 });
     return true;
-  });
+  };
+  return scatter(mergeGeometries([bloom, heart, stem]), material, many(900), put, { far: FAR.flowers });
 }
 
 const LAVENDER = ['#9a80e0', '#b79cf2'];
@@ -233,17 +248,21 @@ function makeLavender(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   const colors = ['#ffffff', '#e2ecff', '#ffe4fb'];
   const blooming = growing(sway(toon({ vertexColors: true }), air, 0.25), SIZES.lavender);
   const material = frosted(giveWay(blooming, air, 0.3, 0.45), 0.4);
-  const beds = makeBeds(random, 8, [1.2, 2.4], (spot) => isMeadow(spot, 1.2), taken);
-  return scatter(mergeGeometries(stalks), material, 520, (matrix, color) => {
-    const { bed: _, ...spot } = spotIn(random, beds);
-    if (spot.y < 1.1 || !isFree(spot, 0.3)) return false;
+  const inBeds = spotsIn(
+    random,
+    makeBeds(random, many(8), [1.2, 2.4], (spot) => isMeadow(spot, 1.2), taken),
+  );
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
+    const spot = inBeds();
+    if (!spot || spot.y < 1.1 || !isFree(spot, 0.3)) return false;
     const scale = between(random, 0.85, 1.35);
     if (!room.take(spot, 0.11 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
     color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
-    found.push({ ...spot, y: spot.y + 0.44 * scale, kind: 'petal', colors: LAVENDER, radius: 0 });
+    found.push({ x: spot.x, y: spot.y + 0.44 * scale, z: spot.z, kind: 'petal', colors: LAVENDER, radius: 0 });
     return true;
-  });
+  };
+  return scatter(mergeGeometries(stalks), material, many(520), put, { far: FAR.flowers });
 }
 
 const TULIPS = ['#f2596b', '#ffb84d', '#ff9dbb', '#fff3e2', '#b98ae0'];
@@ -270,10 +289,13 @@ function makeTulips(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   );
   const blooming = growing(sway(toon({ vertexColors: true }), air, 0.2), SIZES.tulips);
   const material = frosted(giveWay(blooming, air, 0.25, 0.4), 0.4);
-  const beds = makeBeds(random, 14, [0.7, 1.9], (spot) => isMeadow(spot, 0.8), taken);
-  return scatter(mergeGeometries([...petals, stem, ...blades]), material, 460, (matrix, color) => {
-    const { bed, ...spot } = spotIn(random, beds);
-    if (spot.y < 1.1 || !isFree(spot, 0.2, 7.5)) return false;
+  const beds = makeBeds(random, many(14), [0.7, 1.9], (spot) => isMeadow(spot, 0.8), taken);
+  const inBeds = spotsIn(random, beds);
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
+    const inBed = inBeds();
+    if (!inBed) return false;
+    const { bed, ...spot } = inBed;
+    if (spot.y < 1.1 || !isFree(spot, 0.2, 0.9)) return false;
     const scale = between(random, 0.85, 1.3);
     if (!room.take(spot, 0.07 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
@@ -282,7 +304,8 @@ function makeTulips(room: Room, air: Air, found: Loose[], taken: Bed[]) {
     color.set(petals);
     found.push({ ...spot, y: spot.y + 0.33 * scale, kind: 'petal', colors: [petals], radius: 0 });
     return true;
-  });
+  };
+  return scatter(mergeGeometries([...petals, stem, ...blades]), material, many(460), put, { far: FAR.flowers });
 }
 
 /** Leaves on the ground in fall, most of them under the trees they came from. */
@@ -299,16 +322,17 @@ function makeFallen() {
     return [stalk, low, high, stalk, high, tip].flat();
   };
   const leaf = flat([...side(-1), ...side(1)]);
-  const oaks = PROPS.filter(({ kind }) => kind === 'oak');
+  const oaks = land.props.filter(({ kind }) => kind === 'oak');
   const material = growing(sameFromBehind(litFromAbove({ side: THREE.DoubleSide })), SIZES.fallen);
-  return scatter(leaf, material, 2600, (matrix, color) => {
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     const oak = random() < 0.62 ? oaks[Math.floor(random() * oaks.length)] : undefined;
     const [turn, away] = [random() * Math.PI * 2, (oak?.scale ?? 0) * 3.4 * Math.sqrt(random())];
     const spot = oak
       ? { x: oak.x + Math.cos(turn) * away, y: 0, z: oak.z + Math.sin(turn) * away }
       : randomSpot(random);
-    spot.y = terrainHeight(spot.x, spot.z);
-    if (spot.y < 0.5 || isUnderTent(spot.x, spot.z, 0.05) || Math.hypot(spot.x, spot.z) < CLEARED) return false;
+    spot.y = land.terrainHeight(spot.x, spot.z);
+    if (spot.y < 0.5 || Math.hypot(spot.x, spot.z) < CLEARED || land.deckAt(spot.x, spot.z)) return false;
+    if (isUnderTent(land, spot.x, spot.z, 0.05)) return false;
     place(
       matrix,
       { ...spot, y: spot.y + between(random, 0.025, 0.05) },
@@ -318,7 +342,8 @@ function makeFallen() {
     color.set((oak ? drawn(FALL_LEAVES, oak) : FALL_LEAVES[Math.floor(random() * FALL_LEAVES.length)]) ?? '#fff');
     color.multiplyScalar(between(random, 0.82, 1.08));
     return true;
-  });
+  };
+  return scatter(leaf, material, many(2600), put, { far: FAR.fallen });
 }
 /** Nothing lies this close to the fire, in metres. */
 const CLEARED = 2;
@@ -353,25 +378,26 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
   const material = snowy(sameFromBehind(seeThrough(seasonal(leafy, 'bush', BUSH_TINTS), air)), 0.3);
   // Thickets along the edge of the woods
   const isEdge = (spot: Spot) => {
-    const depth = woods(spot.x, spot.z);
-    return spot.y > 1.1 && depth > 0.1 && depth < 0.75 && isFree(spot, 0.8, 11);
+    const depth = land.woods(spot.x, spot.z);
+    return spot.y > 1.1 && depth > 0.1 && depth < 0.75 && isFree(spot, 0.8, 4.4);
   };
-  const beds = makeBeds(random, berries ? 7 : 17, [1.1, 2.2], isEdge, taken);
-  const mesh = scatter(mergeGeometries(parts), material, berries ? 30 : 90, (matrix, color) => {
-    const { bed, ...spot } = spotIn(random, beds);
+  const inBeds = spotsIn(random, makeBeds(random, many(berries ? 7 : 17), [1.1, 2.2], isEdge, taken));
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
+    const inBed = inBeds();
+    if (!inBed) return false;
+    const { bed, ...spot } = inBed;
     // Big in the middle, small around it, and grown into each other
     const middle = 1 - Math.hypot(bed.x - spot.x, bed.z - spot.z) / bed.radius;
     const scale = between(random, 0.55, 0.85) + Math.max(0, middle) * 0.75;
-    if (spot.y < 1 || !isFree(spot, 0.6, 10)) return false;
+    if (spot.y < 1 || !isFree(spot, 0.6, 3.4)) return false;
     if (!room.take(spot, 0.6 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
     color.set('#fff').multiplyScalar(between(random, 0.9, 1.06));
     found.push({ ...spot, y: spot.y + 0.4 * scale, kind: 'leaf', colors, radius: 0.5 * scale });
     return true;
-  });
-  mesh.castShadow = true;
-  mesh.layers.set(SUN_ONLY);
-  return mesh;
+  };
+  const options = { far: FAR.bushes, castShadow: true, layer: SUN_ONLY };
+  return scatter(mergeGeometries(parts), material, many(berries ? 30 : 90), put, options);
 }
 
 function makeFerns(room: Room, air: Air) {
@@ -394,26 +420,28 @@ function makeFerns(room: Room, air: Air) {
   // In the shade of the trees
   const beds = makeBeds(
     random,
-    26,
+    many(26),
     [0.9, 2],
-    (spot) => spot.y > 1.1 && woods(spot.x, spot.z) > 0.6 && isFree(spot, 0.3),
+    (spot) => spot.y > 1.1 && land.woods(spot.x, spot.z) > 0.6 && isFree(spot, 0.3),
   );
+  const inBeds = spotsIn(random, beds);
   return scatter(
     mergeGeometries(fronds),
     frosted(
       growing(seasonal(leaves(air, 0.12, [0.24, 0.45], { vertexColors: true }), 'fern', FERN_TINTS), SIZES.ferns),
       0.5,
     ),
-    280,
+    many(280),
     (matrix, color) => {
-      const { bed: _, ...spot } = spotIn(random, beds);
-      if (spot.y < 1 || !isFree(spot, 0.2)) return false;
+      const spot = inBeds();
+      if (!spot || spot.y < 1 || !isFree(spot, 0.2)) return false;
       const scale = between(random, 0.7, 1.35);
       if (!room.take(spot, 0.27 * scale)) return false;
       place(matrix, spot, random() * Math.PI * 2, scale);
       color.set('#5d9f58').lerp(new THREE.Color('#86b957'), random());
       return true;
     },
+    { far: FAR.ferns },
   );
 }
 
@@ -445,11 +473,11 @@ function makeMushrooms(room: Room, red: boolean) {
       );
     }
   }
-  const trees = PROPS.filter(({ kind }) => kind === 'pine' || kind === 'oak');
+  const trees = land.props.filter(({ kind }) => kind === 'pine' || kind === 'oak');
   let tree = trees[0];
   let left = 0;
   const material = growing(snowy(toon({ vertexColors: true })), SIZES.mushrooms);
-  const mesh = scatter(mergeGeometries(parts), material, 80, (matrix, color) => {
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     // A few together at the foot of a tree
     if (left-- <= 0) {
       tree = trees[Math.floor(random() * trees.length)];
@@ -458,18 +486,30 @@ function makeMushrooms(room: Room, red: boolean) {
     if (!tree) return false;
     const [turn, away] = [between(random, 0, 1.6) + tree.rotation, tree.radius + between(random, 0.1, 0.7)];
     const [x, z] = [tree.x + Math.cos(turn) * away, tree.z + Math.sin(turn) * away];
-    const spot = { x, y: terrainHeight(x, z) - 0.01, z };
+    const spot = { x, y: land.terrainHeight(x, z) - 0.01, z };
     const scale = between(random, 0.7, 1.8);
-    if (!room.take(spot, 0.13 * scale)) return false;
+    if (spot.y < 0.9 || !room.take(spot, 0.13 * scale)) return false;
     place(matrix, spot, random() * Math.PI * 2, scale);
     color.set('#fff').multiplyScalar(between(random, 0.92, 1.05));
     return true;
+  };
+  return scatter(mergeGeometries(parts), material, many(80), put, {
+    far: FAR.mushrooms,
+    castShadow: true,
+    shadows: growing(new THREE.MeshDepthMaterial(), SIZES.mushrooms),
+    layer: SUN_ONLY,
   });
-  mesh.customDepthMaterial = growing(new THREE.MeshDepthMaterial(), SIZES.mushrooms);
-  mesh.castShadow = true;
-  mesh.layers.set(SUN_ONLY);
-  return mesh;
 }
+
+/** Whether a spot is in the river, or close to its water. */
+const isAtRiver = ({ x, z }: Spot) => land.coastDistance(x, z) < -5 && (land.river?.bank(x, z, []).away ?? 1) < 1;
+
+/** Whether a spot is under a dock or a bridge, or within `margin` metres of one. */
+const isAtDeck = (spot: Spot, margin: number) =>
+  land.decks.some((deck) => {
+    const { along, across } = seenFrom(deck, deck.rotation, spot);
+    return along > -margin && along < deck.length + margin && Math.abs(across) < deck.half + margin;
+  });
 
 function makeReeds(room: Room, air: Air) {
   const random = createRandom(45);
@@ -488,26 +528,29 @@ function makeReeds(room: Room, air: Air) {
     for (const part of [stalk, tail]) part.deleteAttribute('uv');
     parts.push(painted(stalk, '#97a860'), painted(tail, '#7d5236'));
   }
-  const isAwayFromDock = ({ x, z }: Spot) => z < 0 || Math.abs(x) > DOCK.maxX + 2;
-  const fits = (spot: Spot) => spot.y > 0.1 && spot.y < 0.4 && isAwayFromDock(spot);
-  const beds = makeBeds(random, 11, [1, 2.2], fits);
+  // At the river they stand in the water too. Docks and bridges stay free of them.
+  const fits = (spot: Spot, [least, most]: readonly [number, number]) =>
+    spot.y > (isAtRiver(spot) ? -0.35 : least) &&
+    spot.y < most &&
+    !isAtDeck(spot, 2) &&
+    !land.isOnPath(spot.x, spot.z, 0.5);
+  const beds = makeBeds(random, many(13), [1, 2.2], (spot) => fits(spot, [0.1, 0.4]));
+  const inBeds = spotsIn(random, beds);
   return scatter(
     mergeGeometries(parts),
     frosted(seasonal(leaves(air, 0.09, [0.36, 0.95], { vertexColors: true }), 'reeds', REED_TINTS), 0.45),
-    150,
+    many(180),
     (matrix, color) => {
-      const { bed: _, ...spot } = spotIn(random, beds);
-      if (spot.y < 0.02 || spot.y > 0.5 || !isAwayFromDock(spot)) return false;
+      const spot = inBeds();
+      if (!spot || !fits(spot, [0.02, 0.5])) return false;
       if (!room.take(spot, 0.15)) return false;
       place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.3));
       color.set('#fff').multiplyScalar(between(random, 0.92, 1.08));
       return true;
     },
+    { far: FAR.reeds },
   );
 }
-
-/** How far the bare ground around the campfire reaches. */
-const CAMP_REACH = 6.8;
 
 function makePebbles(room: Room) {
   const random = createRandom(23);
@@ -515,42 +558,60 @@ function makePebbles(room: Room) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(ROCKS[0] ?? [], 3));
   geometry.computeVertexNormals();
   const colors = ['#a9adb2', '#c5b8a4', '#8e9299', '#d8cbb4'];
-  const isClear = ({ x, z }: Spot) => PROPS.every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + 0.25);
+  const isClear = ({ x, z }: Spot) =>
+    land.near(x, z).every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + 0.25);
   const isOnBeach = ({ y }: Spot) => y > 0.05 && y < 0.95;
-  const beach = makeBeds(random, 34, [0.4, 1.3], isOnBeach);
-  const at = (x: number, z: number) => ({ x, y: terrainHeight(x, z), z });
-  // All along the path, more of them at its sides, where nobody walks
-  const alongThePath = () => {
-    const spot = at(between(random, -4.5, 4.5), between(random, CAMP_REACH, DOCK.minZ));
-    const edge = pathDistance(spot.x, spot.z);
-    return edge < 0.1 && random() < (edge > -0.6 ? 1 : 0.3) ? spot : null;
+  const inBeds = spotsIn(random, makeBeds(random, many(34), [0.4, 1.3], isOnBeach));
+  // All along the ways, more of them at their sides, where nobody walks
+  const pieces = land.ways.flatMap(({ spots, half }) =>
+    spots.slice(1).map((to, i) => ({ from: spots[i] ?? to, to, half })),
+  );
+  const alongTheWays = () => {
+    const piece = pieces[Math.floor(random() * pieces.length)];
+    if (!piece) return null;
+    const { from, to, half } = piece;
+    const [part, across] = [random(), between(random, -half, half)];
+    const middle = { x: from.x + (to.x - from.x) * part, z: from.z + (to.z - from.z) * part };
+    const { x, z } = beside(middle, Math.atan2(to.x - from.x, to.z - from.z), 0, across);
+    if (land.deckAt(x, z)) return null;
+    return random() < (land.pathDistance(x, z) > -0.6 ? 1 : 0.3) ? onGround(x, z) : null;
   };
+  const long = pieces.reduce((sum, { from, to }) => sum + Math.hypot(to.x - from.x, to.z - from.z), 0);
   // And a few in the camp, towards its edge
   const inTheCamp = () => {
-    const [turn, away] = [random() * Math.PI * 2, CAMP_REACH * random() ** 0.35];
-    return at(Math.cos(turn) * away, Math.sin(turn) * away);
+    const [turn, away] = [random() * Math.PI * 2, land.clearing * random() ** 0.35];
+    return onGround(Math.cos(turn) * away, Math.sin(turn) * away);
   };
   const onTheBeach = () => {
-    const spot = spotIn(random, beach);
-    return isOnBeach(spot) ? spot : null;
+    const spot = inBeds();
+    return spot && isOnBeach(spot) ? spot : null;
+  };
+  // The bed of the river is full of them
+  const inTheRiver = () => {
+    const bend = land.river?.bends[Math.floor(random() * land.river.bends.length)];
+    if (!bend) return null;
+    const { x, z } = beside(bend, bend.turn, between(random, -1.5, 1.5), between(random, -1, 1) * (bend.width + 0.5));
+    return land.coastDistance(x, z) < -4 ? onGround(x, z) : null;
   };
   const kinds = [
-    { find: alongThePath, left: 60 },
-    { find: inTheCamp, left: 26 },
-    { find: onTheBeach, left: 170 },
+    { find: alongTheWays, left: Math.round(long * 1.5) },
+    { find: inTheCamp, left: Math.round((26 * land.clearing) / 6.6) },
+    { find: onTheBeach, left: many(170) },
+    { find: inTheRiver, left: Math.round((land.river?.length ?? 0) * 3) },
   ];
   const count = kinds.reduce((sum, { left }) => sum + left, 0);
-  return scatter(geometry, snowy(toon({})), count, (matrix, color) => {
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     const kind = kinds[Math.floor(random() * kinds.length)];
     const spot = kind?.left ? kind.find() : null;
     if (!kind || !spot || !isClear(spot)) return false;
-    const size = between(random, 0.035, 0.12);
+    const size = between(random, 0.035, 0.12) * (kind.find === inTheRiver ? 1.6 : 1);
     if (!room.take(spot, size)) return false;
     place(matrix, { ...spot, y: spot.y - 0.01 }, random() * Math.PI * 2, size);
     kind.left--;
     color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
     return true;
-  });
+  };
+  return scatter(geometry, snowy(toon({})), count, put, { far: FAR.pebbles });
 }
 
 function makeShells(room: Room, stars: boolean) {
@@ -577,13 +638,15 @@ function makeShells(room: Room, stars: boolean) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
   geometry.computeVertexNormals();
   const colors = stars ? ['#f28a5c', '#ec6f73', '#f2b45c'] : ['#ffe3d3', '#fbc9c4', '#fff6ea', '#e8d3ec'];
-  return scatter(geometry, toon({ side: THREE.DoubleSide }), stars ? 22 : 70, (matrix, color) => {
+  const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     const spot = randomSpot(random);
-    if (spot.y < 0.06 || spot.y > 0.75 || !room.take(spot, 0.15)) return false;
+    if (spot.y < 0.06 || spot.y > 0.75 || land.coastDistance(spot.x, spot.z) < -14) return false;
+    if (!room.take(spot, 0.15)) return false;
     place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.5));
     color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
     return true;
-  });
+  };
+  return scatter(geometry, toon({ side: THREE.DoubleSide }), many(stars ? 22 : 70), put, { far: FAR.shells });
 }
 
 /** Everything that grows on the island or lies around on it, apart from the trees. */
@@ -591,9 +654,9 @@ export class Plants {
   readonly root = new THREE.Group();
   /** The tops of all flowers that are shown. */
   readonly flowers: Spot[] = [];
-  /** Everything that loses something when it's touched, of what is shown. */
-  readonly loose: Loose[] = [];
-  private all: { mesh: THREE.InstancedMesh; most: number; loose: Loose[]; sizes: Record<Nature, number> | null }[];
+  /** Everything that loses something when it's touched, of what is shown, by the square it's in. */
+  private loose = new Map<number, Loose[]>();
+  private all: { crowd: Crowd; loose: Loose[]; sizes: Record<Nature, number> | null }[];
   private amount = 1;
   private nature: Nature = 'summer';
 
@@ -602,12 +665,11 @@ export class Plants {
     const taken: Bed[] = [];
     const room = new Room();
     const add = (
-      make: (found: Loose[]) => THREE.InstancedMesh,
+      make: (found: Loose[]) => Crowd,
       sizes: Record<Nature, number> | null = null,
     ): (typeof this.all)[number] => {
       const loose: Loose[] = [];
-      const mesh = make(loose);
-      return { mesh, most: mesh.count, loose, sizes };
+      return { crowd: make(loose), loose, sizes };
     };
     this.all = [
       add((found) => makeBushes(room, air, false, found, taken)),
@@ -627,7 +689,7 @@ export class Plants {
       add(() => makeGrass(room, air)),
     ];
     this.collect();
-    this.root.add(...this.all.map(({ mesh }) => mesh));
+    this.root.add(...this.all.map(({ crowd }) => crowd.root));
   }
 
   /** Shows only this share of them, from 0 to 1. */
@@ -643,15 +705,41 @@ export class Plants {
     this.collect();
   }
 
+  /** Shows those that are close enough to the camera. */
+  look(camera: THREE.Vector3) {
+    for (const { crowd, sizes } of this.all) {
+      crowd.root.visible = sizes?.[this.nature] !== 0;
+      if (crowd.root.visible) crowd.look(camera);
+    }
+  }
+
+  /** What loses something when it's touched, close to a spot. */
+  looseNear(x: number, z: number) {
+    return AROUND.flatMap(([dx, dz]) => this.loose.get(squareOf(x + dx, z + dz)) ?? []);
+  }
+
   private collect() {
-    this.loose.length = 0;
-    for (const { mesh, most, loose, sizes } of this.all) {
-      mesh.count = Math.round(most * this.amount);
-      mesh.visible = mesh.count > 0;
-      if (sizes?.[this.nature] !== 0) this.loose.push(...loose.slice(0, mesh.count));
+    this.loose.clear();
+    const flowers: Spot[] = [];
+    for (const { crowd, loose, sizes } of this.all) {
+      crowd.setShare(this.amount);
+      if (sizes?.[this.nature] === 0) continue;
+      for (const plant of loose.slice(0, Math.round(loose.length * this.amount))) {
+        const square = squareOf(plant.x, plant.z);
+        const there = this.loose.get(square);
+        if (there) there.push(plant);
+        else this.loose.set(square, [plant]);
+        if (plant.kind === 'petal') flowers.push(plant);
+      }
     }
     // The same list again, as the bees hold on to it. Without any flowers they sleep, and need to know where.
-    const flowers = this.loose.filter(({ kind }) => kind === 'petal');
-    if (flowers.length) this.flowers.splice(0, Infinity, ...flowers);
+    if (!flowers.length) return;
+    this.flowers.length = 0;
+    for (const flower of flowers) this.flowers.push(flower);
   }
 }
+
+/** Plants are kept in squares this wide, in metres. */
+const SQUARE = 3;
+const squareOf = (x: number, z: number) => Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE);
+const AROUND = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x * SQUARE, z * SQUARE] as const));

@@ -1,26 +1,31 @@
 import { expect, test } from 'bun:test';
 
-import { DOCK, floorHeight, PROPS, terrainHeight, topOf } from '@campfire/shared';
+import { beside, topOf } from '@campfire/shared';
 
 import { groundAt } from './ground';
+import { land, moveTo } from './here';
 
-const on = (x: number, z: number) => groundAt(x, floorHeight(x, z), z);
+moveTo({ kind: 'camp', seed: 5 });
+const on = ({ x, z }: { x: number; z: number }) => groundAt(x, land.floorHeight(x, z), z);
+const [dock] = land.decks;
+if (!dock) throw new Error('No dock');
 
 test('knows what there is to walk on', () => {
-  expect(on(0, 4)).toBe('dirt');
-  expect(on(20, 0)).toBe('grass');
-  expect(on(0, 50)).toBe('wood');
-  expect(on(0, DOCK.maxZ + 6)).toBeNull();
+  expect(on({ x: 0, z: 4 })).toBe('dirt');
+  expect(on(land.ways[0]?.spots[4] ?? dock)).toBe('dirt');
+  expect(on(beside(dock, dock.rotation, dock.length / 2))).toBe('wood');
+  expect(on(beside(dock, dock.rotation, dock.length + 4))).toBeNull();
 });
 
-test('goes from grass over sand and wet sand into the water', () => {
-  const found = Array.from({ length: 600 }, (_, i) => on(-20 - i * 0.05, 0));
-  expect([...new Set(found)].filter((ground) => ground !== 'dirt')).toEqual(['grass', 'sand', 'wetSand', null]);
+test('goes from sand over wet sand into the water beside the dock', () => {
+  const found = Array.from({ length: 400 }, (_, i) => on(beside(dock, dock.rotation, -2 + i * 0.05, 5)));
+  const kinds = [...new Set(found)];
+  expect(kinds.slice(-3)).toEqual(['sand', 'wetSand', null]);
 });
 
 test('tells what someone stands on from what is around it', () => {
-  const rock = PROPS.find(({ kind }) => kind === 'rock');
-  if (!rock) throw new Error('No rocks');
+  const [rock, log] = (['rock', 'log'] as const).map((kind) => land.props.find((prop) => prop.kind === kind));
+  if (!rock || !log) throw new Error('Nothing to stand on');
   expect(groundAt(rock.x, topOf(rock, rock.x, rock.z) ?? 0, rock.z)).toBe('stone');
-  expect(groundAt(3.1, terrainHeight(3.1, 0.4) + 0.52, 0.4)).toBe('wood');
+  expect(groundAt(log.x, topOf(log, log.x, log.z) ?? 0, log.z)).toBe('wood');
 });

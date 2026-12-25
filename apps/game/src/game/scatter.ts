@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
-import { between, isOnPath, PROPS, terrainHeight } from '@campfire/shared';
+import { between } from '@campfire/shared';
 
+import { Crowd } from './crowd';
+import { land } from './here';
 import { PUSHES } from './rustle';
 
 export interface Spot {
@@ -31,21 +33,22 @@ export function place(matrix: THREE.Matrix4, spot: Spot, rotation: number, scale
   matrix.copy(helper.matrix);
 }
 
+export const onGround = (x: number, z: number): Spot => ({ x, y: land.terrainHeight(x, z), z });
+
 export function randomSpot(random: () => number): Spot {
-  const x = between(random, -48, 48);
-  const z = between(random, -48, 48);
-  return { x, y: terrainHeight(x, z), z };
+  const { x, z } = land.anywhere(random);
+  return onGround(x, z);
 }
 
-/** Whether nothing stands within `margin` metres of a spot, and it's away from the camp and the path. */
-export function isFree({ x, z }: Spot, margin: number, camp = 8.5) {
-  if (Math.hypot(x, z) < camp || isOnPath(x, z, margin)) return false;
-  return PROPS.every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + margin);
+/** Whether nothing stands within `margin` metres of a spot, and it's `beyond` as many of the camp and off the ways. */
+export function isFree({ x, z }: Spot, margin: number, beyond = 1.9) {
+  if (Math.hypot(x, z) < land.clearing + beyond || land.isOnPath(x, z, margin)) return false;
+  return land.near(x, z).every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + margin);
 }
 
 /** Who grows where, so that nothing grows inside something else. */
 export class Room {
-  private taken = new Map<string, { x: number; z: number; radius: number }[]>();
+  private taken = new Map<number, { x: number; z: number; radius: number }[]>();
 
   /** Whether nothing is within `radius` metres of a spot. */
   isFree({ x, z }: Spot, radius: number) {
@@ -68,7 +71,7 @@ export class Room {
 }
 
 const SQUARE = 2;
-const key = (x: number, z: number) => `${Math.floor(x / SQUARE)} ${Math.floor(z / SQUARE)}`;
+const key = (x: number, z: number) => Math.floor(x / SQUARE) * 4096 + Math.floor(z / SQUARE);
 const AROUND = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => [x * SQUARE, z * SQUARE] as const));
 
 /** A patch that one kind of plant grows in. */
@@ -116,21 +119,23 @@ export function makeBeds(
   return beds;
 }
 
-/** A spot in one of the beds: close together in the middle, and thinning out until there's only one here and there. */
-export function spotIn(random: () => number, beds: readonly Bed[]): Spot & { bed: Bed } {
+/** Finds spots in some beds: close together in the middle, and thinning out until there's only one here and there. */
+export function spotsIn(random: () => number, beds: readonly Bed[]): () => (Spot & { bed: Bed }) | null {
   const heaps = beds.flatMap((bed) => bed.heaps.map((heap) => ({ ...heap, bed })));
   const widest = Math.max(...heaps.map(({ radius }) => radius));
-  for (;;) {
-    const heap = heaps[Math.floor(random() * heaps.length)];
-    if (!heap) throw new Error('Nowhere to grow');
-    // Big heaps hold more
-    if (random() > (heap.radius / widest) ** 1.6) continue;
-    const reach = heap.radius * (random() < 0.2 ? 1.7 : 0.62);
-    const [x, z] = [heap.x + spread(random) * reach, heap.z + spread(random) * reach];
-    // With holes in it
-    if (random() > patches(x * 7, z * 7) * 1.7) continue;
-    return { x, y: terrainHeight(x, z), z, bed: heap.bed };
-  }
+  return () => {
+    for (;;) {
+      const heap = heaps[Math.floor(random() * heaps.length)];
+      if (!heap) return null;
+      // Big heaps hold more
+      if (random() > (heap.radius / widest) ** 1.6) continue;
+      const reach = heap.radius * (random() < 0.2 ? 1.7 : 0.62);
+      const [x, z] = [heap.x + spread(random) * reach, heap.z + spread(random) * reach];
+      // With holes in it
+      if (random() > patches(x * 7, z * 7) * 1.7) continue;
+      return { ...onGround(x, z), bed: heap.bed };
+    }
+  };
 }
 
 /** Between 0 and 1, in soft patches a few metres wide. */
@@ -144,21 +149,19 @@ export function scatter(
   material: THREE.Material,
   count: number,
   put: (matrix: THREE.Matrix4, color: THREE.Color) => boolean,
+  options: ConstructorParameters<typeof Crowd>[5],
 ) {
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  const [matrices, colors] = [new Float32Array(count * 16), new Float32Array(count * 3)];
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   let placed = 0;
   for (let attempt = 0; attempt < count * 20 && placed < count; attempt++) {
     if (!put(matrix, color)) continue;
-    mesh.setMatrixAt(placed, matrix);
-    mesh.setColorAt(placed, color);
+    matrix.toArray(matrices, placed * 16);
+    color.toArray(colors, placed * 3);
     placed++;
   }
-  mesh.count = placed;
-  mesh.receiveShadow = true;
-  mesh.computeBoundingSphere();
-  return mesh;
+  return new Crowd(geometry, material, matrices, colors, placed, options);
 }
 
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];

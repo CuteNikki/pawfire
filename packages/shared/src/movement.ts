@@ -1,5 +1,6 @@
-import { ceilingAt, HIGHEST_TOP, pushOut, surfaceAt } from './surfaces';
-import { DOCK, floorHeight, isOverDock, PROPS, SEA_END, WADE_DEPTH, type Prop } from './world';
+import { WADE_DEPTH, type Land } from './land';
+import type { Prop } from './props';
+import { ceilingAt, hasRoom, HIGHEST_TOP, pushOut, STEP_HEIGHT, surfaceAt } from './surfaces';
 
 export const WALK_SPEED = 3.6;
 export const RUN_SPEED = 6.4;
@@ -7,9 +8,7 @@ export const JUMP_SPEED = 6.8;
 export const GRAVITY = 17;
 /** How fast players speed up, slow down once they let go, and do either in the air, in m/s per second. */
 const PUSH = { start: 42, stop: 34, air: 20 };
-/** The highest step players walk up without jumping. */
-const STEP_HEIGHT = 0.45;
-/** The same for logs, rocks and tents, which are there to jump on. */
+/** The highest step up onto logs, rocks and tents, which are there to jump on. */
 const PROP_STEP = 0.2;
 /** How fast whoever slips off an edge is moved away from it. */
 const SLIP_SPEED = 2.5;
@@ -54,11 +53,8 @@ const WADING = 0.45;
 /** The furthest down anyone sinks. */
 export const SINK_DEPTH = 1.9;
 
-/** Whether a player at `y` can be at a spot: not too far out, and not inside the dock's planks. */
-function canStand(x: number, z: number, y: number) {
-  if (Math.hypot(x, z) > SEA_END) return false;
-  return !isOverDock(x, z) || y >= DOCK.top - STEP_HEIGHT;
-}
+/** Whether a player at `y` can be at a spot: not too far out, and not inside any planks. */
+const canStand = (land: Land, x: number, z: number, y: number) => !land.isTooFar(x, z) && hasRoom(land, x, z, y);
 
 /** Brings a player closer to the speed they want. */
 function speedUp(body: Body, { x, z, run }: MoveInput, seconds: number) {
@@ -73,16 +69,16 @@ function speedUp(body: Body, { x, z, run }: MoveInput, seconds: number) {
 }
 
 /** Moves a player by one frame, changing `body`. `extras` is what stands there besides the usual. */
-export function step(body: Body, input: MoveInput, seconds: number, extras: readonly Prop[] = []) {
+export function step(land: Land, body: Body, input: MoveInput, seconds: number, extras: readonly Prop[] = []) {
   const wasGrounded = body.grounded;
   speedUp(body, input, seconds);
-  const before = surfaceAt(body.x, body.z, body.y, PROP_STEP);
+  const before = surfaceAt(land, body.x, body.z, body.y, PROP_STEP);
   let x = body.x + body.vx * seconds;
   let z = body.z + body.vz * seconds;
 
   // Walking into something stops there and then. Whoever slips off its edge gets out of it bit by bit.
   const most = Math.hypot(body.vx, body.vz) * seconds + SLIP_SPEED * seconds;
-  for (const prop of [...PROPS, ...extras]) {
+  for (const prop of [...land.near(x, z), ...extras]) {
     const push = pushOut(prop, x, z, body.y, PLAYER_RADIUS, PROP_STEP);
     if (!push) continue;
     const part = Math.min(1, most / Math.hypot(push.x, push.z));
@@ -91,16 +87,16 @@ export function step(body: Body, input: MoveInput, seconds: number, extras: read
   }
 
   // Blocked ahead, a player slides along whichever axis is still free
-  if (canEnter(body, x, z)) {
+  if (canEnter(land, body, x, z)) {
     body.x = x;
     body.z = z;
-  } else if (canEnter(body, x, body.z)) {
+  } else if (canEnter(land, body, x, body.z)) {
     body.x = x;
-  } else if (canEnter(body, body.x, z)) {
+  } else if (canEnter(land, body, body.x, z)) {
     body.z = z;
   }
 
-  const floor = surfaceAt(body.x, body.z, body.y, PROP_STEP);
+  const floor = surfaceAt(land, body.x, body.z, body.y, PROP_STEP);
   const floating = input.floats && floor.height < -FLOAT_DEPTH;
   if (floating) floor.height = -FLOAT_DEPTH;
   // There's nothing to push off from
@@ -118,7 +114,7 @@ export function step(body: Body, input: MoveInput, seconds: number, extras: read
   body.rise -= GRAVITY * seconds;
   body.y += body.rise * seconds;
   // Heads stay below the roof
-  const ceiling = Math.max(floor.height, ceilingAt(body.x, body.z, body.y));
+  const ceiling = Math.max(floor.height, ceilingAt(land, body.x, body.z, body.y));
   if (body.y > ceiling) {
     body.y = ceiling;
     body.rise = Math.min(0, body.rise);
@@ -131,12 +127,13 @@ export function step(body: Body, input: MoveInput, seconds: number, extras: read
   body.grounded = !hot;
 }
 
-function canEnter(body: Body, x: number, z: number) {
-  if (!canStand(x, z, body.y)) return false;
-  const climb = floorHeight(x, z) - body.y;
+function canEnter(land: Land, body: Body, x: number, z: number) {
+  const floor = land.floorHeight(x, z, body.y + STEP_HEIGHT);
+  if (!canStand(land, x, z, Math.max(body.y, floor))) return false;
+  const climb = floor - body.y;
   if (climb <= 0) return true;
-  // The dock's edge is a step, anything else a slope
-  if (isOverDock(x, z)) return climb <= STEP_HEIGHT;
+  // The edge of planks is a step, anything else a slope
+  if (climb <= STEP_HEIGHT && land.deckAt(x, z)) return true;
   return climb <= Math.max(0.02, Math.hypot(x - body.x, z - body.z) * MAX_SLOPE);
 }
 
@@ -144,10 +141,10 @@ function canEnter(body: Body, x: number, z: number) {
 const JUMP_HEIGHT = JUMP_SPEED ** 2 / (2 * GRAVITY);
 
 /** Whether a position a client sent is one a player can be at. */
-export function isReachable(x: number, y: number, z: number) {
+export function isReachable(land: Land, x: number, y: number, z: number) {
   const margin = 0.3;
-  const floor = floorHeight(x, z);
-  if (!canStand(x, z, Math.max(y, floor))) return false;
+  const floor = land.floorHeight(x, z, y + STEP_HEIGHT);
+  if (!canStand(land, x, z, Math.max(y, floor))) return false;
   return (
     y >= Math.max(floor, -SINK_DEPTH) - margin && y <= Math.max(floor, -WADE_DEPTH) + JUMP_HEIGHT + HIGHEST_TOP + margin
   );

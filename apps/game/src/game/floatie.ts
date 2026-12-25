@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { SEA_END, terrainHeight } from '@campfire/shared';
-
+import { land } from './here';
 import { outline, outlined, painted, toon } from './toon';
 
 /** The ring's middle line and thickness, and how high around the belly it sits, in metres. */
@@ -84,13 +83,7 @@ export class Buoys {
   private helper = new THREE.Object3D();
 
   constructor() {
-    const count = Math.round((Math.PI * 2 * SEA_END) / BUOY_EVERY);
-    // A little further out than anyone's floatie
-    const distance = SEA_END + 0.7;
-    this.spots = Array.from({ length: count }, (_, i) => {
-      const angle = (i / count) * Math.PI * 2;
-      return { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance, beat: i * 1.7 };
-    });
+    this.spots = land.buoys(BUOY_EVERY).map((spot, i) => ({ ...spot, beat: i * 1.7 }));
     const plain = (geometry: THREE.BufferGeometry, color: string) => painted(geometry.toNonIndexed(), color);
     const shape = mergeGeometries([
       plain(new THREE.SphereGeometry(0.3, 14, 9), '#ee6f45'),
@@ -98,7 +91,7 @@ export class Buoys {
       plain(new THREE.CylinderGeometry(0.035, 0.05, 0.34, 7).translate(0, 0.42, 0), '#5b4450'),
       plain(new THREE.SphereGeometry(0.065, 8, 6).translate(0, 0.62, 0), '#ffc93d'),
     ]);
-    this.mesh = new THREE.InstancedMesh(shape, toon({ vertexColors: true }), count);
+    this.mesh = new THREE.InstancedMesh(shape, toon({ vertexColors: true }), this.spots.length);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
   }
@@ -116,4 +109,4 @@ export class Buoys {
 }
 
 /** Whether the sea is deep enough for a floatie to carry someone. */
-export const carries = (x: number, z: number, depth: number) => terrainHeight(x, z) < -depth;
+export const carries = (x: number, z: number, depth: number) => land.terrainHeight(x, z) < -depth;

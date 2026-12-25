@@ -2,13 +2,11 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 import {
-  DOCK,
   FLOAT_DEPTH,
-  floorHeight,
-  isDeep,
   isInFire,
-  isOverDock,
   nameOf,
+  seenFrom,
+  STEP_HEIGHT,
   surfaceAt,
   WADE_DEPTH,
   type Dance,
@@ -25,6 +23,7 @@ import { Cat } from './cat';
 import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
+import { land } from './here';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
@@ -44,18 +43,21 @@ const REACH = 0.4;
 /** Which way is up from the ground a cat is on, seen from the cat, or nothing if it's on top of something. */
 function slopeAt({ x, y, z, yaw }: Pose) {
   // What there is to stand on is level, unlike the island itself
-  if (y > floorHeight(x, z) + 0.05) return undefined;
-  if (isOverDock(x, z)) {
-    const toEdge = Math.min(x - DOCK.minX, DOCK.maxX - x, DOCK.maxZ - z);
-    return toEdge > REACH ? new THREE.Vector3(0, 1, 0) : undefined;
+  const deck = land.deckAt(x, z);
+  const isOnDeck = deck !== null && y > land.terrainHeight(x, z) + 0.05;
+  if (y > land.floorHeight(x, z, y + STEP_HEIGHT) + 0.05) return undefined;
+  if (deck && isOnDeck) {
+    const { along, across } = seenFrom(deck, deck.rotation, { x, z });
+    const toEdge = Math.min(deck.half - Math.abs(across), deck.length - along);
+    if (toEdge < REACH) return undefined;
   }
   const [ahead, side] = [
     new THREE.Vector2(Math.sin(yaw), Math.cos(yaw)),
     new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw)),
   ];
+  const heightAt = (atX: number, atZ: number) => land.floorHeight(atX, atZ, y + STEP_HEIGHT);
   const climb = (way: THREE.Vector2) =>
-    (floorHeight(x + way.x * REACH, z + way.y * REACH) - floorHeight(x - way.x * REACH, z - way.y * REACH)) /
-    (2 * REACH);
+    (heightAt(x + way.x * REACH, z + way.y * REACH) - heightAt(x - way.x * REACH, z - way.y * REACH)) / (2 * REACH);
   return new THREE.Vector3(-climb(side), 1, -climb(ahead)).normalize();
 }
 
@@ -170,13 +172,13 @@ export class Avatar {
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
     this.place(pose);
     this.labelObject.position.y = LABEL_HEIGHT + this.cat.taller;
-    if (isInFire(pose)) this.cat.burn();
+    if (isInFire(land, pose)) this.cat.burn();
     // Once it is, it comes up a little now and then
     const low = pose.y < -WADE_DEPTH / 2 || this.cat.sinking !== null;
-    const sinking = !pose.grounded && low && isDeep(pose.x, pose.z);
+    const sinking = !pose.grounded && low && land.isDeep(pose.x, pose.z);
     const floating = this.cat.hasFloatie && pose.y <= -FLOAT_DEPTH && carries(pose.x, pose.z, FLOAT_DEPTH);
     // Swimming, all of it gets wet
-    const depth = sinking || floating ? Infinity : isOverDock(pose.x, pose.z) ? 0 : Math.max(0, -pose.y);
+    const depth = sinking || floating ? Infinity : Math.max(0, -pose.y);
     // Sitting in it, it's the seat that floats
     this.lift +=
       ((floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0) - this.lift) * (1 - Math.exp(-8 * seconds));
@@ -186,7 +188,7 @@ export class Avatar {
       {
         ...pose,
         ground: dangling ? undefined : slopeAt(pose),
-        above: depth > 0 ? null : pose.grounded ? 0 : pose.y - surfaceAt(pose.x, pose.z, pose.y, 0).height,
+        above: depth > 0 ? null : pose.grounded ? 0 : pose.y - surfaceAt(land, pose.x, pose.z, pose.y, 0).height,
         dangling,
         sinking,
         depth,

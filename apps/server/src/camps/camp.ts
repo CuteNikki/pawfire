@@ -6,16 +6,14 @@ import {
   correctSky,
   DistanceBudget,
   EVERYONES_CAMP,
-  floorHeight,
   hasFish,
-  isDeep,
   isLasting,
   isReachable,
+  Land,
+  landOf,
   openSky,
   pickCatch,
   shiftSky,
-  shoreNear,
-  SPAWN,
   TOUCH_REACH,
   turnSeason,
   type CampAbout,
@@ -57,17 +55,21 @@ const SLACK = 300;
 /** Whose camp it is: an account's, nobody's, or anyone's on a server without accounts. */
 export type Owner = { account: string } | 'nobody' | 'anyone';
 
-/** Whether someone who went under comes back on the beach, which is the only way to get far at once. */
-function isWashedAshore(from: Pose, to: Pose) {
-  if (!isDeep(from.x, from.z) || from.y > 0) return false;
-  const shore = shoreNear(from.x, from.z);
-  // They may have drifted a little since they were last heard of
-  return Math.hypot(to.x - shore.x, to.z - shore.z) < 3;
+/** They may have drifted a little further since they were last heard of, in metres. */
+const DRIFTED = 3;
+
+/** Whether someone who went under comes back on a beach close by, which is the only way to get far at once. */
+function isWashedAshore(land: Land, from: Pose, to: Pose) {
+  if (!land.isDeep(from.x, from.z) || from.y > 0) return false;
+  if (land.terrainHeight(to.x, to.z) < 0.3 || !land.isHome(to)) return false;
+  const shore = land.shoreNear(from.x, from.z);
+  return Math.hypot(to.x - from.x, to.z - from.z) < Math.hypot(shore.x - from.x, shore.z - from.z) + DRIFTED;
 }
 
 /** One island and the players on it. */
 export class Camp {
   private members = new Map<string, Member>();
+  private island: Land | null = null;
   /** What time, weather and season it is. */
   sky: Sky;
 
@@ -103,13 +105,34 @@ export class Camp {
 
   /** For its owner, who may be somewhere else. */
   change(details: CampDetails | null, changes: readonly SkyChange[]) {
-    if (details) {
-      this.about = { ...this.about, ...details };
-      this.broadcast({ type: 'about', about: this.about });
-    }
+    if (details) this.decide(details);
     if (!changes.length) return;
     this.sky = changes.reduce((sky, change) => changeSky(sky, change, this.time, this.today()), this.sky);
     this.broadcast({ type: 'camp', ...this.skyParts });
+  }
+
+  /** Its island, which takes a moment to make, and nobody needs before someone is there. */
+  get land() {
+    this.island ??= new Land(landOf(this.about));
+    return this.island;
+  }
+
+  /** What its owner wants it to be like. On another island, everyone starts at the fire. */
+  private decide(details: CampDetails) {
+    const isMoved = details.seed !== this.about.seed;
+    this.about = { ...this.about, ...details };
+    if (isMoved) this.island = null;
+    this.broadcast({ type: 'about', about: this.about });
+    if (!isMoved) return;
+    let place = 0;
+    for (const member of this.members.values()) {
+      const { player } = member;
+      this.dropLine(member);
+      player.pose = this.spawnPose(place++);
+      player.emote = player.dance = null;
+      member.moved = true;
+      member.send({ type: 'correct', pose: player.pose });
+    }
   }
 
   /** What events tell about it. */
@@ -143,7 +166,7 @@ export class Camp {
   join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send'], account: string | null = null) {
     const isOwner = this.isOwnedBy(account);
     const mayChange = isOwner || this.owner === 'anyone';
-    const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
+    const pose = event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
     const player: Player = {
       id,
       name: event.name,
@@ -195,8 +218,11 @@ export class Camp {
       case 'move': {
         const { pose } = event;
         const distance = Math.hypot(pose.x - player.pose.x, pose.z - player.pose.z);
-        const isAllowed = isReachable(pose.x, pose.y, pose.z);
-        if (!isAllowed || !(isWashedAshore(player.pose, pose) || member.distance.spend(distance, this.now()))) {
+        const isAllowed = isReachable(this.land, pose.x, pose.y, pose.z);
+        if (
+          !isAllowed ||
+          !(isWashedAshore(this.land, player.pose, pose) || member.distance.spend(distance, this.now()))
+        ) {
           member.send({ type: 'correct', pose: player.pose });
           return;
         }
@@ -238,8 +264,7 @@ export class Camp {
       case 'details':
         // The one that's always there stays what it is
         if (!player.isOwner || !member.emotes.take(this.now())) return;
-        this.about = { ...this.about, ...event.details };
-        this.broadcast({ type: 'about', about: this.about });
+        this.decide(event.details);
         return;
       case 'cast':
         this.cast(member, event.at);
@@ -302,7 +327,10 @@ export class Camp {
     const { player } = member;
     const { x, z } = player.pose;
     const isAllowed =
-      player.pose.grounded && !player.carries && hasFish(at) && Math.hypot(at.x - x, at.z - z) < CAST_REACH + 1;
+      player.pose.grounded &&
+      !player.carries &&
+      hasFish(this.land, at) &&
+      Math.hypot(at.x - x, at.z - z) < CAST_REACH + 1;
     if (!isAllowed || !member.emotes.take(this.now())) {
       member.send({ type: 'fishing', id: player.id, at: null });
       return;
@@ -400,12 +428,13 @@ export class Camp {
   }
 
   /** Spots around the spawn point, so players who join together don't stand inside each other. */
-  private spawnPose(): Pose {
-    const angle = this.members.size * 2.4;
-    const distance = this.members.size === 0 ? 0 : 1.6;
-    const x = SPAWN.x + Math.cos(angle) * distance;
-    const z = SPAWN.z + Math.sin(angle) * distance;
+  private spawnPose(place = this.members.size): Pose {
+    const { land } = this;
+    const angle = place * 2.4;
+    const distance = place === 0 ? 0 : 1.6;
+    const x = land.spawn.x + Math.cos(angle) * distance;
+    const z = land.spawn.z + Math.sin(angle) * distance;
     // Facing the fire
-    return { x, y: floorHeight(x, z), z, yaw: Math.PI, speed: 0, grounded: true };
+    return { x, y: land.floorHeight(x, z), z, yaw: Math.atan2(-x, -z), speed: 0, grounded: true };
   }
 }

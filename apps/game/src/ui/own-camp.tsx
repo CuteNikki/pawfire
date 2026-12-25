@@ -8,6 +8,7 @@ import { CampDetails } from './camp-details';
 import { Invite } from './camp-page';
 import { SkySettings } from './camp-settings';
 import { NewCamp, Problem, targetOf, useBusy } from './camps';
+import { IslandPicker } from './island-picker';
 import { Panels } from './settings';
 
 /** The player's own camp, to change it or go there, or to make one. */
@@ -44,6 +45,11 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
   if (own === null) return <NewCamp onMade={onJoin} />;
   if (!own) return failed ? problem : <div className='min-h-0 flex-1 animate-pulse rounded-lg bg-muted' />;
   const { camp, sky } = own;
+  const change = ({ name, isPublic, accountsOnly, size, tags, seed }: Details) => {
+    const details = { name, isPublic, accountsOnly, size, tags, seed };
+    setOwn((before) => before && { ...before, camp: { ...before.camp, ...details } });
+    send(details, []);
+  };
   return (
     <>
       <Panels
@@ -53,16 +59,13 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
             content: (
               <>
                 {camp.code && <Invite code={camp.code} />}
-                <CampDetails
-                  details={camp}
-                  onChange={({ name, isPublic, accountsOnly, size, tags }) => {
-                    const details = { name, isPublic, accountsOnly, size, tags };
-                    setOwn((before) => before && { ...before, camp: { ...before.camp, ...details } });
-                    send(details, []);
-                  }}
-                />
+                <CampDetails details={camp} onChange={change} />
               </>
             ),
+          },
+          {
+            name: 'Island',
+            content: <IslandPicker key={camp.seed} seed={camp.seed} onChange={(seed) => change({ ...camp, seed })} />,
           },
           {
             name: 'Time and weather',

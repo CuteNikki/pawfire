@@ -1,44 +1,28 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import {
-  beachHeight,
-  between,
-  CAMPFIRE,
-  createRandom,
-  DOCK,
-  PROPS,
-  ROCKS,
-  terrainHeight,
-  WORLD_HALF_SIZE,
-  type PropKind,
-} from '@campfire/shared';
+import { CAMPFIRE, ROCKS, type Prop, type PropKind } from '@campfire/shared';
 
-import { AURORA_MIRROR } from './aurora';
 import { makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
-import { Daylight } from './daylight';
+import type { Crowd } from './crowd';
+import { makeDeck } from './decks';
 import { Flames } from './fire';
 import { FireLight, keepStill } from './fire-light';
 import { Buoys, makeRack } from './floatie';
-import { GROUND_COLORS, GROUND_SHADER, troddenDistance } from './ground';
-import { GRASS_TINTS, grassColor, Plants } from './plants';
+import { land } from './here';
+import { Plants } from './plants';
 import { Rustle } from './rustle';
 import type { Air } from './scatter';
-import { seasonal } from './seasons';
-import { snowy, weathered } from './settled';
+import { Sea } from './sea';
+import { snowy } from './settled';
+import { makeSign } from './sign';
 import { makeTent } from './tent';
-import { disposeTree, drawn, outlined, painted, toon } from './toon';
-import { BARK, makeOaks, makePines, standing } from './trees';
+import { Terrain } from './terrain';
+import { disposeTree, toon } from './toon';
+import { makeOaks, makePines, standing } from './trees';
 import { makeLog } from './wood';
 
-const COLORS = {
-  wood: '#b98352',
-  darkWood: '#96653f',
-  stone: '#9ba1a8',
-};
-
-const WORLD_SIZE = WORLD_HALF_SIZE * 2;
+const STONE = '#9ba1a8';
 
 /** Everything on the island that stands still or moves by itself. */
 export class Island {
@@ -46,22 +30,25 @@ export class Island {
   private rustle = new Rustle();
   private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: new THREE.Vector3() } };
   readonly plants = new Plants(this.air);
+  private terrain = new Terrain();
+  private sea = new Sea(this.air.time);
   private buoys = new Buoys();
+  private trees: readonly Crowd[] = [makePines(this.air), makeOaks(this.air), ...makeRocks()];
   private flames = new Flames();
   private embers: THREE.Points;
-  readonly fireLight = new FireLight(0, 1, 0);
+  readonly fireLight = new FireLight(CAMPFIRE.x, 1, CAMPFIRE.z);
 
   constructor() {
-    this.root.add(makeGround(), this.makeSea(), makeDock(), makeRocks());
-    this.root.add(makePines(this.air), makeOaks(this.air), this.plants.root, this.buoys.mesh);
+    this.root.add(this.terrain.root, this.sea.mesh, ...land.decks.map((deck, i) => makeDeck(deck, i, this.air)));
+    this.root.add(...this.trees.map(({ root }) => root), this.plants.root, this.buoys.mesh);
 
     const made: Partial<Record<PropKind, number>> = {};
-    for (const prop of PROPS) {
+    for (const prop of land.props) {
       const make = HAND_MADE[prop.kind];
       if (!make) continue;
       const index = made[prop.kind] ?? 0;
       made[prop.kind] = index + 1;
-      const object = make(this.air, index);
+      const object = make(this.air, index, prop);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
       object.scale.setScalar(prop.scale);
@@ -78,6 +65,7 @@ export class Island {
     camera.updateMatrixWorld();
     this.air.sight.value.copy(eyes).applyMatrix4(camera.matrixWorldInverse).negate();
     this.rustle.update(seconds, visitors, eyes);
+    for (const part of [this.terrain, this.plants, ...this.trees]) part.look(camera.position);
     const time = this.air.time.value;
     this.flames.update(time);
     this.buoys.update(time);
@@ -94,6 +82,8 @@ export class Island {
 
   dispose() {
     disposeTree(this.root);
+    this.terrain.dispose();
+    this.sea.dispose();
     this.fireLight.dispose();
     this.root.traverse((object) => {
       if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
@@ -107,187 +97,11 @@ export class Island {
 
   private makeFire() {
     const group = new THREE.Group();
-    group.position.set(CAMPFIRE.x, terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
+    group.position.set(CAMPFIRE.x, land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
     this.flames.root.position.y = 0.14;
     group.add(this.flames.root, this.fireLight.light);
     return group;
   }
-
-  private makeSea() {
-    const material = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      fog: true,
-      uniforms: {
-        ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-        ground: { value: makeDepthMap() },
-        shallow: { value: new THREE.Color('#7fdccb') },
-        deep: { value: new THREE.Color('#2f8fae') },
-        foam: { value: new THREE.Color('#f7fffb') },
-        daylight: Daylight.tint,
-        overcast: Daylight.overcast,
-        ...AURORA_MIRROR.uniforms,
-      },
-      vertexShader: `
-        varying vec2 spot;
-        varying float away;
-        #include <fog_pars_vertex>
-        void main() {
-          vec4 world = modelMatrix * vec4(position, 1.0);
-          spot = world.xz;
-          vec4 mvPosition = viewMatrix * world;
-          away = -mvPosition.z;
-          gl_Position = projectionMatrix * mvPosition;
-          #include <fog_vertex>
-        }`,
-      fragmentShader: `
-        uniform float time;
-        uniform sampler2D ground;
-        uniform vec3 shallow;
-        uniform vec3 deep;
-        uniform vec3 foam;
-        uniform vec3 daylight;
-        uniform float overcast;
-        varying vec2 spot;
-        varying float away;
-        #include <common>
-        #include <fog_pars_fragment>
-        ${AURORA_MIRROR.pars}
-
-        // Made of nothing but fractions, as a sine isn't the same on both sides of a cell
-        float hash(vec2 p) {
-          vec3 any = fract(p.xyx * 0.1031);
-          any += dot(any, any.yzx + 33.33);
-          return fract((any.x + any.y) * any.z);
-        }
-        float noise(vec2 p) {
-          vec2 cell = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
-            mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
-        }
-
-        void main() {
-          vec2 below = -texture2D(ground, spot / ${WORLD_SIZE.toFixed(1)} + 0.5).rg;
-          float depth = below.r;
-          // Waves don't care about the shallows levelling off
-          float beach = below.g;
-          float ripple = noise(spot * 0.55 + time * 0.25) + noise(spot * 0.9 - time * 0.2);
-
-          vec3 color = mix(shallow, deep, smoothstep(0.1, 3.4, depth + (ripple - 1.0) * 0.25));
-          // Long, thin glints that drift along, too fine to draw far away and too big from up close
-          float glint = noise(vec2(spot.x * 0.5 + time * 0.3, spot.y * 2.2 - time * 0.12));
-          color = mix(color, foam, smoothstep(0.83, 0.87, glint) * 0.35 * smoothstep(2.0, 9.0, away) * (1.0 - smoothstep(25.0, 110.0, away)));
-
-          // Waves that roll in and fade out on the beach
-          float wave = fract(beach * 1.3 + time * 0.16);
-          float line = smoothstep(0.86, 0.9, wave + (ripple - 1.0) * 0.12) * (1.0 - smoothstep(0.25, 1.1, beach));
-          float edge = 1.0 - smoothstep(0.05, 0.09, beach + (ripple - 1.0) * 0.07);
-          float white = max(line * 0.75, edge);
-          // It's only as blue as the sky
-          color = mix(color, dot(color, vec3(0.25, 0.55, 0.2)) * vec3(0.8, 1.0, 1.12), overcast * 0.6);
-          color = mix(color, foam, white) * daylight;
-
-          if (auroraStrength > 0.0) {
-            // Waves pull it apart, up and down more than to the sides
-            vec3 look = normalize(vec3(spot.x, 0.0, spot.y) - cameraPosition);
-            vec2 tilt = vec2(noise(spot * vec2(0.6, 1.9) + time * 0.5), noise(spot * vec2(0.5, 2.6) - time * 0.4)) - 0.5;
-            vec3 mirrored = vec3(look.x + tilt.x * 0.12, abs(look.y) + 0.12 + tilt.y * 0.34, look.z);
-            color += auroraFrom(mirrored) * 0.5 * (1.0 - white) * (1.0 - smoothstep(0.1, 0.9, abs(look.y)) * 0.7);
-          }
-
-          gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
-          #include <colorspace_fragment>
-          #include <fog_fragment>
-        }`,
-    });
-    material.uniforms.time = this.air.time;
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), material);
-    return sea;
-  }
-}
-
-/** How high the ground is around the island, and how high if the beach went on, for the sea to know where it's shallow. */
-function makeDepthMap() {
-  const size = 256;
-  const heights = new Uint16Array(size * size * 2);
-  for (let row = 0; row < size; row++) {
-    for (let column = 0; column < size; column++) {
-      const x = ((column + 0.5) / size - 0.5) * WORLD_SIZE;
-      const z = ((row + 0.5) / size - 0.5) * WORLD_SIZE;
-      const i = (row * size + column) * 2;
-      heights[i] = THREE.DataUtils.toHalfFloat(terrainHeight(x, z));
-      heights[i + 1] = THREE.DataUtils.toHalfFloat(beachHeight(x, z));
-    }
-  }
-  const map = new THREE.DataTexture(heights, size, size, THREE.RGFormat, THREE.HalfFloatType);
-  map.magFilter = map.minFilter = THREE.LinearFilter;
-  map.needsUpdate = true;
-  return map;
-}
-
-/**
- * Shadows keep a distance from what they fall on, so that shapes don't scratch themselves with their own.
- * The ground casts none, and without that distance they start right under whatever stands on it.
- */
-function closeShadows() {
-  const distance = 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias';
-  const chunk = THREE.ShaderChunk.shadowmap_vertex;
-  if (!chunk.includes(distance)) throw new Error('This version of Three.js moves shadows in another way');
-  return chunk.replace(distance, 'vec3( 0.0 )');
-}
-
-/** The ground's kinds are told apart on the graphics card, so their edges stay sharp from up close. */
-function makeGround() {
-  // Small enough squares for it to stay within a centimetre of the height players walk at
-  const segments = 300;
-  const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments).rotateX(-Math.PI / 2);
-  const position = geometry.getAttribute('position');
-  const trodden = new Float32Array(position.count);
-  const greens = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i++) {
-    const [x, z] = [position.getX(i), position.getZ(i)];
-    position.setY(i, terrainHeight(x, z));
-    trodden[i] = troddenDistance(x, z);
-    grassColor(x, z).toArray(greens, i * 3);
-  }
-  geometry.setAttribute('trodden', new THREE.BufferAttribute(trodden, 1));
-  geometry.setAttribute('color', new THREE.BufferAttribute(greens, 3));
-  geometry.computeVertexNormals();
-
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  material.onBeforeCompile = (shader) => {
-    for (const name of ['sand', 'wetSand', 'dirt'] as const)
-      shader.uniforms[name] = { value: new THREE.Color(GROUND_COLORS[name]) };
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nattribute float trodden;\nvarying float edge;\nvarying vec3 spot;',
-      )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nedge = trodden;\nspot = position;')
-      .replace('#include <shadowmap_vertex>', closeShadows());
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform vec3 sand;
-        uniform vec3 wetSand;
-        uniform vec3 dirt;
-        varying float edge;
-        varying vec3 spot;
-        // 1 where value is above the edge, softened by a pixel
-        float above(float edge, float value) {
-          float soft = fwidth(value);
-          return smoothstep(edge - soft, edge + soft, value);
-        }`,
-      )
-      .replace('#include <color_fragment>', GROUND_SHADER);
-  };
-  const ground = new THREE.Mesh(geometry, weathered(seasonal(material, 'ground', GRASS_TINTS)));
-  ground.receiveShadow = true;
-  return ground;
 }
 
 function shapeOf(triangles: readonly number[]) {
@@ -298,81 +112,12 @@ function shapeOf(triangles: readonly number[]) {
 }
 
 function makeRocks() {
-  const material = snowy(toon({ color: COLORS.stone }));
-  const rocks = new THREE.Group();
-  ROCKS.forEach((triangles, shape) => rocks.add(standing('rock', shapeOf(triangles), material, '#d8c9b4', shape)));
-  return rocks;
-}
-
-function makeDock() {
-  const group = new THREE.Group();
-  const width = DOCK.maxX - DOCK.minX;
-  const length = DOCK.maxZ - DOCK.minZ;
-  const plankLength = 0.5;
-  const random = createRandom(8);
-  const planks = Array.from({ length: Math.round(length / plankLength) }, (_, i) =>
-    painted(
-      new THREE.BoxGeometry(width + between(random, 0, 0.16), 0.1, plankLength - 0.05)
-        .rotateY(between(random, -0.012, 0.012))
-        .translate(between(random, -0.04, 0.04), DOCK.top - 0.05, DOCK.minZ + (i + 0.5) * plankLength),
-      new THREE.Color(COLORS.wood).multiplyScalar(between(random, 0.88, 1.1)),
-    ),
-  );
-  const beams = [-0.9, 0.9].map((x) =>
-    painted(
-      new THREE.BoxGeometry(0.16, 0.18, length).translate(x, DOCK.top - 0.19, DOCK.minZ + length / 2),
-      COLORS.darkWood,
-    ),
-  );
-  const posts: THREE.BufferGeometry[] = [];
-  for (let z = DOCK.minZ + 2; z <= DOCK.maxZ; z += 4.4) {
-    for (const x of [DOCK.minX - 0.08, DOCK.maxX + 0.08]) {
-      posts.push(painted(new THREE.CylinderGeometry(0.13, 0.15, 5, 9).translate(x, DOCK.top - 2.1, z), BARK));
-    }
-  }
-  const mesh = outlined(mergeGeometries([...planks, ...beams, ...posts]), snowy(toon({ vertexColors: true })));
-  group.add(mesh);
-  return group;
-}
-
-function makeSign() {
-  const group = new THREE.Group();
-  const post = outlined(new THREE.CylinderGeometry(0.07, 0.08, 1.5, 8), snowy(toon({ color: COLORS.darkWood })));
-  post.position.y = 0.6;
-  const board = outlined(new THREE.BoxGeometry(1.15, 0.52, 0.09), snowy(toon({ color: COLORS.wood })));
-  board.position.set(0, 1.12, -0.09);
-  const text = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.05, 0.44),
-    toon({
-      transparent: true,
-      map: drawn(420, 176, (context) => {
-        context.fillStyle = '#4a2f20';
-        context.font = '600 112px "Fredoka Variable", sans-serif';
-        context.textBaseline = 'middle';
-        context.fillText('Dock', 32, 94);
-        // An arrow straight ahead
-        context.beginPath();
-        context.moveTo(346, 36);
-        context.lineTo(390, 88);
-        context.lineTo(360, 88);
-        context.lineTo(360, 142);
-        context.lineTo(332, 142);
-        context.lineTo(332, 88);
-        context.lineTo(302, 88);
-        context.fill();
-      }),
-    }),
-  );
-  // Read from the camp, on the side facing it
-  text.position.z = -0.047;
-  text.rotation.y = Math.PI;
-  board.add(text);
-  group.add(post, board);
-  return group;
+  const material = snowy(toon({ color: STONE }));
+  return ROCKS.map((triangles, shape) => standing('rock', shapeOf(triangles), material, '#d8c9b4', { shape }));
 }
 
 /** `index` counts those of the same kind, for no two to be the same. */
-const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number) => THREE.Object3D>> = {
+const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) => THREE.Object3D>> = {
   log: (_air, index) => {
     const group = new THREE.Group();
     group.add(makeLog(index));
@@ -380,7 +125,7 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number) => THREE.Obj
   },
   campfire: makeCampfire,
   tent: makeTent,
-  sign: makeSign,
+  sign: (_air, _index, prop) => makeSign(prop),
   rack: makeRack,
 };
 
@@ -388,11 +133,11 @@ function makeEmbers() {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18 * 3), 3));
   const embers = new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#ffb45a', size: 0.045 }));
-  embers.position.set(CAMPFIRE.x, terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
+  embers.position.set(CAMPFIRE.x, land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z), CAMPFIRE.z);
   // They move every frame, past the bounds they started with
   embers.frustumCulled = false;
   return embers;
 }
 
 /** Where the camera may not go below. */
-export const cameraFloor = (x: number, z: number) => Math.max(terrainHeight(x, z) + 0.45, 0.1);
+export const cameraFloor = (x: number, z: number) => Math.max(land.floorHeight(x, z) + 0.45, 0.1);

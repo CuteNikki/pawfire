@@ -1,4 +1,4 @@
-import { FLOAT_DEPTH, terrainHeight, type Pose } from '@campfire/shared';
+import { FLOAT_DEPTH, type Pose } from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import type { SoundName } from '@/sound/recipes';
 import { sounds, type HowToPlay } from '@/sound/sounds';
@@ -7,6 +7,7 @@ import type { Ears } from '@/voice/hearing';
 import type { Avatar } from './avatar';
 import { SINKING, splashing } from './cat-poses';
 import { feltAt } from './ground';
+import { land } from './here';
 
 /** From how far away sounds can be heard, in metres: of steps, of whatever else someone does, and of a big splash. */
 const REACH = { steps: 13, usual: 18, splash: 28, torch: 7 };
@@ -67,7 +68,7 @@ interface Before {
 const effort = ({ speed }: Pose) => 0.4 + 0.6 * Math.min(1, speed / RUNNING);
 
 const isAfloat = ({ cat, pose }: Avatar) =>
-  cat.hasFloatie && pose.y < AFLOAT - FLOAT_DEPTH && terrainHeight(pose.x, pose.z) < -FLOAT_DEPTH;
+  cat.hasFloatie && pose.y < AFLOAT - FLOAT_DEPTH && land.terrainHeight(pose.x, pose.z) < -FLOAT_DEPTH;
 
 /** What everyone sounds like, from where they are. */
 export class Noises {
@@ -84,7 +85,7 @@ export class Noises {
   /** A foot comes down, harder the faster they are. `extra` is for those who come down on both. */
   step(pose: Pose, id: string, isMe: boolean, extra = 1) {
     const { x, y, z } = pose;
-    if (y < -IN_WATER && terrainHeight(x, z) < 0) {
+    if (y < -IN_WATER && land.terrainHeight(x, z) < 0) {
       // Those with a floatie don't reach the ground
       if (!this.before.get(id)?.afloat) this.at(pose, 'wade', REACH.usual, { volume: effort(pose) });
       return;
@@ -101,7 +102,7 @@ export class Noises {
 
   /** Back on the ground, up to 1 for the hardest landing. */
   land(pose: Pose, strength: number, id: string, isMe: boolean) {
-    if (pose.y < -IN_WATER && terrainHeight(pose.x, pose.z) < 0) return;
+    if (pose.y < -IN_WATER && land.terrainHeight(pose.x, pose.z) < 0) return;
     this.at(pose, 'landing', REACH.usual, { volume: 0.25 + 0.75 * strength, pitch: 1.15 - 0.3 * strength });
     this.step(pose, id, isMe, 1.2);
     if (this.before.get(id)?.bell) this.at(pose, 'bell', REACH.steps, { volume: strength });

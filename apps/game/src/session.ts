@@ -1,23 +1,26 @@
-import type {
-  CampDetails,
-  Find,
-  Look,
-  Pace,
-  PickedEmote,
-  Player,
-  RuleChange,
-  Season,
-  ServerEvent,
-  SkyChange,
-  TimeChange,
-  Touch,
-  WeatherChange,
+import {
+  landOf,
+  type CampDetails,
+  type Find,
+  type Look,
+  type Pace,
+  type PickedEmote,
+  type Player,
+  type RuleChange,
+  type Season,
+  type ServerEvent,
+  type SkyChange,
+  type TimeChange,
+  type Touch,
+  type WeatherChange,
 } from '@campfire/shared';
 
 import { NO_SUCH_CAMP, setTarget, type Target } from './camps';
 import { buzz } from './device';
 import { hear, readFriends, relationTo } from './friends';
 import { Game } from './game/game';
+import { isHere } from './game/here';
+import { whileLoading } from './loading';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
 import { playEvent } from './sound/messages';
@@ -47,6 +50,8 @@ export class Session {
   private game: Game;
   readonly voice: Voice;
   private unsubscribe: () => void;
+  /** What the server said while an island is being made. */
+  private waiting: (() => void)[] | null = null;
   private settling: ReturnType<typeof setTimeout> | undefined;
 
   constructor(container: HTMLElement) {
@@ -102,48 +107,49 @@ export class Session {
         const at = again ? this.game.pose() : undefined;
         return { type: 'join', name, look, camp: target?.code ?? null, browser: readBrowser(), at };
       },
-      event: (event) => {
-        // Whoever is blocked talks to everyone else
-        if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
-        playEvent(event);
-        if (event.type === 'friends') {
-          hear(event.news);
-          return;
-        }
-        if (connection === this.next) this.arrive();
-        if (event.type === 'voice') {
-          this.voice.enterCamp(event);
-          return;
-        }
-        if (event.type === 'party-voice') {
-          this.voice.enterParty(event.party, event);
-          return;
-        }
-        if (event.type === 'whisper-closed') {
-          this.stopWhispering(event.to);
-          return;
-        }
-        if (event.type === 'follow') {
-          this.follow(event);
-          return;
-        }
-        this.game.handle(event);
-        applyEvent(event);
-        if (event.type === 'party') {
-          if (!event.party) this.voice.leaveParty();
-          // It says who of them is in it
-          void readFriends();
-          if (event.news) hearFromParty(event.news);
-        }
-        if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
-        // The next time it's this one again, by the name it has now
-        if (event.type === 'welcome' || event.type === 'about') {
-          const { code, name } = event.about;
-          setTarget(code === null ? null : { code, name });
-        }
-        if (event.type === 'joined') this.takePortrait(event.player);
-        if (event.type === 'look') this.takePortrait(event);
-      },
+      event: (event) =>
+        this.inTurn(connection, event, (arrived) => {
+          // Whoever is blocked talks to everyone else
+          if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
+          playEvent(event);
+          if (event.type === 'friends') {
+            hear(event.news);
+            return;
+          }
+          if (connection === this.next) this.arrive();
+          if (event.type === 'voice') {
+            this.voice.enterCamp(event);
+            return;
+          }
+          if (event.type === 'party-voice') {
+            this.voice.enterParty(event.party, event);
+            return;
+          }
+          if (event.type === 'whisper-closed') {
+            this.stopWhispering(event.to);
+            return;
+          }
+          if (event.type === 'follow') {
+            this.follow(event);
+            return;
+          }
+          this.game.handle(event, arrived);
+          applyEvent(event);
+          if (event.type === 'party') {
+            if (!event.party) this.voice.leaveParty();
+            // It says who of them is in it
+            void readFriends();
+            if (event.news) hearFromParty(event.news);
+          }
+          if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
+          // The next time it's this one again, by the name it has now
+          if (event.type === 'welcome' || event.type === 'about') {
+            const { code, name } = event.about;
+            setTarget(code === null ? null : { code, name });
+          }
+          if (event.type === 'joined') this.takePortrait(event.player);
+          if (event.type === 'look') this.takePortrait(event);
+        }),
       lost: () => connection === this.connection && useStore.setState({ phase: 'reconnecting' }),
       failed: (reason) => {
         if (connection === this.next) {
@@ -158,6 +164,23 @@ export class Session {
       },
     });
     return connection;
+  }
+
+  /** Handles what the server says one after the other. Another island takes a moment to make, and the rest waits for it. */
+  private inTurn(connection: Connection, event: ServerEvent, handle: (arrived: number) => void) {
+    const arrived = performance.now();
+    const run = () => {
+      // Not from a camp that the player has left in the meantime
+      if (connection === this.connection || connection === this.next) handle(arrived);
+    };
+    if (this.waiting) this.waiting.push(run);
+    else if ('about' in event && !isHere(landOf(event.about))) {
+      const waiting = (this.waiting = [run]);
+      void whileLoading(() => {
+        this.waiting = null;
+        for (const each of waiting) each();
+      });
+    } else run();
   }
 
   /** The other camp has let the player in, so they leave this one. */

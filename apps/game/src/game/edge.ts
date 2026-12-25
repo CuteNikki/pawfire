@@ -1,5 +1,7 @@
 import { surfaceAt } from '@campfire/shared';
 
+import { land } from './here';
+
 interface Spot {
   x: number;
   y: number;
@@ -21,7 +23,7 @@ const NEARBY = { reach: 0.8, turn: Math.PI / 2, steps: 8 };
 /** How far away the edge of what someone stands on is in a direction, or null without one in `reach`. */
 export function edgeAhead({ x, y, z }: Spot, yaw: number, reach: number) {
   const heightAt = (distance: number) =>
-    surfaceAt(x + Math.sin(yaw) * distance, z + Math.cos(yaw) * distance, y, STEP).height;
+    surfaceAt(land, x + Math.sin(yaw) * distance, z + Math.cos(yaw) * distance, y, STEP).height;
   let highest = y;
   for (let distance = 0; distance <= reach; distance += PRECISION) {
     const height = heightAt(distance);

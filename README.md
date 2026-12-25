@@ -2,7 +2,7 @@
 
 A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, at a camp of your own with up to 11 friends.
 
-It's still early: cooking and a bigger map are planned.
+It's still early: cooking is planned.
 
 ## Run it
 
@@ -78,6 +78,15 @@ Only its owner can change a camp: there, in the menu or with the commands above,
 the game opens with. Going to another camp works from Escape > Other
 camps. On a server without accounts there's only the one camp, and anyone there can change it.
 
+## Islands
+
+Every camp is on an island of its own, with woods, a lookout, a beach, a dock and usually a river with a bridge or two. A number decides
+what it looks like, its seed: the same one always makes the same island, down to the last tree. Owners look through others on the map under
+Escape > Camp > Island and take everyone there, or type in the seed of an island that they liked.
+
+Nothing of an island is stored or sent but its seed. The server and every browser grow it by themselves from
+[land.ts](packages/shared/src/land.ts), with math that has the same result everywhere ([exact.ts](packages/shared/src/exact.ts)).
+
 ## Friends
 
 Players with an account can be friends: interact with someone (E), find them in the list of players (Tab), or type `/friend add @name`.
@@ -138,7 +147,7 @@ directly, at the address in `node_ip`.
   made in code: the characters are sculpted from
   distance fields (`sculpt.ts`, `cat-shapes.ts`) and painted by shaders (`cat-paint.ts`).
 - `apps/server`: the game server, on Bun's WebSockets. It checks every move and passes on moves, chat and emotes.
-- `packages/shared`: what both need to agree on: the island's shape, how players move, and the messages.
+- `packages/shared`: what both need to agree on: the shape of the islands, how players move, and the messages.
 
 Players move on their own screen right away, and send their position 15 times a second. Others are shown 150 ms late, so
 there is always a next position to move towards.

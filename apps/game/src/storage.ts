@@ -1,11 +1,13 @@
 import {
   BROWSER_BYTES,
   COUNTER_LENGTH,
+  isLandSeed,
   KEPT_LOOKS,
   parseCollection,
   parseSave,
   parseSavedLook,
   randomLook,
+  type LandSeed,
   type Save,
 } from '@campfire/shared';
 
@@ -17,6 +19,8 @@ const ACCOUNT = 'campfire:account';
 const COUNTER = 'campfire:counter';
 /** What the server knows this browser by. */
 const BROWSER = 'campfire:browser';
+/** The island that was last seen, for it to be there right away the next time. */
+const ISLAND = 'campfire:island';
 
 export interface AccountCopy {
   id: string;
@@ -104,5 +108,12 @@ export function readBrowser() {
   write(BROWSER, { id: newBrowser });
   return newBrowser;
 }
+
+export function readIsland(): LandSeed | null {
+  const { kind, seed } = read(ISLAND);
+  return (kind === 'camp' || kind === 'hub') && isLandSeed(seed) ? { kind, seed } : null;
+}
+export const writeIsland = (island: LandSeed) => write(ISLAND, island);
+
 /** Whether something else was saved by another window, going by the name of what it changed. */
 export const isSave = (key: string | null) => key === GUEST || key === ACCOUNT;

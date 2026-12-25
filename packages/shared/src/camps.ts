@@ -1,3 +1,4 @@
+import { isLandSeed, type LandSeed } from './land';
 import type { Sky } from './sky';
 import { cleanText } from './text';
 
@@ -21,6 +22,8 @@ export interface CampDetails {
   accountsOnly: boolean;
   size: CampSize;
   tags: Tag[];
+  /** What its island is made out of: the same one makes the same island. */
+  seed: number;
 }
 
 export interface CampAbout extends CampDetails {
@@ -56,7 +59,14 @@ export const EVERYONES_CAMP: CampAbout = {
   accountsOnly: false,
   size: MAX_PLAYERS,
   tags: [],
+  seed: 5,
 };
+
+/** What it takes to make a camp's island. */
+export const landOf = ({ seed }: Pick<CampAbout, 'seed'>): LandSeed => ({ kind: 'camp', seed });
+
+/** For an island that nobody has seen yet. */
+export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 
 /** Without vowels, for no words to come up, and without what looks the same as something else. */
 const CODE_LETTERS = 'BCDFGHJKMNPQRTVWXZ2346789';
@@ -86,12 +96,13 @@ const isTag = (value: unknown): value is Tag => TAGS.includes(value as Tag);
 /** Reads what someone wants their camp to be like, or returns null if something is wrong with it. */
 export function parseDetails(value: unknown): CampDetails | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, isPublic, accountsOnly = false, size, tags } = value as Record<string, unknown>;
+  const { name, isPublic, accountsOnly = false, size, tags, seed } = value as Record<string, unknown>;
   if (
     typeof name !== 'string' ||
     typeof isPublic !== 'boolean' ||
     typeof accountsOnly !== 'boolean' ||
-    !Array.isArray(tags)
+    !Array.isArray(tags) ||
+    !isLandSeed(seed)
   )
     return null;
   const cleaned = cleanText(name, MAX_CAMP_NAME_LENGTH);
@@ -99,5 +110,5 @@ export function parseDetails(value: unknown): CampDetails | null {
   // Always in the same order, and none of them twice
   const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
   if (found.length > MOST_TAGS) return null;
-  return { name: cleaned, isPublic, accountsOnly, size: size as CampSize, tags: found };
+  return { name: cleaned, isPublic, accountsOnly, size: size as CampSize, tags: found, seed };
 }

@@ -3,12 +3,12 @@ import type { Catch } from './fish';
 import type { FriendNews } from './friends';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 import type { Party, PartyInvite, PartyNews } from './parties';
+import type { Point } from './props';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
 import { cleanText } from './text';
 import { isZone, type CampTime, type TimeChange } from './time';
 import { isWeather, type CampWeather, type WeatherChange } from './weather';
-import type { Point } from './world';
 
 export const MAX_NAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 160;

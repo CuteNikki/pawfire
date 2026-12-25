@@ -118,7 +118,8 @@ const LOG = { radius: 0.28, length: 1.9, middle: 0.24, sides: 14 };
 
 /** A log to sit on, each of them another one. */
 export function makeLog(index: number) {
-  const { seed, taper, bend, stubs, mushrooms } = LOGS[index % LOGS.length] ?? LOGS[0];
+  const { seed: usual, taper, bend, stubs, mushrooms } = LOGS[index % LOGS.length] ?? LOGS[0];
+  const seed = usual + Math.floor(index / LOGS.length) * 31;
   const parts = [trunk({ ...LOG, seed, taper, bend })];
   for (const [along, angle, size] of stubs) {
     const stub = trunk({ length: 0.3, radius: size * 0.75, seed: seed + 5, taper: 0.15 });

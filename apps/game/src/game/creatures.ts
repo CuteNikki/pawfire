@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, DOCK, floorHeight, PROPS, surfaceAt, terrainHeight, topOf } from '@campfire/shared';
+import { between, createRandom, surfaceAt, topOf, type Prop } from '@campfire/shared';
 
 import { Fireflies } from './fireflies';
-import { changeShader, isFree, randomSpot, type Spot } from './scatter';
+import { land } from './here';
+import { changeShader, isFree, onGround, randomSpot, type Spot } from './scatter';
 import { disposeTree, painted, toon } from './toon';
 
 /** A player, as the animals see them. */
@@ -40,8 +41,14 @@ interface Animal {
 }
 
 const random = createRandom(404);
-/** Few enough that it's nice to find one. */
-const LADYBUGS = 7;
+/** How many there are on an island with this much land, in square metres. Few enough ladybugs that it's nice to find one. */
+const LAND = 5000;
+const COUNTS = { butterflies: 26, bees: 18, ladybugs: 7, dragonflies: 12, birds: 14 };
+const some = (kind: keyof typeof COUNTS) => ({ length: Math.round((COUNTS[kind] * land.area) / LAND) });
+/** How far from the middle gulls circle, as shares of half the island, and how many of them. */
+const GULLS = { least: 0.35, most: 0.85, count: 9 };
+/** Bees look at this many flowers for the closest one. */
+const FLOWERS = 60;
 /** Birds hop around above this height, where no wave gets, in metres. */
 const DRY = 0.3;
 /**
@@ -213,11 +220,13 @@ export class Creatures {
   private birds: Flock;
   private gulls: Flock;
   private time = 0;
-  /** The butterfly that is on, or on its way to, someone's head. */
   /** Hears when a bird flies off. */
   onTakeOff: (at: THREE.Vector3) => void = () => {};
+  /** The butterfly that is on, or on its way to, someone's head. */
   private guest: { animal: number; visitor: number; left: number } | null = null;
   private visitors: readonly Visitor[] = [];
+  /** What each ladybug crawls over, by where it lives. */
+  private crawled = new Map<Spot, Prop>();
   /** Nobody comes to visit anymore. */
   private isBedtime = false;
   private fireflies: Fireflies;
@@ -269,7 +278,7 @@ export class Creatures {
         part(ball(0, 0, 0, [0.011, 0.011, 0.065]), '#4a3440'),
         part(ball(0, 0.003, 0.068, [0.015, 0.014, 0.015]), '#4a3440'),
       ],
-      Array.from({ length: 26 }, flower),
+      Array.from(some('butterflies'), flower),
       ['#ffb347', '#8fc7ff', '#ff9ec4', '#fff3a8', '#c9a7ff', '#ffffff'],
     );
     this.bees = new Flock(
@@ -288,7 +297,7 @@ export class Creatures {
           '#f4fbff',
         ]),
       ],
-      Array.from({ length: 18 }, flower),
+      Array.from(some('bees'), flower),
       ['#ffffff'],
     );
     const spots = [
@@ -297,14 +306,18 @@ export class Creatures {
       [0.018, -0.022],
       [-0.018, -0.022],
     ].map(([x = 0, z = 0]) => part(ball(x, 0.03, z, [0.0085, 0.006, 0.0085]), '#3a2530'));
-    const lowTops = PROPS.filter(({ kind }) => kind === 'log' || kind === 'rock');
+    const lowTops = land.props.filter(({ kind }) => kind === 'log' || kind === 'rock');
     this.ladybugs = new Flock(
       [
         part(ball(0, 0.008, 0, [0.04, 0.03, 0.046]), '#ffffff'),
         part(ball(0, 0.012, 0.042, [0.021, 0.017, 0.016]), '#3a2530'),
         ...spots,
       ],
-      Array.from({ length: LADYBUGS }, () => lowTops[Math.floor(random() * lowTops.length)] ?? { x: 0, y: 0, z: 0 }),
+      Array.from(some('ladybugs'), () => {
+        const prop = lowTops[Math.floor(random() * lowTops.length)];
+        if (prop) this.crawled.set(prop, prop);
+        return prop ?? { x: 0, y: 0, z: 0 };
+      }),
       ['#e5453c', '#ef8a30', '#d63a52'],
     );
     const shore = () => {
@@ -312,7 +325,8 @@ export class Creatures {
         const spot = randomSpot(random);
         if (spot.y > -0.8 && spot.y < 0.3) return spot;
       }
-      return { x: DOCK.maxX + 1, y: 0, z: DOCK.minZ + 4 };
+      const { x, z } = land.decks[0] ?? land.spawn;
+      return onGround(x, z);
     };
     this.dragonflies = new Flock(
       [
@@ -338,15 +352,15 @@ export class Creatures {
           '#cfe6f5',
         ]),
       ],
-      Array.from({ length: 12 }, shore),
+      Array.from(some('dragonflies'), shore),
       ['#6fd3e8', '#7fa8ff', '#74dba0'],
     );
     const meadow = () => {
       for (let i = 0; i < 400; i++) {
         const spot = randomSpot(random);
-        if (spot.y > 1.1 && isFree(spot, 0.8, 9)) return spot;
+        if (spot.y > 1.1 && isFree(spot, 0.8, 2.4)) return spot;
       }
-      return { x: 9, y: terrainHeight(9, 0), z: 0 };
+      return onGround(land.spawn.x, land.spawn.z);
     };
     this.birds = new Flock(
       [
@@ -371,7 +385,7 @@ export class Creatures {
           '#dcdcea',
         ]),
       ],
-      Array.from({ length: 14 }, meadow),
+      Array.from(some('birds'), meadow),
       ['#8fbdf0', '#f3a58f', '#f6d27a', '#c7b2ea', '#b9a18c'],
     );
     this.gulls = new Flock(
@@ -404,7 +418,7 @@ export class Creatures {
           ],
         ),
       ],
-      Array.from({ length: 7 }, () => ({ x: 0, y: between(random, 12, 19), z: 0 })),
+      Array.from({ length: GULLS.count }, () => ({ x: 0, y: between(random, 12, 19), z: 0 })),
       ['#ffffff'],
     );
     for (const { mesh } of this.flocks) this.root.add(mesh);
@@ -547,7 +561,7 @@ export class Creatures {
         if (!rests) {
           animal.target.x += between(Math.random, -2.5, 2.5);
           animal.target.z += between(Math.random, -2.5, 2.5);
-          animal.target.y = floorHeight(animal.target.x, animal.target.z) + between(Math.random, 0.6, 1.9);
+          animal.target.y = land.floorHeight(animal.target.x, animal.target.z) + between(Math.random, 0.6, 1.9);
         }
         animal.resting = false;
         animal.left = rests ? between(Math.random, 5, 9) : between(Math.random, 1.5, 4);
@@ -584,7 +598,7 @@ export class Creatures {
     if (animal.left <= 0) {
       // On to the next flower nearby
       let next = pick(this.flowers);
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < FLOWERS; i++) {
         const other = pick(this.flowers);
         if (distanceTo(animal, other) < distanceTo(animal, next) && distanceTo(animal, other) > 0.3) next = other;
       }
@@ -606,7 +620,7 @@ export class Creatures {
   /** Walks a little over its log or rock, and stops to think, for as long as it likes. */
   private crawl(animal: Animal, seconds: number) {
     const { at, home, target } = animal;
-    const prop = PROPS.find(({ x, z }) => x === home.x && z === home.z);
+    const prop = this.crawled.get(home);
     if (!prop) return;
     const [dx, dz] = [target.x - at.x, target.z - at.z];
     const distance = Math.hypot(dx, dz);
@@ -639,7 +653,7 @@ export class Creatures {
       animal.left = between(Math.random, 0.8, 3);
       const x = animal.home.x + between(Math.random, -4, 4);
       const z = animal.home.z + between(Math.random, -4, 4);
-      animal.target.set(x, Math.max(0, floorHeight(x, z)) + between(Math.random, 0.45, 1.3), z);
+      animal.target.set(x, Math.max(0, land.floorHeight(x, z)) + between(Math.random, 0.45, 1.3), z);
     }
     fly(animal, seconds, 6, 7);
     animal.beat += seconds * 60;
@@ -660,7 +674,7 @@ export class Creatures {
       // Over the treetops, if it goes far
       const height = Math.sin(Math.PI * Math.sqrt(done)) * Math.min(7.5, whole * 0.35);
       const floor = THREE.MathUtils.lerp(animal.home.y, target.y, done);
-      at.y += (Math.max(floor + height, terrainHeight(at.x, at.z)) - at.y) * (1 - Math.exp(-6 * seconds));
+      at.y += (Math.max(floor + height, land.terrainHeight(at.x, at.z)) - at.y) * (1 - Math.exp(-6 * seconds));
       animal.heading = turnTo(animal, Math.atan2(dx, dz), seconds * 7);
       animal.beat += seconds * 26;
       animal.wings = 0.15 + Math.sin(animal.beat) * 0.9;
@@ -688,15 +702,15 @@ export class Creatures {
       const turn = animal.heading + between(Math.random, -1.4, 1.4);
       const far = Math.random() < 0.6 ? between(Math.random, 0.15, 0.4) : 0;
       const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
-      const y = terrainHeight(x, z);
-      if (y > DRY && isFree({ x, y: 0, z }, 0.4, 9)) animal.home = { x, y, z };
+      const y = land.terrainHeight(x, z);
+      if (y > DRY && isFree({ x, y: 0, z }, 0.4, 2.4)) animal.home = { x, y, z };
       if (far) animal.heading = turn;
     }
     // A hop, and then a few pecks
     const jump = Math.min(1, animal.beat / 0.22);
     at.x += (hop.x - at.x) * Math.min(1, seconds * 14);
     at.z += (hop.z - at.z) * Math.min(1, seconds * 14);
-    at.y = surfaceAt(at.x, at.z, at.y, 0.5).height + Math.sin(jump * Math.PI) * 0.07;
+    at.y = surfaceAt(land, at.x, at.z, at.y, 0.5).height + Math.sin(jump * Math.PI) * 0.07;
     animal.pitch = animal.beat > 0.5 ? Math.max(0, Math.sin(animal.beat * 9)) * 0.55 : 0;
   }
 
@@ -704,7 +718,7 @@ export class Creatures {
     for (let i = 0; i < 40; i++) {
       const spot = randomSpot(Math.random);
       const distance = distanceTo(animal, spot);
-      if (spot.y < 1.1 || distance < 8 || distance > 26 || !isFree(spot, 0.8, 9)) continue;
+      if (spot.y < 1.1 || distance < 8 || distance > 26 || !isFree(spot, 0.8, 2.4)) continue;
       if (visitors.some(({ x, z }) => Math.hypot(spot.x - x, spot.z - z) < 7)) continue;
       animal.home = { x: animal.at.x, y: animal.at.y, z: animal.at.z };
       animal.target.set(spot.x, spot.y, spot.z);
@@ -716,7 +730,8 @@ export class Creatures {
 
   /** Wide circles over the sea, with a few beats now and then. */
   private glide(animal: Animal, index: number, seconds: number) {
-    const reach = 34 + index * 5;
+    const { least, most, count } = GULLS;
+    const reach = land.half * (least + ((most - least) * index) / (count - 1));
     const turn = this.time * (4.2 / reach) * (index % 2 ? 1 : -1) + index * 1.9;
     const way = index % 2 ? 1 : -1;
     animal.at.set(
