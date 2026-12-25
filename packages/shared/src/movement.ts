@@ -17,6 +17,8 @@ const HOT_SPEED = 4.5;
 /** The steepest ground players can walk up, as height gained per metre. */
 const MAX_SLOPE = 1.3;
 const PLAYER_RADIUS = 0.35;
+/** How far into something still counts as beside it, in metres. */
+const TOUCHING = 0.1;
 
 export interface Body {
   x: number;
@@ -84,13 +86,19 @@ export function step(land: Land, body: Body, input: MoveInput, seconds: number, 
 
   // Walking into something stops there and then. Whoever slips off its edge gets out of it bit by bit.
   const most = Math.hypot(body.vx, body.vz) * seconds + SLIP_SPEED * seconds;
+  let pushed = false;
   for (const prop of [...land.near(x, z), ...extras]) {
     const push = pushOut(prop, x, z, body.y, PLAYER_RADIUS, PROP_STEP);
     if (!push) continue;
     const part = Math.min(1, most / Math.hypot(push.x, push.z));
     x += push.x * part;
     z += push.z * part;
+    pushed = true;
   }
+  // Nobody bounces back from a corner they keep walking into
+  const isBack = (x - body.x) * body.vx + (z - body.z) * body.vz <= 0;
+  if (pushed && isBack && body.grounded && (input.x || input.z) && isFree(land, body, extras))
+    [x, z] = [body.x, body.z];
 
   // Blocked ahead, a player slides along whichever axis is still free
   const floats = input.floats ?? false;
@@ -134,6 +142,13 @@ export function step(land: Land, body: Body, input: MoveInput, seconds: number, 
   body.grounded = !hot;
 }
 
+/** Whether nothing is in the way right where a player is, or hardly anything. */
+const isFree = (land: Land, { x, y, z }: Body, extras: readonly Prop[]) =>
+  [...land.near(x, z), ...extras].every((prop) => {
+    const push = pushOut(prop, x, z, y, PLAYER_RADIUS, PROP_STEP);
+    return !push || Math.hypot(push.x, push.z) < TOUCHING;
+  });
+
 function canEnter(land: Land, body: Body, x: number, z: number, floats: boolean) {
   // In the air nobody gets up a step, only over it
   const step = body.grounded ? STEP_HEIGHT : PROP_STEP;
@@ -147,7 +162,7 @@ function canEnter(land: Land, body: Body, x: number, z: number, floats: boolean)
 }
 
 /** The highest a jump gets a player above where they jumped from. */
-const JUMP_HEIGHT = JUMP_SPEED ** 2 / (2 * GRAVITY);
+export const JUMP_HEIGHT = JUMP_SPEED ** 2 / (2 * GRAVITY);
 
 /** Whether a position a client sent is one a player can be at. */
 export function isReachable(land: Land, x: number, y: number, z: number) {

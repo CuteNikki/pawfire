@@ -6,6 +6,7 @@ import {
   DistanceBudget,
   FLOAT_DEPTH,
   isReachable,
+  JUMP_HEIGHT,
   RUN_SPEED,
   STANDING,
   step,
@@ -14,7 +15,7 @@ import {
   type MoveInput,
 } from './movement';
 import { beside } from './props';
-import { topOf } from './surfaces';
+import { HIGHEST_TOP, topOf } from './surfaces';
 
 const FRAME = 1 / 60;
 const land = new Land({ kind: 'camp', seed: 5 });
@@ -231,10 +232,13 @@ test('running in any direction never ends in a prop or a place the server refuse
       step(land, body, input, FRAME);
       expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
     }
-    // Tents are there to walk into, and bridges to walk on
-    for (const prop of PROPS.filter(({ kind }) => kind !== 'tent' && kind !== 'rail')) {
+    // Tents and shelters are there to walk into, and bridges to walk on
+    for (const prop of PROPS.filter(({ kind }) => !['tent', 'shelter', 'rail'].includes(kind))) {
+      // On top of something is fine
+      const top = topOf(prop, body.x, body.z);
+      if (top !== null && prop.kind !== 'log' && top <= body.y) continue;
       // Logs are long and thin, so someone beside one may be close to its middle
-      if (prop.kind === 'log') expect(topOf(prop, body.x, body.z)).toBeNull();
+      if (prop.kind === 'log') expect(top).toBeNull();
       else expect(Math.hypot(body.x - prop.x, body.z - prop.z)).toBeGreaterThan(prop.radius * 0.9);
     }
   }
@@ -243,7 +247,7 @@ test('running in any direction never ends in a prop or a place the server refuse
 test('the server refuses the open sea, the sky and the underground', () => {
   const ground = land.floorHeight(SPAWN.x, SPAWN.z);
   expect(isReachable(land, SPAWN.x, ground, SPAWN.z)).toBe(true);
-  expect(isReachable(land, SPAWN.x, ground + 5, SPAWN.z)).toBe(false);
+  expect(isReachable(land, SPAWN.x, ground + JUMP_HEIGHT + HIGHEST_TOP + 1, SPAWN.z)).toBe(false);
   expect(isReachable(land, SPAWN.x, ground - 1, SPAWN.z)).toBe(false);
   const far = beside(dock, dock.rotation, dock.length + land.half);
   expect(isReachable(land, far.x, 0, far.z)).toBe(false);
