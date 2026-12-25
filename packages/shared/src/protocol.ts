@@ -187,6 +187,8 @@ export type ServerEvent =
   | { type: 'follow'; name: string; camp: { code: string | null; name: string } }
   /** What lets them into the camp's voice chat, on servers that have one. */
   | { type: 'voice'; url: string; token: string }
+  /** There is one, but only for those with an account. */
+  | { type: 'voice-closed' }
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
 

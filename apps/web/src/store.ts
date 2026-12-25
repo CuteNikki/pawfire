@@ -116,6 +116,8 @@ interface State {
   light: boolean;
   /** The voice chats there are for the player, and whether their microphone is on in them. */
   channels: Record<ChannelKind, { isConnected: boolean; isOn: boolean } | null>;
+  /** Whether there is voice chat, but not for them, as they have no account. */
+  voiceClosed: boolean;
   /** Their party, and those who want them in theirs. */
   party: Party | null;
   partyInvites: PartyInvite[];
@@ -168,6 +170,7 @@ export const useStore = create<State>(() => ({
   party: null,
   partyInvites: [],
   muted: {},
+  voiceClosed: false,
   chat: [],
   whisperTo: null,
   toParty: false,
@@ -333,6 +336,7 @@ export function applyEvent(event: ServerEvent) {
           event.players.map(({ id, name, isOwner }) => [id, { name, isOwner, portrait: null }]),
         ),
         you: event.you,
+        voiceClosed: false,
       });
       break;
     case 'joined':
@@ -370,6 +374,9 @@ export function applyEvent(event: ServerEvent) {
       addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : BEGAN[campSeason.season]);
       break;
     }
+    case 'voice-closed':
+      useStore.setState({ voiceClosed: true });
+      break;
     case 'party':
       useStore.setState({
         party: event.party,

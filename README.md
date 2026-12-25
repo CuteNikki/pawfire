@@ -111,6 +111,9 @@ theirs is on, and fills up with how loud they are. Hold V to talk, or keep the m
 turned off too. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice. The microphone beside their name
 stays, struck through, so you still see that they talk to others.
 
+On servers with accounts, voice chat is only for those who have one, both to talk and to listen: someone who bothers others would
+otherwise just be the next guest.
+
 It needs a [LiveKit](https://livekit.io) server, which passes the voices on and doesn't record them. Without one, there's just no voice chat.
 `docker compose -f compose.dev.yaml up -d` starts one for this computer. Add it to `apps/server/.env.local`:
 

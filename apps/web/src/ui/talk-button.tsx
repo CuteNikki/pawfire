@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
-import { useStore } from '@/store';
+import { addLine, useStore } from '@/store';
 import type { ChannelKind } from '@/voice/channel';
 
 import { RoundButton } from './round-button';
@@ -14,9 +14,14 @@ const TALKS = {
   party: { label: 'Talk to your party (B)', code: 'KeyB', on: Headset, off: Headset },
 };
 
+const sayClosed = () =>
+  addLine(null, 'Voice chat is only for players with an account. Sign in under Menu > Account', 'error');
+
 /** Shows whether those close by, or the party, can hear the player, and turns their microphone on. */
 export function TalkButton({ session, kind }: { session: Session; kind: ChannelKind }) {
-  const shown = useStore((state) => state.channels[kind] !== null && state.settings.voice);
+  /** They could talk if they had an account. */
+  const isClosed = useStore((state) => kind === 'near' && state.voiceClosed);
+  const shown = useStore((state) => state.settings.voice && (isClosed || state.channels[kind] !== null));
   const isConnected = useStore((state) => state.channels[kind]?.isConnected ?? false);
   const on = useStore((state) => state.channels[kind]?.isOn ?? false);
   const { label, code, ...icons } = TALKS[kind];
@@ -31,7 +36,9 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === code) voice.press(kind, true);
+        if (event.code !== code) return;
+        if (isClosed) sayClosed();
+        else voice.press(kind, true);
       },
       { signal },
     );
@@ -39,7 +46,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
     window.addEventListener('keyup', (event) => event.code === code && voice.press(kind, false), { signal });
     window.addEventListener('blur', () => voice.press(kind, false), { signal });
     return () => listeners.abort();
-  }, [session, shown, kind, code]);
+  }, [session, shown, isClosed, kind, code]);
 
   if (!shown) return null;
   return (
@@ -49,8 +56,8 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       variant={on ? 'default' : 'secondary'}
       className={cn('pointer-events-auto rounded-full shadow-md', !on && 'bg-card')}
       aria-pressed={on}
-      disabled={!isConnected}
-      onClick={() => session.voice.toggle(kind)}
+      disabled={!isConnected && !isClosed}
+      onClick={() => (isClosed ? sayClosed() : session.voice.toggle(kind))}
     >
       <Icon className={on ? undefined : 'text-muted-foreground'} />
     </RoundButton>

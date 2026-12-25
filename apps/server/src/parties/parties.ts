@@ -121,7 +121,8 @@ export class Parties {
 
   private give({ id }: Group, member: Member) {
     const visit = this.friends.where(member.account);
-    if (visit) this.giveVoice(id, member.id, visit.send);
+    // Guests can only write, as someone who bothers others would just be the next guest
+    if (visit && visit.account !== null) this.giveVoice(id, member.id, visit.send);
   }
 
   /** Whether someone is at a camp. */

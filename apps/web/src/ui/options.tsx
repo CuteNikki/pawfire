@@ -156,19 +156,21 @@ export function Picks<Option extends string>({
 export function Toggle({
   label,
   value,
+  disabled,
   onChange,
 }: {
   label: string;
   value: boolean;
+  disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
   const id = useId();
   return (
     <div className='flex items-center justify-between'>
-      <label htmlFor={id} className='flex-1 cursor-pointer text-sm font-bold'>
+      <label htmlFor={id} className={cn('flex-1 text-sm font-bold', !disabled && 'cursor-pointer')}>
         {label}
       </label>
-      <Switch id={id} checked={value} onCheckedChange={onChange} />
+      <Switch id={id} checked={value} disabled={disabled} onCheckedChange={onChange} />
     </div>
   );
 }

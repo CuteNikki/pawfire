@@ -20,15 +20,22 @@ const CHANNELS = [
 export function VoiceSettings() {
   const settings = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
-  const disabled = !settings.voice;
+  const isGuest = useStore((state) => state.account === 'guest');
+  const disabled = isGuest || !settings.voice;
   return (
     <>
       <p className='text-sm text-muted-foreground @lg:col-span-full'>
         You hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same goes for
         how they hear you. Your party hears you anywhere, and only when you talk to it.
+        {isGuest && ' Voice chat is only for players with an account. Sign in under Account to use it.'}
       </p>
       <div className='@lg:col-span-full'>
-        <Toggle label='Voice chat' value={settings.voice} onChange={(on) => setSettings({ voice: on })} />
+        <Toggle
+          label='Voice chat'
+          disabled={isGuest}
+          value={settings.voice}
+          onChange={(on) => setSettings({ voice: on })}
+        />
       </div>
       {CHANNELS.map(({ microphone, to, key }) => (
         <Choices

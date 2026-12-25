@@ -90,14 +90,16 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   socket.data.camp = camp;
   const send = (out: ServerEvent) => void socket.send(JSON.stringify(out));
   camp.join(id, event, send, account);
-  // They can already play while they get this
-  void voice?.passFor(id, event.camp ?? 'everyone').then((pass) => {
-    if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
-  });
   const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
-  // Nobody waits for this either
+  // They can already play while they get this
   void socket.data.account.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
+    // Without an account, someone who bothers others would just be the next guest. Where nobody has one, it's for everyone.
+    if (voice && visitors && visitor === null) send({ type: 'voice-closed' });
+    else
+      void voice?.passFor(id, event.camp ?? 'everyone').then((pass) => {
+        if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
+      });
     friends?.enter({ ...who, account: visitor, camp, send, remove }).catch(cantTell);
     const partyOf = visitor ?? guestOf(browser);
     if (partyOf) parties?.enter(partyOf);
