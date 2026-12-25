@@ -7,7 +7,7 @@ export const FAILED = "That didn't work. Try again in a moment.";
 
 /** What someone is to the player. */
 export type Relation = 'friend' | 'asking' | 'asked' | 'blocked';
-const KINDS: Record<Relation, Exclude<keyof FriendsAnswer, 'unheard'>> = {
+const KINDS: Record<Relation, Exclude<keyof FriendsAnswer, 'unheard' | 'muted'>> = {
   friend: 'friends',
   asking: 'asking',
   asked: 'asked',
@@ -51,7 +51,9 @@ export async function readFriends() {
   if (useStore.getState().account !== 'signed-in') return;
   const number = ++asked;
   const answer = await send('GET', ADDRESS);
-  if (answer && number === asked) useStore.setState({ friends: answer as unknown as FriendsAnswer });
+  if (!answer || number !== asked) return;
+  const friends = answer as unknown as FriendsAnswer;
+  useStore.setState({ friends, muted: Object.fromEntries(friends.muted.map((id) => [id, true])) });
 }
 
 /** Knows the player's friends from now on, whenever they are signed in. */

@@ -156,6 +156,19 @@ export class FriendStore {
     return row?.blocked ?? null;
   }
 
+  /** The accounts of everyone whose voice someone doesn't want to hear. */
+  async mutedBy(account: string) {
+    const sql = await this.database.get();
+    const rows: { muted: string }[] = await sql`SELECT muted FROM mutes WHERE account = ${account}`;
+    return rows.map((row) => row.muted);
+  }
+
+  async setMuted(account: string, other: string, on: boolean) {
+    const sql = await this.database.get();
+    if (on) await sql`INSERT INTO mutes (account, muted) VALUES (${account}, ${other}) ON CONFLICT DO NOTHING`;
+    else await sql`DELETE FROM mutes WHERE account = ${account} AND muted = ${other}`;
+  }
+
   async privacyOf(account: string) {
     const sql = await this.database.get();
     const [row]: { privacy: unknown }[] = await sql`SELECT privacy FROM accounts WHERE id = ${account}`;

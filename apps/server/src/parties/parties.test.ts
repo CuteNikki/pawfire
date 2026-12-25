@@ -37,6 +37,8 @@ const store = {
       kind: 'friend',
     })),
   blockersOf: async () => [],
+  mutedBy: async () => [],
+  setMuted: async () => {},
   block: async () => {},
   privacyOf: async () => DEFAULT_PRIVACY,
   changePrivacy: async (_: string, changes: Partial<Privacy>) => ({ ...DEFAULT_PRIVACY, ...changes }),

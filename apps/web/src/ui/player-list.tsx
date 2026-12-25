@@ -7,8 +7,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
+import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
-import { setMuted, useStore, type Someone } from '@/store';
+import { useStore, type Someone } from '@/store';
 
 import { blockQuestion, Sure } from './sure';
 
@@ -152,7 +153,7 @@ function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper 
                 aria-pressed={isMuted}
                 title={isMuted ? 'Unmute' : 'Mute'}
                 disabled={isBlocked}
-                onClick={() => setMuted(id, name, !isMuted)}
+                onClick={() => void setMuted(id, name, !isMuted)}
               >
                 {isMuted ? <VolumeX className='text-destructive' /> : <Volume2 />}
               </Button>

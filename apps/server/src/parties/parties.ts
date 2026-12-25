@@ -67,6 +67,7 @@ export class Parties {
       const mine = this.groupOf(account);
       if (mine) this.tellAll(mine.group);
     };
+    friends.membersWith = (account) => this.groupOf(account)?.group.members ?? [];
     friends.isInParty = (account, other) => {
       const group = this.groupOf(account)?.group;
       return group !== undefined && (group.invited.has(other) || group === this.groupOf(other)?.group);

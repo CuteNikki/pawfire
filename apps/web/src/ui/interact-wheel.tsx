@@ -7,9 +7,10 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
+import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
-import { setMuted, useStore } from '@/store';
+import { useStore } from '@/store';
 
 import { ActionKey } from './key';
 import { blockQuestion, Sure } from './sure';
@@ -100,7 +101,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
     else if (interaction === 'party') void inviteToParty({ id: neighbor.id, name });
-    else if (interaction === 'mute') setMuted(neighbor.id, name, !isMuted);
+    else if (interaction === 'mute') void setMuted(neighbor.id, name, !isMuted);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
     else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true }, toParty: false });

@@ -26,7 +26,7 @@ describe.skipIf(!url)('friends', () => {
   let annas: Camp;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, accounts, migrations`;
     await database.get();
   });
   beforeEach(async () => {
@@ -360,6 +360,40 @@ describe.skipIf(!url)('friends', () => {
     expect(apart('anna', 'ben')).toBe(false);
   });
 
+  test('whoever is muted stays that way, wherever they go', async () => {
+    const mutedBy = async (who: Who) => (await friends.of(people[who])).muted;
+    const { heard } = await visit('anna', everyones);
+    await visit('ben', everyones);
+    await visit('guest', everyones);
+    expect(await friends.setMuted(people.anna, 'ben', true)).toBe('done');
+    expect(await friends.setMuted(people.anna, 'ben', true)).toBe('done');
+    expect(await friends.setMuted(people.anna, 'guest', true)).toBe('guest');
+    expect(await friends.setMuted(people.anna, 'anna', true)).toBe('gone');
+    expect(await friends.setMuted(people.anna, 'nobody', true)).toBe('gone');
+    expect(await mutedBy('anna')).toEqual(['ben']);
+    expect(await mutedBy('ben')).toEqual([]);
+
+    await friends.leave('ben');
+    expect(await mutedBy('anna')).toEqual([]);
+    heard.length = 0;
+    await visit('ben', everyones, 'ben again');
+    expect(heard).toEqual([null]);
+    expect(await mutedBy('anna')).toEqual(['ben again']);
+
+    // Also after the server was restarted, and in a party
+    friends = new Friends(new FriendStore(database), () => clock.now);
+    await visit('ben', annas);
+    await visit('anna', everyones);
+    expect(await mutedBy('anna')).toEqual([]);
+    friends.membersWith = () => [
+      { id: 'me', account: people.anna },
+      { id: 'member', account: people.ben },
+    ];
+    expect(await mutedBy('anna')).toEqual(['member']);
+    expect(await friends.setMuted(people.anna, 'member', false)).toBe('done');
+    expect(await mutedBy('anna')).toEqual([]);
+  });
+
   test('only answers those who are signed in, and only the game itself', async () => {
     const visitors = {
       origin: ORIGIN,
@@ -376,7 +410,7 @@ describe.skipIf(!url)('friends', () => {
     };
     await visit('anna', everyones);
     await visit('ben', everyones);
-    expect(await ask('GET', '/api/friends')).toEqual([200, { ...none, unheard: {} }]);
+    expect(await ask('GET', '/api/friends')).toEqual([200, { ...none, unheard: {}, muted: [] }]);
     expect((await ask('GET', '/api/friends', 'nobody'))[0]).toBe(401);
     // Only what is meant, one by one
     expect((await ask('PUT', '/api/privacy', 'nobody', { seen: 'online' }))[0]).toBe(401);

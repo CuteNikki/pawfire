@@ -5,6 +5,7 @@ import {
   type FriendNews,
   type FriendsAnswer,
   type Look,
+  type MuteResult,
   type Privacy,
   type Senders,
   type ServerEvent,
@@ -37,6 +38,8 @@ interface Known {
   privacy: Privacy;
   /** The accounts of their friends. */
   friends: Set<string>;
+  /** The accounts of those whose voice they don't want to hear. */
+  muted: Set<string>;
 }
 
 /** How long someone has to be away for their friends to hear that they're back, in ms. */
@@ -62,6 +65,8 @@ export class Friends {
   onSeen: (account: string) => void = () => {};
   /** Whether someone is in an account's party, or has been invited to it. */
   isInParty: (account: string, other: string) => boolean = () => false;
+  /** Everyone in someone's party, with the ids they go by there. */
+  membersWith: (account: string) => readonly { id: string; account: string }[] = () => [];
 
   constructor(
     private store: FriendStore,
@@ -96,7 +101,8 @@ export class Friends {
     const { player, account } = visit;
     const who = account ?? guestOf(visit.browser);
     // Guests have nothing to change about it, and no friends
-    if (account === null && who) this.known.set(who, { privacy: DEFAULT_PRIVACY, friends: new Set() });
+    if (account === null && who)
+      this.known.set(who, { privacy: DEFAULT_PRIVACY, friends: new Set(), muted: new Set() });
     const wasHere = account !== null && this.where(account) !== undefined;
     const present = { ...visit, who, blockers: new Set<string>() };
     this.visits.set(player, present);
@@ -114,11 +120,15 @@ export class Friends {
 
   private async know(account: string) {
     if (this.known.has(account)) return;
-    const [privacy, ties] = await Promise.all([this.store.privacyOf(account), this.store.of(account)]);
+    const [privacy, ties, muted] = await Promise.all([
+      this.store.privacyOf(account),
+      this.store.of(account),
+      this.store.mutedBy(account),
+    ]);
     // They may have changed it meanwhile, or left
     if (this.known.has(account) || !this.where(account)) return;
     const friends = ties.filter(({ kind }) => kind === 'friend').map((tie) => tie.account);
-    this.known.set(account, { privacy, friends: new Set(friends) });
+    this.known.set(account, { privacy, friends: new Set(friends), muted: new Set(muted) });
     this.onSeen(account);
   }
 
@@ -189,17 +199,25 @@ export class Friends {
     for (const pair of [account + other, other + account]) this.invites.delete(pair);
   }
 
-  /** Those at the camp who have blocked someone hear that they came, to not hear anything else from them. */
+  /** Those at the camp who have blocked or muted someone hear that they came, to not hear anything else from them. */
   private warn(visit: Present) {
     const others = new Set<string>();
     for (const other of this.visits.values())
-      if (other.account !== null && other.camp === visit.camp && this.hasBlocked(other, visit))
+      if (
+        other.account !== null &&
+        other.camp === visit.camp &&
+        (this.hasBlocked(other, visit) || this.hasMuted(other, visit))
+      )
         others.add(other.account);
     for (const other of others) this.tell(other, null);
   }
 
   private hasBlocked({ account }: Present, other: Present) {
     return account !== null && (other.blockers.has(account) || this.passing.has(account, other));
+  }
+
+  private hasMuted({ account }: Present, { account: other }: Present) {
+    return account !== null && other !== null && this.known.get(account)?.muted.has(other) === true;
   }
 
   /** Whether one of two players has blocked the other, so that they can't pat or hug each other. */
@@ -252,7 +270,7 @@ export class Friends {
   }
 
   async of(account: string): Promise<FriendsAnswer> {
-    const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [], unheard: {} };
+    const answer: FriendsAnswer = { friends: [], asking: [], asked: [], blocked: [], unheard: {}, muted: [] };
     /** The blocks by whose account is blocked. */
     const blocks = new Map<string, string>();
     for (const { id, account: other, name, look, kind } of await this.store.of(account)) {
@@ -278,8 +296,11 @@ export class Friends {
     for (const { id, name, look, player } of this.passing.guestsOf(account))
       answer.blocked.push({ id, name, look, player: this.visits.has(player) ? player : null, isGuest: true });
     const camp = this.where(account)?.camp;
+    const muted = this.known.get(account)?.muted;
+    for (const { id, account: other } of this.membersWith(account)) if (muted?.has(other)) answer.muted.push(id);
     for (const visit of this.visits.values()) {
       if (visit.camp !== camp) continue;
+      if (visit.account !== null && muted?.has(visit.account)) answer.muted.push(visit.player);
       const passing = this.passing.find(account, visit);
       // As a guest, they are still whose account it was
       const id = blocks.get(visit.account ?? '') ?? (passing?.account ? blocks.get(passing.account) : passing?.id);
@@ -343,6 +364,19 @@ export class Friends {
     this.invites.set(account + friend, me.camp);
     this.tell(friend, { kind: 'invited', name: me.name, camp: me.camp.about.name });
     return true;
+  }
+
+  /** Turns the voice of someone at the same camp or in the same party off for an account, or on again. */
+  async setMuted(account: string, id: string, on: boolean): Promise<MuteResult> {
+    const neighbor = this.neighbor(account, id);
+    const other = neighbor?.account ?? this.membersWith(account).find((member) => member.id === id)?.account;
+    if (neighbor?.account === null || (other && isGuest(other))) return 'guest';
+    if (!other || other === account) return 'gone';
+    await this.store.setMuted(account, other, on);
+    const muted = this.known.get(account)?.muted;
+    if (on) muted?.add(other);
+    else muted?.delete(other);
+    return 'done';
   }
 
   /** Whether someone can't come to a camp because of its owner. */

@@ -109,7 +109,7 @@ Players hear those who are close to them: from where they are on the screen, qui
 meters on. Voices from further away aren't sent to anyone, not even to a changed browser. A microphone beside someone's name shows that
 theirs is on, and fills up with how loud they are. Hold V to talk, or keep the microphone on with Settings > Voice, where voice chat can be
 turned off too. The interact wheel (E), the list of players (Tab) and `/mute @name` turn off a single voice. The microphone beside their name
-stays, struck through, so you still see that they talk to others.
+stays, struck through, so you still see that they talk to others. The server keeps whom you have muted with your account.
 
 On servers with accounts, voice chat is only for those who have one, both to talk and to listen: someone who bothers others would
 otherwise just be the next guest.

@@ -45,6 +45,8 @@ export interface FriendsAnswer {
   blocked: Blocked[];
   /** Everyone at the same camp who is blocked, also if they came back as a guest: their ids, and that of the block. */
   unheard: Record<string, string>;
+  /** Everyone whose voice they don't want to hear, by their ids at the same camp and in the same party. */
+  muted: string[];
 }
 
 /** What came of asking someone. */
@@ -66,6 +68,9 @@ export type AskResult =
 
 /** What came of blocking someone. For guests it lasts a day. */
 export type BlockResult = 'blocked' | 'guest' | 'gone';
+
+/** What came of turning someone's voice off or on. Guests have none. */
+export type MuteResult = 'done' | 'guest' | 'gone';
 
 /** Something a friend, or someone who wants to be one, did. */
 export interface FriendNews {

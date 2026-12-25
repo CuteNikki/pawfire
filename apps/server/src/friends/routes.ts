@@ -1,6 +1,6 @@
 import type { BunRequest } from 'bun';
 
-import { parsePrivacyChanges, type AskResult, type BlockResult } from '@campfire/shared';
+import { parsePrivacyChanges, type AskResult, type BlockResult, type MuteResult } from '@campfire/shared';
 
 import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
@@ -66,6 +66,17 @@ export function friendRoutes(friends: Friends, visitors: Visitors): Routes {
           const changes = parsePrivacyChanges(await readBody(request));
           if (!Object.keys(changes).length) return answer({ error: 'nothing to change' }, 400);
           return answer({ privacy: await friends.changePrivacy(account, changes) });
+        }),
+      ),
+    },
+    '/api/mutes': {
+      PUT: onlyFrom(
+        origin,
+        signedIn(visitors, async (account, request) => {
+          const { who, muted } = await readBody(request);
+          if (typeof who !== 'string' || typeof muted !== 'boolean') return answer({ error: 'nobody meant' }, 400);
+          if (isTooOften(account)) return answer({ error: 'too often' }, 429);
+          return answer({ result: (await friends.setMuted(account, who, muted)) satisfies MuteResult });
         }),
       ),
     },

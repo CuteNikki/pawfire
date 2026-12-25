@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationTo, unblock } from '@/friends';
 import { isForInterface } from '@/game/controls';
+import { setMuted } from '@/mutes';
 import {
   callParty,
   createParty,
@@ -49,7 +50,7 @@ import {
   setPublic,
 } from '@/party';
 import type { Session } from '@/session';
-import { addLine, setMuted, useStore } from '@/store';
+import { addLine, useStore } from '@/store';
 
 import { statusOf } from './friends';
 import { whereIs } from './party';
@@ -340,7 +341,7 @@ export function ChatField({ session }: { session: Session }) {
     if (asked?.name === 'mute' || asked?.name === 'unmute') {
       write('');
       input.current?.blur();
-      setMuted(asked.to.id, asked.to.name, asked.name === 'mute');
+      void setMuted(asked.to.id, asked.to.name, asked.name === 'mute');
       return;
     }
     if (asked?.name === 'party') {

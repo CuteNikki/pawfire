@@ -285,18 +285,6 @@ export function addLine(name: string | null, text: string, tone?: Tone) {
   });
 }
 
-/** Turns someone's voice off for the player, or on again. */
-export function setMuted(id: string, name: string, on: boolean) {
-  const { muted, party } = useStore.getState();
-  // Someone in the party has two of them
-  const member = party?.members.find((one) => one.id === id || one.player === id);
-  const ids = new Set([id, member?.id, member?.player]);
-  const others = Object.fromEntries(Object.keys(muted).flatMap((one) => (ids.has(one) ? [] : [[one, true as const]])));
-  const theirs = Object.fromEntries([...ids].flatMap((one) => (one ? [[one, true as const]] : [])));
-  useStore.setState({ muted: on ? { ...others, ...theirs } : others });
-  addLine(null, on ? `You muted ${name}` : `You unmuted ${name}`);
-}
-
 export function setPortrait(id: string, portrait: string) {
   const { players } = useStore.getState();
   const player = players[id];
