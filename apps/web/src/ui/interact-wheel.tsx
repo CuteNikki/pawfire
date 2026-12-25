@@ -1,17 +1,20 @@
-import { Hand, Heart, MessageCircle, Music, UserCheck, UserPlus } from 'lucide-react';
-import { useEffect } from 'react';
+import { Ban, Hand, Heart, MessageCircle, Music, UserCheck, UserPlus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
-import { askFriend, ASKS, relationTo } from '@/friends';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { askFriend, ASKS, blockPlayer, relationTo } from '@/friends';
 import { isForInterface } from '@/game/controls';
+import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { ActionKey } from './key';
+import { blockQuestion, Sure } from './sure';
 import { Wheel, type Slice } from './wheel';
 
-type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend';
+type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'block';
 
 interface Props {
   session: Session;
@@ -25,6 +28,9 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const name = useStore(({ players }) => (neighbor ? players[neighbor.id]?.name : undefined));
   const hasAccounts = useStore((state) => state.account !== null);
   const relation = useStore(({ friends }) => (neighbor ? relationTo(neighbor.id, friends) : null));
+  /** Whom they may block, once they've said so again. */
+  const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
+  useCursor(blocking !== null);
   const there = neighbor !== null && name !== undefined;
   const shown = open && there;
 
@@ -51,6 +57,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             icon: relation === 'friend' ? UserCheck : UserPlus,
             ...(relation ? ASKS[relation] : { label: 'Add friend' }),
           },
+          { id: 'block' as const, label: 'Block', icon: Ban, disabled: relation === 'blocked' },
         ]
       : []),
   ];
@@ -59,6 +66,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
+    else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
     else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
   };
 
@@ -122,6 +130,27 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
           {name}
         </span>
       </Wheel>
+      <Dialog open={blocking !== null} onOpenChange={(open) => !open && setBlocking(null)}>
+        {blocking && (
+          <DialogContent
+            aria-describedby={undefined}
+            data-keys
+            // To the game
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
+            <DialogTitle className='font-display text-2xl font-normal'>Block</DialogTitle>
+            <Sure
+              question={blockQuestion(blocking.name)}
+              action='Block'
+              onYes={() => {
+                void blockPlayer(blocking.id, blocking.name);
+                setBlocking(null);
+              }}
+              onNo={() => setBlocking(null)}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
     </>
   );
 }
