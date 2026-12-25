@@ -81,6 +81,7 @@ test('refuses anything else', () => {
     { type: 'emote', emote: 'dance', seed: 2 ** 32 },
     // These take two
     { type: 'emote', emote: 'hug' },
+    { type: 'emote', emote: 'openArms', to: 7 },
     { type: 'touch', touch: 'wave', to: 'someone' },
     { type: 'touch', touch: 'pat' },
     { type: 'cook', food: 'boot' },

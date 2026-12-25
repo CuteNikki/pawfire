@@ -239,14 +239,18 @@ test('a dance ends when the dancer walks off', () => {
   expect(join('cleo')[0]).toMatchObject({ players: [{ emote: null, dance: null }, {}, {}] });
 });
 
-test('a hug takes two: one with open arms, and one close by who accepts', () => {
+test('a hug takes two: one with open arms, and the one they are for close by', () => {
   const { camp, clock, join } = setup();
   const anna = join('anna', poseAt(SPAWN.x, SPAWN.z));
   const ben = join('ben', poseAt(SPAWN.x + 0.5, SPAWN.z));
-  const cleo = join('cleo', poseAt(SPAWN.x + 6, SPAWN.z));
+  const cleo = join('cleo', poseAt(SPAWN.x - 0.5, SPAWN.z));
   const hugs = (inbox: ServerEvent[]) => inbox.filter((event) => event.type === 'emote' && event.emote === 'hug');
   camp.handle('ben', { type: 'touch', touch: 'hug', to: 'anna' });
   camp.handle('anna', { type: 'emote', emote: 'openArms' });
+  camp.handle('ben', { type: 'touch', touch: 'hug', to: 'anna' });
+  camp.handle('anna', { type: 'emote', emote: 'openArms', to: 'ben' });
+  expect(cleo.at(-1)).toMatchObject({ id: 'anna', emote: 'openArms', to: 'ben' });
+  // Just as close, but nobody asked them
   camp.handle('cleo', { type: 'touch', touch: 'hug', to: 'anna' });
   expect(hugs(cleo)).toEqual([]);
   clock.now = 700;

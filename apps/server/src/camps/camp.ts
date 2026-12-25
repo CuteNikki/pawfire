@@ -67,6 +67,8 @@ interface Member {
   line: { bites: number; until: number | null } | null;
   /** To whom they offer what's on their stick, and until when. */
   offer: { to: string; until: number } | null;
+  /** Whom they open their arms for. */
+  opensFor: string | null;
   /** Their snowballs that may still be in the air, and since when. */
   thrown: { ball: Throw; at: number }[];
   snow: RateLimit;
@@ -293,6 +295,7 @@ export class Camp {
       heard: new Map(),
       line: null,
       offer: null,
+      opensFor: null,
       thrown: [],
       snow: new RateLimit(SNOW.most, SNOW.window, now),
     });
@@ -405,8 +408,16 @@ export class Camp {
         }
         player.emote = isLasting(event.emote) ? event.emote : null;
         player.dance = event.emote === 'dance' ? this.dance(event.seed ?? 0) : null;
+        member.opensFor = event.emote === 'openArms' ? (event.to ?? null) : null;
         this.broadcast(
-          { type: 'emote', id, emote: event.emote, dance: player.dance, seed: event.seed },
+          {
+            type: 'emote',
+            id,
+            emote: event.emote,
+            dance: player.dance,
+            seed: event.seed,
+            ...(member.opensFor !== null && { to: member.opensFor }),
+          },
           player.dance ? undefined : id,
         );
         return;
@@ -736,7 +747,7 @@ export class Camp {
   }
 
   private touch(player: Player, { touch, to, seed }: Extract<ClientEvent, { type: 'touch' }>) {
-    const other = this.members.get(to)?.player;
+    const { player: other, opensFor } = this.members.get(to) ?? {};
     if (!other || other === player || this.isHidden(player.id) || this.isHidden(to)) return;
     const [a, b] = [player.pose, other.pose];
     if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > TOUCH_REACH) return;
@@ -746,8 +757,8 @@ export class Camp {
       this.broadcast({ type: 'emote', id: player.id, emote: 'pat', dance: null, to, seed }, player.id);
       return;
     }
-    // Nobody gets hugged who doesn't want to be
-    if (other.emote !== 'openArms') return;
+    // Nobody gets hugged who doesn't want to be, or not by them
+    if (other.emote !== 'openArms' || opensFor !== player.id) return;
     const dance = { seed: this.time, since: this.time };
     for (const [one, two] of [
       [player, other],

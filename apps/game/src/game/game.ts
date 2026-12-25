@@ -960,7 +960,7 @@ export class Game {
     if (emote !== 'sit') this.me.thrower.stop();
     const seed = dance?.seed ?? this.countOf(emote);
     this.me.cat.play(emote, dance, other, seed);
-    this.send({ type: 'emote', emote, seed });
+    this.send({ type: 'emote', emote, seed, to: other ?? undefined });
   }
 
   /** How many times they did it by now, from any number on, for everyone to see the same way of doing it. */
@@ -980,7 +980,7 @@ export class Game {
     const seed = this.me.cat.dance?.seed;
     // The server's clock may be another one now
     if (seed !== undefined) this.me.cat.correct(this.danceNow(seed));
-    this.send({ type: 'emote', emote: currentEmote, seed });
+    this.send({ type: 'emote', emote: currentEmote, seed, to: this.me.cat.other ?? undefined });
   }
 
   /** Gets up, or stops dancing. */
@@ -1679,7 +1679,9 @@ export class Game {
       const dances = cat.dance !== null && cat.dance.seed !== this.me.cat.dance?.seed;
       const hungry = this.me.skewer.phase === 'hold' && !skewer.phase && !angler.phase;
       const treat = food && describeSnack(food, this.clock.time(performance.now()));
-      closest = { id, open: cat.currentEmote === 'openArms', dances, hungry, treat };
+      // Open arms are for one player, and nobody else gets to hug them
+      const open = cat.currentEmote === 'openArms' && cat.other === this.myId;
+      closest = { id, open, dances, hungry, treat };
       least = rank;
     }
     const isSame = NEIGHBOR_PARTS.every((part) => closest?.[part] === neighbor?.[part]);

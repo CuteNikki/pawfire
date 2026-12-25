@@ -123,9 +123,9 @@ export type ClientEvent =
       was?: string | undefined;
     }
   | { type: 'move'; pose: Pose }
-  /** Null to stop, such as to stand up again. `seed` decides what it looks like, on every screen. For dances it's someone else's to dance along with them. */
-  | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
-  /** `to` is someone else's id. A hug only happens if they have their arms open. */
+  /** Null to stop, such as to stand up again. `seed` decides what it looks like, on every screen. For dances it's someone else's to dance along with them. `to` is whom they open their arms for. */
+  | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined; to?: string | undefined }
+  /** `to` is someone else's id. A hug only happens if they have their arms open for this player. */
   | { type: 'touch'; touch: Touch; to: string; seed?: number | undefined }
   /** Changes how their cat looks. */
   | { type: 'look'; look: Look }
@@ -210,7 +210,7 @@ export type ServerEvent =
    * isn't sent as text, see `packMoves`.
    */
   | { type: 'moves'; time: number; moves: [number: number, pose: Pose][] }
-  /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch is for. */
+  /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch or open arms are for. */
   | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string; seed?: number }
   /** Someone else changes how their cat looks. */
   | { type: 'look'; id: string; look: Look }
@@ -343,10 +343,10 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       return pose && { type: 'move', pose };
     }
     case 'emote': {
-      const { emote, seed } = event;
+      const { emote, seed, to } = event;
       if (emote !== null && (!isEmote(emote) || isTouch(emote))) return null;
-      if (seed !== undefined && !isSeed(seed)) return null;
-      return { type: 'emote', emote, seed };
+      if ((seed !== undefined && !isSeed(seed)) || (to !== undefined && typeof to !== 'string')) return null;
+      return { type: 'emote', emote, seed, to };
     }
     case 'touch': {
       const { touch, to, seed } = event;
