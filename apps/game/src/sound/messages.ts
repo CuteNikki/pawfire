@@ -1,6 +1,6 @@
 import type { FriendNews, PartyNews, ServerEvent } from '@campfire/shared';
 
-import { useStore } from '../store';
+import { isAtHub, useStore } from '../store';
 import type { SoundName } from './recipes';
 import { sounds } from './sounds';
 
@@ -35,8 +35,9 @@ export function playEvent(event: ServerEvent) {
     const name = event.type === 'party-chat' ? 'partyMessage' : event.to === undefined ? 'message' : 'whisper';
     if (isMine) sounds.play('sent');
     else sounds.play(name, { pitch: voiceOf(event.name) });
-  } else if (event.type === 'joined' || event.type === 'left') sounds.play(event.type);
-  else if (event.type === 'friends' && event.news) sounds.play(FRIENDS[event.news.kind]);
+  } else if (event.type === 'joined' || event.type === 'left') {
+    if (!isAtHub()) sounds.play(event.type);
+  } else if (event.type === 'friends' && event.news) sounds.play(FRIENDS[event.news.kind]);
   else if (event.type === 'party' && event.news) {
     const name = PARTY[event.news.kind];
     if (name) sounds.play(name);

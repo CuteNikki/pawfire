@@ -2,9 +2,10 @@ import * as THREE from 'three';
 
 import type { Species } from '@campfire/shared';
 
+import { castShadows } from './casters';
 import type { EyesShape, MouthShape } from './cat-paint';
 import { catShapes, earsOf } from './cat-shapes';
-import { outline } from './toon';
+import { jointOutline } from './toon';
 
 /** How the ears are held: 1 for hanging all the way down, and how far they lean back, in radians. */
 interface EarPose {
@@ -136,10 +137,11 @@ export class Head {
     const bones = [this.still, ...this.ears.flatMap(({ parts }) => parts.map(({ bone }) => bone))];
     const skeleton = new THREE.Skeleton(bones, inverses);
     this.skeleton = skeleton;
-    for (const material of [this.material, outline]) {
+    for (const material of [this.material, jointOutline]) {
       const skin = new THREE.SkinnedMesh(catShapes.head(species, bare), material);
       skin.bind(skeleton, new THREE.Matrix4());
-      skin.castShadow = skin.receiveShadow = material !== outline;
+      skin.receiveShadow = material !== jointOutline;
+      if (skin.receiveShadow) castShadows(skin);
       skin.boundingSphere = BOUNDS;
       this.root.add(skin);
     }

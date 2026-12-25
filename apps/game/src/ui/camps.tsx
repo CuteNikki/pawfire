@@ -6,6 +6,7 @@ import {
   changeSky,
   cleanText,
   CODE_LENGTH,
+  isHub,
   MAX_CAMP_NAME_LENGTH,
   MAX_PLAYERS,
   newSeed,
@@ -57,6 +58,7 @@ function CampRow({ camp, isMine = false, onJoin }: { camp: CampListing; isMine?:
     isHere && "You're here",
     !camp.isPublic && 'With an invite',
     camp.accountsOnly && 'Account needed',
+    isHub(camp) && 'The big island, for everyone',
     ...camp.tags.map((tag) => TAG_NAMES[tag]),
   ].filter(Boolean);
   // There's always room for its owner

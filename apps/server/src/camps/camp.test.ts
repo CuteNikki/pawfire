@@ -7,9 +7,9 @@ import {
   EVERYONES_CAMP,
   hasAurora,
   hourAt,
+  HUB_PLAYERS,
   Land,
   landOf,
-  MAX_PLAYERS,
   randomLook,
   SPELL,
   type Pose,
@@ -59,10 +59,38 @@ test('moves are sent together, and only when there are any', () => {
   clock.now = 500;
   camp.handle('ben', { type: 'move', pose });
   camp.sendMoves();
-  expect(anna.at(-1)).toEqual({ type: 'moves', time: 500, moves: [['ben', pose]] });
+  expect(anna.at(-1)).toEqual({ type: 'moves', time: 500, moves: [[1, pose]] });
   const { length } = anna;
   camp.sendMoves();
   expect(anna.length).toBe(length);
+});
+
+test('those far away hear less often of someone who walks, but at once of where they end up', () => {
+  const { camp, clock, join } = setup();
+  const [near, far] = [join('near'), join('far', poseAt(along(14).x, along(14).z))];
+  const at = SPAWN.z > 0 ? -1 : 1;
+  join('ben');
+  const count = (inbox: ServerEvent[]) => inbox.filter(({ type }) => type === 'moves').length;
+  const walk = (turns: number, speed: number) => {
+    for (let i = 0; i < turns; i++) {
+      clock.now += 1000 / 15;
+      camp.handle('ben', { type: 'move', pose: { ...poseAt(SPAWN.x, SPAWN.z + at * 0.1 * (i % 5)), speed } });
+      camp.sendMoves();
+    }
+  };
+  walk(20, 1.5);
+  expect(count(near)).toBe(20);
+  expect(count(far)).toBe(5);
+  walk(1, 0);
+  expect(count(far)).toBe(6);
+  expect(far.at(-1)).toMatchObject({ moves: [[2, { speed: 0 }]] });
+});
+
+test('numbers are given out again', () => {
+  const { camp, join } = setup();
+  for (const id of ['anna', 'ben', 'cleo']) join(id);
+  camp.leave('ben');
+  expect(join('dora')[0]).toMatchObject({ players: [{ number: 0 }, { number: 2 }, { number: 1 }] });
 });
 
 test('another island takes everyone back to the fire', () => {
@@ -128,7 +156,7 @@ test('chat reaches everyone, but not as a flood', () => {
 
 test('a camp fills up, with everyone on a free spot of their own', () => {
   const { camp, join } = setup();
-  const inboxes = Array.from({ length: MAX_PLAYERS }, (_, i) => join(`p${i}`));
+  const inboxes = Array.from({ length: HUB_PLAYERS }, (_, i) => join(`p${i}`));
   expect(camp.isFull).toBe(true);
   const welcome = inboxes.at(-1)?.[0];
   if (welcome?.type !== 'welcome') throw new Error('No welcome');
@@ -136,7 +164,7 @@ test('a camp fills up, with everyone on a free spot of their own', () => {
   for (const spot of spots) {
     expect(land.isBlocked(spot.x, spot.z)).toBe(false);
     for (const other of spots) {
-      if (other !== spot) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(0.3);
+      if (other !== spot) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(0.9);
     }
   }
 });

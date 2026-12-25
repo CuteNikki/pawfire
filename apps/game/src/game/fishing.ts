@@ -8,6 +8,7 @@ import type { EyesShape, MouthShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { lengthOf, Prize } from './catches';
 import { tinted } from './daylight';
+import { Quiet } from './quiet';
 import { Pendulum, Rope } from './rope';
 import type { Splashes } from './splash';
 import { outline, outlined, painted, toon } from './toon';
@@ -284,7 +285,7 @@ export class Angler {
   /** Where the line is in the water. */
   readonly spot = new THREE.Vector3();
   caught: Catch | null = null;
-  private rod = new THREE.Group();
+  private rod = new Quiet();
   private parts: THREE.Group[] = [];
   private tip = new THREE.Object3D();
   private line = new Rope(LINE_POINTS, LINE_WIDTH, string);

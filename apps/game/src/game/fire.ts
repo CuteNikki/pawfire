@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { tinted } from './daylight';
+import { Quiet } from './quiet';
 import type { Vector } from './sculpt';
 
 /** How wide and how high the picture of the flames is, in metres, with some room for them to flicker. */
@@ -113,7 +114,7 @@ const PUFFS = 5;
 
 /** What a cat gets from sitting down in a campfire: a little fire on the tip of its tail, and then smoke. */
 export class TailFire {
-  readonly root = new THREE.Group();
+  readonly root = new Quiet();
   private flames = new Flames();
   private puffs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[];
   private smoke = new THREE.SphereGeometry(0.05, 8, 6);

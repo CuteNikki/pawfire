@@ -252,7 +252,9 @@ export function ChatField({ session }: { session: Session }) {
       addLine(null, `The seed of this island is ${about.seed}`);
       return;
     }
-    if (mayChange()) session.changeDetails({ ...about, seed });
+    // Everyone's stays where it is, also on a server without accounts, where anyone can change the rest
+    if (!about.code) addLine(null, 'Only owners can, at camps of their own', 'error');
+    else if (mayChange()) session.changeDetails({ ...about, seed });
     input.current?.blur();
   };
 

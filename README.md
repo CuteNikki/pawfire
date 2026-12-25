@@ -1,6 +1,6 @@
 # Pawfire
 
-A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, at a camp of your own with up to 11 friends.
+A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, talk to those close by, fish and sit by the fire, by day and by night, on a big island with up to 100 players or at a camp of your own with 11 friends.
 
 It's still early: cooking is planned.
 
@@ -69,7 +69,8 @@ Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recip
 
 ## Camps
 
-Everyone's camp is always open, and belongs to nobody. Whoever signs in can make one camp of their own under Camps: its
+Everyone's camp is always open, and belongs to nobody. It's on an island twice as big as the others, with room for 100 players.
+Whoever signs in can make one camp of their own under Camps: its
 name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
 Friends get there with its six-letter code or the link from Escape > Camp, also without an account unless the
 owner only lets in players who have one.
@@ -151,7 +152,8 @@ directly, at the address in `node_ip`.
 - `packages/shared`: what both need to agree on: the shape of the islands, how players move, and the messages.
 
 Players move on their own screen right away, and send their position 15 times a second. Others are shown 150 ms late, so
-there is always a next position to move towards.
+there is always a next position to move towards. Those who are far away are heard of less often, shown a little later and
+drawn with fewer details, which is what lets a hundred of them be in one place.
 
 The server listens on `HOST` (`localhost`) and `PORT` (`3002`). Behind a reverse proxy, send `/ws` and `/api` to it and
 everything else to the built files in `apps/game/dist`. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so

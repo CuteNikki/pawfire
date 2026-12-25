@@ -3,6 +3,7 @@ import {
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_GUEST,
+  packMoves,
   parseClientEvent,
   SEND_RATE,
   type ClientEvent,
@@ -62,6 +63,13 @@ const cantTell = (error: unknown) => console.error('Telling friends:', error);
 /** Their account, or what they go by as a guest. */
 const whoIs = async ({ account, browser }: SocketData) => (await account) ?? guestOf(browser);
 
+/** What was sent last, as most of it goes to everyone at a camp. */
+let last: { event: ServerEvent; text: string } | null = null;
+function textOf(event: ServerEvent) {
+  if (last?.event !== event) last = { event, text: JSON.stringify(event) };
+  return last.text;
+}
+
 async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }>) {
   const camp = await camps.find(event.camp);
   if (!camp) {
@@ -88,7 +96,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     return;
   }
   socket.data.camp = camp;
-  const send = (out: ServerEvent) => void socket.send(JSON.stringify(out));
+  const send = (out: ServerEvent) => void socket.send(out.type === 'moves' ? packMoves(out) : textOf(out));
   camp.join(id, event, send, account);
   const remove = () => socket.close(CLOSE_BLOCKED, 'The owner does not want them there');
   // They can already play while they get this

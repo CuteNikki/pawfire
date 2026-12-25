@@ -1,12 +1,4 @@
-import {
-  EVERYONES_CAMP,
-  newCode,
-  type CampAbout,
-  type CampDetails,
-  type CampSize,
-  type Sky,
-  type Tag,
-} from '@campfire/shared';
+import { EVERYONES_CAMP, newCode, type CampAbout, type CampDetails, type Sky, type Tag } from '@campfire/shared';
 
 import type { Database } from '../database';
 
@@ -42,7 +34,7 @@ const read = ({ id, code, owner_id, name, is_public, accounts_only, size, tags, 
     name,
     isPublic: is_public,
     accountsOnly: accounts_only,
-    size: size as CampSize,
+    size,
     tags,
     seed: Number(seed),
   },

@@ -14,6 +14,7 @@ import {
   type Species,
 } from '@campfire/shared';
 
+import { castShadows } from './casters';
 import { CatPaint, type EyesShape, type MouthShape } from './cat-paint';
 import {
   armOut,
@@ -39,6 +40,7 @@ import {
 } from './cat-poses';
 import { ARM_LENGTH, BELL, catShapes, isCovered, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
+import { levelAt, setDetail } from './detail';
 import { Expressions, type Beat } from './expressions';
 import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
@@ -48,9 +50,10 @@ import { Footfalls } from './footfalls';
 import { Head } from './head';
 import { Hearts } from './hearts';
 import { CLOTH_PAINTS } from './looks';
+import { Quiet } from './quiet';
 import { turn } from './remote-motion';
 import { Tail } from './tail';
-import { outline, OUTLINE_WIDTH, outlined } from './toon';
+import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
 import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
 
@@ -156,7 +159,7 @@ const emoteIsUp = (emote: Emote | null) => emote !== 'sit' && !isLying(emote);
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.6, 0), 1.6);
 
 export class Cat {
-  readonly root = new THREE.Group();
+  readonly root = new Quiet();
   /** Whether a butterfly sits on its head. */
   hasGuest = false;
   /** Whose head it pats, or whom it hugs. */
@@ -266,6 +269,8 @@ export class Cat {
   private landed = Infinity;
   /** Seconds since the look last changed, for a little bounce. */
   private bounce = 10;
+  /** How many details it's drawn with, and whether all of its shapes have them yet. */
+  private detail = { level: 0, isDone: true };
 
   constructor(look: Look) {
     const { bones, tail } = this;
@@ -293,13 +298,14 @@ export class Cat {
     const onBones = (material: THREE.Material | undefined) => {
       const skin = new THREE.SkinnedMesh(catShapes.body(look.species), material);
       skin.bind(this.skeleton, new THREE.Matrix4());
-      skin.castShadow = skin.receiveShadow = material !== outline;
+      skin.receiveShadow = material !== jointOutline;
+      if (skin.receiveShadow) castShadows(skin);
       skin.boundingSphere = BOUNDS;
       this.root.add(skin);
       return skin;
     };
-    this.skins = [this.paint.body, outline].map(onBones);
-    this.garment = [this.clothesFabric.materials.body, outline].map(onBones);
+    this.skins = [this.paint.body, jointOutline].map(onBones);
+    this.garment = [this.clothesFabric.materials.body, jointOutline].map(onBones);
     for (const name of ['leftArm', 'rightArm'] as const) {
       bones[name].add(outlined(catShapes[name], this.paint.arm, outline), this.sleeves[name]);
     }
@@ -343,6 +349,16 @@ export class Cat {
     this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
     this.swing.speedZ += 4;
+    // What's new has all of them, and the rest doesn't
+    this.detail = { level: 0, isDone: false };
+  }
+
+  /** Leaves out what can't be seen from this far away, in metres. */
+  setDistance(distance: number, crowded: boolean) {
+    const { detail } = this;
+    const level = levelAt(distance, detail.level, crowded);
+    if (level === detail.level && detail.isDone) return;
+    this.detail = { level, isDone: setDetail(this.root, level) };
   }
 
   private dress(look: Look) {

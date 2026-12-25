@@ -6,6 +6,7 @@ import {
   CLOTHES_COLORS,
   findOf,
   HAT_COLORS,
+  isHub,
   KEPT_LOOKS,
   placeOf,
   sameLook,
@@ -310,6 +311,12 @@ function updateCamp(event: ServerEvent) {
   }
 }
 
+/** Whether they are where so many come and go that nobody wants to read about each of them. */
+export function isAtHub() {
+  const { camp } = useStore.getState();
+  return camp !== null && isHub(camp.about);
+}
+
 /** Keeps what the interface shows up to date with the server. */
 export function applyEvent(event: ServerEvent) {
   updateCamp(event);
@@ -334,12 +341,12 @@ export function applyEvent(event: ServerEvent) {
           [event.player.id]: { name: event.player.name, isOwner: event.player.isOwner, portrait: null },
         },
       });
-      addLine(null, `${event.player.name} joined`);
+      if (!isAtHub()) addLine(null, `${event.player.name} joined`);
       break;
     case 'left': {
       const { [event.id]: gone, ...rest } = players;
       useStore.setState({ players: rest });
-      if (gone) addLine(null, `${gone.name} left`);
+      if (gone && !isAtHub()) addLine(null, `${gone.name} left`);
       break;
     }
     case 'time': {

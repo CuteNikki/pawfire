@@ -9,6 +9,7 @@ import { smooth } from './cat-poses';
 import { Flames } from './fire';
 import { setLightShadows, SUN_ONLY } from './fire-light';
 import { CLOTH_PAINTS } from './looks';
+import { Quiet } from './quiet';
 import { Pendulum } from './rope';
 import { drawn, outlined, painted, thinner, toon } from './toon';
 
@@ -101,7 +102,7 @@ const halo = new THREE.SpriteMaterial({
 /** Someone's lantern or torch, in the left paw: the other one is for the fishing rod. */
 export class Lamp {
   /** It isn't attached to the cat, so that it hangs or stands upright whatever its arm does. */
-  readonly root = new THREE.Group();
+  readonly root = new Quiet();
   /** Where its light comes from, in the world. */
   readonly middle = new THREE.Vector3();
   /** Whether its owner wants to have it out. */
@@ -265,12 +266,17 @@ export class LampLights {
 
   constructor() {
     for (const { light } of this.slots) this.root.add(light);
-    const shadow = this.slots[0]?.light.shadow;
+    const { shadow } = this;
     if (!shadow) return;
     // Not of the paw that holds it
     shadow.camera.near = 0.2;
     shadow.normalBias = 0.02;
     shadow.radius = 4;
+  }
+
+  /** The only one there is. */
+  get shadow() {
+    return this.slots[0]?.light.shadow;
   }
 
   /** Sets how many lamps give light at once. */

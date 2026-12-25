@@ -20,8 +20,13 @@ const FADES = 1.25;
 const SEEN = { from: 22, to: 28 };
 const SHADOW_PIXELS = 1024;
 
-/** Marks everything in a group as standing still. */
-export const keepStill = (root: THREE.Object3D) => root.traverse((part) => part.layers.enable(STILL));
+/** Marks everything in a group as standing still, right where it is now. */
+export const keepStill = (root: THREE.Object3D) =>
+  root.traverse((part) => {
+    part.layers.enable(STILL);
+    part.updateMatrix();
+    part.matrixAutoUpdate = false;
+  });
 /** Has a light only cast the shadows of that, or of everything. */
 export function castStill(shadow: THREE.LightShadow, only: boolean) {
   shadow.camera.layers.set(only ? STILL : 0);

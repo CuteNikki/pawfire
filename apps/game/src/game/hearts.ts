@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { Quiet } from './quiet';
+
 const COLOR = '#ff8fa3';
 /** Half as wide as a heart is, in metres. */
 const SIZE = 0.05;
@@ -20,7 +22,7 @@ const shape = (() => {
 
 /** Little hearts that float up from a cat that feels loved. */
 export class Hearts {
-  readonly root = new THREE.Group();
+  readonly root = new Quiet();
   private geometry = new THREE.ShapeGeometry(shape, 8).scale(SIZE, SIZE, SIZE);
   private hearts = Array.from({ length: COUNT }, (_, i) => {
     const material = new THREE.MeshBasicMaterial({ color: COLOR, transparent: true, depthWrite: false });

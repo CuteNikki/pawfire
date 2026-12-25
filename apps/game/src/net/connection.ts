@@ -3,6 +3,7 @@ import {
   CLOSE_FULL,
   CLOSE_GONE,
   CLOSE_GUEST,
+  readMoves,
   type ClientEvent,
   type ServerEvent,
 } from '@campfire/shared';
@@ -45,6 +46,7 @@ export class Connection {
   private open() {
     const { protocol, host } = window.location;
     const socket = new WebSocket(`${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws`);
+    socket.binaryType = 'arraybuffer';
     this.socket = socket;
 
     socket.addEventListener('open', () => {
@@ -52,7 +54,8 @@ export class Connection {
     });
     socket.addEventListener('message', (message) => {
       if (socket !== this.socket) return;
-      const event = JSON.parse(String(message.data)) as ServerEvent;
+      const { data } = message as MessageEvent<string | ArrayBuffer>;
+      const event = typeof data === 'string' ? (JSON.parse(data) as ServerEvent) : readMoves(data);
       if (event.type === 'welcome') {
         this.welcomed = true;
         this.tries = 0;

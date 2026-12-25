@@ -26,12 +26,12 @@ import { carries } from './floatie';
 import { land } from './here';
 import { Lamp } from './lamp';
 import { MicrophoneMeter } from './microphone';
-import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
+import { RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
 const BUBBLE_SECONDS = 6;
 /** How long the mouth still moves after a voice was heard, in seconds. */
-const MOUTH_SECONDS = 0.1;
+const MOUTH_SECONDS = 0.15;
 /** How long it shows what someone caught, in seconds. */
 const CATCH_SECONDS = 3.4;
 /** How much higher someone sits in a floatie than they swim, in metres. */
@@ -39,6 +39,13 @@ const SEAT_LIFT = 0.09;
 
 /** Half the length of a cat that lies down. */
 const REACH = 0.4;
+
+/** From where on names are left out if there are many, in metres. */
+const NAMES_END = 26;
+/** How far shadows can fall into the picture from outside of it: those of fires and lamps are long at night. */
+const AWAY = 14;
+/** How many seconds may pass until someone moves again: out of the picture, and further away than `far` metres. */
+const UPDATES = { unseen: 1 / 8, far: 22, slow: 1 / 24 };
 
 /** Which way is up from the ground a cat is on, seen from the cat, or nothing if it's on top of something. */
 function slopeAt({ x, y, z, yaw }: Pose) {
@@ -157,9 +164,13 @@ export class Avatar {
     this.microphone.show(heard);
   }
 
+  protected showLabel(shown: boolean) {
+    this.labelObject.visible = shown;
+  }
+
   place(pose: Pose) {
     this.pose = pose;
-    this.cat.root.position.set(pose.x, pose.y, pose.z);
+    this.cat.root.position.set(pose.x, pose.y + this.lift, pose.z);
     this.cat.root.rotation.y = pose.yaw;
   }
 
@@ -170,7 +181,6 @@ export class Avatar {
       if (this.bubbleTime <= 0) this.bubble.hidden = true;
     }
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
-    this.place(pose);
     this.labelObject.position.y = LABEL_HEIGHT + this.cat.taller;
     if (isInFire(land, pose)) this.cat.burn();
     // Once it is, it comes up a little now and then
@@ -182,7 +192,7 @@ export class Avatar {
     // Sitting in it, it's the seat that floats
     this.lift +=
       ((floating && this.cat.currentEmote === 'sit' ? SEAT_LIFT : 0) - this.lift) * (1 - Math.exp(-8 * seconds));
-    this.cat.root.position.y += this.lift;
+    this.place(pose);
     const dangling = this.cat.currentEmote === 'sit' && dangles(pose, pose.yaw);
     this.cat.update(
       {
@@ -212,11 +222,17 @@ export class Avatar {
 /** Another player. */
 export class RemoteAvatar extends Avatar {
   readonly motion: RemoteMotion;
+  readonly number: number;
+  /** Whether they're far away behind the camera, where not even their shadow matters. */
+  isAway = false;
+  /** Seconds that passed since they last moved a limb. */
+  private owed = 0;
   private pending: { emote: Emote | null; dance: Dance | null; to: string | null; at: number } | null = null;
 
   constructor(player: Player) {
     super(player.look, player.name);
     this.motion = new RemoteMotion(player.pose);
+    this.number = player.number;
     this.place(player.pose);
     this.cat.setFloatie(player.floatie);
     if (player.light) this.lamp.hold();
@@ -227,17 +243,36 @@ export class RemoteAvatar extends Avatar {
 
   /** Emotes wait as long as positions do, or a player would sit down before they arrive. */
   playLater({ emote, dance, to }: Extract<ServerEvent, { type: 'emote' }>, now: number) {
-    this.pending = { emote, dance, to: to ?? null, at: now + PLAYBACK_DELAY + 50 };
+    this.pending = { emote, dance, to: to ?? null, at: now + this.motion.delay + 50 };
   }
 
-  show(clock: ServerClock, now: number, seconds: number, view: number) {
+  /** `distance` is how far away the camera is, and `isSeen` whether they're in the picture. */
+  show(
+    clock: ServerClock,
+    now: number,
+    seconds: number,
+    view: number,
+    { distance, isSeen, crowded }: { distance: number; isSeen: boolean; crowded: boolean },
+  ) {
     const pose = this.motion.at(clock.playbackTime(now));
+    this.cat.setDistance(distance, crowded);
+    this.isAway = !isSeen && distance > AWAY;
+    this.showLabel(!crowded || distance < NAMES_END);
+    this.owed += seconds;
+    // From far away nobody sees every little move, but where they are matters
+    const every = !isSeen ? UPDATES.unseen : distance > UPDATES.far ? UPDATES.slow : 0;
+    if (this.owed < every && !this.pending) {
+      this.place(pose);
+      return;
+    }
+    const passed = this.owed;
+    this.owed = 0;
     if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
     if (this.pending && now >= this.pending.at) {
       if (this.pending.emote) this.cat.play(this.pending.emote, this.pending.dance, this.pending.to);
       else this.cat.stopLooping();
       this.pending = null;
     }
-    this.update(pose, seconds, clock.time(now), view);
+    this.update(pose, passed, clock.time(now), view);
   }
 }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { land } from './here';
+import { Quiet } from './quiet';
 import { outline, outlined, painted, toon } from './toon';
 
 /** The ring's middle line and thickness, and how high around the belly it sits, in metres. */
@@ -32,7 +33,7 @@ const whiteRubber = toon({ color: WHITE });
 
 /** A swim ring in a color, to wear or to hang up. The materials that aren't shared are the caller's to dispose. */
 export class Floatie {
-  readonly root = new THREE.Group();
+  readonly root = new Quiet();
   private rubber = toon({});
 
   constructor(color: THREE.ColorRepresentation) {

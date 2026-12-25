@@ -185,6 +185,7 @@ export function PlayerList() {
   const players = useStore((state) => state.players);
   const you = useStore((state) => state.you);
   const about = useStore((state) => state.camp?.about);
+  const friends = useStore((state) => state.friends);
   const [clicked, setClicked] = useState(false);
   const held = useTabHeld();
   const open = clicked || held;
@@ -192,7 +193,9 @@ export function PlayerList() {
   useMenuSound(open);
 
   const everyone = Object.entries(players);
-  const rows = [...everyone.filter(([id]) => id === you), ...everyone.filter(([id]) => id !== you)];
+  // Friends are easy to find, however many others there are
+  const place = (id: string) => (id === you ? 0 : relationTo(id, friends) === 'friend' ? 1 : 2);
+  const rows = everyone.toSorted(([a, one], [b, two]) => place(a) - place(b) || one.name.localeCompare(two.name));
 
   return (
     <Popover open={open} onOpenChange={setClicked}>

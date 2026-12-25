@@ -4,6 +4,8 @@ import { cleanText } from './text';
 
 /** The most a camp has room for. */
 export const MAX_PLAYERS = 12;
+/** The same for the island in the middle, which belongs to everyone. */
+export const HUB_PLAYERS = 100;
 /** How many a camp can be made for. */
 export const CAMP_SIZES = [2, 4, 8, MAX_PLAYERS] as const;
 export type CampSize = (typeof CAMP_SIZES)[number];
@@ -20,7 +22,8 @@ export interface CampDetails {
   isPublic: boolean;
   /** Whether guests have to stay out, as they can only be blocked for a day. */
   accountsOnly: boolean;
-  size: CampSize;
+  /** One of `CAMP_SIZES`. */
+  size: number;
   tags: Tag[];
   /** What its island is made out of: the same one makes the same island. */
   seed: number;
@@ -57,13 +60,19 @@ export const EVERYONES_CAMP: CampAbout = {
   name: "Everyone's camp",
   isPublic: true,
   accountsOnly: false,
-  size: MAX_PLAYERS,
+  size: HUB_PLAYERS,
   tags: [],
-  seed: 5,
+  seed: 2,
 };
 
+/** Whether it's everyone's, on the big island. */
+export const isHub = ({ code }: Pick<CampAbout, 'code'>) => code === null;
+
 /** What it takes to make a camp's island. */
-export const landOf = ({ seed }: Pick<CampAbout, 'seed'>): LandSeed => ({ kind: 'camp', seed });
+export const landOf = ({ code, seed }: Pick<CampAbout, 'seed'> & Partial<CampAbout>): LandSeed => ({
+  kind: code === null ? 'hub' : 'camp',
+  seed,
+});
 
 /** For an island that nobody has seen yet. */
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
@@ -106,9 +115,9 @@ export function parseDetails(value: unknown): CampDetails | null {
   )
     return null;
   const cleaned = cleanText(name, MAX_CAMP_NAME_LENGTH);
-  if (!cleaned || !CAMP_SIZES.includes(size as CampSize)) return null;
+  if (!cleaned || !CAMP_SIZES.some((one) => one === size)) return null;
   // Always in the same order, and none of them twice
   const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
   if (found.length > MOST_TAGS) return null;
-  return { name: cleaned, isPublic, accountsOnly, size: size as CampSize, tags: found, seed };
+  return { name: cleaned, isPublic, accountsOnly, size: Number(size), tags: found, seed };
 }

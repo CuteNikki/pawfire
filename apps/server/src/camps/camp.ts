@@ -15,6 +15,7 @@ import {
   pickCatch,
   shiftSky,
   TOUCH_REACH,
+  turnsAt,
   turnSeason,
   type CampAbout,
   type CampDetails,
@@ -40,7 +41,11 @@ interface Member {
   chats: RateLimit;
   emotes: RateLimit;
   looks: RateLimit;
-  moved: boolean;
+  /** In which turn they joined, and in which one they last moved. */
+  since: number;
+  movedAt: number;
+  /** In which turn they last heard where someone else is. */
+  heard: Map<string, number>;
   /** When the next fish bites, and until when one hangs on the line. */
   line: { bites: number; until: number | null } | null;
 }
@@ -54,6 +59,14 @@ const SLACK = 300;
 
 /** Whose camp it is: an account's, nobody's, or anyone's on a server without accounts. */
 export type Owner = { account: string } | 'nobody' | 'anyone';
+
+/** How far apart players start, and what everyone needs around them, in metres. */
+const APART = 1.6;
+const ROOM = 1;
+/** How many spots to look at for one that's free. */
+const SPOTS = 200;
+/** How far to turn from one to the next, for them to fill a circle evenly, in radians. */
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 /** They may have drifted a little further since they were last heard of, in metres. */
 const DRIFTED = 3;
@@ -70,6 +83,8 @@ function isWashedAshore(land: Land, from: Pose, to: Pose) {
 export class Camp {
   private members = new Map<string, Member>();
   private island: Land | null = null;
+  /** Counts how often positions were sent. */
+  private turn = 1;
   /** What time, weather and season it is. */
   sky: Sky;
 
@@ -124,13 +139,14 @@ export class Camp {
     if (isMoved) this.island = null;
     this.broadcast({ type: 'about', about: this.about });
     if (!isMoved) return;
-    let place = 0;
+    const taken: Pose[] = [];
     for (const member of this.members.values()) {
       const { player } = member;
       this.dropLine(member);
-      player.pose = this.spawnPose(place++);
+      player.pose = this.spawnPose(taken);
+      taken.push(player.pose);
       player.emote = player.dance = null;
-      member.moved = true;
+      member.movedAt = this.turn;
       member.send({ type: 'correct', pose: player.pose });
     }
   }
@@ -169,6 +185,7 @@ export class Camp {
     const pose = event.at && isReachable(this.land, event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
     const player: Player = {
       id,
+      number: this.freeNumber(),
       name: event.name,
       isOwner,
       look: event.look,
@@ -191,7 +208,9 @@ export class Camp {
       chats: new RateLimit(5, 5000, now),
       emotes: new RateLimit(8, 3000, now),
       looks: new RateLimit(LOOKS.most, LOOKS.window, now),
-      moved: false,
+      since: this.turn - 1,
+      movedAt: 0,
+      heard: new Map(),
       line: null,
     });
     send({
@@ -206,7 +225,9 @@ export class Camp {
   }
 
   leave(id: string) {
-    if (this.members.delete(id)) this.broadcast({ type: 'left', id });
+    if (!this.members.delete(id)) return;
+    for (const { heard } of this.members.values()) heard.delete(id);
+    this.broadcast({ type: 'left', id });
   }
 
   handle(id: string, event: Exclude<ClientEvent, { type: 'join' }>) {
@@ -231,7 +252,7 @@ export class Camp {
           player.emote = player.dance = null;
           this.dropLine(member);
         }
-        member.moved = true;
+        member.movedAt = this.turn;
         return;
       }
       case 'emote':
@@ -368,15 +389,24 @@ export class Camp {
     this.broadcast({ type: 'fishing', id: player.id, at: null }, player.id);
   }
 
-  /** Tells everyone who moved since the last time. */
+  /** Tells everyone who moved since they last heard of them, less often for those who are far away. */
   sendMoves() {
-    const moves: [string, Pose][] = [];
-    for (const [id, member] of this.members) {
-      if (!member.moved) continue;
-      member.moved = false;
-      moves.push([id, member.player.pose]);
+    const { time, turn } = this;
+    for (const member of this.members.values()) {
+      const { x, z } = member.player.pose;
+      const moves: [number, Pose][] = [];
+      for (const [id, { player, movedAt, since }] of this.members) {
+        const heardAt = member.heard.get(id) ?? Math.max(member.since, since);
+        if (movedAt <= heardAt || player === member.player) continue;
+        const { pose } = player;
+        // Where someone ends up can't wait, as they may sit down there next
+        if (pose.speed > 0 && turn - heardAt < turnsAt(Math.hypot(pose.x - x, pose.z - z))) continue;
+        member.heard.set(id, turn);
+        moves.push([player.number, pose]);
+      }
+      if (moves.length) member.send({ type: 'moves', time, moves });
     }
-    if (moves.length) this.broadcast({ type: 'moves', time: this.time, moves });
+    this.turn++;
   }
 
   private say({ player: { id, name }, send }: Member, text: string, to: string | undefined) {
@@ -427,13 +457,28 @@ export class Camp {
     }
   }
 
-  /** Spots around the spawn point, so players who join together don't stand inside each other. */
-  private spawnPose(place = this.members.size): Pose {
+  /** The lowest one that nobody has. */
+  private freeNumber() {
+    const taken = new Set([...this.members.values()].map(({ player }) => player.number));
+    let number = 0;
+    while (taken.has(number)) number++;
+    return number;
+  }
+
+  /** As close to where everyone starts as there's room next to the others. */
+  private spawnPose(others: readonly Point[] = [...this.members.values()].map(({ player }) => player.pose)): Pose {
     const { land } = this;
-    const angle = place * 2.4;
-    const distance = place === 0 ? 0 : 1.6;
-    const x = land.spawn.x + Math.cos(angle) * distance;
-    const z = land.spawn.z + Math.sin(angle) * distance;
+    let spot: Point = land.spawn;
+    for (let i = 0; i < SPOTS; i++) {
+      const [turned, out] = [i * GOLDEN, APART * Math.sqrt(i)];
+      const x = land.spawn.x + Math.cos(turned) * out;
+      const z = land.spawn.z + Math.sin(turned) * out;
+      if (land.isBlocked(x, z) || land.terrainHeight(x, z) < 0.3) continue;
+      if (others.some((other) => Math.hypot(other.x - x, other.z - z) < ROOM)) continue;
+      spot = { x, z };
+      break;
+    }
+    const { x, z } = spot;
     // Facing the fire
     return { x, y: land.floorHeight(x, z), z, yaw: Math.atan2(-x, -z), speed: 0, grounded: true };
   }

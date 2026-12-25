@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { castShadows } from './casters';
+
 /** Light falls on toon materials in these steps, from shadow to sun. */
 const steps = new THREE.DataTexture(new Uint8Array([88, 195, 255]), 3, 1, THREE.RedFormat);
 steps.needsUpdate = true;
@@ -126,8 +128,16 @@ export function makeOutline(width = OUTLINE_WIDTH) {
   return material;
 }
 
-/** The usual line. */
+/** Whether a mesh is only the line around another one. */
+export const isLine = ({ material }: THREE.Mesh) => !Array.isArray(material) && lines.has(material);
+
+/**
+ * The usual line, and the same one for shapes on joints and for those that stretch. Three.js would have to switch what a
+ * material draws with for every mesh if they shared one, which takes far longer than drawing them.
+ */
 export const outline = makeOutline();
+export const jointOutline = makeOutline();
+const stretchOutline = makeOutline();
 
 const thinLines = new Map<number, THREE.Material>();
 /** The usual line, but only a `share` of its width, for something small. */
@@ -150,11 +160,11 @@ export function outlined(
   smoothed = !line,
 ) {
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.castShadow = true;
+  castShadows(mesh);
   mesh.receiveShadow = true;
 
   if (!smoothed) {
-    mesh.add(new THREE.Mesh(geometry, line));
+    mesh.add(new THREE.Mesh(geometry, line === outline && geometry.morphAttributes.position ? stretchOutline : line));
     return mesh;
   }
   // Shared corners get one normal between them, or the line would break open there

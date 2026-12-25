@@ -62,6 +62,8 @@ export interface Dance {
 
 export interface Player {
   id: string;
+  /** A short one instead of the id, for what is sent all the time. It's someone else's once they have left. */
+  number: number;
   name: string;
   /** Whether the camp is theirs. */
   isOwner: boolean;
@@ -141,8 +143,11 @@ export type ServerEvent =
   | { type: 'about'; about: CampAbout }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
-  /** Everyone who moved since the last one. */
-  | { type: 'moves'; time: number; moves: [id: string, pose: Pose][] }
+  /**
+   * Players who moved since the last one, by their numbers. Those who are far away aren't in every one of them. It
+   * isn't sent as text, see `packMoves`.
+   */
+  | { type: 'moves'; time: number; moves: [number: number, pose: Pose][] }
   /** Dances also go to the dancer, who learns when theirs began, and hugs to both. `to` is who a touch is for. */
   | { type: 'emote'; id: string; emote: Emote | null; dance: Dance | null; to?: string }
   /** Someone else changes how their cat looks. */

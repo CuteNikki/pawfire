@@ -65,6 +65,7 @@ import { catShapes } from './cat-shapes';
 import { UNDER_EVERYONE } from './contact-shadow';
 import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import type { Visitor } from './creatures';
+import { startDetail } from './detail';
 import { seatNearby } from './edge';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
@@ -75,7 +76,7 @@ import { Noises } from './noises';
 import type { Feet } from './particles';
 import { Portraits } from './portraits';
 import { Precipitation } from './precipitation';
-import { PLAYBACK_DELAY, ServerClock, turn } from './remote-motion';
+import { ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
 import { makeShapes, stopMakingShapes } from './shape-maker';
@@ -83,6 +84,7 @@ import { prepareShoes } from './shoes';
 import { Sky } from './sky';
 import { Splashes } from './splash';
 import { showLines } from './toon';
+import { Waiting } from './waiting';
 import { prepareWardrobe } from './wardrobe';
 import { WeatherNow } from './weather';
 import { World } from './world';
@@ -166,6 +168,10 @@ const LEAN = 0.4;
 const LOOK = { turn: 2.9, tilt: 1.9, zoom: 1.3 };
 /** A frame never counts for more than this, so a pause doesn't end in a leap. */
 const LONGEST_FRAME = 0.05;
+/** From this many others on it's a crowd, where names far away would only cover each other. */
+const CROWD = 16;
+/** How many ms of a frame there are for making the cats of those who are here already. */
+const ARRIVALS = 10;
 /** `yaw` is from where the cat looks. */
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, the height of its middle, and the least part of the screen for it. */
@@ -243,6 +249,14 @@ export class Game {
   private myId = '';
   private myName = '';
   private others = new Map<string, RemoteAvatar>();
+  /** What the camera sees, and a ball around one of them, big enough for their shadow. */
+  private view = new THREE.Frustum();
+  private projection = new THREE.Matrix4();
+  private around = new THREE.Sphere(undefined, 3);
+  private waiting = new Waiting();
+  private isFiresTurn = false;
+  /** The same ones by their numbers. */
+  private numbered = new Map<number, RemoteAvatar>();
   private clock = new ServerClock();
   private campTime: CampTime | null = null;
   private campWeather: CampWeather | null = null;
@@ -662,6 +676,7 @@ export class Game {
 
   /** `now` is when it arrived. */
   handle(event: ServerEvent, now: number) {
+    this.waiting.handle(event);
     switch (event.type) {
       case 'welcome': {
         this.clearOthers();
@@ -675,11 +690,14 @@ export class Game {
         this.campSeason = event.campSeason;
         this.weatherNow = new WeatherNow();
         for (const player of event.players) {
-          if (player.id === event.you) {
-            this.myName = player.name;
-            this.moveTo(player.pose);
-          } else this.addOther(new RemoteAvatar(player), player.id);
+          if (player.id !== event.you) continue;
+          this.myName = player.name;
+          this.moveTo(player.pose);
         }
+        this.waiting.add(
+          event.players.filter(({ id }) => id !== event.you),
+          this.body,
+        );
         if (this.playing) this.goOn();
         else Object.assign(this.orbit, PLAY_CAMERA, { yaw: this.yaw + Math.PI });
         this.playing = true;
@@ -702,12 +720,11 @@ export class Game {
         this.addOther(new RemoteAvatar(event.player), event.player.id);
         break;
       case 'left':
-        this.others.get(event.id)?.dispose();
-        this.others.delete(event.id);
+        this.removeOther(event.id);
         break;
       case 'moves':
         this.clock.sync(event.time, now);
-        for (const [id, pose] of event.moves) this.others.get(id)?.motion.add(event.time, pose);
+        for (const [number, pose] of event.moves) this.numbered.get(number)?.motion.add(event.time, pose);
         break;
       case 'emote':
         if (event.id !== this.myId) this.others.get(event.id)?.playLater(event, now);
@@ -778,7 +795,7 @@ export class Game {
     if (id === this.myId) run(this.me.angler);
     else
       this.soon.push({
-        at: now + PLAYBACK_DELAY + 50,
+        at: now + (this.others.get(id)?.motion.delay ?? 0) + 50,
         run: () => {
           const other = this.others.get(id);
           if (other) run(other.angler);
@@ -854,7 +871,8 @@ export class Game {
     this.joinPaws();
     for (const { cat, lamp } of this.everyone().values()) lamp.reach(seconds, hasNoPaws(cat));
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
-    for (const other of this.others.values()) other.show(this.clock, now, seconds, this.orbit.yaw);
+    this.addWaiting(now);
+    this.showOthers(now, seconds);
     for (const { cat, angler, pose } of this.everyone().values()) {
       if (angler.isFishing && (pose.speed > 0.1 || !pose.grounded)) angler.stop();
       angler.update(seconds, this.splashes, hasNoPaws(cat));
@@ -899,10 +917,50 @@ export class Game {
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
     this.world.decorations.update(this.seasonSeen, seconds, this.sky.dark, this.renderer.domElement.height);
+    if (this.crowded) this.shareShadows();
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
     this.labels.render(this.scene, this.orbit.camera);
+  }
+
+  /** Adds those who were here before the player, as many as there's time for, and at least one. */
+  private addWaiting(now: number) {
+    do {
+      const player = this.waiting.take();
+      if (!player) return;
+      this.addOther(new RemoteAvatar(player), player.id);
+    } while (performance.now() < now + ARRIVALS);
+  }
+
+  private get crowded() {
+    return this.others.size >= CROWD;
+  }
+
+  /** The fire and the lamp with shadows take turns, as everyone is drawn six more times for each of them. */
+  private shareShadows() {
+    const { fireLight } = this.world.island;
+    this.isFiresTurn = !this.isFiresTurn;
+    const waiting = this.isFiresTurn ? this.lampLights.shadow : fireLight.light.shadow;
+    if (waiting) waiting.autoUpdate = false;
+  }
+
+  /** Everyone else where they are, with less care for those who are far away or not in the picture. */
+  private showOthers(now: number, seconds: number) {
+    const { camera, yaw } = this.orbit;
+    startDetail(now);
+    this.view.setFromProjectionMatrix(
+      this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    for (const other of this.others.values()) {
+      const { position } = other.cat.root;
+      this.around.center.copy(position);
+      other.show(this.clock, now, seconds, yaw, {
+        distance: position.distanceTo(camera.position),
+        isSeen: this.view.intersectsSphere(this.around),
+        crowded: this.crowded,
+      });
+    }
   }
 
   /**
@@ -966,12 +1024,13 @@ export class Game {
   private clearView(eyes: THREE.Vector3) {
     const { position } = this.orbit.camera;
     const view = new THREE.Line3(position, eyes);
-    for (const { cat, angler } of this.others.values()) {
+    for (const { cat, angler, isAway } of this.others.values()) {
       const chest = cat.root.position.clone().setY(eyes.y);
       const part = view.closestPointToPointParameter(chest, true);
       const distance = view.at(part, new THREE.Vector3()).distanceTo(chest);
-      cat.root.visible = angler.root.visible =
-        this.posing === null || part > IN_THE_WAY.until || distance > IN_THE_WAY.near;
+      const isClear = this.posing === null || part > IN_THE_WAY.until || distance > IN_THE_WAY.near;
+      angler.root.visible = isClear;
+      cat.root.visible = isClear && !isAway;
     }
   }
 
@@ -1377,12 +1436,21 @@ export class Game {
 
   private addOther(avatar: RemoteAvatar, id: string) {
     this.others.set(id, avatar);
+    this.numbered.set(avatar.number, avatar);
     this.scene.add(avatar.cat.root, avatar.angler.root, avatar.lamp.root);
   }
 
+  private removeOther(id: string) {
+    const other = this.others.get(id);
+    if (!other) return;
+    other.dispose();
+    this.others.delete(id);
+    this.numbered.delete(other.number);
+  }
+
   private clearOthers() {
-    for (const other of this.others.values()) other.dispose();
-    this.others.clear();
+    this.waiting.clear();
+    for (const id of this.others.keys()) this.removeOther(id);
   }
 
   private resize() {

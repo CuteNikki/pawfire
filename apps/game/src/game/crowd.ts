@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { castShadows } from './casters';
 import { changeShader } from './scatter';
 
 /** How wide the squares are that copies are sorted into, in metres. */
@@ -78,8 +79,8 @@ export class Crowd {
       mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       mesh.boundingSphere.radius += size * largest;
       mesh.receiveShadow = true;
-      mesh.castShadow = castShadow;
       if (shadows) mesh.customDepthMaterial = shadows;
+      if (castShadow) castShadows(mesh);
       mesh.layers.set(layer);
       this.root.add(mesh);
       const { center: middle, radius: reach } = mesh.boundingSphere;

@@ -49,3 +49,18 @@ test('the clock follows the fastest message', () => {
   clock.sync(10_050, 250);
   expect(clock.playbackTime(300)).toBeCloseTo(10_200 - PLAYBACK_DELAY, 0);
 });
+
+test('someone far away, who is heard of less often, walks on evenly all the same', () => {
+  const walking = (x: number) => ({ ...pose(x), speed: 1 });
+  const motion = new RemoteMotion(walking(0));
+  let heard = 0;
+  let before = 0;
+  for (let time = 16; time < 12_000; time += 16) {
+    // Four times a second, and shown as early as anyone close by
+    if (time - heard >= 250) motion.add((heard = time), walking(time / 1000));
+    const { x } = motion.at(time - PLAYBACK_DELAY);
+    if (time > 6000) expect(x - before).toBeCloseTo(0.016, 3);
+    before = x;
+  }
+  expect(motion.delay).toBeGreaterThan(300);
+});
