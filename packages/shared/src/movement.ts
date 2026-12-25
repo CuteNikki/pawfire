@@ -18,7 +18,7 @@ const HOT_SPEED = 4.5;
 const MAX_SLOPE = 1.3;
 const PLAYER_RADIUS = 0.35;
 /** How far into something still counts as beside it, in metres. */
-const TOUCHING = 0.1;
+const TOUCHING = 0.15;
 
 export interface Body {
   x: number;
