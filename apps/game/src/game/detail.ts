@@ -86,6 +86,12 @@ function shapeFor(shown: THREE.BufferGeometry, level: Level) {
   return less;
 }
 
+/** From this level on, shadows look the same. */
+const SHADOW_LEVEL = 1;
+/** What a shape's shadow is drawn with: a simpler one, once there was time to make it. */
+export const shadowShape = (shown: THREE.BufferGeometry) =>
+  originals.has(shown) ? shown : (shapeFor(shown, LEVELS[SHADOW_LEVEL]) ?? shown);
+
 /** Gives everything below an object the details of a level. Whether all of it was ready. */
 export function setDetail(root: THREE.Object3D, number: number) {
   const level = LEVELS[number] ?? LEVELS[0];

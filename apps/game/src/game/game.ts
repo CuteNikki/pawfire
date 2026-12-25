@@ -75,6 +75,7 @@ import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import type { Visitor } from './creatures';
 import { startDetail } from './detail';
 import { seatNearby } from './edge';
+import { FarShadows } from './far-shadows';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
@@ -201,6 +202,8 @@ const LOOK = { turn: 2.9, tilt: 1.9, zoom: 1.3 };
 const LONGEST_FRAME = 0.05;
 /** From this many others on it's a crowd, where names far away would only cover each other. */
 const CROWD = 16;
+/** How many times a second shadows are drawn at most: those of the sun, and those of fires and lamps. */
+const SHADOW_RATES = { sun: 180, flames: 90 };
 /** How many ms of a frame there are for making the cats of those who are here already. */
 const ARRIVALS = 10;
 /** `yaw` is from where the cat looks. */
@@ -262,6 +265,7 @@ export class Game {
   private scene = new THREE.Scene();
   private sky = new Sky();
   private lampLights = new LampLights();
+  private farShadows = new FarShadows();
   private splashes = new Splashes();
   private noises = new Noises();
   private ambience = new Ambience();
@@ -309,7 +313,8 @@ export class Game {
   private projection = new THREE.Matrix4();
   private around = new THREE.Sphere(undefined, 3);
   private waiting = new Waiting();
-  private isFiresTurn = false;
+  /** How many seconds ago the shadows of each light were drawn. */
+  private shadowAges = new Map<THREE.LightShadow, number>();
   /** The same ones by their numbers. */
   private numbered = new Map<number, RemoteAvatar>();
   private clock = new ServerClock();
@@ -370,6 +375,7 @@ export class Game {
     this.scene.fog = this.sky.fog;
     makeShapes();
     this.scene.add(this.lampLights.root, this.sky.root, this.world.root, this.splashes.root, this.precipitation.root);
+    this.scene.add(this.farShadows.root);
 
     // The first to hear about a finger
     this.stick = new TouchStick(canvas, this.listeners.signal);
@@ -937,6 +943,7 @@ export class Game {
     this.noises.dispose();
     this.ambience.dispose();
     this.splashes.dispose();
+    this.farShadows.dispose();
     this.precipitation.dispose();
     this.world.dispose();
     this.lampLights.dispose();
@@ -1022,7 +1029,8 @@ export class Game {
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
     this.world.decorations.update(this.seasonSeen, seconds, this.sky.dark, this.renderer.domElement.height);
-    if (this.crowded) this.shareShadows();
+    this.farShadows.update([...this.others.values()].map(({ cat }) => cat));
+    this.shareShadows(seconds);
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
     this.renderer.render(this.scene, this.orbit.camera);
@@ -1042,12 +1050,31 @@ export class Game {
     return this.others.size >= CROWD;
   }
 
-  /** The fire and the lamp with shadows take turns, as everyone is drawn six more times for each of them. */
-  private shareShadows() {
-    const { fireLight } = this.world.island;
-    this.isFiresTurn = !this.isFiresTurn;
-    const waiting = this.isFiresTurn ? this.lampLights.shadow : fireLight.light.shadow;
-    if (waiting) waiting.autoUpdate = false;
+  /**
+   * Shadows don't have to be drawn as often as everything else on fast screens, where the lights take turns. In a crowd
+   * the fire and the lamp do so anyway, as everyone is drawn six more times for each of them.
+   */
+  private shareShadows(seconds: number) {
+    const { shadowAges, crowded } = this;
+    const lights = [
+      { shadow: this.sky.shadow, rate: SHADOW_RATES.sun },
+      { shadow: this.world.island.fireLight.light.shadow, rate: SHADOW_RATES.flames },
+      { shadow: this.lampLights.shadow, rate: SHADOW_RATES.flames },
+    ];
+    const due = lights.flatMap(({ shadow, rate }) => {
+      if (!shadow?.autoUpdate) return [];
+      const age = (shadowAges.get(shadow) ?? Infinity) + seconds;
+      shadowAges.set(shadow, age);
+      shadow.autoUpdate = false;
+      // In the frame that is the closest to when it should be
+      return (age + seconds / 2) * rate >= 1 ? [{ shadow, late: shadow.map ? age * rate : Infinity }] : [];
+    });
+    const most = seconds < 1 / SHADOW_RATES.sun ? 1 : crowded ? 2 : lights.length;
+    for (const [i, { shadow, late }] of due.sort((a, b) => b.late - a.late).entries()) {
+      if (i >= most && late < Infinity) continue;
+      shadow.autoUpdate = true;
+      shadowAges.set(shadow, 0);
+    }
   }
 
   /** Everyone else where they are, with less care for those who are far away or not in the picture. */
@@ -1058,10 +1085,13 @@ export class Game {
       this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
     for (const other of this.others.values()) {
-      const { position } = other.cat.root;
+      const { root } = other.cat;
+      const { position } = root;
       this.around.center.copy(position);
+      const distance = position.distanceTo(camera.position);
+      root.shadowless = FarShadows.isFor(distance, this.crowded);
       other.show(this.clock, now, seconds, yaw, {
-        distance: position.distanceTo(camera.position),
+        distance,
         away: position.distanceTo(this.me.cat.root.position),
         isSeen: this.view.intersectsSphere(this.around),
         crowded: this.crowded,

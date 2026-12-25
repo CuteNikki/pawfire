@@ -41,12 +41,14 @@ export class Sky {
   /** The moon at night. */
   private sun = new THREE.DirectionalLight();
   private air = new THREE.HemisphereLight();
-  private shadow = new LayeredShadow();
+  readonly shadow = new LayeredShadow();
   private dome = makeDome(this.daylight);
   private islands = makeFarIslands();
   private lights = new Aurora();
   readonly clouds = new Clouds(this.daylight);
   private detail = 1;
+  /** Whether the shadows go along with everything that moves. */
+  private follows = true;
   /** Whether the shadows are static, and how long ago they were drawn, in seconds. */
   private still = false;
   private age = 0;
@@ -76,7 +78,7 @@ export class Sky {
     this.still = shadows === 'static';
     this.age = Infinity;
     castStill(shadow, this.still);
-    shadow.autoUpdate = shadows !== 'off' && !this.still;
+    this.follows = shadows !== 'off' && !this.still;
     // Drawn that rarely, static ones can be as fine
     this.detail = shadows === 'simple' || shadows === 'off' ? 0.5 : 1;
     const size = SHADOW_PIXELS * this.detail;
@@ -145,6 +147,7 @@ export class Sky {
   /** Static ones stay where they are for a while, which is a lot less to draw. */
   private moveShadows(seconds: number, player: THREE.Vector3) {
     const { shadow } = this;
+    shadow.autoUpdate = this.follows;
     this.age += seconds;
     if (this.still && this.age < STILL.lasts && shadow.center.distanceTo(player) < STILL.away) return;
     shadow.center.copy(player);

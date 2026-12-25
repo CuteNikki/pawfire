@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+import { shadowShape } from './detail';
+import { Quiet } from './quiet';
+import { hidesOwnShadow } from './toon';
+
 /** What shadows are drawn with: for the sun, and for fires and lamps. */
 const makeCaster = () => ({ sun: new THREE.MeshDepthMaterial(), fire: new THREE.MeshDistanceMaterial() });
 const CASTERS = { joints: makeCaster(), copies: makeCaster(), stretching: makeCaster() };
@@ -24,8 +28,8 @@ export function castShadows(mesh: THREE.Mesh) {
   mesh.customDistanceMaterial ??= fire;
 }
 
-function findCasters(part: THREE.Object3D, found: THREE.Object3D[]) {
-  if (!part.visible) return;
+function findCasters(part: THREE.Object3D, found: THREE.Mesh[]) {
+  if (!part.visible || (part instanceof Quiet && part.shadowless)) return;
   // What it's made of comes along with it
   if (part.castShadow && part instanceof THREE.Mesh) found.push(part);
   else for (const child of part.children) findCasters(child, found);
@@ -41,8 +45,14 @@ export function findCastersOnce({ shadowMap }: THREE.WebGLRenderer) {
   shadowMap.render = (lights, scene, camera) => {
     // Not added to it, or they would be gone from where they are
     flat.children = [];
-    findCasters(scene, flat.children);
+    const found: THREE.Mesh[] = [];
+    findCasters(scene, found);
+    flat.children = found;
+    // Whatever doesn't show its own shadow can have one of a simpler shape, without any gaps between the two
+    const simpler = found.filter(hidesOwnShadow).map((mesh) => ({ mesh, shape: mesh.geometry }));
+    for (const { mesh, shape } of simpler) mesh.geometry = shadowShape(shape);
     draw(lights, flat, camera);
+    for (const { mesh, shape } of simpler) mesh.geometry = shape;
     flat.children = [];
   };
 }

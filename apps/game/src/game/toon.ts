@@ -31,6 +31,9 @@ export function softToon(parameters: THREE.MeshToonMaterialParameters) {
   return material;
 }
 
+export const hidesOwnShadow = ({ material }: THREE.Mesh) =>
+  !Array.isArray(material) && material.defines !== undefined && 'SOFT_TOON' in material.defines;
+
 /** 1 where a value is below an edge, softened by a pixel. */
 export const EDGE = `float below(float edge, float value) {
   float soft = max(fwidth(value), 1e-5);

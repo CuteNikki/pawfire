@@ -4,6 +4,8 @@ import * as THREE from 'three';
 export class Quiet extends THREE.Group {
   /** Whether nothing about it has changed since the last picture. */
   rests = false;
+  /** Whether something else casts its shadow. */
+  shadowless = false;
 
   override updateMatrixWorld(force?: boolean) {
     if (this.visible && !this.rests) super.updateMatrixWorld(force);

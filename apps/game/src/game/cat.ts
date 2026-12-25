@@ -411,6 +411,11 @@ export class Cat {
     return this.bones.chest;
   }
 
+  /** Where one of its joints is in the world, as of the last picture. */
+  joint(name: 'head' | 'hips') {
+    return this.bones[name].matrixWorld;
+  }
+
   /** How much higher it is than a cat, in metres. */
   get taller() {
     return this.species ? TALLER[this.species] : 0;
