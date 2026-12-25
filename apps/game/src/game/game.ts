@@ -131,6 +131,8 @@ const PAT = { turn: 1.35, bow: 2.6 };
 const ARRIVED = 0.04;
 const SLOW_DOWN = 0.4;
 const ERRAND_SECONDS = 1.8;
+/** How deep the water can be for lying down in it, in metres. */
+const LIES_IN = 0.05;
 /** How far away someone can be to get food out of their paw, in metres, and how long both face each other then. */
 const ARMS_LENGTH = 1.25;
 const HANDING = 1.1;
@@ -658,8 +660,9 @@ export class Game {
       this.stopEmote();
       return;
     }
-    // There's only room to sit in a floatie
-    const emote = isLying(picked) && this.isFloating ? 'sit' : picked === 'lie' ? lieDown(currentEmote) : picked;
+    // There's only room to sit in a floatie, and in water heads would be below it
+    const emote = isLying(picked) && this.isInWater ? 'sit' : picked === 'lie' ? lieDown(currentEmote) : picked;
+    if (emote !== picked && emote === currentEmote) return;
     this.choose(emote);
     // With a line in the water or something over the fire it sits down right here
     const seat = emote === 'sit' && this.body.grounded && !this.isBusy ? seatNearby(this.body, this.yaw) : null;
@@ -1476,6 +1479,13 @@ export class Game {
   private get isFloating() {
     const { x, y, z } = this.body;
     return this.me.cat.hasFloatie && y <= -FLOAT_DEPTH && land.terrainHeight(x, z) < -FLOAT_DEPTH;
+  }
+
+  /** Whether it's too deep around the player to lie down, floating or not. */
+  private get isInWater() {
+    const { x, y, z } = this.body;
+    if (land.inSpring(this.body) > LIES_IN) return true;
+    return this.isFloating || (y < -LIES_IN && land.terrainHeight(x, z) < 0);
   }
 
   private findNeighbor() {
