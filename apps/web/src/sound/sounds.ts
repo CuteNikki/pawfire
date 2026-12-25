@@ -1,7 +1,8 @@
 import type { Settings } from '../settings';
 import { useStore } from '../store';
 import { RATE } from './dsp';
-import { recipeOf, SOUND_GROUPS, type SoundGroup, type SoundName } from './recipes';
+import { filesOf, recipeOf, SOUND_GROUPS, SOUND_NAMES, type SoundGroup, type SoundName } from './recipes';
+import { PADDING } from './recordings';
 import type { Cooked } from './sound-worker';
 
 /** Which setting says how loud each group is. */
@@ -133,7 +134,16 @@ export class Sounds {
       if (data) this.keep(data);
       else worker.terminate();
     };
+    for (const name of SOUND_NAMES) void this.load(name, context);
     return this.audio;
+  }
+
+  /** Gets the recordings of a sound, if it has any. Without them, it's just not heard. */
+  private async load(name: SoundName, context: AudioContext) {
+    const get = async (file: string) => context.decodeAudioData(await (await fetch(file)).arrayBuffer());
+    const buffers = await Promise.allSettled((filesOf(name) ?? []).map(get));
+    const loaded = buffers.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
+    if (loaded.length) this.cooked.set(name, loaded);
   }
 
   private keep({ name, ears }: Cooked) {
@@ -203,13 +213,15 @@ export class Sounds {
     if (!buffer) return null;
     const { group, level } = recipeOf(name);
     const { context, groups } = this.audio;
-    const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+    const padding = filesOf(name) ? PADDING : 0;
+    const [loopStart, loopEnd] = [padding, buffer.duration - padding];
+    const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart, loopEnd });
     const gain = new GainNode(context, { gain: 0 });
     const panner = new StereoPannerNode(context);
     const usual = new GainNode(context, { gain: level });
     source.connect(usual).connect(gain).connect(panner).connect(groups[group]);
     // Not always from the same moment on
-    source.start(0, Math.random() * buffer.duration);
+    source.start(0, loopStart + Math.random() * (loopEnd - loopStart));
     return { source, gain, panner };
   }
 }

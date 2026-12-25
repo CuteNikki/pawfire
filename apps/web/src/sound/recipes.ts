@@ -17,6 +17,7 @@ import {
   type Curve,
   type Samples,
 } from './dsp';
+import { rain } from './recordings';
 import { drops, plunk, rush, splash, stroke, wade } from './water';
 
 export type Random = () => number;
@@ -25,8 +26,7 @@ export type Random = () => number;
 export const SOUND_GROUPS = ['nature', 'world', 'menus', 'messages'] as const;
 export type SoundGroup = (typeof SOUND_GROUPS)[number];
 
-/** How to make a sound out of nothing. Every one of them is made anew on every device, so there's nothing to load. */
-interface Recipe {
+interface Sound {
   group: SoundGroup;
   /** How loud it is, from 0 to 1. */
   level: number;
@@ -36,8 +36,15 @@ interface Recipe {
   varies?: number;
   /** Whether it goes on for as long as it's needed. */
   loops?: boolean;
-  /** One for both ears, or one for each. */
+}
+/** One for both ears, or one for each. */
+interface Made extends Sound {
   make: (random: Random, variant: number) => Samples | [Samples, Samples];
+}
+/** For what's too hard to make. */
+interface Recorded extends Sound {
+  /** One for every variant. */
+  files: readonly string[];
 }
 
 const { PI, sin } = Math;
@@ -238,7 +245,7 @@ const STEPS = {
     weight: 0.25,
   },
 } as const satisfies Record<string, Step>;
-const stepsOn = (ground: keyof typeof STEPS, level: number): Recipe => ({
+const stepsOn = (ground: keyof typeof STEPS, level: number): Made => ({
   group: 'world',
   level,
   variants: 5,
@@ -657,27 +664,8 @@ const RECIPES = {
       }),
   },
   /** All around, on leaves and grass: a steady rush, with hardly a drop to be made out in it. */
-  /** All around: a rush that comes and goes, soft taps on leaves and grass, and here and there a drop in a puddle. */
-  rain: {
-    group: 'nature',
-    level: 0.3,
-    loops: true,
-    make: (random) =>
-      both(() => {
-        const seconds = 9;
-        const samples = filter(filter(noise(seconds, random), 'low', 1500), 'high', 220);
-        shape(samples, (time) => 0.16 + 0.1 * wave(seconds, 2)(time) + 0.06 * wave(seconds, 5, 0.4)(time));
-        for (let i = 0; i < 2400; i++) {
-          // Most of them are fine, and large ones sound lower
-          const size = random() ** 4;
-          const length = 0.005 + 0.014 * size + 0.004 * random();
-          const leaf = filter(noise(length, random), 'band', between(random, 1900, 3800) * (1 - 0.55 * size), 0.9);
-          add(samples, shape(leaf, swell(length, 0.2)), random() * seconds, 0.12 + 0.75 * size);
-        }
-        add(samples, drops(seconds - 0.1, random, 150, [650, 2400]), 0, 0.22);
-        return goAround(samples, 0.5);
-      }),
-  },
+  /** All around, on leaves and grass. */
+  rain: { group: 'nature', level: 0.65, loops: true, files: [rain] },
   /** As it falls on the cloth. */
   rainOnTent: {
     group: 'nature',
@@ -778,15 +766,22 @@ const RECIPES = {
         return samples;
       }),
   },
-} as const satisfies Record<string, Recipe>;
+} as const satisfies Record<string, Made | Recorded>;
 
 export type SoundName = keyof typeof RECIPES;
 export const SOUND_NAMES = Object.keys(RECIPES) as SoundName[];
-export const recipeOf = (name: SoundName): Recipe => RECIPES[name];
+export const recipeOf = (name: SoundName): Made | Recorded => RECIPES[name];
+/** The files of a sound, or null for one that has to be made. */
+export const filesOf = (name: SoundName) => {
+  const recipe = recipeOf(name);
+  return 'files' in recipe ? recipe.files : null;
+};
 
 /** Makes one of the variants of a sound, for one ear or both. */
 export function cook(name: SoundName, variant: number, random: Random): Samples[] {
-  const { make, loops } = recipeOf(name);
+  const recipe = recipeOf(name);
+  if (!('make' in recipe)) return [];
+  const { make, loops } = recipe;
   const made = make(random, variant);
   return (Array.isArray(made) ? made : [made]).map((samples) => finish(samples, loops));
 }

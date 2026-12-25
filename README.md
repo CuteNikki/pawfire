@@ -64,8 +64,8 @@ Settings > View is about how you like to see the world: a time, weather and seas
 Settings > Controls has the sensitivity and the field of view, next to every key.
 
 Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
-All of it is made by the game itself, in [recipes.ts](apps/web/src/sound/recipes.ts), so there are no files to load. Settings > Audio
-says how loud nature, steps, messages and menus are. http://localhost:5173/sounds.html plays each of them by itself while developing.
+Most of it is made by the game itself, in [recipes.ts](apps/web/src/sound/recipes.ts), and what's hard to make is
+[recorded](apps/web/src/sound/recordings/README.md). Settings > Audio says how loud nature, steps, messages and menus are. http://localhost:5173/sounds.html plays each of them by itself while developing.
 
 ## Camps
 
