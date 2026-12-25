@@ -234,9 +234,10 @@ test('running in any direction never ends in a prop or a place the server refuse
     }
     // Tents and shelters are there to walk into, and bridges to walk on
     for (const prop of PROPS.filter(({ kind }) => !['tent', 'shelter', 'rail'].includes(kind))) {
-      // On top of something is fine
+      // On top of something is fine, but nobody gets onto the logs around the fire without a jump. On a slope they do from further up.
       const top = topOf(prop, body.x, body.z);
-      if (top !== null && prop.kind !== 'log' && top <= body.y) continue;
+      const isFlat = prop.kind === 'log' && Math.hypot(prop.x, prop.z) < land.clearing;
+      if (top !== null && !isFlat && top <= body.y) continue;
       // Logs are long and thin, so someone beside one may be close to its middle
       if (prop.kind === 'log') expect(top).toBeNull();
       else expect(Math.hypot(body.x - prop.x, body.z - prop.z)).toBeGreaterThan(prop.radius * 0.9);

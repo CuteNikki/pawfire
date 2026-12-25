@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { EVERYONES_CAMP, landOf } from './camps';
 import { BRIDGE, DOCK } from './deck';
 import { CELL } from './field';
-import { CAMPFIRE, Land, SEA_REACH, WADE_DEPTH } from './land';
+import { CAMPFIRE, GOAL_NAMES, Land, SEA_REACH, WADE_DEPTH } from './land';
 import { beside } from './props';
 import { ROCKS } from './rock';
 
@@ -154,6 +154,19 @@ describe('smaller camps', () => {
   test('camps of their own have only the one in the middle', () => {
     expect(new Land({ kind: 'camp', seed: 5 }).fires).toEqual([CAMPFIRE]);
   });
+});
+
+test('signs only name what is too far away to see from there', () => {
+  const signs = LANDS.flatMap((land) =>
+    land.props.filter(({ kind }) => kind === 'sign').map((sign) => ({ land, sign })),
+  );
+  expect(signs.length).toBeGreaterThan(LANDS.length);
+  for (const { land, sign } of signs) {
+    const ends = (name: string) =>
+      land.ways.filter(({ to }) => GOAL_NAMES[to] === name).map(({ spots }) => spots.at(-1));
+    for (const name of sign.text ?? [])
+      expect(ends(name).some((end) => end && Math.hypot(end.x - sign.x, end.z - sign.z) > 15)).toBe(true);
+  }
 });
 
 test('bare ground is uneven, but never far from the ways and clearings that are kept free', () => {

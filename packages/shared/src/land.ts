@@ -137,8 +137,11 @@ const WAY = { main: 1.4, trail: 1 };
 const UNEVEN = { bend: 1.7, bends: 6.5, width: 0.9, widths: 3.2, share: 0.42, inside: 0.36, lumps: 4.6 };
 /** Where ways and clearings meet, their edges run into each other over this many metres. */
 const MEETS = 1.6;
-/** Where a way leaves the camp, signs stand this far from the fire and this far beside it. */
-const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4 };
+/**
+ * Where a way leaves the camp, signs stand this far from the fire and this far beside it. Nobody needs one for what is
+ * within `sight` of it. All in metres.
+ */
+const SIGN = { out: { camp: 9.5, hub: 15 }, aside: 2.5, apart: 4, sight: 18 };
 
 /** How far branches reach, in metres, for a tree that isn't scaled. */
 const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1 };
@@ -848,8 +851,8 @@ export class Land {
     const signs: { at: Point; turn: number; text: string[] }[] = [];
     for (const { to, spots } of this.ways) {
       const i = spots.findIndex((spot) => hypot(spot.x, spot.z) > SIGN.out[this.kind]);
-      const [from, spot] = [spots[i - 1], spots[i]];
-      if (!spot || !from) continue;
+      const [from, spot, end] = [spots[i - 1], spots[i], spots.at(-1)];
+      if (!spot || !from || !end || flatDistance(spot, end) < SIGN.sight) continue;
       const turn = atan2(spot.x - from.x, spot.z - from.z);
       const at = [1, -1].map((side) => beside(spot, turn, 0, SIGN.aside * side)).find(this.isSolid);
       if (!at) continue;
