@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { FINDS, nameOfFind, totalOf, type Caught, type Find } from '@campfire/shared';
 import { useStore } from '@/store';
 
+import { Scrolling } from './settings';
+
 /** The pictures taken so far. */
 const pictures = new Map<string, string>();
 
@@ -99,16 +101,16 @@ export function CollectionCount() {
 export function CollectionList() {
   const catches = useStore((state) => state.catches);
   return (
-    <ul
-      // Gets the focus when it opens, to scroll it with the keys
-      data-scroll
-      tabIndex={-1}
-      aria-label='What there is to catch'
-      className='relative -mr-3 grid min-h-0 grow scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-2 content-start gap-x-3 gap-y-4 overflow-y-auto overscroll-contain outline-none @xs:grid-cols-3 @lg:grid-cols-4'
-    >
-      {FINDS.map((find) => (
-        <Entry key={find} find={find} caught={catches[find]} />
-      ))}
-    </ul>
+    // Gets the focus when it opens, to scroll it with the keys
+    <Scrolling data-scroll tabIndex={-1}>
+      <ul
+        aria-label='What there is to catch'
+        className='grid grid-cols-2 content-start gap-x-3 gap-y-4 @xs:grid-cols-3 @lg:grid-cols-4'
+      >
+        {FINDS.map((find) => (
+          <Entry key={find} find={find} caught={catches[find]} />
+        ))}
+      </ul>
+    </Scrolling>
   );
 }

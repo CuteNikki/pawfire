@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStore } from '@/store';
@@ -24,11 +24,19 @@ export const SETTINGS_SIZE = 'flex flex-col sm:max-w-2xl';
 /** Two next to each other where there's room. */
 export const SETTINGS_ROWS = 'grid min-w-0 grid-cols-1 content-start gap-x-8 gap-y-4 @lg:grid-cols-2';
 
-/** What scrolls below a title, with room for the lines around what has the focus. */
-export function Scrolling({ children }: { children: ReactNode }) {
+/**
+ * What scrolls below a title, with room for the lines around what has the focus. It's as wide as the title and the
+ * buttons around it, however wide scrollbars are: on phones they don't take any room.
+ */
+export function Scrolling({ children, ...props }: ComponentProps<'div'>) {
   return (
-    <div className='-mx-1 -my-1 -mr-4 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] scrollbar-gutter-stable grid-cols-1 overflow-y-auto overscroll-contain p-1'>
-      {children}
+    <div className='@container flex min-h-0 flex-col'>
+      <div
+        {...props}
+        className='relative -mx-1 -my-1 -mr-4 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] overflow-y-auto overscroll-contain p-1 outline-none'
+      >
+        <div className='grid w-[100cqw] grid-cols-1'>{children}</div>
+      </div>
     </div>
   );
 }
