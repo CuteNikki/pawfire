@@ -49,6 +49,16 @@ interface Recorded extends Sound {
 
 const { PI, sin } = Math;
 
+/** A small round pop, as of a finger out of a bottle: up if it ends higher, down if it ends lower. */
+function pop(from: number, to: number, seconds: number) {
+  const samples = tone(seconds * 7, slide(from, to, seconds * 1.4), hit(0.003, seconds));
+  return filter(samples, 'low', 2200);
+}
+/** Two of them, `apart` seconds, the second one a bit louder. */
+function twice(apart: number, first: Parameters<typeof pop>, second: Parameters<typeof pop>) {
+  const samples = silence(apart + second[2] * 7);
+  return add(add(samples, pop(...first), 0, 0.75), pop(...second), apart);
+}
 const thud = (pitch: number, seconds: number) =>
   tone(seconds * 5, slide(pitch * 1.6, pitch, 0.03), hit(0.004, seconds));
 
@@ -227,15 +237,20 @@ const stepsOn = (ground: keyof typeof STEPS, level: number): Made => ({
 
 const RECIPES = {
   // Menus
-  click: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('click', 6) },
-  tick: { group: 'menus', level: 0.3, varies: 0.05, files: recordings('tick', 6) },
-  switchOn: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('switchOn', 4) },
-  switchOff: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('switchOff', 4) },
-  open: { group: 'menus', level: 0.5, varies: 0.05, files: recordings('open', 4) },
-  close: { group: 'menus', level: 0.45, varies: 0.05, files: recordings('close', 4) },
-  wrong: { group: 'menus', level: 0.6, varies: 0.05, files: recordings('wrong', 3) },
-  talkOn: { group: 'menus', level: 0.45, varies: 0.05, files: recordings('talkOn', 3) },
-  talkOff: { group: 'menus', level: 0.4, varies: 0.05, files: recordings('talkOff', 3) },
+  click: { group: 'menus', level: 0.32, varies: 0.05, make: () => pop(330, 620, 0.028) },
+  tick: { group: 'menus', level: 0.14, varies: 0.05, make: () => pop(620, 760, 0.009) },
+  switchOn: { group: 'menus', level: 0.33, varies: 0.05, make: () => twice(0.07, [330, 520, 0.02], [480, 860, 0.026]) },
+  switchOff: {
+    group: 'menus',
+    level: 0.29,
+    varies: 0.05,
+    make: () => twice(0.07, [480, 760, 0.02], [300, 430, 0.028]),
+  },
+  open: { group: 'menus', level: 0.33, varies: 0.05, make: () => twice(0.06, [260, 420, 0.03], [360, 700, 0.034]) },
+  close: { group: 'menus', level: 0.29, varies: 0.05, make: () => twice(0.055, [520, 420, 0.026], [380, 240, 0.036]) },
+  wrong: { group: 'menus', level: 0.32, varies: 0.05, make: () => twice(0.11, [230, 190, 0.034], [210, 160, 0.04]) },
+  talkOn: { group: 'menus', level: 0.31, varies: 0.05, make: () => twice(0.045, [420, 640, 0.013], [620, 980, 0.018]) },
+  talkOff: { group: 'menus', level: 0.26, varies: 0.05, make: () => twice(0.045, [620, 480, 0.013], [440, 320, 0.02]) },
 
   // Messages
   message: { group: 'messages', level: 0.8, varies: 0.05, files: recordings('message', 8) },
