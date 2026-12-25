@@ -91,7 +91,7 @@ function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper 
   const hasAccounts = useStore((state) => state.account !== null);
   const [open, setOpen] = useState(false);
   return (
-    <li className='grid gap-2 px-1.5 py-1'>
+    <li className='grid grid-cols-1 gap-2 px-1.5 py-1'>
       <div className='flex items-center gap-3'>
         <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
           {portrait && <img src={portrait} alt='' className='size-full' />}

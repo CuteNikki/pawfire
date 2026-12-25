@@ -89,7 +89,7 @@ function CodeField({ onJoin }: { onJoin: (target: Target) => void }) {
   const [wrong, setWrong] = useState(false);
   return (
     <form
-      className='grid gap-2'
+      className='grid grid-cols-1 gap-2'
       onSubmit={(event) => {
         event.preventDefault();
         const code = parseCode(typed);
@@ -158,10 +158,10 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
   const open = answer?.camps.filter(({ code }) => code === null || code !== mine?.code);
   return (
     <Scrolling>
-      <div className='grid min-w-0 content-start gap-5'>
+      <div className='grid min-w-0 grid-cols-1 content-start gap-5'>
         <Problem>{error ?? (unreachable ? "Can't reach the camps. Check your connection." : null)}</Problem>
         {account && onNew && (
-          <section className='grid gap-2'>
+          <section className='grid grid-cols-1 gap-2'>
             <h3 className='text-sm font-bold'>Your camp</h3>
             {account === 'guest' ? (
               <Button type='button' variant='outline' className='h-14 font-bold' onClick={signIn}>
@@ -177,7 +177,7 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
             )}
           </section>
         )}
-        <section className='grid gap-2'>
+        <section className='grid grid-cols-1 gap-2'>
           <h3 className='text-sm font-bold'>Open camps</h3>
           {open ? (
             open.map((camp) => <CampRow key={camp.code} camp={camp} onJoin={() => onJoin(targetOf(camp))} />)

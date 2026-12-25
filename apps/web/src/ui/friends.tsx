@@ -44,7 +44,7 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <li className='grid gap-2'>
+    <li className='grid grid-cols-1 gap-2'>
       <div className='flex items-center gap-3'>
         <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
           {look && <Picture look={look} />}
@@ -200,9 +200,9 @@ function AskingRow({ one, run }: { one: Acquaintance; run: Run }) {
 function Section({ title, children }: { title: string; children: ReactNode[] }) {
   if (!children.length) return null;
   return (
-    <section className='grid gap-3'>
+    <section className='grid grid-cols-1 gap-3'>
       <h3 className='text-sm font-bold'>{title}</h3>
-      <ul className='grid gap-4'>{children}</ul>
+      <ul className='grid grid-cols-1 gap-4'>{children}</ul>
     </section>
   );
 }
@@ -229,7 +229,7 @@ export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void
   };
   return (
     <Scrolling>
-      <div className='grid min-w-0 content-start gap-6'>
+      <div className='grid min-w-0 grid-cols-1 content-start gap-6'>
         <Problem>{failed ? "That didn't work. Check your connection and try again." : error}</Problem>
         <Section title='Want to be friends'>
           {friends.asking.map((one) => (

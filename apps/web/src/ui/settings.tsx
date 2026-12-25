@@ -33,7 +33,7 @@ const TABS = [
 export const SETTINGS_SIZE = 'flex flex-col sm:max-w-2xl';
 
 /** Two next to each other where there's room. */
-export const SETTINGS_ROWS = 'grid min-w-0 content-start gap-x-8 gap-y-4 @lg:grid-cols-2';
+export const SETTINGS_ROWS = 'grid min-w-0 grid-cols-1 content-start gap-x-8 gap-y-4 @lg:grid-cols-2';
 
 /** What scrolls below a title, with room for the lines around what has the focus. */
 export function Scrolling({ children }: { children: ReactNode }) {
