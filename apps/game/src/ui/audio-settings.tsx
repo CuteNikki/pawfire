@@ -116,6 +116,15 @@ export function AudioSettings() {
         <Volume key={name} name={name} label={label} />
       ))}
       <div className='@lg:col-span-full'>
+        <Choices
+          label='In another tab'
+          names={{ all: 'Everything', messages: 'Messages', nothing: 'Nothing' }}
+          options={['all', 'messages', 'nothing']}
+          value={settings.background}
+          onChange={(background) => setSettings({ background })}
+        />
+      </div>
+      <div className='@lg:col-span-full'>
         <Toggle
           label='Voice chat'
           disabled={isGuest}

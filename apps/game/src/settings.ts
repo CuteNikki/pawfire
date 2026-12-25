@@ -39,6 +39,8 @@ export interface Settings {
   worldVolume: number;
   menuVolume: number;
   messageVolume: number;
+  /** What there is to hear while the player is in another tab, voices with all but `nothing`. */
+  background: 'all' | 'messages' | 'nothing';
   /** Which sounds the player doesn't want to hear at all. */
   silenced: readonly SoundKind[];
   /** Whether the player hears others and can talk to them. */
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   worldVolume: 100,
   menuVolume: 100,
   messageVolume: 100,
+  background: 'messages',
   silenced: [],
   voice: true,
   microphone: 'push',
@@ -188,6 +191,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced'>]: readonly Settings
   worldVolume: PERCENT,
   menuVolume: PERCENT,
   messageVolume: PERCENT,
+  background: ['all', 'messages', 'nothing'],
   voice: [true, false],
   microphone: ['push', 'open'],
   partyMicrophone: ['push', 'open'],

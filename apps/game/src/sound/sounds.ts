@@ -13,7 +13,7 @@ const VOLUMES = {
   menus: 'menuVolume',
   messages: 'messageVolume',
 } as const satisfies Record<SoundGroup, keyof Settings>;
-/** What isn't heard while the page is in the background, where the game stands still. */
+/** What isn't heard in another tab, where the game stands still, unless the player wants all of it. */
 const IN_SIGHT: readonly SoundGroup[] = ['nature', 'world'];
 
 /** How loud the game is next to voices, with everything at its loudest. The limit below makes all of it a lot louder. */
@@ -170,9 +170,10 @@ export class Sounds {
       if (ease) gain.setTargetAtTime(volume, context.currentTime, ease);
       else gain.value = volume;
     };
-    set(main, settings.mainVolume);
+    const away = this.isHidden ? settings.background : 'all';
+    set(main, away === 'nothing' ? 0 : settings.mainVolume);
     for (const group of SOUND_GROUPS)
-      set(groups[group], this.isHidden && IN_SIGHT.includes(group) ? 0 : settings[VOLUMES[group]]);
+      set(groups[group], away !== 'all' && IN_SIGHT.includes(group) ? 0 : settings[VOLUMES[group]]);
   }
 
   /** Whether anything can be heard right now. Starts everything as soon as the browser allows it. */
