@@ -18,7 +18,7 @@ import {
   type Samples,
 } from './dsp';
 import { recordings } from './recordings';
-import { drops, plunk, rush, splash, stroke, wade } from './water';
+import { drops, rush, stroke, wade } from './water';
 
 export type Random = () => number;
 
@@ -459,31 +459,13 @@ const RECIPES = {
   },
 
   // Water
-  splash: { group: 'world', level: 0.5, variants: 4, varies: 0.12, make: (random) => splash(random, 1.3, 1) },
+  splash: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splash', 4) },
   /** As of a fish. */
-  plop: {
-    group: 'world',
-    level: 0.36,
-    variants: 4,
-    varies: 0.15,
-    make: (random) => add(splash(random, 0.6, 0.6), plunk(random, between(random, 300, 380)), 0.02, 0.9),
-  },
+  plop: { group: 'world', level: 0.38, varies: 0.12, files: recordings('plop', 4) },
   /** As of a bobber. */
-  plunk: {
-    group: 'world',
-    level: 0.32,
-    variants: 5,
-    varies: 0.15,
-    make: (random) => plunk(random, between(random, 400, 560)),
-  },
-  struggle: { group: 'world', level: 0.3, variants: 4, varies: 0.2, make: (random) => splash(random, 0.5, 0.7) },
-  gurgle: {
-    group: 'world',
-    level: 0.4,
-    variants: 3,
-    varies: 0.1,
-    make: (random) => add(drops(0.9, random, 13, [170, 460]), drops(0.9, random, 14, [600, 1400]), 0, 0.3),
-  },
+  plunk: { group: 'world', level: 0.38, varies: 0.15, files: recordings('plunk', 3) },
+  struggle: { group: 'world', level: 0.42, varies: 0.15, files: recordings('struggle', 4) },
+  gurgle: { group: 'world', level: 0.55, varies: 0.1, files: recordings('gurgle', 3) },
   shake: {
     group: 'world',
     level: 0.34,
