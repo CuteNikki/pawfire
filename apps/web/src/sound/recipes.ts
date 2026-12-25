@@ -412,8 +412,6 @@ const RECIPES = {
   splash: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splash', 4) },
   /** As of a fish. */
   plop: { group: 'world', level: 0.38, varies: 0.12, files: recordings('plop', 4) },
-  /** As of a bobber. */
-  plunk: { group: 'world', level: 0.38, varies: 0.15, files: recordings('plunk', 3) },
   struggle: { group: 'world', level: 0.3, variants: 4, varies: 0.2, make: (random) => splash(random, 0.5, 0.7) },
   gurgle: {
     group: 'world',
