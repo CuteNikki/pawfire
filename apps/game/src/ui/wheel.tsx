@@ -1,5 +1,5 @@
-import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, type LucideIcon } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { isForInterface } from '@/game/controls';
 import { mouse } from '@/mouse';
@@ -8,13 +8,27 @@ import { useMenuSound } from '@/sound/interface';
 import { sounds } from '@/sound/sounds';
 import { useStore } from '@/store';
 
-export interface Slice<Id extends string> {
-  id: Id;
+interface Look {
   label: string;
   icon: LucideIcon;
   /** Stays where it is, but can't be picked. */
   disabled?: boolean;
 }
+export interface Slice<Id extends string> extends Look {
+  id: Id;
+}
+/** Similar things, which get the wheel to themselves once it's picked. */
+export interface Group<Id extends string> extends Look {
+  id: `group ${string}`;
+  slices: readonly Slice<Id>[];
+}
+export type Entry<Id extends string> = Slice<Id> | Group<Id>;
+
+/** Nobody needs a wheel for a single slice. */
+export const groupOf = <Id extends string>(
+  look: Look & Pick<Group<Id>, 'id'>,
+  slices: readonly Slice<Id>[],
+): readonly Entry<Id>[] => (slices.length > 1 ? [{ ...look, slices }] : slices);
 
 const SIZE = 304;
 const OUTER = SIZE / 2;
@@ -24,6 +38,10 @@ const LABELS = 96;
 const KEYS = OUTER - 13;
 /** Space between the slices. */
 const GAP = 5;
+/** Around the outside of a group, as there's more that way. */
+const RIM = { radius: OUTER + 4, width: 3 };
+/** How long the mouse is ignored after a flick into a group, in ms, as the hand is still on its way. */
+const SETTLE = 160;
 /** Letting go of the key within this time, in ms, leaves the wheel open to click on. */
 const TAP = 220;
 /** How far a stick has to be pushed to point at a slice. */
@@ -38,11 +56,18 @@ function slicePath(index: number, angle: number) {
   return `M ${corner(-1, OUTER)} A ${OUTER} ${OUTER} 0 0 1 ${corner(1, OUTER)} L ${corner(1, INNER)} A ${INNER} ${INNER} 0 0 0 ${corner(-1, INNER)} Z`;
 }
 
+/** The line around the outside of one slice. */
+function rimPath(index: number, angle: number) {
+  const corner = (side: number) =>
+    point(index * angle + side * (angle / 2 - (GAP / 2 + RIM.width) / RIM.radius), RIM.radius).join(' ');
+  return `M ${corner(-1)} A ${RIM.radius} ${RIM.radius} 0 0 1 ${corner(1)}`;
+}
+
 const screenMiddle = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
 
 interface Props<Id extends string> {
   label: string;
-  slices: readonly Slice<Id>[];
+  slices: readonly Entry<Id>[];
   open: boolean;
   /** The key to hold, as in `KeyQ`. */
   holdKey: string;
@@ -55,31 +80,56 @@ interface Props<Id extends string> {
   onPickMiddle?: () => void;
 }
 
-/** Hold the key, point and let go. Or tap the key, or use a button that opens it, and click. */
+/**
+ * Hold the key, point and let go. Or tap the key, or use a button that opens it, and click. Or press the numbers.
+ * Without a cursor, going all the way to the edge of a group opens it while the key is still held.
+ */
 export function Wheel<Id extends string>(props: Props<Id>) {
-  const { label, slices, open, holdKey, available = true, onOpenChange, onPick, onPickMiddle, children } = props;
-  const [pointed, setPointed] = useState<Id | null>(null);
+  const { label, open, holdKey, available = true, onOpenChange, onPick, onPickMiddle, children } = props;
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const group = props.slices.find((entry): entry is Group<Id> => entry.id === groupId && 'slices' in entry);
+  const slices: readonly Entry<Id>[] = group?.slices ?? props.slices;
+  const [pointed, setPointed] = useState<string | null>(null);
   const [middle, setMiddle] = useState(screenMiddle);
   const pointer = useRef(middle);
   /** How far a mouse without a cursor went from the middle. */
   const aim = useRef({ x: 0, y: 0 });
   const pressedAt = useRef<number | null>(null);
+  const settledAt = useRef(0);
   const angle = (Math.PI * 2) / slices.length;
   const hasKeys = useStore((state) => state.device === 'keys');
 
   /** The slice in a direction from the middle, if it can be picked. */
   const sliceAt = (dx: number, dy: number) => {
     const slice = slices[Math.round(Math.atan2(dx, -dy) / angle + slices.length) % slices.length];
-    return !slice || slice.disabled ? null : slice.id;
+    return !slice || slice.disabled ? null : slice;
+  };
+
+  /** Into a group, or back out of it. */
+  const show = (id: string | null) => {
+    setGroupId(id);
+    setPointed(null);
+    aim.current = { x: 0, y: 0 };
   };
 
   const close = () => {
     pressedAt.current = null;
-    setPointed(null);
+    show(null);
     // For the next time, unless it's opened by the key
     setMiddle(screenMiddle());
     onOpenChange(false);
   };
+
+  const pick = (entry: Entry<Id> | undefined) => {
+    if (!entry || entry.disabled) return;
+    if ('slices' in entry) {
+      show(entry.id);
+      return;
+    }
+    onPick(entry.id);
+    close();
+  };
+  const pickPointed = () => pick(slices.find(({ id }) => id === pointed));
 
   useMenuSound(open);
 
@@ -103,7 +153,8 @@ export function Wheel<Id extends string>(props: Props<Id>) {
 
     window.addEventListener(
       'pointermove',
-      ({ clientX, clientY, movementX, movementY }) => {
+      (event) => {
+        const { clientX, clientY, movementX, movementY } = event;
         pointer.current = { x: clientX, y: clientY };
         if (!open) return;
         let [dx, dy] = [clientX - middle.x, clientY - middle.y];
@@ -113,7 +164,18 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           const part = Math.min(1, OUTER / Math.hypot(dx, dy));
           aim.current = { x: dx * part, y: dy * part };
         }
-        setPointed(Math.hypot(dx, dy) < INNER ? null : sliceAt(dx, dy));
+        if (event.timeStamp < settledAt.current) {
+          aim.current = { x: 0, y: 0 };
+          return;
+        }
+        const far = Math.hypot(dx, dy);
+        const slice = far < INNER ? null : sliceAt(dx, dy);
+        if (slice && 'slices' in slice && mouse.held && pressedAt.current !== null && far >= OUTER) {
+          settledAt.current = event.timeStamp + SETTLE;
+          show(slice.id);
+          return;
+        }
+        setPointed(slice?.id ?? null);
       },
       { signal },
     );
@@ -122,9 +184,12 @@ export function Wheel<Id extends string>(props: Props<Id>) {
       () => {
         // With a cursor, the buttons take care of it
         if (!open || !mouse.held) return;
-        if (pointed) onPick(pointed);
-        else onPickMiddle?.();
-        close();
+        if (pointed) pickPointed();
+        else if (group) show(null);
+        else {
+          onPickMiddle?.();
+          close();
+        }
       },
       { signal },
     );
@@ -135,9 +200,19 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         if (event.code === 'Escape' && open) {
           // It doesn't open the menu as well
           event.preventDefault();
-          close();
+          if (group) show(null);
+          else close();
         }
-        if (event.code !== holdKey || isForInterface(event)) return;
+        if (isForInterface(event)) return;
+        const slice = open ? slices[Number(/^Digit(\d)$/.exec(event.code)?.[1]) - 1] : undefined;
+        if (slice) {
+          // Or the number would end up in what opens next, such as a whisper
+          event.preventDefault();
+          // The key can go now, and it stays open for the next number
+          pressedAt.current = null;
+          pick(slice);
+        }
+        if (event.code !== holdKey) return;
         if (open) {
           close();
           return;
@@ -159,8 +234,8 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         if (event.code !== holdKey || pressedAt.current === null) return;
         const tapped = event.timeStamp - pressedAt.current < TAP;
         pressedAt.current = null;
-        if (pointed) onPick(pointed);
-        if (pointed || !tapped) close();
+        if (pointed) pickPointed();
+        else if (!tapped) close();
       },
       { signal },
     );
@@ -176,13 +251,14 @@ export function Wheel<Id extends string>(props: Props<Id>) {
       frame = requestAnimationFrame(point);
       const { left, right } = pad;
       const { x, y } = Math.hypot(left.x, left.y) > Math.hypot(right.x, right.y) ? left : right;
-      if (Math.hypot(x, y) > POINTED) setPointed(sliceAt(x, y));
+      if (Math.hypot(x, y) > POINTED) setPointed(sliceAt(x, y)?.id ?? null);
     };
     frame = requestAnimationFrame(point);
     const stop = pad.listen((button, down) => {
       if (!down) return;
-      if (button === 'south' && pointed) onPick(pointed);
-      if ((button === 'south' && pointed) || button === 'east' || button === 'menu') close();
+      if (button === 'south') pickPointed();
+      else if (button === 'east' && group) show(null);
+      else if (button === 'east' || button === 'menu') close();
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -201,20 +277,36 @@ export function Wheel<Id extends string>(props: Props<Id>) {
       }}
     >
       <fieldset
-        aria-label={label}
+        // Every wheel pops up by itself
+        key={group?.id}
+        aria-label={group?.label ?? label}
         className='absolute -translate-1/2 animate-pop'
         style={{ left: middle.x, top: middle.y, width: SIZE, height: SIZE }}
       >
-        <svg viewBox={`${-OUTER} ${-OUTER} ${SIZE} ${SIZE}`} className='absolute inset-0 drop-shadow-lg' aria-hidden>
-          {slices.map(({ id }, i) => (
-            <path
-              key={id}
-              d={slicePath(i, angle)}
-              className={`transition-[fill] duration-100 ${id === pointed ? 'fill-primary' : 'fill-card/95'}`}
-            />
+        <svg
+          viewBox={`${-OUTER} ${-OUTER} ${SIZE} ${SIZE}`}
+          className='absolute inset-0 overflow-visible drop-shadow-lg'
+          aria-hidden
+        >
+          {slices.map((slice, i) => (
+            <Fragment key={slice.id}>
+              <path
+                d={slicePath(i, angle)}
+                className={`transition-[fill] duration-100 ${slice.id === pointed ? 'fill-primary' : 'fill-card/95'}`}
+              />
+              {'slices' in slice && (
+                <path
+                  d={rimPath(i, angle)}
+                  strokeWidth={RIM.width}
+                  strokeLinecap='round'
+                  className={`fill-none transition-[stroke] duration-100 ${slice.id === pointed ? 'stroke-primary' : 'stroke-card/95'}`}
+                />
+              )}
+            </Fragment>
           ))}
         </svg>
-        {slices.map(({ id, label, icon: Icon, disabled }, i) => {
+        {slices.map((slice, i) => {
+          const { id, label, icon: Icon, disabled } = slice;
           const [x, y] = point(i * angle, LABELS);
           const [keyX, keyY] = point(i * angle, KEYS - LABELS);
           return (
@@ -223,12 +315,10 @@ export function Wheel<Id extends string>(props: Props<Id>) {
               type='button'
               disabled={disabled}
               aria-keyshortcuts={String(i + 1)}
+              aria-haspopup={'slices' in slice || undefined}
               className={`absolute flex size-16 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm leading-tight font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${id === pointed ? 'text-primary-foreground' : ''}`}
               style={{ left: OUTER + x, top: OUTER + y }}
-              onClick={() => {
-                onPick(id);
-                close();
-              }}
+              onClick={() => pick(slice)}
             >
               <Icon className='size-6 shrink-0' aria-hidden />
               {label}
@@ -244,16 +334,30 @@ export function Wheel<Id extends string>(props: Props<Id>) {
             </button>
           );
         })}
-        {children && (
+        {(group || children) && (
           <div
             // Without a cursor there's nothing to hover over it
             data-aimed={(mouse.held && pointed === null) || undefined}
             className='group pointer-events-none absolute inset-0 flex items-center justify-center'
           >
-            {children}
+            {group ? <WheelButton label='Back' icon={ArrowLeft} onClick={() => show(null)} /> : children}
           </div>
         )}
       </fieldset>
     </div>
+  );
+}
+
+/** A button in the hole in the middle. */
+export function WheelButton({ label, icon: Icon, onClick }: Omit<Look, 'disabled'> & { onClick: () => void }) {
+  return (
+    <button
+      type='button'
+      aria-label={label}
+      className='pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-card shadow-lg outline-none group-data-aimed:bg-primary group-data-aimed:text-primary-foreground hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring'
+      onClick={onClick}
+    >
+      <Icon className='size-6' aria-hidden />
+    </button>
   );
 }

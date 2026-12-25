@@ -1,4 +1,17 @@
-import { Ban, Hand, Headset, Heart, MessageCircle, Music, Undo2, UserPlus, Volume2, VolumeX } from 'lucide-react';
+import {
+  Ban,
+  Hand,
+  HandHeart,
+  Headset,
+  Heart,
+  MessageCircle,
+  Music,
+  Undo2,
+  UserPlus,
+  UserRound,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -14,7 +27,7 @@ import { useStore } from '@/store';
 
 import { ActionKey } from './key';
 import { blockQuestion, Sure } from './sure';
-import { Wheel, type Slice } from './wheel';
+import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
 type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'block' | 'unblock';
 
@@ -60,10 +73,8 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     if (open && !there) onOpenChange(false);
   }, [open, there, onOpenChange]);
 
-  const slices: Slice<Interaction>[] = [
-    { id: 'pat', label: 'Pat', icon: Hand, disabled: isBlocked },
-    { id: 'hug', label: 'Hug', icon: Heart, disabled: isBlocked },
-    { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
+  /** What is about them as a player. */
+  const manage: Slice<Interaction>[] = [
     ...(hasAccounts
       ? [
           { id: 'friend' as const, icon: UserPlus, ...(relation ? ASKS[relation] : { label: 'Add friend' }) },
@@ -92,6 +103,20 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             : { id: 'block' as const, label: 'Block', icon: Ban },
         ]
       : []),
+  ];
+  const slices: Entry<Interaction>[] = [
+    {
+      id: 'group cuddle',
+      label: 'Cuddle',
+      icon: HandHeart,
+      disabled: isBlocked,
+      slices: [
+        { id: 'pat', label: 'Pat', icon: Hand },
+        { id: 'hug', label: 'Hug', icon: Heart },
+      ],
+    },
+    { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
+    ...groupOf({ id: 'group player', label: 'Player', icon: UserRound }, manage),
     // Last, so that all others have the same number either way
     ...(danced ? [{ id: 'dance' as const, label: 'Dance along', icon: Music, disabled: !dances }] : []),
   ];
@@ -108,19 +133,13 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   };
 
   useEffect(() => {
-    if (!there) return;
+    if (!waits) return;
     const listeners = new AbortController();
     window.addEventListener(
       'keydown',
       (event) => {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyR' && waits) session.touch('hug');
-        const slice = shown ? slices[Number(/^Digit(\d)$/.exec(event.code)?.[1]) - 1] : undefined;
-        if (!slice || slice.disabled) return;
-        // Or the number would end up in the whisper
-        event.preventDefault();
-        pick(slice.id);
-        onOpenChange(false);
+        if (event.code === 'KeyR') session.touch('hug');
       },
       { signal: listeners.signal },
     );

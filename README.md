@@ -17,24 +17,24 @@ Open http://localhost:5173 in two windows to see yourself from the other side.
 
 It plays with a keyboard and mouse, a controller, or on a phone. The hints on screen follow whatever was used last.
 
-| Key            | What it does                                                                                     |
-| -------------- | ------------------------------------------------------------------------------------------------ |
-| WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                               |
-| Shift          | Run                                                                                              |
-| Space          | Jump, or get up                                                                                  |
-| Mouse, scroll  | Look around, zoom. Esc gives the cursor back                                                     |
-| Enter          | Chat. `/help` lists the commands, `@` finds names                                                |
-| Q              | Emote wheel: hold, point and let go, or tap and click                                            |
-| 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |
-| E              | Interact with whoever is next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back           |
-| F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
-| R              | Accept a hug from someone with open arms                                                         |
-| T              | Take out your lantern or torch, or put it away                                                   |
-| V              | Talk to those close by, while held                                                               |
-| B              | Talk to your party, while held                                                                   |
-| Tab            | See who is here, while held                                                                      |
-| M              | The map of the island, with everyone on it                                                       |
+| Key            | What it does                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| WASD or arrows | Walk. A short tap only turns, also while sitting, lying or dancing                                                   |
+| Shift          | Run                                                                                                                  |
+| Space          | Jump, or get up                                                                                                      |
+| Mouse, scroll  | Look around, zoom. Esc gives the cursor back                                                                         |
+| Enter          | Chat. `/help` lists the commands, `@` finds names                                                                    |
+| Q              | Emote wheel: hold, point and let go, or tap and click                                                                |
+| 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                                                |
+| E              | Interact with whoever is next to you: pat, hug, whisper, add as a friend, block and more. Works like the emote wheel |
+| Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back                               |
+| F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock                        |
+| R              | Accept a hug from someone with open arms                                                                             |
+| T              | Take out your lantern or torch, or put it away                                                                       |
+| V              | Talk to those close by, while held                                                                                   |
+| B              | Talk to your party, while held                                                                                       |
+| Tab            | See who is here, while held                                                                                          |
+| M              | The map of the island, with everyone on it                                                                           |
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.

@@ -2,7 +2,7 @@ import { Armchair, BedSingle, Hand, Laugh, Music, PartyPopper, X, type LucideIco
 
 import { EMOTES, isLasting, isLying, type Emote, type PickedEmote } from '@campfire/shared';
 
-import { Wheel } from './wheel';
+import { Wheel, WheelButton } from './wheel';
 
 const LOOKS: Record<PickedEmote, { label: string; icon: LucideIcon }> = {
   wave: { label: 'Wave', icon: Hand },
@@ -43,17 +43,14 @@ export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Prop
       onPickMiddle={isLasting(current) ? onStop : undefined}
     >
       {isLasting(current) && (
-        <button
-          type='button'
-          aria-label='Stop'
-          className='pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-card shadow-lg outline-none group-data-aimed:bg-primary group-data-aimed:text-primary-foreground hover:bg-primary hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring'
+        <WheelButton
+          label='Stop'
+          icon={X}
           onClick={() => {
             onStop();
             onOpenChange(false);
           }}
-        >
-          <X className='size-6' aria-hidden />
-        </button>
+        />
       )}
     </Wheel>
   );

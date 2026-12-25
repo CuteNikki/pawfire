@@ -74,9 +74,9 @@ export function Hud({ session }: { session: Session }) {
 
   const stop = useCallback(() => session.stopEmote(), [session]);
 
-  // The number keys are a shortcut past the wheel, unless they pick from the other one
+  // The number keys are a shortcut past the wheels, unless they pick from one
   useEffect(() => {
-    if (wheel === 'interact') return;
+    if (wheel) return;
     const listeners = new AbortController();
     window.addEventListener(
       'keydown',
