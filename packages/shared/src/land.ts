@@ -205,6 +205,11 @@ const WAY = { main: 1.4, trail: 1 };
 const UNEVEN = { bend: 1.7, bends: 6.5, width: 0.9, widths: 3.2, share: 0.42, inside: 0.36, lumps: 4.6 };
 /** Right around a clearing, up to `wide` metres from it, walking is so much `harder`, for ways to lead straight out of it. */
 const LEAVING = { wide: 5, harder: 2.5 };
+/**
+ * Ways share as much as they can: walking on one that's there already is `easier`, and up to `wide` metres beside it it's
+ * up to so much `harder`, as nobody needs two next to each other.
+ */
+const SHARED = { easier: 0.2, wide: 14, harder: 4 };
 /** Where ways and clearings meet, their edges run into each other over this many metres. */
 const MEETS = 1.6;
 /**
@@ -375,21 +380,41 @@ export class Land {
     const starts = Array.from({ length: 24 }, (_, i) => beside(CAMPFIRE, (i / 24) * Math.PI * 2, edge)).filter(
       ({ x, z }) => !isKept(x, z, 1.4),
     );
-    const trails = new Trails(
-      plan.half,
-      starts,
-      (x, z) => {
-        if (hypot(x, z) < edge - 1 || isKept(x, z, 1.4)) return null;
-        const isTaken = this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way);
-        const effort = isTaken ? null : this.effort(x, z);
-        return effort && hypot(x, z) < edge + LEAVING.wide ? effort * LEAVING.harder : effort;
-      },
-      links,
-      seed + 1,
-    );
-    this.ways = goals.flatMap(({ to, at, after }): Way[] => {
-      const way = trails.wayTo(at);
-      if (way.length < 2) return [];
+    // How far squares are from the ways there are so far, in metres
+    const apart = new Map<number, number>();
+    const squareAt = (x: number, z: number) =>
+      Math.round((x + plan.half) / STRIDE) * 1024 + Math.round((z + plan.half) / STRIDE);
+    const tread = (way: readonly Point[]) => {
+      for (const { x, z } of way) {
+        for (let dx = -SHARED.wide; dx <= SHARED.wide; dx += STRIDE) {
+          for (let dz = -SHARED.wide; dz <= SHARED.wide; dz += STRIDE) {
+            const square = squareAt(x + dx, z + dz);
+            apart.set(square, Math.min(apart.get(square) ?? Infinity, hypot(dx, dz)));
+          }
+        }
+      }
+    };
+    const cost = (x: number, z: number) => {
+      if (hypot(x, z) < edge - 1 || isKept(x, z, 1.4)) return null;
+      if (this.hangouts.some((one) => one.kind !== 'lookout' && flatDistance(one, { x, z }) < ROOM.way)) return null;
+      const effort = this.effort(x, z);
+      if (effort === null) return null;
+      const away = apart.get(squareAt(x, z)) ?? Infinity;
+      const beside = away < 1 ? SHARED.easier : 1 + Math.max(0, 1 - away / SHARED.wide) * (SHARED.harder - 1);
+      return effort * beside * (hypot(x, z) < edge + LEAVING.wide ? LEAVING.harder : 1);
+    };
+    // The closest ones first, for others to go on from there
+    const found = new Map<Goals, Point[]>();
+    for (const goal of goals.toSorted((a, b) => rough.lengthTo(a.at) - rough.lengthTo(b.at))) {
+      const way = new Trails(plan.half, starts, cost, links, seed + 1).wayTo(goal.at);
+      if (way.length < 2) continue;
+      found.set(goal, way);
+      tread(way);
+    }
+    this.ways = goals.flatMap((goal): Way[] => {
+      const { to, at, after } = goal;
+      const way = found.get(goal);
+      if (!way) return [];
       return [{ to, spots: smoothed([...way.slice(0, -1), at, ...after]), half: to === 'dock' ? WAY.main : WAY.trail }];
     });
     // Only bridges that a way leads across, or people would wonder about the others
