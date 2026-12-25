@@ -9,6 +9,7 @@ import { beside, smoothstep, type Point, type Prop, type PropKind } from './prop
 import { between, createRandom } from './random';
 import { makeRiver, type River } from './river';
 import { ROCKS } from './rock';
+import { SHELTER_KINDS, shelterKind, SHELTERS, type Shelter, type ShelterKind } from './shelters';
 import { smoothed, STRIDE, Trails } from './trails';
 
 /**
@@ -111,12 +112,21 @@ const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14, beyond: 0.55, l
 
 /**
  * Roofs against the rain: how far the middle of one is at least from the clearing or the spot it belongs to, and how much
- * further away it can be, from other ones, from ways, from bridges and from other things. The ground below one is at least
+ * further away it can be, or where there's no room at `most`, from other ones, from ways, from bridges and from other things. The ground below one is at least
  * `low`, and not more uneven than `level`. All in metres.
  */
-const ROOFS = { near: 3.4, further: 7, apart: 16, way: 2.7, bridge: 7, things: 2.5, low: 0.45, level: 0.17 };
-/** Where one touches the ground, to both sides and to the front and the back. */
-const FOOTPRINT = { x: 1.8, z: 1.5 };
+const ROOFS = { near: 3.4, further: 7, most: 14, apart: 16, way: 2.7, bridge: 7, things: 2.5, low: 0.45, level: 0.17 };
+/** Which ones there are around the fires, and where the ways lead: one of those, or else a hut. */
+const ROOFS_BY: Record<'fire' | Goals['to'], readonly ShelterKind[]> = {
+  fire: ['hut', 'round', 'long'],
+  dock: ['mushroom', 'hut', 'boat', 'round'],
+  beach: ['boat', 'round'],
+  cove: ['boat', 'hut'],
+  lookout: ['round', 'hut'],
+  meadow: ['mushroom', 'long'],
+  clearing: ['mushroom', 'round'],
+  grove: [],
+};
 
 /** Half the width of the ways, in metres. */
 const WAY = { main: 1.4, trail: 1 };
@@ -346,7 +356,7 @@ export class Land {
       ...this.posts(),
     ];
     for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
-    props.push(...this.shelters(goals, props));
+    props.push(...this.shelters(randomFor(9), goals, props));
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
   }
@@ -862,47 +872,71 @@ export class Land {
   }
 
   /** Roofs to wait under until the rain is over: by the fire, and where the ways lead. */
-  private shelters(goals: Goals[], taken: readonly Prop[]): Prop[] {
+  private shelters(random: () => number, goals: Goals[], taken: readonly Prop[]): Prop[] {
     const placed: Prop[] = [];
     const kept = this.standing();
-    const put = (at: Point, near: number, turn: number) => {
-      for (let away = near; away <= near + ROOFS.further; away += 0.5) {
+    /** Those that aren't there yet come first. */
+    const wish = (kinds: readonly ShelterKind[]) => {
+      const mixed = kinds.map((kind) => ({ kind, at: random() })).sort((a, b) => a.at - b.at);
+      const count = (kind: ShelterKind) => placed.filter(({ shape }) => shelterKind(shape) === kind).length;
+      return mixed.map(({ kind }) => kind).sort((a, b) => count(a) - count(b))[0] ?? 'hut';
+    };
+    const isThere = (kind: ShelterKind) => placed.some(({ shape }) => shelterKind(shape) === kind);
+    const put = (at: Point, near: number, turn: number, kinds: readonly ShelterKind[]) => {
+      // There are enough of them on the hub with one of each
+      const missing = kinds.filter((kind) => !isThere(kind));
+      if (this.kind === 'hub' && !missing.length) return;
+      const kind = wish(this.kind === 'hub' ? missing : kinds);
+      // The small one fits in more places
+      if (!tryPut(at, near, turn, kind, ROOFS.further) && !(this.kind === 'hub' && isThere('hut')))
+        tryPut(at, near, turn, 'hut', ROOFS.most);
+    };
+    const tryPut = (at: Point, near: number, turn: number, kind: ShelterKind, further: number) => {
+      const { ground } = SHELTERS[kind];
+      const size = Math.max(ground.x, ground.z) + 0.6;
+      const wider = size - 2.4;
+      for (let away = near + wider; away <= near + further; away += 0.5) {
         for (let i = 0; i < 24; i++) {
           // To both sides of where it's best to look first
           const spot = beside(at, turn + (Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI) / 12, away);
           // Open to where everyone is
           const rotation = atan2(at.x - spot.x, at.z - spot.z);
-          const y = this.levelAt(spot, rotation);
-          if (y === null || this.pathDistance(spot.x, spot.z) < ROOFS.way) continue;
+          const y = this.levelAt(spot, rotation, ground);
+          if (y === null || this.pathDistance(spot.x, spot.z) < ROOFS.way + wider) continue;
           if (placed.some((other) => flatDistance(other, spot) < ROOFS.apart)) continue;
           if (this.crossings.some((crossing) => flatDistance(crossing, spot) < ROOFS.bridge)) continue;
-          if ([...taken, ...kept].some((one) => flatDistance(one, spot) < Math.min(2.4, one.radius) + ROOFS.things))
+          if (
+            [...taken, ...kept].some(
+              (one) => flatDistance(one, spot) < Math.min(2.4, one.radius) + ROOFS.things + wider,
+            )
+          )
             continue;
           if (flatDistance(this.spawn, spot) < ROOFS.near) continue;
-          placed.push({ ...this.place('shelter', spot, 2.4, rotation), y });
-          return;
+          placed.push({ ...this.place('shelter', spot, size, rotation, 1, SHELTER_KINDS.indexOf(kind)), y });
+          return true;
         }
       }
+      return false;
     };
     const edge = this.clearing + 0.6;
     // Beside the fire rather than in front of the tents
-    put(CAMPFIRE, edge, this.heading + Math.PI / 2);
-    if (this.kind === 'hub') put(CAMPFIRE, edge, this.heading - Math.PI / 2);
+    put(CAMPFIRE, edge, this.heading + Math.PI / 2, ROOFS_BY.fire);
+    if (this.kind === 'hub') put(CAMPFIRE, edge, this.heading - Math.PI / 2, ROOFS_BY.fire);
     for (const { to, at, turn } of goals) {
       // There are tents in the woods
       if (to === 'grove') continue;
       const camp = this.hangouts.find(({ kind }) => kind === to);
-      if (camp) put(camp, camp.clearing + 0.4, camp.heading + Math.PI / 2);
-      else put(at, ROOFS.near, turn + Math.PI / 2);
+      if (camp) put(camp, camp.clearing + 0.4, camp.heading + Math.PI / 2, ROOFS_BY[to]);
+      else put(at, ROOFS.near, turn + Math.PI / 2, ROOFS_BY[to]);
     }
     return placed;
   }
 
   /** How high the ground is for a roof, or null where it's too uneven or too wet for one. */
-  private levelAt(spot: Point, rotation: number) {
+  private levelAt(spot: Point, rotation: number, ground: Shelter['ground']) {
     const heights = [-1, 0, 1].flatMap((along) =>
       [-1, 0, 1]
-        .map((across) => beside(spot, rotation, along * FOOTPRINT.z, across * FOOTPRINT.x))
+        .map((across) => beside(spot, rotation, along * ground.z, across * ground.x))
         .map((at) => {
           return this.deckAt(at.x, at.z) ? -Infinity : this.terrainHeight(at.x, at.z);
         }),

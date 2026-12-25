@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, isUnderRoof, SHELTER, surfaceAt, TENT } from '@campfire/shared';
+import { between, isUnderRoof, shelterKind, SHELTERS, surfaceAt, TENT } from '@campfire/shared';
 
 import { Daylight } from './daylight';
 import { land } from './here';
@@ -29,9 +29,8 @@ const WIDE = { land: [0.06, 0.13], water: [0.12, 0.28] } as const;
 
 /** The most tents and other roofs an island has. */
 const ROOFS = 14;
-/** Half as wide and as deep as they are, and how high in the middle and at their sides. */
-const TENT_ROOF = new THREE.Vector4(TENT.half, TENT.depth, TENT.height, 0);
-const SHELTER_ROOF = new THREE.Vector4(SHELTER.half, SHELTER.depth, SHELTER.ridge, SHELTER.eaves);
+/** Which way roofs fall, as the shader below knows it. */
+const FALLS = { sides: 0, front: 1, around: 2 };
 
 /** Moves a drop or flake with the box, and keeps it out from under roofs and out of the sea. */
 const FALL = `
@@ -40,6 +39,7 @@ const FALL = `
   uniform float amount;
   uniform vec4 roofs[${ROOFS}];
   uniform vec4 sizes[${ROOFS}];
+  uniform float falls[${ROOFS}];
   attribute vec4 seat;
   const vec3 box = vec3(${BOX.x.toFixed(1)}, ${BOX.y.toFixed(1)}, ${BOX.z.toFixed(1)});
   vec3 fall(vec3 extra) {
@@ -53,8 +53,12 @@ const FALL = `
       float s = sin(roofs[i].w);
       float c = cos(roofs[i].w);
       vec2 spot = abs(vec2(away.x * c - away.y * s, away.x * s + away.y * c));
-      float roof = mix(sizes[i].z, sizes[i].w, spot.x / sizes[i].x);
-      if (spot.x < sizes[i].x && spot.y < sizes[i].y && at.y - roofs[i].y < roof) return true;
+      vec2 part = spot / sizes[i].xy;
+      float edge = max(part.x, part.y);
+      if (falls[i] > 1.5) edge = length(part);
+      if (edge > 1.0) continue;
+      float down = falls[i] > 1.5 ? edge : falls[i] > 0.5 ? part.y : part.x;
+      if (at.y - roofs[i].y < mix(sizes[i].z, sizes[i].w, down)) return true;
     }
     return false;
   }`;
@@ -63,14 +67,19 @@ const FALL = `
 const EDGE = `1.0 - smoothstep(0.32, 0.5, length((at - center).xz) / box.x)`;
 
 const roofs = { value: Array.from({ length: ROOFS }, () => new THREE.Vector4()) };
-const sizes = { value: Array.from({ length: ROOFS }, () => TENT_ROOF) };
+/** Half as wide and as deep as they are, and how high in the middle and at their edges. */
+const sizes = { value: Array.from({ length: ROOFS }, () => new THREE.Vector4()) };
+const falls = { value: Array.from({ length: ROOFS }, () => 0) };
 /** Keeps the rain out from under the roofs of the island that's there now. */
 export function findRoofs() {
   const there = land.props.filter(({ kind }) => kind === 'tent' || kind === 'shelter');
   roofs.value.forEach((roof, i) => {
     const { x, y, z, rotation } = there[i] ?? { x: NOWHERE, y: NOWHERE, z: NOWHERE, rotation: 0 };
     roof.set(x, y, z, rotation);
-    sizes.value[i] = there[i]?.kind === 'shelter' ? SHELTER_ROOF : TENT_ROOF;
+    const shelter = there[i]?.kind === 'shelter' && SHELTERS[shelterKind(there[i].shape)].roof;
+    if (shelter) sizes.value[i]?.set(shelter.half, shelter.depth, shelter.ridge, shelter.eaves);
+    else sizes.value[i]?.set(TENT.half, TENT.depth, TENT.height, 0);
+    falls.value[i] = FALLS[shelter ? shelter.falls : 'sides'];
   });
 }
 findRoofs();
@@ -97,6 +106,7 @@ function makeField(count: number, uniforms: Record<string, THREE.IUniform>, vert
       daylight: Daylight.tint,
       roofs,
       sizes,
+      falls,
       ...uniforms,
     },
     vertexShader: `${FALL}\nvarying vec2 corner;\nvarying float shows;\n${vertex}`,

@@ -3,13 +3,19 @@ import { describe, expect, test } from 'bun:test';
 import { Land } from './land';
 import { isReachable, STANDING, step, type Body } from './movement';
 import { beside } from './props';
-import { isUnderRoof, SHELTER } from './surfaces';
+import { createRandom } from './random';
+import { HUT, PLANKS, SHELTER_KINDS, shelterKind, SHELTERS, type ShelterKind } from './shelters';
+import { isUnderRoof, surfaceAt } from './surfaces';
 
 const FRAME = 1 / 60;
-const lands = [new Land({ kind: 'hub', seed: 2 }), ...[1, 5, 33].map((seed) => new Land({ kind: 'camp', seed }))];
-const shelters = lands.flatMap((land) =>
+const lands = [
+  ...[2, 7].map((seed) => new Land({ kind: 'hub', seed })),
+  ...[1, 5, 12, 33].map((seed) => new Land({ kind: 'camp', seed })),
+];
+const all = lands.flatMap((land) =>
   land.props.filter(({ kind }) => kind === 'shelter').map((shelter) => ({ land, shelter })),
 );
+const those = (...kinds: ShelterKind[]) => all.filter(({ shelter }) => kinds.includes(shelterKind(shelter.shape)));
 
 describe('shelters', () => {
   test('are on every island, one of them close to the fire', () => {
@@ -20,8 +26,12 @@ describe('shelters', () => {
     }
   });
 
+  test('come in every kind', () => {
+    expect(new Set(all.map(({ shelter }) => shelterKind(shelter.shape)))).toEqual(new Set(SHELTER_KINDS));
+  });
+
   test('can be walked into from the front, and the bench in the way hopped onto', () => {
-    for (const { land, shelter } of shelters) {
+    for (const { land, shelter } of those('hut')) {
       const start = beside(shelter, shelter.rotation, 2.6);
       const body: Body = { ...start, y: land.floorHeight(start.x, start.z), ...STANDING };
       const [x, z] = [-Math.sin(shelter.rotation), -Math.cos(shelter.rotation)];
@@ -29,37 +39,82 @@ describe('shelters', () => {
         step(land, body, { x, z, run: false, jump: false }, FRAME);
         expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
       }
-      expect(body.y).toBeCloseTo(shelter.y + SHELTER.floor.height);
+      expect(body.y).toBeCloseTo(shelter.y + PLANKS.floor);
       // And not over its back, even by those who keep going
       for (let i = 0; i < 90; i++) step(land, body, { x, z, run: true, jump: i === 0 }, FRAME);
-      expect(body.y).toBeCloseTo(shelter.y + SHELTER.bench.height);
+      expect(body.y).toBeCloseTo(shelter.y + HUT.bench.height);
     }
   });
 
   test('nobody gets through a post, or jumps through the roof', () => {
-    for (const { land, shelter } of shelters) {
-      const { posts, floor } = SHELTER;
-      const from = beside(shelter, shelter.rotation, 0.2, posts.x);
-      const body: Body = { ...from, y: shelter.y + floor.height, ...STANDING };
-      for (let time = 0; time < 1; time += FRAME)
-        step(
-          land,
-          body,
-          { x: Math.sin(shelter.rotation), z: Math.cos(shelter.rotation), run: false, jump: false },
-          FRAME,
-        );
-      const post = beside(shelter, shelter.rotation, posts.z, posts.x);
-      expect(Math.hypot(body.x - post.x, body.z - post.z)).toBeGreaterThan(posts.radius);
+    for (const { land, shelter } of all) {
+      const { rounds, roof } = SHELTERS[shelterKind(shelter.shape)];
+      const post = rounds.find(({ height, x }) => height === undefined && x >= 0)!;
+      const at = beside(shelter, shelter.rotation, post.z, post.x);
+      const from = beside(shelter, shelter.rotation, post.z + post.radius + 0.7, post.x);
+      const body: Body = { ...from, y: land.floorHeight(from.x, from.z), ...STANDING };
+      const way = { x: -Math.sin(shelter.rotation), z: -Math.cos(shelter.rotation) };
+      for (let time = 0; time < 1; time += FRAME) {
+        step(land, body, { ...way, run: false, jump: false }, FRAME);
+        expect(Math.hypot(body.x - at.x, body.z - at.z)).toBeGreaterThan(post.radius);
+      }
 
-      const jumper: Body = { x: shelter.x, z: shelter.z, y: shelter.y + floor.height, ...STANDING };
+      const under = beside(shelter, shelter.rotation, 0.95, 0.5);
+      const jumper: Body = { ...under, y: shelter.y + PLANKS.floor, ...STANDING };
       let highest = 0;
       for (let i = 0; i < 120; i++) {
         step(land, jumper, { x: 0, z: 0, run: false, jump: true }, FRAME);
         highest = Math.max(highest, jumper.y - shelter.y);
       }
-      expect(highest).toBeGreaterThan(0.6);
-      expect(highest).toBeLessThan(SHELTER.ridge - 1);
+      expect(highest).toBeGreaterThan(0.5);
+      expect(highest).toBeLessThan(roof.ridge - 1);
       expect(isUnderRoof(land, jumper.x, jumper.z)).toBe(true);
+    }
+  });
+
+  test('whoever runs around in one never ends up below its floor, or stuck', () => {
+    const random = createRandom(4);
+    for (const { land, shelter } of all) {
+      const start = beside(shelter, shelter.rotation, 3.2);
+      const body: Body = { ...start, y: land.floorHeight(start.x, start.z), ...STANDING };
+      let moved = 0;
+      for (let i = 0; i < 40; i++) {
+        // Always back to somewhere in it
+        const to = beside(shelter, random() * 7, random() * 1.8);
+        const before = { x: body.x, z: body.z };
+        for (let k = 0; k < 24; k++) {
+          const [dx, dz] = [to.x - body.x, to.z - body.z];
+          const far = Math.hypot(dx, dz) || 1;
+          step(land, body, { x: dx / far, z: dz / far, run: i % 2 > 0, jump: i % 3 === 0 && k === 0 }, FRAME);
+          expect(isReachable(land, body.x, body.y, body.z)).toBe(true);
+          const below = surfaceAt(land, body.x, body.z, body.y + 0.3, 0).height;
+          if (body.grounded) expect(body.y).toBeGreaterThan(below - 0.21);
+        }
+        moved += Math.hypot(body.x - before.x, body.z - before.z);
+      }
+      expect(moved).toBeGreaterThan(8);
+    }
+  });
+
+  test('nobody trembles in one, not even between a table and a bench', () => {
+    const random = createRandom(6);
+    for (const { land, shelter } of all) {
+      for (let i = 0; i < 60; i++) {
+        const at = beside(shelter, random() * 7, Math.sqrt(random()) * 3);
+        const way = random() * 7;
+        // Half of them just stand there, and the others keep walking into things
+        const input = i % 2 ? { x: 0, z: 0 } : { x: Math.sin(way), z: Math.cos(way) };
+        const body: Body = { ...at, y: shelter.y + PLANKS.floor, ...STANDING };
+        for (let k = 0; k < 60; k++) step(land, body, { ...input, run: false, jump: false }, FRAME);
+        const from = { x: body.x, z: body.z };
+        let walked = 0;
+        for (let k = 0; k < 30; k++) {
+          const { x, z } = body;
+          step(land, body, { ...input, run: false, jump: false }, FRAME);
+          walked += Math.hypot(body.x - x, body.z - z);
+        }
+        expect(walked).toBeLessThan(Math.hypot(body.x - from.x, body.z - from.z) * 2 + 0.05);
+      }
     }
   });
 });

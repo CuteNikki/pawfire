@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+
+import { between } from '@campfire/shared';
+
+import { WOOD } from './decks';
+import { painted } from './painted';
+import { trunk } from './wood';
+
+/** What shelters are built from: everything they stand on goes this far into the ground, for uneven spots, in metres. */
+export const DEEP = 0.5;
+export const BEAM = 0.13;
+const SEAT = 0.06;
+
+export type Size = readonly [x: number, y: number, z: number];
+
+/** One color all over, without what's for pictures on it, which round logs don't have either. */
+export const wooden = (geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation) =>
+  painted(geometry.deleteAttribute('uv'), color);
+
+/** A color of its own for every corner of it. */
+export function colored(geometry: THREE.BufferGeometry, colorAt: (spot: THREE.Vector3, index: number) => THREE.Color) {
+  const position = geometry.getAttribute('position');
+  const colors = new Float32Array(position.count * 3);
+  const spot = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) colorAt(spot.fromBufferAttribute(position, i), i).toArray(colors, i * 3);
+  geometry.deleteAttribute('uv');
+  return geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
+/** Turned around the middle by `turn` in the end. */
+export const box = (size: Size, at: Size, color: THREE.ColorRepresentation, turn = 0) =>
+  wooden(new THREE.BoxGeometry(...size).translate(...at).rotateY(turn), color);
+
+/** A slightly different color every time. */
+export const shaded = (random: () => number, color: string, least = 0.88, most = 1.1) =>
+  new THREE.Color(color).multiplyScalar(between(random, least, most));
+export const plankColor = (random: () => number) => shaded(random, WOOD.light);
+
+/** A round post out of the ground, up to `top`. */
+export const post = (seed: number, x: number, z: number, top: number, radius: number) =>
+  trunk({ length: top + DEEP, radius, seed, taper: 0.12, bend: 0.02, sides: 8 })
+    .rotateZ(Math.PI / 2)
+    .translate(x, (top - DEEP) / 2, z);
+
+interface Seat {
+  half: number;
+  /** Half of how far it goes from its front to its back. */
+  depth: number;
+  height: number;
+  /** How high what it stands on is. */
+  from: number;
+}
+
+/** A bench out of two planks and two legs, `away` from the middle and turned around that. */
+export function bench(random: () => number, { half, depth, height, from }: Seat, away: number, turn = 0) {
+  const leg = height - SEAT - from;
+  return [-1, 1].flatMap((side) => [
+    box([half * 2, SEAT, depth - 0.02], [0, height - SEAT / 2, away + (side * depth) / 2], plankColor(random), turn),
+    box([0.09, leg, depth * 2 - 0.1], [side * (half - 0.2), from + leg / 2, away], WOOD.dark, turn),
+  ]);
+}
+
+/** Two boards to lean on. */
+export const backrest = (random: () => number, half: number, from: number, away: number, turn = 0) =>
+  [0.28, 0.5].map((up, i) =>
+    wooden(
+      new THREE.BoxGeometry(half * 2, 0.13, 0.05)
+        .rotateZ(i ? 0.006 : -0.008)
+        .translate(0, from + up, away)
+        .rotateY(turn),
+      plankColor(random),
+    ),
+  );

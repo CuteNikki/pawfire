@@ -23,6 +23,7 @@ export * from './rock';
 export * from './rules';
 export * from './saves';
 export * from './season';
+export * from './shelters';
 export * from './sky';
 export * from './surfaces';
 export * from './text';

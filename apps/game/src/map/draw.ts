@@ -1,4 +1,14 @@
-import { beside, smoothstep, type Deck, type Land, type Point, type Prop } from '@campfire/shared';
+import {
+  beside,
+  shelterKind,
+  SHELTERS,
+  smoothstep,
+  type Deck,
+  type Land,
+  type Point,
+  type Prop,
+  type ShelterKind,
+} from '@campfire/shared';
 
 type Color = readonly [red: number, green: number, blue: number];
 
@@ -11,7 +21,14 @@ const PINE = { dark: '#2f6b4a', light: '#4d9160' };
 const OAK = { dark: '#4b8a45', light: '#86bf5f' };
 const ROCK = { dark: '#7d838c', light: '#a9aeb5' };
 const TENT = { dark: '#a8503c', light: '#ead6aa' };
-const SHELTER = { dark: '#8f4a36', light: '#b0614a' };
+/** Roofs from above: the side in the shadow and the one in the light. */
+const ROOFS: Record<ShelterKind, { dark: string; light: string }> = {
+  hut: { dark: '#8f4a36', light: '#b0614a' },
+  long: { dark: '#4d6653', light: '#66846c' },
+  round: { dark: '#c49a4c', light: '#e2bb68' },
+  mushroom: { dark: '#b03f33', light: '#cf5344' },
+  boat: { dark: '#3f7779', light: '#57989a' },
+};
 const WOOD = { dark: '#6f482c', light: '#b98352' };
 const FIRE = { dark: '#e8622c', light: '#ffc84a' };
 
@@ -96,14 +113,25 @@ export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land) 
     context.restore();
   };
 
-  const shelter = ({ x, z, rotation }: Prop) => {
+  const shelter = ({ x, z, rotation, shape }: Prop) => {
+    const kind = shelterKind(shape);
+    const { half, depth, falls } = SHELTERS[kind].roof;
+    const { dark, light } = ROOFS[kind];
     context.save();
     context.translate(x, z);
     context.rotate(-rotation);
-    context.fillStyle = SHELTER.dark;
-    context.fillRect(-2.2, -1.9, 4.4, 3.8);
-    context.fillStyle = SHELTER.light;
-    context.fillRect(-2.2, -1.9, 2, 3.8);
+    // One half of it, and then the other one
+    for (const [color, from] of [
+      [dark, 0],
+      [light, Math.PI],
+    ] as const) {
+      context.fillStyle = color;
+      context.beginPath();
+      if (falls === 'around') context.ellipse(0, 0, half, depth, 0, from, from + Math.PI);
+      else if (falls === 'sides') context.rect(from ? -half : 0, -depth, half, depth * 2);
+      else context.rect(-half, from ? -depth : 0, half * 2, depth);
+      context.fill();
+    }
     context.restore();
   };
 

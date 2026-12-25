@@ -1,7 +1,9 @@
 import { archAt, BEAMS, BRIDGE, deckTop } from './deck';
+import { hypot } from './exact';
 import type { Land } from './land';
 import { seenFrom, type Prop, type PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
+import { floorBelow, pushOutOf, roofOver, SHELTER_KINDS, shelterKind, SHELTERS, type Shelter } from './shelters';
 
 /** The log's roundness and half its length, and how high its middle lies. */
 const LOG = { radius: 0.28, half: 0.95, middle: 0.24 };
@@ -14,23 +16,6 @@ export const TENT = {
 };
 /** The bed in it: half its width, where it starts and ends, and its height. */
 export const BED = { half: 0.56, back: -1.55, front: 0.6, height: 0.2 };
-/**
- * A roof on four posts, open all around: half its width and depth, and how high it is in the middle and at its sides. Under
- * it are planks, and a bench to sit on at the back.
- */
-export const SHELTER = {
-  half: 2.15,
-  depth: 1.8,
-  ridge: 3.1,
-  eaves: 2.25,
-  floor: { half: 1.8, depth: 1.5, height: 0.13 },
-  /** In front, for where the ground is lower than at its highest side, which is what heights are counted from. */
-  step: { half: 1.5, front: 1.8, height: -0.02 },
-  posts: { x: 1.6, z: 1.3, radius: 0.1 },
-  bench: { half: 1.35, back: -1.22, front: -0.74, height: 0.48 },
-  /** What people on the bench lean on, between the posts. There's no way over it, for those who hop onto the bench. */
-  rest: { half: 1.6, back: -1.32, front: -1.24, height: 2.25 },
-};
 /** How far from its middle players get inside a tent, before their head touches the cloth. */
 const ROOM = 0.66;
 /** How much of a player has to fit under the cloth, or under planks. */
@@ -113,41 +98,21 @@ const tent: Shape = {
   ceiling: (x) => TENT.height * (1 - Math.abs(x) / TENT.half) - PLAYER_HEIGHT,
 };
 
-const underRoof = (x: number) =>
-  SHELTER.ridge - ((SHELTER.ridge - SHELTER.eaves) * Math.min(SHELTER.half, Math.abs(x))) / SHELTER.half;
-
-const shelter: Shape = {
-  height: SHELTER.ridge + CLOTH,
-  reach: 2.9,
-  top: (x, z) => (Math.abs(x) > SHELTER.half || Math.abs(z) > SHELTER.depth ? null : underRoof(x) + CLOTH),
-  outline: () => ({ halfX: SHELTER.half, halfZ: SHELTER.depth, radius: 0 }),
-  floor: (x, z) => {
-    const { bench, floor, step } = SHELTER;
-    if (Math.abs(x) < bench.half && z > bench.back && z < bench.front) return bench.height;
-    if (Math.abs(x) < floor.half && Math.abs(z) < floor.depth) return floor.height;
-    return Math.abs(x) < step.half && z > 0 ? step.height : null;
+const makeShelter = (shelter: Shelter): Shape => ({
+  height: shelter.roof.ridge + CLOTH,
+  reach: hypot(
+    Math.max(shelter.roof.half, shelter.step?.half ?? 0),
+    Math.max(shelter.roof.depth, shelter.step?.depth ?? 0),
+  ),
+  top: (x, z) => {
+    const roof = roofOver(shelter, x, z);
+    return roof === null ? null : roof + CLOTH;
   },
-  // Only its posts, its bench, and a floor that's too high to step on are in the way
-  push: (x, z, y, radius) => {
-    const { posts, bench, rest, floor } = SHELTER;
-    const planks = { half: floor.half, back: -floor.depth, front: floor.depth, height: floor.height };
-    const feet = Math.min(radius, FEET_RADIUS);
-    for (const { half, back, front, height } of [rest, bench, planks]) {
-      const [toSide, toFront] = [half + feet - Math.abs(x), front + feet - z];
-      const toBack = z - back + feet;
-      if (y >= height || toSide <= 0 || toFront <= 0 || toBack <= 0) continue;
-      if (toSide < Math.min(toFront, toBack)) return { x: (Math.sign(x) || 1) * toSide, z: 0 };
-      return { x: 0, z: toFront < toBack ? toFront : -toBack };
-    }
-    const [dx, dz] = [Math.abs(x) - posts.x, Math.abs(z) - posts.z];
-    const far = Math.hypot(dx, dz);
-    const depth = posts.radius + radius - far;
-    if (depth <= 0) return null;
-    const [outX, outZ] = far ? [dx / far, dz / far] : [1, 0];
-    return { x: Math.sign(x) * outX * depth, z: Math.sign(z) * outZ * depth };
-  },
-  ceiling: (x) => underRoof(x) - PLAYER_HEIGHT,
-};
+  outline: () => ({ halfX: shelter.roof.half, halfZ: shelter.roof.depth, radius: 0 }),
+  floor: (x, z) => floorBelow(shelter, x, z),
+  push: (x, z, y, radius) => pushOutOf(shelter, x, z, y, Math.min(radius, FEET_RADIUS), radius),
+  ceiling: (x, z) => (roofOver(shelter, x, z) ?? shelter.roof.eaves) - PLAYER_HEIGHT,
+});
 
 const campfire: Shape = {
   height: FIRE.height,
@@ -213,7 +178,7 @@ function makeRock(kind: number): Shape {
 const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
   log: [log],
   tent: [tent],
-  shelter: [shelter],
+  shelter: SHELTER_KINDS.map((kind) => makeShelter(SHELTERS[kind])),
   campfire: [campfire],
   rail: [rail],
   rock: ROCKS.map((_, kind) => makeRock(kind)),
@@ -221,7 +186,7 @@ const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
 const shapeOf = ({ kind, shape }: Prop) => SHAPES[kind]?.[shape];
 
 /** The highest anything to stand on gets above the ground. */
-export const HIGHEST_TOP = Math.max(TENT.height, SHELTER.ridge) + CLOTH;
+export const HIGHEST_TOP = Math.max(TENT.height, ...Object.values(SHELTERS).map(({ roof }) => roof.ridge)) + CLOTH;
 
 /** A spot as a prop sees it, from its middle, before it was turned and scaled. */
 function toLocal(prop: Prop, x: number, z: number) {
@@ -309,7 +274,7 @@ export const isUnderRoof = (land: Land, x: number, z: number, margin = 0) =>
   land.near(x, z).some((prop) => {
     if (prop.kind !== 'shelter') return false;
     const local = toLocal(prop, x, z);
-    return Math.abs(local.x) < SHELTER.half + margin && Math.abs(local.z) < SHELTER.depth + margin;
+    return roofOver(SHELTERS[shelterKind(prop.shape)], local.x, local.z, margin) !== null;
   });
 
 /** The highest a player at a spot can get their feet, because of what's above them. */
