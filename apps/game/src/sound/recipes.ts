@@ -95,6 +95,17 @@ function pop(from: number, to: number, seconds: number) {
   const samples = tone(seconds * 7, slide(from, to, seconds * 1.4), hit(0.003, seconds));
   return filter(samples, 'low', 2200);
 }
+/** Like a bubble that comes up in something soft: glides from one pitch to another, and swells on its way. */
+function bloop(from: number, to: number, seconds: number) {
+  const glide = (time: number) => from + (to - from) * (time / seconds) ** 0.7;
+  const round = (time: number) => Math.max(0, sin((PI * time) / seconds)) ** 0.8;
+  return add(
+    tone(seconds, glide, round),
+    tone(seconds, (time) => glide(time) * 2, round),
+    0,
+    0.18,
+  );
+}
 /** Two of them, `apart` seconds, the second one a bit louder. */
 function twice(apart: number, first: Parameters<typeof pop>, second: Parameters<typeof pop>) {
   const samples = silence(apart + second[2] * 7);
@@ -512,8 +523,21 @@ const RECIPES = {
       return add(samples, drops(seconds, random, 90, [900, 4200], swell(seconds, 0.55)), 0.15, 0.4);
     },
   },
-  /** The squeak of a rubber duck, as it goes on or off. */
-  floatie: { group: 'world', level: 0.26, varies: 0.08, files: recordings('floatie', 3) },
+  /** A soft bloop, up as a floatie goes on and down as it comes off. */
+  floatie: {
+    group: 'world',
+    level: 0.08,
+    variants: 4,
+    varies: 0.08,
+    make: (random) => bloop(between(random, 250, 270), between(random, 430, 460), 0.13),
+  },
+  floatieOff: {
+    group: 'world',
+    level: 0.08,
+    variants: 4,
+    varies: 0.08,
+    make: (random) => bloop(between(random, 430, 460), between(random, 240, 260), 0.15),
+  },
 
   // Fishing
   whip: { group: 'world', level: 0.26, varies: 0.1, files: recordings('whip', 6) },

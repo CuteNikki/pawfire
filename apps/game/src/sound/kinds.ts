@@ -12,7 +12,7 @@ export const SOUND_KINDS = {
   steps: ['grass', 'dirt', 'sand', 'wetSand', 'snow', 'tentFloor', 'wood', 'stone', 'jump', 'landing'],
   bell: ['bell'],
   plants: ['rustle'],
-  water: ['wade', 'swim', 'splash', 'puddle', 'splat', 'plop', 'struggle', 'gurgle', 'shake', 'floatie'],
+  water: ['wade', 'swim', 'splash', 'puddle', 'splat', 'plop', 'struggle', 'gurgle', 'shake', 'floatie', 'floatieOff'],
   fishing: ['whip', 'bobber', 'nibble', 'bite', 'reel', 'caught', 'special', 'missed'],
   fire: ['fire', 'flare', 'torch', 'lantern', 'out', 'sizzle'],
   hugs: ['clothes', 'pat', 'stroke'],

@@ -191,7 +191,7 @@ export class Noises {
       this.cook(avatar, last, now, avatar === me);
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
       if (now.burning && !last.burning) this.at(pose, 'flare');
-      if (now.floatie !== last.floatie) this.at(pose, 'floatie');
+      if (now.floatie !== last.floatie) this.at(pose, now.floatie ? 'floatie' : 'floatieOff');
       if (now.lit !== last.lit) this.at(pose, now.lit ? lamp.kind : 'out');
       if (now.emote && now.emote !== last.emote && now.emote !== 'pat')
         this.at(pose, 'clothes', REACH.steps, { volume: now.emote === 'hug' ? 1 : 0.5 });
