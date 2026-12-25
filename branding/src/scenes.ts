@@ -330,20 +330,34 @@ async function film(page: Page, name: string, seconds: number, { width, seam = S
   console.log(name, `${((end - start) / FPS).toFixed(1)} s, ${apart.toFixed(1)} apart`);
 }
 
-/** What the website's first screen looks like in each season. */
+/** What the website's first screen looks like in each season, on light pages and on dark ones. */
 const OPENINGS = {
-  spring: ['/season spring', '/weather clear', '/time 9:30'],
-  summer: ['/season summer', '/weather clear', '/time 18:50'],
-  fall: ['/season fall', '/weather aurora'],
-  winter: ['/season winter', '/weather clear', '/time 8:00'],
+  spring: {
+    day: ['/season spring', '/weather clear', '/time 9:30'],
+    night: ['/season spring', '/weather clear', '/time 20:40'],
+  },
+  summer: {
+    day: ['/season summer', '/weather clear', '/time 18:50'],
+    night: ['/season summer', '/weather clear', '/time 23:00'],
+  },
+  fall: {
+    day: ['/season fall', '/weather clear', '/time 17:50'],
+    night: ['/season fall', '/weather clear', '/time 20:15'],
+  },
+  winter: {
+    day: ['/season winter', '/weather clear', '/time 8:00'],
+    night: ['/season winter', '/weather aurora'],
+  },
 };
+type Season = keyof typeof OPENINGS;
+type Time = keyof (typeof OPENINGS)[Season];
 /** The same place on a wide screen and on a phone. */
 const FRAMES = {
   wide: { size: [1280, 800], view: { from: [0, 0.75, 6.7], to: [0, 2.38, 0], fov: 46, width: 2560 } },
   tall: { size: [480, 960], view: { from: [0, 0.95, 6.9], to: [0, 3.1, 0], fov: 72, width: 1080, near: 2.2 } },
 } satisfies Record<string, { size: [number, number]; view: Omit<View, 'stage'> & { width: number } }>;
 /** Films everyone at the fire, with room in the sky for the headline. */
-async function opening(season: keyof typeof OPENINGS, frame: keyof typeof FRAMES) {
+async function opening(season: Season, time: Time, frame: keyof typeof FRAMES) {
   await open();
   const { size, view } = FRAMES[frame];
   const seats = [-1.42, -0.86, -0.34, 0.34, 0.86, 1.42];
@@ -354,11 +368,15 @@ async function opening(season: keyof typeof OPENINGS, frame: keyof typeof FRAMES
   });
   const page = await photographer(pose(fire, 9, 12, 0), ...size);
   await aim(page, guests.length, { ...view, stage: fire });
-  await say(page, ...OPENINGS[season]);
+  const isAurora = season === 'winter' && time === 'night';
+  // Some nights have one of their own
+  if (!isAurora)
+    await page.evaluate(() => Object.defineProperty(window.game.sky, 'aurora', { get: () => 'none', set() {} }));
+  await say(page, ...OPENINGS[season][time]);
   for (const { send } of guests) send({ type: 'emote', emote: 'sit' });
   await page.waitForTimeout(6500);
-  const seam = season === 'fall' ? SOFT_SEAM : SEAM;
-  await film(page, `hero-${season}-${frame}`, 8, { width: view.width, seam });
+  const seam = isAurora ? SOFT_SEAM : SEAM;
+  await film(page, `hero-${season}-${time}-${frame}`, 8, { width: view.width, seam });
 }
 const FRIENDS = [
   preset('dog', 'Golden'),
@@ -370,13 +388,15 @@ const FRIENDS = [
 ];
 
 const SCENES: Record<string, () => Promise<void>> = {
-  /** The website's first screen, each on a server of its own as well: `hero-spring-wide` */
+  /** The website's first screen, each on a server of its own as well: `hero-spring-day-wide` */
   ...Object.fromEntries(
-    (Object.keys(OPENINGS) as (keyof typeof OPENINGS)[]).flatMap((season) =>
-      (Object.keys(FRAMES) as (keyof typeof FRAMES)[]).map((frame) => [
-        `hero-${season}-${frame}`,
-        () => opening(season, frame),
-      ]),
+    (Object.keys(OPENINGS) as Season[]).flatMap((season) =>
+      (['day', 'night'] as const).flatMap((time) =>
+        (Object.keys(FRAMES) as (keyof typeof FRAMES)[]).map((frame) => [
+          `hero-${season}-${time}-${frame}`,
+          () => opening(season, time, frame),
+        ]),
+      ),
     ),
   ),
   async fishing() {

@@ -53,6 +53,8 @@
 
   /* Words that stand in the sky */
   --sky-foreground: #2b2030;
+  /* Until the picture is there */
+  --sky-behind: #dcb9a4;
   --header: 3.9rem;
   --hills: clamp(3rem, 7.5vw, 7rem);
   /* How far the camp stands up from the bottom, for the switch to fit under the fire */
@@ -79,6 +81,8 @@
   --border: #40324a;
   --ember: #f59a72;
 
+  --sky-foreground: #fff6ea;
+  --sky-behind: #2f2a4d;
   --sky-from: #2a2f52;
   --sky-to: #594b69;
   --meadow-far: #46604f;
@@ -102,11 +106,6 @@ html:has([data-night]) footer {
   --muted-foreground: var(--night-muted);
   --accent: #232a45;
   --border: transparent;
-}
-
-/* Northern lights are above the words */
-html:has([data-season='fall']) {
-  --sky-foreground: #fff6ea;
 }
 
 @theme inline {
