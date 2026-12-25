@@ -28,7 +28,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                                                |
 | E              | Interact with whoever is next to you: pat, hug, whisper, add as a friend, block and more. Works like the emote wheel |
 | Escape         | The menu: your character, your catches, camps, friends, the settings. Again to go back                               |
-| F              | Do what's offered right there: light a fire, cook at it, fish, eat, or take a floatie from the rack                  |
+| F              | Do what's offered right there: light a fire, cook at it, fish, eat, take a floatie from the rack, or play at a table |
 | R              | Accept a hug from someone with open arms                                                                             |
 | T              | Take out your lantern or torch, or put it away                                                                       |
 | V              | Talk to those close by, while held                                                                                   |
