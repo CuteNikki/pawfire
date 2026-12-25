@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { askFriend, ASKS, blockPlayer, hasAccount, relationTo, unblockPlayer } from '@/friends';
+import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { inviteToParty, partyAsk } from '@/party';
@@ -43,6 +43,10 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   /** Whether they are waiting for a hug. */
   const waits = neighbor?.open === true && !isBlocked;
   const shown = open && there;
+  const dances = neighbor?.dances === true;
+  /** As of when it was opened, as the slices would move under the pointer. */
+  const [danced, setDanced] = useState(dances);
+  if (!shown && danced !== dances) setDanced(dances);
 
   // Whoever it's about stays the same until it's closed
   useEffect(() => {
@@ -58,7 +62,6 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const slices: Slice<Interaction>[] = [
     { id: 'pat', label: 'Pat', icon: Hand, disabled: isBlocked },
     { id: 'hug', label: 'Hug', icon: Heart, disabled: isBlocked },
-    { id: 'dance', label: 'Dance along', icon: Music, disabled: !neighbor?.dances },
     { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...(hasAccounts
       ? [
@@ -88,15 +91,16 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             : { id: 'block' as const, label: 'Block', icon: Ban },
         ]
       : []),
+    // Last, so that all others have the same number either way
+    ...(danced ? [{ id: 'dance' as const, label: 'Dance along', icon: Music, disabled: !dances }] : []),
   ];
   const pick = (interaction: Interaction) => {
     if (interaction === 'dance') session.danceAlong();
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
-    else if (interaction === 'party') {
-      if (hasAccount()) void inviteToParty({ id: neighbor.id, name });
-    } else if (interaction === 'mute') setMuted(neighbor.id, name, !isMuted);
+    else if (interaction === 'party') void inviteToParty({ id: neighbor.id, name });
+    else if (interaction === 'mute') setMuted(neighbor.id, name, !isMuted);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
     else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true }, toParty: false });
