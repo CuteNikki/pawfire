@@ -1,6 +1,7 @@
 import { joinCollections, parseCollection, sameCollection, type Collection } from './collection';
 import { parseSavedLook, sameLook, type Look } from './looks';
-import { cleanText, MAX_NAME_LENGTH } from './protocol';
+import { MAX_NAME_LENGTH } from './protocol';
+import { cleanText } from './text';
 
 /** How many characters a player can save. */
 export const KEPT_LOOKS = 12;

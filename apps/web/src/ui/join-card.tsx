@@ -1,7 +1,7 @@
 import { Settings } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 
-import { cleanText, MAX_NAME_LENGTH } from '@campfire/shared';
+import { cleanText, EVERYONES_CAMP, MAX_NAME_LENGTH } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,7 @@ import type { Session } from '@/session';
 import { setName, useStore } from '@/store';
 
 import { AccountPanel, PersonPicture } from './account';
+import { Camps } from './camps';
 import { CornerDialog } from './corner-dialog';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
@@ -48,6 +49,10 @@ export function JoinCard({ session }: { session: Session | null }) {
   const joining = useStore((state) => state.phase === 'joining');
   const unsupported = useStore((state) => state.unsupported);
   const error = useStore((state) => state.error);
+  /** Without a name for as long as that isn't known. */
+  const camp = useStore(({ target }) => (target ? target.name : EVERYONES_CAMP.name));
+  /** They are picking a camp, and hear there what goes wrong. */
+  const [picking, setPicking] = useState(false);
   const nameField = useId();
   const card = useRef<HTMLDivElement>(null);
   const ready = !joining && !unsupported && cleanText(name, MAX_NAME_LENGTH) !== '';
@@ -97,11 +102,14 @@ export function JoinCard({ session }: { session: Session | null }) {
                   <Presets />
                   <SurpriseButton />
                 </div>
-                <Button type='submit' size='lg' className='font-bold' disabled={!ready}>
-                  {joining ? 'Joining...' : 'Join the camp'}
-                </Button>
+                <div className='flex gap-2'>
+                  <Button type='submit' size='lg' className='min-w-0 flex-1 px-4 font-bold' disabled={!ready}>
+                    <span className='truncate'>{joining ? 'Joining...' : `Join ${camp ?? 'the camp'}`}</span>
+                  </Button>
+                  <Camps session={session} disabled={!ready} open={picking} onOpenChange={setPicking} />
+                </div>
               </div>
-              {message && (
+              {message && !picking && (
                 <p role='alert' className='text-sm font-semibold text-destructive'>
                   {message}
                 </p>

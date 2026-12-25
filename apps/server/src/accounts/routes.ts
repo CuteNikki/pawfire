@@ -2,6 +2,7 @@ import type { BunRequest } from 'bun';
 
 import { parseSave, type AccountAnswer } from '@campfire/shared';
 
+import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
 import { SESSION_DAYS, type Accounts } from './accounts';
 import { discordUserOf, signInUrl, type DiscordApp } from './discord';
 
@@ -20,20 +21,19 @@ export interface AccountSetup {
   origin: string;
 }
 
-const answer = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-const goTo = (address: string) =>
-  new Response(null, { status: 302, headers: { Location: address, 'Cache-Control': 'no-store' } });
-
-type Handler = (request: BunRequest) => Response | Promise<Response>;
-export type Routes = Record<string, Partial<Record<'GET' | 'POST' | 'PUT' | 'DELETE', Handler>>>;
-
 /** Whether there are accounts, for a server that has none. */
 export const noAccounts: Routes = {
   '/api/account': { GET: () => answer({ status: 'off' } satisfies AccountAnswer) },
 };
 
-export function accountRoutes({ accounts, discord, origin }: AccountSetup): Routes {
+/** Whoever sends a request, as far as others need to know. */
+export interface Visitors {
+  origin: string;
+  /** Someone's account, if they are signed in. */
+  accountOf: (request: Request) => Promise<string | null>;
+}
+
+export function accountRoutes({ accounts, discord, origin }: AccountSetup): { routes: Routes; visitors: Visitors } {
   const secure = origin.startsWith('https:');
   // With this prefix, browsers only take it from this very address
   const SESSION = secure ? '__Host-session' : 'session';
@@ -54,26 +54,15 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): Rout
     return account;
   }
 
-  /** The game goes on without accounts when something is wrong with them. */
-  const safely =
-    (handler: Handler, otherwise: () => Response = () => answer({ error: 'unavailable' }, 503)): Handler =>
-    async (request) => {
-      try {
-        return await handler(request);
-      } catch (error) {
-        console.error(`${request.method} ${new URL(request.url).pathname}:`, error);
-        return otherwise();
-      }
-    };
-  /** Only for the game itself, not for other websites that someone has open. */
-  const fromHere = (handler: Handler) =>
-    safely(async (request) =>
-      request.headers.get('Origin') === origin ? handler(request) : answer({ error: 'not from here' }, 403),
-    );
+  const fromHere = (handler: Handler) => onlyFrom(origin, handler);
+  const accountOf = async (request: Request) => {
+    const token = new Bun.CookieMap(request.headers.get('Cookie') ?? '').get(SESSION);
+    return token ? ((await accounts.find(token))?.id ?? null) : null;
+  };
 
   const failed = () => goTo(`${origin}/?sign-in=failed`);
 
-  return {
+  const routes: Routes = {
     '/api/account': {
       GET: safely(async (request) => {
         const account = await whoIs(request);
@@ -137,12 +126,6 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): Rout
       }, failed),
     },
   };
-}
 
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+  return { routes, visitors: { origin, accountOf } };
 }

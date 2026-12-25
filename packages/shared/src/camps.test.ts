@@ -1,0 +1,34 @@
+import { expect, test } from 'bun:test';
+
+import { newCode, parseCode, parseDetails } from './camps';
+
+test('codes are read however they are written', () => {
+  const code = newCode();
+  expect(parseCode(code)).toBe(code);
+  expect(parseCode(` ${code.slice(0, 3)}-${code.slice(3).toLowerCase()} `)).toBe(code);
+  for (const wrong of ['', 'BCDFG', 'BCDFGHJ', 'BCDFG0', 'BCDF G!', null, 7, ' '.repeat(500)]) {
+    expect(parseCode(wrong)).toBeNull();
+  }
+  expect(new Set(Array.from({ length: 200 }, newCode)).size).toBe(200);
+});
+
+test('a camp has a name, a size and a few tags', () => {
+  const details = { name: 'Camp', isPublic: true, size: 8, tags: ['quiet', 'chill'] };
+  expect(parseDetails({ ...details, name: '  My\u200b   camp ', more: 1 })).toEqual({
+    name: 'My camp',
+    isPublic: true,
+    size: 8,
+    tags: ['chill', 'quiet'],
+  });
+  expect(parseDetails({ ...details, tags: ['chill', 'chill', 'loud'] })?.tags).toEqual(['chill']);
+  for (const wrong of [
+    { name: ' ' },
+    { size: 5 },
+    { size: '8' },
+    { isPublic: 'yes' },
+    { tags: 'chill' },
+    { tags: ['chill', 'quiet', 'fishing', 'roleplay'] },
+  ]) {
+    expect(parseDetails({ ...details, ...wrong })).toBeNull();
+  }
+});

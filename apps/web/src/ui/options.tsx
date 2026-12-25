@@ -65,6 +65,9 @@ export function Swatches<Option extends string>({
   );
 }
 
+const CHOICE =
+  'relative flex h-8 cursor-pointer items-center justify-center rounded-md border border-input text-sm font-semibold transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring';
+
 /** Words to pick one from. */
 export function Choices<Option extends string>({
   names,
@@ -84,15 +87,9 @@ export function Choices<Option extends string>({
   const name = useId();
   return (
     <OptionGroup label={label} value={note ? `${names[value]}, ${note}` : names[value]} disabled={disabled}>
-      <div className={cn('grid gap-2', short ? 'grid-cols-4' : 'grid-cols-3')}>
+      <div className={cn('grid gap-2', short ? 'grid-cols-4' : options.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
         {options.map((option) => (
-          <label
-            key={option}
-            className={cn(
-              'relative flex h-8 cursor-pointer items-center justify-center rounded-md border border-input text-sm font-semibold transition-colors hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
-              short && 'max-sm:text-xs',
-            )}
-          >
+          <label key={option} className={cn(CHOICE, short && 'max-sm:text-xs')}>
             <input
               type='radio'
               name={name}
@@ -103,6 +100,51 @@ export function Choices<Option extends string>({
             {names[option]}
           </label>
         ))}
+      </div>
+    </OptionGroup>
+  );
+}
+
+/** Words to pick a few from. */
+export function Picks<Option extends string>({
+  label,
+  names,
+  options,
+  most,
+  picked,
+  onChange,
+}: {
+  label: string;
+  names: Record<Option, string>;
+  options: readonly Option[];
+  most: number;
+  picked: readonly Option[];
+  onChange: (picked: Option[]) => void;
+}) {
+  return (
+    <OptionGroup label={label} value={`${picked.length} / ${most}`}>
+      <div className='grid grid-cols-3 gap-2'>
+        {options.map((option) => {
+          const isPicked = picked.includes(option);
+          return (
+            <label
+              key={option}
+              className={cn(
+                CHOICE,
+                'transition-opacity has-disabled:cursor-default has-disabled:opacity-50 max-sm:text-xs',
+              )}
+            >
+              <input
+                type='checkbox'
+                className='sr-only'
+                checked={isPicked}
+                disabled={!isPicked && picked.length >= most}
+                onChange={() => onChange(isPicked ? picked.filter((one) => one !== option) : [...picked, option])}
+              />
+              {names[option]}
+            </label>
+          );
+        })}
       </div>
     </OptionGroup>
   );

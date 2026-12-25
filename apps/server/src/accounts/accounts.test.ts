@@ -44,12 +44,12 @@ describe.skipIf(!url)('accounts', () => {
         DISCORD_URL: discord.url.origin,
       },
       openDatabase(url ?? ''),
-    ),
+    ).routes,
   });
   const sql = new SQL(url ?? '');
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, accounts, camps, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, accounts, migrations`;
   });
   afterAll(async () => {
     await Promise.all([game.stop(true), discord.stop(true), sql.close()]);
@@ -188,14 +188,14 @@ describe.skipIf(!url)('accounts', () => {
 });
 
 test('plays without accounts when something is missing', async () => {
-  const routes = setUpAccounts({}, openDatabase('postgres://nobody'));
+  const { routes } = setUpAccounts({}, openDatabase('postgres://nobody'));
   const server = Bun.serve({ port: 0, routes });
   expect(await (await fetch(new URL('/api/account', server.url))).json()).toEqual({ status: 'off' });
   await server.stop(true);
 });
 
 test('stays up when the database is not there', async () => {
-  const routes = setUpAccounts(
+  const { routes } = setUpAccounts(
     {
       DISCORD_CLIENT_ID: 'app',
       DISCORD_CLIENT_SECRET: 'secret',

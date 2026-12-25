@@ -1,0 +1,85 @@
+import { cleanText } from './text';
+
+/** The most a camp has room for. */
+export const MAX_PLAYERS = 12;
+/** How many a camp can be made for. */
+export const CAMP_SIZES = [2, 4, 8, MAX_PLAYERS] as const;
+export type CampSize = (typeof CAMP_SIZES)[number];
+export const MAX_CAMP_NAME_LENGTH = 24;
+/** What kind of camp it is, for others to find the right one. */
+export const TAGS = ['chill', 'newcomers', 'talkative', 'quiet', 'fishing', 'roleplay'] as const;
+export type Tag = (typeof TAGS)[number];
+export const MOST_TAGS = 3;
+
+/** What its owner decides about a camp. */
+export interface CampDetails {
+  name: string;
+  /** Whether it's on the list for everyone, or only for those who have its code. */
+  isPublic: boolean;
+  size: CampSize;
+  tags: Tag[];
+}
+
+export interface CampAbout extends CampDetails {
+  /** What others join it with. Null for the camp that belongs to nobody, which is always there. */
+  code: string | null;
+}
+
+/** On the list of camps. */
+export interface CampListing extends CampAbout {
+  players: number;
+}
+
+/** What the server says about its camps. */
+export interface CampsAnswer {
+  /** Everyone's camp first, and then those with the most players. */
+  camps: CampListing[];
+  /** The one of whoever asks, if they are signed in and have one. */
+  mine: CampListing | null;
+}
+
+export const EVERYONES_CAMP: CampAbout = {
+  code: null,
+  name: "Everyone's camp",
+  isPublic: true,
+  size: MAX_PLAYERS,
+  tags: [],
+};
+
+/** Without vowels, for no words to come up, and without what looks the same as something else. */
+const CODE_LETTERS = 'BCDFGHJKMNPQRTVWXZ2346789';
+export const CODE_LENGTH = 6;
+/** The largest byte that doesn't make some letters come up more often than others. */
+const FAIR = 256 - (256 % CODE_LETTERS.length);
+
+export function newCode() {
+  let code = '';
+  while (code.length < CODE_LENGTH) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(CODE_LENGTH))) {
+      if (byte < FAIR && code.length < CODE_LENGTH) code += CODE_LETTERS[byte % CODE_LETTERS.length];
+    }
+  }
+  return code;
+}
+
+/** Reads a code however it's written, or returns null if it can't be one. */
+export function parseCode(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > CODE_LENGTH * 4) return null;
+  const code = value.replace(/[\s-]/g, '').toUpperCase();
+  return code.length === CODE_LENGTH && [...code].every((letter) => CODE_LETTERS.includes(letter)) ? code : null;
+}
+
+const isTag = (value: unknown): value is Tag => TAGS.includes(value as Tag);
+
+/** Reads what someone wants their camp to be like, or returns null if something is wrong with it. */
+export function parseDetails(value: unknown): CampDetails | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { name, isPublic, size, tags } = value as Record<string, unknown>;
+  if (typeof name !== 'string' || typeof isPublic !== 'boolean' || !Array.isArray(tags)) return null;
+  const cleaned = cleanText(name, MAX_CAMP_NAME_LENGTH);
+  if (!cleaned || !CAMP_SIZES.includes(size as CampSize)) return null;
+  // Always in the same order, and none of them twice
+  const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
+  if (found.length > MOST_TAGS) return null;
+  return { name: cleaned, isPublic, size: size as CampSize, tags: found };
+}

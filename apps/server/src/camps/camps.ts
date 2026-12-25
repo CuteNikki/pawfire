@@ -1,0 +1,136 @@
+import { changeSky, openSky, type CampDetails, type CampListing, type SkyChange } from '@campfire/shared';
+
+import { Camp } from './camp';
+import { CampKeeper } from './camp-keeper';
+import type { CampStore, StoredCamp } from './camp-store';
+
+/** How long a camp stays open after the last one has left, in ms, for someone who only lost their connection. */
+const LINGERS = 60_000;
+
+interface OpenCamp {
+  camp: Camp;
+  owner: string;
+  keeper: CampKeeper;
+  /** When someone was last there, or on their way. */
+  lastUsed: number;
+}
+
+const listingOf = ({ about, size }: Camp): CampListing => ({ ...about, players: size });
+
+/** All the camps on this server: everyone's, which is always open, and those that someone owns, while they're used. */
+export class Camps {
+  readonly everyones: Camp;
+  private everyonesKeeper: CampKeeper | null;
+  /** By their codes. */
+  private open = new Map<string, OpenCamp>();
+  private opening = new Map<string, Promise<OpenCamp | null>>();
+
+  /** Without accounts nobody can own a camp, and anyone can change the only one there is. */
+  constructor(
+    private store: CampStore | null,
+    private hasAccounts: boolean,
+    private now: () => number = () => performance.now(),
+  ) {
+    const camp = new Camp(undefined, undefined, undefined, undefined, hasAccounts ? 'nobody' : 'anyone');
+    this.everyones = camp;
+    this.everyonesKeeper =
+      store &&
+      new CampKeeper(
+        camp,
+        () => store.saveEveryonesSky(camp.savedSky()),
+        () => store.everyonesSky(),
+      );
+  }
+
+  /** Opens the camp with this code, or everyone's without one. Null if there is none. */
+  async find(code: string | null): Promise<Camp | null> {
+    if (code === null) return this.everyones;
+    let found = this.open.get(code) ?? null;
+    if (!found) {
+      // Together with whoever else is on their way there
+      const opening = this.opening.get(code) ?? this.load(code).finally(() => this.opening.delete(code));
+      this.opening.set(code, opening);
+      found = await opening;
+    }
+    if (found) found.lastUsed = this.now();
+    return found?.camp ?? null;
+  }
+
+  private async load(code: string) {
+    const stored = this.hasAccounts ? await this.store?.byCode(code) : null;
+    if (!stored) return null;
+    const opened = this.openStored(stored);
+    this.open.set(code, opened);
+    return opened;
+  }
+
+  private openStored({ id, owner, about, sky }: StoredCamp): OpenCamp {
+    const camp = new Camp(undefined, undefined, undefined, about, { account: owner });
+    camp.restoreSky(sky);
+    const keeper = new CampKeeper(camp, async () => this.store?.save(id, camp.about, camp.savedSky()));
+    return { camp, owner, keeper, lastUsed: this.now() };
+  }
+
+  /** Those that anyone can join: everyone's first, and then where the most are. */
+  list(): CampListing[] {
+    const others = [...this.open.values()]
+      .map(({ camp }) => camp)
+      .filter((camp) => camp.about.isPublic && camp.size > 0);
+    return [this.everyones, ...others.toSorted((a, b) => b.size - a.size)].map(listingOf);
+  }
+
+  /** What there is to know about a camp before joining it. */
+  async look(code: string): Promise<CampListing | null> {
+    const there = this.open.get(code);
+    if (there) return listingOf(there.camp);
+    const stored = this.hasAccounts ? await this.store?.byCode(code) : null;
+    return stored ? { ...stored.about, players: 0 } : null;
+  }
+
+  async ownedBy(account: string): Promise<CampListing | null> {
+    const there = this.open.values().find(({ owner }) => owner === account);
+    if (there) return listingOf(there.camp);
+    const stored = await this.store?.byOwner(account);
+    return stored ? { ...stored.about, players: 0 } : null;
+  }
+
+  /** Makes someone's camp, with the sky they want. Null if they have one already. */
+  async create(account: string, details: CampDetails, changes: SkyChange[]): Promise<CampListing | null> {
+    // On the calendar's clock right away, as it's only saved for now
+    const today = new Date();
+    const sky = changes.reduce(
+      (sky, change) => changeSky(sky, change, today.getTime(), today),
+      openSky(today.getTime(), today),
+    );
+    const stored = await this.store?.create(account, details, sky);
+    return stored ? { ...stored.about, players: 0 } : null;
+  }
+
+  private get all() {
+    return [this.everyones, ...[...this.open.values()].map(({ camp }) => camp)];
+  }
+
+  get players() {
+    return this.all.reduce((sum, { size }) => sum + size, 0);
+  }
+
+  /** For calling as often as positions are sent. */
+  move() {
+    for (const camp of this.all) {
+      camp.sendMoves();
+      camp.letBite();
+    }
+  }
+
+  /** For calling about once a second: time goes on, what's new gets saved, and empty camps close. */
+  goOn() {
+    for (const camp of this.all) camp.goOn();
+    void this.everyonesKeeper?.update();
+    const now = this.now();
+    for (const [code, one] of this.open) {
+      void one.keeper.update();
+      if (one.camp.size > 0) one.lastUsed = now;
+      else if (now - one.lastUsed > LINGERS && one.keeper.isSaved) this.open.delete(code);
+    }
+  }
+}

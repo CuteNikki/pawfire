@@ -1,0 +1,96 @@
+import {
+  EVERYONES_CAMP,
+  newCode,
+  type CampAbout,
+  type CampDetails,
+  type CampSize,
+  type Sky,
+  type Tag,
+} from '@campfire/shared';
+
+import type { Database } from '../database';
+
+/** In place of a code, which can't look like this. */
+const EVERYONES = 'everyone';
+
+export interface StoredCamp {
+  id: string;
+  owner: string;
+  about: CampAbout;
+  /** Without what an older server didn't know about yet. Its times are on the calendar's clock. */
+  sky: Partial<Sky>;
+}
+/** Only this server writes them. */
+interface Row {
+  id: string;
+  code: string;
+  owner_id: string;
+  name: string;
+  is_public: boolean;
+  size: number;
+  tags: Tag[];
+  sky: Partial<Sky>;
+}
+const read = ({ id, code, owner_id: owner, name, is_public: isPublic, size, tags, sky }: Row): StoredCamp => ({
+  id,
+  owner,
+  about: { code, name, isPublic, size: size as CampSize, tags },
+  sky,
+});
+
+/** The camps in the database. */
+export class CampStore {
+  constructor(private database: Database) {}
+
+  async everyonesSky() {
+    const sql = await this.database.get();
+    const [row]: Pick<Row, 'sky'>[] = await sql`SELECT sky FROM camps WHERE code = ${EVERYONES}`;
+    return row?.sky ?? null;
+  }
+
+  async saveEveryonesSky(sky: Sky) {
+    const sql = await this.database.get();
+    const { name, isPublic, size, tags } = EVERYONES_CAMP;
+    await sql`
+      INSERT INTO camps (code, name, is_public, size, tags, sky)
+      VALUES (${EVERYONES}, ${name}, ${isPublic}, ${size}, ${JSON.stringify(tags)}::text::jsonb,
+        ${JSON.stringify(sky)}::text::jsonb)
+      ON CONFLICT (code) DO UPDATE SET sky = excluded.sky, saved_at = now()`;
+  }
+
+  async byCode(code: string) {
+    const sql = await this.database.get();
+    const [row]: Row[] = await sql`SELECT * FROM camps WHERE code = ${code} AND owner_id IS NOT NULL`;
+    return row ? read(row) : null;
+  }
+
+  async byOwner(account: string) {
+    const sql = await this.database.get();
+    const [row]: Row[] = await sql`SELECT * FROM camps WHERE owner_id = ${account}`;
+    return row ? read(row) : null;
+  }
+
+  /** Makes someone's camp, or returns null if they have one already. */
+  async create(account: string, { name, isPublic, size, tags }: CampDetails, sky: Sky) {
+    const sql = await this.database.get();
+    // Another code, in case there already is a camp with the first one
+    for (;;) {
+      const [row]: Row[] = await sql`
+        INSERT INTO camps (code, owner_id, name, is_public, size, tags, sky)
+        VALUES (${newCode()}, ${account}, ${name}, ${isPublic}, ${size}, ${JSON.stringify(tags)}::text::jsonb,
+          ${JSON.stringify(sky)}::text::jsonb)
+        ON CONFLICT DO NOTHING
+        RETURNING *`;
+      if (row) return read(row);
+      if (await this.byOwner(account)) return null;
+    }
+  }
+
+  async save(id: string, { name, isPublic, size, tags }: CampDetails, sky: Sky) {
+    const sql = await this.database.get();
+    await sql`
+      UPDATE camps SET name = ${name}, is_public = ${isPublic}, size = ${size},
+        tags = ${JSON.stringify(tags)}::text::jsonb, sky = ${JSON.stringify(sky)}::text::jsonb, saved_at = now()
+      WHERE id = ${id}`;
+  }
+}

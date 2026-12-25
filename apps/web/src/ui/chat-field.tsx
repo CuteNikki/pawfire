@@ -115,11 +115,23 @@ export function ChatField({ session }: { session: Session }) {
     input.current?.setSelectionRange(at, at);
   };
 
+  /** Whether the player can change the camp. Tells them if they can't. */
+  const mayChange = () => {
+    const { camp } = useStore.getState();
+    if (camp?.mayChange) return true;
+    addLine(
+      null,
+      camp?.about.code ? "Only the camp's owner can change that" : 'Only owners can, at camps of their own',
+      'error',
+    );
+    return false;
+  };
+
   /** Tells the player what time it is, or changes it for everyone. */
   const setTime = (change: TimeChange | null) => {
     write('');
     if (change) {
-      session.changeTime(change);
+      if (mayChange()) session.changeTime(change);
       input.current?.blur();
       return;
     }
@@ -135,7 +147,7 @@ export function ChatField({ session }: { session: Session }) {
   const setWeather = (change: ChangeOf<'weather'> | null) => {
     write('');
     if (change) {
-      session.changeWeather(change);
+      if (mayChange()) session.changeWeather(change);
       input.current?.blur();
       return;
     }
@@ -147,7 +159,7 @@ export function ChatField({ session }: { session: Session }) {
   const setSeason = (change: ChangeOf<'season'> | null) => {
     write('');
     if (change) {
-      session.changeSeason(change);
+      if (mayChange()) session.changeSeason(change);
       input.current?.blur();
       return;
     }
@@ -159,7 +171,7 @@ export function ChatField({ session }: { session: Session }) {
   const setRule = (rule: RuleName | null, change: RuleChange | null) => {
     write('');
     if (change) {
-      session.changeRule(change);
+      if (mayChange()) session.changeRule(change);
       input.current?.blur();
       return;
     }

@@ -24,7 +24,9 @@ function setup() {
   const camp = new Camp(() => clock.now);
   const join = (id: string, at?: Pose) => {
     const inbox: ServerEvent[] = [];
-    camp.join(id, { type: 'join', name: id, look: randomLook(), at }, (event) => inbox.push(structuredClone(event)));
+    camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, at }, (event) =>
+      inbox.push(structuredClone(event)),
+    );
     return inbox;
   };
   return { camp, clock, join };
@@ -279,16 +281,16 @@ test('the season follows the calendar until someone stops it', () => {
     () => today,
   );
   const events: ServerEvent[] = [];
-  camp.join('anna', { type: 'join', name: 'anna', look: randomLook() }, (event) => events.push(event));
+  camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null }, (event) => events.push(event));
   expect(events[0]).toMatchObject({ campSeason: { season: 'summer', moves: true } });
-  camp.turnSeason();
+  camp.goOn();
   expect(events.length).toBe(1);
   today = new Date(2026, 8, 1);
-  camp.turnSeason();
+  camp.goOn();
   expect(events.at(-1)).toMatchObject({ type: 'season', id: null, campSeason: { season: 'fall' } });
   camp.handle('anna', { type: 'season', change: 'stop' });
   today = new Date(2026, 11, 24);
-  camp.turnSeason();
+  camp.goOn();
   expect(events.at(-1)).toMatchObject({ campSeason: { season: 'fall', moves: false }, change: 'stop' });
   camp.handle('anna', { type: 'season', change: 'spring' });
   expect(events.at(-1)).toMatchObject({ campSeason: { season: 'spring', moves: false } });
@@ -312,13 +314,13 @@ test('rules decide what goes on by itself, and how fast', () => {
   camp.handle('anna', { type: 'season', change: 'fall' });
   camp.handle('anna', { type: 'rule', rule: 'seasonDays', value: 2 });
   clock.now += 200_000;
-  camp.turnSeason();
+  camp.goOn();
   // It was picked, so it stays
   expect(anna.at(-1)).toMatchObject({ campSeason: { season: 'fall', moves: false, days: 2 } });
   camp.handle('anna', { type: 'rule', rule: 'seasonCycle', value: true });
   const seasons = Array.from({ length: 8 }, () => {
     clock.now += 60_100;
-    camp.turnSeason();
+    camp.goOn();
     const last = anna.at(-1);
     return last && 'campSeason' in last && last.campSeason.season;
   });
@@ -454,7 +456,7 @@ test('a camp goes on where it was after a restart', () => {
     );
   const join = (camp: Camp) => {
     const events: ServerEvent[] = [];
-    camp.join('anna', { type: 'join', name: 'anna', look: randomLook() }, (event) => events.push(event));
+    camp.join('anna', { type: 'join', name: 'anna', look: randomLook(), camp: null }, (event) => events.push(event));
     return events;
   };
   const before = { now: 70_000 };
@@ -464,14 +466,14 @@ test('a camp goes on where it was after a restart', () => {
   camp.handle('anna', { type: 'weather', change: 'fog' });
   camp.handle('anna', { type: 'rule', rule: 'auroras', value: 'always' });
   camp.handle('anna', { type: 'season', change: 'fall' });
-  const saved = JSON.parse(JSON.stringify(camp.saved()));
+  const saved = JSON.parse(JSON.stringify(camp.savedSky()));
 
   // A quarter of a day later, on a clock that has started over
   date += DAY_LENGTH / 4;
   const after = { now: 10 };
   const again = open(after);
   const events = join(again);
-  again.restore(saved);
+  again.restoreSky(saved);
   const event = events.at(-1);
   expect(event).toMatchObject({
     type: 'camp',
@@ -481,6 +483,6 @@ test('a camp goes on where it was after a restart', () => {
   if (event?.type === 'camp') expect(hourAt(event.campTime, after.now)).toBeCloseTo(18);
   // Without what an older server didn't know about yet
   const { auroras: _, ...weather } = saved.weather;
-  again.restore({ weather });
+  again.restoreSky({ weather });
   expect(events.at(-1)).toMatchObject({ campWeather: { picked: 'fog', auroras: 'always' } });
 });

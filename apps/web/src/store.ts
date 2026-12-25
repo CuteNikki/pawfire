@@ -10,6 +10,7 @@ import {
   placeOf,
   sameLook,
   SPECIES_COATS,
+  type CampAbout,
   type CampSeason,
   type CampTime,
   type CampWeather,
@@ -27,6 +28,7 @@ import {
   type WeatherChange,
 } from '@campfire/shared';
 
+import type { Target } from './camps';
 import { ruleText } from './commands';
 import type { Device } from './device';
 import type { Neighbor, Offer } from './game/game';
@@ -41,6 +43,8 @@ const SAVED_SETTINGS = 'campfire:settings';
 
 export interface Someone {
   name: string;
+  /** Whether the camp is theirs. */
+  isOwner: boolean;
   /** A picture of their cat, once it's taken. */
   portrait: string | null;
 }
@@ -81,7 +85,16 @@ interface State {
   /** Everyone at the camp by id, oneself included. */
   players: Record<string, Someone>;
   /** What it's like at the camp, for everyone there. */
-  camp: { time: CampTime; weather: CampWeather; season: CampSeason } | null;
+  camp: {
+    about: CampAbout;
+    /** Whether the player can change any of it. */
+    mayChange: boolean;
+    time: CampTime;
+    weather: CampWeather;
+    season: CampSeason;
+  } | null;
+  /** The camp to join next, or null for everyone's. */
+  target: Target | null;
   /** One's own id. */
   you: string | null;
   /** Who is close enough to do something with, and where on their label to offer it. */
@@ -123,6 +136,7 @@ export const useStore = create<State>(() => ({
   device: isTouchScreen ? 'touch' : 'keys',
   players: {},
   camp: null,
+  target: null,
   you: null,
   neighbor: null,
   offer: null,
@@ -250,11 +264,15 @@ export function setPortrait(id: string, portrait: string) {
 /** Keeps what's new about the camp, which some events bring along. */
 function updateCamp(event: ServerEvent) {
   const { camp } = useStore.getState();
-  if (event.type === 'welcome' || event.type === 'camp' || event.type === 'rule') {
-    const { campTime: time, campWeather: weather, campSeason: season } = event;
-    useStore.setState({ camp: { time, weather, season } });
+  if (event.type === 'welcome') {
+    const { about, mayChange, campTime: time, campWeather: weather, campSeason: season } = event;
+    useStore.setState({ camp: { about, mayChange, time, weather, season } });
   } else if (!camp) return;
-  else if (event.type === 'time') useStore.setState({ camp: { ...camp, time: event.campTime } });
+  else if (event.type === 'about') useStore.setState({ camp: { ...camp, about: event.about } });
+  else if (event.type === 'camp' || event.type === 'rule') {
+    const { campTime: time, campWeather: weather, campSeason: season } = event;
+    useStore.setState({ camp: { ...camp, time, weather, season } });
+  } else if (event.type === 'time') useStore.setState({ camp: { ...camp, time: event.campTime } });
   else if (event.type === 'season') useStore.setState({ camp: { ...camp, season: event.campSeason } });
   else if (event.type === 'weather') {
     useStore.setState({ camp: { ...camp, time: event.campTime, weather: event.campWeather } });
@@ -271,12 +289,19 @@ export function applyEvent(event: ServerEvent) {
       useStore.setState({
         phase: 'playing',
         error: null,
-        players: Object.fromEntries(event.players.map(({ id, name }) => [id, { name, portrait: null }])),
+        players: Object.fromEntries(
+          event.players.map(({ id, name, isOwner }) => [id, { name, isOwner, portrait: null }]),
+        ),
         you: event.you,
       });
       break;
     case 'joined':
-      useStore.setState({ players: { ...players, [event.player.id]: { name: event.player.name, portrait: null } } });
+      useStore.setState({
+        players: {
+          ...players,
+          [event.player.id]: { name: event.player.name, isOwner: event.player.isOwner, portrait: null },
+        },
+      });
       addLine(null, `${event.player.name} joined`);
       break;
     case 'left': {

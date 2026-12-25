@@ -1,4 +1,4 @@
-import { MessageCircle, Users } from 'lucide-react';
+import { Crown, MessageCircle, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { MAX_PLAYERS } from '@campfire/shared';
@@ -37,6 +37,7 @@ function useTabHeld() {
 export function PlayerList() {
   const players = useStore((state) => state.players);
   const you = useStore((state) => state.you);
+  const about = useStore((state) => state.camp?.about);
   const [clicked, setClicked] = useState(false);
   const held = useTabHeld();
   const open = clicked || held;
@@ -55,7 +56,7 @@ export function PlayerList() {
         >
           <Users aria-hidden />
           <span className='sr-only'>Players:</span>
-          {everyone.length} / {MAX_PLAYERS}
+          {everyone.length} / {about?.size ?? MAX_PLAYERS}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -68,13 +69,22 @@ export function PlayerList() {
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
+        <p className='truncate px-3.5 pt-3 font-bold'>{about?.name}</p>
         <ul className='flex scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col overflow-y-auto p-2'>
-          {rows.map(([id, { name, portrait }]) => (
+          {rows.map(([id, { name, isOwner, portrait }]) => (
             <li key={id} className='flex items-center gap-3 px-1.5 py-1'>
               <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
                 {portrait && <img src={portrait} alt='' className='size-full' />}
               </span>
-              <span className='min-w-0 flex-1 truncate font-bold'>{name}</span>
+              <span className='flex min-w-0 flex-1 items-center gap-1.5 font-bold'>
+                <span className='truncate'>{name}</span>
+                {isOwner && (
+                  <span title='Owns this camp' className='shrink-0 text-primary'>
+                    <Crown aria-hidden className='size-4' />
+                    <span className='sr-only'>Owns this camp</span>
+                  </span>
+                )}
+              </span>
               {id === you ? (
                 <span className='rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground'>
                   You

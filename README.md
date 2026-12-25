@@ -1,9 +1,8 @@
 # Pawfire
 
-A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, fish and sit by the fire, by day and by night, with up to 12 friends.
+A cozy multiplayer island for the browser. Make your own cat, dog, fox, axolotl or one of nine other animals, walk around, chat, fish and sit by the fire, by day and by night, at a camp of your own with up to 11 friends.
 
-It's still early: cooking, proximity voice chat, camps with
-lobby codes and a bigger map are planned.
+It's still early: a friends list, proximity voice chat, cooking and a bigger map are planned.
 
 ## Run it
 
@@ -28,7 +27,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | Q              | Emote wheel: hold, point and let go, or tap and click                                            |
 | 1 to 6         | Emotes, straight away. Again to stop, or to roll over                                            |
 | E              | Interact with whoever is next to you: pat, hug, dance along, whisper. Works like the emote wheel |
-| Escape         | The menu: your character, your catches, the settings, your account, leaving. Again to go back    |
+| Escape         | The menu: your character, your catches, camps, the settings, your account. Again to go back      |
 | F              | Do what's offered right there, such as fishing, or taking a floatie from the rack by the dock    |
 | R              | Accept a hug from someone with open arms                                                         |
 | T              | Take out your lantern or torch, or put it away                                                   |
@@ -55,11 +54,19 @@ own colors and weather, and `/season` does the same for them: `spring`, `summer`
 season every three days at the camp instead of following the calendar. `/gamerules auroras always` brings northern lights every night, in
 any weather.
 
-All of this is in the menu as well, under Camp. With a database (see [Accounts](#accounts)) the camp is still like that after the
-server has started again, and time has gone on meanwhile.
+All of this is for the camp's owner, and in the menu as well, under Camp. With a database (see [Accounts](#accounts)) the camp is still
+like that after the server has started again, and time has gone on meanwhile.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 Settings > View is about how you like to see the world: a time and weather of your own, brightness, colors and field of view.
+
+## Camps
+
+Everyone's camp is always open, and belongs to nobody. Whoever signs in can make one camp of their own under Camps: its
+name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
+Friends get there with its six-letter code or the link from Escape > Camp, also without an account.
+
+Only its owner can change a camp, in the menu or with the commands above. On a server without accounts there's only the one camp, and anyone there can change it.
 
 ## How it's built
 
@@ -108,7 +115,7 @@ bun test
 bun run build
 ```
 
-The tests for accounts are skipped without a database. They need one of their own, as they empty it:
+The tests for accounts and saved camps are skipped without a database. They need one of their own, as they empty it:
 
 ```sh
 docker compose -f compose.dev.yaml exec database createdb -U pawfire pawfire_test

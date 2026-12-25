@@ -1,19 +1,21 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import {
   clockTime,
+  hourAt,
   placeOf,
   RULE_OPTIONS,
   rulesOf,
   SEASONS,
+  weatherAt,
   WEATHERS,
   type CampTime,
   type Rules,
+  type Sky,
+  type SkyChange,
 } from '@campfire/shared';
 import { TIMES } from '@/commands';
 import { Slider } from '@/components/ui/slider';
-import type { Session } from '@/session';
-import { useStore } from '@/store';
 
 import { Choices, OptionGroup } from './options';
 
@@ -34,7 +36,7 @@ function namesWith<Option extends string>(names: Record<Option, string>, value: 
   return { [value]: other, ...names } as Record<Option, string>;
 }
 
-function TimeOfDay({ session, time }: { session: Session; time: CampTime }) {
+function TimeOfDay({ time, now, patient, onChange }: Pick<Props, 'now' | 'patient' | 'onChange'> & { time: CampTime }) {
   /** Where the slider was moved to, until the camp has a new time. */
   const [picked, setPicked] = useState<{ hour: number; before: CampTime } | null>(null);
   const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; send: () => void } | null>(null);
@@ -47,12 +49,13 @@ function TimeOfDay({ session, time }: { session: Session; time: CampTime }) {
     const send = () => {
       if (waiting.current) clearTimeout(waiting.current.timer);
       waiting.current = null;
-      session.changeTime({ hour });
+      onChange({ type: 'time', hour });
     };
-    waiting.current = { send, timer: setTimeout(send, RESTS) };
+    if (patient) waiting.current = { send, timer: setTimeout(send, RESTS) };
+    else send();
   };
 
-  const hour = picked?.before === time ? picked.hour : (session.time?.hour ?? time.hour);
+  const hour = picked?.before === time ? picked.hour : hourAt(time, now());
   return (
     <OptionGroup label='Time' value={clockTime(hour)}>
       <Slider
@@ -69,17 +72,26 @@ function TimeOfDay({ session, time }: { session: Session; time: CampTime }) {
   );
 }
 
-/** What it's like at the camp, for everyone there, and how it goes on: the same as the commands do. */
-export function CampSettings({ session }: { session: Session }) {
-  const camp = useStore((state) => state.camp);
+interface Props {
+  sky: Pick<Sky, 'time' | 'weather' | 'season'>;
+  /** The clock it goes by, in ms. */
+  now: () => number;
+  /** Waits for the slider to rest, for a camp where everyone hears about it. */
+  patient?: boolean | undefined;
+  onChange: (change: SkyChange) => void;
+  /** What to know about it. */
+  children: ReactNode;
+}
+
+/** What it's like at a camp, and how it goes on: the same as the commands do. */
+export function SkySettings({ sky, now, patient = false, onChange, children }: Props) {
+  const { time, weather, season } = sky;
   // Time goes on, and brings other weather
   const [, tick] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const timer = setInterval(tick, TICK);
     return () => clearInterval(timer);
   }, []);
-  if (!camp) return null;
-  const { time, weather, season } = camp;
   const rules: Rules = rulesOf(time, weather, season);
 
   const day = !time.moves ? 'never' : time.zone ? 'real' : String(rules.dayMinutes);
@@ -88,10 +100,8 @@ export function CampSettings({ session }: { session: Session }) {
 
   return (
     <>
-      <p className='text-sm text-muted-foreground sm:col-span-full'>
-        This is for everyone at the camp. A sky of your own is in Settings &gt; View.
-      </p>
-      <TimeOfDay session={session} time={time} />
+      <p className='text-sm text-muted-foreground sm:col-span-full'>{children}</p>
+      <TimeOfDay time={time} now={now} patient={patient} onChange={onChange} />
       <Choices
         label='A day takes'
         names={namesWith(
@@ -103,18 +113,18 @@ export function CampSettings({ session }: { session: Session }) {
         options={DAYS}
         value={day as (typeof DAYS)[number]}
         onChange={(picked) => {
-          if (picked === 'never') return session.changeTime(TIMES.stop.change);
-          if (picked === 'real') return session.changeTime(TIMES.here.change);
-          session.changeRule({ rule: 'dayMinutes', value: Number(picked) });
-          if (!time.moves) session.changeTime(TIMES.go.change);
+          if (picked === 'never') return onChange({ type: 'time', ...TIMES.stop.change });
+          if (picked === 'real') return onChange({ type: 'time', ...TIMES.here.change });
+          onChange({ type: 'rule', rule: 'dayMinutes', value: Number(picked) });
+          if (!time.moves) onChange({ type: 'time', ...TIMES.go.change });
         }}
       />
       <Choices
         label='Weather'
         names={{ clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain', storm: 'Storm', fog: 'Fog', snow: 'Snow' }}
         options={WEATHERS}
-        value={session.weather?.kind ?? 'clear'}
-        onChange={(picked) => session.changeWeather(picked)}
+        value={weatherAt(weather, season.season, now())}
+        onChange={(picked) => onChange({ type: 'weather', change: picked })}
       />
       <Choices
         label='New weather every'
@@ -127,9 +137,9 @@ export function CampSettings({ session }: { session: Session }) {
         short
         value={spell as (typeof SPELLS)[number]}
         onChange={(picked) => {
-          if (picked === 'never') return session.changeWeather('stop');
-          session.changeRule({ rule: 'weatherMinutes', value: Number(picked) });
-          if (!rules.weatherCycle) session.changeWeather('go');
+          if (picked === 'never') return onChange({ type: 'weather', change: 'stop' });
+          onChange({ type: 'rule', rule: 'weatherMinutes', value: Number(picked) });
+          if (!rules.weatherCycle) onChange({ type: 'weather', change: 'go' });
         }}
       />
       <Choices
@@ -137,7 +147,7 @@ export function CampSettings({ session }: { session: Session }) {
         names={{ spring: 'Spring', summer: 'Summer', fall: 'Fall', winter: 'Winter', christmas: 'Christmas' }}
         options={SEASONS}
         value={season.season}
-        onChange={(picked) => session.changeSeason(picked)}
+        onChange={(picked) => onChange({ type: 'season', change: picked })}
       />
       <Choices
         label='New season every'
@@ -149,9 +159,9 @@ export function CampSettings({ session }: { session: Session }) {
         options={YEARS}
         value={year as (typeof YEARS)[number]}
         onChange={(picked) => {
-          if (picked === 'never') return session.changeSeason('stop');
-          session.changeRule({ rule: 'seasonDays', value: picked === 'calendar' ? null : Number(picked) });
-          if (!season.moves) session.changeSeason('go');
+          if (picked === 'never') return onChange({ type: 'season', change: 'stop' });
+          onChange({ type: 'rule', rule: 'seasonDays', value: picked === 'calendar' ? null : Number(picked) });
+          if (!season.moves) onChange({ type: 'season', change: 'go' });
         }}
       />
       <Choices
@@ -159,7 +169,7 @@ export function CampSettings({ session }: { session: Session }) {
         names={{ rare: 'Rare', always: 'Every night', never: 'Never' }}
         options={RULE_OPTIONS.auroras}
         value={weather.auroras}
-        onChange={(auroras) => session.changeRule({ rule: 'auroras', value: auroras })}
+        onChange={(auroras) => onChange({ type: 'rule', rule: 'auroras', value: auroras })}
       />
     </>
   );

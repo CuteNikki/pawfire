@@ -1,4 +1,5 @@
 import type {
+  CampDetails,
   Find,
   Look,
   Pace,
@@ -6,11 +7,13 @@ import type {
   Player,
   RuleChange,
   Season,
+  SkyChange,
   TimeChange,
   Touch,
   WeatherChange,
 } from '@campfire/shared';
 
+import { NO_SUCH_CAMP, setTarget, type Target } from './camps';
 import { buzz } from './device';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
@@ -18,6 +21,7 @@ import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './st
 
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
+  gone: NO_SUCH_CAMP,
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 
@@ -51,23 +55,37 @@ export class Session {
     if (import.meta.env.DEV) Object.assign(window, { game: this.game });
   }
 
-  join() {
+  /** Goes to a camp, or to everyone's with null. */
+  join(target: Target | null = useStore.getState().target) {
     this.connection?.close();
+    setTarget(target);
     useStore.setState({ phase: 'joining', error: null, chat: [], whisperTo: null });
     this.connection = new Connection({
       hello: () => {
         const { name, look, phase } = useStore.getState();
-        return { type: 'join', name, look, at: phase === 'reconnecting' ? this.game.pose() : undefined };
+        return {
+          type: 'join',
+          name,
+          look,
+          camp: target?.code ?? null,
+          at: phase === 'reconnecting' ? this.game.pose() : undefined,
+        };
       },
       event: (event) => {
         this.game.handle(event);
         applyEvent(event);
         if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
+        // The next time it's this one again, by the name it has now
+        if ((event.type === 'welcome' || event.type === 'about') && event.about.code)
+          setTarget({ code: event.about.code, name: event.about.name });
         if (event.type === 'joined') this.takePortrait(event.player);
         if (event.type === 'look') this.takePortrait(event);
       },
       lost: () => useStore.setState({ phase: 'reconnecting' }),
-      failed: (reason) => this.leave(ERRORS[reason]),
+      failed: (reason) => {
+        if (reason === 'gone') setTarget(null);
+        this.leave(ERRORS[reason]);
+      },
     });
   }
 
@@ -75,7 +93,7 @@ export class Session {
     this.connection?.close();
     this.connection = null;
     this.game.stop();
-    useStore.setState({ phase: 'menu', error, players: {}, light: false });
+    useStore.setState({ phase: 'menu', error, players: {}, camp: null, light: false });
   }
 
   /** To everyone at the camp. */
@@ -120,6 +138,26 @@ export class Session {
     this.game.tryLight(on);
   }
 
+  /** The camp's clock, in ms. */
+  get now() {
+    return this.game.now;
+  }
+
+  /** What the camp is called, who can come, and how many. */
+  changeDetails(details: CampDetails) {
+    this.connection?.send({ type: 'details', details });
+  }
+
+  /** Changes the time, the weather, the season or how they go on, for everyone. */
+  changeSky(change: SkyChange) {
+    this.connection?.send(change);
+    // Whoever changes the sky for everyone wants to see that, instead of one of their own
+    if (change.type === 'time') setSettings({ time: 'camp' });
+    if (change.type === 'weather')
+      setSettings({ weather: 'camp', ...(change.change === 'aurora' && { time: 'camp', aurora: 'camp' }) });
+    if (change.type === 'rule' && change.rule === 'auroras') setSettings({ aurora: 'camp' });
+  }
+
   /** What time it is at the camp, and whether it goes on. */
   get time() {
     return this.game.time;
@@ -127,9 +165,7 @@ export class Session {
 
   /** Changes that for everyone. */
   changeTime(change: TimeChange) {
-    this.connection?.send({ type: 'time', ...change });
-    // Whoever changes the sky for everyone wants to see that, instead of one of their own
-    setSettings({ time: 'camp' });
+    this.changeSky({ type: 'time', ...change });
   }
 
   /** What the weather is like at the camp, and whether it changes by itself. */
@@ -139,8 +175,7 @@ export class Session {
 
   /** Picks it for everyone, stops it or lets it go on. */
   changeWeather(change: WeatherChange) {
-    this.connection?.send({ type: 'weather', change });
-    setSettings({ weather: 'camp', ...(change === 'aurora' && { time: 'camp', aurora: 'camp' }) });
+    this.changeSky({ type: 'weather', change });
   }
 
   /** Which season it is at the camp, and whether it changes by itself. */
@@ -150,7 +185,7 @@ export class Session {
 
   /** Picks it for everyone, stops it or lets it go on. */
   changeSeason(change: Season | Pace) {
-    this.connection?.send({ type: 'season', change });
+    this.changeSky({ type: 'season', change });
   }
 
   /** What goes on by itself at the camp, and how fast. */
@@ -159,8 +194,7 @@ export class Session {
   }
 
   changeRule(change: RuleChange) {
-    this.connection?.send({ type: 'rule', ...change });
-    if (change.rule === 'auroras') setSettings({ aurora: 'camp' });
+    this.changeSky({ type: 'rule', ...change });
   }
 
   /** Tells the camera how much of the screen the menu covers, from the left and the bottom. */

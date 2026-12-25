@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { randomLook } from './looks';
-import { cleanText, MAX_CHAT_LENGTH, parseClientEvent } from './protocol';
+import { MAX_CHAT_LENGTH, parseClientEvent } from './protocol';
+import { cleanText } from './text';
 
 const parse = (event: unknown) => parseClientEvent(JSON.stringify(event));
 const pose = { x: 1, y: 2, z: 3, yaw: 0, speed: 0, grounded: true };
@@ -12,7 +13,9 @@ test('reads the events it knows', () => {
     type: 'join',
     name: 'Mochi',
     look,
+    camp: null,
   });
+  expect(parse({ type: 'join', name: 'Mochi', look, camp: 'bcd-fgh' })).toMatchObject({ camp: 'BCDFGH' });
   expect(parse({ type: 'move', pose: { ...pose, extra: 1 } })).toEqual({ type: 'move', pose });
   expect(parse({ type: 'emote', emote: 'wave' })).toEqual({ type: 'emote', emote: 'wave' });
   expect(parse({ type: 'emote', emote: null })).toEqual({ type: 'emote', emote: null });
@@ -46,6 +49,8 @@ test('refuses anything else', () => {
     { type: 'admin' },
     { type: 'join', name: ' \u200b ', look },
     { type: 'join', name: 'Mochi', look: { ...look, coat: 'plaid' } },
+    { type: 'join', name: 'Mochi', look, camp: 'nowhere' },
+    { type: 'details', details: { name: 'Camp', isPublic: true, size: 5, tags: [] } },
     { type: 'look' },
     { type: 'look', look: { ...look, eyes: 'laser' } },
     { type: 'move', pose: { ...pose, x: 'far' } },

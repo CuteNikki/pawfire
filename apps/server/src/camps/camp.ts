@@ -2,48 +2,40 @@ import {
   between,
   BITE_TIME,
   CAST_REACH,
-  changeTime,
-  correctTime,
-  DAY_LENGTH,
-  daysAt,
+  changeSky,
+  correctSky,
   DistanceBudget,
+  EVERYONES_CAMP,
   floorHeight,
   hasFish,
   isDeep,
   isLasting,
   isReachable,
-  MAX_PLAYERS,
-  MINUTE,
-  MORNING,
+  openSky,
   pickCatch,
-  seasonAfter,
-  seasonOn,
-  setSpells,
+  shiftSky,
   shoreNear,
   SPAWN,
-  SPELL,
   TOUCH_REACH,
-  weatherAt,
-  type CampSeason,
-  type CampTime,
-  type CampWeather,
+  turnSeason,
+  type CampAbout,
   type ClientEvent,
   type Dance,
-  type Pace,
   type Player,
   type Point,
   type Pose,
-  type RuleChange,
-  type Season,
   type ServerEvent,
+  type Sky,
+  type SkyChange,
   type Touch,
-  type WeatherChange,
 } from '@campfire/shared';
 
-import { RateLimit } from './rate-limit';
+import { RateLimit } from '../rate-limit';
 
 interface Member {
   player: Player;
+  /** Whether they can change what the camp is like. */
+  mayChange: boolean;
   send: (event: ServerEvent) => void;
   distance: DistanceBudget;
   chats: RateLimit;
@@ -54,22 +46,15 @@ interface Member {
   line: { bites: number; until: number | null } | null;
 }
 
-/** What a camp has to remember. The times in it are on the server's clock, and on the calendar's once it's saved. */
-export interface CampState {
-  time: CampTime;
-  weather: CampWeather;
-  season: CampSeason;
-  seasonStart: number;
-}
-
 /** How long fish take to bite, in ms. */
 const PATIENCE = [3500, 11_000] as const;
 /** How often someone can change how they look, with the window in ms. Clients send it once they've settled on one. */
 const LOOKS = { most: 10, window: 5000 };
 /** A reel that comes this late may only have been slow to get here, in ms. */
 const SLACK = 300;
-/** When northern lights are at their best. */
-const AURORA_HOUR = 23;
+
+/** Whose camp it is: an account's, nobody's, or anyone's on a server without accounts. */
+export type Owner = { account: string } | 'nobody' | 'anyone';
 
 /** Whether someone who went under comes back on the beach, which is the only way to get far at once. */
 function isWashedAshore(from: Pose, to: Pose) {
@@ -82,56 +67,43 @@ function isWashedAshore(from: Pose, to: Pose) {
 /** One island and the players on it. */
 export class Camp {
   private members = new Map<string, Member>();
-  private campTime: CampTime;
-  private campWeather: CampWeather;
-  private campSeason: CampSeason;
-  /** Which of the camp's days the season began on. */
-  private seasonStart = 0;
+  /** What time, weather and season it is. */
+  sky: Sky;
 
   /** `now` is a clock in ms and `today` a calendar, which tests replace. */
   constructor(
     private now: () => number = () => performance.now(),
     private random: () => number = Math.random,
     private today: () => Date = () => new Date(),
+    public about: CampAbout = EVERYONES_CAMP,
+    private owner: Owner = 'anyone',
   ) {
-    const seed = () => Math.floor(this.random() * 2 ** 31);
-    this.campTime = { hour: MORNING, since: this.time, moves: true, length: DAY_LENGTH, zone: null, seed: seed() };
-    this.campWeather = {
-      picked: null,
-      seed: seed(),
-      length: SPELL,
-      spell: 0,
-      since: this.time,
-      auroras: 'rare',
+    this.sky = openSky(this.time, this.today(), this.random);
+  }
+
+  /** For another day, when the server's clock has started over: with times on the calendar's instead. */
+  savedSky() {
+    return shiftSky(this.sky, this.today().getTime() - this.time);
+  }
+
+  /** Makes it what it was, with everything having gone on since then. An older one may not have all of it yet. */
+  restoreSky({ time, weather, season, seasonStart }: Partial<Sky>) {
+    const { sky } = this;
+    const saved: Sky = {
+      time: { ...sky.time, ...time },
+      weather: { ...sky.weather, ...weather },
+      season: { ...sky.season, ...season },
+      seasonStart: seasonStart ?? sky.seasonStart,
     };
-    this.campSeason = { season: seasonOn(this.today()), moves: true, days: null };
+    const { time: campTime, weather: campWeather } = shiftSky(saved, this.time - this.today().getTime());
+    this.sky = { ...saved, time: time ? campTime : sky.time, weather: weather ? campWeather : sky.weather };
+    this.broadcast({ type: 'camp', ...this.skyParts });
   }
 
-  get state(): CampState {
-    const { campTime: time, campWeather: weather, campSeason: season, seasonStart } = this;
-    return { time, weather, season, seasonStart };
-  }
-
-  /** The same for another day, when the server's clock has started over. */
-  saved(): CampState {
-    const { time, weather, ...rest } = this.state;
-    const shift = this.today().getTime() - this.time;
-    return {
-      ...rest,
-      time: { ...time, since: time.since + shift },
-      weather: { ...weather, since: weather.since + shift },
-    };
-  }
-
-  /** Makes it what it was, with everything having gone on since then. */
-  restore({ time, weather, season, seasonStart }: Partial<CampState>) {
-    const shift = this.time - this.today().getTime();
-    if (time) this.campTime = { ...this.campTime, ...time, since: time.since + shift };
-    if (weather) this.campWeather = { ...this.campWeather, ...weather, since: weather.since + shift };
-    if (season) this.campSeason = { ...this.campSeason, ...season };
-    this.seasonStart = seasonStart ?? this.seasonStart;
-    const { campTime, campWeather, campSeason } = this;
-    this.broadcast({ type: 'camp', campTime, campWeather, campSeason });
+  /** What events tell about it. */
+  private get skyParts() {
+    const { time: campTime, weather: campWeather, season: campSeason } = this.sky;
+    return { campTime, campWeather, campSeason };
   }
 
   get size() {
@@ -139,14 +111,26 @@ export class Camp {
   }
 
   get isFull() {
-    return this.members.size >= MAX_PLAYERS;
+    return this.members.size >= this.about.size;
   }
 
-  join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send']) {
+  /** Whether an account may come in. Its owner always can. */
+  hasRoomFor(account: string | null) {
+    return !this.isFull || this.isOwnedBy(account);
+  }
+
+  private isOwnedBy(account: string | null) {
+    return typeof this.owner === 'object' && this.owner.account === account;
+  }
+
+  join(id: string, event: Extract<ClientEvent, { type: 'join' }>, send: Member['send'], account: string | null = null) {
+    const isOwner = this.isOwnedBy(account);
+    const mayChange = isOwner || this.owner === 'anyone';
     const pose = event.at && isReachable(event.at.x, event.at.y, event.at.z) ? event.at : this.spawnPose();
     const player: Player = {
       id,
       name: event.name,
+      isOwner,
       look: event.look,
       pose,
       emote: null,
@@ -161,6 +145,7 @@ export class Camp {
     this.broadcast({ type: 'joined', player });
     this.members.set(id, {
       player,
+      mayChange,
       send,
       distance: new DistanceBudget(now),
       chats: new RateLimit(5, 5000, now),
@@ -174,9 +159,9 @@ export class Camp {
       time: this.time,
       you: id,
       players: [...this.members.values()].map((member) => member.player),
-      campTime: this.campTime,
-      campWeather: this.campWeather,
-      campSeason: this.campSeason,
+      about: this.about,
+      mayChange,
+      ...this.skyParts,
     });
   }
 
@@ -225,37 +210,20 @@ export class Camp {
         player[event.type] = event.on;
         this.broadcast({ type: event.type, id, on: event.on }, id);
         return;
-      // Anyone can, until camps belong to someone
       case 'time':
-        if (!member.emotes.take(this.now())) return;
-        this.campTime = changeTime(this.campTime, event, this.time, this.today());
-        this.broadcast({
-          type: 'time',
-          id,
-          campTime: this.campTime,
-          set: event.hour !== undefined || event.zone !== undefined,
-        });
+      case 'weather':
+      case 'season':
+      case 'rule':
+        if (!member.mayChange || !member.emotes.take(this.now())) return;
+        this.sky = changeSky(this.sky, event, this.time, this.today());
+        this.broadcast(this.changed(id, event));
         return;
-      case 'weather': {
-        if (!member.emotes.take(this.now())) return;
-        this.setWeather(event.change);
-        const { campWeather, campTime } = this;
-        this.broadcast({ type: 'weather', id, campWeather, campTime, change: event.change });
+      case 'details':
+        // The one that's always there stays what it is
+        if (!player.isOwner || !member.emotes.take(this.now())) return;
+        this.about = { ...this.about, ...event.details };
+        this.broadcast({ type: 'about', about: this.about });
         return;
-      }
-      case 'season': {
-        if (!member.emotes.take(this.now())) return;
-        this.setSeason(event.change);
-        this.broadcast({ type: 'season', id, campSeason: this.campSeason, change: event.change });
-        return;
-      }
-      case 'rule': {
-        if (!member.emotes.take(this.now())) return;
-        this.setRule(event);
-        const { campTime, campWeather, campSeason } = this;
-        this.broadcast({ ...event, id, campTime, campWeather, campSeason });
-        return;
-      }
       case 'cast':
         this.cast(member, event.at);
         return;
@@ -274,69 +242,28 @@ export class Camp {
     }
   }
 
-  private setWeather(change: WeatherChange) {
-    if (change === 'aurora') {
-      this.campTime = changeTime(this.campTime, { hour: AURORA_HOUR, aurora: true }, this.time, this.today());
-      change = 'clear';
-      if (this.campWeather.auroras === 'never') this.campWeather = { ...this.campWeather, auroras: 'rare' };
-    }
-    const now = weatherAt(this.campWeather, this.campSeason.season, this.time);
-    this.campWeather = { ...this.campWeather, picked: change === 'go' ? null : change === 'stop' ? now : change };
-  }
-
-  private setSeason(change: Season | Pace) {
-    const { season, days } = this.campSeason;
-    this.seasonStart = daysAt(this.campTime, this.time);
-    if (change !== 'go') this.campSeason = { season: change === 'stop' ? season : change, moves: false, days };
-    // With days of its own, a camp goes on from the season it has
-    else this.campSeason = { season: days === null ? seasonOn(this.today()) : season, moves: true, days };
-  }
-
-  private setRule({ rule, value }: RuleChange) {
-    switch (rule) {
-      case 'timeCycle':
-        this.campTime = changeTime(this.campTime, { moves: value }, this.time);
-        return;
-      case 'dayMinutes':
-        this.campTime = changeTime(this.campTime, { length: value * MINUTE }, this.time);
-        return;
-      case 'weatherCycle':
-        this.setWeather(value ? 'go' : 'stop');
-        return;
-      case 'weatherMinutes':
-        this.campWeather = setSpells(this.campWeather, value * MINUTE, this.time);
-        return;
-      case 'auroras':
-        this.campWeather = { ...this.campWeather, auroras: value };
-        return;
-      case 'seasonDays':
-        this.campSeason = { ...this.campSeason, days: value };
-        if (this.campSeason.moves) this.setSeason('go');
-        return;
-      case 'seasonCycle':
-        this.setSeason(value ? 'go' : 'stop');
+  /** What everyone hears about it. */
+  private changed(id: string, event: SkyChange): ServerEvent {
+    const { campTime, campWeather, campSeason } = this.skyParts;
+    switch (event.type) {
+      case 'time':
+        return { type: 'time', id, campTime, set: event.hour !== undefined || event.zone !== undefined };
+      case 'weather':
+        return { type: 'weather', id, campWeather, campTime, change: event.change };
+      case 'season':
+        return { type: 'season', id, campSeason, change: event.change };
+      case 'rule':
+        return { ...event, id, campTime, campWeather, campSeason };
     }
   }
 
-  /** Keeps the clock right while it follows a real one. */
-  correctTime() {
-    const campTime = correctTime(this.campTime, this.time, this.today());
-    if (campTime === this.campTime) return;
-    this.campTime = campTime;
-    this.broadcast({ type: 'time', id: null, campTime, set: false });
-  }
-
-  /** Goes on to the next season once its day has come. */
-  turnSeason() {
-    const { season: last, moves, days } = this.campSeason;
-    if (!moves) return;
-    const today = daysAt(this.campTime, this.time);
-    const isOver = days !== null && today >= this.seasonStart + days;
-    const season = days === null ? seasonOn(this.today()) : isOver ? seasonAfter(last) : last;
-    if (season === last) return;
-    this.seasonStart = today;
-    this.campSeason = { season, moves, days };
-    this.broadcast({ type: 'season', id: null, campSeason: this.campSeason, change: season });
+  /** Keeps the clock right, and goes on to the next season once its day has come. */
+  goOn() {
+    const { time, season } = this.sky;
+    this.sky = turnSeason(correctSky(this.sky, this.time, this.today()), this.time, this.today());
+    const { campTime, campSeason } = this.skyParts;
+    if (campTime !== time) this.broadcast({ type: 'time', id: null, campTime, set: false });
+    if (campSeason !== season) this.broadcast({ type: 'season', id: null, campSeason, change: campSeason.season });
   }
 
   /** Lets fish bite, and get away again. */

@@ -44,12 +44,21 @@ export function Scrolling({ children }: { children: ReactNode }) {
   );
 }
 
-/** All the settings there are, the same before joining and while playing. */
-export function SettingsTabs() {
+/** Tabs of the same size, whatever is in them. A single one needs no tabs. */
+export function Panels({ panels }: { panels: { name: string; content: ReactNode }[] }) {
+  const [first] = panels;
+  if (!first) return null;
+  if (panels.length === 1) {
+    return (
+      <Scrolling>
+        <div className={SETTINGS_ROWS}>{first.content}</div>
+      </Scrolling>
+    );
+  }
   return (
-    <Tabs defaultValue='Graphics' className='min-h-0 gap-4'>
+    <Tabs defaultValue={first.name} className='min-h-0 gap-4'>
       <TabsList className='w-full'>
-        {TABS.map(({ name }) => (
+        {panels.map(({ name }) => (
           <TabsTrigger key={name} value={name} className='font-bold'>
             {name}
           </TabsTrigger>
@@ -57,7 +66,7 @@ export function SettingsTabs() {
       </TabsList>
       {/* All in one place, so it never changes size */}
       <Scrolling>
-        {TABS.map(({ name, content }) => (
+        {panels.map(({ name, content }) => (
           <TabsContent
             key={name}
             value={name}
@@ -71,3 +80,6 @@ export function SettingsTabs() {
     </Tabs>
   );
 }
+
+/** All the settings there are, the same before joining and while playing. */
+export const SettingsTabs = () => <Panels panels={TABS} />;

@@ -1,12 +1,13 @@
+import { parseCode, parseDetails, type CampAbout, type CampDetails } from './camps';
 import type { Catch } from './fish';
 import { isEmote, isTouch, parseLook, type Emote, type Look, type Touch } from './looks';
 import { parseRule, type RuleChange } from './rules';
 import { isSeason, type CampSeason, type Season } from './season';
+import { cleanText } from './text';
 import { isZone, type CampTime, type TimeChange } from './time';
 import { isWeather, type CampWeather, type WeatherChange } from './weather';
 import type { Point } from './world';
 
-export const MAX_PLAYERS = 12;
 export const MAX_NAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 160;
 /** How often positions are sent, both ways, per second. */
@@ -17,6 +18,8 @@ export const SEEDS = 2 ** 32;
 export const TOUCH_REACH = 1.6;
 /** Close code for a camp that has no room left. */
 export const CLOSE_FULL = 4001;
+/** Close code when there's no camp with that code. */
+export const CLOSE_GONE = 4002;
 
 /** Whether something that changes by itself stays what it is, or goes on. */
 export type Pace = 'stop' | 'go';
@@ -47,6 +50,8 @@ export interface Dance {
 export interface Player {
   id: string;
   name: string;
+  /** Whether the camp is theirs. */
+  isOwner: boolean;
   look: Look;
   pose: Pose;
   /** An emote that goes on until they move, for those who join in the middle of it. */
@@ -64,8 +69,8 @@ export interface Player {
 }
 
 export type ClientEvent =
-  /** `at` is where the player was before losing the connection. */
-  | { type: 'join'; name: string; look: Look; at?: Pose | undefined }
+  /** `camp` is its code, or null for everyone's. `at` is where the player was before losing the connection. */
+  | { type: 'join'; name: string; look: Look; camp: string | null; at?: Pose | undefined }
   | { type: 'move'; pose: Pose }
   /** Null to stop, such as to stand up again. `seed` is for dances: someone else's to dance along with them. */
   | { type: 'emote'; emote: Exclude<Emote, Touch> | null; seed?: number | undefined }
@@ -75,6 +80,8 @@ export type ClientEvent =
   | { type: 'look'; look: Look }
   | { type: 'floatie'; on: boolean }
   | { type: 'light'; on: boolean }
+  /** Changes what the camp is like: its name, who can come, and how many. */
+  | { type: 'details'; details: CampDetails }
   /** Changes what time it is for the whole camp. */
   | ({ type: 'time' } & TimeChange)
   /** Picks the weather or the season for the whole camp, which stays until someone lets it go on. */
@@ -98,10 +105,15 @@ export type ServerEvent =
       time: number;
       you: string;
       players: Player[];
+      about: CampAbout;
+      /** Whether they can change the camp: its owner, or anyone on a server without accounts. */
+      mayChange: boolean;
       campTime: CampTime;
       campWeather: CampWeather;
       campSeason: CampSeason;
     }
+  /** The owner changed something about the camp. */
+  | { type: 'about'; about: CampAbout }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
   /** Everyone who moved since the last one. */
@@ -139,18 +151,6 @@ export type ServerEvent =
   /** The server didn't accept a move: go back here. */
   | { type: 'correct'; pose: Pose };
 
-// Control characters, and the marks that turn text around or can't be seen
-const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-
-/** One line of plain text, cut to `length` characters. An emoji's joiner is kept, so families stay together. */
-export function cleanText(text: string, length: number) {
-  const plain = text
-    .replace(INVISIBLE, (mark) => (mark === '\u200d' ? mark : ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
-  return [...plain].slice(0, length).join('').trim();
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 function parsePose(value: unknown): Pose | null {
@@ -166,12 +166,15 @@ const isSeed = (value: unknown): value is number =>
 
 /** Reads a client's message, or returns null if it isn't one. Never trust what a client sends. */
 export function parseClientEvent(message: string): ClientEvent | null {
-  let event: unknown;
   try {
-    event = JSON.parse(message);
+    return readClientEvent(JSON.parse(message));
   } catch {
     return null;
   }
+}
+
+/** The same for one that was already taken apart. */
+export function readClientEvent(event: unknown): ClientEvent | null {
   if (!isRecord(event)) return null;
 
   switch (event.type) {
@@ -179,8 +182,10 @@ export function parseClientEvent(message: string): ClientEvent | null {
       const look = parseLook(event.look);
       if (typeof event.name !== 'string' || !look) return null;
       const name = cleanText(event.name, MAX_NAME_LENGTH);
-      if (!name) return null;
-      return { type: 'join', name, look, at: parsePose(event.at) ?? undefined };
+      const camp = parseCode(event.camp);
+      // Never to another camp than the one they meant
+      if (!name || ((event.camp ?? null) !== null && !camp)) return null;
+      return { type: 'join', name, look, camp, at: parsePose(event.at) ?? undefined };
     }
     case 'move': {
       const pose = parsePose(event.pose);
@@ -203,6 +208,10 @@ export function parseClientEvent(message: string): ClientEvent | null {
     case 'floatie':
     case 'light':
       return typeof event.on === 'boolean' ? { type: event.type, on: event.on } : null;
+    case 'details': {
+      const details = parseDetails(event.details);
+      return details && { type: 'details', details };
+    }
     case 'time': {
       const { hour, moves, zone } = event;
       if (zone !== undefined) return isZone(zone) ? { type: 'time', zone } : null;

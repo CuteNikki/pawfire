@@ -422,6 +422,11 @@ export class Game {
     return this.me.cat.currentEmote;
   }
 
+  /** The camp's clock, in ms. */
+  get now() {
+    return this.clock.time(performance.now());
+  }
+
   /** What time it is at the camp, from 0 up to 24, and whether it goes on. */
   get time() {
     const { campTime } = this;

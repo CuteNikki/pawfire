@@ -9,13 +9,13 @@ import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { AccountPanel } from './account';
-import { CampSettings } from './camp-settings';
+import { CampPage } from './camp-page';
 import { CollectionCount, CollectionList } from './collection';
 import { Logo } from './logo';
 import { LookEditor } from './look-editor';
 import { useMenuSpace } from './menu-space';
 import { Presets } from './presets';
-import { Scrolling, SETTINGS_ROWS, SETTINGS_SIZE, SettingsTabs } from './settings';
+import { SETTINGS_SIZE, SettingsTabs } from './settings';
 import { SurpriseButton } from './surprise-button';
 
 /** The list to pick from, or what was picked there. */
@@ -58,7 +58,9 @@ function Heading({ children, note, onBack }: { children: string; note?: ReactNod
       >
         <ArrowLeft />
       </Button>
-      <DialogTitle className='font-display text-2xl font-normal'>{children}</DialogTitle>
+      <DialogTitle className='min-w-0 truncate pr-6 font-display text-2xl leading-normal font-normal'>
+        {children}
+      </DialogTitle>
       {note}
     </div>
   );
@@ -109,6 +111,8 @@ function Character({
 export function Menu({ session, page, busy, onPageChange }: Props) {
   useCursor(page !== null);
   const hasAccounts = useStore((state) => state.account !== null);
+  const camp = useStore((state) => state.camp?.about.name ?? 'Camp');
+  const mayChange = useStore((state) => state.camp?.mayChange ?? false);
 
   useEffect(() => {
     if (busy || page) return;
@@ -204,13 +208,9 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
         </DialogContent>
       )}
       {page === 'camp' && (
-        <DialogContent {...shared} className={SETTINGS_SIZE}>
-          <Heading onBack={back}>Camp</Heading>
-          <Scrolling>
-            <div className={SETTINGS_ROWS}>
-              <CampSettings session={session} />
-            </div>
-          </Scrolling>
+        <DialogContent {...shared} className={mayChange ? SETTINGS_SIZE : undefined}>
+          <Heading onBack={back}>{camp}</Heading>
+          <CampPage session={session} />
         </DialogContent>
       )}
       {page === 'settings' && (
