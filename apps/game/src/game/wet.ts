@@ -26,7 +26,7 @@ const MOMENTS: Record<Soaked, Moments> = {
 /** How long one foot takes. The other one comes after it. */
 const FOOT = 0.9;
 /** Feet that are still busy walking after this many seconds are dry. */
-const DRY_FEET = 4;
+const DRY_FEET = 2;
 /** A quick step or two in a puddle are fine, but not this many seconds of them. Out of it, they count for less again. */
 const PUDDLE = { soaks: 0.9, forgets: 0.5 } as const;
 

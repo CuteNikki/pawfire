@@ -55,11 +55,11 @@ describe('getting wet', () => {
   test('feet wait until it stands still, and dry on a long walk', () => {
     const wet = new Wet();
     pass(wet, 0.5, { depth: 0.1 });
-    expect(pass(wet, 2, { walking: true })).toBe(0);
+    expect(pass(wet, 1, { walking: true })).toBe(0);
     expect(pass(wet, 3)).toBeGreaterThan(0.95);
 
     pass(wet, 0.5, { depth: 0.1 });
-    pass(wet, 5, { walking: true });
+    pass(wet, 2.5, { walking: true });
     expect(pass(wet, 3)).toBe(0);
   });
 
