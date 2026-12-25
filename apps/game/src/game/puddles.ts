@@ -5,6 +5,7 @@ import { between, createRandom, isUnderRoof } from '@campfire/shared';
 import { Daylight } from './daylight';
 import { land } from './here';
 import { SETTLED } from './settled';
+import { STICK_COLOR } from './wood';
 
 /** How many an island has at most, how far apart they are, and how far from a fire, in metres. */
 const PUDDLES = { most: 34, apart: 5.5, fire: 2.8, tries: 6000 };
@@ -24,6 +25,8 @@ const PARTS = { around: 24, out: 6 };
 const LYING = 0.014;
 /** This close to the edge the water is too thin to splash, in metres. */
 const SHORE = 0.03;
+/** How many sticks in puddles can be seen at once, how thick they look down there, and how deep they lie at most, in metres. */
+const SUNK = { most: 8, thick: 0.017, deep: 0.014 };
 /** Nobody sees them from further away, in metres. */
 const FADES = [38, 52] as const;
 
@@ -38,6 +41,15 @@ interface Puddle {
   more: number;
   late: number;
 }
+
+/** Something long and thin on the ground of a puddle, from one end to the other. It's gone once it `shows` 0. */
+export interface Sunk {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  shows: number;
+}
+/** Everything that lies in puddles. The water draws it, as nothing below it would be seen otherwise. */
+export const sunk = new Set<Sunk>();
 
 /** Those of the island that's there now. */
 let puddles: readonly Puddle[] = [];
@@ -172,6 +184,9 @@ const FRAGMENT = `
   uniform vec3 mud;
   uniform vec3 daylight;
   uniform vec3 mirror;
+  uniform vec3 wood;
+  uniform vec4 sticks[${SUNK.most}];
+  uniform float shown[${SUNK.most}];
   varying vec2 at;
   varying vec3 bays;
   varying vec3 place;
@@ -196,6 +211,19 @@ const FRAGMENT = `
     float ring = 1.0 - smoothstep(0.0, soft + 0.02, abs(away - age * 0.27));
     return ring * (1.0 - age) * step(any.y, rain);
   }
+  // How much of a spot on the ground is covered by sticks, with edges this soft
+  float covered(vec2 spot, float soft) {
+    float most = 0.0;
+    for (int i = 0; i < ${SUNK.most}; i++) {
+      if (shown[i] <= 0.0) continue;
+      vec2 along = sticks[i].zw - sticks[i].xy;
+      vec2 from = spot - sticks[i].xy;
+      float part = clamp(dot(from, along) / dot(along, along), 0.0, 1.0);
+      float away = length(from - along * part);
+      most = max(most, shown[i] * (1.0 - smoothstep(${SUNK.thick.toFixed(3)} - soft, ${SUNK.thick.toFixed(3)} + soft, away)));
+    }
+    return most;
+  }
   void main() {
     float late = bays.z * ${(1 - FILLS).toFixed(2)};
     float full = sqrt(smoothstep(late, late + ${FILLS.toFixed(2)}, level));
@@ -213,9 +241,19 @@ const FRAGMENT = `
     vec3 sky = mirror * vec3(0.62, 0.86, 1.08);
     // Deeper in two steps, as the sea is
     float deep = 0.5 * smoothstep(0.16 - soft, 0.16 + soft, inside) + 0.5 * smoothstep(0.42 - soft, 0.42 + soft, inside);
-    vec3 color = mix(mud * daylight * mix(0.5, 0.24, deep), sky, shine);
+    vec3 ground = mud * daylight * mix(0.5, 0.24, deep);
+    // Water bends what's in it, more the deeper it is, and everything wavers in the rain
+    float down = min(${SUNK.deep.toFixed(3)}, max(0.0, inside) * 0.03);
+    vec2 bent = -view.xz / max(view.y, 0.35);
+    vec2 waves = sin(place.zx * vec2(31.0, 27.0) + time * vec2(5.1, 4.3)) * (0.001 + 0.0025 * rain) * smoothstep(0.0, 0.1, inside);
+    float pixel = length(fwidth(place.xz)) * 0.5;
+    float stick = covered(place.xz + bent * down + waves, 0.003 + pixel);
+    float shade = covered(place.xz + bent * (down + 0.012) + waves + vec2(0.012, 0.008), 0.014 + pixel);
+    ground *= 1.0 - 0.5 * shade;
+    ground = mix(ground, wood * daylight * (1.05 - 0.25 * deep), stick);
+    vec3 color = mix(ground, sky, shine * (1.0 - 0.7 * stick)) * (1.0 - 0.3 * shade * (1.0 - stick));
     float line = smoothstep(0.02, 0.035, inside) * (1.0 - smoothstep(0.05, 0.065, inside));
-    color = mix(color, mix(mirror, daylight, 0.5), line * 0.4);
+    color = mix(color, mix(mirror, daylight, 0.5), line * 0.4 * (1.0 - 0.75 * stick));
     if (rain > 0.0) {
       float drops = rings(place.xz * 3.2, 0.0) + rings(place.xz * 4.3 + 17.0, 3.0);
       color = mix(color, mix(mirror, daylight, 0.7), min(1.0, drops) * 0.6);
@@ -230,6 +268,8 @@ const FRAGMENT = `
 export class Puddles {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private level = { value: 0 };
+  private sticks = { value: Array.from({ length: SUNK.most }, () => new THREE.Vector4()) };
+  private shown = { value: Array.from({ length: SUNK.most }, () => 0) };
 
   constructor(time: { value: number }) {
     puddles = findPuddles();
@@ -247,6 +287,9 @@ export class Puddles {
         mud: { value: new THREE.Color('#8a6038') },
         daylight: Daylight.tint,
         mirror: Daylight.mirror,
+        wood: { value: new THREE.Color(STICK_COLOR) },
+        sticks: this.sticks,
+        shown: this.shown,
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -261,6 +304,13 @@ export class Puddles {
   update() {
     this.level.value = howFull();
     this.mesh.visible = this.level.value > 0;
+    // The last ones, if there are too many
+    const seen = [...sunk].slice(-SUNK.most);
+    for (let i = 0; i < SUNK.most; i++) {
+      const one = seen[i];
+      this.shown.value[i] = one?.shows ?? 0;
+      if (one) this.sticks.value[i]?.set(one.from.x, one.from.z, one.to.x, one.to.z);
+    }
   }
 
   dispose() {

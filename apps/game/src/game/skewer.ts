@@ -14,6 +14,7 @@ import { painted } from './painted';
 import { Quiet } from './quiet';
 import type { Splashes } from './splash';
 import { outlined, thinner, toon } from './toon';
+import { STICK_COLOR } from './wood';
 
 const { sin, max } = Math;
 
@@ -142,7 +143,7 @@ const shapes = (() => {
     new THREE.CylinderGeometry(thin, thick, length + behind, 7, STICK.parts)
       .rotateX(Math.PI / 2)
       .translate(0, 0, (length - behind) / 2),
-    '#8d6242',
+    STICK_COLOR,
   );
   return { stick };
 })();

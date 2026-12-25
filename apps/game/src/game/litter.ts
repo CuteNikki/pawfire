@@ -3,9 +3,8 @@ import * as THREE from 'three';
 import { between, surfaceAt } from '@campfire/shared';
 
 import { smooth } from './cat-poses';
-import { Daylight } from './daylight';
 import { land } from './here';
-import { depthInPuddle } from './puddles';
+import { depthInPuddle, sunk, type Sunk } from './puddles';
 import { Quiet } from './quiet';
 import type { Splashes } from './splash';
 import { isLine, makeOutline, OUTLINE_WIDTH, toon } from './toon';
@@ -40,31 +39,33 @@ const RIPPLES = [
   { at: 1.4, wide: 0.18 },
 ] as const;
 
-/** Lets what's in a puddle shine through its water, with a line where it comes out. `wet` is how far in it is, in metres. */
-function dip(material: THREE.Material, shows: number) {
+/** Where it goes over into what the water shows of it, from the edge of the puddle on, in metres. Its line ends first. */
+const FADES = { surface: { from: 0, to: 0.07 }, line: { from: -0.04, to: 0.02 } };
+/** Leaves out what's in a puddle, as the water there draws that. `wet` is how far in it is, in metres. */
+function dry(material: THREE.Material, { from, to }: { from: number; to: number }) {
   const before = material.onBeforeCompile.bind(material);
+  // Drawn after the puddles, or the wet ground around them would cover it
   material.transparent = true;
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.uniforms.mirror = Daylight.mirror;
     shader.vertexShader = `attribute float wet;\nvarying float into;\n${shader.vertexShader}`.replace(
       'void main() {',
       'void main() {\n  into = wet;',
     );
-    shader.fragmentShader = `varying float into;\nuniform vec3 mirror;\n${shader.fragmentShader}`.replace(
-      '#include <opaque_fragment>',
-      `#include <opaque_fragment>
-      float soft = fwidth(into) + 0.002;
-      gl_FragColor.a = mix(1.0, ${shows.toFixed(2)}, smoothstep(-soft, soft, into));
-      float shore = 1.0 - smoothstep(0.012, 0.012 + soft, abs(into));
-      gl_FragColor = mix(gl_FragColor, vec4(mirror, 1.0), shore * 0.7);`,
-    );
+    shader.fragmentShader = `varying float into;\n${shader.fragmentShader}`
+      .replace('void main() {', `void main() {\n  if (into > ${to.toFixed(3)}) discard;`)
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>\n  gl_FragColor.a = 1.0 - smoothstep(${from.toFixed(3)}, ${to.toFixed(3)}, into);`,
+      );
   };
-  material.customProgramCacheKey = () => `dip ${shows} ${material.type}`;
+  material.customProgramCacheKey = () => `dry ${material.type}`;
   return material;
 }
-/** Drawn after the puddles, as everything that can be seen through is. */
-const LYING = { surface: dip(toon({ vertexColors: true }), 0.5), line: dip(makeOutline(OUTLINE_WIDTH * 0.6), 0.32) };
+const LYING = {
+  surface: dry(toon({ vertexColors: true }), FADES.surface),
+  line: dry(makeOutline(OUTLINE_WIDTH * 0.6), FADES.line),
+};
 
 /** Something long and thin along z that somebody dropped: it falls over, lies there for a while, and disappears. */
 export class Litter {
@@ -76,6 +77,8 @@ export class Litter {
   private long: number;
   /** How many of its ripples there were. */
   private ripples = 0;
+  /** What the water shows of it. */
+  private sunk: Sunk | null = null;
   private falls: number;
   private from = new THREE.Vector3();
   private to = new THREE.Vector3();
@@ -146,17 +149,24 @@ export class Litter {
     this.age += seconds;
     this.place();
     this.looked += seconds;
+    if (this.sunk) this.sunk.shows = 1 - smooth(LIES, LIES + GOES, this.age);
     if (!this.isDown || this.looked < LOOKS) return;
     this.looked = 0;
+    let deepest = -1;
     for (const { geometry } of this.parts) {
       const places = geometry.getAttribute('position');
       const wet = geometry.getAttribute('wet');
       for (let i = 0; i < places.count; i++) {
         const { x, z } = this.at(places.getZ(i) - this.middle);
         wet.setX(i, depthInPuddle(x, z));
+        deepest = Math.max(deepest, wet.getX(i));
       }
       wet.needsUpdate = true;
     }
+    // Even if it's only the tip
+    if (this.sunk || deepest < 0) return;
+    this.sunk = { from: this.at(-this.long / 2), to: this.at(this.long / 2), shows: 1 };
+    sunk.add(this.sunk);
   }
 
   /** What it does to the water since the last time: it splashes, and then there are a few rings. */
@@ -175,6 +185,7 @@ export class Litter {
   }
 
   dispose() {
+    if (this.sunk) sunk.delete(this.sunk);
     for (const { geometry } of this.parts) geometry.dispose();
   }
 

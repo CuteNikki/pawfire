@@ -8,6 +8,8 @@ import { painted } from './painted';
 import { snowy } from './settled';
 import { outlined, toon } from './toon';
 
+/** Of the sticks that food is on. */
+export const STICK_COLOR = '#8d6242';
 /** The bark is as plain as that of the trees. */
 const COLORS = {
   bark: '#7a5238',
