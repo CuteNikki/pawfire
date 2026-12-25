@@ -675,9 +675,9 @@ const RECIPES = {
   gull: { group: 'nature', level: 0.08, varies: 0.06, files: recordings('gull', 4) },
   owl: { group: 'nature', level: 0.18, variants: 2, varies: 0.06, make: owl },
   /** Lightning that's close, and how it rolls away. */
-  strike: { group: 'nature', level: 0.75, varies: 0.06, files: recordings('strike', 4) },
+  strike: { group: 'nature', level: 0.95, varies: 0.06, files: recordings('strike', 6) },
   /** From further away, where only the rumbling is left. */
-  thunder: { group: 'nature', level: 0.75, varies: 0.1, files: recordings('thunder', 3) },
+  thunder: { group: 'nature', level: 0.9, varies: 0.1, files: recordings('thunder', 8) },
 } as const satisfies Record<string, Made | Recorded>;
 
 export type SoundName = keyof typeof RECIPES;
