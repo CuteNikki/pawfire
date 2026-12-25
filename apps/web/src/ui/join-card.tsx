@@ -38,7 +38,7 @@ export function JoinCard({ session }: { session: Session | null }) {
           <CardHeader className='px-4 max-md:sr-only md:px-6'>
             <CardTitle>
               <h1>
-                <Logo className='-ml-1.5 h-14' />
+                <Logo className='mx-auto h-14' />
               </h1>
             </CardTitle>
           </CardHeader>

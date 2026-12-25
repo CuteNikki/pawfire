@@ -149,7 +149,7 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
       {page === 'list' && (
         <DialogContent {...shared} className='sm:max-w-xs' onKeyDown={moveFocus}>
           <DialogTitle>
-            <Logo className='-ml-1.5 h-12' />
+            <Logo className='mx-auto h-12' />
           </DialogTitle>
           <div className='grid gap-2'>
             <Entry variant='default' onClick={() => onPageChange(null)}>
