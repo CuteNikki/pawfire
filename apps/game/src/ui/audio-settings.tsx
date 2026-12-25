@@ -1,10 +1,12 @@
+import { cn } from 'cn';
+
 import { Slider } from '@/components/ui/slider';
 import type { Settings } from '@/settings';
 import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
 import { SILENT_AT } from '@/voice/hearing';
 
-import { Choices, OptionGroup, Toggle } from './options';
+import { Choices, OptionGroup, Toggle, TOGGLES } from './options';
 
 const CHANNELS = [
   { microphone: 'microphone', volume: 'voiceVolume', to: 'Nearby microphone', from: 'Nearby volume', key: 'V' },
@@ -80,7 +82,7 @@ function Volume({ name, label, disabled }: { name: VolumeName; label: string; di
 function Kinds({ label, kinds }: { label: string; kinds: Partial<Record<SoundKind, string>> }) {
   const silenced = useStore((state) => state.settings.silenced);
   return (
-    <fieldset aria-label={`${label} sounds`} className='grid grid-cols-2 gap-x-6 gap-y-2.5'>
+    <fieldset aria-label={`${label} sounds`} className={cn(TOGGLES, 'grid-cols-2 gap-x-6')}>
       {(Object.keys(kinds) as SoundKind[]).map((kind) => (
         <Toggle
           key={kind}
@@ -107,7 +109,7 @@ export function AudioSettings() {
         <Volume name='mainVolume' label='Everything' />
       </div>
       {MIXED.map(({ name, label, kinds }) => (
-        <div key={name} className='grid content-start gap-4'>
+        <div key={name} className='grid content-start gap-2.5'>
           <Volume name={name} label={label} />
           <Kinds label={label} kinds={kinds} />
         </div>
@@ -130,13 +132,12 @@ export function AudioSettings() {
           disabled={isGuest}
           value={settings.voice}
           onChange={(on) => setSettings({ voice: on })}
-        />
+        >
+          You hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same goes
+          for how they hear you. Your party hears you anywhere, and only when you talk to it.
+          {isGuest && ' Voice chat is only for players with an account. Sign in under Account to use it.'}
+        </Toggle>
       </div>
-      <p className='text-sm text-muted-foreground @lg:col-span-full'>
-        You hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same goes for
-        how they hear you. Your party hears you anywhere, and only when you talk to it.
-        {isGuest && ' Voice chat is only for players with an account. Sign in under Account to use it.'}
-      </p>
       {CHANNELS.map(({ microphone, to, key }) => (
         <Choices
           key={microphone}

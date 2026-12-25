@@ -246,12 +246,11 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
     <>
       <div className='grid content-start gap-4'>
         <Toggle label={touch ? 'Invisible' : 'Invisible (H)'} value={hidden} onChange={(on) => session.setHidden(on)} />
-        <Toggle label={touch ? 'Fly' : 'Fly (G)'} value={flying} onChange={(on) => session.setFlying(on)} />
-        <p className='text-sm text-muted-foreground'>
+        <Toggle label={touch ? 'Fly' : 'Fly (G)'} value={flying} onChange={(on) => session.setFlying(on)}>
           {touch
             ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
             : 'While flying, Space goes up and C down, and Shift is faster. Nothing is in your way.'}
-        </p>
+        </Toggle>
       </div>
       {isDeveloper && <Announce session={session} />}
       {isDeveloper && (

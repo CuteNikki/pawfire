@@ -16,7 +16,7 @@ function Slider({
     <SliderPrimitive.Root
       data-slot='slider'
       className={cn(
-        'relative flex h-8 w-full cursor-pointer touch-none items-center select-none data-disabled:cursor-default data-disabled:opacity-50',
+        'relative flex h-6 w-full cursor-pointer touch-none items-center select-none data-disabled:cursor-default data-disabled:opacity-50',
         className,
       )}
       onValueChange={(values) => {

@@ -1,8 +1,10 @@
+import { cn } from 'cn';
+
 import { keepGraphics } from '@/quality';
 import { QUALITIES, qualityOf, type Quality, type Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { Choices, Toggle } from './options';
+import { Choices, Toggle, TOGGLES } from './options';
 
 const QUALITY_NAMES: Record<Quality | 'custom', string> = {
   low: 'Low',
@@ -11,7 +13,7 @@ const QUALITY_NAMES: Record<Quality | 'custom', string> = {
   custom: 'Custom',
 };
 const AMOUNTS = { few: 'Few', some: 'Some', all: 'All' };
-const TOGGLES = [
+const SHOWN = [
   ['clouds', 'Clouds'],
   ['outlines', 'Outlines'],
   ['animals', 'Animals'],
@@ -89,9 +91,11 @@ export function GraphicsSettings() {
         value={settings.particles}
         onChange={(particles) => choose({ particles })}
       />
-      {TOGGLES.map(([key, label]) => (
-        <Toggle key={key} label={label} value={settings[key]} onChange={(on) => choose({ [key]: on })} />
-      ))}
+      <div className={cn(TOGGLES, 'gap-x-8 @lg:col-span-full @lg:grid-cols-2')}>
+        {SHOWN.map(([key, label]) => (
+          <Toggle key={key} label={label} value={settings[key]} onChange={(on) => choose({ [key]: on })} />
+        ))}
+      </div>
     </>
   );
 }

@@ -6,7 +6,7 @@ import { changePrivacy } from '@/privacy';
 import { useStore } from '@/store';
 
 import { Problem } from './camps';
-import { Choices, Toggle } from './options';
+import { Choices, Toggle, TOGGLES } from './options';
 
 const FROM = [
   { name: 'whispers', label: 'Whispers from' },
@@ -51,7 +51,7 @@ export function PrivacySettings() {
           onChange={(senders) => change({ [name]: senders })}
         />
       ))}
-      <div className='grid content-start gap-4'>
+      <div className={TOGGLES}>
         {REQUESTS.map(({ name, label }) => (
           <Toggle key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })} />
         ))}

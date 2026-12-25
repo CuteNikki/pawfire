@@ -25,7 +25,7 @@ export function OptionGroup({
 }) {
   return (
     <fieldset disabled={disabled} className='transition-opacity disabled:opacity-40'>
-      <legend className='mb-2 text-sm font-bold'>
+      <legend className='mb-1.5 text-sm font-bold'>
         {label}: <span className='text-muted-foreground'>{value}</span>
       </legend>
       {children}
@@ -158,19 +158,39 @@ export function Toggle({
   value,
   disabled,
   onChange,
+  children,
 }: {
   label: string;
   value: boolean;
   disabled?: boolean;
   onChange: (value: boolean) => void;
+  /** What to know about it. */
+  children?: ReactNode;
 }) {
   const id = useId();
+  const about = `${id}-about`;
   return (
-    <div className='flex items-center justify-between'>
-      <label htmlFor={id} className={cn('flex-1 text-sm font-bold', !disabled && 'cursor-pointer')}>
-        {label}
-      </label>
-      <Switch id={id} checked={value} disabled={disabled} onCheckedChange={onChange} />
+    <div className='grid content-start gap-1'>
+      <div className='flex items-center justify-between'>
+        <label htmlFor={id} className={cn('flex-1 text-sm font-bold', !disabled && 'cursor-pointer')}>
+          {label}
+        </label>
+        <Switch
+          id={id}
+          aria-describedby={children ? about : undefined}
+          checked={value}
+          disabled={disabled}
+          onCheckedChange={onChange}
+        />
+      </div>
+      {children && (
+        <p id={about} className='text-sm text-muted-foreground'>
+          {children}
+        </p>
+      )}
     </div>
   );
 }
+
+/** Several to turn on and off, closer together than what else there is. */
+export const TOGGLES = 'grid content-start gap-y-2.5';
