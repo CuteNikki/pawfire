@@ -97,8 +97,8 @@ export const SPOTS = {
   ],
 } as const;
 
-/** Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `most` this much on slopes, or people would just walk over it. */
-const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14 };
+/** Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `most` this much on slopes, and only so `low` for those who come from further up, or they'd just walk over it. */
+const BEDDED = { half: 0.85, side: 0.12, sunk: 0.05, most: 0.14, beyond: 0.55, low: 0.2 };
 
 /** Half the width of the ways, in metres. */
 const WAY = { main: 1.4, trail: 1 };
@@ -170,6 +170,15 @@ const SHORE = { low: 0.45, high: 0.95, least: 0.05, slope: 0.5, reach: 4, water:
 const ATTEMPTS = 24;
 const WHOLE = 0.9;
 
+/** How deep holes in the shallows are at most, in metres. */
+const FILLED = 0.6;
+const BESIDE = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
 /** How wide the squares are that things are sorted into, to find those close to a spot. */
 const NEARBY = 4;
 const NOTHING: readonly Prop[] = [];
@@ -233,7 +242,7 @@ export class Land {
     this.coast = coast;
     this.river = river;
     this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
-    this.terrain = new Field(plan.half, (x, z) => shallows(this.beach.get(x, z)));
+    this.terrain = this.makeTerrain();
     this.crossings = bridges.map((bridge) => beside(bridge, bridge.rotation, bridge.length / 2));
     this.hills = this.placeHills(randomFor(5));
 
@@ -285,7 +294,7 @@ export class Land {
     if (crossed.length < bridges.length) {
       // The banks are gentle again where there's none
       this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
-      this.terrain = new Field(plan.half, (x, z) => shallows(this.beach.get(x, z)));
+      this.terrain = this.makeTerrain();
     }
     this.trodden = new Field(plan.half, (x, z) =>
       Math.min(...this.ways.map(({ spots, half }) => distanceTo(spots, { x, z }) - half), 20),
@@ -471,7 +480,7 @@ export class Land {
 
   /** Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air. */
   private placeLog(at: Point, radius: number, rotation: number, scale: number): Prop {
-    const { half, side, sunk, most } = BEDDED;
+    const { half, side, sunk, most, beyond, low } = BEDDED;
     const log = this.place('log', at, radius, rotation, scale);
     const below = [half, -half].flatMap((along) =>
       [side, -side].map((aside) => {
@@ -480,7 +489,17 @@ export class Land {
         return this.terrainHeight(x, z);
       }),
     );
-    return { ...log, y: Math.max(log.y - most, Math.min(log.y, ...below) - sunk) };
+    // From further up on a slope it still has to be too high to walk over
+    const around = [
+      [0, beyond],
+      [0, -beyond],
+      [half + beyond, 0],
+      [-half - beyond, 0],
+    ] as const;
+    const uphill = Math.max(
+      ...around.map(([along, aside]) => this.terrainHeight(...spread(beside(at, rotation, aside, along)))),
+    );
+    return { ...log, y: Math.min(log.y, Math.max(log.y - most, uphill - low, Math.min(log.y, ...below) - sunk)) };
   }
 
   /** A spot at the camp, by where it is when the path to the dock is ahead. */
@@ -494,6 +513,33 @@ export class Land {
     const coast = new Field(plan.half, makeCoast(coasts, plan));
     const river = makeRiver(rivers, coast, plan);
     return [coast, river, river ? placeBridges(bridges, river, coast, plan) : []] as const;
+  }
+
+  /** Deep water is always a part of the open sea: holes in the shallows of a bay are filled up. */
+  private makeTerrain() {
+    const { half } = this.plan;
+    const height = (x: number, z: number) => shallows(this.beach.get(x, z));
+    // From a corner, far out at sea, to wherever it stays deep
+    const side = half * 2 + 1;
+    const open = new Uint8Array(side * side);
+    const left = [0];
+    open[0] = 1;
+    for (let i = left.pop(); i !== undefined; i = left.pop()) {
+      const [column, row] = [i % side, Math.floor(i / side)];
+      for (const [dx, dz] of BESIDE) {
+        const [x, z] = [column + dx, row + dz];
+        const at = z * side + x;
+        if (x < 0 || z < 0 || x >= side || z >= side || open[at] || height(x - half, z - half) > -FILLED) continue;
+        open[at] = 1;
+        left.push(at);
+      }
+    }
+    return new Field(half, (x, z) => {
+      const own = height(x, z);
+      if (own > -FILLED) return own;
+      const [column, row] = [Math.round(x + half), Math.round(z + half)];
+      return open[row * side + column] ? own : -FILLED;
+    });
   }
 
   private rawBeach(x: number, z: number) {

@@ -169,3 +169,13 @@ test('bare ground is uneven, but never far from the ways and clearings that are 
   for (const { spots } of land.ways)
     for (const { x, z } of spots.slice(4, -4)) expect(land.bareDistance(x, z)).toBeLessThan(0.6);
 });
+
+test('rivers flow into the sea, not along the beach, and deep water is always a part of it', () => {
+  for (const land of LANDS) {
+    const close = land.river?.bends.filter(({ x, z }) => Math.abs(land.coastDistance(x, z) + 6) < 8) ?? [];
+    // Up to two mouths
+    expect(close.length * 2.5).toBeLessThan(55);
+    const bay = land.river?.bends.filter(({ x, z }) => land.coastDistance(x, z) < -8 && land.isDeep(x, z)) ?? [];
+    expect(bay).toEqual([]);
+  }
+});

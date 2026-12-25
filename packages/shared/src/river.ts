@@ -18,6 +18,12 @@ const BED = 0.72;
 /** How far its banks go up beside the water, in metres, and how far next to a bridge. */
 const BANKS = { steep: 2.6, gentle: 8.5, wide: 13, bridge: 2.5 };
 
+/**
+ * This close to the coast, in metres, a river turns to the sea, for as much of that as it can on each metre. It doesn't
+ * flow `along` it for longer than that before it's there.
+ */
+const COAST = { near: 17, there: 9, turns: 0.16, along: 32 };
+
 /** Nobody asks about anything further away from it than this, in metres. */
 const REACH = 24;
 const SQUARE = 8;
@@ -124,6 +130,7 @@ function follow(
 ) {
   const spots: Point[] = [];
   let { x, z } = start;
+  let close = 0;
   for (let along = STEP; along < most; along += STEP) {
     turn += wind(along) * STEP;
     // Around the camp, not through it
@@ -132,6 +139,16 @@ function follow(
       const side = sin(turn - out) < 0 ? -1 : 1;
       const wanted = out + side * (Math.PI / 2 - 0.35);
       turn += atan2(sin(wanted - turn), cos(wanted - turn)) * smoothstep(least + 5, least, far) * 0.6;
+    }
+    // Straight into the sea once it's close, or it would flow along the beach
+    const near = smoothstep(-COAST.near, -COAST.there, shore(x, z));
+    if (near > 0) {
+      const sea = atan2(shore(x + 3, z) - shore(x - 3, z), shore(x, z + 3) - shore(x, z - 3));
+      const off = atan2(sin(sea - turn), cos(sea - turn));
+      const most = COAST.turns * STEP * near;
+      turn += Math.min(most, Math.max(-most, off));
+      close += STEP;
+      if (close > COAST.along) return { spots, reaches: false };
     }
     x += sin(turn) * STEP;
     z += cos(turn) * STEP;
@@ -147,7 +164,7 @@ export function makeRiver(random: () => number, coast: Field, plan: Plan) {
   const shore = (x: number, z: number) => coast.get(x, z);
   const hasPond = random() < 0.4;
   let best: { river: River; score: number } | null = null;
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 80; attempt++) {
     const out = random() * Math.PI * 2;
     const reach = between(random, least + 2, closest);
     const start = { x: sin(out) * reach, z: cos(out) * reach };
