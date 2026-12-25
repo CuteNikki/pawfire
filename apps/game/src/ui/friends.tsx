@@ -163,7 +163,7 @@ function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Frien
 }
 
 /** Someone who wants to be friends. */
-function AskingRow({ one, run }: { one: Acquaintance; run: Run }) {
+export function AskingRow({ one, run }: { one: Acquaintance; run: Run }) {
   const [blocking, setBlocking] = useState(false);
   return (
     <Row one={one} buttons={<MoreButton name={one.name} open={blocking} onClick={() => setBlocking(!blocking)} />}>

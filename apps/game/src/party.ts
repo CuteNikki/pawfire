@@ -122,7 +122,7 @@ export const setComesAlong = (comesAlong: boolean) => change('PUT', '', { comesA
 /** Tells in the chat what happened. */
 export function hearFromParty({ kind, name, camp }: PartyNews) {
   const lines = {
-    invited: `${name} invites you to their party. Answer under Menu > Party`,
+    invited: `${name} invites you to their party. Answer in the list of players`,
     joined: `${name} joined the party`,
     left: `${name} left the party`,
     declined: `${name} doesn't want to join the party right now`,

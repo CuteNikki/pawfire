@@ -1,7 +1,7 @@
 import { Crown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { PARTY_SIZE, type Party, type PartyMember, type PublicParty } from '@campfire/shared';
+import { PARTY_SIZE, type Party, type PartyInvite, type PartyMember, type PublicParty } from '@campfire/shared';
 import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import {
@@ -232,6 +232,28 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
   );
 }
 
+/** Someone who wants the player in their party. */
+export function InviteRow({ invite, run }: { invite: PartyInvite; run: Run }) {
+  return (
+    <Row one={invite}>
+      <div className='grid grid-cols-2 gap-2'>
+        <Button type='button' size='sm' className='font-bold' onClick={() => run(joinParty(invite))}>
+          Join party
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          className='font-bold'
+          onClick={() => run(declineParty(invite))}
+        >
+          Decline
+        </Button>
+      </div>
+    </Row>
+  );
+}
+
 /** Those who stay together wherever they go, or the parties there are to join. */
 export function PartyPage({ onJoin }: { onJoin: (target: Target | null) => void }) {
   const party = useStore((state) => state.party);
@@ -249,22 +271,7 @@ export function PartyPage({ onJoin }: { onJoin: (target: Target | null) => void 
         <Problem>{failed ? "That didn't work. Try again in a moment." : error}</Problem>
         <Section title='Invite you to their party'>
           {invites.map((invite) => (
-            <Row key={invite.id} one={invite}>
-              <div className='grid grid-cols-2 gap-2'>
-                <Button type='button' size='sm' className='font-bold' onClick={() => run(joinParty(invite))}>
-                  Join party
-                </Button>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  className='font-bold'
-                  onClick={() => run(declineParty(invite))}
-                >
-                  Decline
-                </Button>
-              </div>
-            </Row>
+            <InviteRow key={invite.id} invite={invite} run={run} />
           ))}
         </Section>
         {party ? (

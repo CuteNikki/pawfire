@@ -13,6 +13,10 @@ import type { Session } from '@/session';
 import { useMenuSound } from '@/sound/interface';
 import { myRole, useStore, type Someone } from '@/store';
 
+import { Problem } from './camps';
+import { AskingRow } from './friends';
+import { InviteRow } from './party';
+import { Section, type Run } from './people';
 import { RoleBadge } from './role-badge';
 
 /** Whether Tab is held. Whoever is going through the buttons with it keeps it for that. */
@@ -231,6 +235,34 @@ function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, is
   );
 }
 
+/** Those who wait for an answer, which the number on the button is about. */
+function Asks() {
+  const invites = useStore((state) => state.partyInvites);
+  const asking = useStore(({ friends }) => friends?.asking) ?? [];
+  const [failed, setFailed] = useState(false);
+  if (!invites.length && !asking.length) return null;
+
+  const run: Run = (action) => {
+    setFailed(false);
+    void action.then((worked) => setFailed(!worked));
+  };
+  return (
+    <div className='grid grid-cols-1 gap-4 border-b p-3.5'>
+      <Problem>{failed ? "That didn't work. Try again in a moment." : null}</Problem>
+      <Section title='Invite you to their party'>
+        {invites.map((invite) => (
+          <InviteRow key={invite.id} invite={invite} run={run} />
+        ))}
+      </Section>
+      <Section title='Want to be friends'>
+        {asking.map((one) => (
+          <AskingRow key={one.id} one={one} run={run} />
+        ))}
+      </Section>
+    </div>
+  );
+}
+
 /** How many players there are. Click it, or hold Tab, to see who. */
 export function PlayerList({ session }: { session: Session }) {
   const players = useStore((state) => state.players);
@@ -271,25 +303,28 @@ export function PlayerList({ session }: { session: Session }) {
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
-        <p className='truncate px-3.5 pt-3 font-bold'>{about?.name}</p>
-        <ul className='flex scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col overflow-y-auto p-2'>
-          {rows.map(([id, someone]) => (
-            <PlayerRow
-              key={id}
-              session={session}
-              id={id}
-              someone={someone}
-              isYou={id === you}
-              onWhisper={() => {
-                setClicked(false);
-                useStore.setState({ whisperTo: { ...whispered(id, someone.name), write: true }, toParty: false });
-              }}
-            />
-          ))}
-        </ul>
-        {rows.length === 1 && (
-          <p className='px-3.5 pb-3 text-sm text-muted-foreground'>Nobody else is here right now.</p>
-        )}
+        <div className='scrollbar-thin [scrollbar-color:var(--input)_transparent] overflow-y-auto'>
+          <Asks />
+          <p className='truncate px-3.5 pt-3 font-bold'>{about?.name}</p>
+          <ul className='flex flex-col p-2'>
+            {rows.map(([id, someone]) => (
+              <PlayerRow
+                key={id}
+                session={session}
+                id={id}
+                someone={someone}
+                isYou={id === you}
+                onWhisper={() => {
+                  setClicked(false);
+                  useStore.setState({ whisperTo: { ...whispered(id, someone.name), write: true }, toParty: false });
+                }}
+              />
+            ))}
+          </ul>
+          {rows.length === 1 && (
+            <p className='px-3.5 pb-3 text-sm text-muted-foreground'>Nobody else is here right now.</p>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );

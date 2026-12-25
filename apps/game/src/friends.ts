@@ -150,7 +150,7 @@ export function hear(news: FriendNews | null) {
   if (!news) return;
   const { kind, name, camp } = news;
   const lines = {
-    asked: `${name} wants to be friends. Answer under Menu > Friends`,
+    asked: `${name} wants to be friends. Answer in the list of players`,
     accepted: `You and ${name} are friends now`,
     online: `${name} is online`,
     invited: `${name} invites you to ${camp}. Join under Menu > Friends`,
