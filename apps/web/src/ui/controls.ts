@@ -22,6 +22,7 @@ export const CONTROLS: Record<Device, Controls> = {
       ['Q', 'Emotes'],
       ['E', 'Interact'],
       ['Enter', 'Chat'],
+      ['Esc', 'Menu'],
     ],
     more: [
       ['Scroll', 'Zoom'],
@@ -30,7 +31,6 @@ export const CONTROLS: Record<Device, Controls> = {
       ['R', 'Accept a hug'],
       ['T', 'Lantern or torch'],
       ['Tab', 'See who is here'],
-      ['Esc', 'Menu, and the cursor back'],
     ],
   },
   pad: {

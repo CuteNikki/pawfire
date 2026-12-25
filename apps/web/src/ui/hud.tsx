@@ -1,5 +1,5 @@
-import { ChevronsUp, Flame, LogOut, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronsUp, Flame, Menu as MenuIcon, MessageCircle, Smile } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { EMOTES, type PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
@@ -66,13 +66,6 @@ export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheel, setWheel] = useState<'emotes' | 'interact' | null>(null);
   const [menu, setMenu] = useState<MenuPage | null>(null);
-  /** The menu's button, if the keyboard pressed it, for the focus to go back to. */
-  const opener = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    if (menu !== null) return;
-    opener.current?.focus();
-    opener.current = null;
-  }, [menu]);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
   const pick = useCallback((emote: PickedEmote) => session.emote(emote), [session]);
@@ -112,34 +105,32 @@ export function Hud({ session }: { session: Session }) {
   return (
     <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
       <div className='flex items-center justify-end gap-2'>
-        <PlayerList />
-        <RoundButton label='Emotes (Q)' onClick={() => setWheel('emotes')}>
-          <Smile />
-        </RoundButton>
+        <div className='relative'>
+          <PlayerList />
+          {!touch && <AskingCount className='absolute -top-1 -right-1' />}
+        </div>
         <LightButton session={session} />
-        <RoundButton
-          label='Menu (Esc)'
-          className='pointer-events-auto relative rounded-full bg-card shadow-md'
-          aria-haspopup='dialog'
-          onClick={({ detail, currentTarget }) => {
-            opener.current = detail === 0 ? currentTarget : null;
-            setMenu('list');
-          }}
-        >
-          <MenuIcon />
-          <AskingCount className='absolute -top-1 -right-1' />
-        </RoundButton>
-        {/* Small screens have no room for the text field, and leaving is in the menu too */}
-        {touch ? (
-          <RoundButton label='Chat' asChild>
-            <label htmlFor={CHAT_INPUT}>
-              <MessageCircle />
-            </label>
-          </RoundButton>
-        ) : (
-          <RoundButton label='Leave the camp' onClick={() => session.leave()}>
-            <LogOut />
-          </RoundButton>
+        {/* Everyone else has keys for these, and a mouse that looks around instead of clicking */}
+        {touch && (
+          <>
+            <RoundButton label='Emotes' onClick={() => setWheel('emotes')}>
+              <Smile />
+            </RoundButton>
+            <RoundButton label='Chat' asChild>
+              <label htmlFor={CHAT_INPUT}>
+                <MessageCircle />
+              </label>
+            </RoundButton>
+            <RoundButton
+              label='Menu'
+              className='pointer-events-auto relative rounded-full bg-card shadow-md'
+              aria-haspopup='dialog'
+              onClick={() => setMenu('list')}
+            >
+              <MenuIcon />
+              <AskingCount className='absolute -top-1 -right-1' />
+            </RoundButton>
+          </>
         )}
       </div>
       {touch && menu === null && <JumpButton session={session} />}
