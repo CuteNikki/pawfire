@@ -14,6 +14,7 @@ const KEYS: Partial<Record<Button, { code: string; key: string }>> = {
   l1: { code: 'KeyQ', key: 'q' },
   r1: { code: 'KeyT', key: 't' },
   l2: { code: 'KeyV', key: 'v' },
+  left: { code: 'KeyB', key: 'b' },
   view: { code: 'Tab', key: 'Tab' },
   menu: { code: 'Escape', key: 'Escape' },
 };

@@ -86,7 +86,7 @@ export function Entries({
   const name = useStore((state) => cleanText(state.name, MAX_NAME_LENGTH));
   const look = useStore((state) => state.look);
   const found = useStore((state) => FINDS.filter((find) => state.catches[find]).length);
-  const asks = useStore((state) => Boolean(state.friends?.asking.length));
+  const asks = useStore((state) => Boolean(state.friends?.asking.length || state.partyInvites.length));
   const friendStatus = useFriendStatus();
   return (
     <div className='grid gap-1 small:grid-cols-2 small:gap-2'>

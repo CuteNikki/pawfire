@@ -20,6 +20,8 @@ export interface Friend extends Acquaintance {
   camp: { code: string | null; name: string } | null;
   /** Whether they've asked whoever asks to come there. */
   invites: boolean;
+  /** Whether they are in the same party, or have been invited to it. */
+  inParty: boolean;
 }
 
 /** Someone who can't come to a player's camp, ask to be friends or talk to them. */

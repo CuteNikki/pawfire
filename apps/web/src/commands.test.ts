@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { isQuestion, readCommand, suggest } from './commands';
+import { isQuestion, NOBODY, readCommand, suggest, type Circle, type Someone } from './commands';
 import { splitMentions } from './mentions';
 
 const [mo, mochi, long] = [
@@ -46,6 +46,8 @@ test('suggests commands, and then names', () => {
   expect(names('/')).toEqual([
     '/whisper',
     '/friend',
+    '/party',
+    '/partychat',
     '/mute',
     '/unmute',
     '/block',
@@ -73,7 +75,7 @@ test('finds friends, and those who are none', () => {
     { id: 'b', name: 'Bo' },
     { id: 'c', name: 'Cy' },
   ];
-  const circle = { friends: [ana], asking: [bo], blocked: [cy] };
+  const circle = { friends: [ana], asking: [bo], blocked: [cy], invites: [], party: [] };
   const friend = (line: string) => readCommand(line, people, circle);
   expect(friend('/friend')).toEqual({ name: 'friend', action: 'list' });
   expect(friend('/friends list')).toEqual({ name: 'friend', action: 'list' });
@@ -184,4 +186,29 @@ test('finds the names in a message', () => {
   expect(mentions('hi @mochi the cat, and @Mo!')).toEqual(['hi ', '[@Mochi the Cat]', ', and ', '[@Mo]', '!']);
   expect(mentions('@Mochis @nobody me@Mo')).toEqual(['@Mochis @nobody me@Mo']);
   expect(splitMentions('', people)).toEqual([]);
+});
+
+test('parties have their own words, as in other games', () => {
+  const [ana, bo, cy] = ['Ana', 'Bo', 'Cy'].map((name) => ({ id: name, name })) as [Someone, Someone, Someone];
+  const circle = { ...NOBODY, friends: [ana], invites: [bo], party: [cy] };
+  const party = (line: string, one: Circle = circle) => readCommand(line, [], one);
+  expect(party('/party')).toEqual({ name: 'party', action: 'list' });
+  expect(party('/p warp')).toEqual({ name: 'party', action: 'warp' });
+  expect(party('/p invite @Ana')).toEqual({ name: 'party', action: 'invite', to: ana });
+  expect(party('/party promote cy')).toEqual({ name: 'party', action: 'promote', to: cy });
+  expect(party('/party accept')).toEqual({ name: 'party', action: 'accept', to: bo });
+  for (const line of ['/party dance', '/party invite', '/party invite Bo', '/party kick Ana'])
+    expect(party(line)).toEqual({ error: expect.any(String) });
+  expect(party('/party accept', NOBODY)).toEqual({ error: expect.any(String) });
+  expect(party('/pc hello @Ana')).toEqual({ name: 'partychat', text: 'hello @Ana' });
+  expect(party('/pc')).toEqual({ name: 'partychat', text: '' });
+
+  const found = (typed: string) =>
+    suggest(typed, [], circle).map((one) =>
+      'word' in one ? one.word : 'someone' in one ? one.someone.name : one.kind,
+    );
+  expect(found('/party ')).toEqual(['invite', 'accept', 'decline', 'leave', 'warp', 'promote', 'kick', 'list']);
+  expect(found('/p k')).toEqual(['kick']);
+  expect(found('/p kick ')).toEqual(['Cy']);
+  expect(found('/party invite @a')).toEqual(['Ana']);
 });

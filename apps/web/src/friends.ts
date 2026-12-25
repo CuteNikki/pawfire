@@ -3,7 +3,7 @@ import type { Acquaintance, AskResult, BlockResult, FriendNews, FriendsAnswer } 
 import { addLine, useStore } from './store';
 
 const ADDRESS = '/api/friends';
-const FAILED = "That didn't work. Try again in a moment.";
+export const FAILED = "That didn't work. Try again in a moment.";
 
 /** What someone is to the player. */
 export type Relation = 'friend' | 'asking' | 'asked' | 'blocked';
@@ -30,7 +30,7 @@ export function relationTo(player: string, friends = useStore.getState().friends
   return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
 }
 
-async function send(method: string, address: string, body?: unknown) {
+export async function send(method: string, address: string, body?: unknown) {
   try {
     const response = await fetch(address, { method, ...(body !== undefined && { body: JSON.stringify(body) }) });
     return response.ok ? ((await response.json()) as Record<string, unknown>) : null;

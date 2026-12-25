@@ -96,7 +96,7 @@ interface RowProps {
 function PlayerRow({ id, someone: { name, isOwner, portrait }, isYou, onWhisper }: RowProps) {
   const hasAccounts = useStore((state) => state.account !== null);
   const isBlocked = useStore(({ friends }) => relationTo(id, friends) === 'blocked');
-  const hasVoice = useStore((state) => state.hasVoice);
+  const hasVoice = useStore((state) => state.channels.near !== null);
   const isMuted = useStore((state) => id in state.muted);
   const [open, setOpen] = useState(false);
   return (
@@ -210,7 +210,7 @@ export function PlayerList() {
               isYou={id === you}
               onWhisper={() => {
                 setClicked(false);
-                useStore.setState({ whisperTo: { id, name: someone.name, write: true } });
+                useStore.setState({ whisperTo: { id, name: someone.name, write: true }, toParty: false });
               }}
             />
           ))}

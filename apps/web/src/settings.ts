@@ -29,10 +29,12 @@ export interface Settings {
   fieldOfView: number;
   /** Whether the player hears others and can talk to them. */
   voice: boolean;
-  /** Whether it's on while they hold a key, or all the time. */
+  /** Whether it's on while they hold a key, or all the time: for those close by, and for their party. */
   microphone: 'push' | 'open';
+  partyMicrophone: 'push' | 'open';
   /** How loud others are, in percent. */
   voiceVolume: number;
+  partyVolume: number;
 }
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -90,7 +92,9 @@ export const DEFAULT_SETTINGS: Settings = {
   fieldOfView: FIELD_OF_VIEW.usual,
   voice: true,
   microphone: 'push',
+  partyMicrophone: 'push',
   voiceVolume: 100,
+  partyVolume: 100,
 };
 
 /** The share of the screen's pixels, along each side, that get drawn. */
@@ -125,6 +129,8 @@ export function qualityOf(settings: Settings): Quality | null {
   return names.find((name) => keys.every((key) => settings[key] === QUALITIES[name][key])) ?? null;
 }
 
+const PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
+
 const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
@@ -149,7 +155,9 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   ),
   voice: [true, false],
   microphone: ['push', 'open'],
-  voiceVolume: Array.from({ length: 101 }, (_, percent) => percent),
+  partyMicrophone: ['push', 'open'],
+  voiceVolume: PERCENT,
+  partyVolume: PERCENT,
 };
 
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */

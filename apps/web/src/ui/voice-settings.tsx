@@ -1,42 +1,63 @@
 import { Slider } from '@/components/ui/slider';
+import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 import { SILENT_AT } from '@/voice/hearing';
 
 import { Choices, OptionGroup, Toggle } from './options';
 
+const CHANNELS = [
+  { microphone: 'microphone', volume: 'voiceVolume', to: 'Nearby microphone', from: 'Nearby volume', key: 'V' },
+  {
+    microphone: 'partyMicrophone',
+    volume: 'partyVolume',
+    to: 'Party microphone',
+    from: 'Party volume',
+    key: 'B',
+  },
+] as const satisfies { microphone: keyof Settings; volume: keyof Settings; to: string; from: string; key: string }[];
+
 /** Whether and how the player talks with others. */
 export function VoiceSettings() {
-  const { voice, microphone, voiceVolume } = useStore((state) => state.settings);
+  const settings = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
-  const hold = microphone === 'push' && device === 'keys' ? 'hold V' : undefined;
-  const volume = `${voiceVolume}%`;
+  const disabled = !settings.voice;
   return (
     <>
       <p className='text-sm text-muted-foreground @lg:col-span-full'>
-        You only hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same
-        goes for how they hear you.
+        You hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same goes for
+        how they hear you. Your party hears you anywhere, and only when you talk to it.
       </p>
-      <Toggle label='Voice chat' value={voice} onChange={(on) => setSettings({ voice: on })} />
-      <OptionGroup label='Volume' value={volume} disabled={!voice}>
-        <Slider
-          aria-label='Volume'
-          aria-valuetext={volume}
-          max={100}
-          step={5}
-          disabled={!voice}
-          value={[voiceVolume]}
-          onValueChange={([picked = 100]) => setSettings({ voiceVolume: picked })}
+      <div className='@lg:col-span-full'>
+        <Toggle label='Voice chat' value={settings.voice} onChange={(on) => setSettings({ voice: on })} />
+      </div>
+      {CHANNELS.map(({ microphone, to, key }) => (
+        <Choices
+          key={microphone}
+          label={to}
+          names={{ push: 'Push to talk', open: 'Always on' }}
+          options={['push', 'open']}
+          value={settings[microphone]}
+          note={settings[microphone] === 'push' && device === 'keys' ? `hold ${key}` : undefined}
+          disabled={disabled}
+          onChange={(picked) => setSettings({ [microphone]: picked })}
         />
-      </OptionGroup>
-      <Choices
-        label='Microphone'
-        names={{ push: 'Push to talk', open: 'Always on' }}
-        options={['push', 'open']}
-        value={microphone}
-        note={hold}
-        disabled={!voice}
-        onChange={(picked) => setSettings({ microphone: picked })}
-      />
+      ))}
+      {CHANNELS.map(({ volume, from }) => {
+        const percent = `${settings[volume]}%`;
+        return (
+          <OptionGroup key={volume} label={from} value={percent} disabled={disabled}>
+            <Slider
+              aria-label={from}
+              aria-valuetext={percent}
+              max={100}
+              step={5}
+              disabled={disabled}
+              value={[settings[volume]]}
+              onValueChange={([picked = 100]) => setSettings({ [volume]: picked })}
+            />
+          </OptionGroup>
+        );
+      })}
     </>
   );
 }

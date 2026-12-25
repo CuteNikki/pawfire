@@ -17,6 +17,7 @@ import { InteractWheel } from './interact-wheel';
 import { Menu } from './menu';
 import type { MenuPage } from './menu-pages';
 import { OfferButton } from './offer';
+import { PartyList } from './party-list';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 import { TalkButton } from './talk-button';
@@ -105,12 +106,18 @@ export function Hud({ session }: { session: Session }) {
 
   return (
     <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
-      <div className='flex items-center justify-end gap-2'>
+      <div className='relative flex items-center justify-end gap-2'>
+        <div className='absolute top-full right-0 flex flex-col items-end gap-2 pt-2'>
+          {/* Small phones have no room for it in the row */}
+          {touch && <TalkButton session={session} kind='party' />}
+          <PartyList session={session} />
+        </div>
         <div className='relative'>
           <PlayerList />
           {!touch && <AskingCount className='absolute -top-1 -right-1' />}
         </div>
-        <TalkButton session={session} />
+        {!touch && <TalkButton session={session} kind='party' />}
+        <TalkButton session={session} kind='near' />
         <LightButton session={session} />
         {/* Everyone else has keys for these, and a mouse that looks around instead of clicking */}
         {touch && (

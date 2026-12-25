@@ -7,6 +7,7 @@ import type {
   Player,
   RuleChange,
   Season,
+  ServerEvent,
   SkyChange,
   TimeChange,
   Touch,
@@ -15,11 +16,12 @@ import type {
 
 import { NO_SUCH_CAMP, setTarget, type Target } from './camps';
 import { buzz } from './device';
-import { hear, relationTo } from './friends';
+import { hear, readFriends, relationTo } from './friends';
 import { Game } from './game/game';
 import { Connection } from './net/connection';
+import { hearFromParty } from './party';
 import { readBrowser } from './storage';
-import { applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
+import { addLine, applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
 import { Voice } from './voice/voice';
 
 const ERRORS = {
@@ -38,6 +40,8 @@ export class Session {
   private connection: Connection | null = null;
   /** To the camp the player is on their way to, while they are still at another one. */
   private next: Connection | null = null;
+  /** Whom they follow there. */
+  private following: string | null = null;
   private game: Game;
   readonly voice: Voice;
   private unsubscribe: () => void;
@@ -75,9 +79,16 @@ export class Session {
     this.connection = this.connect(target);
   }
 
+  /** Goes where the leader of the party went. */
+  private follow({ name, camp: { code, name: camp } }: Extract<ServerEvent, { type: 'follow' }>) {
+    this.move(code === null ? null : { code, name: camp });
+    this.following = name;
+  }
+
   /** Goes from this camp to another one. The player stays here until they are let in there. */
   move(target: Target | null) {
     this.next?.close();
+    this.following = null;
     useStore.setState({ moving: true, error: null });
     this.next = this.connect(target);
   }
@@ -98,11 +109,25 @@ export class Session {
         if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
         if (connection === this.next) this.arrive();
         if (event.type === 'voice') {
-          this.voice.enter(event);
+          this.voice.enterCamp(event);
+          return;
+        }
+        if (event.type === 'party-voice') {
+          this.voice.enterParty(event.party, event);
+          return;
+        }
+        if (event.type === 'follow') {
+          this.follow(event);
           return;
         }
         this.game.handle(event);
         applyEvent(event);
+        if (event.type === 'party') {
+          if (!event.party) this.voice.leaveParty();
+          // It says who of them is in it
+          void readFriends();
+          if (event.news) hearFromParty(event.news);
+        }
         if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
         // The next time it's this one again, by the name it has now
         if (event.type === 'welcome' || event.type === 'about') {
@@ -117,6 +142,8 @@ export class Session {
         if (connection === this.next) {
           this.next = null;
           useStore.setState({ moving: false, error: ERRORS[reason] });
+          if (this.following) addLine(null, `You couldn't go along with ${this.following}. ${ERRORS[reason]}`, 'error');
+          this.following = null;
           return;
         }
         if (reason === 'gone' || reason === 'blocked') setTarget(null);
@@ -128,23 +155,27 @@ export class Session {
 
   /** The other camp has let the player in, so they leave this one. */
   private arrive() {
-    this.voice.leave();
+    this.voice.leaveCamp();
     this.connection?.close();
     this.connection = this.next;
     this.next = null;
     this.game.stop();
-    useStore.setState({
+    useStore.setState(({ chat }) => ({
       phase: 'playing',
       moving: false,
-      chat: [],
+      // The party goes on
+      chat: chat.filter(({ tone }) => tone === 'party'),
       whisperTo: null,
       lastWhisper: null,
       light: false,
-    });
+    }));
+    if (this.following) addLine(null, `You went along with ${this.following}`);
+    this.following = null;
   }
 
   private disconnect() {
-    this.voice.leave();
+    this.voice.leaveCamp();
+    this.voice.leaveParty();
     this.connection?.close();
     this.next?.close();
     this.connection = this.next = null;
@@ -154,7 +185,7 @@ export class Session {
   leave(error: string | null = null) {
     this.disconnect();
     this.game.stop();
-    useStore.setState({ phase: 'menu', error, players: {}, camp: null, light: false });
+    useStore.setState({ phase: 'menu', error, players: {}, camp: null, light: false, party: null, partyInvites: [] });
   }
 
   /** To everyone at the camp. */
@@ -271,6 +302,11 @@ export class Session {
   /** To everyone, or only to the player with the id `to`. */
   say(text: string, to?: string) {
     this.connection?.send({ type: 'chat', text, to });
+  }
+
+  /** To the player's party, wherever they are. */
+  sayToParty(text: string) {
+    this.connection?.send({ type: 'party-chat', text });
   }
 
   get currentEmote() {

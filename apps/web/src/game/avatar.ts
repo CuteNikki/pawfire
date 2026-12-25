@@ -26,7 +26,7 @@ import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
 import { Lamp } from './lamp';
-import { Microphone } from './microphone';
+import { MicrophoneMeter } from './microphone';
 import { PLAYBACK_DELAY, RemoteMotion, type ServerClock } from './remote-motion';
 
 const LABEL_HEIGHT = 1.42;
@@ -73,7 +73,7 @@ export class Avatar {
   private bubble = document.createElement('div');
   /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
   private words = document.createElement('div');
-  private microphone = new Microphone();
+  private microphone = new MicrophoneMeter();
   private labelObject: CSS2DObject;
   /** What's special about what they just caught, for the player's own. */
   news: string | null = null;

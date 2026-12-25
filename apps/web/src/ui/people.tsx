@@ -1,0 +1,73 @@
+import { Ellipsis } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import type { Look } from '@campfire/shared';
+import { Button } from '@/components/ui/button';
+
+import { Picture } from './picture';
+
+/** Does something, and shows it if that didn't work. */
+export type Run = (action: Promise<boolean>) => void;
+
+/** Someone, with what can be done about them. */
+export function Row({
+  one: { name, look },
+  mark,
+  status,
+  buttons,
+  children,
+}: {
+  one: { name: string; look: Look | null };
+  /** Beside the name. */
+  mark?: ReactNode;
+  status?: string;
+  buttons?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <li className='grid grid-cols-1 gap-2'>
+      <div className='flex items-center gap-3'>
+        <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
+          {look && <Picture look={look} />}
+        </span>
+        <div className='min-w-0 flex-1 leading-snug'>
+          <p className='flex items-center gap-1.5 font-bold'>
+            <span className='truncate'>{name}</span>
+            {mark}
+          </p>
+          {status && <p className='truncate text-sm text-muted-foreground'>{status}</p>}
+        </div>
+        {buttons}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+export function MoreButton({ name, open, onClick }: { name: string; open: boolean; onClick: () => void }) {
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      size='icon'
+      className='rounded-full'
+      aria-label={`More about ${name}`}
+      title='More'
+      aria-expanded={open}
+      onClick={onClick}
+    >
+      <Ellipsis />
+    </Button>
+  );
+}
+
+/** A few of them, or nothing at all. */
+export function Section({ title, children }: { title: string; children: ReactNode[] }) {
+  if (!children.length) return null;
+  return (
+    <section className='grid grid-cols-1 gap-3'>
+      <h3 className='text-sm font-bold'>{title}</h3>
+      <ul className='grid grid-cols-1 gap-4'>{children}</ul>
+    </section>
+  );
+}

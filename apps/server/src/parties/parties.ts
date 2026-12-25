@@ -51,6 +51,10 @@ export class Parties {
     private now: () => number = () => performance.now(),
   ) {
     friends.onBlocked = (account, other) => this.separate(account, other);
+    friends.isInParty = (account, other) => {
+      const group = this.groupOf(account)?.group;
+      return group !== undefined && (group.invited.has(other) || group === this.groupOf(other)?.group);
+    };
   }
 
   private groupOf(account: string) {

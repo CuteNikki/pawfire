@@ -36,6 +36,8 @@ export class Friends {
   private passing: PassingBlocks;
   /** Hears whom an account has blocked. */
   onBlocked: (account: string, other: string) => void = () => {};
+  /** Whether someone is in an account's party, or has been invited to it. */
+  isInParty: (account: string, other: string) => boolean = () => false;
 
   constructor(
     private store: FriendStore,
@@ -144,6 +146,7 @@ export class Friends {
         isOnline: camp !== undefined,
         camp: shown && { code: shown.code, name: shown.name },
         invites,
+        inParty: this.isInParty(account, other),
       });
     }
     for (const { id, name, look, player } of this.passing.guestsOf(account))

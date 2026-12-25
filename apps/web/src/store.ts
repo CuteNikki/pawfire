@@ -22,6 +22,8 @@ import {
   type Hat,
   type Look,
   type Pace,
+  type Party,
+  type PartyInvite,
   type Person,
   type Season,
   type ServerEvent,
@@ -37,6 +39,7 @@ import { splitMentions, type Part } from './mentions';
 import type { Session } from './session';
 import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
 import { readAccount, readCounter, readGuest } from './storage';
+import type { ChannelKind } from './voice/channel';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
@@ -50,7 +53,7 @@ export interface Someone {
   portrait: string | null;
 }
 
-type Tone = 'whisper' | 'error';
+type Tone = 'whisper' | 'party' | 'error';
 
 export interface ChatLine {
   key: number;
@@ -108,15 +111,18 @@ interface State {
   offer: (Offer & { slot: HTMLElement }) | null;
   /** Whether the player holds their lantern or torch. */
   light: boolean;
-  /** Whether there's voice chat at the camp, and whether the player is in it. */
-  hasVoice: boolean;
-  voice: 'on' | 'off';
-  microphoneOn: boolean;
-  /** Those at the camp whose voice the player doesn't want to hear. */
+  /** The voice chats there are for the player, and whether their microphone is on in them. */
+  channels: Record<ChannelKind, { isConnected: boolean; isOn: boolean } | null>;
+  /** Their party, and those who want them in theirs. */
+  party: Party | null;
+  partyInvites: PartyInvite[];
+  /** Those whose voice the player doesn't want to hear, by their ids at the camp and in the party. */
   muted: Record<string, true>;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: { id: string; name: string; /** Opens the chat to write to them. */ write?: boolean } | null;
+  /** Or whether that's their party. */
+  toParty: boolean;
   /** Who whispered to the player last. */
   lastWhisper: string | null;
 }
@@ -154,12 +160,13 @@ export const useStore = create<State>(() => ({
   neighbor: null,
   offer: null,
   light: false,
-  hasVoice: false,
-  voice: 'off',
-  microphoneOn: false,
+  channels: { near: null, party: null },
+  party: null,
+  partyInvites: [],
   muted: {},
   chat: [],
   whisperTo: null,
+  toParty: false,
   lastWhisper: null,
 }));
 
@@ -273,8 +280,13 @@ export function addLine(name: string | null, text: string, tone?: Tone) {
 
 /** Turns someone's voice off for the player, or on again. */
 export function setMuted(id: string, name: string, on: boolean) {
-  const { [id]: _, ...others } = useStore.getState().muted;
-  useStore.setState({ muted: on ? { ...others, [id]: true } : others });
+  const { muted, party } = useStore.getState();
+  // Someone in the party has two of them
+  const member = party?.members.find((one) => one.id === id || one.player === id);
+  const ids = new Set([id, member?.id, member?.player]);
+  const others = Object.fromEntries(Object.keys(muted).flatMap((one) => (ids.has(one) ? [] : [[one, true as const]])));
+  const theirs = Object.fromEntries([...ids].flatMap((one) => (one ? [[one, true as const]] : [])));
+  useStore.setState({ muted: on ? { ...others, ...theirs } : others });
   addLine(null, on ? `You muted ${name}` : `You unmuted ${name}`);
 }
 
@@ -354,6 +366,16 @@ export function applyEvent(event: ServerEvent) {
       addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : BEGAN[campSeason.season]);
       break;
     }
+    case 'party':
+      useStore.setState({
+        party: event.party,
+        partyInvites: event.invites,
+        ...(!event.party && { toParty: false }),
+      });
+      break;
+    case 'party-chat':
+      addLine(`Party > ${event.name}`, event.text, 'party');
+      break;
     case 'chat':
       if (event.to === undefined) addLine(event.name, event.text);
       else if (event.id === you) addLine(`To @${players[event.to]?.name}`, event.text, 'whisper');

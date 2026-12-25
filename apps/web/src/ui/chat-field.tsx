@@ -17,6 +17,7 @@ import {
 import {
   COMMANDS,
   isQuestion,
+  NOBODY,
   readCommand,
   RULES,
   ruleText,
@@ -32,10 +33,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { acceptFriend, askFriend, blockPlayer, dropFriend, hasAccount, relationTo, unblock } from '@/friends';
 import { isForInterface } from '@/game/controls';
+import {
+  callParty,
+  declineParty,
+  inviteToParty,
+  joinParty,
+  leaveParty,
+  partyOthers,
+  promote,
+  removeFromParty,
+} from '@/party';
 import type { Session } from '@/session';
 import { addLine, setMuted, useStore } from '@/store';
 
 import { statusOf } from './friends';
+import { whereIs } from './party';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
 
 function showHelp() {
@@ -70,6 +82,17 @@ function showFriends() {
   for (const friend of friends) addLine(null, `${friend.name}: ${statusOf(friend)}`);
 }
 
+function showParty() {
+  if (!hasAccount()) return;
+  const { party, partyInvites } = useStore.getState();
+  for (const { name } of partyInvites) addLine(null, `${name} invites you to their party: /party accept ${name}`);
+  if (!party && !partyInvites.length) addLine(null, "You aren't in a party. /party invite @friend starts one");
+  for (const member of party?.members ?? []) {
+    const leads = member.id === party?.leader ? ', leads the party' : '';
+    addLine(null, `${member.name}: ${member.id === party?.you ? 'You' : whereIs(member)}${leads}`);
+  }
+}
+
 /** Changes something about someone, and says how it went. */
 async function tell(action: Promise<boolean>, done: string) {
   if (await action) addLine(null, done);
@@ -86,7 +109,10 @@ export function ChatField({ session }: { session: Session }) {
   const you = useStore((state) => state.you);
   const lastWhisper = useStore((state) => state.lastWhisper);
   const friends = useStore((state) => state.friends);
-  const circle: Circle | undefined = friends ?? undefined;
+  const party = useStore((state) => state.party);
+  const invites = useStore((state) => state.partyInvites);
+  const toParty = useStore((state) => state.toParty);
+  const circle: Circle = { ...NOBODY, ...friends, invites, party: partyOthers({ party }) };
   const device = useStore((state) => state.device);
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -218,6 +244,45 @@ export function ChatField({ session }: { session: Session }) {
     else void tell(dropFriend(to), `You removed ${to.name}`);
   };
 
+  const setParty = (asked: Extract<Asked, { name: 'party' }>) => {
+    write('');
+    if (!('to' in asked)) {
+      if (asked.action === 'list') {
+        showParty();
+        return;
+      }
+      input.current?.blur();
+      void (asked.action === 'leave' ? leaveParty() : callParty());
+      return;
+    }
+    input.current?.blur();
+    if (!hasAccount()) return;
+    const actions = {
+      invite: inviteToParty,
+      accept: joinParty,
+      decline: declineParty,
+      promote,
+      kick: removeFromParty,
+    };
+    void actions[asked.action](asked.to);
+  };
+
+  /** Writes to the party, or has everything go there from now on if there's nothing to write yet. */
+  const writeToParty = (typed: string) => {
+    if (!party) {
+      addLine(null, "You aren't in a party. /party invite @friend starts one", 'error');
+      return;
+    }
+    const message = cleanText(typed, MAX_CHAT_LENGTH);
+    write('');
+    if (!message) {
+      useStore.setState({ toParty: true, whisperTo: null });
+      return;
+    }
+    session.sayToParty(message);
+    input.current?.blur();
+  };
+
   /** Sends what was typed, or keeps it there if something is wrong with it. */
   const submit = () => {
     const asked = readCommand(text, others, circle);
@@ -252,6 +317,14 @@ export function ChatField({ session }: { session: Session }) {
       setMuted(asked.to.id, asked.to.name, asked.name === 'mute');
       return;
     }
+    if (asked?.name === 'party') {
+      setParty(asked);
+      return;
+    }
+    if (asked?.name === 'partychat' || (toParty && !asked)) {
+      writeToParty(asked?.text ?? text);
+      return;
+    }
     if (asked && asked.name !== 'whisper') {
       setFriend(asked);
       return;
@@ -261,7 +334,7 @@ export function ChatField({ session }: { session: Session }) {
       addLine(null, `You blocked ${to.name}. Unblock them first`, 'error');
       return;
     }
-    if (asked) useStore.setState({ whisperTo: to });
+    if (asked) useStore.setState({ whisperTo: to, toParty: false });
     if (to && !players[to.id]) {
       addLine(null, `${to.name} isn't here anymore`, 'error');
       return;
@@ -277,7 +350,7 @@ export function ChatField({ session }: { session: Session }) {
   const complete = (picked: Suggestion) => {
     const rest = text.slice(cursor);
     if (picked.kind === 'whisper') {
-      useStore.setState({ whisperTo: picked.someone });
+      useStore.setState({ whisperTo: picked.someone, toParty: false });
       write(rest.trimStart(), 0);
     } else if (picked.kind === 'mention') {
       const before = `${text.slice(0, picked.from)}@${picked.someone.name} `;
@@ -285,6 +358,10 @@ export function ChatField({ session }: { session: Session }) {
     } else if (picked.kind === 'friend') {
       if (picked.word === 'list') setFriend({ name: 'friend', action: 'list' });
       else write(`/friend ${picked.word} @`);
+    } else if (picked.kind === 'party') {
+      const asked = readCommand(`/party ${picked.word}`, [], circle);
+      if (asked && 'action' in asked && asked.name === 'party') setParty(asked);
+      else write(`/party ${picked.word} @`);
     } else if (picked.kind === 'person') {
       // Only written, as it's worth another look
       write(`${picked.command}@${picked.someone.name}`);
@@ -324,16 +401,16 @@ export function ChatField({ session }: { session: Session }) {
       {suggestions.length > 0 && (
         <Suggestions id={listId} suggestions={suggestions} selected={selected} onPick={complete} />
       )}
-      {whisperTo && (
+      {(whisperTo || toParty) && (
         <span className='ml-1.5 flex max-w-2/5 shrink-0 items-center rounded-full bg-accent pl-2.5 text-sm font-bold text-accent-foreground'>
-          <span className='truncate'>@{whisperTo.name}</span>
+          <span className='truncate'>{whisperTo ? `@${whisperTo.name}` : 'Party'}</span>
           <Button
             type='button'
             variant='ghost'
             size='icon-xs'
             className='rounded-full'
             aria-label='Talk to everyone again'
-            onClick={() => useStore.setState({ whisperTo: null })}
+            onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
           >
             <X />
           </Button>
@@ -347,9 +424,11 @@ export function ChatField({ session }: { session: Session }) {
         placeholder={
           whisperTo
             ? 'Whisper something'
-            : focused || device !== 'keys'
-              ? 'Say something, or / for more'
-              : 'Press Enter to chat'
+            : toParty
+              ? 'Say something to your party'
+              : focused || device !== 'keys'
+                ? 'Say something, or / for more'
+                : 'Press Enter to chat'
         }
         aria-label='Chat message'
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
@@ -372,7 +451,7 @@ export function ChatField({ session }: { session: Session }) {
         onSelect={({ currentTarget }) => setCursor(currentTarget.selectionStart ?? 0)}
         onKeyDown={(event) => {
           const { key } = event;
-          if (key === 'Backspace' && !text) useStore.setState({ whisperTo: null });
+          if (key === 'Backspace' && !text) useStore.setState({ whisperTo: null, toParty: false });
           if (!suggestion || event.nativeEvent.isComposing) return;
           const step = { ArrowDown: 1, ArrowUp: -1 }[key];
           if (step) setSelected((suggestions.indexOf(suggestion) + step + suggestions.length) % suggestions.length);

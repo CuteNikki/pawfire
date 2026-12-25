@@ -32,6 +32,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | R              | Accept a hug from someone with open arms                                                         |
 | T              | Take out your lantern or torch, or put it away                                                   |
 | V              | Talk to those close by, while held                                                               |
+| B              | Talk to your party, while held                                                                   |
 | Tab            | See who is here, while held                                                                      |
 
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
@@ -82,6 +83,13 @@ Blocking someone, from the same places or with `/block @name`, keeps them out of
 hug each other or hear each other's voice, they can't ask to be friends either, and they aren't told. For guests it lasts a day: the server knows them by an id their
 browser gives itself and by their IP address, which it only keeps in memory. That also keeps someone with a blocked account from coming back
 as a guest.
+
+## Parties
+
+Friends can stay together in a party of up to 8, at whichever camps they are: Escape > Friends, the interact wheel or `/party invite @name`
+asks one who is online. When the leader goes to another camp, everyone goes along, unless they have turned that off for themselves. The
+leader can also call everyone (`/party warp`), have someone else lead (`/party promote @name`) or take someone out (`/party kick @name`).
+Hold B to talk only to your party, or write to it with `/pc`. Parties last as long as their members play.
 
 ## Voice chat
 

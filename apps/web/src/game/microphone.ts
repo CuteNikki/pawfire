@@ -13,7 +13,7 @@ const LINES = draw(
 );
 
 /** Shows with someone whose microphone is on, and fills up with how loud they are. */
-export class Microphone {
+export class MicrophoneMeter {
   readonly element = document.createElement('div');
   private fill = document.createElement('div');
 

@@ -1,6 +1,8 @@
+import { cn } from 'cn';
 import { useEffect, useRef, useState } from 'react';
 
 import { useCursor } from '@/mouse';
+import { partyOthers } from '@/party';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
@@ -14,11 +16,13 @@ const FADE_AFTER = 12_000;
 const TONES = {
   plain: 'bg-tag/65',
   whisper: 'bg-accent/90 text-accent-foreground',
+  party: 'bg-primary/85 text-primary-foreground',
   error: 'bg-destructive-fill/90 text-white',
 };
 
 export function Chat({ session }: { session: Session }) {
   const chat = useStore((state) => state.chat);
+  const hasParty = useStore((state) => partyOthers(state).length > 0);
   const [open, setOpen] = useState(false);
   /** The last line there was when the chat faded. A new one brings it back. */
   const [fadedAt, setFadedAt] = useState<number>();
@@ -66,7 +70,13 @@ export function Chat({ session }: { session: Session }) {
         data-keys
         aria-live='polite'
         aria-label='Chat'
-        className={`flex max-h-32 scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-1 rounded-lg text-sm text-tag-foreground transition-opacity duration-500 sm:max-h-48 ${open ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden'} ${faded ? 'opacity-0' : ''}`}
+        className={cn(
+          'flex max-h-32 scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-1 rounded-lg text-sm text-tag-foreground transition-opacity duration-500 sm:max-h-48',
+          open ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden',
+          faded && 'opacity-0',
+          // Next to the pictures of the party, and the microphones of those who talk
+          hasParty && 'touch:max-sm:mr-16',
+        )}
       >
         {(open ? chat : chat.slice(-RECENT_LINES)).map((line) => (
           <li

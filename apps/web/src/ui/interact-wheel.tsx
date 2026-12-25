@@ -1,4 +1,4 @@
-import { Ban, Hand, Heart, MessageCircle, Music, Undo2, UserCheck, UserPlus, Volume2, VolumeX } from 'lucide-react';
+import { Ban, Hand, Headset, Heart, MessageCircle, Music, Undo2, UserPlus, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { askFriend, ASKS, blockPlayer, relationTo, unblockPlayer } from '@/friends';
 import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
+import { inviteToParty } from '@/party';
 import type { Session } from '@/session';
 import { setMuted, useStore } from '@/store';
 
@@ -14,7 +15,7 @@ import { ActionKey } from './key';
 import { blockQuestion, Sure } from './sure';
 import { Wheel, type Slice } from './wheel';
 
-type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'mute' | 'block' | 'unblock';
+type Interaction = 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'block' | 'unblock';
 
 interface Props {
   session: Session;
@@ -32,8 +33,11 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const [blocking, setBlocking] = useState<{ id: string; name: string } | null>(null);
   useCursor(blocking !== null);
   const there = neighbor !== null && name !== undefined;
-  const hasVoice = useStore((state) => state.hasVoice);
+  const hasVoice = useStore((state) => state.channels.near !== null);
   const isMuted = useStore(({ muted }) => neighbor !== null && neighbor.id in muted);
+  /** They can be in the same party. */
+  const friend = useStore(({ friends }) => friends?.friends.find(({ player }) => player && player === neighbor?.id));
+  const inParty = friend?.inParty === true;
   const isBlocked = relation === 'blocked';
   /** Whether they are waiting for a hug. */
   const waits = neighbor?.open === true && !isBlocked;
@@ -57,11 +61,14 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...(hasAccounts
       ? [
-          {
-            id: 'friend' as const,
-            icon: relation === 'friend' ? UserCheck : UserPlus,
-            ...(relation ? ASKS[relation] : { label: 'Add friend' }),
-          },
+          friend
+            ? {
+                id: 'party' as const,
+                label: inParty ? 'In your party' : 'Invite to party',
+                icon: Headset,
+                disabled: inParty,
+              }
+            : { id: 'friend' as const, icon: UserPlus, ...(relation ? ASKS[relation] : { label: 'Add friend' }) },
         ]
       : []),
     ...(hasVoice
@@ -87,10 +94,11 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'pat' || interaction === 'hug') session.touch(interaction);
     else if (!neighbor || !name) return;
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
+    else if (interaction === 'party') void (friend && inviteToParty(friend));
     else if (interaction === 'mute') setMuted(neighbor.id, name, !isMuted);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (interaction === 'block') setBlocking({ id: neighbor.id, name });
-    else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true } });
+    else useStore.setState({ whisperTo: { id: neighbor.id, name, write: true }, toParty: false });
   };
 
   useEffect(() => {

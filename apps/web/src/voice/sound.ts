@@ -39,35 +39,38 @@ export class Meter {
   }
 }
 
-/** Someone else's voice, which comes from where they are. */
+/** Someone else's voice, which comes from where they are, unless it isn't `placed`. */
 export class VoiceSound {
   readonly meter: Meter;
   private source: MediaStreamAudioSourceNode;
-  private panner: PannerNode;
+  private panner: PannerNode | null;
   private gain: GainNode;
   private element = new Audio();
 
-  constructor(context: AudioContext, track: MediaStreamTrack, volume: number) {
+  constructor(context: AudioContext, track: MediaStreamTrack, volume: number, placed: boolean) {
     const stream = new MediaStream([track]);
     // Chrome only plays voices from elsewhere that an element plays too
     this.element.muted = true;
     this.element.srcObject = stream;
     void this.element.play().catch(() => {});
     this.source = context.createMediaStreamSource(stream);
-    this.panner = new PannerNode(context, {
-      panningModel: 'HRTF',
-      distanceModel: 'linear',
-      refDistance: LOUD_UNTIL,
-      maxDistance: SILENT_AT,
-      // Not to be heard before it's known where they are
-      positionZ: SILENT_AT,
-    });
+    this.panner = placed
+      ? new PannerNode(context, {
+          panningModel: 'HRTF',
+          distanceModel: 'linear',
+          refDistance: LOUD_UNTIL,
+          maxDistance: SILENT_AT,
+          // Not to be heard before it's known where they are
+          positionZ: SILENT_AT,
+        })
+      : null;
     this.gain = new GainNode(context, { gain: volume });
-    this.source.connect(this.panner).connect(this.gain).connect(context.destination);
+    (this.panner ? this.source.connect(this.panner) : this.source).connect(this.gain).connect(context.destination);
     this.meter = new Meter(this.source);
   }
 
   move(ears: Ears, voice: { x: number; y: number; z: number }) {
+    if (!this.panner) return;
     const { x, y, z } = around(ears, voice);
     const now = this.panner.context.currentTime;
     this.panner.positionX.setTargetAtTime(x, now, FOLLOWS);
@@ -82,7 +85,7 @@ export class VoiceSound {
   dispose() {
     this.meter.dispose();
     this.source.disconnect();
-    this.panner.disconnect();
+    this.panner?.disconnect();
     this.gain.disconnect();
     this.element.srcObject = null;
   }

@@ -100,6 +100,8 @@ test('a friend who is invited can say yes or no', async () => {
   expect(await parties.invite('anna', 'ben')).toBe('invited');
   expect(await parties.invite('anna', 'ben')).toBe('already');
   expect(anna.party()?.waiting).toEqual(['ben']);
+  expect(friends.isInParty('anna', 'ben')).toBe(true);
+  expect(friends.isInParty('ben', 'anna')).toBe(false);
   expect(ben.invites()).toEqual(['anna']);
   parties.decline('ben', ben.inviteId());
   // Nobody is left in it

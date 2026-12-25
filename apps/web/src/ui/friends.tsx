@@ -1,79 +1,34 @@
-import { Ellipsis, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import type { Acquaintance, Friend } from '@campfire/shared';
 import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { acceptFriend, blockFriend, dropFriend, inviteFriend, readFriends, unblock } from '@/friends';
+import { inviteToParty } from '@/party';
 import { useStore } from '@/store';
 
 import { SignInFirst } from './account';
 import { Problem, useBusy } from './camps';
-import { Picture } from './picture';
+import { PartySections } from './party';
+import { MoreButton, Row, Section, type Run } from './people';
 import { Scrolling } from './settings';
 import { blockQuestion, Sure } from './sure';
 
 /** How often the list is read again while it's open, in ms. News come by themselves while playing. */
 const REFRESH = 5000;
 
-/** How many want to be friends, if anyone does. */
+/** How many want to be friends or have the player in their party, if anyone does. */
 export function AskingCount({ className = '' }: { className?: string }) {
-  const count = useStore((state) => state.friends?.asking.length ?? 0);
+  const count = useStore(({ friends, partyInvites }) => (friends?.asking.length ?? 0) + partyInvites.length);
   if (!count) return null;
   return (
     <span
       className={`grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground tabular-nums ${className}`}
     >
       {count}
-      <span className='sr-only'> want to be friends</span>
+      <span className='sr-only'> waiting for an answer</span>
     </span>
-  );
-}
-
-type Run = (action: Promise<boolean>) => void;
-
-function Row({
-  one: { name, look },
-  status,
-  buttons,
-  children,
-}: {
-  one: Acquaintance;
-  status?: string;
-  buttons?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <li className='grid grid-cols-1 gap-2'>
-      <div className='flex items-center gap-3'>
-        <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
-          {look && <Picture look={look} />}
-        </span>
-        <div className='min-w-0 flex-1 leading-snug'>
-          <p className='truncate font-bold'>{name}</p>
-          {status && <p className='truncate text-sm text-muted-foreground'>{status}</p>}
-        </div>
-        {buttons}
-      </div>
-      {children}
-    </li>
-  );
-}
-
-function MoreButton({ name, open, onClick }: { name: string; open: boolean; onClick: () => void }) {
-  return (
-    <Button
-      type='button'
-      variant='ghost'
-      size='icon'
-      className='rounded-full'
-      aria-label={`More about ${name}`}
-      title='More'
-      aria-expanded={open}
-      onClick={onClick}
-    >
-      <Ellipsis />
-    </Button>
   );
 }
 
@@ -86,13 +41,15 @@ export const statusOf = ({ isOnline, player, camp, invites }: Friend) => {
 };
 
 function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: (target: Target | null) => void }) {
-  const { name, isOnline, player, camp } = friend;
+  const { name, isOnline, player, camp, inParty } = friend;
   const busy = useBusy();
   const here = useStore((state) => state.camp?.about);
   const [more, setMore] = useState<'closed' | 'open' | 'remove' | 'block'>('closed');
   /** The camp they were invited to. */
   const [invited, setInvited] = useState<string | null>();
   const isElsewhere = isOnline && !player;
+  /** Parties are only for those who play, and `player` is only their id at the same camp. */
+  const canInvite = useStore(({ phase }) => phase === 'playing') && isOnline && !inParty;
 
   return (
     <Row
@@ -106,9 +63,9 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
         />
       }
     >
-      {isElsewhere && (camp || here) && more === 'closed' && (
-        <div className='grid auto-cols-fr grid-flow-col gap-2'>
-          {camp && (
+      {(isElsewhere || canInvite) && more === 'closed' && (
+        <div className='grid grid-cols-2 gap-2 *:only:col-span-full *:last:odd:col-span-full empty:hidden'>
+          {isElsewhere && camp && (
             <Button
               type='button'
               size='sm'
@@ -119,7 +76,7 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
               Join
             </Button>
           )}
-          {here && (
+          {isElsewhere && here && (
             <Button
               type='button'
               variant='outline'
@@ -137,6 +94,17 @@ function FriendRow({ friend, run, onJoin }: { friend: Friend; run: Run; onJoin: 
               }}
             >
               {invited === here.code ? 'Invited' : 'Invite here'}
+            </Button>
+          )}
+          {canInvite && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='font-bold'
+              onClick={() => run(inviteToParty(friend))}
+            >
+              Invite to party
             </Button>
           )}
         </div>
@@ -197,16 +165,6 @@ function AskingRow({ one, run }: { one: Acquaintance; run: Run }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode[] }) {
-  if (!children.length) return null;
-  return (
-    <section className='grid grid-cols-1 gap-3'>
-      <h3 className='text-sm font-bold'>{title}</h3>
-      <ul className='grid grid-cols-1 gap-4'>{children}</ul>
-    </section>
-  );
-}
-
 /** Who the player's friends are and where, and who wants to be one. */
 export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void }) {
   const isSignedIn = useStore((state) => state.account === 'signed-in');
@@ -231,6 +189,7 @@ export function FriendList({ onJoin }: { onJoin: (target: Target | null) => void
     <Scrolling>
       <div className='grid min-w-0 grid-cols-1 content-start gap-6'>
         <Problem>{failed ? "That didn't work. Check your connection and try again." : error}</Problem>
+        <PartySections run={run} onJoin={onJoin} />
         <Section title='Want to be friends'>
           {friends.asking.map((one) => (
             <AskingRow key={one.id} one={one} run={run} />
