@@ -657,31 +657,7 @@ const RECIPES = {
         return goAround(add(samples, filter(crackle(seconds, random, 2600, 0.0022), 'band', 2700, 0.4), 0, 1), 0.5);
       }),
   },
-  waves: {
-    group: 'nature',
-    level: 0.15,
-    loops: true,
-    make: (random) =>
-      both(() => {
-        const seconds = 13;
-        const samples = silence(seconds);
-        // They come in quickly, and go out slowly
-        for (const [start, length, volume] of [
-          [0.4, 5.6, 1],
-          [6.2, 6.2, 0.8],
-        ] as const) {
-          const come = shape(
-            filter(noise(length, random), 'low', (time) => 500 + 1500 * swell(length, 0.3)(time)),
-            swell(length, 0.3),
-          );
-          add(samples, come, start + between(random, 0, 0.3), volume);
-          const hiss = filter(noise(length * 0.7, random), 'high', 2600);
-          add(samples, shape(hiss, swell(length * 0.7, 0.3)), start + length * 0.28, volume * 0.13);
-        }
-        const calm = filter(noise(seconds, random), 'low', 420);
-        return goAround(add(samples, calm, 0, 0.22), 0.6);
-      }),
-  },
+  waves: { group: 'nature', level: 0.25, loops: true, files: recordings('waves') },
   crickets: {
     group: 'nature',
     level: 0.09,
