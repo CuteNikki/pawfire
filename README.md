@@ -54,7 +54,8 @@ own colors and weather, and `/season` does the same for them: `spring`, `summer`
 `seasonCycle` and `seasonDays`. `/gamerules dayMinutes 60` makes a day an hour long, and `/gamerules seasonDays 3` brings a new
 season every three days at the camp instead of following the calendar.
 
-Settings in the menu has graphics settings for slower computers: resolution, shadows, plants and animals.
+Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
+Settings > View is about how you like to see the world: a time and weather of your own, brightness, colors and field of view.
 
 ## How it's built
 
