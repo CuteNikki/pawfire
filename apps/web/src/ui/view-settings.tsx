@@ -1,17 +1,14 @@
-import { Slider } from '@/components/ui/slider';
-import { FIELD_OF_VIEW, type Settings } from '@/settings';
+import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { Choices, OptionGroup } from './options';
+import { Choices } from './options';
 
 /** When there's an aurora to see. */
 const DARK: readonly Settings['time'][] = ['sunset', 'night'];
 
 /** How the player likes to see the world, whatever it's like at the camp. */
 export function ViewSettings() {
-  const { time, weather, season, aurora, brightness, colors, theme, fieldOfView } = useStore((state) => state.settings);
-
-  const degrees = `${fieldOfView}°`;
+  const { time, weather, season, aurora, brightness, colors, theme } = useStore((state) => state.settings);
 
   return (
     <>
@@ -92,16 +89,6 @@ export function ViewSettings() {
         value={theme}
         onChange={(picked) => setSettings({ theme: picked })}
       />
-      <OptionGroup label='Field of view' value={degrees}>
-        <Slider
-          aria-label='Field of view'
-          aria-valuetext={degrees}
-          min={FIELD_OF_VIEW.least}
-          max={FIELD_OF_VIEW.most}
-          value={[fieldOfView]}
-          onValueChange={([picked = FIELD_OF_VIEW.usual]) => setSettings({ fieldOfView: picked })}
-        />
-      </OptionGroup>
     </>
   );
 }

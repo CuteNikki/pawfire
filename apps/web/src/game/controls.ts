@@ -233,6 +233,8 @@ export class OrbitCamera {
   distance = 5.2;
   /** How close and how far away scrolling takes it. */
   range = DISTANCE;
+  /** How much further than usual the camera turns when the player looks around. */
+  sensitivity = 1;
   /** Whether it can turn away from the player, up to the sky. */
   looksUp = true;
   /** Gets the sideways part of a drag instead, in radians, to turn something else than the camera. */
@@ -258,8 +260,8 @@ export class OrbitCamera {
       (event) => {
         if (mouse.held && event.pointerType === 'mouse') {
           if (mouse.pointing) return;
-          this.turn(event.movementX * LOOK.turn);
-          this.tilt(event.movementY * LOOK.tilt);
+          this.turn(event.movementX * LOOK.turn * this.sensitivity);
+          this.tilt(event.movementY * LOOK.tilt * this.sensitivity);
           return;
         }
         const finger = this.fingers.get(event.pointerId);
@@ -272,8 +274,8 @@ export class OrbitCamera {
         // Two fingers each count for half, and zoom by how much further apart they get
         const { size } = this.fingers;
         if (apart) this.zoom(apart / Math.max(1, this.apart()));
-        this.turn((x / size) * DRAG.turn * (this.spin ? SPIN : 1));
-        this.tilt((y / size) * DRAG.tilt);
+        this.turn((x / size) * DRAG.turn * (this.spin ? SPIN : this.sensitivity));
+        this.tilt((y / size) * DRAG.tilt * (this.spin ? 1 : this.sensitivity));
       },
       { signal },
     );

@@ -5,32 +5,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useStore } from '@/store';
 
 import { AudioSettings } from './audio-settings';
-import { CONTROLS } from './controls';
+import { ControlsSettings } from './controls-settings';
 import { GraphicsSettings } from './graphics-settings';
-import { Key } from './key';
 import { PrivacySettings } from './privacy-settings';
 import { ViewSettings } from './view-settings';
-
-function ControlsList() {
-  const { first, more } = CONTROLS[useStore((state) => state.device)];
-  return (
-    <dl className='grid gap-x-8 gap-y-1.5 text-sm @lg:col-span-full @lg:grid-cols-2'>
-      {[...first, ...more].map(([key, action]) => (
-        <div key={action} className='flex items-center justify-between gap-4'>
-          <dd className='order-last'>{typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}</dd>
-          <dt className='font-bold'>{action}</dt>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 const TABS = [
   { name: 'Graphics', content: <GraphicsSettings /> },
   { name: 'View', content: <ViewSettings /> },
   { name: 'Audio', content: <AudioSettings /> },
   { name: 'Privacy', content: <PrivacySettings /> },
-  { name: 'Controls', content: <ControlsList /> },
+  { name: 'Controls', content: <ControlsSettings /> },
 ];
 
 /** For what they're in: they scroll on their own, below its title. */

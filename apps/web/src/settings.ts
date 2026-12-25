@@ -29,6 +29,8 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   /** How much of the world is in the picture from top to bottom, in degrees. */
   fieldOfView: number;
+  /** How far the camera turns when the player looks around, in percent of the usual. */
+  sensitivity: number;
   /** How loud everything is, in percent, voices too, and how loud each kind of sound is next to that. */
   mainVolume: number;
   natureVolume: number;
@@ -86,6 +88,8 @@ export const QUALITIES: Record<Quality, Graphics> = {
 
 /** In degrees. */
 export const FIELD_OF_VIEW = { least: 40, usual: 50, most: 80 };
+/** In percent. */
+export const SENSITIVITY = { least: 20, usual: 100, most: 300, step: 10 };
 
 export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
@@ -99,6 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: 'usual',
   theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
+  sensitivity: SENSITIVITY.usual,
   mainVolume: 100,
   natureVolume: 100,
   worldVolume: 100,
@@ -167,6 +172,10 @@ const OPTIONS: { [Key in keyof Settings]: readonly Settings[Key][] } = {
   fieldOfView: Array.from(
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
     (_, more) => FIELD_OF_VIEW.least + more,
+  ),
+  sensitivity: Array.from(
+    { length: (SENSITIVITY.most - SENSITIVITY.least) / SENSITIVITY.step + 1 },
+    (_, steps) => SENSITIVITY.least + steps * SENSITIVITY.step,
   ),
   mainVolume: PERCENT,
   natureVolume: PERCENT,

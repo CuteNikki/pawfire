@@ -382,6 +382,7 @@ export class Game {
     this.renderer.domElement.style.filter =
       brightness === 1 && colors === 1 ? '' : `brightness(${brightness}) saturate(${colors})`;
     this.creatures.root.visible = settings.animals;
+    this.orbit.sensitivity = settings.sensitivity / 100;
     this.resize();
   }
 
@@ -945,9 +946,9 @@ export class Game {
     if (pad.mode === 'menu') return;
     const { x, y } = pad.right;
     // Slower close to the middle, to look at something exactly
-    const push = Math.hypot(x, y);
-    this.orbit.turn(x * push * LOOK.turn * seconds);
-    this.orbit.tilt(y * push * LOOK.tilt * seconds);
+    const pushed = Math.hypot(x, y) * this.orbit.sensitivity * seconds;
+    this.orbit.turn(x * pushed * LOOK.turn);
+    this.orbit.tilt(y * pushed * LOOK.tilt);
     // The arrows go through the menu, where the triggers have nothing else to do
     const [closer, further] = pad.mode === 'look' ? (['r2', 'l2'] as const) : (['up', 'down'] as const);
     const zoom = Number(pad.held.has(further)) - Number(pad.held.has(closer));

@@ -60,7 +60,8 @@ All of this is for the camp's owner, and in the menu as well, under Camp. With a
 like that after the server has started again, and time has gone on meanwhile.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
-Settings > View is about how you like to see the world: a time, weather and season of your own, brightness, colors, field of view, and light or dark menus.
+Settings > View is about how you like to see the world: a time, weather and season of your own, brightness, colors, and light or dark menus.
+Settings > Controls has the sensitivity and the field of view, next to every key.
 
 Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
 All of it is made by the game itself, in [recipes.ts](apps/web/src/sound/recipes.ts), so there are no files to load. Settings > Audio
