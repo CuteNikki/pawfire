@@ -4,6 +4,7 @@ import { surfaceAt } from '@campfire/shared';
 
 import { smooth } from './cat-poses';
 import { land } from './here';
+import { isInPuddle, puddleAbove } from './puddles';
 import { Quiet } from './quiet';
 
 const GRAVITY = 9;
@@ -45,8 +46,9 @@ export class Litter {
     this.to.copy(this.from).addScaledVector(way, DRIFT);
     const heightAt = (along: number) => {
       const { x, z } = this.to.clone().addScaledVector(way, along);
-      // It floats
-      return Math.max(0, surfaceAt(land, x, z, this.from.y, 0).height);
+      const { height, prop } = surfaceAt(land, x, z, this.from.y, 0);
+      // It floats, in the sea and in puddles
+      return Math.max(0, height + (prop ? 0 : puddleAbove(x, z)));
     };
     const [back, front] = [heightAt(-half), heightAt(half)];
     const middle = heightAt(0);
@@ -61,6 +63,11 @@ export class Litter {
   /** Whether it has hit the ground. */
   get isDown() {
     return this.age >= this.falls;
+  }
+
+  /** Whether it ends up in a puddle. */
+  get isWet() {
+    return isInPuddle(this.to.x, this.to.z);
   }
 
   get isGone() {

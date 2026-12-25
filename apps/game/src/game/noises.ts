@@ -252,7 +252,7 @@ export class Noises {
       this.at(pose, 'chew', REACH.steps);
       if (skewer.isCrisp) this.at(pose, 'crunch', REACH.steps, { volume: CRUMBS[last.chews % CRUMBS.length] ?? 0 });
     }
-    if (now.sticks > last.sticks) this.at(pose, 'wood', REACH.steps, STICK);
+    if (now.sticks > last.sticks) this.at(pose, skewer.landedWet ? 'splat' : 'wood', REACH.steps, STICK);
     if (now.charred && !last.charred) this.at(pose, 'flare', REACH.usual, { volume: 0.45, pitch: 1.3 });
     if (now.meal === last.meal) return;
     if (now.meal === 'roast' || last.meal === 'get') this.at(pose, 'clothes', REACH.steps, { volume: 0.7 });

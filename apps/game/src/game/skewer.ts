@@ -12,7 +12,7 @@ import { land } from './here';
 import { Litter } from './litter';
 import { painted } from './painted';
 import { Quiet } from './quiet';
-import { outlined, thinner, toon } from './toon';
+import { isLine, makeOutline, OUTLINE_WIDTH, outlined, thinner, toon } from './toon';
 
 const { sin, max } = Math;
 
@@ -41,6 +41,8 @@ const LET_GO = { spot: new THREE.Vector3(-0.36, -0.02, 0.28), aim: new THREE.Vec
 const HAND_OVER = { at: 0.55, waits: 0.5, above: 0.04, far: 1.7, apart: 0.09 };
 /** Straight up, so that both hold it in the same way. */
 const UPRIGHT = new THREE.Vector3(0, 1, 0);
+/** How wide the line around the stick is, next to the usual one. */
+const THIN = 0.6;
 /** Which way the stick points while it's only held: up, away from its owner's face. */
 const HELD = new THREE.Vector3(-0.42, 0.8, 0.36).normalize();
 const BEHIND = new THREE.Vector3(0.1, 1, -0.35).normalize();
@@ -133,6 +135,9 @@ export function snack(pose: Joints, { phase, time, stage }: Snacking, standing: 
 }
 
 const wood = toon({ vertexColors: true });
+/** The same for one that lies on the ground, drawn after the puddles there, which would cover it otherwise. */
+const LYING = { wood: toon({ vertexColors: true, transparent: true }), line: makeOutline(OUTLINE_WIDTH * THIN) };
+LYING.line.transparent = true;
 const shapes = (() => {
   const { length, behind, thick, thin } = STICK;
   const stick = painted(
@@ -152,6 +157,8 @@ export class Skewer {
   private litter: Litter[] = [];
   /** How many sticks have hit the ground so far. */
   landed = 0;
+  /** Whether the last one landed in a puddle. */
+  landedWet = false;
   phase: SnackPhase | null = null;
   /** Seconds since that began. */
   time = 0;
@@ -173,7 +180,7 @@ export class Skewer {
   private burned = 0;
 
   constructor(private cat: Cat) {
-    this.stick.add(new THREE.Group().add(outlined(shapes.stick, wood, thinner(0.6), true)));
+    this.stick.add(new THREE.Group().add(outlined(shapes.stick, wood, thinner(THIN), true)));
     this.stick.visible = false;
     cat.chest.add(this.stick);
     this.root.add(this.fire);
@@ -264,7 +271,10 @@ export class Skewer {
     for (const litter of this.litter) {
       const wasDown = litter.isDown;
       litter.update(seconds);
-      if (litter.isDown && !wasDown) this.landed++;
+      if (litter.isDown && !wasDown) {
+        this.landed++;
+        this.landedWet = litter.isWet;
+      }
       if (litter.isGone) litter.root.removeFromParent();
     }
     if (this.litter[0]?.isGone) this.litter.shift();
@@ -357,6 +367,9 @@ export class Skewer {
     const stick = inner?.children[0];
     if (!stick) return;
     const litter = new Litter(stick, -STICK.behind, STICK.length, STICK.thick);
+    litter.root.traverse((part) => {
+      if (part instanceof THREE.Mesh) part.material = isLine(part) ? LYING.line : LYING.wood;
+    });
     this.litter.push(litter);
     this.root.add(litter.root);
     this.drawn = 0;

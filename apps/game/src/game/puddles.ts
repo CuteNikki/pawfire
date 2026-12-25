@@ -74,6 +74,9 @@ export function isInPuddle(x: number, z: number) {
   });
 }
 
+/** How high the water of puddles is above the ground at a spot, in metres. */
+export const puddleAbove = (x: number, z: number) => (isInPuddle(x, z) ? LYING : 0);
+
 /** Level spots on the ways and around the fires, the same ones for everyone. */
 function findPuddles() {
   const random = createRandom(land.seed + 77);
