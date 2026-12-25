@@ -36,8 +36,11 @@ const SHAKES = {
   all: { volume: 1, pitch: 0.95 },
 };
 
-/** A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. */
-const BELL = { from: 1.2, loudest: 15, apart: 0.3 };
+/**
+ * A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second.
+ * It rings again after so many seconds, or sooner on someone who shakes themselves.
+ */
+const BELL = { from: 1.2, loudest: 15, apart: 0.3, shaken: 0.13 };
 
 type Place = Pick<Pose, 'x' | 'y' | 'z'>;
 
@@ -149,7 +152,7 @@ export class Noises {
       now.next = last.next - seconds;
       if (now.afloat && pose.speed > DRIFTING)
         this.again(now, EVERY.stroke, () => this.at(pose, 'swim', REACH.usual, { volume: effort(pose) }));
-      this.ring(pose, last, now, seconds);
+      this.ring(avatar, last, now, seconds);
       this.fish(avatar, last, now, avatar === me);
       if (now.shaking && !last.shaking) this.at(pose, 'shake', REACH.usual, SHAKES[cat.soaked ?? 'all']);
       if (now.burning && !last.burning) this.at(pose, 'sizzle');
@@ -171,9 +174,16 @@ export class Noises {
   }
 
   /** The ball in a bell hits it whenever that's at its fastest. */
-  private ring(pose: Pose, last: Before, now: Before, seconds: number) {
+  private ring({ pose, cat }: Avatar, last: Before, now: Before, seconds: number) {
     now.rises = now.bell > last.bell;
     now.silent = last.silent - seconds;
+    // Not for a foot, which is far away from it
+    if (now.bell && now.shaking && cat.soaked !== 'feet') {
+      if (now.silent > 0) return;
+      now.silent = BELL.shaken;
+      this.at(pose, 'bell', REACH.steps, { volume: cat.shaking });
+      return;
+    }
     if (now.rises || !last.rises || now.silent > 0 || last.bell < BELL.from) return;
     now.silent = BELL.apart;
     const strength = Math.min(1, last.bell / BELL.loudest);
