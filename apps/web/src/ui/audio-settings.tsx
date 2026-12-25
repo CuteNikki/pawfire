@@ -97,8 +97,10 @@ export function AudioSettings() {
       ))}
       <p className='text-xs text-muted-foreground @lg:col-span-full'>
         The <Source href='https://commons.wikimedia.org/wiki/File:Campfire_sound_ambience.ogg'>campfire</Source> was
-        recorded by Glaneur de sons, shortened and adjusted, under{' '}
-        <Source href='https://creativecommons.org/licenses/by/3.0/'>CC BY 3.0</Source>.
+        recorded by Glaneur de sons (<Source href='https://creativecommons.org/licenses/by/3.0/'>CC BY 3.0</Source>),
+        and the <Source href='https://commons.wikimedia.org/wiki/File:Roue_libre_Campagnolo.oga'>fishing reel</Source>{' '}
+        by Ludovic Péron (<Source href='https://creativecommons.org/licenses/by-sa/3.0/'>CC BY-SA 3.0</Source>). Both
+        were adjusted.
       </p>
     </>
   );

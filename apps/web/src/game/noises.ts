@@ -27,10 +27,8 @@ const DRIFTING = 0.4;
 const EVERY = { pat: 0.42, stroke: 0.85, struggle: 0.24, gurgle: 0.55 };
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
 const CAST = { whip: 0.3, lands: 0.95 };
-/** Things smaller than this are as the bobber, and those larger than the other one make a big splash. */
+/** Things smaller than this sound like the bobber, and those larger than the other one make a big splash. */
 const SIZES = { plop: 0.4, splash: 0.75 };
-/** What a bobber makes of the splash of a cat: a lot quieter and lighter. */
-const BOBBER: HowToPlay = { volume: 0.35, pitch: 1.4 };
 /** How much of someone shakes: just a foot is quieter and quicker than all of them. */
 const SHAKES = {
   feet: { volume: 0.4, pitch: 1.45 },
@@ -51,6 +49,7 @@ interface Before {
   emote: Avatar['cat']['currentEmote'];
   phase: Avatar['angler']['phase'];
   time: number;
+  nibbles: number;
   shaking: boolean;
   burning: boolean;
   floatie: boolean;
@@ -115,8 +114,8 @@ export class Noises {
 
   /** Something falls into the water, as big as `size`, where 1 is a cat. */
   plop(x: number, z: number, size: number) {
-    const name = size > SIZES.plop && size < SIZES.splash ? 'plop' : 'splash';
-    this.at({ x, y: 0, z }, name, REACH.splash, size > SIZES.plop ? { volume: 0.4 + 0.6 * size } : BOBBER);
+    const name = size > SIZES.splash ? 'splash' : size > SIZES.plop ? 'plop' : 'bobber';
+    this.at({ x, y: 0, z }, name, REACH.splash, { volume: 0.4 + 0.6 * size });
   }
 
   /** A bird flies off. */
@@ -140,6 +139,7 @@ export class Noises {
         emote: cat.currentEmote,
         phase: angler.phase,
         time: angler.time,
+        nibbles: angler.nibbles,
         shaking: cat.shaking > 0.15,
         burning: cat.isBurning,
         floatie: cat.hasFloatie,
@@ -204,8 +204,10 @@ export class Noises {
   private fish({ pose, angler, news }: Avatar, last: Before, now: Before, isMe: boolean) {
     const passes = (moment: number) => now.phase === 'cast' && last.time < moment && now.time >= moment;
     if (passes(CAST.whip)) this.at(pose, 'whip');
-    if (passes(CAST.lands)) this.at(angler.spot, 'splash', REACH.usual, BOBBER);
+    if (passes(CAST.lands)) this.at(angler.spot, 'bobber');
+    if (now.nibbles > last.nibbles) this.at(angler.spot, 'nibble');
     if (now.phase === last.phase) return;
+    if (now.phase === 'bite') this.at(pose, 'bite');
     if (now.phase === 'reel') this.at(pose, 'reel');
     if (now.phase === 'toss') this.at(pose, 'whip', REACH.usual, { volume: 0.6 });
     // Whoever has it for longer already carries it from the start
