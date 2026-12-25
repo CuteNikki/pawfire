@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 import {
   FLOAT_DEPTH,
+  hasRoofAbove,
   isInFire,
-  isUnderRoof,
   nameOf,
   planksOver,
   PLAYER_HEIGHT,
@@ -284,7 +284,7 @@ export class Avatar {
         sinking,
         depth,
         splashes: pose.grounded && isInPuddle(pose.x, pose.z),
-        rain: SETTLED.rain.value < POURS ? 'none' : isUnderRoof(land, pose.x, pose.z) ? 'roof' : 'falls',
+        rain: SETTLED.rain.value < POURS ? 'none' : hasRoofAbove(land, pose) ? 'roof' : 'falls',
         floating,
         ducked: this.ducked,
         time,

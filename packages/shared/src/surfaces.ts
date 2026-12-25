@@ -277,6 +277,14 @@ export const isUnderRoof = (land: Land, x: number, z: number, margin = 0) =>
     return roofOver(SHELTERS[shelterKind(prop.shape)], local.x, local.z, margin) !== null;
   });
 
+/** Whether someone at `y` has a tent or another roof above them, instead of being on top of it. */
+export const hasRoofAbove = (land: Land, { x, y, z }: { x: number; y: number; z: number }) =>
+  isUnderRoof(land, x, z) &&
+  land.near(x, z).some((prop) => {
+    const top = prop.kind === 'tent' || prop.kind === 'shelter' ? topOf(prop, x, z) : null;
+    return top !== null && y < top - CLOTH * 2;
+  });
+
 /** The highest a player at a spot can get their feet, because of what's above them. */
 export function ceilingAt(land: Land, x: number, z: number, y: number) {
   for (const deck of land.decks) {

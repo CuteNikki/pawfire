@@ -5,7 +5,7 @@ import { isReachable, STANDING, step, type Body } from './movement';
 import { beside } from './props';
 import { createRandom } from './random';
 import { HUT, PLANKS, SHELTER_KINDS, shelterKind, SHELTERS, type ShelterKind } from './shelters';
-import { isUnderRoof, surfaceAt } from './surfaces';
+import { hasRoofAbove, isUnderRoof, surfaceAt } from './surfaces';
 
 const FRAME = 1 / 60;
 const lands = [
@@ -69,6 +69,11 @@ describe('shelters', () => {
       expect(highest).toBeGreaterThan(0.5);
       expect(highest).toBeLessThan(roof.ridge - 1);
       expect(isUnderRoof(land, jumper.x, jumper.z)).toBe(true);
+      expect(hasRoofAbove(land, jumper)).toBe(true);
+      // On top of it, they're out in the rain
+      const top = surfaceAt(land, jumper.x, jumper.z, shelter.y + 9, 0).height;
+      expect(top).toBeGreaterThan(shelter.y + roof.eaves);
+      expect(hasRoofAbove(land, { ...jumper, y: top })).toBe(false);
     }
   });
 
