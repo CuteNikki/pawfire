@@ -1,6 +1,7 @@
-import { parseSave, type Save } from '@campfire/shared';
+import { parseSave, type Person, type Save } from '@campfire/shared';
 
 import type { Database } from './database';
+import { pictureOf, type DiscordUser } from './discord';
 
 /** How long someone stays signed in without coming back, in days, and after how many it starts over. */
 export const SESSION_DAYS = 90;
@@ -18,21 +19,29 @@ interface Row {
   revision: number;
   save: unknown;
 }
+interface Discord {
+  discord_id: string;
+  discord_name: string | null;
+  discord_avatar: string | null;
+}
+const personOf = ({ discord_id: id, discord_name: name, discord_avatar: avatar }: Discord): Person | null =>
+  name ? { name, picture: pictureOf({ id, avatar }) } : null;
 const read = ({ id, revision, save }: Row): Account => ({ id, revision, save: parseSave(save) });
 
 export class Accounts {
   constructor(private database: Database) {}
 
-  /** Finds or makes the account of someone from Discord, and gives back what goes into their cookie. */
-  async signIn(discordId: string) {
+  /** Finds or makes the account of someone from Discord, notes who they are there now, and gives back what goes into their cookie. */
+  async signIn({ id: discordId, name, avatar }: DiscordUser) {
     const sql = await this.database.get();
     const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
     await sql.begin(async (step) => {
       await step`DELETE FROM sessions WHERE expires_at < now()`;
-      // Changes nothing about one that's there, but only then it's returned
       const [account]: { id: string }[] = await step`
-        INSERT INTO accounts (id, discord_id) VALUES (${Bun.randomUUIDv7()}, ${discordId})
-        ON CONFLICT (discord_id) DO UPDATE SET discord_id = excluded.discord_id
+        INSERT INTO accounts (id, discord_id, discord_name, discord_avatar)
+        VALUES (${Bun.randomUUIDv7()}, ${discordId}, ${name}, ${avatar})
+        ON CONFLICT (discord_id) DO UPDATE
+        SET discord_name = excluded.discord_name, discord_avatar = excluded.discord_avatar
         RETURNING id`;
       if (!account) throw new Error('The account was neither found nor made');
       await step`
@@ -43,10 +52,11 @@ export class Accounts {
   }
 
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */
-  async find(token: string): Promise<(Account & { renewed: boolean }) | null> {
+  async find(token: string): Promise<(Account & { person: Person | null; renewed: boolean }) | null> {
     const sql = await this.database.get();
-    const [row]: (Row & { aging: boolean })[] = await sql`
-      SELECT accounts.id, revision, save, expires_at < now() + make_interval(days => ${SESSION_DAYS - RENEW_AFTER}) AS aging
+    const [row]: (Row & Discord & { aging: boolean })[] = await sql`
+      SELECT accounts.id, revision, save, discord_id, discord_name, discord_avatar,
+        expires_at < now() + make_interval(days => ${SESSION_DAYS - RENEW_AFTER}) AS aging
       FROM sessions JOIN accounts ON accounts.id = account_id
       WHERE token_hash = ${hash(token)} AND expires_at > now()`;
     if (!row) return null;
@@ -54,7 +64,7 @@ export class Accounts {
       await sql`
         UPDATE sessions SET expires_at = now() + make_interval(days => ${SESSION_DAYS})
         WHERE token_hash = ${hash(token)}`;
-    return { ...read(row), renewed: row.aging };
+    return { ...read(row), person: personOf(row), renewed: row.aging };
   }
 
   /** Saves what was made of `revision`. When there's a newer one from another device, nothing is lost: that one comes back. */

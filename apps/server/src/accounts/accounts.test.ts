@@ -10,6 +10,7 @@ const url = Bun.env['TEST_DATABASE_URL'];
 const ORIGIN = 'http://game.test';
 
 describe.skipIf(!url)('accounts', () => {
+  let profile: Record<string, unknown> = {};
   /** Acts like Discord: the code is the ID of whoever signs in. */
   const discord = Bun.serve({
     port: 0,
@@ -25,7 +26,11 @@ describe.skipIf(!url)('accounts', () => {
         },
       },
       '/api/users/@me': (request) =>
-        Response.json({ id: request.headers.get('Authorization')?.replace('Bearer ', ''), username: 'someone' }),
+        Response.json({
+          id: request.headers.get('Authorization')?.replace('Bearer ', ''),
+          username: 'someone',
+          ...profile,
+        }),
     },
   });
   const game = Bun.serve({
@@ -96,6 +101,24 @@ describe.skipIf(!url)('accounts', () => {
     expect(await (await one.put(0, mine)).json()).toEqual({ revision: 1 });
     await other.signIn('111');
     expect(await other.account()).toMatchObject({ revision: 1, save: mine });
+  });
+
+  test('tells who someone is at Discord, as of when they last signed in', async () => {
+    const one = browser();
+    const person = async () => ((await one.account()) as { person: unknown }).person;
+    await one.signIn('777');
+    expect(await person()).toEqual({ name: 'someone', picture: 'https://cdn.discordapp.com/embed/avatars/0.png' });
+    profile = { global_name: 'Some One', avatar: 'a_12ab' };
+    await one.signIn('777');
+    expect(await person()).toEqual({
+      name: 'Some One',
+      picture: 'https://cdn.discordapp.com/avatars/777/a_12ab.png?size=128',
+    });
+    // Nothing that leads anywhere else
+    profile = { avatar: '../elsewhere' };
+    await one.signIn('777');
+    expect(await person()).toMatchObject({ picture: 'https://cdn.discordapp.com/embed/avatars/0.png' });
+    profile = {};
   });
 
   test('gives back what is newer instead of writing over it', async () => {

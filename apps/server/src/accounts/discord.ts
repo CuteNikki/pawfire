@@ -32,14 +32,37 @@ async function ask(address: string, options: RequestInit) {
   return (await response.json()) as Record<string, unknown>;
 }
 
+/** Someone, as Discord knows them. */
+export interface DiscordUser {
+  id: string;
+  name: string;
+  /** Discord's name for their picture. */
+  avatar: string | null;
+}
+
+/** How wide pictures are, in pixels: twice what the game shows. Discord only has powers of two. */
+const PICTURE = 128;
+
+/** Where their picture is. Those without one get the same that Discord gives them. */
+export const pictureOf = ({ id, avatar }: Pick<DiscordUser, 'id' | 'avatar'>) =>
+  avatar
+    ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=${PICTURE}`
+    : `https://cdn.discordapp.com/embed/avatars/${(BigInt(id) >> 22n) % 6n}.png`;
+
 /** Whose code it is. What Discord gives out for it is only used for this one question and not kept. */
-export async function discordIdOf({ id, secret, url, back }: DiscordApp, code: string) {
+export async function discordUserOf({ id, secret, url, back }: DiscordApp, code: string) {
   const { access_token: token } = await ask(`${url}/api/oauth2/token`, {
     method: 'POST',
     headers: { Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}` },
     body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: back }),
   });
   const user = await ask(`${url}/api/users/@me`, { headers: { Authorization: `Bearer ${String(token)}` } });
-  if (typeof user['id'] !== 'string' || !/^\d+$/.test(user['id'])) throw new Error('Discord told no ID');
-  return user['id'];
+  const { id: userId, global_name: shown, username, avatar } = user;
+  if (typeof userId !== 'string' || !/^\d+$/.test(userId)) throw new Error('Discord told no ID');
+  return {
+    id: userId,
+    // Not everyone has picked one to show
+    name: String(shown ?? username ?? ''),
+    avatar: typeof avatar === 'string' && /^\w+$/.test(avatar) ? avatar : null,
+  } satisfies DiscordUser;
 }

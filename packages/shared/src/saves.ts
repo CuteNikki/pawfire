@@ -15,13 +15,20 @@ export interface Save {
   catches: Collection;
 }
 
+/** Who someone is at Discord. */
+export interface Person {
+  name: string;
+  /** The address of their picture. */
+  picture: string;
+}
+
 /** What the server says about whoever asks. */
 export type AccountAnswer =
   /** This server has no accounts. */
   | { status: 'off' }
   | { status: 'guest' }
   /** Nothing is saved yet right after signing in for the first time. */
-  | { status: 'signed-in'; id: string; revision: number; save: Save | null };
+  | { status: 'signed-in'; id: string; person: Person | null; revision: number; save: Save | null };
 
 const has = (looks: Look[], look: Look) => looks.some((other) => sameLook(other, look));
 

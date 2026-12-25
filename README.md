@@ -73,7 +73,7 @@ everything else to the built files in `apps/web/dist`.
 ## Accounts
 
 Players can sign in with Discord to have their name, characters and catches on all their devices. Without an account, or on a
-server without accounts, everything stays in the browser. Of a Discord account, only the ID is saved.
+server without accounts, everything stays in the browser. Of a Discord account, only the ID, name and picture are saved.
 
 Accounts need a Postgres database and an app from Discord's
 [Developer Portal](https://discord.com/developers/applications):

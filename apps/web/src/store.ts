@@ -17,6 +17,7 @@ import {
   type Hat,
   type Look,
   type Pace,
+  type Person,
   type Season,
   type ServerEvent,
   type Species,
@@ -67,6 +68,8 @@ interface State {
   catches: Collection;
   /** Whether they are signed in. Null until the server has said so, or when it has no accounts. */
   account: 'guest' | 'signed-in' | null;
+  /** Who they are at Discord, while they are signed in and the server knows. */
+  person: Person | null;
   /** They came back from Discord without an account. */
   signInFailed: boolean;
   settings: Settings;
@@ -109,6 +112,7 @@ export const useStore = create<State>(() => ({
   unsupported: false,
   ...(readAccount()?.mine ?? readGuest()),
   account: readAccount() ? 'signed-in' : null,
+  person: null,
   signInFailed: false,
   settings: readSettings(),
   device: isTouchScreen ? 'touch' : 'keys',

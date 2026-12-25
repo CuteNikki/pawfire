@@ -3,7 +3,7 @@ import type { BunRequest } from 'bun';
 import { parseSave, type AccountAnswer } from '@campfire/shared';
 
 import { SESSION_DAYS, type Accounts } from './accounts';
-import { discordIdOf, signInUrl, type DiscordApp } from './discord';
+import { discordUserOf, signInUrl, type DiscordApp } from './discord';
 
 /** The most a save can be, in bytes. A full one has about a third of that. */
 const LARGEST = 32_768;
@@ -78,8 +78,8 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): Rout
       GET: safely(async (request) => {
         const account = await whoIs(request);
         if (!account) return answer({ status: 'guest' } satisfies AccountAnswer);
-        const { id, revision, save } = account;
-        return answer({ status: 'signed-in', id, revision, save } satisfies AccountAnswer);
+        const { id, person, revision, save } = account;
+        return answer({ status: 'signed-in', id, person, revision, save } satisfies AccountAnswer);
       }),
       PUT: fromHere(async (request) => {
         const account = await whoIs(request);
@@ -131,7 +131,7 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): Rout
         const code = searchParams.get('code');
         if (!code) return failed();
         const before = request.cookies.get(SESSION);
-        remember(request, await accounts.signIn(await discordIdOf(discord, code)));
+        remember(request, await accounts.signIn(await discordUserOf(discord, code)));
         if (before) await accounts.signOut(before);
         return goTo(`${origin}/`);
       }, failed),
