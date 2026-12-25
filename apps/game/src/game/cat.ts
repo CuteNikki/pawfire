@@ -348,6 +348,7 @@ export class Cat {
   }
 
   setLook(look: Look) {
+    this.root.rests = false;
     this.become(look);
     this.paint.setLook(look);
     this.floatie.setColor(CLOTH_PAINTS[look.floatie].color);

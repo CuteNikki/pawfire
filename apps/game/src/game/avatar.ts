@@ -281,10 +281,14 @@ export class RemoteAvatar extends Avatar {
     this.owed += seconds;
     // From far away nobody sees every little move, but where they are matters
     const every = !isSeen ? UPDATES.unseen : distance > UPDATES.far ? UPDATES.slow : 0;
+    const { root } = this.cat;
     if (this.owed < every && !this.pending) {
+      const { x, y, z } = this.pose;
+      root.rests = pose.x === x && pose.y === y && pose.z === z && pose.yaw === this.pose.yaw;
       this.place(pose);
       return;
     }
+    root.rests = false;
     const passed = this.owed;
     this.owed = 0;
     if (pose.speed > 0.1 || !pose.grounded) this.cat.stopLooping();
