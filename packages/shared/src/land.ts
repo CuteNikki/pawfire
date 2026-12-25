@@ -2,6 +2,7 @@ import { makeCoast, type Plan } from './coast';
 import { BRIDGE, deckTop, DOCK, type Deck } from './deck';
 import { atan2, cos, exp, hypot, sin } from './exact';
 import { Field } from './field';
+import { Outline } from './outline';
 import { beside, smoothstep, type Point, type Prop, type PropKind } from './props';
 import { between, createRandom } from './random';
 import { makeRiver, type River } from './river';
@@ -59,8 +60,10 @@ const SHALLOWS = { beach: 0.35, floor: 0.6 };
 const DROP = { from: 1.6, to: 2.4 };
 /** The seabed stops here. */
 export const SEABED = -4;
-/** Nobody gets further away from the coast than this, in metres. */
-export const SEA_REACH = 27;
+/** Nobody gets further out from the island than this, in metres, whose bays all count as a part of it. */
+export const SEA_REACH = 40;
+/** How far outside of that the buoys float, in metres. */
+const BUOYS = 0.7;
 /** The ground is this high where there are no hills. */
 const LEVEL = 1.6;
 /** Where the beach begins and where the seabed does, in metres from the coast. Some beaches are narrower than others. */
@@ -159,6 +162,7 @@ export class Land {
   private trodden: Field;
   /** Squares of `STRIDE` with land in them, for finding spots on it. */
   private squares: Point[] = [];
+  private outline: Outline;
   /** From where on land people get to the camp. */
   private reach: Trails;
   private nearby = new Map<number, Prop[]>();
@@ -240,6 +244,7 @@ export class Land {
       for (let z = -plan.half; z < plan.half; z += STRIDE)
         if (this.terrainHeight(x, z) > -0.1) this.squares.push({ x, z });
     }
+    this.outline = new Outline(this.squares);
     this.reach = new Trails(plan.half, [CAMPFIRE], (x, z) => (this.isDeep(x, z) ? null : 1), [], seed);
     this.racks = docks.map((dock) => {
       const at = beside(dock, dock.rotation, -0.6, 3.2);
@@ -288,9 +293,14 @@ export class Land {
     return this.floorHeight(x, z) < -WADE_DEPTH;
   }
 
+  /** How many metres a spot is out at sea, with every bay being a part of the island. */
+  outAtSea(x: number, z: number) {
+    return this.outline.distanceTo({ x, z });
+  }
+
   /** Whether a spot is further out than anyone gets. */
   isTooFar(x: number, z: number) {
-    return this.coastDistance(x, z) > SEA_REACH;
+    return this.outAtSea(x, z) > SEA_REACH;
   }
 
   /** Metres to the edge of the closest way, below 0 on it. */
@@ -363,15 +373,7 @@ export class Land {
 
   /** Where buoys float, `every` so many metres, a little further out than anyone gets. */
   buoys(every: number) {
-    const found: Point[] = [];
-    const step = 1.5;
-    for (let x = -this.half; x <= this.half; x += step) {
-      for (let z = -this.half; z <= this.half; z += step) {
-        if (Math.abs(this.coastDistance(x, z) - SEA_REACH - 0.7) > step * 0.6) continue;
-        if (found.every((other) => hypot(other.x - x, other.z - z) > every)) found.push({ x, z });
-      }
-    }
-    return found;
+    return this.outline.around(SEA_REACH + BUOYS, every);
   }
 
   /** A prop that stands on the ground. */

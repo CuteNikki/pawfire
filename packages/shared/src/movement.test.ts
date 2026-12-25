@@ -139,14 +139,15 @@ test('a floatie carries its wearer from the beach or the dock to the end of the 
     });
   const start = beside(dock, dock.rotation, 0, -6);
   const body = bodyAt(start.x, start.z);
-  swim(body, out, 20);
-  expect(land.coastDistance(body.x, body.z)).toBeGreaterThan(SEA_REACH - 0.6);
-  expect(land.coastDistance(body.x, body.z)).toBeLessThanOrEqual(SEA_REACH);
+  for (let i = 0; i < 60 && land.outAtSea(body.x, body.z) < SEA_REACH - 0.5; i++) swim(body, out, 1);
+  swim(body, out, 0.5);
+  expect(land.outAtSea(body.x, body.z)).toBeGreaterThan(SEA_REACH - 0.6);
+  expect(land.outAtSea(body.x, body.z)).toBeLessThanOrEqual(SEA_REACH);
   expect(body.y).toBe(-FLOAT_DEPTH);
   // Nobody jumps off the water
   swim(body, { jump: true }, 0.5);
   expect(body.y).toBe(-FLOAT_DEPTH);
-  swim(body, { x: -out.x, z: -out.z }, 20);
+  for (let i = 0; i < 60 && body.y < 0.5; i++) swim(body, { x: -out.x, z: -out.z }, 1);
   expect(body.y).toBeGreaterThan(0.5);
 
   const end = beside(dock, dock.rotation, dock.length - 1);
@@ -195,7 +196,7 @@ test('the server refuses the open sea, the sky and the underground', () => {
   expect(isReachable(land, SPAWN.x, ground, SPAWN.z)).toBe(true);
   expect(isReachable(land, SPAWN.x, ground + 5, SPAWN.z)).toBe(false);
   expect(isReachable(land, SPAWN.x, ground - 1, SPAWN.z)).toBe(false);
-  const far = beside(dock, dock.rotation, dock.length + SEA_REACH + 5);
+  const far = beside(dock, dock.rotation, dock.length + land.half);
   expect(isReachable(land, far.x, 0, far.z)).toBe(false);
   const near = beside(dock, dock.rotation, dock.length + 3);
   expect(isReachable(land, near.x, 0, near.z)).toBe(true);

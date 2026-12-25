@@ -44,10 +44,20 @@ describe.each(each)('the island of %s', (_, land) => {
         [land.half, i],
       ] as const) {
         expect(land.terrainHeight(x, z)).toBeLessThan(-2);
-        expect(land.coastDistance(x, z)).toBeGreaterThan(SEA_REACH);
+        expect(land.isDeep(x, z)).toBe(true);
       }
     }
-    expect(land.buoys(9).length).toBeGreaterThan(40);
+  });
+
+  test('has buoys all around it, evenly apart and never close to the coast', () => {
+    const buoys = land.buoys(9);
+    expect(buoys.length).toBeGreaterThan(40);
+    buoys.forEach((buoy, i) => {
+      const next = buoys[(i + 1) % buoys.length] ?? buoy;
+      expect(Math.abs(Math.hypot(next.x - buoy.x, next.z - buoy.z) - 9)).toBeLessThan(0.6);
+      expect(land.outAtSea(buoy.x, buoy.z)).toBeCloseTo(SEA_REACH + 0.7, 5);
+      expect(land.isDeep(buoy.x, buoy.z)).toBe(true);
+    });
   });
 
   test('has a camp on level, dry and free ground, to start on', () => {
