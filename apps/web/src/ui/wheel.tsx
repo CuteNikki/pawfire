@@ -213,7 +213,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
               type='button'
               disabled={disabled}
               aria-keyshortcuts={String(i + 1)}
-              className={`absolute flex size-18 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${id === pointed ? 'text-primary-foreground' : ''}`}
+              className={`absolute flex size-16 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${id === pointed ? 'text-primary-foreground' : ''}`}
               style={{ left: OUTER + x, top: OUTER + y }}
               onClick={() => {
                 onPick(id);
