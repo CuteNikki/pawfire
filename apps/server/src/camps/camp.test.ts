@@ -666,7 +666,7 @@ describe('those who look after the game', () => {
     camp.haunt('dev', { hidden: true });
     expect(camp.isHidden('dev')).toBe(false);
     camp.setRole('dev', 'developer');
-    expect(dev.at(-1)).toEqual({ type: 'role', id: 'dev', role: 'developer', mayChange: true });
+    expect(dev.at(-1)).toEqual({ type: 'role', id: 'dev', role: 'developer', mayChange: true, isNew: false });
     expect(anna.at(-1)).toEqual({ type: 'role', id: 'dev', role: 'developer' });
     camp.haunt('dev', { hidden: true, flying: true });
     camp.setRole('dev', null);

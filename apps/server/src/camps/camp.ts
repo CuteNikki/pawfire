@@ -281,14 +281,14 @@ export class Camp {
   }
 
   /** Someone looks after the game, or doesn't anymore. */
-  setRole(id: string, role: Role | null) {
+  setRole(id: string, role: Role | null, isNew = false) {
     const member = this.members.get(id);
     if (!member || member.player.role === role) return;
     if (role === null) this.haunt(id, { hidden: false, flying: false });
     member.player.role = role;
     member.mayChange = this.mayChange(member.player.isOwner, role);
     this.broadcast({ type: 'role', id, role }, id);
-    member.send({ type: 'role', id, role, mayChange: member.mayChange });
+    member.send({ type: 'role', id, role, mayChange: member.mayChange, isNew });
   }
 
   /** Lets someone who looks after the game vanish and fly, or come back. To everyone else it looks like they left. */

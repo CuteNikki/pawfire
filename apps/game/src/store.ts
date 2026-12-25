@@ -401,10 +401,9 @@ export function applyEvent(event: ServerEvent) {
       break;
     }
     case 'role': {
-      const { id, role, mayChange } = event;
+      const { id, role, mayChange, isNew } = event;
       const player = players[id];
-      const { you } = useStore.getState();
-      if (player && id === you && role !== player.role)
+      if (isNew)
         addLine(
           null,
           role

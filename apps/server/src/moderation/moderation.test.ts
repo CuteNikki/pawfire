@@ -299,7 +299,7 @@ describe.skipIf(!url)('moderation', () => {
     expect(await moderation.appoint('guest')).toBe(false);
     expect(await moderation.appoint('anna')).toBe(true);
     expect(anna.heard.slice(-2)).toMatchObject([
-      { type: 'role', role: 'moderator', mayChange: false },
+      { type: 'role', role: 'moderator', mayChange: false, isNew: true },
       { type: 'reports' },
     ]);
     expect((await moderation.answer(visitorOf('dev'))).moderators.map(({ name }) => name)).toEqual(['mod', 'anna']);

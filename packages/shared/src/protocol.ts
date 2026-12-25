@@ -233,8 +233,8 @@ export type ServerEvent =
   | { type: 'voice-closed' }
   /** The server didn't accept a move: go back here. Or someone who looks after the game, `by` name, put them there. */
   | { type: 'correct'; pose: Pose; by?: string }
-  /** Someone looks after the game, or doesn't anymore. The first one to hear it is themselves, and what it lets them do. */
-  | { type: 'role'; id: string; role: Role | null; mayChange?: boolean }
+  /** Someone looks after the game, or doesn't anymore. They hear themselves what it lets them do, and whether a developer has just decided it. */
+  | { type: 'role'; id: string; role: Role | null; mayChange?: boolean; isNew?: boolean }
   /** Whether nobody sees them, and whether they can fly. */
   | { type: 'ghost'; hidden: boolean; flying: boolean }
   /** What they can't do for now. */

@@ -407,7 +407,7 @@ export class Moderation {
     for (const visit of this.visits.values()) {
       if (visit.visitor?.id !== account || visit.visitor.role === 'developer') continue;
       visit.visitor = { ...visit.visitor, role: on ? 'moderator' : null };
-      visit.camp.setRole(visit.player, visit.visitor.role);
+      visit.camp.setRole(visit.player, visit.visitor.role, true);
       if (on) visit.send({ type: 'reports', open: await this.store.countReports(), news: null });
     }
   }
