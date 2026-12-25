@@ -4,7 +4,7 @@ import { doneness, stageAt, type Snack, type Stage } from '@campfire/shared';
 
 import type { Cat } from './cat';
 import type { EyesShape, MouthShape } from './cat-paint';
-import { smooth, type Joints } from './cat-poses';
+import { during, smooth, type Joints } from './cat-poses';
 import { Flames } from './fire';
 import { BESIDE, ON_BACK } from './fishing';
 import { Morsel } from './foods';
@@ -35,12 +35,18 @@ const OVER_FIRE = { away: 0.2, high: 0.5 };
 /** Where a mouth is on a head, as a direction from its middle. */
 const MOUTH = new THREE.Vector3(0, -0.36, 0.93).normalize();
 /** When it's bitten into, in seconds, how much is left then, and how long eating takes until the stick is put away. */
-const BITES = [0.6, 1.3, 2] as const;
+const BITES = [0.6, 1.6, 2.6] as const;
 const LEFT = [1, 0.68, 0.36, 0] as const;
 /** Everything has a crust by then. */
 const CRUST: readonly Stage[] = ['dark', 'burning'];
-const EATEN = 2.5;
-const EATING = 3.6;
+const EATEN = 3.1;
+const EATING = 4.4;
+/** When the jaw closes after each bite, in seconds after that, and how long it's open before that. */
+const CHEWS = [0.3, 0.52, 0.74] as const;
+const JAW = 0.13;
+const CLOSES = BITES.flatMap((bite) => CHEWS.map((chew) => bite + chew));
+/** When everything has been swallowed. */
+const DONE = BITES[2] + CHEWS[2] + 0.12;
 /** How big the flames on something that burns are, next to those of the campfire. */
 const FLAME = 0.24;
 const Z = new THREE.Vector3(0, 0, 1);
@@ -71,10 +77,10 @@ const AFTER: Record<Stage, [EyesShape, MouthShape]> = {
 export function snackingFace({ phase, time, stage }: Snacking): [EyesShape, MouthShape] | null {
   if (phase === 'roast') return stage === 'burning' ? ['wide', 'oh'] : null;
   if (phase === 'hold') return null;
-  if (BITES.some((bite) => time > bite - 0.28 && time < bite)) return ['open', 'yawn'];
-  if (time > BITES[2] + 0.35) return AFTER[stage];
+  if (BITES.some((bite) => time > bite - 0.24 && time < bite)) return ['open', 'yawn'];
+  if (time > DONE) return AFTER[stage];
   if (time < BITES[0]) return ['open', 'smile'];
-  return ['happy', sin(time * 22) > 0 ? 'smile' : 'oh'];
+  return ['happy', CLOSES.some((close) => time > close - JAW && time < close) ? 'oh' : 'smile'];
 }
 
 /** What the rest of the cat does. Changes the pose. */
@@ -92,9 +98,12 @@ export function snack(pose: Joints, { phase, time, stage }: Snacking, standing: 
   pose.lookTurn *= 0.2;
   pose.nod += bite * 0.12 - 0.02;
   pose.chestLean += bite * 0.04;
-  if (time > BITES[0] && time < BITES[2] + 0.4) pose.squash += sin(time * 22) * 0.008;
-  if (time < BITES[2] + 0.4) return;
-  const joy = stage === 'golden' ? sin(smooth(BITES[2] + 0.4, EATING, time) * Math.PI) : 0;
+  // Its head goes along with the jaw
+  const chew = max(...CLOSES.map((close) => during(close - JAW, close + JAW, time)));
+  pose.nod += chew * 0.05;
+  pose.squash -= chew * 0.012;
+  if (time < DONE) return;
+  const joy = stage === 'golden' ? during(DONE, EATING, time) : 0;
   if (standing) pose.hop += Math.abs(sin(time * 9)) * 0.05 * joy;
   if (stage === 'burning' || stage === 'raw') pose.tilt += sin(time * 17) * 0.05;
 }
@@ -169,9 +178,9 @@ export class Skewer {
     return this.phase === 'eat' ? BITES.filter((bite) => this.time >= bite).length : 0;
   }
 
-  /** Whether nothing is left of it. */
-  get isEaten() {
-    return this.bites === BITES.length;
+  /** How many times it has been chewed since then. */
+  get chews() {
+    return this.phase === 'eat' ? CLOSES.filter((close) => this.time >= close).length : 0;
   }
 
   /** Whether it crunches. */

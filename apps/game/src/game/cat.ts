@@ -121,7 +121,7 @@ const FREE_ARMS = new Set<Emote | null>(['cheer', 'laugh', 'dance', 'shrug', 'st
 const HEARTS_AFTER: Partial<Record<Emote, number>> = { hug: 0.6, love: 0.3, kiss: 0.8 };
 const SNORES_AFTER = 2;
 /** And once it has eaten something that was just right. */
-const DELICIOUS_AFTER = 1.4;
+const DELICIOUS_AFTER = 1.6;
 /** How far a shoulder goes along. */
 const SHRUG = 0.05;
 /** A head this high is easy to reach. Lower ones need some bending down. */

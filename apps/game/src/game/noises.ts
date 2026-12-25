@@ -23,8 +23,8 @@ const AFLOAT = 0.06;
 const DRIFTING = 0.4;
 /** How often bubbles come up from those who go under, in seconds. */
 const GURGLES = 0.55;
-/** When someone chews after the last bite, in seconds after that. */
-const CHEWS = [0.72, 1.08, 1.5] as const;
+/** What's crisp still crunches between the teeth, but less and less. */
+const CRUMBS = [0.55, 0.38, 0.26] as const;
 /** When the rod swings forwards and when the bobber hits the water, in seconds after the cast began. */
 const CAST = { whip: 0.3, lands: 0.95 };
 /** Things smaller than this sound like the bobber, and those larger than the other one make a big splash. */
@@ -55,6 +55,7 @@ interface Before {
   /** What they do with food on a stick, how many bites they took, and whether it's on fire. */
   meal: Avatar['skewer']['phase'];
   bites: number;
+  chews: number;
   charred: boolean;
   floatie: boolean;
   afloat: boolean;
@@ -162,6 +163,7 @@ export class Noises {
         burning: cat.isBurning,
         meal: skewer.phase,
         bites: skewer.bites,
+        chews: skewer.chews,
         charred: skewer.isBurning,
         floatie: cat.hasFloatie,
         afloat: isAfloat(avatar),
@@ -240,9 +242,11 @@ export class Noises {
   }
 
   private cook({ pose, skewer }: Avatar, last: Before, now: Before, isMe: boolean) {
-    if (now.bites > last.bites) {
-      this.at(pose, skewer.isCrisp ? 'crunch' : 'munch', REACH.steps);
-      if (skewer.isEaten) for (const after of CHEWS) this.at(pose, 'chew', REACH.steps, { after });
+    // With the teeth coming together
+    if (now.bites > last.bites) this.at(pose, skewer.isCrisp ? 'crunch' : 'munch', REACH.steps);
+    if (now.chews > last.chews) {
+      this.at(pose, 'chew', REACH.steps);
+      if (skewer.isCrisp) this.at(pose, 'crunch', REACH.steps, { volume: CRUMBS[last.chews % CRUMBS.length] ?? 0 });
     }
     if (now.charred && !last.charred) this.at(pose, 'flare', REACH.usual, { volume: 0.45, pitch: 1.3 });
     if (now.meal === last.meal) return;

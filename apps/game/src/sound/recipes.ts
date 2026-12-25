@@ -426,10 +426,10 @@ const RECIPES = {
   rustle: { group: 'world', level: 0.4, varies: 0.15, files: recordings('rustle', 6) },
   /** The one on a collar: a little ball that jumps around in it. */
   bell: { group: 'world', level: 0.27, varies: 0.06, files: recordings('bell', 5) },
-  /** A bite of something soft or of something crisp, and how it's chewed after the last one. */
-  munch: { group: 'world', level: 0.42, varies: 0.08, files: recordings('munch', 8) },
-  crunch: { group: 'world', level: 0.42, varies: 0.08, files: recordings('crunch', 8) },
-  chew: { group: 'world', level: 0.3, varies: 0.1, files: recordings('chew', 4) },
+  /** A single bite of something soft or of something crisp, and teeth that come together again after it. */
+  munch: { group: 'world', level: 0.42, varies: 0.08, files: recordings('munch', 6) },
+  crunch: { group: 'world', level: 0.42, varies: 0.08, files: recordings('crunch', 6) },
+  chew: { group: 'world', level: 0.42, varies: 0.1, files: recordings('chew', 6) },
   /** Whatever someone wears, as they move. */
   clothes: {
     group: 'world',
@@ -467,6 +467,9 @@ const RECIPES = {
 
   // Water
   splash: { group: 'world', level: 0.5, varies: 0.1, files: recordings('splash', 4) },
+  /** Both feet slap into a puddle, which sprays to all sides and patters down, and one that steps in it. */
+  puddle: { group: 'world', level: 0.5, varies: 0.08, files: recordings('puddle', 5) },
+  splat: { group: 'world', level: 0.3, varies: 0.12, files: recordings('splat', 6) },
   /** As of a fish. */
   plop: { group: 'world', level: 0.42, varies: 0.12, files: recordings('plop', 8) },
   bobber: { group: 'world', level: 0.32, varies: 0.12, files: recordings('bobber', 10) },
@@ -484,9 +487,6 @@ const RECIPES = {
   },
   shake: {
     group: 'world',
-  /** Both feet slap into a puddle, which sprays to all sides and patters down, and one that steps in it. */
-  puddle: { group: 'world', level: 0.5, varies: 0.08, files: recordings('puddle', 5) },
-  splat: { group: 'world', level: 0.3, varies: 0.12, files: recordings('splat', 6) },
     level: 0.36,
     variants: 4,
     varies: 0.08,
