@@ -68,6 +68,8 @@ export const SEA_REACH = 40;
 const BUOYS = 0.7;
 /** The ground is this high where there are no hills. */
 const LEVEL = 1.6;
+/** Around the middle of a bridge the ground is as high as its ends, up to where it's as usual, in metres. */
+const CROSSING = { inner: 6.5, outer: 12 };
 /** No trees or rocks stand where this much of a spot belongs to that beach. */
 const STRAND_BARE = 0.4;
 /**
@@ -179,12 +181,6 @@ const WHOLE = 0.9;
 
 /** How deep holes in the shallows are at most, in metres. */
 const FILLED = 0.6;
-const BESIDE = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-] as const;
 
 /** How wide the squares are that things are sorted into, to find those close to a spot. */
 const NEARBY = 4;
@@ -305,8 +301,15 @@ export class Land {
     const strand = goals.find(({ to }) => to === 'beach');
     if (strand) this.strand = strand.at;
     if (strand || crossed.length < bridges.length) {
-      // With the beach, and with gentle banks again where there's no bridge
-      this.beach = new Field(plan.half, (x, z) => this.rawBeach(x, z));
+      // With the beach, and with gentle banks again where there's no bridge. The rest of it is as it was.
+      const before = this.beach;
+      const gone = bridges
+        .filter((bridge) => !crossed.includes(bridge))
+        .map((bridge) => ({ ...beside(bridge, bridge.rotation, bridge.length / 2), reach: CROSSING.outer }));
+      const changed = [...gone, ...(strand ? [{ ...strand.at, reach: STRAND.outer + STRAND.uneven }] : [])];
+      this.beach = new Field(plan.half, (x, z) =>
+        changed.some((spot) => hypot(spot.x - x, spot.z - z) <= spot.reach) ? this.rawBeach(x, z) : before.get(x, z),
+      );
       this.terrain = this.makeTerrain();
     }
     this.trodden = new Field(plan.half, (x, z) =>
@@ -548,15 +551,20 @@ export class Land {
     const open = new Uint8Array(side * side);
     const left = [0];
     open[0] = 1;
+    const visit = (column: number, row: number) => {
+      if (column < 0 || row < 0 || column >= side || row >= side) return;
+      const at = row * side + column;
+      if (open[at] || height(column - half, row - half) > -FILLED) return;
+      open[at] = 1;
+      left.push(at);
+    };
     for (let i = left.pop(); i !== undefined; i = left.pop()) {
-      const [column, row] = [i % side, Math.floor(i / side)];
-      for (const [dx, dz] of BESIDE) {
-        const [x, z] = [column + dx, row + dz];
-        const at = z * side + x;
-        if (x < 0 || z < 0 || x >= side || z >= side || open[at] || height(x - half, z - half) > -FILLED) continue;
-        open[at] = 1;
-        left.push(at);
-      }
+      const column = i % side;
+      const row = (i - column) / side;
+      visit(column + 1, row);
+      visit(column - 1, row);
+      visit(column, row + 1);
+      visit(column, row - 1);
     }
     return new Field(half, (x, z) => {
       const own = height(x, z);
@@ -581,7 +589,7 @@ export class Land {
     land = land * (1 - flat) + LEVEL * flat;
     const water = this.river?.bank(x, z, this.crossings);
     for (const crossing of this.crossings) {
-      const part = 1 - smoothstep(6.5, 12, hypot(x - crossing.x, z - crossing.z));
+      const part = 1 - smoothstep(CROSSING.inner, CROSSING.outer, hypot(x - crossing.x, z - crossing.z));
       land = land * (1 - part) + (BRIDGE.top - 0.02) * part;
     }
     // Some of the coast slopes down gently, and some of it doesn't
