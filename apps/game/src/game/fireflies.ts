@@ -15,25 +15,32 @@ const DRIFTS = 1.1;
 const TRIES = 12;
 /** How big their glow is, in metres. */
 const SIZE = 0.2;
+/** How fast one that had to go around someone gets back on its way, by the second. */
+const RETURNS = 1.2;
 
-/** Little lights that drift over the meadows at night, each blinking in its own time. They move in the shader. */
+/** Little lights that drift over the meadows at night, each blinking in its own time. */
 export class Fireflies {
   readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private flies: { home: THREE.Vector3; beat: number; at: THREE.Vector3; aside: THREE.Vector3 }[] = [];
+  private places: THREE.BufferAttribute;
+  private way = new THREE.Vector3();
 
   constructor(flowers: readonly Spot[]) {
     const random = createRandom(77);
-    const places: number[] = [];
     const beats: number[] = [];
     for (let i = 0; i < COUNT; i++) {
       const { x, y, z } = flowers[Math.floor(random() * flowers.length)] ?? { x: 0, y: 0, z: 0 };
       const near = () => [x + between(random, -AROUND, AROUND), z + between(random, -AROUND, AROUND)] as const;
       let [nearX, nearZ] = near();
       for (let k = 0; k < TRIES && isUnderRoof(land, nearX, nearZ, DRIFTS); k++) [nearX, nearZ] = near();
-      places.push(nearX, y + between(random, ...HEIGHT), nearZ);
-      beats.push(random() * 100);
+      const home = new THREE.Vector3(nearX, y + between(random, ...HEIGHT), nearZ);
+      const beat = random() * 100;
+      beats.push(beat);
+      this.flies.push({ home, beat, at: home.clone(), aside: new THREE.Vector3() });
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
+    this.places = new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('position', this.places);
     geometry.setAttribute('beat', new THREE.Float32BufferAttribute(beats, 1));
     const material = new THREE.ShaderMaterial({
       transparent: true,
@@ -49,9 +56,7 @@ export class Fireflies {
         varying float glow;
         #include <fog_pars_vertex>
         void main() {
-          float t = time * 0.35 + beat;
-          vec3 at = position + vec3(sin(t) + sin(t * 1.7), sin(t * 1.3) * 0.45, cos(t * 0.9) + cos(t * 2.1)) * 0.55;
-          vec4 mvPosition = modelViewMatrix * vec4(at, 1.0);
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           // Lights up slowly, and is out for a while in between
           glow = smoothstep(0.1, 0.9, sin(time * 1.1 + beat * 7.0)) * dark;
           gl_Position = projectionMatrix * mvPosition;
@@ -74,8 +79,8 @@ export class Fireflies {
     this.points.visible = false;
   }
 
-  /** `height` is how many pixels high the picture is. */
-  update(time: number, dark: number, height: number) {
+  /** `height` is how many pixels high the picture is, and `goAround` keeps a spot out of everyone. */
+  update(time: number, seconds: number, dark: number, height: number, goAround: (at: THREE.Vector3) => void) {
     const { uniforms } = this.points.material;
     // They come out once it's nearly night
     const out = THREE.MathUtils.smoothstep(dark, 0.5, 0.95);
@@ -84,6 +89,22 @@ export class Fireflies {
       const uniform = uniforms[name];
       if (uniform) uniform.value = value;
     }
+    if (!this.points.visible) return;
+    const { places, way } = this;
+    const { sin, cos } = Math;
+    const back = Math.exp(-RETURNS * seconds);
+    this.flies.forEach(({ home, beat, at, aside }, i) => {
+      const t = time * 0.35 + beat;
+      way
+        .set(sin(t) + sin(t * 1.7), sin(t * 1.3) * 0.45, cos(t * 0.9) + cos(t * 2.1))
+        .multiplyScalar(0.55)
+        .add(home);
+      at.copy(way).add(aside.multiplyScalar(back));
+      goAround(at);
+      aside.subVectors(at, way);
+      places.setXYZ(i, at.x, at.y, at.z);
+    });
+    places.needsUpdate = true;
   }
 
   dispose() {

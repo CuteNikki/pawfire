@@ -4,6 +4,7 @@ import { castShadows, castWith } from './casters';
 import { EGG, PAINTS, type CatPaint } from './cat-paint';
 import { detailedShape, shareAt } from './detail';
 import { fabricColor, type Fabric } from './fabric';
+import { REACH } from './figure';
 import { EDGE, jointOutline, RIM_LIGHT, SOFTER, softToon } from './toon';
 
 /** What a character is made of. The numbers are the ones the shader knows. */
@@ -227,9 +228,6 @@ const NOTHING = new THREE.BufferGeometry();
 for (const [name, size] of Object.entries(SIZES)) {
   NOTHING.setAttribute(name, new THREE.BufferAttribute(new Float32Array(), size));
 }
-
-/** How far a character gets from halfway between its hips and its head in any pose, in metres: up to the tips of long ears. */
-const REACH = 1.1;
 
 /**
  * A character from further away, all in one: every part of it would be another thing to draw, for the picture and for every

@@ -5,6 +5,7 @@ import { seenFrom } from './detail';
 import { land } from './here';
 import { painted } from './painted';
 import { Quiet } from './quiet';
+import { ring } from './sculpt';
 import { outline, outlined, toon } from './toon';
 
 /** The ring's middle line and thickness, and how high around the belly it sits, in metres. */
@@ -13,6 +14,9 @@ const STRIPES = 8;
 const WHITE = '#fbf6ea';
 /** Metres between two buoys. */
 const BUOY_EVERY = 8.5;
+
+/** How far a spot is from a swim ring, as seen from its middle. */
+export const swimRing = ring([0, 0, 0], [RING.radius, RING.radius], RING.thickness);
 
 /** Every other stripe of a swim ring, lying flat. */
 function stripes(first: number) {

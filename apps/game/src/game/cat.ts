@@ -10,6 +10,7 @@ import {
   type Catch,
   type Dance,
   type Emote,
+  type Hat,
   type Look,
   type Species,
 } from '@campfire/shared';
@@ -44,9 +45,12 @@ import {
   type Joints,
 } from './cat-poses';
 import {
+  ARM,
   ARM_LENGTH,
   BELL,
+  bodyAround,
   catShapes,
+  headField,
   isCovered,
   JOINTS,
   onHead,
@@ -60,9 +64,10 @@ import { ContactShadow } from './contact-shadow';
 import { finenessAt, hasLines, levelAt, seenFrom, setDetail } from './detail';
 import { Expressions, isOngoing, type Beat, type Mood } from './expressions';
 import { Fabric } from './fabric';
+import { Figure, reachOf, type Limb } from './figure';
 import { BURN_SECONDS, TailFire } from './fire';
 import { fish, fishingFace, type FishingPhase } from './fishing';
-import { Floatie } from './floatie';
+import { Floatie, swimRing } from './floatie';
 import { Floating } from './floating';
 import { Wings } from './flying';
 import { Footfalls } from './footfalls';
@@ -71,6 +76,7 @@ import { CLOTH_PAINTS } from './looks';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
 import { chanceOf, Rounds, seedOf } from './rounds';
+import type { Field } from './sculpt';
 import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Pelted, playInSnow, snowyFace, type Snowing } from './snow';
 import { Tail } from './tail';
@@ -205,6 +211,28 @@ const SHOULDERS = {
 };
 const HEAD_OFFSET = new THREE.Vector3();
 
+/** The shapes that are in the way of what flies, each made once: a head by whose it is and its hat, and a body by whose it is. */
+const inTheWay = new Map<string, Omit<Limb, 'on'>[]>();
+function once(key: string, fields: () => Field[]) {
+  let made = inTheWay.get(key);
+  if (!made) inTheWay.set(key, (made = fields().map((field) => ({ field, reach: reachOf(field) }))));
+  return made;
+}
+const headInTheWay = (species: Species, hat: Hat) =>
+  once(`${species} ${hat}`, () => {
+    const [head, crown] = [headField(species, isCovered(hat)), headWith(hat)];
+    return [(x, y, z) => Math.min(head(x, y, z), crown(x, y, z))];
+  });
+const TRUNK = ['hips', 'chest', 'leftLeg', 'rightLeg'] as const;
+const bodyInTheWay = (species: Species) =>
+  once(species, () => {
+    const { tail, ...body } = bodyAround(species);
+    return [...TRUNK.map((name) => body[name]), ...tail];
+  });
+/** An arm gets twice as long at most. */
+const ARM_REACH = reachOf(ARM) * 2;
+const RING_REACH = reachOf(swimRing);
+
 /** Makes an arm longer, by that many times its own length. */
 function stretch(arm: THREE.Bone, longer: number) {
   arm.userData.longer = longer;
@@ -302,6 +330,8 @@ export class Cat {
   private padding = 0;
   /** How its head ends, with a hat on. */
   private crown = headWith('none');
+  /** For what flies around it, and none until it has a look. */
+  figure: Figure | null = null;
   private floatie = new Floatie('#fff');
   hasFloatie = false;
   private triesFloatie = false;
@@ -470,6 +500,7 @@ export class Cat {
       if (look.neck === 'collar') this.neckwear.add(this.bell);
     }
     this.dress(look);
+    this.figure = this.makeFigure(look);
     this.updateFace({ grounded: true, speed: 0 }, 0);
     this.bounce = 0;
     this.swing.speedZ += 4;
@@ -478,6 +509,25 @@ export class Cat {
     this.wears = look;
     this.whole?.forget();
     this.showWhole(false);
+  }
+
+  /** All of it that's thick enough to be in the way. */
+  private makeFigure({ species, hat }: Look) {
+    const { bones, floatie } = this;
+    const all = [bones.head, ...TRUNK.map((name) => bones[name]), ...this.tail.bones];
+    const limbs = [...headInTheWay(species, hat), ...bodyInTheWay(species)].flatMap((shape, i) => {
+      const on = all[i];
+      return on ? [{ on, ...shape }] : [];
+    });
+    const arms = [bones.leftArm, bones.rightArm].map((on): Limb => {
+      return { on, field: (x, y, z) => ARM(x, y / (1 + (on.userData.longer ?? 0)), z), reach: ARM_REACH };
+    });
+    const ring: Limb = {
+      on: floatie.root,
+      field: (x, y, z) => (floatie.root.visible ? swimRing(x, y, z) : Infinity),
+      reach: RING_REACH,
+    };
+    return new Figure(bones.hips, bones.head, [...limbs, ...arms, ring]);
   }
 
   /** Leaves out what can't be seen from this far away, in metres. */
@@ -892,6 +942,7 @@ export class Cat {
     this.snores.update(this.emote === 'sleep' && this.emoteTime > SNORES_AFTER, from, toCamera, seconds);
     this.swingBell(state, seconds);
     this.updateFace(state, seconds);
+    this.figure?.move();
   }
 
   private pose(state: CatState, seconds: number): Joints {

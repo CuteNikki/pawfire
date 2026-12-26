@@ -310,6 +310,11 @@ class Someone implements Visitor {
   get head() {
     return this.cat.headTop();
   }
+
+  awayFrom(...[spot, within, way]: Parameters<Visitor['awayFrom']>) {
+    // Nobody sees what goes through someone who isn't there to be seen
+    return this.cat.root.visible ? (this.cat.figure?.awayFrom(spot, within, way) ?? Infinity) : Infinity;
+  }
 }
 
 /** The 3D world: the island, the player's own cat and everyone else's. */

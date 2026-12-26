@@ -208,6 +208,38 @@ function makeBody(species: Species) {
 /** Clothes follow the same joints as what's below them, but not the tail that comes out of them. */
 export const bendWithBody = (geometry: THREE.BufferGeometry) => bend(geometry, SKIN);
 
+/** The same field, as seen from a joint instead of from between the soles. */
+const from =
+  (field: Field, [jointX, jointY, jointZ]: Vector): Field =>
+  (x, y, z) =>
+    field(x + jointX, y + jointY, z + jointZ);
+
+/**
+ * What there is of a body around each of its joints, as seen from there. The belly and the chest both have all of the
+ * torso, so there's no gap where it bends.
+ */
+export function bodyAround(species: Species) {
+  const { line, field } = TAILS[species];
+  const pieces = line?.slice(1).map((to, i) => {
+    const start = line[i] ?? to;
+    return { along: start.along, field: stick(start.spot.toArray(), to.spot.toArray(), start.width, to.width) };
+  });
+  const last = TAIL.length - 2;
+  return {
+    hips: from(torso, JOINTS.hips),
+    chest: from(torso, JOINTS.chest),
+    leftLeg: from(leg, JOINTS.leftLeg),
+    rightLeg: from((x, y, z) => leg(-x, y, z), JOINTS.rightLeg),
+    /** From its root to its tip. */
+    tail: pieces
+      ? TAIL.slice(0, -1).map((joint, i) => {
+          const part = pieces.filter(({ along }) => Math.min(last, Math.floor(along + 1e-6)) === i);
+          return from(join(0.05, ...part.map((piece) => piece.field)), joint);
+        })
+      : [from(field, TAIL[0] ?? JOINTS.hips)],
+  };
+}
+
 function bend(geometry: THREE.BufferGeometry, skin: typeof SKIN, tail?: TailLine) {
   // Every spot follows the joints it's closest to, so the skin bends softly between them
   const position = geometry.getAttribute('position');
@@ -803,10 +835,16 @@ const headKey = (species: Species, bare: boolean) =>
   `${species} head${bare && hasCrown(species) ? ' under a hat' : ''}`;
 const bodyKey = (species: Species) => `${species} body`;
 
-function makeHead(species: Species, bare: boolean) {
-  const { ear, melt, inside, front, colored, muzzle, muzzleMelt, crown, aside } = HEADS[species];
+/** A head with its ears up, and with what grows on top of it unless that's `bare`. */
+export function headField(species: Species, bare: boolean) {
+  const { ear, melt, muzzle, muzzleMelt, crown } = HEADS[species];
   const face = join(muzzleMelt, join(melt, SKULL, mirrored(ear)), muzzle);
-  const field = crown && !bare ? join(crown.melt, face, mirrored(crown.field)) : face;
+  return crown && !bare ? join(crown.melt, face, mirrored(crown.field)) : face;
+}
+
+function makeHead(species: Species, bare: boolean) {
+  const { inside, front, colored, crown, aside } = HEADS[species];
+  const field = headField(species, bare);
   const geometry = sculpt(field, [-0.58, -0.32, -0.36], [0.58, 0.7, 0.42], 0.0145);
   const soft = mirrored(inside);
   const paint = mirrored(colored);
