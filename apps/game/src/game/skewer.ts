@@ -24,7 +24,7 @@ export type SnackPhase = 'roast' | 'hold' | 'eat' | 'give' | 'get';
 /** How long it takes to get a stick out and to put it away, in seconds. */
 const DRAW = { out: 0.55, away: 0.4 };
 /** From the paw to the tip, and how much of it sticks out behind the paw, in metres. It has many `parts` to be wet in some. */
-const STICK = { length: 0.95, behind: 0.13, thick: 0.013, thin: 0.008, parts: 36 };
+const STICK = { length: 0.8, behind: 0.13, thick: 0.013, thin: 0.008, parts: 36 };
 /** Where the paw is for each, seen from the chest, in metres. */
 const GRIPS: Record<Exclude<SnackPhase, 'eat'>, THREE.Vector3> = {
   roast: new THREE.Vector3(-0.11, 0.03, 0.25),
@@ -76,6 +76,8 @@ const HAND_OVER = { at: 0.8, waits: 0.5, above: 0.04, far: 1.7, apart: 0.1, acro
 const BOTH = { spot: new THREE.Vector3(0, 0, 0.45), aim: new THREE.Vector3(-0.05, 0.8, 0.6).normalize() };
 /** Straight up, so that both hold it in the same way. */
 const UPRIGHT = new THREE.Vector3(0, 1, 0);
+/** How far the end of a stick stays above the ground while someone eats from it, in metres. */
+const ABOVE_GROUND = 0.04;
 /** How far food goes past the tip of the stick, in metres. */
 const TIP = 0.015;
 /** How wide the line around the stick is, next to the usual one. */
@@ -550,6 +552,7 @@ export class Skewer {
     }
     aim.lerp(target, ease).normalize();
     this.slid += (slid - this.slid) * ease;
+    if (phase === 'eat') this.slid = Math.min(this.slid, this.roomBelow());
 
     const part = smooth(0.1, 0.9, drawn);
     const curve = (to: THREE.Vector3, from: THREE.Vector3, past: THREE.Vector3, end: THREE.Vector3) =>
@@ -569,6 +572,15 @@ export class Skewer {
       stick.updateWorldMatrix(true, true);
       morsel.root.localToWorld(this.spot.set(0, 0, (morsel.length * leftAfter(this.bites)) / 2));
     }
+  }
+
+  /** How much of the stick can be behind the paw without its end going into the ground. */
+  private roomBelow() {
+    const { cat, grip, aim } = this;
+    const steep = aim.clone().transformDirection(cat.chest.matrixWorld).y;
+    if (steep < 0.01) return STICK.length;
+    const high = cat.chest.localToWorld(grip.clone()).y - cat.root.position.y - ABOVE_GROUND;
+    return max(0, high / steep - STICK.behind);
   }
 
   /** `size` is how big the flames on it are, from 0 to 1. */
