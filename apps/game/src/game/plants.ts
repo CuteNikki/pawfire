@@ -210,6 +210,8 @@ export function clump(
 
 /** From how many metres away on plants are only simple shapes. */
 const SIMPLE = { flowers: 14, bushes: 24, pebbles: 10 };
+/** How wide the squares are that flowers are sorted into, in metres: for not all of a field to be close by at once. */
+const FIELD_SQUARE = 14;
 /** At which share of how far it can be seen the first grass is gone. */
 const GRASS_THINS = 0.42;
 /** Something small from far away: eight triangles. */
@@ -317,6 +319,7 @@ function makeDaisies(room: Room, air: Air, loose: Loose[], taken: Bed[]) {
   ]);
   return scatter(mergeGeometries([bloom, heart, stem]), material, count, put, {
     far: FAR.flowers,
+    square: FIELD_SQUARE,
     simple: { geometry: simple, from: SIMPLE.flowers },
   });
 }
@@ -374,6 +377,7 @@ function makeLavender(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   };
   return scatter(mergeGeometries(stalks), material, count, put, {
     far: FAR.flowers,
+    square: FIELD_SQUARE,
     simple: { geometry: simple, from: SIMPLE.flowers },
   });
 }
@@ -432,6 +436,7 @@ function makeTulips(room: Room, air: Air, found: Loose[], taken: Bed[]) {
   ]);
   return scatter(mergeGeometries([...petals, stem, ...blades]), material, count, put, {
     far: FAR.flowers,
+    square: FIELD_SQUARE,
     simple: { geometry: simple, from: SIMPLE.flowers },
   });
 }
