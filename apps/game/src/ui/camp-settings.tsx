@@ -15,10 +15,9 @@ import {
   type SkyChange,
 } from '@campfire/shared';
 import { TIMES } from '@/commands';
-import { Slider } from '@/components/ui/slider';
 import { seasonWords } from '@/season-words';
 
-import { Choices, OptionGroup } from './options';
+import { PickRow, Rows, SliderRow } from './rows';
 
 /** How often the clock and the weather are read, in ms. */
 const TICK = 500;
@@ -32,10 +31,9 @@ const DAYS = ['never', '10', '20', '40', '60', 'real'] as const;
 const SPELLS = ['never', '2', '5', '20'] as const;
 const YEARS = ['never', 'calendar', '1', '3', '7'] as const;
 
-/** Names for these and for the value it has now, which can be any other with a command. */
-function namesWith<Option extends string>(names: Record<Option, string>, value: string, other: string) {
-  return { [value]: other, ...names } as Record<Option, string>;
-}
+/** What to know about a value that isn't there to pick, as commands can set any other. */
+const aboutOther = (value: string, options: readonly string[], name: string) =>
+  options.includes(value) ? undefined : `It's ${name} now, set with a command.`;
 
 function TimeOfDay({ time, now, patient, onChange }: Pick<Props, 'now' | 'patient' | 'onChange'> & { time: CampTime }) {
   /** Where the slider was moved to, until the camp has a new time. */
@@ -58,18 +56,16 @@ function TimeOfDay({ time, now, patient, onChange }: Pick<Props, 'now' | 'patien
 
   const hour = picked?.before === time ? picked.hour : hourAt(time, now());
   return (
-    <OptionGroup label='Time' value={clockTime(hour)}>
-      <Slider
-        aria-label='Time'
-        aria-valuetext={clockTime(hour)}
-        min={0}
-        max={LATEST}
-        step={QUARTER}
-        value={[hour]}
-        onValueChange={([to = hour]) => setPicked({ hour: to, before: time })}
-        onValueCommit={([to = hour]) => change(to)}
-      />
-    </OptionGroup>
+    <SliderRow
+      label='Time'
+      text={clockTime(hour)}
+      min={0}
+      max={LATEST}
+      step={QUARTER}
+      value={hour}
+      onChange={(to) => setPicked({ hour: to, before: time })}
+      onCommit={change}
+    />
   );
 }
 
@@ -100,17 +96,15 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
   const year = !season.moves ? 'never' : String(season.days ?? 'calendar');
 
   return (
-    <>
-      <p className='text-sm text-muted-foreground @lg:col-span-full'>{children}</p>
+    <Rows about={<p className='text-sm text-muted-foreground'>{children}</p>}>
       <TimeOfDay time={time} now={now} patient={patient} onChange={onChange} />
-      <Choices
+      <PickRow
         label='A day takes'
-        names={namesWith(
-          { never: 'Stopped', 10: '10 min', 20: '20 min', 40: '40 min', 60: '1 hour', real: 'Real time' },
-          day,
-          `${rules.dayMinutes} min`,
-        )}
-        note={day === 'real' && time.zone ? placeOf(time.zone) : undefined}
+        about={
+          aboutOther(day, DAYS, `${rules.dayMinutes} min`) ??
+          (time.zone ? `Real time is the time in ${placeOf(time.zone)}.` : 'Real time is the time where you live.')
+        }
+        names={{ never: 'Stopped', 10: '10 min', 20: '20 min', 40: '40 min', 60: '1 hour', real: 'Real time' }}
         options={DAYS}
         value={day as (typeof DAYS)[number]}
         onChange={(picked) => {
@@ -120,7 +114,7 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
           if (!time.moves) onChange({ type: 'time', ...TIMES.go.change });
         }}
       />
-      <Choices
+      <PickRow
         label='Weather'
         names={{
           clear: 'Clear',
@@ -135,15 +129,11 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
         value={weatherAt(weather, season.season, now())}
         onChange={(picked) => onChange({ type: 'weather', change: picked })}
       />
-      <Choices
+      <PickRow
         label='New weather every'
-        names={namesWith(
-          { never: 'Never', 2: '2 min', 5: '5 min', 20: '20 min' },
-          spell,
-          `${rules.weatherMinutes} min`,
-        )}
+        about={aboutOther(spell, SPELLS, `${rules.weatherMinutes} min`)}
+        names={{ never: 'Never', 2: '2 min', 5: '5 min', 20: '20 min' }}
         options={SPELLS}
-        short
         value={spell as (typeof SPELLS)[number]}
         onChange={(picked) => {
           if (picked === 'never') return onChange({ type: 'weather', change: 'stop' });
@@ -151,20 +141,17 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
           if (!rules.weatherCycle) onChange({ type: 'weather', change: 'go' });
         }}
       />
-      <Choices
+      <PickRow
         label='Season'
         names={seasonWords('name')}
         options={SEASONS}
         value={season.season}
         onChange={(picked) => onChange({ type: 'season', change: picked })}
       />
-      <Choices
+      <PickRow
         label='New season every'
-        names={namesWith(
-          { never: 'Never', calendar: 'Calendar', 1: '1 day', 3: '3 days', 7: '7 days' },
-          year,
-          `${season.days} days`,
-        )}
+        about={aboutOther(year, YEARS, `${season.days} days`)}
+        names={{ never: 'Never', calendar: 'Calendar', 1: '1 day', 3: '3 days', 7: '7 days' }}
         options={YEARS}
         value={year as (typeof YEARS)[number]}
         onChange={(picked) => {
@@ -173,13 +160,13 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
           if (!season.moves) onChange({ type: 'season', change: 'go' });
         }}
       />
-      <Choices
-        label='Auroras'
+      <PickRow
+        label='Northern lights'
         names={{ rare: 'Rare', always: 'Every night', never: 'Never' }}
         options={RULE_OPTIONS.auroras}
         value={weather.auroras}
         onChange={(auroras) => onChange({ type: 'rule', rule: 'auroras', value: auroras })}
       />
-    </>
+    </Rows>
   );
 }

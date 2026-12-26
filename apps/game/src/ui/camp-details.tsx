@@ -12,8 +12,7 @@ import {
 } from '@campfire/shared';
 import { Input } from '@/components/ui/input';
 
-import { Choices, Picks } from './options';
-import { Rows, SwitchRow } from './rows';
+import { PickRow, PicksRow, Rows, SwitchRow, WideRow } from './rows';
 
 export const TAG_NAMES: Record<Tag, string> = {
   chill: 'Chill',
@@ -45,10 +44,7 @@ function CampName({ name, onChange }: { name: string; onChange: (name: string) =
   useEffect(() => () => send.current(), []);
 
   return (
-    <div className='grid content-start gap-2'>
-      <label htmlFor={id} className='text-sm leading-normal font-bold'>
-        Name
-      </label>
+    <WideRow label='Name' htmlFor={id}>
       <Input
         id={id}
         value={typed}
@@ -59,7 +55,7 @@ function CampName({ name, onChange }: { name: string; onChange: (name: string) =
         onChange={({ target }) => setTyped(target.value)}
         onBlur={() => send.current()}
       />
-    </div>
+    </WideRow>
   );
 }
 
@@ -67,40 +63,40 @@ function CampName({ name, onChange }: { name: string; onChange: (name: string) =
 export function CampDetails({ details, onChange }: { details: Details; onChange: (details: Details) => void }) {
   const change = (part: Partial<Details>) => onChange({ ...details, ...part });
   return (
-    <>
+    <Rows>
       <CampName name={details.name} onChange={(name) => change({ name })} />
-      <Choices
+      <PickRow
         label='Who can come'
+        about='Everyone puts it in the list of open camps.'
         names={{ code: 'With an invite', everyone: 'Everyone' }}
         options={['code', 'everyone']}
         value={details.isPublic ? 'everyone' : 'code'}
         onChange={(who) => change({ isPublic: who === 'everyone' })}
       />
-      <Choices
+      <SwitchRow
+        label='Only players with an account'
+        value={details.accountsOnly}
+        onChange={(accountsOnly) => change({ accountsOnly })}
+      >
+        Keeps guests out, who can only be blocked for a day. Those here can stay.
+      </SwitchRow>
+      <PickRow
         label='Room for'
+        about='How many can be here at once. You can always come.'
         names={SIZE_NAMES}
         options={SIZES}
-        short
         value={`${details.size as CampSize}`}
         onChange={(size) => change({ size: Number(size) as CampSize })}
       />
-      <Picks
+      <PicksRow
         label='Tags'
+        about={`Up to ${MOST_TAGS}, for others to see in the list of camps.`}
         names={TAG_NAMES}
         options={TAGS}
         most={MOST_TAGS}
         picked={details.tags}
         onChange={(tags) => change({ tags })}
       />
-      <Rows>
-        <SwitchRow
-          label='Only players with an account'
-          value={details.accountsOnly}
-          onChange={(accountsOnly) => change({ accountsOnly })}
-        >
-          Keeps guests out, who can only be blocked for a day. Those here can stay.
-        </SwitchRow>
-      </Rows>
-    </>
+    </Rows>
   );
 }

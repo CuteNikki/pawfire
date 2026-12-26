@@ -73,20 +73,17 @@ export function Choices<Option extends string>({
   names,
   options,
   short = false,
-  note,
   ...props
 }: Props<Option> & {
   names: Record<Option, string>;
   /** For four words in a row. */
   short?: boolean;
-  /** More about the value. */
-  note?: string | undefined;
 }) {
   const { label, value, onChange, disabled } = props;
   // Of its own, as only one of all options with the same name can be picked
   const name = useId();
   return (
-    <OptionGroup label={label} value={note ? `${names[value]}, ${note}` : names[value]} disabled={disabled}>
+    <OptionGroup label={label} value={names[value]} disabled={disabled}>
       <div className={cn('grid gap-2', short ? 'grid-cols-4' : options.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
         {options.map((option) => (
           <label key={option} className={cn(CHOICE, short && 'max-sm:text-xs')}>
@@ -100,51 +97,6 @@ export function Choices<Option extends string>({
             {names[option]}
           </label>
         ))}
-      </div>
-    </OptionGroup>
-  );
-}
-
-/** Words to pick a few from. */
-export function Picks<Option extends string>({
-  label,
-  names,
-  options,
-  most,
-  picked,
-  onChange,
-}: {
-  label: string;
-  names: Record<Option, string>;
-  options: readonly Option[];
-  most: number;
-  picked: readonly Option[];
-  onChange: (picked: Option[]) => void;
-}) {
-  return (
-    <OptionGroup label={label} value={`${picked.length} / ${most}`}>
-      <div className='grid grid-cols-3 gap-2'>
-        {options.map((option) => {
-          const isPicked = picked.includes(option);
-          return (
-            <label
-              key={option}
-              className={cn(
-                CHOICE,
-                'transition-opacity has-disabled:cursor-default has-disabled:opacity-50 max-sm:text-xs',
-              )}
-            >
-              <input
-                type='checkbox'
-                className='sr-only'
-                checked={isPicked}
-                disabled={!isPicked && picked.length >= most}
-                onChange={() => onChange(isPicked ? picked.filter((one) => one !== option) : [...picked, option])}
-              />
-              {names[option]}
-            </label>
-          );
-        })}
       </div>
     </OptionGroup>
   );

@@ -5,7 +5,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 
 /** The room around what's in a row. */
-const ROW = 'px-3 py-2.5 @2xs:px-4';
+export const ROW = 'px-3 py-2.5 @2xs:px-4';
 /** What there is to pick or drag is as wide in every row, and below its name where there's no room next to it. */
 const WIDE_ROW = cn(ROW, 'grid grid-cols-1 items-center gap-x-6 gap-y-2 @lg:min-h-14 @lg:grid-cols-[1fr_20rem]');
 
@@ -14,15 +14,19 @@ export function Rows({
   title,
   about,
   button,
+  list = false,
   children,
 }: {
   title?: string;
   /** What to know about all of them. */
   about?: ReactNode;
   button?: ReactNode;
+  /** For a list of players or parties. */
+  list?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
+  const Box = list ? 'ul' : 'div';
   return (
     <section aria-labelledby={title && id} className='grid grid-cols-1 gap-2 @lg:col-span-full'>
       {title && (
@@ -34,7 +38,7 @@ export function Rows({
         </div>
       )}
       {about}
-      <div className='grid grid-cols-1 divide-y rounded-xl border'>{children}</div>
+      <Box className='grid grid-cols-1 divide-y rounded-xl border'>{children}</Box>
     </section>
   );
 }
@@ -115,17 +119,29 @@ export function SwitchRow({
 const COLUMNS: Record<number, string> = {
   2: 'grid-cols-2',
   4: 'grid-cols-4',
+  7: 'grid-cols-3 @lg:grid-cols-4',
   8: 'grid-cols-3 @2xs:grid-cols-4',
 };
 
 /** What a row is called, and what to know about it. */
-function Name({ id, label, about }: { id?: string; label: string; about?: string | undefined }) {
+function Name({
+  id,
+  htmlFor,
+  label,
+  about,
+}: {
+  id?: string;
+  htmlFor?: string | undefined;
+  label: string;
+  about?: string | undefined;
+}) {
+  const Label = htmlFor ? 'label' : 'span';
   return (
     // As far from the line above as in rows with a switch
     <div className='grid gap-0.5 pt-1 @lg:pb-1'>
-      <span id={id} className='font-bold'>
+      <Label id={id} htmlFor={htmlFor} className='font-bold'>
         {label}
-      </span>
+      </Label>
       {about && <p className='text-muted-foreground'>{about}</p>}
     </div>
   );
@@ -134,22 +150,31 @@ function Name({ id, label, about }: { id?: string; label: string; about?: string
 /** Anything else to pick from or to do, as wide as in the rows around it. */
 export function WideRow({
   label,
+  htmlFor,
   about,
   disabled,
   children,
 }: {
   label: string;
+  /** The id of the field that it names. */
+  htmlFor?: string;
   about?: string;
   disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={cn(WIDE_ROW, 'text-sm transition-opacity', disabled && 'opacity-40')}>
-      <Name label={label} about={about} />
+      <Name htmlFor={htmlFor} label={label} about={about} />
       {children}
     </div>
   );
 }
+
+/** Around everything there is to pick from. */
+const track = (options: readonly unknown[]) =>
+  cn('grid gap-1 rounded-lg bg-muted p-1', COLUMNS[options.length] ?? 'grid-cols-3');
+const OPTION =
+  'relative flex h-7 cursor-pointer items-center justify-center rounded-md text-xs font-semibold transition hover:bg-accent has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-ring has-disabled:pointer-events-none @2xs:text-sm';
 
 /** Words to pick one from. */
 export function PickRow<Option extends string>({
@@ -179,12 +204,9 @@ export function PickRow<Option extends string>({
       className={cn(WIDE_ROW, 'text-sm transition-opacity', disabled && 'opacity-40')}
     >
       <Name id={id} label={label} about={about} />
-      <div className={cn('grid gap-1 rounded-lg bg-muted p-1', COLUMNS[options.length] ?? 'grid-cols-3')}>
+      <div className={track(options)}>
         {options.map((option) => (
-          <label
-            key={option}
-            className='relative flex h-7 cursor-pointer items-center justify-center rounded-md text-xs font-semibold transition-colors hover:bg-accent has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-3 has-focus-visible:outline-ring has-disabled:pointer-events-none @2xs:text-sm'
-          >
+          <label key={option} className={OPTION}>
             <input
               type='radio'
               name={id}
@@ -201,6 +223,50 @@ export function PickRow<Option extends string>({
   );
 }
 
+/** Words to pick a few from. */
+export function PicksRow<Option extends string>({
+  label,
+  about,
+  names,
+  options,
+  most,
+  picked,
+  onChange,
+}: {
+  label: string;
+  /** What to know about it. */
+  about?: string;
+  names: Record<Option, string>;
+  options: readonly Option[];
+  most: number;
+  picked: readonly Option[];
+  onChange: (picked: Option[]) => void;
+}) {
+  const id = useId();
+  return (
+    <fieldset aria-labelledby={id} className={cn(WIDE_ROW, 'text-sm')}>
+      <Name id={id} label={label} about={about} />
+      <div className={track(options)}>
+        {options.map((option) => {
+          const isPicked = picked.includes(option);
+          return (
+            <label key={option} className={cn(OPTION, 'has-disabled:opacity-50')}>
+              <input
+                type='checkbox'
+                className='sr-only'
+                checked={isPicked}
+                disabled={!isPicked && picked.length >= most}
+                onChange={() => onChange(isPicked ? picked.filter((one) => one !== option) : [...picked, option])}
+              />
+              {names[option]}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /** A value to drag. */
 export function SliderRow({
   label,
@@ -208,6 +274,7 @@ export function SliderRow({
   text,
   disabled,
   onChange,
+  onCommit,
   about,
   children,
   ...range
@@ -221,6 +288,8 @@ export function SliderRow({
   max: number;
   step?: number;
   onChange: (value: number) => void;
+  /** Once they let go of it. */
+  onCommit?: (value: number) => void;
   /** What to know about it. */
   about?: string;
   /** What else belongs to it, below. */
@@ -238,6 +307,7 @@ export function SliderRow({
           className='data-disabled:opacity-100'
           value={[value]}
           onValueChange={([picked = value]) => onChange(picked)}
+          onValueCommit={([picked = value]) => onCommit?.(picked)}
         />
         <span className='w-10 shrink-0 text-right text-muted-foreground tabular-nums'>{text}</span>
       </div>

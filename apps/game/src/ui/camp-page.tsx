@@ -10,6 +10,7 @@ import { CampDetails } from './camp-details';
 import { SkySettings } from './camp-settings';
 import { IslandPicker } from './island-picker';
 import { KeptOutList } from './kept-out';
+import { Rows, WideRow } from './rows';
 import { Panels } from './settings';
 
 /** How long it says so after copying, in ms. */
@@ -25,27 +26,29 @@ export function Invite({ code }: { code: string }) {
   }, [copied]);
 
   return (
-    <div className='flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3 @lg:col-span-full'>
-      <div className='min-w-0'>
-        <p className='text-sm text-muted-foreground'>Code</p>
-        <p className='font-display text-xl tracking-wider select-text'>{code}</p>
-      </div>
-      <Button
-        type='button'
-        variant='outline'
-        className='min-w-32 font-bold'
-        onClick={() =>
-          navigator.clipboard.writeText(inviteTo(code)).then(
-            () => setCopied(true),
-            // Then there's still the code
-            () => {},
-          )
-        }
-      >
-        {copied ? <Check /> : <Copy />}
-        <span aria-live='polite'>{copied ? 'Copied' : 'Copy invite'}</span>
-      </Button>
-    </div>
+    <Rows>
+      <WideRow label='Code' about='To join with it, or with the link in the invite.'>
+        <div className='flex items-center justify-between gap-3'>
+          <p className='font-display text-xl tracking-wider select-text'>{code}</p>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='min-w-32 font-bold'
+            onClick={() =>
+              navigator.clipboard.writeText(inviteTo(code)).then(
+                () => setCopied(true),
+                // Then there's still the code
+                () => {},
+              )
+            }
+          >
+            {copied ? <Check /> : <Copy />}
+            <span aria-live='polite'>{copied ? 'Copied' : 'Copy invite'}</span>
+          </Button>
+        </div>
+      </WideRow>
+    </Rows>
   );
 }
 
