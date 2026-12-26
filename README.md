@@ -52,7 +52,7 @@ next to you.
 For link previews with a picture, build it with the address it will be at: `PUBLIC_URL=https://example.com bun run build`.
 
 To try it on a phone in the same network, start it with `bun run phone` instead and open the address it prints under
-`Network`, which begins with `https`. The phone warns about the certificate once, as it's made on your computer. That's the
+`Network`, which begins with `https`. The phone warns about the certificate once, as it's made on your computer: open it anyway, and load it again if nothing happens. That's the
 finished game, as `bun run dev` takes minutes to load there. Changes show after a reload. With `/#bench` behind it, it
 finds out in a minute and a half what takes how long there, and with `/#bench-crowd` in a camp full of players.
 
