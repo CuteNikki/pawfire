@@ -9,6 +9,7 @@ import { placed, type Festivity, type Moment, type Moving } from './festive/part
 import { keepStill, SUN_ONLY } from './fire-light';
 import { extras, land } from './here';
 import type { Air } from './scatter';
+import { Scenery } from './scenery';
 import { disposeTree } from './toon';
 
 /** How far apart the lights on a string are, in metres. */
@@ -58,6 +59,7 @@ interface Party {
   root: THREE.Group;
   lights: FairyLights | null;
   moving: Moving[];
+  scenery: Scenery;
 }
 
 /** What only stands at the camp for part of the year. */
@@ -71,6 +73,7 @@ export class Decorations {
   private prepare(season: Season, { make, strings, bulbs, moving }: Festivity): Party {
     const root = new THREE.Group();
     const props = extras.in(season);
+    const scenery = new Scenery();
     for (const prop of props) {
       const object = make[prop.kind]?.(prop, this.air);
       if (!object) continue;
@@ -80,6 +83,7 @@ export class Decorations {
       object.traverse((one) => one.layers.set(SUN_ONLY));
       keepStill(object);
       root.add(object);
+      scenery.add(object);
     }
     const lines = strings ? linesOf(strings, props) : [];
     const all = [...(bulbs?.(props) ?? []), ...(strings ? bulbsOn(lines, strings) : [])];
@@ -89,24 +93,26 @@ export class Decorations {
       const wires = mergeGeometries(lines.map((line) => new THREE.TubeGeometry(line, 40, 0.012, 5)));
       root.add(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })));
     }
-    const party = { root, lights, moving: moving?.(props) ?? [] };
+    const party = { root, lights, moving: moving?.(props) ?? [], scenery };
     for (const one of party.moving) root.add(one.root);
     this.root.add(root);
     return party;
   }
 
-  update(season: Season, moment: Moment) {
+  update(season: Season, moment: Moment, camera: THREE.Vector3) {
     const festivity = FESTIVITIES[season];
     if (festivity && !this.parties.has(season)) this.parties.set(season, this.prepare(season, festivity));
-    for (const [one, { root, lights, moving }] of this.parties) {
+    for (const [one, { root, lights, moving, scenery }] of this.parties) {
       root.visible = one === season;
       if (!root.visible) continue;
+      scenery.look(camera);
       lights?.update(moment.seconds, moment.dark, moment.height);
       for (const part of moving) part.update(moment);
     }
   }
 
   dispose() {
+    for (const { scenery } of this.parties.values()) scenery.dispose();
     disposeTree(this.root);
     for (const { lights, moving } of this.parties.values()) {
       lights?.dispose();

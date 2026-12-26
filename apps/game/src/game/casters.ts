@@ -28,6 +28,10 @@ export function castShadows(mesh: THREE.Mesh) {
   mesh.customDistanceMaterial ??= fire;
 }
 
+/** Simpler shapes for the shadows of some meshes. */
+const casts = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
+export const castWith = (mesh: THREE.Mesh, shape: THREE.BufferGeometry) => casts.set(mesh, shape);
+
 function findCasters(part: THREE.Object3D, found: THREE.Mesh[]) {
   if (!part.visible || (part instanceof Quiet && part.shadowless)) return;
   // What it's made of comes along with it
@@ -49,8 +53,10 @@ export function findCastersOnce({ shadowMap }: THREE.WebGLRenderer) {
     findCasters(scene, found);
     flat.children = found;
     // Whatever doesn't show its own shadow can have one of a simpler shape, without any gaps between the two
-    const simpler = found.filter(hidesOwnShadow).map((mesh) => ({ mesh, shape: mesh.geometry }));
-    for (const { mesh, shape } of simpler) mesh.geometry = shadowShape(shape);
+    const simpler = found
+      .filter((mesh) => casts.has(mesh) || hidesOwnShadow(mesh))
+      .map((mesh) => ({ mesh, shape: mesh.geometry }));
+    for (const { mesh, shape } of simpler) mesh.geometry = casts.get(mesh) ?? shadowShape(shape);
     draw(lights, flat, camera);
     for (const { mesh, shape } of simpler) mesh.geometry = shape;
     flat.children = [];

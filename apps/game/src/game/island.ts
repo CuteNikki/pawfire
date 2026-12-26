@@ -14,6 +14,7 @@ import { Plants } from './plants';
 import { Puddles } from './puddles';
 import { Rustle } from './rustle';
 import type { Air } from './scatter';
+import { Scenery } from './scenery';
 import { Sea } from './sea';
 import { melt, snowy } from './settled';
 import { makeShelter } from './shelter';
@@ -56,6 +57,7 @@ export class Island {
     ...makeRocks(),
   ];
   private spots = new Spots();
+  private scenery = new Scenery();
   private fires = land.props.filter(({ kind }) => kind === 'campfire').map((prop, i) => new Fire(prop, i));
   /** There's only one of them, as it's a lot to draw: it's in the fire that is the closest. */
   readonly fireLight = new FireLight(this.fires[0] as Fire);
@@ -68,21 +70,24 @@ export class Island {
     );
     this.root.add(...this.trees.map(({ root }) => root), this.plants.root, this.buoys.mesh, this.puddles.mesh);
 
-    const made: Partial<Record<PropKind, number>> = {};
+    const counts: Partial<Record<PropKind, number>> = {};
+    const made: THREE.Object3D[] = [];
     for (const prop of land.props) {
       const make = HAND_MADE[prop.kind];
       if (!make) continue;
-      const index = made[prop.kind] ?? 0;
-      made[prop.kind] = index + 1;
+      const index = counts[prop.kind] ?? 0;
+      counts[prop.kind] = index + 1;
       const object = make(this.air, index, prop);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
       object.scale.setScalar(prop.scale);
-      this.root.add(object);
+      made.push(object);
     }
+    this.root.add(...made);
     this.root.add(...this.fires.map(({ wood }) => wood));
 
     keepStill(this.root);
+    for (const object of made) this.scenery.add(object);
     this.root.add(...this.fires.map(({ root }) => root), this.fireLight.light, this.spots.root);
   }
 
@@ -111,6 +116,7 @@ export class Island {
     this.rustle.update(seconds, visitors, eyes);
     this.sea.follow(camera.position);
     for (const part of [this.terrain, this.plants, ...this.trees]) part.look(camera.position);
+    this.scenery.look(camera.position);
     const time = this.air.time.value;
     for (const fire of this.fires) fire.update(time, seconds);
     this.buoys.update(time);
@@ -128,6 +134,7 @@ export class Island {
   }
 
   dispose() {
+    this.scenery.dispose();
     disposeTree(this.root);
     this.plants.dispose();
     for (const crowd of this.trees) crowd.dispose();

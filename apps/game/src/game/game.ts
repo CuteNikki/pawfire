@@ -1398,13 +1398,17 @@ export class Game {
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
-    this.world.decorations.update(this.seasonSeen, {
-      seconds,
-      now: this.clock.time(now),
-      dark: this.sky.dark,
-      height: this.renderer.domElement.height,
-      animals: this.world.creatures.areOut,
-    });
+    this.world.decorations.update(
+      this.seasonSeen,
+      {
+        seconds,
+        now: this.clock.time(now),
+        dark: this.sky.dark,
+        height: this.renderer.domElement.height,
+        animals: this.world.creatures.areOut,
+      },
+      this.orbit.camera.position,
+    );
     this.farShadows.update([...this.others.values()].map(({ cat }) => cat));
     this.shareShadows(seconds);
     this.portraits.takeWaiting(this.renderer);
@@ -1468,7 +1472,8 @@ export class Game {
   /** Everyone else where they are, with less care for those who are far away or not in the picture. */
   private showOthers(now: number, seconds: number) {
     const { camera, yaw } = this.orbit;
-    startDetail(now);
+    startDetail(now, camera, this.renderer.domElement.height);
+    this.me.cat.setDistance(this.eyes().distanceTo(camera.position), this.crowded);
     this.view.setFromProjectionMatrix(
       this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );

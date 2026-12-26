@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { castShadows } from './casters';
+import { seenFrom } from './detail';
 import { changeShader } from './scatter';
 
 /** How wide the squares are that copies are sorted into, in metres. */
@@ -142,7 +143,7 @@ export class Crowd {
       const away = Math.hypot(middle.x - x, middle.z - z) - reach;
       mesh.visible = shown > 0 && away < far;
       if (!mesh.visible) continue;
-      if (simple) mesh.geometry = away > simple.from ? simple.geometry : geometry;
+      if (simple) mesh.geometry = seenFrom(away) > simple.from ? simple.geometry : geometry;
       if (ranks) mesh.count = Math.min(shown, countBelow(ranks, (1 - away / far) / (1 - thins)));
     }
   }

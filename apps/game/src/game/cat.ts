@@ -45,7 +45,7 @@ import {
 } from './cat-poses';
 import { ARM_LENGTH, BELL, catShapes, isCovered, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
-import { levelAt, setDetail } from './detail';
+import { levelAt, seenFrom, setDetail } from './detail';
 import { Expressions, isOngoing, type Beat, type Mood } from './expressions';
 import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
@@ -434,7 +434,7 @@ export class Cat {
   /** Leaves out what can't be seen from this far away, in metres. */
   setDistance(distance: number, crowded: boolean) {
     const { detail } = this;
-    const level = levelAt(distance, detail.level, crowded);
+    const level = levelAt(seenFrom(distance), detail.level, crowded);
     if (level === detail.level && detail.isDone) return;
     this.detail = { level, isDone: setDetail(this.root, level) };
   }
