@@ -261,7 +261,7 @@ const SHADOW_RATES = { sun: 180, flames: 90 };
 /** The same for simple ones, for slower devices, and for those of the sun that are further away. */
 const SIMPLE_SHADOW_RATES = { sun: 180, coarse: 20, flames: 30 };
 /** How many ms of a frame there are for making the cats of those who are here already. */
-const ARRIVALS = 10;
+const ARRIVALS = 4;
 /** `yaw` is from where the cat looks. */
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, the height of its middle, and the least part of the screen for it. */
