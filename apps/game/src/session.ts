@@ -25,6 +25,7 @@ import { hear, readFriends, relationTo } from './friends';
 import { Game } from './game/game';
 import { isHere } from './game/here';
 import { whileLoading } from './loading';
+import { Lobby, SETTLED } from './lobby';
 import { describeMeasure } from './moderation';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
@@ -47,9 +48,6 @@ const ERRORS = {
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
 
-/** How long a new look has to stay before the others see it, in ms, as finding one takes a few clicks. */
-const SETTLED = 500;
-
 /** Ties the world, the connection and the interface together. */
 export class Session {
   private connection: Connection | null = null;
@@ -57,6 +55,8 @@ export class Session {
   private next: Connection | null = null;
   /** Whom they follow there. */
   private following: string | null = null;
+  /** While the player is in the menu. */
+  private lobby: Lobby;
   private game: Game;
   readonly voice: Voice;
   /** Settles once there's something to see. */
@@ -99,6 +99,10 @@ export class Session {
       useStore.setState({ board });
     };
     this.game.onSnowball = (snowball) => useStore.setState({ snowball });
+    this.lobby = new Lobby(({ name, camp: { code, name: camp } }) => {
+      this.join(code === null ? null : { code, name: camp });
+      this.following = name;
+    });
     this.ready = this.game.start();
     if (!isGraphicsKept()) this.findQuality();
     if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });
@@ -123,8 +127,15 @@ export class Session {
   /** Goes to a camp, or to everyone's with null. */
   join(target: Target | null = useStore.getState().target) {
     this.disconnect();
+    this.following = null;
     setTarget(target);
-    useStore.setState({ phase: 'joining', error: null, chat: [], whisperTo: null });
+    // What the party wrote meanwhile hasn't been read yet
+    useStore.setState(({ chat }) => ({
+      phase: 'joining',
+      error: null,
+      chat: chat.filter(({ tone }) => tone === 'party'),
+      whisperTo: null,
+    }));
     this.connection = this.connect(target);
   }
 
@@ -195,7 +206,10 @@ export class Session {
             void readFriends();
             if (event.news) hearFromParty(event.news);
           }
-          if (event.type === 'welcome') event.players.forEach((player) => this.takePortrait(player));
+          if (event.type === 'welcome') {
+            event.players.forEach((player) => this.takePortrait(player));
+            this.tellFollowed();
+          }
           // The next time it's this one again, by the name it has now
           if (event.type === 'welcome' || event.type === 'about') {
             const { code, name } = event.about;
@@ -257,6 +271,10 @@ export class Session {
       lastWhisper: null,
       light: false,
     }));
+    this.tellFollowed();
+  }
+
+  private tellFollowed() {
     if (this.following) addLine(null, `You went along with ${this.following}`);
     this.following = null;
   }
@@ -279,8 +297,6 @@ export class Session {
       players: {},
       camp: null,
       light: false,
-      party: null,
-      partyInvites: [],
       ghost: { hidden: false, flying: false },
       reports: 0,
     });
@@ -552,6 +568,7 @@ export class Session {
 
   dispose() {
     this.unsubscribe();
+    this.lobby.dispose();
     clearTimeout(this.settling);
     clearInterval(this.watching);
     this.disconnect();

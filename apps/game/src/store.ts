@@ -514,7 +514,7 @@ export function applyEvent(event: ServerEvent) {
       break;
     case 'friend-missed': {
       const name = useStore.getState().friends?.friends.find(({ id }) => id === event.friend)?.name ?? 'Your friend';
-      const why = event.why === 'away' ? "isn't online anymore" : "doesn't take whispers right now";
+      const why = event.why === 'away' ? "isn't playing right now" : "doesn't take whispers right now";
       addLine(null, `${name} ${why}, so they didn't get that`, 'error');
       break;
     }

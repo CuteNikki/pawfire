@@ -31,6 +31,7 @@ import { ModerationStore } from './moderation/moderation-store';
 import { moderationRoutes } from './moderation/routes';
 import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
+import { RateLimit } from './rate-limit';
 import { Seats } from './seats';
 import { setUpVoice } from './voice';
 
@@ -45,8 +46,13 @@ interface SocketData {
   /** Once they have asked to join, and where they then are. */
   joining: boolean;
   camp: Camp | null;
+  /** For those in the menu: how often they can change who they are. */
+  menu: RateLimit | null;
 }
 type Socket = Bun.ServerWebSocket<SocketData>;
+
+/** How often someone in the menu can change who they are, and in how many ms. */
+const MENU_CHANGES = [10, 5000] as const;
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -164,6 +170,23 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   });
 }
 
+/** Someone is in the menu, where they have their friends and their party, but no camp. */
+async function wait(socket: Socket, { name, look }: Extract<ClientEvent, { type: 'menu' }>) {
+  const { id: player, address, browser } = socket.data;
+  const visitor = await socket.data.visitor;
+  const send = (out: ServerEvent) => void socket.send(textOf(out));
+  const who = { player, name, look, browser, address };
+  if (moderation?.letsIn({ ...who, visitor }, send) === false) {
+    socket.close(CLOSE_BANNED, 'They are banned');
+    return;
+  }
+  // They may have left while this took its time
+  if (socket.readyState !== WebSocket.OPEN) return;
+  friends?.enter({ ...who, account: visitor?.id ?? null, camp: null, send, remove: () => {} }).catch(cantTell);
+  const partyOf = visitor?.id ?? guestOf(browser);
+  if (partyOf) parties?.wait(partyOf);
+}
+
 const server = Bun.serve<SocketData>({
   hostname: Bun.env.HOST ?? 'localhost',
   port: Number(Bun.env.PORT ?? 3002),
@@ -185,7 +208,7 @@ const server = Bun.serve<SocketData>({
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
       const visitor = isFromHere ? visitors.visitorOf(request).catch(() => null) : Promise.resolve(null);
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
-      const data = { id: crypto.randomUUID(), visitor, browser: null, address, joining: false, camp: null };
+      const data = { id: crypto.randomUUID(), visitor, browser: null, address, joining: false, camp: null, menu: null };
       if (self.upgrade(request, { data })) return;
     }
     return files?.(request) ?? new Response('Not found', { status: 404 });
@@ -203,6 +226,20 @@ const server = Bun.serve<SocketData>({
         return;
       }
       const { data } = socket;
+      const failed = (error: unknown) => {
+        console.error('Letting someone in:', error);
+        socket.close(CLOSE_ERROR, 'Try again later');
+      };
+      if (event.type === 'menu' && !data.joining) {
+        data.joining = true;
+        data.browser = event.browser;
+        data.menu = new RateLimit(...MENU_CHANGES, performance.now());
+      }
+      if (event.type === 'menu' || data.menu) {
+        // Everything else is only for those at a camp
+        if (event.type === 'menu' && data.menu?.take(performance.now())) wait(socket, event).catch(failed);
+        return;
+      }
       if (event.type !== 'join') {
         if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {
           moderation?.handle(data.id, event);
@@ -238,10 +275,7 @@ const server = Bun.serve<SocketData>({
       if (data.joining) return;
       data.joining = true;
       data.browser = event.browser;
-      join(socket, event).catch((error: unknown) => {
-        console.error('Joining a camp:', error);
-        socket.close(CLOSE_ERROR, 'Try again later');
-      });
+      join(socket, event).catch(failed);
     },
     close({ data }) {
       data.camp?.leave(data.id);

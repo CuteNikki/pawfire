@@ -17,11 +17,12 @@ import type { FriendStore } from './friend-store';
 import { guestOf, isGuest } from './guests';
 import { PassingBlocks, type Traces } from './passing-blocks';
 
-/** Someone who plays right now. */
+/** Someone who has the game open right now. */
 interface Visit extends Traces {
   name: string;
   look: Look;
-  camp: Camp;
+  /** Null while they are in the menu that the game opens with. */
+  camp: Camp | null;
   send: (event: ServerEvent) => void;
   /** Has them leave, as the camp's owner doesn't want them there. */
   remove: () => void;
@@ -55,7 +56,7 @@ const isOpen = ({ about }: Camp) => about.code === null || about.isPublic;
 
 /** Who is friends with whom, and where they are. */
 export class Friends {
-  /** By their ids at the camps. The last one of an account is where they are, as they may be on their way. */
+  /** By their ids at the camps, or in the menu. */
   private visits = new Map<string, Present>();
   /** By who they are, for as long as they play. */
   private known = new Map<string, Known>();
@@ -82,13 +83,26 @@ export class Friends {
     this.passing = new PassingBlocks(now);
   }
 
-  /** Someone's account, or what they go by as a guest. */
-  where(who: string) {
+  /** Everywhere they have the game open, by their account, or what they go by as a guest. */
+  visitsOf(who: string) {
     return this.visits
       .values()
       .filter((visit) => visit.who === who)
-      .toArray()
-      .at(-1);
+      .toArray();
+  }
+
+  /**
+   * Where someone is: at the camp they came to last, as they may be on their way, and only in the menu if they aren't at
+   * one in another window.
+   */
+  where(who: string) {
+    const visits = this.visitsOf(who);
+    return visits.findLast(({ camp }) => camp !== null) ?? visits.at(-1);
+  }
+
+  /** Whether someone is only in the menu. */
+  isInMenu(who: string) {
+    return this.where(who)?.camp === null;
   }
 
   /** Someone's id at the camp that `account` is at. */
@@ -104,7 +118,7 @@ export class Friends {
     this.where(account)?.send({ type: 'friends', news });
   }
 
-  /** Someone came to a camp. */
+  /** Someone came to a camp or opened the menu, or changed there who they are. */
   async enter(visit: Visit) {
     const { player, account } = visit;
     const who = account ?? guestOf(visit.browser);
@@ -157,10 +171,10 @@ export class Friends {
   /** Whether someone has invited `account` to the camp they are at. */
   private isInvited(account: string, other: string) {
     const camp = this.where(other)?.camp;
-    return camp !== undefined && this.invites.get(other + account) === camp;
+    return Boolean(camp) && this.invites.get(other + account) === camp;
   }
 
-  /** Whether `account` sees that a friend plays. */
+  /** Whether `account` sees that a friend has the game open. */
   seesOnline(account: string, other: string) {
     if (!this.where(other)) return false;
     if (this.seen(other) !== 'nothing' || this.wrote.has(other + account)) return true;
@@ -232,6 +246,7 @@ export class Friends {
 
   /** Those at the camp who have blocked or muted someone hear that they came, to not hear anything else from them. */
   private warn(visit: Present) {
+    if (!visit.camp) return;
     const others = new Set<string>();
     for (const other of this.visits.values())
       if (
@@ -318,6 +333,7 @@ export class Friends {
       answer.friends.push({
         ...one,
         isOnline: this.seesOnline(account, other),
+        inMenu: this.seesOnline(account, other) && this.isInMenu(other),
         camp: about ? { code: about.code, name: about.name } : null,
         invites: this.isInvited(account, other),
         inParty: this.isInParty(account, other),
@@ -332,7 +348,7 @@ export class Friends {
     const muted = this.known.get(account)?.muted;
     for (const { id, account: other } of this.membersWith(account)) if (muted?.has(other)) answer.muted.push(id);
     for (const visit of this.visits.values()) {
-      if (visit.camp !== camp) continue;
+      if (!camp || visit.camp !== camp) continue;
       if (visit.account !== null && muted?.has(visit.account)) answer.muted.push(visit.player);
       const passing = this.passing.find(account, visit);
       // As a guest, they are still whose account it was
@@ -347,7 +363,7 @@ export class Friends {
   async ask(account: string, player: string): Promise<AskResult> {
     const me = this.where(account);
     const other = this.visits.get(player);
-    if (!me || other?.camp !== me.camp) return 'gone';
+    if (!me?.camp || other?.camp !== me.camp) return 'gone';
     if (other.account === null) return 'guest';
     // Themselves, in another window
     if (other.account === account) return 'already';
@@ -386,29 +402,29 @@ export class Friends {
   /** Someone at the camp that `account` is at, by their id there. */
   neighbor(account: string, player: string) {
     const other = this.visits.get(player);
-    return other && other.camp === this.where(account)?.camp ? other : null;
+    return other?.camp && other.camp === this.where(account)?.camp ? other : null;
   }
 
   /** Invites a friend to the camp someone is at. False if one of them isn't there anymore, or they don't want that. */
   async invite(account: string, id: string) {
     const me = this.where(account);
     const friend = await this.friendOf(account, id);
-    if (!me || !friend || !this.seesOnline(account, friend) || !this.takes(friend).campInvites) return false;
+    if (!me?.camp || !friend || !this.seesOnline(account, friend) || !this.takes(friend).campInvites) return false;
     this.invites.set(account + friend, me.camp);
     this.tell(friend, { kind: 'invited', name: me.name, camp: me.camp.about.name });
     return true;
   }
 
   /**
-   * Someone at a camp writes to a friend, by the id of the friendship, wherever that one is. Says who got it, by their id
-   * at their camp.
+   * Someone at a camp writes to a friend, by the id of the friendship, at whichever camp that one is, as there's no chat in
+   * the menu. Says who got it, by their id at their camp.
    */
   async write(player: string, id: string, text: string) {
     const me = this.visits.get(player);
     if (!me || me.account === null || !me.chats.take(this.now())) return null;
     const friend = await this.friendOf(me.account, id);
     const other = friend && this.seesOnline(me.account, friend) ? this.where(friend) : null;
-    if (!friend || !other) {
+    if (!friend || !other?.camp) {
       me.send({ type: 'friend-missed', friend: id, why: 'away' });
       return null;
     }
@@ -487,7 +503,7 @@ export class Friends {
   /** Has everyone leave someone's camp whom they have just blocked. */
   private sendAway(account: string) {
     for (const visit of this.visits.values())
-      if (visit.camp.isOwnedBy(account) && this.passing.has(account, visit)) visit.remove();
+      if (visit.camp?.isOwnedBy(account) && this.passing.has(account, visit)) visit.remove();
   }
 
   async unblock(account: string, id: string) {

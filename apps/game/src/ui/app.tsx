@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { watchDevice, watchLayout } from '@/device';
 import { endLoading } from '@/loading';
+import { isInMenu } from '@/party';
 import { Session } from '@/session';
 import { useStore } from '@/store';
 
@@ -12,7 +13,7 @@ import { usePad } from './use-pad';
 export function App() {
   const container = useRef<HTMLDivElement>(null);
   const session = useStore((state) => state.session);
-  const phase = useStore((state) => state.phase);
+  const inMenu = useStore(isInMenu);
 
   useEffect(() => {
     if (!container.current) return;
@@ -44,8 +45,6 @@ export function App() {
   }, []);
 
   const camp = useStore((state) => state.camp?.about.code);
-
-  const inMenu = phase === 'menu' || phase === 'joining';
 
   return (
     <main className='relative h-dvh touch-manipulation overflow-hidden select-none'>

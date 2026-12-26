@@ -66,8 +66,8 @@ beforeEach(() => {
 });
 
 let visits = 0;
-/** Goes to a camp, and leaves the one before. */
-async function go(name: string, camp: Camp, before?: { player: string }) {
+/** Goes to a camp, or the menu without one, and leaves where they were before. */
+async function go(name: string, camp: Camp | null, before?: { player: string }) {
   const player = `${name}-${visits++}`;
   const inbox: ServerEvent[] = [];
   const entered = friends.enter({
@@ -81,7 +81,8 @@ async function go(name: string, camp: Camp, before?: { player: string }) {
     send: (event) => void inbox.push(event),
     remove: () => {},
   });
-  parties.enter(name);
+  if (camp) parties.enter(name);
+  else parties.wait(name);
   await entered;
   if (before) await quit(name, before);
   const last = () => inbox.findLast((event) => event.type === 'party');
@@ -388,4 +389,67 @@ test('the leader ends the party for everyone', async () => {
   expect(parties.end('anna')).toBe(true);
   for (const one of [anna, ben]) expect([one.party(), one.news().at(-1)]).toEqual([null, 'ended']);
   expect(cleo.invites()).toEqual([]);
+});
+
+test('a party can begin in the menu, and goes along from there', async () => {
+  const [anna, ben, cleo] = [await go('anna', null), await go('ben', null), await go('cleo', null)];
+  expect(await parties.invite('anna', 'ben')).toBe('invited');
+  expect(await parties.invite('anna', 'cleo')).toBe('invited');
+  for (const [name, visit] of [['ben', ben] as const, ['cleo', cleo] as const])
+    expect(parties.join(name, visit.inviteId())).toBe('joined');
+  expect(ben.party()?.members).toMatchObject([
+    { name: 'anna', isOnline: true, inMenu: true, camp: null, player: null },
+    { name: 'ben', inMenu: true },
+    { name: 'cleo', inMenu: true },
+  ]);
+  // There's nothing to hear there
+  expect(voices).toEqual([]);
+  // Nobody is anywhere yet
+  parties.bring('anna');
+  expect(ben.follows()).toEqual([]);
+
+  parties.setComesAlong('cleo', false);
+  const there = await go('anna', hidden, anna);
+  expect(ben.follows()).toEqual(['BCDFGH']);
+  expect(cleo.follows()).toEqual([]);
+  expect(voices).toEqual([memberId(ben, 'anna')]);
+  const benThere = await go('ben', hidden, ben);
+  expect(benThere.party()?.members[0]).toMatchObject({ inMenu: false, player: there.player });
+});
+
+test('whoever leads takes everyone along again after having been in the menu', async () => {
+  const [anna, ben] = await together('ben');
+  const annaBack = await go('anna', null, anna);
+  expect(names(annaBack)).toEqual(['anna', 'ben']);
+  const benBack = await go('ben', null, ben);
+  // They keep their place for as long as the menu is open
+  clock.now += 1_000_000;
+  parties.goOn();
+  expect(names(benBack)).toEqual(['anna', 'ben']);
+  await go('anna', everyones, annaBack);
+  expect(benBack.follows()).toEqual([null]);
+});
+
+test('the menu in another window changes nothing about where someone is', async () => {
+  const [anna, ben] = await together('ben');
+  const menu = await go('anna', null);
+  expect(ben.party()?.members[0]).toMatchObject({ inMenu: false, player: anna.player });
+  // It still shows what's going on
+  expect(names(menu)).toEqual(['anna', 'ben']);
+  await quit('anna', anna);
+  expect(ben.party()?.members[0]).toMatchObject({ isOnline: true, inMenu: true, player: null });
+  await quit('anna', menu);
+  expect(ben.party()?.members[0]).toMatchObject({ isOnline: false, inMenu: false });
+});
+
+test('those in the menu are not at the same place', async () => {
+  const [anna, stranger] = [await go('anna', null), await go('stranger', null)];
+  expect(await parties.invite('stranger', anna.player)).toBe('gone');
+  expect(await friends.ask('stranger', anna.player)).toBe('gone');
+  expect(await friends.block('anna', stranger.player)).toBe('gone');
+  // A friend sees them, but can't write to them
+  await go('ben', everyones);
+  const { friends: seen } = await friends.of('ben');
+  expect(seen.find(({ name }) => name === 'anna')).toMatchObject({ isOnline: true, inMenu: true, camp: null });
+  expect(await friends.invite('anna', 'ben')).toBe(false);
 });

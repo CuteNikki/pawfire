@@ -18,10 +18,10 @@ import type { Parties } from './parties';
 export function partyRoutes(parties: Parties, visitors: Visitors): Routes {
   const isTooOften = countAsking();
   type Handle = (account: string, request: BunRequest) => Response | Promise<Response>;
-  /** For those with an account, and guests while they play. */
+  /** For those with an account, and guests while they have the game open. */
   const known = (handle: Handle) => async (request: BunRequest) => {
     const guest = guestOf(parseBrowser(request.headers.get(BROWSER_HEADER)));
-    const who = (await visitors.accountOf(request)) ?? (guest && parties.plays(guest) ? guest : null);
+    const who = (await visitors.accountOf(request)) ?? (guest && parties.isThere(guest) ? guest : null);
     return who ? handle(who, request) : answer({ error: 'not playing' }, 401);
   };
   const mine = (handle: Handle): Handler => onlyFrom(visitors.origin, known(handle));

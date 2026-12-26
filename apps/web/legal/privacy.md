@@ -28,7 +28,7 @@ Visits to the website and the game aren't logged. Only when a request fails, the
 
 ## Playing
 
-While you play, the server knows the name and the character you picked, where you are, what you do and what you write, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last few things you wrote stay in memory while you play, in case someone [reports](#reports-and-bans) you. A party is forgotten when everyone in it has stopped playing.
+While you play, the server knows the name and the character you picked, where you are, what you do and what you write, and passes it on to the others at your camp. Whispers only go to whom you write to, and what's written in a party only to its members. None of that is stored: it's gone once you leave, or once everyone has read it. Only the last few things you wrote stay in memory while you play, in case someone [reports](#reports-and-bans) you. While the game's menu is open, your friends and your party can see that you're there, and the server knows your name and your character for that. A party is forgotten when everyone in it has closed the game.
 
 The game also keeps your IP address in memory while you play, together with a random number your browser made up. If someone blocks you while you play without an account, both are remembered for up to a day, so that you can't come right back. They are never written to a disk. The same goes for the IP address if you're banned from the game or kept out of a camp.
 

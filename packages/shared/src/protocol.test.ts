@@ -121,6 +121,8 @@ test('refuses anything else', () => {
     { type: 'chat', text: '   ' },
     { type: 'chat', text: 5 },
     { type: 'party-chat', text: ' ' },
+    { type: 'menu', name: ' ', look: randomLook() },
+    { type: 'menu', name: 'Mochi' },
     { type: 'chat', text: 'hi', to: null },
   ]) {
     expect(parse(event)).toBeNull();

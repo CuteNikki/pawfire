@@ -11,6 +11,9 @@ import { FAILED, relationTo, send as sendAs } from './friends';
 import { readBrowser } from './storage';
 import { addLine, useStore } from './store';
 
+/** Whether the player is in the menu that the game opens with, where they can have a party already. */
+export const isInMenu = ({ phase } = useStore.getState()) => phase === 'menu' || phase === 'joining';
+
 const ADDRESS = '/api/party';
 const PARTIES = '/api/parties';
 

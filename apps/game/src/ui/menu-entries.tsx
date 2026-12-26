@@ -52,7 +52,12 @@ export function Entry({
   action?: Action;
 } & ComponentProps<'button'>) {
   return (
-    <Button type='button' variant='ghost' className={cn(ROW, 'h-14 bg-muted text-left small:h-11')} {...props}>
+    <Button
+      type='button'
+      variant='ghost'
+      className={cn(ROW, 'h-14 bg-muted text-left low:h-12 low:@lg:h-14 small:h-11 small:@lg:h-11')}
+      {...props}
+    >
       <span className={cn(ICON, 'size-10 [&_svg]:size-5')}>{icon}</span>
       <span className='min-w-0 flex-1 leading-snug'>
         <span className='block truncate text-base font-bold small:text-sm'>{title}</span>
@@ -83,7 +88,6 @@ function useFriendStatus() {
   return `${friends.friends.filter(({ isOnline }) => isOnline).length} of ${friends.friends.length} online`;
 }
 
-/** Parties are only for those who play. */
 function PartyEntry(props: ComponentProps<'button'>) {
   const party = useStore((state) => state.party);
   const invites = useStore((state) => state.partyInvites.length);
@@ -110,14 +114,13 @@ export function Entries({
   const found = useStore((state) => FINDS.filter((find) => state.catches[find]).length);
   const asks = useStore((state) => Boolean(state.friends?.asking.length));
   const friendStatus = useFriendStatus();
-  const isPlaying = useStore((state) => state.phase !== 'menu');
   return (
-    <div className='grid gap-2 low:@lg:grid-cols-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:*:last:odd:col-span-full small:max-[22rem]:gap-1.5 small:@lg:grid-cols-3'>
+    <div className='grid gap-2 low:gap-1 low:@lg:grid-cols-2 low:@lg:gap-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:gap-2 small:*:last:odd:col-span-full small:max-[22rem]:gap-1.5 small:@lg:grid-cols-3'>
       {children}
       {hasAccounts && (
         <Entry {...opens('friends')} icon={<Users />} title='Friends' status={friendStatus} asks={asks} />
       )}
-      {hasAccounts && isPlaying && <PartyEntry {...opens('party')} />}
+      {hasAccounts && <PartyEntry {...opens('party')} />}
       <Entry
         {...opens('character')}
         icon={<Picture look={look} />}

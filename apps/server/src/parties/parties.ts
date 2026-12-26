@@ -21,7 +21,7 @@ interface Member {
   name: string;
   look: Look;
   comesAlong: boolean;
-  /** Since when they aren't playing, or null while they are. */
+  /** Since when they don't have the game open, or null while they do. */
   awaySince: number | null;
   chats: RateLimit;
 }
@@ -38,7 +38,7 @@ interface Group {
   isPublic: boolean;
   /** Whether someone made it to be there, also with nobody else in it. */
   stays: boolean;
-  /** Where the leader took everyone last. */
+  /** Where the leader took everyone last, or null once they are in the menu, as the others go along wherever they go from there. */
   camp: Camp | null;
 }
 
@@ -52,12 +52,12 @@ export type GiveVoice = (
 
 /** How many public parties are shown. */
 const MOST_SHOWN = 50;
-/** How long someone who stopped playing keeps their place, in ms, such as while their page reloads. */
+/** How long someone who closed the game keeps their place, in ms, such as while their page reloads. */
 const PLACE_KEPT = 2 * 60_000;
 
 /**
- * Players who stay together, wherever they are. Only for as long as they play, so they're only kept in memory. Guests can too:
- * where it says account, that's what they go by instead.
+ * Players who stay together, wherever they are, also before they go to a camp. Only for as long as they have the game open, so
+ * they're only kept in memory. Guests can too: where it says account, that's what they go by instead.
  */
 export class Parties {
   private groups = new Set<Group>();
@@ -104,6 +104,7 @@ export class Parties {
           look: member.look,
           player,
           isOnline: this.friends.where(member.account) !== undefined,
+          inMenu: this.friends.isInMenu(member.account),
           camp: about ? { code: about.code, name: about.name } : null,
         };
       }),
@@ -111,23 +112,26 @@ export class Parties {
   }
 
   private tell(account: string, news: PartyNews | null = null) {
-    const visit = this.friends.where(account);
-    if (!visit) return;
+    const visits = this.friends.visitsOf(account);
+    if (!visits.length) return;
     const mine = this.groupOf(account);
     const invites = [...this.groups].flatMap(({ id, members, invited }) => {
       const by = members.find((member) => member.account === invited.get(account)?.by);
       return by ? [{ id, name: by.name, look: by.look }] : [];
     });
-    visit.send({ type: 'party', party: mine && this.describe(mine.group, mine.me), invites, news });
+    const event: ServerEvent = { type: 'party', party: mine && this.describe(mine.group, mine.me), invites, news };
+    // The menu may be open in another window
+    for (const visit of visits) visit.send(event);
   }
 
   private tellAll({ members }: Group, news: PartyNews | null = null, except?: string) {
     for (const { account } of members) this.tell(account, account === except ? null : news);
   }
 
+  /** They only talk while they are at a camp. */
   private give({ id }: Group, member: Member) {
     const visit = this.friends.where(member.account);
-    if (visit) this.giveVoice(id, member.id, visit.account, visit.send);
+    if (visit?.camp) this.giveVoice(id, member.id, visit.account, visit.send);
   }
 
   /** Someone goes by another id from now on, so that nobody listens to the one before. */
@@ -139,8 +143,8 @@ export class Parties {
     this.tellAll(mine.group);
   }
 
-  /** Whether someone is at a camp. */
-  plays(account: string) {
+  /** Whether someone has the game open. */
+  isThere(account: string) {
     return this.friends.where(account) !== undefined;
   }
 
@@ -162,11 +166,28 @@ export class Parties {
     this.call(group);
   }
 
-  /** Someone left a camp, maybe for another one. */
+  /** Someone opened the menu, or changed there who they are. */
+  wait(account: string) {
+    const mine = this.groupOf(account);
+    const visit = this.friends.where(account);
+    // They may be at a camp in another window
+    if (!mine || !visit || visit.camp) {
+      this.tell(account);
+      return;
+    }
+    const { group, me } = mine;
+    Object.assign(me, { name: visit.name, look: visit.look, awaySince: null });
+    if (group.members[0] === me) group.camp = null;
+    this.tellAll(group);
+  }
+
+  /** Someone left a camp, maybe for another one, or closed the menu. */
   leave(account: string) {
     const mine = this.groupOf(account);
     if (!mine) return;
     if (!this.friends.where(account)) mine.me.awaySince = this.now();
+    // The menu may have been open before this
+    if (this.friends.isInMenu(account) && mine.group.members[0] === mine.me) mine.group.camp = null;
     this.tellAll(mine.group);
   }
 

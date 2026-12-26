@@ -1,7 +1,15 @@
 import { Crown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { PARTY_SIZE, type Party, type PartyInvite, type PartyMember, type PublicParty } from '@campfire/shared';
+import {
+  cleanText,
+  MAX_NAME_LENGTH,
+  PARTY_SIZE,
+  type Party,
+  type PartyInvite,
+  type PartyMember,
+  type PublicParty,
+} from '@campfire/shared';
 import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,6 +17,7 @@ import {
   createParty,
   declineParty,
   endParty,
+  isInMenu,
   isLeader,
   joinParty,
   leaveParty,
@@ -21,7 +30,7 @@ import {
 } from '@/party';
 import { useStore } from '@/store';
 
-import { Problem, useBusy } from './camps';
+import { Problem, useBusy, useWrong } from './camps';
 import { Toggle } from './options';
 import { MoreButton, Row, Section, type Run } from './people';
 import { Scrolling } from './settings';
@@ -31,8 +40,9 @@ import { Sure } from './sure';
 const REFRESH = 5000;
 
 /** Where someone in the party is. */
-export const whereIs = ({ isOnline, player, camp }: PartyMember) => {
+export const whereIs = ({ isOnline, inMenu, player, camp }: PartyMember) => {
   if (!isOnline) return 'Away for a moment';
+  if (inMenu) return 'In the menu';
   if (player) return 'Here with you';
   // A private one, or they don't want it seen
   return camp ? `At ${camp.name}` : 'At another camp';
@@ -167,6 +177,7 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
   const others = partyOthers({ party });
   const leader = party.members.find(({ id }) => id === party.leader);
   const [ending, setEnding] = useState(false);
+  const inMenu = useStore(isInMenu);
 
   return (
     <>
@@ -182,7 +193,9 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
       )}
       {!others.length && !party.waiting.length && (
         <p className='text-sm text-muted-foreground'>
-          Invite anyone at this camp in the list of players, or friends elsewhere under Friends.
+          {inMenu
+            ? 'Invite friends who are online under Friends, or let anyone join.'
+            : 'Invite anyone at this camp in the list of players, or friends elsewhere under Friends.'}
         </p>
       )}
       <div className='grid grid-cols-1 gap-4'>
@@ -190,7 +203,7 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
           <>
             <Toggle label='Anyone can join' value={party.isPublic} onChange={(on) => run(setPublic(on))} />
             <p className='text-sm text-muted-foreground'>
-              Everyone comes along when you go to another camp, also to private ones.
+              Everyone comes along when you go to {inMenu ? 'a' : 'another'} camp, also to private ones.
             </p>
           </>
         ) : (
@@ -213,7 +226,7 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
         />
       ) : (
         <div className='grid grid-cols-2 gap-2 *:first:nth-last-[odd]:col-span-full'>
-          {leads && others.some(({ isOnline, player }) => isOnline && !player) && (
+          {leads && !inMenu && others.some(({ isOnline, player }) => isOnline && !player) && (
             <Button type='button' size='sm' className='font-bold' onClick={() => run(callParty())}>
               Bring everyone
             </Button>
@@ -255,20 +268,41 @@ export function InviteRow({ invite, run }: { invite: PartyInvite; run: Run }) {
 }
 
 /** Those who stay together wherever they go, or the parties there are to join. */
-export function PartyPage({ onJoin }: { onJoin: (target: Target | null) => void }) {
+export function PartyPage({
+  onJoin,
+  onIntroduce,
+}: {
+  onJoin: (target: Target | null) => void;
+  /** Goes to where they can say who they are. */
+  onIntroduce: () => void;
+}) {
   const party = useStore((state) => state.party);
   const invites = useStore((state) => state.partyInvites);
   const error = useStore((state) => state.error);
+  const hasName = useStore((state) => cleanText(state.name, MAX_NAME_LENGTH) !== '');
   const [failed, setFailed] = useState(false);
+  const wrong = useWrong();
 
   const run: Run = (action) => {
     setFailed(false);
     void action.then((worked) => setFailed(!worked));
   };
+  if (!hasName)
+    return (
+      <div className='grid grid-cols-1 gap-4'>
+        <p>
+          Stay together at any camp, and talk to each other wherever you are. Pick a name first, for the others to know
+          you.
+        </p>
+        <Button type='button' size='lg' className='font-bold' onClick={onIntroduce}>
+          Pick a name
+        </Button>
+      </div>
+    );
   return (
     <Scrolling>
       <div className='grid min-w-0 grid-cols-1 content-start gap-6'>
-        <Problem>{failed ? "That didn't work. Try again in a moment." : error}</Problem>
+        <Problem>{failed ? (wrong ?? "That didn't work. Try again in a moment.") : error}</Problem>
         <Section title='Invite you to their party'>
           {invites.map((invite) => (
             <InviteRow key={invite.id} invite={invite} run={run} />

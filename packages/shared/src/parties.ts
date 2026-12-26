@@ -12,6 +12,8 @@ export interface PartyMember {
   /** Their id at the camp, while whoever this is for is there too. */
   player: string | null;
   isOnline: boolean;
+  /** Whether they are in the menu that the game opens with, and at no camp. */
+  inMenu: boolean;
   /** Where they are, unless that camp is only for those with an invite, or they don't want it seen. */
   camp: { code: string | null; name: string } | null;
 }

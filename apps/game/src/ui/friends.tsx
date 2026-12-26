@@ -9,7 +9,7 @@ import { inviteToParty } from '@/party';
 import { useStore } from '@/store';
 
 import { SignInFirst } from './account';
-import { Problem, useBusy } from './camps';
+import { Problem, useBusy, useWrong } from './camps';
 import { MoreButton, Row, Section, type Run } from './people';
 import { Scrolling } from './settings';
 import { blockQuestion, Sure } from './sure';
@@ -32,8 +32,9 @@ export function AskingCount({ className = '' }: { className?: string }) {
 }
 
 /** Where a friend is. */
-export const statusOf = ({ isOnline, player, camp, invites }: Friend) => {
+export const statusOf = ({ isOnline, inMenu, player, camp, invites }: Friend) => {
   if (!isOnline) return 'Offline';
+  if (inMenu) return 'In the menu';
   if (player) return 'Here with you';
   // At a private camp, or they don't want it seen
   if (!camp) return 'Online';
@@ -47,16 +48,20 @@ interface ListProps {
 }
 
 function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Friend; run: Run }) {
-  const { id, name, isOnline, player, camp, inParty, takesCampInvites, takesPartyInvites, takesWhispers } = friend;
+  const { id, name, isOnline, inMenu, player, camp, inParty, takesCampInvites, takesPartyInvites, takesWhispers } =
+    friend;
   const busy = useBusy();
   const here = useStore((state) => state.camp?.about);
   const [more, setMore] = useState<'closed' | 'open' | 'remove' | 'block'>('closed');
   /** The camp they were invited to. */
   const [invited, setInvited] = useState<string | null>();
   const isElsewhere = isOnline && !player;
-  /** Parties and messages are only for those who play, and `player` is only their id at the same camp. */
-  const canWrite = useStore(({ phase }) => phase === 'playing') && isOnline;
-  const canInvite = canWrite && !inParty;
+  /** Whether they were asked to join the party just now. */
+  const [asked, setAsked] = useState(false);
+  /** Messages are only for those at a camp, and `player` is only their id at the same one. */
+  const canWrite = useStore(({ phase }) => phase === 'playing') && isOnline && !inMenu;
+  const isAsked = asked && inParty;
+  const canInvite = isOnline && (!inParty || isAsked);
 
   return (
     <Row
@@ -70,7 +75,7 @@ function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Frien
         />
       }
     >
-      {(isElsewhere || canWrite) && more === 'closed' && (
+      {isOnline && more === 'closed' && (
         <div className='grid grid-cols-2 gap-2 *:only:col-span-full *:last:odd:col-span-full empty:hidden'>
           {isElsewhere && camp && (
             <Button
@@ -124,10 +129,17 @@ function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Frien
               variant='outline'
               size='sm'
               className='font-bold'
-              disabled={!takesPartyInvites}
-              onClick={() => run(inviteToParty(friend))}
+              disabled={isAsked || !takesPartyInvites}
+              onClick={() =>
+                run(
+                  inviteToParty(friend).then((worked) => {
+                    setAsked(worked);
+                    return worked;
+                  }),
+                )
+              }
             >
-              {takesPartyInvites ? 'Invite to party' : 'No party invites'}
+              {isAsked ? 'Invited to party' : takesPartyInvites ? 'Invite to party' : 'No party invites'}
             </Button>
           )}
         </div>
@@ -194,6 +206,7 @@ export function FriendList({ onJoin, onWrite }: ListProps) {
   const friends = useStore((state) => state.friends);
   const error = useStore((state) => state.error);
   const [failed, setFailed] = useState(false);
+  const wrong = useWrong();
 
   useEffect(() => {
     void readFriends();
@@ -211,7 +224,7 @@ export function FriendList({ onJoin, onWrite }: ListProps) {
   return (
     <Scrolling>
       <div className='grid min-w-0 grid-cols-1 content-start gap-6'>
-        <Problem>{failed ? "That didn't work. Check your connection and try again." : error}</Problem>
+        <Problem>{failed ? (wrong ?? "That didn't work. Check your connection and try again.") : error}</Problem>
         <Section title='Want to be friends'>
           {friends.asking.map((one) => (
             <AskingRow key={one.id} one={one} run={run} />

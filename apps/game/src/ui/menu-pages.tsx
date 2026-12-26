@@ -259,7 +259,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
       {page === 'party' && (
         <Page {...at(CAMPS_SIZE)}>
           <Heading onBack={back}>Party</Heading>
-          <PartyPage onJoin={onJoin} />
+          <PartyPage onJoin={onJoin} onIntroduce={() => onPageChange('character')} />
         </Page>
       )}
       {page === 'moderation' && session && (

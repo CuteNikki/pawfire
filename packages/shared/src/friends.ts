@@ -17,6 +17,8 @@ export interface Acquaintance {
 export interface Friend extends Acquaintance {
   /** False as well for those who don't want it seen. */
   isOnline: boolean;
+  /** Whether they are in the menu that the game opens with, and at no camp. */
+  inMenu: boolean;
   /** Where they are, unless that camp is only for those with an invite, or they don't want it seen. */
   camp: { code: string | null; name: string } | null;
   /** Whether they've asked whoever asks to come there. */
