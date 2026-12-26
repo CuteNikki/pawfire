@@ -1396,7 +1396,12 @@ export class Game {
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
-    this.world.decorations.update(this.seasonSeen, seconds, this.sky.dark, this.renderer.domElement.height);
+    this.world.decorations.update(this.seasonSeen, {
+      seconds,
+      now: this.clock.time(now),
+      dark: this.sky.dark,
+      height: this.renderer.domElement.height,
+    });
     this.farShadows.update([...this.others.values()].map(({ cat }) => cat));
     this.shareShadows(seconds);
     this.portraits.takeWaiting(this.renderer);
