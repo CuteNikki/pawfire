@@ -551,7 +551,7 @@ const RECIPES = {
     make: (random) => shape(filter(noise(0.28, random), 'low', slide(1500, 350, 0.2)), hit(0.01, 0.06)),
   },
   flare: { group: 'world', level: 0.36, varies: 0.08, files: recordings('flare', 3) },
-  fire: { group: 'world', level: 0.38, loops: true, files: recordings('fire') },
+  fire: { group: 'world', level: 0.19, loops: true, files: recordings('fire') },
   /** A drop of rain that lands in the fire. */
   sizzle: { group: 'world', level: 0.42, varies: 0.14, files: recordings('sizzle', 12) },
 
@@ -652,7 +652,7 @@ const RECIPES = {
   river: { group: 'nature', level: 0.14, loops: true, files: recordings('river') },
   crickets: {
     group: 'nature',
-    level: 0.09,
+    level: 0.045,
     loops: true,
     make: (random) => both(() => crickets(random, 11)),
   },
@@ -672,7 +672,7 @@ const RECIPES = {
   },
   bird: { group: 'nature', level: 0.16, variants: 9, varies: 0.12, make: song },
   gull: { group: 'nature', level: 0.08, varies: 0.06, files: recordings('gull', 4) },
-  owl: { group: 'nature', level: 0.18, variants: 2, varies: 0.06, make: owl },
+  owl: { group: 'nature', level: 0.09, variants: 2, varies: 0.06, make: owl },
   /** Lightning that's close hits all at once, louder than anything else, and rolls away. */
   strike: { group: 'nature', level: 1.6, varies: 0.06, files: recordings('strike', 6) },
   /** From further away, where only the rumbling is left. */
