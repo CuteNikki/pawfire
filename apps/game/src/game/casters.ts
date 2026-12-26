@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 
 import { shadowShape } from './detail';
-import { Quiet } from './quiet';
 import { hidesOwnShadow } from './toon';
 
 /** What shadows are drawn with: for the sun, and for fires and lamps. */
@@ -32,33 +31,8 @@ export function castShadows(mesh: THREE.Mesh) {
 const casts = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
 export const castWith = (mesh: THREE.Mesh, shape: THREE.BufferGeometry) => casts.set(mesh, shape);
 
-function findCasters(part: THREE.Object3D, found: THREE.Mesh[]) {
-  if (!part.visible || (part instanceof Quiet && part.shadowless)) return;
-  // What it's made of comes along with it
-  if (part.castShadow && part instanceof THREE.Mesh) found.push(part);
-  else for (const child of part.children) findCasters(child, found);
-}
-
-/**
- * Has a renderer look for what casts shadows once per picture. Three.js looks through the whole world again for every
- * side of every light, with all the bones of everyone in it.
- */
-export function findCastersOnce({ shadowMap }: THREE.WebGLRenderer) {
-  const draw = shadowMap.render.bind(shadowMap);
-  const flat = new THREE.Scene();
-  shadowMap.render = (lights, scene, camera) => {
-    // Not added to it, or they would be gone from where they are
-    flat.children = [];
-    const found: THREE.Mesh[] = [];
-    findCasters(scene, found);
-    flat.children = found;
-    // Whatever doesn't show its own shadow can have one of a simpler shape, without any gaps between the two
-    const simpler = found
-      .filter((mesh) => casts.has(mesh) || hidesOwnShadow(mesh))
-      .map((mesh) => ({ mesh, shape: mesh.geometry }));
-    for (const { mesh, shape } of simpler) mesh.geometry = casts.get(mesh) ?? shadowShape(shape);
-    draw(lights, flat, camera);
-    for (const { mesh, shape } of simpler) mesh.geometry = shape;
-    flat.children = [];
-  };
+/** What the shadow of a mesh is drawn with, if that's not what it looks like itself. */
+export function castShapeOf(mesh: THREE.Mesh) {
+  // Whatever doesn't show its own shadow can have one of a simpler shape, without any gaps between the two
+  return casts.get(mesh) ?? (hidesOwnShadow(mesh) ? shadowShape(mesh.geometry) : null);
 }

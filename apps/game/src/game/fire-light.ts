@@ -33,6 +33,7 @@ export const keepStill = (root: THREE.Object3D) =>
     part.updateMatrix();
     part.matrixAutoUpdate = false;
   });
+export const isStill = ({ layers }: THREE.Object3D) => layers.isEnabled(STILL);
 /** Has a light only cast the shadows of that, or of everything. */
 export function castStill(shadow: THREE.LightShadow, only: boolean) {
   shadow.camera.layers.set(only ? STILL : 0);

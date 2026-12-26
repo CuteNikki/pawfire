@@ -105,6 +105,7 @@ export class Sky {
     this.age = Infinity;
     castStill(shadow, this.still);
     this.follows = shadows !== 'off' && !this.still;
+    shadow.keeps = this.follows;
     // Drawn that rarely, static ones can be as fine
     this.detail = shadows === 'simple' || shadows === 'off' ? 0.5 : 1;
     const size = SHADOW_PIXELS * this.detail;
