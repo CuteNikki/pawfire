@@ -101,7 +101,7 @@ describe('What the benchmark found', () => {
 });
 
 test('The report has everything in it, whatever is missing', () => {
-  const text = textOf({ ...REPORT, costs: [{ name: 'sea', saves: { all: 1, busy: 0.5 } }], answers: null });
+  const text = textOf({ ...REPORT, costs: [{ name: 'sea', saves: { all: 1, busy: 0.5 }, apart: 0.2 }], answers: null });
   for (const part of ['GeForce RTX 5070 Ti', '## Night', 'sea', 'server: no answer']) expect(text).toContain(part);
   expect(textOf({ ...REPORT, scenes: [], empty: null })).toContain('Pawfire benchmark');
   expect(text).not.toMatch(/undefined|NaN|Infinity/);

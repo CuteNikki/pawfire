@@ -176,10 +176,14 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
       actor.turn(ROUND_TURN);
     }
     probe.setRunning(true);
-    report.costs = parts.map(({ name, saves }) => ({
-      name,
-      saves: { all: middle(saves.map(({ all }) => all)), busy: middle(saves.map(({ busy }) => busy)) },
-    }));
+    report.costs = parts.map(({ name, saves }) => {
+      const all = saves.map((one) => one.all);
+      return {
+        name,
+        saves: { all: middle(all), busy: middle(saves.map(({ busy }) => busy)) },
+        apart: Math.max(...all) - Math.min(...all),
+      };
+    });
   };
 
   try {

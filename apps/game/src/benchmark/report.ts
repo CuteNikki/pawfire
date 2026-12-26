@@ -100,8 +100,8 @@ export interface Report {
   scenes: SceneResult[];
   /** The same scene with each quality. */
   qualities: { name: string; fps: number; low: number; flat: Flat }[];
-  /** What each part of the game costs: how much faster a frame is without it, in ms. */
-  costs: { name: string; saves: Flat }[];
+  /** What each part of the game costs: how much faster a frame is without it, and how far apart the tries were, in ms. */
+  costs: { name: string; saves: Flat; apart: number }[];
   /** The answers of the server, in ms, or null if it couldn't be reached. */
   answers: number[] | null;
   /** What went wrong in the game meanwhile, without ending it. */
@@ -305,10 +305,10 @@ export function textOf(report: Report): string {
           '',
           'What a frame saves without, in ms:',
           ...table([
-            ['all', 'busy', 'part'],
+            ['all', 'apart', 'busy', 'part'],
             ...costs
               .toSorted((a, b) => b.saves.all - a.saves.all)
-              .map(({ name, saves }) => [saves.all.toFixed(2), saves.busy.toFixed(2), name]),
+              .map(({ name, saves, apart }) => [saves.all.toFixed(2), apart.toFixed(2), saves.busy.toFixed(2), name]),
           ]),
         ]
       : []),
