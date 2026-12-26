@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
 import { NECKWEAR, sameLook, type Look } from '@campfire/shared';
-import { nextFrame } from '@/next-frame';
 
 import { Cat } from './cat';
 import { catShapes } from './cat-shapes';
+import type { Drawn } from './picture-worker';
 import { isShapeMade } from './shape-maker';
 import { SHADOW_DEPTH } from './toon';
 
@@ -15,44 +15,20 @@ const FRAME = 1.16;
 const HEAD_HEIGHT = 0.79;
 const DISTANCE = 4;
 
+let worker: Worker | null = null;
+
 /**
- * What was just drawn, from the lower left corner on. The graphics card is still busy with it then, and with everything
- * before it, so this comes a few frames later instead of having the game wait.
+ * Makes a picture of something that was drawn, as a data URL. The graphics card is still busy with it, and with
+ * everything before it, which can take phones many frames. So that's waited for next to the game.
  */
-async function readDrawn(gl: WebGL2RenderingContext, width: number, height: number) {
-  const buffer = gl.createBuffer();
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-  gl.bufferData(gl.PIXEL_PACK_BUFFER, width * height * 4, gl.STREAM_READ);
-  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-  gl.flush();
-  // A lost graphics card never gets there, and says so
-  if (done) while (gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED) await nextFrame();
-  const pixels = new Uint8ClampedArray(width * height * 4);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
-  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-  gl.deleteBuffer(buffer);
-  gl.deleteSync(done);
-  return pixels;
-}
-
-/** The graphics card counts rows from the bottom, pictures from the top. */
-function upsideDown(pixels: Uint8ClampedArray, width: number) {
-  const turned = new Uint8ClampedArray(pixels.length);
-  const row = width * 4;
-  for (let at = 0; at < pixels.length; at += row) turned.set(pixels.subarray(at, at + row), pixels.length - at - row);
-  return turned;
-}
-
-/** One that the graphics card has nothing to do with, as it's read again right away. */
-function canvasOf(width: number, height: number) {
-  const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', {
-    willReadFrequently: true,
+function pictureOf(drawn: Drawn) {
+  const drawing = (worker ??= new Worker(new URL('./picture-worker.ts', import.meta.url), { type: 'module' }));
+  // One after the other, so the next one that comes is this one
+  return new Promise<string>((done, fail) => {
+    drawing.onmessage = ({ data }: MessageEvent<string>) => done(data);
+    drawing.onerror = fail;
+    drawing.postMessage(drawn, { transfer: [drawn.bitmap] });
   });
-  if (!context) throw new Error('There are no more canvases');
-  return context;
 }
 
 /** Somewhere to take pictures for the interface, in front of a plain wall. */
@@ -75,14 +51,11 @@ export class Studio {
     this.scene.add(this.sun, new THREE.HemisphereLight('#cfe6f5', '#c9b48a', 1.65));
   }
 
-  /**
-   * Whether a picture is on its way back from the graphics card, in any of them. With a second one at the same time,
-   * browsers have the game wait for both, which takes twenty times as long.
-   */
+  /** Whether a picture is being made, in any of them. */
   static isBusy = false;
 
   /** A picture of what's in the scene, as a data URL. The renderer's canvas has to be drawn on again after this. */
-  async take(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+  take(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
     const { domElement } = renderer;
     const { width, height } = this;
     const size = renderer.getSize(new THREE.Vector2());
@@ -90,19 +63,19 @@ export class Studio {
     const [across, up] = [Math.floor(width * share), Math.floor(height * share)];
     const ratio = renderer.getPixelRatio();
     renderer.setViewport(0, 0, across / ratio, up / ratio);
+    const newest = renderer.info.programs?.at(-1);
     renderer.render(this.scene, camera);
+    // What's drawn with a new shader for the first time is missing on some pictures
+    if (renderer.info.programs?.at(-1) !== newest) renderer.render(this.scene, camera);
     renderer.setViewport(0, 0, size.x, size.y);
 
     Studio.isBusy = true;
-    const pixels = await readDrawn(renderer.getContext() as WebGL2RenderingContext, across, up).finally(() => {
-      Studio.isBusy = false;
-    });
-    const picture = canvasOf(across, up);
-    picture.putImageData(new ImageData(upsideDown(pixels, across), across), 0, 0);
-    if (share === 1) return picture.canvas.toDataURL();
-    const whole = canvasOf(width, height);
-    whole.drawImage(picture.canvas, 0, 0, width, height);
-    return whole.canvas.toDataURL();
+    // What's drawn now, as there's something else on the canvas soon. It's in the lower left corner.
+    return createImageBitmap(domElement, 0, domElement.height - up, across, up)
+      .then((bitmap) => pictureOf({ bitmap, width, height }))
+      .finally(() => {
+        Studio.isBusy = false;
+      });
   }
 
   dispose() {

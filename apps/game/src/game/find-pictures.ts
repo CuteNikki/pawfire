@@ -27,6 +27,8 @@ export class FindPictures {
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, DISTANCE * 2);
   /** For what someone hasn't caught yet. */
   private shape = new THREE.MeshBasicMaterial({ color: '#8f6a55' });
+  /** What was drawn last in its own colors, which keeps the shaders for that in use for the next one. */
+  private last: Prize | null = null;
   private waiting: { find: Find; known: boolean; done: (picture: string) => void }[] = [];
 
   constructor() {
@@ -62,10 +64,15 @@ export class FindPictures {
 
     scene.overrideMaterial = next.known ? null : this.shape;
     void this.studio.take(renderer, this.camera).then(next.done);
-    prize.dispose();
+    scene.remove(prize.mesh, prize.loose);
+    if (next.known) {
+      this.last?.dispose();
+      this.last = prize;
+    } else prize.dispose();
   }
 
   dispose() {
+    this.last?.dispose();
     this.studio.dispose();
     this.shape.dispose();
   }
