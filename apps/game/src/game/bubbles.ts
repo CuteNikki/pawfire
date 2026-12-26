@@ -7,16 +7,18 @@ const SHOWN = { least: 6, notice: 2, letters: 15 };
 export const readingTime = (text: string) => Math.max(SHOWN.least, SHOWN.notice + text.length / SHOWN.letters);
 
 type Words = (string | Node)[];
+/** For everyone, for one of them, or from the game itself, as something doesn't work. */
+type Kind = 'usual' | 'whisper' | 'warning';
 interface Bubble {
   element: HTMLElement;
   /** How long it still stays, in seconds. */
   left: number;
 }
 
-function makeBubble(words: Words, whispered: boolean) {
+function makeBubble(words: Words, kind: Kind) {
   const element = document.createElement('div');
   element.className = 'player-bubble';
-  element.classList.toggle('player-bubble-whisper', whispered);
+  element.dataset.kind = kind;
   // The words apart from the bubble, as a cut off line would show in the bubble's padding
   const text = document.createElement('div');
   text.className = 'player-bubble-text';
@@ -39,15 +41,15 @@ export class Bubbles {
 
   say(words: Words, seconds: number, whispered: boolean) {
     if (this.said.length === MOST) this.said.shift()?.element.remove();
-    const element = makeBubble(words, whispered);
+    const element = makeBubble(words, whispered ? 'whisper' : 'usual');
     (this.remark?.element ?? this.below).before(element);
     this.said.push({ element, left: seconds });
   }
 
   /** Something short about what they do, such as what they caught. There's only one, so the next takes its place. */
-  tell(words: Words, seconds: number) {
+  tell(words: Words, seconds: number, kind: Kind = 'usual') {
     this.hush();
-    const element = makeBubble(words, false);
+    const element = makeBubble(words, kind);
     this.below.before(element);
     this.remark = { element, left: seconds };
   }

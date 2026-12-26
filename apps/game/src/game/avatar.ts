@@ -177,9 +177,14 @@ export class Avatar {
     return needed ? this.slot : null;
   }
 
-  /** Shows a remark in a bubble for a few seconds. */
+  /** Shows a remark in a bubble for a few seconds, for everyone. */
   tell(words: (string | Node)[], seconds: number) {
     this.bubbles.tell(words, seconds);
+  }
+
+  /** Tells the player, and nobody else, that something doesn't work. */
+  warn(text: string, seconds: number) {
+    this.bubbles.tell([text], seconds, 'warning');
   }
 
   /** What is on their stick now, how that came about, and with whom. `now` is the server's clock. */

@@ -200,8 +200,12 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   .player-bubble {
     @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
   }
-  .player-bubble-whisper {
+  .player-bubble[data-kind='whisper'] {
     @apply bg-accent text-accent-foreground italic;
+  }
+  /* As errors in the chat */
+  .player-bubble[data-kind='warning'] {
+    @apply rounded-full bg-destructive-fill text-white;
   }
   .player-bubble-text {
     /* It cuts off what sticks out, which slanted letters do */

@@ -818,12 +818,12 @@ export class Game {
     }
     if (me.thrower.phase || !body.grounded || this.errand || this.seat || isTouch(this.currentEmote)) return;
     if (this.isBusy || me.angler.phase) {
-      me.tell(['My paws are full'], NO_SNOW_SECONDS);
+      me.warn('My paws are full', NO_SNOW_SECONDS);
       return;
     }
     const way = this.snowWay;
     if (way === null) {
-      me.tell(['No snow here'], NO_SNOW_SECONDS);
+      me.warn('No snow here', NO_SNOW_SECONDS);
       return;
     }
     if (isLasting(this.currentEmote) && this.currentEmote !== 'sit') this.stopEmote();
@@ -1166,7 +1166,7 @@ export class Game {
         break;
       case 'catch':
         this.forOther(event.id, now, ({ angler }) => {
-          if (event.id === this.myId && !event.catch) this.me.tell(['Too early!'], MISSED_SECONDS);
+          if (event.id === this.myId && !event.catch) this.me.warn('Too early!', MISSED_SECONDS);
           if (event.id === this.myId) this.me.news = event.catch && this.onCatch(event.catch);
           angler.reel(event.catch);
         });
@@ -1650,7 +1650,7 @@ export class Game {
   /** Walks to a seat and sits down there. */
   private sitDown(free: FreeSeat, game: GameName) {
     if (this.hidden) {
-      this.me.tell(['Nobody can see me'], NO_SEAT_SECONDS);
+      this.me.warn('Nobody can see me', NO_SEAT_SECONDS);
       return;
     }
     if (isLasting(this.currentEmote)) this.stopEmote();
