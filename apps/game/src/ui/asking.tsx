@@ -19,7 +19,7 @@ import { appoint, MEASURE_NAMES, REASON_NAMES, reportPlayer, sendOut, takeMeasur
 import { useCursor } from '@/mouse';
 import { useStore, type Asking } from '@/store';
 
-import { Choices } from './options';
+import { PickRow, Rows, WideRow } from './rows';
 import { blockQuestion, Sure } from './sure';
 
 const HOURS = { 1: '1 hour', 24: '1 day', 168: '7 days', 720: '30 days', good: 'For good' } as const;
@@ -31,17 +31,14 @@ function Why({ why, onChange }: { why: Because; onChange: (why: Because) => void
   const id = useId();
   return (
     <>
-      <Choices
+      <PickRow
         label='Reason'
         names={REASON_NAMES}
         options={REASONS}
         value={why.reason}
         onChange={(reason) => onChange({ ...why, reason })}
       />
-      <div className='grid gap-2'>
-        <label htmlFor={id} className='text-sm font-bold'>
-          What happened
-        </label>
+      <WideRow label='What happened' htmlFor={id}>
         <Input
           id={id}
           value={why.note}
@@ -50,7 +47,7 @@ function Why({ why, onChange }: { why: Because; onChange: (why: Because) => void
           placeholder='Optional'
           onChange={({ target }) => onChange({ ...why, note: target.value })}
         />
-      </div>
+      </WideRow>
     </>
   );
 }
@@ -82,16 +79,18 @@ function MeasureForm({ asking, onDone }: { asking: Extract<Asking, { about: 'mea
   const [isBusy, setIsBusy] = useState(false);
   return (
     <>
-      <Choices label='What' names={MEASURE_NAMES} options={MEASURES} value={measure} onChange={setMeasure} />
-      <Choices
-        label='How long'
-        names={HOURS}
-        options={BAN_HOURS.map(nameOfHours)}
-        value={nameOfHours(hours)}
-        disabled={!isBan(measure)}
-        onChange={(picked) => setHours(BAN_HOURS.find((one) => nameOfHours(one) === picked) ?? null)}
-      />
-      <Why why={why} onChange={setWhy} />
+      <Rows>
+        <PickRow label='What' names={MEASURE_NAMES} options={MEASURES} value={measure} onChange={setMeasure} />
+        <PickRow
+          label='How long'
+          names={HOURS}
+          options={BAN_HOURS.map(nameOfHours)}
+          value={nameOfHours(hours)}
+          disabled={!isBan(measure)}
+          onChange={(picked) => setHours(BAN_HOURS.find((one) => nameOfHours(one) === picked) ?? null)}
+        />
+        <Why why={why} onChange={setWhy} />
+      </Rows>
       <p className='text-sm text-muted-foreground'>
         They get to read the reason and what happened, but not who did it.
       </p>
@@ -117,7 +116,9 @@ function ReportForm({ id, name, onDone }: { id: string; name: string; onDone: ()
   const [why, setWhy] = useState<Because>({ reason: 'insults', note: '' });
   return (
     <>
-      <Why why={why} onChange={setWhy} />
+      <Rows>
+        <Why why={why} onChange={setWhy} />
+      </Rows>
       <p className='text-sm text-muted-foreground'>
         The moderators also get what they wrote last. {name} isn&apos;t told about it.
       </p>
