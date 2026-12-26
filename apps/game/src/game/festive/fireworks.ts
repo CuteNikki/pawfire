@@ -93,6 +93,7 @@ function rocketOf(turn: number): Rocket | null {
 
 /** Rockets that go up all around the island once it gets dark, the same ones at the same time for everyone. */
 export class Fireworks implements Moving {
+  readonly is = 'else';
   readonly root: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private rockets = new Map<number, Rocket | null>();
   private uniforms = { ...fogUniforms(), pixels: { value: 1 } };

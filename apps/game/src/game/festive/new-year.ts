@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { snowless } from '../outside';
 import { outlined, thinner, toon } from '../toon';
 import { CHRISTMAS } from './christmas';
 import { Fireworks } from './fireworks';
@@ -22,7 +23,7 @@ function makePartyHat() {
     );
   });
   const hat = mergeGeometries([...pieces, ball(0.045, '#fff6ea', at(0, high + 0.02, 0))]);
-  return outlined(hat, toon({ vertexColors: true }), thinner(0.6), true);
+  return outlined(hat, snowless(toon({ vertexColors: true })), thinner(0.6), true);
 }
 
 function makeParty() {

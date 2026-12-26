@@ -5,10 +5,9 @@ import { between, createRandom, HUT, LONG, PLANKS, shelterKind, type Prop, type 
 
 import { backrest, BEAM, bench, box, DEEP, plankColor, post, shaded, wooden } from './carpentry';
 import { WOOD } from './decks';
+import { snowless } from './outside';
 import { makeBoat, makeMushroom, makeRound } from './round-shelters';
-import { seeThrough, type Air } from './scatter';
-import { snowy } from './settled';
-import { makeOutline, outlined, toon } from './toon';
+import { outline, outlined, toon } from './toon';
 import { BARK } from './trees';
 
 /** `roof` is what snow lies on. */
@@ -18,8 +17,6 @@ export interface ShelterParts {
 }
 
 const ROOFS = { hut: '#a8573f', long: '#5d7a63' };
-/** The roof gives way to the player from this many metres in front of them on, and its lines a little further around. */
-const CLEARS = { closest: 1, wider: 0.02 };
 /** How long and wide the boards on a roof are, how thick, and how far they overlap. */
 const BOARD = { long: 0.4, wide: 0.52, thick: 0.05, over: 0.07 };
 
@@ -192,13 +189,13 @@ const MAKERS: Record<ShelterKind, (random: () => number) => ShelterParts> = {
   boat: makeBoat,
 };
 
-/** Somewhere to wait until the rain is over, open all around. Its roof clears for whoever is below. */
-export function makeShelter(air: Air, index: number, { shape }: Prop) {
+/** Somewhere to wait until the rain is over, open all around. */
+export function makeShelter(index: number, { shape }: Prop) {
   const { frame, roof } = MAKERS[shelterKind(shape)](createRandom(index * 31 + 9));
   const group = new THREE.Group();
-  const line = () => seeThrough(makeOutline(), air, CLEARS.closest, CLEARS.wider);
-  const wood = seeThrough(toon({ vertexColors: true }), air, CLEARS.closest);
-  const top = seeThrough(snowy(toon({ vertexColors: true })), air, CLEARS.closest);
-  group.add(outlined(mergeGeometries(frame), wood, line(), true), outlined(mergeGeometries(roof), top, line(), true));
+  group.add(
+    outlined(mergeGeometries(frame), snowless(toon({ vertexColors: true })), outline, true),
+    outlined(mergeGeometries(roof), toon({ vertexColors: true }), outline, true),
+  );
   return group;
 }

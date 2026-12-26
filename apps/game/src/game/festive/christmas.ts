@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Prop } from '@campfire/shared';
 
 import type { Bulb } from '../fairy-lights';
+import { snowless } from '../outside';
 import { snowCapped } from '../settled';
 import { outlined, toon } from '../toon';
 import { isLongBranch, PINE_CORNERS, PINE_LAYERS, pineCorner, pineShape } from '../trees';
@@ -47,7 +48,7 @@ function makeStar() {
   const bevel = { bevelThickness: 0.05, bevelSize: 0.03, bevelSegments: 1 };
   const star = new THREE.ExtrudeGeometry(shape, { depth: 0.03, ...bevel }).translate(0, TIP + 0.17, -0.015);
   // It shines by itself, also at night
-  return outlined(star, new THREE.MeshToonMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.55 }));
+  return outlined(star, snowless(new THREE.MeshToonMaterial({ color: GOLD, emissive: GOLD, emissiveIntensity: 0.55 })));
 }
 
 const PRESENTS = [
@@ -94,7 +95,7 @@ function makeTree() {
       return ball(radius, colors[(k + i) % colors.length] ?? RED, tip.setY(tip.y - radius * 0.7));
     }),
   );
-  tree.add(green, outlined(mergeGeometries(baubles), toon({ vertexColors: true })), makeStar());
+  tree.add(green, outlined(mergeGeometries(baubles), snowless(toon({ vertexColors: true }))), makeStar());
   tree.add(standing(mergeGeometries(PRESENTS.map(makePresent))));
   return tree;
 }

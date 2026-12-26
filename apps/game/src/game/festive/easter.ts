@@ -8,7 +8,7 @@ import { Crowd } from '../crowd';
 import { Dangling, Danglings } from '../dangling';
 import { SUN_ONLY } from '../fire-light';
 import { clump } from '../plants';
-import { isFree, onGround, randomSpot, sameFromBehind, seeThrough, type Air, type Spot } from '../scatter';
+import { isFree, onGround, randomSpot, sameFromBehind, type Spot } from '../scatter';
 import type { Looking } from '../scenery';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { drawn, outlined, thinner, toon } from '../toon';
@@ -275,7 +275,7 @@ const HANGING = BOUGHS.flatMap((bough) => {
 });
 
 /** A big tree in blossom, for painted eggs to hang from. */
-function makeEggTree(_: Prop, air: Air) {
+function makeEggTree() {
   const random = createRandom(405);
   const boughs = BOUGHS.map((bough) => {
     const { out, high, size } = bough;
@@ -311,10 +311,7 @@ function makeEggTree(_: Prop, air: Air) {
     clump(random, bend.clone().lerp(tip, 0.45).addScaledVector(way, 0.05).toArray(), size * 0.62, LEAVES),
   ]);
   const shape = mergeGeometries([part(sculpt(wood, [-2.3, -0.4, -2.3], [2.3, 6.1, 2.3], 0.06), BARK), ...crown]);
-  const leafy = new THREE.Mesh(
-    shape,
-    sameFromBehind(seeThrough(toon({ vertexColors: true, side: THREE.DoubleSide }), air)),
-  );
+  const leafy = new THREE.Mesh(shape, sameFromBehind(toon({ vertexColors: true, side: THREE.DoubleSide })));
   castShadows(leafy);
   leafy.receiveShadow = true;
   const tree = new THREE.Group();
@@ -418,6 +415,7 @@ const HIDDEN = { all: 110, near: 26, away: [6, 22], seen: 60, size: 0.15 } as co
 
 /** Eggs in the grass all over the island, the same for everyone. */
 class Hidden implements Moving, Looking {
+  readonly is = 'else';
   readonly root = new THREE.Group();
   private eggs: Crowd[];
 

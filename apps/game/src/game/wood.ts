@@ -5,7 +5,6 @@ import { between, createRandom, type Prop } from '@campfire/shared';
 
 import { tube } from './loft';
 import { painted } from './painted';
-import { snowy } from './settled';
 import { outlined, toon } from './toon';
 
 /** Of the sticks that food is on. */
@@ -180,7 +179,7 @@ export function logShape(index: number) {
 }
 
 export function makeLog(index: number) {
-  const log = outlined(logShape(index), snowy(toon({ vertexColors: true })));
+  const log = outlined(logShape(index), toon({ vertexColors: true }));
   log.position.y = LOG.middle;
   return log;
 }

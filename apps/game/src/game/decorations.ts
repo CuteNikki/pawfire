@@ -8,6 +8,7 @@ import { FESTIVITIES } from './festive';
 import { placed, type Festivity, type Moment, type Moving } from './festive/parts';
 import { keepStill, SUN_ONLY } from './fire-light';
 import { extras, land } from './here';
+import { outside } from './outside';
 import type { Air } from './scatter';
 import { Scenery, type Looking } from './scenery';
 import { disposeTree } from './toon';
@@ -77,8 +78,9 @@ export class Decorations {
     const props = extras.in(season);
     const scenery = new Scenery();
     for (const prop of props) {
-      const object = make[prop.kind]?.(prop, this.air);
-      if (!object) continue;
+      const made = make[prop.kind]?.(prop, this.air);
+      if (!made) continue;
+      const object = outside(made, this.air);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
       object.scale.setScalar(prop.scale);
@@ -89,18 +91,18 @@ export class Decorations {
     }
     const lines = strings ? linesOf(strings, props) : [];
     const all = [...(bulbs?.(props) ?? []), ...(strings ? bulbsOn(lines, strings) : [])];
-    const lights = all.length ? new FairyLights(createRandom(24), all) : null;
+    const lights = all.length ? new FairyLights(createRandom(24), all, this.air) : null;
     if (lights) {
       root.add(lights.root);
       scenery.addMoving(lights.root);
     }
     if (lines.length) {
       const wires = mergeGeometries(lines.map((line) => new THREE.TubeGeometry(line, 40, 0.012, 5)));
-      root.add(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })));
+      root.add(outside(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })), this.air));
     }
     const party = { root, lights, moving: moving?.(props) ?? [], scenery };
     for (const one of party.moving) {
-      root.add(one.root);
+      root.add(one.is === 'thing' ? outside(one.root, this.air) : one.root);
       if (!looks(one)) scenery.addMoving(one.root);
     }
     this.root.add(root);

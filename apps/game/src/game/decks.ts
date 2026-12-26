@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { archAt, BEAMS, between, BRIDGE, createRandom, DOCK, PLANK, postsAlong, type Deck } from '@campfire/shared';
 
+import { CLEARS } from './outside';
 import { painted } from './painted';
 import { seeThrough, type Air } from './scatter';
 import { snowy } from './settled';
@@ -10,9 +11,6 @@ import { makeOutline, outlined, toon } from './toon';
 import { BARK } from './trees';
 
 export const WOOD = { light: '#b98352', dark: '#96653f' };
-
-/** Wood this many metres in front of the player gives way to them, and its lines a little further around. */
-const CLEARS = { closest: 1, wider: 0.02 };
 
 /** One plank after the other, none of them quite like the next one. */
 function planks(random: () => number, { length, half, top }: Deck, size: number, heightAt: (along: number) => number) {
@@ -92,8 +90,8 @@ function makeBridge(deck: Deck, random: () => number) {
 export function makeDeck(deck: Deck, index: number, air: Air) {
   const random = createRandom(8 + index);
   const parts = (deck.kind === 'dock' ? makeDock : makeBridge)(deck, random);
-  const wood = seeThrough(snowy(toon({ vertexColors: true })), air, CLEARS.closest);
-  const line = seeThrough(makeOutline(), air, CLEARS.closest, CLEARS.wider);
+  const wood = seeThrough(snowy(toon({ vertexColors: true })), air, CLEARS.floors.closest);
+  const line = seeThrough(makeOutline(), air, CLEARS.floors.lines.closest, CLEARS.floors.lines.wider);
   const model = outlined(mergeGeometries(parts), wood, line, true);
   model.position.set(deck.x, 0, deck.z);
   model.rotation.y = deck.rotation;

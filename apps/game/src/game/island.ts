@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { isSeasonal, ROCKS, smoothstep, type LandKind, type Prop } from '@campfire/shared';
+import { isSeasonal, PROP_KINDS, ROCKS, smoothstep, type LandKind, type Prop } from '@campfire/shared';
 
 import { COALS, makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
@@ -10,10 +10,11 @@ import { Flames } from './fire';
 import { FireLight, keepStill } from './fire-light';
 import { Buoys, makeRack } from './floatie';
 import { isLit, land } from './here';
+import { CLEARS, outside } from './outside';
 import { Plants } from './plants';
 import { Puddles } from './puddles';
 import { Rustle } from './rustle';
-import type { Air } from './scatter';
+import { seeThrough, type Air } from './scatter';
 import { Scenery } from './scenery';
 import { Sea } from './sea';
 import { melt, snowy } from './settled';
@@ -54,9 +55,9 @@ export class Island {
     makeOaks(this.air),
     makeBirches(this.air),
     makeOldTrees(this.air),
-    ...makeRocks(),
+    ...makeRocks(this.air),
   ];
-  private spots = new Spots();
+  private spots = new Spots(this.air);
   private scenery = new Scenery();
   private fires = land.props.filter(({ kind }) => kind === 'campfire').map((prop, i) => new Fire(prop, i));
   /** There's only one of them, as it's a lot to draw: it's in the fire that is the closest. */
@@ -79,7 +80,8 @@ export class Island {
       if (!make) continue;
       const index = counts[kind] ?? 0;
       counts[kind] = index + 1;
-      const object = make(this.air, index, prop);
+      const clears = PROP_KINDS[kind].floor ? CLEARS.floors : CLEARS.usual;
+      const object = outside(make(this.air, index, prop), this.air, clears);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
       object.scale.setScalar(prop.scale);
@@ -217,8 +219,8 @@ function shapeOf(triangles: readonly number[]) {
   return geometry;
 }
 
-function makeRocks() {
-  const material = snowy(toon({ color: STONE }));
+function makeRocks(air: Air) {
+  const material = seeThrough(snowy(toon({ color: STONE })), air, CLEARS.floors.closest);
   return ROCKS.map((triangles, shape) => standing('rock', shapeOf(triangles), material, '#d8c9b4', { shape }));
 }
 
@@ -230,14 +232,14 @@ const HAND_MADE: Record<LandKind, ((air: Air, index: number, prop: Prop) => THRE
     return group;
   },
   tent: makeTent,
-  shelter: makeShelter,
+  shelter: (_air, index, prop) => makeShelter(index, prop),
   sign: (_air, _index, prop) => makeSign(prop),
   rack: makeRack,
   oldTree: makeOldTree,
-  stone: makeStone,
-  wreck: makeWreck,
+  stone: (_air, _index, prop) => makeStone(prop),
+  wreck: (_air, index) => makeWreck(index),
   lighthouse: makeLighthouse,
-  table: makeTable,
+  table: (_air, index) => makeTable(index),
   // Many of the same at once
   pine: null,
   oak: null,

@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BED, TENT } from '@campfire/shared';
 
 import { tube } from './loft';
+import { snowless, stays } from './outside';
 import { painted } from './painted';
 import { seeThrough, type Air } from './scatter';
 import { snowy } from './settled';
-import { drawn, makeOutline, OUTLINE_WIDTH, outlined, thinner, toon } from './toon';
+import { drawn, makeOutline, OUTLINE_WIDTH, outlined, toon } from './toon';
 import { trunk } from './wood';
 
 /** What tents are made of, and the sleeping bags in them, one after the other. */
@@ -275,7 +276,7 @@ function makeFrame(seed: number, air: Air) {
     }
   }
   const frame = new THREE.Group();
-  const material = seeThrough(toon({ vertexColors: true }), air, CLOSEST);
+  const material = snowless(seeThrough(toon({ vertexColors: true }), air, CLOSEST));
   const line = (width: number) => seeThrough(makeOutline(width), air, LINES.closest, LINES.wider);
   frame.add(outlined(mergeGeometries(wood.map(bare)), material, line(OUTLINE_WIDTH), true));
   frame.add(outlined(mergeGeometries(ropes.map(bare)), material, line(OUTLINE_WIDTH / 2), true));
@@ -422,13 +423,21 @@ export function makeTent(air: Air, index: number) {
 
   const cloth = outlined(makeCloth(), snowy(clears(toon({ map: drawCloth(style, index + 1) })), 0.35), line, true);
   const { wall, map } = makeBack(style);
-  const back = new THREE.Mesh(wall, clears(toon({ map, side: THREE.DoubleSide })));
+  const back = new THREE.Mesh(wall, snowless(clears(toon({ map, side: THREE.DoubleSide }))));
   back.receiveShadow = true;
-  const flaps = outlined(makeFlaps(style), clears(toon({ vertexColors: true })), line, true);
+  const flaps = outlined(makeFlaps(style), snowless(clears(toon({ vertexColors: true }))), line, true);
 
   const floor = new THREE.BoxGeometry(half * 2 - 0.34, TENT.floor + 0.05, depth * 2 - 0.08);
-  const sheet = outlined(floor.translate(0, (TENT.floor - 0.05) / 2, 0), toon({ color: COLORS.floor }));
-  const bed = outlined(makeBed(style), toon({ vertexColors: true }), thinner(0.8), true);
+  // What someone lies on doesn't give way to them
+  const inside = (parameters: THREE.MeshToonMaterialParameters) => stays(snowless(toon(parameters)));
+  const thin = stays(makeOutline(OUTLINE_WIDTH * 0.8));
+  const sheet = outlined(
+    floor.translate(0, (TENT.floor - 0.05) / 2, 0),
+    inside({ color: COLORS.floor }),
+    stays(makeOutline()),
+    true,
+  );
+  const bed = outlined(makeBed(style), inside({ vertexColors: true }), thin, true);
   bed.position.y = TENT.floor;
 
   group.add(cloth, back, flaps, sheet, bed, makeFrame(index * 20 + 3, air));

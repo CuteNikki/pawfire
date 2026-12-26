@@ -77,6 +77,7 @@ const FLOATING = {
 } as const;
 /** Little hearts that rise from the ground wherever nothing is above it, the same ones for everyone. */
 class Hearts implements Moving {
+  readonly is = 'else';
   readonly root: THREE.InstancedMesh;
   private hearts;
   private helper = new THREE.Object3D();

@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import type { Board, Prop } from '@campfire/shared';
 
 import { WOOD } from './decks';
-import { snowy } from './settled';
 import { drawn, outlined, toon } from './toon';
 
 /** Its boards, in metres, and how many pixels a metre of writing has. */
@@ -39,7 +38,7 @@ function makeBoard({ name, way }: Board) {
   const [width, height] = [ROOM.edge * 2 + letters + ROOM.gap + ROOM.arrow, (BOARD.height - 0.06) * PIXELS];
   const board = outlined(
     new THREE.BoxGeometry(width / PIXELS + 0.08, BOARD.height, BOARD.thick),
-    snowy(toon({ color: WOOD.light })),
+    toon({ color: WOOD.light }),
   );
   const writing = new THREE.Mesh(
     new THREE.PlaneGeometry(width / PIXELS, height / PIXELS),
@@ -71,7 +70,7 @@ export function makeSign({ boards = [] }: Prop) {
   const group = new THREE.Group();
   const top = BOARD.highest + (boards.length - 1) * BOARD.apart;
   const height = top + BOARD.height / 2 + 0.6;
-  const post = outlined(new THREE.CylinderGeometry(0.07, 0.08, height, 8), snowy(toon({ color: WOOD.dark })));
+  const post = outlined(new THREE.CylinderGeometry(0.07, 0.08, height, 8), toon({ color: WOOD.dark }));
   post.position.y = top + BOARD.height / 2 + 0.06 - height / 2;
   group.add(post);
   boards.forEach((one, i) => {

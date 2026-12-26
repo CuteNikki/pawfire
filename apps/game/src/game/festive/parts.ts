@@ -7,7 +7,6 @@ import type { Bulb } from '../fairy-lights';
 import { painted } from '../painted';
 import type { Air } from '../scatter';
 import { stick, type Field, type Vector } from '../sculpt';
-import { snowy } from '../settled';
 import { outlined, toon } from '../toon';
 
 export const RED = '#d8433f';
@@ -35,6 +34,8 @@ export interface Moment {
 /** Something that doesn't just stand there. */
 export interface Moving {
   readonly root: THREE.Object3D;
+  /** Whether it stands there like everything else, for snow to settle on it and for it to give way to the player. */
+  readonly is: 'thing' | 'else';
   update(moment: Moment): void;
   dispose(): void;
 }
@@ -64,7 +65,7 @@ export function part(geometry: THREE.BufferGeometry, color: string) {
 export const ball = (radius: number, color: string, { x, y, z }: THREE.Vector3, [w, h, d] = [1, 1, 1]) =>
   part(new THREE.SphereGeometry(radius, 40, 28).scale(w ?? 1, h ?? 1, d ?? 1).translate(x, y, z), color);
 export const standing = (geometry: THREE.BufferGeometry, line?: THREE.Material) =>
-  outlined(geometry, snowy(toon({ vertexColors: true })), line);
+  outlined(geometry, toon({ vertexColors: true }), line);
 
 /** A bent stick in stripes that wind around it together, `twist` radians from one end to the other. */
 export function striped(

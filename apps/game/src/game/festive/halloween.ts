@@ -432,6 +432,7 @@ const out = (dark: number) => THREE.MathUtils.smoothstep(dark, ...COME_OUT);
 const GHOSTS = { count: 4, away: [9, 15], high: [1.75, 2.1], lap: 110, size: 1.5, wide: 0.45 } as const;
 /** They drift around the camp at night, around whatever stands there and never through each other, a little see-through, and look at whoever sits by the fire. */
 class Ghosts implements Moving {
+  readonly is = 'else';
   readonly root = new THREE.Group();
   private material = toon({
     color: SHEET,
@@ -509,6 +510,7 @@ const WING = [
 
 /** They flutter in circles above the camp and the trees, the same for everyone. */
 class Bats implements Moving {
+  readonly is = 'else';
   readonly root: THREE.InstancedMesh;
   private bats;
   private time = { value: 0 };
@@ -620,6 +622,7 @@ function bulbs(props: readonly Prop[]): Bulb[] {
 const SPILLS = { pumpkin: 4.2, tree: 3 };
 /** The light that falls out of the pumpkins on the ground in front of them. */
 class Spill implements Moving {
+  readonly is = 'else';
   readonly root: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private uniforms = { ...fogUniforms(), bright: { value: 0 } };
 

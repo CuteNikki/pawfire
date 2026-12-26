@@ -131,8 +131,14 @@ export function makeOutline(width = OUTLINE_WIDTH) {
   return material;
 }
 
+export const isLineMaterial = (material: THREE.Material) => lines.has(material);
 /** Whether a mesh is only the line around another one. */
-export const isLine = ({ material }: THREE.Mesh) => !Array.isArray(material) && lines.has(material);
+export const isLine = ({ material }: THREE.Mesh) => !Array.isArray(material) && isLineMaterial(material);
+/** How wide a line is, and how to make another one like it. */
+export function lineLike({ defines }: THREE.Material) {
+  const width = Number(defines?.LINE_WIDTH ?? OUTLINE_WIDTH);
+  return { width, make: () => makeOutline(width) };
+}
 
 /**
  * The usual line, and the same one for shapes on joints and for those that stretch. Three.js would have to switch what a

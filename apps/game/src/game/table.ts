@@ -5,9 +5,8 @@ import { createRandom, isDark, RULES, TABLE, type GameName } from '@campfire/sha
 
 import { bench, box, DEEP, plankColor } from './carpentry';
 import { WOOD } from './decks';
+import { snowless } from './outside';
 import { painted } from './painted';
-import type { Air } from './scatter';
-import { snowy } from './settled';
 import { makeOutline, outlined, toon } from './toon';
 
 /** How thick the top of a table is, and the board on it, in metres. */
@@ -107,7 +106,7 @@ export function makeLantern() {
     COLORS.lantern,
   );
   const shape = mergeGeometries([tube(0.027, 0.03, 0, 0.018), tube(0.01, 0.031, 0.088, 0.108), ...bars, ring]);
-  const lantern = outlined(shape, toon({ vertexColors: true }), fineLine, true);
+  const lantern = outlined(shape, snowless(toon({ vertexColors: true })), fineLine, true);
   lantern.position.set(LANTERN.across, TABLE.height, 0);
   return lantern;
 }
@@ -133,7 +132,7 @@ export function makeBoard(game: GameName) {
 }
 
 /** A table with a bench for each of the two, for any game. `index` counts them, for no two to be the same. */
-export function makeTable(_air: Air, index: number) {
+export function makeTable(index: number) {
   const random = createRandom(70 + index);
   const { half, depth, height, bench: seat } = TABLE;
   const wide = (depth * 2) / PLANKS_ACROSS;
@@ -163,10 +162,9 @@ export function makeTable(_air: Air, index: number) {
   );
 
   const group = new THREE.Group();
-  const wood = toon({ vertexColors: true });
   // Nobody would play on a board under snow, but it stays on the benches
-  group.add(outlined(mergeGeometries([...top, ...legs]), wood));
-  group.add(outlined(mergeGeometries(benches), snowy(toon({ vertexColors: true }))));
+  group.add(outlined(mergeGeometries([...top, ...legs]), snowless(toon({ vertexColors: true }))));
+  group.add(outlined(mergeGeometries(benches), toon({ vertexColors: true })));
   group.add(makeLantern());
   return group;
 }

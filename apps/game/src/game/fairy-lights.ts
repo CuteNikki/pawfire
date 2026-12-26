@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 import { fogUniforms, LOST_IN_FOG } from './in-fog';
-import { changeShader } from './scatter';
+import { CLEARS } from './outside';
+import { changeShader, hiddenAt, seeThrough, type Air } from './scatter';
 
 export interface Bulb {
   at: THREE.Vector3;
@@ -18,14 +19,17 @@ const GLOW = 0.55;
 /** How much of their glow is left by day. */
 const BY_DAY = 0.14;
 
-/** Small bulbs that shine by themselves and twinkle a little, each in its own time, with a soft glow around them. */
+/**
+ * Small bulbs that shine by themselves and twinkle a little, each in its own time, with a soft glow around them. With
+ * `air`, those between the camera and the player give way, along with what they hang on.
+ */
 export class FairyLights {
   readonly root = new THREE.Group();
   private bulbs: THREE.InstancedMesh;
   private glows: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private uniforms = { ...fogUniforms(), time: { value: 0 }, bright: { value: 1 }, pixels: { value: 1 } };
 
-  constructor(random: () => number, bulbs: readonly Bulb[]) {
+  constructor(random: () => number, bulbs: readonly Bulb[], air: Air | null = null) {
     const { time } = this.uniforms;
     const beats = new Float32Array(bulbs.map(() => random() * 100));
     const shape = new THREE.SphereGeometry(1, 10, 8);
@@ -39,6 +43,7 @@ export class FairyLights {
           '#include <color_vertex>\nvColor.rgb *= 0.86 + 0.24 * sin(time * 1.7 + beat);',
         );
     });
+    if (air) seeThrough(material, air, CLEARS.usual.closest);
     this.bulbs = new THREE.InstancedMesh(shape, material, bulbs.length);
     const matrix = new THREE.Matrix4();
     bulbs.forEach(({ at, color, size }, i) => {
@@ -84,7 +89,7 @@ export class FairyLights {
         blending: THREE.AdditiveBlending,
         vertexColors: true,
         fog: true,
-        uniforms: this.uniforms,
+        uniforms: { ...this.uniforms, ...(air && { sight: air.sight }) },
         vertexShader: `
           attribute float beat;
           attribute float size;
@@ -93,12 +98,14 @@ export class FairyLights {
           uniform float bright;
           uniform float pixels;
           varying vec3 glow;
+          ${air ? `uniform vec3 sight;\n${hiddenAt(CLEARS.usual.closest)}` : ''}
           #include <fog_pars_vertex>
           void main() {
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            float shown = ${air ? '1.0 - hiddenAt(-mvPosition.xyz, sight)' : '1.0'};
             // In front of its bulb, which would hide half of it
             mvPosition.xyz *= 1.0 - 0.15 / max(0.5, -mvPosition.z);
-            glow = color * bright * (0.8 + 0.3 * sin(time * 1.7 + beat));
+            glow = color * bright * shown * (0.8 + 0.3 * sin(time * 1.7 + beat));
             // Less and less from the side
             vec3 way = normalize(cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);
             if (dot(faces, faces) > 0.0) glow *= smoothstep(0.45, 0.95, dot(faces, way));

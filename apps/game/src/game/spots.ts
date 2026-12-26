@@ -11,23 +11,20 @@ import { FairyLights, type Bulb } from './fairy-lights';
 import { land } from './here';
 import { fogUniforms, LOST_IN_FOG } from './in-fog';
 import { tube } from './loft';
-import { seeThrough, type Air } from './scatter';
-import { melting, snowy } from './settled';
-import { makeOutline, outlined, toon } from './toon';
+import { snowless } from './outside';
+import type { Air } from './scatter';
+import { melting } from './settled';
+import { outline, outlined, toon } from './toon';
 import { LANTERNS } from './trees';
 import { WATER_PARTS } from './water';
 import { trunk } from './wood';
 
 const { PI, sin, cos, abs } = Math;
 
-/** What gives way to the player, and its lines a little further around, in metres in front of them. */
-const CLEARS = { closest: 1, wider: 0.02 };
-
-/** Something out of many parts, with a line around it, that nobody has in their way. */
-function solid(parts: readonly THREE.BufferGeometry[], air: Air, material = snowy(toon({ vertexColors: true }))) {
+/** Something out of many parts, with a line around it. */
+function solid(parts: readonly THREE.BufferGeometry[], material = toon({ vertexColors: true })) {
   const plain = parts.map((part) => (part.index ? part.toNonIndexed() : part));
-  const line = seeThrough(makeOutline(), air, CLEARS.closest, CLEARS.wider);
-  return outlined(mergeGeometries(plain), seeThrough(material, air, CLEARS.closest), line, true);
+  return outlined(mergeGeometries(plain), material, outline, true);
 }
 
 // ---------------------------------------------------------------- The old tree
@@ -35,7 +32,7 @@ function solid(parts: readonly THREE.BufferGeometry[], air: Air, material = snow
 const LANTERN = { paper: '#ffcf7a', wood: '#6b4630', string: '#4a3a30', half: 0.17, high: 0.4 };
 
 /** The bench around its trunk, and the lanterns in its branches. */
-export function makeOldTree(air: Air) {
+export function makeOldTree() {
   const random = createRandom(41);
   const { from, to, height } = OLD_TREE.bench;
   const sides = 12;
@@ -56,7 +53,7 @@ export function makeOldTree(air: Air) {
     }
     wood.push(box([0.09, height + 0.2, 0.09], [0, height / 2 - 0.13, to - 0.16], WOOD.dark, turn + PI / sides));
   }
-  const bench = solid(wood, air);
+  const bench = solid(wood);
   const frames: THREE.BufferGeometry[] = [];
   const paper: THREE.BufferGeometry[] = [];
   const { half, high } = LANTERN;
@@ -78,14 +75,14 @@ export function makeOldTree(air: Air) {
       frames.push(wooden(new THREE.CylinderGeometry(wide, wide * 1.06, 0.05, 8), LANTERN.wood).translate(x, y + up, z));
     frames.push(wooden(new THREE.ConeGeometry(half * 1.15, 0.12, 8), LANTERN.wood).translate(x, y + 0.08, z));
   }
-  const lanterns = solid(frames, air);
+  const lanterns = solid(frames);
   // They glow, so dark spots and lines across the trunk would only look wrong
   lanterns.castShadow = false;
   const group = new THREE.Group();
   group.add(
     bench,
     lanterns,
-    new THREE.Mesh(mergeGeometries(strings), seeThrough(toon({ vertexColors: true }), air, CLEARS.closest)),
+    new THREE.Mesh(mergeGeometries(strings), snowless(toon({ vertexColors: true }))),
     new THREE.Mesh(mergeGeometries(paper), new THREE.MeshBasicMaterial({ vertexColors: true })),
   );
   return group;
@@ -106,7 +103,7 @@ function stoneShape(shape: number) {
 }
 
 /** A tall stone, rough and rounded off, with moss on its foot. */
-export function makeStone(air: Air, _index: number, { shape }: Prop) {
+export function makeStone({ shape }: Prop) {
   const { random, high, wide, thick, lean } = stoneShape(shape);
   const [a, b] = [random() * PI * 2, random() * PI * 2];
   const deep = 0.3;
@@ -129,7 +126,7 @@ export function makeStone(air: Air, _index: number, { shape }: Prop) {
   const body = colored(stone, ({ x, y, z }) =>
     grey.clone().lerp(moss, THREE.MathUtils.smoothstep(0.42 - y + sin(x * 7 + z * 5 + a) * 0.16, 0, 0.3) * 0.7),
   );
-  return solid([body], air);
+  return solid([body]);
 }
 
 // ---------------------------------------------------------------- The wreck
@@ -142,7 +139,7 @@ const HULL = {
 };
 
 /** A small ship that lies on the sand, leaning over, with a broken mast and a hole in its side. */
-export function makeWreck(air: Air, index: number) {
+export function makeWreck(index: number) {
   const random = createRandom(index + 61);
   const { half, deck, tilt } = WRECK;
   /** How high its sides are above its deck, more at both ends. */
@@ -270,9 +267,9 @@ export function makeWreck(air: Air, index: number) {
   const group = new THREE.Group();
   const both = toon({ vertexColors: true, side: THREE.DoubleSide });
   group.add(
-    solid([tilted(hull), ...parts.map(tilted)], air, snowy(both)),
-    solid(loose, air),
-    outlined(tilted(sail), toon({ color: HULL.sail, side: THREE.DoubleSide })),
+    solid([tilted(hull), ...parts.map(tilted)], both),
+    solid(loose),
+    outlined(tilted(sail), snowless(toon({ color: HULL.sail, side: THREE.DoubleSide }))),
   );
   return group;
 }
@@ -282,7 +279,7 @@ export function makeWreck(air: Air, index: number) {
 const TOWER = { low: 1.28, high: 0.86, top: 6.2, lamp: 7.05, white: '#fbf4e6', red: '#d8574a', stone: '#9a9da6' };
 
 /** A tower with stripes, which shows everyone out at sea where the island is. */
-export function makeLighthouse(air: Air) {
+export function makeLighthouse() {
   const { low, high, top, white, red, stone } = TOWER;
   const ring = (radius: number, height: number, up: number, color: string, wider = radius, sides = 28) =>
     wooden(new THREE.CylinderGeometry(radius, wider, height, sides).translate(0, up + height / 2, 0), color);
@@ -347,7 +344,7 @@ export function makeLighthouse(air: Air) {
     new THREE.CylinderGeometry(0.55, 0.55, 1.08, 20, 1, true).translate(0, top + 0.86, 0),
     new THREE.MeshBasicMaterial({ color: '#fff0c4', transparent: true, opacity: 0.45, depthWrite: false }),
   );
-  group.add(solid(parts, air), glass);
+  group.add(solid(parts), glass);
   return group;
 }
 
@@ -546,7 +543,7 @@ export class Spots {
   private lights: FairyLights | null;
   private beams: THREE.Object3D[] = [];
 
-  constructor() {
+  constructor(air: Air) {
     const { uniforms } = this;
     const bulbs: Bulb[] = [];
     for (const prop of land.props) {
@@ -566,7 +563,7 @@ export class Spots {
         this.beams.push(beams);
       }
     }
-    this.lights = bulbs.length ? new FairyLights(createRandom(12), bulbs) : null;
+    this.lights = bulbs.length ? new FairyLights(createRandom(12), bulbs, air) : null;
     if (this.lights) this.root.add(this.lights.root);
     for (const beams of this.beams) this.root.add(beams);
     if (land.springs.length) this.root.add(makeWater(land.springs, uniforms), makeSteam(land.springs, uniforms));

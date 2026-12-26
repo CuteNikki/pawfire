@@ -114,6 +114,7 @@ function makePole() {
 
 /** The flags on the poles, which all blow the same way. */
 class Flags implements Moving {
+  readonly is = 'thing';
   readonly root = new THREE.Group();
   private cloth: THREE.BufferGeometry;
   private flat: Float32Array;

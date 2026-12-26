@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { CLOTH_PAINTS } from '../looks';
+import { snowless } from '../outside';
 import { join, markFolds, ring, sculpt, stick } from '../sculpt';
 import { outlined, softToon, thinner, toon } from '../toon';
 import { at, ball, part, standing, type Festivity } from './parts';
@@ -23,7 +24,7 @@ function makeScarf(line: THREE.Material) {
   const end = stick([0.1, y - 0.045, 0.252], [0.14, y - 0.255, 0.305], 0.056, 0.068, 0.5);
   const field = join(0.015, wrap, end);
   const scarf = markFolds(sculpt(field, [-0.34, 0.6, -0.34], [0.34, 1.12, 0.42], 0.0105), field);
-  return outlined(scarf, softToon({ color: CLOTH_PAINTS.cherry.color }), line);
+  return outlined(scarf, snowless(softToon({ color: CLOTH_PAINTS.cherry.color })), line);
 }
 
 /** Three balls of snow with a face, looking towards +z. */
@@ -66,7 +67,7 @@ export function makeSnowman() {
   const snowman = new THREE.Group();
   const line = thinner(LINE);
   // No snow settles on the rest of him, or he'd lose his eyes
-  const plain = toon({ vertexColors: true });
+  const plain = snowless(toon({ vertexColors: true }));
   const coals = new THREE.Mesh(mergeGeometries(coal), plain);
   snowman.add(
     standing(mergeGeometries(balls), line),

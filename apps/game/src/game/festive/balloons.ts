@@ -96,6 +96,7 @@ export interface Balloon {
 
 /** A bunch that is tied to a present, for it not to fly away. Each of them sways on its own string. */
 export class Balloons implements Moving {
+  readonly is = 'thing';
   readonly root = new THREE.Group();
   private swaying: { object: THREE.Group; aside: number; ahead: number }[];
 
