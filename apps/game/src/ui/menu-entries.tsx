@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { ChevronRight, Fish, Headset, Settings, Users } from 'lucide-react';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 
@@ -26,10 +27,14 @@ export function MainEntry({ title, status, ...props }: { title: string; status: 
   );
 }
 
-/**
- * Something to open, and what there is to know about it already. Its icon stands out from the row it's in, hovered too, and has
- * no circle in small menus, where the rows have a background themselves.
- */
+/** For icons and titles to be in line, whatever kind of row they're in. */
+const ROW =
+  'group/entry relative w-full min-w-0 justify-start gap-3 rounded-lg px-3 has-[>svg]:px-3 small:gap-1.5 small:px-2.5 small:has-[>svg]:px-2.5 small:max-[22rem]:gap-1 small:max-[22rem]:px-2 small:max-[22rem]:has-[>svg]:px-2';
+/** Around an icon, which stands out from a hovered row. Small menus have no room for a circle. */
+const ICON =
+  'grid shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground transition-colors group-hover/entry:bg-card small:size-6 small:bg-transparent small:group-hover/entry:bg-transparent';
+
+/** Something to open, and what there is to know about it already. */
 export function Entry({
   icon,
   title,
@@ -47,20 +52,15 @@ export function Entry({
   action?: Action;
 } & ComponentProps<'button'>) {
   return (
-    <Button
-      type='button'
-      variant='ghost'
-      className='group/entry h-14 w-full min-w-0 justify-start gap-3 rounded-lg bg-muted px-2 text-left small:h-11 small:gap-1.5 small:has-[>svg]:px-1.5'
-      {...props}
-    >
-      <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground transition-colors group-hover/entry:bg-card small:size-6 small:bg-transparent small:group-hover/entry:bg-transparent [&_svg]:size-5'>
-        {icon}
-      </span>
+    <Button type='button' variant='ghost' className={cn(ROW, 'h-14 bg-muted text-left small:h-11')} {...props}>
+      <span className={cn(ICON, 'size-10 [&_svg]:size-5')}>{icon}</span>
       <span className='min-w-0 flex-1 leading-snug'>
         <span className='block truncate text-base font-bold small:text-sm'>{title}</span>
         <span className='block h-5 truncate text-sm font-normal text-muted-foreground small:hidden'>{status}</span>
       </span>
-      {asks && <span aria-hidden className='size-2.5 rounded-full bg-primary' />}
+      {asks && (
+        <span aria-hidden className='size-2.5 rounded-full bg-primary small:absolute small:top-1.5 small:right-1.5' />
+      )}
       {action && <ActionKey action={action} />}
       <ChevronRight className='text-muted-foreground small:hidden' />
     </Button>
@@ -112,7 +112,7 @@ export function Entries({
   const friendStatus = useFriendStatus();
   const isPlaying = useStore((state) => state.phase !== 'menu');
   return (
-    <div className='grid gap-2 low:@lg:grid-cols-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:*:last:odd:col-span-full small:@lg:grid-cols-3'>
+    <div className='grid gap-2 low:@lg:grid-cols-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:*:last:odd:col-span-full small:max-[22rem]:gap-1.5 small:@lg:grid-cols-3'>
       {children}
       {hasAccounts && (
         <Entry {...opens('friends')} icon={<Users />} title='Friends' status={friendStatus} asks={asks} />
@@ -137,15 +137,8 @@ export const Footer = ({ children }: { children: ReactNode }) => (
 
 export function FooterEntry({ icon, title, ...props }: { icon: ReactNode; title: string } & ComponentProps<'button'>) {
   return (
-    <Button
-      type='button'
-      variant='ghost'
-      className='group/entry h-11 w-full min-w-0 justify-start gap-3 rounded-lg px-2 font-bold small:gap-2 sm:small:w-auto'
-      {...props}
-    >
-      <span className='mx-1 grid size-8 shrink-0 place-items-center rounded-full bg-accent transition-colors group-hover/entry:bg-card small:mx-0'>
-        {icon}
-      </span>
+    <Button type='button' variant='ghost' className={cn(ROW, 'h-11 font-bold sm:small:w-auto')} {...props}>
+      <span className={cn(ICON, 'mx-1 size-8 small:mx-0 small:[&_svg]:size-5')}>{icon}</span>
       <span className='min-w-0 flex-1 truncate text-left'>{title}</span>
     </Button>
   );

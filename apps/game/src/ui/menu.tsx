@@ -50,7 +50,7 @@ function List({
     <DialogContent
       {...props}
       showCloseButton={false}
-      className='flex flex-col gap-5 sm:max-w-104 sm:low:max-w-xl small:gap-3 small:p-4'
+      className='flex flex-col gap-5 sm:max-w-104 sm:low:max-w-xl small:gap-3 small:p-4 small:max-[22rem]:p-3'
       onKeyDown={(event) => {
         moveFocus(event);
         if (codeOf(event) === mapKey && !event.repeat) onOpen('map');
