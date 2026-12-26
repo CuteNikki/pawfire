@@ -17,6 +17,8 @@ interface Options {
   castShadow?: boolean;
   /** For their shadows, if those change with the season. */
   shadows?: THREE.Material;
+  /** What casts their shadows, if that's something with fewer triangles. */
+  caster?: THREE.BufferGeometry;
   /** Which lights shine on them. */
   layer?: number;
   /** What they look like from `from` metres away on, with fewer triangles. */
@@ -77,6 +79,7 @@ export class Crowd {
     error: number;
   }[] = [];
   private simple: Options['simple'];
+  private caster: Options['caster'];
   private thins: number;
   private coarser: boolean;
 
@@ -92,6 +95,7 @@ export class Crowd {
       square = SQUARE,
       castShadow = false,
       shadows,
+      caster,
       layer = 0,
       simple,
       thins = 1,
@@ -100,6 +104,7 @@ export class Crowd {
   ) {
     this.far = far;
     this.simple = simple;
+    this.caster = caster;
     this.thins = thins;
     this.coarser = coarser;
     this.geometry = geometry;
@@ -138,6 +143,7 @@ export class Crowd {
       mesh.receiveShadow = true;
       if (shadows) mesh.customDepthMaterial = shadows;
       if (castShadow) castShadows(mesh);
+      if (caster) castWith(mesh, caster);
       mesh.layers.set(layer);
       this.root.add(mesh);
       const { center: middle, radius: reach } = mesh.boundingSphere;
@@ -175,6 +181,7 @@ export class Crowd {
     square.error = nextError(pixel, square.error);
     const shape = shapeWithin(this.geometry, square.error, 'picture');
     if (shape) mesh.geometry = shape;
+    if (this.caster) return;
     const shadow = shapeWithin(this.geometry, Math.max(square.error, SHADOW_ERROR), 'shadow');
     if (shadow && mesh.castShadow) castWith(mesh, shadow);
   }
@@ -183,5 +190,6 @@ export class Crowd {
     disposeWithin(this.geometry);
     this.geometry.dispose();
     this.simple?.geometry.dispose();
+    this.caster?.dispose();
   }
 }

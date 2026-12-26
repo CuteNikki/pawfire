@@ -149,7 +149,7 @@ function flat(corners: number[], color: THREE.ColorRepresentation = '#fff') {
 
 /** How many leaves a clump has, how wide they are, and how round what's under them is: from close by and from far away. */
 const CLOSE = { count: 46, wider: 1, detail: 1 };
-const FAR_OFF = { count: 16, wider: 1.7, detail: 0 };
+export const FAR_OFF = { count: 16, wider: 1.7, detail: 0 };
 
 /**
  * A clump of leaves: a rough ball with leaves standing out all over it, lighter towards the top. All of it is
@@ -580,11 +580,14 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
     found.push({ ...spot, y: spot.y + 0.4 * scale, kind: 'leaf', colors, radius: 0.5 * scale });
     return true;
   };
+  const geometry = mergeGeometries(simple);
   const options = {
     far: FAR.bushes,
     castShadow: true,
+    // Nobody can count the leaves in a shadow
+    caster: geometry,
     layer: SUN_ONLY,
-    simple: { geometry: mergeGeometries(simple), from: SIMPLE.bushes },
+    simple: { geometry, from: SIMPLE.bushes },
   };
   return scatter(mergeGeometries(parts), material, many(berries ? 30 : 90), put, options);
 }

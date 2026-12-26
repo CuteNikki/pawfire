@@ -7,7 +7,7 @@ import { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
 import { land } from './here';
 import { painted } from './painted';
-import { clump } from './plants';
+import { clump, FAR_OFF } from './plants';
 import { place, sameFromBehind, seeThrough, sway, type Air } from './scatter';
 import { BLOSSOM, FALL_LEAVES, seasonal, shedding, type Tints } from './seasons';
 import { snowCapped, snowy } from './settled';
@@ -24,7 +24,7 @@ export function standing(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,
   tint: string,
-  { shape = 0, shadows }: { shape?: number; shadows?: THREE.Material } = {},
+  { shape = 0, ...more }: { shape?: number; shadows?: THREE.Material; caster?: THREE.BufferGeometry } = {},
 ) {
   const props = land.props.filter((prop) => prop.kind === kind && prop.shape === shape);
   const [matrices, colors] = [new Float32Array(props.length * 16), new Float32Array(props.length * 3)];
@@ -43,7 +43,7 @@ export function standing(
     castShadow: true,
     coarser: true,
     layer: SUN_ONLY,
-    ...(shadows && { shadows }),
+    ...more,
   });
 }
 
@@ -185,14 +185,18 @@ function makeLeafy(
 ) {
   const random = createRandom(7);
   const { crown, greens, tints, tint, trunk, bark, leaves } = tree;
-  const green = crown.map(({ at, size }) => rooted(clump(random, at.toArray(), size, greens, leaves), () => at));
+  const crownOf = (random: () => number, leaves: Leafy['leaves']) =>
+    crown.map(({ at, size }) => rooted(clump(random, at.toArray(), size, greens, leaves), () => at));
+  const green = crownOf(random, leaves);
   const wood = [...trunk, ...branches(random, tree)].map((part) => firm(part, bark));
   const material = toon({ vertexColors: true, side: THREE.DoubleSide });
   const leafy = shedding(seasonal(sway(material, air, SWAYS[kind]), kind, tints));
   // Bare branches cast the shadow of bare branches
   const shadows = shedding(new THREE.MeshDepthMaterial());
   const shape = mergeGeometries([...green, ...wood, ...more]);
-  return standing(kind, shape, snowy(sameFromBehind(seeThrough(leafy, air)), 0.3), tint, { shadows });
+  // Nobody can count the leaves in a shadow
+  const caster = mergeGeometries([...crownOf(createRandom(8), FAR_OFF), ...wood]);
+  return standing(kind, shape, snowy(sameFromBehind(seeThrough(leafy, air)), 0.3), tint, { shadows, caster });
 }
 /** How much they give way to the wind. Thick ones hardly do. */
 const SWAYS = { oak: 0.0018, birch: 0.0024, oldTree: 0.0004 };
