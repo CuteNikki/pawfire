@@ -4,6 +4,7 @@ import type { ChatGroup } from '@/chat-groups';
 import type { Part } from '@/mentions';
 import { useStore, type ChatLine, type Sender } from '@/store';
 
+import { useJoined } from './joined';
 import { Picture } from './picture';
 
 const NAME_COLORS = [
@@ -105,9 +106,11 @@ export function PanelGroup({ group: { lines } }: Props) {
 
 /**
  * On top of the world while it's closed, like the speech bubbles there. They point to the face, which is at the edge of
- * the screen that the chat is at: the bottom, or the top on phones. Those of one person are joined on that side.
+ * the screen that the chat is at: the bottom, or the top on phones. Those of one person are joined on that side,
+ * and on the other one wherever they reach.
  */
 export function BubbleGroup({ group: { lines } }: Props) {
+  const joined = useJoined(lines.length);
   const [first] = lines;
   if (!first) return null;
   const { from, title, parts } = first;
@@ -127,12 +130,12 @@ export function BubbleGroup({ group: { lines } }: Props) {
   return (
     <li className='flex max-w-full items-end gap-1.5 touch:items-start touch:small:landscape:nth-last-[n+3]:hidden'>
       <Face from={from} className='shadow-md' />
-      <div className='flex min-w-0 flex-col items-start gap-0.5'>
+      <div ref={joined} className='flex min-w-0 flex-col items-start gap-0.5'>
         {lines.map((line, i) => (
           <div
             key={line.key}
             className={cn(
-              'max-w-full rounded-xl rounded-bl-sm bg-card px-3 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
+              'max-w-full rounded-xl rounded-bl-sm bg-card px-3 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
               line.tone === 'whisper' && 'bg-accent text-accent-foreground',
             )}
           >
