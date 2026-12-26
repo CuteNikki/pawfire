@@ -252,9 +252,14 @@ export const SCENES: readonly Scene[] = [
     begin: ({ stage }) => stage.fly(true),
     go: (actor, since) => {
       const turn = (since / FLIGHT.lap) * Math.PI * 2;
-      const [x, z] = [Math.cos(turn) * FLIGHT.wide, Math.sin(turn) * FLIGHT.wide];
-      Object.assign(actor.game['body'], { x, y: FLIGHT.high, z });
-      actor.look(Math.atan2(-Math.sin(turn), Math.cos(turn)) + 0.6, 0.45);
+      const [sin, cos] = [Math.sin(turn), Math.cos(turn)];
+      const pace = (FLIGHT.wide * Math.PI * 2) / FLIGHT.lap;
+      const yaw = Math.atan2(-sin, cos);
+      Object.assign(actor.game['body'], { x: cos * FLIGHT.wide, y: FLIGHT.high, z: sin * FLIGHT.wide });
+      // As fast as it is, and looking there, or it would only hover
+      actor.game['drift'].set(-sin * pace, 0, cos * pace);
+      actor.game['yaw'] = yaw;
+      actor.look(yaw + 0.6, 0.45);
     },
     end: ({ stage }) => stage.fly(false),
   },
