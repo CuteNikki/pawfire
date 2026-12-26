@@ -20,6 +20,8 @@ const APART = 0.42;
 const SAG = 0.085;
 /** but never as low as someone with long ears gets who jumps up at it, in metres above the ground. */
 const OUT_OF_REACH = PLAYER_HEIGHT + JUMP_HEIGHT + 0.5;
+/** How thick a string is, in metres, and how finely it bends and is round, which nobody can see up there. */
+const WIRE = { thickness: 0.012, pieces: 20, sides: 3 };
 
 type Strings = NonNullable<Festivity['strings']>;
 
@@ -98,7 +100,9 @@ export class Decorations {
       scenery.addMoving(lights.root);
     }
     if (lines.length) {
-      const wires = mergeGeometries(lines.map((line) => new THREE.TubeGeometry(line, 40, 0.012, 5)));
+      const wires = mergeGeometries(
+        lines.map((line) => new THREE.TubeGeometry(line, WIRE.pieces, WIRE.thickness, WIRE.sides)),
+      );
       root.add(outside(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })), this.air));
     }
     const party = { root, lights, moving: moving?.(props) ?? [], scenery };
