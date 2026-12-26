@@ -39,7 +39,7 @@ function useFps(session: Session, on: boolean) {
   return fps;
 }
 
-/** How many frames there are in a second, in the corner of the players: phones have no other room for it. */
+/** How many frames there are in a second, in the corner of the button for the menu: phones have no other room for it. */
 export function CornerFps({ session }: { session: Session }) {
   const isShown = useStore(({ settings, device }) => settings.performance === 'fps' && device === 'touch');
   const fps = useFps(session, isShown);

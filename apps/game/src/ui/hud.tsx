@@ -22,7 +22,7 @@ import { Menu } from './menu';
 import type { MenuPage } from './menu-pages';
 import { OfferButton } from './offer';
 import { PartyList } from './party-list';
-import { Performance } from './performance';
+import { CornerFps, Performance } from './performance';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 import { SnowHint } from './snow-hint';
@@ -179,6 +179,7 @@ export function Hud({ session }: { session: Session }) {
               onClick={() => setMenu('list')}
             >
               <MenuIcon />
+              <CornerFps session={session} />
               <AskingCount className='absolute -top-1 -right-1' />
             </RoundButton>
           </>

@@ -17,7 +17,6 @@ import { AskingRow } from './friends';
 import { CornerKey } from './key';
 import { InviteRow } from './party';
 import { Section, type Run } from './people';
-import { CornerFps } from './performance';
 import { RoleBadge } from './role-badge';
 import { useKey, useKeyName } from './use-key';
 
@@ -275,7 +274,6 @@ export function PlayerList({ session }: { session: Session }) {
             <span className='max-[22rem]:sr-only'> / {about?.size ?? USUAL_PLAYERS}</span>
           </span>
           <CornerKey action='players' />
-          <CornerFps session={session} />
         </Button>
       </PopoverTrigger>
       <PopoverContent
