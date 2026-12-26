@@ -8,7 +8,7 @@ import { isFree, onGround, randomSpot, type Spot } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
 import { garland } from './balloons';
-import { at, ball, CREAM, crooked, once, part, standing, striped, type Festivity, type Moving } from './parts';
+import { at, ball, CREAM, crooked, once, part, standing, striped, TIED, type Festivity, type Moving } from './parts';
 
 const { cos, max, PI, sin } = Math;
 const PINK = '#ff9fc0';
@@ -307,20 +307,20 @@ function makeEggTree() {
   return tree;
 }
 
-const POLE = 2.7;
+const POLE = { high: TIED + 0.08, radius: 0.08 };
 function makePole() {
   const pole = new THREE.Group();
   const post = striped(
-    new THREE.LineCurve3(at(0, -0.2, 0), at(0, POLE, 0)),
-    0.055,
+    new THREE.LineCurve3(at(0, -0.2, 0), at(0, POLE.high, 0)),
+    POLE.radius,
     [PINK, CREAM, YELLOW, CREAM, MINT, CREAM],
     {
-      rings: 60,
-      twist: 13,
+      rings: 90,
+      twist: 18,
     },
   );
-  const egg = makeEgg(0.17, 0);
-  egg.position.y = POLE + 0.2;
+  const egg = makeEgg(0.27, 0);
+  egg.position.y = POLE.high + 0.24;
   pole.add(standing(post), egg);
   return pole;
 }
@@ -375,7 +375,7 @@ export const EASTER: Festivity = {
   make: { eggTree: makeEggTree, eggBasket: makeBasket, ribbonPole: makePole },
   strings: {
     colors: ['#ff8fb5', '#ffe07a', '#8fe3b8', '#93cdfa', '#c9a6ff'],
-    from: { eggTree: TREE_TOP, ribbonPole: at(0, POLE - 0.04, 0) },
+    from: { eggTree: TREE_TOP, ribbonPole: at(0, TIED, 0) },
   },
   moving: () => [new Hidden()],
 };

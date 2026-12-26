@@ -5,19 +5,19 @@ import { ARCH, between, createRandom, type Prop } from '@campfire/shared';
 
 import { disposeTree, outlined, thinner, toon } from '../toon';
 import { Balloons, garland, type Balloon } from './balloons';
-import { at, ball, CREAM, GOLD, part, placed, standing, type Festivity, type Moment, type Moving } from './parts';
+import { at, ball, CREAM, GOLD, part, placed, standing, TIED, type Festivity, type Moment, type Moving } from './parts';
 
 const { cos, floor, min, PI, sin } = Math;
 const RAINBOW = ['#e8414b', '#f98f33', '#fbd43c', '#4fb765', '#3f83e0', '#8c52c9'] as const;
 
 /** How high the arch is, and how thick, in metres. */
-const TALL = 3;
-const THICK = 0.17;
+const TALL = TIED + 0.05;
+const THICK = 0.2;
 /** Balloons in a rainbow that players can walk through. It stands on two feet, and is drawn from the first of them. */
 function makeArch({ shape }: Prop) {
   if (shape) return null;
   const random = createRandom(606);
-  const steps = 30;
+  const steps = 36;
   const line = new THREE.CatmullRomCurve3(
     Array.from({ length: 41 }, (_, i) => {
       const turn = (i / 40) * PI;
@@ -45,9 +45,9 @@ function makeArch({ shape }: Prop) {
 }
 const ARCH_TOP = at(ARCH.half, TALL - 0.05, 0);
 
-/** Where the lights are tied to a pole, how high that is, and how big its flag is, in metres. */
-const POLE = { tied: 2.75, high: 3.55, radius: 0.045 };
-const FLAG = { wide: 1.05, high: 0.66, top: 3.48 };
+/** How high a pole is, how thick, and how big its flag is, in metres. */
+const POLE = { high: TIED + 0.95, radius: 0.06 };
+const FLAG = { wide: 1.25, high: 0.78, top: TIED + 0.88 };
 
 function makePole() {
   const { high, radius } = POLE;
@@ -120,7 +120,7 @@ const BUNCH = RAINBOW.map((color, i): Balloon => {
 /** There's a real rainbow as well, in `sky.ts`. */
 export const PRIDE: Festivity = {
   make: { arch: makeArch, flagPole: makePole },
-  strings: { colors: RAINBOW, from: { arch: ARCH_TOP, flagPole: at(0, POLE.tied, 0) } },
+  strings: { colors: RAINBOW, from: { arch: ARCH_TOP, flagPole: at(0, TIED, 0) } },
   moving: (props) => [
     new Flags(props.filter(({ kind }) => kind === 'flagPole')),
     ...props.filter(({ kind }) => kind === 'balloons').map((prop) => new Balloons(prop, BUNCH, RAINBOW[4])),

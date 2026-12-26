@@ -12,6 +12,9 @@ export const RED = '#d8433f';
 export const CREAM = '#fff6ea';
 export const GOLD = '#f7c544';
 
+/** How high up strings of lights are tied, in metres, for nobody to reach them where they hang down. */
+export const TIED = 4.4;
+
 /** What time it is for what moves. */
 export interface Moment {
   /** How long ago the last one was, in seconds. */
@@ -34,7 +37,7 @@ export interface Moving {
 export interface Festivity {
   /** What each prop of it looks like, around the spot it stands on. */
   make: Partial<Record<PropKind, (prop: Prop) => THREE.Object3D | null>>;
-  /** Strings of lights around the fire, from the tents over everything in here to the next one. */
+  /** Strings of lights around the fire, from everything in here to the next one. */
   strings?: {
     colors: readonly [string, ...string[]];
     /** Where they're tied to a prop, seen from its spot. */

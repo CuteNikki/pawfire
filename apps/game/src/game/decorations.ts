@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { createRandom, SPOTS, TENT, type Prop, type Season } from '@campfire/shared';
+import { createRandom, JUMP_HEIGHT, PLAYER_HEIGHT, type Prop, type Season } from '@campfire/shared';
 
 import { FairyLights, type Bulb } from './fairy-lights';
 import { FESTIVITIES } from './festive';
-import { at, placed, type Festivity, type Moment, type Moving } from './festive/parts';
+import { placed, type Festivity, type Moment, type Moving } from './festive/parts';
 import { keepStill, SUN_ONLY } from './fire-light';
 import { extras, land } from './here';
 import { disposeTree } from './toon';
@@ -14,35 +14,31 @@ import { disposeTree } from './toon';
 const APART = 0.42;
 /** How far a string hangs down in its middle, as a share of its length, */
 const SAG = 0.085;
-/** but never further than this, in metres, or the long ones would hang in everyone's face. */
-const MOST_SAG = 0.45;
+/** but never as low as someone with long ears gets who jumps up at it, in metres above the ground. */
+const OUT_OF_REACH = PLAYER_HEIGHT + JUMP_HEIGHT + 0.5;
 
 type Strings = NonNullable<Festivity['strings']>;
 
-/** The lines the lights hang on, from each of the tents and whatever else holds them to the next one. */
+/** The lines the lights hang on, from everything that holds them to the next one. Tents are too low for that. */
 function linesOf({ from }: Strings, props: readonly Prop[]) {
-  // Only those of the camp in the middle, which come first
-  const tents = land.props
-    .filter(({ kind }) => kind === 'tent')
-    .slice(0, SPOTS.tents.length)
-    .map((tent) => placed(tent, at(0, TENT.height + 0.05, TENT.depth)));
   const tied = props.flatMap((prop) => {
     const spot = from[prop.kind];
     return spot && !prop.shape ? [placed(prop, spot.clone())] : [];
   });
   // Around the fire, as they stand wherever there's room between the ways
-  const around = [...tents, ...tied].toSorted((a, b) => Math.atan2(a.x, a.z) - Math.atan2(b.x, b.z));
+  const around = tied.toSorted((a, b) => Math.atan2(a.x, a.z) - Math.atan2(b.x, b.z));
   const hung = [...around, ...around.slice(0, 1)];
   return hung.slice(1).map((to, i) => {
     const start = hung[i] ?? to;
-    const sag = Math.min(start.distanceTo(to) * SAG, MOST_SAG);
-    return new THREE.CatmullRomCurve3(
-      Array.from({ length: 13 }, (_, k) => {
-        const along = k / 12;
-        const spot = start.clone().lerp(to, along);
-        return spot.setY(spot.y - (1 - (along * 2 - 1) ** 2) * sag);
-      }),
-    );
+    const spots = Array.from({ length: 13 }, (_, k) => {
+      const along = k / 12;
+      return { spot: start.clone().lerp(to, along), share: 1 - (along * 2 - 1) ** 2 };
+    });
+    const room = spots
+      .slice(1, -1)
+      .map(({ spot: { x, y, z }, share }) => (y - land.terrainHeight(x, z) - OUT_OF_REACH) / share);
+    const sag = Math.max(0, Math.min(start.distanceTo(to) * SAG, ...room));
+    return new THREE.CatmullRomCurve3(spots.map(({ spot, share }) => spot.setY(spot.y - share * sag)));
   });
 }
 

@@ -4,7 +4,7 @@ import { beside, type Point, type Prop, type PropKind } from './props';
 import type { Season } from './season';
 
 /** An arch to walk through: how far its feet are from its middle, and how thick they are, in metres. */
-export const ARCH = { half: 1.35, foot: 0.2 };
+export const ARCH = { half: 1.35, foot: 0.25 };
 
 /** What only stands at a camp for part of the year. */
 export class Extras {
@@ -28,9 +28,9 @@ export class Extras {
     this.bySeason = {
       winter: [snowman],
       valentines: [extra('balloons', corner, 0.25), extra('heart', tree, 0.2), ...poles('heartPole')],
-      easter: [extra('eggBasket', corner, 0.55), extra('eggTree', tree, 0.25), ...poles('ribbonPole')],
+      easter: [extra('eggBasket', corner, 0.55), extra('eggTree', tree, 0.33, 1.42), ...poles('ribbonPole')],
       pride: [extra('balloons', corner, 0.25), ...arch, ...poles('flagPole')],
-      halloween: [extra('pumpkins', corner, 0.6), extra('grinningTree', tree, 0.45), ...poles('lanternPole')],
+      halloween: [extra('pumpkins', corner, 0.6), extra('grinningTree', tree, 0.52, 1.15), ...poles('lanternPole')],
       christmas,
       newyear: christmas,
     };

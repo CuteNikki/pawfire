@@ -8,7 +8,19 @@ import { land } from '../here';
 import { changeShader } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
-import { at, ball, crooked, once, part, placed, standing, type Festivity, type Moment, type Moving } from './parts';
+import {
+  at,
+  ball,
+  crooked,
+  once,
+  part,
+  placed,
+  standing,
+  TIED,
+  type Festivity,
+  type Moment,
+  type Moving,
+} from './parts';
 
 const { abs, atan2, cos, exp, hypot, max, PI, sin, sqrt } = Math;
 const ORANGE = '#ee7f27';
@@ -195,42 +207,31 @@ function makePile() {
 }
 
 /** Where the lantern hangs on its pole. */
-const LANTERN = { x: 0.03, y: 1.98, z: 0.5, radius: 0.21 };
-const POLE_TOP = at(0.02, 2.96, 0.02);
+const LANTERN = { x: 0.03, y: 2.85, z: 0.62, radius: 0.24 };
 
 /** A pole that has seen better days, with a pumpkin for a lantern on the side towards the fire. */
 function makePole() {
   const { x, y, z, radius } = LANTERN;
-  const wood = join(
-    0.05,
-    ...crooked(
-      [
-        [0, -0.2, 0],
-        [0.05, 0.8, -0.02],
-        [-0.03, 1.7, 0.03],
-        [0.04, 2.4, 0],
-        [0.02, 3, 0.02],
-      ],
-      0.085,
-      0.05,
-    ),
-    ...crooked(
-      [
-        [0.03, 2.35, 0],
-        [0.05, 2.62, 0.28],
-        [x, 2.56, z],
-        [x, 2.47, z + 0.09],
-      ],
-      0.045,
-      0.024,
-    ),
-  );
+  const trunk: readonly Vector[] = [
+    [0, -0.2, 0],
+    [0.07, 1.1, -0.03],
+    [-0.05, 2.3, 0.04],
+    [0.05, 3.4, 0],
+    [0, TIED + 0.05, 0],
+  ];
+  const arm: readonly Vector[] = [
+    [0.03, 3.25, 0],
+    [0.05, 3.6, 0.34],
+    [x, 3.53, z],
+    [x, 3.43, z + 0.1],
+  ];
+  const wood = join(0.05, ...crooked(trunk, 0.115, 0.065), ...crooked(arm, 0.055, 0.03));
   const pole = new THREE.Group();
   const lantern = makePumpkin(radius, 1);
   lantern.position.set(x, y, z);
-  const rope = new THREE.CylinderGeometry(0.009, 0.009, 0.36, 5).translate(x, 2.38, z);
+  const rope = new THREE.CylinderGeometry(0.009, 0.009, 0.5, 5).translate(x, 3.33, z);
   pole.add(
-    standing(part(sculpt(wood, [-0.2, -0.3, -0.2], [0.25, 3.1, 0.7], 0.028), BARK)),
+    standing(part(sculpt(wood, [-0.2, -0.3, -0.2], [0.25, TIED + 0.2, 0.85], 0.028), BARK)),
     new THREE.Mesh(part(rope, '#d9b98a'), toon({ vertexColors: true })),
     lantern,
   );
@@ -314,7 +315,8 @@ const BRANCHES: readonly { spots: readonly Vector[]; thick: number }[] = [
   },
 ];
 const ROOTS = [0.2, 1.5, 2.7, 3.9, 5.2];
-const TREE_TOP = at(0.03, 3.1, -0.08);
+/** At the end of its highest branch. */
+const TREE_TOP = at(0, 3.85, -0.1);
 /** Where its face is, how big, and how deep into its trunk to look for the bark, in metres. */
 const FACE = { y: 1.16, half: 0.46, out: 0.02, deep: 0.7 };
 
@@ -605,7 +607,7 @@ export const HALLOWEEN: Festivity = {
   make: { pumpkins: makePile, grinningTree: makeGrinningTree, lanternPole: makePole },
   strings: {
     colors: ['#ff8a2b', '#a865ff', '#ffc84a'],
-    from: { lanternPole: POLE_TOP, grinningTree: TREE_TOP },
+    from: { lanternPole: at(0, TIED, 0), grinningTree: TREE_TOP },
   },
   bulbs,
   moving: () => [new Ghosts(), new Bats()],

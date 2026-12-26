@@ -7,7 +7,7 @@ import type { Bulb } from '../fairy-lights';
 import { snowCapped } from '../settled';
 import { outlined, toon } from '../toon';
 import { isLongBranch, PINE_CORNERS, PINE_LAYERS, pineCorner, pineShape } from '../trees';
-import { at, ball, CREAM, GOLD, part, placed, RED, standing, striped, type Festivity } from './parts';
+import { at, ball, CREAM, GOLD, part, placed, RED, standing, striped, TIED, type Festivity } from './parts';
 import { makeSnowman } from './winter';
 
 const { cos, PI, sin } = Math;
@@ -15,7 +15,7 @@ const WARM = '#ffdf9a';
 
 /** A striped stick with a hook at its end, that points towards -z. */
 function makeCane() {
-  const [height, hook, radius] = [2.75, 0.24, 0.062];
+  const [height, hook, radius] = [TIED - 0.34, 0.36, 0.085];
   const path = new THREE.CurvePath<THREE.Vector3>();
   path.add(new THREE.LineCurve3(at(0, -0.2, 0), at(0, height, 0)));
   const bend = Array.from({ length: 13 }, (_, i) => {
@@ -24,7 +24,7 @@ function makeCane() {
   });
   path.add(new THREE.CatmullRomCurve3(bend));
 
-  const stick = striped(path, radius, [RED, CREAM], { rings: 90, twist: 34 });
+  const stick = striped(path, radius, [RED, CREAM], { rings: 120, twist: 38 });
   const end = path.getPointAt(1);
   return standing(mergeGeometries([stick, ball(radius, CREAM, end)]));
 }
@@ -123,7 +123,7 @@ export const CHRISTMAS: Festivity = {
   make: { snowman: makeSnowman, christmasTree: makeTree, cane: makeCane },
   strings: {
     colors: ['#ff6b57', '#ffc84a', '#6fd487', '#6cc3f2'],
-    from: { cane: at(0, 2.97, -0.24), christmasTree: at(0, 3.6, 0) },
+    from: { cane: at(0, TIED, -0.36), christmasTree: at(0, TIED / 0.95, 0) },
   },
   bulbs,
 };

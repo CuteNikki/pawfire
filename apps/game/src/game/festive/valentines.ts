@@ -6,7 +6,7 @@ import type { Bulb } from '../fairy-lights';
 import { land } from '../here';
 import { disposeTree, outlined, thinner, toon } from '../toon';
 import { Balloons, garland, heartShape, puffyHeart, type Balloon } from './balloons';
-import { at, CREAM, placed, standing, striped, type Festivity, type Moment, type Moving } from './parts';
+import { at, CREAM, placed, standing, striped, TIED, type Festivity, type Moment, type Moving } from './parts';
 
 const { PI, sin, cos } = Math;
 const ROSE = '#f2607f';
@@ -14,12 +14,27 @@ const PINK = '#ff9dbb';
 const PALE = '#ffd3de';
 const DEEP = '#d8364f';
 
+const POLE = { high: TIED + 0.08, radius: 0.08, heart: 0.23 };
+function makePole() {
+  const pole = new THREE.Group();
+  const stick = striped(new THREE.LineCurve3(at(0, -0.2, 0), at(0, POLE.high, 0)), POLE.radius, [PINK, CREAM], {
+    rings: 90,
+    twist: 30,
+  });
+  const heart = outlined(
+    puffyHeart(POLE.heart).translate(0, POLE.high + 0.2, 0),
+    toon({ color: ROSE }),
+    undefined,
+    true,
+  );
+  pole.add(standing(stick), heart);
+  return pole;
+}
+
 /** The big heart: where its middle is above the ground, how far it is from there to its sides, and how thick, in metres. */
 const HEART = { y: 1.95, size: 1.35, thick: 0.14 };
-/** Where the lights are tied to it, between its two halves. */
-const NOTCH = at(0, HEART.y + 0.62, 0);
 
-/** Balloons in all shades of pink that make a heart, on a post. */
+/** Balloons in all shades of pink that make a heart, low enough for pictures in front of it. The pole goes up through it. */
 function makeHeart() {
   const random = createRandom(214);
   const line = heartShape(HEART.size);
@@ -39,29 +54,8 @@ function makeHeart() {
       })),
     );
   const heart = new THREE.Group();
-  const post = striped(
-    new THREE.LineCurve3(at(0, -0.2, 0), at(0, HEART.y - HEART.size * 0.93, 0)),
-    0.07,
-    [ROSE, CREAM],
-    {
-      rings: 24,
-      twist: 9,
-    },
-  );
-  heart.add(standing(post), outlined(garland(balls), toon({ vertexColors: true }), thinner(0.7), true));
+  heart.add(makePole(), outlined(garland(balls), toon({ vertexColors: true }), thinner(0.7), true));
   return heart;
-}
-
-const POLE = 2.72;
-function makePole() {
-  const pole = new THREE.Group();
-  const stick = striped(new THREE.LineCurve3(at(0, -0.2, 0), at(0, POLE, 0)), 0.055, [PINK, CREAM], {
-    rings: 60,
-    twist: 24,
-  });
-  const heart = outlined(puffyHeart(0.23).translate(0, POLE + 0.2, 0), toon({ color: ROSE }), undefined, true);
-  pole.add(standing(stick), heart);
-  return pole;
 }
 
 const BUNCH: readonly Balloon[] = [
@@ -143,7 +137,7 @@ const bulbs = (props: readonly Prop[]): Bulb[] =>
 
 export const VALENTINES: Festivity = {
   make: { heart: makeHeart, heartPole: makePole },
-  strings: { colors: ['#ff6f91', '#ffe3ea', '#ff3f5f'], from: { heart: NOTCH, heartPole: at(0, POLE - 0.04, 0) } },
+  strings: { colors: ['#ff6f91', '#ffe3ea', '#ff3f5f'], from: { heart: at(0, TIED, 0), heartPole: at(0, TIED, 0) } },
   bulbs,
   moving: (props) => [
     new Hearts(),
