@@ -247,6 +247,8 @@ const LONGEST_FRAME = 0.05;
 const CROWD = 16;
 /** How many times a second shadows are drawn at most: those of the sun, and those of fires and lamps. */
 const SHADOW_RATES = { sun: 180, flames: 90 };
+/** The same for simple ones, for slower devices. */
+const SIMPLE_SHADOW_RATES = { sun: 180, flames: 30 };
 /** How many ms of a frame there are for making the cats of those who are here already. */
 const ARRIVALS = 10;
 /** `yaw` is from where the cat looks. */
@@ -1443,15 +1445,17 @@ export class Game {
   }
 
   /**
-   * Shadows don't have to be drawn as often as everything else on fast screens, where the lights take turns. In a crowd
-   * the fire and the lamp do so anyway, as everyone is drawn six more times for each of them.
+   * Shadows don't have to be drawn as often as everything else on fast screens, where the lights take turns. In a crowd,
+   * and with simple shadows, the fire and the lamp do so anyway, as everyone is drawn six more times for each of them.
    */
   private shareShadows(seconds: number) {
     const { shadowAges, crowded } = this;
+    const isSimple = this.settings.shadows === 'simple';
+    const rates = isSimple ? SIMPLE_SHADOW_RATES : SHADOW_RATES;
     const lights = [
-      { shadow: this.sky.shadow, rate: SHADOW_RATES.sun },
-      { shadow: this.world.island.fireLight.light.shadow, rate: SHADOW_RATES.flames },
-      { shadow: this.lampLights.shadow, rate: SHADOW_RATES.flames },
+      { shadow: this.sky.shadow, rate: rates.sun },
+      { shadow: this.world.island.fireLight.light.shadow, rate: rates.flames },
+      { shadow: this.lampLights.shadow, rate: rates.flames },
     ];
     const due = lights.flatMap(({ shadow, rate }) => {
       if (!shadow?.autoUpdate) return [];
@@ -1461,7 +1465,7 @@ export class Game {
       // In the frame that is the closest to when it should be
       return (age + seconds / 2) * rate >= 1 ? [{ shadow, late: shadow.map ? age * rate : Infinity }] : [];
     });
-    const most = seconds < 1 / SHADOW_RATES.sun ? 1 : crowded ? 2 : lights.length;
+    const most = seconds < 1 / rates.sun ? 1 : crowded || isSimple ? 2 : lights.length;
     for (const [i, { shadow, late }] of due.sort((a, b) => b.late - a.late).entries()) {
       if (i >= most && late < Infinity) continue;
       shadow.autoUpdate = true;
