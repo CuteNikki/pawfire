@@ -269,7 +269,11 @@ export function PlayerList({ session }: { session: Session }) {
         >
           <Users aria-hidden />
           <span className='sr-only'>Players:</span>
-          {everyone.length} / {about?.size ?? USUAL_PLAYERS}
+          <span>
+            {everyone.length}
+            {/* With every button there can be, the narrowest phones have no room for it */}
+            <span className='max-[22rem]:sr-only'> / {about?.size ?? USUAL_PLAYERS}</span>
+          </span>
           <CornerKey action='players' />
           <CornerFps session={session} />
         </Button>
