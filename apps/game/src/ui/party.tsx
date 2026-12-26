@@ -31,8 +31,8 @@ import {
 import { useStore } from '@/store';
 
 import { Problem, useBusy, useWrong } from './camps';
-import { Toggle } from './options';
 import { MoreButton, Row, Section, type Run } from './people';
+import { Rows, SwitchRow } from './rows';
 import { Scrolling } from './settings';
 import { Sure } from './sure';
 
@@ -198,22 +198,19 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
             : 'Invite anyone at this camp in the list of players, or friends elsewhere under Friends.'}
         </p>
       )}
-      <div className='grid grid-cols-1 gap-4'>
+      <Rows>
         {leads ? (
-          <>
-            <Toggle label='Anyone can join' value={party.isPublic} onChange={(on) => run(setPublic(on))} />
-            <p className='text-sm text-muted-foreground'>
-              Everyone comes along when you go to {inMenu ? 'a' : 'another'} camp, also to private ones.
-            </p>
-          </>
+          <SwitchRow label='Anyone can join' value={party.isPublic} onChange={(on) => run(setPublic(on))}>
+            Everyone comes along when you go to {inMenu ? 'a' : 'another'} camp, also to private ones.
+          </SwitchRow>
         ) : (
-          <Toggle
+          <SwitchRow
             label={`Go along with ${leader?.name}`}
             value={party.comesAlong}
             onChange={(on) => run(setComesAlong(on))}
           />
         )}
-      </div>
+      </Rows>
       {ending ? (
         <Sure
           question='End the party for everyone?'

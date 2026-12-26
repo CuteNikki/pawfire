@@ -1,13 +1,13 @@
-import { cn } from 'cn';
+import { Volume2, VolumeX } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-import { Slider } from '@/components/ui/slider';
 import type { Action } from '@/keys';
 import type { Settings } from '@/settings';
 import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
 import { SILENT_AT } from '@/voice/hearing';
 
-import { Choices, OptionGroup, Toggle, TOGGLES } from './options';
+import { PickRow, Rows, SliderRow, SwitchRow } from './rows';
 import { useKeyName } from './use-key';
 
 const CHANNELS = [
@@ -68,21 +68,30 @@ type VolumeName =
   | (typeof CHANNELS)[number]['volume']
   | 'mainVolume';
 
-function Volume({ name, label, disabled }: { name: VolumeName; label: string; disabled?: boolean }) {
+function Volume({
+  name,
+  label,
+  disabled = false,
+  children,
+}: {
+  name: VolumeName;
+  label: string;
+  disabled?: boolean;
+  children?: ReactNode;
+}) {
   const volume = useStore((state) => state.settings[name]);
-  const percent = `${volume}%`;
   return (
-    <OptionGroup label={label} value={percent} disabled={disabled}>
-      <Slider
-        aria-label={label}
-        aria-valuetext={percent}
-        max={100}
-        step={5}
-        disabled={disabled}
-        value={[volume]}
-        onValueChange={([picked = 100]) => setSettings({ [name]: picked })}
-      />
-    </OptionGroup>
+    <SliderRow
+      label={label}
+      text={`${volume}%`}
+      max={100}
+      step={5}
+      disabled={disabled}
+      value={volume}
+      onChange={(picked) => setSettings({ [name]: picked })}
+    >
+      {children}
+    </SliderRow>
   );
 }
 
@@ -90,17 +99,28 @@ function Volume({ name, label, disabled }: { name: VolumeName; label: string; di
 function Kinds({ label, kinds }: { label: string; kinds: Partial<Record<SoundKind, string>> }) {
   const silenced = useStore((state) => state.settings.silenced);
   return (
-    <fieldset aria-label={`${label} sounds`} className={cn(TOGGLES, 'grid-cols-2 gap-x-6')}>
-      {(Object.keys(kinds) as SoundKind[]).map((kind) => (
-        <Toggle
-          key={kind}
-          label={kinds[kind] ?? kind}
-          value={!silenced.includes(kind)}
-          onChange={(on) =>
-            setSettings({ silenced: on ? silenced.filter((one) => one !== kind) : [...silenced, kind] })
-          }
-        />
-      ))}
+    <fieldset aria-label={`${label} sounds`} className='col-span-full grid grid-cols-2 gap-2 @lg:grid-cols-4'>
+      {(Object.keys(kinds) as SoundKind[]).map((kind) => {
+        const isOn = !silenced.includes(kind);
+        const Icon = isOn ? Volume2 : VolumeX;
+        return (
+          <label
+            key={kind}
+            className='relative flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent has-checked:bg-muted has-checked:text-foreground has-focus-visible:outline-3 has-focus-visible:outline-ring @2xs:text-sm'
+          >
+            <input
+              type='checkbox'
+              className='sr-only'
+              checked={isOn}
+              onChange={() =>
+                setSettings({ silenced: isOn ? [...silenced, kind] : silenced.filter((one) => one !== kind) })
+              }
+            />
+            <Icon aria-hidden className={isOn ? 'size-4 shrink-0 text-primary' : 'size-4 shrink-0'} />
+            {kinds[kind]}
+          </label>
+        );
+      })}
     </fieldset>
   );
 }
@@ -113,65 +133,62 @@ export function AudioSettings() {
   const keys = { talk: useKeyName('talk'), party: useKeyName('party') };
   return (
     <>
-      <div className='@lg:col-span-full'>
+      <Rows title='Volume'>
         <Volume name='mainVolume' label='Everything' />
-      </div>
-      {MIXED.map(({ name, label, kinds }) => (
-        <div key={name} className='grid content-start gap-2.5'>
-          <Volume name={name} label={label} />
-          <Kinds label={label} kinds={kinds} />
-        </div>
-      ))}
-      {VOLUMES.map(({ name, label }) => (
-        <Volume key={name} name={name} label={label} />
-      ))}
-      <div className='@lg:col-span-full'>
-        <Choices
+        {MIXED.map(({ name, label, kinds }) => (
+          <Volume key={name} name={name} label={label}>
+            <Kinds label={label} kinds={kinds} />
+          </Volume>
+        ))}
+        {VOLUMES.map(({ name, label }) => (
+          <Volume key={name} name={name} label={label} />
+        ))}
+        <PickRow
           label='In another tab'
           names={{ all: 'Everything', messages: 'Messages', nothing: 'Nothing' }}
           options={['all', 'messages', 'nothing']}
           value={settings.background}
           onChange={(background) => setSettings({ background })}
         />
-      </div>
-      <div className='@lg:col-span-full'>
-        <Toggle label='Voice chat' value={settings.voice} onChange={(on) => setSettings({ voice: on })}>
+      </Rows>
+      <Rows title='Voice chat'>
+        <SwitchRow label='Hear and talk to others' value={settings.voice} onChange={(on) => setSettings({ voice: on })}>
           You hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same goes
           for how they hear you. Your party hears you anywhere, and only when you talk to it.
           {isGuest && ' Guests can only listen. Sign in under Account to talk.'}
-        </Toggle>
-      </div>
-      {CHANNELS.map(({ microphone, to, action }) => (
-        <Choices
-          key={microphone}
-          label={to}
-          names={{ push: 'Push to talk', open: 'Always on' }}
-          options={['push', 'open']}
-          value={settings[microphone]}
-          note={settings[microphone] === 'push' && device === 'keys' ? `hold ${keys[action]}` : undefined}
+        </SwitchRow>
+        {CHANNELS.map(({ volume, from }) => (
+          <Volume key={volume} name={volume} label={from} disabled={!settings.voice} />
+        ))}
+        {CHANNELS.map(({ microphone, to, action }) => (
+          <PickRow
+            key={microphone}
+            label={to}
+            names={{ push: 'Push to talk', open: 'Always on' }}
+            options={['push', 'open']}
+            value={settings[microphone]}
+            note={settings[microphone] === 'push' && device === 'keys' ? `(hold ${keys[action]})` : undefined}
+            disabled={isGuest || !settings.voice}
+            onChange={(picked) => setSettings({ [microphone]: picked })}
+          />
+        ))}
+        <SwitchRow
+          label='Noise suppression'
+          value={settings.noiseSuppression}
           disabled={isGuest || !settings.voice}
-          onChange={(picked) => setSettings({ [microphone]: picked })}
-        />
-      ))}
-      {CHANNELS.map(({ volume, from }) => (
-        <Volume key={volume} name={volume} label={from} disabled={!settings.voice} />
-      ))}
-      <Toggle
-        label='Noise suppression'
-        value={settings.noiseSuppression}
-        disabled={isGuest || !settings.voice}
-        onChange={(noiseSuppression) => setSettings({ noiseSuppression })}
-      >
-        Takes out fans and keyboards, but can cut into your voice.
-      </Toggle>
-      <Toggle
-        label='Echo cancellation'
-        value={settings.echoCancellation}
-        disabled={isGuest || !settings.voice}
-        onChange={(echoCancellation) => setSettings({ echoCancellation })}
-      >
-        Takes out what comes from your speakers. You don't need it with headphones.
-      </Toggle>
+          onChange={(noiseSuppression) => setSettings({ noiseSuppression })}
+        >
+          Takes out fans and keyboards, but can cut into your voice.
+        </SwitchRow>
+        <SwitchRow
+          label='Echo cancellation'
+          value={settings.echoCancellation}
+          disabled={isGuest || !settings.voice}
+          onChange={(echoCancellation) => setSettings({ echoCancellation })}
+        >
+          Takes out what comes from your speakers. You don't need it with headphones.
+        </SwitchRow>
+      </Rows>
     </>
   );
 }

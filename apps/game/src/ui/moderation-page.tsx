@@ -26,9 +26,9 @@ import type { Session } from '@/session';
 import { myRole, useStore } from '@/store';
 
 import { Problem } from './camps';
-import { Toggle } from './options';
 import { Row, Section, type Run } from './people';
 import { RoleBadge } from './role-badge';
+import { Rows, SwitchRow } from './rows';
 import { Panels } from './settings';
 import { useKeyName } from './use-key';
 
@@ -250,18 +250,18 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
   const fastKey = useKeyName('run');
   return (
     <>
-      <div className='grid content-start gap-4'>
-        <Toggle
+      <Rows>
+        <SwitchRow
           label={touch ? 'Invisible' : `Invisible (${hideKey})`}
           value={hidden}
           onChange={(on) => session.setHidden(on)}
         />
-        <Toggle label={touch ? 'Fly' : `Fly (${flyKey})`} value={flying} onChange={(on) => session.setFlying(on)}>
+        <SwitchRow label={touch ? 'Fly' : `Fly (${flyKey})`} value={flying} onChange={(on) => session.setFlying(on)}>
           {touch
             ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
             : `While flying, ${upKey} goes up and ${downKey} down, and ${fastKey} is faster. Nothing is in your way.`}
-        </Toggle>
-      </div>
+        </SwitchRow>
+      </Rows>
       {isDeveloper && <Announce session={session} />}
       {isDeveloper && (
         <Whole>

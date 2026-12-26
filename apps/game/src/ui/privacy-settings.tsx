@@ -6,7 +6,7 @@ import { changePrivacy } from '@/privacy';
 import { useStore } from '@/store';
 
 import { Problem } from './camps';
-import { Choices, Toggle, TOGGLES } from './options';
+import { PickRow, Rows, SwitchRow } from './rows';
 
 const FROM = [
   { name: 'whispers', label: 'Whispers from' },
@@ -30,33 +30,36 @@ export function PrivacySettings() {
   };
   return (
     <>
-      <p className='text-sm text-muted-foreground @lg:col-span-full'>
-        Players at the same camp always see you, and so do friends you invite there. For your party it's the same as for
-        friends, but they always see that you're online.
-      </p>
-      <Choices
-        label='Friends see'
-        names={{ camp: 'My camp', online: "I'm online", nothing: 'Nothing' }}
-        options={SEEN}
-        value={privacy.seen}
-        onChange={(seen) => change({ seen })}
-      />
-      {FROM.map(({ name, label }) => (
-        <Choices
-          key={name}
-          label={label}
-          names={{ everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' }}
-          options={SENDERS}
-          value={privacy[name]}
-          onChange={(senders) => change({ [name]: senders })}
+      <Rows
+        about={
+          <p className='text-sm text-muted-foreground'>
+            Players at the same camp always see you, and so do friends you invite there. For your party it's the same as
+            for friends, but they always see that you're online.
+          </p>
+        }
+      >
+        <PickRow
+          label='Friends see'
+          names={{ camp: 'My camp', online: "I'm online", nothing: 'Nothing' }}
+          options={SEEN}
+          value={privacy.seen}
+          onChange={(seen) => change({ seen })}
         />
-      ))}
-      <div className={TOGGLES}>
-        {REQUESTS.map(({ name, label }) => (
-          <Toggle key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })} />
+        {FROM.map(({ name, label }) => (
+          <PickRow
+            key={name}
+            label={label}
+            names={{ everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' }}
+            options={SENDERS}
+            value={privacy[name]}
+            onChange={(senders) => change({ [name]: senders })}
+          />
         ))}
-      </div>
-      <div className='empty:hidden @lg:col-span-full'>
+        {REQUESTS.map(({ name, label }) => (
+          <SwitchRow key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })} />
+        ))}
+      </Rows>
+      <div className='empty:hidden'>
         <Problem>{failed ? FAILED : null}</Problem>
       </div>
     </>

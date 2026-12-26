@@ -3,7 +3,7 @@ import { seasonWords } from '@/season-words';
 import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { Choices } from './options';
+import { PickRow, Rows } from './rows';
 
 /** When there's an aurora to see. */
 const DARK: readonly Settings['time'][] = ['sunset', 'night'];
@@ -14,77 +14,84 @@ export function ViewSettings() {
 
   return (
     <>
-      <p className='text-sm text-muted-foreground sm:col-span-full'>
-        Only you see these. The time, weather and season at the camp stay as they are.
-      </p>
-      <Choices
-        label='Time'
-        names={{
-          camp: 'Camp',
-          sunrise: 'Sunrise',
-          noon: 'Noon',
-          evening: 'Evening',
-          sunset: 'Sunset',
-          night: 'Night',
-        }}
-        options={['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night']}
-        value={time}
-        onChange={(picked) => setSettings({ time: picked })}
-      />
-      <Choices
-        label='Weather'
-        names={{
-          camp: 'Camp',
-          clear: 'Clear',
-          cloudy: 'Cloudy',
-          rain: 'Rain',
-          storm: 'Storm',
-          fog: 'Fog',
-          snow: 'Snow',
-          blizzard: 'Blizzard',
-        }}
-        options={['camp', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'blizzard']}
-        short
-        value={weather}
-        onChange={(picked) => setSettings({ weather: picked })}
-      />
-      <Choices
-        label='Season'
-        names={{ camp: 'Camp', ...seasonWords('name') }}
-        options={['camp', ...SEASONS]}
-        value={season}
-        onChange={(picked) => setSettings({ season: picked })}
-      />
-      <Choices
-        label='Aurora'
-        names={{ camp: 'Camp', on: 'On', off: 'Off' }}
-        options={['camp', 'on', 'off']}
-        value={aurora}
-        onChange={(picked) =>
-          setSettings({ aurora: picked, ...(picked === 'on' && !DARK.includes(time) && { time: 'night' }) })
+      <Rows
+        title='World'
+        about={
+          <p className='text-sm text-muted-foreground'>
+            Only you see these. The time, weather and season at the camp stay as they are.
+          </p>
         }
-      />
-      <Choices
-        label='Brightness'
-        names={{ dim: 'Dim', usual: 'Normal', bright: 'Bright' }}
-        options={['dim', 'usual', 'bright']}
-        value={brightness}
-        onChange={(picked) => setSettings({ brightness: picked })}
-      />
-      <Choices
-        label='Colors'
-        names={{ soft: 'Soft', usual: 'Normal', vivid: 'Vivid' }}
-        options={['soft', 'usual', 'vivid']}
-        value={colors}
-        onChange={(picked) => setSettings({ colors: picked })}
-      />
-      <Choices
-        label='Menus'
-        names={{ system: 'Automatic', light: 'Light', dark: 'Dark' }}
-        options={['system', 'light', 'dark']}
-        value={theme}
-        onChange={(picked) => setSettings({ theme: picked })}
-      />
+      >
+        <PickRow
+          label='Time'
+          names={{
+            camp: 'Camp',
+            sunrise: 'Sunrise',
+            noon: 'Noon',
+            evening: 'Evening',
+            sunset: 'Sunset',
+            night: 'Night',
+          }}
+          options={['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night']}
+          value={time}
+          onChange={(picked) => setSettings({ time: picked })}
+        />
+        <PickRow
+          label='Weather'
+          names={{
+            camp: 'Camp',
+            clear: 'Clear',
+            cloudy: 'Cloudy',
+            rain: 'Rain',
+            storm: 'Storm',
+            fog: 'Fog',
+            snow: 'Snow',
+            blizzard: 'Blizzard',
+          }}
+          options={['camp', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow', 'blizzard']}
+          value={weather}
+          onChange={(picked) => setSettings({ weather: picked })}
+        />
+        <PickRow
+          label='Season'
+          names={{ camp: 'Camp', ...seasonWords('name') }}
+          options={['camp', ...SEASONS]}
+          value={season}
+          onChange={(picked) => setSettings({ season: picked })}
+        />
+        <PickRow
+          label='Aurora'
+          names={{ camp: 'Camp', on: 'On', off: 'Off' }}
+          options={['camp', 'on', 'off']}
+          value={aurora}
+          onChange={(picked) =>
+            setSettings({ aurora: picked, ...(picked === 'on' && !DARK.includes(time) && { time: 'night' }) })
+          }
+        />
+      </Rows>
+      <Rows title='Picture'>
+        <PickRow
+          label='Brightness'
+          names={{ dim: 'Dim', usual: 'Normal', bright: 'Bright' }}
+          options={['dim', 'usual', 'bright']}
+          value={brightness}
+          onChange={(picked) => setSettings({ brightness: picked })}
+        />
+        <PickRow
+          label='Colors'
+          names={{ soft: 'Soft', usual: 'Normal', vivid: 'Vivid' }}
+          options={['soft', 'usual', 'vivid']}
+          value={colors}
+          onChange={(picked) => setSettings({ colors: picked })}
+        />
+        <PickRow
+          label='Menus'
+          names={{ system: 'Automatic', light: 'Light', dark: 'Dark' }}
+          options={['system', 'light', 'dark']}
+          value={theme}
+          onChange={(picked) => setSettings({ theme: picked })}
+        />
+      </Rows>
     </>
   );
 }

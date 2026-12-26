@@ -12,7 +12,8 @@ import {
 } from '@campfire/shared';
 import { Input } from '@/components/ui/input';
 
-import { Choices, Picks, Toggle } from './options';
+import { Choices, Picks } from './options';
+import { Rows, SwitchRow } from './rows';
 
 export const TAG_NAMES: Record<Tag, string> = {
   chill: 'Chill',
@@ -91,13 +92,15 @@ export function CampDetails({ details, onChange }: { details: Details; onChange:
         picked={details.tags}
         onChange={(tags) => change({ tags })}
       />
-      <Toggle
-        label='Only players with an account'
-        value={details.accountsOnly}
-        onChange={(accountsOnly) => change({ accountsOnly })}
-      >
-        Keeps guests out, who can only be blocked for a day. Those here can stay.
-      </Toggle>
+      <Rows>
+        <SwitchRow
+          label='Only players with an account'
+          value={details.accountsOnly}
+          onChange={(accountsOnly) => change({ accountsOnly })}
+        >
+          Keeps guests out, who can only be blocked for a day. Those here can stay.
+        </SwitchRow>
+      </Rows>
     </>
   );
 }

@@ -6,7 +6,7 @@ import { myRole, setSettings, useStore } from '@/store';
 
 import { useFixedKeys } from './controls';
 import { Key } from './key';
-import { Toggle } from './options';
+import { Row, Rows, SwitchRow } from './rows';
 
 const NAMES: Record<Action, string> = {
   forward: 'Walk forward',
@@ -88,56 +88,49 @@ export function KeySettings() {
   }, [picking]);
 
   return (
-    <section aria-labelledby='key-settings' className='grid gap-3 @lg:col-span-full'>
-      <div className='grid gap-1'>
-        <div className='flex items-center justify-between gap-4'>
-          <h3 id='key-settings' className='font-bold'>
-            Keys
-          </h3>
+    <Rows
+      title='Keys'
+      button={
+        <Button
+          variant='outline'
+          size='sm'
+          className='font-bold'
+          disabled={ACTIONS.every((action) => keys[action] === USUAL_KEYS[action])}
+          onClick={() => {
+            setSettings({ keys: USUAL_KEYS });
+            setNews(HOW);
+          }}
+        >
+          Reset
+        </Button>
+      }
+      // Room for as many lines as it takes, so nothing moves when it says something else
+      about={<output className='min-h-10 text-sm text-muted-foreground @lg:min-h-5'>{news}</output>}
+    >
+      <SwitchRow label='Show on buttons' value={showKeys} onChange={(show) => setSettings({ showKeys: show })}>
+        In the corner of the screen, and in the menu.
+      </SwitchRow>
+      {shown.map((action) => (
+        <Row key={action} label={NAMES[action]}>
           <Button
-            variant='outline'
+            variant={picking === action ? 'default' : 'outline'}
             size='sm'
-            className='font-bold'
-            disabled={ACTIONS.every((action) => keys[action] === USUAL_KEYS[action])}
+            className='w-26 shrink-0 font-bold'
+            aria-label={`${NAMES[action]}: ${picking === action ? 'press a key' : nameOf(keys[action])}`}
             onClick={() => {
-              setSettings({ keys: USUAL_KEYS });
-              setNews(HOW);
+              setPicking(action);
+              setNews(`Press the key for "${NAMES[action]}", or Esc to leave it as it was.`);
             }}
           >
-            Reset
+            {picking === action ? 'Press a key' : nameOf(keys[action])}
           </Button>
-        </div>
-        {/* Room for as many lines as it takes, so nothing moves when it says something else */}
-        <output className='min-h-10 text-sm text-muted-foreground @lg:min-h-5'>{news}</output>
-      </div>
-      <Toggle label='Show on buttons' value={showKeys} onChange={(show) => setSettings({ showKeys: show })}>
-        In the corner of the screen, and in the menu.
-      </Toggle>
-      <ul className='grid gap-x-8 gap-y-1.5 text-sm @lg:grid-cols-2'>
-        {shown.map((action) => (
-          <li key={action} className='flex items-center justify-between gap-4'>
-            <span className='font-bold'>{NAMES[action]}</span>
-            <Button
-              variant={picking === action ? 'default' : 'outline'}
-              size='sm'
-              className='w-26 shrink-0 font-bold'
-              aria-label={`${NAMES[action]}: ${picking === action ? 'press a key' : nameOf(keys[action])}`}
-              onClick={() => {
-                setPicking(action);
-                setNews(`Press the key for "${NAMES[action]}", or Esc to leave it as it was.`);
-              }}
-            >
-              {picking === action ? 'Press a key' : nameOf(keys[action])}
-            </Button>
-          </li>
-        ))}
-        {fixed.map(([key, action]) => (
-          <li key={action} className='flex min-h-8 items-center justify-between gap-4'>
-            <span className='font-bold'>{action}</span>
-            {typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}
-          </li>
-        ))}
-      </ul>
-    </section>
+        </Row>
+      ))}
+      {fixed.map(([key, action]) => (
+        <Row key={action} label={action}>
+          {typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}
+        </Row>
+      ))}
+    </Rows>
   );
 }

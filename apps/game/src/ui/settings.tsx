@@ -1,4 +1,3 @@
-import { cn } from 'cn';
 import type { ComponentProps, ReactNode } from 'react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -59,19 +58,21 @@ export function Panels({ panels }: { panels: { name: string; content: ReactNode 
           </TabsTrigger>
         ))}
       </TabsList>
-      {/* All in one place, so it never changes size */}
-      <Scrolling>
+      {/* All in one place, so it never changes size. Each of them scrolls on its own. */}
+      <div className='grid min-h-0 grid-cols-1 grid-rows-[minmax(0,1fr)]'>
         {panels.map(({ name, content }) => (
           <TabsContent
             key={name}
             value={name}
             forceMount
-            className={cn('col-start-1 row-start-1 data-[state=inactive]:invisible', SETTINGS_ROWS)}
+            className='col-start-1 row-start-1 flex min-h-0 flex-col data-[state=inactive]:invisible'
           >
-            {content}
+            <Scrolling>
+              <div className={SETTINGS_ROWS}>{content}</div>
+            </Scrolling>
           </TabsContent>
         ))}
-      </Scrolling>
+      </div>
     </Tabs>
   );
 }

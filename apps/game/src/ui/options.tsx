@@ -1,8 +1,6 @@
 import { cn } from 'cn';
 import { useId, type ReactNode } from 'react';
 
-import { Switch } from '@/components/ui/switch';
-
 interface Props<Option extends string> {
   /** What is being picked, such as "Eyes". */
   label: string;
@@ -151,47 +149,3 @@ export function Picks<Option extends string>({
     </OptionGroup>
   );
 }
-
-/** On or off. */
-export function Toggle({
-  label,
-  value,
-  disabled,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: boolean;
-  disabled?: boolean;
-  onChange: (value: boolean) => void;
-  /** What to know about it. */
-  children?: ReactNode;
-}) {
-  const id = useId();
-  const about = `${id}-about`;
-  return (
-    <div className='grid content-start gap-1'>
-      {/* The switch is right after its label, as nobody finds it at the other end of a wide row */}
-      <div className='flex items-center gap-2.5'>
-        <label htmlFor={id} className={cn('text-sm font-bold wrap-anywhere', !disabled && 'cursor-pointer')}>
-          {label}
-        </label>
-        <Switch
-          id={id}
-          aria-describedby={children ? about : undefined}
-          checked={value}
-          disabled={disabled}
-          onCheckedChange={onChange}
-        />
-      </div>
-      {children && (
-        <p id={about} className='text-sm text-muted-foreground'>
-          {children}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Several to turn on and off, closer together than what else there is. */
-export const TOGGLES = 'grid content-start gap-y-2.5';
