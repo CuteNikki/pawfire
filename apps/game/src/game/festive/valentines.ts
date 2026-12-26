@@ -4,7 +4,7 @@ import { between, createRandom, type Prop } from '@campfire/shared';
 
 import type { Bulb } from '../fairy-lights';
 import { land } from '../here';
-import { disposeTree, outlined, thinner, toon } from '../toon';
+import { disposeTree, outline, outlined, thinner, toon } from '../toon';
 import { Balloons, garland, heartShape, puffyHeart, type Balloon } from './balloons';
 import { at, CREAM, placed, standing, striped, TIED, type Festivity, type Moment, type Moving } from './parts';
 
@@ -14,7 +14,8 @@ const PINK = '#ff9dbb';
 const PALE = '#ffd3de';
 const DEEP = '#d8364f';
 
-const POLE = { high: TIED + 0.08, radius: 0.08, heart: 0.23 };
+/** The end of the pole is inside the heart, where that is thick enough to hide all of it. */
+const POLE = { high: TIED + 0.25, radius: 0.08, heart: 0.48 };
 function makePole() {
   const pole = new THREE.Group();
   const stick = striped(new THREE.LineCurve3(at(0, -0.2, 0), at(0, POLE.high, 0)), POLE.radius, [PINK, CREAM], {
@@ -22,10 +23,9 @@ function makePole() {
     twist: 30,
   });
   const heart = outlined(
-    puffyHeart(POLE.heart).translate(0, POLE.high + 0.2, 0),
+    puffyHeart(POLE.heart).translate(0, POLE.high + POLE.heart * 0.2, 0),
     toon({ color: ROSE }),
-    undefined,
-    true,
+    outline,
   );
   pole.add(standing(stick), heart);
   return pole;

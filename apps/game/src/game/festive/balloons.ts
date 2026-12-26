@@ -3,7 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 
 import type { Prop } from '@campfire/shared';
 
-import { disposeTree, outlined, toon } from '../toon';
+import { disposeTree, outline, outlined, toon } from '../toon';
 import { CREAM, part, type Moment, type Moving } from './parts';
 
 const { cos, PI, sin } = Math;
@@ -59,7 +59,12 @@ export function puffyHeart(size: number) {
   // Both halves share their outline
   const round = mergeVertices(heart, size * 1e-3);
   round.computeVertexNormals();
-  return round;
+  // Both sides of the notch are so close that their lines would come out on the other one
+  const position = round.getAttribute('position');
+  const fold = Array.from({ length: position.count }, (_, i) =>
+    position.getY(i) > 0 ? 1 - THREE.MathUtils.smoothstep(Math.abs(position.getX(i)) / size, 0.06, 0.2) : 0,
+  );
+  return round.setAttribute('fold', new THREE.Float32BufferAttribute(fold, 1));
 }
 
 /** A round one, a little pointed at the bottom, where it's tied. */
@@ -126,7 +131,7 @@ export class Balloons implements Moving {
       shine.rotateZ(-0.5).rotateX(-0.45);
       shine.translate(size * 0.42, middle + size * 0.45, size * (shape === 'heart' ? 0.36 : 0.76));
       object.add(
-        outlined(balloon, paint, undefined, true),
+        outlined(balloon, paint, outline),
         new THREE.Mesh(knot, paint),
         new THREE.Mesh(thread, toon({ color: CREAM })),
         new THREE.Mesh(shine, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.55 })),
