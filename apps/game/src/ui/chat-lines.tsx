@@ -64,12 +64,12 @@ function Name({ from, title }: { from: Sender; title: string | null }) {
 const PANEL_NOTES = {
   plain: 'text-muted-foreground',
   error: 'text-destructive',
-  news: 'rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground ring-2 ring-primary ring-inset',
+  news: 'rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground border-2 border-primary',
 };
 const WORLD_NOTES = {
   plain: 'rounded-xl bg-tag/75 text-tag-foreground',
   error: 'rounded-xl bg-destructive-fill text-white',
-  news: 'rounded-xl bg-secondary text-secondary-foreground ring-2 ring-primary ring-inset',
+  news: 'rounded-xl bg-secondary text-secondary-foreground border-2 border-primary',
 };
 const COMINGS = { joined: LogIn, left: LogOut };
 const noteOf = ({ tone }: ChatLine) => (tone === 'error' || tone === 'news' ? tone : 'plain');
@@ -136,7 +136,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
     return (
       <li className={cn('flex max-w-full items-center', FACE_GAP, HIDDEN_SIDEWAYS)}>
         {who ? <Face from={who} className='shadow-md' /> : <span className='w-8 shrink-0' />}
-        <div className={cn('min-w-0 px-3.5 py-1 text-xs wrap-anywhere', WORLD_NOTES[noteOf(first)])}>
+        <div className={cn('min-w-0 px-4 py-2 text-xs wrap-anywhere', WORLD_NOTES[noteOf(first)])}>
           <Note line={first} />
         </div>
       </li>
