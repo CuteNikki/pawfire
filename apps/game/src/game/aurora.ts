@@ -44,9 +44,11 @@ const CURTAIN = `
   }
   /** Its light at a spot along it, in metres, and from 0 at its lower edge to 1 at the top. Rays finer than \`blur\` run together. */
   vec3 auroraCurtain(float x, float up, float seed, float blur) {
+    // Nothing of it is left above its top, that far below its edge, and past its ends
+    if (up > 1.0 || up < -0.6 || abs(x) > ${REACH.toFixed(1)}) return vec3(0.0);
     float t = auroraTime;
     float shift = seed * 37.0 + 5000.0;
-    float fine = mix(auroraNoise((x + shift) * 0.24 + t * 0.35), 0.5, smoothstep(1.0, 4.0, blur));
+    float fine = blur >= 4.0 ? 0.5 : mix(auroraNoise((x + shift) * 0.24 + t * 0.35), 0.5, smoothstep(1.0, 4.0, blur));
     float rays = mix(auroraNoise((x + shift) * 0.075 - t * 0.12), 0.5, smoothstep(4.0, 14.0, blur));
     // Parts of it light up while others fade, and now and then a wave of light runs along
     float parts = smoothstep(0.22, 0.75, auroraNoise((x + shift) * 0.0042 - t * 0.035));
