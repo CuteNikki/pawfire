@@ -1,8 +1,10 @@
+import { openBenchmark } from '@/benchmark/address';
+import { Button } from '@/components/ui/button';
 import { levelOf, LEVELS, QUALITIES, qualityOf, type Quality, type Settings } from '@/settings';
 import { setSettings, useStore, USUAL_SETTINGS } from '@/store';
 
 import { ResetPage } from './reset';
-import { PickRow, Rows, SwitchRow } from './rows';
+import { ButtonRow, PickRow, Rows, SwitchRow } from './rows';
 
 const QUALITY_NAMES: Record<Quality | 'auto' | 'custom', string> = {
   auto: 'Auto',
@@ -66,6 +68,16 @@ export function GraphicsSettings() {
           value={settings.performance}
           onChange={(performance) => setSettings({ performance })}
         />
+        <ButtonRow
+          label='Benchmark'
+          button={
+            <Button variant='outline' size='sm' className='w-18 shrink-0 font-bold' onClick={openBenchmark}>
+              Open
+            </Button>
+          }
+        >
+          Tests how well the game runs on your device. You leave the camp for it.
+        </ButtonRow>
       </Rows>
       <Rows title='Details'>
         <PickRow
