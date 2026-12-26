@@ -55,7 +55,7 @@ export function Entry({
     <Button
       type='button'
       variant='ghost'
-      className={cn(ROW, 'h-14 bg-muted text-left low:h-12 low:@lg:h-14 small:h-11 small:@lg:h-11')}
+      className={cn(ROW, 'h-14 bg-muted text-left short:h-12 short:@lg:h-14 small:h-11 small:@lg:h-11')}
       {...props}
     >
       <span className={cn(ICON, 'size-10 [&_svg]:size-5')}>{icon}</span>
@@ -115,7 +115,7 @@ export function Entries({
   const asks = useStore((state) => Boolean(state.friends?.asking.length));
   const friendStatus = useFriendStatus();
   return (
-    <div className='grid gap-2 low:gap-1 low:@lg:grid-cols-2 low:@lg:gap-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:gap-2 small:*:last:odd:col-span-full small:max-[22rem]:gap-1.5 small:@lg:grid-cols-3'>
+    <div className='grid gap-2 low:@lg:grid-cols-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:*:last:odd:col-span-full small:max-[22rem]:gap-1.5 small:@lg:grid-cols-3'>
       {children}
       {hasAccounts && (
         <Entry {...opens('friends')} icon={<Users />} title='Friends' status={friendStatus} asks={asks} />

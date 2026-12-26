@@ -12,6 +12,12 @@
     @slot;
   }
 }
+/* Laptops with little room left for the page, where the menu that the game opens with is higher than that */
+@custom-variant short {
+  @media (height < 47.5rem) {
+    @slot;
+  }
+}
 /* A phone, whichever way it's held: the menu needs two columns to fit */
 @custom-variant small {
   @media (width < 48rem) or (height < 36rem) {
