@@ -1,3 +1,5 @@
+import { drawLines } from './icon';
+
 /** How many messages of someone there are at once. The oldest makes room for a new one. */
 const MOST = 4;
 /** How long a message stays, in seconds: enough to notice it, and to read that many letters a second. */
@@ -15,6 +17,9 @@ interface Bubble {
   left: number;
 }
 
+/** Says that it's a whisper, for those who don't see its color. */
+const LOCK = drawLines('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>');
+
 function makeBubble(words: Words, kind: Kind) {
   const element = document.createElement('div');
   element.className = 'player-bubble';
@@ -22,6 +27,7 @@ function makeBubble(words: Words, kind: Kind) {
   // The words apart from the bubble, as a cut off line would show in the bubble's padding
   const text = document.createElement('div');
   text.className = 'player-bubble-text';
+  if (kind === 'whisper') text.innerHTML = LOCK;
   text.append(...words);
   element.append(text);
   return element;

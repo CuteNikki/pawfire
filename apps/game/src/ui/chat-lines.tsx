@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { LogIn, LogOut } from 'lucide-react';
+import { Headset, Lock, LogIn, LogOut } from 'lucide-react';
 
 import type { ChatGroup } from '@/chat-groups';
 import type { Part } from '@/mentions';
@@ -52,12 +52,25 @@ const Words = ({ parts }: { parts: readonly Part[] }) =>
     ),
   );
 
+/** What only some can read. The icons are those of the text field, as not everyone sees the colors apart. */
+const CIRCLES = {
+  party: { icon: Headset, title: 'text-party', bubble: 'border-2 border-party', side: 'before:bg-party' },
+  whisper: { icon: Lock, title: 'text-whisper', bubble: 'border-2 border-whisper', side: 'before:bg-whisper' },
+};
+const circleOf = ({ tone }: ChatLine) => (tone === 'party' || tone === 'whisper' ? CIRCLES[tone] : null);
+
 /** Who wrote it, and who else can read it if not everyone can. */
-function Name({ from, title }: { from: Sender; title: string | null }) {
+function Name({ from, line }: { from: Sender; line: ChatLine }) {
+  const circle = circleOf(line);
   return (
     <p className='truncate'>
-      <span className={cn('font-extrabold', colorOf(from.name))}>{from.name}</span>
-      {title && <span className='text-xs font-semibold text-muted-foreground'> {title}</span>}
+      <span className={cn('font-extrabold', colorOf(from.name))}>{from.name}</span>{' '}
+      {circle && (
+        <span className={cn('text-xs font-semibold', circle.title)}>
+          <circle.icon aria-hidden className='mx-1 inline size-3.5 align-text-bottom' />
+          {line.title}
+        </span>
+      )}
     </p>
   );
 }
@@ -96,6 +109,7 @@ export function PanelGroup({ group: { lines } }: Props) {
   const [first] = lines;
   if (!first) return null;
   const { from, title } = first;
+  const circle = circleOf(first);
   if (!from) {
     return (
       <li
@@ -110,12 +124,18 @@ export function PanelGroup({ group: { lines } }: Props) {
     );
   }
   return (
-    <li className='flex gap-2.5 text-sm'>
+    <li
+      className={cn(
+        'relative flex gap-2.5 text-sm',
+        circle && 'before:absolute before:inset-y-0 before:-left-2 before:w-1 before:rounded-full',
+        circle?.side,
+      )}
+    >
       <Face from={from} className='mt-0.5 touch:small:landscape:mt-1' />
       <div className='min-w-0 flex-1 wrap-anywhere'>
-        <Name from={from} title={title} />
+        <Name from={from} line={first} />
         {lines.map((line) => (
-          <p key={line.key} className={cn(line.tone === 'whisper' && 'italic')}>
+          <p key={line.key}>
             <Words parts={line.parts} />
           </p>
         ))}
@@ -151,7 +171,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
   const joined = useJoined(lines.length);
   const [first] = lines;
   if (!first) return null;
-  const { from, title } = first;
+  const { from } = first;
   if (!from) return <WorldNote line={first} />;
   return (
     <li className={cn('flex max-w-full items-end touch:items-start', FACE_GAP, HIDDEN_SIDEWAYS)}>
@@ -162,11 +182,11 @@ export function BubbleGroup({ group: { lines } }: Props) {
             key={line.key}
             className={cn(
               'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-2 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:only:rounded-bl-xl',
-              line.tone === 'whisper' && 'bg-accent text-accent-foreground',
+              circleOf(line)?.bubble,
             )}
           >
-            {i === 0 && <Name from={from} title={title} />}
-            <p className={cn('line-clamp-3', line.tone === 'whisper' && 'px-0.5 italic')}>
+            {i === 0 && <Name from={from} line={line} />}
+            <p className='line-clamp-3'>
               <Words parts={line.parts} />
             </p>
           </div>
