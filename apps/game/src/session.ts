@@ -28,7 +28,7 @@ import { whileLoading } from './loading';
 import { Lobby, SETTLED } from './lobby';
 import { LOOKING_INSIDE } from './looking-inside';
 import { describeMeasure } from './moderation';
-import { Connection } from './net/connection';
+import { Connection, type Handlers, type Line } from './net/connection';
 import { hearFromParty } from './party';
 import { QualityKeeper, smoothFor } from './quality';
 import { levelOf, LEVELS } from './settings';
@@ -71,9 +71,9 @@ const anywhere = (to: Whispered | null) => (to?.friend ? { id: to.friend, name: 
 
 /** Ties the world, the connection and the interface together. */
 export class Session {
-  private connection: Connection | null = null;
+  private connection: Line | null = null;
   /** To the camp the player is on their way to, while they are still at another one. */
-  private next: Connection | null = null;
+  private next: Line | null = null;
   /** Whom they follow there. */
   private following: Sender | null = null;
   /** While the player is in the menu. */
@@ -90,7 +90,11 @@ export class Session {
   private settling: ReturnType<typeof setTimeout> | undefined;
   private watching: ReturnType<typeof setInterval> | undefined;
 
-  constructor(container: HTMLElement) {
+  /** `open` is for playing without a server, against something that acts like one. */
+  constructor(
+    container: HTMLElement,
+    private open: (handlers: Handlers) => Line = (handlers) => new Connection(handlers),
+  ) {
     this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
     this.game.setSettings(useStore.getState().settings);
     this.game.closeOnes = closeOnes();
@@ -180,7 +184,7 @@ export class Session {
   }
 
   private connect(target: Target | null) {
-    const connection = new Connection({
+    const connection = this.open({
       hello: (again) => {
         const { name, look, ghost, you } = useStore.getState();
         const at = again ? this.game.pose() : undefined;
@@ -265,7 +269,7 @@ export class Session {
   }
 
   /** Handles what the server says one after the other. Another island takes a moment to make, and the rest waits for it. */
-  private inTurn(connection: Connection, event: ServerEvent, handle: (arrived: number) => void) {
+  private inTurn(connection: Line, event: ServerEvent, handle: (arrived: number) => void) {
     const arrived = performance.now();
     const run = () => {
       // Not from a camp that the player has left in the meantime

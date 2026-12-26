@@ -26,7 +26,7 @@ const REASONS = {
 } as const;
 export type Failure = (typeof REASONS)[keyof typeof REASONS] | 'unreachable';
 
-interface Handlers {
+export interface Handlers {
   /** The first message of every connection, which may not be the first one to this camp. */
   hello: (again: boolean) => ClientEvent;
   event: (event: ServerEvent) => void;
@@ -36,8 +36,17 @@ interface Handlers {
   failed: (reason: Failure) => void;
 }
 
+/** What the game says goes one way, and what the server says the other. */
+export interface Line {
+  send(event: ClientEvent): void;
+  /** Asks for an answer, for `delay` to say how long that takes in ms, once that's known. */
+  ping(): void;
+  readonly delay: number | null;
+  close(): void;
+}
+
 /** The line to the game server, which picks itself up when it breaks. */
-export class Connection {
+export class Connection implements Line {
   private socket: WebSocket | null = null;
   private tries = 0;
   private retry: ReturnType<typeof setTimeout> | undefined;
