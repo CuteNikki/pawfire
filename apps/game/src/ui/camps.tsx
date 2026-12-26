@@ -112,7 +112,7 @@ function CodeField({ onJoin }: { onJoin: (target: Target) => void }) {
         if (code) onJoin({ code, name: null });
       }}
     >
-      <label htmlFor={id} className='text-sm leading-normal font-bold'>
+      <label htmlFor={id} className='font-bold'>
         Join with a code
       </label>
       <div className='flex gap-2'>
@@ -177,7 +177,7 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
         <Problem>{error ?? (unreachable ? "Can't reach the camps. Check your connection." : null)}</Problem>
         {account && onNew && (
           <section className='grid grid-cols-1 gap-2'>
-            <h3 className='text-sm font-bold'>Your camp</h3>
+            <h3 className='font-bold'>Your camp</h3>
             {account === 'guest' ? (
               <Button type='button' variant='outline' className='h-14 font-bold' onClick={signIn}>
                 Sign in to make your own
@@ -193,7 +193,7 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
           </section>
         )}
         <section className='grid grid-cols-1 gap-2'>
-          <h3 className='text-sm font-bold'>Open camps</h3>
+          <h3 className='font-bold'>Open camps</h3>
           {open ? (
             open.map((camp) => <CampRow key={camp.code} camp={camp} onJoin={() => onJoin(targetOf(camp))} />)
           ) : (
