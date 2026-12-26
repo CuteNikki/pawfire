@@ -27,6 +27,7 @@ import {
   type Snack,
 } from '@campfire/shared';
 
+import { Ping } from '../ping';
 import { Camp } from './camp';
 
 const land = new Land(landOf(EVERYONES_CAMP));
@@ -967,6 +968,30 @@ describe('those who look after the game', () => {
     const { length } = anna;
     camp.leave('dev');
     expect(anna.length).toBe(length);
+  });
+
+  test('everyone hears how good the connections are, except of those who are hidden', () => {
+    const clock = { now: 0 };
+    const camp = new Camp(() => clock.now, undefined, undefined, undefined, 'nobody');
+    const join = (id: string, takes: number | null, role: Role | null = null) => {
+      const inbox: ServerEvent[] = [];
+      const ping = new Ping(
+        () => {},
+        () => clock.now,
+      );
+      const event = { type: 'join', name: id, look: randomLook(), camp: null, browser: null, hidden: true } as const;
+      camp.join(id, event, (out) => void inbox.push(structuredClone(out)), null, role, ping);
+      ping.measure();
+      return { inbox, answer: () => takes !== null && ping.answered(), takes };
+    };
+    const anna = join('anna', 20);
+    const all = [anna, join('ben', 90), join('cleo', null), join('dev', 30, 'developer')];
+    for (const { answer, takes } of all) {
+      clock.now = takes ?? clock.now;
+      answer();
+    }
+    camp.tellPings();
+    expect(anna.inbox.at(-1)).toEqual({ type: 'pings', pings: { anna: 20, ben: 90 } });
   });
 
   test('they fly as fast and as high as they want, and nobody else does', () => {

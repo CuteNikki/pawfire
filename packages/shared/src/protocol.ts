@@ -229,6 +229,8 @@ export type ServerEvent =
   | { type: 'about'; about: CampAbout }
   | { type: 'joined'; player: Player }
   | { type: 'left'; id: string }
+  /** How long it takes to each of them and back, in ms, for those where that's known. */
+  | { type: 'pings'; pings: Record<string, number> }
   /**
    * Players who moved since the last one, by their numbers. Those who are far away aren't in every one of them. It
    * isn't sent as text, see `packMoves`.

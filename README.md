@@ -33,7 +33,7 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | T              | Take out your lantern or torch, or put it away                                                                       |
 | V              | Talk to those close by, while held                                                                                   |
 | B              | Talk to your party, while held                                                                                       |
-| Tab            | See who is here, while held                                                                                          |
+| Tab            | See who is here and how good their connection is, while held                                                         |
 | M              | The map of the island, with everyone on it                                                                           |
 
 The keys are the ones to start with, all but Escape and the numbers can be changed in Settings > Controls.

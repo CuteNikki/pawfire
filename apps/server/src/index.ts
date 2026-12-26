@@ -31,6 +31,7 @@ import { ModerationStore } from './moderation/moderation-store';
 import { moderationRoutes } from './moderation/routes';
 import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
+import { Ping } from './ping';
 import { RateLimit } from './rate-limit';
 import { Seats } from './seats';
 import { setUpVoice } from './voice';
@@ -46,6 +47,8 @@ interface SocketData {
   /** Once they have asked to join, and where they then are. */
   joining: boolean;
   camp: Camp | null;
+  /** How good their connection is, once they are at a camp. */
+  ping: Ping | null;
   /** For those in the menu: how often they can change who they are. */
   menu: RateLimit | null;
 }
@@ -53,6 +56,11 @@ type Socket = Bun.ServerWebSocket<SocketData>;
 
 /** How often someone in the menu can change who they are, and in how many ms. */
 const MENU_CHANGES = [10, 5000] as const;
+
+/** What pings of our own say, as Bun sends others by itself. */
+const PING = 'ping';
+/** How often it looks how good the connections are, in ms. */
+const PING_EVERY = 3000;
 
 /** Close code for something that went wrong here, and may work again later. */
 const CLOSE_ERROR = 1011;
@@ -142,7 +150,9 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   };
   if (account !== null && !sit(account)) return;
   socket.data.camp = camp;
-  camp.join(id, event, send, account, role);
+  socket.data.ping = new Ping(() => void socket.ping(PING));
+  camp.join(id, event, send, account, role, socket.data.ping);
+  socket.data.ping.measure();
   // They can already play while they get this
   void socket.data.visitor.then((visitor) => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -208,7 +218,16 @@ const server = Bun.serve<SocketData>({
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
       const visitor = isFromHere ? visitors.visitorOf(request).catch(() => null) : Promise.resolve(null);
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
-      const data = { id: crypto.randomUUID(), visitor, browser: null, address, joining: false, camp: null, menu: null };
+      const data: SocketData = {
+        id: crypto.randomUUID(),
+        visitor,
+        browser: null,
+        address,
+        joining: false,
+        camp: null,
+        ping: null,
+        menu: null,
+      };
       if (self.upgrade(request, { data })) return;
     }
     return files?.(request) ?? new Response('Not found', { status: 404 });
@@ -277,6 +296,9 @@ const server = Bun.serve<SocketData>({
       data.browser = event.browser;
       join(socket, event).catch(failed);
     },
+    pong({ data }, message) {
+      if (String(message) === PING) data.ping?.answered();
+    },
     close({ data }) {
       data.camp?.leave(data.id);
       void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
@@ -288,6 +310,7 @@ const server = Bun.serve<SocketData>({
 });
 
 setInterval(() => camps.move(), 1000 / SEND_RATE);
+setInterval(() => camps.tellPings(), PING_EVERY);
 camps.goOn();
 moderation?.goOn();
 setInterval(() => {

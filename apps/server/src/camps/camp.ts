@@ -46,6 +46,7 @@ import {
   type Throw,
 } from '@campfire/shared';
 
+import type { Ping } from '../ping';
 import { RateLimit } from '../rate-limit';
 import { Tables } from './tables';
 
@@ -57,6 +58,7 @@ interface Member {
   hidden: boolean;
   flies: boolean;
   send: (event: ServerEvent) => void;
+  ping: Ping | null;
   distance: DistanceBudget;
   chats: RateLimit;
   emotes: RateLimit;
@@ -265,6 +267,7 @@ export class Camp {
     send: Member['send'],
     account: string | null = null,
     role: Role | null = null,
+    ping: Ping | null = null,
   ) {
     const isOwner = this.isOwnedBy(account);
     const mayChange = this.mayChange(isOwner, role);
@@ -297,6 +300,7 @@ export class Camp {
       hidden,
       flies: false,
       send,
+      ping,
       distance: new DistanceBudget(now),
       chats: new RateLimit(5, 5000, now),
       emotes: new RateLimit(8, 3000, now),
@@ -334,6 +338,18 @@ export class Camp {
     for (const { heard } of this.members.values()) heard.delete(id);
     if (!member.hidden) this.broadcast({ type: 'left', id });
     this.tables.leave(id);
+  }
+
+  /** For calling every few seconds: tells everyone how good the connections are, and looks at them again. */
+  tellPings() {
+    const pings: Record<string, number> = {};
+    for (const [id, { ping, hidden }] of this.members) {
+      const delay = ping?.delay ?? null;
+      if (delay !== null && !hidden) pings[id] = delay;
+      ping?.measure();
+    }
+    const event: ServerEvent = { type: 'pings', pings };
+    for (const { send } of this.members.values()) send(event);
   }
 
   /** Someone looks after the game, or doesn't anymore. */

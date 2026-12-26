@@ -131,6 +131,10 @@ export class Camps {
     }
   }
 
+  tellPings() {
+    for (const camp of this.all) camp.tellPings();
+  }
+
   /** For calling about once a second: time goes on, what's new gets saved, and empty camps close. */
   goOn() {
     for (const camp of this.all) camp.goOn();

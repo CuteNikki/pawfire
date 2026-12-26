@@ -13,6 +13,7 @@ import { useMenuSound } from '@/sound/interface';
 import { myRole, useStore, type Someone } from '@/store';
 
 import { Problem } from './camps';
+import { ConnectionSign } from './connection-sign';
 import { AskingRow } from './friends';
 import { CornerKey } from './key';
 import { InviteRow } from './party';
@@ -152,16 +153,19 @@ function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, is
         <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
           {portrait && <img src={portrait} alt='' className='size-full' />}
         </span>
-        <span className='flex min-w-0 flex-1 items-center gap-1.5 font-bold'>
-          <span className='truncate'>{name}</span>
-          {isOwner && (
-            <span title='Owns this camp' className='shrink-0 text-primary'>
-              <Crown aria-hidden className='size-4' />
-              <span className='sr-only'>Owns this camp</span>
-            </span>
-          )}
-          <RoleBadge role={role} />
-        </span>
+        <div className='min-w-0 flex-1 leading-snug'>
+          <p className='flex items-center gap-1.5 font-bold'>
+            <span className='truncate'>{name}</span>
+            {isOwner && (
+              <span title='Owns this camp' className='shrink-0 text-primary'>
+                <Crown aria-hidden className='size-4' />
+                <span className='sr-only'>Owns this camp</span>
+              </span>
+            )}
+            <RoleBadge role={role} />
+          </p>
+          <ConnectionSign id={id} />
+        </div>
         {isYou ? (
           <span className='rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-muted-foreground'>You</span>
         ) : (

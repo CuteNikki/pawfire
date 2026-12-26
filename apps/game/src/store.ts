@@ -146,6 +146,8 @@ interface State {
   device: Device;
   /** Everyone at the camp by id, oneself included. */
   players: Record<string, Someone>;
+  /** How long it takes to each of them and back, in ms, once that's known. */
+  pings: Record<string, number>;
   /** What it's like at the camp, for everyone there. */
   camp: {
     about: CampAbout;
@@ -231,6 +233,7 @@ export const useStore = create<State>(() => ({
   layout: readLayout(),
   device: isTouchScreen ? 'touch' : 'keys',
   players: {},
+  pings: {},
   camp: null,
   target: null,
   you: null,
@@ -451,8 +454,12 @@ export function applyEvent(event: ServerEvent) {
         error: null,
         players: Object.fromEntries(event.players.map((player) => [player.id, someoneOf(player)])),
         you: event.you,
+        pings: {},
         bars: {},
       });
+      break;
+    case 'pings':
+      useStore.setState({ pings: event.pings });
       break;
     case 'joined':
       useStore.setState({
