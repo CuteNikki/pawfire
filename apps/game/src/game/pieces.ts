@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { sideOf, type GameName, type Side } from '@campfire/shared';
 
+import { castShadows } from './casters';
 import { painted } from './painted';
 import { CELLS, fineLine, makeBoard, RACK } from './table';
 import { outlined, toon } from './toon';
@@ -198,7 +199,10 @@ export class PieceMaker {
   makeBoard(game: GameName) {
     const made = this.boards.get(game) ?? makeBoard(game);
     this.boards.set(game, made);
-    return made.clone();
+    const copy = made.clone();
+    // What its shadow is drawn with isn't copied along
+    copy.traverse((part) => part instanceof THREE.Mesh && part.castShadow && castShadows(part));
+    return copy;
   }
 
   /** Where it could go, for one's own eyes. */
