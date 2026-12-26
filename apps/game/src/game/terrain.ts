@@ -17,6 +17,11 @@ const COARSE = { from: 44, times: 4 };
 const SKIRT = 0.7;
 /** For spots that nobody walks on, as how far away the bare ground is, in metres. */
 const FAR = 20;
+/**
+ * How much deeper than it is the ground looks for shadows, in metres. Light would get in under whatever is round at the
+ * bottom otherwise, as a bright line between it and its shadow. The ground casts none that this could draw on it.
+ */
+const DEEPER = 0.05;
 /** There's no ground where all of it is deeper than this, as nobody sees it through the water. */
 const UNSEEN = -3.6;
 
@@ -63,6 +68,7 @@ function closeShadows() {
 /** The ground's kinds are told apart on the graphics card, so their edges stay sharp from up close. */
 function makeMaterial(bare: THREE.DataTexture) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.defines = { ...material.defines, OWN_SHADOW_METRES: (-DEEPER).toFixed(2) };
   material.onBeforeCompile = (shader) => {
     for (const name of ['sand', 'wetSand', 'dirt'] as const)
       shader.uniforms[name] = { value: new THREE.Color(GROUND_COLORS[name]) };

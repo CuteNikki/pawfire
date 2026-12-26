@@ -25,7 +25,6 @@ export function softToon(parameters: THREE.MeshToonMaterialParameters) {
   material.defines = {
     ...material.defines,
     SOFT_TOON: '',
-    OWN_SHADOW: (OWN_SHADOW / SHADOW_DEPTH).toFixed(5),
     OWN_SHADOW_METRES: OWN_SHADOW.toFixed(2),
   };
   return material;
@@ -71,26 +70,27 @@ function shareShadowTone() {
     fireShadow,
     'fromFire( vPointShadowCoord[ i ] ),',
   );
-  // As if everything were that much closer to the fire than it is, for what has no shadows of its own
+  // As if everything were that much closer to the light than it is, for what has no shadows of its own
   chunks.shadowmap_pars_fragment = `#ifndef OWN_SHADOW_METRES
     #define OWN_SHADOW_METRES 0.0
   #endif
+  #define OWN_SHADOW ( OWN_SHADOW_METRES / ${SHADOW_DEPTH.toFixed(1)} )
   vec4 fromFire( vec4 way ) {
     return vec4( way.xyz * max( 0.0, 1.0 - OWN_SHADOW_METRES / length( way.xyz ) ), way.w );
   }
   ${chunks.shadowmap_pars_fragment}`;
   const bias = 'directionalLightShadow.shadowBias';
-  chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(
-    castShadow,
-    (_line, shadow: string) => `
+  chunks.lights_fragment_begin = chunks.lights_fragment_begin.replace(castShadow, (_line, usual: string) => {
+    const shadow = usual.replace(bias, `${bias} - OWN_SHADOW`);
+    return `
     #ifdef TOON
       toonSun = true;
-      toonShadow = ${shadow.replace(bias, `${bias} - OWN_SHADOW`)};
+      toonShadow = ${shadow};
     #else
       directLight.color *= ${shadow};
-    #endif`,
-  );
-  chunks.gradientmap_pars_fragment = `bool toonSun = false;\nfloat toonShadow = 1.0;\nfloat toonShade = 1.0;\n#ifndef OWN_SHADOW\n#define OWN_SHADOW 0.0\n#endif\n${chunks.gradientmap_pars_fragment.replace(
+    #endif`;
+  });
+  chunks.gradientmap_pars_fragment = `bool toonSun = false;\nfloat toonShadow = 1.0;\nfloat toonShade = 1.0;\n${chunks.gradientmap_pars_fragment.replace(
     lightStep,
     `if ( ! toonSun ) return vec3( smoothstep( -0.4, 1.0, dotNL ) );
     float darkest = textureLod( gradientMap, vec2( 0.0 ), 0.0 ).r;
