@@ -239,6 +239,10 @@ const treeLights = (): Bulb[] =>
 
 /** How far apart the lights on a string are, in metres. */
 const APART = 0.42;
+/** How far a string hangs down in its middle, as a share of its length, */
+const SAG = 0.085;
+/** but never further than this, in metres, or the long ones would hang in everyone's face. */
+const MOST_SAG = 0.45;
 
 /** The lights around the camp, from each of the tents, the canes and the tree to the next one. */
 function strings() {
@@ -255,7 +259,7 @@ function strings() {
   const hung = [...around, ...around.slice(0, 1)];
   return hung.slice(1).map((to, i) => {
     const from = hung[i] ?? to;
-    const sag = from.distanceTo(to) * 0.085;
+    const sag = Math.min(from.distanceTo(to) * SAG, MOST_SAG);
     return new THREE.CatmullRomCurve3(
       Array.from({ length: 13 }, (_, k) => {
         const along = k / 12;
