@@ -5,23 +5,31 @@ import { hidesOwnShadow } from './toon';
 
 /** What shadows are drawn with: for the sun, and for fires and lamps. */
 const makeCaster = () => ({ sun: new THREE.MeshDepthMaterial(), fire: new THREE.MeshDistanceMaterial() });
-const CASTERS = { joints: makeCaster(), copies: makeCaster(), stretching: makeCaster() };
+const CASTERS = {
+  joints: makeCaster(),
+  copies: makeCaster(),
+  tinted: makeCaster(),
+  stretching: makeCaster(),
+  rest: makeCaster(),
+};
 
 /**
  * Has a mesh cast shadows with a material that only its own kind uses. Three.js draws all of them with a single one,
- * and works out what that has to be able to do again for every mesh that isn't like the one before.
+ * and works out what that has to be able to do again for every mesh that isn't like the one before. When the lights
+ * have changed since then, that even takes a new shader, which the whole game waits for.
  */
 export function castShadows(mesh: THREE.Mesh) {
   const kind =
     mesh instanceof THREE.SkinnedMesh
       ? 'joints'
       : mesh instanceof THREE.InstancedMesh
-        ? 'copies'
+        ? mesh.instanceColor
+          ? 'tinted'
+          : 'copies'
         : mesh.geometry.morphAttributes.position
           ? 'stretching'
-          : null;
+          : 'rest';
   mesh.castShadow = true;
-  if (!kind) return;
   const { sun, fire } = CASTERS[kind];
   mesh.customDepthMaterial ??= sun;
   mesh.customDistanceMaterial ??= fire;

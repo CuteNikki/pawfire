@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { ARCH, between, createRandom, type Prop } from '@campfire/shared';
 
+import { castShadows } from '../casters';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
 import { Balloons, garland, type Balloon } from './balloons';
 import {
@@ -128,7 +129,8 @@ class Flags implements Moving {
         const flag = new THREE.Mesh(this.cloth, toon({ map: paint(), side: THREE.DoubleSide }));
         flag.position.copy(placed(pole, at(0, EDGES[k] ?? 0, 0)));
         flag.rotation.y = 0.5 + i * 0.06;
-        flag.castShadow = flag.receiveShadow = true;
+        castShadows(flag);
+        flag.receiveShadow = true;
         flag.frustumCulled = false;
         this.root.add(flag);
       });

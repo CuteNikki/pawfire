@@ -105,7 +105,7 @@ import { isInPuddle } from './puddles';
 import { ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
-import { makeShaders } from './shader-maker';
+import { makeCasters, makeShaders } from './shader-maker';
 import { findCastersOnce } from './shadow-pass';
 import { makeShapes, stopMakingShapes } from './shape-maker';
 import { Sky } from './sky';
@@ -565,7 +565,7 @@ export class Game {
     });
     // Only now, as shaders are made for the lights and shadows there are
     this.portraits.prepare(renderer, scene);
-    await ready;
+    await Promise.all([ready, makeCasters(renderer, scene, this.orbit.camera)]);
   }
 
   /** The same for one thing in the scene, or all of it. `setAll` has it give way, or not. */

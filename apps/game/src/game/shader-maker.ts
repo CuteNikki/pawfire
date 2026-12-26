@@ -40,6 +40,34 @@ class Queue extends THREE.Object3D {
   }
 }
 
+/**
+ * Has everything ready that shadows are drawn with, also of what isn't there yet, or for lights that have none so far.
+ * Three.js only makes those shaders once the first of its kind is drawn, and has the game wait for them.
+ */
+export async function makeCasters(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+  const casters = new Map<THREE.Material, THREE.Mesh>();
+  scene.traverse((part) => {
+    if (!(part instanceof THREE.Mesh) || !part.castShadow) return;
+    for (const caster of [part.customDepthMaterial, part.customDistanceMaterial])
+      if (caster && !casters.has(caster)) casters.set(caster, part);
+  });
+  // Shaders for the screen would be other ones
+  const target = new THREE.WebGLRenderTarget(1, 1);
+  renderer.setRenderTarget(target);
+  const ready = [...casters].map(([caster, mesh]) => {
+    const { material } = mesh;
+    mesh.material = caster;
+    const done = renderer.compileAsync(new Queue([mesh], () => true), camera, scene);
+    mesh.material = material;
+    // Or the first shadow would ask for a shader once more, and get another one if the lights have changed by then
+    (renderer.properties.get(caster) as { __version: number }).__version = caster.version;
+    return done;
+  });
+  renderer.setRenderTarget(null);
+  target.dispose();
+  await Promise.all(ready);
+}
+
 interface Making {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;

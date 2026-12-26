@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { castShadows } from './casters';
 import type { Field } from './sculpt';
 import { thinner } from './toon';
 
@@ -58,7 +59,7 @@ export class Rope {
     const line = new THREE.Mesh(this.geometry, thinner(0.8));
     line.frustumCulled = false;
     this.mesh.add(line);
-    this.mesh.castShadow = true;
+    castShadows(this.mesh);
   }
 
   follow(points: readonly THREE.Vector3[]) {

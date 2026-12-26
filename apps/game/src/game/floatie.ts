@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { castShadows } from './casters';
 import { seenFrom } from './detail';
 import { land } from './here';
 import { painted } from './painted';
@@ -46,7 +47,10 @@ export class Floatie {
     this.setColor(color);
     const line = new THREE.Mesh(shapes.whole, outline);
     const parts = [new THREE.Mesh(shapes.colored, this.rubber), new THREE.Mesh(shapes.white, whiteRubber)];
-    for (const part of parts) part.castShadow = part.receiveShadow = true;
+    for (const part of parts) {
+      castShadows(part);
+      part.receiveShadow = true;
+    }
     this.root.add(line, ...parts);
   }
 

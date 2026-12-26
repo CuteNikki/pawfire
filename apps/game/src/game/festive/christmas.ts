@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { Prop } from '@campfire/shared';
 
+import { castShadows } from '../casters';
 import type { Bulb } from '../fairy-lights';
 import { snowless } from '../outside';
 import { snowCapped } from '../settled';
@@ -86,7 +87,8 @@ function makeTree() {
     pineShape().translate(0, -SUNK, 0),
     snowCapped(toon({ vertexColors: true, side: THREE.DoubleSide })),
   );
-  green.castShadow = green.receiveShadow = true;
+  castShadows(green);
+  green.receiveShadow = true;
   const colors = [RED, GOLD, CREAM];
   // One hangs from the tip of each long branch, which reaches a little into it
   const baubles = PINE_LAYERS.flatMap((layer, i) =>
