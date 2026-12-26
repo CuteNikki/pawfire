@@ -110,7 +110,10 @@ let pixel = 0;
 /** The same on a usual screen, 1080 pixels high, which all distances for details are meant for. */
 const USUAL_PIXEL = (2 * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW.usual / 2))) / 1080;
 
-/** At the start of every frame, with the camera and how many pixels high the picture is. */
+/**
+ * At the start of every frame, with the camera and how many pixels high the picture is. On phones and other fine
+ * screens that's the larger pixels that pages are measured in, as nobody can make out more than those.
+ */
 export function startDetail({ fov }: THREE.PerspectiveCamera, height: number) {
   pixel = (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))) / height;
 }

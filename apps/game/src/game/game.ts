@@ -1509,7 +1509,7 @@ export class Game {
   /** Everyone else where they are, with less care for those who are far away or not in the picture. */
   private showOthers(now: number, seconds: number) {
     const { camera, yaw } = this.orbit;
-    startDetail(camera, this.renderer.domElement.height);
+    startDetail(camera, this.renderer.domElement.height / Math.max(1, this.renderer.getPixelRatio()));
     this.me.cat.setDistance(this.eyes().distanceTo(camera.position), this.crowded);
     this.view.setFromProjectionMatrix(
       this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
