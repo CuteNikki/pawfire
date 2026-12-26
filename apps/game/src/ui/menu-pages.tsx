@@ -44,8 +44,11 @@ export type MenuPage =
 /** Where Escape and the arrow lead from a page, unless it's the list. */
 const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
 
+/** Phones have no room to waste around what's on a page. */
+const PAGE = 'small:p-3 max-sm:max-w-[calc(100%-1rem)]';
+
 /** As wide as the window is high allows, for all of the map to be in sight. */
-const MAP_SIZE = 'flex flex-col max-sm:p-3 sm:max-w-[min(48rem,calc(100dvh-4rem))]';
+const MAP_SIZE = 'flex flex-col sm:max-w-[min(48rem,calc(100dvh-4rem))]';
 
 const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
 
@@ -187,12 +190,12 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
     panel
       ? {
           ...shared,
-          className: panel,
+          className: cn(panel, 'small:p-3'),
           // The arrow does the same there
           showCloseButton: false,
           onInteractOutside: (event: Event) => isWorld(event.target) && event.preventDefault(),
         }
-      : { ...shared, className: size };
+      : { ...shared, className: cn(PAGE, size) };
 
   return (
     // The world stays within reach next to the character, to look at it from all sides

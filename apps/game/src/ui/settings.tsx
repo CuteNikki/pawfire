@@ -30,7 +30,7 @@ export function Scrolling({ children, ...props }: ComponentProps<'div'>) {
     <div className='@container flex min-h-0 flex-col'>
       <div
         {...props}
-        className='relative -mx-1 -my-1 -mr-4 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] overflow-y-auto overscroll-contain p-1 outline-none'
+        className='relative -mx-1 -my-1 -mr-4 grid min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] overflow-y-auto overscroll-contain p-1 outline-none small:-mr-3 small:pr-0'
       >
         <div className='grid w-[100cqw] grid-cols-1'>{children}</div>
       </div>
