@@ -273,6 +273,9 @@ function describe({ gaps, work, drawing }: Awaited<ReturnType<typeof play>>) {
   ];
 }
 
+/** Where it is right now, which stays if the browser starts the page again, as phones do with one that takes too much memory. */
+const STEP = 'campfire:bench';
+
 /** Covers the game to say something. While it plays, only a line of it can be seen, below the buttons. */
 function makeSheet() {
   const sheet = document.createElement('pre');
@@ -294,6 +297,12 @@ const TRIED = new Set([
 ]);
 
 export async function bench(crowded: boolean) {
+  const stopped = sessionStorage.getItem(STEP);
+  sessionStorage.removeItem(STEP);
+  if (stopped) {
+    makeSheet()(`The browser started this page again at: ${stopped}\n\nLoad the page once more to try again.`);
+    return;
+  }
   while (!useStore.getState().session) await waits(100);
   const { session } = useStore.getState();
   await session?.ready;
@@ -308,7 +317,11 @@ export async function bench(crowded: boolean) {
   const game = (window as unknown as { game: Game }).game;
   const inside = game as unknown as Inside;
   const { clock } = game as unknown as { clock: { time(now: number): number } };
-  const say = makeSheet();
+  const sheet = makeSheet();
+  const say = (text: string, playing?: boolean) => {
+    sheet(text, playing);
+    sessionStorage.setItem(STEP, `${text}, with ${Math.round(game.drawn.memory / 1024 ** 2)} MB on the graphics card`);
+  };
   say('Playing. This takes about a minute and a half.', true);
   const walk = crowded ? await fill(game) : () => undefined;
   const { yaw } = inside.orbit;
@@ -366,7 +379,7 @@ export async function bench(crowded: boolean) {
   const [busy, whole] = [middle(usual.map((one) => one.busy)), middle(usual.map((one) => one.all))];
   const inMs = (ms: number) => ms.toFixed(1).padStart(6);
   const { resolution, shadows, shadowDistance, plants, particles, frames } = settings;
-  say(
+  sheet(
     [
       `Pawfire bench${crowded ? ` with ${PLAYERS} others` : ''}. A screenshot of this is all it takes.`,
       '',
@@ -389,4 +402,5 @@ export async function bench(crowded: boolean) {
       ...(isSecureContext ? [] : ['', 'Not opened with https, so Safari runs all of it many times slower.']),
     ].join('\n'),
   );
+  sessionStorage.removeItem(STEP);
 }
