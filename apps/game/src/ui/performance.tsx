@@ -18,7 +18,8 @@ const SLOW = 2;
 const BAR = 2;
 
 const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-const inMs = (time: number) => `${time.toFixed(1)} ms`;
+/** Tenths only matter for short ones, and long ones have no room for them. */
+const inMs = (time: number) => `${time.toFixed(time < 100 ? 1 : 0)} ms`;
 
 function useEvery(ms: number, on: boolean, run: () => void) {
   const latest = useRef(run);
