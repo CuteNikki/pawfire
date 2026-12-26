@@ -35,15 +35,17 @@ const GRIPS: Record<Exclude<SnackPhase, 'eat'>, THREE.Vector3> = {
 };
 /**
  * Where the paw is to eat something short, and something long: as far from the mouth as an arm gets, and low enough for the
- * stick to stay below whoever sits there. It's this far `behind` the food, and holds it this far from the mouth, or this
- * much further `away` from it between two bites, in metres.
+ * stick to stay below whoever sits there. It's this far `behind` the food, and holds it this far from the mouth, or up to
+ * this much further `away` from it between two bites, for everyone to see what's left, in metres. That goes `up` to the tip
+ * of the stick after a bite, this quickly, or the bare stick would end up in the head.
  */
 const EATS = {
   short: new THREE.Vector3(-0.13, 0.27, 0.44),
   long: new THREE.Vector3(-0.4, 0.12, 0.39),
   behind: 0.085,
   mouth: 0.015,
-  away: 0.09,
+  away: 0.24,
+  up: 7,
 };
 /**
  * Which ways an empty stick may fly, seen from the chest, the best one first. It goes where nobody is: no spot of it, so
@@ -74,6 +76,8 @@ const HAND_OVER = { at: 0.8, waits: 0.5, above: 0.04, far: 1.7, apart: 0.1, acro
 const BOTH = { spot: new THREE.Vector3(0, 0, 0.45), aim: new THREE.Vector3(-0.05, 0.8, 0.6).normalize() };
 /** Straight up, so that both hold it in the same way. */
 const UPRIGHT = new THREE.Vector3(0, 1, 0);
+/** How far food goes past the tip of the stick, in metres. */
+const TIP = 0.015;
 /** How wide the line around the stick is, next to the usual one. */
 const THIN = 0.6;
 /** Which way the stick points while it's only held: up, away from its owner's face. */
@@ -94,12 +98,12 @@ const OVER_FIRE = { away: 0.2, high: 0.5 };
 /** Where a mouth is on a head, as a direction from its middle. */
 const MOUTH = new THREE.Vector3(0, -0.36, 0.93).normalize();
 /** When it's bitten into, in seconds, and how long it takes until the stick is dropped. */
-const BITES = [0.6, 1.6, 2.6] as const;
+const BITES = [0.7, 2.2, 3.7] as const;
 /** Everything has a crust by then. */
 const CRUST: readonly Stage[] = ['dark', 'burning'];
-const LOWERED = 2.75;
-const EATEN = 3.1;
-const EATING = 4.4;
+const LOWERED = BITES[2] + 0.15;
+const EATEN = BITES[2] + 0.5;
+const EATING = BITES[2] + 1.8;
 /** When the jaw closes after each bite, in seconds after that, and how long it's open before that. */
 const CHEWS = [0.3, 0.52, 0.74] as const;
 const JAW = 0.13;
@@ -122,7 +126,7 @@ export interface Snacking {
 
 /** How close the food is to the mouth, up to 1 for a bite. */
 const biting = (time: number) =>
-  max(...BITES.map((bite) => smooth(bite - 0.3, bite, time) * (1 - smooth(bite + 0.1, bite + 0.35, time))));
+  max(...BITES.map((bite) => smooth(bite - 0.4, bite, time) * (1 - smooth(bite + 0.08, bite + 0.45, time))));
 
 const AFTER: Record<Stage, [EyesShape, MouthShape]> = {
   raw: ['sleepy', 'pout'],
@@ -211,6 +215,8 @@ export class Skewer {
   /** Which way it points, seen from the chest, and how much of it is behind the paw. */
   private aim = HELD.clone();
   private slid = 0;
+  /** How far what's left of the food has gone up to the tip, in metres. */
+  private up = 0;
   /** Where the food is, in the world. */
   private spot = new THREE.Vector3();
   /** Who they hand it to, or who hands it to them. */
@@ -306,9 +312,9 @@ export class Skewer {
 
   private put(snack: Snack) {
     this.morsel?.dispose();
+    this.up = 0;
     this.morsel = new Morsel(snack.food);
     this.stick.scale.setScalar(1);
-    this.morsel.root.position.z = STICK.length - this.morsel.length + 0.015;
     this.stick.children[0]?.add(this.morsel.root);
   }
 
@@ -502,7 +508,10 @@ export class Skewer {
     const mouth = cat.chest.worldToLocal(cat.surfaceOfHead(MOUTH, new THREE.Vector3()));
     const room = left + EATS.mouth + EATS.behind;
     const [near, far] = [mouth.distanceTo(EATS.short), mouth.distanceTo(EATS.long)];
-    const further = THREE.MathUtils.clamp((room + EATS.away - near) / (far - near), 0, 1);
+    const lowered = phase === 'eat' ? 1 - biting(time) : 0;
+    const further = THREE.MathUtils.clamp((room + EATS.away * lowered - near) / (far - near), 0, 1);
+    const eaten = morsel ? morsel.length - left : 0;
+    this.up += (eaten - this.up) * (1 - Math.exp(-EATS.up * seconds));
     const spot = closer
       ? BOTH.spot
       : phase === 'give'
@@ -535,8 +544,8 @@ export class Skewer {
       // The end of what's left of it goes to the mouth, a little closer for every bite
       target.copy(mouth).sub(grip);
       const away = THREE.MathUtils.clamp(target.length() - room, 0, EATS.away);
-      const reach = target.length() - away * (1 - biting(time)) - EATS.mouth;
-      slid = STICK.length - (morsel?.length ?? 0) + left - reach;
+      const reach = target.length() - away * lowered - EATS.mouth;
+      slid = STICK.length - eaten + this.up - reach;
       target.normalize();
     }
     aim.lerp(target, ease).normalize();
@@ -556,6 +565,7 @@ export class Skewer {
     if (inner) inner.position.z = -this.slid * part;
     if (morsel) {
       morsel.bitten(this.bites);
+      morsel.root.position.z = STICK.length - morsel.length + TIP + this.up;
       stick.updateWorldMatrix(true, true);
       morsel.root.localToWorld(this.spot.set(0, 0, (morsel.length * leftAfter(this.bites)) / 2));
     }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Emote } from '@campfire/shared';
 
 import { Awareness, type Notice, type Person } from './awareness';
+import { DONE } from './skewer';
 
 /** Somebody who only does what a test says. */
 function person(x: number, z = 0) {
@@ -88,7 +89,7 @@ test('whoever is offered food can hardly wait, and whoever gave it hopes that th
   Object.assign(people.taker.skewer, { phase: 'eat', time: 1, bond: { cat: people.giver.cat, gave: false } });
   watch(awareness, people, 0.1);
   expect(people.giver.cat.notice?.feeling).toBe('hopeful');
-  people.taker.skewer.time = 4;
+  people.taker.skewer.time = DONE + 0.1;
   watch(awareness, people, 0.1);
   expect(people.giver.cat.notice?.feeling).toBe('delighted');
   expect(people.taker.cat.notice?.feeling).toBe('glad');
