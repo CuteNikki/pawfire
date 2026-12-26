@@ -5,6 +5,8 @@ import { SOUND_KINDS, type SoundKind } from './sound/kinds';
 
 /** How the game looks on this computer, and how much that asks of it. */
 export interface Settings {
+  /** Whether everything down to the particles goes along with how well the game runs. */
+  autoQuality: boolean;
   resolution: 'half' | 'most' | 'full' | 'extra';
   /** Static ones are only those of what stands still, such as trees and tents. */
   shadows: 'off' | 'static' | 'simple' | 'fine';
@@ -136,6 +138,18 @@ export const QUALITIES: Record<Quality, Graphics> = {
   },
 };
 
+/** From high over medium to low, with less to draw each time. What's missed the least goes first. */
+export const LEVELS: readonly Graphics[] = [
+  QUALITIES.high,
+  { ...QUALITIES.high, shadows: 'simple' },
+  { ...QUALITIES.medium, resolution: 'full' },
+  QUALITIES.medium,
+  { ...QUALITIES.medium, shadowDistance: 'near', lamps: '1' },
+  { ...QUALITIES.low, resolution: 'most', shadows: 'simple' },
+  { ...QUALITIES.low, resolution: 'most' },
+  QUALITIES.low,
+];
+
 /** How far voices can be heard, in metres. */
 export const VOICE_DISTANCE = { least: 5, usual: 20, most: 40, step: 5 };
 /** In degrees. */
@@ -150,6 +164,7 @@ export const DEAD_ZONE = { least: 4, usual: 18, most: 50, step: 2 };
 
 export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
+  autoQuality: true,
   frames: 'all',
   performance: 'off',
   time: 'camp',
@@ -226,11 +241,19 @@ export const BRIGHTNESS: Record<Settings['brightness'], number> = { dim: 0.8, us
 /** The same for how colorful it is. */
 export const COLORFULNESS: Record<Settings['colors'], number> = { soft: 0.75, usual: 1, vivid: 1.25 };
 
+const GRAPHICS = Object.keys(QUALITIES.high) as (keyof Graphics)[];
+const isLike = (settings: Graphics, graphics: Graphics) => GRAPHICS.every((key) => settings[key] === graphics[key]);
+
 /** Which quality the settings add up to, or null for a mix. */
 export function qualityOf(settings: Settings): Quality | null {
   const names = Object.keys(QUALITIES) as Quality[];
-  const keys = Object.keys(QUALITIES.high) as (keyof Graphics)[];
-  return names.find((name) => keys.every((key) => settings[key] === QUALITIES[name][key])) ?? null;
+  return names.find((name) => isLike(settings, QUALITIES[name])) ?? null;
+}
+
+/** Which of the levels they are at, or null for none of them. */
+export function levelOf(settings: Settings) {
+  const level = LEVELS.findIndex((one) => isLike(settings, one));
+  return level < 0 ? null : level;
 }
 
 const PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
@@ -243,6 +266,7 @@ const VOICE_DISTANCES = stepsOf(VOICE_DISTANCE);
 
 /** For everything there's one pick of. */
 const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys' | 'microphoneId'>]: readonly Settings[Key][] } = {
+  autoQuality: [true, false],
   resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
   shadowDistance: ['near', 'usual', 'far'],

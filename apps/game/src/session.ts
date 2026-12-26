@@ -29,12 +29,12 @@ import { Lobby, SETTLED } from './lobby';
 import { describeMeasure } from './moderation';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
-import { isGraphicsKept, QualityFinder } from './quality';
-import { QUALITIES, qualityOf } from './settings';
+import { QualityKeeper, smoothFor } from './quality';
+import { levelOf, LEVELS } from './settings';
 import { playEvent } from './sound/messages';
 import { sounds } from './sound/sounds';
 import { readBrowser } from './storage';
-import { addLine, applyEvent, countCatch, setPortrait, setSettings, useStore } from './store';
+import { addLine, applyEvent, countCatch, setPortrait, setSettings, useStore, USUAL_SETTINGS } from './store';
 import { Voice } from './voice/voice';
 
 const ERRORS = {
@@ -107,23 +107,24 @@ export class Session {
       this.following = name;
     });
     this.ready = this.game.start();
-    if (!isGraphicsKept()) this.findQuality();
+    this.keepQuality();
     if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });
   }
 
-  /** Goes down with the quality if the computer is too slow for it, as few would look for that in the settings. */
-  private findQuality() {
-    const start = qualityOf(useStore.getState().settings);
-    if (!start) return;
-    const finder = new QualityFinder(start);
-    let now = start;
+  /** Changes the quality along with how well the game runs, unless the player picked one. */
+  private keepQuality() {
+    const best = levelOf(USUAL_SETTINGS) ?? 0;
+    let keeper: QualityKeeper | null = null;
     this.watching = setInterval(() => {
       const { phase, settings } = useStore.getState();
-      // Or the player has found the settings
-      if (finder.isDone || isGraphicsKept() || qualityOf(settings) !== now) return clearInterval(this.watching);
-      if (document.hidden || phase !== 'playing' || settings.frames !== 'all') return finder.pause();
-      const next = finder.add(this.game.fps);
-      if (next) setSettings(QUALITIES[(now = next)]);
+      if (!settings.autoQuality) {
+        keeper = null;
+        return;
+      }
+      keeper ??= new QualityKeeper(levelOf(settings) ?? best, best);
+      if (document.hidden || phase !== 'playing') return keeper.pause();
+      const level = keeper.add(this.game.fps, smoothFor(settings.frames));
+      if (level !== null) setSettings(LEVELS[level] ?? {});
     }, 1000);
   }
 

@@ -1,14 +1,22 @@
-import { keepGraphics } from '@/quality';
-import { QUALITIES, qualityOf, type Quality, type Settings } from '@/settings';
-import { setSettings, useStore } from '@/store';
+import { levelOf, LEVELS, QUALITIES, qualityOf, type Quality, type Settings } from '@/settings';
+import { setSettings, useStore, USUAL_SETTINGS } from '@/store';
 
 import { PickRow, Rows, SwitchRow } from './rows';
 
-const QUALITY_NAMES: Record<Quality | 'custom', string> = {
+const QUALITY_NAMES: Record<Quality | 'auto' | 'custom', string> = {
+  auto: 'Auto',
   low: 'Low',
   medium: 'Medium',
   high: 'High',
   custom: 'Your own',
+};
+const SETS = 'Sets all the details below at once.';
+const ABOUT: typeof QUALITY_NAMES = {
+  auto: 'Changes the details below as you play, so the game runs smoothly.',
+  low: SETS,
+  medium: SETS,
+  high: SETS,
+  custom: 'You picked the details below yourself.',
 };
 const AMOUNTS = { few: 'Few', some: 'Some', all: 'All' };
 const SHOWN = [
@@ -17,27 +25,29 @@ const SHOWN = [
   ['animals', 'Animals', 'Birds, butterflies and other small ones. Players are always there.'],
 ] as const;
 
-/** Whoever only wants to see how fast it is still gets the quality that suits their device. */
-function choose(change: Partial<Settings>) {
-  if (!('performance' in change)) keepGraphics();
-  setSettings(change);
-}
+/** Whoever picks any of it themselves keeps it that way. */
+const choose = (change: Partial<Settings>) => setSettings({ autoQuality: false, ...change });
+/** From the best there is on their device, and down from there if that's too much. */
+const chooseAuto = () => setSettings({ autoQuality: true, ...LEVELS[levelOf(USUAL_SETTINGS) ?? 0] });
 
 /** How much there is to draw, and how well. Changes show right away, behind whatever this is in. */
 export function GraphicsSettings() {
   const settings = useStore((state) => state.settings);
-  const quality = qualityOf(settings);
+  const quality = settings.autoQuality ? 'auto' : (qualityOf(settings) ?? 'custom');
 
   return (
     <>
       <Rows>
         <PickRow
           label='Quality'
-          about={quality ? 'Sets all the details below at once.' : 'You picked the details below yourself.'}
+          about={ABOUT[quality]}
           names={QUALITY_NAMES}
-          options={['low', 'medium', 'high']}
-          value={quality ?? 'custom'}
-          onChange={(picked) => picked !== 'custom' && choose(QUALITIES[picked])}
+          options={['auto', 'low', 'medium', 'high']}
+          value={quality}
+          onChange={(picked) => {
+            if (picked === 'auto') chooseAuto();
+            else if (picked !== 'custom') choose(QUALITIES[picked]);
+          }}
         />
         <PickRow
           label='Frame rate limit'
@@ -45,7 +55,7 @@ export function GraphicsSettings() {
           names={{ 30: '30', 60: '60', all: 'None' }}
           options={['30', '60', 'all']}
           value={settings.frames}
-          onChange={(frames) => choose({ frames })}
+          onChange={(frames) => setSettings({ frames })}
         />
         <PickRow
           label='Show performance'
@@ -53,7 +63,7 @@ export function GraphicsSettings() {
           names={{ off: 'Off', fps: 'FPS', all: 'Details' }}
           options={['off', 'fps', 'all']}
           value={settings.performance}
-          onChange={(performance) => choose({ performance })}
+          onChange={(performance) => setSettings({ performance })}
         />
       </Rows>
       <Rows title='Details'>

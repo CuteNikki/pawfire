@@ -1,40 +1,71 @@
 import { expect, test } from 'bun:test';
 
-import { QualityFinder } from './quality';
-import type { Quality } from './settings';
+import { QualityKeeper, smoothFor } from './quality';
+import { levelOf, LEVELS, parseSettings, QUALITIES } from './settings';
 
-/** Plays for a minute on a computer that draws this many frames with each quality. */
-function play(frames: Record<Quality, number>, start: Quality = 'high') {
-  const finder = new QualityFinder(start);
-  let quality = start;
-  const tried: Quality[] = [];
-  for (let second = 0; second < 60; second++) {
-    const next = finder.add(frames[quality]);
-    if (next) tried.push((quality = next));
+const WANTED = smoothFor('all');
+
+/** Plays for some minutes with as many frames as there are for a level by then, in minutes. */
+function play(framesAt: (level: number, minute: number) => number, { minutes = 5, start = 0, best = 0 } = {}) {
+  const keeper = new QualityKeeper(start, best);
+  let level = start;
+  const levels = [start];
+  for (let second = 0; second < minutes * 60; second++) {
+    const next = keeper.add(framesAt(level, second / 60), WANTED);
+    if (next !== null) levels.push((level = next));
   }
-  return { quality, tried, isDone: finder.isDone };
+  return { level, levels };
 }
 
-test('leaves a fast computer alone', () => {
-  expect(play({ low: 300, medium: 200, high: 144 })).toEqual({ quality: 'high', tried: [], isDone: true });
+test('there is less to draw with each level, and all three qualities are among them', () => {
+  expect(LEVELS.map((level) => JSON.stringify(level))).toHaveLength(
+    new Set(LEVELS.map((level) => JSON.stringify(level))).size,
+  );
+  const places = [QUALITIES.high, QUALITIES.medium, QUALITIES.low].map((one) =>
+    levelOf({ ...parseSettings(null), ...one }),
+  );
+  expect(places).toEqual([0, 3, LEVELS.length - 1]);
+  expect(levelOf(parseSettings({ shadows: 'off' }))).toBeNull();
 });
 
-test('goes down until it runs smoothly', () => {
-  expect(play({ low: 60, medium: 48, high: 25 })).toEqual({ quality: 'medium', tried: ['medium'], isDone: true });
-  expect(play({ low: 45, medium: 25, high: 15 }).quality).toBe('low');
+test('leaves a fast computer alone', () => {
+  expect(play((level) => 144 + level * 20).levels).toEqual([0]);
+});
+
+test('goes down until it runs smoothly, and stays there', () => {
+  const { level, levels } = play((level) => 38 + level * 6);
+  expect(level).toBe(2);
+  // Trying more now and then, but less and less often
+  expect(levels.length).toBeLessThan(12);
 });
 
 test('goes as low as it can on a very slow one', () => {
-  expect(play({ low: 24, medium: 15, high: 8 })).toMatchObject({ quality: 'low', isDone: true });
+  expect(play((level) => 8 * 1.3 ** level).level).toBe(LEVELS.length - 1);
 });
 
-test("goes back if it wasn't the quality that made it slow", () => {
-  expect(play({ low: 30, medium: 30, high: 30 })).toEqual({ quality: 'high', tried: ['medium', 'high'], isDone: true });
+test("goes back if it isn't the quality that makes it slow, and hardly tries again", () => {
+  const { level, levels } = play(() => 30, { minutes: 20 });
+  expect(level).toBe(0);
+  expect(levels.length).toBeLessThan(25);
+});
+
+test('goes down for a crowd, and up again once it is gone', () => {
+  const crowd = (level: number, minute: number) => (minute > 1 && minute < 3 ? 34 : 70) + level * 9;
+  expect(play(crowd, { minutes: 2.9 }).level).toBe(2);
+  expect(play(crowd, { minutes: 8 }).level).toBe(0);
+});
+
+test('never goes above what suits the device', () => {
+  expect(Math.min(...play(() => 60, { start: 6, best: 3 }).levels)).toBe(3);
 });
 
 test('a short hiccup is no reason to change anything', () => {
-  const finder = new QualityFinder('high');
-  expect([60, 60, 60, 60, 8, 60, 60, 60, 9, 60, 60, 60, 60].map((frames) => finder.add(frames))).not.toContain(
-    'medium',
-  );
+  const keeper = new QualityKeeper(0, 0);
+  const seconds = [60, 60, 60, 60, 8, 60, 60, 60, 9, 60, 60, 60, 60];
+  expect(seconds.map((frames) => keeper.add(frames, WANTED))).toEqual(seconds.map(() => null));
+});
+
+test('a limit is smooth when it is nearly reached', () => {
+  expect(smoothFor('30')).toBeLessThan(29);
+  expect(smoothFor('60')).toBe(WANTED);
 });

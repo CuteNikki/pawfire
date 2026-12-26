@@ -45,6 +45,7 @@ import type { AtBoard } from './game/at-table';
 import type { Neighbor, Offer } from './game/game';
 import { readLayout, type Layout } from './layout';
 import { splitMentions, type Part } from './mentions';
+import { isGraphicsKept } from './quality';
 import { SEASON_WORDS, seasonWords } from './season-words';
 import type { Session } from './session';
 import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
@@ -205,7 +206,8 @@ export const USUAL_SETTINGS: Settings = {
 
 function readSettings() {
   try {
-    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'), USUAL_SETTINGS);
+    const usual = { ...USUAL_SETTINGS, autoQuality: !isGraphicsKept() };
+    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'), usual);
   } catch {
     return USUAL_SETTINGS;
   }
