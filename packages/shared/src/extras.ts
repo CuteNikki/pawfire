@@ -21,6 +21,7 @@ export class Extras {
     this.bySeason = {
       winter: [snowman],
       valentines: [extra('balloons', beside, 0.25), extra('heart', tree, 0.2), ...poles('heartPole')],
+      easter: [extra('eggBasket', beside, 0.55), extra('eggTree', tree, 0.25), ...poles('ribbonPole')],
       halloween: [extra('pumpkins', beside, 0.6), extra('grinningTree', tree, 0.45), ...poles('lanternPole')],
       christmas,
       newyear: christmas,

@@ -33,6 +33,13 @@ export const SEASON_WORDS: Record<Season, Words> = {
     began: "Valentine's Day is here",
     now: "It's Valentine's Day",
   },
+  easter: {
+    name: 'Easter',
+    about: 'A tree full of eggs, and more in the grass',
+    turned: 'turned it into Easter',
+    began: 'Easter is here',
+    now: "It's Easter",
+  },
   halloween: {
     name: 'Halloween',
     about: 'Pumpkins, bats and a few ghosts',

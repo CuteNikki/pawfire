@@ -1,0 +1,380 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+import { between, createRandom } from '@campfire/shared';
+
+import { SUN_ONLY } from '../fire-light';
+import { isFree, onGround, randomSpot, type Spot } from '../scatter';
+import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
+import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
+import { at, ball, CREAM, crooked, once, part, standing, striped, type Festivity, type Moving } from './parts';
+
+const { cos, max, PI, sin } = Math;
+const PINK = '#ff9fc0';
+const YELLOW = '#ffd65c';
+const MINT = '#8fdcb4';
+const SKY = '#8cc8f5';
+const LILAC = '#c3a4f2';
+
+type Paint = (context: CanvasRenderingContext2D) => void;
+const [WIDE, HIGH] = [1024, 512];
+/** A band around the egg, between two heights from 0 at its top to 1. */
+const band =
+  (color: string, from: number, to: number): Paint =>
+  (context) => {
+    context.fillStyle = color;
+    context.fillRect(0, from * HIGH, WIDE, (to - from) * HIGH);
+  };
+/** A line up and down around it, in sharp corners or in waves. */
+const zigzag =
+  (color: string, height: number, thick: number, round = false): Paint =>
+  (context) => {
+    const count = 10;
+    context.strokeStyle = color;
+    context.lineWidth = thick;
+    context.lineJoin = 'round';
+    context.beginPath();
+    for (let i = -8; i <= count * 16 + 8; i++) {
+      const part = i / 16;
+      const up = round ? sin(part * PI * 2) : 1 - 4 * Math.abs(part - Math.floor(part) - 0.5);
+      context.lineTo((part / count) * WIDE, height * HIGH + up * 24);
+    }
+    context.stroke();
+  };
+const dots =
+  (color: string, height: number, size: number, count: number, shift = 0): Paint =>
+  (context) => {
+    context.fillStyle = color;
+    for (let i = 0; i <= count; i++) {
+      context.beginPath();
+      // Wider the closer to its ends, where the picture gets squeezed
+      context.ellipse(((i + shift) / count) * WIDE, height * HIGH, size / sin(height * PI), size, 0, 0, PI * 2);
+      context.fill();
+    }
+  };
+
+const DESIGNS: readonly (readonly [base: string, ...paints: Paint[]])[] = [
+  [PINK, band(CREAM, 0.36, 0.62), zigzag(LILAC, 0.49, 16), dots(CREAM, 0.24, 11, 9), dots(CREAM, 0.75, 11, 9, 0.5)],
+  [SKY, zigzag(CREAM, 0.34, 18, true), zigzag(YELLOW, 0.5, 18, true), zigzag(CREAM, 0.66, 18, true)],
+  [YELLOW, dots(PINK, 0.3, 20, 7), dots(CREAM, 0.5, 20, 8, 0.5), dots(PINK, 0.7, 20, 7)],
+  [MINT, band(YELLOW, 0.3, 0.38), band(CREAM, 0.38, 0.6), band(YELLOW, 0.6, 0.68), dots(PINK, 0.49, 17, 9)],
+  [LILAC, zigzag(YELLOW, 0.32, 16), band(CREAM, 0.45, 0.53), zigzag(PINK, 0.67, 16)],
+];
+const SKINS = DESIGNS.map(([base, ...paints]) =>
+  once(() =>
+    drawn(WIDE, HIGH, (context) => {
+      band(base, 0, 1)(context);
+      for (const paint of paints) paint(context);
+    }),
+  ),
+);
+const paintOf = (design: number) => toon({ map: SKINS[design % SKINS.length]?.() ?? null });
+
+/** An egg with its middle at 0, `size` metres from there to its sides. */
+function eggShape(size: number, around = 32, down = 24) {
+  const egg = new THREE.SphereGeometry(size, around, down);
+  const position = egg.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const up = position.getY(i) / size;
+    const slim = 1 - 0.13 * up - 0.05 * max(0, up);
+    position.setXYZ(i, position.getX(i) * slim, position.getY(i) * 1.3, position.getZ(i) * slim);
+  }
+  const normal = egg.getAttribute('normal');
+  for (let i = 0; i < normal.count; i++) {
+    const way = new THREE.Vector3().fromBufferAttribute(normal, i);
+    normal.setXYZ(
+      i,
+      ...way
+        .setY(way.y / 1.3 + 0.13)
+        .normalize()
+        .toArray(),
+    );
+  }
+  return egg;
+}
+const makeEgg = (size: number, design: number, turn = 0) =>
+  outlined(eggShape(size).rotateY(turn), paintOf(design), thinner(size > 0.16 ? 0.8 : 0.6), true);
+
+/** A chick that just looks around, sitting with its middle at 0. */
+function makeChick() {
+  const [fluff, wing] = ['#ffdc5e', '#fbc63f'];
+  const body = [
+    ball(0.15, fluff, at(0, 0, 0), [1, 0.9, 1.05]),
+    ball(0.118, fluff, at(0, 0.165, 0.035)),
+    ...[-1, 1].map((side) => ball(0.075, wing, at(side * 0.135, 0.01, -0.01), [0.45, 0.8, 1.15])),
+    ball(0.022, fluff, at(0.012, 0.29, 0.02), [0.6, 1.6, 0.6]),
+    ball(0.018, fluff, at(-0.022, 0.283, 0.02), [0.6, 1.4, 0.6]),
+    part(new THREE.ConeGeometry(0.026, 0.055, 10).rotateX(PI / 2).translate(0, 0.152, 0.165), '#f08a3c'),
+  ];
+  const chick = new THREE.Group();
+  chick.add(outlined(mergeGeometries(body), toon({ vertexColors: true }), thinner(0.6), true));
+  const face = [-1, 1].flatMap((side) => [
+    ball(0.016, '#3a2f38', at(side * 0.05, 0.187, 0.136), [1, 1.25, 0.6]),
+    ball(0.016, '#ffa98f', at(side * 0.075, 0.147, 0.12), [1, 0.7, 0.5]),
+  ]);
+  chick.add(new THREE.Mesh(mergeGeometries(face), toon({ vertexColors: true })));
+  return chick;
+}
+
+/** The basket: how wide it is at the bottom and at its rim, and how high, in metres. */
+const BASKET = { low: 0.34, rim: 0.5, high: 0.42, rows: 6 };
+const EGGS = [
+  { x: -0.22, y: 0.52, z: 0.17, size: 0.17, design: 0, leans: [0.25, 0.35] },
+  { x: 0.2, y: 0.5, z: 0.21, size: 0.16, design: 1, leans: [0.35, -0.3] },
+  { x: -0.02, y: 0.48, z: 0.3, size: 0.13, design: 2, leans: [0.6, 0.1] },
+  { x: -0.2, y: 0.53, z: -0.19, size: 0.17, design: 4, leans: [-0.35, 0.3] },
+  { x: 0.24, y: 0.52, z: -0.14, size: 0.16, design: 3, leans: [-0.25, -0.35] },
+] as const;
+
+/** Full of eggs, with a chick in the middle of them. */
+function makeBasket() {
+  const { low, rim, high, rows } = BASKET;
+  const wicker = Array.from({ length: rows }, (_, i) => {
+    const share = i / (rows - 1);
+    const wide = low + (rim - low) * share ** 0.7;
+    const row = new THREE.TorusGeometry(wide, 0.048, 8, 72).rotateX(PI / 2);
+    const position = row.getAttribute('position');
+    for (let k = 0; k < position.count; k++) {
+      const turn = Math.atan2(position.getX(k), position.getZ(k));
+      // In front of a rod and behind the next one, the other way around in every other row
+      const woven = 1 + 0.045 * sin(turn * 12 + i * PI);
+      position.setX(k, position.getX(k) * woven);
+      position.setZ(k, position.getZ(k) * woven);
+    }
+    row.computeVertexNormals();
+    return part(row.translate(0, 0.05 + share * (high - 0.05), 0), i % 2 ? '#c98f4e' : '#dba765');
+  });
+  const handle = part(
+    new THREE.TorusGeometry(rim, 0.034, 8, 40, PI).scale(1, 1.12, 1).translate(0, high, 0),
+    '#c98f4e',
+  );
+  const edge = part(
+    new THREE.TorusGeometry(rim + 0.02, 0.052, 8, 48).rotateX(PI / 2).translate(0, high + 0.02, 0),
+    '#b87d3f',
+  );
+  const grass = part(new THREE.SphereGeometry(rim - 0.03, 32, 12).scale(1, 0.2, 1).translate(0, high, 0), '#8ccf62');
+  const bow = [-1, 1].map((side) =>
+    part(
+      new THREE.TorusGeometry(0.075, 0.026, 8, 18)
+        .scale(1.3, 0.8, 1)
+        .rotateZ(side * 0.45)
+        .translate(side * 0.095, high + rim * 1.12 + 0.045, 0),
+      PINK,
+    ),
+  );
+  const basket = new THREE.Group();
+  basket.add(
+    outlined(
+      mergeGeometries([...wicker, handle, edge, grass, ...bow]),
+      toon({ vertexColors: true }),
+      thinner(0.8),
+      true,
+    ),
+  );
+  for (const { x, y, z, size, design, leans } of EGGS) {
+    const egg = makeEgg(size, design);
+    egg.position.set(x, y, z);
+    egg.rotation.set(leans[0], 0, leans[1]);
+    basket.add(egg);
+  }
+  const chick = makeChick();
+  chick.position.set(0.02, 0.62, 0.02);
+  basket.add(chick);
+  return basket;
+}
+
+const BARK = '#b98d6d';
+const TRUNK: readonly Vector[] = [
+  [0, -0.25, 0],
+  [0.04, 0.6, 0],
+  [-0.03, 1.25, 0.02],
+  [0.02, 1.7, 0],
+];
+/** Where each branch goes from the trunk, with what hangs below its end and how far down. */
+const BRANCHES: readonly { spots: readonly Vector[]; down: number }[] = [
+  {
+    spots: [
+      [0, 1.35, 0],
+      [0.55, 1.85, 0.25],
+      [1.05, 2.05, 0.35],
+    ],
+    down: 0.3,
+  },
+  {
+    spots: [
+      [0, 1.4, 0],
+      [-0.5, 1.9, 0.3],
+      [-1.05, 2.1, 0.35],
+    ],
+    down: 0.38,
+  },
+  {
+    spots: [
+      [0, 1.6, 0],
+      [0.1, 2.05, 0.45],
+      [0.05, 2.3, 0.8],
+    ],
+    down: 0.42,
+  },
+  {
+    spots: [
+      [0, 1.5, 0],
+      [0.45, 2.1, -0.35],
+      [0.85, 2.45, -0.55],
+    ],
+    down: 0.34,
+  },
+  {
+    spots: [
+      [0, 1.5, 0],
+      [-0.4, 2.05, -0.4],
+      [-0.8, 2.4, -0.6],
+    ],
+    down: 0.3,
+  },
+  {
+    spots: [
+      [0.02, 1.65, 0],
+      [0.3, 2.35, 0.1],
+      [0.55, 2.85, 0.15],
+    ],
+    down: 0.36,
+  },
+  {
+    spots: [
+      [0.02, 1.65, 0],
+      [-0.3, 2.4, 0.1],
+      [-0.55, 2.8, 0.2],
+    ],
+    down: 0.32,
+  },
+  {
+    spots: [
+      [0.02, 1.7, 0],
+      [0, 2.5, -0.05],
+      [0.02, 3.15, 0],
+    ],
+    down: 0.4,
+  },
+];
+const TREE_TOP = at(0.02, 3.05, 0);
+
+/** Its branches are in blossom, and painted eggs hang from all of them. */
+function makeEggTree() {
+  const random = createRandom(405);
+  const wood: Field = join(
+    0.08,
+    ...crooked(TRUNK, 0.15, 0.1),
+    ...BRANCHES.flatMap(({ spots }) => crooked(spots, 0.07, 0.018)),
+    ...[0.4, 2.4, 4.5].map((turn) =>
+      stick([sin(turn) * 0.05, 0.15, cos(turn) * 0.05], [sin(turn) * 0.32, -0.08, cos(turn) * 0.32], 0.08, 0.03),
+    ),
+  );
+  const tree = new THREE.Group();
+  tree.add(standing(part(sculpt(wood, [-1.2, -0.3, -0.8], [1.2, 3.25, 1], 0.026), BARK)));
+
+  const blossoms: THREE.BufferGeometry[] = [];
+  const threads: THREE.BufferGeometry[] = [];
+  BRANCHES.forEach(({ spots, down }, i) => {
+    const [from, bend, tip] = [0, 1, 2].map((k) => at(...(spots[k] ?? [0, 0, 0]))) as [
+      THREE.Vector3,
+      THREE.Vector3,
+      THREE.Vector3,
+    ];
+    for (let k = 0; k < 10; k++) {
+      const spot =
+        k < 5 ? bend.clone().lerp(tip, between(random, 0.35, 1.08)) : from.clone().lerp(bend, between(random, 0.7, 1));
+      spot.add(at(between(random, -0.1, 0.1), between(random, -0.02, 0.13), between(random, -0.1, 0.1)));
+      const color = ['#ffc4d8', '#ffdbe7', '#a9dc78'][k % 3] ?? PINK;
+      blossoms.push(ball(between(random, 0.1, 0.17), color, spot, [1, 0.9, 1]));
+    }
+    const hangs = (spot: THREE.Vector3, length: number, design: number) => {
+      threads.push(
+        part(new THREE.CylinderGeometry(0.006, 0.006, length, 4).translate(spot.x, spot.y - length / 2, spot.z), CREAM),
+      );
+      const egg = makeEgg(0.105, design, random() * PI * 2);
+      egg.position.copy(spot).setY(spot.y - length - 0.125);
+      tree.add(egg);
+    };
+    hangs(tip, down, i);
+    if (i % 2 === 0) hangs(bend, down * 0.8, i + 2);
+  });
+  tree.add(
+    outlined(mergeGeometries(blossoms), toon({ vertexColors: true }), thinner(0.6), true),
+    new THREE.Mesh(mergeGeometries(threads), toon({ vertexColors: true })),
+  );
+  return tree;
+}
+
+const POLE = 2.7;
+function makePole() {
+  const pole = new THREE.Group();
+  const post = striped(
+    new THREE.LineCurve3(at(0, -0.2, 0), at(0, POLE, 0)),
+    0.055,
+    [PINK, CREAM, YELLOW, CREAM, MINT, CREAM],
+    {
+      rings: 60,
+      twist: 13,
+    },
+  );
+  const egg = makeEgg(0.17, 0);
+  egg.position.y = POLE + 0.2;
+  pole.add(standing(post), egg);
+  return pole;
+}
+
+/** How many eggs are hidden on an island, how many of them around the camp, and how far away those are, in metres. */
+const HIDDEN = { all: 110, near: 26, away: [6, 22], size: 0.15 } as const;
+
+/** Eggs in the grass all over the island, the same for everyone. */
+class Hidden implements Moving {
+  readonly root = new THREE.Group();
+
+  constructor() {
+    const random = createRandom(2104);
+    const spots: Spot[] = [];
+    const nearby = () => {
+      const [turn, far] = [random() * PI * 2, between(random, ...HIDDEN.away)];
+      return onGround(sin(turn) * far, cos(turn) * far);
+    };
+    for (let tries = 0; spots.length < HIDDEN.all && tries < HIDDEN.all * 40; tries++) {
+      const spot = spots.length < HIDDEN.near ? nearby() : randomSpot(random);
+      // Not on the beach, where the waves would get them
+      if (spot.y > 0.6 && isFree(spot, 0.2, 0.3)) spots.push(spot);
+    }
+    const helper = new THREE.Object3D();
+    DESIGNS.forEach((_, design) => {
+      const mine = spots.filter((__, i) => i % DESIGNS.length === design);
+      const eggs = new THREE.InstancedMesh(eggShape(HIDDEN.size, 20, 14), paintOf(design), mine.length);
+      eggs.castShadow = eggs.receiveShadow = true;
+      mine.forEach(({ x, y, z }, i) => {
+        helper.position.set(x, y + HIDDEN.size * 0.95, z);
+        helper.rotation.set(between(random, -0.35, 0.35), random() * PI * 2, between(random, -0.35, 0.35));
+        helper.scale.setScalar(between(random, 0.85, 1.15));
+        helper.updateMatrix();
+        eggs.setMatrixAt(i, helper.matrix);
+      });
+      eggs.layers.set(SUN_ONLY);
+      eggs.computeBoundingSphere();
+      this.root.add(eggs);
+    });
+  }
+
+  /** They wait to be found. */
+  update() {}
+
+  dispose() {
+    disposeTree(this.root);
+    for (const eggs of this.root.children) if (eggs instanceof THREE.InstancedMesh) eggs.dispose();
+  }
+}
+
+export const EASTER: Festivity = {
+  make: { eggTree: makeEggTree, eggBasket: makeBasket, ribbonPole: makePole },
+  strings: {
+    colors: ['#ff8fb5', '#ffe07a', '#8fe3b8', '#93cdfa', '#c9a6ff'],
+    from: { eggTree: TREE_TOP, ribbonPole: at(0, POLE - 0.04, 0) },
+  },
+  moving: () => [new Hidden()],
+};

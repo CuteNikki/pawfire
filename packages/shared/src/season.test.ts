@@ -14,3 +14,23 @@ test('seasons follow the calendar, with holidays in between', () => {
   expect(natureOf('fall')).toBe('fall');
   expect((['spring', 'fall', 'christmas'] as const).map(seasonAfter)).toEqual(['summer', 'winter', 'spring']);
 });
+
+test('Easter is on another day every year', () => {
+  const on = (year: number, month: number, day: number) => seasonOn(new Date(year, month - 1, day, 12));
+  for (const [year, month, sunday] of [
+    [2024, 3, 31],
+    [2025, 4, 20],
+    [2026, 4, 5],
+    [2027, 3, 28],
+    [2038, 4, 25],
+  ] as const) {
+    // From Palm Sunday to Easter Monday
+    expect([-8, -7, 0, 1, 2].map((days) => on(year, month, sunday + days))).toEqual([
+      'spring',
+      'easter',
+      'easter',
+      'easter',
+      'spring',
+    ]);
+  }
+});
