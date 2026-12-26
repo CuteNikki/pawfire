@@ -8,6 +8,7 @@ import {
   FLOWERS,
   isUnderRoof,
   ROCKS,
+  SEASONS,
   seenFrom,
   SPRING,
   STANDS,
@@ -19,7 +20,7 @@ import {
 import type { Crowd } from './crowd';
 import { SUN_ONLY } from './fire-light';
 import { sandLine } from './ground';
-import { land } from './here';
+import { extras, land } from './here';
 import { painted } from './painted';
 import {
   giveWay,
@@ -475,6 +476,14 @@ function makeRoses(room: Room, air: Air, found: Loose[]) {
   return scatter(mergeGeometries([...petals, ...leafs, heart, stem]), material, rows.count, put, { far: FAR.flowers });
 }
 
+/** Whether nothing stands at a spot for part of the year, which leaves and pebbles would stick out of. */
+function isLeftFree() {
+  const standing = SEASONS.flatMap((season) => extras.in(season));
+  return ({ x, z }: Point) => standing.every((prop) => Math.hypot(prop.x - x, prop.z - z) > prop.radius + STICKS_OUT);
+}
+/** What stands there is up to this much wider than what players can't walk through, in metres. */
+const STICKS_OUT = 0.5;
+
 /** Leaves on the ground in fall, most of them under the trees they came from. */
 function makeFallen() {
   const random = createRandom(88);
@@ -491,6 +500,7 @@ function makeFallen() {
   const leaf = flat([...side(-1), ...side(1)]);
   const oaks = land.props.filter(({ kind }) => kind === 'oak' || kind === 'birch' || kind === 'oldTree');
   const material = growing(sameFromBehind(litFromAbove({ side: THREE.DoubleSide })), SIZES.fallen);
+  const isUnused = isLeftFree();
   const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     const oak = random() < 0.62 ? oaks[Math.floor(random() * oaks.length)] : undefined;
     const reach = oak ? LITTER[oak.kind as keyof typeof LITTER] * oak.scale : 0;
@@ -500,7 +510,7 @@ function makeFallen() {
       : randomSpot(random);
     spot.y = land.terrainHeight(spot.x, spot.z);
     if (spot.y < 0.5 || Math.hypot(spot.x, spot.z) < CLEARED || land.deckAt(spot.x, spot.z)) return false;
-    if (isUnderRoof(land, spot.x, spot.z, 0.05) || land.inSpring(spot) > 0) return false;
+    if (isUnderRoof(land, spot.x, spot.z, 0.05) || land.inSpring(spot) > 0 || !isUnused(spot)) return false;
     place(
       matrix,
       { ...spot, y: spot.y + between(random, 0.025, 0.05) },
@@ -757,6 +767,7 @@ function alongWays() {
 }
 
 function makePebbles(room: Room) {
+  const isUnused = isLeftFree();
   const random = createRandom(23);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(ROCKS[0] ?? [], 3));
@@ -804,7 +815,7 @@ function makePebbles(room: Room) {
     const spot = kind?.left ? kind.find() : null;
     if (!kind || !spot || !isClear(spot)) return false;
     const size = between(random, 0.035, 0.12) * (kind.find === inTheRiver ? 1.6 : 1);
-    if (!room.take(spot, size)) return false;
+    if (!isUnused(spot) || !room.take(spot, size)) return false;
     place(matrix, { ...spot, y: spot.y - 0.01 }, random() * Math.PI * 2, size);
     kind.left--;
     color.set(colors[Math.floor(random() * colors.length)] ?? '#fff');
