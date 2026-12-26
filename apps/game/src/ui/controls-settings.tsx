@@ -23,7 +23,7 @@ function ControlList({ controls }: { controls: readonly Control[] }) {
 
 /** How the player looks around, and what every key and button does. */
 export function ControlsSettings() {
-  const { sensitivity, fieldOfView, walkSide } = useStore((state) => state.settings);
+  const { sensitivity, fieldOfView, walkSide, run } = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
   const isTouch = device === 'touch';
   const pad = usePadControls();
@@ -62,6 +62,15 @@ export function ControlsSettings() {
           onValueChange={([picked = FIELD_OF_VIEW.usual]) => setSettings({ fieldOfView: picked })}
         />
       </OptionGroup>
+      {!isTouch && (
+        <Choices
+          label='Run'
+          names={{ hold: 'Hold', toggle: 'Press once' }}
+          options={['hold', 'toggle']}
+          value={run}
+          onChange={(picked) => setSettings({ run: picked })}
+        />
+      )}
       {device === 'keys' && <KeySettings />}
       {device === 'pad' && <ControlList controls={pad} />}
       {isTouch && <ControlList controls={[...touch.first, ...touch.more]} />}

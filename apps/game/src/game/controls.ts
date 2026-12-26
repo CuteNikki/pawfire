@@ -33,6 +33,8 @@ export function isForInterface(event: KeyboardEvent) {
 export class Keyboard {
   /** Which key is for what. */
   keys: Keys = USUAL_KEYS;
+  /** Hears about every press of the key to run, and once more if it was only to type something. */
+  onRun = () => {};
   private held = new Set<string>();
   private jumped = false;
 
@@ -45,6 +47,7 @@ export class Keyboard {
         this.held.add(code);
         const jumps = code === this.keys.jump;
         if (jumps && !event.repeat) this.jumped = true;
+        if (code === this.keys.run && !event.repeat) this.onRun();
         if (jumps || this.wayOf(code)) event.preventDefault();
       },
       { signal },
@@ -52,7 +55,15 @@ export class Keyboard {
     window.addEventListener('keyup', (event) => this.held.delete(codeOf(event)), { signal });
     // A key let go of in another window, or in a text field, never sends its keyup here
     window.addEventListener('blur', () => this.held.clear(), { signal });
-    window.addEventListener('focusin', () => this.held.clear(), { signal });
+    window.addEventListener(
+      'focusin',
+      () => {
+        // On some keyboards, the slash that starts a command needs Shift
+        if (this.isHeld('run')) this.onRun();
+        this.held.clear();
+      },
+      { signal },
+    );
   }
 
   private wayOf(code: string) {
@@ -190,6 +201,9 @@ export class Controls {
   private jumped = false;
   /** Pressing the stick starts a run that lasts until it's let go of. */
   private sprints = false;
+  /** Whether a press starts to run and another one ends it, and whether it's on. */
+  private toggles = false;
+  private toggled = false;
   private stopListening: () => void;
 
   constructor(
@@ -197,14 +211,26 @@ export class Controls {
     signal: AbortSignal,
   ) {
     this.keyboard = new Keyboard(signal);
+    this.keyboard.onRun = () => this.toggle();
     this.stopListening = pad.listen((button, down) => {
-      if (button === 'l3' && down && pad.mode === 'play') this.sprints = true;
+      if (!down || pad.mode !== 'play') return;
+      if (button === 'l3') this.sprints = true;
+      if (button === 'r2') this.toggle();
     });
     signal.addEventListener('abort', () => this.stopListening());
   }
 
   setKeys(keys: Keys) {
     this.keyboard.keys = keys;
+  }
+
+  setRun(run: 'hold' | 'toggle') {
+    this.toggles = run === 'toggle';
+    if (!this.toggles) this.toggled = false;
+  }
+
+  private toggle() {
+    this.toggled = this.toggles && !this.toggled;
   }
 
   /** The stick that is being pushed, if it's not the keys. */
@@ -218,7 +244,16 @@ export class Controls {
 
   get run() {
     if (!this.stick) this.sprints = false;
-    return this.keyboard.run || this.touch.run || this.sprints || (pad.mode === 'play' && pad.held.has('r2'));
+    return this.touch.run || this.sprints || (this.toggles ? this.toggled : this.holdsRun);
+  }
+
+  private get holdsRun() {
+    return this.keyboard.run || (pad.mode === 'play' && pad.held.has('r2'));
+  }
+
+  /** Whether they hold what makes them run, and so mean to go at once instead of only turning. */
+  get hurries() {
+    return !this.toggles && this.holdsRun;
   }
 
   /** The same with a controller. */

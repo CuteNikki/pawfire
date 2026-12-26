@@ -590,6 +590,7 @@ export class Game {
     this.world.creatures.root.visible = settings.animals;
     this.orbit.sensitivity = settings.sensitivity / 100;
     this.controls.setKeys(settings.keys);
+    this.controls.setRun(settings.run);
     this.stick.setSide(settings.walkSide);
     this.resize();
   }
@@ -1949,7 +1950,7 @@ export class Game {
     const { tap } = this;
     if (keys && !tap.keys) {
       const settled = isLasting(this.currentEmote);
-      const stands = this.body.grounded && !this.controls.run && !this.isTouching && this.speed < WALK_SPEED / 4;
+      const stands = this.body.grounded && !this.controls.hurries && !this.isTouching && this.speed < WALK_SPEED / 4;
       const turns = settled || Math.abs(turn(this.yaw, yaw)) > TAP.ahead;
       tap.left = stands && turns ? TAP.seconds : 0;
     } else {

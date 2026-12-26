@@ -36,6 +36,8 @@ export interface Settings {
   sensitivity: number;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
   walkSide: 'left' | 'right';
+  /** Whether the player holds a key to run, or presses it to start and again to stop. */
+  run: 'hold' | 'toggle';
   /** The key for everything that has one. */
   keys: Keys;
   /** How loud everything is, in percent, voices too, and how loud each kind of sound is next to that. */
@@ -119,6 +121,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SENSITIVITY.usual,
   walkSide: 'left',
+  run: 'hold',
   keys: USUAL_KEYS,
   mainVolume: 100,
   natureVolume: 100,
@@ -199,6 +202,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
     (_, steps) => SENSITIVITY.least + steps * SENSITIVITY.step,
   ),
   walkSide: ['left', 'right'],
+  run: ['hold', 'toggle'],
   mainVolume: PERCENT,
   natureVolume: PERCENT,
   worldVolume: PERCENT,
