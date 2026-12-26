@@ -1480,7 +1480,8 @@ export class Game {
     );
     this.farShadows.update([...this.others.values()].map(({ cat }) => cat));
     this.shareShadows(seconds);
-    this.portraits.takeWaiting(this.renderer);
+    // Until everyone is there, the graphics card is busy with them, and would have the game wait for each picture
+    if (this.waiting.isEmpty) this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
     const draws = performance.now();
     this.card.start();

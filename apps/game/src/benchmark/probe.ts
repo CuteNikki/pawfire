@@ -1,5 +1,6 @@
 import type { Game } from '@/game/game';
 import type { World } from '@/game/world';
+import { nextFrame } from '@/next-frame';
 import type { Session } from '@/session';
 import { sounds } from '@/sound/sounds';
 
@@ -27,8 +28,6 @@ interface LongFrame extends PerformanceEntry {
     sourceCharPosition: number;
   }[];
 }
-
-export const nextFrame = () => new Promise<number>((done) => requestAnimationFrame(done));
 
 /** When the screen shows what's drawn now, which is more even than when the browser got around to it. */
 const screenTime = () => Number(document.timeline.currentTime ?? performance.now());

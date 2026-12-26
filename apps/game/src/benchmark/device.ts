@@ -1,6 +1,6 @@
 import { cardName } from '@/game/card-clock';
+import { nextFrame } from '@/next-frame';
 
-import { nextFrame } from './probe';
 import type { Machine } from './report';
 
 /** How many times the same is worked out, and how often that's tried, as something else may get in between. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { NECKWEAR, sameLook, type Look } from '@campfire/shared';
+import { nextFrame } from '@/next-frame';
 
 import { Cat } from './cat';
 import { catShapes } from './cat-shapes';
@@ -13,18 +14,56 @@ const PIXELS = 128;
 const FRAME = 1.16;
 const HEAD_HEIGHT = 0.79;
 const DISTANCE = 4;
-/** How much of a frame goes to taking them, in ms, for a whole menu to fill up quickly without the game stopping. */
-const BUDGET = 6;
+
+/**
+ * What was just drawn, from the lower left corner on. The graphics card is still busy with it then, and with everything
+ * before it, so this comes a few frames later instead of having the game wait.
+ */
+async function readDrawn(gl: WebGL2RenderingContext, width: number, height: number) {
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, width * height * 4, gl.STREAM_READ);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  // A lost graphics card never gets there, and says so
+  if (done) while (gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED) await nextFrame();
+  const pixels = new Uint8ClampedArray(width * height * 4);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixels);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.deleteBuffer(buffer);
+  gl.deleteSync(done);
+  return pixels;
+}
+
+/** The graphics card counts rows from the bottom, pictures from the top. */
+function upsideDown(pixels: Uint8ClampedArray, width: number) {
+  const turned = new Uint8ClampedArray(pixels.length);
+  const row = width * 4;
+  for (let at = 0; at < pixels.length; at += row) turned.set(pixels.subarray(at, at + row), pixels.length - at - row);
+  return turned;
+}
+
+/** One that the graphics card has nothing to do with, as it's read again right away. */
+function canvasOf(width: number, height: number) {
+  const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', {
+    willReadFrequently: true,
+  });
+  if (!context) throw new Error('There are no more canvases');
+  return context;
+}
 
 /** Somewhere to take pictures for the interface, in front of a plain wall. */
 export class Studio {
   readonly scene = new THREE.Scene();
   private sun = new THREE.DirectionalLight('#ffe6bf', 2.5);
-  private canvas = document.createElement('canvas');
 
-  constructor(width: number, height: number) {
-    this.canvas.width = width;
-    this.canvas.height = height;
+  constructor(
+    private width: number,
+    private height: number,
+  ) {
     this.scene.background = new THREE.Color('#f3cfa6');
 
     // Shadows, as toon materials take the sun for a lamp without them. There is nothing here to cast any.
@@ -36,21 +75,34 @@ export class Studio {
     this.scene.add(this.sun, new THREE.HemisphereLight('#cfe6f5', '#c9b48a', 1.65));
   }
 
+  /**
+   * Whether a picture is on its way back from the graphics card, in any of them. With a second one at the same time,
+   * browsers have the game wait for both, which takes twenty times as long.
+   */
+  static isBusy = false;
+
   /** A picture of what's in the scene, as a data URL. The renderer's canvas has to be drawn on again after this. */
-  take(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+  async take(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
     const { domElement } = renderer;
-    const { width, height } = this.canvas;
-    const whole = renderer.getSize(new THREE.Vector2());
+    const { width, height } = this;
+    const size = renderer.getSize(new THREE.Vector2());
     const share = Math.min(1, domElement.width / width, domElement.height / height);
     const [across, up] = [Math.floor(width * share), Math.floor(height * share)];
     const ratio = renderer.getPixelRatio();
     renderer.setViewport(0, 0, across / ratio, up / ratio);
     renderer.render(this.scene, camera);
-    renderer.setViewport(0, 0, whole.x, whole.y);
+    renderer.setViewport(0, 0, size.x, size.y);
 
-    // The renderer counts from the bottom, the canvas from the top
-    this.canvas.getContext('2d')?.drawImage(domElement, 0, domElement.height - up, across, up, 0, 0, width, height);
-    return this.canvas.toDataURL();
+    Studio.isBusy = true;
+    const pixels = await readDrawn(renderer.getContext() as WebGL2RenderingContext, across, up).finally(() => {
+      Studio.isBusy = false;
+    });
+    const picture = canvasOf(across, up);
+    picture.putImageData(new ImageData(upsideDown(pixels, across), across), 0, 0);
+    if (share === 1) return picture.canvas.toDataURL();
+    const whole = canvasOf(width, height);
+    whole.drawImage(picture.canvas, 0, 0, width, height);
+    return whole.canvas.toDataURL();
   }
 
   dispose() {
@@ -101,21 +153,15 @@ export class Portraits {
     return picture;
   }
 
-  /** Takes some of the pictures there are to take. The renderer's canvas has to be drawn on again after this. */
+  /** Takes one of the pictures there are to take, unless another one is still on its way. The renderer's canvas has to be drawn on again after this. */
   takeWaiting(renderer: THREE.WebGLRenderer) {
-    const start = performance.now();
-    while (performance.now() - start < BUDGET) {
-      // Whoever isn't sculpted yet has to wait a little longer
-      const at = this.waiting.findIndex(({ look }) => isShapeMade(look));
-      const [next] = at < 0 ? [] : this.waiting.splice(at, 1);
-      if (!next) return;
-      this.takeOne(renderer, next);
-    }
-  }
-
-  private takeOne(renderer: THREE.WebGLRenderer, next: (typeof this.waiting)[number]) {
+    if (Studio.isBusy) return;
+    // Whoever isn't sculpted yet has to wait a little longer
+    const at = this.waiting.findIndex(({ look }) => isShapeMade(look));
+    const [next] = at < 0 ? [] : this.waiting.splice(at, 1);
+    if (!next) return;
     this.cat.setLook(next.look);
-    next.done(this.studio.take(renderer, this.camera));
+    void this.studio.take(renderer, this.camera).then(next.done);
   }
 
   dispose() {

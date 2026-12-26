@@ -21,7 +21,7 @@ const isShoe = (find: Find): find is (typeof SHOES)[number] => (SHOES as readonl
 const exampleOf = (find: Find): Catch =>
   isShoe(find) ? { kind: 'boot', size: SIZE, style: SHOES.indexOf(find) } : { kind: find, size: SIZE, style: 0 };
 
-/** Takes pictures of what there is to catch, one in every frame. */
+/** Takes pictures of what there is to catch, one after the other. */
 export class FindPictures {
   private studio = new Studio(FIND_PICTURE.width, FIND_PICTURE.height);
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, DISTANCE * 2);
@@ -40,9 +40,9 @@ export class FindPictures {
     return promise;
   }
 
-  /** Takes one, if there's one to take. The renderer's canvas has to be drawn on again after this. */
+  /** Takes one, if there's one to take and no other is still on its way. The renderer's canvas has to be drawn on again after this. */
   takeWaiting(renderer: THREE.WebGLRenderer) {
-    const next = this.waiting.shift();
+    const next = Studio.isBusy ? undefined : this.waiting.shift();
     if (!next) return;
     const prize = new Prize(exampleOf(next.find));
     prize.mesh.rotation.set(TURN.pitch, TURN.yaw, 0);
@@ -61,7 +61,7 @@ export class FindPictures {
     this.camera.updateProjectionMatrix();
 
     scene.overrideMaterial = next.known ? null : this.shape;
-    next.done(this.studio.take(renderer, this.camera));
+    void this.studio.take(renderer, this.camera).then(next.done);
     prize.dispose();
   }
 

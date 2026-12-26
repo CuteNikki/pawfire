@@ -1,10 +1,11 @@
+import { nextFrame } from '@/next-frame';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { askServer, emptyFrames, readMachine, timeArithmetic } from './device';
 import { mean, middle, refreshOf, summarize } from './frames';
 import { partsOf } from './leave-out';
-import { nextFrame, Probe } from './probe';
+import { Probe } from './probe';
 import { AGAIN, type Flat, type Loading, type Report, type SceneResult } from './report';
 import { Actor, COST_SCENE, LAST, QUALITY_SCENE, SCENES, TRIED, type Scene } from './scenes';
 import type { Stage } from './stage';

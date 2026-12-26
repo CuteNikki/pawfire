@@ -17,6 +17,10 @@ export class Waiting {
     return this.players.shift();
   }
 
+  get isEmpty() {
+    return !this.players.length;
+  }
+
   clear() {
     this.players = [];
   }

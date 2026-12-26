@@ -27,9 +27,11 @@ test('whoever is closest comes first, as they are by then', () => {
   waiting.add([playerAt(0, 9), playerAt(1, 2), playerAt(2, 5)], { x: 0, z: 0 });
   expect(waiting.take()?.id).toBe('p1');
   waiting.handle({ type: 'left', id: 'p2' });
+  expect(waiting.isEmpty).toBe(false);
   waiting.handle({ type: 'light', id: 'p0', on: true });
   const pose = { x: 8, y: 0, z: 0, yaw: 0, speed: 2, grounded: true };
   waiting.handle({ type: 'moves', time: 1, moves: [[0, pose]] });
   expect(waiting.take()).toMatchObject({ id: 'p0', light: true, emote: null, pose });
   expect(waiting.take()).toBeUndefined();
+  expect(waiting.isEmpty).toBe(true);
 });
