@@ -103,7 +103,10 @@ export function PanelGroup({ group: { lines } }: Props) {
   );
 }
 
-/** On top of the world while it's closed, like the speech bubbles there. */
+/**
+ * On top of the world while it's closed, like the speech bubbles there. They point to the face, which is at the edge of
+ * the screen that the chat is at: the bottom, or the top on phones.
+ */
 export function BubbleGroup({ group: { lines } }: Props) {
   const [first] = lines;
   if (!first) return null;
@@ -122,14 +125,14 @@ export function BubbleGroup({ group: { lines } }: Props) {
     );
   }
   return (
-    <li className='flex max-w-full items-end gap-1.5 touch:small:landscape:nth-last-[n+3]:hidden'>
+    <li className='flex max-w-full items-end gap-1.5 touch:items-start touch:small:landscape:nth-last-[n+3]:hidden'>
       <Face from={from} className='shadow-md' />
       <div className='flex min-w-0 flex-col items-start gap-1'>
         {lines.map((line, i) => (
           <div
             key={line.key}
             className={cn(
-              'max-w-full rounded-xl bg-card px-3 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md last:rounded-bl-sm',
+              'max-w-full rounded-xl bg-card px-3 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md last:rounded-bl-sm touch:first:rounded-tl-sm touch:last:rounded-bl-xl',
               line.tone === 'whisper' && 'bg-accent text-accent-foreground',
             )}
           >
