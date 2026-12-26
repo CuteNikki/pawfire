@@ -1,5 +1,5 @@
 import { Headset, Lock, SendHorizontal, UsersRound, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import {
@@ -64,6 +64,7 @@ import type { Session } from '@/session';
 import { addLine, myRole, useStore, type Whispered } from '@/store';
 
 import { statusOf } from './friends';
+import { keepsFocus } from './keep-focus';
 import { whereIs } from './party';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
 import { useKey } from './use-key';
@@ -127,9 +128,6 @@ const WITH_NAME: readonly Command['name'][] = [
 
 /** For a label elsewhere to open it. */
 export const CHAT_INPUT = 'chat-input';
-
-/** For buttons next to the text field: on phones, the keyboard would close without it. */
-const keepFocus = (event: PointerEvent) => event.preventDefault();
 
 /** Where messages, whispers and commands are typed. */
 export function ChatField({ session }: { session: Session }) {
@@ -526,7 +524,7 @@ export function ChatField({ session }: { session: Session }) {
               size='icon-xs'
               className='rounded-full'
               aria-label='Talk to everyone again'
-              onPointerDown={keepFocus}
+              {...keepsFocus}
               onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
             >
               <X />
@@ -589,7 +587,7 @@ export function ChatField({ session }: { session: Session }) {
             event.preventDefault();
           }}
         />
-        <Button type='submit' size='icon-sm' className='rounded-full' aria-label='Send' onPointerDown={keepFocus}>
+        <Button type='submit' size='icon-sm' className='rounded-full' aria-label='Send' {...keepsFocus}>
           <SendHorizontal />
         </Button>
       </form>

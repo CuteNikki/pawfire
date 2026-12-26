@@ -4,6 +4,7 @@ import { clockTime, hourIn } from '@campfire/shared';
 import { aboutWord, RULES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
 
+import { keepsFocus } from './keep-focus';
 import { Picture } from './picture';
 
 /** How many there are at most. More are found by typing on. */
@@ -66,8 +67,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
             aria-selected={i === selected}
             tabIndex={-1}
             className='group/option flex cursor-pointer scroll-m-1.5 flex-col justify-center rounded-lg px-2.5 py-1.5 text-left hover:bg-accent aria-selected:bg-accent touch:small:landscape:scroll-m-0 touch:small:landscape:py-0.5'
-            // The text field keeps the focus
-            onPointerDown={(event) => event.preventDefault()}
+            {...keepsFocus}
             onClick={() => onPick(suggestion)}
           >
             {suggestion.kind === 'command' && (
