@@ -197,9 +197,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
                 className={cn('shadow-md', KEY_IN.pill)}
                 onClick={() => (treat ? session.acceptFood() : session.touch('hug'))}
               >
-                <span className='text-foreground empty:hidden'>
-                  <ActionKey action='accept' button='east' />
-                </span>
+                <ActionKey action='accept' button='east' />
                 {treat ? <Utensils aria-hidden /> : <Heart aria-hidden />}
                 {treat ? `Take ${treat}` : 'Hug'}
               </Button>

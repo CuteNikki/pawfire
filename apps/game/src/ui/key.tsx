@@ -42,7 +42,7 @@ export const KEY_IN = {
 /** A key on the keyboard, a button of the controller, or what to do with a finger. */
 export function Key({ children, button }: { children?: string; button?: Button }) {
   return (
-    <kbd className='inline-flex h-6 items-center rounded-md border border-input bg-muted px-2 font-sans font-bold'>
+    <kbd className='inline-flex h-6 items-center rounded-md border border-input bg-muted px-2 font-sans font-bold text-foreground'>
       {button ? <ButtonName button={button} /> : children}
     </kbd>
   );
