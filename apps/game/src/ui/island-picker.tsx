@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 import { IslandMap } from './island-map';
-import { Choices } from './options';
+import { PickRow, Rows, WideRow } from './rows';
 import { Sure } from './sure';
 
 type Picked = Pick<CampDetails, 'island' | 'seed'>;
@@ -15,7 +15,7 @@ const ISLAND_NAMES: Record<IslandSize, string> = { small: 'Small', medium: 'Medi
 const ABOUT: Record<IslandSize, string> = {
   small: 'Everything is close by.',
   medium: 'With a lookout, a beach and a river.',
-  large: 'With two docks, and smaller camps to find.',
+  large: 'With two docks and smaller camps.',
   huge: "As big as everyone's island.",
 };
 /** Digits of the largest seed. */
@@ -39,10 +39,7 @@ function SeedField({ seed, onChange }: { seed: number; onChange: (seed: number) 
   }, [typed]);
 
   return (
-    <div className='grid gap-2'>
-      <label htmlFor={id} className='text-sm leading-normal font-bold'>
-        Seed
-      </label>
+    <WideRow label='Seed' htmlFor={id} about='The same number always makes the same island, one of each size.'>
       <Input
         id={id}
         value={typed ?? `${seed}`}
@@ -55,8 +52,7 @@ function SeedField({ seed, onChange }: { seed: number; onChange: (seed: number) 
           setTyped(null);
         }}
       />
-      <p className='text-sm text-muted-foreground'>The same number always makes the same island, one of each size.</p>
-    </div>
+    </WideRow>
   );
 }
 
@@ -87,18 +83,19 @@ export function IslandPicker({
   return (
     <>
       <IslandMap island={landOf(shown)} compares className='w-full' />
-      <div className='grid content-start gap-4'>
-        <div className='grid gap-2'>
-          <Choices
+      {/* The rows go by the room next to the map */}
+      <div className='@container grid grid-cols-1 content-start gap-4'>
+        <Rows>
+          <PickRow
             label='Size'
+            about={ABOUT[shown.island]}
             names={ISLAND_NAMES}
             options={ISLAND_SIZES}
-            short
             value={shown.island}
             onChange={(island) => show({ ...shown, island })}
           />
-          <p className='text-sm text-muted-foreground'>{ABOUT[shown.island]}</p>
-        </div>
+          <SeedField seed={shown.seed} onChange={(seed) => show({ ...shown, seed })} />
+        </Rows>
         <div className='grid grid-cols-2 gap-2 *:font-bold'>
           <Button
             type='button'
@@ -116,7 +113,6 @@ export function IslandPicker({
             </Button>
           )}
         </div>
-        <SeedField seed={shown.seed} onChange={(seed) => show({ ...shown, seed })} />
         {!isNew &&
           (asking && isOther ? (
             <Sure
