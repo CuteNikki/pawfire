@@ -252,6 +252,9 @@ export const hiddenAt = (closest: number, wider = 0) => `float hiddenAt(vec3 see
   return max(hidden, 1.0 - smoothstep(${(1 + wider * 5).toFixed(2)}, ${(1.2 + wider * 5).toFixed(2)}, length(seen)));
 }`;
 
+/** What the same material without any holes defines, for where nothing is in the way. */
+export const WHOLE = 'WHOLE';
+
 /**
  * Leaves out what's between the camera and the player, so that they can see themselves in the woods, up to
  * `closest` metres in front of them. Drawn lines need to clear a little `wider`, or they are all that's left at the edge.
@@ -270,9 +273,11 @@ export const seeThrough = <Material extends THREE.Material>(material: Material, 
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-        // With a soft edge of ever fewer dots
-        float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        if (hiddenAt(seen, sight) > dots) discard;`,
+        #ifndef ${WHOLE}
+          // With a soft edge of ever fewer dots
+          float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (hiddenAt(seen, sight) > dots) discard;
+        #endif`,
       );
   });
 

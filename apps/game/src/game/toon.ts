@@ -131,6 +131,14 @@ export function makeOutline(width = OUTLINE_WIDTH) {
   return material;
 }
 
+/** Another one of a line, whatever was changed about it, that comes and goes with all others. */
+export function outlineLike(line: THREE.Material) {
+  const other = line.clone();
+  other.visible = linesShown;
+  lines.add(other);
+  return other;
+}
+
 export const isLineMaterial = (material: THREE.Material) => lines.has(material);
 /** Whether a mesh is only the line around another one. */
 export const isLine = ({ material }: THREE.Mesh) => !Array.isArray(material) && isLineMaterial(material);

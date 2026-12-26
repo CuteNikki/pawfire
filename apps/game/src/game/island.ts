@@ -10,6 +10,7 @@ import { makeDeck } from './decks';
 import { Flames } from './fire';
 import { FireLight, keepStill } from './fire-light';
 import { Buoys, makeRack } from './floatie';
+import { GivingWay } from './giving-way';
 import { isLit, land } from './here';
 import { CLEARS, outside } from './outside';
 import { Plants } from './plants';
@@ -61,6 +62,7 @@ export class Island {
   private spots = new Spots(this.air);
   private scenery = new Scenery();
   private fires = land.props.filter(({ kind }) => kind === 'campfire').map((prop, i) => new Fire(prop, i));
+  readonly givingWay: GivingWay;
   /** There's only one of them, as it's a lot to draw: it's in the fire that is the closest. */
   readonly fireLight = new FireLight(this.fires[0] as Fire);
 
@@ -94,6 +96,7 @@ export class Island {
     keepStill(this.root);
     for (const object of made) this.scenery.add(object);
     this.root.add(...this.fires.map(({ root }) => root), this.fireLight.light, this.spots.root);
+    this.givingWay = new GivingWay(this.root);
   }
 
   /** How windy it is, from 0 to 1. The sea gets rough in a storm. */
@@ -122,6 +125,7 @@ export class Island {
     this.sea.follow(camera.position);
     for (const part of [this.terrain, this.plants, ...this.trees]) part.look(camera.position);
     this.scenery.look(camera.position);
+    this.givingWay.look(camera.position, eyes);
     const time = this.air.time.value;
     for (const fire of this.fires) fire.update(time, seconds);
     this.buoys.update(time, camera.position);
@@ -140,6 +144,7 @@ export class Island {
 
   dispose() {
     this.scenery.dispose();
+    this.givingWay.dispose();
     disposeTree(this.root);
     this.plants.dispose();
     for (const crowd of this.trees) crowd.dispose();

@@ -522,15 +522,25 @@ export class Game {
    * ready for one thing after the other, with everything else standing still meanwhile.
    */
   async start() {
-    const { renderer, scene, listeners } = this;
+    const { renderer, listeners } = this;
     // React makes everything twice while developing, and takes the first one away at once
     await Promise.resolve();
     if (listeners.signal.aborted) return;
-    // Not every browser tells when it's done
-    if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, this.orbit.camera);
-    else renderer.compile(scene, this.orbit.camera);
+    await this.prepare();
     if (listeners.signal.aborted) return;
     renderer.setAnimationLoop(() => this.isDue() && this.frame());
+  }
+
+  /** Has the graphics card get ready for everything on the island, also for how it looks while it gives way to the player. */
+  private async prepare() {
+    const { renderer, scene, orbit } = this;
+    // Not every browser tells when it's done
+    const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
+    const ready = (['whole', 'clear'] as const).map((kind) => {
+      this.world.island.givingWay.setAll(kind);
+      return canTell ? renderer.compileAsync(scene, orbit.camera) : renderer.compile(scene, orbit.camera);
+    });
+    await Promise.all(ready);
   }
 
   /** Before playing, dragging turns the cat around instead of the camera. */
@@ -582,7 +592,7 @@ export class Game {
     this.scene.add(this.world.root);
     this.setSettings(this.settings);
     // Both use the same shaders, which are kept for as long as something needs them
-    requestAnimationFrame(() => before.dispose());
+    requestAnimationFrame(() => void this.prepare().finally(() => before.dispose()));
   }
 
   /** Those whose names show even if others' don't. */
