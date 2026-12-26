@@ -9,6 +9,9 @@ const BUDGET = 2;
  * as the browser still has them from the last time, there are twice as many the next time, and only one if not.
  */
 const AT_ONCE = { most: 16, time: 24 };
+/** While the game loads: how often it's asked whether they are done, and for how long the page stands still, in ms. */
+const POLL = 10;
+const AT_A_TIME = 30;
 
 /** Whether light falls on it, as opposed to outlines, glows and all else that looks the same in the dark. */
 const isLit = (material: THREE.Material) =>
@@ -44,7 +47,7 @@ class Queue extends THREE.Object3D {
  * Has everything ready that shadows are drawn with, also of what isn't there yet, or for lights that have none so far.
  * Three.js only makes those shaders once the first of its kind is drawn, and has the game wait for them.
  */
-export async function makeCasters(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+export function makeCasters(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
   const casters = new Map<THREE.Material, THREE.Mesh>();
   scene.traverse((part) => {
     if (!(part instanceof THREE.Mesh) || !part.castShadow) return;
@@ -54,18 +57,45 @@ export async function makeCasters(renderer: THREE.WebGLRenderer, scene: THREE.Sc
   // Shaders for the screen would be other ones
   const target = new THREE.WebGLRenderTarget(1, 1);
   renderer.setRenderTarget(target);
-  const ready = [...casters].map(([caster, mesh]) => {
+  for (const [caster, mesh] of casters) {
     const { material } = mesh;
     mesh.material = caster;
-    const done = renderer.compileAsync(new Queue([mesh], () => true), camera, scene);
+    renderer.compile(new Queue([mesh], () => true), camera, scene);
     mesh.material = material;
     // Or the first shadow would ask for a shader once more, and get another one if the lights have changed by then
     (renderer.properties.get(caster) as { __version: number }).__version = caster.version;
-    return done;
-  });
+  }
   renderer.setRenderTarget(null);
   target.dispose();
-  await Promise.all(ready);
+}
+
+type Program = NonNullable<THREE.WebGLRenderer['info']['programs']>[number];
+
+/** Tells whether a shader is done, without waiting for it. Not every browser can, and those only have them all done at once. */
+function doneTeller(renderer: THREE.WebGLRenderer) {
+  const gl = renderer.getContext();
+  const parallel = renderer.extensions.get('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+  return ({ program }: Program) =>
+    !parallel || gl.getProgramParameter(program as WebGLProgram, parallel.COMPLETION_STATUS_KHR) !== false;
+}
+
+/**
+ * Waits for all shaders there are, and asks the browser for all there is to know about each. It would be asked when the
+ * first thing is drawn with one, and only answers once everything before that is drawn, which takes phones many frames.
+ */
+export async function finishShaders(renderer: THREE.WebGLRenderer) {
+  const isDone = doneTeller(renderer);
+  const pause = (time: number) => new Promise((done) => setTimeout(done, time));
+  const waiting = [...(renderer.info.programs ?? [])];
+  while (!waiting.every(isDone)) await pause(POLL);
+  let start = performance.now();
+  for (const program of waiting) {
+    // It may be gone again by now
+    if (renderer.info.programs?.includes(program)) program.getUniforms();
+    if (performance.now() - start < AT_A_TIME) continue;
+    await pause(0);
+    start = performance.now();
+  }
 }
 
 interface Making {
@@ -87,15 +117,12 @@ interface Making {
 export async function makeShaders({ renderer, scene, camera, root, onlyLit = false, pose }: Making) {
   const { programs } = renderer.info;
   if (!programs) return;
-  const gl = renderer.getContext();
-  const parallel = renderer.extensions.get('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+  const isDone = doneTeller(renderer);
   const things: THREE.Object3D[] = [];
   root.traverse((part) => {
     if (isDrawn(part) && (!onlyLit || [part.material].flat().every(isLit))) things.push(part);
   });
 
-  const isDone = ({ program }: (typeof programs)[number]) =>
-    !parallel || gl.getProgramParameter(program as WebGLProgram, parallel.COMPLETION_STATUS_KHR) !== false;
   let [known, start, count] = [0, 0, 1];
   const queue = new Queue(things, () => programs.length >= known + count || performance.now() - start > BUDGET);
   await nextFrame();

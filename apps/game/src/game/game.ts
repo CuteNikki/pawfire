@@ -105,7 +105,7 @@ import { isInPuddle } from './puddles';
 import { ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
-import { makeCasters, makeShaders } from './shader-maker';
+import { finishShaders, makeCasters, makeShaders } from './shader-maker';
 import { findCastersOnce } from './shadow-pass';
 import { makeShapes, stopMakingShapes } from './shape-maker';
 import { Sky } from './sky';
@@ -559,26 +559,16 @@ export class Game {
       }
       sendPictures(renderer, root);
     };
-    const ready = this.getReady(scene, (kind) => {
+    for (const kind of KINDS) {
       island.givingWay.setAll(kind);
       decorations.setAll(kind);
-    });
+      renderer.compile(scene, this.orbit.camera);
+    }
+    sendPictures(renderer, scene);
     // Only now, as shaders are made for the lights and shadows there are
     this.portraits.prepare(renderer, scene);
-    await Promise.all([ready, makeCasters(renderer, scene, this.orbit.camera)]);
-  }
-
-  /** The same for one thing in the scene, or all of it. `setAll` has it give way, or not. */
-  private async getReady(root: THREE.Object3D, setAll: (kind: 'clear' | 'whole') => void) {
-    const { renderer, scene, orbit } = this;
-    // Not every browser tells when it's done
-    const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
-    const ready = KINDS.map((kind) => {
-      setAll(kind);
-      return canTell ? renderer.compileAsync(root, orbit.camera, scene) : renderer.compile(root, orbit.camera, scene);
-    });
-    sendPictures(renderer, root);
-    await Promise.all(ready);
+    makeCasters(renderer, scene, this.orbit.camera);
+    await finishShaders(renderer);
   }
 
   /** Before playing, dragging turns the cat around instead of the camera. */
