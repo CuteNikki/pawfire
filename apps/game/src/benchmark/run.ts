@@ -15,6 +15,8 @@ import { endTrail, leaveTrail } from './trail';
 const USUAL = { settles: 1.5, lasts: 4 };
 /** The same for each quality. */
 const QUALITY = { settles: 1.5, lasts: 3 };
+/** How often it looks whether the lights have changed, in seconds. */
+const LOOKS = 0.1;
 /** How long the browser is looked at on its own, in seconds. */
 const EMPTY = 2;
 /** How many frames are drawn without waiting for the screen. */
@@ -94,7 +96,7 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
   const awake = await navigator.wakeLock?.request('screen').catch(() => null);
 
   let [at, step] = ['', 0];
-  const steps = SCENES.length + TRIED.length + 4;
+  const steps = SCENES.length + TRIED.length + 5;
   /** Goes on with the next step, unless it's over. */
   const begin = (name: string) => {
     over.signal.throwIfAborted();
@@ -114,6 +116,11 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
     }
   };
 
+  const areLightsSet = () => {
+    const [{ settings }, lit] = [useStore.getState(), game['lit']];
+    return lit?.shadows === settings.shadows && lit.lamps === settings.lamps;
+  };
+
   const play = async (scene: Scene, name = scene.name): Promise<SceneResult | null> => {
     const { settles = USUAL.settles, lasts = USUAL.lasts } = scene;
     for (;;) {
@@ -129,6 +136,8 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
       await scene.begin(actor);
       const from = performance.now();
       if (settles) await go(scene, from, settles);
+      // The lights change a little later than all else, once their shaders are made
+      while (!areLightsSet()) await go(scene, from, LOOKS);
       const arrived = probe.read();
       probe.record();
       await go(scene, from, lasts);
@@ -140,6 +149,7 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
       const { slowest, hitches, hitchCount } = summarize(arrived.frames, report.refresh);
       return {
         name,
+        loads: scene.loads ?? false,
         arriving: { slowest, hitches, hitchCount, tasks: arrived.tasks },
         played: summarize(frames, report.refresh),
         flat,
@@ -219,14 +229,17 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
       if (result) report.scenes.push(result);
     }
 
-    for (const [i, { name, quality }] of TRIED.entries()) {
+    begin(QUALITY_SCENE.name);
+    actor.setSky(QUALITY_SCENE.sky ?? {});
+    await QUALITY_SCENE.begin(actor);
+    await go(QUALITY_SCENE, performance.now(), USUAL.settles);
+    for (const { name, quality } of TRIED) {
       begin(`Quality: ${name}`);
-      actor.set(quality);
-      const scene = { ...QUALITY_SCENE, ...QUALITY, ...(i > 0 && { begin: () => undefined }) };
-      const result = await play(scene);
+      // Everyone is there already, so it's only about the change
+      const result = await play({ ...QUALITY_SCENE, ...QUALITY, begin: () => actor.set(quality) });
       if (!result) continue;
-      const { played, flat } = result;
-      report.qualities.push({ name, fps: played.fps, low: played.low, flat });
+      const { played, flat, arriving } = result;
+      report.qualities.push({ name, fps: played.fps, low: played.low, flat, arriving });
     }
     actor.resetQuality();
 

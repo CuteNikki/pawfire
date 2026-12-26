@@ -120,6 +120,8 @@ export interface Scene {
   /** How long it takes until things are as they stay, and how long it's looked at then, in seconds. */
   settles?: number;
   lasts?: number;
+  /** Whether it begins with the loading screen, where it's fine to wait. */
+  loads?: boolean;
   /** Gets what it needs before anything is measured. Without that, the scene is left out. */
   prepare?(actor: Actor): Promise<void>;
   /** Gets there. All of that counts as arriving. */
@@ -316,6 +318,7 @@ export const SCENES: readonly Scene[] = [
   },
   {
     name: 'On another island',
+    loads: true,
     begin: async (actor) => {
       await actor.arrive(10, { island: 'large', seed: 42 });
       actor.putAt(land.fires[0] ?? land.spawn);
@@ -324,6 +327,7 @@ export const SCENES: readonly Scene[] = [
   },
   {
     name: 'Back on the first island',
+    loads: true,
     begin: async (actor) => {
       await actor.arrive(0);
       actor.putAt(land.fires[0] ?? land.spawn);

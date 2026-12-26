@@ -69,10 +69,14 @@ export interface Played {
   /** The worst ones, in the order they came in, and how many there were in all. */
   hitches: Hitch[];
   hitchCount: number;
+  /** How many of them came from something else than the game, which was done long before. */
+  foreign: number;
 }
 
 /** A frame is a hitch if it takes this many times as long as usual, and at least so many ms longer. */
 const HITCH = { times: 2, longer: 6 };
+/** Up to this share of a hitch, the game is not what it's from. */
+const OWN = 0.5;
 /** How many hitches are told about, and how many parts of each. */
 const TOLD = { hitches: 6, parts: 3 };
 /** Parts that take less than this, in ms, aren't worth a word. */
@@ -127,5 +131,6 @@ export function summarize(frames: readonly Frame[], refresh: number): Played {
       .toSorted((a, b) => a.at - b.at)
       .map(({ spent, ...frame }) => ({ ...frame, most: largest(spent).slice(0, TOLD.parts) })),
     hitchCount: hitches.length,
+    foreign: hitches.filter(({ gap, work, page }) => work + page < gap * OWN).length,
   };
 }

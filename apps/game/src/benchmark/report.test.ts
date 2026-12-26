@@ -13,9 +13,12 @@ const played = (gaps: number[]) =>
 const times = (count: number, gap: number) => Array.from({ length: count }, () => gap);
 const SMOOTH = times(200, 1000 / 60);
 
+const ARRIVING = { slowest: 0, hitches: [], hitchCount: 0, tasks: [] };
+
 const scene = (name: string, gaps = SMOOTH, change: Partial<SceneResult> = {}): SceneResult => ({
   name,
-  arriving: { slowest: 0, hitches: [], hitchCount: 0, tasks: [] },
+  loads: false,
+  arriving: ARRIVING,
   played: played(gaps),
   flat: { all: 5, busy: 3 },
   drawn: {
@@ -79,6 +82,30 @@ describe('What the benchmark found', () => {
 
   test('names those that stutter', () => {
     expect(found({ scenes: [scene('Camp'), scene('Night', [...SMOOTH, 300])] })).toContain('stutters in "Night"');
+  });
+
+  test('names the change that stops the game the longest, but not behind the loading screen', () => {
+    const arriving = (slowest: number) => ({ ...ARRIVING, slowest });
+    const scenes = [scene('Camp'), scene('Night', SMOOTH, { arriving: arriving(160) })];
+    expect(found({ scenes })).toContain('once, for up to 160 ms at the beginning of "Night"');
+    const [frames, flat] = [
+      { fps: 60, low: 60 },
+      { all: 5, busy: 3 },
+    ];
+    const qualities = [{ name: 'low', ...frames, flat, arriving: arriving(900) }];
+    expect(found({ scenes, qualities })).toContain('2 times, for up to 900 ms at the beginning of the change to low');
+    expect(found({ scenes: [scene('Island', SMOOTH, { loads: true, arriving: arriving(1500) })] })).toBe('');
+  });
+
+  test('tells pauses of the game from those of everything else', () => {
+    const paused = (work: number) =>
+      ['Camp', 'Night', 'Sea'].map((name) => {
+        const gaps = [...times(200, 3), ...times(4, 15)];
+        const frames = gaps.map((gap) => ({ at: 0, gap, work, page: 0, spent: [], shaders: 0, pictures: 0 }));
+        return scene(name, [], { played: summarize(frames, 1000 / 360) });
+      });
+    expect(found({ scenes: paused(1) })).toContain("in 3 of 3 scenes that don't come from the game");
+    expect(found({ scenes: paused(12) })).toBe('');
   });
 
   test('tells that the browser has no graphics card, no https, or saves power', () => {

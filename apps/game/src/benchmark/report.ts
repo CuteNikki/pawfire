@@ -78,10 +78,15 @@ export interface Between {
   sound: number | null;
 }
 
+/** How it went right after something changed, where everything is new. */
+export type Arriving = Pick<Played, 'slowest' | 'hitches' | 'hitchCount'> & { tasks: LongTask[] };
+
 export interface SceneResult {
   name: string;
-  /** How it went right after getting there, where everything is new, and then once it wasn't anymore. */
-  arriving: Pick<Played, 'slowest' | 'hitches' | 'hitchCount'> & { tasks: LongTask[] };
+  /** Whether it began with the loading screen. */
+  loads: boolean;
+  /** How it went right after getting there, and then once nothing was new anymore. */
+  arriving: Arriving;
   played: Played;
   flat: Flat;
   drawn: Drawn;
@@ -109,7 +114,7 @@ export interface Report {
   refresh: number;
   scenes: SceneResult[];
   /** The same scene with each quality. */
-  qualities: { name: string; fps: number; low: number; flat: Flat }[];
+  qualities: { name: string; fps: number; low: number; flat: Flat; arriving: Arriving }[];
   /** What each part of the game costs: how much faster a frame is without it, and how far apart the tries were, in ms. */
   costs: { name: string; saves: Flat; apart: number }[];
   /** The answers of the server, in ms, or null if it couldn't be reached. */
@@ -124,6 +129,10 @@ export interface Report {
 const OF_SCREEN = 0.85;
 /** Fewer than this in the slowest hundredth of them can be felt. */
 const UNEVEN = 30;
+/** When something changes, the game may take this long for a frame, in ms, until that feels like it stops. */
+const STOPS = 100;
+/** In how many scenes there have to be how many pauses that aren't the game's for them to be worth a word. */
+const FOREIGN = { scenes: 3, each: 3 };
 /** Up to how many scenes are named that stutter. */
 const NAMED = 3;
 /** Browsers don't show more than this, in frames a second, on phones that save power. */
@@ -189,6 +198,23 @@ export function findingsOf(report: Report): string[] {
     found.push(`It's fast enough, but stutters in ${new Intl.ListFormat('en').format(names)}.`);
   }
 
+  const changes = [
+    ...scenes.filter(({ loads }) => !loads).map(({ name, arriving }) => ({ name: `"${name}"`, arriving })),
+    ...report.qualities.map(({ name, arriving }) => ({ name: `the change to ${name} quality`, arriving })),
+  ].filter(({ arriving }) => arriving.slowest >= STOPS);
+  const [longest] = changes.toSorted((a, b) => b.arriving.slowest - a.arriving.slowest);
+  if (longest) {
+    const often = changes.length > 1 ? `${changes.length} times` : 'once';
+    found.push(
+      `The game stops for a moment when a lot changes at once: ${often}, for up to ${Math.round(longest.arriving.slowest)} ms at the beginning of ${longest.name}.`,
+    );
+  }
+  const paused = scenes.filter(({ played }) => played.foreign >= FOREIGN.each);
+  if (paused.length >= FOREIGN.scenes)
+    found.push(
+      `There are short pauses in ${paused.length} of ${scenes.length} scenes that don't come from the game. The browser or something else on your device was busy, so close other programs and tabs and run it again.`,
+    );
+
   const broken = scenes.filter(({ between: { sound } }) => sound !== null && sound < HEARD);
   if (broken.length) {
     const [worst] = broken.toSorted((a, b) => (a.between.sound ?? 1) - (b.between.sound ?? 1));
@@ -231,6 +257,11 @@ const describeTask =
   ({ at, time, scripts }: LongTask) =>
     `${what}: ${inMs(time)} at ${(at / 1000).toFixed(1)} s${scripts.map((one) => `, ${one}`).join('')}`;
 
+const describeArriving = ({ hitches, hitchCount, tasks }: Arriving) => [
+  ...hitches.map((hitch) => `arriving (${hitchCount}): ${describeHitch(hitch)}`),
+  ...tasks.map(describeTask('task while arriving')),
+];
+
 function describeScene({ name, arriving, played, flat, drawn, card, tasks, arithmetic, between }: SceneResult) {
   const stays = played.stays
     .filter(([, share]) => share >= 0.005)
@@ -245,8 +276,8 @@ function describeScene({ name, arriving, played, flat, drawn, card, tasks, arith
       .slice(0, 10)
       .map(([part, time]) => `${part} ${time.toFixed(2)}`)
       .join(', ')}`,
-    ...arriving.hitches.map((hitch) => `arriving (${arriving.hitchCount}): ${describeHitch(hitch)}`),
-    ...arriving.tasks.map(describeTask('task while arriving')),
+    ...describeArriving(arriving),
+    ...(played.foreign ? [`${played.foreign} of ${played.hitchCount} hitches aren't the game's`] : []),
     ...played.hitches.map((hitch) => `hitch (${played.hitchCount}): ${describeHitch(hitch)}`),
     ...tasks.map(describeTask('task')),
   ];
@@ -268,7 +299,7 @@ export function textOf(report: Report): string {
   const { stopped, errors } = report;
   const found = findingsOf(report);
   return [
-    `# Pawfire benchmark, ${at}, build ${build}`,
+    `# Pawfire benchmark, ${at} UTC, build ${build} UTC`,
     ...(stopped ? [`ended early at "${stopped.at}": ${stopped.why}${stopped.error ? `, ${stopped.error}` : ''}`] : []),
     ...found.map((one) => `- ${one}`),
     ...errors.map((one) => `error: ${one}`),
@@ -293,11 +324,12 @@ export function textOf(report: Report): string {
       : 'server: no answer',
     '',
     ...table([
-      ['FPS', '1% low', 'slowest', 'game', 'page', 'GPU', 'flat', 'scene'],
-      ...scenes.map(({ name, played, card, flat }) => [
+      ['FPS', '1% low', 'slowest', 'at first', 'game', 'page', 'GPU', 'flat', 'scene'],
+      ...scenes.map(({ name, loads, played, arriving, card, flat }) => [
         played.fps.toFixed(0),
         played.low.toFixed(0),
         played.slowest.toFixed(1),
+        loads ? 'loading' : arriving.slowest.toFixed(1),
         played.work.toFixed(1),
         played.page.toFixed(1),
         card?.toFixed(1) ?? '-',
@@ -309,10 +341,11 @@ export function textOf(report: Report): string {
       ? [
           '',
           ...table([
-            ['FPS', '1% low', 'flat', 'busy', 'quality'],
-            ...qualities.map(({ name, fps, low, flat }) => [
+            ['FPS', '1% low', 'at first', 'flat', 'busy', 'quality'],
+            ...qualities.map(({ name, fps, low, flat, arriving }) => [
               fps.toFixed(0),
               low.toFixed(0),
+              arriving.slowest.toFixed(1),
               flat.all.toFixed(1),
               flat.busy.toFixed(1),
               name,
@@ -333,5 +366,6 @@ export function textOf(report: Report): string {
         ]
       : []),
     ...scenes.flatMap((scene) => ['', ...describeScene(scene)]),
+    ...qualities.flatMap(({ name, arriving }) => ['', `## Change to ${name}`, ...describeArriving(arriving)]),
   ].join('\n');
 }
