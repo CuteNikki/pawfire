@@ -711,9 +711,15 @@ function makeMushrooms(room: Room, red: boolean) {
     color.set('#fff').multiplyScalar(between(random, 0.92, 1.05));
     return true;
   };
+  const simple = mergeGeometries([
+    speck(red ? '#e04f46' : '#c48a55', [0.12, 0.055, 0.12]).translate(0, 0.145, 0),
+    stick('#fbf0dc', 0.036, 0.13),
+  ]);
   return scatter(mergeGeometries(parts), material, many(80), put, {
     far: FAR.mushrooms,
     castShadow: true,
+    caster: simple,
+    simple: { geometry: simple, from: SIMPLE.flowers },
     shadows: growing(new THREE.MeshDepthMaterial(), SIZES.mushrooms),
     layer: SUN_ONLY,
   });
@@ -741,6 +747,7 @@ function makeReeds(room: Room, air: Air, found: Loose[]) {
       .rotateY(i * 2.2)
       .translate(Math.cos(i * 2.4) * 0.11, 0, Math.sin(i * 2.4) * 0.11);
   });
+  const simple = [...parts];
   for (const [x, z, height] of [
     [0.05, 0.02, 0.86],
     [-0.07, 0.06, 0.72],
@@ -749,6 +756,10 @@ function makeReeds(room: Room, air: Air, found: Loose[]) {
     const tail = new THREE.CapsuleGeometry(0.026, 0.11, 3, 7).translate(x, height, z).toNonIndexed();
     for (const part of [stalk, tail]) part.deleteAttribute('uv');
     parts.push(painted(stalk, '#97a860'), painted(tail, '#7d5236'));
+    simple.push(
+      stick('#97a860', 0.01, height).translate(x, 0, z),
+      speck('#7d5236', [0.028, 0.085, 0.028]).translate(x, height, z),
+    );
   }
   // At the river they stand in the water too. Docks and bridges stay free of them.
   const fits = (spot: Spot, [least, most]: readonly [number, number]) =>
@@ -773,7 +784,7 @@ function makeReeds(room: Room, air: Air, found: Loose[]) {
       found.push({ ...spot, y: spot.y + 0.4 * scale, kind: 'reed', colors: [], radius: 0.15 * scale });
       return true;
     },
-    { far: FAR.reeds },
+    { far: FAR.reeds, simple: { geometry: mergeGeometries(simple), from: SIMPLE.flowers } },
   );
 }
 
