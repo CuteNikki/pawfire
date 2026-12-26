@@ -17,8 +17,13 @@ interface Bubble {
   left: number;
 }
 
-/** Says that it's a whisper, for those who don't see its color. */
-const LOCK = drawLines('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>');
+/** They say what kind it is to those who don't see its color. */
+const ICONS: Partial<Record<Kind, string>> = {
+  whisper: drawLines('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  warning: drawLines(
+    '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  ),
+};
 
 function makeBubble(words: Words, kind: Kind) {
   const element = document.createElement('div');
@@ -27,7 +32,7 @@ function makeBubble(words: Words, kind: Kind) {
   // The words apart from the bubble, as a cut off line would show in the bubble's padding
   const text = document.createElement('div');
   text.className = 'player-bubble-text';
-  if (kind === 'whisper') text.innerHTML = LOCK;
+  text.innerHTML = ICONS[kind] ?? '';
   text.append(...words);
   element.append(text);
   return element;

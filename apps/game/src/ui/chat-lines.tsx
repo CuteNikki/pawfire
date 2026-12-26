@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { Headset, Lock, LogIn, LogOut } from 'lucide-react';
+import { Headset, Lock, LogIn, LogOut, TriangleExclamationPoint } from 'lucide-react';
 
 import type { ChatGroup } from '@/chat-groups';
 import type { Part } from '@/mentions';
@@ -85,12 +85,12 @@ const WORLD_NOTES = {
   error: 'rounded-xl bg-destructive-fill text-white',
   news: 'rounded-xl bg-secondary text-secondary-foreground border-2 border-primary dark:border-ring',
 };
-const COMINGS = { joined: LogIn, left: LogOut };
+const ICONS = { joined: LogIn, left: LogOut, error: TriangleExclamationPoint };
 const noteOf = ({ tone }: ChatLine) => (tone === 'error' || tone === 'news' ? tone : 'plain');
 
-/** What the game says, with an icon if someone comes or goes. */
+/** What the game says, with an icon if someone comes or goes, or if something didn't work: not everyone sees the red. */
 function Note({ line: { tone, title, parts }, titleClass }: { line: ChatLine; titleClass?: string }) {
-  const Icon = tone === 'joined' || tone === 'left' ? COMINGS[tone] : null;
+  const Icon = tone === 'joined' || tone === 'left' || tone === 'error' ? ICONS[tone] : null;
   return (
     <>
       {title && <p className={cn('text-sm font-bold', titleClass)}>{title}</p>}
