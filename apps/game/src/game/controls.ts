@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { codeOf, USUAL_KEYS, type Action, type Keys } from '@/keys';
 import { mouse } from '@/mouse';
 import { pad, type Stick } from '@/pad';
+import { DEFAULT_SETTINGS, type Settings } from '@/settings';
 
 import { cameraFloor } from './island';
 
@@ -111,17 +112,21 @@ export class Keyboard {
 
 /** How far a thumb goes from the middle of the stick on the screen to its edge, in pixels, and to run. */
 const THUMB = { reach: 52, run: 78, still: 0.14 };
-/** The part of the screen, from the side and from the top, where a finger takes hold of the stick. */
+/** The part of the screen, from the side and from the top, where a finger takes hold of the stick if it comes to it. */
 const STICK_AREA = { width: 0.45, top: 0.35 };
+/** How far from its middle a finger takes hold of one that stays where it is, next to how large it is. */
+const GRASP = 0.7;
 
-/** A stick on the screen, for phones. It comes to wherever the thumb lands. */
+/** What the player can choose about the stick. */
+type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace'>;
+
+/** A stick on the screen, for phones. */
 export class TouchStick {
   readonly element = document.createElement('div');
   /** How far it's pushed, at most 1. */
   pushed: Stick = { x: 0, y: 0 };
   run = false;
-  /** Which side of the screen it's on. */
-  private side: 'left' | 'right' = 'left';
+  private settings: StickSettings = DEFAULT_SETTINGS;
   private knob = document.createElement('div');
   private finger: number | null = null;
   private middle = { x: 0, y: 0 };
@@ -137,15 +142,23 @@ export class TouchStick {
       (event) => {
         const { width, height, left, top } = area.getBoundingClientRect();
         const [x, y] = [event.clientX - left, event.clientY - top];
-        const fromSide = this.side === 'left' ? x : width - x;
-        const within = fromSide < width * STICK_AREA.width && y > height * STICK_AREA.top;
-        if (!this.on || event.pointerType !== 'touch' || this.finger !== null || !within) return;
+        if (!this.on || event.pointerType !== 'touch' || this.finger !== null) return;
+        const { walkSide, stickPlace } = this.settings;
+        const stays = stickPlace === 'corner';
+        const own = this.element.getBoundingClientRect();
+        const middle = stays ? { x: own.x + own.width / 2 - left, y: own.y + own.height / 2 - top } : { x, y };
+        const fromSide = walkSide === 'left' ? x : width - x;
+        const within = stays
+          ? Math.hypot(x - middle.x, y - middle.y) < own.width * GRASP
+          : fromSide < width * STICK_AREA.width && y > height * STICK_AREA.top;
+        if (!within) return;
         event.stopImmediatePropagation();
         area.setPointerCapture(event.pointerId);
         this.finger = event.pointerId;
-        this.middle = { x, y };
-        this.element.style.translate = `calc(${x}px - 50%) calc(${y}px - 50%)`;
+        this.middle = middle;
+        if (!stays) this.element.style.translate = `calc(${x}px - 50%) calc(${y}px - 50%)`;
         this.element.dataset.held = '';
+        this.push(x - middle.x, y - middle.y);
       },
       { signal },
     );
@@ -171,10 +184,11 @@ export class TouchStick {
     if (!on) this.letGo();
   }
 
-  setSide(side: 'left' | 'right') {
-    if (side !== this.side) this.letGo();
-    this.side = side;
-    this.element.dataset.side = side;
+  setSettings(settings: StickSettings) {
+    const { walkSide, stickPlace } = this.settings;
+    if (settings.walkSide !== walkSide || settings.stickPlace !== stickPlace) this.letGo();
+    this.settings = settings;
+    this.element.dataset.side = settings.walkSide;
   }
 
   private push(x: number, y: number) {

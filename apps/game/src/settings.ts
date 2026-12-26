@@ -48,6 +48,8 @@ export interface Settings {
   vibration: boolean;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
   walkSide: 'left' | 'right';
+  /** Whether the stick there comes to wherever the thumb lands, or stays in its corner. */
+  stickPlace: 'thumb' | 'corner';
   /** Whether the player holds a key to run, or presses it to start and again to stop. */
   run: 'hold' | 'toggle';
   /** The key for everything that has one. */
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: Settings = {
   swapSticks: false,
   vibration: true,
   walkSide: 'left',
+  stickPlace: 'thumb',
   run: 'hold',
   keys: USUAL_KEYS,
   mainVolume: 100,
@@ -231,6 +234,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   swapSticks: [true, false],
   vibration: [true, false],
   walkSide: ['left', 'right'],
+  stickPlace: ['thumb', 'corner'],
   run: ['hold', 'toggle'],
   mainVolume: PERCENT,
   natureVolume: PERCENT,

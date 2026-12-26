@@ -593,7 +593,7 @@ export class Game {
     this.orbit.reversed = settings.reverseLook;
     this.controls.setKeys(settings.keys);
     this.controls.setRun(settings.run);
-    this.stick.setSide(settings.walkSide);
+    this.stick.setSettings(settings);
     this.resize();
   }
 

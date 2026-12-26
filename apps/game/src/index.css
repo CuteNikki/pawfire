@@ -134,7 +134,7 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     @apply pointer-events-none absolute top-0 left-0 hidden size-32 rounded-full border-2 border-card/70 bg-tag/15 transition-opacity;
     /* Where it waits for a thumb */
     translate: calc(env(safe-area-inset-left) + --spacing(8)) calc(100dvh - 100% - --spacing(10));
-    &[data-side='right']:not([data-held]) {
+    &[data-side='right'] {
       translate: calc(100vw - 100% - env(safe-area-inset-right) - --spacing(8)) calc(100dvh - 100% - --spacing(10));
     }
     html[data-device='touch'] &[data-on] {

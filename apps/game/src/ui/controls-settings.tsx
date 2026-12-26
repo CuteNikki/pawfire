@@ -102,17 +102,16 @@ function PadSettings() {
   );
 }
 
-/** How the player looks around, and what every key and button does. */
-export function ControlsSettings() {
-  const { fieldOfView, walkSide, run, reverseLook } = useStore((state) => state.settings);
-  const device = useStore((state) => state.device);
-  const isTouch = device === 'touch';
-  const hasPad = useStore((state) => state.hasPad);
-  const touch = useTouchControls();
-  const degrees = `${fieldOfView}°`;
+/** What there is on a touch screen to play with. */
+function TouchSettings() {
+  const { walkSide, stickPlace } = useStore((state) => state.settings);
+  const { first, more } = useTouchControls();
   return (
-    <>
-      {isTouch && (
+    <section aria-labelledby='touch-settings' className='grid gap-3 @lg:col-span-full'>
+      <h3 id='touch-settings' className='font-bold'>
+        Stick and buttons
+      </h3>
+      <div className={SETTINGS_ROWS}>
         <Choices
           label='Walk with'
           names={{ left: 'Left thumb', right: 'Right thumb' }}
@@ -120,7 +119,29 @@ export function ControlsSettings() {
           value={walkSide}
           onChange={(picked) => setSettings({ walkSide: picked })}
         />
-      )}
+        <Choices
+          label='Stick'
+          names={{ thumb: 'Comes to you', corner: 'Stays there' }}
+          options={['thumb', 'corner']}
+          value={stickPlace}
+          onChange={(picked) => setSettings({ stickPlace: picked })}
+        />
+        {canVibrate && <Vibration />}
+        <ControlList controls={[...first, ...more]} />
+      </div>
+    </section>
+  );
+}
+
+/** How the player looks around, and what every key and button does. */
+export function ControlsSettings() {
+  const { fieldOfView, run, reverseLook } = useStore((state) => state.settings);
+  const device = useStore((state) => state.device);
+  const isTouch = device === 'touch';
+  const hasPad = useStore((state) => state.hasPad);
+  const degrees = `${fieldOfView}°`;
+  return (
+    <>
       <Speed name='sensitivity' label={isTouch ? 'Sensitivity' : 'Mouse sensitivity'} />
       <Speed name='zoomSpeed' label='Zoom speed' />
       <OptionGroup label='Field of view' value={degrees}>
@@ -150,10 +171,9 @@ export function ControlsSettings() {
         Moving up looks down, and moving down looks up.
       </Toggle>
       {hasPad && <PadSettings />}
+      {isTouch && <TouchSettings />}
       {/* At the end, as it goes when they pick up something else */}
       {device === 'keys' && <KeySettings />}
-      {isTouch && canVibrate && <Vibration />}
-      {isTouch && <ControlList controls={[...touch.first, ...touch.more]} />}
     </>
   );
 }
