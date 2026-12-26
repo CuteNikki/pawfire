@@ -441,7 +441,8 @@ function makeDome({ light, sun, moon }: Daylight) {
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 24), material);
   dome.frustumCulled = false;
-  dome.renderOrder = -1;
+  // Once everything solid is drawn, as it would be worked out for the whole picture otherwise, also where nobody sees it
+  dome.renderOrder = 1;
   return dome;
 }
 
