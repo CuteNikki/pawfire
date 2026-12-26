@@ -18,6 +18,7 @@ const SLOW = 2;
 const BAR = 2;
 
 const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const MEGABYTE = 1024 ** 2;
 /** Tenths only matter for short ones, and long ones have no room for them. */
 const inMs = (time: number) => `${time.toFixed(time < 100 ? 1 : 0)} ms`;
 
@@ -117,6 +118,7 @@ function Details({ session }: { session: Session }) {
         <Row label='Ping'>{now.delay === null ? '-' : `${Math.round(now.delay)} ms`}</Row>
         <Row label='Triangles'>{short.format(now.triangles)}</Row>
         <Row label='Draw calls'>{now.calls}</Row>
+        <Row label='VRAM'>~{Math.round(now.memory / MEGABYTE)} MB</Row>
         <Row label='Pixels'>
           {now.width}x{now.height}
         </Row>

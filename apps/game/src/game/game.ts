@@ -77,6 +77,7 @@ import { AtTable, PANEL, type AtBoard, type FreeSeat } from './at-table';
 import { Avatar, RemoteAvatar } from './avatar';
 import { Awareness } from './awareness';
 import { CardClock } from './card-clock';
+import { CardMemory } from './card-memory';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
@@ -374,6 +375,7 @@ export class Game {
   /** How the last frames went, for those who want to know. */
   readonly frames = new FrameLog();
   readonly card = new CardClock(this.renderer.getContext() as WebGL2RenderingContext);
+  private memory = new CardMemory(this.card.gl);
 
   private myId = '';
   private myName = '';
@@ -632,11 +634,11 @@ export class Game {
     return this.frames.fps(performance.now());
   }
 
-  /** What there was to draw for the last one, and on how many pixels. */
+  /** What there was to draw for the last one, on how many pixels, and how many bytes the graphics card keeps for that. */
   get drawn() {
     const { info, domElement } = this.renderer;
     const { triangles, calls } = info.render;
-    return { triangles, calls, width: domElement.width, height: domElement.height };
+    return { triangles, calls, width: domElement.width, height: domElement.height, memory: this.memory.total };
   }
 
   setMenuSize(left: number, bottom: number, top: number) {
