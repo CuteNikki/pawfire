@@ -569,9 +569,9 @@ class Bats implements Moving {
     });
   }
 
-  update({ now, dark, seconds }: Moment) {
+  update({ now, dark, seconds, animals }: Moment) {
     this.time.value += seconds;
-    const there = out(dark);
+    const there = animals ? out(dark) : 0;
     this.root.visible = there > 0;
     if (!there) return;
     const { helper } = this;

@@ -1402,6 +1402,7 @@ export class Game {
       now: this.clock.time(now),
       dark: this.sky.dark,
       height: this.renderer.domElement.height,
+      animals: this.world.creatures.areOut,
     });
     this.farShadows.update([...this.others.values()].map(({ cat }) => cat));
     this.shareShadows(seconds);

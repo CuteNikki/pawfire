@@ -26,6 +26,8 @@ export interface Moment {
   dark: number;
   /** How many pixels high the picture is. */
   height: number;
+  /** Whether animals are shown. */
+  animals: boolean;
 }
 /** Something that doesn't just stand there. */
 export interface Moving {
