@@ -5,11 +5,6 @@ import type { Season } from './season';
 
 /** What only stands at a camp for part of the year. */
 export class Extras {
-  readonly snowman: Prop;
-  /** Presents lie around it. */
-  readonly tree: Prop;
-  /** Candy canes that hold up the lights, around the camp from the left tent to the right one. */
-  readonly canes: readonly Prop[];
   private bySeason: Partial<Record<Season, readonly Prop[]>>;
 
   constructor(land: Land) {
@@ -17,10 +12,16 @@ export class Extras {
       // Everything looks towards the fire
       return land.place(kind, spot, radius, atan2(CAMPFIRE.x - spot.x, CAMPFIRE.z - spot.z), scale);
     };
-    this.snowman = extra('snowman', land.winter.snowman, 0.42);
-    this.tree = extra('christmasTree', land.winter.tree, 0.95, 0.95);
-    this.canes = land.winter.canes.map((spot) => extra('cane', spot, 0.1));
-    this.bySeason = { winter: [this.snowman], christmas: [this.snowman, this.tree, ...this.canes] };
+    // Every season has the same few spots, which the ways and the tables leave free
+    const { tree, snowman: beside, canes } = land.winter;
+    /** What holds up the lights, around the camp from the left tent to the right one. */
+    const poles = (kind: PropKind) => canes.map((spot) => extra(kind, spot, 0.1));
+    const snowman = extra('snowman', beside, 0.42);
+    this.bySeason = {
+      winter: [snowman],
+      halloween: [extra('pumpkins', beside, 0.6), extra('grinningTree', tree, 0.45), ...poles('lanternPole')],
+      christmas: [snowman, extra('christmasTree', tree, 0.95, 0.95), ...poles('cane')],
+    };
   }
 
   /** Only players walk into these. The server lets them be anywhere, as it's their season and not their reach. */

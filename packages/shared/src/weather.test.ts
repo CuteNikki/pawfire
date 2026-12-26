@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
 
-import { SEASONS } from './season';
+import { natureOf, SEASONS } from './season';
 import { lightningAt, setSpells, SPELL, weatherAt, type CampWeather } from './weather';
 
 const weather: CampWeather = { picked: null, seed: 12, length: SPELL, spell: 0, since: 0, auroras: 'rare' };
 
 test('weather comes and goes, the same for everyone, and it suits the season', () => {
+  const isWinter = SEASONS.map((season) => natureOf(season) === 'winter');
   const found = SEASONS.map((season) => {
     expect(weatherAt(weather, season, 0)).toBe('clear');
     expect(weatherAt(weather, season, SPELL * 7.9)).toBe(weatherAt(weather, season, SPELL * 7));
@@ -13,11 +14,11 @@ test('weather comes and goes, the same for everyone, and it suits the season', (
     return (kind: string) => spells.filter((weather) => weather === kind).length / spells.length;
   });
   for (const share of found) expect(share('clear')).toBeGreaterThan(0.35);
-  expect(found.map((share) => share('snow') > 0)).toEqual([false, false, false, true, true]);
+  expect(found.map((share) => share('snow') > 0)).toEqual(isWinter);
   // Much rarer than snow that just falls
-  expect(found.map((share) => share('blizzard') > 0)).toEqual([false, false, false, true, true]);
-  for (const share of found.slice(3)) expect(share('blizzard')).toBeLessThan(share('snow') / 2);
-  expect(found.map((share) => share('rain') > 0)).toEqual([true, true, true, false, false]);
+  expect(found.map((share) => share('blizzard') > 0)).toEqual(isWinter);
+  for (const share of found.filter((_, i) => isWinter[i])) expect(share('blizzard')).toBeLessThan(share('snow') / 2);
+  expect(found.map((share) => share('rain') > 0)).toEqual(isWinter.map((is) => !is));
 });
 
 test('weather someone has picked stays', () => {

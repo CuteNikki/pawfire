@@ -53,6 +53,9 @@ const HEIGHTS: Partial<Record<PropKind, number>> = {
   post: 1.2,
   snowman: 1.35,
   cane: 1.1,
+  grinningTree: 2.2,
+  pumpkins: 0.8,
+  lanternPole: 2.9,
   stone: 1.6,
   lighthouse: 9,
 };

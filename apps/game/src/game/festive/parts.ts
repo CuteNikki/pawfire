@@ -56,6 +56,12 @@ export const ball = (radius: number, color: string, { x, y, z }: THREE.Vector3, 
 export const standing = (geometry: THREE.BufferGeometry, line?: THREE.Material) =>
   outlined(geometry, snowy(toon({ vertexColors: true })), line);
 
+/** Something that's made the first time it's needed, and kept. */
+export function once<Made>(make: () => Made) {
+  let made: Made | undefined;
+  return () => (made ??= make());
+}
+
 /** Where a prop's own spot is in the world. */
 export const placed = ({ x, y, z, rotation, scale }: Prop, spot: THREE.Vector3) =>
   spot

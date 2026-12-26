@@ -7,6 +7,7 @@ import { Land } from './land';
 import { STANDING, step, type Body } from './movement';
 import { beside } from './props';
 import { createRandom } from './random';
+import { SEASONS } from './season';
 import { landingOf } from './snowballs';
 import { surfaceAt } from './surfaces';
 import { seatAt, SEATS, TABLE, TABLE_ROOM, TABLES, tablesOn } from './tables';
@@ -23,7 +24,9 @@ test('everyone has one for each game, and other islands have none', () => {
 
 test('they stand on even ground by the fire, with room to walk around them', () => {
   const extras = new Extras(land);
-  const others = [...land.props, ...extras.in('christmas')].filter(({ kind }) => kind !== 'table');
+  const others = [...land.props, ...SEASONS.flatMap((season) => extras.in(season))].filter(
+    ({ kind }) => kind !== 'table',
+  );
   for (const table of tables) {
     expect(Math.hypot(table.x, table.z)).toBeLessThan(land.clearing);
     expect(land.isOnPath(table.x, table.z, TABLE_ROOM)).toBe(false);

@@ -1,11 +1,17 @@
-/** What time of the year it can be at a camp. Christmas is a winter with decorations. */
-export const SEASONS = ['spring', 'summer', 'fall', 'winter', 'christmas'] as const;
-export type Season = (typeof SEASONS)[number];
-export const isSeason = (value: unknown): value is Season => SEASONS.includes(value as Season);
-
 /** The four that nature knows. */
-export type Nature = Exclude<Season, 'christmas'>;
-export const natureOf = (season: Season): Nature => (season === 'christmas' ? 'winter' : season);
+const NATURES = ['spring', 'summer', 'fall', 'winter'] as const;
+export type Nature = (typeof NATURES)[number];
+
+/** Times of the year with decorations, in the order they come in, and what nature is like meanwhile. */
+const HOLIDAYS = { halloween: 'fall', christmas: 'winter' } as const satisfies Record<string, Nature>;
+type Holiday = keyof typeof HOLIDAYS;
+const isHoliday = (season: string): season is Holiday => Object.hasOwn(HOLIDAYS, season);
+
+/** What time of the year it can be at a camp. */
+export type Season = Nature | Holiday;
+export const SEASONS: readonly Season[] = [...NATURES, ...(Object.keys(HOLIDAYS) as Holiday[])];
+export const isSeason = (value: unknown): value is Season => SEASONS.includes(value as Season);
+export const natureOf = (season: Season): Nature => (isHoliday(season) ? HOLIDAYS[season] : season);
 
 /** The season at a camp, the same for everyone there. */
 export interface CampSeason {
@@ -16,22 +22,19 @@ export interface CampSeason {
   days: number | null;
 }
 
-const YEAR = ['spring', 'summer', 'fall', 'winter'] as const satisfies Nature[];
 export const seasonAfter = (season: Season): Season =>
-  YEAR[(YEAR.indexOf(natureOf(season)) + 1) % YEAR.length] ?? 'spring';
+  NATURES[(NATURES.indexOf(natureOf(season)) + 1) % NATURES.length] ?? 'spring';
 
-/** When each begins, as month and day, in the order they come in. */
-const STARTS: readonly [month: number, day: number, season: Season][] = [
-  [1, 1, 'christmas'],
-  [1, 7, 'winter'],
-  [3, 1, 'spring'],
-  [6, 1, 'summer'],
-  [9, 1, 'fall'],
-  [12, 1, 'christmas'],
-];
+/** What is celebrated on a day of the year. */
+function holidayOn(month: number, day: number): Holiday | null {
+  if (month === 10) return 'halloween';
+  // Until Epiphany
+  if (month === 12 || (month === 1 && day <= 6)) return 'christmas';
+  return null;
+}
 
-/** The season on a day of the real year. */
+/** The season on a day of the real year. Each lasts three months, and winter begins in December. */
 export function seasonOn(date: Date): Season {
-  const today = (date.getMonth() + 1) * 100 + date.getDate();
-  return STARTS.findLast(([month, day]) => month * 100 + day <= today)?.[2] ?? 'winter';
+  const month = date.getMonth() + 1;
+  return holidayOn(month, date.getDate()) ?? NATURES[Math.floor(((month + 9) % 12) / 3)] ?? 'winter';
 }
