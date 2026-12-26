@@ -24,7 +24,10 @@ export function MainEntry({ title, status, ...props }: { title: string; status: 
   );
 }
 
-/** Something to open, and what there is to know about it already. Its icon stands out from the row it's in, hovered too. */
+/**
+ * Something to open, and what there is to know about it already. Its icon stands out from the row it's in, hovered too, and has
+ * no circle in small menus, where the rows have a background themselves.
+ */
 export function Entry({
   icon,
   title,
@@ -45,7 +48,7 @@ export function Entry({
       className='group/entry h-14 w-full min-w-0 justify-start gap-3 rounded-lg px-2 text-left small:h-11 small:gap-1.5 small:bg-muted small:has-[>svg]:px-1.5'
       {...props}
     >
-      <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground transition-colors group-hover/entry:bg-card small:size-5 [&_svg]:size-5 small:[&_svg]:size-3.5'>
+      <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground transition-colors group-hover/entry:bg-card small:size-6 small:bg-transparent small:group-hover/entry:bg-transparent [&_svg]:size-5'>
         {icon}
       </span>
       <span className='min-w-0 flex-1 leading-snug'>
