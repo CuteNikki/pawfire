@@ -1553,7 +1553,7 @@ export class Game {
     if (pad.mode === 'menu' || this.table.leans) return;
     const { x, y } = pad.right;
     // Slower close to the middle, to look at something exactly
-    const pushed = Math.hypot(x, y) * this.orbit.sensitivity * seconds;
+    const pushed = Math.hypot(x, y) * (this.settings.padSensitivity / 100) * seconds;
     this.orbit.turn(x * pushed * LOOK.turn);
     this.orbit.tilt(y * pushed * LOOK.tilt);
     // The arrows go through the menu, where the triggers have nothing else to do

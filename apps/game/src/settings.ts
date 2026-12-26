@@ -34,6 +34,8 @@ export interface Settings {
   fieldOfView: number;
   /** How far the camera turns when the player looks around, in percent of the usual. */
   sensitivity: number;
+  /** The same for the stick of a controller. */
+  padSensitivity: number;
   /** How far one step of the scroll wheel zooms, and everything else that does, in percent of the usual. */
   zoomSpeed: number;
   /** Whether up looks down, and the other way around. */
@@ -124,6 +126,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SPEED.usual,
+  padSensitivity: SPEED.usual,
   zoomSpeed: SPEED.usual,
   reverseLook: false,
   walkSide: 'left',
@@ -208,6 +211,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
     (_, more) => FIELD_OF_VIEW.least + more,
   ),
   sensitivity: SPEEDS,
+  padSensitivity: SPEEDS,
   zoomSpeed: SPEEDS,
   reverseLook: [true, false],
   walkSide: ['left', 'right'],
@@ -242,5 +246,8 @@ export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Setting
     settings.silenced = (Object.keys(SOUND_KINDS) as SoundKind[]).filter((kind) => silenced.includes(kind));
   }
   if ('keys' in saved) settings.keys = parseKeys(saved.keys);
-  return Object.assign(settings, Object.fromEntries(found));
+  Object.assign(settings, Object.fromEntries(found));
+  // They were one and the same before
+  if ('sensitivity' in saved && !('padSensitivity' in saved)) settings.padSensitivity = settings.sensitivity;
+  return settings;
 }

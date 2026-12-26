@@ -7,7 +7,8 @@ export type Device = 'keys' | 'pad' | 'touch';
 
 export function setDevice(device: Device) {
   document.documentElement.dataset.device = device;
-  if (useStore.getState().device !== device) useStore.setState({ device });
+  if (useStore.getState().device === device) return;
+  useStore.setState({ device, ...(device === 'pad' && { hasPad: true }) });
 }
 
 /** Notices when the player goes on with something else. */

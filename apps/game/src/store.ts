@@ -120,6 +120,8 @@ interface State {
   friends: FriendsAnswer | null;
   /** They came back from Discord without an account. */
   signInFailed: boolean;
+  /** Whether there has been a controller since the page was opened. */
+  hasPad: boolean;
   settings: Settings;
   layout: Layout;
   /** What the player used last to play. */
@@ -196,6 +198,7 @@ export const useStore = create<State>(() => ({
   privacy: null,
   friends: null,
   signInFailed: false,
+  hasPad: false,
   settings: readSettings(),
   layout: readLayout(),
   device: isTouchScreen ? 'touch' : 'keys',

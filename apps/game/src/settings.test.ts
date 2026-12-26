@@ -29,6 +29,12 @@ test('a quality is recognised by its settings, and a mix is none of them', () =>
   expect(qualityOf({ ...DEFAULT_SETTINGS, shadows: 'static' })).toBeNull();
 });
 
+test('a controller starts out as fast as the mouse was when they had one sensitivity', () => {
+  expect(parseSettings({ sensitivity: 150 }).padSensitivity).toBe(150);
+  expect(parseSettings({ sensitivity: 150, padSensitivity: 80 }).padSensitivity).toBe(80);
+  expect(parseSettings({ sensitivity: 155 }).padSensitivity).toBe(DEFAULT_SETTINGS.padSensitivity);
+});
+
 test('the thumb that walks is the left one, unless the other side was picked', () => {
   expect(parseSettings({ walkSide: 'middle' }).walkSide).toBe('left');
   expect(parseSettings({ walkSide: 'right' }).walkSide).toBe('right');

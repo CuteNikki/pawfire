@@ -6,9 +6,10 @@ import { usePadControls, useTouchControls, type Control } from './controls';
 import { Key } from './key';
 import { KeySettings } from './key-settings';
 import { Choices, OptionGroup, Toggle } from './options';
+import { SETTINGS_ROWS } from './settings-rows';
 
 /** How fast something goes, next to the usual. */
-function Speed({ name, label }: { name: 'sensitivity' | 'zoomSpeed'; label: string }) {
+function Speed({ name, label }: { name: 'sensitivity' | 'padSensitivity' | 'zoomSpeed'; label: string }) {
   const speed = useStore((state) => state.settings[name]);
   const percent = `${speed}%`;
   return (
@@ -40,12 +41,28 @@ function ControlList({ controls }: { controls: readonly Control[] }) {
   );
 }
 
+/** What there is to a controller, once there is one. */
+function PadSettings() {
+  const controls = usePadControls();
+  return (
+    <section aria-labelledby='pad-settings' className='grid gap-3 @lg:col-span-full'>
+      <h3 id='pad-settings' className='font-bold'>
+        Controller
+      </h3>
+      <div className={SETTINGS_ROWS}>
+        <Speed name='padSensitivity' label='Sensitivity' />
+        <ControlList controls={controls} />
+      </div>
+    </section>
+  );
+}
+
 /** How the player looks around, and what every key and button does. */
 export function ControlsSettings() {
   const { fieldOfView, walkSide, run, reverseLook } = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
   const isTouch = device === 'touch';
-  const pad = usePadControls();
+  const hasPad = useStore((state) => state.hasPad);
   const touch = useTouchControls();
   const degrees = `${fieldOfView}°`;
   return (
@@ -59,7 +76,7 @@ export function ControlsSettings() {
           onChange={(picked) => setSettings({ walkSide: picked })}
         />
       )}
-      <Speed name='sensitivity' label='Sensitivity' />
+      <Speed name='sensitivity' label={isTouch ? 'Sensitivity' : 'Mouse sensitivity'} />
       <Speed name='zoomSpeed' label='Zoom speed' />
       <OptionGroup label='Field of view' value={degrees}>
         <Slider
@@ -71,7 +88,7 @@ export function ControlsSettings() {
           onValueChange={([picked = FIELD_OF_VIEW.usual]) => setSettings({ fieldOfView: picked })}
         />
       </OptionGroup>
-      {!isTouch && (
+      {(!isTouch || hasPad) && (
         <Choices
           label='Run'
           names={{ hold: 'Hold', toggle: 'Press once' }}
@@ -87,8 +104,9 @@ export function ControlsSettings() {
       >
         Moving up looks down, and moving down looks up.
       </Toggle>
+      {hasPad && <PadSettings />}
+      {/* At the end, as it goes when they pick up something else */}
       {device === 'keys' && <KeySettings />}
-      {device === 'pad' && <ControlList controls={pad} />}
       {isTouch && <ControlList controls={[...touch.first, ...touch.more]} />}
     </>
   );
