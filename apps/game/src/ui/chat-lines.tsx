@@ -7,6 +7,7 @@ import { useStore, type ChatLine, type Sender } from '@/store';
 
 import { useJoined } from './joined';
 import { Picture } from './picture';
+import { useSnug } from './snug';
 
 const NAME_COLORS = [
   'text-(--name-orange)',
@@ -97,7 +98,13 @@ export function PanelGroup({ group: { lines } }: Props) {
   const { from, title } = first;
   if (!from) {
     return (
-      <li className={cn('text-xs wrap-anywhere', !title && 'text-center text-balance', PANEL_NOTES[noteOf(first)])}>
+      <li
+        className={cn(
+          'text-xs wrap-anywhere',
+          title ? 'text-pretty' : 'text-center text-balance',
+          PANEL_NOTES[noteOf(first)],
+        )}
+      >
         <Note line={first} titleClass='text-foreground' />
       </li>
     );
@@ -121,6 +128,19 @@ const FACE_GAP = 'gap-1.5';
 /** Phones on their side only have room for the last few. */
 const HIDDEN_SIDEWAYS = 'touch:small:landscape:nth-last-[n+3]:hidden';
 
+/** What the game says while the chat is closed, next to the face of whomever it's about. */
+function WorldNote({ line }: { line: ChatLine }) {
+  const snug = useSnug<HTMLDivElement>();
+  return (
+    <li className={cn('flex max-w-full items-center', FACE_GAP, HIDDEN_SIDEWAYS)}>
+      {line.who ? <Face from={line.who} className='shadow-md' /> : <span className='w-8 shrink-0' />}
+      <div ref={snug} className={cn('min-w-0 px-4 py-2 text-xs text-balance wrap-anywhere', WORLD_NOTES[noteOf(line)])}>
+        <Note line={line} />
+      </div>
+    </li>
+  );
+}
+
 /**
  * On top of the world while it's closed, like the speech bubbles there. They point to the face, which is at the edge of
  * the screen that the chat is at: the bottom, or the top on phones. Those of one person are joined on the side of the
@@ -131,17 +151,8 @@ export function BubbleGroup({ group: { lines } }: Props) {
   const joined = useJoined(lines.length);
   const [first] = lines;
   if (!first) return null;
-  const { from, who, title } = first;
-  if (!from) {
-    return (
-      <li className={cn('flex max-w-full items-center', FACE_GAP, HIDDEN_SIDEWAYS)}>
-        {who ? <Face from={who} className='shadow-md' /> : <span className='w-8 shrink-0' />}
-        <div className={cn('min-w-0 px-4 py-2 text-xs wrap-anywhere', WORLD_NOTES[noteOf(first)])}>
-          <Note line={first} />
-        </div>
-      </li>
-    );
-  }
+  const { from, title } = first;
+  if (!from) return <WorldNote line={first} />;
   return (
     <li className={cn('flex max-w-full items-end touch:items-start', FACE_GAP, HIDDEN_SIDEWAYS)}>
       <Face from={from} className='shadow-md' />
