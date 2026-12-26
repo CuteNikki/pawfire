@@ -2,15 +2,32 @@ import { Slider } from '@/components/ui/slider';
 import { FIELD_OF_VIEW, SENSITIVITY } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { useControls } from './controls';
+import { usePadControls, useTouchControls, type Control } from './controls';
 import { Key } from './key';
+import { KeySettings } from './key-settings';
 import { Choices, OptionGroup } from './options';
+
+/** What everything does that can't be changed. */
+function ControlList({ controls }: { controls: readonly Control[] }) {
+  return (
+    <dl className='grid gap-x-8 gap-y-1.5 text-sm @lg:col-span-full @lg:grid-cols-2'>
+      {controls.map(([key, action]) => (
+        <div key={action} className='flex items-center justify-between gap-4'>
+          <dd className='order-last'>{typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}</dd>
+          <dt className='font-bold'>{action}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 /** How the player looks around, and what every key and button does. */
 export function ControlsSettings() {
   const { sensitivity, fieldOfView, walkSide } = useStore((state) => state.settings);
-  const isTouch = useStore((state) => state.device === 'touch');
-  const { first, more } = useControls();
+  const device = useStore((state) => state.device);
+  const isTouch = device === 'touch';
+  const pad = usePadControls();
+  const touch = useTouchControls();
   const percent = `${sensitivity}%`;
   const degrees = `${fieldOfView}°`;
   return (
@@ -45,14 +62,9 @@ export function ControlsSettings() {
           onValueChange={([picked = FIELD_OF_VIEW.usual]) => setSettings({ fieldOfView: picked })}
         />
       </OptionGroup>
-      <dl className='grid gap-x-8 gap-y-1.5 text-sm @lg:col-span-full @lg:grid-cols-2'>
-        {[...first, ...more].map(([key, action]) => (
-          <div key={action} className='flex items-center justify-between gap-4'>
-            <dd className='order-last'>{typeof key === 'string' ? <Key>{key}</Key> : <Key {...key} />}</dd>
-            <dt className='font-bold'>{action}</dt>
-          </div>
-        ))}
-      </dl>
+      {device === 'keys' && <KeySettings />}
+      {device === 'pad' && <ControlList controls={pad} />}
+      {isTouch && <ControlList controls={[...touch.first, ...touch.more]} />}
     </>
   );
 }

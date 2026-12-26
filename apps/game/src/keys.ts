@@ -78,5 +78,6 @@ const NAMES: Record<string, string> = {
   NumpadEnter: 'Num Enter',
 };
 
-/** What is written on a key. */
-export const nameOfKey = (code: string) => NAMES[code] ?? code.replace(/^Key/, '').replace(/^Numpad/, 'Num ');
+/** What is written on a key, on the player's own keyboard as far as that's known. */
+export const nameOfKey = (code: string, layout: Readonly<Record<string, string>> = {}) =>
+  layout[code] ?? NAMES[code] ?? code.replace(/^Key/, '').replace(/^Numpad/, 'Num ');

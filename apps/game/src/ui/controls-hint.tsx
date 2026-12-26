@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { useControls } from './controls';
+import { useFirstControls } from './controls';
 import { Key } from './key';
 
 const SEEN = 'campfire:seen-controls';
@@ -32,7 +32,7 @@ export function ControlsHint({ hidden }: { hidden: boolean }) {
     return () => clearTimeout(timer);
   }, [first]);
 
-  const { first: controls } = useControls();
+  const controls = useFirstControls();
   if (!first) return null;
 
   return (

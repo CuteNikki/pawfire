@@ -66,7 +66,7 @@ import { addLine, myRole, useStore, type Whispered } from '@/store';
 import { statusOf } from './friends';
 import { whereIs } from './party';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
-import { useKey } from './use-key';
+import { useKey, useKeyName } from './use-key';
 
 function showHelp() {
   for (const command of commandsFor({ staff: myRole() })) {
@@ -183,6 +183,7 @@ export function ChatField({ session }: { session: Session }) {
     return () => listeners.abort();
   }, []);
 
+  const chatKey = useKeyName('chat');
   useKey('chat', () => input.current?.focus());
 
   useEffect(() => {
@@ -533,7 +534,7 @@ export function ChatField({ session }: { session: Session }) {
               ? 'Say something to your party'
               : focused || device !== 'keys'
                 ? 'Say something, or / for more'
-                : 'Press Enter to chat'
+                : `Press ${chatKey} to chat`
         }
         aria-label='Chat message'
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for

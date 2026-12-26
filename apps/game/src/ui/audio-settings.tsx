@@ -1,13 +1,14 @@
 import { cn } from 'cn';
 
 import { Slider } from '@/components/ui/slider';
-import { nameOfKey, type Action } from '@/keys';
+import type { Action } from '@/keys';
 import type { Settings } from '@/settings';
 import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
 import { SILENT_AT } from '@/voice/hearing';
 
 import { Choices, OptionGroup, Toggle, TOGGLES } from './options';
+import { useKeyName } from './use-key';
 
 const CHANNELS = [
   { microphone: 'microphone', volume: 'voiceVolume', to: 'Nearby microphone', from: 'Nearby volume', action: 'talk' },
@@ -18,7 +19,13 @@ const CHANNELS = [
     from: 'Party volume',
     action: 'party',
   },
-] as const satisfies { microphone: keyof Settings; volume: keyof Settings; to: string; from: string; action: Action }[];
+] as const satisfies {
+  microphone: keyof Settings;
+  volume: keyof Settings;
+  to: string;
+  from: string;
+  action: Extract<Action, 'talk' | 'party'>;
+}[];
 
 const VOLUMES = [
   { name: 'messageVolume', label: 'Messages' },
@@ -103,6 +110,7 @@ export function AudioSettings() {
   const settings = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
   const isGuest = useStore((state) => state.account === 'guest');
+  const keys = { talk: useKeyName('talk'), party: useKeyName('party') };
   return (
     <>
       <div className='@lg:col-span-full'>
@@ -140,11 +148,7 @@ export function AudioSettings() {
           names={{ push: 'Push to talk', open: 'Always on' }}
           options={['push', 'open']}
           value={settings[microphone]}
-          note={
-            settings[microphone] === 'push' && device === 'keys'
-              ? `hold ${nameOfKey(settings.keys[action])}`
-              : undefined
-          }
+          note={settings[microphone] === 'push' && device === 'keys' ? `hold ${keys[action]}` : undefined}
           disabled={isGuest || !settings.voice}
           onChange={(picked) => setSettings({ [microphone]: picked })}
         />

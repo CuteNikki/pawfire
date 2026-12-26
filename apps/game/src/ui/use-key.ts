@@ -39,4 +39,5 @@ export function useKey(action: Action, onPress: () => void, { on = true, onLift 
 }
 
 /** What is written on the key for something. */
-export const useKeyName = (action: Action) => nameOfKey(useStore((state) => state.settings.keys[action]));
+export const useKeyName = (action: Action) =>
+  useStore(({ settings, layout }) => nameOfKey(settings.keys[action], layout));

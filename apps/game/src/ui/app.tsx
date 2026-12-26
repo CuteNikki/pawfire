@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { watchDevice } from '@/device';
+import { watchDevice, watchLayout } from '@/device';
 import { endLoading } from '@/loading';
 import { Session } from '@/session';
 import { useStore } from '@/store';
@@ -39,6 +39,7 @@ export function App() {
   useEffect(() => {
     const listeners = new AbortController();
     watchDevice(listeners.signal);
+    watchLayout(listeners.signal);
     return () => listeners.abort();
   }, []);
 

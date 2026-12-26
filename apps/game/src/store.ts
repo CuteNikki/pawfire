@@ -43,6 +43,7 @@ import { ruleText } from './commands';
 import type { Device } from './device';
 import type { AtBoard } from './game/at-table';
 import type { Neighbor, Offer } from './game/game';
+import { readLayout, type Layout } from './layout';
 import { splitMentions, type Part } from './mentions';
 import { SEASON_WORDS, seasonWords } from './season-words';
 import type { Session } from './session';
@@ -120,6 +121,7 @@ interface State {
   /** They came back from Discord without an account. */
   signInFailed: boolean;
   settings: Settings;
+  layout: Layout;
   /** What the player used last to play. */
   device: Device;
   /** Everyone at the camp by id, oneself included. */
@@ -195,6 +197,7 @@ export const useStore = create<State>(() => ({
   friends: null,
   signInFailed: false,
   settings: readSettings(),
+  layout: readLayout(),
   device: isTouchScreen ? 'touch' : 'keys',
   players: {},
   camp: null,

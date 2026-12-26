@@ -32,12 +32,14 @@ test('odd ones become the usual ones, and nothing ends up without a key or with 
 });
 
 test('keys have the names that are written on them', () => {
-  expect(['KeyW', 'ShiftLeft', 'Space', 'Numpad4', 'Comma'].map(nameOfKey)).toEqual([
+  expect(['KeyW', 'ShiftLeft', 'Space', 'Numpad4', 'Comma'].map((code) => nameOfKey(code))).toEqual([
     'W',
     'Shift',
     'Space',
     'Num 4',
     ',',
   ]);
+  // As on a German keyboard
+  expect(nameOfKey('KeyZ', { KeyZ: 'Y' })).toBe('Y');
   expect(codeOf({ code: 'ShiftRight' })).toBe('ShiftLeft');
 });
