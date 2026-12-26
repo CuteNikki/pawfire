@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { castWith } from './casters';
-import { allowScenery, disposeWithin, nextError, pixelAt, SHADOW_ERROR, shapeWithin } from './detail';
+import { disposeWithin, nextError, pixelAt, SHADOW_ERROR, shapeWithin } from './detail';
 import { joinCorners } from './join-corners';
 import { isLine, OUTLINE_WIDTH } from './toon';
 
@@ -96,7 +96,6 @@ export class Scenery {
   }
 
   look(camera: THREE.Vector3) {
-    allowScenery();
     for (const thing of this.things) {
       const covered = thing.covered(camera);
       const isThin = covered * THINNEST > OUTLINE_WIDTH;

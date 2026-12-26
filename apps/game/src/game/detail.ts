@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 
 import { FIELD_OF_VIEW } from '@/settings';
 
+import type { Seen, SimplerIndex, SimpleTask } from './simpler-worker';
 import { isLine } from './toon';
 
 /**
@@ -23,12 +23,8 @@ const LINGERS = 0.9;
 const CROWDED = 0.6;
 /** Too few triangles to save any, */
 const FEW = 200;
-/** also for what there are many copies of, */
+/** also for what there are many copies of. */
 const FEW_COPIED = 60;
-/** and how many ms of every frame there are for making simpler shapes. */
-const PATIENCE = 4;
-/** and how many of those the scenery gets, however long the cats took. */
-const SCENERY_PATIENCE = 2;
 
 /** Which level is right for something this far away, that has had `before` until now. In a crowd they begin closer. */
 export function levelAt(away: number, before: number, crowded: boolean) {
@@ -38,16 +34,51 @@ export function levelAt(away: number, before: number, crowded: boolean) {
   return LEVELS.findLastIndex(({ from }) => distance >= from * LINGERS);
 }
 
-/** By how much of the shape is left. */
-const simpler = new WeakMap<THREE.BufferGeometry, Map<number, THREE.BufferGeometry>>();
+/** What the simpler shapes of one are made for, or null for those that are still being made. */
+const simpler = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry | null>>();
 /** The one that a simpler one was made of. */
 const originals = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
-let simplifier: typeof MeshoptSimplifier | null = null;
-void import('three/addons/libs/meshopt_simplifier.module.js').then(async (module) => {
-  await module.MeshoptSimplifier.ready;
-  simplifier = module.MeshoptSimplifier;
-});
+/** Makes simpler shapes next to the game, as a large one takes longer than a frame does. */
+let worker: Worker | null = null;
+/** What to do with each of them once it's there. */
+const waiting = new Map<number, (index: SimplerIndex['index']) => void>();
+let lastId = 0;
+
+function startWorker() {
+  const started = new Worker(new URL('./simpler-worker.ts', import.meta.url), { type: 'module' });
+  started.onmessage = ({ data: { id, index } }: MessageEvent<SimplerIndex>) => {
+    waiting.get(id)?.(index);
+    waiting.delete(id);
+  };
+  return started;
+}
+
+/** The shape made simpler, or null while it's still being made. */
+function simplerShape(
+  shape: THREE.BufferGeometry,
+  key: string,
+  task: () => Omit<SimpleTask, 'id' | 'position' | 'index'>,
+) {
+  const made = simpler.get(shape) ?? new Map<string, THREE.BufferGeometry | null>();
+  const known = made.get(key);
+  if (known !== undefined) return known;
+  const position = shape.getAttribute('position');
+  if (!shape.index || !(position.array instanceof Float32Array)) return shape;
+  made.set(key, null);
+  simpler.set(shape, made);
+  const id = ++lastId;
+  waiting.set(id, (index) => {
+    // Nobody needs it anymore
+    if (simpler.get(shape) !== made) return;
+    const less = withTriangles(shape, index);
+    originals.set(less, shape);
+    made.set(key, less);
+  });
+  worker ??= startWorker();
+  worker.postMessage({ id, position: position.array, index: shape.index.array, ...task() } satisfies SimpleTask);
+  return null;
+}
 
 /** What knows how far each corner of a head is from where a color begins, in metres, */
 const COLORS = 'zones';
@@ -56,66 +87,32 @@ const COLOR_EDGE = 0.02;
 /** and how much worse it is to move such an edge than the shape itself. Less than 2, and ears far away lose theirs. */
 const COLOR_WEIGHT = 4;
 
-/** How far each corner is from an edge between two colors, or nothing for shapes without any. */
-function colorEdges(shape: THREE.BufferGeometry) {
-  if (!shape.hasAttribute(COLORS)) return null;
-  const { array, itemSize } = shape.getAttribute(COLORS);
-  const edges = Float32Array.from(array, (away) => THREE.MathUtils.clamp(away, -COLOR_EDGE, COLOR_EDGE));
-  return { edges, itemSize };
-}
-
-/** Joins the same corners with fewer triangles, so what each corner knows stays right. */
-function simplify(shape: THREE.BufferGeometry, { share, error }: Level) {
-  const position = shape.getAttribute('position');
-  if (!simplifier || !shape.index || !(position.array instanceof Float32Array)) return shape;
-  const target = Math.floor(shape.index.count * share);
-  const count = target - (target % 3);
-  const all = new Uint32Array(shape.index.array);
-  const colors = colorEdges(shape);
-  const [index] = colors
-    ? simplifier.simplifyWithAttributes(
-        all,
-        position.array,
-        3,
-        colors.edges,
-        colors.itemSize,
-        Array.from({ length: colors.itemSize }, () => COLOR_WEIGHT),
-        null,
-        count,
-        error,
-        ['LockBorder'],
-      )
-    : simplifier.simplify(all, position.array, 3, count, error, ['LockBorder']);
-  return withTriangles(shape, index);
+/** What a corner knows, for the worker. */
+function seenOf(shape: THREE.BufferGeometry, name: string): Pick<Seen, 'array' | 'itemSize' | 'normalized'>[] {
+  if (!shape.hasAttribute(name)) return [];
+  const { array, itemSize, normalized } = shape.getAttribute(name);
+  return [{ array, itemSize, normalized }];
 }
 
 /** The same corners, joined by other triangles. */
-function withTriangles(shape: THREE.BufferGeometry, index: Uint32Array) {
+function withTriangles(shape: THREE.BufferGeometry, index: SimplerIndex['index']) {
   const less = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(shape.attributes)) less.setAttribute(name, attribute);
   less.morphAttributes = shape.morphAttributes;
   less.morphTargetsRelative = shape.morphTargetsRelative;
   less.boundingSphere = shape.boundingSphere;
-  less.setIndex([...index]);
+  less.setIndex(new THREE.BufferAttribute(index, 1));
   return less;
 }
 
-/** When the time for this frame is over, on the browser's clock. */
-let until = 0;
 /** How much of the world a pixel covers a metre away from the camera, in metres. */
 let pixel = 0;
 /** The same on a usual screen, 1080 pixels high, which all distances for details are meant for. */
 const USUAL_PIXEL = (2 * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW.usual / 2))) / 1080;
 
 /** At the start of every frame, with the camera and how many pixels high the picture is. */
-export function startDetail(now: number, { fov }: THREE.PerspectiveCamera, height: number) {
-  until = now + PATIENCE;
+export function startDetail({ fov }: THREE.PerspectiveCamera, height: number) {
   pixel = (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))) / height;
-}
-
-/** Has some time left for simpler shapes, after everything else that is done for a frame. */
-export function allowScenery() {
-  until = Math.max(until, performance.now() + SCENERY_PATIENCE);
 }
 
 /** How much of the world a pixel covers this far away, in metres. */
@@ -124,19 +121,16 @@ export const pixelAt = (away: number) => away * pixel;
 /** How far away something looks as small on a usual screen, as it does from here on this one. Never closer than it is. */
 export const seenFrom = (away: number) => away * Math.max(1, pixel / USUAL_PIXEL);
 
-/** The shape with the details of a level, or null if there's no time left to make it right now. */
-function shapeFor(shown: THREE.BufferGeometry, level: Level) {
+/** The shape with the details of a level, or null while it's still being made. */
+function shapeFor(shown: THREE.BufferGeometry, { share, error }: Level) {
   const shape = originals.get(shown) ?? shown;
-  if (level.share === 1 || !shape.index || shape.index.count < FEW * 3) return shape;
-  const made = simpler.get(shape) ?? new Map<number, THREE.BufferGeometry>();
-  const known = made.get(level.share);
-  if (known) return known;
-  if (!simplifier || performance.now() > until) return null;
-  const less = simplify(shape, level);
-  made.set(level.share, less);
-  simpler.set(shape, made);
-  originals.set(less, shape);
-  return less;
+  if (share === 1 || !shape.index || shape.index.count < FEW * 3) return shape;
+  return simplerShape(shape, `share ${share}`, () => ({
+    share,
+    error,
+    isAbsolute: false,
+    seen: seenOf(shape, COLORS).map((seen) => ({ ...seen, weight: COLOR_WEIGHT, most: COLOR_EDGE })),
+  }));
 }
 
 /** From this level on, shadows look the same. */
@@ -158,71 +152,35 @@ export function nextError(pixel: number, before: number) {
   return error < before ? errorFor(pixel / LINGERS) : error;
 }
 
-/** Simpler shapes for what stands still, by what they're for and how far off they are. */
-const within = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
 /**
  * How far off a shape counts as, in metres, where its normals or its colors are off by 1. The light and the snow go by
  * normals. Shadows need neither.
  */
 const LOOKS = { normal: 0.1, color: 0.3 };
 
-/** What else each corner of a shape knows that can be seen, and how much that counts, as a share of the shape's size. */
-function looksOf(shape: THREE.BufferGeometry, size: number) {
-  const found = Object.entries(LOOKS).flatMap(([name, metres]) =>
-    shape.hasAttribute(name) ? [{ attribute: shape.getAttribute(name), weight: metres / size }] : [],
-  );
-  const each = found.reduce((sum, { attribute }) => sum + attribute.itemSize, 0);
-  const { count } = shape.getAttribute('position');
-  const values = new Float32Array(count * each);
-  let start = 0;
-  for (const { attribute } of found) {
-    const { itemSize } = attribute;
-    for (let i = 0; i < count; i++)
-      for (let k = 0; k < itemSize; k++) values[i * each + start + k] = attribute.getComponent(i, k);
-    start += itemSize;
-  }
-  return { values, each, weights: found.flatMap(({ attribute, weight }) => Array(attribute.itemSize).fill(weight)) };
-}
-
 /**
  * The shape with as few triangles as it takes to be off by no more than this, in metres, for the picture or only for
- * shadows. Null if there's no time left to make it right now.
+ * shadows. Null while it's still being made.
  */
 export function shapeWithin(shape: THREE.BufferGeometry, error: number, use: 'picture' | 'shadow') {
-  const position = shape.getAttribute('position');
   if (error === 0 || !shape.index || shape.index.count < FEW_COPIED * 3) return shape;
-  const key = `${use} ${error}`;
-  const made = within.get(shape) ?? new Map<string, THREE.BufferGeometry>();
-  const known = made.get(key);
-  if (known) return known;
-  if (!simplifier || performance.now() > until || !(position.array instanceof Float32Array)) return null;
-  const all = new Uint32Array(shape.index.array);
-  const flags = ['LockBorder', 'ErrorAbsolute'] as const;
-  const looks = use === 'picture' ? looksOf(shape, simplifier.getScale(position.array, 3)) : null;
-  const [index] = looks?.each
-    ? simplifier.simplifyWithAttributes(
-        all,
-        position.array,
-        3,
-        looks.values,
-        looks.each,
-        looks.weights,
-        null,
-        0,
-        error,
-        flags,
-      )
-    : simplifier.simplify(all, position.array, 3, 0, error, flags);
-  const less = withTriangles(shape, index);
-  made.set(key, less);
-  within.set(shape, made);
-  return less;
+  return simplerShape(shape, `${use} ${error}`, () => ({
+    share: 0,
+    error,
+    isAbsolute: true,
+    seen:
+      use === 'shadow'
+        ? []
+        : Object.entries(LOOKS).flatMap(([name, weight]) =>
+            seenOf(shape, name).map((seen) => ({ ...seen, weight, most: Infinity })),
+          ),
+  }));
 }
 
 /** Lets go of all the simpler ones. */
 export function disposeWithin(shape: THREE.BufferGeometry) {
-  for (const less of within.get(shape)?.values() ?? []) less.dispose();
-  within.delete(shape);
+  for (const less of simpler.get(shape)?.values() ?? []) if (less !== shape) less?.dispose();
+  simpler.delete(shape);
 }
 
 /** Gives everything below an object the details of a level. Whether all of it was ready. */
