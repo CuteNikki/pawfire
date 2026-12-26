@@ -42,10 +42,26 @@ export function Key({ children, button }: { children?: string; button?: Button }
   );
 }
 
-/** What to press for something that can be tapped as well, with whatever the player uses. */
-export function ActionKey({ action, button }: { action: Action; button: Button }) {
+/** The key for a button that can be clicked as well, in its corner. */
+export function CornerKey({ action }: { action: Action }) {
+  const name = useKeyName(action);
+  const hasKeys = useStore((state) => state.device === 'keys');
+  if (!hasKeys) return null;
+  return (
+    <kbd
+      aria-hidden
+      className='pointer-events-none absolute -right-1 -bottom-1.5 rounded-sm border border-input bg-muted px-1 font-sans text-xs leading-tight font-bold text-muted-foreground'
+    >
+      {name}
+    </kbd>
+  );
+}
+
+/** What to press for something that can be tapped as well, with whatever the player uses. Not everything has a button. */
+export function ActionKey({ action, button }: { action: Action; button?: Button }) {
   const name = useKeyName(action);
   const device = useStore((state) => state.device);
   if (device === 'touch') return null;
-  return device === 'pad' ? <Key button={button} /> : <Key>{name}</Key>;
+  if (device === 'keys') return <Key>{name}</Key>;
+  return button ? <Key button={button} /> : null;
 }

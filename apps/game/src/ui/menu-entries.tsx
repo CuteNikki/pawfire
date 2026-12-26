@@ -5,9 +5,11 @@ import { cleanText, FINDS, MAX_NAME_LENGTH, PARTY_SIZE } from '@campfire/shared'
 import { Button } from '@/components/ui/button';
 import { readFriends } from '@/friends';
 import { SPECIES_NAMES } from '@/game/looks';
+import type { Action } from '@/keys';
 import { useStore } from '@/store';
 
 import { PersonPicture } from './account';
+import { ActionKey } from './key';
 import type { MenuPage } from './menu-pages';
 import { Picture } from './picture';
 
@@ -33,6 +35,7 @@ export function Entry({
   title,
   status,
   asks = false,
+  action,
   ...props
 }: {
   icon: ReactNode;
@@ -40,6 +43,8 @@ export function Entry({
   status: string | undefined;
   /** Something in there waits for an answer. */
   asks?: boolean;
+  /** What there's a key for that opens it too. */
+  action?: Action;
 } & ComponentProps<'button'>) {
   return (
     <Button
@@ -56,6 +61,7 @@ export function Entry({
         <span className='block h-5 truncate text-sm font-normal text-muted-foreground small:hidden'>{status}</span>
       </span>
       {asks && <span aria-hidden className='size-2.5 rounded-full bg-primary' />}
+      {action && <ActionKey action={action} />}
       <ChevronRight className='text-muted-foreground small:hidden' />
     </Button>
   );

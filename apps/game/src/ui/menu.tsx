@@ -3,6 +3,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 
 import { DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { isForInterface } from '@/game/controls';
+import { codeOf } from '@/keys';
 import { useCursor } from '@/mouse';
 import type { Session } from '@/session';
 import { myRole, useStore } from '@/store';
@@ -39,6 +40,7 @@ function List({
   const players = useStore((state) => Object.keys(state.players).length);
   const isStaff = useStore((state) => myRole(state) !== null);
   const reports = useStore((state) => state.reports);
+  const mapKey = useStore((state) => state.settings.keys.map);
   const { answer } = useCampList();
   const others = answer?.camps.filter(({ code }) => code !== about?.code).length;
   const opens = (page: MenuPage) => ({ onClick: () => onOpen(page) });
@@ -49,7 +51,10 @@ function List({
       {...props}
       showCloseButton={false}
       className='flex flex-col gap-5 sm:max-w-104 sm:low:max-w-xl small:gap-3 small:p-4'
-      onKeyDown={moveFocus}
+      onKeyDown={(event) => {
+        moveFocus(event);
+        if (codeOf(event) === mapKey && !event.repeat) onOpen('map');
+      }}
     >
       <DialogTitle>
         <Logo className='mx-auto h-16 small:h-8' />
@@ -57,7 +62,7 @@ function List({
       <MainEntry title='Keep playing' status={about?.name ?? ''} onClick={onPlay} />
       <Entries opens={opens}>
         <Entry {...opens('camp')} icon={<Tent />} title='Camp' status={about && `${players} of ${about.size} here`} />
-        <Entry {...opens('map')} icon={<Map />} title='Map' status='See who is where' />
+        <Entry {...opens('map')} action='map' icon={<Map />} title='Map' status='See who is where' />
         {hasAccounts && (
           <Entry
             {...opens('camps')}

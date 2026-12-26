@@ -14,6 +14,7 @@ import { myRole, useStore, type Someone } from '@/store';
 
 import { Problem } from './camps';
 import { AskingRow } from './friends';
+import { CornerKey } from './key';
 import { InviteRow } from './party';
 import { Section, type Run } from './people';
 import { RoleBadge } from './role-badge';
@@ -262,12 +263,13 @@ export function PlayerList({ session }: { session: Session }) {
       <PopoverTrigger asChild>
         <Button
           variant='secondary'
-          className='pointer-events-auto rounded-full bg-card px-3 font-bold tabular-nums shadow-md'
+          className='pointer-events-auto relative rounded-full bg-card px-3 font-bold tabular-nums shadow-md'
           title={`Players (${key})`}
         >
           <Users aria-hidden />
           <span className='sr-only'>Players:</span>
           {everyone.length} / {about?.size ?? USUAL_PLAYERS}
+          <CornerKey action='players' />
         </Button>
       </PopoverTrigger>
       <PopoverContent

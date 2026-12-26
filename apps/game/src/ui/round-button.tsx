@@ -8,7 +8,7 @@ export function RoundButton({ label, ...props }: { label: string } & ComponentPr
     <Button
       variant='secondary'
       size='icon'
-      className='pointer-events-auto rounded-full bg-card shadow-md'
+      className='pointer-events-auto relative rounded-full bg-card shadow-md'
       aria-label={label}
       title={label}
       {...props}

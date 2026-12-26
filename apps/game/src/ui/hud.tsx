@@ -18,6 +18,7 @@ import { AskingCount } from './friends';
 import { GameWheel } from './game-wheel';
 import { Ghost } from './ghost';
 import { InteractWheel } from './interact-wheel';
+import { CornerKey } from './key';
 import { Menu } from './menu';
 import type { MenuPage } from './menu-pages';
 import { OfferButton } from './offer';
@@ -95,6 +96,7 @@ function LightButton({ session }: { session: Session }) {
   return (
     <RoundButton label={`Light (${key})`} aria-pressed={on} onClick={() => session.setLight(!on)}>
       <Flame className={on ? 'fill-primary text-primary' : undefined} />
+      <CornerKey action='light' />
     </RoundButton>
   );
 }

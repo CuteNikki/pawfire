@@ -6,6 +6,7 @@ import type { Session } from '@/session';
 import { addLine, useStore } from '@/store';
 import type { ChannelKind } from '@/voice/channel';
 
+import { CornerKey } from './key';
 import { RoundButton } from './round-button';
 import { useKey, useKeyName } from './use-key';
 
@@ -39,7 +40,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       label={`${label} (${key})`}
       // Hard to miss, as others hear them now
       variant={on ? 'default' : 'secondary'}
-      className={cn('pointer-events-auto rounded-full shadow-md', !on && 'bg-card')}
+      className={cn('pointer-events-auto relative rounded-full shadow-md', !on && 'bg-card')}
       aria-pressed={on}
       disabled={!isConnected && !listensOnly}
       onClick={() => {
@@ -48,6 +49,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       }}
     >
       <Icon className={on ? undefined : 'text-muted-foreground'} />
+      <CornerKey action={action} />
     </RoundButton>
   );
 }
