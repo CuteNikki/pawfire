@@ -5,6 +5,7 @@ import { seasonWords } from '@/season-words';
 import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
+import { ResetPage } from './reset';
 import { ButtonRow, PickRow, Rows, SwitchRow } from './rows';
 import { useKeyName } from './use-key';
 
@@ -147,6 +148,7 @@ export function ViewSettings() {
           </ButtonRow>
         )}
       </Rows>
+      <ResetPage page='view' name='View' />
     </>
   );
 }

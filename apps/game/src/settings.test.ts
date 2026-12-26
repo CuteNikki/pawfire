@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test';
 
-import { DEFAULT_SETTINGS, FIELD_OF_VIEW, parseSettings, QUALITIES, qualityOf } from './settings';
+import {
+  DEFAULT_SETTINGS,
+  FIELD_OF_VIEW,
+  isUsual,
+  pageOf,
+  PAGES,
+  parseSettings,
+  QUALITIES,
+  qualityOf,
+} from './settings';
 
 test('saved settings are kept, and anything odd becomes the default', () => {
   expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
@@ -33,6 +42,28 @@ test('voices can be heard as far as there are steps for', () => {
 test('a microphone goes by whatever the browser calls it', () => {
   expect(parseSettings({ microphoneId: 'f00' }).microphoneId).toBe('f00');
   expect(parseSettings({ microphoneId: 7 }).microphoneId).toBe('');
+});
+
+test('everything there is to set is on one page', () => {
+  expect(Object.values(PAGES).flat().toSorted()).toEqual(
+    (Object.keys(DEFAULT_SETTINGS) as (typeof PAGES)[keyof typeof PAGES][number][]).toSorted(),
+  );
+});
+
+test('a page is as usual again once what usually is on it is back', () => {
+  const settings = parseSettings({ ...DEFAULT_SETTINGS, silenced: ['bell'], keys: { jump: 'KeyJ' } });
+  expect(isUsual('audio', settings, DEFAULT_SETTINGS)).toBe(false);
+  expect(isUsual('controls', settings, DEFAULT_SETTINGS)).toBe(false);
+  expect(isUsual('view', settings, DEFAULT_SETTINGS)).toBe(true);
+  const audio = { ...settings, ...pageOf('audio', DEFAULT_SETTINGS) };
+  expect(isUsual('audio', audio, DEFAULT_SETTINGS)).toBe(true);
+  expect(audio.keys).toEqual(settings.keys);
+});
+
+test('a quality that goes up and down by itself is nothing the player changed', () => {
+  const lower = { ...DEFAULT_SETTINGS, ...QUALITIES.low };
+  expect(isUsual('graphics', lower, DEFAULT_SETTINGS)).toBe(true);
+  expect(isUsual('graphics', { ...lower, autoQuality: false }, DEFAULT_SETTINGS)).toBe(false);
 });
 
 test('a quality is recognised by its settings, and a mix is none of them', () => {

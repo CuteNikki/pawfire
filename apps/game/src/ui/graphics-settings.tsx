@@ -1,6 +1,7 @@
 import { levelOf, LEVELS, QUALITIES, qualityOf, type Quality, type Settings } from '@/settings';
 import { setSettings, useStore, USUAL_SETTINGS } from '@/store';
 
+import { ResetPage } from './reset';
 import { PickRow, Rows, SwitchRow } from './rows';
 
 const QUALITY_NAMES: Record<Quality | 'auto' | 'custom', string> = {
@@ -122,6 +123,7 @@ export function GraphicsSettings() {
           </SwitchRow>
         ))}
       </Rows>
+      <ResetPage page='graphics' name='Graphics' />
     </>
   );
 }

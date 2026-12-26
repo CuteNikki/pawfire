@@ -323,6 +323,60 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys' | 'micropho
   heardUntil: VOICE_DISTANCES,
 };
 
+/** What's on which page of the settings, all there is. */
+export const PAGES = {
+  graphics: ['autoQuality', ...GRAPHICS, 'frames', 'performance'],
+  view: ['time', 'weather', 'season', 'aurora', 'brightness', 'colors', 'theme', 'textSize', 'names', 'lessMotion'],
+  audio: [
+    'mainVolume',
+    'natureVolume',
+    'worldVolume',
+    'menuVolume',
+    'messageVolume',
+    'silenced',
+    'background',
+    'voice',
+    'hearsUntil',
+    'heardUntil',
+    'voiceVolume',
+    'partyVolume',
+    'microphone',
+    'partyMicrophone',
+    'microphoneId',
+    'noiseSuppression',
+    'echoCancellation',
+  ],
+  controls: [
+    'sensitivity',
+    'padSensitivity',
+    'zoomSpeed',
+    'fieldOfView',
+    'run',
+    'reverseLook',
+    'deadZone',
+    'swapSticks',
+    'vibration',
+    'walkSide',
+    'stickPlace',
+    'touchSize',
+    'touchVisibility',
+    'alwaysRun',
+    'showKeys',
+    'keys',
+  ],
+} as const satisfies Record<string, readonly (keyof Settings)[]>;
+export type Page = keyof typeof PAGES;
+
+/** What a page has in the settings. */
+export const pageOf = (page: Page, settings: Settings): Partial<Settings> =>
+  Object.fromEntries(PAGES[page].map((name) => [name, settings[name]]));
+
+/** Whether a page is as it usually is. How much there is to draw may be anything while that goes up and down by itself. */
+export function isUsual(page: Page, settings: Settings, usual: Settings) {
+  const isOwn = (name: keyof Settings) => !settings.autoQuality || !(GRAPHICS as readonly string[]).includes(name);
+  return PAGES[page].filter(isOwn).every((name) => JSON.stringify(settings[name]) === JSON.stringify(usual[name]));
+}
+
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */
 export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Settings {
   const settings: Settings = { ...usual };

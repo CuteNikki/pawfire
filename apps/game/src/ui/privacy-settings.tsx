@@ -1,11 +1,12 @@
 import { useState } from 'react';
 
-import { SEEN, SENDERS, type Privacy } from '@campfire/shared';
+import { DEFAULT_PRIVACY, SEEN, SENDERS, type Privacy } from '@campfire/shared';
 import { FAILED } from '@/friends';
 import { changePrivacy } from '@/privacy';
 import { useStore } from '@/store';
 
 import { Problem } from './camps';
+import { Reset } from './reset';
 import { PickRow, Rows, SwitchRow } from './rows';
 
 const FROM = [
@@ -66,6 +67,15 @@ export function PrivacySettings() {
           </SwitchRow>
         ))}
       </Rows>
+      <Reset
+        page='Privacy'
+        values={privacy}
+        isUsual={(Object.keys(DEFAULT_PRIVACY) as (keyof Privacy)[]).every(
+          (name) => privacy[name] === DEFAULT_PRIVACY[name],
+        )}
+        onReset={() => change(DEFAULT_PRIVACY)}
+        onUndo={change}
+      />
       <div className='empty:hidden'>
         <Problem>{failed ? FAILED : null}</Problem>
       </div>

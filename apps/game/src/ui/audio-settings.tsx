@@ -7,6 +7,7 @@ import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
 
 import { MicrophoneSettings } from './microphone-settings';
+import { ResetPage } from './reset';
 import { PickRow, Rows, SliderRow, SwitchRow } from './rows';
 import { useKeyName } from './use-key';
 
@@ -224,6 +225,7 @@ export function AudioSettings() {
           Keeps others from hearing themselves through your speakers. You don't need it with headphones.
         </SwitchRow>
       </Rows>
+      <ResetPage page='audio' name='Audio' />
     </>
   );
 }

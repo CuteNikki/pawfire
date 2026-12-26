@@ -5,6 +5,7 @@ import { setSettings, useStore } from '@/store';
 import { usePadControls, useTouchControls, type Control } from './controls';
 import { Key } from './key';
 import { KeySettings } from './key-settings';
+import { ResetPage } from './reset';
 import { PickRow, Row, Rows, SliderRow, SwitchRow } from './rows';
 
 /** How fast something goes, next to the usual. */
@@ -166,6 +167,7 @@ export function ControlsSettings() {
       {isTouch && <TouchSettings />}
       {/* At the end, as it goes when they pick up something else */}
       {device === 'keys' && <KeySettings />}
+      <ResetPage page='controls' name='Controls' />
     </>
   );
 }
