@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { seenFrom } from './detail';
 import { land } from './here';
 import { painted } from './painted';
 import { Quiet } from './quiet';
@@ -78,35 +79,50 @@ export function makeRack() {
   return group;
 }
 
+/** From how many metres away on nobody can tell a buoy from one with fewer corners. */
+const SIMPLE_FROM = 25;
+
+/** A buoy, with this many corners all around it. */
+function buoyShape(corners: number) {
+  const plain = (geometry: THREE.BufferGeometry, color: string) => painted(geometry.toNonIndexed(), color);
+  const half = Math.ceil(corners / 2);
+  return mergeGeometries([
+    plain(new THREE.SphereGeometry(0.3, corners, half + 2), '#ee6f45'),
+    plain(new THREE.CylinderGeometry(0.306, 0.306, 0.13, corners + 2, 1, true).translate(0, 0.04, 0), WHITE),
+    plain(new THREE.CylinderGeometry(0.035, 0.05, 0.34, half).translate(0, 0.42, 0), '#5b4450'),
+    plain(new THREE.SphereGeometry(0.065, half + 1, half - 1).translate(0, 0.62, 0), '#ffc93d'),
+  ]);
+}
+
 /** The buoys around the island, as far out as a floatie gets anyone. */
 export class Buoys {
   readonly mesh: THREE.InstancedMesh;
   private spots: { x: number; z: number; beat: number }[];
+  private shapes = { near: buoyShape(14), far: buoyShape(7) };
   private helper = new THREE.Object3D();
 
   constructor() {
     this.spots = land.buoys(BUOY_EVERY).map((spot, i) => ({ ...spot, beat: i * 1.7 }));
-    const plain = (geometry: THREE.BufferGeometry, color: string) => painted(geometry.toNonIndexed(), color);
-    const shape = mergeGeometries([
-      plain(new THREE.SphereGeometry(0.3, 14, 9), '#ee6f45'),
-      plain(new THREE.CylinderGeometry(0.306, 0.306, 0.13, 16, 1, true).translate(0, 0.04, 0), WHITE),
-      plain(new THREE.CylinderGeometry(0.035, 0.05, 0.34, 7).translate(0, 0.42, 0), '#5b4450'),
-      plain(new THREE.SphereGeometry(0.065, 8, 6).translate(0, 0.62, 0), '#ffc93d'),
-    ]);
-    this.mesh = new THREE.InstancedMesh(shape, toon({ vertexColors: true }), this.spots.length);
+    this.mesh = new THREE.InstancedMesh(this.shapes.far, toon({ vertexColors: true }), this.spots.length);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
   }
 
-  update(time: number) {
-    const { helper } = this;
-    this.spots.forEach(({ x, z, beat }, i) => {
+  update(time: number, camera: THREE.Vector3) {
+    const { helper, spots, shapes } = this;
+    const isNear = spots.some(({ x, z }) => seenFrom(Math.hypot(x - camera.x, z - camera.z)) < SIMPLE_FROM);
+    this.mesh.geometry = isNear ? shapes.near : shapes.far;
+    spots.forEach(({ x, z, beat }, i) => {
       helper.position.set(x, 0.02 + Math.sin(time * 1.3 + beat) * 0.05, z);
       helper.rotation.set(Math.sin(time * 1.1 + beat) * 0.13, beat, Math.cos(time * 0.9 + beat) * 0.13);
       helper.updateMatrix();
       this.mesh.setMatrixAt(i, helper.matrix);
     });
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose() {
+    for (const shape of Object.values(this.shapes)) shape.dispose();
   }
 }
 

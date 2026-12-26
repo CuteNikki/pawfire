@@ -119,7 +119,7 @@ export class Island {
     this.scenery.look(camera.position);
     const time = this.air.time.value;
     for (const fire of this.fires) fire.update(time, seconds);
-    this.buoys.update(time);
+    this.buoys.update(time, camera.position);
     this.puddles.update();
     this.spots.update(seconds, dark, height);
     const [near] = this.fires
@@ -139,6 +139,7 @@ export class Island {
     this.plants.dispose();
     for (const crowd of this.trees) crowd.dispose();
     this.terrain.dispose();
+    this.buoys.dispose();
     this.sea.dispose();
     this.puddles.dispose();
     this.spots.dispose();
