@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Labels stay this far past the sides of the picture, in pixels: half as wide as the widest one, and a bit. */
-const PAST = 160;
+const PAST = 200;
 
 /** A piece of the page above a spot in the world, with its middle and its bottom edge there. */
 export class Label extends THREE.Object3D {

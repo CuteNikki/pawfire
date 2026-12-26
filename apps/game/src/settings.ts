@@ -31,6 +31,8 @@ export interface Settings {
   colors: 'soft' | 'usual' | 'vivid';
   /** Whether the interface is light or dark, or as the device is. */
   theme: 'system' | 'light' | 'dark';
+  /** How large names, speech bubbles and the chat are written. */
+  textSize: 'usual' | 'large' | 'largest';
   /** Whose names are above their heads. The player's party counts as friends. */
   names: 'everyone' | 'friends' | 'nobody';
   /** How much of the world is in the picture from top to bottom, in degrees. */
@@ -155,6 +157,7 @@ export const DEFAULT_SETTINGS: Settings = {
   brightness: 'usual',
   colors: 'usual',
   theme: 'system',
+  textSize: 'usual',
   names: 'everyone',
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SPEED.usual,
@@ -211,6 +214,8 @@ export const HOURS: Record<Settings['time'], number | null> = {
 };
 /** How large the stick and the buttons are, next to the usual. */
 export const TOUCH_SIZES: Record<Settings['touchSize'], number> = { small: 0.8, usual: 1, large: 1.3 };
+/** How large text is, next to the usual. */
+export const TEXT_SIZES: Record<Settings['textSize'], number> = { usual: 1, large: 1.2, largest: 1.4 };
 /** How far shadows reach, next to the usual. */
 export const SHADOW_DISTANCES: Record<Settings['shadowDistance'], number> = { near: 0.6, usual: 1, far: 1.7 };
 /** How bright the picture is, next to how it's drawn. */
@@ -253,6 +258,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys' | 'micropho
   brightness: ['dim', 'usual', 'bright'],
   colors: ['soft', 'usual', 'vivid'],
   theme: ['system', 'light', 'dark'],
+  textSize: ['usual', 'large', 'largest'],
   names: ['everyone', 'friends', 'nobody'],
   fieldOfView: Array.from(
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },

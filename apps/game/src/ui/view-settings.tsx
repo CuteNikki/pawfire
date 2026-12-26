@@ -10,7 +10,9 @@ const DARK: readonly Settings['time'][] = ['sunset', 'night'];
 
 /** How the player likes to see the world, whatever it's like at the camp. */
 export function ViewSettings() {
-  const { time, weather, season, aurora, brightness, colors, theme, names } = useStore((state) => state.settings);
+  const { time, weather, season, aurora, brightness, colors, theme, textSize, names } = useStore(
+    (state) => state.settings,
+  );
 
   return (
     <>
@@ -94,6 +96,14 @@ export function ViewSettings() {
           options={['system', 'light', 'dark']}
           value={theme}
           onChange={(picked) => setSettings({ theme: picked })}
+        />
+        <PickRow
+          label='Text size'
+          about='For the chat, and for names and speech bubbles above heads.'
+          names={{ usual: 'Normal', large: 'Large', largest: 'Very large' }}
+          options={['usual', 'large', 'largest']}
+          value={textSize}
+          onChange={(picked) => setSettings({ textSize: picked })}
         />
         <PickRow
           label='Names above heads'

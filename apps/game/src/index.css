@@ -119,6 +119,13 @@
   }
 }
 
+/* As large as the player wants it. How high lines are goes along. */
+@utility sized-text {
+  --text-xs: calc(0.75rem * var(--text-scale, 1));
+  --text-sm: calc(0.875rem * var(--text-scale, 1));
+  --text-base: calc(1rem * var(--text-scale, 1));
+}
+
 @keyframes pop {
   from {
     opacity: 0;
@@ -176,14 +183,15 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   }
   .game-labels {
     /* Labels stack among themselves, below the interface */
-    @apply pointer-events-none absolute inset-0 isolate overflow-hidden;
+    @apply pointer-events-none absolute inset-0 isolate overflow-hidden sized-text;
 
     > * {
       @apply absolute top-0 left-0 select-none;
     }
   }
   .player-label {
-    @apply flex w-max max-w-60 flex-col items-center gap-1;
+    @apply flex w-max flex-col items-center gap-1;
+    max-width: calc(--spacing(60) * var(--text-scale, 1));
   }
   .player-name {
     @apply max-w-full truncate rounded-full bg-tag/75 px-2.5 py-0.5 text-sm font-bold text-tag-foreground;

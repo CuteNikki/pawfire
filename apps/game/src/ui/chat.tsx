@@ -102,7 +102,7 @@ export function Chat({ session }: { session: Session }) {
     <div
       ref={whole}
       // On phones it's at the top of what the keyboard leaves free while someone types: sideways, that's hardly more
-      className='group/chat flex w-full touch:focus-within:absolute touch:focus-within:inset-x-0 touch:focus-within:top-(--seen-top,0px) touch:focus-within:h-(--seen-height,100dvh) touch:focus-within:screen-edges touch:focus-within:pt-[max(--spacing(1),env(safe-area-inset-top))] touch:focus-within:pb-1'
+      className='group/chat flex w-full sized-text touch:focus-within:absolute touch:focus-within:inset-x-0 touch:focus-within:top-(--seen-top,0px) touch:focus-within:h-(--seen-height,100dvh) touch:focus-within:screen-edges touch:focus-within:pt-[max(--spacing(1),env(safe-area-inset-top))] touch:focus-within:pb-1'
     >
       <div
         className={cn(
