@@ -40,6 +40,8 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
   };
   // Lets go of it in any case, or they would be heard without knowing
   useKey(action, press, { on: shown, onLift: () => session.voice.press(kind, false) });
+  const isOff = useStore(({ camp, settings }) => kind === 'near' && settings.voice && camp?.about.voice === false);
+  useKey(action, () => addLine(null, 'The owner has turned the voice chat off at this camp', 'error'), { on: isOff });
 
   if (!shown) return null;
   return (

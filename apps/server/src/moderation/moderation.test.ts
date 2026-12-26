@@ -30,6 +30,7 @@ const details: CampDetails = {
   name: 'Cozy corner',
   isPublic: true,
   accountsOnly: false,
+  voice: true,
   size: 4,
   tags: [],
   island: 'medium',

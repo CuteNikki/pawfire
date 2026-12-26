@@ -80,6 +80,9 @@ export function CampDetails({ details, onChange }: { details: Details; onChange:
       >
         Keeps guests out, who can only be blocked for a day. Those here can stay.
       </SwitchRow>
+      <SwitchRow label='Voice chat' value={details.voice} onChange={(voice) => change({ voice })}>
+        Those close to each other can talk. Without it, only parties hear each other here.
+      </SwitchRow>
       <PickRow
         label='Room for'
         about='How many can be here at once. You can always come.'

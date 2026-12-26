@@ -17,6 +17,7 @@ const details: CampDetails = {
   name: 'Cozy corner',
   isPublic: false,
   accountsOnly: false,
+  voice: true,
   size: 4,
   tags: [],
   island: 'medium',

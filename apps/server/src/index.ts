@@ -103,6 +103,10 @@ if (moderation) {
   moderation.onListening = (player) => sockets.get(player)?.data.giveVoice?.();
 }
 
+camps.onVoice = (camp) => {
+  for (const { data } of sockets.values()) if (data.camp === camp) data.giveVoice?.();
+};
+
 const cantTell = (error: unknown) => console.error('Telling friends:', error);
 
 /** Their account, or what they go by as a guest. */
@@ -175,9 +179,11 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     // Without an account, someone who bothers others would just be the next guest. Where nobody has one, everyone can talk.
     const listensOnly = visitors !== null && visitor === null;
     const giveVoice = () => {
+      // Their game leaves by itself when the owner turns it off
+      if (!camp.about.voice) return;
       const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
       void voice?.passFor(id, event.camp ?? 'everyone', allowed).then((pass) => {
-        if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
+        if (socket.readyState === WebSocket.OPEN && camp.about.voice) send({ type: 'voice', ...pass });
       });
     };
     giveVoice();

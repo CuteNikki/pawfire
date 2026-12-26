@@ -26,11 +26,14 @@ test('a camp has a name, a size and a few tags', () => {
     name: 'My camp',
     isPublic: true,
     accountsOnly: true,
+    // As pages from before this could be turned off don't say it
+    voice: true,
     size: 8,
     tags: ['chill', 'quiet'],
     island: 'large',
     seed: 12,
   });
+  expect(parseDetails({ ...details, voice: false })?.voice).toBe(false);
   expect(parseDetails({ ...details, tags: ['chill', 'chill', 'loud'] })?.tags).toEqual(['chill']);
   for (const wrong of [
     { name: ' ' },
@@ -38,6 +41,7 @@ test('a camp has a name, a size and a few tags', () => {
     { size: '8' },
     { isPublic: 'yes' },
     { accountsOnly: 1 },
+    { voice: 'on' },
     { tags: 'chill' },
     { island: 'gigantic' },
     { island: undefined },

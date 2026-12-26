@@ -22,6 +22,8 @@ export interface CampDetails {
   isPublic: boolean;
   /** Whether guests have to stay out, as they can only be blocked for a day. */
   accountsOnly: boolean;
+  /** Whether those close to each other can talk there. Parties always can, as only they hear it. */
+  voice: boolean;
   /** One of `CAMP_SIZES`. */
   size: number;
   tags: Tag[];
@@ -62,6 +64,7 @@ export const EVERYONES_CAMP: CampAbout = {
   name: "Everyone's camp",
   isPublic: true,
   accountsOnly: false,
+  voice: true,
   size: HUB_PLAYERS,
   tags: [],
   island: HUB.size,
@@ -105,11 +108,21 @@ const isTag = (value: unknown): value is Tag => TAGS.includes(value as Tag);
 /** Reads what someone wants their camp to be like, or returns null if something is wrong with it. */
 export function parseDetails(value: unknown): CampDetails | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, isPublic, accountsOnly = false, size, tags, island, seed } = value as Record<string, unknown>;
+  const {
+    name,
+    isPublic,
+    accountsOnly = false,
+    voice = true,
+    size,
+    tags,
+    island,
+    seed,
+  } = value as Record<string, unknown>;
   if (
     typeof name !== 'string' ||
     typeof isPublic !== 'boolean' ||
     typeof accountsOnly !== 'boolean' ||
+    typeof voice !== 'boolean' ||
     !Array.isArray(tags) ||
     !isIslandSize(island) ||
     !isLandSeed(seed)
@@ -120,5 +133,5 @@ export function parseDetails(value: unknown): CampDetails | null {
   // Always in the same order, and none of them twice
   const found = TAGS.filter((tag) => tags.filter(isTag).includes(tag));
   if (found.length > MOST_TAGS) return null;
-  return { name: cleaned, isPublic, accountsOnly, size: Number(size), tags: found, island, seed };
+  return { name: cleaned, isPublic, accountsOnly, voice, size: Number(size), tags: found, island, seed };
 }

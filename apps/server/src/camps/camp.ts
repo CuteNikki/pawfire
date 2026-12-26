@@ -141,6 +141,8 @@ export class Camp {
   private turn = 1;
   /** What time, weather and season it is. */
   sky: Sky;
+  /** Hears when its owner has turned the voice chat on. */
+  onVoice: () => void = () => {};
 
   /** `now` is a clock in ms and `today` a calendar, which tests replace. */
   constructor(
@@ -195,12 +197,14 @@ export class Camp {
   /** What its owner wants it to be like. On another island, everyone starts at the fire. */
   private decide(details: CampDetails) {
     const isMoved = details.seed !== this.about.seed || details.island !== this.about.island;
+    const { voice } = this.about;
     this.about = { ...this.about, ...details };
     if (isMoved) {
       this.island = this.games = null;
       this.fires.clear();
     }
     this.broadcast({ type: 'about', about: this.about });
+    if (this.about.voice && !voice) this.onVoice();
     if (!isMoved) return;
     const taken: Pose[] = [];
     for (const member of this.members.values()) {

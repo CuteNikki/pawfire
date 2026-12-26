@@ -25,6 +25,9 @@ export class Camps {
   private open = new Map<string, OpenCamp>();
   private opening = new Map<string, Promise<OpenCamp | null>>();
 
+  /** Hears when a camp's owner has turned the voice chat there on. */
+  onVoice: (camp: Camp) => void = () => {};
+
   /** Without accounts nobody can own a camp, and anyone can change the only one there is. */
   constructor(
     private store: CampStore | null,
@@ -67,6 +70,7 @@ export class Camps {
   private openStored({ id, owner, about, sky }: StoredCamp): OpenCamp {
     const camp = new Camp(undefined, undefined, undefined, about, { account: owner });
     camp.restoreSky(sky);
+    camp.onVoice = () => this.onVoice(camp);
     const keeper = new CampKeeper(camp, async () => this.store?.save(id, camp.about, camp.savedSky()));
     return { camp, owner, keeper, lastUsed: this.now() };
   }

@@ -240,6 +240,7 @@ export class Session {
           if (event.type === 'welcome' || event.type === 'about') {
             const { code, name } = event.about;
             setTarget(code === null ? null : { code, name });
+            if (!event.about.voice) this.voice.leaveCamp();
           }
           if (event.type === 'joined') this.takePortrait(event.player);
           if (event.type === 'look') this.takePortrait(event);

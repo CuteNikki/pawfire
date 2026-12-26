@@ -16,6 +16,7 @@ const details: CampDetails = {
   name: 'Cozy corner',
   isPublic: true,
   accountsOnly: false,
+  voice: true,
   size: 2,
   tags: ['chill'],
   island: 'large',
@@ -106,12 +107,27 @@ describe.skipIf(!url)('camps in the database', () => {
       { type: 'weather' },
       { type: 'about', about: { name: 'Rainy corner' } },
     ]);
+    let heard = 0;
+    camps.onVoice = () => void heard++;
+    const quiet = { ...details, name: 'Rainy corner', accountsOnly: true, voice: false };
+    await camps.own(anna, quiet);
+    expect(guest.inbox.at(-1)).toMatchObject({ type: 'about', about: { voice: false } });
+    expect(heard).toBe(0);
+    await camps.own(anna, { ...quiet, voice: true });
+    await camps.own(anna, { ...quiet, voice: true });
+    expect(heard).toBe(1);
+    await camps.own(anna, quiet);
     // Two are all it has room for, but its owner always gets in
     expect([null, ben, anna].map((account) => camp.hasRoomFor(account))).toEqual([false, false, true]);
 
     await goOn(camps);
     const restarted = open();
-    expect(await restarted.look(code)).toMatchObject({ name: 'Rainy corner', accountsOnly: true, players: 0 });
+    expect(await restarted.look(code)).toMatchObject({
+      name: 'Rainy corner',
+      accountsOnly: true,
+      voice: false,
+      players: 0,
+    });
     expect((await restarted.find(code))?.sky.weather.picked).toBe('rain');
   });
 

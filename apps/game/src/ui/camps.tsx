@@ -214,6 +214,7 @@ export function NewCamp({ onMade }: { onMade: (target: Target | null) => void })
     name: cleanText(`${cleanText(owner, MAX_CAMP_NAME_LENGTH - "'s camp".length)}'s camp`, MAX_CAMP_NAME_LENGTH),
     isPublic: false,
     accountsOnly: false,
+    voice: true,
     size: USUAL_PLAYERS,
     tags: [],
     island: 'medium',
