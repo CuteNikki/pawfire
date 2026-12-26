@@ -1551,7 +1551,7 @@ export class Game {
   /** Turns and zooms the camera with a controller. */
   private look(seconds: number) {
     if (pad.mode === 'menu' || this.table.leans) return;
-    const { x, y } = pad.right;
+    const { x, y } = pad.look;
     // Slower close to the middle, to look at something exactly
     const pushed = Math.hypot(x, y) * (this.settings.padSensitivity / 100) * seconds;
     this.orbit.turn(x * pushed * LOOK.turn);

@@ -214,7 +214,7 @@ export class Controls {
     this.keyboard.onRun = () => this.toggle();
     this.stopListening = pad.listen((button, down) => {
       if (!down || pad.mode !== 'play') return;
-      if (button === 'l3') this.sprints = true;
+      if (button === pad.walkButton) this.sprints = true;
       if (button === 'r2') this.toggle();
     });
     signal.addEventListener('abort', () => this.stopListening());
@@ -236,8 +236,8 @@ export class Controls {
   /** The stick that is being pushed, if it's not the keys. */
   private get stick(): Stick | null {
     if (this.keyboard.directions) return null;
-    const { left } = pad;
-    if (pad.mode === 'play' && (left.x || left.y)) return left;
+    const { walk } = pad;
+    if (pad.mode === 'play' && (walk.x || walk.y)) return walk;
     const { pushed } = this.touch;
     return pushed.x || pushed.y ? pushed : null;
   }

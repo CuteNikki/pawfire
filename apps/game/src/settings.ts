@@ -42,6 +42,8 @@ export interface Settings {
   reverseLook: boolean;
   /** How far a stick has to be pushed before it counts, in percent, as old ones never quite rest. */
   deadZone: number;
+  /** Whether the right stick walks and the left one looks around. */
+  swapSticks: boolean;
   /** Whether controllers and phones shake for what shouldn't be missed. */
   vibration: boolean;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
@@ -137,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   zoomSpeed: SPEED.usual,
   reverseLook: false,
   deadZone: DEAD_ZONE.usual,
+  swapSticks: false,
   vibration: true,
   walkSide: 'left',
   run: 'hold',
@@ -225,6 +228,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   zoomSpeed: SPEEDS,
   reverseLook: [true, false],
   deadZone: DEAD_ZONES,
+  swapSticks: [true, false],
   vibration: [true, false],
   walkSide: ['left', 'right'],
   run: ['hold', 'toggle'],

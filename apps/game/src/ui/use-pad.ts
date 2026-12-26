@@ -113,7 +113,7 @@ function useInMenu(layer: HTMLElement, button: Button) {
 function pointed(): Direction | null {
   const held = DIRECTIONS.find((direction) => pad.held.has(direction));
   if (held) return held;
-  const { x, y } = pad.left;
+  const { x, y } = pad.walk;
   if (Math.hypot(x, y) < PUSHED) return null;
   if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left';
   return y > 0 ? 'down' : 'up';
@@ -121,10 +121,11 @@ function pointed(): Direction | null {
 
 /** Plays the game, and goes through its menus, with a controller. */
 export function usePad() {
-  const deadZone = useStore((state) => state.settings.deadZone);
+  const { deadZone, swapSticks } = useStore((state) => state.settings);
   useEffect(() => {
     pad.rest = deadZone / 100;
-  }, [deadZone]);
+    pad.swapped = swapSticks;
+  }, [deadZone, swapSticks]);
 
   useEffect(() => {
     /** The keys that are down because of a button. */

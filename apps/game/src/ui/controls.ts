@@ -7,29 +7,33 @@ import { useStore } from '@/store';
 export type Control = readonly [key: string | { button: Button }, action: string];
 
 /** What a new player has to know about a controller, and the rest. */
-const PAD = {
-  first: [
-    ['Left stick', 'Walk'],
-    ['Right stick', 'Look around'],
-    [{ button: 'r2' }, 'Run'],
-    [{ button: 'south' }, 'Jump'],
-    [{ button: 'l1' }, 'Emotes'],
-    [{ button: 'north' }, 'Interact'],
-    [{ button: 'west' }, "Do what's offered"],
-    [{ button: 'menu' }, 'Menu'],
-  ],
-  more: [
-    ['Left stick, a little', 'Turn'],
-    ['Left stick, pressed', 'Keep running'],
-    ['Up and down', 'Zoom'],
-    [{ button: 'east' }, 'Accept a hug, go back'],
-    [{ button: 'r1' }, 'Lantern or torch'],
-    [{ button: 'l2' }, 'Talk, while held'],
-    ['Left', 'Talk to your party'],
-    ['Right', 'Make or throw a snowball'],
-    [{ button: 'view' }, 'See who is here'],
-  ],
-} as const satisfies Record<string, readonly Control[]>;
+function usePadParts(): Record<'first' | 'more', readonly Control[]> {
+  const isSwapped = useStore((state) => state.settings.swapSticks);
+  const [walks, looks] = isSwapped ? ['Right stick', 'Left stick'] : ['Left stick', 'Right stick'];
+  return {
+    first: [
+      [walks, 'Walk'],
+      [looks, 'Look around'],
+      [{ button: 'r2' }, 'Run'],
+      [{ button: 'south' }, 'Jump'],
+      [{ button: 'l1' }, 'Emotes'],
+      [{ button: 'north' }, 'Interact'],
+      [{ button: 'west' }, "Do what's offered"],
+      [{ button: 'menu' }, 'Menu'],
+    ],
+    more: [
+      [`${walks}, a little`, 'Turn'],
+      [`${walks}, pressed`, 'Keep running'],
+      ['Up and down', 'Zoom'],
+      [{ button: 'east' }, 'Accept a hug, go back'],
+      [{ button: 'r1' }, 'Lantern or torch'],
+      [{ button: 'l2' }, 'Talk, while held'],
+      ['Left', 'Talk to your party'],
+      ['Right', 'Make or throw a snowball'],
+      [{ button: 'view' }, 'See who is here'],
+    ],
+  };
+}
 
 /** What the player's keyboard has on it for each of these, together if they are single letters. */
 export function useKeyNames(...actions: Action[]) {
@@ -53,7 +57,10 @@ export function useFixedKeys(): readonly Control[] {
   ];
 }
 
-export const usePadControls = (): readonly Control[] => [...PAD.first, ...PAD.more];
+export function usePadControls(): readonly Control[] {
+  const { first, more } = usePadParts();
+  return [...first, ...more];
+}
 
 export function useTouchControls(): Record<'first' | 'more', readonly Control[]> {
   const walkSide = useStore((state) => state.settings.walkSide);
@@ -81,6 +88,7 @@ export function useFirstControls(): readonly Control[] {
   const emotes = useKeyNames('emotes');
   const interact = useKeyNames('interact');
   const chat = useKeyNames('chat');
+  const pad = usePadParts().first;
   const touch = useTouchControls().first;
   const controls: Record<Device, readonly Control[]> = {
     keys: [
@@ -94,7 +102,7 @@ export function useFirstControls(): readonly Control[] {
       [chat, 'Chat'],
       ['Esc', 'Menu'],
     ],
-    pad: PAD.first,
+    pad,
     touch,
   };
   return controls[device];

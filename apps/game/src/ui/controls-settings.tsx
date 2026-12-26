@@ -83,6 +83,7 @@ function DeadZone() {
 /** What there is to a controller, once there is one. */
 function PadSettings() {
   const controls = usePadControls();
+  const swapSticks = useStore((state) => state.settings.swapSticks);
   return (
     <section aria-labelledby='pad-settings' className='grid gap-3 @lg:col-span-full'>
       <h3 id='pad-settings' className='font-bold'>
@@ -91,6 +92,9 @@ function PadSettings() {
       <div className={SETTINGS_ROWS}>
         <Speed name='padSensitivity' label='Sensitivity' />
         <DeadZone />
+        <Toggle label='Swap sticks' value={swapSticks} onChange={(swapped) => setSettings({ swapSticks: swapped })}>
+          Walk with the right one, and look around with the left one.
+        </Toggle>
         <Vibration />
         <ControlList controls={controls} />
       </div>

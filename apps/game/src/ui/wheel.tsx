@@ -251,8 +251,8 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     let frame = 0;
     const point = () => {
       frame = requestAnimationFrame(point);
-      const { left, right } = pad;
-      const { x, y } = Math.hypot(left.x, left.y) > Math.hypot(right.x, right.y) ? left : right;
+      const { walk, look } = pad;
+      const { x, y } = Math.hypot(walk.x, walk.y) > Math.hypot(look.x, look.y) ? walk : look;
       if (Math.hypot(x, y) > POINTED) setPointed(sliceAt(x, y)?.id ?? null);
     };
     frame = requestAnimationFrame(point);

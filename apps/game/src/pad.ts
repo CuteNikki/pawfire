@@ -53,8 +53,11 @@ type Listener = (button: Button, down: boolean) => void;
 
 /** The controller that is being used, if there is one. */
 class Pad {
-  left = STILL;
-  right = STILL;
+  /** The stick that walks and goes through menus, and the one that looks around. */
+  walk = STILL;
+  look = STILL;
+  /** Whether those are the right one and the left one, and not the other way around. */
+  swapped = false;
   family: Family = 'xbox';
   /** How far a stick may be from the middle without anyone pushing it. */
   rest = DEAD_ZONE.usual / 100;
@@ -83,9 +86,10 @@ class Pad {
     const pad = used ?? pads.find((one) => one?.index === this.index) ?? null;
     this.index = pad?.index ?? null;
     if (pad) this.family = familyOf(pad.id);
-    const [x = 0, y = 0, lookX = 0, lookY = 0] = pad?.axes ?? [];
-    this.left = readStick(x, y, this.rest);
-    this.right = readStick(lookX, lookY, this.rest);
+    const [x = 0, y = 0, rightX = 0, rightY = 0] = pad?.axes ?? [];
+    const left = readStick(x, y, this.rest);
+    const right = readStick(rightX, rightY, this.rest);
+    [this.walk, this.look] = this.swapped ? [right, left] : [left, right];
     BUTTONS.forEach((button, i) => {
       const state = pad?.buttons[i];
       const down = state !== undefined && (state.pressed || state.value > PULLED);
@@ -95,6 +99,11 @@ class Pad {
       for (const listener of this.listeners) listener(button, down);
     });
     return used !== undefined;
+  }
+
+  /** Pressing the stick that walks. */
+  get walkButton(): Button {
+    return this.swapped ? 'r3' : 'l3';
   }
 
   /** Shakes it for a moment. */
