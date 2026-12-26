@@ -88,7 +88,10 @@ export class Splashes {
   constructor() {
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.drops.frustumCulled = false;
-    this.root.add(this.drops, ...this.rings.map(({ mesh }) => mesh));
+    // Never seen, but it has the graphics card ready for the first trail
+    const { mesh } = new Wake(this.wakeMaterial, SURFACE);
+    mesh.visible = false;
+    this.root.add(this.drops, mesh, ...this.rings.map((ring) => ring.mesh));
   }
 
   /** A ring that grows to `size` metres, on the sea or on water that's higher up. */

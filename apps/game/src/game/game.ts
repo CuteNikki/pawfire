@@ -483,7 +483,6 @@ export class Game {
     this.labels.add(this.me.label);
     this.labels.add(this.offerSpot);
     this.portraits = new Portraits(look);
-    this.portraits.prepare(this.renderer, this.scene);
     this.orbit.snap(this.eyes());
     this.orbit.spin = this.spinCat;
     this.splashes.onPlop = (at, size) => this.noises.plop(at, size);
@@ -544,6 +543,8 @@ export class Game {
       this.world.decorations.setAll(kind);
       return canTell ? renderer.compileAsync(scene, orbit.camera) : renderer.compile(scene, orbit.camera);
     });
+    // Only now, as shaders are made for the lights and shadows there are
+    this.portraits.prepare(renderer, scene);
     await Promise.all(ready);
   }
 
