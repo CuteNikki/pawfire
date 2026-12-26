@@ -6,7 +6,6 @@ import './index.css';
 import { startAccount } from './account';
 import { startCamps } from './camps';
 import { startFriends } from './friends';
-import { LOOKING_INSIDE } from './looking-inside';
 import { startInterfaceSounds } from './sound/interface';
 import { startMessageSounds } from './sound/messages';
 import { startTheme } from './theme';
@@ -30,5 +29,6 @@ createRoot(root).render(
   </StrictMode>,
 );
 
-if (LOOKING_INSIDE && location.hash.startsWith('#bench'))
+// The same as `LOOKING_INSIDE`, written out for the file to be left out of the game for everyone
+if ((import.meta.env.DEV || import.meta.env.MODE === 'phone') && location.hash.startsWith('#bench'))
   void import('./bench').then(({ bench }) => bench(location.hash === '#bench-crowd'));
