@@ -44,8 +44,9 @@ export const SOFTER = `outgoingLight *= 0.9;
   #include <opaque_fragment>`;
 
 /** That, and a thin line of light along the top of the shape, inside the drawn outline. */
-export const RIM = `float rim = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
-  outgoingLight += diffuseColor.rgb * smoothstep(0.62, 0.68, rim) * smoothstep(0.1, 0.5, normal.y) * 0.22;
+export const RIM_LIGHT = `float rim = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
+  outgoingLight += diffuseColor.rgb * smoothstep(0.62, 0.68, rim) * smoothstep(0.1, 0.5, normal.y) * 0.22;`;
+export const RIM = `${RIM_LIGHT}
   ${SOFTER}`;
 
 /**

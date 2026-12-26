@@ -966,6 +966,190 @@ const HORNS = '#dcbd8f';
 /** Far away from any tail. */
 const NOWHERE = [0, 0, -9] as const;
 
+const glsl = (vector: readonly number[]) => `vec3(${vector.map((value) => value.toFixed(5)).join(', ')})`;
+
+/** Shader code for one part of a character: what it needs, and what sets the color of a `spot`. */
+interface Paint {
+  needs: string;
+  color: string;
+}
+
+/**
+ * The direction a spot of the head is lit from, as if it were an egg: the muzzle and the ears would bend the edge of the
+ * shade into odd shapes.
+ */
+export const EGG = '(position / vec3(0.13, 0.09, 0.09))';
+
+const FUR = `uniform vec3 coat;
+uniform vec3 light;
+uniform vec3 paws;
+uniform vec3 beans;
+uniform vec3 bands;
+uniform vec3 marks;
+uniform int kind;
+uniform vec3 spots;
+uniform bool spotted;
+uniform vec4 tailEnd;
+
+float ball(vec3 p, vec3 middle, vec3 size) {
+  vec3 q = (p - middle) / size;
+  return length(q) * (length(q) - 1.0) / max(length(q / size), 1e-4);
+}
+float melt(float a, float b, float k) {
+  float near = max(k - abs(a - b), 0.0) / k;
+  return min(a, b) - near * near * k * 0.25;
+}
+float oval(vec2 at, vec2 size) {
+  return (length(at / size) - 1.0) * min(size.x, size.y);
+}
+// How far a spot is from the soft parts under a paw: a pad, and three toes further up
+float toPaw(vec2 at) {
+  at.x = abs(at.x);
+  float pad = melt(oval(at - vec2(0.0, -0.012), vec2(0.024, 0.02)), oval(at - vec2(0.015, -0.023), vec2(0.017, 0.014)), 0.012);
+  float toes = min(oval(at - vec2(0.0, 0.034), vec2(0.0125, 0.0155)), oval(at - vec2(0.033, 0.021), vec2(0.0115, 0.0145)));
+  return min(pad, toes);
+}`;
+
+/** Fur, with `zones` as the code that works out how far `p` is from the light, paws, bands and spots. */
+const furColor = (zones: string) => `vec3 p = spot;
+float toLight = 1.0;
+float toPaws = 1.0;
+float toBands = 1.0;
+float toSpots = 1.0;
+float toBeans = 1.0;
+// Whether a spot is on the side of the paw that has them
+bool under = false;
+float toMarks = 1.0;
+${zones}
+vec3 fur = mix(coat, bands, below(0.0, toBands));
+if (kind != ${KINDS.woolly}) fur = mix(fur, marks, below(0.0, toMarks));
+fur = mix(fur, paws, below(0.0, toPaws));
+if (spotted) fur = mix(fur, spots, below(0.0, toSpots));
+fur = mix(fur, light, below(0.0, toLight));
+if (kind == ${KINDS.woolly}) fur *= 1.0 - 0.13 * below(0.0, toMarks);
+diffuseColor.rgb = mix(fur, beans, under ? below(0.0, toBeans) : 0.0);`;
+
+/** Each works in a shader of its own, and all of them next to each other in the one for whole characters. */
+export const PAINTS = {
+  head: {
+    needs: `uniform sampler2D coatMap;
+uniform sampler2D eyesMap;
+uniform sampler2D mouthMap;
+uniform vec3 leftEar;
+uniform vec3 rightEar;
+uniform vec3 innerEar;
+uniform vec2 hatLine;
+
+// Lays a picture over the fur. Its middle is at 0, 0 and its edges are half a unit away.
+vec3 lay(vec3 fur, sampler2D picture, vec2 at) {
+  vec4 color = texture2D(picture, at + 0.5);
+  vec2 within = step(abs(at), vec2(0.49));
+  return mix(fur, color.rgb, color.a * within.x * within.y);
+}`,
+    color: `vec3 look = normalize(spot);
+vec2 angles = degrees(vec2(atan(look.x, look.z), asin(clamp(look.y, -1.0, 1.0))));
+vec2 around = angles / vec2(360.0, 180.0) + 0.5;
+// At the back the angle jumps from one end of the picture to the other, which isn't a real step
+vec2 dx = dFdx(around);
+vec2 dy = dFdy(around);
+dx.x -= round(dx.x);
+dy.x -= round(dy.x);
+vec3 fur = textureGrad(coatMap, around, dx, dy).rgb;
+fur = mix(fur, spot.x > 0.0 ? leftEar : rightEar, below(0.0, ear.y));
+fur = mix(fur, vec3(${new THREE.Color(HORNS)
+      .toArray()
+      .map((part) => part.toFixed(4))
+      .join(', ')}), below(0.0, ear.z));
+
+fur = lay(fur, eyesMap, (angles - vec2(0.0, ${EYES_AREA.y.toFixed(1)})) / vec2(${EYES_AREA.width.toFixed(1)}, ${EYES_AREA.height.toFixed(1)}));
+fur = lay(fur, mouthMap, (angles - vec2(0.0, ${MOUTH_AREA.y.toFixed(1)})) / vec2(${MOUTH_AREA.width.toFixed(1)}, ${MOUTH_AREA.height.toFixed(1)}));
+
+// Only out of the top of a hat
+float inner = below(0.0, ear.x) * step(hatLine.x + spot.z * hatLine.y, spot.y);
+diffuseColor.rgb = mix(fur, innerEar, inner);`,
+  },
+  cloth: {
+    needs: `uniform vec3 clothMark;
+uniform float clothPattern;`,
+    color: `// Laid out flat: metres around the neck, and up
+vec2 sheet = vec2(atan(spot.x, spot.z) * 0.15, spot.y);
+float stripe = abs(mod(sheet.x * 0.8 + sheet.y, 0.052) - 0.026) - 0.009;
+vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
+float marked = clothPattern > 1.5 ? length(cell) - 0.0095 : clothPattern > 0.5 ? stripe : 1.0;
+diffuseColor.rgb = mix(diffuseColor.rgb, clothMark, below(0.0, marked));
+// Under the chin
+toonShade = below(${(NECK_HEIGHT + 0.004).toFixed(4)}, spot.y);`,
+  },
+  body: {
+    needs: FUR,
+    color: furColor(`// The belly, up to the chin
+toLight = melt(
+  ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)),
+  ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
+// Shade under the chin, where the coat goes on without the belly
+toonShade = p.z < -0.2 ? 1.0 : below(${(NECK_HEIGHT - 0.055).toFixed(4)} + p.x * p.x * 1.2, p.y);
+toLight = max(toLight, p.y - ${NECK_HEIGHT.toFixed(4)});
+toLight = min(toLight, distance(p, tailEnd.xyz) - tailEnd.w);
+// Feet and the tip of the tail, unless that is light
+toPaws = max(p.y - 0.1, -0.16 - p.z);
+if (tailEnd.w == 0.0 && kind == 0) toPaws = min(toPaws, max(0.4 - p.y, p.z + 0.3));
+under = p.y < 0.077;
+toBeans = toPaw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
+// Three strokes across the back that end in a point, and rings around the tail
+float curve = p.y - abs(p.x) * 0.3;
+float back = min(min(abs(curve - 0.2), abs(curve - 0.28)), abs(curve - 0.36));
+back -= 0.019 * smoothstep(0.0, -0.1, p.z) - 0.003;
+toBands = p.z < -0.2 ? abs(mod(p.y - p.z * 0.8, 0.1) - 0.05) - 0.016 : back;
+if (kind == ${KINDS.ringed}) {
+  toMarks = max((abs(fract(aside * 1.45) - 0.5) - 0.23) * 0.08, (0.6 - aside) * 0.1);
+  toBands = max(toBands, -0.2 - p.z);
+}
+if (kind == ${KINDS.bare}) toMarks = (0.75 - aside) * 0.1;
+if (kind == ${KINDS.dappled}) {
+  // In rows down its back, every other one half a step along
+  vec2 at = vec2(atan(p.x, -p.z) * 0.17, p.y - 0.17) / vec2(0.075, 0.062);
+  at.x += mod(floor(at.y), 2.0) * 0.5;
+  toMarks = max(length((fract(at) - 0.5) * vec2(0.075, 0.062)) - 0.0135, max(abs(p.y - 0.294) - 0.124, max(p.z + 0.03, -0.19 - p.z)));
+}
+if (kind == ${KINDS.woolly}) {
+  // Little arcs in rows, all the way around
+  vec2 at = vec2(atan(p.x, p.z) * 0.17, p.y - 0.15) / vec2(0.089, 0.066);
+  at.x += mod(floor(at.y), 2.0) * 0.5;
+  vec2 curl = (fract(at) - 0.5) * vec2(0.089, 0.066);
+  toMarks = max(abs(length(curl) - 0.017) - 0.0032, max(curl.y - 0.004, max(abs(p.y - 0.282) - 0.132, -0.15 - p.z)));
+}
+toSpots = min(
+  min(ball(p, vec3(0.14, 0.33, -0.1), vec3(0.12, 0.12, 0.13)), ball(p, vec3(-0.13, 0.15, 0.03), vec3(0.11, 0.12, 0.15))),
+  ball(p, vec3(0.0, 0.3, -0.42), vec3(0.12, 0.1, 0.12)));
+// A tail with colors of its own keeps them
+if (kind == ${KINDS.ringed} || kind == ${KINDS.bare}) toSpots = max(toSpots, -0.2 - p.z);`),
+  },
+  arm: {
+    needs: FUR,
+    color: furColor(`float outward = p.x * aside;
+toPaws = p.y + ${(ARM_LENGTH * 0.72).toFixed(4)};
+toBands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+// On the palm, which faces ahead and down, with the toes towards the tip
+vec3 q = p - vec3(0.0, ${(-ARM_LENGTH).toFixed(4)}, 0.006);
+under = dot(q, vec3(0.0, -0.45, 0.893)) > 0.0;
+toBeans = toPaw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
+// One arm only
+toSpots = aside > 0.0 ? ball(p, vec3(0.03, -0.17, 0.0), vec3(0.1, 0.075, 0.1)) : 1.0;`),
+  },
+  // A seam, a slit that ends in a round hole, and a shine
+  bell: {
+    needs: '',
+    color: `vec3 p = spot - ${glsl(BELL_MIDDLE)};
+float hole = min(length(p.xy - vec2(0.0, -0.02)) - 0.009, max(abs(p.x) - 0.0035, p.y + 0.02));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.06, 0.03), p.z > 0.0 ? below(0.0, hole) : 0.0);
+// The seam between its two halves
+float seam = abs(p.y - 0.004) - 0.0028;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.3, 0.05), below(0.0, seam));
+float shine = length((p.xy - vec2(-0.019, 0.026)) * vec2(1.0, 1.5)) - 0.0085;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.75), p.z > 0.0 ? below(0.0, shine) : 0.0);`,
+  },
+} as const satisfies Record<string, Paint>;
+
 /** Everything that colors one character. */
 export class CatPaint {
   readonly head = softToon({});
@@ -973,7 +1157,7 @@ export class CatPaint {
   readonly arm = softToon({});
   readonly cloth = softToon({});
   readonly bell = softToon({ color: '#f7bd35' });
-  private uniforms = {
+  readonly uniforms = {
     coatMap: { value: null as THREE.Texture | null },
     eyesMap: { value: null as THREE.Texture | null },
     mouthMap: { value: null as THREE.Texture | null },
@@ -1083,237 +1267,48 @@ export class CatPaint {
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\near = zones;\nspot = position;\negg = normalMatrix * (position / vec3(0.13, 0.09, 0.09));',
+        `#include <begin_vertex>\near = zones;\nspot = position;\negg = normalMatrix * ${EGG};`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>
-        ${EDGE}
-        uniform sampler2D coatMap;
-        uniform sampler2D eyesMap;
-        uniform sampler2D mouthMap;
-        uniform vec3 leftEar;
-        uniform vec3 rightEar;
-        uniform vec3 innerEar;
-        uniform vec2 hatLine;
-        varying vec3 ear;
-        varying vec3 spot;
-        varying vec3 egg;
-
-        // Lays a picture over the fur. Its middle is at 0, 0 and its edges are half a unit away.
-        vec3 lay(vec3 fur, sampler2D picture, vec2 at) {
-          vec4 color = texture2D(picture, at + 0.5);
-          vec2 within = step(abs(at), vec2(0.49));
-          return mix(fur, color.rgb, color.a * within.x * within.y);
-        }`,
+        `#include <common>\n${EDGE}\nvarying vec3 ear;\nvarying vec3 spot;\nvarying vec3 egg;\n${PAINTS.head.needs}`,
       )
-      .replace(
-        '#include <color_fragment>',
-        `vec3 look = normalize(spot);
-        vec2 angles = degrees(vec2(atan(look.x, look.z), asin(clamp(look.y, -1.0, 1.0))));
-        vec2 around = angles / vec2(360.0, 180.0) + 0.5;
-        // At the back the angle jumps from one end of the picture to the other, which isn't a real step
-        vec2 dx = dFdx(around);
-        vec2 dy = dFdy(around);
-        dx.x -= round(dx.x);
-        dy.x -= round(dy.x);
-        vec3 fur = textureGrad(coatMap, around, dx, dy).rgb;
-        fur = mix(fur, spot.x > 0.0 ? leftEar : rightEar, below(0.0, ear.y));
-        fur = mix(fur, vec3(${new THREE.Color(HORNS)
-          .toArray()
-          .map((part) => part.toFixed(4))
-          .join(', ')}), below(0.0, ear.z));
-
-        fur = lay(fur, eyesMap, (angles - vec2(0.0, ${EYES_AREA.y.toFixed(1)})) / vec2(${EYES_AREA.width.toFixed(1)}, ${EYES_AREA.height.toFixed(1)}));
-        fur = lay(fur, mouthMap, (angles - vec2(0.0, ${MOUTH_AREA.y.toFixed(1)})) / vec2(${MOUTH_AREA.width.toFixed(1)}, ${MOUTH_AREA.height.toFixed(1)}));
-
-        // Only out of the top of a hat
-        float inner = below(0.0, ear.x) * step(hatLine.x + spot.z * hatLine.y, spot.y);
-        diffuseColor.rgb = mix(fur, innerEar, inner);`,
-      )
-      // Lit as if it were an egg: the muzzle and the ears would bend the edge of the shade into odd shapes
+      .replace('#include <color_fragment>', PAINTS.head.color)
       .replace('#include <normal_fragment_maps>', 'normal = normalize(egg);')
       .replace('#include <opaque_fragment>', SOFTER);
   }
 
   private paintCloth(shader: THREE.WebGLProgramParametersWithUniforms) {
-    Object.assign(shader.uniforms, this.uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 spot;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = position;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        ${EDGE}
-        uniform vec3 clothMark;
-        uniform float clothPattern;
-        varying vec3 spot;`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `// Laid out flat: metres around the neck, and up
-        vec2 sheet = vec2(atan(spot.x, spot.z) * 0.15, spot.y);
-        float stripe = abs(mod(sheet.x * 0.8 + sheet.y, 0.052) - 0.026) - 0.009;
-        vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
-        float marked = clothPattern > 1.5 ? length(cell) - 0.0095 : clothPattern > 0.5 ? stripe : 1.0;
-        diffuseColor.rgb = mix(diffuseColor.rgb, clothMark, below(0.0, marked));
-        // Under the chin
-        toonShade = below(${(NECK_HEIGHT + 0.004).toFixed(4)}, spot.y);`,
-      )
-      .replace('#include <opaque_fragment>', RIM);
+    this.paintSpots(shader, PAINTS.cloth);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM);
   }
 
-  /**
-   * Colors a part of the body by where a spot was when it was sculpted, so the pattern bends along with it.
-   * `zones` is the shader code that works out how far `p` is from the light, paws, bands and spots.
-   */
-  private paintFur(shader: THREE.WebGLProgramParametersWithUniforms, zones: string) {
+  /** Colors something by where a spot was when it was sculpted, so the pattern bends along with it. */
+  private paintSpots(shader: THREE.WebGLProgramParametersWithUniforms, { needs, color }: Paint) {
     Object.assign(shader.uniforms, this.uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float side;\nvarying vec4 spot;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = vec4(position, side);');
-    shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>
-        ${EDGE}
-        uniform vec3 coat;
-        uniform vec3 light;
-        uniform vec3 paws;
-        uniform vec3 beans;
-        uniform vec3 bands;
-        uniform vec3 marks;
-        uniform int kind;
-        uniform vec3 spots;
-        uniform bool spotted;
-        uniform vec4 tailEnd;
-        varying vec4 spot;
-
-        float ball(vec3 p, vec3 middle, vec3 size) {
-          vec3 q = (p - middle) / size;
-          return length(q) * (length(q) - 1.0) / max(length(q / size), 1e-4);
-        }
-        float melt(float a, float b, float k) {
-          float near = max(k - abs(a - b), 0.0) / k;
-          return min(a, b) - near * near * k * 0.25;
-        }
-        float oval(vec2 at, vec2 size) {
-          return (length(at / size) - 1.0) * min(size.x, size.y);
-        }
-        // How far a spot is from the soft parts under a paw: a pad, and three toes further up
-        float toPaw(vec2 at) {
-          at.x = abs(at.x);
-          float pad = melt(oval(at - vec2(0.0, -0.012), vec2(0.024, 0.02)), oval(at - vec2(0.015, -0.023), vec2(0.017, 0.014)), 0.012);
-          float toes = min(oval(at - vec2(0.0, 0.034), vec2(0.0125, 0.0155)), oval(at - vec2(0.033, 0.021), vec2(0.0115, 0.0145)));
-          return min(pad, toes);
-        }`,
+        '#include <common>\nattribute float side;\nvarying vec3 spot;\nvarying float aside;',
       )
-      .replace(
-        '#include <color_fragment>',
-        `vec3 p = spot.xyz;
-        float toLight = 1.0;
-        float toPaws = 1.0;
-        float toBands = 1.0;
-        float toSpots = 1.0;
-        float toBeans = 1.0;
-        // Whether a spot is on the side of the paw that has them
-        bool under = false;
-        float toMarks = 1.0;
-        ${zones}
-        vec3 fur = mix(coat, bands, below(0.0, toBands));
-        if (kind != ${KINDS.woolly}) fur = mix(fur, marks, below(0.0, toMarks));
-        fur = mix(fur, paws, below(0.0, toPaws));
-        if (spotted) fur = mix(fur, spots, below(0.0, toSpots));
-        fur = mix(fur, light, below(0.0, toLight));
-        if (kind == ${KINDS.woolly}) fur *= 1.0 - 0.13 * below(0.0, toMarks);
-        diffuseColor.rgb = mix(fur, beans, under ? below(0.0, toBeans) : 0.0);`,
-      )
-      .replace('#include <opaque_fragment>', RIM);
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = position;\naside = side;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${EDGE}\nvarying vec3 spot;\nvarying float aside;\n${needs}`)
+      .replace('#include <color_fragment>', color);
   }
 
   private paintBody(shader: THREE.WebGLProgramParametersWithUniforms) {
-    this.paintFur(
-      shader,
-      `// The belly, up to the chin
-      toLight = melt(
-        ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)),
-        ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
-      // Shade under the chin, where the coat goes on without the belly
-      toonShade = p.z < -0.2 ? 1.0 : below(${(NECK_HEIGHT - 0.055).toFixed(4)} + p.x * p.x * 1.2, p.y);
-      toLight = max(toLight, p.y - ${NECK_HEIGHT.toFixed(4)});
-      toLight = min(toLight, distance(p, tailEnd.xyz) - tailEnd.w);
-      // Feet and the tip of the tail, unless that is light
-      toPaws = max(p.y - 0.1, -0.16 - p.z);
-      if (tailEnd.w == 0.0 && kind == 0) toPaws = min(toPaws, max(0.4 - p.y, p.z + 0.3));
-      under = p.y < 0.077;
-      toBeans = toPaw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
-      // Three strokes across the back that end in a point, and rings around the tail
-      float curve = p.y - abs(p.x) * 0.3;
-      float back = min(min(abs(curve - 0.2), abs(curve - 0.28)), abs(curve - 0.36));
-      back -= 0.019 * smoothstep(0.0, -0.1, p.z) - 0.003;
-      toBands = p.z < -0.2 ? abs(mod(p.y - p.z * 0.8, 0.1) - 0.05) - 0.016 : back;
-      if (kind == ${KINDS.ringed}) {
-        toMarks = max((abs(fract(spot.w * 1.45) - 0.5) - 0.23) * 0.08, (0.6 - spot.w) * 0.1);
-        toBands = max(toBands, -0.2 - p.z);
-      }
-      if (kind == ${KINDS.bare}) toMarks = (0.75 - spot.w) * 0.1;
-      if (kind == ${KINDS.dappled}) {
-        // In rows down its back, every other one half a step along
-        vec2 at = vec2(atan(p.x, -p.z) * 0.17, p.y - 0.17) / vec2(0.075, 0.062);
-        at.x += mod(floor(at.y), 2.0) * 0.5;
-        toMarks = max(length((fract(at) - 0.5) * vec2(0.075, 0.062)) - 0.0135, max(abs(p.y - 0.294) - 0.124, max(p.z + 0.03, -0.19 - p.z)));
-      }
-      if (kind == ${KINDS.woolly}) {
-        // Little arcs in rows, all the way around
-        vec2 at = vec2(atan(p.x, p.z) * 0.17, p.y - 0.15) / vec2(0.089, 0.066);
-        at.x += mod(floor(at.y), 2.0) * 0.5;
-        vec2 curl = (fract(at) - 0.5) * vec2(0.089, 0.066);
-        toMarks = max(abs(length(curl) - 0.017) - 0.0032, max(curl.y - 0.004, max(abs(p.y - 0.282) - 0.132, -0.15 - p.z)));
-      }
-      toSpots = min(
-        min(ball(p, vec3(0.14, 0.33, -0.1), vec3(0.12, 0.12, 0.13)), ball(p, vec3(-0.13, 0.15, 0.03), vec3(0.11, 0.12, 0.15))),
-        ball(p, vec3(0.0, 0.3, -0.42), vec3(0.12, 0.1, 0.12)));
-      // A tail with colors of its own keeps them
-      if (kind == ${KINDS.ringed} || kind == ${KINDS.bare}) toSpots = max(toSpots, -0.2 - p.z);`,
-    );
+    this.paintSpots(shader, PAINTS.body);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM);
   }
 
   private paintArm(shader: THREE.WebGLProgramParametersWithUniforms) {
-    this.paintFur(
-      shader,
-      `float outward = p.x * spot.w;
-      toPaws = p.y + ${(ARM_LENGTH * 0.72).toFixed(4)};
-      toBands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
-      // On the palm, which faces ahead and down, with the toes towards the tip
-      vec3 q = p - vec3(0.0, ${(-ARM_LENGTH).toFixed(4)}, 0.006);
-      under = dot(q, vec3(0.0, -0.45, 0.893)) > 0.0;
-      toBeans = toPaw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
-      // One arm only
-      toSpots = spot.w > 0.0 ? ball(p, vec3(0.03, -0.17, 0.0), vec3(0.1, 0.075, 0.1)) : 1.0;`,
-    );
+    this.paintSpots(shader, PAINTS.arm);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM);
   }
 
-  /** A seam, a slit that ends in a round hole, and a shine. */
   private paintBell(shader: THREE.WebGLProgramParametersWithUniforms) {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 spot;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nspot = position;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${EDGE}\nvarying vec3 spot;`)
-      .replace(
-        '#include <color_fragment>',
-        `vec3 p = spot - ${glsl(BELL_MIDDLE)};
-        float hole = min(length(p.xy - vec2(0.0, -0.02)) - 0.009, max(abs(p.x) - 0.0035, p.y + 0.02));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.06, 0.03), p.z > 0.0 ? below(0.0, hole) : 0.0);
-        // The seam between its two halves
-        float seam = abs(p.y - 0.004) - 0.0028;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.3, 0.05), below(0.0, seam));
-        float shine = length((p.xy - vec2(-0.019, 0.026)) * vec2(1.0, 1.5)) - 0.0085;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.95, 0.75), p.z > 0.0 ? below(0.0, shine) : 0.0);`,
-      );
+    this.paintSpots(shader, PAINTS.bell);
   }
 }
-
-const glsl = (vector: readonly number[]) => `vec3(${vector.map((value) => value.toFixed(5)).join(', ')})`;

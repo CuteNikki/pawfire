@@ -234,6 +234,12 @@ export class Head {
     }
   }
 
+  /** Its joints, the skull first, with where each was when the head was made. */
+  get rests(): (readonly [bone: THREE.Bone, rest: THREE.Matrix4])[] {
+    const { bones = [], boneInverses = [] } = this.skeleton ?? {};
+    return bones.map((bone, i) => [bone, boneInverses[i] ?? new THREE.Matrix4()]);
+  }
+
   dispose() {
     this.root.removeFromParent();
     this.skeleton?.dispose();

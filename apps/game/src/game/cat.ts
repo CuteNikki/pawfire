@@ -43,9 +43,21 @@ import {
   type Action,
   type Joints,
 } from './cat-poses';
-import { ARM_LENGTH, BELL, catShapes, isCovered, JOINTS, onHead, SOLES, tailOf, TALLER } from './cat-shapes';
+import {
+  ARM_LENGTH,
+  BELL,
+  catShapes,
+  isCovered,
+  JOINTS,
+  onHead,
+  SOLES,
+  stretchJoint,
+  stretchJoints,
+  tailOf,
+  TALLER,
+} from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
-import { levelAt, seenFrom, setDetail } from './detail';
+import { hasLines, levelAt, seenFrom, setDetail } from './detail';
 import { Expressions, isOngoing, type Beat, type Mood } from './expressions';
 import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
@@ -65,6 +77,7 @@ import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
 import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
+import { WHOLE_FROM, WholeCat, type WholePart } from './whole-cat';
 
 export interface CatState {
   speed: number;
@@ -189,6 +202,8 @@ const HEAD_OFFSET = new THREE.Vector3();
 /** Makes an arm longer, by that many times its own length. */
 function stretch(arm: THREE.Bone, longer: number) {
   arm.userData.longer = longer;
+  const [upper, paw] = arm.children;
+  if (upper && paw) stretchJoints(upper, paw, longer);
   arm.traverse((part) => {
     if (part instanceof THREE.Mesh && part.morphTargetInfluences) part.morphTargetInfluences[0] = longer;
   });
@@ -263,13 +278,20 @@ export class Cat {
   /** The face it makes, without blinking or talking. */
   private face: [EyesShape, MouthShape] = ['open', 'smile'];
   private species: Species | null = null;
-  private neckwear = new THREE.Group();
+  private neckwear = new THREE.Bone();
   private hat = new THREE.Group();
   private hatFabric = new Fabric('hat');
   private clothesFabric = new Fabric('body', 'sleeve');
+  /** All of it at once, for when it's further away. */
+  private whole: WholeCat | null = null;
+  /** Halfway between its hips and its head, seen from its root. */
+  private middle = new THREE.Vector3();
   /** Its clothes and the line around them, on the same joints as its body. */
   private garment: THREE.SkinnedMesh[] = [];
+  private arms: Partial<Record<'leftArm' | 'rightArm', THREE.Mesh>> = {};
   private sleeves = { leftArm: new THREE.Group(), rightArm: new THREE.Group() };
+  /** What it looks like now. */
+  private wears: Look | null = null;
   /** How far its clothes keep the bell from its chest, in metres. */
   private padding = 0;
   /** How its head ends, with a hat on. */
@@ -277,7 +299,7 @@ export class Cat {
   private floatie = new Floatie('#fff');
   hasFloatie = false;
   private triesFloatie = false;
-  private bell = new THREE.Group();
+  private bell = new THREE.Bone();
   /** How far the bell hangs to the side and to the front, and how fast that changes. */
   private swing = { x: 0, z: 0, speedX: 0, speedZ: 0 };
   private matrix = new THREE.Matrix4();
@@ -347,7 +369,7 @@ export class Cat {
   /** Seconds since the look last changed, for a little bounce. */
   private bounce = 10;
   /** How many details it's drawn with, and whether all of its shapes have them yet. */
-  private detail = { level: 0, isDone: true };
+  private detail = { level: 0, isDone: true, isWhole: true };
 
   constructor(look: Look) {
     const { bones, tail } = this;
@@ -384,7 +406,9 @@ export class Cat {
     this.skins = [this.paint.body, jointOutline].map(onBones);
     this.garment = [this.clothesFabric.materials.body, jointOutline].map(onBones);
     for (const name of ['leftArm', 'rightArm'] as const) {
-      bones[name].add(outlined(catShapes[name], this.paint.arm, outline), this.sleeves[name]);
+      // The first two are for its paw to get further away
+      this.arms[name] = outlined(catShapes[name], this.paint.arm, outline);
+      bones[name].add(new THREE.Bone(), new THREE.Bone(), this.arms[name], this.sleeves[name]);
     }
     bones.head.add(this.head.root, this.hat, this.pelted.root);
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
@@ -402,7 +426,10 @@ export class Cat {
 
   private become({ species, hat }: Look) {
     const covered = isCovered(hat);
-    if (species !== this.species || covered !== this.head.underHat) this.head.become(species, covered);
+    if (species !== this.species || covered !== this.head.underHat) {
+      this.head.become(species, covered);
+      this.startWhole();
+    }
     this.head.underHat = covered;
     if (species === this.species) return;
     this.species = species;
@@ -428,15 +455,95 @@ export class Cat {
     this.bounce = 0;
     this.swing.speedZ += 4;
     // What's new has all of them, and the rest doesn't
-    this.detail = { level: 0, isDone: false };
+    this.detail = { level: 0, isDone: false, isWhole: false };
+    this.wears = look;
+    this.whole?.forget();
+    this.showWhole(false);
   }
 
   /** Leaves out what can't be seen from this far away, in metres. */
   setDistance(distance: number, crowded: boolean) {
+    const { hips, chest, head } = this.bones;
+    const toHead = this.middle.copy(head.position).applyQuaternion(chest.quaternion).add(chest.position);
+    toHead.applyQuaternion(hips.quaternion).multiplyScalar(0.5).add(hips.position);
     const { detail } = this;
     const level = levelAt(seenFrom(distance), detail.level, crowded);
-    if (level === detail.level && detail.isDone) return;
-    this.detail = { level, isDone: setDetail(this.root, level) };
+    if (level === detail.level && detail.isDone && detail.isWhole) return;
+    const isDone = (level === detail.level && detail.isDone) || setDetail(this.root, level);
+    this.detail = { level, isDone, isWhole: level < WHOLE_FROM || this.join(level) };
+    this.showWhole(level >= WHOLE_FROM && this.whole?.isThere === true);
+  }
+
+  /** Shows either all of it at once, or every part. */
+  private showWhole(on: boolean) {
+    const { whole, skins, garment, arms, sleeves, head, hat, neckwear, wears } = this;
+    if (whole) whole.root.visible = on;
+    const parts = [...skins, ...Object.values(arms), ...Object.values(sleeves), head.root, hat, neckwear];
+    for (const part of parts) part.visible = !on;
+    for (const part of garment) part.visible = !on && wears?.clothes !== 'none';
+  }
+
+  /** Puts it together for a level of detail. Whether that's done. */
+  private join(level: number) {
+    const { whole, wears } = this;
+    if (!whole || !wears) return false;
+    const { species, hat, clothes, neck } = wears;
+    const look = [species, isCovered(hat), hat, clothes, neck].join(' ');
+    return whole.show(look, () => this.parts(wears), level, hasLines(level));
+  }
+
+  /** What there is of it. */
+  private parts({ species, hat, clothes, neck }: Look): WholePart[] {
+    const body = this.skeleton.bones.map((_, i) => i);
+    const { ears, ...at } = this.slots;
+    const onArm = (slot: number) => (_x: number, y: number) => slot + stretchJoint(y);
+    const sleeve = clothes === 'none' ? null : sleeveShape(clothes);
+    return [
+      { piece: 'body', shape: catShapes.body(species), joints: body },
+      { piece: 'head', shape: catShapes.head(species, isCovered(hat)), joints: [at.head, ...ears] },
+      ...(['leftArm', 'rightArm'] as const).flatMap((name): WholePart[] => [
+        { piece: 'arm', shape: catShapes[name], joints: onArm(at[name]) },
+        ...(sleeve ? [{ piece: 'sleeve', shape: sleeve, joints: onArm(at[name]) } as const] : []),
+      ]),
+      ...(clothes === 'none' ? [] : [{ piece: 'clothes', shape: garmentShape(clothes), joints: body } as const]),
+      ...(hat === 'none' ? [] : [{ piece: 'hat', shape: hatShape(hat), joints: at.head } as const]),
+      ...(neck === 'none'
+        ? []
+        : [{ piece: 'neckwear', shape: catShapes.neckwear(neck), joints: at.neckwear } as const]),
+      ...(neck === 'collar' ? [{ piece: 'bell', shape: catShapes.bell, joints: at.bell } as const] : []),
+    ];
+  }
+
+  /** Which joint of the whole is which, after those of its body. */
+  private get slots() {
+    const from = this.skeleton.bones.length;
+    const [head, neckwear, bell, leftArm, rightArm, firstEar] = [
+      from,
+      from + 1,
+      from + 2,
+      from + 3,
+      from + 6,
+      from + 9,
+    ];
+    return { head, neckwear, bell, leftArm, rightArm, ears: this.head.rests.slice(1).map((_, i) => firstEar + i) };
+  }
+
+  /** Has the whole go by the joints there are now. */
+  private startWhole() {
+    this.whole?.dispose();
+    const { bones, skeleton, neckwear, bell, paint, hatFabric, clothesFabric } = this;
+    const here = new THREE.Matrix4();
+    const [skull, ...ears] = this.head.rests;
+    if (!skull) return;
+    const arms = [bones.leftArm, bones.rightArm].flatMap((arm) => [arm, ...arm.children.slice(0, 2)] as THREE.Bone[]);
+    const rests = [
+      ...skeleton.bones.map((bone, i) => [bone, skeleton.boneInverses[i] ?? here] as const),
+      skull,
+      ...[neckwear, bell, ...arms].map((bone) => [bone, here] as const),
+      ...ears,
+    ];
+    this.whole = new WholeCat(paint, hatFabric, clothesFabric, rests, this.slots.head, this.middle);
+    this.root.add(this.whole.root);
   }
 
   private dress(look: Look) {
@@ -1112,6 +1219,7 @@ export class Cat {
   dispose() {
     this.root.removeFromParent();
     this.pelted.dispose();
+    this.whole?.dispose();
     this.tailFire.dispose();
     this.head.dispose();
     this.floatie.dispose();

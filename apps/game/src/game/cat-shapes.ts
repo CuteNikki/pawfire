@@ -253,6 +253,13 @@ function bend(geometry: THREE.BufferGeometry, skin: typeof SKIN, tail?: TailLine
 export const ARM_LENGTH = 0.2;
 /** Where the paw begins. */
 const WRIST = -0.12;
+/** Which of the joints of an arm a spot goes along with, if it stretches by them instead: see `stretchJoints`. */
+export const stretchJoint = (y: number) => (y >= 0 ? 0 : y > WRIST ? 1 : 2);
+/** Has the two joints below an arm's own stretch it, just as `stretchable` does. The last one only moves the paw. */
+export function stretchJoints(arm: THREE.Object3D, paw: THREE.Object3D, longer: number) {
+  arm.scale.y = 1 - (ARM_LENGTH * longer) / WRIST;
+  paw.position.y = -ARM_LENGTH * longer;
+}
 
 /** An arm hanging straight down from its shoulder, which sits inside the body. */
 export const ARM = stick([0, 0, 0], [0, -ARM_LENGTH, 0.006], 0.06, 0.076);

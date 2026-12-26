@@ -149,6 +149,14 @@ const ERRORS = [0, 0.005, 0.015, 0.04, 0.15] as const;
 /** The same for shadows, which are never finer than that. */
 export const SHADOW_ERROR = 0.015;
 
+/** A shape with the details of a level, or null while it's still being made. */
+export const detailedShape = (shape: THREE.BufferGeometry, level: number) =>
+  shapeFor(shape, LEVELS[level] ?? LEVELS[0]);
+/** How much is left of a shape at a level: the same for some of them. */
+export const shareAt = (level: number) => (LEVELS[level] ?? LEVELS[0]).share;
+/** Whether there are lines at a level. */
+export const hasLines = (level: number) => (LEVELS[level] ?? LEVELS[0]).lines;
+
 /** The coarsest of them that nobody can tell from the real shape where a pixel covers this many metres. */
 export const errorFor = (pixel: number) => ERRORS.findLast((error) => error <= pixel) ?? 0;
 /** The same for something that is this far off already. */
@@ -188,12 +196,12 @@ export function disposeWithin(shape: THREE.BufferGeometry) {
   simpler.delete(shape);
 }
 
-/** Gives everything below an object the details of a level. Whether all of it was ready. */
+/** Gives everything below an object the details of a level, except for what has its own. Whether all of it was ready. */
 export function setDetail(root: THREE.Object3D, number: number) {
   const level = LEVELS[number] ?? LEVELS[0];
   let isDone = true;
   root.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
+    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh || object.userData.ownDetail) return;
     const mesh: THREE.Mesh = object;
     if (isLine(mesh)) mesh.layers.mask = Number(level.lines);
     const shape = shapeFor(mesh.geometry, level);
