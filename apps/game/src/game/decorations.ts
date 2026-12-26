@@ -8,6 +8,7 @@ import { FESTIVITIES } from './festive';
 import { placed, type Festivity, type Moment, type Moving } from './festive/parts';
 import { keepStill, SUN_ONLY } from './fire-light';
 import { extras, land } from './here';
+import type { Air } from './scatter';
 import { disposeTree } from './toon';
 
 /** How far apart the lights on a string are, in metres. */
@@ -65,11 +66,13 @@ export class Decorations {
   /** Those that have been there already, as most of them never are. */
   private parties = new Map<Season, Party>();
 
+  constructor(private air: Air) {}
+
   private prepare(season: Season, { make, strings, bulbs, moving }: Festivity): Party {
     const root = new THREE.Group();
     const props = extras.in(season);
     for (const prop of props) {
-      const object = make[prop.kind]?.(prop);
+      const object = make[prop.kind]?.(prop, this.air);
       if (!object) continue;
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;

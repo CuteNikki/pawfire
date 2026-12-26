@@ -13,7 +13,7 @@ export class World {
   readonly root = new THREE.Group();
   readonly island = new Island();
   readonly creatures = new Creatures(this.island.plants.flowers);
-  readonly decorations = new Decorations();
+  readonly decorations = new Decorations(this.island.air);
   readonly boards = new Boards();
   readonly particles: Particles;
 

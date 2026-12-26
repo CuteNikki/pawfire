@@ -4,6 +4,7 @@ import type { Prop, PropKind } from '@campfire/shared';
 
 import type { Bulb } from '../fairy-lights';
 import { painted } from '../painted';
+import type { Air } from '../scatter';
 import { stick, type Field, type Vector } from '../sculpt';
 import { snowy } from '../settled';
 import { outlined, toon } from '../toon';
@@ -36,7 +37,7 @@ export interface Moving {
 /** What a camp looks like at a time of the year. */
 export interface Festivity {
   /** What each prop of it looks like, around the spot it stands on. */
-  make: Partial<Record<PropKind, (prop: Prop) => THREE.Object3D | null>>;
+  make: Partial<Record<PropKind, (prop: Prop, air: Air) => THREE.Object3D | null>>;
   /** Strings of lights around the fire, from everything in here to the next one. */
   strings?: {
     colors: readonly [string, ...string[]];

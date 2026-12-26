@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom } from '@campfire/shared';
+import { between, createRandom, type Prop } from '@campfire/shared';
 
+import { castShadows } from '../casters';
 import { SUN_ONLY } from '../fire-light';
-import { isFree, onGround, randomSpot, type Spot } from '../scatter';
+import { clump } from '../plants';
+import { isFree, onGround, randomSpot, sameFromBehind, seeThrough, type Air, type Spot } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
-import { garland } from './balloons';
 import { at, ball, CREAM, crooked, once, part, standing, striped, TIED, type Festivity, type Moving } from './parts';
 
 const { cos, max, PI, sin } = Math;
@@ -184,128 +185,120 @@ function makeBasket() {
   return basket;
 }
 
-const BARK = '#b98d6d';
+const BARK = '#9a7052';
 const TRUNK: readonly Vector[] = [
-  [0, -0.25, 0],
-  [0.04, 0.6, 0],
-  [-0.03, 1.25, 0.02],
-  [0.02, 1.7, 0],
+  [0, -0.3, 0],
+  [0.1, 0.9, 0.02],
+  [-0.06, 1.8, 0.05],
+  [0.04, 2.7, 0],
 ];
-/** Where each branch goes from the trunk, with what hangs below its end and how far down. */
-const BRANCHES: readonly { spots: readonly Vector[]; down: number }[] = [
-  {
-    spots: [
-      [0, 1.35, 0],
-      [0.55, 1.85, 0.25],
-      [1.05, 2.05, 0.35],
-    ],
-    down: 0.3,
-  },
-  {
-    spots: [
-      [0, 1.4, 0],
-      [-0.5, 1.9, 0.3],
-      [-1.05, 2.1, 0.35],
-    ],
-    down: 0.38,
-  },
-  {
-    spots: [
-      [0, 1.6, 0],
-      [0.1, 2.05, 0.45],
-      [0.05, 2.3, 0.8],
-    ],
-    down: 0.42,
-  },
-  {
-    spots: [
-      [0, 1.5, 0],
-      [0.45, 2.1, -0.35],
-      [0.85, 2.45, -0.55],
-    ],
-    down: 0.34,
-  },
-  {
-    spots: [
-      [0, 1.5, 0],
-      [-0.4, 2.05, -0.4],
-      [-0.8, 2.4, -0.6],
-    ],
-    down: 0.3,
-  },
-  {
-    spots: [
-      [0.02, 1.65, 0],
-      [0.3, 2.35, 0.1],
-      [0.55, 2.85, 0.15],
-    ],
-    down: 0.36,
-  },
-  {
-    spots: [
-      [0.02, 1.65, 0],
-      [-0.3, 2.4, 0.1],
-      [-0.55, 2.8, 0.2],
-    ],
-    down: 0.32,
-  },
-  {
-    spots: [
-      [0.02, 1.7, 0],
-      [0, 2.5, -0.05],
-      [0.02, 3.15, 0],
-    ],
-    down: 0.4,
-  },
-];
-const TREE_TOP = at(0.02, 3.05, 0);
+/** The light and the shade of its blossoms, and of the first leaves between them. */
+const BLOSSOMS: [string, string] = ['#e98fb0', '#ffd5e2'];
+const LEAVES: [string, string] = ['#69ab4c', '#b9e07c'];
+/** How wide a clump of leaves is for how high it is. */
+const FLAT = 0.86;
 
-/** Its branches are in blossom, and painted eggs hang from all of them. */
-function makeEggTree() {
+interface Bough {
+  /** Which way it goes from the trunk, how far, and up to where. */
+  turn: number;
+  out: number;
+  high: number;
+  /** How big the clump of blossoms at its end is. */
+  size: number;
+  /** The eggs below that: how far they are from its middle to the side and outwards, and how far below the blossoms. */
+  eggs: readonly (readonly [aside: number, out: number, down: number])[];
+}
+const BOUGHS: readonly Bough[] = [
+  // All around, low enough to see the eggs from close by
+  ...[0.1, 1.35, 2.6, 3.85, 5.1].map((turn, i): Bough => ({
+    turn,
+    out: 1.85 + (i % 2) * 0.2,
+    high: 3.95 + ((i * 2) % 3) * 0.2,
+    size: 1.4 - (i % 2) * 0.12,
+    eggs: [
+      [-0.5, 0.2, 0.42 - (i % 2) * 0.14],
+      [0.45, 0.35, 0.2 + (i % 3) * 0.12],
+    ],
+  })),
+  ...[0.75, 2.85, 4.9].map((turn, i): Bough => ({
+    turn,
+    out: 1.15,
+    high: 5.05 + i * 0.12,
+    size: 1.45,
+    eggs: [],
+  })),
+  { turn: 0, out: 0.05, high: 5.95, size: 1.35, eggs: [] },
+];
+
+/** A big tree in blossom, with painted eggs on all of its branches. */
+function makeEggTree(_: Prop, air: Air) {
   const random = createRandom(405);
+  const boughs = BOUGHS.map(({ turn, out, high, ...bough }) => {
+    const way = at(sin(turn), 0, cos(turn));
+    const tip = way.clone().multiplyScalar(out).setY(high);
+    // Up along the trunk first, and then outwards
+    const bend = way
+      .clone()
+      .multiplyScalar(out * 0.5)
+      .setY(2.4 + (high - 2.4) * 0.62);
+    return { ...bough, way, bend, tip };
+  });
   const wood: Field = join(
-    0.08,
-    ...crooked(TRUNK, 0.15, 0.1),
-    ...BRANCHES.flatMap(({ spots }) => crooked(spots, 0.07, 0.018)),
-    ...[0.4, 2.4, 4.5].map((turn) =>
-      stick([sin(turn) * 0.05, 0.15, cos(turn) * 0.05], [sin(turn) * 0.32, -0.08, cos(turn) * 0.32], 0.08, 0.03),
+    0.16,
+    ...crooked(TRUNK, 0.38, 0.24),
+    ...boughs.flatMap(({ bend, tip }) =>
+      crooked(
+        [
+          [0.02, 2.2, 0],
+          [bend.x, bend.y, bend.z],
+          [tip.x, tip.y, tip.z],
+        ],
+        0.19,
+        0.07,
+      ),
+    ),
+    ...[0.4, 1.7, 3, 4.5].map((turn) =>
+      stick([sin(turn) * 0.12, 0.35, cos(turn) * 0.12], [sin(turn) * 0.72, -0.16, cos(turn) * 0.72], 0.2, 0.07),
     ),
   );
-  const tree = new THREE.Group();
-  tree.add(standing(part(sculpt(wood, [-1.2, -0.3, -0.8], [1.2, 3.25, 1], 0.026), BARK)));
-
-  const blossoms: Parameters<typeof garland>[0][number][] = [];
-  const threads: THREE.BufferGeometry[] = [];
-  BRANCHES.forEach(({ spots, down }, i) => {
-    const [from, bend, tip] = [0, 1, 2].map((k) => at(...(spots[k] ?? [0, 0, 0]))) as [
-      THREE.Vector3,
-      THREE.Vector3,
-      THREE.Vector3,
-    ];
-    for (let k = 0; k < 10; k++) {
-      const spot =
-        k < 5 ? bend.clone().lerp(tip, between(random, 0.35, 1.08)) : from.clone().lerp(bend, between(random, 0.7, 1));
-      spot.add(at(between(random, -0.1, 0.1), between(random, -0.02, 0.13), between(random, -0.1, 0.1)));
-      const color = ['#ffc4d8', '#ffdbe7', '#a9dc78'][k % 3] ?? PINK;
-      blossoms.push({ spot, size: between(random, 0.1, 0.17), color });
-    }
-    const hangs = (spot: THREE.Vector3, length: number, design: number) => {
-      threads.push(
-        part(new THREE.CylinderGeometry(0.006, 0.006, length, 4).translate(spot.x, spot.y - length / 2, spot.z), CREAM),
-      );
-      const egg = makeEgg(0.105, design, random() * PI * 2);
-      egg.position.copy(spot).setY(spot.y - length - 0.125);
-      tree.add(egg);
-    };
-    hangs(tip, down, i);
-    if (i % 2 === 0) hangs(bend, down * 0.8, i + 2);
-  });
-  tree.add(
-    outlined(garland(blossoms), toon({ vertexColors: true }), thinner(0.6), true),
-    new THREE.Mesh(mergeGeometries(threads), toon({ vertexColors: true })),
+  const crown = boughs.flatMap(({ way, bend, tip, size }) => [
+    clump(random, tip.toArray(), size, BLOSSOMS, { count: 64, wider: 0.95, detail: 2 }),
+    // Leaves come out further in
+    clump(random, bend.clone().lerp(tip, 0.45).addScaledVector(way, 0.05).toArray(), size * 0.62, LEAVES),
+  ]);
+  const shape = mergeGeometries([part(sculpt(wood, [-2.3, -0.4, -2.3], [2.3, 6.1, 2.3], 0.06), BARK), ...crown]);
+  const leafy = new THREE.Mesh(
+    shape,
+    sameFromBehind(seeThrough(toon({ vertexColors: true, side: THREE.DoubleSide }), air)),
   );
+  castShadows(leafy);
+  leafy.receiveShadow = true;
+  const tree = new THREE.Group();
+  tree.add(leafy);
+
+  const threads: THREE.BufferGeometry[] = [];
+  boughs.forEach(({ way, tip, size, eggs }, i) => {
+    const across = at(way.z, 0, -way.x);
+    eggs.forEach(([aside, out, down], k) => {
+      const spot = tip
+        .clone()
+        .addScaledVector(across, aside * size)
+        .addScaledVector(way, out * size);
+      // From inside the clump to below it
+      const length = Math.sqrt(max(0, 1 - aside ** 2 - out ** 2)) * size * FLAT + down;
+      threads.push(
+        part(new THREE.CylinderGeometry(0.01, 0.01, length, 5).translate(spot.x, spot.y - length / 2, spot.z), CREAM),
+      );
+      const egg = makeEgg(EGG, i * 2 + k, random() * PI * 2);
+      egg.position.copy(spot).setY(spot.y - length - EGG * 1.25);
+      tree.add(egg);
+    });
+  });
+  tree.add(new THREE.Mesh(mergeGeometries(threads), toon({ vertexColors: true })));
   return tree;
 }
+/** How big the eggs on it are, in metres from their middle to their sides. */
+const EGG = 0.2;
 
 const POLE = { high: TIED + 0.08, radius: 0.08 };
 function makePole() {
@@ -375,7 +368,7 @@ export const EASTER: Festivity = {
   make: { eggTree: makeEggTree, eggBasket: makeBasket, ribbonPole: makePole },
   strings: {
     colors: ['#ff8fb5', '#ffe07a', '#8fe3b8', '#93cdfa', '#c9a6ff'],
-    from: { eggTree: TREE_TOP, ribbonPole: at(0, TIED, 0) },
+    from: { eggTree: at(0, TIED, 0), ribbonPole: at(0, TIED, 0) },
   },
   moving: () => [new Hidden()],
 };

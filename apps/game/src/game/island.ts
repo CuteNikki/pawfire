@@ -40,7 +40,7 @@ const GOES_OUT = 6;
 export class Island {
   readonly root = new THREE.Group();
   private rustle = new Rustle();
-  private air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: new THREE.Vector3() } };
+  readonly air: Air = { time: { value: 0 }, pushes: this.rustle.pushes, sight: { value: new THREE.Vector3() } };
   /** The same for docks and bridges, each with its own. */
   private belowDecks = land.decks.map((deck) => ({ deck, sight: { value: new THREE.Vector3() } }));
   readonly plants = new Plants(this.air);
