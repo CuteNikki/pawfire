@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { between, createRandom, type Prop } from '@campfire/shared';
 
 import type { Bulb } from '../fairy-lights';
+import { openSky } from '../flyways';
 import { land } from '../here';
 import { disposeTree, outline, outlined, thinner, toon } from '../toon';
 import { Balloons, garland, heartShape, puffyHeart, type Balloon } from './balloons';
@@ -65,8 +66,16 @@ const BUNCH: readonly Balloon[] = [
   { shape: 'round', color: CREAM, size: 0.2, string: 1.5, leans: [-0.2, -0.16] },
 ];
 
-const FLOATING = { count: 26, away: [2.2, 13], high: 5.5, lasts: [9, 15], size: [0.07, 0.14] } as const;
-/** Little hearts that rise from the ground all over the camp, the same ones for everyone. */
+const FLOATING = {
+  count: 26,
+  away: [2.2, 13],
+  margin: 0.5,
+  tries: 20,
+  high: 5.5,
+  lasts: [9, 15],
+  size: [0.07, 0.14],
+} as const;
+/** Little hearts that rise from the ground wherever nothing is above it, the same ones for everyone. */
 class Hearts implements Moving {
   readonly root: THREE.InstancedMesh;
   private hearts;
@@ -74,7 +83,8 @@ class Hearts implements Moving {
 
   constructor() {
     const random = createRandom(1402);
-    const { count, away, lasts, size } = FLOATING;
+    const { count, away, margin, tries, lasts, size } = FLOATING;
+    const isOpen = openSky(away[1], margin);
     const material = toon({ color: '#ffffff', emissive: '#ff5f8a', emissiveIntensity: 0.35 });
     this.root = new THREE.InstancedMesh(puffyHeart(1), material, count);
     this.root.frustumCulled = false;
@@ -84,12 +94,19 @@ class Hearts implements Moving {
         lasts: between(random, ...lasts),
         start: random(),
         size: between(random, ...size),
-        spot: (round: number) => {
-          // Somewhere else every time
+        round: NaN,
+        spot: at(0, 0, 0),
+        /** Goes somewhere else, which is the same spot for everyone. */
+        move(round: number) {
+          if (round === this.round) return;
+          this.round = round;
           const any = createRandom(i * 977 + round);
-          const [turn, far] = [any() * PI * 2, between(any, ...away)];
-          const [x, z] = [sin(turn) * far, cos(turn) * far];
-          return { x, y: land.terrainHeight(x, z), z };
+          for (let k = 0; k < tries; k++) {
+            const [turn, far] = [any() * PI * 2, between(any, ...away)];
+            const [x, z] = [sin(turn) * far, cos(turn) * far];
+            this.spot.set(x, land.terrainHeight(x, z), z);
+            if (isOpen(x, z)) break;
+          }
         },
       };
     });
@@ -97,11 +114,13 @@ class Hearts implements Moving {
 
   update({ now }: Moment) {
     const { helper } = this;
-    this.hearts.forEach(({ lasts, start, size, spot }, i) => {
+    this.hearts.forEach((heart, i) => {
+      const { lasts, start, size, spot } = heart;
       const lived = now / 1000 / lasts + start;
       const round = Math.floor(lived);
       const part = lived - round;
-      const { x, y, z } = spot(round);
+      heart.move(round);
+      const { x, y, z } = spot;
       const time = now / 1000 + i * 1.7;
       helper.position.set(x + sin(time * 0.8) * 0.25, y + 0.15 + part * FLOATING.high, z + cos(time * 0.6) * 0.25);
       helper.rotation.set(0, time * 0.7, sin(time * 1.1) * 0.2);

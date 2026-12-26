@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-import { between, createRandom } from '@campfire/shared';
+import { between, createRandom, isUnderRoof } from '@campfire/shared';
 
+import { land } from './here';
 import { fogUniforms, LOST_IN_FOG } from './in-fog';
 import type { Spot } from './scatter';
 
@@ -9,6 +10,9 @@ const COUNT = 110;
 /** How far from a flower they are, and how high up, in metres. */
 const AROUND = 2.2;
 const HEIGHT = [0.35, 1.7] as const;
+/** How far they drift at most, in metres, and how often they look for a spot that keeps them out of tents. */
+const DRIFTS = 1.1;
+const TRIES = 12;
 /** How big their glow is, in metres. */
 const SIZE = 0.2;
 
@@ -22,8 +26,10 @@ export class Fireflies {
     const beats: number[] = [];
     for (let i = 0; i < COUNT; i++) {
       const { x, y, z } = flowers[Math.floor(random() * flowers.length)] ?? { x: 0, y: 0, z: 0 };
-      places.push(x + between(random, -AROUND, AROUND), y + between(random, ...HEIGHT));
-      places.push(z + between(random, -AROUND, AROUND));
+      const near = () => [x + between(random, -AROUND, AROUND), z + between(random, -AROUND, AROUND)] as const;
+      let [nearX, nearZ] = near();
+      for (let k = 0; k < TRIES && isUnderRoof(land, nearX, nearZ, DRIFTS); k++) [nearX, nearZ] = near();
+      places.push(nearX, y + between(random, ...HEIGHT), nearZ);
       beats.push(random() * 100);
     }
     const geometry = new THREE.BufferGeometry();

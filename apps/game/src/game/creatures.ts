@@ -742,9 +742,12 @@ export class Creatures {
       animal.left = between(Math.random, 0.8, 3);
       const x = animal.home.x + between(Math.random, -4, 4);
       const z = animal.home.z + between(Math.random, -4, 4);
-      animal.target.set(x, Math.max(0, land.floorHeight(x, z)) + between(Math.random, 0.45, 1.3), z);
+      if (isClear(animal.at, { x, z }))
+        animal.target.set(x, Math.max(0, land.floorHeight(x, z)) + between(Math.random, 0.45, 1.3), z);
     }
+    const { x: beforeX, z: beforeZ } = animal.at;
     fly(animal, seconds, 6, 7);
+    if (stopAtTent(animal, beforeX, beforeZ)) animal.left = 0;
     animal.beat += seconds * 60;
     animal.wings = Math.sin(animal.beat) * 0.35;
   }
@@ -808,7 +811,7 @@ export class Creatures {
       const spot = randomSpot(Math.random);
       const distance = distanceTo(animal, spot);
       if (spot.y < 1.1 || distance < 8 || distance > 26 || !isFree(spot, 0.8, 2.4)) continue;
-      if (visitors.some(({ x, z }) => Math.hypot(spot.x - x, spot.z - z) < 7)) continue;
+      if (visitors.some(({ x, z }) => Math.hypot(spot.x - x, spot.z - z) < 7) || !isClear(animal.at, spot)) continue;
       animal.home = { x: animal.at.x, y: animal.at.y, z: animal.at.z };
       animal.target.set(spot.x, spot.y, spot.z);
       animal.resting = false;
