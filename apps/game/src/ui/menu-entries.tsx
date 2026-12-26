@@ -10,7 +10,7 @@ import type { Action } from '@/keys';
 import { useStore } from '@/store';
 
 import { PersonPicture } from './account';
-import { ActionKey } from './key';
+import { MenuKey } from './key';
 import type { MenuPage } from './menu-pages';
 import { Picture } from './picture';
 
@@ -61,7 +61,7 @@ export function Entry({
       {asks && (
         <span aria-hidden className='size-2.5 rounded-full bg-primary small:absolute small:top-1.5 small:right-1.5' />
       )}
-      {action && <ActionKey action={action} />}
+      {action && <MenuKey action={action} />}
       <ChevronRight className='text-muted-foreground small:hidden' />
     </Button>
   );

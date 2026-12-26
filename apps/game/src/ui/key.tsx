@@ -42,11 +42,23 @@ export function Key({ children, button }: { children?: string; button?: Button }
   );
 }
 
-/** The key for a button that can be clicked as well, in its corner. */
-export function CornerKey({ action }: { action: Action }) {
+/** The key for a button that can be clicked as well, unless there are none, or the player knows them all. */
+function useShownKey(action: Action) {
   const name = useKeyName(action);
-  const hasKeys = useStore((state) => state.device === 'keys');
-  if (!hasKeys) return null;
+  const isShown = useStore(({ device, settings }) => device === 'keys' && settings.showKeys);
+  return isShown ? name : null;
+}
+
+/** It next to what the button says. */
+export function MenuKey({ action }: { action: Action }) {
+  const name = useShownKey(action);
+  return name && <Key>{name}</Key>;
+}
+
+/** It in the corner of a round button. */
+export function CornerKey({ action }: { action: Action }) {
+  const name = useShownKey(action);
+  if (!name) return null;
   return (
     <kbd
       aria-hidden
@@ -57,11 +69,10 @@ export function CornerKey({ action }: { action: Action }) {
   );
 }
 
-/** What to press for something that can be tapped as well, with whatever the player uses. Not everything has a button. */
-export function ActionKey({ action, button }: { action: Action; button?: Button }) {
+/** What to press for something that can be tapped as well, with whatever the player uses. */
+export function ActionKey({ action, button }: { action: Action; button: Button }) {
   const name = useKeyName(action);
   const device = useStore((state) => state.device);
   if (device === 'touch') return null;
-  if (device === 'keys') return <Key>{name}</Key>;
-  return button ? <Key button={button} /> : null;
+  return device === 'pad' ? <Key button={button} /> : <Key>{name}</Key>;
 }

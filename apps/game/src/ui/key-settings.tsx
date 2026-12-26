@@ -6,6 +6,7 @@ import { myRole, setSettings, useStore } from '@/store';
 
 import { useFixedKeys } from './controls';
 import { Key } from './key';
+import { Toggle } from './options';
 
 const NAMES: Record<Action, string> = {
   forward: 'Walk forward',
@@ -37,6 +38,7 @@ const HOW = 'Pick one to change it. The arrow keys always walk, too.';
 /** The key for everything, to change with a click and a press of another one. */
 export function KeySettings() {
   const keys = useStore((state) => state.settings.keys);
+  const showKeys = useStore((state) => state.settings.showKeys);
   const layout = useStore((state) => state.layout);
   const isStaff = useStore((state) => myRole(state) !== null);
   const fixed = useFixedKeys();
@@ -108,6 +110,9 @@ export function KeySettings() {
         {/* Room for as many lines as it takes, so nothing moves when it says something else */}
         <output className='min-h-10 text-sm text-muted-foreground @lg:min-h-5'>{news}</output>
       </div>
+      <Toggle label='Show on buttons' value={showKeys} onChange={(show) => setSettings({ showKeys: show })}>
+        In the corner of the screen, and in the menu.
+      </Toggle>
       <ul className='grid gap-x-8 gap-y-1.5 text-sm @lg:grid-cols-2'>
         {shown.map((action) => (
           <li key={action} className='flex items-center justify-between gap-4'>

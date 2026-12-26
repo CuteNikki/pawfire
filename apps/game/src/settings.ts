@@ -44,6 +44,8 @@ export interface Settings {
   deadZone: number;
   /** Whether the right stick walks and the left one looks around. */
   swapSticks: boolean;
+  /** The names of keys on the buttons that do the same. */
+  showKeys: boolean;
   /** Whether controllers and phones shake for what shouldn't be missed. */
   vibration: boolean;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
@@ -150,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reverseLook: false,
   deadZone: DEAD_ZONE.usual,
   swapSticks: false,
+  showKeys: true,
   vibration: true,
   walkSide: 'left',
   stickPlace: 'thumb',
@@ -245,6 +248,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   reverseLook: [true, false],
   deadZone: DEAD_ZONES,
   swapSticks: [true, false],
+  showKeys: [true, false],
   vibration: [true, false],
   walkSide: ['left', 'right'],
   stickPlace: ['thumb', 'corner'],
