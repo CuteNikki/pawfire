@@ -18,6 +18,7 @@ export async function legalText(name: 'imprint' | 'privacy') {
     email: process.env['LEGAL_EMAIL'],
     phone: process.env['LEGAL_PHONE'],
     hosting: process.env['LEGAL_HOSTING'],
+    backups: process.env['LEGAL_BACKUPS'],
   };
   return Object.entries(details).reduce((filled, [detail, value]) => {
     if (!value) return filled.replace(new RegExp(`(\\\\\\n)?.*\\{${detail}\\}.*`, 'g'), '');

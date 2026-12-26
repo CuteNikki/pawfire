@@ -47,6 +47,7 @@ services:
       LEGAL_EMAIL: ${LEGAL_EMAIL:-}
       LEGAL_PHONE: ${LEGAL_PHONE:-}
       LEGAL_HOSTING: ${LEGAL_HOSTING:-}
+      LEGAL_BACKUPS: ${LEGAL_BACKUPS:-}
     ports:
       - '127.0.0.1:${SITE_PORT:-3001}:3001'
 
