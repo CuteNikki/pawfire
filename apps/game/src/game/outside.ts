@@ -30,6 +30,13 @@ export function stays<Material extends THREE.Material>(material: Material) {
   return material;
 }
 
+const alike = new WeakSet<THREE.InstancedMesh>();
+/** Copies of something that are treated like everything else, such as the pieces of a string. */
+export function together<Copies extends THREE.InstancedMesh>(copies: Copies) {
+  alike.add(copies);
+  return copies;
+}
+
 /** Those of an island are all the same, so there's one for each width and distance. */
 const lines = new WeakMap<Air, Map<string, THREE.Material>>();
 function clearLine(line: THREE.Material, air: Air, { closest, wider }: Clears['lines']) {
@@ -65,8 +72,9 @@ export function outside<Made extends THREE.Object3D>(root: Made, air: Air, clear
   const isTall = new THREE.Box3().setFromObject(root).max.y - root.position.y > LOW;
   const made = new Map<THREE.Material, THREE.Material>();
   root.traverse((part) => {
+    if (!(part instanceof THREE.Mesh) || Array.isArray(part.material)) return;
     // Many copies of something are made for where they are
-    if (!(part instanceof THREE.Mesh) || part instanceof THREE.InstancedMesh || Array.isArray(part.material)) return;
+    if (part instanceof THREE.InstancedMesh && !alike.has(part)) return;
     const material: THREE.Material = part.material;
     const own = made.get(material) ?? weatherproof(material, air, isTall ? clears : null);
     made.set(material, own);

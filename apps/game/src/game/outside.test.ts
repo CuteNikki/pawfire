@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 
-import { outside, snowless, stays } from './outside';
+import { outside, snowless, stays, together } from './outside';
 import { isChanged, type Air } from './scatter';
 import { isLine, outline, outlined, toon } from './toon';
 
@@ -31,4 +31,10 @@ test('lines give way along with it, and what others are made of stays as it is',
   expect(isLine(line)).toBe(true);
   expect(changesOf(line)).toEqual(['see-through']);
   expect([isChanged(shared), isChanged(outline)]).toEqual([false, false]);
+});
+
+test('many copies of something are left as they are, unless they belong together', () => {
+  const copies = () => new THREE.InstancedMesh(new THREE.BoxGeometry(1, 2, 1).translate(0, 1, 0), toon({}), 1);
+  expect(changesOf(outside(copies(), air))).toEqual([]);
+  expect(changesOf(outside(together(copies()), air))).toEqual(['snow', 'see-through']);
 });

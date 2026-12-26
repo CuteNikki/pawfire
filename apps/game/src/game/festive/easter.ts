@@ -7,6 +7,7 @@ import { castShadows } from '../casters';
 import { Crowd } from '../crowd';
 import { Dangling, Danglings } from '../dangling';
 import { SUN_ONLY } from '../fire-light';
+import { together } from '../outside';
 import { clump } from '../plants';
 import { isFree, onGround, randomSpot, sameFromBehind, type Spot } from '../scatter';
 import type { Looking } from '../scenery';
@@ -348,10 +349,12 @@ class HangingEggs implements Moving {
       ),
     );
     this.eggs = HANGING.map((_, i) => makeEgg(EGG, i, i * 2.4));
-    this.strings = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(STRING, STRING, 1, 5),
-      toon({ color: CREAM }),
-      HANGING.length * PIECES,
+    this.strings = together(
+      new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(STRING, STRING, 1, 5),
+        toon({ color: CREAM }),
+        HANGING.length * PIECES,
+      ),
     );
     this.root.add(...this.eggs, this.strings);
     this.root.traverse((one) => one.layers.set(SUN_ONLY));
