@@ -8,7 +8,21 @@ import { burningNear, land } from './here';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
-const REACH = { fire: 17, sizzle: 11, sea: 34, river: 17, bird: 42, gull: 75, grasshopper: 16, bee: 4.5 };
+const REACH = {
+  fire: 17,
+  sizzle: 11,
+  sea: 34,
+  river: 17,
+  leaves: 34,
+  bird: 42,
+  gull: 75,
+  owl: 75,
+  crickets: 26,
+  grasshopper: 16,
+  bee: 4.5,
+};
+/** Up to how far above the ground there are leaves, and owls in them, in metres. */
+const TREETOPS = 6;
 /** On calm days the wind is only just there, and it gets louder quicker than it gets stronger. */
 const BREEZE = { least: 0.04, power: 2.5 };
 /** How many of them there are in each season, from 0 to 1. */
@@ -95,12 +109,23 @@ export class Ambience {
     loops.blizzard.set(rough * snow * outside);
     loops.wind.set(usual(LEFT.breeze) * (BREEZE.least + (1 - BREEZE.least) * wind ** BREEZE.power) * clear * drowned);
     loops.leaves.set(
-      LEAVES[nature] * (0.3 + 0.7 * wind) * (0.35 + 0.65 * land.woods(ears.x, ears.z)) * clear * drowned,
+      LEAVES[nature] *
+        (0.3 + 0.7 * wind) *
+        (0.35 + 0.65 * land.woods(ears.x, ears.z)) *
+        heardFromLand(ears, REACH.leaves, TREETOPS) *
+        clear *
+        drowned,
     );
     this.tented += (Number(hasRoofAbove(land, ears)) - this.tented) * (1 - Math.exp(-6 * seconds));
     loops.rain.set(rain * (1 - 0.7 * this.tented));
     loops.rainOnTent.set(rain * this.tented);
-    loops.crickets.set(animals * CRICKETS[nature] * Math.max(0, dark * 2 - 1) * (1 - Math.max(rain, snow)));
+    loops.crickets.set(
+      animals *
+        CRICKETS[nature] *
+        Math.max(0, dark * 2 - 1) *
+        (1 - Math.max(rain, snow)) *
+        heardFromLand(ears, REACH.crickets),
+    );
 
     const bee = creatures.closestBee(ears);
     const buzz = bee ? heardFrom(ears, bee, REACH.bee) : { volume: 0, side: 0 };
@@ -147,7 +172,10 @@ export class Ambience {
     });
     // Somewhere in the woods, wherever that is
     this.now('owl', seconds, dark > 0.7 ? animals * dry : 0, () =>
-      sounds.play('owl', { volume: 0.4 + Math.random() * 0.6, side: Math.random() * 1.4 - 0.7 }),
+      sounds.play('owl', {
+        volume: (0.4 + Math.random() * 0.6) * heardFromLand(ears, REACH.owl, TREETOPS),
+        side: Math.random() * 1.4 - 0.7,
+      }),
     );
     this.now('grasshopper', seconds, GRASSHOPPERS[nature] * day * dry, () => {
       const turn = Math.random() * Math.PI * 2;
@@ -197,15 +225,23 @@ export class Ambience {
   }
 }
 
+/** How loud something is that's all over the island, up to `tall` metres above the ground, for someone in the air or out at sea. */
+function heardFromLand(ears: Ears, reach: number, tall = 0) {
+  const { x, y, z } = ears;
+  const out = Math.max(0, land.outAtSea(x, z));
+  const up = Math.max(0, y - Math.max(0, land.terrainHeight(x, z)) - tall);
+  return heardFrom(ears, { x: x + out, y: y - up, z }, reach).volume;
+}
+
 /** The closer the beach is, the louder, and from where the water is, or the land for someone out on it. */
 function lookForSea(ears: Ears) {
   const isSea = (x: number, z: number) => land.terrainHeight(x, z) < 0 && land.coastDistance(x, z) > -INLAND;
   const isOut = isSea(ears.x, ears.z);
-  const least = isOut ? OUT_AT_SEA : 0;
+  const least = isOut ? OUT_AT_SEA * heardFrom(ears, { ...ears, y: 0 }, REACH.sea).volume : 0;
   for (const distance of LOOKS.distances) {
     const beach = Array.from({ length: LOOKS.ways }, (_, way) => {
       const turn = (way / LOOKS.ways) * Math.PI * 2;
-      return { x: ears.x + Math.sin(turn) * distance, y: ears.y, z: ears.z + Math.cos(turn) * distance };
+      return { x: ears.x + Math.sin(turn) * distance, y: 0, z: ears.z + Math.cos(turn) * distance };
     }).filter(({ x, z }) => isSea(x, z) !== isOut);
     if (!beach.length) continue;
     const heard = beach.map((spot) => heardFrom(ears, spot, REACH.sea));
