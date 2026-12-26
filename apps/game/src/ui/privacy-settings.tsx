@@ -9,13 +9,17 @@ import { Problem } from './camps';
 import { PickRow, Rows, SwitchRow } from './rows';
 
 const FROM = [
-  { name: 'whispers', label: 'Whispers from' },
-  { name: 'partyInvites', label: 'Party invites from' },
+  { name: 'whispers', label: 'Who can whisper to you', about: 'Whispers are messages that only the two of you see.' },
+  {
+    name: 'partyInvites',
+    label: 'Who can invite you to a party',
+    about: 'In a party you play and talk together, wherever you are.',
+  },
 ] as const;
 
 const REQUESTS = [
-  { name: 'friendRequests', label: 'Friend requests' },
-  { name: 'campInvites', label: 'Invites to camps' },
+  { name: 'friendRequests', label: 'Friend requests', about: 'Other players can ask to be your friend.' },
+  { name: 'campInvites', label: 'Invites to camps', about: 'Friends can invite you to the camp they are at.' },
 ] as const;
 
 /** What others see of the player and can ask them, wherever they are signed in. */
@@ -39,24 +43,27 @@ export function PrivacySettings() {
         }
       >
         <PickRow
-          label='Friends see'
-          names={{ camp: 'My camp', online: "I'm online", nothing: 'Nothing' }}
+          label='What friends see'
+          names={{ camp: 'Where I am', online: "I'm online", nothing: 'Nothing' }}
           options={SEEN}
           value={privacy.seen}
           onChange={(seen) => change({ seen })}
         />
-        {FROM.map(({ name, label }) => (
+        {FROM.map(({ name, label, about }) => (
           <PickRow
             key={name}
             label={label}
+            about={about}
             names={{ everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' }}
             options={SENDERS}
             value={privacy[name]}
             onChange={(senders) => change({ [name]: senders })}
           />
         ))}
-        {REQUESTS.map(({ name, label }) => (
-          <SwitchRow key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })} />
+        {REQUESTS.map(({ name, label, about }) => (
+          <SwitchRow key={name} label={label} value={privacy[name]} onChange={(on) => change({ [name]: on })}>
+            {about}
+          </SwitchRow>
         ))}
       </Rows>
       <div className='empty:hidden'>

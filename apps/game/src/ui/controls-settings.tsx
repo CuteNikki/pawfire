@@ -58,7 +58,7 @@ function PadSettings() {
       <Speed name='padSensitivity' label='Sensitivity' />
       <SliderRow
         label='Dead zone'
-        about='More of it helps if you walk or turn without touching the sticks.'
+        about='Ignores small movements of the sticks. More of it helps if you walk or turn without touching them.'
         text={`${deadZone}%`}
         min={DEAD_ZONE.least}
         max={DEAD_ZONE.most}
@@ -83,27 +83,31 @@ function TouchSettings() {
     <Rows title='Stick and buttons'>
       <PickRow
         label='Walk with'
+        about='The other thumb looks around and jumps.'
         names={{ left: 'Left thumb', right: 'Right thumb' }}
         options={['left', 'right']}
         value={walkSide}
         onChange={(picked) => setSettings({ walkSide: picked })}
       />
       <PickRow
-        label='Stick'
-        names={{ thumb: 'Comes to you', corner: 'Stays put' }}
+        label='Stick position'
+        about='It shows up where your thumb lands, or always stays in its corner.'
+        names={{ thumb: 'At my thumb', corner: 'In the corner' }}
         options={['thumb', 'corner']}
         value={stickPlace}
         onChange={(picked) => setSettings({ stickPlace: picked })}
       />
       <PickRow
-        label='Size'
-        names={{ small: 'Small', usual: 'Usual', large: 'Large' }}
+        label='Button size'
+        about='Also for the stick.'
+        names={{ small: 'Small', usual: 'Normal', large: 'Large' }}
         options={['small', 'usual', 'large']}
         value={touchSize}
         onChange={(picked) => setSettings({ touchSize: picked })}
       />
       <SliderRow
-        label='Visibility'
+        label='Button visibility'
+        about='Lower lets you see more of the game through them.'
         text={`${touchVisibility}%`}
         min={VISIBILITY.least}
         max={VISIBILITY.most}
@@ -112,7 +116,7 @@ function TouchSettings() {
         onChange={(picked) => setSettings({ touchVisibility: picked })}
       />
       <SwitchRow label='Always run' value={alwaysRun} onChange={(always) => setSettings({ alwaysRun: always })}>
-        As soon as the stick is pushed all the way. Push it less to walk.
+        You run as soon as the stick is pushed all the way. Push it less to walk.
       </SwitchRow>
       {canVibrate && <Vibration />}
       <ControlList controls={controls} />
@@ -133,6 +137,7 @@ export function ControlsSettings() {
         <Speed name='zoomSpeed' label='Zoom speed' />
         <SliderRow
           label='Field of view'
+          about='How much you see around you. More of it makes everything smaller.'
           text={`${fieldOfView}°`}
           min={FIELD_OF_VIEW.least}
           max={FIELD_OF_VIEW.most}
@@ -142,6 +147,7 @@ export function ControlsSettings() {
         {(!isTouch || hasPad) && (
           <PickRow
             label='Run'
+            about='Hold the key all the time, or press it once to start and again to stop.'
             names={{ hold: 'Hold', toggle: 'Press once' }}
             options={['hold', 'toggle']}
             value={run}

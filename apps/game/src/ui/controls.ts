@@ -16,9 +16,9 @@ export function usePadControls(): readonly Control[] {
     [{ button: 'south' }, 'Jump'],
     [{ button: 'l1' }, 'Emotes'],
     [{ button: 'north' }, 'Interact'],
-    [{ button: 'west' }, "Do what's offered"],
+    [{ button: 'west' }, 'Use what is in front of you'],
     [{ button: 'menu' }, 'Menu'],
-    [`${walks}, a little`, 'Turn'],
+    [`${walks}, a little`, 'Turn on the spot'],
     [`${walks}, pressed`, 'Keep running'],
     ['Up and down', 'Zoom'],
     [{ button: 'east' }, 'Accept a hug, go back'],
@@ -46,8 +46,8 @@ export function useFixedKeys(): readonly Control[] {
   return [
     ['Mouse', 'Look around'],
     ['Scroll', 'Zoom'],
-    [`Tap ${walk}`, 'Turn'],
-    ['1 to 6', 'Emotes, right away'],
+    [`Tap ${walk}`, 'Turn on the spot'],
+    ['1 to 6', 'Quick emotes'],
     ['Esc', 'Menu'],
   ];
 }
@@ -61,7 +61,7 @@ export function useTouchControls(): readonly Control[] {
     [alwaysRun ? 'Push all the way' : 'Push further', 'Run'],
     [looks, 'Look around'],
     ['Two fingers', 'Zoom'],
-    ['Push a little', 'Turn'],
+    ['Push a little', 'Turn on the spot'],
     ['Tap a name', 'Interact'],
   ];
 }

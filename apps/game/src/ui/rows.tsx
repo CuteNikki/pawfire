@@ -105,22 +105,35 @@ const COLUMNS: Record<number, string> = {
   8: 'grid-cols-3 @2xs:grid-cols-4',
 };
 
+/** What a row is called, and what to know about it. */
+function Name({ id, label, about }: { id?: string; label: string; about?: string | undefined }) {
+  return (
+    // As far from the line above as in rows with a switch
+    <div className='grid gap-0.5 pt-1 @lg:pb-1'>
+      <span id={id} className='font-bold'>
+        {label}
+      </span>
+      {about && <p className='text-muted-foreground'>{about}</p>}
+    </div>
+  );
+}
+
 /** Words to pick one from. */
 export function PickRow<Option extends string>({
   label,
+  about,
   names,
   options,
   value,
-  note,
   disabled,
   onChange,
 }: {
   label: string;
+  /** What to know about it. */
+  about?: string;
   names: Record<Option, string>;
   options: readonly Option[];
   value: Option;
-  /** More about the value. */
-  note?: string | undefined;
   disabled?: boolean;
   onChange: (option: Option) => void;
 }) {
@@ -132,10 +145,7 @@ export function PickRow<Option extends string>({
       aria-labelledby={id}
       className={cn(WIDE_ROW, 'text-sm transition-opacity', disabled && 'opacity-40')}
     >
-      <span id={id} className='font-bold'>
-        {label}
-        {note && <span className='font-normal text-muted-foreground'> {note}</span>}
-      </span>
+      <Name id={id} label={label} about={about} />
       <div className={cn('grid gap-1 rounded-lg bg-muted p-1', COLUMNS[options.length] ?? 'grid-cols-3')}>
         {options.map((option) => (
           <label
@@ -185,10 +195,7 @@ export function SliderRow({
 }) {
   return (
     <div className={cn(WIDE_ROW, 'text-sm transition-opacity', disabled && 'opacity-40')}>
-      <div className='grid gap-0.5'>
-        <span className='font-bold'>{label}</span>
-        {about && <p className='text-muted-foreground'>{about}</p>}
-      </div>
+      <Name label={label} about={about} />
       <div className='flex items-center gap-3'>
         <Slider
           {...range}

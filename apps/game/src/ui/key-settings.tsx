@@ -17,7 +17,7 @@ const NAMES: Record<Action, string> = {
   jump: 'Jump',
   emotes: 'Emotes',
   interact: 'Interact',
-  offer: "Do what's offered",
+  offer: 'Use what is in front of you',
   accept: 'Accept a hug or food',
   light: 'Lantern or torch',
   snowball: 'Make or throw a snowball',
@@ -107,8 +107,8 @@ export function KeySettings() {
       // Room for as many lines as it takes, so nothing moves when it says something else
       about={<output className='min-h-10 text-sm text-muted-foreground @lg:min-h-5'>{news}</output>}
     >
-      <SwitchRow label='Show on buttons' value={showKeys} onChange={(show) => setSettings({ showKeys: show })}>
-        In the corner of the screen, and in the menu.
+      <SwitchRow label='Show keys on buttons' value={showKeys} onChange={(show) => setSettings({ showKeys: show })}>
+        Small reminders of which key does the same as a button.
       </SwitchRow>
       {shown.map((action) => (
         <Row key={action} label={NAMES[action]}>

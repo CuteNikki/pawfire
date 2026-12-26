@@ -18,7 +18,7 @@ export function ViewSettings() {
         title='World'
         about={
           <p className='text-sm text-muted-foreground'>
-            Only you see these. The time, weather and season at the camp stay as they are.
+            Only you see what you pick here. Camp keeps it the way it is for everyone.
           </p>
         }
       >
@@ -60,7 +60,8 @@ export function ViewSettings() {
           onChange={(picked) => setSettings({ season: picked })}
         />
         <PickRow
-          label='Aurora'
+          label='Northern lights'
+          about='On also makes it night, as they only show in the dark.'
           names={{ camp: 'Camp', on: 'On', off: 'Off' }}
           options={['camp', 'on', 'off']}
           value={aurora}
@@ -85,7 +86,8 @@ export function ViewSettings() {
           onChange={(picked) => setSettings({ colors: picked })}
         />
         <PickRow
-          label='Menus'
+          label='Menu colors'
+          about='Automatic goes by your device.'
           names={{ system: 'Automatic', light: 'Light', dark: 'Dark' }}
           options={['system', 'light', 'dark']}
           value={theme}
