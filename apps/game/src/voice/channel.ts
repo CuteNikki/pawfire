@@ -4,6 +4,7 @@ import type { VoicePass } from '@campfire/shared';
 
 import { sounds } from '../sound/sounds';
 import { addLine, useStore } from '../store';
+import { volumeOf } from '../volumes';
 import type { Microphone } from './microphone';
 import { VoiceSound, type Heard } from './sound';
 
@@ -49,6 +50,11 @@ export class Channel {
     return { voice, mode, volume: percent / 100, silentAt: this.kind === 'near' ? hearsUntil : null };
   }
 
+  /** How loud someone is, from 0 for not at all. */
+  private volumeFor(id: string) {
+    return this.settings.volume * (volumeOf(id, useStore.getState()) / 100);
+  }
+
   /** Whether it's connected, or about to be. */
   get isOpen() {
     return this.room !== null;
@@ -62,13 +68,10 @@ export class Channel {
 
   /** The player changed something in the settings. */
   update() {
-    const { voice, mode, volume, silentAt } = this.settings;
+    const { voice, mode, silentAt } = this.settings;
     if (!voice) this.disconnect();
     else if (!this.room) void this.connect();
-    for (const sound of this.sounds.values()) {
-      sound.volume = volume;
-      if (silentAt) sound.silentAt = silentAt;
-    }
+    if (silentAt) for (const sound of this.sounds.values()) sound.silentAt = silentAt;
     if (this.isConnected && mode !== this.mode) this.setMicrophone(mode === 'open');
     this.mode = mode;
   }
@@ -106,7 +109,7 @@ export class Channel {
         if (kind !== Track.Kind.Audio) return;
         this.silence(identity);
         const options = {
-          volume: this.settings.volume,
+          volume: this.volumeFor(identity),
           isSilenced: isSilenced(identity),
           silentAt: this.settings.silentAt,
         };
@@ -172,6 +175,7 @@ export class Channel {
         if (!sound) continue;
         // Their voice still comes, to show that they talk to others
         sound.isSilenced = isSilenced(identity);
+        sound.volume = this.volumeFor(identity);
         if (!publication.isMuted) heard.set(identity, { ...sound.meter.read(now), isSilenced: sound.isSilenced });
       }
     }

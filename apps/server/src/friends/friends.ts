@@ -337,6 +337,7 @@ export class Friends {
         camp: about ? { code: about.code, name: about.name } : null,
         invites: this.isInvited(account, other),
         inParty: this.isInParty(account, other),
+        member: this.membersWith(account).find((member) => member.account === other)?.id ?? null,
         takesCampInvites: takes.campInvites,
         takesPartyInvites: takes.partyInvites,
         takesWhispers: takes.whispers,

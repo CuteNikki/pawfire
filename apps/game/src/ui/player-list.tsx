@@ -17,6 +17,7 @@ import { AskingRow } from './friends';
 import { CornerKey } from './key';
 import { InviteRow } from './party';
 import { Section, type Run } from './people';
+import { PlayerVolume } from './player-volume';
 import { RoleBadge } from './role-badge';
 import { useKey, useKeyName } from './use-key';
 
@@ -190,7 +191,7 @@ function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, is
                 {isMuted ? <VolumeX className='text-destructive' /> : <Volume2 />}
               </Button>
             )}
-            {hasAccounts && (
+            {(hasAccounts || hasVoice) && (
               <Button
                 variant='ghost'
                 size='icon'
@@ -206,7 +207,8 @@ function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, is
           </span>
         )}
       </div>
-      {open && <PlayerActions session={session} id={id} name={name} onDone={() => setOpen(false)} />}
+      {open && hasVoice && <PlayerVolume id={id} name={name} />}
+      {open && hasAccounts && <PlayerActions session={session} id={id} name={name} onDone={() => setOpen(false)} />}
     </li>
   );
 }

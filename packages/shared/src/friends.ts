@@ -25,6 +25,8 @@ export interface Friend extends Acquaintance {
   invites: boolean;
   /** Whether they are in the same party, or have been invited to it. */
   inParty: boolean;
+  /** Their id in it, while they are in there. */
+  member: string | null;
   /** Whether they want to be invited. */
   takesCampInvites: boolean;
   takesPartyInvites: boolean;

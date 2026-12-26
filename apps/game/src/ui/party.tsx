@@ -32,6 +32,7 @@ import { useStore } from '@/store';
 
 import { Problem, useBusy, useWrong } from './camps';
 import { MoreButton, Row, Section, type Run } from './people';
+import { PlayerVolume } from './player-volume';
 import { Rows, SwitchRow } from './rows';
 import { Scrolling } from './settings';
 import { Sure } from './sure';
@@ -61,6 +62,7 @@ function MemberRow({
   const leads = useStore(({ party }) => party?.leader === id);
   const isYou = useStore(({ party }) => party?.you === id);
   const canDecide = useStore(isLeader) && !isYou;
+  const hasVoice = useStore(({ channels }) => channels.party !== null) && !isYou;
   const busy = useBusy();
   const [open, setOpen] = useState(false);
   return (
@@ -89,10 +91,11 @@ function MemberRow({
               Join
             </Button>
           )}
-          {canDecide && <MoreButton name={name} open={open} onClick={() => setOpen(!open)} />}
+          {(canDecide || hasVoice) && <MoreButton name={name} open={open} onClick={() => setOpen(!open)} />}
         </>
       }
     >
+      {open && hasVoice && <PlayerVolume id={id} name={name} />}
       {open && canDecide && (
         <div className='grid grid-cols-2 gap-2'>
           <Button

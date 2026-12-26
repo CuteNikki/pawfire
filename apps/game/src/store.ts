@@ -50,6 +50,7 @@ import type { Session } from './session';
 import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
 import { readAccount, readCounter, readGuest } from './storage';
 import type { ChannelKind } from './voice/channel';
+import { readVolumes, type Volumes } from './volumes';
 
 /** How many lines the chat keeps. */
 const CHAT_LINES = 60;
@@ -178,6 +179,8 @@ interface State {
   partyInvites: PartyInvite[];
   /** Those whose voice the player doesn't want to hear, by their ids at the camp and in the party. */
   muted: Record<string, true>;
+  /** How loud someone's voice is for them, by the ids they go by, and as it always is for everyone else. */
+  volumes: Volumes;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
   whisperTo: (Whispered & { /** Opens the chat to write to them. */ write?: boolean }) | null;
@@ -233,6 +236,7 @@ export const useStore = create<State>(() => ({
   party: null,
   partyInvites: [],
   muted: {},
+  volumes: readVolumes(),
   chat: [],
   whisperTo: null,
   toParty: false,

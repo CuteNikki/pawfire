@@ -2,6 +2,7 @@ import type { MuteResult } from '@campfire/shared';
 
 import { FAILED, readFriends, send } from './friends';
 import { addLine, useStore } from './store';
+import { withVolume, writeVolumes } from './volumes';
 
 /** Turns someone's voice off for the player, or on again, and tells in the chat how it went. */
 export async function setMuted(id: string, name: string, on: boolean) {
@@ -22,4 +23,11 @@ export async function setMuted(id: string, name: string, on: boolean) {
   const others = Object.keys(muted).filter((one) => !ids.includes(one));
   useStore.setState({ muted: Object.fromEntries((on ? [...others, ...ids] : others).map((one) => [one, true])) });
   addLine(null, done);
+}
+
+/** Changes how loud someone's voice is for the player, in percent. */
+export function setVolume(id: string, volume: number) {
+  const volumes = withVolume(id, volume, useStore.getState());
+  useStore.setState({ volumes });
+  writeVolumes(volumes, useStore.getState().friends);
 }

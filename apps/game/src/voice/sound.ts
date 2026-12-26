@@ -103,6 +103,7 @@ export class VoiceSound {
   }
 
   set volume(volume: number) {
+    if (volume === this.loud) return;
     this.loud = volume;
     this.applyVolume();
   }
