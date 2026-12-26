@@ -159,7 +159,7 @@ export function Home({ session }: { session: Session | null }) {
             >
               <MainEntry
                 type='submit'
-                title={joining ? 'Joining...' : 'Play'}
+                title={joining ? 'Joining...' : 'Play now'}
                 status={there ? `${camp}, ${there} there now` : camp}
                 disabled={!ready}
                 onClick={() => join(target)}

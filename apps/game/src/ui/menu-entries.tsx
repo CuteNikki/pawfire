@@ -21,7 +21,7 @@ const REFRESH = 5000;
 export function MainEntry({ title, status, ...props }: { title: string; status: string } & ComponentProps<'button'>) {
   return (
     <Button type='button' className='h-16 w-full flex-col gap-0 rounded-lg px-4 py-0 small:h-13' {...props}>
-      <span className='font-display text-xl leading-tight font-normal'>{title}</span>
+      <span className='font-display text-xl leading-tight font-bold'>{title}</span>
       <span className='max-w-full truncate leading-tight'>{status}</span>
     </Button>
   );
