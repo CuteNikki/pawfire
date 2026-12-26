@@ -54,8 +54,8 @@ const Words = ({ parts }: { parts: readonly Part[] }) =>
 
 /** What only some can read. The icons are those of the text field, as not everyone sees the colors apart. */
 const CIRCLES = {
-  party: { icon: Headset, title: 'text-party', bubble: 'border-2 border-party', side: 'before:bg-party' },
-  whisper: { icon: Lock, title: 'text-whisper', bubble: 'border-2 border-whisper', side: 'before:bg-whisper' },
+  party: { icon: Headset, title: 'text-party-foreground', fill: 'bg-party' },
+  whisper: { icon: Lock, title: 'text-whisper-foreground', fill: 'bg-whisper' },
 };
 const circleOf = ({ tone }: ChatLine) => (tone === 'party' || tone === 'whisper' ? CIRCLES[tone] : null);
 
@@ -126,9 +126,10 @@ export function PanelGroup({ group: { lines } }: Props) {
   return (
     <li
       className={cn(
-        'relative flex gap-2.5 text-sm',
-        circle && 'before:absolute before:inset-y-0 before:-left-2 before:w-1 before:rounded-full',
-        circle?.side,
+        'flex gap-2.5 text-sm',
+        // The faces stay in line with the others
+        circle && '-mx-2 rounded-lg p-2 touch:small:landscape:py-1',
+        circle?.fill,
       )}
     >
       <Face from={from} className='mt-0.5 touch:small:landscape:mt-1' />
@@ -182,7 +183,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
             key={line.key}
             className={cn(
               'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-2 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:only:rounded-bl-xl',
-              circleOf(line)?.bubble,
+              circleOf(line)?.fill,
             )}
           >
             {i === 0 && <Name from={from} line={line} />}
