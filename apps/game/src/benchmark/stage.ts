@@ -36,6 +36,9 @@ const LAP = 60;
 /** How many different things they do: every third of them walks. */
 const DOES = ['walk', 'sit', 'dance', 'walk', 'stand', 'cook'] as const;
 
+/** How often everyone hears how good the others' connections are, in seconds, and how long those take at most, in ms. */
+const PINGS = { every: 3, most: 300 };
+
 /** How often something happens in a busy camp, for every player and second. */
 const OFTEN = { chat: 0.04, emote: 0.08, snowball: 0.06, light: 0.03, floatie: 0.01 };
 const SHORT_EMOTES = ['wave', 'cheer', 'laugh', 'love', 'kiss', 'gasp'] as const satisfies Emote[];
@@ -74,6 +77,8 @@ export class Stage implements Line {
   private others: Player[] = [];
   private random = createRandom(SEED);
   private ticks: ReturnType<typeof setInterval> | undefined;
+  /** How many ticks there have been. */
+  private turn = 1;
   private you = '';
 
   constructor(private look: Look) {}
@@ -185,6 +190,10 @@ export class Stage implements Line {
 
   /** What the server sends all the time, packed and read again as if it came from there. */
   private tick() {
+    if (this.turn++ % (PINGS.every * SEND_RATE) === 0) {
+      const delays = [this.you, ...this.others.map(({ id }) => id)].map((id) => [id, this.random() * PINGS.most]);
+      this.tell({ type: 'pings', pings: Object.fromEntries(delays) as Record<string, number> });
+    }
     const laps = performance.now() / 1000 / LAP;
     const moves = this.others.flatMap(({ number, pose }, i): [number, Pose][] => {
       if (DOES[i % DOES.length] !== 'walk') return [];
