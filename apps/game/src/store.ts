@@ -84,7 +84,7 @@ export interface Whispered {
   friend?: string;
 }
 
-type Tone = 'whisper' | 'party' | 'error' | 'news';
+type Tone = 'whisper' | 'party' | 'error' | 'news' | 'joined' | 'left';
 
 /** Whoever wrote something, as they were then: they may be gone by the time it's read. */
 export interface Sender {
@@ -100,10 +100,12 @@ export interface ChatLine {
   key: number;
   /** Nobody, for what the game itself says. */
   from: Sender | null;
+  /** Whoever comes or goes, for the game to say so next to their face. */
+  who?: Sender | undefined;
   /** What goes above what the game says, or next to the name of whoever wrote it: "whispers to you". */
   title: string | null;
   parts: Part[];
-  /** For what only two can read, and for what went wrong. */
+  /** For what only some can read, what went wrong, and who comes and goes. */
   tone?: Tone | undefined;
 }
 
@@ -328,16 +330,32 @@ let lineKey = 0;
 /** Something that the game says, with a title above it or without one. */
 export const addLine = (title: string | null, text: string, tone?: Tone) => add({ from: null, title, tone }, text);
 
-function add({ from, title, tone }: Pick<ChatLine, 'from' | 'title' | 'tone'>, text: string) {
-  useStore.setState(({ chat, players }) => {
-    // Found now, as they may be gone later
-    const parts = splitMentions(text, Object.values(players));
+// Names are found now, as they may be gone later
+const add = (line: Pick<ChatLine, 'from' | 'title' | 'tone'>, text: string) =>
+  addParts({ ...line, parts: splitMentions(text, Object.values(useStore.getState().players)) });
+
+/** Someone comes or goes. */
+const addComing = (who: Sender, tone: 'joined' | 'left') =>
+  addParts({
+    from: null,
+    who,
+    title: null,
+    tone,
+    parts: [
+      { text: who.name, mention: true },
+      { text: ` ${tone}`, mention: false },
+    ],
+  });
+
+function addParts(line: Omit<ChatLine, 'key'>) {
+  const { from, title, parts } = line;
+  useStore.setState(({ chat }) => {
     const last = chat.at(-1);
     // The game says the same thing only once, however often it's asked for
     const isSame =
       !from && !title && last && !last.from && !last.title && JSON.stringify(last.parts) === JSON.stringify(parts);
     const before = isSame ? chat.slice(0, -1) : chat;
-    return { chat: [...before, { key: lineKey++, from, title, parts, tone }].slice(-CHAT_LINES) };
+    return { chat: [...before, { key: lineKey++, ...line }].slice(-CHAT_LINES) };
   });
 }
 
@@ -421,12 +439,12 @@ export function applyEvent(event: ServerEvent) {
       useStore.setState({
         players: { ...players, [event.player.id]: someoneOf(event.player) },
       });
-      if (!isAtHub()) addLine(null, `${event.player.name} joined`);
+      if (!isAtHub()) addComing(senderAt(event.player.id, event.player.name, event.player.look), 'joined');
       break;
     case 'left': {
       const { [event.id]: gone, ...rest } = players;
+      if (gone && !isAtHub()) addComing(senderAt(event.id, gone.name), 'left');
       useStore.setState({ players: rest });
-      if (gone && !isAtHub()) addLine(null, `${gone.name} left`);
       break;
     }
     case 'time': {

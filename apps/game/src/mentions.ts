@@ -1,4 +1,4 @@
-/** A piece of a message: plain text, or someone's name with an @ in front. */
+/** A piece of a message: plain text, or someone's name, with an @ in front where someone wrote it. */
 export interface Part {
   text: string;
   mention: boolean;

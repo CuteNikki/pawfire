@@ -1,4 +1,5 @@
 import { cn } from 'cn';
+import { LogIn, LogOut } from 'lucide-react';
 
 import type { ChatGroup } from '@/chat-groups';
 import type { Part } from '@/mentions';
@@ -70,7 +71,20 @@ const WORLD_NOTES = {
   error: 'rounded-xl bg-destructive-fill text-white',
   news: 'rounded-xl bg-secondary text-secondary-foreground ring-2 ring-primary ring-inset',
 };
+const COMINGS = { joined: LogIn, left: LogOut };
 const noteOf = ({ tone }: ChatLine) => (tone === 'error' || tone === 'news' ? tone : 'plain');
+
+/** What the game says, with an icon if someone comes or goes. */
+function Note({ line: { tone, title, parts }, titleClass }: { line: ChatLine; titleClass?: string }) {
+  const Icon = tone === 'joined' || tone === 'left' ? COMINGS[tone] : null;
+  return (
+    <>
+      {title && <p className={cn('text-sm font-bold', titleClass)}>{title}</p>}
+      {Icon && <Icon aria-hidden className='mr-1.5 inline size-3.5 align-text-bottom' />}
+      <Words parts={parts} />
+    </>
+  );
+}
 
 interface Props {
   group: ChatGroup;
@@ -80,12 +94,11 @@ interface Props {
 export function PanelGroup({ group: { lines } }: Props) {
   const [first] = lines;
   if (!first) return null;
-  const { from, title, parts } = first;
+  const { from, title } = first;
   if (!from) {
     return (
       <li className={cn('text-xs wrap-anywhere', !title && 'text-center text-balance', PANEL_NOTES[noteOf(first)])}>
-        {title && <p className='text-sm font-bold text-foreground'>{title}</p>}
-        <Words parts={parts} />
+        <Note line={first} titleClass='text-foreground' />
       </li>
     );
   }
@@ -104,31 +117,32 @@ export function PanelGroup({ group: { lines } }: Props) {
   );
 }
 
+const FACE_GAP = 'gap-1.5';
+/** Phones on their side only have room for the last few. */
+const HIDDEN_SIDEWAYS = 'touch:small:landscape:nth-last-[n+3]:hidden';
+
 /**
  * On top of the world while it's closed, like the speech bubbles there. They point to the face, which is at the edge of
  * the screen that the chat is at: the bottom, or the top on phones. Those of one person are joined on that side,
- * and on the other one wherever they reach.
+ * and on the other one wherever they reach. What the game says is in line with them.
  */
 export function BubbleGroup({ group: { lines } }: Props) {
   const joined = useJoined(lines.length);
   const [first] = lines;
   if (!first) return null;
-  const { from, title, parts } = first;
+  const { from, who, title } = first;
   if (!from) {
     return (
-      <li
-        className={cn(
-          'w-fit max-w-full px-3.5 py-1 text-xs wrap-anywhere touch:small:landscape:nth-last-[n+3]:hidden',
-          WORLD_NOTES[noteOf(first)],
-        )}
-      >
-        {title && <p className='text-sm font-bold'>{title}</p>}
-        <Words parts={parts} />
+      <li className={cn('flex max-w-full items-center', FACE_GAP, HIDDEN_SIDEWAYS)}>
+        {who ? <Face from={who} className='shadow-md' /> : <span className='w-8 shrink-0' />}
+        <div className={cn('min-w-0 px-3.5 py-1 text-xs wrap-anywhere', WORLD_NOTES[noteOf(first)])}>
+          <Note line={first} />
+        </div>
       </li>
     );
   }
   return (
-    <li className='flex max-w-full items-end gap-1.5 touch:items-start touch:small:landscape:nth-last-[n+3]:hidden'>
+    <li className={cn('flex max-w-full items-end touch:items-start', FACE_GAP, HIDDEN_SIDEWAYS)}>
       <Face from={from} className='shadow-md' />
       <div ref={joined} className='flex min-w-0 flex-col items-start gap-0.5'>
         {lines.map((line, i) => (
