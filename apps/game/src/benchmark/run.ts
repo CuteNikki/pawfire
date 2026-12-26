@@ -63,7 +63,7 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
   actor.onMenu = onMenu;
   const { game } = actor;
   const { gl } = game.card;
-  const probe = new Probe(game);
+  const probe = new Probe(session, stage);
   const canvas = game['renderer'].domElement;
   canvas.addEventListener('webglcontextlost', () => stop('graphics'), { signal: over.signal });
 
@@ -125,7 +125,7 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
       const arrived = probe.read();
       probe.record();
       await go(scene, from, lasts);
-      const { frames, drawn, card, tasks } = probe.read();
+      const { frames, drawn, card, tasks, between } = probe.read();
       const flat = await probe.flat(FLAT);
       await scene.end?.(actor);
       // Browsers draw next to nothing for a page that nobody sees
@@ -138,6 +138,7 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
         flat,
         drawn,
         card,
+        between,
         arithmetic: timeArithmetic(),
         tasks,
       };
@@ -199,7 +200,7 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
     const gaps = await emptyFrames(EMPTY);
     probe.setRunning(true);
     report.refresh = refreshOf(gaps);
-    const nothing = { at: 0, work: 0, spent: [], shaders: 0, pictures: 0 };
+    const nothing = { at: 0, work: 0, page: 0, spent: [], shaders: 0, pictures: 0 };
     report.empty = summarize(
       gaps.map((gap) => ({ ...nothing, gap })),
       report.refresh,

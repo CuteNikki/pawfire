@@ -38,13 +38,15 @@ export interface Frame {
   work: number;
   /** and how much of that each of `PARTS` took. */
   spent: readonly number[];
+  /** How long the browser took after it to lay out and paint the page: names, messages and everything else that isn't drawn by the game. */
+  page: number;
   /** How many shaders were made and pictures sent to the graphics card in it. */
   shaders: number;
   pictures: number;
 }
 
 /** One that took much longer than the others, and why. */
-export interface Hitch extends Pick<Frame, 'at' | 'gap' | 'work' | 'shaders' | 'pictures'> {
+export interface Hitch extends Omit<Frame, 'spent'> {
   /** What took the most of its work, the longest first. */
   most: [part: Part, time: number][];
 }
@@ -62,6 +64,8 @@ export interface Played {
   work: number;
   /** and what that is made of, the longest first. */
   parts: [part: Part, time: number][];
+  /** How long the browser takes after a frame to lay out and paint the page. */
+  page: number;
   /** The worst ones, in the order they came in, and how many there were in all. */
   hitches: Hitch[];
   hitchCount: number;
@@ -116,6 +120,7 @@ export function summarize(frames: readonly Frame[], refresh: number): Played {
       .map(([stays, count]): [number, number] => [stays, count / gaps.length]),
     work: mean(frames.map(({ work }) => work)),
     parts: largest(PARTS.map((_, i) => mean(frames.map(({ spent }) => spent[i] ?? 0)))),
+    page: mean(frames.map(({ page }) => page)),
     hitches: hitches
       .toSorted((a, b) => b.gap - a.gap)
       .slice(0, TOLD.hitches)

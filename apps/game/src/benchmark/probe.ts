@@ -1,8 +1,11 @@
 import type { Game } from '@/game/game';
 import type { World } from '@/game/world';
+import type { Session } from '@/session';
+import { sounds } from '@/sound/sounds';
 
 import { mean, middle, PARTS, type Frame, type Part } from './frames';
-import type { Drawn, Flat, LongTask } from './report';
+import type { Between, Drawn, Flat, LongTask } from './report';
+import type { Stage } from './stage';
 
 /** As if the last frame had been this long ago, in ms, for what is drawn without waiting for the screen. */
 const STEP = 1000 / 60;
@@ -43,6 +46,11 @@ export class Probe {
   private pictures = 0;
   private shadow = { triangles: 0, calls: 0 };
 
+  /** How long the page was busy between frames, in ms. */
+  private between = { events: 0, voices: 0 };
+  /** Tells when the browser is done with a frame, as that's when it gets to anything else. */
+  private done = new MessageChannel();
+
   private isOn = false;
   private frames: Frame[] = [];
   private drawn: Omit<Drawn, 'memory' | 'shaders' | 'textures' | 'shapes'>[] = [];
@@ -52,19 +60,23 @@ export class Probe {
     screen: number;
     at: number;
     work: number;
+    page: number;
     spent: number[];
     shaders: number;
     pictures: number;
   } | null = null;
   /** When the measuring began: on the page's clock, and on the screen's. */
-  private start = { page: 0, screen: 0 };
+  private start = { page: 0, screen: 0, sound: 0 };
   private world: World | null = null;
   /** A frame as the game does it. */
   private draw: () => void;
   private observer: PerformanceObserver | null = null;
   private pixel = new Uint8Array(4);
 
-  constructor(private game: Game) {
+  private game: Game;
+
+  constructor(session: Session, stage: Stage) {
+    const game = (this.game = session['game']);
     const { renderer, card } = { renderer: game['renderer'], card: game.card };
     this.draw = game['frame'].bind(game);
     game['frame'] = () => this.frame();
@@ -111,6 +123,21 @@ export class Probe {
     this.watchCard(card.gl);
     this.watchWorld();
     this.watchTasks();
+    stage['tick'] = this.timedBetween('events', stage, stage['tick']);
+    session.voice['step'] = this.timedBetween('voices', session.voice, session.voice['step']);
+    this.done.port1.onmessage = () => {
+      const { last } = this;
+      if (last && !last.page) last.page = performance.now() - last.at - last.work;
+    };
+  }
+
+  /** The same for what comes between frames, along with what the interface makes of it right after. */
+  private timedBetween(what: 'events' | 'voices', owner: object, run: () => void) {
+    return () => {
+      const start = performance.now();
+      run.call(owner);
+      queueMicrotask(() => (this.between[what] += performance.now() - start));
+    };
   }
 
   /** The same function, which remembers how long it takes without what else is timed inside of it. */
@@ -209,7 +236,9 @@ export class Probe {
     this.settle();
     if (!this.isOn) return;
     const work = performance.now() - at;
-    this.last = { screen, at, work, spent: [...this.spent], shaders: this.shaders, pictures: this.pictures };
+    const { shaders, pictures } = this;
+    this.last = { screen, at, work, page: 0, spent: [...this.spent], shaders, pictures };
+    this.done.port2.postMessage(null);
     const { triangles, calls } = this.game['renderer'].info.render;
     this.drawn.push({ triangles, calls, shadowTriangles: this.shadow.triangles, shadowCalls: this.shadow.calls });
   }
@@ -229,7 +258,8 @@ export class Probe {
     this.cards = [];
     this.tasks = [];
     this.last = null;
-    this.start = { page: performance.now(), screen: screenTime() };
+    this.between = { events: 0, voices: 0 };
+    this.start = { page: performance.now(), screen: screenTime(), sound: sounds.context.currentTime };
     this.isOn = true;
   }
 
@@ -238,6 +268,13 @@ export class Probe {
     this.isOn = false;
     this.last = null;
     this.tasks.push(...(this.observer?.takeRecords() ?? []));
+    const { context } = sounds;
+    const seconds = (performance.now() - this.start.page) / 1000;
+    const between: Between = {
+      events: this.between.events / seconds,
+      voices: this.between.voices / seconds,
+      sound: context.state === 'running' ? Math.min(1, (context.currentTime - this.start.sound) / seconds) : null,
+    };
     const { info } = this.game['renderer'];
     const average = (key: keyof (typeof this.drawn)[number]) => mean(this.drawn.map((one) => one[key]));
     const drawn: Drawn = {
@@ -253,6 +290,7 @@ export class Probe {
     return {
       frames: this.frames,
       drawn,
+      between,
       card: this.cards.length ? middle(this.cards) : null,
       tasks: this.tasks
         // The browser tells late, also about what came before

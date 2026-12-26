@@ -6,6 +6,7 @@ const frame = (gap: number, spent: Partial<Record<Part, number>> = {}, at = 0): 
   at,
   gap,
   work: Object.values(spent).reduce((total, time) => total + time, 0),
+  page: 0,
   spent: PARTS.map((part) => spent[part] ?? 0),
   shaders: 0,
   pictures: 0,

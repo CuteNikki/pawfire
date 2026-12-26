@@ -7,7 +7,7 @@ import { AGAIN, findingsOf, textOf, type Report, type SceneResult } from './repo
 
 const played = (gaps: number[]) =>
   summarize(
-    gaps.map((gap) => ({ at: 0, gap, work: gap, spent: [], shaders: 0, pictures: 0 })),
+    gaps.map((gap) => ({ at: 0, gap, work: gap, page: 0, spent: [], shaders: 0, pictures: 0 })),
     1000 / 60,
   );
 const times = (count: number, gap: number) => Array.from({ length: count }, () => gap);
@@ -29,6 +29,7 @@ const scene = (name: string, gaps = SMOOTH, change: Partial<SceneResult> = {}): 
     shapes: 1,
   },
   card: null,
+  between: { events: 0, voices: 0, sound: null },
   arithmetic: 5,
   tasks: [],
   ...change,
@@ -92,6 +93,12 @@ describe('What the benchmark found', () => {
     const again = (arithmetic: number) => scene(`Camp${AGAIN}`, SMOOTH, { flat, arithmetic });
     expect(found({ scenes: [first, again(8)] })).toContain('got slower');
     expect(found({ scenes: [first, again(5)] })).not.toContain('got slower');
+  });
+
+  test('tells where sounds break up', () => {
+    const talking = (sound: number | null) => [scene('Talk', SMOOTH, { between: { events: 0, voices: 0, sound } })];
+    expect(found({ scenes: talking(0.6) })).toContain('in "Talk", so sounds and voices break up');
+    expect(found({ scenes: talking(0.99) })).toBe('');
   });
 
   test('tells where it stopped', () => {

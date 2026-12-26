@@ -69,6 +69,15 @@ export interface LongTask {
   scripts: string[];
 }
 
+/** What went on between frames. */
+export interface Between {
+  /** How long the page was busy in each second with what others did, and with their voices, in ms. */
+  events: number;
+  voices: number;
+  /** How much of the time there was sound for, which is less than all of it if there's too much to mix, or null without any. */
+  sound: number | null;
+}
+
 export interface SceneResult {
   name: string;
   /** How it went right after getting there, where everything is new, and then once it wasn't anymore. */
@@ -78,6 +87,7 @@ export interface SceneResult {
   drawn: Drawn;
   /** What the graphics card took for a frame, in ms, if the browser tells. */
   card: number | null;
+  between: Between;
   /** How long the same bit of arithmetic took, in ms, which goes up when a device gets hot. */
   arithmetic: number;
   tasks: LongTask[];
@@ -122,6 +132,8 @@ const SAVING = 35;
 const SLOWER = { arithmetic: 1.3, game: 1.25 };
 /** Up to how many MB more on the graphics card at the end are fine. */
 const GROWN = 150;
+/** How much of the time there has to be sound for not to hear that some is missing. */
+const HEARD = 0.95;
 /** How long the server's answers may take, in ms. */
 const FAR = 150;
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render|software/i;
@@ -177,6 +189,12 @@ export function findingsOf(report: Report): string[] {
     found.push(`It's fast enough, but stutters in ${new Intl.ListFormat('en').format(names)}.`);
   }
 
+  const broken = scenes.filter(({ between: { sound } }) => sound !== null && sound < HEARD);
+  if (broken.length) {
+    const [worst] = broken.toSorted((a, b) => (a.between.sound ?? 1) - (b.between.sound ?? 1));
+    found.push(`There's too much to hear at once for your device in "${worst?.name}", so sounds and voices break up.`);
+  }
+
   const [first] = scenes;
   const last = scenes.find(({ name }) => name === `${first?.name}${AGAIN}`);
   if (first && last) {
@@ -202,10 +220,10 @@ function table(rows: (readonly string[])[]) {
   );
 }
 
-function describeHitch({ at, gap, work, shaders, pictures, most }: Hitch) {
+function describeHitch({ at, gap, work, page, shaders, pictures, most }: Hitch) {
   const made = [shaders && `${shaders} new shaders`, pictures && `${pictures} pictures sent`].filter(Boolean);
   const spent = most.map(([part, time]) => `${part} ${inMs(time)}`);
-  return `${inMs(gap)} at ${(at / 1000).toFixed(1)} s, game ${inMs(work)}${[...spent, ...made].map((one) => `, ${one}`).join('')}`;
+  return `${inMs(gap)} at ${(at / 1000).toFixed(1)} s, game ${inMs(work)}, page ${inMs(page)}${[...spent, ...made].map((one) => `, ${one}`).join('')}`;
 }
 
 const describeTask =
@@ -213,7 +231,7 @@ const describeTask =
   ({ at, time, scripts }: LongTask) =>
     `${what}: ${inMs(time)} at ${(at / 1000).toFixed(1)} s${scripts.map((one) => `, ${one}`).join('')}`;
 
-function describeScene({ name, arriving, played, flat, drawn, card, tasks, arithmetic }: SceneResult) {
+function describeScene({ name, arriving, played, flat, drawn, card, tasks, arithmetic, between }: SceneResult) {
   const stays = played.stays
     .filter(([, share]) => share >= 0.005)
     .map(([count, share]) => `${count}: ${percent(share)}`);
@@ -221,6 +239,7 @@ function describeScene({ name, arriving, played, flat, drawn, card, tasks, arith
     `## ${name}`,
     `${played.fps.toFixed(0)} FPS, 1% low ${played.low.toFixed(0)}, slowest ${inMs(played.slowest)}, ${played.frames} frames, refreshes per frame ${stays.join(', ')}`,
     `game ${inMs(played.work)}${card === null ? '' : `, graphics card ${inMs(card)}`}; without waiting for the screen ${inMs(flat.all)}, of which ${inMs(flat.busy)} in the browser; arithmetic ${arithmetic.toFixed(2)} ms`,
+    `page ${inMs(played.page)} a frame; between frames, in a second: others' doings ${inMs(between.events)}, voices ${inMs(between.voices)}${between.sound === null ? '' : `; sound for ${percent(between.sound)} of the time`}`,
     `${thousands(drawn.triangles)} triangles (${thousands(drawn.shadowTriangles)} for shadows), ${Math.round(drawn.calls)} calls (${Math.round(drawn.shadowCalls)}), ${Math.round(drawn.memory)} MB, ${drawn.shaders} shaders, ${drawn.textures} textures, ${drawn.shapes} shapes`,
     `parts: ${played.parts
       .slice(0, 10)
@@ -274,12 +293,13 @@ export function textOf(report: Report): string {
       : 'server: no answer',
     '',
     ...table([
-      ['FPS', '1% low', 'slowest', 'game', 'GPU', 'flat', 'scene'],
+      ['FPS', '1% low', 'slowest', 'game', 'page', 'GPU', 'flat', 'scene'],
       ...scenes.map(({ name, played, card, flat }) => [
         played.fps.toFixed(0),
         played.low.toFixed(0),
         played.slowest.toFixed(1),
         played.work.toFixed(1),
+        played.page.toFixed(1),
         card?.toFixed(1) ?? '-',
         flat.all.toFixed(1),
         name,
