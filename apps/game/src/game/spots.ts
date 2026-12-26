@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { beside, between, createRandom, OLD_TREE, SPRING, WRECK, wreckWidth, type Prop } from '@campfire/shared';
 
 import { AURORA_MIRROR } from './aurora';
-import { box, colored, plankColor, shaded, wooden } from './carpentry';
+import { box, colored, plankColor, shaded, sidePlank, wooden } from './carpentry';
 import { CHOSEN } from './chosen';
 import { Daylight } from './daylight';
 import { WOOD } from './decks';
@@ -45,12 +45,7 @@ export function makeOldTree() {
       [from - 0.04, (from + to) / 2 - 0.015],
       [(from + to) / 2 + 0.015, to],
     ] as const) {
-      const plank = new THREE.BoxGeometry(1, 0.06, far - near).translate(0, height - 0.03, (near + far) / 2);
-      const position = plank.getAttribute('position');
-      const edge = (away: number) => away * Math.tan(PI / sides) - 0.012;
-      for (let k = 0; k < position.count; k++)
-        position.setX(k, Math.sign(position.getX(k)) * edge(position.getZ(k) > (near + far) / 2 ? far : near));
-      wood.push(wooden(plank.rotateY(turn), plankColor(random)));
+      wood.push(sidePlank(sides, { near, far, top: height }, plankColor(random), turn));
     }
     wood.push(box([0.09, height + 0.2, 0.09], [0, height / 2 - 0.13, to - 0.16], WOOD.dark, turn + PI / sides));
   }

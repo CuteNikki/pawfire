@@ -77,7 +77,7 @@ export function makeRound(random: () => number): ShelterParts {
 
   for (const turn of ROUND_SIDES) {
     frame.push(
-      ...bench(random, { ...seat, from: PLANKS.floor }, seat.away, turn),
+      ...bench(random, { ...seat, from: PLANKS.floor, sides: ROUND_POSTS.length }, seat.away, turn),
       ...backrest(random, rest.half + 0.08, seat.height, rest.away, turn),
     );
   }

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 
-import { LONG, SHELTER_KINDS, type Prop } from '@campfire/shared';
+import { createRandom, LONG, PLANKS, ROUND, ROUND_POSTS, SHELTER_KINDS, type Prop } from '@campfire/shared';
 
+import { bench } from './carpentry';
 import { makeShelter } from './shelter';
 
 const corners = (geometry: THREE.BufferGeometry) => {
@@ -28,4 +29,12 @@ test('the legs of the table end below its top', () => {
     ({ x, y, z }) => Math.abs(x) < half && Math.abs(z) < depth && y > height + 1e-4 && y < height + 0.5,
   );
   expect(above).toEqual([]);
+});
+
+test('benches at an angle meet without running into each other', () => {
+  const { bench: seat } = ROUND;
+  const sides = ROUND_POSTS.length;
+  const parts = bench(createRandom(1), { ...seat, from: PLANKS.floor, sides }, seat.away);
+  // Everything stays on its own side of the line between two of them
+  for (const { x, z } of parts.flatMap(corners)) expect(Math.abs(x)).toBeLessThan(z * Math.tan(Math.PI / sides));
 });
