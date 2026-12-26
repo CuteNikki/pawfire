@@ -47,7 +47,7 @@ function Terms() {
       <a href={privacyPage} target='_blank' rel='noreferrer' className={link}>
         privacy policy
       </a>
-      .
+      . Voice chat is recorded for reports.
     </p>
   );
 }
