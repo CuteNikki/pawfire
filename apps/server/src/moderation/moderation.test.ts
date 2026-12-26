@@ -336,6 +336,56 @@ describe.skipIf(!url)('moderation', () => {
     expect(anna.heard.at(-1)).toEqual({ type: 'announcement', text: 'hello' });
   });
 
+  test('someone looks into a report without being seen, and only listens if it is about a voice', async () => {
+    const given: string[] = [];
+    moderation.onListening = (player) => void given.push(`${player} ${moderation.listens(player)}`);
+    const mod = visit('mod');
+    const anna = visit('anna', annas);
+    visit('ben', annas);
+    await moderation.report(people.anna, 'ben', { reason: 'voice', note: '' });
+    await moderation.report(people.ben, 'anna', { reason: 'spam', note: '' });
+    const { reports } = await moderation.answer(visitorOf('mod'));
+    const about = (name: string) => reports.find((one) => one.name === name)?.id ?? '';
+    expect(await moderation.lookInto('anna', about('ben'))).toBe(false);
+    expect(await moderation.lookInto('mod', crypto.randomUUID())).toBe(false);
+    expect([hub.isHidden('mod'), moderation.listens('mod')]).toEqual([false, false]);
+
+    mod.heard.length = anna.heard.length = 0;
+    expect(await moderation.lookInto('mod', about('ben'))).toBe(true);
+    expect(hub.isHidden('mod')).toBe(true);
+    expect(mod.heard).toMatchObject([
+      { type: 'ghost', hidden: true },
+      { type: 'follow', camp: { code: 'BCDFGH' } },
+    ]);
+    // They get there as their game takes them, still hidden
+    hub.leave('mod');
+    moderation.leave('mod');
+    const there = visit('mod', annas, { player: 'mod there' });
+    annas.setRole('mod there', 'moderator');
+    annas.haunt('mod there', { hidden: true });
+    moderation.arrive('mod there');
+    expect(there.heard.at(-1)?.type).toBe('correct');
+    expect(moderation.listens('mod there')).toBe(true);
+    expect(moderation.listens('anna')).toBe(false);
+
+    // Showing themselves ends it, and so do another report, going to someone else and the report being done
+    const look = () => moderation.lookInto('mod there', about('ben'));
+    moderation.handle('mod there', { type: 'ghost', hidden: false });
+    expect(moderation.listens('mod there')).toBe(false);
+    await look();
+    expect(await moderation.lookInto('mod there', about('anna'))).toBe(true);
+    expect([annas.isHidden('mod there'), moderation.listens('mod there')]).toEqual([true, false]);
+    await look();
+    moderation.handle('mod there', { type: 'go-to', to: 'anna' });
+    expect(moderation.listens('mod there')).toBe(false);
+    await look();
+    given.length = 0;
+    await moderation.handleReport(visitorOf('mod'), about('ben'));
+    expect(given).toEqual(['mod there false']);
+    // Nor once it's over
+    expect(await look()).toBe(false);
+  });
+
   test('developers pick moderators, who can start right away', async () => {
     visit('dev');
     const anna = visit('anna');

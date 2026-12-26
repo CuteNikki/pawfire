@@ -44,6 +44,8 @@ interface SocketData {
   browser: string | null;
   /** Where they connect from, if that can be told. */
   address: string | null;
+  /** Has them hear those at their camp, and talk to them, once it's clear how. */
+  giveVoice: (() => void) | null;
   /** Once they have asked to join, and where they then are. */
   joining: boolean;
   camp: Camp | null;
@@ -94,7 +96,12 @@ const parties =
       })
       .then((pass) => send({ type: 'party-voice', party, member, ...pass }));
   });
-if (moderation) moderation.onVoice = (account) => parties?.renew(account);
+/** Everyone at a camp, by their ids. */
+const sockets = new Map<string, Socket>();
+if (moderation) {
+  moderation.onVoice = (account) => parties?.renew(account);
+  moderation.onListening = (player) => sockets.get(player)?.data.giveVoice?.();
+}
 
 const cantTell = (error: unknown) => console.error('Telling friends:', error);
 
@@ -151,6 +158,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
   };
   if (account !== null && !sit(account)) return;
   socket.data.camp = camp;
+  sockets.set(id, socket);
   socket.data.ping = new Ping(() => void socket.ping(PING));
   camp.join(id, event, send, account, role, socket.data.ping);
   socket.data.ping.measure();
@@ -166,11 +174,14 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     moderation?.arrive(id);
     // Without an account, someone who bothers others would just be the next guest. Where nobody has one, everyone can talk.
     const listensOnly = visitors !== null && visitor === null;
-    void voice
-      ?.passFor(id, event.camp ?? 'everyone', { listensOnly, mayTalk: moderation?.mayTalk(person) })
-      .then((pass) => {
+    const giveVoice = () => {
+      const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
+      void voice?.passFor(id, event.camp ?? 'everyone', allowed).then((pass) => {
         if (socket.readyState === WebSocket.OPEN) send({ type: 'voice', ...pass });
       });
+    };
+    giveVoice();
+    socket.data.giveVoice = giveVoice;
     const remove = () => {
       if (!visitor?.role) close(CLOSE_BLOCKED, 'The owner does not want them there');
     };
@@ -242,6 +253,7 @@ const server = Bun.serve<SocketData>({
         joining: false,
         camp: null,
         ping: null,
+        giveVoice: null,
         menu: null,
         waits: false,
       };
@@ -287,6 +299,13 @@ const server = Bun.serve<SocketData>({
           if (event.type === 'ghost') friends?.vanish(data.id).catch(cantTell);
           return;
         }
+        if (event.type === 'look-into') {
+          void moderation
+            ?.lookInto(data.id, event.report)
+            .then((worked) => (worked ? friends?.vanish(data.id) : undefined))
+            .catch(cantTell);
+          return;
+        }
         // They know, as the game tells them when they try
         const writes = event.type === 'chat' || event.type === 'party-chat' || event.type === 'friend-chat';
         if (writes && moderation?.mayWrite(data.id) === false) return;
@@ -315,6 +334,7 @@ const server = Bun.serve<SocketData>({
     },
     close({ data }) {
       data.camp?.leave(data.id);
+      sockets.delete(data.id);
       void data.visitor.then((visitor) => visitor && seats.leave(visitor.id, data.id));
       moderation?.leave(data.id);
       friends?.leave(data.id).catch(cantTell);

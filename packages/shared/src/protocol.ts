@@ -194,6 +194,8 @@ export type ClientEvent =
   /** Also only for them: go to someone, wherever they are, or have someone at the same camp come. */
   | { type: 'go-to'; to: string }
   | { type: 'bring'; who: string }
+  /** Go to whom a report is about without being seen, and hear them if it's about their voice. */
+  | { type: 'look-into'; report: string }
   /** Only for developers: tell something to everyone who plays. */
   | { type: 'announce'; text: string };
 
@@ -491,6 +493,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     }
     case 'go-to':
       return typeof event.to === 'string' ? { type: 'go-to', to: event.to } : null;
+    case 'look-into':
+      return typeof event.report === 'string' ? { type: 'look-into', report: event.report } : null;
     case 'bring':
       return typeof event.who === 'string' ? { type: 'bring', who: event.who } : null;
     case 'announce': {

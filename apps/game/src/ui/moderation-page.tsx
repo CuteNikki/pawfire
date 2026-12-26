@@ -72,6 +72,7 @@ function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<Lis
         <p className='text-muted-foreground'>
           At {camp}.{' '}
           {before ? `Warned, kicked or banned ${before === 1 ? 'once' : `${before} times`} before.` : 'Nothing before.'}
+          {!player && ' Not playing right now.'}
         </p>
         {lines.map((line, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- they never change
@@ -82,11 +83,11 @@ function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<Lis
         {player && (
           <Small
             onClick={() => {
-              session.goTo(player);
+              session.lookInto(id);
               onGo();
             }}
           >
-            Go to
+            Join unseen
           </Small>
         )}
         <Small

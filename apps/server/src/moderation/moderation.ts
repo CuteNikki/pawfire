@@ -92,6 +92,10 @@ export class Moderation {
   private cleanAt = 0;
   /** Hears when an account has to be given other passes for the voice chat. */
   onVoice: (account: string) => void = () => {};
+  /** Hears when a player may listen without being seen, or not anymore. */
+  onListening: (player: string) => void = () => {};
+  /** The reports about voices that someone looks into, by their accounts. Only then can they listen without being seen. */
+  private listening = new Map<string, string>();
 
   constructor(
     private store: ModerationStore,
@@ -212,6 +216,44 @@ export class Moderation {
     if (this.check(one)) one.send({ type: 'bars', bars: this.barsOf(one) });
   }
 
+  /** Whether someone looks into what is said, so that they hear it without being seen. */
+  listens(player: string) {
+    const account = this.visits.get(player)?.visitor?.id;
+    return account !== undefined && this.listening.has(account);
+  }
+
+  private listenFor(account: string, report: string | null) {
+    const listened = this.listening.has(account);
+    if (report !== null) this.listening.set(account, report);
+    else this.listening.delete(account);
+    if (listened === (report !== null)) return;
+    for (const { visitor, player } of this.visits.values()) if (visitor?.id === account) this.onListening(player);
+  }
+
+  /** Someone who looks after the game goes to whom a report is about, without being seen. False if they aren't there. */
+  async lookInto(player: string, id: string) {
+    if (!this.roleOf(player)) return false;
+    const report = await this.store.reported(id);
+    const me = this.visits.get(player);
+    const other = report && this.visitsOf(report.whom)[0];
+    // Neither may be there anymore, and nobody looks into what is said about themselves
+    if (!me?.visitor?.role || !other || other.visitor?.id === me.visitor.id) return false;
+    me.camp.haunt(player, { hidden: true });
+    this.listenFor(me.visitor.id, report.reason === 'voice' ? id : null);
+    this.goTo(me, other);
+    return true;
+  }
+
+  private goTo(me: Visit, other: Visit) {
+    if (other.camp === me.camp) {
+      me.camp.putBeside(me.player, other.player);
+      return;
+    }
+    if (me.visitor) this.heading.set(me.visitor.id, other.player);
+    const { code, name } = other.camp.about;
+    me.send({ type: 'follow', name: other.name, look: other.look, camp: { code, name } });
+  }
+
   leave(player: string) {
     this.visits.delete(player);
     this.waiting.delete(player);
@@ -246,17 +288,13 @@ export class Moderation {
     switch (event.type) {
       case 'ghost':
         visit.camp.haunt(player, event);
+        if (event.hidden === false) this.listenFor(visit.visitor.id, null);
         return;
       case 'go-to': {
         const other = this.visits.get(event.to);
         if (!other) return;
-        if (other.camp === visit.camp) {
-          visit.camp.putBeside(player, event.to);
-          return;
-        }
-        this.heading.set(visit.visitor.id, event.to);
-        const { code, name } = other.camp.about;
-        visit.send({ type: 'follow', name: other.name, look: other.look, camp: { code, name } });
+        this.listenFor(visit.visitor.id, null);
+        this.goTo(visit, other);
         return;
       }
       case 'bring': {
@@ -279,7 +317,11 @@ export class Moderation {
     const visit = this.visits.get(player);
     if (!visit?.visitor) return;
     const to = this.heading.get(visit.visitor.id);
-    if (!to) return;
+    if (!to) {
+      // They went somewhere else
+      this.listenFor(visit.visitor.id, null);
+      return;
+    }
     this.heading.delete(visit.visitor.id);
     visit.camp.putBeside(player, to);
   }
@@ -302,7 +344,8 @@ export class Moderation {
     target: { player: string } | { report: string },
   ): Promise<MeasureResult> {
     const there = 'player' in target ? this.visits.get(target.player) : undefined;
-    const whom = there ? whomOf(there) : 'report' in target ? await this.store.reported(target.report) : null;
+    const report = 'report' in target ? await this.store.reported(target.report) : null;
+    const whom = there ? whomOf(there) : (report?.whom ?? null);
     if (!whom) return 'gone';
     if (!outranks(by.role, await this.roleFor(whom))) return 'staff';
     if (measure === 'voice' && whom.discordId === null) return 'guest';
@@ -419,6 +462,7 @@ export class Moderation {
 
   async handleReport(by: Visitor, id: string) {
     await this.store.handle(id, await this.nameOf(by));
+    for (const [account, report] of this.listening) if (report === id) this.listenFor(account, null);
     await this.tellStaff(null);
   }
 
@@ -432,6 +476,7 @@ export class Moderation {
 
   async setModerator(account: string, on: boolean) {
     await this.store.setModerator(account, on);
+    if (!on) this.listenFor(account, null);
     for (const visit of this.visits.values()) {
       if (visit.visitor?.id !== account || visit.visitor.role === 'developer') continue;
       visit.visitor = { ...visit.visitor, role: on ? 'moderator' : null };

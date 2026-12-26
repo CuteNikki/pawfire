@@ -194,11 +194,11 @@ export class ModerationStore {
     });
   }
 
-  /** Whom an open report is about. */
-  async reported(id: string): Promise<Whom | null> {
+  /** Whom an open report is about, and why. */
+  async reported(id: string): Promise<{ whom: Whom; reason: Reason } | null> {
     const sql = await this.database.get();
-    const [row]: WhomRow[] = await sql`SELECT * FROM reports WHERE id = ${id} AND handled_at IS NULL`;
-    return row ? whomOf(row) : null;
+    const [row]: ReportRow[] = await sql`SELECT * FROM reports WHERE id = ${id} AND handled_at IS NULL`;
+    return row ? { whom: whomOf(row), reason: row.reason } : null;
   }
 
   async handle(id: string, by: string) {

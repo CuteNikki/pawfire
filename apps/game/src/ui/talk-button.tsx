@@ -15,7 +15,14 @@ const TALKS = {
   party: { label: 'Talk to your party', action: 'party', on: Headset, off: Headset },
 } as const;
 
-const saySignIn = () => addLine(null, 'Guests can only listen. Sign in under Menu > Account to talk', 'error');
+const sayWhy = () =>
+  addLine(
+    null,
+    useStore.getState().ghost.hidden
+      ? "You can't talk while you listen without being seen"
+      : 'Guests can only listen. Sign in under Menu > Account to talk',
+    'error',
+  );
 
 /** Shows whether those close by, or the party, can hear the player, and turns their microphone on. */
 export function TalkButton({ session, kind }: { session: Session; kind: ChannelKind }) {
@@ -28,7 +35,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
   const Icon = on ? icons.on : icons.off;
 
   const press = () => {
-    if (listensOnly) saySignIn();
+    if (listensOnly) sayWhy();
     else if (!isBarred('voice')) session.voice.press(kind, true);
   };
   // Lets go of it in any case, or they would be heard without knowing
@@ -44,7 +51,7 @@ export function TalkButton({ session, kind }: { session: Session; kind: ChannelK
       aria-pressed={on}
       disabled={!isConnected && !listensOnly}
       onClick={() => {
-        if (listensOnly) saySignIn();
+        if (listensOnly) sayWhy();
         else if (!isBarred('voice')) session.voice.toggle(kind);
       }}
     >

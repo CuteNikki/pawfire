@@ -36,3 +36,13 @@ test('whoever only listens can not talk, whatever their browser does', async () 
   const { video } = await verifier.verify(pass?.token ?? '');
   expect(video).toMatchObject({ canPublish: false, canSubscribe: true });
 });
+
+test('whoever looks into a report is not seen, and can not talk', async () => {
+  const verifier = new TokenVerifier(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET);
+  const pass = await setUpVoice(env)?.passFor('mod', 'BCDFGH', { unseen: true });
+  expect(pass?.listensOnly).toBe(true);
+  const { video } = await verifier.verify(pass?.token ?? '');
+  expect(video).toMatchObject({ canPublish: false, canSubscribe: true, hidden: true, recorder: true });
+  const usual = await setUpVoice(env)?.passFor('mod', 'BCDFGH');
+  expect((await verifier.verify(usual?.token ?? '')).video?.hidden).toBeUndefined();
+});

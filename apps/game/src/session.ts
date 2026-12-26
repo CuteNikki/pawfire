@@ -467,6 +467,11 @@ export class Session {
     this.connection?.send({ type: 'go-to', to });
   }
 
+  /** Goes to whom a report is about, without anyone seeing that. */
+  lookInto(report: string) {
+    this.connection?.send({ type: 'look-into', report });
+  }
+
   /** Has someone at the same camp come. */
   bring(who: string) {
     this.connection?.send({ type: 'bring', who });

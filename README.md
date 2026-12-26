@@ -153,7 +153,10 @@ who plays (`/announce`), and change the time, weather and season at everyone's c
 Bans are for the account at Discord, so deleting the account at Pawfire doesn't end them, and coming back as a guest doesn't either. Guests are
 known by the id their browser made up, and by their IP address for a day, which is only kept in memory.
 
-Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Owners can
+Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Join unseen,
+next to a report, takes whoever looks into it right next to that player, wherever they are, without anyone seeing it. If the report is about
+the voice chat, they also hear those around them, until they show themselves, go somewhere else or the report is done. Otherwise nobody
+hears anyone while they are invisible. Nothing is recorded. Owners can
 send players out of their camp, or keep them out until they let them in again under Camp > Kept out.
 
 ## Privacy
