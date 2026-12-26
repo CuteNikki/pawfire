@@ -1,11 +1,30 @@
 import { Slider } from '@/components/ui/slider';
-import { FIELD_OF_VIEW, SENSITIVITY } from '@/settings';
+import { FIELD_OF_VIEW, SPEED } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
 import { usePadControls, useTouchControls, type Control } from './controls';
 import { Key } from './key';
 import { KeySettings } from './key-settings';
 import { Choices, OptionGroup, Toggle } from './options';
+
+/** How fast something goes, next to the usual. */
+function Speed({ name, label }: { name: 'sensitivity' | 'zoomSpeed'; label: string }) {
+  const speed = useStore((state) => state.settings[name]);
+  const percent = `${speed}%`;
+  return (
+    <OptionGroup label={label} value={percent}>
+      <Slider
+        aria-label={label}
+        aria-valuetext={percent}
+        min={SPEED.least}
+        max={SPEED.most}
+        step={SPEED.step}
+        value={[speed]}
+        onValueChange={([picked = SPEED.usual]) => setSettings({ [name]: picked })}
+      />
+    </OptionGroup>
+  );
+}
 
 /** What everything does that can't be changed. */
 function ControlList({ controls }: { controls: readonly Control[] }) {
@@ -23,12 +42,11 @@ function ControlList({ controls }: { controls: readonly Control[] }) {
 
 /** How the player looks around, and what every key and button does. */
 export function ControlsSettings() {
-  const { sensitivity, fieldOfView, walkSide, run, reverseLook } = useStore((state) => state.settings);
+  const { fieldOfView, walkSide, run, reverseLook } = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
   const isTouch = device === 'touch';
   const pad = usePadControls();
   const touch = useTouchControls();
-  const percent = `${sensitivity}%`;
   const degrees = `${fieldOfView}°`;
   return (
     <>
@@ -41,17 +59,8 @@ export function ControlsSettings() {
           onChange={(picked) => setSettings({ walkSide: picked })}
         />
       )}
-      <OptionGroup label='Sensitivity' value={percent}>
-        <Slider
-          aria-label='Sensitivity'
-          aria-valuetext={percent}
-          min={SENSITIVITY.least}
-          max={SENSITIVITY.most}
-          step={SENSITIVITY.step}
-          value={[sensitivity]}
-          onValueChange={([picked = SENSITIVITY.usual]) => setSettings({ sensitivity: picked })}
-        />
-      </OptionGroup>
+      <Speed name='sensitivity' label='Sensitivity' />
+      <Speed name='zoomSpeed' label='Zoom speed' />
       <OptionGroup label='Field of view' value={degrees}>
         <Slider
           aria-label='Field of view'

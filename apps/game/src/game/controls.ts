@@ -314,6 +314,8 @@ export class OrbitCamera {
   range = DISTANCE;
   /** How much further than usual the camera turns when the player looks around. */
   sensitivity = 1;
+  /** How much further than usual it zooms. */
+  zoomSpeed = 1;
   /** Whether looking up and down is the other way around. */
   reversed = false;
   /** Whether it stays right with the player, who may be faster than anyone on foot. */
@@ -393,7 +395,9 @@ export class OrbitCamera {
 
   /** Closer below 1, further away above it. */
   zoom(factor: number) {
-    this.distance = THREE.MathUtils.clamp(this.distance * factor, this.range.min, this.range.max);
+    // Next to a menu it's as usual, like the turning
+    const zoomed = factor ** (this.spin ? 1 : this.zoomSpeed);
+    this.distance = THREE.MathUtils.clamp(this.distance * zoomed, this.range.min, this.range.max);
   }
 
   /** How far apart two fingers are, in pixels. */

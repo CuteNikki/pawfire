@@ -34,6 +34,8 @@ export interface Settings {
   fieldOfView: number;
   /** How far the camera turns when the player looks around, in percent of the usual. */
   sensitivity: number;
+  /** How far one step of the scroll wheel zooms, and everything else that does, in percent of the usual. */
+  zoomSpeed: number;
   /** Whether up looks down, and the other way around. */
   reverseLook: boolean;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
@@ -106,8 +108,8 @@ export const QUALITIES: Record<Quality, Graphics> = {
 
 /** In degrees. */
 export const FIELD_OF_VIEW = { least: 40, usual: 50, most: 80 };
-/** In percent. */
-export const SENSITIVITY = { least: 20, usual: 100, most: 300, step: 10 };
+/** In percent, for whatever can be faster or slower than usual. */
+export const SPEED = { least: 20, usual: 100, most: 300, step: 10 };
 
 export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
@@ -121,7 +123,8 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: 'usual',
   theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
-  sensitivity: SENSITIVITY.usual,
+  sensitivity: SPEED.usual,
+  zoomSpeed: SPEED.usual,
   reverseLook: false,
   walkSide: 'left',
   run: 'hold',
@@ -175,6 +178,10 @@ export function qualityOf(settings: Settings): Quality | null {
 }
 
 const PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
+const SPEEDS = Array.from(
+  { length: (SPEED.most - SPEED.least) / SPEED.step + 1 },
+  (_, steps) => SPEED.least + steps * SPEED.step,
+);
 
 /** For everything there's one pick of. */
 const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly Settings[Key][] } = {
@@ -200,10 +207,8 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
     (_, more) => FIELD_OF_VIEW.least + more,
   ),
-  sensitivity: Array.from(
-    { length: (SENSITIVITY.most - SENSITIVITY.least) / SENSITIVITY.step + 1 },
-    (_, steps) => SENSITIVITY.least + steps * SENSITIVITY.step,
-  ),
+  sensitivity: SPEEDS,
+  zoomSpeed: SPEEDS,
   reverseLook: [true, false],
   walkSide: ['left', 'right'],
   run: ['hold', 'toggle'],

@@ -589,6 +589,7 @@ export class Game {
       brightness === 1 && colors === 1 ? '' : `brightness(${brightness}) saturate(${colors})`;
     this.world.creatures.root.visible = settings.animals;
     this.orbit.sensitivity = settings.sensitivity / 100;
+    this.orbit.zoomSpeed = settings.zoomSpeed / 100;
     this.orbit.reversed = settings.reverseLook;
     this.controls.setKeys(settings.keys);
     this.controls.setRun(settings.run);
