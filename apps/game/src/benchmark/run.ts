@@ -113,10 +113,16 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
     }
   };
 
-  const play = async (scene: Scene, name = scene.name): Promise<SceneResult> => {
+  const play = async (scene: Scene, name = scene.name): Promise<SceneResult | null> => {
     const { settles = USUAL.settles, lasts = USUAL.lasts } = scene;
     for (;;) {
       hidden = false;
+      try {
+        await scene.prepare?.(actor);
+      } catch (error) {
+        hear(error);
+        return null;
+      }
       probe.record();
       actor.setSky(scene.sky ?? {});
       await scene.begin(actor);
@@ -208,14 +214,17 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
 
     for (const scene of SCENES) {
       begin(scene.name);
-      report.scenes.push(await play(scene));
+      const result = await play(scene);
+      if (result) report.scenes.push(result);
     }
 
     for (const [i, { name, quality }] of TRIED.entries()) {
       begin(`Quality: ${name}`);
       actor.set(quality);
       const scene = { ...QUALITY_SCENE, ...QUALITY, ...(i > 0 && { begin: () => undefined }) };
-      const { played, flat } = await play(scene);
+      const result = await play(scene);
+      if (!result) continue;
+      const { played, flat } = result;
       report.qualities.push({ name, fps: played.fps, low: played.low, flat });
     }
     actor.resetQuality();
@@ -223,7 +232,8 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
     const again = `${LAST.name}${AGAIN}`;
     begin(again);
     await actor.arrive(0);
-    report.scenes.push(await play(LAST, again));
+    const last = await play(LAST, again);
+    if (last) report.scenes.push(last);
 
     // The last one, as it leaves a lot of shaders behind
     begin(COST_SCENE.name);
@@ -237,9 +247,10 @@ export async function runBenchmark({ session, stage, loading, signal, onProgress
   endTrail();
   probe.setRunning(true);
   actor.goal = null;
+  actor.stopTalking();
   onMenu(false);
   void awake?.release();
-  stage.isBusy = false;
+  stage.isBusy = stage.isWriting = false;
   useStore.setState({ settings: chosen });
   session.leave();
   return report;

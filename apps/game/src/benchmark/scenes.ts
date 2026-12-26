@@ -6,10 +6,11 @@ import { land } from '@/game/here';
 import { SeasonNow } from '@/game/seasons';
 import { WeatherNow } from '@/game/weather';
 import type { Session } from '@/session';
-import { QUALITIES, type Settings } from '@/settings';
+import { QUALITIES, VOICE_DISTANCE, type Settings } from '@/settings';
 import { useStore } from '@/store';
 
 import { standing, type Stage } from './stage';
+import { Voices } from './voices';
 
 const CLEAR = { time: 'noon', weather: 'clear', season: 'summer', aurora: 'off' } as const;
 /** What the sky is like for the player, whatever it is at the camp. */
@@ -85,6 +86,24 @@ export class Actor {
     this.game['orbit'].yaw += by;
   }
 
+  private voices: Voices | null = null;
+  /** Everyone gets a voice for a while. The player doesn't hear them, but all the work for that is done. */
+  async makeVoices() {
+    this.voices ??= await Voices.make();
+  }
+  startTalking() {
+    this.set({ voice: true, voiceVolume: 0, hearsUntil: VOICE_DISTANCE.usual });
+    this.voices?.fill(this.session.voice['channels'].near, this.stage.ids);
+  }
+  /** They are silent again. */
+  stopTalking() {
+    this.session.voice['channels'].near.leave();
+    this.voices?.end();
+    this.voices = null;
+    const { voice, voiceVolume, hearsUntil } = this.chosen;
+    this.set({ voice, voiceVolume, hearsUntil });
+  }
+
   /** Goes to a camp as after the game was closed, with this many others there. */
   async arrive(count: number, island: Partial<typeof EVERYONES_CAMP> = {}) {
     const { stage, session } = this;
@@ -101,6 +120,8 @@ export interface Scene {
   /** How long it takes until things are as they stay, and how long it's looked at then, in seconds. */
   settles?: number;
   lasts?: number;
+  /** Gets what it needs before anything is measured. Without that, the scene is left out. */
+  prepare?(actor: Actor): Promise<void>;
   /** Gets there. All of that counts as arriving. */
   begin(actor: Actor): void | Promise<void>;
   /** With every frame, `since` seconds after it began and `seconds` after the last one. */
@@ -116,9 +137,11 @@ const AHEAD = 3;
 /** How high and in how wide a circle someone flies, in metres, and how long one takes, in seconds. */
 const FLIGHT = { high: 22, wide: 45, lap: 24 };
 /** How often something else is picked, in seconds. */
-const EVERY = { season: 0.8, tab: 0.5, chat: 0.15 };
+const EVERY = { season: 0.8, tab: 0.5 };
 const CROWDS = [10, 30, 60, 99];
 const CROWDED = 60;
+/** Everyone there can be at a camp. */
+const FULL = 99;
 
 /** Calls something as often as that, and with a number that goes up. */
 function every(seconds: number, run: (actor: Actor, time: number) => void): NonNullable<Scene['go']> {
@@ -241,27 +264,43 @@ export const SCENES: readonly Scene[] = [
     },
     go: lookAround,
   })),
+  // The same as before, but for what they do
+  {
+    name: `With ${FULL} others who all write`,
+    begin: async (actor) => {
+      await actor.arrive(FULL);
+      actor.putAt(land.fires[0] ?? land.spawn, 8);
+      actor.stage.isWriting = true;
+    },
+    go: lookAround,
+    end: ({ stage }) => {
+      stage.isWriting = false;
+    },
+  },
+  {
+    name: `With ${FULL} others who all talk`,
+    prepare: (actor) => actor.makeVoices(),
+    begin: async (actor) => {
+      await actor.arrive(FULL);
+      actor.putAt(land.fires[0] ?? land.spawn, 8);
+      actor.startTalking();
+    },
+    go: lookAround,
+    end: (actor) => actor.stopTalking(),
+  },
   {
     name: 'Full and busy camp at Christmas',
     sky: christmas,
     lasts: 8,
     begin: async (actor) => {
       actor.stage.isBusy = true;
-      await actor.arrive(99);
+      await actor.arrive(FULL);
       actor.putAt(land.fires[0] ?? land.spawn, 8);
     },
     go: lookAround,
     end: ({ stage }) => {
       stage.isBusy = false;
     },
-  },
-  {
-    name: 'Many messages in the chat',
-    begin: async (actor) => {
-      await actor.arrive(CROWDED);
-      actor.putAt(land.fires[0] ?? land.spawn, 8);
-    },
-    go: every(EVERY.chat, ({ stage }, time) => stage.chat(time)),
   },
   {
     name: 'Going through the settings',

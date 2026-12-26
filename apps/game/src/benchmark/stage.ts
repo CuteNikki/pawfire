@@ -41,6 +41,8 @@ const PINGS = { every: 3, most: 300 };
 
 /** How often something happens in a busy camp, for every player and second. */
 const OFTEN = { chat: 0.04, emote: 0.08, snowball: 0.06, light: 0.03, floatie: 0.01 };
+/** How long everyone takes to write a message if that's all they do, in seconds. */
+const WRITES = 3;
 const SHORT_EMOTES = ['wave', 'cheer', 'laugh', 'love', 'kiss', 'gasp'] as const satisfies Emote[];
 const NAMES = ['Maple', 'Biscuit', 'Pebble', 'Clover', 'Mochi', 'Ember', 'Willow', 'Pumpkin', 'Hazel', 'Noodle'];
 const WORDS = [
@@ -73,6 +75,8 @@ export class Stage implements Line {
   at: Pose | null = null;
   /** Whether everyone writes, throws snowballs and so on. */
   isBusy = false;
+  /** Whether all of them write, one after the other. */
+  isWriting = false;
   private handlers: Handlers | null = null;
   private others: Player[] = [];
   private random = createRandom(SEED);
@@ -80,6 +84,8 @@ export class Stage implements Line {
   /** How many ticks there have been. */
   private turn = 1;
   private you = '';
+  /** How many messages there have been, and how much of the next one is written. */
+  private written = 0;
 
   constructor(private look: Look) {}
 
@@ -120,8 +126,13 @@ export class Stage implements Line {
     this.tell({ type: 'ghost', hidden: false, flying });
   }
 
+  /** What the others go by. */
+  get ids() {
+    return this.others.map(({ id }) => id);
+  }
+
   /** Someone writes something. */
-  chat(i: number) {
+  private chat(i: number) {
     const from = this.others[i % this.others.length];
     const text = WORDS[i % WORDS.length] ?? '';
     if (from) this.tell({ type: 'chat', id: from.id, name: from.name, text });
@@ -191,7 +202,7 @@ export class Stage implements Line {
   /** What the server sends all the time, packed and read again as if it came from there. */
   private tick() {
     if (this.turn++ % (PINGS.every * SEND_RATE) === 0) {
-      const delays = [this.you, ...this.others.map(({ id }) => id)].map((id) => [id, this.random() * PINGS.most]);
+      const delays = [this.you, ...this.ids].map((id) => [id, this.random() * PINGS.most]);
       this.tell({ type: 'pings', pings: Object.fromEntries(delays) as Record<string, number> });
     }
     const laps = performance.now() / 1000 / LAP;
@@ -201,6 +212,11 @@ export class Stage implements Line {
       return [[number, pose]];
     });
     if (moves.length) this.tell(readMoves(packMoves({ time: this.time, moves }).buffer));
+    if (this.isWriting) {
+      const before = Math.floor(this.written);
+      this.written += this.count / WRITES / SEND_RATE;
+      for (let i = before; i < Math.floor(this.written); i++) this.chat(i);
+    }
     if (this.isBusy) this.others.forEach((player, i) => this.act(player, i));
   }
 

@@ -73,7 +73,7 @@ like that after the server has started again, and time has gone on meanwhile.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 If the game doesn't run smoothly and nothing was picked there yet, it goes down with the quality by itself.
-The benchmark there, also at `/#benchmark`, plays through all kinds of places, weather and crowds by itself, without a server, in
+The benchmark there, also at `/#benchmark`, plays through all kinds of places, weather and crowds, who write and talk too, by itself, without a server, in
 about three minutes. Its report says how fast each of them ran, what every slow moment went to, and what each part of the game costs. With a problem
 that only one device has, a copy of that is the best place to start.
 Settings > View is about how you like to see the world: a time, weather and season of your own, brightness, colors, and light or dark menus.
