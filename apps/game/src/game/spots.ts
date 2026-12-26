@@ -557,7 +557,7 @@ export class Spots {
         bulbs.push({ at: on(0, TOWER.lamp, 0), color: '#ffe6a3', size: 0.24, glow: 5 });
         const beams = makeBeams(uniforms);
         beams.position.copy(on(0, TOWER.lamp, 0));
-        // After the sea and the islands far away, which would be painted over them otherwise
+        // After the sea, which would be painted over them otherwise
         beams.renderOrder = 2;
         this.beams.push(beams);
       }

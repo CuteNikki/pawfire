@@ -5,10 +5,15 @@ import { CELL, makeNoise, smoothstep, type River } from '@campfire/shared';
 import { AURORA_MIRROR } from './aurora';
 import { Daylight } from './daylight';
 import { land } from './here';
+import { FARTHEST_SIGHT } from './sky';
 import { WATER_PARTS } from './water';
 
-/** How wide the sea is, in metres, and how much of the land's detail it knows: every so many of its squares. */
-const WIDTH = 900;
+/** How far away the sea ends, in metres: well beyond what anyone sees. It fades out from this share of the way on. */
+export const SEA_ENDS = FARTHEST_SIGHT * 1.3;
+const FADES = 0.75;
+/** In how many squares it's drawn each way, as spots on one that large would be too inexact up close. */
+const SQUARES = 8;
+/** How much of the land's detail it knows: every so many of its squares. */
 const EVERY = 2;
 /** Waves don't roll further inland than this, in metres from the coast, and are gone a little before. */
 const INLAND = { from: 3, to: 9 };
@@ -111,6 +116,9 @@ const FRAGMENT = `
     gl_FragColor = vec4(color, max(white, smoothstep(-0.02, 1.4, depth) * 0.35 + 0.57 + smoothstep(1.4, 3.6, depth) * 0.08));
     #include <colorspace_fragment>
     #include <fog_fragment>
+    // Whatever is behind it has the color of the haze already, other than the islands far away
+    float ends = smoothstep(${FADES.toFixed(2)}, 1.0, distance(spot, cameraPosition.xz) / ${SEA_ENDS.toFixed(1)});
+    gl_FragColor.a *= 1.0 - smoothstep(0.6, 1.0, max(fogFactor, ends));
   }`;
 
 /**
@@ -223,7 +231,8 @@ export class Sea {
       fragmentShader: FRAGMENT,
     });
     material.uniforms.time = time;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(WIDTH, WIDTH).rotateX(-Math.PI / 2), material);
+    const shape = new THREE.PlaneGeometry(SEA_ENDS * 2, SEA_ENDS * 2, SQUARES, SQUARES);
+    this.mesh = new THREE.Mesh(shape.rotateX(-Math.PI / 2), material);
   }
 
   /** Goes along with the camera, for nobody to see where it ends. Its waves stay where they are. */

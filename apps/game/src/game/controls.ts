@@ -6,6 +6,7 @@ import { pad, type Stick } from '@/pad';
 import { DEFAULT_SETTINGS, TOUCH_SIZES, type Settings } from '@/settings';
 
 import { cameraFloor } from './island';
+import { SEA_ENDS } from './sea';
 
 const WAYS = {
   forward: [0, -1],
@@ -336,7 +337,7 @@ const RISES = { least: 0.6, most: 10, from: 1.5, to: 3 };
 
 /** A camera on a string around the player: move the mouse or drag to turn, scroll to zoom. */
 export class OrbitCamera {
-  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900);
+  readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, SEA_ENDS);
   yaw = 0;
   pitch = 0.3;
   distance = 5.2;

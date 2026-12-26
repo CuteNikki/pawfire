@@ -9,6 +9,7 @@ import { Daylight, FLASH } from './daylight';
 import { castStill } from './fire-light';
 import { land } from './here';
 import { LayeredShadow } from './layered-shadow';
+import { changeShader } from './scatter';
 import { disposeTree } from './toon';
 
 const SHADOW_PIXELS = 2048;
@@ -17,13 +18,18 @@ const HORIZON = '#fde3bf';
 /** What an aurora does to the light that comes from the sky: its color, how much of it, and how much brighter it gets. */
 const AURORA = { color: new THREE.Color('#5ff0a8'), share: 0.5, brighter: 0.15 };
 
-/** From where on things fade into the distance, and where they're gone, in metres: usually, and in thick fog. */
-const SIGHT = { clear: { near: 45, far: 260 }, fog: { near: 2.5, far: 46 } };
 /**
- * From high up, people see further: for every metre, and at most, as the sea ends somewhere. Below `from`, it's as
- * usual, with the camera above a player on a hill.
+ * From where on things fade into the distance, and where they're gone, in metres: usually, and in thick fog. From high
+ * up, people see further, by `rises` for every metre. That is what brings the end of the sea close to the horizon.
  */
-const ABOVE = { from: 14, near: 1.05, far: 1.2, most: 430 };
+const SIGHT = {
+  clear: { near: 45, far: 260, rises: { near: 5, far: 20 } },
+  fog: { near: 2.5, far: 46, rises: { near: 0.06, far: 0.21 } },
+};
+/** Below `from`, in metres, it's as usual, with the camera above a player on a hill. Above `to`, it stays the same. */
+const ABOVE = { from: 14, to: 126 };
+/** The furthest anyone sees, in metres. */
+export const FARTHEST_SIGHT = SIGHT.clear.far + (ABOVE.to - ABOVE.from) * SIGHT.clear.rises.far;
 /** Less than this can't be seen. */
 const SMALL = 0.01;
 /** Lightning goes from the clouds down to the sea: how wide it is there, how much further it glows, in metres, and how bright. */
@@ -156,11 +162,15 @@ export class Sky {
     air.intensity = light.air * (1 + strength * AURORA.brighter) + flash * LIT.air;
     fog.color.copy(light.horizon).lerp(FLASH.color, flash * LIT.haze);
     // Each step of the way halves it again, as a few metres more hardly matter far away
-    const above = Math.max(0, camera.y - ABOVE.from);
-    const near = SIGHT.clear.near + above * ABOVE.near;
-    const far = Math.min(ABOVE.most, SIGHT.clear.far + above * ABOVE.far);
-    fog.near = near * (SIGHT.fog.near / SIGHT.clear.near) ** haze;
-    fog.far = far * (SIGHT.fog.far / SIGHT.clear.far) ** haze;
+    const above = THREE.MathUtils.clamp(camera.y, ABOVE.from, ABOVE.to) - ABOVE.from;
+    for (const end of ['near', 'far'] as const) {
+      const [clear, thick] = [SIGHT.clear, SIGHT.fog].map((sight) => sight[end] + above * sight.rises[end]);
+      fog[end] = clear! ** (1 - haze) * thick! ** haze;
+    }
+    // As small and as close as they are, they move along as if they were that far away, and stand where the sea ends
+    const { away, seems, stands } = ISLANDS;
+    this.islands.position.copy(camera).multiplyScalar(1 - away / seems);
+    this.islands.position.y = camera.y * (1 - away / (fog.far * stands));
     // Whatever turns the haze into that of now
     const { r, g, b } = light.horizon;
     this.islands.material.color.setRGB(r / HAZE.r, g / HAZE.g, b / HAZE.b, THREE.ColorManagement.workingColorSpace);
@@ -325,6 +335,7 @@ function makeDome({ light, sun, moon }: Daylight) {
       void main() {
         direction = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        ${BEHIND_ALL}
       }`,
     fragmentShader: `
       uniform vec3 top;
@@ -447,9 +458,16 @@ function makeDome({ light, sun, moon }: Daylight) {
   return dome;
 }
 
+/** For what's further away than anything else, however close it's drawn: the far end of the island may be behind it. */
+const BEHIND_ALL = 'gl_Position.z = gl_Position.w;';
+
 const HAZE = new THREE.Color(HORIZON);
-/** How far away the other islands are, in metres. */
-const FAR = 380;
+/**
+ * How far away the other islands are, and how far away they seem to be for someone who moves, in metres. They stand at
+ * this share of the way to where the sea is gone, however high up it's seen from. The haze above the water hides
+ * everything below `clears`.
+ */
+const ISLANDS = { away: 380, seems: 2500, stands: 0.85, clears: 4 };
 
 /** Other islands along the horizon, too far away for more than their outline: hazy hills, with woods on top. */
 function makeFarIslands() {
@@ -458,7 +476,10 @@ function makeFarIslands() {
   const colors: number[] = [];
   const corners: number[] = [];
 
-  /** A row of hills around `middle`, in radians, as an outline that starts at the water. */
+  /** Below the water, in metres. */
+  const BOTTOM = -2;
+
+  /** A row of hills around `middle`, in radians, as an outline that rises out of the haze. */
   const ridge = (middle: number, width: number, height: number, distance: number, color: THREE.Color) => {
     const hills = Array.from({ length: 4 }, () => ({
       at: between(random, 0.15, 0.85),
@@ -478,15 +499,21 @@ function makeFarIslands() {
       const top = shore * (height * Math.min(1.2, hill * 0.7) + trees * Math.min(1, shore * 1.5));
       const angle = middle + (part - 0.5) * width;
       const [x, z] = [Math.cos(angle) * distance, Math.sin(angle) * distance];
-      places.push(x, -2, z, x, top, z);
       // The haze is thickest right above the water
       const clear = Math.min(1, top / 26);
-      for (const { r, g, b } of [HAZE.clone().lerp(color, 0.35), HAZE.clone().lerp(color, 0.55 + clear * 0.45)]) {
-        colors.push(r, g, b);
+      const shown = Math.min(1, (top - BOTTOM) / (ISLANDS.clears - BOTTOM));
+      const rows = [
+        { y: BOTTOM, hue: 0.35, shown: 0 },
+        { y: Math.min(top, ISLANDS.clears), hue: 0.4, shown },
+        { y: top, hue: 0.55 + clear * 0.45, shown },
+      ];
+      for (const { y, hue, shown } of rows) {
+        const { r, g, b } = HAZE.clone().lerp(color, hue);
+        places.push(x, y, z);
+        colors.push(r, g, b, shown);
       }
       if (i === steps) continue;
-      const a = first + i * 2;
-      corners.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      for (const a of [first + i * 3, first + i * 3 + 1]) corners.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
     }
   };
 
@@ -497,23 +524,39 @@ function makeFarIslands() {
     [4.2, 0.26, 12],
     [5.35, 0.36, 16],
   ] as const) {
-    ridge(middle, width, height, FAR + 12, new THREE.Color('#c3d3bf'));
-    ridge(middle + width * between(random, -0.3, 0.3), width * 0.7, height * 0.6, FAR, new THREE.Color('#a5c2b0'));
+    ridge(middle, width, height, ISLANDS.away + 12, new THREE.Color('#c3d3bf'));
+    ridge(
+      middle + width * between(random, -0.3, 0.3),
+      width * 0.7,
+      height * 0.6,
+      ISLANDS.away,
+      new THREE.Color('#a5c2b0'),
+    );
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(places, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   geometry.setIndex(corners);
   // They come with their own haze
-  return new THREE.Mesh(
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    fog: false,
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+  });
+  const islands = new THREE.Mesh(
     geometry,
-    new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      fog: false,
-      side: THREE.DoubleSide,
-      transparent: true,
-      depthWrite: false,
+    changeShader(material, 'far islands', (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>\n${BEHIND_ALL}`,
+      );
     }),
   );
+  islands.frustumCulled = false;
+  // Before everything else that can be seen through, the sea and its haze above all
+  islands.renderOrder = -2;
+  return islands;
 }
