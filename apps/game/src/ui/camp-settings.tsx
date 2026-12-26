@@ -16,6 +16,7 @@ import {
 } from '@campfire/shared';
 import { TIMES } from '@/commands';
 import { Slider } from '@/components/ui/slider';
+import { seasonWords } from '@/season-words';
 
 import { Choices, OptionGroup } from './options';
 
@@ -152,7 +153,7 @@ export function SkySettings({ sky, now, patient = false, onChange, children }: P
       />
       <Choices
         label='Season'
-        names={{ spring: 'Spring', summer: 'Summer', fall: 'Fall', winter: 'Winter', christmas: 'Christmas' }}
+        names={seasonWords('name')}
         options={SEASONS}
         value={season.season}
         onChange={(picked) => onChange({ type: 'season', change: picked })}

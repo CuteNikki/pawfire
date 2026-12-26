@@ -1,3 +1,5 @@
+import { SEASONS } from '@campfire/shared';
+import { seasonWords } from '@/season-words';
 import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
@@ -48,15 +50,8 @@ export function ViewSettings() {
       />
       <Choices
         label='Season'
-        names={{
-          camp: 'Camp',
-          spring: 'Spring',
-          summer: 'Summer',
-          fall: 'Fall',
-          winter: 'Winter',
-          christmas: 'Christmas',
-        }}
-        options={['camp', 'spring', 'summer', 'fall', 'winter', 'christmas']}
+        names={{ camp: 'Camp', ...seasonWords('name') }}
+        options={['camp', ...SEASONS]}
         value={season}
         onChange={(picked) => setSettings({ season: picked })}
       />

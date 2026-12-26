@@ -44,6 +44,7 @@ import type { Device } from './device';
 import type { AtBoard } from './game/at-table';
 import type { Neighbor, Offer } from './game/game';
 import { splitMentions, type Part } from './mentions';
+import { SEASON_WORDS, seasonWords } from './season-words';
 import type { Session } from './session';
 import { DEFAULT_SETTINGS, parseSettings, QUALITIES, type Settings } from './settings';
 import { readAccount, readCounter, readGuest } from './storage';
@@ -300,23 +301,10 @@ const CALLED: Record<WeatherChange, string> = {
   go: 'let the weather change by itself',
 };
 const TURNED: Record<Season | Pace, string> = {
-  spring: 'turned it into spring',
-  summer: 'turned it into summer',
-  fall: 'turned it into fall',
-  winter: 'turned it into winter',
-  christmas: 'turned it into Christmas',
+  ...seasonWords('turned'),
   stop: 'stopped the seasons from changing',
   go: 'let the seasons change by themselves',
 };
-/** The same, when it came by itself. */
-const BEGAN: Record<Season, string> = {
-  spring: 'Spring is here',
-  summer: 'Summer is here',
-  fall: 'Fall is here',
-  winter: 'Winter is here',
-  christmas: 'Christmas time is here',
-};
-
 let lineKey = 0;
 
 export function addLine(name: string | null, text: string, tone?: Tone) {
@@ -412,7 +400,7 @@ export function applyEvent(event: ServerEvent) {
       break;
     case 'season': {
       const { id, change, campSeason } = event;
-      addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : BEGAN[campSeason.season]);
+      addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : SEASON_WORDS[campSeason.season].began);
       break;
     }
     case 'role': {

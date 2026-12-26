@@ -16,6 +16,7 @@ import {
 } from '@campfire/shared';
 
 import { nameAtStart } from './mentions';
+import { seasonWords } from './season-words';
 
 export interface Someone {
   id: string;
@@ -205,11 +206,7 @@ export const SKIES = {
 
 /** The same for the season. */
 export const YEAR = {
-  spring: 'Trees in blossom',
-  summer: 'Green all over',
-  fall: 'Orange trees, and fallen leaves',
-  winter: 'Snow everywhere',
-  christmas: 'Winter with lights and a tree',
+  ...seasonWords('about'),
   stop: 'It stays what it is',
   go: 'It changes by itself',
 } as const satisfies Record<Season | Pace, string>;

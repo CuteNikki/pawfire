@@ -10,7 +10,6 @@ import {
   RULE_NAMES,
   type RuleChange,
   type RuleName,
-  type Season,
   type TimeChange,
   type Weather,
 } from '@campfire/shared';
@@ -60,6 +59,7 @@ import {
   removeFromParty,
   setPublic,
 } from '@/party';
+import { SEASON_WORDS } from '@/season-words';
 import type { Session } from '@/session';
 import { addLine, myRole, useStore, type Whispered } from '@/store';
 
@@ -82,13 +82,6 @@ const NOW: Record<Weather, string> = {
   fog: "It's foggy",
   snow: "It's snowing",
   blizzard: "There's a blizzard",
-};
-const SEASON_NOW: Record<Season, string> = {
-  spring: "It's spring",
-  summer: "It's summer",
-  fall: "It's fall",
-  winter: "It's winter",
-  christmas: "It's Christmas time",
 };
 const STAYS = ', and stays that way';
 
@@ -256,7 +249,7 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     const { season, moves } = session.season;
-    addLine(null, `${SEASON_NOW[season]}${moves ? '' : STAYS}`);
+    addLine(null, `${SEASON_WORDS[season].now}${moves ? '' : STAYS}`);
   };
 
   /** Tells the player what the rules are, or changes one for everyone. */

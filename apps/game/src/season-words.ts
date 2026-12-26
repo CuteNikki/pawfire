@@ -1,0 +1,40 @@
+import { SEASONS, type Season } from '@campfire/shared';
+
+interface Words {
+  name: string;
+  /** What it's like, for picking it in the chat. */
+  about: string;
+  /** What someone did who picked it. */
+  turned: string;
+  /** The news, when it came by itself. */
+  began: string;
+  /** The answer to which season it is. */
+  now: string;
+}
+
+const inNature = (name: string, about: string): Words => ({
+  name,
+  about,
+  turned: `turned it into ${name.toLowerCase()}`,
+  began: `${name} is here`,
+  now: `It's ${name.toLowerCase()}`,
+});
+
+/** Everything the game says about a season. */
+export const SEASON_WORDS: Record<Season, Words> = {
+  spring: inNature('Spring', 'Trees in blossom'),
+  summer: inNature('Summer', 'Green all over'),
+  fall: inNature('Fall', 'Orange trees, and fallen leaves'),
+  winter: inNature('Winter', 'Snow everywhere'),
+  christmas: {
+    name: 'Christmas',
+    about: 'Winter with lights and a tree',
+    turned: 'turned it into Christmas',
+    began: 'Christmas time is here',
+    now: "It's Christmas time",
+  },
+};
+
+/** One kind of those words for every season. */
+export const seasonWords = (kind: keyof Words) =>
+  Object.fromEntries(SEASONS.map((season) => [season, SEASON_WORDS[season][kind]])) as Record<Season, string>;
