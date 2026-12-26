@@ -155,6 +155,11 @@ html[data-calm] :is(*, ::before, ::after) {
   transition-duration: 0s !important;
 }
 
+/* Only the world, for a picture of it */
+html[data-photo] :is(.game-hud, .game-labels, .game-stick) {
+  visibility: hidden;
+}
+
 /* What the game itself puts on the page, next to React */
 @layer components {
   .game-canvas {

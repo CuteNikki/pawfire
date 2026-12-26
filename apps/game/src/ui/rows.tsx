@@ -49,6 +49,19 @@ export function Row({ label, children }: { label: string; children: ReactNode })
   );
 }
 
+/** Something to do, with a button for it at the end. */
+export function ButtonRow({ label, button, children }: { label: string; button: ReactNode; children: ReactNode }) {
+  return (
+    <div className={cn(ROW, 'flex items-start justify-between gap-4 text-sm')}>
+      <div className='grid gap-0.5 py-1'>
+        <span className='font-bold'>{label}</span>
+        <p className='text-muted-foreground'>{children}</p>
+      </div>
+      {button}
+    </div>
+  );
+}
+
 /** On or off. All of the row turns it. */
 export function SwitchRow({
   label,

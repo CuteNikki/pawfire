@@ -1,9 +1,12 @@
 import { SEASONS } from '@campfire/shared';
+import { Button } from '@/components/ui/button';
+import { isInMenu } from '@/party';
 import { seasonWords } from '@/season-words';
 import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { PickRow, Rows, SwitchRow } from './rows';
+import { ButtonRow, PickRow, Rows, SwitchRow } from './rows';
+import { useKeyName } from './use-key';
 
 /** When there's an aurora to see. */
 const DARK: readonly Settings['time'][] = ['sunset', 'night'];
@@ -13,6 +16,10 @@ export function ViewSettings() {
   const { time, weather, season, aurora, brightness, colors, theme, textSize, names, lessMotion } = useStore(
     (state) => state.settings,
   );
+  // There's nothing to hide before
+  const isPlaying = !useStore(isInMenu);
+  const device = useStore((state) => state.device);
+  const key = useKeyName('photo');
 
   return (
     <>
@@ -117,6 +124,28 @@ export function ViewSettings() {
           For when moving pictures make you feel sick. The camera moves calmly, lightning doesn't flicker, and menus
           open without animations.
         </SwitchRow>
+        {isPlaying && (
+          <ButtonRow
+            label='Screenshot mode'
+            button={
+              <Button
+                variant='outline'
+                size='sm'
+                className='shrink-0 font-bold'
+                onClick={() => useStore.setState({ isPhoto: true })}
+              >
+                Hide all
+              </Button>
+            }
+          >
+            Hides all buttons, names and the chat.{' '}
+            {device === 'touch'
+              ? 'Tap the screen to bring them back.'
+              : device === 'keys'
+                ? `You can also press ${key} at any time.`
+                : 'Open the menu to bring them back.'}
+          </ButtonRow>
+        )}
       </Rows>
     </>
   );

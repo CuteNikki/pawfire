@@ -26,6 +26,7 @@ const NAMES: Record<Action, string> = {
   party: 'Talk to your party',
   players: 'See who is here',
   map: 'Map',
+  photo: 'Hide everything for a screenshot',
   fly: 'Fly',
   sink: 'Go down while flying',
   hide: 'Be invisible',

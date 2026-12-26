@@ -23,6 +23,7 @@ import type { MenuPage } from './menu-pages';
 import { OfferButton } from './offer';
 import { PartyList } from './party-list';
 import { CornerFps, Performance } from './performance';
+import { Photo } from './photo';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 import { SnowHint } from './snow-hint';
@@ -107,6 +108,13 @@ export function Hud({ session }: { session: Session }) {
   const reconnecting = useStore((state) => state.phase === 'reconnecting');
   const [wheel, setWheel] = useState<'emotes' | 'interact' | 'cook' | 'games' | null>(null);
   const [menu, setMenu] = useState<MenuPage | null>(null);
+  const isPhoto = useStore((state) => state.isPhoto);
+  // It may have been turned on in there
+  if (isPhoto && menu !== null) setMenu(null);
+  const openMenu = useCallback((page: MenuPage | null) => {
+    if (page) useStore.setState({ isPhoto: false });
+    setMenu(page);
+  }, []);
   const openEmotes = useCallback((open: boolean) => setWheel(open ? 'emotes' : null), []);
   const openInteract = useCallback((open: boolean) => setWheel(open ? 'interact' : null), []);
   const openGames = useCallback((open: boolean) => setWheel(open ? 'games' : null), []);
@@ -146,7 +154,7 @@ export function Hud({ session }: { session: Session }) {
   }, []);
 
   return (
-    <div className='group/hud pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
+    <div className='game-hud group/hud pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
       {/* The chat takes its place while someone types */}
       <div className='relative flex items-center justify-end gap-2 touch:group-has-[#chat-input:focus]/hud:invisible'>
         <div className='absolute top-full right-0 flex flex-col items-end gap-2 pt-2'>
@@ -176,7 +184,7 @@ export function Hud({ session }: { session: Session }) {
               label='Menu'
               className='pointer-events-auto relative rounded-full bg-card shadow-md'
               aria-haspopup='dialog'
-              onClick={() => setMenu('list')}
+              onClick={() => openMenu('list')}
             >
               <MenuIcon />
               <CornerFps session={session} />
@@ -212,7 +220,8 @@ export function Hud({ session }: { session: Session }) {
         onPick={pick}
         onStop={stop}
       />
-      <Menu session={session} page={menu} busy={wheel !== null} onPageChange={setMenu} />
+      <Menu session={session} page={menu} busy={wheel !== null} onPageChange={openMenu} />
+      <Photo paused={menu !== null || wheel !== null} />
       <OfferButton session={session} onWheel={setWheel} />
       <GameWheel session={session} open={wheel === 'games'} onOpenChange={openGames} />
       <CookWheel session={session} open={wheel === 'cook'} onOpenChange={openCook} />

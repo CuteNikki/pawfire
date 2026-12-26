@@ -17,6 +17,7 @@ export const USUAL_KEYS = {
   party: 'KeyB',
   players: 'Tab',
   map: 'KeyM',
+  photo: 'KeyP',
   fly: 'KeyG',
   sink: 'KeyC',
   hide: 'KeyH',
