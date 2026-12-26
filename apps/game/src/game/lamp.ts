@@ -7,7 +7,7 @@ import type { Settings } from '@/settings';
 import type { Cat } from './cat';
 import { smooth } from './cat-poses';
 import { Flames } from './fire';
-import { setLightShadows, SUN_ONLY } from './fire-light';
+import { setLightShadows, skipSunOnly, SUN_ONLY } from './fire-light';
 import { LOST_IN_FOG } from './in-fog';
 import { CLOTH_PAINTS } from './looks';
 import { painted } from './painted';
@@ -282,6 +282,7 @@ export class LampLights {
     if (!shadow) return;
     // Not of the paw that holds it
     shadow.camera.near = 0.2;
+    skipSunOnly(shadow);
     shadow.normalBias = 0.02;
     shadow.radius = 4;
   }

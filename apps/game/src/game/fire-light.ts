@@ -10,6 +10,8 @@ export const SUN_ONLY = 2;
 const STILL = 4;
 /** For nothing, as a shadow only has layers of its own if it has more than the first one. */
 const UNUSED = 3;
+/** Has a light cast no shadows of what only the sun has some of. Without that, they'd be of all that the camera sees. */
+export const skipSunOnly = (shadow: THREE.LightShadow) => shadow.camera.layers.enable(UNUSED);
 
 /** How bright it is on average, and how far it flickers up and down from there. */
 const BRIGHTNESS = { usual: 16, flicker: 1.6 };
@@ -60,7 +62,7 @@ export class FireLight {
     const { shadow } = this.light;
     shadow.mapSize.setScalar(SHADOW_PIXELS);
     shadow.camera.near = 0.15;
-    shadow.camera.layers.enable(UNUSED);
+    skipSunOnly(shadow);
     shadow.normalBias = 0.02;
     // Softer than the sun's, as a fire is much bigger for how far away it is
     shadow.radius = 5;
