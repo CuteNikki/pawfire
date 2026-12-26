@@ -547,9 +547,8 @@ export function ChatField({ session }: { session: Session }) {
           id={CHAT_INPUT}
           value={text}
           maxLength={MAX_CHAT_LENGTH}
-          placeholder={
-            whisperTo ? 'Whisper something' : toParty ? 'Say something to your party' : 'Say something, or / for more'
-          }
+          // The pill says to whom, and there's hardly more room on small phones
+          placeholder={whisperTo || toParty ? 'Say something' : 'Say something, or / for more'}
           aria-label='Chat message'
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
           role='combobox'
