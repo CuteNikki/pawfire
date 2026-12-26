@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { Extras } from './extras';
 import { ISLAND_SIZES, Land } from './land';
 import { STANDING, step } from './movement';
-import { SEASONS } from './season';
+import { natureOf, SEASONS } from './season';
 
 const LANDS = [1, 2, 3, 4, 5].map(
   (seed) => new Land({ size: ISLAND_SIZES[seed % ISLAND_SIZES.length] ?? 'medium', seed }),
@@ -20,10 +20,21 @@ test('extras stand where nothing else does, and off the paths', () => {
   }
 });
 
+test('every season but the plain ones has something in the middle and poles for the lights', () => {
+  for (const land of LANDS) {
+    const extras = new Extras(land);
+    for (const season of SEASONS) {
+      const isHoliday = natureOf(season) !== season;
+      expect(extras.in(season).length).toBeGreaterThanOrEqual(isHoliday ? 6 : 0);
+    }
+  }
+});
+
 test('nobody walks through them, but only while they are there', () => {
   for (const land of LANDS) {
     const extras = new Extras(land);
-    const { snowman } = extras;
+    const snowman = extras.in('winter').find(({ kind }) => kind === 'snowman');
+    if (!snowman) throw new Error('There is no snowman');
     const walk = (season: 'summer' | 'winter') => {
       // Towards the fire, which it looks at
       const [dx, dz] = [Math.sin(snowman.rotation), Math.cos(snowman.rotation)];
