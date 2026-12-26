@@ -222,8 +222,8 @@ interface Bough {
   high: number;
   /** How big the clump of blossoms at its end is. */
   size: number;
-  /** The eggs below that: how far they are from its middle to the side and outwards, and how high above the ground, for a jump to reach them. */
-  eggs: readonly (readonly [aside: number, out: number, high: number])[];
+  /** The eggs below that: how far they are from its middle to the side and outwards, and how far below the blossoms. */
+  eggs: readonly (readonly [aside: number, out: number, down: number])[];
 }
 const BOUGHS: readonly Bough[] = [
   // All around, low enough to see the eggs from close by
@@ -233,8 +233,8 @@ const BOUGHS: readonly Bough[] = [
     high: 3.95 + ((i * 2) % 3) * 0.2,
     size: 1.4 - (i % 2) * 0.12,
     eggs: [
-      [-0.5, 0.2, 2.28 + (i % 2) * 0.14],
-      [0.45, 0.35, 2.52 - (i % 3) * 0.1],
+      [-0.5, 0.2, 0.42 - (i % 2) * 0.14],
+      [0.45, 0.35, 0.2 + (i % 3) * 0.12],
     ],
   })),
   ...[0.75, 2.85, 4.9].map((turn, i): Bough => ({
@@ -259,18 +259,18 @@ const EGG_TOP = EGG * 1.25;
 const STRING = 0.01;
 /** The leaves of a clump start this far above its lower side, in metres. */
 const COVERED = 0.23;
-/** Where the eggs hang: from just inside the blossoms at `from`, down to the middle of an egg at `high`. */
+/** Where the eggs hang: from just inside the blossoms at `from`, down to the middle of an egg `length` metres below. */
 const HANGING = BOUGHS.flatMap((bough) => {
   const { way, tip } = boughAt(bough);
   const across = at(way.z, 0, -way.x);
-  return bough.eggs.map(([aside, out, high]) => {
+  return bough.eggs.map(([aside, out, down]) => {
     const deep = Math.sqrt(max(0, 1 - aside ** 2 - out ** 2)) * bough.size * FLAT;
     const from = tip
       .clone()
       .addScaledVector(across, aside * bough.size)
       .addScaledVector(way, out * bough.size)
       .setY(tip.y - deep + COVERED);
-    return { from, high };
+    return { from, length: COVERED + down + EGG_TOP };
   });
 });
 
@@ -335,9 +335,7 @@ class HangingEggs implements Moving {
 
   constructor(tree: Prop) {
     this.hanging = new Danglings(
-      HANGING.map(
-        ({ from, high }) => new Dangling(placed(tree, from.clone()), from.y - high, (EGG + EGG_TOP) / 2, STOPPED),
-      ),
+      HANGING.map(({ from, length }) => new Dangling(placed(tree, from.clone()), length, (EGG + EGG_TOP) / 2, STOPPED)),
     );
     this.eggs = HANGING.map((_, i) => makeEgg(EGG, i, i * 2.4));
     this.strings = new THREE.InstancedMesh(
