@@ -265,6 +265,8 @@ export class Splashes {
       ring.mesh.scale.setScalar(ring.size * (0.25 + 0.75 * (1 - (1 - part) ** 2)));
       ring.mesh.material.opacity = 0.75 * (1 - part);
     }
+    this.drops.visible = this.flying.some(({ size }) => size > 0);
+    if (!this.drops.visible) return;
     this.flying.forEach((drop, i) => {
       if (drop.bubble > 0) {
         if (drop.at.y < SURFACE) drop.at.y = Math.min(SURFACE, drop.at.y + BUBBLE.speed * seconds);
