@@ -98,6 +98,7 @@ import { Label, Labels } from './labels';
 import { LampLights } from './lamp';
 import { Noises } from './noises';
 import type { Feet } from './particles';
+import { sendPictures } from './pictures';
 import { Portraits } from './portraits';
 import { Precipitation } from './precipitation';
 import { isInPuddle } from './puddles';
@@ -545,6 +546,7 @@ export class Game {
     });
     // Only now, as shaders are made for the lights and shadows there are
     this.portraits.prepare(renderer, scene);
+    sendPictures(renderer, scene);
     await Promise.all(ready);
   }
 
