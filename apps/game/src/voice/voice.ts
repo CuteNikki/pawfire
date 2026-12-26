@@ -4,7 +4,7 @@ import { relationTo } from '../friends';
 import { partyOthers } from '../party';
 import { useStore } from '../store';
 import { Channel, type ChannelKind } from './channel';
-import { GETS, SENDS, whoIsNear, type Ears } from './hearing';
+import { closest, GETS, SENDS, whoIsNear, type Ears } from './hearing';
 import { microphone } from './microphone';
 import type { Heard } from './sound';
 
@@ -16,6 +16,8 @@ export interface Places {
 
 /** How often it looks who is where, in ms. */
 const STEP = 100;
+/** How many voices follow whoever they belong to smoothly. With more than that at once, nobody hears that the others don't. */
+const SMOOTH = 8;
 /** What the microphone has to be opened anew for. */
 const OPENS_WITH = ['microphoneId', 'echoCancellation', 'noiseSuppression'] as const;
 
@@ -103,9 +105,11 @@ export class Voice {
     const places = this.places();
     const { from, to } = this.whoIsClose(places);
     const heard = near.step(from, to, now);
+    const talking = [...places.others].filter(([id]) => heard.get(id)?.talks);
+    const smooth = closest(places.ears, talking, SMOOTH);
     for (const [id, sound] of near.sounds) {
       const at = places.others.get(id);
-      if (at) sound.move(places.ears, at);
+      if (at) sound.move(places.ears, at, smooth.has(id));
     }
     const members = new Set(partyOthers().map(({ id }) => id));
     this.inParty = party.step(members, members, now);

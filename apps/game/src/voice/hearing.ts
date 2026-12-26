@@ -5,7 +5,7 @@ export const GETS = { from: 3, until: 6 };
 /** The same for who gets theirs. Nobody does any earlier than they want. */
 export const SENDS = { from: 0, until: 1 };
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
   z: number;
@@ -30,6 +30,13 @@ export function around({ x, y, z, yaw }: Ears, voice: Point): Point {
   const [dx, dz] = [voice.x - x, voice.z - z];
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
   return { x: dx * cos - dz * sin, y: voice.y - y, z: dx * sin + dz * cos };
+}
+
+/** So many of the closest ones. */
+export function closest(ears: Point, others: Iterable<readonly [id: string, at: Point]>, count: number) {
+  const away = ({ x, y, z }: Point) => Math.hypot(x - ears.x, y - ears.y, z - ears.z);
+  const all = [...others].toSorted(([, a], [, b]) => away(a) - away(b));
+  return new Set(all.slice(0, count).map(([id]) => id));
 }
 
 /** Who is closer than `distance`, and a `margin`. Those who were get a little further away before they aren't. */

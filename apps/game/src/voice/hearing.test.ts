@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { around, fillFor, GETS, SENDS, whoIsNear } from './hearing';
+import { around, closest, fillFor, GETS, SENDS, whoIsNear } from './hearing';
 
 const at = (x: number, z: number) => ({ x, y: 0, z });
 
@@ -40,4 +40,14 @@ test('nobody gets a voice from further away than its owner wants', () => {
   expect([39, 41].map((distance) => sent(distance, 40))).toEqual([true, false]);
   // Without going on and off for someone right at the edge
   expect([5.5, 6.1].map((distance) => sent(distance, 5, ['ben']))).toEqual([true, false]);
+});
+
+test('only so many of the closest ones are picked', () => {
+  const others = [
+    ['far', at(9, 0)],
+    ['near', at(1, 0)],
+    ['between', at(0, 4)],
+  ] as const;
+  expect([...closest(at(0, 0), others, 2)]).toEqual(['near', 'between']);
+  expect(closest(at(0, 0), [], 2).size).toBe(0);
 });

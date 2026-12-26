@@ -1,12 +1,15 @@
 import { sounds } from '../sound/sounds';
-import { around, fillFor, LOUD_UNTIL, type Ears } from './hearing';
+import { around, fillFor, LOUD_UNTIL, type Ears, type Point } from './hearing';
 
 /** How loud it has to be to count as talking, from 0 to 1. */
 const TALKING = 0.012;
 /** How long someone still talks after the last sound, in ms, as there are gaps between words. */
 const GAP = 250;
-/** How quickly a voice follows whoever it belongs to, in seconds. */
+/** How quickly a voice follows whoever it belongs to, in seconds, after how many it's there, */
 const FOLLOWS = 0.05;
+const ARRIVES = FOLLOWS * 10;
+/** and how far they have to go for that, in metres. */
+const MOVED = 0.01;
 
 interface Loudness {
   /** Whether something is being said. */
@@ -64,6 +67,9 @@ export class VoiceSound {
   private element = new Audio();
   private loud: number;
   private silenced: boolean;
+  /** Where it comes from, as the player hears it, and when it's there, by the clock of the sounds. */
+  private from: Point | null = null;
+  private arrivesAt = Infinity;
 
   constructor(
     readonly track: MediaStreamTrack,
@@ -92,13 +98,32 @@ export class VoiceSound {
     this.meter = new Meter(this.source);
   }
 
-  move(ears: Ears, voice: { x: number; y: number; z: number }) {
-    if (!this.panner) return;
-    const { x, y, z } = around(ears, voice);
-    const now = this.panner.context.currentTime;
-    this.panner.positionX.setTargetAtTime(x, now, FOLLOWS);
-    this.panner.positionY.setTargetAtTime(y, now, FOLLOWS);
-    this.panner.positionZ.setTargetAtTime(z, now, FOLLOWS);
+  /**
+   * Has it come from where someone is by now. Getting there smoothly takes the browser a lot more than all the rest of a
+   * voice, so that's only for those where the steps could be heard.
+   */
+  move(ears: Ears, voice: Point, smoothly: boolean) {
+    const { panner, from } = this;
+    if (!panner) return;
+    const to = around(ears, voice);
+    const now = panner.context.currentTime;
+    const hasMoved = !from || Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) > MOVED;
+    if (!hasMoved && now < this.arrivesAt) return;
+    const isSmooth = smoothly && hasMoved;
+    for (const [param, value] of [
+      [panner.positionX, to.x],
+      [panner.positionY, to.y],
+      [panner.positionZ, to.z],
+    ] as const) {
+      if (isSmooth) param.setTargetAtTime(value, now, FOLLOWS);
+      else {
+        // Browsers go on working out the way there for as long as it isn't ended
+        param.cancelScheduledValues(0);
+        param.value = value;
+      }
+    }
+    this.from = to;
+    this.arrivesAt = isSmooth ? now + ARRIVES : Infinity;
   }
 
   set silentAt(metres: number) {
