@@ -480,7 +480,27 @@ function makeRoses(room: Room, air: Air, found: Loose[]) {
     found.push({ x: spot.x, y: spot.y + 0.27 * scale, z: spot.z, kind: 'petal', colors: [petals], radius: 0 });
     return true;
   };
-  return scatter(mergeGeometries([...petals, ...leafs, heart, stem]), material, rows.count, put, { far: FAR.flowers });
+  const simple = mergeGeometries([
+    ...[0, 1, 2, 3, 4].map((i) =>
+      speck(i % 2 ? '#ffffff' : '#fbe9ee', [0.056, 0.018, 0.048])
+        .rotateZ(0.35)
+        .translate(0.056, 0.25, 0)
+        .rotateY((i / 5) * Math.PI * 2),
+    ),
+    ...[0, 1, 2, 3, 4].map((i) =>
+      speck('#4d8a5b', [0.1, 0.012, 0.034])
+        .rotateZ(0.42)
+        .translate(0.1, 0.09, 0)
+        .rotateY((i / 5) * Math.PI * 2 + 0.3),
+    ),
+    speck('#f3d765', [0.03, 0.03, 0.03]).translate(0, 0.262, 0),
+    stick('#7fa86a', 0.012, 0.25),
+  ]);
+  return scatter(mergeGeometries([...petals, ...leafs, heart, stem]), material, rows.count, put, {
+    far: FAR.flowers,
+    square: FIELD_SQUARE,
+    simple: { geometry: simple, from: SIMPLE.flowers },
+  });
 }
 
 /** Whether nothing stands at a spot for part of the year, which leaves and pebbles would stick out of. */
