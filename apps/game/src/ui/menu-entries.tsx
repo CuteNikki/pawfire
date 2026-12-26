@@ -50,7 +50,7 @@ export function Entry({
     <Button
       type='button'
       variant='ghost'
-      className='group/entry h-14 w-full min-w-0 justify-start gap-3 rounded-lg px-2 text-left small:h-11 small:gap-1.5 small:bg-muted small:has-[>svg]:px-1.5'
+      className='group/entry h-14 w-full min-w-0 justify-start gap-3 rounded-lg bg-muted px-2 text-left small:h-11 small:gap-1.5 small:has-[>svg]:px-1.5'
       {...props}
     >
       <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground transition-colors group-hover/entry:bg-card small:size-6 small:bg-transparent small:group-hover/entry:bg-transparent [&_svg]:size-5'>
@@ -112,7 +112,7 @@ export function Entries({
   const friendStatus = useFriendStatus();
   const isPlaying = useStore((state) => state.phase !== 'menu');
   return (
-    <div className='grid gap-1 low:@lg:grid-cols-2 small:grid-cols-2 small:gap-2 small:*:last:odd:col-span-full small:@lg:grid-cols-3'>
+    <div className='grid gap-2 low:@lg:grid-cols-2 low:@lg:*:last:odd:col-span-full small:grid-cols-2 small:*:last:odd:col-span-full small:@lg:grid-cols-3'>
       {children}
       {hasAccounts && (
         <Entry {...opens('friends')} icon={<Users />} title='Friends' status={friendStatus} asks={asks} />
