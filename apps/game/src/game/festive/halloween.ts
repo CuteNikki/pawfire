@@ -246,11 +246,9 @@ function makeGrinningTree() {
     part(new THREE.CylinderGeometry(0.008, 0.008, down, 5).translate(x, y - down / 2, z), '#d9b98a'),
   );
   root.add(new THREE.Mesh(mergeGeometries(ropes), toon({ vertexColors: true })));
-  for (const { x, y, z, down } of HUNG) {
-    const ghost = makeGhost(toon({ color: SHEET, side: THREE.DoubleSide }), 0.75);
-    ghost.position.set(x, y - down - 0.12, z);
-    root.add(ghost);
-  }
+  const ghosts = makeGhosts(HUNG.length, toon({ color: SHEET, side: THREE.DoubleSide }), 0.75);
+  HUNG.forEach(({ x, y, z, down }, i) => ghosts[i]?.position.set(x, y - down - 0.12, z));
+  root.add(...ghosts);
   const pumpkin = makePumpkin(PUMPKINS.lantern, 1, -0.3);
   pumpkin.position.set(0.72, lying(PUMPKINS.lantern), 0.5);
   root.add(pumpkin);
@@ -293,6 +291,12 @@ function makeGhost(material: THREE.Material, size: number) {
   return ghost;
 }
 
+/** Some of them, all of the same shape, as that takes a while to make. */
+function makeGhosts(count: number, material: THREE.Material, size: number) {
+  const first = makeGhost(material, size);
+  return [first, ...Array.from({ length: count - 1 }, () => first.clone())];
+}
+
 /** It has to be this dark for bats and ghosts to come out, and at the latest by then. */
 const COME_OUT = [0.1, 0.5] as const;
 const out = (dark: number) => THREE.MathUtils.smoothstep(dark, ...COME_OUT);
@@ -320,8 +324,7 @@ class Ghosts implements Moving {
       wide,
       props,
     );
-    this.ghosts = Array.from({ length: count }, (_, i) => {
-      const object = makeGhost(this.material, size);
+    this.ghosts = makeGhosts(count, this.material, size).map((object, i) => {
       object.traverse((one) => {
         one.castShadow = false;
       });
