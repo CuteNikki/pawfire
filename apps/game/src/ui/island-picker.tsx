@@ -11,7 +11,12 @@ import { Sure } from './sure';
 
 type Picked = Pick<CampDetails, 'island' | 'seed'>;
 
-const ISLAND_NAMES: Record<IslandSize, string> = { small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge' };
+export const ISLAND_NAMES: Record<IslandSize, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+  huge: 'Huge',
+};
 const ABOUT: Record<IslandSize, string> = {
   small: 'Everything is close by.',
   medium: 'With a lookout, a beach and a river.',

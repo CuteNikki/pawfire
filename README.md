@@ -88,6 +88,7 @@ Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recip
 Everyone's camp is always open, and belongs to nobody. It's on a huge island, with room for 100 players.
 Whoever signs in can make one camp of their own under Camps: its
 name, how many fit in, whether it's on the list or only for those with an invite, and what the time and weather are like.
+The list says whether there's voice chat and how big the island is, and shows its map.
 Friends get there with its six-letter code or the link from Escape > Camp, also without an account unless the
 owner only lets in players who have one.
 
