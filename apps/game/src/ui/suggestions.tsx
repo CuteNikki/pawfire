@@ -65,7 +65,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
             role='option'
             aria-selected={i === selected}
             tabIndex={-1}
-            className='flex cursor-pointer scroll-m-1.5 flex-col justify-center rounded-lg px-2.5 py-1.5 text-left hover:bg-accent aria-selected:bg-accent touch:small:landscape:scroll-m-0 touch:small:landscape:py-0.5'
+            className='group/option flex cursor-pointer scroll-m-1.5 flex-col justify-center rounded-lg px-2.5 py-1.5 text-left hover:bg-accent aria-selected:bg-accent touch:small:landscape:scroll-m-0 touch:small:landscape:py-0.5'
             // The text field keeps the focus
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => onPick(suggestion)}
@@ -104,7 +104,7 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
             )}
             {someone && (
               <span className='flex items-center gap-2'>
-                <span className='size-7 shrink-0 overflow-hidden rounded-full bg-secondary'>
+                <span className='size-7 shrink-0 overflow-hidden rounded-full bg-secondary group-hover/option:bg-card group-aria-selected/option:bg-card'>
                   {portrait && <img src={portrait} alt='' className='size-full' />}
                   {look && <Picture look={look} />}
                 </span>

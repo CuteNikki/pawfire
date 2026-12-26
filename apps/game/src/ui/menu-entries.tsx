@@ -24,7 +24,7 @@ export function MainEntry({ title, status, ...props }: { title: string; status: 
   );
 }
 
-/** Something to open, and what there is to know about it already. */
+/** Something to open, and what there is to know about it already. Its icon stands out from the row it's in, hovered too. */
 export function Entry({
   icon,
   title,
@@ -42,10 +42,10 @@ export function Entry({
     <Button
       type='button'
       variant='ghost'
-      className='h-14 w-full min-w-0 justify-start gap-3 rounded-lg px-2 text-left small:h-11 small:gap-1.5 small:bg-muted small:has-[>svg]:px-1.5'
+      className='group/entry h-14 w-full min-w-0 justify-start gap-3 rounded-lg px-2 text-left small:h-11 small:gap-1.5 small:bg-muted small:has-[>svg]:px-1.5'
       {...props}
     >
-      <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground small:size-5 [&_svg]:size-5 small:[&_svg]:size-3.5'>
+      <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-accent-foreground transition-colors group-hover/entry:bg-card small:size-5 [&_svg]:size-5 small:[&_svg]:size-3.5'>
         {icon}
       </span>
       <span className='min-w-0 flex-1 leading-snug'>
@@ -131,10 +131,12 @@ export function FooterEntry({ icon, title, ...props }: { icon: ReactNode; title:
     <Button
       type='button'
       variant='ghost'
-      className='h-11 w-full min-w-0 justify-start gap-3 rounded-lg px-2 font-bold small:gap-2 sm:small:w-auto'
+      className='group/entry h-11 w-full min-w-0 justify-start gap-3 rounded-lg px-2 font-bold small:gap-2 sm:small:w-auto'
       {...props}
     >
-      <span className='mx-1 grid size-8 shrink-0 place-items-center rounded-full bg-accent small:mx-0'>{icon}</span>
+      <span className='mx-1 grid size-8 shrink-0 place-items-center rounded-full bg-accent transition-colors group-hover/entry:bg-card small:mx-0'>
+        {icon}
+      </span>
       <span className='min-w-0 flex-1 truncate text-left'>{title}</span>
     </Button>
   );
