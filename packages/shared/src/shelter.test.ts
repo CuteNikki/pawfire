@@ -48,6 +48,21 @@ describe('shelters', () => {
     }
   });
 
+  test('all of their step is above the ground, and low enough to walk up', () => {
+    for (const { land, shelter } of those('hut', 'long', 'round')) {
+      const { step: edge, floor } = SHELTERS[shelterKind(shelter.shape)];
+      if (!edge) throw new Error('There is no step');
+      for (let turn = 0; turn < Math.PI * 2; turn += 0.1) {
+        const [x, z] = [Math.sin(turn), Math.cos(turn)];
+        const out = floor?.round ? edge.half : Math.min(edge.half / Math.abs(x), edge.depth / Math.abs(z));
+        const at = beside(shelter, shelter.rotation, z * out, x * out);
+        const up = shelter.y + PLANKS.step - land.terrainHeight(at.x, at.z);
+        expect(up).toBeGreaterThan(0.03);
+        expect(up).toBeLessThan(0.1);
+      }
+    }
+  });
+
   test('nobody gets through a post, or jumps through the roof', () => {
     for (const { land, shelter } of all) {
       const { rounds, roof } = SHELTERS[shelterKind(shelter.shape)];

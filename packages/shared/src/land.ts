@@ -6,7 +6,7 @@ import { GAMES } from './games';
 import { HANGOUTS, type Hangout, type HangoutKind } from './hangouts';
 import { makeNoise, type Noise } from './noise';
 import { Outline } from './outline';
-import { beside, smoothstep, type Board, type Point, type Prop, type PropKind } from './props';
+import { beside, seenFrom, smoothstep, type Board, type Point, type Prop, type PropKind } from './props';
 import { between, createRandom } from './random';
 import { makeRiver, type River } from './river';
 import { ROCKS } from './rock';
@@ -207,6 +207,11 @@ const ROOFS = {
   gap: 5,
   behind: -0.45,
 };
+/**
+ * The ground around shelters: how far below them it is, for all of their step to show, how far it's level past that,
+ * which has to be more than one of the squares it's made of, and how far it takes to be as before, in metres.
+ */
+const LEVEL_AROUND = { below: 0.07, margin: 0.75, slope: 1.25 };
 /** Which ones there are around the fires, and where the ways lead: one of those, or else a hut. */
 const ROOFS_BY: Record<'fire' | Exclude<Goals['to'], SpotKind>, readonly ShelterKind[]> = {
   fire: ['hut', 'round', 'long'],
@@ -671,7 +676,9 @@ export class Land {
     ];
     for (const hangout of this.hangouts) props.push(...this.furnish(hangout));
     for (const spot of this.spots) props.push(...this.standsAt(spot));
-    props.push(...this.shelters(randomFor(9), goals, props));
+    const shelters = this.shelters(randomFor(9), goals, props);
+    this.levelAround(shelters, props);
+    props.push(...shelters);
     props.push(...this.tables());
     this.props = [...props, ...this.scatter(randomFor(7), props)];
     for (const prop of this.props) this.sort(prop);
@@ -1543,6 +1550,30 @@ export class Land {
       else put(at, ROOFS.near, turn + Math.PI / 2, roofs);
     }
     return placed;
+  }
+
+  /** Evens out the ground around what has a step, or it would be under the grass on one side of it. */
+  private levelAround(shelters: readonly Prop[], others: readonly Prop[]) {
+    const { below, margin, slope } = LEVEL_AROUND;
+    const flat = shelters.flatMap((shelter) => {
+      const { step, floor } = SHELTERS[shelterKind(shelter.shape)];
+      return step ? [{ shelter, step: { ...step, round: floor?.round ?? false }, height: shelter.y - below }] : [];
+    });
+    const before = this.terrain;
+    this.terrain = new Field(before.half, (x, z) => {
+      let height = before.get(x, z);
+      for (const { shelter, step, height: level } of flat) {
+        if (hypot(x - shelter.x, z - shelter.z) > hypot(step.half, step.depth) + margin + slope) continue;
+        const { along, across } = seenFrom(shelter, shelter.rotation, { x, z });
+        const away = step.round
+          ? hypot(across, along) - step.half
+          : hypot(Math.max(0, Math.abs(across) - step.half), Math.max(0, Math.abs(along) - step.depth));
+        height += (level - height) * (1 - smoothstep(margin, margin + slope, away));
+      }
+      return height;
+    });
+    // What stands close by goes up or down along with it
+    for (const other of others) other.y += this.terrainHeight(other.x, other.z) - before.get(other.x, other.z);
   }
 
   /** How high the ground is for a roof, or null where it's too uneven or too wet for one. */
