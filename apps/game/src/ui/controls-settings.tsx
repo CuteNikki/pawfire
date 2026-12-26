@@ -1,4 +1,5 @@
 import { Slider } from '@/components/ui/slider';
+import { buzz, canVibrate } from '@/device';
 import { FIELD_OF_VIEW, SPEED } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
@@ -41,6 +42,23 @@ function ControlList({ controls }: { controls: readonly Control[] }) {
   );
 }
 
+function Vibration() {
+  const vibration = useStore((state) => state.settings.vibration);
+  return (
+    <Toggle
+      label='Vibration'
+      value={vibration}
+      onChange={(on) => {
+        setSettings({ vibration: on });
+        // What it feels like, which is nothing once it's off
+        buzz();
+      }}
+    >
+      When a fish bites, someone offers you food, or it's your turn in a game.
+    </Toggle>
+  );
+}
+
 /** What there is to a controller, once there is one. */
 function PadSettings() {
   const controls = usePadControls();
@@ -51,6 +69,7 @@ function PadSettings() {
       </h3>
       <div className={SETTINGS_ROWS}>
         <Speed name='padSensitivity' label='Sensitivity' />
+        <Vibration />
         <ControlList controls={controls} />
       </div>
     </section>
@@ -107,6 +126,7 @@ export function ControlsSettings() {
       {hasPad && <PadSettings />}
       {/* At the end, as it goes when they pick up something else */}
       {device === 'keys' && <KeySettings />}
+      {isTouch && canVibrate && <Vibration />}
       {isTouch && <ControlList controls={[...touch.first, ...touch.more]} />}
     </>
   );

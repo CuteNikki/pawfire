@@ -29,12 +29,15 @@ export function watchDevice(signal: AbortSignal) {
   );
 }
 
+/** iPhones can't, and neither can computers without a controller. */
+export const canVibrate = 'vibrate' in navigator;
+
 /** A little shake, for what shouldn't be missed. */
 export function buzz() {
-  const { device } = useStore.getState();
+  const { device, settings } = useStore.getState();
+  if (!settings.vibration) return;
   if (device === 'pad') pad.rumble();
-  // iPhones can't
-  if (device === 'touch' && 'vibrate' in navigator) navigator.vibrate(180);
+  if (device === 'touch' && canVibrate) navigator.vibrate(180);
 }
 
 /** Those with something else on them in other countries. */

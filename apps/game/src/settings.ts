@@ -40,6 +40,8 @@ export interface Settings {
   zoomSpeed: number;
   /** Whether up looks down, and the other way around. */
   reverseLook: boolean;
+  /** Whether controllers and phones shake for what shouldn't be missed. */
+  vibration: boolean;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
   walkSide: 'left' | 'right';
   /** Whether the player holds a key to run, or presses it to start and again to stop. */
@@ -129,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   padSensitivity: SPEED.usual,
   zoomSpeed: SPEED.usual,
   reverseLook: false,
+  vibration: true,
   walkSide: 'left',
   run: 'hold',
   keys: USUAL_KEYS,
@@ -214,6 +217,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   padSensitivity: SPEEDS,
   zoomSpeed: SPEEDS,
   reverseLook: [true, false],
+  vibration: [true, false],
   walkSide: ['left', 'right'],
   run: ['hold', 'toggle'],
   mainVolume: PERCENT,
