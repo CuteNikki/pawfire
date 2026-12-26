@@ -17,6 +17,10 @@ const PIECES = { along: 420, up: 12 };
 const BELOW = 0.16;
 /** How quickly it comes and goes, as a share of the rest of the way per second. */
 const EASE = 0.5;
+/** Screens show faint light much brighter than it is, so it comes and goes evenly for how bright it looks. */
+const GAMMA = 2.2;
+/** Less than this, of how bright it looks, can't be seen. */
+const FAINT = 0.002;
 
 const uniforms = { auroraTime: { value: 0 }, auroraStrength: { value: 0 } };
 
@@ -95,6 +99,8 @@ export const AURORA_MIRROR = {
 /** Northern lights, all across the sky in some nights. */
 export class Aurora {
   readonly root = new THREE.Group();
+  /** How bright it looks, from 0 to 1. */
+  private looks = 0;
 
   constructor() {
     for (const curtain of CURTAINS) this.root.add(makeCurtain(curtain));
@@ -109,9 +115,10 @@ export class Aurora {
 
   /** `strength` is what it should get to. */
   update(strength: number, seconds: number) {
-    uniforms.auroraStrength.value += (strength - this.strength) * (1 - Math.exp(-EASE * seconds));
+    this.looks += (strength ** (1 / GAMMA) - this.looks) * (1 - Math.exp(-EASE * seconds));
+    this.root.visible = this.looks > FAINT;
+    uniforms.auroraStrength.value = this.root.visible ? this.looks ** GAMMA : 0;
     uniforms.auroraTime.value += seconds;
-    this.root.visible = this.strength > 0.005;
   }
 }
 
