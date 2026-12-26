@@ -261,7 +261,7 @@ const SHAPES: Record<Exclude<CatchKind, 'boot'>, (style: number) => Shape> = {
 };
 
 /** How long something is to hold, in metres. The small ones are shown bigger than life, or nobody could tell them apart. */
-export const lengthOf = ({ size }: Catch) => THREE.MathUtils.clamp(0.16 + size / 115, 0.24, 0.85);
+export const lengthOf = ({ size }: Pick<Catch, 'size'>) => THREE.MathUtils.clamp(0.16 + size / 115, 0.24, 0.85);
 
 const GOLD = { emissive: '#ffb300', emissiveIntensity: 0.25 };
 /** How long something is that gets the usual line around it, in metres. Shorter ones get a thinner one, down to a share of it. */

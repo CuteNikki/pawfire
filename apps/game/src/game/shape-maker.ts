@@ -8,7 +8,7 @@ import { once } from './shape-store';
 /** A shape on its way from the worker, in parts that can be handed over without copying them. */
 export interface MadeShape {
   key: string;
-  /** Whether it's part of an animal, or something to wear or to fish out of the water. */
+  /** Whether it's part of an animal, or something to wear, to eat or to fish out of the water. */
   isAnimal: boolean;
   attributes: { name: string; array: THREE.TypedArray; itemSize: number }[];
   /** How far each corner moves when it's stretched, for what can be. */
@@ -19,8 +19,8 @@ export interface MadeShape {
 let worker: Worker | null = null;
 
 /**
- * Has the shapes of all animals, clothes and boots made next to the game, which takes seconds. Whoever needs one before it's done makes
- * it right away.
+ * Has the shapes of all animals, clothes, boots and food that was bitten into made next to the game, which takes seconds.
+ * Whoever needs one before it's done makes it right away.
  */
 export function makeShapes() {
   worker = new Worker(new URL('./shape-worker.ts', import.meta.url), { type: 'module' });

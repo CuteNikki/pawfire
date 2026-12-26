@@ -7,7 +7,7 @@ import type { EyesShape, MouthShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { Flames } from './fire';
 import { BESIDE, ON_BACK } from './fishing';
-import { Morsel } from './foods';
+import { leftAfter, Morsel } from './foods';
 import { land } from './here';
 import { clearUnder, Litter } from './litter';
 import { painted } from './painted';
@@ -83,9 +83,8 @@ const COMES_OUT = {
 const OVER_FIRE = { away: 0.2, high: 0.5 };
 /** Where a mouth is on a head, as a direction from its middle. */
 const MOUTH = new THREE.Vector3(0, -0.36, 0.93).normalize();
-/** When it's bitten into, in seconds, how much is left then, and how long it takes until the stick is dropped. */
+/** When it's bitten into, in seconds, and how long it takes until the stick is dropped. */
 const BITES = [0.6, 1.6, 2.6] as const;
-const LEFT = [1, 0.68, 0.36, 0] as const;
 /** Everything has a crust by then. */
 const CRUST: readonly Stage[] = ['dark', 'burning'];
 const LOWERED = 2.75;
@@ -518,7 +517,7 @@ export class Skewer {
       // The end of what's left of it goes to the mouth, a little closer for every bite
       cat.chest.worldToLocal(cat.surfaceOfHead(MOUTH, target)).sub(grip);
       const reach = target.length() - 0.09 * (1 - biting(time)) - 0.015;
-      const long = morsel ? morsel.length * (LEFT[this.bites] ?? 0) : 0;
+      const long = morsel ? morsel.length * leftAfter(this.bites) : 0;
       slid = STICK.length - (morsel?.length ?? 0) + long - reach;
       target.normalize();
     }
@@ -538,11 +537,9 @@ export class Skewer {
     const inner = stick.children[0];
     if (inner) inner.position.z = -this.slid * part;
     if (morsel) {
-      const left = phase === 'eat' ? (LEFT[this.bites] ?? 0) : 1;
-      morsel.root.visible = left > 0;
-      morsel.root.scale.set(1, 1, max(left, 0.01));
+      morsel.bitten(this.bites);
       stick.updateWorldMatrix(true, true);
-      morsel.root.localToWorld(this.spot.set(0, 0, morsel.length / 2));
+      morsel.root.localToWorld(this.spot.set(0, 0, (morsel.length * leftAfter(this.bites)) / 2));
     }
   }
 
