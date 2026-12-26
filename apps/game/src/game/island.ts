@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { isSeasonal, PROP_KINDS, ROCKS, smoothstep, type LandKind, type Prop } from '@campfire/shared';
 
 import { COALS, makeCampfire } from './campfire';
+import { CHOSEN } from './chosen';
 import type { Visitor } from './creatures';
 import type { Crowd } from './crowd';
 import { makeDeck } from './decks';
@@ -203,8 +204,10 @@ class Fire {
     this.embers.material.opacity = glow;
     this.flames.update(time);
     const embers = this.embers.geometry.getAttribute('position');
-    for (let i = 0; i < embers.count; i++) {
-      const age = (time * 0.35 + i / embers.count) % 1;
+    const count = Math.round(embers.count * CHOSEN.particles.value);
+    this.embers.geometry.setDrawRange(0, count);
+    for (let i = 0; i < count; i++) {
+      const age = (time * 0.35 + i / count) % 1;
       const angle = i * 2.4 + time * 0.8;
       embers.setXYZ(i, Math.cos(angle) * 0.35 * age, 0.4 + age * 2.6, Math.sin(angle) * 0.35 * age);
     }

@@ -327,6 +327,7 @@ const STOPPED = 0.52;
 
 /** The painted eggs on the tree. They swing when someone jumps into them. */
 class HangingEggs implements Moving {
+  readonly is = 'thing';
   readonly root = new THREE.Group();
   private hanging: Danglings;
   private eggs: THREE.Object3D[];
@@ -415,7 +416,7 @@ const HIDDEN = { all: 110, near: 26, away: [6, 22], seen: 60, size: 0.15 } as co
 
 /** Eggs in the grass all over the island, the same for everyone. */
 class Hidden implements Moving, Looking {
-  readonly is = 'else';
+  readonly is = 'thing';
   readonly root = new THREE.Group();
   private eggs: Crowd[];
 

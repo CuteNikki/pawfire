@@ -26,16 +26,18 @@ export interface Moment {
   dark: number;
   /** How many pixels high the picture is. */
   height: number;
-  /** Whether animals are shown. */
-  animals: boolean;
   /** Everyone on the island. */
   visitors: readonly Visitor[];
 }
 /** Something that doesn't just stand there. */
 export interface Moving {
   readonly root: THREE.Object3D;
-  /** Whether it stands there like everything else, for snow to settle on it and for it to give way to the player. */
-  readonly is: 'thing' | 'else';
+  /**
+   * What the settings and the weather do to it: a 'thing' stands there like everything else, for snow to settle on it and
+   * for it to give way to the player. 'animals' are left out for those who don't want to see any, and 'particles'
+   * see to it themselves that there's only the share of them the player chose. Nothing happens to 'light' and 'magic'.
+   */
+  readonly is: 'thing' | 'animals' | 'particles' | 'light' | 'magic';
   update(moment: Moment): void;
   dispose(): void;
 }

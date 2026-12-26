@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { between, createRandom, type Prop } from '@campfire/shared';
 
+import { CHOSEN } from '../chosen';
 import type { Bulb } from '../fairy-lights';
 import { openSky } from '../flyways';
 import { land } from '../here';
@@ -77,7 +78,7 @@ const FLOATING = {
 } as const;
 /** Little hearts that rise from the ground wherever nothing is above it, the same ones for everyone. */
 class Hearts implements Moving {
-  readonly is = 'else';
+  readonly is = 'particles';
   readonly root: THREE.InstancedMesh;
   private hearts;
   private helper = new THREE.Object3D();
@@ -115,6 +116,7 @@ class Hearts implements Moving {
 
   update({ now }: Moment) {
     const { helper } = this;
+    this.root.count = Math.round(this.hearts.length * CHOSEN.particles.value);
     this.hearts.forEach((heart, i) => {
       const { lasts, start, size, spot } = heart;
       const lived = now / 1000 / lasts + start;

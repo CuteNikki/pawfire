@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { createRandom, JUMP_HEIGHT, PLAYER_HEIGHT, type Prop, type Season } from '@campfire/shared';
 
+import { CHOSEN } from './chosen';
 import { FairyLights, type Bulb } from './fairy-lights';
 import { FESTIVITIES } from './festive';
 import { placed, type Festivity, type Moment, type Moving } from './festive/parts';
@@ -118,6 +119,8 @@ export class Decorations {
       scenery.look(camera);
       lights?.update(moment.seconds, moment.dark, moment.height);
       for (const part of moving) {
+        part.root.visible = part.is !== 'animals' || CHOSEN.animals;
+        if (!part.root.visible) continue;
         part.update(moment);
         if (looks(part)) part.look(camera);
       }

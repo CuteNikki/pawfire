@@ -80,6 +80,7 @@ import { findCastersOnce } from './casters';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
 import { catShapes } from './cat-shapes';
+import { CHOSEN } from './chosen';
 import { UNDER_EVERYONE } from './contact-shadow';
 import { Controls, DISTANCE, OrbitCamera, TouchStick } from './controls';
 import type { Visitor } from './creatures';
@@ -579,7 +580,8 @@ export class Game {
     this.lampLights.setShadows(settings.shadows);
     UNDER_EVERYONE.value = settings.shadows === 'static';
     this.world.island.plants.setAmount(SHARES[settings.plants]);
-    this.world.particles.amount = this.precipitation.share = SHARES[settings.particles];
+    CHOSEN.particles.value = SHARES[settings.particles];
+    CHOSEN.animals = settings.animals;
     this.lampLights.setCount(Number(settings.lamps));
     this.sky.clouds.shown = settings.clouds;
     showLines(settings.outlines);
@@ -587,7 +589,6 @@ export class Game {
     // Only when there's something to change, as it's one more thing to do for every frame
     this.renderer.domElement.style.filter =
       brightness === 1 && colors === 1 ? '' : `brightness(${brightness}) saturate(${colors})`;
-    this.world.creatures.root.visible = settings.animals;
     this.orbit.sensitivity = settings.sensitivity / 100;
     this.orbit.zoomSpeed = settings.zoomSpeed / 100;
     this.orbit.reversed = settings.reverseLook;
@@ -1411,7 +1412,6 @@ export class Game {
         now: this.clock.time(now),
         dark: this.sky.dark,
         height: this.renderer.domElement.height,
-        animals: this.world.creatures.areOut,
         visitors,
       },
       this.orbit.camera.position,

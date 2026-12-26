@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { between, isUnderRoof, shelterKind, SHELTERS, surfaceAt, TENT } from '@campfire/shared';
 
+import { CHOSEN } from './chosen';
 import { Daylight } from './daylight';
 import { land } from './here';
 import { isInPuddle } from './puddles';
@@ -121,8 +122,6 @@ function makeField(count: number, uniforms: Record<string, THREE.IUniform>, vert
 /** Rain, snow, and the splashes on the ground. */
 export class Precipitation {
   readonly root = new THREE.Group();
-  /** The share of it that there is on slower computers, from 0 to 1. */
-  share = 1;
   private time = { value: 0 };
   private velocity = { value: new THREE.Vector3() };
   /** The same for snow. */
@@ -235,14 +234,14 @@ export class Precipitation {
     ] as const) {
       const { uniforms } = field.material;
       field.visible = amount > 0.02;
-      uniforms.amount!.value = amount * this.share;
+      uniforms.amount!.value = amount * CHOSEN.particles.value;
       (uniforms.center!.value as THREE.Vector3).copy(eyes).setY(eyes.y + BOX.y * 0.25);
       const fallen = uniforms.fallen!.value as THREE.Vector3;
       fallen.addScaledVector(way, seconds);
       // The box repeats, so this goes on without a jump
       fallen.set(fallen.x % BOX.x, fallen.y % BOX.y, fallen.z % BOX.z);
     }
-    this.splash(seconds, rain * this.share, eyes);
+    this.splash(seconds, rain * CHOSEN.particles.value, eyes);
   }
 
   private splash(seconds: number, amount: number, eyes: THREE.Vector3) {

@@ -5,6 +5,7 @@ import { beside, between, createRandom, OLD_TREE, SPRING, WRECK, wreckWidth, typ
 
 import { AURORA_MIRROR } from './aurora';
 import { box, colored, plankColor, shaded, wooden } from './carpentry';
+import { CHOSEN } from './chosen';
 import { Daylight } from './daylight';
 import { WOOD } from './decks';
 import { FairyLights, type Bulb } from './fairy-lights';
@@ -497,9 +498,10 @@ function makeSteam(springs: typeof land.springs, uniforms: Record<string, THREE.
       transparent: true,
       depthWrite: false,
       fog: true,
-      uniforms: { ...uniforms, daylight: Daylight.tint },
+      uniforms: { ...uniforms, daylight: Daylight.tint, share: CHOSEN.particles },
       vertexShader: `
         attribute float beat;
+        uniform float share;
         uniform float time;
         uniform float pixels;
         varying float shows;
@@ -512,6 +514,8 @@ function makeSteam(springs: typeof land.springs, uniforms: Record<string, THREE.
           at.z += cos(time * 0.4 + beat * 30.0) * 0.25 * age + age * age * 0.4;
           shows = smoothstep(0.0, 0.18, age) * pow(1.0 - age, 1.4);
           vec4 mvPosition = modelViewMatrix * vec4(at, 1.0);
+          // Any of them, wherever and whenever they rise
+          shows *= step(fract(beat * 97.0), share);
           // Not right in front of someone's eyes
           shows *= smoothstep(0.8, 2.4, -mvPosition.z);
           gl_Position = projectionMatrix * mvPosition;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { between, isLeafy, sheds, surfaceAt, type Nature, type Pose, type SheddingKind } from '@campfire/shared';
 
+import { isLeftOut } from './chosen';
 import { Footprints } from './footprints';
 import { feltAt } from './ground';
 import { land } from './here';
@@ -209,8 +210,6 @@ export class Particles {
   >();
   private toFall = 0;
   private time = 0;
-  /** The share of leaves that fall, from 0 to 1. */
-  amount = 1;
   /** The season, which they get their colors from. */
   nature: Nature = 'summer';
 
@@ -234,6 +233,7 @@ export class Particles {
   }
 
   private puff(x: number, y: number, z: number, color: string, size: number, speed: THREE.Vector3) {
+    if (isLeftOut()) return;
     if (this.puffs.length >= PUFFS) this.puffs.shift();
     const shade = new THREE.Color(color).multiplyScalar(any(0.94, 1.05));
     const at = new THREE.Vector3(x, y + size * 0.4, z);
@@ -241,6 +241,7 @@ export class Particles {
   }
 
   private flake(kind: FlakeKind, at: THREE.Vector3, color: THREE.ColorRepresentation, speed: THREE.Vector3) {
+    if (isLeftOut()) return;
     if (this.flakes.length >= FLAKES) this.flakes.shift();
     this.flakes.push({
       kind,
@@ -436,7 +437,7 @@ export class Particles {
 
   /** Lets a leaf go now and then. */
   private shed({ x, z }: THREE.Vector3, seconds: number) {
-    this.toFall += seconds * OFTEN[this.nature] * this.amount;
+    this.toFall += seconds * OFTEN[this.nature];
     for (; this.toFall >= 1; this.toFall--) {
       const near = this.trees.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING);
       const oaks = near.filter(({ kind }) => isLeafy(kind));

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom, isUnderRoof, surfaceAt, topOf } from '@campfire/shared';
 
+import { CHOSEN } from './chosen';
 import { Fireflies } from './fireflies';
 import { land } from './here';
 import { painted } from './painted';
@@ -505,7 +506,7 @@ export class Creatures {
 
   /** Whether there are any to be seen, which is up to the player. */
   get areOut() {
-    return this.root.visible;
+    return CHOSEN.animals;
   }
 
   get birdsAwake() {
@@ -534,6 +535,7 @@ export class Creatures {
    * the camera is, and `height` how many pixels high the picture is.
    */
   update(seconds: number, visitors: readonly Visitor[], dark: number, wet: number, eye: THREE.Vector3, height: number) {
+    this.root.visible = this.areOut;
     if (!this.root.visible) return;
     this.time += seconds;
     this.visitors = visitors;

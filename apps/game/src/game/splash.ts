@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Pose } from '@campfire/shared';
 
 import { SINKING, splashing } from './cat-poses';
+import { isLeftOut } from './chosen';
 import { tinted } from './daylight';
 import { land } from './here';
 import { makeWakeMaterial, Wake } from './wake';
@@ -98,11 +99,16 @@ export class Splashes {
     ring.mesh.position.set(x, y + SURFACE, z);
   }
 
+  /** One to throw into the air, or null if it's left out. */
+  private newDrop() {
+    return isLeftOut() ? null : (this.flying[this.nextDrop++ % DROPS] ?? null);
+  }
+
   /** Drops flying off a spot, up to `speed` metres a second. */
   spray(x: number, y: number, z: number, count: number, speed: number) {
     for (let i = 0; i < count; i++) {
-      const drop = this.flying[this.nextDrop++ % DROPS];
-      if (!drop) return;
+      const drop = this.newDrop();
+      if (!drop) continue;
       const turn = Math.random() * Math.PI * 2;
       const out = Math.random() * speed * 0.6;
       drop.at.set(x + Math.cos(turn) * 0.1, y, z + Math.sin(turn) * 0.1);
@@ -122,7 +128,7 @@ export class Splashes {
       this.ring(px, pz, 0.35);
     }
     if (time < SINKING.down || Math.random() > seconds * 14) return;
-    const drop = this.flying[this.nextDrop++ % DROPS];
+    const drop = this.newDrop();
     if (!drop) return;
     drop.at.set(x + (Math.random() - 0.5) * 0.35, Math.min(-0.05, y + 0.8), z + (Math.random() - 0.5) * 0.35);
     drop.size = 0.022 + Math.random() * 0.03;
@@ -134,8 +140,8 @@ export class Splashes {
     const { drips, flung, top } = DROPS_FROM[soaked];
     this.toFling += seconds * (drips + shaking * flung);
     for (; this.toFling >= 1; this.toFling--) {
-      const drop = this.flying[this.nextDrop++ % DROPS];
-      if (!drop) return;
+      const drop = this.newDrop();
+      if (!drop) continue;
       const turn = Math.random() * Math.PI * 2;
       const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
       const speed = shaking * (1.2 + Math.random() * 1.8);
@@ -181,8 +187,8 @@ export class Splashes {
     if (strength > 0.5) this.ring(x, z, ring * 0.55, y);
     // Most of it is pushed away to the sides, and a little goes straight up
     for (let i = 0; i < drops; i++) {
-      const drop = this.flying[this.nextDrop++ % DROPS];
-      if (!drop) return;
+      const drop = this.newDrop();
+      if (!drop) continue;
       const turn = Math.random() * Math.PI * 2;
       const [dx, dz] = [Math.cos(turn), Math.sin(turn)];
       const wide = 0.35 + 0.65 * Math.random();

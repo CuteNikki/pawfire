@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { between, createRandom } from '@campfire/shared';
 
+import { isAmongLeftOut } from '../chosen';
 import { fogUniforms, LOST_IN_FOG } from '../in-fog';
 import type { Moment, Moving } from './parts';
 
@@ -93,7 +94,7 @@ function rocketOf(turn: number): Rocket | null {
 
 /** Rockets that go up all around the island once it gets dark, the same ones at the same time for everyone. */
 export class Fireworks implements Moving {
-  readonly is = 'else';
+  readonly is = 'particles';
   readonly root: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private rockets = new Map<number, Rocket | null>();
   private uniforms = { ...fogUniforms(), pixels: { value: 1 } };
@@ -174,7 +175,8 @@ export class Fireworks implements Moving {
     if (since > glow) return;
     // One bright flash first
     this.add(spot.x, spot.y, spot.z, FLASH, there * max(0, 1 - since * 4) * 0.5, 12);
-    for (const { way, color, beat } of sparks) {
+    for (const [k, { way, color, beat }] of sparks.entries()) {
+      if (isAmongLeftOut(k)) continue;
       for (let i = 0; i < TAIL; i++) {
         const age = since - i * BEHIND;
         if (age < 0) break;
