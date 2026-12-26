@@ -222,9 +222,9 @@ export class Terrain {
   }
 
   /** Takes more care of what's close to the camera. */
-  look({ x, z }: THREE.Vector3) {
+  look(camera: THREE.Vector3) {
     for (const { mesh, fine, coarse, middle } of this.pieces)
-      mesh.geometry = Math.hypot(middle.x - x, middle.z - z) < COARSE.from ? fine : coarse;
+      mesh.geometry = middle.distanceTo(camera) < COARSE.from ? fine : coarse;
   }
 
   dispose() {

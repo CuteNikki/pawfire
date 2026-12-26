@@ -53,7 +53,7 @@ const fading = (material: THREE.Material, far: number, thins: number) =>
     shader.vertexShader = shader.vertexShader.replace(
       '#include <project_vertex>',
       `float ends = ${far.toFixed(1)} * mix(1.0, ${thins.toFixed(3)}, fract(dot(instanceMatrix[3].xz, vec2(${RANK.x}, ${RANK.z}))));
-      transformed *= 1.0 - smoothstep(ends * ${FADES.toFixed(2)}, ends, distance(instanceMatrix[3].xz, cameraPosition.xz));
+      transformed *= 1.0 - smoothstep(ends * ${FADES.toFixed(2)}, ends, distance(instanceMatrix[3].xyz, cameraPosition));
       #include <project_vertex>`,
     );
   });
@@ -163,11 +163,12 @@ export class Crowd {
   }
 
   /** Leaves out those that are too far away from the camera, and takes simpler ones from some way off. */
-  look({ x, z }: THREE.Vector3) {
+  look(camera: THREE.Vector3) {
     const { far, simple, thins, geometry } = this;
     for (const square of this.squares) {
       const { mesh, ranks, shown, middle, reach } = square;
-      const away = Math.hypot(middle.x - x, middle.z - z) - reach;
+      // Those far below someone who flies are far away, too
+      const away = middle.distanceTo(camera) - reach;
       mesh.visible = shown > 0 && away < far;
       if (!mesh.visible) continue;
       if (simple) mesh.geometry = seenFrom(away) > simple.from ? simple.geometry : geometry;

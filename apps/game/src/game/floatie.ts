@@ -110,7 +110,7 @@ export class Buoys {
 
   update(time: number, camera: THREE.Vector3) {
     const { helper, spots, shapes } = this;
-    const isNear = spots.some(({ x, z }) => seenFrom(Math.hypot(x - camera.x, z - camera.z)) < SIMPLE_FROM);
+    const isNear = spots.some(({ x, z }) => seenFrom(Math.hypot(x - camera.x, camera.y, z - camera.z)) < SIMPLE_FROM);
     this.mesh.geometry = isNear ? shapes.near : shapes.far;
     spots.forEach(({ x, z, beat }, i) => {
       helper.position.set(x, 0.02 + Math.sin(time * 1.3 + beat) * 0.05, z);
