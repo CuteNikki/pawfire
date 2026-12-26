@@ -133,6 +133,8 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   .game-stick {
     @apply pointer-events-none absolute top-0 left-0 hidden rounded-full border-2 border-card/70 bg-tag/15 transition-opacity;
     --size: 1;
+    --visibility: 100%;
+    opacity: var(--visibility);
     width: calc(--spacing(32) * var(--size));
     height: calc(--spacing(32) * var(--size));
     /* Where it waits for a thumb */
@@ -144,7 +146,7 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
       @apply block;
     }
     &:not([data-held]) {
-      @apply opacity-60;
+      opacity: calc(var(--visibility) * 0.6);
     }
     &[data-run] {
       @apply border-primary;

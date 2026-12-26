@@ -52,6 +52,8 @@ export interface Settings {
   stickPlace: 'thumb' | 'corner';
   /** How large the stick and the buttons for the other thumb are. */
   touchSize: 'small' | 'usual' | 'large';
+  /** How well they can be seen on top of the world, in percent. */
+  touchVisibility: number;
   /** Whether the player holds a key to run, or presses it to start and again to stop. */
   run: 'hold' | 'toggle';
   /** The key for everything that has one. */
@@ -123,6 +125,8 @@ export const FIELD_OF_VIEW = { least: 40, usual: 50, most: 80 };
 /** In percent, for whatever can be faster or slower than usual. */
 export const SPEED = { least: 20, usual: 100, most: 300, step: 10 };
 
+/** In percent. They have to be found, still. */
+export const VISIBILITY = { least: 20, usual: 100, most: 100, step: 10 };
 /** In percent of all the way. */
 export const DEAD_ZONE = { least: 4, usual: 18, most: 50, step: 2 };
 
@@ -148,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   walkSide: 'left',
   stickPlace: 'thumb',
   touchSize: 'usual',
+  touchVisibility: VISIBILITY.usual,
   run: 'hold',
   keys: USUAL_KEYS,
   mainVolume: 100,
@@ -241,6 +246,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   walkSide: ['left', 'right'],
   stickPlace: ['thumb', 'corner'],
   touchSize: ['small', 'usual', 'large'],
+  touchVisibility: stepsOf(VISIBILITY),
   run: ['hold', 'toggle'],
   mainVolume: PERCENT,
   natureVolume: PERCENT,

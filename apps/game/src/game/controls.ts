@@ -118,7 +118,7 @@ const STICK_AREA = { width: 0.45, top: 0.35 };
 const GRASP = 0.7;
 
 /** What the player can choose about the stick. */
-type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace' | 'touchSize'>;
+type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace' | 'touchSize' | 'touchVisibility'>;
 
 /** A stick on the screen, for phones. */
 export class TouchStick {
@@ -192,6 +192,7 @@ export class TouchStick {
     this.settings = settings;
     this.element.dataset.side = settings.walkSide;
     this.element.style.setProperty('--size', String(TOUCH_SIZES[settings.touchSize]));
+    this.element.style.setProperty('--visibility', `${settings.touchVisibility}%`);
   }
 
   private push(x: number, y: number) {

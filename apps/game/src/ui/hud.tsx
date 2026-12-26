@@ -35,13 +35,13 @@ const QUICK_EMOTES: readonly PickedEmote[] = ['wave', 'cheer', 'laugh', 'dance',
 
 /** The corner where the thumb is that doesn't walk, on phones. */
 function ThumbCorner({ children }: { children: ReactNode }) {
-  const { walkSide, touchSize } = useStore((state) => state.settings);
+  const { walkSide, touchSize, touchVisibility } = useStore((state) => state.settings);
   return (
     <div className={`absolute bottom-0 screen-edges ${walkSide === 'left' ? 'right-0' : 'left-0'}`}>
       {/* It grows out of its corner, so whatever else is there keeps its distance */}
       <div
         className={walkSide === 'left' ? 'origin-bottom-right' : 'origin-bottom-left'}
-        style={{ scale: TOUCH_SIZES[touchSize] }}
+        style={{ scale: TOUCH_SIZES[touchSize], opacity: `${touchVisibility}%` }}
       >
         {children}
       </div>

@@ -1,6 +1,6 @@
 import { Slider } from '@/components/ui/slider';
 import { buzz, canVibrate } from '@/device';
-import { DEAD_ZONE, FIELD_OF_VIEW, SPEED } from '@/settings';
+import { DEAD_ZONE, FIELD_OF_VIEW, SPEED, VISIBILITY } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
 import { usePadControls, useTouchControls, type Control } from './controls';
@@ -104,8 +104,9 @@ function PadSettings() {
 
 /** What there is on a touch screen to play with. */
 function TouchSettings() {
-  const { walkSide, stickPlace, touchSize } = useStore((state) => state.settings);
+  const { walkSide, stickPlace, touchSize, touchVisibility } = useStore((state) => state.settings);
   const { first, more } = useTouchControls();
+  const visibility = `${touchVisibility}%`;
   return (
     <section aria-labelledby='touch-settings' className='grid gap-3 @lg:col-span-full'>
       <h3 id='touch-settings' className='font-bold'>
@@ -133,6 +134,17 @@ function TouchSettings() {
           value={touchSize}
           onChange={(picked) => setSettings({ touchSize: picked })}
         />
+        <OptionGroup label='Visibility' value={visibility}>
+          <Slider
+            aria-label='Visibility'
+            aria-valuetext={visibility}
+            min={VISIBILITY.least}
+            max={VISIBILITY.most}
+            step={VISIBILITY.step}
+            value={[touchVisibility]}
+            onValueChange={([picked = VISIBILITY.usual]) => setSettings({ touchVisibility: picked })}
+          />
+        </OptionGroup>
         {canVibrate && <Vibration />}
         <ControlList controls={[...first, ...more]} />
       </div>
