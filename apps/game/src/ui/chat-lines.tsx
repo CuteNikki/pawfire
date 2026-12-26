@@ -78,12 +78,12 @@ function Name({ from, line }: { from: Sender; line: ChatLine }) {
 const PANEL_NOTES = {
   plain: 'text-muted-foreground',
   error: 'text-destructive',
-  news: 'rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground border-2 border-primary',
+  news: 'rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground border-2 border-primary dark:border-ring',
 };
 const WORLD_NOTES = {
   plain: 'rounded-xl bg-tag/75 text-tag-foreground',
   error: 'rounded-xl bg-destructive-fill text-white',
-  news: 'rounded-xl bg-secondary text-secondary-foreground border-2 border-primary',
+  news: 'rounded-xl bg-secondary text-secondary-foreground border-2 border-primary dark:border-ring',
 };
 const COMINGS = { joined: LogIn, left: LogOut };
 const noteOf = ({ tone }: ChatLine) => (tone === 'error' || tone === 'news' ? tone : 'plain');
