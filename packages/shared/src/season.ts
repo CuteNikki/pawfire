@@ -4,7 +4,7 @@ export type Nature = (typeof NATURES)[number];
 
 /** Times of the year with decorations, in the order they come in, and what nature is like meanwhile. */
 const HOLIDAYS = {
-  valentines: 'winter',
+  valentines: 'spring',
   easter: 'spring',
   pride: 'summer',
   halloween: 'fall',
