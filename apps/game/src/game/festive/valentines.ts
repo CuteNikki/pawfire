@@ -81,10 +81,10 @@ class Hearts implements Moving {
   private hearts;
   private helper = new THREE.Object3D();
 
-  constructor() {
+  constructor(props: readonly Prop[]) {
     const random = createRandom(1402);
     const { count, away, margin, tries, lasts, size } = FLOATING;
-    const isOpen = openSky(away[1], margin);
+    const isOpen = openSky(away[1], margin, props);
     const material = toon({ color: '#ffffff', emissive: '#ff5f8a', emissiveIntensity: 0.35 });
     this.root = new THREE.InstancedMesh(puffyHeart(1), material, count);
     this.root.frustumCulled = false;
@@ -159,7 +159,7 @@ export const VALENTINES: Festivity = {
   strings: { colors: ['#ff6f91', '#ffe3ea', '#ff3f5f'], from: { heart: at(0, TIED, 0), heartPole: at(0, TIED, 0) } },
   bulbs,
   moving: (props) => [
-    new Hearts(),
+    new Hearts(props),
     ...props.filter(({ kind }) => kind === 'balloons').map((prop) => new Balloons(prop, BUNCH, ROSE)),
   ],
 };

@@ -12,43 +12,67 @@ const TREES: Partial<Record<PropKind, { reach: number; high: number }>> = {
   oldTree: { reach: 4.8, high: 9.3 },
   grinningTree: { reach: 1.75, high: 4.1 },
 };
-/** What else is too high to float over. */
-const POSTS = new Set<PropKind>(['sign', 'rack', 'stone', 'lighthouse', 'lanternPole']);
+/** How far everything else reaches that stands or hangs in the air, or null for as far as players can't walk. */
+const REACHES: Partial<Record<PropKind, number | null>> = {
+  tent: hypot(TENT.half, TENT.depth),
+  // To the ends of its boards
+  sign: 0.8,
+  table: 0.9,
+  rack: null,
+  post: null,
+  rock: null,
+  stone: null,
+  wreck: null,
+  lighthouse: null,
+  // With the lantern on its arm
+  lanternPole: 0.9,
+  pumpkins: 0.85,
+  heart: 1.5,
+  heartPole: 0.5,
+  balloons: 0.7,
+};
+
+/** What's only in the way of what comes out of the ground: how far that reaches. */
+const LOW: Partial<Record<PropKind, number>> = { log: 1, campfire: 1 };
 
 interface Obstacle {
   x: number;
   z: number;
-  /** How far it is from its middle to its sides, and how high up it ends, in metres. */
+  /** How far it is from its middle to its sides, in metres. */
   reach: number;
+  /** How high up it ends, for trees. */
   top: number;
-  isRoof: boolean;
 }
 
 function obstacleOf({ kind, shape, x, y, z, scale, radius }: Prop): Obstacle | null {
   const tree = TREES[kind];
-  if (tree) return { x, z, reach: tree.reach * scale, top: y + tree.high * scale, isRoof: false };
-  if (POSTS.has(kind)) return { x, z, reach: radius, top: y, isRoof: false };
-  if (kind === 'tent')
-    return { x, z, reach: hypot(TENT.half, TENT.depth) * scale, top: y + TENT.height * scale, isRoof: true };
-  if (kind !== 'shelter') return null;
-  const { half, depth, ridge } = SHELTERS[shelterKind(shape)].roof;
-  return { x, z, reach: hypot(half, depth) * scale, top: y + ridge * scale, isRoof: true };
+  if (tree) return { x, z, reach: tree.reach * scale, top: y + tree.high * scale };
+  if (kind === 'shelter') {
+    const { half, depth } = SHELTERS[shelterKind(shape)].roof;
+    return { x, z, reach: hypot(half, depth) * scale, top: 0 };
+  }
+  const reach = REACHES[kind];
+  return reach === undefined ? null : { x, z, reach: reach === null ? radius : reach * scale, top: 0 };
 }
 /** Everything in the way of what flies, up to so many metres from the middle of the island. */
 const obstacles = (within: number, more: readonly Prop[] = []) =>
   [...land.props, ...more].filter(({ x, z }) => hypot(x, z) < within).flatMap((prop) => obstacleOf(prop) ?? []);
 
-/** Tells whether a spot has nothing above it for `margin` metres around, up to `within` metres from the middle. */
-export function openSky(within: number, margin: number) {
-  const all = obstacles(within + margin);
+/** Tells whether a spot has nothing on or above it for `margin` metres around, up to `within` metres from the middle. */
+export function openSky(within: number, margin: number, more: readonly Prop[]) {
+  const low = land.props.flatMap(({ kind, x, z, scale }) => {
+    const reach = LOW[kind];
+    return reach && hypot(x, z) < within + margin ? { x, z, reach: reach * scale } : [];
+  });
+  const all = [...obstacles(within + margin, more), ...low];
   return (x: number, z: number) => all.every((one) => hypot(x - one.x, z - one.z) > one.reach + margin);
 }
 
 /** How steep the way over something is. */
 const CLIMB = 1.1;
 /** Tells how high something has to fly at a spot to get over all the trees, `above` metres from their tops. */
-export function overTrees(within: number, above: number) {
-  const trees = obstacles(within).filter(({ isRoof }) => !isRoof);
+export function overTrees(within: number, above: number, more: readonly Prop[]) {
+  const trees = obstacles(within, more).filter(({ top }) => top > 0);
   return (x: number, z: number) => {
     let height = 0;
     // For everything that flies in every picture, which Math.hypot is too slow for
@@ -61,33 +85,32 @@ export function overTrees(within: number, above: number) {
 }
 
 /** A way around the camp is made of this many parts, and this far from the middle at least and at most, in metres. */
-const WAY = { parts: 360, from: 4, to: 20, step: 0.25 };
-/** How bad it is to fly through trees, over roofs, closer or further away than wanted, and not straight ahead. */
-const COSTS = { tree: 400, roof: 5, far: 0.15, turn: 0.4 };
+const WAY = { parts: 360, from: 4, to: 24, step: 0.25 };
+/** How bad it is to fly through something, closer or further away than wanted, and not straight ahead. */
+const COSTS = { through: 400, far: 0.15, turn: 0.4 };
 
 /**
- * Ways around the camp for what's `wide` metres from its middle to its sides. They lead around trees, and over roofs
- * where there's no way around those. Each starts out `away` metres from the fire and stays as close to that as it can.
+ * Ways around the camp for what's `wide` metres from its middle to its sides, which lead around everything that stands
+ * there. Each of them stays as close to being `away` metres from the fire as it can.
  */
 export function waysAround(aways: readonly number[], wide: number, more: readonly Prop[]) {
   const { parts, from, to, step } = WAY;
   const lanes = Math.round((to - from) / step) + 1;
   const all = obstacles(to + 6, more);
-  const spotOf = (part: number, far: number) => {
+  const costs = Array.from({ length: parts }, (_, part) => {
     const turn = (part / parts) * PI * 2;
-    return [sin(turn) * far, cos(turn) * far] as const;
-  };
-  const costs = Array.from({ length: parts }, (_, part) =>
-    Float64Array.from({ length: lanes }, (__, lane) => {
-      const [x, z] = spotOf(part, from + lane * step);
+    return Float64Array.from({ length: lanes }, (__, lane) => {
+      const far = from + lane * step;
+      const [x, z] = [sin(turn) * far, cos(turn) * far];
       let cost = 0;
       for (const one of all) {
+        // For so many spots, which Math.hypot is too slow for
         const inside = one.reach + wide - Math.sqrt((x - one.x) ** 2 + (z - one.z) ** 2);
-        if (inside > 0) cost += one.isRoof ? COSTS.roof : COSTS.tree * (1 + inside);
+        if (inside > 0) cost += COSTS.through * (1 + inside);
       }
       return cost;
-    }),
-  );
+    });
+  });
 
   return aways.map((away) => {
     // Three times around, for the one in the middle to end where it started
@@ -115,32 +138,20 @@ export function waysAround(aways: readonly number[], wide: number, more: readonl
       if (i < parts * 2) fars[i - parts] = from + lane * step;
       lane = cameFrom[i]?.[lane] ?? lane;
     }
-    const smooth = (values: readonly number[], reach: number) =>
-      values.map((_, i) => {
-        let sum = 0;
-        for (let k = -reach; k <= reach; k++) sum += values[(i + k + parts) % parts] ?? 0;
-        return sum / (reach * 2 + 1);
-      });
-    const far = smooth(fars, 3);
-    const roofs = all.filter(({ isRoof }) => isRoof);
-    const lowest = far.map((one, part) => {
-      const [x, z] = spotOf(part, one);
-      return max(
-        0,
-        ...roofs.map(({ x: roofX, z: roofZ, reach, top }) => {
-          const beside = max(0, hypot(x - roofX, z - roofZ) - reach - wide);
-          return top + wide - beside * CLIMB;
-        }),
-      );
+    // Without corners
+    const smooth = fars.map((_, i) => {
+      let sum = 0;
+      for (let k = -ROUNDED; k <= ROUNDED; k++) sum += fars[(i + k + parts) % parts] ?? 0;
+      return sum / (ROUNDED * 2 + 1);
     });
-    /** Where it is for someone who looks that way from the fire, and how high it has to be there at least. */
+    /** Where it is for someone who looks that way from the fire. */
     return (turn: number) => {
       const at = (((turn / (PI * 2)) % 1) + 1) * parts;
       const [part, share] = [Math.floor(at), at % 1];
-      const mix = (values: readonly number[]) =>
-        (values[part % parts] ?? 0) * (1 - share) + (values[(part + 1) % parts] ?? 0) * share;
-      const distance = mix(far);
-      return { x: sin(turn) * distance, z: cos(turn) * distance, lowest: mix(lowest) };
+      const far = (smooth[part % parts] ?? 0) * (1 - share) + (smooth[(part + 1) % parts] ?? 0) * share;
+      return { x: sin(turn) * far, z: cos(turn) * far };
     };
   });
 }
+/** Over how many parts to both sides a way is smoothed. */
+const ROUNDED = 3;

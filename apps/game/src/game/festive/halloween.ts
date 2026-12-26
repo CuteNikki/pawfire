@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, type Prop } from '@campfire/shared';
+import { between, CAMPFIRE, createRandom, type Prop } from '@campfire/shared';
 
 import type { Bulb } from '../fairy-lights';
 import { overTrees, waysAround } from '../flyways';
-import { land } from '../here';
+import { extras, land } from '../here';
 import { fogUniforms, LOST_IN_FOG } from '../in-fog';
 import { changeShader } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
@@ -428,8 +428,9 @@ function makeGhost(material: THREE.Material, size: number) {
 const COME_OUT = [0.1, 0.5] as const;
 const out = (dark: number) => THREE.MathUtils.smoothstep(dark, ...COME_OUT);
 
-const GHOSTS = { count: 4, away: [9, 15], high: [1.6, 2.6], lap: [90, 140], size: 1.5, wide: 0.45 } as const;
-/** They drift around the camp at night, around trees and over tents, a little see-through, and look at whoever sits by the fire. */
+/** Their middle is above everyone's head, and below the strings of lights. A lap takes them so many seconds. */
+const GHOSTS = { count: 4, away: [9, 15], high: [1.75, 2.1], lap: 110, size: 1.5, wide: 0.45 } as const;
+/** They drift around the camp at night, around whatever stands there and never through each other, a little see-through, and look at whoever sits by the fire. */
 class Ghosts implements Moving {
   readonly root = new THREE.Group();
   private material = toon({
@@ -443,7 +444,7 @@ class Ghosts implements Moving {
 
   constructor(props: readonly Prop[]) {
     const random = createRandom(1031);
-    const { count, away, high, lap, size, wide } = GHOSTS;
+    const { count, away, high, size, wide } = GHOSTS;
     const ways = waysAround(
       Array.from({ length: count }, (_, i) => THREE.MathUtils.lerp(...away, i / (count - 1))),
       wide,
@@ -457,11 +458,9 @@ class Ghosts implements Moving {
       this.root.add(object);
       return {
         object,
-        start: (i / count) * PI * 2 + random(),
+        start: (i / count) * PI * 2 + random() * 0.6,
         way: ways[i],
         high: between(random, ...high),
-        /** Every other one goes the other way around. */
-        pace: ((i % 2 ? 1 : -1) * PI * 2) / between(random, ...lap),
         beat: random() * 10,
       };
     });
@@ -473,10 +472,10 @@ class Ghosts implements Moving {
     this.root.visible = there > 0;
     if (!there) return;
     this.material.opacity = there * 0.88;
-    for (const { object, start, way, high, pace, beat } of this.ghosts) {
-      const turn = start + seconds * pace;
-      const { x, z, lowest } = way?.(turn) ?? { x: 0, z: 0, lowest: 0 };
-      const y = max(lowest, max(0, land.terrainHeight(x, z)) + high) + sin(seconds * 1.1 + beat) * 0.22;
+    for (const { object, start, way, high, beat } of this.ghosts) {
+      const turn = start + (seconds / GHOSTS.lap) * PI * 2;
+      const { x, z } = way?.(turn) ?? { x: 0, z: 0 };
+      const y = max(0, land.terrainHeight(x, z)) + high + sin(seconds * 1.1 + beat) * 0.22;
       object.position.set(x, y, z);
       object.rotation.set(0.12, turn + PI + sin(seconds * 0.4 + beat) * 0.5, sin(seconds * 0.9 + beat) * 0.12);
       object.scale.setScalar(there);
@@ -492,7 +491,7 @@ const BATS = {
   count: 16,
   away: [5, 24],
   sways: 0.22,
-  high: [5.5, 11],
+  high: [5.9, 11],
   above: 0.6,
   pace: [3.2, 5.2],
   size: [0.8, 1.25],
@@ -513,7 +512,7 @@ class Bats implements Moving {
   readonly root: THREE.InstancedMesh;
   private bats;
   private time = { value: 0 };
-  private lowest = overTrees(BATS.away[1] * (1 + BATS.sways) + 6, BATS.above);
+  private lowest = overTrees(BATS.away[1] * (1 + BATS.sways) + 6, BATS.above, extras.in('halloween'));
   private helper = new THREE.Object3D();
 
   constructor() {
@@ -577,11 +576,12 @@ class Bats implements Moving {
     if (!there) return;
     const { helper } = this;
     const time = now / 1000;
+    const ground = land.terrainHeight(CAMPFIRE.x, CAMPFIRE.z);
     const spot = ({ start, pace, far, high, beat }: (typeof this.bats)[number], when: number, into: THREE.Vector3) => {
       const turn = start + when * pace;
       const reach = far * (1 + BATS.sways * sin(when * 0.7 + beat));
       const [x, z] = [sin(turn) * reach, cos(turn) * reach];
-      const y = max(this.lowest(x, z), high + sin(when * 1.3 + beat) * 0.7);
+      const y = max(this.lowest(x, z), ground + high + sin(when * 1.3 + beat) * 0.7);
       return into.set(x, y + sin(when * 3.1 + beat * 2) * 0.22, z);
     };
     const ahead = new THREE.Vector3();
