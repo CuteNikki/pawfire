@@ -1,0 +1,67 @@
+/** How many messages of someone there are at once. The oldest makes room for a new one. */
+const MOST = 4;
+/** How long a message stays, in seconds: enough to notice it, and to read that many letters a second. */
+const SHOWN = { least: 6, notice: 2, letters: 15 };
+
+/** Long ones stay longer, in seconds. */
+export const readingTime = (text: string) => Math.max(SHOWN.least, SHOWN.notice + text.length / SHOWN.letters);
+
+type Words = (string | Node)[];
+interface Bubble {
+  element: HTMLElement;
+  /** How long it still stays, in seconds. */
+  left: number;
+}
+
+function makeBubble(words: Words, whispered: boolean) {
+  const element = document.createElement('div');
+  element.className = 'player-bubble';
+  element.classList.toggle('player-bubble-whisper', whispered);
+  // The words apart from the bubble, as a cut off line would show in the bubble's padding
+  const text = document.createElement('div');
+  text.className = 'player-bubble-text';
+  text.append(...words);
+  element.append(text);
+  return element;
+}
+
+/** What someone says, above their head: the last few messages, the newest at the bottom, and below them a remark. */
+export class Bubbles {
+  private said: Bubble[] = [];
+  private remark: Bubble | null = null;
+
+  /** They go right above `below`. */
+  constructor(private below: Element) {}
+
+  get areShown() {
+    return this.said.length > 0 || this.remark !== null;
+  }
+
+  say(words: Words, seconds: number, whispered: boolean) {
+    if (this.said.length === MOST) this.said.shift()?.element.remove();
+    const element = makeBubble(words, whispered);
+    (this.remark?.element ?? this.below).before(element);
+    this.said.push({ element, left: seconds });
+  }
+
+  /** Something short about what they do, such as what they caught. There's only one, so the next takes its place. */
+  tell(words: Words, seconds: number) {
+    this.hush();
+    const element = makeBubble(words, false);
+    this.below.before(element);
+    this.remark = { element, left: seconds };
+  }
+
+  /** Takes the remark away. What was said stays. */
+  hush() {
+    this.remark?.element.remove();
+    this.remark = null;
+  }
+
+  update(seconds: number) {
+    if (this.remark && (this.remark.left -= seconds) <= 0) this.hush();
+    if (!this.said.length) return;
+    for (const bubble of this.said) if ((bubble.left -= seconds) <= 0) bubble.element.remove();
+    this.said = this.said.filter(({ left }) => left > 0);
+  }
+}

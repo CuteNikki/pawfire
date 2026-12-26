@@ -24,6 +24,7 @@ import { splitMentions } from '@/mentions';
 import { SILENT_AT } from '@/voice/hearing';
 import type { Heard } from '@/voice/sound';
 
+import { Bubbles, readingTime } from './bubbles';
 import { Cat } from './cat';
 import { dangles } from './edge';
 import { Angler } from './fishing';
@@ -40,7 +41,6 @@ import { Thrower } from './snow';
 import { POURS } from './weather';
 
 const LABEL_HEIGHT = 1.42;
-const BUBBLE_SECONDS = 6;
 /** How long the mouth still moves after a voice was heard, in seconds. */
 const MOUTH_SECONDS = 0.15;
 /** How long it shows what someone caught, in seconds. */
@@ -119,13 +119,10 @@ export class Avatar {
   private tag = document.createElement('div');
   /** Room on the label for something to click on, which then shows instead of the name. */
   private slot = document.createElement('div');
-  private bubble = document.createElement('div');
-  /** The words apart from the bubble, as a cut off line would show in the bubble's padding. */
-  private words = document.createElement('div');
   private microphone = new MicrophoneMeter();
   /** What's special about what they just caught, for the player's own. */
   news: string | null = null;
-  private bubbleTime = 0;
+  private bubbles: Bubbles;
   /** How much of the name there is to see, from 0 to 1. */
   private nameShown = 1;
   private lift = 0;
@@ -155,11 +152,6 @@ export class Avatar {
     this.thrower = new Thrower(this.cat);
     const { element } = this.label;
     element.className = 'player-label';
-    this.bubble.className = 'player-bubble';
-    this.bubble.hidden = true;
-    this.words.className = 'player-bubble-text';
-    this.bubble.append(this.words);
-    element.append(this.bubble);
     if (name) {
       this.tag.className = 'player-name';
       this.tag.textContent = name;
@@ -169,6 +161,7 @@ export class Avatar {
       this.named.append(this.tag, this.slot, this.microphone.element);
       element.append(this.named);
     } else element.append(this.microphone.element);
+    this.bubbles = new Bubbles(name ? this.named : this.microphone.element);
     this.cat.root.add(this.label);
   }
 
@@ -184,17 +177,9 @@ export class Avatar {
     return needed ? this.slot : null;
   }
 
-  /** Shows something in a bubble for a few seconds. */
-  tell(words: (string | Node)[], seconds: number, whispered = false) {
-    this.words.replaceChildren(...words);
-    this.bubble.classList.toggle('player-bubble-whisper', whispered);
-    this.bubble.hidden = false;
-    this.bubbleTime = seconds;
-  }
-
-  private hush() {
-    this.bubble.hidden = true;
-    this.bubbleTime = 0;
+  /** Shows a remark in a bubble for a few seconds. */
+  tell(words: (string | Node)[], seconds: number) {
+    this.bubbles.tell(words, seconds);
   }
 
   /** What is on their stick now, how that came about, and with whom. `now` is the server's clock. */
@@ -206,7 +191,7 @@ export class Avatar {
     else if (how === 'eat') this.skewer.eat();
     else this.skewer.stop();
     // Nobody has to be asked anymore
-    if (how === 'give') this.hush();
+    if (how === 'give') this.bubbles.hush();
     if (snack && how === 'take') this.tell([VERDICTS[stageOf(snack, now)]], CATCH_SECONDS);
   }
 
@@ -218,7 +203,7 @@ export class Avatar {
       name.textContent = part.text;
       return name;
     });
-    this.tell(words, BUBBLE_SECONDS, whispered);
+    this.bubbles.say(words, readingTime(text), whispered);
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
@@ -232,7 +217,7 @@ export class Avatar {
   protected fadeLabel(away: number, crowded: boolean) {
     const [from, until] = NAMES[this.talks ? 'talking' : crowded ? 'crowded' : 'usual'];
     const shown = Math.round(THREE.MathUtils.clamp((until - away) / (until - from), 0, 1) * PALER) / PALER;
-    this.label.visible = shown > 0 || (this.bubbleTime > 0 && away < BUBBLES_END);
+    this.label.visible = shown > 0 || (this.bubbles.areShown && away < BUBBLES_END);
     if (shown === this.nameShown) return;
     this.nameShown = shown;
     this.named.style.opacity = String(shown);
@@ -263,10 +248,7 @@ export class Avatar {
 
   /** `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from. */
   update(pose: Pose, seconds: number, time: number, view: number, moment = time) {
-    if (this.bubbleTime > 0) {
-      this.bubbleTime -= seconds;
-      if (this.bubbleTime <= 0) this.hush();
-    }
+    this.bubbles.update(seconds);
     if (this.talks) this.cat.talk(MOUTH_SECONDS);
     this.label.position.y = LABEL_HEIGHT + this.cat.taller;
     if (isInFire(land, pose) && fireNear(pose.x, pose.z).burns) this.cat.burn();
