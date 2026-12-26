@@ -7,6 +7,7 @@ import { SUN_ONLY } from '../fire-light';
 import { isFree, onGround, randomSpot, type Spot } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
+import { garland } from './balloons';
 import { at, ball, CREAM, crooked, once, part, standing, striped, type Festivity, type Moving } from './parts';
 
 const { cos, max, PI, sin } = Math;
@@ -273,7 +274,7 @@ function makeEggTree() {
   const tree = new THREE.Group();
   tree.add(standing(part(sculpt(wood, [-1.2, -0.3, -0.8], [1.2, 3.25, 1], 0.026), BARK)));
 
-  const blossoms: THREE.BufferGeometry[] = [];
+  const blossoms: Parameters<typeof garland>[0][number][] = [];
   const threads: THREE.BufferGeometry[] = [];
   BRANCHES.forEach(({ spots, down }, i) => {
     const [from, bend, tip] = [0, 1, 2].map((k) => at(...(spots[k] ?? [0, 0, 0]))) as [
@@ -286,7 +287,7 @@ function makeEggTree() {
         k < 5 ? bend.clone().lerp(tip, between(random, 0.35, 1.08)) : from.clone().lerp(bend, between(random, 0.7, 1));
       spot.add(at(between(random, -0.1, 0.1), between(random, -0.02, 0.13), between(random, -0.1, 0.1)));
       const color = ['#ffc4d8', '#ffdbe7', '#a9dc78'][k % 3] ?? PINK;
-      blossoms.push(ball(between(random, 0.1, 0.17), color, spot, [1, 0.9, 1]));
+      blossoms.push({ spot, size: between(random, 0.1, 0.17), color });
     }
     const hangs = (spot: THREE.Vector3, length: number, design: number) => {
       threads.push(
@@ -300,7 +301,7 @@ function makeEggTree() {
     if (i % 2 === 0) hangs(bend, down * 0.8, i + 2);
   });
   tree.add(
-    outlined(mergeGeometries(blossoms), toon({ vertexColors: true }), thinner(0.6), true),
+    outlined(garland(blossoms), toon({ vertexColors: true }), thinner(0.6), true),
     new THREE.Mesh(mergeGeometries(threads), toon({ vertexColors: true })),
   );
   return tree;
