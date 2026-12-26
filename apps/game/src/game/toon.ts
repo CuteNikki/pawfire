@@ -104,6 +104,25 @@ function shareShadowTone() {
 }
 shareShadowTone();
 
+/**
+ * Has every pixel skip the fires and lamps whose light doesn't get there. Three.js works them all out, also those that
+ * are off, and there are always as many of them, as each other number would need all shaders to be made anew.
+ */
+function skipDarkLights() {
+  const chunks = THREE.ShaderChunk;
+  const begin = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+  const end =
+    'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const [before, after, ...more] = chunks.lights_fragment_begin.split(begin);
+  // Already done, when this file reloads during development
+  if (after?.trimStart().startsWith('if ( directLight.visible ) {')) return;
+  if (!after?.includes(end) || more.length) throw new Error('This version of Three.js applies lamps in another way');
+  // The first one after it is that of the same light
+  chunks.lights_fragment_begin = `${before}${begin}
+    if ( directLight.visible ) {${after.replace(end, `${end}\n    }`)}`;
+}
+skipDarkLights();
+
 const INK = '#2b2030';
 export const OUTLINE_WIDTH = 0.011;
 
