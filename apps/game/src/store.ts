@@ -193,13 +193,19 @@ interface State {
 /** Whether the screen is made for fingers, as on phones. */
 const isTouchScreen = window.matchMedia('(pointer: coarse)').matches;
 
-function readSettings() {
+/** What the settings are on this device until the player changes them. */
+export const USUAL_SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
   // Phones have less to draw with, and get hot
-  const usual = { ...DEFAULT_SETTINGS, ...(isTouchScreen && QUALITIES.medium) };
+  ...(isTouchScreen && QUALITIES.medium),
+  lessMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+};
+
+function readSettings() {
   try {
-    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'), usual);
+    return parseSettings(JSON.parse(localStorage.getItem(SAVED_SETTINGS) ?? 'null'), USUAL_SETTINGS);
   } catch {
-    return usual;
+    return USUAL_SETTINGS;
   }
 }
 

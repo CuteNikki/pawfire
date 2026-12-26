@@ -9,11 +9,12 @@ export function startTheme() {
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
   const around = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const update = () => {
-    const { theme, textSize } = useStore.getState().settings;
+    const { theme, textSize, lessMotion } = useStore.getState().settings;
     const isDark = theme === 'system' ? prefersDark.matches : theme === 'dark';
     // index.html does the same for while it's loading
     document.documentElement.classList.toggle('dark', isDark);
     document.documentElement.style.setProperty('--text-scale', String(TEXT_SIZES[textSize]));
+    document.documentElement.toggleAttribute('data-calm', lessMotion);
     if (around) around.content = AROUND[isDark ? 'dark' : 'light'];
   };
   update();

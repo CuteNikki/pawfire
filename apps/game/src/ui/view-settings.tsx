@@ -3,14 +3,14 @@ import { seasonWords } from '@/season-words';
 import type { Settings } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { PickRow, Rows } from './rows';
+import { PickRow, Rows, SwitchRow } from './rows';
 
 /** When there's an aurora to see. */
 const DARK: readonly Settings['time'][] = ['sunset', 'night'];
 
 /** How the player likes to see the world, whatever it's like at the camp. */
 export function ViewSettings() {
-  const { time, weather, season, aurora, brightness, colors, theme, textSize, names } = useStore(
+  const { time, weather, season, aurora, brightness, colors, theme, textSize, names, lessMotion } = useStore(
     (state) => state.settings,
   );
 
@@ -113,6 +113,10 @@ export function ViewSettings() {
           value={names}
           onChange={(picked) => setSettings({ names: picked })}
         />
+        <SwitchRow label='Less motion' value={lessMotion} onChange={(on) => setSettings({ lessMotion: on })}>
+          For when moving pictures make you feel sick. The camera moves calmly, lightning doesn't flicker, and menus
+          open without animations.
+        </SwitchRow>
       </Rows>
     </>
   );

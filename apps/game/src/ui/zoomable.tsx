@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 
 import { Button } from '@/components/ui/button';
 import { between, centered, moved, WHOLE, ZOOM, zoomed, type View } from '@/map/view';
+import { useStore } from '@/store';
 
 /** How much closer a button brings it, and how much a step of the wheel does for each pixel it would scroll. */
 const STEP = 2;
@@ -25,7 +26,6 @@ const CLOSE = 0.0005;
 /** From here on a more detailed picture is worth it. */
 const DETAILED = 1.3;
 
-const wantsCalm = matchMedia('(prefers-reduced-motion: reduce)');
 const isAt = (a: View, b: View) =>
   Math.abs(a.zoom - b.zoom) < CLOSE && Math.abs(a.x - b.x) < CLOSE && Math.abs(a.y - b.y) < CLOSE;
 
@@ -60,7 +60,7 @@ export function Zoomable({ className, focus, children }: Props) {
   /** Right away for what's under a finger, or on the way there. */
   const go = (view: View, now = false) => {
     wanted.current = view;
-    if (now || wantsCalm.matches) show(view);
+    if (now || useStore.getState().settings.lessMotion) show(view);
     setZoom(view.zoom);
     setDetailed(view.zoom > DETAILED);
   };

@@ -3,6 +3,8 @@ export const CHOSEN = {
   /** The share of all particles that there are, from 0 to 1, also for shaders. */
   particles: { value: 1 },
   animals: true,
+  /** Whether nothing should flicker or sway the picture. */
+  lessMotion: false,
   /** Up to where they hear voices, in metres. */
   hearsUntil: 0,
 };

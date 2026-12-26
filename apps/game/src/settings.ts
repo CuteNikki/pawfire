@@ -33,6 +33,8 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   /** How large names, speech bubbles and the chat are written. */
   textSize: 'usual' | 'large' | 'largest';
+  /** For those who get sick from it, or asked their device for less of it. */
+  lessMotion: boolean;
   /** Whose names are above their heads. The player's party counts as friends. */
   names: 'everyone' | 'friends' | 'nobody';
   /** How much of the world is in the picture from top to bottom, in degrees. */
@@ -158,6 +160,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: 'usual',
   theme: 'system',
   textSize: 'usual',
+  lessMotion: false,
   names: 'everyone',
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SPEED.usual,
@@ -259,6 +262,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys' | 'micropho
   colors: ['soft', 'usual', 'vivid'],
   theme: ['system', 'light', 'dark'],
   textSize: ['usual', 'large', 'largest'],
+  lessMotion: [true, false],
   names: ['everyone', 'friends', 'nobody'],
   fieldOfView: Array.from(
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },

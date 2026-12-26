@@ -598,6 +598,7 @@ export class Game {
     CHOSEN.particles.value = SHARES[settings.particles];
     CHOSEN.animals = settings.animals;
     CHOSEN.hearsUntil = settings.hearsUntil;
+    CHOSEN.lessMotion = this.orbit.steady = settings.lessMotion;
     this.lampLights.setCount(Number(settings.lamps));
     this.sky.clouds.shown = settings.clouds;
     showLines(settings.outlines);
@@ -1382,7 +1383,7 @@ export class Game {
 
     if (this.playing) this.shiftView(1 - Math.exp(-12 * seconds));
     const eyes = this.eyes();
-    this.orbit.update(eyes, seconds);
+    this.orbit.update(eyes, seconds, !this.body.grounded);
     this.leanOver(seconds);
     this.clearView(eyes);
     this.world.boards.update(seconds, this.orbit.camera.position, this.sky.dark, this.renderer.domElement.height);

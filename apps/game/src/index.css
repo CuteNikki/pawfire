@@ -149,6 +149,12 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
   outline-offset: 3px;
 }
 
+/* Whatever comes and goes is there and gone at once, for those who want less motion */
+html[data-calm] :is(*, ::before, ::after) {
+  animation: none !important;
+  transition-duration: 0s !important;
+}
+
 /* What the game itself puts on the page, next to React */
 @layer components {
   .game-canvas {

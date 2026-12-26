@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 import type { Lightning, Weather } from '@campfire/shared';
 
+import { CHOSEN } from './chosen';
+
 const { lerp } = THREE.MathUtils;
 
 /** What a kind of weather does, each from 0 to 1. */
@@ -43,10 +45,9 @@ const FLICKERS = [
   { at: 150, bright: 0.85, fades: 90 },
   { at: 150, bright: 0.15, fades: 420 },
 ];
-/** It only glows once, slower and not as bright, for those who asked their computer for less motion. */
+/** It only glows once, slower and not as bright, for those who want less motion. */
 const CALM_FLICKER = [{ at: 0, bright: 0.3, fades: 500 }];
 const RISES = { usual: 18, calm: 220 };
-const wantsCalm = matchMedia('(prefers-reduced-motion: reduce)');
 /** How much of it is left of lightning that's as far away as it gets. */
 const FAR_FLASH = 0.3;
 /** From this much rain and wind on, from 0 to 1, there's lightning. */
@@ -102,8 +103,8 @@ export class WeatherNow {
 
 /** How bright lightning is after so many ms, from 0 to 1. */
 function glowOf(ago: number) {
-  const rises = wantsCalm.matches ? RISES.calm : RISES.usual;
-  const flickers = wantsCalm.matches ? CALM_FLICKER : FLICKERS;
+  const rises = CHOSEN.lessMotion ? RISES.calm : RISES.usual;
+  const flickers = CHOSEN.lessMotion ? CALM_FLICKER : FLICKERS;
   return flickers.reduce(
     (sum, { at, bright, fades }) =>
       ago < at

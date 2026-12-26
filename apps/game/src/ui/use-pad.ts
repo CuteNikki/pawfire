@@ -39,6 +39,8 @@ const SCROLLED = 0.3;
 const press = (type: 'keydown' | 'keyup', code: string, on: Element = document.body) =>
   on.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
 
+const scrolls = () => (useStore.getState().settings.lessMotion ? 'instant' : 'smooth');
+
 /** What is open on top, marked with `data-pad`: the last one on the page. */
 const topLayer = () => [...document.querySelectorAll<HTMLElement>('[data-pad]')].at(-1) ?? null;
 
@@ -49,7 +51,7 @@ function move(layer: HTMLElement, direction: Direction) {
   const list = layer.querySelector('[data-scroll]');
   const step = { up: -1, down: 1, left: 0, right: 0 }[direction];
   if (list && step) {
-    list.scrollBy({ top: step * list.clientHeight * SCROLLED, behavior: 'smooth' });
+    list.scrollBy({ top: step * list.clientHeight * SCROLLED, behavior: scrolls() });
     return;
   }
   const slider = layer.querySelector('[role=slider]:focus');
@@ -73,7 +75,7 @@ function move(layer: HTMLElement, direction: Direction) {
     : (layer.querySelector<HTMLElement>('[type=submit]') ?? controls[0]);
   if (!next) return;
   next.focus({ preventScroll: true });
-  boxOf(next).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  boxOf(next).scrollIntoView({ block: 'nearest', behavior: scrolls() });
 }
 
 /** The tab before or after the one that's open. */

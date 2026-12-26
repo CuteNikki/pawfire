@@ -328,6 +328,12 @@ const LOOK = { turn: 0.003, tilt: 0.0025 };
 /** The cat turns this much further than the camera would, as there's nothing else to look at. */
 const SPIN = 2.4;
 
+/**
+ * How quickly the camera goes up and down with the player. A steady one does the least of it in the air, and more the
+ * further off they get, from and to so many metres, as that's no jump anymore.
+ */
+const RISES = { least: 0.6, most: 10, from: 1.5, to: 3 };
+
 /** A camera on a string around the player: move the mouse or drag to turn, scroll to zoom. */
 export class OrbitCamera {
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900);
@@ -344,6 +350,8 @@ export class OrbitCamera {
   reversed = false;
   /** Whether it stays right with the player, who may be faster than anyone on foot. */
   keepsUp = false;
+  /** Whether it turns without a glide, and stays down when the player jumps. */
+  steady = false;
   /** Whether it can turn away from the player, up to the sky. */
   looksUp = true;
   /** Whether something else has the mouse and the fingers. */
@@ -445,17 +453,20 @@ export class OrbitCamera {
     this.shown.yaw = this.yaw - Math.atan2(Math.sin(left), Math.cos(left));
   }
 
-  update(target: THREE.Vector3, seconds: number) {
-    const glide = 1 - Math.exp(-12 * seconds);
+  update(target: THREE.Vector3, seconds: number, inAir = false) {
+    const glide = this.steady ? 1 : 1 - Math.exp(-12 * seconds);
     const { y } = this.focus;
     // Over to wherever someone washes ashore at an even pace, rather than in a flash
     const far = this.keepsUp ? 0 : Math.max(0, this.focus.distanceTo(target) - 1);
     this.focus.lerp(target, 1 - Math.exp((-18 / (1 + far * 1.5)) * seconds));
     // Gently up and down, for whoever lies down or gets up
-    if (!this.keepsUp) this.focus.y = THREE.MathUtils.lerp(y, target.y, 1 - Math.exp(-10 * seconds));
+    const { least, most, from, to } = RISES;
+    const off = THREE.MathUtils.smoothstep(Math.abs(target.y - y), from, to);
+    const rises = this.steady && inAir ? THREE.MathUtils.lerp(least, most, off) : most;
+    if (!this.keepsUp) this.focus.y = THREE.MathUtils.lerp(y, target.y, 1 - Math.exp(-rises * seconds));
     this.shown.yaw += (this.yaw - this.shown.yaw) * glide;
     this.shown.pitch += (this.pitch - this.shown.pitch) * glide;
-    this.shown.distance += (this.distance - this.shown.distance) * (1 - Math.exp(-6 * seconds));
+    this.shown.distance += (this.distance - this.shown.distance) * (this.steady ? 1 : 1 - Math.exp(-6 * seconds));
 
     const { yaw, distance } = this.shown;
     const pitch = Math.max(this.shown.pitch, PITCH.low);
