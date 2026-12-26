@@ -31,7 +31,7 @@ interface Group {
   /** The first one leads. */
   members: Member[];
   /** Who has been invited, by their account, and by which account. */
-  invited: Map<string, { name: string; by: string }>;
+  invited: Map<string, { name: string; look: Look; by: string }>;
   /** The accounts of those the leader took out, who can't come back without an invite. */
   removed: Set<string>;
   /** Whether anyone can join. */
@@ -49,6 +49,9 @@ export type GiveVoice = (
   account: string | null,
   send: (event: ServerEvent) => void,
 ) => void;
+
+/** What the news say about whom they are about. */
+const faceOf = (one?: { name: string; look: Look }) => ({ name: one?.name ?? '', look: one?.look ?? null });
 
 /** How many public parties are shown. */
 const MOST_SHOWN = 50;
@@ -200,8 +203,8 @@ export class Parties {
     for (const { account, comesAlong } of others) {
       const visit = this.friends.where(account);
       if (!visit || visit.camp === to) continue;
-      if (comesAlong) visit.send({ type: 'follow', name: leader.name, camp: { code, name } });
-      else if (isAsked) this.tell(account, { kind: 'called', name: leader.name, camp: name });
+      if (comesAlong) visit.send({ type: 'follow', name: leader.name, look: leader.look, camp: { code, name } });
+      else if (isAsked) this.tell(account, { kind: 'called', ...faceOf(leader), camp: name });
     }
   }
 
@@ -226,7 +229,7 @@ export class Parties {
     group.isPublic = isPublic;
     // It would be gone at once if they are the only one
     group.stays = true;
-    this.tellAll(group, { kind: isPublic ? 'public' : 'private', name: group.members[0]?.name ?? '' });
+    this.tellAll(group, { kind: isPublic ? 'public' : 'private', ...faceOf(group.members[0]) });
     return true;
   }
 
@@ -235,8 +238,8 @@ export class Parties {
     const group = this.ledBy(account);
     if (!group) return false;
     this.groups.delete(group);
-    const name = group.members[0]?.name ?? '';
-    for (const member of group.members) this.tell(member.account, { kind: 'ended', name });
+    const leader = faceOf(group.members[0]);
+    for (const member of group.members) this.tell(member.account, { kind: 'ended', ...leader });
     for (const other of group.invited.keys()) this.tell(other);
     return true;
   }
@@ -334,10 +337,10 @@ export class Parties {
     if (group && group.members.length + group.invited.size >= PARTY_SIZE) return 'full';
     group ??= this.begin(account) ?? undefined;
     if (!group) return 'gone';
-    group.invited.set(other, { name: visit.name, by: account });
+    group.invited.set(other, { name: visit.name, look: visit.look, by: account });
     this.tellAll(group);
     const by = group.members.find((member) => member.account === account);
-    this.tell(other, { kind: 'invited', name: by?.name ?? '' });
+    this.tell(other, { kind: 'invited', ...faceOf(by) });
     return 'invited';
   }
 
@@ -364,7 +367,7 @@ export class Parties {
     this.quit(account);
     group.members.push(me);
     this.give(group, me);
-    this.tellAll(group, { kind: 'joined', name: me.name }, account);
+    this.tellAll(group, { kind: 'joined', ...faceOf(me) }, account);
     return 'joined';
   }
 
@@ -374,7 +377,7 @@ export class Parties {
     if (!group || !invited) return;
     group.invited.delete(account);
     this.tell(account);
-    this.tell(invited.by, { kind: 'declined', name: invited.name });
+    this.tell(invited.by, { kind: 'declined', ...faceOf(invited) });
     this.endIfAlone(group);
   }
 
@@ -402,7 +405,7 @@ export class Parties {
     const { group } = mine;
     group.members = [other, ...group.members.filter((member) => member !== other)];
     group.camp = this.friends.where(other.account)?.camp ?? null;
-    this.tellAll(group, { kind: 'promoted', name: other.name });
+    this.tellAll(group, { kind: 'promoted', ...faceOf(other) });
     return true;
   }
 
@@ -427,8 +430,8 @@ export class Parties {
     // Whoever leads next has everyone where they are
     const [next] = group.members;
     if (led && next) group.camp = this.friends.where(next.account)?.camp ?? null;
-    this.tell(member.account, kind === 'removed' ? { kind, name: '' } : null);
-    this.tellAll(group, { kind: 'left', name: member.name });
+    this.tell(member.account, kind === 'removed' ? { kind, ...faceOf() } : null);
+    this.tellAll(group, { kind: 'left', ...faceOf(member) });
     this.endIfAlone(group);
   }
 

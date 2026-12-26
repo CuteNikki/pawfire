@@ -302,11 +302,11 @@ export type ServerEvent =
   /** What lets them hear their party and talk to it, on servers with voice chat. */
   | ({ type: 'party-voice'; party: string; member: string } & VoicePass)
   /** The leader of their party went to another camp, so they go there too. */
-  | { type: 'follow'; name: string; camp: { code: string | null; name: string } }
+  | { type: 'follow'; name: string; look: Look; camp: { code: string | null; name: string } }
   /** What lets them into the camp's voice chat, on servers that have one. */
   | ({ type: 'voice' } & VoicePass)
   /** The server didn't accept a move: go back here. Or someone who looks after the game, `by` name, put them there. */
-  | { type: 'correct'; pose: Pose; by?: string }
+  | { type: 'correct'; pose: Pose; by?: string; look?: Look }
   /** Someone looks after the game, or doesn't anymore. They hear themselves what it lets them do, and whether a developer has just decided it. */
   | { type: 'role'; id: string; role: Role | null; mayChange?: boolean; isNew?: boolean }
   /** Whether nobody sees them, and whether they can fly. */
@@ -316,7 +316,7 @@ export type ServerEvent =
   /** Something was done about them, `until` when, or it was `lifted`. */
   | ({ type: 'measure'; measure: Measure; until: number | null; lifted: boolean } & Because)
   /** For those who look after the game: how many reports there are to look at, and what the new one is. */
-  | { type: 'reports'; open: number; news: { name: string; by: string } | null }
+  | { type: 'reports'; open: number; news: { name: string; by: string; look: Look } | null }
   /** From the developers to everyone. */
   | { type: 'announcement'; text: string };
 

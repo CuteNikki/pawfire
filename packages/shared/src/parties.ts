@@ -64,6 +64,8 @@ export type PartyJoinResult = 'joined' | 'full' | 'gone';
 export interface PartyNews {
   kind: 'invited' | 'joined' | 'left' | 'declined' | 'removed' | 'promoted' | 'called' | 'public' | 'private' | 'ended';
   name: string;
+  /** Of whoever has that name. */
+  look: Look | null;
   /** Where the leader wants everyone. */
   camp?: string;
 }

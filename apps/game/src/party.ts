@@ -1,5 +1,6 @@
 import {
   BROWSER_HEADER,
+  type Look,
   type Party,
   type PartyInviteResult,
   type PartyJoinResult,
@@ -9,7 +10,7 @@ import {
 
 import { FAILED, relationTo, send as sendAs } from './friends';
 import { readBrowser } from './storage';
-import { addLine, useStore } from './store';
+import { addAbout, addLine, useStore, whoIs, type Sender } from './store';
 
 /** Whether the player is in the menu that the game opens with, where they can have a party already. */
 export const isInMenu = ({ phase } = useStore.getState()) => phase === 'menu' || phase === 'joining';
@@ -32,6 +33,7 @@ export function hasParties() {
 interface Known {
   id: string;
   name: string;
+  look?: Look | null;
 }
 
 /** The others in the player's party. */
@@ -40,8 +42,9 @@ export const partyOthers = ({ party }: { party: Party | null } = useStore.getSta
 export const isLeader = ({ party }: { party: Party | null } = useStore.getState()) =>
   party !== null && party.leader === party.you;
 
-const fail = (text = FAILED) => {
-  addLine(null, text, 'error');
+const fail = (text = FAILED, who?: Sender) => {
+  if (who) addAbout(who, text, 'error');
+  else addLine(null, text, 'error');
   return false;
 };
 
@@ -53,39 +56,44 @@ export function partyAsk(player: string, { party }: { party: Party | null }) {
 }
 
 /** Invites someone at the camp, or a friend by the id of the friendship, and tells in the chat how it went, as do all of these. */
-export async function inviteToParty({ id, name }: Known) {
-  if (relationTo(id) === 'blocked') return fail(`You blocked ${name}. Unblock them first`);
+export async function inviteToParty({ id, name, look }: Known) {
+  const who = whoIs(id, name, look);
+  if (relationTo(id) === 'blocked') return fail('You blocked {name}. Unblock them first', who);
   const answer = await send('POST', `${ADDRESS}/invites`, { who: id });
   const result = answer?.['result'] as PartyInviteResult | undefined;
   if (result === 'invited') {
-    addLine(null, `You invited ${name} to your party`);
+    addAbout(who, 'You invited {name} to your party');
     return true;
   }
   if (!result) return fail();
   const problems = {
-    already: `${name} is in your party already, or hasn't answered yet`,
+    already: "{name} is in your party already, or hasn't answered yet",
     full: 'There is no room for more in your party',
-    gone: `${name} isn't there right now`,
-    closed: `${name} doesn't take invites to parties`,
+    gone: "{name} isn't there right now",
+    closed: "{name} doesn't take invites to parties",
   };
-  return fail(problems[result]);
+  return fail(problems[result], who);
 }
 
-function joined(answer: Record<string, unknown> | null, name: string) {
+async function join(who: Sender, answering: Promise<Record<string, unknown> | null>) {
+  const answer = await answering;
   const result = answer?.['result'] as PartyJoinResult | undefined;
   if (result === 'joined') {
-    addLine(null, `You joined the party of ${name}`);
+    addAbout(who, 'You joined the party of {name}');
     return true;
   }
   if (!result) return fail();
-  return fail(result === 'full' ? 'There is no room in that party anymore' : `${name} isn't in a party you can join`);
+  return fail(
+    result === 'full' ? 'There is no room in that party anymore' : "{name} isn't in a party you can join",
+    who,
+  );
 }
 /** A public one, or one that the player is invited to. */
-export const joinParty = async ({ id, name }: Known) => joined(await send('PUT', `${PARTIES}/${id}`), name);
+export const joinParty = ({ id, name, look }: Known) => join(whoIs(id, name, look), send('PUT', `${PARTIES}/${id}`));
 /** The one that someone at the camp or a friend is in. An invitation goes by its party instead. */
 export async function joinPartyOf({ id, name }: Known) {
   if (useStore.getState().partyInvites.some((invite) => invite.id === id)) return joinParty({ id, name });
-  return joined(await send('POST', PARTIES, { who: id }), name);
+  return join(whoIs(id, name), send('POST', PARTIES, { who: id }));
 }
 
 /** Those that anyone can join, or null if they can't be read. */
@@ -123,18 +131,18 @@ export const callParty = async () => {
 export const setComesAlong = (comesAlong: boolean) => change('PUT', '', { comesAlong });
 
 /** Tells in the chat what happened. */
-export function hearFromParty({ kind, name, camp }: PartyNews) {
+export function hearFromParty({ kind, name, look, camp }: PartyNews) {
   const lines = {
-    invited: `${name} invites you to their party. Answer in the list of players`,
-    joined: `${name} joined the party`,
-    left: `${name} left the party`,
-    declined: `${name} doesn't want to join the party right now`,
+    invited: '{name} invites you to their party. Answer in the list of players',
+    joined: '{name} joined the party',
+    left: '{name} left the party',
+    declined: "{name} doesn't want to join the party right now",
     removed: "You aren't in the party anymore",
-    promoted: isLeader() ? 'You lead the party now' : `${name} leads the party now`,
-    called: `${name} wants everyone at ${camp}. Go there under Menu > Party`,
+    promoted: isLeader() ? 'You lead the party now' : '{name} leads the party now',
+    called: `{name} wants everyone at ${camp}. Go there under Menu > Party`,
     public: 'Anyone can join the party now',
     private: 'The party is only for those with an invite now',
-    ended: `${name} ended the party`,
+    ended: '{name} ended the party',
   };
-  addLine(null, lines[kind]);
+  addAbout(whoIs(null, name, look), lines[kind]);
 }

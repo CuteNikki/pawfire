@@ -44,7 +44,7 @@ import type { Device } from './device';
 import type { AtBoard } from './game/at-table';
 import type { Neighbor, Offer } from './game/game';
 import { readLayout, type Layout } from './layout';
-import { splitMentions, type Part } from './mentions';
+import { splitMentions, withName, type Part } from './mentions';
 import { isGraphicsKept } from './quality';
 import { SEASON_WORDS, seasonWords } from './season-words';
 import type { Session } from './session';
@@ -102,7 +102,7 @@ export interface ChatLine {
   key: number;
   /** Nobody, for what the game itself says. */
   from: Sender | null;
-  /** Whoever comes or goes, for the game to say so next to their face. */
+  /** Whom it's about, for the game to say so next to their face. */
   who?: Sender | undefined;
   /** What goes above what the game says, or next to the name of whoever wrote it: "whispers to you". */
   title: string | null;
@@ -345,22 +345,19 @@ let lineKey = 0;
 /** Something that the game says, with a title above it or without one. */
 export const addLine = (title: string | null, text: string, tone?: Tone) => add({ from: null, title, tone }, text);
 
+/**
+ * Something that the game says about someone, next to their face. Their name goes where the text has `{name}`. Without
+ * that, it isn't about them after all, and there's no face.
+ */
+export function addAbout(who: Sender, text: string, tone?: Tone) {
+  const parts = withName(text, who.name);
+  if (parts.some(({ mention }) => mention)) addParts({ from: null, who, title: null, tone, parts });
+  else addLine(null, text, tone);
+}
+
 // Names are found now, as they may be gone later
 const add = (line: Pick<ChatLine, 'from' | 'title' | 'tone'>, text: string) =>
   addParts({ ...line, parts: splitMentions(text, Object.values(useStore.getState().players)) });
-
-/** Someone comes or goes. */
-const addComing = (who: Sender, tone: 'joined' | 'left') =>
-  addParts({
-    from: null,
-    who,
-    title: null,
-    tone,
-    parts: [
-      { text: who.name, mention: true },
-      { text: ` ${tone}`, mention: false },
-    ],
-  });
 
 function addParts(line: Omit<ChatLine, 'key'>) {
   const { from, title, parts } = line;
@@ -374,28 +371,35 @@ function addParts(line: Omit<ChatLine, 'key'>) {
   });
 }
 
-/** Someone at the camp who writes something. */
-function senderAt(player: string | null, name: string, look: Look | null = null): Sender {
-  const { players } = useStore.getState();
-  return { name, player, portrait: (player && players[player]?.portrait) || null, look };
+/**
+ * Someone the player hears from or about, by their id at the camp, in the party, or that of a friendship or an invite.
+ * They may be somewhere else, and be gone by the time it's said, so ask for them before doing something about it.
+ */
+export function whoIs(id: string | null, name: string, look: Look | null = null): Sender {
+  const { players, party, partyInvites, friends } = useStore.getState();
+  const { friends: made = [], asking = [], asked = [], blocked = [] } = friends ?? {};
+  const known = [...(party?.members ?? []), ...made, ...asking, ...asked, ...blocked];
+  const one = id === null ? undefined : known.find((other) => other.id === id || other.player === id);
+  const player = id !== null && id in players ? id : (one?.player ?? null);
+  return {
+    name,
+    player,
+    portrait: (player && players[player]?.portrait) || null,
+    look: look ?? one?.look ?? partyInvites.find((invite) => invite.id === id)?.look ?? null,
+  };
 }
 
-/** Someone of the player's party, who can be at another camp. */
-function memberOf({ id, name }: { id: string; name: string }) {
-  const member = useStore.getState().party?.members.find((one) => one.id === id);
-  return senderAt(member?.player ?? null, name, member?.look);
-}
-
-/** The same for a friend. */
-function friendOf({ friend: id, name }: { friend: string; name: string }) {
-  const friend = useStore.getState().friends?.friends.find((one) => one.id === id);
-  return senderAt(friend?.player ?? null, name, friend?.look);
+/** Something that someone at the camp does, who may just have left. */
+export function addDone(id: string, what: string, tone?: Tone) {
+  const name = useStore.getState().players[id]?.name;
+  if (name === undefined) addLine(null, `Someone ${what}`, tone);
+  else addAbout(whoIs(id, name), `{name} ${what}`, tone);
 }
 
 /** The player, who sees what they whisper too. */
 const yourself = () => {
   const { you, players, name, look } = useStore.getState();
-  return senderAt(you, (you && players[you]?.name) || name, look);
+  return whoIs(you, (you && players[you]?.name) || name, look);
 };
 
 export function setPortrait(id: string, portrait: string) {
@@ -454,11 +458,11 @@ export function applyEvent(event: ServerEvent) {
       useStore.setState({
         players: { ...players, [event.player.id]: someoneOf(event.player) },
       });
-      if (!isAtHub()) addComing(senderAt(event.player.id, event.player.name, event.player.look), 'joined');
+      if (!isAtHub()) addAbout(whoIs(event.player.id, event.player.name, event.player.look), '{name} joined', 'joined');
       break;
     case 'left': {
       const { [event.id]: gone, ...rest } = players;
-      if (gone && !isAtHub()) addComing(senderAt(event.id, gone.name), 'left');
+      if (gone && !isAtHub()) addAbout(whoIs(event.id, gone.name), '{name} left', 'left');
       useStore.setState({ players: rest });
       break;
     }
@@ -466,20 +470,20 @@ export function applyEvent(event: ServerEvent) {
       if (event.id === null) break;
       const { zone } = event.campTime;
       const time = clockTime(event.campTime.hour);
-      const who = players[event.id]?.name ?? 'Someone';
-      if (event.set) addLine(null, `${who} set the time to ${time}${zone ? `, as in ${placeOf(zone)}` : ''}`);
-      else addLine(null, event.campTime.moves ? `${who} let time go on` : `${who} stopped the time at ${time}`);
+      if (event.set) addDone(event.id, `set the time to ${time}${zone ? `, as in ${placeOf(zone)}` : ''}`);
+      else addDone(event.id, event.campTime.moves ? 'let time go on' : `stopped the time at ${time}`);
       break;
     }
     case 'weather':
-      addLine(null, `${players[event.id]?.name ?? 'Someone'} ${CALLED[event.change]}`);
+      addDone(event.id, CALLED[event.change]);
       break;
     case 'rule':
-      addLine(null, `${players[event.id]?.name ?? 'Someone'} set ${event.rule} to ${ruleText(event.value)}`);
+      addDone(event.id, `set ${event.rule} to ${ruleText(event.value)}`);
       break;
     case 'season': {
       const { id, change, campSeason } = event;
-      addLine(null, id ? `${players[id]?.name ?? 'Someone'} ${TURNED[change]}` : SEASON_WORDS[campSeason.season].began);
+      if (id) addDone(id, TURNED[change]);
+      else addLine(null, SEASON_WORDS[campSeason.season].began);
       break;
     }
     case 'role': {
@@ -503,14 +507,16 @@ export function applyEvent(event: ServerEvent) {
       break;
     case 'reports':
       useStore.setState({ reports: event.open });
-      if (event.news)
-        addLine(null, `${event.news.by} reported ${event.news.name}. Look under Menu > Moderation`, 'news');
+      if (event.news) {
+        const { by, look, name } = event.news;
+        addAbout(whoIs(null, by, look), `{name} reported ${name}. Look under Menu > Moderation`, 'news');
+      }
       break;
     case 'announcement':
       addLine('Pawfire', event.text, 'news');
       break;
     case 'correct':
-      if (event.by) addLine(null, `${event.by} brought you here`);
+      if (event.by) addAbout(whoIs(null, event.by, event.look), '{name} brought you here');
       break;
     case 'party':
       useStore.setState({
@@ -520,25 +526,25 @@ export function applyEvent(event: ServerEvent) {
       });
       break;
     case 'party-chat':
-      add({ from: memberOf(event), title: 'to the party', tone: 'party' }, event.text);
+      add({ from: whoIs(event.id, event.name), title: 'to the party', tone: 'party' }, event.text);
       break;
     case 'friend-chat':
       if (event.sent) add({ from: yourself(), title: `whispers to ${event.name}`, tone: 'whisper' }, event.text);
-      else add({ from: friendOf(event), title: 'whispers to you', tone: 'whisper' }, event.text);
+      else add({ from: whoIs(event.friend, event.name), title: 'whispers to you', tone: 'whisper' }, event.text);
       if (!event.sent) useStore.setState({ lastWhisper: event.friend });
       break;
     case 'friend-missed': {
       const name = useStore.getState().friends?.friends.find(({ id }) => id === event.friend)?.name ?? 'Your friend';
       const why = event.why === 'away' ? "isn't playing right now" : "doesn't take whispers right now";
-      addLine(null, `${name} ${why}, so they didn't get that`, 'error');
+      addAbout(whoIs(event.friend, name), `{name} ${why}, so they didn't get that`, 'error');
       break;
     }
     case 'chat':
-      if (event.to === undefined) add({ from: senderAt(event.id, event.name), title: null }, event.text);
+      if (event.to === undefined) add({ from: whoIs(event.id, event.name), title: null }, event.text);
       else if (event.id === you)
         add({ from: yourself(), title: `whispers to ${players[event.to]?.name}`, tone: 'whisper' }, event.text);
       else {
-        add({ from: senderAt(event.id, event.name), title: 'whispers to you', tone: 'whisper' }, event.text);
+        add({ from: whoIs(event.id, event.name), title: 'whispers to you', tone: 'whisper' }, event.text);
         useStore.setState({ lastWhisper: event.id });
       }
   }

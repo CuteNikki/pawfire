@@ -238,13 +238,13 @@ export class Moderation {
         }
         this.heading.set(visit.visitor.id, event.to);
         const { code, name } = other.camp.about;
-        visit.send({ type: 'follow', name: other.name, camp: { code, name } });
+        visit.send({ type: 'follow', name: other.name, look: other.look, camp: { code, name } });
         return;
       }
       case 'bring': {
         const other = this.visits.get(event.who);
         if (other?.camp !== visit.camp || !outranks(role, other.visitor?.role ?? null)) return;
-        visit.camp.putBeside(event.who, player, visit.name);
+        visit.camp.putBeside(event.who, player, visit);
         return;
       }
       case 'announce':
@@ -380,11 +380,11 @@ export class Moderation {
       this.reported.delete(pair);
       throw error;
     }
-    await this.tellStaff({ name: other.name, by: me.name });
+    await this.tellStaff({ name: other.name, by: me.name, look: me.look });
     return 'done';
   }
 
-  private async tellStaff(news: { name: string; by: string } | null) {
+  private async tellStaff(news: { name: string; by: string; look: Look } | null) {
     const open = await this.store.countReports();
     for (const { visitor, send } of this.visits.values()) if (visitor?.role) send({ type: 'reports', open, news });
   }

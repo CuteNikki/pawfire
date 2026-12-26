@@ -34,6 +34,7 @@ import {
   type ClientEvent,
   type Dance,
   type Food,
+  type Look,
   type Player,
   type Point,
   type Pose,
@@ -206,8 +207,8 @@ export class Camp {
     }
   }
 
-  /** Takes someone somewhere else at once. `by` is the name of who did that, if it wasn't themselves. */
-  private putAt(member: Member, pose: Pose, by?: string) {
+  /** Takes someone somewhere else at once. `by` is who did that, if it wasn't themselves. */
+  private putAt(member: Member, pose: Pose, by?: { name: string; look: Look }) {
     const { player } = member;
     this.dropLine(member);
     this.takeOff(player);
@@ -217,7 +218,7 @@ export class Camp {
     player.emote = player.dance = null;
     member.movedAt = this.turn;
     // Where they looked before doesn't matter there
-    member.send({ type: 'correct', pose, ...(by !== undefined && { by }) });
+    member.send({ type: 'correct', pose, ...(by && { by: by.name, look: by.look }) });
   }
 
   /** What events tell about it. */
@@ -365,8 +366,8 @@ export class Camp {
     return this.members.get(id)?.hidden === true;
   }
 
-  /** Puts someone next to someone else. `by` is the name of who did that, if it wasn't themselves. */
-  putBeside(id: string, to: string, by?: string) {
+  /** Puts someone next to someone else. `by` is who did that, if it wasn't themselves. */
+  putBeside(id: string, to: string, by?: { name: string; look: Look }) {
     const member = this.members.get(id);
     const other = this.members.get(to);
     if (!member || !other || member === other) return false;

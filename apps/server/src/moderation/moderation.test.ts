@@ -239,7 +239,7 @@ describe.skipIf(!url)('moderation', () => {
     expect(await moderation.report('guests', 'ben', because)).toBe('done');
     expect(await moderation.report('nobody', 'ben', because)).toBe('gone');
     expect(await moderation.report(people.ben, 'ben', because)).toBe('gone');
-    expect(mod.heard.at(-1)).toEqual({ type: 'reports', open: 2, news: { name: 'ben', by: 'guest' } });
+    expect(mod.heard.at(-1)).toMatchObject({ type: 'reports', open: 2, news: { name: 'ben', by: 'guest', look: {} } });
     expect(ben.heard.some(({ type }) => type === 'reports')).toBe(false);
 
     const { reports, playing, moderators } = await moderation.answer(visitorOf('mod'));
@@ -292,7 +292,12 @@ describe.skipIf(!url)('moderation', () => {
     expect(mod.heard.length).toBe(length);
 
     moderation.handle('mod', { type: 'go-to', to: 'ben' });
-    expect(mod.heard.at(-1)).toEqual({ type: 'follow', name: 'ben', camp: { code: 'BCDFGH', name: 'Cozy corner' } });
+    expect(mod.heard.at(-1)).toMatchObject({
+      type: 'follow',
+      name: 'ben',
+      look: {},
+      camp: { code: 'BCDFGH', name: 'Cozy corner' },
+    });
     const there = visit('mod', annas, { player: 'mod again' });
     moderation.arrive('mod again');
     expect(there.heard.at(-1)?.type).toBe('correct');

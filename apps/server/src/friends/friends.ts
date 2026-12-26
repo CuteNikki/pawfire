@@ -136,7 +136,7 @@ export class Friends {
     if (account === null) return;
     const isBack = !wasHere && this.now() - (this.left.get(account) ?? -Infinity) > AWAY;
     this.left.delete(account);
-    await this.tellOthers(account, isBack ? { kind: 'online', name: visit.name } : null);
+    await this.tellOthers(account, isBack ? { kind: 'online', name: visit.name, look: visit.look } : null);
     this.tell(account, null);
   }
 
@@ -373,7 +373,8 @@ export class Friends {
       closed: this.known.get(other.account)?.privacy.friendRequests === false,
     });
     if (result === 'friends') this.befriend(account, other.account);
-    if (heard) this.tell(other.account, { kind: result === 'friends' ? 'accepted' : 'asked', name: me.name });
+    if (heard)
+      this.tell(other.account, { kind: result === 'friends' ? 'accepted' : 'asked', name: me.name, look: me.look });
     return result;
   }
 
@@ -382,7 +383,8 @@ export class Friends {
     const other = await this.store.accept(account, id);
     if (!other) return false;
     this.befriend(account, other);
-    this.tell(other, { kind: 'accepted', name: await this.nameOf(account) });
+    const look = this.where(account)?.look ?? null;
+    this.tell(other, { kind: 'accepted', name: await this.nameOf(account), look });
     return true;
   }
 
@@ -412,7 +414,7 @@ export class Friends {
     const friend = await this.friendOf(account, id);
     if (!me?.camp || !friend || !this.seesOnline(account, friend) || !this.takes(friend).campInvites) return false;
     this.invites.set(account + friend, me.camp);
-    this.tell(friend, { kind: 'invited', name: me.name, camp: me.camp.about.name });
+    this.tell(friend, { kind: 'invited', name: me.name, look: me.look, camp: me.camp.about.name });
     return true;
   }
 

@@ -61,7 +61,7 @@ import {
 } from '@/party';
 import { SEASON_WORDS } from '@/season-words';
 import type { Session } from '@/session';
-import { addLine, myRole, useStore, type Whispered } from '@/store';
+import { addAbout, addLine, myRole, useStore, whoIs, type Whispered } from '@/store';
 
 import { statusOf } from './friends';
 import { keepsFocus } from './keep-focus';
@@ -91,8 +91,8 @@ function showFriends() {
   if (!hasAccount()) return;
   const { friends = [], asking = [] } = useStore.getState().friends ?? {};
   if (!friends.length && !asking.length) addLine(null, 'No friends here yet. /friend add @name asks someone');
-  for (const { name } of asking) addLine(null, `${name} wants to be friends: /friend accept ${name}`);
-  for (const friend of friends) addLine(null, `${friend.name}: ${statusOf(friend)}`);
+  for (const { id, name } of asking) addAbout(whoIs(id, name), `{name} wants to be friends: /friend accept ${name}`);
+  for (const friend of friends) addAbout(whoIs(friend.id, friend.name), `{name}: ${statusOf(friend)}`);
 }
 
 const NO_PARTY = "You aren't in a party. /party create starts one";
@@ -100,17 +100,20 @@ const NO_PARTY = "You aren't in a party. /party create starts one";
 function showParty() {
   if (!hasParties()) return;
   const { party, partyInvites } = useStore.getState();
-  for (const { name } of partyInvites) addLine(null, `${name} invites you to their party: /party join ${name}`);
+  for (const { id, name } of partyInvites)
+    addAbout(whoIs(id, name), `{name} invites you to their party: /party join ${name}`);
   if (!party && !partyInvites.length) addLine(null, NO_PARTY);
   for (const member of party?.members ?? []) {
     const leads = member.id === party?.leader ? ', leads the party' : '';
-    addLine(null, `${member.name}: ${member.id === party?.you ? 'You' : whereIs(member)}${leads}`);
+    const where = member.id === party?.you ? 'You' : whereIs(member);
+    addAbout(whoIs(member.id, member.name), `{name}: ${where}${leads}`);
   }
 }
 
 /** Changes something about someone, and says how it went. */
-async function tell(action: Promise<boolean>, done: string) {
-  if (await action) addLine(null, done);
+async function tell({ id, name }: Whispered, action: Promise<boolean>, done: string) {
+  const who = whoIs(id, name);
+  if (await action) addAbout(who, done);
   else addLine(null, "That didn't work. Try again in a moment.", 'error');
 }
 
@@ -290,11 +293,11 @@ export function ChatField({ session }: { session: Session }) {
     input.current?.blur();
     const { to } = asked;
     if (asked.name === 'block') void blockPlayer(to.id, to.name);
-    else if (asked.name !== 'friend') void tell(unblock(to), `You unblocked ${to.name}`);
+    else if (asked.name !== 'friend') void tell(to, unblock(to), 'You unblocked {name}');
     else if (asked.action === 'add') void askFriend(to.id, to.name);
-    else if (asked.action === 'accept') void tell(acceptFriend(to), `You and ${to.name} are friends now`);
-    else if (asked.action === 'decline') void tell(dropFriend(to), `You said no to ${to.name}`);
-    else void tell(dropFriend(to), `You removed ${to.name}`);
+    else if (asked.action === 'accept') void tell(to, acceptFriend(to), 'You and {name} are friends now');
+    else if (asked.action === 'decline') void tell(to, dropFriend(to), 'You said no to {name}');
+    else void tell(to, dropFriend(to), 'You removed {name}');
   };
 
   const setParty = (asked: Extract<Asked, { name: 'party' }>) => {
@@ -436,12 +439,12 @@ export function ChatField({ session }: { session: Session }) {
     }
     const to = asked?.to ?? whisperTo;
     if (to && relationTo(to.id) === 'blocked') {
-      addLine(null, `You blocked ${to.name}. Unblock them first`, 'error');
+      addAbout(whoIs(to.id, to.name), 'You blocked {name}. Unblock them first', 'error');
       return;
     }
     if (asked) useStore.setState({ whisperTo: to, toParty: false });
     if (to && !players[to.id] && !to.friend) {
-      addLine(null, `${to.name} isn't here anymore`, 'error');
+      addAbout(whoIs(to.id, to.name), "{name} isn't here anymore", 'error');
       return;
     }
     const message = cleanText(asked?.text ?? text, MAX_CHAT_LENGTH);

@@ -31,3 +31,10 @@ export function splitMentions(text: string, people: readonly { name: string }[])
   if (done < text.length) parts.push({ text: text.slice(done), mention: false });
   return parts;
 }
+
+/** What the game says about someone, with their name wherever the text has `{name}`. */
+export const withName = (text: string, name: string): Part[] =>
+  text
+    .split(/(\{name\})/)
+    .filter((piece) => piece !== '')
+    .map((piece) => (piece === '{name}' ? { text: name, mention: true } : { text: piece, mention: false }));

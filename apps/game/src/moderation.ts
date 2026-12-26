@@ -16,7 +16,7 @@ import {
 
 import { FAILED, send } from './friends';
 import { readBrowser } from './storage';
-import { addLine, useStore } from './store';
+import { addAbout, addLine, useStore, whoIs } from './store';
 
 const ADDRESS = '/api/moderation';
 const KEPT_OUT = '/api/camps/mine/kept-out';
@@ -77,28 +77,29 @@ export async function readModeration() {
   return found;
 }
 
-const DONE: Record<Measure, (name: string) => string> = {
-  warn: (name) => `You warned ${name}`,
-  kick: (name) => `You sent ${name} out`,
-  chat: (name) => `${name} can't write anymore`,
-  voice: (name) => `${name} can't talk anymore`,
-  game: (name) => `${name} is banned`,
+const DONE: Record<Measure, string> = {
+  warn: 'You warned {name}',
+  kick: 'You sent {name} out',
+  chat: "{name} can't write anymore",
+  voice: "{name} can't talk anymore",
+  game: '{name} is banned',
 };
 
 /** Does something about someone who plays, or whom a report is about, and tells in the chat how it went. */
 export async function takeMeasure(target: { player: string } | { report: string }, name: string, asked: MeasureAsked) {
+  const who = whoIs('player' in target ? target.player : null, name);
   const answer = await send('POST', `${ADDRESS}/measures`, { ...target, ...asked });
   const result = answer?.['result'] as MeasureResult | undefined;
   if (result === 'done') {
-    addLine(null, DONE[asked.measure](name));
+    addAbout(who, DONE[asked.measure]);
     return true;
   }
   const problems = {
-    gone: isBan(asked.measure) ? `${name} can't be found anymore` : `${name} isn't playing anymore`,
-    staff: `${name} looks after the game too`,
-    guest: `${name} plays without an account, so nobody hears them`,
+    gone: isBan(asked.measure) ? "{name} can't be found anymore" : "{name} isn't playing anymore",
+    staff: '{name} looks after the game too',
+    guest: '{name} plays without an account, so nobody hears them',
   };
-  addLine(null, result ? problems[result] : FAILED, 'error');
+  addAbout(who, result ? problems[result] : FAILED, 'error');
   return false;
 }
 export const liftMeasure = async (id: string) => (await send('DELETE', `${ADDRESS}/measures/${id}`)) !== null;
@@ -106,34 +107,37 @@ export const closeReport = async (id: string) => (await send('DELETE', `${ADDRES
 
 /** Has someone help to look after the game. */
 export async function appoint(player: string, name: string) {
+  const who = whoIs(player, name);
   const answer = await send('POST', `${ADDRESS}/moderators`, { player });
-  if (answer?.['result'] === 'done') addLine(null, `${name} is a moderator now`);
-  else addLine(null, answer ? `${name} needs an account for that` : FAILED, 'error');
+  if (answer?.['result'] === 'done') addAbout(who, '{name} is a moderator now');
+  else addAbout(who, answer ? '{name} needs an account for that' : FAILED, 'error');
 }
 export const dismiss = async (id: string) => (await send('DELETE', `${ADDRESS}/moderators/${id}`)) !== null;
 
 /** Tells those who look after the game about someone. */
 export async function reportPlayer(player: string, name: string, why: Because) {
+  const who = whoIs(player, name);
   const answer = await send('POST', '/api/reports', { player, ...why }, { [BROWSER_HEADER]: readBrowser() });
   const result = answer?.['result'] as ReportResult | undefined;
   if (result === 'done') {
-    addLine(null, `Thank you, a moderator will look at what ${name} did. You can also block them`);
+    addAbout(who, 'Thank you, a moderator will look at what {name} did. You can also block them');
     return;
   }
-  const problems = { gone: `${name} isn't here anymore`, often: `You have just reported ${name}` };
-  addLine(null, result ? problems[result] : FAILED, 'error');
+  const problems = { gone: "{name} isn't here anymore", often: 'You have just reported {name}' };
+  addAbout(who, result ? problems[result] : FAILED, 'error');
 }
 
 /** Sends someone out of the player's own camp, and maybe keeps them out. */
 export async function sendOut(player: string, name: string, stays: boolean) {
+  const who = whoIs(player, name);
   const answer = await send('POST', KEPT_OUT, { player, stays });
   const result = answer?.['result'] as SendOutResult | undefined;
   if (result === 'done') {
-    addLine(null, stays ? `${name} can't come to your camp anymore` : `You sent ${name} out`);
+    addAbout(who, stays ? "{name} can't come to your camp anymore" : 'You sent {name} out');
     return;
   }
-  const problems = { gone: `${name} isn't here anymore`, staff: `${name} looks after the game, and can stay` };
-  addLine(null, result ? problems[result] : FAILED, 'error');
+  const problems = { gone: "{name} isn't here anymore", staff: '{name} looks after the game, and can stay' };
+  addAbout(who, result ? problems[result] : FAILED, 'error');
 }
 /** Everyone who can't come to the player's camp. Null if that didn't work. */
 export const readKeptOut = async () => ((await send('GET', KEPT_OUT))?.['keptOut'] as KeptOut[] | undefined) ?? null;

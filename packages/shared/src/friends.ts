@@ -81,6 +81,7 @@ export type MuteResult = 'done' | 'guest' | 'gone';
 export interface FriendNews {
   kind: 'asked' | 'accepted' | 'online' | 'invited';
   name: string;
+  look: Look | null;
   /** What they've invited to. */
   camp?: string;
 }

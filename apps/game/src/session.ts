@@ -35,7 +35,19 @@ import { levelOf, LEVELS } from './settings';
 import { playEvent } from './sound/messages';
 import { sounds } from './sound/sounds';
 import { readBrowser } from './storage';
-import { addLine, applyEvent, countCatch, setPortrait, setSettings, useStore, USUAL_SETTINGS } from './store';
+import {
+  addAbout,
+  addDone,
+  addLine,
+  applyEvent,
+  countCatch,
+  setPortrait,
+  setSettings,
+  useStore,
+  USUAL_SETTINGS,
+  whoIs,
+  type Sender,
+} from './store';
 import { Voice } from './voice/voice';
 
 const ERRORS = {
@@ -55,7 +67,7 @@ export class Session {
   /** To the camp the player is on their way to, while they are still at another one. */
   private next: Connection | null = null;
   /** Whom they follow there. */
-  private following: string | null = null;
+  private following: Sender | null = null;
   /** While the player is in the menu. */
   private lobby: Lobby;
   private game: Game;
@@ -103,9 +115,9 @@ export class Session {
       useStore.setState({ board });
     };
     this.game.onSnowball = (snowball) => useStore.setState({ snowball });
-    this.lobby = new Lobby(({ name, camp: { code, name: camp } }) => {
+    this.lobby = new Lobby(({ name, look, camp: { code, name: camp } }) => {
       this.join(code === null ? null : { code, name: camp });
-      this.following = name;
+      this.following = whoIs(null, name, look);
     });
     this.ready = this.game.start();
     this.keepQuality();
@@ -145,9 +157,9 @@ export class Session {
   }
 
   /** Goes where the leader of the party went. */
-  private follow({ name, camp: { code, name: camp } }: Extract<ServerEvent, { type: 'follow' }>) {
+  private follow({ name, look, camp: { code, name: camp } }: Extract<ServerEvent, { type: 'follow' }>) {
     this.move(code === null ? null : { code, name: camp });
-    this.following = name;
+    this.following = whoIs(null, name, look);
   }
 
   /** Goes from this camp to another one. The player stays here until they are let in there. */
@@ -232,8 +244,7 @@ export class Session {
         if (connection === this.next) {
           this.next = null;
           useStore.setState({ moving: false, error });
-          if (this.following) addLine(null, `You couldn't go along with ${this.following}. ${error}`, 'error');
-          this.following = null;
+          this.tellFollowed(error);
           return;
         }
         if (reason === 'gone' || reason === 'blocked') setTarget(null);
@@ -279,8 +290,11 @@ export class Session {
     this.tellFollowed();
   }
 
-  private tellFollowed() {
-    if (this.following) addLine(null, `You went along with ${this.following}`);
+  /** Tells the player whom they went along with, or why they couldn't. */
+  private tellFollowed(error?: string) {
+    if (!this.following) return;
+    if (error) addAbout(this.following, `You couldn't go along with {name}. ${error}`, 'error');
+    else addAbout(this.following, 'You went along with {name}');
     this.following = null;
   }
 
@@ -465,13 +479,8 @@ export class Session {
 
   /** Someone didn't get a whisper, as they don't want it. */
   private stopWhispering(to: string) {
-    const { players, whisperTo } = useStore.getState();
-    if (whisperTo?.id === to) useStore.setState({ whisperTo: null });
-    addLine(
-      null,
-      `${players[to]?.name ?? 'Someone'} doesn't take whispers right now, so they didn't get that`,
-      'error',
-    );
+    if (useStore.getState().whisperTo?.id === to) useStore.setState({ whisperTo: null });
+    addDone(to, "doesn't take whispers right now, so they didn't get that", 'error');
   }
 
   /** To the player's party, wherever they are. */

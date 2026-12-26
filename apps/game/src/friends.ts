@@ -1,6 +1,6 @@
 import type { Acquaintance, AskResult, BlockResult, FriendNews, FriendsAnswer } from '@campfire/shared';
 
-import { addLine, useStore, type Whispered } from './store';
+import { addAbout, addLine, useStore, whoIs, type Whispered } from './store';
 
 const ADDRESS = '/api/friends';
 export const FAILED = "That didn't work. Try again in a moment.";
@@ -107,6 +107,7 @@ export function hasAccount() {
 export async function askFriend(player: string, name: string) {
   if (!hasAccount()) return;
   const relation = relationTo(player);
+  const who = whoIs(player, name);
   const answer = await send('POST', ADDRESS, { player });
   void readFriends();
   if (!answer) {
@@ -114,52 +115,54 @@ export async function askFriend(player: string, name: string) {
     return;
   }
   const result = answer['result'] as AskResult;
-  if (result === 'asked') addLine(null, `You asked ${name} to be friends`);
-  else if (result === 'friends') addLine(null, `You and ${name} are friends now`);
+  if (result === 'asked') addAbout(who, 'You asked {name} to be friends');
+  else if (result === 'friends') addAbout(who, 'You and {name} are friends now');
   else {
     const problems = {
-      already: relation === 'friend' ? `${name} is your friend already` : `${name} hasn't answered yet`,
-      blocked: `You blocked ${name}. Unblock them first`,
-      guest: `${name} plays without an account, and needs one to be friends`,
-      gone: `${name} isn't here anymore`,
-      closed: `${name} doesn't take friend requests`,
+      already: relation === 'friend' ? '{name} is your friend already' : "{name} hasn't answered yet",
+      blocked: 'You blocked {name}. Unblock them first',
+      guest: '{name} plays without an account, and needs one to be friends',
+      gone: "{name} isn't here anymore",
+      closed: "{name} doesn't take friend requests",
       full: 'There is no room for more friends',
     };
-    addLine(null, problems[result], 'error');
+    addAbout(who, problems[result], 'error');
   }
 }
 
 /** Blocks someone at the camp, and tells in the chat how it went. */
 export async function blockPlayer(player: string, name: string) {
   if (!hasAccount()) return;
+  const who = whoIs(player, name);
   const answer = await send('POST', '/api/blocks', { player });
   void readFriends();
   const result = answer?.['result'] as BlockResult | undefined;
   // Whatever they were writing to them
   if ((result === 'blocked' || result === 'guest') && useStore.getState().whisperTo?.id === player)
     useStore.setState({ whisperTo: null });
-  if (result === 'blocked') addLine(null, `You blocked ${name}`);
-  else if (result === 'guest') addLine(null, `You blocked ${name} for a day, as they play without an account`);
-  else addLine(null, result ? `${name} isn't here anymore` : FAILED, 'error');
+  if (result === 'blocked') addAbout(who, 'You blocked {name}');
+  else if (result === 'guest') addAbout(who, 'You blocked {name} for a day, as they play without an account');
+  else addAbout(who, result ? "{name} isn't here anymore" : FAILED, 'error');
 }
 
 /** Lets someone at the camp again, and tells in the chat how it went. */
 export async function unblockPlayer(player: string, name: string) {
+  const who = whoIs(player, name);
   const id = useStore.getState().friends?.unheard[player];
   const worked = id !== undefined && (await unblock({ id }));
-  addLine(null, worked ? `You unblocked ${name}` : FAILED, worked ? undefined : 'error');
+  addAbout(who, worked ? 'You unblocked {name}' : FAILED, worked ? undefined : 'error');
 }
 
 /** The server told about a friend. */
 export function hear(news: FriendNews | null) {
   void readFriends();
   if (!news) return;
-  const { kind, name, camp } = news;
+  const { kind, name, look, camp } = news;
   const lines = {
-    asked: `${name} wants to be friends. Answer in the list of players`,
-    accepted: `You and ${name} are friends now`,
-    online: `${name} is online`,
-    invited: `${name} invites you to ${camp}. Join under Menu > Friends`,
+    asked: '{name} wants to be friends. Answer in the list of players',
+    accepted: 'You and {name} are friends now',
+    online: '{name} is online',
+    invited: `{name} invites you to ${camp}. Join under Menu > Friends`,
   };
-  addLine(null, lines[kind]);
+  addAbout(whoIs(null, name, look), lines[kind]);
 }

@@ -93,7 +93,7 @@ describe.skipIf(!url)('friends', () => {
   test('someone asks, and the other one says yes', async () => {
     const [anna, ben] = [await visit('anna', everyones), await visit('ben', everyones)];
     expect(await friends.ask(people.anna, 'ben')).toBe('asked');
-    expect(ben.news()).toEqual([{ kind: 'asked', name: 'anna' }]);
+    expect(ben.news()).toMatchObject([{ kind: 'asked', name: 'anna', look: {} }]);
     expect(await names('anna')).toEqual({ ...none, asked: ['ben'] });
     expect((await friends.of(people.ben)).asking).toMatchObject([{ name: 'anna', player: 'anna' }]);
     expect(await friends.ask(people.anna, 'ben')).toBe('already');
@@ -101,7 +101,7 @@ describe.skipIf(!url)('friends', () => {
     expect(await friends.accept(people.anna, await idOf('ben', 'asking'))).toBe(false);
 
     expect(await friends.accept(people.ben, await idOf('ben', 'asking'))).toBe(true);
-    expect(anna.news()).toEqual([{ kind: 'accepted', name: 'ben' }]);
+    expect(anna.news()).toMatchObject([{ kind: 'accepted', name: 'ben', look: {} }]);
     expect(await names('anna')).toEqual({ ...none, friends: ['ben'] });
     expect(await names('ben')).toEqual({ ...none, friends: ['anna'] });
 
@@ -114,7 +114,7 @@ describe.skipIf(!url)('friends', () => {
     const [anna] = [await visit('anna', everyones), await visit('ben', everyones)];
     await friends.ask(people.anna, 'ben');
     expect(await friends.ask(people.ben, 'anna')).toBe('friends');
-    expect(anna.news()).toEqual([{ kind: 'accepted', name: 'ben' }]);
+    expect(anna.news()).toMatchObject([{ kind: 'accepted', name: 'ben', look: {} }]);
   });
 
   test('only someone else at the same camp with an account can be asked', async () => {
@@ -167,7 +167,7 @@ describe.skipIf(!url)('friends', () => {
     expect(anna.news()).toEqual([]);
 
     expect(await friends.invite(people.ben, await idOf('ben', 'friends'))).toBe(true);
-    expect(anna.news()).toEqual([{ kind: 'invited', name: 'ben', camp: 'Cozy corner' }]);
+    expect(anna.news()).toMatchObject([{ kind: 'invited', name: 'ben', look: {}, camp: 'Cozy corner' }]);
     expect(await ben()).toMatchObject({ camp: { code: 'XXXXXX', name: 'Cozy corner' }, invites: true });
     // The invite is over once they leave
     await visit('ben', everyones, 'ben 3');
@@ -193,7 +193,7 @@ describe.skipIf(!url)('friends', () => {
       return anna.news();
     };
     expect(await back(1000)).toEqual([]);
-    expect(await back(10 * 60_000)).toEqual([{ kind: 'online', name: 'ben' }]);
+    expect(await back(10 * 60_000)).toMatchObject([{ kind: 'online', name: 'ben', look: {} }]);
   });
 
   test('whoever is blocked has to go, and hears nothing about it', async () => {

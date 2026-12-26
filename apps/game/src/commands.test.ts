@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { isQuestion, NOBODY, readCommand, suggest, type Circle, type Someone } from './commands';
-import { splitMentions } from './mentions';
+import { splitMentions, withName } from './mentions';
 
 const [mo, mochi, long] = [
   { id: '1', name: 'Mo' },
@@ -260,4 +260,12 @@ test('only those who look after the game find out about their commands', () => {
     text: 'hi there',
   });
   expect(read('/report @Mo')).toEqual({ name: 'report', to: mo });
+});
+
+test('what the game says about someone has their name in it, whatever that is', () => {
+  const show = (text: string, name: string) =>
+    withName(text, name).map((part) => (part.mention ? `[${part.text}]` : part.text));
+  expect(show('You asked {name} to be friends', 'a')).toEqual(['You asked ', '[a]', ' to be friends']);
+  expect(show('{name} joined', '{name}')).toEqual(['[{name}]', ' joined']);
+  expect(show('Back online', 'Mochi')).toEqual(['Back online']);
 });

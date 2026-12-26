@@ -998,8 +998,9 @@ describe('those who look after the game', () => {
     const { x, z } = correct.pose;
     expect(Math.hypot(x - far.x, z - far.z)).toBeLessThan(2);
     expect(correct.by).toBeUndefined();
-    camp.putBeside('anna', 'dev', 'dev');
-    expect(anna.at(-1)).toMatchObject({ type: 'correct', by: 'dev' });
+    const look = randomLook();
+    camp.putBeside('anna', 'dev', { name: 'dev', look });
+    expect(anna.at(-1)).toMatchObject({ type: 'correct', by: 'dev', look });
     expect(camp.putBeside('dev', 'nobody')).toBe(false);
   });
 });
