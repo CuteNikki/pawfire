@@ -89,7 +89,7 @@ import { startDetail } from './detail';
 import { seatNearby } from './edge';
 import { FarShadows } from './far-shadows';
 import { FindPictures } from './find-pictures';
-import { SUN_ONLY } from './fire-light';
+import { isCastByAll, SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
 import { FrameLog } from './frame-log';
 import { feltAt, wayToSnow } from './ground';
@@ -105,6 +105,7 @@ import { isInPuddle } from './puddles';
 import { ServerClock, turn } from './remote-motion';
 import { SeasonNow, shareOf } from './seasons';
 import { SETTLED } from './settled';
+import { makeShaders } from './shader-maker';
 import { findCastersOnce } from './shadow-pass';
 import { makeShapes, stopMakingShapes } from './shape-maker';
 import { Sky } from './sky';
@@ -262,6 +263,11 @@ const SHADOW_RATES = { sun: 180, flames: 90 };
 const SIMPLE_SHADOW_RATES = { sun: 180, coarse: 20, flames: 30 };
 /** How many ms of a frame there are for making the cats of those who are here already. */
 const ARRIVALS = 4;
+/** What's in the way of the player has holes for them to be seen, and other shaders than without. */
+const KINDS = ['whole', 'clear'] as const;
+type Lit = Pick<Settings, 'shadows' | 'lamps'>;
+/** Lights with the same can be drawn with the same shaders. */
+const shadersFor = ({ shadows, lamps }: Lit) => `${isCastByAll(shadows)} ${lamps}`;
 /** `yaw` is from where the cat looks. */
 const MENU_CAMERA = { yaw: 0.12, pitch: 0.05, distance: 2.6 };
 /** The room the cat gets in the menu, in metres, the height of its middle, and the least part of the screen for it. */
@@ -543,7 +549,16 @@ export class Game {
     const { renderer, scene } = this;
     const { island, decorations } = this.world;
     decorations.prepare(this.seasonSeen);
-    decorations.onMade = ({ root, givingWay }) => this.getReady(root, (kind) => givingWay?.setAll(kind));
+    decorations.onMade = async ({ root, givingWay }) => {
+      for (const kind of KINDS) {
+        const pose = () => {
+          givingWay?.setAll(kind);
+          return () => {};
+        };
+        await makeShaders({ renderer, scene, camera: this.orbit.camera, root, pose });
+      }
+      sendPictures(renderer, root);
+    };
     const ready = this.getReady(scene, (kind) => {
       island.givingWay.setAll(kind);
       decorations.setAll(kind);
@@ -558,7 +573,7 @@ export class Game {
     const { renderer, scene, orbit } = this;
     // Not every browser tells when it's done
     const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
-    const ready = (['whole', 'clear'] as const).map((kind) => {
+    const ready = KINDS.map((kind) => {
       setAll(kind);
       return canTell ? renderer.compileAsync(root, orbit.camera, scene) : renderer.compile(root, orbit.camera, scene);
     });
@@ -613,6 +628,7 @@ export class Game {
     this.table.forget();
     this.scene.remove(before.root);
     this.scene.add(this.world.root);
+    this.lit = null;
     this.setSettings(this.settings);
     // Both use the same shaders, which are kept for as long as something needs them
     requestAnimationFrame(() => void this.prepare().finally(() => before.dispose()));
@@ -623,16 +639,12 @@ export class Game {
 
   setSettings(settings: Settings) {
     this.settings = settings;
-    this.sky.setShadows(settings.shadows);
-    this.world.island.fireLight.setShadows(settings.shadows);
-    this.lampLights.setShadows(settings.shadows);
-    UNDER_EVERYONE.value = settings.shadows === 'static';
+    void this.changeLights();
     this.world.island.plants.setAmount(SHARES[settings.plants]);
     CHOSEN.particles.value = SHARES[settings.particles];
     CHOSEN.animals = settings.animals;
     CHOSEN.hearsUntil = settings.hearsUntil;
     CHOSEN.lessMotion = this.orbit.steady = settings.lessMotion;
-    this.lampLights.setCount(Number(settings.lamps));
     this.sky.clouds.shown = settings.clouds;
     showLines(settings.outlines);
     const [brightness, colors] = [BRIGHTNESS[settings.brightness], COLORFULNESS[settings.colors]];
@@ -646,6 +658,51 @@ export class Game {
     this.controls.setRun(settings.run);
     this.stick.setSettings(settings);
     this.resize();
+  }
+
+  /** What the lights are like now, which is a moment behind the settings while the graphics card gets ready for it. */
+  private lit: Lit | null = null;
+
+  /**
+   * Has the lights be as in the settings. Every shader is made for how many there are and how many of them have shadows,
+   * and making all of them anew stops the game for up to seconds, so that's done before anyone sees the difference.
+   */
+  private async changeLights() {
+    const { lit, settings } = this;
+    const { shadows, lamps } = settings;
+    if (lit?.shadows === shadows && lit.lamps === lamps) return;
+    if (lit && shadersFor(lit) !== shadersFor(settings)) {
+      await this.getLightsReady(settings);
+      // Changed again since then, or on another island, which has the lights it should have from the start
+      if (this.settings.shadows !== shadows || this.settings.lamps !== lamps || this.lit !== lit) return;
+    }
+    this.lit = { shadows, lamps };
+    this.sky.setShadows(shadows);
+    this.world.island.fireLight.setShadows(shadows);
+    this.lampLights.setShadows(shadows);
+    this.lampLights.setCount(Number(lamps));
+    UNDER_EVERYONE.value = shadows === 'static';
+  }
+
+  /** Has all shaders made for lights like that, while everything is still drawn with those there are. */
+  private async getLightsReady({ shadows, lamps }: Lit) {
+    const { renderer, scene, orbit, lampLights } = this;
+    const { island, decorations } = this.world;
+    const lights = [island.fireLight.light, ...lampLights.lights];
+    for (const kind of KINDS) {
+      const pose = () => {
+        island.givingWay.setAll(kind);
+        decorations.setAll(kind);
+        const before = lights.map(({ visible, castShadow }) => ({ visible, castShadow }));
+        lights.forEach((light, i) => {
+          // The fire comes first, and then the only lamp that has shadows
+          light.visible = i <= Number(lamps);
+          light.castShadow = i <= 1 && isCastByAll(shadows);
+        });
+        return () => lights.forEach((light, i) => Object.assign(light, before[i]));
+      };
+      await makeShaders({ renderer, scene, camera: orbit.camera, root: scene, onlyLit: true, pose });
+    }
   }
 
   /** Frames drawn in the last second. */

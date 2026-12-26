@@ -20,12 +20,17 @@ export function partsOf(game: Game): { name: string; leaveOut: LeaveOut }[] {
       for (const root of roots) root.removeFromParent();
       return () => roots.forEach((root, i) => from[i]?.add(root));
     };
+  /** At once, without the wait for new shaders that there is while playing. */
+  const change = (settings: Settings) => {
+    game['lit'] = null;
+    game.setSettings(settings);
+  };
   const without =
-    (change: Partial<Settings>): LeaveOut =>
+    (left: Partial<Settings>): LeaveOut =>
     () => {
       const before = game['settings'];
-      game.setSettings({ ...before, ...change });
-      return () => game.setSettings(before);
+      change({ ...before, ...left });
+      return () => change(before);
     };
   /** Something that isn't worked out, while it can still be seen. */
   const still =

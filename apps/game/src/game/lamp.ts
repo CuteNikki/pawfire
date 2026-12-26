@@ -287,6 +287,10 @@ export class LampLights {
     shadow.radius = 4;
   }
 
+  get lights(): readonly THREE.PointLight[] {
+    return this.slots.map(({ light }) => light);
+  }
+
   /** The only one there is. */
   get shadow() {
     return this.slots[0]?.light.shadow;

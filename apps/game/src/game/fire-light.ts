@@ -39,10 +39,13 @@ export function castStill(shadow: THREE.LightShadow, only: boolean) {
   shadow.camera.layers.set(only ? STILL : 0);
 }
 
+/** Whether fires and lamps have shadows, too. */
+export const isCastByAll = (shadows: Settings['shadows']) => shadows === 'simple' || shadows === 'fine';
+
 /** Turns the shadows of a light on or off. Static ones are only the sun's, as lamps and fires flicker. They're this many pixels wide when they're fine, and half of that otherwise. */
 export function setLightShadows(light: THREE.PointLight, shadows: Settings['shadows'], fine: number) {
   const { shadow } = light;
-  light.castShadow = shadows === 'simple' || shadows === 'fine';
+  light.castShadow = isCastByAll(shadows);
   const pixels = shadows === 'simple' ? fine / 2 : fine;
   if (shadow.mapSize.x === pixels) return;
   shadow.mapSize.setScalar(pixels);
