@@ -171,8 +171,9 @@ export function Toggle({
   const about = `${id}-about`;
   return (
     <div className='grid content-start gap-1'>
-      <div className='flex items-center justify-between'>
-        <label htmlFor={id} className={cn('flex-1 text-sm font-bold', !disabled && 'cursor-pointer')}>
+      {/* The switch is right after its label, as nobody finds it at the other end of a wide row */}
+      <div className='flex items-center gap-2.5'>
+        <label htmlFor={id} className={cn('text-sm font-bold wrap-anywhere', !disabled && 'cursor-pointer')}>
           {label}
         </label>
         <Switch
