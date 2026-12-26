@@ -33,6 +33,8 @@ export interface Settings {
   fieldOfView: number;
   /** How far the camera turns when the player looks around, in percent of the usual. */
   sensitivity: number;
+  /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
+  walkSide: 'left' | 'right';
   /** How loud everything is, in percent, voices too, and how loud each kind of sound is next to that. */
   mainVolume: number;
   natureVolume: number;
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SENSITIVITY.usual,
+  walkSide: 'left',
   mainVolume: 100,
   natureVolume: 100,
   worldVolume: 100,
@@ -191,6 +194,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced'>]: readonly Settings
     { length: (SENSITIVITY.most - SENSITIVITY.least) / SENSITIVITY.step + 1 },
     (_, steps) => SENSITIVITY.least + steps * SENSITIVITY.step,
   ),
+  walkSide: ['left', 'right'],
   mainVolume: PERCENT,
   natureVolume: PERCENT,
   worldVolume: PERCENT,

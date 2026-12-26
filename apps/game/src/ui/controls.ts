@@ -1,5 +1,6 @@
 import type { Device } from '@/device';
 import type { Button } from '@/pad';
+import { useStore } from '@/store';
 
 /** A key by its name, or a button of the controller, and what it does. */
 type Control = readonly [key: string | { button: Button }, action: string];
@@ -11,7 +12,7 @@ interface Controls {
   more: readonly Control[];
 }
 
-export const CONTROLS: Record<Device, Controls> = {
+const CONTROLS: Record<Device, Controls> = {
   keys: {
     first: [
       ['WASD', 'Walk'],
@@ -73,3 +74,20 @@ export const CONTROLS: Record<Device, Controls> = {
     ],
   },
 };
+
+/** For those who walk with the right thumb. */
+const SWAPPED: Controls = {
+  ...CONTROLS.touch,
+  first: [
+    ['Right thumb', 'Walk'],
+    ['Push further', 'Run'],
+    ['Left thumb', 'Look around'],
+    ['Two fingers', 'Zoom'],
+  ],
+};
+
+/** What does what on the device the player uses. */
+export const useControls = () =>
+  useStore(({ device, settings }) =>
+    device === 'touch' && settings.walkSide === 'right' ? SWAPPED : CONTROLS[device],
+  );

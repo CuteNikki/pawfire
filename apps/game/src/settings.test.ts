@@ -28,3 +28,8 @@ test('a quality is recognised by its settings, and a mix is none of them', () =>
   expect(qualityOf({ ...DEFAULT_SETTINGS, ...QUALITIES.low, plants: 'all' })).toBeNull();
   expect(qualityOf({ ...DEFAULT_SETTINGS, shadows: 'static' })).toBeNull();
 });
+
+test('the thumb that walks is the left one, unless the other side was picked', () => {
+  expect(parseSettings({ walkSide: 'middle' }).walkSide).toBe('left');
+  expect(parseSettings({ walkSide: 'right' }).walkSide).toBe('right');
+});

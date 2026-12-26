@@ -1,5 +1,5 @@
 import { ChevronsUp, Flame, Menu as MenuIcon, MessageCircle, Smile, Snowflake } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import type { DanceMove, PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
@@ -31,13 +31,20 @@ import { TalkButton } from './talk-button';
 /** What the number keys do without the wheel, from 1 on. */
 const QUICK_EMOTES: readonly PickedEmote[] = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'];
 
-/** Where the other thumb is, on phones. */
+/** The corner where the thumb is that doesn't walk, on phones. */
+function ThumbCorner({ children }: { children: ReactNode }) {
+  const walkSide = useStore((state) => state.settings.walkSide);
+  return (
+    <div className={`absolute bottom-0 screen-edges ${walkSide === 'left' ? 'right-0' : 'left-0'}`}>{children}</div>
+  );
+}
+
 function JumpButton({ session }: { session: Session }) {
   return (
-    <div className='absolute right-0 bottom-0 screen-edges'>
+    <ThumbCorner>
       <Button
         variant='secondary'
-        className='pointer-events-auto mr-3 mb-6 size-18 touch-none rounded-full bg-card/80 shadow-md active:bg-primary active:text-primary-foreground'
+        className='pointer-events-auto mx-3 mb-6 size-18 touch-none rounded-full bg-card/80 shadow-md active:bg-primary active:text-primary-foreground'
         aria-label='Jump'
         // As soon as it's touched, not once the finger is gone
         onPointerDown={() => session.jump()}
@@ -45,7 +52,7 @@ function JumpButton({ session }: { session: Session }) {
       >
         <ChevronsUp className='size-8' />
       </Button>
-    </div>
+    </ThumbCorner>
   );
 }
 
@@ -67,17 +74,17 @@ function SnowButton({ session, touch }: { session: Session; touch: boolean }) {
 
   if (!touch) return null;
   return (
-    <div className='absolute right-0 bottom-0 screen-edges'>
+    <ThumbCorner>
       <Button
         variant='secondary'
-        className={`pointer-events-auto mr-5 mb-26 size-14 touch-none rounded-full bg-card/80 shadow-md transition-[opacity,visibility] active:bg-primary active:text-primary-foreground ${isThere ? '' : 'invisible opacity-0'}`}
+        className={`pointer-events-auto mx-5 mb-26 size-14 touch-none rounded-full bg-card/80 shadow-md transition-[opacity,visibility] active:bg-primary active:text-primary-foreground ${isThere ? '' : 'invisible opacity-0'}`}
         aria-label='Snowball'
         onPointerDown={() => session.snowball()}
         onClick={({ detail }) => detail === 0 && session.snowball()}
       >
         <Snowflake className='size-6' />
       </Button>
-    </div>
+    </ThumbCorner>
   );
 }
 

@@ -2,18 +2,28 @@ import { Slider } from '@/components/ui/slider';
 import { FIELD_OF_VIEW, SENSITIVITY } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
-import { CONTROLS } from './controls';
+import { useControls } from './controls';
 import { Key } from './key';
-import { OptionGroup } from './options';
+import { Choices, OptionGroup } from './options';
 
 /** How the player looks around, and what every key and button does. */
 export function ControlsSettings() {
-  const { sensitivity, fieldOfView } = useStore((state) => state.settings);
-  const { first, more } = CONTROLS[useStore((state) => state.device)];
+  const { sensitivity, fieldOfView, walkSide } = useStore((state) => state.settings);
+  const isTouch = useStore((state) => state.device === 'touch');
+  const { first, more } = useControls();
   const percent = `${sensitivity}%`;
   const degrees = `${fieldOfView}°`;
   return (
     <>
+      {isTouch && (
+        <Choices
+          label='Walk with'
+          names={{ left: 'Left thumb', right: 'Right thumb' }}
+          options={['left', 'right']}
+          value={walkSide}
+          onChange={(picked) => setSettings({ walkSide: picked })}
+        />
+      )}
       <OptionGroup label='Sensitivity' value={percent}>
         <Slider
           aria-label='Sensitivity'

@@ -81,7 +81,7 @@ export class Keyboard {
 
 /** How far a thumb goes from the middle of the stick on the screen to its edge, in pixels, and to run. */
 const THUMB = { reach: 52, run: 78, still: 0.14 };
-/** The part of the screen, from the left and from the top, where a finger takes hold of the stick. */
+/** The part of the screen, from the side and from the top, where a finger takes hold of the stick. */
 const STICK_AREA = { width: 0.45, top: 0.35 };
 
 /** A stick on the screen, for phones. It comes to wherever the thumb lands. */
@@ -90,6 +90,8 @@ export class TouchStick {
   /** How far it's pushed, at most 1. */
   pushed: Stick = { x: 0, y: 0 };
   run = false;
+  /** Which side of the screen it's on. */
+  private side: 'left' | 'right' = 'left';
   private knob = document.createElement('div');
   private finger: number | null = null;
   private middle = { x: 0, y: 0 };
@@ -105,7 +107,8 @@ export class TouchStick {
       (event) => {
         const { width, height, left, top } = area.getBoundingClientRect();
         const [x, y] = [event.clientX - left, event.clientY - top];
-        const within = x < width * STICK_AREA.width && y > height * STICK_AREA.top;
+        const fromSide = this.side === 'left' ? x : width - x;
+        const within = fromSide < width * STICK_AREA.width && y > height * STICK_AREA.top;
         if (!this.on || event.pointerType !== 'touch' || this.finger !== null || !within) return;
         event.stopImmediatePropagation();
         area.setPointerCapture(event.pointerId);
@@ -136,6 +139,12 @@ export class TouchStick {
     this.on = on;
     this.element.toggleAttribute('data-on', on);
     if (!on) this.letGo();
+  }
+
+  setSide(side: 'left' | 'right') {
+    if (side !== this.side) this.letGo();
+    this.side = side;
+    this.element.dataset.side = side;
   }
 
   private push(x: number, y: number) {
