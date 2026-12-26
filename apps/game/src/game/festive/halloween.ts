@@ -8,21 +8,9 @@ import { overTrees, waysAround } from '../flyways';
 import { extras, land } from '../here';
 import { fogUniforms, LOST_IN_FOG } from '../in-fog';
 import { changeShader } from '../scatter';
-import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
-import {
-  at,
-  ball,
-  crooked,
-  once,
-  part,
-  placed,
-  standing,
-  TIED,
-  type Festivity,
-  type Moment,
-  type Moving,
-} from './parts';
+import { at, ball, once, part, placed, standing, TIED, type Festivity, type Moment, type Moving } from './parts';
+import { FLAT, grinningTree, grinningTreeShape, LANTERN, lanternPoleShape, PUMPKINS, stemShape } from './sculpted';
 
 const { abs, atan2, cos, exp, hypot, max, PI, sin, sqrt } = Math;
 const ORANGE = '#ee7f27';
@@ -150,8 +138,6 @@ const skin = (face: Carving, shines: boolean) =>
   });
 const SKINS = [HAPPY, SLY].map((face) => once(() => ({ map: skin(face, false), emissiveMap: skin(face, true) })));
 
-/** How high a pumpkin is, as a share of how wide. */
-const FLAT = 0.82;
 /** A carved pumpkin with its middle at 0, looking towards +z. */
 function makePumpkin(radius: number, face: number, turn = 0) {
   const [around, down] = [80, 48];
@@ -181,27 +167,16 @@ function makePumpkin(radius: number, face: number, turn = 0) {
   const pumpkin = new THREE.Group();
   const line = thinner(radius > 0.3 ? 1 : 0.7);
   pumpkin.add(outlined(shape, toon({ ...maps, emissive: '#fff', emissiveIntensity: 0.75 }), line, true));
-  const [low, high] = [radius * FLAT * 0.7, radius * FLAT * 1.3];
-  const stem = sculpt(
-    join(
-      radius * 0.1,
-      stick([0, low, 0], [radius * 0.04, high * 0.86, 0], radius * 0.17, radius * 0.1),
-      stick([radius * 0.04, high * 0.86, 0], [radius * 0.2, high, 0], radius * 0.1, radius * 0.11),
-    ),
-    [-radius * 0.35, low - radius * 0.2, -radius * 0.35],
-    [radius * 0.45, high + radius * 0.2, radius * 0.35],
-    radius * 0.05,
-  );
-  pumpkin.add(outlined(part(stem, STEM), toon({ vertexColors: true }), line));
+  pumpkin.add(outlined(part(stemShape(radius), STEM), toon({ vertexColors: true }), line));
   pumpkin.rotation.y = turn;
   return pumpkin;
 }
 
 /** Those that lie on the ground next to each other. */
 const PILE = [
-  { x: 0, z: -0.08, radius: 0.46, face: 0, turn: 0 },
-  { x: 0.56, z: 0.26, radius: 0.27, face: 1, turn: 0.35 },
-  { x: -0.44, z: 0.4, radius: 0.19, face: 0, turn: -0.4 },
+  { x: 0, z: -0.08, radius: PUMPKINS.large, face: 0, turn: 0 },
+  { x: 0.56, z: 0.26, radius: PUMPKINS.usual, face: 1, turn: 0.35 },
+  { x: -0.44, z: 0.4, radius: PUMPKINS.small, face: 0, turn: -0.4 },
 ] as const;
 /** How much of a pumpkin is above the ground, below its middle. */
 const lying = (radius: number) => radius * FLAT * 0.78;
@@ -216,130 +191,26 @@ function makePile() {
   return pile;
 }
 
-/** Where the lantern hangs on its pole. */
-const LANTERN = { x: 0.03, y: 2.85, z: 0.62, radius: 0.24 };
-
 /** A pole that has seen better days, with a pumpkin for a lantern on the side towards the fire. */
 function makePole() {
   const { x, y, z, radius } = LANTERN;
-  const trunk: readonly Vector[] = [
-    [0, -0.2, 0],
-    [0.07, 1.1, -0.03],
-    [-0.05, 2.3, 0.04],
-    [0.05, 3.4, 0],
-    [0, TIED + 0.05, 0],
-  ];
-  const arm: readonly Vector[] = [
-    [0.03, 3.25, 0],
-    [0.05, 3.6, 0.34],
-    [x, 3.53, z],
-    [x, 3.43, z + 0.1],
-  ];
-  const wood = join(0.05, ...crooked(trunk, 0.115, 0.065), ...crooked(arm, 0.055, 0.03));
   const pole = new THREE.Group();
   const lantern = makePumpkin(radius, 1);
   lantern.position.set(x, y, z);
   const rope = new THREE.CylinderGeometry(0.009, 0.009, 0.5, 5).translate(x, 3.33, z);
   pole.add(
-    standing(part(sculpt(wood, [-0.2, -0.3, -0.2], [0.25, TIED + 0.2, 0.85], 0.028), BARK)),
+    standing(part(lanternPoleShape(), BARK)),
     new THREE.Mesh(part(rope, '#d9b98a'), toon({ vertexColors: true })),
     lantern,
   );
   return pole;
 }
 
-/** The old tree: its trunk, and its bare branches with where they end. */
-const TRUNK: readonly Vector[] = [
-  [0, -0.3, 0],
-  [0.03, 0.7, 0.02],
-  [-0.06, 1.5, 0],
-  [0.05, 2.2, -0.05],
-];
-const BRANCHES: readonly { spots: readonly Vector[]; thick: number }[] = [
-  {
-    spots: [
-      [0.03, 2, 0],
-      [0.55, 2.55, 0.1],
-      [1.05, 2.65, 0.2],
-      [1.5, 3.05, 0.15],
-    ],
-    thick: 0.17,
-  },
-  {
-    spots: [
-      [0.8, 2.6, 0.15],
-      [1.1, 2.35, 0.4],
-      [1.42, 2.4, 0.5],
-    ],
-    thick: 0.08,
-  },
-  {
-    spots: [
-      [0, 1.95, 0],
-      [-0.5, 2.4, 0.12],
-      [-1.05, 2.42, 0.25],
-      [-1.55, 2.8, 0.2],
-    ],
-    thick: 0.16,
-  },
-  {
-    spots: [
-      [-0.75, 2.42, 0.2],
-      [-0.95, 2.85, 0.05],
-      [-1.0, 3.3, 0.1],
-    ],
-    thick: 0.08,
-  },
-  {
-    spots: [
-      [0.05, 2.1, -0.05],
-      [-0.12, 2.8, -0.1],
-      [0.12, 3.35, -0.05],
-      [0, 3.95, -0.1],
-    ],
-    thick: 0.18,
-  },
-  {
-    spots: [
-      [0.02, 2.95, -0.1],
-      [0.45, 3.4, -0.15],
-      [0.55, 3.85, -0.05],
-    ],
-    thick: 0.09,
-  },
-  {
-    spots: [
-      [0.05, 3.2, -0.08],
-      [-0.4, 3.55, 0.05],
-      [-0.5, 3.9, 0],
-    ],
-    thick: 0.07,
-  },
-  {
-    spots: [
-      [0, 2, -0.1],
-      [0.3, 2.6, -0.6],
-      [0.2, 3, -1.05],
-    ],
-    thick: 0.13,
-  },
-];
-const ROOTS = [0.2, 1.5, 2.7, 3.9, 5.2];
 /** At the end of its highest branch. */
 const TREE_TOP = at(0, 3.85, -0.1);
 /** Where its face is, how big, and how deep into its trunk to look for the bark, in metres. */
 const FACE = { y: 1.16, half: 0.46, out: 0.02, deep: 0.7 };
 
-const tree = once((): Field =>
-  join(
-    0.14,
-    ...crooked(TRUNK, 0.36, 0.25),
-    ...BRANCHES.flatMap(({ spots, thick }) => crooked(spots, thick, 0.022)),
-    ...ROOTS.map((turn) =>
-      stick([sin(turn) * 0.2, 0.28, cos(turn) * 0.2], [sin(turn) * 0.75, -0.12, cos(turn) * 0.75], 0.17, 0.06),
-    ),
-  ),
-);
 /** Only what shines through the bark. */
 const grin = once(() => drawn(512, 512, (context) => carve(context, HAPPY, [256, 256], 215, null)));
 
@@ -348,7 +219,7 @@ function makeGrin() {
   const { y, half, out, deep } = FACE;
   const plane = new THREE.PlaneGeometry(half * 2, half * 2, 48, 48);
   const position = plane.getAttribute('position');
-  const field = tree();
+  const field = grinningTree;
   for (let i = 0; i < position.count; i++) {
     const [x, up] = [position.getX(i), position.getY(i) + y];
     let z = deep;
@@ -369,9 +240,7 @@ const HUNG = [
 
 function makeGrinningTree() {
   const root = new THREE.Group();
-  root.add(
-    outlined(part(sculpt(tree(), [-1.75, -0.35, -1.25], [1.75, 4.15, 0.95], 0.04), BARK), toon({ vertexColors: true })),
-  );
+  root.add(outlined(part(grinningTreeShape(), BARK), toon({ vertexColors: true })));
   root.add(makeGrin());
   const ropes = HUNG.map(({ x, y, z, down }) =>
     part(new THREE.CylinderGeometry(0.008, 0.008, down, 5).translate(x, y - down / 2, z), '#d9b98a'),
@@ -382,8 +251,8 @@ function makeGrinningTree() {
     ghost.position.set(x, y - down - 0.12, z);
     root.add(ghost);
   }
-  const pumpkin = makePumpkin(0.24, 1, -0.3);
-  pumpkin.position.set(0.72, lying(0.24), 0.5);
+  const pumpkin = makePumpkin(PUMPKINS.lantern, 1, -0.3);
+  pumpkin.position.set(0.72, lying(PUMPKINS.lantern), 0.5);
   root.add(pumpkin);
   return root;
 }
@@ -699,5 +568,9 @@ export const HALLOWEEN: Festivity = {
     from: { lanternPole: at(0, TIED, 0), grinningTree: TREE_TOP },
   },
   bulbs,
-  moving: (props) => [new Ghosts(props), new Bats(), new Spill(props)],
+  *moving(props) {
+    yield new Ghosts(props);
+    yield new Bats();
+    yield new Spill(props);
+  },
 };

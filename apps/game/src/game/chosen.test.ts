@@ -31,7 +31,7 @@ test('only the chosen share is there', () => {
 });
 
 test('fewer particles of the seasons, too', () => {
-  const particles = SEASONS.flatMap((season) => FESTIVITIES[season]?.moving?.(extras.in(season)) ?? []).filter(
+  const particles = SEASONS.flatMap((season) => [...(FESTIVITIES[season]?.moving?.(extras.in(season)) ?? [])]).filter(
     ({ is }) => is === 'particles',
   );
   expect(particles.length).toBeGreaterThan(1);

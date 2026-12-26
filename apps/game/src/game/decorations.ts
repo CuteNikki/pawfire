@@ -61,13 +61,20 @@ const bulbsOn = (lines: readonly THREE.CatmullRomCurve3[], { colors }: Strings) 
 
 const looks = (moving: Moving): moving is Moving & Looking => 'look' in moving;
 
+/** How long it goes on making a season in every frame, in ms, so that the game doesn't stop for it. */
+const BUDGET = 3;
+
 /** Everything that is only there in one season. */
-interface Party {
-  root: THREE.Group;
-  lights: FairyLights | null;
-  moving: Moving[];
-  scenery: Scenery;
-  givingWay: GivingWay;
+class Party {
+  readonly root = new THREE.Group();
+  readonly moving: Moving[] = [];
+  readonly scenery = new Scenery();
+  lights: FairyLights | null = null;
+  givingWay: GivingWay | null = null;
+  /** Makes the next bit of it, or is null once all of it is there. */
+  steps: Iterator<void> | null = null;
+  /** Whether it can be shown without anyone waiting for it. */
+  isReady = false;
 }
 
 /** What only stands at the camp for part of the year. */
@@ -78,19 +85,57 @@ export class Decorations {
 
   constructor(private air: Air) {}
 
-  /** Makes what belongs to a season, unless that has been done already. */
+  /**
+   * Has the graphics card get ready for something that was made while the game goes on, before anyone sees it. Until then,
+   * there's nothing of that season yet.
+   */
+  onMade: (party: Party) => Promise<void> = () => Promise.resolve();
+
+  /** Makes everything that belongs to a season at once, unless that has been done already. */
   prepare(season: Season) {
-    const festivity = FESTIVITIES[season];
-    if (festivity && !this.parties.has(season)) this.parties.set(season, this.make(season, festivity));
+    const party = this.partyOf(season);
+    if (!party) return;
+    while (this.goOn(party));
+    party.isReady = true;
   }
 
-  private make(season: Season, { make, strings, bulbs, moving }: Festivity): Party {
-    const root = new THREE.Group();
-    const props = extras.in(season);
-    const scenery = new Scenery();
+  /** What there is of a season so far, or null if nothing ever is. */
+  private partyOf(season: Season) {
+    const festivity = FESTIVITIES[season];
+    if (!festivity) return null;
+    const known = this.parties.get(season);
+    if (known) return known;
+    const party = new Party();
+    party.root.visible = false;
+    party.steps = this.make(party, extras.in(season), festivity);
+    this.parties.set(season, party);
+    this.root.add(party.root);
+    return party;
+  }
+
+  /** Makes a bit more of it. Returns whether there's anything left to make. */
+  private goOn(party: Party) {
+    if (party.steps?.next().done) party.steps = null;
+    return party.steps !== null;
+  }
+
+  /** The same for as long as there's time for it in a frame. */
+  private goOnFor(party: Party, time: number) {
+    const start = performance.now();
+    while (this.goOn(party)) if (performance.now() - start > time) return;
+    const show = () => {
+      party.isReady = true;
+    };
+    // It can also be shown if that goes wrong
+    void this.onMade(party).then(show, show);
+  }
+
+  private *make(party: Party, props: readonly Prop[], { make, strings, bulbs, moving }: Festivity) {
+    const { root, scenery } = party;
     for (const prop of props) {
       const made = make[prop.kind]?.(prop, this.air);
       if (!made) continue;
+      yield;
       const object = outside(made, this.air);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
@@ -98,44 +143,50 @@ export class Decorations {
       object.traverse((one) => one.layers.set(SUN_ONLY));
       keepStill(object);
       root.add(object);
+      yield;
       scenery.add(object);
+      yield;
     }
     const lines = strings ? linesOf(strings, props) : [];
     const all = [...(bulbs?.(props) ?? []), ...(strings ? bulbsOn(lines, strings) : [])];
-    const lights = all.length ? new FairyLights(createRandom(24), all, this.air) : null;
-    if (lights) {
+    if (all.length) {
+      const lights = (party.lights = new FairyLights(createRandom(24), all, this.air));
       root.add(lights.root);
       scenery.addMoving(lights.root);
     }
+    yield;
     if (lines.length) {
       const wires = mergeGeometries(
         lines.map((line) => new THREE.TubeGeometry(line, WIRE.pieces, WIRE.thickness, WIRE.sides)),
       );
       root.add(outside(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })), this.air));
     }
+    yield;
     // Only for what stays where it is
-    const givingWay = new GivingWay(root);
-    const party = { root, lights, moving: moving?.(props) ?? [], scenery, givingWay };
-    for (const one of party.moving) {
+    party.givingWay = new GivingWay(root);
+    for (const one of moving?.(props) ?? []) {
+      party.moving.push(one);
+      yield;
       root.add(one.is === 'thing' ? outside(one.root, this.air) : one.root);
       if (!looks(one)) scenery.addMoving(one.root);
+      yield;
     }
-    this.root.add(root);
-    return party;
   }
 
   /** For the graphics card to get ready for how they look with holes for the player, and without. */
   setAll(kind: 'clear' | 'whole') {
-    for (const { givingWay } of this.parties.values()) givingWay.setAll(kind);
+    for (const { givingWay } of this.parties.values()) givingWay?.setAll(kind);
   }
 
   update(season: Season, moment: Moment, camera: THREE.Vector3, eyes: THREE.Vector3) {
-    this.prepare(season);
-    for (const [one, { root, lights, moving, scenery, givingWay }] of this.parties) {
-      root.visible = one === season;
+    const now = this.partyOf(season);
+    if (now?.steps) this.goOnFor(now, BUDGET);
+    for (const party of this.parties.values()) {
+      const { root, lights, moving, scenery, givingWay } = party;
+      root.visible = party === now && party.isReady;
       if (!root.visible) continue;
       scenery.look(camera);
-      givingWay.look(camera, eyes);
+      givingWay?.look(camera, eyes);
       lights?.update(moment.seconds, moment.dark, moment.height);
       for (const part of moving) {
         part.root.visible = part.is !== 'animals' || CHOSEN.animals;
@@ -149,7 +200,7 @@ export class Decorations {
   dispose() {
     for (const { scenery, givingWay } of this.parties.values()) {
       scenery.dispose();
-      givingWay.dispose();
+      givingWay?.dispose();
     }
     disposeTree(this.root);
     for (const { lights, moving } of this.parties.values()) {

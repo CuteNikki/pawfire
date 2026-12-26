@@ -115,6 +115,13 @@ export function flat(field: Field, thick: number): Field {
   };
 }
 
+/** Sticks from one spot to the next, each thinner than the last. */
+export const crooked = (spots: readonly Vector[], from: number, to: number): Field[] =>
+  spots.slice(1).map((spot, i) => {
+    const thick = (k: number) => from + ((to - from) * k) / (spots.length - 1);
+    return stick(spots[i] ?? spot, spot, thick(i), thick(i + 1));
+  });
+
 /** The same shape on both sides. */
 export const mirrored =
   (field: Field): Field =>

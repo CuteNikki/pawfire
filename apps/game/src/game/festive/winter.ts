@@ -3,9 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { CLOTH_PAINTS } from '../looks';
 import { snowless } from '../outside';
-import { join, markFolds, ring, sculpt, stick } from '../sculpt';
 import { outlined, softToon, thinner, toon } from '../toon';
 import { at, ball, part, standing, type Festivity } from './parts';
+import { scarfShape } from './sculpted';
 
 const { cos, PI, sin } = Math;
 const COAL = '#3a2f38';
@@ -13,18 +13,8 @@ const COAL = '#3a2f38';
 /** How thick his lines are, as a share of the usual ones: he's white on white, where they stand out. */
 const LINE = 0.5;
 
-/** The same scarf the characters wear, wrapped twice, for his wider neck. */
 function makeScarf(line: THREE.Material) {
-  const y = 0.985;
-  const wrap = join(
-    0.018,
-    ring([0, y + 0.022, 0], [0.205, 0.2], 0.052, 0.8),
-    ring([0, y - 0.036, 0.004], [0.232, 0.226], 0.052, 0.8),
-  );
-  const end = stick([0.1, y - 0.045, 0.252], [0.14, y - 0.255, 0.305], 0.056, 0.068, 0.5);
-  const field = join(0.015, wrap, end);
-  const scarf = markFolds(sculpt(field, [-0.34, 0.6, -0.34], [0.34, 1.12, 0.42], 0.0105), field);
-  return outlined(scarf, snowless(softToon({ color: CLOTH_PAINTS.cherry.color })), line);
+  return outlined(scarfShape(), snowless(softToon({ color: CLOTH_PAINTS.cherry.color })), line);
 }
 
 /** Three balls of snow with a face, looking towards +z. */

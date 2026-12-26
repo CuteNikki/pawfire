@@ -540,18 +540,29 @@ export class Game {
 
   /** Has the graphics card get ready for everything on the island, also for how it looks while it gives way to the player. */
   private async prepare() {
-    const { renderer, scene, orbit } = this;
-    this.world.decorations.prepare(this.seasonSeen);
-    // Not every browser tells when it's done
-    const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
-    const ready = (['whole', 'clear'] as const).map((kind) => {
-      this.world.island.givingWay.setAll(kind);
-      this.world.decorations.setAll(kind);
-      return canTell ? renderer.compileAsync(scene, orbit.camera) : renderer.compile(scene, orbit.camera);
+    const { renderer, scene } = this;
+    const { island, decorations } = this.world;
+    decorations.prepare(this.seasonSeen);
+    decorations.onMade = ({ root, givingWay }) => this.getReady(root, (kind) => givingWay?.setAll(kind));
+    const ready = this.getReady(scene, (kind) => {
+      island.givingWay.setAll(kind);
+      decorations.setAll(kind);
     });
     // Only now, as shaders are made for the lights and shadows there are
     this.portraits.prepare(renderer, scene);
-    sendPictures(renderer, scene);
+    await ready;
+  }
+
+  /** The same for one thing in the scene, or all of it. `setAll` has it give way, or not. */
+  private async getReady(root: THREE.Object3D, setAll: (kind: 'clear' | 'whole') => void) {
+    const { renderer, scene, orbit } = this;
+    // Not every browser tells when it's done
+    const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
+    const ready = (['whole', 'clear'] as const).map((kind) => {
+      setAll(kind);
+      return canTell ? renderer.compileAsync(root, orbit.camera, scene) : renderer.compile(root, orbit.camera, scene);
+    });
+    sendPictures(renderer, root);
     await Promise.all(ready);
   }
 

@@ -161,8 +161,8 @@ export const VALENTINES: Festivity = {
   make: { heart: makeHeart, heartPole: makePole },
   strings: { colors: ['#ff6f91', '#ffe3ea', '#ff3f5f'], from: { heart: at(0, TIED, 0), heartPole: at(0, TIED, 0) } },
   bulbs,
-  moving: (props) => [
-    new Hearts(props),
-    ...props.filter(({ kind }) => kind === 'balloons').map((prop) => new Balloons(prop, BUNCH, ROSE)),
-  ],
+  *moving(props) {
+    yield new Hearts(props);
+    for (const prop of props) if (prop.kind === 'balloons') yield new Balloons(prop, BUNCH, ROSE);
+  },
 };

@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 
 import { catShapes } from './cat-shapes';
+import { festiveTasks } from './festive/sculpted';
 import { biteTasks } from './foods';
 import type { MadeShape } from './shape-maker';
 import { allMade } from './shape-store';
@@ -28,7 +29,7 @@ function handOver(key: string, geometry: THREE.BufferGeometry, isAnimal: boolean
 // Sculpts everything that takes a while, next to the game, and hands over each shape as soon as it's done
 for (const { key, make } of catShapes.animals()) handOver(key, make(), true);
 const handedOver = new Set<string>();
-for (const make of [...wardrobeTasks(), ...shoeTasks(), ...biteTasks()]) {
+for (const make of [...wardrobeTasks(), ...shoeTasks(), ...biteTasks(), ...festiveTasks()]) {
   make();
   for (const [key, geometry] of allMade()) {
     if (handedOver.has(key)) continue;

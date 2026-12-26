@@ -170,8 +170,8 @@ const BUNCH = RAINBOW.map((color, i): Balloon => {
 export const PRIDE: Festivity = {
   make: { arch: makeArch, flagPole: makePole },
   strings: { colors: RAINBOW, from: { arch: ARCH_TOP, flagPole: at(0, TIED, 0) } },
-  moving: (props) => [
-    new Flags(props.filter(({ kind }) => kind === 'flagPole')),
-    ...props.filter(({ kind }) => kind === 'balloons').map((prop) => new Balloons(prop, BUNCH, RAINBOW[4])),
-  ],
+  *moving(props) {
+    yield new Flags(props.filter(({ kind }) => kind === 'flagPole'));
+    for (const prop of props) if (prop.kind === 'balloons') yield new Balloons(prop, BUNCH, RAINBOW[4]);
+  },
 };

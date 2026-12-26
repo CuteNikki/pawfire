@@ -6,15 +6,13 @@ import type { Visitor } from '../creatures';
 import type { Bulb } from '../fairy-lights';
 import { painted } from '../painted';
 import type { Air } from '../scatter';
-import { stick, type Field, type Vector } from '../sculpt';
 import { outlined, toon } from '../toon';
 
 export const RED = '#d8433f';
 export const CREAM = '#fff6ea';
 export const GOLD = '#f7c544';
 
-/** How high up strings of lights are tied, in metres, for nobody to reach them where they hang down. */
-export const TIED = 4.4;
+export { TIED } from './sculpted';
 
 /** What time it is for what moves. */
 export interface Moment {
@@ -54,7 +52,8 @@ export interface Festivity {
   };
   /** More lights. */
   bulbs?: (props: readonly Prop[]) => Bulb[];
-  moving?: (props: readonly Prop[]) => Moving[];
+  /** One after the other, for not all of them to be made at once. */
+  moving?: (props: readonly Prop[]) => Iterable<Moving>;
 }
 
 export const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -112,13 +111,6 @@ export function striped(
     stick.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
   return stick;
 }
-
-/** Sticks from one spot to the next, each thinner than the last. */
-export const crooked = (spots: readonly Vector[], from: number, to: number): Field[] =>
-  spots.slice(1).map((spot, i) => {
-    const thick = (k: number) => from + ((to - from) * k) / (spots.length - 1);
-    return stick(spots[i] ?? spot, spot, thick(i), thick(i + 1));
-  });
 
 /** Something that's made the first time it's needed, and kept. */
 export function once<Made>(make: () => Made) {

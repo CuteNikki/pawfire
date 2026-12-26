@@ -40,5 +40,7 @@ export const NEW_YEAR: Festivity = {
   ...CHRISTMAS,
   make: { ...CHRISTMAS.make, snowman: makeParty },
   ...(CHRISTMAS.strings && { strings: { ...CHRISTMAS.strings, colors: ['#ffc84a', '#fff0cf', '#ffa94a'] } }),
-  moving: () => [new Fireworks()],
+  *moving() {
+    yield new Fireworks();
+  },
 };

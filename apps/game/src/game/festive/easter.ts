@@ -11,13 +11,11 @@ import { together } from '../outside';
 import { clump } from '../plants';
 import { isFree, onGround, randomSpot, sameFromBehind, type Spot } from '../scatter';
 import type { Looking } from '../scenery';
-import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { drawn, outlined, thinner, toon } from '../toon';
 import {
   at,
   ball,
   CREAM,
-  crooked,
   once,
   part,
   placed,
@@ -28,6 +26,7 @@ import {
   type Moment,
   type Moving,
 } from './parts';
+import { boughAt, BOUGHS, eggTreeShape } from './sculpted';
 
 const { cos, max, PI, sin } = Math;
 const PINK = '#ff9fc0';
@@ -204,55 +203,11 @@ function makeBasket() {
 }
 
 const BARK = '#9a7052';
-const TRUNK: readonly Vector[] = [
-  [0, -0.3, 0],
-  [0.1, 0.9, 0.02],
-  [-0.06, 1.8, 0.05],
-  [0.04, 2.7, 0],
-];
 /** The light and the shade of its blossoms, and of the first leaves between them. */
 const BLOSSOMS: [string, string] = ['#e98fb0', '#ffd5e2'];
 const LEAVES: [string, string] = ['#69ab4c', '#b9e07c'];
 /** How wide a clump of leaves is for how high it is. */
 const FLAT = 0.86;
-
-interface Bough {
-  /** Which way it goes from the trunk, how far, and up to where. */
-  turn: number;
-  out: number;
-  high: number;
-  /** How big the clump of blossoms at its end is. */
-  size: number;
-  /** The eggs below that: how far they are from its middle to the side and outwards, and how far below the blossoms. */
-  eggs: readonly (readonly [aside: number, out: number, down: number])[];
-}
-const BOUGHS: readonly Bough[] = [
-  // All around, low enough to see the eggs from close by
-  ...[0.1, 1.35, 2.6, 3.85, 5.1].map((turn, i): Bough => ({
-    turn,
-    out: 1.85 + (i % 2) * 0.2,
-    high: 3.95 + ((i * 2) % 3) * 0.2,
-    size: 1.4 - (i % 2) * 0.12,
-    eggs: [
-      [-0.5, 0.2, 0.42 - (i % 2) * 0.14],
-      [0.45, 0.35, 0.2 + (i % 3) * 0.12],
-    ],
-  })),
-  ...[0.75, 2.85, 4.9].map((turn, i): Bough => ({
-    turn,
-    out: 1.15,
-    high: 5.05 + i * 0.12,
-    size: 1.45,
-    eggs: [],
-  })),
-  { turn: 0, out: 0.05, high: 5.95, size: 1.35, eggs: [] },
-];
-
-/** Which way a bough goes, and where it ends. */
-function boughAt({ turn, out, high }: Bough) {
-  const way = at(sin(turn), 0, cos(turn));
-  return { way, tip: way.clone().multiplyScalar(out).setY(high) };
-}
 
 /** How big the eggs on it are, in metres from their middle to their sides, and how far it is from there to their strings. */
 const EGG = 0.2;
@@ -278,40 +233,12 @@ const HANGING = BOUGHS.flatMap((bough) => {
 /** A big tree in blossom, for painted eggs to hang from. */
 function makeEggTree() {
   const random = createRandom(405);
-  const boughs = BOUGHS.map((bough) => {
-    const { out, high, size } = bough;
-    const { way, tip } = boughAt(bough);
-    // Up along the trunk first, and then outwards
-    const bend = way
-      .clone()
-      .multiplyScalar(out * 0.5)
-      .setY(2.4 + (high - 2.4) * 0.62);
-    return { size, way, bend, tip };
-  });
-  const wood: Field = join(
-    0.16,
-    ...crooked(TRUNK, 0.38, 0.24),
-    ...boughs.flatMap(({ bend, tip }) =>
-      crooked(
-        [
-          [0.02, 2.2, 0],
-          [bend.x, bend.y, bend.z],
-          [tip.x, tip.y, tip.z],
-        ],
-        0.19,
-        0.07,
-      ),
-    ),
-    ...[0.4, 1.7, 3, 4.5].map((turn) =>
-      stick([sin(turn) * 0.12, 0.35, cos(turn) * 0.12], [sin(turn) * 0.72, -0.16, cos(turn) * 0.72], 0.2, 0.07),
-    ),
-  );
-  const crown = boughs.flatMap(({ way, bend, tip, size }) => [
+  const crown = BOUGHS.map(boughAt).flatMap(({ way, bend, tip, size }) => [
     clump(random, tip.toArray(), size, BLOSSOMS, { count: 64, wider: 0.95, detail: 2 }),
     // Leaves come out further in
     clump(random, bend.clone().lerp(tip, 0.45).addScaledVector(way, 0.05).toArray(), size * 0.62, LEAVES),
   ]);
-  const shape = mergeGeometries([part(sculpt(wood, [-2.3, -0.4, -2.3], [2.3, 6.1, 2.3], 0.06), BARK), ...crown]);
+  const shape = mergeGeometries([part(eggTreeShape(), BARK), ...crown]);
   const leafy = new THREE.Mesh(shape, sameFromBehind(toon({ vertexColors: true, side: THREE.DoubleSide })));
   castShadows(leafy);
   leafy.receiveShadow = true;
@@ -477,8 +404,8 @@ export const EASTER: Festivity = {
     colors: ['#ff8fb5', '#ffe07a', '#8fe3b8', '#93cdfa', '#c9a6ff'],
     from: { eggTree: at(0, TIED, 0), ribbonPole: at(0, TIED, 0) },
   },
-  moving: (props) => [
-    new Hidden(),
-    ...props.filter(({ kind }) => kind === 'eggTree').map((tree) => new HangingEggs(tree)),
-  ],
+  *moving(props) {
+    yield new Hidden();
+    for (const prop of props) if (prop.kind === 'eggTree') yield new HangingEggs(prop);
+  },
 };
