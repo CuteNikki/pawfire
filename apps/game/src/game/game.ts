@@ -229,6 +229,12 @@ const NO_SNOW_SECONDS = 2;
 /** How much snow falls out of a tree that one hits, next to the ball itself, and how far below it, in metres. */
 const OFF_BRANCHES = { much: 2.2, low: 0.5 };
 
+/**
+ * What a player does without steering, each in the field of that name: walking up to someone or somewhere, going back
+ * after a hug, turning around, and handing over food.
+ */
+const PLANS = ['errand', 'seat', 'before', 'heading', 'hands'] as const;
+type Plan = (typeof PLANS)[number];
 /** What a cat did before someone patted or hugged it, and how long until it goes back to that. */
 interface Before {
   at: THREE.Vector3;
@@ -903,9 +909,14 @@ export class Game {
     const before = touch === 'hug' ? this.remember() : null;
     if (isLasting(this.currentEmote)) this.stopEmote();
     this.before = before;
-    this.seat = null;
+    this.leave('before', 'heading', 'hands');
     this.me.thrower.stop();
     this.errand = { touch, to: neighbor.id, left: ERRAND_SECONDS };
+  }
+
+  /** Drops everything the player was about to do by themselves, but for what they `keep`. */
+  private leave(...keep: Plan[]) {
+    for (const plan of PLANS) if (!keep.includes(plan)) this[plan] = null;
   }
 
   /** What to go back to, which may be from before it all started. */
@@ -999,7 +1010,7 @@ export class Game {
   }
 
   private act(emote: Exclude<Emote, Touch>, dance: Dance | null, other: string | null = null) {
-    this.errand = this.seat = null;
+    this.leave('before', 'heading', 'hands');
     // Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first,
     // or the last steps would end an emote that lasts until the player moves.
     if (this.controls.direction().lengthSq() === 0) {
@@ -1272,7 +1283,7 @@ export class Game {
     this.me.thrower.stop();
     this.snowballs.clear();
     this.table.stop();
-    this.errand = this.before = this.seat = null;
+    this.leave();
     this.clearOthers();
     this.me.cat.setFloatie(false);
     this.me.lamp.on = false;
@@ -1655,7 +1666,7 @@ export class Game {
       return;
     }
     if (isLasting(this.currentEmote)) this.stopEmote();
-    this.before = this.errand = null;
+    this.leave('heading', 'hands');
     this.me.thrower.stop();
     const spots = this.table.wayTo(free, this.body);
     const { yaw: facing } = seatAt(free.table, free.seat);
@@ -1711,7 +1722,7 @@ export class Game {
     const spot = spots.find(isFree) ?? spots[0];
     if (!spot) return;
     if (isLasting(this.currentEmote)) this.stopEmote();
-    this.before = this.errand = null;
+    this.leave('heading', 'hands');
     const yaw = Math.atan2(fire.x - spot.x, fire.z - spot.z);
     const arrive = () => {
       this.seat = null;
@@ -2022,7 +2033,7 @@ export class Game {
     if (pace > 0) this.yaw += turn(this.yaw, Math.atan2(way.x, way.z)) * (1 - Math.exp(-10 * seconds));
     if (way.lengthSq() > 0) this.me.cat.stopLooping();
     this.speed = Math.hypot(this.drift.x, this.drift.z);
-    this.errand = this.before = this.seat = this.heading = null;
+    this.leave();
   }
   private drift = new THREE.Vector3();
 
@@ -2071,11 +2082,11 @@ export class Game {
       jump = false;
     }
     // Whoever takes over the wheel has changed their mind
-    if (steering || jump) this.errand = this.before = this.seat = null;
+    if (steering || jump) this.leave('heading');
     if (this.patting) this.before = this.remember();
     const back = this.goBack(seconds);
     const { errand, hands } = this;
-    if (hands && ((hands.left -= seconds) <= 0 || steering || jump)) this.hands = null;
+    if (hands && (hands.left -= seconds) <= 0) this.hands = null;
     let wayBack: number | null = null;
     if (errand) {
       const other = this.others.get(errand.to);
@@ -2123,7 +2134,7 @@ export class Game {
     if (this.body.y <= -WADE_DEPTH && land.isDeep(this.body.x, this.body.z, this.body.y)) {
       this.sinking = 0;
       this.body.grounded = false;
-      this.errand = this.before = this.seat = this.heading = null;
+      this.leave();
       this.letGo(this.body);
       this.heading = null;
       this.me.cat.stopLooping();
@@ -2152,7 +2163,7 @@ export class Game {
 
   /** On a bench at a table, or on the way onto it or off it. */
   private stay(seconds: number) {
-    this.errand = this.before = this.seat = this.heading = this.hands = null;
+    this.leave();
     this.speed = 0;
     const { yaw, arrived } = this.table.keep(this.body, this.yaw, seconds, this.controls);
     this.yaw = yaw;
@@ -2174,7 +2185,8 @@ export class Game {
   private moveTo(pose: Pose) {
     Object.assign(this.body, { x: pose.x, y: pose.y, z: pose.z, ...STANDING, grounded: pose.grounded });
     this.yaw = pose.yaw;
-    this.heading = this.before = this.seat = this.sinking = null;
+    this.leave('errand', 'hands');
+    this.sinking = null;
     this.speed = 0;
     this.lastSent = JSON.stringify(this.pose());
   }
