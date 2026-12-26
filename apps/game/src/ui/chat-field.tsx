@@ -498,7 +498,7 @@ export function ChatField({ session }: { session: Session }) {
 
   return (
     <form
-      className='pointer-events-auto relative flex h-9 items-center rounded-md border border-input bg-card/80 shadow-xs backdrop-blur-md transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:bg-card/95 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 touch:backdrop-blur-none touch:not-focus-within:sr-only'
+      className='pointer-events-auto relative flex h-9 shrink-0 items-center rounded-md border border-input bg-card/80 shadow-xs backdrop-blur-md transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:bg-card/95 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 touch:backdrop-blur-none touch:not-focus-within:sr-only touch:not-focus-within:top-0'
       onSubmit={(event) => {
         event.preventDefault();
         submit();

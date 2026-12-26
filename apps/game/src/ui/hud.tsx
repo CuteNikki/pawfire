@@ -136,8 +136,9 @@ export function Hud({ session }: { session: Session }) {
   }, []);
 
   return (
-    <div className='pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
-      <div className='relative flex items-center justify-end gap-2'>
+    <div className='group/hud pointer-events-none absolute inset-0 flex flex-col justify-between gap-4 screen-edges touch:justify-start'>
+      {/* The chat takes its place while someone types */}
+      <div className='relative flex items-center justify-end gap-2 touch:group-has-[#chat-input:focus]/hud:invisible'>
         <div className='absolute top-full right-0 flex flex-col items-end gap-2 pt-2'>
           {/* Small phones have no room for it in the row */}
           {touch && <TalkButton session={session} kind='party' />}
@@ -188,7 +189,9 @@ export function Hud({ session }: { session: Session }) {
             Connection lost, reconnecting...
           </output>
         ) : (
-          <ControlsHint hidden={menu !== null || wheel !== null} />
+          <div className='max-w-full touch:group-has-[#chat-input:focus]/hud:hidden'>
+            <ControlsHint hidden={menu !== null || wheel !== null} />
+          </div>
         )}
       </div>
 

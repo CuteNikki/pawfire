@@ -44,7 +44,8 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a select can't show pictures, or leave the focus alone
       role='listbox'
       aria-label='Suggestions'
-      className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg touch:top-full touch:bottom-auto touch:mt-2 touch:mb-0'
+      // Beside the text field on a phone that's held sideways, as the keyboard leaves no room below it
+      className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg *:shrink-0 touch:top-full touch:bottom-auto touch:mt-2 touch:mb-0 touch:max-h-[calc(var(--seen-height,100dvh)---spacing(14))] touch:overflow-y-auto touch:overscroll-contain touch:landscape:top-0 touch:landscape:right-auto touch:landscape:left-full touch:landscape:mt-0 touch:landscape:ml-2 touch:landscape:max-h-[calc(var(--seen-height,100dvh)---spacing(2))] touch:landscape:w-[calc(100%---spacing(2))]'
     >
       {suggestions.map((suggestion, i) => {
         const someone = 'someone' in suggestion ? suggestion.someone : null;
