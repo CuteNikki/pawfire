@@ -302,6 +302,7 @@ function makeBolt() {
       depthWrite: false,
       fog: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
     }),
   );
   bolt.visible = false;
@@ -543,6 +544,8 @@ function makeFarIslands() {
     vertexColors: true,
     fog: false,
     side: THREE.DoubleSide,
+    // Three.js would draw the back and the front one after the other, and look for the shader of each in every frame
+    forceSinglePass: true,
     transparent: true,
     depthWrite: false,
   });

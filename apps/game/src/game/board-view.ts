@@ -255,7 +255,12 @@ export class BoardView {
       this.stands ? [-1, 1].map((side) => ({ ...one, side })) : [{ ...one, side: 1 }],
     );
     while (this.tints.length < spots.length) {
-      const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const material = new THREE.MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        forceSinglePass: true,
+      });
       const mesh = new THREE.Mesh(this.shapes.square, material);
       this.tints.push(mesh);
       this.board.add(mesh);
