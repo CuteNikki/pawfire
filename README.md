@@ -52,7 +52,8 @@ next to you.
 For link previews with a picture, build it with the address it will be at: `PUBLIC_URL=https://example.com bun run build`.
 
 To try it on a phone in the same network, start it with `bun run phone` instead and open the address it prints under
-`Network`. That's the finished game, as `bun run dev` takes minutes to load there. Changes show after a reload. With `/#bench` behind it, it
+`Network`, which begins with `https`. The phone warns about the certificate once, as it's made on your computer. That's the
+finished game, as `bun run dev` takes minutes to load there. Changes show after a reload. With `/#bench` behind it, it
 finds out in a minute and a half what takes how long there, and with `/#bench-crowd` in a camp full of players.
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
