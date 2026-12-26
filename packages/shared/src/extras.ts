@@ -17,10 +17,12 @@ export class Extras {
     /** What holds up the lights, around the camp from the left tent to the right one. */
     const poles = (kind: PropKind) => canes.map((spot) => extra(kind, spot, 0.1));
     const snowman = extra('snowman', beside, 0.42);
+    const christmas = [snowman, extra('christmasTree', tree, 0.95, 0.95), ...poles('cane')];
     this.bySeason = {
       winter: [snowman],
       halloween: [extra('pumpkins', beside, 0.6), extra('grinningTree', tree, 0.45), ...poles('lanternPole')],
-      christmas: [snowman, extra('christmasTree', tree, 0.95, 0.95), ...poles('cane')],
+      christmas,
+      newyear: christmas,
     };
   }
 

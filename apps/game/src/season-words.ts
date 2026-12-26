@@ -40,6 +40,13 @@ export const SEASON_WORDS: Record<Season, Words> = {
     began: 'Christmas time is here',
     now: "It's Christmas time",
   },
+  newyear: {
+    name: 'New Year',
+    about: 'Christmas in gold, with fireworks at night',
+    turned: "turned it into New Year's Eve",
+    began: 'Happy New Year!',
+    now: "It's New Year",
+  },
 };
 
 /** One kind of those words for every season. */

@@ -57,7 +57,7 @@ or `/time go` changes it for everyone there. `/time Tokyo`, or another big city,
 your own. The weather comes and goes by itself: `/weather` tells what it's like, and `/weather snow`,
 `/weather blizzard`, `/weather rain`, `/weather storm`, `/weather fog`, `/weather cloudy` or `/weather clear` picks one for everyone.
 Some nights have an aurora, and `/weather aurora` brings one up. `/weather stop` keeps it from changing and `/weather go` lets it go on. The seasons follow the calendar, with their
-own colors and weather, and `/season` does the same for them: `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`,
+own colors and weather, and `/season` does the same for them: `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `newyear`,
 `stop` and `go`.
 
 `/gamerules` lists what goes on by itself and how fast: `timeCycle`, `dayMinutes`, `weatherCycle`, `weatherMinutes`,

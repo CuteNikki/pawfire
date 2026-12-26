@@ -3,7 +3,10 @@ const NATURES = ['spring', 'summer', 'fall', 'winter'] as const;
 export type Nature = (typeof NATURES)[number];
 
 /** Times of the year with decorations, in the order they come in, and what nature is like meanwhile. */
-const HOLIDAYS = { halloween: 'fall', christmas: 'winter' } as const satisfies Record<string, Nature>;
+const HOLIDAYS = { halloween: 'fall', christmas: 'winter', newyear: 'winter' } as const satisfies Record<
+  string,
+  Nature
+>;
 type Holiday = keyof typeof HOLIDAYS;
 const isHoliday = (season: string): season is Holiday => Object.hasOwn(HOLIDAYS, season);
 
@@ -28,6 +31,7 @@ export const seasonAfter = (season: Season): Season =>
 /** What is celebrated on a day of the year. */
 function holidayOn(month: number, day: number): Holiday | null {
   if (month === 10) return 'halloween';
+  if ((month === 12 && day === 31) || (month === 1 && day === 1)) return 'newyear';
   // Until Epiphany
   if (month === 12 || (month === 1 && day <= 6)) return 'christmas';
   return null;
