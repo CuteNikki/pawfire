@@ -3,9 +3,22 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { ARCH, between, createRandom, type Prop } from '@campfire/shared';
 
-import { disposeTree, outlined, thinner, toon } from '../toon';
+import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
 import { Balloons, garland, type Balloon } from './balloons';
-import { at, ball, CREAM, GOLD, part, placed, standing, TIED, type Festivity, type Moment, type Moving } from './parts';
+import {
+  at,
+  ball,
+  CREAM,
+  GOLD,
+  once,
+  part,
+  placed,
+  standing,
+  TIED,
+  type Festivity,
+  type Moment,
+  type Moving,
+} from './parts';
 
 const { cos, floor, min, PI, sin } = Math;
 const RAINBOW = ['#e8414b', '#f98f33', '#fbd43c', '#4fb765', '#3f83e0', '#8c52c9'] as const;
@@ -45,9 +58,50 @@ function makeArch({ shape }: Prop) {
 }
 const ARCH_TOP = at(ARCH.half, TALL - 0.05, 0);
 
-/** How high a pole is, how thick, and how big its flag is, in metres. */
-const POLE = { high: TIED + 0.95, radius: 0.06 };
-const FLAG = { wide: 1.25, high: 0.78, top: TIED + 0.88 };
+const WHITE = '#fffaf5';
+const BLACK = '#2c2830';
+/** The stripes of a flag from the top down, each as high as the others or as many times that as it says. */
+type Stripes = readonly (string | readonly [color: string, high: number])[];
+const FLAGS = {
+  rainbow: RAINBOW,
+  trans: ['#66cdf5', '#f7a8bb', WHITE, '#f7a8bb', '#66cdf5'],
+  lesbian: ['#d5400f', '#ff9c5b', WHITE, '#d466a6', '#a3165f'],
+  gay: ['#12917a', '#33cfac', '#9ce8c4', WHITE, '#7eaee2', '#544dc9', '#40217c'],
+  bi: [['#d6177a', 2], '#9b5298', ['#1c47ab', 2]],
+  pan: ['#ff3a97', '#ffd91f', '#30b3fb'],
+  nonbinary: ['#fbf046', WHITE, '#9d5cd0', BLACK],
+  asexual: [BLACK, '#a5a3a8', WHITE, '#82207f'],
+} as const satisfies Record<string, Stripes>;
+/** The two on each pole, the upper one first. */
+const ON_POLES = [
+  ['rainbow', 'asexual'],
+  ['trans', 'nonbinary'],
+  ['lesbian', 'gay'],
+  ['bi', 'pan'],
+] as const satisfies (keyof typeof FLAGS)[][];
+
+/** How big a flag is, how far it is from the next one, and how high up the lower one ends, above the lights. */
+const FLAG = { wide: 1.2, high: 0.74, apart: 0.08, low: TIED + 0.14 };
+/** How high the upper edge of each of the two is. */
+const EDGES = [FLAG.low + FLAG.high * 2 + FLAG.apart, FLAG.low + FLAG.high] as const;
+/** How high a pole is, and how thick, in metres. */
+const POLE = { high: EDGES[0] + 0.07, radius: 0.06 };
+
+const paintFlag = (stripes: Stripes) =>
+  once(() =>
+    drawn(8, 512, (context) => {
+      const { width, height } = context.canvas;
+      const all = stripes.map((stripe) => (typeof stripe === 'string' ? ([stripe, 1] as const) : stripe));
+      const share = height / all.reduce((sum, [, high]) => sum + high, 0);
+      let down = 0;
+      for (const [color, high] of all) {
+        context.fillStyle = color;
+        context.fillRect(0, down, width, high * share);
+        down += high * share;
+      }
+    }),
+  );
+const PAINTS = ON_POLES.map((pair) => pair.map((name) => paintFlag(FLAGS[name])));
 
 function makePole() {
   const { high, radius } = POLE;
@@ -66,23 +120,17 @@ class Flags implements Moving {
 
   constructor(poles: readonly Prop[]) {
     const { wide, high } = FLAG;
-    const stripes = RAINBOW.map((color, i) => {
-      const stripe = high / RAINBOW.length;
-      return part(
-        new THREE.PlaneGeometry(wide, stripe, 22, 1).translate(wide / 2 + POLE.radius, -(i + 0.5) * stripe, 0),
-        color,
-      );
-    });
-    this.cloth = mergeGeometries(stripes);
+    this.cloth = new THREE.PlaneGeometry(wide, high, 22, 4).translate(wide / 2 + POLE.radius, -high / 2, 0);
     this.flat = Float32Array.from(this.cloth.getAttribute('position').array);
-    const material = toon({ vertexColors: true, side: THREE.DoubleSide });
     poles.forEach((pole, i) => {
-      const flag = new THREE.Mesh(this.cloth, material);
-      flag.position.copy(placed(pole, at(0, FLAG.top, 0)));
-      flag.rotation.y = 0.5 + i * 0.06;
-      flag.castShadow = flag.receiveShadow = true;
-      flag.frustumCulled = false;
-      this.root.add(flag);
+      PAINTS[i % PAINTS.length]?.forEach((paint, k) => {
+        const flag = new THREE.Mesh(this.cloth, toon({ map: paint(), side: THREE.DoubleSide }));
+        flag.position.copy(placed(pole, at(0, EDGES[k] ?? 0, 0)));
+        flag.rotation.y = 0.5 + i * 0.06;
+        flag.castShadow = flag.receiveShadow = true;
+        flag.frustumCulled = false;
+        this.root.add(flag);
+      });
     });
   }
 
