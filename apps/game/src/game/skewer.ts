@@ -37,7 +37,7 @@ const GRIPS: Record<Exclude<SnackPhase, 'eat'>, THREE.Vector3> = {
  * Where the paw is to eat something short, and something long: as far from the mouth as an arm gets, and low enough for the
  * stick to stay below whoever sits there. It's this far `behind` the food, and holds it this far from the mouth, or up to
  * this much further `away` from it between two bites, for everyone to see what's left, in metres. That goes `up` to the tip
- * of the stick after a bite, this quickly, or the bare stick would end up in the head.
+ * of the stick on the way to the next bite, this quickly, or the bare stick would end up in the head.
  */
 const EATS = {
   short: new THREE.Vector3(-0.13, 0.27, 0.44),
@@ -45,7 +45,7 @@ const EATS = {
   behind: 0.085,
   mouth: 0.015,
   away: 0.24,
-  up: 7,
+  up: 14,
 };
 /**
  * Which ways an empty stick may fly, seen from the chest, the best one first. It goes where nobody is: no spot of it, so
@@ -103,6 +103,9 @@ const MOUTH = new THREE.Vector3(0, -0.36, 0.93).normalize();
 const BITES = [0.7, 2.2, 3.7] as const;
 /** Everything has a crust by then. */
 const CRUST: readonly Stage[] = ['dark', 'burning'];
+/** How long the food takes to the mouth, and until it's away from there again. */
+const COMES = 0.4;
+const GOES = 0.45;
 const LOWERED = BITES[2] + 0.15;
 const EATEN = BITES[2] + 0.5;
 const EATING = BITES[2] + 1.8;
@@ -128,7 +131,14 @@ export interface Snacking {
 
 /** How close the food is to the mouth, up to 1 for a bite. */
 const biting = (time: number) =>
-  max(...BITES.map((bite) => smooth(bite - 0.4, bite, time) * (1 - smooth(bite + 0.08, bite + 0.45, time))));
+  max(...BITES.map((bite) => smooth(bite - COMES, bite, time) * (1 - smooth(bite + 0.08, bite + GOES, time))));
+
+/** How much of the stick may be bare where food was bitten off, when the food is up to so far `away` from the mouth. */
+function bareAt(time: number, away: number) {
+  if (BITES.some((bite) => time > bite - COMES && time < bite)) return 0;
+  // Until then it's still being pulled out of the mouth
+  return BITES.some((bite) => time >= bite && time < bite + GOES) ? Infinity : away;
+}
 
 const AFTER: Record<Stage, [EyesShape, MouthShape]> = {
   raw: ['sleepy', 'pout'],
@@ -513,7 +523,6 @@ export class Skewer {
     const lowered = phase === 'eat' ? 1 - biting(time) : 0;
     const further = THREE.MathUtils.clamp((room + EATS.away * lowered - near) / (far - near), 0, 1);
     const eaten = morsel ? morsel.length - left : 0;
-    this.up += (eaten - this.up) * (1 - Math.exp(-EATS.up * seconds));
     const spot = closer
       ? BOTH.spot
       : phase === 'give'
@@ -546,6 +555,8 @@ export class Skewer {
       // The end of what's left of it goes to the mouth, a little closer for every bite
       target.copy(mouth).sub(grip);
       const away = THREE.MathUtils.clamp(target.length() - room, 0, EATS.away);
+      const bare = eaten - bareAt(time, away);
+      if (bare > this.up) this.up += (bare - this.up) * (1 - Math.exp(-EATS.up * seconds));
       const reach = target.length() - away * lowered - EATS.mouth;
       slid = STICK.length - eaten + this.up - reach;
       target.normalize();
