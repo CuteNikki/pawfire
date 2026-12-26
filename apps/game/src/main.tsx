@@ -30,4 +30,5 @@ createRoot(root).render(
   </StrictMode>,
 );
 
-if (LOOKING_INSIDE && location.hash === '#bench') void import('./bench').then(({ bench }) => bench());
+if (LOOKING_INSIDE && location.hash.startsWith('#bench'))
+  void import('./bench').then(({ bench }) => bench(location.hash === '#bench-crowd'));
