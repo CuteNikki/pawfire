@@ -27,6 +27,8 @@ export type PropKind =
   | 'eggTree'
   | 'eggBasket'
   | 'ribbonPole'
+  | 'arch'
+  | 'flagPole'
   | 'grinningTree'
   | 'pumpkins'
   | 'lanternPole'

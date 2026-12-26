@@ -6,6 +6,7 @@ export type Nature = (typeof NATURES)[number];
 const HOLIDAYS = {
   valentines: 'winter',
   easter: 'spring',
+  pride: 'summer',
   halloween: 'fall',
   christmas: 'winter',
   newyear: 'winter',
@@ -52,6 +53,7 @@ function holidayOn(year: number, month: number, day: number): Holiday | null {
   // From Palm Sunday to Easter Monday
   const since = Math.round((Date.UTC(year, month - 1, day) - easterSunday(year)) / DAY);
   if (since >= -7 && since <= 1) return 'easter';
+  if (month === 6) return 'pride';
   if (month === 10) return 'halloween';
   if ((month === 12 && day === 31) || (month === 1 && day === 1)) return 'newyear';
   // Until Epiphany

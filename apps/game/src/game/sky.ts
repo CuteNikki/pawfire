@@ -39,6 +39,12 @@ const GLOWS_AT = 0.42;
 /** How much brighter a flash makes the light that gets everywhere, and the haze. */
 const LIT = { air: 2.6, haze: 0.4 };
 
+/**
+ * A rainbow over the woods behind the camp: how far below the horizon its middle is, how far it is from there to its outer
+ * edge, and how wide it is, in radians. Low enough to be seen by someone who looks at their character.
+ */
+const RAINBOW = { below: 0.2, reach: 0.5, wide: 0.1, bright: 0.55 };
+
 /** Static shadows are drawn again after this many seconds, for the sun, or once the player is this far away, in metres. */
 const STILL = { lasts: 0.5, away: 1 };
 
@@ -50,6 +56,8 @@ export class Sky {
   hour = 12;
   /** Whether there's one tonight: only where the sky is clear, or in any weather. */
   aurora: 'none' | 'clear' | 'always' = 'none';
+  /** Whether there's a rainbow by day. */
+  rainbow = false;
   /** What the weather makes of it, each from 0 to 1. */
   weather = { overcast: 0, gloom: 0, haze: 0, bolt: 0, flash: 0 };
   /** The last lightning. */
@@ -162,6 +170,10 @@ export class Sky {
     const { uniforms } = this.dome.material;
     uniforms.dark!.value = light.dark;
     uniforms.time!.value += seconds;
+    const bow = this.rainbow ? RAINBOW.bright * (1 - light.dark) * (1 - overcast * 0.6) * (1 - haze) : 0;
+    uniforms.rainbow!.value += (bow - uniforms.rainbow!.value) * (1 - Math.exp(-seconds));
+    const { x, z } = land.winter.tree;
+    (uniforms.bow!.value as THREE.Vector3).set(x, -Math.hypot(x, z) * Math.tan(RAINBOW.below), z).normalize();
     for (const key of ['overcast', 'haze', 'bolt', 'flash'] as const) uniforms[key]!.value = weather[key];
     this.strike(camera);
   }
@@ -304,6 +316,8 @@ function makeDome({ light, sun, moon }: Daylight) {
       bolt: { value: 0 },
       flash: { value: 0 },
       struck: { value: new THREE.Vector3(0, 1, 0) },
+      rainbow: { value: 0 },
+      bow: { value: new THREE.Vector3(0, 0, 1) },
     },
     vertexShader: `
       varying vec3 direction;
@@ -325,6 +339,8 @@ function makeDome({ light, sun, moon }: Daylight) {
       uniform float bolt;
       uniform float flash;
       uniform vec3 struck;
+      uniform float rainbow;
+      uniform vec3 bow;
       varying vec3 direction;
       #include <common>
 
@@ -366,6 +382,15 @@ function makeDome({ light, sun, moon }: Daylight) {
         float heaps = noise(at) * 0.5 + noise(at * 2.3 + 5.0) * 0.28 + noise(at * 5.1 - time * 0.02) * 0.15 + noise(at * 11.0) * 0.07;
         return vec2(smoothstep(0.98 - overcast * 1.05, 1.22 - overcast * 1.05, heaps), heaps);
       }
+      // Its color from the outside, at 0, to the inside, at 1
+      vec3 spectrum(float at) {
+        vec3 colors[6] = vec3[6](
+          vec3(0.9, 0.12, 0.14), vec3(1.0, 0.42, 0.08), vec3(1.0, 0.8, 0.12),
+          vec3(0.2, 0.72, 0.25), vec3(0.12, 0.42, 0.95), vec3(0.45, 0.2, 0.8));
+        float place = clamp(at, 0.0, 1.0) * 5.0;
+        int first = int(min(4.0, floor(place)));
+        return mix(colors[first], colors[first + 1], smoothstep(0.2, 0.8, place - float(first)));
+      }
       void main() {
         vec3 look = normalize(direction);
         vec3 color = mix(horizon, middle, smoothstep(0.0, 0.22, look.y));
@@ -392,6 +417,11 @@ function makeDome({ light, sun, moon }: Daylight) {
           craters += 1.0 - smoothstep(0.06, 0.08, length(spot + vec2(0.4, 0.62)));
           vec3 face = mix(vec3(1.0, 0.97, 0.86), vec3(0.88, 0.86, 0.82), min(1.0, craters));
           color = mix(color, mix(face, color * 1.25, shade), full * night);
+        }
+        if (rainbow > 0.001) {
+          float at = (${RAINBOW.reach.toFixed(3)} - acos(clamp(dot(look, bow), -1.0, 1.0))) / ${RAINBOW.wide.toFixed(3)};
+          float there = smoothstep(-0.12, 0.12, at) * (1.0 - smoothstep(0.88, 1.15, at));
+          color = mix(color, spectrum(at), there * rainbow * smoothstep(-0.01, 0.1, look.y));
         }
         if (overcast > 0.001) {
           vec2 clouds = cover(look);

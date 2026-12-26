@@ -1393,6 +1393,7 @@ export class Game {
     );
     this.sky.hour = HOURS[this.settings.time] ?? (this.isPosing ? MENU_HOUR : (this.time?.hour ?? MENU_HOUR));
     this.sky.aurora = this.aurora;
+    this.sky.rainbow = this.seasonSeen === 'pride';
     this.changeWeather(seconds, eyes);
     this.sky.update(seconds, eyes, this.orbit.camera.position);
     this.listen(seconds);
