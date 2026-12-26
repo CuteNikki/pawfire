@@ -534,10 +534,12 @@ export class Game {
   /** Has the graphics card get ready for everything on the island, also for how it looks while it gives way to the player. */
   private async prepare() {
     const { renderer, scene, orbit } = this;
+    this.world.decorations.prepare(this.seasonSeen);
     // Not every browser tells when it's done
     const canTell = renderer.extensions.has('KHR_parallel_shader_compile');
     const ready = (['whole', 'clear'] as const).map((kind) => {
       this.world.island.givingWay.setAll(kind);
+      this.world.decorations.setAll(kind);
       return canTell ? renderer.compileAsync(scene, orbit.camera) : renderer.compile(scene, orbit.camera);
     });
     await Promise.all(ready);
@@ -1453,6 +1455,7 @@ export class Game {
         visitors,
       },
       this.orbit.camera.position,
+      eyes,
     );
     this.farShadows.update([...this.others.values()].map(({ cat }) => cat));
     this.shareShadows(seconds);

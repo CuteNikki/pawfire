@@ -8,6 +8,7 @@ import { FairyLights, type Bulb } from './fairy-lights';
 import { FESTIVITIES } from './festive';
 import { placed, type Festivity, type Moment, type Moving } from './festive/parts';
 import { keepStill, SUN_ONLY } from './fire-light';
+import { GivingWay } from './giving-way';
 import { extras, land } from './here';
 import { outside } from './outside';
 import type { Air } from './scatter';
@@ -66,6 +67,7 @@ interface Party {
   lights: FairyLights | null;
   moving: Moving[];
   scenery: Scenery;
+  givingWay: GivingWay;
 }
 
 /** What only stands at the camp for part of the year. */
@@ -76,7 +78,13 @@ export class Decorations {
 
   constructor(private air: Air) {}
 
-  private prepare(season: Season, { make, strings, bulbs, moving }: Festivity): Party {
+  /** Makes what belongs to a season, unless that has been done already. */
+  prepare(season: Season) {
+    const festivity = FESTIVITIES[season];
+    if (festivity && !this.parties.has(season)) this.parties.set(season, this.make(season, festivity));
+  }
+
+  private make(season: Season, { make, strings, bulbs, moving }: Festivity): Party {
     const root = new THREE.Group();
     const props = extras.in(season);
     const scenery = new Scenery();
@@ -105,7 +113,9 @@ export class Decorations {
       );
       root.add(outside(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })), this.air));
     }
-    const party = { root, lights, moving: moving?.(props) ?? [], scenery };
+    // Only for what stays where it is
+    const givingWay = new GivingWay(root);
+    const party = { root, lights, moving: moving?.(props) ?? [], scenery, givingWay };
     for (const one of party.moving) {
       root.add(one.is === 'thing' ? outside(one.root, this.air) : one.root);
       if (!looks(one)) scenery.addMoving(one.root);
@@ -114,13 +124,18 @@ export class Decorations {
     return party;
   }
 
-  update(season: Season, moment: Moment, camera: THREE.Vector3) {
-    const festivity = FESTIVITIES[season];
-    if (festivity && !this.parties.has(season)) this.parties.set(season, this.prepare(season, festivity));
-    for (const [one, { root, lights, moving, scenery }] of this.parties) {
+  /** For the graphics card to get ready for how they look with holes for the player, and without. */
+  setAll(kind: 'clear' | 'whole') {
+    for (const { givingWay } of this.parties.values()) givingWay.setAll(kind);
+  }
+
+  update(season: Season, moment: Moment, camera: THREE.Vector3, eyes: THREE.Vector3) {
+    this.prepare(season);
+    for (const [one, { root, lights, moving, scenery, givingWay }] of this.parties) {
       root.visible = one === season;
       if (!root.visible) continue;
       scenery.look(camera);
+      givingWay.look(camera, eyes);
       lights?.update(moment.seconds, moment.dark, moment.height);
       for (const part of moving) {
         part.root.visible = part.is !== 'animals' || CHOSEN.animals;
@@ -132,7 +147,10 @@ export class Decorations {
   }
 
   dispose() {
-    for (const { scenery } of this.parties.values()) scenery.dispose();
+    for (const { scenery, givingWay } of this.parties.values()) {
+      scenery.dispose();
+      givingWay.dispose();
+    }
     disposeTree(this.root);
     for (const { lights, moving } of this.parties.values()) {
       lights?.dispose();

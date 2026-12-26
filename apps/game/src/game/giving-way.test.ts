@@ -20,6 +20,16 @@ test('only what is between the camera and the player is in the way, or right at 
   expect(isInTheWay(ball(9, -3, 8), camera, eyes)).toBe(true);
 });
 
+test('copies of something give way wherever one of them is', () => {
+  const air = { sight: { value: new THREE.Vector3() } } as Air;
+  const clear = seeThrough(toon({}), air);
+  const copies = new THREE.InstancedMesh(new THREE.BoxGeometry(), clear, 2);
+  copies.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 1, 60));
+  copies.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 1, -3));
+  new GivingWay(new THREE.Group().add(copies)).look(camera, eyes);
+  expect(copies.material).toBe(clear);
+});
+
 test('things get their holes only while they are in the way, and lines still come and go together', () => {
   const air = { sight: { value: new THREE.Vector3() } } as Air;
   const at = (z: number, material: THREE.Material): THREE.Mesh => {

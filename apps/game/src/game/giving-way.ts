@@ -26,8 +26,10 @@ function wholeLike(clear: THREE.Material) {
 }
 
 function sphereOf(mesh: THREE.Mesh) {
-  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-  const around = mesh instanceof THREE.InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere;
+  // That of copies goes around all of them
+  const bounded = mesh instanceof THREE.InstancedMesh ? mesh : mesh.geometry;
+  if (!bounded.boundingSphere) bounded.computeBoundingSphere();
+  const around = bounded.boundingSphere;
   const sphere = (around ?? new THREE.Sphere()).clone().applyMatrix4(mesh.matrixWorld);
   sphere.radius += SWAYS;
   return sphere;
