@@ -75,6 +75,9 @@ services:
           udp_port: 7882
           # The address at which the internet sees it, which it finds out by itself
           use_external_ip: true
+        # Otherwise it writes down the address of everyone who connects
+        logging:
+          level: error
         keys:
           "${LIVEKIT_API_KEY:-}": "${LIVEKIT_API_SECRET:-}"
     # The first for the reverse proxy, the others for the players' browsers, which reach them directly
