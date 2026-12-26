@@ -123,8 +123,9 @@ const HIDDEN_SIDEWAYS = 'touch:small:landscape:nth-last-[n+3]:hidden';
 
 /**
  * On top of the world while it's closed, like the speech bubbles there. They point to the face, which is at the edge of
- * the screen that the chat is at: the bottom, or the top on phones. Those of one person are joined on that side,
- * and on the other one wherever they reach. What the game says is in line with them.
+ * the screen that the chat is at: the bottom, or the top on phones. Those of one person are joined on the side of the
+ * face, on phones down to the last one, and on the other side wherever they reach. What the game says is in line with
+ * them.
  */
 export function BubbleGroup({ group: { lines } }: Props) {
   const joined = useJoined(lines.length);
@@ -149,7 +150,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
           <div
             key={line.key}
             className={cn(
-              'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-2 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
+              'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-2 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:only:rounded-bl-xl',
               line.tone === 'whisper' && 'bg-accent text-accent-foreground',
             )}
           >
