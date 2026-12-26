@@ -154,6 +154,10 @@ export const detailedShape = (shape: THREE.BufferGeometry, level: number) =>
   shapeFor(shape, LEVELS[level] ?? LEVELS[0]);
 /** How much is left of a shape at a level: the same for some of them. */
 export const shareAt = (level: number) => (LEVELS[level] ?? LEVELS[0]).share;
+/** How fine the pictures of whoever is far away are: see `finenessAt`. */
+export const FAR_AWAY = 1 / 4;
+/** How many of the pixels of its pictures a character needs at a level, in both directions. */
+export const finenessAt = (level: number) => (level < 2 ? 1 : level === 2 ? 1 / 2 : FAR_AWAY);
 /** Whether there are lines at a level. */
 export const hasLines = (level: number) => (LEVELS[level] ?? LEVELS[0]).lines;
 

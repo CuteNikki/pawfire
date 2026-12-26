@@ -26,6 +26,7 @@ import type { Heard } from '@/voice/sound';
 import { Bubbles, readingTime } from './bubbles';
 import { Cat } from './cat';
 import { CHOSEN } from './chosen';
+import { FAR_AWAY } from './detail';
 import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
@@ -138,8 +139,9 @@ export class Avatar {
   constructor(
     look: Look,
     readonly name = '',
+    fineness = 1,
   ) {
-    this.cat = new Cat(look);
+    this.cat = new Cat(look, fineness);
     this.angler = new Angler(this.cat, (caught) => {
       const words = [
         `${nameOf(caught)}! ${caught.size} cm`,
@@ -327,7 +329,8 @@ export class RemoteAvatar extends Avatar {
   } | null = null;
 
   constructor(player: Player) {
-    super(player.look, player.name);
+    // It's drawn again right away if they're close
+    super(player.look, player.name, FAR_AWAY);
     this.cat.setWho(player.id);
     this.motion = new RemoteMotion(player.pose);
     this.number = player.number;

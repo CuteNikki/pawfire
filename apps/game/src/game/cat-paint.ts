@@ -38,6 +38,8 @@ const EYES_AREA = { width: 104, height: 40, y: -6 };
 const MOUTH_AREA = { width: 44, height: 34, y: -24 };
 const FACE_PIXELS = 9;
 const COAT_PIXELS = 4;
+/** How many expressions of one character are kept at once, as each is a picture of its own. */
+const MOST_FEATURES = 8;
 
 /** Makes 0, 0 the middle of the head's front, one unit a degree, and y point up. */
 function useDegrees(context: CanvasRenderingContext2D, pixels: number, x: number, y: number) {
@@ -86,9 +88,10 @@ function lineOn(fur: string) {
   return r * 0.2126 + g * 0.7152 + b * 0.0722 < 0.13 ? mix(fur, WHITE, 0.5) : INK;
 }
 
-function drawOn(area: typeof EYES_AREA, draw: (context: CanvasRenderingContext2D) => void) {
-  return drawn(area.width * FACE_PIXELS, area.height * FACE_PIXELS, (context) => {
-    useDegrees(context, FACE_PIXELS, area.width / 2, area.height / 2 + area.y);
+function drawOn(area: typeof EYES_AREA, fineness: number, draw: (context: CanvasRenderingContext2D) => void) {
+  const pixels = FACE_PIXELS * fineness;
+  return drawn(area.width * pixels, area.height * pixels, (context) => {
+    useDegrees(context, pixels, area.width / 2, area.height / 2 + area.y);
     draw(context);
   });
 }
@@ -109,8 +112,13 @@ const GLANCE = 3.4;
 
 type EyeLook = Pick<Look, 'eyes' | 'otherEye' | 'eyeShape' | 'lashes' | 'brows'>;
 
-function drawEyes(shape: EyesShape, { eyes, otherEye, eyeShape, lashes, brows }: EyeLook, line: string) {
-  return drawOn(EYES_AREA, (context) => {
+function drawEyes(
+  shape: EyesShape,
+  { eyes, otherEye, eyeShape, lashes, brows }: EyeLook,
+  line: string,
+  fineness: number,
+) {
+  return drawOn(EYES_AREA, fineness, (context) => {
     context.strokeStyle = line;
     context.lineWidth = 2.7;
 
@@ -362,8 +370,9 @@ function drawMouth(
   shape: MouthShape,
   { species, mouth, nose }: Pick<Look, 'species' | 'mouth' | 'nose'>,
   line: string,
+  fineness: number,
 ) {
-  return drawOn(MOUTH_AREA, (context) => {
+  return drawOn(MOUTH_AREA, fineness, (context) => {
     context.strokeStyle = line;
     context.lineWidth = 2;
 
@@ -821,10 +830,11 @@ function drawFace(context: CanvasRenderingContext2D, { species, pattern }: Look,
 const DARK_CHEEKS: ReadonlySet<Species> = new Set(['bunny', 'bear', 'dog', 'mouse', 'deer', 'axolotl']);
 
 /** Draws the head's fur, all the way around, with the cheeks. */
-function drawCoat(look: Look, colors: CoatColors) {
+function drawCoat(look: Look, colors: CoatColors, fineness: number) {
   const mark = COAT_PAINTS[look.mark].color;
-  return drawn(360 * COAT_PIXELS, 180 * COAT_PIXELS, (context) => {
-    useDegrees(context, COAT_PIXELS, 180, 90);
+  const pixels = COAT_PIXELS * fineness;
+  return drawn(360 * pixels, 180 * pixels, (context) => {
+    useDegrees(context, pixels, 180, 90);
     context.fillStyle = colors.coat;
     context.fillRect(-180, -90, 360, 180);
 
@@ -1182,8 +1192,10 @@ export class CatPaint {
   };
   private features = new Map<EyesShape | MouthShape, THREE.Texture>();
   private look: Look | null = null;
+  private face: [EyesShape, MouthShape] | null = null;
 
-  constructor() {
+  /** `fineness` is how many of the pixels its pictures have, in both directions, from 0 to 1. */
+  constructor(private fineness = 1) {
     this.head.onBeforeCompile = (shader) => this.paintHead(shader);
     this.head.customProgramCacheKey = () => 'cat-head';
     this.body.onBeforeCompile = (shader) => this.paintBody(shader);
@@ -1222,7 +1234,7 @@ export class CatPaint {
     uniforms.tailEnd.value.set(...(light?.middle ?? NOWHERE), light?.size ?? 0);
     uniforms.hatLine.value.set(...hatEdge(earsAside(look.species) ? 'none' : look.hat));
     uniforms.coatMap.value?.dispose();
-    uniforms.coatMap.value = drawCoat(look, colors);
+    uniforms.coatMap.value = drawCoat(look, colors, this.fineness);
     this.cloth.color.set(CLOTH_PAINTS[look.neckColor].color);
     uniforms.clothMark.value.set(CLOTH_PAINTS[look.neckMark].color);
     uniforms.clothPattern.value = CLOTH_PATTERNS.indexOf(look.neckPattern);
@@ -1230,13 +1242,26 @@ export class CatPaint {
     this.look = look;
   }
 
+  /** Draws all pictures again with more or fewer pixels: with all of them, those of a hundred characters fill a phone. */
+  setFineness(fineness: number) {
+    const { look, uniforms, face } = this;
+    if (fineness === this.fineness) return;
+    this.fineness = fineness;
+    if (!look) return;
+    uniforms.coatMap.value?.dispose();
+    uniforms.coatMap.value = drawCoat(look, coatColors(look), fineness);
+    this.clearFeatures();
+    if (face) this.setFace(...face);
+  }
+
   setFace(eyes: EyesShape, mouth: MouthShape) {
-    const { look, uniforms } = this;
+    const { look, uniforms, fineness } = this;
+    this.face = [eyes, mouth];
     if (!look) return;
     const colors = coatColors(look);
     const aroundMouth = look.pattern === 'points' && !OWN_FACES.has(look.species) ? colors.eyes : colors.light;
-    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(colors.eyes)));
-    uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(aroundMouth)));
+    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(colors.eyes), fineness));
+    uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(aroundMouth), fineness));
   }
 
   dispose() {
@@ -1245,10 +1270,18 @@ export class CatPaint {
     for (const material of [this.head, this.body, this.arm, this.cloth, this.bell]) material.dispose();
   }
 
-  /** Draws every expression once, when it's first needed. */
+  /** Draws an expression when it's first needed, and keeps the last ones. */
   private feature(shape: EyesShape | MouthShape, draw: () => THREE.Texture) {
-    let texture = this.features.get(shape);
-    if (!texture) this.features.set(shape, (texture = draw()));
+    const { features } = this;
+    const texture = features.get(shape) ?? draw();
+    // The last one that was needed is always at the end
+    features.delete(shape);
+    features.set(shape, texture);
+    for (const [oldest, old] of features) {
+      if (features.size <= MOST_FEATURES) break;
+      old.dispose();
+      features.delete(oldest);
+    }
     return texture;
   }
 

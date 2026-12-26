@@ -9,6 +9,9 @@ const STANDING = { strength: 0.75, long: 0.42, wide: 0.72, highest: 1.6 };
 /** Whether there's one under everyone, all the time. */
 export const UNDER_EVERYONE = { value: false };
 
+/** All of them share one, for as long as the game runs. */
+let fade: THREE.Texture | null = null;
+
 /** Dark in the middle, and gone at the edge. */
 function makeFade() {
   const pixels = new Uint8Array(PIXELS * PIXELS * 4);
@@ -33,7 +36,7 @@ export class ContactShadow {
   constructor() {
     const material = new THREE.MeshBasicMaterial({
       color: '#33201c',
-      alphaMap: makeFade(),
+      alphaMap: (fade ??= makeFade()),
       transparent: true,
       depthWrite: false,
       // The ground isn't perfectly flat, and must not come through
@@ -67,7 +70,6 @@ export class ContactShadow {
 
   dispose() {
     this.mesh.geometry.dispose();
-    this.mesh.material.alphaMap?.dispose();
     this.mesh.material.dispose();
   }
 }

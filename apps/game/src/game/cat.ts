@@ -57,7 +57,7 @@ import {
   TALLER,
 } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
-import { hasLines, levelAt, seenFrom, setDetail } from './detail';
+import { finenessAt, hasLines, levelAt, seenFrom, setDetail } from './detail';
 import { Expressions, isOngoing, type Beat, type Mood } from './expressions';
 import { Fabric } from './fabric';
 import { BURN_SECONDS, TailFire } from './fire';
@@ -187,6 +187,10 @@ const JUMP_FACES: [EyesShape, MouthShape][] = [
   ['wide', 'grin'],
 ];
 
+/** No more than one character gets finer or coarser pictures within so many ms. */
+const DRAWS = 50;
+let drawnAt = -Infinity;
+
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'chest'] as const;
 const ON_CHEST = ['head', 'leftArm', 'rightArm'] as const;
@@ -269,10 +273,10 @@ export class Cat {
   /** How fast it turns, in radians a second. */
   private turning = 0;
   private skeleton: THREE.Skeleton;
-  private paint = new CatPaint();
+  private paint: CatPaint;
   /** Its body and the line around it. */
   private skins: THREE.SkinnedMesh[] = [];
-  private head = new Head(this.paint.head);
+  private head: Head;
   /** How its head was turned a moment ago, for the ears to trail behind. */
   private headBefore = { tilt: 0, nod: 0 };
   /** The face it makes, without blinking or talking. */
@@ -368,10 +372,16 @@ export class Cat {
   private landed = Infinity;
   /** Seconds since the look last changed, for a little bounce. */
   private bounce = 10;
+  /** How fine its pictures are. */
+  private fineness: number;
   /** How many details it's drawn with, and whether all of its shapes have them yet. */
   private detail = { level: 0, isDone: true, isWhole: true };
 
-  constructor(look: Look) {
+  /** `fineness` is how fine its pictures are until it's known how far away it is: see `finenessAt`. */
+  constructor(look: Look, fineness = 1) {
+    this.fineness = fineness;
+    this.paint = new CatPaint(fineness);
+    this.head = new Head(this.paint.head);
     const { bones, tail } = this;
     const between = (from: readonly number[], to: readonly number[]) =>
       new THREE.Vector3(...to).sub(new THREE.Vector3(...from));
@@ -468,10 +478,22 @@ export class Cat {
     toHead.applyQuaternion(hips.quaternion).multiplyScalar(0.5).add(hips.position);
     const { detail } = this;
     const level = levelAt(seenFrom(distance), detail.level, crowded);
+    this.drawFor(level);
     if (level === detail.level && detail.isDone && detail.isWhole) return;
     const isDone = (level === detail.level && detail.isDone) || setDetail(this.root, level);
     this.detail = { level, isDone, isWhole: level < WHOLE_FROM || this.join(level) };
     this.showWhole(level >= WHOLE_FROM && this.whole?.isThere === true);
+  }
+
+  /** Has its pictures be as fine as they need to be. That takes a moment, so they take turns. */
+  private drawFor(level: number) {
+    const fineness = finenessAt(level);
+    if (fineness === this.fineness) return;
+    const now = performance.now();
+    if (now - drawnAt < DRAWS) return;
+    drawnAt = now;
+    this.fineness = fineness;
+    this.paint.setFineness(fineness);
   }
 
   /** Shows either all of it at once, or every part. */
