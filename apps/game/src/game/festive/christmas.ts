@@ -7,7 +7,7 @@ import type { Bulb } from '../fairy-lights';
 import { snowCapped } from '../settled';
 import { outlined, toon } from '../toon';
 import { isLongBranch, PINE_CORNERS, PINE_LAYERS, pineCorner, pineShape } from '../trees';
-import { at, ball, CREAM, GOLD, part, placed, RED, standing, type Festivity } from './parts';
+import { at, ball, CREAM, GOLD, part, placed, RED, standing, striped, type Festivity } from './parts';
 import { makeSnowman } from './winter';
 
 const { cos, PI, sin } = Math;
@@ -24,38 +24,7 @@ function makeCane() {
   });
   path.add(new THREE.CatmullRomCurve3(bend));
 
-  // Each side of it is one color, and all of them wind around it together
-  const [rings, sides] = [90, 12];
-  const corner = (ring: number, side: number) => {
-    const along = ring / rings;
-    const middle = path.getPointAt(along);
-    const ahead = path.getTangentAt(along);
-    const out = new THREE.Vector3().crossVectors(ahead, at(1, 0, 0)).normalize();
-    const angle = (side / sides) * PI * 2 + along * 34;
-    const way = out.multiplyScalar(sin(angle)).add(at(cos(angle), 0, 0));
-    return { spot: middle.addScaledVector(way, radius), way };
-  };
-  const [spots, ways, colors]: [number[], number[], number[]] = [[], [], []];
-  const paints = [new THREE.Color(RED), new THREE.Color(CREAM)] as const;
-  for (let ring = 0; ring < rings; ring++) {
-    for (let side = 0; side < sides; side++) {
-      const paint = paints[side % 6 < 3 ? 0 : 1];
-      const [a, b, c, d] = [
-        corner(ring, side),
-        corner(ring, side + 1),
-        corner(ring + 1, side),
-        corner(ring + 1, side + 1),
-      ];
-      for (const { spot, way } of [a, b, c, b, d, c]) {
-        spots.push(...spot);
-        ways.push(...way);
-        colors.push(...paint);
-      }
-    }
-  }
-  const stick = new THREE.BufferGeometry();
-  for (const [name, values] of Object.entries({ position: spots, normal: ways, color: colors }))
-    stick.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
+  const stick = striped(path, radius, [RED, CREAM], { rings: 90, twist: 34 });
   const end = path.getPointAt(1);
   return standing(mergeGeometries([stick, ball(radius, CREAM, end)]));
 }

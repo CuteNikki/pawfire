@@ -90,7 +90,7 @@ export class Decorations {
       const wires = mergeGeometries(lines.map((line) => new THREE.TubeGeometry(line, 40, 0.012, 5)));
       root.add(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })));
     }
-    const party = { root, lights, moving: moving?.() ?? [] };
+    const party = { root, lights, moving: moving?.(props) ?? [] };
     for (const one of party.moving) root.add(one.root);
     this.root.add(root);
     return party;

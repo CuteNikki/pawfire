@@ -4,6 +4,7 @@ import type { Prop, PropKind } from '@campfire/shared';
 
 import type { Bulb } from '../fairy-lights';
 import { painted } from '../painted';
+import { stick, type Field, type Vector } from '../sculpt';
 import { snowy } from '../settled';
 import { outlined, toon } from '../toon';
 
@@ -41,7 +42,7 @@ export interface Festivity {
   };
   /** More lights. */
   bulbs?: (props: readonly Prop[]) => Bulb[];
-  moving?: () => Moving[];
+  moving?: (props: readonly Prop[]) => Moving[];
 }
 
 export const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -55,6 +56,57 @@ export const ball = (radius: number, color: string, { x, y, z }: THREE.Vector3, 
   part(new THREE.SphereGeometry(radius, 40, 28).scale(w ?? 1, h ?? 1, d ?? 1).translate(x, y, z), color);
 export const standing = (geometry: THREE.BufferGeometry, line?: THREE.Material) =>
   outlined(geometry, snowy(toon({ vertexColors: true })), line);
+
+/** A bent stick in stripes that wind around it together, `twist` radians from one end to the other. */
+export function striped(
+  path: THREE.Curve<THREE.Vector3>,
+  radius: number,
+  paints: readonly string[],
+  { rings, twist }: { rings: number; twist: number },
+) {
+  // Each side of it is one color
+  const sides = 12;
+  const corner = (ring: number, side: number) => {
+    const along = ring / rings;
+    const middle = path.getPointAt(along);
+    const ahead = path.getTangentAt(along);
+    const out = new THREE.Vector3().crossVectors(ahead, at(1, 0, 0)).normalize();
+    const angle = (side / sides) * Math.PI * 2 + along * twist;
+    const way = out.multiplyScalar(Math.sin(angle)).add(at(Math.cos(angle), 0, 0));
+    return { spot: middle.addScaledVector(way, radius), way };
+  };
+  const [spots, ways, colors]: [number[], number[], number[]] = [[], [], []];
+  const all = paints.map((paint) => new THREE.Color(paint));
+  // Twice around for two colors, once for more
+  const share = sides / all.length / (all.length === 2 ? 2 : 1);
+  for (let ring = 0; ring < rings; ring++) {
+    for (let side = 0; side < sides; side++) {
+      const paint = all[Math.floor(side / share) % all.length] ?? new THREE.Color();
+      const [a, b, c, d] = [
+        corner(ring, side),
+        corner(ring, side + 1),
+        corner(ring + 1, side),
+        corner(ring + 1, side + 1),
+      ];
+      for (const { spot, way } of [a, b, c, b, d, c]) {
+        spots.push(...spot);
+        ways.push(...way);
+        colors.push(...paint);
+      }
+    }
+  }
+  const stick = new THREE.BufferGeometry();
+  for (const [name, values] of Object.entries({ position: spots, normal: ways, color: colors }))
+    stick.setAttribute(name, new THREE.Float32BufferAttribute(values, 3));
+  return stick;
+}
+
+/** Sticks from one spot to the next, each thinner than the last. */
+export const crooked = (spots: readonly Vector[], from: number, to: number): Field[] =>
+  spots.slice(1).map((spot, i) => {
+    const thick = (k: number) => from + ((to - from) * k) / (spots.length - 1);
+    return stick(spots[i] ?? spot, spot, thick(i), thick(i + 1));
+  });
 
 /** Something that's made the first time it's needed, and kept. */
 export function once<Made>(make: () => Made) {

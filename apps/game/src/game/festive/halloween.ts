@@ -8,7 +8,7 @@ import { land } from '../here';
 import { changeShader } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
-import { at, ball, once, part, placed, standing, type Festivity, type Moment, type Moving } from './parts';
+import { at, ball, crooked, once, part, placed, standing, type Festivity, type Moment, type Moving } from './parts';
 
 const { abs, atan2, cos, exp, hypot, max, PI, sin, sqrt } = Math;
 const ORANGE = '#ee7f27';
@@ -193,13 +193,6 @@ function makePile() {
   }
   return pile;
 }
-
-/** Sticks from one spot to the next, each thinner than the last. */
-const crooked = (spots: readonly Vector[], from: number, to: number): Field[] =>
-  spots.slice(1).map((spot, i) => {
-    const thick = (k: number) => from + ((to - from) * k) / (spots.length - 1);
-    return stick(spots[i] ?? spot, spot, thick(i), thick(i + 1));
-  });
 
 /** Where the lantern hangs on its pole. */
 const LANTERN = { x: 0.03, y: 1.98, z: 0.5, radius: 0.21 };
