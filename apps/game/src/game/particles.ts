@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, surfaceAt, type Nature, type Pose } from '@campfire/shared';
+import { between, isLeafy, sheds, surfaceAt, type Nature, type Pose, type SheddingKind } from '@campfire/shared';
 
 import { Footprints } from './footprints';
 import { feltAt } from './ground';
@@ -99,19 +99,19 @@ const FALLING = 20;
 const OFTEN: Record<Nature, number> = { spring: 7, summer: 3, fall: 10, winter: 0 };
 /** Blades of grass aren't green in fall. */
 const DRY = new THREE.Color('#e3c368');
-const LEAVES = {
+const LEAVES: Record<SheddingKind, readonly string[]> = {
   oak: ['#93cc6b', '#a9cf62', '#d8c755', '#e8a94e'],
   birch: ['#b9d968', '#cfdc62', '#f2cf5a'],
   oldTree: ['#93cc6b', '#a9cf62', '#a3d271'],
   pine: ['#4b8f5b', '#5ca262', '#8a7a4c'],
 };
 /** Where on a tree they come off: how far out, and how high up, in metres for one that isn't scaled. */
-const CROWN = {
+const CROWN: Record<SheddingKind, Record<'reach' | 'height', readonly [number, number]>> = {
   oak: { reach: [0.9, 1.7], height: [2.3, 3.2] },
   birch: { reach: [0.4, 0.9], height: [2.4, 4.4] },
   oldTree: { reach: [1.5, 4.2], height: [4, 5.4] },
   pine: { reach: [0.7, 1.3], height: [1.6, 3] },
-} as const;
+};
 
 const { random } = Math;
 const any = (min: number, max: number) => between(random, min, max);
@@ -214,11 +214,7 @@ export class Particles {
   /** The season, which they get their colors from. */
   nature: Nature = 'summer';
 
-  private trees = land.props.flatMap((prop) =>
-    prop.kind === 'oak' || prop.kind === 'pine' || prop.kind === 'birch' || prop.kind === 'oldTree'
-      ? [{ ...prop, kind: prop.kind }]
-      : [],
-  );
+  private trees = land.props.flatMap(({ kind, ...prop }) => (sheds(kind) ? [{ ...prop, kind }] : []));
 
   /** `plants` lose something when someone walks through them. */
   constructor(
@@ -443,17 +439,17 @@ export class Particles {
     this.toFall += seconds * OFTEN[this.nature] * this.amount;
     for (; this.toFall >= 1; this.toFall--) {
       const near = this.trees.filter((tree) => Math.hypot(tree.x - x, tree.z - z) < FALLING);
-      const oaks = near.filter(({ kind }) => kind !== 'pine');
+      const oaks = near.filter(({ kind }) => isLeafy(kind));
       const tree = pick(oaks.length && random() < (this.nature === 'summer' ? 0.6 : 0.9) ? oaks : near);
       if (!tree) continue;
-      const { reach, height }: Record<'reach' | 'height', readonly [number, number]> = CROWN[tree.kind];
+      const { reach, height } = CROWN[tree.kind];
       const [turn, out] = [any(0, Math.PI * 2), any(...reach) * tree.scale];
       const at = new THREE.Vector3(
         tree.x + Math.cos(turn) * out,
         tree.y + any(...height) * tree.scale,
         tree.z + Math.sin(turn) * out,
       );
-      const isRound = tree.kind !== 'pine';
+      const isRound = isLeafy(tree.kind);
       // The same half of them as in their shader
       const blossoms =
         this.nature === 'spring' && (tree.kind === 'oldTree' || (tree.kind === 'oak' && lotOf(tree) < 0.5));

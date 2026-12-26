@@ -6,6 +6,7 @@ import {
   between,
   createRandom,
   FLOWERS,
+  isLeafy,
   isUnderRoof,
   ROCKS,
   SEASONS,
@@ -13,6 +14,7 @@ import {
   SPRING,
   STANDS,
   WRECK,
+  type LeafyKind,
   type Nature,
   type Point,
 } from '@campfire/shared';
@@ -498,12 +500,12 @@ function makeFallen() {
     return [stalk, low, high, stalk, high, tip].flat();
   };
   const leaf = flat([...side(-1), ...side(1)]);
-  const oaks = land.props.filter(({ kind }) => kind === 'oak' || kind === 'birch' || kind === 'oldTree');
+  const oaks = land.props.flatMap(({ kind, ...prop }) => (isLeafy(kind) ? [{ ...prop, kind }] : []));
   const material = growing(sameFromBehind(litFromAbove({ side: THREE.DoubleSide })), SIZES.fallen);
   const isUnused = isLeftFree();
   const put = (matrix: THREE.Matrix4, color: THREE.Color) => {
     const oak = random() < 0.62 ? oaks[Math.floor(random() * oaks.length)] : undefined;
-    const reach = oak ? LITTER[oak.kind as keyof typeof LITTER] * oak.scale : 0;
+    const reach = oak ? LITTER[oak.kind] * oak.scale : 0;
     const [turn, away] = [random() * Math.PI * 2, reach * Math.sqrt(random())];
     const spot = oak
       ? { x: oak.x + Math.cos(turn) * away, y: 0, z: oak.z + Math.sin(turn) * away }
@@ -525,7 +527,7 @@ function makeFallen() {
   return scatter(leaf, material, many(2600), put, { far: FAR.fallen });
 }
 /** How far around a tree its leaves lie, in metres. */
-const LITTER = { oak: 3.4, birch: 2.2, oldTree: 7 };
+const LITTER: Record<LeafyKind, number> = { oak: 3.4, birch: 2.2, oldTree: 7 };
 /** Nothing lies this close to the fire, in metres. */
 const CLEARED = 2;
 

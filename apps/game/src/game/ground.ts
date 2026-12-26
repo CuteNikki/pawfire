@@ -1,4 +1,4 @@
-import { isUnderTent, smoothstep, surfaceAt } from '@campfire/shared';
+import { isUnderTent, PROP_KINDS, smoothstep, surfaceAt } from '@campfire/shared';
 
 import { burningNear, land } from './here';
 import { isInPuddle } from './puddles';
@@ -52,13 +52,9 @@ export function groundAt(x: number, y: number, z: number): Ground | null {
   const height = land.terrainHeight(x, z);
   if (y > height + ABOVE) {
     const kind = surfaceAt(land, x, z, y, ABOVE).prop?.kind;
-    if (kind === 'rock') return 'stone';
-    return kind === 'log' ||
-      kind === 'rail' ||
-      kind === 'shelter' ||
-      (!kind && land.floorHeight(x, z, y + ABOVE) > height)
-      ? 'wood'
-      : null;
+    if (!kind) return land.floorHeight(x, z, y + ABOVE) > height ? 'wood' : null;
+    const { floor } = PROP_KINDS[kind];
+    return floor === 'cloth' ? null : floor;
   }
   if (height < 0 || isUnderTent(land, x, z) || land.inSpring({ x, y, z }) > 0) return null;
   const wavers = ragged(x, z);

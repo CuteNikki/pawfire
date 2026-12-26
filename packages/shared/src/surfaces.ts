@@ -2,6 +2,7 @@ import { archAt, BEAMS, BRIDGE, deckTop } from './deck';
 import { hypot } from './exact';
 import { GAMES } from './games';
 import type { Land } from './land';
+import type { ClimbedKind } from './prop-kinds';
 import { seenFrom, type Prop, type PropKind } from './props';
 import { rockHeight, ROCKS } from './rock';
 import { floorBelow, pushOutOf, roofOver, SHELTER_KINDS, shelterKind, SHELTERS, type Shelter } from './shelters';
@@ -212,7 +213,8 @@ function makeRock(kind: number): Shape {
   };
 }
 
-const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
+/** Everything else is round, and nobody gets on top of it. */
+const SHAPES: Record<ClimbedKind, readonly Shape[]> = {
   log: [log],
   tent: [tent],
   shelter: SHELTER_KINDS.map((kind) => makeShelter(SHELTERS[kind])),
@@ -223,7 +225,8 @@ const SHAPES: Partial<Record<PropKind, readonly Shape[]>> = {
   wreck: [wreck],
   rock: ROCKS.map((_, kind) => makeRock(kind)),
 };
-const shapeOf = ({ kind, shape }: Prop) => SHAPES[kind]?.[shape];
+const isClimbed = (kind: PropKind): kind is ClimbedKind => kind in SHAPES;
+const shapeOf = ({ kind, shape }: Prop) => (isClimbed(kind) ? SHAPES[kind][shape] : undefined);
 
 /** The highest anything to stand on gets above the ground. */
 export const HIGHEST_TOP = Math.max(TENT.height, ...Object.values(SHELTERS).map(({ roof }) => roof.ridge)) + CLOTH;

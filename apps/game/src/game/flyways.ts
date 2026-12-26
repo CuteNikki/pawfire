@@ -1,39 +1,8 @@
-import { shelterKind, SHELTERS, TENT, type Prop, type PropKind } from '@campfire/shared';
+import { PROP_KINDS, shelterKind, SHELTERS, type Prop } from '@campfire/shared';
 
 import { land } from './here';
 
 const { abs, cos, hypot, max, min, PI, sin } = Math;
-
-/** How far the branches of trees reach, and how high they are, in metres. */
-const TREES: Partial<Record<PropKind, { reach: number; high: number }>> = {
-  pine: { reach: 2, high: 6.4 },
-  oak: { reach: 1.9, high: 4.8 },
-  birch: { reach: 1.1, high: 5.4 },
-  oldTree: { reach: 4.8, high: 9.3 },
-  grinningTree: { reach: 1.75, high: 4.1 },
-};
-/** How far everything else reaches that stands or hangs in the air, or null for as far as players can't walk. */
-const REACHES: Partial<Record<PropKind, number | null>> = {
-  tent: hypot(TENT.half, TENT.depth),
-  // To the ends of its boards
-  sign: 0.8,
-  table: 0.9,
-  rack: null,
-  post: null,
-  rock: null,
-  stone: null,
-  wreck: null,
-  lighthouse: null,
-  // With the lantern on its arm
-  lanternPole: 0.9,
-  pumpkins: 0.85,
-  heart: 1.5,
-  heartPole: 0.5,
-  balloons: 0.7,
-};
-
-/** What's only in the way of what comes out of the ground: how far that reaches. */
-const LOW: Partial<Record<PropKind, number>> = { log: 1, campfire: 1 };
 
 interface Obstacle {
   x: number;
@@ -44,15 +13,18 @@ interface Obstacle {
   top: number;
 }
 
-function obstacleOf({ kind, shape, x, y, z, scale, radius }: Prop): Obstacle | null {
-  const tree = TREES[kind];
-  if (tree) return { x, z, reach: tree.reach * scale, top: y + tree.high * scale };
-  if (kind === 'shelter') {
-    const { half, depth } = SHELTERS[shelterKind(shape)].roof;
-    return { x, z, reach: hypot(half, depth) * scale, top: 0 };
-  }
-  const reach = REACHES[kind];
-  return reach === undefined ? null : { x, z, reach: reach === null ? radius : reach * scale, top: 0 };
+function reachOf({ shape, scale, radius }: Prop, reach: number | 'radius' | 'roof') {
+  if (reach === 'radius') return radius;
+  if (reach !== 'roof') return reach * scale;
+  const { half, depth } = SHELTERS[shelterKind(shape)].roof;
+  return hypot(half, depth) * scale;
+}
+/** With `low`, only what's in the way of what comes out of the ground, and otherwise only what's higher than that. */
+function obstacleOf(prop: Prop, low = false): Obstacle | null {
+  const { flying } = PROP_KINDS[prop.kind];
+  if (!flying || (flying.as === 'low') !== low) return null;
+  const top = flying.as === 'tree' ? prop.y + flying.high * prop.scale : 0;
+  return { x: prop.x, z: prop.z, reach: reachOf(prop, flying.reach), top };
 }
 /** Everything in the way of what flies, up to so many metres from the middle of the island. */
 const obstacles = (within: number, more: readonly Prop[] = []) =>
@@ -60,10 +32,9 @@ const obstacles = (within: number, more: readonly Prop[] = []) =>
 
 /** Tells whether a spot has nothing on or above it for `margin` metres around, up to `within` metres from the middle. */
 export function openSky(within: number, margin: number, more: readonly Prop[]) {
-  const low = land.props.flatMap(({ kind, x, z, scale }) => {
-    const reach = LOW[kind];
-    return reach && hypot(x, z) < within + margin ? { x, z, reach: reach * scale } : [];
-  });
+  const low = land.props
+    .filter(({ x, z }) => hypot(x, z) < within + margin)
+    .flatMap((prop) => obstacleOf(prop, true) ?? []);
   const all = [...obstacles(within + margin, more), ...low];
   return (x: number, z: number) => all.every((one) => hypot(x - one.x, z - one.z) > one.reach + margin);
 }

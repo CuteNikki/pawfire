@@ -1,12 +1,14 @@
 import {
   beside,
   FLOWERS,
+  isSeasonal,
   shelterKind,
   SHELTERS,
   smoothstep,
   SPRING,
   type Deck,
   type Land,
+  type LandKind,
   type Point,
   type Prop,
   type ShelterKind,
@@ -155,20 +157,30 @@ export function drawMap(context: OffscreenCanvasRenderingContext2D, land: Land, 
     context.restore();
   };
 
+  /** What each thing looks like from above, or null for what's too small to see. */
+  const drawn: Record<LandKind, ((prop: Prop) => void) | null> = {
+    pine: (prop) => round(prop, 1.5 * prop.scale, PINE),
+    oak: (prop) => round(prop, 2 * prop.scale, OAK),
+    birch: (prop) => round(prop, 1.1 * prop.scale, BIRCH),
+    oldTree: (prop) => round(prop, 4.6, OAK),
+    stone: (prop) => round(prop, 0.8, STONE),
+    lighthouse: (prop) => round(prop, 2.1, LIGHTHOUSE),
+    wreck,
+    rock: (prop) => round(prop, 0.95 * prop.scale, ROCK),
+    log,
+    tent,
+    shelter,
+    campfire: (prop) => round(prop, 1.5, FIRE),
+    table: null,
+    sign: null,
+    rack: null,
+    rail: null,
+    post: null,
+  };
+
   land.decks.forEach(deck);
   // Those in the back first
   for (const prop of land.props.toSorted((a, b) => a.z - b.z)) {
-    if (prop.kind === 'pine') round(prop, 1.5 * prop.scale, PINE);
-    else if (prop.kind === 'oak') round(prop, 2 * prop.scale, OAK);
-    else if (prop.kind === 'birch') round(prop, 1.1 * prop.scale, BIRCH);
-    else if (prop.kind === 'oldTree') round(prop, 4.6, OAK);
-    else if (prop.kind === 'stone') round(prop, 0.8, STONE);
-    else if (prop.kind === 'lighthouse') round(prop, 2.1, LIGHTHOUSE);
-    else if (prop.kind === 'wreck') wreck(prop);
-    else if (prop.kind === 'rock') round(prop, 0.95 * prop.scale, ROCK);
-    else if (prop.kind === 'log') log(prop);
-    else if (prop.kind === 'tent') tent(prop);
-    else if (prop.kind === 'shelter') shelter(prop);
-    else if (prop.kind === 'campfire') round(prop, 1.5, FIRE);
+    if (!isSeasonal(prop.kind)) drawn[prop.kind]?.(prop);
   }
 }

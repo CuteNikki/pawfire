@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { beside, topOf } from '@campfire/shared';
+import { beside, PROP_KINDS, topOf, type LandSeed, type PropKind } from '@campfire/shared';
 
 import { groundAt } from './ground';
 import { land, moveTo } from './here';
@@ -23,9 +23,29 @@ test('goes from sand over wet sand into the water beside the dock', () => {
   expect(kinds.slice(-3)).toEqual(['sand', 'wetSand', null]);
 });
 
-test('tells what someone stands on from what is around it', () => {
-  const [rock, log] = (['rock', 'log'] as const).map((kind) => land.props.find((prop) => prop.kind === kind));
-  if (!rock || !log) throw new Error('Nothing to stand on');
-  expect(groundAt(rock.x, topOf(rock, rock.x, rock.z) ?? 0, rock.z)).toBe('stone');
-  expect(groundAt(log.x, topOf(log, log.x, log.z) ?? 0, log.z)).toBe('wood');
+/** Those that have all of it on them, the old tree and the wreck as well. */
+const LANDS: LandSeed[] = [
+  { size: 'medium', seed: 5 },
+  { size: 'large', seed: 8 },
+];
+
+test('tells what someone stands on, for everything there is to stand on', () => {
+  const seen = new Set<PropKind>();
+  for (const seed of LANDS) {
+    moveTo(seed);
+    for (const prop of land.props) {
+      const { floor } = PROP_KINDS[prop.kind];
+      if (!floor || seen.has(prop.kind)) continue;
+      // Not everything has a top in its middle, such as a tree with a bench around it
+      const spot = Array.from({ length: 24 }, (_, i) => beside(prop, 0, i * 0.1)).find(
+        ({ x, z }) => topOf(prop, x, z) !== null && !land.deckAt(x, z),
+      );
+      const top = spot && topOf(prop, spot.x, spot.z);
+      if (!spot || !top) continue;
+      seen.add(prop.kind);
+      expect([prop.kind, groundAt(spot.x, top, spot.z)]).toEqual([prop.kind, floor === 'cloth' ? null : floor]);
+    }
+  }
+  expect([...seen]).toEqual(expect.arrayContaining(['rock', 'log', 'shelter', 'oldTree', 'wreck', 'tent', 'campfire']));
+  moveTo({ size: 'medium', seed: 5 });
 });

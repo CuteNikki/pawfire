@@ -1,10 +1,9 @@
 import { deckTop } from './deck';
 import type { Land } from './land';
-import { seenFrom, type Prop, type PropKind } from './props';
+import { PROP_KINDS } from './prop-kinds';
+import { seenFrom, type Prop } from './props';
 import { natureOf, type Season } from './season';
-import { OLD_TREE } from './spots';
 import { topOf } from './surfaces';
-import { TABLE } from './tables';
 
 /** Somewhere in the world, or a way through it. */
 export interface Place {
@@ -43,32 +42,6 @@ const TICK = 1 / 90;
 /** Above this there's snow on the ground, and further than this above that nobody reaches it, in metres. */
 const SNOW = { from: 0.23, reach: 0.12 };
 
-/** How high trunks and posts are, in metres, for what isn't scaled. Everything that isn't listed is flown through. */
-const HEIGHTS: Partial<Record<PropKind, number>> = {
-  pine: 1.4,
-  oak: 3,
-  birch: 3.6,
-  sign: 1.7,
-  rack: 1.5,
-  post: 1.2,
-  snowman: 1.35,
-  cane: 4.1,
-  heart: 4.4,
-  heartPole: 4.4,
-  balloons: 0.3,
-  grinningTree: 2.2,
-  pumpkins: 0.8,
-  lanternPole: 4.4,
-  stone: 1.6,
-  lighthouse: 9,
-};
-/** Where branches begin and end, and how wide they are at the bottom, in metres. */
-const BRANCHES: Partial<Record<PropKind, { from: number; to: number; wide: number }>> = {
-  pine: { from: 0.8, to: 4.3, wide: 1.25 },
-  christmasTree: { from: 0.4, to: 3.6, wide: 1.3 },
-};
-const SOLID = new Set<PropKind>(['log', 'rock', 'campfire', 'wreck']);
-const ROOFS = new Set<PropKind>(['tent', 'shelter']);
 /** Whatever is this close below the edge of a roof hits it, in metres. */
 const EDGE = 0.3;
 
@@ -96,25 +69,25 @@ export const flightAt = ({ from, velocity }: Throw, time: number): Place => ({
 export type Hit = 'solid' | 'branches' | 'water';
 
 function hitsProp(prop: Prop, before: Place, at: Place): Hit | null {
-  const { kind, scale } = prop;
+  const { scale, radius, rotation } = prop;
+  const { snowballs, branches } = PROP_KINDS[prop.kind];
   const far = Math.hypot(at.x - prop.x, at.z - prop.z);
   const up = (at.y - prop.y) / scale;
-  if (kind === 'oldTree') return far < OLD_TREE.trunk * scale && up < 5 ? 'solid' : null;
-  if (kind === 'table') {
-    const { along, across } = seenFrom(prop, prop.rotation, at);
-    return up < TABLE.height && Math.abs(along) < TABLE.depth && Math.abs(across) < TABLE.half ? 'solid' : null;
-  }
-  const branches = BRANCHES[kind];
   if (branches && up > branches.from && up < branches.to) {
     const wide = (branches.wide * (branches.to - up)) / (branches.to - branches.from);
     if (far < wide * scale) return 'branches';
   }
-  const height = HEIGHTS[kind];
-  if (height !== undefined) return up < height && far < prop.radius ? 'solid' : null;
-  if (!SOLID.has(kind) && !ROOFS.has(kind)) return null;
+  if (!snowballs) return null;
+  if (typeof snowballs === 'object') {
+    if (up >= snowballs.high) return null;
+    if (!('box' in snowballs)) return far < (snowballs.wide ? snowballs.wide * scale : radius) ? 'solid' : null;
+    const { along, across } = seenFrom(prop, rotation, at);
+    const { half, depth } = snowballs.box;
+    return Math.abs(along) < depth * scale && Math.abs(across) < half * scale ? 'solid' : null;
+  }
   const top = topOf(prop, at.x, at.z);
   if (top === null) return null;
-  if (SOLID.has(kind)) return at.y < top ? 'solid' : null;
+  if (snowballs === 'top') return at.y < top ? 'solid' : null;
   // Through the cloth or the planks, from either side
   const last = topOf(prop, before.x, before.z);
   if (last === null) return at.y < top && at.y > top - EDGE ? 'solid' : null;

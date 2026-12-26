@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { ROCKS, smoothstep, type Prop, type PropKind } from '@campfire/shared';
+import { isSeasonal, ROCKS, smoothstep, type LandKind, type Prop } from '@campfire/shared';
 
 import { COALS, makeCampfire } from './campfire';
 import type { Visitor } from './creatures';
@@ -70,13 +70,15 @@ export class Island {
     );
     this.root.add(...this.trees.map(({ root }) => root), this.plants.root, this.buoys.mesh, this.puddles.mesh);
 
-    const counts: Partial<Record<PropKind, number>> = {};
+    const counts: Partial<Record<LandKind, number>> = {};
     const made: THREE.Object3D[] = [];
     for (const prop of land.props) {
-      const make = HAND_MADE[prop.kind];
+      const { kind } = prop;
+      if (isSeasonal(kind)) continue;
+      const make = HAND_MADE[kind];
       if (!make) continue;
-      const index = counts[prop.kind] ?? 0;
-      counts[prop.kind] = index + 1;
+      const index = counts[kind] ?? 0;
+      counts[kind] = index + 1;
       const object = make(this.air, index, prop);
       object.position.set(prop.x, prop.y, prop.z);
       object.rotation.y = prop.rotation;
@@ -221,7 +223,7 @@ function makeRocks() {
 }
 
 /** `index` counts those of the same kind, for no two to be the same. */
-const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) => THREE.Object3D>> = {
+const HAND_MADE: Record<LandKind, ((air: Air, index: number, prop: Prop) => THREE.Object3D) | null> = {
   log: (_air, index) => {
     const group = new THREE.Group();
     group.add(makeLog(index));
@@ -236,6 +238,16 @@ const HAND_MADE: Partial<Record<PropKind, (air: Air, index: number, prop: Prop) 
   wreck: makeWreck,
   lighthouse: makeLighthouse,
   table: makeTable,
+  // Many of the same at once
+  pine: null,
+  oak: null,
+  birch: null,
+  rock: null,
+  // It burns
+  campfire: null,
+  // Parts of docks and bridges
+  rail: null,
+  post: null,
 };
 
 function makeEmbers() {

@@ -16,6 +16,7 @@ export * from './moves';
 export * from './noise';
 export * from './parties';
 export * from './privacy';
+export * from './prop-kinds';
 export * from './props';
 export * from './protocol';
 export * from './random';

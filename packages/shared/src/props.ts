@@ -5,38 +5,48 @@ export interface Point {
   z: number;
 }
 
-export type PropKind =
+/** What's on an island all year. */
+export type LandKind =
   | 'pine'
   | 'oak'
   | 'birch'
+  | 'oldTree'
   | 'rock'
-  | 'tent'
-  | 'shelter'
+  | 'stone'
   | 'log'
   | 'campfire'
+  | 'tent'
+  | 'shelter'
+  | 'table'
   | 'sign'
   | 'rack'
   | 'rail'
   | 'post'
-  | 'snowman'
-  | 'christmasTree'
-  | 'cane'
-  | 'heart'
-  | 'heartPole'
-  | 'balloons'
-  | 'eggTree'
-  | 'eggBasket'
-  | 'ribbonPole'
-  | 'arch'
-  | 'flagPole'
-  | 'grinningTree'
-  | 'pumpkins'
-  | 'lanternPole'
-  | 'oldTree'
-  | 'stone'
   | 'wreck'
-  | 'lighthouse'
-  | 'table';
+  | 'lighthouse';
+/** What only stands at a camp for part of the year. */
+export const SEASONAL_KINDS = [
+  'snowman',
+  'christmasTree',
+  'cane',
+  'heart',
+  'heartPole',
+  'balloons',
+  'eggTree',
+  'eggBasket',
+  'ribbonPole',
+  'arch',
+  'flagPole',
+  'grinningTree',
+  'pumpkins',
+  'lanternPole',
+] as const;
+export type SeasonalKind = (typeof SEASONAL_KINDS)[number];
+/** What each of them is like is in prop-kinds.ts. */
+export type PropKind = LandKind | SeasonalKind;
+
+const SEASONAL: ReadonlySet<PropKind> = new Set(SEASONAL_KINDS);
+export const isSeasonal = (kind: PropKind): kind is SeasonalKind => SEASONAL.has(kind);
 
 /** Something that stands on an island. */
 export interface Prop extends Point {
