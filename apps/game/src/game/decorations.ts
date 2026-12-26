@@ -9,7 +9,7 @@ import { placed, type Festivity, type Moment, type Moving } from './festive/part
 import { keepStill, SUN_ONLY } from './fire-light';
 import { extras, land } from './here';
 import type { Air } from './scatter';
-import { Scenery } from './scenery';
+import { Scenery, type Looking } from './scenery';
 import { disposeTree } from './toon';
 
 /** How far apart the lights on a string are, in metres. */
@@ -54,6 +54,8 @@ const bulbsOn = (lines: readonly THREE.CatmullRomCurve3[], { colors }: Strings) 
     });
   });
 
+const looks = (moving: Moving): moving is Moving & Looking => 'look' in moving;
+
 /** Everything that is only there in one season. */
 interface Party {
   root: THREE.Group;
@@ -88,13 +90,19 @@ export class Decorations {
     const lines = strings ? linesOf(strings, props) : [];
     const all = [...(bulbs?.(props) ?? []), ...(strings ? bulbsOn(lines, strings) : [])];
     const lights = all.length ? new FairyLights(createRandom(24), all) : null;
-    if (lights) root.add(lights.root);
+    if (lights) {
+      root.add(lights.root);
+      scenery.addMoving(lights.root);
+    }
     if (lines.length) {
       const wires = mergeGeometries(lines.map((line) => new THREE.TubeGeometry(line, 40, 0.012, 5)));
       root.add(new THREE.Mesh(wires, new THREE.MeshLambertMaterial({ color: '#3f5a45' })));
     }
     const party = { root, lights, moving: moving?.(props) ?? [], scenery };
-    for (const one of party.moving) root.add(one.root);
+    for (const one of party.moving) {
+      root.add(one.root);
+      if (!looks(one)) scenery.addMoving(one.root);
+    }
     this.root.add(root);
     return party;
   }
@@ -107,7 +115,10 @@ export class Decorations {
       if (!root.visible) continue;
       scenery.look(camera);
       lights?.update(moment.seconds, moment.dark, moment.height);
-      for (const part of moving) part.update(moment);
+      for (const part of moving) {
+        part.update(moment);
+        if (looks(part)) part.look(camera);
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { errorFor } from './scenery';
+import { errorFor } from './detail';
 
 test('shapes are never off by more than a pixel', () => {
   for (const pixel of [0, 0.001, 0.005, 0.02, 0.3]) expect(errorFor(pixel)).toBeLessThanOrEqual(pixel);

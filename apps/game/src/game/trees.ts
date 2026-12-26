@@ -41,6 +41,7 @@ export function standing(
   return new Crowd(geometry, material, matrices, colors, props.length, {
     square: SQUARE,
     castShadow: true,
+    coarser: true,
     layer: SUN_ONLY,
     ...(shadows && { shadows }),
   });

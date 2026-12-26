@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-import { castShadows } from './casters';
-import { seenFrom } from './detail';
+import { castShadows, castWith } from './casters';
+import { disposeWithin, nextError, pixelAt, seenFrom, SHADOW_ERROR, shapeWithin } from './detail';
+import { joinCorners } from './join-corners';
 import { changeShader } from './scatter';
 
 /** How wide the squares are that copies are sorted into, in metres. */
@@ -20,6 +21,8 @@ interface Options {
   layer?: number;
   /** What they look like from `from` metres away on, with fewer triangles. */
   simple?: { geometry: THREE.BufferGeometry; from: number };
+  /** Has them get simpler and simpler with the distance, by themselves. */
+  coarser?: boolean;
   /** They get fewer with the distance: the first ones are gone at this share of `far`. */
   thins?: number;
 }
@@ -59,6 +62,7 @@ const fading = (material: THREE.Material, far: number, thins: number) =>
  */
 export class Crowd {
   readonly root = new THREE.Group();
+  private geometry: THREE.BufferGeometry;
   private far: number;
   private squares: {
     mesh: THREE.InstancedMesh;
@@ -68,22 +72,38 @@ export class Crowd {
     shown: number;
     middle: THREE.Vector3;
     reach: number;
+    /** The size of the largest copy, and how far off its shape is, in metres. */
+    largest: number;
+    error: number;
   }[] = [];
   private simple: Options['simple'];
   private thins: number;
+  private coarser: boolean;
 
   constructor(
-    private geometry: THREE.BufferGeometry,
+    geometry: THREE.BufferGeometry,
     material: THREE.Material,
     /** The matrix and the color of each copy, one after the other. */
     matrices: Float32Array,
     colors: Float32Array,
     private count: number,
-    { far = Infinity, square = SQUARE, castShadow = false, shadows, layer = 0, simple, thins = 1 }: Options = {},
+    {
+      far = Infinity,
+      square = SQUARE,
+      castShadow = false,
+      shadows,
+      layer = 0,
+      simple,
+      thins = 1,
+      coarser = false,
+    }: Options = {},
   ) {
     this.far = far;
     this.simple = simple;
     this.thins = thins;
+    this.coarser = coarser;
+    this.geometry = geometry;
+    if (coarser) geometry = this.geometry = joinCorners(geometry) ?? geometry;
     if (far < Infinity) fading(material, far, thins);
     geometry.computeBoundingSphere();
     const { center, radius } = geometry.boundingSphere ?? new THREE.Sphere();
@@ -122,7 +142,7 @@ export class Crowd {
       this.root.add(mesh);
       const { center: middle, radius: reach } = mesh.boundingSphere;
       const ranks = thins < 1 ? Float32Array.from(copies, rankOf) : null;
-      this.squares.push({ mesh, copies, ranks, shown: copies.length, middle, reach });
+      this.squares.push({ mesh, copies, ranks, shown: copies.length, middle, reach, largest, error: 0 });
     }
   }
 
@@ -139,16 +159,28 @@ export class Crowd {
   /** Leaves out those that are too far away from the camera, and takes simpler ones from some way off. */
   look({ x, z }: THREE.Vector3) {
     const { far, simple, thins, geometry } = this;
-    for (const { mesh, ranks, shown, middle, reach } of this.squares) {
+    for (const square of this.squares) {
+      const { mesh, ranks, shown, middle, reach } = square;
       const away = Math.hypot(middle.x - x, middle.z - z) - reach;
       mesh.visible = shown > 0 && away < far;
       if (!mesh.visible) continue;
       if (simple) mesh.geometry = seenFrom(away) > simple.from ? simple.geometry : geometry;
+      if (this.coarser) this.coarsen(square, pixelAt(Math.max(0, away)) / square.largest);
       if (ranks) mesh.count = Math.min(shown, countBelow(ranks, (1 - away / far) / (1 - thins)));
     }
   }
 
+  private coarsen(square: (typeof this.squares)[number], pixel: number) {
+    const { mesh } = square;
+    square.error = nextError(pixel, square.error);
+    const shape = shapeWithin(this.geometry, square.error, 'picture');
+    if (shape) mesh.geometry = shape;
+    const shadow = shapeWithin(this.geometry, Math.max(square.error, SHADOW_ERROR), 'shadow');
+    if (shadow && mesh.castShadow) castWith(mesh, shadow);
+  }
+
   dispose() {
+    disposeWithin(this.geometry);
     this.geometry.dispose();
     this.simple?.geometry.dispose();
   }

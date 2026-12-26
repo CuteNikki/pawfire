@@ -23,6 +23,8 @@ const LINGERS = 0.9;
 const CROWDED = 0.6;
 /** Too few triangles to save any, */
 const FEW = 200;
+/** also for what there are many copies of, */
+const FEW_COPIED = 60;
 /** and how many ms of every frame there are for making simpler shapes. */
 const PATIENCE = 4;
 /** and how many of those the scenery gets, however long the cats took. */
@@ -143,6 +145,19 @@ const SHADOW_LEVEL = 1;
 export const shadowShape = (shown: THREE.BufferGeometry) =>
   originals.has(shown) ? shown : (shapeFor(shown, LEVELS[SHADOW_LEVEL]) ?? shown);
 
+/** How far off a shape may be, in metres, from the finest to the coarsest. */
+const ERRORS = [0, 0.005, 0.015, 0.04, 0.15] as const;
+/** The same for shadows, which are never finer than that. */
+export const SHADOW_ERROR = 0.015;
+
+/** The coarsest of them that nobody can tell from the real shape where a pixel covers this many metres. */
+export const errorFor = (pixel: number) => ERRORS.findLast((error) => error <= pixel) ?? 0;
+/** The same for something that is this far off already. */
+export function nextError(pixel: number, before: number) {
+  const error = errorFor(pixel);
+  return error < before ? errorFor(pixel / LINGERS) : error;
+}
+
 /** Simpler shapes for what stands still, by what they're for and how far off they are. */
 const within = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
 /**
@@ -175,7 +190,7 @@ function looksOf(shape: THREE.BufferGeometry, size: number) {
  */
 export function shapeWithin(shape: THREE.BufferGeometry, error: number, use: 'picture' | 'shadow') {
   const position = shape.getAttribute('position');
-  if (error === 0 || !shape.index || shape.index.count < FEW * 3) return shape;
+  if (error === 0 || !shape.index || shape.index.count < FEW_COPIED * 3) return shape;
   const key = `${use} ${error}`;
   const made = within.get(shape) ?? new Map<string, THREE.BufferGeometry>();
   const known = made.get(key);

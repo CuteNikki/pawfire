@@ -4,11 +4,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { between, createRandom, type Prop } from '@campfire/shared';
 
 import { castShadows } from '../casters';
+import { Crowd } from '../crowd';
 import { SUN_ONLY } from '../fire-light';
 import { clump } from '../plants';
 import { isFree, onGround, randomSpot, sameFromBehind, seeThrough, type Air, type Spot } from '../scatter';
+import type { Looking } from '../scenery';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
-import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
+import { drawn, outlined, thinner, toon } from '../toon';
 import { at, ball, CREAM, crooked, once, part, standing, striped, TIED, type Festivity, type Moving } from './parts';
 
 const { cos, max, PI, sin } = Math;
@@ -318,12 +320,13 @@ function makePole() {
   return pole;
 }
 
-/** How many eggs are hidden on an island, how many of them around the camp, and how far away those are, in metres. */
-const HIDDEN = { all: 110, near: 26, away: [6, 22], size: 0.15 } as const;
+/** How many eggs are hidden on an island, how many of them around the camp, how far away those are, and from how far away they can be seen, in metres. */
+const HIDDEN = { all: 110, near: 26, away: [6, 22], seen: 60, size: 0.15 } as const;
 
 /** Eggs in the grass all over the island, the same for everyone. */
-class Hidden implements Moving {
+class Hidden implements Moving, Looking {
   readonly root = new THREE.Group();
+  private eggs: Crowd[];
 
   constructor() {
     const random = createRandom(2104);
@@ -338,29 +341,37 @@ class Hidden implements Moving {
       if (spot.y > 0.6 && isFree(spot, 0.2, 0.3)) spots.push(spot);
     }
     const helper = new THREE.Object3D();
-    DESIGNS.forEach((_, design) => {
+    this.eggs = DESIGNS.map((_, design) => {
       const mine = spots.filter((__, i) => i % DESIGNS.length === design);
-      const eggs = new THREE.InstancedMesh(eggShape(HIDDEN.size, 20, 14), paintOf(design), mine.length);
-      eggs.castShadow = eggs.receiveShadow = true;
+      const matrices = new Float32Array(mine.length * 16);
       mine.forEach(({ x, y, z }, i) => {
         helper.position.set(x, y + HIDDEN.size * 0.95, z);
         helper.rotation.set(between(random, -0.35, 0.35), random() * PI * 2, between(random, -0.35, 0.35));
         helper.scale.setScalar(between(random, 0.85, 1.15));
         helper.updateMatrix();
-        eggs.setMatrixAt(i, helper.matrix);
+        helper.matrix.toArray(matrices, i * 16);
       });
-      eggs.layers.set(SUN_ONLY);
-      eggs.computeBoundingSphere();
-      this.root.add(eggs);
+      const white = new Float32Array(mine.length * 3).fill(1);
+      return new Crowd(eggShape(HIDDEN.size, 20, 14), paintOf(design), matrices, white, mine.length, {
+        far: HIDDEN.seen,
+        simple: { geometry: eggShape(HIDDEN.size, 8, 6), from: 9 },
+        castShadow: true,
+        layer: SUN_ONLY,
+      });
     });
+    for (const { root } of this.eggs) this.root.add(root);
   }
 
   /** They wait to be found. */
   update() {}
 
+  look(camera: THREE.Vector3) {
+    for (const eggs of this.eggs) eggs.look(camera);
+  }
+
   dispose() {
-    disposeTree(this.root);
-    for (const eggs of this.root.children) if (eggs instanceof THREE.InstancedMesh) eggs.dispose();
+    for (const eggs of this.eggs) eggs.dispose();
+    this.root.traverse((one) => one instanceof THREE.InstancedMesh && one.dispose());
   }
 }
 
