@@ -190,6 +190,8 @@ const JUMP_FACES: [EyesShape, MouthShape][] = [
 /** No more than one character gets finer or coarser pictures within so many ms. */
 const DRAWS = 50;
 let drawnAt = -Infinity;
+/** How long someone has to be further away until their pictures get smaller, in ms: they may be back in a moment. */
+const LEAVES = 20_000;
 
 /** Joints in the order the skin counts them. */
 const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'chest'] as const;
@@ -374,6 +376,8 @@ export class Cat {
   private bounce = 10;
   /** How fine its pictures are. */
   private fineness: number;
+  /** When it was last close enough to need them that fine. */
+  private closeAt = 0;
   /** How many details it's drawn with, and whether all of its shapes have them yet. */
   private detail = { level: 0, isDone: true, isWhole: true };
 
@@ -488,8 +492,9 @@ export class Cat {
   /** Has its pictures be as fine as they need to be. That takes a moment, so they take turns. */
   private drawFor(level: number) {
     const fineness = finenessAt(level);
-    if (fineness === this.fineness) return;
     const now = performance.now();
+    if (fineness >= this.fineness) this.closeAt = now;
+    if (fineness === this.fineness || (fineness < this.fineness && now - this.closeAt < LEAVES)) return;
     if (now - drawnAt < DRAWS) return;
     drawnAt = now;
     this.fineness = fineness;
