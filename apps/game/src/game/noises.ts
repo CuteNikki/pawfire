@@ -153,7 +153,7 @@ export class Noises {
     if (this.before.get(id)?.bell) this.at(pose, 'bell', REACH.steps, { volume: strength });
   }
 
-  /** Plants that someone walks through, up to 1 for bushes. */
+  /** Plants that someone walks through, up to 1 for the loudest. */
   brush(pose: Pose, amount: number) {
     this.at(pose, 'rustle', REACH.steps, { volume: amount * (0.35 + 0.65 * Math.min(1, pose.speed / RUNNING)) });
   }

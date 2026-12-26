@@ -171,12 +171,12 @@ export interface Feet {
   jump: (pose: Pose, id: string) => void;
   /** Up to 1 for the hardest landing. */
   land: (pose: Pose, strength: number, id: string) => void;
-  /** They get through plants, up to 1 for the most leaves. */
+  /** They get through plants, which are up to 1 loud. */
   brush: (pose: Pose, amount: number) => void;
 }
 
 /** How loud plants are when someone gets through them, and leaves on the ground. */
-const RUSTLES = { leaf: 1, petal: 0.3, reed: 0.3 } as const satisfies Record<Loose['kind'], number>;
+const RUSTLES = { leaf: 0.6, petal: 0.3, reed: 0.3 } as const satisfies Record<Loose['kind'], number>;
 const LITTER = 0.45;
 
 /** Dust and grass from under everyone's feet, what comes off plants, and leaves falling from the trees. */
