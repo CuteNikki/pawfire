@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import type { feltAt, Ground } from './ground';
+import { isOnGround, type feltAt, type Ground } from './ground';
 import { land } from './here';
 import { changeShader, litFromAbove } from './scatter';
 
@@ -85,19 +85,22 @@ export class Footprints {
     });
   }
 
-  /** One print at a spot, `side` being 1 for the left foot and -1 for the right one, or two at 0. */
+  /** One print where someone stands, `side` being 1 for the left foot and -1 for the right one, or two at 0. */
   leave(
-    { x, z, yaw }: { x: number; z: number; yaw: number },
+    pose: { x: number; y: number; z: number; yaw: number },
     ground: NonNullable<ReturnType<typeof feltAt>>,
     side: number,
   ) {
+    // They'd be below what someone stands on, such as a log
+    if (!isOnGround(pose)) return;
     if (side === 0) {
-      for (const foot of [1, -1]) this.leave({ x, z, yaw }, ground, foot);
+      for (const foot of [1, -1]) this.leave(pose, ground, foot);
       return;
     }
     // Water closes over them
     const kind = ground === 'puddle' ? null : KINDS[ground];
     if (!kind) return;
+    const { x, z, yaw } = pose;
     const [px, pz] = [x + Math.cos(yaw) * ASIDE * side, z - Math.sin(yaw) * ASIDE * side];
     const i = this.next++ % PRINTS;
     const { helper, lives, mesh } = this;

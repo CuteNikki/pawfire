@@ -19,6 +19,9 @@ const RAGGED = { dirt: 1.6, sand: 0.6, wetSand: 0.15 };
 /** Someone this far above the ground stands on something else, in metres. */
 const ABOVE = 0.12;
 
+/** Whether someone with their feet at `y` stands on the ground itself, instead of on something above it. */
+export const isOnGround = ({ x, y, z }: { x: number; y: number; z: number }) => y <= land.terrainHeight(x, z) + ABOVE;
+
 export type Ground = 'snow' | 'grass' | 'dirt' | 'sand' | 'wetSand' | 'wood' | 'stone';
 
 /** Below this height there's sand at a spot. */
@@ -50,7 +53,7 @@ export const GROUND_SHADER = `vec2 p = spot.xz;
 /** What someone with their feet at `y` stands on, or null in the water, and on what nothing comes off. */
 export function groundAt(x: number, y: number, z: number): Ground | null {
   const height = land.terrainHeight(x, z);
-  if (y > height + ABOVE) {
+  if (!isOnGround({ x, y, z })) {
     const kind = surfaceAt(land, x, z, y, ABOVE).prop?.kind;
     if (!kind) return land.floorHeight(x, z, y + ABOVE) > height ? 'wood' : null;
     const { floor } = PROP_KINDS[kind];
@@ -90,7 +93,7 @@ export function feltAt(x: number, y: number, z: number): Ground | 'puddle' | nul
   const ground = groundAt(x, y, z);
   if (ground === 'dirt' && isInPuddle(x, z)) return 'puddle';
   if (SETTLED.snowCover.value < DEEP || !ground || ground === 'wetSand') return ground;
-  // On rocks and logs it's too thin for prints, but it still flies up
+  // It flies up from rocks and logs as well, where it's too thin for prints
   const fire = burningNear(x, z);
   // Nor is there much where everyone walks
   return ground === 'dirt' || Math.hypot(x - fire.x, z - fire.z) < MELTED ? ground : 'snow';
