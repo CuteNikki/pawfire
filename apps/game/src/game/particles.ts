@@ -176,7 +176,7 @@ export interface Feet {
 }
 
 /** How loud plants are when someone gets through them, and leaves on the ground. */
-const RUSTLES = { leaf: 0.6, petal: 0.3, reed: 0.3 } as const satisfies Record<Loose['kind'], number>;
+const RUSTLES = { leaf: 0.6, fern: 0.4, petal: 0.3, reed: 0.3 } as const satisfies Record<Loose['kind'], number>;
 const LITTER = 0.45;
 
 /** Dust and grass from under everyone's feet, what comes off plants, and leaves falling from the trees. */
@@ -365,7 +365,7 @@ export class Particles {
       const distance = Math.hypot(plant.x - x, plant.z - z);
       if (distance > plant.radius + TOUCH || y > plant.y + 0.2 || y < plant.y - 1.5) continue;
       amount = Math.max(amount, RUSTLES[plant.kind]);
-      if (plant.kind === 'reed') continue;
+      if (plant.kind === 'fern' || plant.kind === 'reed') continue;
       if (random() > 0.15 + effort * 0.45) continue;
       const at = new THREE.Vector3(plant.x, plant.y, plant.z).lerp(
         new THREE.Vector3(x, y + 0.3, z),

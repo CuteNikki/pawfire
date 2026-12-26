@@ -84,9 +84,9 @@ const SIZES = {
   roses: { spring: 0, summer: 0, fall: 0, winter: 1 },
 } as const satisfies Record<string, Record<Nature, number>>;
 
-/** A plant that rustles when someone walks through it, and loses petals or leaves. Reeds lose nothing. */
+/** A plant that rustles when someone walks through it, and loses petals or leaves. Ferns and reeds lose nothing. */
 export interface Loose extends Spot {
-  kind: 'petal' | 'leaf' | 'reed';
+  kind: 'petal' | 'leaf' | 'fern' | 'reed';
   colors: readonly string[];
   radius: number;
 }
@@ -587,7 +587,7 @@ function makeBushes(room: Room, air: Air, berries: boolean, found: Loose[], take
   return scatter(mergeGeometries(parts), material, many(berries ? 30 : 90), put, options);
 }
 
-function makeFerns(room: Room, air: Air) {
+function makeFerns(room: Room, air: Air, found: Loose[]) {
   const random = createRandom(64);
   const fronds = Array.from({ length: 8 }, (_, frond) => {
     const corners: number[] = [];
@@ -626,6 +626,7 @@ function makeFerns(room: Room, air: Air) {
       if (!room.take(spot, 0.27 * scale)) return false;
       place(matrix, spot, random() * Math.PI * 2, scale);
       color.set('#5d9f58').lerp(new THREE.Color('#86b957'), random());
+      found.push({ ...spot, y: spot.y + 0.3 * scale, kind: 'fern', colors: [], radius: 0.4 * scale });
       return true;
     },
     { far: FAR.ferns },
@@ -923,7 +924,7 @@ export class Plants {
       add(() => makeMushrooms(room, false), SIZES.mushrooms),
       add((found) => makeDaisies(room, air, found, taken), SIZES.daisies),
       add((found) => makeLavender(room, air, found, taken), SIZES.lavender),
-      add(() => makeFerns(room, air), SIZES.ferns),
+      add((found) => makeFerns(room, air, found), SIZES.ferns),
       add((found) => makeReeds(room, air, found)),
       add(() => makePebbles(room)),
       add(() => makeShells(room, false)),

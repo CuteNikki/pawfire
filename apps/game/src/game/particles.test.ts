@@ -28,12 +28,12 @@ function walkInto({ x, y, z }: Loose) {
   return heard;
 }
 
-test('bushes, flowers and reeds rustle, bushes the most', () => {
+test('bushes, ferns, flowers and reeds rustle, bushes the most', () => {
   // Some of them stand next to a bush, which is all there is to hear of those
   const quietest = (kind: Loose['kind']) => Math.min(...all.filter((plant) => plant.kind === kind).map(walkInto));
-  const [bush, reed, flower] = [quietest('leaf'), quietest('reed'), quietest('petal')];
-  expect(reed).toBeGreaterThan(0);
-  expect(flower).toBeGreaterThan(0);
-  expect(bush).toBeGreaterThan(reed);
-  expect(bush).toBeGreaterThan(flower);
+  const [bush, ...others] = [quietest('leaf'), quietest('fern'), quietest('reed'), quietest('petal')];
+  for (const other of others) {
+    expect(other).toBeGreaterThan(0);
+    expect(bush).toBeGreaterThan(other);
+  }
 });
