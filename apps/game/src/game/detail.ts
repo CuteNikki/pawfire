@@ -11,6 +11,8 @@ import { isLine } from './toon';
  */
 const LEVELS = [
   { from: 0, share: 1, error: 0, lines: true },
+  // From here on, nobody can tell it from all of them
+  { from: 4, share: 0.4, error: 0.004, lines: true },
   { from: 7.5, share: 0.25, error: 0.01, lines: true },
   { from: 18, share: 0.06, error: 0.03, lines: true },
   // There's nothing to see of the lines anymore
@@ -137,7 +139,7 @@ function shapeFor(shown: THREE.BufferGeometry, { share, error }: Level) {
 }
 
 /** From this level on, shadows look the same. */
-const SHADOW_LEVEL = 1;
+const SHADOW_LEVEL = 2;
 /** What a shape's shadow is drawn with: a simpler one, once there was time to make it. */
 export const shadowShape = (shown: THREE.BufferGeometry) =>
   originals.has(shown) ? shown : (shapeFor(shown, LEVELS[SHADOW_LEVEL]) ?? shown);
