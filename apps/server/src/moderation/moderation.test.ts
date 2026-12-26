@@ -193,6 +193,37 @@ describe.skipIf(!url)('moderation', () => {
     expect(moderation.mayTalk(person('ben'))).toBe(true);
   });
 
+  test('whoever is in the menu can be kept from writing there, and sent away', async () => {
+    visit('mod');
+    const waits = (who: Who | 'guest', more: Partial<Person> = {}) => {
+      const heard: ServerEvent[] = [];
+      const seen: { closed: number | null } = { closed: null };
+      const one = person(who, { player: `${who} waits`, ...more });
+      moderation.wait({
+        ...one,
+        send: (event) => void heard.push(structuredClone(event)),
+        close: (code) => void (seen.closed = code),
+      });
+      return { heard, seen };
+    };
+    const ben = visit('ben');
+    const waiting = waits('ben');
+    const anna = waits('anna');
+    expect(waiting.heard).toEqual([{ type: 'bars', bars: {} }]);
+    expect(moderation.mayWrite('ben waits')).toBe(true);
+    await act('mod', 'ben', 'chat', 1);
+    expect(moderation.mayWrite('ben waits')).toBe(false);
+    expect(waiting.heard.slice(1).map(({ type }) => type)).toEqual(['measure', 'bars']);
+    expect(ben.heard.at(-1)).toMatchObject({ type: 'bars', bars: { chat: { reason: 'insults' } } });
+    // Whoever comes to the menu with a ban hears about it
+    expect(waits('ben').heard.at(-1)).toMatchObject({ type: 'bars', bars: { chat: { reason: 'insults' } } });
+    await act('mod', 'ben', 'game', 1);
+    expect(anna.seen.closed).toBeNull();
+    expect(anna.heard).toHaveLength(1);
+    moderation.leave('ben waits');
+    expect(waits('ben').seen.closed).toBe(CLOSE_BANNED);
+  });
+
   test('a ban can end early, unless there is another one', async () => {
     visit('dev');
     visit('mod');

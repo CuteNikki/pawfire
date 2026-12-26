@@ -409,13 +409,16 @@ export class Parties {
     return true;
   }
 
-  /** Someone writes to their party. */
-  say(account: string, text: string) {
+  /** Someone writes to their party. They read it where they wrote it, which is where `player` is. */
+  say(account: string, text: string, player?: string) {
     const mine = this.groupOf(account);
     if (!mine?.me.chats.take(this.now())) return;
     const { id, name } = mine.me;
-    for (const member of mine.group.members)
-      this.friends.where(member.account)?.send({ type: 'party-chat', id, name, text });
+    const from = this.friends.visitsOf(account).find((visit) => visit.player === player);
+    for (const member of mine.group.members) {
+      const visit = (member === mine.me && from) || this.friends.where(member.account);
+      visit?.send({ type: 'party-chat', id, name, text });
+    }
   }
 
   private take(group: Group, member: Member, kind: 'left' | 'removed') {

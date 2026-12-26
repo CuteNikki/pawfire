@@ -31,10 +31,13 @@ export interface Person extends Omit<Traces, 'account'> {
   name: string;
   look: Look;
 }
-export interface Presence extends Person {
-  camp: Camp;
+/** Someone in the menu that the game opens with, who can write to friends and their party there. */
+export interface Waiting extends Person {
   send: (event: ServerEvent) => void;
   close: (code: number, reason: string) => void;
+}
+export interface Presence extends Waiting {
+  camp: Camp;
 }
 
 interface Line {
@@ -76,6 +79,8 @@ const barOf = ({ reason, note, until }: Taken): Bar => ({ reason, note, until: u
 export class Moderation {
   /** By their ids at the camps. */
   private visits = new Map<string, Visit>();
+  /** The same for those in the menu. */
+  private waiting = new Map<string, Waiting>();
   /** The bans that are on, by their ids. The game can't wait for the database, so all of them are here. */
   private bans = new Map<string, Taken>();
   /** What else tells banned players apart, by the ids of their bans. Addresses are never written down. */
@@ -103,7 +108,7 @@ export class Moderation {
       for (const ban of bans) this.bans.set(ban.id, ban);
       this.loadAt = null;
       // Those who were faster than the database
-      for (const visit of this.visits.values()) this.check(visit);
+      for (const one of this.everyone) this.check(one);
     } catch (error) {
       console.error('Loading the bans:', error);
       this.loadAt = this.now() + AGAIN;
@@ -173,10 +178,15 @@ export class Moderation {
     return !visit || this.mayTalk(visit);
   }
 
-  /** Whether someone at a camp can write. */
+  /** Whether someone at a camp or in the menu can write. */
   mayWrite(player: string) {
-    const visit = this.visits.get(player);
-    return !visit || this.banOf(visit, 'chat') === null;
+    const one = this.visits.get(player) ?? this.waiting.get(player);
+    return !one || this.banOf(one, 'chat') === null;
+  }
+
+  /** At the camps and in the menu. */
+  private get everyone(): Waiting[] {
+    return [...this.visits.values(), ...this.waiting.values()];
   }
 
   private get here() {
@@ -195,12 +205,20 @@ export class Moderation {
       .catch(cantTell);
   }
 
+  /** Someone opened the menu, or changed there who they are. */
+  wait(one: Waiting) {
+    this.waiting.set(one.player, one);
+    // Also without any, as they may know of one from before
+    if (this.check(one)) one.send({ type: 'bars', bars: this.barsOf(one) });
+  }
+
   leave(player: string) {
     this.visits.delete(player);
+    this.waiting.delete(player);
   }
 
   /** Sends someone away who can't play, and tells the others what they can't do. */
-  private check(visit: Visit) {
+  private check(visit: Waiting) {
     if (!this.letsIn(visit, visit.send)) {
       visit.close(CLOSE_BANNED, 'They are banned');
       return false;
@@ -266,13 +284,15 @@ export class Moderation {
     visit.camp.putBeside(player, to);
   }
 
+  private isWhom({ visitor, browser }: Person, whom: Whom) {
+    return whom.discordId !== null
+      ? visitor?.discordId === whom.discordId
+      : !visitor && browser !== null && browser === whom.browser;
+  }
+
   /** The visits of whoever something is about, who may be there more than once. */
   private visitsOf(whom: Whom) {
-    return [...this.visits.values()].filter(({ visitor, browser }) =>
-      whom.discordId !== null
-        ? visitor?.discordId === whom.discordId
-        : !visitor && browser !== null && browser === whom.browser,
-    );
+    return [...this.visits.values()].filter((visit) => this.isWhom(visit, whom));
   }
 
   /** Does something about someone who plays, or whom a report is about, which is dealt with then. */
@@ -312,6 +332,13 @@ export class Moderation {
       if (measure === 'game') visit.close(CLOSE_BANNED, 'They are banned');
       if (measure === 'chat') visit.send({ type: 'bars', bars: this.barsOf(visit) });
     }
+    // A warning or being sent out is about what they did at a camp
+    for (const one of isBan(measure) ? this.waiting.values() : []) {
+      if (!this.isWhom(one, whom)) continue;
+      one.send({ type: 'measure', measure, reason, note, until: until?.getTime() ?? null, lifted: false });
+      if (measure === 'game') one.close(CLOSE_BANNED, 'They are banned');
+      else one.send({ type: 'bars', bars: this.barsOf(one) });
+    }
     if (measure === 'voice') this.renewVoice(visits);
     await this.store.add(taken);
     if ('report' in target) await this.handleReport(by, target.report);
@@ -339,16 +366,17 @@ export class Moderation {
 
   /** A ban is over. */
   private end(ban: Taken) {
-    const visits = [...this.visits.values()].filter((visit) => this.isAbout(ban, visit));
+    const those = this.everyone.filter((one) => this.isAbout(ban, one));
     this.bans.delete(ban.id);
     this.passing.clear(ban.id);
     const { measure, reason, note } = ban;
-    for (const visit of visits) {
+    for (const one of those) {
       // There may be another one
-      if (!isBan(measure) || this.banOf(visit, measure)) continue;
-      visit.send({ type: 'measure', measure, reason, note, until: null, lifted: true });
-      visit.send({ type: 'bars', bars: this.barsOf(visit) });
-      if (measure === 'voice') this.renewVoice([visit]);
+      if (!isBan(measure) || this.banOf(one, measure)) continue;
+      one.send({ type: 'measure', measure, reason, note, until: null, lifted: true });
+      one.send({ type: 'bars', bars: this.barsOf(one) });
+      const visit = this.visits.get(one.player);
+      if (visit && measure === 'voice') this.renewVoice([visit]);
     }
   }
 

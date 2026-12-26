@@ -126,7 +126,13 @@ export class Friends {
     if (account === null && who)
       this.known.set(who, { privacy: DEFAULT_PRIVACY, friends: new Set(), muted: new Set() });
     const wasHere = account !== null && this.where(account) !== undefined;
-    const present = { ...visit, who, blockers: new Set<string>(), chats: new RateLimit(5, 5000, this.now()) };
+    const present = {
+      ...visit,
+      who,
+      blockers: new Set<string>(),
+      // Those who change in the menu who they are can't write more because of that
+      chats: this.visits.get(player)?.chats ?? new RateLimit(5, 5000, this.now()),
+    };
     this.visits.set(player, present);
     if (account !== null) {
       const [blockers] = await Promise.all([this.store.blockersOf(account), this.know(account)]);
@@ -419,15 +425,15 @@ export class Friends {
   }
 
   /**
-   * Someone at a camp writes to a friend, by the id of the friendship, at whichever camp that one is, as there's no chat in
-   * the menu. Says who got it, by their id at their camp.
+   * Someone writes to a friend, by the id of the friendship, wherever the two of them are, also in the menu. Says who got it,
+   * by their id there.
    */
   async write(player: string, id: string, text: string) {
     const me = this.visits.get(player);
     if (!me || me.account === null || !me.chats.take(this.now())) return null;
     const friend = await this.friendOf(me.account, id);
     const other = friend && this.seesOnline(me.account, friend) ? this.where(friend) : null;
-    if (!friend || !other?.camp) {
+    if (!friend || !other) {
       me.send({ type: 'friend-missed', friend: id, why: 'away' });
       return null;
     }

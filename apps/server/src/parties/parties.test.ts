@@ -215,6 +215,19 @@ test('only the party reads what is written to it, wherever they are', async () =
   expect(anna.chats().length).toBeLessThan(10);
 });
 
+test('a party can write to each other in the menu, and whoever does reads it there', async () => {
+  const [anna, ben] = await together('ben');
+  const waiting = await go('ben', null, ben);
+  parties.say('anna', 'where are you?', anna.player);
+  parties.say('ben', 'in the menu', waiting.player);
+  expect(anna.chats()).toEqual(['anna: where are you?', 'ben: in the menu']);
+  expect(waiting.chats()).toEqual(anna.chats());
+  // With the menu still open in another window
+  const back = await go('ben', everyones);
+  parties.say('ben', 'from there', waiting.player);
+  expect([waiting.chats().at(-1), back.chats()]).toEqual(['ben: from there', []]);
+});
+
 test('a block ends being in the same party, and invitations', async () => {
   const [anna, ben, cleo] = await together('ben', 'cleo');
   await friends.block('anna', cleo.player);

@@ -49,8 +49,9 @@ interface SocketData {
   camp: Camp | null;
   /** How good their connection is, once they are at a camp. */
   ping: Ping | null;
-  /** For those in the menu: how often they can change who they are. */
+  /** For those in the menu: how often they can change who they are, and whether they have been let in there. */
   menu: RateLimit | null;
+  waits: boolean;
 }
 type Socket = Bun.ServerWebSocket<SocketData>;
 
@@ -192,9 +193,24 @@ async function wait(socket: Socket, { name, look }: Extract<ClientEvent, { type:
   }
   // They may have left while this took its time
   if (socket.readyState !== WebSocket.OPEN) return;
+  moderation?.wait({ ...who, visitor, send, close: (code, reason) => socket.close(code, reason) });
+  socket.data.waits = true;
   friends?.enter({ ...who, account: visitor?.id ?? null, camp: null, send, remove: () => {} }).catch(cantTell);
   const partyOf = visitor?.id ?? guestOf(browser);
   if (partyOf) parties?.wait(partyOf);
+}
+
+/** Someone writes to a friend or their party, which works from anywhere. */
+function write(data: SocketData, event: Extract<ClientEvent, { type: 'friend-chat' | 'party-chat' }>) {
+  const { text } = event;
+  if (event.type === 'party-chat') {
+    void whoIs(data).then((who) => who && parties?.say(who, text, data.id));
+    return;
+  }
+  void friends
+    ?.write(data.id, event.to, text)
+    .then((player) => player && moderation?.hear(data.id, text, player))
+    .catch(cantTell);
 }
 
 const server = Bun.serve<SocketData>({
@@ -227,6 +243,7 @@ const server = Bun.serve<SocketData>({
         camp: null,
         ping: null,
         menu: null,
+        waits: false,
       };
       if (self.upgrade(request, { data })) return;
     }
@@ -255,8 +272,13 @@ const server = Bun.serve<SocketData>({
         data.menu = new RateLimit(...MENU_CHANGES, performance.now());
       }
       if (event.type === 'menu' || data.menu) {
+        if (event.type === 'menu') {
+          if (data.menu?.take(performance.now())) wait(socket, event).catch(failed);
+          return;
+        }
         // Everything else is only for those at a camp
-        if (event.type === 'menu' && data.menu?.take(performance.now())) wait(socket, event).catch(failed);
+        const isLetter = event.type === 'friend-chat' || event.type === 'party-chat';
+        if (isLetter && data.waits && moderation?.mayWrite(data.id) !== false) write(data, event);
         return;
       }
       if (event.type !== 'join') {
@@ -268,16 +290,8 @@ const server = Bun.serve<SocketData>({
         // They know, as the game tells them when they try
         const writes = event.type === 'chat' || event.type === 'party-chat' || event.type === 'friend-chat';
         if (writes && moderation?.mayWrite(data.id) === false) return;
-        if (event.type === 'friend-chat') {
-          const { to, text } = event;
-          void friends
-            ?.write(data.id, to, text)
-            .then((player) => player && moderation?.hear(data.id, text, player))
-            .catch(cantTell);
-          return;
-        }
-        if (event.type === 'party-chat') {
-          void whoIs(data).then((who) => who && parties?.say(who, event.text));
+        if (event.type === 'friend-chat' || event.type === 'party-chat') {
+          write(data, event);
           return;
         }
         // Nobody is told that it did nothing

@@ -508,7 +508,7 @@ describe.skipIf(!url)('friends', () => {
 
     test('friends can write to each other from anywhere', async () => {
       const heard: Record<string, string[]> = { anna: [], ben: [] };
-      const enter = (who: Who, camp: Camp) =>
+      const enter = (who: Who, camp: Camp | null) =>
         friends.enter({
           ...tracesOf(who, who),
           look: randomLook(),
@@ -534,6 +534,16 @@ describe.skipIf(!url)('friends', () => {
       expect(await friends.write('anna', id, 'hello')).toBe('ben');
       expect([read('anna'), read('ben')]).toEqual([['to ben: hello'], ['from anna: hello']]);
 
+      // Also from the menu, and to there
+      await enter('ben', null);
+      expect(await friends.write('anna', id, 'in the menu?')).toBe('ben');
+      expect(await friends.write('ben', id, 'yes')).toBe('anna');
+      expect([read('anna'), read('ben')]).toEqual([
+        ['to ben: in the menu?', 'from ben: yes'],
+        ['from anna: in the menu?', 'to anna: yes'],
+      ]);
+      await enter('ben', annas);
+
       // Whoever is hidden can't be told apart from someone who doesn't play, until they write themselves
       await friends.changePrivacy(people.ben, { seen: 'nothing' });
       expect(await friends.write('anna', id, 'still there?')).toBeNull();
@@ -544,13 +554,18 @@ describe.skipIf(!url)('friends', () => {
 
       await friends.changePrivacy(people.ben, { whispers: 'nobody' });
       read('anna');
+      clock.now += 10_000;
       expect(await friends.write('anna', id, 'hello?')).toBeNull();
       expect(read('anna')).toEqual(['closed']);
 
       // Nobody else can use it, and not that much at once
       await visit('cleo', everyones);
       expect(await friends.write('cleo', id, 'hi')).toBeNull();
-      for (let i = 0; i < 9; i++) await friends.write('ben', id, 'spam');
+      for (let i = 0; i < 9; i++) {
+        await friends.write('ben', id, 'spam');
+        // Coming again with another name doesn't help
+        await enter('ben', null);
+      }
       expect(read('ben')?.length).toBeLessThan(6);
     });
 
