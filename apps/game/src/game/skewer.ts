@@ -26,14 +26,24 @@ const DRAW = { out: 0.55, away: 0.4 };
 /** From the paw to the tip, and how much of it sticks out behind the paw, in metres. It has many `parts` to be wet in some. */
 const STICK = { length: 0.95, behind: 0.13, thick: 0.013, thin: 0.008, parts: 36 };
 /** Where the paw is for each, seen from the chest, in metres. */
-const GRIPS: Record<SnackPhase, THREE.Vector3> = {
+const GRIPS: Record<Exclude<SnackPhase, 'eat'>, THREE.Vector3> = {
   roast: new THREE.Vector3(-0.11, 0.03, 0.25),
   hold: new THREE.Vector3(-0.25, 0.03, 0.16),
-  // Ahead rather than to the side, where someone may sit
-  eat: new THREE.Vector3(-0.2, 0.24, 0.62),
   // Only until it's clear where they meet
   give: new THREE.Vector3(-0.1, 0.03, 0.4),
   get: new THREE.Vector3(-0.1, 0.03, 0.4),
+};
+/**
+ * Where the paw is to eat something short, and something long: as far from the mouth as an arm gets, and low enough for the
+ * stick to stay below whoever sits there. It's this far `behind` the food, and holds it this far from the mouth, or this
+ * much further `away` from it between two bites, in metres.
+ */
+const EATS = {
+  short: new THREE.Vector3(-0.13, 0.27, 0.44),
+  long: new THREE.Vector3(-0.4, 0.12, 0.39),
+  behind: 0.085,
+  mouth: 0.015,
+  away: 0.09,
 };
 /**
  * Which ways an empty stick may fly, seen from the chest, the best one first. It goes where nobody is: no spot of it, so
@@ -487,13 +497,21 @@ export class Skewer {
     if (phase === 'eat' && time > LOWERED) this.toss ??= this.freeWay();
     const { toss } = this;
     const closer = phase === 'give' && time < HAND_OVER.out;
+    // What's left to eat, where it goes, and how far from there the paw has to be to hold only the stick
+    const left = morsel ? morsel.length * leftAfter(this.bites) : 0;
+    const mouth = cat.chest.worldToLocal(cat.surfaceOfHead(MOUTH, new THREE.Vector3()));
+    const room = left + EATS.mouth + EATS.behind;
+    const [near, far] = [mouth.distanceTo(EATS.short), mouth.distanceTo(EATS.long)];
+    const further = THREE.MathUtils.clamp((room + EATS.away - near) / (far - near), 0, 1);
     const spot = closer
       ? BOTH.spot
       : phase === 'give'
         ? this.meet(new THREE.Vector3())
         : toss
           ? letGoAt(toss)
-          : GRIPS[phase];
+          : phase === 'eat'
+            ? new THREE.Vector3().lerpVectors(EATS.short, EATS.long, further)
+            : GRIPS[phase];
     grip.lerp(spot, ease);
     const target = HELD.clone();
     let slid = 0;
@@ -515,10 +533,10 @@ export class Skewer {
         .normalize();
     } else if (phase === 'eat') {
       // The end of what's left of it goes to the mouth, a little closer for every bite
-      cat.chest.worldToLocal(cat.surfaceOfHead(MOUTH, target)).sub(grip);
-      const reach = target.length() - 0.09 * (1 - biting(time)) - 0.015;
-      const long = morsel ? morsel.length * leftAfter(this.bites) : 0;
-      slid = STICK.length - (morsel?.length ?? 0) + long - reach;
+      target.copy(mouth).sub(grip);
+      const away = THREE.MathUtils.clamp(target.length() - room, 0, EATS.away);
+      const reach = target.length() - away * (1 - biting(time)) - EATS.mouth;
+      slid = STICK.length - (morsel?.length ?? 0) + left - reach;
       target.normalize();
     }
     aim.lerp(target, ease).normalize();
