@@ -639,7 +639,7 @@ class Spill implements Moving {
         ways.push(aside, ahead);
         const way = at(aside * reach, 0, ahead * reach).applyAxisAngle(at(0, 1, 0), turn);
         const spot = placed(prop, way.add(at(x, 0, z)));
-        position.setXYZ(i, spot.x, land.terrainHeight(spot.x, spot.z) + 0.02, spot.z);
+        position.setXYZ(i, spot.x, land.terrainHeight(spot.x, spot.z) + 0.012, spot.z);
       }
       for (const name of ['uv', 'normal']) piece.deleteAttribute(name);
       return piece.setAttribute('way', new THREE.Float32BufferAttribute(ways, 2));
@@ -649,9 +649,6 @@ class Spill implements Moving {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
         blending: THREE.AdditiveBlending,
         fog: true,
         uniforms: this.uniforms,
