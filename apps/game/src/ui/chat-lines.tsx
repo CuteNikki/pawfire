@@ -118,7 +118,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
     return (
       <li
         className={cn(
-          'w-fit max-w-full px-2.5 py-1 text-xs wrap-anywhere touch:small:landscape:nth-last-[n+3]:hidden',
+          'w-fit max-w-full px-3.5 py-1 text-xs wrap-anywhere touch:small:landscape:nth-last-[n+3]:hidden',
           WORLD_NOTES[noteOf(first)],
         )}
       >
@@ -135,7 +135,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
           <div
             key={line.key}
             className={cn(
-              'max-w-full rounded-xl rounded-bl-sm bg-card px-3 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
+              'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
               line.tone === 'whisper' && 'bg-accent text-accent-foreground',
             )}
           >

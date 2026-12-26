@@ -209,7 +209,7 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     @apply hidden;
   }
   .player-bubble {
-    @apply rounded-lg bg-card px-2 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
+    @apply rounded-lg bg-card px-3 py-1.5 text-center text-sm font-semibold wrap-anywhere text-card-foreground shadow-md;
   }
   .player-bubble[data-kind='whisper'] {
     @apply bg-accent text-accent-foreground italic;
