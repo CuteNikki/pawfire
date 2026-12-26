@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { clockTime, hourIn } from '@campfire/shared';
 import { aboutWord, RULES, type Suggestion } from '@/commands';
 import { useStore } from '@/store';
@@ -24,15 +26,17 @@ function keyOf(suggestion: Suggestion) {
   return 'word' in suggestion ? suggestion.word : suggestion.someone.id;
 }
 
-const About = ({ children }: { children: string }) => (
-  <span className='ml-auto text-right text-xs text-muted-foreground'>{children}</span>
-);
+const About = ({ children }: { children: string }) => <span className='text-xs text-muted-foreground'>{children}</span>;
 
-/** What to finish the typed text with, above the text field. */
+/** What to finish the typed text with. */
 export function Suggestions({ id, suggestions, selected, onPick }: Props) {
   const players = useStore((state) => state.players);
   /** Not everyone is at the camp. */
   const friends = useStore((state) => state.friends);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.children[selected]?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   const lookOf = (id: string) =>
     Object.values(friends ?? {})
       .flat()
@@ -40,12 +44,13 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
 
   return (
     <div
+      ref={list}
       id={id}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a select can't show pictures, or leave the focus alone
       role='listbox'
       aria-label='Suggestions'
-      // Beside the text field on a phone that's held sideways, as the keyboard leaves no room below it
-      className='absolute inset-x-0 bottom-full z-10 mb-2 flex flex-col rounded-lg bg-card p-1 text-sm shadow-lg *:shrink-0 touch:top-full touch:bottom-auto touch:mt-2 touch:mb-0 touch:max-h-[calc(var(--seen-height,100dvh)---spacing(14))] touch:overflow-y-auto touch:overscroll-contain touch:landscape:top-0 touch:landscape:right-auto touch:landscape:left-full touch:landscape:mt-0 touch:landscape:ml-2 touch:landscape:max-h-[calc(var(--seen-height,100dvh)---spacing(2))] touch:landscape:w-[calc(100%---spacing(2))]'
+      // In place of the messages
+      className='flex min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5 text-sm *:shrink-0 touch:small:landscape:p-0'
     >
       {suggestions.map((suggestion, i) => {
         const someone = 'someone' in suggestion ? suggestion.someone : null;
@@ -60,14 +65,14 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
             role='option'
             aria-selected={i === selected}
             tabIndex={-1}
-            className='flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-accent aria-selected:bg-accent'
+            className='flex cursor-pointer scroll-m-1.5 flex-col justify-center rounded-lg px-2.5 py-1.5 text-left hover:bg-accent aria-selected:bg-accent touch:small:landscape:scroll-m-0 touch:small:landscape:py-0.5'
             // The text field keeps the focus
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => onPick(suggestion)}
           >
             {suggestion.kind === 'command' && (
               <>
-                <span className='min-w-0'>
+                <span>
                   <span className='font-bold'>/{suggestion.command.name}</span> {suggestion.command.needs}
                 </span>
                 <About>{suggestion.command.about}</About>
@@ -98,13 +103,13 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
               </>
             )}
             {someone && (
-              <>
+              <span className='flex items-center gap-2'>
                 <span className='size-7 shrink-0 overflow-hidden rounded-full bg-secondary'>
                   {portrait && <img src={portrait} alt='' className='size-full' />}
                   {look && <Picture look={look} />}
                 </span>
                 <span className='truncate font-bold'>@{someone.name}</span>
-              </>
+              </span>
             )}
           </button>
         );

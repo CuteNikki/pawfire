@@ -1,25 +1,19 @@
 import { cn } from 'cn';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
+import { groupLines } from '@/chat-groups';
 import { useCursor } from '@/mouse';
 import { partyOthers } from '@/party';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { ChatField } from './chat-field';
+import { BubbleGroup, PanelGroup } from './chat-lines';
 
-/** How many lines show while the chat isn't open. */
-const RECENT_LINES = 5;
+/** How many lines show while the chat isn't open. On phones there's less room. */
+const RECENT_LINES = { usual: 5, touch: 3 };
 /** They fade once nothing has been said for this long, in ms. */
 const FADE_AFTER = 12_000;
-
-const TONES = {
-  plain: 'bg-tag/65',
-  whisper: 'bg-accent/90 text-accent-foreground',
-  party: 'bg-primary/85 text-primary-foreground',
-  error: 'bg-destructive-fill/90 text-white',
-  news: 'bg-secondary text-secondary-foreground ring-2 ring-primary ring-inset',
-};
 
 /**
  * Tells an element's styles which part of the page can be seen, as `--seen-top` and `--seen-height`. The keyboard of a
@@ -85,6 +79,15 @@ export function Chat({ session }: { session: Session }) {
     return () => listeners.abort();
   }, []);
 
+  // At the newest line, also once a keyboard has taken some of the room
+  useEffect(() => {
+    const { current } = list;
+    if (!current) return;
+    const observer = new ResizeObserver(() => current.scrollTo({ top: current.scrollHeight }));
+    observer.observe(current);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
     if (open) return;
@@ -93,52 +96,42 @@ export function Chat({ session }: { session: Session }) {
   }, [chat, open]);
 
   const faded = !open && fadedAt === chat.at(-1)?.key;
+  const Group = open ? PanelGroup : BubbleGroup;
 
   return (
     <div
       ref={whole}
       // On phones it's at the top of what the keyboard leaves free while someone types: sideways, that's hardly more
-      className='flex w-full flex-col gap-2 *:max-w-sm touch:flex-col-reverse touch:justify-end touch:focus-within:absolute touch:focus-within:inset-x-0 touch:focus-within:top-(--seen-top,0px) touch:focus-within:max-h-(--seen-height,100dvh) touch:focus-within:screen-edges touch:focus-within:pt-[max(--spacing(1),env(safe-area-inset-top))] touch:focus-within:pb-1 touch:landscape:*:max-w-[min(50%,--spacing(96))]'
+      className='group/chat flex w-full touch:focus-within:absolute touch:focus-within:inset-x-0 touch:focus-within:top-(--seen-top,0px) touch:focus-within:h-(--seen-height,100dvh) touch:focus-within:screen-edges touch:focus-within:pt-[max(--spacing(1),env(safe-area-inset-top))] touch:focus-within:pb-1'
     >
-      <ul
-        ref={list}
-        data-keys
-        aria-live='polite'
-        aria-label='Chat'
+      <div
         className={cn(
-          'flex max-h-32 min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] flex-col gap-1 rounded-lg text-sm text-tag-foreground transition-opacity duration-500 sm:max-h-48',
-          open ? 'pointer-events-auto overflow-y-auto' : 'overflow-hidden',
-          faded && 'opacity-0',
-          // Next to the pictures of the party, and the microphones of those who talk
-          hasParty && 'touch:max-sm:mr-16',
+          'flex w-full max-w-sm flex-col',
+          open &&
+            'pointer-events-auto max-h-[min(--spacing(112),70dvh)] self-end overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl touch:max-h-full touch:flex-col-reverse touch:self-start touch:small:landscape:max-w-3xl touch:small:landscape:flex-row-reverse touch:small:landscape:*:w-1/2',
         )}
       >
-        {(open ? chat : chat.slice(-RECENT_LINES)).map((line) => (
-          // Blurring what moves behind them takes phones a lot of time
-          <li
-            key={line.key}
-            className={`w-fit max-w-full rounded-md px-2.5 py-1 wrap-anywhere backdrop-blur-md touch:backdrop-blur-none ${TONES[line.tone ?? 'plain']}`}
-          >
-            {line.name === null ? (
-              <span className='italic'>{line.parts.map(({ text }) => text).join('')}</span>
-            ) : (
-              <>
-                <span className='font-extrabold'>{line.name}:</span>{' '}
-                {line.parts.map(({ text, mention }, i) =>
-                  mention ? (
-                    <strong key={i} className='font-extrabold'>
-                      {text}
-                    </strong>
-                  ) : (
-                    text
-                  ),
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      <ChatField session={session} />
+        <ul
+          ref={list}
+          data-keys
+          aria-live='polite'
+          aria-label='Chat'
+          className={cn(
+            'flex flex-col transition-opacity duration-500 group-has-[[role=listbox]]/chat:hidden',
+            open
+              ? 'min-h-0 scrollbar-thin [scrollbar-color:var(--input)_transparent] gap-3 overflow-y-auto overscroll-contain p-3.5 empty:hidden touch:small:landscape:gap-1 touch:small:landscape:px-2 touch:small:landscape:py-0.5'
+              : 'gap-2',
+            faded && 'opacity-0',
+            // Next to the pictures of the party, and the microphones of those who talk
+            hasParty && !open && 'touch:max-sm:mr-16',
+          )}
+        >
+          {groupLines(open ? chat : chat.slice(-RECENT_LINES[touch ? 'touch' : 'usual'])).map((group) => (
+            <Group key={group.key} group={group} />
+          ))}
+        </ul>
+        <ChatField session={session} />
+      </div>
     </div>
   );
 }

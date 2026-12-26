@@ -1,5 +1,5 @@
-import { X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Headset, Lock, SendHorizontal, UsersRound, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import {
@@ -66,7 +66,7 @@ import { addLine, myRole, useStore, type Whispered } from '@/store';
 import { statusOf } from './friends';
 import { whereIs } from './party';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
-import { useKey, useKeyName } from './use-key';
+import { useKey } from './use-key';
 
 function showHelp() {
   for (const command of commandsFor({ staff: myRole() })) {
@@ -128,6 +128,9 @@ const WITH_NAME: readonly Command['name'][] = [
 /** For a label elsewhere to open it. */
 export const CHAT_INPUT = 'chat-input';
 
+/** For buttons next to the text field: on phones, the keyboard would close without it. */
+const keepFocus = (event: PointerEvent) => event.preventDefault();
+
 /** Where messages, whispers and commands are typed. */
 export function ChatField({ session }: { session: Session }) {
   const whisperTo = useStore((state) => state.whisperTo);
@@ -151,7 +154,6 @@ export function ChatField({ session }: { session: Session }) {
     isPublic: party?.isPublic ?? false,
     staff: useStore(myRole),
   };
-  const device = useStore((state) => state.device);
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -183,7 +185,6 @@ export function ChatField({ session }: { session: Session }) {
     return () => listeners.abort();
   }, []);
 
-  const chatKey = useKeyName('chat');
   useKey('chat', () => input.current?.focus());
 
   useEffect(() => {
@@ -497,93 +498,101 @@ export function ChatField({ session }: { session: Session }) {
   };
 
   return (
-    <form
-      className='pointer-events-auto relative flex h-9 shrink-0 items-center rounded-md border border-input bg-card/80 shadow-xs backdrop-blur-md transition-[color,box-shadow] has-[input:focus-visible]:border-ring has-[input:focus-visible]:bg-card/95 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 touch:backdrop-blur-none touch:not-focus-within:sr-only touch:not-focus-within:top-0'
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
+    <>
       {suggestions.length > 0 && (
         <Suggestions id={listId} suggestions={suggestions} selected={selected} onPick={complete} />
       )}
-      {(whisperTo || toParty) && (
-        <span className='ml-1.5 flex max-w-2/5 shrink-0 items-center rounded-full bg-accent pl-2.5 text-sm font-bold text-accent-foreground'>
-          <span className='truncate'>{whisperTo ? `@${whisperTo.name}` : 'Party'}</span>
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-xs'
-            className='rounded-full'
-            aria-label='Talk to everyone again'
-            onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
-          >
-            <X />
-          </Button>
-        </span>
-      )}
-      <Input
-        ref={input}
-        id={CHAT_INPUT}
-        value={text}
-        maxLength={MAX_CHAT_LENGTH}
-        placeholder={
-          whisperTo
-            ? 'Whisper something'
-            : toParty
-              ? 'Say something to your party'
-              : focused || device !== 'keys'
-                ? 'Say something, or / for more'
-                : `Press ${chatKey} to chat`
-        }
-        aria-label='Chat message'
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
-        role='combobox'
-        aria-autocomplete='list'
-        aria-expanded={suggestions.length > 0}
-        aria-controls={listId}
-        aria-activedescendant={suggestion && optionId(listId, suggestions.indexOf(suggestion))}
-        autoComplete='off'
-        // The box around it has the border and the ring
-        className='h-full border-0 shadow-none focus-visible:ring-0'
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChange={({ target }) => {
-          setText(target.value);
-          setCursor(target.selectionStart ?? target.value.length);
-          setSelected(0);
-          setClosedFor(null);
-        }}
-        onSelect={({ currentTarget }) => setCursor(currentTarget.selectionStart ?? 0)}
-        onKeyDown={(event) => {
-          const { key } = event;
-          if (key === 'Backspace' && !text) useStore.setState({ whisperTo: null, toParty: false });
-          if (!suggestion || event.nativeEvent.isComposing) return;
-          const step = { ArrowDown: 1, ArrowUp: -1 }[key];
-          if (step) setSelected((suggestions.indexOf(suggestion) + step + suggestions.length) % suggestions.length);
-          else if (key === 'Escape') setClosedFor(text);
-          // A name that's already there is ready to be sent
-          else if (
-            key === 'Enter' &&
-            (suggestion.kind === 'mention' || suggestion.kind === 'person') &&
-            suggestion.whole
-          )
-            return;
-          // Nothing was picked yet, so it only asks
-          else if (key === 'Enter' && selected === 0 && isQuestion(text)) return;
-          // Nor is there more to say
-          else if (
-            key === 'Enter' &&
-            suggestion.kind === 'command' &&
-            !suggestion.command.needs &&
-            text.trim().toLowerCase() === usageOf(suggestion.command)
-          )
-            return;
-          else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
-          else return;
+      <form
+        // It opens with the chat. Until then it's where it will be on phones, for them not to look for it further down.
+        className='relative flex shrink-0 items-center gap-1.5 border-t bg-muted p-1.5 not-focus-within:sr-only touch:border-t-0 touch:border-b touch:not-focus-within:top-0'
+        onSubmit={(event) => {
           event.preventDefault();
+          submit();
         }}
-      />
-    </form>
+      >
+        <span className='flex h-7 max-w-2/5 shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-bold text-accent-foreground has-[button]:pr-0.5'>
+          {whisperTo ? (
+            <Lock className='size-3.5 shrink-0' />
+          ) : toParty ? (
+            <Headset className='size-3.5 shrink-0' />
+          ) : (
+            <UsersRound className='size-3.5 shrink-0' />
+          )}
+          <span className='truncate'>{whisperTo ? whisperTo.name : toParty ? 'Party' : 'Everyone'}</span>
+          {(whisperTo || toParty) && (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-xs'
+              className='rounded-full'
+              aria-label='Talk to everyone again'
+              onPointerDown={keepFocus}
+              onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
+            >
+              <X />
+            </Button>
+          )}
+        </span>
+        <Input
+          ref={input}
+          id={CHAT_INPUT}
+          value={text}
+          maxLength={MAX_CHAT_LENGTH}
+          placeholder={
+            whisperTo ? 'Whisper something' : toParty ? 'Say something to your party' : 'Say something, or / for more'
+          }
+          aria-label='Chat message'
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
+          role='combobox'
+          aria-autocomplete='list'
+          aria-expanded={suggestions.length > 0}
+          aria-controls={listId}
+          aria-activedescendant={suggestion && optionId(listId, suggestions.indexOf(suggestion))}
+          autoComplete='off'
+          // It's part of the panel, which is only there while it has the focus
+          className='h-8 border-0 px-1 shadow-none focus-visible:ring-0 dark:bg-transparent'
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={({ target }) => {
+            setText(target.value);
+            setCursor(target.selectionStart ?? target.value.length);
+            setSelected(0);
+            setClosedFor(null);
+          }}
+          onSelect={({ currentTarget }) => setCursor(currentTarget.selectionStart ?? 0)}
+          onKeyDown={(event) => {
+            const { key } = event;
+            if (key === 'Backspace' && !text) useStore.setState({ whisperTo: null, toParty: false });
+            if (!suggestion || event.nativeEvent.isComposing) return;
+            const step = { ArrowDown: 1, ArrowUp: -1 }[key];
+            if (step) setSelected((suggestions.indexOf(suggestion) + step + suggestions.length) % suggestions.length);
+            else if (key === 'Escape') setClosedFor(text);
+            // A name that's already there is ready to be sent
+            else if (
+              key === 'Enter' &&
+              (suggestion.kind === 'mention' || suggestion.kind === 'person') &&
+              suggestion.whole
+            )
+              return;
+            // Nothing was picked yet, so it only asks
+            else if (key === 'Enter' && selected === 0 && isQuestion(text)) return;
+            // Nor is there more to say
+            else if (
+              key === 'Enter' &&
+              suggestion.kind === 'command' &&
+              !suggestion.command.needs &&
+              text.trim().toLowerCase() === usageOf(suggestion.command)
+            )
+              return;
+            else if ((key === 'Enter' || key === 'Tab') && !event.shiftKey) complete(suggestion);
+            else return;
+            event.preventDefault();
+          }}
+        />
+        <Button type='submit' size='icon-sm' className='rounded-full' aria-label='Send' onPointerDown={keepFocus}>
+          <SendHorizontal />
+        </Button>
+      </form>
+    </>
   );
 }

@@ -86,10 +86,22 @@ export interface Whispered {
 
 type Tone = 'whisper' | 'party' | 'error' | 'news';
 
+/** Whoever wrote something, as they were then: they may be gone by the time it's read. */
+export interface Sender {
+  name: string;
+  /** Their id at the camp, for those who are there. */
+  player: string | null;
+  portrait: string | null;
+  /** What they look like, where there's no picture yet. */
+  look: Look | null;
+}
+
 export interface ChatLine {
   key: number;
-  /** Nobody, for lines such as "Mochi joined". */
-  name: string | null;
+  /** Nobody, for what the game itself says. */
+  from: Sender | null;
+  /** What goes above what the game says, or next to the name of whoever wrote it: "whispers to you". */
+  title: string | null;
   parts: Part[];
   /** For what only two can read, and for what went wrong. */
   tone?: Tone | undefined;
@@ -313,17 +325,45 @@ const TURNED: Record<Season | Pace, string> = {
 };
 let lineKey = 0;
 
-export function addLine(name: string | null, text: string, tone?: Tone) {
+/** Something that the game says, with a title above it or without one. */
+export const addLine = (title: string | null, text: string, tone?: Tone) => add({ from: null, title, tone }, text);
+
+function add({ from, title, tone }: Pick<ChatLine, 'from' | 'title' | 'tone'>, text: string) {
   useStore.setState(({ chat, players }) => {
     // Found now, as they may be gone later
     const parts = splitMentions(text, Object.values(players));
     const last = chat.at(-1);
     // The game says the same thing only once, however often it's asked for
-    const isSame = name === null && last?.name === null && JSON.stringify(last.parts) === JSON.stringify(parts);
+    const isSame =
+      !from && !title && last && !last.from && !last.title && JSON.stringify(last.parts) === JSON.stringify(parts);
     const before = isSame ? chat.slice(0, -1) : chat;
-    return { chat: [...before, { key: lineKey++, name, parts, tone }].slice(-CHAT_LINES) };
+    return { chat: [...before, { key: lineKey++, from, title, parts, tone }].slice(-CHAT_LINES) };
   });
 }
+
+/** Someone at the camp who writes something. */
+function senderAt(player: string | null, name: string, look: Look | null = null): Sender {
+  const { players } = useStore.getState();
+  return { name, player, portrait: (player && players[player]?.portrait) || null, look };
+}
+
+/** Someone of the player's party, who can be at another camp. */
+function memberOf({ id, name }: { id: string; name: string }) {
+  const member = useStore.getState().party?.members.find((one) => one.id === id);
+  return senderAt(member?.player ?? null, name, member?.look);
+}
+
+/** The same for a friend. */
+function friendOf({ friend: id, name }: { friend: string; name: string }) {
+  const friend = useStore.getState().friends?.friends.find((one) => one.id === id);
+  return senderAt(friend?.player ?? null, name, friend?.look);
+}
+
+/** The player, who sees what they whisper too. */
+const yourself = () => {
+  const { you, players, name, look } = useStore.getState();
+  return senderAt(you, (you && players[you]?.name) || name, look);
+};
 
 export function setPortrait(id: string, portrait: string) {
   const { players } = useStore.getState();
@@ -447,10 +487,11 @@ export function applyEvent(event: ServerEvent) {
       });
       break;
     case 'party-chat':
-      addLine(`Party > ${event.name}`, event.text, 'party');
+      add({ from: memberOf(event), title: 'to the party', tone: 'party' }, event.text);
       break;
     case 'friend-chat':
-      addLine(event.sent ? `To @${event.name}` : `${event.name} whispers`, event.text, 'whisper');
+      if (event.sent) add({ from: yourself(), title: `whispers to ${event.name}`, tone: 'whisper' }, event.text);
+      else add({ from: friendOf(event), title: 'whispers to you', tone: 'whisper' }, event.text);
       if (!event.sent) useStore.setState({ lastWhisper: event.friend });
       break;
     case 'friend-missed': {
@@ -460,10 +501,11 @@ export function applyEvent(event: ServerEvent) {
       break;
     }
     case 'chat':
-      if (event.to === undefined) addLine(event.name, event.text);
-      else if (event.id === you) addLine(`To @${players[event.to]?.name}`, event.text, 'whisper');
+      if (event.to === undefined) add({ from: senderAt(event.id, event.name), title: null }, event.text);
+      else if (event.id === you)
+        add({ from: yourself(), title: `whispers to ${players[event.to]?.name}`, tone: 'whisper' }, event.text);
       else {
-        addLine(`${event.name} whispers`, event.text, 'whisper');
+        add({ from: senderAt(event.id, event.name), title: 'whispers to you', tone: 'whisper' }, event.text);
         useStore.setState({ lastWhisper: event.id });
       }
   }

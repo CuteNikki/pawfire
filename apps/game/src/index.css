@@ -44,6 +44,12 @@
   /* On top of the world, where it stays dark in light menus too */
   --tag: oklch(0.33 0.045 45);
   --tag-foreground: oklch(0.98 0.016 82);
+  /* Whoever writes in the chat, on cards */
+  --name-orange: oklch(0.51 0.13 45);
+  --name-green: oklch(0.49 0.1 160);
+  --name-violet: oklch(0.51 0.15 305);
+  --name-blue: oklch(0.5 0.12 250);
+  --name-pink: oklch(0.515 0.15 0);
 }
 
 /* Around the ink that the logo is outlined with */
@@ -61,6 +67,11 @@
   --border: oklch(0.39 0.035 312);
   --input: oklch(0.49 0.04 312);
   --tag: #2b2030;
+  --name-orange: oklch(0.82 0.1 50);
+  --name-green: oklch(0.84 0.09 165);
+  --name-violet: oklch(0.82 0.09 305);
+  --name-blue: oklch(0.82 0.08 240);
+  --name-pink: oklch(0.82 0.1 0);
 }
 
 @theme inline {
