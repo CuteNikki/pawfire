@@ -106,14 +106,7 @@ export class Channel {
     };
     room
       .on(RoomEvent.TrackSubscribed, ({ kind, mediaStreamTrack }, _, { identity }) => {
-        if (kind !== Track.Kind.Audio) return;
-        this.silence(identity);
-        const options = {
-          volume: this.volumeFor(identity),
-          isSilenced: isSilenced(identity),
-          silentAt: this.settings.silentAt,
-        };
-        this.sounds.set(identity, new VoiceSound(mediaStreamTrack, options));
+        if (kind === Track.Kind.Audio) this.hear(identity, mediaStreamTrack);
       })
       .on(RoomEvent.TrackUnsubscribed, ({ mediaStreamTrack }, _, { identity }) => {
         // Another one of theirs may have come already, if they opened their microphone anew
@@ -148,6 +141,13 @@ export class Channel {
     this.tell();
     sent?.track.stop();
     void room?.disconnect();
+  }
+
+  /** Someone's voice comes from now on. */
+  private hear(id: string, track: MediaStreamTrack) {
+    this.silence(id);
+    const options = { volume: this.volumeFor(id), isSilenced: isSilenced(id), silentAt: this.settings.silentAt };
+    this.sounds.set(id, new VoiceSound(track, options));
   }
 
   private silence(id: string) {
