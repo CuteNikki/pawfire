@@ -149,7 +149,7 @@ export function BubbleGroup({ group: { lines } }: Props) {
           <div
             key={line.key}
             className={cn(
-              'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-1.5 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
+              'max-w-full rounded-xl rounded-bl-sm bg-card px-4 py-2 text-sm wrap-anywhere text-card-foreground shadow-md not-first:rounded-tl-sm data-joins-above:rounded-tr-sm data-joins-below:rounded-br-sm touch:rounded-tl-sm touch:last:rounded-bl-xl',
               line.tone === 'whisper' && 'bg-accent text-accent-foreground',
             )}
           >
