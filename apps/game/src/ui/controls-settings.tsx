@@ -104,7 +104,7 @@ function PadSettings() {
 
 /** What there is on a touch screen to play with. */
 function TouchSettings() {
-  const { walkSide, stickPlace } = useStore((state) => state.settings);
+  const { walkSide, stickPlace, touchSize } = useStore((state) => state.settings);
   const { first, more } = useTouchControls();
   return (
     <section aria-labelledby='touch-settings' className='grid gap-3 @lg:col-span-full'>
@@ -125,6 +125,13 @@ function TouchSettings() {
           options={['thumb', 'corner']}
           value={stickPlace}
           onChange={(picked) => setSettings({ stickPlace: picked })}
+        />
+        <Choices
+          label='Size'
+          names={{ small: 'Small', usual: 'Usual', large: 'Large' }}
+          options={['small', 'usual', 'large']}
+          value={touchSize}
+          onChange={(picked) => setSettings({ touchSize: picked })}
         />
         {canVibrate && <Vibration />}
         <ControlList controls={[...first, ...more]} />

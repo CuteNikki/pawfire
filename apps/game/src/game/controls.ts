@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { codeOf, USUAL_KEYS, type Action, type Keys } from '@/keys';
 import { mouse } from '@/mouse';
 import { pad, type Stick } from '@/pad';
-import { DEFAULT_SETTINGS, type Settings } from '@/settings';
+import { DEFAULT_SETTINGS, TOUCH_SIZES, type Settings } from '@/settings';
 
 import { cameraFloor } from './island';
 
@@ -118,7 +118,7 @@ const STICK_AREA = { width: 0.45, top: 0.35 };
 const GRASP = 0.7;
 
 /** What the player can choose about the stick. */
-type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace'>;
+type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace' | 'touchSize'>;
 
 /** A stick on the screen, for phones. */
 export class TouchStick {
@@ -185,19 +185,24 @@ export class TouchStick {
   }
 
   setSettings(settings: StickSettings) {
-    const { walkSide, stickPlace } = this.settings;
-    if (settings.walkSide !== walkSide || settings.stickPlace !== stickPlace) this.letGo();
+    const isSame = (['walkSide', 'stickPlace', 'touchSize'] as const).every(
+      (key) => settings[key] === this.settings[key],
+    );
+    if (!isSame) this.letGo();
     this.settings = settings;
     this.element.dataset.side = settings.walkSide;
+    this.element.style.setProperty('--size', String(TOUCH_SIZES[settings.touchSize]));
   }
 
   private push(x: number, y: number) {
+    const size = TOUCH_SIZES[this.settings.touchSize];
+    const [reach, run] = [THUMB.reach * size, THUMB.run * size];
     const far = Math.hypot(x, y);
-    const part = Math.min(1, THUMB.reach / (far || 1));
+    const part = Math.min(1, reach / (far || 1));
     this.knob.style.translate = `${x * part}px ${y * part}px`;
-    this.run = far > THUMB.run;
+    this.run = far > run;
     this.element.toggleAttribute('data-run', this.run);
-    const length = Math.min(1, far / THUMB.reach);
+    const length = Math.min(1, far / reach);
     this.pushed = length < THUMB.still ? { x: 0, y: 0 } : { x: (x / far) * length, y: (y / far) * length };
   }
 

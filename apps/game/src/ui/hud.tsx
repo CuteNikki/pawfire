@@ -5,6 +5,7 @@ import type { DanceMove, PickedEmote } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
+import { TOUCH_SIZES } from '@/settings';
 import { useStore } from '@/store';
 
 import { AskingDialog } from './asking';
@@ -34,9 +35,17 @@ const QUICK_EMOTES: readonly PickedEmote[] = ['wave', 'cheer', 'laugh', 'dance',
 
 /** The corner where the thumb is that doesn't walk, on phones. */
 function ThumbCorner({ children }: { children: ReactNode }) {
-  const walkSide = useStore((state) => state.settings.walkSide);
+  const { walkSide, touchSize } = useStore((state) => state.settings);
   return (
-    <div className={`absolute bottom-0 screen-edges ${walkSide === 'left' ? 'right-0' : 'left-0'}`}>{children}</div>
+    <div className={`absolute bottom-0 screen-edges ${walkSide === 'left' ? 'right-0' : 'left-0'}`}>
+      {/* It grows out of its corner, so whatever else is there keeps its distance */}
+      <div
+        className={walkSide === 'left' ? 'origin-bottom-right' : 'origin-bottom-left'}
+        style={{ scale: TOUCH_SIZES[touchSize] }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 

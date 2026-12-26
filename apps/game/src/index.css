@@ -131,7 +131,10 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     @apply absolute inset-0 touch-none;
   }
   .game-stick {
-    @apply pointer-events-none absolute top-0 left-0 hidden size-32 rounded-full border-2 border-card/70 bg-tag/15 transition-opacity;
+    @apply pointer-events-none absolute top-0 left-0 hidden rounded-full border-2 border-card/70 bg-tag/15 transition-opacity;
+    --size: 1;
+    width: calc(--spacing(32) * var(--size));
+    height: calc(--spacing(32) * var(--size));
     /* Where it waits for a thumb */
     translate: calc(env(safe-area-inset-left) + --spacing(8)) calc(100dvh - 100% - --spacing(10));
     &[data-side='right'] {
@@ -148,7 +151,9 @@ html[data-device='pad'] label:has(input[type='radio']:focus) {
     }
   }
   .game-stick-knob {
-    @apply absolute inset-0 m-auto size-14 rounded-full bg-card shadow-md;
+    @apply absolute inset-0 m-auto rounded-full bg-card shadow-md;
+    width: calc(--spacing(14) * var(--size));
+    height: calc(--spacing(14) * var(--size));
   }
   .game-labels {
     /* Labels stack among themselves, below the interface */

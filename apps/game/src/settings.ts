@@ -50,6 +50,8 @@ export interface Settings {
   walkSide: 'left' | 'right';
   /** Whether the stick there comes to wherever the thumb lands, or stays in its corner. */
   stickPlace: 'thumb' | 'corner';
+  /** How large the stick and the buttons for the other thumb are. */
+  touchSize: 'small' | 'usual' | 'large';
   /** Whether the player holds a key to run, or presses it to start and again to stop. */
   run: 'hold' | 'toggle';
   /** The key for everything that has one. */
@@ -145,6 +147,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vibration: true,
   walkSide: 'left',
   stickPlace: 'thumb',
+  touchSize: 'usual',
   run: 'hold',
   keys: USUAL_KEYS,
   mainVolume: 100,
@@ -181,6 +184,8 @@ export const HOURS: Record<Settings['time'], number | null> = {
   sunset: 20.1,
   night: 0,
 };
+/** How large the stick and the buttons are, next to the usual. */
+export const TOUCH_SIZES: Record<Settings['touchSize'], number> = { small: 0.8, usual: 1, large: 1.3 };
 /** How far shadows reach, next to the usual. */
 export const SHADOW_DISTANCES: Record<Settings['shadowDistance'], number> = { near: 0.6, usual: 1, far: 1.7 };
 /** How bright the picture is, next to how it's drawn. */
@@ -235,6 +240,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   vibration: [true, false],
   walkSide: ['left', 'right'],
   stickPlace: ['thumb', 'corner'],
+  touchSize: ['small', 'usual', 'large'],
   run: ['hold', 'toggle'],
   mainVolume: PERCENT,
   natureVolume: PERCENT,
