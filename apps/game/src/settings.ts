@@ -78,6 +78,8 @@ export interface Settings {
   /** Whether it's on while they hold a key, or all the time: for those close by, and for their party. */
   microphone: 'push' | 'open';
   partyMicrophone: 'push' | 'open';
+  /** Which one it is, as the browser calls it. Empty for whichever the device uses. */
+  microphoneId: string;
   /** What the browser takes out of the player's voice: noise around them, and what comes out of their speakers. */
   noiseSuppression: boolean;
   echoCancellation: boolean;
@@ -177,6 +179,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   microphone: 'push',
   partyMicrophone: 'push',
+  microphoneId: '',
   noiseSuppression: false,
   echoCancellation: true,
   voiceVolume: 100,
@@ -228,7 +231,7 @@ const DEAD_ZONES = stepsOf(DEAD_ZONE);
 const VOICE_DISTANCES = stepsOf(VOICE_DISTANCE);
 
 /** For everything there's one pick of. */
-const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly Settings[Key][] } = {
+const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys' | 'microphoneId'>]: readonly Settings[Key][] } = {
   resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
   shadowDistance: ['near', 'usual', 'far'],
@@ -297,6 +300,7 @@ export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Setting
     settings.silenced = (Object.keys(SOUND_KINDS) as SoundKind[]).filter((kind) => silenced.includes(kind));
   }
   if ('keys' in saved) settings.keys = parseKeys(saved.keys);
+  if ('microphoneId' in saved && typeof saved.microphoneId === 'string') settings.microphoneId = saved.microphoneId;
   Object.assign(settings, Object.fromEntries(found));
   // There were only the frames before
   if ('showFps' in saved && saved.showFps === true && !('performance' in saved)) settings.performance = 'fps';

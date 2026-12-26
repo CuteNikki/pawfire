@@ -118,6 +118,26 @@ function Name({ id, label, about }: { id?: string; label: string; about?: string
   );
 }
 
+/** Anything else to pick from or to do, as wide as in the rows around it. */
+export function WideRow({
+  label,
+  about,
+  disabled,
+  children,
+}: {
+  label: string;
+  about?: string;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn(WIDE_ROW, 'text-sm transition-opacity', disabled && 'opacity-40')}>
+      <Name label={label} about={about} />
+      {children}
+    </div>
+  );
+}
+
 /** Words to pick one from. */
 export function PickRow<Option extends string>({
   label,

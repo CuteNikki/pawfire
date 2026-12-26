@@ -30,6 +30,11 @@ test('voices can be heard as far as there are steps for', () => {
   expect(parseSettings({ hearsUntil: 0, heardUntil: 400 })).toEqual(DEFAULT_SETTINGS);
 });
 
+test('a microphone goes by whatever the browser calls it', () => {
+  expect(parseSettings({ microphoneId: 'f00' }).microphoneId).toBe('f00');
+  expect(parseSettings({ microphoneId: 7 }).microphoneId).toBe('');
+});
+
 test('a quality is recognised by its settings, and a mix is none of them', () => {
   expect(qualityOf({ ...DEFAULT_SETTINGS, ...QUALITIES.low, performance: 'fps' })).toBe('low');
   expect(qualityOf(DEFAULT_SETTINGS)).toBe('high');

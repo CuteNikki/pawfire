@@ -6,6 +6,7 @@ import { VOICE_DISTANCE, type Settings } from '@/settings';
 import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
 
+import { MicrophoneSettings } from './microphone-settings';
 import { PickRow, Rows, SliderRow, SwitchRow } from './rows';
 import { useKeyName } from './use-key';
 
@@ -205,6 +206,7 @@ export function AudioSettings() {
             onChange={(picked) => setSettings({ [microphone]: picked })}
           />
         ))}
+        <MicrophoneSettings disabled={isGuest || !settings.voice} />
         <SwitchRow
           label='Noise suppression'
           value={settings.noiseSuppression}

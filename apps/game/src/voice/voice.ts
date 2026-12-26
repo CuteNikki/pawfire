@@ -5,7 +5,7 @@ import { partyOthers } from '../party';
 import { useStore } from '../store';
 import { Channel, type ChannelKind } from './channel';
 import { GETS, SENDS, whoIsNear, type Ears } from './hearing';
-import { Microphone } from './microphone';
+import { microphone } from './microphone';
 import type { Heard } from './sound';
 
 /** Where everyone is. */
@@ -16,13 +16,14 @@ export interface Places {
 
 /** How often it looks who is where, in ms. */
 const STEP = 100;
+/** What the microphone has to be opened anew for. */
+const OPENS_WITH = ['microphoneId', 'echoCancellation', 'noiseSuppression'] as const;
 
 /**
  * Voices of those who are close, which get quieter the further away they are, and of the player's party, wherever they
  * are. Others aren't even sent.
  */
 export class Voice {
-  private microphone: Microphone;
   private channels: Record<ChannelKind, Channel>;
   /** The party the player can talk to. */
   private party: string | null = null;
@@ -42,17 +43,12 @@ export class Voice {
     /** Shows whose microphone is on, by their ids, and what comes out of it. */
     private show: (id: string, heard: Heard | null) => void,
   ) {
-    this.microphone = new Microphone();
-    this.channels = {
-      near: new Channel('near', this.microphone),
-      party: new Channel('party', this.microphone),
-    };
+    this.channels = { near: new Channel('near', microphone), party: new Channel('party', microphone) };
     this.steps = setInterval(() => this.step(), STEP);
     this.unsubscribe = useStore.subscribe(({ settings }, before) => {
       if (settings === before.settings) return;
-      const { echoCancellation, noiseSuppression } = before.settings;
-      if (settings.echoCancellation !== echoCancellation || settings.noiseSuppression !== noiseSuppression) {
-        this.microphone.close();
+      if (OPENS_WITH.some((name) => settings[name] !== before.settings[name])) {
+        microphone.close();
         for (const channel of Object.values(this.channels)) void channel.renew();
       }
       for (const channel of Object.values(this.channels)) channel.update();
@@ -86,9 +82,8 @@ export class Voice {
     this.rest();
   }
 
-  /** Nobody listens anymore, so the microphone goes off for good. */
   private rest() {
-    if (!Object.values(this.channels).some(({ isOpen }) => isOpen)) this.microphone.close();
+    if (!Object.values(this.channels).some(({ isOpen }) => isOpen)) microphone.rest();
   }
 
   private whoIsClose({ ears, others }: Places) {
@@ -119,8 +114,8 @@ export class Voice {
       const theirs = this.inParty.get(id);
       if (player && theirs && theirs.level >= (heard.get(player)?.level ?? 0)) heard.set(player, theirs);
     }
-    if (you && this.microphone.meter && (near.isOn || party.isOn))
-      heard.set(you, { ...this.microphone.meter.read(now), isSilenced: false });
+    if (you && microphone.meter && (near.isOn || party.isOn))
+      heard.set(you, { ...microphone.meter.read(now), isSilenced: false });
 
     for (const [id, what] of heard) this.show(id, what);
     for (const id of this.shown) if (!heard.has(id)) this.show(id, null);
