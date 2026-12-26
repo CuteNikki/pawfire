@@ -1,3 +1,5 @@
+import { DEAD_ZONE } from './settings';
+
 /** The buttons of a controller by where they are, in the order the browser counts them. */
 export const BUTTONS = [
   'south',
@@ -27,18 +29,17 @@ export interface Stick {
   y: number;
 }
 
-/** Sticks never quite rest in the middle, and don't all reach the edge. */
-const REST = 0.18;
+/** Sticks don't all reach the edge. */
 const EDGE = 0.94;
 /** How far a trigger has to be pulled to count. */
 const PULLED = 0.35;
 const STILL: Stick = { x: 0, y: 0 };
 
-/** How far a stick is pushed, from nothing at all up to 1. */
-export function readStick(x: number, y: number): Stick {
+/** How far a stick is pushed, from nothing at all up to 1. Up to `rest` it counts as let go of. */
+export function readStick(x: number, y: number, rest: number): Stick {
   const length = Math.hypot(x, y);
-  if (length <= REST) return STILL;
-  const part = Math.min(1, (length - REST) / (EDGE - REST)) / length;
+  if (length <= rest) return STILL;
+  const part = Math.min(1, (length - rest) / (EDGE - rest)) / length;
   return { x: x * part, y: y * part };
 }
 
@@ -55,6 +56,8 @@ class Pad {
   left = STILL;
   right = STILL;
   family: Family = 'xbox';
+  /** How far a stick may be from the middle without anyone pushing it. */
+  rest = DEAD_ZONE.usual / 100;
   readonly held = new Set<Button>();
   /** What it does right now: play, only look at the cat next to a menu, or neither. */
   mode: 'play' | 'look' | 'menu' = 'play';
@@ -81,8 +84,8 @@ class Pad {
     this.index = pad?.index ?? null;
     if (pad) this.family = familyOf(pad.id);
     const [x = 0, y = 0, lookX = 0, lookY = 0] = pad?.axes ?? [];
-    this.left = readStick(x, y);
-    this.right = readStick(lookX, lookY);
+    this.left = readStick(x, y, this.rest);
+    this.right = readStick(lookX, lookY, this.rest);
     BUTTONS.forEach((button, i) => {
       const state = pad?.buttons[i];
       const down = state !== undefined && (state.pressed || state.value > PULLED);

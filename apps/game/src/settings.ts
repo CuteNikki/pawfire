@@ -40,6 +40,8 @@ export interface Settings {
   zoomSpeed: number;
   /** Whether up looks down, and the other way around. */
   reverseLook: boolean;
+  /** How far a stick has to be pushed before it counts, in percent, as old ones never quite rest. */
+  deadZone: number;
   /** Whether controllers and phones shake for what shouldn't be missed. */
   vibration: boolean;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
@@ -115,6 +117,9 @@ export const FIELD_OF_VIEW = { least: 40, usual: 50, most: 80 };
 /** In percent, for whatever can be faster or slower than usual. */
 export const SPEED = { least: 20, usual: 100, most: 300, step: 10 };
 
+/** In percent of all the way. */
+export const DEAD_ZONE = { least: 4, usual: 18, most: 50, step: 2 };
+
 export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
   frames: 'all',
@@ -131,6 +136,7 @@ export const DEFAULT_SETTINGS: Settings = {
   padSensitivity: SPEED.usual,
   zoomSpeed: SPEED.usual,
   reverseLook: false,
+  deadZone: DEAD_ZONE.usual,
   vibration: true,
   walkSide: 'left',
   run: 'hold',
@@ -184,10 +190,11 @@ export function qualityOf(settings: Settings): Quality | null {
 }
 
 const PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
-const SPEEDS = Array.from(
-  { length: (SPEED.most - SPEED.least) / SPEED.step + 1 },
-  (_, steps) => SPEED.least + steps * SPEED.step,
-);
+/** Everywhere a slider can stop. */
+const stepsOf = ({ least, most, step }: typeof SPEED) =>
+  Array.from({ length: (most - least) / step + 1 }, (_, steps) => least + steps * step);
+const SPEEDS = stepsOf(SPEED);
+const DEAD_ZONES = stepsOf(DEAD_ZONE);
 
 /** For everything there's one pick of. */
 const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly Settings[Key][] } = {
@@ -217,6 +224,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   padSensitivity: SPEEDS,
   zoomSpeed: SPEEDS,
   reverseLook: [true, false],
+  deadZone: DEAD_ZONES,
   vibration: [true, false],
   walkSide: ['left', 'right'],
   run: ['hold', 'toggle'],

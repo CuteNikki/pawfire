@@ -121,6 +121,11 @@ function pointed(): Direction | null {
 
 /** Plays the game, and goes through its menus, with a controller. */
 export function usePad() {
+  const deadZone = useStore((state) => state.settings.deadZone);
+  useEffect(() => {
+    pad.rest = deadZone / 100;
+  }, [deadZone]);
+
   useEffect(() => {
     /** The keys that are down because of a button. */
     const down = new Map<Button, string>();

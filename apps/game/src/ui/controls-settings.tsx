@@ -1,6 +1,6 @@
 import { Slider } from '@/components/ui/slider';
 import { buzz, canVibrate } from '@/device';
-import { FIELD_OF_VIEW, SPEED } from '@/settings';
+import { DEAD_ZONE, FIELD_OF_VIEW, SPEED } from '@/settings';
 import { setSettings, useStore } from '@/store';
 
 import { usePadControls, useTouchControls, type Control } from './controls';
@@ -59,6 +59,27 @@ function Vibration() {
   );
 }
 
+function DeadZone() {
+  const deadZone = useStore((state) => state.settings.deadZone);
+  const percent = `${deadZone}%`;
+  return (
+    <OptionGroup label='Dead zone' value={percent}>
+      <Slider
+        aria-label='Dead zone'
+        aria-valuetext={percent}
+        min={DEAD_ZONE.least}
+        max={DEAD_ZONE.most}
+        step={DEAD_ZONE.step}
+        value={[deadZone]}
+        onValueChange={([picked = DEAD_ZONE.usual]) => setSettings({ deadZone: picked })}
+      />
+      <p className='mt-1.5 text-sm text-muted-foreground'>
+        More of it helps if you walk or turn without touching the sticks.
+      </p>
+    </OptionGroup>
+  );
+}
+
 /** What there is to a controller, once there is one. */
 function PadSettings() {
   const controls = usePadControls();
@@ -69,6 +90,7 @@ function PadSettings() {
       </h3>
       <div className={SETTINGS_ROWS}>
         <Speed name='padSensitivity' label='Sensitivity' />
+        <DeadZone />
         <Vibration />
         <ControlList controls={controls} />
       </div>
