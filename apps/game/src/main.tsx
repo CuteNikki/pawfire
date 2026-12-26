@@ -6,6 +6,7 @@ import './index.css';
 import { startAccount } from './account';
 import { startCamps } from './camps';
 import { startFriends } from './friends';
+import { LOOKING_INSIDE } from './looking-inside';
 import { startInterfaceSounds } from './sound/interface';
 import { startMessageSounds } from './sound/messages';
 import { startTheme } from './theme';
@@ -29,4 +30,4 @@ createRoot(root).render(
   </StrictMode>,
 );
 
-if (import.meta.env.DEV && location.hash === '#bench') void import('./bench').then(({ bench }) => bench());
+if (LOOKING_INSIDE && location.hash === '#bench') void import('./bench').then(({ bench }) => bench());

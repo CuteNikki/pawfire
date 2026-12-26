@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --bun vite",
+    "phone": "bun --bun phone.ts",
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
     "typecheck": "bun --bun tsc"

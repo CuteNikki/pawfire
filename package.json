@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "bun --filter '@campfire/{game,server}' dev",
+    "phone": "bun --filter '@campfire/{game,server}' phone",
     "dev:web": "bun --filter '@campfire/web' dev",
     "build": "bun --filter '@campfire/{game,web}' build",
     "typecheck": "bun --bun tsc && bun --filter '*' typecheck",

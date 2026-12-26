@@ -26,6 +26,7 @@ import { Game } from './game/game';
 import { isHere } from './game/here';
 import { whileLoading } from './loading';
 import { Lobby, SETTLED } from './lobby';
+import { LOOKING_INSIDE } from './looking-inside';
 import { describeMeasure } from './moderation';
 import { Connection } from './net/connection';
 import { hearFromParty } from './party';
@@ -108,7 +109,7 @@ export class Session {
     });
     this.ready = this.game.start();
     this.keepQuality();
-    if (import.meta.env.DEV) Object.assign(window, { game: this.game, voice: this.voice, sounds });
+    if (LOOKING_INSIDE) Object.assign(window, { game: this.game, voice: this.voice, sounds });
   }
 
   /** Changes the quality along with how well the game runs, unless the player picked one. */
