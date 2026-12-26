@@ -28,3 +28,5 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+if (import.meta.env.DEV && location.hash === '#bench') void import('./bench').then(({ bench }) => bench());

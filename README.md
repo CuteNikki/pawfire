@@ -52,7 +52,7 @@ next to you.
 For link previews with a picture, build it with the address it will be at: `PUBLIC_URL=https://example.com bun run build`.
 
 To try it on a phone in the same network, start it with `LAN=1 bun run dev` and open the address it prints under
-`Network`.
+`Network`. With `/#bench` behind it, it measures for about a minute what takes how long there.
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
 or `/time go` changes it for everyone there. `/time Tokyo`, or another big city, lets the camp follow the real time there, and `/time here`
