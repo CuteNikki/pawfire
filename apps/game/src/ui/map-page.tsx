@@ -9,6 +9,7 @@ import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { IslandMap } from './island-map';
+import { Zoomable } from './zoomable';
 
 /** How far from the fire its name stands, in metres: behind it, as players start in front. */
 const BEHIND = 9;
@@ -17,11 +18,9 @@ const NUDGES = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]
   .flatMap((aside) => [-3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3].map((up) => ({ aside, up })))
   .toSorted((a, b) => Math.hypot(a.aside, a.up) - Math.hypot(b.aside, b.up));
 
-/** Where something is on the map, in percent of its width. The middle is the fire, and north is up. */
-const placeOf = ({ x, z }: Point) => {
-  const onMap = (metres: number) => `${Math.min(99, Math.max(1, (metres / (land.half * 2) + 0.5) * 100))}%`;
-  return { left: onMap(x), top: onMap(z) };
-};
+/** Where something is on the map, in parts of its width. The middle is the fire, and north is up. */
+const partOf = (metres: number) => Math.min(0.99, Math.max(0.01, metres / (land.half * 2) + 0.5));
+const placeOf = ({ x, z }: Point) => ({ left: `${partOf(x) * 100}%`, top: `${partOf(z) * 100}%` });
 
 /** Moves names until none covers another and all are whole on the map, as far as there's room. The first ones stay put. */
 function spreadOut(names: HTMLElement) {
@@ -136,24 +135,34 @@ export function MapPage({ session }: { session: Session }) {
   }, [session]);
 
   return (
-    <IslandMap island={land} className='mx-auto w-full max-w-[calc(100dvh-9rem)] shrink-0'>
-      <PlaceNames />
-      {others.map((id) => (
-        <Other
-          key={id}
-          id={id}
-          dot={(element) => {
-            if (element) dots.current.set(id, element);
-            else dots.current.delete(id);
-          }}
-        />
-      ))}
-      <span ref={me} className='absolute z-20 size-0'>
-        <Navigation
-          aria-label='You'
-          className='absolute size-7 -translate-1/2 -rotate-45 fill-primary stroke-tag stroke-2 drop-shadow'
-        />
-      </span>
-    </IslandMap>
+    <Zoomable
+      className='mx-auto aspect-square w-full max-w-[calc(100dvh-9rem)] shrink-0'
+      focus={() => {
+        const { x, z } = session.whereabouts.me;
+        return { x: partOf(x), y: partOf(z) };
+      }}
+    >
+      {(detailed) => (
+        <IslandMap island={land} detailed={detailed} className='size-full'>
+          <PlaceNames />
+          {others.map((id) => (
+            <Other
+              key={id}
+              id={id}
+              dot={(element) => {
+                if (element) dots.current.set(id, element);
+                else dots.current.delete(id);
+              }}
+            />
+          ))}
+          <span ref={me} className='absolute z-20 size-0'>
+            <Navigation
+              aria-label='You'
+              className='absolute size-7 -translate-1/2 -rotate-45 fill-primary stroke-tag stroke-2 drop-shadow'
+            />
+          </span>
+        </IslandMap>
+      )}
+    </Zoomable>
   );
 }

@@ -45,7 +45,7 @@ export type MenuPage =
 const BEFORE: Partial<Record<MenuPage, MenuPage | null>> = { list: null, 'new-camp': 'camps' };
 
 /** As wide as the window is high allows, for all of the map to be in sight. */
-const MAP_SIZE = 'flex flex-col sm:max-w-[min(48rem,calc(100dvh-4rem))]';
+const MAP_SIZE = 'flex flex-col max-sm:p-3 sm:max-w-[min(48rem,calc(100dvh-4rem))]';
 
 const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
 
