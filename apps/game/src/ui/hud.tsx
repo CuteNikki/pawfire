@@ -11,7 +11,6 @@ import { useStore } from '@/store';
 import { AskingDialog } from './asking';
 import { Chat } from './chat';
 import { CHAT_INPUT } from './chat-field';
-import { ControlsHint } from './controls-hint';
 import { CookWheel } from './cook-wheel';
 import { EmoteWheel } from './emote-wheel';
 import { Fps } from './fps';
@@ -193,14 +192,10 @@ export function Hud({ session }: { session: Session }) {
       {/* On phones there is chat in the corner, and thumbs at the bottom */}
       <div className='absolute inset-x-4 top-16 flex flex-col items-center gap-2'>
         {!touch && <Ghost session={session} />}
-        {reconnecting ? (
+        {reconnecting && (
           <output className='rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
             Connection lost, reconnecting...
           </output>
-        ) : (
-          <div className='max-w-full touch:group-has-[#chat-input:focus]/hud:hidden'>
-            <ControlsHint hidden={menu !== null || wheel !== null} />
-          </div>
         )}
       </div>
 

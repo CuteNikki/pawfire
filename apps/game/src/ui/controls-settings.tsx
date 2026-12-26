@@ -105,7 +105,7 @@ function PadSettings() {
 /** What there is on a touch screen to play with. */
 function TouchSettings() {
   const { walkSide, stickPlace, alwaysRun, touchSize, touchVisibility } = useStore((state) => state.settings);
-  const { first, more } = useTouchControls();
+  const controls = useTouchControls();
   const visibility = `${touchVisibility}%`;
   return (
     <section aria-labelledby='touch-settings' className='grid gap-3 @lg:col-span-full'>
@@ -149,7 +149,7 @@ function TouchSettings() {
           As soon as the stick is pushed all the way. Push it less to walk.
         </Toggle>
         {canVibrate && <Vibration />}
-        <ControlList controls={[...first, ...more]} />
+        <ControlList controls={controls} />
       </div>
     </section>
   );
