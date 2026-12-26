@@ -26,6 +26,13 @@ export const SEASON_WORDS: Record<Season, Words> = {
   summer: inNature('Summer', 'Green all over'),
   fall: inNature('Fall', 'Orange trees, and fallen leaves'),
   winter: inNature('Winter', 'Snow everywhere'),
+  valentines: {
+    name: "Valentine's",
+    about: 'Hearts and balloons in the snow',
+    turned: "turned it into Valentine's Day",
+    began: "Valentine's Day is here",
+    now: "It's Valentine's Day",
+  },
   halloween: {
     name: 'Halloween',
     about: 'Pumpkins, bats and a few ghosts',

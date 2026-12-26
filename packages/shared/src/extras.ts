@@ -20,6 +20,7 @@ export class Extras {
     const christmas = [snowman, extra('christmasTree', tree, 0.95, 0.95), ...poles('cane')];
     this.bySeason = {
       winter: [snowman],
+      valentines: [extra('balloons', beside, 0.25), extra('heart', tree, 0.2), ...poles('heartPole')],
       halloween: [extra('pumpkins', beside, 0.6), extra('grinningTree', tree, 0.45), ...poles('lanternPole')],
       christmas,
       newyear: christmas,
