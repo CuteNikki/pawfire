@@ -70,9 +70,8 @@ export function SwitchRow({
     <label
       className={cn(
         ROW,
-        'flex min-h-12 justify-between gap-4 text-sm transition-opacity',
-        // Next to the name, however much there is to say about it
-        children ? 'items-start' : 'items-center',
+        // The switch is next to the name and as far from the line above, however much there is to say about it
+        'flex items-start justify-between gap-4 py-3.5 text-sm transition-opacity',
         disabled ? 'opacity-40' : 'cursor-pointer',
       )}
     >
@@ -92,7 +91,7 @@ export function SwitchRow({
         checked={value}
         disabled={disabled}
         // The row is see-through already
-        className='disabled:opacity-100'
+        className='my-px disabled:opacity-100'
         onCheckedChange={onChange}
       />
     </label>
