@@ -104,7 +104,7 @@ function PadSettings() {
 
 /** What there is on a touch screen to play with. */
 function TouchSettings() {
-  const { walkSide, stickPlace, touchSize, touchVisibility } = useStore((state) => state.settings);
+  const { walkSide, stickPlace, alwaysRun, touchSize, touchVisibility } = useStore((state) => state.settings);
   const { first, more } = useTouchControls();
   const visibility = `${touchVisibility}%`;
   return (
@@ -145,6 +145,9 @@ function TouchSettings() {
             onValueChange={([picked = VISIBILITY.usual]) => setSettings({ touchVisibility: picked })}
           />
         </OptionGroup>
+        <Toggle label='Always run' value={alwaysRun} onChange={(always) => setSettings({ alwaysRun: always })}>
+          As soon as the stick is pushed all the way. Push it less to walk.
+        </Toggle>
         {canVibrate && <Vibration />}
         <ControlList controls={[...first, ...more]} />
       </div>

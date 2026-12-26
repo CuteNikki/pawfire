@@ -63,12 +63,12 @@ export function usePadControls(): readonly Control[] {
 }
 
 export function useTouchControls(): Record<'first' | 'more', readonly Control[]> {
-  const walkSide = useStore((state) => state.settings.walkSide);
+  const { walkSide, alwaysRun } = useStore((state) => state.settings);
   const [walks, looks] = walkSide === 'left' ? ['Left thumb', 'Right thumb'] : ['Right thumb', 'Left thumb'];
   return {
     first: [
       [walks, 'Walk'],
-      ['Push further', 'Run'],
+      [alwaysRun ? 'Push all the way' : 'Push further', 'Run'],
       [looks, 'Look around'],
       ['Two fingers', 'Zoom'],
     ],

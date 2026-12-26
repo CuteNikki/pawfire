@@ -36,6 +36,8 @@ It plays with a keyboard and mouse, a controller, or on a phone. The hints on sc
 | Tab            | See who is here, while held                                                                                          |
 | M              | The map of the island, with everyone on it                                                                           |
 
+The keys are the ones to start with, all but Escape and the numbers can be changed in Settings > Controls.
+
 With a controller, the left stick walks (a little push only turns) and the right one looks around. The other buttons are
 listed in Settings > Controls. On a phone, the left thumb walks, the right one looks around, and two fingers zoom.
 
@@ -71,7 +73,9 @@ like that after the server has started again, and time has gone on meanwhile.
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 If the game doesn't run smoothly and nothing was picked there yet, it goes down with the quality by itself.
 Settings > View is about how you like to see the world: a time, weather and season of your own, brightness, colors, and light or dark menus.
-Settings > Controls has the sensitivity and the field of view, and a key of your choice for everything above except Escape and the numbers.
+Settings > Controls has the keys, how fast looking around and zooming go,
+the field of view, looking up and down the other way around, and running with one press instead of holding a key. Controllers have a sensitivity, a dead zone,
+vibration and swapped sticks there. On phones it's about the stick and the buttons: which thumb walks, whether the stick stays in its corner, and their size and visibility.
 
 Everything makes a sound: steps on whatever is under them, bushes, water, the animals that are out, weather, menus and messages.
 Most of it is made by the game itself, in [recipes.ts](apps/game/src/sound/recipes.ts), and what's hard to make is

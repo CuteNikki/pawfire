@@ -50,6 +50,8 @@ export interface Settings {
   walkSide: 'left' | 'right';
   /** Whether the stick there comes to wherever the thumb lands, or stays in its corner. */
   stickPlace: 'thumb' | 'corner';
+  /** Whether they run as soon as it's pushed all the way, instead of further than that. */
+  alwaysRun: boolean;
   /** How large the stick and the buttons for the other thumb are. */
   touchSize: 'small' | 'usual' | 'large';
   /** How well they can be seen on top of the world, in percent. */
@@ -151,6 +153,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vibration: true,
   walkSide: 'left',
   stickPlace: 'thumb',
+  alwaysRun: false,
   touchSize: 'usual',
   touchVisibility: VISIBILITY.usual,
   run: 'hold',
@@ -245,6 +248,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   vibration: [true, false],
   walkSide: ['left', 'right'],
   stickPlace: ['thumb', 'corner'],
+  alwaysRun: [true, false],
   touchSize: ['small', 'usual', 'large'],
   touchVisibility: stepsOf(VISIBILITY),
   run: ['hold', 'toggle'],

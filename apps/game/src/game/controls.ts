@@ -110,15 +110,18 @@ export class Keyboard {
   }
 }
 
-/** How far a thumb goes from the middle of the stick on the screen to its edge, in pixels, and to run. */
-const THUMB = { reach: 52, run: 78, still: 0.14 };
+/**
+ * How far a thumb goes from the middle of the stick on the screen to its edge, in pixels, and to run: further than that,
+ * or almost there for those who always do.
+ */
+const THUMB = { reach: 52, run: 78, always: 48, still: 0.14 };
 /** The part of the screen, from the side and from the top, where a finger takes hold of the stick if it comes to it. */
 const STICK_AREA = { width: 0.45, top: 0.35 };
 /** How far from its middle a finger takes hold of one that stays where it is, next to how large it is. */
 const GRASP = 0.7;
 
 /** What the player can choose about the stick. */
-type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace' | 'touchSize' | 'touchVisibility'>;
+type StickSettings = Pick<Settings, 'walkSide' | 'stickPlace' | 'touchSize' | 'touchVisibility' | 'alwaysRun'>;
 
 /** A stick on the screen, for phones. */
 export class TouchStick {
@@ -196,8 +199,9 @@ export class TouchStick {
   }
 
   private push(x: number, y: number) {
-    const size = TOUCH_SIZES[this.settings.touchSize];
-    const [reach, run] = [THUMB.reach * size, THUMB.run * size];
+    const { touchSize, alwaysRun } = this.settings;
+    const size = TOUCH_SIZES[touchSize];
+    const [reach, run] = [THUMB.reach * size, (alwaysRun ? THUMB.always : THUMB.run) * size];
     const far = Math.hypot(x, y);
     const part = Math.min(1, reach / (far || 1));
     this.knob.style.translate = `${x * part}px ${y * part}px`;
