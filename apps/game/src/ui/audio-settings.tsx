@@ -222,7 +222,8 @@ export function AudioSettings() {
           disabled={isGuest || !settings.voice}
           onChange={(echoCancellation) => setSettings({ echoCancellation })}
         >
-          Keeps others from hearing themselves through your speakers. You don't need it with headphones.
+          Keeps others from hearing themselves through your speakers, but can cut out your voice. You don't need it with
+          headphones.
         </SwitchRow>
       </Rows>
       <ResetPage page='audio' name='Audio' />
