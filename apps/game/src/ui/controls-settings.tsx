@@ -122,7 +122,7 @@ function TouchSettings() {
         />
         <Choices
           label='Stick'
-          names={{ thumb: 'Comes to you', corner: 'Stays there' }}
+          names={{ thumb: 'Comes to you', corner: 'Stays put' }}
           options={['thumb', 'corner']}
           value={stickPlace}
           onChange={(picked) => setSettings({ stickPlace: picked })}
