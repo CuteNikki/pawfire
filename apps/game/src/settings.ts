@@ -31,6 +31,8 @@ export interface Settings {
   colors: 'soft' | 'usual' | 'vivid';
   /** Whether the interface is light or dark, or as the device is. */
   theme: 'system' | 'light' | 'dark';
+  /** Whose names are above their heads. The player's party counts as friends. */
+  names: 'everyone' | 'friends' | 'nobody';
   /** How much of the world is in the picture from top to bottom, in degrees. */
   fieldOfView: number;
   /** How far the camera turns when the player looks around, in percent of the usual. */
@@ -153,6 +155,7 @@ export const DEFAULT_SETTINGS: Settings = {
   brightness: 'usual',
   colors: 'usual',
   theme: 'system',
+  names: 'everyone',
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SPEED.usual,
   padSensitivity: SPEED.usual,
@@ -250,6 +253,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys' | 'micropho
   brightness: ['dim', 'usual', 'bright'],
   colors: ['soft', 'usual', 'vivid'],
   theme: ['system', 'light', 'dark'],
+  names: ['everyone', 'friends', 'nobody'],
   fieldOfView: Array.from(
     { length: FIELD_OF_VIEW.most - FIELD_OF_VIEW.least + 1 },
     (_, more) => FIELD_OF_VIEW.least + more,

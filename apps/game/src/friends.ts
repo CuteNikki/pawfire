@@ -30,6 +30,12 @@ export function relationTo(player: string, friends = useStore.getState().friends
   return kinds.find((kind) => friends?.[KINDS[kind]].some((one) => one.player === player)) ?? null;
 }
 
+/** Everyone at the camp who is a friend, or in the player's party. */
+export function closeOnes({ friends, party } = useStore.getState()): ReadonlySet<string> {
+  const known = [...(friends?.friends ?? []), ...(party?.members ?? [])];
+  return new Set(known.flatMap(({ player }) => player ?? []));
+}
+
 /** Someone at the camp to whisper to, who gets it anywhere if they are a friend. */
 export function whispered(id: string, name: string, friends = useStore.getState().friends): Whispered {
   const friend = friends?.friends.find(({ player }) => player === id)?.id;

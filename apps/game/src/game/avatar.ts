@@ -212,6 +212,14 @@ export class Avatar {
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
+  /** Without a name, there's still what they say and whether they talk. */
+  set isNameless(nameless: boolean) {
+    if (nameless === this.nameless) return;
+    this.nameless = nameless;
+    this.label.element.toggleAttribute('data-nameless', nameless);
+  }
+  private nameless = false;
+
   /** Shows that their microphone is on, or that it's off with null. */
   showVoice(heard: Heard | null) {
     this.talks = heard?.talks ?? false;

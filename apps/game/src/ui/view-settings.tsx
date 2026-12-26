@@ -10,7 +10,7 @@ const DARK: readonly Settings['time'][] = ['sunset', 'night'];
 
 /** How the player likes to see the world, whatever it's like at the camp. */
 export function ViewSettings() {
-  const { time, weather, season, aurora, brightness, colors, theme } = useStore((state) => state.settings);
+  const { time, weather, season, aurora, brightness, colors, theme, names } = useStore((state) => state.settings);
 
   return (
     <>
@@ -85,6 +85,8 @@ export function ViewSettings() {
           value={colors}
           onChange={(picked) => setSettings({ colors: picked })}
         />
+      </Rows>
+      <Rows title='Text and buttons'>
         <PickRow
           label='Menu colors'
           about='Automatic goes by your device.'
@@ -92,6 +94,14 @@ export function ViewSettings() {
           options={['system', 'light', 'dark']}
           value={theme}
           onChange={(picked) => setSettings({ theme: picked })}
+        />
+        <PickRow
+          label='Names above heads'
+          about='Friends also shows everyone in your party.'
+          names={{ everyone: 'Everyone', friends: 'Friends', nobody: 'Nobody' }}
+          options={['everyone', 'friends', 'nobody']}
+          value={names}
+          onChange={(picked) => setSettings({ names: picked })}
         />
       </Rows>
     </>

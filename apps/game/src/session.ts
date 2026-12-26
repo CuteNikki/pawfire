@@ -21,7 +21,7 @@ import {
 
 import { NO_SUCH_CAMP, setTarget, type Target } from './camps';
 import { buzz } from './device';
-import { hear, readFriends, relationTo } from './friends';
+import { closeOnes, hear, readFriends, relationTo } from './friends';
 import { Game } from './game/game';
 import { isHere } from './game/here';
 import { whileLoading } from './loading';
@@ -72,17 +72,20 @@ export class Session {
   constructor(container: HTMLElement) {
     this.game = new Game(container, useStore.getState().look, (event) => this.connection?.send(event));
     this.game.setSettings(useStore.getState().settings);
+    this.game.closeOnes = closeOnes();
     this.voice = new Voice(
       () => this.game.places(),
       (id, heard) => this.game.showVoice(id, heard),
     );
-    this.unsubscribe = useStore.subscribe(({ look, settings }, before) => {
+    this.unsubscribe = useStore.subscribe((state, before) => {
+      const { look, settings, friends, party } = state;
       if (look !== before.look) {
         this.game.setLook(look);
         clearTimeout(this.settling);
         this.settling = setTimeout(() => this.showLook(), SETTLED);
       }
       if (settings !== before.settings) this.game.setSettings(settings);
+      if (friends !== before.friends || party !== before.party) this.game.closeOnes = closeOnes(state);
     });
     this.game.onNeighbor = (neighbor) => {
       if (neighbor?.treat && !useStore.getState().neighbor?.treat) buzz();

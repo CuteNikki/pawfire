@@ -585,6 +585,9 @@ export class Game {
     requestAnimationFrame(() => before.dispose());
   }
 
+  /** Those whose names show even if others' don't. */
+  closeOnes: ReadonlySet<string> = new Set();
+
   setSettings(settings: Settings) {
     this.settings = settings;
     this.sky.setShadows(settings.shadows);
@@ -1522,12 +1525,14 @@ export class Game {
     this.view.setFromProjectionMatrix(
       this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
-    for (const other of this.others.values()) {
+    const { names } = this.settings;
+    for (const [id, other] of this.others) {
       const { root } = other.cat;
       const { position } = root;
       this.around.center.copy(position);
       const distance = position.distanceTo(camera.position);
       root.shadowless = FarShadows.isFor(distance, this.crowded);
+      other.isNameless = names === 'nobody' || (names === 'friends' && !this.closeOnes.has(id));
       other.show(this.clock, now, seconds, yaw, {
         distance,
         away: position.distanceTo(this.me.cat.root.position),
