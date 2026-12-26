@@ -11,6 +11,7 @@ import { useCampList } from './camps';
 import { Logo } from './logo';
 import { AccountEntry, count, Entries, Entry, Footer, FooterEntry, MainEntry } from './menu-entries';
 import { MenuPages, moveFocus, type MenuPage } from './menu-pages';
+import { useKey } from './use-key';
 
 interface Props {
   session: Session;
@@ -104,16 +105,24 @@ export function Menu({ session, page, busy, onPageChange }: Props) {
       (event) => {
         // Whatever it has just closed has taken care of it
         if (event.repeat || event.defaultPrevented || isForInterface(event)) return;
-        const opened = { Escape: 'list', KeyM: 'map' }[event.code] as MenuPage | undefined;
-        if (!opened || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.code !== 'Escape' || event.ctrlKey || event.metaKey || event.altKey) return;
         event.preventDefault();
-        setMapOnly(opened === 'map');
-        onPageChange(opened);
+        setMapOnly(false);
+        onPageChange('list');
       },
       { signal: listeners.signal },
     );
     return () => listeners.abort();
   }, [busy, page, onPageChange]);
+
+  useKey(
+    'map',
+    () => {
+      setMapOnly(true);
+      onPageChange('map');
+    },
+    { on: !busy && !page },
+  );
 
   /** One that may tell about a camp that couldn't be joined, but not about the last time. */
   const show = (page: MenuPage) => {

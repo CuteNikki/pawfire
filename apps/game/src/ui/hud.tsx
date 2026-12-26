@@ -27,6 +27,7 @@ import { RoundButton } from './round-button';
 import { SnowHint } from './snow-hint';
 import { TablePanel } from './table';
 import { TalkButton } from './talk-button';
+import { useKey, useKeyName } from './use-key';
 
 /** What the number keys do without the wheel, from 1 on. */
 const QUICK_EMOTES: readonly PickedEmote[] = ['wave', 'cheer', 'laugh', 'dance', 'sit', 'lie'];
@@ -59,18 +60,7 @@ function JumpButton({ session }: { session: Session }) {
 /** Makes a snowball and throws it. On phones there's a button for it, wherever there's snow. */
 function SnowButton({ session, touch }: { session: Session; touch: boolean }) {
   const isThere = useStore(({ snowball }) => snowball !== null);
-  useEffect(() => {
-    const listeners = new AbortController();
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyX') session.snowball();
-      },
-      { signal: listeners.signal },
-    );
-    return () => listeners.abort();
-  }, [session]);
+  useKey('snowball', () => session.snowball());
 
   if (!touch) return null;
   return (
@@ -91,21 +81,11 @@ function SnowButton({ session, touch }: { session: Session; touch: boolean }) {
 /** Takes out a lantern or a torch, whichever the player has picked. */
 function LightButton({ session }: { session: Session }) {
   const on = useStore((state) => state.light);
-  useEffect(() => {
-    const listeners = new AbortController();
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyT') session.setLight(!on);
-      },
-      { signal: listeners.signal },
-    );
-    return () => listeners.abort();
-  }, [on, session]);
+  const key = useKeyName('light');
+  useKey('light', () => session.setLight(!on));
 
   return (
-    <RoundButton label='Light (T)' aria-pressed={on} onClick={() => session.setLight(!on)}>
+    <RoundButton label={`Light (${key})`} aria-pressed={on} onClick={() => session.setLight(!on)}>
       <Flame className={on ? 'fill-primary text-primary' : undefined} />
     </RoundButton>
   );

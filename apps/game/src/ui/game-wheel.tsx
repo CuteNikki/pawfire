@@ -34,7 +34,7 @@ export function GameWheel({ session, open, onOpenChange }: Props) {
   return (
     <Wheel
       label='Play a game'
-      holdKey={isBetween ? 'KeyE' : 'KeyF'}
+      holdKey={isBetween ? 'interact' : 'offer'}
       slices={GAMES.map((id) => ({ id, label: GAME_NAMES[id], icon: ICONS[id] }))}
       open={open && available}
       available={available}

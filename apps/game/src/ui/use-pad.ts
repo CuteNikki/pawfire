@@ -1,24 +1,33 @@
 import { useEffect } from 'react';
 
 import { setDevice } from '@/device';
+import type { Action } from '@/keys';
 import { pad, type Button } from '@/pad';
+import { useStore } from '@/store';
 
 import { nearest, type Direction } from './nearest';
 
-/** The keys that do the same while playing. */
-const KEYS: Partial<Record<Button, { code: string; key: string }>> = {
-  south: { code: 'Space', key: ' ' },
-  west: { code: 'KeyF', key: 'f' },
-  north: { code: 'KeyE', key: 'e' },
-  east: { code: 'KeyR', key: 'r' },
-  l1: { code: 'KeyQ', key: 'q' },
-  r1: { code: 'KeyT', key: 't' },
-  l2: { code: 'KeyV', key: 'v' },
-  left: { code: 'KeyB', key: 'b' },
-  right: { code: 'KeyX', key: 'x' },
-  view: { code: 'Tab', key: 'Tab' },
-  menu: { code: 'Escape', key: 'Escape' },
+/** What the buttons do while playing, by pressing the keys for it. */
+const BUTTON_ACTIONS: Partial<Record<Button, Action>> = {
+  south: 'jump',
+  west: 'offer',
+  north: 'interact',
+  east: 'accept',
+  l1: 'emotes',
+  r1: 'light',
+  l2: 'talk',
+  left: 'party',
+  right: 'snowball',
+  view: 'players',
 };
+
+/** The key that does the same as a button. */
+function keyFor(button: Button) {
+  if (button === 'menu') return 'Escape';
+  const action = BUTTON_ACTIONS[button];
+  return action && useStore.getState().settings.keys[action];
+}
+
 const DIRECTIONS: readonly Direction[] = ['up', 'down', 'left', 'right'];
 /** How long a direction has to be held to go on by itself, and then between two steps, in ms. */
 const REPEAT = { first: 380, next: 120 };
@@ -27,8 +36,8 @@ const PUSHED = 0.6;
 /** How much of what's shown of a list goes by with one step, where there's nothing to pick in it. */
 const SCROLLED = 0.3;
 
-const press = (type: 'keydown' | 'keyup', { code, key }: { code: string; key: string }, on: Element = document.body) =>
-  on.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true }));
+const press = (type: 'keydown' | 'keyup', code: string, on: Element = document.body) =>
+  on.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true }));
 
 /** What is open on top, marked with `data-pad`: the last one on the page. */
 const topLayer = () => [...document.querySelectorAll<HTMLElement>('[data-pad]')].at(-1) ?? null;
@@ -45,8 +54,7 @@ function move(layer: HTMLElement, direction: Direction) {
   }
   const slider = layer.querySelector('[role=slider]:focus');
   if (slider && !step) {
-    const key = direction === 'left' ? 'ArrowLeft' : 'ArrowRight';
-    press('keydown', { code: key, key }, slider);
+    press('keydown', direction === 'left' ? 'ArrowLeft' : 'ArrowRight', slider);
     return;
   }
   const controls = [...layer.querySelectorAll<HTMLElement>('button, input, [role=slider]')].filter(
@@ -85,12 +93,12 @@ function useInMenu(layer: HTMLElement, button: Button) {
       else move(layer, 'down');
       break;
     case 'east':
-      press('keydown', { code: 'Escape', key: 'Escape' }, within ?? layer);
+      press('keydown', 'Escape', within ?? layer);
       break;
     case 'menu': {
       const submit = layer.querySelector<HTMLElement>('[type=submit]');
       if (submit) submit.click();
-      else press('keydown', { code: 'Escape', key: 'Escape' }, within ?? layer);
+      else press('keydown', 'Escape', within ?? layer);
       break;
     }
     case 'l1':
@@ -115,9 +123,9 @@ function pointed(): Direction | null {
 export function usePad() {
   useEffect(() => {
     /** The keys that are down because of a button. */
-    const down = new Map<Button, { code: string; key: string }>();
+    const down = new Map<Button, string>();
     const stop = pad.listen((button, pressed) => {
-      const key = KEYS[button];
+      const key = keyFor(button);
       if (!pressed) {
         const held = down.get(button);
         down.delete(button);

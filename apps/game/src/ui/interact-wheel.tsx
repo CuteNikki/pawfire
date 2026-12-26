@@ -29,13 +29,13 @@ import { createPortal } from 'react-dom';
 import { MEASURES, outranks, type Measure } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
-import { isForInterface } from '@/game/controls';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
 import { myRole, useStore, type Asking } from '@/store';
 
 import { ActionKey } from './key';
+import { useKey } from './use-key';
 import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
 /** What is asked about once more, or needs a reason. */
@@ -183,21 +183,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     } else useStore.setState({ whisperTo: { ...whispered(neighbor.id, name), write: true }, toParty: false });
   };
 
-  useEffect(() => {
-    if (!waits && !treat) return;
-    const listeners = new AbortController();
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code !== 'KeyR') return;
-        if (treat) session.acceptFood();
-        else session.touch('hug');
-      },
-      { signal: listeners.signal },
-    );
-    return () => listeners.abort();
-  });
+  useKey('accept', () => (treat ? session.acceptFood() : session.touch('hug')), { on: waits || Boolean(treat) });
 
   return (
     <>
@@ -211,7 +197,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
                 onClick={() => (treat ? session.acceptFood() : session.touch('hug'))}
               >
                 <span className='text-foreground empty:hidden'>
-                  <ActionKey name='R' button='east' />
+                  <ActionKey action='accept' button='east' />
                 </span>
                 {treat ? <Utensils aria-hidden /> : <Heart aria-hidden />}
                 {treat ? `Take ${treat}` : 'Hug'}
@@ -223,7 +209,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
               aria-label={`Interact with ${name}`}
               onClick={() => onOpenChange(true)}
             >
-              <ActionKey name='E' button='north' />
+              <ActionKey action='interact' button='north' />
               <span className='truncate'>{name}</span>
             </Button>
           </div>,
@@ -231,7 +217,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
         )}
       <Wheel
         label={`Interact with ${name}`}
-        holdKey='KeyE'
+        holdKey='interact'
         slices={slices}
         open={shown}
         available={there}

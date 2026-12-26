@@ -1,31 +1,38 @@
 import * as THREE from 'three';
 
+import { codeOf, USUAL_KEYS, type Action, type Keys } from '@/keys';
 import { mouse } from '@/mouse';
 import { pad, type Stick } from '@/pad';
 
 import { cameraFloor } from './island';
 
-const MOVE_KEYS: Record<string, [x: number, z: number]> = {
-  KeyW: [0, -1],
-  ArrowUp: [0, -1],
-  KeyS: [0, 1],
-  ArrowDown: [0, 1],
-  KeyA: [-1, 0],
-  ArrowLeft: [-1, 0],
-  KeyD: [1, 0],
-  ArrowRight: [1, 0],
-};
+const WAYS = {
+  forward: [0, -1],
+  back: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+} as const satisfies Partial<Record<Action, readonly [x: number, z: number]>>;
+type Way = keyof typeof WAYS;
+const WAY_NAMES = Object.keys(WAYS) as Way[];
+/** These always walk, next to the keys the player has picked for it. */
+const ARROWS: Record<string, Way> = { ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' };
 
-/** Whether a key press belongs to a text field, to something marked with `data-keys`, or to a focused button. */
+/**
+ * Whether a key press belongs to a text field, to something marked with `data-keys`, or to a focused button. Whoever
+ * goes through the buttons with Tab keeps it for that.
+ */
 export function isForInterface(event: KeyboardEvent) {
   const { target } = event;
   if (!(target instanceof HTMLElement)) return false;
   if (target.closest('input, textarea, [contenteditable], [data-keys]')) return true;
+  if (event.code === 'Tab') return target.matches('button:focus-visible');
   return ['Space', 'Enter'].includes(event.code) && !!target.closest('button, a');
 }
 
-/** Which keys are held. Keys go by their place on the keyboard, so WASD works on any layout. */
+/** Which keys are held. */
 export class Keyboard {
+  /** Which key is for what. */
+  keys: Keys = USUAL_KEYS;
   private held = new Set<string>();
   private jumped = false;
 
@@ -34,25 +41,35 @@ export class Keyboard {
       'keydown',
       (event) => {
         if (event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        this.held.add(event.code);
-        if (event.code === 'Space' && !event.repeat) this.jumped = true;
-        if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+        const code = codeOf(event);
+        this.held.add(code);
+        const jumps = code === this.keys.jump;
+        if (jumps && !event.repeat) this.jumped = true;
+        if (jumps || this.wayOf(code)) event.preventDefault();
       },
       { signal },
     );
-    window.addEventListener('keyup', (event) => this.held.delete(event.code), { signal });
+    window.addEventListener('keyup', (event) => this.held.delete(codeOf(event)), { signal });
     // A key let go of in another window, or in a text field, never sends its keyup here
     window.addEventListener('blur', () => this.held.clear(), { signal });
     window.addEventListener('focusin', () => this.held.clear(), { signal });
   }
 
+  private wayOf(code: string) {
+    return ARROWS[code] ?? WAY_NAMES.find((way) => this.keys[way] === code);
+  }
+
+  private isHeld(action: Action) {
+    return this.held.has(this.keys[action]);
+  }
+
   get run() {
-    return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
+    return this.isHeld('run');
   }
 
   /** Up at 1 and down at -1, for those who fly. */
   get lift() {
-    return Number(this.held.has('Space')) - Number(this.held.has('KeyC'));
+    return Number(this.isHeld('jump')) - Number(this.isHeld('sink'));
   }
 
   /** Whether jump was pressed since the last time this was asked, however short the tap. */
@@ -64,14 +81,16 @@ export class Keyboard {
 
   /** How many of the keys for a direction are held. */
   get directions() {
-    return [...this.held].filter((code) => code in MOVE_KEYS).length;
+    return [...this.held].filter((code) => this.wayOf(code)).length;
   }
 
   /** The direction held, seen from the camera, at most 1 long. */
   direction() {
     const direction = new THREE.Vector2();
     for (const code of this.held) {
-      const [x, z] = MOVE_KEYS[code] ?? [0, 0];
+      const way = this.wayOf(code);
+      if (!way) continue;
+      const [x, z] = WAYS[way];
       direction.x += x;
       direction.y += z;
     }
@@ -182,6 +201,10 @@ export class Controls {
       if (button === 'l3' && down && pad.mode === 'play') this.sprints = true;
     });
     signal.addEventListener('abort', () => this.stopListening());
+  }
+
+  setKeys(keys: Keys) {
+    this.keyboard.keys = keys;
   }
 
   /** The stick that is being pushed, if it's not the keys. */

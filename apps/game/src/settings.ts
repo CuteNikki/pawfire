@@ -1,5 +1,6 @@
 import { SEASONS, WEATHERS, type Season, type Weather } from '@campfire/shared';
 
+import { parseKeys, USUAL_KEYS, type Keys } from './keys';
 import { SOUND_KINDS, type SoundKind } from './sound/kinds';
 
 /** How the game looks on this computer, and how much that asks of it. */
@@ -35,6 +36,8 @@ export interface Settings {
   sensitivity: number;
   /** Where the thumb that walks is on a touch screen. Jumping is on the other side. */
   walkSide: 'left' | 'right';
+  /** The key for everything that has one. */
+  keys: Keys;
   /** How loud everything is, in percent, voices too, and how loud each kind of sound is next to that. */
   mainVolume: number;
   natureVolume: number;
@@ -116,6 +119,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fieldOfView: FIELD_OF_VIEW.usual,
   sensitivity: SENSITIVITY.usual,
   walkSide: 'left',
+  keys: USUAL_KEYS,
   mainVolume: 100,
   natureVolume: 100,
   worldVolume: 100,
@@ -167,7 +171,7 @@ export function qualityOf(settings: Settings): Quality | null {
 const PERCENT = Array.from({ length: 101 }, (_, percent) => percent);
 
 /** For everything there's one pick of. */
-const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced'>]: readonly Settings[Key][] } = {
+const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly Settings[Key][] } = {
   resolution: ['half', 'most', 'full', 'extra'],
   shadows: ['off', 'static', 'simple', 'fine'],
   shadowDistance: ['near', 'usual', 'far'],
@@ -224,5 +228,6 @@ export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Setting
     const silenced: readonly unknown[] = saved.silenced;
     settings.silenced = (Object.keys(SOUND_KINDS) as SoundKind[]).filter((kind) => silenced.includes(kind));
   }
+  if ('keys' in saved) settings.keys = parseKeys(saved.keys);
   return Object.assign(settings, Object.fromEntries(found));
 }

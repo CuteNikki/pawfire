@@ -66,6 +66,7 @@ import { addLine, myRole, useStore, type Whispered } from '@/store';
 import { statusOf } from './friends';
 import { whereIs } from './party';
 import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
+import { useKey } from './use-key';
 
 function showHelp() {
   for (const command of commandsFor({ staff: myRole() })) {
@@ -174,16 +175,15 @@ export function ChatField({ session }: { session: Session }) {
     window.addEventListener(
       'keydown',
       (event) => {
-        const slash = event.key === '/';
-        if ((event.code !== 'Enter' && !slash) || isForInterface(event)) return;
-        // The slash itself is typed into the field
-        if (!slash) event.preventDefault();
-        input.current?.focus();
+        // It's typed into the field, too
+        if (event.key === '/' && !isForInterface(event)) input.current?.focus();
       },
       { signal: listeners.signal },
     );
     return () => listeners.abort();
   }, []);
+
+  useKey('chat', () => input.current?.focus());
 
   useEffect(() => {
     if (whisperTo?.write) input.current?.focus();

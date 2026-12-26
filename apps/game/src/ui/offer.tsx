@@ -1,14 +1,13 @@
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 import { GAME_NAMES } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
-import { isForInterface } from '@/game/controls';
 import type { Offer } from '@/game/game';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { ActionKey } from './key';
+import { useKey } from './use-key';
 
 const LABELS: Record<Exclude<Offer['kind'], 'play'>, string> = {
   takeFloatie: 'Take a floatie',
@@ -41,18 +40,7 @@ export function OfferButton({ session, onWheel }: { session: Session; onWheel: (
   /** Its wheel takes care of the key itself. */
   const wheel = offer?.kind === 'cook' ? 'cook' : offer?.kind === 'play' && !offer.seat?.other ? 'games' : null;
 
-  useEffect(() => {
-    const listeners = new AbortController();
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code === 'KeyF' && !wheel) session.takeOffer();
-      },
-      { signal: listeners.signal },
-    );
-    return () => listeners.abort();
-  }, [wheel, session]);
+  useKey('offer', () => session.takeOffer(), { on: !wheel });
 
   if (!offer) return null;
   return createPortal(
@@ -62,7 +50,7 @@ export function OfferButton({ session, onWheel }: { session: Session; onWheel: (
       className='pointer-events-auto animate-pop rounded-full bg-card shadow-md'
       onClick={() => (wheel ? onWheel(wheel) : session.takeOffer())}
     >
-      <ActionKey name='F' button='west' />
+      <ActionKey action='offer' button='west' />
       {offer.kind === 'play' ? playLabel(offer.seat, other) : LABELS[offer.kind]}
     </Button>,
     offer.slot,

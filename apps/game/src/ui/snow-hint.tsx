@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/store';
 
 import { Key } from './key';
+import { useKeyName } from './use-key';
 
 const LEARNED = 'campfire:threw-snowball';
 
@@ -18,6 +19,7 @@ function hasLearned() {
 export function SnowHint({ hidden }: { hidden: boolean }) {
   const snowball = useStore((state) => state.snowball);
   const device = useStore((state) => state.device);
+  const key = useKeyName('snowball');
   const [learned, setLearned] = useState(hasLearned);
   const held = useRef(false);
 
@@ -41,7 +43,7 @@ export function SnowHint({ hidden }: { hidden: boolean }) {
       className={`absolute inset-x-4 bottom-20 flex justify-center transition-[opacity,visibility] ${isShown ? '' : 'invisible opacity-0'}`}
     >
       <p className='flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
-        {device === 'pad' ? <Key>Right</Key> : <Key>X</Key>}
+        {device === 'pad' ? <Key>Right</Key> : <Key>{key}</Key>}
         {snowball === 'held' ? 'Throw it' : 'Make a snowball'}
       </p>
     </div>

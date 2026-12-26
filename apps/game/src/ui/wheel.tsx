@@ -2,6 +2,7 @@ import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { isForInterface } from '@/game/controls';
+import { codeOf, type Action } from '@/keys';
 import { mouse } from '@/mouse';
 import { pad } from '@/pad';
 import { useMenuSound } from '@/sound/interface';
@@ -69,8 +70,8 @@ interface Props<Id extends string> {
   label: string;
   slices: readonly Entry<Id>[];
   open: boolean;
-  /** The key to hold, as in `KeyQ`. */
-  holdKey: string;
+  /** What the key to hold is for. */
+  holdKey: Action;
   /** Whether that key opens it now. */
   available?: boolean;
   onOpenChange: (open: boolean) => void;
@@ -97,6 +98,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
   const pressedAt = useRef<number | null>(null);
   const settledAt = useRef(0);
   const angle = (Math.PI * 2) / slices.length;
+  const holdCode = useStore((state) => state.settings.keys[holdKey]);
   const hasKeys = useStore((state) => state.device === 'keys');
 
   /** The slice in a direction from the middle, if it can be picked. */
@@ -212,7 +214,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           pressedAt.current = null;
           pick(slice);
         }
-        if (event.code !== holdKey) return;
+        if (codeOf(event) !== holdCode) return;
         if (open) {
           close();
           return;
@@ -231,7 +233,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     window.addEventListener(
       'keyup',
       (event) => {
-        if (event.code !== holdKey || pressedAt.current === null) return;
+        if (codeOf(event) !== holdCode || pressedAt.current === null) return;
         const tapped = event.timeStamp - pressedAt.current < TAP;
         pressedAt.current = null;
         if (pointed) pickPointed();

@@ -30,6 +30,7 @@ import { Toggle } from './options';
 import { Row, Section, type Run } from './people';
 import { RoleBadge } from './role-badge';
 import { Panels } from './settings';
+import { useKeyName } from './use-key';
 
 /** How often it's read again, in ms. */
 const REFRESH = 5000;
@@ -242,14 +243,23 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
   const isDeveloper = useStore((state) => myRole(state) === 'developer');
   const { hidden, flying } = useStore((state) => state.ghost);
   const touch = useStore((state) => state.device === 'touch');
+  const hideKey = useKeyName('hide');
+  const flyKey = useKeyName('fly');
+  const upKey = useKeyName('jump');
+  const downKey = useKeyName('sink');
+  const fastKey = useKeyName('run');
   return (
     <>
       <div className='grid content-start gap-4'>
-        <Toggle label={touch ? 'Invisible' : 'Invisible (H)'} value={hidden} onChange={(on) => session.setHidden(on)} />
-        <Toggle label={touch ? 'Fly' : 'Fly (G)'} value={flying} onChange={(on) => session.setFlying(on)}>
+        <Toggle
+          label={touch ? 'Invisible' : `Invisible (${hideKey})`}
+          value={hidden}
+          onChange={(on) => session.setHidden(on)}
+        />
+        <Toggle label={touch ? 'Fly' : `Fly (${flyKey})`} value={flying} onChange={(on) => session.setFlying(on)}>
           {touch
             ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
-            : 'While flying, Space goes up and C down, and Shift is faster. Nothing is in your way.'}
+            : `While flying, ${upKey} goes up and ${downKey} down, and ${fastKey} is faster. Nothing is in your way.`}
         </Toggle>
       </div>
       {isDeveloper && <Announce session={session} />}

@@ -117,7 +117,7 @@ export function EmoteWheel({ open, current, onOpenChange, onPick, onStop }: Prop
   return (
     <Wheel
       label='Emotes'
-      holdKey='KeyQ'
+      holdKey='emotes'
       slices={GROUPS.map((group) => ({
         ...group,
         slices: group.slices.map((slice) => ({ ...slice, label: labelNow(slice.id, current) ?? slice.label })),

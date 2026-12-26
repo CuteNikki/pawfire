@@ -5,6 +5,7 @@ import { useEffect, useRef, type ComponentProps, type KeyboardEvent, type ReactN
 import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui/dialog';
+import { codeOf } from '@/keys';
 import type { Session } from '@/session';
 import { useMenuSound } from '@/sound/interface';
 import { useStore } from '@/store';
@@ -154,6 +155,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
   /** What the camp is called that they are at. */
   const here = useStore((state) => state.camp?.about.name);
   const mayChange = useStore((state) => state.camp?.mayChange ?? false);
+  const mapKey = useStore((state) => state.settings.keys.map);
 
   useMenuSound(page !== null);
 
@@ -220,7 +222,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
         <Page
           {...at(MAP_SIZE)}
           // The key that opens it closes it, too
-          onKeyDown={({ code, repeat }) => code === 'KeyM' && !repeat && onPageChange(null)}
+          onKeyDown={(event) => codeOf(event) === mapKey && !event.repeat && onPageChange(null)}
         >
           <Heading onBack={back}>Map</Heading>
           <MapPage session={session} />

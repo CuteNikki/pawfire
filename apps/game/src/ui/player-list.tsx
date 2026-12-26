@@ -1,11 +1,10 @@
 import { Crown, Ellipsis, MessageCircle, Users, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { outranks, USUAL_PLAYERS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
-import { isForInterface } from '@/game/controls';
 import { useCursor } from '@/mouse';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
@@ -18,31 +17,7 @@ import { AskingRow } from './friends';
 import { InviteRow } from './party';
 import { Section, type Run } from './people';
 import { RoleBadge } from './role-badge';
-
-/** Whether Tab is held. Whoever is going through the buttons with it keeps it for that. */
-function useTabHeld() {
-  const [held, setHeld] = useState(false);
-
-  useEffect(() => {
-    const listeners = new AbortController();
-    const { signal } = listeners;
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.code !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.target instanceof Element && event.target.matches('button:focus-visible')) return;
-        event.preventDefault();
-        setHeld(true);
-      },
-      { signal },
-    );
-    window.addEventListener('keyup', (event) => event.code === 'Tab' && setHeld(false), { signal });
-    window.addEventListener('blur', () => setHeld(false), { signal });
-    return () => listeners.abort();
-  }, []);
-
-  return held;
-}
+import { useKey, useKeyName } from './use-key';
 
 /** What can be done about someone, besides writing to them. */
 function PlayerActions({
@@ -270,7 +245,9 @@ export function PlayerList({ session }: { session: Session }) {
   const about = useStore((state) => state.camp?.about);
   const friends = useStore((state) => state.friends);
   const [clicked, setClicked] = useState(false);
-  const held = useTabHeld();
+  const [held, setHeld] = useState(false);
+  const key = useKeyName('players');
+  useKey('players', () => setHeld(true), { onLift: () => setHeld(false) });
   const open = clicked || held;
   useCursor(open);
   useMenuSound(open);
@@ -286,7 +263,7 @@ export function PlayerList({ session }: { session: Session }) {
         <Button
           variant='secondary'
           className='pointer-events-auto rounded-full bg-card px-3 font-bold tabular-nums shadow-md'
-          title='Players (Tab)'
+          title={`Players (${key})`}
         >
           <Users aria-hidden />
           <span className='sr-only'>Players:</span>

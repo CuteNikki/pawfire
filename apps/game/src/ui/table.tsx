@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react';
 import { GAME_NAMES, PROMOTIONS, type Promotion } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
 import type { AtBoard } from '@/game/at-table';
-import { isForInterface } from '@/game/controls';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
 import { ActionKey } from './key';
+import { useKey } from './use-key';
 
 const PIECES: Record<Promotion, string> = { q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' };
 
@@ -79,21 +79,8 @@ export function TablePanel({ session, hidden, onGames }: Props) {
     return () => clearTimeout(timer);
   }, [isAsked]);
 
-  useEffect(() => {
-    if (!isOn || hidden) return;
-    const listeners = new AbortController();
-    window.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || isForInterface(event)) return;
-        if (event.code !== 'KeyE') return;
-        if (isAsked) session.giveUp();
-        else setAsked(true);
-      },
-      { signal: listeners.signal },
-    );
-    return () => listeners.abort();
-  }, [isOn, hidden, isAsked, session]);
+  const giveUp = () => (isAsked ? session.giveUp() : setAsked(true));
+  useKey('interact', giveUp, { on: isOn && !hidden });
 
   if (!board) return null;
   const { promotes, outcome, other, wants, looks, game } = board;
@@ -125,16 +112,11 @@ export function TablePanel({ session, hidden, onGames }: Props) {
         ) : isOn ? (
           <>
             <Button size='sm' variant='secondary' className='font-bold' onClick={() => session.nextAtTable()}>
-              <ActionKey name='F' button='west' />
+              <ActionKey action='offer' button='west' />
               {looks === 'board' ? 'Look around' : 'Back to the board'}
             </Button>
-            <Button
-              size='sm'
-              variant={isAsked ? 'destructive' : 'secondary'}
-              className='font-bold'
-              onClick={() => (isAsked ? session.giveUp() : setAsked(true))}
-            >
-              <ActionKey name='E' button='north' />
+            <Button size='sm' variant={isAsked ? 'destructive' : 'secondary'} className='font-bold' onClick={giveUp}>
+              <ActionKey action='interact' button='north' />
               {isAsked ? 'Sure?' : 'Give up'}
             </Button>
           </>
@@ -142,7 +124,7 @@ export function TablePanel({ session, hidden, onGames }: Props) {
           <>
             {outcome && other !== null && (
               <Button size='sm' className='font-bold' disabled={isWaiting} onClick={() => session.nextAtTable()}>
-                <ActionKey name='F' button='west' />
+                <ActionKey action='offer' button='west' />
                 {isWaiting
                   ? `Waiting for ${name ?? 'them'}`
                   : next === game
@@ -151,11 +133,11 @@ export function TablePanel({ session, hidden, onGames }: Props) {
               </Button>
             )}
             <Button size='sm' variant='secondary' className='font-bold' onClick={onGames}>
-              <ActionKey name='E' button='north' />
+              <ActionKey action='interact' button='north' />
               Other games
             </Button>
             <Button size='sm' variant='secondary' className='font-bold' onClick={() => session.getUp()}>
-              <ActionKey name='Space' button='south' />
+              <ActionKey action='jump' button='south' />
               Get up
             </Button>
           </>

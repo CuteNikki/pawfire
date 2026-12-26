@@ -1,7 +1,10 @@
 import { Circle, Square, Triangle, X } from 'lucide-react';
 
+import type { Action } from '@/keys';
 import { pad, type Button, type Family } from '@/pad';
 import { useStore } from '@/store';
+
+import { useKeyName } from './use-key';
 
 const NAMES: Record<Family, Partial<Record<Button, string>>> = {
   xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', view: 'View' },
@@ -40,7 +43,8 @@ export function Key({ children, button }: { children?: string; button?: Button }
 }
 
 /** What to press for something that can be tapped as well, with whatever the player uses. */
-export function ActionKey({ name, button }: { name: string; button: Button }) {
+export function ActionKey({ action, button }: { action: Action; button: Button }) {
+  const name = useKeyName(action);
   const device = useStore((state) => state.device);
   if (device === 'touch') return null;
   return device === 'pad' ? <Key button={button} /> : <Key>{name}</Key>;

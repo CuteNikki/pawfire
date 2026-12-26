@@ -33,7 +33,7 @@ export function CookWheel({ session, open, onOpenChange }: Props) {
   return (
     <Wheel
       label='Cook something'
-      holdKey='KeyF'
+      holdKey='offer'
       slices={FOODS.map((id) => ({ id, ...LOOKS[id] }))}
       open={open && isAtFire}
       available={isAtFire}

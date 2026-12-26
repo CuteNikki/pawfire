@@ -589,6 +589,7 @@ export class Game {
       brightness === 1 && colors === 1 ? '' : `brightness(${brightness}) saturate(${colors})`;
     this.world.creatures.root.visible = settings.animals;
     this.orbit.sensitivity = settings.sensitivity / 100;
+    this.controls.setKeys(settings.keys);
     this.stick.setSide(settings.walkSide);
     this.resize();
   }

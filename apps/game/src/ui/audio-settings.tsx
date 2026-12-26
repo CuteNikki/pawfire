@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 
 import { Slider } from '@/components/ui/slider';
+import { nameOfKey, type Action } from '@/keys';
 import type { Settings } from '@/settings';
 import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
@@ -9,15 +10,15 @@ import { SILENT_AT } from '@/voice/hearing';
 import { Choices, OptionGroup, Toggle, TOGGLES } from './options';
 
 const CHANNELS = [
-  { microphone: 'microphone', volume: 'voiceVolume', to: 'Nearby microphone', from: 'Nearby volume', key: 'V' },
+  { microphone: 'microphone', volume: 'voiceVolume', to: 'Nearby microphone', from: 'Nearby volume', action: 'talk' },
   {
     microphone: 'partyMicrophone',
     volume: 'partyVolume',
     to: 'Party microphone',
     from: 'Party volume',
-    key: 'B',
+    action: 'party',
   },
-] as const satisfies { microphone: keyof Settings; volume: keyof Settings; to: string; from: string; key: string }[];
+] as const satisfies { microphone: keyof Settings; volume: keyof Settings; to: string; from: string; action: Action }[];
 
 const VOLUMES = [
   { name: 'messageVolume', label: 'Messages' },
@@ -132,14 +133,18 @@ export function AudioSettings() {
           {isGuest && ' Guests can only listen. Sign in under Account to talk.'}
         </Toggle>
       </div>
-      {CHANNELS.map(({ microphone, to, key }) => (
+      {CHANNELS.map(({ microphone, to, action }) => (
         <Choices
           key={microphone}
           label={to}
           names={{ push: 'Push to talk', open: 'Always on' }}
           options={['push', 'open']}
           value={settings[microphone]}
-          note={settings[microphone] === 'push' && device === 'keys' ? `hold ${key}` : undefined}
+          note={
+            settings[microphone] === 'push' && device === 'keys'
+              ? `hold ${nameOfKey(settings.keys[action])}`
+              : undefined
+          }
           disabled={isGuest || !settings.voice}
           onChange={(picked) => setSettings({ [microphone]: picked })}
         />
