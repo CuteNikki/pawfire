@@ -17,12 +17,11 @@ const SHOWN = [
   ['clouds', 'Clouds'],
   ['outlines', 'Outlines'],
   ['animals', 'Animals'],
-  ['showFps', 'Show FPS'],
 ] as const;
 
 /** Whoever only wants to see how fast it is still gets the quality that suits their device. */
 function choose(change: Partial<Settings>) {
-  if (!('showFps' in change)) keepGraphics();
+  if (!('performance' in change)) keepGraphics();
   setSettings(change);
 }
 
@@ -92,7 +91,14 @@ export function GraphicsSettings() {
         value={settings.particles}
         onChange={(particles) => choose({ particles })}
       />
-      <div className={cn(TOGGLES, 'gap-x-8 @lg:col-span-full @lg:grid-cols-2')}>
+      <Choices
+        label='Performance'
+        names={{ off: 'Hidden', fps: 'FPS', all: 'Details' }}
+        options={['off', 'fps', 'all']}
+        value={settings.performance}
+        onChange={(performance) => choose({ performance })}
+      />
+      <div className={cn(TOGGLES, 'gap-x-8 @lg:col-span-full @lg:grid-cols-3')}>
         {SHOWN.map(([key, label]) => (
           <Toggle key={key} label={label} value={settings[key]} onChange={(on) => choose({ [key]: on })} />
         ))}

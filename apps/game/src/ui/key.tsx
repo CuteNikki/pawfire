@@ -55,15 +55,16 @@ export function MenuKey({ action }: { action: Action }) {
   return name && <Key>{name}</Key>;
 }
 
+/** Something small in the corner of a round button. */
+export const CORNER =
+  'pointer-events-none absolute -right-1 -bottom-1.5 rounded-sm border border-input bg-muted px-1 font-sans text-xs leading-tight font-bold text-muted-foreground tabular-nums';
+
 /** It in the corner of a round button. */
 export function CornerKey({ action }: { action: Action }) {
   const name = useShownKey(action);
   if (!name) return null;
   return (
-    <kbd
-      aria-hidden
-      className='pointer-events-none absolute -right-1 -bottom-1.5 rounded-sm border border-input bg-muted px-1 font-sans text-xs leading-tight font-bold text-muted-foreground'
-    >
+    <kbd aria-hidden className={CORNER}>
       {name}
     </kbd>
   );

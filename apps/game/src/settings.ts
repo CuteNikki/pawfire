@@ -18,7 +18,8 @@ export interface Settings {
   animals: boolean;
   /** How many frames there are in a second at most. */
   frames: '30' | '60' | 'all';
-  showFps: boolean;
+  /** What to show about how well it runs. */
+  performance: 'off' | 'fps' | 'all';
   /** What the sky looks like for this player alone, or as it is at the camp. */
   time: 'camp' | 'sunrise' | 'noon' | 'evening' | 'sunset' | 'night';
   weather: 'camp' | Weather;
@@ -137,7 +138,7 @@ export const DEAD_ZONE = { least: 4, usual: 18, most: 50, step: 2 };
 export const DEFAULT_SETTINGS: Settings = {
   ...QUALITIES.high,
   frames: 'all',
-  showFps: false,
+  performance: 'off',
   time: 'camp',
   weather: 'camp',
   season: 'camp',
@@ -230,7 +231,7 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   outlines: [true, false],
   animals: [true, false],
   frames: ['30', '60', 'all'],
-  showFps: [true, false],
+  performance: ['off', 'fps', 'all'],
   time: ['camp', 'sunrise', 'noon', 'evening', 'sunset', 'night'],
   weather: ['camp', ...WEATHERS],
   season: ['camp', ...SEASONS],
@@ -287,6 +288,8 @@ export function parseSettings(saved: unknown, usual = DEFAULT_SETTINGS): Setting
   }
   if ('keys' in saved) settings.keys = parseKeys(saved.keys);
   Object.assign(settings, Object.fromEntries(found));
+  // There were only the frames before
+  if ('showFps' in saved && saved.showFps === true && !('performance' in saved)) settings.performance = 'fps';
   // They were one and the same before
   if ('sensitivity' in saved && !('padSensitivity' in saved)) settings.padSensitivity = settings.sensitivity;
   return settings;

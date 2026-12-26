@@ -536,9 +536,18 @@ export class Session {
     this.game.touch(touch);
   }
 
-  /** Frames drawn in the last second. */
-  get fps() {
-    return this.game.fps;
+  /** How well it runs: the frames, what's in them, and how long the graphics card takes for them. */
+  get performance() {
+    const { frames, card, drawn } = this.game;
+    return { frames, card, drawn };
+  }
+
+  /** How long it takes to the server and back, in ms, once that's known. */
+  get delay() {
+    return this.connection?.delay ?? null;
+  }
+  measureDelay() {
+    this.connection?.ping();
   }
 
   dispose() {

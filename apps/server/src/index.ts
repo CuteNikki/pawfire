@@ -197,6 +197,11 @@ const server = Bun.serve<SocketData>({
     message(socket, message) {
       const event = parseClientEvent(String(message));
       if (!event) return;
+      if (event.type === 'ping') {
+        const pong: ServerEvent = { type: 'pong' };
+        socket.send(JSON.stringify(pong));
+        return;
+      }
       const { data } = socket;
       if (event.type !== 'join') {
         if (event.type === 'ghost' || event.type === 'go-to' || event.type === 'bring' || event.type === 'announce') {

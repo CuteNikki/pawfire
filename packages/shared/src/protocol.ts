@@ -169,6 +169,8 @@ export type ClientEvent =
    */
   | { type: 'sit-down'; table: number; seat: Seat; game: GameName }
   | { type: 'get-up' }
+  /** To know how long an answer takes, which is a `pong`. */
+  | { type: 'ping' }
   /** `at` is how many moves there were before that one, to know which position it's for. */
   | { type: 'play'; move: Move; at: number }
   | { type: 'give-up' }
@@ -199,6 +201,8 @@ export interface VoicePass {
 }
 
 export type ServerEvent =
+  /** The answer to a `ping`. */
+  | { type: 'pong' }
   /** `time` is the server's clock in ms, here and below. */
   | {
       type: 'welcome';
@@ -424,6 +428,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'eat':
     case 'snowball':
     case 'get-up':
+    case 'ping':
     case 'give-up':
       return { type: event.type };
     case 'sit-down': {

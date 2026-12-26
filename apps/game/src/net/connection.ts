@@ -42,6 +42,8 @@ export class Connection {
   private tries = 0;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private welcomed = false;
+  private pingedAt: number | null = null;
+  private lastDelay: number | null = null;
 
   constructor(private handlers: Handlers) {
     this.open();
@@ -49,6 +51,19 @@ export class Connection {
 
   send(event: ClientEvent) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(event));
+  }
+
+  /** Asks the server for an answer, unless one is still on its way. */
+  ping() {
+    if (this.pingedAt !== null || this.socket?.readyState !== WebSocket.OPEN) return;
+    this.pingedAt = performance.now();
+    this.send({ type: 'ping' });
+  }
+
+  /** How long the last answer took, in ms, or how long the next one has been taking if that's more. */
+  get delay() {
+    if (this.lastDelay === null || this.pingedAt === null) return this.lastDelay;
+    return Math.max(this.lastDelay, performance.now() - this.pingedAt);
   }
 
   close() {
@@ -63,6 +78,7 @@ export class Connection {
     const socket = new WebSocket(`${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws`);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
+    this.pingedAt = this.lastDelay = null;
 
     socket.addEventListener('open', () => {
       if (socket === this.socket) this.send(this.handlers.hello(this.welcomed));
@@ -71,6 +87,11 @@ export class Connection {
       if (socket !== this.socket) return;
       const { data } = message as MessageEvent<string | ArrayBuffer>;
       const event = typeof data === 'string' ? (JSON.parse(data) as ServerEvent) : readMoves(data);
+      if (event.type === 'pong') {
+        if (this.pingedAt !== null) this.lastDelay = performance.now() - this.pingedAt;
+        this.pingedAt = null;
+        return;
+      }
       if (event.type === 'welcome') {
         this.welcomed = true;
         this.tries = 0;

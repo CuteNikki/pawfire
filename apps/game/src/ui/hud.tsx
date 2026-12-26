@@ -13,7 +13,6 @@ import { Chat } from './chat';
 import { CHAT_INPUT } from './chat-field';
 import { CookWheel } from './cook-wheel';
 import { EmoteWheel } from './emote-wheel';
-import { Fps } from './fps';
 import { AskingCount } from './friends';
 import { GameWheel } from './game-wheel';
 import { Ghost } from './ghost';
@@ -23,6 +22,7 @@ import { Menu } from './menu';
 import type { MenuPage } from './menu-pages';
 import { OfferButton } from './offer';
 import { PartyList } from './party-list';
+import { Performance } from './performance';
 import { PlayerList } from './player-list';
 import { RoundButton } from './round-button';
 import { SnowHint } from './snow-hint';
@@ -189,7 +189,7 @@ export function Hud({ session }: { session: Session }) {
       {menu === null && <SnowButton session={session} touch={touch} />}
       <SnowHint hidden={menu !== null || wheel !== null} />
 
-      <Fps session={session} />
+      <Performance session={session} />
 
       {/* On phones there is chat in the corner, and thumbs at the bottom */}
       <div className='absolute inset-x-4 top-16 flex flex-col items-center gap-2'>

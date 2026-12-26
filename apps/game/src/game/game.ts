@@ -76,6 +76,7 @@ import { Ambience } from './ambience';
 import { AtTable, PANEL, type AtBoard, type FreeSeat } from './at-table';
 import { Avatar, RemoteAvatar } from './avatar';
 import { Awareness } from './awareness';
+import { CardClock } from './card-clock';
 import { findCastersOnce } from './casters';
 import type { Cat } from './cat';
 import { sinkDepth, SINKING } from './cat-poses';
@@ -90,6 +91,7 @@ import { FarShadows } from './far-shadows';
 import { FindPictures } from './find-pictures';
 import { SUN_ONLY } from './fire-light';
 import { PROUD } from './fishing';
+import { FrameLog } from './frame-log';
 import { feltAt, wayToSnow } from './ground';
 import { extras, fireNear, isHere, land, moveTo, setLit } from './here';
 import { Label, Labels } from './labels';
@@ -369,8 +371,9 @@ export class Game {
   /** Where the camera was before the player's cat had to pose for it. */
   private posing: { yaw: number; pitch: number; distance: number } | null = null;
   private settings = DEFAULT_SETTINGS;
-  /** When the last frames were drawn. */
-  private frames: number[] = [];
+  /** How the last frames went, for those who want to know. */
+  readonly frames = new FrameLog();
+  readonly card = new CardClock(this.renderer.getContext() as WebGL2RenderingContext);
 
   private myId = '';
   private myName = '';
@@ -506,6 +509,8 @@ export class Game {
       { signal: this.listeners.signal },
     );
 
+    // Nothing is drawn while nobody looks
+    document.addEventListener('visibilitychange', () => this.frames.clear(), { signal: this.listeners.signal });
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
     this.resize();
@@ -606,7 +611,14 @@ export class Game {
 
   /** Frames drawn in the last second. */
   get fps() {
-    return this.frames.length;
+    return this.frames.fps(performance.now());
+  }
+
+  /** What there was to draw for the last one, and on how many pixels. */
+  get drawn() {
+    const { info, domElement } = this.renderer;
+    const { triangles, calls } = info.render;
+    return { triangles, calls, width: domElement.width, height: domElement.height };
   }
 
   setMenuSize(left: number, bottom: number, top: number) {
@@ -1335,10 +1347,9 @@ export class Game {
 
   private frame() {
     const now = performance.now();
-    const seconds = Math.min(LONGEST_FRAME, (now - this.lastFrame) / 1000);
+    const gap = now - this.lastFrame;
+    const seconds = Math.min(LONGEST_FRAME, gap / 1000);
     this.lastFrame = now;
-    this.frames.push(now);
-    while ((this.frames[0] ?? now) <= now - 1000) this.frames.shift();
 
     if (this.playing) this.walk(seconds);
     this.look(seconds);
@@ -1431,8 +1442,13 @@ export class Game {
     this.shareShadows(seconds);
     this.portraits.takeWaiting(this.renderer);
     this.findPictures.takeWaiting(this.renderer);
+    const draws = performance.now();
+    this.card.start();
     this.renderer.render(this.scene, this.orbit.camera);
+    this.card.stop();
+    const drawing = performance.now() - draws;
     this.labels.update(this.orbit.camera);
+    this.frames.add(now, gap, performance.now() - now - drawing, drawing);
   }
 
   /** Looks at the board while the player plays. */
