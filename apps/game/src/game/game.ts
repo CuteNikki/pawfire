@@ -511,6 +511,7 @@ export class Game {
 
     // Nothing is drawn while nobody looks
     document.addEventListener('visibilitychange', () => this.frames.clear(), { signal: this.listeners.signal });
+    window.addEventListener('focus', () => this.frames.settle(performance.now()), { signal: this.listeners.signal });
     this.resizes = new ResizeObserver(() => this.resize());
     this.resizes.observe(container);
     this.resize();

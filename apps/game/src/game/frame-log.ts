@@ -2,13 +2,15 @@
 const KEPT = 4096;
 /** How far back it looks for the slowest ones, in ms. */
 const RECENT = 10_000;
+/** How long browsers may take until they're back to their usual speed, once someone returns to the game, in ms. */
+const SETTLES = 1000;
 const SECOND = 1000;
 
 /** How the last frames went. Times are in ms. */
 export interface Frames {
   /** How many there were in the last second. */
   fps: number;
-  /** What that would be if all of them took as long as the slowest hundredth. */
+  /** What that would be if all of them took as long as the slowest hundredth, and the slowest. 0 until that's known. */
   low: number;
   slowest: number;
   /** What it takes for one of them, on average over the last second: everything there is to work out, and then to draw. */
@@ -25,6 +27,8 @@ export class FrameLog {
   private next = 0;
   private count = 0;
   private skips = true;
+  /** From when on slow ones count. */
+  private settledAt = 0;
 
   /** One that began at `time`, which is `gap` after the one before. */
   add(time: number, gap: number, work: number, drawing: number) {
@@ -45,6 +49,14 @@ export class FrameLog {
   clear() {
     this.count = 0;
     this.skips = true;
+  }
+
+  /**
+   * Someone returned to the game at `time`, from another tab or window. How slow it was until then says nothing about
+   * the game, and a few of those frames would be the slowest for as long as it looks back.
+   */
+  settle(time: number) {
+    this.settledAt = time + SETTLES;
   }
 
   /** Where the frames since a time are, the newest first. */
@@ -69,7 +81,8 @@ export class FrameLog {
       work += this.works[at] ?? 0;
       drawing += this.drawings[at] ?? 0;
     }
-    const gaps = Array.from(this.since(now - RECENT), (at) => this.gaps[at] ?? 0).sort((a, b) => b - a);
+    const from = Math.max(now - RECENT, this.settledAt);
+    const gaps = Array.from(this.since(from), (at) => this.gaps[at] ?? 0).sort((a, b) => b - a);
     const slow = gaps.slice(0, Math.ceil(gaps.length / 100));
     const typical = slow.reduce((sum, gap) => sum + gap, 0) / slow.length;
     return {

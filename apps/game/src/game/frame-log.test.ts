@@ -37,6 +37,19 @@ test('being away for a while is not a slow frame', () => {
   expect(log.read(now + 5010)).toMatchObject({ fps: 1, slowest: 10 });
 });
 
+test('what was slow until someone returned does not count, and neither does the moment after', () => {
+  const { log, now } = logOf(Array(100).fill(10));
+  log.settle(now);
+  let time = now;
+  const run = (gap: number, count: number) => {
+    for (let i = 0; i < count; i++) log.add((time += gap), gap, 2, 1);
+  };
+  run(17, 30);
+  expect(log.read(time)).toMatchObject({ low: 0, slowest: 0 });
+  run(3, 300);
+  expect(log.read(time)).toMatchObject({ low: 333, slowest: 3 });
+});
+
 test('there is nothing to tell without any', () => {
   expect(new FrameLog().read(0)).toEqual({ fps: 0, low: 0, slowest: 0, work: 0, drawing: 0 });
 });

@@ -106,11 +106,11 @@ function Details({ session }: { session: Session }) {
     <>
       <p className='flex items-baseline justify-between gap-2 font-bold tabular-nums'>
         <span className='text-sm'>{now.fps} FPS</span>
-        <span className='text-muted-foreground'>1% low: {now.low}</span>
+        <span className='text-muted-foreground'>1% low: {now.low || '-'}</span>
       </p>
       <Graph session={session} />
       <dl className='grid gap-x-4 small:grid-cols-2'>
-        <Row label='Slowest'>{inMs(now.slowest)}</Row>
+        <Row label='Slowest'>{now.slowest ? inMs(now.slowest) : '-'}</Row>
         <Row label='Game'>{inMs(now.work)}</Row>
         <Row label='Drawing'>{inMs(now.drawing)}</Row>
         {canTell && <Row label='GPU'>{now.cardTime === null ? '-' : inMs(now.cardTime)}</Row>}
