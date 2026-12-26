@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { createPortal } from 'react-dom';
 
 import { GAME_NAMES } from '@campfire/shared';
@@ -6,7 +7,7 @@ import type { Offer } from '@/game/game';
 import type { Session } from '@/session';
 import { useStore } from '@/store';
 
-import { ActionKey } from './key';
+import { ActionKey, KEY_IN } from './key';
 import { useKey } from './use-key';
 
 const LABELS: Record<Exclude<Offer['kind'], 'play'>, string> = {
@@ -47,7 +48,7 @@ export function OfferButton({ session, onWheel }: { session: Session; onWheel: (
     <Button
       key={offer.kind}
       variant='secondary'
-      className='pointer-events-auto animate-pop rounded-full bg-card shadow-md'
+      className={cn('pointer-events-auto animate-pop bg-card shadow-md', KEY_IN.pill)}
       onClick={() => (wheel ? onWheel(wheel) : session.takeOffer())}
     >
       <ActionKey action='offer' button='west' />

@@ -1,8 +1,9 @@
+import { cn } from 'cn';
 import { useEffect, useRef, useState } from 'react';
 
 import { useStore } from '@/store';
 
-import { Key } from './key';
+import { Key, KEY_IN } from './key';
 import { useKeyName } from './use-key';
 
 const LEARNED = 'campfire:threw-snowball';
@@ -42,7 +43,12 @@ export function SnowHint({ hidden }: { hidden: boolean }) {
     <div
       className={`absolute inset-x-4 bottom-20 flex justify-center transition-[opacity,visibility] ${isShown ? '' : 'invisible opacity-0'}`}
     >
-      <p className='flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-bold whitespace-nowrap shadow-md'>
+      <p
+        className={cn(
+          'flex items-center gap-2 bg-card py-1.5 pr-4 text-sm font-bold whitespace-nowrap shadow-md',
+          KEY_IN.pill,
+        )}
+      >
         {device === 'pad' ? <Key>Right</Key> : <Key>{key}</Key>}
         {snowball === 'held' ? 'Throw it' : 'Make a snowball'}
       </p>

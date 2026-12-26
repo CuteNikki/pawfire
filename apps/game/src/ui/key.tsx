@@ -33,6 +33,12 @@ function ButtonName({ button }: { button: Button }) {
   return button === 'menu' ? MENU[family] : (NAMES[family][button] ?? button);
 }
 
+/** For what begins with a key: it fills that end, as far from every side, and as round. One for pills, one for small buttons. */
+export const KEY_IN = {
+  pill: 'rounded-full has-[kbd]:pl-1.5 has-[>svg]:has-[kbd]:pl-1.5 [&_kbd]:min-w-6 [&_kbd]:justify-center [&_kbd]:rounded-full',
+  button: 'has-[kbd]:pl-1 [&_kbd]:min-w-6 [&_kbd]:justify-center [&_kbd]:rounded-sm',
+};
+
 /** A key on the keyboard, a button of the controller, or what to do with a finger. */
 export function Key({ children, button }: { children?: string; button?: Button }) {
   return (

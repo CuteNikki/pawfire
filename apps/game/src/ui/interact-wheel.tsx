@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import {
   Ban,
   DoorClosed,
@@ -34,7 +35,7 @@ import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
 import { myRole, useStore, type Asking } from '@/store';
 
-import { ActionKey } from './key';
+import { ActionKey, KEY_IN } from './key';
 import { useKey } from './use-key';
 import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
@@ -193,7 +194,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             {/* Someone is waiting for this, so it's one press away */}
             {(treat || waits) && (
               <Button
-                className='rounded-full shadow-md'
+                className={cn('shadow-md', KEY_IN.pill)}
                 onClick={() => (treat ? session.acceptFood() : session.touch('hug'))}
               >
                 <span className='text-foreground empty:hidden'>
@@ -205,7 +206,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
             )}
             <Button
               variant='secondary'
-              className='max-w-full rounded-full bg-card shadow-md'
+              className={cn('max-w-full bg-card shadow-md', KEY_IN.pill)}
               aria-label={`Interact with ${name}`}
               onClick={() => onOpenChange(true)}
             >
