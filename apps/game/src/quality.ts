@@ -1,7 +1,7 @@
 import { LEVELS, type Settings } from './settings';
 
 /** Fewer frames than this in a second don't feel smooth. */
-const SMOOTH = 50;
+export const SMOOTH = 50;
 /** With a limit, there are never quite as many as that. */
 const OF_LIMIT = 0.85;
 /** How many seconds it takes to settle after a change, and how many tell how it's going. */

@@ -53,8 +53,7 @@ For link previews with a picture, build it with the address it will be at: `PUBL
 
 To try it on a phone in the same network, start it with `bun run phone` instead and open the address it prints under
 `Network`, which begins with `https`. The phone warns about the certificate once, as it's made on your computer: open it anyway, and load it again if nothing happens. That's the
-finished game, as `bun run dev` takes minutes to load there. Changes show after a reload. With `/#bench` behind it, it
-finds out in a minute and a half what takes how long there, and with `/#bench-crowd` in a camp full of players.
+finished game, as `bun run dev` takes minutes to load there. Changes show after a reload.
 
 A day at the camp takes 20 minutes. `/time` in the chat tells what time it is, and `/time night`, `/time 18:30`, `/time stop`
 or `/time go` changes it for everyone there. `/time Tokyo`, or another big city, lets the camp follow the real time there, and `/time here`
@@ -74,6 +73,9 @@ like that after the server has started again, and time has gone on meanwhile.
 
 Settings > Graphics has what matters for slower computers, such as resolution, shadows, plants and frame rate.
 If the game doesn't run smoothly and nothing was picked there yet, it goes down with the quality by itself.
+The benchmark there, also at `/#benchmark`, plays through all kinds of places, weather and crowds by itself, without a server, in
+about three minutes. Its report says how fast each of them ran, what every slow moment went to, and what each part of the game costs. With a problem
+that only one device has, a copy of that is the best place to start.
 Settings > View is about how you like to see the world: a time, weather and season of your own, brightness, colors, and light or dark menus.
 Settings > Controls has the keys, how fast looking around and zooming go,
 the field of view, looking up and down the other way around, and running with one press instead of holding a key. Controllers have a sensitivity, a dead zone,

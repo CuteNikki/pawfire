@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 
 import { startAccount } from './account';
+import { isBenchmark } from './benchmark/address';
 import { startCamps } from './camps';
 import { startFriends } from './friends';
 import { startInterfaceSounds } from './sound/interface';
@@ -18,17 +19,19 @@ if (!root) throw new Error('The page has no #root');
 await document.fonts.load('600 16px "Fredoka Variable"').catch(() => undefined);
 
 startTheme();
-startAccount();
-startCamps();
-startFriends();
 startInterfaceSounds();
 startMessageSounds();
+// It's a page of its own, to go to and to leave
+const isOnBenchmark = isBenchmark();
+window.addEventListener('hashchange', () => isBenchmark() !== isOnBenchmark && location.reload());
+if (!isOnBenchmark) {
+  startAccount();
+  startCamps();
+  startFriends();
+}
+const Page = isOnBenchmark ? (await import('./benchmark/page')).BenchmarkPage : App;
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <Page />
   </StrictMode>,
 );
-
-// The same as `LOOKING_INSIDE`, written out for the file to be left out of the game for everyone
-if ((import.meta.env.DEV || import.meta.env.MODE === 'phone') && location.hash.startsWith('#bench'))
-  void import('./bench').then(({ bench }) => bench(location.hash === '#bench-crowd'));

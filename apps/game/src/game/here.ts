@@ -1,8 +1,11 @@
 import { EVERYONES_CAMP, Extras, Land, landOf, type LandSeed, type Point } from '@campfire/shared';
+import { isBenchmark } from '@/benchmark/address';
 import { readIsland, writeIsland } from '@/storage';
 
+/** The benchmark always begins on the same island, and doesn't change which one the player was on last. */
+const isKept = !isBenchmark();
 /** The island around the player. Whatever is on it reads it from here, as they move to another one now and then. */
-export let land = new Land(readIsland() ?? landOf(EVERYONES_CAMP));
+export let land = new Land((isKept ? readIsland() : null) ?? landOf(EVERYONES_CAMP));
 /** What stands on it for part of the year. */
 export let extras = new Extras(land);
 
@@ -31,5 +34,5 @@ export function moveTo({ size, seed }: LandSeed) {
   land = new Land({ size, seed });
   extras = new Extras(land);
   lit.clear();
-  writeIsland({ size, seed });
+  if (isKept) writeIsland({ size, seed });
 }

@@ -39,6 +39,8 @@ const GAME = process.env.GAME_PORT ?? '3002';
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), linkPreview(), privacyPolicy()],
+  // For the report of the benchmark to say which build it was
+  define: { __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,
