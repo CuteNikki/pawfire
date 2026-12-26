@@ -5,7 +5,7 @@ import { setSettings, useStore } from '@/store';
 import { usePadControls, useTouchControls, type Control } from './controls';
 import { Key } from './key';
 import { KeySettings } from './key-settings';
-import { Choices, OptionGroup } from './options';
+import { Choices, OptionGroup, Toggle } from './options';
 
 /** What everything does that can't be changed. */
 function ControlList({ controls }: { controls: readonly Control[] }) {
@@ -23,7 +23,7 @@ function ControlList({ controls }: { controls: readonly Control[] }) {
 
 /** How the player looks around, and what every key and button does. */
 export function ControlsSettings() {
-  const { sensitivity, fieldOfView, walkSide, run } = useStore((state) => state.settings);
+  const { sensitivity, fieldOfView, walkSide, run, reverseLook } = useStore((state) => state.settings);
   const device = useStore((state) => state.device);
   const isTouch = device === 'touch';
   const pad = usePadControls();
@@ -71,6 +71,13 @@ export function ControlsSettings() {
           onChange={(picked) => setSettings({ run: picked })}
         />
       )}
+      <Toggle
+        label='Reverse up and down'
+        value={reverseLook}
+        onChange={(reversed) => setSettings({ reverseLook: reversed })}
+      >
+        Moving up looks down, and moving down looks up.
+      </Toggle>
       {device === 'keys' && <KeySettings />}
       {device === 'pad' && <ControlList controls={pad} />}
       {isTouch && <ControlList controls={[...touch.first, ...touch.more]} />}

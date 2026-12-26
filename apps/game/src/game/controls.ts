@@ -314,6 +314,8 @@ export class OrbitCamera {
   range = DISTANCE;
   /** How much further than usual the camera turns when the player looks around. */
   sensitivity = 1;
+  /** Whether looking up and down is the other way around. */
+  reversed = false;
   /** Whether it stays right with the player, who may be faster than anyone on foot. */
   keepsUp = false;
   /** Whether it can turn away from the player, up to the sky. */
@@ -384,7 +386,9 @@ export class OrbitCamera {
 
   /** Up and down, in radians. */
   tilt(angle: number) {
-    this.pitch = THREE.MathUtils.clamp(this.pitch + angle, this.looksUp ? PITCH.min : PITCH.low, PITCH.max);
+    // Not next to a menu, where it's the cat that is dragged around
+    const way = this.reversed && !this.spin ? -1 : 1;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + angle * way, this.looksUp ? PITCH.min : PITCH.low, PITCH.max);
   }
 
   /** Closer below 1, further away above it. */
