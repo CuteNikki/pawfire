@@ -10,6 +10,8 @@ export interface Bulb {
   size: number;
   /** How big its glow is, in metres. */
   glow?: number;
+  /** The only way it shines, for one that isn't seen from behind. */
+  faces?: THREE.Vector3;
 }
 
 const GLOW = 0.55;
@@ -67,6 +69,13 @@ export class FairyLights {
         1,
       ),
     );
+    geometry.setAttribute(
+      'faces',
+      new THREE.Float32BufferAttribute(
+        bulbs.flatMap(({ faces }) => (faces ? [...faces] : [0, 0, 0])),
+        3,
+      ),
+    );
     this.glows = new THREE.Points(
       geometry,
       new THREE.ShaderMaterial({
@@ -79,6 +88,7 @@ export class FairyLights {
         vertexShader: `
           attribute float beat;
           attribute float size;
+          attribute vec3 faces;
           uniform float time;
           uniform float bright;
           uniform float pixels;
@@ -89,6 +99,9 @@ export class FairyLights {
             // In front of its bulb, which would hide half of it
             mvPosition.xyz *= 1.0 - 0.15 / max(0.5, -mvPosition.z);
             glow = color * bright * (0.8 + 0.3 * sin(time * 1.7 + beat));
+            // Less and less from the side
+            vec3 way = normalize(cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz);
+            if (dot(faces, faces) > 0.0) glow *= smoothstep(0.45, 0.95, dot(faces, way));
             gl_Position = projectionMatrix * mvPosition;
             gl_PointSize = pixels * size * projectionMatrix[1][1] / max(0.3, -mvPosition.z);
             #include <fog_vertex>

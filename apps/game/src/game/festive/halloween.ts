@@ -6,6 +6,7 @@ import { between, createRandom, type Prop } from '@campfire/shared';
 import type { Bulb } from '../fairy-lights';
 import { overTrees, waysAround } from '../flyways';
 import { land } from '../here';
+import { fogUniforms, LOST_IN_FOG } from '../in-fog';
 import { changeShader } from '../scatter';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
@@ -137,7 +138,15 @@ const skin = (face: Carving, shines: boolean) =>
         context.fillRect((i - 0.22) * rib, 0, 0.44 * rib, 1024);
       }
     }
-    carve(context, face, [1024, 500], 330, shines ? null : '#a8480f');
+    const at: [number, number] = [1024, 500];
+    if (shines) {
+      // The light inside gets through the skin around the holes
+      context.shadowColor = '#ff6a14';
+      context.shadowBlur = 130;
+      carve(context, face, at, 330, null);
+      context.shadowBlur = 0;
+    }
+    carve(context, face, at, 330, shines ? null : '#a8480f');
   });
 const SKINS = [HAPPY, SLY].map((face) => once(() => ({ map: skin(face, false), emissiveMap: skin(face, true) })));
 
@@ -592,27 +601,95 @@ class Bats implements Moving {
   }
 }
 
-/** The light that falls out of the pumpkins. */
+/** The glow in front of the faces above the ground, for whoever looks into them. */
 function bulbs(props: readonly Prop[]): Bulb[] {
   const glow = (prop: Prop, spot: THREE.Vector3, size: number): Bulb => ({
     at: placed(prop, spot),
     color: '#ff8a1e',
     size: 0.001,
     glow: size,
+    faces: at(sin(prop.rotation), 0, cos(prop.rotation)),
   });
   return props.flatMap((prop) => {
-    if (prop.kind === 'lanternPole')
-      return [glow(prop, at(LANTERN.x, LANTERN.y, LANTERN.z + LANTERN.radius + 0.04), 1.3)];
-    if (prop.kind === 'grinningTree') return [glow(prop, at(0, FACE.y, 0.5), 1.5)];
-    if (prop.kind !== 'pumpkins') return [];
-    return PILE.map(({ x, z, radius, turn }) =>
-      glow(
-        prop,
-        at(x + sin(turn) * (radius + 0.04), lying(radius) * 1.25, z + cos(turn) * (radius + 0.04)),
-        radius * 2.4,
-      ),
-    );
+    if (prop.kind === 'lanternPole') return [glow(prop, at(LANTERN.x, LANTERN.y, LANTERN.z + LANTERN.radius), 1.3)];
+    return prop.kind === 'grinningTree' ? [glow(prop, at(0, FACE.y, 0.5), 1.5)] : [];
   });
+}
+
+/** How far the light of a pumpkin gets on the ground, for how big it is, and how far that of the tree does, in metres. */
+const SPILLS = { pumpkin: 4.2, tree: 3 };
+/** The light that falls out of the pumpkins on the ground in front of them. */
+class Spill implements Moving {
+  readonly root: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private uniforms = { ...fogUniforms(), bright: { value: 0 } };
+
+  constructor(props: readonly Prop[]) {
+    const spots = props.flatMap((prop) => {
+      if (prop.kind === 'grinningTree') return [{ prop, x: 0, z: 0, turn: 0, reach: SPILLS.tree }];
+      if (prop.kind !== 'pumpkins') return [];
+      return PILE.map(({ x, z, radius, turn }) => ({ prop, x, z, turn, reach: radius * SPILLS.pumpkin }));
+    });
+    const pieces = spots.map(({ prop, x, z, turn, reach }) => {
+      // Ahead of it, and as far to both sides
+      const piece = new THREE.PlaneGeometry(2, 1, 16, 8).rotateX(-PI / 2).translate(0, 0, 0.5);
+      const position = piece.getAttribute('position');
+      const ways: number[] = [];
+      for (let i = 0; i < position.count; i++) {
+        const [aside, ahead] = [position.getX(i), position.getZ(i)];
+        ways.push(aside, ahead);
+        const way = at(aside * reach, 0, ahead * reach).applyAxisAngle(at(0, 1, 0), turn);
+        const spot = placed(prop, way.add(at(x, 0, z)));
+        position.setXYZ(i, spot.x, land.terrainHeight(spot.x, spot.z) + 0.02, spot.z);
+      }
+      for (const name of ['uv', 'normal']) piece.deleteAttribute(name);
+      return piece.setAttribute('way', new THREE.Float32BufferAttribute(ways, 2));
+    });
+    this.root = new THREE.Mesh(
+      mergeGeometries(pieces),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+        blending: THREE.AdditiveBlending,
+        fog: true,
+        uniforms: this.uniforms,
+        vertexShader: `
+          attribute vec2 way;
+          varying vec2 from;
+          #include <fog_pars_vertex>
+          void main() {
+            from = way;
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mvPosition;
+            #include <fog_vertex>
+          }`,
+        fragmentShader: `
+          uniform float bright;
+          varying vec2 from;
+          #include <fog_pars_fragment>
+          void main() {
+            float far = length(from);
+            float light = pow(max(0.0, 1.0 - far), 1.5) * smoothstep(0.1, 1.0, from.y / max(far, 1e-3));
+            gl_FragColor = vec4(vec3(1.0, 0.36, 0.06) * light * bright, 1.0);
+            #include <colorspace_fragment>
+            ${LOST_IN_FOG}
+          }`,
+      }),
+    );
+  }
+
+  update({ now, dark }: Moment) {
+    // Like a candle
+    this.uniforms.bright.value = dark * (0.2 + 0.02 * sin(now / 230) + 0.015 * sin(now / 97));
+    this.root.visible = dark > 0;
+  }
+
+  dispose() {
+    disposeTree(this.root);
+    this.root.material.dispose();
+  }
 }
 
 export const HALLOWEEN: Festivity = {
@@ -622,5 +699,5 @@ export const HALLOWEEN: Festivity = {
     from: { lanternPole: at(0, TIED, 0), grinningTree: TREE_TOP },
   },
   bulbs,
-  moving: (props) => [new Ghosts(props), new Bats()],
+  moving: (props) => [new Ghosts(props), new Bats(), new Spill(props)],
 };
