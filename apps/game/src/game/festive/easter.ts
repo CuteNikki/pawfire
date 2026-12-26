@@ -257,8 +257,8 @@ function boughAt({ turn, out, high }: Bough) {
 const EGG = 0.2;
 const EGG_TOP = EGG * 1.25;
 const STRING = 0.01;
-/** The leaves of a clump start this far above its lower side, in metres. */
-const COVERED = 0.23;
+/** Strings start this far above the lower side of a clump, in metres: deep enough in its leaves for no loose string to show its end. */
+const COVERED = 0.32;
 /** Where the eggs hang: from just inside the blossoms at `from`, down to the middle of an egg `length` metres below. */
 const HANGING = BOUGHS.flatMap((bough) => {
   const { way, tip } = boughAt(bough);
@@ -319,11 +319,12 @@ function makeEggTree() {
   return tree;
 }
 
-const DOWN = at(0, -1, 0);
-/** How many straight pieces a string that hangs loose is made of. */
-const PIECES = 6;
+const UP = at(0, 1, 0);
+/** How many straight pieces a string is drawn with. They reach into each other a little, for no gaps where it bends. */
+const PIECES = 20;
+const OVERLAP = STRING * 0.6;
 /** The blossoms stop the eggs this far below where their strings start, in metres. */
-const STOPPED = 0.52;
+const STOPPED = COVERED + 0.29;
 
 /** The painted eggs on the tree. They swing when someone jumps into them. */
 class HangingEggs implements Moving {
@@ -335,7 +336,16 @@ class HangingEggs implements Moving {
 
   constructor(tree: Prop) {
     this.hanging = new Danglings(
-      HANGING.map(({ from, length }) => new Dangling(placed(tree, from.clone()), length, (EGG + EGG_TOP) / 2, STOPPED)),
+      HANGING.map(
+        ({ from, length }) =>
+          new Dangling({
+            from: placed(tree, from.clone()),
+            length,
+            radius: (EGG + EGG_TOP) / 2,
+            top: EGG_TOP,
+            lowest: STOPPED,
+          }),
+      ),
     );
     this.eggs = HANGING.map((_, i) => makeEgg(EGG, i, i * 2.4));
     this.strings = new THREE.InstancedMesh(
@@ -359,26 +369,19 @@ class HangingEggs implements Moving {
     const way = new THREE.Vector3();
     const [start, end] = [new THREE.Vector3(), new THREE.Vector3()];
     const piece = new THREE.Object3D();
-    this.hanging.all.forEach(({ at: middle, from, length }, i) => {
-      way.copy(middle).sub(from).normalize();
+    this.hanging.all.forEach(({ at: middle, string, tied }, i) => {
       const egg = this.eggs[i];
       egg?.position.copy(middle);
-      egg?.quaternion.setFromUnitVectors(DOWN, way);
-      const far = middle.distanceTo(from) - EGG_TOP;
-      // A loose string is longer than the way it goes, and hangs out to one side
-      const loose = Math.sqrt(max(0, 0.375 * far * (length - EGG_TOP - far)));
-      const side = at(1, 0, 0).addScaledVector(way, -way.x).normalize();
-      const along = (spot: THREE.Vector3, share: number) =>
-        spot
-          .copy(from)
-          .addScaledVector(way, far * share)
-          .addScaledVector(side, loose * 4 * share * (1 - share));
+      egg?.quaternion.setFromUnitVectors(UP, way.copy(tied).sub(middle).normalize());
+      const path = new THREE.CatmullRomCurve3([...string]);
+      path.getPoint(0, end);
       for (let k = 0; k < PIECES; k++) {
-        along(start, k / PIECES);
-        along(end, (k + 1) / PIECES);
+        start.copy(end);
+        path.getPoint((k + 1) / PIECES, end);
+        way.copy(start).sub(end);
         piece.position.copy(start).lerp(end, 0.5);
-        piece.scale.y = start.distanceTo(end);
-        piece.quaternion.setFromUnitVectors(DOWN, end.sub(start).normalize());
+        piece.scale.y = way.length() + OVERLAP;
+        piece.quaternion.setFromUnitVectors(UP, way.normalize());
         piece.updateMatrix();
         this.strings.setMatrixAt(i * PIECES + k, piece.matrix);
       }

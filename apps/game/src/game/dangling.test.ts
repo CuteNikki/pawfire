@@ -7,7 +7,8 @@ import { Dangling, Danglings } from './dangling';
 
 const FRAME = 1 / 60;
 const LENGTH = 0.8;
-const egg = (x = 0) => new Dangling(new THREE.Vector3(x, 3.2, 0), LENGTH, 0.22, 0.3);
+const egg = (x = 0) =>
+  new Dangling({ from: new THREE.Vector3(x, 3.2, 0), length: LENGTH, radius: 0.22, top: 0.25, lowest: 0.3 });
 const aside = ({ at, from }: Dangling) => Math.hypot(at.x - from.x, at.z - from.z);
 /** Lets some time pass and calls something after every frame of it. */
 function wait(hanging: Danglings, seconds: number, players: { x: number; y: number; z: number }[], each = () => {}) {
@@ -80,6 +81,39 @@ describe('things on strings', () => {
         const y = THREE.MathUtils.clamp(one.at.y, player.y + 0.35, player.y + PLAYER_HEIGHT - 0.2);
         expect(one.at.distanceTo(new THREE.Vector3(player.x, y, player.z))).toBeGreaterThan(0.35 + 0.22 - 0.12);
       }
+    }
+  });
+
+  test('have a string that gets loose, and trembles before it is straight again', () => {
+    for (const seconds of [1 / 360, 1 / 144, 1 / 60, 1 / 30]) {
+      const one = egg();
+      const hanging = new Danglings([one]);
+      const player = { x: 0.1, y: 0.6, z: 0 };
+      const { from, string, at, tied } = one;
+      /** How far the string is from being straight. */
+      const bent = () => {
+        const line = new THREE.Line3(from, tied);
+        return Math.max(
+          ...string.map((point) => point.distanceTo(line.closestPointToPoint(point, true, new THREE.Vector3()))),
+        );
+      };
+      let [loosest, trembling, tight] = [0, 0, 0];
+      for (let time = 0; time < 20; time += seconds) {
+        if (time < 0.2) player.y += 3 * seconds;
+        else player.y = 0;
+        hanging.update(seconds, [player]);
+        const long = string.slice(1).reduce((sum, point, i) => sum + point.distanceTo(string[i] ?? point), 0);
+        expect(long).toBeLessThan((LENGTH - 0.25) * 1.15);
+        expect(string[0]?.distanceTo(from)).toBe(0);
+        expect(tied.distanceTo(at)).toBeCloseTo(0.25);
+        const isTight = at.distanceTo(from) > LENGTH - 0.001;
+        if (!isTight) loosest = Math.max(loosest, bent());
+        tight = isTight ? tight + seconds : 0;
+        if (tight > 0.05 && tight < 0.15) trembling = Math.max(trembling, bent());
+      }
+      expect(loosest).toBeGreaterThan(0.05);
+      expect(trembling).toBeGreaterThan(0.01);
+      expect(bent()).toBeLessThan(0.0001);
     }
   });
 
