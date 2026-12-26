@@ -326,6 +326,8 @@ export async function bench(crowded: boolean) {
   for (const [name, without] of all.filter(([name]) => TRIED.has(name))) {
     say(`Playing without: ${name}`, true);
     const back = without();
+    // New shaders have to be made for some of them, which isn't what this is about
+    measure(inside, FRAMES.before);
     tried.push({ name, fps: fpsOf((await play(inside, PLAYS.short, move)).gaps) });
     back();
   }
@@ -384,6 +386,7 @@ export async function bench(crowded: boolean) {
       ...rows.toSorted((a, b) => b.all - a.all).map((row) => `${inMs(row.all)} ${inMs(row.busy)}  ${row.name}`),
       '',
       navigator.userAgent,
+      ...(isSecureContext ? [] : ['', 'Not opened with https, so Safari runs all of it many times slower.']),
     ].join('\n'),
   );
 }
