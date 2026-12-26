@@ -14,6 +14,8 @@ interface Timer {
 export class CardClock {
   /** What a frame takes about now, in ms, once that's known. */
   time: number | null = null;
+  /** Hears about each frame that was measured, in ms. */
+  onTime: (time: number) => void = () => {};
   private timer: Timer | null;
   private isOn = false;
   private waiting: WebGLQuery[] = [];
@@ -56,7 +58,10 @@ export class CardClock {
     const isOff = gl.getParameter(timer.GPU_DISJOINT_EXT) as boolean;
     for (let [first] = waiting; first && gl.getQueryParameter(first, gl.QUERY_RESULT_AVAILABLE); [first] = waiting) {
       const time = (gl.getQueryParameter(first, gl.QUERY_RESULT) as number) / NANOSECONDS;
-      if (!isOff) this.time = this.time === null ? time : this.time + (time - this.time) * WEIGHT;
+      if (!isOff) {
+        this.time = this.time === null ? time : this.time + (time - this.time) * WEIGHT;
+        this.onTime(time);
+      }
       gl.deleteQuery(first);
       waiting.shift();
     }

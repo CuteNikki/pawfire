@@ -46,5 +46,8 @@ export function stopMakingShapes() {
   worker = null;
 }
 
+/** Whether there's still something being made. */
+export const isMakingShapes = () => worker !== null;
+
 /** Whether a character can be shown without waiting for its shape, or there's nothing left to wait for. */
 export const isShapeMade = ({ species, hat }: Look) => !worker || catShapes.has(species, isCovered(hat));

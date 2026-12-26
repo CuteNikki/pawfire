@@ -47,6 +47,9 @@ let worker: Worker | null = null;
 const waiting = new Map<number, (index: SimplerIndex['index']) => void>();
 let lastId = 0;
 
+/** How many simpler shapes are still being made. */
+export const shapesWaiting = () => waiting.size;
+
 function startWorker() {
   const started = new Worker(new URL('./simpler-worker.ts', import.meta.url), { type: 'module' });
   started.onmessage = ({ data: { id, index } }: MessageEvent<SimplerIndex>) => {
