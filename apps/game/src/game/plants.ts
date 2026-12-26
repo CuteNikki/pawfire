@@ -84,9 +84,9 @@ const SIZES = {
   roses: { spring: 0, summer: 0, fall: 0, winter: 1 },
 } as const satisfies Record<string, Record<Nature, number>>;
 
-/** A plant that loses petals or leaves when someone walks through it. */
+/** A plant that rustles when someone walks through it, and loses petals or leaves. Reeds lose nothing. */
 export interface Loose extends Spot {
-  kind: 'petal' | 'leaf';
+  kind: 'petal' | 'leaf' | 'reed';
   colors: readonly string[];
   radius: number;
 }
@@ -702,7 +702,7 @@ const isAtDeck = (spot: Spot, margin: number) =>
 const isBathed = ({ x, z }: Spot) => land.onStrand(x, z) > 0 || land.campDistance(x, z) < REEDS_FROM;
 const REEDS_FROM = 6;
 
-function makeReeds(room: Room, air: Air) {
+function makeReeds(room: Room, air: Air, found: Loose[]) {
   const random = createRandom(45);
   const parts = Array.from({ length: 9 }, (_, i) => {
     const height = 0.6 + (i % 4) * 0.13;
@@ -736,8 +736,10 @@ function makeReeds(room: Room, air: Air) {
       const spot = inBeds();
       if (!spot || !fits(spot, [0.02, 0.5])) return false;
       if (!room.take(spot, 0.15)) return false;
-      place(matrix, spot, random() * Math.PI * 2, between(random, 0.8, 1.3));
+      const scale = between(random, 0.8, 1.3);
+      place(matrix, spot, random() * Math.PI * 2, scale);
       color.set('#fff').multiplyScalar(between(random, 0.92, 1.08));
+      found.push({ ...spot, y: spot.y + 0.4 * scale, kind: 'reed', colors: [], radius: 0.15 * scale });
       return true;
     },
     { far: FAR.reeds },
@@ -881,7 +883,7 @@ export class Plants {
   readonly root = new THREE.Group();
   /** The tops of all flowers that are shown. */
   readonly flowers: Spot[] = [];
-  /** Everything that loses something when it's touched, of what is shown, by the square it's in. */
+  /** Everything that rustles when it's touched, of what is shown, by the square it's in. */
   private loose = new Map<number, Loose[]>();
   private all: { crowd: Crowd; loose: Loose[]; sizes: Record<Nature, number> | null }[];
   private amount = 1;
@@ -922,7 +924,7 @@ export class Plants {
       add((found) => makeDaisies(room, air, found, taken), SIZES.daisies),
       add((found) => makeLavender(room, air, found, taken), SIZES.lavender),
       add(() => makeFerns(room, air), SIZES.ferns),
-      add(() => makeReeds(room, air)),
+      add((found) => makeReeds(room, air, found)),
       add(() => makePebbles(room)),
       add(() => makeShells(room, false)),
       add(() => makeShells(room, true)),
@@ -961,7 +963,7 @@ export class Plants {
     for (const { crowd } of this.all) crowd.dispose();
   }
 
-  /** What loses something when it's touched, close to a spot. */
+  /** What rustles when it's touched, close to a spot. */
   looseNear(x: number, z: number) {
     return AROUND.flatMap(([dx, dz]) => this.loose.get(squareOf(x + dx, z + dz)) ?? []);
   }

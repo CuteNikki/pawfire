@@ -5,7 +5,7 @@ import { between, surfaceAt, type Nature, type Pose } from '@campfire/shared';
 import { Footprints } from './footprints';
 import { feltAt } from './ground';
 import { land } from './here';
-import { grassColor, type Plants } from './plants';
+import { grassColor, type Loose, type Plants } from './plants';
 import { litFromAbove, sameFromBehind, type Spot } from './scatter';
 import { BLOSSOM, drawn, FALL_LEAVES, GOLDEN, lotOf, shareOf } from './seasons';
 import { SETTLED } from './settled';
@@ -175,8 +175,8 @@ export interface Feet {
   brush: (pose: Pose, amount: number) => void;
 }
 
-/** What flowers sound like next to bushes, and leaves on the ground. */
-const PETALS = 0.3;
+/** How loud plants are when someone gets through them, and leaves on the ground. */
+const RUSTLES = { leaf: 1, petal: 0.3, reed: 0.3 } as const satisfies Record<Loose['kind'], number>;
 const LITTER = 0.45;
 
 /** Dust and grass from under everyone's feet, what comes off plants, and leaves falling from the trees. */
@@ -364,7 +364,8 @@ export class Particles {
     for (const plant of this.plants.looseNear(x, z)) {
       const distance = Math.hypot(plant.x - x, plant.z - z);
       if (distance > plant.radius + TOUCH || y > plant.y + 0.2 || y < plant.y - 1.5) continue;
-      amount = Math.max(amount, plant.kind === 'leaf' ? 1 : PETALS);
+      amount = Math.max(amount, RUSTLES[plant.kind]);
+      if (plant.kind === 'reed') continue;
       if (random() > 0.15 + effort * 0.45) continue;
       const at = new THREE.Vector3(plant.x, plant.y, plant.z).lerp(
         new THREE.Vector3(x, y + 0.3, z),
