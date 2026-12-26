@@ -1412,6 +1412,7 @@ export class Game {
         dark: this.sky.dark,
         height: this.renderer.domElement.height,
         animals: this.world.creatures.areOut,
+        visitors,
       },
       this.orbit.camera.position,
     );

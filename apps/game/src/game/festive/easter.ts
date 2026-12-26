@@ -5,13 +5,28 @@ import { between, createRandom, type Prop } from '@campfire/shared';
 
 import { castShadows } from '../casters';
 import { Crowd } from '../crowd';
+import { Dangling, Danglings } from '../dangling';
 import { SUN_ONLY } from '../fire-light';
 import { clump } from '../plants';
 import { isFree, onGround, randomSpot, sameFromBehind, seeThrough, type Air, type Spot } from '../scatter';
 import type { Looking } from '../scenery';
 import { join, sculpt, stick, type Field, type Vector } from '../sculpt';
 import { drawn, outlined, thinner, toon } from '../toon';
-import { at, ball, CREAM, crooked, once, part, standing, striped, TIED, type Festivity, type Moving } from './parts';
+import {
+  at,
+  ball,
+  CREAM,
+  crooked,
+  once,
+  part,
+  placed,
+  standing,
+  striped,
+  TIED,
+  type Festivity,
+  type Moment,
+  type Moving,
+} from './parts';
 
 const { cos, max, PI, sin } = Math;
 const PINK = '#ff9fc0';
@@ -207,8 +222,8 @@ interface Bough {
   high: number;
   /** How big the clump of blossoms at its end is. */
   size: number;
-  /** The eggs below that: how far they are from its middle to the side and outwards, and how far below the blossoms. */
-  eggs: readonly (readonly [aside: number, out: number, down: number])[];
+  /** The eggs below that: how far they are from its middle to the side and outwards, and how high above the ground, for a jump to reach them. */
+  eggs: readonly (readonly [aside: number, out: number, high: number])[];
 }
 const BOUGHS: readonly Bough[] = [
   // All around, low enough to see the eggs from close by
@@ -218,8 +233,8 @@ const BOUGHS: readonly Bough[] = [
     high: 3.95 + ((i * 2) % 3) * 0.2,
     size: 1.4 - (i % 2) * 0.12,
     eggs: [
-      [-0.5, 0.2, 0.42 - (i % 2) * 0.14],
-      [0.45, 0.35, 0.2 + (i % 3) * 0.12],
+      [-0.5, 0.2, 2.28 + (i % 2) * 0.14],
+      [0.45, 0.35, 2.52 - (i % 3) * 0.1],
     ],
   })),
   ...[0.75, 2.85, 4.9].map((turn, i): Bough => ({
@@ -232,18 +247,45 @@ const BOUGHS: readonly Bough[] = [
   { turn: 0, out: 0.05, high: 5.95, size: 1.35, eggs: [] },
 ];
 
-/** A big tree in blossom, with painted eggs on all of its branches. */
+/** Which way a bough goes, and where it ends. */
+function boughAt({ turn, out, high }: Bough) {
+  const way = at(sin(turn), 0, cos(turn));
+  return { way, tip: way.clone().multiplyScalar(out).setY(high) };
+}
+
+/** How big the eggs on it are, in metres from their middle to their sides, and how far it is from there to their strings. */
+const EGG = 0.2;
+const EGG_TOP = EGG * 1.25;
+const STRING = 0.01;
+/** The leaves of a clump start this far above its lower side, in metres. */
+const COVERED = 0.23;
+/** Where the eggs hang: from just inside the blossoms at `from`, down to the middle of an egg at `high`. */
+const HANGING = BOUGHS.flatMap((bough) => {
+  const { way, tip } = boughAt(bough);
+  const across = at(way.z, 0, -way.x);
+  return bough.eggs.map(([aside, out, high]) => {
+    const deep = Math.sqrt(max(0, 1 - aside ** 2 - out ** 2)) * bough.size * FLAT;
+    const from = tip
+      .clone()
+      .addScaledVector(across, aside * bough.size)
+      .addScaledVector(way, out * bough.size)
+      .setY(tip.y - deep + COVERED);
+    return { from, high };
+  });
+});
+
+/** A big tree in blossom, for painted eggs to hang from. */
 function makeEggTree(_: Prop, air: Air) {
   const random = createRandom(405);
-  const boughs = BOUGHS.map(({ turn, out, high, ...bough }) => {
-    const way = at(sin(turn), 0, cos(turn));
-    const tip = way.clone().multiplyScalar(out).setY(high);
+  const boughs = BOUGHS.map((bough) => {
+    const { out, high, size } = bough;
+    const { way, tip } = boughAt(bough);
     // Up along the trunk first, and then outwards
     const bend = way
       .clone()
       .multiplyScalar(out * 0.5)
       .setY(2.4 + (high - 2.4) * 0.62);
-    return { ...bough, way, bend, tip };
+    return { size, way, bend, tip };
   });
   const wood: Field = join(
     0.16,
@@ -277,30 +319,81 @@ function makeEggTree(_: Prop, air: Air) {
   leafy.receiveShadow = true;
   const tree = new THREE.Group();
   tree.add(leafy);
-
-  const threads: THREE.BufferGeometry[] = [];
-  boughs.forEach(({ way, tip, size, eggs }, i) => {
-    const across = at(way.z, 0, -way.x);
-    eggs.forEach(([aside, out, down], k) => {
-      const spot = tip
-        .clone()
-        .addScaledVector(across, aside * size)
-        .addScaledVector(way, out * size);
-      // From inside the clump to below it
-      const length = Math.sqrt(max(0, 1 - aside ** 2 - out ** 2)) * size * FLAT + down;
-      threads.push(
-        part(new THREE.CylinderGeometry(0.01, 0.01, length, 5).translate(spot.x, spot.y - length / 2, spot.z), CREAM),
-      );
-      const egg = makeEgg(EGG, i * 2 + k, random() * PI * 2);
-      egg.position.copy(spot).setY(spot.y - length - EGG * 1.25);
-      tree.add(egg);
-    });
-  });
-  tree.add(new THREE.Mesh(mergeGeometries(threads), toon({ vertexColors: true })));
   return tree;
 }
-/** How big the eggs on it are, in metres from their middle to their sides. */
-const EGG = 0.2;
+
+const DOWN = at(0, -1, 0);
+/** How many straight pieces a string that hangs loose is made of. */
+const PIECES = 6;
+/** The blossoms stop the eggs this far below where their strings start, in metres. */
+const STOPPED = 0.52;
+
+/** The painted eggs on the tree. They swing when someone jumps into them. */
+class HangingEggs implements Moving {
+  readonly root = new THREE.Group();
+  private hanging: Danglings;
+  private eggs: THREE.Object3D[];
+  private strings: THREE.InstancedMesh;
+
+  constructor(tree: Prop) {
+    this.hanging = new Danglings(
+      HANGING.map(
+        ({ from, high }) => new Dangling(placed(tree, from.clone()), from.y - high, (EGG + EGG_TOP) / 2, STOPPED),
+      ),
+    );
+    this.eggs = HANGING.map((_, i) => makeEgg(EGG, i, i * 2.4));
+    this.strings = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(STRING, STRING, 1, 5),
+      toon({ color: CREAM }),
+      HANGING.length * PIECES,
+    );
+    this.root.add(...this.eggs, this.strings);
+    this.root.traverse((one) => one.layers.set(SUN_ONLY));
+    this.hang();
+    // Room for them to swing
+    this.strings.computeBoundingSphere();
+    if (this.strings.boundingSphere) this.strings.boundingSphere.radius += 1;
+  }
+
+  update({ seconds, visitors }: Moment) {
+    if (this.hanging.update(seconds, visitors)) this.hang();
+  }
+
+  private hang() {
+    const way = new THREE.Vector3();
+    const [start, end] = [new THREE.Vector3(), new THREE.Vector3()];
+    const piece = new THREE.Object3D();
+    this.hanging.all.forEach(({ at: middle, from, length }, i) => {
+      way.copy(middle).sub(from).normalize();
+      const egg = this.eggs[i];
+      egg?.position.copy(middle);
+      egg?.quaternion.setFromUnitVectors(DOWN, way);
+      const far = middle.distanceTo(from) - EGG_TOP;
+      // A loose string is longer than the way it goes, and hangs out to one side
+      const loose = Math.sqrt(max(0, 0.375 * far * (length - EGG_TOP - far)));
+      const side = at(1, 0, 0).addScaledVector(way, -way.x).normalize();
+      const along = (spot: THREE.Vector3, share: number) =>
+        spot
+          .copy(from)
+          .addScaledVector(way, far * share)
+          .addScaledVector(side, loose * 4 * share * (1 - share));
+      for (let k = 0; k < PIECES; k++) {
+        along(start, k / PIECES);
+        along(end, (k + 1) / PIECES);
+        piece.position.copy(start).lerp(end, 0.5);
+        piece.scale.y = start.distanceTo(end);
+        piece.quaternion.setFromUnitVectors(DOWN, end.sub(start).normalize());
+        piece.updateMatrix();
+        this.strings.setMatrixAt(i * PIECES + k, piece.matrix);
+      }
+    });
+    this.strings.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose() {
+    this.strings.dispose();
+  }
+}
 
 const POLE = { high: TIED + 0.08, radius: 0.08 };
 function makePole() {
@@ -381,5 +474,8 @@ export const EASTER: Festivity = {
     colors: ['#ff8fb5', '#ffe07a', '#8fe3b8', '#93cdfa', '#c9a6ff'],
     from: { eggTree: at(0, TIED, 0), ribbonPole: at(0, TIED, 0) },
   },
-  moving: () => [new Hidden()],
+  moving: (props) => [
+    new Hidden(),
+    ...props.filter(({ kind }) => kind === 'eggTree').map((tree) => new HangingEggs(tree)),
+  ],
 };

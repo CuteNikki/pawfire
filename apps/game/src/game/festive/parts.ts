@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { Prop, PropKind } from '@campfire/shared';
 
+import type { Visitor } from '../creatures';
 import type { Bulb } from '../fairy-lights';
 import { painted } from '../painted';
 import type { Air } from '../scatter';
@@ -28,6 +29,8 @@ export interface Moment {
   height: number;
   /** Whether animals are shown. */
   animals: boolean;
+  /** Everyone on the island. */
+  visitors: readonly Visitor[];
 }
 /** Something that doesn't just stand there. */
 export interface Moving {
