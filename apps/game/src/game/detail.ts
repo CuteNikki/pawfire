@@ -109,15 +109,20 @@ function withTriangles(shape: THREE.BufferGeometry, index: SimplerIndex['index']
 
 /** How much of the world a pixel covers a metre away from the camera, in metres. */
 let pixel = 0;
+/** The same for those the picture is really drawn with. */
+let drawnPixel = 0;
 /** The same on a usual screen, 1080 pixels high, which all distances for details are meant for. */
 const USUAL_PIXEL = (2 * Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW.usual / 2))) / 1080;
 
 /**
  * At the start of every frame, with the camera and how many pixels high the picture is. On phones and other fine
- * screens that's the larger pixels that pages are measured in, as nobody can make out more than those.
+ * screens that's the larger pixels that pages are measured in, as nobody can make out more than those. `drawn` is how
+ * many it's really drawn with, for the pictures on characters: blurred ones would show.
  */
-export function startDetail({ fov }: THREE.PerspectiveCamera, height: number) {
-  pixel = (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2))) / height;
+export function startDetail({ fov }: THREE.PerspectiveCamera, height: number, drawn = height) {
+  const high = 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  pixel = high / height;
+  drawnPixel = high / drawn;
 }
 
 /** How much of the world a pixel covers this far away, in metres. */
@@ -156,8 +161,14 @@ export const detailedShape = (shape: THREE.BufferGeometry, level: number) =>
 export const shareAt = (level: number) => (LEVELS[level] ?? LEVELS[0]).share;
 /** How fine the pictures of whoever is far away are: see `finenessAt`. */
 export const FAR_AWAY = 1 / 4;
-/** How many of the pixels of its pictures a character needs at a level, in both directions. */
-export const finenessAt = (level: number) => (level < 2 ? 1 : level === 2 ? 1 / 2 : FAR_AWAY);
+const FINENESSES = [FAR_AWAY, 1 / 2, 1] as const;
+/** How many pixels a metre of a character's face has in its finest pictures, and how many of them each one on the screen needs. */
+const FACE = { pixels: 1700, each: 1.5 };
+/** How many of the pixels of its pictures a character needs this far away, in metres, as a share in both directions. */
+export function finenessAt(away: number) {
+  const needed = FACE.each / (Math.max(away, 0.01) * drawnPixel * FACE.pixels);
+  return FINENESSES.find((fineness) => fineness >= needed) ?? 1;
+}
 /** Whether there are lines at a level. */
 export const hasLines = (level: number) => (LEVELS[level] ?? LEVELS[0]).lines;
 

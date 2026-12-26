@@ -376,14 +376,19 @@ export class Cat {
   private bounce = 10;
   /** How fine its pictures are. */
   private fineness: number;
+  private isFine: boolean;
   /** When it was last close enough to need them that fine. */
   private closeAt = 0;
   /** How many details it's drawn with, and whether all of its shapes have them yet. */
   private detail = { level: 0, isDone: true, isWhole: true };
 
-  /** `fineness` is how fine its pictures are until it's known how far away it is: see `finenessAt`. */
+  /**
+   * `fineness` is how fine its pictures are until it's known how far away it is: see `finenessAt`. At 1, they always
+   * stay like that, as for the player's own character.
+   */
   constructor(look: Look, fineness = 1) {
     this.fineness = fineness;
+    this.isFine = fineness === 1;
     this.paint = new CatPaint(fineness);
     this.head = new Head(this.paint.head);
     const { bones, tail } = this;
@@ -482,7 +487,7 @@ export class Cat {
     toHead.applyQuaternion(hips.quaternion).multiplyScalar(0.5).add(hips.position);
     const { detail } = this;
     const level = levelAt(seenFrom(distance), detail.level, crowded);
-    this.drawFor(level);
+    this.drawFor(distance);
     if (level === detail.level && detail.isDone && detail.isWhole) return;
     const isDone = (level === detail.level && detail.isDone) || setDetail(this.root, level);
     this.detail = { level, isDone, isWhole: level < WHOLE_FROM || this.join(level) };
@@ -490,8 +495,9 @@ export class Cat {
   }
 
   /** Has its pictures be as fine as they need to be. That takes a moment, so they take turns. */
-  private drawFor(level: number) {
-    const fineness = finenessAt(level);
+  private drawFor(distance: number) {
+    if (this.isFine) return;
+    const fineness = finenessAt(distance);
     const now = performance.now();
     if (fineness >= this.fineness) this.closeAt = now;
     if (fineness === this.fineness || (fineness < this.fineness && now - this.closeAt < LEAVES)) return;
