@@ -20,8 +20,9 @@ const SHOWN = [
   ['showFps', 'Show FPS'],
 ] as const;
 
+/** Whoever only wants to see how fast it is still gets the quality that suits their device. */
 function choose(change: Partial<Settings>) {
-  keepGraphics();
+  if (!('showFps' in change)) keepGraphics();
   setSettings(change);
 }
 
