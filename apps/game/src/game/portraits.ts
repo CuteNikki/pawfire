@@ -4,6 +4,7 @@ import { NECKWEAR, sameLook, type Look } from '@campfire/shared';
 
 import { Cat } from './cat';
 import { catShapes } from './cat-shapes';
+import { FAR_AWAY } from './detail';
 import type { Drawn } from './picture-worker';
 import { isShapeMade } from './shape-maker';
 import { SHADOW_DEPTH } from './toon';
@@ -14,6 +15,8 @@ const PIXELS = 128;
 const FRAME = 1.16;
 const HEAD_HEIGHT = 0.79;
 const DISTANCE = 4;
+/** When there are many to take: how long it is from one to the next at least, in ms, for frames without any in between. */
+const APART = 80;
 
 let worker: Worker | null = null;
 
@@ -94,12 +97,14 @@ export class Portraits {
   );
   private cat: Cat;
   private waiting: { look: Look; done: (picture: string) => void; picture: Promise<string> }[] = [];
+  private takenAt = -Infinity;
 
   constructor(look: Look) {
     this.camera.position.set(0, HEAD_HEIGHT, DISTANCE);
 
+    // As small as it is on a picture, it needs no finer ones on itself than someone far away.
     // With a bell, a hat and sleeves, for every material a cat can have to be in use from the start
-    this.cat = new Cat({ ...look, neck: 'collar', hat: 'beanie', clothes: 'shirt' });
+    this.cat = new Cat({ ...look, neck: 'collar', hat: 'beanie', clothes: 'shirt' }, FAR_AWAY);
     this.cat.root.rotation.y = 0.28;
     this.studio.scene.add(this.cat.root);
   }
@@ -128,11 +133,13 @@ export class Portraits {
 
   /** Takes one of the pictures there are to take, unless another one is still on its way. The renderer's canvas has to be drawn on again after this. */
   takeWaiting(renderer: THREE.WebGLRenderer) {
-    if (Studio.isBusy) return;
+    const now = performance.now();
+    if (Studio.isBusy || now - this.takenAt < APART) return;
     // Whoever isn't sculpted yet has to wait a little longer
     const at = this.waiting.findIndex(({ look }) => isShapeMade(look));
     const [next] = at < 0 ? [] : this.waiting.splice(at, 1);
     if (!next) return;
+    this.takenAt = now;
     this.cat.setLook(next.look);
     void this.studio.take(renderer, this.camera).then(next.done);
   }
