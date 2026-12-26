@@ -74,7 +74,7 @@ export class Boards {
           this.views.map((view) => ({ ...GLASS, at: spotOn(view, LANTERN.across, LANTERN.glass) })),
         )
       : null;
-    this.root.add(...this.views.map(({ root }) => root));
+    for (const { root } of this.views) this.root.add(root);
     if (this.glasses) this.root.add(this.glasses.root);
   }
 
