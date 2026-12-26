@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { isQuestion, NOBODY, readCommand, suggest, type Circle, type Someone } from './commands';
+import { isQuestion, NOBODY, readCommand, suggest, suggestReaders, type Circle, type Someone } from './commands';
 import { splitMentions, withName } from './mentions';
 
 const [mo, mochi, long] = [
@@ -16,7 +16,8 @@ const names = (typed: string) =>
     if (found.kind === 'zone') return found.place;
     if (found.kind === 'rule') return found.rule;
     if (found.kind === 'value') return found.value;
-    return 'word' in found ? found.word : found.someone.name;
+    if ('word' in found) return found.word;
+    return 'someone' in found ? found.someone.name : found.kind;
   });
 
 test('finds who a whisper is for, also with spaces in the name and with or without an @', () => {
@@ -268,4 +269,34 @@ test('what the game says about someone has their name in it, whatever that is', 
   expect(show('You asked {name} to be friends', 'a')).toEqual(['You asked ', '[a]', ' to be friends']);
   expect(show('{name} joined', '{name}')).toEqual(['[{name}]', ' joined']);
   expect(show('Back online', 'Mochi')).toEqual(['Back online']);
+});
+
+test('the menu only has what works without a camp', () => {
+  const inMenu: Circle = {
+    ...NOBODY,
+    inMenu: true,
+    role: 'leader',
+    staff: 'developer',
+    friends: [mochi, long],
+    elsewhere: [mochi, long],
+    party: [mo],
+  };
+  const words = (typed: string) =>
+    suggest(typed, [], inMenu).map((found) =>
+      found.kind === 'command' ? found.command.name : 'word' in found ? found.word : found.kind,
+    );
+  expect(words('/')).toEqual(['whisper', 'friend', 'party', 'partychat', 'unblock', 'help']);
+  expect(words('/party ')).not.toContain('warp');
+  expect(words('/friend ')).not.toContain('add');
+  for (const line of ['/time night', '/respawn', '/fly', '/party warp', '/friend add Mochi'])
+    expect(readCommand(line, [], inMenu)).toEqual({ error: 'That only works at a camp' });
+  expect(readCommand('/nope', [], inMenu)).toEqual({ error: expect.stringContaining('There is no /nope') });
+  expect(readCommand('/w Mochi hi', [], inMenu)).toEqual({ name: 'whisper', to: mochi, text: 'hi' });
+
+  const readers = (typed: string) =>
+    suggestReaders(typed, inMenu).map((found) => ('someone' in found ? found.someone.name : found.kind));
+  expect(readers('')).toEqual(['to-party', 'Mochi', 'Mochi the Cat']);
+  expect(readers('@mochi t')).toEqual(['Mochi the Cat']);
+  expect(readers('par')).toEqual(['to-party']);
+  expect(readers('hello')).toEqual([]);
 });

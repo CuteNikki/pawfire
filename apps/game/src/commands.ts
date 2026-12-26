@@ -41,6 +41,8 @@ export type Circle = Record<
   /** Whether they look after the whole game. */
   staff: Role | null;
   isPublic: boolean;
+  /** Whether they aren't at a camp yet. */
+  inMenu: boolean;
 };
 export const NOBODY: Circle = {
   friends: [],
@@ -52,6 +54,7 @@ export const NOBODY: Circle = {
   role: null,
   staff: null,
   isPublic: false,
+  inMenu: false,
 };
 
 /** What can be done about friends. */
@@ -89,10 +92,10 @@ const isAlone = (word: PartyWord): word is Alone => (ALONE as readonly string[])
 const PARTY_ALIASES: Partial<Record<string, PartyWord>> = { accept: 'join' };
 
 /** Those that do something for whoever is in a party, leads one or is in none. */
-function partyWordsFor({ role, isPublic, invites }: Circle): PartyWord[] {
+function partyWordsFor({ role, isPublic, invites, inMenu }: Circle): PartyWord[] {
   if (role === 'leader') {
     const open = isPublic ? 'private' : 'public';
-    return ['invite', open, 'warp', 'promote', 'kick', 'leave', 'disband', 'list'];
+    return ['invite', open, ...(inMenu ? [] : (['warp'] as const)), 'promote', 'kick', 'leave', 'disband', 'list'];
   }
   const answers: PartyWord[] = invites.length ? ['join', 'decline'] : [];
   if (role === 'member') return ['invite', 'leave', ...answers, 'list'];
@@ -134,10 +137,13 @@ const STAFF: Partial<Record<Command['name'], Role>> = {
   moderate: 'moderator',
   announce: 'developer',
 };
+/** What works in the menu too, as it isn't about a camp. */
+const ANYWHERE: readonly Command['name'][] = ['whisper', 'friend', 'party', 'partychat', 'unblock', 'help'];
 /** All that someone can use. */
-export const commandsFor = ({ staff }: Pick<Circle, 'staff'>) =>
+export const commandsFor = ({ staff, inMenu }: Pick<Circle, 'staff' | 'inMenu'>) =>
   COMMANDS.filter(({ name }) => {
     const least = STAFF[name];
+    if (inMenu && !ANYWHERE.includes(name)) return false;
     return !least || staff === 'developer' || staff === least;
   });
 
@@ -329,12 +335,15 @@ function peopleFor(command: string, others: readonly Someone[], { friends, askin
   return { people: others, nobody: 'Nobody else here has that name' };
 }
 
+const AT_CAMP = 'That only works at a camp';
+
 function readFriend(typed: string, others: readonly Someone[], circle: Circle): Asked {
   const [, word = '', name = ''] = /^(\S*)\s*@?(.*)$/s.exec(typed) ?? [];
   const action = word.toLowerCase();
   if (!action || action === 'list') return { name: 'friend', action: 'list' };
   if (!isOneOf(FRIEND_WORDS, action) || action === 'list')
     return { error: `Try /friend with one of these: ${Object.keys(FRIEND_WORDS).join(', ')}` };
+  if (action === 'add' && circle.inMenu) return { error: AT_CAMP };
   if (!name) return { error: `Write it like this: /friend ${action} @name` };
   const { people, nobody } = peopleFor(action, others, circle);
   const to = nameAtStart(name, people);
@@ -362,6 +371,7 @@ function readParty(typed: string, others: readonly Someone[], circle: Circle): A
   const action = PARTY_ALIASES[said] ?? said;
   if (!isOneOf(PARTY_WORDS, action))
     return { error: `Try /party with one of these: ${Object.keys(PARTY_WORDS).join(', ')}` };
+  if (action === 'warp' && circle.inMenu) return { error: AT_CAMP };
   if (isAlone(action)) return { name: 'party', action };
   const { people, nobody } = peopleForParty(action, others, circle);
   // There's mostly only one to answer
@@ -375,9 +385,9 @@ function readParty(typed: string, others: readonly Someone[], circle: Circle): A
 export function readCommand(line: string, others: readonly Someone[], circle = NOBODY): Asked | null {
   const [, typed, rest = ''] = /^\s*\/(\S*)\s*(.*)$/s.exec(line) ?? [];
   if (typed === undefined) return null;
-  const command = commandsFor(circle).find(({ name, short }) =>
-    [name, short].includes(typed.toLowerCase() as Command['name']),
-  );
+  const isMeant = ({ name, short }: Command) => [name, short].includes(typed.toLowerCase() as Command['name']);
+  const command = commandsFor(circle).find(isMeant);
+  if (!command && commandsFor({ ...circle, inMenu: false }).some(isMeant)) return { error: AT_CAMP };
   if (!command) return { error: `${typed ? `There is no /${typed}. ` : ''}Type /help to see what there is.` };
   if (command.name === 'help' || command.name === 'respawn' || command.name === 'fly' || command.name === 'vanish')
     return { name: command.name };
@@ -449,8 +459,21 @@ export type Suggestion =
   | { kind: 'value'; rule: RuleName; value: string }
   /** Someone to whisper to. */
   | { kind: 'whisper'; someone: Someone }
+  /** Or the whole party. */
+  | { kind: 'to-party' }
   /** Someone's name in a message, in place of what was typed since `from`. */
   | { kind: 'mention'; someone: Someone; from: number; whole: boolean };
+
+/** Whoever can be written to from the menu, where nobody else is there: the party, and friends by their names. */
+export function suggestReaders(typed: string, { party, elsewhere }: Circle): Suggestion[] {
+  const start = typed.trim().replace(/^@/, '').toLowerCase();
+  return [
+    ...(party.length && 'party'.startsWith(start) ? [{ kind: 'to-party' } as const] : []),
+    ...elsewhere
+      .filter(({ name }) => name.toLowerCase().startsWith(start))
+      .map((someone) => ({ kind: 'whisper', someone }) as const),
+  ];
+}
 
 /** What the text in front of the cursor could become. */
 export function suggest(typed: string, others: readonly Someone[], circle = NOBODY): Suggestion[] {
@@ -493,7 +516,8 @@ export function suggest(typed: string, others: readonly Someone[], circle = NOBO
   const word = /^\/friends?\s+(\p{L}*)$/iu.exec(typed)?.[1]?.toLowerCase();
   if (word !== undefined) {
     const words = Object.keys(FRIEND_WORDS) as FriendWord[];
-    return words.filter((one) => one.startsWith(word)).map((one) => ({ kind: 'friend', word: one }));
+    const isThere = (one: FriendWord) => one !== 'add' || !circle.inMenu;
+    return words.filter((one) => isThere(one) && one.startsWith(word)).map((one) => ({ kind: 'friend', word: one }));
   }
   const partyWord = /^\/p(?:arty)?\s+(\p{L}*)$/iu.exec(typed)?.[1]?.toLowerCase();
   if (partyWord !== undefined) {

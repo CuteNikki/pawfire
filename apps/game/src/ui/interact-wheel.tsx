@@ -33,7 +33,7 @@ import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
-import { myRole, useStore, type Asking } from '@/store';
+import { myRole, useStore, writeTo, type Asking } from '@/store';
 
 import { ActionKey, KEY_IN } from './key';
 import { useKey } from './use-key';
@@ -181,7 +181,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction !== 'whisper') {
       const measure = MEASURES.find((one) => interaction === `measure ${one}`);
       if (measure) useStore.setState({ asking: { about: 'measure', target: { player: neighbor.id }, name, measure } });
-    } else useStore.setState({ whisperTo: { ...whispered(neighbor.id, name), write: true }, toParty: false });
+    } else writeTo(whispered(neighbor.id, name));
   };
 
   useKey('accept', () => (treat ? session.acceptFood() : session.touch('hug')), { on: waits || Boolean(treat) });

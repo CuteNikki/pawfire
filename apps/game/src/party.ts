@@ -10,10 +10,7 @@ import {
 
 import { FAILED, relationTo, send as sendAs } from './friends';
 import { readBrowser } from './storage';
-import { addAbout, addLine, useStore, whoIs, type Sender } from './store';
-
-/** Whether the player is in the menu that the game opens with, where they can have a party already. */
-export const isInMenu = ({ phase } = useStore.getState()) => phase === 'menu' || phase === 'joining';
+import { addAbout, addLine, isInMenu, useStore, whoIs, type Sender } from './store';
 
 const ADDRESS = '/api/party';
 const PARTIES = '/api/parties';
@@ -133,13 +130,13 @@ export const setComesAlong = (comesAlong: boolean) => change('PUT', '', { comesA
 /** Tells in the chat what happened. */
 export function hearFromParty({ kind, name, look, camp }: PartyNews) {
   const lines = {
-    invited: '{name} invites you to their party. Answer in the list of players',
+    invited: `{name} invites you to their party. Answer ${isInMenu() ? 'under Party' : 'in the list of players'}`,
     joined: '{name} joined the party',
     left: '{name} left the party',
     declined: "{name} doesn't want to join the party right now",
     removed: "You aren't in the party anymore",
     promoted: isLeader() ? 'You lead the party now' : '{name} leads the party now',
-    called: `{name} wants everyone at ${camp}. Go there under Menu > Party`,
+    called: `{name} wants everyone at ${camp}. Go there under ${isInMenu() ? '' : 'Menu > '}Party`,
     public: 'Anyone can join the party now',
     private: 'The party is only for those with an invite now',
     ended: '{name} ended the party',

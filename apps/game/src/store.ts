@@ -188,9 +188,11 @@ interface State {
   volumes: Volumes;
   chat: ChatLine[];
   /** Who gets what is typed into the chat, unless it's everyone. */
-  whisperTo: (Whispered & { /** Opens the chat to write to them. */ write?: boolean }) | null;
+  whisperTo: Whispered | null;
   /** Or whether that's their party. */
   toParty: boolean;
+  /** How often something else than the chat has opened it to write to someone. */
+  chatOpened: number;
   /** Who whispered to the player last. */
   lastWhisper: string | null;
 }
@@ -254,8 +256,18 @@ export const useStore = create<State>(() => ({
   chat: [],
   whisperTo: null,
   toParty: false,
+  chatOpened: 0,
   lastWhisper: null,
 }));
+
+/** Opens the chat to write to someone, or to the party. */
+export function writeTo(to: Whispered | 'party') {
+  useStore.setState(({ chatOpened }) => ({
+    whisperTo: to === 'party' ? null : to,
+    toParty: to === 'party',
+    chatOpened: chatOpened + 1,
+  }));
+}
 
 export function setName(name: string) {
   useStore.setState({ name });
@@ -435,6 +447,10 @@ function updateCamp(event: ServerEvent) {
     useStore.setState({ camp: { ...camp, time: event.campTime, weather: event.campWeather } });
   }
 }
+
+/** Whether the player is in the menu that the game opens with, where they can write to friends and their party already. */
+export const isInMenu = ({ phase }: Pick<State, 'phase'> = useStore.getState()) =>
+  phase === 'menu' || phase === 'joining';
 
 /** Whether they are where so many come and go that nobody wants to read about each of them. */
 export function isAtHub() {

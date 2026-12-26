@@ -6,7 +6,7 @@ import type { Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { acceptFriend, blockFriend, dropFriend, inviteFriend, readFriends, unblock } from '@/friends';
 import { inviteToParty } from '@/party';
-import { useStore } from '@/store';
+import { useStore, writeTo } from '@/store';
 
 import { SignInFirst } from './account';
 import { Problem, useBusy, useWrong } from './camps';
@@ -48,8 +48,7 @@ interface ListProps {
 }
 
 function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Friend; run: Run }) {
-  const { id, name, isOnline, inMenu, player, camp, inParty, takesCampInvites, takesPartyInvites, takesWhispers } =
-    friend;
+  const { id, name, isOnline, player, camp, inParty, takesCampInvites, takesPartyInvites, takesWhispers } = friend;
   const busy = useBusy();
   const here = useStore((state) => state.camp?.about);
   const [more, setMore] = useState<'closed' | 'open' | 'remove' | 'block'>('closed');
@@ -58,8 +57,7 @@ function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Frien
   const isElsewhere = isOnline && !player;
   /** Whether they were asked to join the party just now. */
   const [asked, setAsked] = useState(false);
-  /** Messages are only for those at a camp, and `player` is only their id at the same one. */
-  const canWrite = useStore(({ phase }) => phase === 'playing') && isOnline && !inMenu;
+  const canWrite = useStore(({ phase }) => phase !== 'reconnecting') && isOnline;
   const isAsked = asked && inParty;
   const canInvite = isOnline && (!inParty || isAsked);
 
@@ -97,7 +95,8 @@ function FriendRow({ friend, run, onJoin, onWrite }: ListProps & { friend: Frien
               disabled={!takesWhispers}
               onClick={() => {
                 onWrite();
-                useStore.setState({ whisperTo: { id: player ?? id, name, friend: id, write: true }, toParty: false });
+                // `player` is only their id at the same camp
+                writeTo({ id: player ?? id, name, friend: id });
               }}
             >
               {takesWhispers ? 'Message' : 'No whispers'}

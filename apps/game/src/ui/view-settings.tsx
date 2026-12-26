@@ -1,9 +1,8 @@
 import { SEASONS } from '@campfire/shared';
 import { Button } from '@/components/ui/button';
-import { isInMenu } from '@/party';
 import { seasonWords } from '@/season-words';
 import type { Settings } from '@/settings';
-import { setSettings, useStore } from '@/store';
+import { isInMenu, setSettings, useStore } from '@/store';
 
 import { ResetPage } from './reset';
 import { ButtonRow, PickRow, Rows, SwitchRow } from './rows';

@@ -41,12 +41,15 @@ import {
   addLine,
   applyEvent,
   countCatch,
+  isInMenu,
   setPortrait,
   setSettings,
   useStore,
   USUAL_SETTINGS,
   whoIs,
+  type ChatLine,
   type Sender,
+  type Whispered,
 } from './store';
 import { Voice } from './voice/voice';
 
@@ -60,6 +63,11 @@ const ERRORS = {
   elsewhere: "You're playing in another tab or on another device. Press Play to go on here.",
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };
+
+/** The party goes on wherever the player goes, and so does talking to friends. */
+const goesAlong = ({ tone }: ChatLine) => tone === 'party' || tone === 'whisper';
+/** Whom they still can whisper to from somewhere else. */
+const anywhere = (to: Whispered | null) => (to?.friend ? { id: to.friend, name: to.name, friend: to.friend } : null);
 
 /** Ties the world, the connection and the interface together. */
 export class Session {
@@ -146,12 +154,13 @@ export class Session {
     this.disconnect();
     this.following = null;
     setTarget(target);
-    // What the party wrote meanwhile hasn't been read yet
     useStore.setState(({ chat }) => ({
       phase: 'joining',
       error: null,
-      chat: chat.filter(({ tone }) => tone === 'party'),
+      chat: chat.filter(goesAlong),
+      // At a camp, everyone is there to talk to
       whisperTo: null,
+      toParty: false,
     }));
     this.connection = this.connect(target);
   }
@@ -281,9 +290,8 @@ export class Session {
     useStore.setState(({ chat, whisperTo }) => ({
       phase: 'playing',
       moving: false,
-      // The party goes on, and so does talking to friends
-      chat: chat.filter(({ tone }) => tone === 'party' || tone === 'whisper'),
-      whisperTo: whisperTo?.friend ? { id: whisperTo.friend, name: whisperTo.name, friend: whisperTo.friend } : null,
+      chat: chat.filter(goesAlong),
+      whisperTo: anywhere(whisperTo),
       lastWhisper: null,
       light: false,
     }));
@@ -310,15 +318,17 @@ export class Session {
   leave(error: string | null = null) {
     this.disconnect();
     this.game.stop();
-    useStore.setState({
+    useStore.setState(({ chat, whisperTo }) => ({
       phase: 'menu',
       error,
+      chat: chat.filter(goesAlong),
+      whisperTo: anywhere(whisperTo),
       players: {},
       camp: null,
       light: false,
       ghost: { hidden: false, flying: false },
       reports: 0,
-    });
+    }));
   }
 
   /** To everyone at the camp. */
@@ -472,9 +482,14 @@ export class Session {
     this.connection?.send({ type: 'chat', text, to });
   }
 
+  /** What goes to friends and the party goes through this, as the menu has a connection of its own. */
+  private get line() {
+    return isInMenu() ? this.lobby : this.connection;
+  }
+
   /** To a friend, wherever they are. */
   sayToFriend(text: string, friend: string) {
-    this.connection?.send({ type: 'friend-chat', to: friend, text });
+    this.line?.send({ type: 'friend-chat', to: friend, text });
   }
 
   /** Someone didn't get a whisper, as they don't want it. */
@@ -485,7 +500,7 @@ export class Session {
 
   /** To the player's party, wherever they are. */
   sayToParty(text: string) {
-    this.connection?.send({ type: 'party-chat', text });
+    this.line?.send({ type: 'party-chat', text });
   }
 
   /** Where the player and everyone else are, and which way the player looks. */

@@ -17,6 +17,7 @@ import { CollectionCount, CollectionList } from './collection';
 import { FriendList } from './friends';
 import { LookEditor } from './look-editor';
 import { MapPage } from './map-page';
+import { isInChat } from './menu-chat';
 import { useMenuSpace } from './menu-space';
 import { ModerationPage } from './moderation-page';
 import { OwnCamp } from './own-camp';
@@ -51,6 +52,8 @@ const PAGE = 'small:p-3 max-sm:max-w-[calc(100%-1rem)]';
 const MAP_SIZE = 'flex flex-col sm:max-w-[min(48rem,calc(100dvh-4rem))]';
 
 const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
+/** What can be used without closing what's open in the menu. */
+const isBeside = (target: EventTarget | null) => isWorld(target) || isInChat(target);
 
 /** Up and down through the buttons. */
 export function moveFocus(event: KeyboardEvent<HTMLElement>) {
@@ -125,7 +128,7 @@ function Character({
         // The character needs its place above
         'max-md:max-h-[70dvh]',
       )}
-      onInteractOutside={(event) => isWorld(event.target) && event.preventDefault()}
+      onInteractOutside={(event) => isBeside(event.target) && event.preventDefault()}
       {...props}
     >
       <Heading onBack={onBack}>Character</Heading>
@@ -172,7 +175,8 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
     'data-keys': true,
     onEscapeKeyDown: (event: globalThis.KeyboardEvent) => {
       event.preventDefault();
-      if (!event.repeat) back();
+      // That one closes itself
+      if (!event.repeat && !isInChat(event.target)) back();
     },
     onOpenAutoFocus: (event: Event) => {
       // On the menu itself, or what comes first or scrolls in it: Tab and the arrows go on from there
@@ -185,6 +189,8 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
     onCloseAutoFocus: (event: Event) => event.preventDefault(),
   };
 
+  /** The chat is behind what's in the middle, but next to a panel. */
+  const showChat = () => !panel && onPageChange(null);
   const Page = panel ? DialogPanel : DialogContent;
   const at = (size?: string) =>
     panel
@@ -193,7 +199,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
           className: cn(panel, 'small:p-3'),
           // The arrow does the same there
           showCloseButton: false,
-          onInteractOutside: (event: Event) => isWorld(event.target) && event.preventDefault(),
+          onInteractOutside: (event: Event) => isBeside(event.target) && event.preventDefault(),
         }
       : { ...shared, className: cn(PAGE, size) };
 
@@ -256,13 +262,13 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
       {page === 'friends' && (
         <Page {...at(CAMPS_SIZE)}>
           <Heading onBack={back}>Friends</Heading>
-          <FriendList onJoin={onJoin} onWrite={() => onPageChange(null)} />
+          <FriendList onJoin={onJoin} onWrite={showChat} />
         </Page>
       )}
       {page === 'party' && (
         <Page {...at(CAMPS_SIZE)}>
           <Heading onBack={back}>Party</Heading>
-          <PartyPage onJoin={onJoin} onIntroduce={() => onPageChange('character')} />
+          <PartyPage onJoin={onJoin} onWrite={showChat} onIntroduce={() => onPageChange('character')} />
         </Page>
       )}
       {page === 'moderation' && session && (

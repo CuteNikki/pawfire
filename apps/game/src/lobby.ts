@@ -1,10 +1,12 @@
-import { cleanText, MAX_NAME_LENGTH, type ServerEvent } from '@campfire/shared';
+import { cleanText, MAX_NAME_LENGTH, type ClientEvent, type ServerEvent } from '@campfire/shared';
 
-import { readFriends } from './friends';
+import { hear, readFriends } from './friends';
+import { describeMeasure } from './moderation';
 import { Connection } from './net/connection';
+import { hearFromParty } from './party';
 import { playEvent } from './sound/messages';
 import { readBrowser } from './storage';
-import { applyEvent, useStore } from './store';
+import { addLine, applyEvent, useStore } from './store';
 
 /** How long a new name or look has to stay before the others see it, in ms, as finding one takes a few clicks. */
 export const SETTLED = 500;
@@ -73,22 +75,38 @@ export class Lobby {
     return connection;
   }
 
-  /** There's no chat here to say it in, so it only shows where it belongs. */
+  /** To a friend or the party, which is all that there is to write to from here. */
+  send(event: Extract<ClientEvent, { type: 'friend-chat' | 'party-chat' }>) {
+    this.connection?.send(event);
+  }
+
   private hear(event: ServerEvent) {
-    if (event.type === 'follow') {
-      if (useStore.getState().phase === 'menu') this.onFollow(event);
-      return;
+    switch (event.type) {
+      case 'follow':
+        if (useStore.getState().phase === 'menu') this.onFollow(event);
+        break;
+      case 'party-chat':
+      case 'friend-chat':
+      case 'friend-missed':
+      case 'bars':
+        playEvent(event);
+        applyEvent(event);
+        break;
+      case 'measure':
+        // Whoever can't play hears that once they try
+        if (event.measure !== 'game') addLine(null, describeMeasure(event), event.lifted ? 'news' : 'error');
+        break;
+      case 'friends':
+        playEvent(event);
+        hear(event.news);
+        break;
+      case 'party':
+        playEvent(event);
+        applyEvent(event);
+        // It says who of them is in it
+        void readFriends();
+        if (event.news) hearFromParty(event.news);
     }
-    if (event.type === 'party-chat') {
-      // To be read at the next camp
-      applyEvent(event);
-      return;
-    }
-    if (event.type !== 'party' && event.type !== 'friends') return;
-    playEvent(event);
-    if (event.type === 'party') applyEvent(event);
-    // It says who of them is in the party
-    void readFriends();
   }
 
   private close() {

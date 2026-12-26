@@ -11,6 +11,7 @@ import { setName, useStore } from '@/store';
 
 import { Problem, useCampList } from './camps';
 import { Logo } from './logo';
+import { MenuChat } from './menu-chat';
 import { AccountEntry, count, Entries, Entry, Footer, MainEntry } from './menu-entries';
 import { MenuPages, moveFocus, type MenuPage } from './menu-pages';
 import { useMenuSpace } from './menu-space';
@@ -21,6 +22,9 @@ import { useMenuSpace } from './menu-space';
  */
 const PANEL =
   'inset-x-3 bottom-3 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-5 p-6 short:gap-4 short:p-5 small:gap-4 small:p-4 md:inset-y-0 md:right-auto md:left-[max(8vw,env(safe-area-inset-left))] md:my-auto md:h-184 md:w-104 data-open:animate-none';
+/** Next to it, on a wide screen. Phones on their side need all of it to type. */
+const BESIDE =
+  'md:left-[max(8vw,env(safe-area-inset-left))] md:ml-104 touch:small:focus-within:left-0 touch:small:focus-within:ml-0';
 /** The form for a name, whose button is somewhere else. */
 const INTRODUCTION = 'introduction';
 
@@ -194,6 +198,7 @@ export function Home({ session }: { session: Session | null }) {
           </Place>
         </>
       )}
+      {session && account && <MenuChat session={session} className={BESIDE} />}
       <MenuPages
         session={session}
         page={page}

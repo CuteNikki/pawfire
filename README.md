@@ -117,8 +117,8 @@ Players with an account can be friends: interact with someone (E), find them in 
 Escape > Friends shows who is online and at which camp, to join them there or to invite them. At a camp that is only for those with
 an invite, friends just see that someone is online. They see each other's characters, never the names at Discord.
 
-Friends can write to each other from any camp: with Message under Escape > Friends, or with `/w @name`, as for whispers to anyone at the
-same camp. It only gets to those who are online, and nothing of it is saved.
+Friends can write to each other from any camp, and from the menu that the game opens with: with Message under Friends, or with `/w @name`,
+as for whispers to anyone at the same camp. It only gets to those who are online, and nothing of it is saved.
 
 Blocking someone, from the same places or with `/block @name`, keeps them out of your camp and hides what they write. The two can't pat or
 hug each other or hear each other's voice, they can't ask to be friends either, and they aren't told. For guests it lasts a day: the server knows them by an id their
@@ -135,7 +135,8 @@ everyone, and anyone can join there or with `/party join @name`, except those th
 
 When the leader goes to another camp, or to the first one from the menu, everyone goes along, also to private ones, unless they have turned that off for themselves. The leader
 can call everyone (`/party warp`), have someone else lead (`/party promote @name`), take someone out (`/party kick @name`) and end the party
-(`/party disband`). Hold B to talk only to your party, or write to it with `/pc`. Parties last as long as their members have the game open.
+(`/party disband`). Hold B to talk only to your party, or write to it with `/pc`, also from the menu
+that the game opens with. Parties last as long as their members have the game open.
 
 ## Moderation
 

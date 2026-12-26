@@ -1,3 +1,4 @@
+import { Headset } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { clockTime, hourIn } from '@campfire/shared';
@@ -24,6 +25,7 @@ function keyOf(suggestion: Suggestion) {
   if (suggestion.kind === 'zone') return suggestion.place;
   if (suggestion.kind === 'rule') return suggestion.rule;
   if (suggestion.kind === 'value') return suggestion.value;
+  if (suggestion.kind === 'to-party') return suggestion.kind;
   return 'word' in suggestion ? suggestion.word : suggestion.someone.id;
 }
 
@@ -101,6 +103,14 @@ export function Suggestions({ id, suggestions, selected, onPick }: Props) {
                 <span className='font-bold'>{suggestion.value}</span>
                 <About>{RULES[suggestion.rule].values[suggestion.value] ?? ''}</About>
               </>
+            )}
+            {suggestion.kind === 'to-party' && (
+              <span className='flex items-center gap-2'>
+                <span className='grid size-7 shrink-0 place-items-center rounded-full bg-party text-party-foreground'>
+                  <Headset aria-hidden className='size-4' />
+                </span>
+                <span className='font-bold'>Party</span>
+              </span>
             )}
             {someone && (
               <span className='flex items-center gap-2'>

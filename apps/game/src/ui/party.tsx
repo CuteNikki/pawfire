@@ -17,7 +17,6 @@ import {
   createParty,
   declineParty,
   endParty,
-  isInMenu,
   isLeader,
   joinParty,
   leaveParty,
@@ -28,7 +27,7 @@ import {
   setComesAlong,
   setPublic,
 } from '@/party';
-import { useStore } from '@/store';
+import { isInMenu, useStore, writeTo } from '@/store';
 
 import { Problem, useBusy, useWrong } from './camps';
 import { MoreButton, Nobody, Row, Section, type Run } from './people';
@@ -172,7 +171,17 @@ function PublicParties({ run }: { run: Run }) {
 }
 
 /** Everything about the party the player is in. */
-function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (target: Target | null) => void }) {
+function OwnParty({
+  party,
+  run,
+  onJoin,
+  onWrite,
+}: {
+  party: Party;
+  run: Run;
+  onJoin: (target: Target | null) => void;
+  onWrite: () => void;
+}) {
   const leads = isLeader({ party });
   const others = partyOthers({ party });
   const leader = party.members.find(({ id }) => id === party.leader);
@@ -228,6 +237,20 @@ function OwnParty({ party, run, onJoin }: { party: Party; run: Run; onJoin: (tar
               Bring everyone
             </Button>
           )}
+          {others.some(({ isOnline }) => isOnline) && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='font-bold'
+              onClick={() => {
+                onWrite();
+                writeTo('party');
+              }}
+            >
+              Message
+            </Button>
+          )}
           <Button type='button' variant='outline' size='sm' className='font-bold' onClick={() => run(leaveParty())}>
             Leave party
           </Button>
@@ -267,9 +290,12 @@ export function InviteRow({ invite, run }: { invite: PartyInvite; run: Run }) {
 /** Those who stay together wherever they go, or the parties there are to join. */
 export function PartyPage({
   onJoin,
+  onWrite,
   onIntroduce,
 }: {
   onJoin: (target: Target | null) => void;
+  /** Goes to the chat, to write to the party. */
+  onWrite: () => void;
   /** Goes to where they can say who they are. */
   onIntroduce: () => void;
 }) {
@@ -306,7 +332,7 @@ export function PartyPage({
           ))}
         </Section>
         {party ? (
-          <OwnParty party={party} run={run} onJoin={onJoin} />
+          <OwnParty party={party} run={run} onJoin={onJoin} onWrite={onWrite} />
         ) : (
           <>
             <div className='grid grid-cols-1 gap-4'>

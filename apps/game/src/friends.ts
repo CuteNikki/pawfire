@@ -1,6 +1,6 @@
 import type { Acquaintance, AskResult, BlockResult, FriendNews, FriendsAnswer } from '@campfire/shared';
 
-import { addAbout, addLine, useStore, whoIs, type Whispered } from './store';
+import { addAbout, addLine, isInMenu, useStore, whoIs, type Whispered } from './store';
 
 const ADDRESS = '/api/friends';
 export const FAILED = "That didn't work. Try again in a moment.";
@@ -159,10 +159,10 @@ export function hear(news: FriendNews | null) {
   if (!news) return;
   const { kind, name, look, camp } = news;
   const lines = {
-    asked: '{name} wants to be friends. Answer in the list of players',
+    asked: `{name} wants to be friends. Answer ${isInMenu() ? 'under Friends' : 'in the list of players'}`,
     accepted: 'You and {name} are friends now',
     online: '{name} is online',
-    invited: `{name} invites you to ${camp}. Join under Menu > Friends`,
+    invited: `{name} invites you to ${camp}. Join under ${isInMenu() ? '' : 'Menu > '}Friends`,
   };
   addAbout(whoIs(null, name, look), lines[kind]);
 }

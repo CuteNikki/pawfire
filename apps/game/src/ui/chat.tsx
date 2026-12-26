@@ -14,6 +14,8 @@ import { BubbleGroup, PanelGroup } from './chat-lines';
 const RECENT_LINES = { usual: 5, touch: 3 };
 /** They fade once nothing has been said for this long, in ms. */
 const FADE_AFTER = 12_000;
+/** The last line that has shown already, in the menu or at the camp before. */
+const shown = { upTo: -1 };
 
 /**
  * Tells an element's styles which part of the page can be seen, as `--seen-top` and `--seen-height`. The keyboard of a
@@ -48,7 +50,8 @@ export function Chat({ session }: { session: Session }) {
   const hasParty = useStore((state) => partyOthers(state).length > 0);
   const [open, setOpen] = useState(false);
   /** The last line there was when the chat faded. A new one brings it back. */
-  const [fadedAt, setFadedAt] = useState<number>();
+  const [fadedAt, setFadedAt] = useState(() => shown.upTo);
+  const last = chat.at(-1)?.key ?? -1;
   const whole = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const touch = useStore((state) => state.device === 'touch');
@@ -90,12 +93,13 @@ export function Chat({ session }: { session: Session }) {
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
+    shown.upTo = last;
     if (open) return;
-    const timer = setTimeout(() => setFadedAt(chat.at(-1)?.key), FADE_AFTER);
+    const timer = setTimeout(() => setFadedAt(last), FADE_AFTER);
     return () => clearTimeout(timer);
-  }, [chat, open]);
+  }, [last, open]);
 
-  const faded = !open && fadedAt === chat.at(-1)?.key;
+  const faded = !open && last <= fadedAt;
   const Group = open ? PanelGroup : BubbleGroup;
 
   return (

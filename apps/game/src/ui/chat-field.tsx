@@ -22,6 +22,7 @@ import {
   RULES,
   ruleText,
   suggest,
+  suggestReaders,
   TIMES,
   usageOf,
   type Asked,
@@ -62,7 +63,7 @@ import {
 } from '@/party';
 import { SEASON_WORDS } from '@/season-words';
 import type { Session } from '@/session';
-import { addAbout, addLine, myRole, useStore, whoIs, type Whispered } from '@/store';
+import { addAbout, addLine, isInMenu, myRole, useStore, whoIs, type Whispered } from '@/store';
 
 import { statusOf } from './friends';
 import { keepsFocus } from './keep-focus';
@@ -71,7 +72,7 @@ import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
 import { useKey } from './use-key';
 
 function showHelp() {
-  for (const command of commandsFor({ staff: myRole() })) {
+  for (const command of commandsFor({ staff: myRole(), inMenu: isInMenu() })) {
     const isShorter = command.short && command.short.length < command.name.length;
     addLine(usageOf(command), isShorter ? `${command.about}. Short: /${command.short}` : command.about);
   }
@@ -143,6 +144,9 @@ export function ChatField({ session }: { session: Session }) {
   const party = useStore((state) => state.party);
   const invites = useStore((state) => state.partyInvites);
   const toParty = useStore((state) => state.toParty);
+  const chatOpened = useStore((state) => state.chatOpened);
+  const inMenu = useStore(isInMenu);
+  const isTouch = useStore((state) => state.device === 'touch');
   const circle: Circle = {
     ...NOBODY,
     ...friends,
@@ -155,6 +159,7 @@ export function ChatField({ session }: { session: Session }) {
     role: party && (isLeader({ party }) ? 'leader' : 'member'),
     isPublic: party?.isPublic ?? false,
     staff: useStore(myRole),
+    inMenu,
   };
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -170,8 +175,11 @@ export function ChatField({ session }: { session: Session }) {
   const others = Object.entries(players)
     .flatMap(([id, { name }]) => (id === you ? [] : [whispered(id, name, friends)]))
     .sort((a, b) => Number(isLast(b)) - Number(isLast(a)));
-  const suggestions =
-    focused && closedFor !== text ? suggest(text.slice(0, cursor), others, circle).slice(0, MOST_SUGGESTIONS) : [];
+  /** There's nobody around in the menu to talk to, so it has to be clear first who it's for. */
+  const needsReader = inMenu && !whisperTo && !toParty;
+  const typed = text.slice(0, cursor);
+  const found = needsReader && !typed.startsWith('/') ? suggestReaders(typed, circle) : suggest(typed, others, circle);
+  const suggestions = focused && closedFor !== text ? found.slice(0, MOST_SUGGESTIONS) : [];
   const suggestion = suggestions[Math.min(selected, suggestions.length - 1)];
 
   useEffect(() => {
@@ -189,9 +197,25 @@ export function ChatField({ session }: { session: Session }) {
 
   useKey('chat', () => input.current?.focus());
 
+  /** What it was when this came to be, as that's from before. */
+  const openedBefore = useRef(chatOpened);
   useEffect(() => {
-    if (whisperTo?.write) input.current?.focus();
-  }, [whisperTo]);
+    if (chatOpened !== openedBefore.current) input.current?.focus();
+  }, [chatOpened]);
+
+  /** Whoever wrote last is who an answer is for. */
+  const pickReader = () => {
+    if (!needsReader) return;
+    const wrote = useStore.getState().chat.findLast(({ tone }) => tone === 'party' || tone === 'whisper');
+    const friend = circle.elsewhere.find(isLast) ?? null;
+    const isForParty = circle.party.length > 0 && !(wrote?.tone === 'whisper' && friend);
+    useStore.setState({ toParty: isForParty, whisperTo: isForParty ? null : friend });
+  };
+
+  /** Back to the game, which has the same keys. The menu doesn't need them, but phones do need the room. */
+  const close = () => {
+    if (!inMenu || isTouch) input.current?.blur();
+  };
 
   const write = (next: string, at = next.length) => {
     // At once, as the next letter may already be on its way and has to end up in the right place
@@ -221,7 +245,7 @@ export function ChatField({ session }: { session: Session }) {
     write('');
     if (change) {
       if (mayChange()) session.changeTime(change);
-      input.current?.blur();
+      close();
       return;
     }
     const { time } = session;
@@ -237,7 +261,7 @@ export function ChatField({ session }: { session: Session }) {
     write('');
     if (change) {
       if (mayChange()) session.changeWeather(change);
-      input.current?.blur();
+      close();
       return;
     }
     const { weather } = session;
@@ -249,7 +273,7 @@ export function ChatField({ session }: { session: Session }) {
     write('');
     if (change) {
       if (mayChange()) session.changeSeason(change);
-      input.current?.blur();
+      close();
       return;
     }
     const { season, moves } = session.season;
@@ -261,7 +285,7 @@ export function ChatField({ session }: { session: Session }) {
     write('');
     if (change) {
       if (mayChange()) session.changeRule(change);
-      input.current?.blur();
+      close();
       return;
     }
     const { rules } = session;
@@ -281,7 +305,7 @@ export function ChatField({ session }: { session: Session }) {
     // Everyone's stays where it is, also on a server without accounts, where anyone can change the rest
     if (!about.code) addLine(null, 'Only owners can, at camps of their own', 'error');
     else if (mayChange()) session.changeDetails({ ...about, seed });
-    input.current?.blur();
+    close();
   };
 
   /** Friends, and those who shouldn't be. */
@@ -291,7 +315,7 @@ export function ChatField({ session }: { session: Session }) {
       showFriends();
       return;
     }
-    input.current?.blur();
+    close();
     const { to } = asked;
     if (asked.name === 'block') void blockPlayer(to.id, to.name);
     else if (asked.name !== 'friend') void tell(to, unblock(to), 'You unblocked {name}');
@@ -308,7 +332,7 @@ export function ChatField({ session }: { session: Session }) {
         showParty();
         return;
       }
-      input.current?.blur();
+      close();
       if (!hasParties()) return;
       const actions = {
         create: createParty,
@@ -323,7 +347,7 @@ export function ChatField({ session }: { session: Session }) {
       else addLine(null, 'Only the leader of the party can do that', 'error');
       return;
     }
-    input.current?.blur();
+    close();
     if (!hasParties()) return;
     const actions = {
       invite: inviteToParty,
@@ -348,7 +372,7 @@ export function ChatField({ session }: { session: Session }) {
       return;
     }
     if (!isBarred('chat')) session.sayToParty(message);
-    input.current?.blur();
+    close();
   };
 
   /** What only those who look after the game do, and reporting someone to them. */
@@ -356,7 +380,7 @@ export function ChatField({ session }: { session: Session }) {
     asked: Extract<Asked, { name: 'fly' | 'vanish' | 'goto' | 'bring' | 'moderate' | 'report' | 'announce' }>,
   ) => {
     write('');
-    input.current?.blur();
+    close();
     const { ghost } = useStore.getState();
     if (asked.name === 'fly') session.setFlying(!ghost.flying);
     else if (asked.name === 'vanish') session.setHidden(!ghost.hidden);
@@ -404,13 +428,13 @@ export function ChatField({ session }: { session: Session }) {
     }
     if (asked?.name === 'respawn') {
       write('');
-      input.current?.blur();
+      close();
       session.respawn();
       return;
     }
     if (asked?.name === 'mute' || asked?.name === 'unmute') {
       write('');
-      input.current?.blur();
+      close();
       void setMuted(asked.to.id, asked.to.name, asked.name === 'mute');
       return;
     }
@@ -448,6 +472,10 @@ export function ChatField({ session }: { session: Session }) {
       addAbout(whoIs(to.id, to.name), "{name} isn't here anymore", 'error');
       return;
     }
+    if (!to && inMenu) {
+      addLine(null, 'Pick who that is for first', 'error');
+      return;
+    }
     const message = cleanText(asked?.text ?? text, MAX_CHAT_LENGTH);
     write('');
     // Only a name so far, so the message comes next
@@ -457,7 +485,7 @@ export function ChatField({ session }: { session: Session }) {
       else if (to || !useStore.getState().ghost.hidden) session.say(message, to?.id);
       else addLine(null, "Nobody sees you right now, so you can't write to everyone", 'error');
     }
-    input.current?.blur();
+    close();
   };
 
   const complete = (picked: Suggestion) => {
@@ -465,6 +493,9 @@ export function ChatField({ session }: { session: Session }) {
     if (picked.kind === 'whisper') {
       useStore.setState({ whisperTo: picked.someone, toParty: false });
       write(rest.trimStart(), 0);
+    } else if (picked.kind === 'to-party') {
+      useStore.setState({ whisperTo: null, toParty: true });
+      write('');
     } else if (picked.kind === 'mention') {
       const before = `${text.slice(0, picked.from)}@${picked.someone.name} `;
       write(before + rest.trimStart(), before.length);
@@ -512,43 +543,47 @@ export function ChatField({ session }: { session: Session }) {
           submit();
         }}
       >
-        <span
-          className={cn(
-            'flex h-7 max-w-2/5 shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-bold text-accent-foreground has-[button]:pr-0.5',
-            // As the messages will be
-            toParty && 'bg-party text-party-foreground',
-            whisperTo && 'bg-whisper text-whisper-foreground',
-          )}
-        >
-          {whisperTo ? (
-            <Lock className='size-3.5 shrink-0' />
-          ) : toParty ? (
-            <Headset className='size-3.5 shrink-0' />
-          ) : (
-            <UsersRound className='size-3.5 shrink-0' />
-          )}
-          <span className='truncate'>{whisperTo ? whisperTo.name : toParty ? 'Party' : 'Everyone'}</span>
-          {(whisperTo || toParty) && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-xs'
-              className='rounded-full hover:bg-card/50 hover:text-inherit'
-              aria-label='Talk to everyone again'
-              {...keepsFocus}
-              onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
-            >
-              <X />
-            </Button>
-          )}
-        </span>
+        {!needsReader && (
+          <span
+            className={cn(
+              'flex h-7 max-w-2/5 shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-bold text-accent-foreground has-[button]:pr-0.5',
+              // As the messages will be
+              toParty && 'bg-party text-party-foreground',
+              whisperTo && 'bg-whisper text-whisper-foreground',
+            )}
+          >
+            {whisperTo ? (
+              <Lock className='size-3.5 shrink-0' />
+            ) : toParty ? (
+              <Headset className='size-3.5 shrink-0' />
+            ) : (
+              <UsersRound className='size-3.5 shrink-0' />
+            )}
+            <span className='truncate'>{whisperTo ? whisperTo.name : toParty ? 'Party' : 'Everyone'}</span>
+            {(whisperTo || toParty) && (
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                className='rounded-full hover:bg-card/50 hover:text-inherit'
+                aria-label={inMenu ? 'Write to someone else' : 'Talk to everyone again'}
+                {...keepsFocus}
+                onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
+              >
+                <X />
+              </Button>
+            )}
+          </span>
+        )}
         <Input
           ref={input}
           id={CHAT_INPUT}
           value={text}
           maxLength={MAX_CHAT_LENGTH}
           // The pill says to whom, and there's hardly more room on small phones
-          placeholder={whisperTo || toParty ? 'Say something' : 'Say something, or / for more'}
+          placeholder={
+            needsReader ? 'Who is it for?' : whisperTo || toParty ? 'Say something' : 'Say something, or / for more'
+          }
           aria-label='Chat message'
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- it is an input, and says what its list is for
           role='combobox'
@@ -559,7 +594,10 @@ export function ChatField({ session }: { session: Session }) {
           autoComplete='off'
           // It's part of the panel, which is only there while it has the focus
           className='h-8 border-0 px-1 shadow-none focus-visible:ring-0 dark:bg-transparent'
-          onFocus={() => setFocused(true)}
+          onFocus={() => {
+            setFocused(true);
+            pickReader();
+          }}
           onBlur={() => setFocused(false)}
           onChange={({ target }) => {
             setText(target.value);

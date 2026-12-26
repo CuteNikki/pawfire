@@ -21,8 +21,7 @@ import { signIn } from '@/account';
 import { listCamps, makeCamp, NO_SUCH_CAMP, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { isInMenu } from '@/party';
-import { useStore } from '@/store';
+import { isInMenu, useStore } from '@/store';
 
 import { CampDetails, TAG_NAMES } from './camp-details';
 import { SkySettings } from './camp-settings';
@@ -38,7 +37,7 @@ const REFRESH = 5000;
 /** On the way to a camp, whether it's from another one or not. */
 export const useBusy = () => useStore(({ phase, moving }) => moving || phase === 'joining');
 
-/** What went wrong since this shows, in the menu that the game opens with, as there's no chat to read it in. */
+/** What went wrong since this shows, in the menu that the game opens with, where the chat is behind it on phones. */
 export function useWrong() {
   const [since] = useState(() => useStore.getState().chat.at(-1)?.key ?? -1);
   return useStore((state) => {

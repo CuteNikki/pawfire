@@ -10,7 +10,7 @@ import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
 import { useMenuSound } from '@/sound/interface';
-import { myRole, useStore, type Someone } from '@/store';
+import { myRole, useStore, writeTo, type Someone } from '@/store';
 
 import { Problem } from './camps';
 import { ConnectionSign } from './connection-sign';
@@ -305,7 +305,7 @@ export function PlayerList({ session }: { session: Session }) {
                 isYou={id === you}
                 onWhisper={() => {
                   setClicked(false);
-                  useStore.setState({ whisperTo: { ...whispered(id, someone.name), write: true }, toParty: false });
+                  writeTo(whispered(id, someone.name));
                 }}
               />
             ))}

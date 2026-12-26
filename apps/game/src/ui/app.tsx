@@ -2,9 +2,8 @@ import { useEffect, useRef } from 'react';
 
 import { watchDevice, watchLayout } from '@/device';
 import { endLoading } from '@/loading';
-import { isInMenu } from '@/party';
 import { Session } from '@/session';
-import { useStore } from '@/store';
+import { isInMenu, useStore } from '@/store';
 
 import { Home } from './home';
 import { Hud } from './hud';
