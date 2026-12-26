@@ -20,7 +20,7 @@ import { useMenuSpace } from './menu-space';
  * high as it needs to be at the bottom of a phone.
  */
 const PANEL =
-  'inset-x-3 bottom-3 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-5 p-6 small:gap-4 small:p-4 md:inset-y-0 md:right-auto md:left-[max(8vw,env(safe-area-inset-left))] md:my-auto md:h-168 md:w-104 data-open:animate-none';
+  'inset-x-3 bottom-3 flex max-h-[calc(100dvh-1.5rem)] flex-col gap-5 p-6 low:gap-4 low:p-5 small:gap-4 small:p-4 md:inset-y-0 md:right-auto md:left-[max(8vw,env(safe-area-inset-left))] md:my-auto md:h-184 md:w-104 data-open:animate-none';
 /** The form for a name, whose button is somewhere else. */
 const INTRODUCTION = 'introduction';
 
@@ -145,7 +145,7 @@ export function Home({ session }: { session: Session | null }) {
           </h1>
           <Place session={session} title={title}>
             <h1 className='max-md:hidden'>
-              <Logo className='mx-auto h-16 small:h-9' />
+              <Logo className='mx-auto h-16 low:h-12 small:h-9' />
             </h1>
             <div
               ref={list}
@@ -155,7 +155,7 @@ export function Home({ session }: { session: Session | null }) {
               data-keys
               aria-label='Menu'
               onKeyDown={moveFocus}
-              className='flex flex-1 flex-col gap-4 outline-none small:gap-3'
+              className='@container flex flex-1 flex-col gap-4 outline-none small:gap-3'
             >
               <MainEntry
                 type='submit'
