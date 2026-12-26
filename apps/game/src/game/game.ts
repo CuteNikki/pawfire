@@ -488,7 +488,7 @@ export class Game {
       this.listeners.signal,
     );
     this.table.onChange = (board) => this.onBoard(board);
-    this.hearBoards();
+    this.hearWorld();
     this.me = new Avatar(look);
     this.scene.add(this.me.cat.root, this.me.angler.root, this.me.lamp.root, this.me.skewer.root);
     this.scene.add(this.offerSpot);
@@ -499,7 +499,6 @@ export class Game {
     this.orbit.spin = this.spinCat;
     this.splashes.onPlop = (at, size) => this.noises.plop(at, size);
     this.splashes.onJumpIn = (at, depth, strength) => this.noises.jumpIn(at, depth, strength);
-    this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
     this.snowballs.onThrow = (at) => this.noises.snow(at, 'throw');
     this.snowballs.onHit = (to) => {
       this.send({ type: 'splat', to });
@@ -600,8 +599,12 @@ export class Game {
     this.me.lamp.tried = on;
   }
 
-  /** Every piece that is put down. */
-  private hearBoards() {
+  /**
+   * Every piece that is put down, and every bird that flies away. Not a part of `goTo`: whatever is made in there keeps
+   * the island before for as long as there's this one, and that one the island before it.
+   */
+  private hearWorld() {
+    this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
     for (const view of this.world.boards.views)
       view.onPiece = (at, takes) => this.noises.piece(at, view.stands ? 'falls' : takes ? 'takes' : 'put');
   }
@@ -613,8 +616,7 @@ export class Game {
     this.sinking = null;
     const before = this.world;
     this.world = new World(this.feet);
-    this.world.creatures.onTakeOff = (at) => this.noises.takeOff(at);
-    this.hearBoards();
+    this.hearWorld();
     this.table.forget();
     this.scene.remove(before.root);
     this.scene.add(this.world.root);
