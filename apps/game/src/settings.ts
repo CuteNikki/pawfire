@@ -205,7 +205,7 @@ export const DEFAULT_SETTINGS: Settings = {
   partyMicrophone: 'push',
   microphoneId: '',
   noiseSuppression: false,
-  echoCancellation: true,
+  echoCancellation: false,
   voiceVolume: 100,
   partyVolume: 100,
   hearsUntil: VOICE_DISTANCE.usual,
