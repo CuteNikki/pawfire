@@ -102,8 +102,13 @@ export function trunk({ length, radius, seed, taper = 0, bend = 0, charred = 2, 
   return mergeGeometries([paint(bark, COLORS.bark), ...ends]);
 }
 
+/** How far apart the spots are where a log's height is measured, in metres. In between, it's worked out from those around. */
+const APART = 0.02;
+
 /** How high the top of a log really is at a spot, uneven as it is, or null next to it. */
 export class LogTop {
+  /** What has been measured already, by which spot it is along x and z. Measuring takes far too long for every frame. */
+  private measured = new Map<string, number | null>();
   private log: THREE.Mesh;
   private ray = new THREE.Raycaster();
   private from = new THREE.Vector3();
@@ -117,6 +122,23 @@ export class LogTop {
   }
 
   at(x: number, z: number) {
+    const [along, across] = [x / APART, z / APART];
+    const [i, k] = [Math.floor(along), Math.floor(across)];
+    const [a, b, c, d] = [this.spot(i, k), this.spot(i + 1, k), this.spot(i, k + 1), this.spot(i + 1, k + 1)];
+    // Right at its edge
+    if (a === null || b === null || c === null || d === null) return this.measure(x, z);
+    const { lerp } = THREE.MathUtils;
+    return lerp(lerp(a, b, along - i), lerp(c, d, along - i), across - k);
+  }
+
+  private spot(i: number, k: number) {
+    const key = `${i} ${k}`;
+    let height = this.measured.get(key);
+    if (height === undefined) this.measured.set(key, (height = this.measure(i * APART, k * APART)));
+    return height;
+  }
+
+  private measure(x: number, z: number) {
     this.ray.set(this.from.set(x, this.log.position.y + LOG.length, z), DOWN);
     return this.ray.intersectObject(this.log)[0]?.point.y ?? null;
   }
