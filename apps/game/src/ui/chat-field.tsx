@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { Headset, Lock, SendHorizontal, UsersRound, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -511,7 +512,14 @@ export function ChatField({ session }: { session: Session }) {
           submit();
         }}
       >
-        <span className='flex h-7 max-w-2/5 shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-bold text-accent-foreground has-[button]:pr-0.5'>
+        <span
+          className={cn(
+            'flex h-7 max-w-2/5 shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 text-xs font-bold text-accent-foreground has-[button]:pr-0.5',
+            // As the messages will be
+            toParty && 'bg-party text-party-foreground',
+            whisperTo && 'bg-whisper text-whisper-foreground',
+          )}
+        >
           {whisperTo ? (
             <Lock className='size-3.5 shrink-0' />
           ) : toParty ? (
@@ -525,7 +533,7 @@ export function ChatField({ session }: { session: Session }) {
               type='button'
               variant='ghost'
               size='icon-xs'
-              className='rounded-full'
+              className='rounded-full hover:bg-card/50 hover:text-inherit'
               aria-label='Talk to everyone again'
               {...keepsFocus}
               onClick={() => useStore.setState({ whisperTo: null, toParty: false })}
