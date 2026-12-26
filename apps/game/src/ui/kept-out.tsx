@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 
 import type { KeptOut } from '@campfire/shared';
@@ -5,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { letIn, readKeptOut } from '@/moderation';
 
 import { Problem } from './camps';
-import { Row } from './people';
+import { Nobody, Row } from './people';
+import { ROW, Rows } from './rows';
 
 /** Everyone who can't come to the player's camp, to let them in again. */
 export function KeptOutList() {
@@ -18,37 +20,41 @@ export function KeptOutList() {
   useEffect(() => void readKeptOut().then(take), []);
 
   return (
-    <div className='grid min-w-0 grid-cols-1 content-start gap-4 @lg:col-span-full'>
-      <p className='text-sm text-muted-foreground'>
-        Whoever bothers you here can be sent out: interact with them, or find them in the list of players.
-      </p>
-      <Problem>{failed ? "That didn't work. Check your connection and try again." : null}</Problem>
-      {!list && !failed && <div className='h-10 animate-pulse rounded-md bg-muted' />}
-      {list?.length === 0 && <p>Everyone can come.</p>}
-      {list && list.length > 0 && (
-        <ul className='grid grid-cols-1 gap-4'>
-          {list.map((one) => (
-            <Row
-              key={one.id}
-              one={one}
-              {...(one.isGuest && { status: 'Guest, for a day' })}
-              buttons={
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  className='font-bold'
-                  onClick={() =>
-                    void letIn(one.id).then((worked) => (worked ? readKeptOut().then(take) : setFailed(true)))
-                  }
-                >
-                  Let in
-                </Button>
-              }
-            />
-          ))}
-        </ul>
+    <Rows
+      list
+      about={
+        <>
+          <p className='text-sm text-muted-foreground'>
+            Whoever bothers you here can be sent out: interact with them, or find them in the list of players.
+          </p>
+          <Problem>{failed ? "That didn't work. Check your connection and try again." : null}</Problem>
+        </>
+      }
+    >
+      {!list && (
+        <li className={ROW}>
+          <div className={cn('h-10 rounded-md bg-muted', !failed && 'animate-pulse')} />
+        </li>
       )}
-    </div>
+      {list?.length === 0 && <Nobody>Everyone can come.</Nobody>}
+      {list?.map((one) => (
+        <Row
+          key={one.id}
+          one={one}
+          {...(one.isGuest && { status: 'Guest, for a day' })}
+          buttons={
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='font-bold'
+              onClick={() => void letIn(one.id).then((worked) => (worked ? readKeptOut().then(take) : setFailed(true)))}
+            >
+              Let in
+            </Button>
+          }
+        />
+      ))}
+    </Rows>
   );
 }

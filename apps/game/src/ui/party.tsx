@@ -31,7 +31,7 @@ import {
 import { useStore } from '@/store';
 
 import { Problem, useBusy, useWrong } from './camps';
-import { MoreButton, Row, Section, type Run } from './people';
+import { MoreButton, Nobody, Row, Section, type Run } from './people';
 import { PlayerVolume } from './player-volume';
 import { Rows, SwitchRow } from './rows';
 import { Scrolling } from './settings';
@@ -144,33 +144,30 @@ function PublicParties({ run }: { run: Run }) {
   }, []);
 
   return (
-    <section className='grid grid-cols-1 gap-3'>
-      <h3 className='text-sm font-bold'>Public parties</h3>
+    <Rows list title='Public parties'>
       {parties?.length ? (
-        <ul className='grid grid-cols-1 gap-4'>
-          {parties.map((party) => (
-            <Row
-              key={party.id}
-              one={party}
-              status={`${party.size} of ${PARTY_SIZE}`}
-              buttons={
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  className='font-bold'
-                  onClick={() => run(joinParty(party))}
-                >
-                  Join party
-                </Button>
-              }
-            />
-          ))}
-        </ul>
+        parties.map((party) => (
+          <Row
+            key={party.id}
+            one={party}
+            status={`${party.size} of ${PARTY_SIZE}`}
+            buttons={
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='font-bold'
+                onClick={() => run(joinParty(party))}
+              >
+                Join party
+              </Button>
+            }
+          />
+        ))
       ) : (
-        <p className='text-sm text-muted-foreground'>{parties ? 'There are none right now.' : 'Looking for some...'}</p>
+        <Nobody>{parties ? 'There are none right now.' : 'Looking for some...'}</Nobody>
       )}
-    </section>
+    </Rows>
   );
 }
 
