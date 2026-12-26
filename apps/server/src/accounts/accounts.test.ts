@@ -34,18 +34,19 @@ describe.skipIf(!url)('accounts', () => {
         }),
     },
   });
-  const game = Bun.serve({
-    port: 0,
-    routes: setUpAccounts(
-      {
-        DISCORD_CLIENT_ID: 'app',
-        DISCORD_CLIENT_SECRET: 'secret',
-        PUBLIC_URL: ORIGIN,
-        DISCORD_URL: discord.url.origin,
-      },
-      openDatabase(url ?? ''),
-    ).routes,
-  });
+  /** Who has agreed to being recorded or taken it back. */
+  const agreed: [string, boolean][] = [];
+  const { routes, visitors } = setUpAccounts(
+    {
+      DISCORD_CLIENT_ID: 'app',
+      DISCORD_CLIENT_SECRET: 'secret',
+      PUBLIC_URL: ORIGIN,
+      DISCORD_URL: discord.url.origin,
+    },
+    openDatabase(url ?? ''),
+    (account, agrees) => agreed.push([account, agrees]),
+  );
+  const game = Bun.serve({ port: 0, routes });
   const sql = new SQL(url ?? '');
 
   beforeAll(async () => {
@@ -104,6 +105,38 @@ describe.skipIf(!url)('accounts', () => {
     expect(await (await one.put(0, mine)).json()).toEqual({ revision: 1 });
     await other.signIn('111');
     expect(await other.account()).toMatchObject({ revision: 1, save: mine });
+  });
+
+  test('nobody talks before they agree to being recorded, and they can take it back', async () => {
+    const one = browser();
+    const say = (agrees: unknown, headers = {}) =>
+      one.go('/api/account/recording', { method: 'PUT', body: JSON.stringify({ agrees }), headers });
+    expect((await say(true)).status).toBe(401);
+    await one.signIn('222');
+    const { id, recording } = (await one.account()) as { id: string; recording: unknown };
+    expect(recording).toBeNull();
+    expect(await visitors?.mayTalk(id)).toBe(false);
+
+    expect((await say('yes')).status).toBe(400);
+    expect((await say(true, { Origin: 'http://elsewhere.test' })).status).toBe(403);
+    expect(await visitors?.mayTalk(id)).toBe(false);
+    expect(await (await say(true)).json()).toEqual({ recording: true });
+    expect(await visitors?.mayTalk(id)).toBe(true);
+    // It stays with the account, wherever they sign in
+    const other = browser();
+    await other.signIn('222');
+    expect(await other.account()).toMatchObject({ recording: true });
+
+    await say(false);
+    expect(await visitors?.mayTalk(id)).toBe(false);
+    expect(await one.account()).toMatchObject({ recording: false });
+    expect(agreed).toEqual([
+      [id, true],
+      [id, false],
+    ]);
+    const [row]: { asked: Date | null }[] =
+      await sql`SELECT asked_about_recording_at AS asked FROM accounts WHERE id = ${id}`;
+    expect(row?.asked).toBeInstanceOf(Date);
   });
 
   test('tells who someone is at Discord, as of when they last signed in', async () => {

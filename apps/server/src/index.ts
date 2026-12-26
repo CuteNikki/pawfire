@@ -44,6 +44,8 @@ interface SocketData {
   browser: string | null;
   /** Where they connect from, if that can be told. */
   address: string | null;
+  /** Their account, once they are at a camp. */
+  account: string | null;
   /** Has them hear those at their camp, and talk to them, once it's clear how. */
   giveVoice: (() => void) | null;
   /** Once they have asked to join, and where they then are. */
@@ -72,7 +74,20 @@ const CLOSE_ERROR = 1011;
 const PROXIES = Number(Bun.env.PROXIES ?? 0);
 
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
-const { routes, visitors } = setUpAccounts(Bun.env, database);
+const voice = setUpVoice(Bun.env);
+const { routes, visitors } = setUpAccounts(
+  Bun.env,
+  database,
+  voice &&
+    ((account, agrees) => {
+      if (!agrees) {
+        moderation?.renewVoiceOf(account);
+        return;
+      }
+      for (const { data } of sockets.values()) if (data.account === account) data.giveVoice?.();
+      parties?.renew(account);
+    }),
+);
 const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
@@ -82,19 +97,28 @@ const camps = new Camps(database && new CampStore(database), visitors !== null);
 /** Where each account plays, which is only one place at a time. */
 const seats = new Seats();
 
-const voice = setUpVoice(Bun.env);
 /** The built game, where nothing else hands it out. */
 const files = Bun.env.GAME_FILES ? await openFiles(Bun.env.GAME_FILES) : null;
+
+/**
+ * Whether someone can't talk. Without an account, someone who bothers others would just be the next guest, and with one,
+ * they have to agree to what they say being remembered for a minute. Where nobody has one, everyone can talk.
+ */
+const listensOnly = async (account: string | null) =>
+  visitors !== null && (account === null || !(await visitors.mayTalk(account)));
 
 const parties =
   friends &&
   new Parties(friends, (party, member, account, send) => {
-    void voice
-      ?.passFor(member, `party-${party}`, {
-        listensOnly: account === null,
-        mayTalk: account === null || moderation?.mayAccountTalk(account),
-      })
-      .then((pass) => send({ type: 'party-voice', party, member, ...pass }));
+    void listensOnly(account)
+      .then((listensOnly) =>
+        voice?.passFor(member, `party-${party}`, {
+          listensOnly,
+          mayTalk: account === null || moderation?.mayAccountTalk(account),
+        }),
+      )
+      .then((pass) => pass && send({ type: 'party-voice', party, member, ...pass }))
+      .catch(cantTell);
   });
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
@@ -176,17 +200,21 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     // It may have been their last visit
     if (socket.readyState !== WebSocket.OPEN) return;
     moderation?.arrive(id);
-    // Without an account, someone who bothers others would just be the next guest. Where nobody has one, everyone can talk.
-    const listensOnly = visitors !== null && visitor === null;
     const giveVoice = () => {
       // Their game leaves by itself when the owner turns it off
       if (!camp.about.voice) return;
-      const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
-      void voice?.passFor(id, event.camp ?? 'everyone', allowed).then((pass) => {
-        if (socket.readyState === WebSocket.OPEN && camp.about.voice) send({ type: 'voice', ...pass });
-      });
+      void listensOnly(visitor?.id ?? null)
+        .then((listensOnly) => {
+          const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
+          return voice?.passFor(id, event.camp ?? 'everyone', allowed);
+        })
+        .then((pass) => {
+          if (pass && socket.readyState === WebSocket.OPEN && camp.about.voice) send({ type: 'voice', ...pass });
+        })
+        .catch(cantTell);
     };
     giveVoice();
+    socket.data.account = visitor?.id ?? null;
     socket.data.giveVoice = giveVoice;
     const remove = () => {
       if (!visitor?.role) close(CLOSE_BLOCKED, 'The owner does not want them there');
@@ -259,6 +287,7 @@ const server = Bun.serve<SocketData>({
         joining: false,
         camp: null,
         ping: null,
+        account: null,
         giveVoice: null,
         menu: null,
         waits: false,

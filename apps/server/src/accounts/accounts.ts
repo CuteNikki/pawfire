@@ -65,10 +65,20 @@ export class Accounts {
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */
   async find(
     token: string,
-  ): Promise<(Account & Visitor & { person: Person | null; privacy: Privacy; renewed: boolean }) | null> {
+  ): Promise<
+    | (Account & Visitor & { person: Person | null; privacy: Privacy; recording: boolean | null; renewed: boolean })
+    | null
+  > {
     const sql = await this.database.get();
-    const [row]: (Row & Discord & { privacy: unknown; aging: boolean; is_moderator: boolean })[] = await sql`
+    const [row]: (Row &
+      Discord & {
+        privacy: unknown;
+        agrees_to_recording: boolean | null;
+        aging: boolean;
+        is_moderator: boolean;
+      })[] = await sql`
       SELECT accounts.id, revision, save, privacy, discord_id, discord_name, discord_avatar, is_moderator,
+        agrees_to_recording,
         expires_at < now() + make_interval(days => ${SESSION_DAYS - RENEW_AFTER}) AS aging
       FROM sessions JOIN accounts ON accounts.id = account_id
       WHERE token_hash = ${hash(token)} AND expires_at > now()`;
@@ -84,6 +94,7 @@ export class Accounts {
       role: this.developers.has(discordId) ? 'developer' : row.is_moderator ? 'moderator' : null,
       person: personOf(row),
       privacy: parsePrivacy(row.privacy),
+      recording: row.agrees_to_recording,
       renewed: row.aging,
     };
   }
@@ -98,6 +109,18 @@ export class Accounts {
     if (written) return { written: true, account: read(written) };
     const [current]: Row[] = await sql`SELECT id, revision, save FROM accounts WHERE id = ${id}`;
     return current ? { written: false, account: read(current) } : null;
+  }
+
+  /** Whether someone agrees to what they say being remembered for a minute. */
+  async agrees(id: string) {
+    const sql = await this.database.get();
+    const [row]: unknown[] = await sql`SELECT 1 FROM accounts WHERE id = ${id} AND agrees_to_recording`;
+    return row !== undefined;
+  }
+
+  async setAgrees(id: string, agrees: boolean) {
+    const sql = await this.database.get();
+    await sql`UPDATE accounts SET agrees_to_recording = ${agrees}, asked_about_recording_at = now() WHERE id = ${id}`;
   }
 
   async signOut(token: string) {

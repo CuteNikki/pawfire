@@ -23,11 +23,22 @@ function linkPreview(address = process.env.PUBLIC_URL): Plugin {
   };
 }
 
+/** Leads to the website's privacy policy, for a server that has one: SITE_URL=https://... */
+function privacyPolicy(address = process.env.SITE_URL): Plugin {
+  return {
+    name: 'privacy-policy',
+    transformIndexHtml: () =>
+      address
+        ? [{ tag: 'link', attrs: { rel: 'privacy-policy', href: new URL('/privacy', address).href }, injectTo: 'head' }]
+        : [],
+  };
+}
+
 /** Where the game server is while developing. */
 const GAME = process.env.GAME_PORT ?? '3002';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), linkPreview()],
+  plugins: [react(), tailwindcss(), linkPreview(), privacyPolicy()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     port: 5173,

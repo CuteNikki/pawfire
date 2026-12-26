@@ -1,15 +1,19 @@
 import type { Database } from '../database';
 import type { Routes } from '../http';
 import { Accounts } from './accounts';
-import { accountRoutes, noAccounts, type Visitors } from './routes';
+import { accountRoutes, noAccounts, type Agreed, type Visitors } from './routes';
 
 /** The IDs at Discord of those who run the game, separated by commas or spaces. */
 export const readDevelopers = (list = '') => new Set(list.split(/[\s,]+/).filter(Boolean));
 
-/** Accounts need a database and an app at Discord. Without them, everyone plays as a guest. */
+/**
+ * Accounts need a database and an app at Discord. Without them, everyone plays as a guest. With `onAgreed`, players are
+ * asked whether they agree to being recorded, and it hears what they say.
+ */
 export function setUpAccounts(
   env: Record<string, string | undefined>,
   database: Database | null,
+  onAgreed: Agreed | null = null,
 ): { routes: Routes; visitors: Visitors | null } {
   const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL } = env;
   const needed = { DATABASE_URL: database, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL };
@@ -28,5 +32,6 @@ export function setUpAccounts(
       back: `${origin}/api/auth/discord/callback`,
     },
     origin,
+    onAgreed,
   });
 }

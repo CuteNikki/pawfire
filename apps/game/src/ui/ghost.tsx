@@ -11,7 +11,7 @@ export function Ghost({ session }: { session: Session }) {
   const { hidden, flying } = useStore((state) => state.ghost);
 
   /** Whether they look into what someone says. Without that, nobody is heard while nobody sees them. */
-  const listens = useStore(({ channels, account }) => account === 'signed-in' && channels.near?.listensOnly === true);
+  const listens = useStore(({ channels }) => channels.near?.unseen === true);
 
   useKey('fly', () => session.setFlying(!flying), { on: isStaff });
   useKey('hide', () => session.setHidden(!hidden), { on: isStaff });

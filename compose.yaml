@@ -9,6 +9,7 @@ services:
       dockerfile: apps/server/Dockerfile
       args:
         PUBLIC_URL: ${PUBLIC_URL:?Set it in .env}
+        SITE_URL: ${SITE_URL:?Set it in .env}
     restart: unless-stopped
     # Passes on the signal to stop, which Bun wouldn't hear as the first program in the container
     init: true

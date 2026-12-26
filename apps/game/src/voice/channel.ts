@@ -62,7 +62,7 @@ export class Channel {
 
   private tell() {
     const { kind, pass, isConnected, isOn } = this;
-    const state = pass && { isConnected, isOn, listensOnly: pass.listensOnly };
+    const state = pass && { isConnected, isOn, listensOnly: pass.listensOnly, unseen: pass.unseen };
     useStore.setState(({ channels }) => ({ channels: { ...channels, [kind]: state } }));
   }
 

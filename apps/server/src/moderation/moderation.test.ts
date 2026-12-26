@@ -446,6 +446,7 @@ describe.skipIf(!url)('moderation', () => {
         return who && visitorOf(who);
       },
       accountOf: async (request: Request) => people[request.headers.get('Who') as Who] ?? null,
+      mayTalk: async () => true,
     };
     const server = Bun.serve({ port: 0, routes: moderationRoutes(moderation, doors, camps, visitors) });
     const ask = async (who: Who | null, method: string, path: string, body?: unknown, origin = ORIGIN) => {

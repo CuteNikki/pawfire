@@ -32,7 +32,7 @@ export function setUpVoice({ LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET }:
         canSubscribe: true,
         ...(unseen && { hidden: true, recorder: true }),
       });
-      return { url: LIVEKIT_URL, token: await token.toJwt(), listensOnly: listensOnly || unseen };
+      return { url: LIVEKIT_URL, token: await token.toJwt(), listensOnly: listensOnly || unseen, unseen };
     },
   };
 }
