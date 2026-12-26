@@ -26,9 +26,9 @@ import type { Session } from '@/session';
 import { myRole, useStore } from '@/store';
 
 import { Problem } from './camps';
-import { Row, Section, type Run } from './people';
+import { Nobody, Row, Section, type Run } from './people';
 import { RoleBadge } from './role-badge';
-import { Rows, SwitchRow } from './rows';
+import { Rows, SwitchRow, WideRow } from './rows';
 import { Panels } from './settings';
 import { useKeyName } from './use-key';
 
@@ -50,9 +50,6 @@ const Small = (props: Omit<ComponentProps<typeof Button>, 'size' | 'type'>) => (
 );
 const Buttons = ({ children }: { children: ReactNode }) => (
   <div className='grid grid-cols-2 gap-2 *:only:col-span-full empty:hidden'>{children}</div>
-);
-const Nothing = ({ children }: { children: string }) => (
-  <p className='text-muted-foreground @lg:col-span-full'>{children}</p>
 );
 /** One below the other, as wide as there's room. */
 const Whole = ({ children }: { children: ReactNode }) => (
@@ -168,7 +165,9 @@ function Players({ found, ...props }: ListProps) {
           ))}
         </Section>
       ) : (
-        <Nothing>Nobody here has that name.</Nothing>
+        <Rows list>
+          <Nobody>Nobody here has that name.</Nobody>
+        </Rows>
       )}
     </Whole>
   );
@@ -195,7 +194,13 @@ function MeasureRow({ taken, run }: { taken: MeasureTaken; run: Run }) {
 }
 
 function Measures({ found: { measures }, run }: ListProps) {
-  if (!measures.length) return <Nothing>Nobody had to be warned, kicked or banned yet.</Nothing>;
+  if (!measures.length) {
+    return (
+      <Rows list>
+        <Nobody>Nobody had to be warned, kicked or banned yet.</Nobody>
+      </Rows>
+    );
+  }
   const rows = (isOn: boolean) =>
     measures.filter((one) => one.isOn === isOn).map((taken) => <MeasureRow key={taken.id} taken={taken} run={run} />);
   return (
@@ -211,30 +216,29 @@ function Announce({ session }: { session: Session }) {
   const [text, setText] = useState('');
   const message = cleanText(text, MAX_CHAT_LENGTH);
   return (
-    <form
-      className='grid gap-2'
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!message) return;
-        session.announce(message);
-        setText('');
-      }}
-    >
-      <label htmlFor={id} className='text-sm font-bold'>
-        Tell everyone who plays
-      </label>
-      <Input
-        id={id}
-        value={text}
-        maxLength={MAX_CHAT_LENGTH}
-        autoComplete='off'
-        placeholder='The game restarts in 5 minutes'
-        onChange={({ target }) => setText(target.value)}
-      />
-      <Button type='submit' variant='outline' size='sm' className='font-bold' disabled={!message}>
-        Send
-      </Button>
-    </form>
+    <WideRow label='Tell everyone who plays' htmlFor={id}>
+      <form
+        className='flex items-center gap-2'
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!message) return;
+          session.announce(message);
+          setText('');
+        }}
+      >
+        <Input
+          id={id}
+          value={text}
+          maxLength={MAX_CHAT_LENGTH}
+          autoComplete='off'
+          placeholder='The game restarts in 5 minutes'
+          onChange={({ target }) => setText(target.value)}
+        />
+        <Button type='submit' variant='outline' size='sm' className='font-bold' disabled={!message}>
+          Send
+        </Button>
+      </form>
+    </WideRow>
   );
 }
 
@@ -261,22 +265,18 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
             ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
             : `While flying, ${upKey} goes up and ${downKey} down, and ${fastKey} is faster. Nothing is in your way.`}
         </SwitchRow>
+        {isDeveloper && <Announce session={session} />}
       </Rows>
-      {isDeveloper && <Announce session={session} />}
       {isDeveloper && (
-        <Whole>
+        <Rows list title='Moderators'>
           {moderators.length ? (
-            <Section title='Moderators'>
-              {moderators.map((one) => (
-                <Row key={one.id} one={one} buttons={<Small onClick={() => run(dismiss(one.id))}>Remove</Small>} />
-              ))}
-            </Section>
+            moderators.map((one) => (
+              <Row key={one.id} one={one} buttons={<Small onClick={() => run(dismiss(one.id))}>Remove</Small>} />
+            ))
           ) : (
-            <Nothing>
-              No moderators yet. Interact with someone, or find them in the list of players, to pick them.
-            </Nothing>
+            <Nobody>None yet. Interact with someone, or find them in the list of players, to pick them.</Nobody>
           )}
-        </Whole>
+        </Rows>
       )}
     </>
   );
@@ -317,16 +317,14 @@ export function ModerationPage(props: Props) {
         panels={[
           {
             name: found.reports.length ? `Reports (${found.reports.length})` : 'Reports',
-            content: found.reports.length ? (
-              <Whole>
-                <ul className='grid grid-cols-1 gap-6'>
-                  {found.reports.map((report) => (
-                    <ReportRow key={report.id} report={report} {...props} run={run} />
-                  ))}
-                </ul>
-              </Whole>
-            ) : (
-              <Nothing>Nothing was reported. All is well.</Nothing>
+            content: (
+              <Rows list>
+                {found.reports.length ? (
+                  found.reports.map((report) => <ReportRow key={report.id} report={report} {...props} run={run} />)
+                ) : (
+                  <Nobody>Nothing was reported. All is well.</Nobody>
+                )}
+              </Rows>
             ),
           },
           { name: 'Players', content: <Players {...list} /> },
