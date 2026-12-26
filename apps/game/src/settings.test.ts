@@ -21,6 +21,15 @@ test('a field of view is a whole number of degrees within its limits', () => {
   expect([least - 1, most + 1, 55.5, '60', null].map(read)).toEqual(Array(5).fill(usual));
 });
 
+test('voices can be heard as far as there are steps for', () => {
+  expect(parseSettings({ hearsUntil: 5, heardUntil: 40 })).toEqual({
+    ...DEFAULT_SETTINGS,
+    hearsUntil: 5,
+    heardUntil: 40,
+  });
+  expect(parseSettings({ hearsUntil: 0, heardUntil: 400 })).toEqual(DEFAULT_SETTINGS);
+});
+
 test('a quality is recognised by its settings, and a mix is none of them', () => {
   expect(qualityOf({ ...DEFAULT_SETTINGS, ...QUALITIES.low, performance: 'fps' })).toBe('low');
   expect(qualityOf(DEFAULT_SETTINGS)).toBe('high');

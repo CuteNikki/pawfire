@@ -4,7 +4,7 @@ import { relationTo } from '../friends';
 import { partyOthers } from '../party';
 import { useStore } from '../store';
 import { Channel, type ChannelKind } from './channel';
-import { whoIsNear, type Ears } from './hearing';
+import { GETS, SENDS, whoIsNear, type Ears } from './hearing';
 import { Microphone } from './microphone';
 import type { Heard } from './sound';
 
@@ -28,7 +28,8 @@ export class Voice {
   private party: string | null = null;
   /** What they go by there. */
   private member: string | null = null;
-  private near: ReadonlySet<string> = new Set();
+  /** Whom they hear around them, and who hears them. */
+  private near = { from: new Set<string>(), to: new Set<string>() };
   /** Whose microphone was on, by their ids at the camp. */
   private shown = new Set<string>();
   /** The same by their ids in the party. */
@@ -66,7 +67,7 @@ export class Voice {
 
   leaveCamp() {
     this.channels.near.leave();
-    this.near = new Set();
+    this.near = { from: new Set(), to: new Set() };
     this.rest();
   }
 
@@ -91,9 +92,12 @@ export class Voice {
   }
 
   private whoIsClose({ ears, others }: Places) {
-    const { friends } = useStore.getState();
+    const { friends, settings } = useStore.getState();
     const present = [...others].filter(([id]) => relationTo(id, friends) !== 'blocked');
-    this.near = whoIsNear(ears, present, this.near);
+    this.near = {
+      from: whoIsNear(ears, present, this.near.from, settings.hearsUntil, GETS),
+      to: whoIsNear(ears, present, this.near.to, settings.heardUntil, SENDS),
+    };
     return this.near;
   }
 
@@ -102,12 +106,14 @@ export class Voice {
     const now = performance.now();
     const { you, party: mine } = useStore.getState();
     const places = this.places();
-    const heard = near.step(this.whoIsClose(places), now);
+    const { from, to } = this.whoIsClose(places);
+    const heard = near.step(from, to, now);
     for (const [id, sound] of near.sounds) {
       const at = places.others.get(id);
       if (at) sound.move(places.ears, at);
     }
-    this.inParty = party.step(new Set(partyOthers().map(({ id }) => id)), now);
+    const members = new Set(partyOthers().map(({ id }) => id));
+    this.inParty = party.step(members, members, now);
     // Those who are here as well
     for (const { id, player } of mine?.members ?? []) {
       const theirs = this.inParty.get(id);

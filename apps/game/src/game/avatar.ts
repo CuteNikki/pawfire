@@ -21,11 +21,11 @@ import {
   type Stage,
 } from '@campfire/shared';
 import { splitMentions } from '@/mentions';
-import { SILENT_AT } from '@/voice/hearing';
 import type { Heard } from '@/voice/sound';
 
 import { Bubbles, readingTime } from './bubbles';
 import { Cat } from './cat';
+import { CHOSEN } from './chosen';
 import { dangles } from './edge';
 import { Angler } from './fishing';
 import { carries } from './floatie';
@@ -60,7 +60,7 @@ const SEAT_LIFT = 0.09;
 const REACH = 0.4;
 
 /** From where on names get paler, and where they're gone, in metres from the player. */
-const NAMES = { usual: [13, 17], crowded: [8, 11], talking: [SILENT_AT - 4, SILENT_AT] } as const;
+const NAMES = { usual: { gone: 17, pales: 4 }, crowded: { gone: 11, pales: 3 } } as const;
 /** From where on nobody reads what someone says. */
 const BUBBLES_END = 26;
 /** In how many steps names get paler, as the browser draws them again for each. */
@@ -220,8 +220,10 @@ export class Avatar {
 
   /** Hides the names of those who are `away` metres from the player, and what they say from even further. */
   protected fadeLabel(away: number, crowded: boolean) {
-    const [from, until] = NAMES[this.talks ? 'talking' : crowded ? 'crowded' : 'usual'];
-    const shown = Math.round(THREE.MathUtils.clamp((until - away) / (until - from), 0, 1) * PALER) / PALER;
+    const { gone, pales } = NAMES[crowded && !this.talks ? 'crowded' : 'usual'];
+    // Whoever can be heard has a name
+    const until = this.talks ? Math.max(gone, CHOSEN.hearsUntil) : gone;
+    const shown = Math.round(THREE.MathUtils.clamp((until - away) / pales, 0, 1) * PALER) / PALER;
     this.label.visible = shown > 0 || (this.bubbles.areShown && away < BUBBLES_END);
     if (shown === this.nameShown) return;
     this.nameShown = shown;

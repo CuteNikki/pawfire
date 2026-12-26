@@ -27,7 +27,7 @@ export class Channel {
   private pass: VoicePass | null = null;
   private room: Room | null = null;
   private isConnected = false;
-  /** Who gets the player's voice, and whose they get. */
+  /** Who gets the player's voice. */
   private others: ReadonlySet<string> = new Set();
   /** What of the microphone goes out here, once the player has talked. */
   private sent: { publication: LocalTrackPublication; track: MediaStreamTrack } | null = null;
@@ -45,8 +45,8 @@ export class Channel {
 
   private get settings() {
     const { settings } = useStore.getState();
-    const { voice, [MODES[this.kind]]: mode, [VOLUMES[this.kind]]: percent } = settings;
-    return { voice, mode, volume: percent / 100 };
+    const { voice, hearsUntil, [MODES[this.kind]]: mode, [VOLUMES[this.kind]]: percent } = settings;
+    return { voice, mode, volume: percent / 100, silentAt: this.kind === 'near' ? hearsUntil : null };
   }
 
   /** Whether it's connected, or about to be. */
@@ -62,10 +62,13 @@ export class Channel {
 
   /** The player changed something in the settings. */
   update() {
-    const { voice, mode, volume } = this.settings;
+    const { voice, mode, volume, silentAt } = this.settings;
     if (!voice) this.disconnect();
     else if (!this.room) void this.connect();
-    for (const sound of this.sounds.values()) sound.volume = volume;
+    for (const sound of this.sounds.values()) {
+      sound.volume = volume;
+      if (silentAt) sound.silentAt = silentAt;
+    }
     if (this.isConnected && mode !== this.mode) this.setMicrophone(mode === 'open');
     this.mode = mode;
   }
@@ -105,7 +108,7 @@ export class Channel {
         const options = {
           volume: this.settings.volume,
           isSilenced: isSilenced(identity),
-          isPlaced: this.kind === 'near',
+          silentAt: this.settings.silentAt,
         };
         this.sounds.set(identity, new VoiceSound(mediaStreamTrack, options));
       })
@@ -156,13 +159,13 @@ export class Channel {
     this.room?.localParticipant.setTrackSubscriptionPermissions(false, allowed);
   }
 
-  /** Keeps up with who should hear each other. Returns those whose microphone is on, and what comes out of it. */
-  step(others: ReadonlySet<string>, now: number) {
+  /** Keeps up with whom the player should hear, and who should hear them. Returns those whose microphone is on, and what comes out of it. */
+  step(from: ReadonlySet<string>, to: ReadonlySet<string>, now: number) {
     const heard = new Map<string, Heard>();
     if (!this.room || !this.isConnected) return heard;
-    if (others.size !== this.others.size || [...others].some((id) => !this.others.has(id))) this.allow(others);
+    if (to.size !== this.others.size || [...to].some((id) => !this.others.has(id))) this.allow(to);
     for (const { identity, trackPublications } of this.room.remoteParticipants.values()) {
-      const isHeard = others.has(identity);
+      const isHeard = from.has(identity);
       for (const publication of trackPublications.values()) {
         if (publication.isDesired !== isHeard) publication.setSubscribed(isHeard);
         const sound = this.sounds.get(identity);

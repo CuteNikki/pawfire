@@ -594,6 +594,7 @@ export class Game {
     this.world.island.plants.setAmount(SHARES[settings.plants]);
     CHOSEN.particles.value = SHARES[settings.particles];
     CHOSEN.animals = settings.animals;
+    CHOSEN.hearsUntil = settings.hearsUntil;
     this.lampLights.setCount(Number(settings.lamps));
     this.sky.clouds.shown = settings.clouds;
     showLines(settings.outlines);

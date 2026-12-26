@@ -1,5 +1,5 @@
 import { sounds } from '../sound/sounds';
-import { around, fillFor, LOUD_UNTIL, SILENT_AT, type Ears } from './hearing';
+import { around, fillFor, LOUD_UNTIL, type Ears } from './hearing';
 
 /** How loud it has to be to count as talking, from 0 to 1. */
 const TALKING = 0.012;
@@ -48,8 +48,8 @@ export class Meter {
 interface Options {
   volume: number;
   isSilenced: boolean;
-  /** Whether it comes from where they are. */
-  isPlaced: boolean;
+  /** From how many metres away on it can't be heard, or null if it doesn't come from where they are. */
+  silentAt: number | null;
 }
 
 /** Someone else's voice. */
@@ -74,14 +74,14 @@ export class VoiceSound {
     this.element.srcObject = stream;
     void this.element.play().catch(() => {});
     this.source = context.createMediaStreamSource(stream);
-    this.panner = options.isPlaced
+    this.panner = options.silentAt
       ? new PannerNode(context, {
           panningModel: 'HRTF',
           distanceModel: 'linear',
           refDistance: LOUD_UNTIL,
-          maxDistance: SILENT_AT,
+          maxDistance: options.silentAt,
           // Not to be heard before it's known where they are
-          positionZ: SILENT_AT,
+          positionZ: options.silentAt,
         })
       : null;
     this.gain = new GainNode(context, { gain: this.silenced ? 0 : this.loud });
@@ -96,6 +96,10 @@ export class VoiceSound {
     this.panner.positionX.setTargetAtTime(x, now, FOLLOWS);
     this.panner.positionY.setTargetAtTime(y, now, FOLLOWS);
     this.panner.positionZ.setTargetAtTime(z, now, FOLLOWS);
+  }
+
+  set silentAt(metres: number) {
+    if (this.panner) this.panner.maxDistance = metres;
   }
 
   set volume(volume: number) {

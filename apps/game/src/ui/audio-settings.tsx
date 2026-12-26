@@ -2,21 +2,26 @@ import { Volume2, VolumeX } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { Action } from '@/keys';
-import type { Settings } from '@/settings';
+import { VOICE_DISTANCE, type Settings } from '@/settings';
 import type { SoundKind } from '@/sound/kinds';
 import { setSettings, useStore } from '@/store';
-import { SILENT_AT } from '@/voice/hearing';
 
 import { PickRow, Rows, SliderRow, SwitchRow } from './rows';
 import { useKeyName } from './use-key';
 
 const CHANNELS = [
-  { microphone: 'microphone', volume: 'voiceVolume', to: 'Nearby microphone', from: 'Nearby volume', action: 'talk' },
+  {
+    microphone: 'microphone',
+    volume: 'voiceVolume',
+    to: 'Talking to players nearby',
+    from: 'Volume of players nearby',
+    action: 'talk',
+  },
   {
     microphone: 'partyMicrophone',
     volume: 'partyVolume',
-    to: 'Party microphone',
-    from: 'Party volume',
+    to: 'Talking to your party',
+    from: 'Volume of your party',
     action: 'party',
   },
 ] as const satisfies {
@@ -28,8 +33,8 @@ const CHANNELS = [
 }[];
 
 const VOLUMES = [
-  { name: 'messageVolume', label: 'Messages' },
-  { name: 'menuVolume', label: 'Menus' },
+  { name: 'messageVolume', label: 'Chat and notifications' },
+  { name: 'menuVolume', label: 'Menus and buttons' },
 ] as const;
 /** Those with sounds that can be turned off one by one. */
 const MIXED = [
@@ -134,7 +139,7 @@ export function AudioSettings() {
   return (
     <>
       <Rows title='Volume'>
-        <Volume name='mainVolume' label='Everything' />
+        <Volume name='mainVolume' label='Overall' />
         {MIXED.map(({ name, label, kinds }) => (
           <Volume key={name} name={name} label={label}>
             <Kinds label={label} kinds={kinds} />
@@ -144,7 +149,8 @@ export function AudioSettings() {
           <Volume key={name} name={name} label={label} />
         ))}
         <PickRow
-          label='In another tab'
+          label='In the background'
+          about='What you hear from another tab or app. Messages includes voice chat.'
           names={{ all: 'Everything', messages: 'Messages', nothing: 'Nothing' }}
           options={['all', 'messages', 'nothing']}
           value={settings.background}
@@ -153,10 +159,31 @@ export function AudioSettings() {
       </Rows>
       <Rows title='Voice chat'>
         <SwitchRow label='Hear and talk to others' value={settings.voice} onChange={(on) => setSettings({ voice: on })}>
-          You hear those who are close, and quieter the further away they are, up to {SILENT_AT} meters. The same goes
-          for how they hear you. Your party hears you anywhere, and only when you talk to it.
+          With players nearby, and with your party wherever they are.
           {isGuest && ' Guests can only listen. Sign in under Account to talk.'}
         </SwitchRow>
+        <SliderRow
+          label='How far you hear others'
+          about='Voices get quieter until then.'
+          text={`${settings.hearsUntil} m`}
+          min={VOICE_DISTANCE.least}
+          max={VOICE_DISTANCE.most}
+          step={VOICE_DISTANCE.step}
+          value={settings.hearsUntil}
+          disabled={!settings.voice}
+          onChange={(hearsUntil) => setSettings({ hearsUntil })}
+        />
+        <SliderRow
+          label='How far others hear you'
+          about='Nobody further away gets your voice, however far they hear.'
+          text={`${settings.heardUntil} m`}
+          min={VOICE_DISTANCE.least}
+          max={VOICE_DISTANCE.most}
+          step={VOICE_DISTANCE.step}
+          value={settings.heardUntil}
+          disabled={isGuest || !settings.voice}
+          onChange={(heardUntil) => setSettings({ heardUntil })}
+        />
         {CHANNELS.map(({ volume, from }) => (
           <Volume key={volume} name={volume} label={from} disabled={!settings.voice} />
         ))}
@@ -164,10 +191,16 @@ export function AudioSettings() {
           <PickRow
             key={microphone}
             label={to}
+            about={
+              device === 'touch'
+                ? 'Push to talk keeps your microphone off until you tap its button.'
+                : device === 'keys'
+                  ? `Push to talk only turns your microphone on while you hold ${keys[action]}.`
+                  : 'Push to talk only turns your microphone on while you hold its button.'
+            }
             names={{ push: 'Push to talk', open: 'Always on' }}
             options={['push', 'open']}
             value={settings[microphone]}
-            note={settings[microphone] === 'push' && device === 'keys' ? `(hold ${keys[action]})` : undefined}
             disabled={isGuest || !settings.voice}
             onChange={(picked) => setSettings({ [microphone]: picked })}
           />
@@ -178,7 +211,7 @@ export function AudioSettings() {
           disabled={isGuest || !settings.voice}
           onChange={(noiseSuppression) => setSettings({ noiseSuppression })}
         >
-          Takes out fans and keyboards, but can cut into your voice.
+          Takes out noise around you, such as fans and keyboards, but can make your voice sound worse.
         </SwitchRow>
         <SwitchRow
           label='Echo cancellation'
@@ -186,7 +219,7 @@ export function AudioSettings() {
           disabled={isGuest || !settings.voice}
           onChange={(echoCancellation) => setSettings({ echoCancellation })}
         >
-          Takes out what comes from your speakers. You don't need it with headphones.
+          Keeps others from hearing themselves through your speakers. You don't need it with headphones.
         </SwitchRow>
       </Rows>
     </>

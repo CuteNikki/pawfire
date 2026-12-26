@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { around, fillFor, SILENT_AT, whoIsNear } from './hearing';
+import { around, fillFor, GETS, SENDS, whoIsNear } from './hearing';
 
 const at = (x: number, z: number) => ({ x, y: 0, z });
 
@@ -26,9 +26,18 @@ test('a meter is empty in silence and full with a loud voice', () => {
 
 test('voices are sent before they can be heard, and a bit longer', () => {
   const near = (distance: number, before: string[] = []) =>
-    whoIsNear(at(0, 0), [['ben', at(distance, 0)]], new Set(before)).has('ben');
-  expect(near(SILENT_AT + 1)).toBe(true);
+    whoIsNear(at(0, 0), [['ben', at(distance, 0)]], new Set(before), 20, GETS).has('ben');
+  expect(near(21)).toBe(true);
   expect(near(25)).toBe(false);
   expect(near(25, ['ben'])).toBe(true);
   expect(near(27, ['ben'])).toBe(false);
+});
+
+test('nobody gets a voice from further away than its owner wants', () => {
+  const sent = (distance: number, until: number, before: string[] = []) =>
+    whoIsNear(at(0, 0), [['ben', at(distance, 0)]], new Set(before), until, SENDS).has('ben');
+  expect([4.9, 5, 5.5].map((distance) => sent(distance, 5))).toEqual([true, false, false]);
+  expect([39, 41].map((distance) => sent(distance, 40))).toEqual([true, false]);
+  // Without going on and off for someone right at the edge
+  expect([5.5, 6.1].map((distance) => sent(distance, 5, ['ben']))).toEqual([true, false]);
 });

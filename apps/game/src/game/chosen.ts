@@ -3,6 +3,8 @@ export const CHOSEN = {
   /** The share of all particles that there are, from 0 to 1, also for shaders. */
   particles: { value: 1 },
   animals: true,
+  /** Up to where they hear voices, in metres. */
+  hearsUntil: 0,
 };
 
 /** Whether to leave out one of many particles, for only the chosen share of them to be there. */

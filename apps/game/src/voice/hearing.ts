@@ -1,9 +1,9 @@
-/** How far away someone can't be heard anymore, in metres. */
-export const SILENT_AT = 20;
 /** Up to where a voice is as loud as it gets. */
 export const LOUD_UNTIL = 1.5;
-/** From where voices are sent, a bit before they can be heard, and until where they stay. */
-const SENT = { near: 23, far: 26 };
+/** From where the player gets voices, a bit before they can hear them, and until where those stay, further out than they hear. */
+export const GETS = { from: 3, until: 6 };
+/** The same for who gets theirs. Nobody does any earlier than they want. */
+export const SENDS = { from: 0, until: 1 };
 
 interface Point {
   x: number;
@@ -32,10 +32,17 @@ export function around({ x, y, z, yaw }: Ears, voice: Point): Point {
   return { x: dx * cos - dz * sin, y: voice.y - y, z: dx * sin + dz * cos };
 }
 
-/** Who is close enough to talk with. Those who were get a little further away before they aren't. */
-export function whoIsNear(ears: Point, others: Iterable<[id: string, at: Point]>, before: ReadonlySet<string>) {
+/** Who is closer than `distance`, and a `margin`. Those who were get a little further away before they aren't. */
+export function whoIsNear(
+  ears: Point,
+  others: Iterable<[id: string, at: Point]>,
+  before: ReadonlySet<string>,
+  distance: number,
+  margin: typeof GETS,
+) {
   const near = new Set<string>();
   for (const [id, { x, y, z }] of others)
-    if (Math.hypot(x - ears.x, y - ears.y, z - ears.z) < (before.has(id) ? SENT.far : SENT.near)) near.add(id);
+    if (Math.hypot(x - ears.x, y - ears.y, z - ears.z) < distance + (before.has(id) ? margin.until : margin.from))
+      near.add(id);
   return near;
 }

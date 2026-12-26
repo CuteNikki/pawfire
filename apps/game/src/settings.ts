@@ -84,6 +84,9 @@ export interface Settings {
   /** How loud others are, in percent. */
   voiceVolume: number;
   partyVolume: number;
+  /** Up to where the player hears those close by, and up to where those hear them, in metres. */
+  hearsUntil: number;
+  heardUntil: number;
 }
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -125,6 +128,8 @@ export const QUALITIES: Record<Quality, Graphics> = {
   },
 };
 
+/** How far voices can be heard, in metres. */
+export const VOICE_DISTANCE = { least: 5, usual: 20, most: 40, step: 5 };
 /** In degrees. */
 export const FIELD_OF_VIEW = { least: 40, usual: 50, most: 80 };
 /** In percent, for whatever can be faster or slower than usual. */
@@ -176,6 +181,8 @@ export const DEFAULT_SETTINGS: Settings = {
   echoCancellation: true,
   voiceVolume: 100,
   partyVolume: 100,
+  hearsUntil: VOICE_DISTANCE.usual,
+  heardUntil: VOICE_DISTANCE.usual,
 };
 
 /** The share of the screen's pixels, along each side, that get drawn. */
@@ -218,6 +225,7 @@ const stepsOf = ({ least, most, step }: typeof SPEED) =>
   Array.from({ length: (most - least) / step + 1 }, (_, steps) => least + steps * step);
 const SPEEDS = stepsOf(SPEED);
 const DEAD_ZONES = stepsOf(DEAD_ZONE);
+const VOICE_DISTANCES = stepsOf(VOICE_DISTANCE);
 
 /** For everything there's one pick of. */
 const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly Settings[Key][] } = {
@@ -270,6 +278,8 @@ const OPTIONS: { [Key in Exclude<keyof Settings, 'silenced' | 'keys'>]: readonly
   echoCancellation: [true, false],
   voiceVolume: PERCENT,
   partyVolume: PERCENT,
+  hearsUntil: VOICE_DISTANCES,
+  heardUntil: VOICE_DISTANCES,
 };
 
 /** Makes settings of whatever was saved, with the usual ones for what's missing or unknown. */
