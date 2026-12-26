@@ -170,6 +170,14 @@ test('the leader takes along those who want to', async () => {
   expect(names(again)).toEqual(['anna', 'ben', 'cleo']);
 });
 
+test('only those in the same party know where the others talk', async () => {
+  const [anna, ben] = await together('ben');
+  await go('cleo', everyones);
+  expect(parties.sharedWith('ben', 'anna')).toMatchObject({ member: memberId(ben, 'ben') });
+  expect(parties.sharedWith('anna', 'ben')?.party).toBe(anna.party()?.id ?? 'none');
+  expect([parties.sharedWith('ben', 'cleo'), parties.sharedWith('cleo', 'ben')]).toEqual([null, null]);
+});
+
 test('someone else can lead, and the leader can take someone out', async () => {
   const [anna, ben, cleo] = await together('ben', 'cleo');
   expect(parties.promote('ben', memberId(ben, 'cleo'))).toBe(false);

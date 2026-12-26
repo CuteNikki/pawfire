@@ -33,8 +33,9 @@ import { Parties } from './parties/parties';
 import { partyRoutes } from './parties/routes';
 import { Ping } from './ping';
 import { RateLimit } from './rate-limit';
+import { Recorder } from './recorder/recorder';
 import { Seats } from './seats';
-import { setUpVoice } from './voice';
+import { campRoom, partyRoom, setUpVoice } from './voice';
 
 interface SocketData {
   id: string;
@@ -112,7 +113,7 @@ const parties =
   new Parties(friends, (party, member, account, send) => {
     void listensOnly(account)
       .then((listensOnly) =>
-        voice?.passFor(member, `party-${party}`, {
+        voice?.passFor(member, partyRoom(party), {
           listensOnly,
           mayTalk: account === null || moderation?.mayAccountTalk(account),
         }),
@@ -125,6 +126,22 @@ const sockets = new Map<string, Socket>();
 if (moderation) {
   moderation.onVoice = (account) => parties?.renew(account);
   moderation.onListening = (player) => sockets.get(player)?.data.giveVoice?.();
+}
+
+if (moderation && voice) {
+  const recorder = new Recorder(Bun.env, ({ report, sound }) => {
+    if (sound) moderation.keepSound(report, sound).catch((error: unknown) => console.error('Keeping a sound:', error));
+  });
+  const partyNameOf = ({ visitor, browser }: Person) => visitor?.id ?? guestOf(browser);
+  moderation.onVoiceReport = (report, about, from) => {
+    const [them, me] = [partyNameOf(about), partyNameOf(from)];
+    // Only what whoever reported them could hear as well
+    const shared = them && me ? parties?.sharedWith(them, me) : null;
+    recorder.keep(report, [
+      { room: campRoom(about.camp.about.code), identity: about.player },
+      ...(shared ? [{ room: partyRoom(shared.party), identity: shared.member }] : []),
+    ]);
+  };
 }
 
 camps.onVoice = (camp) => {
@@ -206,7 +223,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
       void listensOnly(visitor?.id ?? null)
         .then((listensOnly) => {
           const allowed = { listensOnly, mayTalk: moderation?.mayTalk(person), unseen: moderation?.listens(id) };
-          return voice?.passFor(id, event.camp ?? 'everyone', allowed);
+          return voice?.passFor(id, campRoom(event.camp), allowed);
         })
         .then((pass) => {
           if (pass && socket.readyState === WebSocket.OPEN && camp.about.voice) send({ type: 'voice', ...pass });

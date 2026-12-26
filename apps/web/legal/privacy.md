@@ -6,7 +6,7 @@ What the game Pawfire and this website store about you, why, on what legal basis
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a moderator has to step in. With an account, we store what you save in it, until you delete it. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, which you have to agree to, the last 60 seconds of it are remembered for reports. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
@@ -46,7 +46,7 @@ You sign in with Discord, which tells us your ID there, your name and your pictu
 - your name in the game, your characters and what you caught
 - your camp: its name, its code, who may join, its settings and its island
 - your friends, who asked whom to be friends, whom you blocked and whom you muted
-- what you chose under Settings > Privacy
+- what you chose under Settings > Privacy, and whether and when you agreed to being recorded in the voice chat
 - when your account and your camp were made and last saved
 
 Friends see your name in the game, your character, whether you're online and at which camp. You can turn that off under Settings > Privacy.
@@ -57,13 +57,21 @@ A cookie whose name ends in `session` keeps you signed in for 90 days since your
 
 ## Voice chat
 
-Only players with an account can talk in the voice chat, everyone else can listen. Your microphone is only used once you talk. Your voice goes through our voice server to those who are close to you in the game, or to your party. It isn't recorded, and it isn't stored anywhere. If someone reports you for what you say in the voice chat at a camp, a moderator can come there and listen to you and those around you without you seeing them, to check the report. They can't do that without a report, or in a party. The voice server sees your IP address and those who hear you don't.
+Only players with an account can talk in the voice chat, everyone else can listen. Your microphone is only used once you talk. Your voice goes through our voice server to those who are close to you in the game, or to your party. The voice server sees your IP address and those who hear you don't.
 
-**Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR), and for checking reports, the legitimate interest of all players in a game without insults and harassment (Art. 6(1)(f) GDPR).
+So that insults and harassment can be checked, you can only talk once you have agreed to this:
+
+- Our server remembers the last 60 seconds of what you say, at camps and in parties. That's only in its memory, and everything older is deleted right away, all the time. Without a report, nobody can listen to it, and it's gone when you leave.
+- If someone reports you for what you say in the voice chat, what you said in the 60 seconds before and after that is stored with the report. It's only your voice, and what you said to a party is only in it if whoever reports you is in the same party. Only the moderators can listen to it. It's deleted as soon as one of them is done with the report, and after 14 days at the latest.
+- To check such a report, a moderator can also come to your camp and listen to you and those around you without you seeing them. They can't do that without a report, or in a party.
+
+You're asked for it after you sign in. You don't have to agree, and can still play and listen. You can take it back at any time under Settings > Privacy, which counts from then on: you only listen again, and what the server remembers of you is deleted. If you're younger than 16, your parents have to agree to it as well.
+
+**Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR), and for remembering what you say and for moderators listening unseen, your consent (Art. 6(1)(a) GDPR).
 
 ## Reports and bans
 
-Players can report each other to those who look after the game. A report has who reported whom, the reason, at which camp it was, and the last few things the reported player wrote, as far as whoever reported them could read them. That's the only way something you write is ever stored.
+Players can report each other to those who look after the game. A report has who reported whom, the reason, at which camp it was, and the last few things the reported player wrote, as far as whoever reported them could read them. That's the only way something you write is ever stored. If it's about the voice chat, it also has what they said around that time, as described [above](#voice-chat).
 
 If a moderator warns you, sends you out or bans you, we store what it was, the reason, until when it lasts and who did it, together with your name and character in the game. So that a ban can't be escaped, it's stored with your Discord ID and stays when you delete your account. If you play without an account, it's stored with the random number your browser made up.
 
@@ -88,6 +96,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 
 - Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
 - Your session, until you sign out or 90 days after your last visit.
+- What you say in the voice chat, for 60 seconds. With a report about it, until a moderator is done with that, for 14 days at most.
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
 - Notes about errors, for 14 days.
 - What the server only has in memory, until you leave, or a day for blocks and bans.

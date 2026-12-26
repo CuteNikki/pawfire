@@ -35,7 +35,7 @@ describe.skipIf(!url)('friends', () => {
   let annas: Camp;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
     await database.get();
   });
   beforeEach(async () => {

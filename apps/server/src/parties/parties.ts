@@ -146,6 +146,13 @@ export class Parties {
     this.tellAll(mine.group);
   }
 
+  /** Where someone talks to their party, for those who are in it as well. */
+  sharedWith(account: string, other: string) {
+    const mine = this.groupOf(account);
+    const there = mine?.group.members.some((member) => member.account === other);
+    return mine && there ? { party: mine.group.id, member: mine.me.id } : null;
+  }
+
   /** Whether someone has the game open. */
   isThere(account: string) {
     return this.friends.where(account) !== undefined;

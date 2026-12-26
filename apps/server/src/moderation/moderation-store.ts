@@ -12,6 +12,7 @@ import {
 } from '@campfire/shared';
 
 import type { Database } from '../database';
+import { REMEMBERED } from '../recorder/voices';
 
 /** Whom something is about, whether they still play or not. Guests are only known by their browser. */
 export interface Whom {
@@ -57,12 +58,17 @@ interface ReportRow extends WhomRow {
   lines: string[];
   created_at: Date;
   before: number;
+  has_sound: boolean;
 }
 
 /** How many of what was done are listed, besides the bans that are still on. */
 const LISTED = 100;
 /** How long everything is kept after it's over, in days. */
 const KEPT_DAYS = 365;
+/** The same for what someone said, if nobody gets to the report about it. Players agree to that when they are asked. */
+const SOUND_DAYS = 14;
+/** How long to wait for what someone says after a report, in ms, with some time to save it. */
+const SOUND_COMES = REMEMBERED + 10_000;
 
 const whomOf = ({ discord_id, browser, name, look }: WhomRow): Whom => ({
   discordId: discord_id,
@@ -81,6 +87,12 @@ const takenOf = (row: MeasureRow): Taken => ({
   until: row.until,
 });
 
+function soundOf({ reason, has_sound, created_at }: ReportRow): Report['sound'] {
+  if (reason !== 'voice') return null;
+  if (has_sound) return 'there';
+  return Date.now() - created_at.getTime() < SOUND_COMES ? 'soon' : 'nothing';
+}
+
 /** What was done and reported, in the database. */
 export class ModerationStore {
   constructor(private database: Database) {}
@@ -92,6 +104,7 @@ export class ModerationStore {
       DELETE FROM measures
       WHERE coalesce(lifted_at, until, CASE WHEN measure IN ('warn', 'kick') THEN created_at END)
         < now() - make_interval(days => ${KEPT_DAYS})`;
+    await sql`DELETE FROM report_sounds WHERE created_at < now() - make_interval(days => ${SOUND_DAYS})`;
     await sql`DELETE FROM reports WHERE created_at < now() - make_interval(days => ${KEPT_DAYS})`;
   }
 
@@ -153,10 +166,27 @@ export class ModerationStore {
     lines: string[],
   ) {
     const sql = await this.database.get();
+    const id = Bun.randomUUIDv7();
     await sql`
-      INSERT INTO reports (discord_id, browser, name, look, reason, note, reported_by, camp, lines)
-      VALUES (${discordId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note}, ${by}, ${camp},
-        ${JSON.stringify(lines)}::text::jsonb)`;
+      INSERT INTO reports (id, discord_id, browser, name, look, reason, note, reported_by, camp, lines)
+      VALUES (${id}, ${discordId}, ${browser}, ${name}, ${JSON.stringify(look)}::text::jsonb, ${reason}, ${note}, ${by},
+        ${camp}, ${JSON.stringify(lines)}::text::jsonb)`;
+    return id;
+  }
+
+  /** Keeps what someone said with the report about it, unless that's been dealt with meanwhile. */
+  async addSound(report: string, sound: Uint8Array) {
+    const sql = await this.database.get();
+    await sql`
+      INSERT INTO report_sounds (report, sound)
+      SELECT id, ${sound} FROM reports WHERE id = ${report} AND handled_at IS NULL FOR UPDATE`;
+  }
+
+  async soundOf(report: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    const sql = await this.database.get();
+    const [row]: { sound: Uint8Array<ArrayBuffer> }[] =
+      await sql`SELECT sound FROM report_sounds WHERE report = ${report}`;
+    return row?.sound ?? null;
   }
 
   async countReports(): Promise<number> {
@@ -173,7 +203,7 @@ export class ModerationStore {
       SELECT *, (
         SELECT count(*)::integer FROM measures
         WHERE measures.discord_id = reports.discord_id OR measures.browser = reports.browser
-      ) AS before
+      ) AS before, EXISTS (SELECT 1 FROM report_sounds WHERE report = reports.id) AS has_sound
       FROM reports WHERE handled_at IS NULL ORDER BY created_at LIMIT ${LISTED}`;
     return rows.map((row) => {
       const whom = whomOf(row);
@@ -190,6 +220,7 @@ export class ModerationStore {
         camp: row.camp,
         lines: row.lines,
         before: row.before,
+        sound: soundOf(row),
       };
     });
   }
@@ -203,7 +234,10 @@ export class ModerationStore {
 
   async handle(id: string, by: string) {
     const sql = await this.database.get();
-    await sql`UPDATE reports SET handled_by = ${by}, handled_at = now() WHERE id = ${id} AND handled_at IS NULL`;
+    await sql.begin(async (step) => {
+      await step`UPDATE reports SET handled_by = ${by}, handled_at = now() WHERE id = ${id} AND handled_at IS NULL`;
+      await step`DELETE FROM report_sounds WHERE report = ${id}`;
+    });
   }
 
   async isModerator(discordId: string) {

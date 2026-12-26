@@ -120,7 +120,10 @@ function ReportForm({ id, name, onDone }: { id: string; name: string; onDone: ()
         <Why why={why} onChange={setWhy} />
       </Rows>
       <p className='text-sm text-muted-foreground'>
-        The moderators also get what they wrote last. {name} isn&apos;t told about it.
+        {why.reason === 'voice'
+          ? 'The moderators also hear what they say now.'
+          : 'The moderators also get what they wrote last.'}{' '}
+        {name} isn&apos;t told about it.
       </p>
       <Buttons
         action='Report'

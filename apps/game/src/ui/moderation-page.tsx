@@ -27,6 +27,7 @@ import { myRole, useStore } from '@/store';
 
 import { Problem } from './camps';
 import { Nobody, Row, Section, type Run } from './people';
+import { ReportSound } from './report-sound';
 import { RoleBadge } from './role-badge';
 import { Rows, SwitchRow, WideRow } from './rows';
 import { Panels } from './settings';
@@ -78,6 +79,7 @@ function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<Lis
           // oxlint-disable-next-line react/no-array-index-key -- they never change
           <p key={i}>&quot;{line}&quot;</p>
         ))}
+        <ReportSound report={report} />
       </div>
       <Buttons>
         {player && (

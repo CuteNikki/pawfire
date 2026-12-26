@@ -1,6 +1,7 @@
 # The game: its server, which also hands out the built client. Build it from the root of the repository, as compose.yaml
 # does: docker build -f apps/server/Dockerfile .
-FROM oven/bun:1.4.5-alpine AS packages
+# Not the smaller one on Alpine, as there's no LiveKit for it that could listen to the voice chat
+FROM oven/bun:1.4.5-slim AS packages
 WORKDIR /app
 # Dependencies first, so a change to the code alone reuses them. The lockfile is about all packages, so it needs them all
 COPY package.json bun.lock ./

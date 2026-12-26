@@ -52,7 +52,7 @@ interface Visit extends Presence {
 
 const HOUR = 60 * 60_000;
 /** How often what's long over is deleted, in ms. */
-const CLEAN = 24 * HOUR;
+const CLEAN = HOUR;
 /** How much of what someone wrote a report has. */
 const LINES = 12;
 /** How long until someone can report the same person again, in ms. */
@@ -94,6 +94,8 @@ export class Moderation {
   onVoice: (account: string) => void = () => {};
   /** Hears when a player may listen without being seen, or not anymore. */
   onListening: (player: string) => void = () => {};
+  /** Hears of reports about what someone says in the voice chat, for that to be kept: whom it's about, and who it's from. */
+  onVoiceReport: (report: string, about: Presence, from: Presence) => void = () => {};
   /** The reports about voices that someone looks into, by their accounts. Only then can they listen without being seen. */
   private listening = new Map<string, string>();
 
@@ -451,13 +453,23 @@ export class Moderation {
     // Only what they could read themselves
     const lines = other.lines.filter(({ to }) => to === null || to === me.player).map(({ text }) => text);
     try {
-      await this.store.addReport(whom, because, me.name, other.camp.about.name, lines);
+      const id = await this.store.addReport(whom, because, me.name, other.camp.about.name, lines);
+      if (because.reason === 'voice') this.onVoiceReport(id, other, me);
     } catch (error) {
       this.reported.delete(pair);
       throw error;
     }
     await this.tellStaff({ name: other.name, by: me.name, look: me.look });
     return 'done';
+  }
+
+  /** What someone said around a report. */
+  async keepSound(report: string, sound: Uint8Array) {
+    await this.store.addSound(report, sound);
+  }
+
+  soundOf(report: string) {
+    return this.store.soundOf(report);
   }
 
   private async tellStaff(news: { name: string; by: string; look: Look } | null) {

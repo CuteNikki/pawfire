@@ -118,6 +118,11 @@ export interface Report extends Because {
   player: string | null;
   /** What was done about them before. */
   before: number;
+  /**
+   * For reports about someone's voice, whether there's what they said a minute before and after it. That's only there
+   * once the minute is over. Null for all others.
+   */
+  sound: 'soon' | 'there' | 'nothing' | null;
 }
 
 /** What those who look after the game see. */

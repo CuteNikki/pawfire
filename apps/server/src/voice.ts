@@ -7,6 +7,10 @@ const LASTS = 24 * 60 * 60;
 /** The same for those who listen without being seen. */
 const LASTS_UNSEEN = 60 * 60;
 
+/** What the voice chats are called at the voice server: that of a camp, by its code, and that of a party. */
+export const campRoom = (code: string | null) => code ?? 'everyone';
+export const partyRoom = (party: string) => `party-${party}`;
+
 /** Lets players talk at a LiveKit server, which passes on their voices. Null without one. */
 export function setUpVoice({ LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET }: Record<string, string | undefined>) {
   if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) return null;
@@ -14,7 +18,7 @@ export function setUpVoice({ LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET }:
     /**
      * What a player's browser needs to talk in a room, where they go by `id`. Whoever `listensOnly` has no account to do
      * so, and others may not talk for now. Players only let those hear them whom they see close by. Whoever is `unseen`
-     * hears them without that, which the voice server only does for what it calls recorders, though nothing is recorded.
+     * hears them without that, which the voice server only does for what it calls recorders.
      */
     async passFor(
       id: string,

@@ -157,7 +157,8 @@ known by the id their browser made up, and by their IP address for a day, which 
 Everyone can report someone at the same camp. The report has what they wrote last, as far as whoever reports them could read it. Join unseen,
 next to a report, takes whoever looks into it right next to that player, wherever they are, without anyone seeing it. If the report is about
 the voice chat, they also hear those around them, until they show themselves, go somewhere else or the report is done. Otherwise nobody
-hears anyone while they are invisible. Nothing is recorded. Owners can
+hears anyone while they are invisible. Such a report also has what the player said in the voice chat a minute before and after it, if they said
+anything: only their own voice, for moderators to play until one of them is done with the report, and for two weeks at most. Owners can
 send players out of their camp, or keep them out until they let them in again under Camp > Kept out.
 
 ## Privacy
@@ -176,9 +177,15 @@ turned off too. Owners can turn it off for their camp, where only parties hear e
 stays, struck through, so you still see that they talk to others. The server keeps whom you have muted with your account.
 
 On servers with accounts, only those who have one can talk: someone who bothers others would otherwise just be the next guest. Guests
-hear everyone, though.
+hear everyone, though. Those with an account are asked whether they agree to being recorded, after signing in and when they want to talk without
+having agreed. Without that, they only listen. It can be taken back under Settings > Privacy.
 
-It needs a [LiveKit](https://livekit.io) server, which passes the voices on and doesn't record them. Without one, there's just no voice chat.
+That's because the game server remembers the last minute of what everyone says, for [reports](#moderation) about it. A program of its own
+([listener.ts](apps/server/src/recorder/listener.ts)) is in every voice chat for that, unseen, and keeps it only in memory. Servers without
+accounts don't have it. Recording people without their consent is a crime in some countries: whoever runs a changed version has to keep
+asking them.
+
+It needs a [LiveKit](https://livekit.io) server, which passes the voices on. Without one, there's just no voice chat.
 `docker compose -f compose.dev.yaml up -d` starts one for this computer. Add it to `apps/server/.env.local`:
 
 ```sh
@@ -189,7 +196,8 @@ LIVEKIT_API_SECRET=only-for-development-on-this-computer
 
 For playing over the internet, give it keys of its own (`docker run --rm livekit/livekit-server generate-keys`) and set `LIVEKIT_URL` to the
 `wss://` address at which browsers reach it. Port 7880 can be behind a reverse proxy, but 7881 (TCP) and 7882 (UDP) have to be reachable
-directly, at the address in `node_ip`.
+directly, at the address in `node_ip`. The game server has to reach it as well: `LIVEKIT_INSIDE_URL` is the address for that, if it's another
+one than for browsers.
 
 ## Website
 

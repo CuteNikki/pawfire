@@ -55,7 +55,7 @@ describe.skipIf(!url)('moderation', () => {
   let annas: Camp;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
     await database.get();
   });
   const start = async () => {
@@ -337,6 +337,46 @@ describe.skipIf(!url)('moderation', () => {
     expect(anna.heard.at(-1)).toEqual({ type: 'announcement', text: 'hello' });
   });
 
+  test('a report about a voice has what they said, until a moderator is done with it', async () => {
+    const kept: string[] = [];
+    moderation.onVoiceReport = (report, about, from) => void kept.push(`${report} ${about.player} ${from.player}`);
+    visit('anna');
+    visit('ben');
+    await moderation.report(people.anna, 'ben', { reason: 'spam', note: '' });
+    await moderation.report(people.ben, 'anna', { reason: 'voice', note: '' });
+    const read = async () => (await moderation.answer(visitorOf('mod'))).reports;
+    const [spam, voice] = await read();
+    expect([spam?.sound, voice?.sound]).toEqual([null, 'soon']);
+    const id = voice?.id ?? '';
+    expect(kept).toEqual([`${id} anna ben`]);
+
+    await moderation.keepSound(id, new Uint8Array([1, 2, 3]));
+    expect((await read())[1]?.sound).toBe('there');
+    expect(await moderation.soundOf(id)).toEqual(Buffer.from([1, 2, 3]));
+    await moderation.handleReport(visitorOf('mod'), id);
+    expect(await moderation.soundOf(id)).toBeNull();
+    // It can also come after that
+    await moderation.keepSound(id, new Uint8Array([1, 2, 3]));
+    expect(await moderation.soundOf(id)).toBeNull();
+  });
+
+  test('what someone said is gone after two weeks, also if nobody has looked at it', async () => {
+    visit('anna');
+    visit('ben');
+    await moderation.report(people.ben, 'anna', { reason: 'voice', note: '' });
+    const read = async () => (await moderation.answer(visitorOf('mod'))).reports[0];
+    const id = (await read())?.id ?? '';
+    await moderation.keepSound(id, new Uint8Array([1]));
+    await sql`UPDATE reports SET created_at = now() - interval '13 days'`;
+    await sql`UPDATE report_sounds SET created_at = now() - interval '13 days'`;
+    await store.clean();
+    expect((await read())?.sound).toBe('there');
+    await sql`UPDATE report_sounds SET created_at = now() - interval '15 days'`;
+    await store.clean();
+    expect((await read())?.sound).toBe('nothing');
+    expect(await moderation.soundOf(id)).toBeNull();
+  });
+
   test('someone looks into a report without being seen, and only listens if it is about a voice', async () => {
     const given: string[] = [];
     moderation.onListening = (player) => void given.push(`${player} ${moderation.listens(player)}`);
@@ -470,6 +510,17 @@ describe.skipIf(!url)('moderation', () => {
     expect(await ask('mod', 'POST', '/api/moderation/measures', ban)).toBe(200);
     expect(letsIn(person('ben'))).toBe(false);
     expect(await ask(null, 'POST', '/api/reports', { player: 'ben', reason: 'spam' })).toBe(400);
+
+    visit('anna');
+    visit('mod');
+    await moderation.report(people.anna, 'mod', { reason: 'voice', note: '' });
+    const report = (await moderation.answer(visitorOf('dev'))).reports[0]?.id ?? '';
+    const path = `/api/moderation/reports/${report}/sound`;
+    expect(await ask('mod', 'GET', path)).toBe(404);
+    await moderation.keepSound(report, new Uint8Array([1]));
+    const heard = [];
+    for (const who of [null, 'ben', 'anna', 'mod', 'dev'] as const) heard.push(await ask(who, 'GET', path));
+    expect(heard).toEqual([404, 404, 404, 200, 200]);
     await server.stop(true);
   });
 });

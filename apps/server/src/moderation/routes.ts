@@ -68,6 +68,16 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, camps: Ca
         }),
       ),
     },
+    '/api/moderation/reports/:id/sound': {
+      GET: safely(
+        staff(async (_, request) => {
+          const id = idOf(request);
+          const sound = id && (await moderation.soundOf(id));
+          if (!sound) return answer({ error: 'no such thing' }, 404);
+          return new Response(sound, { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
+        }),
+      ),
+    },
     '/api/moderation/moderators': {
       POST: onlyFrom(
         origin,

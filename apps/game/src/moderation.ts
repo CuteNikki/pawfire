@@ -105,6 +105,12 @@ export async function takeMeasure(target: { player: string } | { report: string 
 export const liftMeasure = async (id: string) => (await send('DELETE', `${ADDRESS}/measures/${id}`)) !== null;
 export const closeReport = async (id: string) => (await send('DELETE', `${ADDRESS}/reports/${id}`)) !== null;
 
+/** What someone said around a report. Null if that's gone, or didn't work. */
+export async function readReportSound(id: string) {
+  const response = await fetch(`${ADDRESS}/reports/${id}/sound`).catch(() => null);
+  return response?.ok ? response.blob() : null;
+}
+
 /** Has someone help to look after the game. */
 export async function appoint(player: string, name: string) {
   const who = whoIs(player, name);

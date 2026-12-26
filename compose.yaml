@@ -24,6 +24,8 @@ services:
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       DEVELOPERS: ${DEVELOPERS:-}
       LIVEKIT_URL: ${LIVEKIT_URL:-}
+      # Where the game itself reaches it, to remember the last minute of what's said for reports
+      LIVEKIT_INSIDE_URL: ${LIVEKIT_INSIDE_URL:-ws://voice:7880}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
     # For a reverse proxy on the same machine. One in Docker can reach it on a shared network instead: add that in a
@@ -31,7 +33,7 @@ services:
     ports:
       - '127.0.0.1:${GAME_PORT:-3002}:3002'
     healthcheck:
-      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:3002/health']
+      test: ['CMD', 'bun', '-e', "process.exit((await fetch('http://127.0.0.1:3002/health')).ok ? 0 : 1)"]
       interval: 30s
 
   website:
