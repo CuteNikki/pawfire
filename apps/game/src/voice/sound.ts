@@ -35,7 +35,10 @@ export class Meter {
 
   read(now: number): Loudness {
     this.analyser.getFloatTimeDomainData(this.samples);
-    const loudness = Math.sqrt(this.samples.reduce((sum, sample) => sum + sample ** 2, 0) / this.samples.length);
+    let sum = 0;
+    // There may be a hundred voices to go through, many times a second
+    for (const sample of this.samples) sum += sample * sample;
+    const loudness = Math.sqrt(sum / this.samples.length);
     if (loudness > TALKING) this.heardAt = now;
     return { talks: now - this.heardAt < GAP, level: fillFor(loudness) };
   }
