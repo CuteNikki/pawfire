@@ -80,9 +80,10 @@ export function Chat({ session }: { session: Session }) {
         )}
       >
         {(open ? chat : chat.slice(-RECENT_LINES)).map((line) => (
+          // Blurring what moves behind them takes phones a lot of time
           <li
             key={line.key}
-            className={`w-fit max-w-full rounded-md px-2.5 py-1 wrap-anywhere backdrop-blur-md ${TONES[line.tone ?? 'plain']}`}
+            className={`w-fit max-w-full rounded-md px-2.5 py-1 wrap-anywhere backdrop-blur-md touch:backdrop-blur-none ${TONES[line.tone ?? 'plain']}`}
           >
             {line.name === null ? (
               <span className='italic'>{line.parts.map(({ text }) => text).join('')}</span>
