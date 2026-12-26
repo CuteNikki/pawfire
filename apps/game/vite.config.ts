@@ -23,13 +23,16 @@ function linkPreview(address = process.env.PUBLIC_URL): Plugin {
   };
 }
 
-/** Leads to the website's privacy policy, for a server that has one: SITE_URL=https://... */
-function privacyPolicy(address = process.env.SITE_URL): Plugin {
+/** Leads to the terms and the privacy policy on the website, for a server that has one: SITE_URL=https://... */
+function legalLinks(address = process.env.SITE_URL): Plugin {
   return {
-    name: 'privacy-policy',
+    name: 'legal-links',
     transformIndexHtml: () =>
       address
-        ? [{ tag: 'link', attrs: { rel: 'privacy-policy', href: new URL('/privacy', address).href }, injectTo: 'head' }]
+        ? [
+            { tag: 'link', attrs: { rel: 'terms-of-service', href: new URL('/terms', address).href } },
+            { tag: 'link', attrs: { rel: 'privacy-policy', href: new URL('/privacy', address).href } },
+          ]
         : [],
   };
 }
@@ -38,7 +41,7 @@ function privacyPolicy(address = process.env.SITE_URL): Plugin {
 const GAME = process.env.GAME_PORT ?? '3002';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), linkPreview(), privacyPolicy()],
+  plugins: [react(), tailwindcss(), linkPreview(), legalLinks()],
   // For the report of the benchmark to say which build it was
   define: { __BUILT__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

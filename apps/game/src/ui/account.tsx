@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { deleteAccount, signIn, signOut } from '@/account';
 import { Button } from '@/components/ui/button';
 import { useStore } from '@/store';
+import { privacyPage, termsPage } from '@/website';
 
 function DiscordIcon() {
   return (
@@ -32,6 +33,25 @@ export function PersonPicture({ className }: { className?: string }) {
   );
 }
 
+/** What signing in means, wherever that's possible. */
+function Terms() {
+  if (!termsPage || !privacyPage) return null;
+  const link = 'underline underline-offset-2 transition-colors hover:text-foreground';
+  return (
+    <p className='text-sm text-muted-foreground'>
+      By signing in, you agree to our{' '}
+      <a href={termsPage} target='_blank' rel='noreferrer' className={link}>
+        terms
+      </a>{' '}
+      and{' '}
+      <a href={privacyPage} target='_blank' rel='noreferrer' className={link}>
+        privacy policy
+      </a>
+      .
+    </p>
+  );
+}
+
 function Guest({ failed }: { failed: boolean }) {
   return (
     <>
@@ -49,6 +69,7 @@ function Guest({ failed }: { failed: boolean }) {
         Of your Discord account, only the ID, name and picture are saved. Pawfire can't see your email address, your
         messages or your servers.
       </p>
+      <Terms />
     </>
   );
 }
@@ -153,6 +174,7 @@ export function SignInFirst({ children }: { children: string }) {
         <DiscordIcon />
         Continue with Discord
       </Button>
+      <Terms />
     </div>
   );
 }

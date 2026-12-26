@@ -133,13 +133,6 @@ interface State {
   person: Person | null;
   /** What others see of them, while they are signed in and the server has said so. */
   privacy: Privacy | null;
-  /**
-   * Whether they agree to being recorded, which it takes to talk. Null until they've been asked, and undefined where
-   * nobody is or while that isn't known.
-   */
-  recording: boolean | null | undefined;
-  /** Whether they are asked right now. */
-  asksRecording: boolean;
   /** Who their friends are, once the server has said so. */
   friends: FriendsAnswer | null;
   /** They came back from Discord without an account. */
@@ -238,8 +231,6 @@ export const useStore = create<State>(() => ({
   account: readAccount() ? 'signed-in' : null,
   person: null,
   privacy: null,
-  recording: undefined,
-  asksRecording: false,
   friends: null,
   signInFailed: false,
   hasPad: false,

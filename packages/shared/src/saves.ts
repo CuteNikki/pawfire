@@ -40,11 +40,6 @@ export type AccountAnswer =
       revision: number;
       save: Save | null;
       privacy: Privacy;
-      /**
-       * Whether they agree to the last minute of what they say in the voice chat being remembered, which it takes to talk.
-       * Null until they've been asked, and left out where nothing is.
-       */
-      recording?: boolean | null;
     };
 
 const has = (looks: Look[], look: Look) => looks.some((other) => sameLook(other, look));

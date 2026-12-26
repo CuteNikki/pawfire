@@ -65,7 +65,7 @@ interface ReportRow extends WhomRow {
 const LISTED = 100;
 /** How long everything is kept after it's over, in days. */
 const KEPT_DAYS = 365;
-/** The same for what someone said, if nobody gets to the report about it. Players agree to that when they are asked. */
+/** The same for what someone said, if nobody gets to the report about it. The website says so. */
 const SOUND_DAYS = 14;
 /** How long to wait for what someone says after a report, in ms, with some time to save it. */
 const SOUND_COMES = REMEMBERED + 10_000;

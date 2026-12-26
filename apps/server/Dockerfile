@@ -18,7 +18,7 @@ COPY packages/shared packages/shared
 COPY apps/game apps/game
 # Where it will be opened, for the picture in link previews
 ARG PUBLIC_URL
-# Where its website is, with the privacy policy
+# Where its website is, with the terms and the privacy policy
 ARG SITE_URL
 RUN PUBLIC_URL="$PUBLIC_URL" SITE_URL="$SITE_URL" bun run --cwd apps/game build && bun scripts/compress.ts apps/game/dist
 

@@ -408,7 +408,6 @@ describe.skipIf(!url)('friends', () => {
       origin: ORIGIN,
       visitorOf: async () => null,
       accountOf: async (request: Request) => people[request.headers.get('Who') as Who] ?? null,
-      mayTalk: async () => true,
     };
     using server = Bun.serve({ port: 0, routes: friendRoutes(friends, visitors), fetch: () => new Response() });
     const ask = async (method: string, path: string, who = 'anna', body?: unknown, Origin = ORIGIN) => {

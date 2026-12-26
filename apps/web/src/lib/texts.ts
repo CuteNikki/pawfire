@@ -10,7 +10,7 @@ const BREAK = '\\\n';
  * One of the legal texts, as Markdown. Who runs the site is left open in them, as they're in a public repository: that
  * comes from the settings. The line of a detail that isn't set is left out.
  */
-export async function legalText(name: 'imprint' | 'privacy') {
+export async function legalText(name: 'imprint' | 'privacy' | 'terms') {
   const text = await readFile(path.join(process.cwd(), 'legal', `${name}.md`), 'utf8');
   const details = {
     name: process.env['LEGAL_NAME'],

@@ -18,7 +18,6 @@ import {
   type CampDetails as Details,
   type SkyChange,
 } from '@campfire/shared';
-import { signIn } from '@/account';
 import { listCamps, makeCamp, NO_SUCH_CAMP, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -228,7 +227,7 @@ export function CampList({ onJoin, onNew }: { onJoin: (target: Target | null) =>
           <section className='grid grid-cols-1 gap-2'>
             <h3 className='font-bold'>Your camp</h3>
             {account === 'guest' ? (
-              <Button type='button' variant='outline' className='h-14 font-bold' onClick={signIn}>
+              <Button type='button' variant='outline' className='h-14 font-bold' onClick={onNew}>
                 Sign in to make your own
               </Button>
             ) : mine ? (

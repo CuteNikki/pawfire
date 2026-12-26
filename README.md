@@ -179,13 +179,12 @@ turned off too. Owners can turn it off for their camp, where only parties hear e
 stays, struck through, so you still see that they talk to others. The server keeps whom you have muted with your account.
 
 On servers with accounts, only those who have one can talk: someone who bothers others would otherwise just be the next guest. Guests
-hear everyone, though. Those with an account are asked whether they agree to being recorded, after signing in and when they want to talk without
-having agreed. Without that, they only listen. It can be taken back under Settings > Privacy.
+hear everyone, though.
 
-That's because the game server remembers the last minute of what everyone says, for [reports](#moderation) about it. A program of its own
+The game server remembers the last minute of what everyone says, for [reports](#moderation) about it. A program of its own
 ([listener.ts](apps/server/src/recorder/listener.ts)) is in every voice chat for that, unseen, and keeps it only in memory. Servers without
-accounts don't have it. Recording people without their consent is a crime in some countries: whoever runs a changed version has to keep
-asking them.
+accounts don't have it. Players agree to it with the terms on the website, which the game links to wherever they sign in if it's built with
+the website's address in `SITE_URL`. Recording people who haven't agreed is a crime in some countries.
 
 It needs a [LiveKit](https://livekit.io) server, which passes the voices on. Without one, there's just no voice chat.
 `docker compose -f compose.dev.yaml up -d` starts one for this computer. Add it to `apps/server/.env.local`:

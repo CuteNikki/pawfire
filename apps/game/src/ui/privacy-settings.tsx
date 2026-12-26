@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { DEFAULT_PRIVACY, SEEN, SENDERS, type Privacy } from '@campfire/shared';
 import { FAILED } from '@/friends';
 import { changePrivacy } from '@/privacy';
-import { agreeToRecording } from '@/recording';
 import { useStore } from '@/store';
 
 import { Problem } from './camps';
@@ -27,19 +26,12 @@ const REQUESTS = [
 /** What others see of the player and can ask them, wherever they are signed in. */
 export function PrivacySettings() {
   const privacy = useStore((state) => state.privacy);
-  const recording = useStore((state) => state.recording);
   const [failed, setFailed] = useState(false);
   if (!privacy) return null;
 
   const change = (changes: Partial<Privacy>) => {
     setFailed(false);
     void changePrivacy(changes).then((worked) => !worked && setFailed(true));
-  };
-  /** It takes all of the question to agree, and nothing to stop. */
-  const changeRecording = (on: boolean) => {
-    setFailed(false);
-    if (on) useStore.setState({ asksRecording: true });
-    else void agreeToRecording(false).then((worked) => !worked && setFailed(true));
   };
   return (
     <>
@@ -74,12 +66,6 @@ export function PrivacySettings() {
             {about}
           </SwitchRow>
         ))}
-        {recording !== undefined && (
-          <SwitchRow label='Talk in the voice chat' value={recording === true} onChange={changeRecording}>
-            The last 60 seconds of what you say are recorded for that, in case someone reports you. Without it, you can
-            only listen.
-          </SwitchRow>
-        )}
       </Rows>
       <Reset
         page='Privacy'

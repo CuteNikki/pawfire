@@ -121,11 +121,11 @@ function leaveAccount() {
   copy = null;
   writeAccount(null);
   renewCounter();
-  useStore.setState({ account: 'guest', person: null, privacy: null, recording: undefined, asksRecording: false });
+  useStore.setState({ account: 'guest', person: null, privacy: null });
   show(readGuest());
 }
 
-function signedIn({ id, person, revision, save, privacy, recording }: Extract<AccountAnswer, { status: 'signed-in' }>) {
+function signedIn({ id, person, revision, save, privacy }: Extract<AccountAnswer, { status: 'signed-in' }>) {
   // Someone else's, whose session ended
   if (copy && copy.id !== id) leaveAccount();
   const theirs = parseSave(save);
@@ -146,9 +146,7 @@ function signedIn({ id, person, revision, save, privacy, recording }: Extract<Ac
     writeGuest({ ...guest, kept: left, catches: {} });
     renewCounter();
   }
-  // Once, and then only when they want to talk
-  const asks = recording === null && useStore.getState().recording === undefined;
-  useStore.setState({ account: 'signed-in', person, privacy, recording, ...(asks && { asksRecording: true }) });
+  useStore.setState({ account: 'signed-in', person, privacy });
   if (copy) show(copy.mine);
 }
 

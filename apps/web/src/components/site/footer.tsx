@@ -18,6 +18,7 @@ const COLUMNS = [
   {
     title: 'Legal',
     links: [
+      { href: '/terms', label: 'Terms' },
       { href: '/privacy', label: 'Privacy' },
       { href: '/imprint', label: 'Legal notice' },
       { href: '/credits', label: 'Credits' },

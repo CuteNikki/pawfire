@@ -14,16 +14,11 @@ const SAVES = 90;
 const SIGN_IN_TIME = 600;
 const DAY = 86_400;
 
-/** Someone agrees to being recorded, or doesn't anymore. */
-export type Agreed = (account: string, agrees: boolean) => void;
-
 export interface AccountSetup {
   accounts: Accounts;
   discord: DiscordApp;
   /** Where the game is open, such as https://example.com */
   origin: string;
-  /** Null if nobody is recorded, so that there's nothing to agree to. */
-  onAgreed: Agreed | null;
 }
 
 /** Whether there are accounts, for a server that has none. */
@@ -38,14 +33,9 @@ export interface Visitors {
   visitorOf: (request: Request) => Promise<Visitor | null>;
   /** Only their account. */
   accountOf: (request: Request) => Promise<string | null>;
-  /** Whether an account agrees to what it takes to talk in the voice chat. */
-  mayTalk: (account: string) => Promise<boolean>;
 }
 
-export function accountRoutes({ accounts, discord, origin, onAgreed }: AccountSetup): {
-  routes: Routes;
-  visitors: Visitors;
-} {
+export function accountRoutes({ accounts, discord, origin }: AccountSetup): { routes: Routes; visitors: Visitors } {
   const secure = origin.startsWith('https:');
   // With this prefix, browsers only take it from this very address
   const SESSION = secure ? '__Host-session' : 'session';
@@ -81,17 +71,8 @@ export function accountRoutes({ accounts, discord, origin, onAgreed }: AccountSe
       GET: safely(async (request) => {
         const account = await whoIs(request);
         if (!account) return answer({ status: 'guest' } satisfies AccountAnswer);
-        const { id, person, role, revision, save, privacy, recording } = account;
-        return answer({
-          status: 'signed-in',
-          id,
-          person,
-          role,
-          revision,
-          save,
-          privacy,
-          ...(onAgreed && { recording }),
-        } satisfies AccountAnswer);
+        const { id, person, role, revision, save, privacy } = account;
+        return answer({ status: 'signed-in', id, person, role, revision, save, privacy } satisfies AccountAnswer);
       }),
       PUT: fromHere(async (request) => {
         const account = await whoIs(request);
@@ -117,20 +98,6 @@ export function accountRoutes({ accounts, discord, origin, onAgreed }: AccountSe
         return answer({});
       }),
     },
-    ...(onAgreed && {
-      '/api/account/recording': {
-        PUT: fromHere(async (request) => {
-          const account = await accountOf(request);
-          if (!account) return answer({ error: 'signed out' }, 401);
-          const text = await request.text();
-          const { agrees } = ((text.length <= LARGEST && parseJson(text)) || {}) as Record<string, unknown>;
-          if (typeof agrees !== 'boolean') return answer({ error: 'neither yes nor no' }, 400);
-          await accounts.setAgrees(account, agrees);
-          onAgreed(account, agrees);
-          return answer({ recording: agrees });
-        }),
-      },
-    }),
     '/api/sign-out': {
       POST: fromHere(async (request) => {
         const token = request.cookies.get(SESSION);
@@ -164,6 +131,5 @@ export function accountRoutes({ accounts, discord, origin, onAgreed }: AccountSe
     },
   };
 
-  const mayTalk = async (account: string) => onAgreed === null || accounts.agrees(account);
-  return { routes, visitors: { origin, visitorOf, accountOf, mayTalk } };
+  return { routes, visitors: { origin, visitorOf, accountOf } };
 }

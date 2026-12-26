@@ -158,7 +158,6 @@ describe.skipIf(!url)('camps in the database', () => {
       origin: ORIGIN,
       visitorOf: async () => null,
       accountOf: async (request: Request) => request.headers.get('Account'),
-      mayTalk: async () => true,
     };
     const server = Bun.serve({ port: 0, routes: campRoutes(camps, visitors) });
     const post = (body: unknown, headers: Record<string, string> = { Account: ben }) =>

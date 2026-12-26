@@ -203,6 +203,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
         }
       : { ...shared, className: cn(PAGE, size) };
 
+  const signInFirst = <SignInFirst>Sign in to make a camp of your own, which stays as you leave it.</SignInFirst>;
   return (
     // The world stays within reach next to the character, to look at it from all sides
     <Dialog
@@ -244,19 +245,15 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
         </Page>
       )}
       {page === 'new-camp' && (
-        <Page {...at(SETTINGS_SIZE)}>
+        <Page {...at(isGuest ? undefined : SETTINGS_SIZE)}>
           <Heading onBack={back}>Your camp</Heading>
-          <NewCamp onMade={onJoin} />
+          {isGuest ? signInFirst : <NewCamp onMade={onJoin} />}
         </Page>
       )}
       {page === 'own-camp' && (
         <Page {...at(isGuest ? undefined : SETTINGS_SIZE)}>
           <Heading onBack={back}>Your camp</Heading>
-          {isGuest ? (
-            <SignInFirst>Sign in to make a camp of your own, which stays as you leave it.</SignInFirst>
-          ) : (
-            <OwnCamp onJoin={onJoin} />
-          )}
+          {isGuest ? signInFirst : <OwnCamp onJoin={onJoin} />}
         </Page>
       )}
       {page === 'friends' && (

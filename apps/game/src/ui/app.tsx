@@ -7,7 +7,6 @@ import { isInMenu, useStore } from '@/store';
 
 import { Home } from './home';
 import { Hud } from './hud';
-import { RecordingDialog } from './recording';
 import { usePad } from './use-pad';
 
 export function App() {
@@ -51,7 +50,6 @@ export function App() {
       <div ref={container} className='absolute inset-0' />
       {/* Another camp starts with nothing open */}
       {inMenu ? <Home session={session} /> : session && <Hud key={camp} session={session} />}
-      <RecordingDialog />
     </main>
   );
 }

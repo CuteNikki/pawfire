@@ -2,7 +2,6 @@ import { cn } from 'cn';
 import { Headset, Mic, MicOff } from 'lucide-react';
 
 import { isBarred } from '@/moderation';
-import { hasToAgree } from '@/recording';
 import type { Session } from '@/session';
 import { addLine, useStore } from '@/store';
 import type { ChannelKind } from '@/voice/channel';
@@ -18,15 +17,13 @@ const TALKS = {
 
 function sayWhy(kind: ChannelKind) {
   const isUnseen = useStore.getState().channels[kind]?.unseen;
-  if (!isUnseen && hasToAgree()) useStore.setState({ asksRecording: true });
-  else
-    addLine(
-      null,
-      isUnseen
-        ? "You can't talk while you listen without being seen"
-        : 'Guests can only listen. Sign in under Menu > Account to talk',
-      'error',
-    );
+  addLine(
+    null,
+    isUnseen
+      ? "You can't talk while you listen without being seen"
+      : 'Guests can only listen. Sign in under Menu > Account to talk',
+    'error',
+  );
 }
 
 /** Shows whether those close by, or the party, can hear the player, and turns their microphone on. */

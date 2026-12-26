@@ -409,11 +409,6 @@ export class Moderation {
     for (const visit of visits) visit.close(CLOSE_AGAIN, 'They need another pass');
   }
 
-  /** The same for an account, wherever it plays. */
-  renewVoiceOf(account: string) {
-    this.renewVoice([...this.visits.values()].filter(({ visitor }) => visitor?.id === account));
-  }
-
   /** A ban is over. */
   private end(ban: Taken) {
     const those = this.everyone.filter((one) => this.isAbout(ban, one));
