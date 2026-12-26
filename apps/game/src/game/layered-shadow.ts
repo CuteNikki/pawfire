@@ -19,6 +19,10 @@ export class LayeredShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   readonly center = new THREE.Vector3();
   /** How far they reach, in metres. */
   reach = 1;
+  /** Whether the layer that reaches further is drawn along with the fine one, or stays as it is. */
+  readonly coarse = { autoUpdate: true };
+  /** The picture that has both of them. */
+  private drawn: THREE.LightShadow['map'] = null;
   private layers = VIEWPORTS.map(() => ({
     camera: new THREE.OrthographicCamera(),
     frustum: new THREE.Frustum(),
@@ -29,7 +33,7 @@ export class LayeredShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   }
 
   override getViewportCount() {
-    return LAYERS;
+    return this.coarse.autoUpdate || this.needsUpdate || this.map !== this.drawn ? LAYERS : 1;
   }
 
   override getFrameExtents() {
@@ -49,7 +53,14 @@ export class LayeredShadow extends THREE.LightShadow<THREE.OrthographicCamera> {
   }
 
   override updateMatrices(light: THREE.Light) {
-    if (!(light instanceof THREE.DirectionalLight)) return;
+    if (!(light instanceof THREE.DirectionalLight) || !this.map) return;
+    const { map, mapSize } = this;
+    const isAll = this.getViewportCount() === LAYERS;
+    // Only the fine one is wiped then, and both stay around the same spot
+    map.scissorTest = !isAll;
+    map.scissor.set(0, 0, mapSize.x, mapSize.y);
+    if (!isAll) return;
+    this.drawn = map;
     const towards = new THREE.Vector3().setFromMatrixPosition(light.matrixWorld);
     towards.sub(new THREE.Vector3().setFromMatrixPosition(light.target.matrixWorld)).normalize();
     const turned = new THREE.Matrix4().lookAt(towards, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));

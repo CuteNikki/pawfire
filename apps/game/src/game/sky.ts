@@ -181,7 +181,7 @@ export class Sky {
   /** Static ones stay where they are for a while, which is a lot less to draw. */
   private moveShadows(seconds: number, player: THREE.Vector3) {
     const { shadow } = this;
-    shadow.autoUpdate = this.follows;
+    shadow.autoUpdate = shadow.coarse.autoUpdate = this.follows;
     this.age += seconds;
     if (this.still && this.age < STILL.lasts && shadow.center.distanceTo(player) < STILL.away) return;
     shadow.center.copy(player);

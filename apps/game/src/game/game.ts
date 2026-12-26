@@ -256,8 +256,8 @@ const LONGEST_FRAME = 0.05;
 const CROWD = 16;
 /** How many times a second shadows are drawn at most: those of the sun, and those of fires and lamps. */
 const SHADOW_RATES = { sun: 180, flames: 90 };
-/** The same for simple ones, for slower devices. */
-const SIMPLE_SHADOW_RATES = { sun: 180, flames: 30 };
+/** The same for simple ones, for slower devices, and for those of the sun that are further away. */
+const SIMPLE_SHADOW_RATES = { sun: 180, coarse: 20, flames: 30 };
 /** How many ms of a frame there are for making the cats of those who are here already. */
 const ARRIVALS = 10;
 /** `yaw` is from where the cat looks. */
@@ -384,7 +384,7 @@ export class Game {
   private around = new THREE.Sphere(undefined, 3);
   private waiting = new Waiting();
   /** How many seconds ago the shadows of each light were drawn. */
-  private shadowAges = new Map<THREE.LightShadow, number>();
+  private shadowAges = new Map<{ autoUpdate: boolean }, number>();
   /** The same ones by their numbers. */
   private numbered = new Map<number, RemoteAvatar>();
   private clock = new ServerClock();
@@ -1480,29 +1480,36 @@ export class Game {
   /**
    * Shadows don't have to be drawn as often as everything else on fast screens, where the lights take turns. In a crowd,
    * and with simple shadows, the fire and the lamp do so anyway, as everyone is drawn six more times for each of them.
+   * With simple ones, those of the sun further away have a turn of their own as well, as they have the whole camp in them.
    */
   private shareShadows(seconds: number) {
     const { shadowAges, crowded } = this;
     const isSimple = this.settings.shadows === 'simple';
     const rates = isSimple ? SIMPLE_SHADOW_RATES : SHADOW_RATES;
+    const sun = this.sky.shadow;
+    const fire = this.world.island.fireLight.light.shadow;
+    const lamp = this.lampLights.shadow;
     const lights = [
-      { shadow: this.sky.shadow, rate: rates.sun },
-      { shadow: this.world.island.fireLight.light.shadow, rate: rates.flames },
-      { shadow: this.lampLights.shadow, rate: rates.flames },
+      { shadow: sun, map: sun.map, rate: rates.sun },
+      ...(isSimple ? [{ shadow: sun.coarse, map: sun.map, rate: SIMPLE_SHADOW_RATES.coarse }] : []),
+      { shadow: fire, map: fire?.map, rate: rates.flames },
+      { shadow: lamp, map: lamp?.map, rate: rates.flames },
     ];
-    const due = lights.flatMap(({ shadow, rate }) => {
+    const due = lights.flatMap(({ shadow, map, rate }) => {
       if (!shadow?.autoUpdate) return [];
       const age = (shadowAges.get(shadow) ?? Infinity) + seconds;
       shadowAges.set(shadow, age);
       shadow.autoUpdate = false;
       // In the frame that is the closest to when it should be
-      return (age + seconds / 2) * rate >= 1 ? [{ shadow, late: shadow.map ? age * rate : Infinity }] : [];
+      return (age + seconds / 2) * rate >= 1 ? [{ shadow, late: map ? age * rate : Infinity }] : [];
     });
     const most = seconds < 1 / rates.sun ? 1 : crowded || isSimple ? 2 : lights.length;
     for (const [i, { shadow, late }] of due.sort((a, b) => b.late - a.late).entries()) {
       if (i >= most && late < Infinity) continue;
       shadow.autoUpdate = true;
       shadowAges.set(shadow, 0);
+      // It's only ever drawn along with the fine one
+      if (shadow === sun.coarse) sun.autoUpdate = true;
     }
   }
 
