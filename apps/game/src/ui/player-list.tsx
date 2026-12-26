@@ -148,9 +148,9 @@ function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, is
   const isMuted = useStore((state) => id in state.muted);
   const [open, setOpen] = useState(false);
   return (
-    <li className='grid grid-cols-1 gap-2 px-1.5 py-1'>
+    <li className='grid grid-cols-1 gap-2 px-1.5 py-1.5'>
       <div className='flex items-center gap-3'>
-        <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
+        <span className='size-12 shrink-0 overflow-hidden rounded-full bg-accent'>
           {portrait && <img src={portrait} alt='' className='size-full' />}
         </span>
         <div className='min-w-0 flex-1 leading-snug'>
@@ -287,14 +287,14 @@ export function PlayerList({ session }: { session: Session }) {
         sideOffset={8}
         collisionPadding={12}
         aria-label='Players'
-        className='flex max-h-(--radix-popover-content-available-height) w-72 flex-col overflow-hidden rounded-xl p-0 shadow-lg'
+        className='flex max-h-(--radix-popover-content-available-height) w-88 max-w-(--radix-popover-content-available-width) flex-col overflow-hidden rounded-xl p-0 shadow-lg'
         // The keys stay with the game
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <div className='scrollbar-thin [scrollbar-color:var(--input)_transparent] overflow-y-auto'>
           <Asks />
-          <p className='truncate px-3.5 pt-3 font-bold'>{about?.name}</p>
+          <p className='truncate px-3.5 pt-3 font-display text-lg leading-normal'>{about?.name}</p>
           <ul className='flex flex-col p-2'>
             {rows.map(([id, someone]) => (
               <PlayerRow
