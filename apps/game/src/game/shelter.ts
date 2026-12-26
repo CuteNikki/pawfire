@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { between, createRandom, HUT, LONG, PLANKS, shelterKind, type Prop, type ShelterKind } from '@campfire/shared';
 
-import { backrest, BEAM, bench, box, DEEP, plankColor, post, shaded, wooden } from './carpentry';
+import { backrest, BEAM, bench, box, DEEP, leaning, plankColor, post, shaded, wooden } from './carpentry';
 import { WOOD } from './decks';
 import { snowless } from './outside';
 import { makeBoat, makeMushroom, makeRound } from './round-shelters';
@@ -19,6 +19,9 @@ export interface ShelterParts {
 const ROOFS = { hut: '#a8573f', long: '#5d7a63' };
 /** How long and wide the boards on a roof are, how thick, and how far they overlap. */
 const BOARD = { long: 0.4, wide: 0.52, thick: 0.05, over: 0.07 };
+
+/** How thick the top of a table is. */
+const TABLETOP = 0.06;
 
 /** A roof that goes down to both sides of x, and is as long as twice its `depth` along z. */
 interface Pitched {
@@ -149,7 +152,7 @@ function makeLong(random: () => number): ShelterParts {
   // Built like the others, and then turned
   const pitched = { half: roof.depth, depth: roof.half, ridge: roof.ridge, eaves: roof.eaves };
   const turned = (parts: THREE.BufferGeometry[]) => parts.map((part) => part.rotateY(Math.PI / 2));
-  const top = table.height;
+  const under = table.height - TABLETOP;
   return {
     frame: [
       ...turned(
@@ -159,18 +162,18 @@ function makeLong(random: () => number): ShelterParts {
       ...[-1, 1].map((side) => step(random, LONG.step.half, side * floor.depth, side * LONG.step.depth)),
       ...[-1, 0, 1].map((row) =>
         box(
-          [table.half * 2 + between(random, -0.04, 0.04), 0.06, (table.depth * 2) / 3 - 0.02],
-          [0, top - 0.03, (row * table.depth * 2) / 3],
+          [table.half * 2 + between(random, -0.04, 0.04), TABLETOP, (table.depth * 2) / 3 - 0.02],
+          [0, under + TABLETOP / 2, (row * table.depth * 2) / 3],
           plankColor(random),
         ),
       ),
       ...[-1, 1].flatMap((end) =>
         // Legs that cross
         [-1, 1].map((way) =>
-          wooden(
-            new THREE.BoxGeometry(0.08, 0.86, 0.09)
-              .rotateX(way * 0.72)
-              .translate(end * (table.half - 0.3) + way * 0.03, (PLANKS.floor + top - 0.06) / 2, 0),
+          leaning(
+            [0.08, under - PLANKS.floor, 0.12],
+            way * 0.5,
+            [end * (table.half - 0.3) + way * 0.03, (PLANKS.floor + under) / 2, 0],
             WOOD.dark,
           ),
         ),

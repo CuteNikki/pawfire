@@ -31,6 +31,18 @@ export function colored(geometry: THREE.BufferGeometry, colorAt: (spot: THREE.Ve
 export const box = (size: Size, at: Size, color: THREE.ColorRepresentation, turn = 0) =>
   wooden(new THREE.BoxGeometry(...size).translate(...at).rotateY(turn), color);
 
+/**
+ * One that leans, going `lean` metres along z on its way up. Its ends are cut level, so they lie flat on the floor and
+ * against what they hold up, instead of a corner poking through as with a box that's turned.
+ */
+export const leaning = (size: Size, lean: number, at: Size, color: THREE.ColorRepresentation) =>
+  wooden(
+    new THREE.BoxGeometry(...size)
+      .applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, lean / size[1], 0, 0))
+      .translate(...at),
+    color,
+  );
+
 /** A slightly different color every time. */
 export const shaded = (random: () => number, color: string, least = 0.88, most = 1.1) =>
   new THREE.Color(color).multiplyScalar(between(random, least, most));
