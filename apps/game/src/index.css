@@ -57,10 +57,10 @@
   --name-blue: oklch(0.5 0.12 250);
   --name-pink: oklch(0.515 0.15 0);
   /* Below what only some can read. All of the names above can be read on them, too. */
-  --party: oklch(0.9 0.06 165);
-  --party-foreground: var(--name-green);
-  --whisper: oklch(0.92 0.055 305);
-  --whisper-foreground: var(--name-violet);
+  --party: oklch(0.915 0.04 260);
+  --party-foreground: oklch(0.45 0.09 260);
+  --whisper: oklch(0.915 0.045 330);
+  --whisper-foreground: oklch(0.45 0.09 330);
 }
 
 /* Around the ink that the logo is outlined with */
@@ -83,8 +83,10 @@
   --name-violet: oklch(0.82 0.09 305);
   --name-blue: oklch(0.82 0.08 240);
   --name-pink: oklch(0.82 0.1 0);
-  --party: oklch(0.36 0.055 168);
-  --whisper: oklch(0.43 0.1 302);
+  --party: oklch(0.4 0.07 265);
+  --party-foreground: oklch(0.86 0.07 265);
+  --whisper: oklch(0.42 0.075 325);
+  --whisper-foreground: oklch(0.86 0.07 325);
 }
 
 @theme inline {
