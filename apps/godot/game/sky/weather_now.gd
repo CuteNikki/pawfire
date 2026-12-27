@@ -57,18 +57,20 @@ var flash := 0.0
 # For those who asked for it in the settings, whatever camp they come to
 static var less_motion := false
 var started := false
+var was_hidden := false
 
 # Whether there's lightning and thunder
 func is_stormy() -> bool: return minf(rain, wind) > STORM
 
 # `weather` is what it's like at the camp, `ago` how many ms ago the last lightning there was, or less than 0 for none, and `far`
-# how far away. While it's `hidden` the sky is clear, but what lies on the ground stays. There's always as much snow as `lies`, and
-# it comes and goes quickly while the season is `turning`.
+# how far away. While it's `hidden` the sky is clear, but what lies on the ground stays, and afterwards it's at once what it is for
+# everyone else. There's always as much snow as `lies`, and it comes and goes quickly while the season is `turning`.
 func update(weather: String, seconds: float, ago := -1.0, far := 0.0, hidden := false, lies := 0.0, turning := false) -> void:
 	var target: Array = CONDITIONS["clear" if hidden else weather]
 	var falling: Array = CONDITIONS[weather]
 	# Whoever joins sees it as it is
-	var ease_by := 1.0 - exp(-EASE * seconds) if started else 1.0
+	var ease_by := 1.0 - exp(-EASE * seconds) if started and (hidden or not was_hidden) else 1.0
+	was_hidden = hidden
 	overcast = lerpf(overcast, target[OVERCAST], ease_by)
 	gloom = lerpf(gloom, target[GLOOM], ease_by)
 	haze = lerpf(haze, target[HAZE], ease_by)
