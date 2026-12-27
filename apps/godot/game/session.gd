@@ -87,6 +87,8 @@ var catches := {}
 var account := ""
 # Who they are at Discord, while they are signed in and the server knows
 var person := {}
+# "moderator", "developer" or "", as the account says. It's all there is to go by without a camp.
+var account_role := ""
 # What others see of them, while they are signed in and the server has said so
 var privacy := {}
 # Who their friends are, once the server has said so
@@ -512,6 +514,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 				var news := "You help to look after the game now. Look under Menu > Moderation, or interact with someone"
 				chat.add_line("", news if event.role else "You don't look after the game anymore", "news")
 			change_player(one, { role = event.role })
+			if event.id == you: update({ account_role = event.role if event.role else "" })
 			if camp and event.has("mayChange"): update({ camp = camp.merged({ mayChange = event.mayChange }, true) })
 		"ghost": update({ ghost = { hidden = event.hidden, flying = event.flying } })
 		"bars": update({ bars = event.bars })
@@ -628,7 +631,7 @@ func myself() -> Dictionary: return players.get(you, {})
 
 # "moderator", "developer" or ""
 func my_role() -> String:
-	var role: Variant = myself().get("role")
+	var role: Variant = myself().get("role", account_role)
 	return role if role else ""
 
 # The time of day in hours, what the weather is and which season it is, for everyone there. Only while at a camp.

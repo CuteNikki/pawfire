@@ -26,6 +26,8 @@ var catches: Dictionary = {}
 var account := &""
 # Who they are at Discord: { name, picture: its address, or null }
 var person: Dictionary = {}
+# "moderator", "developer" or "", as the account says
+var account_role := ""
 # What others see of them, while they are signed in and the server has said so
 var privacy: Dictionary = {}
 # See Friends, once the server has said so
@@ -106,9 +108,9 @@ func is_busy() -> bool: return is_moving or phase == &"joining"
 func called() -> String: return Texts.clean_text(my_name, Protocol.MAX_NAME_LENGTH)
 func is_guest() -> bool: return account == &"guest"
 func is_signed_in() -> bool: return account == &"signed-in"
-# "moderator", "developer" or ""
+# "moderator", "developer" or "", also without a camp
 func my_role() -> String:
-	var role: Variant = players.get(you, {}).get("role")
+	var role: Variant = players.get(you, {}).get("role", account_role)
 	return role if role is String else ""
 func about() -> Dictionary: return camp.get("about", {})
 func party_others() -> Array: return party.get("members", []).filter(func(member: Dictionary) -> bool: return member.id != party.you)

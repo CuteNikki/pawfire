@@ -3,7 +3,7 @@ extends UiView
 # What Escape opens while playing. Props: open(page), close().
 
 func mounted() -> void:
-	watch(&"account", &"camps", &"look", &"my_name", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports")
+	watch(&"account", &"camps", &"look", &"my_name", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports", &"account_role")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys")
 
@@ -26,7 +26,7 @@ func render() -> Variant:
 			entry.call(&"camp", &"tent", "Camp", "%d of %d here" % [state.players.size(), about.size] if about else ""),
 			entry.call(&"map", &"map", "Map", "See who is where", { &"action": &"map" }),
 			entry.call(&"camps", &"signpost", "Other camps", others) if state.account else null,
-			entry.call(&"moderation", &"shield", "Moderation", MenuEntries.count(state.reports, "open report") if state.reports else "Players, bans and tools", { &"asks": state.reports > 0 }) if state.my_role() else null,
+			MenuLists.moderation(props.open),
 		] + MenuLists.own(props.open), MenuEntries.columns(false)),
 		MenuEntries.footer([
 			MenuLists.account(props.open) if state.account else null,

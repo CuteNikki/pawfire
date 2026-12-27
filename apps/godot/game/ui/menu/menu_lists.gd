@@ -37,6 +37,12 @@ static func own(open: Callable) -> Array:
 		entry.call(&"settings", &"settings", "Settings", "Graphics and controls"),
 	]
 
+# Only for those who look after the game
+static func moderation(open: Callable) -> Variant:
+	var state := UiState.the
+	if not state.my_role(): return null
+	return MenuEntries.entry(&"shield", "Moderation", MenuEntries.count(state.reports, "open report") if state.reports else "Players, bans and tools", open.bind(&"moderation"), { &"mark": &"moderation", &"asks": state.reports > 0 })
+
 # Who they are signed in as
 static func account(open: Callable) -> Dictionary:
 	var person: String = UiState.the.person.get("name", "")

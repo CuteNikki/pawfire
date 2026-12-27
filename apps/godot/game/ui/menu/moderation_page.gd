@@ -10,7 +10,7 @@ var _announced := ""
 var _was_asking := false
 
 func mounted() -> void:
-	watch(&"players", &"ghost", &"reports", &"you")
+	watch(&"players", &"ghost", &"reports", &"you", &"phase", &"account_role")
 	watch_settings(&"keys")
 	# Right after something was done, or reported
 	_follow(UiState.the.changed, func(name: StringName) -> void:
@@ -47,6 +47,9 @@ func _look_into(id: String) -> void:
 	Ui.game.look_into(id)
 	props.go.call()
 
+# In the menu that the game opens with, there's nowhere to go from and nobody to be invisible for
+static func _is_at_camp() -> bool: return not UiState.the.is_in_menu()
+
 func _go_to(player: String) -> void:
 	Ui.game.go_to(player)
 	props.go.call()
@@ -64,7 +67,7 @@ func _report(report: Dictionary) -> Dictionary:
 				H.text(_reason(report), &"Bold"), H.text(facts, &"Muted"), report.lines.map(func(line: String) -> Dictionary: return H.text('"%s"' % line)), ReportSound.of(report),
 			], 4)),
 			People.buttons([
-				People.small("Join unseen", _look_into.bind(report.id)) if report.player else null,
+				People.small("Join unseen", _look_into.bind(report.id)) if report.player and _is_at_camp() else null,
 				People.small("Do something", _ask.bind({ report = report.id }, report.name, { reason = report.reason })),
 			]),
 		],
@@ -80,8 +83,8 @@ func _playing(one: Dictionary) -> Dictionary:
 	return H.keyed(one.player, People.row(one, {
 		&"mark": People.role_badge(one.role), &"status": ", ".join(facts),
 		&"below": H.row([
-			People.small("Go to", _go_to.bind(one.player)),
-			People.small("Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }),
+			People.small("Go to", _go_to.bind(one.player)) if _is_at_camp() else null,
+			People.small("Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }) if _is_at_camp() else null,
 			People.small("Moderate", _ask.bind({ player = one.player }, one.name), { &"is_off": not is_below }),
 		]) if one.player != state.you else null,
 	}))
@@ -133,7 +136,7 @@ func _tools() -> Array:
 				H.of(UiField, { &"shown": _announced, &"max_length": Protocol.MAX_CHAT_LENGTH, &"placeholder_text": "The game restarts in 5 minutes", &"accessibility_name": "Tell everyone who plays" }, null, { &"typed": type, &"sent": _announce }),
 				People.short("Send", _announce, not _announced.strip_edges()),
 			])) if is_developer else null,
-		]),
+		]) if _is_at_camp() else Rows.group("", [People.nobody("Being invisible, flying and telling everyone something work once you are at a camp.")]),
 		Rows.group("Moderators", _found.moderators.map(func(one: Dictionary) -> Dictionary: return People.row(one, { &"buttons": People.short("Remove", _does.bind(Ui.game.dismiss.bind(one.id))) })) if _found.moderators \
 			else [People.nobody("None yet. Interact with someone, or find them in the list of players, to pick them.")]) if is_developer else null,
 	]
