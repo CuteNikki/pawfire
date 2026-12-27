@@ -6,6 +6,7 @@ extends Node3D
 #   state: { speed, grounded, ... }     as in `Animal.State`
 #   after: { at, emote, state }     what changes that many seconds into it
 #   holds: "lantern", "torch", "snowball", { rod = [x, z] }, { snack = {...} }     what it has in its paws, all of it out already
+#   face: ["happy", "grin"]     that one instead of what it would make
 #   distance, crowded     drawn as if it were that far away
 
 const STEP := 1.0 / 60.0
@@ -44,6 +45,7 @@ func _add(person: Dictionary) -> void:
 		one.angler.update(STEP, one.has_no_paws())
 		one.skewer.update(STEP, state.time, one.has_no_paws(), [animal] as Array[Animal])
 		one.lamp.update(STEP)
+	if person.has("face"): animal._face.wear(StringName(person.face[0]), StringName(person.face[1]))
 	if person.has("distance"):
 		for i in 200: animal.set_distance(person.distance, person.get("crowded", false))
 

@@ -20,6 +20,7 @@ export interface Person {
   talks?: number;
   after?: { at: number } & Partial<Person>;
   holds?: 'lantern' | 'torch' | 'snowball' | { rod: [number, number] } | { snack: object };
+  face?: [string, string];
   distance?: number;
   crowded?: boolean;
 }
@@ -76,6 +77,7 @@ export function cast(people: any[]) {
       skewer.update(STEP, state.time, hasNoPaws(), [cat]);
       lamp.update(STEP);
     }
+    if (person.face) cat.paint.setFace(...person.face);
     if (person.distance !== undefined) for (let i = 0; i < 200; i++) cat.setDistance(person.distance, person.crowded ?? false);
     return one;
   });
