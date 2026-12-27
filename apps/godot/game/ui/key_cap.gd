@@ -1,7 +1,6 @@
 class_name KeyCap
-# What to press for something, as it looks on the keyboard, on the controller, or with a finger
+# What to press for something, as it looks on the keyboard or on the controller
 
-const CAP := "flex width-fit h-6 items-center rounded-md border border-input bg-muted px-2 font-bold text-foreground"
 const NAMES := {
 	&"xbox": { &"south": "A", &"east": "B", &"west": "X", &"north": "Y", &"l1": "LB", &"r1": "RB", &"l2": "LT", &"r2": "RT", &"view": "View", &"menu": "Menu" },
 	&"playstation": { &"l1": "L1", &"r1": "R1", &"l2": "L2", &"r2": "R2", &"view": "Create", &"menu": "Options" },
@@ -9,17 +8,16 @@ const NAMES := {
 }
 # PlayStation has shapes instead of letters
 const SHAPES := { &"south": &"x", &"east": &"circle", &"west": &"square", &"north": &"triangle" }
-# For what begins with a key: it fills that end, as far from every side, and as round. One for pills, one for small buttons.
-const IN_PILL := "min-w-6 justify-center rounded-full"
-const IN_BUTTON := "min-w-6 justify-center rounded-sm"
-# Something small in the corner of a round button
-const CORNER := "pointer-events-none absolute -right-1 -bottom-1.5 rounded-sm border border-input bg-muted px-1 text-xs leading-tight font-bold text-muted-foreground tabular-nums"
+const HEIGHT := 24
 
-static func key(name: String, classes := "") -> Dictionary: return H.box(CAP + " " + classes, [name])
+static func _cap(inner: Dictionary) -> Dictionary:
+	return H.panel(&"KeyCap", H.of(CenterContainer, {}, inner), { &"custom_minimum_size": Vector2(HEIGHT, HEIGHT), &"size_flags_vertical": H.MIDDLE, &"size_flags_horizontal": H.MIDDLE })
 
-static func button(which: StringName, classes := "") -> Dictionary:
-	if Pad.family == &"playstation" and which in SHAPES: return H.box(CAP + " " + classes, [H.icon(SHAPES[which], "size-3.5 stroke-3")])
-	return key(NAMES[Pad.family].get(which, String(which).capitalize()), classes)
+static func key(name: String) -> Dictionary: return _cap(H.label(name, &"Bold"))
+
+static func button(which: StringName) -> Dictionary:
+	if Pad.family == &"playstation" and which in SHAPES: return _cap(H.icon(SHAPES[which], 14))
+	return key(NAMES[Pad.family].get(which, String(which).capitalize()))
 
 # The key for a button that can be clicked as well, unless there are none, or the player knows them all
 static func shown(action: StringName) -> String:
@@ -28,10 +26,7 @@ static func shown(action: StringName) -> String:
 # It next to what the button says
 static func menu(action: StringName) -> Variant: return key(shown(action)) if shown(action) else null
 
-# It in the corner of a round button
-static func corner(action: StringName) -> Variant: return H.text(CORNER, shown(action)) if shown(action) else null
-
 # What to press for something that can be tapped as well, with whatever the player uses
-static func action(name: StringName, which: StringName, classes := "") -> Variant:
+static func action(name: StringName, which: StringName) -> Variant:
 	if Ui.device == &"touch": return null
-	return button(which, classes) if Ui.device == &"pad" else key(Keys.name_for(name), classes)
+	return button(which) if Ui.device == &"pad" else key(Keys.name_for(name))

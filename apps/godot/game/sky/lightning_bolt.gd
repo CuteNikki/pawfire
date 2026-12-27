@@ -44,7 +44,7 @@ func _init() -> void:
 
 # Shows a bolt for as long as it glows. Beyond the horizon, only the clouds light up. `turn` is in which direction from the middle
 # of the island it is, `far` how far away from 0 to 1, and `land` the island, or null. Returns which way it is from the camera.
-func strike(turn: float, far: float, number: int, glow: float, haze: float, camera: Vector3, land: Object) -> Vector3:
+func strike(turn: float, far: float, number: int, glow: float, haze: float, camera: Vector3, land: Land) -> Vector3:
 	visible = false
 	if glow < SMALL: return Vector3.ZERO
 	var is_close := far < IS_CLOSE
@@ -60,7 +60,7 @@ func strike(turn: float, far: float, number: int, glow: float, haze: float, came
 	return ((position - camera) * Vector3(1, 0, 1)).normalized()
 
 # Where lightning strikes that's close: in the sea, off the beach in that direction
-static func off_the_beach(turn: float, land: Object) -> Vector3:
+static func off_the_beach(turn: float, land: Land) -> Vector3:
 	var away := 0.0
 	while true:
 		var at := Vector3(sin(turn) * away, 0, cos(turn) * away)

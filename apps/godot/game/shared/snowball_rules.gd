@@ -22,6 +22,15 @@ const LONGEST_THROW := 5.0
 const TICK := 1.0 / 90
 # A little more speed than there can be, for what gets lost on the way
 const SPEED_ROOM := 1.02
+# Above this there's snow on the ground, and further than this above that nobody reaches it, in metres
+const SNOW_FROM := 0.23
+const SNOW_REACH := 0.12
+
+# Whether there's snow at someone's feet
+static func has_snow(land: Land, season: String, at: Vector3) -> bool:
+	if Season.nature_of(season) != "winter": return false
+	var ground := land.terrain_height(at.x, at.z)
+	return ground > SNOW_FROM and absf(at.y - ground) < SNOW_REACH and land.in_spring(at.x, at.y, at.z) == 0
 
 # Whether someone at a spot could throw one like that
 static func can_throw(from: Vector3, velocity: Vector3, at: Vector3) -> bool:

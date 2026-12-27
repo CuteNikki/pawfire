@@ -27,6 +27,9 @@ const FISH_DEPTH := 0.4
 # How long there is to reel in once something bites, in ms
 const BITE_TIME := 1400.0
 
+# Whether someone can catch something at a spot: in the water, and not under planks
+static func has_fish(land: Land, x: float, z: float) -> bool: return land.terrain_height(x, z) < -FISH_DEPTH and land.deck_at(x, z) == null
+
 # Who's on the hook. `random` gives a number from 0 up to 1.
 static func pick_catch(random: Callable) -> Dictionary:
 	var total := 0.0

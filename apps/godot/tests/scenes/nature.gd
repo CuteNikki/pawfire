@@ -28,6 +28,7 @@ func _ready() -> void:
 		heaven.hour = HOURS[spec.time]
 		heaven.weather = spec.weather
 		heaven.season = spec.season
+		heaven.aurora = spec.get("aurora", "none")
 		nature.season = NATURE[spec.season]
 		nature.plants = StringName(spec.get("plants", "all"))
 	else: camera.look_at_from_position(Vector3(9, 5, 14), Vector3.UP)

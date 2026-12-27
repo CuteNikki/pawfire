@@ -217,11 +217,6 @@ func set_seed(wanted: Variant) -> void:
 	elif may_change(): session.change_details(about.merged({ seed = wanted }, true))
 	closed.emit()
 
-# Changes something about someone, and says how it went
-func tell_after(who: Dictionary, worked: bool, what: String) -> void:
-	if worked: session.chat.add_about(who, what)
-	else: session.chat.fail(FriendCalls.FAILED)
-
 # Friends, and those who shouldn't be
 func set_friend(asked: Dictionary) -> void:
 	if not asked.has("to"):
@@ -233,13 +228,13 @@ func set_friend(asked: Dictionary) -> void:
 	var calls := session.friend_calls
 	var who := session.chat.who_is(to.id, to.name)
 	if asked.name == "block": calls.block_player(to.id, to.name)
-	elif asked.name == "unblock": tell_after(who, await calls.unblock(to.id), "You unblocked {name}")
+	elif asked.name == "unblock": calls.tell_after(calls.unblock.bind(to.id), who, "You unblocked {name}")
 	else:
 		match asked.action:
 			"add": calls.ask(to.id, to.name)
-			"accept": tell_after(who, await calls.accept(to.id), "You and {name} are friends now")
-			"decline": tell_after(who, await calls.drop(to.id), "You said no to {name}")
-			"remove": tell_after(who, await calls.drop(to.id), "You removed {name}")
+			"accept": calls.tell_after(calls.accept.bind(to.id), who, "You and {name} are friends now")
+			"decline": calls.tell_after(calls.drop.bind(to.id), who, "You said no to {name}")
+			"remove": calls.tell_after(calls.drop.bind(to.id), who, "You removed {name}")
 
 func show_friends() -> void:
 	if not session.friend_calls.has_account(): return
