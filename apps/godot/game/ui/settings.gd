@@ -186,18 +186,22 @@ func _init() -> void:
 
 static func of(name: StringName) -> Variant: return the.values[name]
 
-static func change(changes: Dictionary) -> void:
+# Without `keeps` it's only for now, and gone the next time
+static func change(changes: Dictionary, keeps := true) -> void:
 	var news: Array[StringName] = []
 	for name: StringName in changes:
 		if typeof(the.values[name]) == typeof(changes[name]) and the.values[name] == changes[name]: continue
 		the.values[name] = changes[name]
 		news.append(name)
 	if not news: return
+	if keeps: _keep()
+	for name in news: the.changed.emit(name)
+
+static func _keep() -> void:
 	var file := FileAccess.open(FILE, FileAccess.WRITE)
 	# Without a place to keep them, they are only for this time
 	if file: file.store_string(JSON.stringify(the.values))
 	if file: file.close()
-	for name in news: the.changed.emit(name)
 
 # Whether a setting can be this
 static func allows(name: StringName, value: Variant) -> bool:
