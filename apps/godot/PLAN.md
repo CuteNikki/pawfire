@@ -2,18 +2,19 @@
 
 Goal: everything Pawfire can do today, in Godot, for the browser, phones and Steam, and later perhaps consoles.
 
-## How it stays one game
+## How it's made
 
-- **The server stays as it is.** Both versions play together on it the whole time.
-- **Shapes keep coming from Pawfire's own code.** `tools/bakery` runs it in Bun, without a browser, and hands Godot the finished animals, clothes, plants, buildings, decorations and islands. Nothing of that is drawn a second time. `bun tools/bakery/check.ts` proves that it can: 13 animals in 0.05 to 0.3 s each, an island in about 1.5 s.
-- **Written again in Godot:** what moves, shines, listens and reacts: movement, animations, shaders, sky, weather, water, menus, controls, sounds playing, and everything the player does.
+- **A complete rewrite in Godot** (Nikki, 2026-12-27). None of Pawfire's JavaScript runs in it, not even hidden next to it.
+- **Shapes are converted once** into Godot's own model files, as a model from Blender would be. `tools/bakery` does that. From then on they belong to this project, and the finished game knows nothing about where they came from.
+- **Written in Godot:** everything else: poses, faces, movement, islands from a seed, shaders, sky, weather, water, menus, controls, sounds playing, and everything the player does.
+- **The server stays as it is**, so both versions can play together while this one grows.
 
 ## Steps
 
 Each one ends with something to play and compare next to Pawfire.
 
 1. **Characters:** everyone's real look: animal, colors, pattern, face, clothes, hat, neckwear. Faces that blink and talk.
-2. **Islands:** any camp's island from its seed, with collisions, paths, water, docks, bridges and shelters. Everyone's camp ships with the game.
+2. **Islands:** any camp's island from its seed, worked out in Godot, with collisions, paths, water, docks, bridges and shelters. Everyone's camp ships with the game.
 3. **Sky and weather:** time of day, sun, moon, stars, aurora, clouds, rain, snow, storms, fog, puddles, footprints. Seasons and holidays with their decorations.
 4. **Moving:** all animations, tails and ears, swimming and floatie, sitting on things, ducking, flying, moderators' hiding.
 5. **Doing:** campfires, cooking and eating, fishing and the collection, lantern and torch, snowballs, pats and hugs, board games.
