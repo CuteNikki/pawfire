@@ -677,6 +677,13 @@ const RECIPES = {
   strike: { group: 'nature', level: 1.6, varies: 0.06, files: recordings('strike', 6) },
   /** From further away, where only the rumbling is left. */
   thunder: { group: 'nature', level: 0.9, varies: 0.1, files: recordings('thunder', 8) },
+
+  // Snowballs. Last, as Pawfire for Godot makes the sounds before them by their number.
+  snowScoop: { group: 'world', level: 0.3, varies: 0.08, files: recordings('snowScoop', 6) },
+  snowPress: { group: 'world', level: 0.3, varies: 0.08, files: recordings('snowPress', 6) },
+  snowThrow: { group: 'world', level: 0.1, varies: 0.08, files: recordings('snowThrow', 6) },
+  snowBreaks: { group: 'world', level: 0.38, varies: 0.08, files: recordings('snowBreaks', 6) },
+  snowHits: { group: 'world', level: 0.46, varies: 0.08, files: recordings('snowHits', 6) },
 } as const satisfies Record<string, Made | Recorded>;
 
 export type SoundName = keyof typeof RECIPES;
