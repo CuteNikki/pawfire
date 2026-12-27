@@ -9,8 +9,15 @@ const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
 const TURN = PI * 2;
 const LEAVES = ['#6f9c4e', '#86b35c'] as const;
 
-/** In front of whatever grows on top of a head, where it lies on a skull or on wool. */
-const seat = (head: Field, up: number, lean: number) => new Seat(onHead(towards(0, up), head), lean);
+/**
+ * On top of a head, between its ears: further ahead a head goes down steeply, and a hat there looks like falling off.
+ * Wool is uneven, so it lies on the highest of what's below it.
+ */
+const seat = (head: Field) => {
+  const at = onHead(towards(0, 86), head);
+  for (let around = 0; around < 360; around += 45) at.y = max(at.y, onHead(towards(around, 74), head).y);
+  return new Seat(at, 0.06);
+};
 
 /** Hats that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
 export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
@@ -84,7 +91,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     };
   },
   party: (head) => {
-    const place = seat(head, 68, 0.36);
+    const place = seat(head);
     const [foot, tip, low, high] = [0.096, 0.014, -0.03, 0.235];
     /** How wide it is that high up. */
     const wide = (y: number) => foot + ((tip - foot) * (y - low)) / (high - low);
@@ -118,7 +125,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     };
   },
   crown: (head) => {
-    const place = seat(head, 66, 0.34);
+    const place = seat(head);
     const wide = (y: number) => 0.112 + y * 0.16;
     /** A band with five points. */
     const gold: Field = keep(
@@ -177,7 +184,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     const over = (aside: number) => {
       const way = (by: number) => {
         const angle = ((aside + by) * PI) / 180;
-        return new THREE.Vector3(sin(angle), cos(angle), 0.5).normalize();
+        return new THREE.Vector3(sin(angle), cos(angle), 0.32).normalize();
       };
       const far = max(...[-14, -7, 0, 7, 14].map((by) => onHead(way(by), head).length()));
       return way(0).multiplyScalar(far + (abs(aside) > 90 ? -0.03 : 0.003));
@@ -200,7 +207,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     };
   },
   sprout: (head) => {
-    const place = seat(head, 72, 0.1);
+    const place = seat(head);
     const stem = [
       [0, -0.02, 0],
       [0.004, 0.04, 0.002],
@@ -238,7 +245,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
   },
   ribbon: (head) => {
     // Beside the middle, in front of an ear
-    const out = towards(27, 56);
+    const out = towards(38, 65);
     const at = onHead(out, head).addScaledVector(out, 0.026);
     const facing = new THREE.Quaternion()
       .setFromUnitVectors(new THREE.Vector3(0, 0, 1), out)

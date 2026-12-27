@@ -72,6 +72,23 @@ describe('hats', () => {
   );
 
   test(
+    'stand on top of a head instead of sliding down its front',
+    () => {
+      for (const hat of ['party', 'crown', 'sprout'] as const) {
+        for (const species of ['cat', 'sheep'] as const) {
+          const box = new THREE.Box3().setFromBufferAttribute(
+            hatShape(hat, species).getAttribute('position') as THREE.BufferAttribute,
+          );
+          const { x, z } = box.getCenter(new THREE.Vector3());
+          expect(Math.abs(x)).toBeLessThan(0.02);
+          expect(Math.abs(z)).toBeLessThan(0.05);
+        }
+      }
+    },
+    PATIENCE,
+  );
+
+  test(
     'lie on whatever there is on top of a head',
     () => {
       for (const hat of worn) {
