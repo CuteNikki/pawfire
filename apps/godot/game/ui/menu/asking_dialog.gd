@@ -3,11 +3,21 @@ extends UiView
 # Asks once more before something is done about someone, or for what it takes: see `asking` in UiState
 
 const HOURS := { 1: "1 hour", 24: "1 day", 168: "7 days", 720: "30 days", null: "For good" }
+# Where it starts for whoever has no mouse, if nothing may happen by accident
+const START := &"start"
+# How much more room than Cancel a button with many words needs on the narrowest phones
+const LONGER := 2.0
+# How large whoever is to look after the whole game is shown
+const PICTURE := 56.0
+const MAKE_CAMP_MODERATOR := "Make {name} a camp moderator of {camp}? Only at {camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps."
+# The title, what the button says, and the question
 const QUESTIONS := {
 	"block": ["Block", "Block", People.BLOCK_QUESTION],
-	"send-out": ["Send out", "Send out", "Send {name} out of your camp? They can come back."],
-	"keep-out": ["Keep out", "Keep out", "Send {name} out of your camp for good? You can let them in again under Camp > Kept out. Guests stay out for a day."],
-	"appoint": ["Moderator", "Pick", "Have {name} help to look after the whole game? They can warn, kick and ban others then, and go to every camp."],
+	"send-out": ["Send out", "Send out", "Send {name} out of {camp}? They can come back."],
+	"keep-out": ["Keep out", "Keep out", "Send {name} out of {camp} for good? You can let them in again under Camp > People. Guests stay out for a day."],
+	"camp-moderator": ["Camp moderator", "Make camp moderator", MAKE_CAMP_MODERATOR],
+	"drop-camp-moderator": ["Camp moderator", "Remove", "Remove {name} as a camp moderator of {camp}? To pick them again, both of you have to be there."],
+	"stop-helping": ["Camp moderator", "Stop", "Stop being a camp moderator of {name}? Only its owner can pick you again."],
 }
 
 var _asking := {}
@@ -16,6 +26,8 @@ var _reason := "insults"
 var _note := ""
 var _hours: Variant = 24
 var _is_busy := false
+# The name of whoever is to look after the whole game, as they typed it
+var _typed := ""
 
 func _init() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
@@ -37,13 +49,15 @@ func _start(asking: Dictionary) -> void:
 	_note = ""
 	_hours = 24
 	_is_busy = false
+	_typed = ""
 	if not asking:
 		Ui.give_back_cursor(self)
 		return
 	Ui.lend_cursor(self)
 	if Ui.device == &"touch": return
 	await get_tree().process_frame
-	var first := Menu.find_button(self)
+	var first := Menu.find_button(self, START)
+	if not first: first = Menu.find_button(self)
 	if first: first.grab_focus(Ui.device != &"pad")
 
 func _pick(name: StringName, value: Variant) -> void:
@@ -63,14 +77,59 @@ func _take_measure() -> void:
 	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null })
 	close()
 
+func _camp() -> String: return _asking.get("camp", UiState.the.about().get("name", "your camp"))
+
 func _ask() -> void:
+	_is_busy = true
+	rerender()
 	match _asking.about:
 		"report": Ui.game.report(_asking.id, _asking.name, _reason, _note)
 		"block": Ui.game.block_player(_asking.id, _asking.name)
 		"send-out": Ui.game.send_out(_asking.id, _asking.name, false)
 		"keep-out": Ui.game.send_out(_asking.id, _asking.name, true)
-		"appoint": Ui.game.appoint(_asking.id, _asking.name)
+		"camp-moderator": Ui.game.pick_camp_moderator(_asking.id, _asking.name)
+		# The list behind it is read again once it's gone, and has to know of it by then
+		"drop-camp-moderator": await Ui.game.drop_camp_moderator(_asking.id, _asking.name, _camp())
+		"stop-helping": await Ui.game.stop_helping(_asking.id)
 	close()
+
+func _make_game_moderator() -> void:
+	_is_busy = true
+	rerender()
+	# The list behind it is read again once it's gone
+	await Ui.game.pick_game_moderator(_asking.id, _asking.name, _typed)
+	close()
+
+# Having someone look after the whole game, which looks like nothing else that's asked, and takes typing their name. No key does
+# it: Enter does nothing in the field, and it starts at Cancel.
+func _warning(asking: Dictionary) -> Array:
+	var name: String = asking.name
+	var can := func(what: String) -> Dictionary: return H.row([H.label("\u2022", &"OnDanger", { &"size_flags_vertical": 0 }), H.text(what, &"OnDanger")])
+	return [
+		# Someone else may be called the same
+		H.row([
+			LookPicture.of(asking.look, PICTURE),
+			H.column([
+				H.text(name, &"BoldLarge"),
+				H.text("At " + asking.camp, &"Muted"),
+				H.text(ModerationCalls.describe_since(asking.since), &"Muted") if asking.since else null,
+			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
+		], 12),
+		H.panel(&"DangerBox", H.column([
+			H.row([H.icon(&"triangle-alert", 20, &"white"), H.text("For the whole game", &"OnDangerLarge")]),
+			H.text("As a game moderator, %s can:" % name, &"OnDanger"),
+			H.column([
+				can.call("warn, kick and ban anyone from the whole game, at every camp"),
+				can.call("read every report, and hear what was said around it"),
+				can.call("go to every camp, also without being seen"),
+			], 4),
+			H.text("For only one camp, its owner picks a camp moderator.", &"OnDanger"),
+		], 12)),
+		H.column([
+			H.text("Type %s to go on" % name, &"Bold"),
+			H.of(UiField, { &"shown": _typed, &"max_length": Protocol.MAX_NAME_LENGTH, &"accessibility_name": "Type %s to go on" % name }, null, { &"typed": func(text: String) -> void: _pick(&"_typed", text) }),
+		]),
+	]
 
 func render() -> Variant:
 	var asking := UiState.the.asking
@@ -81,6 +140,9 @@ func render() -> Variant:
 	var content: Array
 	var action: String
 	var does := _ask
+	var is_warning: bool = asking.about == "game-moderator"
+	var is_good: bool = asking.about == "camp-moderator"
+	var mark: Variant = null
 	if asking.about == "measure":
 		action = ModerationCalls.MEASURE_NAMES[_measure]
 		does = _take_measure
@@ -96,25 +158,33 @@ func render() -> Variant:
 		action = "Report"
 		content = [
 			Rows.group("", _why()),
-			H.text("%s %s isn't told about it." % ["The moderators also hear what they say now." if _reason == "voice" else "The moderators also get what they wrote last.", name], &"Muted"),
+			H.text("%s %s isn't told about it." % ["The game moderators also hear what they say now." if _reason == "voice" else "The game moderators also get what they wrote last.", name], &"Muted"),
 		]
+	elif is_warning:
+		title = "Game moderator"
+		mark = People.role_badge("moderator")
+		content = _warning(asking)
 	else:
 		var question: Array = QUESTIONS[asking.about]
 		title = question[0]
 		action = question[1]
-		content = [H.text(question[2].replace("{name}", name))]
+		if title == QUESTIONS["camp-moderator"][0]: mark = People.camp_badge()
+		content = [H.text(question[2].format({ name = name, camp = _camp() }))]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	return [
 		H.of(ColorRect, { &"color": Color(0, 0, 0, 0.5) }, null, { &"gui_input": func(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close() }),
-		H.keyed(asking.about, H.of(UiSheet, { &"edges": Ui.safe + Vector4(edge, edge, edge, edge), &"most": Vector2(512, 4096) }, H.panel(&"Menu", H.column([
+		H.keyed(asking.about, H.of(UiSheet, { &"edges": Ui.safe + Vector4(edge, edge, edge, edge), &"most": Vector2(512, 4096) }, H.panel(&"DangerMenu" if is_warning else &"Menu", H.column([
 			H.row([
-				H.label(title, &"Title", { &"size_flags_horizontal": H.FILL }),
+				UiSnug.of(H.label(title, &"Title", { &"size_flags_horizontal": H.FILL }), mark),
 				H.button("", &"IconButton", close, { &"icon": &"x", &"tooltip_text": "Close", &"least": Vector2(32, 32), &"accessibility_name": "Close" }),
 			]),
 			UiScroll.around(content),
-			H.row([
+			H.column([
+				H.button("Cancel", &"Outline", close, { &"size_flags_horizontal": H.FILL, &"mark": START }),
+				H.button("Make game moderator", &"Danger", _make_game_moderator, { &"size_flags_horizontal": H.FILL, &"is_off": _is_busy or not Moderation.is_name_of(name, _typed) }),
+			]) if is_warning else H.row([
 				H.button("Cancel", &"Outline", close, { &"size_flags_horizontal": H.FILL }),
-				H.button(action, &"Danger", does, { &"size_flags_horizontal": H.FILL, &"is_off": _is_busy }),
+				H.button(action, &"Primary" if is_good else &"Danger", does, { &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": LONGER if is_good and Ui.is_tiny() else 1.0, &"is_off": _is_busy }),
 			]),
 		], 16)))),
 	]

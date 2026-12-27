@@ -16,6 +16,9 @@ const ARROW := 88.0
 const HIGH := 152.0
 const AROUND := 8.0
 const AHEAD := 0.003
+# How much of the arrow's part of the picture is used: all of the arrow, but not so much that it lies over the name's. Fires and lamps
+# would shine twice where two of them are in one spot.
+const ARROW_SHARE := 0.74
 # How far an arrow is turned, in radians
 const TURNED := { left = -PI / 2, ahead = 0.0, right = PI / 2 }
 
@@ -55,7 +58,8 @@ static func _board(made: ThingBuilder, board: Prop.Board, at: Transform3D) -> vo
 	var name_at := EDGE + (ARROW + GAP if is_left else 0.0) + letters / 2
 	var arrow_at := EDGE + ARROW / 2 + (0.0 if is_left else letters + GAP)
 	made.sheet(Vector2(letters + AROUND * 2, HIGH) / PIXELS, on_front.call(name_at), light, cell(name))
-	made.sheet(Vector2(HIGH, HIGH) / PIXELS, on_front.call(arrow_at), light, cell(arrow), TURNED[board.way])
+	var whole := cell(arrow)
+	made.sheet(Vector2(HIGH, HIGH) * ARROW_SHARE / PIXELS, on_front.call(arrow_at), light, Rect2(whole.get_center() - whole.size * ARROW_SHARE / 2, whole.size * ARROW_SHARE), TURNED[board.way])
 
 
 static func cell(entry: Dictionary) -> Rect2: return Rect2(entry.x, entry.y, entry.wide, entry.high)

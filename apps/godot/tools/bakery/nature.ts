@@ -12,6 +12,7 @@ const { moveTo } = await import(`${G}/here.ts`);
 const { Plants } = await import(`${G}/plants.ts`);
 const { makePines, makeOaks, makeBirches, makeOldTrees } = await import(`${G}/trees.ts`);
 const { joinCorners } = await import(`${G}/join-corners.ts`);
+const { rounded } = await import(`${G}/settled.ts`);
 const { ROCKS } = await import(`${PAWFIRE}/packages/shared/src/rock.ts`);
 await MeshoptSimplifier.ready;
 
@@ -37,7 +38,8 @@ ROCKS.forEach((triangles: number[], i: number) => {
   const rock = new THREE.BufferGeometry();
   rock.setAttribute('position', new THREE.Float32BufferAttribute(triangles, 3));
   rock.computeVertexNormals();
-  shapes[`rock${i}`] = rock;
+  // How much each corner would face up if it was round, for the snow on it
+  shapes[`rock${i}`] = rounded(rock);
 });
 // What footprints, drops and rings on the water are made of is simple enough for Godot's own shapes
 

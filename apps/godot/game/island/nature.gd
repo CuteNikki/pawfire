@@ -21,7 +21,7 @@ extends Node3D
 # Others can ask or tell:
 # - `giving_way.add(node, middle, radius, whole, clear)`: something else that gets holes in front of the player.
 # - `melt(fire, x, z, burns)`: a fire keeps the snow away from it, by how much it burns.
-# - `growing.flowers`, `growing.loose_near(x, z)`: for bees, and for petals and leaves that fly up.
+# - `growing.shared_flowers`, `growing.bushes()`, `growing.loose_near(x, z)`: for animals, and for petals and leaves that fly up.
 # - `puddles.is_in(x, z)`, `puddles.sunk`, `Footing.felt_at(...)`: what someone stands on.
 # - `footprints.leave(...)`, `splashes.plop(...)`, `.puddle(...)`, `.fling(...)`, `.struggle(...)`, and the signals of `splashes`.
 # - `Crowd.SUN_ONLY`: the layer of what fires and lamps have no shadows of. They need it left out of their `shadow_caster_mask`.

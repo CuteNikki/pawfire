@@ -5,6 +5,8 @@ extends Studio
 # What fits in a picture, in metres: a head with its ears, up to the edge of a circle
 const FRAME := 1.16
 const HEAD_HEIGHT := 0.79
+# How much more fits in it with a tall hat, as a share of how much higher that is: up to its tip
+const TALL_HATS := 1.4
 const TURN := 0.28
 const PIXELS := Vector2i(128, 128)
 const SHEET := Vector2i(8, 8)
@@ -52,6 +54,13 @@ func _process(_seconds: float) -> void:
 	# It looks like the one before until its shape is made
 	if not _animal.has_its_shape(): return
 	_taken_at = ServerClock.here()
+	_frame(look.hat)
 	take(name)
 	for then: Callable in _waiting[name][1]: if then.is_valid(): then.call()
 	_waiting.erase(name)
+
+# Has all of a hat be on the picture, and the chin where it always is
+func _frame(hat: String) -> void:
+	var more: float = CharacterShapes.info.hats[hat].taller.cat * TALL_HATS
+	high = FRAME + more
+	middle = Vector2(0, HEAD_HEIGHT + more / 2)

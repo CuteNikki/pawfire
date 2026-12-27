@@ -56,7 +56,7 @@ const { outside, CLEARS } = await at('outside');
 const air = { time: { value: 0 }, pushes: { value: [] }, sight: { value: new THREE.Vector3() } };
 
 /** What the shader does with a corner: see game/island/thing.gdshaderinc, which has the same list. */
-const KINDS = ['snowy', 'bare', 'snowy floor', 'stays', 'bare tent', 'shines', 'line', 'line floor', 'line tent', 'line stays', 'glows', 'glimmers', 'snowy stays', 'coals', 'cloth', 'back wall', 'picture', 'snowy glimmers', 'capped', 'shines stays', 'gleams', 'flag', 'grin', 'ghost', 'writing', 'bare floor'];
+const KINDS = ['snowy', 'bare', 'snowy floor', 'stays', 'snowy tent', 'shines', 'line', 'line floor', 'line tent', 'line stays', 'glows', 'glimmers', 'snowy stays', 'coals', 'cloth', 'back wall', 'picture', 'snowy glimmers', 'capped', 'shines stays', 'gleams', 'flag', 'grin', 'ghost', 'writing', 'bare floor'];
 /** The widest line there is, which 1 stands for. */
 const WIDEST = 0.02;
 /** How far off the finest shape and those further away may be, in metres. The last ones are the same as in Pawfire's detail.ts. */
@@ -119,9 +119,11 @@ function kindOf(material: any): { kind: string; color: any; flip: boolean; doubl
   const glow = material.emissiveIntensity;
   const glows = material.emissive && material.emissive.getHex() !== 0 && !material.map;
   if (glows) return { ...base, kind: glow === 0.55 ? 'glows' : steep ? 'snowy glimmers' : 'glimmers' };
-  if (steep && steep !== '0.5') return { ...base, kind: 'cloth' };
+  // How steep snow lies on the cloth of a tent, and on its sticks, ropes and flaps: see KINDS in game/island/thing.gdshaderinc
+  if (steep === '0') return { ...base, kind: 'cloth' };
+  if (steep === '0.25') return give({ '0.12': 'snowy tent' });
   if (steep) return give({ '0.5': 'snowy', '1': 'snowy floor', none: 'snowy stays' });
-  return give({ '0.5': 'bare', '1': 'bare floor', '0.12': 'bare tent', none: 'stays' });
+  return give({ '0.5': 'bare', '1': 'bare floor', '0.12': 'snowy tent', none: 'stays' });
 }
 
 /** Which of the tents is being made. */

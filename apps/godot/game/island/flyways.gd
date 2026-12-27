@@ -38,12 +38,12 @@ static func is_open(close: Array[Prop], x: float, z: float, margin: float) -> bo
 	return true
 
 
-# How high something has to fly at a spot to get over all trees, `above` metres from their tops
-static func over_trees(close: Array[Prop], x: float, z: float, above: float) -> float:
+# How high something has to fly at a spot, or up to `wide` metres next to it, to get over all trees, `above` metres from their tops
+static func over_trees(close: Array[Prop], x: float, z: float, above: float, wide := 0.0) -> float:
 	var height := 0.0
 	for prop in close:
 		if not TREES.has(prop.kind): continue
-		height = maxf(height, prop.y + TREES[prop.kind].y * prop.scale + above - sqrt((x - prop.x) ** 2 + (z - prop.z) ** 2) * CLIMB)
+		height = maxf(height, prop.y + TREES[prop.kind].y * prop.scale + above - maxf(0, sqrt((x - prop.x) ** 2 + (z - prop.z) ** 2) - wide) * CLIMB)
 	return height
 
 
@@ -62,11 +62,11 @@ static func way_around(close: Array[Prop], away: float, wide: float) -> PackedFl
 				var inside := reach_of(prop) + wide - sqrt((way.x * far - prop.x) ** 2 + (way.y * far - prop.z) ** 2)
 				if inside > 0: cost += THROUGH * (1 + inside)
 			costs.append(cost)
-	# Twice around, for it to end about where it started
+	# Three times around, of which the one in the middle ends where it began: neither end of the whole way says where that is
 	var best := PackedFloat32Array()
 	best.resize(lanes)
 	var came := PackedInt32Array()
-	for i in PARTS * 2:
+	for i in PARTS * 3:
 		var next := PackedFloat32Array()
 		for lane in lanes:
 			var least := best[lane]
@@ -82,8 +82,8 @@ static func way_around(close: Array[Prop], away: float, wide: float) -> PackedFl
 	for lane in lanes: if best[lane] < best[at]: at = lane
 	var fars := PackedFloat32Array()
 	fars.resize(PARTS)
-	for i in range(PARTS * 2 - 1, PARTS - 1, -1):
-		fars[i - PARTS] = FROM + at * STEP
+	for i in range(PARTS * 3 - 1, PARTS - 1, -1):
+		if i < PARTS * 2: fars[i - PARTS] = FROM + at * STEP
 		at = came[i * lanes + at]
 	# Without corners
 	var smooth := PackedFloat32Array()

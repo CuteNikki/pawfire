@@ -41,6 +41,7 @@ func change_name(name: String) -> void: UiState.the.change({ &"my_name": name })
 func change_look(parts: Dictionary) -> void: UiState.the.change({ &"look": UiState.the.look.merged(parts, true) })
 func set_species(species: String) -> void: change_look({ species = species })
 func set_hat(hat: String) -> void: change_look({ hat = hat })
+func set_glasses(glasses: String) -> void: change_look({ glasses = glasses })
 func set_clothes(clothes: String) -> void: change_look({ clothes = clothes })
 func set_eyes(color: String) -> void: change_look({ eyes = color, otherEye = color })
 func keep_look() -> void: UiState.the.change({ &"kept": UiState.the.kept + [UiState.the.look] })
@@ -105,12 +106,23 @@ func take_measure(_target: Dictionary, _name: String, _asked: Dictionary) -> boo
 func lift_measure(_id: String) -> bool: return true
 func close_report(_id: String) -> bool: return true
 func read_report_sound(_id: String) -> PackedByteArray: return PackedByteArray()
-func appoint(_player: String, _name: String) -> void: pass
-func dismiss(_id: String) -> bool: return true
+# For the whole game, and only for developers, who have to type the name
+func pick_game_moderator(_player: String, _name: String, _typed: String) -> void: pass
+func drop_game_moderator(_id: String) -> bool: return true
+# What was done, see Moderation. All may be empty, and so is what comes back if it didn't work.
+func read_staff_history(_kind: String, _name: String, _before: String) -> Dictionary: return {}
 func report(_player: String, _name: String, _reason: String, _note: String) -> void: pass
 func send_out(_player: String, _name: String, _stays: bool) -> void: pass
-func read_kept_out() -> Variant: return []
-func let_in(_id: String) -> bool: return true
+# A camp is CampTeamCalls.OWN, or the code of one they help with: see UiState.camp_address
+func read_kept_out(_camp: String) -> Variant: return []
+func let_in(_camp: String, _id: String) -> bool: return true
+# Only for the player's own camp
+func pick_camp_moderator(_player: String, _name: String) -> void: pass
+func drop_camp_moderator(_id: String, _name: String, _camp: String) -> void: pass
+func stop_helping(_camp: String) -> bool: return true
+func read_camp_moderators(_camp: String) -> Variant: return []
+# What was done there, see CampTeam. Empty if that didn't work.
+func read_camp_history(_camp: String, _before: String) -> Dictionary: return {}
 func set_hidden(_on: bool) -> void: pass
 func set_flying(_on: bool) -> void: pass
 func go_to(_player: String) -> void: pass

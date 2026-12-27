@@ -122,7 +122,7 @@ func at_a_camp() -> void:
 	var about := Camps.EVERYONES_CAMP.merged({ code = "BCDFGH", name = "Cozy corner" }, true)
 	session.be_welcomed({ you = "me", time = now, players = [player("me", 0, "Ada"), player("b", 1, "Bee")], lit = [], tables = [], about = about, mayChange = true, campTime = sky.time, campWeather = sky.weather, campSeason = sky.season }, ServerClock.here())
 	is_equal([state.phase, state.you, state.about().name, state.my_role()], ["playing", "me", "Cozy corner", "developer"], "at a camp")
-	is_equal(state.players.b, { name = "Bee", look = session.look, isOwner = false, role = null }, "who else is there, right away")
+	is_equal(state.players.b, { name = "Bee", look = session.look, isOwner = false, isCampModerator = null, role = null }, "who else is there, right away")
 	is_equal([state.camp.mayChange, state.camp.sky.time, state.camp.sky.weather, state.camp.sky.season], [true, sky.time, sky.weather, sky.season], "what it's like there")
 	news.clear()
 	session.apply({ type = "fishing", id = "b", at = { x = 1, z = 2 } })
@@ -134,6 +134,10 @@ func at_a_camp() -> void:
 	await process_frame
 	news.sort()
 	is_equal([news, state.chat.size(), state.players.b.look], [["chat", "players"], session.chat.lines.size(), session.players.b.look], "and comes once")
+	is_equal([state.camp_rank(), state.camp_rank("b"), state.camp_address()], ["owner", "", CampTeamCalls.OWN], "whose camp it is")
+	session.apply({ type = "camp-moderator", id = "b", on = true })
+	await process_frame
+	is_equal([state.camp_rank("b"), session.camp_rank("b"), state.players.b.role], ["camp-moderator", "camp-moderator", null], "helps with the camp, and with nothing else")
 	session.apply({ type = "left", id = "b" })
 	await process_frame
 	is_equal(state.players.keys(), ["me"], "gone")

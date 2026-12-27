@@ -14,6 +14,8 @@ signal failed(reason: String)
 
 # Waits between tries to reconnect, in ms. After the last one it gives up.
 const RETRIES: Array[float] = [500.0, 1000.0, 2000.0, 4000.0, 8000.0, 8000.0, 8000.0]
+# How long a server can take to let someone in, in ms. One that doesn't understand them never answers.
+const ANSWERS_WITHIN := 15000.0
 # Why the server doesn't want to go on
 const REASONS := {
 	Protocol.CLOSE_FULL: "full",
@@ -39,6 +41,10 @@ var tries := 0
 var retry_at := 0.0
 var was_welcomed := false
 var has_greeted := false
+# When to give up on a server that hasn't let the player in, or 0
+var patience_ends_at := 0.0
+# Whether the server is from before there was something that they can wear
+var is_older := false
 
 func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers := PackedStringArray()) -> void:
 	hello = says
@@ -47,7 +53,18 @@ func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers
 	open()
 
 func send(event: Dictionary) -> void:
-	if is_open(): line.send(JSON.stringify(event))
+	if not is_open(): return
+	if is_older and event.type == "look": event = event.merged({ look = Looks.older_look(event.look) }, true)
+	line.send(JSON.stringify(event))
+
+# Says who comes. An older server doesn't answer if they wear something that it doesn't know, so it hears about them without that,
+# too: servers go by the first one who joins on a connection, and by the last one in the menu.
+func greet() -> void:
+	var event: Dictionary = hello.call(was_welcomed)
+	var both: Array[Dictionary] = [event]
+	if event.look.hat in Looks.NEW_HATS: both.insert(1 if event.type == "join" else 0, event.merged({ look = Looks.older_look(event.look) }, true))
+	for one in both: send(one)
+	if event.type == "join": patience_ends_at = ServerClock.here() + ANSWERS_WITHIN
 
 func is_open() -> bool: return line != null and line.state() == WebSocketPeer.STATE_OPEN
 
@@ -58,6 +75,7 @@ func delay() -> float: return line.delay() if line else -1.0
 # Without `failed` or anything else after it
 func close() -> void:
 	retry_at = 0
+	patience_ends_at = 0
 	if line: line.close()
 	line = null
 
@@ -75,22 +93,31 @@ func step() -> void:
 	var state := current.state()
 	if state == WebSocketPeer.STATE_OPEN and not has_greeted:
 		has_greeted = true
-		send(hello.call(was_welcomed))
+		greet()
 	for packet: Array in current.take():
 		if line != current: return
 		hear(Protocol.read(packet[0], packet[1]), packet[2])
 	if line == current and state == WebSocketPeer.STATE_CLOSED:
 		var ending := current.ending()
 		closed(ending[0], ending[1])
+	elif line == current and patience_ends_at > 0 and ServerClock.here() > patience_ends_at:
+		current.close()
+		closed(-1)
 
 func hear(event: Dictionary, now: float) -> void:
 	if event.is_empty(): return
 	if event.type == "welcome":
+		patience_ends_at = 0
+		# One that knows glasses says of everyone whether they wear any
+		is_older = event.players.any(func(player: Dictionary) -> bool: return not player.look.has("glasses"))
 		was_welcomed = true
 		tries = 0
+	# These come all the time, and have none
+	if event.type != "moves": Looks.read_looks(event)
 	heard.emit(event, now)
 
 func closed(code: int, why := "") -> void:
+	patience_ends_at = 0
 	var reason: String = REASONS.get(code, UNREACHABLE)
 	if reason == "kicked" and why == BY_MODERATOR: reason = SENT_OUT
 	if reason != UNREACHABLE or not was_welcomed or tries >= RETRIES.size():

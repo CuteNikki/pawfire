@@ -63,7 +63,9 @@ static func is_fine(answer: Dictionary) -> bool: return answer.status >= 200 and
 # What was in the answer, or an empty one if that didn't work
 func send(method: String, path: String, body: Variant = null, more: Dictionary = {}) -> Dictionary:
 	var answer := await ask(method, path, body, more)
-	return answer.body if is_fine(answer) and answer.body is Dictionary else {}
+	if not is_fine(answer) or not answer.body is Dictionary: return {}
+	Looks.read_looks(answer.body)
+	return answer.body
 
 # Whether it worked
 func change(method: String, path: String, body: Variant = null, more: Dictionary = {}) -> bool: return is_fine(await ask(method, path, body, more))
