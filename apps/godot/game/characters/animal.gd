@@ -777,6 +777,8 @@ func update(state: State, seconds: float) -> void:
 	var pace := -90.0 if shaking() > 0.0 or snow.shaking() > 0.0 else (-30.0 if _change else -14.0)
 	var share := 1.0 - exp(pace * seconds)
 	# Looking around is calmer than everything else
+	# Whole turns are over at once, and not turned back
+	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	pose.blend(target, share, share if _change else 1.0 - exp(-6.0 * seconds))
 	_apply()
 	_settle(state.ground if state.is_on_ground else Vector3.UP)
