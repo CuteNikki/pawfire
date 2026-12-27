@@ -12,7 +12,7 @@ static func row(one: Dictionary, more := {}) -> Dictionary:
 		H.row([
 			LookPicture.of(one.get("look"), PICTURE),
 			H.column([
-				H.row([name_of(one.name), more.get(&"mark")], 6),
+				UiSnug.of(name_of(one.name), more.get(&"mark")),
 				H.text(status, &"Muted") if status else null,
 			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 			more.get(&"buttons"),
@@ -31,7 +31,7 @@ static func badge(icon: StringName, words: String) -> Dictionary:
 static func role_badge(role: Variant) -> Variant: return badge(ROLES[role].icon, ROLES[role].name) if role else null
 
 static func small(words: String, on_press: Callable, more := {}) -> Dictionary:
-	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false) })
+	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0 })
 
 # For the end of a row
 static func short(words: String, on_press: Callable, is_off := false) -> Dictionary: return small(words, on_press, { &"flags": 0, &"is_off": is_off })

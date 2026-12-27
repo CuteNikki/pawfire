@@ -44,7 +44,6 @@ func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_frame.clip_contents = true
-	_frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_frame.gui_input.connect(_look)
 	add_child(_frame)
 	_map.is_square = false
@@ -86,7 +85,6 @@ func _fit() -> void:
 	var side := minf(size.x, maxf(Ui.size.y - AROUND, 160))
 	custom_minimum_size.y = side
 	_frame.size = Vector2(side, side)
-	_frame.set_anchors_preset(PRESET_TOP_LEFT)
 	_frame.position = Vector2(roundf((size.x - side) / 2), 0)
 	var button := _closer.get_combined_minimum_size()
 	_further.position = _frame.position + Vector2(side, side) - button - Vector2(EDGE, EDGE)

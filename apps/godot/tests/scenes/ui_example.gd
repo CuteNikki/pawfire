@@ -131,3 +131,9 @@ func read_moderation() -> Dictionary:
 func take_measure(target: Dictionary, name: String, asked: Dictionary) -> bool:
 	print("asked: measure ", target, name, asked)
 	return true
+var _maps: IslandMaps
+func picture_of_island(size: String, its_seed: int, then: Callable) -> Texture2D:
+	if not _maps:
+		_maps = IslandMaps.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_maps)
+	return _maps.picture_of(size, its_seed, then)

@@ -27,7 +27,7 @@ static func terms() -> Variant:
 	if not website: return null
 	return H.of(RichTextLabel, {
 		&"bbcode_enabled": true, &"fit_content": true, &"theme_type_variation": &"MutedText",
-		&"text": "By signing in, you agree to our [url=%s/terms-of-service]terms[/url] and [url=%s/privacy-policy]privacy policy[/url]. Voice chat is recorded for reports." % [website, website],
+		&"text": "By signing in, you agree to our [url=%s/terms]terms[/url] and [url=%s/privacy]privacy policy[/url]. Voice chat is recorded for reports." % [website, website],
 	}, null, { &"meta_clicked": func(address: Variant) -> void: OS.shell_open(str(address)) })
 
 static func sign_in_button() -> Dictionary:
