@@ -621,7 +621,7 @@ func my_role() -> String:
 # The time of day in hours, what the weather is and which season it is, for everyone there. Only while at a camp.
 func hour() -> float: return CampTime.hour_at(camp.time, now())
 func weather() -> String: return Weather.weather_at(camp.weather, camp.season.season, now())
-func season() -> String: return camp.season.season
+func season() -> String: return camp.season.season if camp else Season.season_now()
 func rules() -> Dictionary: return GameRules.rules_of(camp.time, camp.weather, camp.season)
 
 func burns(fire: int) -> bool: return fire == 0 or lit.has(fire)

@@ -33,5 +33,9 @@ export function bots(address: string, count: number) {
     socket.onclose = () => clearInterval(timer);
     return socket;
   });
-  return () => sockets.forEach((socket) => socket.close());
+  return {
+    leave: () => sockets.forEach((socket) => socket.close()),
+    /** The first one says something to the server, such as { type: 'time', hour: 22 } or { type: 'season', change: 'summer' }. */
+    say: (event: object) => sockets[0]?.send(JSON.stringify(event)),
+  };
 }
