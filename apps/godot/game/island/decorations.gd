@@ -125,8 +125,8 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 		var joiner := together if is_pole else ThingJoiner.new()
 		for shape: String in about.looks.get(prop.kind, []): joiner.add(shelf.shape(shape), at)
 		if prop.kind == &"flagPole":
-			# They all blow the same way
-			joiner.add(shelf.shape("flags %d" % (poles % FLAG_KINDS)), Transform3D(Basis(Vector3.UP, 0.5 + poles * 0.06), at.origin))
+			# They all fly the way the wind blows
+			joiner.add(shelf.shape("flags %d" % (poles % FLAG_KINDS)), Transform3D(Basis(Vector3.UP, -Wind.WAY.angle() + poles * 0.06), at.origin))
 		if is_pole: poles += 1
 		elif prop.kind == &"balloons":
 			# They sway around what they're tied to, seen from where they are
