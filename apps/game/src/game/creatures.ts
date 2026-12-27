@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { between, createRandom, isUnderRoof, surfaceAt, topOf } from '@campfire/shared';
+import { between, createRandom, isUnderRoof, surfaceAt, topOf, type Point } from '@campfire/shared';
 
 import { CHOSEN } from './chosen';
 import type { Figure } from './figure';
@@ -61,8 +61,11 @@ const some = (kind: Kind) => ({ length: Math.round((COUNTS[kind] * land.area) / 
 const chancesOf = (...about: readonly (string | number)[]) => createRandom(seedOf(...about));
 /** How far from the middle gulls circle, as shares of half the island, and how many of them. */
 const GULLS = { least: 0.35, most: 0.85, count: 9 };
-/** How far the small ones stay away from tents, how closely they look at the way there, in metres, and how many they try. */
-const TENTS = { margin: 0.35, wings: 0.12, step: 0.3, tries: 12 };
+/**
+ * How far the small ones stay away from tents, how closely they look at the way there, how many they try, and
+ * how far from its middle no tent gets, in metres.
+ */
+const TENTS = { margin: 0.35, wings: 0.12, step: 0.3, tries: 12, reach: 6 };
 /** How much room each kind needs between its middle and someone, for its wings not to touch them, in metres. */
 const ROOM = { butterflies: 0.2, bees: 0.12, dragonflies: 0.22, birds: 0.3, fireflies: 0.12 } as const;
 /**
@@ -319,8 +322,19 @@ function turnTo(animal: Animal, heading: number, most: number) {
   return animal.heading + THREE.MathUtils.clamp(turn, -most, most);
 }
 
+/** Whatever has a roof, on the island that is there now. */
+let known: { land: typeof land; roofs: readonly Point[] } | null = null;
+function roofs() {
+  if (known?.land !== land)
+    known = { land, roofs: land.props.filter(({ kind }) => kind === 'tent' || kind === 'shelter') };
+  return known.roofs;
+}
+
 /** Whether a small one gets from one spot to another without flying through a tent. */
-function isClear(from: { x: number; z: number }, to: { x: number; z: number }) {
+function isClear(from: Point, to: Point) {
+  const { x, z } = to;
+  const reach = TENTS.reach + Math.hypot(x - from.x, z - from.z);
+  if (!roofs().some((roof) => (roof.x - x) ** 2 + (roof.z - z) ** 2 < reach ** 2)) return true;
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / TENTS.step);
   for (let i = 1; i <= steps; i++) {
     const [x, z] = [from.x + ((to.x - from.x) * i) / steps, from.z + ((to.z - from.z) * i) / steps];
@@ -493,6 +507,7 @@ export class Creatures {
   private visitors: readonly Visitor[] = [];
   /** How high what each ladybug crawls over is at a spot, by where it lives. */
   private crawled = new Map<Route, (x: number, z: number) => number | null>();
+  private unplanned = new Map<Route, () => Route>();
   /** Where birds hop around at each of their stops, and where those go who were scared, until it's time for the next stop. */
   private hops = new Map<Stop, Route>();
   private scared = new Map<Animal, { count: number; to: Stop }>();
@@ -601,9 +616,14 @@ export class Creatures {
           this.logTops.push(top);
           topAt = (x, z) => top.at(x, z);
         }
-        const route = ladybugRoute(random, prop, topAt);
-        this.crawled.set(route, topAt);
-        return route;
+        // Finding out how high things are takes a while, so its way is only made up once someone gets there
+        const here = standing(prop);
+        this.unplanned.set(here, () => {
+          const route = ladybugRoute(random, prop, topAt);
+          this.crawled.set(route, topAt);
+          return route;
+        });
+        return here;
       }),
       ['#e5453c', '#ef8a30', '#d63a52'],
       SEEN.ladybugs,
@@ -844,11 +864,12 @@ export class Creatures {
   /** Lives by some flower. Wherever there are many of them, there are many of those who live there. */
   private homeAt(random: () => number): Spot {
     const spot = randomSpot(random);
+    if (!this.flowers.length) return spot;
     const find = () => {
       Object.assign(spot, land.anywhere(random));
       return this.map.closest(spot, NEAR.home);
     };
-    return look(HOMES, find, this.map.closest(spot, land.half) ?? { x: 8, y: 2, z: 8 });
+    return look(HOMES, find, this.flowers[0] ?? spot);
   }
 
   /** Flutters around its flowers, and sits down on some. */
@@ -1031,6 +1052,13 @@ export class Creatures {
   }
 
   private crawl(animal: Animal, seconds: number) {
+    const plan = this.unplanned.get(animal.route);
+    if (plan) {
+      this.unplanned.delete(animal.route);
+      animal.route = plan();
+      animal.route.follow(this.time);
+      putOnItsWay(animal);
+    }
     const { at, route, target } = animal;
     const topAt = this.crawled.get(route);
     if (!topAt) return;
