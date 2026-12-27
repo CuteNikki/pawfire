@@ -250,9 +250,13 @@ vec3 head_color(vec3 ear) {
 	dy.x -= 360.0 * round(dy.x / 360.0);
 	const vec2 AROUND = vec2(1.0 / 360.0, -1.0 / 180.0);
 	vec2 around = angles * AROUND + 0.5;
-	float soft = max(length(vec2(length(dx), length(dy))) * 0.7, 0.05);
-	vec4 far = vec4(textureGrad(furs, vec3(around, float(fur_layers.x)), dx * AROUND, dy * AROUND).rg,
-		textureGrad(furs, vec3(around, float(fur_layers.y)), dx * AROUND, dy * AROUND).rg);
+	// Degrees around get shorter towards the top, where a pixel would be all of them at once, and show a bit of everything
+	vec2 shorter = vec2(length(look.xz), 1.0);
+	float soft = max(length(vec2(length(dx * shorter), length(dy * shorter))) * 0.7, 0.05);
+	vec2 along = dx * shorter * AROUND;
+	vec2 down = dy * shorter * AROUND;
+	vec4 far = vec4(textureGrad(furs, vec3(around, float(fur_layers.x)), along, down).rg,
+		textureGrad(furs, vec3(around, float(fur_layers.y)), along, down).rg);
 	vec4 covers = 1.0 - smoothstep(-soft, soft, (far * 2.0 - 1.0) * FUR_FAR);
 	if (pattern_fades) covers.z = 1.0 - smoothstep(0.12, 0.85, far.z);
 	vec3 fur = coat;
