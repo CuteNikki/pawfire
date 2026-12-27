@@ -34,7 +34,7 @@ func _init(its_happenings: Happenings, camp: CampNow, people: Dictionary) -> voi
 	_camp = camp
 	_people = people
 	wildlife = Wildlife.new(camp)
-	surroundings = Surroundings.new(camp, people, wildlife)
+	surroundings = Surroundings.new(camp, people)
 
 
 # Someone comes to the camp. Also for whoever comes themselves, as others look at them.

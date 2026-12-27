@@ -32,10 +32,9 @@ const SHORE := 5.0
 const SHORE_WAYS := 8
 const SHORE_DEEP := -0.35
 const SEA := 14.0
-# Fireflies drift around, in metres and turns a second
-const DRIFTS := 0.35
-const DRIFTS_TURNS := 0.22
-const FIREFLY_UP := 0.8
+# How they blink, as `fireflies.gdshader` has it, and how bright one has to be for someone to turn to it
+const BLINKS := Vector2(1.1, 7.0)
+const GLOWS := 0.5
 # What's put up for holidays, and how high up to look at it, in metres. The others are at everyone's feet, or only poles.
 const PUT_UP: Dictionary[StringName, float] = {
 	&"christmasTree": 2.5, &"snowman": 0.9, &"balloons": 2.0, &"heart": 1.4, &"eggTree": 1.6, &"eggBasket": 0.4, &"arch": 2.4,
@@ -51,18 +50,27 @@ const WINDY: Array[String] = ["storm", "blizzard"]
 var gust_at := func(_place: Vector3) -> float: return 0.0
 # Called with the tree, the spot and the camp's nature
 var drop := Callable()
+# Where fireflies live, when each blinks, and where one is by its number and `SharedTime.short`. None, until `know_fireflies`.
+var _homes := PackedVector3Array()
+var _beats := PackedFloat32Array()
+var _firefly_at := Callable()
 var _camp: CampNow
 var _people: Dictionary
-var _wildlife: Wildlife
 # Those with leaves, on the island they were found on
 var _trees: Array[Prop] = []
 var _land: Land
 
 
-func _init(camp: CampNow, people: Dictionary, wildlife: Wildlife) -> void:
+func _init(camp: CampNow, people: Dictionary) -> void:
 	_camp = camp
 	_people = people
-	_wildlife = wildlife
+
+
+# They have to live at the same spots on every screen, whatever season and how many plants someone picked for themselves
+func know_fireflies(homes: PackedVector3Array, beats: PackedFloat32Array, spot: Callable) -> void:
+	_homes = homes
+	_beats = beats
+	_firefly_at = spot
 
 
 func follow(happenings: Happenings) -> void:
@@ -75,7 +83,7 @@ func follow(happenings: Happenings) -> void:
 	happenings.show(&"cooking", _find_food)
 	happenings.show(&"festive", _find_festive if Here.extras.in_season(_camp.season) else Callable())
 	happenings.show(&"spooky", _find_spooky if _camp.season == "halloween" and _camp.dark > SPOOKY_FROM else Callable())
-	var glows := _camp.dark > FIREFLIES_FROM and _camp.nature != "winter" and maxf(_camp.weather_now.rain, _camp.weather_now.snow) < FIREFLIES_HIDE
+	var glows := _homes and _camp.dark > FIREFLIES_FROM and _camp.nature != "winter" and maxf(_camp.weather_now.rain, _camp.weather_now.snow) < FIREFLIES_HIDE
 	happenings.show(&"firefly", _find_firefly if glows else Callable())
 	var sun := Daylight.way_to(true, _camp.hour).y
 	happenings.show(&"sunset", _find_sun if is_out and sun > SUN_LOW.x and sun < SUN_LOW.y else Callable())
@@ -164,15 +172,18 @@ func _find_prop(one: Avatar, kinds: Dictionary[StringName, float]) -> Happenings
 	return null
 
 
-# They live around flowers
+# The closest one that glows. The last ones hide as soon as it drizzles, see `Fireflies.update`.
 func _find_firefly(one: Avatar, at: float) -> Happenings.Sight:
-	var way := one.pose.yaw + (Rounds.chance_of([one.animal.who(), "firefly", floori(at)]) - 0.5) * AHEAD
-	var flower := _wildlife.flower_near(one.pose.x + sin(way) * FIREFLIES / 2.0, one.pose.z + cos(way) * FIREFLIES / 2.0, FIREFLIES / 2.0)
-	if flower == Vector3.INF or not _is_ahead(one, flower): return null
-	var drifts := func(_one: Avatar) -> Variant:
-		var turn := (SharedTime.exact - at) * DRIFTS_TURNS * TAU
-		return flower + Vector3(sin(turn) * DRIFTS, FIREFLY_UP + sin(turn * 1.7) * DRIFTS, cos(turn * 0.8) * DRIFTS)
-	return Happenings.Sight.new(flower, drifts)
+	var time := fposmod(at, SharedTime.STARTS_OVER)
+	var best := -1
+	var least := FIREFLIES
+	for i in floori(_homes.size() * (1.0 - FIREFLIES_HIDE)):
+		var away := _away(one, _homes[i].x, _homes[i].z)
+		if away >= least or sin(time * BLINKS.x + _beats[i] * BLINKS.y) < GLOWS or not _is_ahead(one, _homes[i]): continue
+		least = away
+		best = i
+	if best < 0: return null
+	return Happenings.Sight.new(_firefly_at.call(best, time), func(_one: Avatar) -> Variant: return _firefly_at.call(best, SharedTime.short()))
 
 
 func _find_sun(one: Avatar, _at: float) -> Happenings.Sight:

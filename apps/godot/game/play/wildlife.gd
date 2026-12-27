@@ -128,13 +128,6 @@ func butterfly_near(spot: Vector3, time: float, within: float) -> Trip:
 	return best
 
 
-# The closest flower of the camp's season, less than `within` metres away, or Vector3.INF
-func flower_near(x: float, z: float, within: float) -> Vector3:
-	if not _creatures or not _creatures.is_made: return Vector3.INF
-	var map := _creatures.flower_map if _sees_the_same() else _flowers
-	return map.closest(x, z, within) if map else Vector3.INF
-
-
 # Where one is on its way at a time in seconds. The trip itself stays where it was, as others follow it as well.
 static func place_on(trip: Trip, time: float) -> Vector3:
 	trip.follow(time)
