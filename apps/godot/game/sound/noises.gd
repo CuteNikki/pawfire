@@ -5,11 +5,11 @@ extends RefCounted
 # 'dirt', 'sand', 'wetSand', 'snow', 'wood', 'stone', 'puddle', or nothing on cloth.
 
 # From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, of a snowball that
-# lands, which is about 17 metres from whoever threw it, and of a torch
+# lands, which is up to 27 metres from whoever threw it, and of a torch
 const STEPS := 13.0
 const USUAL := 18.0
 const SPLASH := 28.0
-const SNOWBALL := 28.0
+const SNOWBALL := 45.0
 const TORCH := 7.0
 # How loud someone's own steps are next to those of others, as they hear them all the time
 const OWN := 0.75
