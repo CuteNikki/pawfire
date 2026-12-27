@@ -41,6 +41,11 @@
       #canvas:focus {
         outline: none;
       }
+      /* What Godot types into on phones. Anything smaller has iPhones zoom in on it. */
+      input,
+      textarea {
+        font-size: 16px;
+      }
       #problem {
         position: fixed;
         inset: auto 0 15%;
@@ -145,6 +150,25 @@
       }
       // The game says how far the island is, from 0 to 1: BrowserPage.show_progress
       window.pawfireProgress = (its) => rise(LOADED + its * (1 - LOADED));
+      // Phones only open their keyboard for a field that gets the focus while a finger lifts, and Godot gives it when the finger
+      // comes down. So whatever got it at any other time gets it again then: BrowserPage.open_keyboard_in_time
+      let isLifting = false;
+      let isWaiting = false;
+      addEventListener('touchend', () => (isLifting = true), { capture: true });
+      addEventListener('focusin', () => (isWaiting = !isLifting));
+      window.pawfireLifted = () => {
+        const field = document.activeElement;
+        if (isWaiting && field.matches('input, textarea')) {
+          const { selectionStart, selectionEnd } = field;
+          // Godot hides it and turns it off then
+          field.blur();
+          field.disabled = false;
+          field.style.display = 'block';
+          field.focus();
+          field.setSelectionRange(selectionStart, selectionEnd);
+        }
+        isLifting = false;
+      };
       function fail(text, error) {
         console.error(error);
         const problem = document.getElementById('problem');

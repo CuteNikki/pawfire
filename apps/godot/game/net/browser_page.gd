@@ -27,6 +27,13 @@ func run_in_background(step: Callable) -> void:
 	callbacks.append(callback)
 	window.setInterval(callback, BACKGROUND)
 
+# Phones only open their keyboard while a finger lifts, so what that does can't wait for the next frame: the rest is in
+# tools/page/shell.html
+func open_keyboard_in_time() -> void:
+	listen("touchend", func(_event: Variant) -> void:
+		Input.flush_buffered_events()
+		if window.pawfireLifted: window.pawfireLifted())
+
 # Has the page compile what it takes to draw an island in a season, with shadows or without, and waits for it: without that, the
 # game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts)
 static func prepare_shaders(season: String) -> void:
