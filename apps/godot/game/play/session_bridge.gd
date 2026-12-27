@@ -28,7 +28,6 @@ var _waiting: Array[StringName] = []
 func _init(its_session: Session) -> void:
 	session = its_session
 	session.changed.connect(_hear)
-	session.sound_wanted.connect(_play)
 	session.settings_wanted.connect(_set_settings)
 	copy(SAME + NAMES + OFTEN + [&"camp"])
 	UiState.the.changed.connect(_hear_interface)
@@ -70,8 +69,6 @@ func _people() -> Dictionary:
 func _camp() -> Dictionary:
 	var camp := session.camp
 	return { about = camp.about, mayChange = camp.mayChange, sky = { time = camp.time, weather = camp.weather, season = camp.season } } if camp else {}
-
-func _play(sound: StringName, pitch: float) -> void: Sounds.play(sound, 1.0, pitch)
 
 func _set_settings(change: Dictionary) -> void:
 	var changes := {}
