@@ -45,6 +45,9 @@ const RIM = { radius: OUTER + 4, width: 3 };
 const SETTLE = 160;
 /** Letting go of the key within this time, in ms, leaves the wheel open to click on. */
 const TAP = 220;
+/** The buttons of a mouse. */
+const LEFT = 0;
+const RIGHT = 2;
 /** How far a stick has to be pushed to point at a slice. */
 const POINTED = 0.55;
 
@@ -82,7 +85,8 @@ interface Props<Id extends string> {
 }
 
 /**
- * Hold the key, point and let go. Or tap the key, or use a button that opens it, and click. Or press the numbers.
+ * Hold the key, or tap it, or use a button that opens it, and click on something. Or press the numbers. Letting go of the
+ * key closes it again without picking anything, and so does a right click.
  * Without a cursor, going all the way to the edge of a group opens it while the key is still held.
  */
 export function Wheel<Id extends string>(props: Props<Id>) {
@@ -183,9 +187,14 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     );
     window.addEventListener(
       'pointerdown',
-      () => {
+      (event) => {
+        if (!open) return;
+        if (event.button === RIGHT) {
+          close();
+          return;
+        }
         // With a cursor, the buttons take care of it
-        if (!open || !mouse.held) return;
+        if (event.button !== LEFT || !mouse.held) return;
         if (pointed) pickPointed();
         else if (group) show(null);
         else {
@@ -236,8 +245,7 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         if (codeOf(event) !== holdCode || pressedAt.current === null) return;
         const tapped = event.timeStamp - pressedAt.current < TAP;
         pressedAt.current = null;
-        if (pointed) pickPointed();
-        else if (!tapped) close();
+        if (!tapped) close();
       },
       { signal },
     );
@@ -275,8 +283,9 @@ export function Wheel<Id extends string>(props: Props<Id>) {
       data-pad='wheel'
       className='pointer-events-auto absolute inset-0 touch-none'
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (event.button === LEFT && event.target === event.currentTarget) close();
       }}
+      onContextMenu={(event) => event.preventDefault()}
     >
       <fieldset
         // Every wheel pops up by itself
