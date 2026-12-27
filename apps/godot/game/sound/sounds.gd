@@ -157,6 +157,8 @@ func _input(event: InputEvent) -> void:
 # Gets the pack with everything the game can begin without
 func _fetch() -> void:
 	var request := HTTPRequest.new()
+	# The browser has unpacked what comes already
+	request.accept_gzip = not OS.has_feature("web")
 	add_child(request)
 	request.download_file = OS.get_temp_dir().path_join(PACK)
 	var page: String = JavaScriptBridge.get_interface("location").href

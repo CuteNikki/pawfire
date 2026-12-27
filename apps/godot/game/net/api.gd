@@ -33,6 +33,8 @@ func ask(method: String, path: String, body: Variant = null, more: Dictionary = 
 	var request: HTTPRequest = free_ones.pop_back()
 	if not request:
 		request = HTTPRequest.new()
+		# The browser has unpacked what comes already
+		request.accept_gzip = not OS.has_feature("web")
 		request.timeout = TIMEOUT
 		add_child(request)
 	var said := headers()

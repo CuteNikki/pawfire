@@ -25,7 +25,7 @@ void vertex() {
 	vec3 at = (VIEW_MATRIX * vec4(hangs(VERTEX.x, MODEL_MATRIX), 1.0)).xyz;
 	vec3 before = (VIEW_MATRIX * vec4(hangs(VERTEX.x - 0.04, MODEL_MATRIX), 1.0)).xyz;
 	vec3 after = (VIEW_MATRIX * vec4(hangs(VERTEX.x + 0.04, MODEL_MATRIX), 1.0)).xyz;
-	float pixel = -at.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float pixel = -at.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	vec3 side = cross(after - before, at);
 	VERTEX = at + side / max(length(side), 1e-6) * VERTEX.y * max(THICK, pixel * 0.5);
 	NORMAL = vec3(0.0, 0.0, 1.0);

@@ -5,7 +5,6 @@ extends Node3D
 #   var lamp := Lamp.new(animal, look)     # for the player and for everyone else
 #   world.add_child(lamp)                  # it hangs or stands upright whatever the animal does, so it's not a part of that
 #   lamps.add(lamp.light)                  # to the `Lamps` of game/island, which picks the closest ones and those with shadows
-#   lamps.lamp_light.shadow_caster_mask &= ~Animal.HAS_LIGHT   # once: they don't keep light off themselves
 #   lamp.on = true                         # gets it out. `hold()` has it out already. `tried` shows it while they pick one.
 #   # Every frame, before `animal.update`, and after it, before `lamps.update`:
 #   lamp.reach(seconds, has_no_paws)

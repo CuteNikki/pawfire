@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { bots } from './bots';
 import { buildShaders } from './shaders/build';
 import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
 
@@ -19,6 +20,7 @@ mkdirSync(`${ROOT}/build/shots`, { recursive: true });
 if (!process.argv.includes('--no-export')) {
   const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, process.argv.includes('--release') ? '--export-release' : '--export-debug', 'Web', `${OUT}/index.html`]);
   const problems = `${stdout}${stderr}`.split('\n').filter((line) => /error|fail/i.test(line));
+  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/sound/pack.gd', '--', `${OUT}/sounds.pck`]);
   if (problems.length) console.log([...new Set(problems)].slice(0, 40).join('\n'));
 }
 // The shaders that are compiled beforehand, unless --cold wants to see what it's like without them
@@ -37,7 +39,7 @@ const server = Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], {
 });
 const address = `http://127.0.0.1:${port}`;
 for (let i = 0; i < 100 && !(await fetch(address).catch(() => null))?.ok; i++) await Bun.sleep(50);
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-features=LocalNetworkAccessChecks'] });
 
 async function open(name = '', { width = 1280, height = 720, args = [] as string[], init = '', ...others } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, ...others });
@@ -77,7 +79,7 @@ async function open(name = '', { width = 1280, height = 720, args = [] as string
 }
 try {
   const { default: play } = await import(resolve(steps!));
-  await play({ open, sleep: Bun.sleep, address });
+  await play({ open, sleep: Bun.sleep, address, bots: (count: number) => bots(address, count) });
 } finally {
   await browser.close();
   server.kill();

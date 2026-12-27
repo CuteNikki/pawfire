@@ -53,27 +53,6 @@ process.on('SIGINT', end);
 process.on('SIGTERM', end);
 
 const small = new Map<string, Uint8Array<ArrayBuffer>>();
-/** Pawfire's own voice code with other sounds to come out of. */
-async function voice() {
-  const built = await Bun.build({
-    entrypoints: [`${import.meta.dir}/voice/voice.ts`],
-    minify: true,
-    plugins: [
-      {
-        name: 'pawfire',
-        setup(build) {
-          build.onResolve({ filter: /sound\/sounds$/ }, () => ({ path: `${import.meta.dir}/voice/sounds.ts` }));
-          build.onResolve({ filter: /^livekit-client$/ }, () => ({
-            path: Bun.resolveSync('livekit-client', `${PAWFIRE}/apps/game`),
-          }));
-        },
-      },
-    ],
-  });
-  const [file] = built.outputs;
-  return new Response(file, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' } });
-}
-
 async function godot(name: string) {
   const file = Bun.file(`${HERE}/web/${name || 'index.html'}`);
   if (name.includes('..') || !(await file.exists())) return new Response(null, { status: 404 });
@@ -177,7 +156,6 @@ async function fetchFor(request: Request, self: Bun.Server<Link>) {
     return new Response(String(bots.length));
   }
   if (pathname === '/godot') return Response.redirect('/godot/');
-  if (pathname === '/godot/voice.js') return voice();
   if (pathname.startsWith('/godot/')) return godot(pathname.slice('/godot/'.length));
   const from = await fetch(`http://127.0.0.1:${isVoice ? VOICE.signals : GAME}${pathname}${search}`, {
     headers: { 'Accept-Encoding': 'identity', Authorization: request.headers.get('Authorization') ?? '' },

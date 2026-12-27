@@ -1,0 +1,27 @@
+class_name CampDetails
+# What a camp's owner decides about it, as rows. `change` gets all of it, with what they changed.
+
+static func rows(details: Dictionary, change: Callable) -> Dictionary:
+	var merge := func(part: Dictionary) -> void: change.call(details.merged(part, true))
+	var name_it := func(typed: String) -> void:
+		var name := Texts.clean_text(typed, Camps.MAX_CAMP_NAME_LENGTH)
+		if name and name != details.name: merge.call({ name = name })
+	return Rows.group("", [
+		Rows.wide_row("Name", H.of(SettledField, { &"shown": details.name, &"max_length": Camps.MAX_CAMP_NAME_LENGTH, &"placeholder_text": "What is it called?", &"accessibility_name": "Name" }, null, { &"settled": name_it })),
+		Rows.pick_row("Who can come", { "code": "With an invite", "everyone": "Everyone" }, ["code", "everyone"], "everyone" if details.isPublic else "code", func(who: String) -> void: merge.call({ isPublic = who == "everyone" }), "Everyone puts it in the list of open camps."),
+		Rows.switch_row("Only players with an account", details.accountsOnly, func(on: bool) -> void: merge.call({ accountsOnly = on }), "Keeps guests out, who can only be blocked for a day. Those here can stay."),
+		Rows.switch_row("Voice chat", details.voice, func(on: bool) -> void: merge.call({ voice = on }), "Those close to each other can talk. Without it, only parties hear each other here."),
+		Rows.pick_row("Room for", _sizes(), Camps.CAMP_SIZES, int(details.size), func(size: int) -> void: merge.call({ size = size }), "How many can be here at once. You can always come."),
+		Rows.picks_row("Tags", CampList.TAG_NAMES, Camps.TAGS, Camps.MOST_TAGS, details.tags, func(tags: Array) -> void: merge.call({ tags = tags }), "Up to %d, for others to see in the list of camps." % Camps.MOST_TAGS),
+	])
+
+static func _sizes() -> Dictionary:
+	var names := {}
+	for size in Camps.CAMP_SIZES: names[size] = str(size)
+	return names
+
+# Only what an owner decides, out of all that's known about a camp
+static func only(about: Dictionary) -> Dictionary:
+	var details := {}
+	for name: String in ["name", "isPublic", "accountsOnly", "voice", "size", "tags", "island", "seed"]: details[name] = about[name]
+	return details

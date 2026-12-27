@@ -103,7 +103,7 @@ func _init() -> void:
 		light.omni_range = (FIRE_REACH if light == fire_light else LAMP_REACH) * MARGIN
 		light.light_specular = 0
 		light.shadow_enabled = true
-		light.shadow_caster_mask = ~Crowd.SUN_ONLY
+		light.shadow_caster_mask = ~Crowd.SUN_ONLY if light == fire_light else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT)
 		light.shadow_normal_bias = 1.0
 		light.shadow_bias = 0.05
 		light.visible = false
