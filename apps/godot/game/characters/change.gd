@@ -94,8 +94,8 @@ func update(to: Joints, seconds: float) -> Joints:
 	var gone := Poses.smooth(0.0, 1.0, progress)
 	_pose.blend(to, gone, gone)
 	if _halfway: _pose.lean_to(_halfway, Poses.during(0.0, 1.0, progress) * 0.9)
-	# From its back or side it turns onto its belly first
-	_pose.roll = _from.roll + angle_difference(_from.roll, to.roll) * Poses.smooth(0.0, 0.65, progress)
+	# From its back or side it turns onto its belly first, and half around always the same way
+	_pose.roll = _from.roll + RemoteMotion.turn(_from.roll, to.roll) * Poses.smooth(0.0, 0.65, progress)
 	if _from.rest > 0.5 and posture_of(_after) != "down":
 		_pose.lean += (_from.lean - to.lean) * (gone - Poses.smooth(0.2, 1.0, progress))
 	# On the ground all the way, wherever its weight is

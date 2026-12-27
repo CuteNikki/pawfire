@@ -31,6 +31,8 @@ const FIRST_LASHES := 28
 const FIRST_MOUTH := FIRST_LASHES + 4
 const FIRST_OWN_MOUTH := FIRST_MOUTH + 5
 const FIRST_NOSE := FIRST_OWN_MOUTH + 35
+## Its line down to the lips is drawn by the paint, or it would grow along with the nose.
+const NOSE := FIRST_NOSE + 1
 const FIRST_CHEEK := FIRST_NOSE + 2
 const FIRST_WHISKERS := FIRST_CHEEK + 5
 

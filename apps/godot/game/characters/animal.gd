@@ -816,7 +816,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		_way = way
 	var next := _change.update(to, seconds) if _change else to
 	# However often it rolled over
-	var around := roundf((pose.roll - to.roll) / TAU) * TAU
+	var around := floorf((pose.roll - to.roll) / TAU + 0.5) * TAU
 	if next == to: next.roll += around
 	if _change and _change.progress >= 1.0: _change = null
 	return next

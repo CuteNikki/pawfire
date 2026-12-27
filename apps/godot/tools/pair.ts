@@ -3,6 +3,11 @@
 //   await both.at({ x: 3, z: 3, yaw: 0 })                  puts the player there
 //   await both.camera([1, 2, 6], [0, 1, 0], 50)            holds the camera there, and lets go of it without anything
 //   await both.set({ season: 'fall', time: 'night' })      changes settings, with the names Pawfire has for them
+//   await both.look({ species: 'fox', hat: 'beanie' })       what the player looks like, on top of `LOOK` of shot/spec.ts
+//   await both.cast([{ x: 0, z: 3, yaw: 0, look: { species: 'fox' }, emote: 'wave', seconds: 0.8 }])     more characters, each in
+//                                                          one moment and standing still in it: see tests/cast.gd
+//   await both.compare()                                   the joints of those in numbers: tells what isn't the same
+//   await both.bare()                                      without anything of the interface
 //   await both.press('KeyE') / down / up / click(x, y) / move(x, y) / wheel(x, y) / type('hi')
 //   await both.shot('name')                                build/shots/name.png: left Pawfire, right Godot
 // `theirs` and `mine` are the pages of Playwright, for what isn't the same in both. In `theirs`, `window.game` is the whole game.
@@ -12,6 +17,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { buildShaders } from './shaders/build';
+import { cast, compareCast, numbersOf, type Person } from './cast';
 import { complete, LOOK } from './shot/spec';
 import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
 
@@ -134,6 +140,26 @@ try {
         game.setSettings({ ...game.settings, ...changes });
       }, changes);
       await tell(mine, { settings: forGodot(changes) });
+    },
+    look: async (changes: Record<string, string>) => {
+      const look = { ...LOOK, ...changes };
+      await theirs.evaluate((look) => (window as any).game.setLook(look), look);
+      await tell(mine, { look });
+    },
+    bare: async () => {
+      await theirs.addStyleTag({ content: 'body *:not(:has(canvas)):not(canvas) { visibility: hidden !important }' });
+      // Or the server would send the player back from where it's put
+      await theirs.evaluate(() => void ((window as any).game.send = () => {}));
+      await tell(mine, { bare: true });
+    },
+    cast: async (people: Person[]) => {
+      const all = people.map((one) => ({ ...one, look: { ...LOOK, ...one.look }, y: complete({ camera: [0, 0, 0], at: [0, 0, 0], me: { yaw: 0, ...one } }).me.y }));
+      await theirs.evaluate(cast, all as any);
+      await tell(mine, { cast: all });
+    },
+    compare: async (names: string[] = []) => {
+      const [left, right] = [await theirs.evaluate(numbersOf), JSON.parse(await mine.evaluate(() => (window as any).told))];
+      return compareCast(left, right, names);
     },
     press: (key: string) => each((page) => page.keyboard.press(key)),
     down: (key: string) => each((page) => page.keyboard.down(key)),
