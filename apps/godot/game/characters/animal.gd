@@ -523,7 +523,8 @@ func play(what: StringName, dance: Choreography = null, whom := "", times := -1)
 	_hurt = INF
 	emote_seconds = 0.0
 	count = times if times >= 0 else _now()
-	_feel(_mood_of(what), dance.seed_ if dance else Rounds.seed_of([_seed, count]))
+	# Those who dance together still each have a face of their own
+	_feel(_mood_of(what), Rounds.seed_of([_seed, dance.seed_ if dance else count]))
 
 
 ## The dance it's dancing, or null.
@@ -731,11 +732,13 @@ func _feel_about(state: State, seconds: float) -> void:
 	var mood := notice.feeling if calm and notice and state.grounded else usual
 	if _hurt < HURT_SECONDS: mood = &"hurt"
 	elif is_patted() and usual != &"hug": mood = &"patted"
+	var together := _together() if mood == emote else null
 	if mood != _mood:
-		_feel(mood, Rounds.seed_of([_seed, notice.about]) if notice and mood == notice.feeling else Rounds.seed_of([_seed, mood, _now()]))
+		if notice and mood == notice.feeling: _feel(mood, Rounds.seed_of([_seed, notice.about]))
+		else: _feel(mood, Rounds.seed_of([_seed, together.seed_] if together else [_seed, mood, _now()]))
 	else: _mood_time += seconds
 	# What they do together began at the same moment for everyone, also for those who came later
-	if mood == emote and _together(): _mood_time = emote_seconds
+	if together: _mood_time = emote_seconds
 	# And what they look at has been going on for as long as it has
 	elif notice and mood == notice.feeling:
 		if notice.about != _mood_about: _feel(mood, Rounds.seed_of([_seed, notice.about]))
