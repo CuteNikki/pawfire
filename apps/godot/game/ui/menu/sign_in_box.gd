@@ -22,8 +22,8 @@ func render() -> Variant:
 
 func _waiting(signing_in: Dictionary) -> Dictionary:
 	return H.column([
-		H.text("Go on in your browser. It asks whether this is your game, which has this code:"),
-		H.panel(&"Muted", H.label(signing_in.code, &"Title", { &"size_flags_horizontal": H.FILL, &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"custom_minimum_size": Vector2(0, 48), &"vertical_alignment": VERTICAL_ALIGNMENT_CENTER })),
+		H.text("Go on in your browser. It asks whether this is your game, which has this code:", &"Large"),
+		H.panel(&"Muted", H.label(signing_in.code, &"Code", { &"size_flags_horizontal": H.FILL, &"horizontal_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"custom_minimum_size": Vector2(0, 48), &"vertical_alignment": VERTICAL_ALIGNMENT_CENTER })),
 		H.grid(2, [
 			H.button("Open again", &"Primary", Ui.game.open_sign_in, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),
 			H.button("Cancel", &"Outline", Ui.game.cancel_sign_in, { &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) }),

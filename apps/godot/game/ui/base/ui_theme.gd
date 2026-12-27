@@ -66,6 +66,11 @@ static func _labels(theme: Theme) -> void:
 	_label(theme, &"SmallBold", TEXT_SMALL, 700, &"muted-foreground")
 	_label(theme, &"SmallInk", TEXT_SMALL, 700, &"foreground")
 	_label(theme, &"Title", 24, 500, &"foreground", &"display")
+	# To be read letter by letter
+	_label(theme, &"Code", 28, 600, &"foreground", &"display")
+	var spaced: FontVariation = UiFonts.of(&"display", 600).duplicate()
+	spaced.spacing_glyph = 3
+	theme.set_font(&"font", &"Code", spaced)
 	_label(theme, &"Lead", 18, 600, &"foreground", &"display")
 	_label(theme, &"Problem", TEXT, 600, &"destructive")
 	_label(theme, &"OnPrimary", TEXT, 500, &"primary-foreground")

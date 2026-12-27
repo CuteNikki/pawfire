@@ -35,5 +35,5 @@ Each one ends with something to play and compare next to Pawfire.
 
 - The browser version has to load more than Pawfire, which has 10 MB: measure again now that the old test is out.
 - Voice: only those close by may get it. Done for Linux, waits for the plugin on Windows (NodotProject/godot-livekit#34). No way for consoles yet.
-- Signing in with Discord from a program needs a way back from the browser into the game.
+- Signing in with the program (`game/net/program_sign_in.gd`) needs the routes on Pawfire's branch `program-sign-in` on the live server.
 - Everything new in Pawfire has to come here too until this one takes over.
