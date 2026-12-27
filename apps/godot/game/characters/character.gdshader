@@ -335,7 +335,7 @@ vec3 bell_paint() {
 // Fabric, whose print is laid out this far around the middle, in metres, and this big
 vec3 fabric(vec3 dyed, vec3 mark, int print, float radius, float size) {
 	// Rings from the middle out, as straw is laid
-	float strand = below(0.0, abs(mod(length(spot.xz) + spot.y * 0.6, 0.034) - 0.017) - 0.0022);
+	float strand = below(0.0, abs(mod(length(spot.xz) - spot.y * 0.6, 0.034) - 0.017) - 0.0022);
 	bool above = piece == HAT && normalize(spot).y > 0.8;
 	vec2 sheet = above ? spot.xz / size : vec2(around(spot, radius / size, 0.074), spot.y / size);
 	float stripe = abs(mod(spot.y / size, 0.062) - 0.031) - 0.0125;
