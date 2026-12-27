@@ -1,6 +1,7 @@
 class_name Frames
 extends Control
-# How long each of the last frames took, as a line of bars. Those that stand out are what stutters.
+# How long each of the last frames took, as a line of bars. Those that stand out are what stutters. While it's there, it also finds
+# out what they take that long for.
 
 # How far back it goes, in seconds
 const SPAN := 5.0
@@ -8,9 +9,22 @@ const SPAN := 5.0
 const USUAL := 0.25
 const SLOW := 2.0
 const BAR := 2.0
+# What a frame takes is the average of this long, in microseconds
+const AVERAGE := 500000
+const MILLISECOND := 1000.0
 
 # How long each of them took, in seconds
 static var times := PackedFloat32Array()
+
+# What a frame takes on average, in ms: the scripts, telling the graphics card what to draw, and the card for that, or 0 where
+# nobody can say
+static var costs := { game = 0.0, drawing = 0.0, card = 0.0 }
+
+var _began := 0
+var _drawing_from := 0
+var _since := 0
+var _count := 0
+var _sums := Vector3.ZERO
 
 static func note(seconds: float) -> void:
 	times.append(seconds)
@@ -39,6 +53,36 @@ static func read() -> Dictionary:
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 32)
 	mouse_filter = MOUSE_FILTER_IGNORE
+
+func _enter_tree() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	get_tree().process_frame.connect(_begin)
+	RenderingServer.frame_pre_draw.connect(_begin_drawing)
+	RenderingServer.frame_post_draw.connect(_end_drawing)
+
+func _exit_tree() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
+	get_tree().process_frame.disconnect(_begin)
+	RenderingServer.frame_pre_draw.disconnect(_begin_drawing)
+	RenderingServer.frame_post_draw.disconnect(_end_drawing)
+
+func _begin() -> void: _began = Time.get_ticks_usec()
+func _begin_drawing() -> void: _drawing_from = Time.get_ticks_usec()
+
+func _end_drawing() -> void:
+	if not _began: return
+	var now := Time.get_ticks_usec()
+	var screen := get_viewport().get_viewport_rid()
+	# A program also waits for the screen before it's done. Browsers do that by themselves, but can't tell this.
+	var told := RenderingServer.viewport_get_measured_render_time_cpu(screen)
+	var drawing := told + RenderingServer.get_frame_setup_time_cpu() if told else (now - _drawing_from) / MILLISECOND
+	_sums += Vector3((_drawing_from - _began) / MILLISECOND, drawing, RenderingServer.viewport_get_measured_render_time_gpu(screen))
+	_count += 1
+	if now - _since < AVERAGE: return
+	costs = { game = _sums.x / _count, drawing = _sums.y / _count, card = _sums.z / _count }
+	_since = now
+	_count = 0
+	_sums = Vector3.ZERO
 
 func _process(_seconds: float) -> void: queue_redraw()
 

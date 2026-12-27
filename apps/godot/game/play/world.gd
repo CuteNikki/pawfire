@@ -225,7 +225,7 @@ func microphone_level() -> float: return voice.my_level()
 func open_benchmark() -> void: load("res://game/benchmark/benchmark.gd").open(self)
 func performance() -> Dictionary:
 	return {
-		fps = Engine.get_frames_per_second(), drawing = Performance.get_monitor(Performance.TIME_PROCESS) * 1000,
+		fps = Engine.get_frames_per_second(),
 		calls = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		triangles = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
