@@ -13,11 +13,13 @@ const PECKS := Vector3(-1.25, -0.55, 9)
 const SCARED := 3.2
 const SCARED_BY_CALM := 1.3
 const CALM := 3.0
-# A hop: how likely, how far and high in metres, for how long, and when it starts to peck after it, in seconds
+# A hop: how likely, how far and high in metres, for how long, how fast at most, in m/s, and when it starts to peck
+# after it, in seconds
 const HOPS := 0.6
 const HOP_FAR := Vector2(0.15, 0.4)
 const HOP_HIGH := 0.07
 const HOP_FOR := 0.22
+const HOP_PACE := 2.0
 const PECKS_AFTER := 0.5
 const HOPS_EVERY := Vector2(0.7, 2.6)
 # In how many hops it goes around a spot, over and over
@@ -41,9 +43,11 @@ const GETS_THERE := 4.6
 const FLIES_OFF := Vector2(8, 26)
 const FROM_PEOPLE := 7.0
 const FROM_PEOPLE_AT_LEAST := 4.0
-# If there's none, it tries further away, and in the end somewhere else altogether
+# If there's none that it gets to without flying much higher than usual, higher will do, then further away, and in the end it lives
+# somewhere else altogether
 const TRIES := 24
-const FURTHER: Array[float] = [1.0, 1.6]
+const FURTHER: Array[float] = [1.0, 1.0, 1.6]
+const CLIMBS_FIRST := 1.4
 const HOMES := 6
 const STOPS_LEAST := 4
 # So many spots someone scared looks at, if it can't get to any of its own
@@ -71,9 +75,8 @@ const LIFTS := 6.0
 # It can't go up or down faster than this, in m/s, and has to be this close to the ground when it lands, in metres
 const RISES := 6.5
 const LANDS_FROM := 0.15
-# How far ahead on its way it looks, and how far from its goal it turns to where it hops there, in metres
+# How far ahead on its way it looks, in metres
 const LOOKS_AHEAD := 2.0
-const TURNS_TO_HOPS := 1.5
 # How high above the ground it has to be, once it's so far from where it starts and lands, in metres
 const OVER_GROUND := 0.35
 const NEAR_GROUND := 2.0
@@ -110,15 +113,16 @@ func _places_from(from: Vector3, random: PawRandom, pause: Pause) -> Array[Vecto
 	return places
 
 func _place_next_to(from: Vector3, random: PawRandom, pause: Pause) -> Vector3:
-	for further in FURTHER:
+	for round_now in FURTHER.size():
+		var most := CLIMBS[-1] if round_now else CLIMBS_FIRST
 		for k in TRIES:
 			if pause.is_due(): await pause.over()
 			var turn := random.next() * TAU
-			var far := random.between(FLIES_OFF.x, FLIES_OFF.y) * further
+			var far := random.between(FLIES_OFF.x, FLIES_OFF.y) * FURTHER[round_now]
 			var spot := creatures.on_ground(from.x + sin(turn) * far, from.z + cos(turn) * far)
 			if spot.y <= MEADOW or not creatures.is_free(spot, LAND_ROOM, FROM_CAMPS) or not has_room(spot): continue
 			# It comes back the same way
-			if climb_to(from, spot) and climb_to(spot, from): return spot
+			if climb_to(from, spot, most) and climb_to(spot, from, most): return spot
 	return Vector3.INF
 
 # The hops around a spot: some on the spot, for it to look around
@@ -166,7 +170,7 @@ static func _lift(up: float, seconds: float) -> float: return clampf(up * (1 - e
 func has_room(spot: Vector3) -> bool: return creatures.obstacles.is_open(spot + Vector3.UP * MIDDLE, BODY_ROOM)
 
 # How much higher than usual it has to fly for nothing to be in its way, or 0 if there always is
-func climb_to(from: Vector3, to: Vector3) -> float:
+func climb_to(from: Vector3, to: Vector3, most := CLIMBS[-1]) -> float:
 	var way := Vector2(to.x - from.x, to.z - from.z)
 	var whole := maxf(1, way.length())
 	var steps := ceili(whole / LOOKS_EVERY)
@@ -180,7 +184,7 @@ func climb_to(from: Vector3, to: Vector3) -> float:
 			if passes.has(i): passes[i].append(body)
 			else: passes[i] = [body]
 	var ground := PackedFloat32Array()
-	for climb in CLIMBS: if _is_way_open(from, to, whole, steps, climb, ground, passes): return climb
+	for climb in CLIMBS: if climb <= most and _is_way_open(from, to, whole, steps, climb, ground, passes): return climb
 	return 0
 
 # Flies there step by step. `ground` is how high that is in each one, as far as it's known already.
@@ -216,7 +220,7 @@ func put(critter: Critter) -> void:
 
 func move(critter: Critter, seconds: float) -> bool:
 	var hops := _hopping(critter)
-	if not critter.is_resting: return _fly(critter, hops.stop, seconds)
+	if not critter.is_resting: return _fly(critter, seconds)
 	var is_scared := critter.around.any(func(one: Visitor) -> bool: return one.beside(critter.at) < (SCARED_BY_CALM if one.still > CALM else SCARED))
 	# On to the next stop, which is further away than any hop
 	if (is_scared and _send_away(critter)) or critter.at.distance_to(hops.stop) > GONE:
@@ -228,8 +232,15 @@ func move(critter: Critter, seconds: float) -> bool:
 	# It stays where it is until the next hop
 	var share := minf(1, hops.since / HOP_FOR)
 	if share == 1 and critter.at == hops.stop and critter.heading == hops.heading: return false
-	critter.at = hops.from.lerp(hops.stop, share)
-	if share < 1: critter.at.y += sin(share * PI) * HOP_HIGH
+	var spot := hops.from.lerp(hops.stop, share)
+	if share < 1: spot.y += sin(share * PI) * HOP_HIGH
+	var aside := Vector2(critter.at.x - spot.x, critter.at.z - spot.z)
+	# It landed next to where it would be by now, and hops there
+	if aside.length() > HOP_PACE * seconds + TOUCHES:
+		aside -= aside.limit_length(HOP_PACE * seconds)
+		spot = creatures.on_ground(spot.x + aside.x, spot.z + aside.y)
+		spot.y += absf(sin(aside.length() / HOP_FAR.y * PI)) * HOP_HIGH
+	critter.at = spot
 	critter.pitch = 0
 	critter.turn_to(hops.heading, seconds * HOP_TURNS_BY)
 	return true
@@ -251,22 +262,17 @@ func _start_of(critter: Critter, goal: Vector3) -> Vector3:
 	for start: Vector3 in [critter.at, critter.trip.from, critter.trip.stop]: if critter.at.distance_to(start) < GONE and climb_to(start, goal): return start
 	return critter.at
 
-# `spot` is where it hops by now, next to its goal. It keeps to the straight way to that, where nothing is.
-func _fly(critter: Critter, spot: Vector3, seconds: float) -> bool:
-	var goal := _goal(critter)
-	critter.target = spot
-	var distance := Vector2(spot.x - critter.at.x, spot.z - critter.at.z).length()
-	var line := Vector2(goal.x - critter.from.x, goal.z - critter.from.z)
+# It keeps to the straight way to its goal, where nothing is
+func _fly(critter: Critter, seconds: float) -> bool:
+	critter.target = _goal(critter)
+	var line := Vector2(critter.target.x - critter.from.x, critter.target.z - critter.from.z)
 	var whole := maxf(1, line.length())
 	var got := Vector2(critter.at.x - critter.from.x, critter.at.z - critter.from.z).dot(line) / whole
-	var ahead := minf(whole, got + LOOKS_AHEAD)
-	var aim := critter.from.lerp(goal, ahead / whole) + (spot - goal) * maxf(0, 1 - (whole - ahead) / TURNS_TO_HOPS)
-	# How far it still is: along that way, and in the end to where it hops
-	var rest := lerpf(whole - got, distance, clampf(1 - (whole - got - LOOKS_AHEAD) / TURNS_TO_HOPS, 0, 1))
-	var done := clampf(1 - rest / whole, 0, 1)
-	var pace := _pace(done, maxf(0, rest))
+	var aim := critter.from.lerp(critter.target, minf(1, (got + LOOKS_AHEAD) / whole))
 	var way := Vector2(aim.x - critter.at.x, aim.z - critter.at.z)
-	var step := way.limit_length(pace * seconds)
+	var distance := Vector2(critter.target.x - critter.at.x, critter.target.z - critter.at.z).length()
+	var done := clampf(1 - distance / whole, 0, 1)
+	var step := way.limit_length(_pace(done, distance) * seconds)
 	critter.at.x += step.x
 	critter.at.z += step.y
 	var height := _height(done, whole, critter.climb) + lerpf(critter.from.y, critter.target.y, done)
@@ -310,6 +316,10 @@ func _send_away(critter: Critter) -> bool:
 		if there == after or climb_to(there, after): return _go_to(critter, there)
 		if second == Vector3.INF: second = there
 	if second != Vector3.INF: return _go_to(critter, second)
+	# Even close to someone, from where it flies on, rather than through a tree
+	for i in range(1, known):
+		var there := critter.trip.next(i)
+		if there != now and climb_to(_start_of(critter, there), there): return _go_to(critter, there)
 	return third != Vector3.INF and _go_to(critter, third)
 
 func _go_to(critter: Critter, there: Vector3) -> bool:
