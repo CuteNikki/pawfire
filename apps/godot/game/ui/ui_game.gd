@@ -1,17 +1,168 @@
 class_name UiGame
 extends RefCounted
-# What the interface asks the game to do: what session.ts, friends.ts and the like are for Pawfire's. This one only plays along,
-# for trying the interface. The game has its own that extends it, and sets it as `Ui.game`. What it does shows in `UiState`.
+# What the interface asks the game to do: what session.ts, friends.ts and the like are for Pawfire's. This one does nothing, and
+# is for trying the interface. The game has its own that extends it, and sets it as `Ui.game`. What it does shows in `UiState`.
+# Those that ask the server can be awaited.
 
 # One of the interface's own sounds, by the name of its recipe
 func play_sound(_name: StringName) -> void: pass
+# How the game and its menus sound together: whether one is open
+func set_menu_open(_on: bool) -> void: pass
+
+# Where there's more to read about the game, such as its terms. Empty if there's no such place.
+func website() -> String: return ""
+
+# --- Going somewhere. A target is { code, name }, or empty for everyone's camp.
+func set_target(target: Dictionary) -> void: UiState.the.change({ &"target": target })
+func join(_target: Dictionary) -> void: pass
+func move(_target: Dictionary) -> void: pass
+func leave() -> void: pass
+func respawn() -> void: pass
+
+# --- Camps
+# Reads UiState.camps again
+func read_camps() -> void: pass
+func invite_to(code: String) -> String: return "https://pawfire.xyz/?camp=" + code
+# The player's own, see `mine` of the server: { about, sky, ... }. Null if they have none, or "unreachable".
+func read_own_camp() -> Variant: return null
+func change_own_camp(_details: Dictionary, _changes: Array) -> bool: return true
+# Returns what it's listed as, or an empty one if it didn't work
+func make_camp(_details: Dictionary, _changes: Array) -> Dictionary: return {}
+# The one they are at
+func change_details(_details: Dictionary) -> void: pass
+func change_sky(_change: Dictionary) -> void: pass
+# The camp's clock, in ms
+func now() -> float: return Time.get_ticks_msec()
+
+# --- The player's character
+func change_name(name: String) -> void: UiState.the.change({ &"my_name": name })
+func change_look(parts: Dictionary) -> void: UiState.the.change({ &"look": UiState.the.look.merged(parts, true) })
+func set_species(species: String) -> void: change_look({ species = species })
+func set_hat(hat: String) -> void: change_look({ hat = hat })
+func set_clothes(clothes: String) -> void: change_look({ clothes = clothes })
+func set_eyes(color: String) -> void: change_look({ eyes = color, otherEye = color })
+func keep_look() -> void: UiState.the.change({ &"kept": UiState.the.kept + [UiState.the.look] })
+func drop_look(look: Dictionary) -> void: UiState.the.change({ &"kept": UiState.the.kept.filter(func(one: Dictionary) -> bool: return one != look) })
+# Has the character look into the camera
+func set_posing(_on: bool) -> void: pass
+# Shows the floatie, or what gives light, while its color is picked
+func try_floatie(_on: bool) -> void: pass
+func try_light(_on: bool) -> void: pass
+# How much of the screen a menu covers, from the left, the bottom and the top, for the character to stand in the rest
+func set_menu_size(_left: float, _bottom: float, _top: float) -> void: pass
+# A picture of someone's face, or null while there's none. `then` is called once there is.
+func picture_of(_look: Dictionary, _then: Callable) -> Texture2D: return null
+# The same of something to catch, or only its shape while it's `known` to nobody
+func picture_of_find(_find: String, _is_known: bool, _then: Callable) -> Texture2D: return null
+
+# --- The account
+func sign_in() -> void: pass
+func sign_out() -> bool: return true
+func delete_account() -> bool: return true
+func change_privacy(changes: Dictionary) -> bool:
+	UiState.the.change({ &"privacy": UiState.the.privacy.merged(changes, true) })
+	return true
+# The picture at an address, or null while there's none
+func picture_at(_address: String, _then: Callable) -> Texture2D: return null
+
+# --- Friends, by the id of the friendship, or of someone at the camp
+func read_friends() -> void: pass
+func accept_friend(_id: String) -> bool: return true
+func drop_friend(_id: String) -> bool: return true
+func invite_friend(_id: String) -> bool: return true
+func block_friend(_id: String) -> bool: return true
+func unblock(_id: String) -> bool: return true
+func ask_player(_player: String, _name: String) -> void: pass
+func block_player(_player: String, _name: String) -> void: pass
+func unblock_player(_player: String, _name: String) -> void: pass
+
+# --- The party
+func create_party() -> bool: return true
+func leave_party() -> bool: return true
+func end_party() -> bool: return true
+func set_party_public(_on: bool) -> bool: return true
+func set_comes_along(_on: bool) -> bool: return true
+func call_party() -> bool: return true
+func promote_member(_id: String) -> bool: return true
+func remove_member(_id: String) -> bool: return true
+func invite_to_party(_id: String, _name: String, _look := {}) -> bool: return true
+func join_party(_id: String, _name: String, _look := {}) -> bool: return true
+func join_party_of(_id: String, _name: String) -> bool: return true
+func decline_party(_id: String) -> bool: return true
+# Those that anyone can join, or null
+func read_public_parties() -> Variant: return []
+
+# --- Looking after the game or a camp
+func read_moderation() -> Dictionary: return {}
+func take_measure(_target: Dictionary, _name: String, _asked: Dictionary) -> bool: return true
+func lift_measure(_id: String) -> bool: return true
+func close_report(_id: String) -> bool: return true
+func read_report_sound(_id: String) -> PackedByteArray: return PackedByteArray()
+func appoint(_player: String, _name: String) -> void: pass
+func dismiss(_id: String) -> bool: return true
+func report(_player: String, _name: String, _reason: String, _note: String) -> void: pass
+func send_out(_player: String, _name: String, _stays: bool) -> void: pass
+func read_kept_out() -> Variant: return []
+func let_in(_id: String) -> bool: return true
+func set_hidden(_on: bool) -> void: pass
+func set_flying(_on: bool) -> void: pass
+func go_to(_player: String) -> void: pass
+func look_into(_report: String) -> void: pass
+func bring(_player: String) -> void: pass
+func announce(_text: String) -> void: pass
+
+# --- The chat
+func say(_text: String) -> void: pass
+func whisper(_text: String, _player: String) -> void: pass
+func say_to_friend(_text: String, _friend: String) -> void: pass
+func say_to_party(_text: String) -> void: pass
+# Something that only the player reads
+func add_line(title: String, text: String, tone := "") -> void:
+	var line := { key = Time.get_ticks_usec(), from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone }
+	UiState.the.change({ &"chat": UiState.the.chat + [line] })
+
+# --- Playing
+func emote(_name: String, _move := "") -> void: pass
+func stop_emote() -> void: pass
+func current_emote() -> String: return ""
+func jump() -> void: pass
+func snowball() -> void: pass
+func set_light(_on: bool) -> void: pass
+func take_offer() -> void: pass
+# Keeps the neighbor from changing, for as long as there's a choice to make about them
+func keep_neighbor(_on: bool) -> void: pass
+# "pat" or "hug"
+func touch(_touch: String) -> void: pass
+func dance_along() -> void: pass
+func cook(_food: String) -> void: pass
+func offer_food() -> void: pass
+func accept_food() -> void: pass
+# At a table
+func play_game(_game: String) -> void: pass
+func next_at_table() -> void: pass
+func promote_pawn(_into: String) -> void: pass
+func give_up() -> void: pass
+func get_up() -> void: pass
+# { you: { x, z, facing, floor }, others: { id: { x, z } } }
+func whereabouts() -> Dictionary: return {}
+# The land that is there, for its map, or of another island
+func picture_of_island(_size: String, _seed: int, _then: Callable) -> Texture2D: return null
+
+# --- The voices of others, and the player's own
+func set_muted(_id: String, _name: String, _on: bool) -> void: pass
+func set_volume(_id: String, _percent: int) -> void: pass
+func volume_of(_id: String) -> int: return VoiceLimits.USUAL
+func set_talking(_on: bool, _channel := &"near") -> void: pass
+# { id, name } of each
+func microphones() -> Array: return []
+# How loud the microphone is right now, from 0 to 1, for as long as it's tried
+func try_microphone(_on: bool) -> void: pass
+func microphone_level() -> float: return 0
 
 # --- Settings
 func open_benchmark() -> void: pass
 # Shakes the controller or the phone for a moment
 func buzz() -> void: pass
 func can_vibrate() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_android")
-# Returns whether it worked
-func change_privacy(changes: Dictionary) -> bool:
-	UiState.the.change({ &"privacy": UiState.the.privacy.merged(changes, true) })
-	return true
+# { fps, slowest, drawn: draw calls, triangles, graphics: ms, delay: ms to the server and back }
+func performance() -> Dictionary: return { fps = Engine.get_frames_per_second() }

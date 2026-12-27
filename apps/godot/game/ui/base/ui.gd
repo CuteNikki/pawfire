@@ -23,6 +23,8 @@ static var game := UiGame.new()
 static func is_small() -> bool: return size.x < 768 or size.y < 576
 # One that's held upright, or a window as narrow
 static func is_narrow() -> bool: return size.x < 768
+# The smallest of them
+static func is_tiny() -> bool: return size.x <= 352
 # Laptops, where long menus don't fit in one column
 static func is_low() -> bool: return size.y < 864
 

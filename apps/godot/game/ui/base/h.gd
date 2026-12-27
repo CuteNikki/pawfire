@@ -58,12 +58,15 @@ static func line() -> Dictionary: return of(HSeparator)
 # `words` may be empty for one with an icon only, which needs a `tooltip_text` then
 static func button(words: String, kind: StringName, on_press: Callable, set_on := {}, children: Variant = null) -> Dictionary:
 	var all := {
-		&"text": words, &"theme_type_variation": kind, &"custom_minimum_size": Vector2(0, 36), &"mouse_filter": Control.MOUSE_FILTER_PASS,
+		&"text": words, &"theme_type_variation": kind, &"least": Vector2(0, 36), &"mouse_filter": Control.MOUSE_FILTER_PASS,
 		&"accessibility_name": words,
 	}.merged(set_on, true)
 	if all.get(&"icon") is StringName: all[&"icon"] = UiIcon.of(all.icon)
 	if words and all.get(&"size_flags_horizontal", 0) == FILL: all[&"text_overrun_behavior"] = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return of(UiButton, all, children, { &"pressed": on_press })
+
+# Does something now, and again every few seconds
+static func every(seconds: float, does: Callable) -> Dictionary: return of(UiEvery, { &"seconds": seconds, &"does": does })
 
 static func view(type: Script, props := {}, set_on := {}) -> Dictionary: return of(type, set_on.merged({ &"props": props }))
 
@@ -86,8 +89,8 @@ static func fill(parent: Node, children: Variant) -> void:
 	var made := {}
 	for i in wanted.size():
 		var element: Dictionary = wanted[i][1]
-		var key := "%s %d" % [wanted[i][0], element.type.get_instance_id()]
-		var node: Control = before.get(key)
+		var key := "%s %d" % [wanted[i][0], hash(element.type)]
+		var node: Node = before.get(key)
 		var is_new := node == null
 		if is_new: node = element.type.new()
 		else: before.erase(key)
@@ -97,12 +100,12 @@ static func fill(parent: Node, children: Variant) -> void:
 		if node.get_index() != i: parent.move_child(node, i)
 		if not node is UiView: fill(node, element.children)
 		if is_new and element.on.has(&"made"): element.on[&"made"].call(node)
-	for node: Control in before.values():
+	for node: Node in before.values():
 		parent.remove_child(node)
 		node.queue_free()
 	parent.set_meta(&"made", made)
 
-static func _set_on(node: Control, element: Dictionary, is_new: bool) -> void:
+static func _set_on(node: Node, element: Dictionary, is_new: bool) -> void:
 	var last: Dictionary = {} if is_new else node.get_meta(&"set", {})
 	var next: Dictionary = element.set
 	for property: StringName in next:
