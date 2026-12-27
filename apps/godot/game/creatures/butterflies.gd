@@ -134,7 +134,7 @@ func move(critter: Critter, seconds: float) -> bool:
 	var loose := minf(minf(1, distance), critter.trip.since) * LOOSE * seconds
 	var time := SharedTime.short()
 	critter.at += Vector3(sin(time * 3.1 + critter.number), cos(time * 12), cos(time * 2.7 + critter.number * 2)) * loose
-	stay_out(critter, CLOSEST)
+	stay_out(critter, seconds, CLOSEST)
 	# The closer it is to the head it sits down on, the less room it needs there
 	go_around(critter, seconds, to, minf(room, (critter.at.distance_to(critter.target) - LANDS) / 2))
 	return true

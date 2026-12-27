@@ -60,6 +60,6 @@ func move(critter: Critter, seconds: float) -> bool:
 	var hover := SharedTime.short() * 2 + critter.size * 40
 	critter.target += Vector3(sin(hover), sin(hover * 1.7), cos(hover * 0.8)) * HOVERS
 	critter.fly(seconds, PACE, AGILITY)
-	stay_out(critter, CLOSEST)
+	stay_out(critter, seconds, CLOSEST)
 	go_around(critter, seconds)
 	return true

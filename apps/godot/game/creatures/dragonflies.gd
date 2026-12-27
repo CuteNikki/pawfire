@@ -42,6 +42,6 @@ func move(critter: Critter, seconds: float) -> bool:
 	hold(critter, FLIES)
 	head(critter)
 	critter.fly(seconds, PACE, AGILITY)
-	stay_out(critter, CLOSEST)
+	stay_out(critter, seconds, CLOSEST)
 	go_around(critter, seconds)
 	return true

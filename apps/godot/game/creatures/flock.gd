@@ -25,6 +25,8 @@ const STAYS := 1.5
 const ABOVE_THEM := 2.0
 # This close to where it's going one is back on its way, in metres
 const BACK := 0.4
+# How fast one gets out of what it was pushed into, in m/s
+const GETS_OUT := 4.0
 # From far away enough for the haze to have hidden it already
 const EVERYWHERE := 10000.0
 
@@ -210,11 +212,11 @@ func go_around(critter: Critter, seconds: float, host: Visitor = null, host_room
 		if distance < wants: critter.at += way * (wants - distance)
 
 # Keeps one that left its way because of someone out of everything that stands around
-func stay_out(critter: Critter, margin: float) -> void:
+func stay_out(critter: Critter, seconds: float, margin: float) -> void:
 	if not critter.strays: return
 	critter.at.y = maxf(critter.at.y, creatures.land.terrain_height(critter.at.x, critter.at.z) + margin)
 	var way := creatures.obstacles.out_of(critter.at, margin)
 	if way == Vector3.ZERO: return
-	critter.at += way
+	critter.at += way.limit_length(GETS_OUT * seconds)
 	way = way.normalized()
 	critter.speed += way * maxf(0, -critter.speed.dot(way))

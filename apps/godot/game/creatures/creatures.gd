@@ -104,7 +104,7 @@ func make(its_land: Land, milliseconds := WORKS) -> void:
 	obstacles = Obstacles.new(land, Extras.new(land), bushes)
 	if pause.is_due(): await pause.over()
 	await _settle(dragonflies, dragonflies.plan, Dragonflies.TINTS, pause)
-	await _settle(all_birds, all_birds.plan, Birds.TINTS, pause)
+	await _settle(all_birds, all_birds.plan.bind(pause), Birds.TINTS, pause)
 	var climbed := land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"log" or prop.kind == &"rock")
 	if climbed:
 		var chosen: Array[Prop] = []
@@ -139,7 +139,8 @@ func _many(kind: String) -> int: return roundi(COUNTS[kind] * land.area / LAND)
 func _settle(flock: Flock, plan: Callable, tints: Array[String], pause: Pause) -> void:
 	var trips: Array[Trip] = []
 	for i in _many(flock.name):
-		trips.append(plan.call(i))
+		@warning_ignore("redundant_await")
+		trips.append(await plan.call(i))
 		if pause.is_due(): await pause.over()
 	flock.settle(trips, tints)
 
