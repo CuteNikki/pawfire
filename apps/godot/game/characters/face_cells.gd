@@ -1,0 +1,71 @@
+class_name FaceCells
+extends RefCounted
+## Which cell of the picture with everyone's faces is what: `tools/bakery/faces.gd` draws them in this order.
+
+const COLUMNS := 10
+const ROWS := 9
+## In pixels, and how many degrees of a head are in one of each kind.
+const CELL := Vector2i(204, 156)
+const EYE_SPAN := Vector2(52, 39.76)
+const MOUTH_SPAN := Vector2(30, 22.94)
+const CHEEK_SPAN := Vector2(60, 45.88)
+## What's in the middle of them.
+const EYE_AT := Vector2(30, -8)
+const MOUTH_AT := Vector2(0, -24)
+const NOSE_AT := Vector2(0, -14)
+const CHEEK_AT := Vector2(49, -23)
+
+const EYES: Array[String] = [
+	"round", "almond", "dreamy", "button", "slit", "sparkly", "stars", "sleepyRound", "sleepySlit", "sleepyButton", "closed", "cozy", "happy", "squeezed",
+]
+const LASHES: Array[String] = ["short", "long", "shortClosed", "longClosed"]
+## Those that look the same whatever mouth someone has, and those that don't, for each of them.
+const PLAIN_MOUTHS: Array[String] = ["ouch", "wail", "oh", "yawn", "pout"]
+const OWN_MOUTHS: Array[String] = ["smile", "grin", "laugh", "talk", "blep"]
+const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "teeth"]
+const CHEEKS: Array[String] = ["blush", "rosy", "freckles", "hearts", "lines"]
+const WHISKERS: Array[String] = ["short", "long", "curly", "droopy", "dots"]
+const NONE := -1
+
+const FIRST_LASHES := 28
+const FIRST_MOUTH := FIRST_LASHES + 4
+const FIRST_OWN_MOUTH := FIRST_MOUTH + 5
+const FIRST_NOSE := FIRST_OWN_MOUTH + 35
+const FIRST_CHEEK := FIRST_NOSE + 2
+const FIRST_WHISKERS := FIRST_CHEEK + 5
+
+## The layers of the picture with what's on the fur of heads. Those that end in 2 leave the forehead free for a pattern.
+const FURS: Array[String] = [
+	"none", "cat", "dog", "fox", "bunny", "bear", "redPanda", "raccoon", "monkey", "mouse", "otter", "deer", "sheep", "dog2", "raccoon2", "deer2",
+	"tabby", "flame", "patches", "patchesOwn", "mask", "points",
+]
+## How many pixels of it are one degree, and how far from an edge it knows about it, in degrees.
+const FUR_FINE := 1
+const FUR_FAR := 16.0
+
+
+static func eye(kind: String, is_left: bool) -> int: return EYES.find(kind) * 2 + (0 if is_left else 1)
+
+
+static func mouth(shape: String, kind: String, species: String) -> int:
+	if shape in PLAIN_MOUTHS: return FIRST_MOUTH + PLAIN_MOUTHS.find(shape)
+	if kind == "fang" and species in ["bunny", "mouse"]: kind = "teeth"
+	return FIRST_OWN_MOUTH + MOUTHS.find(kind) * OWN_MOUTHS.size() + OWN_MOUTHS.find(shape)
+
+
+static func cheek(kind: String) -> int: return NONE if kind == "none" else FIRST_CHEEK + CHEEKS.find(kind)
+static func whiskers(kind: String) -> int: return NONE if kind == "none" else FIRST_WHISKERS + WHISKERS.find(kind)
+
+
+## The markings on a face, and the pattern over or under them.
+static func fur_of(look: Dictionary) -> Vector2i:
+	var pattern: String = look.pattern
+	var own: bool = look.species in Paints.OWN_FACES
+	var face: String = look.species
+	# Stripes and a flame need the room on the forehead, and the dots of a deer are hidden by patches
+	if pattern in ["tabby", "flame"] or (pattern == "patches" and face == "deer"): if face + "2" in FURS: face += "2"
+	if pattern == "points" and not own: face = "none"
+	var over := pattern
+	if pattern == "patches" and own: over = "patchesOwn"
+	if (pattern == "points" and own) or (pattern == "mask" and face == "raccoon"): over = "none"
+	return Vector2i(maxi(0, FURS.find(face)), maxi(0, FURS.find(over)))
