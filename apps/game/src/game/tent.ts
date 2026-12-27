@@ -276,7 +276,7 @@ function makeFrame(seed: number, air: Air) {
     }
   }
   const frame = new THREE.Group();
-  const material = snowless(seeThrough(toon({ vertexColors: true }), air, CLOSEST));
+  const material = snowy(seeThrough(toon({ vertexColors: true }), air, CLOSEST), 0.25);
   const line = (width: number) => seeThrough(makeOutline(width), air, LINES.closest, LINES.wider);
   frame.add(outlined(mergeGeometries(wood.map(bare)), material, line(OUTLINE_WIDTH), true));
   frame.add(outlined(mergeGeometries(ropes.map(bare)), material, line(OUTLINE_WIDTH / 2), true));
@@ -421,11 +421,11 @@ export function makeTent(air: Air, index: number) {
   const clears = <Material extends THREE.Material>(material: Material) => seeThrough(material, air, CLOSEST);
   const line = seeThrough(makeOutline(), air, LINES.closest, LINES.wider);
 
-  const cloth = outlined(makeCloth(), snowy(clears(toon({ map: drawCloth(style, index + 1) })), 0.35), line, true);
+  const cloth = outlined(makeCloth(), snowy(clears(toon({ map: drawCloth(style, index + 1) })), 0.15), line, true);
   const { wall, map } = makeBack(style);
   const back = new THREE.Mesh(wall, snowless(clears(toon({ map, side: THREE.DoubleSide }))));
   back.receiveShadow = true;
-  const flaps = outlined(makeFlaps(style), snowless(clears(toon({ vertexColors: true }))), line, true);
+  const flaps = outlined(makeFlaps(style), snowy(clears(toon({ vertexColors: true })), 0.25), line, true);
 
   const floor = new THREE.BoxGeometry(half * 2 - 0.34, TENT.floor + 0.05, depth * 2 - 0.08);
   // What someone lies on doesn't give way to them
