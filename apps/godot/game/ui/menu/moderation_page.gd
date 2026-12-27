@@ -1,0 +1,151 @@
+class_name ModerationPage
+extends ActingView
+# For those who look after the whole game: what was reported, who plays, and what was done. Props: go(): closes the menu, to see
+# where the player went
+
+var _found := {}
+var _tab := "Reports"
+var _search := ""
+var _announced := ""
+var _was_asking := false
+
+func mounted() -> void:
+	watch(&"players", &"ghost", &"reports", &"you")
+	watch_settings(&"keys")
+	# Right after something was done, or reported
+	_follow(UiState.the.changed, func(name: StringName) -> void:
+		var is_asking := not UiState.the.asking.is_empty()
+		if name == &"reports" or name == &"asking" and _was_asking and not is_asking: _read()
+		_was_asking = is_asking)
+
+func _read() -> void:
+	if UiState.the.asking: return
+	var answer := await Ui.game.read_moderation()
+	has_failed = answer.is_empty()
+	if answer: _found = answer
+	rerender()
+
+func _does(action: Callable) -> void:
+	var worked: bool = await action.call()
+	await _read()
+	if worked: return
+	has_failed = true
+	rerender()
+
+func _pick(tab: String) -> void:
+	_tab = tab.get_slice(" (", 0)
+	rerender()
+
+static func _reason(one: Dictionary) -> String:
+	var name: String = ModerationCalls.REASON_NAMES[one.reason]
+	return "%s, %s" % [name, one.note] if one.note else name
+
+func _ask(target: Dictionary, name: String, more := {}) -> void:
+	UiState.the.change({ &"asking": { about = "measure", target = target, name = name, measure = "warn" }.merged(more) })
+
+func _look_into(id: String) -> void:
+	Ui.game.look_into(id)
+	props.go.call()
+
+func _go_to(player: String) -> void:
+	Ui.game.go_to(player)
+	props.go.call()
+
+func _report(report: Dictionary) -> Dictionary:
+	var before := int(report.before)
+	var facts := "At %s. " % report.camp
+	facts += "Warned, kicked or banned %s before." % ("once" if before == 1 else "%d times" % before) if before else "Nothing before."
+	if not report.player: facts += " Not playing right now."
+	return H.keyed(report.id, People.row(report, {
+		&"status": "%sReported by %s, %s" % ["Guest. " if report.isGuest else "", report.by, ModerationCalls.moment_of(report.at)],
+		&"buttons": People.short("Done", _does.bind(Ui.game.close_report.bind(report.id))),
+		&"below": [
+			H.panel(&"Muted", H.column([
+				H.text(_reason(report), &"Bold"), H.text(facts, &"Muted"), report.lines.map(func(line: String) -> Dictionary: return H.text('"%s"' % line)), ReportSound.of(report),
+			], 4)),
+			People.buttons([
+				People.small("Join unseen", _look_into.bind(report.id)) if report.player else null,
+				People.small("Do something", _ask.bind({ report = report.id }, report.name, { reason = report.reason })),
+			]),
+		],
+	}))
+
+func _playing(one: Dictionary) -> Dictionary:
+	var state := UiState.the
+	var role: Variant = state.my_role() if state.my_role() else null
+	var is_below := Moderation.outranks(role, one.role)
+	var facts: Array = [one.camp.name]
+	if one.isGuest: facts.append("guest")
+	for ban: String in one.bars: facts.append(ModerationCalls.MEASURE_NAMES[ban])
+	return H.keyed(one.player, People.row(one, {
+		&"mark": People.role_badge(one.role), &"status": ", ".join(facts),
+		&"below": H.row([
+			People.small("Go to", _go_to.bind(one.player)),
+			People.small("Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }),
+			People.small("Moderate", _ask.bind({ player = one.player }, one.name), { &"is_off": not is_below }),
+		]) if one.player != state.you else null,
+	}))
+
+func _players() -> Array:
+	var wanted := _search.strip_edges().to_lower()
+	var there: Array = _found.playing.filter(func(one: Dictionary) -> bool: return not wanted or wanted in one.name.to_lower() or wanted in one.camp.name.to_lower())
+	return [
+		H.of(UiField, { &"shown": _search, &"placeholder_text": "Search by name or camp", &"accessibility_name": "Search players" }, null, { &"typed": func(text: String) -> void:
+			_search = text
+			rerender() }),
+		People.section("%d playing" % _found.playing.size(), there.map(_playing)) if there else Rows.group("", [People.nobody("Nobody here has that name.")]),
+	]
+
+func _measure(taken: Dictionary) -> Dictionary:
+	var what: Array[String] = [ModerationCalls.MEASURE_NAMES[taken.measure] + (" " + ModerationCalls.describe_until(taken.until) if taken.isOn else "")]
+	if taken.isGuest: what.append("guest")
+	if taken.liftedBy: what.append("ended by " + taken.liftedBy)
+	return People.row(taken, {
+		&"status": ", ".join(what), &"buttons": People.short("End it", _does.bind(Ui.game.lift_measure.bind(taken.id))) if taken.isOn else null,
+		&"below": H.text("%s. By %s, %s" % [_reason(taken), taken.by, ModerationCalls.moment_of(taken.at)], &"Muted"),
+	})
+
+func _measures() -> Array:
+	if not _found.measures: return [Rows.group("", [People.nobody("Nobody had to be warned, kicked or banned yet.")])]
+	return [["Going on", true], ["Over", false]].map(func(part: Array) -> Variant: return People.section(part[0], _found.measures.filter(func(one: Dictionary) -> bool: return one.isOn == part[1]).map(_measure)))
+
+func _announce() -> void:
+	var words := Texts.clean_text(_announced, Protocol.MAX_CHAT_LENGTH)
+	if not words: return
+	Ui.game.announce(words)
+	_announced = ""
+	rerender()
+
+func _tools() -> Array:
+	var state := UiState.the
+	var is_developer := state.my_role() == "developer"
+	var is_touch := Ui.device == &"touch"
+	var key := func(name: StringName) -> String: return Keys.name_of(Keys.of(name))
+	var type := func(text: String) -> void:
+		_announced = text
+		rerender()
+	return [
+		Rows.group("", [
+			Rows.switch_row("Invisible" if is_touch else "Invisible (%s)" % key.call(&"hide"), state.ghost.hidden, Ui.game.set_hidden),
+			Rows.switch_row("Fly" if is_touch else "Fly (%s)" % key.call(&"fly"), state.ghost.flying, Ui.game.set_flying,
+				"While flying, every tap on the jump button lifts you. Nothing is in your way." if is_touch else "While flying, %s goes up and %s down, and %s is faster. Nothing is in your way." % [key.call(&"jump"), key.call(&"sink"), key.call(&"run")]),
+			Rows.wide_row("Tell everyone who plays", H.row([
+				H.of(UiField, { &"shown": _announced, &"max_length": Protocol.MAX_CHAT_LENGTH, &"placeholder_text": "The game restarts in 5 minutes", &"accessibility_name": "Tell everyone who plays" }, null, { &"typed": type, &"sent": _announce }),
+				People.short("Send", _announce, not _announced.strip_edges()),
+			])) if is_developer else null,
+		]),
+		Rows.group("Moderators", _found.moderators.map(func(one: Dictionary) -> Dictionary: return People.row(one, { &"buttons": People.short("Remove", _does.bind(Ui.game.dismiss.bind(one.id))) })) if _found.moderators \
+			else [People.nobody("None yet. Interact with someone, or find them in the list of players, to pick them.")]) if is_developer else null,
+	]
+
+func render() -> Variant:
+	var refresh := H.every(MenuLists.REFRESH, _read)
+	if not _found: return [H.column([problem()]), refresh]
+	var reports := "Reports (%d)" % _found.reports.size() if _found.reports else "Reports"
+	return [H.column([
+		Tabs.of([
+			[reports, Rows.group("", _found.reports.map(_report) if _found.reports else [People.nobody("Nothing was reported. All is well.")])],
+			["Players", _players()], ["Bans", _measures()], ["Tools", _tools()],
+		], reports if _tab == "Reports" else _tab, _pick, 24),
+		problem(),
+	], 16), refresh]
