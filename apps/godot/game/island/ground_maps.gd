@@ -11,8 +11,7 @@ var side: int
 var heights: ImageTexture
 # The same, but only as exact as pictures can be that are blurred
 var smooth_heights: ImageTexture
-var bare: ImageTexture
-# How far it is to the coast, below which height there's sand, and how deep in the woods it is
+# How far it is to the coast, below which height there's sand, how deep in the woods it is, and how far it is to bare ground
 var about: ImageTexture
 var beaches: ImageTexture
 var clear: ImageTexture
@@ -21,10 +20,10 @@ var clear_image: PackedByteArray
 func make(its_land: Land, pause: Pause) -> void:
 	land = its_land
 	side = land.side()
-	corners = land.terrain_corners()
+	await _measure(pause)
 	heights = _picture(corners, Image.FORMAT_RF)
 	smooth_heights = _picture(corners, Image.FORMAT_RH)
-	bare = _picture(land.bare_corners(), Image.FORMAT_RH)
+	if pause.is_due(): await pause.over()
 	await _ask(pause)
 	clear_image.resize(side * side)
 	clear_image.fill(255)
@@ -36,6 +35,20 @@ func _picture(values: PackedFloat32Array, format: Image.Format) -> ImageTexture:
 	if format != image.get_format(): image.convert(format)
 	return ImageTexture.create_from_image(image)
 
+# This asks the fields of the land for single corners, as `Land` itself would work out those around each of them as well.
+# So many squares in a row are left out at once where they're further out at sea than this, in metres, as it's all deep there
+const BLOCK := 8
+const FAR_OUT := 14.0
+func _measure(pause: Pause) -> void:
+	corners.resize(side * side)
+	corners.fill(Land.SEABED)
+	for first_row in range(0, side, BLOCK):
+		for first in range(0, side, BLOCK):
+			if land.coast_distance((first + BLOCK / 2.0) * Land.CELL - land.half, (first_row + BLOCK / 2.0) * Land.CELL - land.half) > FAR_OUT: continue
+			for row in range(first_row, mini(first_row + BLOCK, side)):
+				for i in range(row * side + first, row * side + mini(first + BLOCK, side)): corners[i] = land._terrain.corner(i)
+			if pause.is_due(): await pause.over()
+
 # Every so many of the island's squares, for what doesn't change much from one to the next
 const EVERY := 2
 # From this deep on the beach is as deep as the ground is, and it's far from land, in metres
@@ -43,6 +56,8 @@ const DEEP := -2.5
 const OUT_AT_SEA := 10.0
 # Nothing grows below this height, in metres
 const DRY := -1.0
+# Far away from any bare ground, in metres
+const GRASSY := 100.0
 func _ask(pause: Pause) -> void:
 	var wide := (side - 1) / EVERY + 1
 	var spots := PackedFloat32Array()
@@ -53,17 +68,20 @@ func _ask(pause: Pause) -> void:
 		var z := row * EVERY * Land.CELL - land.half
 		for column in wide:
 			var i := row * wide + column
-			var height := corners[row * EVERY * side + column * EVERY]
+			var corner := row * EVERY * side + column * EVERY
+			var height := corners[corner]
 			heights_there[i] = height
 			spots[i * 4] = OUT_AT_SEA
+			spots[i * 4 + 3] = GRASSY
 			if height < DEEP: continue
 			var x := column * EVERY * Land.CELL - land.half
-			spots[i * 4] = land.coast_distance(x, z)
+			spots[i * 4] = land._coast.corner(corner)
 			if height > DRY:
 				spots[i * 4 + 1] = Footing.sand_line(land, x, z)
 				spots[i * 4 + 2] = land.woods(x, z)
+				spots[i * 4 + 3] = land._bare.corner(corner)
 			# Above the water it's the same as the ground, other than in the river
-			heights_there[i] = land.beach_height(x, z)
+			heights_there[i] = land._beach.corner(corner)
 		if pause.is_due(): await pause.over()
 	about = _picture(spots, Image.FORMAT_RGBAH)
 	beaches = _picture(heights_there, Image.FORMAT_RH)
@@ -73,7 +91,7 @@ func height(column: int, row: int) -> float: return corners[clampi(row, 0, side 
 
 # Tells a shader with ground.gdshaderinc about all of it
 func tell(material: ShaderMaterial) -> void:
-	var values := { heights = heights, bare = bare, about = about, half_wide = land.half }
+	var values := { heights = heights, about = about, half_wide = land.half }
 	for name: String in values: material.set_shader_parameter(name, values[name])
 
 # Keeps grass away from a spot, by how far a function says it's outside of something there, up to `reach` metres from x and z

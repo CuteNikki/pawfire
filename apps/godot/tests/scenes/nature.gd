@@ -33,9 +33,11 @@ func _ready() -> void:
 		nature.plants = StringName(spec.get("plants", "all"))
 	else: camera.look_at_from_position(Vector3(9, 5, 14), Vector3.UP)
 	visitors = { me = { at = eyes - Vector3.UP * 0.85, speed = 0.0 } }
-	Here.land = StandinLand.new(load("res://tests/standin.res"))
-	add_child(nature)
 	var began := Time.get_ticks_msec()
+	await Here.travel_to(StringName(spec.get("size", Land.HUB_SIZE)), spec.get("seed", Land.HUB_SEED))
+	print("land grown in %d ms" % (Time.get_ticks_msec() - began))
+	add_child(nature)
+	began = Time.get_ticks_msec()
 	await nature.make(Here.land)
 	print("made in %d ms" % (Time.get_ticks_msec() - began))
 	nature.melt(0, 0, 0, 1)
