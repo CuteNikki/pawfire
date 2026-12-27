@@ -9,7 +9,7 @@ var hello: Callable
 signal heard(event: Dictionary, arrived: float)
 # The connection was lost, and is being tried again
 signal lost
-# It's over: they can't come in, were sent out, or the server can't be reached. One of REASONS, or "unreachable".
+# It's over: they can't come in, were sent out, or the server can't be reached. One of REASONS, "sent-out" or "unreachable".
 signal failed(reason: String)
 
 # Waits between tries to reconnect, in ms. After the last one it gives up.
@@ -25,6 +25,10 @@ const REASONS := {
 	Protocol.CLOSE_ELSEWHERE: "elsewhere",
 }
 const UNREACHABLE := "unreachable"
+# Who sent someone out is only in the server's words. Godot forgets the messages that come together with the end of a connection,
+# so what the server says about it right before that is never heard.
+const BY_MODERATOR := "They were sent out"
+const SENT_OUT := "sent-out"
 # How much can arrive between two frames: a few minutes of a full camp, for tabs in the background, which hardly get any
 const HOLDS := 1 << 22
 const HOLDS_PACKETS := 1 << 14
@@ -95,7 +99,7 @@ func step() -> void:
 	while socket == current and current.get_available_packet_count() > 0:
 		var packet := current.get_packet()
 		hear(Protocol.read(packet, current.was_string_packet()), now)
-	if socket == current and state == WebSocketPeer.STATE_CLOSED: closed(current.get_close_code())
+	if socket == current and state == WebSocketPeer.STATE_CLOSED: closed(current.get_close_code(), current.get_close_reason())
 
 func hear(event: Dictionary, now: float) -> void:
 	if event.is_empty(): return
@@ -108,8 +112,9 @@ func hear(event: Dictionary, now: float) -> void:
 		tries = 0
 	heard.emit(event, now)
 
-func closed(code: int) -> void:
+func closed(code: int, why := "") -> void:
 	var reason: String = REASONS.get(code, UNREACHABLE)
+	if reason == "kicked" and why == BY_MODERATOR: reason = SENT_OUT
 	if reason != UNREACHABLE or not was_welcomed or tries >= RETRIES.size():
 		close()
 		failed.emit(reason)

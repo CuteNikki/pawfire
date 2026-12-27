@@ -84,6 +84,11 @@ func invite(id: String) -> bool: return await change("POST", "%s/%s/invite" % [A
 func block(id: String) -> bool: return await change("POST", "%s/%s/block" % [ADDRESS, id])
 func unblock(id: String) -> bool: return await change("DELETE", "%s/%s" % [BLOCKS, id])
 
+# Tells in the chat how one of the above went. It's here, as whoever asked may be closed before there's an answer.
+func tell_after(change: Callable, who: Dictionary, what: String) -> void:
+	if await change.call(): session.chat.add_about(who, what)
+	else: session.chat.fail(FAILED)
+
 # Whether the player has an account. Tells them if they need one.
 func has_account() -> bool:
 	if session.account == "signed-in": return true

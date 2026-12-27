@@ -1,4 +1,4 @@
-class_name Footfalls
+class_name Gait
 extends RefCounted
 ## Counts someone's steps, by how high up they are: every time they come down is one.
 

@@ -1,0 +1,76 @@
+class_name UiPopover
+extends Control
+# Something small on top of everything, next to what opened it: UiPopover.open(button, func() -> Variant: return H..., 200).
+# It goes away with a press next to it, with what goes back, and once `close` is called.
+
+const GAP := 6
+const EDGE := 8
+const MOST_TALL := 520.0
+
+static var opened: UiPopover
+
+var anchor: Control
+var content: Callable
+var width := 0.0
+var kind := &"Popover"
+signal closed
+var _panel := PanelContainer.new()
+var _scroll := UiScroll.new()
+
+static func open(by: Control, shows: Callable, its_width := 0.0, its_kind := &"Popover") -> UiPopover:
+	if opened: opened.close()
+	var popover := UiPopover.new()
+	popover.anchor = by
+	popover.content = shows
+	popover.width = its_width
+	popover.kind = its_kind
+	opened = popover
+	Ui.root.add_child(popover)
+	return popover
+
+func _init() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+
+func _ready() -> void:
+	_panel.theme_type_variation = kind
+	add_child(_panel)
+	_panel.add_child(_scroll)
+	anchor.tree_exiting.connect(close, CONNECT_ONE_SHOT)
+	refresh()
+	_place()
+	# Once the text in it knows how many lines it takes
+	get_tree().process_frame.connect(_place)
+
+# Has it show what's new
+func refresh() -> void:
+	H.fill(_scroll, H.of(UiPopoverContent, {}, content.call()))
+
+func _place() -> void:
+	if not is_instance_valid(anchor): return
+	var room := _panel.get_theme_stylebox(&"panel")
+	var by := anchor.get_global_rect()
+	var inner := _scroll.get_child(0) as Control
+	var wanted := maxf(width, inner.get_combined_minimum_size().x + room.get_minimum_size().x)
+	wanted = minf(wanted, size.x - EDGE * 2)
+	var tall := inner.get_combined_minimum_size().y + room.get_minimum_size().y
+	var below := size.y - by.end.y - GAP - EDGE
+	var above := by.position.y - GAP - EDGE
+	var is_below := minf(tall, MOST_TALL) <= below or below >= above
+	var height := minf(minf(tall, MOST_TALL), below if is_below else above)
+	var at := Vector2(clampf(by.position.x if by.get_center().x < size.x / 2 else by.end.x - wanted, EDGE, size.x - EDGE - wanted), by.end.y + GAP if is_below else by.position.y - GAP - height)
+	_panel.position = at.round()
+	_panel.size = Vector2(wanted, height).ceil()
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed: close()
+
+func _input(event: InputEvent) -> void:
+	if not event.is_action_pressed(&"ui_cancel"): return
+	get_viewport().set_input_as_handled()
+	close()
+
+func close() -> void:
+	if opened == self: opened = null
+	if is_queued_for_deletion(): return
+	if is_instance_valid(anchor) and anchor.is_inside_tree() and anchor.focus_mode != FOCUS_NONE: anchor.grab_focus(Ui.device != &"pad")
+	closed.emit()
+	queue_free()

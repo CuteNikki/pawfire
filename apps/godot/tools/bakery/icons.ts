@@ -29,6 +29,9 @@ for (const name of [...names].sort()) {
   );
   lines.push(`\t&"${kebab(name)}": "${inner.join('')}",`);
 }
+// Discord's, from the button for signing in
+const discord = /<path d='([^']+)'/.exec(await Bun.file(`${GAME}/src/ui/account.tsx`).text())?.[1];
+lines.push(`\t&"discord": "<path fill='white' stroke='none' d='${discord}'/>",`);
 const logos = await Promise.all(['logo', 'logo-dark', 'paw', 'paw-dark', 'paw-lit', 'paw-lit-dark'].map(async (name) => {
   const svg = (await Bun.file(`${GAME}/public/${name}.svg`).text()).replaceAll('"', "'").replace(/\s*\n\s*/g, ' ').trim();
   return `\t&"${name}": "${svg}",`;

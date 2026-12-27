@@ -37,15 +37,17 @@ void vertex() {
 		grows = bare_at(at) >= 0.2 && (clearance * 2.0 - 1.0) * CLEAR_REACH >= 0.02;
 	}
 	float high = 0.0;
+	vec3 about_here = vec3(0.0);
 	if (grows) {
 		high = height_at(at);
-		grows = high >= sand_line(at, coast_at(at)) + 0.13;
+		about_here = about_at(at);
+		grows = high >= about_here.g + 0.13;
 	}
 	own = vec3(0.0);
 	cap = 0.0;
 	if (!grows) VERTEX = vec3(0.0);
 	else {
-		own = in_season(grass_color(at) * INSTANCE_CUSTOM.z, vec3(at.x, high, at.y));
+		own = in_season(grass_color(at, about_here.b) * INSTANCE_CUSTOM.z, vec3(at.x, high, at.y));
 		float tall = INSTANCE_CUSTOM.y + lush * 0.75;
 		matrix[0] *= tall;
 		matrix[1] *= tall;

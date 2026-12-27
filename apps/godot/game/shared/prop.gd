@@ -26,10 +26,13 @@ var shape: int
 ## The boards of a sign, from top to bottom.
 var boards: Array[Board] = []
 
-## What `Surfaces` knows about it, worked out the first time someone comes close.
-var surface: RefCounted
-var ahead := NAN
-var aside := NAN
+## What `Surfaces` knows about it, worked out the first time someone comes close: one of its forms, the sine and cosine of its
+## rotation, how far it reaches from its middle, and how high it is before it was scaled.
+var form := -1
+var ahead: float
+var aside: float
+var reach: float
+var high: float
 
 
 ## A place that a sign tells the way to, for someone who comes from the camp.

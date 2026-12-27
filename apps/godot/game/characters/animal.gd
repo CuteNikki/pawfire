@@ -225,7 +225,7 @@ var _hug: Choreography
 var _expressions := Expressions.new()
 var _beat: Expressions.Beat = Expressions.CALM
 var _blinks: Rounds
-var _feet := Footfalls.new()
+var _feet := Gait.new()
 var _change: Change
 var _action := &"idle"
 var _way := ""

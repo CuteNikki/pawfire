@@ -1,14 +1,6 @@
 class_name LookNames
 # What the options for a character are called, and their colors
 
-const FIRST := {
-	&"species": &"cat", &"coat": &"ginger", &"pattern": &"tabby", &"mark": &"cinnamon", &"eyes": &"leaf", &"other_eye": &"leaf",
-	&"eye_shape": &"round", &"lashes": &"none", &"brows": &"none", &"nose": &"coral", &"mouth": &"cat", &"beans": &"coral",
-	&"cheeks": &"blush", &"blush": &"pink", &"whiskers": &"short", &"neck": &"none", &"neck_color": &"cherry", &"neck_pattern": &"plain",
-	&"neck_mark": &"chalk", &"hat": &"none", &"hat_color": &"pumpkin", &"hat_pattern": &"plain", &"hat_mark": &"chalk",
-	&"clothes": &"none", &"clothes_color": &"lagoon", &"clothes_pattern": &"stripes", &"clothes_mark": &"chalk", &"floatie": &"cherry",
-	&"light": &"lantern", &"light_color": &"cherry",
-}
 const COATS := {
 	&"snow": ["Snow", "#fbf6ee"], &"cream": ["Cream", "#f3dcb8"], &"honey": ["Honey", "#e5b36c"], &"ginger": ["Ginger", "#ea8f48"],
 	&"rose": ["Rose", "#eeb0b4"], &"cinnamon": ["Cinnamon", "#b8693f"], &"cocoa": ["Cocoa", "#7b5142"], &"smoke": ["Smoke", "#a9adb8"],
