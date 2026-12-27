@@ -35,7 +35,7 @@ func _ready() -> void:
 	var spec := Shot.spec
 	Shot.aim(camera)
 	var me := Shot.point([spec.me.x, spec.me.y, spec.me.z])
-	heaven.hour = HOURS[spec.time]
+	heaven.hour = spec.get("hour", HOURS[spec.time])
 	heaven.weather = spec.weather
 	heaven.season = spec.season
 	nature.season = StringName(spec.season)
