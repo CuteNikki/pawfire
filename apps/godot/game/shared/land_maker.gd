@@ -4,6 +4,8 @@ extends RefCounted
 
 const LEVEL := LandBeach.LEVEL
 const STRIDE := Land.STRIDE
+## What the uneven edges of bare ground come from, next to the seed of the island.
+const BARE_SEED := 2
 const TURN := PI * 2
 
 ## Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `MOST` this
@@ -334,7 +336,7 @@ func make() -> void:
 	_settle_ground(bridges)
 	await _breathe(0.75)
 	land._paths = LandPaths.new(_half, land.ways)
-	land._bare = LandBare.new(land, land._paths, _seed + 2)
+	land._bare = LandBare.new(land, land._paths, _seed + BARE_SEED)
 	_place_camp()
 	_count_squares()
 	land._find_planks()
@@ -1109,11 +1111,7 @@ func _place_things() -> void:
 			))
 	await _breathe(0.85)
 	await _scatter(_random_for(7), props)
-	land._nearby.resize(land._cells * land._cells)
-	for i in land._nearby.size():
-		var none: Array[Prop] = []
-		land._nearby[i] = none
-	for prop in props: land._sort(prop)
+	land._sort_props()
 
 
 ## Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air.

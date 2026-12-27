@@ -21,7 +21,8 @@ const EVERY := 2
 const SEEN_WAY := SEEN + (BEND + WIDTH) / 2 + MEETS / 4
 
 var paths: LandPaths
-## Every other of its corners for a picture of it, `picture_side` in a row: those that are further away than `SEEN`, or in the sea, only have about that.
+## Every other of its corners for a picture of it, `picture_side` in a row. Those that are further away than `SEEN`, or in the
+## sea, have that.
 var picture: PackedFloat32Array
 var picture_side: int
 ## The clearings: x, z, how far they reach, how wide their lumps are, and how far they can reach at most.
