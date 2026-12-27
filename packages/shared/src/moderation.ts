@@ -1,5 +1,7 @@
+import type { CampEdit } from './camp-team';
 import type { CampAbout } from './camps';
 import type { Look } from './looks';
+import { MAX_NAME_LENGTH } from './protocol';
 import { cleanText } from './text';
 
 /** Who looks after the whole game, besides the owners of camps after theirs. The later ones can do more. */
@@ -135,8 +137,53 @@ export interface ModerationAnswer {
   moderators: { id: string; name: string; look: Look | null }[];
 }
 
-/** What came of an owner sending someone out of their camp. */
-export type SendOutResult = 'done' | 'gone' | 'staff';
+/** What there is in the history of those who look after the game, and how it can be narrowed down. */
+export const STAFF_ACTIONS = {
+  players: ['measure', 'lift'],
+  reports: ['report'],
+  unseen: ['unseen', 'look-into'],
+  others: ['pick-game-moderator', 'drop-game-moderator', 'announce', 'edit'],
+} as const;
+export type StaffKind = keyof typeof STAFF_ACTIONS;
+export const STAFF_KINDS = Object.keys(STAFF_ACTIONS) as StaffKind[];
+export type StaffAction = (typeof STAFF_ACTIONS)[StaffKind][number];
+
+/** Something that one of them did. */
+export interface StaffEvent {
+  id: string;
+  at: number;
+  action: StaffAction;
+  /** By the name they had. */
+  by: string;
+  /** What was done about someone, and until when, for `measure` and `lift`. */
+  measure: Measure | null;
+  until: number | null;
+  /** Whom it was about, by the name they had. */
+  whom: { name: string; look: Look | null; isGuest: boolean } | null;
+  reason: Reason | null;
+  /** Or what was announced. */
+  note: string;
+  /** Where they were unseen, or what was reported happened. */
+  camp: string | null;
+  /** What was changed about everyone's camp. */
+  edits: CampEdit[];
+}
+
+/** The last things first. `next` is what to ask for the older ones with, if there are any. */
+export interface StaffHistoryAnswer {
+  events: StaffEvent[];
+  next: string | null;
+}
+
+/** Whether someone was called by their name, however it's written. It has to be typed to have them look after the whole game. */
+export const isNameOf = (name: string, typed: string) =>
+  typed.trim() !== '' && cleanText(typed, MAX_NAME_LENGTH).toLowerCase() === name.trim().toLowerCase();
+
+/** What came of having someone look after the whole game: `name` if that's not what they are called. */
+export type PickGameModeratorResult = 'done' | 'gone' | 'guest' | 'name' | 'forbidden';
+
+/** What came of someone being sent out of a camp. Those who help the owner can't do that to each other: `team`. */
+export type SendOutResult = 'done' | 'gone' | 'staff' | 'team';
 /** Someone who can't come to a camp. */
 export interface KeptOut {
   id: string;

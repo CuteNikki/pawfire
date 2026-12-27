@@ -1,11 +1,20 @@
 import type { BunRequest } from 'bun';
 
-import { BROWSER_HEADER, parseBrowser, parseMeasure, parseReport } from '@campfire/shared';
+import {
+  BROWSER_HEADER,
+  cleanText,
+  MAX_NAME_LENGTH,
+  parseBrowser,
+  parseCode,
+  parseMeasure,
+  parseReport,
+  STAFF_KINDS,
+} from '@campfire/shared';
 
 import type { Visitor } from '../accounts/accounts';
 import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
-import type { Camps } from '../camps/camps';
+import type { Place, Team } from '../camps/team';
 import { answer, onlyFrom, safely, type Handler, type Routes } from '../http';
 import type { Doors } from './kept-out';
 import type { Moderation } from './moderation';
@@ -15,8 +24,11 @@ const idOf = (request: BunRequest) => {
   return isId(id) ? id : null;
 };
 
-/** For those who look after the game, for owners at their camp, and for everyone to report someone. */
-export function moderationRoutes(moderation: Moderation, doors: Doors, camps: Camps, visitors: Visitors): Routes {
+/** Where an answer of the history ended: a time and an id. */
+const BEFORE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z [\da-f-]{36}(?:-lift)?$/;
+
+/** For those who look after the game or a camp, and for everyone to report someone. */
+export function moderationRoutes(moderation: Moderation, doors: Doors, team: Team, visitors: Visitors): Routes {
   const { origin } = visitors;
   const isTooOften = countAsking();
   type Handle = (visitor: Visitor, request: BunRequest) => Response | Promise<Response>;
@@ -32,9 +44,37 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, camps: Ca
       visitor.role === 'developer' ? handle(visitor, request) : answer({ error: 'only for developers' }, 403),
     );
   const nobody = () => answer({ error: 'nobody meant' }, 400);
+  const dropGameModerator = onlyFrom(
+    origin,
+    developer(async (visitor, request) => {
+      const id = idOf(request);
+      return id && (await moderation.dropGameModerator(visitor, id)) ? answer({}) : nobody();
+    }),
+  );
+  type HandleAt = (account: string, place: Place, request: BunRequest) => Response | Promise<Response>;
+  /** Only for the owner of a camp and those who help. `mine` is one's own, which no code looks like. */
+  const atCamp = (handle: HandleAt) =>
+    signedIn(visitors, async (account, request) => {
+      const { code: written = '' } = (request as BunRequest<'/:code'>).params;
+      const code = parseCode(written);
+      const place = written === 'mine' || code ? await team.placeOf(account, code) : null;
+      return place ? handle(account, place, request) : answer({ error: 'no such camp' }, 404);
+    });
 
   return {
     '/api/moderation': { GET: safely(staff(async (visitor) => answer(await moderation.answer(visitor)))) },
+    '/api/moderation/history': {
+      GET: safely(
+        staff(async (_, { url }) => {
+          const { searchParams } = new URL(url);
+          const kind = STAFF_KINDS.find((one) => one === searchParams.get('kind')) ?? null;
+          const search = cleanText(searchParams.get('name') ?? '', MAX_NAME_LENGTH);
+          const before = searchParams.get('before');
+          if (before !== null && !BEFORE.test(before)) return answer({ error: 'not a place in it' }, 400);
+          return answer(await moderation.history(kind, search, before));
+        }),
+      ),
+    },
     '/api/moderation/measures': {
       POST: onlyFrom(
         origin,
@@ -78,27 +118,19 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, camps: Ca
         }),
       ),
     },
-    '/api/moderation/moderators': {
+    '/api/moderation/game-moderators': {
       POST: onlyFrom(
         origin,
-        developer(async (_, request) => {
-          const { player } = await readBody(request);
-          if (typeof player !== 'string') return nobody();
-          return answer({ result: (await moderation.appoint(player)) ? 'done' : 'guest' });
+        developer(async (visitor, request) => {
+          const { player, name } = await readBody(request);
+          if (typeof player !== 'string' || typeof name !== 'string') return nobody();
+          return answer({ result: await moderation.pickGameModerator(visitor, player, name) });
         }),
       ),
     },
-    '/api/moderation/moderators/:id': {
-      DELETE: onlyFrom(
-        origin,
-        developer(async (_, request) => {
-          const id = idOf(request);
-          if (!id) return nobody();
-          await moderation.setModerator(id, false);
-          return answer({});
-        }),
-      ),
-    },
+    '/api/moderation/game-moderators/:id': { DELETE: dropGameModerator },
+    // What games from before that ask for. Picking works only in newer ones, where it can't happen by accident.
+    '/api/moderation/moderators/:id': { DELETE: dropGameModerator },
     '/api/reports': {
       POST: onlyFrom(origin, async (request) => {
         const from = (await visitors.accountOf(request)) ?? parseBrowser(request.headers.get(BROWSER_HEADER));
@@ -109,27 +141,59 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, camps: Ca
         return answer({ result: await moderation.report(from, body['player'], because) });
       }),
     },
-    '/api/camps/mine/kept-out': {
-      GET: safely(signedIn(visitors, async (account) => answer({ keptOut: await doors.list(account) }))),
+    '/api/camps/:code/kept-out': {
+      GET: safely(atCamp(async (_, place) => answer({ keptOut: await doors.list(place) }))),
       POST: onlyFrom(
         origin,
-        signedIn(visitors, async (account, request) => {
+        atCamp(async (account, place, request) => {
           const { player, stays } = await readBody(request);
           if (typeof player !== 'string' || typeof stays !== 'boolean') return nobody();
-          const code = (await camps.ownedBy(account))?.code;
-          const camp = code ? await camps.find(code) : null;
-          return answer({ result: camp ? await doors.sendOut(account, camp, player, stays) : 'gone' });
+          return answer({ result: await doors.sendOut(account, place, player, stays) });
         }),
       ),
     },
-    '/api/camps/mine/kept-out/:id': {
+    '/api/camps/:code/kept-out/:id': {
       DELETE: onlyFrom(
         origin,
-        signedIn(visitors, async (account, request) => {
+        atCamp(async (account, place, request) => {
           const id = idOf(request);
           if (!id) return nobody();
-          await doors.letIn(account, id);
+          await doors.letIn(account, place, id);
           return answer({});
+        }),
+      ),
+    },
+    '/api/camps/:code/camp-moderators': {
+      GET: safely(atCamp(async (_, place) => answer({ campModerators: await team.campModerators(place) }))),
+      POST: onlyFrom(
+        origin,
+        atCamp(async (account, place, request) => {
+          const { player } = await readBody(request);
+          if (typeof player !== 'string') return nobody();
+          return answer({ result: await team.pickCampModerator(account, place, player) });
+        }),
+      ),
+    },
+    '/api/camps/:code/camp-moderators/:id': {
+      DELETE: onlyFrom(
+        origin,
+        atCamp(async (account, place, request) => {
+          // Those who help can stop doing so
+          if ((request as BunRequest<'/:id'>).params.id === 'me') {
+            await team.resign(account, place);
+            return answer({});
+          }
+          const id = idOf(request);
+          return id && (await team.dropCampModerator(account, place, id)) ? answer({}) : nobody();
+        }),
+      ),
+    },
+    '/api/camps/:code/history': {
+      GET: safely(
+        atCamp(async (_, place, { url }) => {
+          const before = new URL(url).searchParams.get('before');
+          if (before !== null && !isId(before)) return answer({ error: 'not a place in it' }, 400);
+          return answer(await team.read(place, before));
         }),
       ),
     },

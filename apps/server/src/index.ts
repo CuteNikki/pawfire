@@ -16,9 +16,11 @@ import { readDevelopers, setUpAccounts } from './accounts';
 import type { Visitor } from './accounts/accounts';
 import { addressOf } from './address';
 import type { Camp } from './camps/camp';
+import { CampHistory } from './camps/camp-history';
 import { CampStore } from './camps/camp-store';
 import { Camps } from './camps/camps';
 import { campRoutes } from './camps/routes';
+import { Team } from './camps/team';
 import { openDatabase } from './database';
 import { openFiles } from './files';
 import { FriendStore } from './friends/friend-store';
@@ -77,8 +79,10 @@ const { routes, visitors } = setUpAccounts(Bun.env, database);
 const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
-const doors = database && moderation && new Doors(database, moderation);
-const camps = new Camps(database && new CampStore(database), visitors !== null);
+const campStore = database && new CampStore(database);
+const camps = new Camps(campStore, visitors !== null);
+const team = database && campStore && moderation && new Team(camps, campStore, new CampHistory(database), moderation);
+const doors = database && moderation && team && new Doors(database, moderation, team);
 
 /** Where each account plays, which is only one place at a time. */
 const seats = new Seats();
@@ -97,6 +101,14 @@ const parties =
       })
       .then((pass) => send({ type: 'party-voice', party, member, ...pass }));
   });
+if (friends && team) {
+  // Whoever is blocked doesn't help with a camp anymore, and shares no party
+  const { onBlocked } = friends;
+  friends.onBlocked = (account, other) => {
+    onBlocked(account, other);
+    team.forget(account, other).catch((error: unknown) => console.error('Doing without someone:', error));
+  };
+}
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
 if (moderation) {
@@ -255,7 +267,7 @@ const server = Bun.serve<SocketData>({
     ...campRoutes(camps, visitors),
     ...(friends && visitors && friendRoutes(friends, visitors)),
     ...(parties && visitors && partyRoutes(parties, visitors)),
-    ...(moderation && doors && visitors && moderationRoutes(moderation, doors, camps, visitors)),
+    ...(moderation && doors && team && visitors && moderationRoutes(moderation, doors, team, visitors)),
   },
   // Nobody sends more than their characters
   maxRequestBodySize: 65_536,
@@ -373,6 +385,7 @@ moderation?.goOn();
 setInterval(() => {
   camps.goOn();
   moderation?.goOn();
+  team?.goOn();
   parties?.goOn();
 }, 1000);
 

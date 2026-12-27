@@ -1,6 +1,14 @@
-import { changeSky, openSky, type CampDetails, type CampListing, type OwnCamp, type SkyChange } from '@campfire/shared';
+import {
+  changeSky,
+  openSky,
+  type CampDetails,
+  type CampEdit,
+  type CampListing,
+  type OwnCamp,
+  type SkyChange,
+} from '@campfire/shared';
 
-import { Camp } from './camp';
+import { Camp, type Editor } from './camp';
 import { CampKeeper } from './camp-keeper';
 import type { CampStore, StoredCamp } from './camp-store';
 
@@ -8,6 +16,8 @@ import type { CampStore, StoredCamp } from './camp-store';
 const LINGERS = 60_000;
 
 interface OpenCamp {
+  /** In the database. */
+  id: string;
   camp: Camp;
   owner: string;
   keeper: CampKeeper;
@@ -27,6 +37,8 @@ export class Camps {
 
   /** Hears when a camp's owner has turned the voice chat there on. */
   onVoice: (camp: Camp) => void = () => {};
+  /** Hears what was changed at someone's camp, by its id in the database, or at everyone's without one. */
+  onEdit: (id: string | null, by: Editor, edits: CampEdit[]) => void = () => {};
 
   /** Without accounts nobody can own a camp, and anyone can change the only one there is. */
   constructor(
@@ -35,6 +47,7 @@ export class Camps {
     private now: () => number = () => performance.now(),
   ) {
     const camp = new Camp(undefined, undefined, undefined, undefined, hasAccounts ? 'nobody' : 'anyone');
+    camp.onEdit = (by, edits) => this.onEdit(null, by, edits);
     this.everyones = camp;
     this.everyonesKeeper =
       store &&
@@ -67,12 +80,22 @@ export class Camps {
     return opened;
   }
 
-  private openStored({ id, owner, about, sky }: StoredCamp): OpenCamp {
-    const camp = new Camp(undefined, undefined, undefined, about, { account: owner });
+  private openStored({ id, owner, campModerators, about, sky }: StoredCamp): OpenCamp {
+    const camp = new Camp(undefined, undefined, undefined, about, { account: owner }, new Set(campModerators));
     camp.restoreSky(sky);
+    camp.onEdit = (by, edits) => this.onEdit(id, by, edits);
     camp.onVoice = () => this.onVoice(camp);
     const keeper = new CampKeeper(camp, async () => this.store?.save(id, camp.about, camp.savedSky()));
-    return { camp, owner, keeper, lastUsed: this.now() };
+    return { id, camp, owner, keeper, lastUsed: this.now() };
+  }
+
+  /** A camp that someone looks after, with its id in the database: their own without a code. Null if they don't. */
+  async lookedAfterBy(account: string, code: string | null) {
+    const found = code ?? (await this.ownedBy(account))?.code;
+    const camp = found ? await this.find(found) : null;
+    const rank = camp?.rankOf(account);
+    const open = found && this.open.get(found);
+    return camp && rank && open ? { id: open.id, camp, rank } : null;
   }
 
   /** Those that anyone can join: everyone's first, and then where the most are. */

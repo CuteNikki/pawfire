@@ -1,3 +1,4 @@
+export * from './camp-team';
 export * from './camps';
 export * from './collection';
 export * from './cooking';
