@@ -15,7 +15,7 @@ func render() -> Variant:
 		problem(),
 		People.section("Want to be friends", state.friends.asking.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, H.view(AskingRow, { &"one": one, &"run": run })))),
 		People.section("%d of %d online" % [online, friends.size()], friends.map(func(one: Dictionary) -> Dictionary: return H.keyed(one.id, H.view(FriendRow, { &"friend": one, &"run": run, &"join": props.join, &"write": props.write })))) if friends \
-			else H.text("No friends here yet. Walk up to someone at a camp and interact with them to ask, or find them in the list of players.", &"Muted"),
+			else H.text("No friends here yet. Walk up to someone at a camp and interact with them to ask, or find them in the list of players.", &"MutedLarge"),
 		People.section("Asked", state.friends.asked.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
 			&"status": "Hasn't answered yet",
 			&"buttons": H.button("", &"IconButton", run.bind(Ui.game.drop_friend.bind(one.id)), { &"icon": &"x", &"tooltip_text": "Take it back", &"accessibility_name": "Don't ask %s anymore" % one.name }),

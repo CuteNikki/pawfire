@@ -49,7 +49,7 @@ func _input(event: InputEvent) -> void:
 
 func _badge(words: String, at: Vector2, back: StyleBox, ink: Color, room: float, high: float) -> void:
 	var font := get_theme_font(&"font", &"SmallInk")
-	var letters := UiTheme.TEXT_SMALL - 1
+	var letters := UiTheme.TEXT_SMALL
 	var wide := maxf(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x, high - room * 2)
 	var box := Rect2(at - Vector2(wide + room * 2, 0), Vector2(wide + room * 2, high))
 	draw_style_box(back, box)
@@ -57,5 +57,6 @@ func _badge(words: String, at: Vector2, back: StyleBox, ink: Color, room: float,
 
 func _draw() -> void:
 	const OUT := 4.0
-	if corner: _badge(corner, size + Vector2(OUT, OUT + 2 - 16), UiTheme.lined(UiTheme.box(Ui.color(&"muted"), 4), Ui.color(&"input")), Ui.color(&"muted-foreground"), 4, 16)
+	const KEY_HIGH := 17.0
+	if corner: _badge(corner, size + Vector2(OUT, OUT + 2 - KEY_HIGH), UiTheme.lined(UiTheme.box(Ui.color(&"muted"), 4), Ui.color(&"input")), Ui.color(&"muted-foreground"), 5, KEY_HIGH)
 	if count: _badge(str(count), Vector2(size.x + OUT, -OUT), UiTheme.box(Ui.color(&"primary"), UiTheme.ROUND), Ui.color(&"primary-foreground"), 5, 20)

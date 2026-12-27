@@ -9,7 +9,7 @@ const LEARNED := "user://threw-snowball"
 const TALKS := {
 	&"near": { label = "Talk", action = &"talk", on = &"mic", off = &"mic-off" }, &"party": { label = "Talk to your party", action = &"party", on = &"headset", off = &"headset" },
 }
-const ROW := 40.0
+const ROW := 36.0
 const TICK := 0.5
 
 # What the chat has to leave free at the top for fingers

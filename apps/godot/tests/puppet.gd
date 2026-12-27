@@ -14,6 +14,10 @@ extends Node
 #   do: "world.player.stop_emote()"     anything else, worked out with `world` and what's static, and its answer is in `told`
 # What the game did since the page last asked is in `window.sounds`, a list in JSON, one for every sound that was played, and
 # `window.told` has the rest: where everything is, and how loud what goes on is.
+#   state: { account = "guest" }     as in game/ui/ui_state.gd
+#   find: "Settings"     where a button with that name is, as `window.found`, or a field with that text in it
+#   words: true     everything there is to read, as `window.words`
+#   offers: { ... }     what's offered or a neighbor, held against the world changing it: the same as `state`, again every frame
 
 var world: World
 var _cast := preload("res://tests/cast.gd").new()
@@ -36,7 +40,9 @@ func _ready() -> void:
 		var side: float = 0.0 if place == null else (ears.basis.inverse() * (place - ears.position)).x / maxf(2.0, ears.position.distance_to(place))
 		_page.sounds.push(JSON.stringify({ at = Time.get_ticks_msec(), name = name, volume = volume, pitch = pitch, side = side })))
 
-func _process(_seconds: float) -> void: if _fov: world.orbit.camera.fov = _fov
+func _process(_seconds: float) -> void:
+	if _fov: world.orbit.camera.fov = _fov
+	if _held: _change(_held)
 
 func _do(what: Dictionary) -> void:
 	if what.has("settings"): Settings.change(what.settings, false)
@@ -61,6 +67,10 @@ func _do(what: Dictionary) -> void:
 	if what.has("cast"):
 		_cast.show_all(what.cast)
 		JavaScriptBridge.get_interface("window").told = JSON.stringify(_cast.numbers())
+	if what.has("state"): _change(what.state)
+	if what.has("offers"): _held = what.offers if what.offers else {}
+	if what.has("find"): _tell("found", _find(what.find))
+	if what.has("words"): _tell("words", _words(Ui.root.get_parent()))
 	if what.has("join"):
 		world.session.update({ my_name = str(what.join) })
 		world.session.join()
@@ -101,3 +111,66 @@ func _told() -> Dictionary:
 		loops = loops, chat = UiState.the.chat.slice(-3).map(func(line: Dictionary) -> String: return line.title + "|" + "".join(line.parts.map(func(part: Dictionary) -> String: return str(part.get("text", part))))),
 		board = str(UiState.the.board), held = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED,
 	}
+
+# What the interface shows, as whatever each of it is
+func _change(to: Dictionary) -> void:
+	var changes: Dictionary[StringName, Variant] = {}
+	for part: String in to:
+		var before: Variant = UiState.the.get(part)
+		var next: Variant = to[part]
+		if before is StringName: next = StringName(next if next else "")
+		elif before is String and next == null: next = ""
+		elif before is Dictionary and next == null: next = {}
+		elif before is int: next = int(next)
+		changes[StringName(part)] = next
+	UiState.the.change(changes)
+
+var _held := {}
+
+func _tell(what: String, found: Variant) -> void: JavaScriptBridge.eval("window.%s = %s" % [what, JSON.stringify(found)])
+
+# The last one with a name that begins like that, which is the one on top
+func _find(wanted: String) -> Variant:
+	var found: Control = null
+	for one: Node in Ui.root.find_children("*", "Control", true, false):
+		if not one is Control or not one.is_visible_in_tree(): continue
+		var is_it: bool = one is BaseButton and (one.accessibility_name.begins_with(wanted) or one.text == wanted)
+		if is_it or one is LineEdit and wanted in [one.placeholder_text, one.text] or one is Slider and one.accessibility_name == wanted: found = one
+	if not found: return null
+	var node := found.get_parent()
+	while node:
+		if node is ScrollContainer: node.ensure_control_visible(found)
+		node = node.get_parent()
+	var rect := found.get_global_rect()
+	return [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
+
+# [what, x, y, width, height, how large it's written, its color] of each line that can be seen
+func _words(node: Node) -> Array:
+	var found := []
+	for one: Node in node.find_children("*", "Control", true, false):
+		if not one.is_visible_in_tree(): continue
+		var text := ""
+		var color := Color.WHITE
+		var high := 0
+		var rect: Rect2 = one.get_global_rect()
+		if one is Label or one is Button or one is LineEdit:
+			text = one.text
+			if one is LineEdit and not text: text = one.placeholder_text
+			color = one.get_theme_color(&"font_color")
+			high = one.get_theme_font_size(&"font_size")
+			var wide: float = one.get_theme_font(&"font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+			if one is Button and text: rect = Rect2(rect.get_center() - Vector2(wide, high) / 2, Vector2(wide, high))
+			if one is Label and text:
+				var first: Rect2 = one.get_character_bounds(0)
+				rect = Rect2(rect.position + first.position, Vector2(minf(wide, rect.size.x), first.size.y))
+		elif one is RichTextLabel:
+			text = one.get_parsed_text()
+			high = one.get_theme_font_size(&"normal_font_size")
+		if not text or rect.size.y <= 0: continue
+		var parent: Node = one.get_parent()
+		var is_seen := true
+		while parent:
+			if parent is ScrollContainer and not parent.get_global_rect().intersects(rect): is_seen = false
+			parent = parent.get_parent()
+		if is_seen: found.append([text, roundf(rect.position.x), roundf(rect.position.y), roundf(rect.size.x), roundf(rect.size.y), high, color.to_html(false)])
+	return found

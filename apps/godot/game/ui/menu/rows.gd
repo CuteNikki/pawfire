@@ -3,10 +3,14 @@ class_name Rows
 
 # What there is to pick or drag, next to its name
 const WIDE := 320
-const NARROWEST := 700
+const NARROWEST := 560
 
 # Whether there's room for that next to the name
 static func is_wide() -> bool: return Ui.size.x >= NARROWEST and not UiState.the.is_in_menu()
+
+# The narrowest phones have less of everything
+static func is_tight() -> bool: return Ui.size.x < 346
+static func side() -> float: return 12.0 if is_tight() else 16.0
 
 # Those that belong together. `more` may have `about`, for what to know about all of them, and a `button` next to the title.
 static func group(title: String, children: Array, more := {}) -> Dictionary:
@@ -14,7 +18,7 @@ static func group(title: String, children: Array, more := {}) -> Dictionary:
 	var shown := _flat(children)
 	for i in shown.size(): rows.append([H.line() if i > 0 else null, shown[i]])
 	return H.column([
-		H.row([H.label(title, &"Bold", { &"size_flags_horizontal": H.FILL }), more.get(&"button")], 16, { &"custom_minimum_size": Vector2(0, 24) }) if title else null,
+		H.row([H.label(title, &"BoldLarge", { &"size_flags_horizontal": H.FILL }), more.get(&"button")], 16, { &"custom_minimum_size": Vector2(0, 24) }) if title else null,
 		more.get(&"about"),
 		H.panel(&"Group", H.column(rows, 0)),
 	], 8)
@@ -26,7 +30,7 @@ static func _flat(children: Array) -> Array:
 		elif one != null: found.append(one)
 	return found
 
-static func inset(inner: Variant, down := 10) -> Dictionary: return H.room(Vector4(16 if Ui.size.x >= 360 else 12, down, 16 if Ui.size.x >= 360 else 12, down), inner)
+static func inset(inner: Variant, down := 10) -> Dictionary: return H.room(Vector4(side(), down, side(), down), inner)
 
 static func _name(label: String, about := "") -> Dictionary:
 	return H.column([H.text(label, &"Bold"), H.text(about, &"Muted") if about else null], 2, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })
@@ -36,7 +40,9 @@ static func row(label: String, children: Variant) -> Dictionary:
 	return inset(H.row([H.label(label, &"Bold", { &"size_flags_horizontal": H.FILL }), children], 16, { &"custom_minimum_size": Vector2(0, 36) }), 6)
 
 # Something to do, with a button for it at the end
-static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_name(label, about), button], 16))
+static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_low(_name(label, about)), H.of(VBoxContainer, {}, button)], 16))
+# As far from the line above as in rows with a switch
+static func _low(name: Dictionary, below := 4) -> Dictionary: return H.room(Vector4(0, 4, 0, below), name, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })
 
 # On or off. All of the row turns it.
 static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false) -> Dictionary:
@@ -48,10 +54,10 @@ static func switch_row(label: String, value: bool, on_change: Callable, about :=
 # Anything else to pick from or to do, as wide as in the rows around it
 static func wide_row(label: String, children: Variant, about := "", is_off := false) -> Dictionary:
 	var set_on := { &"modulate": Color(1, 1, 1, 0.4 if is_off else 1.0) }
-	if not is_wide(): return inset(H.column([_name(label, about), children], 8, set_on))
-	return inset(H.row([_name(label, about), H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE })], 24, set_on.merged({ &"custom_minimum_size": Vector2(0, 36) })))
+	if not is_wide(): return inset(H.column([_low(_name(label, about), 0), children], 8, set_on))
+	return inset(H.row([_low(_name(label, about)), H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE })], 24, set_on.merged({ &"custom_minimum_size": Vector2(0, 36) })))
 
-static func _columns(options: Array) -> int: return { 2: 2, 4: 4, 7: 4 if is_wide() else 3, 8: 4 }.get(options.size(), 3)
+static func _columns(options: Array) -> int: return { 2: 2, 4: 4, 7: 4 if is_wide() else 3, 8: 3 if is_tight() else 4 }.get(options.size(), 3)
 
 # Buttons around which there's a track. `is_on` tells which are picked.
 static func track(options: Array, names: Dictionary, is_on: Callable, on_press: Callable, is_off := func(_option: Variant) -> bool: return false) -> Dictionary:

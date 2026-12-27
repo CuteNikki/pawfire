@@ -31,10 +31,11 @@ func _notification(what: int) -> void:
 
 func _draw() -> void:
 	var middle := size / 2
+	# The line is around it, in the gap to the next one
 	var reach := minf(size.x, size.y) / 2
 	var line := PICKED_LINE if is_picked else LINE
-	draw_circle(middle, reach - line / 2, Ui.color(&"primary") if is_picked else Ui.color(&"ring" if is_hovered() else &"input"), false, line, true)
-	var inner := reach - PICKED_LINE - LINE
+	draw_circle(middle, reach + line / 2, Ui.color(&"primary") if is_picked else Ui.color(&"ring" if is_hovered() else &"input"), false, line, true)
+	var inner := reach - LINE
 	draw_circle(middle, inner, Ui.color(&"accent") if look else paint, true, -1, true)
 	if not look: return
 	var picture := Ui.game.picture_of(look, queue_redraw)

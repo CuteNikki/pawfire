@@ -32,7 +32,7 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	for tag: String in camp.tags: facts.append(TAG_NAMES[tag])
 	var fact := func(icon: StringName, text: String) -> Dictionary: return H.row([H.icon(icon, 14, &"muted-foreground"), H.label(text, &"Muted")], 4)
 	var kept := []
-	var button := H.button("", &"Outline", func() -> void: props.join.call(target_of(camp)), {
+	var button := H.button("", &"CampHere" if is_here else &"CampButton", func() -> void: props.join.call(target_of(camp)), {
 		&"size_flags_horizontal": H.FILL, &"disabled": is_here, &"accessibility_name": camp.name,
 	}.merged({} if is_here else { &"is_off": state.is_busy() or is_full or (camp.accountsOnly and state.is_guest()) }), H.column([
 		H.row([
@@ -48,7 +48,7 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 			fact.call(&"tree-palm", ISLAND_NAMES[camp.island] + " island"),
 		]),
 	], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }))
-	var peek := H.made(H.button("", &"Outline", func() -> void: _peek(camp, kept), { &"icon": &"map", &"least": Vector2(40, 40), &"tooltip_text": "Look at the map", &"accessibility_name": "Map of " + camp.name }), func(node: Node) -> void: kept.append(node))
+	var peek := H.made(H.button("", &"Outline", func() -> void: _peek(camp, kept), { &"icon": &"map", &"least": Vector2(36, 36), &"theme_type_variation": &"CampMap", &"tooltip_text": "Look at the map", &"accessibility_name": "Map of " + camp.name }), func(node: Node) -> void: kept.append(node))
 	return H.keyed(camp.code, H.row([button, peek]))
 
 func _join_code() -> void:
@@ -71,17 +71,17 @@ func render() -> Variant:
 	if state.account and props.make.is_valid():
 		var inner := _row(mine, true) if mine else H.button("Sign in to make your own", &"Outline", props.make, { &"least": Vector2(0, 56) }) if state.is_guest() \
 			else H.button("Make your own camp", &"Outline", props.make, { &"icon": &"tent", &"least": Vector2(0, 56), &"is_off": answer.is_empty() })
-		own = H.column([H.label("Your camp", &"Bold"), inner])
+		own = H.column([H.label("Your camp", &"BoldLarge"), inner])
 	var open: Array = answer.get("camps", []).filter(func(one: Dictionary) -> bool: return one.code == null or not mine or one.code != mine.code)
 	return [UiScroll.around([
 		H.text(problem, &"Problem") if problem else null,
 		own,
 		H.column([
-			H.label("Open camps", &"Bold"),
+			H.label("Open camps", &"BoldLarge"),
 			open.map(func(camp: Dictionary) -> Dictionary: return _row(camp, false)) if answer else H.panel(&"Muted", null, { &"custom_minimum_size": Vector2(0, 86) }),
 		]),
 		H.column([
-			H.label("Join with a code", &"Bold"),
+			H.label("Join with a code", &"BoldLarge"),
 			H.row([
 				H.of(UiField, { &"shown": _typed, &"placeholder_text": "Code", &"max_length": Camps.CODE_LENGTH * 2, &"accessibility_name": "Join with a code" }, null, { &"typed": _type, &"sent": _join_code }),
 				H.button("Join", &"Outline", _join_code, { &"is_off": state.is_busy() or not _typed.strip_edges() }),

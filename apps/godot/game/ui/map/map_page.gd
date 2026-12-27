@@ -21,6 +21,9 @@ const NAME := 0.019
 const NAME_LEAST := 8.0
 const NAME_MOST := 12.0
 const EDGE := 8.0
+const GAP := 6.0
+# From here on a more detailed picture is worth it
+const DETAILED := 1.3
 
 # What the window shows: how much larger the map is, and where its top left corner is, in parts of the window
 var _zoom := LEAST
@@ -54,7 +57,7 @@ func _init() -> void:
 	_frame.add_child(_over)
 	for button: Array in [[_closer, &"plus", "Closer", STEP], [_further, &"minus", "Further away", 1 / STEP]]:
 		var one: UiButton = button[0]
-		one.theme_type_variation = &"Round"
+		one.theme_type_variation = &"RoundPlain"
 		one.icon = UiIcon.of(button[1])
 		one.tooltip_text = button[2]
 		one.accessibility_name = button[2]
@@ -73,6 +76,8 @@ func _ready() -> void:
 		for spot in land.spots: if spot.is_apart: _add_place(Way.GOAL_NAMES[spot.kind], spot)
 	_fit()
 
+func _exit_tree() -> void: if Here.land: Ui.game.sharpen_island(Here.land.size, Here.land.seed, false)
+
 func _add_place(name: String, at: Point) -> void: _places.append({ name = name, at = part_of(at.x, at.z) })
 
 # Where something is on the map, in parts of its width. The middle is the fire, and north is up.
@@ -88,14 +93,16 @@ func _fit() -> void:
 	_frame.position = Vector2(roundf((size.x - side) / 2), 0)
 	var button := _closer.get_combined_minimum_size()
 	_further.position = _frame.position + Vector2(side, side) - button - Vector2(EDGE, EDGE)
-	_closer.position = _further.position - Vector2(0, button.y + EDGE)
+	_closer.position = _further.position - Vector2(0, button.y + GAP)
 	_show()
 
 func _show() -> void:
 	_map.position = _at * _frame.size
 	_map.size = _frame.size * _zoom
-	_closer.is_off = _wanted_zoom >= MOST
-	_further.is_off = _wanted_zoom <= LEAST
+	# They stay as they are, only what's on them fades
+	_closer.disabled = _wanted_zoom >= MOST
+	_further.disabled = _wanted_zoom <= LEAST
+	_frame.mouse_default_cursor_shape = CURSOR_ARROW if _wanted_zoom <= LEAST else CURSOR_DRAG if _is_dragging else CURSOR_POINTING_HAND
 	_over.queue_redraw()
 
 # --- Looking closer
@@ -104,6 +111,7 @@ func _go(zoom: float, at: Vector2, now := false) -> void:
 	_wanted_zoom = clampf(zoom, LEAST, MOST)
 	# There's nothing next to it to see
 	_wanted_at = at.clamp(Vector2(1 - _wanted_zoom, 1 - _wanted_zoom), Vector2.ZERO)
+	if Here.land: Ui.game.sharpen_island(Here.land.size, Here.land.seed, _wanted_zoom > DETAILED)
 	if now or Ui.is_calm:
 		_zoom = _wanted_zoom
 		_at = _wanted_at
