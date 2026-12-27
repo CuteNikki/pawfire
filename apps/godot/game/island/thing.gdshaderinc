@@ -16,7 +16,7 @@ const vec4 KINDS[26] = {
 	vec4(-1.0, 0.5, 0.0, 0.0), // bare
 	vec4(0.5, 1.0, 0.0, 0.0), // snowy floor
 	vec4(-1.0, 0.0, 0.0, 0.0), // stays
-	vec4(-1.0, 0.12, 0.0, 0.0), // bare tent
+	vec4(0.25, 0.12, 0.0, 0.0), // sticks, ropes and flaps of a tent
 	vec4(-1.0, 0.5, 0.0, 0.0), // shines
 	vec4(-1.0, 0.15, 0.06, 0.0), // line
 	vec4(-1.0, 1.0, 0.02, 0.0), // line floor
@@ -26,7 +26,7 @@ const vec4 KINDS[26] = {
 	vec4(-1.0, 0.5, 0.0, 0.12), // glimmers
 	vec4(0.5, 0.0, 0.0, 0.0), // snowy stays
 	vec4(-1.0, 0.0, 0.0, 0.0), // coals
-	vec4(0.35, 0.12, 0.0, 0.0), // cloth
+	vec4(0.15, 0.12, 0.0, 0.0), // cloth
 	vec4(-1.0, 0.12, 0.0, 0.0), // back wall
 	vec4(0.5, 0.5, 0.0, 0.0), // picture
 	vec4(0.5, 0.5, 0.0, 0.12), // snowy glimmers
