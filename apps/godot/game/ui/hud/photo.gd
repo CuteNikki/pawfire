@@ -41,7 +41,12 @@ func _input(event: InputEvent) -> void:
 		_touched_at = Time.get_ticks_msec()
 	elif Time.get_ticks_msec() - _touched_at < TAP and event.position.distance_to(_touched) < MOVES: UiState.the.change({ &"is_photo": false })
 
+# Phones and tablets may have a keyboard as well, but a tap is always there
+static func can_tap() -> bool: return Ui.device == &"touch" or Ui.device == &"keys" and Ui.is_coarse
+
 func render() -> Variant:
 	if not UiState.the.is_photo or not _says: return null
-	var how: String = { &"touch": "Tap the screen", &"keys": "Press " + Keys.name_for(&"photo"), &"pad": "Open the menu" }[Ui.device]
-	return H.panel(&"Sign", H.label(how + " to bring everything back", &"Bold"), { &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })
+	var how: Array = [H.label("Open the menu to bring everything back", &"Bold")]
+	if can_tap(): how = [H.label("Tap the screen to bring everything back", &"Bold")]
+	elif Ui.device == &"keys": how = [H.label("Press", &"Bold"), KeyCap.key(Keys.name_for(&"photo")), H.label("to bring everything back", &"Bold")]
+	return H.panel(&"Sign", H.row(how), { &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })

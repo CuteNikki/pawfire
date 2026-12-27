@@ -31,6 +31,7 @@ func _ready() -> void:
 	ui = GameUi.new()
 	_add_layer(LABELS_LAYER, [_curtain, world.above, world.stick])
 	_add_layer(MENU_LAYER, [ui])
+	ui.changed.connect(world.stick.look_again)
 	add_child(QualityKeeper.new())
 	if FrameReport.is_wanted(): add_child(FrameReport.new())
 	Settings.the.changed.connect(_follow_setting)

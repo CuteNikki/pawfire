@@ -29,8 +29,7 @@ var is_on := false:
 	set(on):
 		if is_on == on: return
 		is_on = on
-		if not on: _let_go()
-		_show()
+		look_again()
 var _finger := -1
 var _middle := Vector2.ZERO
 var _knob := Vector2.ZERO
@@ -40,13 +39,19 @@ func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	resized.connect(_let_go)
 	Settings.the.changed.connect(_follow_setting)
+	UiState.the.changed.connect(func(name: StringName) -> void: if name == &"is_photo": look_again())
 	visible = false
 
 func _follow_setting(name: StringName) -> void: if name in [&"walk_side", &"stick_place", &"touch_size", &"touch_visibility"]: _let_go()
 
-func _show() -> void:
-	visible = is_on and Ui.device == &"touch"
-	queue_redraw()
+# Not in the picture while everything is hidden for a screenshot, where all fingers look around
+func _is_wanted() -> bool: return is_on and Ui.device == &"touch" and not UiState.the.is_photo
+
+# After something has changed that decides whether it's there
+func look_again() -> void:
+	if visible == _is_wanted(): return
+	visible = not visible
+	_let_go()
 
 func _size_now() -> float: return Settings.TOUCH_SIZES[Settings.of(&"touch_size")]
 
@@ -58,7 +63,7 @@ func _corner() -> Vector2:
 # Has to hear of fingers before the camera, which gets those this one leaves. Returns whether it was for this.
 func input(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
-		if visible != (is_on and Ui.device == &"touch"): _show()
+		look_again()
 		if event.pressed: return _grab(event)
 		if event.index != _finger: return false
 		_let_go()
@@ -69,7 +74,7 @@ func input(event: InputEvent) -> bool:
 	return false
 
 func _grab(event: InputEventScreenTouch) -> bool:
-	if not is_on or _finger >= 0: return false
+	if not visible or _finger >= 0: return false
 	var stays: bool = Settings.of(&"stick_place") == &"corner"
 	var middle := _corner() if stays else event.position
 	if stays:

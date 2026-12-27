@@ -26,7 +26,7 @@ static func rows() -> Array:
 	var is_silent := is_guest or is_off
 	var how := func(action: StringName) -> String:
 		if Ui.device == &"touch": return "Push to talk keeps your microphone off until you tap its button."
-		return "Push to talk only turns your microphone on while you hold %s." % (Keys.name_for(action) if Ui.device == &"keys" else "its button")
+		return "Push to talk only turns your microphone on while you hold %s." % ("the %s key" % Keys.name_for(action) if Ui.device == &"keys" else "its button")
 	var talks := { &"push": "Push to talk", &"open": "Always on" }
 	return [
 		Rows.group("Volume", [
