@@ -5,7 +5,6 @@ render_mode skip_vertex_transform, unshaded, blend_premul_alpha, cull_disabled, 
 // and INSTANCE_CUSTOM is the size of the bulb and of its glow in metres, when it twinkles, and which way it only shines, as a turn
 // around y, or -10 for all ways.
 #include "res://game/island/glowing.gdshaderinc"
-#include "res://game/island/see_through.gdshaderinc"
 global uniform float dark;
 
 // How much of their glow is left by day
@@ -25,10 +24,9 @@ void vertex() {
 	core = bulb_size / wide;
 	spot = VERTEX.xy;
 	float beat = INSTANCE_CUSTOM.z;
-	float shown = 1.0 - hidden_at(-middle, 0.5, 0.0);
 	vec3 color = COLOR.rgb;
-	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat)) * shown;
-	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * 1.7 + beat)) * shown * 0.5;
+	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat));
+	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * 1.7 + beat)) * 0.5;
 	if (INSTANCE_CUSTOM.w > -9.0) {
 		// Less and less from the side
 		vec3 way = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
@@ -36,7 +34,7 @@ void vertex() {
 	}
 	// In front of its bulb, and of what that is in, which would hide half of it
 	middle *= 1.0 - 0.15 / max(0.5, -middle.z);
-	VERTEX = shown > 0.0 ? middle + vec3(VERTEX.xy * wide, 0.0) : vec3(0.0);
+	VERTEX = middle + vec3(VERTEX.xy * wide, 0.0);
 }
 
 void fragment() {
