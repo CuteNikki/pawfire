@@ -33,8 +33,9 @@ const VOLUMES: Dictionary[StringName, StringName] = {
 # What isn't heard while the player is somewhere else, unless they want all of it
 const IN_SIGHT: Array[StringName] = [SoundRecipes.NATURE, SoundRecipes.WORLD, SoundRecipes.MUSIC]
 
-# How loud all of it is next to voices, with everything at its loudest: Pawfire's 0.28, and the 4 decibels that its limit adds
-const LOUDNESS := 0.45
+# How loud all of it is together. Files are all equally loud, see `tools/bakery/mastering.ts`: the levels in `SoundRecipes` are right
+# as they are, and this is the one number to change if all of it should be louder or quieter next to voices.
+const LOUDNESS := 1.0
 # The bus all groups go to. Each of those has its own, called as the group.
 const BUS := &"sounds"
 # How quickly volumes change, in seconds

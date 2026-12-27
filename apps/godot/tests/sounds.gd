@@ -28,7 +28,11 @@ func run() -> void:
 
 	# A click in the middle, as loud as it should be
 	var click := await peaks(func() -> void: Sounds.play(&"click"))
-	is_near(click.x, 0.32 * Sounds.MIDDLE * Sounds.LOUDNESS, "a click is as loud as it should be", 0.02)
+	var playback := sounds.cooked(&"click").variants[0].instantiate_playback()
+	playback.start()
+	var highest := 0.0
+	for frame in playback.mix_audio(1.0, 4000): highest = maxf(highest, absf(frame.x))
+	is_near(click.x, highest * SoundRecipes.ALL[&"click"].level * Sounds.MIDDLE * Sounds.LOUDNESS, "a click is as loud as it should be", 0.02)
 	is_near(click.x, click.y, "a click is in the middle", 0.001)
 	Sounds.change({ &"menu_volume": 50 })
 	await wait(1.0)

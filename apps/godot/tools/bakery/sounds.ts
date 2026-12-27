@@ -1,16 +1,21 @@
 // bun tools/bakery/sounds.ts: every sound Pawfire makes with code, worked out once by that code, and its recordings. Those that
 // Godot can't play, as they are Opus, become Vorbis.
+// All of them go through mastering.ts, so that they sound as if they were in the same place.
 // They end up in build/sounds, one folder for each sound, and tools/bakery/sounds.gd makes made/sounds out of them. Run it again
 // after Pawfire's recipes or recordings changed: the same sounds come out as long as they didn't.
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { createRandom } from '../../../pawfire/packages/shared/src';
 import { goAround, RATE, type Samples } from '../../../pawfire/apps/game/src/sound/dsp';
-import { cook, filesOf, recipeOf, SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
+import { cook, filesOf, recipeOf, SOUND_NAMES, type SoundName } from '../../../pawfire/apps/game/src/sound/recipes';
+import { master } from './mastering';
 import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
 
 const ROOT = `${import.meta.dir}/../..`;
 const OUT = `${ROOT}/build/sounds`;
 const RECORDINGS = `${ROOT}/../pawfire/apps/game/src/sound/recordings`;
+/** Those that Pawfire has another one of, by the same names. */
+const OWN = `${import.meta.dir}/recordings`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's too long for QOA is kept, from -1 to 10. */
 const QUALITY = 2;
@@ -89,15 +94,21 @@ export function cutLoop(ear: Samples, rate: number) {
   return goAround(inner.slice(0, (LONGEST_LOOP + OVERLAP) * rate), (OVERLAP * rate) / RATE);
 }
 
-/** A recording as Godot can play it. */
-async function record(file: string, to: string, loops: boolean) {
-  const { codec, rate, ears } = decode(file);
-  if (codec === 'vorbis' && !loops) {
-    await cp(file, `${to}.ogg`);
-    return;
-  }
-  await Bun.write(`${to}.wav`, wavOf(loops ? ears.map((ear) => padded(cutLoop(ear, rate), rate)) : ears, rate));
-  await encode(`${to}.wav`);
+/** The recording that Godot has of its own, or else that of Pawfire. */
+export async function fileOf(url: string) {
+  const own = `${OWN}/${basename(url)}`;
+  return (await Bun.file(own).exists()) ? own : new URL(url).pathname;
+}
+
+/** All variants of a sound as they come out of its recipe, for each ear, with nothing added at the ends of those that go on. */
+export async function variantsOf(name: SoundName) {
+  const files = filesOf(name);
+  const { variants = 1, loops = false } = recipeOf(name);
+  if (!files) return { rate: RATE, loops, isMade: true, all: Array.from({ length: variants }, (_, i) => cook(name, i, randomFor(name, i))) };
+  const read = [];
+  for (const file of files.slice(0, FEWER[name])) read.push(decode(await fileOf(file)));
+  const rate = read[0]!.rate;
+  return { rate, loops, isMade: false, all: read.map(({ ears }) => (loops ? ears.map((ear) => cutLoop(ear, rate)) : ears)) };
 }
 
 if (import.meta.main) {
@@ -107,23 +118,17 @@ if (import.meta.main) {
   for (const name of SOUND_NAMES) {
     const folder = `${OUT}/${snake(name)}`;
     await mkdir(folder, { recursive: true });
-    const files = filesOf(name);
-    if (files) {
-      const { loops = false } = recipeOf(name);
-      for (const [i, file] of files.slice(0, FEWER[name]).entries()) await record(new URL(file).pathname, `${folder}/${i}`, loops);
-      continue;
-    }
-    const { variants = 1, loops = false } = recipeOf(name);
-    const all = Array.from({ length: variants }, (_, i) => cook(name, i, randomFor(name, i)));
-    const seconds = all.reduce((sum, [ear]) => sum + (ear?.length ?? 0) / RATE, 0);
-    for (const [i, ears] of all.entries()) {
+    const { rate, loops, isMade, all } = await variantsOf(name);
+    const done = master(name, all, rate, loops, isMade);
+    const seconds = done.reduce((sum, [ear]) => sum + (ear?.length ?? 0) / rate, 0);
+    for (const [i, ears] of done.entries()) {
       const wav = `${folder}/${i}.wav`;
-      await Bun.write(wav, wavOf(loops ? ears.map((ear) => padded(ear)) : ears));
-      if (loops || seconds >= LONG) await encode(wav);
+      await Bun.write(wav, wavOf(loops ? ears.map((ear) => padded(ear, rate)) : ears, rate));
+      if (loops || !isMade || seconds >= LONG) await encode(wav);
     }
   }
   // Where they are from has to stay with them
-  await cp(`${RECORDINGS}/README.md`, `${ROOT}/made/sounds/README.md`);
+  await Bun.write(`${ROOT}/made/sounds/README.md`, `${await Bun.file(`${RECORDINGS}/README.md`).text()}${await Bun.file(`${OWN}/README.md`).text()}`);
   const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/bakery/sounds.gd']);
   console.log(`${stdout}${stderr}`.slice(0, 6000));
 }

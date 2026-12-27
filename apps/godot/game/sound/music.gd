@@ -12,7 +12,7 @@ const SUNRISE := &"sunrise"
 const NIGHTFALL := &"nightfall"
 const SNOW := &"snow"
 # How loud it is next to other sounds, a little quieter than rain
-const LEVEL := 0.4
+const LEVEL := 0.38
 # How long it takes to come and to go, in seconds, and how long someone is on the home screen before it begins
 const COMES := 2.5
 const GOES := 2.5

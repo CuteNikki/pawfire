@@ -43,3 +43,7 @@ What sounds better recorded than made. Those that are in the public domain or CC
 
 Those that go on and on have 0.1 seconds more of themselves at both ends, which the game leaves out: that's where formats such as
 Opus aren't exact.
+
+## Only in the Godot version
+
+These take the place of Pawfire's by the same name. They come from the same recordings and have the same licenses, see above.
