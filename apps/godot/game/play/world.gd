@@ -102,6 +102,7 @@ func _init(its_session: Session) -> void:
 	table = AtTable.new(session)
 	everyone[""] = me
 	for part: Node in [heaven, lamps, me, far_shadows, snowballs, orbit, portraits, finds, maps]: add_child(part)
+	lamps.add(me.lamp.light)
 	above.add(me.tag)
 	_wet_rod(me.angler)
 	player = Player.new(self)
@@ -266,6 +267,7 @@ func _add_other(one: Dictionary) -> void:
 	if others.has(one.id) or not session.motions.has(one.id): return
 	var other := RemoteAvatar.new(one, session.motions[one.id])
 	others[one.id] = other
+	lamps.add(other.lamp.light)
 	everyone[one.id] = other
 	add_child(other)
 	above.add(other.tag)
@@ -283,6 +285,7 @@ func _remove_other(id: String) -> void:
 	if not other: return
 	if other.tag.slot: above.hide_label(AboveWorld.neighbor_slot)
 	above.take_out(other.tag)
+	lamps.remove(other.lamp.light)
 	other.queue_free()
 	others.erase(id)
 	everyone.erase(id)
