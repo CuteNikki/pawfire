@@ -56,7 +56,7 @@ import { Voice } from './voice/voice';
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
   gone: NO_SUCH_CAMP,
-  blocked: "The owner of this camp doesn't let you in.",
+  blocked: "Those who look after this camp don't let you in.",
   guest: 'This camp is only for players with an account. Sign in to join.',
   banned: "You can't play right now.",
   kicked:
