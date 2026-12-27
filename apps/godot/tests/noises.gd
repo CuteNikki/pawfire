@@ -55,7 +55,7 @@ func feet() -> void:
 	is_equal(await since(), ["splash 1.00", "splash_shallow 0.40"], "into the water")
 	noises.plop(near, 0.2)
 	noises.snow(near, &"hits")
-	is_equal(await since(), ["bobber 0.52", "snow 1.20", "landing 0.50"], "a pebble and a snowball")
+	is_equal(await since(), ["bobber 0.52", "snow_hits 1.00"], "a pebble and a snowball")
 
 func doing() -> void:
 	var noises := Noises.new()
@@ -88,8 +88,8 @@ func doing() -> void:
 	is_equal(await tell.call({ meal = &"eat", bites = 1 }), ["crunch 1.00"], "a bite")
 	is_equal(await tell.call({ chews = 1 }), ["chew 1.00", "crunch 0.55"], "chews")
 	is_equal(await tell.call({ meal = &"", sticks = 1 }), ["wood 0.40"], "the stick falls")
-	is_equal(await tell.call({ snow = &"scoop", snow_time = 0.0 }), ["snow 0.80"], "snow")
-	is_equal(await tell.call({ snow_time = 0.5 }), ["snow 0.50"], "pressed")
+	is_equal(await tell.call({ snow = &"scoop", snow_time = 0.0 }), ["snow_scoop 1.00"], "snow")
+	is_equal(await tell.call({ snow_time = 0.5 }), ["snow_press 1.00"], "pressed")
 	is_equal(await tell.call({ snow = &"", soaked = &"feet", shaking = 0.9 }), ["shake 0.40"], "shakes a foot")
 	is_equal(await tell.call({ shaking = 0.0, floatie = true }), ["floatie 1.00"], "a floatie")
 	is_equal(await tell.call({ afloat = true, strokes = 1, speed = 6.4 }), ["swim 1.00"], "swims")
