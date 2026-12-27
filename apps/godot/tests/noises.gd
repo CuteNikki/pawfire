@@ -56,6 +56,8 @@ func feet() -> void:
 	noises.plop(near, 0.2)
 	noises.snow(near, &"hits")
 	is_equal(await since(), ["bobber 0.52", "snow_hits 1.00"], "a pebble and a snowball")
+	noises.snow(Vector3(17, 0, 0), &"breaks")
+	is_equal(await since(), ["snow_breaks 0.18"], "a snowball where most of them land")
 
 func doing() -> void:
 	var noises := Noises.new()
