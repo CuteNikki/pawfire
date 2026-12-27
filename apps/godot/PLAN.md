@@ -9,6 +9,13 @@ Goal: everything Pawfire can do today, in Godot, for the browser, phones and Ste
 - **Written in Godot:** everything else: poses, faces, movement, islands from a seed, shaders, sky, weather, water, menus, controls, sounds playing, and everything the player does.
 - **The server stays as it is**, so both versions can play together while this one grows.
 
+## How it's put together
+
+- `game/main.gd` is the whole game: `Session` (who plays, what the server says), `World` (`game/play`: what there is to see and do), `Soundscape` (sounds, voices) and `GameUi` (`game/ui`). `PawfireGame` does what the interface asks for, `SessionBridge` shows it what the session knows.
+- `bun tools/play.ts steps.ts` plays it in a hidden browser on a server of its own; `tools/bots.ts` fills the camp. `--frames` as an argument of the game says what each frame is spent on.
+- `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows.
+- `tools/check.py game tests` says what doesn't parse. `tools/compare` compares rules and numbers with Pawfire's own, `tools/shot` compares pictures.
+
 ## Steps
 
 Each one ends with something to play and compare next to Pawfire.
@@ -26,7 +33,7 @@ Each one ends with something to play and compare next to Pawfire.
 
 ## Open
 
-- The browser version loads 23 MB, Pawfire 10.
+- The browser version has to load more than Pawfire, which has 10 MB: measure again now that the old test is out.
 - Voice: only those close by may get it. Done for Linux, waits for the plugin on Windows (NodotProject/godot-livekit#34). No way for consoles yet.
 - Signing in with Discord from a program needs a way back from the browser into the game.
 - Everything new in Pawfire has to come here too until this one takes over.
