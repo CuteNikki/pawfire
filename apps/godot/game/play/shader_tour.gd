@@ -10,6 +10,13 @@ signal progressed(part: float)
 const DONE := "user://shaders"
 # Does it in any case, for tests
 const ALWAYS := "--shader-tour"
+# Where Godot keeps the compiled ones of the world, in a folder for each version of it
+const CACHE := "user://shader_cache/SceneShaderGLES3"
+# What its files are called there, one for each shader, which `tools/shaders/names.gd` writes down
+const NAMES := "res://made/shader-names.bytes"
+# A file of its cache (drivers/gles3/shader_gles3.cpp) that holds none of the four variants of a shader yet
+const HEAD := "GLSC"
+const EMPTY: Array[int] = [3, 4, 0, 0, 0, 0]
 # How long to go on before the loading screen gets its turn, in ms
 const WORKS := 25.0
 
@@ -50,7 +57,23 @@ static func _read(path: String, texts: PackedStringArray, known: Dictionary) -> 
 	texts.append(text)
 	for part in text.split("#include \"").slice(1): _read(part.get_slice("\"", 0), texts, known)
 
+# Godot compiles four variants of every shader for light maps, fog and all kinds of lights, which nothing in the game ever has, and only
+# then what's really drawn. That takes most of the time, unless it finds a file for the shader, even if there's nothing in there. Where a
+# name isn't right anymore, or Godot has another kind of file, that shader only takes longer.
+static func _skip_unused() -> void:
+	var is_same_driver := _done().slice(0, 1) == PackedStringArray([_driver()])
+	for folder in DirAccess.get_directories_at(CACHE):
+		for name in FileAccess.get_file_as_string(NAMES).split("\n", false):
+			var path := CACHE.path_join(folder).path_join(name + ".cache")
+			# Another driver couldn't read what's in there
+			if is_same_driver and FileAccess.file_exists(path): continue
+			var file := FileAccess.open(path, FileAccess.WRITE)
+			if not file: return
+			file.store_buffer(HEAD.to_ascii_buffer())
+			for number in EMPTY: file.store_32(number)
+
 func run(on: Node) -> void:
+	_skip_unused()
 	var gallery := ShaderGallery.new()
 	on.add_child(gallery)
 	var stops := _stops(gallery)
