@@ -2,9 +2,7 @@ class_name Decorations
 extends Node3D
 # What only stands at the camp for part of the year, with everything that moves then: decorations.ts and what's in `festive` of
 # Pawfire. `Things` has one of these. Set `season` whenever it changes: what belongs to it is made over many frames, and only shown
-# once all of it is there.
-#
-# `clock` returns the time in milliseconds that fireworks go by, for everyone to see the same ones: that of the server.
+# once all of it is there. The fireworks of New Year are in game/sky.
 
 const TIED := 4.4
 const CHRISTMAS := { cane = Vector3(0, TIED, -0.36), christmasTree = Vector3(0, TIED / 0.95, 0) }
@@ -59,7 +57,6 @@ class Party:
 
 var land: Land
 var extras: Extras
-var clock := func() -> float: return Time.get_unix_time_from_system() * 1000
 var shows_animals := true
 var fineness := 1.0:
 	set(value):
