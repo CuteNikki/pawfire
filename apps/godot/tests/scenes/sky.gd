@@ -1,0 +1,81 @@
+extends Node3D
+# The sky over a plain ground with a few boxes, for tools/compare/pictures/take.ts, which has the same in Pawfire. Run by itself, a day
+# goes by in half a minute.
+
+const STEP := 0.05
+
+var spec := Shot.spec
+var heaven := Heaven.new()
+var camera := Camera3D.new()
+var eyes := Vector3(0, 0.85, 0)
+# How often to say how long its frames take, in frames
+const REPORTS := 300
+
+# A round island
+class Round:
+	const WIDE := 60.0
+	func coast_distance(x: float, z: float) -> float: return Vector2(x, z).length() - WIDE
+
+func _ready() -> void:
+	heaven.land = Round.new()
+	add_child(camera)
+	camera.near = 0.1
+	camera.far = 600
+	add_child(heaven)
+	if not Shot.is_taken():
+		camera.look_at_from_position(Vector3(0, 2.4, 5), eyes)
+		make_ground([[0.5, 1.2, 0.5, 0, 0.6, 0, 0.4]], [], [])
+		return
+	Shot.aim(camera)
+	eyes = Shot.point(spec.eyes)
+	if spec.ground: make_ground(spec.boxes, spec.balls, spec.trunks)
+	heaven.set_shadows(spec.shadows, spec.distance)
+	# To try others
+	if spec.has("bias"): heaven.sun.shadow_bias = spec.bias
+	if spec.has("normal_bias"): heaven.sun.shadow_normal_bias = spec.normal_bias
+	heaven.hour = spec.hour
+	heaven.weather = spec.weather
+	heaven.season = spec.season
+	heaven.aurora = spec.aurora
+	if spec.lightning: heaven.lightning = spec.lightning
+	heaven.clouds.shown = spec.clouds
+	var time := 0.0
+	while time < spec.seconds:
+		heaven.update(STEP, eyes, camera)
+		time += STEP
+	add_child(Shot.new())
+
+func _process(seconds: float) -> void:
+	if not Shot.is_taken(): heaven.hour = fmod(heaven.hour + seconds, 24)
+	heaven.update(0.0 if Shot.is_taken() else seconds, eyes, camera)
+
+func make_ground(boxes: Array, balls: Array, trunks: Array) -> void:
+	var sand := PlaneMesh.new()
+	sand.size = Vector2(1000, 1000)
+	add(sand, Vector3.ZERO, "#e5b36c", "res://game/toon.gdshader").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for box: Array in boxes:
+		var shape := BoxMesh.new()
+		shape.size = Vector3(box[0], box[1], box[2])
+		add(shape, Vector3(box[3], box[4], box[5]), "#a8703f", "res://game/toon.gdshader").rotation.y = box[6]
+	for ball: Array in balls:
+		var shape := SphereMesh.new()
+		shape.radius = ball[0]
+		shape.height = ball[0] * 2.0
+		add(shape, Vector3(ball[1], ball[2], ball[3]), "#f2b27a" if ball[4] else "#a8703f", "res://tests/scenes/soft.gdshader" if ball[4] else "res://game/toon.gdshader")
+	for trunk: Array in trunks:
+		var shape := CylinderMesh.new()
+		shape.top_radius = trunk[0]
+		shape.bottom_radius = trunk[0]
+		shape.height = trunk[1]
+		add(shape, Vector3(trunk[2], trunk[1] / 2.0, trunk[3]), "#a8703f", "res://game/toon.gdshader")
+
+func add(shape: Mesh, at: Vector3, color: String, shader: String) -> MeshInstance3D:
+	var paint := ShaderMaterial.new()
+	paint.shader = load(shader)
+	paint.set_shader_parameter("color", Color(color))
+	var node := MeshInstance3D.new()
+	node.mesh = shape
+	node.position = at
+	node.material_override = paint
+	add_child(node)
+	return node

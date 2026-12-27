@@ -1,0 +1,227 @@
+class_name UiTheme
+# How everything looks: Godot's own controls in Pawfire's colors, round corners and fonts. The kinds of each control are theme
+# variations, named below.
+
+const RADIUS_SMALL := 7
+const RADIUS := 11
+const RADIUS_LARGE := 14
+const RADIUS_PANEL := 22
+const ROUND := 100
+
+const TEXT := 14
+const TEXT_SMALL := 12
+const TEXT_LARGE := 16
+
+static func make() -> Theme:
+	var theme := Theme.new()
+	theme.default_font = UiFonts.of(&"sans", 400)
+	theme.default_font_size = TEXT
+	_labels(theme)
+	_buttons(theme)
+	_panels(theme)
+	_fields(theme)
+	_scrolls(theme)
+	return theme
+
+static func box(color: Color, radius: int, room := Vector4.ZERO) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(radius)
+	style.anti_aliasing_size = 1.0 / Ui.density
+	style.content_margin_left = room.x
+	style.content_margin_top = room.y
+	style.content_margin_right = room.z
+	style.content_margin_bottom = room.w
+	return style
+
+static func lined(style: StyleBoxFlat, color: Color, width := 1) -> StyleBoxFlat:
+	style.border_color = color
+	style.set_border_width_all(width)
+	return style
+
+static func shaded(style: StyleBoxFlat, size: int, down: float, alpha := 0.12) -> StyleBoxFlat:
+	style.shadow_color = Color(0, 0, 0, alpha)
+	style.shadow_size = size
+	style.shadow_offset = Vector2(0, down)
+	return style
+
+static func sides(across: float, down: float) -> Vector4: return Vector4(across, down, across, down)
+
+static func _label(theme: Theme, name: StringName, size: int, weight: int, color: StringName, family := &"sans") -> void:
+	theme.set_type_variation(name, &"Label")
+	theme.set_font(&"font", name, UiFonts.of(family, weight))
+	theme.set_font_size(&"font_size", name, size)
+	theme.set_color(&"font_color", name, Ui.color(color))
+
+static func _labels(theme: Theme) -> void:
+	theme.set_color(&"font_color", &"Label", Ui.color(&"foreground"))
+	theme.set_constant(&"line_spacing", &"Label", 0)
+	_label(theme, &"Bold", TEXT, 700, &"foreground")
+	_label(theme, &"BoldLarge", TEXT_LARGE, 700, &"foreground")
+	_label(theme, &"Muted", TEXT, 400, &"muted-foreground")
+	_label(theme, &"MutedBold", TEXT, 700, &"muted-foreground")
+	_label(theme, &"Small", TEXT_SMALL, 400, &"muted-foreground")
+	_label(theme, &"SmallBold", TEXT_SMALL, 700, &"muted-foreground")
+	_label(theme, &"Title", 24, 500, &"foreground", &"display")
+	_label(theme, &"Lead", 18, 600, &"foreground", &"display")
+	_label(theme, &"Problem", TEXT, 600, &"destructive")
+	_label(theme, &"OnPrimary", TEXT, 500, &"primary-foreground")
+	_label(theme, &"OnPrimaryLarge", 20, 700, &"primary-foreground", &"display")
+	# Those of what's seen on top of the world are as large as the player wants
+	var scaled := roundi(TEXT * Ui.text_scale)
+	_label(theme, &"OnTag", scaled, 700, &"tag-foreground")
+	_label(theme, &"Said", scaled, 600, &"card-foreground")
+	_label(theme, &"SaidWarning", scaled, 600, &"white")
+	theme.set_type_variation(&"Chat", &"RichTextLabel")
+	for part: Array in [[&"normal_font", 400], [&"bold_font", 700]]: theme.set_font(part[0], &"RichTextLabel", UiFonts.of(&"sans", part[1]))
+	for part: StringName in [&"normal_font_size", &"bold_font_size"]:
+		theme.set_font_size(part, &"RichTextLabel", TEXT)
+		theme.set_font_size(part, &"Chat", scaled)
+	theme.set_color(&"default_color", &"RichTextLabel", Ui.color(&"foreground"))
+	theme.set_color(&"default_color", &"Chat", Ui.color(&"foreground"))
+
+# A kind of button: its colors as names, or as [name, alpha]
+static func _button(theme: Theme, name: StringName, back: Variant, hover: Variant, ink: StringName, more := {}) -> void:
+	theme.set_type_variation(name, &"Button")
+	var radius: int = more.get(&"radius", RADIUS)
+	var room: Vector4 = more.get(&"room", sides(16, 6))
+	var line: Variant = more.get(&"line")
+	var look := func(color: Variant, alpha := 1.0) -> StyleBoxFlat:
+		var style := box(_paint(color), radius, room)
+		style.bg_color.a *= alpha
+		if line: lined(style, _paint(line))
+		if more.has(&"shadow"): shaded(style, more.shadow, more.shadow / 3.0)
+		return style
+	theme.set_stylebox(&"normal", name, look.call(back))
+	theme.set_stylebox(&"hover", name, look.call(hover))
+	theme.set_stylebox(&"pressed", name, look.call(hover))
+	theme.set_stylebox(&"hover_pressed", name, look.call(hover))
+	theme.set_stylebox(&"disabled", name, look.call(back, 0.5))
+	theme.set_stylebox(&"focus", name, _ring(radius))
+	var hovered: StringName = more.get(&"hover_ink", ink)
+	for state: StringName in [&"", &"_hover", &"_pressed", &"_focus", &"_hover_pressed", &"_disabled"]:
+		var color := Ui.color(hovered if state == &"_hover" else ink, 0.5 if state == &"_disabled" else 1.0)
+		theme.set_color(StringName("font%s_color" % state), name, color)
+		theme.set_color(StringName("icon%s_color" % (state if state else &"_normal")), name, color)
+	theme.set_font(&"font", name, UiFonts.of(more.get(&"family", &"sans"), more.get(&"weight", 700)))
+	theme.set_font_size(&"font_size", name, more.get(&"size", TEXT))
+	theme.set_constant(&"h_separation", name, more.get(&"gap", 8))
+	theme.set_constant(&"icon_max_width", name, more.get(&"icon", 16))
+
+static func _paint(color: Variant) -> Color:
+	if color == null: return Color.TRANSPARENT
+	return Ui.color(color[0], color[1]) if color is Array else Ui.color(color)
+
+# Around what the keys or the controller are at
+static func _ring(radius: int) -> StyleBoxFlat:
+	var ring := box(Color.TRANSPARENT, radius + 3)
+	ring.draw_center = false
+	ring.set_expand_margin_all(3)
+	return lined(ring, Ui.color(&"ring"), 3)
+
+static func _buttons(theme: Theme) -> void:
+	_button(theme, &"Primary", &"primary", [&"primary", 0.9], &"primary-foreground")
+	_button(theme, &"Danger", &"destructive-fill", [&"destructive-fill", 0.9], &"white")
+	_button(theme, &"Outline", &"background", &"accent", &"foreground", { &"line": &"border" })
+	_button(theme, &"Ghost", null, &"accent", &"foreground")
+	_button(theme, &"Main", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": RADIUS_LARGE })
+	_button(theme, &"Entry", &"muted", &"accent", &"foreground", { &"radius": RADIUS_LARGE, &"room": sides(12, 6) })
+	_button(theme, &"FooterEntry", null, &"accent", &"foreground", { &"radius": RADIUS_LARGE, &"room": sides(12, 6) })
+	_button(theme, &"IconButton", null, &"accent", &"muted-foreground", { &"radius": ROUND, &"room": sides(8, 8), &"hover_ink": &"foreground" })
+	# Words to pick one from, inside of a track or next to each other
+	_button(theme, &"Option", null, &"accent", &"foreground", { &"radius": RADIUS, &"room": sides(4, 3), &"weight": 600 })
+	_button(theme, &"OptionOn", &"primary", &"primary", &"primary-foreground", { &"radius": RADIUS, &"room": sides(4, 3), &"weight": 600 })
+	_button(theme, &"Choice", null, &"accent", &"foreground", { &"room": sides(6, 5), &"line": &"input", &"weight": 600 })
+	_button(theme, &"ChoiceOn", &"primary", &"primary", &"primary-foreground", { &"room": sides(6, 5), &"line": &"primary", &"weight": 600 })
+	_button(theme, &"Tab", null, null, &"muted-foreground", { &"room": sides(6, 4), &"hover_ink": &"foreground" })
+	_button(theme, &"TabOn", &"background", &"background", &"foreground", { &"room": sides(6, 4), &"shadow": 2 })
+	_button(theme, &"Kind", null, &"accent", &"muted-foreground", { &"room": sides(10, 5), &"line": &"border", &"weight": 600 })
+	_button(theme, &"KindOn", &"muted", &"accent", &"foreground", { &"room": sides(10, 5), &"line": &"border", &"weight": 600 })
+	# On top of the world
+	_button(theme, &"Round", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"icon": 20, &"shadow": 5 })
+	_button(theme, &"RoundOn", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(10, 10), &"icon": 20, &"shadow": 5 })
+	_button(theme, &"Pill", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": Vector4(8, 6, 14, 6), &"shadow": 5 })
+	# In a list that opens
+	_button(theme, &"Item", null, &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
+	_button(theme, &"Link", null, null, &"primary", { &"room": sides(0, 2) })
+
+static func _panel(theme: Theme, name: StringName, style: StyleBox) -> void:
+	theme.set_type_variation(name, &"PanelContainer")
+	theme.set_stylebox(&"panel", name, style)
+
+static func _panels(theme: Theme) -> void:
+	theme.set_stylebox(&"panel", &"PanelContainer", StyleBoxEmpty.new())
+	var card := func(radius: int, room: float) -> StyleBoxFlat: return lined(box(Ui.color(&"card"), radius, sides(room, room)), Ui.color(&"border"))
+	var is_small := Ui.is_small()
+	_panel(theme, &"Menu", shaded(card.call(RADIUS_PANEL, 16 if is_small else 24), 18, 12))
+	_panel(theme, &"Popover", shaded(card.call(RADIUS, 4), 8, 4))
+	# Settings or players, one below the other
+	_panel(theme, &"Group", lined(box(Color.TRANSPARENT, RADIUS_PANEL, Vector4.ONE), Ui.color(&"border")))
+	_panel(theme, &"Track", box(Ui.color(&"muted"), RADIUS_LARGE, sides(4, 4)))
+	_panel(theme, &"Muted", box(Ui.color(&"muted"), RADIUS_LARGE, sides(12, 10)))
+	_panel(theme, &"Circle", box(Ui.color(&"accent"), ROUND))
+	_panel(theme, &"Alert", box(Ui.color(&"destructive", 0.12), RADIUS_LARGE, sides(12, 10)))
+	_panel(theme, &"KeyCap", lined(box(Ui.color(&"muted"), RADIUS_SMALL, sides(7, 1)), Ui.color(&"input")))
+	_panel(theme, &"Tag", box(Ui.color(&"tag", 0.75), ROUND, sides(10, 3)))
+	_panel(theme, &"Bubble", shaded(box(Ui.color(&"card"), RADIUS_LARGE, sides(12, 6)), 4, 2))
+	_panel(theme, &"BubbleWhisper", shaded(box(Ui.color(&"whisper"), RADIUS_LARGE, sides(12, 6)), 4, 2))
+	_panel(theme, &"BubbleParty", shaded(box(Ui.color(&"party"), RADIUS_LARGE, sides(12, 6)), 4, 2))
+	_panel(theme, &"BubbleWarning", shaded(box(Ui.color(&"destructive-fill"), RADIUS_LARGE, sides(12, 6)), 4, 2))
+	theme.set_stylebox(&"separator", &"HSeparator", _line())
+	theme.set_constant(&"separation", &"HSeparator", 1)
+
+static func _line() -> StyleBoxLine:
+	var line := StyleBoxLine.new()
+	line.color = Ui.color(&"border")
+	line.thickness = 1
+	return line
+
+static func _fields(theme: Theme) -> void:
+	for type: StringName in [&"LineEdit", &"TextEdit"]:
+		var back := Ui.color(&"input", 0.3) if Ui.is_dark else Color.TRANSPARENT
+		theme.set_stylebox(&"normal", type, lined(box(back, RADIUS, sides(12, 6)), Ui.color(&"input")))
+		theme.set_stylebox(&"read_only", type, lined(box(back, RADIUS, sides(12, 6)), Ui.color(&"border")))
+		theme.set_stylebox(&"focus", type, lined(box(Color.TRANSPARENT, RADIUS, sides(12, 6)), Ui.color(&"ring"), 2))
+		theme.set_color(&"font_color", type, Ui.color(&"foreground"))
+		theme.set_color(&"font_placeholder_color", type, Ui.color(&"muted-foreground"))
+		theme.set_color(&"caret_color", type, Ui.color(&"foreground"))
+		theme.set_color(&"selection_color", type, Ui.color(&"primary", 0.35))
+		theme.set_font_size(&"font_size", type, TEXT_LARGE if Ui.is_coarse else TEXT)
+	# The switch
+	for state: Array in [[&"checked", true], [&"unchecked", false], [&"checked_disabled", true], [&"unchecked_disabled", false]]:
+		theme.set_icon(state[0], &"CheckButton", _switch(state[1]))
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]: theme.set_stylebox(state, &"CheckButton", StyleBoxEmpty.new())
+	theme.set_stylebox(&"focus", &"CheckButton", _ring(RADIUS))
+	# The slider
+	var track := box(Ui.color(&"input"), 4, sides(0, 4))
+	var filled := box(Ui.color(&"primary"), 4, sides(0, 4))
+	theme.set_stylebox(&"slider", &"HSlider", track)
+	theme.set_stylebox(&"grabber_area", &"HSlider", filled)
+	theme.set_stylebox(&"grabber_area_highlight", &"HSlider", filled)
+	theme.set_stylebox(&"focus", &"HSlider", _ring(RADIUS))
+	for name: StringName in [&"grabber", &"grabber_highlight", &"grabber_disabled"]: theme.set_icon(name, &"HSlider", _thumb(name == &"grabber_highlight"))
+	theme.set_stylebox(&"background", &"ProgressBar", box(Ui.color(&"muted"), 4))
+	theme.set_stylebox(&"fill", &"ProgressBar", filled)
+
+static func _svg(width: float, height: float, inner: String) -> DPITexture:
+	return DPITexture.create_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='%s' height='%s'>%s</svg>" % [width, height, inner])
+
+static func _hex(color: StringName) -> String: return "#" + Ui.color(color).to_html(false)
+
+static func _switch(is_on: bool) -> DPITexture:
+	var thumb := _hex(&"primary-foreground" if is_on and Ui.is_dark else &"foreground" if Ui.is_dark else &"background")
+	return _svg(32, 18, "<rect width='32' height='18' rx='9' fill='%s'/><circle cx='%d' cy='9' r='8' fill='%s'/>" % [_hex(&"primary" if is_on else &"input"), 23 if is_on else 9, thumb])
+
+static func _thumb(is_lit: bool) -> DPITexture:
+	var glow := "<circle cx='13' cy='13' r='13' fill='%s' fill-opacity='0.5'/>" % _hex(&"ring") if is_lit else ""
+	return _svg(26, 26, glow + "<circle cx='13' cy='13' r='9' fill='%s' stroke='%s' stroke-width='2'/>" % [_hex(&"background"), _hex(&"primary")])
+
+static func _scrolls(theme: Theme) -> void:
+	for type: StringName in [&"VScrollBar", &"HScrollBar"]:
+		theme.set_stylebox(&"scroll", type, box(Color.TRANSPARENT, 3, sides(3, 3)))
+		for state: Array in [[&"grabber", &"input"], [&"grabber_highlight", &"muted-foreground"], [&"grabber_pressed", &"muted-foreground"]]: theme.set_stylebox(state[0], type, box(Ui.color(state[1]), 3, sides(3, 3)))
+	theme.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
+	theme.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())
+	theme.set_stylebox(&"panel", &"TooltipPanel", box(Ui.color(&"tag"), RADIUS_SMALL, sides(8, 4)))
+	theme.set_color(&"font_color", &"TooltipLabel", Ui.color(&"tag-foreground"))
+	theme.set_font_size(&"font_size", &"TooltipLabel", TEXT_SMALL)
