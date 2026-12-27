@@ -7,7 +7,7 @@ const Art := preload("res://tools/bakery/face_art.gd")
 const Drawing := preload("res://tools/bakery/sketch.gd")
 const OUT := "res://made/characters/"
 # How many times finer the fur is drawn than it's kept
-const FINER := 3
+const FINER := 5
 
 func cell(at: Vector2, span: Vector2) -> Drawing:
 	var pixels := FaceCells.CELL.x / span.x
@@ -115,8 +115,12 @@ func layer(number: int) -> void:
 		var to := distances(covers, size, true)
 		var from := distances(covers, size, false)
 		for y in small.y: for x in small.x:
-			var at := (y * FINER + FINER / 2) * size.x + x * FINER + FINER / 2
-			var far := (sqrt(to[at]) - sqrt(from[at])) / fine
+			# The middle of all in there, or edges would go in little steps
+			var sum := 0.0
+			for down in FINER: for right in FINER:
+				var at := (y * FINER + down) * size.x + x * FINER + right
+				sum += sqrt(to[at]) - sqrt(from[at])
+			var far := sum / (FINER * FINER) / fine
 			out[(y * small.x + x) * 2 + channel] = clampi(roundi((far / FaceCells.FUR_FAR * 0.5 + 0.5) * 255.0), 0, 255)
 	layers[number] = Image.create_from_data(small.x, small.y, false, Image.FORMAT_RG8, out)
 
