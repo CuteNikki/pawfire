@@ -335,9 +335,10 @@ try {
       if (!place) console.log(`Godot: no "${name}"`);
       const begins = { name: new RegExp(`^${name.replaceAll(/[^\w ]/g, '.')}`) };
       const [first, ...others] = (['button', 'radio', 'tab', 'switch', 'checkbox'] as const).map((role) => theirs.getByRole(role, begins));
-      const all = others.reduce((some, other) => some.or(other), first!);
+      // Some of what there is to tap is the name of a field
+      const all = others.reduce((some, other) => some.or(other), first!).or(theirs.locator(`label[aria-label="${name}"]`));
       await Promise.all([
-        all.first().click({ timeout: 3000, force: true }).catch(() => console.log(`Pawfire: no "${name}"`)),
+        (isPhone ? all.first().tap({ timeout: 3000, force: true }) : all.first().click({ timeout: 3000, force: true })).catch(() => console.log(`Pawfire: no "${name}"`)),
         place && (isPhone ? mine.touchscreen.tap(...middle(place)) : mine.mouse.click(...middle(place))),
       ]);
     },

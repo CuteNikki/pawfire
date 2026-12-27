@@ -97,9 +97,9 @@ func _do(what: Dictionary) -> void:
 	var answer: Variant = null
 	if what.has("do"):
 		var expression := Expression.new()
-		if expression.parse(what.do, ["world", "Settings", "UiState", "Ui", "Sounds", "Here"]) != OK: answer = expression.get_error_text()
+		if expression.parse(what.do, ["world", "Settings", "UiState", "Ui", "Sounds", "Here", "Computer"]) != OK: answer = expression.get_error_text()
 		else:
-			answer = expression.execute([world, Settings.the, UiState.the, Ui.root, Sounds.the(), Here.land], self)
+			answer = expression.execute([world, Settings.the, UiState.the, Ui.root, Sounds.the(), Here.land, Computer], self)
 			if expression.has_execute_failed(): answer = expression.get_error_text()
 	_page.told = JSON.stringify(_told().merged({ answer = answer if answer is not Object else str(answer) }))
 	if what.has("quiet"): return

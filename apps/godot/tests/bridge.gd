@@ -9,6 +9,7 @@ class Listener extends Connection:
 	func step() -> void: pass
 	func is_open() -> bool: return true
 	func send(event: Dictionary) -> void: said.append(event.duplicate(true))
+	func ping() -> void: said.append({ type = "ping" })
 
 class FakePlayer extends RefCounted:
 	var asked := []
