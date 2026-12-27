@@ -33,13 +33,13 @@ void vertex() {
 	float ends = far * mix(1.0, thins, INSTANCE_CUSTOM.w);
 	grows = grows && distance(at, eye.xz) < ends;
 	if (grows) {
-		vec2 map = on_map(at);
-		grows = texture(bare, map).r >= 0.2 && (texture(clear, map).r * 2.0 - 1.0) * CLEAR_REACH >= 0.02;
+		float clearance = textureLod(clear, on_map(at, vec2(textureSize(clear, 0))), 0.0).r;
+		grows = bare_at(at) >= 0.2 && (clearance * 2.0 - 1.0) * CLEAR_REACH >= 0.02;
 	}
 	float high = 0.0;
 	if (grows) {
 		high = height_at(at);
-		grows = high >= sand_line(at, texture(coast, on_map(at)).r) + 0.13;
+		grows = high >= sand_line(at, coast_at(at)) + 0.13;
 	}
 	own = vec3(0.0);
 	cap = 0.0;

@@ -46,6 +46,6 @@ void fragment() {
 
 	// Their undersides melt into the sky
 	color = mix(behind, color, 0.35 + 0.65 * smoothstep(-2.5, 9.0, up));
-	ALBEDO = screen(color);
+	ALBEDO = unlit(screen(color));
 	ALPHA = 1.0 - haze;
 }

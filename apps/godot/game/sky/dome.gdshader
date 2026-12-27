@@ -1,7 +1,8 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_disabled, depth_draw_opaque, shadows_disabled, fog_disabled;
 // Everything behind everything else: the sky with the sun, the moon, stars, thin veils of ice, a cover of clouds, a rainbow, and
-// clouds that light up in a storm. One triangle over the whole picture, once everything solid is drawn (sky.ts).
+// clouds that light up in a storm. One triangle over the whole picture, once everything solid is drawn (sky.ts). It writes how
+// far away it is, as nothing solid would do without that.
 #include "res://game/sky/colors.gdshaderinc"
 
 uniform vec3 top;
@@ -127,5 +128,5 @@ void fragment() {
 		float close = pow(max(dot(look, struck), 0.0), 9.0);
 		color += vec3(0.62, 0.64, 0.8) * (flash * 0.4 + bolt * close * clouds.y * clouds.y * 1.7);
 	}
-	ALBEDO = screen(color);
+	ALBEDO = unlit(screen(color));
 }
