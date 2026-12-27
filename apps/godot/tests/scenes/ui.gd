@@ -51,7 +51,7 @@ func _do(words: String) -> void:
 	# What is asked once more, such as ask=report
 	if words.begins_with("ask="):
 		var about := words.trim_prefix("ask=")
-		UiState.the.change({ &"asking": { about = "measure", target = { player = "p2" }, name = "Biscuit", measure = about } if about in ["warn", "chat", "game"] else { about = about, id = "p2", name = "Biscuit" } })
+		UiState.the.change({ &"asking": { about = "measure", target = { player = "p2" }, name = "Biscuit", measure = about } if about in ["warn", "chat", "game"] else { about = about, id = "p2", name = "Biscuit", look = UiExample.fox, camp = "Shot's camp", since = CampTime.calendar() - 4e9 } })
 		await get_tree().create_timer(0.3).timeout
 		return
 	# A setting, such as set=performance/details

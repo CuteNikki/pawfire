@@ -15,6 +15,8 @@ const INNER := 46.0
 # How far from the middle the labels are, and the keys that do the same: at the edge, as on a clock
 const LABELS := 96.0
 const NUMBERS := OUTER - 13
+const KEY := Vector2(16, 18)
+const ICON := 24.0
 # Space between the slices
 const GAP := 5.0
 # Around the outside of a group, as there's more that way
@@ -226,33 +228,50 @@ func _draw() -> void:
 		_draw_slice(one, i, font, Ui.color(&"primary-foreground" if is_pointed else &"card-foreground", 0.4 if one.get("is_off", false) else 1.0), is_pointed)
 	_draw_middle(font)
 
-func _draw_slice(one: Dictionary, index: int, font: Font, ink: Color, is_pointed: bool) -> void:
-	const ICON := 24.0
+# Where what's on a slice goes, from the middle of the wheel: { words, icon, at: the words' corner, lines: the room each of them takes,
+# key }
+static func layout(label: String, index: int, count: int) -> Dictionary:
 	# With only a few of them there's more room for each
 	const FEW := 6
-	var widest := 92.0 if slices().size() <= FEW else 72.0
-	const TEXT := UiTheme.TEXT
-	var way := Vector2.from_angle(index * _angle() - PI / 2)
-	var words := TextParagraph.new()
-	words.width = widest
-	words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
-	words.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.line_spacing = -2
-	words.add_string(one.label, font, TEXT)
-	var high := ICON + 4 + words.get_size().y
-	var from := way * LABELS - Vector2(0, high / 2)
-	draw_texture_rect(UiIcon.of(one.icon), Rect2(from - Vector2(ICON / 2, 0), Vector2(ICON, ICON)), false, ink)
-	words.draw(get_canvas_item(), from + Vector2(-widest / 2, ICON + 4), ink)
+	const NARROW := 72.0
+	const WIDE := 92.0
+	# Long names move towards the middle until they are this far from the key, in steps of a pixel up to so many, or break earlier
+	const APART := 3.0
+	const FARTHEST := 16
+	var way := Vector2.from_angle(index * TAU / count - PI / 2)
+	var key_box := Rect2(way * NUMBERS - KEY / 2, KEY)
+	var found := {}
+	for widest: float in [WIDE, NARROW] if count <= FEW else [NARROW]:
+		var words := TextParagraph.new()
+		words.width = widest
+		words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		words.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.line_spacing = -2
+		words.add_string(label, UiFonts.of(&"sans", 700), UiTheme.TEXT)
+		for closer in FARTHEST + 1:
+			var from := way * (LABELS - closer) - Vector2(0, (ICON + 4 + words.get_size().y) / 2)
+			var at := from + Vector2(-widest / 2, ICON + 4)
+			var lines: Array[Rect2] = []
+			var top := at.y
+			for i in words.get_line_count():
+				var line := words.get_line_size(i)
+				lines.append(Rect2(from.x - line.x / 2, top, line.x, line.y))
+				top += line.y + words.line_spacing
+			found = { words = words, icon = Rect2(from - Vector2(ICON / 2, 0), Vector2(ICON, ICON)), at = at, lines = lines, key = key_box }
+			if not lines.any(func(line: Rect2) -> bool: return line.grow(APART).intersects(key_box) or Vector2.ZERO.clamp(line.position, line.end).length() < INNER): return found
+	return found
+
+func _draw_slice(one: Dictionary, index: int, font: Font, ink: Color, is_pointed: bool) -> void:
+	var spots := layout(one.label, index, slices().size())
+	draw_texture_rect(UiIcon.of(one.icon), spots.icon, false, ink)
+	spots.words.draw(get_canvas_item(), spots.at, ink)
 	if Ui.device != &"keys": return
-	const BOX := Vector2(16, 18)
-	var at := way * NUMBERS - BOX / 2
-	draw_style_box(UiTheme.lined(UiTheme.box(Color.TRANSPARENT if is_pointed else Ui.color(&"muted"), 4), Ui.color(&"primary-foreground", 0.5) if is_pointed else Ui.color(&"input")), Rect2(at, BOX))
-	draw_string(font, at + Vector2(0, 13), str(index + 1), HORIZONTAL_ALIGNMENT_CENTER, BOX.x, UiTheme.TEXT_SMALL, ink if is_pointed else Ui.color(&"muted-foreground"))
+	draw_style_box(UiTheme.lined(UiTheme.box(Color.TRANSPARENT if is_pointed else Ui.color(&"muted"), 4), Ui.color(&"primary-foreground", 0.5) if is_pointed else Ui.color(&"input")), spots.key)
+	draw_string(font, spots.key.position + Vector2(0, 13), str(index + 1), HORIZONTAL_ALIGNMENT_CENTER, KEY.x, UiTheme.TEXT_SMALL, ink if is_pointed else Ui.color(&"muted-foreground"))
 
 func _draw_middle(font: Font) -> void:
 	var icon: StringName = &"arrow-left" if _group else middle.get("icon", &"")
 	if icon:
-		const ICON := 24.0
 		var is_aimed := HeldMouse.is_held() and _pointed < 0
 		draw_circle(Vector2.ZERO, MIDDLE_REACH, Ui.color(&"primary" if is_aimed else &"card"), true, -1, true)
 		draw_texture_rect(UiIcon.of(icon), Rect2(-ICON / 2, -ICON / 2, ICON, ICON), false, Ui.color(&"primary-foreground" if is_aimed else &"card-foreground"))
