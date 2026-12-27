@@ -128,7 +128,11 @@ Object.assign(CampStore.prototype, {
     campModerators.push({ id: newId(), camp, account });
     return 'added';
   },
-  async removeCampModerator(camp: string, account: string) { campModerators = campModerators.filter((one) => one.camp !== camp || one.account !== account); },
+  async removeCampModerator(camp: string, account: string) {
+    const before = campModerators.length;
+    campModerators = campModerators.filter((one) => one.camp !== camp || one.account !== account);
+    return campModerators.length < before;
+  },
   async create(this: any, owner: string, details: any, sky: any) {
     if (await this.byOwner(owner)) return null;
     const camp = { id: newId(), owner, about: { ...details, code: newCode() }, sky, campModerators: [] };
@@ -205,7 +209,12 @@ Object.assign(ModerationStore.prototype, {
   async whoIs(id: string) { return { name: nameOf(id), look: lookOf(id) }; },
   async isGameModerator(discordId: string) { return [...accounts.values()].some((one) => one.discordId === discordId && one.isModerator); },
   async gameModerators() { return [...accounts.values()].filter((one) => one.isModerator).map(({ id }) => ({ id, name: nameOf(id), look: lookOf(id) })); },
-  async setGameModerator(id: string, on: boolean) { accounts.get(id).isModerator = on; },
+  async setGameModerator(id: string, on: boolean) {
+    const account = accounts.get(id);
+    const changes = !!account.isModerator !== on;
+    account.isModerator = on;
+    return changes;
+  },
   async nameOf(id: string) { return nameOf(id); },
 });
 
