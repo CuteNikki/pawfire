@@ -23,6 +23,8 @@ static var game := UiGame.new()
 static func is_small() -> bool: return size.x < 768 or size.y < 576
 # One that's held upright, or a window as narrow
 static func is_narrow() -> bool: return size.x < 768
+# The smallest of them
+static func is_tiny() -> bool: return size.x <= 352
 # Laptops, where long menus don't fit in one column
 static func is_low() -> bool: return size.y < 864
 
@@ -32,3 +34,7 @@ static func color(name: StringName, alpha := 1.0) -> Color:
 
 # Plays one of the interface's own sounds
 static func sound(name: StringName) -> void: game.play_sound(name)
+
+# While something on the screen needs a cursor. Playing holds the mouse otherwise. Both may be called twice.
+static func lend_cursor(_to: Object) -> void: pass
+static func give_back_cursor(_from: Object) -> void: pass
