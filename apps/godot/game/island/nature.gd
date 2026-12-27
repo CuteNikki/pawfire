@@ -55,9 +55,8 @@ const EAVES := 0.08
 const GRASS_COMES := 2.0
 # How much of a bush there's no grass under, as a share of its size, in metres
 const UNDER_BUSH := 0.42
-# How long it works on an island in each frame while it's made, and while someone already walks around on it, in milliseconds
+# How long it works on an island in each frame while it's made, in milliseconds
 const WORKS := 12.0
-const GROWS := 5.0
 
 var land: Land
 var plants_shown := &"all"
@@ -123,7 +122,8 @@ func make_ground(its_land: Land, progress := Callable(), milliseconds := WORKS) 
 	can_be_seen = true
 	tell.call(1.0)
 
-func grow(milliseconds := GROWS) -> void:
+# Someone may already walk around on it
+func grow(milliseconds := Pause.SPARE) -> void:
 	var shapes: NatureShapes = load(SHAPES)
 	var pause := Pause.new(milliseconds)
 	puddles.name = "Puddles"

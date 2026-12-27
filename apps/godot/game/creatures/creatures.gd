@@ -88,6 +88,7 @@ var all_gulls := Gulls.new(self, material)
 var _flocks: Array[Flock] = [butterflies, bees, ladybugs, dragonflies, all_birds, all_gulls]
 # Those who have to go other ways, now that there are other flowers
 var _unplanned: Array[Critter] = []
+var _at_once := Pause.new(INF)
 var _eye := Vector3.INF
 var _listens_in := 0.0
 var _awake_birds := PackedVector3Array()
@@ -104,8 +105,10 @@ func make(its_land: Land, milliseconds := WORKS) -> void:
 	var pause := Pause.new(milliseconds)
 	obstacles = Obstacles.new(land)
 	await obstacles.gather(Extras.new(land), bushes, pause)
-	await _settle(dragonflies, dragonflies.plan, Dragonflies.TINTS, pause)
-	await _settle(all_birds, all_birds.plan.bind(pause), Birds.TINTS, pause)
+	# Those that take longer come later, and each kind is there as soon as it's done
+	var circles: Array[Trip] = []
+	for i in Gulls.COUNT: circles.append(all_gulls.plan(i))
+	all_gulls.settle(circles, Gulls.TINTS)
 	var climbed := land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"log" or prop.kind == &"rock")
 	if climbed:
 		var chosen: Array[Prop] = []
@@ -115,9 +118,7 @@ func make(its_land: Land, milliseconds := WORKS) -> void:
 			return ladybugs.plan(chosen[-1], random)
 		await _settle(ladybugs, plan, Ladybugs.TINTS, pause)
 		for critter in ladybugs.critters: critter.lives_on = chosen[critter.number]
-	var circles: Array[Trip] = []
-	for i in Gulls.COUNT: circles.append(all_gulls.plan(i))
-	all_gulls.settle(circles, Gulls.TINTS)
+	await _settle(dragonflies, dragonflies.plan, Dragonflies.TINTS, pause)
 	# Those who live by flowers aren't anywhere until it's known where that is
 	for flock: Flock in [butterflies, bees]:
 		var nowhere: Array[Trip] = []
@@ -125,8 +126,9 @@ func make(its_land: Land, milliseconds := WORKS) -> void:
 		flock.settle(nowhere, Butterflies.TINTS if flock == butterflies else Bees.TINTS)
 	_plan_again()
 	while _unplanned:
-		_plan_one()
+		await _plan_one(pause)
 		if pause.is_due(): await pause.over()
+	await _settle(all_birds, all_birds.plan.bind(pause), Birds.TINTS, pause)
 	is_made = true
 
 # Stays where it is
@@ -174,21 +176,22 @@ func _plan_again() -> void:
 	if flower_map.flowers.is_empty(): return
 	_unplanned = butterflies.critters + bees.critters
 
-func _plan_one() -> void:
+func _plan_one(pause := _at_once) -> void:
 	var critter: Critter = _unplanned.pop_back()
 	var is_bee := critter.number < bees.critters.size() and bees.critters[critter.number] == critter
-	var trip := bees.plan(critter.number) if is_bee else butterflies.plan(critter.number)
-	if trip: (bees if is_bee else butterflies).send(critter, trip)
+	var flock: Flock = bees if is_bee else butterflies
+	var trip := await bees.plan(critter.number, pause) if is_bee else await butterflies.plan(critter.number, pause)
+	if trip: flock.send(critter, trip)
 
 # `dark` goes from 0 by day to 1 at night, and `shelters` from 0 in nice weather to 1 when small animals stay at home: the most of
 # rain, snow, lying snow and winter
 func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: float, camera: Camera3D) -> void:
-	if not is_made or not are_shown: return
+	if not are_shown: return
 	var is_other_time := absf(SharedTime.exact - time) > TIME_JUMPS
 	time = SharedTime.exact
 	material.set_shader_parameter("time", fmod(time, STARTS_OVER))
 	var until := Time.get_ticks_usec() + PLANS * 1000
-	while _unplanned and Time.get_ticks_usec() < until: _plan_one()
+	while is_made and _unplanned and Time.get_ticks_usec() < until: _plan_one()
 	if season == "winter": shelters = 1.0
 	var eye := camera.global_position
 	people.clear()
@@ -197,10 +200,11 @@ func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: flo
 		visitor.settle()
 		people.append(visitor)
 	var tired := maxf(dark, shelters)
-	butterflies.visit(tired >= Flock.BEDTIME.x / 2)
+	if is_made: butterflies.visit(tired >= Flock.BEDTIME.x / 2)
 	var is_elsewhere := is_other_time or eye.distance_squared_to(_eye) > JUMPS * JUMPS
 	_eye = eye
 	for flock in _flocks:
+		if flock.critters.is_empty(): continue
 		# Birds don't mind the weather, and ladybugs sleep where they are
 		var minds := dark if flock == all_birds or flock == all_gulls else (shelters if flock == ladybugs else tired)
 		if is_elsewhere: flock.look_again(eye, minds, is_other_time)

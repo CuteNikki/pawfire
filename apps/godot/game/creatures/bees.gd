@@ -32,24 +32,25 @@ const CLOSEST := 0.08
 func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("bees", its_creatures, SEEN, ROOM, material)
 
 # From one flower to the next
-func plan(number: int) -> Trip:
+func plan(number: int, pause: Pause) -> Trip:
 	var random := chances_of([name, number])
 	var best: Trip
 	for i in HOMES:
 		var home := creatures.find_flower(random)
 		if home == Vector3.INF: return null
-		var trip := _trip_from(home, random)
+		var trip := await _trip_from(home, random, pause)
 		if not best or trip.places.size() > best.places.size(): best = trip
 		if best.places.size() >= STOPS_LEAST: break
 	return best.finish(GETS_THERE, random.next())
 
-func _trip_from(home: Vector3, random: PawRandom) -> Trip:
+func _trip_from(home: Vector3, random: PawRandom, pause: Pause) -> Trip:
 	var trip := Trip.new()
 	var from := home + Vector3.UP * ABOVE
 	# Whether it gets to a flower from another one, as it comes across the same ones again and again
 	var known: Dictionary[Vector3, Dictionary] = {}
 	trip.add(from, random.between(STAYS_FOR.x, STAYS_FOR.y))
 	for i in STOPS:
+		if pause.is_due(): await pause.over()
 		var next := Vector3.INF
 		var least := INF
 		var seen_so_far := 0
