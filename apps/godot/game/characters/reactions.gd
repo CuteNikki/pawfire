@@ -14,6 +14,11 @@ const PAST_HEAD := 1.1
 
 ## Whether nobody trembles or starts, as the player asked for less motion.
 static var is_calm := false
+## How much of a hop, a shake or a turn is left then.
+const CALM := 0.2
+
+
+static func liveliness() -> float: return CALM if is_calm else 1.0
 
 
 ## Changes the pose of someone who stands or sits. `way` is where it is, in radians to their left and up, `time` for how long they
@@ -137,10 +142,10 @@ static func _feel(pose: Joints, time: float, much: float, has_free_paws: bool) -
 static func _hop(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
 	var up := absf(sin(time * 8.0)) * much * Poses.held(0.0, 1.6, time, 0.2)
 	if is_standing and not is_calm: pose.hop += up * 0.08
-	pose.squash += (up - 0.5 * much) * 0.05
-	pose.tail_wag += sin(time * 11.0) * 0.35 * much
+	pose.squash += (up - 0.5 * much) * 0.05 * liveliness()
+	pose.tail_wag += sin(time * 11.0) * 0.35 * much * liveliness()
 	if not has_free_paws: return
-	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.5 + up * 0.5, -0.8 - up * 0.35)
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.5 + up * 0.5 * liveliness(), -0.8 - up * 0.35 * liveliness())
 
 
 static func _tremble(pose: Joints, time: float, amount: float) -> void:

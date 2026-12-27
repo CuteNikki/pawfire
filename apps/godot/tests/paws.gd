@@ -19,7 +19,7 @@ const BELLY := 0.09
 # From this chance on someone lands like a hero
 const HERO := 0.8
 # In radians, as an arm has to go around the head for what's high up
-const POINTS_OFF := 0.6
+const POINTS_OFF := 0.65
 # For how many frames someone changes from one thing into another, at most, and how far a head gets in one of them, in metres
 const CHANGE := 40
 const HEAD_JUMP := 0.055

@@ -225,7 +225,7 @@ func _shake_all(pose: Joints, walking: bool) -> void:
 
 ## Hopping on one foot, with that ear down and a paw against it.
 func _empty_ear(pose: Joints, strength: float) -> void:
-	var up := absf(sin((_time - SHAKE[&"all"]) * EAR_HOPS))
+	var up := absf(sin((_time - SHAKE[&"all"]) * EAR_HOPS)) * Reactions.liveliness()
 	pose.tilt += (0.36 + up * 0.1) * strength
 	pose.sway += 0.1 * strength
 	pose.shift += 0.03 * strength
@@ -240,7 +240,9 @@ func _empty_ear(pose: Joints, strength: float) -> void:
 ## Around and around, with its arms out: the water can see where it goes.
 func _twirl(pose: Joints, strength: float) -> void:
 	var done := Poses.smooth(SHAKE[&"all"], CALM[&"all"], _time)
-	pose.twist += done * TAU * TWIRLS if done < 1.0 else 0.0
+	# Whoever asked for less motion sees it sway instead
+	if Reactions.is_calm: pose.twist += sin(done * TAU * TWIRLS) * Reactions.CALM
+	else: pose.twist += done * TAU * TWIRLS if done < 1.0 else 0.0
 	pose.hop += 0.03 * strength
 	pose.left_arm += (1.5 - pose.left_arm) * strength
 	pose.right_arm += (1.5 - pose.right_arm) * strength

@@ -2,6 +2,8 @@ extends "res://tests/checks.gd"
 # What happens around people, and that they react to it in the same way on every screen, each in their own way and time, some not at
 # all, and nobody who is on their way
 
+# How much a hop in metres counts next to an arm that turns, in radians
+const HOPS := 10.0
 const PEOPLE := 40
 # When it is, on the server's clock in seconds
 const BEGINS := 1790000000.0
@@ -157,4 +159,17 @@ func _is_calm() -> void:
 			is_equal(jumps[1], 0.0, "%s: stays there with less motion" % manner)
 		if manner in [&"hides", &"ducks"]: is_true(trembles[0] > 0.005, "%s: trembles" % manner)
 		is_equal(trembles[1], 0.0, "%s: doesn't tremble with less motion" % manner)
+	for take: Callable in [Fidgets._hops, Fidgets._stamps, Fidgets._shakes_paws]:
+		var moves: Array[float] = []
+		for calm: bool in [false, true]:
+			Reactions.is_calm = calm
+			var most := 0.0
+			var before := Joints.new()
+			for i in 240:
+				var pose := Joints.new()
+				take.call(pose, i / 60.0, 0.0)
+				if i: most = maxf(most, maxf(absf(pose.hop - before.hop) * HOPS, maxf(absf(pose.left_arm_swing - before.left_arm_swing), absf(pose.left_leg - before.left_leg))))
+				before = pose
+			moves.append(most)
+		is_true(moves[1] < moves[0] * 0.45, "%s: calmer with less motion, %.3f instead of %.3f" % [take.get_method(), moves[1], moves[0]])
 	Reactions.is_calm = false

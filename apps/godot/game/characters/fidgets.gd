@@ -271,8 +271,8 @@ static func _swings_arms(pose: Joints, time: float, _effort: float) -> void:
 # Twice, as it feels like it
 static func _hops(pose: Joints, time: float, _effort: float) -> void:
 	if time < 0.25 or time > 1.75: return
-	var up := Poses.bounce(pose, (time - 0.25) / 0.75 * PI, 0.1)
-	pose.right_arm = 0.5 + up * 0.65
+	var up := Poses.bounce(pose, (time - 0.25) / 0.75 * PI, 0.1 * Reactions.liveliness())
+	pose.right_arm = 0.5 + up * 0.65 * Reactions.liveliness()
 	pose.left_arm = pose.right_arm
 	pose.tail_lift = up * 0.2
 	pose.nod = up * -0.05
@@ -447,8 +447,9 @@ static func _shakes_paws(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.2, 1.8, time, 0.3)
 	pose.right_arm = 0.45 + up * 0.4
 	pose.left_arm = pose.right_arm
-	pose.left_arm_swing = up * (-0.7 + sin(time * 34.0) * 0.28)
-	pose.right_arm_swing = up * (-0.7 - sin(time * 34.0) * 0.28)
+	var shake := sin(time * 34.0) * 0.28 * Reactions.liveliness()
+	pose.left_arm_swing = up * (-0.7 + shake)
+	pose.right_arm_swing = up * (-0.7 - shake)
 	pose.chest_lean = up * 0.08
 	pose.nod = up * 0.08
 	pose.squash = -0.03
@@ -565,7 +566,7 @@ static func _shields_face(pose: Joints, time: float, _effort: float) -> void:
 static func _stamps(pose: Joints, time: float, _effort: float) -> void:
 	_brace(pose, time)
 	_hug(pose, 1.0)
-	var foot := sin(time * 9.0) * Poses.held(0.0, 3.6, time, 0.3)
+	var foot := sin(time * 9.0) * Poses.held(0.0, 3.6, time, 0.3) * Reactions.liveliness()
 	pose.right_leg = maxf(0.0, foot) * -0.55
 	pose.left_leg = maxf(0.0, -foot) * -0.55
 	pose.shift = foot * 0.018
