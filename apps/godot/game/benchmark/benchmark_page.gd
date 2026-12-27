@@ -1,0 +1,151 @@
+class_name BenchmarkPage
+extends UiView
+# What the benchmark shows: what it's about, what it's doing on top of the game, and what came out (benchmark/page.tsx).
+# Props: benchmark: Benchmark
+
+const ABOUT: Array[String] = [
+	"This plays the game by itself for about three minutes: by day and at night, in all kinds of weather, and with up to 99 other players. Then you see how well it ran, and what slowed it down.",
+	"There will be lightning, and the picture changes a lot.",
+]
+const IN_BROWSER := "Keep this tab open meanwhile, and close whatever else is busy. Plug in a laptop or a phone."
+const IN_PROGRAM := "Keep the game in front meanwhile, and close whatever else is busy. Plug in a laptop."
+# How wide what it's doing gets, and how far that is from the edges, in pixels
+const WIDTH := 384.0
+const EDGE := 12.0
+const FILE := "pawfire-benchmark.txt"
+# How long it says so after copying, in seconds
+const SAYS := 2.0
+
+var benchmark: Benchmark:
+	get: return props.benchmark
+# What was done with the report last: &"copied", or where the file is
+var _done := ""
+
+func mounted() -> void:
+	watch_screen()
+	_follow(benchmark.changed, rerender)
+
+# While it runs, nothing the player does gets to the game, other than stopping it
+func _input(event: InputEvent) -> void:
+	if not benchmark.state in [&"running", &"ending"]:
+		if event.is_action_pressed(&"ui_cancel"):
+			get_viewport().set_input_as_handled()
+			benchmark.close()
+		return
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		if event.is_action_pressed(&"ui_cancel"): benchmark.stop()
+		get_viewport().set_input_as_handled()
+
+func render() -> Variant:
+	match benchmark.state:
+		&"before": return _place(_before())
+		&"result": return _place(_result())
+	return _running()
+
+# Where the menu is that the game opens with, next to the player's character
+func _place(rows: Array) -> Dictionary:
+	var narrow := Ui.is_narrow()
+	const GAP := Menu.GAP
+	return H.keyed(&"place", H.of(UiSheet, {
+		&"edges": Ui.safe + Vector4(GAP, GAP, GAP, GAP) if narrow else Vector4(maxf(Ui.size.x * Menu.ASIDE, Ui.safe.x), GAP, GAP, GAP),
+		&"most": Vector2(4096, 4096) if narrow else Menu.HOME, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow,
+	}, H.panel(&"Menu", H.column(rows, 12 if Ui.is_small() else 20)), { &"placed": _make_room }))
+
+func _make_room(rect: Rect2) -> void:
+	if Ui.is_narrow(): Ui.game.set_menu_size(0, Ui.size.y - rect.position.y, 0)
+	else: Ui.game.set_menu_size(rect.end.x, 0, 0)
+
+static func _button(words: String, kind: StringName, on_press: Callable, icon := &"") -> Dictionary:
+	return H.button(words, kind, on_press, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL }.merged({ &"icon": icon } if icon else {}))
+
+# --- Before it
+
+func _before() -> Array:
+	return [
+		H.label("Benchmark", &"Title"),
+		UiScroll.around([
+			H.text(ABOUT[0]), H.text(IN_BROWSER if OS.has_feature("web") else IN_PROGRAM), H.text(ABOUT[1]),
+			H.text("The result stays on your device, unless you share it.", &"Muted"),
+		], 12),
+		H.column([_button("Start", &"Primary", benchmark.start), _button("Back to the game", &"Outline", benchmark.close, &"arrow-left")]),
+	]
+
+# --- While it runs
+
+func _running() -> Array:
+	var run := benchmark.run
+	var is_ending := benchmark.state == &"ending"
+	var name := "Putting everything back" if is_ending else run.name
+	return [
+		H.keyed(&"shield", H.of(Control, { &"mouse_filter": MOUSE_FILTER_STOP })),
+		H.keyed(&"running", H.of(UiSheet, { &"edges": Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), &"most": Vector2(WIDTH, 4096), &"place": Vector2(0.5, 1) }, H.panel(&"Popover", H.room(Vector4(8, 8, 8, 8), H.column([
+			H.row([
+				H.column([
+					H.label(name, &"Bold", { &"size_flags_horizontal": H.FILL }),
+					H.label("%d of %d" % [run.step, run.steps] if run else "Done", &"MutedNumber"),
+				], 0, { &"size_flags_horizontal": H.FILL }),
+				H.button("Stop", &"Outline", _stop, { &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
+			], 12),
+			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
+		])), { &"mouse_filter": MOUSE_FILTER_STOP }))),
+	]
+
+func _stop() -> void:
+	benchmark.stop()
+	rerender()
+
+# --- After it
+
+func _result() -> Array:
+	var report := benchmark.report
+	var found := BenchmarkReport.findings(report)
+	var refresh: float = report.refresh
+	var rows := func(scenes: Array, names := {}) -> Array: return scenes.map(func(scene: Dictionary) -> Dictionary:
+		return Rows.row(names.get(scene.name, scene.name), _frames(scene.played, BenchmarkReport.is_slow(scene, refresh) or BenchmarkReport.is_uneven(scene))))
+	return [
+		H.label("Benchmark, not finished" if report.stopped else "Benchmark", &"Title"),
+		UiScroll.around([
+			H.text("The game runs smoothly on your device, everywhere and all the time.") if not found and not report.stopped else null,
+			found.map(func(one: String) -> Dictionary: return H.row([H.label("•", &"", { &"size_flags_vertical": 0 }), H.text(one)])),
+			Rows.group("Scenes", rows.call(report.scenes)) if report.scenes else null,
+			Rows.group("Each quality, at Christmas", rows.call(report.qualities, BenchmarkReport.TITLES)) if report.qualities else null,
+			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings.", &"Muted"),
+		], 16),
+		H.text(_done, &"Muted") if _done and _done != "copied" else null,
+		H.grid(2, [
+			_button("Copied" if _done == "copied" else "Copy report", &"Primary", _copy, &"check" if _done == "copied" else &"copy"),
+			_button("Save report", &"Outline", _save, &"download"),
+			_button("Run again", &"Outline", benchmark.start),
+			_button("Back", &"Outline", benchmark.close),
+		]),
+	]
+
+static func _frames(played: Dictionary, is_slow: bool) -> Array:
+	return [
+		H.icon(&"triangle-alert", 16, &"destructive") if is_slow else null,
+		H.column([
+			H.label("%d FPS" % roundi(played.fps), &"", { &"horizontal_alignment": HORIZONTAL_ALIGNMENT_RIGHT }),
+			H.label("1%% low %d" % roundi(played.low), &"Small", { &"horizontal_alignment": HORIZONTAL_ALIGNMENT_RIGHT }),
+		], 0),
+	]
+
+# Browsers only allow it right after a press
+func _copy() -> void:
+	DisplayServer.clipboard_set(BenchmarkReport.text(benchmark.report))
+	_say("copied")
+	await get_tree().create_timer(SAYS).timeout
+	if _done == "copied": _say("")
+
+func _say(what: String) -> void:
+	_done = what
+	rerender()
+
+func _save() -> void:
+	var text := BenchmarkReport.text(benchmark.report)
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), FILE, "text/plain")
+		return
+	var path := OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS).path_join(FILE)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file: file.store_string(text)
+	_say("Saved as %s" % path if file else "It couldn't be saved. Copy it instead.")

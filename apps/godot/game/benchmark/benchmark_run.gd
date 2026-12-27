@@ -1,0 +1,228 @@
+class_name BenchmarkRun
+extends RefCounted
+# Plays all scenes one after the other, and keeps how that went in `report` (benchmark/run.ts). What's done by then counts even if
+# it's stopped. Whoever starts it puts the game back to how it was afterwards.
+
+signal progressed
+
+# How long each quality settles and is looked at, in seconds
+const QUALITY := { settles = 1.5, lasts = 3.0 }
+# How long the program is looked at with nothing to do, in seconds
+const EMPTY := 2.0
+# For how long to wait for everyone to be there and all plants to be up, at most, in seconds
+const ARRIVES := 12.0
+# How often it looks whether they are, in seconds
+const LOOKS := 0.1
+# Browsers draw nothing for a page that nobody sees. If a frame took longer than this, in ms, the scene is played once more.
+const AWAY := 3000.0
+# How many frames are drawn each time with something left out or not, how many come first for everything to be as it stays, how
+# often all of that is done at most, and after how many ms no other round begins
+const COSTS := { frames = 6, before = 3, rounds = 4, budget = 25000.0 }
+# Where what there is of a report stays while it's being made
+const TRAIL := "user://benchmark"
+const PLAYER := "player"
+const OTHER_STEPS := 5
+# For trying something out over and over, only the scenes with these words in their names: -- "--scenes=99 others,Blizzard"
+const ONLY := "--scenes="
+
+var world: World
+var actor: BenchmarkActor
+var probe := FrameProbe.new()
+# What it's doing, which of the steps that is, and how many there are
+var name := "Getting ready"
+var step := 0
+var steps := 1
+# See BenchmarkReport
+var report := {}
+# Why it ends before the end, or ""
+var why := ""
+
+func _init(its_world: World) -> void:
+	world = its_world
+	actor = BenchmarkActor.new(world)
+
+func stop(reason := PLAYER) -> void: if not why: why = reason
+
+func run(chosen: Dictionary) -> void:
+	var screen := world.get_viewport().get_visible_rect().size * Ui.density
+	report = {
+		at = Time.get_datetime_string_from_system(true, true).left(16), machine = Machine.read(), settings = chosen, page = [Ui.size.x, Ui.size.y],
+		pixels = [roundi(screen.x), roundi(screen.y)], sharpness = 1.0, empty = {}, refresh = 1000.0 / 60, scenes = [], qualities = [], costs = [],
+		errors = [], stopped = {},
+	}
+	# Everything is drawn as chosen, but as often as the screen can show it
+	actor.change({ &"auto_quality": false, &"frames": &"all", &"performance": &"off" })
+	report.sharpness = world.get_viewport().scaling_3d_scale
+	world.add_child(probe)
+	await _play_all(chosen)
+	_end()
+
+func fail() -> void:
+	why = "error"
+	_end()
+
+func _end() -> void:
+	if not probe: return
+	if why: report.stopped = { at = name, why = why }
+	probe.queue_free()
+	probe = null
+	actor.end()
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	world.get_viewport().disable_3d = false
+	if FileAccess.file_exists(TRAIL): DirAccess.remove_absolute(TRAIL)
+
+func _play_all(chosen: Dictionary) -> void:
+	var scenes := BenchmarkScenes.all()
+	var only := _wanted_words()
+	if only: scenes = scenes.filter(func(scene: BenchmarkScene) -> bool: return Array(only).any(func(words: String) -> bool: return words in scene.name))
+	steps = scenes.size() + (2 if only else Settings.QUALITIES.size() + OTHER_STEPS)
+	if not _begin("Getting ready"): return
+	await actor.arrive(0)
+	if not _begin("The game standing still"): return
+	await _look_at_nothing()
+	for scene in scenes:
+		if not _begin(scene.name): return
+		var result := await _play(scene)
+		if result: report.scenes.append(result)
+	if only: return
+	await _try_qualities(chosen)
+	var last := BenchmarkScenes.first(BenchmarkScenes.FIRST + BenchmarkScenes.AGAIN)
+	if not _begin(last.name): return
+	await actor.arrive(0)
+	var again := await _play(last)
+	if again: report.scenes.append(again)
+	if _begin(BenchmarkScenes.for_costs().name): await _find_costs()
+
+static func _wanted_words() -> PackedStringArray:
+	for argument in OS.get_cmdline_user_args(): if argument.begins_with(ONLY): return argument.trim_prefix(ONLY).split(",", false)
+	return []
+
+# Goes on with the next step, unless it's over
+func _begin(what: String) -> bool:
+	if why: return false
+	name = what
+	step += 1
+	progressed.emit()
+	_leave_trail()
+	return true
+
+func _frame() -> void: await world.get_tree().process_frame
+
+# Lets the game go on for a while, and with what happens in the scene. `from` is when that began.
+func _go(scene: BenchmarkScene, from: float, seconds: float) -> void:
+	var before := ServerClock.here()
+	var until := before + seconds * 1000
+	while before < until and not why:
+		await _frame()
+		var now := ServerClock.here()
+		if scene.go: scene.go.call(actor, (now - from) / 1000, (now - before) / 1000)
+		before = now
+
+# How long frames take that have nothing in them, which is up to the screen
+func _look_at_nothing() -> void:
+	var screen := world.get_viewport()
+	world.process_mode = Node.PROCESS_MODE_DISABLED
+	screen.disable_3d = true
+	await _go(BenchmarkScene.new("", {}), 0, LOOKS)
+	probe.record()
+	await _go(BenchmarkScene.new("", {}), 0, EMPTY)
+	var frames := probe.read()
+	world.process_mode = Node.PROCESS_MODE_INHERIT
+	screen.disable_3d = false
+	if not frames: return
+	report.refresh = FrameSums.refresh_of(frames.map(func(frame: Dictionary) -> float: return frame.gap))
+	report.empty = FrameSums.of(frames, report.refresh)
+
+func _play(scene: BenchmarkScene) -> Dictionary:
+	var found := await _play_once(scene)
+	return await _play_once(scene) if found and maxf(found.played.slowest, found.arriving.slowest) > AWAY and not scene.loads and not why else found
+
+func _play_once(scene: BenchmarkScene) -> Dictionary:
+	probe.record()
+	actor.set_sky(scene.sky)
+	@warning_ignore("redundant_await")
+	await scene.begin.call(actor)
+	var from := ServerClock.here()
+	await _go(scene, from, scene.settles)
+	# As long as others are still on their way, it's not what this is about
+	while not actor.is_all_there() and ServerClock.here() - from < ARRIVES * 1000 and not why: await _go(scene, from, LOOKS)
+	var arriving := FrameSums.of(probe.read(), report.refresh)
+	probe.record()
+	await _go(scene, from, scene.lasts)
+	var played := FrameSums.of(probe.read(), report.refresh)
+	var flat := await probe.flat() if not why else {}
+	if scene.end: scene.end.call(actor)
+	if why or not played.frames: return {}
+	return {
+		name = scene.name, loads = scene.loads, loading = actor.loading if scene.loads else 0.0,
+		arriving = { slowest = arriving.slowest, hitches = arriving.hitches, hitch_count = arriving.hitch_count }, played = played, flat = flat,
+		nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = Machine.time_arithmetic(),
+	}
+
+func _try_qualities(chosen: Dictionary) -> void:
+	var scene := BenchmarkScenes.for_quality()
+	if not _begin(scene.name): return
+	actor.set_sky(scene.sky)
+	await scene.begin.call(actor)
+	await _go(scene, ServerClock.here(), scene.settles)
+	for quality: StringName in Settings.QUALITIES:
+		if not _begin("Quality: %s" % quality): return
+		# Everyone is there already, so it's only about the change
+		var change := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[quality])
+		var result := await _play(BenchmarkScene.new(String(quality), { sky = scene.sky, begin = change, go = scene.go, settles = QUALITY.settles, lasts = QUALITY.lasts }))
+		if result: report.qualities.append(result)
+	var own := {}
+	for part in Settings.GRAPHICS: own[part] = chosen[part]
+	actor.change(own)
+
+# Leaves out one thing after the other, a few times, as devices get slower while they get hot
+func _find_costs() -> void:
+	var scene := BenchmarkScenes.for_costs()
+	actor.set_sky(scene.sky)
+	await scene.begin.call(actor)
+	var from := ServerClock.here()
+	await _go(scene, from, scene.settles)
+	while not actor.is_all_there() and ServerClock.here() - from < ARRIVES * 1000 and not why: await _go(scene, from, LOOKS)
+	var saves := {}
+	from = ServerClock.here()
+	for turn: int in COSTS.rounds:
+		# There's something new to see each time
+		if turn: actor.turn(TAU / COSTS.rounds)
+		await _go(BenchmarkScene.new("", {}), 0, 0.5)
+		# From here on everything stands still
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		actor.stage.is_paused = true
+		for part in LeaveOut.parts(world):
+			# With it, twice without, and with it again: whatever gets slower or faster meanwhile does so for both
+			var first := _measure()
+			var put_back: Callable = part[1].call()
+			var without := _measure() + _measure()
+			put_back.call()
+			saves.get_or_add(part[0], []).append((first + _measure() - without) / 2)
+			await _frame()
+			if why: break
+		world.process_mode = Node.PROCESS_MODE_INHERIT
+		actor.stage.is_paused = false
+		if why or ServerClock.here() - from > COSTS.budget: break
+	for part: String in saves:
+		var tries: Array = saves[part]
+		report.costs.append({ name = part, saves = FrameSums.middle(tries), apart = tries.max() - tries.min() })
+
+func _measure() -> float:
+	probe.burst(COSTS.before)
+	return probe.burst(COSTS.frames).all
+
+func _leave_trail() -> void:
+	var file := FileAccess.open(TRAIL, FileAccess.WRITE)
+	if not file: return
+	file.store_var(report.merged({ stopped = { at = name, why = "program" } }, true))
+	file.close()
+
+# What there was before the program ended in the middle of it, or an empty one. Phones do that to pages that need too much memory.
+static func take_trail() -> Dictionary:
+	if not FileAccess.file_exists(TRAIL): return {}
+	var file := FileAccess.open(TRAIL, FileAccess.READ)
+	var found: Variant = file.get_var() if file else null
+	if file: file.close()
+	DirAccess.remove_absolute(TRAIL)
+	return found if found is Dictionary and found.has("scenes") else {}

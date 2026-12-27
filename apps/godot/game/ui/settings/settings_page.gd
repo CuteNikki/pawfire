@@ -9,7 +9,7 @@ func mounted() -> void:
 	watch_settings()
 	watch_screen()
 
-func _open(tab: String) -> void:
+func open(tab: String) -> void:
 	_tab = tab
 	rerender()
 
@@ -25,7 +25,7 @@ func render() -> Variant:
 		"Audio": content = AudioSettings.rows()
 		"Privacy": content = [H.view(PrivacySettings)]
 		"Controls": content = ControlsSettings.rows()
-	return Tabs.of(names.map(func(name: String) -> Array: return [name, content if name == _tab else null]), _tab, _open, 24)
+	return Tabs.of(names.map(func(name: String) -> Array: return [name, content if name == _tab else null]), _tab, open, 24)
 
 # --- For all of them
 

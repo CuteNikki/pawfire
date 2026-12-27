@@ -216,7 +216,8 @@ func set_talking(on: bool, channel: StringName) -> void: if bool(voice.channels[
 func microphones() -> Array: return voice.microphones
 func try_microphone(on: bool) -> bool: return await voice.try_microphone(on)
 func microphone_level() -> float: return voice.my_level()
-func open_benchmark() -> void: pass
+# Loaded only now, as hardly anyone needs it
+func open_benchmark() -> void: load("res://game/benchmark/benchmark.gd").open(self)
 func performance() -> Dictionary:
 	return {
 		fps = Engine.get_frames_per_second(), drawing = Performance.get_monitor(Performance.TIME_PROCESS) * 1000,

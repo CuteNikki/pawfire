@@ -9,6 +9,11 @@ var asking := AskingDialog.new()
 var photo := Photo.new()
 var _pad := PadInput.new()
 var _chat_button := ChatButton.new()
+# What takes the place of the menu and the chat for a while, such as the benchmark, or null
+var instead: Control:
+	set(next):
+		instead = next
+		for part: Control in [menu, chat, _chat_button]: part.visible = next == null
 
 func _ready() -> void:
 	_pad.ui = self
@@ -40,6 +45,7 @@ func show_page(page: StringName) -> void: menu.show_page(page)
 
 # Whatever is on top and goes by the keys, or a controller, or null
 func layer() -> Control:
+	if instead: return instead
 	if UiState.the.asking: return asking
 	if UiPopover.opened: return UiPopover.opened
 	return menu if menu.page or UiState.the.is_in_menu() else null
