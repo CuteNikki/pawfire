@@ -37,6 +37,8 @@ static func box(color: Color, radius: int, room := Vector4.ZERO) -> StyleBoxFlat
 static func lined(style: StyleBoxFlat, color: Color, width := 1) -> StyleBoxFlat:
 	style.border_color = color
 	style.set_border_width_all(width)
+	# Smooth corners have some of what's inside of them, also if that can't be seen: it would be white
+	if style.bg_color.a == 0: style.bg_color = Color(color, 0)
 	return style
 
 static func shaded(style: StyleBoxFlat, size: int, down: float, alpha := 0.12) -> StyleBoxFlat:
