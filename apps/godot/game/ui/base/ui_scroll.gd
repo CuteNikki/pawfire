@@ -9,7 +9,6 @@ static var notch := 100.0 / 3 if OS.has_feature("web") else 100.0
 const GLIDES := 18.0
 
 func _init() -> void:
-	set_process(false)
 	horizontal_scroll_mode = SCROLL_MODE_DISABLED
 	# Always with room for the bar, or what's in it would change its size along with it
 	vertical_scroll_mode = SCROLL_MODE_RESERVE
@@ -19,6 +18,9 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_PASS
 	child_entered_tree.connect(func(child: Node) -> void:
 		if child is Control and not child is ScrollBar: child.minimum_size_changed.connect(_tell))
+
+# Not any earlier, as Godot turns it on right before this
+func _ready() -> void: set_process(false)
 
 # Where the wheel is taking it
 var _goal := 0.0
@@ -43,15 +45,30 @@ func _process(seconds: float) -> void:
 # Whether it's always at the last line, until someone scrolls up
 var is_at_end := false:
 	set(next):
+		if next == is_at_end: return
 		is_at_end = next
-		if next: get_v_scroll_bar().changed.connect(_go_to_end)
+		var bar := get_v_scroll_bar()
+		if next:
+			bar.changed.connect(_go_to_end)
+			bar.value_changed.connect(_notice)
+		else:
+			bar.changed.disconnect(_go_to_end)
+			bar.value_changed.disconnect(_notice)
 
-var _last_most := 0.0
+# How close to the last line still counts as there, in pixels
+const CLOSE := 4.0
+var _follows := true
+# How much there was to scroll when it was last looked at
+var _last_room := 0.0
+
+func _room() -> float: return get_v_scroll_bar().max_value - get_v_scroll_bar().page
 
 func _go_to_end() -> void:
-	var bar := get_v_scroll_bar()
-	if scroll_vertical >= _last_most - bar.page - 4: set_deferred(&"scroll_vertical", ceili(bar.max_value))
-	_last_most = bar.max_value
+	_last_room = _room()
+	if _follows: set_deferred(&"scroll_vertical", ceili(_last_room))
+
+# Only what the player does counts, not lines that take up more or less room once they know how wide they are
+func _notice(value: float) -> void: if _room() == _last_room: _follows = value >= _last_room - CLOSE
 
 func get_wanted() -> float:
 	var wanted := 0.0
