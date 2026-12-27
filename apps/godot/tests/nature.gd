@@ -46,8 +46,8 @@ func _look_at_pictures(maps: GroundMaps) -> void:
 # Less work in each frame while they are late, and more again once they aren't
 func _work_spare_time() -> void:
 	var pause := Pause.new(Pause.SPARE)
-	for i in 20: pause._adapt(20, 16)
-	is_equal(pause.most, 20 * Pause.LEAST_SHARE, "milliseconds of work in late frames")
+	for i in 20: pause._adapt(25, 16)
+	is_equal(pause.most, 25 * Pause.LEAST_SHARE, "milliseconds of work in late frames")
 	for i in 200: pause._adapt(16, 16)
 	is_equal(pause.most, Pause.MOST, "milliseconds of work in frames that are on time")
 	for i in 20: pause._adapt(4, 2.8)
