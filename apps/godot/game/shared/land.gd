@@ -228,6 +228,17 @@ func terrain_height(x: float, z: float) -> float:
 	return _terrain.at(x, z)
 
 
+## Adds how high the ground is on a straight way of so many steps, after those from one to another.
+func add_heights(heights: PackedFloat32Array, from: Vector3, to: Vector3, steps: int, first: int, last: int) -> void:
+	_terrain.add_along(heights, from, to, steps, first, last)
+
+
+## Whether a straight way of so many steps, without its two ends, stays above the ground and the water: `least` metres at its ends,
+## and up to `most` further from those, by `grows` for all of the way.
+func is_way_above(from: Vector3, to: Vector3, steps: int, least: float, grows: float, most: float) -> bool:
+	return _terrain.is_below(from, to, steps, least, grows, most)
+
+
 ## Heights of all corners of the squares the ground is made of, row by row from -half, -half, `side()` in each. Each square
 ## is two triangles, cut from its corner at +x to the one at +z.
 func terrain_corners() -> PackedFloat32Array:
