@@ -144,6 +144,8 @@ const LANDING = 0.22;
 const SHORT_FALL = 0.25;
 /** How long a burned tail shows on a face. */
 const HURT_SECONDS = 5;
+/** The longest a step of its bell may be, in seconds. */
+const BELL_STEP = 1 / 60;
 /** How far the bell gives way to the ground when the cat lies on it, in metres. */
 const TUCK = 0.01;
 /** From the middle of a paw to where it touches something, and how far an arm stretches. */
@@ -1257,11 +1259,16 @@ export class Cat {
       (joints.twist + joints.chestTwist) * -0.8 +
       Math.sin(this.stride) * Math.min(1, speed) * 0.25;
     const targetX = joints.hop * -4 + (joints.lean + joints.chestLean) * -0.5 * (1 - joints.bellTuck);
-    swing.speedZ += ((targetZ - swing.z) * pull - swing.speedZ * drag) * seconds;
-    swing.speedX += ((targetX - swing.x) * pull - swing.speedX * drag) * seconds;
-    swing.z = THREE.MathUtils.clamp(swing.z + swing.speedZ * seconds, -0.8, 0.8);
-    // Backwards there is a chest in the way
-    swing.x = THREE.MathUtils.clamp(swing.x + swing.speedX * seconds, -0.7, 0.05);
+    // Those who can't be seen move seldom, and with steps that long it would swing more and more, and ring, all by itself
+    const steps = Math.ceil(seconds / BELL_STEP);
+    const step = seconds / Math.max(1, steps);
+    for (let i = 0; i < steps; i++) {
+      swing.speedZ += ((targetZ - swing.z) * pull - swing.speedZ * drag) * step;
+      swing.speedX += ((targetX - swing.x) * pull - swing.speedX * drag) * step;
+      swing.z = THREE.MathUtils.clamp(swing.z + swing.speedZ * step, -0.8, 0.8);
+      // Backwards there is a chest in the way
+      swing.x = THREE.MathUtils.clamp(swing.x + swing.speedX * step, -0.7, 0.05);
+    }
     this.bell.rotation.set(swing.x, 0, swing.z);
   }
 
