@@ -5,6 +5,8 @@ extends UiView
 const HOURS := { 1: "1 hour", 24: "1 day", 168: "7 days", 720: "30 days", null: "For good" }
 # Where it starts for whoever has no mouse, if nothing may happen by accident
 const START := &"start"
+# How much more room than Cancel a button with many words needs on the narrowest phones
+const LONGER := 2.0
 const MAKE_CAMP_MODERATOR := "Make {name} a camp moderator of {camp}? Only at {camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps."
 # The title, what the button says, and the question
 const QUESTIONS := {
@@ -161,7 +163,7 @@ func render() -> Variant:
 				H.button("Make game moderator", &"Danger", _make_game_moderator, { &"size_flags_horizontal": H.FILL, &"is_off": _is_busy or not Moderation.is_name_of(name, _typed) }),
 			]) if is_warning else H.row([
 				H.button("Cancel", &"Outline", close, { &"size_flags_horizontal": H.FILL }),
-				H.button(action, &"Primary" if is_good else &"Danger", does, { &"size_flags_horizontal": H.FILL, &"is_off": _is_busy }),
+				H.button(action, &"Primary" if is_good else &"Danger", does, { &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": LONGER if is_good and Ui.is_tiny() else 1.0, &"is_off": _is_busy }),
 			]),
 		], 16)))),
 	]
