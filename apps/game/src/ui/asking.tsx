@@ -145,13 +145,15 @@ function ReportForm({ id, name, onDone }: { id: string; name: string; onDone: ()
   );
 }
 
+/** The one of theirs, with their badge beside it. */
+const CAMP_MODERATOR = () => 'Camp moderator';
 const TITLES: Record<Asking['about'], (name: string) => string> = {
   block: () => 'Block',
   'send-out': () => 'Send out',
   'keep-out': () => 'Keep out',
-  'camp-moderator': () => 'Camp moderator',
-  'drop-camp-moderator': () => 'Camp moderator',
-  'stop-helping': () => 'Camp moderator',
+  'camp-moderator': CAMP_MODERATOR,
+  'drop-camp-moderator': CAMP_MODERATOR,
+  'stop-helping': CAMP_MODERATOR,
   'game-moderator': () => 'Game moderator',
   report: (name) => `Report ${name}`,
   measure: (name) => name,
@@ -317,7 +319,7 @@ export function AskingDialog() {
         >
           <DialogTitle className='flex items-center gap-2 pr-8 font-display text-2xl leading-normal font-normal'>
             <span className='truncate'>{TITLES[asking.about](asking.name)}</span>
-            {TITLES[asking.about] === TITLES['camp-moderator'] && <CampModeratorBadge />}
+            {TITLES[asking.about] === CAMP_MODERATOR && <CampModeratorBadge />}
             {asking.about === 'game-moderator' && <RoleBadge role={GAME_MODERATOR} />}
           </DialogTitle>
           {asking.about === 'measure' ? (
