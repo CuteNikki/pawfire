@@ -53,6 +53,18 @@ var snowballs := Snowballs.new()
 var awareness := Awareness.new()
 var noises := Noises.new()
 var ambience := Ambience.new()
+# Who talks, if there's anyone to talk to
+var voice: Voice:
+	set(next):
+		voice = next
+		voice.places = func() -> Dictionary: return places().others
+		voice.channels_changed.connect(func() -> void: UiState.the.change({ &"channels": voice.channels.duplicate(true) }))
+		voice.asked.connect(func(is_asking: bool) -> void:
+			if is_asking: HeldMouse.lend(voice)
+			else: HeldMouse.give_back(voice))
+var portraits := Portraits.new()
+var finds := FindPictures.new()
+var maps := IslandMaps.new()
 
 # Those who are here but not to be seen yet, the closest first
 var _waiting: Array[Dictionary] = []
@@ -73,7 +85,7 @@ func _init(its_session: Session) -> void:
 	me = Avatar.new(session.look)
 	table = AtTable.new(session)
 	everyone[""] = me
-	for part: Node in [heaven, lamps, me, snowballs, orbit]: add_child(part)
+	for part: Node in [heaven, lamps, me, snowballs, orbit, portraits, finds, maps]: add_child(part)
 	above.add(me.tag)
 	player = Player.new(self)
 	view = MenuView.new(self)
@@ -177,6 +189,24 @@ func _follow_session(what: StringName) -> void:
 
 # --- What the player does with the interface
 
+func set_menu_open(on: bool) -> void:
+	if on: HeldMouse.lend(self)
+	else: HeldMouse.give_back(self)
+func picture_of(look: Dictionary, then: Callable) -> Texture2D: return portraits.picture_of(look, then)
+func picture_of_find(find: String, is_known: bool, then: Callable) -> Texture2D: return finds.picture_of(find, is_known, then)
+func picture_of_island(size: String, seed_number: int, then: Callable) -> Texture2D: return maps.picture_of(size, seed_number, then)
+func set_talking(on: bool, channel: StringName) -> void: if bool(voice.channels[channel].get("is_on", false)) != on: voice.toggle(channel)
+func microphones() -> Array: return voice.microphones
+func try_microphone(on: bool) -> bool: return await voice.try_microphone(on)
+func microphone_level() -> float: return voice.my_level()
+func open_benchmark() -> void: pass
+func performance() -> Dictionary:
+	return {
+		fps = Engine.get_frames_per_second(), drawing = Performance.get_monitor(Performance.TIME_PROCESS) * 1000,
+		calls = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		triangles = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
+	}
 func set_posing(on: bool) -> void: view.set_posing(on)
 func set_menu_size(left: float, bottom: float, top: float) -> void: view.set_covered(left, bottom, top)
 func try_floatie(on: bool) -> void: me.animal.try_floatie(on)
@@ -280,7 +310,9 @@ func _hear(event: Dictionary, now: float) -> void:
 			var with: String = event.other if event.get("other") else ""
 			if is_me and with: player.hand_over(with)
 			_for_other(id, now, func(one: Avatar) -> void: one.serve(event, everyone.get(with), session.now()))
-		"snowball": _for_other(id, now, func(one: Avatar) -> void: if event.on: one.thrower.scoop() else: one.thrower.stop())
+		"snowball": _for_other(id, now, func(one: Avatar) -> void:
+			if event.on: one.thrower.scoop()
+			else: one.thrower.stop())
 		"throw": _for_other(id, now, func(one: Avatar) -> void:
 			one.thrower.throw(atan2(event.velocity.x, event.velocity.z))
 			throw(id, _vector(event.from), _vector(event.velocity)))
@@ -421,7 +453,7 @@ func ground_below(pose: Pose) -> StringName:
 	if Footing.is_on_ground(land, at): on = &"" if Surfaces.is_under_tent(land, at.x, at.z) else Footing.ground_at(land, at.x, at.z)
 	else:
 		var prop := Surfaces.surface_at(land, at.x, at.z, at.y, Footing.ABOVE).prop
-		if prop: on = PropKinds.floor_of(prop.kind)
+		if prop: on = PropKinds.KINDS[prop.kind].floor
 		elif land.floor_height(at.x, at.z, at.y + Footing.ABOVE) > land.terrain_height(at.x, at.z): on = &"wood"
 		if on == &"cloth": on = &""
 	return Footing.felt_at(land, at.x, at.z, on, heaven.weather_now.snow_cover, scene.nature.puddles)
@@ -652,6 +684,9 @@ func _listen(seconds: float) -> void:
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
 		one.hear_all()
+		if voice:
+			var heard: Hearing.Heard = voice.heard.get(id)
+			one.show_voice(heard.level if heard else -1.0, heard != null and heard.talks, heard != null and heard.is_silenced)
 		_audible[id] = one.audible
 	noises.update(seconds, _audible, session.you)
 	var weather := heaven.weather_now
