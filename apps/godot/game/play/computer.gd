@@ -4,7 +4,7 @@ extends Node
 # browsers don't let anyone see it, and Godot doesn't ask Windows. As long as one of these is there, `now` has the last second:
 #   main: how much of one thread the game's own takes, from 0 to 1, threads: how many threads' work all of the game is
 #   all: how busy the whole computer is, from 0 to 1, heat: how hot the processor is, in degrees
-#   memory: what the game has in there, in MB
+#   memory: how much RAM the game has, in MB, and with all programs: used, of `room`
 #   card: what NVIDIA's driver says about the graphics card, whoever uses it: { busy, heat, clock in MHz, power in W, and memory
 #     in MB, of `room` }
 #   own: what the game has of it: { busy, memory }, on Linux
@@ -61,6 +61,7 @@ func _process(_seconds: float) -> void:
 	if _chip: found.heat = _first_line(_chip).to_float() / 1000
 	var memory := memory_used()
 	if memory: found.memory = memory
+	found.merge(memory_of(_lines("/proc/meminfo")))
 	var said := _news_of(_driver)
 	var card: Dictionary = card_of(said[-1]) if said else now.get("card", {})
 	if card: found.card = card
@@ -95,6 +96,13 @@ static func between(before: Dictionary, after: Dictionary) -> Dictionary:
 static func memory_used() -> float:
 	for line in _lines("/proc/self/status"): if line.begins_with("VmRSS:"): return line.trim_prefix("VmRSS:").strip_edges().to_float() / KILOBYTE
 	return 0.0
+
+# { used, room } in MB, from what Linux says about it
+static func memory_of(lines: PackedStringArray) -> Dictionary:
+	var says := {}
+	for line in lines: says[line.get_slice(":", 0)] = line.get_slice(":", 1).strip_edges().to_float() / KILOBYTE
+	# What's only kept in case someone needs it again is free, too
+	return { used = says.MemTotal - says.MemAvailable, room = says.MemTotal } if says.has("MemTotal") and says.has("MemAvailable") else {}
 
 # For how long something worked, in seconds. Its name comes first and may have spaces.
 static func _seconds_of(file: String) -> float:

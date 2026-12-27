@@ -17,6 +17,8 @@ func run() -> void:
 	is_equal(Computer.own_of(users, 4368), { busy = 0.0, memory = 351.0 }, "the newest line, with nothing to do")
 	is_equal(Computer.own_of(users, 278), {}, "one that doesn't use it")
 	is_equal(Computer.own_of(["    0       4368     G      -      -      -      -      -      -      -      -    pawfire"], 4368), {}, "or where nobody knows")
+	is_equal(Computer.memory_of(["MemTotal:       32000000 kB", "MemFree:         1000000 kB", "MemAvailable:   20480000 kB", ""]), { used = 11250.0, room = 31250.0 }, "how much memory is in use")
+	is_equal(Computer.memory_of([]), {}, "or nobody knows")
 	var one := Computer.new()
 	root.add_child(one)
 	# Keeps one thread busy meanwhile
@@ -31,6 +33,7 @@ func run() -> void:
 	is_true(now.threads >= now.main - 0.05 and now.threads < 3, "all of them together")
 	is_true(now.all > 0.0 and now.all <= 1.0, "the whole computer")
 	is_true(now.memory > 20 and now.memory < 4000, "its memory")
+	is_true(now.used > now.memory and now.used < now.room, "and that of all programs")
 	var driver: int = one._driver.get("pid", 0)
 	is_true(not driver or now.get("card", {}).has("busy"), "the card")
 	one.queue_free()

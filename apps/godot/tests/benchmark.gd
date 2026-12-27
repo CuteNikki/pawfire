@@ -58,7 +58,7 @@ func report() -> void:
 	is_true("Camp by day, once more" in BenchmarkReport.text(fine) and "0.40   0.10  sea" in BenchmarkReport.text(fine), "all of it is in the text")
 	var busy := { main = 0.5, threads = 1.25, all = 0.2, memory = 900.0, card = { busy = 0.4, heat = 61.0 } }
 	var told := BenchmarkReport.text(_report([_scene("Rain", smooth, { computer = busy })]))
-	is_true("computer: main thread 50% busy, 1.2 threads' work in all, 20% of the computer with all other programs; 900 MB of memory; graphics card with all other programs 40% busy, 61 °C" in told, "how busy the computer is")
+	is_true("computer: main thread 50% busy, 1.2 threads' work in all, 20% of the computer with all other programs; 900 MB of RAM; graphics card with all other programs 40% busy, 61 °C" in told, "how busy the computer is")
 	is_true(_says(_report([_scene("Rain", [40.0, 40.0]), _scene("Sun", smooth)]), "in 1 of 2 scenes, least of all in \"Rain\""), "a slow scene")
 	is_true(_says(_report([_scene("Rain", smooth + smooth + smooth + smooth + smooth + [60.0])]), "stutters in \"Rain\""), "one that stutters")
 	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "for up to 240 ms at the beginning of \"Rain\""), "a change that takes long")

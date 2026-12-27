@@ -128,7 +128,7 @@ static func _describe_computer(now: Dictionary) -> Variant:
 	var parts := []
 	if now.has("main"): parts.append("main thread %d%% busy, %.1f threads' work in all, %d%% of the computer with all other programs" % [roundi(now.main * 100), now.threads, roundi(now.all * 100)])
 	if now.has("heat"): parts.append("processor %d °C" % roundi(now.heat))
-	if now.has("memory"): parts.append("%d MB of memory" % roundi(now.memory))
+	if now.has("memory"): parts.append("%d MB of RAM" % roundi(now.memory))
 	var card: Dictionary = now.get("card", {})
 	var says := { "busy": 100.0, "heat": 1.0, "clock": 1.0, "power": 1.0, "memory": 1.0 }
 	var units := { "busy": "%d%% busy", "heat": "%d °C", "clock": "%d MHz", "power": "%d W", "memory": "%d MB in use" }

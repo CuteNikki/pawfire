@@ -302,6 +302,7 @@ func render() -> Variant:
 	var top := _edges(EDGE if Ui.is_small() else 16.0, EDGE)
 	var below := top + Vector4(0, ROW + 8, 0, 0)
 	var is_lost := state.phase == &"reconnecting"
+	var beside := below if is_touch or Ui.is_narrow() else top
 	return [
 		_free(top, [
 			H.row(_row(is_touch), 8 if Ui.size.x > 380 else 5, { &"mouse_filter": MOUSE_FILTER_IGNORE, &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
@@ -309,7 +310,7 @@ func render() -> Variant:
 			H.row(_talk_button(&"party"), 0, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }) if is_touch and _has_talk(&"party") else null,
 			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
 		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing else 1.0) }),
-		H.keyed(&"left", H.made(_free(below if is_touch or Ui.is_narrow() else top, [_ghost() if is_touch else null, H.view(Numbers)], Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN, { &"visible": not is_typing }), _measure_left)),
+		H.keyed(&"left", H.made(_free(beside, [_ghost() if is_touch else null, H.view(Numbers, { &"edges": beside + Vector4(0, ROW + 8 if is_touch and _ghost() else 0.0, 0, 0) })], Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN, { &"visible": not is_typing }), _measure_left)),
 		_free(below, [
 			_ghost() if not is_touch else null,
 			H.panel(&"Sign", H.label("Connection lost, reconnecting...", &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
