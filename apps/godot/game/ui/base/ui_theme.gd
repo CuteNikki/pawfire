@@ -64,6 +64,7 @@ static func _labels(theme: Theme) -> void:
 	_label(theme, &"MutedBold", TEXT, 700, &"muted-foreground")
 	_label(theme, &"Small", TEXT_SMALL, 400, &"muted-foreground")
 	_label(theme, &"SmallBold", TEXT_SMALL, 700, &"muted-foreground")
+	_label(theme, &"SmallInk", TEXT_SMALL, 700, &"foreground")
 	_label(theme, &"Title", 24, 500, &"foreground", &"display")
 	_label(theme, &"Lead", 18, 600, &"foreground", &"display")
 	_label(theme, &"Problem", TEXT, 600, &"destructive")
@@ -136,8 +137,8 @@ static func _buttons(theme: Theme) -> void:
 	_button(theme, &"FooterEntry", null, &"accent", &"foreground", { &"radius": RADIUS_LARGE, &"room": sides(12, 6) })
 	_button(theme, &"IconButton", null, &"accent", &"muted-foreground", { &"radius": ROUND, &"room": sides(8, 8), &"hover_ink": &"foreground" })
 	# Words to pick one from, inside of a track or next to each other
-	_button(theme, &"Option", null, &"accent", &"foreground", { &"radius": RADIUS, &"room": sides(4, 3), &"weight": 600 })
-	_button(theme, &"OptionOn", &"primary", &"primary", &"primary-foreground", { &"radius": RADIUS, &"room": sides(4, 3), &"weight": 600 })
+	_button(theme, &"Option", null, &"accent", &"foreground", { &"radius": RADIUS, &"room": sides(2, 3), &"weight": 600, &"size": TEXT_SMALL })
+	_button(theme, &"OptionOn", &"primary", &"primary", &"primary-foreground", { &"radius": RADIUS, &"room": sides(2, 3), &"weight": 600, &"size": TEXT_SMALL })
 	_button(theme, &"Choice", null, &"accent", &"foreground", { &"room": sides(3, 5), &"line": &"input", &"weight": 600, &"size": TEXT_SMALL if Ui.size.x < 640 else TEXT })
 	_button(theme, &"ChoiceOn", &"primary", &"primary", &"primary-foreground", { &"room": sides(3, 5), &"line": &"primary", &"weight": 600, &"size": TEXT_SMALL if Ui.size.x < 640 else TEXT })
 	_button(theme, &"Tab", null, null, &"muted-foreground", { &"room": sides(6, 4), &"hover_ink": &"foreground" })
