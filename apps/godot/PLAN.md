@@ -23,7 +23,7 @@ Each one ends with something to play and compare next to Pawfire.
 1. **Characters:** everyone's real look: animal, colors, pattern, face, clothes, hat, neckwear. Faces that blink and talk.
 2. **Islands:** any camp's island from its seed, worked out in Godot, with collisions, paths, water, docks, bridges and shelters. Everyone's camp ships with the game.
 3. **Sky and weather:** time of day, sun, moon, stars, aurora, clouds, rain, snow, storms, fog, puddles, footprints. Seasons and holidays with their decorations.
-4. **Moving:** all animations, tails and ears, swimming and floatie, sitting on things, ducking, flying, moderators' hiding.
+4. **Moving:** all animations, tails and ears, swimming and floatie, sitting on things, ducking, flying, game moderators' hiding.
 5. **Doing:** campfires, cooking and eating, fishing and the collection, lantern and torch, snowballs, pats and hugs, board games.
 6. **Sounds:** recordings and the ones made by code, saved as files, with volumes per kind.
 7. **Menus:** home screen, look editor, chat with commands and mentions, wheels, map, player list, settings, keys, controllers, phones.
