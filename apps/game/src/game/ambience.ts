@@ -1,10 +1,20 @@
-import { hasRoofAbove, smoothstep, STRIKES, type Lightning, type Nature } from '@campfire/shared';
+import {
+  between,
+  createRandom,
+  hasRoofAbove,
+  smoothstep,
+  STRIKES,
+  type Lightning,
+  type Nature,
+} from '@campfire/shared';
 import { heardFrom } from '@/sound/hearing';
 import { sounds } from '@/sound/sounds';
 import type { Ears } from '@/voice/hearing';
 
 import type { Creatures } from './creatures';
 import { burningNear, land } from './here';
+import { seedOf } from './rounds';
+import { sharedTime } from './shared-time';
 import type { WeatherNow } from './weather';
 
 /** From how far away they can be heard, in metres. */
@@ -30,9 +40,15 @@ const CRICKETS: Record<Nature, number> = { spring: 0.6, summer: 1, fall: 0.5, wi
 const BIRDS: Record<Nature, number> = { spring: 1, summer: 0.8, fall: 0.5, winter: 0.25 };
 const GRASSHOPPERS: Record<Nature, number> = { spring: 0.3, summer: 1, fall: 0.4, winter: 0 };
 const LEAVES: Record<Nature, number> = { spring: 0.8, summer: 1, fall: 1, winter: 0.25 };
-/** Seconds between two of a kind, when there are as many as there can be. */
-const EVERY = { bird: [2.5, 8], gull: [14, 34], owl: [30, 75], grasshopper: [4, 11], sizzle: [0.05, 0.5] } as const;
+/** One of a kind calls once in so many seconds, when there are as many as there can be: at some moment that is up to the time. */
+const EVERY = { bird: 5.2, gull: 24, owl: 52, grasshopper: 6 };
 type Kind = keyof typeof EVERY;
+/** Whoever comes later than this, in seconds, has missed it. */
+const MISSED = 0.5;
+/** Seconds between two drops that hit the fire. */
+const SIZZLES = [0.05, 0.5] as const;
+/** How wide the squares are in each of which a grasshopper lives, in metres. */
+const MEADOW = 8;
 /** How likely another bird answers, and after how long, in seconds. */
 const ANSWER = { chance: 0.4, after: 1.6 };
 /**
@@ -81,7 +97,9 @@ export class Ambience {
     bee: sounds.loop('bee'),
     fire: sounds.loop('fire'),
   };
-  private left: Record<Kind, number> = { bird: 2, gull: 9, owl: 14, grasshopper: 4, sizzle: 0 };
+  /** The last call of each kind that was due. */
+  private called: Partial<Record<Kind, number>> = {};
+  private nextDrop = 0;
   private sea = { volume: 0, side: 0 };
   private shore = { volume: 0, side: 0 };
   private river = { volume: 0, side: 0 };
@@ -136,10 +154,12 @@ export class Ambience {
     const fire = heardFrom(ears, flames, REACH.fire);
     loops.fire.set(fire.volume, fire.side);
     // Most drops are small
-    this.now('sizzle', seconds, rain, () => {
+    this.nextDrop -= seconds * rain;
+    if (rain > 0 && this.nextDrop <= 0) {
+      this.nextDrop = between(Math.random, ...SIZZLES);
       const { volume, side } = heardFrom(ears, flames, REACH.sizzle);
       sounds.play('sizzle', { volume: volume * (0.2 + 0.8 * Math.random() ** 2), side });
-    });
+    }
 
     this.nextLook -= seconds;
     if (this.nextLook <= 0) {
@@ -162,43 +182,53 @@ export class Ambience {
 
     const day = animals * (1 - dark);
     const dry = 1 - Math.max(rain, snow);
-    this.now('bird', seconds, BIRDS[nature] * day * (0.15 + 0.85 * dry), () => {
-      this.sing(ears, creatures);
-      if (Math.random() < ANSWER.chance) this.sing(ears, creatures, ANSWER.after * (0.6 + Math.random()));
+    this.now('bird', BIRDS[nature] * day * (0.15 + 0.85 * dry), (random) => {
+      this.sing(ears, creatures, random);
+      if (random() < ANSWER.chance) this.sing(ears, creatures, random, ANSWER.after * (0.6 + random()));
     });
-    this.now('gull', seconds, day * (0.3 + 0.7 * dry), () => {
-      const gull = any(creatures.gullsAwake);
+    this.now('gull', day * (0.3 + 0.7 * dry), (random) => {
+      const gull = any(creatures.gullsAwake, random);
       if (gull) sounds.play('gull', heardFrom(ears, gull, REACH.gull));
     });
     // Somewhere in the woods, wherever that is
-    this.now('owl', seconds, dark > 0.7 ? animals * dry : 0, () =>
+    this.now('owl', dark > 0.7 ? animals * dry : 0, (random) =>
       sounds.play('owl', {
-        volume: (0.4 + Math.random() * 0.6) * heardFromLand(ears, REACH.owl, TREETOPS),
-        side: Math.random() * 1.4 - 0.7,
+        volume: (0.4 + random() * 0.6) * heardFromLand(ears, REACH.owl, TREETOPS),
+        side: random() * 1.4 - 0.7,
       }),
     );
-    this.now('grasshopper', seconds, GRASSHOPPERS[nature] * day * dry, () => {
-      const turn = Math.random() * Math.PI * 2;
-      const far = 3 + Math.random() * 8;
-      const [x, z] = [ears.x + Math.sin(turn) * far, ears.z + Math.cos(turn) * far];
+    this.now('grasshopper', GRASSHOPPERS[nature] * day * dry, (random, count) => {
+      // The one in some square around the player, the same one for everyone who is close to it
+      const [across, down] = [Math.floor(random() * 3), Math.floor(random() * 3)];
+      const squareOf = (at: number, one: number) => {
+        const first = Math.floor(at / MEADOW) - 1;
+        return first + ((((one - first) % 3) + 3) % 3);
+      };
+      const [column, row] = [squareOf(ears.x, across), squareOf(ears.z, down)];
+      const lives = createRandom(seedOf('grasshopper', count, column, row));
+      const [x, z] = [(column + lives()) * MEADOW, (row + lives()) * MEADOW];
       const y = land.terrainHeight(x, z);
       // They live in the grass
       if (y > 1) sounds.play('grasshopper', heardFrom(ears, { x, y, z }, REACH.grasshopper));
     });
   }
 
-  /** Does something every now and then, as often as there are `many` of a kind, from 0 to 1. */
-  private now(kind: Kind, seconds: number, many: number, run: () => void) {
-    this.left[kind] -= seconds * many;
-    if (this.left[kind] > 0 || many <= 0) return;
-    const [least, most] = EVERY[kind];
-    this.left[kind] = least + Math.random() * (most - least);
-    run();
+  /**
+   * Does something every now and then, as often as there are `many` of a kind, from 0 to 1. When it does, and everything
+   * about it, is up to the time, so that everyone hears the same.
+   */
+  private now(kind: Kind, many: number, run: (random: () => number, count: number) => void) {
+    const count = Math.floor(sharedTime.exact / EVERY[kind]);
+    const random = createRandom(seedOf(kind, count));
+    const since = sharedTime.exact - (count + random()) * EVERY[kind];
+    if (since < 0 || since > MISSED || this.called[kind] === count) return;
+    this.called[kind] = count;
+    if (random() < many) run(random, count);
   }
 
   /** One of the birds that are there, close by or in the distance. */
-  private sing(ears: Ears, creatures: Creatures, after = 0) {
-    const bird = any(creatures.birdsAwake);
+  private sing(ears: Ears, creatures: Creatures, random: () => number, after = 0) {
+    const bird = any(creatures.birdsAwake, random);
     if (bird) sounds.play('bird', { ...heardFrom(ears, bird, REACH.bird), after });
   }
 
@@ -263,4 +293,4 @@ function lookForRiver(ears: Ears) {
   return loudest;
 }
 
-const any = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)];
+const any = <Item>(items: readonly Item[], random: () => number) => items[Math.floor(random() * items.length)];
