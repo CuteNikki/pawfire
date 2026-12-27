@@ -204,7 +204,9 @@ func _follow_setting(name: StringName) -> void:
 			scene.creatures.are_shown = value
 			scene.things.shows_animals = value
 		&"hears_until": Avatar.hears_until = value
-		&"less_motion": orbit.is_steady = value
+		&"less_motion":
+			orbit.is_steady = value
+			WeatherNow.less_motion = value
 		&"sensitivity": orbit.sensitivity = value / 100.0
 		&"zoom_speed": orbit.zoom_speed = value / 100.0
 		&"reverse_look": orbit.is_reversed = value

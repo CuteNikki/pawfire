@@ -54,7 +54,8 @@ var puddles := 0.0
 # How bright lightning itself is, and how much it lights up everything, from 0 to 1
 var bolt := 0.0
 var flash := 0.0
-var less_motion := false
+# For those who asked for it in the settings, whatever camp they come to
+static var less_motion := false
 var started := false
 
 # Whether there's lightning and thunder
