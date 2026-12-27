@@ -51,6 +51,16 @@ vec3 screen(vec3 color) {
 	return mix(all * 12.92, pow(all, vec3(0.41666)) * 1.055 - 0.055, step(0.0031308, all));
 }
 
+// What Godot shows as that color: it takes a shorter way to the screen, which makes dark colors darker than they are
+vec3 shown(vec3 on_screen) { return pow((max(on_screen, 0.0) + 0.055) / 1.055, vec3(2.4)); }
+// The same for the `ALBEDO` of what's `unshaded`, which Godot takes there and back, as an `on_screen` color it should be
+vec3 unlit(vec3 on_screen) {
+	vec3 wanted = shown(on_screen);
+	// Backwards through the curve it uses: a guess, and one step closer
+	vec3 guess = mix((sqrt(wanted * 2.728684 + 0.000156822) - 0.012522878) * 0.732954, on_screen, step(0.15, on_screen));
+	return guess - (((guess * 0.305306011 + 0.682171111) * guess + 0.012522878) * guess - wanted) / ((guess * 0.915918033 + 1.364342222) * guess + 0.012522878);
+}
+
 // Godot only lets `fragment()` itself set these, so what begins and ends every shader are macros
 #ifdef SOFT
 #define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; rim = 0.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
@@ -89,17 +99,24 @@ vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	return light.rgb * window * window / max(pow(far, light.a), 0.01) * towards;
 }
 
-// What there is to see for this much light
+// What there is to see for this much light, without any haze
 vec3 seen(vec3 light) {
 	vec3 color = paint * light + glow;
 #ifdef SOFT
 	color = (color + paint * rim) * 0.9;
 #endif
-	return mix(color, haze_color, smoothstep(haze_near, haze_far, is_away));
+	return color;
+}
+float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
+// Haze comes over everything last, in the colors of the screen, as in three.js. Up close there's none to work out.
+vec3 in_haze(vec3 color) {
+	float haze = haze_at(is_away);
+	vec3 on_screen = screen(color);
+	return shown(haze > 0.0 ? mix(on_screen, screen(haze_color), haze) : on_screen);
 }
 
-// What another light makes of it, in linear colors that get the right step on the screen when they're added there
-vec3 added(vec3 before, vec3 after) { return linear(screen(seen(after)) - screen(seen(before))); }
+// What another light makes of it, as what gets the right step on the screen when it's added there
+vec3 added(vec3 before, vec3 after) { return shown((screen(seen(after)) - screen(seen(before))) * (1.0 - haze_at(is_away))); }
 
 // What `LIGHT_UP` adds. The fire's light is red for Godot, and that of the lamp green, to tell them apart. Neither gets
 // weaker with distance there but at the very end of its reach.
@@ -108,7 +125,7 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
 	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);
-	if (is_sun) return seen(light);
+	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
 		return added(light, light + fire * attenuation);
