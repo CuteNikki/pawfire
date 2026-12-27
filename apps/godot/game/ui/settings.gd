@@ -71,6 +71,8 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"animals": TYPE_BOOL,
 	# How many frames there are in a second at most
 	&"frames": [&"30", &"60", &"120", &"all"],
+	# How a program is on the screen: borderless ones only cover all of it, exclusive ones have it for themselves
+	&"display": [&"window", &"borderless", &"exclusive"],
 	# What to show about how well it runs
 	&"performance": [&"off", &"fps", &"line", &"small", &"all"],
 	# What the sky looks like for this player alone, or as it is at the camp
@@ -157,7 +159,7 @@ static var the := Settings.new()
 
 static func _defaults() -> Dictionary[StringName, Variant]:
 	var all: Dictionary[StringName, Variant] = {
-		&"auto_quality": true, &"frames": &"all", &"performance": &"off", &"time": &"camp", &"weather": &"camp", &"season": &"camp",
+		&"auto_quality": true, &"frames": &"all", &"display": &"window", &"performance": &"off", &"time": &"camp", &"weather": &"camp", &"season": &"camp",
 		&"aurora": &"camp", &"brightness": &"usual", &"colors": &"usual", &"theme": &"system", &"text_size": &"usual", &"less_motion": false,
 		&"names": &"everyone", &"reverse_look": false, &"swap_sticks": false, &"show_keys": true, &"vibration": true, &"walk_side": &"left",
 		&"stick_place": &"thumb", &"always_run": false, &"touch_size": &"usual", &"run": &"hold", &"keys": Keys.USUAL.duplicate(),
@@ -251,7 +253,7 @@ static func level() -> int:
 const PAGES: Dictionary[StringName, Array] = {
 	&"graphics": [
 		&"auto_quality", &"resolution", &"shadows", &"shadow_distance", &"lamps", &"plants", &"particles", &"clouds", &"outlines",
-		&"animals", &"frames", &"performance",
+		&"animals", &"display", &"frames", &"performance",
 	],
 	&"view": [&"time", &"weather", &"season", &"aurora", &"brightness", &"colors", &"theme", &"text_size", &"names", &"less_motion"],
 	&"audio": [

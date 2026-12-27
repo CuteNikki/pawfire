@@ -46,7 +46,7 @@ func _ready() -> void:
 	if FrameReport.is_wanted(): add_child(FrameReport.new())
 	if SoundLog.is_wanted(): add_child(SoundLog.new())
 	Settings.the.changed.connect(_follow_setting)
-	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
+	for setting: StringName in [&"display", &"frames", &"resolution"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
 	# What's shown once takes much longer than the island
 	_curtain.has_words = ShaderTour.is_due()
@@ -80,9 +80,13 @@ func _add_layer(at: int, parts: Array) -> void:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		part.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+# Wherever the player is, even while they type
+func _input(event: InputEvent) -> void: if WindowMode.input(event): get_viewport().set_input_as_handled()
+
 func _follow_setting(setting: StringName) -> void:
 	match setting:
 		&"brightness", &"colors": grading.follow()
+		&"display": WindowMode.follow(get_window())
 		&"frames":
 			var limit: StringName = Settings.of(&"frames")
 			Engine.max_fps = 0 if limit == &"all" else int(String(limit))

@@ -29,6 +29,7 @@ static func rows() -> Array:
 	return [
 		Rows.group("", [
 			Rows.pick_row("Quality", { &"auto": "Auto", &"low": "Low", &"medium": "Medium", &"high": "High" }, [&"auto", &"low", &"medium", &"high"], quality, _pick_quality, ABOUT[quality]),
+			SettingsPage.pick("Display", &"display", { &"window": "Window", &"borderless": "Borderless", &"exclusive": "Fullscreen" }, "Borderless covers the screen, too, and is quicker to switch away from. F11 goes back and forth.") if WindowMode.can_change() else null,
 			SettingsPage.pick("Frame rate limit", &"frames", { &"30": "30", &"60": "60", &"120": "120", &"all": "None" }, "A lower one saves battery."),
 			SettingsPage.pick("Show performance", &"performance", { &"off": "Off", &"fps": "FPS", &"line": "Line", &"small": "Small", &"all": "Details" }, "Counts your frames per second. The larger ones also tell how busy and how hot your computer is." if Computer.can_tell() else "Counts your frames per second. The larger ones tell more."),
 			Rows.button_row("Benchmark", "Tests how well the game runs on your device. You leave the camp for it.", SettingsPage.small_button("Open", Ui.game.open_benchmark)),
