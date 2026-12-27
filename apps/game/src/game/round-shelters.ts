@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { between, BOAT, MUSHROOM, PLANKS, ROUND, ROUND_POSTS, ROUND_SIDES } from '@campfire/shared';
+import { between, BOAT, CAP, HULL, MUSHROOM, PLANKS, ROUND, ROUND_POSTS, ROUND_SIDES } from '@campfire/shared';
 
 import { backrest, BEAM, bench, box, colored, DEEP, plankColor, post, shaded, wooden } from './carpentry';
 import { WOOD } from './decks';
@@ -21,7 +21,7 @@ const LAYERS = [
 ];
 const BUNDLE = { wide: 0.36, thick: 0.07 };
 const CAPS = { red: '#cb4b3d', dots: '#fff4e2', gills: '#f1dfc0', stem: '#f4e8d2' };
-const HULL = {
+const BOARDS = {
   paint: '#f0e8d6',
   stripe: '#c9533f',
   below: '#4b8d8f',
@@ -222,25 +222,25 @@ export function makeMushroom(random: () => number): ShelterParts {
     [below.half * 0.95, below.eaves + 0.05],
   ] as const;
   frame.push(wooden(turned(lining, 24), CAPS.stem), wooden(turned(flesh, 24), CAPS.stem));
-  return { frame, roof: cap(below.half, top - below.eaves - 0.12, below.eaves + 0.12, CAPS.red, dots) };
+  return { frame, roof: cap(below.half, CAP.high, CAP.from, CAPS.red, dots) };
 }
 
 /** An old rowing boat upside down on four posts, with a log below it. */
 export function makeBoat(random: () => number): ShelterParts {
   const { roof: below, posts, bench: seat } = BOAT;
   const seed = Math.floor(random() * 1000);
-  /** Half its width, how low its sides and how high its keel are, at `along` from -1 to 1. */
-  const wide = (along: number) => below.depth * (1 - abs(along) ** 2.6) ** 0.6;
-  const side = (along: number) => below.eaves - along ** 2 * 0.1;
-  const keel = (along: number) => below.ridge - abs(along) ** 3 * 0.42;
+  const { wide, side, keel, round } = HULL;
+  /** From one tip to the other one, in smaller steps where it gets narrow. */
+  const alongAt = (part: number) => sin((part - 0.5) * PI);
   const spot = (along: number, angle: number, inside: number) =>
     new THREE.Vector3(
       along * (below.half - inside),
-      side(along) + Math.max(0, keel(along) - side(along) - inside) * cos(angle) ** 0.75,
+      side(along) + Math.max(0, keel(along) - side(along) - inside) * Math.max(0, cos(angle)) ** round,
       sin(angle) * Math.max(0, wide(along) - inside),
     );
-  // Around the outside, with an edge between two colors wherever it's painted differently, and back on the inside
-  const [low, high] = [HULL.edges[0] * PI, HULL.edges[1] * PI];
+  // Around the outside, with an edge between two colors wherever it's painted differently, back on the inside, and to where it
+  // began. Both tips are as narrow as a line, or there would be holes in them.
+  const [low, high] = [BOARDS.edges[0] * PI, BOARDS.edges[1] * PI];
   const outside = [
     -0.5, -0.46, -0.42, -0.36, -0.3, -0.26, -0.22, -0.15, -0.08, 0, 0.08, 0.15, 0.22, 0.26, 0.3, 0.36, 0.42, 0.46, 0.5,
   ]
@@ -248,28 +248,42 @@ export function makeBoat(random: () => number): ShelterParts {
     .flatMap((angle) =>
       abs(abs(angle) - low) < 1e-6 || abs(abs(angle) - high) < 1e-6 ? [angle - 1e-4, angle + 1e-4] : [angle],
     );
-  const angles = [...outside, ...outside.toReversed()];
+  const angles = [...outside, ...outside.toReversed(), outside[0]!];
+  /** The paint around the keel gets narrower towards both tips, which are too steep for snow to hide it there. */
+  const painted = (angle: number, along: number) => {
+    const narrow = low * (1 - abs(along) ** 8);
+    const away = abs(angle);
+    // Where two colors meet both of their corners are at the same spot, with nothing in between to be seen
+    if (abs(away - high) < 1e-3) return Math.sign(angle) * high;
+    if (abs(away - low) < 1e-3) return Math.sign(angle) * narrow;
+    if (away < low) return (angle / low) * narrow;
+    return away < high ? Math.sign(angle) * (narrow + ((away - low) / (high - low)) * (high - narrow)) : angle;
+  };
   const corners = angles.length - 1;
+  const isInside = (corner: number) => corner >= outside.length && corner < corners;
   const paint = Object.fromEntries(
-    Object.entries({ paint: HULL.paint, stripe: HULL.stripe, below: HULL.below, inside: HULL.inside }).map(
+    Object.entries({ paint: BOARDS.paint, stripe: BOARDS.stripe, below: BOARDS.below, inside: BOARDS.inside }).map(
       ([name, color]) => [name, new THREE.Color(color)],
     ),
   ) as Record<'paint' | 'stripe' | 'below' | 'inside', THREE.Color>;
   const hull = colored(
     tube(26, corners, (part, turn) => {
       const corner = Math.round(turn * corners);
-      return spot((part * 2 - 1) * 0.995, angles[corner]! * 0.999, corner < outside.length ? 0 : HULL.thick);
+      const along = alongAt(part);
+      return spot(along, painted(angles[corner]!, along), isInside(corner) ? BOARDS.thick : 0);
     }),
     (_at, index) => {
       const corner = index % (corners + 1);
-      if (corner >= outside.length) return paint.inside;
+      if (isInside(corner)) return paint.inside;
       const angle = abs(angles[corner]!);
       return angle > high ? paint.stripe : angle > low ? paint.paint : paint.below;
     },
   );
   const ridge = tube(26, 8, (part, turn) => {
-    const at = spot((part * 2 - 1) * 0.985, 0, 0);
-    return at.add(new THREE.Vector3(0, cos(turn * PI * 2) * 0.05 + 0.01, sin(-turn * PI * 2) * 0.045));
+    const at = spot(alongAt(part), 0, 0);
+    // Closed at both ends
+    const size = part % 1 ? 1 : 0;
+    return at.add(new THREE.Vector3(0, cos(turn * PI * 2) * 0.05 * size + 0.01, sin(turn * PI * 2) * 0.045 * size));
   });
 
   const top = below.eaves + 0.12;
@@ -291,7 +305,7 @@ export function makeBoat(random: () => number): ShelterParts {
   }
   // What its rowers sat on
   for (const along of [-0.3, 0.05, 0.4]) {
-    const half = wide(along) - HULL.thick;
+    const half = wide(along) - BOARDS.thick;
     frame.push(box([0.24, 0.045, half * 1.86], [along * below.half, below.eaves + 0.24, 0], plankColor(random)));
   }
   frame.push(
@@ -302,7 +316,7 @@ export function makeBoat(random: () => number): ShelterParts {
     ),
   );
   // A lifebuoy, in case it rains a lot
-  const [white, red] = [new THREE.Color(HULL.paint), new THREE.Color(HULL.stripe)];
+  const [white, red] = [new THREE.Color(BOARDS.paint), new THREE.Color(BOARDS.stripe)];
   frame.push(
     colored(new THREE.TorusGeometry(0.2, 0.065, 10, 32), ({ x, y }) =>
       (Math.atan2(y, x) / (PI / 2) + 4.25) % 1 < 0.5 ? red : white,

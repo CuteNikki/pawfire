@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { createRandom, LONG, PLANKS, ROUND, ROUND_POSTS, SHELTER_KINDS, type Prop } from '@campfire/shared';
 
 import { bench } from './carpentry';
+import { makeBoat } from './round-shelters';
 import { makeShelter } from './shelter';
 
 const corners = (geometry: THREE.BufferGeometry) => {
@@ -37,4 +39,27 @@ test('benches at an angle meet without running into each other', () => {
   const parts = bench(createRandom(1), { ...seat, from: PLANKS.floor, sides }, seat.away);
   // Everything stays on its own side of the line between two of them
   for (const { x, z } of parts.flatMap(corners)) expect(Math.abs(x)).toBeLessThan(z * Math.tan(Math.PI / sides));
+});
+
+/** How many edges of a shape have a triangle on one side only. */
+function openEdges(geometry: THREE.BufferGeometry) {
+  const bare = new THREE.BufferGeometry();
+  bare.setAttribute('position', geometry.getAttribute('position'));
+  bare.setIndex(geometry.index);
+  const index = mergeVertices(bare, 1e-4).index!;
+  const sides = new Map<string, number>();
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index.getX(i + k));
+    if (new Set(corners).size < 3) continue;
+    corners.forEach((from, k) => {
+      const to = corners[(k + 1) % 3]!;
+      const edge = [from, to].toSorted((a, b) => a - b).join();
+      sides.set(edge, (sides.get(edge) ?? 0) + Math.sign(to - from));
+    });
+  }
+  return [...sides.values()].filter(Boolean).length;
+}
+
+test('there is no hole in the boat, nor in its keel', () => {
+  for (const part of makeBoat(createRandom(9)).roof) expect(openEdges(part)).toBe(0);
 });

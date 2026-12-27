@@ -89,12 +89,23 @@ export const MUSHROOM = {
   top: 3.25,
   stem: 0.4,
 } as const;
+/** Its cap is half of a ball, pressed flat: how high its middle is, and how much higher its top. */
+export const CAP = { from: MUSHROOM.roof.eaves + 0.12, high: MUSHROOM.top - MUSHROOM.roof.eaves - 0.12 };
 /** An old rowing boat, upside down on four posts, with a log below it. */
 export const BOAT = {
   roof: { half: 2.75, depth: 1.6, ridge: 2.75, eaves: 2, falls: 'around' },
   posts: { x: 1.45, z: 0.98, radius: 0.085 },
   bench: { half: 1.1, z: -0.5, depth: 0.2, height: 0.42 },
 } as const;
+
+/** The hull of the boat: half its width, how low its sides and how high its keel are, at `along` from -1 to 1. */
+export const HULL = {
+  wide: (along: number) => BOAT.roof.depth * Math.max(0, 1 - Math.abs(along) ** 2.6) ** 0.6,
+  side: (along: number) => BOAT.roof.eaves - along ** 2 * 0.1,
+  keel: (along: number) => BOAT.roof.ridge - Math.abs(along) ** 3 * 0.42,
+  /** How round it is: the power of how much of the way up to the keel is left. */
+  round: 0.75,
+};
 
 /** Between which posts there are benches. */
 export const ROUND_SIDES = [1, 2, 3, 4, 5].map((side) => (side * Math.PI) / 3);
