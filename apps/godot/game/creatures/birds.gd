@@ -117,6 +117,8 @@ class Mind:
 	var stuck_at := -1
 	# The ways out of all spots where it was, or will be
 	var ways: Dictionary[Vector3, Known] = {}
+	# Whether that's enough of them from each of its stops
+	var knows_stops := false
 	# Which of its stops it tries next while someone is where it was going to land
 	var tries := 0
 
@@ -300,7 +302,9 @@ func _look_ahead() -> void:
 		if critter.awake == 0: continue
 		var mind := _mind_of(critter)
 		if not _knows(mind, mind.goal): return _look_from(critter, mind.goal)
+		if mind.knows_stops: continue
 		for place in critter.trip.places: if not _knows(mind, place): return _look_from(critter, place)
+		mind.knows_stops = true
 
 static func _knows(mind: Mind, spot: Vector3) -> bool: return mind.ways.has(spot) and mind.ways[spot].are_all
 
