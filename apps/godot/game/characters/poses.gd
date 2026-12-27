@@ -1444,6 +1444,42 @@ static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: 
 	pose.right_arm_swing = -0.25 - sin(paddling * PADDLE_SWIMS) * 0.55 * stroke
 
 
+## Back on the ground after a real jump, `time` seconds ago, for whoever stays there. `hard` is from 0 to 1 how far it fell, and
+## `chance` from 0 to 1 decides how it goes. Changes the pose.
+static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
+	var over := LANDS + hard * LANDS_HARD
+	if time > over: return
+	var down := smooth(0.0, 0.07, time) * (1.0 - smooth(over * 0.25, over, time))
+	pose.squash -= down * (0.05 + hard * 0.07)
+	pose.leg_spread += down * 0.2
+	if chance < 0.4 or hard < 0.25:
+		# Knees and arms take it
+		pose.chest_lean += down * (0.14 + hard * 0.16)
+		pose.left_arm = lerpf(pose.left_arm, 0.95, down)
+		pose.right_arm = lerpf(pose.right_arm, 0.95, down)
+		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.35, down)
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, 0.35, down)
+	elif chance < 0.75:
+		# Nearly over: arms going round until it stands
+		var wobble := sin(time * 16.0) * (1.0 - smooth(0.1, over, time))
+		pose.lean += wobble * 0.13
+		pose.nod -= wobble * 0.1
+		pose.left_arm = lerpf(pose.left_arm, 1.5, down)
+		pose.right_arm = lerpf(pose.right_arm, 1.5, down)
+		pose.left_arm_swing += wobble * 0.9
+		pose.right_arm_swing -= wobble * 0.9
+	else:
+		# One paw on the ground, as a hero would
+		pose.squash -= down * 0.06
+		pose.lean += down * 0.3
+		pose.nod -= down * 0.32
+		pose.left_arm = lerpf(pose.left_arm, 1.3, down)
+		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.7, down)
+		pose.right_arm = lerpf(pose.right_arm, 0.15, down)
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.7, down)
+		pose.right_leg += down * 0.55
+
+
 ## Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose.
 static func swim(pose: Joints, time: float, speed: float) -> void:
 	var stroke := minf(1.0, speed / 2.0)

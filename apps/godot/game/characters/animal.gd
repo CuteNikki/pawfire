@@ -80,6 +80,8 @@ const BLINKING: Array[StringName] = [&"open", &"wide", &"left", &"right", &"up"]
 ## How long a landing presses the cat down, and how long it has to fall for that, in seconds.
 const LANDING := 0.22
 const SHORT_FALL := 0.25
+## After this many seconds in the air a landing can't get any harder.
+const LONG_FALL := 1.3
 ## How long a tail burns, and how long that shows on a face.
 const BURN_SECONDS := 3.4
 const HURT_SECONDS := 5.0
@@ -318,6 +320,8 @@ var _talking := 0.0
 var _under := 0.0
 var _airborne := 0.0
 var _landed := INF
+## How far it fell then, from 0 to 1.
+var _fell := 0.0
 ## When it jumped, as a number for that jump.
 var _jumped := 0
 ## Its speed of a moment ago, in m/s.
@@ -752,7 +756,9 @@ func update(state: State, seconds: float) -> void:
 	wet.puddle(state.splashes, lands, seconds)
 	wet.weather(state.rain, state.grounded and (emote == &"" or emote == &"sit"), seconds)
 	_usual_speed += (state.speed - _usual_speed) * (1.0 - exp(-6.0 * seconds))
-	if lands: _landed = 0.0
+	if lands:
+		_landed = 0.0
+		_fell = smoothstep(SHORT_FALL, LONG_FALL, _airborne)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
 	else: wings.rest()
 	# Whoever stops flying hasn't jumped, but falls from there
@@ -898,6 +904,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if not does and still: Poses.shuffle(to, _time, clampf(absf(_turning) / 2.0 - 0.2, 0.0, 1.0))
 	# Into it to get going, and back to stop
 	if not does and state.grounded: to.lean += clampf((speed - _usual_speed) * 0.05, -0.24, 0.12)
+	if still and not does: Poses.land(to, _landed, _fell, Rounds.chance_of([_seed, _jumped, "lands"]) if _landed < Poses.LANDS + Poses.LANDS_HARD else 0.0)
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed)
 	if state.floating and does != &"sit": Poses.swim(to, _time, speed)
