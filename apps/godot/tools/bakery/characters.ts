@@ -120,6 +120,19 @@ const outermost = (spots: { x: number; y: number; z: number }[]) => {
 const touching = Object.fromEntries(Object.entries(shapes.catShapes.touching).map(([name, spots]) => [name, outermost(spots as any)]));
 console.log(Object.entries(touching).map(([name, spots]) => `${name} ${spots.length} of ${(shapes.catShapes.touching as any)[name].length}`).join(', '));
 const hats = Object.fromEntries(HATS.map((hat: string) => [hat, { edge: wardrobe.hatEdge(hat), covers: shapes.isCovered(hat) }]));
-await pack.save('characters.bin', { meshes, species, hats, touching, thickness: wardrobe.THICKNESS, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+/** How far a head reaches with each hat, in the directions of the table in game/characters/ways.gd. */
+const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
+const CELLS = 32;
+const cellWay = (i: number) => {
+  let [x, y] = [((i % CELLS) / (CELLS - 1)) * 2 - 1, (Math.floor(i / CELLS) / (CELLS - 1)) * 2 - 1];
+  const up = 1 - Math.abs(x) - Math.abs(y);
+  if (up < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
+  return new THREE.Vector3(x, up, y).normalize();
+};
+const crowns = Object.fromEntries(HATS.map((hat: string) => {
+  const field = wardrobe.headWith(hat);
+  return [hat, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
+}));
+await pack.save('characters.bin', { meshes, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();

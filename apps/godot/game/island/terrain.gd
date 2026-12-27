@@ -14,6 +14,8 @@ const SKIRT := 0.7
 const UNSEEN := -3.6
 # A fire keeps the ground around it free of snow, this far out in metres
 const MELTED := 2.3
+# The same around the water of a hot spring
+const SPRING_MELTS := 2.0
 # The most fires an island has, and a hot spring
 const WARM := 7
 const NOWHERE := Vector3(-1000, -1000, 0)
@@ -31,7 +33,7 @@ func make(maps: GroundMaps, pause: Pause) -> void:
 	material.set_shader_parameter("tints", tints)
 	warm.resize(WARM)
 	warm.fill(NOWHERE)
-	for spring in maps.land.springs: warm[WARM - 1] = Vector3(spring.x, spring.z, Spot.SPRING.radius + Spot.SPRING.shore)
+	for spring in maps.land.springs: warm[WARM - 1] = Vector3(spring.x, spring.z, Spot.SPRING.radius + SPRING_MELTS)
 	material.set_shader_parameter("fires", warm)
 	var grid := _grid()
 	var wide := CELLS * Land.CELL

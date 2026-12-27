@@ -17,7 +17,7 @@ uniform float ends = 3250.0;
 // How high the ground is, how high if the beach went on, how far it is to the coast, and how far along and beside the middle of the river a spot is
 uniform highp sampler2D ground : filter_linear, repeat_disable;
 uniform highp sampler2D beaches : filter_linear, repeat_disable;
-uniform highp sampler2D coast : filter_linear, repeat_disable;
+uniform highp sampler2D about : filter_linear, repeat_disable;
 uniform highp sampler2D flowing : filter_linear, repeat_disable;
 // Which way glints lie: the cosine and sine of twice the angle
 uniform highp sampler2D lies : filter_linear, repeat_disable;
@@ -50,9 +50,9 @@ void fragment() {
 	float time = air_time;
 	float depth = -texture(ground, on_map(vec2(textureSize(ground, 0)))).r;
 	// Waves don't care about the shallows levelling off
-	vec2 there = on_map(vec2(textureSize(coast, 0)));
+	vec2 there = on_map(vec2(textureSize(about, 0)));
 	// They don't roll further inland than so many metres from the coast
-	float beach = -mix(texture(beaches, there).r, -CALM, smoothstep(3.0, 9.0, -texture(coast, there).r));
+	float beach = -mix(texture(beaches, there).r, -CALM, smoothstep(3.0, 9.0, -texture(about, there).r));
 	vec2 flow = texture(flowing, on_map(vec2(textureSize(flowing, 0)))).rg;
 	float along = flow.x;
 	float aside = flow.y;

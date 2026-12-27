@@ -31,7 +31,7 @@ var material := ShaderMaterial.new()
 var shape := -1
 var corners := PackedVector3Array()
 var tones := PackedColorArray()
-var random: SkyRandom
+var random: PawRandom
 
 func _init() -> void:
 	mesh = ArrayMesh.new()
@@ -70,7 +70,7 @@ static func off_the_beach(turn: float, land: Object) -> Vector3:
 	return Vector3.ZERO
 
 func make(seed_of_it: int, kind: Array) -> void:
-	random = SkyRandom.new(seed_of_it)
+	random = PawRandom.new(seed_of_it)
 	corners.clear()
 	tones.clear()
 	line(Vector3(0, kind[0], WIDE * kind[1]), ENDS, random.between(-0.15, 0.15), DEEP, kind[2], kind[3])

@@ -33,7 +33,7 @@ func make(maps: GroundMaps, pause: Pause) -> void:
 	material.render_priority = -10
 	material.shader = preload("res://game/island/sea.gdshader")
 	var values := {
-		ground = maps.smooth_heights, beaches = maps.beaches, coast = maps.coast, half_wide = land.half, ends = ENDS,
+		ground = maps.smooth_heights, beaches = maps.beaches, about = maps.about, half_wide = land.half, ends = ENDS,
 		river = land.river.length / 2 if land.river else 0.0, parts = 0.0 if land.river and land.river.pond else 1.0,
 		flowing = _river(land),
 	}

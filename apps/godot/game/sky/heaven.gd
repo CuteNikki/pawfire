@@ -14,8 +14,8 @@ extends Node3D
 #   heaven.update(seconds, eyes, camera)        # where the player looks at, whom the shadows are around, and the Camera3D
 #
 # What it knows then: `dark` from 0 by day to 1 at night, `weather_now` with the rain, the wind, the snow on the ground and how
-# bright lightning is, `season_now`, `daylight` with all colors, and `sight`, up to where anything can be seen. It sets all global
-# uniforms of the light, the haze, the weather and the seasons, which shaders and nobody else read.
+# bright lightning is, `daylight` with all colors, and `sight`, up to where anything can be seen. It sets all global uniforms of
+# the light, the haze and the weather, and turns `SeasonLook`, which shaders and nobody else read.
 
 const DOME := "res://game/sky/dome.gdshader"
 const ISLANDS := "res://made/far-islands.res"
@@ -59,7 +59,6 @@ const ISLANDS_PRIORITY := -127
 const LAST := 127
 # How much snow there always is in winter, from 0 to 1
 const WINTER_SNOW := 0.92
-const HOLIDAY_NATURES := { valentines = "spring", easter = "spring", pride = "summer", halloween = "fall", christmas = "winter", newyear = "winter" }
 const EVERYWHERE := AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 
 var hour := 12.0
@@ -78,7 +77,6 @@ var particles := 1.0
 
 var daylight := Daylight.new()
 var weather_now := WeatherNow.new()
-var season_now := SeasonNow.new()
 var clouds := Clouds.new()
 var curtains := Aurora.new()
 var bolt := LightningBolt.new()
@@ -87,6 +85,7 @@ var dome := ShaderMaterial.new()
 var islands := MeshInstance3D.new()
 var islands_material := ShaderMaterial.new()
 var time := 0.0
+var is_new := true
 var rainbow := 0.0
 # Up to where anything can be seen, in metres
 var sight := CLEAR_FAR
@@ -146,9 +145,10 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	strike(eye)
 
 func change_weather(seconds: float) -> void:
-	season_now.update(HOLIDAY_NATURES.get(season, season), seconds)
-	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, season_now.share_of("winter") * WINTER_SNOW, season_now.turning)
-	tell("season", season_now.shares)
+	# It's there right away at first, and turns slowly from then on
+	var is_turning := SeasonLook.turn(Season.nature_of(season), INF if is_new else seconds)
+	is_new = false
+	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, SeasonLook.share_of(&"winter") * WINTER_SNOW, is_turning)
 	tell("snow_cover", weather_now.snow_cover)
 	tell("wetness", weather_now.wetness)
 	tell("puddles", weather_now.puddles)
