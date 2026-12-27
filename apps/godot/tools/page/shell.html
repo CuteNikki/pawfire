@@ -165,6 +165,7 @@
       const active = () => [...covers.values()].find((one) => one.element === document.activeElement);
       // How far a finger moves until it's no tap, in pixels
       const DRAGS = 10;
+      const GAME_KEYS = new Set(['Escape', 'Tab', 'ArrowUp', 'ArrowDown']);
       function cover(about) {
         const isField = 'text' in about;
         const element = document.createElement(isField ? 'input' : 'button');
@@ -181,6 +182,13 @@
             if (covers.has(id)) tell(id, 'blur');
           });
           element.addEventListener('input', () => tell(id, 'text', element.value, element.selectionEnd));
+          // Those that aren't for the text, from a keyboard that's plugged in, are for the game
+          for (const type of ['keydown', 'keyup'])
+            element.addEventListener(type, (event) => {
+              if (!GAME_KEYS.has(event.key)) return;
+              event.preventDefault();
+              canvas.dispatchEvent(new KeyboardEvent(type, event));
+            });
           element.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter' || event.isComposing) return;
             event.preventDefault();
