@@ -1,6 +1,6 @@
 # Privacy
 
-_Last updated: December 26, 2026_
+_Last updated: December 27, 2026_
 
 What the game Pawfire and this website store about you, why, on what legal basis and for how long, as required by the General Data Protection Regulation (GDPR).
 
@@ -51,7 +51,9 @@ You sign in with Discord, which tells us your ID there, your name and your pictu
 
 Friends see your name in the game, your character, whether you're online and at which camp. You can turn that off under Settings > Privacy.
 
-A cookie whose name ends in `session` keeps you signed in for 90 days since your last visit. While you're at Discord to sign in, one that ends in `sign-in` lasts 10 minutes. Both are needed for signing in, so there's no banner asking about them (§ 25(2) no. 2 TDDDG).
+A cookie whose name ends in `session` keeps you signed in for 90 days since your last visit. While you're at Discord to sign in, one that ends in `sign-in` lasts 10 minutes, and so does one that ends in `program-code` if you sign in to the game outside of your browser. All of them are needed for signing in, so there's no banner asking about them (§ 25(2) no. 2 TDDDG).
+
+If you sign in to the game outside of your browser, our server remembers the IP address of that device in its memory for up to 10 minutes, to warn you if someone else tries to get into your account that way. The game keeps you signed in with a file on your device, until you sign out.
 
 **Legal basis:** providing the account you asked for (Art. 6(1)(b) GDPR). For blocks and mutes, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
 
