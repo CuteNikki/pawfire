@@ -89,7 +89,6 @@ var amount := 1.0
 var nature := &"summer"
 var loose: Dictionary[int, PackedInt32Array] = {}
 var materials: Array[ShaderMaterial] = []
-func is_made() -> bool: return _is_made
 var _is_made := false
 
 # `pause` lets a frame pass every now and then
@@ -180,11 +179,12 @@ func finish(kind: Kind) -> void:
 
 # Tries spots until there are `count` of them. `put` adds one, or returns false to try another spot.
 func scatter(kind: Kind, count: int, put: Callable) -> void:
+	if pause.is_due(): await pause.over()
 	var left := count * 20
 	while left > 0 and kind.crowd.count < count:
 		left -= 1
 		put.call()
-		if left % 32 == 0 and pause.is_due(): await pause.over()
+		if left % 8 == 0 and pause.is_due(): await pause.over()
 	await finish(kind)
 
 func _bushes(name: StringName, taken: Array[Beds.Bed]) -> void:
@@ -579,6 +579,7 @@ func _fallen() -> void:
 
 # Shows only this share of them, from 0 to 1
 func set_amount(share: float) -> void:
+	if amount == share: return
 	amount = share
 	_collect()
 

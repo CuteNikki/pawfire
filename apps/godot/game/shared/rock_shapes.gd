@@ -15,12 +15,19 @@ const COUNT := 5
 const EDGE := 1.1
 ## How many numbers a triangle seen from above takes: a corner, the ways to the two others, and twice its size.
 const SLAB := 10
+## Which triangles are close is sorted into so many bins in each direction, so many metres wide.
+const BINS := 20
+const BIN := 0.13
+## So much further counts as in a bin, for nothing to get lost right between two.
+const BIN_EDGE := 0.001
 
 ## The corners of the triangles of a ball with 80 sides, as x, y and z.
 static var _ball: PackedFloat64Array = _make_ball()
 ## The triangles of each kind, as the x, y and z of their corners. Their front is as in three.js.
 static var triangles: Array[PackedFloat64Array] = _make_all()
 static var _slabs: Array[PackedFloat64Array] = _make_slabs()
+## For each kind, where the triangles in each of its bins begin in `_slabs`.
+static var _bins: Array[Array] = _sort_slabs()
 
 
 static func _unit(x: float, y: float, z: float) -> PackedFloat64Array:
@@ -107,11 +114,36 @@ static func _make_slabs() -> Array[PackedFloat64Array]:
 	return all
 
 
+static func _sort_slabs() -> Array[Array]:
+	var all: Array[Array] = []
+	for slabs in _slabs:
+		var bins: Array[PackedInt32Array] = []
+		for i in BINS * BINS: bins.append(PackedInt32Array())
+		for k in range(0, slabs.size(), SLAB):
+			var x := slabs[k]
+			var z := slabs[k + 2]
+			var from_x := _bin_of(x + minf(0, minf(slabs[k + 3], slabs[k + 6])) - BIN_EDGE)
+			var to_x := _bin_of(x + maxf(0, maxf(slabs[k + 3], slabs[k + 6])) + BIN_EDGE)
+			var from_z := _bin_of(z + minf(0, minf(slabs[k + 5], slabs[k + 8])) - BIN_EDGE)
+			var to_z := _bin_of(z + maxf(0, maxf(slabs[k + 5], slabs[k + 8])) + BIN_EDGE)
+			for column in range(from_x, to_x + 1): for row in range(from_z, to_z + 1): bins[row * BINS + column].append(k)
+		all.append(bins)
+	return all
+
+
+static func _bin_of(at: float) -> int:
+	return floori(at / BIN + BINS / 2.0)
+
+
 ## How high a rock of some kind is at a spot, or -INF next to it.
 static func height_at(kind: int, x: float, z: float) -> float:
-	var slabs := _slabs[kind]
 	var highest := -INF
-	for k in range(0, slabs.size(), SLAB):
+	var column := _bin_of(x)
+	var row := _bin_of(z)
+	if column < 0 or row < 0 or column >= BINS or row >= BINS: return highest
+	var slabs := _slabs[kind]
+	var close: PackedInt32Array = _bins[kind][row * BINS + column]
+	for k in close:
 		var dx := x - slabs[k]
 		var dz := z - slabs[k + 2]
 		var area := slabs[k + 9]

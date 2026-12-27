@@ -4,9 +4,9 @@ extends MeshInstance3D
 
 const SHADER := "res://game/sky/aurora.gdshader"
 const CURTAINS := 4
-# Pieces of each one along it and up
+# Pieces of each one along it and up, where it's straight
 const ALONG := 420
-const UP := 12
+const UP := 2
 # How quickly it comes and goes, as a share of the rest of the way per second
 const EASE := 0.5
 # Screens show faint light much brighter than it is, so it comes and goes evenly for how bright it looks

@@ -1,0 +1,283 @@
+class_name Awareness
+extends RefCounted
+# Lets everyone take notice of what others around them do: they look, and are happy or sorry along with them (awareness.ts)
+
+# Something that others look up for: the feeling, how hard it is to sit still then, from 0 to 1, how much it matters, from how far
+# away it's noticed, in metres, and for how long it's interesting, in seconds
+const SIGHTS := {
+	# They caught something
+	&"rare": [&"thrilled", 1.0, 9, 14.0, 4.2],
+	&"fish": [&"delighted", 0.75, 8, 10.0, 3.4],
+	&"boot": [&"amused", 0.3, 8, 10.0, 3.4],
+	# Something is on their line
+	&"tugs": [&"hopeful", 0.0, 5, 8.0, 6.0],
+	&"missed": [&"sorry", 0.0, 5, 7.0, 2.4],
+	# Their tail burns, they go under, or their food burns
+	&"hurt": [&"worried", 0.0, 9, 9.0, 3.4],
+	&"sinks": [&"worried", 0.0, 9, 16.0, 6.0],
+	&"chars": [&"worried", 0.0, 4, 5.0, 2.6],
+	# A snowball got them
+	&"pelted": [&"amused", 0.25, 6, 10.0, 2.2],
+	&"cries": [&"sorry", 0.0, 6, 7.0, 4.0],
+	&"waves": [&"glad", 0.0, 5, 10.0, 2.6],
+	&"cheers": [&"glad", 0.5, 4, 8.0, 2.6],
+	&"laughs": [&"amused", 0.0, 4, 7.0, 2.6],
+	&"loves": [&"glad", 0.0, 3, 6.0, 2.4],
+	&"dances": [&"glad", 0.0, 2, 8.0, 3.6],
+	&"talks": [&"curious", 0.0, 3, 7.0, 5.0],
+	# They come close
+	&"comes": [&"glad", 0.0, 1, 3.0, 1.8],
+}
+const FEELING := 0
+const JOY := 1
+const WEIGHT := 2
+const FAR := 3
+const LASTS := 4
+const EMOTES := {
+	&"wave": &"waves", &"cheer": &"cheers", &"laugh": &"laughs", &"cry": &"cries", &"kiss": &"loves", &"love": &"loves",
+	&"hug": &"loves", &"dance": &"dances",
+}
+# What goes on for longer is worth another look after a while, in seconds
+const AGAIN := Vector2(9, 20)
+# Nobody notices right away, or at the same time as the others, in seconds
+const DELAY := Vector2(0.08, 0.45)
+# How much sooner or later than usual someone has seen enough
+const ENOUGH := Vector2(0.85, 1.15)
+# Whoever was this far away is greeted again, in metres
+const GONE := 9.0
+# What's this much higher or lower is out of sight, in metres
+const LEVEL := 3.5
+# How long two of them look at each other after one gave something to the other, in seconds
+const THANKS := 1.5
+# Lightning this close makes them jump, from 0 to 1, for so long, in seconds, if they see it before so many ms have passed
+const STARTLES_FAR := 0.3
+const STARTLES_FOR := 1.8
+const STARTLES_LATE := 600.0
+const STARTLES_AT := Vector2(60, 12)
+# How often they look around, in seconds. What they look at already is followed all the time.
+const LOOKS := 0.2
+
+# What one of them has on their mind
+class Mind:
+	# What they look at, and for how much longer. It only starts once they noticed.
+	var key := ""
+	var sight := &""
+	var who := ""
+	var delay := 0.0
+	var left := 0.0
+	var time := 0.0
+	# What they have seen enough of, and until when
+	var bored: Dictionary[String, float] = {}
+	# Who is close already
+	var met: Dictionary[String, bool] = {}
+	# For how long there has been something between them and one other
+	var between := &""
+	var between_time := 0.0
+	var notice := Notice.new()
+
+var _time := 0.0
+var _looked := 0.0
+var _minds: Dictionary[String, Mind] = {}
+# What there is to see about everyone, and how many things that were by now
+var _sights: Dictionary[String, StringName] = {}
+var _counts: Dictionary[String, int] = {}
+var _offers: Array[Dictionary] = []
+var _startled_way := 0.0
+var _startled_at := -INF
+
+# Someone offers another what's on their stick, for so many seconds
+func offer(from: String, to: String, seconds: float) -> void:
+	_offers = _offers.filter(func(one: Dictionary) -> bool: return one.from != from)
+	_offers.append({ from = from, to = to, since = _time, until = _time + seconds })
+
+# Lightning struck, as `Weather.lightning_at` has it
+func flash(lightning: Dictionary) -> void:
+	if lightning.far >= STARTLES_FAR or lightning.ago >= STARTLES_LATE: return
+	_startled_way = lightning.turn
+	_startled_at = _time
+
+# How it goes for this one depends on who and what it is about, so it's the same on every screen
+static func _pick(limits: Vector2, about: Array) -> float: return lerpf(limits.x, limits.y, Rounds.chance_of(about))
+
+# What there is to see about someone, or nothing
+static func sight_of(one: Avatar) -> StringName:
+	var animal := one.animal
+	if animal.is_burning(): return &"hurt"
+	if animal.sinking() > 0: return &"sinks"
+	if animal.snow.is_on(): return &"pelted"
+	var angler := one.angler
+	match angler.phase:
+		&"carry": if angler.caught and angler.time < Angler.PROUD:
+			if angler.caught.kind == "boot": return &"boot"
+			return &"rare" if Fish.CATCH_INFO[angler.caught.kind].get("rare", false) else &"fish"
+		&"bite", &"pull": return &"tugs"
+		&"reel": return &"tugs" if angler.caught else &"missed"
+	if one.skewer.phase == &"roast" and one.skewer.stage == &"burning": return &"chars"
+	if animal.emote in EMOTES: return EMOTES[animal.emote]
+	return &"talks" if animal.is_talking() else &""
+
+# Whether someone has an eye for others right now
+static func _is_open(one: Avatar) -> bool:
+	var emote := one.animal.emote
+	if emote == &"sleep" or (emote and emote != &"sit" and not Animal.is_lying(emote)): return false
+	if one.animal.sinking() > 0 or one.animal.is_burning(): return false
+	if one.skewer.phase == &"eat" and one.skewer.time < Skewer.DONE: return false
+	return one.angler.phase in [&"", &"wait", &"carry"]
+
+static func _head(one: Avatar) -> Vector3: return one.animal.head_place().origin
+
+# `people` are all avatars by id. `boards.call(id)` is where those who play look, while nothing else happens, or null.
+func update(seconds: float, people: Dictionary, boards: Callable) -> void:
+	_time += seconds
+	for id: String in _minds.keys():
+		if people.has(id): continue
+		_minds.erase(id)
+		_sights.erase(id)
+		_counts.erase(id)
+	if _offers: _offers = _offers.filter(func(one: Dictionary) -> bool: return _time < one.until and people.has(one.from) and people[one.from].skewer.phase == &"hold")
+	for id: String in people:
+		var sight := sight_of(people[id])
+		if not id in _sights: _counts[id] = 0
+		elif _sights[id] != sight: _counts[id] += 1
+		_sights[id] = sight
+	_looked += seconds
+	var looks := _looked >= LOOKS
+	if looks: _looked = 0.0
+	for id: String in people:
+		var one: Avatar = people[id]
+		one.animal.notice = null if one is RemoteAvatar and one.is_away else _think(id, one, people, seconds, looks, boards)
+
+func _think(id: String, one: Avatar, people: Dictionary, seconds: float, looks: bool, boards: Callable) -> Notice:
+	var mind: Mind = _minds.get(id)
+	if not mind:
+		mind = Mind.new()
+		_minds[id] = mind
+	if _find_between(id, one, people, mind.notice):
+		if mind.between != mind.notice.feeling:
+			mind.between = mind.notice.feeling
+			mind.between_time = 0.0
+		mind.between_time += seconds
+		return _with(mind.notice, mind.between_time)
+	mind.between = &""
+	if not _is_open(one):
+		mind.key = ""
+		return null
+	if _time - _startled_at < STARTLES_FOR:
+		var up := _head(one) + Vector3(sin(_startled_way) * STARTLES_AT.x, STARTLES_AT.y, cos(_startled_way) * STARTLES_AT.x)
+		return _with(_note(mind.notice, &"startled", up), _time - _startled_at, "%.2f" % _startled_way)
+	if looks: _look_around(id, one, people, mind)
+	if _watch(id, mind, people, seconds): return mind.notice
+	# Whoever plays looks at the board
+	var board: Variant = boards.call(id)
+	return _with(_note(mind.notice, &"curious", board), _time) if board != null else null
+
+static func _note(notice: Notice, feeling: StringName, at: Vector3, joy := 0.0) -> Notice:
+	notice.feeling = feeling
+	notice.at = at
+	notice.joy = joy
+	return notice
+
+static func _with(notice: Notice, time: float, about := "") -> Notice:
+	notice.time = time
+	notice.about = about
+	return notice
+
+# What there is between someone and who they share their food with
+func _find_between(id: String, one: Avatar, people: Dictionary, notice: Notice) -> bool:
+	var skewer := one.skewer
+	var other: Avatar = null
+	if skewer.bond: for person: Avatar in people.values(): if person.skewer == skewer.bond: other = person
+	if other and skewer.bond_gave:
+		var theirs := other.skewer
+		var is_theirs: bool = theirs.bond == skewer
+		if skewer.phase == &"give" or (not skewer.phase and is_theirs and theirs.phase == &"hold" and theirs.time < THANKS):
+			_note(notice, &"glad", _head(other))
+			return true
+		# Do they like it?
+		if not skewer.phase and is_theirs and theirs.phase == &"eat":
+			if theirs.time < Skewer.DONE: _note(notice, &"hopeful", _head(other))
+			elif theirs.stage == &"golden": _note(notice, &"delighted", _head(other), 0.5)
+			else: _note(notice, &"glad" if theirs.stage == &"warm" else &"sorry", _head(other))
+			return true
+	elif other:
+		if skewer.phase == &"get": _note(notice, &"hungry", other.skewer.at)
+		elif skewer.phase == &"hold" and skewer.time < THANKS: _note(notice, &"delighted", _head(other), 0.6)
+		elif skewer.phase == &"eat" and skewer.time > Skewer.DONE: _note(notice, &"glad", _head(other))
+		else: other = null
+		if other: return true
+	for one_offer in _offers:
+		var giver: Avatar = people.get(one_offer.from)
+		var taker: Avatar = people.get(one_offer.to)
+		if not giver or not taker: continue
+		if one_offer.to == id and not skewer.phase:
+			_note(notice, &"hungry", giver.skewer.at, 0.4)
+			return true
+		if one_offer.from == id and _time - one_offer.since < THANKS * 2:
+			_note(notice, &"glad", _head(taker))
+			return true
+	return false
+
+# Finds what matters most, and starts to look there if that's something else than now
+func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> void:
+	var here := one.at()
+	var now: int = SIGHTS[mind.sight][WEIGHT] if mind.key else 0
+	var most := float(now)
+	var best_key := ""
+	var best := &""
+	var best_who := ""
+	for who: String in people:
+		if who == id: continue
+		var other: Avatar = people[who]
+		var at := other.at()
+		var away := Vector2(at.x - here.x, at.z - here.z).length()
+		if away > GONE: mind.met.erase(who)
+		if absf(at.y - here.y) > LEVEL or away > 16.0: continue
+		var is_close: bool = away < SIGHTS[&"comes"][FAR]
+		# Whoever sits there already doesn't have to be greeted
+		if is_close and not other.pose.speed: mind.met[who] = true
+		var sight := _sights[who]
+		if not sight and is_close and not who in mind.met: sight = &"comes"
+		if not sight: continue
+		var its: Array = SIGHTS[sight]
+		if away > its[FAR] or (mind.key and its[WEIGHT] <= now): continue
+		# Of two that matter as much, the one that's closer
+		var matters: float = its[WEIGHT] + 0.9 * (1 - away / its[FAR])
+		if matters <= most: continue
+		var key := who + " comes" if sight == &"comes" else "%s %d" % [who, _counts[who]]
+		if key == mind.key or mind.bored.get(key, 0.0) > _time: continue
+		most = matters
+		best_key = key
+		best = sight
+		best_who = who
+	if not best: return
+	# Whoever looks there already sees at once what comes next
+	mind.delay = 0.0 if mind.key and mind.who == best_who else _pick(DELAY, [id, best_who, best])
+	mind.left = SIGHTS[best][LASTS] * _pick(ENOUGH, [id, best_who, best, "lasts"])
+	mind.time = 0.0
+	mind.key = best_key
+	mind.sight = best
+	mind.who = best_who
+
+func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
+	if not mind.key: return false
+	var other: Avatar = people.get(mind.who)
+	if not other:
+		mind.key = ""
+		return false
+	mind.delay -= seconds
+	if mind.delay > 0: return false
+	mind.time += seconds
+	mind.left -= seconds
+	if mind.left <= 0:
+		for key: String in mind.bored.keys(): if mind.bored[key] < _time: mind.bored.erase(key)
+		mind.bored[mind.key] = _time + _pick(AGAIN, [id, mind.who, mind.sight])
+		mind.met[mind.who] = true
+		mind.key = ""
+		return false
+	var angler := other.angler
+	# The fish on the line, where it's pulling, or whoever it is
+	var at := _head(other)
+	if angler.carried: at = angler.carried.global_position
+	elif angler.phase == &"bite": at = angler.spot
+	_with(_note(mind.notice, SIGHTS[mind.sight][FEELING], at, SIGHTS[mind.sight][JOY]), mind.time, "%s %d" % [mind.who, other.animal.count])
+	return true

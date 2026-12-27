@@ -40,6 +40,7 @@ func look(where: String, heaven: Heaven, eye: Vector3, wanted: Dictionary) -> vo
 	for name: String in mine: check(where, name, mine[name], wanted[name])
 
 func _initialize() -> void:
+	await process_frame
 	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EXPECTED))
 	for moment: Dictionary in expected.moments:
 		var heaven := Heaven.new()
@@ -68,6 +69,47 @@ func _initialize() -> void:
 		check(where, "bolt", now.bolt, step.bolt)
 		check(where, "flash", now.flash, step.flash)
 	heaven.free()
+	live_through_days()
 	print("Furthest off, as a share: ", worst)
 	print("%d numbers are wrong" % wrong if wrong else "All as in Pawfire")
 	quit(1 if wrong else 0)
+
+# Everything goes on by the camp's clock, in all weathers and seasons, and only what has its time is there
+func live_through_days() -> void:
+	var random := PawRandom.new(5)
+	var sky := CampSky.open_sky(0, 0, random.next)
+	var camera := Camera3D.new()
+	var heaven := Heaven.new()
+	root.add_child(camera)
+	root.add_child(heaven)
+	heaven.settle(Land.new(&"small", 1))
+	var frames := 0
+	var spent := 0
+	for season in Season.SEASONS:
+		for weather in Weather.WEATHERS + ["go"]:
+			sky = CampSky.change_sky(sky, { type = "season", change = season }, frames * 1000.0, 0)
+			sky = CampSky.change_sky(sky, { type = "weather", change = weather }, frames * 1000.0, 0)
+			for i in 40:
+				frames += 1
+				var now := frames * 1000.0
+				heaven.follow(sky, now)
+				var start := Time.get_ticks_usec()
+				heaven.update(STEP, Vector3(i * 0.1, 1, 0), camera)
+				spent += Time.get_ticks_usec() - start
+				if weather != "go": expect(heaven.weather == weather, "%s is %s" % [weather, heaven.weather])
+				expect(absf(heaven.hour - CampTime.hour_at(sky.time, now)) < CLOSE, "the hour in " + season)
+			expect((heaven.fireworks != null) == (season == "newyear") and (heaven.hearts != null) == (season == "valentines"), "what there is in " + season)
+			if weather in ["snow", "blizzard"]: expect(heaven.precipitation.snow.visible, "snow in %s, %s" % [season, weather])
+			if weather in ["rain", "storm"]: expect(heaven.precipitation.rain.visible, "rain in %s, %s" % [season, weather])
+	var other := Heaven.new()
+	for heaven_there: Heaven in [heaven, other]: heaven_there.follow(sky, 12345678.0)
+	expect(heaven.lightning == other.lightning and heaven.aurora == other.aurora, "everyone sees the same")
+	other.free()
+	print("%d updates, %.2f ms each" % [frames, spent / 1000.0 / frames])
+	heaven.free()
+	camera.free()
+
+func expect(is_right: bool, what: String) -> void:
+	if is_right: return
+	wrong += 1
+	if wrong < 20: print("Wrong: ", what)

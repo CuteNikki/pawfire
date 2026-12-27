@@ -1,32 +1,40 @@
 extends Node
-# The interface with example data, for pictures of its pages: -- --page=home --theme=dark
+# The interface with example data, for pictures of its pages and for trying them: -- --page=home --theme=dark --account=signed-in
+
+var given := {}
 
 func _ready() -> void:
-	var given := {}
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--") and "=" in argument: given[argument.get_slice("=", 0).trim_prefix("--")] = argument.substr(argument.find("=") + 1)
 	Settings.change({ &"theme": StringName(given.get("theme", "light")) })
 	var back := ColorRect.new()
 	back.color = Color("#8fb08a")
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var root := UiRoot.new()
-	add_child(root)
-	H.fill(root, [H.box(Place.PANEL + " " + Place.AROUND, [
-		H.box("max-md:hidden", H.logo("mx-auto h-16 short:h-12 small:h-9")),
-		H.box("@container flex flex-1 flex-col gap-4 small:gap-3", [
-			MenuEntries.main("Play now", "Everyone's camp, 3 there now", func() -> void: print("play")),
-			H.box("grid gap-2 low:@lg:grid-cols-2 small:grid-cols-2 small:max-[22rem]:gap-1.5 small:@lg:grid-cols-3", [
-				MenuEntries.entry(H.icon(&"signpost"), "Camps", "3 camps to visit", func() -> void: print("camps")),
-				MenuEntries.entry(H.icon(&"tent"), "Your camp", "Make one of your own", func() -> void: print("camps")),
-				MenuEntries.entry(H.icon(&"users"), "Friends", "Play together", func() -> void: print("camps"), { &"asks": true }),
-				MenuEntries.entry(H.icon(&"headset"), "Party", "Create or join one", func() -> void: print("camps")),
-				MenuEntries.entry(H.icon(&"cat"), "Character", "Shot, Cat", func() -> void: print("camps")),
-				MenuEntries.entry(H.icon(&"fish"), "Catches", "0 of 30 found", func() -> void: print("camps")),
-				MenuEntries.entry(H.icon(&"settings"), "Settings", "Graphics and controls", func() -> void: print("camps")),
-			]),
-			MenuEntries.footer([MenuEntries.footer_entry(H.icon(&"log-in"), "Sign in with Discord", func() -> void: print("x"))]),
-		]),
-	])])
-	await get_tree().create_timer(0.5).timeout
+	var page: PackedStringArray = given.get("page", "home").split(":")
+	var example := UiExample.new()
+	Ui.game = example
+	# home:camps is a page of the menu that the game opens with, and game:camps one while playing
+	var is_home := page[0] == "home"
+	example.fill(given.get("account", "guest" if is_home and page.size() == 1 else "signed-in"), "menu" if is_home else "playing")
+	var ui := GameUi.new()
+	add_child(ui)
+	if page.size() > 1 and page[1] == "chat": ui.chat.open(page[2].replace("_", " ") if page.size() > 2 else "")
+	elif page.size() > 1 and page[1]: ui.show_page(StringName(page[1]))
+	await get_tree().create_timer(0.6).timeout
+	for step in page.slice(2) if page.size() > 1 and page[1] != "chat" else PackedStringArray(): await _do(step)
 	print("SHOT")
+
+# Presses the button with these words, for what's further in
+func _do(words: String) -> void:
+	var button := _find(get_tree().root, words.replace("_", " "))
+	if button: button.pressed.emit()
+	else: print("There's no ", words)
+	await get_tree().create_timer(0.3).timeout
+
+static func _find(node: Node, words: String) -> UiButton:
+	if node is UiButton and node.is_visible_in_tree() and (node.text == words or node.accessibility_name == words or node.tooltip_text == words): return node
+	for child in node.get_children():
+		var found := _find(child, words)
+		if found: return found
+	return null

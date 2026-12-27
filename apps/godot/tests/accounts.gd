@@ -1,0 +1,271 @@
+extends "res://tests/checks.gd"
+# Accounts, friends, parties, camps of one's own and moderation, on a server started by tools/compare/run-accounts.ts
+
+const PATIENCE := 10.0
+# At a Discord made up by the script, the code is who signs in. The last one runs the game.
+const IDS := { ada = "100", bee = "200", dev = "900" }
+
+var ada: Session
+var bee: Session
+var cat: Session
+var dev: Session
+var sounds := {}
+
+func run() -> void:
+	ada = new_player("ada", "ada")
+	bee = new_player("bee", "bee")
+	cat = new_player("cat", "cat")
+	dev = new_player("dev", "dev")
+	for session: Session in [ada, bee, cat, dev]: await until(func() -> bool: return session.account == "guest", "plays as a guest")
+	await sign_in_everyone()
+	await share_a_save()
+	await have_a_camp()
+	await make_friends()
+	await have_a_party()
+	await keep_someone_out()
+	await look_after_the_game()
+	await end_accounts()
+	await process_frame
+	for session: Session in [ada, bee, cat, dev]: session.free()
+
+func new_player(called: String, folder_name: String) -> Session:
+	var folder := "user://test-accounts/" + folder_name
+	for file in DirAccess.get_files_at(folder) if DirAccess.dir_exists_absolute(folder) else PackedStringArray(): DirAccess.remove_absolute(folder.path_join(file))
+	var session := Session.new(Storage.new(folder))
+	sounds[session] = []
+	session.sound_wanted.connect(func(sound: StringName, _pitch: float) -> void: sounds[session].append(sound))
+	root.add_child(session)
+	session.update({ my_name = called.capitalize() })
+	session.start()
+	return session
+
+func until(is_so: Callable, what: String, patience := PATIENCE) -> void:
+	var began := Time.get_ticks_msec()
+	while not is_so.call() and Time.get_ticks_msec() - began < patience * 1000: await process_frame
+	is_true(is_so.call(), what)
+
+func lines_of(session: Session) -> Array:
+	return session.chat.lines.map(func(line: Dictionary) -> String: return "".join(line.parts.map(func(part: Dictionary) -> String: return part.text)))
+
+func says(session: Session, text: String) -> void:
+	await until(func() -> bool: return text in lines_of(session), "'%s'" % text)
+	if text not in lines_of(session): printerr("    the last lines: ", lines_of(session).slice(-4))
+
+func type(session: Session, text: String) -> void:
+	var input := ChatInput.new(session)
+	input.type(text)
+	input.submit()
+
+# What a browser does on the way to Discord and back
+func sign_in(session: Session, id: String) -> void:
+	var line := HTTPRequest.new()
+	line.max_redirects = 0
+	root.add_child(line)
+	line.request(session.api.origin + Accounts.SIGN_IN, session.api.headers())
+	var answer: Array = await line.request_completed
+	session.api.keep_cookies(answer[2])
+	var state := ""
+	for header: String in answer[2]: if header.to_lower().begins_with("location:"): state = header.get_slice("state=", 1).get_slice("&", 0).strip_edges()
+	line.request("%s%s/callback?code=%s&state=%s" % [session.api.origin, Accounts.SIGN_IN, id, state], session.api.headers())
+	answer = await line.request_completed
+	session.api.keep_cookies(answer[2])
+	line.queue_free()
+	await session.accounts.check()
+
+func sign_in_everyone() -> void:
+	is_equal([Accounts.can_sign_in(), ada.accounts.sign_in(), ada.error], [false, false, Accounts.ONLY_IN_BROWSER], "the program can't sign in yet, and says so")
+	ada.update({ error = "" })
+	ada.wardrobe.set_hat("frog")
+	ada.wardrobe.keep()
+	ada.wardrobe.count_catch({ kind = "perch", size = 20, rare = false })
+	var was: Dictionary = ada.look
+	var caught: Dictionary = ada.catches
+	is_equal(caught.size(), 1, "caught something as a guest")
+	await sign_in(ada, IDS.ada)
+	is_equal([ada.account, ada.person.name], ["signed-in", "discord-100"], "signed in")
+	is_equal([ada.look, ada.catches, ada.my_name], [was, caught, "Ada"], "with what the guest had")
+	is_equal(ada.storage.read_guest().catches, {}, "which moved into the account")
+	is_equal(ada.privacy, Privacy.DEFAULT_PRIVACY, "and the usual privacy")
+	await sign_in(bee, IDS.bee)
+	await sign_in(dev, IDS.dev)
+	is_equal(Storage.new("user://test-accounts/ada").read_part(Storage.COOKIES).size(), 1, "stays signed in on this device")
+	for session: Session in [ada, bee, dev]: await until(func() -> bool: return not session.accounts.is_news(), "the server has it")
+
+# Two devices with the same account change something at the same time
+func share_a_save() -> void:
+	var other := new_player("someone", "ada-2")
+	await sign_in(other, IDS.ada)
+	is_equal([other.look, other.my_name], [ada.look, "Ada"], "the same on another device")
+	other.wardrobe.change({ clothes = "none" })
+	other.wardrobe.set_species("fox" if "fox" in Looks.SPECIES_COATS else "dog")
+	await until(func() -> bool: return not other.accounts.is_news(), "saved there")
+	ada.update({ my_name = "Adah" })
+	await until(func() -> bool: return not ada.accounts.is_news(), "saved here")
+	is_equal([ada.my_name, ada.look.species], ["Adah", other.look.species], "with both changes")
+	await other.accounts.check()
+	is_equal([other.my_name, other.accounts.copy.revision], ["Adah", ada.accounts.copy.revision], "also there")
+	is_equal(await other.accounts.sign_out(), true, "signs out")
+	is_equal([other.account, other.my_name, other.catches], ["guest", "Someone", {}], "and is who they were")
+	other.queue_free()
+	ada.update({ my_name = "Ada" })
+	await until(func() -> bool: return not ada.accounts.is_news(), "called Ada again")
+
+func have_a_camp() -> void:
+	is_equal(await ada.camp_calls.read_own(), null, "no camp yet")
+	var details := { name = "Cozy corner", isPublic = true, accountsOnly = false, voice = false, size = 6, tags = ["quiet"], island = "small", seed = 77 }
+	var made := await ada.camp_calls.make(details, [{ type = "weather", change = "fog" }])
+	is_equal([made.name, Camps.parse_code(made.code)], ["Cozy corner", made.code], "a camp")
+	is_equal((await bee.camp_calls.find(made.code)).seed, 77, "found by its code")
+	is_equal(await bee.camp_calls.find("BBBBBB"), null, "there's no other one")
+	is_equal((await ada.camp_calls.list()).mine.code, made.code, "on the list")
+	is_equal(await ada.camp_calls.change_own(details.merged({ name = "Cozier corner" }, true), [{ type = "season", change = "winter" }]), true, "changed")
+	is_equal((await ada.camp_calls.read_own()).camp.name, "Cozier corner", "to that")
+	# The island is made before anything of the camp is shown, however long it takes
+	var order := []
+	ada.make_island = func(size: String, its_seed: int) -> void:
+		order.append([size, its_seed, ada.phase])
+		await create_timer(0.3).timeout
+		order.append("made")
+	ada.changed.connect(func(what: StringName) -> void: if what == &"phase": order.append(ada.phase))
+	ada.join({ code = made.code, name = "" })
+	await until(func() -> bool: return ada.phase == "playing", "goes there")
+	is_equal(order, ["joining", ["small", 77, "joining"], "made", "playing"], "once the island is there")
+	ada.make_island = Callable()
+	is_equal([ada.camp.mayChange, ada.weather(), ada.season(), ada.target], [true, "fog", "winter", { code = made.code, name = "Cozier corner" }], "how it was made")
+	bee.join({ code = made.code, name = "" })
+	cat.join({ code = made.code, name = "" })
+	await until(func() -> bool: return ada.players.size() == 3 and bee.phase == "playing" and cat.phase == "playing", "others come")
+	await says(ada, "Cat joined")
+	is_equal(bee.camp.mayChange, false, "who can't change it")
+	type(bee, "/weather rain")
+	await says(bee, "Only the camp's owner can change that")
+	type(ada, "/seed 78")
+	await until(func() -> bool: return bee.island.seed == 78 and ada.island.seed == 78, "another island for everyone")
+
+func make_friends() -> void:
+	type(ada, "/friend add @bee")
+	await says(ada, "You asked Bee to be friends")
+	await until(func() -> bool: return bee.friends.get("asking", []).size() == 1, "she hears it")
+	is_true(&"asked" in sounds[bee], "with a sound")
+	await until(func() -> bool: return ada.friends.get("asked", []).size() == 1, "she knows that she asked")
+	is_equal([bee.friend_calls.relation_to(ada.you), ada.friend_calls.relation_to(bee.you)], ["asking", "asked"], "what they are now")
+	type(bee, "/friend accept Ada")
+	await says(bee, "You and Ada are friends now")
+	await until(func() -> bool: return ada.friends.friends.size() == 1 and bee.friends.friends.size() == 1, "friends")
+	is_equal(FriendCalls.status_of(ada.friends.friends[0]), "Here with you", "where she is")
+	type(ada, "/friend add @cat")
+	await says(ada, "Cat plays without an account, and needs one to be friends")
+	bee.leave()
+	await until(func() -> bool: return FriendCalls.status_of(ada.friends.friends[0]) == "In the menu", "she went to the menu")
+	is_equal(FriendCalls.status_of(bee.friends.friends[0]), "At Cozier corner", "and sees where her friend is")
+	type(ada, "/w bee are you coming back?")
+	await says(bee, "are you coming back?")
+	is_equal(bee.last_whisper, bee.friends.friends[0].id, "from a friend, in the menu")
+	type(bee, "/w ada soon")
+	await says(ada, "soon")
+	is_equal(await bee.accounts.change_privacy({ whispers = "nobody" }), true, "no more whispers")
+	type(ada, "/w bee hello?")
+	await says(ada, "Bee doesn't take whispers right now, so they didn't get that")
+	await bee.accounts.change_privacy({ whispers = "everyone" })
+	is_equal(await ada.friend_calls.invite(ada.friends.friends[0].id), true, "invites her")
+	await until(func() -> bool: return bee.friends.friends[0].invites, "which she sees")
+	bee.voices.set_volume(bee.friends.friends[0].id, 60)
+	is_equal(Storage.new("user://test-accounts/bee").read_part(Storage.VOLUMES).values(), [60], "how loud a friend is, is kept")
+
+func have_a_party() -> void:
+	is_equal(await ada.party_calls.invite(ada.friends.friends[0].id, "Bee"), true, "invites a friend")
+	await until(func() -> bool: return bee.party_invites.size() == 1, "she hears it in the menu")
+	await says(bee, "Ada invites you to their party. Answer under Party")
+	type(bee, "/party join Ada")
+	await says(bee, "You joined the party of Ada")
+	await until(func() -> bool: return ada.party.members.size() == 2 and bee.party.get("members", []).size() == 2, "a party")
+	is_equal([ada.party_calls.is_leader(), bee.party_calls.is_leader(), ada.party_calls.others()[0].name], [true, false, "Bee"], "whose it is")
+	type(bee, "/pc hello party")
+	await says(ada, "hello party")
+	is_equal(ada.chat.lines[-1].tone, "party", "in the chat")
+	type(ada, "/party invite @cat")
+	await until(func() -> bool: return cat.party_invites.size() == 1, "guests can come, too")
+	type(cat, "/party join ada")
+	await until(func() -> bool: return cat.party.get("members", []).size() == 3, "three of them")
+	# Whoever comes along goes where the leader goes
+	await cat.party_calls.set_comes_along(true)
+	await bee.party_calls.set_comes_along(true)
+	ada.move_to_camp({})
+	await until(func() -> bool: return ada.phase == "playing" and Camps.is_hub(ada.camp.about), "the leader goes to everyone's camp")
+	await until(func() -> bool: return cat.camp.get("about") and Camps.is_hub(cat.camp.about) and bee.phase == "playing", "the others go along")
+	await says(cat, "You went along with Ada")
+	is_true("hello party" in lines_of(ada) and "Cat joined" not in lines_of(ada), "only what the party wrote comes along")
+	type(ada, "/party public")
+	await until(func() -> bool: return bee.party.isPublic, "for everyone")
+	is_equal((await dev.party_calls.read_public()).size(), 1, "on the list")
+	type(ada, "/party promote bee")
+	await says(bee, "You lead the party now")
+	type(bee, "/party kick cat")
+	await until(func() -> bool: return cat.party.is_empty(), "one less")
+	type(ada, "/party leave")
+	await says(ada, "You left the party")
+	await until(func() -> bool: return ada.party.is_empty(), "and out")
+	type(bee, "/party disband")
+	await until(func() -> bool: return bee.party.is_empty(), "it's over")
+
+func keep_someone_out() -> void:
+	var code: String = (await ada.camp_calls.read_own()).camp.code
+	for session: Session in [ada, cat, bee]: session.join({ code = code, name = "" })
+	await until(func() -> bool: return ada.players.size() == 3 and cat.phase == "playing" and bee.phase == "playing", "at her camp again")
+	ada.moderation.send_out(cat.you, "Cat", false)
+	await until(func() -> bool: return cat.phase == "menu" and cat.error != "", "sent out")
+	cat.join({ code = code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and ada.players.size() == 3, "but can come back")
+	ada.moderation.send_out(cat.you, "Cat", true)
+	await until(func() -> bool: return cat.phase == "menu", "kept out")
+	is_equal([cat.target, cat.error], [{}, Session.ERRORS.blocked], "and not back there the next time")
+	var kept: Array = await ada.moderation.read_kept_out()
+	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
+	is_equal(await ada.moderation.let_in(kept[0].id), true, "can again")
+	type(ada, "/block @bee")
+	await says(ada, "You blocked Bee")
+	await until(func() -> bool: return ada.friends.blocked.size() == 1 and ada.friends.friends.is_empty(), "no friend anymore")
+	type(ada, "/unblock bee")
+	await says(ada, "You unblocked Bee")
+
+func look_after_the_game() -> void:
+	for session: Session in [ada, bee, cat, dev]: session.join({})
+	await until(func() -> bool: return dev.players.size() == 4 and cat.players.size() == 4 and ada.phase == "playing" and bee.phase == "playing", "at everyone's camp")
+	is_equal([dev.my_role(), ada.my_role(), dev.camp.mayChange, ada.camp.mayChange], ["developer", "", true, false], "who runs it")
+	bee.moderation.report(cat.you, "Cat", "spam", "all the time")
+	await says(bee, "Thank you, a moderator will look at what Cat did. You can also block them")
+	await until(func() -> bool: return dev.reports == 1, "heard")
+	var known := await dev.moderation.read()
+	is_equal([known.reports[0].name, known.reports[0].note], ["Cat", "all the time"], "what for")
+	is_equal(await dev.moderation.take_measure({ player = cat.you }, "Cat", { measure = "chat", reason = "spam", note = "", hours = Moderation.BAN_HOURS[0] }), true, "can't write")
+	await until(func() -> bool: return cat.bars.get("chat") != null, "and knows")
+	type(cat, "but why")
+	is_true(lines_of(cat)[-1].begins_with("You can't write until "), "why nobody reads it: " + lines_of(cat)[-1])
+	known = await dev.moderation.read()
+	await dev.moderation.lift_measure(known.measures[0].id)
+	await says(cat, "You can write again")
+	is_equal(await dev.moderation.close_report(known.reports[0].id), true, "dealt with")
+	type(dev, "/announce Good evening")
+	await says(ada, "Good evening")
+	type(dev, "/vanish")
+	await until(func() -> bool: return dev.ghost.hidden and ada.players.size() == 3, "unseen")
+	type(dev, "/vanish")
+	await until(func() -> bool: return ada.players.size() == 4, "and seen again")
+	dev.set_flying(true)
+	await until(func() -> bool: return dev.ghost.flying, "flies")
+	type(dev, "/bring ada")
+	await says(ada, "Dev brought you here")
+	is_equal(await dev.moderation.take_measure({ player = cat.you }, "Cat", { measure = "kick", reason = "spam", note = "" }), true, "sent out")
+	await until(func() -> bool: return cat.phase == "menu", "and in the menu")
+	is_equal(cat.error, Session.ERRORS.sent_out, "by a moderator, and not by an owner")
+	dev.moderation.appoint(ada.you, "Ada")
+	await until(func() -> bool: return ada.my_role() == "moderator", "helps now")
+	is_equal(await dev.moderation.take_measure({ player = bee.you }, "Bee", { measure = "game", reason = "other", note = "a test", hours = Moderation.BAN_HOURS[0] }), true, "banned")
+	await until(func() -> bool: return bee.phase == "menu", "and gone")
+	# Until when and why comes together with the end of the connection, which Godot never lets anyone hear
+	is_equal(bee.error, Session.ERRORS.banned, "and hears that")
+
+func end_accounts() -> void:
+	var look: Dictionary = ada.look
+	is_equal(await ada.accounts.delete_account(), true, "deletes the account")
+	is_equal([ada.account, ada.look, ada.catches.size(), ada.api.cookies], ["guest", look, 1, {}], "with everything still on this device")

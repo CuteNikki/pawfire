@@ -5,10 +5,9 @@
 const float CELL = 0.5;
 const float FAR_FROM_HERE = -1000.0;
 
-// Heights, how far it is to bare ground, and about each spot how far it is to the coast, below 0 on land, below which height there's
-// sand in metres, and how deep in the woods it is, from 0 to 1
+// Heights, and about each spot how far it is to the coast, below 0 on land, below which height there's sand in metres, how deep in
+// the woods it is, from 0 to 1, and how far it is to bare ground
 uniform highp sampler2D heights : filter_nearest, repeat_disable;
-uniform highp sampler2D bare : filter_linear, repeat_disable;
 uniform highp sampler2D about : filter_linear, repeat_disable;
 // Half the width of the island's square
 uniform float half_wide = 152.0;
@@ -20,10 +19,9 @@ const vec3 MEADOW = vec3(0.36625, 0.58408, 0.12214);
 const vec3 SHADE = vec3(0.14127, 0.38133, 0.09306);
 const float SAND_WET = 0.12;
 
-// Where a spot is on a picture with a pixel for each corner of squares: `bare` has one for each corner, and `about` half as many
+// Where a spot is on a picture with a pixel for each corner of squares, or for every other one
 vec2 on_map(vec2 at, vec2 pixels) { return at / (2.0 * half_wide) * (pixels - 1.0) / pixels + 0.5; }
-float bare_at(vec2 at) { return textureLod(bare, on_map(at, vec2(textureSize(bare, 0))), 0.0).r; }
-vec3 about_at(vec2 at) { return textureLod(about, on_map(at, vec2(textureSize(about, 0))), 0.0).rgb; }
+vec4 about_at(vec2 at) { return textureLod(about, on_map(at, vec2(textureSize(about, 0))), 0.0); }
 ivec2 corner_at(vec2 at) { return clamp(ivec2(round((at + half_wide) / CELL)), ivec2(0), textureSize(heights, 0) - 1); }
 float height_of(ivec2 corner) { return texelFetch(heights, clamp(corner, ivec2(0), textureSize(heights, 0) - 1), 0).r; }
 

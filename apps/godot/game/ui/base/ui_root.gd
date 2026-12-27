@@ -11,7 +11,7 @@ const PUSHED := 0.5
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _enter_tree() -> void:
 	Ui.root = self
@@ -65,6 +65,8 @@ func set_device(device: StringName) -> void:
 	if Ui.device == device: return
 	Ui.device = device
 	if device == &"pad": UiState.the.change({ &"has_pad": true })
+	# The chat is at the other end of the screen for fingers
+	theme = UiTheme.make()
 	changed.emit()
 
 func _input(event: InputEvent) -> void:
