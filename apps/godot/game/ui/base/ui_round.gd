@@ -4,6 +4,7 @@ extends UiButton
 
 const LINE := 2.0
 const PICKED_LINE := 3.0
+static var _paint: ShaderMaterial
 
 var paint := Color.TRANSPARENT:
 	set(next):
@@ -42,8 +43,21 @@ func _draw() -> void:
 	if picture: draw_round(self, picture, middle, inner)
 
 # A picture, cut to a circle
-static func draw_round(on: CanvasItem, picture: Texture2D, middle: Vector2, reach: float) -> void:
-	const CORNERS := 48
+static func draw_round(on: CanvasItem, picture: Texture2D, middle: Vector2, reach: float, edge := Color(Studio.WALL)) -> void:
+	draw_within(on, picture, Rect2(middle - Vector2(reach, reach), Vector2(reach, reach) * 2), reach, edge)
+
+# A picture with round corners, as something with that color is what is most at its edge. That's what makes the edge smooth.
+static func draw_within(on: CanvasItem, picture: Texture2D, room: Rect2, radius: float, edge := Color(Studio.WALL)) -> void:
+	# In each of its four corners
+	const STEPS := 12
+	const SMOOTH := 0.75
+	if not on.material:
+		if not _paint:
+			_paint = ShaderMaterial.new()
+			_paint.shader = preload("res://game/ui/base/picture.gdshader")
+		on.material = _paint
+	if radius * 2 >= room.size.x: on.draw_circle(room.get_center(), radius, edge, true, -1, true)
+	else: on.draw_style_box(UiTheme.box(edge, roundi(radius)), room)
 	# Those of a sheet are only a part of it
 	var part := Rect2(0, 0, 1, 1)
 	if picture is AtlasTexture:
@@ -52,8 +66,15 @@ static func draw_round(on: CanvasItem, picture: Texture2D, middle: Vector2, reac
 		picture = sheet
 	var points := PackedVector2Array()
 	var places := PackedVector2Array()
-	for i in CORNERS:
-		var way := Vector2.from_angle(TAU * i / CORNERS)
-		points.append(middle + way * reach)
-		places.append(part.position + (Vector2(0.5, 0.5) + way / 2) * part.size)
+	var inner := room.grow(-radius)
+	var bend := radius - SMOOTH
+	var ends: Array[Vector2] = [inner.end, Vector2(inner.position.x, inner.end.y), inner.position, Vector2(inner.end.x, inner.position.y)]
+	for corner in 4:
+		for i in STEPS + 1:
+			var point := ends[corner] + Vector2.from_angle((corner + float(i) / STEPS) * PI / 2) * bend
+			# Those of a circle meet, and the same spot twice is no shape
+			if points and points[-1].is_equal_approx(point): continue
+			points.append(point)
+	if points[0].is_equal_approx(points[-1]): points.remove_at(points.size() - 1)
+	for point in points: places.append(part.position + (point - room.position) / room.size * part.size)
 	on.draw_colored_polygon(points, Color.WHITE, places, picture)

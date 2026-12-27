@@ -21,7 +21,7 @@ func _draw() -> void:
 	var address: Variant = UiState.the.person.get("picture")
 	var picture := Ui.game.picture_at(address, queue_redraw) if address else null
 	if picture:
-		UiRound.draw_round(self, picture, middle, side / 2)
+		UiRound.draw_round(self, picture, middle, side / 2, Ui.color(&"accent"))
 		return
 	draw_circle(middle, side / 2, Ui.color(&"accent"), true, -1, true)
 	var icon := side / 2
