@@ -38,6 +38,7 @@ const ERRORS := {
 	guest = "This camp is only for players with an account. Sign in to join.",
 	banned = "You can't play right now.",
 	kicked = "The owner sent you out of the camp. You can come back, if you leave the others in peace.",
+	sent_out = "A moderator sent you out. You can come back, if you leave the others in peace.",
 	elsewhere = "You're playing in another tab or on another device. Press Play to go on here.",
 	unreachable = "Can't reach the camp. Check your connection and try again.",
 }
@@ -321,7 +322,7 @@ func hello(again: bool, to: Dictionary) -> Dictionary:
 func fail(reason: String, line: int) -> void:
 	# It's the player themselves who got in at the next camp
 	if reason == "elsewhere" and is_line(connection, line) and next: return
-	var text: String = last_measure if reason in ["banned", "kicked"] and last_measure else ERRORS[reason]
+	var text: String = last_measure if reason in ["banned", "kicked", Connection.SENT_OUT] and last_measure else ERRORS[reason.replace("-", "_")]
 	last_measure = ""
 	if is_line(next, line):
 		next = null
