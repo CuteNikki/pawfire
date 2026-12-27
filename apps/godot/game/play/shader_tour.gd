@@ -19,6 +19,8 @@ const SPOTS := 8
 const RINGS: Array[float] = [30.0, 60.0, 90.0]
 # How long to wait at most for what's still being made, in ms
 const PATIENCE := 4000
+# How long hearts, drops and rings on the water need to be gone, in seconds
+const SETTLES := 1.5
 const HOURS: Array[StringName] = [&"noon", &"night"]
 const WEATHERS: Array[StringName] = [&"cloudy", &"rain", &"storm", &"fog", &"snow", &"blizzard"]
 const DUSKS: Array[StringName] = [&"sunset", &"evening", &"sunrise", &"night"]
@@ -55,12 +57,17 @@ func run() -> void:
 	await _wait(actor.is_all_there)
 	await _show_all()
 	world.player.stop_emote()
+	world.me.animal.emote = &""
 	actor.end()
 	session.leave()
 	Settings.change(before.settings, false)
 	session.camp_calls.set_target(before.target)
 	session.chat.lines = before.lines
 	session.changed.emit(&"chat")
+	# The sky as it is for the player, at once, and nothing in the air anymore of what they have done
+	world.heaven.weather_now = WeatherNow.new()
+	world.heaven.season_now = SeasonNow.new()
+	await world.get_tree().create_timer(SETTLES).timeout
 	AudioServer.set_bus_mute(0, is_mute)
 	var file := FileAccess.open(DONE, FileAccess.WRITE)
 	if file: file.store_string(_about())
@@ -90,7 +97,9 @@ func _show(stop: Dictionary, own: StringName) -> void:
 	actor.set_sky({ &"time": stop.time, &"season": stop.season, &"weather": stop.get("weather", &"clear"), &"aurora": stop.get("aurora", &"off") })
 	actor.put_at(actor.fire())
 	world.set_light(stop.time == &"night")
-	world.player.emote(EMOTES[_done % EMOTES.size()])
+	# Each by day and at night, and not at the end, for the last hearts and drops to be gone by then
+	if _done < EMOTES.size() * HOURS.size(): world.player.emote(EMOTES[_done % EMOTES.size()])
+	elif world.player.is_playing: world.player.stop_emote()
 	await _draw()
 	await _wait(world.scene.things.decorations.is_made)
 	for turn in TURNS:
