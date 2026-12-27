@@ -1057,13 +1057,16 @@ func _update_face(state: State, seconds: float) -> void:
 		var is_up := _under < Poses.SINKING_DOWN + 0.2
 		eyes = &"scared" if is_up else &"squeezed"
 		mouth = &"wail" if is_up else &"ouch"
-	var own := wet.face() if _shakes() else [] as Array[StringName]
-	var in_snow := snow.face()
-	if not in_snow and snowing: in_snow = snowing.face()
-	for one: Array[StringName] in [own, in_snow, fishing.face() if fishing else own, snacking.face() if snacking else own]:
-		if not one or (is_same(one, own) and in_snow): continue
-		eyes = one[0]
-		mouth = one[1]
+	# What it does with its paws says more than the water in its fur
+	var other_face: Array[StringName] = []
+	if snacking: other_face = snacking.face()
+	if not other_face and fishing: other_face = fishing.face()
+	if not other_face: other_face = snow.face()
+	if not other_face and snowing: other_face = snowing.face()
+	if not other_face and _shakes(): other_face = wet.face()
+	if other_face:
+		eyes = other_face[0]
+		mouth = other_face[1]
 	# It takes some effort, and then it's fun
 	if _change and _change.onto:
 		eyes = &"squeezed" if _change.progress < 0.6 else &"happy"
