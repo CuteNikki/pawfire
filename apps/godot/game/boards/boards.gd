@@ -8,8 +8,6 @@ extends Node3D
 
 # A piece was put down: &"put", &"takes" or &"falls", as in Noises.piece
 signal piece_moved(at: Vector3, how: StringName)
-# Someone won by playing to the end, rather than because the other one gave up. They cheer if they sit.
-signal won(id: String)
 
 # From where on pieces are simpler, and can't be told apart at all, in metres, and how much closer someone has to be again
 const FINE := 6.0
@@ -18,6 +16,7 @@ const BACK := 0.5
 # How far everything on a table is from its middle, in metres
 const ROOM := 1.5
 
+var land: Land
 var views: Array[BoardView] = []
 # What gives light here: nothing, as the lanterns of the tables are among the island's own
 var lights: Array = []
@@ -25,7 +24,8 @@ var pieces := PieceSet.new()
 var marks := BoardMarks.new()
 var ghost := MeshInstance3D.new()
 
-func make(land: Land) -> void:
+func make(its_land: Land) -> void:
+	land = its_land
 	pieces.reach = AABB()
 	for prop in land.props:
 		if prop.kind != &"table": continue
@@ -49,17 +49,13 @@ func make(land: Land) -> void:
 # What's going on at a table, as an entry of `Session.tables`: { state, match }. If there's one more move than before, the piece
 # goes there from where it was, so this is all there is to call.
 func set_table(at: int, table: Dictionary) -> void:
-	if at >= views.size(): return
-	var view := views[at]
-	var had_ended: bool = view.is_known() and view.state.ended != null
-	var was_known := view.is_known()
-	view.set_table(table)
-	if not was_known or had_ended or not view.state.ended: return
-	var ended: Dictionary = view.state.ended
-	if ended.how == "played" and ended.winner != null and view.state.seats[int(ended.winner)]: won.emit(view.state.seats[int(ended.winner)])
+	if at < views.size(): views[at].set_table(table)
 
 # Someone has moved a piece at that table, which `Session.tables` knows by then
 func played(at: int, table: Dictionary) -> void: set_table(at, table)
+
+# Whether the game there was over already, as far as `set_table` has heard
+func has_ended(at: int) -> bool: return at < views.size() and views[at].is_known() and views[at].state.ended != null
 
 # Where someone sits: { table, seat }, or empty
 func seat_of(id: String) -> Dictionary:

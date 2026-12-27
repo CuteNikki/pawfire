@@ -687,7 +687,7 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 func _stay(seconds: float) -> void:
 	leave_plans()
 	speed = 0.0
-	var kept := table.keep(body, yaw, seconds, controls)
+	var kept := table.keep(body, yaw, seconds, controls.take_jump(), controls.direction())
 	yaw = kept.yaw
 	if not body.grounded: me.animal.stop_looping()
 	# The camera is behind them when they look up from the board

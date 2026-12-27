@@ -13,22 +13,13 @@ class Quiet extends Session:
 	var sent: Array[Dictionary] = []
 	func send(event: Dictionary) -> void: sent.append(event)
 
-class Walker:
-	var x := 0.0
-	var y := 0.0
-	var z := 0.0
-	var vx := 0.0
-	var vz := 0.0
-	var rise := 0.0
-	var grounded := true
-
 var boards: Boards
 var session: Quiet
 var heard: Array[StringName] = []
 var camera := Camera3D.new()
 
 static func make_land() -> Land:
-	var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)
+	var land := Land.new(&"small", 1)
 	land.props.clear()
 	for one: Array in TABLES: land.props.append(Prop.make(&"table", one[0], GROUND, one[1], 1.4, one[2], 1.0, one[3]))
 	return land
@@ -228,18 +219,19 @@ func points() -> void:
 
 func sits_down() -> void:
 	sit_at("chess", null, { seats = [null, BEN] })
-	var at_table := AtTable.new(boards, session)
+	var at_table := AtTable.new(session)
+	at_table.settle(boards)
 	var told: Array[Dictionary] = []
 	at_table.changed.connect(func(board: Dictionary) -> void: told.append(board))
 	var view := boards.views[2]
 	is_equal(at_table.find_seat(Vector3(0, GROUND, 0)), {}, "too far away")
 	var from := view.root * Vector3(0.3, 0, -1.5)
 	var seat := at_table.find_seat(from)
-	is_equal([seat.table, seat.seat, seat.other, seat.game], [2, 0, BEN, "chess"], "the only free seat")
+	is_equal([seat.at, seat.seat, seat.other, seat.game], [2, 0, BEN, "chess"], "the only free seat")
 	is_equal(at_table.way_to(seat, from).size(), 2, "around the table")
 	is_equal(at_table.way_to(seat, view.root * Vector3(0, 0, 1.4)).size(), 1, "right behind it")
 	is_true(not at_table.sits, "stands")
-	var body := Walker.new()
+	var body := Body.new()
 	var behind := at_table.way_to(seat, from)[1]
 	body.x = behind.x
 	body.y = GROUND
@@ -325,15 +317,13 @@ func touch(at: Vector2, is_down: bool) -> InputEventScreenTouch:
 func how_it_ends() -> void:
 	var line := [0, 3, 1, 4].map(func(to: int) -> Dictionary: return { from = null, to = to })
 	sit_at("ticTacToe", line)
-	var winners: Array[String] = []
-	boards.won.connect(func(id: String) -> void: winners.append(id))
 	play({ from = null, to = 2 })
 	is_equal(boards.views[2].marked, [0, 1, 2], "the three that won")
 	var ended: Dictionary = session.tables[2].state.merged({ ended = { winner = 0, how = "played" } }, true)
-	for i in 2:
-		session.set_table(2, ended)
-		boards.set_table(2, session.tables[2])
-	is_equal(winners, [ANN], "Ann is happy once")
+	is_true(not boards.has_ended(2), "goes on until the server says so")
+	session.set_table(2, ended)
+	boards.set_table(2, session.tables[2])
+	is_true(boards.has_ended(2), "it's over")
 	settle(2)
 	is_equal(drawn(), 5, "they are all still there")
 	sit_at("ticTacToe")

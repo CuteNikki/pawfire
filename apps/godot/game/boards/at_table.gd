@@ -3,7 +3,7 @@ extends RefCounted
 # The player at a table: how they sit down and get up, what they point at, and the camera that looks at the board (at-table.ts of
 # Pawfire). What it tells the server goes through the Session.
 #
-# To use, for every frame while the player plays: `keep` instead of walking while `sits`, and `look` once the camera is where it
+# To use: `settle` on an island once its boards are there. Then, for every frame while the player plays: `keep` instead of walking while `sits`, and `look` once the camera is where it
 # would be otherwise. `check` after a table has changed, once `Boards.set_table` knows, and `input` for clicks and fingers.
 
 # What there is to show around the board is something else now: what `Session.play_of` says, and
@@ -29,11 +29,9 @@ const PANEL := 100.0
 # How far a direction has to be held for the next cell, and how long until the one after that, in seconds
 const STEER := { pushed = 0.5, first = 0.32, next = 0.13 }
 
-var boards: Boards:
-	set(value):
-		boards = value
-		choice = BoardChoice.new(boards, session.you)
+var boards: Boards
 var session: Session
+# What they point at and hold. Nothing before there are boards.
 var choice: BoardChoice
 
 # Whether they sit at one, or are about to
@@ -54,7 +52,7 @@ var is_inside: bool:
 # Whether there has to be a cursor to point with
 var needs_cursor := false
 
-# { table, seat, prop }, and on the way onto the bench or off it: { from, to, yaw, sits, time, lasts }
+# { table, seat }, and on the way onto the bench or off it: { from, to, yaw, sits, time, lasts }
 var _seated := {}
 var _hop := {}
 var _looks_around := false
@@ -70,15 +68,23 @@ var _is_told := false
 # Where a finger or a button of the mouse went down
 var _pressed := -1
 
-func _init(its_boards: Boards, its_session: Session) -> void:
-	session = its_session
-	boards = its_boards
+func _init(its_session: Session) -> void: session = its_session
 
-# The closest seat someone could take, or empty: { table, seat, prop, yaw: which way they look there, game: the one that's on it,
-# which is what whoever sits there wants to play, other: the id of who sits there already, or null }
+# On another island, where they stand at first
+func settle(its_boards: Boards) -> void:
+	boards = its_boards
+	choice = BoardChoice.new(boards)
+	forget()
+
+# How much room there has to be at the bottom, in pixels of the interface
+func panel() -> float: return PANEL
+
+# The closest seat someone could take, or empty: { at: the number of its table, seat, table: the Prop, yaw: which way they look
+# there, game: the one that's on it, which is what whoever sits there wants to play, other: the id of who sits there already, or null }
 func find_seat(at: Vector3) -> Dictionary:
 	var best := {}
 	var least: float = NEAR.away
+	if not boards: return best
 	for table in boards.views.size():
 		var view := boards.views[table]
 		var away := Vector2(view.table.x - at.x, view.table.z - at.z).length()
@@ -96,12 +102,12 @@ func find_seat(at: Vector3) -> Dictionary:
 			faces = spot.yaw
 		if seat < 0: continue
 		least = away
-		best = { table = table, seat = seat, prop = view.table, yaw = faces, game = view.game, other = view.state.seats[TableRules.other_seat(seat)] }
+		best = { at = table, seat = seat, table = view.table, yaw = faces, game = view.game, other = view.state.seats[TableRules.other_seat(seat)] }
 	return best
 
 # The spots to walk to, one after the other, to sit down there: straight behind the bench, or around the table
 func way_to(seat: Dictionary, from: Vector3) -> Array[Vector2]:
-	var root := boards.views[seat.table].root
+	var root := boards.views[seat.at].root
 	var side := -1 if seat.seat == 1 else 1
 	var bench: float = TableRules.TABLE.bench.to
 	var spot := root.affine_inverse() * from
@@ -113,11 +119,12 @@ static func _flat(at: Vector3) -> Vector2: return Vector2(at.x, at.z)
 
 # After something has changed at a table: sits down or gets up, whatever the server says. `at` is where the player is.
 func check(table: int, at: Vector3) -> void:
+	if not boards: return
 	choice.who = session.you
 	var found := boards.seat_of(session.you)
 	if found and not _seated:
 		var view := boards.views[found.table]
-		_seated = { table = found.table, seat = found.seat, prop = view.table }
+		_seated = { table = found.table, seat = found.seat }
 		_looks_around = false
 		var spot := TableRules.seat_at(view.root.origin, view.table.rotation, found.seat)
 		_start(at, spot.place, spot.yaw, true)
@@ -126,7 +133,7 @@ func check(table: int, at: Vector3) -> void:
 		var view := boards.views[table]
 		var side := -1 if _seated.seat == 1 else 1
 		var to := view.root * Vector3(0, 0, side * BEHIND)
-		to.y = Here.land.floor_height(to.x, to.z)
+		to.y = boards.land.floor_height(to.x, to.z)
 		var faces: float = TableRules.seat_at(view.root.origin, view.table.rotation, _seated.seat).yaw
 		_seated = {}
 		_start(at, to, faces, false)
@@ -137,14 +144,14 @@ func _start(from: Vector3, to: Vector3, yaw: float, will_sit: bool) -> void:
 	_hop = { from = from, to = to, yaw = yaw, sits = will_sit, time = 0.0, lasts = HOP.seconds + from.distance_to(to) * HOP.further }
 
 func _refresh() -> void:
-	choice.refresh()
+	if choice: choice.refresh()
 	_is_told = false
 
 # They are somewhere else all of a sudden, such as after they come back without their seat
 func forget() -> void:
 	_seated = {}
 	_hop = {}
-	choice.who = session.you
+	if choice: choice.who = session.you
 	_refresh()
 
 # Back to the menu
@@ -157,7 +164,7 @@ func stop() -> void:
 # Keeps the player on the bench, or on their way there, instead of walking. `wants_up` is whether jump was pressed since the last
 # time, which also picks a piece, and `direction` the keys or the stick: x to the right, y towards the camera. Returns which way
 # they look, and whether they just sat down: the camera goes behind them then.
-func keep(body: RefCounted, yaw: float, seconds: float, wants_up: bool, direction := Vector2.ZERO) -> Dictionary:
+func keep(body: Body, yaw: float, seconds: float, wants_up: bool, direction := Vector2.ZERO) -> Dictionary:
 	if not _hop:
 		_steer(wants_up, direction, seconds)
 		return { yaw = yaw, arrived = false }
@@ -165,12 +172,7 @@ func keep(body: RefCounted, yaw: float, seconds: float, wants_up: bool, directio
 	var hop := _hop
 	var part := minf(1, hop.time / hop.lasts)
 	var at: Vector3 = hop.from.lerp(hop.to, part)
-	body.x = at.x
-	body.y = at.y + sin(part * PI) * HOP.high
-	body.z = at.z
-	body.vx = 0.0
-	body.vz = 0.0
-	body.rise = 0.0
+	body.put(at + Vector3.UP * sin(part * PI) * HOP.high)
 	body.grounded = part == 1
 	if part == 1: _hop = {}
 	return { yaw = yaw + angle_difference(yaw, hop.yaw) * (1 - exp(-TURNS * seconds)), arrived = part == 1 and hop.sits }
