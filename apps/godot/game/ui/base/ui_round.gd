@@ -43,10 +43,16 @@ func _draw() -> void:
 # A picture, cut to a circle
 static func draw_round(on: CanvasItem, picture: Texture2D, middle: Vector2, reach: float) -> void:
 	const CORNERS := 48
+	# Those of a sheet are only a part of it
+	var part := Rect2(0, 0, 1, 1)
+	if picture is AtlasTexture:
+		var sheet: Texture2D = picture.atlas
+		part = Rect2(picture.region.position / sheet.get_size(), picture.region.size / sheet.get_size())
+		picture = sheet
 	var points := PackedVector2Array()
 	var places := PackedVector2Array()
 	for i in CORNERS:
 		var way := Vector2.from_angle(TAU * i / CORNERS)
 		points.append(middle + way * reach)
-		places.append(Vector2(0.5, 0.5) + way / 2)
+		places.append(part.position + (Vector2(0.5, 0.5) + way / 2) * part.size)
 	on.draw_colored_polygon(points, Color.WHITE, places, picture)

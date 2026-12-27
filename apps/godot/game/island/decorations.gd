@@ -149,7 +149,6 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	made.add_child(lights)
 	if pause.is_due(): await pause.over()
 	match name:
-		&"newyear": made.moving.append(Fireworks.new(clock))
 		&"valentines": made.add_child(await FestiveSpots.hearts(land, props, shelf, pause))
 		&"easter":
 			made.add_child(await FestiveSpots.hidden_eggs(land, shelf, made.paints.whole, pause))
