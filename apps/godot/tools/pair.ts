@@ -12,7 +12,8 @@
 //   await both.press('KeyE') / down / up / click(x, y) / move(x, y) / wheel(x, y) / type('hi')
 //   await both.open('Settings')                             clicks on the button with that name, or that begins like it
 //   await both.state({ account: 'guest' })                  has the interface show that: names and values as in Pawfire's store.ts
-//   await both.words('name')                                says which texts are somewhere else, look different or are missing
+//   await both.words('name')                                says which texts are somewhere else, look different or are missing,
+//                                                          or only returns that without a name
 //   await both.shot('name')                                build/shots/name.png: left Pawfire, right Godot
 // `theirs` and `mine` are the pages of Playwright, for what isn't the same in both. In `theirs`, `window.game` is the whole game.
 // Another size or a phone: `export const options = { width: 390, height: 844, isPhone: true, dark: true, settings: { season: 'fall' }, look: {}, joins: false, together: true, roams: true }`.
@@ -157,7 +158,7 @@ async function find(page: Page, name: string): Promise<Place | null> {
   return ask(page, { find: name }, 'found');
 }
 
-type Word = [text: string, x: number, y: number, width: number, height: number, size: number, color: string];
+type Word = [text: string, x: number, y: number, width: number, height: number, size: number, color: string, box?: Place | null];
 /** Everything there is to read on the page, a line at a time. */
 function readWords(): Word[] {
   const found: Word[] = [];
@@ -170,6 +171,19 @@ function readWords(): Word[] {
     // What's see-through looks different than it's called
     return paint[3]! < 255 ? '' : paint.slice(0, 3).map((part) => part.toString(16).padStart(2, '0')).join('');
   };
+  // The nearest box that can be seen behind something
+  const behind = (element: Element): [number, number, number, number] | null => {
+    for (let up: Element | null = element; up && up !== document.body; up = up.parentElement) {
+      const style = getComputedStyle(up);
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = style.backgroundColor;
+      canvas.fillRect(0, 0, 1, 1);
+      if (canvas.getImageData(0, 0, 1, 1).data[3]! < 5 && !(parseFloat(style.borderTopWidth) && parseFloat(style.borderBottomWidth))) continue;
+      const { x, y, width, height } = up.getBoundingClientRect();
+      return [Math.round(x), Math.round(y), Math.round(width), Math.round(height)];
+    }
+    return null;
+  };
   const add = (text: string, rect: DOMRect, element: Element) => {
     const style = getComputedStyle(element);
     if (!text.trim() || rect.width < 2 || style.visibility === 'hidden') return;
@@ -178,7 +192,7 @@ function readWords(): Word[] {
       const box = up.getBoundingClientRect();
       if (up.classList.contains('sr-only') || (overflowY !== 'visible' && (rect.bottom <= box.top || rect.top >= box.bottom))) return;
     }
-    found.push([text, Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height), parseFloat(style.fontSize), hex(style.color)]);
+    found.push([text, Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height), parseFloat(style.fontSize), hex(style.color), behind(element)]);
   };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
@@ -208,7 +222,7 @@ function compareWords(name: string, left: Word[], right: Word[]) {
   const lines: string[] = [];
   const rest = [...right];
   const apart = (a: string, b: string) => Math.max(...[0, 2, 4].map((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16))));
-  for (const [text, x, y, , height, size, color] of left) {
+  for (const [text, x, y, , height, size, color, box] of left) {
     const like = rest.filter(([other]) => other.trim() === text.trim()).toSorted((a, b) => Math.hypot(a[1] - x, a[2] - y) - Math.hypot(b[1] - x, b[2] - y))[0];
     if (!like) {
       lines.push(`  only in Pawfire: "${text.slice(0, 70)}" at ${x}, ${y}`);
@@ -220,12 +234,16 @@ function compareWords(name: string, left: Word[], right: Word[]) {
     const notes = [
       (Math.abs(right) > NEAR || Math.abs(down) > NEAR) && `${right} right, ${down} down`,
       like[5] !== size && `size ${like[5]} for ${size}`,
+      box && like[7] && (Math.abs(like[7][2] - box[2]) > 2 || Math.abs(like[7][3] - box[3]) > 2) && `box ${like[7][2]}x${like[7][3]} for ${box[2]}x${box[3]}`,
+      box && !like[7] && 'no box behind it',
+      !box && like[7] && 'a box behind it',
       like[6] !== 'ffffff' && color && apart(like[6], color) > ALIKE && `color ${like[6]} for ${color}`,
     ].filter(Boolean);
     if (notes.length) lines.push(`  "${text.slice(0, 50)}" at ${x}, ${y}: ${notes.join(', ')}`);
   }
   for (const [text, x, y] of rest) lines.push(`  only in Godot: "${text.slice(0, 70).replaceAll('\n', ' ')}" at ${x}, ${y}`);
-  console.log(`${name}: ${lines.length ? `\n${lines.slice(0, 40).join('\n')}` : 'the same'}`);
+  if (name) console.log(`${name}: ${lines.length ? `\n${lines.slice(0, 40).join('\n')}` : 'the same'}`);
+  return lines;
 }
 
 try {
@@ -323,9 +341,9 @@ try {
         place && (isPhone ? mine.touchscreen.tap(...middle(place)) : mine.mouse.click(...middle(place))),
       ]);
     },
-    words: async (name: string) => {
+    words: async (name = '') => {
       const right = await ask(mine, { words: true }, 'words');
-      compareWords(name, await theirs.evaluate(readWords), right);
+      return compareWords(name, await theirs.evaluate(readWords), right);
     },
     shot: async (name: string) => {
       const [left, right] = (await Promise.all(pages.map((page) => page.screenshot()))) as [Buffer, Buffer];
@@ -339,7 +357,7 @@ try {
       console.log(`${SHOTS}/${name}.png`);
     },
   };
-  await play({ both, theirs, mine, tell: (what: object) => tell(mine, what), sleep: Bun.sleep });
+  await play({ both, theirs, mine, tell: (what: object) => tell(mine, what), ask: (what: object, answer: string) => ask(mine, what, answer), sleep: Bun.sleep });
 } finally {
   await browser.close();
   for (const server of servers) server.kill();

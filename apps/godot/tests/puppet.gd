@@ -16,6 +16,7 @@ extends Node
 # `window.told` has the rest: where everything is, and how loud what goes on is.
 #   state: { account = "guest" }     as in game/ui/ui_state.gd
 #   find: "Settings"     where a button with that name is, as `window.found`, or a field with that text in it
+#   controls: true     everything there is to press, drag or write into, as `window.controls`: see _controls()
 #   mouse: [x, y, right, down]     moves the mouse by that while it's at a place, also while it's held, which programs say is the middle of the window
 #   words: true     everything there is to read, as `window.words`
 #   offers: { ... }     what's offered or a neighbor, held against the world changing it: the same as `state`, again every frame
@@ -71,6 +72,7 @@ func _do(what: Dictionary) -> void:
 	if what.has("state"): _change(what.state)
 	if what.has("offers"): _held = what.offers if what.offers else {}
 	if what.has("find"): _tell("found", _find(what.find))
+	if what.has("controls"): _tell("controls", { all = _controls(), settings = Settings.the.values, look = UiState.the.look, page = Ui.root.menu.page })
 	if what.has("mouse"):
 		var moved := InputEventMouseMotion.new()
 		moved.position = Vector2(what.mouse[0], what.mouse[1])
@@ -151,6 +153,30 @@ func _find(wanted: String) -> Variant:
 	var rect := found.get_global_rect()
 	return [rect.position.x, rect.position.y, rect.size.x, rect.size.y]
 
+# What can be used right now, and what's wrong with how it's put there
+func _controls() -> Array:
+	var all := []
+	var screen := Rect2(Vector2.ZERO, Ui.size).grow(1)
+	for one: Node in Ui.root.get_parent().find_children("*", "Control", true, false):
+		if not one is Control or not one.is_visible_in_tree(): continue
+		var rect: Rect2 = one.get_global_rect()
+		var scrolls: ScrollContainer = null
+		var node := one.get_parent()
+		while node:
+			if not scrolls and node is ScrollContainer: scrolls = node
+			node = node.get_parent()
+		var wrong := []
+		if one is Label and one.text and one.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var needs: float = one.get_theme_font(&"font").get_string_size(one.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one.get_theme_font_size(&"font_size")).x
+			if needs > rect.size.x + 1.5 and not one.text.contains("\n"): wrong.append("text cut: needs %d of %d" % [needs, rect.size.x])
+		var is_used := one is BaseButton or one is Slider or one is LineEdit
+		if (is_used or wrong) and not scrolls and not screen.encloses(rect): wrong.append("off the screen")
+		if is_used and scrolls and (rect.position.x < scrolls.get_global_rect().position.x - 1 or rect.end.x > scrolls.get_global_rect().end.x + 1): wrong.append("wider than what it's in")
+		if not is_used and not wrong: continue
+		var called: String = one.accessibility_name if one.accessibility_name else one.text if one is BaseButton or one is Label else one.placeholder_text if one is LineEdit else ""
+		all.append({ kind = one.get_class(), name = called, off = one is BaseButton and one.disabled, rect = [rect.position.x, rect.position.y, rect.size.x, rect.size.y], wrong = wrong })
+	return all
+
 # [what, x, y, width, height, how large it's written, its color] of each line that can be seen
 func _words(node: Node) -> Array:
 	var found := []
@@ -179,8 +205,19 @@ func _words(node: Node) -> Array:
 		while parent:
 			if parent is ScrollContainer and not parent.get_global_rect().intersects(rect): is_seen = false
 			parent = parent.get_parent()
-		if is_seen: found.append([text, roundf(rect.position.x), roundf(rect.position.y), roundf(rect.size.x), roundf(rect.size.y), high, color.to_html(false)])
+		if is_seen: found.append([text, roundf(rect.position.x), roundf(rect.position.y), roundf(rect.size.x), roundf(rect.size.y), high, color.to_html(false), _behind(one)])
 	return found
+
+# Where the nearest box is that can be seen behind something
+static func _behind(node: Node) -> Variant:
+	while node is Control:
+		var name := &"panel" if node is Panel or node is PanelContainer else &"normal" if node is Button or node is LineEdit else &""
+		var box: StyleBoxFlat = node.get_theme_stylebox(name) as StyleBoxFlat if name else null
+		if box and (box.bg_color.a >= 0.02 or box.border_width_top and box.border_color.a >= 0.02):
+			var rect: Rect2 = node.get_global_rect()
+			return [roundf(rect.position.x), roundf(rect.position.y), roundf(rect.size.x), roundf(rect.size.y)]
+		node = node.get_parent()
+	return null
 
 # Which face everyone makes, and at which moment: [id, moment, mood, eyes, mouth]
 # Where the animals of a kind are that move, and when that was
@@ -194,3 +231,21 @@ func faces() -> Array:
 		var one: Avatar = world.everyone[id]
 		all.append([id if id else world.session.you, one._state.time if one.animal.dance() else one._state.moment, one.animal._mood, one.animal._beat.eyes, one.animal._beat.mouth])
 	return all
+
+# The chat as its text field and its list show it
+func chat_state() -> Dictionary:
+	var chat: ChatBox = Ui.root.chat
+	var is_open := chat.is_open
+	var field: UiField = chat._field if is_open and is_instance_valid(chat._field) else null
+	var lists: Array[Node] = []
+	if is_open: lists = chat.find_children("*", "UiScroll", true, false)
+	var found := chat._suggested()
+	var names: Array[String] = []
+	for i in found.size():
+		var one := found[i]
+		var called: String = "/%s %s" % [one.command.name, one.command.needs] if one.kind == "command" else str(one.get("word", one.get("value", one.get("rule", one.get("place", "")))))
+		names.append(called.strip_edges() + ("*" if i == mini(chat._picked, found.size() - 1) else ""))
+	return {
+		open = is_open, text = chat._text, caret = field.caret_column if field and field.has_focus() else null, held = HeldMouse.is_held(), options = ",".join(names),
+		fromEnd = roundi(lists[0]._room() - lists[0].scroll_vertical) if lists and not found else 0, high = chat._panel.size.y if is_open and is_instance_valid(chat._panel) else null,
+	}
