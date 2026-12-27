@@ -264,13 +264,15 @@ static func _fields(theme: Theme) -> void:
 	# The slider
 	var track := box(Ui.color(&"input"), 4, sides(0, 4))
 	var filled := box(Ui.color(&"primary"), 4, sides(0, 4))
+	# As far as the knob gets, which has room for its glow around it
+	for part: StyleBoxFlat in [track, filled]: for side in [SIDE_LEFT, SIDE_RIGHT]: part.set_expand_margin(side, -THUMB_GLOW)
 	theme.set_stylebox(&"slider", &"HSlider", track)
 	theme.set_stylebox(&"grabber_area", &"HSlider", filled)
 	theme.set_stylebox(&"grabber_area_highlight", &"HSlider", filled)
 	theme.set_stylebox(&"focus", &"HSlider", _ring(RADIUS))
 	for name: StringName in [&"grabber", &"grabber_highlight", &"grabber_disabled"]: theme.set_icon(name, &"HSlider", _thumb(name == &"grabber_highlight"))
 	theme.set_stylebox(&"background", &"ProgressBar", box(Ui.color(&"muted"), 4))
-	theme.set_stylebox(&"fill", &"ProgressBar", filled)
+	theme.set_stylebox(&"fill", &"ProgressBar", box(Ui.color(&"primary"), 4, sides(0, 4)))
 
 static func _svg(width: float, height: float, inner: String) -> DPITexture:
 	return DPITexture.create_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='%s' height='%s'>%s</svg>" % [width, height, inner])
@@ -287,6 +289,9 @@ static var _switches := {}
 static func _make_switch(is_on: bool) -> DPITexture:
 	var thumb := _hex(&"primary-foreground" if is_on and Ui.is_dark else &"foreground" if Ui.is_dark else &"background")
 	return _svg(32, 18, "<rect width='32' height='18' rx='9' fill='%s'/><circle cx='%d' cy='9' r='8' fill='%s'/>" % [_hex(&"primary" if is_on else &"input"), 23 if is_on else 9, thumb])
+
+# How much further than the knob of a slider its glow gets, in pixels
+const THUMB_GLOW := 3
 
 static func _thumb(is_lit: bool) -> DPITexture:
 	var glow := "<circle cx='13' cy='13' r='13' fill='%s' fill-opacity='0.5'/>" % _hex(&"ring") if is_lit else ""
