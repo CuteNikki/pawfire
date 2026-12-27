@@ -693,6 +693,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 		var animal := one.animal
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
 		if animal.soaked(): splashes.fling(one.at(), animal.soaked(), animal.shaking(), seconds)
+	lamps.dark = heaven.dark
 	lamps.update(seconds, eyes)
 	FrameReport.mark(&"lamps")
 

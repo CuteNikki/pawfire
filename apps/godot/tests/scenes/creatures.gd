@@ -2,7 +2,8 @@ extends Node3D
 # The animals of everyone's camp with what grows there, under the sky. Next to what tools/shot asks for, a picture may have `stage`
 # for one of each kind in a row around that spot, holding still, `after` for how many seconds went by before, and `guest` for
 # someone who sits still long enough to get a butterfly on their head. With `follows`, the camera is next to one of that kind, and
-# someone who runs into it so many seconds before the picture `scares` it. `person` has the player stand there.
+# someone who runs into it so many seconds before the picture `scares` it. `person` has the player stand there, and
+# `thump` land there, up to 1 for the hardest.
 
 const HOURS := { sunrise = 6.0, noon = 12.0, evening = 18.5, sunset = 20.1, night = 0.0 }
 const STEP := 0.05
@@ -60,6 +61,8 @@ func _ready() -> void:
 	creatures.flowers = nature.growing.flowers
 	await creatures.make(Here.land, INF)
 	for i in roundi(SETTLES / STEP): heaven.update(STEP, me, camera)
+	if spec.has("thump"): heaven.flying.thump(me, &"dirt", spec.thump)
+	if spec.has("thump"): for i in 4: heaven.update(STEP, me, camera)
 	if spec.has("stage"):
 		for kind: String in STAGE:
 			var flock: Flock = creatures.get_node(kind)
@@ -110,6 +113,7 @@ func _process(seconds: float) -> void:
 	heaven.update(seconds, camera.global_position, camera)
 	if not things.is_made: return
 	things.update(seconds, camera, camera.global_position, heaven.dark)
+	lamps.dark = heaven.dark
 	lamps.update(seconds, camera.global_position)
 	if not is_ready: return
 	nature.update(seconds, {}, camera, camera.global_position, heaven.weather_now)

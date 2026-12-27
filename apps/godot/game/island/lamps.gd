@@ -26,6 +26,8 @@ const FIRE_FADES := 1.25
 # From this far away, in metres, its shadows fade, until they are gone and don't have to be drawn
 const SHADOWS_FROM := 22.0
 const SHADOWS_TO := 28.0
+# Nobody would see them in the sun, which is far brighter: they come and go between these two of how dark it is, from 0 to 1
+const DUSK := Vector2(0.15, 0.5)
 # How long it takes to go out in one fire and to light up in another one, in seconds
 const MOVES := 0.5
 # The same for lamps
@@ -38,6 +40,10 @@ const SWITCHES := 0.25
 # Another lamp gets the shadows once it's this much closer, in metres
 const CLOSER := 1.5
 const MOST := 12
+# The layer of what's drawn only once, with their light on it, but without shadows from them: its shader has `#define ONE_ROUND`,
+# see game/light.gdshaderinc. Nothing that's lit and seen through can do without: Godot would draw all of them once for every light,
+# one kind after the other, and where they are in front of each other, that adds up to far too much.
+const ONE_ROUND := 1 << 4
 # From so far away, in metres, nobody sees what a lamp shines on
 const SEEN := 45.0
 # A little further than the light, for its end to be where the shaders have it
@@ -89,6 +95,8 @@ var fire_strength := 0.0
 var slots: Array[Slot] = []
 var time := 0.0
 var has_shadows := true
+# How dark it is, from 0 to 1
+var dark := 1.0
 var fire_light := OmniLight3D.new()
 var lamp_light := OmniLight3D.new()
 var picture: ImageTexture
@@ -106,7 +114,7 @@ func _init() -> void:
 		light.omni_range = (FIRE_REACH if light == fire_light else LAMP_REACH) * MARGIN
 		light.light_specular = 0
 		light.shadow_enabled = true
-		light.light_cull_mask = ~(Animal.IS_ONE | Animal.HAS_LIGHT)
+		light.light_cull_mask = ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND)
 		light.shadow_caster_mask = ~Crowd.SUN_ONLY if light == fire_light else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT)
 		light.shadow_normal_bias = 1.0
 		light.shadow_bias = 0.05
@@ -147,7 +155,8 @@ func update(seconds: float, eyes: Vector3) -> void:
 	var fire_bright := 0.0
 	if fire: fire_bright = (FIRE_BRIGHT + (sin(time * 11) + sin(time * 7.3)) * FIRE_FLICKERS) * fire_strength * fire.glow
 	var at := fire.at + Vector3(sin(time * 8.1), sin(time * 6.7), sin(time * 9.7)) * WANDERS if fire else Vector3.ZERO
-	var shadows := 1 - smoothstep(SHADOWS_FROM, SHADOWS_TO, eyes.distance_to(at)) if has_shadows else 0.0
+	var shown := smoothstep(DUSK.x, DUSK.y, dark) if has_shadows else 0.0
+	var shadows := shown * (1 - smoothstep(SHADOWS_FROM, SHADOWS_TO, eyes.distance_to(at)))
 	fire_light.visible = fire_bright > 0 and shadows > 0
 	if fire_light.visible:
 		fire_light.position = at
@@ -187,9 +196,10 @@ func update(seconds: float, eyes: Vector3) -> void:
 		var bright := slot.bright(time)
 		if bright <= 0: continue
 		var lamp := slot.lamp
-		if i == 0 and has_shadows and lamp.at.distance_to(eyes) < SHADOWS_FROM:
+		if i == 0 and shown > 0 and lamp.at.distance_to(eyes) < SHADOWS_FROM:
 			lamp_light.visible = true
 			lamp_light.position = lamp.at
+			lamp_light.shadow_opacity = shown
 			lamp_light.omni_range = lamp.reach * MARGIN
 			_tell("lamp", lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
 		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
