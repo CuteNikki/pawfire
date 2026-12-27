@@ -165,7 +165,7 @@ func find_flower(random: PawRandom) -> Vector3:
 	var home := Vector3.INF
 	for i in HOMES:
 		home = flower_map.home(land, random)
-		if home == Vector3.INF or obstacles.is_open(home + Vector3.UP * Bees.ABOVE, Bees.CLOSEST): break
+		if home == Vector3.INF or obstacles.is_open(home + Vector3.UP * Bees.ABOVE, Butterflies.CLEAR_AT_ENDS): break
 	return home
 
 # There are others in each season, and fewer if the player wants less of them. It takes a few frames until everyone knows.

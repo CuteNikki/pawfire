@@ -7,20 +7,19 @@ extends RefCounted
 #   var obstacles := Obstacles.new(land)
 #   await obstacles.gather(extras, nature.growing.bushes(), pause)
 #   obstacles.is_open(spot, margin)            # whether nothing is within so many metres of a spot
-#   obstacles.is_way_open(from, to, margin)    # the same for all of a straight way. Closer to its ends it may be narrower.
+#   obstacles.is_way_open(from, to, margin, 0.1)   # the same for all of a straight way, which has so much room at its ends
 #   obstacles.out_of(spot, margin)             # how to get out of what is there, or no way at all
 
 # How wide the squares are that they are sorted into, in metres
 const SQUARE := 4.0
 # How close together the spots on a way are looked at, next to something, and for the ground, in metres
 const STEP := 0.15
-const GROUND_STEP := 0.6
+const GROUND_STEP := 0.3
 # How far above the ground and the water anything has to fly, at its ends and by how much more by each metre from there, up to so much
 const ABOVE := 0.08
-const ABOVE_GROWS := 0.25
-const ABOVE_MOST := 0.3
-# At the ends of a way there's this much room at least, and more by each metre from there
-const ROOM_AT_ENDS := 0.05
+const ABOVE_GROWS := 0.4
+const ABOVE_MOST := 0.4
+# By how much more room there is by each metre from the ends of a way
 const ROOM_GROWS := 0.4
 # The strings of lights around the camp: how high they hang, and how far out from what holds them, in metres
 const WIRES := Vector2(2.9, 4.8)
@@ -187,9 +186,9 @@ func is_in_planks(spot: Vector3, margin: float) -> bool:
 		elif spot.y < top + margin and spot.y > top - Deck.BEAMS - margin: return true
 	return false
 
-func is_way_open(from: Vector3, to: Vector3, margin: float) -> bool:
+func is_way_open(from: Vector3, to: Vector3, margin: float, at_ends: float) -> bool:
 	var long := from.distance_to(to)
-	if long < STEP: return is_open(to, ROOM_AT_ENDS)
+	if long < STEP: return is_open(to, at_ends)
 	for body in along(from, to, margin):
 		var steps := ceili(long / STEP)
 		var a := Vector2(from.x - body.x, from.z - body.z)
@@ -202,16 +201,16 @@ func is_way_open(from: Vector3, to: Vector3, margin: float) -> bool:
 			part = Vector2(clampf(middle - half, 0, 1), clampf(middle + half, 0, 1))
 		for i in range(floori(part.x * steps), ceili(part.y * steps) + 1):
 			var share := i / float(steps)
-			if body.depth(from.lerp(to, share), _room_at(share, long, margin)) > 0: return false
+			if body.depth(from.lerp(to, share), _room_at(share, long, margin, at_ends)) > 0: return false
 	var parts := ceili(long / GROUND_STEP)
 	for i in range(1, parts + 1):
 		var share := i / float(parts)
 		var spot := from.lerp(to, share)
 		if i < parts and spot.y < maxf(0, land.terrain_height(spot.x, spot.z)) + minf(ABOVE_MOST, ABOVE + minf(share, 1 - share) * long * ABOVE_GROWS): return false
-		if land.is_by_planks(spot.x, spot.z) and is_in_planks(spot, _room_at(share, long, margin)): return false
+		if land.is_by_planks(spot.x, spot.z) and is_in_planks(spot, _room_at(share, long, margin, at_ends)): return false
 	return true
 
-static func _room_at(share: float, long: float, margin: float) -> float: return minf(margin, ROOM_AT_ENDS + minf(share, 1 - share) * long * ROOM_GROWS)
+static func _room_at(share: float, long: float, margin: float, at_ends: float) -> float: return minf(margin, at_ends + minf(share, 1 - share) * long * ROOM_GROWS)
 
 # The shortest way to get `margin` metres away from what a spot is in, to the side or up, or no way if it's in nothing
 func out_of(spot: Vector3, margin: float) -> Vector3:

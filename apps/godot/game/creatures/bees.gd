@@ -21,8 +21,12 @@ const LOOKS_AT := 3
 const SAME := 0.3
 const NEAR := 1.5
 const TRIES := 20
-# How far from everything its way leads, and how close it gets when it left that, in metres
-const CLEAR := 0.18
+# If there are fewer flowers than this that it gets to, it looks for somewhere else to live, so many times
+const STOPS_LEAST := 9
+const HOMES := 5
+# How far from everything its way leads, and where it hovers, and how close it gets when it left that, in metres
+const CLEAR := 0.22
+const CLEAR_AT_ENDS := 0.16
 const CLOSEST := 0.08
 
 func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("bees", its_creatures, SEEN, ROOM, material)
@@ -30,29 +34,37 @@ func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("b
 # From one flower to the next
 func plan(number: int) -> Trip:
 	var random := chances_of([name, number])
-	var home := creatures.find_flower(random)
-	if home == Vector3.INF: return null
+	var best: Trip
+	for i in HOMES:
+		var home := creatures.find_flower(random)
+		if home == Vector3.INF: return null
+		var trip := _trip_from(home, random)
+		if not best or trip.places.size() > best.places.size(): best = trip
+		if best.places.size() >= STOPS_LEAST: break
+	return best.finish(GETS_THERE, random.next())
+
+func _trip_from(home: Vector3, random: PawRandom) -> Trip:
 	var trip := Trip.new()
 	var from := home + Vector3.UP * ABOVE
+	trip.add(from, random.between(STAYS_FOR.x, STAYS_FOR.y))
 	for i in STOPS:
-		var next := from
+		var next := Vector3.INF
 		var least := INF
 		var seen_so_far := 0
 		for k in TRIES:
 			if seen_so_far == LOOKS_AT: break
-			var x := home.x + random.between(-FAR, FAR)
-			var z := home.z + random.between(-FAR, FAR)
-			var flower := creatures.flower_map.closest(x, z, NEAR)
+			var flower := creatures.flower_map.closest(home.x + random.between(-FAR, FAR), home.z + random.between(-FAR, FAR), NEAR)
 			if flower == Vector3.INF: continue
 			var away := Vector2(flower.x - from.x, flower.z - from.z).length()
-			if away < SAME or not creatures.obstacles.is_way_open(from, flower + Vector3.UP * ABOVE, CLEAR): continue
+			if away < SAME or not creatures.obstacles.is_way_open(from, flower + Vector3.UP * ABOVE, CLEAR, CLEAR_AT_ENDS): continue
 			seen_so_far += 1
 			if away >= least: continue
 			least = away
 			next = flower + Vector3.UP * ABOVE
+		if next == Vector3.INF: continue
 		from = next
 		trip.add(from, random.between(STAYS_FOR.x, STAYS_FOR.y))
-	return trip.finish(GETS_THERE, random.next())
+	return trip
 
 func move(critter: Critter, seconds: float) -> bool:
 	hold(critter, FLIES)

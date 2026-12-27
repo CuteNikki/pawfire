@@ -13,8 +13,9 @@ const STOPS := 16
 const GETS_THERE := 4.0
 const STAYS_FOR := Vector2(0.6, 2.6)
 const TRIES := 12
-# How far from everything its way leads, and how close it gets when it left that, in metres
+# How far from everything its way leads, and where it stops, and how close it gets when it left that, in metres
 const CLEAR := 0.35
+const CLEAR_AT_ENDS := 0.25
 const CLOSEST := 0.15
 # How far it gets from where it lives, and how high above the ground or the water, in metres
 const ASIDE := 4.0
@@ -32,7 +33,7 @@ func plan(number: int) -> Trip:
 			var there := home + Vector3(random.between(-ASIDE, ASIDE), 0, 0)
 			there.z += random.between(-ASIDE, ASIDE)
 			there.y = maxf(0, creatures.land.floor_height(there.x, there.z)) + random.between(HEIGHT.x, HEIGHT.y)
-			if not creatures.obstacles.is_way_open(from, there, CLEAR): continue
+			if not creatures.obstacles.is_way_open(from, there, CLEAR, CLEAR_AT_ENDS): continue
 			from = there
 			break
 		trip.add(from, random.between(STAYS_FOR.x, STAYS_FOR.y))

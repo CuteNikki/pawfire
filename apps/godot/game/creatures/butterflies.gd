@@ -19,13 +19,19 @@ const GETS_THERE := 1.1
 const SITS := 0.45
 const SITS_FOR := Vector2(4, 8)
 const FLIES_FOR := Vector2(0.3, 2)
-# How far from a flower it flies, how high above the ground, and how close to a spot one has to be, in metres
+# How far from a flower it flies, how high above the ground, how close to a spot one has to be, and how
+# far the next place is at least, in metres
 const ASIDE := 2.5
 const HEIGHT := Vector2(0.6, 1.9)
 const NEAR := 2.5
+const SAME := 0.3
 const TRIES := 18
-# How far from everything its way leads, and how close it gets when it left that, in metres
+# If there are fewer places than this that it gets to, it looks for somewhere else to live, so many times
+const STOPS_LEAST := 9
+const HOMES := 4
+# How far from everything its way leads, and where it lands, and how close it gets when it left that, in metres
 const CLEAR := 0.4
+const CLEAR_AT_ENDS := 0.2
 const CLOSEST := 0.12
 # Whoever moved in the last so many seconds scares one that sits this close, in metres
 const CALM := 0.5
@@ -88,30 +94,44 @@ func _away(critter: Critter) -> float: return Vector2(critter.home.x - host.at.x
 # It flutters around its flowers, and sits down on some
 func plan(number: int) -> Trip:
 	var random := chances_of([name, number])
-	var home := creatures.find_flower(random)
-	if home == Vector3.INF: return null
+	var best: Trip
+	for i in HOMES:
+		var home := creatures.find_flower(random)
+		if home == Vector3.INF: return null
+		var trip := _trip_from(home, random)
+		if not best or trip.places.size() > best.places.size(): best = trip
+		if best.places.size() >= STOPS_LEAST: break
+	if best.places.is_empty(): best.add(creatures.find_flower(random), SITS_FOR.y, true)
+	return best.finish(GETS_THERE, random.next())
+
+func _trip_from(home: Vector3, random: PawRandom) -> Trip:
 	var trip := Trip.new()
 	var from := home
 	var rests := true
 	for i in STOPS:
 		rests = not rests and random.next() < SITS
-		for k in TRIES:
-			var x := home.x + random.between(-FAR, FAR)
-			var z := home.z + random.between(-FAR, FAR)
-			var aside := Vector3(random.between(-ASIDE, ASIDE), 0, 0)
-			aside.z = random.between(-ASIDE, ASIDE)
-			var up := random.between(HEIGHT.x, HEIGHT.y)
-			var there := creatures.flower_map.closest(x, z, NEAR)
-			if there == Vector3.INF: continue
-			there.y += 0.02
-			if not rests:
-				there += aside
-				there.y = creatures.land.floor_height(there.x, there.z) + up
-			if not creatures.obstacles.is_way_open(from, there, CLEAR): continue
-			from = there
-			break
+		var there := _place_next_to(from, home, rests, random)
+		# It only sits down on flowers, or flies on if it gets to none
+		if there == Vector3.INF and rests:
+			rests = false
+			there = _place_next_to(from, home, rests, random)
+		if there == Vector3.INF: continue
+		from = there
 		trip.add(from, random.between(SITS_FOR.x, SITS_FOR.y) if rests else random.between(FLIES_FOR.x, FLIES_FOR.y), rests)
-	return trip.finish(GETS_THERE, random.next())
+	return trip
+
+# A flower, or next to one if it doesn't rest there, that it gets to, or Vector3.INF
+func _place_next_to(from: Vector3, home: Vector3, rests: bool, random: PawRandom) -> Vector3:
+	for k in TRIES:
+		var there := creatures.flower_map.closest(home.x + random.between(-FAR, FAR), home.z + random.between(-FAR, FAR), NEAR)
+		if there == Vector3.INF: continue
+		there.y += 0.02
+		if not rests:
+			there.x += random.between(-ASIDE, ASIDE)
+			there.z += random.between(-ASIDE, ASIDE)
+			there.y = creatures.land.floor_height(there.x, there.z) + random.between(HEIGHT.x, HEIGHT.y)
+		if there.distance_to(from) > SAME and creatures.obstacles.is_way_open(from, there, CLEAR, CLEAR_AT_ENDS): return there
+	return Vector3.INF
 
 func move(critter: Critter, seconds: float) -> bool:
 	var to := host if critter == _guest else null
