@@ -7,6 +7,9 @@ var _found := {}
 var _tab := "Reports"
 var _search := ""
 var _announced := ""
+# Whether a developer looks for another game moderator, and what they typed
+var _is_picking := false
+var _wanted := ""
 var _was_asking := false
 
 func mounted() -> void:
@@ -85,7 +88,7 @@ func _playing(one: Dictionary) -> Dictionary:
 		&"below": H.row([
 			People.small("Go to", _go_to.bind(one.player)) if _is_at_camp() else null,
 			People.small("Bring", Ui.game.bring.bind(one.player), { &"is_off": not is_below or not state.players.has(one.player) }) if _is_at_camp() else null,
-			People.small("Moderate", _ask.bind({ player = one.player }, one.name), { &"is_off": not is_below }),
+			People.small("Warn or ban", _ask.bind({ player = one.player }, one.name), { &"is_off": not is_below }),
 		]) if one.player != state.you else null,
 	}))
 
@@ -112,6 +115,30 @@ func _measures() -> Array:
 	if not _found.measures: return [Rows.group("", [People.nobody("Nobody had to be warned, kicked or banned yet.")])]
 	return [["Going on", true], ["Over", false]].map(func(part: Array) -> Variant: return People.section(part[0], _found.measures.filter(func(one: Dictionary) -> bool: return one.isOn == part[1]).map(_measure)))
 
+# Everyone who plays whom a developer could pick to look after the whole game. That's asked again, in a window of its own.
+func _pick_game_moderator() -> Dictionary:
+	# More are found by typing
+	const CHOICES := 8
+	var toggle := func(on: bool) -> void:
+		_is_picking = on
+		rerender()
+	if not _is_picking: return People.small("Add a game moderator", toggle.bind(true))
+	var wanted := _wanted.strip_edges().to_lower()
+	var some: Array = _found.playing.filter(func(one: Dictionary) -> bool: return not one.isGuest and not one.role and (not wanted or wanted in one.name.to_lower()))
+	return H.column([
+		H.of(UiField, { &"shown": _wanted, &"placeholder_text": "Who plays right now, with an account", &"accessibility_name": "Search players with an account" }, null, { &"typed": func(text: String) -> void:
+			_wanted = text
+			rerender() }),
+		Rows.group("", some.slice(0, CHOICES).map(func(one: Dictionary) -> Dictionary: return H.keyed(one.player, People.row(one, {
+			&"status": one.camp.name,
+			&"buttons": People.short("Choose", func() -> void: UiState.the.change({ &"asking": { about = "game-moderator", id = one.player, name = one.name } }), false, "Make %s a game moderator" % one.name),
+		}))) if some else [People.nobody("Nobody who plays with an account has that name.")]),
+		People.small("Done", toggle.bind(false)),
+	], 12)
+
+func _game_moderator(one: Dictionary) -> Dictionary:
+	return People.row(one, { &"mark": People.role_badge("moderator"), &"buttons": People.short("Remove", _does.bind(Ui.game.drop_game_moderator.bind(one.id)), false, "Remove %s as a game moderator" % one.name) })
+
 func _announce() -> void:
 	var words := Texts.clean_text(_announced, Protocol.MAX_CHAT_LENGTH)
 	if not words: return
@@ -137,8 +164,10 @@ func _tools() -> Array:
 				People.short("Send", _announce, not _announced.strip_edges()),
 			])) if is_developer else null,
 		]) if _is_at_camp() else Rows.group("", [People.nobody("Being invisible, flying and telling everyone something work once you are at a camp.")]),
-		Rows.group("Moderators", _found.moderators.map(func(one: Dictionary) -> Dictionary: return People.row(one, { &"buttons": People.short("Remove", _does.bind(Ui.game.dismiss.bind(one.id))) })) if _found.moderators \
-			else [People.nobody("None yet. Interact with someone, or find them in the list of players, to pick them.")]) if is_developer else null,
+		Rows.group("Game moderators", _found.moderators.map(_game_moderator) if _found.moderators else [People.nobody("None yet.")], { &"about": H.text(
+			"They look after the whole game, at every camp. Camp moderators are something else: owners pick those for their own camp.", &"Muted",
+		) }) if is_developer else null,
+		_pick_game_moderator() if is_developer else null,
 	]
 
 func render() -> Variant:
@@ -146,9 +175,10 @@ func render() -> Variant:
 	if not _found: return [H.column([problem()]), refresh]
 	var reports := "Reports (%d)" % _found.reports.size() if _found.reports else "Reports"
 	return [H.column([
+		H.text("For the whole game, at every camp.", &"Muted"),
 		Tabs.of([
 			[reports, Rows.group("", _found.reports.map(_report) if _found.reports else [People.nobody("Nothing was reported. All is well.")])],
-			["Players", _players()], ["Bans", _measures()], ["Tools", _tools()],
+			["Players", _players()], ["Bans", _measures()], ["History", H.view(StaffHistory)], ["Tools", _tools()],
 		], reports if _tab == "Reports" else _tab, _pick, 24),
 		problem(),
 	], 16), refresh]

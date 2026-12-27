@@ -8,7 +8,7 @@ extends UiView
 const BEFORE := { &"list": &"", &"new-camp": &"camps" }
 const TITLES := {
 	&"catches": "Catches", &"map": "Map", &"new-camp": "Your camp", &"own-camp": "Your camp", &"friends": "Friends", &"party": "Party",
-	&"moderation": "Moderation", &"settings": "Settings", &"account": "Account", &"character": "Character",
+	&"moderation": "Game moderation", &"settings": "Settings", &"account": "Account", &"character": "Character",
 }
 # How wide they get while playing, and which are always as high as they can be, for tabs to stay where they are
 const WIDTHS := { &"list": 416, &"catches": 768, &"camps": 448, &"friends": 448, &"party": 448, &"camp": 672, &"new-camp": 672, &"own-camp": 672, &"moderation": 672, &"settings": 672, &"character": 384, &"map": 768 }

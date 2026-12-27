@@ -24,8 +24,11 @@ func _actions(id: String, name: String) -> Variant:
 	var asked := Wheels.party_ask(id)
 	var theirs: Variant = state.players[id].role
 	var mine: Variant = state.my_role() if state.my_role() else null
-	var is_owner: bool = state.players.get(state.you, {}).get("isOwner", false)
-	var may_send: bool = is_owner and not theirs
+	var rank := state.camp_rank()
+	var may_send: bool = CampTeam.may_act(rank, state.camp_rank(id)) and not theirs
+	# Null on older servers, which have none
+	var is_helping: Variant = state.players[id].isCampModerator
+	var may_pick := rank == CampTeam.OWNER and is_helping != null
 	return People.buttons([
 		People.small(Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] }),
 		People.small(asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" }),
@@ -33,9 +36,10 @@ func _actions(id: String, name: String) -> Variant:
 		People.small("Report", _asks("report", id, name)),
 		People.small("Send out", _asks("send-out", id, name)) if may_send else null,
 		People.small("Keep out", _asks("keep-out", id, name)) if may_send else null,
+		People.small("Make camp moderator", _asks("camp-moderator", id, name)) if may_pick and not is_helping else null,
+		People.small("Remove as camp moderator", _does.bind(Ui.game.drop_camp_moderator_here.bind(id, name))) if may_pick and is_helping else null,
 		People.small("Go to", _does.bind(Ui.game.go_to.bind(id))) if mine else null,
-		People.small("Moderate", _does.bind(func() -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = "warn" } }))) if Moderation.outranks(mine, theirs) else null,
-		People.small("Pick as mod", _asks("appoint", id, name)) if mine == "developer" and not theirs else null,
+		People.small("Warn or ban", _does.bind(func() -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = "warn" } }))) if Moderation.outranks(mine, theirs) else null,
 	])
 
 func _icon(icon: StringName, label: String, about: String, does: Callable, is_off := false) -> Dictionary:
@@ -55,7 +59,7 @@ func render() -> Variant:
 		H.row([
 			LookPicture.of(someone.look, PICTURE),
 			H.column([
-				UiSnug.of(People.name_of(name), [People.badge(&"crown", "Owns this camp") if someone.isOwner else null, People.role_badge(someone.role)]),
+				UiSnug.of(People.name_of(name), [People.badge(&"crown", "Owns this camp") if someone.isOwner else null, People.camp_badge() if someone.isCampModerator else null, People.role_badge(someone.role)]),
 				ConnectionSign.of(id),
 			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 			H.panel(&"Reader", H.label("You", &"SmallBold"), { &"size_flags_vertical": H.MIDDLE }) if id == state.you else H.row([

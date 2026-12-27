@@ -80,18 +80,22 @@ static func interactions(id: String, gives: bool, dances: bool) -> Array:
 	if state.account:
 		manage.append(slice("unblock", "Unblock", &"undo-2") if is_blocked else slice("block", "Block", &"ban"))
 		manage.append(slice("report", "Report", &"flag"))
-	# For the owner of the camp, and for those who look after all of them
+	# For the owner of the camp and those who help, which has nothing to do with those who look after the whole game
 	var camp := []
-	if state.players.get(state.you, {}).get("isOwner", false) and not theirs: camp = [slice("send-out", "Send out", &"door-open"), slice("keep-out", "Keep out", &"door-closed")]
+	var rank := state.camp_rank()
+	if CampTeam.may_act(rank, state.camp_rank(id)) and not theirs: camp = [slice("send-out", "Send out", &"door-open"), slice("keep-out", "Keep out", &"door-closed")]
+	# Null on older servers, which have none
+	var is_helping: Variant = state.players.get(id, {}).get("isCampModerator")
+	if rank == CampTeam.OWNER and is_helping != null:
+		camp.append(slice("drop-camp-moderator", "Remove camp moderator", &"tent-tree") if is_helping else slice("camp-moderator", "Make camp moderator", &"tent-tree"))
 	var moderation := []
 	if Moderation.outranks(mine, theirs):
 		moderation = MEASURES.map(func(one: Array) -> Dictionary: return slice("measure " + one[0], one[1], one[2]))
-		if mine == "developer" and not theirs: moderation.append(slice("appoint", "Pick as mod", &"shield-plus"))
 	var slices: Array = [
 		group("Cuddle", &"hand-heart", [slice("pat", "Pat", &"hand"), slice("hug", "Hug", &"heart")], is_blocked),
 		slice("whisper", "Whisper", &"message-circle", is_blocked),
 	]
-	slices += _group_of("Player", &"user-round", manage) + _group_of("Camp", &"tent", camp) + _group_of("Moderate", &"shield", moderation)
+	slices += _group_of("Player", &"user-round", manage) + _group_of("Camp", &"tent", camp) + _group_of("Whole game", &"shield", moderation)
 	if gives: slices.append(slice("give", "Offer food", &"utensils", not neighbor.get("hungry", false) or is_blocked))
 	# Last, so that all others have the same number either way
 	if dances: slices.append(slice("dance", "Dance along", &"music", not neighbor.get("dances", false)))
@@ -111,5 +115,6 @@ static func pick_interaction(what: String, id: String, name: String) -> void:
 		"mute": Ui.game.set_muted(id, name, not UiState.the.muted.has(id))
 		"unblock": Ui.game.unblock_player(id, name)
 		"whisper": write_to(id, name)
-		"block", "report", "send-out", "keep-out", "appoint": UiState.the.change({ &"asking": { about = what, id = id, name = name } })
+		"drop-camp-moderator": Ui.game.drop_camp_moderator_here(id, name)
+		"block", "report", "send-out", "keep-out", "camp-moderator": UiState.the.change({ &"asking": { about = what, id = id, name = name } })
 		_: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = what.trim_prefix("measure ") } })

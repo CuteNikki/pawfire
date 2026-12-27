@@ -9,10 +9,11 @@ class_name Commands
 #   party: the others in it
 #   role: what the player is in their party, "leader", "member" or nothing
 #   staff: whether they look after the whole game, "moderator", "developer" or nothing
+#   owns: whether the camp they are at is theirs
 #   isPublic: whether anyone can join their party
 #   inMenu: whether they aren't at a camp yet
 
-const NOBODY := { friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", isPublic = false, inMenu = false }
+const NOBODY := { friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", owns = false, isPublic = false, inMenu = false }
 
 # What can be done about friends
 const FRIEND_WORDS := {
@@ -52,7 +53,8 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "unmute", short = "", needs = "@name", about = "You hear them again" },
 	{ name = "block", short = "", needs = "@name", about = "They can't come to your camp or talk to you" },
 	{ name = "unblock", short = "", needs = "name", about = "Lets them again" },
-	{ name = "report", short = "", needs = "@name", about = "Tells the moderators about them" },
+	{ name = "report", short = "", needs = "@name", about = "Tells the game moderators about them" },
+	{ name = "camp-moderator", short = "", needs = "@name", about = "They help with this camp only, or not anymore" },
 	{ name = "time", short = "", needs = "night, 18:30, Berlin", about = "What time it is, or changes it" },
 	{ name = "weather", short = "", needs = "rain, aurora, stop, go", about = "What the weather is, or changes it" },
 	{ name = "season", short = "", needs = "fall, winter, stop, go", about = "Which season it is, or changes it" },
@@ -64,7 +66,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "vanish", short = "", needs = "", about = "Nobody sees you, or everyone again" },
 	{ name = "goto", short = "tp", needs = "@name", about = "Takes you to them" },
 	{ name = "bring", short = "", needs = "@name", about = "Brings them to you" },
-	{ name = "moderate", short = "mod", needs = "@name", about = "Warns, kicks or bans them" },
+	{ name = "moderate", short = "", needs = "@name", about = "Warns, kicks or bans them from the whole game" },
 	{ name = "announce", short = "", needs = "message", about = "Everyone who plays reads it" },
 ]
 # Those only for who looks after the game, and the least it takes
@@ -126,14 +128,14 @@ static var clock := RegEx.create_from_string("^(\\d{1,2})(?::(\\d{2}))?$")
 static var slash := RegEx.create_from_string("(?s)^\\s*/(\\S*)\\s*(.*)$")
 static var word_and_name := RegEx.create_from_string("(?s)^(\\S*)\\s*@?(.*)$")
 static var question := RegEx.create_from_string("(?i)^/(time|weather|season|seed|gamerules?|friends?|p(?:arty)?)\\s*(\\w*)\\s*$")
-static var begun_command := RegEx.create_from_string("^/(\\p{L}*)$")
+static var begun_command := RegEx.create_from_string("^/([\\p{L}-]*)$")
 static var begun_place := RegEx.create_from_string("(?i)^/time\\s+(\\p{L}[\\p{L} '-]*)$")
 static var begun_change := RegEx.create_from_string("(?i)^/(time|weather|season)\\s+(\\p{L}*)$")
 static var begun_rule := RegEx.create_from_string("(?i)^/gamerules?\\s+(\\p{L}*)(?:\\s+(\\w*))?$")
 static var begun_friend := RegEx.create_from_string("(?i)^/friends?\\s+(\\p{L}*)$")
 static var begun_party := RegEx.create_from_string("(?i)^/p(?:arty)?\\s+(\\p{L}*)$")
 static var begun_member := RegEx.create_from_string("(?is)^(/p(?:arty)?\\s+(invite|join|accept|decline|promote|kick)\\s+)@?(.*)$")
-static var begun_person := RegEx.create_from_string("(?is)^(/friends?\\s+(add|accept|decline|remove)\\s+|/(block|unblock|mute|unmute|report|goto|tp|bring|moderate|mod)\\s+)@?(.*)$")
+static var begun_person := RegEx.create_from_string("(?is)^(/friends?\\s+(add|accept|decline|remove)\\s+|/(block|unblock|mute|unmute|report|camp-moderator|goto|tp|bring|moderate)\\s+)@?(.*)$")
 static var begun_whisper := RegEx.create_from_string("(?is)^/w(?:hisper)?\\s+@?(.*)$")
 static var begun_mention := RegEx.create_from_string("(?<!\\S)@[^@]*$")
 
@@ -143,10 +145,12 @@ static func year_words() -> Dictionary:
 	return words.merged({ stop = "It stays what it is", go = "It changes by itself" })
 
 # All that someone can use
-static func commands_for(staff: String, in_menu: bool) -> Array[Dictionary]:
+static func commands_for(staff: String, in_menu: bool, owns: bool) -> Array[Dictionary]:
 	return COMMANDS.filter(func(command: Dictionary) -> bool:
 		var least: String = STAFF.get(command.name, "")
 		if in_menu and not command.name in ANYWHERE: return false
+		# Only at a camp of their own, whoever they are in the game
+		if command.name == "camp-moderator": return owns
 		return not least or staff == "developer" or staff == least)
 
 # How to write a command
@@ -272,7 +276,7 @@ static func read_party(typed: String, others: Array, circle: Dictionary) -> Dict
 #   whisper: to, text
 #   friend, party: action, and to if it's about someone
 #   partychat, announce: text
-#   block, unblock, mute, unmute, report, goto, bring, moderate: to
+#   block, unblock, mute, unmute, report, camp-moderator, goto, bring, moderate: to
 #   help, respawn, fly, vanish
 static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Dictionary:
 	var found := slash.search(line)
@@ -280,9 +284,9 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 	var typed := found.get_string(1)
 	var rest := found.get_string(2)
 	var is_meant := func(one: Dictionary) -> bool: return typed != "" and typed.to_lower() in [one.name, one.short]
-	var meant := commands_for(circle.staff, circle.inMenu).filter(is_meant)
+	var meant := commands_for(circle.staff, circle.inMenu, circle.owns).filter(is_meant)
 	if not meant:
-		if commands_for(circle.staff, false).any(is_meant): return { error = AT_CAMP }
+		if commands_for(circle.staff, false, circle.owns).any(is_meant): return { error = AT_CAMP }
 		return { error = ("There is no /%s. " % typed if typed else "") + "Type /help to see what there is." }
 	var command: Dictionary = meant[0]
 	var word := rest.strip_edges().to_lower()
@@ -362,7 +366,7 @@ static func suggest(typed: String, others: Array, circle: Dictionary = NOBODY) -
 	var found := begun_command.search(typed)
 	if found:
 		var start := found.get_string(1).to_lower()
-		for command in commands_for(circle.staff, circle.inMenu):
+		for command in commands_for(circle.staff, circle.inMenu, circle.owns):
 			if command.name.begins_with(start) or (command.short and command.short == start): ways.append({ kind = "command", command = command })
 		return ways
 	var lower := typed.to_lower()

@@ -20,8 +20,10 @@ const NOW := {
 const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
 const ONLY_OWNERS := "Only owners can, at camps of their own"
+const ONLY_OWNER := "Only the camp's owner can change that"
+const ONLY_TEAM := "Only the camp's owner and its camp moderators can change that"
 # The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "goto", "bring", "moderate"]
+const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate"]
 
 var session: Session
 var text := ""
@@ -43,6 +45,7 @@ func circle() -> Dictionary:
 		role = ("leader" if session.party_calls.is_leader() else "member") if session.party else "",
 		isPublic = session.party.get("isPublic", false),
 		staff = session.my_role(),
+		owns = session.camp_rank() == CampTeam.OWNER,
 		inMenu = session.is_in_menu(),
 	}
 
@@ -98,10 +101,10 @@ func done() -> void:
 
 func tell(line: String) -> void: session.chat.add_line("", line)
 
-# Whether the player can change the camp. Tells them if they can't.
-func may_change() -> bool:
-	if session.camp.get("mayChange", false): return true
-	session.chat.fail("Only the camp's owner can change that" if session.camp and session.camp.about.code else ONLY_OWNERS)
+# Whether the player can change the camp, or only its sky, which camp moderators can as well. Tells them if they can't.
+func may_change(is_sky := false) -> bool:
+	if session.camp.get("mayChange", false) or is_sky and session.camp_rank(): return true
+	session.chat.fail((ONLY_TEAM if is_sky else ONLY_OWNER) if session.camp and session.camp.about.code else ONLY_OWNERS)
 	return false
 
 # Sends what was typed, or keeps it there if something is wrong with it
@@ -171,14 +174,14 @@ func write_to_party(message: String) -> void:
 	closed.emit()
 
 func show_help() -> void:
-	for command in Commands.commands_for(session.my_role(), session.is_in_menu()):
+	for command in Commands.commands_for(session.my_role(), session.is_in_menu(), session.camp_rank() == CampTeam.OWNER):
 		var is_shorter: bool = command.short and command.short.length() < command.name.length()
 		session.chat.add_line(Commands.usage_of(command), "%s. Short: /%s" % [command.about, command.short] if is_shorter else command.about)
 
 # Tells the player what time, weather or season it is, or changes it for everyone
 func change(what: String, to: Variant) -> void:
 	if to:
-		if may_change():
+		if may_change(true):
 			match what:
 				"time": session.change_time(to)
 				"weather": session.change_weather(to)
@@ -196,7 +199,7 @@ func change(what: String, to: Variant) -> void:
 # Tells the player what the rules are, or changes one for everyone
 func set_rule(rule: String, to: Dictionary) -> void:
 	if to:
-		if may_change(): session.change_rule(to)
+		if may_change(true): session.change_rule(to)
 		done()
 		return
 	write("")
@@ -290,6 +293,10 @@ func moderate(asked: Dictionary) -> void:
 		"goto": session.go_to(asked.to.id)
 		"bring": session.bring(asked.to.id)
 		"report": session.update({ asking = { about = "report", id = asked.to.id, name = asked.to.name } })
+		"camp-moderator":
+			# Doing without someone needs no question
+			if session.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR: session.camp_team.drop_here(asked.to.id, asked.to.name)
+			else: session.update({ asking = { about = "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": session.update({ asking = { about = "measure", target = { player = asked.to.id }, name = asked.to.name, measure = "warn" } })
 
 # Takes one of the suggestions

@@ -11,6 +11,7 @@ class_name Protocol
 #   number: a short one instead of the id, for what is sent all the time. It's someone else's once they have left.
 #   name, look, pose
 #   isOwner: whether the camp is theirs
+#   isCampModerator: whether its owner has picked them to help with it. Older servers don't say.
 #   role: whether they look after the whole game, one of Moderation.ROLES or null
 #   emote: one that goes on until they move, for those who join in the middle of it, or null
 #   dance: which one it is while they dance, or null
@@ -63,6 +64,8 @@ class_name Protocol
 #   follow { name, look, camp: { code, name } }: the leader of their party went there
 #   correct { pose, by?, look? }: go back here, or `by` put them there
 #   role { id, role, mayChange?, isNew? }, ghost { hidden, flying }, bars { bars }
+#   camp-moderator { id: null if they aren't here, on, camp?: what it's called, only for who it is about }: someone helps with the camp
+#   game-moderator { on, name, look, by }: the same for the whole game, for everyone else who looks after that
 #   measure { measure, until, lifted, reason, note }, reports { open, news: { name, by, look } }, announcement { text }
 
 const MAX_NAME_LENGTH := 20
