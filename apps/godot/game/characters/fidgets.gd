@@ -24,7 +24,7 @@ static var SNOW: Array[Callable] = [_catches_flake, _brushes_off, _rubs_paws, _s
 static var BLIZZARD: Array[Callable] = [_hugs_itself, _holds_on, _shields_face, _stamps, _hugs_itself, _breathes_on_paws]
 static var WARM: Array[Callable] = [_warms_paws, _rubs_warm, _warms_one_paw, _warms_paws, _warms_back]
 
-static var SEATED: Array[Callable] = [Poses.sit, _swings_feet, _leans_back, _hums_seated, _paws_on_knees]
+static var SEATED: Array[Callable] = [_sits, _swings_feet, _leans_back, _hums_seated, _paws_on_knees]
 static var SEATED_MOMENTS: Array[Callable] = [_wiggles_feet, _hugs_knees, _chin_in_paws, _looks_up, _stretches_seated, _scratches_seated]
 static var SEATED_LATE: Array[Callable] = [_yawns_seated, _rubs_eye_seated, _nods_off_seated]
 static var SEATED_SUN: Array[Callable] = [_basks_seated, _fans_seated]
@@ -107,9 +107,11 @@ static var _names := [
 ]
 
 
-## All of them, for `Poses.POSES`.
-static func all() -> Dictionary:
-	var found := {}
+## All of them by those names, for `Poses.ways_of`.
+static var SETS := _named()
+
+static func _named() -> Dictionary[StringName, Array]:
+	var found: Dictionary[StringName, Array] = {}
 	for i in PLACES.size():
 		found[_names[0][i]] = STANDING[i]
 		found[_names[1][i]] = SITTING[i]
@@ -634,6 +636,9 @@ static func _warms_back(pose: Joints, time: float, _effort: float) -> void:
 
 
 # --- Sitting there
+
+static func _sits(pose: Joints, time: float, _effort: float) -> void: Poses.sit(pose, time, 0.0)
+
 
 # Swinging its feet
 static func _swings_feet(pose: Joints, time: float, _effort: float) -> void:

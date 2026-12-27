@@ -567,11 +567,11 @@ func set_who(id: String) -> void: _seed = Rounds.seed_of([id])
 func who() -> int: return _seed
 
 
-## The moment it is, for what begins now to be the same on every screen.
 ## Goes on in the same way on every screen, in seconds.
 func moment() -> float: return _time
 
 
+## The moment it is, for what begins now to be the same on every screen.
 func _now() -> int: return floori(_time / MOMENT)
 
 
@@ -776,9 +776,9 @@ func update(state: State, seconds: float) -> void:
 	# Changes are smooth by themselves
 	var pace := -90.0 if shaking() > 0.0 or snow.shaking() > 0.0 else (-30.0 if _change else -14.0)
 	var share := 1.0 - exp(pace * seconds)
-	# Looking around is calmer than everything else
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
+	# Looking around is calmer than everything else
 	pose.blend(target, share, share if _change else 1.0 - exp(-6.0 * seconds))
 	_apply()
 	_settle(state.ground if state.is_on_ground else Vector3.UP)
@@ -870,7 +870,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
 	var is_calm := action == &"idle" or action == &"sit"
 	if is_calm and (notice or busy): style = 0
-	var take: Callable = Poses.POSES[set_name][style]
+	var take: Callable = Poses.ways_of(set_name)[style]
 	if is_calm and _mood == action:
 		var its := Fidgets.face_of(take, _takes.since)
 		if its: _beat = its

@@ -59,7 +59,7 @@ func update(action: StringName, seed_: int, time: float, count: int) -> void:
 	var rounds: Rounds = _rounds.get(action)
 	if not rounds:
 		var lengths := PackedFloat64Array()
-		lengths.resize(Poses.POSES[action].size())
+		lengths.resize(Poses.ways_of(action).size())
 		# One way after another
 		lengths.fill(0.0 if lasts else 1.0)
 		rounds = Rounds.new(lengths, LENGTHS.get(action, Vector2.ZERO))

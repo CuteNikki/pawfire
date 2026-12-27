@@ -56,8 +56,8 @@ static var TAILS := {
 }
 
 ## The different ways to do everything, described for one side: half of the time they're mirrored. What they do while they only stand
-## or sit there is in `Fidgets`.
-static var POSES: Dictionary = Fidgets.all().merged({
+## or sit there is in `Fidgets`, and `ways_of` has both.
+static var POSES: Dictionary[StringName, Array] = {
 	&"walk": [step, _walk_2, _walk_3, _walk_4, skip, _walk_6, _walk_7],
 	&"run": [step, skip, _run_3, bound, _run_5],
 	&"walk rain": [_walk_huddled, _walk_covered, step, _walk_huddled, _walk_2],
@@ -92,7 +92,11 @@ static var POSES: Dictionary = Fidgets.all().merged({
 	&"lieLeft": SIDE_TAKES,
 	&"lieRight": SIDE_TAKES,
 	&"lieBack": [lie_on_back, _lie_back_2, _lie_back_3, _lie_back_4],
-})
+}
+
+
+## All ways to do something. Only asked for once both classes are there: neither of them may need the other one to be made.
+static func ways_of(action: StringName) -> Array: return POSES[action] if action in POSES else Fidgets.SETS[action]
 
 
 static func beat_of(time: float) -> float:
@@ -434,11 +438,6 @@ static func pats_until(style: int, time: float) -> int:
 	# Each stroke begins where the last one turned around
 	var turned := 0.5 if style == 0 else 0.0
 	return floori(((time - PATS_BEHIND) * (PATS_STROKE if style == 0 else PATS_PAT)) / PI - turned)
-
-
-
-
-
 
 
 # A spring in its step
@@ -1368,10 +1367,6 @@ static func _lie_back_4(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_arm_swing = -1.5 + sin(time * 3.2) * 0.35
 	pose.right_arm_swing = -1.5 - sin(time * 3.2) * 0.35
 	pose.left_leg = -0.8
-
-
-
-
 
 
 ## Sitting on an edge, with its legs hanging down and swinging a little. Changes the pose.
