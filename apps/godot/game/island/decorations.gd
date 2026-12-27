@@ -84,6 +84,10 @@ func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> voi
 		if one.visible: one.move(seconds, eyes, dark)
 
 
+# Whether what the season has is all there
+func is_made() -> bool: return shown == season and (party != null or not FESTIVITIES.has(shown))
+
+
 func _change() -> void:
 	var wanted := season
 	if wanted == shown: return

@@ -37,6 +37,12 @@ static func prepare_shaders(season: String) -> void:
 	shaders.prepare(season, Settings.of(&"shadows") != &"off")
 	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
 
+# How far the game is, from 0 to 1, for the page's loading screen
+static func show_progress(part: float) -> void:
+	if not OS.has_feature("web"): return
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	if window.pawfireProgress: window.pawfireProgress(part)
+
 # The first picture is there: takes away the page's loading screen
 static func show_game() -> void:
 	if not OS.has_feature("web"): return

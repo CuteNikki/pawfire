@@ -8,9 +8,8 @@ const LABELS_LAYER := 0
 const MENU_LAYER := 1
 # Above everything, until there's something to see
 const CURTAIN_LAYER := 2
-# The color until there's an island, and how long that fades, in seconds
-const SKY := Color("#cfe9ee")
-const FADES := 0.5
+# How much of the loading screen's light is the island's, the first time
+const ISLAND_PART := 0.15
 
 var session := Session.new()
 var world: World
@@ -18,11 +17,11 @@ var soundscape: Soundscape
 var bridge: SessionBridge
 var ui: GameUi
 var grading := Grading.new()
-var _curtain := ColorRect.new()
+var _curtain := LoadingScreen.new()
 
 func _ready() -> void:
 	name = "Main"
-	RenderingServer.set_default_clear_color(SKY)
+	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
 	add_child(session)
 	world = World.new(session)
 	soundscape = Soundscape.new(session)
@@ -36,7 +35,6 @@ func _ready() -> void:
 	_add_layer(LABELS_LAYER, [world.above, world.stick])
 	_add_layer(MENU_LAYER, [ui])
 	_add_layer(CURTAIN_LAYER, [_curtain])
-	# Nobody can press what they can't see yet
 	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	ui.changed.connect(world.stick.look_again)
 	add_child(QualityKeeper.new())
@@ -46,27 +44,28 @@ func _ready() -> void:
 	Settings.the.changed.connect(_follow_setting)
 	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
-	_curtain.color = SKY
-	if not OS.has_feature("web"): _show_paw()
+	# What's shown once takes much longer than the island
+	_curtain.has_words = ShaderTour.is_due()
+	var island := ISLAND_PART if ShaderTour.is_due() else 1.0
+	var tell := func(progress: float) -> void:
+		_curtain.part = progress * island
+		BrowserPage.show_progress(progress)
+	world.traveled.connect(tell)
+	if ShaderTour.is_due():
+		await world.travel(String(session.island.size), int(session.island.seed))
+		var tour := ShaderTour.new(world)
+		tour.progressed.connect(func(progress: float) -> void: _curtain.part = lerpf(island, 1.0, progress))
+		await tour.run()
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
+	world.traveled.disconnect(tell)
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
 	BrowserPage.show_game()
-	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
-
-# The program goes on with what it began with. Pages have a loading screen of their own: tools/page/shell.html
-func _show_paw() -> void:
-	_curtain.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
-	var paw := TextureRect.new()
-	paw.texture = load("res://made/ui/paw.png")
-	paw.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	_curtain.add_child(paw)
-	paw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_curtain.leave()
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()

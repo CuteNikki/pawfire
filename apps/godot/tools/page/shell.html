@@ -101,34 +101,16 @@
         inset: 0;
         overflow: hidden;
       }
-      /* The light rises by moving two boxes against each other: that goes on while the browser is busy building the world */
-      @media (prefers-reduced-motion: no-preference) {
-        #loading .light {
-          animation: rise 1.8s ease-in-out infinite alternate;
-        }
-        #loading .lit {
-          animation: stay 1.8s ease-in-out infinite alternate;
-        }
+      /* The light rises by moving two boxes against each other, which goes on smoothly while the browser is busy */
+      #loading .light,
+      #loading .lit {
+        transition: transform 0.6s ease-out;
       }
-      @keyframes rise {
-        0%,
-        8% {
-          transform: translateY(100%);
-        }
-        85%,
-        100% {
-          transform: translateY(0);
-        }
+      #loading .light {
+        transform: translateY(calc(100% - var(--part, 0) * 100%));
       }
-      @keyframes stay {
-        0%,
-        8% {
-          transform: translateY(-100%);
-        }
-        85%,
-        100% {
-          transform: translateY(0);
-        }
+      #loading .lit {
+        transform: translateY(calc(var(--part, 0) * 100% - 100%));
       }
     </style>
     <script src="shaders.js" async></script>
@@ -154,6 +136,15 @@
         loading.addEventListener('transitionend', () => loading.remove());
         loading.classList.add('done');
       };
+      // How much of the light is for what's loaded, and the rest for the island
+      const LOADED = 0.6;
+      let part = 0;
+      function rise(to) {
+        part = Math.max(part, to);
+        loading.style.setProperty('--part', part);
+      }
+      // The game says how far the island is, from 0 to 1: BrowserPage.show_progress
+      window.pawfireProgress = (its) => rise(LOADED + its * (1 - LOADED));
       function fail(text, error) {
         console.error(error);
         const problem = document.getElementById('problem');
@@ -164,7 +155,7 @@
         fail("Pawfire doesn't run in this browser. An up to date one with WebGL 2 turned on can do it.");
       else
         new Engine(GODOT_CONFIG)
-          .startGame()
+          .startGame({ onProgress: (loaded, total) => total > 0 && rise((loaded / total) * LOADED) })
           .catch((error) => fail("Pawfire couldn't start. Reloading the page may help.", error));
     </script>
   </body>
