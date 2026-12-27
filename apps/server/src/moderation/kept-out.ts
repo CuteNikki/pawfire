@@ -55,7 +55,8 @@ export class Doors {
     if (!mayAct(rank, camp.rankOf(account))) return 'team';
     const about = { account, name: visit.name, look: visit.look };
     if (!stays) {
-      visit.close(CLOSE_KICKED, 'They were sent out');
+      // Whoever is out already hears nothing else, and tells by these very words that it was no game moderator
+      visit.close(CLOSE_KICKED, 'The owner sent them out');
       void this.team.history.add(id, { action: 'send-out', by, about });
       return 'done';
     }

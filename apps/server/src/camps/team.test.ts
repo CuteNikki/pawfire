@@ -116,13 +116,13 @@ describe.skipIf(!url)('those who look after a camp', () => {
     const camp = at ? await camps.find(at) : camps.everyones;
     if (!camp) throw new Error('There is no camp');
     const heard: ServerEvent[] = [];
-    const seen: { closed: number | null } = { closed: null };
+    const seen: { closed: number | null; why: string } = { closed: null, why: '' };
     const send = (event: ServerEvent) => void heard.push(structuredClone(event));
     const visitor = who === 'guest' ? null : visitorOf(who);
     const look = randomLook();
     camp.join(who, { type: 'join', name: who, look, camp: null, browser: null }, send, visitor?.id ?? null);
-    const close = (closed: number) => {
-      seen.closed = closed;
+    const close = (closed: number, why: string) => {
+      Object.assign(seen, { closed, why });
       camp.leave(who);
       moderation.leave(who);
     };
@@ -274,6 +274,22 @@ describe.skipIf(!url)('those who look after a camp', () => {
       'anna pick-camp-moderator cleo',
       'anna pick-camp-moderator ben',
     ]);
+  });
+
+  test('whoever is sent out can tell who did it by the words they get', async () => {
+    await visit('anna');
+    await visit('ben');
+    await pick('anna', 'ben');
+    for (const by of ['anna', 'ben'] as const) {
+      const cleo = await visit('cleo');
+      expect(await sendOut(by, 'cleo')).toBe('done');
+      expect(cleo.seen).toEqual({ closed: CLOSE_KICKED, why: 'The owner sent them out' });
+    }
+    // The program only knows it was a game moderator by exactly this
+    const cleo = await visit('cleo');
+    const kick = { measure: 'kick', hours: null, reason: 'spam', note: '' } as const;
+    expect(await moderation.measure(visitorOf('staff'), kick, { player: 'cleo' })).toBe('done');
+    expect(cleo.seen).toEqual({ closed: CLOSE_KICKED, why: 'They were sent out' });
   });
 
   test('there are only so many, and they can stop by themselves', async () => {
