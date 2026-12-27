@@ -21,6 +21,34 @@ func snapped_to(from: PackedVector3Array, size: Vector3) -> PackedVector3Array:
 	for i in from.size(): from[i] = from[i].snapped(size)
 	return from
 
+# How much of a fold each corner of cloth is in jumps from one to the next, and the line around it with that: goes by those next to
+# them, a few times over. It's what is behind the point of the last of its own four numbers.
+func even_folds(own: PackedFloat32Array, index: PackedInt32Array, times: int) -> PackedFloat32Array:
+	for time in times:
+		var sums := PackedFloat32Array()
+		sums.resize(own.size() >> 2)
+		var counts := PackedInt32Array()
+		counts.resize(sums.size())
+		for i in index.size():
+			var next := index[i + 1 if i % 3 < 2 else i - 2]
+			for pair: Vector2i in [Vector2i(index[i], next), Vector2i(next, index[i])]:
+				sums[pair.x] += fmod(own[pair.y * 4 + 3], 1.0)
+				counts[pair.x] += 1
+		for i in sums.size():
+			if counts[i]: own[i * 4 + 3] = floorf(own[i * 4 + 3]) + lerpf(fmod(own[i * 4 + 3], 1.0), sums[i] / counts[i], 0.7)
+	return own
+
+# Bumps in fur have a line each otherwise
+func even_ways(ways: PackedVector3Array, index: PackedInt32Array, times: int) -> PackedVector3Array:
+	for time in times:
+		var sums := ways.duplicate()
+		for i in index.size():
+			var next := index[i + 1 if i % 3 < 2 else i - 2]
+			sums[index[i]] += ways[next]
+			sums[next] += ways[index[i]]
+		for i in ways.size(): ways[i] = sums[i].normalized()
+	return ways
+
 # For each direction, the corner of a part that's the lowest one if that direction is up
 func lowest(spots: Array) -> PackedVector3Array:
 	var all := PackedVector3Array()
@@ -44,13 +72,17 @@ func _initialize() -> void:
 	for name: String in info.meshes:
 		var from: Dictionary = info.meshes[name]
 		var made := CharacterPart.new()
+		made.index = part(from.index).to_int32_array()
+		var normals := part(from.normal).to_vector3_array()
+		var own := part(from.own).to_float32_array()
+		if name.begins_with("neck-"): own = even_folds(own, made.index, 6)
+		if name.begins_with("hat-santa"): normals = even_ways(normals, made.index, 3)
 		made.positions = snapped_to(part(from.position).to_vector3_array(), FINE)
-		made.normals = snapped_to(part(from.normal).to_vector3_array(), ROUGH)
-		made.own = halves(part(from.own).to_float32_array())
+		made.normals = snapped_to(normals, ROUGH)
+		made.own = halves(own)
 		made.joints = part(from.joints).to_int32_array()
 		made.weights = part(from.weights).to_float32_array()
 		for i in made.weights.size(): made.weights[i] = roundf(made.weights[i] * 255.0) / 255.0
-		made.index = part(from.index).to_int32_array()
 		corners += made.positions.size()
 		ResourceSaver.save(made, OUT + name + ".res", ResourceSaver.FLAG_COMPRESS)
 	info.erase("meshes")

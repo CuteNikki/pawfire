@@ -165,7 +165,7 @@ vec3 body_color(vec3 p, float aside) {
 	if (kind == BARE) to_marks = (0.75 - aside) * 0.1;
 	if (kind == DAPPLED) {
 		// In rows down its back, every other one half a step along
-		vec2 at = vec2(atan(p.x, -p.z) * 0.17, p.y - 0.17) / vec2(0.075, 0.062);
+		vec2 at = vec2(atan(p.x, -p.z) / TAU * 14.0, (p.y - 0.17) / 0.062);
 		at.x += mod(floor(at.y), 2.0) * 0.5;
 		to_marks = max(length((fract(at) - 0.5) * vec2(0.075, 0.062)) - 0.0135, max(abs(p.y - 0.294) - 0.124, max(p.z + 0.03, -0.19 - p.z)));
 	}
@@ -285,10 +285,16 @@ vec3 head_color(vec3 ear) {
 	return mix(fur, inner_ear, inner);
 }
 
+// How long something with a print is laid out around the middle, for the print to fit in a whole number of times and have no seam
+float around(vec3 p, float radius, float each) {
+	float times = max(round(TAU * radius / each), 1.0);
+	return atan(p.x, p.z) / TAU * times * each;
+}
+
 vec3 cloth_paint() {
 	// Laid out flat: metres around the neck, and up
-	vec2 sheet = vec2(atan(spot.x, spot.z) * 0.15, spot.y);
-	float stripe = abs(mod(sheet.x * 0.8 + sheet.y, 0.052) - 0.026) - 0.009;
+	float stripe = abs(mod(around(spot, 0.12, 0.052) + spot.y, 0.052) - 0.026) - 0.009;
+	vec2 sheet = vec2(around(spot, 0.15, 0.044), spot.y);
 	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
 	float marked = cloth_print > 1 ? length(cell) - 0.0095 : (cloth_print > 0 ? stripe : 1.0);
 	return mix(cloth_color, cloth_mark, below(0.0, marked));
@@ -312,7 +318,7 @@ vec3 fabric(vec3 dyed, vec3 mark, int print, float radius, float size) {
 	// Rings from the middle out, as straw is laid
 	float strand = below(0.0, abs(mod(length(spot.xz) + spot.y * 0.6, 0.034) - 0.017) - 0.0022);
 	bool above = piece == HAT && normalize(spot).y > 0.8;
-	vec2 sheet = (above ? spot.xz : vec2(atan(spot.x, spot.z) * radius, spot.y)) / size;
+	vec2 sheet = above ? spot.xz / size : vec2(around(spot, radius / size, 0.074), spot.y / size);
 	float stripe = abs(mod(spot.y / size, 0.062) - 0.031) - 0.0125;
 	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.074) - 0.037;
 	float marked = below(0.0, print > 1 ? length(cell) - 0.0165 : (print > 0 ? stripe : 1.0));
