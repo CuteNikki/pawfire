@@ -50,6 +50,9 @@ function piece(geometry: THREE.BufferGeometry, dye: keyof typeof DYES, color = C
 /** Tiny ones don't need a line as thick as the rest. */
 const thinLine = (geometry: THREE.BufferGeometry, share = 0.5) => measure(geometry, 'fold', () => share);
 
+/** Something flat sewn on, in another color: a line would only be there in bits. */
+const patch = (geometry: THREE.BufferGeometry) => piece(thinLine(geometry, 1), 'dark');
+
 const dot = (at: THREE.Vector3, out: THREE.Vector3, [wide, thick]: readonly [number, number]) =>
   thinLine(
     new THREE.SphereGeometry(1, 18, 12)
@@ -325,7 +328,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
           'dark',
         ),
         // Where it's closed, and two pockets
-        piece(
+        patch(
           sculptGarment(
             more(
               0.01,
@@ -336,9 +339,8 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
             ),
             0.0105,
           ),
-          'dark',
         ),
-        piece(
+        patch(
           sculptGarment(
             more(
               0.013,
@@ -348,7 +350,6 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
             ),
             0.0105,
           ),
-          'dark',
         ),
         ...[0.41, 0.33, 0.25].map((y) => piece(button(0, y, wide(y) + 0.0105), 'mark')),
       ];
@@ -383,7 +384,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       return [
         piece(sculptGarment(join(0.004, between(grow(BODY, 0.018), 0.098, 0.335), bib)), 'printed'),
         piece(sculptGarment(straps, 0.0105), 'dark'),
-        piece(sculptGarment(pocket, 0.0105), 'dark'),
+        patch(sculptGarment(pocket, 0.0105)),
         piece(sculptGarment(between(grow(BODY, 0.028), 0.082, 0.118)), 'mark'),
         ...[-0.07, 0.07].map((x) => piece(button(x, 0.405, 0.024, 0.017), 'own', '#f7bd35')),
       ];
