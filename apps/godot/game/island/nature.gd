@@ -12,6 +12,9 @@ extends Node3D
 #   # Before every picture:
 #   nature.update(seconds, visitors, camera, eyes, weather_now)
 #
+# `seen` is emitted once the ground, the water, the trees and the rocks are there, about two thirds of the way. Whoever doesn't want
+# to wait longer can walk around from then on, while plants and grass still come up.
+#
 # `visitors` has everyone who is around: any id > { at = where their feet are, speed = in m/s }. `eyes` is the head of the player,
 # which nothing may hide. To go to another island, free this one and make a new one.
 #
@@ -25,6 +28,8 @@ extends Node3D
 #
 # The light, `air_time`, `wind`, `season`, `snow_cover` and so on are global uniforms, which `game/sky` sets. This sets `sight` and
 # `pushes_a` to `pushes_c`.
+
+signal seen
 
 # The share of all plants there is for each choice in the settings
 const SHARES := { &"few": 0.3, &"some": 0.65, &"all": 1.0 }
@@ -58,7 +63,7 @@ var plants: StringName:
 	get: return plants_shown
 	set(value):
 		plants_shown = value
-		if growing.is_made(): _set_amount()
+		_set_amount()
 var season := &"summer":
 	set(value):
 		season = value
@@ -73,22 +78,31 @@ var growing := Plants.new()
 var grass := Grass.new()
 var footprints := Footprints.new()
 var splashes := Splashes.new()
+# Whether the ground, the water, the trees and the rocks are there, and all of it
+var can_be_seen := false
 var is_made := false
 
 func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void:
 	land = its_land
 	var shapes: NatureShapes = load("res://made/nature.res")
 	var pause := Pause.new(milliseconds)
+	_set_amount()
 	var tell := func(share: float) -> void: if progress.is_valid(): progress.call(share)
 	await maps.make(land, pause)
-	tell.call(0.15)
+	tell.call(0.5)
 	terrain.name = "Terrain"
 	add_child(terrain)
 	await terrain.make(maps, pause)
 	sea.name = "Sea"
 	add_child(sea)
 	await sea.make(maps, pause)
-	tell.call(0.25)
+	footprints.name = "Footprints"
+	add_child(footprints)
+	footprints.make(land)
+	splashes.name = "Splashes"
+	add_child(splashes)
+	splashes.make(land)
+	tell.call(0.55)
 	for kind: StringName in TREES: await _stand(_tree(kind, shapes), kind, 0, TREES[kind].tint, pause)
 	var rock := _rock("rock")
 	var clear_rock := _rock("rock_clear")
@@ -99,24 +113,20 @@ func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void
 		look.clear = clear_rock
 		look.has_shadow = true
 		await _stand(look, &"rock", shape, ROCK_TINT, pause)
+	can_be_seen = true
+	seen.emit()
+	puddles.name = "Puddles"
+	add_child(puddles)
+	await puddles.make(land, pause)
+	tell.call(0.65)
 	growing.name = "Growing"
 	add_child(growing)
 	await growing.make(land, shapes, pause, giving_way)
-	tell.call(0.75)
+	tell.call(0.9)
 	await _clear(pause)
 	grass.name = "Grass"
 	add_child(grass)
 	await grass.make(maps, shapes, pause)
-	puddles.name = "Puddles"
-	add_child(puddles)
-	await puddles.make(land, pause)
-	footprints.name = "Footprints"
-	add_child(footprints)
-	footprints.make(land)
-	splashes.name = "Splashes"
-	add_child(splashes)
-	splashes.make(land)
-	_set_amount()
 	is_made = true
 	tell.call(1.0)
 
@@ -198,7 +208,7 @@ static func _outside_deck(x: float, z: float, deck: Deck) -> float:
 func melt(fire: int, x: float, z: float, burns: float) -> void: terrain.melt(fire, x, z, burns)
 
 func update(seconds: float, visitors: Dictionary, camera: Camera3D, eyes: Vector3, weather_now: WeatherNow) -> void:
-	if not is_made: return
+	if not can_be_seen: return
 	var from := camera.global_position
 	RenderingServer.global_shader_parameter_set("sight", -(camera.global_transform.affine_inverse() * eyes))
 	rustle.update(seconds, visitors, eyes)

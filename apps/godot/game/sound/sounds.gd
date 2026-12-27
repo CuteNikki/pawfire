@@ -121,6 +121,8 @@ static func set_away(is_away: bool) -> void:
 	# No frame comes anymore to do it bit by bit
 	if is_away: the()._ease_volumes(INF)
 
+static func is_away() -> bool: return the()._is_away
+
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_add_bus(BUS, &"Master")

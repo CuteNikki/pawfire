@@ -1,0 +1,56 @@
+extends "res://tests/checks.gd"
+# Whether everything stands where it does in Pawfire, and what someone walks on: godot --headless --path . --script tests/nature.gd
+# The places are from `bun tools/bakery/nature.ts --check`, for everyone's camp in fall. Without them, only what has to be true on
+# any island is looked at.
+
+const PLACES := "res://raw/nature-places.json"
+# How far off a plant may be, in metres
+const CLOSE := 0.02
+const NAMES := { &"old-tree": &"oldTree" }
+
+func run() -> void:
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	var nature := Nature.new()
+	nature.season = &"fall"
+	root.add_child(nature)
+	var began := Time.get_ticks_msec()
+	await nature.make(Here.land, Callable(), INF)
+	print("made in %d ms" % (Time.get_ticks_msec() - began))
+	is_true(nature.is_made, "is made")
+	_look_at_ground(nature)
+	if FileAccess.file_exists(PLACES): _look_at_places(nature)
+	nature.free()
+
+func _look_at_ground(nature: Nature) -> void:
+	is_equal(Footing.ground_at(Here.land, 3, 3), &"dirt", "ground in the camp")
+	is_equal(Footing.ground_at(Here.land, 0, Here.land.half - 1), &"", "ground at sea")
+	is_equal(Footing.felt_at(Here.land, 60, 40, &"grass", 1, null), &"snow", "grass in winter")
+	is_equal(Footing.felt_at(Here.land, 0.5, 0.5, &"grass", 1, null), &"grass", "next to a fire in winter")
+	is_true(not nature.puddles.all.is_empty(), "there are puddles")
+	nature.puddles.level = 1
+	var one := nature.puddles.all[0]
+	is_true(nature.puddles.is_in(one.x, one.z), "in the middle of a puddle")
+	is_equal(Footing.felt_at(Here.land, one.x, one.z, &"dirt", 0, nature.puddles), &"puddle", "dirt with a puddle on it")
+	is_true(not nature.growing.flowers.is_empty(), "there are flowers")
+	var top := nature.growing.flowers[0]
+	is_true(nature.growing.loose_near(top.x, top.z).any(func(it: Plants.Loose) -> bool: return it.at.distance_to(top) < CLOSE), "a flower rustles where it is")
+
+func _look_at_places(nature: Nature) -> void:
+	var wanted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PLACES))
+	for name: String in wanted:
+		if name.begins_with("grass"): continue
+		var crowd: Crowd = nature.find_child(NAMES.get(StringName(name), name), true, false)
+		if not crowd:
+			is_true(false, name + " is missing")
+			continue
+		is_equal(crowd.count, wanted[name].count, name)
+		var places := Marshalls.base64_to_raw(wanted[name].places).to_float32_array()
+		var off := 0
+		for square: Crowd.Square in crowd.squares.values():
+			# Three numbers for the turn come before each for the place
+			var copies := square.drawn[0].multimesh.buffer
+			for i in square.order.size():
+				var at := Vector3(copies[i * Crowd.EACH + 3], copies[i * Crowd.EACH + 7], copies[i * Crowd.EACH + 11])
+				var k := square.order[i] * 5
+				if k >= places.size() or at.distance_to(Vector3(places[k], places[k + 1], places[k + 2])) > CLOSE: off += 1
+		is_true(off <= crowd.count * 0.01, "%s: %d of %d stand somewhere else" % [name, off, crowd.count])

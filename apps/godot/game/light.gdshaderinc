@@ -31,6 +31,14 @@ global uniform vec4 lamp_light;
 global uniform sampler2D lamps : filter_nearest, repeat_disable;
 global uniform int lamp_count;
 
+// For pictures of the interface (`Studio`): 1 for the light in there instead of what's outside, 2 for only its shape
+uniform int studio = 0;
+const vec3 STUDIO_SUN = vec3(0.79577, 0.62969, 0.41460);
+const vec3 STUDIO_WAY = vec3(0.33333, 0.66667, 0.66667);
+const vec3 STUDIO_ABOVE = vec3(0.32771, 0.41560, 0.47957);
+const vec3 STUDIO_BELOW = vec3(0.30676, 0.23971, 0.13348);
+const vec3 STUDIO_SHAPE = vec3(0.27468, 0.14413, 0.09084);
+
 // The tone of the shade, out of the three steps light falls in
 const float DARKEST = 0.345098;
 const float MIDDLE = 0.764706;
@@ -122,6 +130,8 @@ vec3 added(vec3 before, vec3 after) { return shown((screen(seen(after)) - screen
 // weaker with distance there but at the very end of its reach.
 vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inverse_view) {
 	vec3 normal = normalize((inverse_view * vec4(view_normal, 0.0)).xyz);
+	if (studio == 1) return shown(screen(seen(mix(STUDIO_BELOW, STUDIO_ABOVE, normal.y * 0.5 + 0.5) + STUDIO_SUN * sun_tone(dot(normal, STUDIO_WAY), 1.0))));
+	if (studio == 2) return shown(screen(STUDIO_SHAPE));
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
 	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);

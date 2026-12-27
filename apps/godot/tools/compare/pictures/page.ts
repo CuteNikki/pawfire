@@ -4,6 +4,7 @@ import * as THREE from '../../../../pawfire/apps/game/node_modules/three';
 import { castShadows } from '../../../../pawfire/apps/game/src/game/casters';
 import { CHOSEN } from '../../../../pawfire/apps/game/src/game/chosen';
 import { Fireflies } from '../../../../pawfire/apps/game/src/game/fireflies';
+import { Fireworks } from '../../../../pawfire/apps/game/src/game/festive/fireworks';
 import { land } from '../../../../pawfire/apps/game/src/game/here';
 import { Precipitation } from '../../../../pawfire/apps/game/src/game/precipitation';
 import { findCastersOnce } from '../../../../pawfire/apps/game/src/game/shadow-pass';
@@ -69,6 +70,8 @@ async function show(spec: Moment) {
   if (spec.falls) scene.add(precipitation.root);
   const flies = new Fireflies([{ x: 0, y: 0, z: 0 }, { x: 4, y: 0, z: 2 }, { x: -3, y: 0, z: -2 }]);
   if (spec.flies) scene.add(flies.points as any);
+  const fireworks = spec.season === 'newyear' ? new Fireworks() : null;
+  if (fireworks) scene.add(fireworks.root as any);
   const draw = (seconds: number, time: number) => {
     const lightning = spec.lightning as any;
     now.update(spec.weather as any, seconds, lightning, { hidden: false, lies: 0, turning: false });
@@ -77,6 +80,7 @@ async function show(spec: Moment) {
     sky.update(seconds, eyes, camera.position);
     precipitation.update(seconds, now.now, eyes);
     flies.update(time, seconds, sky.dark, innerHeight, () => undefined);
+    fireworks?.update({ now: spec.now, dark: sky.dark, height: innerHeight } as any);
   };
   for (let time = 0; time < spec.seconds; time += STEP) draw(STEP, time);
   for (let i = 0; i < 8; i++) {

@@ -1,0 +1,173 @@
+// Loaded before Pawfire's server by run-accounts.ts: everything it would ask its database is answered from memory. Only the
+// stores are replaced. Their rules are written again here, simpler, so this says nothing about Pawfire's SQL.
+const source = `${process.env.PAWFIRE}/apps/server/src`;
+const { Accounts } = await import(`${source}/accounts/accounts.ts`);
+const { FriendStore } = await import(`${source}/friends/friend-store.ts`);
+const { CampStore } = await import(`${source}/camps/camp-store.ts`);
+const { ModerationStore } = await import(`${source}/moderation/moderation-store.ts`);
+const { Doors } = await import(`${source}/moderation/kept-out.ts`);
+const { parsePrivacy, newCode, isBan } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
+
+const newId = () => Bun.randomUUIDv7();
+const accounts = new Map<string, any>();
+const sessions = new Map<string, string>();
+let friends: any[] = [], blocks: any[] = [], mutes: any[] = [], camps: any[] = [], measures: any[] = [], reports: any[] = [], keptOut: any[] = [];
+const nameOf = (id: string) => accounts.get(id)?.save?.name || 'Someone';
+const lookOf = (id: string) => accounts.get(id)?.save?.look ?? null;
+const isPair = (one: any, a: string, b: string) => (one.by === a && one.to === b) || (one.by === b && one.to === a);
+
+Object.assign(Accounts.prototype, {
+  async signIn({ id: discordId, name }: any) {
+    let account = [...accounts.values()].find((one) => one.discordId === discordId);
+    if (!account) accounts.set((account = { id: newId(), revision: 0, save: null, discordId, privacy: {}, isModerator: false }).id, account);
+    account.name = name;
+    const token = newId();
+    sessions.set(token, account.id);
+    return token;
+  },
+  async find(this: any, token: string) {
+    const account = accounts.get(sessions.get(token) ?? '');
+    if (!account) return null;
+    const { id, revision, save, discordId, name, isModerator, privacy } = account;
+    const role = this.developers.has(discordId) ? 'developer' : isModerator ? 'moderator' : null;
+    return { id, revision, save, discordId, role, person: { name, picture: 'http://127.0.0.1/none.png' }, privacy: parsePrivacy(privacy), renewed: false };
+  },
+  async write(id: string, revision: number, save: any) {
+    const account = accounts.get(id);
+    if (!account) return null;
+    const written = account.revision === revision;
+    if (written) Object.assign(account, { save, revision: revision + 1 });
+    return { written, account: { id, revision: account.revision, save: account.save } };
+  },
+  async signOut(token: string) { sessions.delete(token); },
+  async remove(id: string) {
+    accounts.delete(id);
+    friends = friends.filter((one) => one.by !== id && one.to !== id);
+    camps = camps.filter((one) => one.owner !== id);
+  },
+});
+
+Object.assign(FriendStore.prototype, {
+  async of(account: string) {
+    const tie = (id: string, other: string, kind: string) => ({ id, account: other, name: nameOf(other), look: lookOf(other), kind });
+    return [
+      ...friends.filter((one) => one.by === account).map((one) => tie(one.id, one.to, one.state === 'friends' ? 'friend' : 'asked')),
+      ...friends.filter((one) => one.to === account && one.state !== 'declined').map((one) => tie(one.id, one.by, one.state === 'friends' ? 'friend' : 'asking')),
+      ...blocks.filter((one) => one.account === account).map((one) => tie(one.id, one.blocked, 'blocked')),
+    ];
+  },
+  async ask(this: any, from: string, to: string, { unwanted = false, closed = false } = {}) {
+    if (await this.isBlocked(from, to)) return { result: 'blocked', heard: false };
+    const there = friends.find((one) => isPair(one, from, to));
+    if (there?.by === to && there.state !== 'friends') {
+      there.state = 'friends';
+      return { result: 'friends', heard: true };
+    }
+    if (closed) return { result: 'closed', heard: false };
+    if (there) return { result: 'already', heard: false };
+    const state = unwanted || (await this.isBlocked(to, from)) ? 'declined' : 'asked';
+    friends.push({ id: newId(), by: from, to, state });
+    return { result: 'asked', heard: state === 'asked' };
+  },
+  async accept(account: string, id: string) {
+    const one = friends.find((one) => one.id === id && one.to === account && one.state === 'asked');
+    if (one) one.state = 'friends';
+    return one?.by ?? null;
+  },
+  async drop(account: string, id: string) {
+    const one = friends.find((one) => one.id === id && (one.by === account || one.to === account));
+    if (one?.to === account && one.state === 'asked') one.state = 'declined';
+    else friends = friends.filter((other) => other !== one);
+    return !one || one.state === 'declined' ? null : one.by === account ? one.to : one.by;
+  },
+  async isBlocked(account: string, blocked: string) { return blocks.some((one) => one.account === account && one.blocked === blocked); },
+  async blockersOf(account: string) { return blocks.filter((one) => one.blocked === account).map((one) => one.account); },
+  async block(this: any, account: string, blocked: string) {
+    if (!(await this.isBlocked(account, blocked))) blocks.push({ id: newId(), account, blocked });
+    friends = friends.filter((one) => !isPair(one, account, blocked));
+  },
+  async unblock(account: string, id: string) {
+    const one = blocks.find((one) => one.id === id && one.account === account);
+    blocks = blocks.filter((other) => other !== one);
+    return one?.blocked ?? null;
+  },
+  async mutedBy(account: string) { return mutes.filter((one) => one.account === account).map((one) => one.muted); },
+  async setMuted(account: string, muted: string, on: boolean) {
+    mutes = mutes.filter((one) => one.account !== account || one.muted !== muted);
+    if (on) mutes.push({ account, muted });
+  },
+  async privacyOf(account: string) { return parsePrivacy(accounts.get(account)?.privacy); },
+  async changePrivacy(account: string, changes: any) { return parsePrivacy(Object.assign(accounts.get(account).privacy, changes)); },
+  async nameOf(account: string) { return nameOf(account); },
+});
+
+Object.assign(CampStore.prototype, {
+  async everyonesSky() { return null; },
+  async saveEveryonesSky() {},
+  async byCode(code: string) { return camps.find((one) => one.about.code === code) ?? null; },
+  async byOwner(account: string) { return camps.find((one) => one.owner === account) ?? null; },
+  async create(this: any, owner: string, details: any, sky: any) {
+    if (await this.byOwner(owner)) return null;
+    const camp = { id: newId(), owner, about: { ...details, code: newCode() }, sky };
+    camps.push(camp);
+    return camp;
+  },
+  async save(id: string, about: any, sky: any) {
+    const camp = camps.find((one) => one.id === id);
+    if (camp) Object.assign(camp, { about: { ...about, code: camp.about.code }, sky });
+  },
+});
+
+const isOn = (one: any) => isBan(one.measure) && !one.liftedBy && (!one.until || one.until > new Date());
+const open = () => reports.filter((one) => !one.isHandled);
+Object.assign(ModerationStore.prototype, {
+  async clean() {},
+  async bans() { return measures.filter(isOn); },
+  async add(taken: any) { measures.unshift({ ...taken, liftedBy: null }); },
+  async lift(id: string, by: string) { for (const one of measures) if (one.id === id) one.liftedBy ??= by; },
+  async measures() {
+    return measures.map((one) => {
+      const { id, measure, name, look, reason, note, by, at, until, discordId, liftedBy } = one;
+      return { id, measure, name, look, reason, note, by, at: at.getTime(), until: until?.getTime() ?? null, isGuest: discordId === null, liftedBy, isOn: isOn(one) };
+    });
+  },
+  async addReport(whom: any, { reason, note }: any, by: string, camp: string, lines: string[]) {
+    const id = newId();
+    reports.push({ id, whom, reason, note, by, camp, lines, at: Date.now() });
+    return id;
+  },
+  async addSound() {},
+  async soundOf() { return null; },
+  async countReports() { return open().length; },
+  async reports() {
+    return open().map(({ whom, ...one }) => ({ ...one, name: whom.name, look: whom.look, isGuest: whom.discordId === null, whom, before: 0, sound: null }));
+  },
+  async reported(id: string) { return open().find((one) => one.id === id) ?? null; },
+  async handle(id: string) { for (const one of reports) if (one.id === id) one.isHandled = true; },
+  async isModerator(discordId: string) { return [...accounts.values()].some((one) => one.discordId === discordId && one.isModerator); },
+  async moderators() { return [...accounts.values()].filter((one) => one.isModerator).map(({ id }) => ({ id, name: nameOf(id), look: lookOf(id) })); },
+  async setModerator(id: string, on: boolean) { accounts.get(id).isModerator = on; },
+  async nameOf(id: string) { return nameOf(id); },
+});
+
+// The doors ask by themselves, with four questions about one table
+const sql = async (parts: TemplateStringsArray, ...values: string[]) => {
+  const question = parts.join('?');
+  const [first, second] = values;
+  if (question.includes('INSERT INTO kept_out')) keptOut.push({ id: newId(), owner: first, account: second });
+  else if (question.includes('SELECT 1 FROM kept_out')) return keptOut.filter((one) => one.owner === first && one.account === second);
+  else if (question.includes('DELETE FROM kept_out')) {
+    const gone = keptOut.filter((one) => one.id === first && one.owner === second);
+    keptOut = keptOut.filter((one) => !gone.includes(one));
+    return gone;
+  } else if (question.includes('FROM kept_out JOIN')) return keptOut.filter((one) => one.owner === first).map(({ id, account }) => ({ id, name: nameOf(account), look: lookOf(account) }));
+  else throw new Error(`Nothing here knows ${question}`);
+  return [];
+};
+for (const name of ['isShut', 'sendOut', 'list', 'letIn']) {
+  const usual = Doors.prototype[name];
+  Doors.prototype[name] = function (this: any, ...given: any[]) {
+    this.database = { get: async () => sql };
+    return usual.apply(this, given);
+  };
+}

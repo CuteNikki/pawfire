@@ -11,7 +11,7 @@ const PUSHED := 0.5
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _enter_tree() -> void:
 	Ui.root = self
@@ -31,6 +31,8 @@ func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_siz
 # Whether the screen is mostly touched, as those of phones and tablets are, and not as those of some laptops
 static func _is_for_fingers() -> bool:
 	if Settings.is_phone(): return true
+	# Some browsers can be touched with a mouse only
+	if OS.has_feature("web"): return true if JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches") else false
 	const LARGEST_TABLET := 1100.0
 	var screen := Vector2(DisplayServer.screen_get_size()) / DisplayServer.screen_get_scale()
 	return DisplayServer.is_touchscreen_available() and minf(screen.x, screen.y) < LARGEST_TABLET
@@ -65,6 +67,8 @@ func set_device(device: StringName) -> void:
 	if Ui.device == device: return
 	Ui.device = device
 	if device == &"pad": UiState.the.change({ &"has_pad": true })
+	# The chat is at the other end of the screen for fingers
+	theme = UiTheme.make()
 	changed.emit()
 
 func _input(event: InputEvent) -> void:

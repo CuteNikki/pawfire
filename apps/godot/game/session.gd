@@ -19,7 +19,7 @@ signal heard(event: Dictionary, arrived: float)
 signal stopped
 # The player's line came in: what was on it, which may be nothing, and what's special about it, such as "Your first!"
 signal caught(what: Dictionary, news: String)
-# A message, or someone who comes and goes: "sent", "message", "whisper", "partyMessage", "joined", "left", "asked", "friendly" or
+# A message, or someone who comes and goes: "sent", "message", "whisper", "party_message", "joined", "left", "asked", "friendly" or
 # "wrong"
 signal sound_wanted(sound: StringName, pitch: float)
 # What lets the player into a voice chat, { url, token, listensOnly, unseen }. The chat is &"near" for the camp's, or &"party".
@@ -38,6 +38,7 @@ const ERRORS := {
 	guest = "This camp is only for players with an account. Sign in to join.",
 	banned = "You can't play right now.",
 	kicked = "The owner sent you out of the camp. You can come back, if you leave the others in peace.",
+	sent_out = "A moderator sent you out. You can come back, if you leave the others in peace.",
 	elsewhere = "You're playing in another tab or on another device. Press Play to go on here.",
 	unreachable = "Can't reach the camp. Check your connection and try again.",
 }
@@ -321,7 +322,7 @@ func hello(again: bool, to: Dictionary) -> Dictionary:
 func fail(reason: String, line: int) -> void:
 	# It's the player themselves who got in at the next camp
 	if reason == "elsewhere" and is_line(connection, line) and next: return
-	var text: String = last_measure if reason in ["banned", "kicked"] and last_measure else ERRORS[reason]
+	var text: String = last_measure if reason in ["banned", "kicked", Connection.SENT_OUT] and last_measure else ERRORS[reason.replace("-", "_")]
 	last_measure = ""
 	if is_line(next, line):
 		next = null
@@ -597,7 +598,7 @@ func play_sound_of(event: Dictionary) -> void:
 			var is_mine: bool = event.sent if event.type == "friend-chat" else event.id == (you if event.type == "chat" else party.get("you", ""))
 			if is_mine: sound = &"sent"
 			else:
-				sound = &"partyMessage" if event.type == "party-chat" else (&"message" if event.type == "chat" and not event.has("to") else &"whisper")
+				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type == "chat" and not event.has("to") else &"whisper")
 				pitch = voice_of(event.name)
 		"joined", "left": if not is_at_hub(): sound = StringName(event.type)
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)

@@ -32,15 +32,15 @@ void vertex() {
 	// The height comes later, and hills aren't that high
 	float ends = far * mix(1.0, thins, INSTANCE_CUSTOM.w);
 	grows = grows && distance(at, eye.xz) < ends;
+	vec4 about_here = vec4(0.0);
 	if (grows) {
 		float clearance = textureLod(clear, on_map(at, vec2(textureSize(clear, 0))), 0.0).r;
-		grows = bare_at(at) >= 0.2 && (clearance * 2.0 - 1.0) * CLEAR_REACH >= 0.02;
+		about_here = about_at(at);
+		grows = about_here.a >= 0.2 && (clearance * 2.0 - 1.0) * CLEAR_REACH >= 0.02;
 	}
 	float high = 0.0;
-	vec3 about_here = vec3(0.0);
 	if (grows) {
 		high = height_at(at);
-		about_here = about_at(at);
 		grows = high >= about_here.g + 0.13;
 	}
 	own = vec3(0.0);

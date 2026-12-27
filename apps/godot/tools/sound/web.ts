@@ -34,7 +34,7 @@ export const launch = () =>
   chromium.launch({
     channel: 'chrome',
     headless: true,
-    args: ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    args: ['--mute-audio', '--disable-features=LocalNetworkAccessChecks', '--enable-gpu', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   });
 
 /** Runs in the page before anything else, and keeps an eye on whatever goes to the speakers. */

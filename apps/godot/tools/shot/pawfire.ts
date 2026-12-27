@@ -46,13 +46,14 @@ try {
       await name.press('Enter');
     }
     await page.waitForFunction(() => (window as any).game.playing, undefined, { timeout: 20000 });
-    await page.evaluate(({ camera, at, fov, me, look, emote }) => {
+    await page.evaluate(({ camera, at, fov, me, look, emote, run }) => {
       const { game } = window as any;
       game.setLook(look);
       // Straight to where they stand: the server would send them back, so it isn't told
       game.send = () => {};
       game.moveTo({ ...me, speed: 0, grounded: true });
       if (emote) game.me.cat.play(emote, emote === 'dance' ? { since: 0, seed: 1 } : null);
+      if (run) new Function('game', run)(game);
       game.orbit.update = () => {
         const { camera: lens } = game.orbit;
         lens.fov = fov;

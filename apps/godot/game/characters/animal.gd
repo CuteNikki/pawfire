@@ -49,6 +49,9 @@ const SOLES := 0.022
 const STAND := GAP - SOLES
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
+## The layer of whoever has a lantern or torch. A lamp needs it left out of its `shadow_caster_mask`: so close to it, they would keep
+## its light off half of everything around them, and off themselves.
+const HAS_LIGHT := 1 << 2
 ## How long a blink lasts, in seconds, how long until it blinks again, and so many times until that starts over.
 const BLINK := 0.12
 const BLINK_EVERY := Vector2(1.5, 5.5)
@@ -167,7 +170,11 @@ var snowing: Doing
 var notice: Notice
 ## Where its left paw holds a lantern or a torch, seen from its chest.
 var lamp := Vector3.ZERO
-var has_lamp := false
+var has_lamp := false:
+	set(value):
+		if value == has_lamp: return
+		has_lamp = value
+		_mesh.layers = HAS_LIGHT if value else 1
 var has_floatie := false:
 	set(on):
 		has_floatie = on
@@ -312,6 +319,10 @@ static func line() -> ShaderMaterial:
 		_line = ShaderMaterial.new()
 		_line.shader = preload("res://game/characters/outline.gdshader")
 	return _line
+
+
+## For pictures in the `Studio`, which has a light of its own.
+func set_studio(as_what: int) -> void: _paint.set_shader_parameter(&"studio", as_what)
 
 
 ## Takes a look as the server sends it.
