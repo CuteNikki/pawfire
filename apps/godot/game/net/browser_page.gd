@@ -27,17 +27,18 @@ func run_in_background(step: Callable) -> void:
 	callbacks.append(callback)
 	window.setInterval(callback, BACKGROUND)
 
-# Waits until the page has compiled what the first picture needs, which it only does the first time (tools/shaders/page.ts)
+# Waits until the page has compiled what the first picture needs (tools/shaders/page.ts)
 static func wait_for_shaders() -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	while shaders and shaders.areComing and Time.get_ticks_msec() < SHADERS: await Engine.get_main_loop().process_frame
 
-# After the first picture, those that are needed later
-static func compile_other_shaders() -> void:
+# The first picture is there: takes away the page's loading screen, and lets it work on what's needed later (tools/shaders/page.ts)
+static func show_game() -> void:
 	if not OS.has_feature("web"): return
-	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
-	if shaders: shaders.goOn()
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	if window.pawfireShaders: window.pawfireShaders.goOn()
+	if window.pawfireArrived: window.pawfireArrived()
 
 func go_to(path: String) -> void: window.location.assign(path)
 

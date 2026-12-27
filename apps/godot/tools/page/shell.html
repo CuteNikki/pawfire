@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- What Godot puts the game into: export_presets.cfg names it, and Godot fills in what begins with a $ -->
+    <title>$GODOT_PROJECT_NAME</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fbe3c4" />
+    <meta name="description" content="A cozy little island for you and your friends, right in your browser." />
+    <script>
+      // Right away, so nobody gets blinded at night. From then on it's up to theme.ts.
+      const theme = localStorage.getItem('campfire:theme');
+      const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      if (theme === 'dark' || (theme !== 'light' && prefersDark)) {
+        document.documentElement.classList.add('dark');
+        document.querySelector('meta[name="theme-color"]').content = '#2b2030';
+      }
+    </script>
+    <style>
+      html,
+      body,
+      #canvas {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      body {
+        overflow: hidden;
+        touch-action: none;
+        background: oklch(0.98 0.016 82);
+      }
+      .dark body {
+        background: #2b2030;
+      }
+      #canvas {
+        display: block;
+      }
+      #canvas:focus {
+        outline: none;
+      }
+      #problem {
+        position: fixed;
+        inset: auto 0 15%;
+        z-index: 101;
+        margin: auto;
+        max-width: 24rem;
+        padding: 0 1rem;
+        text-align: center;
+        font: 1rem / 1.5 system-ui, sans-serif;
+        color: #4a3527;
+      }
+      .dark #problem {
+        color: #f6e9dc;
+      }
+      /* There before anything else has loaded, so its colors are written out: the backgrounds are those in index.css */
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        --paw: url('paw.svg');
+        --lit: url('paw-lit.svg');
+        display: grid;
+        place-items: center;
+        background: oklch(0.98 0.016 82);
+        transition: opacity 0.4s ease-out;
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      .dark #loading {
+        --paw: url('paw-dark.svg');
+        --lit: url('paw-lit-dark.svg');
+        background: #2b2030;
+      }
+      #loading[hidden] {
+        display: none;
+      }
+      #loading.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loading > div {
+        position: relative;
+        width: 8rem;
+        height: 8rem;
+      }
+      #loading .paw,
+      #loading .lit {
+        width: 100%;
+        height: 100%;
+        background: var(--paw) center / contain no-repeat;
+      }
+      #loading .lit {
+        background-image: var(--lit);
+      }
+      #loading .light {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+      /* The light rises by moving two boxes against each other: that goes on while the browser is busy building the world */
+      @media (prefers-reduced-motion: no-preference) {
+        #loading .light {
+          animation: rise 1.8s ease-in-out infinite alternate;
+        }
+        #loading .lit {
+          animation: stay 1.8s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes rise {
+        0%,
+        8% {
+          transform: translateY(100%);
+        }
+        85%,
+        100% {
+          transform: translateY(0);
+        }
+      }
+      @keyframes stay {
+        0%,
+        8% {
+          transform: translateY(-100%);
+        }
+        85%,
+        100% {
+          transform: translateY(0);
+        }
+      }
+    </style>
+    <script src="shaders.js" async></script>
+    $GODOT_HEAD_INCLUDE
+  </head>
+  <body>
+    <canvas id="canvas" tabindex="0"></canvas>
+    <div id="loading" role="status" aria-label="Loading Pawfire">
+      <div>
+        <div class="paw"></div>
+        <div class="light"><div class="lit"></div></div>
+      </div>
+    </div>
+    <p id="problem" role="alert" hidden></p>
+    <noscript><p>Pawfire needs JavaScript.</p></noscript>
+    <script src="$GODOT_URL"></script>
+    <script>
+      const GODOT_CONFIG = $GODOT_CONFIG;
+      const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+      const loading = document.getElementById('loading');
+      // The game says when its first picture is there: BrowserPage.show_game
+      window.pawfireArrived = () => {
+        loading.addEventListener('transitionend', () => loading.remove());
+        loading.classList.add('done');
+      };
+      function fail(text, error) {
+        console.error(error);
+        const problem = document.getElementById('problem');
+        problem.textContent = text;
+        problem.hidden = false;
+      }
+      if (Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED }).length)
+        fail("Pawfire doesn't run in this browser. An up to date one with WebGL 2 turned on can do it.");
+      else
+        new Engine(GODOT_CONFIG)
+          .startGame()
+          .catch((error) => fail("Pawfire couldn't start. Reloading the page may help.", error));
+    </script>
+  </body>
+</html>

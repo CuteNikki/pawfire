@@ -38,6 +38,7 @@ func _ready() -> void:
 	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
 	_curtain.color = SKY
+	if not OS.has_feature("web"): _show_paw()
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
@@ -45,8 +46,17 @@ func _ready() -> void:
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
-	BrowserPage.compile_other_shaders()
+	BrowserPage.show_game()
 	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
+
+# The program goes on with what it began with. Pages have a loading screen of their own: tools/page/shell.html
+func _show_paw() -> void:
+	_curtain.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+	var paw := TextureRect.new()
+	paw.texture = load("res://made/ui/paw.png")
+	paw.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	_curtain.add_child(paw)
+	paw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()
