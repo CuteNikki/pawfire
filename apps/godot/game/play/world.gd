@@ -102,6 +102,7 @@ func _init(its_session: Session) -> void:
 	table = AtTable.new(session)
 	everyone[""] = me
 	for part: Node in [heaven, lamps, me, far_shadows, snowballs, orbit, portraits, finds, maps]: add_child(part)
+	lamps.add(me.lamp.light)
 	above.add(me.tag)
 	_wet_rod(me.angler)
 	player = Player.new(self)
@@ -270,6 +271,7 @@ func _add_other(one: Dictionary) -> void:
 	if others.has(one.id) or not session.motions.has(one.id): return
 	var other := RemoteAvatar.new(one, session.motions[one.id])
 	others[one.id] = other
+	lamps.add(other.lamp.light)
 	everyone[one.id] = other
 	add_child(other)
 	above.add(other.tag)
@@ -287,6 +289,7 @@ func _remove_other(id: String) -> void:
 	if not other: return
 	if other.tag.slot: above.hide_label(AboveWorld.neighbor_slot)
 	above.take_out(other.tag)
+	lamps.remove(other.lamp.light)
 	other.queue_free()
 	others.erase(id)
 	everyone.erase(id)
@@ -661,7 +664,8 @@ func _show_others(now: float, seconds: float) -> void:
 	var from := camera.global_position
 	var crowded := is_crowded()
 	Animal.pixel = Animal.usual_pixel * 1080.0 / maxf(1.0, above.size.y) * tan(deg_to_rad(camera.fov / 2)) / tan(deg_to_rad(25.0))
-	me.animal.set_distance(player.eyes().distance_to(from), crowded)
+	# However many there are, the player's own is always one of the first to look at
+	me.animal.set_distance(player.eyes().distance_to(from), false)
 	_others_in_view = camera.get_frustum()
 	var names: StringName = Settings.of(&"names")
 	for id in others:

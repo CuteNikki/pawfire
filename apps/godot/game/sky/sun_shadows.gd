@@ -50,7 +50,7 @@ func set_kind(shadows: String, distance: String) -> void:
 	shadow_caster_mask = 0xffffffff & ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT) if shadows == "static" else 0xffffffff
 	# A millimetre is fine enough for how deep they are, and it's half of the memory
 	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
-	# The same for all of them, as each quality takes shaders of its own
+	# The same for every setting, only softer on a computer than on a phone: each quality takes shaders of its own
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if Settings.is_phone() else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 
 # `way` is that to the sun, and `player` who they are around

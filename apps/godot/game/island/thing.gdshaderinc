@@ -26,7 +26,7 @@ const vec4 KINDS[26] = {
 	vec4(-1.0, 0.5, 0.0, 0.12), // glimmers
 	vec4(0.5, 0.0, 0.0, 0.0), // snowy stays
 	vec4(-1.0, 0.0, 0.0, 0.0), // coals
-	vec4(0.15, 0.12, 0.0, 0.0), // cloth
+	vec4(0.0, 0.12, 0.0, 0.0), // cloth
 	vec4(-1.0, 0.12, 0.0, 0.0), // back wall
 	vec4(0.5, 0.5, 0.0, 0.0), // picture
 	vec4(0.5, 0.5, 0.0, 0.12), // snowy glimmers

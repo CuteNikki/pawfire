@@ -152,7 +152,7 @@ const ARRIVES := 3
 const SHADOWS_FILE: Array[int] = [1, 2, 2]
 ## From how many metres away on it's not even that, but the simple one all of them have together: usually, and in a crowd.
 const FAR := 16.0
-const FAR_CROWDED := 7.0
+const FAR_CROWDED := 10.0
 ## How much of the world a pixel covers a metre away from the camera, on a usual screen 1080 pixels high, and on this one.
 static var usual_pixel := 2.0 * tan(deg_to_rad(50.0 / 2.0)) / 1080.0
 static var pixel := usual_pixel
