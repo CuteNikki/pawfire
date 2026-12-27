@@ -1,6 +1,6 @@
 extends SceneTree
 # Measures how far everything on an island reaches, from the shapes that are drawn: godot --headless --path . --script
-# tools/bakery/outlines.gd. Has to run again after tools/bakery/nature.gd or things.gd made other shapes.
+# tools/bakery/outlines.gd. Has to run again after tools/bakery/nature.gd, things.gd or boards.gd made other shapes.
 
 const OUT := "res://made/creatures/outlines.res"
 # How close together the spots on a triangle are, in metres
@@ -14,7 +14,9 @@ const SHELTERS := 5
 const ROOFED: Array[StringName] = [&"tent", &"shelter0", &"shelter1", &"shelter2", &"shelter3", &"shelter4"]
 const ROCKS := 5
 const PLANTS: Array[StringName] = [&"pine", &"oak", &"birch", &"bush", &"berries"]
-const SINGLE: Array[StringName] = [&"campfire", &"rack", &"wreck", &"lighthouse"]
+const SINGLE: Array[StringName] = [&"rack", &"wreck", &"lighthouse"]
+# The flames of a campfire: how wide they are at the bottom and at the top, how high, and how far above the ground, in metres
+const FLAMES := { bottom = 0.4, top = 0.15, high = 1.1, above = 0.14 }
 
 var outlines := Outlines.new()
 
@@ -25,7 +27,11 @@ func _initialize() -> void:
 	for i in ROCKS: measure(StringName("rock%d" % i), [nature.meshes["rock%d" % i].get_faces()])
 	var island := ThingShelf.open("island")
 	for kind in SINGLE: measure(kind, [faces(island.shape(kind))])
-	for kind: StringName in ALIKE: measure(kind, range(ALIKE[kind]).map(func(i: int) -> PackedVector3Array: return faces(island.shape("%s %d" % [kind, i]))))
+	measure(&"campfire", [faces(island.shape("campfire")), _flames()])
+	for kind: StringName in ALIKE:
+		var all := range(ALIKE[kind]).map(func(i: int) -> PackedVector3Array: return faces(island.shape("%s %d" % [kind, i])))
+		if kind == &"table": all.append_array(_games())
+		measure(kind, all)
 	for i in SHELTERS: measure(StringName("shelter%d" % i), [faces(island.shape("shelter %d" % i))])
 	measure(&"sign", _signs())
 	# The same kind looks different at some of the holidays
@@ -41,6 +47,22 @@ func _initialize() -> void:
 	ResourceSaver.save(outlines, OUT, ResourceSaver.FLAG_COMPRESS)
 	for kind in outlines.sizes: print(kind, " ", outlines.sizes[kind])
 	quit()
+
+func _flames() -> PackedVector3Array:
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = FLAMES.bottom
+	cone.top_radius = FLAMES.top
+	cone.height = FLAMES.high
+	return Transform3D(Basis.IDENTITY, Vector3.UP * (FLAMES.above + FLAMES.high / 2)) * cone.get_faces()
+
+# Any game can be on any table: the rack is the highest board, and kings are the highest pieces
+func _games() -> Array:
+	var shapes := BoardShapes.open()
+	var all := [shapes.shape("connectFour", "board", false).get_faces()]
+	var king := shapes.shape("chess", "k", false).get_faces()
+	var rules := BoardGames.rules_of("chess")
+	for cell in rules.columns * rules.rows: all.append(Transform3D(Basis.IDENTITY, BoardSizes.spot_of("chess", cell)) * king)
+	return all
 
 # Every place there is a sign to
 func _signs() -> Array:
