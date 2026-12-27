@@ -62,11 +62,11 @@ static func way_around(close: Array[Prop], away: float, wide: float) -> PackedFl
 				var inside := reach_of(prop) + wide - sqrt((way.x * far - prop.x) ** 2 + (way.y * far - prop.z) ** 2)
 				if inside > 0: cost += THROUGH * (1 + inside)
 			costs.append(cost)
-	# Twice around, for it to end about where it started
+	# Three times around, of which the one in the middle ends where it began: neither end of the whole way says where that is
 	var best := PackedFloat32Array()
 	best.resize(lanes)
 	var came := PackedInt32Array()
-	for i in PARTS * 2:
+	for i in PARTS * 3:
 		var next := PackedFloat32Array()
 		for lane in lanes:
 			var least := best[lane]
@@ -82,8 +82,8 @@ static func way_around(close: Array[Prop], away: float, wide: float) -> PackedFl
 	for lane in lanes: if best[lane] < best[at]: at = lane
 	var fars := PackedFloat32Array()
 	fars.resize(PARTS)
-	for i in range(PARTS * 2 - 1, PARTS - 1, -1):
-		fars[i - PARTS] = FROM + at * STEP
+	for i in range(PARTS * 3 - 1, PARTS - 1, -1):
+		if i < PARTS * 2: fars[i - PARTS] = FROM + at * STEP
 		at = came[i * lanes + at]
 	# Without corners
 	var smooth := PackedFloat32Array()
