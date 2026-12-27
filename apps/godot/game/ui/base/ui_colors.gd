@@ -40,6 +40,9 @@ static func _light() -> Dictionary[StringName, Color]:
 		&"ring": oklch(0.68, 0.15, 50),
 		&"tag": oklch(0.33, 0.045, 45),
 		&"tag-foreground": oklch(0.98, 0.016, 82),
+		# Lines of a graph on `muted`, which are easy to tell apart for those who see fewer colors, too
+		&"graph-first": oklch(0.56, 0.15, 42),
+		&"graph-second": oklch(0.5, 0.12, 250),
 		&"name-orange": oklch(0.51, 0.13, 45),
 		&"name-green": oklch(0.49, 0.1, 160),
 		&"name-violet": oklch(0.51, 0.15, 305),
@@ -72,6 +75,8 @@ static func _dark() -> Dictionary[StringName, Color]:
 		&"border": oklch(0.39, 0.035, 312),
 		&"input": oklch(0.49, 0.04, 312),
 		&"tag": ink,
+		&"graph-first": oklch(0.68, 0.15, 50),
+		&"graph-second": oklch(0.7, 0.12, 245),
 		&"name-orange": oklch(0.82, 0.1, 50),
 		&"name-green": oklch(0.84, 0.09, 165),
 		&"name-violet": oklch(0.82, 0.09, 305),
