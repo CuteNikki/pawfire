@@ -12,11 +12,12 @@ const pawfire = process.env.PAWFIRE ?? join(homedir(), 'Code/pawfire');
 const shared = join(pawfire, 'packages/shared/src');
 const { Land } = await import(join(shared, 'land.ts'));
 const { Extras } = await import(join(shared, 'extras.ts'));
-const { step, STANDING, isReachable, canFlyTo } = await import(join(shared, 'movement.ts'));
+const { step, STANDING, isReachable, canFlyTo, isInFlight } = await import(join(shared, 'movement.ts'));
 const surfaces = await import(join(shared, 'surfaces.ts'));
 const { createRandom } = await import(join(shared, 'random.ts'));
 const { SEASONAL_KINDS } = await import(join(shared, 'props.ts'));
 const { landingOf, hasSnow } = await import(join(shared, 'snowballs.ts'));
+const { hasFish } = await import(join(shared, 'fish.ts'));
 const exact = await import(join(shared, 'exact.ts'));
 
 type Land = InstanceType<typeof Land>;
@@ -88,8 +89,10 @@ function ask(land: Land, sheet: Sheet, random: () => number) {
       spots.push({ x: deck.x + (random() * 2 - 1) * deck.length, z: deck.z + (random() * 2 - 1) * deck.length });
   for (const prop of land.props.filter((_, i) => i % 9 === 0 || i < 120))
     spots.push({ x: prop.x + (random() - 0.5) * 3, z: prop.z + (random() - 0.5) * 3 });
-  sheet.add('points', spots.flatMap(({ x, z }) => {
-    const low = land.terrainHeight(x, z) + random() * 2 - 0.5;
+  sheet.add('points', spots.flatMap((spot) => {
+    // Some questions are asked with a Vector3, which has half of the digits
+    const [x, z] = [Math.fround(spot.x), Math.fround(spot.z)];
+    const low = Math.fround(land.terrainHeight(x, z) + random() * 2 - 0.5);
     const surface = surfaces.surfaceAt(land, x, z, low, 0.2);
     const fire = land.fireNear(x, z);
     const bank = land.river?.bank(x, z, []);
@@ -107,7 +110,9 @@ function ask(land: Land, sheet: Sheet, random: () => number) {
       Math.min(1000, surfaces.ceilingAt(land, x, z, low)), Number(surfaces.isUnderRoof(land, x, z)),
       Number(surfaces.isUnderTent(land, x, z, 0.3)), Number(surfaces.hasRoofAbove(land, { x, y: low, z })),
       Number(surfaces.isInFire(land, { x, y: low, z })), orElse(surfaces.planksOver(land, { x, y: low, z }, 0.4), 1000),
-      Number(isReachable(land, x, low, z)), Number(canFlyTo(land, x, z)), Number(hasSnow(land, 'winter', { x, y: low, z })),
+      Number(isReachable(land, x, low, z)), Number(canFlyTo(land, x, z)),
+      Number(isInFlight(land, x, (low - 1) * 60, z)), Number(hasSnow(land, 'winter', { x, y: low, z })),
+      Number(hasFish(land, { x, z })),
     ];
   }));
   const out = Array.from({ length: 24 }, () => {
@@ -171,10 +176,14 @@ function throwBalls(land: Land, sheet: Sheet, random: () => number) {
   sheet.add('throws', Array.from({ length: THROWS }, () => {
     const at = random() < 0.5 ? land.anywhere(random) : land.props[Math.floor(random() * land.props.length)]!;
     const [x, z] = [at.x + random() * 6 - 3, at.z + random() * 6 - 3];
-    const from = { x, y: land.terrainHeight(x, z) + 0.95, z };
+    const from = { x: Math.fround(x), y: Math.fround(land.terrainHeight(x, z) + 0.95), z: Math.fround(z) };
     const [turn, up] = [random() * Math.PI * 2, random() * 1.2 - 0.1];
     const flat = Math.cos(up) * 12.5;
-    const velocity = { x: Math.sin(turn) * flat, y: Math.sin(up) * 12.5, z: Math.cos(turn) * flat };
+    const velocity = {
+      x: Math.fround(Math.sin(turn) * flat),
+      y: Math.fround(Math.sin(up) * 12.5),
+      z: Math.fround(Math.cos(turn) * flat),
+    };
     const { time, at: end, hit } = landingOf(land, { from, velocity });
     return [from.x, from.y, from.z, velocity.x, velocity.y, velocity.z, time, end.x, end.y, end.z, hits.indexOf(hit)];
   }).flat());

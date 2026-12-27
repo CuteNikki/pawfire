@@ -10,8 +10,13 @@ const ASKED: Array[String] = [
 	'bare_distance', 'on_strand', 'camp_distance', 'woods', 'out_at_sea', 'is_blocked', 'fire_near', 'in_spring', 'near',
 	'is_home', 'deck_at', 'river away', 'river banks', 'river distance', 'river along', 'river width', 'surface_at',
 	'surface_at prop', 'ceiling_at', 'is_under_roof', 'is_under_tent', 'has_roof_above', 'is_in_fire', 'planks_over',
-	'is_reachable', 'can_fly_to', 'has_snow',
+	'is_reachable', 'can_fly_to', 'is_in_flight', 'has_snow', 'has_fish',
 ]
+## What they write for something that isn't there.
+const NOTHING := 1000.0
+const STATE: Array[String] = ['x', 'y', 'z', 'rise', 'grounded', 'vx', 'vz', 'pace']
+const LANDING: Array[String] = ['time', 'x', 'y', 'z', 'hit']
+const HITS: Array[StringName] = [&'solid', &'branches', &'water']
 
 var _about: Dictionary
 var _numbers: PackedFloat64Array
@@ -228,23 +233,68 @@ func _check_points(land: Land) -> void:
 		var y := expected[k + 2]
 		var deck := land.deck_at(x, z)
 		var near: River.Near = land.river.near(x, z) if land.river else null
+		var at := Vector3(x, y, z)
+		var surface := Surfaces.surface_at(land, x, z, y, Movement.PROP_STEP)
 		var found: Array[float] = [
 			land.coast_distance(x, z), land.beach_height(x, z), land.terrain_height(x, z), land.floor_height(x, z),
 			land.floor_height(x, z, y), float(land.is_deep(x, z)), land.path_distance(x, z), land.bare_distance(x, z),
 			land.on_strand(x, z), land.camp_distance(x, z), land.woods(x, z), land.out_at_sea(x, z),
 			float(land.is_blocked(x, z)), land.fires.find(land.fire_near(x, z)), land.in_spring(x, y, z),
 			land.near(x, z).size(), float(land.is_home(Point.new(x, z))), land.decks.find(deck) if deck else -1,
-			land.river.away(x, z) if land.river else 1000.0, land.river.banks if land.river else 1000.0,
-			near.distance if near else 1000.0, near.along if near else 1000.0, near.width if near else 1000.0,
+			land.river.away(x, z) if land.river else NOTHING, land.river.banks if land.river else NOTHING,
+			near.distance if near else NOTHING, near.along if near else NOTHING, near.width if near else NOTHING,
+			surface.height, land.props.find(surface.prop) if surface.prop else -1,
+			minf(NOTHING, Surfaces.ceiling_at(land, x, z, y)), float(Surfaces.is_under_roof(land, x, z)),
+			float(Surfaces.is_under_tent(land, x, z, 0.3)), float(Surfaces.has_roof_above(land, at)),
+			float(Surfaces.is_in_fire(land, at)), minf(NOTHING, Surfaces.planks_over(land, at, 0.4)),
+			float(Movement.is_reachable(land, x, y, z)), float(Movement.can_fly_to(land, x, z)),
+			float(Movement.is_in_flight(land, x, (y - 1) * 60, z)), float(land.has_snow('winter', at)),
+			float(land.has_fish(x, z)),
 		]
 		for i in found.size():
 			if wrong.get(i, 0) >= 3: continue
 			if not _is_same('%s at %.3f, %.3f' % [ASKED[i], x, z], found[i], expected[k + 3 + i]): wrong[i] = wrong.get(i, 0) + 1
 
 
-func _check_walks(_land: Land, _extras: Extras) -> void:
-	pass
+func _check_walks(land: Land, extras: Extras) -> void:
+	var inputs := _expected('inputs')
+	var states := _expected('states')
+	var steps := int(_about.walks.steps)
+	var i := 0
+	for walk in int(_about.walks.count):
+		var body := Body.new(inputs[i], inputs[i + 1], inputs[i + 2])
+		body.grounded = walk % 5 != 4
+		var intent := Intent.new()
+		intent.floats = inputs[i + 3] == 1
+		intent.is_cold = walk % 7 == 6
+		var things: Array[Prop] = []
+		if inputs[i + 4] >= 0: things = extras.in_season(SEASONS[int(inputs[i + 4])])
+		i += 5
+		var is_right := true
+		for k in steps:
+			intent.x = inputs[i]
+			intent.z = inputs[i + 1]
+			intent.run = inputs[i + 2] == 1
+			intent.jump = inputs[i + 3] == 1
+			if is_right:
+				Movement.step(land, body, intent, inputs[i + 4], things)
+				var found: Array[float] = [
+					body.x, body.y, body.z, body.rise, float(body.grounded), body.vx, body.vz, body.pace,
+				]
+				# Everything after a wrong step is wrong as well
+				for n in found.size():
+					is_right = _is_same(
+						'%s in step %d of walk %d' % [STATE[n], k, walk], found[n], states[(walk * steps + k) * STATE.size() + n]
+					) and is_right
+			i += 5
 
 
-func _check_throws(_land: Land) -> void:
-	pass
+func _check_throws(land: Land) -> void:
+	var expected := _expected('throws')
+	for k in range(0, expected.size(), 11):
+		var landing := SnowballLanding.of(
+			land, Vector3(expected[k], expected[k + 1], expected[k + 2]), Vector3(expected[k + 3], expected[k + 4], expected[k + 5])
+		)
+		var found: Array[float] = [landing.time, landing.x, landing.y, landing.z, HITS.find(landing.hit)]
+		for n in found.size():
+			if not _is_same('snowball %d: %s' % [k / 11, LANDING[n]], found[n], expected[k + 6 + n]): break
