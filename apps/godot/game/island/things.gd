@@ -75,8 +75,6 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	var pause := Pause.new(milliseconds)
 	var groups: Dictionary[String, ThingJoiner] = {}
 	var casts: Dictionary[String, ThingJoiner] = {}
-	# Fires would only have shadows of their own wood
-	var wood := ThingJoiner.new()
 	var stones := ThingJoiner.new()
 	var counts := {}
 	for prop in land.props:
@@ -87,7 +85,7 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 		var at := place_of(prop)
 		var key := _group_of(prop)
 		if not casts.has(key): casts[key] = ThingJoiner.new()
-		(wood if prop.kind == &"campfire" else casts[key]).add_shadow(shape, at)
+		casts[key].add_shadow(shape, at)
 		if SINGLE.has(prop.kind): _stand(shape, at, paints.tents if prop.kind == &"tent" else paints.signs if prop.kind == &"sign" else paints.things)
 		elif prop.kind == &"stone": stones.add(shape, at)
 		else:
@@ -112,7 +110,6 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	if pause.is_due(): await pause.over()
 	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
 	for key in casts: _cast(casts[key])
-	_cast(wood).layers = Crowd.SUN_ONLY
 	_make_flames()
 	if pause.is_due(): await pause.over()
 	add_child(spots)
