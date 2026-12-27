@@ -10,23 +10,46 @@ var bee: Session
 var cat: Session
 var dev: Session
 var sounds := {}
+# Ada plays with the interface, which knows everything only from the bridge
+var bridge: SessionBridge
+var game: PawfireGame
 
 func run() -> void:
 	ada = new_player("ada", "ada")
 	bee = new_player("bee", "bee")
 	cat = new_player("cat", "cat")
 	dev = new_player("dev", "dev")
+	bridge = SessionBridge.new(ada)
+	game = PawfireGame.new(ada)
+	Ui.game = game
 	for session: Session in [ada, bee, cat, dev]: await until(func() -> bool: return session.account == "guest", "plays as a guest")
 	await sign_in_everyone()
+	await is_shown("sign_in_everyone")
 	await share_a_save()
+	await is_shown("share_a_save")
 	await have_a_camp()
+	await is_shown("have_a_camp")
 	await make_friends()
+	await is_shown("make_friends")
 	await have_a_party()
+	await is_shown("have_a_party")
 	await keep_someone_out()
+	await is_shown("keep_someone_out")
 	await look_after_the_game()
+	await is_shown("look_after_the_game")
 	await end_accounts()
+	await is_shown("end_accounts")
+	Ui.game = UiGame.new()
 	await process_frame
 	for session: Session in [ada, bee, cat, dev]: session.free()
+
+func is_shown(after: String) -> void:
+	await process_frame
+	await process_frame
+	var state := UiState.the
+	for part: StringName in SessionBridge.SAME + SessionBridge.NAMES: is_equal(state.get(part), ada.get(part), "the interface shows '%s' after %s" % [part, after])
+	is_equal([state.players.keys(), state.chat], [ada.players.keys(), ada.chat.lines], "and who is there, and the chat")
+	is_equal(state.about(), ada.camp.get("about", {}), "and the camp")
 
 func new_player(called: String, folder_name: String) -> Session:
 	var folder := "user://test-accounts/" + folder_name
@@ -52,6 +75,9 @@ func says(session: Session, text: String) -> void:
 	if text not in lines_of(session): printerr("    the last lines: ", lines_of(session).slice(-4))
 
 func type(session: Session, text: String) -> void:
+	if session == ada:
+		ChatTalk.send(text)
+		return
 	var input := ChatInput.new(session)
 	input.type(text)
 	input.submit()
@@ -117,7 +143,8 @@ func have_a_camp() -> void:
 	is_equal([made.name, Camps.parse_code(made.code)], ["Cozy corner", made.code], "a camp")
 	is_equal((await bee.camp_calls.find(made.code)).seed, 77, "found by its code")
 	is_equal(await bee.camp_calls.find("BBBBBB"), null, "there's no other one")
-	is_equal((await ada.camp_calls.list()).mine.code, made.code, "on the list")
+	await game.read_camps()
+	is_equal([UiState.the.camps.mine.code, UiState.the.is_camps_unreachable], [made.code, false], "on the list")
 	is_equal(await ada.camp_calls.change_own(details.merged({ name = "Cozier corner" }, true), [{ type = "season", change = "winter" }]), true, "changed")
 	is_equal((await ada.camp_calls.read_own()).camp.name, "Cozier corner", "to that")
 	# The island is made before anything of the camp is shown, however long it takes

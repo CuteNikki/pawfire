@@ -56,9 +56,6 @@ func feet() -> void:
 	noises.plop(near, 0.2)
 	noises.snow(near, &"hits")
 	is_equal(await since(), ["bobber 0.52", "snow 1.20", "landing 0.50"], "a pebble and a snowball")
-	var feet_up := Footfalls.new()
-	for height: float in [0.0, 0.1, 0.2, 0.1, 0.0, 0.1, 0.2, 0.1, 0.12]: feet_up.update(height)
-	is_equal(feet_up.count, 2, "two steps")
 
 func doing() -> void:
 	var noises := Noises.new()

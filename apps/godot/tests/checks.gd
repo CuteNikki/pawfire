@@ -8,11 +8,21 @@ const SHOWN := 12
 
 var passed := 0
 var failed := 0
+var errors := Errors.new()
+
+# A mistake in a script ends whatever it's in without another word, so all after it would look right
+class Errors extends Logger:
+	var count := 0
+	func _log_error(_function: String, _file: String, _line: int, _code: String, _rationale: String, _editor_notify: bool, type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT: count += 1
 
 func _initialize() -> void:
+	OS.add_logger(errors)
 	await process_frame
 	@warning_ignore("redundant_await")
 	await run()
+	OS.remove_logger(errors)
+	if errors.count > 0 or passed + failed == 0: is_true(false, "%d mistakes in scripts, see above" % errors.count)
 	print("%s: %d right, %d wrong" % [get_script().resource_path.get_file(), passed, failed])
 	quit(1 if failed else 0)
 

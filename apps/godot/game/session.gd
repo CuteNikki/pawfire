@@ -19,7 +19,7 @@ signal heard(event: Dictionary, arrived: float)
 signal stopped
 # The player's line came in: what was on it, which may be nothing, and what's special about it, such as "Your first!"
 signal caught(what: Dictionary, news: String)
-# A message, or someone who comes and goes: "sent", "message", "whisper", "partyMessage", "joined", "left", "asked", "friendly" or
+# A message, or someone who comes and goes: "sent", "message", "whisper", "party_message", "joined", "left", "asked", "friendly" or
 # "wrong"
 signal sound_wanted(sound: StringName, pitch: float)
 # What lets the player into a voice chat, { url, token, listensOnly, unseen }. The chat is &"near" for the camp's, or &"party".
@@ -598,7 +598,7 @@ func play_sound_of(event: Dictionary) -> void:
 			var is_mine: bool = event.sent if event.type == "friend-chat" else event.id == (you if event.type == "chat" else party.get("you", ""))
 			if is_mine: sound = &"sent"
 			else:
-				sound = &"partyMessage" if event.type == "party-chat" else (&"message" if event.type == "chat" and not event.has("to") else &"whisper")
+				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type == "chat" and not event.has("to") else &"whisper")
 				pitch = voice_of(event.name)
 		"joined", "left": if not is_at_hub(): sound = StringName(event.type)
 		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)

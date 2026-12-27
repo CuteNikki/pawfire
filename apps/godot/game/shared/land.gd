@@ -20,6 +20,8 @@ const WIDEST := 152.0
 const WADE_DEPTH := 0.62
 ## Fish need water this deep, in metres.
 const FISH_DEPTH := 0.4
+## Below this nobody sees whether the ground is bare, in metres.
+const IN_SIGHT := -0.3
 ## Above this there's snow on the ground, and further than this above that nobody reaches it, in metres.
 const SNOW := { from = 0.23, reach = 0.12 }
 ## The seabed stops here.
@@ -170,6 +172,8 @@ var _nearby: Array[Array] = []
 var _is_planked: PackedByteArray
 var _cells: int
 var _cells_from: int
+## How many rows of squares of `LandCoast.BLOCK` have all of their corners.
+var _painted := 0
 ## A 1 for each square of `STRIDE` on land that people get to the camp from. Empty until someone asks.
 var _home := PackedByteArray()
 
@@ -196,6 +200,12 @@ static func grown(its_size: StringName, its_seed: int, progress := Callable(), m
 	return land
 
 
+## The same for one that's in a file already, as everyone's camp is. Those take no time at all.
+static func found(its_size: StringName, its_seed: int, progress := Callable()) -> Land:
+	var land := LandFile.read(its_size, its_seed)
+	return land if land else await grown(its_size, its_seed, progress)
+
+
 static func is_land_seed(value: Variant) -> bool:
 	return (value is int or (value is float and value == floorf(value))) and value >= 0 and value < LAND_SEEDS
 
@@ -218,15 +228,26 @@ func terrain_height(x: float, z: float) -> float:
 ## Heights of all corners of the squares the ground is made of, row by row from -half, -half, `side()` in each. Each square
 ## is two triangles, cut from its corner at +x to the one at +z.
 func terrain_corners() -> PackedFloat32Array:
-	for i in _terrain.values.size(): if is_nan(_terrain.values[i]): _terrain.corner(i)
+	while _painted < _rows(): _paint_row()
 	return _terrain.values
 
 
-## The same for `bare_distance`. Only right where the ground is higher than `above`, for not all of the sea to take time.
-func bare_corners(above := -0.3) -> PackedFloat32Array:
-	var heights := terrain_corners()
-	for i in heights.size(): if heights[i] >= above: _bare.corner(i)
-	return _bare.values
+## A picture of `bare_distance`, with every other corner in both directions. It's only for looking at: 3 wherever it's more than
+## that, and in the sea.
+func bare_corners() -> PackedFloat32Array:
+	while _painted < _rows(): _paint_row()
+	return _bare.picture
+
+
+## Works out the corners in some more rows of squares.
+func _paint_row() -> void:
+	_terrain.finish_row(_painted)
+	_bare.paint_row(_painted, _terrain.values, IN_SIGHT)
+	_painted += 1
+
+
+func _rows() -> int:
+	return _coast._blocks
 
 
 ## How many corners there are in a row.
@@ -427,13 +448,20 @@ func at_camp(x: float, z: float) -> Point:
 	return Point.new().beside(heading, z * _plan.wider, x * _plan.wider)
 
 
-## Puts something where `near` finds it.
-func _sort(prop: Prop) -> void:
-	# Its size, and that of a player who walks into it
-	var reach := maxf(prop.radius, 2.5 * prop.scale) + 0.5
-	for column in range(floori((prop.x - reach) / NEARBY), floori((prop.x + reach) / NEARBY) + 1):
-		for row in range(floori((prop.z - reach) / NEARBY), floori((prop.z + reach) / NEARBY) + 1):
-			_nearby[(row + _cells_from) * _cells + column + _cells_from].append(prop)
+## Puts everything where `near` finds it.
+func _sort_props() -> void:
+	_nearby.resize(_cells * _cells)
+	_nearby.fill(NOTHING)
+	for prop in props:
+		# Its size, and that of a player who walks into it
+		var reach := maxf(prop.radius, 2.5 * prop.scale) + 0.5
+		for column in range(floori((prop.x - reach) / NEARBY), floori((prop.x + reach) / NEARBY) + 1):
+			for row in range(floori((prop.z - reach) / NEARBY), floori((prop.z + reach) / NEARBY) + 1):
+				var i := (row + _cells_from) * _cells + column + _cells_from
+				if _nearby[i].is_empty():
+					var close: Array[Prop] = [prop]
+					_nearby[i] = close
+				else: _nearby[i].append(prop)
 
 
 ## Finds out where there are planks.

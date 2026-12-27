@@ -34,6 +34,8 @@ const BLOCK := 8
 const BLOCK_CELLS := 16
 ## Half of the way across one, and a little more, as nothing may be left out by rounding.
 const BLOCK_REACH := BLOCK * 0.70711 + 1e-6
+## What is known about a whole square is right by at least this much, in metres.
+const BLOCK_SURE := 1e-4
 
 ## How many numbers one piece of land takes: where it begins, how far it goes from there, the square of that, and its width.
 const PIECE := 6
@@ -69,19 +71,25 @@ var _pieces: Array[PackedFloat64Array] = []
 ## At least and at most how far the coast is from anywhere in a square. NAN for those that nobody asked for yet.
 var _low: PackedFloat64Array
 var _high: PackedFloat64Array
+## What is cut out of each square, or beside it, once that was measured.
+var _cuts_in: Array[Array] = []
+var _islets_in: Array[Array] = []
 
 
+## Without anything random it's only the squares, for an island whose corners are all known.
 func _init(random: LandRandom, plan: Dictionary, shape: StringName) -> void:
 	super(plan.half)
 	_core = plan.core
 	_blocks = ceili(half * 2 / BLOCK)
 	_forget()
-	_make(random, plan, shape)
+	if random: _make(random, plan, shape)
 
 
 func _forget() -> void:
 	_pieces.clear()
 	_pieces.resize(_blocks * _blocks)
+	_cuts_in.resize(_blocks * _blocks)
+	_islets_in.resize(_blocks * _blocks)
 	_low.resize(_blocks * _blocks)
 	_low.fill(NAN)
 	_high.resize(_blocks * _blocks)
@@ -327,16 +335,23 @@ func _measure(block: int) -> void:
 		wander_high = maxf(0, wander_high)
 	least += wander_low
 	most += wander_high
+	# Only what is close enough to change anything counts from now on
+	var cuts: Array[Round] = []
+	var islets: Array[Round] = []
 	for cut in _cuts:
 		var away := Exact.hypot(x - cut.x, z - cut.z) - cut.radius
+		if away - BLOCK_REACH < SOFT_CUT - least + BLOCK_SURE: cuts.append(cut)
 		most = -soft_min(-most, away - BLOCK_REACH, SOFT_CUT)
 	for islet in _islets:
 		var away := Exact.hypot(x - islet.x, z - islet.z) - islet.radius
+		if away - BLOCK_REACH + wander_low * 0.3 < most + BLOCK_SURE: islets.append(islet)
 		least = minf(least, away - BLOCK_REACH + wander_low * 0.3)
 		most = minf(most, away + BLOCK_REACH + wander_high * 0.3)
 	var out := maxf(absf(x), absf(z)) - half + EDGE
-	_low[block] = maxf(least, out - BLOCK / 2.0) - 1e-4
-	_high[block] = maxf(most, out + BLOCK / 2.0) + 1e-4
+	_cuts_in[block] = cuts
+	_islets_in[block] = islets
+	_low[block] = maxf(least, out - BLOCK / 2.0) - BLOCK_SURE
+	_high[block] = maxf(most, out + BLOCK / 2.0) + BLOCK_SURE
 
 
 func shore(x: float, z: float) -> float:
@@ -368,16 +383,75 @@ func shore(x: float, z: float) -> float:
 		+ (_noises[1].at(x / WANDERS_SHORT, z / WANDERS_SHORT) - 0.5) * 2 * WANDERS_NEAR
 	# Less of it at the camp, which needs its room
 	distance += wander * smoothstep(_core * 0.5, _core * 1.1, sqrt(x * x + z * z))
-	for cut in _cuts:
+	var is_measured := not is_nan(_low[block])
+	var cuts: Array[Round] = _cuts_in[block] if is_measured else _cuts
+	var islets: Array[Round] = _islets_in[block] if is_measured else _islets
+	for cut in cuts:
 		var px := x - cut.x
 		var pz := z - cut.z
 		distance = -soft_min(-distance, sqrt(px * px + pz * pz) - cut.radius, SOFT_CUT)
-	for islet in _islets:
+	for islet in islets:
 		var px := x - islet.x
 		var pz := z - islet.z
 		distance = minf(distance, sqrt(px * px + pz * pz) - islet.radius + wander * 0.3)
 	# Whatever happens, it ends in time
 	return maxf(distance, maxf(absf(x), absf(z)) - half + EDGE)
+
+
+## Works out all corners of a square that nobody asked for yet. It's `shore` for many spots, with what's the same for all of
+## them left out of it.
+func finish_block(block: int) -> void:
+	low(block)
+	var pieces := _pieces[block]
+	var cuts: Array[Round] = _cuts_in[block]
+	var islets: Array[Round] = _islets_in[block]
+	var block_row := block / _blocks
+	var block_column := block % _blocks
+	var last_row := side if block_row == _blocks - 1 else (block_row + 1) * BLOCK_CELLS
+	var last_column := side if block_column == _blocks - 1 else (block_column + 1) * BLOCK_CELLS
+	var camp_from := _core * 0.5
+	var camp_to := _core * 1.1
+	var long := _noises[0]
+	var short := _noises[1]
+	for row in range(block_row * BLOCK_CELLS, last_row):
+		var z := row * Land.CELL - half
+		for column in range(block_column * BLOCK_CELLS, last_column):
+			var i := row * side + column
+			if not is_nan(values[i]): continue
+			var x := column * Land.CELL - half
+			var distance := INF
+			for k in range(0, pieces.size(), PIECE):
+				var px := x - pieces[k]
+				var pz := z - pieces[k + 1]
+				var far := pieces[k + 4]
+				if far > 0:
+					var dx := pieces[k + 2]
+					var dz := pieces[k + 3]
+					var part := (px * dx + pz * dz) / far
+					if part >= 1:
+						px -= dx
+						pz -= dz
+					elif part > 0:
+						px -= dx * part
+						pz -= dz * part
+				var away := sqrt(px * px + pz * pz) - pieces[k + 5]
+				var over := distance - away
+				if over >= SOFT: distance = away
+				elif over > -SOFT:
+					var h := (SOFT - absf(over)) / SOFT
+					distance = minf(distance, away) - (h * h * SOFT) / 4
+			var wander := (long.at(x / WANDERS_LONG, z / WANDERS_LONG) - 0.5) * 2 * WANDERS_FAR \
+				+ (short.at(x / WANDERS_SHORT, z / WANDERS_SHORT) - 0.5) * 2 * WANDERS_NEAR
+			distance += wander * smoothstep(camp_from, camp_to, sqrt(x * x + z * z))
+			for cut in cuts:
+				var px := x - cut.x
+				var pz := z - cut.z
+				distance = -soft_min(-distance, sqrt(px * px + pz * pz) - cut.radius, SOFT_CUT)
+			for islet in islets:
+				var px := x - islet.x
+				var pz := z - islet.z
+				distance = minf(distance, sqrt(px * px + pz * pz) - islet.radius + wander * 0.3)
+			values[i] = maxf(distance, maxf(absf(x), absf(z)) - half + EDGE)
 
 
 ## Measures how much land there is while the island is stretched, as if there was nothing cut out of it yet. How far the coast

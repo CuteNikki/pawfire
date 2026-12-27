@@ -1,0 +1,929 @@
+class_name Player
+extends RefCounted
+# What the player's own character does: walking, turning, going up to others and back, sitting down, flying, going under, and
+# everything there is to do right here (game.ts). `World` calls it every frame.
+
+# How high the camera looks at, in metres: at those who stand, sit or lie down
+const EYE_HEIGHT := 0.85
+const EYES_SIT := 0.72
+const EYES_LIE := 0.42
+# How close someone has to be to do something together, in metres, and how far they can go before that ends
+const NEAR := 2.5
+const FAR := 3.0
+# The most one of them can be above the other
+const SAME_LEVEL := 0.6
+# Whoever is put further away than this, in metres, is there at once instead of the camera gliding over
+const LEAP := 5.0
+# How quickly those who fly get to their speed, and stop
+const FLIGHT_EASE := 7.0
+# What whoever opens their arms whispers
+const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
+# How far apart those who hug or hand over food are, and those who pat from the middle of the other's head, in metres
+const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.85, &"food": 0.95 }
+# How far to turn past a head to pat it, as an arm only gets past its own head to the side
+const PAT_TURN := 1.35
+# How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
+const ARRIVED := 0.04
+const SLOW_DOWN := 0.4
+const ERRAND_SECONDS := 1.8
+# How deep the water can be for lying down in it, in metres
+const LIES_IN := 0.05
+# How far away someone can be to get food out of their paw, in metres, and how long both face each other then
+const ARMS_LENGTH := 1.25
+const HANDING := 1.1
+# Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way between
+# them, from 0 to 1, goes towards the camera or away from it.
+const IN_LINE := 0.05
+# Two heights closer than this, in metres, are the same
+const SAME_HEIGHT := 0.05
+# After a pat or a hug, the moment before they go back to what they did, and how long going back may take, in seconds
+const AFTERGLOW := 0.6
+const BACK_SECONDS := 4.0
+# Turning without a hurry: at most so many radians a second, less with `CALM_SLOWS` times the rest of the way
+const CALM_SPEED := 3.2
+const CALM_SLOWS := 4.0
+const CALM_EASE := 12.0
+# Tapping a direction turns on the spot, as a small push on a stick would, and holding it walks: how long a tap may take, in
+# seconds, and how close, in radians, is facing that way already
+const TAP_SECONDS := 0.14
+const TAP_AHEAD := 0.2
+# How far a stick has to be pushed to walk, rather than only turn around
+const LEAN := 0.4
+# How fast they drift off a ledge until there's room to sink, in m/s
+const DRIFT := 1.4
+# How far above the sand they come back, in metres
+const WASHED_UP := 0.5
+# From how far away someone goes to the fire to cook, where they stand for that, and how far from others, in metres
+const COOK_OFFERED := 3.0
+const COOK_AT := 1.5
+const ELBOW_ROOM := 0.6
+# How many spots around the fire there are from the closest one on, and how far apart they are, in radians
+const BESIDE_FIRE := 13
+const BESIDE_TURN := 0.45
+# How high above the ground at the fire that's offered, above the food what there is to do with it, and above a table, in metres
+const ABOVE_FIRE := 1.15
+const ABOVE_FOOD := 0.3
+const ABOVE_TABLE := 0.95
+const ABOVE_TABLE_STANDS := 1.45
+# How far ahead there may be fish, in metres, the best distance first
+const CASTS: Array[float] = [3.4, 2.8, 4.0, 2.3, 4.6, 5.2]
+# Where there may be water to throw something into: straight ahead first, and then further and further to the sides
+const AROUND: Array[float] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]
+# The highest above the sea that someone can throw something back from, and how high above the water that's offered, in metres
+const THROWS_FROM := 4.0
+const ABOVE_WATER := 0.3
+# How long it says why something doesn't work, in seconds
+const WARNS := 2.0
+const NO_SEAT := 2.5
+# How close to the rack of floaties someone can reach it, how high above it that's offered, and how much higher or lower they can be
+const RACK_REACH := 1.7
+const RACK_TOP := 1.55
+const RACK_HIGH := 1.6
+# How often it looks for snow within reach, in seconds
+const SNOW_SEEN := 0.25
+const PROUD := Angler.PROUD
+
+var session: Session
+var world: World
+var me: Avatar
+var orbit: OrbitCamera
+var controls: Controls
+var table: AtTable
+
+var body := Body.new()
+var yaw := 0.0
+var speed := 0.0
+var is_playing := false
+var is_hidden := false
+# Where they turn to on the spot, or null: quickly after a tap of a direction, calmly after a pat or a hug
+var heading: Variant = null
+var is_calm := false
+# How long they have been in deep water, in seconds, or below 0
+var sinking := -1.0
+# Whether they fly, as those who look after the game can (&"up"), or are on their way down from that (&"landing")
+var flight := &""
+# How much longer they have their paws in the snow, in seconds, and stay where they are
+var scooping := 0.0
+# Whether they show what they just caught to the camera
+var shows := false
+# Who offers the player something to eat, and until when
+var treat := {}
+# While this is on, the neighbor stays the same for as long as they're close
+var keeps_neighbor := false
+var neighbor := {}
+var offer := {}
+
+# On the way to someone, to touch them: { touch, to, left }
+var _errand := {}
+# The place they're about to sit down at, or to cook: { x, z, yaw, left, arrive }
+var _seat := {}
+# What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
+var _before := {}
+# Who they hand food to or get it from, and for how long they face each other: { other, left }
+var _hands := {}
+var _patting: Avatar = null
+# Which way they turn past those they pat, 1 or -1: towards the camera
+var _pat_side := 1.0
+# How fast they turn when they're calm, in radians a second
+var _spin := 0.0
+var _tap_keys := 0
+var _tap_left := 0.0
+var _drift := Vector3.ZERO
+var _counts: Dictionary[StringName, int] = {}
+var _snow_seen := 0.0
+var _pose := Pose.new()
+var _intent := Intent.new()
+var _others: Dictionary[String, RemoteAvatar]:
+	get: return world.others
+
+func _init(its_world: World) -> void:
+	world = its_world
+	session = world.session
+	me = world.me
+	orbit = world.orbit
+	controls = world.controls
+	table = world.table
+
+# Where they are now. It's the same Pose every time.
+func pose() -> Pose:
+	_pose.x = body.x
+	_pose.y = body.y
+	_pose.z = body.z
+	_pose.yaw = yaw
+	_pose.speed = speed
+	_pose.grounded = body.grounded
+	_pose.flies = flight == &"up"
+	return _pose
+
+func tell() -> void: session.tell_pose(pose(), true)
+func emote_now() -> StringName: return me.animal.emote
+func is_touching() -> bool: return not _errand.is_empty() or Animal.is_touch(emote_now())
+# Whether there's something in their paws that goes on while they sit down
+func is_busy() -> bool: return me.angler.is_fishing or me.skewer.phase != &""
+
+# Where the camera looks at
+func eyes(low_as := -1.0) -> Vector3:
+	var emote := emote_now()
+	var high := low_as if low_as >= 0 else (EYES_LIE if Animal.is_lying(emote) else (EYES_SIT if emote == &"sit" else EYE_HEIGHT))
+	# The camera doesn't go under with them
+	return Vector3(body.x, (body.y if sinking < 0 else maxf(body.y, -Movement.WADE_DEPTH)) + high, body.z)
+
+# Puts them somewhere, standing still
+func move_to(to: Pose) -> void:
+	body.stand()
+	body.x = to.x
+	body.y = to.y
+	body.z = to.z
+	body.grounded = to.grounded
+	yaw = to.yaw
+	speed = 0.0
+	sinking = -1.0
+	_seat = {}
+	_before = {}
+	heading = null
+
+# Drops everything they were about to do by themselves
+func leave_plans(keeps_errand := false, keeps_before := false, keeps_heading := false, keeps_hands := false) -> void:
+	_seat = {}
+	if not keeps_errand: _errand = {}
+	if not keeps_before: _before = {}
+	if not keeps_heading: heading = null
+	if not keeps_hands: _hands = {}
+
+func _halt() -> void:
+	speed = 0.0
+	body.vx = 0.0
+	body.vz = 0.0
+
+# --- Emotes
+
+func _count_of(emote: StringName) -> int:
+	_counts[emote] = wrapi(_counts.get(emote, randi()) + 1, 0, Protocol.SEEDS)
+	return _counts[emote]
+
+# The number of a dance with all moves in it
+static func _mixed_dance() -> int: return Protocol.DANCE_MOVES.size() + randi() % (Protocol.SEEDS - Protocol.DANCE_MOVES.size())
+
+# Asking for the same thing again ends it, except that whoever lies down rolls over. `move` is one of `Protocol.DANCE_MOVES`.
+func emote(picked: StringName, move := "") -> void:
+	# On a bench there's only room to sit
+	if not is_playing or (table.sits and Animal.is_lasting(picked)): return
+	var now := emote_now()
+	var dance := me.animal.dance()
+	var is_same := picked == now and (not move or (dance != null and dance.seed_ == Protocol.DANCE_MOVES.find(move)))
+	if is_same and picked != &"lie" and Animal.is_lasting(picked):
+		stop_emote()
+		return
+	# There's only room to sit in a floatie, and in water heads would be below it
+	var next := picked
+	if Animal.is_lying(picked) and is_in_water(): next = &"sit"
+	elif picked == &"lie": next = StringName(Looks.lie_down(String(now)))
+	if next != picked and next == now: return
+	_choose(next)
+	# With a line in the water or something over the fire they sit down right here
+	var seat := Edges.seat_nearby(body.place(), yaw) if next == &"sit" and body.grounded and not is_busy() else {}
+	if seat:
+		stop_emote()
+		_seat = seat.merged({ left = ERRAND_SECONDS, arrive = act.bind(&"sit") })
+		return
+	act(next, Choreography.new(Protocol.DANCE_MOVES.find(move) if move else _mixed_dance(), session.now()) if next == &"dance" else null)
+
+# Joins the neighbor's dance, move for move
+func dance_along() -> void:
+	var other: RemoteAvatar = _others.get(neighbor.get("id", ""))
+	var dance := other.animal.dance() if other else null
+	if not dance: return
+	_choose(&"dance")
+	act(&"dance", dance)
+
+# Gets up, or stops dancing
+func stop_emote() -> void:
+	if table.sits: return
+	_choose(&"")
+	me.animal.stop_looping()
+	session.stop_emote()
+
+# The player picks something to do, so that's what goes on after a pat. Open arms are only for now.
+func _choose(picked: StringName) -> void:
+	if picked == &"openArms": _before = _remember()
+	elif _patting and _before: _before.emote = &""
+	else: _before = {}
+
+func act(what: StringName, dance: Choreography = null, other := "") -> void:
+	leave_plans(false, true, true, true)
+	# Whoever let go of the keys has stopped, even if the next frame is yet to show it. That goes out first, or the last steps
+	# would end an emote that lasts until the player moves.
+	if not controls.direction():
+		_halt()
+		_drift = Vector3.ZERO
+	tell()
+	if what != &"sit":
+		if me.angler.is_fishing: me.angler.stop()
+		me.thrower.stop()
+	var times := dance.seed_ if dance else _count_of(what)
+	me.animal.play(what, dance, other, times)
+	session.emote(String(what), times, other)
+
+# --- Others
+
+# Walks up to whoever is there, to pat or hug them. Those who don't expect a hug see open arms first.
+func touch(what: StringName) -> void:
+	if not is_playing or not neighbor or _errand: return
+	if what == &"hug" and not neighbor.open:
+		if emote_now() == &"openArms":
+			stop_emote()
+			return
+		_choose(&"openArms")
+		act(&"openArms", null, neighbor.id)
+		session.say(OFFERS.pick_random(), neighbor.id)
+		return
+	var before := _remember() if what == &"hug" else {}
+	if Animal.is_lasting(emote_now()): stop_emote()
+	_before = before
+	leave_plans(false, true, true, true)
+	me.thrower.stop()
+	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
+
+# What to go back to, which may be from before it all started
+func _remember() -> Dictionary:
+	if _before: return _before
+	var now := emote_now()
+	var dance := me.animal.dance()
+	return {
+		x = body.x, y = body.y, z = body.z, yaw = heading if heading != null else yaw,
+		emote = &"" if Animal.is_touch(now) or now == &"openArms" or not Animal.is_lasting(now) else now,
+		seed = dance.seed_ if dance else -1, left = AFTERGLOW,
+	}
+
+# Back to how it was before a pat or a hug, once that's over. Returns the spot to walk to, if that's elsewhere.
+func _go_back(seconds: float) -> Dictionary:
+	if not _before: return {}
+	if _patting or is_touching() or emote_now() == &"openArms":
+		_before.left = AFTERGLOW
+		if is_calm: heading = null
+		return {}
+	_before.left -= seconds
+	if _before.left > 0: return {}
+	var is_far := Exact.hypot(_before.x - body.x, _before.z - body.z) > ARRIVED
+	# There's no walking up onto a log
+	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
+	if is_far and can_reach and _before.left > -BACK_SECONDS: return _before
+	heading = _before.yaw
+	is_calm = true
+	var resumes: bool = not is_far and _before.emote and not emote_now()
+	# Sitting down or dancing comes after turning around
+	if resumes and absf(angle_difference(yaw, _before.yaw)) > TAP_AHEAD: return {}
+	var before := _before
+	_before = {}
+	if not resumes: return {}
+	var dance: Choreography = null
+	if before.seed >= 0:
+		for other: RemoteAvatar in _others.values():
+			var theirs := other.animal.dance()
+			if theirs and theirs.seed_ == before.seed: dance = theirs
+		if not dance: dance = Choreography.new(before.seed, session.now())
+	act(before.emote, dance)
+	return {}
+
+# Arrived. A hug starts once the server says so, for both at once.
+func _finish_errand() -> void:
+	var errand := _errand
+	_errand = {}
+	if not errand: return
+	_halt()
+	tell()
+	if errand.touch == &"food":
+		session.accept(errand.to)
+		return
+	var times := _count_of(errand.touch)
+	if errand.touch == &"pat": me.animal.play(&"pat", null, errand.to, times)
+	session.touch(String(errand.touch), errand.to, times)
+
+# Where to stand to touch someone, coming from where the player is
+func _place_beside(other: RemoteAvatar, what: StringName) -> Vector2:
+	var root := Vector2(other.at().x, other.at().z)
+	var top := other.animal.head_top()
+	var head := Vector2(top.x, top.z) if what == &"pat" else root
+	var way := Vector2(body.x, body.z) - head
+	way = way.normalized() if way.length_squared() >= 1e-6 else Vector2(0, 1)
+	var to_camera := Vector2(sin(orbit.yaw), cos(orbit.yaw))
+	var across := Vector2(to_camera.y, -to_camera.x)
+	var in_line := clampf(way.dot(to_camera), -IN_LINE, IN_LINE)
+	# Those who lie down take up the room on one side of their head
+	var lies := what == &"pat" and Animal.is_lying(other.animal.emote)
+	var rest := (head - root).normalized()
+	var free := rest.dot(across) if lies else 0.0
+	var side := -1.0 if (free if absf(free) > IN_LINE else way.dot(across)) < 0 else 1.0
+	way = to_camera * in_line + across * side * sqrt(1 - in_line ** 2)
+	if lies:
+		# Not on top of the rest of them
+		var behind := way.dot(rest)
+		if behind < 0: way = (way - rest * behind).normalized()
+	return way * APART[what] + head
+
+func offer_food() -> void:
+	var other: RemoteAvatar = _others.get(neighbor.get("id", ""))
+	if not other or not neighbor.hungry: return
+	_face_to(other.pose.x, other.pose.z)
+	tell()
+	session.offer(neighbor.id)
+
+# Takes what the neighbor offers, and walks up to them for that if they aren't close enough yet
+func accept_food() -> void:
+	var other: RemoteAvatar = _others.get(neighbor.get("id", ""))
+	if not other or not neighbor.treat or _errand: return
+	_errand = { touch = &"food", to = neighbor.id, left = ERRAND_SECONDS }
+	if Exact.hypot(other.pose.x - body.x, other.pose.z - body.z) < ARMS_LENGTH: _finish_errand()
+	elif Animal.is_lasting(emote_now()): stop_emote()
+
+func hand_over(other: String) -> void: _hands = { other = other, left = HANDING }
+
+func _face_to(x: float, z: float) -> void:
+	heading = atan2(x - body.x, z - body.z)
+	is_calm = true
+
+func set_patting(who: Avatar) -> void: _patting = who
+
+func find_neighbor() -> void:
+	var is_free := not me.skewer.phase and not me.angler.phase
+	var time := ServerClock.here()
+	if treat and time > treat.until: treat = {}
+	var closest := {}
+	var least := INF
+	var here := me.at()
+	var is_occupied: bool = not is_playing or not _errand.is_empty() or Animal.is_touch(emote_now()) or table.sits
+	if not is_occupied: for id in _others:
+		var other := _others[id]
+		var at := other.at()
+		var distance := Vector2(at.x - here.x, at.z - here.z).length()
+		var is_known: bool = id == neighbor.get("id")
+		if distance > (FAR if is_known else NEAR) or absf(at.y - here.y) > SAME_LEVEL or other.animal.emote == &"hug": continue
+		var food: Dictionary = other.skewer.offers if is_free and treat.get("from") == id else {}
+		# Whoever holds something out to the player comes first
+		var rank := -1.0 if is_known and keeps_neighbor else (0.0 if food else distance)
+		if rank >= least: continue
+		var dance := other.animal.dance()
+		var mine := me.animal.dance()
+		closest = {
+			id = id, name = other.called,
+			# Open arms are for one player, and nobody else gets to hug them
+			open = other.animal.emote == &"openArms" and other.animal.other == session.you,
+			dances = dance != null and (mine == null or mine.seed_ != dance.seed_),
+			hungry = me.skewer.phase == &"hold" and not other.skewer.phase and not other.angler.phase,
+			treat = Cooking.describe_snack(food, session.now()) if food else "",
+		}
+		least = rank
+	if closest:
+		var spot := _others[closest.id].label_spot()
+		world.above.place(AboveWorld.neighbor_slot, spot)
+	if closest == neighbor: return
+	if neighbor.get("id") != closest.get("id"):
+		if _others.has(neighbor.get("id", "")): _others[neighbor.id].tag.slot = null
+		if closest: _others[closest.id].tag.slot = AboveWorld.neighbor_slot
+		else: world.above.hide_label(AboveWorld.neighbor_slot)
+	neighbor = closest
+	UiState.the.change({ &"neighbor": closest })
+
+# The way to face to see whoever the player is busy with, or null
+func _facing() -> Variant:
+	var emote := emote_now()
+	if (me.angler.is_fishing or shows) and emote != &"sit":
+		# A catch is for everyone to see, which is where the camera is
+		if shows: return orbit.yaw
+		return atan2(me.angler.spot.x - body.x, me.angler.spot.z - body.z)
+	if _patting and (not emote or emote == &"dance") and not _errand:
+		return atan2(_patting.at().x - body.x, _patting.at().z - body.z)
+	var id: String = _errand.get("to", _hands.get("other", me.animal.other if Animal.is_touch(emote) or emote == &"openArms" else ""))
+	var other: RemoteAvatar = _others.get(id)
+	if not other: return null
+	var pats: bool = _errand.get("touch", emote) == &"pat"
+	var at := other.animal.head_top() if pats else other.at()
+	var way := atan2(at.x - body.x, at.z - body.z)
+	if not pats: return way
+	if _errand: _pat_side = -1.0 if angle_difference(way, orbit.yaw) < 0 else 1.0
+	return way + PAT_TURN * _pat_side
+
+# --- Water
+
+# Whether the player's floatie carries them right now
+func is_floating() -> bool:
+	return me.animal.has_floatie and body.y <= -Movement.FLOAT_DEPTH and Here.land.terrain_height(body.x, body.z) < -Movement.FLOAT_DEPTH
+
+# Whether it's too deep around the player to lie down, floating or not
+func is_in_water() -> bool:
+	if Here.land.in_spring(body.x, body.y, body.z) > LIES_IN: return true
+	return is_floating() or (body.y < -LIES_IN and Here.land.terrain_height(body.x, body.z) < 0)
+
+# Out of their depth: they struggle, go under, and wash up on the beach nearby
+func _sink(seconds: float) -> void:
+	var land := Here.land
+	controls.take_jump()
+	sinking += seconds
+	var target := -Movement.WADE_DEPTH - 0.04 - Poses.sink_depth(sinking, Movement.SINK_DEPTH - Movement.WADE_DEPTH)
+	body.y += (target - body.y) * (1 - exp(-14 * seconds))
+	if land.terrain_height(body.x, body.z) > -Movement.SINK_DEPTH:
+		# Out to where the coast is further away
+		var out_x := land.coast_distance(body.x + 1, body.z) - land.coast_distance(body.x - 1, body.z)
+		var out_z := land.coast_distance(body.x, body.z + 1) - land.coast_distance(body.x, body.z - 1)
+		var away := DRIFT * seconds / maxf(0.01, Exact.hypot(out_x, out_z))
+		body.x += out_x * away
+		body.z += out_z * away
+	speed = 0.0
+	if sinking < Poses.SINKING_GONE: return
+	var from_x := body.x
+	var from_z := body.z
+	var shore := land.shore_near(from_x, from_z)
+	sinking = -1.0
+	body.stand()
+	body.x = shore.x
+	body.z = shore.z
+	body.y = land.floor_height(shore.x, shore.z) + WASHED_UP
+	body.grounded = false
+	# Looking at the sea they came from
+	yaw = atan2(from_x - shore.x, from_z - shore.z)
+	tell()
+
+# --- Flying
+
+# Takes off, or comes down again. Only those who look after the game can.
+func fly(on: bool) -> void:
+	if on and flight == &"landing":
+		# Still allowed to until they are down, and caught in the middle of the fall
+		flight = &"up"
+		_drift = Vector3(body.vx, body.rise, body.vz)
+	elif on: session.set_flying(true)
+	elif flight:
+		flight = &"landing"
+		# On from there no faster than anyone can be on foot, or the server would put them back once they're down
+		var slower := minf(1.0, Movement.RUN_SPEED / maxf(Vector2(_drift.x, _drift.z).length(), 0.001))
+		body.vx = _drift.x * slower
+		body.vz = _drift.z * slower
+		body.rise = minf(_drift.y, 0.0)
+		body.pace = maxf(Movement.WALK_SPEED, Exact.hypot(body.vx, body.vz))
+		if not Here.land.is_too_far(body.x, body.z): return
+		# There's nothing out there to land on
+		var shore := Here.land.shore_near(body.x, body.z)
+		body.x = shore.x
+		body.z = shore.z
+		orbit.snap(eyes())
+
+# What the server says about it
+func be_ghost(hidden: bool, flying: bool) -> void:
+	is_hidden = hidden
+	# Until they are down, the server lets them fall from as high as they are
+	if not flying: flight = &""
+	elif flight != &"landing":
+		# As fast as they are now, not as they were when they last flew. Even out of the water while they're going under.
+		if sinking >= 0: _drift = Vector3.ZERO
+		elif not flight: _drift = Vector3(body.vx, body.rise, body.vz)
+		flight = &"up"
+		sinking = -1.0
+
+# Straight ahead, up, down and through everything
+func _soar(seconds: float) -> void:
+	# On phones, every tap gives a little push
+	if controls.take_jump(): _drift.y = Movement.FLIGHT_SPEED
+	var pushed := controls.direction()
+	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
+	var way := Vector3(pushed.x * ahead.y + pushed.y * ahead.x, controls.lift(), pushed.y * ahead.y - pushed.x * ahead.x).limit_length(1.0)
+	way *= Movement.FLIGHT_FAST if controls.runs() else Movement.FLIGHT_SPEED
+	_drift = _drift.lerp(way, 1 - exp(-FLIGHT_EASE * seconds))
+	var x := body.x + _drift.x * seconds
+	var z := body.z + _drift.z * seconds
+	if Movement.can_fly_to(Here.land, x, z):
+		body.x = x
+		body.z = z
+	body.y = clampf(body.y + _drift.y * seconds, maxf(Here.land.terrain_height(body.x, body.z), 0.0), Movement.FLIGHT_TOP)
+	body.grounded = false
+	body.rise = 0.0
+	if way.x or way.z: yaw += angle_difference(yaw, atan2(way.x, way.z)) * (1 - exp(-10 * seconds))
+	if way: me.animal.stop_looping()
+	speed = Vector2(_drift.x, _drift.z).length()
+	leave_plans()
+
+# --- Walking
+
+# Whether the direction held only turns them for now, towards `way`
+func _is_tapping(way: float, seconds: float) -> bool:
+	# A stick only has to lean a little for that
+	var lean := controls.lean()
+	if lean >= 0:
+		var turns := lean < LEAN and body.grounded and not is_touching()
+		if turns: _turn_to(way)
+		return turns
+	var keys := controls.directions()
+	if keys and not _tap_keys:
+		var stands := body.grounded and not controls.hurries() and not is_touching() and speed < Movement.WALK_SPEED / 4
+		var turns := Animal.is_lasting(emote_now()) or absf(angle_difference(yaw, way)) > TAP_AHEAD
+		_tap_left = TAP_SECONDS if stands and turns else 0.0
+	else: _tap_left -= seconds
+	var taps := keys > 0 and _tap_left > 0
+	# Two keys are never let go of at quite the same time, so only another one changes the way
+	if taps and keys > _tap_keys: _turn_to(way)
+	_tap_keys = keys
+	return taps
+
+func _turn_to(way: float) -> void:
+	heading = way
+	is_calm = false
+
+# The way to a spot, slowing down close to it
+func _towards(x: float, z: float) -> Vector2:
+	var way := Vector2(x - body.x, z - body.z)
+	var distance := way.length()
+	return way * minf(1.0, distance / SLOW_DOWN) / distance if distance else Vector2.ZERO
+
+func walk(seconds: float) -> void:
+	orbit.keeps_up = flight != &""
+	if flight == &"up":
+		if table.sits: table.forget()
+		_soar(seconds)
+		return
+	if flight == &"landing" and body.grounded:
+		flight = &""
+		tell()
+		session.set_flying(false)
+	if sinking >= 0:
+		_sink(seconds)
+		return
+	if table.sits:
+		_stay(seconds)
+		return
+	scooping = maxf(0.0, scooping - seconds)
+	if scooping > 0:
+		controls.take_jump()
+		if heading != null: yaw += angle_difference(yaw, heading) * (1 - exp(-14 * seconds))
+		return
+	var pushed := controls.direction()
+	var is_steering := pushed != Vector2.ZERO
+	# Up on the keyboard is away from the camera
+	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
+	var goes := Vector2(pushed.x * ahead.y + pushed.y * ahead.x, pushed.y * ahead.y - pushed.x * ahead.x)
+	var way := atan2(goes.x, goes.y)
+	var is_moving := is_steering and not _is_tapping(way, seconds)
+	if not is_steering: _tap_keys = 0
+	if not is_moving: goes = Vector2.ZERO
+	var jumps := controls.take_jump()
+	if jumps and (emote_now() == &"sit" or Animal.is_lying(emote_now())):
+		# Getting up comes first
+		stop_emote()
+		jumps = false
+	# Whoever takes over the wheel has changed their mind
+	if is_steering or jumps: leave_plans(false, false, true)
+	if _patting: _before = _remember()
+	var back := _go_back(seconds)
+	if _hands:
+		_hands.left -= seconds
+		if _hands.left <= 0: _hands = {}
+	var way_back: Variant = null
+	if _errand: goes = _run_errand(goes, seconds)
+	elif _seat: goes = _go_to_seat(goes, seconds)
+	elif back:
+		goes = _towards(back.x, back.z)
+		way_back = atan2(goes.x, goes.y)
+		# Turning around comes first
+		goes *= maxf(0.0, cos(angle_difference(yaw, way_back)))
+	var before_x := body.x
+	var before_z := body.z
+	_intent.x = goes.x
+	_intent.z = goes.y
+	_intent.run = controls.runs()
+	_intent.jump = jumps
+	_intent.floats = me.animal.has_floatie
+	_intent.is_cold = not Here.burns_near(body.x, body.z)
+	Movement.step(Here.land, body, _intent, seconds, Here.extras.in_season(StringName(world.season_seen())))
+	if body.y <= -Movement.WADE_DEPTH and Here.land.is_deep(body.x, body.z, body.y):
+		sinking = 0.0
+		body.grounded = false
+		leave_plans()
+		_let_go(Vector2(body.x, body.z))
+		heading = null
+		me.animal.stop_looping()
+		return
+	_turn_around(seconds, is_moving, way, way_back)
+	if is_moving or not body.grounded: me.animal.stop_looping()
+	if seconds > 0: speed = Exact.hypot(body.x - before_x, body.z - before_z) / seconds
+
+func _run_errand(goes: Vector2, seconds: float) -> Vector2:
+	_errand.left -= seconds
+	var other: RemoteAvatar = _others.get(_errand.to)
+	if not other: _errand = {}
+	# Something is in the way, so from here
+	elif _errand.left <= 0: _finish_errand()
+	else:
+		var spot := _place_beside(other, _errand.touch)
+		if Vector2(spot.x - body.x, spot.y - body.z).length() < ARRIVED: _finish_errand()
+		else: return _towards(spot.x, spot.y)
+	return goes
+
+func _go_to_seat(goes: Vector2, seconds: float) -> Vector2:
+	var seat := _seat
+	seat.left -= seconds
+	var is_far := Exact.hypot(seat.x - body.x, seat.z - body.z) > ARRIVED
+	if is_far: goes = _towards(seat.x, seat.z)
+	heading = seat.yaw
+	is_calm = true
+	if seat.left <= 0 or (not is_far and absf(angle_difference(yaw, seat.yaw)) < TAP_AHEAD): seat.arrive.call()
+	return goes
+
+func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant) -> void:
+	if is_moving: yaw += angle_difference(yaw, way) * (1 - exp(-14 * seconds))
+	if is_moving or is_touching() or me.angler.is_fishing: heading = null
+	# Whoever turns away while they hold their arms open means it
+	if heading != null and emote_now() == &"openArms": me.animal.other = ""
+	shows = me.angler.phase == &"pull" or (me.angler.phase == &"carry" and me.angler.time < PROUD / 2)
+	var facing: Variant = null
+	if not is_moving: facing = way_back if way_back != null else (heading if heading != null else _facing())
+	if facing != null and (way_back != null or shows or (heading != null and is_calm)):
+		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
+		_spin += (wanted - _spin) * (1 - exp(-CALM_EASE * seconds))
+		yaw += _spin * seconds
+	else:
+		_spin = 0.0
+		if facing != null: yaw += angle_difference(yaw, facing) * (1 - exp(-10 * seconds))
+	if heading != null and absf(angle_difference(yaw, heading)) < 0.01: heading = null
+
+# On a bench at a table, or on the way onto it or off it
+func _stay(seconds: float) -> void:
+	leave_plans()
+	speed = 0.0
+	var kept := table.keep(body, yaw, seconds, controls.take_jump(), controls.direction())
+	yaw = kept.yaw
+	if not body.grounded: me.animal.stop_looping()
+	# The camera is behind them when they look up from the board
+	if kept.arrived: orbit.yaw += angle_difference(orbit.yaw, yaw + PI)
+	if table.is_settled and not emote_now(): act(&"sit")
+
+# --- What there is to do right here
+
+func find_offer() -> void:
+	var kind := &""
+	var spot := Vector3.ZERO
+	var land := Here.land
+	if is_playing and sinking < 0:
+		for rack: Prop in land.racks:
+			if Exact.hypot(body.x - rack.x, body.z - rack.z) >= RACK_REACH or absf(body.y - rack.y) >= RACK_HIGH: continue
+			kind = &"returnFloatie" if me.animal.has_floatie else &"takeFloatie"
+			spot = Vector3(rack.x, rack.y + RACK_TOP, rack.z)
+			break
+	var angler := me.angler
+	if angler.is_fishing:
+		kind = &"hooked" if angler.phase == &"bite" else (&"reel" if angler.phase == &"wait" else &"")
+		spot = Vector3(angler.spot.x, ABOVE_WATER, angler.spot.z)
+	elif angler.carried and _find_water() != null:
+		kind = &"throwBack" if angler.caught.get("kind") == "boot" else &"letGo"
+		spot = angler.carried.global_position
+	elif not kind:
+		var fish: Variant = _find_fish()
+		if fish != null:
+			kind = &"cast"
+			spot = Vector3(fish.x, ABOVE_WATER, fish.y)
+	var seat := {}
+	if is_playing:
+		var meal := _find_meal()
+		if meal:
+			kind = meal.kind
+			spot = meal.spot
+	if not kind:
+		seat = _find_seat()
+		if seat:
+			kind = &"play"
+			var board: Prop = seat.table
+			spot = Vector3(board.x, board.y + (ABOVE_TABLE_STANDS if seat.game == "connectFour" else ABOVE_TABLE), board.z)
+	if table.sits: kind = &""
+	if kind: world.above.place(AboveWorld.offer_slot, spot)
+	var next := {}
+	if kind: next = { kind = kind, seat = seat } if seat else { kind = kind }
+	if next == offer: return
+	if not next: world.above.hide_label(AboveWorld.offer_slot)
+	offer = next
+	UiState.the.change({ &"offer": next })
+
+# A free seat to play at, for those who have nothing else to do
+func _find_seat() -> Dictionary:
+	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or sinking >= 0 or flight
+	if not is_playing or is_occupied or not body.grounded or is_touching(): return {}
+	return table.find_seat(body.place())
+
+# Plays that at the table close by, or next at the one where they sit
+func play_game(game: String) -> void:
+	if table.sits: table.want(game)
+	elif offer.get("seat"): _sit_down(offer.seat, game)
+
+# Walks to a seat and sits down there
+func _sit_down(free: Dictionary, game: String) -> void:
+	if is_hidden:
+		me.warn("Nobody can see me", NO_SEAT)
+		return
+	if Animal.is_lasting(emote_now()): stop_emote()
+	leave_plans(false, false, true, true)
+	me.thrower.stop()
+	_go_on_to_seat(table.way_to(free, body.place()), 0, free, game)
+
+func _go_on_to_seat(spots: Array, i: int, free: Dictionary, game: String) -> void:
+	if i >= spots.size():
+		_seat = {}
+		_halt()
+		tell()
+		session.sit_down(free.at, free.seat, game)
+		return
+	var spot: Vector2 = spots[i]
+	var way: float = free.yaw
+	if i + 1 < spots.size(): way = atan2(spots[i + 1].x - spot.x, spots[i + 1].y - spot.y)
+	_seat = { x = spot.x, z = spot.y, yaw = way, left = ERRAND_SECONDS, arrive = _go_on_to_seat.bind(spots, i + 1, free, game) }
+
+# What there is to cook, or to do with what's on the stick: { kind, spot }
+func _find_meal() -> Dictionary:
+	var skewer := me.skewer
+	if skewer.food:
+		var above := skewer.food.global_position + Vector3(0, ABOVE_FOOD, 0)
+		if skewer.phase == &"hold": return { kind = &"eat", spot = above }
+		if skewer.stage == &"burning": return { kind = &"takeOffBurning", spot = above }
+		return { kind = &"takeOffDone" if skewer.stage == &"golden" else &"takeOff", spot = above }
+	var land := Here.land
+	var fire := land.fire_near(body.x, body.z)
+	var is_occupied: bool = skewer.phase or me.angler.is_fishing or _errand or _seat or sinking >= 0
+	if Exact.hypot(body.x - fire.x, body.z - fire.z) > COOK_OFFERED or not body.grounded or is_occupied or is_touching(): return {}
+	var burns := Here.burns_near(body.x, body.z)
+	if burns and Movement.is_in_fire(land, body.place()): return {}
+	var caught: Dictionary = me.angler.caught if me.angler.carried else {}
+	if me.angler.phase and not (caught and Cooking.is_edible(caught)): return {}
+	return { kind = (&"cookCatch" if caught else &"cook") if burns else &"kindle", spot = Vector3(fire.x, body.y + ABOVE_FIRE, fire.z) }
+
+# Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. One of `Cooking.FOODS`, or "catch".
+func cook(food: String) -> void:
+	if not is_playing or not offer.get("kind") in [&"cook", &"cookCatch"]: return
+	var fire := Here.land.fire_near(body.x, body.z)
+	var way := atan2(body.x - fire.x, body.z - fire.z)
+	var best := Vector2.INF
+	for i in BESIDE_FIRE:
+		var turned := ceilf(i / 2.0) * (BESIDE_TURN if i % 2 else -BESIDE_TURN)
+		var spot := Vector2(fire.x + sin(way + turned) * COOK_AT, fire.z + cos(way + turned) * COOK_AT)
+		if best == Vector2.INF: best = spot
+		if Here.land.is_blocked(spot.x, spot.y): continue
+		if _others.values().any(func(other: RemoteAvatar) -> bool: return Vector2(other.pose.x - spot.x, other.pose.z - spot.y).length() <= ELBOW_ROOM): continue
+		best = spot
+		break
+	if Animal.is_lasting(emote_now()): stop_emote()
+	leave_plans(false, false, true, true)
+	_seat = { x = best.x, z = best.y, yaw = atan2(fire.x - best.x, fire.z - best.y), left = ERRAND_SECONDS, arrive = _begin_cooking.bind(food) }
+
+func _begin_cooking(food: String) -> void:
+	_seat = {}
+	_halt()
+	# The camp has to know that they've stopped, or the last step would take it off the fire again
+	tell()
+	me.thrower.stop()
+	session.cook(food)
+
+func take_offer() -> void:
+	if table.sits:
+		table.next()
+		return
+	match offer.get("kind", &""):
+		# Whoever is there first picks one of them
+		&"play": if offer.seat.other: _sit_down(offer.seat, offer.seat.game)
+		&"kindle": session.kindle()
+		&"cookCatch": cook("catch")
+		&"takeOff", &"takeOffDone", &"takeOffBurning": session.take_off()
+		&"eat": session.eat()
+		&"takeFloatie", &"returnFloatie":
+			me.animal.has_floatie = offer.kind == &"takeFloatie"
+			session.set_floatie(me.animal.has_floatie)
+		&"cast": _cast()
+		&"reel", &"hooked": session.reel()
+		&"letGo", &"throwBack":
+			var water: Variant = _find_water()
+			if water != null: _let_go(water)
+
+# Where the player's line would go: into the water ahead, if they're standing or sitting still. A Vector2, or null.
+func _find_fish() -> Variant:
+	var emote := emote_now()
+	var is_settled := body.grounded and speed < 0.1 and sinking < 0
+	var is_occupied: bool = me.angler.phase or me.skewer.phase or _errand or _seat or _before or heading != null
+	if not is_playing or not is_settled or is_occupied or (emote and emote != &"sit"): return null
+	return _fish_towards(yaw)
+
+func _fish_towards(way: float) -> Variant:
+	for distance in CASTS:
+		var spot := Vector2(body.x + sin(way) * distance, body.z + cos(way) * distance)
+		if Here.land.has_fish(spot.x, spot.y): return spot
+	return null
+
+# Where to throw back a catch, if there's water close by
+func _find_water() -> Variant:
+	if not is_playing or sinking >= 0 or is_touching() or Animal.is_lying(emote_now()) or body.y > THROWS_FROM: return null
+	for turned in AROUND:
+		var spot: Variant = _fish_towards(yaw + turned)
+		if spot != null: return spot
+	return null
+
+func _let_go(to: Vector2) -> void:
+	if not me.angler.carried: return
+	session.release(to.x, to.y)
+	me.angler.release(to)
+	# Ready for the next one
+	if speed < 0.1 and emote_now() != &"sit": _face_to(to.x, to.y)
+
+func _cast() -> void:
+	var spot: Variant = _find_fish()
+	if spot == null: return
+	# The camp has to know that they've stopped, or it takes the last step for leaving again
+	tell()
+	me.thrower.stop()
+	session.cast(spot.x, spot.y)
+	me.angler.cast(spot)
+
+# --- Snowballs
+
+# Which way there's snow to make one of, for someone who has their paws free, or null
+func _snow_way() -> Variant:
+	if table.sits or me.thrower.phase or is_busy() or me.angler.phase or sinking >= 0 or not body.grounded: return null
+	# Both where everyone is and in what this player sees, which they can choose
+	for season: String in [session.season(), world.season_seen()]:
+		if not Here.land.has_snow(season, body.place()): return null
+	var way := Footing.way_to_snow(Here.land, body.x, body.z, yaw)
+	return null if is_nan(way) else way
+
+# Now and then, as nobody has to know right away
+func find_snow(seconds: float) -> void:
+	_snow_seen += seconds
+	if _snow_seen < SNOW_SEEN: return
+	_snow_seen = 0.0
+	var now := &""
+	if is_playing: now = &"held" if me.thrower.phase else (&"near" if session.camp and _snow_way() != null else &"")
+	UiState.the.change({ &"snowball": now })
+
+# Where the player's snowball would go: { from, velocity, target }
+func aimed() -> Dictionary:
+	var from := Snowballs.paw_of(body.place(), orbit.yaw + PI, Vector2(body.vx, body.vz))
+	return { from = from }.merged(Snowballs.aim(from, orbit.yaw + PI, orbit.pitch, _others.values()))
+
+# Makes a snowball, or throws the one they have
+func snowball() -> void:
+	if not is_playing or sinking >= 0 or scooping > 0 or table.sits: return
+	if me.thrower.is_ready:
+		var thrown := aimed()
+		var way := atan2(thrown.velocity.x, thrown.velocity.z)
+		me.thrower.throw(way)
+		tell()
+		session.throw_snowball(thrown.from, thrown.velocity)
+		world.throw(session.you, thrown.from, thrown.velocity)
+		# Whoever stands there turns along
+		if speed < 0.1 and emote_now() != &"sit": _turn_to(way)
+		return
+	if me.thrower.phase or not body.grounded or _errand or _seat or Animal.is_touch(emote_now()): return
+	if is_busy() or me.angler.phase:
+		me.warn("My paws are full", WARNS)
+		return
+	var snow: Variant = _snow_way()
+	if snow == null:
+		me.warn("No snow here", WARNS)
+		return
+	if Animal.is_lasting(emote_now()) and emote_now() != &"sit": stop_emote()
+	scooping = SnowballRules.SCOOP
+	_turn_to(snow)
+	_halt()
+	tell()
+	session.make_snowball()
+	me.thrower.scoop()

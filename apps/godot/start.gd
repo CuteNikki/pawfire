@@ -1,7 +1,7 @@
 extends Node
 # Begins with the game, or with another scene to take a picture of or to try something: -- --scene=res://tests/scenes/light.tscn
 
-const GAME := "res://main.tscn"
+const GAME := "res://game/main.tscn"
 
 func _ready() -> void:
 	var scene := GAME

@@ -1,0 +1,251 @@
+class_name Avatar
+extends Node3D
+# Someone at the camp: their character, what they do with their paws, and what floats above their head (avatar.ts). It stays in the
+# middle of the world, and what's in it moves.
+
+# How high above their feet their name is, in metres, for those without long ears
+const LABEL_HEIGHT := 1.42
+# How long the mouth still moves after a voice was heard, in seconds
+const MOUTH_SECONDS := 0.15
+# How long it shows what someone caught or cooked, in seconds
+const CATCH_SECONDS := 3.4
+# What they think of what comes off the fire
+const VERDICTS := { raw = "Still raw...", warm = "Nice and warm", golden = "Just right!", dark = "A bit too dark", burning = "Burnt to a crisp" }
+# How much higher someone sits in a floatie than they swim, in metres
+const SEAT_LIFT := 0.09
+# Half the length of a character that lies down
+const REACH := 0.4
+# From where on names get paler, and where they're gone, in metres from the player: usually, and in a crowd
+const NAMES := [17.0, 4.0]
+const NAMES_CROWDED := [11.0, 3.0]
+# From where on nobody reads what someone says
+const BUBBLES_END := 26.0
+# In how many steps names get paler, as they are drawn again for each
+const PALER := 12.0
+# Whoever has their feet this high isn't going under anymore, in metres
+const OUT_OF_WATER := 0.15
+# Someone in a floatie ducks for planks this close, in metres, for their ears and hat to fit too, but only so deep that they still
+# see where they're going
+const DUCK_MARGIN := 0.5
+const DUCK_EARS := 0.2
+const DUCK_DEEP := 0.36
+# What's higher than that is a step rather than a slope, in metres, and how quickly it's taken
+const STEPS_LEAST := 0.05
+const STEPS_SLOPE := 1.3
+const STEPS_MOST := Movement.STEP_HEIGHT + 0.1
+const STEPS_SPEED := 14.0
+const EASE := 8.0
+# From this much rain on, people get wet
+const POURS := 0.3
+# Slower than this is standing, or staying where one is in the air, in m/s
+const STILL := 0.1
+
+# What it's like where everyone is. The main scene sets these every frame.
+static var rain := 0.0
+static var puddles: Puddles
+static var hears_until := 20.0
+
+var called := ""
+var animal: Animal
+var angler: Angler
+var skewer: Skewer
+var thrower: Thrower
+var lamp: Lamp
+var tag: NameTag
+# Where they are now
+var pose := Pose.new()
+# What's special about what they just caught, for the player's own
+var news := ""
+var talks := false
+var audible := Audible.new()
+
+var _state := Animal.State.new()
+var _lift := 0.0
+# How far they're still below where their feet are, after a step up, in metres, and above it after one down
+var _behind := 0.0
+# From 0 to 1, how much they duck to get under planks
+var _ducked := 0.0
+
+func _init(look: Dictionary, its_name := "") -> void:
+	called = its_name
+	animal = Animal.new(look)
+	angler = Angler.new(animal)
+	skewer = Skewer.new(animal)
+	thrower = Thrower.new(animal)
+	lamp = Lamp.new(animal, look)
+	for part: Node in [animal, angler, skewer, thrower, lamp]: add_child(part)
+	tag = NameTag.new(its_name)
+	angler.showed.connect(_show_catch)
+
+func _show_catch(caught: Dictionary) -> void:
+	tag.tell("%s! %d cm%s" % [Collection.name_of(caught), int(caught.size), "\n" + news if news else ""], CATCH_SECONDS)
+
+func set_look(look: Dictionary) -> void:
+	animal.set_look(look)
+	lamp.set_look(look)
+
+func at() -> Vector3: return animal.position
+func taller() -> float: return CharacterShapes.species(animal.look.species).taller
+func label_spot() -> Vector3: return animal.position + Vector3(0, LABEL_HEIGHT + taller(), 0)
+
+# Tells the player, and nobody else, that something doesn't work
+func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
+
+# What is on their stick now, how that came about, and with whom. `now` is the server's clock.
+func serve(event: Dictionary, other: Avatar, now: float) -> void:
+	var how: String = event.how
+	var snack: Dictionary = event.snack if event.snack else {}
+	if how == "cook": angler.stop()
+	if snack and how == "get" and other: skewer.get_from(snack, other.skewer)
+	elif snack: skewer.take(snack)
+	elif how == "give" and other: skewer.give(other.skewer)
+	elif how == "eat": skewer.eat()
+	else: skewer.stop()
+	# Nobody has to be asked anymore
+	if how == "give": tag.hush()
+	if snack and how == "take": tag.tell(VERDICTS[Cooking.stage_of(snack, now)], CATCH_SECONDS)
+
+# `people` are those whose names stand out in it, { name }
+func say(text: String, is_whisper: bool, people: Array) -> void:
+	tag.say(Mentions.split(text, people), NameTag.reading_time(text), is_whisper)
+	animal.talk(minf(3.0, 0.6 + text.length() * 0.05))
+
+# How loud their microphone is, from 0 to 1, or below 0 if it's off
+func show_voice(level: float, is_talking := false, is_silenced := false) -> void:
+	talks = level >= 0.0 and is_talking
+	tag.show_voice(level, is_silenced)
+
+# Whether they move, which ends whatever they do that goes on until then. `rise` is how fast they go up.
+static func moves_on(its_pose: Pose, rise: float) -> bool: return its_pose.speed > STILL or (not its_pose.grounded and absf(rise) > STILL)
+
+func place(to: Pose) -> void:
+	pose.copy(to)
+	animal.position = Vector3(to.x, to.y + _lift - _behind, to.z)
+	animal.rotation.y = to.yaw
+
+# Hides the names of those who are `away` metres from the player, and what they say from even further
+func fade_label(away: float, is_crowded: bool) -> bool:
+	var names: Array = NAMES_CROWDED if is_crowded and not talks else NAMES
+	# Whoever can be heard has a name
+	var until: float = maxf(names[0], hears_until) if talks else names[0]
+	tag.name_shown = roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
+	return tag.name_shown > 0 or (tag.has_bubbles() and away < BUBBLES_END)
+
+# Which way is up from the ground they are on, seen from them. False if they are on top of something.
+func _find_slope(to: Pose) -> void:
+	var land := Here.land
+	_state.is_on_ground = false
+	_state.ground = Vector3.UP
+	if to.y > land.floor_height(to.x, to.z, to.y + Movement.STEP_HEIGHT) + 0.05: return
+	# What there is to stand on is level, unlike the island itself
+	var deck := land.deck_at(to.x, to.z)
+	if deck and to.y > land.terrain_height(to.x, to.z) + 0.05 and _to_edge(deck, to) < REACH: return
+	var ahead := Vector2(sin(to.yaw), cos(to.yaw))
+	var side := Vector2(ahead.y, -ahead.x)
+	_state.is_on_ground = true
+	_state.ground = Vector3(-_climb(to, side), 1.0, -_climb(to, ahead)).normalized()
+
+static func _to_edge(deck: Deck, to: Pose) -> float:
+	var dx := to.x - deck.x
+	var dz := to.z - deck.z
+	return minf(deck.half - absf(dx * deck.aside - dz * deck.ahead), deck.length - (dx * deck.ahead + dz * deck.aside))
+
+static func _climb(to: Pose, way: Vector2) -> float:
+	var up := to.y + Movement.STEP_HEIGHT
+	var land := Here.land
+	return (land.floor_height(to.x + way.x * REACH, to.z + way.y * REACH, up) - land.floor_height(to.x - way.x * REACH, to.z - way.y * REACH, up)) / (2 * REACH)
+
+# How far they go down in their floatie to fit under a dock or a bridge, ears and all
+static func _duck(to: Pose) -> float:
+	var planks := Surfaces.planks_over(Here.land, to.place(), DUCK_MARGIN)
+	if planks == INF: return 0.0
+	var room := planks - to.y - Movement.PLAYER_HEIGHT - DUCK_EARS
+	return clampf(-room, 0.0, minf(DUCK_DEEP, to.y - Here.land.terrain_height(to.x, to.z)))
+
+# Steps up and down take a moment, however quickly the feet are there
+func _step(to: Pose, seconds: float) -> void:
+	_behind *= exp(-STEPS_SPEED * seconds)
+	var climbed := to.y - pose.y
+	if not to.grounded or (climbed < 0 and not pose.grounded): return
+	if absf(climbed) > STEPS_LEAST + to.speed * STEPS_SLOPE * seconds and absf(climbed) < STEPS_MOST: _behind += climbed
+
+# `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from
+func update(to: Pose, seconds: float, time: float, view: float, moment := time) -> void:
+	var land := Here.land
+	tag.update(seconds)
+	if talks: animal.talk(MOUTH_SECONDS)
+	var spot := to.place()
+	if Movement.is_in_fire(land, spot) and Here.burns_near(to.x, to.z): animal.burn()
+	# Once they are, they come up a little now and then, but not out of the water
+	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.WADE_DEPTH / 2)
+	var is_sinking := not to.grounded and is_low and land.is_deep(to.x, to.z, to.y)
+	var is_floating := animal.has_floatie and to.y <= -Movement.FLOAT_DEPTH and land.terrain_height(to.x, to.z) < -Movement.FLOAT_DEPTH
+	# Swimming, all of them gets wet
+	var depth := INF if is_sinking or is_floating else maxf(0.0, maxf(-to.y, land.in_spring(to.x, to.y, to.z)))
+	# Sitting in it, it's the seat that floats
+	var seated := SEAT_LIFT if is_floating and animal.emote == &"sit" else 0.0
+	var deep := _duck(to) if is_floating else 0.0
+	var eased := 1.0 - exp(-EASE * seconds)
+	_lift += (seated - deep - _lift) * eased
+	_ducked += (deep / DUCK_DEEP - _ducked) * eased
+	_step(to, seconds)
+	place(to)
+	_state.dangling = animal.emote == &"sit" and Edges.dangles(spot, to.yaw)
+	if _state.dangling:
+		_state.is_on_ground = false
+		_state.ground = Vector3.UP
+	else: _find_slope(to)
+	_state.speed = to.speed
+	_state.grounded = to.grounded
+	_state.flies = to.flies
+	_state.above = -1.0 if depth > 0 else (0.0 if to.grounded else maxf(0.0, to.y - Surfaces.surface_at(land, to.x, to.z, to.y, 0.0).height))
+	_state.sinking = is_sinking
+	_state.depth = depth
+	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z)
+	_state.rain = &"none" if rain < POURS else (&"roof" if Surfaces.has_roof_above(land, spot) else &"falls")
+	_state.floating = is_floating
+	_state.ducked = _ducked
+	_state.time = time
+	_state.moment = moment
+	_state.view = view
+	animal.update(_state, seconds)
+
+func is_afloat() -> bool: return _state.floating
+
+# Whether they have no paw left to hold something
+func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0
+
+# What can be heard of them right now, for `Noises`
+func hear_all() -> void:
+	var now := audible
+	now.at = pose.place()
+	now.speed = pose.speed
+	now.head = animal.head_top()
+	now.emote = animal.emote
+	now.shaking = animal.shaking()
+	var soaked := animal.soaked()
+	if soaked: now.soaked = soaked
+	now.burning = animal.is_burning()
+	now.floatie = animal.has_floatie
+	now.afloat = _state.floating
+	now.light = lamp.kind if lamp.on else &""
+	now.light_at = lamp.at
+	now.bell = animal.bell_speed
+	now.pats = animal.pats() if animal.is_patting() else 0
+	now.strokes = animal.strokes()
+	now.sinking = animal.sinking() if animal.sinking() > 0 else -1.0
+	now.fishing = angler.phase
+	now.fishing_time = angler.time
+	now.bobber = angler.spot
+	now.nibbles = angler.nibbles
+	now.is_new = news != ""
+	now.meal = skewer.phase
+	now.stage = skewer.stage
+	now.is_crisp = skewer.is_crisp
+	now.charred = skewer.charred
+	now.bites = skewer.bites
+	now.chews = skewer.chews
+	now.sticks = skewer.sticks
+	now.stick_is_wet = skewer.stick_is_wet
+	now.snow = thrower.phase
+	now.snow_time = thrower.time

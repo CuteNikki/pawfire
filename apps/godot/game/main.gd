@@ -1,0 +1,62 @@
+class_name Main
+extends Node
+# The whole game: who plays and what the server says (`Session`), what there is to see (`World`), to hear (`Soundscape`) and to
+# press (`GameUi`), and how they know of each other.
+
+# Under the menus and above the world: names, what others say, and the stick for fingers
+const LABELS_LAYER := 0
+const MENU_LAYER := 1
+# The color until there's an island, and how long that fades, in seconds
+const SKY := Color("#cfe9ee")
+const FADES := 0.5
+
+var session := Session.new()
+var world: World
+var soundscape: Soundscape
+var bridge: SessionBridge
+var ui: GameUi
+var _curtain := ColorRect.new()
+
+func _ready() -> void:
+	name = "Main"
+	RenderingServer.set_default_clear_color(SKY)
+	add_child(session)
+	world = World.new(session)
+	soundscape = Soundscape.new(session)
+	world.voice = soundscape.voice
+	add_child(world)
+	add_child(soundscape)
+	bridge = SessionBridge.new(session)
+	Ui.game = PawfireGame.new(session, world)
+	ui = GameUi.new()
+	_add_layer(LABELS_LAYER, [_curtain, world.above, world.stick])
+	_add_layer(MENU_LAYER, [ui])
+	add_child(QualityKeeper.new())
+	Settings.the.changed.connect(_follow_setting)
+	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
+	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
+	_curtain.color = SKY
+	session.start()
+	# What the menu shows, until the player goes somewhere else
+	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
+	print("ARRIVED after %d ms" % Time.get_ticks_msec())
+	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
+
+func _add_layer(at: int, parts: Array) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = at
+	add_child(layer)
+	for part: Control in parts:
+		layer.add_child(part)
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		part.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _follow_setting(setting: StringName) -> void:
+	match setting:
+		&"frames":
+			var limit: StringName = Settings.of(&"frames")
+			Engine.max_fps = 0 if limit == &"all" else int(String(limit))
+		&"resolution":
+			# On screens with very fine pixels, twice as many as the page has are enough
+			var most := minf(1.0, 2.0 / maxf(1.0, get_window().content_scale_factor))
+			get_viewport().scaling_3d_scale = most * Settings.RESOLUTIONS[Settings.of(&"resolution")]
