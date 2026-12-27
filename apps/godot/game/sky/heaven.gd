@@ -233,7 +233,8 @@ func change_weather(seconds: float) -> void:
 	tell("wetness", weather_now.wetness)
 	tell("puddles", weather_now.puddles)
 	tell("rain", weather_now.rain)
-	tell("wind", weather_now.wind)
+	Wind.follow(weather_now)
+	tell("wind", Wind.strength)
 	tell("air_time", SharedTime.short())
 
 # Sets one of the global uniforms, if it's another value than before

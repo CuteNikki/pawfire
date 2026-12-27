@@ -153,7 +153,7 @@ func _tree(kind: StringName, shapes: NatureShapes) -> Crowd.Look:
 	look.clear = _material(about.shader + "_clear", { sways = about.sways, steep = LEAVES_STEEP }, about.get("tints", {}))
 	if shapes.meshes.has(shape + "-shadow"):
 		look.caster = shapes.meshes[shape + "-shadow"]
-		look.caster_material = _material("leafy_shadow")
+		look.caster_material = _material("leafy_shadow", { sways = about.sways })
 	return look
 
 func _rock(shader: String) -> ShaderMaterial: return _material(shader, { color = Color(ROCK_COLOR), closest = ROCK_CLOSEST })
