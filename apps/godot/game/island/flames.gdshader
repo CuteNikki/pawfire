@@ -1,0 +1,119 @@
+shader_type spatial;
+render_mode skip_vertex_transform, unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
+// Flames about a metre high on a sheet that faces the camera, with embers above them and smoke: fire.ts and `makeEmbers` of
+// Pawfire. Tongues rise, get narrower and come off, in bands from orange on the outside to pale yellow at the core. A corner's
+// color says what it's of: red is 0 for the flames, 0.5 for an ember and 1 for a puff of smoke, and green is which one of
+// `COUNT` that is.
+#include "res://game/island/glowing.gdshaderinc"
+
+// How far in front of their middle they are drawn, for them to lick at the wood on this side too
+const float AHEAD = 0.24;
+const float EMBERS = 18.0;
+const float EMBER_SIZE = 0.024;
+const vec3 EMBER = vec3(1.0, 0.70588, 0.35294);
+const float PUFF_SIZE = 0.17;
+const vec3 SMOKE = vec3(0.46667, 0.43922, 0.48627);
+
+// How large the flames are, and how far along each puff of smoke is, only for a tail: below 0 there are none
+uniform float flames = 1.0;
+uniform float smokes = -1.0;
+// How much faster than a campfire they flicker
+uniform float haste = 1.0;
+global uniform vec3 daylight;
+
+varying vec2 spot;
+varying flat float kind;
+varying flat float beat;
+varying float shows;
+
+void vertex() {
+	vec3 middle = MODEL_MATRIX[3].xyz;
+	vec3 up = MODEL_MATRIX[1].xyz;
+	float size = length(up);
+	vec3 look = normalize(CAMERA_POSITION_WORLD - middle);
+	kind = COLOR.r;
+	beat = middle.x * 3.7 + middle.z * 2.3;
+	spot = UV;
+	shows = 1.0;
+	if (kind < 0.25) {
+		size *= flames;
+		middle += look * size * AHEAD;
+		up = normalize(up);
+		// Seen from above it leans back, or there'd be next to nothing of it
+		up = normalize(up - look * dot(up, look) * 0.6);
+		vec3 right = normalize(cross(up, look));
+		VERTEX = middle + (right * VERTEX.x + up * VERTEX.y) * size;
+	} else {
+		vec3 at;
+		float wide;
+		if (kind < 0.75) {
+			// Embers rise and go around in circles that get wider
+			float i = COLOR.g * EMBERS;
+			float age = fract(air_time * 0.35 + COLOR.g);
+			float angle = i * 2.4 + air_time * 0.8;
+			at = vec3(cos(angle) * 0.35 * age, 0.26 + age * 2.6, sin(angle) * 0.35 * age);
+			shows = size * flames;
+			wide = EMBER_SIZE;
+		} else {
+			float i = COLOR.g * 5.0;
+			float age = (smokes + 0.2 - i * 0.14) / 0.9;
+			at = vec3(sin(i * 2.1 + age * 3.0) * 0.05, 0.06 + age * 0.55, cos(i * 2.6) * 0.03);
+			shows = age > 0.0 && age < 1.0 ? 0.75 * (1.0 - age) : 0.0;
+			wide = PUFF_SIZE * (0.7 + age * 1.2);
+		}
+		vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), look));
+		VERTEX = shows > 0.0 ? middle + at + (right * VERTEX.x + cross(look, right) * VERTEX.y) * wide : vec3(0.0);
+	}
+	VERTEX = (VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float hash(vec2 p) {
+	vec3 at = fract(p.xyx * 0.1031);
+	at += dot(at, at.yzx + 33.33);
+	return fract((at.x + at.y) * at.z);
+}
+float noise(vec2 p) {
+	vec2 cell = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
+}
+// How far inside a flame of some size this is, below 0 outside of it
+float flame(float size, float speed) {
+	float time = air_time * haste + beat;
+	vec2 at = vec2(spot.x, spot.y / size);
+	float up = clamp(at.y, 0.0, 1.0);
+	float rising = noise(vec2(at.x * 2.4 + 7.0, at.y * 2.6 - time * speed)) - 0.5;
+	float fine = noise(vec2(at.x * 5.5, at.y * 5.0 - time * speed * 1.7)) - 0.5;
+	// It sways more the higher up it is
+	float x = at.x / size + (rising * 0.75 + fine * 0.45) * up + sin(time * 1.9 + at.y * 3.0) * 0.07 * up;
+	// Round at the bottom, widest low down, and pointed at the top, with tongues of different heights next to each other
+	float wide = 0.58 * sqrt(smoothstep(0.01, 0.2, at.y)) * pow(max(0.0, 1.0 - up), 0.85);
+	wide += (noise(vec2(at.x * 4.0 + 3.0, at.y * 1.6 - time * speed * 0.9)) - 0.5) * 0.42 * smoothstep(0.1, 0.55, up) * (1.0 - up * 0.6);
+	// Nothing at all past its ends
+	return wide - abs(x) - smoothstep(0.85, 1.0, at.y) * 0.5 - (1.0 - smoothstep(0.0, 0.03, at.y)) * 0.3;
+}
+float inside(float value) {
+	float soft = max(fwidth(value), 1e-4);
+	return smoothstep(-soft, soft, value);
+}
+
+void fragment() {
+	if (kind > 0.25) {
+		bool is_ember = kind < 0.75;
+		float round_edge = inside(1.0 - length(spot));
+		ALBEDO = unlit(is_ember ? EMBER : screen(linear_of(SMOKE) * daylight));
+		ALPHA = round_edge * shows * left_in_haze(-VERTEX.z);
+	} else {
+		float outer = inside(flame(0.95, 1.5));
+		if (outer <= 0.0) discard;
+		// The outer half of the bands goes along with the flame in the middle
+		float core = flame(0.5, 1.2);
+		vec3 color = mix(vec3(0.91, 0.32, 0.12), vec3(0.98, 0.5, 0.16), smoothstep(0.75, 0.1, spot.y));
+		color = mix(color, vec3(1.0, 0.67, 0.22), inside(flame(0.72, 1.35)));
+		color = mix(color, vec3(1.0, 0.86, 0.42), inside(core));
+		color = mix(color, vec3(1.0, 0.97, 0.78), inside(core - 0.2 - spot.y * 0.5));
+		ALBEDO = unlit(color);
+		ALPHA = outer * 0.95 * left_in_haze(-VERTEX.z);
+	}
+}
