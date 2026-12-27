@@ -24,6 +24,7 @@ func _test(on: bool) -> void:
 	if on == _is_open: return
 	_is_open = on
 	_level = 0
+	if is_instance_valid(_bar): _bar.value = 0
 	_has_failed = false
 	if not on: Ui.game.try_microphone(false)
 	else:
