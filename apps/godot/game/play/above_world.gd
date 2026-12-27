@@ -1,0 +1,64 @@
+class_name AboveWorld
+extends Control
+# Keeps names and whatever else belongs to a spot in the world over it, below the rest of the interface (labels.ts)
+
+# Labels stay this far past the sides of the picture, in pixels: half as wide as the widest one, and a bit
+const PAST := 200.0
+
+# For the interface: what's in them grows up and to both sides of a spot. In place of the name of whoever is close enough to do
+# something with, and above what there is to do right here.
+static var neighbor_slot := _slot()
+static var offer_slot := _slot()
+
+# Where each of them is in the world
+var _spots: Dictionary[Control, Vector3] = {}
+var _shown: Array[Control] = []
+
+static func _slot() -> Control:
+	var slot := Control.new()
+	slot.mouse_filter = MOUSE_FILTER_IGNORE
+	slot.visible = false
+	return slot
+
+func _init() -> void:
+	mouse_filter = MOUSE_FILTER_IGNORE
+	set_anchors_preset(PRESET_FULL_RECT)
+	clip_contents = true
+	add_child(neighbor_slot)
+	add_child(offer_slot)
+
+func _exit_tree() -> void:
+	# They are there for as long as the program, and the next one may take them
+	for slot in [neighbor_slot, offer_slot]: if slot.get_parent() == self: remove_child(slot)
+
+func add(label: Control) -> void:
+	label.visible = false
+	add_child(label)
+
+func take_out(label: Control) -> void:
+	_spots.erase(label)
+	label.queue_free()
+
+# Where it is from now on, or nowhere to be seen
+func place(label: Control, at: Vector3) -> void: _spots[label] = at
+func hide_label(label: Control) -> void:
+	_spots.erase(label)
+	label.visible = false
+
+func update(camera: Camera3D) -> void:
+	_shown.clear()
+	var from := camera.global_position
+	for label in _spots:
+		var at := _spots[label]
+		if camera.is_position_behind(at):
+			label.visible = false
+			continue
+		var on_screen := camera.unproject_position(at)
+		var is_in_picture := on_screen.x > -PAST and on_screen.x < size.x + PAST and on_screen.y > -PAST and on_screen.y < size.y + PAST
+		label.visible = is_in_picture
+		if not is_in_picture: continue
+		label.position = on_screen
+		_shown.append(label)
+	# Whoever is closer is in front
+	_shown.sort_custom(func(a: Control, b: Control) -> bool: return from.distance_squared_to(_spots[a]) > from.distance_squared_to(_spots[b]))
+	for i in _shown.size(): if _shown[i].z_index != i: _shown[i].z_index = i

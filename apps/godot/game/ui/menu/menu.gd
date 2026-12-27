@@ -146,6 +146,7 @@ func _page() -> Variant:
 		&"list": return H.view(GameList, { &"open": show_page, &"close": close }, fills)
 		&"character": return H.view(CharacterPage, { &"is_home": _is_home(), &"is_introducing": is_introducing, &"join": func() -> void: Ui.game.join(UiState.the.target) }, fills)
 		&"camps": return H.view(CampList, { &"join": join, &"make": show_page.bind(&"new-camp") if not _is_home() else Callable() }, fills)
+		&"settings": return H.view(SettingsPage, {}, fills)
 		&"account": return UiScroll.around(H.view(AccountPage))
 	return UiScroll.around(H.text("Soon"))
 

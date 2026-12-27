@@ -9,11 +9,21 @@ extends Resource
 @export var entries: Dictionary[String, Dictionary]
 # How far off the simpler triangles of all of them are, in metres
 @export var errors: PackedFloat32Array
+# What else is known about them, such as where the lights on a tree are
+@export var about: Dictionary
 # What is painted on some of them, one layer for each design
-@export var pictures: Texture2DArray
+@export var layers: Array[Image]
 # A single picture, for the face of a tree
 @export var picture: Texture2D
 
+var pictures: Texture2DArray:
+	get:
+		if not pictures and layers:
+			for layer in layers: layer.generate_mipmaps()
+			pictures = Texture2DArray.new()
+			pictures.create_from_images(layers)
+			layers = []
+		return pictures
 var _bytes: PackedByteArray
 var _at := 0
 var _made := {}

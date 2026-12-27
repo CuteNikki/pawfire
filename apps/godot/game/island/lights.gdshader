@@ -1,0 +1,49 @@
+shader_type spatial;
+render_mode skip_vertex_transform, unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, ambient_light_disabled, fog_disabled;
+// Small lights that shine by themselves and twinkle a little, each in its own time, with a soft glow around them that's added to
+// what's behind: fairy-lights.ts of Pawfire. Both are on one sheet that faces the camera. A copy's color is that of the light,
+// and INSTANCE_CUSTOM is the size of the bulb and of its glow in metres, when it twinkles, and which way it only shines, as a turn
+// around y, or -10 for all ways.
+#include "res://game/island/glowing.gdshaderinc"
+#include "res://game/island/see_through.gdshaderinc"
+global uniform float dark;
+
+// How much of their glow is left by day
+const float BY_DAY = 0.14;
+
+varying vec2 spot;
+varying flat vec3 bulb;
+varying flat vec3 glow;
+varying flat float core;
+
+void vertex() {
+	vec3 middle = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	float bulb_size = INSTANCE_CUSTOM.x;
+	float wide = max(INSTANCE_CUSTOM.y * 0.5, bulb_size);
+	core = bulb_size / wide;
+	spot = VERTEX.xy;
+	float beat = INSTANCE_CUSTOM.z;
+	float shown = 1.0 - hidden_at(-middle, 0.5, 0.0);
+	vec3 color = COLOR.rgb;
+	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat)) * shown;
+	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * 1.7 + beat)) * shown * 0.5;
+	if (INSTANCE_CUSTOM.w > -9.0) {
+		// Less and less from the side
+		vec3 way = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+		glow *= smoothstep(0.45, 0.95, dot(vec3(sin(INSTANCE_CUSTOM.w), 0.0, cos(INSTANCE_CUSTOM.w)), way));
+	}
+	// In front of its bulb, and of what that is in, which would hide half of it
+	middle *= 1.0 - 0.15 / max(0.5, -middle.z);
+	VERTEX = shown > 0.0 ? middle + vec3(VERTEX.xy * wide, 0.0) : vec3(0.0);
+}
+
+void fragment() {
+	float away = length(spot);
+	float left = left_in_haze(-VERTEX.z);
+	vec3 around = screen(glow * pow(max(1.0 - away, 0.0), 2.4));
+	float soft = fwidth(away);
+	float inside = 1.0 - smoothstep(core - soft, core + soft, away);
+	if (core <= 0.0) inside = 0.0;
+	ALBEDO = unlit((around * (1.0 - inside) + screen(bulb) * inside) * left);
+	ALPHA = inside * left;
+}
