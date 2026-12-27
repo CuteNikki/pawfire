@@ -1092,13 +1092,12 @@ toonShade = below(${(NECK_HEIGHT + 0.004).toFixed(4)}, spot.y);`,
   },
   body: {
     needs: FUR,
-    color: furColor(`// The belly, up to the chin
+    color: furColor(`// The belly, up into the head
 toLight = melt(
   ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)),
   ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
 // Shade under the chin, where the coat goes on without the belly
 toonShade = p.z < -0.2 ? 1.0 : below(${(NECK_HEIGHT - 0.055).toFixed(4)} + p.x * p.x * 1.2, p.y);
-toLight = max(toLight, p.y - ${NECK_HEIGHT.toFixed(4)});
 toLight = min(toLight, distance(p, tailEnd.xyz) - tailEnd.w);
 // Feet and the tip of the tail, unless that is light
 toPaws = max(p.y - 0.1, -0.16 - p.z);

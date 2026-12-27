@@ -537,7 +537,7 @@ const WOOL = join(
 const WOOL_MELT = 0.012;
 export const WOOLLY_SKULL = join(WOOL_MELT, SKULL, mirrored(WOOL));
 
-const HEADS: Record<Species, HeadShape> = {
+export const HEADS: Record<Species, HeadShape> = {
   cat: {
     // From a straight line across their base up
     ...pointedEar(CAT_EAR, (x, y) => 0.325 - Math.abs(x) * 0.5 - y, [
