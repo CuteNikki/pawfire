@@ -180,11 +180,12 @@ func finish(kind: Kind) -> void:
 
 # Tries spots until there are `count` of them. `put` adds one, or returns false to try another spot.
 func scatter(kind: Kind, count: int, put: Callable) -> void:
+	if pause.is_due(): await pause.over()
 	var left := count * 20
 	while left > 0 and kind.crowd.count < count:
 		left -= 1
 		put.call()
-		if left % 32 == 0 and pause.is_due(): await pause.over()
+		if left % 8 == 0 and pause.is_due(): await pause.over()
 	await finish(kind)
 
 func _bushes(name: StringName, taken: Array[Beds.Bed]) -> void:

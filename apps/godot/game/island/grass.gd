@@ -65,6 +65,7 @@ func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 		var x := (random.next() - 0.5) * SQUARE
 		var z := (random.next() - 0.5) * SQUARE
 		tufts.append_array([c, 0, s, x, 0, 1, 0, 0, -s, 0, c, z, random.next(), random.between(0.65, 0.95), random.between(0.9, 1.12), numbers[i]])
+		if i % 128 == 0 and pause.is_due(): await pause.over()
 	if pause.is_due(): await pause.over()
 	for level in LEVELS:
 		var copies := MultiMesh.new()
