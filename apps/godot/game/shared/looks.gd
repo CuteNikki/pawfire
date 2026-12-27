@@ -148,18 +148,31 @@ const EMOTE_SECONDS := {
 	hug = 4.2,
 }
 
-# What came later. Looks from before then, and games that are still open from before then, don't have it.
+# What came later. Looks from before then, and games and servers from before then, don't have it.
 const LATER := { glasses = "none", glassesColor = "coal" }
 
-# Reads a look someone sent or saved, or returns an empty one if any part of it isn't one of the options
-static func parse_look(value: Variant) -> Dictionary:
+# A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
+# there wasn't yet. Everything that a server says goes through this, see `read_looks`.
+static func known_look(value: Dictionary) -> Dictionary:
 	var look := {}
-	if not value is Dictionary: return look
 	for part: String in OPTIONS:
-		var picked: Variant = value.get(part, LATER.get(part))
-		if not (picked is String and picked in OPTIONS[part]): return {}
-		look[part] = picked
+		var picked: Variant = value.get(part)
+		look[part] = picked if picked is String and picked in OPTIONS[part] else LATER.get(part, OPTIONS[part][0])
 	return look
+
+# Has every look in what a server says be one that can be drawn
+static func read_looks(said: Variant) -> void:
+	if said is Array: for one: Variant in said: read_looks(one)
+	if not said is Dictionary: return
+	for key: Variant in said:
+		if key is String and key == "look" and said[key] is Dictionary: said[key] = known_look(said[key])
+		else: read_looks(said[key])
+
+# Reads a look someone sent or saved, or returns an empty one if it isn't one. What a newer game made only lacks what isn't known here.
+static func parse_look(value: Variant) -> Dictionary:
+	if not value is Dictionary: return {}
+	for part: String in OPTIONS: if not value.get(part, LATER.get(part)) is String: return {}
+	return known_look(value)
 
 # Whether two cats look just the same
 static func is_same_look(a: Dictionary, b: Dictionary) -> bool:

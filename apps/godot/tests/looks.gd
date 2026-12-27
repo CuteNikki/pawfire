@@ -7,6 +7,7 @@ func run() -> void:
 	for one: Dictionary in wanted.parsed:
 		is_equal(Looks.parse_look(one.value), or_empty(one.look), "look %s" % str(one.value))
 		is_equal(Looks.parse_saved_look(one.value), or_empty(one.saved), "saved look %s" % str(one.value))
+		if one.known: is_equal(Looks.known_look(one.value), one.known, "known look %s" % str(one.value))
 	for one: Array in wanted.lyings: is_equal([one[0], Looks.lie_down(one[0]), Looks.is_lying(one[0]), Looks.is_lasting(one[0])], one, "lying")
 	for one: Dictionary in wanted.catches:
 		var caught := Fish.pick_catch(PawRandom.new(int(one.seed)).next)

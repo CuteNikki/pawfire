@@ -18,7 +18,7 @@ const broken = () => {
 const parsed = [old, { ...old, cheeks: 'blush', neckColor: 'cherry' }, { ...old, floatie: 'sun' }, ...JUNK, ...Array.from({ length: 200 }, broken)]
   // As it's sent, where what's undefined isn't there at all
   .map((value) => JSON.parse(JSON.stringify(value ?? null)))
-  .map((value) => ({ value, look: shared.parseLook(value), saved: shared.parseSavedLook(value) }));
+  .map((value) => ({ value, look: shared.parseLook(value), saved: shared.parseSavedLook(value), known: typeof value === 'object' && value && !Array.isArray(value) ? shared.knownLook(value) : null }));
 
 const lyings = [null, ...shared.EMOTES, ...shared.LYING].map((emote) => [emote, shared.lieDown(emote as any), shared.isLying(emote as any), shared.isLasting(emote as any)]);
 const catches = Array.from({ length: 300 }, (_, seed) => {

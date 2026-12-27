@@ -88,6 +88,8 @@ func hear(event: Dictionary, now: float) -> void:
 	if event.type == "welcome":
 		was_welcomed = true
 		tries = 0
+	# These come all the time, and have none
+	if event.type != "moves": Looks.read_looks(event)
 	heard.emit(event, now)
 
 func closed(code: int, why := "") -> void:
