@@ -46,8 +46,10 @@ func _init(its_world: World) -> void:
 	_own_controls = world.controls
 	_take_over(legs)
 
-# The player has their legs back
-func end() -> void: _take_over(_own_controls)
+# The player has their legs back, and nothing on them of the weather they were in
+func end() -> void:
+	_take_over(_own_controls)
+	world.me.animal.wet.dry()
 
 func _take_over(controls: Controls) -> void:
 	world.controls = controls

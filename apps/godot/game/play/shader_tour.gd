@@ -68,6 +68,7 @@ func run() -> void:
 	world.heaven.weather_now = WeatherNow.new()
 	world.heaven.season_now = SeasonNow.new()
 	await world.get_tree().create_timer(SETTLES).timeout
+	world.me.animal.wet.dry()
 	AudioServer.set_bus_mute(0, is_mute)
 	var file := FileAccess.open(DONE, FileAccess.WRITE)
 	if file: file.store_string(_about())
