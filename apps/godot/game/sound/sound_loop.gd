@@ -30,6 +30,7 @@ func set_volume(volume: float, place := Vector3.ZERO) -> void:
 
 # How loud it is right now
 func volume() -> float: return _volume
+func name() -> StringName: return _name
 
 func step(seconds: float) -> void:
 	var wanted := _wanted if _wanted > Sounds.SMALL and not _sounds.is_silenced(_name) else 0.0

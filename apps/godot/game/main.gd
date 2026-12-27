@@ -44,6 +44,7 @@ func _ready() -> void:
 	# Lets tests put the player and the camera where they want: tools/pair.ts
 	if "--puppet" in OS.get_cmdline_user_args(): add_child(load("res://tests/puppet.gd").new(world))
 	if FrameReport.is_wanted(): add_child(FrameReport.new())
+	if SoundLog.is_wanted(): add_child(SoundLog.new())
 	Settings.the.changed.connect(_follow_setting)
 	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))

@@ -278,3 +278,7 @@ func _ease_volumes(seconds: float) -> void:
 func start_loop(one: SoundLoop) -> void:
 	if not one in _loops: _loops.append(one)
 func end_loop(one: SoundLoop) -> void: _loops.erase(one)
+func loops_heard() -> Array[StringName]:
+	var heard: Array[StringName] = []
+	for one in _loops: if one.volume() > SMALL and not one.name() in heard: heard.append(one.name())
+	return heard
