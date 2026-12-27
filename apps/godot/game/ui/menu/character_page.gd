@@ -64,13 +64,21 @@ func _all_presets() -> Variant:
 func render() -> Variant:
 	var state := UiState.the
 	var target: String = "the camp" if state.target and not state.target.name else state.target.get("name", Camps.EVERYONES_CAMP.name)
+	# On a phone on its side they are next to each other, or there's hardly any room left to pick something
+	const FLAT := 480.0
+	var is_flat := Ui.size.y < FLAT
+	var wide := 0 if is_flat and props.is_introducing else H.FILL
+	var tool := func(words: String, icon: StringName, on_press: Callable) -> Dictionary:
+		return H.button("" if wide == 0 else words, &"Outline", on_press, { &"icon": icon, &"size_flags_horizontal": wide, &"accessibility_name": words, &"tooltip_text": words if wide == 0 else "" })
+	var tools := [
+		H.made(tool.call("Presets", &"cat", _open_presets), func(button: UiButton) -> void: _presets = button),
+		tool.call("Surprise me", &"dices", func() -> void: Ui.game.change_look(Looks.random_look())),
+	]
+	var join: Variant = H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() }) if props.is_introducing else null
 	return H.column([
 		_name_field() if props.is_home else null,
 		H.view(LookEditor, {}, { &"size_flags_vertical": H.FILL }),
-		H.row([
-			H.made(H.button("Presets", &"Outline", _open_presets, { &"icon": &"cat", &"size_flags_horizontal": H.FILL }), func(button: UiButton) -> void: _presets = button),
-			H.button("Surprise me", &"Outline", func() -> void: Ui.game.change_look(Looks.random_look()), { &"icon": &"dices", &"size_flags_horizontal": H.FILL }),
-		]),
+		H.row(tools + ([join] if is_flat else [])),
 		H.text(state.error, &"Problem") if props.is_introducing and state.error else null,
-		H.button("Joining..." if state.phase == &"joining" else "Join " + target, &"Primary", _join, { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": not _can_join() }) if props.is_introducing else null,
+		join if not is_flat else null,
 	], 12 if Ui.is_small() else 16)
