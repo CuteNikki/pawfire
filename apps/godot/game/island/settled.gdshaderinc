@@ -35,6 +35,16 @@ vec3 snowy(vec3 color, float faces, vec3 at, float steep) {
 	return mix(color, SNOW, settled_above(faces - least));
 }
 
+// For flat sides, such as those of a rock: `cap` is how much a corner would face up if the shape was round, for the snow to end
+// at one line around it, instead of covering some of its sides and leaving out others
+vec3 snow_rounded(vec3 color, vec3 at, float cap, float steep) {
+	if (snow_cover <= 0.0) return color;
+	// Not so rough that there are holes in it, or patches next to it
+	float rough = settled_noise(at.xz * 2.6 + at.y * 1.7) * 0.3 + settled_noise(at.xz * 7.0) * 0.07;
+	float least = mix(1.25, steep, snow_cover) + rough - 0.2;
+	return mix(color, SNOW, settled_above(cap - least));
+}
+
 // For steep trees: snow lies on each layer of branches from the top down, by the `cap` of a corner, which is 1 up there
 vec3 snow_capped(vec3 color, float faces, vec3 at, float cap) {
 	if (snow_cover <= 0.0) return color;

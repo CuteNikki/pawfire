@@ -25,7 +25,7 @@ const FLAT := 0.5
 const BELOW_FEET := 0.05
 # Whom it helps to aim at: this far away in metres, and this far beside where the player looks, in radians and metres, but never
 # further to the side than this
-const HELP_FAR := 13.0
+const HELP_FAR := 24.0
 const HELP_ASIDE := 0.13
 const HELP_WIDE := 0.5
 const HELP_MOST := 1.0
@@ -40,12 +40,12 @@ const STEEP_SHARE := 0.75
 const STEEP_LEAST := -0.35
 const STEEP_MOST := 0.95
 # How often it's worked out whether one touches someone, in seconds of its flight, however long the frame was
-const TOUCHES := 0.008
+const TOUCHES := 0.006
 # How it turns, in radians a second
 const TURNS := Vector3(9.0, 0.0, 6.0)
 # The dots that show where it would go, how far apart they are in seconds, and how much smaller the last ones are
-const DOTS := 14
-const DOTS_EVERY := 0.075
+const DOTS := 24
+const DOTS_EVERY := 0.06
 const DOTS_SIZE := 0.026
 const DOTS_SMALLER := 0.5
 # The ring around where it would land, how much bigger it is around the feet of someone, and how far above the ground, in metres

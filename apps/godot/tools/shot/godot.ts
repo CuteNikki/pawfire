@@ -49,6 +49,8 @@ for (const given of await read()) {
   for (let i = 0; i < 300 && !isReady && !isBroken; i++) await Bun.sleep(100);
   if (!isReady) console.log('It never said SHOT: see game/shot.gd');
   const [mine, theirs, both] = ['-godot', '-pawfire', ''].map((end) => `${ROOT}/build/shots/${given.name}${end}.png`) as [string, string, string];
+  // Only the game itself takes this away, not the scenes for tests
+  await page.addStyleTag({ content: '#loading { display: none }' });
   await page.screenshot({ path: mine });
   await page.close();
   if (existsSync(theirs)) {

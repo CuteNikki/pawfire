@@ -19,6 +19,9 @@ func run() -> void:
 	for rule: String in wanted.rules:
 		var values: Dictionary = Commands.RULES[rule].values
 		is_equal([Commands.RULES[rule].about, values.keys(), values.values()], [wanted.rules[rule].about, wanted.rules[rule].values.map(func(one: Array) -> String: return one[0]), wanted.rules[rule].values.map(func(one: Array) -> String: return one[1])], "rule " + rule)
+	for one: Array in wanted.history.edits: is_equal(HistoryWords.edit(one[0]), one[1], "says %s" % one[0])
+	for one: Array in wanted.history.camp: is_equal(HistoryWords.camp_event(one[0]), one[1], "says %s" % one[0])
+	for one: Array in wanted.history.staff: is_equal(HistoryWords.staff_event(one[0]), one[1], "says %s" % one[0])
 	is_true(Commands.read("/seed new", []).seed >= 0, "a new island")
 	is_equal(Commands.times.here.change.zone, DeviceZone.find(), "the zone of this device")
 

@@ -1,8 +1,8 @@
 class_name SnowballRules
 # packages/shared/src/snowballs.ts: how snowballs fly. What one hits on its way is up to SnowballLanding, which needs the land.
 
-# How fast they are thrown and pulled down, in m/s and m/s^2
-const SPEED := 12.5
+# How fast they are thrown and pulled down, in m/s and m/s^2: 27 metres far at most where it's flat
+const SPEED := 17.0
 const GRAVITY := 11.0
 const RADIUS := 0.075
 # How long it takes to make one, and to throw it after that, in seconds
@@ -19,7 +19,7 @@ const CLOSE_ENOUGH := 2.2
 # Nobody throws one so far that it takes longer than this, in seconds
 const LONGEST_THROW := 5.0
 # How often it's worked out where one is, in seconds
-const TICK := 1.0 / 90
+const TICK := 1.0 / 120
 # A little more speed than there can be, for what gets lost on the way
 const SPEED_ROOM := 1.02
 # Above this there's snow on the ground, and further than this above that nobody reaches it, in metres

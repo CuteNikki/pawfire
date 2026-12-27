@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled, ambient_light_disabled, fog_disabled, blend_add, depth_draw_never, skip_vertex_transform;
-// Little lights at night. Where a copy is says where it lives, and its first number when it blinks.
+// Little lights at night. Where a copy is says where it lives, its first number when it blinks, and the next one how far it drifts.
 #include "res://game/sky/colors.gdshaderinc"
 
 global uniform float haze_near;
@@ -25,7 +25,7 @@ void vertex() {
 	// Lights up slowly, and is out for a while in between
 	float glow = smoothstep(0.1, 0.9, sin(time * 1.1 + beat * 7.0)) * strength;
 	float t = time * 0.35 + beat;
-	vec3 at = MODEL_MATRIX[3].xyz + vec3(sin(t) + sin(t * 1.7), sin(t * 1.3) * 0.45, cos(t * 0.9) + cos(t * 2.1)) * 0.55;
+	vec3 at = MODEL_MATRIX[3].xyz + vec3(sin(t) + sin(t * 1.7), sin(t * 1.3) * 0.45, cos(t * 0.9) + cos(t * 2.1)) * 0.55 * MODEL_MATRIX[1].x;
 	for (int i = 0; i < 4; i++) {
 		if (pushes_a[i].w < 0.5) continue;
 		vec3 away = at - pushes_a[i].xyz - vec3(0.0, MIDDLE, 0.0);

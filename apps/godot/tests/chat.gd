@@ -42,7 +42,7 @@ func field() -> void:
 	input.type("/help")
 	var before := session.chat.lines.size()
 	input.submit()
-	is_equal(session.chat.lines.size() - before, Commands.commands_for("", false).size(), "a line for each command")
+	is_equal(session.chat.lines.size() - before, Commands.commands_for("", false, false).size(), "a line for each command")
 	for i in 2: session.chat.fail("Twice the same")
 	is_true(session.chat.lines[-2].parts != session.chat.lines[-1].parts, "said once")
 	for i in 100: session.chat.add_line("", str(i))

@@ -8,6 +8,8 @@ const FOLDER := "res://made/characters/"
 ## How many meshes that nobody uses are kept.
 const KEPT := 48
 const EVERY := 12
+## Four numbers with half the bits.
+const OWN_BYTES := 8
 
 static var info: Dictionary = _load_info()
 static var _parts: Dictionary[String, CharacterPart] = {}
@@ -32,7 +34,16 @@ static func species(kind: String) -> Dictionary: return info.species[kind]
 static func covers(hat: String) -> bool: return info.hats[hat].covers
 
 
-## How far a head with a hat reaches in a direction, in metres.
+## The name of a hat as it sits on an animal: those that leave the top of a head free have another shape on wool.
+static func hat_on(look: Dictionary) -> String:
+	return look.hat + "-wool" if info.hats[look.hat].open and look.species in info.wool else look.hat
+
+
+## How big a hat leaves the ears, and how far it pushes them down, in metres.
+static func ear_room(look: Dictionary) -> Dictionary: return info.hats[look.hat].ears.get(look.species, { size = 1.0, down = 0.0 })
+
+
+## How far a head with a hat reaches in a direction, in metres. `hat` is its name on that animal.
 static func on_head(way: Vector3, hat: String) -> Vector3:
 	return way * Ways.between(info.crowns[hat], way)
 
@@ -43,11 +54,14 @@ static func lowest(part: String, placed: Transform3D) -> float:
 	return up.dot((info.low[part] as PackedVector3Array)[Ways.nearest(up)]) + placed.origin.y
 
 
-## What someone is made of: the names of the files.
+## What someone is made of: the names of the files, some with what covers a part of that.
 static func key_of(look: Dictionary, level: int) -> String:
-	var parts := PackedStringArray(["%s-body-%d" % [look.species, level], "%s-%s-%d" % [look.species, "covered" if covers(look.hat) else "bare", level]])
+	var body := "%s-body-%d" % [look.species, level]
+	if look.clothes != "none": body += "/" + look.clothes
+	var parts := PackedStringArray([body, "%s-covered-%d/%s" % [look.species, level, look.hat] if covers(look.hat) else "%s-bare-%d" % [look.species, level]])
 	if look.clothes != "none": parts.append("clothes-%s-%d" % [look.clothes, level])
-	if look.hat != "none": parts.append("hat-%s-%d" % [look.hat, level])
+	if look.hat != "none": parts.append("hat-%s-%d" % [hat_on(look), level])
+	if look.glasses != "none": parts.append("glasses-%s-%d" % [look.glasses, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
 	return " ".join(parts)
 
@@ -101,15 +115,28 @@ static func _join(key: String) -> ArrayMesh:
 	var weights := PackedFloat32Array()
 	var index := PackedInt32Array()
 	for name in key.split(" "):
-		var part := _part(name)
+		var part := _part(name.get_slice("/", 0))
+		var by := name.get_slice("/", 1) if "/" in name else ""
 		var from := positions.size()
-		positions.append_array(part.positions)
-		normals.append_array(part.normals)
-		own.append_array(part.own)
-		joints.append_array(part.joints)
-		weights.append_array(part.weights)
 		var at := index.size()
-		index.append_array(part.index)
+		if by:
+			var corners := part.under_corners[by]
+			for i in range(0, corners.size(), 2):
+				var first := corners[i]
+				var last := corners[i + 1]
+				positions.append_array(part.positions.slice(first, last))
+				normals.append_array(part.normals.slice(first, last))
+				own.append_array(part.own.slice(first * OWN_BYTES, last * OWN_BYTES))
+				joints.append_array(part.joints.slice(first * 4, last * 4))
+				weights.append_array(part.weights.slice(first * 4, last * 4))
+			index.append_array(part.under[by])
+		else:
+			positions.append_array(part.positions)
+			normals.append_array(part.normals)
+			own.append_array(part.own)
+			joints.append_array(part.joints)
+			weights.append_array(part.weights)
+			index.append_array(part.index)
 		if from: for i in range(at, index.size()): index[i] += from
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

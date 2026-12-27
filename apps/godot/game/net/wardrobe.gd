@@ -6,6 +6,7 @@ var session: Session
 # The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again
 var coats := Looks.SPECIES_COATS.duplicate()
 var hat_colors := Looks.HAT_COLORS.duplicate()
+var glasses_colors := Looks.GLASSES_COLORS.duplicate()
 var clothes_colors := Looks.CLOTHES_COLORS.duplicate()
 
 func _init(its_session: Session) -> void: session = its_session
@@ -26,6 +27,10 @@ func set_species(species: String) -> void:
 func set_hat(hat: String) -> void:
 	if session.look.hat != "none": hat_colors[session.look.hat] = parts_of(["hatColor", "hatPattern", "hatMark"])
 	change({ hat = hat }.merged(hat_colors[hat]))
+
+func set_glasses(glasses: String) -> void:
+	if session.look.glasses != "none": glasses_colors[session.look.glasses] = parts_of(["glassesColor"])
+	change({ glasses = glasses }.merged(glasses_colors[glasses]))
 
 func set_clothes(clothes: String) -> void:
 	if session.look.clothes != "none": clothes_colors[session.look.clothes] = parts_of(["clothesColor", "clothesPattern", "clothesMark"])

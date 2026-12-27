@@ -16,7 +16,7 @@ const { step, STANDING, isReachable, canFlyTo, isInFlight } = await import(join(
 const surfaces = await import(join(shared, 'surfaces.ts'));
 const { createRandom } = await import(join(shared, 'random.ts'));
 const { SEASONAL_KINDS } = await import(join(shared, 'props.ts'));
-const { landingOf, hasSnow } = await import(join(shared, 'snowballs.ts'));
+const { landingOf, hasSnow, SNOWBALL } = await import(join(shared, 'snowballs.ts'));
 const { hasFish } = await import(join(shared, 'fish.ts'));
 const exact = await import(join(shared, 'exact.ts'));
 
@@ -178,10 +178,10 @@ function throwBalls(land: Land, sheet: Sheet, random: () => number) {
     const [x, z] = [at.x + random() * 6 - 3, at.z + random() * 6 - 3];
     const from = { x: Math.fround(x), y: Math.fround(land.terrainHeight(x, z) + 0.95), z: Math.fround(z) };
     const [turn, up] = [random() * Math.PI * 2, random() * 1.2 - 0.1];
-    const flat = Math.cos(up) * 12.5;
+    const flat = Math.cos(up) * SNOWBALL.speed;
     const velocity = {
       x: Math.fround(Math.sin(turn) * flat),
-      y: Math.fround(Math.sin(up) * 12.5),
+      y: Math.fround(Math.sin(up) * SNOWBALL.speed),
       z: Math.fround(Math.cos(turn) * flat),
     };
     const { time, at: end, hit } = landingOf(land, { from, velocity });

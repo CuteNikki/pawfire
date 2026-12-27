@@ -3,7 +3,7 @@ class_name People
 
 const PICTURE := 40.0
 const BLOCK_QUESTION := "Block {name}? They can't come to your camp, talk to you, pat or hug you, or ask to be friends then. They aren't told."
-const ROLES := { moderator = { name = "Moderator", icon = &"shield" }, developer = { name = "Developer", icon = &"shield-check" } }
+const ROLES := { moderator = { name = "Game moderator, for the whole game", icon = &"shield" }, developer = { name = "Developer, for the whole game", icon = &"shield-check" } }
 
 # `one` has a name and a look. `more` may have a `mark` beside the name, their `status`, `buttons` at the end and what's `below`.
 static func row(one: Dictionary, more := {}) -> Dictionary:
@@ -24,17 +24,23 @@ static func row(one: Dictionary, more := {}) -> Dictionary:
 static func name_of(name: String, kind := &"BoldLarge") -> Dictionary:
 	return H.label(name, kind, { &"size_flags_horizontal": H.FILL, &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS })
 
-static func badge(icon: StringName, words: String) -> Dictionary:
-	return H.icon(icon, 16, &"primary", { &"tooltip_text": words, &"mouse_filter": Control.MOUSE_FILTER_PASS, &"accessibility_name": words })
+static func badge(icon: StringName, words: String, color := &"primary") -> Dictionary:
+	return H.icon(icon, 16, color, { &"tooltip_text": words, &"mouse_filter": Control.MOUSE_FILTER_PASS, &"accessibility_name": words })
 
-# Shows who really looks after the game, as anyone can call themselves that
-static func role_badge(role: Variant) -> Variant: return badge(ROLES[role].icon, ROLES[role].name) if role else null
+# Shows who really looks after the whole game, as anyone can call themselves that: a light shield in a filled circle
+static func role_badge(role: Variant) -> Variant:
+	if not role: return null
+	var words: String = ROLES[role].name
+	return H.panel(&"GameBadge", H.icon(ROLES[role].icon, 14, &"card"), { &"tooltip_text": words, &"accessibility_name": words, &"size_flags_vertical": H.MIDDLE })
+
+# Shows whom the owner of this camp has picked to help with it: a green tent, which is nothing like the shield
+static func camp_badge() -> Dictionary: return badge(&"tent", "Camp moderator, only at this camp", &"name-green")
 
 static func small(words: String, on_press: Callable, more := {}) -> Dictionary:
-	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0 })
+	return H.button(words, more.get(&"kind", &"Outline"), on_press, { &"least": Vector2(0, 32), &"size_flags_horizontal": more.get(&"flags", H.FILL), &"is_off": more.get(&"is_off", false), &"size_flags_vertical": H.MIDDLE, &"size_flags_stretch_ratio": words.length() + 5.0, &"accessibility_name": more.get(&"label", words) })
 
-# For the end of a row
-static func short(words: String, on_press: Callable, is_off := false) -> Dictionary: return small(words, on_press, { &"flags": 0, &"is_off": is_off })
+# For the end of a row. `label` is what it does to whom, for those who can't see the row.
+static func short(words: String, on_press: Callable, is_off := false, label := words) -> Dictionary: return small(words, on_press, { &"flags": 0, &"is_off": is_off, &"label": label })
 
 static func more_button(name: String, on_press: Callable) -> Dictionary:
 	return H.button("", &"IconButton", on_press, { &"icon": &"ellipsis", &"tooltip_text": "More", &"accessibility_name": "More about " + name })
