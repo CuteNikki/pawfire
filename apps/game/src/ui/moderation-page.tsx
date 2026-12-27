@@ -274,7 +274,7 @@ function PickGameModerator({ playing }: Pick<ModerationAnswer, 'playing'>) {
     <div className='grid gap-3'>
       <Input
         aria-label='Search players with an account'
-        placeholder='Who plays right now, with an account'
+        placeholder='Players with an account'
         value={search}
         autoComplete='off'
         onChange={({ target }) => setSearch(target.value)}
