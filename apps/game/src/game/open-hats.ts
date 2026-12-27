@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { onHead, type OpenHat } from './cat-shapes';
 import { ball, cut, join, markFolds, sculpt, stick, type Field } from './sculpt';
-import { dot, fluff, grow, keep, piece, sculptOnHead, Seat, spikes, thinLine, towards, wire } from './sewing';
+import { dot, fluff, grow, keep, patch, piece, Seat, spikes, thinLine, towards, wire } from './sewing';
 import type { HatShape } from './wardrobe';
 
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
@@ -54,7 +54,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     };
   },
   party: (head) => {
-    const place = seat(head, 68, 0.26);
+    const place = seat(head, 68, 0.36);
     const [foot, tip, low, high] = [0.096, 0.014, -0.03, 0.235];
     /** How wide it is that high up. */
     const wide = (y: number) => foot + ((tip - foot) * (y - low)) / (high - low);
@@ -62,7 +62,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     // Folded paper around its foot
     const ruffle: Field = (x, y, z) => {
       const wave = sin(atan2(x, z) * 11);
-      return (hypot(hypot(x, z) - 0.092 - wave * 0.006, (y - 0.002 - wave * 0.004) * 0.9) - 0.019) * 0.8;
+      return (hypot(hypot(x, z) - 0.092 - wave * 0.005, (y - 0.004) * 0.9) - 0.02) * 0.8;
     };
     const pompom: Field = (x, y, z) => hypot(x, y - high - 0.012, z) - 0.043 - fluff(x, y, z) * 0.8;
     const rows = [
@@ -74,7 +74,7 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
       field: place.placed(join(0.01, cone, pompom)),
       pieces: () => [
         piece(place.sculpt(cone, [-0.13, -0.05, -0.13], [0.13, 0.27, 0.13], 0.011), 'plain'),
-        piece(place.sculpt(ruffle, [-0.14, -0.04, -0.14], [0.14, 0.05, 0.14], 0.0095), 'mark'),
+        piece(thinLine(place.sculpt(ruffle, [-0.14, -0.05, -0.14], [0.14, 0.05, 0.14], 0.0095), 0.35), 'mark'),
         piece(place.sculpt(pompom, [-0.08, 0.17, -0.08], [0.08, 0.33, 0.08], 0.0095), 'mark'),
         ...rows.flatMap(([y, by, size]) =>
           [0, 1, 2, 3].map((i) => {
@@ -88,13 +88,14 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     };
   },
   crown: (head) => {
-    const place = seat(head, 66, 0.22);
+    const place = seat(head, 66, 0.34);
     const wide = (y: number) => 0.112 + y * 0.16;
     /** A band with five points. */
     const gold: Field = keep(
       (x, y, z) => (abs(hypot(x, z) - wide(y)) - 0.009) * 0.95,
       (x, y, z) => (y - 0.05 - spikes(atan2(x, z), 5) * 0.062) * 0.7,
-      (_, y) => -0.065 - y,
+      // Its foot is deep in the fur all around, or there would be bits of a line where it isn't
+      (_, y) => -0.07 - y,
     );
     const around = (i: number, y: number, by = 0) => {
       const angle = ((i + by) / 5) * TURN;
@@ -103,15 +104,14 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     return {
       field: place.placed((x, y, z) => max(hypot(x, z) - 0.12, y - 0.1, -y - 0.04)),
       pieces: () => [
-        piece(thinLine(place.sculpt(gold, [-0.16, -0.08, -0.16], [0.16, 0.13, 0.16], 0.0085), 0.6), 'plain'),
-        piece(
+        piece(thinLine(place.sculpt(gold, [-0.16, -0.09, -0.16], [0.16, 0.13, 0.16], 0.0085), 0.6), 'plain'),
+        patch(
           place.sculpt(
             keep(grow(gold, 0.006), (_, y) => abs(y + 0.004) - 0.011),
             [-0.16, -0.04, -0.16],
             [0.16, 0.03, 0.16],
             0.009,
           ),
-          'dark',
         ),
         ...[0, 1, 2, 3, 4].flatMap((i) => {
           const [out, far, y] = around(i, 0.115);
@@ -143,23 +143,27 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
     };
   },
   antennae: (head) => {
-    /** From ear to ear, in front of them. */
-    const band = keep(
-      grow(head, 0.016),
-      (_, y, z) => abs(z - 0.125 + y * 0.08) - 0.015,
-      (_, y) => 0.1 - y,
-    );
+    /** From one side to the other in front of the ears, over whatever bumps there are, and into the fur at its ends. */
+    const over = (aside: number) => {
+      const way = (by: number) => {
+        const angle = ((aside + by) * PI) / 180;
+        return new THREE.Vector3(sin(angle), cos(angle), 0.5).normalize();
+      };
+      const far = max(...[-14, -7, 0, 7, 14].map((by) => onHead(way(by), head).length()));
+      return way(0).multiplyScalar(far + (abs(aside) > 90 ? -0.03 : 0.003));
+    };
+    const band = [-98, -84, -56, -28, 0, 28, 56, 84, 98].map(over);
     const stalks = [-1, 1].map((side) => {
-      const out = towards(side * 34, 66);
-      const at = onHead(out, head);
+      const at = over(side * 24);
       const bend = (x: number, y: number, z: number) => at.clone().add(new THREE.Vector3(x * side, y, z));
       return [bend(0, -0.01, 0), bend(0.012, 0.055, 0.008), bend(0.035, 0.1, 0.02), bend(0.07, 0.13, 0.034)];
     });
     const ends = stalks.map((stalk) => stalk.at(-1) as THREE.Vector3);
     return {
-      field: (x, y, z) => min(band(x, y, z), ...ends.map((at) => hypot(x - at.x, y - at.y, z - at.z) - 0.04)),
+      field: (x, y, z) => min(...ends.map((at) => hypot(x - at.x, y - at.y, z - at.z) - 0.04)),
       pieces: () => [
-        piece(sculptOnHead(band, 0.0105), 'plain'),
+        // A line would only be there in bits, where it's off the fur
+        piece(thinLine(wire(band, 0.018), 1), 'plain'),
         ...stalks.map((stalk) => piece(wire(stalk, 0.0105), 'plain')),
         ...ends.map(({ x, y, z }) => piece(new THREE.SphereGeometry(0.04, 18, 12).translate(x, y, z), 'mark')),
       ],
