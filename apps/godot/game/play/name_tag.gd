@@ -123,10 +123,11 @@ func _bubble(parts: Array, seconds: float, kind: StringName) -> Bubble:
 	if kind in ICONS: words.add_object(kind, Vector2(ICON, ICON) * Ui.text_scale + Vector2(GAP, 0), INLINE_ALIGNMENT_CENTER)
 	for part: Dictionary in parts: words.add_string(part.text, UiFonts.of(&"sans", 800 if part.mention else 600), text_size())
 	var most := widest() - BUBBLE_PAD.x * 2
-	if words.get_non_wrapped_size().x > most: words.width = most
-	else: words.width = ceilf(words.get_non_wrapped_size().x) + 1.0
+	words.width = most
+	# As wide as its longest line, which the others are in the middle of
+	words.width = minf(ceilf(words.get_size().x) + 1.0, most)
 	bubble.words = words
-	bubble.size = words.get_size() + BUBBLE_PAD * 2
+	bubble.size = Vector2(words.width, words.get_size().y) + BUBBLE_PAD * 2
 	bubble.kind = kind
 	bubble.left = seconds
 	return bubble
@@ -174,10 +175,10 @@ func _draw_bubble(bubble: Bubble, bottom: float) -> float:
 	draw_style_box(_box(Ui.color(colors[0]), roundi(bubble.size.y / 2.0) if bubble.kind == &"warning" else CORNER, true), Rect2(at, bubble.size))
 	bubble.words.draw(get_canvas_item(), at + BUBBLE_PAD, Ui.color(colors[1]))
 	if bubble.kind in ICONS:
-		var spot := bubble.words.get_line_object_rect(0, bubble.kind)
-		# From the line's baseline, unlike the paragraph
-		var icon_at := at + BUBBLE_PAD + Vector2(spot.position.x, spot.position.y + bubble.words.get_line_ascent(0))
-		draw_texture_rect(UiIcon.of(ICONS[bubble.kind]), Rect2(icon_at, Vector2.ONE * ICON * Ui.text_scale), false, Ui.color(&"whisper-foreground" if bubble.kind == &"whisper" else &"white"))
+		# In the middle of the first line
+		var side := ICON * Ui.text_scale
+		var spot := Vector2(bubble.words.get_line_object_rect(0, bubble.kind).position.x, (bubble.words.get_line_size(0).y - side) / 2.0)
+		draw_texture_rect(UiIcon.of(ICONS[bubble.kind]), Rect2(at + BUBBLE_PAD + spot, Vector2.ONE * side), false, Ui.color(&"whisper-foreground" if bubble.kind == &"whisper" else &"white"))
 	return at.y
 
 func _draw_meter(middle: Vector2, wide: float) -> void:
