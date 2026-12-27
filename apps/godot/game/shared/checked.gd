@@ -19,6 +19,8 @@ static func one_of(value: Variant, options: Array, otherwise: Variant = null) ->
 
 static func is_same_value(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int): return a == b
+	# Keys of dictionaries written in code are StringNames, and those from JSON aren't
+	if (a is String or a is StringName) and (b is String or b is StringName): return String(a) == String(b)
 	return typeof(a) == typeof(b) and a == b
 
 # The same all the way down, no matter which numbers are whole and which are floats

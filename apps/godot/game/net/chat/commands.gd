@@ -1,0 +1,406 @@
+class_name Commands
+# apps/game/src/commands.ts: what can be typed into the chat after a slash, and what a line of it could become.
+#
+# Someone is { id, name, friend: the id of the friendship, for writing to them wherever they go, if they are a friend }.
+# A circle is those the player has something to do with, wherever they are:
+#   friends, asking, blocked
+#   elsewhere: friends who are somewhere else
+#   invites: those who want the player in their party
+#   party: the others in it
+#   role: what the player is in their party, "leader", "member" or nothing
+#   staff: whether they look after the whole game, "moderator", "developer" or nothing
+#   isPublic: whether anyone can join their party
+#   inMenu: whether they aren't at a camp yet
+
+const NOBODY := { friends = [], asking = [], blocked = [], elsewhere = [], invites = [], party = [], role = "", staff = "", isPublic = false, inMenu = false }
+
+# What can be done about friends
+const FRIEND_WORDS := {
+	add = "Asks someone at the camp",
+	accept = "Says yes to someone who asks",
+	decline = "Says no, without telling them",
+	remove = "Ends it",
+	list = "Who is online, and where",
+}
+# What can be done about parties
+const PARTY_WORDS := {
+	create = "Starts one",
+	invite = "Asks someone here, or a friend",
+	join = "Goes into someone's party",
+	decline = "Says no to an invitation",
+	leave = "You go on without them",
+	public = "Anyone can join",
+	private = "Only for those with an invite",
+	warp = "Brings everyone to your camp",
+	promote = "Someone else leads",
+	kick = "Takes someone out",
+	disband = "Ends it for everyone",
+	list = "Who is in it, and where",
+}
+# Those that aren't about anyone
+const ALONE: Array[String] = ["create", "leave", "public", "private", "warp", "disband", "list"]
+# Other names for them
+const PARTY_ALIASES := { accept = "join" }
+
+# `needs` is what comes after it, `short` another name, and either may be empty
+const COMMANDS: Array[Dictionary] = [
+	{ name = "whisper", short = "w", needs = "@name message", about = "Only they can read it, and friends anywhere" },
+	{ name = "friend", short = "friends", needs = "add @name", about = "Who is online, or adds and removes someone" },
+	{ name = "party", short = "p", needs = "invite @name", about = "Stays together, across camps" },
+	{ name = "partychat", short = "pc", needs = "message", about = "Only your party can read it" },
+	{ name = "mute", short = "", needs = "@name", about = "You don't hear their voice" },
+	{ name = "unmute", short = "", needs = "@name", about = "You hear them again" },
+	{ name = "block", short = "", needs = "@name", about = "They can't come to your camp or talk to you" },
+	{ name = "unblock", short = "", needs = "name", about = "Lets them again" },
+	{ name = "report", short = "", needs = "@name", about = "Tells the moderators about them" },
+	{ name = "time", short = "", needs = "night, 18:30, Berlin", about = "What time it is, or changes it" },
+	{ name = "weather", short = "", needs = "rain, aurora, stop, go", about = "What the weather is, or changes it" },
+	{ name = "season", short = "", needs = "fall, winter, stop, go", about = "Which season it is, or changes it" },
+	{ name = "gamerules", short = "gamerule", needs = "dayMinutes 40", about = "What changes by itself, and how fast" },
+	{ name = "seed", short = "", needs = "new, 123456", about = "Which island this is, or goes to another one" },
+	{ name = "respawn", short = "stuck", needs = "", about = "Takes you back to the fire" },
+	{ name = "help", short = "", needs = "", about = "Shows this list" },
+	{ name = "fly", short = "", needs = "", about = "Starts or stops flying" },
+	{ name = "vanish", short = "", needs = "", about = "Nobody sees you, or everyone again" },
+	{ name = "goto", short = "tp", needs = "@name", about = "Takes you to them" },
+	{ name = "bring", short = "", needs = "@name", about = "Brings them to you" },
+	{ name = "moderate", short = "mod", needs = "@name", about = "Warns, kicks or bans them" },
+	{ name = "announce", short = "", needs = "message", about = "Everyone who plays reads it" },
+]
+# Those only for who looks after the game, and the least it takes
+const STAFF := { fly = "moderator", vanish = "moderator", goto = "moderator", bring = "moderator", moderate = "moderator", announce = "developer" }
+# What works in the menu too, as it isn't about a camp
+const ANYWHERE: Array[String] = ["whisper", "friend", "party", "partychat", "unblock", "help"]
+
+# What can be said instead of an hour, and what it does. `here` is the time zone of the player.
+static var times := {
+	sunrise = { change = { hour = 6 }, about = "6:00" },
+	day = { change = { hour = 12 }, about = "12:00" },
+	sunset = { change = { hour = 19.5 }, about = "19:30" },
+	night = { change = { hour = 23 }, about = "23:00" },
+	here = { change = { zone = DeviceZone.find() }, about = "Your own time zone, for everyone" },
+	stop = { change = { moves = false }, about = "It stays what it is" },
+	go = { change = { moves = true }, about = "It goes on" },
+}
+# What the weather can be, and whether it changes by itself
+const SKIES := {
+	clear = "Sun, or stars",
+	cloudy = "Mostly clouds",
+	rain = "Better get into a tent",
+	storm = "Rain and lightning",
+	fog = "Can't see far",
+	snow = "It settles on everything",
+	blizzard = "Snow, and a storm that howls",
+	aurora = "A clear night with northern lights",
+	stop = "It stays what it is",
+	go = "It comes and goes by itself",
+}
+# The same for the season
+static var year := year_words()
+
+const SWITCH := { on = "It changes by itself", off = "It stays what it is" }
+# What each rule is about, and what it can be. Other numbers work too.
+const RULES := {
+	timeCycle = { about = "Whether time goes on", values = SWITCH },
+	dayMinutes = { about = "How long a day takes", values = { "10": "Quick", "20": "The usual", "60": "An hour", "1440": "As long as a real one" } },
+	weatherCycle = { about = "Whether the weather changes", values = SWITCH },
+	weatherMinutes = { about = "How long weather lasts", values = { "2": "Quick", "5": "The usual", "20": "As long as a usual day" } },
+	seasonCycle = { about = "Whether seasons change", values = SWITCH },
+	seasonDays = {
+		about = "How many days a season has",
+		values = { "1": "A new one every day", "3": "Quick", "7": "A week at the camp", "calendar": "The same as outside" },
+	},
+	auroras = {
+		about = "How often there are northern lights",
+		values = { rare = "On some clear nights", always = "Every night, in any weather", never = "None at all" },
+	},
+}
+const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "calendar": null }
+
+const AT_CAMP := "That only works at a camp"
+const NOBODY_HERE := "Nobody here and no friend of yours has that name"
+
+static var number := RegEx.create_from_string("^[+-]?(\\d+\\.?\\d*|\\.\\d+)$")
+static var digits := RegEx.create_from_string("^\\d+$")
+static var clock := RegEx.create_from_string("^(\\d{1,2})(?::(\\d{2}))?$")
+static var slash := RegEx.create_from_string("(?s)^\\s*/(\\S*)\\s*(.*)$")
+static var word_and_name := RegEx.create_from_string("(?s)^(\\S*)\\s*@?(.*)$")
+static var question := RegEx.create_from_string("(?i)^/(time|weather|season|seed|gamerules?|friends?|p(?:arty)?)\\s*(\\w*)\\s*$")
+static var begun_command := RegEx.create_from_string("^/(\\p{L}*)$")
+static var begun_place := RegEx.create_from_string("(?i)^/time\\s+(\\p{L}[\\p{L} '-]*)$")
+static var begun_change := RegEx.create_from_string("(?i)^/(time|weather|season)\\s+(\\p{L}*)$")
+static var begun_rule := RegEx.create_from_string("(?i)^/gamerules?\\s+(\\p{L}*)(?:\\s+(\\w*))?$")
+static var begun_friend := RegEx.create_from_string("(?i)^/friends?\\s+(\\p{L}*)$")
+static var begun_party := RegEx.create_from_string("(?i)^/p(?:arty)?\\s+(\\p{L}*)$")
+static var begun_member := RegEx.create_from_string("(?is)^(/p(?:arty)?\\s+(invite|join|accept|decline|promote|kick)\\s+)@?(.*)$")
+static var begun_person := RegEx.create_from_string("(?is)^(/friends?\\s+(add|accept|decline|remove)\\s+|/(block|unblock|mute|unmute|report|goto|tp|bring|moderate|mod)\\s+)@?(.*)$")
+static var begun_whisper := RegEx.create_from_string("(?is)^/w(?:hisper)?\\s+@?(.*)$")
+static var begun_mention := RegEx.create_from_string("(?<!\\S)@[^@]*$")
+
+static func year_words() -> Dictionary:
+	var words := {}
+	for season in Season.SEASONS: words[season] = SeasonWords.WORDS[season].about
+	return words.merged({ stop = "It stays what it is", go = "It changes by itself" })
+
+# All that someone can use
+static func commands_for(staff: String, in_menu: bool) -> Array[Dictionary]:
+	return COMMANDS.filter(func(command: Dictionary) -> bool:
+		var least: String = STAFF.get(command.name, "")
+		if in_menu and not command.name in ANYWHERE: return false
+		return not least or staff == "developer" or staff == least)
+
+# How to write a command
+static func usage_of(command: Dictionary) -> String: return "/%s %s" % [command.name, command.needs] if command.needs else "/" + command.name
+
+# A rule's value the way it's typed
+static func rule_text(value: Variant) -> String:
+	if value == null: return "calendar"
+	if value is bool: return "on" if value else "off"
+	return Texts.of_number(value) if value is float or value is int else value
+
+# Those that do something for whoever is in a party, leads one or is in none
+static func party_words_for(circle: Dictionary) -> Array[String]:
+	var words: Array[String] = []
+	var is_invited: bool = circle.invites.size() > 0
+	if circle.role == "leader":
+		words.append_array(["invite", "private" if circle.isPublic else "public"])
+		if not circle.inMenu: words.append("warp")
+		words.append_array(["promote", "kick", "leave", "disband", "list"])
+		return words
+	if circle.role == "member": words.append_array(["invite", "leave"])
+	if is_invited: words.append_array(["join", "decline"])
+	if circle.role == "":
+		words.append_array(["create", "invite"])
+		if not is_invited: words.append("join")
+	words.append("list")
+	return words
+
+static func one_of_these(words: Array) -> String: return ", ".join(PackedStringArray(words))
+
+# A number the way JavaScript reads one, or NAN
+static func to_number(word: String) -> float: return float(word) if number.search(word) else NAN
+
+static func read_rule(typed: String) -> Dictionary:
+	var words := Texts.gaps.sub(typed.to_lower(), " ", true).split(" ", false)
+	if words.is_empty(): return { name = "rule", rule = "", change = {} }
+	var rule := ""
+	for one in GameRules.RULE_NAMES: if one.to_lower() == words[0]: rule = one
+	if not rule: return { error = "Try /gamerules with one of these: " + one_of_these(GameRules.RULE_NAMES) }
+	if words.size() < 2: return { name = "rule", rule = rule, change = {} }
+	var word := words[1]
+	var value: Variant = word
+	if not GameRules.RULE_OPTIONS.has(rule): value = RULE_WORDS[word] if RULE_WORDS.has(word) else to_number(word)
+	var change := GameRules.parse_rule(rule, value)
+	if change: return { name = "rule", rule = rule, change = change }
+	if GameRules.RULE_OPTIONS.has(rule): return { error = "%s can be %s" % [rule, one_of_these(GameRules.RULE_OPTIONS[rule])] }
+	if not GameRules.LIMITS.has(rule): return { error = rule + " can be on or off" }
+	var limits: Array = GameRules.LIMITS[rule]
+	return { error = "%s can be from %d to %d%s" % [rule, limits[0], limits[1], ", or calendar" if rule == "seasonDays" else ""] }
+
+# What a word does
+static func about_word(picked: Dictionary) -> String:
+	match picked.kind:
+		"time": return times[picked.word].about
+		"weather": return SKIES[picked.word]
+		"friend": return FRIEND_WORDS[picked.word]
+		"party": return PARTY_WORDS[picked.word]
+	return year[picked.word]
+
+# A word for a time, a place, or one as on a clock, such as 18 or 18:30. A change of CampTime, or empty.
+static func read_time(typed: String) -> Dictionary:
+	if times.has(typed): return times[typed].change
+	for place: Array in Zones.PLACES: if place[0].to_lower() == typed: return { zone = place[1] }
+	var found := clock.search(typed)
+	if not found: return {}
+	var hours := int(found.get_string(1))
+	var minutes := int(found.get_string(2))
+	return { hour = hours + minutes / 60.0 } if hours < 24 and minutes < 60 else {}
+
+# Whom a command can be about, and what to say if it's nobody
+static func people_for(command: String, others: Array, circle: Dictionary) -> Dictionary:
+	match command:
+		"accept", "decline": return { people = circle.asking, nobody = "Nobody with that name asks" }
+		"remove": return { people = circle.friends, nobody = "You have no friend with that name" }
+		"whisper": return { people = others + circle.elsewhere, nobody = "Nobody here and no friend who is online has that name" }
+		"unblock": return { people = circle.blocked, nobody = "You haven't blocked anyone with that name" }
+	return { people = others, nobody = "Nobody else here has that name" }
+
+static func read_friend(typed: String, others: Array, circle: Dictionary) -> Dictionary:
+	var found := word_and_name.search(typed)
+	var action := found.get_string(1).to_lower()
+	var named := found.get_string(2)
+	if action in ["", "list"]: return { name = "friend", action = "list" }
+	if not FRIEND_WORDS.has(action): return { error = "Try /friend with one of these: " + one_of_these(FRIEND_WORDS.keys()) }
+	if action == "add" and circle.inMenu: return { error = AT_CAMP }
+	if not named: return { error = "Write it like this: /friend %s @name" % action }
+	var asked := people_for(action, others, circle)
+	var to := Mentions.name_at_start(named, asked.people)
+	return { name = "friend", action = action, to = to } if to else { error = asked.nobody }
+
+# Whom something about a party can be about
+static func people_for_party(action: String, others: Array, circle: Dictionary) -> Dictionary:
+	var around: Array = others + circle.elsewhere
+	match action:
+		"invite": return { people = around, nobody = NOBODY_HERE }
+		"promote", "kick": return { people = circle.party, nobody = "Nobody in your party has that name" }
+		"join":
+			var names: Array = circle.invites.map(func(invite: Dictionary) -> String: return invite.name)
+			return { people = circle.invites + around.filter(func(one: Dictionary) -> bool: return not one.name in names), nobody = NOBODY_HERE }
+	return { people = circle.invites, nobody = "Nobody with that name invites you" }
+
+static func read_party(typed: String, others: Array, circle: Dictionary) -> Dictionary:
+	var found := word_and_name.search(typed)
+	var said := found.get_string(1).to_lower()
+	var named := found.get_string(2)
+	if not said: said = "list"
+	var action: String = PARTY_ALIASES.get(said, said)
+	if not PARTY_WORDS.has(action): return { error = "Try /party with one of these: " + one_of_these(PARTY_WORDS.keys()) }
+	if action == "warp" and circle.inMenu: return { error = AT_CAMP }
+	if action in ALONE: return { name = "party", action = action }
+	var asked := people_for_party(action, others, circle)
+	# There's mostly only one to answer
+	var only: Dictionary = circle.invites[0] if action in ["join", "decline"] and circle.invites.size() == 1 else {}
+	if not named and not only: return { error = "Write it like this: /party %s @name" % action }
+	var to := Mentions.name_at_start(named, asked.people) if named else only
+	return { name = "party", action = action, to = to } if to else { error = asked.nobody }
+
+# What a typed line asks for. Empty for a plain message: whatever starts with a slash is never one. Otherwise `name` is the
+# command, or there's only an `error`. What else is in it:
+#   time, weather, season: change, which is empty if it's only a question
+#   rule: rule, or nothing for all of them, and change
+#   seed: seed, or null if it's only a question
+#   whisper: to, text
+#   friend, party: action, and to if it's about someone
+#   partychat, announce: text
+#   block, unblock, mute, unmute, report, goto, bring, moderate: to
+#   help, respawn, fly, vanish
+static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Dictionary:
+	var found := slash.search(line)
+	if not found: return {}
+	var typed := found.get_string(1)
+	var rest := found.get_string(2)
+	var is_meant := func(one: Dictionary) -> bool: return typed != "" and typed.to_lower() in [one.name, one.short]
+	var meant := commands_for(circle.staff, circle.inMenu).filter(is_meant)
+	if not meant:
+		if commands_for(circle.staff, false).any(is_meant): return { error = AT_CAMP }
+		return { error = ("There is no /%s. " % typed if typed else "") + "Type /help to see what there is." }
+	var command: Dictionary = meant[0]
+	var word := rest.strip_edges().to_lower()
+	match command.name:
+		"help", "respawn", "fly", "vanish": return { name = command.name }
+		"announce":
+			var text := rest.strip_edges()
+			return { name = "announce", text = text } if text else { error = "Write it like this: " + usage_of(command) }
+		"time":
+			if not word: return { name = "time", change = {} }
+			var change := read_time(word)
+			if change: return { name = "time", change = change }
+			return { error = "Try /time with one of these: %s, a time such as 18:30, or a big city" % one_of_these(times.keys()) }
+		"weather", "season":
+			var words: Dictionary = SKIES if command.name == "weather" else year
+			if not word or words.has(word): return { name = command.name, change = word }
+			return { error = "Try /%s with one of these: %s" % [command.name, one_of_these(words.keys())] }
+		"seed":
+			if not word: return { name = "seed", seed = null }
+			var seed_number := Camps.new_seed() if word == "new" else (int(word) if digits.search(word) and word.length() < 16 else -1)
+			return { name = "seed", seed = seed_number } if Camps.is_land_seed(seed_number) else { error = "Try /seed new, or /seed with the number of another island" }
+		"gamerules": return read_rule(rest.strip_edges())
+		"friend": return read_friend(rest.strip_edges(), others, circle)
+		"party": return read_party(rest.strip_edges(), others, circle)
+		"partychat": return { name = "partychat", text = rest.strip_edges() }
+	var words := rest.trim_prefix("@")
+	if not words: return { error = "Write it like this: " + usage_of(command) }
+	var asked := people_for(command.name, others, circle)
+	var to := Mentions.name_at_start(words, asked.people)
+	if not to: return { error = asked.nobody }
+	if command.name != "whisper": return { name = command.name, to = to }
+	return { name = "whisper", to = to, text = words.substr(to.name.length()).strip_edges() }
+
+# Whether a line is a whole question, such as what time it is, and more would only change that
+static func is_question(line: String) -> bool:
+	var found := question.search(line)
+	if not found: return false
+	var rest := found.get_string(2).to_lower()
+	if not rest: return true
+	return found.get_string(1).to_lower().begins_with("gamerule") and GameRules.RULE_NAMES.any(func(rule: String) -> bool: return rule.to_lower() == rest)
+
+# Whoever can be written to from the menu, where nobody else is there: the party, and friends by their names
+static func suggest_readers(typed: String, circle: Dictionary) -> Array[Dictionary]:
+	var start := typed.strip_edges().trim_prefix("@").to_lower()
+	var found: Array[Dictionary] = []
+	if circle.party and "party".begins_with(start): found.append({ kind = "to-party" })
+	for someone: Dictionary in circle.elsewhere: if someone.name.to_lower().begins_with(start): found.append({ kind = "whisper", someone = someone })
+	return found
+
+# Whoever is called exactly that comes before those whose names go on
+static func named(part: String, people: Array) -> Array:
+	var lower := part.to_lower()
+	var found := people.filter(func(one: Dictionary) -> bool: return one.name.to_lower().begins_with(lower))
+	var is_whole := func(one: Dictionary) -> bool: return one.name.to_lower() == lower
+	return found.filter(is_whole) + found.filter(func(one: Dictionary) -> bool: return not is_whole.call(one))
+
+static func words_from(kind: String, words: Array, start: String) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for word: String in words: if word.begins_with(start): found.append({ kind = kind, word = word })
+	return found
+
+static func people_from(command: String, part: String, people: Array) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for someone: Dictionary in named(part, people): found.append({ kind = "person", command = command, someone = someone, whole = someone.name.to_lower() == part.to_lower() })
+	return found
+
+# What the text in front of the cursor could become: ways to finish it, by their `kind`.
+#   command { command: one of COMMANDS }
+#   time, weather, season, friend, party { word }: about_word says what it does
+#   zone { place, zone }: a place whose real time the camp's can follow
+#   person { command, someone, whole }: whom a command is about, which is written before their name
+#   rule { rule }, value { rule, value: what to set it to }
+#   whisper { someone }, to-party: whom to write to
+#   mention { someone, from, whole }: someone's name in a message, in place of what was typed since `from`
+static func suggest(typed: String, others: Array, circle: Dictionary = NOBODY) -> Array[Dictionary]:
+	var ways: Array[Dictionary] = []
+	var found := begun_command.search(typed)
+	if found:
+		var start := found.get_string(1).to_lower()
+		for command in commands_for(circle.staff, circle.inMenu):
+			if command.name.begins_with(start) or (command.short and command.short == start): ways.append({ kind = "command", command = command })
+		return ways
+	var lower := typed.to_lower()
+	var zones: Array[Dictionary] = []
+	found = begun_place.search(lower)
+	if found: for place: Array in Zones.PLACES: if place[0].to_lower().begins_with(found.get_string(1)): zones.append({ kind = "zone", place = place[0], zone = place[1] })
+	found = begun_change.search(lower)
+	if found:
+		var asked := found.get_string(1)
+		var words: Dictionary = times if asked == "time" else (SKIES if asked == "weather" else year)
+		return words_from(asked, words.keys(), found.get_string(2)) + zones
+	if zones: return zones
+	found = begun_rule.search(lower)
+	if found:
+		var ruled := found.get_string(1)
+		for rule in GameRules.RULE_NAMES:
+			if found.get_start(2) < 0:
+				if rule.to_lower().begins_with(ruled): ways.append({ kind = "rule", rule = rule })
+			elif rule.to_lower() == ruled:
+				for value: String in RULES[rule].values: if value.begins_with(found.get_string(2)): ways.append({ kind = "value", rule = rule, value = value })
+		return ways
+	found = begun_friend.search(typed)
+	if found:
+		var words := FRIEND_WORDS.keys().filter(func(word: String) -> bool: return word != "add" or not circle.inMenu)
+		return words_from("friend", words, found.get_string(1).to_lower())
+	found = begun_party.search(typed)
+	if found: return words_from("party", party_words_for(circle), found.get_string(1).to_lower())
+	found = begun_member.search(typed)
+	if found: return people_from(found.get_string(1), found.get_string(3), people_for_party(found.get_string(2).to_lower(), others, circle).people)
+	found = begun_person.search(typed)
+	if found:
+		var action := found.get_string(2) if found.get_string(2) else found.get_string(3)
+		return people_from(found.get_string(1), found.get_string(4), people_for(action.to_lower(), others, circle).people)
+	found = begun_whisper.search(typed)
+	if found: for someone: Dictionary in named(found.get_string(1), people_for("whisper", others, circle).people): ways.append({ kind = "whisper", someone = someone })
+	if ways: return ways
+	found = begun_mention.search(typed)
+	if not found: return ways
+	var part := typed.substr(found.get_start() + 1)
+	for someone: Dictionary in named(part, others): ways.append({ kind = "mention", someone = someone, from = found.get_start(), whole = someone.name.to_lower() == part.to_lower() })
+	return ways
