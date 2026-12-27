@@ -34,7 +34,7 @@ signal flying_wanted(on: bool)
 const ERRORS := {
 	full = "The camp is full right now. Try again in a bit.",
 	gone = CampCalls.NO_SUCH_CAMP,
-	blocked = "The owner of this camp doesn't let you in.",
+	blocked = "Those who look after this camp don't let you in.",
 	guest = "This camp is only for players with an account. Sign in to join.",
 	banned = "You can't play right now.",
 	kicked = "The owner or a camp moderator sent you out of the camp. You can come back, if you leave the others in peace.",

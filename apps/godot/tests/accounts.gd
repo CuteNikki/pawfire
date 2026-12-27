@@ -385,7 +385,7 @@ func have_help_with_a_camp() -> void:
 	bee.camp_team.send_out(cat.you, "Cat", true)
 	await says(bee, "Cat can't come to Cosiest corner anymore")
 	await until(func() -> bool: return cat.phase == "menu", "she is out")
-	is_equal(cat.error, Session.ERRORS.blocked, "and hears that it's this camp")
+	is_equal(cat.error, "Those who look after this camp don't let you in.", "and hears nothing about the owner, who had no part in it")
 	var kept: Array = await bee.camp_team.read_kept_out(bee.camp_team.here())
 	is_equal([kept.size(), await bee.camp_team.let_in(about.code, kept[0].id)], [1, true], "and let in again")
 	is_equal([await bee.moderation.read(), await bee.moderation.read_history()], [{}, {}], "nothing about the whole game")
