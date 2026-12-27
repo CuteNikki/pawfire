@@ -65,6 +65,15 @@ const UNDER_THE_EDGE: HatShape['ears'] = { otter: { size: 0.35, down: 0 }, dog: 
 const cap = (by: number, front: number, slope: number) =>
   cut(0.014, grow(join(0.12, SKULL, ball([0, 0.2, -0.02], [0.2, 0.13, 0.19])), by), (_, y, z) => y - front - z * slope);
 
+/**
+ * The same, but going straight down from a height on. A ribbon that follows the curve from the crown of a hat to its brim ends
+ * in a thin edge there, which gets ragged.
+ */
+const straightBelow =
+  (field: Field, height: (x: number, z: number) => number): Field =>
+  (x, y, z) =>
+    field(x, max(y, height(x, z)), z);
+
 const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
   beanie: (() => {
     const wool = cap(0.022, 0.13, 0.34);
@@ -132,16 +141,19 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       ),
       (x, y, z) => y - height(x, z),
     );
-    const whole = join(0.03, brim, crown);
-    // Above the curve from the crown to the brim, with round edges: sharp ones and ones that run out in it get ragged
-    const ribbon: Field = cut(0.014, grow(whole, 0.016), (x, y, z) => 0.032 - abs(y - height(x, z) - 0.072));
+    const whole = join(0.07, brim, crown);
+    const ribbon: Field = cut(
+      0.01,
+      straightBelow(grow(whole, 0.014), (x, z) => height(x, z) + 0.075),
+      (x, y, z) => 0.032 - abs(y - height(x, z) - 0.072),
+    );
     return {
       field: union(brim, crown),
       edge: [0.2, 0.2],
-      ears: UNDER_THE_EDGE,
+      ears: { ...UNDER_THE_EDGE, dog: { size: 0.95, down: 0.09 } },
       pieces: () => [
         piece(sculptOnHead(whole, 0.0115), 'woven', '#efcd85'),
-        piece(thinLine(sculptOnHead(ribbon, 0.0105), 0.4), 'plain'),
+        piece(thinLine(sculptOnHead(ribbon, 0.0105), 1), 'plain'),
       ],
     };
   })(),
@@ -166,9 +178,13 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       ),
       (x, y, z) => y - height(x, z),
     );
-    const whole = join(0.03, brim, crown);
+    const whole = join(0.07, brim, crown);
     const band = (x: number, y: number, z: number) => y - height(x, z) - 0.072;
-    const ribbon: Field = cut(0.014, grow(whole, 0.016), (x, y, z) => 0.034 - abs(band(x, y, z)));
+    const ribbon: Field = cut(
+      0.01,
+      straightBelow(grow(whole, 0.014), (x, z) => height(x, z) + 0.075),
+      (x, y, z) => 0.034 - abs(band(x, y, z)),
+    );
     const buckle: Field = keep(
       grow(crown, 0.027),
       (_, __, z) => 0.05 - z,
@@ -178,10 +194,10 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
     return {
       field: union(brim, crown),
       edge: [0.195, 0.22],
-      ears: { ...UNDER_THE_EDGE, dog: { size: 0.95, down: 0.07 } },
+      ears: { ...UNDER_THE_EDGE, dog: { size: 0.9, down: 0.13 } },
       pieces: () => [
         piece(sculptOnHead(whole, 0.0115, 0.7), 'plain'),
-        piece(thinLine(sculptOnHead(ribbon, 0.0105), 0.4), 'mark'),
+        piece(thinLine(sculptOnHead(ribbon, 0.0105), 1), 'mark'),
         piece(sculptOnHead(buckle, 0.0095), 'own', GOLD),
       ],
     };
