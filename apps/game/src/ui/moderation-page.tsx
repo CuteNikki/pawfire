@@ -248,7 +248,7 @@ function Announce({ session }: { session: Session }) {
           value={text}
           maxLength={MAX_CHAT_LENGTH}
           autoComplete='off'
-          placeholder='The game restarts in 5 minutes'
+          placeholder='Back in 5 minutes'
           onChange={({ target }) => setText(target.value)}
         />
         <Button type='submit' variant='outline' size='sm' className='font-bold' disabled={!message}>
