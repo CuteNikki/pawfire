@@ -82,6 +82,8 @@ var _hills: Array[PackedFloat64Array] = []
 ## as they were then. So they have to be the same here: `seen` has a 1 for each square metre that was looked at.
 var seen: PackedByteArray
 var seen_side: int
+## Of an island whose corners are all known: the ground, which the beach is a part of where it has no height of its own.
+var ground: LandField
 ## The corners that were worked out anew once everything had its place, as a 1 for each.
 var _anew: PackedByteArray
 var _is_early := true
@@ -189,6 +191,7 @@ func _look_around(block: int) -> int:
 
 
 func _work_out(column: int, row: int) -> float:
+	if ground: return ground.values[row * side + column]
 	return raw(column, row, _is_early or _was_seen(column, row))
 
 
