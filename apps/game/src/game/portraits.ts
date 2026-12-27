@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { NECKWEAR, sameLook, type Look } from '@campfire/shared';
 
 import { Cat } from './cat';
-import { catShapes } from './cat-shapes';
+import { catShapes, tallerWith } from './cat-shapes';
 import { FAR_AWAY } from './detail';
 import type { Drawn } from './picture-worker';
 import { isShapeMade } from './shape-maker';
@@ -15,6 +15,9 @@ const PIXELS = 128;
 const FRAME = 1.16;
 const HEAD_HEIGHT = 0.79;
 const DISTANCE = 4;
+/** How much more fits in it with a tall hat, as a share of how much higher that is: up to its tip. */
+const TALL_HATS = 1.4;
+const angleOf = (high: number) => THREE.MathUtils.radToDeg(2 * Math.atan(high / 2 / DISTANCE));
 /** When there are many to take: how long it is from one to the next at least, in ms, for frames without any in between. */
 const APART = 80;
 
@@ -89,12 +92,7 @@ export class Studio {
 /** Takes pictures of cats' faces, for the interface. */
 export class Portraits {
   private studio = new Studio(PIXELS, PIXELS);
-  private camera = new THREE.PerspectiveCamera(
-    THREE.MathUtils.radToDeg(2 * Math.atan(FRAME / 2 / DISTANCE)),
-    1,
-    1,
-    DISTANCE * 2,
-  );
+  private camera = new THREE.PerspectiveCamera(angleOf(FRAME), 1, 1, DISTANCE * 2);
   private cat: Cat;
   private waiting: { look: Look; done: (picture: string) => void; picture: Promise<string> }[] = [];
   private takenAt = -Infinity;
@@ -141,7 +139,16 @@ export class Portraits {
     if (!next) return;
     this.takenAt = now;
     this.cat.setLook(next.look);
+    this.frame(next.look);
     void this.studio.take(renderer, this.camera).then(next.done);
+  }
+
+  /** Has all of a hat be on the picture, and the chin where it always is. */
+  private frame({ hat }: Look) {
+    const more = tallerWith('cat', hat) * TALL_HATS;
+    this.camera.fov = angleOf(FRAME + more);
+    this.camera.position.y = HEAD_HEIGHT + more / 2;
+    this.camera.updateProjectionMatrix();
   }
 
   dispose() {
