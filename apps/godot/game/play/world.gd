@@ -653,7 +653,8 @@ func _show_others(now: float, seconds: float) -> void:
 	var from := camera.global_position
 	var crowded := is_crowded()
 	Animal.pixel = Animal.usual_pixel * 1080.0 / maxf(1.0, above.size.y) * tan(deg_to_rad(camera.fov / 2)) / tan(deg_to_rad(25.0))
-	me.animal.set_distance(player.eyes().distance_to(from), crowded)
+	# However many there are, the player's own is always one of the first to look at
+	me.animal.set_distance(player.eyes().distance_to(from), false)
 	_others_in_view = camera.get_frustum()
 	var names: StringName = Settings.of(&"names")
 	for id in others:
