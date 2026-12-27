@@ -102,6 +102,7 @@ var picture: ImageTexture
 var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()
 var shown_count := -1
+var _eyes := Vector3.ZERO
 
 
 func _init() -> void:
@@ -129,7 +130,10 @@ func remove(lamp: Glow) -> void: all.erase(lamp)
 
 
 func set_shadows(kind: String) -> void:
+	var had_shadows := has_shadows
 	has_shadows = PIXELS.has(StringName(kind))
+	# At once, or the next picture would have shadows of lamps but none of the sun, which takes shaders of its own
+	if has_shadows != had_shadows: update(0, _eyes)
 	if not has_shadows or not is_inside_tree(): return
 	# Two lights have shadows, so each gets all of a quarter of the room there is
 	var screen := get_viewport()
@@ -139,6 +143,7 @@ func set_shadows(kind: String) -> void:
 
 
 func update(seconds: float, eyes: Vector3) -> void:
+	_eyes = eyes
 	var time := SharedTime.exact
 	var in_picture := 0
 	# The fire
