@@ -28,6 +28,7 @@ func run() -> void:
 	await ask_before_removing()
 	keep_words_apart()
 	there.free()
+	await fit_on_small_phones()
 	Ui.game = UiGame.new()
 
 # Shows something, as if it were a page of the menu
@@ -137,3 +138,22 @@ func keep_words_apart() -> void:
 					var farthest := maxf(maxf(line.position.length(), line.end.length()), maxf(Vector2(line.end.x, line.position.y).length(), Vector2(line.position.x, line.end.y).length()))
 					if farthest > Wheel.OUTER: close.append(where + " is outside")
 	is_equal(close, [], "every name on a wheel has its place")
+
+# What a field is for can be read on the narrowest phones, in the menu as it really is
+func fit_on_small_phones() -> void:
+	var size_was := root.size
+	root.size = Vector2i(320, 640)
+	var scene := Scene.new()
+	scene.given = { page = "game:moderation" }
+	root.add_child(scene)
+	await create_timer(1.0).timeout
+	for page: Array in [["Players"], ["History"], ["Tools", "Add a game moderator"]]:
+		for step: String in page: await press(step, scene)
+		for field: UiField in scene.find_children("*", "UiField", true, false):
+			# Beside a button there's less room, and its name is above it
+			if field.accessibility_name == "Tell everyone who plays": continue
+			var room := field.size.x - field.get_theme_stylebox(&"normal").get_minimum_size().x
+			var wide := field.get_theme_font(&"font").get_string_size(field.placeholder_text, HORIZONTAL_ALIGNMENT_LEFT, -1, field.get_theme_font_size(&"font_size")).x
+			is_true(wide <= room, "'%s' fits: %.0f of %.0f" % [field.placeholder_text, wide, room])
+	scene.free()
+	root.size = size_was

@@ -130,7 +130,7 @@ func _pick_game_moderator() -> Dictionary:
 	# Where names are the same, there's more to tell them apart
 	var is_twice := func(one: Dictionary) -> bool: return some.any(func(other: Dictionary) -> bool: return other.player != one.player and Moderation.is_name_of(other.name, one.name))
 	return H.column([
-		H.of(UiField, { &"shown": _wanted, &"placeholder_text": "Who plays right now, with an account", &"accessibility_name": "Search players with an account" }, null, { &"typed": func(text: String) -> void:
+		H.of(UiField, { &"shown": _wanted, &"placeholder_text": "Players with an account", &"accessibility_name": "Search players with an account" }, null, { &"typed": func(text: String) -> void:
 			_wanted = text
 			rerender() }),
 		Rows.group("", some.slice(0, CHOICES).map(func(one: Dictionary) -> Dictionary: return H.keyed(one.player, People.row(one, {
