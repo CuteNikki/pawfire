@@ -26,7 +26,7 @@ func run() -> void:
 	voice = Voice.new(session, line)
 	voice.places = func() -> Dictionary: return there.duplicate()
 	root.add_child(voice)
-	Sounds.the().played.connect(func(name: StringName, _volume: float) -> void: sounds.append(name))
+	Sounds.the().played.connect(func(name: StringName, _volume: float, _pitch: float, _place: Variant) -> void: sounds.append(name))
 	Sounds.listen(Vector3.ZERO, 0.0)
 	await process_frame
 	await process_frame

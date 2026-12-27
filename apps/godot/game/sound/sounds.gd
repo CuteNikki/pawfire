@@ -11,8 +11,8 @@ extends Node
 # takes long. Godot would have to mix them between two frames there, as it has only one thread. Effects on buses don't work for
 # samples, so there are none, and how loud everything is together is right without them.
 
-# Something is played, as loud as it is next to its usual loudness
-signal played(name: StringName, volume: float)
+# Something is played, as loud as it is next to its usual loudness, and from where, or null for what's in the middle
+signal played(name: StringName, volume: float, pitch: float, place: Variant)
 
 const MADE := "res://made/sounds/%s.res"
 const LATER := "res://made/sounds/later/%s.res"
@@ -205,7 +205,7 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.volume_linear = recipe.level * volume * (MIDDLE if place == null else 1.0)
 	_playing += 1
 	player.play()
-	played.emit(name, volume)
+	played.emit(name, volume, pitch, place)
 
 # One that's free. Those that come from a place have it.
 func _player(place: Variant) -> Node:
