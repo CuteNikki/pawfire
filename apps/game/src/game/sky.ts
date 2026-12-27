@@ -10,6 +10,7 @@ import { castStill } from './fire-light';
 import { land } from './here';
 import { LayeredShadow } from './layered-shadow';
 import { changeShader } from './scatter';
+import { sharedTime } from './shared-time';
 import { disposeTree } from './toon';
 
 const SHADOW_PIXELS = 2048;
@@ -143,7 +144,7 @@ export class Sky {
     this.moveShadows(seconds, player);
     this.dome.position.copy(camera);
     this.lights.root.position.copy(camera);
-    this.clouds.update(seconds);
+    this.clouds.update();
 
     const { daylight, sun, air, fog, weather } = this;
     const { overcast, haze, flash } = weather;
@@ -180,7 +181,7 @@ export class Sky {
     this.clouds.haze = Math.max(haze, THREE.MathUtils.smoothstep(overcast, 0.6, 0.9));
     const { uniforms } = this.dome.material;
     uniforms.dark!.value = light.dark;
-    uniforms.time!.value += seconds;
+    uniforms.time!.value = sharedTime.short;
     const bow = this.rainbow ? RAINBOW.bright * (1 - light.dark) * (1 - overcast * 0.6) * (1 - haze) : 0;
     uniforms.rainbow!.value += (bow - uniforms.rainbow!.value) * (1 - Math.exp(-seconds));
     const { x, z } = land.winter.tree;

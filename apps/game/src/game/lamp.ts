@@ -137,7 +137,6 @@ export class Lamp {
   private side = new THREE.Vector3();
   private ahead = new THREE.Vector3();
   private basis = new THREE.Matrix4();
-  private time = Math.random() * 10;
 
   constructor(
     private cat: Cat,
@@ -194,13 +193,13 @@ export class Lamp {
   /** After the cat has moved. */
   update(seconds: number) {
     const { root, cat, drawn, kind, up, side, ahead, grip, middle, flames } = this;
+    const { time } = cat;
     root.visible = drawn > 0.1 && cat.root.visible;
     if (drawn === 0) {
       this.before = null;
       this.swing.reset();
       return;
     }
-    this.time += seconds;
     cat.leftPaw(grip);
     this.feelWind(seconds);
 
@@ -217,7 +216,7 @@ export class Lamp {
 
     const { size, at } = FLAME[kind];
     const { glow } = this;
-    flames.update(this.time * 1.4);
+    flames.update(time * 1.4);
     flames.root.visible = glow > 0;
     flames.root.position.y = at;
     // It flares up as it's lit
@@ -230,7 +229,7 @@ export class Lamp {
     flames.root.quaternion.setFromUnitVectors(UP, blown.add(UP).normalize());
     flames.root.quaternion.premultiply(root.quaternion.clone().invert());
     this.halo.position.y = MIDDLE[kind];
-    this.halo.scale.setScalar(Math.max(0.001, HALO[kind] * glow * (1 + Math.sin(this.time * 9) * 0.03)));
+    this.halo.scale.setScalar(Math.max(0.001, HALO[kind] * glow * (1 + Math.sin(time * 9) * 0.03)));
     middle.copy(grip).addScaledVector(up, MIDDLE[kind]);
   }
 

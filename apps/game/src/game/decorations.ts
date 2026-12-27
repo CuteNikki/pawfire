@@ -187,7 +187,7 @@ export class Decorations {
       if (!root.visible) continue;
       scenery.look(camera);
       givingWay?.look(camera, eyes);
-      lights?.update(moment.seconds, moment.dark, moment.height);
+      lights?.update(moment.dark, moment.height);
       for (const part of moving) {
         part.root.visible = part.is !== 'animals' || CHOSEN.animals;
         if (!part.root.visible) continue;

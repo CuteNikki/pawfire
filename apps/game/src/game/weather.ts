@@ -32,6 +32,8 @@ const CONDITIONS: Record<Weather, Conditions> = {
 const EASE = 0.45;
 /** How long it takes until everything is white or wet, and until that's gone again, in seconds. */
 const SETTLES = { snow: { comes: 45, goes: 70 }, wet: { comes: 12, goes: 45 }, puddles: { comes: 40, goes: 130 } };
+/** After so many seconds, nothing is left to see of how the ground was before. */
+export const SETTLED_AFTER = 130;
 /** Water only stays on the ground when it rains more than this, from 0 to 1. */
 export const POURS = 0.3;
 /** How long either takes when a new season begins. */
@@ -61,7 +63,7 @@ export class WeatherNow {
   /** How bright lightning itself is, and how much it lights up everything, from 0 to 1. */
   bolt = 0;
   flash = 0;
-  private started = false;
+  started = false;
 
   /**
    * `weather` is what it's like at the camp, and `lightning` the last one there. While it's

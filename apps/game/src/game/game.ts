@@ -108,12 +108,13 @@ import { SETTLED } from './settled';
 import { finishShaders, makeCasters, makeShaders } from './shader-maker';
 import { findCastersOnce } from './shadow-pass';
 import { makeShapes, stopMakingShapes } from './shape-maker';
+import { sharedTime } from './shared-time';
 import { Sky } from './sky';
 import { aim, pawOf, Snowballs } from './snowballs';
 import { Splashes } from './splash';
 import { showLines } from './toon';
 import { Waiting } from './waiting';
-import { WeatherNow } from './weather';
+import { SETTLED_AFTER, WeatherNow } from './weather';
 import { World } from './world';
 
 /** How much snow there always is in winter, from 0 to 1. */
@@ -1439,6 +1440,7 @@ export class Game {
     const seconds = Math.min(LONGEST_FRAME, gap / 1000);
     this.lastFrame = now;
 
+    sharedTime.follow(this.clock.time(now), seconds);
     if (this.playing) this.walk(seconds);
     this.look(seconds);
     for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
@@ -1642,12 +1644,18 @@ export class Game {
     const storm = campWeather && lightningAt(campWeather, time);
     const { weather: own } = this.settings;
     // In a season of their own, the weather goes along with it, unless the camp's is fixed
-    const atCamp = campWeather ? weatherAt(campWeather, this.seasonSeen, time) : 'clear';
-    weatherNow.update(own === 'camp' ? atCamp : own, seconds, storm, {
+    const weatherOf = (when: number) =>
+      own !== 'camp' ? own : campWeather ? weatherAt(campWeather, this.seasonSeen, when) : 'clear';
+    const ground = {
       hidden: own === 'camp' && this.isPosing,
       lies: shareOf('winter') * WINTER_SNOW,
       turning: seasonNow.turning,
-    });
+    };
+    // Whoever joins finds the puddles that the last rain left
+    if (!weatherNow.started && campWeather)
+      for (let ago = SETTLED_AFTER; ago > 0; ago--)
+        weatherNow.update(weatherOf(time - ago * 1000), 1, null, { ...ground, turning: false });
+    weatherNow.update(weatherOf(time), seconds, storm, ground);
     const { now, settled, bolt, flash } = weatherNow;
     Object.assign(sky.weather, { overcast: now.overcast, gloom: now.gloom, haze: now.haze, bolt, flash });
     // Whoever chose a clear sky for themselves doesn't see any of it

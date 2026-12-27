@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { fogUniforms, LOST_IN_FOG } from './in-fog';
 import { CLEARS } from './outside';
 import { changeShader, hiddenAt, seeThrough, type Air } from './scatter';
+import { sharedTime } from './shared-time';
 
 export interface Bulb {
   at: THREE.Vector3;
@@ -130,9 +131,9 @@ export class FairyLights {
   }
 
   /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
-  update(seconds: number, dark: number, height: number) {
+  update(dark: number, height: number) {
     const { time, bright, pixels } = this.uniforms;
-    time.value += seconds;
+    time.value = sharedTime.short;
     bright.value = THREE.MathUtils.lerp(BY_DAY, 1, dark);
     pixels.value = height / 2;
   }

@@ -15,6 +15,7 @@ import { tube } from './loft';
 import { snowless } from './outside';
 import type { Air } from './scatter';
 import { melting } from './settled';
+import { sharedTime } from './shared-time';
 import { outline, outlined, toon } from './toon';
 import { LANTERNS } from './trees';
 import { WATER_PARTS } from './water';
@@ -570,12 +571,12 @@ export class Spots {
   }
 
   /** `dark` goes from 0 by day to 1 at night, and `height` is how many pixels high the picture is. */
-  update(seconds: number, dark: number, height: number) {
+  update(dark: number, height: number) {
     const { uniforms } = this;
-    uniforms.time.value += seconds;
+    uniforms.time.value = sharedTime.short;
     uniforms.dark.value = dark;
     uniforms.pixels.value = height / 2;
-    this.lights?.update(seconds, dark, height);
+    this.lights?.update(dark, height);
     for (const beams of this.beams) {
       beams.visible = dark > 0;
       beams.rotation.y = (uniforms.time.value / BEAM.turns) * PI * 2;

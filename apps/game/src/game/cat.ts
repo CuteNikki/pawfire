@@ -352,7 +352,7 @@ export class Cat {
   /** Who it is, which decides what it does when. */
   private seed = Math.floor(Math.random() * AHEAD);
   /** Goes on in the same way on every screen, in seconds. */
-  private time = this.seed;
+  time = this.seed;
   private stride = 0;
   private feet = new Footfalls();
   /** Whether it hops along on both feet at once. */

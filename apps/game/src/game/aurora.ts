@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { sharedTime } from './shared-time';
+
 /**
  * Curtains of light that run over the camp from one horizon to the other, in metres: how far to the side of the
  * camera each hangs, how high above it, how tall it is, and how bright.
@@ -118,7 +120,7 @@ export class Aurora {
     this.looks += (strength ** (1 / GAMMA) - this.looks) * (1 - Math.exp(-EASE * seconds));
     this.root.visible = this.looks > FAINT;
     uniforms.auroraStrength.value = this.root.visible ? this.looks ** GAMMA : 0;
-    uniforms.auroraTime.value += seconds;
+    uniforms.auroraTime.value = sharedTime.slow;
   }
 }
 

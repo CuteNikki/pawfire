@@ -5,6 +5,7 @@ import { between, createRandom } from '@campfire/shared';
 
 import { AURORA_MIRROR } from './aurora';
 import { Daylight } from './daylight';
+import { sharedTime } from './shared-time';
 
 /** Clouds all around: how many, how far away and how high up they float, in metres, and how large they are. */
 const BANKS = [
@@ -51,9 +52,9 @@ export class Clouds {
     this.root.visible = this.shown && haze < 0.98;
   }
 
-  update(seconds: number) {
-    this.time.value += seconds;
-    this.root.rotation.y += seconds * DRIFT;
+  update() {
+    this.time.value = sharedTime.slow;
+    this.root.rotation.y = (sharedTime.exact * DRIFT) % (Math.PI * 2);
   }
 }
 

@@ -253,7 +253,7 @@ export class Boards {
   /** `dark` is how dark it is, from 0 to 1, and `height` that of the picture, in pixels. */
   update(seconds: number, eyes: THREE.Vector3, dark: number, height: number) {
     for (const light of this.lights) light.glow = dark * SHINES.bright;
-    this.glasses?.update(seconds, dark, height);
+    this.glasses?.update(dark, height);
     for (const view of this.views) {
       view.update(seconds, view.root.position.distanceTo(eyes) < SEEN);
     }

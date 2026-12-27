@@ -8,6 +8,7 @@ import { overTrees, waysAround } from '../flyways';
 import { extras, land } from '../here';
 import { fogUniforms, LOST_IN_FOG } from '../in-fog';
 import { changeShader } from '../scatter';
+import { sharedTime } from '../shared-time';
 import { disposeTree, drawn, outlined, thinner, toon } from '../toon';
 import { at, ball, once, part, placed, standing, TIED, type Festivity, type Moment, type Moving } from './parts';
 import { FLAT, grinningTree, grinningTreeShape, LANTERN, lanternPoleShape, PUMPKINS, stemShape } from './sculpted';
@@ -443,8 +444,8 @@ class Bats implements Moving {
     });
   }
 
-  update({ now, dark, seconds }: Moment) {
-    this.time.value += seconds;
+  update({ now, dark }: Moment) {
+    this.time.value = sharedTime.short;
     const there = out(dark);
     this.root.visible = there > 0;
     if (!there) return;

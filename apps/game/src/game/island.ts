@@ -20,6 +20,7 @@ import { seeThrough, type Air } from './scatter';
 import { Scenery } from './scenery';
 import { Sea } from './sea';
 import { melt, snowy } from './settled';
+import { sharedTime } from './shared-time';
 import { makeShelter } from './shelter';
 import { makeSign } from './sign';
 import { makeLighthouse, makeOldTree, makeStone, makeWreck, Spots } from './spots';
@@ -113,7 +114,7 @@ export class Island {
     dark: number,
     height: number,
   ) {
-    this.air.time.value += seconds;
+    this.air.time.value = sharedTime.short;
     camera.updateMatrixWorld();
     this.air.sight.value.copy(eyes).applyMatrix4(camera.matrixWorldInverse).negate();
     // Whoever is on top of one, or higher up than that, has nothing of it in the way
@@ -130,7 +131,7 @@ export class Island {
     for (const fire of this.fires) fire.update(time, seconds);
     this.buoys.update(time, camera.position);
     this.puddles.update();
-    this.spots.update(seconds, dark, height);
+    this.spots.update(dark, height);
     const [near] = this.fires
       .filter(({ glow }) => glow > 0)
       .toSorted((a, b) => a.middle.distanceTo(eyes) - b.middle.distanceTo(eyes));
