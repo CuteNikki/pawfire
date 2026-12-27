@@ -37,12 +37,12 @@ func _init(its_happenings: Happenings, camp: CampNow, people: Dictionary) -> voi
 	surroundings = Surroundings.new(camp, people)
 
 
-# Someone comes to the camp. Also for whoever comes themselves, as others look at them.
-func arrive(id: String, now: float) -> void:
+# Someone comes to the camp, to a spot. Also for whoever comes themselves, as others look at them.
+func arrive(id: String, spot: Vector3, now: float) -> void:
 	var find := func(one: Avatar) -> Variant:
 		var them: Avatar = _people.get(id)
 		return head(them) if them and them != one else null
-	happenings.happen(&"arrives", "arrives " + id, now / 1000.0, find, _people)
+	happenings.happen(&"arrives", "arrives " + id, now / 1000.0, find, _people, spot)
 
 
 # Whoever comes to a camp doesn't wonder about the weather there

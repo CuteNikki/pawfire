@@ -50,6 +50,7 @@ func run() -> void:
 	for kind: StringName in [&"ghost", &"fireworks", &"aurora"]: _shows(kind)
 	_moves()
 	_is_in_order()
+	_gets_to_know()
 	_is_crowded()
 	_is_calm()
 	_is_busy()
@@ -185,6 +186,29 @@ func _bobs() -> void:
 		_free([watcher] as Array[Watcher])
 	is_true(bobs[0].size() > 0 and bobs[0].size() < PEOPLE / 2, "some bob along: %d" % bobs[0].size())
 	is_equal(bobs[1], bobs[0], "the same ones on both screens")
+
+# Whoever has just come only gets to know the others one after the other, and sees the same ones react
+func _gets_to_know() -> void:
+	for kind: StringName in [&"lightning", &"arrives", &"rain"]:
+		for number in 6:
+			var watcher := _watcher(1.0 / 60, 0.0, 30)
+			var all := watcher.people
+			var key := "it %d" % (20 + number)
+			var some := Happenings.new()
+			some.happen(kind, key, BEGINS, _find, all, Vector3.ZERO)
+			var late := Happenings.new()
+			var known := {}
+			for id: String in all:
+				known[id] = all[id]
+				if known.size() == 1: late.happen(kind, key, BEGINS, _find, known, Vector3.ZERO)
+				else: late.update(BEGINS, known)
+			is_equal(_ids(late), _ids(some), "%s: the same ones react for someone who has just come" % kind)
+			_free([watcher] as Array[Watcher])
+
+func _ids(happenings: Happenings) -> Array:
+	var ids := happenings._reactions.keys().filter(func(id: String) -> bool: return happenings._reactions[id].size() > 0)
+	ids.sort()
+	return ids
 
 # Of two things at once it's the same one on both screens, also when they heard of them the other way round
 func _is_in_order() -> void:

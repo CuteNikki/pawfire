@@ -332,7 +332,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"welcome": _be_welcomed(event)
 		"joined":
 			_add_other(event.player)
-			causes.arrive(event.player.id, session.now())
+			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
 			_celebrate(event)
@@ -394,7 +394,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone[session.you] = me
 	me.animal.set_who(session.you)
 	me.called = session.my_name
-	causes.arrive(session.you, session.now())
+	causes.arrive(session.you, _vector(session.players[session.you].pose), session.now())
 	_follow_session(&"lit")
 	for at in session.tables.size(): scene.boards.set_table(at, session.tables[at])
 	# Until the server knows that they are back, the seat belongs to who they were

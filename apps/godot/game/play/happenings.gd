@@ -134,7 +134,9 @@ class Recent:
 	var find: Callable
 	# Where it was then, if everyone knows that, or null
 	var spot: Variant
-	var known: Dictionary[String, bool] = {}
+	# How many people there were when it was last decided who reacts, and those who do
+	var count := 0
+	var chosen: Dictionary[String, bool] = {}
 
 # What goes on right now, by kind
 var _shows: Dictionary[StringName, Callable] = {}
@@ -157,7 +159,7 @@ func happen(kind: StringName, key: String, since: float, find: Callable, people:
 	one.find = find
 	one.spot = spot
 	_recent.append(one)
-	_tell(one, people)
+	_tell(one, people, since)
 
 # What goes on for as long as `see` is something to call
 func show(kind: StringName, see: Callable) -> void:
@@ -192,7 +194,7 @@ func drop(id: String, now: float) -> void:
 
 # Now and then is enough: everything begins a moment after it's known
 func update(now: float, people: Dictionary) -> void:
-	for one: Recent in _recent: _tell(one, people)
+	for one: Recent in _recent: _tell(one, people, now)
 	if _recent and now - _recent[0].since > RECENT: _recent.pop_front()
 	for id: String in people:
 		if now < _due.get(id, 0.0): continue
@@ -208,16 +210,26 @@ func update(now: float, people: Dictionary) -> void:
 			_look_up(kind, id, people, turn, (turn - sooner) * every)
 		_due[id] = due
 
-func _tell(one: Recent, people: Dictionary) -> void:
-	if one.known.size() == people.size(): return
+# Whoever comes to a camp only gets to know those there one after the other, and who reacts is up to all of them. So it's decided
+# again with each, but for those who began already.
+func _tell(one: Recent, people: Dictionary, now: float) -> void:
+	if one.count == people.size(): return
+	one.count = people.size()
 	var way: Dictionary = KINDS[one.kind]
-	for id in _choose(one, people):
-		if id in one.known: continue
+	var chosen := _choose(one, people)
+	for id: String in one.chosen.keys():
+		if id in chosen or id not in _reactions: continue
+		var kept: Array = _reactions[id].filter(func(its: Reaction) -> bool: return its.key != one.key or its.from <= now)
+		if kept.size() == _reactions[id].size(): continue
+		_reactions[id] = kept
+		one.chosen.erase(id)
+	for id in chosen:
+		if id in one.chosen: continue
+		one.chosen[id] = true
 		var after := _pick(way.after, [id, one.key, "after"])
 		var is_later: bool = Rounds.chance_of([id, one.key, "later"]) < way.get("later", 0.0)
 		if is_later: after += _pick(LATER, [id, one.key, "how much later"])
 		_react(one.kind, one.key, id, one.since + after, one.find, is_later)
-	for id: String in people: one.known[id] = true
 
 # Who of all of them reacts. It's everyone's turn in an order that's up to chance, until there are enough in their place: nobody has to
 # know which of them were there first.
