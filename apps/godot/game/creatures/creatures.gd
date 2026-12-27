@@ -5,8 +5,8 @@ extends Node3D
 #
 #   var creatures := Creatures.new()
 #   creatures.took_off.connect(...)                          # a bird flies off, for the sound of its wings
-#   creatures.flowers = nature.growing.flowers               # the tops of all flowers. Again when the season changes them.
-#   creatures.log_top = things.log_top                       # how high a log is at a spot: (prop, x, z) > metres, or NAN
+#   creatures.flowers = nature.growing.flowers               # the tops of all flowers. Again when the season or the setting changes them.
+#   creatures.log_top = things.log_top                       # once those are made: how high a log is, for ladybugs to walk on it
 #   add_child(creatures)
 #   await creatures.make(Here.land)
 #   # Before every picture, with a `Visitor` for everyone who's there:
@@ -58,6 +58,7 @@ var are_shown := true:
 var flowers: PackedVector3Array:
 	get: return flower_map.flowers
 	set(value):
+		if value == flower_map.flowers: return
 		flower_map = FlowerMap.new(value)
 		if is_made: _move_to_flowers()
 var log_top := Callable()
