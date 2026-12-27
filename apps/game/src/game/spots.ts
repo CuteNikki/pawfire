@@ -151,7 +151,8 @@ export function makeWreck(index: number) {
     return new THREE.Vector3(wide, high - (high + deep) * cos(angle) ** 0.9, along * half);
   };
   const boards = HULL.boards.map((color) => new THREE.Color(color));
-  const shape = tube(28, corners, (part, turn) => spot((part * 2 - 1) * 0.999, turn));
+  // Its bow is as narrow as a line, or there would be a gap in it
+  const shape = tube(28, corners, (part, turn) => spot(part * 1.999 - 0.999, turn));
   // Each board goes along all of it, and a new one begins here and there
   const flat = shape.toNonIndexed();
   shape.dispose();
