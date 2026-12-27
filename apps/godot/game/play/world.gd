@@ -119,6 +119,7 @@ func _init(its_session: Session) -> void:
 	Settings.the.changed.connect(_follow_setting)
 	table.changed.connect(_show_board)
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
+	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
 	heaven.feet.stepped.connect(_step)
