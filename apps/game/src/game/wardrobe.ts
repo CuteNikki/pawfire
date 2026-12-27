@@ -196,8 +196,8 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       edge: [0.195, 0.22],
       ears: { ...UNDER_THE_EDGE, dog: { size: 0.9, down: 0.13 } },
       pieces: () => [
-        piece(sculptOnHead(whole, 0.0115, 0.7), 'plain'),
-        piece(thinLine(sculptOnHead(ribbon, 0.0105), 1), 'mark'),
+        piece(sculptOnHead(whole, 0.0145, 0.7), 'plain'),
+        piece(thinLine(sculptOnHead(ribbon, 0.0125), 1), 'mark'),
         piece(sculptOnHead(buckle, 0.0095), 'own', GOLD),
       ],
     };
