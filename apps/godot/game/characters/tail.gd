@@ -38,6 +38,8 @@ var turns: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY, Quater
 var size := Vector3.ONE
 ## The wind as the animal feels it: x to its left and y ahead, where 1 is about 8 m/s.
 var breeze := Vector2.ZERO
+## What the swaying in it goes by, in seconds: the same for everyone who sees this tail.
+var clock := 0.0
 
 var _time := 0.0
 ## How steeply each part goes up while the cat just stands there.
@@ -69,7 +71,7 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 		var steepness := _steepness[i]
 		var firmness := FIRMNESS[i]
 		var flat := (_steepness[i - 1] if i else 0.0) - steepness
-		var pushed := blown * BLOWN[i] * (1.0 + SWAY * sin(_time * SWAY_SPEED - i * SWAY_DELAY))
+		var pushed := blown * BLOWN[i] * (1.0 + SWAY * sin(clock * SWAY_SPEED - i * SWAY_DELAY))
 		var bend_to := (pose.tail_lift + pose.tail_curl * CURL[i] + pose.tail_flat * flat - rising + pushed.y * sin(steepness)) * share
 		var side_to := (pose.tail_wag * WAG[i] + pose.tail_swing + pose.tail_tip * FLICK[i] - turning - pushed.x) * share
 		var slowing := 2.0 * damping * sqrt(firmness)

@@ -1092,6 +1092,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	# As it feels it: from ahead, behind or a side
 	var breeze := Wind.at(global_position).rotated(rotation.y)
 	_tail.breeze = breeze
+	_tail.clock = _time
 	_tail.update(pose, turning, _rising, seconds)
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
