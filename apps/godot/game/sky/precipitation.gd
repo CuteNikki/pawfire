@@ -18,8 +18,9 @@ const BLIZZARD := { falls = 2.6, wind = 9.0 }
 # The wind turns snow into a blizzard between these, from 0 to 1
 const BLOWS_FROM := 0.3
 const BLOWS_TO := 1.0
-# Which way the wind blows
-const WIND := Vector2(0.86, 0.5)
+# How fast it goes in a lull and how much faster in a gust, as a share of that
+const IN_LULL := 0.5
+const IN_GUST := 1.0
 # Less than this can't be seen
 const LEAST := 0.02
 
@@ -106,11 +107,12 @@ func update(seconds: float, now: WeatherNow, eyes: Vector3, share := 1.0) -> voi
 	time += seconds
 	if land and eyes.distance_to(looked_at) > LOOKS_AGAIN: find_roofs(eyes)
 	var blows := smoothstep(BLOWS_FROM, BLOWS_TO, now.wind)
-	fall("rain", rain, now.rain * share, speed(RAIN.falls, RAIN.wind * now.wind), seconds, eyes)
-	fall("snow", snow, now.snow * lerpf(CALM_FLAKES, 1.0, blows) * share, speed(lerpf(SNOW.falls, BLIZZARD.falls, blows), lerpf(SNOW.wind, BLIZZARD.wind, blows) * now.wind), seconds, eyes)
+	var gust := IN_LULL + IN_GUST * Wind.gust_at(eyes)
+	fall("rain", rain, now.rain * share, speed(RAIN.falls, RAIN.wind * now.wind * gust), seconds, eyes)
+	fall("snow", snow, now.snow * lerpf(CALM_FLAKES, 1.0, blows) * share, speed(lerpf(SNOW.falls, BLIZZARD.falls, blows), lerpf(SNOW.wind, BLIZZARD.wind, blows) * now.wind * gust), seconds, eyes)
 	splash(seconds, now.rain * share, eyes)
 
-static func speed(falls: float, wind: float) -> Vector3: return Vector3(WIND.x * wind, -falls, WIND.y * wind)
+static func speed(falls: float, wind: float) -> Vector3: return Vector3(Wind.WAY.x * wind, -falls, Wind.WAY.y * wind)
 
 func fall(what: String, field: MultiMeshInstance3D, amount: float, way: Vector3, seconds: float, eyes: Vector3) -> void:
 	field.visible = amount > LEAST
