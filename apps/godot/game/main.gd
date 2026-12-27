@@ -6,6 +6,8 @@ extends Node
 # Under the menus and above the world: names, what others say, and the stick for fingers
 const LABELS_LAYER := 0
 const MENU_LAYER := 1
+# Above everything, until there's something to see
+const CURTAIN_LAYER := 2
 # The color until there's an island, and how long that fades, in seconds
 const SKY := Color("#cfe9ee")
 const FADES := 0.5
@@ -31,8 +33,11 @@ func _ready() -> void:
 	bridge = SessionBridge.new(session)
 	Ui.game = PawfireGame.new(session, world)
 	ui = GameUi.new()
-	_add_layer(LABELS_LAYER, [_curtain, world.above, world.stick])
+	_add_layer(LABELS_LAYER, [world.above, world.stick])
 	_add_layer(MENU_LAYER, [ui])
+	_add_layer(CURTAIN_LAYER, [_curtain])
+	# Nobody can press what they can't see yet
+	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	ui.changed.connect(world.stick.look_again)
 	add_child(QualityKeeper.new())
 	# Lets tests put the player and the camera where they want: tools/pair.ts
@@ -51,6 +56,7 @@ func _ready() -> void:
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
 	BrowserPage.show_game()
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
 
 # The program goes on with what it began with. Pages have a loading screen of their own: tools/page/shell.html

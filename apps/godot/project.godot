@@ -7,6 +7,7 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.996, 0.971, 0.928, 1)
 boot_splash/image="res://made/ui/paw.png"
 boot_splash/stretch_mode=0
+run/flush_stdout_on_print=true
 config/icon="res://made/ui/icon.png"
 
 [audio]
