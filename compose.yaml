@@ -18,6 +18,7 @@ services:
         condition: service_healthy
     environment:
       PUBLIC_URL: ${PUBLIC_URL}
+      SITE_URL: ${SITE_URL}
       PROXIES: ${PROXIES:-0}
       DATABASE_URL: postgres://pawfire:${DATABASE_PASSWORD:?Set it in .env}@database:5432/pawfire
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}

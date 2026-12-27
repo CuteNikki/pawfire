@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@campfire/shared": "workspace:*",
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
     "@livekit/rtc-node": "^1.2.4",
     "livekit-server-sdk": "^2.21.0"
   }

@@ -1,0 +1,194 @@
+/* The same colors and shapes as the game's menus, see apps/game/src/index.css */
+@font-face {
+  font-family: 'Fredoka';
+  src: url('/link/fredoka.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nunito';
+  src: url('/link/nunito.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(oklch(0.91 0.055 68), #1c1420);
+  --card: light-dark(oklch(0.98 0.016 82), #2b2030);
+  --text: light-dark(oklch(0.33 0.045 45), oklch(0.94 0.018 80));
+  --muted: light-dark(oklch(0.49 0.05 48), oklch(0.76 0.025 320));
+  --field: light-dark(oklch(0.94 0.026 76), oklch(0.32 0.032 312));
+  --hover: light-dark(oklch(0.91 0.055 68), oklch(0.39 0.045 312));
+  --border: light-dark(oklch(0.88 0.035 72), oklch(0.39 0.035 312));
+  --input: light-dark(oklch(0.81 0.045 68), oklch(0.49 0.04 312));
+  --primary: oklch(0.56 0.15 42);
+  --primary-text: oklch(0.99 0.012 82);
+  --problem: light-dark(oklch(0.52 0.19 22), oklch(0.74 0.14 18));
+  --ring: oklch(0.68 0.15 50);
+  --radius: 0.675rem;
+  --gap: 1rem;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: var(--gap);
+  background: var(--page);
+  color: var(--text);
+  font:
+    400 1rem / 1.5 'Nunito',
+    ui-rounded,
+    system-ui,
+    sans-serif;
+}
+main {
+  display: grid;
+  /* A long name is cut off instead of making it wider */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  width: 100%;
+  max-width: 26rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--card);
+  box-shadow: 0 0.6rem 1.8rem -0.6rem rgb(43 32 48 / 0.28);
+}
+form {
+  display: grid;
+  gap: var(--gap);
+}
+h1,
+.logo,
+.code {
+  font-family: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  font-weight: 600;
+}
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.25rem;
+}
+.logo img {
+  display: block;
+}
+.code {
+  width: 100%;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--text);
+  font-size: 1.75rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+input.code {
+  border-color: var(--input);
+  text-transform: uppercase;
+}
+input.code::placeholder {
+  color: var(--muted);
+  opacity: 0.5;
+}
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.problem {
+  color: var(--problem);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.warning {
+  padding: 0.75rem;
+  border: 1px solid var(--problem);
+  border-radius: var(--radius);
+  color: var(--problem);
+  font-weight: 700;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.person p {
+  display: grid;
+  min-width: 0;
+}
+.person strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person a {
+  justify-self: start;
+  font-size: 0.875rem;
+}
+.person img {
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--hover);
+  object-fit: cover;
+}
+a {
+  color: var(--muted);
+  text-underline-offset: 2px;
+}
+a:hover {
+  color: var(--text);
+}
+button,
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:hover,
+.button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.primary:hover {
+  background: color-mix(in oklab, var(--primary) 90%, var(--card));
+  color: var(--primary-text);
+}
+.button svg {
+  flex-shrink: 0;
+  width: 1.125rem;
+}
+.answers {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}

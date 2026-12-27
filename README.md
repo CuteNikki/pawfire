@@ -229,7 +229,7 @@ there is always a next position to move towards. Those who are far away are hear
 drawn with fewer details, which is what lets a hundred of them be in one place.
 
 The server listens on `HOST` (`localhost`) and `PORT` (`3002`). With `GAME_FILES=apps/game/dist` it hands out the built game too.
-Otherwise, a reverse proxy has to send `/ws` and `/api` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
+Otherwise, a reverse proxy has to send `/ws`, `/api` and `/link` to it and everything else to those files. Set `PROXIES` to how many proxies there are in front of it (usually `1`), so
 that it reads players' addresses from `X-Forwarded-For`: without it, blocked guests are only known by their browser.
 
 What it would take to get to Steam and to consoles is in [docs/platforms.md](docs/platforms.md).
@@ -276,6 +276,18 @@ DEVELOPERS=
 ```
 
 The server creates its tables by itself.
+
+### Signing in outside of a browser
+
+A program that plays the game, on a computer or a console, never sees a browser's cookies. It makes up a secret, sends its SHA-256 hash to
+`POST /api/program-sign-in` and gets a code such as `BCDF-GHJK`. Then it opens `/link?code=BCDF-GHJK` in the browser, or shows the code to
+type in at `/link` on another device. The player signs in with Discord there and says yes to the code that their program shows. Meanwhile
+the program asks `POST /api/program-sign-in/session` with its secret, and gets the session as a cookie, once. All of that is over after ten
+minutes, and it's only in memory. The app at Discord needs no other settings for it.
+
+Knowing a code isn't enough to get into someone's account. Someone could still send a player the link of their own program, though: that's
+why the page asks before it does anything, says when that program is in another network, and takes no code from links on other websites.
+Set `SITE_URL` to where the website is, for the page to link to the terms.
 
 ## Checks
 

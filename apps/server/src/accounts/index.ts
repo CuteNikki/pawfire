@@ -28,5 +28,7 @@ export function setUpAccounts(
       back: `${origin}/api/auth/discord/callback`,
     },
     origin,
+    website: env['SITE_URL'] ? new URL(env['SITE_URL']).origin : null,
+    proxies: Number(env['PROXIES'] ?? 0),
   });
 }

@@ -1,6 +1,10 @@
 import type { BunRequest } from 'bun';
 
-export type Handler = (request: BunRequest) => Response | Promise<Response>;
+/** The server, as far as it knows who has sent a request. */
+export interface Asked {
+  requestIP: (request: Request) => { address: string } | null;
+}
+export type Handler = (request: BunRequest, server: Asked) => Response | Promise<Response>;
 export type Routes = Record<string, Partial<Record<'GET' | 'POST' | 'PUT' | 'DELETE', Handler>>>;
 
 export const answer = (body: unknown, status = 200) =>
@@ -10,20 +14,23 @@ export const goTo = (address: string) =>
 
 /** The game goes on when something is wrong with what's behind this. */
 export const safely =
-  (handler: Handler, otherwise: () => Response = () => answer({ error: 'unavailable' }, 503)): Handler =>
-  async (request) => {
+  (
+    handler: Handler,
+    otherwise: (request: Request) => Response = () => answer({ error: 'unavailable' }, 503),
+  ): Handler =>
+  async (request, server) => {
     try {
-      return await handler(request);
+      return await handler(request, server);
     } catch (error) {
       console.error(`${request.method} ${new URL(request.url).pathname}:`, error);
-      return otherwise();
+      return otherwise(request);
     }
   };
 
 /** Only for the game at `origin` itself, not for other websites that someone has open. */
 export const onlyFrom = (origin: string, handler: Handler) =>
-  safely(async (request) =>
-    request.headers.get('Origin') === origin ? handler(request) : answer({ error: 'not from here' }, 403),
+  safely(async (request, server) =>
+    request.headers.get('Origin') === origin ? handler(request, server) : answer({ error: 'not from here' }, 403),
   );
 
 export function parseJson(text: string): unknown {

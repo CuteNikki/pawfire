@@ -49,6 +49,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // The game server, on the page's own address as it is behind a reverse proxy
-    proxy: { '/ws': { target: `ws://localhost:${GAME}`, ws: true }, '/api': `http://localhost:${GAME}` },
+    proxy: {
+      '/ws': { target: `ws://localhost:${GAME}`, ws: true },
+      '/api': `http://localhost:${GAME}`,
+      '/link': `http://localhost:${GAME}`,
+    },
   },
 });

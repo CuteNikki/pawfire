@@ -10,8 +10,8 @@ export interface DiscordApp {
   back: string;
 }
 
-/** Where someone says yes. `state` comes back with them. */
-export function signInUrl({ id, url, back }: DiscordApp, state: string) {
+/** Where someone says yes. `state` comes back with them. `asks` lets them pick another account there. */
+export function signInUrl({ id, url, back }: DiscordApp, state: string, asks = false) {
   const address = new URL('/oauth2/authorize', url);
   address.search = new URLSearchParams({
     response_type: 'code',
@@ -20,8 +20,8 @@ export function signInUrl({ id, url, back }: DiscordApp, state: string) {
     scope: 'identify',
     redirect_uri: back,
     state,
-    // Doesn't ask again who said yes before
-    prompt: 'none',
+    // Usually doesn't ask again who said yes before
+    prompt: asks ? 'consent' : 'none',
   }).toString();
   return address.href;
 }

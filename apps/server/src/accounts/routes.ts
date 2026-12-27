@@ -3,6 +3,8 @@ import type { BunRequest } from 'bun';
 import { parseSave, type AccountAnswer } from '@campfire/shared';
 
 import { answer, goTo, onlyFrom, parseJson, safely, type Handler, type Routes } from '../http';
+import { LINK } from '../program/pages';
+import { programRoutes } from '../program/routes';
 import { SESSION_DAYS, type Accounts, type Visitor } from './accounts';
 import { discordUserOf, signInUrl, type DiscordApp } from './discord';
 
@@ -19,6 +21,10 @@ export interface AccountSetup {
   discord: DiscordApp;
   /** Where the game is open, such as https://example.com */
   origin: string;
+  /** Where its website is, with the terms and the privacy policy, if there is one. */
+  website?: string | null;
+  /** How many reverse proxies are in front of this server. */
+  proxies?: number;
 }
 
 /** Whether there are accounts, for a server that has none. */
@@ -35,11 +41,20 @@ export interface Visitors {
   accountOf: (request: Request) => Promise<string | null>;
 }
 
-export function accountRoutes({ accounts, discord, origin }: AccountSetup): { routes: Routes; visitors: Visitors } {
+/** Marks the sign-ins of those who go back to LINK after it, to let the program into their account. */
+const FOR_PROGRAM = 'program.';
+const isForProgram = (request: Request) =>
+  new URL(request.url).searchParams.get('state')?.startsWith(FOR_PROGRAM) ?? false;
+
+export function accountRoutes({ accounts, discord, origin, website = null, proxies = 0 }: AccountSetup): {
+  routes: Routes;
+  visitors: Visitors;
+} {
   const secure = origin.startsWith('https:');
   // With this prefix, browsers only take it from this very address
-  const SESSION = secure ? '__Host-session' : 'session';
-  const STATE = secure ? '__Host-sign-in' : 'sign-in';
+  const prefix = secure ? '__Host-' : '';
+  const SESSION = `${prefix}session`;
+  const STATE = `${prefix}sign-in`;
   const cookie = { path: '/', httpOnly: true, sameSite: 'lax', secure } as const;
   const forget = (request: BunRequest, name: string) => request.cookies.set(name, '', { ...cookie, maxAge: 0 });
   const remember = (request: BunRequest, token: string) =>
@@ -64,7 +79,20 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): { ro
   };
   const accountOf = async (request: Request) => (await visitorOf(request))?.id ?? null;
 
-  const failed = () => goTo(`${origin}/?sign-in=failed`);
+  const failed = (request: Request) => goTo(`${origin}${isForProgram(request) ? LINK : '/'}?sign-in=failed`);
+
+  /** Sends someone to Discord, with something that only leads back in this browser. */
+  function goToDiscord(request: BunRequest, mark = '', asks = false) {
+    const state = mark + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
+    request.cookies.set(STATE, state, { ...cookie, maxAge: SIGN_IN_TIME });
+    return goTo(signInUrl(discord, state, asks));
+  }
+  /** Has this device signed in from now on, instead of what it was before. */
+  async function signIn(request: BunRequest, token: string) {
+    const before = request.cookies.get(SESSION);
+    remember(request, token);
+    if (before) await accounts.signOut(before);
+  }
 
   const routes: Routes = {
     '/api/account': {
@@ -107,28 +135,27 @@ export function accountRoutes({ accounts, discord, origin }: AccountSetup): { ro
       }),
     },
     '/api/auth/discord': {
-      GET: safely(async (request) => {
-        const state = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
-        request.cookies.set(STATE, state, { ...cookie, maxAge: SIGN_IN_TIME });
-        return goTo(signInUrl(discord, state));
-      }),
+      GET: safely((request) => goToDiscord(request)),
+    },
+    '/api/auth/discord/program': {
+      GET: safely((request) => goToDiscord(request, FOR_PROGRAM, new URL(request.url).searchParams.has('other'))),
     },
     '/api/auth/discord/callback': {
       GET: safely(async (request) => {
         const { searchParams } = new URL(request.url);
         const state = request.cookies.get(STATE);
         forget(request, STATE);
+        const back = `${origin}${isForProgram(request) ? LINK : '/'}`;
         // Someone else's link would sign people in to the account of whoever made it
-        if (!state || searchParams.get('state') !== state) return failed();
-        if (searchParams.get('error') === 'access_denied') return goTo(`${origin}/`);
+        if (!state || searchParams.get('state') !== state) return failed(request);
+        if (searchParams.get('error') === 'access_denied') return goTo(back);
         const code = searchParams.get('code');
-        if (!code) return failed();
-        const before = request.cookies.get(SESSION);
-        remember(request, await accounts.signIn(await discordUserOf(discord, code)));
-        if (before) await accounts.signOut(before);
-        return goTo(`${origin}/`);
+        if (!code) return failed(request);
+        await signIn(request, await accounts.signIn(await discordUserOf(discord, code)));
+        return goTo(back);
       }, failed),
     },
+    ...programRoutes({ origin, accounts, website, proxies, cookie, prefix, whoIs, signIn }),
   };
 
   return { routes, visitors: { origin, visitorOf, accountOf } };

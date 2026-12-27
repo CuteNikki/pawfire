@@ -8,6 +8,7 @@ export const SESSION_DAYS = 90;
 const RENEW_AFTER = 7;
 
 const hash = (token: string) => new Bun.CryptoHasher('sha256').update(token).digest('hex');
+const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 
 export interface Account {
   id: string;
@@ -45,7 +46,7 @@ export class Accounts {
   /** Finds or makes the account of someone from Discord, notes who they are there now, and gives back what goes into their cookie. */
   async signIn({ id: discordId, name, avatar }: DiscordUser) {
     const sql = await this.database.get();
-    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+    const token = newToken();
     await sql.begin(async (step) => {
       await step`DELETE FROM sessions WHERE expires_at < now()`;
       const [account]: { id: string }[] = await step`
@@ -60,6 +61,17 @@ export class Accounts {
         VALUES (${hash(token)}, ${account.id}, now() + make_interval(days => ${SESSION_DAYS}))`;
     });
     return token;
+  }
+
+  /** Signs in to an account on one more device, after its player has allowed that. Null if it's gone by now. */
+  async signInTo(id: string) {
+    const sql = await this.database.get();
+    const token = newToken();
+    const [session]: unknown[] = await sql`
+      INSERT INTO sessions (token_hash, account_id, expires_at)
+      SELECT ${hash(token)}, id, now() + make_interval(days => ${SESSION_DAYS}) FROM accounts WHERE id = ${id}
+      RETURNING account_id`;
+    return session ? token : null;
   }
 
   /** Whose cookie it is, if they are still signed in. `renewed` when they now are for longer. */
