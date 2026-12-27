@@ -27,17 +27,20 @@ func run_in_background(step: Callable) -> void:
 	callbacks.append(callback)
 	window.setInterval(callback, BACKGROUND)
 
-# Waits until the page has compiled what the first picture needs (tools/shaders/page.ts)
-static func wait_for_shaders() -> void:
+# Has the page compile what it takes to draw an island in a season, with shadows or without, and waits for it: without that, the
+# game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts)
+static func prepare_shaders(season: String) -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
-	while shaders and shaders.areComing and Time.get_ticks_msec() < SHADERS: await Engine.get_main_loop().process_frame
+	if not shaders: return
+	var until := Time.get_ticks_msec() + SHADERS
+	shaders.prepare(season, Settings.of(&"shadows") != &"off")
+	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
 
-# The first picture is there: takes away the page's loading screen, and lets it work on what's needed later (tools/shaders/page.ts)
+# The first picture is there: takes away the page's loading screen
 static func show_game() -> void:
 	if not OS.has_feature("web"): return
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
-	if window.pawfireShaders: window.pawfireShaders.goOn()
 	if window.pawfireArrived: window.pawfireArrived()
 
 func go_to(path: String) -> void: window.location.assign(path)

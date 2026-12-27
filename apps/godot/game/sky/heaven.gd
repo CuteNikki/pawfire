@@ -136,6 +136,8 @@ static func make_triangle() -> ArrayMesh:
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return made
 
+func has_shadows() -> bool: return sun.shadow_enabled
+
 func set_shadows(shadows: String, distance := "usual") -> void: sun.set_kind(shadows, distance)
 
 # What a camp's sky is like at a moment on the server's clock, the same for everyone. `own` has what the player picked for

@@ -8,8 +8,6 @@
 interface Recorded {
   /** Every line there is in any of them, once. */
   lines: string[];
-  /** How many of the programs it takes until the first island is seen. They come first. */
-  first: number;
   programs: Program[];
 }
 interface Program {
@@ -20,6 +18,15 @@ interface Program {
   places: Place[];
   /** What the vertex shader hands back, for particles. */
   hands: Hands | null;
+  /** The only seasons it's for, without them it's for all, */
+  seasons?: string[];
+  /** and whether it's only for those with shadows or without. */
+  shadows?: boolean;
+}
+/** What the island looks like, as far as it takes other shaders. */
+interface Look {
+  season: string;
+  shadows: boolean;
 }
 type Place = [at: number, name: string];
 type Hands = [names: string[], mode: number];
@@ -32,7 +39,8 @@ interface Wanted {
 }
 declare global {
   interface Window {
-    pawfireShaders: { areComing: boolean; goOn(): void };
+    /** `prepare` begins with what an island takes that looks like that, and `made` is how many the game had to make by itself, for tests. */
+    pawfireShaders: { areComing: boolean; prepare(season: string, shadows: boolean): void; made(): number };
   }
   interface WebGLProgram {
     wanted?: Wanted;
@@ -58,10 +66,8 @@ const ATTRIBUTES: WebGLContextAttributes = {
 const WORKS = 8;
 /** How often to look whether they are done, in ms. */
 const LOOKS = 20;
-/** What isn't needed at first comes in rounds of so many, for all of the processor to work on at once: the game waits for whole ones. */
-const ROUND = Math.max(4, navigator.hardwareConcurrency);
-/** Once there's something to see, with so many ms in between. */
-const RESTS = 500;
+/** What it looked like the last time, which is where this begins before the game knows what it is now. */
+const LAST = 'campfire:shaders';
 /** All of these take the program first. */
 const ABOUT_PROGRAMS = [
   'getActiveAttrib', 'getActiveUniform', 'getActiveUniformBlockName', 'getActiveUniformBlockParameter', 'getActiveUniforms',
@@ -91,7 +97,9 @@ class Compiler {
   /** Those that nobody has asked for yet. */
   private readonly ready = new Map<string, WebGLProgram>();
   /** What the game had to make by itself, as it came before they were begun. */
-  private readonly made = new Set<string>();
+  readonly made = new Set<string>();
+  /** Those that were begun, whether the game has them by now or not. */
+  private readonly begun = new Set<string>();
   private readonly own;
   lines: string[] = [];
 
@@ -179,12 +187,12 @@ class Compiler {
     this.own.linkProgram(program);
   }
 
-  /** Whether there was still something to do. */
   begin({ vertex, fragment, places, hands }: Program) {
     const { gl, own } = this;
     const [above, below] = [this.textOf(vertex), this.textOf(fragment)];
     const key = keyOf(above, below, places, hands);
-    if (this.made.has(key)) return false;
+    if (this.made.has(key) || this.begun.has(key)) return;
+    this.begun.add(key);
     const program = gl.createProgram();
     for (const [kind, text] of [[gl.VERTEX_SHADER, above], [gl.FRAGMENT_SHADER, below]] as const) {
       const shader = gl.createShader(kind)!;
@@ -195,7 +203,6 @@ class Compiler {
     }
     this.finishLink(program, places, hands);
     this.ready.set(key, program);
-    return true;
   }
 
   /** Until the driver is done with all of them, where that can be asked without waiting for it. */
@@ -212,44 +219,66 @@ class Compiler {
   }
 }
 
-/** Whether the first island is there. */
-let isThere = false;
-window.pawfireShaders = { areComing: false, goOn: () => (isThere = true) };
+/** All that's recorded, and what works on it: null where there's nothing to do that with. */
+let recorded: Promise<{ compiler: Compiler; programs: Program[] } | null> = Promise.resolve(null);
+let round = 0;
+window.pawfireShaders = { areComing: false, prepare: (season, shadows) => void prepare({ season, shadows }), made: () => 0 };
 
-async function compile() {
-  const answer = await fetch('shaders.bin');
+async function load() {
   // Not tried on phones yet, which have less memory
-  if (!answer.ok || !answer.body || matchMedia('(pointer: coarse)').matches) return;
-  window.pawfireShaders.areComing = true;
+  if (matchMedia('(pointer: coarse)').matches) return null;
+  const answer = await fetch('shaders.bin');
+  if (!answer.ok || !answer.body) return null;
   const text = new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
   if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
-  if (!gl) return;
+  if (!gl) return null;
   const compiler = new Compiler(gl);
-  const { lines, first, programs } = JSON.parse(await text) as Recorded;
+  const { lines, programs } = JSON.parse(await text) as Recorded;
   compiler.lines = lines;
-  let until = performance.now() + WORKS;
-  for (const program of programs.slice(0, first)) {
-    compiler.begin(program);
-    if (performance.now() < until) continue;
-    await pause();
-    until = performance.now() + WORKS;
-  }
-  performance.mark('first shaders begun');
-  await compiler.finish();
-  performance.mark('first shaders compiled');
-  window.pawfireShaders.areComing = false;
-  let left = ROUND;
-  for (const program of programs.slice(first)) {
-    if (!compiler.begin(program) || --left) continue;
-    await compiler.finish();
-    if (isThere) await pause(RESTS);
-    left = ROUND;
-  }
-  await compiler.finish();
-  performance.mark('shaders compiled');
+  window.pawfireShaders.made = () => compiler.made.size;
+  return { compiler, programs };
 }
 
-compile()
-  .catch(() => {})
-  .finally(() => (window.pawfireShaders.areComing = false));
+const isFor = ({ season, shadows }: Look, program: Program) =>
+  (program.seasons?.includes(season) ?? true) && (program.shadows ?? shadows) === shadows;
+
+/** The game waits for as long as they are coming. */
+async function prepare(look: Look) {
+  const mine = ++round;
+  window.pawfireShaders.areComing = true;
+  try {
+    localStorage.setItem(LAST, JSON.stringify(look));
+    const all = await recorded;
+    if (!all) return;
+    let until = performance.now() + WORKS;
+    for (const program of all.programs) {
+      if (!isFor(look, program)) continue;
+      all.compiler.begin(program);
+      if (performance.now() < until) continue;
+      await pause();
+      until = performance.now() + WORKS;
+    }
+    await all.compiler.finish();
+    performance.mark(`shaders for ${look.season}${look.shadows ? '' : ' without shadows'}`);
+  } catch {
+    // Then the game makes them by itself
+  } finally {
+    if (mine === round) window.pawfireShaders.areComing = false;
+  }
+}
+
+function last(): Look {
+  try {
+    const { season, shadows } = JSON.parse(localStorage.getItem(LAST) ?? '');
+    return { season: String(season), shadows: shadows !== false };
+  } catch {
+    return { season: '', shadows: true };
+  }
+}
+
+recorded = load().catch(() => null);
+void prepare(last());
+
+// For TypeScript to take it as a module, which only those can add to what the page has
+export {};

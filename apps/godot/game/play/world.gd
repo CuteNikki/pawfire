@@ -179,6 +179,7 @@ func _follow_setting(name: StringName) -> void:
 	var value: Variant = Settings.of(name)
 	match name:
 		&"shadows", &"shadow_distance":
+			if heaven.has_shadows() != (Settings.of(&"shadows") != &"off"): await BrowserPage.prepare_shaders(season_seen())
 			heaven.set_shadows(String(Settings.of(&"shadows")), String(Settings.of(&"shadow_distance")))
 			lamps.set_shadows(String(Settings.of(&"shadows")))
 		&"lamps": lamps.count = int(String(value))

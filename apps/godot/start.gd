@@ -8,5 +8,5 @@ func _ready() -> void:
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--scene="): scene = argument.trim_prefix("--scene=")
 	var packed: PackedScene = load(scene)
-	await BrowserPage.wait_for_shaders()
+	await BrowserPage.prepare_shaders(Season.season_now())
 	get_tree().change_scene_to_packed.call_deferred(packed)
