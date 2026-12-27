@@ -534,6 +534,9 @@ const WOOL = join(
   ).map(([x, y, z, size]) => ball([x, y, z], [size, size, size])),
 );
 
+const WOOL_MELT = 0.012;
+export const WOOLLY_SKULL = join(WOOL_MELT, SKULL, mirrored(WOOL));
+
 const HEADS: Record<Species, HeadShape> = {
   cat: {
     // From a straight line across their base up
@@ -777,7 +780,7 @@ const HEADS: Record<Species, HeadShape> = {
     ],
     muzzle: ball([0, -0.1, 0.23], [0.1, 0.072, 0.075]),
     muzzleMelt: 0.05,
-    crown: { field: WOOL, melt: 0.012, horns: false },
+    crown: { field: WOOL, melt: WOOL_MELT, horns: false },
   },
   axolotl: {
     // Not ears, but three feathery gills
@@ -826,9 +829,26 @@ export const TALLER: Record<Species, number> = {
   sheep: 0,
   axolotl: 0,
 };
+/** The same for hats that go up further than any ears of a cat. */
+const TALL_HATS: Partial<Record<Hat, number>> = { party: 0.1, witch: 0.14 };
+/** How much higher someone is than a cat, in metres. */
+export const tallerWith = (species: Species, hat: Hat) => Math.max(TALLER[species], TALL_HATS[hat] ?? 0);
 
-/** Whether there's no room for anything on top of a head. Flowers leave it free. */
-export const isCovered = (hat: Hat) => hat !== 'none' && hat !== 'flowers';
+/** Hats that leave the top of a head free, with whatever grows there. */
+export const OPEN_HATS = [
+  'flowers',
+  'party',
+  'crown',
+  'antennae',
+  'sprout',
+  'ribbon',
+] as const satisfies readonly Hat[];
+export type OpenHat = (typeof OPEN_HATS)[number];
+export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]).includes(hat);
+/** Whether there's no room for anything on top of a head. */
+export const isCovered = (hat: Hat) => hat !== 'none' && !isOpen(hat);
+/** Whether there's wool on top of a head, which is much higher than a skull. */
+export const hasWool = (species: Species) => species === 'sheep';
 /** Whether a head looks different then. */
 const hasCrown = (species: Species) => HEADS[species].crown !== undefined;
 const headKey = (species: Species, bare: boolean) =>

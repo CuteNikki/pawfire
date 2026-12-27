@@ -582,7 +582,7 @@ export class Game {
   setLook(look: Look) {
     const { taller } = this.me.cat;
     this.me.setLook(look);
-    // Long ears need more room next to the menu
+    // Long ears and tall hats need more room next to the menu
     if (this.me.cat.taller !== taller) this.resize();
   }
 

@@ -57,8 +57,9 @@ import {
   SOLES,
   stretchJoint,
   stretchJoints,
+  TAIL,
   tailOf,
-  TALLER,
+  tallerWith,
 } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { finenessAt, hasLines, levelAt, seenFrom, setDetail } from './detail';
@@ -71,6 +72,7 @@ import { Floatie, swimRing } from './floatie';
 import { Floating } from './floating';
 import { Wings } from './flying';
 import { Footfalls } from './footfalls';
+import { glassesShape } from './glasses';
 import { Head } from './head';
 import { CLOTH_PAINTS } from './looks';
 import { Quiet } from './quiet';
@@ -81,7 +83,7 @@ import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Pelted, playInSnow, snowyFace, type Snowing } from './snow';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
-import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
+import { earRoom, garmentShape, hatShape, headWith, sleeveShape, TAIL_OUT, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
 import { WHOLE_FROM, WholeCat, type WholePart } from './whole-cat';
 
@@ -206,6 +208,7 @@ const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'ch
 const ON_CHEST = ['head', 'leftArm', 'rightArm'] as const;
 const ON_HIPS = ['chest', 'leftLeg', 'rightLeg'] as const;
 
+const [TAIL_ROOT = JOINTS.hips] = TAIL;
 const NECK = new THREE.Vector3(...JOINTS.head).sub(new THREE.Vector3(...JOINTS.chest));
 const SHOULDERS = {
   leftArm: new THREE.Vector3(...JOINTS.leftArm).sub(new THREE.Vector3(...JOINTS.chest)),
@@ -222,7 +225,7 @@ function once(key: string, fields: () => Field[]) {
 }
 const headInTheWay = (species: Species, hat: Hat) =>
   once(`${species} ${hat}`, () => {
-    const [head, crown] = [headField(species, isCovered(hat)), headWith(hat)];
+    const [head, crown] = [headField(species, isCovered(hat)), headWith(hat, species)];
     return [(x, y, z) => Math.min(head(x, y, z), crown(x, y, z))];
   });
 const TRUNK = ['hips', 'chest', 'leftLeg', 'rightLeg'] as const;
@@ -317,6 +320,8 @@ export class Cat {
   private neckwear = new THREE.Bone();
   private hat = new THREE.Group();
   private hatFabric = new Fabric('hat');
+  private glasses = new THREE.Group();
+  private glassesFabric = new Fabric('hat');
   private clothesFabric = new Fabric('body', 'sleeve');
   /** All of it at once, for when it's further away. */
   private whole: WholeCat | null = null;
@@ -331,7 +336,7 @@ export class Cat {
   /** How far its clothes keep the bell from its chest, in metres. */
   private padding = 0;
   /** How its head ends, with a hat on. */
-  private crown = headWith('none');
+  private crown = headWith('none', 'cat');
   /** For what flies around it, and none until it has a look. */
   figure: Figure | null = null;
   private floatie = new Floatie('#fff');
@@ -461,7 +466,7 @@ export class Cat {
       this.arms[name] = outlined(catShapes[name], this.paint.arm, outline);
       bones[name].add(new THREE.Bone(), new THREE.Bone(), this.arms[name], this.sleeves[name]);
     }
-    bones.head.add(this.head.root, this.hat, this.pelted.root);
+    bones.head.add(this.head.root, this.hat, this.glasses, this.pelted.root);
     this.neckwear.position.set(0, -JOINTS.chest[1], 0);
     bones.chest.add(this.neckwear);
     this.bell.position.set(...BELL);
@@ -561,9 +566,9 @@ export class Cat {
 
   /** Shows either all of it at once, or every part. */
   private showWhole(on: boolean) {
-    const { whole, skins, garment, arms, sleeves, head, hat, neckwear, wears } = this;
+    const { whole, skins, garment, arms, sleeves, head, hat, glasses, neckwear, wears } = this;
     if (whole) whole.root.visible = on;
-    const parts = [...skins, ...Object.values(arms), ...Object.values(sleeves), head.root, hat, neckwear];
+    const parts = [...skins, ...Object.values(arms), ...Object.values(sleeves), head.root, hat, glasses, neckwear];
     for (const part of parts) part.visible = !on;
     for (const part of garment) part.visible = !on && wears?.clothes !== 'none';
   }
@@ -572,13 +577,13 @@ export class Cat {
   private join(level: number) {
     const { whole, wears } = this;
     if (!whole || !wears) return false;
-    const { species, hat, clothes, neck } = wears;
-    const look = [species, isCovered(hat), hat, clothes, neck].join(' ');
+    const { species, hat, glasses, clothes, neck } = wears;
+    const look = [species, isCovered(hat), hat, glasses, clothes, neck].join(' ');
     return whole.show(look, () => this.parts(wears), level, hasLines(level));
   }
 
   /** What there is of it. */
-  private parts({ species, hat, clothes, neck }: Look): WholePart[] {
+  private parts({ species, hat, glasses, clothes, neck }: Look): WholePart[] {
     const body = this.skeleton.bones.map((_, i) => i);
     const { ears, ...at } = this.slots;
     const onArm = (slot: number) => (_x: number, y: number) => slot + stretchJoint(y);
@@ -591,7 +596,8 @@ export class Cat {
         ...(sleeve ? [{ piece: 'sleeve', shape: sleeve, joints: onArm(at[name]) } as const] : []),
       ]),
       ...(clothes === 'none' ? [] : [{ piece: 'clothes', shape: garmentShape(clothes), joints: body } as const]),
-      ...(hat === 'none' ? [] : [{ piece: 'hat', shape: hatShape(hat), joints: at.head } as const]),
+      ...(hat === 'none' ? [] : [{ piece: 'hat', shape: hatShape(hat, species), joints: at.head } as const]),
+      ...(glasses === 'none' ? [] : [{ piece: 'glasses', shape: glassesShape(glasses), joints: at.head } as const]),
       ...(neck === 'none'
         ? []
         : [{ piece: 'neckwear', shape: catShapes.neckwear(neck), joints: at.neckwear } as const]),
@@ -616,7 +622,7 @@ export class Cat {
   /** Has the whole go by the joints there are now. */
   private startWhole() {
     this.whole?.dispose();
-    const { bones, skeleton, neckwear, bell, paint, hatFabric, clothesFabric } = this;
+    const { bones, skeleton, neckwear, bell, paint, hatFabric, glassesFabric, clothesFabric } = this;
     const here = new THREE.Matrix4();
     const [skull, ...ears] = this.head.rests;
     if (!skull) return;
@@ -627,19 +633,32 @@ export class Cat {
       ...[neckwear, bell, ...arms].map((bone) => [bone, here] as const),
       ...ears,
     ];
-    this.whole = new WholeCat(paint, hatFabric, clothesFabric, rests, this.slots.head, this.middle);
+    this.whole = new WholeCat(
+      paint,
+      { hat: hatFabric, glasses: glassesFabric, clothes: clothesFabric },
+      rests,
+      this.slots.head,
+      this.middle,
+    );
     this.root.add(this.whole.root);
   }
 
   private dress(look: Look) {
     this.padding = THICKNESS[look.clothes];
-    const { hat, hatFabric, clothesFabric, sleeves } = this;
+    const { hat, hatFabric, glasses, glassesFabric, clothesFabric, sleeves } = this;
     hatFabric.set(look.hatColor, look.hatPattern, look.hatMark);
+    glassesFabric.set(look.glassesColor, 'plain', look.glassesColor);
     clothesFabric.set(look.clothesColor, look.clothesPattern, look.clothesMark);
-    this.crown = headWith(look.hat);
+    this.crown = headWith(look.hat, look.species);
+    this.head.fit(earRoom(look.hat, look.species));
+    this.tail.bones[0]?.position.setZ(TAIL_ROOT[2] - JOINTS.hips[2] - TAIL_OUT[look.clothes]);
     hat.clear();
     if (look.hat !== 'none' && hatFabric.materials.hat) {
-      hat.add(outlined(hatShape(look.hat), hatFabric.materials.hat, outline));
+      hat.add(outlined(hatShape(look.hat, look.species), hatFabric.materials.hat, outline));
+    }
+    glasses.clear();
+    if (look.glasses !== 'none' && glassesFabric.materials.hat) {
+      glasses.add(outlined(glassesShape(look.glasses), glassesFabric.materials.hat, outline));
     }
     for (const part of this.garment) {
       part.visible = look.clothes !== 'none';
@@ -676,7 +695,7 @@ export class Cat {
 
   /** How much higher it is than a cat, in metres. */
   get taller() {
-    return this.species ? TALLER[this.species] : 0;
+    return this.wears ? tallerWith(this.wears.species, this.wears.hat) : 0;
   }
 
   get currentEmote() {
@@ -1327,6 +1346,7 @@ export class Cat {
     this.skeleton.dispose();
     this.paint.dispose();
     this.hatFabric.dispose();
+    this.glassesFabric.dispose();
     this.clothesFabric.dispose();
   }
 }

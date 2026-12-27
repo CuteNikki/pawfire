@@ -8,6 +8,7 @@ import type {
   Coat,
   Eyes,
   EyeShape,
+  Glasses,
   Hat,
   Lashes,
   Light,
@@ -148,7 +149,7 @@ export const NECK_NAMES: Record<Neckwear, string> = {
   collar: 'Collar',
   bandana: 'Bandana',
   scarf: 'Scarf',
-  bow: 'Bow',
+  bow: 'Bow tie',
 };
 
 export const HAT_NAMES: Record<Hat, string> = {
@@ -159,9 +160,24 @@ export const HAT_NAMES: Record<Hat, string> = {
   flowers: 'Flowers',
   frog: 'Frog',
   mushroom: 'Mushroom',
+  party: 'Party hat',
+  crown: 'Crown',
+  witch: 'Witch hat',
+  antennae: 'Antennae',
+  sprout: 'Sprout',
+  ribbon: 'Hair bow',
 };
 /** Those with fabric to print on. */
 export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
+
+export const GLASSES_NAMES: Record<Glasses, string> = {
+  none: 'None',
+  round: 'Round',
+  square: 'Square',
+  hearts: 'Hearts',
+  stars: 'Stars',
+  shades: 'Shades',
+};
 
 export const CLOTHES_NAMES: Record<Clothes, string> = {
   none: 'None',
@@ -177,6 +193,11 @@ export const MARKED: readonly (Hat | Clothes)[] = [
   'santa',
   'flowers',
   'mushroom',
+  'party',
+  'crown',
+  'witch',
+  'antennae',
+  'ribbon',
   'shirt',
   'raincoat',
   'overalls',

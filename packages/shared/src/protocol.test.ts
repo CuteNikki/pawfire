@@ -72,14 +72,14 @@ test('refuses anything else', () => {
     [],
     { type: 'admin' },
     { type: 'join', name: ' \u200b ', look },
-    { type: 'join', name: 'Mochi', look: { ...look, coat: 'plaid' } },
+    { type: 'join', name: 'Mochi', look: { ...look, coat: undefined } },
     { type: 'join', name: 'Mochi', look, camp: 'nowhere' },
     { type: 'details', details: { name: 'Camp', isPublic: true, size: 5, tags: [] } },
     { type: 'throw', from: { x: 1, y: 2, z: 3 } },
     { type: 'throw', from: { x: 1, y: 2, z: 3 }, velocity: { x: 1, y: '2', z: 3 } },
     { type: 'splat' },
     { type: 'look' },
-    { type: 'look', look: { ...look, eyes: 'laser' } },
+    { type: 'look', look: { ...look, eyes: ['ink'] } },
     { type: 'move', pose: { ...pose, x: 'far' } },
     { type: 'move', pose: { ...pose, y: null } },
     { type: 'emote', emote: 'fly' },
@@ -128,6 +128,12 @@ test('refuses anything else', () => {
   ]) {
     expect(parse(event)).toBeNull();
   }
+});
+
+test('lets those in who wear something that only a newer game knows', () => {
+  expect(parse({ type: 'join', name: 'Mochi', look: { ...look, hat: 'sombrero' } })).toMatchObject({
+    look: { ...look, hat: 'none' },
+  });
 });
 
 test('cleans text without breaking emoji', () => {

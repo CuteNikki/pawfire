@@ -7,6 +7,7 @@ import type { EyesShape, MouthShape } from './cat-paint';
 import { catShapes, earsOf } from './cat-shapes';
 import { chanceOf, Rounds } from './rounds';
 import { jointOutline } from './toon';
+import type { EarRoom } from './wardrobe';
 
 /** How the ears are held: 1 for hanging all the way down, and how far they lean back, in radians. */
 interface EarPose {
@@ -155,6 +156,17 @@ export class Head {
       if (skin.receiveShadow) castShadows(skin);
       skin.boundingSphere = BOUNDS;
       this.root.add(skin);
+    }
+  }
+
+  /** Makes the ears fit under a hat. */
+  fit({ size, down }: EarRoom) {
+    const [root] = this.joints;
+    if (!root) return;
+    for (const { side, parts } of this.ears) {
+      const bone = parts[0]?.bone;
+      bone?.position.set(root.at[0] * side, root.at[1] - down, root.at[2]);
+      bone?.scale.setScalar(size);
     }
   }
 

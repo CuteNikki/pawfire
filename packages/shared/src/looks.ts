@@ -81,8 +81,26 @@ export type Cloth = (typeof CLOTHS)[number];
 export const CLOTH_PATTERNS = ['plain', 'stripes', 'dots'] as const;
 export type ClothPattern = (typeof CLOTH_PATTERNS)[number];
 
-export const HATS = ['none', 'beanie', 'santa', 'straw', 'flowers', 'frog', 'mushroom'] as const;
+export const HATS = [
+  'none',
+  'beanie',
+  'santa',
+  'straw',
+  'flowers',
+  'frog',
+  'mushroom',
+  'party',
+  'crown',
+  'witch',
+  'antennae',
+  'sprout',
+  'ribbon',
+] as const;
 export type Hat = (typeof HATS)[number];
+
+/** Worn together with any hat. */
+export const GLASSES = ['none', 'round', 'square', 'hearts', 'stars', 'shades'] as const;
+export type Glasses = (typeof GLASSES)[number];
 
 export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as const;
 export type Clothes = (typeof CLOTHES)[number];
@@ -118,6 +136,8 @@ export interface Look {
   hatColor: Cloth;
   hatPattern: ClothPattern;
   hatMark: Cloth;
+  glasses: Glasses;
+  glassesColor: Cloth;
   clothes: Clothes;
   clothesColor: Cloth;
   clothesPattern: ClothPattern;
@@ -153,6 +173,8 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
   hatColor: CLOTHS,
   hatPattern: CLOTH_PATTERNS,
   hatMark: CLOTHS,
+  glasses: GLASSES,
+  glassesColor: CLOTHS,
   clothes: CLOTHES,
   clothesColor: CLOTHS,
   clothesPattern: CLOTH_PATTERNS,
@@ -163,13 +185,37 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
 };
 const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 
-/** Reads a look someone sent or saved, or returns null if any part of it isn't one of the options. */
+/** What came later. Looks from before then, and games and servers from before then, don't have it. */
+const LATER: Partial<Look> = { glasses: 'none', glassesColor: 'coal' };
+
+/**
+ * A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
+ * there wasn't yet. Everything that a server says goes through this, see `readLooks`.
+ */
+export const knownLook = (value: object): Look =>
+  Object.fromEntries(
+    PARTS.map((part) => {
+      const options: readonly unknown[] = OPTIONS[part];
+      const given = (value as Record<string, unknown>)[part];
+      return [part, options.includes(given) ? given : (LATER[part] ?? options[0])];
+    }),
+  ) as unknown as Look;
+
+/** For `JSON.parse`: has every look in what a server says be one that can be drawn. */
+export const readLooks = (key: string, value: unknown) =>
+  key === 'look' && typeof value === 'object' && value !== null ? knownLook(value) : value;
+
+/** Reads a look someone sent or saved, or returns null if it isn't one. What a newer game made only lacks what isn't known here. */
 export function parseLook(value: unknown): Look | null {
   if (typeof value !== 'object' || value === null) return null;
-  const given = value as Record<string, unknown>;
-  if (!PARTS.every((part) => (OPTIONS[part] as readonly unknown[]).includes(given[part]))) return null;
-  return Object.fromEntries(PARTS.map((part) => [part, given[part]])) as unknown as Look;
+  const given: Record<string, unknown> = { ...LATER, ...value };
+  return PARTS.every((part) => typeof given[part] === 'string') ? knownLook(given) : null;
 }
+
+/** Servers from before these ignore every look with one, so nobody could join them. This can go once there are none of those. */
+const NEW_HATS: readonly Hat[] = ['party', 'crown', 'witch', 'antennae', 'sprout', 'ribbon'];
+/** The look as a server from before then knows it, or the same one if it does. */
+export const olderLook = (look: Look): Look => (NEW_HATS.includes(look.hat) ? { ...look, hat: 'none' } : look);
 
 /** Whether two cats look just the same. */
 export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
@@ -203,6 +249,20 @@ export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   flowers: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'chalk' },
   frog: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
   mushroom: { hatColor: 'cherry', hatPattern: 'plain', hatMark: 'chalk' },
+  party: { hatColor: 'lagoon', hatPattern: 'plain', hatMark: 'sun' },
+  crown: { hatColor: 'sun', hatPattern: 'plain', hatMark: 'cherry' },
+  witch: { hatColor: 'plum', hatPattern: 'plain', hatMark: 'coal' },
+  antennae: { hatColor: 'coal', hatPattern: 'plain', hatMark: 'sun' },
+  sprout: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
+  ribbon: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'cherry' },
+};
+export const GLASSES_COLORS: Record<Glasses, Partial<Look>> = {
+  none: {},
+  round: { glassesColor: 'coal' },
+  square: { glassesColor: 'cherry' },
+  hearts: { glassesColor: 'petal' },
+  stars: { glassesColor: 'sun' },
+  shades: { glassesColor: 'coal' },
 };
 export const CLOTHES_COLORS: Record<Clothes, Partial<Look>> = {
   none: {},
@@ -257,6 +317,7 @@ export function randomLook(random: () => number = Math.random): Look {
   const hatKind = random() < 0.4 ? 'none' : pick(HATS);
   const clothesKind = random() < 0.4 ? 'none' : pick(CLOTHES);
   const eyes = pick(EYES);
+  const glasses = random() < 0.75 ? 'none' : pick(GLASSES);
   return {
     species: pick(SPECIES),
     coat,
@@ -284,6 +345,9 @@ export function randomLook(random: () => number = Math.random): Look {
     hatMark: hat.mark,
     // Every other one as it looks best
     ...(random() < 0.5 && HAT_COLORS[hatKind]),
+    glasses,
+    glassesColor: pick(CLOTHS),
+    ...(random() < 0.5 && GLASSES_COLORS[glasses]),
     clothes: clothesKind,
     clothesColor: clothes.color,
     clothesPattern: clothes.print,

@@ -4,8 +4,8 @@ import { CLOTH_PATTERNS, type Cloth, type ClothPattern } from '@campfire/shared'
 
 import { NECK_HEIGHT } from './cat-shapes';
 import { CLOTH_PAINTS } from './looks';
+import { DYES } from './sewing';
 import { EDGE, RIM, softToon } from './toon';
-import { DYES } from './wardrobe';
 
 /** How far around a print is laid out, in metres from the middle, and how big it is. */
 const PLACES = {
@@ -23,7 +23,7 @@ export function fabricColor(place: keyof typeof PLACES) {
   else if (kind == ${DYES.dark}) diffuseColor.rgb = dyeColor * 0.78;
   else if (kind == ${DYES.woven}) {
     // Rings from the middle out, as straw is laid
-    float strand = abs(mod(length(spot.xz) + spot.y * 0.6, 0.034) - 0.017) - 0.0022;
+    float strand = abs(mod(length(spot.xz) - spot.y * 0.6, 0.034) - 0.017) - 0.0022;
     diffuseColor.rgb = mix(ownColor, ownColor * 0.84, below(0.0, strand));
   } else {
     diffuseColor.rgb = dyeColor;
