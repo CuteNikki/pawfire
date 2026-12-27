@@ -1,5 +1,5 @@
 extends Node3D
-# The sky over a plain ground with a few boxes, for tools/compare/pictures.ts, which has the same in Pawfire. Run by itself, a day
+# The sky over a plain ground with a few boxes, for tools/compare/pictures/take.ts, which has the same in Pawfire. Run by itself, a day
 # goes by in half a minute.
 
 const STEP := 0.05

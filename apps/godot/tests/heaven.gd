@@ -1,8 +1,8 @@
 extends SceneTree
-# Compares the sky with what Pawfire's own code makes of it: godot --headless --path . --script tests/sky.gd
-# The numbers to compare with are from tools/compare/sky.ts.
+# Compares the sky with what Pawfire's own code makes of it: godot --headless --path . --script tests/heaven.gd
+# The numbers to compare with are from tools/compare/heaven.ts.
 
-const EXPECTED := "res://tests/expected/sky.json"
+const EXPECTED := "res://tests/expected/heaven.json"
 # How far off a number may be, as a share of 1 or of itself if it's larger
 const CLOSE := 2e-5
 const STEP := 0.1

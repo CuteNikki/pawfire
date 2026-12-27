@@ -1,12 +1,12 @@
-// bun tools/compare/pictures.ts '[{"name":"noon","hour":12}]' or the name of a file with it: the same moment in Pawfire's own sky
+// bun tools/compare/pictures/take.ts '[{"name":"noon","hour":12}]' or the name of a file with it: the same moment in Pawfire's own sky
 // (tools/compare/page.ts) and in Godot (tests/scenes/sky.gd), and how far their colors are apart. Saves
 // build/compare/<name>.png: Pawfire, Godot, and where they differ, eight times as much. See moment.ts for all there is to set.
 // --no-export takes what was exported last.
 import { mkdirSync } from 'node:fs';
-import { chromium } from '../../../pawfire/branding/src/node_modules/playwright-core';
+import { chromium } from '../../../../pawfire/branding/src/node_modules/playwright-core';
 import { USUAL, type Moment } from './moment';
 
-const ROOT = `${import.meta.dir}/../..`;
+const ROOT = `${import.meta.dir}/../../..`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 const [GAME, OUT] = [`${ROOT}/build/compare-web`, `${ROOT}/build/compare`];
 for (const folder of [GAME, OUT]) mkdirSync(folder, { recursive: true });

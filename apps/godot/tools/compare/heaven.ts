@@ -1,5 +1,5 @@
-// bun tools/compare/sky.ts: what Pawfire's own code makes of the sky at all hours and in every kind of weather, for
-// tests/sky.gd to compare with. Writes tests/expected/sky.json.
+// bun tools/compare/heaven.ts: what Pawfire's own code makes of the sky at all hours and in every kind of weather, for
+// tests/heaven.gd to compare with. Writes tests/expected/heaven.json.
 import * as THREE from '../../../pawfire/apps/game/node_modules/three';
 import { WEATHERS, type Weather } from '../../../pawfire/packages/shared/src/index';
 import { Daylight } from '../../../pawfire/apps/game/src/game/daylight';
@@ -73,5 +73,5 @@ for (const [weather, hour, lies] of CHANGES) {
   }
 }
 const lines = (all: object[]) => `[\n${all.map((one) => JSON.stringify(one)).join(',\n')}\n]`;
-await Bun.write(`${import.meta.dir}/../../tests/expected/sky.json`, `{ "moments": ${lines(moments)},\n"steps": ${lines(steps)} }\n`);
+await Bun.write(`${import.meta.dir}/../../tests/expected/heaven.json`, `{ "moments": ${lines(moments)},\n"steps": ${lines(steps)} }\n`);
 console.log(moments.length, 'moments', steps.length, 'steps');

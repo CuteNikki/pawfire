@@ -1,17 +1,17 @@
-// What tools/compare/pictures.ts shows of Pawfire: its own sky, weather and shadows over a plain ground with a few boxes, as
+// What tools/compare/pictures/take.ts shows of Pawfire: its own sky, weather and shadows over a plain ground with a few boxes, as
 // tests/scenes/sky.gd has them. `window.show(spec)` draws one picture.
-import * as THREE from '../../../pawfire/apps/game/node_modules/three';
-import { castShadows } from '../../../pawfire/apps/game/src/game/casters';
-import { CHOSEN } from '../../../pawfire/apps/game/src/game/chosen';
-import { Fireflies } from '../../../pawfire/apps/game/src/game/fireflies';
-import { land } from '../../../pawfire/apps/game/src/game/here';
-import { Precipitation } from '../../../pawfire/apps/game/src/game/precipitation';
-import { findCastersOnce } from '../../../pawfire/apps/game/src/game/shadow-pass';
-import { Sky } from '../../../pawfire/apps/game/src/game/sky';
-import { changeShader } from '../../../pawfire/apps/game/src/game/scatter';
-import { RIM, softToon, toon } from '../../../pawfire/apps/game/src/game/toon';
-import { WeatherNow } from '../../../pawfire/apps/game/src/game/weather';
-import { SHADOW_DISTANCES } from '../../../pawfire/apps/game/src/settings';
+import * as THREE from '../../../../pawfire/apps/game/node_modules/three';
+import { castShadows } from '../../../../pawfire/apps/game/src/game/casters';
+import { CHOSEN } from '../../../../pawfire/apps/game/src/game/chosen';
+import { Fireflies } from '../../../../pawfire/apps/game/src/game/fireflies';
+import { land } from '../../../../pawfire/apps/game/src/game/here';
+import { Precipitation } from '../../../../pawfire/apps/game/src/game/precipitation';
+import { findCastersOnce } from '../../../../pawfire/apps/game/src/game/shadow-pass';
+import { Sky } from '../../../../pawfire/apps/game/src/game/sky';
+import { changeShader } from '../../../../pawfire/apps/game/src/game/scatter';
+import { RIM, softToon, toon } from '../../../../pawfire/apps/game/src/game/toon';
+import { WeatherNow } from '../../../../pawfire/apps/game/src/game/weather';
+import { SHADOW_DISTANCES } from '../../../../pawfire/apps/game/src/settings';
 import type { Moment } from './moment';
 
 const REACH = 26;
