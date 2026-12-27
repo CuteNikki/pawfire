@@ -31,6 +31,8 @@ var page := &"":
 		if page == next: return
 		var is_open := next != &""
 		if (page != &"") != is_open: Ui.game.set_menu_open(is_open)
+		if is_open: Ui.lend_cursor(self)
+		else: Ui.give_back_cursor(self)
 		page = next
 		rerender()
 		page_changed.emit(next)
@@ -72,7 +74,7 @@ func open_map() -> void:
 	show_page(&"map")
 
 func _input(event: InputEvent) -> void:
-	if UiPopover.opened: return
+	if UiPopover.opened or UiState.the.asking: return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
 	if event.is_action_pressed(&"ui_cancel") and page != &"":
 		get_viewport().set_input_as_handled()
