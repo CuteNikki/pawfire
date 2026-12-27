@@ -162,7 +162,7 @@ func update(seconds: float) -> void:
 	var ahead := Vector3(sin(yaw), 0.0, cos(yaw))
 	var side := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var up := Vector3.UP
-	var weather := Wind.at(grip)
+	var weather := Wind.at(grip) * _animal.in_wind
 	var wind := Vector3(weather.x, 0.0, weather.y)
 	if kind == &"lantern":
 		up = grip - _swing.update(grip, -MIDDLE.lantern, seconds)
