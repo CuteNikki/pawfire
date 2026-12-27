@@ -1,6 +1,6 @@
 extends ShotScene
 # What characters do with their paws, on a plain meadow. The spec has `does`: a list of what happens when, such as
-# [0.5, 0, "angler", "cast", [[3, 4]]], with the time in seconds, who does it, with what, what that's told, and with what. `others` has
+# [0.5, 0, "angler", "cast", [[3, 4]]], with the time in seconds, who does it, with what, what that's told, and with what, where "#1" is the stick of the second one. `others` has
 # where more characters stand, as [x, z, yaw] seen from the first one, and `seconds` for how long all of that goes on before the
 # picture. `emotes` has one for each of them, `sheet` shows shapes instead: "fish", "boots" or "foods".
 
@@ -16,6 +16,7 @@ class Someone:
 	var state := Animal.State.new()
 	var lamp: Lamp
 	var angler: Angler
+	var skewer: Skewer
 
 var lamps := Lamps.new()
 var everyone: Array[Someone] = []
@@ -64,7 +65,9 @@ func join(at: Vector3, yaw: float) -> void:
 	add_child(one.lamp)
 	lamps.add(one.lamp.light)
 	one.angler = Angler.new(one.animal)
+	one.skewer = Skewer.new(one.animal)
 	add_child(one.angler)
+	add_child(one.skewer)
 	if everyone.is_empty() and spec.get("counts"):
 		one.angler.splashed.connect(func(at: Vector3, size: float) -> void: print("splashed ", at, " ", size, " at ", now))
 		one.angler.showed.connect(func(caught: Dictionary) -> void: print("showed ", caught, " at ", now))
@@ -76,14 +79,18 @@ func step(seconds: float) -> void:
 		var event: Array = left.pop_front()
 		var who := everyone[int(event[1])]
 		var arguments: Array = (event[4] if event.size() > 4 else []).map(func(one: Variant) -> Variant:
+			if one is String and one.begins_with("#"): return everyone[int(one.substr(1))].skewer
 			return Vector2(one[0], one[1]) if one is Array else one)
 		who.get(event[2]).callv(event[3], arguments)
 	for one in everyone:
 		one.lamp.reach(seconds)
 		one.animal.update(one.state, seconds)
+	var animals: Array[Animal] = []
+	for one in everyone: animals.append(one.animal)
 	for one in everyone:
 		one.lamp.update(seconds)
 		one.angler.update(seconds)
+		one.skewer.update(seconds, now * 1000.0, false, animals)
 	var eyes := everyone[0].animal.position + Vector3.UP * 0.85
 	lamps.update(seconds, eyes)
 

@@ -2,6 +2,7 @@
 // number of a corner's color, which kind of the ones below it is, and two more numbers. Before it, `#define` what's needed:
 // - ROD: bends and slides out.
 // - CATCH: has a skin, or shoelaces.
+// - DROPPED: lies around, and parts of it may be in a puddle.
 #include "res://game/light.gdshaderinc"
 
 const int PLAIN = 0;
@@ -32,6 +33,16 @@ const float PART = 1.15 / 9.0;
 // How far it's bent, and how far the two pieces that slide out of the first one are out, from 0 to 1
 uniform float bend = 0.0;
 uniform vec2 slid = vec2(1.0);
+#endif
+
+#ifdef DROPPED
+// How far some spots along it are in a puddle, in metres, or below 0, from `ends.x` to `ends.y` along z. What's further in than
+// this is up to the water there, which shows it.
+const int SPOTS = 9;
+const float SHOWN = 0.035;
+uniform float wet[9];
+uniform vec2 ends = vec2(0.0, 1.0);
+varying float into;
 #endif
 
 #ifdef CATCH
@@ -83,6 +94,11 @@ void vertex() {
 	kind = int(CUSTOM0.g + 0.5);
 	tint = palette[int(CUSTOM0.r + 0.5)];
 	if (kind == LINE) VERTEX += NORMAL * line;
+#ifdef DROPPED
+	float along = clamp((VERTEX.z - ends.x) / (ends.y - ends.x), 0.0, 1.0) * float(SPOTS - 1);
+	int before = min(int(along), SPOTS - 2);
+	into = mix(wet[before], wet[before + 1], along - float(before));
+#endif
 #ifdef CATCH
 	place = CUSTOM0.ba;
 	if (kind == LACE || kind == LACE_LINE) {
@@ -121,6 +137,9 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef DROPPED
+	if (into > SHOWN) discard;
+#endif
 	BEGIN;
 	if (kind == LINE || kind == LACE_LINE) {
 		paint = vec3(0.0);

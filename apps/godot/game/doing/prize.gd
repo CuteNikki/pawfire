@@ -29,23 +29,29 @@ func _init(from: Dictionary) -> void:
 	caught = from
 	length = length_of(from)
 	var kind: String = from.kind
-	var style: int = from.style
 	var shape := kind
 	var file := "fish"
 	if kind == "boot":
 		file = "boots"
-		shape = SHOES[style % SHOES.size()]
-		@warning_ignore("integer_division")
-		style = style / SHOES.size()
+		shape = SHOES[int(from.style) % SHOES.size()]
 	elif kind == "blahaj": file = "blahaj"
-	var shapes := HeldShapes.open(file)
-	mesh = shapes.meshes[shape]
-	var line := HeldShapes.USUAL_LINE * clampf(length / USUAL_LENGTH, THINNEST, 1.0) / length
-	paint = HeldShapes.paint(shapes.colors_of(shape, style), line, preload("res://game/doing/catch.gdshader"))
-	paint.set_shader_parameter(&"skin", SKINS.find(kind))
-	if kind == "blahaj": paint.set_shader_parameter(&"picture", shapes.picture)
-	if kind == "goldfish": paint.set_shader_parameter(&"gleams", GOLD)
+	mesh = HeldShapes.open(file).meshes[shape]
+	paint = paint_for(from, HeldShapes.open(file), shape)
 	material_override = paint
+
+
+# What `shape` is drawn with, one of `shapes` that's one long
+static func paint_for(from: Dictionary, shapes: HeldShapes, shape: String) -> ShaderMaterial:
+	var kind: String = from.kind
+	var long := length_of(from)
+	@warning_ignore("integer_division")
+	var style := int(from.style) / SHOES.size() if kind == "boot" else int(from.style)
+	var line := HeldShapes.USUAL_LINE * clampf(long / USUAL_LENGTH, THINNEST, 1.0) / long
+	var made := HeldShapes.paint(shapes.colors_of(shape, style), line, preload("res://game/doing/catch.gdshader"))
+	made.set_shader_parameter(&"skin", SKINS.find(kind))
+	if kind == "blahaj": made.set_shader_parameter(&"picture", shapes.picture)
+	if kind == "goldfish": made.set_shader_parameter(&"gleams", GOLD)
+	return made
 
 
 # How far it swings to the side, in metres, for its laces
