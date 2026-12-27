@@ -89,6 +89,10 @@ func _initialize() -> void:
 		corners += made.positions.size()
 		ResourceSaver.save(made, OUT + name + ".res", ResourceSaver.FLAG_COMPRESS)
 	info.erase("meshes")
+	var ears: Dictionary = info.ears
+	var map := part(ears.map)
+	ResourceSaver.save(Image.create_from_data(int(ears.width), map.size() / 2 / int(ears.width), false, Image.FORMAT_RG8, map), OUT + "ears.res", ResourceSaver.FLAG_COMPRESS)
+	info.erase("ears")
 	var low := {}
 	for name: String in info.touching: low[name] = lowest(info.touching[name])
 	info.erase("touching")

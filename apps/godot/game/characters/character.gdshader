@@ -38,6 +38,11 @@ const vec3 EGG = vec3(0.13, 0.09, 0.09);
 // All colors are linear
 uniform sampler2D faces : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray furs : filter_linear_mipmap, repeat_enable;
+// How far each spot is from the soft inside of an ear, and from its colored part, as seen from the front: from 0 to 0.6 m aside
+// and from 0.7 m down to -0.3 m
+uniform sampler2DArray ears : filter_linear, repeat_disable;
+uniform int ear_layer;
+const float EARS_FAR = 0.04;
 // What's on the head, see `face.gd`. These colors are as on the screen, for they're mixed like that.
 uniform vec3 iris_left;
 uniform vec3 iris_right;
@@ -152,9 +157,8 @@ vec3 fur_color(float to_light, float to_bands, float to_marks, float to_paws, fl
 }
 
 vec3 body_color(vec3 p, float aside) {
-	// The belly, up to the chin
+	// The belly, up into the head
 	float to_light = melt(ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)), ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
-	to_light = max(to_light, p.y - NECK_HEIGHT);
 	to_light = min(to_light, distance(p, tail_end.xyz) - tail_end.w);
 	// Feet and the tip of the tail, unless that is light
 	float to_paws = max(p.y - 0.1, -0.16 - p.z);
@@ -243,6 +247,8 @@ float to_brow(vec2 at) {
 }
 
 vec3 head_color(vec3 ear) {
+	vec2 to_ear = textureLod(ears, vec3(abs(spot.x) / 0.6, 0.7 - spot.y, float(ear_layer)), 0.0).rg;
+	ear.xy = max(ear.xy, (to_ear * 2.0 - 1.0) * EARS_FAR);
 	vec3 look = normalize(spot);
 	vec2 angles = degrees(vec2(atan(look.x, look.z), asin(clamp(look.y, -1.0, 1.0))));
 	// At the back the angle jumps from one end to the other, which isn't a real step

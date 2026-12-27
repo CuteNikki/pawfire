@@ -20,6 +20,7 @@ const DARK_CHEEKS: Array[String] = ["bunny", "bear", "dog", "mouse", "deer", "ax
 const NOWHERE := Vector4(FaceCells.NONE, 1, 0, 0)
 
 static var _furs: Texture2DArray
+static var _ears: Texture2DArray
 
 var _paint: ShaderMaterial
 var _look: Dictionary
@@ -30,17 +31,24 @@ var _mouth := &""
 func _init(paint: ShaderMaterial) -> void:
 	_paint = paint
 	if not _furs:
-		var all: Image = preload("res://made/characters/furs.res")
-		var layers: Array[Image] = []
-		var size := Vector2i(all.get_width(), all.get_height() / FaceCells.FURS.size())
-		for i in FaceCells.FURS.size():
-			var layer := all.get_region(Rect2i(Vector2i(0, i * size.y), size))
-			layer.generate_mipmaps()
-			layers.append(layer)
-		_furs = Texture2DArray.new()
-		_furs.create_from_images(layers)
+		_furs = _layers(preload("res://made/characters/furs.res"), FaceCells.FURS.size(), true)
+		_ears = _layers(preload("res://made/characters/ears.res"), Looks.SPECIES.size(), false)
 	paint.set_shader_parameter(&"faces", preload("res://made/characters/faces.res"))
 	paint.set_shader_parameter(&"furs", _furs)
+	paint.set_shader_parameter(&"ears", _ears)
+
+
+# So many pictures below each other, as one with layers
+static func _layers(all: Image, count: int, smaller: bool) -> Texture2DArray:
+	var layers: Array[Image] = []
+	var size := Vector2i(all.get_width(), all.get_height() / count)
+	for i in count:
+		var layer := all.get_region(Rect2i(Vector2i(0, i * size.y), size))
+		if smaller: layer.generate_mipmaps()
+		layers.append(layer)
+	var made := Texture2DArray.new()
+	made.create_from_images(layers)
+	return made
 
 
 ## Whose face it is. `colors` are those of `Paints.of_coat`.
@@ -63,6 +71,7 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	_paint.set_shader_parameter(&"face_dark", Paints.linear(colors.eyes))
 	_paint.set_shader_parameter(&"pattern_color", Paints.linear(mark))
 	_paint.set_shader_parameter(&"fur_layers", FaceCells.fur_of(look))
+	_paint.set_shader_parameter(&"ear_layer", Looks.SPECIES.find(species))
 	_paint.set_shader_parameter(&"pattern_under", look.pattern in ["points", "patches"])
 	_paint.set_shader_parameter(&"pattern_fades", look.pattern == "points")
 	_paint.set_shader_parameter(&"cheek_cell", FaceCells.cheek(look.cheeks))

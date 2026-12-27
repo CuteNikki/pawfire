@@ -125,12 +125,47 @@ const underHats = Object.fromEntries(HATS.filter((hat: string) => shapes.isCover
   const field = wardrobe.headWith(hat, 'cat') as Field;
   return [hat, ((spot, _, isLoose) => !isLoose && field(...spot) < -DEEP) satisfies Hides];
 }));
+/**
+ * The colored parts of ears have edges that go around them, and few triangles would make corners of those. So they're a picture for
+ * each species, of how far each spot is from them as seen from the front. Corners only know the rest: how far they are from where
+ * it starts, going back, or from the head for ears on its side. For those that's all there is to the color of an ear itself.
+ */
+const EARS = { width: 96, height: 160, across: 0.6, low: -0.3, high: 0.7, far: 0.04 };
+/** Out there, only the depth is left to matter. */
+const FAR_OUT = 2;
+const earMap = new Uint8Array(EARS.width * EARS.height * 2 * SPECIES.length);
+SPECIES.forEach((kind: string, layer: number) => {
+  const { inside, colored, aside } = shapes.HEADS[kind];
+  for (let row = 0; row < EARS.height; row++) {
+    for (let column = 0; column < EARS.width; column++) {
+      const x = ((column + 0.5) / EARS.width) * EARS.across;
+      const y = EARS.high - ((row + 0.5) / EARS.height) * (EARS.high - EARS.low);
+      const at = ((layer * EARS.height + row) * EARS.width + column) * 2;
+      [inside(x, y, 0), aside ? -1 : colored(x, y, 0)].forEach((far, i) => {
+        earMap[at + i] = Math.round((Math.min(1, Math.max(-1, far / EARS.far)) * 0.5 + 0.5) * 255);
+      });
+    }
+  }
+});
+/** A head whose corners know what the picture doesn't. */
+function withoutMap(part: any, kind: string) {
+  const { front, colored, aside } = shapes.HEADS[kind];
+  const shape = part.shape.clone();
+  const [position, zones] = [shape.getAttribute('position'), shape.getAttribute('zones')];
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const off = aside ? 0.026 - shapes.SKULL(x, y, z) : -1;
+    zones.setX(i, Math.max(front - z, off));
+    if (!aside) zones.setY(i, colored(FAR_OUT, FAR_OUT, z));
+  }
+  return { ...part, shape };
+}
 for (const kind of SPECIES) {
   for (const covered of [false, true]) {
     const cat = new Cat({ ...plain, species: kind, hat: covered ? 'beanie' : 'none' });
     any = cat;
     const parts = cat.parts(cat.wears);
-    await save(`${kind}-${covered ? 'covered' : 'bare'}`, parts.filter(({ piece }: any) => piece === 'head'), undefined, covered ? underHats : {});
+    await save(`${kind}-${covered ? 'covered' : 'bare'}`, parts.filter(({ piece }: any) => piece === 'head').map((part: any) => withoutMap(part, kind)), undefined, covered ? underHats : {});
     if (covered) continue;
     await save(`${kind}-body`, parts.filter(({ piece }: any) => piece === 'body' || piece === 'arm'), undefined, underClothes);
     const { skeleton } = cat.whole;
@@ -206,6 +241,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, wool: SPECIES.filter(shapes.hasWool), sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, wool: SPECIES.filter(shapes.hasWool), sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();
