@@ -23,7 +23,7 @@ func _work() -> void:
 		var name: String = _waiting.keys()[-1]
 		var wanted: Array = _waiting[name]
 		var land := Here.land
-		if not land or String(land.size) != wanted[0] or land.seed != wanted[1]: land = await Land.grown(StringName(wanted[0]), wanted[1])
+		if not land or String(land.size) != wanted[0] or land.seed != wanted[1]: land = await Land.found(StringName(wanted[0]), wanted[1])
 		var map := IslandMap.new(land)
 		add_child(map)
 		await map.make()
