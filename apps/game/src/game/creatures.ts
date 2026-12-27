@@ -6,14 +6,20 @@ import { between, createRandom, isUnderRoof, surfaceAt, topOf } from '@campfire/
 import { CHOSEN } from './chosen';
 import type { Figure } from './figure';
 import { Fireflies } from './fireflies';
+import { FlowerMap } from './flower-map';
 import { land } from './here';
 import { painted } from './painted';
+import { seedOf } from './rounds';
+import { Route, type Stop } from './route';
 import { changeShader, isFree, onGround, randomSpot, type Spot } from './scatter';
+import { sharedTime } from './shared-time';
 import { disposeTree, toon } from './toon';
 import { LogTop } from './wood';
 
 /** A player, as the animals see them. */
 export interface Visitor {
+  /** Who they are, the same on every screen. */
+  readonly id: string;
   x: number;
   y: number;
   z: number;
@@ -32,13 +38,13 @@ interface Animal {
   target: THREE.Vector3;
   heading: number;
   pitch: number;
-  /** Seconds until it thinks of something else to do. */
-  left: number;
   /** Where it is in its wing beat. */
   beat: number;
   /** How far up its wings are, in radians. */
   wings: number;
   resting: boolean;
+  /** Where it goes when, and where it lives. */
+  route: Route;
   home: Spot;
   scale: number;
   /** How dark it has to be for it to go to sleep, and how much of it is still there, from 0 to 1. */
@@ -46,11 +52,13 @@ interface Animal {
   awake: number;
 }
 
-const random = createRandom(404);
 /** How many there are on an island with this much land, in square metres. Few enough ladybugs that it's nice to find one. */
 const LAND = 5000;
 const COUNTS = { butterflies: 26, bees: 18, ladybugs: 7, dragonflies: 12, birds: 14 };
-const some = (kind: keyof typeof COUNTS) => ({ length: Math.round((COUNTS[kind] * land.area) / LAND) });
+type Kind = keyof typeof COUNTS;
+const some = (kind: Kind) => ({ length: Math.round((COUNTS[kind] * land.area) / LAND) });
+/** Everything about one animal is up to these, so it's the same on every screen, whatever else there is. */
+const chancesOf = (...about: readonly (string | number)[]) => createRandom(seedOf(...about));
 /** How far from the middle gulls circle, as shares of half the island, and how many of them. */
 const GULLS = { least: 0.35, most: 0.85, count: 9 };
 /** How far the small ones stay away from tents, how closely they look at the way there, in metres, and how many they try. */
@@ -63,21 +71,55 @@ const ROOM = { butterflies: 0.2, bees: 0.12, dragonflies: 0.22, birds: 0.3, fire
  * while they need more room than to get by.
  */
 const AROUND = { from: 3, turns: 14, up: 0.6, tries: 8, stay: 1.5 };
-/** The same for a ladybug, which walks. */
-const LADYBUG = 0.03;
 /** Closer to someone's head than this, in metres, a butterfly that sits down there needs no room anymore. */
 const LANDS = 0.06;
-/** Bees look at this many flowers for the closest one. */
-const FLOWERS = 60;
+/**
+ * Where each kind goes: to how many places, how far from where it lives, in metres, and for how long it stays, in seconds.
+ * It gets to a place at `pace` metres a second, which is slower than it can fly, as it never flies quite straight.
+ */
+const BUTTERFLY = {
+  stops: 16,
+  far: 8,
+  pace: 1.1,
+  sits: 0.45,
+  sitsFor: [4, 8],
+  fliesFor: [0.3, 2],
+  aside: 2.5,
+  high: [0.6, 1.9],
+} as const;
+/** Bees go to the closest of so many flowers, but not to the one they're at, and hover so high above it. */
+const BEE = { stops: 18, far: 5, pace: 1.7, stays: [1.5, 4], looks: 3, same: 0.3, above: 0.09 } as const;
+const DRAGONFLY = { stops: 16, far: 4, pace: 4, stays: [0.6, 2.6], high: [0.45, 1.3] } as const;
+const LADYBUG = { stops: 14, far: [0.05, 0.3], pace: 0.07, thinks: 0.5, thinksFor: [1, 9], room: 0.03 } as const;
+/** Birds stay for a while, hop around there, and fly on. */
+const BIRD = { stops: 7, far: [8, 26], pace: 4.6, stays: [45, 130] } as const;
+const HOP = {
+  stops: 12,
+  likely: 0.6,
+  far: [0.15, 0.4],
+  turn: 1.4,
+  stays: [0.7, 2.6],
+  takes: 0.22,
+  high: 0.07,
+  pecks: 0.5,
+} as const;
+/** Whoever was still for less than `calm` seconds scares a butterfly that sits this close, in metres. */
+const SCARED = { near: 1.3, calm: 0.5 };
+/** Flowers this close to a spot count as being there, in metres. */
+const NEAR = { home: 1.5, stop: 2.5 };
 /** Birds hop around above this height, where no wave gets, in metres. */
 const DRY = 0.3;
 /**
- * When a butterfly visits someone's head: after how long of holding still, how close to flowers in metres, how
- * long it stays and what's between visits.
+ * When a butterfly visits someone's head: after how long of holding still, how close to flowers in metres, how long it
+ * stays, and how often one of everyone gets a visit, in seconds.
  */
-const GUESTS = { still: 20, near: 4, stay: [8, 25], between: [60, 180] } as const;
+const GUESTS = { still: 20, near: 4, stay: [8, 25], every: 100, moves: 0.3 } as const;
 /** Animals go to sleep, and get up, one after the other while it's this dark, from 0 to 1. */
 const BEDTIME = [0.3, 0.85] as const;
+/** How many spots are looked at for a home, and how high up those of dragonflies and birds are, in metres. */
+const HOMES = 400;
+const SHORE = { low: -0.8, high: 0.3 };
+const MEADOW = 1.1;
 /** How long one takes to get out of sight, in seconds. */
 const LEAVES = 0.8;
 /** How far away the smallest ones can be seen, in metres, and how much of that they take to get out of sight. */
@@ -88,7 +130,8 @@ const SEEN = { butterflies: 24, bees: 16, ladybugs: 14, dragonflies: 24, birds: 
 const FADES = 0.2;
 /** Smaller than this, as a share of their size, there's nothing to see of them. */
 const TINY = 0.01;
-const pick = <Item>(items: readonly Item[]) => items[Math.floor(Math.random() * items.length)] as Item;
+/** When the time is suddenly another one by more than this, in seconds, all animals are put where they should be. */
+const JUMPS = 1;
 
 /**
  * Triangles in one color. The palest ones take on the color of the animal, the others are the same on all of them.
@@ -148,15 +191,16 @@ class Flock {
   private angles: THREE.InstancedBufferAttribute;
   private helper = new THREE.Object3D();
 
-  /** `seen` is how far away they can be seen, in metres. */
+  /** `routes` is where each of them goes, and `seen` how far away they can be seen, in metres. */
   constructor(
+    kind: string,
     parts: THREE.BufferGeometry[],
-    homes: Spot[],
+    routes: Route[],
     tints: string[],
     private seen = Infinity,
   ) {
     const geometry = mergeGeometries(parts);
-    this.angles = new THREE.InstancedBufferAttribute(new Float32Array(homes.length), 1);
+    this.angles = new THREE.InstancedBufferAttribute(new Float32Array(routes.length), 1);
     this.angles.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('angle', this.angles);
 
@@ -186,39 +230,54 @@ class Flock {
       );
     });
 
-    this.mesh = new THREE.InstancedMesh(geometry, material, homes.length);
+    this.mesh = new THREE.InstancedMesh(geometry, material, routes.length);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // They move, past the bounds they started with
     this.mesh.frustumCulled = false;
-    this.colors = homes.map((_, i) => new THREE.Color(tints[i % tints.length] ?? '#fff'));
+    this.colors = routes.map((_, i) => new THREE.Color(tints[i % tints.length] ?? '#fff'));
     this.colors.forEach((color, i) => this.mesh.setColorAt(i, color));
     this.mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
-    this.animals = homes.map((home) => {
-      const at = new THREE.Vector3(home.x, home.y, home.z);
+    this.animals = routes.map((route, i) => {
+      const random = chancesOf(kind, i, 'looks');
+      const { x, y, z } = route.stop;
+      const at = new THREE.Vector3(x, y, z);
       return {
         at,
         speed: new THREE.Vector3(),
         target: at.clone(),
-        heading: random() * Math.PI * 2,
-        pitch: 0,
-        left: random() * 3,
-        beat: random() * 10,
-        wings: 0,
-        resting: true,
-        home,
         scale: between(random, 0.85, 1.2),
         bedtime: between(random, ...BEDTIME),
+        heading: random() * Math.PI * 2,
+        beat: random() * Math.PI * 2,
+        pitch: 0,
+        wings: 0,
+        resting: false,
+        route,
+        home: { x, y, z },
         awake: 1,
       };
     });
   }
 
-  /** Lets the animals around the camera move, and puts them where they are now. The others wait for it to come back. */
-  update(eye: THREE.Vector3, move: (animal: Animal, index: number) => void) {
+  /**
+   * Lets the animals around the camera move, and puts them where they are now. The others, or all of them if it's `anew`, are
+   * put where they should be at this time by `place`.
+   */
+  update(
+    eye: THREE.Vector3,
+    time: number,
+    anew: boolean,
+    place: (animal: Animal, index: number) => void,
+    move: (animal: Animal, index: number) => void,
+  ) {
     const { helper, mesh, seen } = this;
+    const nearnessOf = ({ at }: Animal) =>
+      seen === Infinity ? 1 : Math.min(1, (seen - at.distanceTo(eye)) / (seen * FADES));
     const drawn: number[] = [];
     this.animals.forEach((animal, i) => {
-      const nearness = seen === Infinity ? 1 : Math.min(1, (seen - animal.at.distanceTo(eye)) / (seen * FADES));
+      animal.route.follow(time);
+      if (anew || nearnessOf(animal) <= 0) place(animal, i);
+      const nearness = nearnessOf(animal);
       if (nearness <= 0) return;
       move(animal, i);
       const size = animal.scale * animal.awake * nearness;
@@ -285,7 +344,135 @@ function distanceTo({ at }: Animal, { x, z }: { x: number; z: number }) {
   return Math.sqrt((at.x - x) ** 2 + (at.z - z) ** 2);
 }
 
-/** Everything on the island that has a life of its own. It only looks nice: every player sees their own. */
+/** Stays where it is. */
+const standing = (spot: Spot) => new Route([{ ...spot, stays: 60 }], 1);
+
+/** Looks for a spot that's good enough, so many times, and takes `otherwise` if there's none. */
+function look<Found>(tries: number, find: () => Found | null, otherwise: Found) {
+  for (let i = 0; i < tries; i++) {
+    const found = find();
+    if (found) return found;
+  }
+  return otherwise;
+}
+
+/** Along the shore: a quick dash, and then one hangs still in the air. */
+function dragonflyRoute(index: number) {
+  const random = chancesOf('dragonflies', index);
+  const { x, z } = land.decks[0] ?? land.spawn;
+  const home = look(
+    HOMES,
+    () => {
+      const spot = randomSpot(random);
+      return spot.y > SHORE.low && spot.y < SHORE.high ? spot : null;
+    },
+    onGround(x, z),
+  );
+  const { stops, far, pace, stays, high } = DRAGONFLY;
+  const there: Stop[] = [];
+  let from: Spot = home;
+  for (let i = 0; i < stops; i++) {
+    from = look(
+      TENTS.tries,
+      () => {
+        const [dx, dz, up] = [between(random, -far, far), between(random, -far, far), between(random, ...high)];
+        const spot = { x: home.x + dx, y: 0, z: home.z + dz };
+        spot.y = Math.max(0, land.floorHeight(spot.x, spot.z)) + up;
+        return isClear(from, spot) ? spot : null;
+      },
+      from,
+    );
+    there.push({ ...from, stays: between(random, ...stays) });
+  }
+  return new Route(there, pace, random());
+}
+
+/** Walks a little over its log or rock, and stops to think, for as long as it likes. */
+function ladybugRoute(random: () => number, prop: Spot, topAt: (x: number, z: number) => number | null) {
+  const { stops, far, pace, thinks, thinksFor } = LADYBUG;
+  const there: Stop[] = [];
+  let from: Spot = { x: prop.x, y: topAt(prop.x, prop.z) ?? prop.y, z: prop.z };
+  for (let i = 0; i < stops; i++) {
+    from = look(
+      TENTS.tries,
+      () => {
+        const [turn, long] = [random() * Math.PI * 2, between(random, ...far)];
+        const [x, z] = [from.x + Math.sin(turn) * long, from.z + Math.cos(turn) * long];
+        // Not where it gets steep
+        const y = topAt(x, z);
+        return y === null || Math.abs(y - from.y) > long ? null : { x, y, z };
+      },
+      from,
+    );
+    const [isThinking, long] = [random() < thinks, between(random, ...thinksFor)];
+    there.push({ ...from, stays: isThinking ? long : 0 });
+  }
+  return new Route(there, pace, random());
+}
+
+/** From one spot in the meadows to the next. */
+function birdRoute(index: number) {
+  const random = chancesOf('birds', index);
+  const isGood = (spot: Spot) => spot.y > MEADOW && isFree(spot, 0.8, 2.4);
+  let from = look(
+    HOMES,
+    () => {
+      const spot = randomSpot(random);
+      return isGood(spot) ? spot : null;
+    },
+    onGround(land.spawn.x, land.spawn.z),
+  );
+  const { stops, far, pace, stays } = BIRD;
+  const there: Stop[] = [{ ...from, stays: between(random, ...stays) }];
+  for (let i = 1; i < stops; i++) {
+    const next = look(
+      TENTS.tries * 2,
+      () => {
+        const [turn, long] = [random() * Math.PI * 2, between(random, ...far)];
+        const spot = onGround(from.x + Math.sin(turn) * long, from.z + Math.cos(turn) * long);
+        return isGood(spot) ? spot : null;
+      },
+      null,
+    );
+    if (!next) break;
+    from = next;
+    there.push({ ...from, stays: between(random, ...stays) });
+  }
+  return new Route(there, pace, random());
+}
+
+/** The hops of a bird around a spot: some on the spot, for it to look around. */
+function hopsAround(spot: Spot, ...about: readonly (string | number)[]) {
+  const random = chancesOf(...about);
+  const { stops, likely, far, turn, stays } = HOP;
+  const there: Stop[] = [];
+  let [from, heading] = [spot, random() * Math.PI * 2];
+  for (let i = 0; i < stops; i++) {
+    const [hops, turns, long] = [random() < likely, between(random, -turn, turn), between(random, ...far)];
+    const next = onGround(from.x + Math.sin(heading + turns) * long, from.z + Math.cos(heading + turns) * long);
+    if (i && hops && next.y > DRY && isFree(next, 0.4, 2.4)) [from, heading] = [next, heading + turns];
+    there.push({ ...from, stays: between(random, ...stays) });
+  }
+  return new Route(there, Infinity, random());
+}
+
+/** How high up a bird is on its way, in metres: over the treetops, if it goes far. */
+const heightOf = (done: number, whole: number) => Math.sin(Math.PI * Math.sqrt(done)) * Math.min(7.5, whole * 0.35);
+
+/** Puts one where it would be by now if nobody was in its way. */
+function putOnItsWay(animal: Animal) {
+  const { at, route, speed, target } = animal;
+  target.copy(route.stop);
+  at.copy(route.from).lerp(target, route.done);
+  speed.set(0, 0, 0);
+  animal.resting = false;
+  animal.heading = route.heading;
+}
+
+/**
+ * Everything on the island that has a life of its own. It only looks nice, but everyone sees the same: where an animal goes
+ * is up to its route and the time, and it only makes way for people.
+ */
 export class Creatures {
   readonly root = new THREE.Group();
   private butterflies: Flock;
@@ -294,24 +481,31 @@ export class Creatures {
   private dragonflies: Flock;
   private birds: Flock;
   private gulls: Flock;
-  private time = 0;
+  /** The time everyone shares, in seconds, and the same for waves. */
+  private time = -Infinity;
+  private waves = 0;
   /** Hears when a bird flies off. */
   onTakeOff: (at: THREE.Vector3) => void = () => {};
   /** The butterfly that is on, or on its way to, someone's head. */
-  private guest: { animal: number; visitor: number; left: number } | null = null;
+  private guest: { animal: number; id: string } | null = null;
+  /** The last visit that is over, as there's only one each time. */
+  private visited = -1;
   private visitors: readonly Visitor[] = [];
   /** How high what each ladybug crawls over is at a spot, by where it lives. */
-  private crawled = new Map<Spot, (x: number, z: number) => number | null>();
+  private crawled = new Map<Route, (x: number, z: number) => number | null>();
+  /** Where birds hop around at each of their stops, and where those go who were scared, until it's time for the next stop. */
+  private hops = new Map<Stop, Route>();
+  private scared = new Map<Animal, { count: number; to: Stop }>();
   private logTops: LogTop[] = [];
   /** Nobody comes to visit anymore. */
   private isBedtime = false;
   private fireflies: Fireflies;
-  private nextGuest = between(random, ...GUESTS.between) / 2;
+  private map = new FlowerMap([]);
+  private lastFlower: Spot | undefined;
   private way = new THREE.Vector3();
 
   constructor(private flowers: readonly Spot[]) {
-    const flower = () => flowers[Math.floor(random() * flowers.length)] ?? { x: 8, y: 2, z: 8 };
-
+    this.lookForFlowers();
     const upper = [
       [0, 0.01],
       [0.05, 0.09],
@@ -342,6 +536,7 @@ export class Creatures {
       [0.035, -0.055],
     ] as const;
     this.butterflies = new Flock(
+      'butterflies',
       [
         ...wings(
           0,
@@ -355,11 +550,12 @@ export class Creatures {
         part(ball(0, 0, 0, [0.011, 0.011, 0.065]), '#4a3440'),
         part(ball(0, 0.003, 0.068, [0.015, 0.014, 0.015]), '#4a3440'),
       ],
-      Array.from(some('butterflies'), flower),
+      Array.from(some('butterflies'), (_, i) => this.butterflyRoute(i)),
       ['#ffb347', '#8fc7ff', '#ff9ec4', '#fff3a8', '#c9a7ff', '#ffffff'],
       SEEN.butterflies,
     );
     this.bees = new Flock(
+      'bees',
       [
         part(ball(0, 0, 0, [0.042, 0.04, 0.052]), '#ffc93d'),
         part(ball(0, 0, -0.014, [0.0425, 0.0405, 0.014]), '#4b3429'),
@@ -375,7 +571,7 @@ export class Creatures {
           '#f4fbff',
         ]),
       ],
-      Array.from(some('bees'), flower),
+      Array.from(some('bees'), (_, i) => this.beeRoute(i)),
       ['#ffffff'],
       SEEN.bees,
     );
@@ -388,35 +584,32 @@ export class Creatures {
     const logs = land.props.filter(({ kind }) => kind === 'log');
     const lowTops = land.props.filter(({ kind }) => kind === 'log' || kind === 'rock');
     this.ladybugs = new Flock(
+      'ladybugs',
       [
         part(ball(0, 0.008, 0, [0.04, 0.03, 0.046]), '#ffffff'),
         part(ball(0, 0.012, 0.042, [0.021, 0.017, 0.016]), '#3a2530'),
         ...spots,
       ],
-      Array.from(some('ladybugs'), () => {
+      Array.from(some('ladybugs'), (_, i) => {
+        const random = chancesOf('ladybugs', i);
         const prop = lowTops[Math.floor(random() * lowTops.length)];
-        if (prop?.kind === 'log') {
+        if (!prop) return standing({ x: 0, y: 0, z: 0 });
+        let topAt = (x: number, z: number) => topOf(prop, x, z);
+        if (prop.kind === 'log') {
           // None of them is as round as the one players climb on
           const top = new LogTop(logs.indexOf(prop), prop);
           this.logTops.push(top);
-          this.crawled.set(prop, (x, z) => top.at(x, z));
-        } else if (prop) {
-          this.crawled.set(prop, (x, z) => topOf(prop, x, z));
+          topAt = (x, z) => top.at(x, z);
         }
-        return prop ?? { x: 0, y: 0, z: 0 };
+        const route = ladybugRoute(random, prop, topAt);
+        this.crawled.set(route, topAt);
+        return route;
       }),
       ['#e5453c', '#ef8a30', '#d63a52'],
       SEEN.ladybugs,
     );
-    const shore = () => {
-      for (let i = 0; i < 400; i++) {
-        const spot = randomSpot(random);
-        if (spot.y > -0.8 && spot.y < 0.3) return spot;
-      }
-      const { x, z } = land.decks[0] ?? land.spawn;
-      return onGround(x, z);
-    };
     this.dragonflies = new Flock(
+      'dragonflies',
       [
         part(new THREE.CylinderGeometry(0.009, 0.005, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, -0.1), '#ffffff'),
         part(ball(0, 0.003, 0.02, [0.018, 0.018, 0.034]), '#e8f6ff'),
@@ -440,18 +633,12 @@ export class Creatures {
           '#cfe6f5',
         ]),
       ],
-      Array.from(some('dragonflies'), shore),
+      Array.from(some('dragonflies'), (_, i) => dragonflyRoute(i)),
       ['#6fd3e8', '#7fa8ff', '#74dba0'],
       SEEN.dragonflies,
     );
-    const meadow = () => {
-      for (let i = 0; i < 400; i++) {
-        const spot = randomSpot(random);
-        if (spot.y > 1.1 && isFree(spot, 0.8, 2.4)) return spot;
-      }
-      return onGround(land.spawn.x, land.spawn.z);
-    };
     this.birds = new Flock(
+      'birds',
       [
         part(ball(0, 0.11, 0, [0.072, 0.07, 0.1]), '#ffffff'),
         part(ball(0, 0.095, 0.03, [0.06, 0.058, 0.078]), '#fff0cf'),
@@ -474,11 +661,12 @@ export class Creatures {
           '#dcdcea',
         ]),
       ],
-      Array.from(some('birds'), meadow),
+      Array.from(some('birds'), (_, i) => birdRoute(i)),
       ['#8fbdf0', '#f3a58f', '#f6d27a', '#c7b2ea', '#b9a18c'],
       SEEN.birds,
     );
     this.gulls = new Flock(
+      'gulls',
       [
         part(ball(0, 0, 0, [0.13, 0.12, 0.34]), '#ffffff'),
         part(ball(0, 0.05, 0.34, [0.09, 0.09, 0.11]), '#ffffff'),
@@ -508,7 +696,9 @@ export class Creatures {
           ],
         ),
       ],
-      Array.from({ length: GULLS.count }, () => ({ x: 0, y: between(random, 12, 19), z: 0 })),
+      Array.from({ length: GULLS.count }, (_, i) =>
+        standing({ x: 0, y: between(chancesOf('gulls', i), 12, 19), z: 0 }),
+      ),
       ['#ffffff'],
     );
     for (const { mesh } of this.flocks) this.root.add(mesh);
@@ -553,11 +743,19 @@ export class Creatures {
   update(seconds: number, visitors: readonly Visitor[], dark: number, wet: number, eye: THREE.Vector3, height: number) {
     this.root.visible = this.areOut;
     if (!this.root.visible) return;
-    this.time += seconds;
+    // Whoever just came, or was away for a while, finds all of them where they are by now
+    const anew = Math.abs(sharedTime.exact - this.time) > JUMPS;
+    this.time = sharedTime.exact;
+    this.waves = sharedTime.short;
     this.visitors = visitors;
+    if (this.flowers.at(-1) !== this.lastFlower) {
+      this.lookForFlowers();
+      this.butterflies.animals.forEach((animal, i) => (animal.route = this.butterflyRoute(i)));
+      this.bees.animals.forEach((animal, i) => (animal.route = this.beeRoute(i)));
+    }
     this.isBedtime = Math.max(dark, wet) >= BEDTIME[0] / 2;
-    this.inviteGuest(seconds, visitors);
-    this.fireflies.update(this.time, seconds, dark * (1 - wet), height, (at) => {
+    this.inviteGuest(visitors);
+    this.fireflies.update(this.waves, seconds, dark * (1 - wet), height, (at) => {
       // From further away nobody could tell
       if (at.distanceToSquared(eye) < SEEN.butterflies ** 2) this.goAround(at, ROOM.fireflies, seconds);
     });
@@ -570,12 +768,20 @@ export class Creatures {
         animal.awake = THREE.MathUtils.clamp(animal.awake + step, 0, 1);
       }
     }
-    this.butterflies.update(eye, (animal, i) => this.moveButterfly(animal, i, seconds, visitors));
-    this.bees.update(eye, (animal) => this.moveBee(animal, seconds));
-    this.ladybugs.update(eye, (animal) => this.crawl(animal, seconds));
-    this.dragonflies.update(eye, (animal) => this.moveDragonfly(animal, seconds));
-    this.birds.update(eye, (animal) => this.moveBird(animal, seconds, visitors));
-    this.gulls.update(eye, (animal, i) => this.glide(animal, i, seconds));
+    const { time } = this;
+    const onItsWay = (animal: Animal) => putOnItsWay(animal);
+    this.butterflies.update(eye, time, anew, onItsWay, (animal, i) => this.moveButterfly(animal, i, seconds));
+    this.bees.update(eye, time, anew, onItsWay, (animal) => this.moveBee(animal, seconds));
+    this.ladybugs.update(eye, time, anew, onItsWay, (animal) => this.crawl(animal, seconds));
+    this.dragonflies.update(eye, time, anew, onItsWay, (animal) => this.moveDragonfly(animal, seconds));
+    this.birds.update(
+      eye,
+      time,
+      anew,
+      (animal, i) => this.placeBird(animal, i),
+      (animal, i) => this.moveBird(animal, i, seconds),
+    );
+    this.gulls.update(eye, time, false, onItsWay, (animal, i) => this.glide(animal, i, seconds));
   }
 
   dispose() {
@@ -630,43 +836,122 @@ export class Creatures {
     }
   }
 
-  /** Every now and then a butterfly comes to sit on the head of someone who has been still for a while. */
-  private inviteGuest(seconds: number, visitors: readonly Visitor[]) {
-    if (this.guest) {
-      this.guest.left -= seconds;
-      if (!this.isBedtime && this.guest.left > 0 && (visitors[this.guest.visitor]?.still ?? 0) > 0.3) return;
-      // Off it goes
-      const animal = this.butterflies.animals[this.guest.animal];
-      if (animal) {
-        animal.resting = false;
-        animal.target
-          .copy(animal.at)
-          .add(new THREE.Vector3(between(Math.random, -3, 3), 1.2, between(Math.random, -3, 3)));
-        animal.left = 2;
-        // With a start, faster than whoever jumps up under it
-        animal.speed.set(0, 2.5, 0);
+  private lookForFlowers() {
+    this.map = new FlowerMap(this.flowers);
+    this.lastFlower = this.flowers.at(-1);
+  }
+
+  /** Lives by some flower. Wherever there are many of them, there are many of those who live there. */
+  private homeAt(random: () => number): Spot {
+    const spot = randomSpot(random);
+    const find = () => {
+      Object.assign(spot, land.anywhere(random));
+      return this.map.closest(spot, NEAR.home);
+    };
+    return look(HOMES, find, this.map.closest(spot, land.half) ?? { x: 8, y: 2, z: 8 });
+  }
+
+  /** Flutters around its flowers, and sits down on some. */
+  private butterflyRoute(index: number) {
+    const random = chancesOf('butterflies', index);
+    const home = this.homeAt(random);
+    const { stops, far, pace, sits, sitsFor, fliesFor, aside, high } = BUTTERFLY;
+    const there: Stop[] = [];
+    let from: Stop = { ...home, stays: 0, rests: true };
+    for (let i = 0; i < stops; i++) {
+      const rests = !from.rests && random() < sits;
+      const spot = look<Spot>(
+        TENTS.tries,
+        () => {
+          const [x, z] = [home.x + between(random, -far, far), home.z + between(random, -far, far)];
+          const [dx, dz, up] = [
+            between(random, -aside, aside),
+            between(random, -aside, aside),
+            between(random, ...high),
+          ];
+          const flower = this.map.closest({ x, z }, NEAR.stop);
+          if (!flower) return null;
+          const next = { x: flower.x, y: flower.y + 0.02, z: flower.z };
+          if (!rests) {
+            next.x += dx;
+            next.z += dz;
+            next.y = land.floorHeight(next.x, next.z) + up;
+          }
+          return isClear(from, next) ? next : null;
+        },
+        from,
+      );
+      from = {
+        x: spot.x,
+        y: spot.y,
+        z: spot.z,
+        rests,
+        stays: rests ? between(random, ...sitsFor) : between(random, ...fliesFor),
+      };
+      there.push(from);
+    }
+    return new Route(there, pace, random());
+  }
+
+  /** From one flower to the next. */
+  private beeRoute(index: number) {
+    const random = chancesOf('bees', index);
+    const home = this.homeAt(random);
+    const { stops, far, pace, stays, looks, same, above } = BEE;
+    const there: Stop[] = [];
+    let from = home;
+    for (let i = 0; i < stops; i++) {
+      let [next, least]: [Spot, number] = [from, Infinity];
+      for (let seen = 0, tries = 0; seen < looks && tries < TENTS.tries; tries++) {
+        const [x, z] = [home.x + between(random, -far, far), home.z + between(random, -far, far)];
+        const flower = this.map.closest({ x, z }, NEAR.home);
+        if (!flower) continue;
+        const away = Math.hypot(flower.x - from.x, flower.z - from.z);
+        if (away < same || !isClear(from, flower)) continue;
+        seen++;
+        if (away < least) [next, least] = [flower, away];
       }
+      from = next;
+      there.push({ x: from.x, y: from.y + above, z: from.z, stays: between(random, ...stays) });
+    }
+    return new Route(there, pace, random());
+  }
+
+  /**
+   * Every now and then a butterfly comes to sit on the head of someone who has been still for a while. When, and on whose, is
+   * up to the time, so everyone sees the same one there.
+   */
+  private inviteGuest(visitors: readonly Visitor[]) {
+    const visit = Math.floor(this.time / GUESTS.every);
+    const random = chancesOf('guest', visit);
+    const starts = random() * (GUESTS.every - GUESTS.stay[1]);
+    const since = this.time - visit * GUESTS.every - starts;
+    const isTime = since > 0 && since < between(random, ...GUESTS.stay) && !this.isBedtime;
+    if (this.guest) {
+      const { id, animal: index } = this.guest;
+      if (isTime && (visitors.find((visitor) => visitor.id === id)?.still ?? 0) > GUESTS.moves) return;
+      // Off it goes, with a start, faster than whoever jumps up under it
+      this.butterflies.animals[index]?.speed.set(0, 2.5, 0);
       this.guest = null;
-      this.nextGuest = between(Math.random, ...GUESTS.between);
+      this.visited = visit;
       return;
     }
-    this.nextGuest -= seconds;
-    if (this.nextGuest > 0 || this.isBedtime) return;
-    this.nextGuest = 2;
+    if (!isTime || this.visited === visit) return;
     // None of them leave their flowers for the beach, or the dock
-    const visitor = visitors.findIndex(
-      ({ still, x, z }) =>
-        still > GUESTS.still &&
-        !isUnderRoof(land, x, z, TENTS.margin) &&
-        this.flowers.some((flower) => Math.hypot(flower.x - x, flower.z - z) < GUESTS.near),
-    );
-    const someone = visitors[visitor];
+    const [someone] = visitors
+      .filter(
+        ({ still, x, z }) =>
+          still > GUESTS.still && !isUnderRoof(land, x, z, TENTS.margin) && this.map.closest({ x, z }, GUESTS.near),
+      )
+      .map((visitor) => ({ visitor, chance: chancesOf('guest', visit, visitor.id)() }))
+      .toSorted((a, b) => a.chance - b.chance);
     if (!someone) return;
-    let nearest = 0;
-    this.butterflies.animals.forEach((animal, i, all) => {
-      if (distanceTo(animal, someone) < distanceTo(all[nearest] ?? animal, someone)) nearest = i;
-    });
-    this.guest = { animal: nearest, visitor, left: between(Math.random, ...GUESTS.stay) };
+    // The one that lives the closest
+    const { x, z, id } = someone.visitor;
+    const away = ({ home }: Animal) => (home.x - x) ** 2 + (home.z - z) ** 2;
+    const { animals } = this.butterflies;
+    const animal = animals.reduce((best, one, i) => (away(one) < away(animals[best] ?? one) ? i : best), 0);
+    this.guest = { animal, id };
   }
 
   /** Whether a butterfly sits on this visitor's head right now. */
@@ -675,151 +960,137 @@ export class Creatures {
     return (
       this.root.visible &&
       guest !== null &&
-      this.visitors[guest.visitor] === visitor &&
+      guest.id === visitor.id &&
       !!this.butterflies.animals[guest.animal]?.resting
     );
   }
 
-  private moveButterfly(animal: Animal, index: number, seconds: number, visitors: readonly Visitor[]) {
-    const visitor = this.guest?.animal === index ? visitors[this.guest.visitor] : undefined;
-    if (visitor) {
-      animal.target.copy(visitor.head);
-      animal.resting = animal.at.distanceTo(animal.target) < LANDS;
-      if (animal.resting) animal.at.copy(animal.target);
+  /** Has it go where it should be at this time, or wait where it comes from while someone is there. Returns whether it does. */
+  private head({ route, target }: Animal, room: number, isScared = false) {
+    const { stop, from } = route;
+    const waits = isScared || this.isTaken(stop, room);
+    target.copy(waits ? from : stop);
+    // Above them, if they're there as well
+    if (waits && (from === stop || this.isTaken(from, room)))
+      target.y = Math.max(target.y, land.floorHeight(target.x, target.z)) + 2;
+    return waits;
+  }
+
+  private moveButterfly(animal: Animal, index: number, seconds: number) {
+    const { at, target, route } = animal;
+    const { guest, visitors, waves } = this;
+    const host = guest?.animal === index ? visitors.find(({ id }) => id === guest.id) : undefined;
+    if (host) {
+      target.copy(host.head);
+      animal.resting = at.distanceTo(target) < LANDS;
+      if (animal.resting) at.copy(target);
     } else {
-      const scared = visitors.some((person) => person.still < 0.5 && distanceTo(animal, person) < 1.3);
-      animal.left -= seconds;
-      if (animal.resting && (scared || this.isTaken(animal.at, ROOM.butterflies))) animal.left = 0;
-      if (animal.left <= 0) {
-        const rests = !animal.resting && Math.random() < 0.45;
-        for (let i = 0; i < TENTS.tries; i++) {
-          const flower = pick(this.flowers);
-          const near = Math.hypot(flower.x - animal.home.x, flower.z - animal.home.z) < 9;
-          const spot = near || Math.random() < 0.1 ? flower : animal.home;
-          animal.target.set(spot.x, spot.y + 0.02, spot.z);
-          if (!rests) {
-            animal.target.x += between(Math.random, -2.5, 2.5);
-            animal.target.z += between(Math.random, -2.5, 2.5);
-            animal.target.y = land.floorHeight(animal.target.x, animal.target.z) + between(Math.random, 0.6, 1.9);
-          }
-          if (!isClear(animal.at, animal.target) || this.isTaken(animal.target, ROOM.butterflies)) continue;
-          animal.home = spot;
-          break;
-        }
-        animal.resting = false;
-        animal.left = rests ? between(Math.random, 5, 9) : between(Math.random, 1.5, 4);
-      }
-      if (animal.at.distanceTo(animal.target) < 0.05) animal.resting = true;
+      const isScared =
+        !!route.stop.rests &&
+        visitors.some(
+          ({ still, x, z }) => still < SCARED.calm && Math.hypot(route.stop.x - x, route.stop.z - z) < SCARED.near,
+        );
+      const waits = this.head(animal, ROOM.butterflies, isScared);
+      animal.resting = !waits && !!route.stop.rests && at.distanceTo(target) < LANDS;
     }
 
     if (animal.resting) {
       animal.speed.set(0, 0, 0);
       // Slowly opening and closing
-      animal.beat += seconds * 2.4;
-      animal.wings = 0.75 + Math.sin(animal.beat) * 0.55;
+      animal.wings = 0.75 + Math.sin(waves * 2.4 + animal.beat) * 0.55;
       return;
     }
-    const { x, z } = animal.at;
-    const distance = fly(animal, seconds, visitor ? 2.4 : 1.5, 2.6);
-    animal.beat += seconds * 24;
-    animal.wings = 0.3 + Math.sin(animal.beat) * 0.95;
+    const { x, z } = at;
+    const distance = fly(animal, seconds, host ? 2.4 : 1.5, 2.6);
+    animal.wings = 0.3 + Math.sin(waves * 24 + animal.beat) * 0.95;
     // Up with every beat, and never quite straight, until it's about to land
-    const loose = Math.min(1, distance);
-    animal.at.y += Math.cos(animal.beat * 0.5) * 0.5 * loose * seconds;
-    animal.at.x += Math.sin(this.time * 3.1 + index) * 0.5 * loose * seconds;
-    animal.at.z += Math.cos(this.time * 2.7 + index * 2) * 0.5 * loose * seconds;
-    if (stopAtTent(animal, x, z)) {
-      animal.left = 0;
-      if (visitor && this.guest) this.guest.left = 0;
-    }
+    const loose = Math.min(1, distance) * 0.5 * seconds;
+    at.y += Math.cos(waves * 12) * loose;
+    at.x += Math.sin(waves * 3.1 + index) * loose;
+    at.z += Math.cos(waves * 2.7 + index * 2) * loose;
+    stopAtTent(animal, x, z);
     // The closer it is to the head it sits down on, the less room it needs there
-    const least = visitor ? (animal.at.distanceTo(animal.target) - LANDS) / 2 : 0;
-    this.goAround(animal.at, ROOM.butterflies, seconds, animal.speed, (person) =>
-      person === visitor ? Math.min(ROOM.butterflies, least) : ROOM.butterflies,
+    const least = host ? (at.distanceTo(target) - LANDS) / 2 : 0;
+    this.goAround(at, ROOM.butterflies, seconds, animal.speed, (person) =>
+      person === host ? Math.min(ROOM.butterflies, least) : ROOM.butterflies,
     );
   }
 
   private moveBee(animal: Animal, seconds: number) {
-    animal.left -= seconds;
-    if (animal.left <= 0 || this.isTaken(animal.home, ROOM.bees)) {
-      // On to the next flower nearby that nobody lies on
-      const isGood = (flower: Spot) => isClear(animal.at, flower) && !this.isTaken(flower, ROOM.bees);
-      let next = pick(this.flowers);
-      for (let i = 0; i < FLOWERS; i++) {
-        const other = pick(this.flowers);
-        const isCloser = distanceTo(animal, other) < distanceTo(animal, next) && distanceTo(animal, other) > 0.3;
-        if (isCloser && isGood(other)) next = other;
-      }
-      if (isGood(next)) animal.home = next;
-      animal.left = between(Math.random, 2, 5);
-    }
-    const { x, y, z } = animal.home;
-    const hover = this.time * 2 + animal.scale * 40;
-    animal.target.set(
-      x + Math.sin(hover) * 0.09,
-      y + 0.09 + Math.sin(hover * 1.7) * 0.05,
-      z + Math.cos(hover * 0.8) * 0.09,
-    );
-    const { x: beforeX, z: beforeZ } = animal.at;
+    const { at, target, scale, beat } = animal;
+    this.head(animal, ROOM.bees);
+    const hover = this.waves * 2 + scale * 40;
+    target.x += Math.sin(hover) * 0.09;
+    target.y += Math.sin(hover * 1.7) * 0.05;
+    target.z += Math.cos(hover * 0.8) * 0.09;
+    const { x, z } = at;
     fly(animal, seconds, 2.2, 5);
-    if (stopAtTent(animal, beforeX, beforeZ)) animal.left = 0;
-    this.goAround(animal.at, ROOM.bees, seconds, animal.speed);
-    animal.beat += seconds * 70;
-    animal.wings = 0.35 + Math.sin(animal.beat) * 0.6;
+    stopAtTent(animal, x, z);
+    this.goAround(at, ROOM.bees, seconds, animal.speed);
+    animal.wings = 0.35 + Math.sin(this.waves * 70 + beat) * 0.6;
   }
 
-  /** Walks a little over its log or rock, and stops to think, for as long as it likes. */
   private crawl(animal: Animal, seconds: number) {
-    const { at, home, target } = animal;
-    const topAt = this.crawled.get(home);
+    const { at, route, target } = animal;
+    const topAt = this.crawled.get(route);
     if (!topAt) return;
-    const [dx, dz] = [target.x - at.x, target.z - at.z];
-    const distance = Math.hypot(dx, dz);
-    animal.left -= seconds;
-    if (animal.left <= 0) {
-      const turn = Math.random() * Math.PI * 2;
-      const far = between(Math.random, 0.05, 0.3);
-      const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
-      // Not where it gets steep, or where someone sits
-      const [here, there] = [topAt(at.x, at.z), topAt(x, z)];
-      if (here === null || there === null || Math.abs(there - here) > far) return;
-      if (this.isTaken({ x, y: there, z }, LADYBUG)) return;
-      target.set(x, there, z);
-      animal.left = far / 0.07 + (Math.random() < 0.5 ? between(Math.random, 1, 9) : 0);
-    } else if (distance > 0.01) {
-      const heading = Math.atan2(dx, dz);
-      animal.heading = turnTo(animal, heading, seconds * 4);
-      const pace = Math.min(distance, seconds * 0.07) * Math.max(0, Math.cos(heading - animal.heading));
-      at.x += Math.sin(heading) * pace;
-      at.z += Math.cos(heading) * pace;
-    }
+    target.copy(route.from).lerp(route.stop as unknown as THREE.Vector3, route.done);
+    const distance = Math.hypot(target.x - at.x, target.z - at.z);
+    if (route.done < 1 || distance > 0.01) animal.heading = turnTo(animal, route.heading, seconds * 4);
+    // Not where someone sits. After that it catches up.
+    if (!this.isTaken(target, LADYBUG.room))
+      at.lerp(target, Math.min(1, (seconds * LADYBUG.pace * 2) / Math.max(distance, 1e-4)));
     at.y = topAt(at.x, at.z) ?? at.y;
     const [aheadX, aheadZ] = [at.x + Math.sin(animal.heading) * 0.03, at.z + Math.cos(animal.heading) * 0.03];
     animal.pitch = -Math.atan2((topAt(aheadX, aheadZ) ?? at.y) - at.y, 0.03);
   }
 
   private moveDragonfly(animal: Animal, seconds: number) {
-    animal.left -= seconds;
-    if (animal.left <= 0) {
-      // A quick dash, and then it hangs still
-      animal.left = between(Math.random, 0.8, 3);
-      const x = animal.home.x + between(Math.random, -4, 4);
-      const z = animal.home.z + between(Math.random, -4, 4);
-      const y = Math.max(0, land.floorHeight(x, z)) + between(Math.random, 0.45, 1.3);
-      if (isClear(animal.at, { x, z }) && !this.isTaken({ x, y, z }, ROOM.dragonflies)) animal.target.set(x, y, z);
-    }
-    const { x: beforeX, z: beforeZ } = animal.at;
+    const { at, beat } = animal;
+    this.head(animal, ROOM.dragonflies);
+    const { x, z } = at;
     fly(animal, seconds, 6, 7);
-    if (stopAtTent(animal, beforeX, beforeZ)) animal.left = 0;
-    this.goAround(animal.at, ROOM.dragonflies, seconds, animal.speed);
-    animal.beat += seconds * 60;
-    animal.wings = Math.sin(animal.beat) * 0.35;
+    stopAtTent(animal, x, z);
+    this.goAround(at, ROOM.dragonflies, seconds, animal.speed);
+    animal.wings = Math.sin(this.waves * 60 + beat) * 0.35;
   }
 
-  /** Hops and pecks, and flies off when someone comes too close. */
-  private moveBird(animal: Animal, seconds: number, visitors: readonly Visitor[]) {
+  /** Where a bird wants to be: at its stop, or where it went when someone scared it, until it's time for the next one. */
+  private goalOf(animal: Animal) {
+    const { route } = animal;
+    const scared = this.scared.get(animal);
+    if (scared?.count === route.count) return scared.to;
+    if (scared) this.scared.delete(animal);
+    return route.stop;
+  }
+
+  /** How it hops around at a stop, by now. */
+  private hopsAt(stop: Stop, index: number) {
+    let hops = this.hops.get(stop);
+    if (!hops)
+      this.hops.set(stop, (hops = hopsAround(stop, 'birds', index, Math.round(stop.x * 10), Math.round(stop.z * 10))));
+    hops.follow(this.time);
+    return hops;
+  }
+
+  private placeBird(animal: Animal, index: number) {
+    const { at, target, route } = animal;
+    const { stop } = this.hopsAt(this.goalOf(animal), index);
+    putOnItsWay(animal);
+    target.copy(stop);
+    animal.home = route.from;
+    animal.resting = route.done === 1;
+    if (animal.resting) at.copy(target);
+    else at.y += heightOf(route.done, route.way * BIRD.pace);
+  }
+
+  /** Hops and pecks, and flies off when it's time to, or when someone comes too close. */
+  private moveBird(animal: Animal, index: number, seconds: number) {
     const { at, target } = animal;
+    const { visitors, waves } = this;
+    const hops = this.hopsAt(this.goalOf(animal), index);
     if (!animal.resting) {
+      target.copy(hops.stop);
       const distance = Math.hypot(target.x - at.x, target.z - at.z);
       const whole = Math.max(1, Math.hypot(target.x - animal.home.x, target.z - animal.home.z));
       const done = THREE.MathUtils.clamp(1 - distance / whole, 0, 1);
@@ -827,67 +1098,52 @@ export class Creatures {
       const [dx, dz] = [(target.x - at.x) / Math.max(distance, 0.01), (target.z - at.z) / Math.max(distance, 0.01)];
       at.x += dx * pace * seconds;
       at.z += dz * pace * seconds;
-      // Over the treetops, if it goes far
-      const height = Math.sin(Math.PI * Math.sqrt(done)) * Math.min(7.5, whole * 0.35);
-      const floor = THREE.MathUtils.lerp(animal.home.y, target.y, done);
-      at.y += (Math.max(floor + height, land.terrainHeight(at.x, at.z)) - at.y) * (1 - Math.exp(-6 * seconds));
+      const height = THREE.MathUtils.lerp(animal.home.y, target.y, done) + heightOf(done, whole);
+      at.y += (Math.max(height, land.terrainHeight(at.x, at.z)) - at.y) * (1 - Math.exp(-6 * seconds));
       animal.heading = turnTo(animal, Math.atan2(dx, dz), seconds * 7);
-      animal.beat += seconds * 26;
-      animal.wings = 0.15 + Math.sin(animal.beat) * 0.9;
+      animal.wings = 0.15 + Math.sin(waves * 26 + animal.beat) * 0.9;
       animal.pitch = 0;
       this.goAround(at, ROOM.birds, seconds);
       // Someone got to where it was going to land
-      if (distance < 8 && this.isTaken(target, ROOM.birds)) {
-        this.sendAway(animal, visitors);
-        return;
+      if (distance < 8 && this.isTaken(target, ROOM.birds)) this.sendAway(animal);
+      else if (distance < 0.12) {
+        at.copy(target);
+        animal.resting = true;
       }
-      if (distance > 0.12) return;
-      at.copy(target);
-      animal.home = { x: at.x, y: at.y, z: at.z };
-      animal.resting = true;
-      animal.left = 1;
       return;
     }
 
+    const isNear = visitors.some((person) => distanceTo(animal, person) < (person.still > 3 ? 1.3 : 3.2));
+    // On to the next stop, which is further away than any hop
+    if ((isNear && this.sendAway(animal)) || distanceTo(animal, hops.stop) > 1) {
+      animal.home = { x: at.x, y: at.y, z: at.z };
+      animal.resting = false;
+      if (this.root.visible) this.onTakeOff(at);
+      return;
+    }
     // Folded against its sides
     animal.wings = -1.25;
-    if (visitors.some((person) => distanceTo(animal, person) < (person.still > 3 ? 1.3 : 3.2))) {
-      this.sendAway(animal, visitors);
-      return;
-    }
-    animal.left -= seconds;
-    animal.beat += seconds;
-    const hop = animal.home;
-    if (animal.left <= 0) {
-      animal.left = between(Math.random, 0.7, 2.6);
-      animal.beat = 0;
-      const turn = animal.heading + between(Math.random, -1.4, 1.4);
-      const far = Math.random() < 0.6 ? between(Math.random, 0.15, 0.4) : 0;
-      const [x, z] = [at.x + Math.sin(turn) * far, at.z + Math.cos(turn) * far];
-      const y = land.terrainHeight(x, z);
-      if (y > DRY && isFree({ x, y: 0, z }, 0.4, 2.4)) animal.home = { x, y, z };
-      if (far) animal.heading = turn;
-    }
     // A hop, and then a few pecks
-    const jump = Math.min(1, animal.beat / 0.22);
-    at.x += (hop.x - at.x) * Math.min(1, seconds * 14);
-    at.z += (hop.z - at.z) * Math.min(1, seconds * 14);
-    at.y = surfaceAt(land, at.x, at.z, at.y, 0.5).height + Math.sin(jump * Math.PI) * 0.07;
-    animal.pitch = animal.beat > 0.5 ? Math.max(0, Math.sin(animal.beat * 9)) * 0.55 : 0;
+    const { from, stop, since } = hops;
+    const jump = Math.min(1, since / HOP.takes);
+    at.copy(from).lerp(stop as unknown as THREE.Vector3, jump);
+    at.y = surfaceAt(land, at.x, at.z, at.y, 0.5).height + Math.sin(jump * Math.PI) * HOP.high;
+    animal.heading = turnTo(animal, hops.heading, seconds * 14);
+    animal.pitch = since > HOP.pecks ? Math.max(0, Math.sin(since * 9)) * 0.55 : 0;
   }
 
-  private sendAway(animal: Animal, visitors: readonly Visitor[]) {
-    for (let i = 0; i < 40; i++) {
-      const spot = randomSpot(Math.random);
-      const distance = distanceTo(animal, spot);
-      if (spot.y < 1.1 || distance < 8 || distance > 26 || !isFree(spot, 0.8, 2.4)) continue;
-      if (visitors.some(({ x, z }) => Math.hypot(spot.x - x, spot.z - z) < 7) || !isClear(animal.at, spot)) continue;
-      animal.home = { x: animal.at.x, y: animal.at.y, z: animal.at.z };
-      animal.target.set(spot.x, spot.y, spot.z);
-      animal.resting = false;
-      if (this.root.visible) this.onTakeOff(animal.at);
-      return;
+  /** Has a bird go to the first of its next stops where nobody is. Returns whether there is one. */
+  private sendAway(animal: Animal) {
+    const { route } = animal;
+    const now = this.goalOf(animal);
+    for (let i = 0; i < route.length; i++) {
+      const to = route.next(i);
+      if (to === now || distanceTo(animal, to) < BIRD.far[0] / 2) continue;
+      if (this.visitors.some(({ x, z }) => Math.hypot(to.x - x, to.z - z) < 7)) continue;
+      this.scared.set(animal, { count: route.count, to });
+      return true;
     }
+    return false;
   }
 
   /** Wide circles over the sea, with a few beats now and then. */

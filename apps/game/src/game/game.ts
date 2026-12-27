@@ -312,7 +312,10 @@ class Someone implements Visitor {
   z = 0;
   still = 0;
 
-  constructor(readonly cat: Cat) {}
+  constructor(
+    readonly id: string,
+    readonly cat: Cat,
+  ) {}
 
   get head() {
     return this.cat.headTop();
@@ -2061,7 +2064,8 @@ export class Game {
     for (const [id, { cat }] of cats) {
       const { x, y, z } = cat.root.position;
       const known = this.visitors.get(id);
-      const seen = known?.cat === cat ? known : new Someone(cat);
+      const who = id || this.myId;
+      const seen = known?.cat === cat && known.id === who ? known : new Someone(who, cat);
       // A head with a paw on it is no place to land either
       const moved = Math.hypot(seen.x - x, seen.y - y, seen.z - z) > 0.005 || cat.isPatted || isTouch(cat.currentEmote);
       Object.assign(seen, { x, y, z, still: moved ? 0 : seen.still + seconds });
