@@ -5,7 +5,7 @@ extends RefCounted
 # whether they have an eye for it, and `Reactions` has what it looks like.
 #
 #   happenings.happen(&"bird", "bird 3 1041", since, find, people)   # once for each. `find.call(who)` is where it is for an avatar, or null.
-#   happenings.shows[&"ghost"] = find_one                            # what goes on for longer: `find_one.call(who, at)` returns a `find` or an empty one
+#   happenings.shows[&"ghost"] = see                                 # what goes on for longer: `see.call(who, at)` returns a `Sight`, or null
 
 # For each kind: which share of people reacts to it, from how far away, in metres, how long after it, and for how long, in seconds,
 # how much it matters next to `Awareness.SIGHTS`, and what they do about it and feel, with how likely that is. What goes on for
@@ -74,11 +74,22 @@ class Reaction:
 	var feeling := &""
 	var find: Callable
 
+# Where something is when someone looks up for it, and from then on, if it moves
+class Sight:
+	var at := Vector3.ZERO
+	var find: Callable
+
+	func _init(its_at: Vector3, its_find := Callable()) -> void:
+		at = its_at
+		find = its_find if its_find else func(_one: Avatar) -> Variant: return its_at
+
 class Recent:
 	var kind := &""
 	var key := ""
 	var since := 0.0
 	var find: Callable
+	# Where it was then, if everyone knows that, or null
+	var spot: Variant
 	var known: Dictionary[String, bool] = {}
 
 # What goes on right now, by kind
@@ -90,13 +101,15 @@ var _recent: Array[Recent] = []
 var _turns: Dictionary[String, Dictionary] = {}
 var _sooner: Dictionary[String, Dictionary] = {}
 
-# Something happened at `since`, on the server's clock in seconds. The key is the same for it on every screen.
-func happen(kind: StringName, key: String, since: float, find: Callable, people: Dictionary) -> void:
+# Something happened at `since`, on the server's clock in seconds. The key is the same for it on every screen. Who is close enough is up
+# to where it was then, which is the `spot`, or else where it can be found at first.
+func happen(kind: StringName, key: String, since: float, find: Callable, people: Dictionary, spot: Variant = null) -> void:
 	var one := Recent.new()
 	one.kind = kind
 	one.key = key
 	one.since = since
 	one.find = find
+	one.spot = spot
 	_recent.append(one)
 	_tell(one, people)
 
@@ -144,7 +157,7 @@ func _tell(one: Recent, people: Dictionary) -> void:
 		one.known[id] = true
 		var way: Dictionary = KINDS[one.kind]
 		var after := _pick(way.after, [id, one.key, "after"])
-		_decide(one.kind, one.key, id, people[id], one.since + after, one.find)
+		_decide(one.kind, one.key, id, people[id], one.since + after, one.find, one.spot)
 
 func _look_up(kind: StringName, id: String, one: Avatar, turn: int, begins: float) -> void:
 	var key := "%s %d" % [kind, turn]
@@ -152,14 +165,14 @@ func _look_up(kind: StringName, id: String, one: Avatar, turn: int, begins: floa
 	# Before looking for one, as most of the time there's no need to
 	if Rounds.chance_of([id, key]) >= way.share: return
 	var from: float = begins + Rounds.chance_of([id, key, "after"]) * (way.every - way.lasts.y)
-	var find: Callable = shows[kind].call(one, from)
-	if find: _decide(kind, key, id, one, from, find)
+	var sight: Sight = shows[kind].call(one, from)
+	if sight: _decide(kind, key, id, one, from, sight.find, sight.at)
 
-func _decide(kind: StringName, key: String, id: String, one: Avatar, from: float, find: Callable) -> void:
+func _decide(kind: StringName, key: String, id: String, one: Avatar, from: float, find: Callable, spot: Variant) -> void:
 	var way: Dictionary = KINDS[kind]
 	var share: float = way.share
 	if way.far < INF:
-		var at: Variant = find.call(one)
+		var at: Variant = spot if spot != null else find.call(one)
 		if at == null: return
 		share *= 1.0 - smoothstep(FADES_FROM, 1.0, Vector2(at.x - one.at().x, at.z - one.at().z).length() / way.far)
 	if Rounds.chance_of([id, key]) >= share: return

@@ -50,9 +50,10 @@ const SUNNY := Vector2(9.5, 17)
 # Slower than this is standing, or staying where one is in the air, in m/s
 const STILL := 0.1
 
-# What it's like where everyone is. The main scene sets these every frame.
+# What it's like at the camp, see `CampNow`. The main scene sets these every frame.
 static var rain := 0.0
 static var puddles: Puddles
+static var puddles_full := 0.0
 # The weather as `Weather` calls it, the time of day in hours, and the nature of the season
 static var weather := &"clear"
 static var hour := 12.0
@@ -249,7 +250,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.above = -1.0 if depth > 0 else (0.0 if to.grounded else maxf(0.0, to.y - Surfaces.surface_at(land, to.x, to.z, to.y, 0.0).height))
 	_state.sinking = is_sinking
 	_state.depth = depth
-	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z)
+	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z, puddles_full)
 	var is_wet := rain >= POURS
 	var has_roof := (is_wet or weather in OUTSIDE) and Surfaces.has_roof_above(land, spot)
 	_state.rain = &"none" if not is_wet else (&"roof" if has_roof else &"falls")

@@ -37,20 +37,23 @@ func make(its_land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pause) -
 	add_child(node)
 
 
-# Where one of them is at a time on the server's clock, in seconds
-func place_of(which: int, time: float) -> Vector3:
-	var spot := Flyways.spot_on(ways[which], starts[which] + time / LAP * TAU)
-	return Vector3(spot.x, maxf(0, land.terrain_height(spot.x, spot.y)) + highs[which] + sin(time * 1.1 + which * 2.7) * 0.22, spot.y)
-
-
 func move(_seconds: float, _eyes: Vector3, dark: float) -> void:
 	var time := SharedTime.exact
 	var there := smoothstep(FROM, BY, dark)
 	visible = there > 0
 	if not visible: return
 	for i in COUNT:
-		var turn := starts[i] + time / LAP * TAU
+		var turn := _turn(i, time)
 		var beat := i * 2.7
 		var basis := Basis.from_euler(Vector3(0.12, turn + PI + sin(time * 0.4 + beat) * 0.5, sin(time * 0.9 + beat) * 0.12))
-		copies.set_instance_transform(i, Transform3D(basis * maxf(there, 0.01), place_of(i, time)))
+		copies.set_instance_transform(i, Transform3D(basis * maxf(there, 0.01), spot(i, time)))
 		copies.set_instance_color(i, Color(1, 1, 1, there))
+
+
+func _turn(i: int, time: float) -> float: return starts[i] + time / LAP * TAU
+
+
+# Where one is at a time in seconds
+func spot(i: int, time: float) -> Vector3:
+	var at := Flyways.spot_on(ways[i], _turn(i, time))
+	return Vector3(at.x, maxf(0, land.terrain_height(at.x, at.y)) + highs[i] + sin(time * 1.1 + i * 2.7) * 0.22, at.y)

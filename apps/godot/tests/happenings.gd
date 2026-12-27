@@ -101,7 +101,7 @@ func _happens(kind: StringName) -> void:
 
 func _shows(kind: StringName) -> void:
 	var watchers: Array[Watcher] = [_watcher(1.0 / 75, 0.0), _watcher(1.0 / 30, 0.0)]
-	var find := func(_one: Avatar, _at: float) -> Callable: return _find
+	var find := func(_one: Avatar, _at: float) -> Happenings.Sight: return Happenings.Sight.new(Vector3(0, 3, 0))
 	_go(watchers, Happenings.KINDS[kind].every * 2.0, func(one: Watcher, _now: float) -> void: one.awareness.happenings.shows[kind] = find)
 	_agree(kind, watchers)
 	_free(watchers)

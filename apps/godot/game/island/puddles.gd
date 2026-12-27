@@ -72,10 +72,11 @@ func make(its_land: Land, pause: Pause) -> void:
 static func _rim(angle: float, bays: float, more: float) -> float:
 	return 1 + 0.17 * sin(angle * 2 + bays * TAU) + 0.1 * sin(angle * 3 + more * TAU) + 0.05 * sin(angle * 5 + bays * PI * 6)
 
-# How far a spot is from the edge of the puddle it's in, in metres, or below 0 next to one or without any around
-func depth_at(x: float, z: float) -> float:
+# How far a spot is from the edge of the puddle it's in, in metres, or below 0 next to one or without any around. `full` is how much
+# water there is, if it isn't what the player sees.
+func depth_at(x: float, z: float, full := level) -> float:
 	var most := -1.0
-	if level <= 0: return most
+	if full <= 0: return most
 	for one in all:
 		if absf(one.x - x) > REACH * 2 or absf(one.z - z) > REACH * 2: continue
 		var dx := x - one.x
@@ -84,11 +85,11 @@ func depth_at(x: float, z: float) -> float:
 		var across := (dz * cos(one.turn) - dx * sin(one.turn)) / one.size
 		var within := sqrt(along * along + across * across) / _rim(atan2(across, along), one.bays, one.more)
 		var late := one.late * (1 - FILLS)
-		most = maxf(most, (sqrt(smoothstep(late, late + FILLS, level)) - within) * one.size)
+		most = maxf(most, (sqrt(smoothstep(late, late + FILLS, full)) - within) * one.size)
 	return most
 
 # Whether there's a puddle at a spot, and not only its edge
-func is_in(x: float, z: float) -> bool: return depth_at(x, z) > SHORE
+func is_in(x: float, z: float, full := level) -> bool: return depth_at(x, z, full) > SHORE
 
 # Level spots on the ways and around the fires, the same ones for everyone
 func _find(pause: Pause) -> void:

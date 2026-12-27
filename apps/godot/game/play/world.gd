@@ -51,6 +51,7 @@ var others: Dictionary[String, RemoteAvatar] = {}
 var everyone: Dictionary = {}
 
 var heaven := Heaven.new()
+var camp_now := CampNow.new()
 var lamps := Lamps.new()
 var far_shadows := FarShadows.new()
 var scene: IslandScene
@@ -121,7 +122,7 @@ func _init(its_session: Session) -> void:
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
-	causes = Causes.new(awareness.happenings, heaven, everyone)
+	causes = Causes.new(awareness.happenings, camp_now, everyone)
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
@@ -162,7 +163,7 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
-	causes.settle(next.creatures)
+	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
 	if not player.is_playing: go_home()
@@ -382,6 +383,7 @@ static func _vector(at: Dictionary) -> Vector3: return Vector3(at.x, at.y, at.z)
 func _be_welcomed(event: Dictionary) -> void:
 	_clear_others()
 	heaven.arrive()
+	camp_now.arrive()
 	causes.forget_weather()
 	for part: Object in [me.angler, me.skewer, me.thrower]: part.stop()
 	snowballs.clear()
@@ -588,16 +590,13 @@ func _process(delta: float) -> void:
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)
+	_follow_camp(seconds)
 	if _soon: _do_soon(now)
 	_join_paws()
 	_noticing_owed += seconds
 	if _noticing_owed >= OFTEN:
 		awareness.update(_noticing_owed, session.now(), everyone, scene.boards.watched_by)
 		_noticing_owed = 0.0
-	Avatar.rain = heaven.weather_now.rain
-	Avatar.weather = StringName(heaven.weather)
-	Avatar.hour = heaven.hour
-	Avatar.nature = StringName(Season.nature_of(heaven.season))
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
 	FrameReport.mark(&"me")
@@ -734,7 +733,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var camera := orbit.camera
 	heaven.update(seconds, eyes, camera)
 	FrameReport.mark(&"sky")
-	causes.update(seconds, session.now(), session.camp.weather if session.camp else {}, scene.things.decorations)
+	causes.update(seconds, session.now(), scene.things.decorations)
 	heaven.feet.follow(_walkers, eyes, seconds, heaven)
 	FrameReport.mark(&"feet")
 	var nature := StringName(Season.nature_of(heaven.season))
@@ -748,7 +747,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	FrameReport.mark(&"nature")
 	var weather := heaven.weather_now
 	scene.creatures.season = String(nature)
-	scene.creatures.flowers = scene.nature.growing.flowers
+	scene.creatures.flowers = scene.nature.growing.shared_flowers
 	_creatures_owed += seconds
 	if _creatures_owed >= QUITE_OFTEN:
 		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
@@ -764,6 +763,16 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	lamps.dark = heaven.dark
 	lamps.update(seconds, eyes)
 	FrameReport.mark(&"lamps")
+
+# What it's like at the camp, whatever the player picked for their own eyes, for characters to do the same on every screen
+func _follow_camp(seconds: float) -> void:
+	if session.camp: camp_now.follow(session.camp, session.now(), seconds)
+	else: camp_now.imagine(heaven.hour, heaven.season, heaven.weather, seconds)
+	Avatar.rain = camp_now.weather_now.rain
+	Avatar.puddles_full = camp_now.puddles()
+	Avatar.weather = StringName(camp_now.weather)
+	Avatar.hour = camp_now.hour
+	Avatar.nature = StringName(camp_now.nature)
 
 func _follow_sky() -> void:
 	var own := {}
