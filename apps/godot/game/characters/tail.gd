@@ -45,7 +45,7 @@ func _init(line: Array) -> void:
 
 
 ## `turning_` is in radians a second and `rising_` in m/s.
-func update(pose: Pose, turning_: float, rising_: float, seconds: float) -> void:
+func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> void:
 	# Whoever lies down has the ground right there, so nothing swings about
 	var free := 1.0 - pose.rest
 	var turning := clampf(turning_, -MOST_TURNING, MOST_TURNING) * TURN_BEND * free

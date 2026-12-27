@@ -51,7 +51,7 @@ func update(action: StringName, seed_: int, time: float, count: int) -> void:
 
 ## What a tail does, on its own time, so that it doesn't always go with the same pose. Changes the pose. `beat` is what the
 ## tail moves to, which are its owner's steps while they walk.
-func wag(mood: StringName, pose: Pose, seed_: int, time: float, beat: float, effort := 0.0) -> void:
+func wag(mood: StringName, pose: Joints, seed_: int, time: float, beat: float, effort := 0.0) -> void:
 	var rounds: Rounds = _tails.get(mood)
 	if not rounds:
 		var lengths := PackedFloat64Array()

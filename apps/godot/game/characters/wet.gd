@@ -126,14 +126,14 @@ func face() -> Array[StringName]:
 
 
 ## Gets the water out of its fur. Changes the pose, and leaves the legs alone when it's `walking`.
-func shake_off(pose: Pose, walking: bool) -> void:
+func shake_off(pose: Joints, walking: bool) -> void:
 	if soaked == &"all": _shake_all(pose, walking)
 	elif soaked == &"belly": _shake_hips(pose, walking)
 	elif not walking: _shake_feet(pose)
 
 
 ## One foot after the other, up in the air, with its weight on the other one.
-func _shake_feet(pose: Pose) -> void:
+func _shake_feet(pose: Joints) -> void:
 	var left := _foot(0)
 	var right := _foot(1)
 	var up := left + right
@@ -155,7 +155,7 @@ func _shake_feet(pose: Pose) -> void:
 
 
 ## From the belly down: its hips swing from side to side, and everything above them stays where it is.
-func _shake_hips(pose: Pose, walking: bool) -> void:
+func _shake_hips(pose: Joints, walking: bool) -> void:
 	var shake := SHAKE[&"belly"]
 	var drips := 1.0 - Poses.smooth(READY[&"belly"], shake, _time)
 	var strength := shaking()
@@ -179,7 +179,7 @@ func _shake_hips(pose: Pose, walking: bool) -> void:
 
 
 ## The head starts, and the turns run down through its chest and hips into the tail.
-func _shake_all(pose: Pose, walking: bool) -> void:
+func _shake_all(pose: Joints, walking: bool) -> void:
 	var shake := SHAKE[&"all"]
 	var strength := shaking()
 	var drips := 1.0 - Poses.smooth(READY[&"all"], shake, _time)

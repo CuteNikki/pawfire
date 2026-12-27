@@ -53,7 +53,7 @@ func rest() -> void:
 
 
 ## Goes along with where it's going. Changes the pose.
-func steer(pose: Pose) -> void:
+func steer(pose: Joints) -> void:
 	var flat := absf(sin(pose.lean))
 	# Around its own length when it lies in the air, and to the side when it's upright
 	pose.roll += _bank * flat

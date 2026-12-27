@@ -55,9 +55,9 @@ var progress := 0.0
 var _time := 0.0
 var _seconds := 0.0
 var _halfway: Dictionary[StringName, float] = {}
-var _from: Pose
+var _from: Joints
 var _after: StringName
-var _pose := Pose.new()
+var _pose := Joints.new()
 
 
 static func posture_of(action: StringName) -> String:
@@ -65,8 +65,8 @@ static func posture_of(action: StringName) -> String:
 	return "down" if action in LYING or action == &"sleep" else "up"
 
 
-func _init(from: Pose, before: StringName, after: StringName) -> void:
-	_from = Pose.new().copy(from)
+func _init(from: Joints, before: StringName, after: StringName) -> void:
+	_from = Joints.new().copy(from)
 	_after = after
 	var was := posture_of(before)
 	var is_now := posture_of(after)
@@ -86,7 +86,7 @@ func _init(from: Pose, before: StringName, after: StringName) -> void:
 
 
 ## The pose `seconds` later, on the way to `to`.
-func update(to: Pose, seconds: float) -> Pose:
+func update(to: Joints, seconds: float) -> Joints:
 	_time += seconds
 	progress = minf(1.0, _time / _seconds)
 	_pose.copy(_from)
@@ -107,7 +107,7 @@ func update(to: Pose, seconds: float) -> Pose:
 
 
 ## Rolling over from one pose into the next.
-func _roll_over(to: Pose) -> Pose:
+func _roll_over(to: Joints) -> Joints:
 	var time := progress
 	var settle := Poses.smooth(0.3, 0.95, time)
 	_pose.blend(to, settle, settle)
