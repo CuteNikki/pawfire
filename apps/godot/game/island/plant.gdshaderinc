@@ -1,0 +1,154 @@
+// Everything that grows on an island or lies around there: what shaders of three.js were changed by in scatter.ts, seasons.ts,
+// settled.ts and crowd.ts of Pawfire. Each kind of plant defines which of it there is:
+// - SWAY: moves in the wind, more the higher up. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
+// each season. - SHED: loses its leaves in winter. - SEASONAL: its greens change. - FADING: gets smaller far away.
+// - SNOWY, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - SAME_BEHIND: lit the same from
+// behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned.
+#include "res://game/light.gdshaderinc"
+#include "res://game/island/settled.gdshaderinc"
+#ifdef CLEAR
+#include "res://game/island/see_through.gdshaderinc"
+#endif
+
+// Seconds, for the wind
+global uniform float air_time;
+// How much of each season it is: spring, summer, fall and winter as x, y, z and w, together always 1
+global uniform vec4 season;
+// What pushes plants aside: spots, and how far
+global uniform mat4 pushes_a;
+global uniform mat4 pushes_b;
+global uniform mat4 pushes_c;
+const int PUSHES = 10;
+// How far away from the camera plants give way at most, in metres
+const float GIVES_WAY = 20.0;
+// Copies start to shrink at this share of how far away they can be seen
+const float FADES = 0.8;
+const vec2 RANK = vec2(1.618, 7.236);
+const vec3 BRIGHTNESS = vec3(0.2126, 0.7152, 0.0722);
+
+uniform vec3 color : source_color = vec3(1.0);
+uniform float sways = 0.0;
+// How far it leans, and how high and wide it is, in metres
+uniform float gives = 0.0;
+uniform float size = 1.0;
+uniform vec4 sizes = vec4(1.0);
+uniform float far = 1000.0;
+uniform float thins = 1.0;
+uniform float steep = 0.5;
+uniform float frost = 0.0;
+uniform float closest = 0.5;
+#ifdef SEASONAL
+// What greens become: up to four colors for each season, times how bright they get, and with how much of it there is. Each plant
+// gets one of the first so many.
+uniform vec4 tints[16];
+uniform vec4 tint_counts = vec4(1.0);
+#endif
+
+varying vec3 own;
+varying float cap;
+
+vec2 push_of(vec3 root, float reach) {
+	vec2 give = vec2(0.0);
+	for (int i = 0; i < PUSHES; i++) {
+		vec4 push = i < 4 ? pushes_a[i] : (i < 8 ? pushes_b[i - 4] : pushes_c[i - 8]);
+		vec2 away = root.xz - push.xz;
+		float gap = length(away);
+		// Not from high above it
+		float near = (1.0 - smoothstep(0.1, reach, gap)) * (1.0 - smoothstep(0.5, 1.1, push.y - root.y));
+		// Players push it aside, and what's more or less than that shakes it, each plant in its own direction
+		float shake = push.w > 0.72 ? push.w - 1.0 : push.w;
+		give += (away / max(gap, 0.12) * push.w + vec2(cos(root.x * 7.0), sin(root.z * 7.0)) * shake) * near;
+	}
+	return give;
+}
+
+#ifdef SEASONAL
+vec3 in_season(vec3 before, vec3 root) {
+	float lot = fract(root.x * 7.13 + root.z * 3.71);
+	float green = smoothstep(0.01, 0.06, before.g - before.r);
+	float bright = dot(before, BRIGHTNESS);
+	for (int i = 0; i < 4; i++) {
+		vec4 tint = tints[i * 4 + int(min(lot * tint_counts[i], tint_counts[i] - 1.0))];
+		before = mix(before, tint.rgb * bright, green * season[i] * tint.a);
+	}
+	return before;
+}
+#endif
+
+// All of what happens to a corner, in the space of its copy. `eye` is where the camera of the picture is, also for shadows.
+vec3 moved(vec3 corner, vec3 back, mat4 matrix, vec3 eye) {
+	vec3 root = matrix[3].xyz;
+#ifdef SWAY
+	float gust = sin(air_time * 1.6 + root.x * 0.35 + root.z * 0.25) + 0.4 * sin(air_time * 3.7 + root.x);
+	corner.xz += gust * sways * corner.y * corner.y;
+#endif
+#ifdef SHED
+	corner = mix(corner, back, season.w);
+#endif
+#ifdef GROWING
+	corner *= dot(season, sizes);
+#endif
+#ifdef GIVE_WAY
+	// Nobody sees it from far away
+	if (distance(root.xz, eye.xz) < GIVES_WAY) {
+		vec2 give = push_of(root, 0.7 + size * 0.5);
+		// Its root stays where it is
+		float height = (matrix * vec4(corner, 1.0)).y - root.y;
+		give *= gives / max(1.0, length(give)) * max(0.0, height) / size;
+		vec3 lean = vec3(give.x, -0.35 * length(give), give.y);
+		// Into the copy's own turn and scale
+		corner += transpose(mat3(matrix)) * lean / dot(matrix[1].xyz, matrix[1].xyz);
+	}
+#endif
+#ifdef FROSTED
+	if (frost > 0.0) corner.y *= 1.0 - snow_cover * 0.55;
+#endif
+#ifdef FADING
+	float ends = far * mix(1.0, thins, fract(dot(root.xz, RANK)));
+	corner *= 1.0 - smoothstep(ends * FADES, ends, distance(root, eye));
+#endif
+	return corner;
+}
+
+#ifndef OWN_VERTEX
+void vertex() {
+	own = CUSTOM0.rgb * COLOR.rgb;
+	cap = CUSTOM0.a;
+#ifdef SEASONAL
+	own = in_season(own, MODEL_MATRIX[3].xyz);
+#endif
+#ifdef SHED
+	VERTEX = moved(VERTEX, CUSTOM1.xyz, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+#else
+	VERTEX = moved(VERTEX, VERTEX, MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+#endif
+#ifdef FROM_ABOVE
+	NORMAL = vec3(0.0, 1.0, 0.0);
+#endif
+}
+#endif
+
+void fragment() {
+#ifdef CLEAR
+	SEE_THROUGH(closest, 0.0);
+#endif
+	BEGIN;
+#if defined(SAME_BEHIND) || defined(FROM_ABOVE)
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+#endif
+	paint = linear(color) * own;
+	if (snow_cover > 0.0) {
+		float faces = dot(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+#ifdef SNOWY
+		paint = snowy(paint, faces, stands_at, steep);
+#endif
+#ifdef SNOW_CAPPED
+		paint = snow_capped(paint, faces, stands_at, cap);
+#endif
+#ifdef FROSTED
+		paint = frosted(paint, frost);
+#endif
+	}
+}
+
+void light() { LIGHT_UP; }
