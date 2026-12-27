@@ -831,7 +831,14 @@ export const TALLER: Record<Species, number> = {
 };
 
 /** Hats that leave the top of a head free, with whatever grows there. */
-export const OPEN_HATS = ['flowers'] as const satisfies readonly Hat[];
+export const OPEN_HATS = [
+  'flowers',
+  'party',
+  'crown',
+  'antennae',
+  'sprout',
+  'ribbon',
+] as const satisfies readonly Hat[];
 export type OpenHat = (typeof OPEN_HATS)[number];
 export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]).includes(hat);
 /** Whether there's no room for anything on top of a head. */

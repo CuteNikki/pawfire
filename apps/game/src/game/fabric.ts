@@ -4,8 +4,8 @@ import { CLOTH_PATTERNS, type Cloth, type ClothPattern } from '@campfire/shared'
 
 import { NECK_HEIGHT } from './cat-shapes';
 import { CLOTH_PAINTS } from './looks';
+import { DYES } from './sewing';
 import { EDGE, RIM, softToon } from './toon';
-import { DYES } from './wardrobe';
 
 /** How far around a print is laid out, in metres from the middle, and how big it is. */
 const PLACES = {

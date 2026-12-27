@@ -1,0 +1,238 @@
+import * as THREE from 'three';
+
+import { onHead, type OpenHat } from './cat-shapes';
+import { ball, cut, join, markFolds, sculpt, stick, type Field } from './sculpt';
+import { dot, fluff, grow, keep, piece, sculptOnHead, Seat, spikes, thinLine, towards, wire } from './sewing';
+import type { HatShape } from './wardrobe';
+
+const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
+const TURN = PI * 2;
+const LEAVES = ['#6f9c4e', '#86b35c'] as const;
+
+/** In front of whatever grows on top of a head, where it lies on a skull or on wool. */
+const seat = (head: Field, up: number, lean: number) => new Seat(onHead(towards(0, up), head), lean);
+
+/** Hats that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
+export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
+  flowers: (head) => {
+    /** The wreath lies in front of the ears, and behind them. */
+    const wreath = (around: number) => {
+      const out = towards(around, 46 - 12 * abs(around / 180));
+      return { out, at: onHead(out, head) };
+    };
+    const spots = [-62, -37, -13, 12, 36, 61, 118, 149, 180, 211, 242].map(wreath);
+    return {
+      field: (x, y, z) => min(...spots.map(({ at }) => hypot(x - at.x, y - at.y, z - at.z) - 0.05)),
+      pieces: () => {
+        const vine = new THREE.CatmullRomCurve3(
+          Array.from({ length: 24 }, (_, i) => {
+            const { at, out } = wreath((i / 24) * 360 - 180);
+            return at.addScaledVector(out, 0.008);
+          }),
+          true,
+        );
+        const pieces = [piece(thinLine(new THREE.TubeGeometry(vine, 80, 0.014, 7, true)), 'own', LEAVES[0])];
+        spots.forEach(({ at, out }, i) => {
+          const size = [1.12, 0.84, 1, 0.9][i % 4] ?? 1;
+          const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
+          const place = (geometry: THREE.BufferGeometry) => {
+            const { x, y, z } = at.clone().addScaledVector(out, 0.022);
+            return thinLine(geometry.scale(size, size, size).applyQuaternion(facing).translate(x, y, z), 0.35);
+          };
+          for (let petal = 0; petal < 5; petal++) {
+            const shape = new THREE.SphereGeometry(1, 12, 8).scale(0.024, 0.03, 0.011).translate(0, 0.031, 0);
+            pieces.push(piece(place(shape.rotateZ((petal / 5) * TURN + i)), i % 2 ? 'mark' : 'plain'));
+          }
+          pieces.push(piece(place(new THREE.SphereGeometry(0.017, 12, 8).translate(0, 0, 0.007)), 'own', '#f5bd3d'));
+          for (const side of [-1, 1]) {
+            const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.014, 0.034, 0.007).translate(0, 0.06, -0.012);
+            pieces.push(piece(place(leaf.rotateZ(side * 1.35 + i * 0.4)), 'own', LEAVES[i % 2 ? 1 : 0]));
+          }
+        });
+        return pieces;
+      },
+    };
+  },
+  party: (head) => {
+    const place = seat(head, 68, 0.26);
+    const [foot, tip, low, high] = [0.096, 0.014, -0.03, 0.235];
+    /** How wide it is that high up. */
+    const wide = (y: number) => foot + ((tip - foot) * (y - low)) / (high - low);
+    const cone = keep(stick([0, low, 0], [0, high, 0], foot, tip), (_, y) => -0.004 - y);
+    // Folded paper around its foot
+    const ruffle: Field = (x, y, z) => {
+      const wave = sin(atan2(x, z) * 11);
+      return (hypot(hypot(x, z) - 0.092 - wave * 0.006, (y - 0.002 - wave * 0.004) * 0.9) - 0.019) * 0.8;
+    };
+    const pompom: Field = (x, y, z) => hypot(x, y - high - 0.012, z) - 0.043 - fluff(x, y, z) * 0.8;
+    const rows = [
+      [0.062, 0, 0.0165],
+      [0.122, 0.5, 0.0145],
+      [0.176, 0, 0.0115],
+    ] as const;
+    return {
+      field: place.placed(join(0.01, cone, pompom)),
+      pieces: () => [
+        piece(place.sculpt(cone, [-0.13, -0.05, -0.13], [0.13, 0.27, 0.13], 0.011), 'plain'),
+        piece(place.sculpt(ruffle, [-0.14, -0.04, -0.14], [0.14, 0.05, 0.14], 0.0095), 'mark'),
+        piece(place.sculpt(pompom, [-0.08, 0.17, -0.08], [0.08, 0.33, 0.08], 0.0095), 'mark'),
+        ...rows.flatMap(([y, by, size]) =>
+          [0, 1, 2, 3].map((i) => {
+            const angle = ((i + by) / 4) * TURN;
+            const out = new THREE.Vector3(sin(angle), (foot - tip) / (high - low), cos(angle)).normalize();
+            const at = new THREE.Vector3(sin(angle) * wide(y), y, cos(angle) * wide(y));
+            return piece(thinLine(place.place(dot(at, out, [size, 0.005])), 1), 'mark');
+          }),
+        ),
+      ],
+    };
+  },
+  crown: (head) => {
+    const place = seat(head, 66, 0.22);
+    const wide = (y: number) => 0.112 + y * 0.16;
+    /** A band with five points. */
+    const gold: Field = keep(
+      (x, y, z) => (abs(hypot(x, z) - wide(y)) - 0.009) * 0.95,
+      (x, y, z) => (y - 0.05 - spikes(atan2(x, z), 5) * 0.062) * 0.7,
+      (_, y) => -0.065 - y,
+    );
+    const around = (i: number, y: number, by = 0) => {
+      const angle = ((i + by) / 5) * TURN;
+      return [new THREE.Vector3(sin(angle), 0, cos(angle)), wide(y), y] as const;
+    };
+    return {
+      field: place.placed((x, y, z) => max(hypot(x, z) - 0.12, y - 0.1, -y - 0.04)),
+      pieces: () => [
+        piece(thinLine(place.sculpt(gold, [-0.16, -0.08, -0.16], [0.16, 0.13, 0.16], 0.0085), 0.6), 'plain'),
+        piece(
+          place.sculpt(
+            keep(grow(gold, 0.006), (_, y) => abs(y + 0.004) - 0.011),
+            [-0.16, -0.04, -0.16],
+            [0.16, 0.03, 0.16],
+            0.009,
+          ),
+          'dark',
+        ),
+        ...[0, 1, 2, 3, 4].flatMap((i) => {
+          const [out, far, y] = around(i, 0.115);
+          const [side, near, low] = around(i, 0.034);
+          return [
+            piece(
+              thinLine(
+                place.place(new THREE.SphereGeometry(0.0165, 12, 8).translate(out.x * far, y, out.z * far)),
+                0.4,
+              ),
+              'plain',
+            ),
+            piece(
+              place.place(
+                dot(
+                  side
+                    .clone()
+                    .multiplyScalar(near + 0.008)
+                    .setY(low),
+                  side,
+                  [0.0155, 0.009],
+                ),
+              ),
+              'mark',
+            ),
+          ];
+        }),
+      ],
+    };
+  },
+  antennae: (head) => {
+    /** From ear to ear, in front of them. */
+    const band = keep(
+      grow(head, 0.016),
+      (_, y, z) => abs(z - 0.125 + y * 0.08) - 0.015,
+      (_, y) => 0.1 - y,
+    );
+    const stalks = [-1, 1].map((side) => {
+      const out = towards(side * 34, 66);
+      const at = onHead(out, head);
+      const bend = (x: number, y: number, z: number) => at.clone().add(new THREE.Vector3(x * side, y, z));
+      return [bend(0, -0.01, 0), bend(0.012, 0.055, 0.008), bend(0.035, 0.1, 0.02), bend(0.07, 0.13, 0.034)];
+    });
+    const ends = stalks.map((stalk) => stalk.at(-1) as THREE.Vector3);
+    return {
+      field: (x, y, z) => min(band(x, y, z), ...ends.map((at) => hypot(x - at.x, y - at.y, z - at.z) - 0.04)),
+      pieces: () => [
+        piece(sculptOnHead(band, 0.0105), 'plain'),
+        ...stalks.map((stalk) => piece(wire(stalk, 0.0105), 'plain')),
+        ...ends.map(({ x, y, z }) => piece(new THREE.SphereGeometry(0.04, 18, 12).translate(x, y, z), 'mark')),
+      ],
+    };
+  },
+  sprout: (head) => {
+    const place = seat(head, 72, 0.1);
+    const stem = [
+      [0, -0.02, 0],
+      [0.004, 0.04, 0.002],
+      [0, 0.122, 0.006],
+    ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+    /** Two leaves that bend down a little, one bigger than the other. */
+    const leaves = (
+      [
+        [1, 1.1],
+        [-1, 0.9],
+      ] as const
+    ).map(([side, size]): Field => {
+      const long = 0.066 * size;
+      return (x, y, z) => {
+        const along = x * side - long;
+        const share = min(1, max(-1, along / long));
+        // Wide in the middle, with a point at its end
+        const across = 0.041 * size * (1 - share * share) ** 0.7 + 0.004;
+        const high = y - 0.09 - 0.05 * size * (1 - share * share * 0.55 - share * 0.1);
+        return (
+          (hypot(max(0, abs(along) - long), max(0, abs(z - 0.006) - across), high - abs(z - 0.006) * 0.3) - 0.0105) *
+          0.75
+        );
+      };
+    });
+    return {
+      field: place.placed((x, y, z) => hypot(x * 0.5, y - 0.12, z) - 0.05),
+      pieces: () => [
+        piece(place.place(wire(stem, 0.0125)), 'dark'),
+        ...leaves.map((leaf) =>
+          piece(thinLine(place.sculpt(leaf, [-0.18, 0.03, -0.08], [0.18, 0.19, 0.09], 0.0095), 0.25), 'plain'),
+        ),
+      ],
+    };
+  },
+  ribbon: (head) => {
+    // Beside the middle, in front of an ear
+    const out = towards(27, 56);
+    const at = onHead(out, head).addScaledVector(out, 0.026);
+    const facing = new THREE.Quaternion()
+      .setFromUnitVectors(new THREE.Vector3(0, 0, 1), out)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.3));
+    /** Narrow at the knot, and widest at its end. */
+    const loop = (side: number): Field => {
+      const full = join(
+        0.05,
+        stick([side * 0.012, 0, 0.004], [side * 0.07, 0, 0.006], 0.018, 0.042, 0.8),
+        ball([side * 0.092, 0.034, 0.004], [0.034, 0.036, 0.03]),
+        ball([side * 0.092, -0.03, 0.004], [0.034, 0.036, 0.03]),
+      );
+      const crease = stick([side * 0.02, 0, 0.044], [side * 0.075, 0.004, 0.05], 0.008, 0.012);
+      return cut(0.014, full, crease);
+    };
+    const tail = (side: number) =>
+      stick([side * 0.012, -0.015, -0.008], [side * 0.058, -0.092, -0.016], 0.016, 0.026, 0.45);
+    const knot = ball([0, 0, 0.012], [0.028, 0.033, 0.03]);
+    const made = (field: Field) =>
+      markFolds(sculpt(field, [-0.16, -0.14, -0.06], [0.16, 0.1, 0.07], 0.0095), field)
+        .applyQuaternion(facing)
+        .translate(at.x, at.y, at.z);
+    return {
+      field: (x, y, z) => hypot(x - at.x, y - at.y, z - at.z) - 0.075,
+      pieces: () => [
+        ...[-1, 1].flatMap((side) => [piece(made(tail(side)), 'dark'), piece(made(loop(side)), 'plain')]),
+        piece(thinLine(made(knot), 0.3), 'mark'),
+      ],
+    };
+  },
+};

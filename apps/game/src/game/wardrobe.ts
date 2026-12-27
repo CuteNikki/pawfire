@@ -16,8 +16,24 @@ import {
   WOOLLY_SKULL,
   type OpenHat,
 } from './cat-shapes';
-import { painted } from './painted';
+import { OPEN } from './open-hats';
 import { ball, cut, join, markFolds, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
+import {
+  between,
+  CREAM,
+  dot,
+  fluff,
+  GOLD,
+  grow,
+  INK,
+  keep,
+  patch,
+  piece,
+  sculptOnHead,
+  thinLine,
+  towards,
+  union,
+} from './sewing';
 import { once } from './shape-store';
 
 /**
@@ -25,59 +41,9 @@ import { once } from './shape-store';
  * body's own shape, a little bigger and cut off, so they bend along with it.
  */
 
-/** How the fabric's paint treats a part. The numbers are the ones its shader knows. */
-export const DYES = { own: 0, printed: 1, mark: 2, woven: 3, plain: 4, dark: 5 } as const;
+const { abs, atan2, hypot, max, min, sin } = Math;
 
-const { abs, atan2, hypot, max, min, PI, sin } = Math;
-const CREAM = '#fffaf0';
-const INK = '#33242e';
-
-const grow =
-  (field: Field, by: number): Field =>
-  (x, y, z) =>
-    field(x, y, z) - by;
-/** Only what's within all the others too, with soft edges: a line around a sharp one gets ragged. */
-const keep = (field: Field, ...only: Field[]): Field =>
-  only.reduce((kept, other) => cut(0.012, kept, (x, y, z) => -other(x, y, z)), field);
-const union =
-  (...fields: Field[]): Field =>
-  (x, y, z) =>
-    min(...fields.map((field) => field(x, y, z)));
-/** What's left between two heights, with soft edges. */
-const between = (field: Field, low: number, high: number, melt = 0.012) =>
-  cut(
-    melt,
-    cut(melt, field, (_, y) => y - low),
-    (_, y) => high - y,
-  );
-
-/** One piece in one color. `color` is for those that keep their own, whatever the player picks. */
-function piece(geometry: THREE.BufferGeometry, dye: keyof typeof DYES, color = CREAM) {
-  geometry.deleteAttribute('uv');
-  if (!geometry.hasAttribute('fold')) measure(geometry, 'fold', () => 0);
-  measure(geometry, 'dye', () => DYES[dye]);
-  return painted(geometry, color);
-}
-
-/** Tiny ones don't need a line as thick as the rest. */
-const thinLine = (geometry: THREE.BufferGeometry, share = 0.5) => measure(geometry, 'fold', () => share);
-
-/** Something flat sewn on, in another color: a line would only be there in bits. */
-const patch = (geometry: THREE.BufferGeometry) => piece(thinLine(geometry, 1), 'dark');
-
-const dot = (at: THREE.Vector3, out: THREE.Vector3, [wide, thick]: readonly [number, number]) =>
-  thinLine(
-    new THREE.SphereGeometry(1, 18, 12)
-      .scale(wide, wide, thick)
-      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out))
-      .translate(at.x, at.y, at.z),
-  );
-
-/** A direction from the middle of the head, in degrees: around to the left from the front, and up. */
-const towards = (around: number, up: number) =>
-  new THREE.Vector3().setFromSphericalCoords(1, ((90 - up) * PI) / 180, (around * PI) / 180);
-
-interface HatShape {
+export interface HatShape {
   /** What it takes up, for whoever lands on it. */
   field: Field;
   /** Where its edge runs: how high above the middle of the head, and by how much more towards the front. */
@@ -95,14 +61,11 @@ export interface EarRoom {
 /** Right where the edge of a hat is: small enough to be under it, or a little further down. */
 const UNDER_THE_EDGE: HatShape['ears'] = { otter: { size: 0.35, down: 0 }, dog: { size: 1, down: 0.05 } };
 
-const sculptHat = (field: Field, cell = 0.0125) =>
-  markFolds(sculpt(field, [-0.5, -0.14, -0.5], [0.5, 0.56, 0.5], cell), field);
-
 /** Pulled over the top of the head: lower at the back than above the eyes. */
 const cap = (by: number, front: number, slope: number) =>
   cut(0.014, grow(join(0.12, SKULL, ball([0, 0.2, -0.02], [0.2, 0.13, 0.19])), by), (_, y, z) => y - front - z * slope);
 
-const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
+const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
   beanie: (() => {
     const wool = cap(0.022, 0.13, 0.34);
     const edge = 0.165;
@@ -111,16 +74,15 @@ const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
       (x, y, z) => SKULL(x, y, z) - 0.05 - sin(atan2(x, z) * 36) * 0.0035,
       (_, y, z) => abs(y - edge - z * 0.34) - 0.034,
     );
-    const pompom: Field = (x, y, z) =>
-      hypot(x, y - 0.4, z + 0.03) - 0.072 - (sin(x * 95) + sin(y * 95) + sin(z * 95)) * 0.0035;
+    const pompom: Field = (x, y, z) => hypot(x, y - 0.4, z + 0.03) - 0.072 - fluff(x, y, z);
     return {
       field: union(wool, cuff, pompom),
       edge: [edge, 0.34],
       ears: UNDER_THE_EDGE,
       pieces: () => [
-        piece(sculptHat(wool), 'printed'),
-        piece(sculptHat(cuff, 0.0105), 'dark'),
-        piece(sculptHat(pompom, 0.0115), 'mark'),
+        piece(sculptOnHead(wool), 'printed'),
+        piece(sculptOnHead(cuff, 0.0105), 'dark'),
+        piece(sculptOnHead(pompom, 0.0115), 'mark'),
       ],
     };
   })(),
@@ -134,20 +96,20 @@ const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
     ];
     const felt = join(0.07, cap(0.024, 0.13, 0.34), ...bend.map(([at, size]) => ball(at, [size, size, size])));
     const edge = 0.16;
-    const fluff = (x: number, y: number, z: number) => (sin(x * 70) + sin(y * 70) + sin(z * 70)) * 0.004;
+    const wool = (x: number, y: number, z: number) => (sin(x * 70) + sin(y * 70) + sin(z * 70)) * 0.004;
     const brim: Field = keep(
-      (x, y, z) => SKULL(x, y, z) - 0.058 - fluff(x, y, z),
+      (x, y, z) => SKULL(x, y, z) - 0.058 - wool(x, y, z),
       (_, y, z) => abs(y - edge - z * 0.34) - 0.045,
     );
-    const pompom: Field = (x, y, z) => hypot(x - 0.315, y - 0.36, z + 0.07) - 0.068 - fluff(x * 2, y * 2, z * 2) * 0.8;
+    const pompom: Field = (x, y, z) => hypot(x - 0.315, y - 0.36, z + 0.07) - 0.068 - wool(x * 2, y * 2, z * 2) * 0.8;
     return {
       field: union(felt, brim, pompom),
       edge: [edge, 0.34],
       ears: UNDER_THE_EDGE,
       pieces: () => [
-        piece(sculptHat(felt), 'plain'),
-        piece(sculptHat(brim, 0.0115), 'mark'),
-        piece(sculptHat(pompom, 0.0115), 'mark'),
+        piece(sculptOnHead(felt), 'plain'),
+        piece(sculptOnHead(brim, 0.0115), 'mark'),
+        piece(sculptOnHead(pompom, 0.0115), 'mark'),
       ],
     };
   })(),
@@ -170,14 +132,57 @@ const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
       ),
       (x, y, z) => y - height(x, z),
     );
-    const ribbon: Field = keep(grow(crown, 0.012), (x, y, z) => abs(y - height(x, z) - 0.045) - 0.03);
+    const whole = join(0.03, brim, crown);
+    // Above the curve from the crown to the brim, with round edges: sharp ones and ones that run out in it get ragged
+    const ribbon: Field = cut(0.014, grow(whole, 0.016), (x, y, z) => 0.032 - abs(y - height(x, z) - 0.072));
     return {
       field: union(brim, crown),
       edge: [0.2, 0.2],
       ears: UNDER_THE_EDGE,
       pieces: () => [
-        piece(sculptHat(join(0.03, brim, crown), 0.0115), 'woven', '#efcd85'),
-        piece(sculptHat(ribbon), 'plain'),
+        piece(sculptOnHead(whole, 0.0115), 'woven', '#efcd85'),
+        piece(thinLine(sculptOnHead(ribbon, 0.0105), 0.4), 'plain'),
+      ],
+    };
+  })(),
+  witch: (() => {
+    // Wide and a bit wavy, with a point that hangs over to one side
+    const height = (x: number, z: number) =>
+      0.195 + z * 0.22 + sin(atan2(x, z) * 3 + 0.6) * 0.014 - hypot(x, z) ** 2 * 0.2;
+    const brim: Field = (x, y, z) => {
+      const across = hypot(x, z * 1.04) - 0.46;
+      const up = abs(y - height(x, z)) - 0.004;
+      return (hypot(max(across, 0), max(up, 0)) + min(0, max(across, up)) - 0.015) * 0.9;
+    };
+    const crown = cut(
+      0.02,
+      join(
+        0.05,
+        ball([0, 0.26, -0.03], [0.215, 0.17, 0.205]),
+        stick([0, 0.3, -0.04], [0.01, 0.46, -0.085], 0.165, 0.092),
+        stick([0.01, 0.46, -0.085], [0.05, 0.59, -0.12], 0.092, 0.05),
+        stick([0.05, 0.59, -0.12], [0.15, 0.64, -0.12], 0.05, 0.02),
+        grow(SKULL, 0.012),
+      ),
+      (x, y, z) => y - height(x, z),
+    );
+    const whole = join(0.03, brim, crown);
+    const band = (x: number, y: number, z: number) => y - height(x, z) - 0.072;
+    const ribbon: Field = cut(0.014, grow(whole, 0.016), (x, y, z) => 0.034 - abs(band(x, y, z)));
+    const buckle: Field = keep(
+      grow(crown, 0.027),
+      (_, __, z) => 0.05 - z,
+      (x, y, z) => max(abs(x) - 0.05, abs(band(x, y, z)) - 0.046),
+      (x, y, z) => -max(abs(x) - 0.026, abs(band(x, y, z)) - 0.022),
+    );
+    return {
+      field: union(brim, crown),
+      edge: [0.195, 0.22],
+      ears: { ...UNDER_THE_EDGE, dog: { size: 0.95, down: 0.07 } },
+      pieces: () => [
+        piece(sculptOnHead(whole, 0.0115, 0.7), 'plain'),
+        piece(thinLine(sculptOnHead(ribbon, 0.0105), 0.4), 'mark'),
+        piece(sculptOnHead(buckle, 0.0095), 'own', GOLD),
       ],
     };
   })(),
@@ -193,7 +198,7 @@ const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
       edge: [0.112, 0.36],
       ears: UNDER_THE_EDGE,
       pieces: () => {
-        const pieces = [piece(sculptHat(skin), 'printed'), piece(sculptHat(edge, 0.0105), 'dark')];
+        const pieces = [piece(sculptOnHead(skin), 'printed'), piece(sculptOnHead(edge, 0.0105), 'dark')];
         for (const side of [-1, 1]) {
           const out = new THREE.Vector3(side * 0.22, 0.12, 1).normalize();
           const eye = new THREE.Vector3(side * 0.11, 0.315, 0.09);
@@ -261,53 +266,10 @@ const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
             'mark',
           );
         });
-        return [piece(sculptHat(top, 0.0145), 'plain'), ...spots];
+        return [piece(sculptOnHead(top, 0.0145), 'plain'), ...spots];
       },
     };
   })(),
-};
-
-/** Those that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
-const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
-  flowers: (head) => {
-    /** The wreath lies in front of the ears, and behind them. */
-    const wreath = (around: number) => {
-      const out = towards(around, 46 - 12 * abs(around / 180));
-      return { out, at: onHead(out, head) };
-    };
-    const spots = [-62, -37, -13, 12, 36, 61, 118, 149, 180, 211, 242].map(wreath);
-    return {
-      field: (x, y, z) => min(...spots.map(({ at }) => hypot(x - at.x, y - at.y, z - at.z) - 0.05)),
-      pieces: () => {
-        const vine = new THREE.CatmullRomCurve3(
-          Array.from({ length: 24 }, (_, i) => {
-            const { at, out } = wreath((i / 24) * 360 - 180);
-            return at.addScaledVector(out, 0.008);
-          }),
-          true,
-        );
-        const pieces = [piece(thinLine(new THREE.TubeGeometry(vine, 80, 0.014, 7, true)), 'own', '#6f9c4e')];
-        spots.forEach(({ at, out }, i) => {
-          const size = [1.12, 0.84, 1, 0.9][i % 4] ?? 1;
-          const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
-          const place = (geometry: THREE.BufferGeometry) => {
-            const { x, y, z } = at.clone().addScaledVector(out, 0.022);
-            return thinLine(geometry.scale(size, size, size).applyQuaternion(facing).translate(x, y, z), 0.35);
-          };
-          for (let petal = 0; petal < 5; petal++) {
-            const shape = new THREE.SphereGeometry(1, 12, 8).scale(0.024, 0.03, 0.011).translate(0, 0.031, 0);
-            pieces.push(piece(place(shape.rotateZ((petal / 5) * PI * 2 + i)), i % 2 ? 'mark' : 'plain'));
-          }
-          pieces.push(piece(place(new THREE.SphereGeometry(0.017, 12, 8).translate(0, 0, 0.007)), 'own', '#f5bd3d'));
-          for (const side of [-1, 1]) {
-            const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.014, 0.034, 0.007).translate(0, 0.06, -0.012);
-            pieces.push(piece(place(leaf.rotateZ(side * 1.35 + i * 0.4)), 'own', i % 2 ? '#86b35c' : '#6f9c4e'));
-          }
-        });
-        return pieces;
-      },
-    };
-  },
 };
 
 const hats = new Map<string, HatShape>();
@@ -454,7 +416,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         piece(sculptGarment(straps, 0.0105), 'dark'),
         patch(sculptGarment(pocket, 0.0105)),
         piece(sculptGarment(between(grow(BODY, 0.028), 0.082, 0.118)), 'mark'),
-        ...[-0.07, 0.07].map((x) => piece(button(x, 0.405, 0.024, 0.017), 'own', '#f7bd35')),
+        ...[-0.07, 0.07].map((x) => piece(button(x, 0.405, 0.024, 0.017), 'own', GOLD)),
       ];
     },
   },

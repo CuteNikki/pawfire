@@ -81,7 +81,21 @@ export type Cloth = (typeof CLOTHS)[number];
 export const CLOTH_PATTERNS = ['plain', 'stripes', 'dots'] as const;
 export type ClothPattern = (typeof CLOTH_PATTERNS)[number];
 
-export const HATS = ['none', 'beanie', 'santa', 'straw', 'flowers', 'frog', 'mushroom'] as const;
+export const HATS = [
+  'none',
+  'beanie',
+  'santa',
+  'straw',
+  'flowers',
+  'frog',
+  'mushroom',
+  'party',
+  'crown',
+  'witch',
+  'antennae',
+  'sprout',
+  'ribbon',
+] as const;
 export type Hat = (typeof HATS)[number];
 
 export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as const;
@@ -203,6 +217,12 @@ export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   flowers: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'chalk' },
   frog: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
   mushroom: { hatColor: 'cherry', hatPattern: 'plain', hatMark: 'chalk' },
+  party: { hatColor: 'lagoon', hatPattern: 'plain', hatMark: 'sun' },
+  crown: { hatColor: 'sun', hatPattern: 'plain', hatMark: 'cherry' },
+  witch: { hatColor: 'plum', hatPattern: 'plain', hatMark: 'coal' },
+  antennae: { hatColor: 'coal', hatPattern: 'plain', hatMark: 'sun' },
+  sprout: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
+  ribbon: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'cherry' },
 };
 export const CLOTHES_COLORS: Record<Clothes, Partial<Look>> = {
   none: {},
