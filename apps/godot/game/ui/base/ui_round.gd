@@ -51,6 +51,8 @@ static func draw_within(on: CanvasItem, picture: Texture2D, room: Rect2, radius:
 	# In each of its four corners
 	const STEPS := 12
 	const SMOOTH := 0.75
+	# Before it has its place
+	if minf(room.size.x, room.size.y) <= SMOOTH * 2: return
 	if not on.material:
 		if not _paint:
 			_paint = ShaderMaterial.new()
