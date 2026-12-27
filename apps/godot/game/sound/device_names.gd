@@ -1,19 +1,23 @@
-class_name MicrophoneNames
-# What to call microphones. Linux tells programs only what it calls them itself, such as
+class_name DeviceNames
+# What to call microphones and speakers. Linux tells programs only what it calls them itself, such as
 # alsa_input.usb-Maker_Some_Microphone-00.analog-stereo, but it has better names for people.
 
 const ASKS := "/usr/bin/pactl"
 # How many channels it has, and which way it's plugged in, in the names of Linux
-const ENDS := " (Analog (Stereo|Mono|Input|Surround.*)|Digital (Stereo|Mono|Input|Surround.*?)( \\(.*\\))?|Multichannel( Input)?|Mono)$"
+const ENDS := " (Analog (Stereo|Mono|Input|Output|Surround.*)|Digital (Stereo|Mono|Input|Output|Surround.*?)( \\(.*\\))?|Multichannel( Input| Output)?|Mono)$"
 
-# [{ id, name }] for what Godot calls them
-static func of(ids: Array) -> Array[Dictionary]:
-	return named(ids, _ask() if OS.get_name() == "Linux" else {})
+# [{ id, name }] for what Godot calls them: microphones are "sources" on Linux, and speakers are "sinks"
+static func of(ids: Array, kind := "sources") -> Array[Dictionary]:
+	return named(ids, _ask(kind) if OS.get_name() == "Linux" else {})
+
+static func microphones() -> Array[Dictionary]: return of(_real(AudioServer.get_input_device_list()))
+static func speakers() -> Array[Dictionary]: return of(_real(AudioServer.get_output_device_list()), "sinks")
+static func _real(ids: PackedStringArray) -> Array: return Array(ids).filter(func(id: String) -> bool: return id != "Default")
 
 # What the sound system calls each of them, for people
-static func _ask() -> Dictionary:
+static func _ask(kind: String) -> Dictionary:
 	var said: Array = []
-	if not FileAccess.file_exists(ASKS) or OS.execute(ASKS, ["--format=json", "list", "sources"], said) != 0 or not said: return {}
+	if not FileAccess.file_exists(ASKS) or OS.execute(ASKS, ["--format=json", "list", kind], said) != 0 or not said: return {}
 	return read(JSON.parse_string(said[0]))
 
 static func read(answer: Variant) -> Dictionary:
@@ -36,10 +40,10 @@ static func named(ids: Array, names: Dictionary) -> Array[Dictionary]:
 
 # The best there is without asking
 static func _tidy(id: String) -> String:
-	var found := RegEx.create_from_string("^alsa_input\\.(usb|pci)-(.+?)(-\\d+)?\\.[\\w-]+$").search(id)
+	var found := RegEx.create_from_string("^alsa_(input|output)\\.(usb|pci)-(.+?)(-\\d+)?\\.[\\w-]+$").search(id)
 	if not found: return id
-	if found.get_string(1) == "pci": return "Built-in microphone"
-	var words := found.get_string(2).replace("_", " ").split(" ", false)
+	if found.get_string(2) == "pci": return "Built-in microphone" if found.get_string(1) == "input" else "Built-in speakers"
+	var words := found.get_string(3).replace("_", " ").split(" ", false)
 	# Many makers are in there twice
 	if words.size() > 1 and words[0] == words[1]: words.remove_at(0)
 	return " ".join(words)

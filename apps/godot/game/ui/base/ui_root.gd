@@ -26,7 +26,7 @@ func _exit_tree() -> void:
 	get_window().size_changed.disconnect(_measure)
 	if Ui.root == self: Ui.root = null
 
-func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_size", &"less_motion"]: _measure()
+func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_size", &"interface_size", &"less_motion"]: _measure()
 
 # Whether the screen is mostly touched, as those of phones and tablets are, and not as those of some laptops
 static func _is_for_fingers() -> bool:
@@ -41,6 +41,7 @@ static func _is_for_fingers() -> bool:
 func _measure() -> void:
 	var window := get_window()
 	var density := DisplayServer.screen_get_scale() if OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("macos") else 1.0
+	if WindowMode.can_change(): density *= String(Settings.of(&"interface_size")).to_float() / 100
 	if window.content_scale_factor != density: window.content_scale_factor = density
 	var before := [Ui.size, Ui.density, Ui.is_dark, Ui.text_scale, Ui.is_calm, Ui.safe]
 	var wanted: StringName = Settings.of(&"theme")

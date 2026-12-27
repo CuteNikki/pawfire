@@ -22,3 +22,17 @@ func run() -> void:
 	RunGraph.note(201, { ping = 7.0 })
 	is_equal(RunGraph.pieces(&"ping", 10, Vector2(240, 32), 201).map(func(piece: PackedVector2Array) -> int: return piece.size()), [1], "forgotten")
 	RunGraph.clear()
+	# However many frames there are, those of the last seconds are all there at any time
+	for rate: float in [30.0, 360.0, 1500.0]:
+		Frames.times.clear()
+		var least := INF
+		for i in roundi(rate * 20):
+			Frames.add(1 / rate)
+			if i < rate * Frames.SPAN: continue
+			var sum := 0.0
+			if i % 97 == 0:
+				for time in Frames.times: sum += time
+				least = minf(least, sum)
+		is_true(least >= Frames.SPAN - 0.01, "never less than all there is to see, with %d frames a second: %.2f s" % [rate, least])
+	is_true(Frames.times.size() < 1500 * Frames.SPAN * 2 + 1, "and not much more")
+	Frames.times.clear()

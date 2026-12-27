@@ -35,6 +35,7 @@ static func rows() -> Array:
 		Rows.group("Text and buttons", [
 			SettingsPage.pick("Menu colors", &"theme", { &"system": "Automatic", &"light": "Light", &"dark": "Dark" }, "Automatic goes by your device."),
 			SettingsPage.pick("Text size", &"text_size", { &"usual": "Normal", &"large": "Large", &"largest": "Very large" }, "For the chat, and for names and speech bubbles above heads."),
+			SettingsPage.pick("Interface size", &"interface_size", { &"75": "75%", &"100": "100%", &"125": "125%", &"150": "150%", &"200": "200%" }, "Everything that isn't the world: menus, buttons and the chat.") if WindowMode.can_change() else null,
 			SettingsPage.pick("Names above heads", &"names", { &"everyone": "Everyone", &"friends": "Friends", &"nobody": "Nobody" }, "Friends also shows everyone in your party."),
 			SettingsPage.switch("Less motion", &"less_motion", "For when moving pictures make you feel sick. The camera moves calmly, lightning doesn't flicker, and menus open without animations."),
 			# There's nothing to hide before

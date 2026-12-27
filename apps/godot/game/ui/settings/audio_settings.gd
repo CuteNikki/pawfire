@@ -35,6 +35,7 @@ static func rows() -> Array:
 			_volume("Steps and actions", &"world_volume", { &"below": _kinds(WORLD) }),
 			_volume("Chat and notifications", &"message_volume"),
 			_volume("Menus and buttons", &"menu_volume"),
+			H.view(SpeakerSettings) if WindowMode.can_change() else null,
 			SettingsPage.pick("In the background", &"background", { &"all": "Everything", &"messages": "Messages", &"nothing": "Nothing" }, "What you hear from another tab or app. Messages includes voice chat."),
 		]),
 		Rows.group("Voice chat", [

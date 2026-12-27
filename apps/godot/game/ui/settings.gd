@@ -19,15 +19,15 @@ const SOUND_KINDS: Array[StringName] = [
 const QUALITIES: Dictionary[StringName, Dictionary] = {
 	&"low": {
 		&"resolution": &"half", &"shadows": &"off", &"shadow_distance": &"near", &"lamps": &"1", &"plants": &"few", &"particles": &"few",
-		&"clouds": true, &"outlines": true, &"animals": true,
+		&"clouds": true, &"outlines": true, &"animals": true, &"smoothing": &"2",
 	},
 	&"medium": {
 		&"resolution": &"most", &"shadows": &"simple", &"shadow_distance": &"usual", &"lamps": &"4", &"plants": &"some", &"particles": &"some",
-		&"clouds": true, &"outlines": true, &"animals": true,
+		&"clouds": true, &"outlines": true, &"animals": true, &"smoothing": &"4",
 	},
 	&"high": {
 		&"resolution": &"full", &"shadows": &"fine", &"shadow_distance": &"usual", &"lamps": &"4", &"plants": &"all", &"particles": &"all",
-		&"clouds": true, &"outlines": true, &"animals": true,
+		&"clouds": true, &"outlines": true, &"animals": true, &"smoothing": &"4",
 	},
 }
 # From high over medium to low, with less to draw each time. What's missed the least goes first.
@@ -69,8 +69,16 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"clouds": TYPE_BOOL,
 	&"outlines": TYPE_BOOL,
 	&"animals": TYPE_BOOL,
+	# How many times each pixel at an edge is looked at, for edges without steps
+	&"smoothing": [&"off", &"2", &"4", &"8"],
 	# How many frames there are in a second at most
-	&"frames": [&"30", &"60", &"120", &"all"],
+	&"frames": [&"30", &"60", &"120", &"144", &"165", &"240", &"360", &"all"],
+	# The same for programs while the player is in another window
+	&"frames_away": [&"30", &"60", &"all"],
+	# Whether programs wait for the screen with each frame. Adaptive ones don't when they are late.
+	&"vsync": [&"on", &"adaptive", &"off"],
+	# Which screen programs are on, from "1", or empty for wherever they open
+	&"monitor": TYPE_STRING,
 	# How a program is on the screen: borderless ones only cover all of it, exclusive ones have it for themselves
 	&"display": [&"window", &"borderless", &"exclusive"],
 	# What to show about how well it runs
@@ -88,6 +96,8 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"theme": [&"system", &"light", &"dark"],
 	# How large names, speech bubbles and the chat are written
 	&"text_size": [&"usual", &"large", &"largest"],
+	# How large all of the interface of programs is, in percent
+	&"interface_size": [&"75", &"100", &"125", &"150", &"200"],
 	# For those who get sick from it, or asked their device for less of it
 	&"less_motion": TYPE_BOOL,
 	# Whose names are above their heads. The player's party counts as friends.
@@ -134,6 +144,8 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"background": [&"all", &"messages", &"nothing"],
 	# Which sounds the player doesn't want to hear at all
 	&"silenced": TYPE_ARRAY,
+	# Which speakers or headphones, as the device calls them. Empty for whichever it uses.
+	&"speakers_id": TYPE_STRING,
 	# Whether the player hears others and can talk to them
 	&"voice": TYPE_BOOL,
 	# Whether it's on while they hold a key, or all the time: for those close by, and for their party
@@ -159,11 +171,11 @@ static var the := Settings.new()
 
 static func _defaults() -> Dictionary[StringName, Variant]:
 	var all: Dictionary[StringName, Variant] = {
-		&"auto_quality": true, &"frames": &"all", &"display": &"window", &"performance": &"off", &"time": &"camp", &"weather": &"camp", &"season": &"camp",
-		&"aurora": &"camp", &"brightness": &"usual", &"colors": &"usual", &"theme": &"system", &"text_size": &"usual", &"less_motion": false,
+		&"auto_quality": true, &"frames": &"all", &"frames_away": &"all", &"vsync": &"on", &"display": &"window", &"monitor": "", &"performance": &"off", &"time": &"camp", &"weather": &"camp", &"season": &"camp",
+		&"aurora": &"camp", &"brightness": &"usual", &"colors": &"usual", &"theme": &"system", &"text_size": &"usual", &"interface_size": &"100", &"less_motion": false,
 		&"names": &"everyone", &"reverse_look": false, &"swap_sticks": false, &"show_keys": true, &"vibration": true, &"walk_side": &"left",
 		&"stick_place": &"thumb", &"always_run": false, &"touch_size": &"usual", &"run": &"hold", &"keys": Keys.USUAL.duplicate(),
-		&"background": &"messages", &"silenced": [], &"voice": true, &"microphone": &"push", &"party_microphone": &"push", &"microphone_id": "",
+		&"background": &"messages", &"speakers_id": "", &"silenced": [], &"voice": true, &"microphone": &"push", &"party_microphone": &"push", &"microphone_id": "",
 		&"noise_suppression": false, &"echo_cancellation": false,
 	}
 	all.merge(QUALITIES[&"high"])
@@ -233,6 +245,7 @@ static func read(saved: Variant) -> Dictionary[StringName, Variant]:
 
 const GRAPHICS: Array[StringName] = [
 	&"resolution", &"shadows", &"shadow_distance", &"lamps", &"plants", &"particles", &"clouds", &"outlines", &"animals",
+	&"smoothing",
 ]
 
 static func _is_like(graphics: Dictionary) -> bool: return GRAPHICS.all(func(name: StringName) -> bool: return of(name) == graphics[name])
@@ -253,11 +266,11 @@ static func level() -> int:
 const PAGES: Dictionary[StringName, Array] = {
 	&"graphics": [
 		&"auto_quality", &"resolution", &"shadows", &"shadow_distance", &"lamps", &"plants", &"particles", &"clouds", &"outlines",
-		&"animals", &"display", &"frames", &"performance",
+		&"animals", &"smoothing", &"display", &"monitor", &"vsync", &"frames", &"frames_away", &"performance",
 	],
-	&"view": [&"time", &"weather", &"season", &"aurora", &"brightness", &"colors", &"theme", &"text_size", &"names", &"less_motion"],
+	&"view": [&"time", &"weather", &"season", &"aurora", &"brightness", &"colors", &"theme", &"text_size", &"interface_size", &"names", &"less_motion"],
 	&"audio": [
-		&"main_volume", &"nature_volume", &"world_volume", &"menu_volume", &"message_volume", &"silenced", &"background", &"voice",
+		&"main_volume", &"nature_volume", &"world_volume", &"menu_volume", &"message_volume", &"silenced", &"background", &"speakers_id", &"voice",
 		&"hears_until", &"heard_until", &"voice_volume", &"party_volume", &"microphone", &"party_microphone", &"microphone_id",
 		&"noise_suppression", &"echo_cancellation",
 	],
@@ -279,6 +292,8 @@ static func is_usual(page: StringName) -> bool:
 
 # The share of the screen's pixels, along each side, that get drawn
 const RESOLUTIONS := { &"half": 0.5, &"most": 0.75, &"full": 1.0, &"extra": 1.5 }
+# How many looks an edge gets
+const SMOOTHINGS: Dictionary[StringName, Viewport.MSAA] = { &"off": Viewport.MSAA_DISABLED, &"2": Viewport.MSAA_2X, &"4": Viewport.MSAA_4X, &"8": Viewport.MSAA_8X }
 # The share of all plants or particles that there are
 const SHARES := { &"few": 0.3, &"some": 0.65, &"all": 1.0 }
 # The hour of the day the sky stays at

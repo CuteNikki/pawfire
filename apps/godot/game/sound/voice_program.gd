@@ -312,4 +312,4 @@ func _find_devices() -> void:
 	# Finding out their names takes a moment
 	if there == _listed: return
 	_listed = there
-	devices.assign(MicrophoneNames.of(Array(there).filter(func(called: String) -> bool: return called != "Default")))
+	devices.assign(DeviceNames.microphones())

@@ -9,6 +9,8 @@ const SPAN := 5.0
 const USUAL := 0.25
 const SLOW := 2.0
 const BAR := 2.0
+# How often it's drawn again, in microseconds: about as often as it moves on by one bar
+const EVERY := 33000
 # What a frame takes is the average of this long, in microseconds
 const AVERAGE := 500000
 const MILLISECOND := 1000.0
@@ -16,6 +18,8 @@ const MILLISECOND := 1000.0
 # How long each of them took, in seconds
 static var times := PackedFloat32Array()
 static var _last_at := 0
+# How many of them there are before old ones go
+static var _enough := 1000
 
 # What a frame takes on average, in ms: the scripts, telling the graphics card what to draw, and the card for that, or 0 where
 # nobody can say
@@ -26,14 +30,21 @@ var _drawing_from := 0
 var _since := 0
 var _count := 0
 var _sums := Vector3.ZERO
+var _drawn_at := 0
 
 # Once in every frame. What Godot says about how long they take is smoothed.
 static func note() -> void:
 	var at := Time.get_ticks_usec()
-	if _last_at: times.append((at - _last_at) / 1000000.0)
+	if _last_at: add((at - _last_at) / 1000000.0)
 	_last_at = at
-	const MOST := 2000
-	if times.size() > MOST: times = times.slice(MOST / 2)
+
+# Another one that took this long, in seconds
+static func add(took: float) -> void:
+	times.append(took)
+	# Only what's out of sight goes. That's done now and then, as it copies all of the others.
+	if times.size() < _enough: return
+	times = last()
+	_enough = maxi(1000, times.size() * 2)
 
 # The last of them, as far back as it goes
 static func last() -> PackedFloat32Array:
@@ -90,7 +101,11 @@ func _end_drawing() -> void:
 	_count = 0
 	_sums = Vector3.ZERO
 
-func _process(_seconds: float) -> void: queue_redraw()
+func _process(_seconds: float) -> void:
+	var now := Time.get_ticks_usec()
+	if now - _drawn_at < EVERY: return
+	_drawn_at = now
+	queue_redraw()
 
 func _draw() -> void:
 	draw_style_box(UiTheme.box(Ui.color(&"muted"), 3), Rect2(Vector2.ZERO, size))

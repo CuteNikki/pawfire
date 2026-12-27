@@ -52,7 +52,7 @@ func run() -> void:
 	var is_mute := AudioServer.is_bus_mute(0)
 	AudioServer.set_bus_mute(0, true)
 	actor = BenchmarkActor.new(world)
-	actor.change({ &"auto_quality": false, &"frames": &"all", &"performance": &"off" })
+	actor.change({ &"auto_quality": false, &"frames": &"all", &"frames_away": &"all", &"performance": &"off" })
 	await actor.arrive(OTHERS, { island = session.island.size, seed = session.island.seed })
 	await _wait(actor.is_all_there)
 	await _show_all()

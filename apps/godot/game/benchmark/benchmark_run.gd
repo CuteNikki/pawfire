@@ -52,8 +52,8 @@ func run(chosen: Dictionary) -> void:
 		pixels = [roundi(screen.x), roundi(screen.y)], sharpness = 1.0, empty = {}, refresh = 1000.0 / 60, scenes = [], qualities = [], costs = [],
 		errors = [], stopped = {},
 	}
-	# Everything is drawn as chosen, but as often as the screen can show it
-	actor.change({ &"auto_quality": false, &"frames": &"all", &"performance": &"off" })
+	# Everything is drawn as chosen, but as often as the computer can. Browsers never go beyond what the screen shows.
+	actor.change({ &"auto_quality": false, &"frames": &"all", &"frames_away": &"all", &"vsync": &"off", &"performance": &"off" })
 	report.sharpness = world.get_viewport().scaling_3d_scale
 	world.add_child(probe)
 	world.add_child(computer)
