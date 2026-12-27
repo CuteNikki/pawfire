@@ -169,7 +169,7 @@ func travel(size: String, seed_number: int) -> void:
 # Plants and grass come up while the player is there already
 func _grow(island: IslandScene) -> void:
 	await island.grow()
-	if island == scene: heaven.fireflies.settle(island.nature.growing.flowers, island.land)
+	if island == scene: heaven.fireflies.settle(island.nature.growing.shared_flowers, island.land, island.creatures.obstacles)
 
 # To the middle of the island, where the menu shows the player's character
 func go_home() -> void:
