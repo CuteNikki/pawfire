@@ -1,0 +1,31 @@
+# Pawfire in Godot
+
+Goal: everything Pawfire can do today, in Godot, for the browser, phones and Steam, and later perhaps consoles.
+
+## How it stays one game
+
+- **The server stays as it is.** Both versions play together on it the whole time.
+- **Shapes keep coming from Pawfire's own code.** `tools/bakery` runs it in Bun, without a browser, and hands Godot the finished animals, clothes, plants, buildings, decorations and islands. Nothing of that is drawn a second time. `bun tools/bakery/check.ts` proves that it can: 13 animals in 0.05 to 0.3 s each, an island in about 1.5 s.
+- **Written again in Godot:** what moves, shines, listens and reacts: movement, animations, shaders, sky, weather, water, menus, controls, sounds playing, and everything the player does.
+
+## Steps
+
+Each one ends with something to play and compare next to Pawfire.
+
+1. **Characters:** everyone's real look: animal, colors, pattern, face, clothes, hat, neckwear. Faces that blink and talk.
+2. **Islands:** any camp's island from its seed, with collisions, paths, water, docks, bridges and shelters. Everyone's camp ships with the game.
+3. **Sky and weather:** time of day, sun, moon, stars, aurora, clouds, rain, snow, storms, fog, puddles, footprints. Seasons and holidays with their decorations.
+4. **Moving:** all animations, tails and ears, swimming and floatie, sitting on things, ducking, flying, moderators' hiding.
+5. **Doing:** campfires, cooking and eating, fishing and the collection, lantern and torch, snowballs, pats and hugs, board games.
+6. **Sounds:** recordings and the ones made by code, saved as files, with volumes per kind.
+7. **Menus:** home screen, look editor, chat with commands and mentions, wheels, map, player list, settings, keys, controllers, phones.
+8. **People:** accounts through Discord, friends, blocking, parties, own camps, privacy, moderation and reports.
+9. **Speed and size:** levels of detail, quality settings, benchmark, loading time on phones.
+10. **Steam:** Windows and Linux builds, overlay, invites, signing in.
+
+## Open
+
+- The browser version loads 23 MB, Pawfire 10.
+- Voice: only those close by may get it. Done for Linux, waits for the plugin on Windows (NodotProject/godot-livekit#34). No way for consoles yet.
+- Signing in with Discord from a program needs a way back from the browser into the game.
+- Everything new in Pawfire has to come here too until this one takes over.
