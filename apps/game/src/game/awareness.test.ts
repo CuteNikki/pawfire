@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 
-import type { Emote } from '@campfire/shared';
+import type { Dance, Emote } from '@campfire/shared';
 
 import { Awareness, type Notice, type Person } from './awareness';
 import { DONE } from './skewer';
@@ -17,6 +17,7 @@ function person(x: number, z = 0) {
     sinking: null as number | null,
     currentEmote: null as Emote | null,
     isTalking: false,
+    dance: null as Dance | null,
     joint: () => new THREE.Matrix4().setPosition(x, 0.8, z),
   };
   const angler = {
@@ -41,7 +42,7 @@ type Actor = ReturnType<typeof person>;
 function watch(awareness: Awareness, people: Record<string, Actor>, seconds: number) {
   const felt: Record<string, Set<string>> = {};
   for (let time = 0; time < seconds; time += 1 / 30) {
-    awareness.update(1 / 30, new Map(Object.entries(people)) as unknown as Map<string, Person>);
+    awareness.update(1 / 30, time * 1000, new Map(Object.entries(people)) as unknown as Map<string, Person>);
     for (const [id, { cat }] of Object.entries(people)) {
       felt[id] ??= new Set();
       if (cat.notice) felt[id].add(cat.notice.feeling);
@@ -102,4 +103,27 @@ test('whoever walks up is greeted, but not those who were there all along', () =
   const next = person(2);
   next.pose.speed = 3;
   expect([...(watch(awareness, { ...people, next }, 1).here ?? [])]).toEqual(['glad']);
+});
+
+test('whoever comes later sees others look at a dance at the same moments', () => {
+  const people = () => {
+    const both = { dancer: person(0), friend: person(2) };
+    Object.assign(both.dancer.cat, { currentEmote: 'dance', dance: { seed: 5, since: 0 } });
+    return both;
+  };
+  const screens = [0, 7.3].map((from) => ({ from, people: people(), awareness: new Awareness() }));
+  let looked = 0;
+  for (let time = 0; time < 60; time += 1 / 30) {
+    for (const { from, people, awareness } of screens)
+      if (time >= from)
+        awareness.update(1 / 30, time * 1000, new Map(Object.entries(people)) as unknown as Map<string, Person>);
+    // The first look after coming takes a moment
+    if (time < 9) continue;
+    const [first, second] = screens.map(({ people }) => people.friend.cat.notice);
+    expect(second?.about).toBe(first?.about);
+    if (!first || !second) continue;
+    expect(second.time).toBeCloseTo(first.time, 0);
+    looked++;
+  }
+  expect(looked).toBeGreaterThan(100);
 });

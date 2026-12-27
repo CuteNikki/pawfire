@@ -1444,7 +1444,7 @@ export class Game {
     for (const { run } of this.soon.filter(({ at }) => now >= at)) run();
     this.soon = this.soon.filter(({ at }) => now < at);
     this.joinPaws();
-    this.awareness.update(seconds, this.everyone(), (id) => this.world.boards.watchedBy(id));
+    this.awareness.update(seconds, this.clock.time(now), this.everyone(), (id) => this.world.boards.watchedBy(id));
     for (const { cat, lamp } of this.everyone().values()) lamp.reach(seconds, hasNoPaws(cat));
     this.me.update(this.pose(), seconds, this.clock.time(now), this.orbit.yaw);
     this.addWaiting(now);

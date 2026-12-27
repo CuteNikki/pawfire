@@ -364,7 +364,7 @@ export class Cat {
   private expressions = new Expressions();
   private beat: Beat = this.expressions.at('idle', this.seed, this.time);
   /** What it's up to, since when in seconds, and a number for this time. */
-  private mood: { name: Mood; time: number; seed: number } = { name: 'idle', time: 0, seed: 0 };
+  private mood: { name: Mood; time: number; seed: number; about?: number } = { name: 'idle', time: 0, seed: 0 };
   /** How many times it did what it does now, as far as everyone who sees it knows. */
   count = 0;
   private takes = new Takes();
@@ -904,9 +904,14 @@ export class Cat {
     const usual = this.hasGuest && still && calm ? 'guest' : (emote ?? (state.speed > 0.1 ? 'walk' : 'idle'));
     const own = calm && this.notice && state.grounded ? this.notice.feeling : usual;
     const mood = this.hurt < HURT_SECONDS ? 'hurt' : this.isPatted && usual !== 'hug' ? 'patted' : own;
-    if (mood !== this.mood.name)
-      this.feel(mood, mood === this.notice?.feeling ? seedOf(this.seed, this.notice.about) : undefined);
-    else this.mood.time += seconds;
+    const notice = mood === this.notice?.feeling ? this.notice : null;
+    if (mood !== this.mood.name || this.mood.about !== notice?.about) {
+      this.feel(mood, notice ? seedOf(this.seed, notice.about) : undefined);
+      this.mood.about = notice?.about;
+    } else this.mood.time += seconds;
+    // What they look at, and what they do together, began at the same moment for everyone, also for those who came later
+    if (notice) this.mood.time = notice.time;
+    else if (mood === this.emote && together) this.mood.time = this.emoteTime;
     this.beat = isOngoing(mood)
       ? this.expressions.at(mood, this.seed, this.time)
       : this.expressions.at(mood, this.mood.seed, this.mood.time);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CATCH_INFO, isLying, type Emote, type Lightning } from '@campfire/shared';
+import { CATCH_INFO, isLying, type Dance, type Emote, type Lightning } from '@campfire/shared';
 
 import type { Avatar } from './avatar';
 import type { Cat } from './cat';
@@ -92,6 +92,10 @@ const STARTLING = { far: 0.3, lasts: 1.8, late: 600, away: 60, high: 12 };
 /** How it goes for this one depends on who and what it is about, so it's the same on every screen. */
 const pick = ([min, max]: readonly [number, number], ...about: string[]) => min + chanceOf(...about) * (max - min);
 
+/** For how long someone looks at a dance, in seconds, with what it takes to notice. */
+const longOf = (id: string, who: string) =>
+  pick(DELAY, id, who, 'dances') + SIGHTS.dances.lasts * pick(LASTS, id, who, 'dances', 'lasts');
+
 /** As much of an avatar as others take notice of. */
 export type Person = Pick<Avatar, 'cat' | 'angler' | 'skewer' | 'pose'> & { isAway?: boolean };
 
@@ -139,6 +143,8 @@ interface Mind {
 /** Lets everyone take notice of what others around them do: they look, and are happy or sorry along with them. */
 export class Awareness {
   private time = 0;
+  /** The server's clock, in seconds: dances are looked at now and then by that, at the same times on every screen. */
+  private now = 0;
   private minds = new Map<string, Mind>();
   /** What there is to see about everyone, and how many things that were by now. */
   private sights = new Map<string, { name: SightName | null; count: number }>();
@@ -156,13 +162,20 @@ export class Awareness {
     if (far < STARTLING.far && ago < STARTLING.late) this.startled = { turn, since: this.time };
   }
 
-  /** `boards` is where those who play look, while nothing else happens. */
+  /** For how long someone has been looking at a dance this time, in seconds, which may be longer than they do. */
+  private intoDance(id: string, who: string, { since }: Dance) {
+    return THREE.MathUtils.euclideanModulo(this.now - since / 1000, longOf(id, who) + pick(AGAIN, id, who, 'dances'));
+  }
+
+  /** `now` is the server's clock in ms, and `boards` is where those who play look, while nothing else happens. */
   update(
     seconds: number,
+    now: number,
     people: ReadonlyMap<string, Person>,
     boards: (id: string) => THREE.Vector3 | null = () => null,
   ) {
     this.time += seconds;
+    this.now = now / 1000;
     for (const id of this.minds.keys()) {
       if (people.has(id)) continue;
       this.minds.delete(id);
@@ -187,7 +200,7 @@ export class Awareness {
 
   /** Whoever plays looks at the board. */
   private ponder(at: THREE.Vector3 | null, person: Person): Notice | null {
-    return at && isOpen(person) ? { feeling: 'curious', at, joy: 0, time: this.time, about: 0 } : null;
+    return at && isOpen(person) ? { feeling: 'curious', at, joy: 0, time: this.now, about: 0 } : null;
   }
 
   private think(id: string, person: Person, people: ReadonlyMap<string, Person>, seconds: number): Notice | null {
@@ -269,6 +282,8 @@ export class Awareness {
       const { weight, far } = SIGHTS[name];
       const key = name === 'comes' ? `${who} comes` : `${who} ${sight.count}`;
       if (away > far || key === mind.watches?.key || (mind.bored.get(key) ?? 0) > this.time) continue;
+      const { dance } = other.cat;
+      if (name === 'dances' && dance && this.intoDance(id, who, dance) >= longOf(id, who)) continue;
       // Of two that matter as much, the one that's closer
       const matters = weight + 0.9 * (1 - away / far);
       if (matters <= most || (mind.watches && weight <= SIGHTS[mind.watches.name].weight)) continue;
@@ -279,7 +294,15 @@ export class Awareness {
     // Whoever looks there already sees at once what comes next
     const delay = mind.watches?.who === best.who ? 0 : pick(DELAY, id, best.who, best.name);
     const left = SIGHTS[best.name].lasts * pick(LASTS, id, best.who, best.name, 'lasts');
-    mind.watches = { ...best, delay, left, time: 0 };
+    const dance = best.name === 'dances' && people.get(best.who)?.cat.dance;
+    if (!dance) {
+      mind.watches = { ...best, delay, left, time: 0 };
+      return;
+    }
+    // Whoever came later sees the rest of it
+    const seen = this.intoDance(id, best.who, dance) - pick(DELAY, id, best.who, best.name);
+    const time = Math.max(0, seen);
+    mind.watches = { ...best, delay: Math.max(0, -seen), left: left - time, time };
   }
 
   private watch(id: string, mind: Mind, people: ReadonlyMap<string, Person>, seconds: number): Notice | null {
@@ -293,7 +316,8 @@ export class Awareness {
     watches.time += seconds;
     if ((watches.left -= seconds) <= 0) {
       for (const [key, until] of mind.bored) if (until < this.time) mind.bored.delete(key);
-      mind.bored.set(watches.key, this.time + pick(AGAIN, id, watches.who, watches.name));
+      if (watches.name !== 'dances')
+        mind.bored.set(watches.key, this.time + pick(AGAIN, id, watches.who, watches.name));
       mind.met.add(watches.who);
       mind.watches = null;
       return null;
@@ -307,7 +331,8 @@ export class Awareness {
       joy: sight.joy ?? 0,
       at,
       time: watches.time,
-      about: seedOf(watches.who, other.cat.count),
+      // Dances have a number that everyone knows, also those who came later
+      about: seedOf(watches.who, other.cat.dance?.seed ?? other.cat.count),
     };
   }
 }
