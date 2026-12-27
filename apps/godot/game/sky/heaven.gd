@@ -11,11 +11,17 @@ extends Node3D
 #   heaven.lightning = { ago = 120.0, turn = 1.0, far = 0.2, shape = 7 }   # the last one, or empty: `Weather.lightning_at`
 #   heaven.season = "winter"                    # or a holiday, such as "pride", which has a rainbow
 #   heaven.aurora = "clear"                     # "none", only where the sky is "clear", or "always"
+#   heaven.now = clock.now()                    # the server's clock in ms, for what everyone sees at the same time
 #   heaven.update(seconds, eyes, camera)        # where the player looks at, whom the shadows are around, and the Camera3D
+# Instead of the first five, `heaven.follow(sky, now)` takes the camp's sky as `CampSky` keeps it, and works them out.
+#
+# For another island: `heaven.settle(Here.land, nature.growing.flowers, nature.puddles)`.
+# `heaven.particles` is the share of all particles from the settings, `heaven.feet` tells what everyone's feet do, and
+# `heaven.flying.burst(...)` is for snowballs.
 #
 # What it knows then: `dark` from 0 by day to 1 at night, `weather_now` with the rain, the wind, the snow on the ground and how
 # bright lightning is, `daylight` with all colors, and `sight`, up to where anything can be seen. It sets all global uniforms of
-# the light, the haze and the weather, and turns `SeasonLook`, which shaders and nobody else read.
+# the light, the haze, the weather and the seasons, which shaders and nobody else read.
 
 const DOME := "res://game/sky/dome.gdshader"
 const ISLANDS := "res://made/far-islands.res"
@@ -68,8 +74,10 @@ var season := "summer"
 var aurora := "none"
 # While the player's cat poses in the menu the sky is always nice, but snow stays where it is
 var is_posing := false
+# The server's clock, in ms
+var now := 0.0
 # The island, or null for none
-var land: Object
+var land: Land
 # Which way the rainbow is from the middle of the island: where the Christmas tree would stand
 var rainbow_at := Vector2(0, -1)
 # The share of all particles that there are, from 0 to 1
@@ -77,15 +85,22 @@ var particles := 1.0
 
 var daylight := Daylight.new()
 var weather_now := WeatherNow.new()
+var season_now := SeasonNow.new()
 var clouds := Clouds.new()
 var curtains := Aurora.new()
 var bolt := LightningBolt.new()
 var sun := SunShadows.new()
+var precipitation := Precipitation.new()
+var flying := Particles.new()
+var feet := Feet.new(flying)
+var fireflies := Fireflies.new()
+# Only there while it's their time of the year
+var fireworks: Fireworks
+var hearts: FloatingHearts
 var dome := ShaderMaterial.new()
 var islands := MeshInstance3D.new()
 var islands_material := ShaderMaterial.new()
 var time := 0.0
-var is_new := true
 var rainbow := 0.0
 # Up to where anything can be seen, in metres
 var sight := CLEAR_FAR
@@ -110,7 +125,7 @@ func _init() -> void:
 		node.material_override = dome if node == sky else islands_material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.custom_aabb = EVERYWHERE
-	for part: Node in [sky, islands, clouds, curtains, bolt, sun]: add_child(part)
+	for part: Node in [sky, islands, clouds, curtains, bolt, sun, precipitation, flying, fireflies]: add_child(part)
 
 # One that covers the whole picture
 static func make_triangle() -> ArrayMesh:
@@ -123,32 +138,85 @@ static func make_triangle() -> ArrayMesh:
 
 func set_shadows(shadows: String, distance := "usual") -> void: sun.set_kind(shadows, distance)
 
+# What a camp's sky is like at a moment on the server's clock, the same for everyone. `own` has what the player picked for
+# themselves in the settings, if anything: an hour, a weather, a season, and "on" or "off" for the aurora.
+func follow(sky: Dictionary, at: float, own := {}) -> void:
+	now = at
+	hour = own.get("hour", CampTime.hour_at(sky.time, now))
+	season = own.get("season", sky.season.season)
+	# In a season of their own, the weather goes along with it, unless the camp's is fixed
+	weather = own.get("weather", Weather.weather_at(sky.weather, season, now))
+	# Whether any of it is seen is up to `weather_now`
+	lightning = Weather.lightning_at(sky.weather, now)
+	if own.has("aurora"): aurora = "always" if own.aurora == "on" else "none"
+	elif is_posing or sky.weather.auroras == "never": aurora = "none"
+	elif sky.weather.auroras == "always": aurora = "always"
+	else: aurora = "clear" if CampTime.has_aurora(sky.time, now) else "none"
+
+# Goes to another island. `flowers` are where fireflies live.
+func settle(its_land: Land, flowers := PackedVector3Array(), puddles: Puddles = null) -> void:
+	land = its_land
+	flying.land = land
+	precipitation.land = land
+	precipitation.looked_at = Vector3.INF
+	precipitation.puddles = puddles
+	fireflies.settle(flowers, land)
+	if hearts: hearts.land = land
+	if land and land.winter: rainbow_at = Vector2(land.winter.tree.x, land.winter.tree.z)
+
 func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	time += seconds
 	change_weather(seconds)
 	var eye := camera.global_position
-	var now := weather_now
-	daylight.update(hour, seconds, now.overcast, now.gloom, now.flash)
+	var weathers := weather_now
+	daylight.update(hour, seconds, weathers.overcast, weathers.gloom, weathers.flash)
 	sun.follow(daylight.source, player, camera, seconds)
 	# Not before the last of the sunset is gone
 	var shown := 0.0
 	if aurora == "always": shown = 1.0
-	elif aurora == "clear": shown = 1.0 - now.overcast
+	elif aurora == "clear": shown = 1.0 - weathers.overcast
 	curtains.update(smoothstep(0.7, 1.0, dark) * shown, seconds)
 	set_light()
 	set_haze(eye.y)
 	place_islands(eye)
 	# Nobody sees them behind a sky full of clouds
-	clouds.haze = maxf(now.haze, smoothstep(0.6, 0.9, now.overcast))
+	clouds.haze = maxf(weathers.haze, smoothstep(0.6, 0.9, weathers.overcast))
 	clouds.update(seconds)
 	set_sky(seconds)
 	strike(eye)
+	flying.share = particles
+	flying.fall = season_now.share_of("fall")
+	flying.update(seconds, player, Season.nature_of(season))
+	precipitation.update(seconds, weather_now, player, particles)
+	# They stay in while it rains
+	fireflies.update(seconds, dark * (1.0 - maxf(weather_now.rain, weather_now.snow)), particles)
+	celebrate()
+
+func celebrate() -> void:
+	if (season == "newyear") != (fireworks != null):
+		if fireworks:
+			fireworks.queue_free()
+			fireworks = null
+		else:
+			fireworks = Fireworks.new()
+			add_child(fireworks)
+	if (season == "valentines") != (hearts != null):
+		if hearts:
+			hearts.queue_free()
+			hearts = null
+		else:
+			hearts = FloatingHearts.new()
+			hearts.land = land
+			add_child(hearts)
+	if fireworks: fireworks.update(now, dark, particles)
+	if hearts:
+		hearts.visible = particles > 0
+		hearts.update(now, particles)
 
 func change_weather(seconds: float) -> void:
-	# It's there right away at first, and turns slowly from then on
-	var is_turning := SeasonLook.turn(Season.nature_of(season), INF if is_new else seconds)
-	is_new = false
-	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, SeasonLook.share_of(&"winter") * WINTER_SNOW, is_turning)
+	season_now.update(Season.nature_of(season), seconds)
+	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, season_now.share_of("winter") * WINTER_SNOW, season_now.turning)
+	tell("season", season_now.shares)
 	tell("snow_cover", weather_now.snow_cover)
 	tell("wetness", weather_now.wetness)
 	tell("puddles", weather_now.puddles)
@@ -202,8 +270,8 @@ func place_islands(eye: Vector3) -> void:
 
 func set_sky(seconds: float) -> void:
 	var light := daylight.light
-	var now := weather_now
-	var bow := RAINBOW_BRIGHT * (1.0 - dark) * (1.0 - now.overcast * 0.6) * (1.0 - now.haze) if season == "pride" else 0.0
+	var weathers := weather_now
+	var bow := RAINBOW_BRIGHT * (1.0 - dark) * (1.0 - weathers.overcast * 0.6) * (1.0 - weathers.haze) if season == "pride" else 0.0
 	rainbow += (bow - rainbow) * (1.0 - exp(-seconds))
 	var tones := { top = Daylight.TOP, middle = Daylight.MIDDLE, horizon = Daylight.HORIZON, glow = Daylight.SUN }
 	for name: String in tones:
@@ -212,8 +280,8 @@ func set_sky(seconds: float) -> void:
 		if clouds.visible: clouds.material.set_shader_parameter(name, tone)
 	clouds.material.set_shader_parameter("source", daylight.source)
 	var looks := {
-		sun = daylight.sun, moon = daylight.moon, darkness = dark, time = time, rainbow = rainbow, overcast = now.overcast, haze = now.haze,
-		bolt = now.bolt, flash = now.flash, bow = Vector3(rainbow_at.x, -rainbow_at.length() * tan(RAINBOW_BELOW), rainbow_at.y).normalized(),
+		sun = daylight.sun, moon = daylight.moon, darkness = dark, time = time, rainbow = rainbow, overcast = weathers.overcast, haze = weathers.haze,
+		bolt = weathers.bolt, flash = weathers.flash, bow = Vector3(rainbow_at.x, -rainbow_at.length() * tan(RAINBOW_BELOW), rainbow_at.y).normalized(),
 	}
 	for name: String in looks: dome.set_shader_parameter(name, looks[name])
 

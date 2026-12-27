@@ -122,7 +122,7 @@ func brush(id: Variant, pose: Pose, at: Vector3) -> void:
 		for i in Particles.roughly(1.5 if plant.radius else 0.7):
 			var color: Variant = plant.colors.pick_random()
 			if color is String: color = SeasonLook.linear(color)
-			if plant.kind == &"leaf" and SeasonLook.share_of(&"fall") > 0.5: color = SeasonLook.linear(SeasonLook.FALL_LEAVES.pick_random())
+			if plant.kind == &"leaf" and particles.fall > 0.5: color = SeasonLook.linear(SeasonLook.FALL_LEAVES.pick_random())
 			particles.flake(plant.kind, from, color, Particles.along(pose.yaw, pose.speed))
 	if particles.kick(at, pose.yaw, pose.speed): amount = maxf(amount, LITTER)
 	if amount: brushed.emit(id, pose, amount)

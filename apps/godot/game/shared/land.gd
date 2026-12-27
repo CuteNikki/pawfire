@@ -18,6 +18,10 @@ const WIDEST := 152.0
 
 ## How deep players can wade: up to their chin. Further out it goes down steeply.
 const WADE_DEPTH := 0.62
+## Fish need water this deep, in metres.
+const FISH_DEPTH := 0.4
+## Above this there's snow on the ground, and further than this above that nobody reaches it, in metres.
+const SNOW := { from = 0.23, reach = 0.12 }
 ## The seabed stops here.
 const SEABED := -4.0
 ## Nobody gets further out from the island than this, in metres, whose bays all count as a part of it.
@@ -231,7 +235,7 @@ func side() -> int:
 
 
 ## Whether there may be planks at a spot.
-func _is_by_planks(x: float, z: float) -> bool:
+func is_by_planks(x: float, z: float) -> bool:
 	var column := floori(x / NEARBY) + _cells_from
 	var row := floori(z / NEARBY) + _cells_from
 	return column >= 0 and row >= 0 and column < _cells and row < _cells and _is_planked[row * _cells + column] == 1
@@ -239,7 +243,7 @@ func _is_by_planks(x: float, z: float) -> bool:
 
 ## The dock or bridge at a spot, or null.
 func deck_at(x: float, z: float) -> Deck:
-	if not _is_by_planks(x, z): return null
+	if not is_by_planks(x, z): return null
 	for deck in decks: if deck.top_at(x, z) > -INF: return deck
 	return null
 
@@ -247,7 +251,7 @@ func deck_at(x: float, z: float) -> Deck:
 ## Height a player stands at whose feet can get up to `y`: on a dock or a bridge that isn't higher up, or the ground.
 func floor_height(x: float, z: float, y := INF) -> float:
 	var height := _terrain.at(x, z)
-	if not _is_by_planks(x, z): return height
+	if not is_by_planks(x, z): return height
 	for deck in decks:
 		var top := deck.top_at(x, z)
 		if top <= y and top > height: height = top
@@ -301,6 +305,18 @@ func in_spring(x: float, y: float, z: float) -> float:
 	for spring in springs:
 		if Exact.hypot(x - spring.x, z - spring.z) < Spot.SPRING.radius + Spot.SPRING.shore: return maxf(0, spring.water - y)
 	return 0.0
+
+
+## Whether there's snow at someone's feet. It lies above the wet part of the beach.
+func has_snow(season: String, at: Vector3) -> bool:
+	if Season.nature_of(season) != 'winter': return false
+	var ground := _terrain.at(at.x, at.z)
+	return ground > SNOW.from and absf(at.y - ground) < SNOW.reach and in_spring(at.x, at.y, at.z) == 0
+
+
+## Whether there are fish where a line lands in the water.
+func has_fish(x: float, z: float) -> bool:
+	return _terrain.at(x, z) < -FISH_DEPTH and not deck_at(x, z)
 
 
 ## The closest campfire: one of `fires`.
