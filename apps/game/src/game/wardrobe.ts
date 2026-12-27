@@ -61,7 +61,11 @@ export interface EarRoom {
   down: number;
 }
 /** Right where the edge of a hat is: small enough to be under it, or a little further down. */
-const UNDER_THE_EDGE: HatShape['ears'] = { otter: { size: 0.35, down: 0 }, dog: { size: 1, down: 0.05 } };
+const UNDER_THE_EDGE: HatShape['ears'] = {
+  otter: { size: 0.35, down: 0 },
+  dog: { size: 0.95, down: 0.11 },
+  monkey: { size: 1, down: 0.06 },
+};
 
 /** Pulled over the top of the head: lower at the back than above the eyes. */
 const cap = (by: number, front: number, slope: number) =>
@@ -152,7 +156,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
     return {
       field: union(brim, crown),
       edge: [0.2, 0.2],
-      ears: { ...UNDER_THE_EDGE, dog: { size: 0.95, down: 0.09 } },
+      ears: UNDER_THE_EDGE,
       pieces: () => [
         piece(sculptOnHead(whole, 0.0115), 'woven', '#efcd85'),
         piece(thinLine(sculptOnHead(ribbon, 0.0105), 1), 'plain'),
