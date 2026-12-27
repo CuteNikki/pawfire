@@ -10,7 +10,9 @@ const CHIN := 0.2
 const EYE := 0.5
 const BROW := 0.62
 const EAR := 0.88
-const HAT := 1.0
+const SIDE := 1.0
+## The edge of its hat, or its forehead without one to hold on to: see `CharacterShapes.hat_edge`.
+const HAT := 1.5
 
 ## Where they are, as far as that matters, and what they do there. `standing` and `sitting` find the name for it.
 const PLACES: Array[StringName] = [&"", &"late", &"sun", &"rain", &"snow", &"blizzard", &"warm", &"warmLate"]

@@ -1,0 +1,120 @@
+extends "res://tests/checks.gd"
+# Whether paws that someone puts to their own head stay on it, and never go into it, whatever they do, wear and look at
+
+const ACTIONS: Array[StringName] = [&"idle", &"sit", &"walk", &"run"]
+const MANNERS: Array[StringName] = [&"hides", &"ducks"]
+# In metres and seconds
+const OUTSIDE := Animal.PAW_OUT - 0.002
+const FRAME := 1.0 / 30
+const LASTS := 4.0
+# How much of the way to the head is there already when it counts
+const THERE := 0.5
+# The furthest a paw moves in a frame of a 60th of a second, which is as quick as those of someone who begins to wave are, and the
+# furthest from the head that it still touches, as below a wide brim, in metres
+const JUMP := 0.09
+const TOUCHES := 0.1
+
+# Does only one of all things, and that from its beginning
+class Fixed extends Takes:
+	var its_style := 0
+	var _first := -1.0
+
+	func update(action: StringName, _seed: int, time: float, _count: int) -> void:
+		if _first < 0.0: _first = time
+		style = its_style % Poses.ways_of(action).size()
+		since = time - _first
+
+func run() -> void:
+	var done: Dictionary[StringName, bool] = {}
+	for action in ACTIONS:
+		for place in Fidgets.PLACES:
+			var its := String(action) if not place else "%s %s" % [action, place]
+			if action in [&"walk", &"run"] and its not in Poses.POSES: continue
+			var all := Poses.ways_of(its)
+			for style in all.size():
+				var method: StringName = all[style].get_method()
+				if done.get(method): continue
+				done[method] = true
+				_stay_out(action, place, style, method, &"")
+	for manner in MANNERS: for action: StringName in [&"idle", &"sit"]: _stay_out(action, &"", 0, manner, manner)
+	_jump()
+
+func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
+	var is_at_head := false
+	for hat in Looks.HATS:
+		var animal := _make(hat, action, style)
+		var state := _state(action, place)
+		var least := INF
+		var most := 0.0
+		for i in int(LASTS / FRAME):
+			# The head turns all over, as for whoever looks at something
+			var time := i * FRAME
+			animal.notice = _notice(Vector3(sin(time * 2.0) * 3.0, 1.0 + cos(time * 1.3) * 2.0, 2.0), time, manner) if manner or i % 60 > 30 else null
+			animal.update(state, FRAME)
+			for is_left: bool in [true, false]:
+				if (animal.pose.left_head if is_left else animal.pose.right_head) < THERE: continue
+				var out := _out_of_head(animal, is_left, hat)
+				least = minf(least, out)
+				if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.98: most = maxf(most, out)
+		animal.free()
+		if least == INF: break
+		is_at_head = true
+		is_true(least >= OUTSIDE, "%s with %s: the middle of a paw is %.1f cm out of the head" % [what, hat, least * 100.0])
+		is_true(most <= TOUCHES, "%s with %s: a paw is %.1f cm away from the head" % [what, hat, most * 100.0])
+	if manner: is_true(is_at_head, "%s has paws at the head" % what)
+
+# Waving right after a paw was at the head
+func _jump() -> void:
+	for its_emote: StringName in [&"wave", &"cheer", &""]:
+		for style in Poses.ways_of(&"idle rain").size():
+			var animal := _make("none", &"idle", style)
+			var state := _state(&"idle", &"rain")
+			var before := [Vector3.ZERO, Vector3.ZERO]
+			var worst := 0.0
+			for i in 180:
+				if i == 90 and its_emote: animal.play(its_emote)
+				if not its_emote: animal.notice = _notice(Vector3(2.0, 1.0, 2.0), (i - 90) / 60.0, &"waves") if i >= 90 else null
+				animal.update(state, 1.0 / 60)
+				for which in 2:
+					var now := _paw(animal, which == 0)
+					if i > 60: worst = maxf(worst, now.distance_to(before[which]))
+					before[which] = now
+			is_true(worst < JUMP, "%s after way %d in the rain: a paw jumps %.1f cm" % [its_emote if its_emote else &"notices", style, worst * 100.0])
+			animal.free()
+
+func _make(hat: String, action: StringName, style: int) -> Animal:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ hat = hat }, true))
+	root.add_child(animal)
+	animal.set_who("someone")
+	var takes := Fixed.new()
+	takes.its_style = style
+	animal._takes = takes
+	if action == &"sit": animal.play(&"sit")
+	return animal
+
+func _state(action: StringName, place: StringName) -> Animal.State:
+	var state := Animal.State.new()
+	state.grounded = true
+	state.rain = &"none"
+	state.place = place
+	state.speed = { &"walk": 1.5, &"run": 4.0 }.get(action, 0.0)
+	return state
+
+func _notice(at: Vector3, time: float, manner: StringName) -> Notice:
+	var notice := Notice.new()
+	notice.at = at
+	notice.time = time
+	notice.lasts = LASTS
+	notice.manner = manner
+	notice.feeling = &"wonder"
+	return notice
+
+# The middle of a paw, seen from the chest
+func _paw(animal: Animal, is_left: bool) -> Vector3:
+	var turn := animal._left_turn if is_left else animal._right_turn
+	var longer := animal._left_longer if is_left else animal._right_longer
+	return (animal._left_at if is_left else animal._right_at) + turn * Vector3.DOWN * Animal.ARM_LENGTH * (1.0 + longer)
+
+func _out_of_head(animal: Animal, is_left: bool, hat: String) -> float:
+	var on := animal._head.affine_inverse() * (animal._chest * _paw(animal, is_left))
+	return on.length() - CharacterShapes.on_head(on.normalized(), hat).length()

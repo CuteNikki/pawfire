@@ -122,13 +122,18 @@ const ARM_UP := Vector2(0.9, 1.7)
 ## For what's high up, its chest leans back for this much of what its head can't do, and at most so far, in radians.
 const LOOK_BACK := 0.6
 const LOOK_BACK_MOST := 0.28
-## Where a paw goes on its own head: at its mouth, its eye, and the side with an ear or the hat's brim, which is as high as such
-## short arms get around it.
+## Where a paw goes on its own head: at its mouth, its eye, and its cheek below the ear. Higher up there's only something to hold
+## for those with a hat.
 const AT_MOUTH := Vector3(0.2, -0.5, 1.0)
 const AT_EYE := Vector3(0.62, 0.0, 1.0)
 const AT_SIDE := Vector3(1.0, 0.0, 0.2)
-## How much of a paw stays outside of what it touches, in metres.
+## How far the middle of a paw stays away from what it touches, in metres.
 const PAW_OUT := 0.045
+## How much longer an arm gets for its own head, as that's so big, and how far its shoulder moves out of the way, in metres.
+const HEAD_REACH := 1.9
+const HEAD_SHRUG := 0.06
+## From this share of the way to its head on, a paw goes around it instead of through it.
+const HEAD_AROUND := 0.3
 const BAD_WEATHER: Array[StringName] = [&"rain", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
@@ -784,8 +789,8 @@ func update(state: State, seconds: float) -> void:
 	_settle(state.ground if state.is_on_ground else Vector3.UP)
 	_find_places()
 	# Not the one that has something in it
-	if pose.left_head >= 0.01: _put_paw(true, pose.left_head * (1.0 - _left_holds), _on_own_head(1.0))
-	if pose.right_head >= 0.01: _put_paw(false, pose.right_head * (1.0 - _right_holds), _on_own_head(-1.0))
+	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
+	if pose.right_head >= 0.01: _touch_head(false, pose.right_head * (1.0 - _right_holds))
 	if pose.left_reach >= 0.01: _put_paw(true, pose.left_reach, _reached())
 	if pose.right_reach >= 0.01: _put_paw(false, pose.right_reach, _reached())
 	_hold(seconds)
@@ -1057,15 +1062,43 @@ func _reached() -> Vector3:
 	return chest_place().affine_inverse() * spot
 
 
-## Where a paw goes on its own head, seen from its chest: 1 for the left one, and -1 for the right one.
-func _on_own_head(side: float) -> Vector3:
+## Brings a paw to its own head, or on the way there, and never into it, whichever way that's turned.
+func _touch_head(is_left: bool, amount: float) -> void:
+	var side := 1.0 if is_left else -1.0
 	var height := pose.paw_height * 2.0
-	var way := AT_MOUTH.lerp(AT_EYE, height) if height < 1.0 else AT_EYE.lerp(AT_SIDE, height - 1.0)
+	var way := AT_MOUTH.lerp(AT_EYE, height)
+	if height > 1.0: way = AT_EYE.lerp(AT_SIDE, height - 1.0)
+	if height > 2.0: way = AT_SIDE.lerp(CharacterShapes.hat_edge(look.hat), height - 2.0)
 	way.x *= side
-	way = way.normalized()
-	var at := _chest.affine_inverse() * (_head * (CharacterShapes.on_head(way, look.hat) + way * PAW_OUT))
-	# The middle of the paw goes there, and not its tip
-	return at + (at - (_left_at if side > 0.0 else _right_at)).normalized() * PAW
+	# Seen from the chest, as the arms are
+	var head := Transform3D(Basis(_head_turn), _head_at)
+	var shoulder := (_left_at if is_left else _right_at) + Vector3(side * HEAD_SHRUG * amount, 0.0, 0.0)
+	var usual := (_left_turn if is_left else _right_turn) * Vector3.DOWN * ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer))
+	var wanted := head * _beside_head(way) - shoulder
+	# Turned and stretched on the way there, as arms are
+	var arm := Quaternion(usual.normalized(), wanted.normalized()) if usual.normalized().dot(wanted.normalized()) > -0.99 else Quaternion.IDENTITY
+	var paw := Quaternion.IDENTITY.slerp(arm, amount) * usual.normalized() * lerpf(usual.length(), wanted.length(), amount)
+	paw = paw.limit_length(ARM_LENGTH * (1.0 + HEAD_REACH))
+	var spot := head.affine_inverse() * (shoulder + paw)
+	var outside := _beside_head(spot)
+	if outside.length_squared() > spot.length_squared(): paw = paw.lerp(head * outside - shoulder, minf(1.0, amount / HEAD_AROUND))
+	var before := _left_turn if is_left else _right_turn
+	var turned := (Quaternion(usual.normalized(), paw.normalized()) * before).slerp(Quaternion(Vector3.DOWN, paw.normalized()), amount)
+	var longer := paw.length() / ARM_LENGTH - 1.0
+	if is_left:
+		_left_at = shoulder
+		_left_turn = turned
+		_left_longer = longer
+	else:
+		_right_at = shoulder
+		_right_turn = turned
+		_right_longer = longer
+
+
+## Where the middle of a paw is that touches the head, hat and all, in a direction from the middle of the head.
+func _beside_head(way: Vector3) -> Vector3:
+	var out := way.normalized()
+	return CharacterShapes.on_head(out, look.hat) + out * PAW_OUT
 
 
 ## Its paws on what it holds.
