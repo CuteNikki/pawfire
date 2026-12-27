@@ -83,6 +83,10 @@ uniform vec3 bell_middle;
 uniform vec3 cloth_color;
 uniform vec3 cloth_mark;
 uniform int cloth_print;
+// What's around the neck is a tube, or two of them: how high the upper and the lower one are, how far around, how thick, and how
+// much wider than deep
+uniform vec4 neck_top = vec4(0.487, 0.15, 0.03, 1.08);
+uniform vec4 neck_bottom = vec4(0.487, 0.15, 0.03, 1.08);
 uniform vec3 hat_dye;
 uniform vec3 hat_mark;
 uniform int hat_print;
@@ -291,10 +295,17 @@ float around(vec3 p, float radius, float each) {
 	return atan(p.x, p.z) / TAU * times * each;
 }
 
+// How much further it is along a tube than up, from its widest spot to one this much higher
+float curl(vec4 tube, float higher) {
+	float inward = length(vec2(spot.x, (spot.z - 0.005) * tube.w)) - tube.y;
+	return max(tube.z * atan(max(higher, 0.0), inward) - max(higher, 0.0), 0.0);
+}
+
 vec3 cloth_paint() {
+	float up = spot.y + curl(neck_top, spot.y - neck_top.x) - curl(neck_bottom, neck_bottom.x - spot.y);
 	// Laid out flat: metres around the neck, and up
-	float stripe = abs(mod(around(spot, 0.12, 0.052) + spot.y, 0.052) - 0.026) - 0.009;
-	vec2 sheet = vec2(around(spot, 0.15, 0.044), spot.y);
+	float stripe = abs(mod(around(spot, 0.12, 0.052) + up, 0.052) - 0.026) - 0.009;
+	vec2 sheet = vec2(around(spot, 0.15, 0.044), up);
 	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
 	float marked = cloth_print > 1 ? length(cell) - 0.0095 : (cloth_print > 0 ? stripe : 1.0);
 	return mix(cloth_color, cloth_mark, below(0.0, marked));

@@ -40,6 +40,14 @@ const NECK := HEAD_AT - CHEST_AT
 const LEFT_SHOULDER := ARM_AT - CHEST_AT
 const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
 ## Far away from any tail.
+# What neckwear is made of, from top to bottom, for prints to go around it: how high, how far around, how thick, and how much wider
+# than deep, as in `neckwearField` of Pawfire
+const TUBES := {
+	collar = [Vector4(0.493, 0.139, 0.018, 1.04)],
+	bandana = [Vector4(0.487, 0.15, 0.032, 1.09)],
+	scarf = [Vector4(0.501, 0.158, 0.035, 1.07), Vector4(0.457, 0.17, 0.034, 1.08)],
+	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
+}
 const NOWHERE := Vector4(0, 0, -9, 0)
 
 ## Room for the drawn line under whatever touches the ground.
@@ -435,6 +443,9 @@ func _set_paint() -> void:
 	_paint.set_shader_parameter(&"spotted", patched)
 	_paint.set_shader_parameter(&"hat_line", Vector2(edge[0], edge[1]))
 	_paint.set_shader_parameter(&"tail_end", Vector4(tip.middle[0], tip.middle[1], tip.middle[2], tip.size) if tip else NOWHERE)
+	var tubes: Array = TUBES.get(look.neck, TUBES.bandana)
+	_paint.set_shader_parameter(&"neck_top", tubes[0])
+	_paint.set_shader_parameter(&"neck_bottom", tubes[-1])
 	_paint.set_shader_parameter(&"cloth_print", Paints.PRINTS.find(look.neckPattern))
 	_paint.set_shader_parameter(&"hat_print", Paints.PRINTS.find(look.hatPattern))
 	_paint.set_shader_parameter(&"clothes_print", Paints.PRINTS.find(look.clothesPattern))
