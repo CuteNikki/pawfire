@@ -20,20 +20,27 @@ var clear_image: PackedByteArray
 func make(its_land: Land, pause: Pause) -> void:
 	land = its_land
 	side = land.side()
-	await _measure(pause)
+	var kept := GroundPictures.of(land)
+	if kept: corners = land.terrain_corners()
+	else: await _measure(pause)
 	heights = _picture(corners, Image.FORMAT_RF)
 	smooth_heights = _picture(corners, Image.FORMAT_RH)
 	if pause.is_due(): await pause.over()
-	await _ask(pause)
+	if not kept: kept = await ask(pause)
+	about = ImageTexture.create_from_image(kept.about)
+	beaches = ImageTexture.create_from_image(kept.beaches)
 	clear_image.resize(side * side)
 	clear_image.fill(255)
 
 func _picture(values: PackedFloat32Array, format: Image.Format) -> ImageTexture:
+	return ImageTexture.create_from_image(_image(values, format))
+
+func _image(values: PackedFloat32Array, format: Image.Format) -> Image:
 	var is_colored := format == Image.FORMAT_RGBAH
 	var wide := roundi(sqrt(values.size() / (4.0 if is_colored else 1.0)))
 	var image := Image.create_from_data(wide, wide, false, Image.FORMAT_RGBAF if is_colored else Image.FORMAT_RF, values.to_byte_array())
 	if format != image.get_format(): image.convert(format)
-	return ImageTexture.create_from_image(image)
+	return image
 
 # This asks the fields of the land for single corners, as `Land` itself would work out those around each of them as well.
 # So many squares in a row are left out at once where they're further out at sea than this, in metres, as it's all deep there
@@ -58,7 +65,8 @@ const OUT_AT_SEA := 10.0
 const DRY := -1.0
 # Far away from any bare ground, in metres
 const GRASSY := 100.0
-func _ask(pause: Pause) -> void:
+# Needs `land`, `side` and `corners`
+func ask(pause: Pause) -> GroundPictures:
 	var wide := (side - 1) / EVERY + 1
 	var spots := PackedFloat32Array()
 	var heights_there := PackedFloat32Array()
@@ -83,8 +91,10 @@ func _ask(pause: Pause) -> void:
 			# Above the water it's the same as the ground, other than in the river
 			heights_there[i] = land._beach.corner(corner)
 		if pause.is_due(): await pause.over()
-	about = _picture(spots, Image.FORMAT_RGBAH)
-	beaches = _picture(heights_there, Image.FORMAT_RH)
+	var pictures := GroundPictures.new()
+	pictures.about = _image(spots, Image.FORMAT_RGBAH)
+	pictures.beaches = _image(heights_there, Image.FORMAT_RH)
+	return pictures
 
 # How high the ground is at a corner of a square
 func height(column: int, row: int) -> float: return corners[clampi(row, 0, side - 1) * side + clampi(column, 0, side - 1)]

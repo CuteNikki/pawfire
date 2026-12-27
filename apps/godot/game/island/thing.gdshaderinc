@@ -130,10 +130,10 @@ void vertex() {
 	}
 #endif
 	if (kind >= LINE && kind <= LINE_STAYS) {
-		VERTEX += NORMAL * CUSTOM0.r * WIDEST;
 		float away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 		float pixel = 2.0 * away * fineness / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
-		if (pixel * THINNEST > USUAL_LINE) VERTEX = vec3(0.0);
+		// Back in the thing itself: other corners of the same triangle may still be close enough
+		if (pixel * THINNEST < USUAL_LINE) VERTEX += NORMAL * CUSTOM0.r * WIDEST;
 	}
 }
 

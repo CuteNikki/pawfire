@@ -33,7 +33,7 @@ void vertex() {
 		float away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 		// Upside down in this renderer, so it may be below 0
 		bool is_seen = LINE_WIDTH * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y > 2.0 * THINNEST * away;
-		VERTEX = is_seen ? VERTEX + NORMAL * LINE_WIDTH : vec3(0.0);
+		if (is_seen) VERTEX += NORMAL * LINE_WIDTH;
 #endif
 	}
 }

@@ -1,4 +1,4 @@
-// bun tools/play.ts tools/shaders/record.ts --release: writes down all shaders the game has the browser compile, into
+// bun tools/play.ts tools/shaders/record.ts --release --cold: writes down all shaders the game has the browser compile, into
 // made/shaders.bin, for tools/shaders/page.ts to do that earlier. Again whenever shaders or Godot's version change: what's outdated in
 // there does no harm, but takes time for nothing.
 const SKIES = [
@@ -48,6 +48,7 @@ export default async ({ open, sleep }: any) => {
   };
   const player = await open('player', { init: LISTEN });
   await player.until(/^ARRIVED/, 120);
+  const first: number = await player.evaluate('recorded.length');
   await sleep(6000);
   await player.keyboard.press('Enter');
   await sleep(3000);
@@ -75,7 +76,7 @@ export default async ({ open, sleep }: any) => {
     return ranges;
   };
   const programs = [...found.values()].map(({ vertex, fragment, ...others }) => ({ vertex: parts(vertex), fragment: parts(fragment), ...others }));
-  const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ lines, programs })), { level: 9 });
+  const packed = Bun.gzipSync(new TextEncoder().encode(JSON.stringify({ lines, first, programs })), { level: 9 });
   await Bun.write(`${import.meta.dir}/../../made/shaders.bin`, packed);
-  console.log(`${programs.length} shaders, ${lines.length} lines, ${packed.length} bytes`);
+  console.log(`${programs.length} shaders, ${first} of them for the first picture, ${lines.length} lines, ${packed.length} bytes`);
 };

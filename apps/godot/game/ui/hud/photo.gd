@@ -23,7 +23,9 @@ func _update(is_new: bool) -> void:
 	if props.ui.menu.page and UiState.the.is_photo and not is_new:
 		UiState.the.change({ &"is_photo": false })
 		return
-	for one: CanvasItem in [props.ui.hud, props.ui.chat, AboveWorld.offer_slot.get_parent()]: if one: one.visible = not _is_hidden()
+	for one: CanvasItem in [props.ui.hud, props.ui.chat]: one.visible = not _is_hidden()
+	# Names and the stick for fingers, which still work
+	if AboveWorld.offer_slot.is_inside_tree() and AboveWorld.offer_slot.get_canvas_layer_node(): AboveWorld.offer_slot.get_canvas_layer_node().visible = not _is_hidden()
 	if is_new and UiState.the.is_photo: _say()
 	rerender()
 
@@ -41,7 +43,12 @@ func _input(event: InputEvent) -> void:
 		_touched_at = Time.get_ticks_msec()
 	elif Time.get_ticks_msec() - _touched_at < TAP and event.position.distance_to(_touched) < MOVES: UiState.the.change({ &"is_photo": false })
 
+# Phones and tablets may have a keyboard as well, but a tap is always there
+static func can_tap() -> bool: return Ui.device == &"touch" or Ui.device == &"keys" and Ui.is_coarse
+
 func render() -> Variant:
 	if not UiState.the.is_photo or not _says: return null
-	var how: String = { &"touch": "Tap the screen", &"keys": "Press " + Keys.name_for(&"photo"), &"pad": "Open the menu" }[Ui.device]
-	return H.panel(&"Sign", H.label(how + " to bring everything back", &"Bold"), { &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })
+	var how: Array = [H.label("Open the menu to bring everything back", &"Bold")]
+	if can_tap(): how = [H.label("Tap the screen to bring everything back", &"Bold")]
+	elif Ui.device == &"keys": how = [H.label("Press", &"Bold"), KeyCap.key(Keys.name_for(&"photo")), H.label("to bring everything back", &"Bold")]
+	return H.panel(&"Sign", H.row(how), { &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })

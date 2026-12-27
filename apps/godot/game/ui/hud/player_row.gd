@@ -62,7 +62,7 @@ func render() -> Variant:
 				_icon(&"message-circle", "Whisper", "Whisper to " + name, props.whisper.bind(id, name), is_blocked),
 				_icon(&"volume-x" if is_muted else &"volume-2", "Unmute" if is_muted else "Mute", "Mute " + name, Ui.game.set_muted.bind(id, name, not is_muted), is_blocked) if has_voice else null,
 				People.more_button(name, _open.bind(not _is_open)) if state.account or has_voice else null,
-			], 0),
+			], 0, { &"size_flags_vertical": H.MIDDLE }),
 		], 12),
 		People.volume(id, name) if _is_open and has_voice else null,
 		_actions(id, name) if _is_open and state.account else null,

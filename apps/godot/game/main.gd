@@ -31,6 +31,7 @@ func _ready() -> void:
 	ui = GameUi.new()
 	_add_layer(LABELS_LAYER, [_curtain, world.above, world.stick])
 	_add_layer(MENU_LAYER, [ui])
+	ui.changed.connect(world.stick.look_again)
 	add_child(QualityKeeper.new())
 	if FrameReport.is_wanted(): add_child(FrameReport.new())
 	Settings.the.changed.connect(_follow_setting)
@@ -44,6 +45,7 @@ func _ready() -> void:
 	for i in 2: await RenderingServer.frame_post_draw
 	FrameReport.arrived_after = Time.get_ticks_msec()
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
+	BrowserPage.compile_other_shaders()
 	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
 
 func _add_layer(at: int, parts: Array) -> void:

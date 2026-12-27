@@ -58,7 +58,21 @@ func _measure() -> void:
 
 var _small_before := false
 
+# Around the notch and the bar at the bottom of phones
+const SAFE_EDGES := """(() => {
+	const probe = document.body.appendChild(document.createElement('div'));
+	const sides = ['left', 'top', 'right', 'bottom'];
+	probe.style.cssText = 'position:fixed;visibility:hidden;' + sides.map((side) => `padding-${side}:env(safe-area-inset-${side},0px)`).join(';');
+	const style = getComputedStyle(probe);
+	const found = sides.map((side) => parseFloat(style.getPropertyValue(`padding-${side}`)) || 0).join(' ');
+	probe.remove();
+	return found;
+})()"""
+
 static func _safe_edges(window: Window, density: float) -> Vector4:
+	if OS.has_feature("web"):
+		var sides := str(JavaScriptBridge.eval(SAFE_EDGES)).split_floats(" ")
+		return Vector4(sides[0], sides[1], sides[2], sides[3]) if sides.size() == 4 else Vector4.ZERO
 	if not OS.has_feature("mobile"): return Vector4.ZERO
 	var area := DisplayServer.get_display_safe_area()
 	return Vector4(area.position.x, area.position.y, window.size.x - area.end.x, window.size.y - area.end.y) / density

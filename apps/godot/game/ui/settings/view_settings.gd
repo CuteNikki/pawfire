@@ -20,7 +20,7 @@ static func _pick_aurora(picked: StringName) -> void:
 	Settings.change({ &"aurora": picked }.merged({ &"time": &"night" } if picked == &"on" and not Settings.of(&"time") in DARK else {}))
 
 static func rows() -> Array:
-	var how := "Tap the screen to bring them back." if Ui.device == &"touch" else "You can also press %s at any time." % Keys.name_for(&"photo") if Ui.device == &"keys" else "Open the menu to bring them back."
+	var how := " Tap the screen to bring them back." if Photo.can_tap() else " Open the menu to bring them back." if Ui.device == &"pad" else ""
 	return [
 		Rows.group("World", [
 			SettingsPage.pick("Time", &"time", { &"camp": "Camp", &"sunrise": "Sunrise", &"noon": "Noon", &"evening": "Evening", &"sunset": "Sunset", &"night": "Night" }),
@@ -38,7 +38,9 @@ static func rows() -> Array:
 			SettingsPage.pick("Names above heads", &"names", { &"everyone": "Everyone", &"friends": "Friends", &"nobody": "Nobody" }, "Friends also shows everyone in your party."),
 			SettingsPage.switch("Less motion", &"less_motion", "For when moving pictures make you feel sick. The camera moves calmly, lightning doesn't flicker, and menus open without animations."),
 			# There's nothing to hide before
-			Rows.button_row("Screenshot mode", "Hides all buttons, names and the chat. " + how, SettingsPage.small_button("Hide all", UiState.the.change.bind({ &"is_photo": true }))) if not UiState.the.is_in_menu() else null,
+			Rows.button_row("Screenshot mode", "Hides all buttons, names and the chat." + how, H.row([
+				KeyCap.key(Keys.name_for(&"photo")) if Ui.device == &"keys" and not Ui.is_coarse else null, SettingsPage.small_button("Hide all", UiState.the.change.bind({ &"is_photo": true })),
+			], 12)) if not UiState.the.is_in_menu() else null,
 		]),
 		ResetRow.of_page(&"view", "View"),
 	]

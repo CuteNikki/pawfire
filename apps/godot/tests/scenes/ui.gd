@@ -48,6 +48,12 @@ func _do(words: String) -> void:
 		Ui.game.sit_down(words.trim_prefix("board="))
 		await get_tree().create_timer(0.2).timeout
 		return
+	# What is asked once more, such as ask=report
+	if words.begins_with("ask="):
+		var about := words.trim_prefix("ask=")
+		UiState.the.change({ &"asking": { about = "measure", target = { player = "p2" }, name = "Biscuit", measure = about } if about in ["warn", "chat", "game"] else { about = about, id = "p2", name = "Biscuit" } })
+		await get_tree().create_timer(0.3).timeout
+		return
 	# A setting, such as set=performance/details
 	if words.begins_with("set="):
 		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })

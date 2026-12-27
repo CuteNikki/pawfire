@@ -107,6 +107,7 @@ static func fill(parent: Node, children: Variant) -> void:
 		made[key] = node
 		_set_on(node, element, is_new)
 		if is_new: parent.add_child(node)
+		if is_new and node is PanelContainer: UiScroll.let_through(node)
 		if node.get_index() != i: parent.move_child(node, i)
 		if not node is UiView: fill(node, element.children)
 		if is_new and element.on.has(&"made"): element.on[&"made"].call(node)

@@ -1,7 +1,7 @@
 class_name VoicePage
 extends VoiceLine
 # Voices in the browser: a script next to the page does it with LiveKit's own library and the browser's microphone and speakers
-# (tools/voice/page.ts, the only JavaScript there is). It gets how all should be as text, and answers with how it is.
+# (tools/voice/page.ts). It gets how all should be as text, and answers with how it is.
 
 const SCRIPT := "voices.js"
 # When to get it again, if it isn't there by then, in ms

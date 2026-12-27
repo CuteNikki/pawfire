@@ -101,12 +101,14 @@ static func _button(theme: Theme, name: StringName, back: Variant, hover: Varian
 		if more.has(&"shadow"): shaded(style, more.shadow, more.shadow / 3.0)
 		return style
 	theme.set_stylebox(&"normal", name, look.call(back))
-	theme.set_stylebox(&"hover", name, look.call(hover))
+	# Fingers don't hover, and what was tapped last would stay like it
+	var hovers := Ui.device != &"touch"
+	theme.set_stylebox(&"hover", name, look.call(hover if hovers else back))
 	theme.set_stylebox(&"pressed", name, look.call(hover))
 	theme.set_stylebox(&"hover_pressed", name, look.call(hover))
 	theme.set_stylebox(&"disabled", name, look.call(back))
 	theme.set_stylebox(&"focus", name, _ring(radius))
-	var hovered: StringName = more.get(&"hover_ink", ink)
+	var hovered: StringName = more.get(&"hover_ink", ink) if hovers else ink
 	for state: StringName in [&"", &"_hover", &"_pressed", &"_focus", &"_hover_pressed", &"_disabled"]:
 		var color := Ui.color(hovered if state == &"_hover" else ink)
 		theme.set_color(StringName("font%s_color" % state), name, color)

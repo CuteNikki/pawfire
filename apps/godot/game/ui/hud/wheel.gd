@@ -50,7 +50,6 @@ func _init() -> void:
 func _ready() -> void:
 	_opened_at = Time.get_ticks_msec()
 	HeldMouse.points = true
-	Ui.game.set_menu_open(true)
 	Pad.mode = &"menu"
 	_center = _middle_of_screen() if not is_held or HeldMouse.is_held() else get_viewport().get_mouse_position()
 	var room := Vector2(OUTER, OUTER) + Vector2(8, 8)
@@ -59,7 +58,6 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	HeldMouse.points = false
-	Ui.game.set_menu_open(false)
 
 func _middle_of_screen() -> Vector2: return Ui.size / 2
 
@@ -198,10 +196,11 @@ func press_pad(button: StringName) -> void:
 # --- What it looks like
 
 func _arc(index: int, radius: float, less: float) -> PackedVector2Array:
-	const STEPS := 14
+	const ROUND := 72.0
+	var steps := ceili(_angle() / TAU * ROUND)
 	var points := PackedVector2Array()
 	var half := _angle() / 2 - less / radius
-	for i in STEPS + 1: points.append(Vector2.from_angle(index * _angle() - PI / 2 + lerpf(-half, half, float(i) / STEPS)) * radius)
+	for i in steps + 1: points.append(Vector2.from_angle(index * _angle() - PI / 2 + lerpf(-half, half, float(i) / steps)) * radius)
 	return points
 
 func _draw() -> void:
@@ -225,18 +224,21 @@ func _draw() -> void:
 
 func _draw_slice(one: Dictionary, index: int, font: Font, ink: Color, is_pointed: bool) -> void:
 	const ICON := 24.0
-	const WIDEST := 72.0
+	# With only a few of them there's more room for each
+	const FEW := 6
+	var widest := 92.0 if slices().size() <= FEW else 72.0
 	const TEXT := UiTheme.TEXT
 	var way := Vector2.from_angle(index * _angle() - PI / 2)
 	var words := TextParagraph.new()
-	words.width = WIDEST
+	words.width = widest
+	words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
 	words.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.line_spacing = -2
 	words.add_string(one.label, font, TEXT)
 	var high := ICON + 4 + words.get_size().y
 	var from := way * LABELS - Vector2(0, high / 2)
 	draw_texture_rect(UiIcon.of(one.icon), Rect2(from - Vector2(ICON / 2, 0), Vector2(ICON, ICON)), false, ink)
-	words.draw(get_canvas_item(), from + Vector2(-WIDEST / 2, ICON + 4), ink)
+	words.draw(get_canvas_item(), from + Vector2(-widest / 2, ICON + 4), ink)
 	if Ui.device != &"keys": return
 	const BOX := Vector2(16, 18)
 	var at := way * NUMBERS - BOX / 2
