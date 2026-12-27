@@ -32,6 +32,14 @@ func corner(i: int) -> float:
 	return values[i]
 
 
+## Works out all corners that nobody asked for yet, in one row of the squares of `LandCoast.BLOCK`.
+func finish_row(row: int) -> void:
+	var cells := LandCoast.BLOCK_CELLS
+	var end := side if (row + 1) * cells >= side - 1 else (row + 1) * cells
+	for i in range(row * cells * side, end * side):
+		if is_nan(values[i]): values[i] = _work_out(i % side, i / side)
+
+
 func at(x: float, z: float) -> float:
 	var last := side - 1
 	var gx := clampf((x + half) / Land.CELL, 0, last)

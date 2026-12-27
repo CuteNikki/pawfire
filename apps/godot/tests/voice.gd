@@ -35,6 +35,7 @@ func run() -> void:
 	open_microphone()
 	loudness()
 	party()
+	await trying()
 	gone()
 	session.free()
 
@@ -175,6 +176,22 @@ func party() -> void:
 	is_equal([room().talks, room(Voice.PARTY).talks], [false, true], "only to the party")
 	voice.leave(Voice.PARTY)
 	is_equal([room(Voice.PARTY).url, voice.channels[Voice.PARTY]], ["", {}], "out of it")
+
+func trying() -> void:
+	line.level = -1.0
+	var answers := []
+	var ask := func() -> void: answers.append(await voice.try_microphone(true))
+	ask.call()
+	is_equal([line.wants.is_tested, answers], [true, []], "the browser asks the player")
+	line.level = 0.1
+	await create_timer(0.1).timeout
+	is_equal([answers, voice.my_level() > 0.5], [[true], true], "there is a microphone")
+	voice.try_microphone(false)
+	is_true(not line.wants.is_tested, "it's over")
+	line.level = -1.0
+	line.has_failed = true
+	is_equal(await voice.try_microphone(true), false, "there is none")
+	line.has_failed = false
 
 func gone() -> void:
 	line.state_of(Voice.NEAR).is_lost = true

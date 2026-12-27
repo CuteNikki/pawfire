@@ -47,12 +47,13 @@ static func is_here(size: StringName, seed: int) -> bool:
 
 ## Goes to another island at once. Everything that stands on the old one has to be made anew.
 static func move_to(size: StringName, seed: int) -> void:
-	settle(Land.new(size, seed))
+	var kept := LandFile.read(size, seed)
+	settle(kept if kept else Land.new(size, seed))
 
 
 ## The same with a loading screen: `await Here.travel_to(...)`. `progress` gets numbers from 0 to 1.
 static func travel_to(size: StringName, seed: int, progress := Callable()) -> void:
-	settle(await Land.grown(size, seed, progress))
+	settle(await Land.found(size, seed, progress))
 
 
 ## Goes to an island that's there already.

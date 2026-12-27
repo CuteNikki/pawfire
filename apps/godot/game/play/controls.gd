@@ -36,8 +36,8 @@ func input(event: InputEvent) -> bool:
 func _press_button(event: InputEventJoypadButton) -> bool:
 	if not event.pressed or Pad.mode != &"play": return false
 	match event.button_index:
-		JOY_BUTTON_RIGHT_STICK if Settings.of(&"swap_sticks"): _sprints = true
-		JOY_BUTTON_LEFT_STICK if not Settings.of(&"swap_sticks"): _sprints = true
+		JOY_BUTTON_RIGHT_STICK when Settings.of(&"swap_sticks"): _sprints = true
+		JOY_BUTTON_LEFT_STICK when not Settings.of(&"swap_sticks"): _sprints = true
 		_: return false
 	return true
 

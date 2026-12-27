@@ -1,0 +1,198 @@
+class_name PawfireGame
+extends UiGame
+# What the interface asks for, done by the session, or by the world where it's about what the player sees and does there. The main
+# scene makes one, gives it the world, and sets it as `Ui.game`.
+
+# How strong a controller shakes, with its quick and its heavy motor, and how long, in seconds
+const RUMBLE := { quick = 0.8, heavy = 0.5, lasts = 0.26 }
+# How long a phone does, in ms
+const BUZZ := 180
+# How often it's asked how long the server takes while someone looks at that, in ms
+const DELAY_EVERY := 2000
+# How long a picture from Discord may take, in seconds
+const TIMEOUT := 20.0
+
+var session: Session
+# The World. It has a `player`, `controls` and a `table`.
+var world: Object
+
+var _asked_delay_at := -DELAY_EVERY
+# By their addresses, null while they are on their way or if there are none
+var _pictures := {}
+
+func _init(its_session: Session, its_world: Object = null) -> void:
+	session = its_session
+	world = its_world
+
+func play_sound(name: StringName) -> void: Sounds.play(name)
+func set_menu_open(on: bool) -> void: world.set_menu_open(on)
+
+# Whoever builds the page tells it where the terms are, or doesn't. Nobody can sign in with the program yet, so it needs none.
+func website() -> String:
+	if not OS.has_feature("web"): return ""
+	var link: JavaScriptObject = JavaScriptBridge.get_interface("document").querySelector("link[rel=terms-of-service]")
+	return str(link.href).trim_suffix("/terms") if link else ""
+
+# --- Going somewhere
+func set_target(target: Dictionary) -> void: session.camp_calls.set_target(target)
+func join(target: Dictionary) -> void: session.join(target)
+func move(target: Dictionary) -> void: session.move_to_camp(target)
+func leave() -> void: session.leave()
+func respawn() -> void: world.respawn()
+
+# --- Camps
+func read_camps() -> void:
+	var answer: Variant = await session.camp_calls.list()
+	UiState.the.change({ &"camps": answer, &"is_camps_unreachable": false } if answer is Dictionary else { &"is_camps_unreachable": true })
+func invite_to(code: String) -> String: return session.camp_calls.invite_to(code)
+func read_own_camp() -> Variant: return await session.camp_calls.read_own()
+func change_own_camp(details: Dictionary, changes: Array) -> bool: return await session.camp_calls.change_own(details, changes)
+func make_camp(details: Dictionary, changes: Array) -> Dictionary: return await session.camp_calls.make(details, changes)
+func change_details(details: Dictionary) -> void: session.change_details(details)
+func change_sky(change: Dictionary) -> void: session.change_sky(change)
+func now() -> float: return session.now()
+
+# --- The player's character
+func change_name(name: String) -> void: session.update({ my_name = name })
+func change_look(parts: Dictionary) -> void: session.wardrobe.change(parts)
+func set_species(species: String) -> void: session.wardrobe.set_species(species)
+func set_hat(hat: String) -> void: session.wardrobe.set_hat(hat)
+func set_clothes(clothes: String) -> void: session.wardrobe.set_clothes(clothes)
+func set_eyes(color: String) -> void: session.wardrobe.set_eyes(color)
+func keep_look() -> void: session.wardrobe.keep()
+func drop_look(look: Dictionary) -> void: session.wardrobe.drop(look)
+func set_posing(on: bool) -> void: world.set_posing(on)
+func try_floatie(on: bool) -> void: world.try_floatie(on)
+func try_light(on: bool) -> void: world.try_light(on)
+func set_menu_size(left: float, bottom: float, top: float) -> void: world.set_menu_size(left, bottom, top)
+func picture_of(look: Dictionary, then: Callable) -> Texture2D: return world.picture_of(look, then)
+func picture_of_find(find: String, is_known: bool, then: Callable) -> Texture2D: return world.picture_of_find(find, is_known, then)
+
+# --- The account
+func sign_in() -> void: session.accounts.sign_in()
+func sign_out() -> bool: return await session.accounts.sign_out()
+func delete_account() -> bool: return await session.accounts.delete_account()
+func change_privacy(changes: Dictionary) -> bool: return await session.accounts.change_privacy(changes)
+
+func picture_at(address: String, then: Callable) -> Texture2D:
+	if _pictures.has(address): return _pictures[address]
+	_pictures[address] = null
+	_fetch_picture(address, then)
+	return null
+
+# Not with the session's own `Api`, as nobody else gets to see who is signed in here
+func _fetch_picture(address: String, then: Callable) -> void:
+	var request := HTTPRequest.new()
+	request.timeout = TIMEOUT
+	session.add_child(request)
+	if request.request(address) == OK:
+		var answer: Array = await request.request_completed
+		var image := Image.new()
+		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == HTTPClient.RESPONSE_OK and image.load_png_from_buffer(answer[3]) == OK:
+			_pictures[address] = ImageTexture.create_from_image(image)
+			if then.is_valid(): then.call()
+	request.queue_free()
+
+# --- Friends
+func read_friends() -> void: session.friend_calls.read()
+func accept_friend(id: String) -> bool: return await session.friend_calls.accept(id)
+func drop_friend(id: String) -> bool: return await session.friend_calls.drop(id)
+func invite_friend(id: String) -> bool: return await session.friend_calls.invite(id)
+func block_friend(id: String) -> bool: return await session.friend_calls.block(id)
+func unblock(id: String) -> bool: return await session.friend_calls.unblock(id)
+func ask_player(player: String, name: String) -> void: session.friend_calls.ask(player, name)
+func block_player(player: String, name: String) -> void: session.friend_calls.block_player(player, name)
+func unblock_player(player: String, name: String) -> void: session.friend_calls.unblock_player(player, name)
+
+# --- The party
+func create_party() -> bool: return await session.party_calls.create()
+func leave_party() -> bool: return await session.party_calls.leave()
+func end_party() -> bool: return await session.party_calls.end()
+func set_party_public(on: bool) -> bool: return await session.party_calls.set_public(on)
+func set_comes_along(on: bool) -> bool: return await session.party_calls.set_comes_along(on)
+func call_party() -> bool: return await session.party_calls.call_all()
+func promote_member(id: String) -> bool: return await session.party_calls.promote(id)
+func remove_member(id: String) -> bool: return await session.party_calls.remove(id)
+func invite_to_party(id: String, name: String, look := {}) -> bool: return await session.party_calls.invite(id, name, look)
+func join_party(id: String, name: String, look := {}) -> bool: return await session.party_calls.join(id, name, look)
+func join_party_of(id: String, name: String) -> bool: return await session.party_calls.join_party_of(id, name)
+func decline_party(id: String) -> bool: return await session.party_calls.decline(id)
+func read_public_parties() -> Variant: return await session.party_calls.read_public()
+
+# --- Looking after the game or a camp
+func read_moderation() -> Dictionary: return await session.moderation.read()
+func take_measure(target: Dictionary, name: String, asked: Dictionary) -> bool: return await session.moderation.take_measure(target, name, asked)
+func lift_measure(id: String) -> bool: return await session.moderation.lift_measure(id)
+func close_report(id: String) -> bool: return await session.moderation.close_report(id)
+func read_report_sound(id: String) -> PackedByteArray: return await session.moderation.read_report_sound(id)
+func appoint(player: String, name: String) -> void: session.moderation.appoint(player, name)
+func dismiss(id: String) -> bool: return await session.moderation.dismiss(id)
+func report(player: String, name: String, reason: String, note: String) -> void: session.moderation.report(player, name, reason, note)
+func send_out(player: String, name: String, stays: bool) -> void: session.moderation.send_out(player, name, stays)
+func read_kept_out() -> Variant: return await session.moderation.read_kept_out()
+func let_in(id: String) -> bool: return await session.moderation.let_in(id)
+func set_hidden(on: bool) -> void: session.set_hidden(on)
+# Taking off has to wait for the server, but not coming down, so it's up to whoever moves the player
+func set_flying(on: bool) -> void: world.player.fly(on)
+func go_to(player: String) -> void: session.go_to(player)
+func look_into(its_report: String) -> void: session.look_into(its_report)
+func bring(player: String) -> void: session.bring(player)
+func announce(text: String) -> void: session.announce(text)
+
+# --- The chat
+func say(text: String) -> void: session.say(text)
+func whisper(text: String, player: String) -> void: session.say(text, player)
+func say_to_friend(text: String, friend: String) -> void: session.say_to_friend(text, friend)
+func say_to_party(text: String) -> void: session.say_to_party(text)
+func add_line(title: String, text: String, tone := "") -> void: session.chat.add_line(title, text, tone)
+func add_about(id: String, name: String, text: String, tone := "") -> void: session.chat.add_about(session.chat.who_is(id, name), text, tone)
+func has_account() -> bool: return session.friend_calls.has_account()
+func has_parties() -> bool: return session.party_calls.has_parties()
+func is_barred(from: String) -> bool: return session.moderation.is_barred(from)
+func relation_to(id: String) -> String: return session.friend_calls.relation_to(id)
+
+# --- Playing
+func emote(name: String, its_move := "") -> void: world.player.emote(StringName(name), its_move)
+func stop_emote() -> void: world.player.stop_emote()
+func current_emote() -> String: return String(world.player.emote_now())
+func jump() -> void: world.controls.jump()
+func snowball() -> void: world.player.snowball()
+func set_light(on: bool) -> void: world.set_light(on)
+func take_offer() -> void: world.player.take_offer()
+func keep_neighbor(on: bool) -> void: world.player.keeps_neighbor = on
+func touch(its_touch: String) -> void: world.player.touch(StringName(its_touch))
+func dance_along() -> void: world.player.dance_along()
+func cook(food: String) -> void: world.player.cook(food)
+func offer_food() -> void: world.player.offer_food()
+func accept_food() -> void: world.player.accept_food()
+func play_game(game: String) -> void: world.player.play_game(game)
+func next_at_table() -> void: world.table.next()
+func promote_pawn(into: String) -> void: world.table.promote(into)
+func give_up() -> void: session.give_up()
+func get_up() -> void: session.get_up()
+func whereabouts() -> Dictionary: return world.whereabouts()
+func picture_of_island(size: String, its_seed: int, then: Callable) -> Texture2D: return world.picture_of_island(size, its_seed, then)
+
+# --- The voices of others, and the player's own
+func set_muted(id: String, name: String, on: bool) -> void: session.voices.set_muted(id, name, on)
+func set_volume(id: String, percent: int) -> void: session.voices.set_volume(id, percent)
+func volume_of(id: String) -> int: return session.voices.volume_of_player(id)
+func set_talking(on: bool, channel := &"near") -> void: world.set_talking(on, channel)
+func microphones() -> Array: return world.microphones()
+func try_microphone(on: bool) -> bool: return await world.try_microphone(on)
+func microphone_level() -> float: return world.microphone_level()
+
+# --- Settings
+func open_benchmark() -> void: world.open_benchmark()
+
+func buzz() -> void:
+	if not Settings.of(&"vibration"): return
+	if Ui.device == &"pad": for pad in Input.get_connected_joypads(): Input.start_joy_vibration(pad, RUMBLE.quick, RUMBLE.heavy, RUMBLE.lasts)
+	elif Ui.device == &"touch" and can_vibrate(): Input.vibrate_handheld(BUZZ)
+
+func performance() -> Dictionary:
+	var at := Time.get_ticks_msec()
+	if at - _asked_delay_at >= DELAY_EVERY:
+		_asked_delay_at = at
+		session.measure_delay()
+	return world.performance().merged({ delay = session.delay() }, true)

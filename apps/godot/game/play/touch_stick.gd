@@ -40,6 +40,7 @@ func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	resized.connect(_let_go)
 	Settings.the.changed.connect(_follow_setting)
+	visible = false
 
 func _follow_setting(name: StringName) -> void: if name in [&"walk_side", &"stick_place", &"touch_size", &"touch_visibility"]: _let_go()
 

@@ -321,6 +321,10 @@ static func line() -> ShaderMaterial:
 	return _line
 
 
+## For pictures in the `Studio`, which has a light of its own.
+func set_studio(as_what: int) -> void: _paint.set_shader_parameter(&"studio", as_what)
+
+
 ## Takes a look as the server sends it.
 func set_look(to: Dictionary) -> void:
 	if look.get("species") != to.species: _become(to.species)

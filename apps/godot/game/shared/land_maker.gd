@@ -4,6 +4,8 @@ extends RefCounted
 
 const LEVEL := LandBeach.LEVEL
 const STRIDE := Land.STRIDE
+## What the uneven edges of bare ground come from, next to the seed of the island.
+const BARE_SEED := 2
 const TURN := PI * 2
 
 ## Where the ground below a log counts, along it and beside it, and how far it lies in there, in metres. It's at `MOST` this
@@ -159,6 +161,8 @@ const APART_HEIGHT := 1.15
 ## What is made level gets as high as the ground around it this much further out, in metres.
 const LEVELED := 3.5
 
+## How much of the work is done once everything has its place.
+const GROWN := 0.7
 ## How often to look for a better island, and how much of its land has to be in one piece.
 const ATTEMPTS := 24
 const WHOLE := 0.9
@@ -266,7 +270,7 @@ func _random_for(part: int) -> LandRandom:
 ## Lets a frame pass if this one has worked long enough. `done` is how much of the island is there.
 func _breathe(done: float) -> void:
 	if most == 0 or Time.get_ticks_usec() < _until: return
-	if progress.is_valid(): progress.call(done)
+	if progress.is_valid(): progress.call(done * GROWN)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 	_until = Time.get_ticks_usec() + most
 
@@ -293,7 +297,7 @@ func make() -> void:
 	land._beach = _beach
 	_terrain = LandTerrain.new(_beach)
 	land._terrain = _terrain
-	_terrain.find_sea()
+	await _terrain.find_sea(_breathe.bind(0.25))
 	await _breathe(0.3)
 	for bridge in bridges: _beach.crossings.append(bridge.middle())
 	_beach.settle_hills(_place_hills(_random_for(5)))
@@ -332,12 +336,17 @@ func make() -> void:
 	_settle_ground(bridges)
 	await _breathe(0.75)
 	land._paths = LandPaths.new(_half, land.ways)
-	land._bare = LandBare.new(land, land._paths, _seed + 2)
+	land._bare = LandBare.new(land, land._paths, _seed + BARE_SEED)
 	_place_camp()
 	_count_squares()
 	land._find_planks()
 	await _breathe(0.8)
 	await _place_things()
+	# All of the ground is drawn anyway
+	if most:
+		for i in land._rows():
+			land._paint_row()
+			await _breathe((1 + (1 / GROWN - 1) * i / land._rows()))
 	if progress.is_valid(): progress.call(1.0)
 
 
@@ -473,7 +482,7 @@ func _measure_efforts() -> PackedFloat64Array:
 	efforts.fill(INF)
 	var side := _terrain.side
 	for row in range(1, count - 1):
-		if row & 7 == 0: await _breathe(0.3 + 0.15 * row / count)
+		await _breathe(0.3 + 0.15 * row / count)
 		for column in range(1, count - 1):
 			# There's nothing to walk on far out, and four squares in a row are in the same one of these
 			if _coast.low((row >> 2) * _coast._blocks + (column >> 2)) > LandBeach.ALWAYS_DEEP: continue
@@ -1102,11 +1111,7 @@ func _place_things() -> void:
 			))
 	await _breathe(0.85)
 	await _scatter(_random_for(7), props)
-	land._nearby.resize(land._cells * land._cells)
-	for i in land._nearby.size():
-		var none: Array[Prop] = []
-		land._nearby[i] = none
-	for prop in props: land._sort(prop)
+	land._sort_props()
 
 
 ## Logs lie in the ground a little, or they'd roll away: by the lowest spot below them, for no end to be in the air.
