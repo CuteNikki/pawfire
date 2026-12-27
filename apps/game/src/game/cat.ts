@@ -81,7 +81,7 @@ import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Pelted, playInSnow, snowyFace, type Snowing } from './snow';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
-import { garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
+import { earRoom, garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
 import { WHOLE_FROM, WholeCat, type WholePart } from './whole-cat';
 
@@ -222,7 +222,7 @@ function once(key: string, fields: () => Field[]) {
 }
 const headInTheWay = (species: Species, hat: Hat) =>
   once(`${species} ${hat}`, () => {
-    const [head, crown] = [headField(species, isCovered(hat)), headWith(hat)];
+    const [head, crown] = [headField(species, isCovered(hat)), headWith(hat, species)];
     return [(x, y, z) => Math.min(head(x, y, z), crown(x, y, z))];
   });
 const TRUNK = ['hips', 'chest', 'leftLeg', 'rightLeg'] as const;
@@ -331,7 +331,7 @@ export class Cat {
   /** How far its clothes keep the bell from its chest, in metres. */
   private padding = 0;
   /** How its head ends, with a hat on. */
-  private crown = headWith('none');
+  private crown = headWith('none', 'cat');
   /** For what flies around it, and none until it has a look. */
   figure: Figure | null = null;
   private floatie = new Floatie('#fff');
@@ -591,7 +591,7 @@ export class Cat {
         ...(sleeve ? [{ piece: 'sleeve', shape: sleeve, joints: onArm(at[name]) } as const] : []),
       ]),
       ...(clothes === 'none' ? [] : [{ piece: 'clothes', shape: garmentShape(clothes), joints: body } as const]),
-      ...(hat === 'none' ? [] : [{ piece: 'hat', shape: hatShape(hat), joints: at.head } as const]),
+      ...(hat === 'none' ? [] : [{ piece: 'hat', shape: hatShape(hat, species), joints: at.head } as const]),
       ...(neck === 'none'
         ? []
         : [{ piece: 'neckwear', shape: catShapes.neckwear(neck), joints: at.neckwear } as const]),
@@ -636,10 +636,11 @@ export class Cat {
     const { hat, hatFabric, clothesFabric, sleeves } = this;
     hatFabric.set(look.hatColor, look.hatPattern, look.hatMark);
     clothesFabric.set(look.clothesColor, look.clothesPattern, look.clothesMark);
-    this.crown = headWith(look.hat);
+    this.crown = headWith(look.hat, look.species);
+    this.head.fit(earRoom(look.hat, look.species));
     hat.clear();
     if (look.hat !== 'none' && hatFabric.materials.hat) {
-      hat.add(outlined(hatShape(look.hat), hatFabric.materials.hat, outline));
+      hat.add(outlined(hatShape(look.hat, look.species), hatFabric.materials.hat, outline));
     }
     for (const part of this.garment) {
       part.visible = look.clothes !== 'none';

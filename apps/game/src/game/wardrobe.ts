@@ -1,9 +1,21 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { type Clothes, type Hat } from '@campfire/shared';
+import type { Clothes, Hat, Species } from '@campfire/shared';
 
-import { ARM, bendWithBody, BODY, onHead, SKULL, stretchable } from './cat-shapes';
+import {
+  ARM,
+  bendWithBody,
+  BODY,
+  hasWool,
+  isOpen,
+  onHead,
+  OPEN_HATS,
+  SKULL,
+  stretchable,
+  WOOLLY_SKULL,
+  type OpenHat,
+} from './cat-shapes';
 import { painted } from './painted';
 import { ball, cut, join, markFolds, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from './sculpt';
 import { once } from './shape-store';
@@ -70,8 +82,18 @@ interface HatShape {
   field: Field;
   /** Where its edge runs: how high above the middle of the head, and by how much more towards the front. */
   edge?: [height: number, slope: number];
+  /** What it does to ears that would stick through it. */
+  ears?: Partial<Record<Species, EarRoom>>;
   pieces: () => THREE.BufferGeometry[];
 }
+
+/** How big ears still are under a hat, as a share, and how far it pushes them down, in metres. */
+export interface EarRoom {
+  size: number;
+  down: number;
+}
+/** Right where the edge of a hat is: small enough to be under it, or a little further down. */
+const UNDER_THE_EDGE: HatShape['ears'] = { otter: { size: 0.35, down: 0 }, dog: { size: 1, down: 0.05 } };
 
 const sculptHat = (field: Field, cell = 0.0125) =>
   markFolds(sculpt(field, [-0.5, -0.14, -0.5], [0.5, 0.56, 0.5], cell), field);
@@ -80,7 +102,7 @@ const sculptHat = (field: Field, cell = 0.0125) =>
 const cap = (by: number, front: number, slope: number) =>
   cut(0.014, grow(join(0.12, SKULL, ball([0, 0.2, -0.02], [0.2, 0.13, 0.19])), by), (_, y, z) => y - front - z * slope);
 
-const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
+const COVERING: Record<Exclude<Hat, 'none' | 'flowers'>, HatShape> = {
   beanie: (() => {
     const wool = cap(0.022, 0.13, 0.34);
     const edge = 0.165;
@@ -94,6 +116,7 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
     return {
       field: union(wool, cuff, pompom),
       edge: [edge, 0.34],
+      ears: UNDER_THE_EDGE,
       pieces: () => [
         piece(sculptHat(wool), 'printed'),
         piece(sculptHat(cuff, 0.0105), 'dark'),
@@ -120,6 +143,7 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
     return {
       field: union(felt, brim, pompom),
       edge: [edge, 0.34],
+      ears: UNDER_THE_EDGE,
       pieces: () => [
         piece(sculptHat(felt), 'plain'),
         piece(sculptHat(brim, 0.0115), 'mark'),
@@ -150,49 +174,11 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
     return {
       field: union(brim, crown),
       edge: [0.2, 0.2],
+      ears: UNDER_THE_EDGE,
       pieces: () => [
         piece(sculptHat(join(0.03, brim, crown), 0.0115), 'woven', '#efcd85'),
         piece(sculptHat(ribbon), 'plain'),
       ],
-    };
-  })(),
-  flowers: (() => {
-    /** The wreath lies in front of the ears, and behind them. */
-    const wreath = (around: number) => {
-      const out = towards(around, 46 - 12 * abs(around / 180));
-      return { out, at: onHead(out) };
-    };
-    const spots = [-62, -37, -13, 12, 36, 61, 118, 149, 180, 211, 242].map(wreath);
-    return {
-      field: (x, y, z) => min(...spots.map(({ at }) => hypot(x - at.x, y - at.y, z - at.z) - 0.05)),
-      pieces: () => {
-        const vine = new THREE.CatmullRomCurve3(
-          Array.from({ length: 24 }, (_, i) => {
-            const { at, out } = wreath((i / 24) * 360 - 180);
-            return at.addScaledVector(out, 0.008);
-          }),
-          true,
-        );
-        const pieces = [piece(thinLine(new THREE.TubeGeometry(vine, 80, 0.014, 7, true)), 'own', '#6f9c4e')];
-        spots.forEach(({ at, out }, i) => {
-          const size = [1.12, 0.84, 1, 0.9][i % 4] ?? 1;
-          const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
-          const place = (geometry: THREE.BufferGeometry) => {
-            const { x, y, z } = at.clone().addScaledVector(out, 0.022);
-            return thinLine(geometry.scale(size, size, size).applyQuaternion(facing).translate(x, y, z), 0.35);
-          };
-          for (let petal = 0; petal < 5; petal++) {
-            const shape = new THREE.SphereGeometry(1, 12, 8).scale(0.024, 0.03, 0.011).translate(0, 0.031, 0);
-            pieces.push(piece(place(shape.rotateZ((petal / 5) * PI * 2 + i)), i % 2 ? 'mark' : 'plain'));
-          }
-          pieces.push(piece(place(new THREE.SphereGeometry(0.017, 12, 8).translate(0, 0, 0.007)), 'own', '#f5bd3d'));
-          for (const side of [-1, 1]) {
-            const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.014, 0.034, 0.007).translate(0, 0.06, -0.012);
-            pieces.push(piece(place(leaf.rotateZ(side * 1.35 + i * 0.4)), 'own', i % 2 ? '#86b35c' : '#6f9c4e'));
-          }
-        });
-        return pieces;
-      },
     };
   })(),
   frog: (() => {
@@ -205,6 +191,7 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
     return {
       field: skin,
       edge: [0.112, 0.36],
+      ears: UNDER_THE_EDGE,
       pieces: () => {
         const pieces = [piece(sculptHat(skin), 'printed'), piece(sculptHat(edge, 0.0105), 'dark')];
         for (const side of [-1, 1]) {
@@ -242,6 +229,14 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
     return {
       field: top,
       edge: [0.185, 0.16],
+      // Folded in, but for a bunny's
+      ears: {
+        ...UNDER_THE_EDGE,
+        fox: { size: 0.65, down: 0 },
+        mouse: { size: 0.6, down: 0 },
+        deer: { size: 0.65, down: 0.02 },
+        axolotl: { size: 0.8, down: 0.05 },
+      },
       pieces: () => {
         const spots = [
           [0, 78, 0.075],
@@ -271,6 +266,60 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
     };
   })(),
 };
+
+/** Those that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
+const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
+  flowers: (head) => {
+    /** The wreath lies in front of the ears, and behind them. */
+    const wreath = (around: number) => {
+      const out = towards(around, 46 - 12 * abs(around / 180));
+      return { out, at: onHead(out, head) };
+    };
+    const spots = [-62, -37, -13, 12, 36, 61, 118, 149, 180, 211, 242].map(wreath);
+    return {
+      field: (x, y, z) => min(...spots.map(({ at }) => hypot(x - at.x, y - at.y, z - at.z) - 0.05)),
+      pieces: () => {
+        const vine = new THREE.CatmullRomCurve3(
+          Array.from({ length: 24 }, (_, i) => {
+            const { at, out } = wreath((i / 24) * 360 - 180);
+            return at.addScaledVector(out, 0.008);
+          }),
+          true,
+        );
+        const pieces = [piece(thinLine(new THREE.TubeGeometry(vine, 80, 0.014, 7, true)), 'own', '#6f9c4e')];
+        spots.forEach(({ at, out }, i) => {
+          const size = [1.12, 0.84, 1, 0.9][i % 4] ?? 1;
+          const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
+          const place = (geometry: THREE.BufferGeometry) => {
+            const { x, y, z } = at.clone().addScaledVector(out, 0.022);
+            return thinLine(geometry.scale(size, size, size).applyQuaternion(facing).translate(x, y, z), 0.35);
+          };
+          for (let petal = 0; petal < 5; petal++) {
+            const shape = new THREE.SphereGeometry(1, 12, 8).scale(0.024, 0.03, 0.011).translate(0, 0.031, 0);
+            pieces.push(piece(place(shape.rotateZ((petal / 5) * PI * 2 + i)), i % 2 ? 'mark' : 'plain'));
+          }
+          pieces.push(piece(place(new THREE.SphereGeometry(0.017, 12, 8).translate(0, 0, 0.007)), 'own', '#f5bd3d'));
+          for (const side of [-1, 1]) {
+            const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.014, 0.034, 0.007).translate(0, 0.06, -0.012);
+            pieces.push(piece(place(leaf.rotateZ(side * 1.35 + i * 0.4)), 'own', i % 2 ? '#86b35c' : '#6f9c4e'));
+          }
+        });
+        return pieces;
+      },
+    };
+  },
+};
+
+const hats = new Map<string, HatShape>();
+/** A hat as it sits on an animal, and its name: only the open ones are another shape on wool. */
+const hatName = (hat: Hat, species: Species) => (isOpen(hat) && hasWool(species) ? `${hat} on wool` : hat);
+function hatOf(hat: Exclude<Hat, 'none'>, species: Species) {
+  if (!isOpen(hat)) return COVERING[hat];
+  const name = hatName(hat, species);
+  let shape = hats.get(name);
+  if (!shape) hats.set(name, (shape = OPEN[hat](hasWool(species) ? WOOLLY_SKULL : SKULL)));
+  return shape;
+}
 
 interface Garment {
   body: () => THREE.BufferGeometry[];
@@ -398,7 +447,8 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   },
 };
 
-export const hatShape = (kind: Exclude<Hat, 'none'>) => once(kind, () => mergeGeometries(HATS[kind].pieces()));
+export const hatShape = (hat: Exclude<Hat, 'none'>, species: Species) =>
+  once(hatName(hat, species), () => mergeGeometries(hatOf(hat, species).pieces()));
 export const garmentShape = (kind: Exclude<Clothes, 'none'>) =>
   once(kind, () => bendWithBody(mergeGeometries(GARMENTS[kind].body())));
 export function sleeveShape(kind: Exclude<Clothes, 'none'>) {
@@ -406,16 +456,23 @@ export function sleeveShape(kind: Exclude<Clothes, 'none'>) {
   return sleeve ? once(`${kind} sleeve`, () => stretchable(mergeGeometries(sleeve()))) : null;
 }
 
-const heads = new Map<Hat, Field>();
+const heads = new Map<string, Field>();
 /** A head with this hat on, for what lands on it. */
-export function headWith(hat: Hat): Field {
-  let field = heads.get(hat);
-  if (!field) heads.set(hat, (field = hat === 'none' ? SKULL : union(SKULL, HATS[hat].field)));
+export function headWith(hat: Hat, species: Species): Field {
+  const name = hatName(hat, species);
+  let field = heads.get(name);
+  if (!field) heads.set(name, (field = hat === 'none' ? SKULL : union(SKULL, hatOf(hat, species).field)));
   return field;
 }
 
 /** How high the edge of a hat runs on the head, which hides what's inside the ears below it. */
-export const hatEdge = (hat: Hat): [height: number, slope: number] => (hat !== 'none' && HATS[hat].edge) || [-1, 0];
+export const hatEdge = (hat: Hat): [height: number, slope: number] =>
+  (hat !== 'none' && !isOpen(hat) && COVERING[hat].edge) || [-1, 0];
+
+const FREE: EarRoom = { size: 1, down: 0 };
+/** How much room a hat leaves for an animal's ears. */
+export const earRoom = (hat: Hat, species: Species): EarRoom =>
+  (hat !== 'none' && !isOpen(hat) && COVERING[hat].ears?.[species]) || FREE;
 
 /** How far clothes stand off the chest, for what hangs in front of it. */
 export const THICKNESS: Record<Clothes, number> = {
@@ -428,7 +485,8 @@ export const THICKNESS: Record<Clothes, number> = {
 
 /** What there is to do to have all hats and clothes ready. */
 export const wardrobeTasks = () => [
-  ...(Object.keys(HATS) as Exclude<Hat, 'none'>[]).map((kind) => () => hatShape(kind)),
+  ...(Object.keys(COVERING) as (keyof typeof COVERING)[]).map((hat) => () => hatShape(hat, 'cat')),
+  ...OPEN_HATS.flatMap((hat) => (['cat', 'sheep'] as const).map((species) => () => hatShape(hat, species))),
   ...(Object.keys(GARMENTS) as Exclude<Clothes, 'none'>[]).flatMap((kind) => [
     () => garmentShape(kind),
     () => sleeveShape(kind),
