@@ -149,7 +149,7 @@ func is_meadow(x: float, y: float, z: float, margin: float) -> bool: return y > 
 
 func material(shader: String, name: StringName, values := {}) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
-	made.shader = load("res://game/island/%s.gdshader" % shader)
+	made.shader = ThingPaints.shader(shader)
 	if FAR.has(name): made.set_shader_parameter("far", FAR[name])
 	if SIZES.has(name): made.set_shader_parameter("sizes", SIZES[name])
 	for value: String in values: made.set_shader_parameter(value, values[value])

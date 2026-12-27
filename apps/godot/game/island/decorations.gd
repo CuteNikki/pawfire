@@ -102,16 +102,25 @@ func _change() -> void:
 	if wanted != season or not is_inside_tree():
 		made.free()
 		return
+	var shows: Array[Node] = made.get_children().filter(func(one: Node3D) -> bool: return one.visible)
+	for one: Node3D in shows: one.visible = false
 	add_child(made)
 	party = made
+	# In one frame each, as it takes a moment to draw something for the first time
+	for one in shows:
+		if not is_instance_valid(one): return
+		(one as Node3D).visible = true
+		await get_tree().process_frame
 
 
 func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	var about: Dictionary = FESTIVITIES[name]
 	var shelf := ThingShelf.open(about.shelf)
 	var props := extras.in_season(name)
+	if pause.is_due(): await pause.over()
 	made.paints = ThingPaints.festive(shelf)
 	made.paints.give(&"fineness", fineness)
+	if pause.is_due(): await pause.over()
 	var together := ThingJoiner.new()
 	var lights := FairyLights.new()
 	var tied: Array[Vector3] = []
@@ -142,9 +151,11 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 			lights.add(at * Vector3(light.at[0], light.at[1], light.at[2]), Color(light.color as String).srgb_to_linear(), light.size, light.glow, faces)
 		if pause.is_due(): await pause.over()
 	if tied: FestiveWires.hang(land, tied, about.colors, lights, together)
+	if pause.is_due(): await pause.over()
 	if together.places:
 		var shape := together.shape()
 		_stand(made, shape.mesh(), Transform3D.IDENTITY)
+		if pause.is_due(): await pause.over()
 		_cast(made, shape.shadow())
 	_cast(made, casts.shape().shadow())
 	lights.finish()
