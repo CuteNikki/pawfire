@@ -122,7 +122,8 @@ func face() -> Array[StringName]:
 	if not is_dripping() or _time < 0.01: return []
 	if _time > CALM[soaked] - 0.1: return [&"happy", &"grin"]
 	if soaked == &"feet": return [&"open", &"oh" if _time < SHAKE[soaked] else &"pout"]
-	return [&"squeezed", &"smile"] if shaking() > 0.1 else [&"closed", &"oh"]
+	if shaking() > 0.1: return [&"squeezed", &"smile"]
+	return [&"closed", &"oh"]
 
 
 ## Gets the water out of its fur. Changes the pose, and leaves the legs alone when it's `walking`.
