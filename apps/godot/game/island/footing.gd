@@ -42,6 +42,23 @@ static func ground_at(land: Land, x: float, z: float) -> StringName:
 	if height + wavers * RAGGED_SAND < sand_line(land, x, z): return &"sand"
 	return &"dirt" if land.bare_distance(x, z) + wavers * RAGGED_DIRT < 0 else &"grass"
 
+# What someone with their feet at `at` stands on: that of the ground, 'wood', 'stone', 'snow', 'puddle', or nothing on cloth
+static func felt_below(land: Land, at: Vector3, snow_cover: float, puddles: Puddles) -> StringName:
+	var on: StringName
+	var prop := Surfaces.surface_at(land, at.x, at.z, at.y, ABOVE).prop
+	# The step of a shelter is hardly higher than the ground
+	if is_on_ground(land, at) and not (prop and prop.kind == &"shelter"):
+		on = &"" if Surfaces.is_under_tent(land, at.x, at.z) else ground_at(land, at.x, at.z)
+	else:
+		if prop: on = PropKinds.KINDS[prop.kind].floor
+		elif land.floor_height(at.x, at.z, at.y + ABOVE) > land.terrain_height(at.x, at.z): on = &"wood"
+		if on == &"cloth": on = &""
+		# Snow never gets to all of a shelter but its roof
+		if prop and prop.kind == &"shelter":
+			var roof := Surfaces.top_of(prop, at.x, at.z)
+			if roof == -INF or at.y < roof - ABOVE: return on
+	return felt_at(land, at.x, at.z, on, snow_cover, puddles)
+
 # The same, but `on` is what someone stands on there, on snow once enough of it lies there, and in puddles after it poured
 static func felt_at(land: Land, x: float, z: float, on: StringName, snow_cover: float, puddles: Puddles) -> StringName:
 	if on == &"dirt" and puddles and puddles.is_in(x, z): return &"puddle"
@@ -50,14 +67,18 @@ static func felt_at(land: Land, x: float, z: float, on: StringName, snow_cover: 
 	var fire := Here.burning_near(x, z)
 	return on if sqrt((x - fire.x) ** 2 + (z - fire.z) ** 2) < MELTED else &"snow"
 
+# Whether snow stays on the ground at a spot, unlike near a fire, where everyone walks, where the waves get to, and on a step
+static func keeps_snow(land: Land, x: float, z: float) -> bool:
+	var fire := Here.burning_near(x, z)
+	if sqrt((x - fire.x) ** 2 + (z - fire.z) ** 2) <= MELTED + SNOW_REACH or not ground_at(land, x, z) in [&"grass", &"sand"]: return false
+	var below := Surfaces.surface_at(land, x, z, land.terrain_height(x, z), ABOVE).prop
+	return not (below and below.kind == &"shelter")
+
 # The closest way to where there's snow in winter, in radians around y, or NAN if there's none within reach. Right here is `yaw`.
 static func way_to_snow(land: Land, x: float, z: float, yaw: float) -> float:
-	var lies := func(at_x: float, at_z: float) -> bool:
-		var fire := Here.burning_near(at_x, at_z)
-		return sqrt((at_x - fire.x) ** 2 + (at_z - fire.z) ** 2) > MELTED + SNOW_REACH and ground_at(land, at_x, at_z) in [&"grass", &"sand"]
-	if lies.call(x, z): return yaw
+	if keeps_snow(land, x, z): return yaw
 	# Straight ahead first, and then further and further to both sides
 	for i in WAYS:
 		var way := yaw + ceilf(i / 2.0) * (1 if i % 2 else -1) * TAU / WAYS
-		if lies.call(x + sin(way) * SNOW_REACH, z + cos(way) * SNOW_REACH): return way
+		if keeps_snow(land, x + sin(way) * SNOW_REACH, z + cos(way) * SNOW_REACH): return way
 	return NAN

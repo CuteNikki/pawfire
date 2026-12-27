@@ -497,16 +497,7 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 
 # What is below someone's feet, for steps, prints and sounds
 func ground_below(pose: Pose) -> StringName:
-	var land := Here.land
-	var at := pose.place()
-	var on: StringName
-	if Footing.is_on_ground(land, at): on = &"" if Surfaces.is_under_tent(land, at.x, at.z) else Footing.ground_at(land, at.x, at.z)
-	else:
-		var prop := Surfaces.surface_at(land, at.x, at.z, at.y, Footing.ABOVE).prop
-		if prop: on = PropKinds.KINDS[prop.kind].floor
-		elif land.floor_height(at.x, at.z, at.y + Footing.ABOVE) > land.terrain_height(at.x, at.z): on = &"wood"
-		if on == &"cloth": on = &""
-	return Footing.felt_at(land, at.x, at.z, on, heaven.weather_now.snow_cover, scene.nature.puddles)
+	return Footing.felt_below(Here.land, pose.place(), heaven.weather_now.snow_cover, scene.nature.puddles)
 
 static func _is_in_water(pose: Pose) -> bool:
 	# Not on the wet sand right at the edge
