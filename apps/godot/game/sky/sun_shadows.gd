@@ -49,8 +49,8 @@ func set_kind(shadows: String, distance: String) -> void:
 	shadow_caster_mask = 0xffffffff & ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT) if shadows == "static" else 0xffffffff
 	# A millimetre is fine enough for how deep they are, and it's half of the memory
 	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
-	var soft := RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if shadows == "simple" else RenderingServer.SHADOW_QUALITY_SOFT_LOW
-	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
+	# The same for all of them, as each quality takes shaders of its own
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 
 # `way` is that to the sun, and `player` who they are around
 func follow(way: Vector3, player: Vector3, camera: Camera3D) -> void:
