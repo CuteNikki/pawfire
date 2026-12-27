@@ -26,6 +26,7 @@ func run() -> void:
 	await read_what_is_shown()
 	await tell_players_apart()
 	await ask_before_removing()
+	keep_words_apart()
 	there.free()
 	Ui.game = UiGame.new()
 
@@ -104,3 +105,35 @@ func ask_before_removing() -> void:
 	is_true("Stop being a camp moderator of Mochi's camp? Only its owner can pick you again." in words(), "those who help are asked as well")
 	await press("Stop", window())
 	is_equal([asked.said, UiState.the.asking], [["stop helping BCDFGH"], {}], "before they stop")
+
+# On a wheel, no name covers the number beside it, nor leaves its place, however long it is and wherever it lands
+func keep_words_apart() -> void:
+	var state := UiState.the
+	var wheels: Array = [Wheels.foods(), Wheels.games()]
+	for current: String in ["", "sit", "sleep"]:
+		var all := Wheels.GROUPS.map(func(one: Array) -> Array: return one[2].map(func(emote: Array) -> Dictionary: return Wheels.slice(emote[0], Wheels._label_now(emote[0], emote[1], current), emote[2])))
+		wheels.append(Wheels.emotes())
+		wheels.append_array(all)
+	for me: Array in [[true, "developer"], [false, "moderator"], [true, null]]:
+		state.players[state.you].merge({ isOwner = me[0], isCampModerator = not me[0], role = me[1] }, true)
+		state.players.p2.merge({ isCampModerator = false, role = null }, true)
+		for is_helping: bool in [true, false]:
+			state.players.p2.isCampModerator = is_helping and me[0]
+			for more: bool in [true, false]: wheels.append(Wheels.interactions("p2", more, more))
+	# Words that are only there now and then, next to as many others
+	wheels.append(["Friends", "In your party", "Unmute", "Unblock", "Report"].map(func(label: String) -> Dictionary: return { label = label }))
+	wheels.append(["Be friends", "No party invites", "Mute", "Block", "Report"].map(func(label: String) -> Dictionary: return { label = label }))
+	var close: Array[String] = []
+	for wheel: Array in wheels:
+		var those: Array = [wheel] + wheel.filter(func(one: Dictionary) -> bool: return one.has("slices")).map(func(one: Dictionary) -> Array: return one.slices)
+		for some: Array in those:
+			for i in some.size():
+				var spots := Wheel.layout(some[i].label, i, some.size())
+				var where := "%s, %d of %d" % [some[i].label, i + 1, some.size()]
+				if spots.lines.any(func(line: Rect2) -> bool: return line.intersects(spots.key)): close.append(where + " covers its number")
+				for line: Rect2 in spots.lines:
+					var nearest := Vector2.ZERO.clamp(line.position, line.end)
+					if nearest.length() < Wheel.INNER: close.append(where + " is in the middle")
+					var farthest := maxf(maxf(line.position.length(), line.end.length()), maxf(Vector2(line.end.x, line.position.y).length(), Vector2(line.position.x, line.end.y).length()))
+					if farthest > Wheel.OUTER: close.append(where + " is outside")
+	is_equal(close, [], "every name on a wheel has its place")
