@@ -306,7 +306,7 @@ func _go_back(seconds: float) -> Dictionary:
 	if _before.left > 0: return {}
 	var is_far := Exact.hypot(_before.x - body.x, _before.z - body.z) > ARRIVED
 	# There's no walking up onto a log
-	var can_reach := Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
+	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
 	if is_far and can_reach and _before.left > -BACK_SECONDS: return _before
 	heading = _before.yaw
 	is_calm = true
@@ -398,7 +398,7 @@ func find_neighbor() -> void:
 		var distance := Vector2(at.x - here.x, at.z - here.z).length()
 		var is_known: bool = id == neighbor.get("id")
 		if distance > (FAR if is_known else NEAR) or absf(at.y - here.y) > SAME_LEVEL or other.animal.emote == &"hug": continue
-		var food: Dictionary = other.skewer.ready if is_free and treat.get("from") == id else {}
+		var food: Dictionary = other.skewer.offers if is_free and treat.get("from") == id else {}
 		# Whoever holds something out to the player comes first
 		var rank := -1.0 if is_known and keeps_neighbor else (0.0 if food else distance)
 		if rank >= least: continue
@@ -687,7 +687,7 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 func _stay(seconds: float) -> void:
 	leave_plans()
 	speed = 0.0
-	var kept := table.keep(body, yaw, seconds, controls)
+	var kept := table.keep(body, yaw, seconds, controls.take_jump(), controls.direction())
 	yaw = kept.yaw
 	if not body.grounded: me.animal.stop_looping()
 	# The camera is behind them when they look up from the board

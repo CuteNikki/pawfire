@@ -200,6 +200,12 @@ static func grown(its_size: StringName, its_seed: int, progress := Callable(), m
 	return land
 
 
+## The same for one that's in a file already, as everyone's camp is. Those take no time at all.
+static func found(its_size: StringName, its_seed: int, progress := Callable()) -> Land:
+	var land := LandFile.read(its_size, its_seed)
+	return land if land else await grown(its_size, its_seed, progress)
+
+
 static func is_land_seed(value: Variant) -> bool:
 	return (value is int or (value is float and value == floorf(value))) and value >= 0 and value < LAND_SEEDS
 
@@ -442,13 +448,20 @@ func at_camp(x: float, z: float) -> Point:
 	return Point.new().beside(heading, z * _plan.wider, x * _plan.wider)
 
 
-## Puts something where `near` finds it.
-func _sort(prop: Prop) -> void:
-	# Its size, and that of a player who walks into it
-	var reach := maxf(prop.radius, 2.5 * prop.scale) + 0.5
-	for column in range(floori((prop.x - reach) / NEARBY), floori((prop.x + reach) / NEARBY) + 1):
-		for row in range(floori((prop.z - reach) / NEARBY), floori((prop.z + reach) / NEARBY) + 1):
-			_nearby[(row + _cells_from) * _cells + column + _cells_from].append(prop)
+## Puts everything where `near` finds it.
+func _sort_props() -> void:
+	_nearby.resize(_cells * _cells)
+	_nearby.fill(NOTHING)
+	for prop in props:
+		# Its size, and that of a player who walks into it
+		var reach := maxf(prop.radius, 2.5 * prop.scale) + 0.5
+		for column in range(floori((prop.x - reach) / NEARBY), floori((prop.x + reach) / NEARBY) + 1):
+			for row in range(floori((prop.z - reach) / NEARBY), floori((prop.z + reach) / NEARBY) + 1):
+				var i := (row + _cells_from) * _cells + column + _cells_from
+				if _nearby[i].is_empty():
+					var close: Array[Prop] = [prop]
+					_nearby[i] = close
+				else: _nearby[i].append(prop)
 
 
 ## Finds out where there are planks.

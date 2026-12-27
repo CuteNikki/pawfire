@@ -24,6 +24,7 @@ var _name: String
 var _failed := 0
 var _compared := 0
 var _worst := 0.0
+var _coast_tolerance := TOLERANCE
 
 
 func _init() -> void:
@@ -64,11 +65,11 @@ func _fail(what: String) -> void:
 	if _failed <= 40: print('%s: %s' % [_name, what])
 
 
-func _is_same(what: String, found: float, expected: float) -> bool:
+func _is_same(what: String, found: float, expected: float, tolerance := TOLERANCE) -> bool:
 	_compared += 1
 	var off := absf(found - expected)
-	if off <= TOLERANCE:
-		_worst = maxf(_worst, off)
+	if off <= tolerance:
+		if tolerance == TOLERANCE: _worst = maxf(_worst, off)
 		return true
 	if found == expected: return true
 	_fail('%s is %s instead of %s' % [what, String.num(found, 12), String.num(expected, 12)])
@@ -122,6 +123,18 @@ func _check_sums() -> void:
 
 func _check_land() -> void:
 	var land := Land.new(StringName(_about.size), int(_about.seed))
+	_compare_land(land)
+	var kept := LandFile.read(land.size, land.seed)
+	if not kept: return
+	print('%s once more, out of its file' % _name)
+	if kept.terrain_corners() != land.terrain_corners(): _fail('the file has another ground')
+	if kept.bare_corners() != land.bare_corners(): _fail('the file has other bare ground')
+	_coast_tolerance = LandFile.COAST_STEP
+	_compare_land(kept)
+	_coast_tolerance = TOLERANCE
+
+
+func _compare_land(land: Land) -> void:
 	var character: Dictionary = _about.character
 	if [String(land.character.shape), String(land.character.woods), String(land.character.hills)] \
 		!= [character.shape, character.woods, character.hills]: _fail('another character')
@@ -254,7 +267,8 @@ func _check_points(land: Land) -> void:
 		]
 		for i in found.size():
 			if wrong.get(i, 0) >= 3: continue
-			if not _is_same('%s at %.3f, %.3f' % [ASKED[i], x, z], found[i], expected[k + 3 + i]): wrong[i] = wrong.get(i, 0) + 1
+			var tolerance := TOLERANCE if i else _coast_tolerance
+			if not _is_same('%s at %.3f, %.3f' % [ASKED[i], x, z], found[i], expected[k + 3 + i], tolerance): wrong[i] = wrong.get(i, 0) + 1
 
 
 func _check_walks(land: Land, extras: Extras) -> void:
