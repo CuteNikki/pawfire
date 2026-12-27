@@ -100,6 +100,8 @@ var _bank := 0.0
 var _bank_at := Vector3.ZERO
 var _stream := 0.0
 var _flames := Vector3.ZERO
+# Whether any fire burns at all. Without one, `_flames` is where the last one went out.
+var _burns := false
 var _tented := 0.0
 # How much the river flows at each of its bends, for the island they belong to
 var _flows: PackedFloat32Array
@@ -134,6 +136,7 @@ func _look(ears: Vector3) -> void:
 	_look_for_sea(ears)
 	_look_for_river(ears)
 	var fire := Here.burning_near(ears.x, ears.z)
+	_burns = fire != null
 	if fire: _flames = Vector3(fire.x, land.terrain_height(fire.x, fire.z), fire.z)
 
 # The closer the beach is, the louder, and from where the water is, or the land for someone out on it
@@ -189,7 +192,8 @@ func _flow(seconds: float) -> void:
 	_river.set_volume(_stream, _bank_at)
 
 func _burn(ears: Vector3) -> void:
-	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]), _flames)
+	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]) if _burns else 0.0, _flames)
+	if not _burns: return
 	_hiss()
 	var drops := floori(SharedTime.exact / SIZZLES)
 	if drops == _drops: return
