@@ -26,14 +26,14 @@ const PAGE := "JSON.stringify((() => {
 const STAY_AWAKE := "navigator.wakeLock?.request('screen').then((lock) => { window.pawfireAwake = lock; }, () => {});"
 const MAY_SLEEP := "window.pawfireAwake?.release(); delete window.pawfireAwake;"
 
-# { program, card, api, threads, memory in GB, screen, hertz or 0, ratio, touch, isSecure, build, loading }. `loading` has when the engine
-# began and when there was an island, in ms since the page was opened, and how many files and MB came for that.
+# { program, is_page, card, api, threads, memory in GB or 0, screen, hertz or 0, ratio, touch, isSecure, build, loading }. `loading` has
+# when there was an island, in ms since it was started, and in browsers when the engine began and how many files and MB came for that.
 static func read() -> Dictionary:
 	var made := FileAccess.get_file_as_string(BUILD) if FileAccess.file_exists(BUILD) else "not exported"
 	var about := {
 		program = "%s %s, Godot %s" % [OS.get_distribution_name(), OS.get_version(), Engine.get_version_info().string],
-		card = "%s %s" % [RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()],
-		api = RenderingServer.get_video_adapter_api_version(), threads = OS.get_processor_count(), memory = roundi(OS.get_memory_info().physical / MEGABYTE / 1024),
+		is_page = OS.has_feature("web"), card = card_name(RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()),
+		api = RenderingServer.get_video_adapter_api_version(), threads = OS.get_processor_count(), memory = Computer.built_in(OS.get_memory_info().physical / MEGABYTE),
 		screen = [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], hertz = maxf(0, DisplayServer.screen_get_refresh_rate()), ratio = Ui.density, touch = Ui.is_coarse, isSecure = true,
 		processor = OS.get_processor_name(), driver = " ".join(OS.get_video_adapter_driver_info()), loading = { engine = 0.0, island = FrameReport.arrived_after, files = 0, loaded = 0.0 },
 	}
@@ -47,6 +47,9 @@ static func read() -> Dictionary:
 		about.processor = ""
 	about.build = made
 	return about
+
+# Most cards have their maker in their name already
+static func card_name(maker: String, name: String) -> String: return name if name.to_lower().begins_with(maker.to_lower()) else "%s %s" % [maker, name]
 
 static func stay_awake(on: bool) -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval(STAY_AWAKE if on else MAY_SLEEP, true)

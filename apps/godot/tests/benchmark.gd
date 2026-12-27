@@ -69,7 +69,7 @@ func _report(scenes: Array) -> Dictionary:
 	return {
 		at = "2026-12-27 12:00", settings = Settings.usual, page = [1280, 720], pixels = [1280, 720], sharpness = 1.0, empty = FrameSums.of(_frames([16.7, 16.7]), 16.7), refresh = 16.7,
 		machine = {
-			program = "Chrome", card = "A card", api = "WebGL 2.0", threads = 8, memory = 8, processor = "", screen = [1280, 720], ratio = 1.0, touch = false, isSecure = true, build = "today",
+			program = "Chrome", is_page = true, card = "A card", api = "WebGL 2.0", threads = 8, memory = 8, processor = "", screen = [1280, 720], ratio = 1.0, touch = false, isSecure = true, build = "today",
 			loading = { engine = 900.0, island = 2500.0, files = 6, loaded = 30.0 },
 		},
 		scenes = scenes, qualities = [], costs = [{ name = "sea", saves = 0.4, apart = 0.1 }], errors = [], stopped = {},
@@ -89,6 +89,12 @@ func report() -> void:
 	is_true(_says(_report([_scene("Rain", smooth + smooth + smooth + smooth + smooth + [60.0])]), "stutters in \"Rain\""), "one that stutters")
 	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "for up to 240 ms at the beginning of \"Rain\""), "a change that takes long")
 	is_true(not "How the whole run went" in told, "nothing about the whole run")
+	is_true("computer: 8 threads, 8 GB or more, mouse, https\n" in told and "engine began after 900 ms" in told, "a browser")
+	var program := _report([_scene("Rain", smooth, { computer = { memory = 900.0, used = 11264.0, room = 31719.0 } })])
+	program.machine.merge({ is_page = false, processor = "A processor", memory = 32 }, true)
+	var says := BenchmarkReport.text(program)
+	is_true("computer: A processor, 8 threads, 32 GB, mouse\n" in says and "900 MB of RAM, 11.0 of 32 GB with all other programs" in says and "loading: island there after 2500 ms\n" in says, "a program")
+	is_equal([Machine.card_name("NVIDIA", "NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2"), Machine.card_name("Intel", "Mesa Graphics")], ["NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2", "Intel Mesa Graphics"], "a card")
 	var other := _report([_scene("Rain", smooth + smooth + [60.0], { computer = { all = 0.5, threads = 1.0 } })])
 	for i in 6: other.get_or_add("trace", []).append({ at = i + 1.0, scene = "Rain", fps = 60.0, worst = 17.0 + i, memory = 150.0, computer = { heat = 70.0, others = { "/opt/a/racer.exe": 0.3, "/usr/bin/kwin_wayland": 0.4 } if i % 2 else {} } })
 	is_true(_says(other, "racer.exe (15%) used your graphics card too") and not _says(other, "kwin"), "who else uses the graphics card")
