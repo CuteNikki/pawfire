@@ -42,7 +42,7 @@ func describe() -> Dictionary:
 	var heard := {}
 	for id in voice.heard: heard[id] = [voice.heard[id].talks, voice.heard[id].level, voice.heard[id].is_silenced]
 	return {
-		channels = voice.channels, heard = heard, party = voice.in_party.keys(), ears = [ears.x, ears.y], level = voice.my_level(), devices = voice.devices,
+		channels = voice.channels, heard = heard, party = voice.in_party.keys(), ears = [ears.x, ears.y], level = voice.my_level(), devices = voice.microphones,
 		chat = session.chat.lines.size(), frames = Engine.get_frames_per_second(), testing = voice.is_testing,
 	}
 
@@ -51,5 +51,5 @@ func leave(what: Dictionary) -> void: voice.leave(what.chat)
 func press(what: Dictionary) -> void: voice.press(what.chat, what.down)
 func update(what: Dictionary) -> void: session.update(what)
 func change(what: Dictionary) -> void: voice.change(what)
-func test(what: Dictionary) -> void: voice.test(what.on)
+func test(what: Dictionary) -> void: voice.try_microphone(what.on)
 func place(what: Dictionary) -> void: for id: String in what: there[id] = Vector3(what[id][0], what[id][1], what[id][2])
