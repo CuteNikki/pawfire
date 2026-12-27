@@ -43,6 +43,8 @@ export interface HowToPlay {
   side?: number;
   /** In how many seconds. */
   after?: number;
+  /** How much of its beginning is left out, in seconds. */
+  skip?: number;
 }
 
 /** A sound that goes on, such as rain. It's silent until it gets a volume. */
@@ -188,7 +190,7 @@ export class Sounds {
   }
 
   /** Plays a sound once, as another one of its kind than the last time. Without it being there yet, it's just not heard. */
-  play(name: SoundName, { volume = 1, pitch = 1, side = 0, after = 0 }: HowToPlay = {}) {
+  play(name: SoundName, { volume = 1, pitch = 1, side = 0, after = 0, skip = 0 }: HowToPlay = {}) {
     if (volume <= SMALL || isSilenced(name) || !this.isReady || !this.audio) return;
     const variants = this.cooked.get(name);
     const last = this.lastPlayed.get(name);
@@ -210,7 +212,7 @@ export class Sounds {
       this.playing--;
       panner.disconnect();
     });
-    source.start(context.currentTime + after);
+    source.start(context.currentTime + after, skip);
   }
 
   loop = (name: SoundName) => new Loop(this, name);

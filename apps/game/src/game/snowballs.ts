@@ -35,12 +35,22 @@ const RING = 0.17;
 const AROUND_FEET = 2.3;
 const AIM_COLOR = '#ff9d4d';
 
+/** One that comes closer is heard this long before it's closest, in seconds. That's when its sound is the loudest. */
+const COMING = 0.55;
+/** Those that don't get this much closer aren't, in metres, and from which side it comes is how it was so long before, in seconds. */
+const CLOSER = 1.5;
+const BEFORE = 0.15;
+/** How exactly it's worked out when one is closest, in seconds. */
+const STEP = 0.02;
+
 interface Flying {
   id: string;
   thrown: Throw;
   /** Below 0 until it leaves the paw. */
   time: number;
   end: { time: number; at: Place; hit: Hit };
+  /** Whether it was heard coming, or never will be. */
+  isHeard: boolean;
   mesh: THREE.Object3D;
 }
 
@@ -102,6 +112,17 @@ export function aim(
   return { velocity, target: null };
 }
 
+/** When one is closest to a spot from `since` on, in seconds after it left the paw, and how far away it is then, in metres. */
+export function closestTo({ x, y, z }: Place, thrown: Throw, since: number, until: number) {
+  let closest = { time: since, away: Infinity };
+  for (let time = since; time <= until; time += STEP) {
+    const at = flightAt(thrown, time);
+    const away = Math.hypot(at.x - x, at.y - y, at.z - z);
+    if (away < closest.away) closest = { time, away };
+  }
+  return closest;
+}
+
 /** Whether a ball at a spot touches someone. */
 function touches({ x, y, z }: Place, { cat }: Target) {
   const { position } = cat.root;
@@ -129,6 +150,8 @@ export class Snowballs {
   onLand: (at: Place, hit: Hit, way: THREE.Vector3) => void = () => {};
   /** One left a paw. */
   onThrow: (at: Place) => void = () => {};
+  /** Someone else's comes `from` somewhere and gets close to the player. The first `skip` seconds of that are over. */
+  onComing: (closest: Place, from: Place, skip: number) => void = () => {};
 
   constructor() {
     this.dots.frustumCulled = false;
@@ -142,7 +165,8 @@ export class Snowballs {
     const mesh = outlined(shapes().ball, snow, outline);
     mesh.visible = false;
     this.root.add(mesh);
-    this.flying.push({ id, thrown, time: -SNOWBALL.windUp, end: landingOf(land, thrown, others), mesh });
+    const end = landingOf(land, thrown, others);
+    this.flying.push({ id, thrown, time: -SNOWBALL.windUp, end, isHeard: false, mesh });
   }
 
   /** One of theirs hit someone, so it doesn't fly on. Returns the way it went. */
@@ -162,6 +186,18 @@ export class Snowballs {
     this.flying = this.flying.filter((one) => one !== ball);
   }
 
+  private listenFor(ball: Flying, ears: Place) {
+    const { thrown, end, time } = ball;
+    const since = Math.max(0, time);
+    const closest = closestTo(ears, thrown, since, end.time);
+    if (closest.time - time > COMING) return;
+    ball.isHeard = true;
+    const now = flightAt(thrown, since);
+    if (Math.hypot(now.x - ears.x, now.y - ears.y, now.z - ears.z) - closest.away < CLOSER) return;
+    const from = flightAt(thrown, Math.max(0, closest.time - BEFORE));
+    this.onComing(flightAt(thrown, closest.time), from, COMING - (closest.time - time));
+  }
+
   clear() {
     for (const ball of this.flying) this.remove(ball);
     this.preview(null, []);
@@ -172,6 +208,8 @@ export class Snowballs {
     for (const ball of this.flying) {
       const before = ball.time;
       ball.time += seconds;
+      const me = targets.get(mine);
+      if (me && ball.id !== mine && !ball.isHeard) this.listenFor(ball, me.cat.root.position);
       if (ball.time < 0) continue;
       if (before < 0) this.onThrow(ball.thrown.from);
       const until = Math.min(ball.time, ball.end.time);

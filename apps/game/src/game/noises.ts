@@ -12,9 +12,9 @@ import { DEPTHS } from './wet';
 
 /**
  * From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, and of a snowball
- * that lands, which is up to 27 metres from whoever threw it.
+ * that lands, which is up to 27 metres from whoever threw it, and of one that flies past.
  */
-const REACH = { steps: 13, usual: 18, splash: 28, snowball: 45, torch: 7 };
+const REACH = { steps: 13, usual: 18, splash: 28, snowball: 45, passing: 8, torch: 7 };
 /** How loud someone's own steps are next to those of others, as they hear them all the time. */
 const OWN = 0.75;
 /** Someone runs this fast, in m/s. */
@@ -171,6 +171,12 @@ export class Noises {
   /** Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on someone or on something. */
   snow(place: Place, what: keyof typeof SNOW_SOUNDS) {
     this.at(place, SNOW_SOUNDS[what], what === 'breaks' || what === 'hits' ? REACH.snowball : REACH.usual);
+  }
+
+  /** Someone else's snowball comes `from` somewhere, and is `closest` in a moment. The first `skip` seconds of it are over. */
+  comes(closest: Place, from: Place, skip: number) {
+    const { volume } = heardFrom(this.ears, closest, REACH.passing);
+    sounds.play('snowComes', { volume, side: heardFrom(this.ears, from, REACH.passing).side, skip });
   }
 
   piece(at: Place, how: keyof typeof PIECES) {

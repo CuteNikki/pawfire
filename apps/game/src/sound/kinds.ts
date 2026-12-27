@@ -25,6 +25,7 @@ export const SOUND_KINDS = {
     'snowThrow',
     'snowBreaks',
     'snowHits',
+    'snowComes',
   ],
   bell: ['bell'],
   plants: ['rustle'],

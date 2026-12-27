@@ -684,6 +684,7 @@ const RECIPES = {
   snowThrow: { group: 'world', level: 0.1, varies: 0.08, files: recordings('snowThrow', 6) },
   snowBreaks: { group: 'world', level: 0.38, varies: 0.08, files: recordings('snowBreaks', 6) },
   snowHits: { group: 'world', level: 0.46, varies: 0.08, files: recordings('snowHits', 6) },
+  snowComes: { group: 'world', level: 0.26, varies: 0.08, files: recordings('snowComes', 5) },
 } as const satisfies Record<string, Made | Recorded>;
 
 export type SoundName = keyof typeof RECIPES;

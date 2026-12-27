@@ -504,6 +504,7 @@ export class Game {
     this.splashes.onPlop = (at, size) => this.noises.plop(at, size);
     this.splashes.onJumpIn = (at, depth, strength) => this.noises.jumpIn(at, depth, strength);
     this.snowballs.onThrow = (at) => this.noises.snow(at, 'throw');
+    this.snowballs.onComing = (closest, from, skip) => this.noises.comes(closest, from, skip);
     this.snowballs.onHit = (to) => {
       this.send({ type: 'splat', to });
       this.splat(this.myId, to);
