@@ -498,6 +498,15 @@ export const THICKNESS: Record<Clothes, number> = {
   overalls: 0.018,
 };
 
+/** The same for the fur at the root of a tail, which comes out of them. */
+export const TAIL_OUT: Record<Clothes, number> = {
+  none: 0,
+  shirt: 0.018,
+  sweater: 0.026,
+  raincoat: 0.045,
+  overalls: 0.018,
+};
+
 /** What there is to do to have all hats and clothes ready. */
 export const wardrobeTasks = () => [
   ...(Object.keys(COVERING) as (keyof typeof COVERING)[]).map((hat) => () => hatShape(hat, 'cat')),

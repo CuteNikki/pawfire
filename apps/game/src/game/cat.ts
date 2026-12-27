@@ -57,6 +57,7 @@ import {
   SOLES,
   stretchJoint,
   stretchJoints,
+  TAIL,
   tailOf,
   TALLER,
 } from './cat-shapes';
@@ -81,7 +82,7 @@ import { DONE, snack, snackingFace, type Snacking } from './skewer';
 import { Pelted, playInSnow, snowyFace, type Snowing } from './snow';
 import { Tail } from './tail';
 import { jointOutline, outline, OUTLINE_WIDTH, outlined } from './toon';
-import { earRoom, garmentShape, hatShape, headWith, sleeveShape, THICKNESS } from './wardrobe';
+import { earRoom, garmentShape, hatShape, headWith, sleeveShape, TAIL_OUT, THICKNESS } from './wardrobe';
 import { Wet } from './wet';
 import { WHOLE_FROM, WholeCat, type WholePart } from './whole-cat';
 
@@ -206,6 +207,7 @@ const BONES = ['hips', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'ch
 const ON_CHEST = ['head', 'leftArm', 'rightArm'] as const;
 const ON_HIPS = ['chest', 'leftLeg', 'rightLeg'] as const;
 
+const [TAIL_ROOT = JOINTS.hips] = TAIL;
 const NECK = new THREE.Vector3(...JOINTS.head).sub(new THREE.Vector3(...JOINTS.chest));
 const SHOULDERS = {
   leftArm: new THREE.Vector3(...JOINTS.leftArm).sub(new THREE.Vector3(...JOINTS.chest)),
@@ -638,6 +640,7 @@ export class Cat {
     clothesFabric.set(look.clothesColor, look.clothesPattern, look.clothesMark);
     this.crown = headWith(look.hat, look.species);
     this.head.fit(earRoom(look.hat, look.species));
+    this.tail.bones[0]?.position.setZ(TAIL_ROOT[2] - JOINTS.hips[2] - TAIL_OUT[look.clothes]);
     hat.clear();
     if (look.hat !== 'none' && hatFabric.materials.hat) {
       hat.add(outlined(hatShape(look.hat, look.species), hatFabric.materials.hat, outline));
