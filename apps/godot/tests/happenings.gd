@@ -7,7 +7,16 @@ const HOPS := 10.0
 const PEOPLE := 40
 # When it is, on the server's clock in seconds
 const BEGINS := 1790000000.0
-const LASTS := 6.0
+const LASTS := 14.0
+# At least so many of all those react to something
+const SOME := 3
+# In how many crowds, one after the other, they are counted, and how many of them do something about it at once, at most: a share of
+# all, and more than that only if it's this few
+const CROWDS := 8
+const COUNTED: Array[int] = [2, 10, 30, 60]
+const AT_ONCE := 9
+const FEW := 3
+const A_THIRD := 0.45
 # How closely the times have to agree when both were told about it at another moment, in seconds
 const CLOSE := 0.05
 
@@ -41,18 +50,19 @@ func run() -> void:
 	for kind: StringName in [&"ghost", &"fireworks", &"aurora"]: _shows(kind)
 	_moves()
 	_is_in_order()
+	_is_crowded()
 	_is_calm()
 
-func _watcher(step: float, late: float) -> Watcher:
+func _watcher(step: float, late: float, count := PEOPLE) -> Watcher:
 	var one := Watcher.new()
 	one.step = step
 	one.late = late
-	for i in PEOPLE:
+	for i in count:
 		var avatar := Avatar.new(look, "someone")
 		root.add_child(avatar)
 		avatar.animal.set_who("person %d" % i)
 		# All around it, out of the way of each other
-		var turn := TAU * i / PEOPLE
+		var turn := TAU * i / count
 		avatar.pose.x = sin(turn) * 5.0
 		avatar.pose.z = cos(turn) * 5.0
 		avatar.pose.grounded = true
@@ -89,9 +99,9 @@ func _agree(what: StringName, watchers: Array[Watcher]) -> void:
 		is_near(b[id][4], a[id][4], "%s: %s does it for as long on both" % [what, id], 1e-6)
 		begins.append(a[id][3])
 		ways["%s %s" % [a[id][0], a[id][1]]] = true
-	is_true(a.size() > PEOPLE * 0.2, "%s: some react, %d of %d" % [what, a.size(), PEOPLE])
+	is_true(a.size() >= SOME, "%s: some react, %d of %d" % [what, a.size(), PEOPLE])
 	is_true(a.size() < PEOPLE, "%s: some don't, %d of %d" % [what, a.size(), PEOPLE])
-	is_true(ways.size() > 1, "%s: they don't all do the same" % what)
+	is_true(ways.size() > 1 or a.size() <= FEW + 1, "%s: they don't all do the same" % what)
 	begins.sort()
 	is_true(begins and begins[-1] - begins[0] > 0.2, "%s: they don't begin at once" % what)
 
@@ -126,6 +136,24 @@ func _moves() -> void:
 	watcher.go(BEGINS + 3.7)
 	is_true(watcher.people.values().all(func(avatar: Avatar) -> bool: return not avatar.animal.notice), "and stop as soon as they move")
 	_free([watcher] as Array[Watcher])
+
+# Never all of them at once, however many there are
+func _is_crowded() -> void:
+	for count in COUNTED:
+		for kind: StringName in Happenings.KINDS:
+			var watcher := _watcher(0.1, 0.0, count)
+			var most := 0
+			for crowd in CROWDS:
+				watcher.awareness = Awareness.new()
+				var happenings := watcher.awareness.happenings
+				var begins := BEGINS + crowd * 731.0
+				if "every" in Happenings.KINDS[kind]: happenings.shows[kind] = func(_one: Avatar, _at: float) -> Happenings.Sight: return Happenings.Sight.new(Vector3(0, 1, 0))
+				else: happenings.happen(kind, "it %d" % crowd, begins, _find, watcher.people)
+				for i in int(LASTS / watcher.step):
+					watcher.go(begins + i * watcher.step)
+					most = maxi(most, watcher.people.values().filter(func(one: Avatar) -> bool: return one.animal.notice and one.animal.notice.lasts > 0.0).size())
+			is_true(most <= AT_ONCE and most <= maxf(FEW, ceilf(count * A_THIRD)), "%s: %d of %d at once" % [kind, most, count])
+			_free([watcher] as Array[Watcher])
 
 # Of two things at once it's the same one on both screens, also when they heard of them the other way round
 func _is_in_order() -> void:

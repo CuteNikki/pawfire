@@ -7,12 +7,13 @@ extends RefCounted
 #   happenings.happen(&"bird", "bird 3 1041", since, find, people)   # once for each. `find.call(who)` is where it is for an avatar, or null.
 #   happenings.shows[&"ghost"] = see                                 # what goes on for longer: `see.call(who, at)` returns a `Sight`, or null
 
-# For each kind: which share of people reacts to it, from how far away, in metres, how long after it, and for how long, in seconds,
-# how much it matters next to `Awareness.SIGHTS`, and what they do about it and feel, with how likely that is. What goes on for
-# longer has `every`: each of them may look up once in so many seconds.
+# For each kind: which share of people would react to it, and how many of those in one place do at most, from how far away, in metres,
+# how long after it, and for how long, in seconds, how much it matters next to `Awareness.SIGHTS`, and what they do about it and
+# feel, with how likely that is. What goes on for longer has `every`: each of them may look up once in so many seconds. With `later`
+# that share of them only looks because the others do.
 const KINDS := {
 	# One takes off close by
-	&"bird": { share = 0.75, far = 9.0, after = Vector2(0.08, 0.9), lasts = Vector2(1.3, 3.2), weight = 4, ways = [
+	&"bird": { share = 0.75, most = 4, later = 0.4, far = 9.0, after = Vector2(0.08, 0.9), lasts = Vector2(1.3, 3.2), weight = 4, ways = [
 		[0.45, &"", &"curious"], [0.2, &"leans", &"wonder"], [0.15, &"points", &"delighted"], [0.2, &"backs off", &"startled"],
 	] },
 	&"butterfly": { share = 0.6, far = 2.8, every = 15.0, lasts = Vector2(2.2, 5.0), weight = 2, ways = [
@@ -29,32 +30,40 @@ const KINDS := {
 		[0.75, &"", &"wonder"], [0.15, &"points", &"wonder"], [0.1, &"leans", &"glad"],
 	] },
 	# Right off the beach, or further out
-	&"lightning": { share = 0.92, far = INF, after = Vector2(0.02, 0.4), lasts = Vector2(1.2, 2.8), weight = 9, ways = [
+	&"lightning": { share = 0.92, most = 7, later = 0.35, far = INF, after = Vector2(0.02, 0.7), lasts = Vector2(1.2, 2.8), weight = 9, ways = [
 		[0.35, &"backs off", &"startled"], [0.25, &"ducks", &"spooked"], [0.2, &"hides", &"spooked"], [0.1, &"", &"startled"], [0.1, &"", &"wonder"],
 	] },
-	&"flash": { share = 0.45, far = INF, after = Vector2(0.15, 1.2), lasts = Vector2(1.2, 2.6), weight = 4, ways = [
+	&"flash": { share = 0.45, most = 4, later = 0.3, far = INF, after = Vector2(0.15, 1.2), lasts = Vector2(1.2, 2.6), weight = 4, ways = [
 		[0.6, &"", &"wonder"], [0.25, &"", &"curious"], [0.15, &"ducks", &"spooked"],
 	] },
 	# Someone new
-	&"arrives": { share = 0.7, far = 11.0, after = Vector2(0.2, 1.5), lasts = Vector2(1.6, 3.4), weight = 5, ways = [
+	&"arrives": { share = 0.7, most = 3, later = 0.3, far = 11.0, after = Vector2(0.2, 1.8), lasts = Vector2(1.6, 3.4), weight = 5, ways = [
 		[0.45, &"", &"glad"], [0.3, &"", &"curious"], [0.15, &"leans", &"glad"], [0.1, &"hops", &"delighted"],
 	] },
 	# It begins, and it's over
-	&"rain": { share = 0.7, far = INF, after = Vector2(0.4, 6.0), lasts = Vector2(1.7, 3.2), weight = 4, ways = [
+	&"rain": { share = 0.7, most = 6, far = INF, after = Vector2(0.4, 9.0), lasts = Vector2(1.7, 3.2), weight = 4, ways = [
 		[0.35, &"feels", &"curious"], [0.35, &"", &"grumbles"], [0.2, &"", &"wonder"], [0.1, &"hops", &"glad"],
 	] },
-	&"snow": { share = 0.75, far = INF, after = Vector2(0.4, 6.0), lasts = Vector2(1.8, 3.8), weight = 4, ways = [
+	&"snow": { share = 0.75, most = 7, far = INF, after = Vector2(0.4, 10.0), lasts = Vector2(1.8, 3.8), weight = 4, ways = [
 		[0.35, &"feels", &"wonder"], [0.4, &"", &"wonder"], [0.25, &"hops", &"delighted"],
 	] },
-	&"blizzard": { share = 0.8, far = INF, after = Vector2(0.3, 5.0), lasts = Vector2(1.5, 3.0), weight = 4, ways = [
+	&"blizzard": { share = 0.8, most = 6, far = INF, after = Vector2(0.3, 7.0), lasts = Vector2(1.5, 3.0), weight = 4, ways = [
 		[0.6, &"", &"grumbles"], [0.4, &"ducks", &"spooked"],
 	] },
-	&"clears": { share = 0.5, far = INF, after = Vector2(1.0, 9.0), lasts = Vector2(1.6, 3.4), weight = 3, ways = [
+	&"clears": { share = 0.5, most = 5, far = INF, after = Vector2(1.0, 11.0), lasts = Vector2(1.6, 3.4), weight = 3, ways = [
 		[0.6, &"", &"glad"], [0.25, &"", &"wonder"], [0.15, &"hops", &"glad"],
 	] },
 }
 # From this share of how far it can be noticed on, fewer do
 const FADES_FROM := 0.6
+# Who is this close together, in metres, is in one place. One of them reacts, and one more for every so many there.
+const TOGETHER := 12.0
+const ONE_IN := 4
+# What goes on for longer has no more than this share of those in one place looking at once, on average, and no more than so many
+const LOOKING := 0.17
+const LOOKING_MOST := 1.8
+# How long it takes until someone looks where the others do, in seconds
+const LATER := Vector2(1.4, 5.0)
 # Some always react to a kind of thing in the way they are, and it's up to chance otherwise
 const IS_USUAL := 0.6
 # Whoever is only made now may still have to know about what happened so many seconds ago
@@ -148,34 +157,82 @@ func update(now: float, people: Dictionary) -> void:
 			var turn := floori(now / every + sooner)
 			if turns.get(kind) == turn: continue
 			turns[kind] = turn
-			_look_up(kind, id, people[id], turn, (turn - sooner) * every)
+			_look_up(kind, id, people, turn, (turn - sooner) * every)
 
 func _tell(one: Recent, people: Dictionary) -> void:
 	if one.known.size() == people.size(): return
-	for id: String in people:
+	var way: Dictionary = KINDS[one.kind]
+	for id in _choose(one, people):
 		if id in one.known: continue
-		one.known[id] = true
-		var way: Dictionary = KINDS[one.kind]
 		var after := _pick(way.after, [id, one.key, "after"])
-		_decide(one.kind, one.key, id, people[id], one.since + after, one.find, one.spot)
+		var is_later: bool = Rounds.chance_of([id, one.key, "later"]) < way.get("later", 0.0)
+		if is_later: after += _pick(LATER, [id, one.key, "how much later"])
+		_react(one.kind, one.key, id, one.since + after, one.find, is_later)
+	for id: String in people: one.known[id] = true
 
-func _look_up(kind: StringName, id: String, one: Avatar, turn: int, begins: float) -> void:
+# Who of all of them reacts. It's everyone's turn in an order that's up to chance, until there are enough in their place: nobody has to
+# know which of them were there first.
+func _choose(one: Recent, people: Dictionary) -> Array[String]:
+	var way: Dictionary = KINDS[one.kind]
+	var order: Array[String] = []
+	var chances: Dictionary[String, float] = {}
+	for id: String in people:
+		var chance := Rounds.chance_of([id, one.key])
+		if chance >= way.share: continue
+		chances[id] = chance
+		order.append(id)
+	order.sort_custom(func(a: String, b: String) -> bool: return chances[a] < chances[b])
+	var everyone := PackedVector2Array()
+	for id: String in people: everyone.append(_place(people[id]))
+	var chosen: Array[String] = []
+	var places := PackedVector2Array()
+	for id in order:
+		if chances[id] >= way.share * _nearness(way, people[id], one.find, one.spot): continue
+		var at := _place(people[id])
+		var others := _count(places, at, way.most)
+		if others >= way.most or (others and _count(everyone, at, others * ONE_IN) < others * ONE_IN): continue
+		chosen.append(id)
+		places.append(at)
+	return chosen
+
+static func _place(one: Avatar) -> Vector2: return Vector2(one.at().x, one.at().z)
+
+# How many of them are together with someone there, up to as many as matter
+static func _count(places: PackedVector2Array, at: Vector2, most: int) -> int:
+	var count := 0
+	for place in places:
+		if place.distance_squared_to(at) > TOGETHER * TOGETHER: continue
+		count += 1
+		if count == most: break
+	return count
+
+# From 1 right there to 0 where nobody notices it anymore
+static func _nearness(way: Dictionary, one: Avatar, find: Callable, spot: Variant) -> float:
+	if way.far == INF: return 1.0
+	var at: Variant = spot if spot != null else find.call(one)
+	if at == null: return 0.0
+	return 1.0 - smoothstep(FADES_FROM, 1.0, Vector2(at.x, at.z).distance_to(_place(one)) / way.far)
+
+func _look_up(kind: StringName, id: String, people: Dictionary, turn: int, begins: float) -> void:
 	var key := "%s %d" % [kind, turn]
 	var way: Dictionary = KINDS[kind]
 	# Before looking for one, as most of the time there's no need to
-	if Rounds.chance_of([id, key]) >= way.share: return
+	var chance := Rounds.chance_of([id, key])
+	if chance >= way.share: return
+	# In a crowd each of them looks less often
+	var one: Avatar = people[id]
+	var everyone := PackedVector2Array()
+	for other: Avatar in people.values(): everyone.append(_place(other))
+	var near := _count(everyone, _place(one), everyone.size())
+	var share := minf(way.share, minf(LOOKING, LOOKING_MOST / near) * way.every / ((way.lasts.x + way.lasts.y) / 2.0))
+	if chance >= share: return
 	var from: float = begins + Rounds.chance_of([id, key, "after"]) * (way.every - way.lasts.y)
 	var sight: Sight = shows[kind].call(one, from)
-	if sight: _decide(kind, key, id, one, from, sight.find, sight.at)
+	if sight and chance < share * _nearness(way, one, sight.find, sight.at): _react(kind, key, id, from, sight.find, false)
 
-func _decide(kind: StringName, key: String, id: String, one: Avatar, from: float, find: Callable, spot: Variant) -> void:
+# Whoever only looks because of the others doesn't do more than that
+func _react(kind: StringName, key: String, id: String, from: float, find: Callable, is_later: bool) -> void:
 	var way: Dictionary = KINDS[kind]
-	var share: float = way.share
-	if way.far < INF:
-		var at: Variant = spot if spot != null else find.call(one)
-		if at == null: return
-		share *= 1.0 - smoothstep(FADES_FROM, 1.0, Vector2(at.x - one.at().x, at.z - one.at().z).length() / way.far)
-	if Rounds.chance_of([id, key]) >= share: return
 	var its := Reaction.new()
 	its.kind = kind
 	its.key = key
@@ -190,6 +247,9 @@ func _decide(kind: StringName, key: String, id: String, one: Avatar, from: float
 		its.feeling = one_way[2]
 		left -= one_way[0]
 		if left < 0.0: break
+	if is_later:
+		its.manner = &""
+		its.feeling = &"curious"
 	_reactions.get_or_add(id, []).append(its)
 
 static func _pick(limits: Vector2, about: Array) -> float: return lerpf(limits.x, limits.y, Rounds.chance_of(about))
