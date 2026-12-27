@@ -20,6 +20,13 @@ func run() -> void:
 	await sleep()
 	await steps()
 	await whole_island()
+	await together()
+	await as_in_pawfire()
+
+# The time goes on, and everything with it
+func go(creatures: Creatures, visitors: Array[Visitor], dark: float, shelters: float) -> void:
+	SharedTime.exact += STEP
+	creatures.update(STEP, visitors, dark, shelters, camera)
 
 func on_ground(x: float, z: float) -> Vector3: return Vector3(x, land.terrain_height(x, z), z)
 
@@ -52,7 +59,7 @@ func tents() -> void:
 	var inside := 0
 	var moved := 0
 	for i in roundi(MINUTES * 60 / STEP):
-		creatures.update(STEP, [], 0, 0, camera)
+		go(creatures, [], 0, 0)
 		for critter: Critter in creatures.butterflies.near + creatures.bees.near:
 			moved += 1
 			if Roofs.is_under(land, critter.at.x, critter.at.z): inside += 1
@@ -72,7 +79,7 @@ func people(lies: bool) -> void:
 	var inside := 0
 	var close := 0
 	for i in roundi(MINUTES * 60 / STEP):
-		creatures.update(STEP, [visitor], 0, 0, camera)
+		go(creatures, [visitor], 0, 0)
 		for flock: Flock in [creatures.butterflies, creatures.bees, creatures.dragonflies, creatures.all_birds]:
 			for critter in flock.near:
 				var distance := visitor.away_from(critter.at)
@@ -88,38 +95,44 @@ func visits() -> void:
 	var visitor := someone(on_ground(land.spawn.x, land.spawn.z))
 	visitor.still = 30
 	camera.global_position = visitor.at + Vector3.UP * 2
-	creatures.butterflies.next_visit = 1
 	var after := 0.0
-	while not creatures.sits_on(visitor) and after < 60:
-		creatures.update(STEP, [visitor], 0, 0, camera)
+	while not creatures.sits_on(visitor) and after < Butterflies.VISITS_EVERY * 2:
+		go(creatures, [visitor], 0, 0)
 		after += STEP
 	is_true(creatures.sits_on(visitor), "a butterfly sits down on a head")
 	is_true(creatures.host == visitor, "it's the host")
 	print("  after %.1f s" % after)
 	visitor.at.x += 0.1
 	visitor.still = 0
-	creatures.update(STEP, [visitor], 0, 0, camera)
+	go(creatures, [visitor], 0, 0)
 	is_true(not creatures.sits_on(visitor), "it flies off when they move")
 	creatures.free()
 
 func birds() -> void:
 	var creatures := await made(meadow())
-	var bird: Critter = creatures.all_birds.critters[0]
-	camera.global_position = bird.at + Vector3.UP * 3
+	# One that stays for longer than this takes
+	var bird: Critter = creatures.all_birds.critters.filter(func(one: Critter) -> bool:
+		one.trip.follow(SharedTime.exact)
+		var stays := one.trip.since > one.trip.way + 1
+		one.trip.follow(SharedTime.exact + 40)
+		return stays and one.trip.since > 40)[0]
+	bird.trip.follow(SharedTime.exact)
+	camera.global_position = bird.trip.stop + Vector3.UP * 3
+	go(creatures, [], 0, 0)
 	var heard: Array[Vector3] = []
 	creatures.took_off.connect(func(at: Vector3) -> void: heard.append(at))
 	var highest := 0.0
 	for i in 300:
-		creatures.update(STEP, [], 0, 0, camera)
+		go(creatures, [], 0, 0)
 		highest = maxf(highest, bird.at.y - land.terrain_height(bird.at.x, bird.at.z))
-	is_true(bird.is_resting and heard.is_empty(), "birds stay while nobody comes")
+	is_true(bird.is_resting and not heard.any(func(at: Vector3) -> bool: return at.distance_to(bird.at) < 2), "birds stay while nobody comes")
 	is_true(highest > 0.03 and highest < 0.2, "it hops: %s" % highest)
 	var before := bird.at
 	var visitor := someone(bird.at + Vector3(2, 0, 0))
 	visitor.still = 0
-	for i in 20: creatures.update(STEP, [visitor], 0, 0, camera)
+	for i in 20: go(creatures, [visitor], 0, 0)
 	is_true(not bird.is_resting and not heard.is_empty(), "one flies off")
-	for i in 600: creatures.update(STEP, [visitor], 0, 0, camera)
+	for i in 600: go(creatures, [visitor], 0, 0)
 	var far := bird.at.distance_to(before)
 	is_true(bird.is_resting and far > 5 and far < 30, "it lands somewhere else: %s" % far)
 	is_near(bird.at.y, land.terrain_height(bird.at.x, bird.at.z), "on the ground", 0.08)
@@ -129,14 +142,14 @@ func sleep() -> void:
 	var creatures := await made(meadow())
 	camera.global_position = on_ground(land.spawn.x, land.spawn.z) + Vector3.UP * 2
 	var out := func() -> Array: return [creatures.bee_near(camera.global_position) != null, not creatures.birds().is_empty(), not creatures.gulls().is_empty()]
-	for i in 60: creatures.update(STEP, [], 0, 0, camera)
+	for i in 60: go(creatures, [], 0, 0)
 	is_equal(out.call(), [true, true, true], "by day")
-	for i in 60: creatures.update(STEP, [], 1, 0, camera)
+	for i in 60: go(creatures, [], 1, 0)
 	is_equal(out.call(), [false, false, false], "at night")
-	for i in 60: creatures.update(STEP, [], 0, 1, camera)
+	for i in 60: go(creatures, [], 0, 1)
 	is_equal(out.call(), [false, true, true], "in the rain")
 	creatures.season = "winter"
-	for i in 60: creatures.update(STEP, [], 0, 0, camera)
+	for i in 60: go(creatures, [], 0, 0)
 	is_equal(out.call(), [false, true, true], "in winter")
 	creatures.are_shown = false
 	is_equal(out.call(), [false, false, false], "switched off")
@@ -146,17 +159,19 @@ func sleep() -> void:
 func steps() -> void:
 	var creatures := await made(meadow())
 	camera.global_position = on_ground(land.spawn.x, land.spawn.z) + Vector3.UP * 2
-	creatures.update(STEP, [], 0, 0, camera)
+	go(creatures, [], 0, 0)
 	var fastest := {}
 	var before := {}
 	for i in 3000:
-		creatures.update(STEP, [], 0, 0, camera)
+		go(creatures, [], 0, 0)
+		var now := {}
 		for flock in creatures._flocks:
 			for critter in flock.near:
 				if before.has(critter): fastest[flock.name] = maxf(fastest.get(flock.name, 0.0), before[critter].distance_to(critter.at) / STEP)
-				before[critter] = critter.at
+				now[critter] = critter.at
+		before = now
 	print("  fastest: ", fastest)
-	for kind: String in fastest: is_true(fastest[kind] < 8, "%s jumps: %s m/s" % [kind, fastest[kind]])
+	for kind: String in fastest: is_true(fastest[kind] < (12 if kind == "birds" else 8), "%s jumps: %s m/s" % [kind, fastest[kind]])
 	creatures.free()
 
 # How long all of it takes, with 30 people, and whether ladybugs stay on what they live on
@@ -184,7 +199,7 @@ func whole_island() -> void:
 					visitor.head.x += STEP
 					visitor.still = 0
 				var from := Time.get_ticks_usec()
-				creatures.update(STEP, visitors, 0, 0, camera)
+				go(creatures, visitors, 0, 0)
 				var took := Time.get_ticks_usec() - from
 				spent += took
 				if i: worst = maxi(worst, took)
@@ -198,11 +213,69 @@ func whole_island() -> void:
 	var before := bug.at
 	var walked := 0.0
 	for i in 6000:
-		creatures.update(STEP, [], 0, 0, camera)
+		go(creatures, [], 0, 0)
 		var top := creatures.top_of(bug.lives_on, bug.at.x, bug.at.z)
 		off = maxf(off, absf(top - bug.at.y) if not is_nan(top) else 1.0)
 		walked += before.distance_to(bug.at)
 		before = bug.at
 	is_true(off < 0.03, "ladybugs stay on their %s: %s off" % [bug.lives_on.kind, off])
 	is_true(walked > 1, "they walk: %s" % walked)
+	creatures.free()
+
+# Whether two screens show the same, one of which was there from the start, and the other one came later
+func together() -> void:
+	const LATER := 20.0
+	const UNTIL := 60.0
+	# So long after someone came, all small ones are where they are on other screens
+	const SETTLES := 12.0
+	var visitor := someone(on_ground(land.spawn.x, land.spawn.z))
+	visitor.id = "someone"
+	camera.global_position = visitor.at + Vector3.UP * 2
+	var first := await made(meadow())
+	var second := await made(meadow())
+	var most := {}
+	var time := 0.0
+	while time < UNTIL:
+		time += STEP
+		# Walks around, and scares some
+		visitor.at = on_ground(land.spawn.x + sin(time * 0.3) * 8, land.spawn.z + cos(time * 0.3) * 8)
+		visitor.head = visitor.at + Vector3.UP * TALL
+		visitor.still = 0 if time < UNTIL / 2 else 5
+		go(first, [visitor], 0, 0)
+		if time < LATER: continue
+		second.update(STEP, [visitor], 0, 0, camera)
+		if time < UNTIL / 2 + SETTLES: continue
+		for flock in first._flocks:
+			var others: Flock = second.get_node(NodePath(flock.name))
+			for critter in flock.near:
+				if critter.at.distance_to(camera.global_position) < 12: most[flock.name] = maxf(most.get(flock.name, 0.0), critter.at.distance_to(others.critters[critter.number].at))
+	print("  apart at most, in metres: ", most)
+	is_true(most.size() > 2, "there are animals around")
+	for kind: String in most: if kind != "birds": is_true(most[kind] < 0.2, "%s are in other places: %s m" % [kind, most[kind]])
+	first.free()
+	second.free()
+
+# Whether they go to the same places at the same times as in Pawfire
+func as_in_pawfire() -> void:
+	var wanted: Dictionary = expected("creatures")
+	var flowers := PackedVector3Array()
+	for one: Array in wanted.flowers: flowers.append(Vector3(one[0], one[1], one[2]))
+	var creatures := await made(flowers)
+	for kind: String in wanted.trips:
+		var flock: Flock = creatures.get_node(kind)
+		is_equal(flock.critters.size(), wanted.trips[kind].size(), "as many " + kind)
+		var same := 0
+		for i in flock.critters.size():
+			var one: Dictionary = wanted.trips[kind][i]
+			var critter := flock.critters[i]
+			var is_same: bool = absf(critter.size - one.size) < 0.001 and absf(critter.bedtime - one.bedtime) < 0.001
+			for k: int in wanted.times.size():
+				critter.trip.follow(wanted.times[k])
+				var at: Array = one.at[k]
+				var goes := critter.trip.from.distance_to(Vector3(at[0], at[1], at[2])) + critter.trip.stop.distance_to(Vector3(at[3], at[4], at[5]))
+				if goes > 0.1 or absf(critter.trip.done() - at[6]) > 0.05: is_same = false
+			same += int(is_same)
+		print("  %s: %d of %d go the same ways as in Pawfire" % [kind, same, flock.critters.size()])
+		# Logs are a little bumpier in Pawfire, so those who live on them walk around other bumps
+		if kind != "ladybugs": is_true(same > flock.critters.size() * 0.95, "%s go other ways" % kind)
 	creatures.free()

@@ -740,6 +740,7 @@ func _find_walkers(seconds: float) -> void:
 		walker.feet_together = one.animal.feet_together
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()
+			_visitor_of[id].id = id
 			_visitors.append(_visitor_of[id])
 		var visitor := _visitor_of[id]
 		var at := one.at()

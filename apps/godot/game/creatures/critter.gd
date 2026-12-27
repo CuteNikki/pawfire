@@ -6,18 +6,14 @@ var at := Vector3.ZERO
 # In m/s, for those that fly
 var speed := Vector3.ZERO
 var target := Vector3.ZERO
-# Where it began to go there
+# Where it began to fly there, for those that fly in one go
 var from := Vector3.ZERO
-# What it always comes back to
+# Where it goes when, and where it lives
+var trip: Trip
 var home := Vector3.ZERO
 var heading := 0.0
 var pitch := 0.0
-# Seconds until it thinks of something else to do, and since it began with this
-var left := 0.0
-var since := 0.0
-var is_resting := true
-# Whether it's going to sit down where it's going
-var lands := false
+var is_resting := false
 var size := 1.0
 # How dark it has to be for it to go to sleep, and how much of it is still there, from 0 to 1
 var bedtime := 1.0
@@ -29,12 +25,11 @@ var phase := 0.0
 # Which of its kind it is, and which of those that are drawn, or -1
 var number := 0
 var slot := -1
-# Who is close to it, and which roofs it might get to on its way
+# Who is close to it, and which roofs there are where it lives
 var around: Array[Visitor] = []
 var roofs: Array[Prop] = []
-# What it lives on, and how high that is on its way, for those that crawl
+# What it lives on, for those that crawl
 var lives_on: Prop
-var heights := PackedFloat32Array()
 
 # How quickly it turns to where it's going, in radians per second, and the least it has to move for that, in m/s
 const TURNS := 9.0

@@ -17,7 +17,7 @@ const GLIDES := Vector3(0.14, 0.55, 8)
 func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("gulls", its_creatures, EVERYWHERE, 0.0, material)
 
 func move(critter: Critter, _seconds: float) -> bool:
-	var time := creatures.time
+	var time := SharedTime.exact
 	var i := critter.number
 	var reach := creatures.land.half * lerpf(LEAST, MOST, i / (COUNT - 1.0))
 	var way := 1 if i % 2 else -1

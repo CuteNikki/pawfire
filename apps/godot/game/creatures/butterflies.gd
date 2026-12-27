@@ -11,13 +11,18 @@ const RESTS := Vector3(0.75, 0.55, 2.4)
 const PACE := 1.5
 const PACE_TO_HOST := 2.4
 const AGILITY := 2.6
-# How likely it sits down next, for how long, and how long it flies somewhere otherwise, in seconds
+# To how many places it goes, how far from where it lives, in metres, and how fast it gets there. It can fly faster, as it never flies
+# quite straight. How likely it sits down next, for how long, and how long it flies around otherwise, in seconds.
+const STOPS := 16
+const FAR := 8.0
+const GETS_THERE := 1.1
 const SITS := 0.45
-const SITS_FOR := Vector2(5, 9)
-const FLIES_FOR := Vector2(1.5, 4)
-# How far from a flower it flies, and how high above the ground, in metres
+const SITS_FOR := Vector2(4, 8)
+const FLIES_FOR := Vector2(0.3, 2)
+# How far from a flower it flies, how high above the ground, and how close to a spot one has to be, in metres
 const ASIDE := 2.5
 const HEIGHT := Vector2(0.6, 1.9)
+const NEAR := 2.5
 const TRIES := 12
 # Whoever moved in the last so many seconds scares one that sits this close, in metres
 const CALM := 0.5
@@ -26,55 +31,84 @@ const SCARED := 1.3
 const LOOSE := 0.5
 # This close to what it lands on it's there, in metres
 const LANDS := 0.05
-# When it visits a head: after how long of holding still, how close to flowers in metres, how long it stays and what's between
-# visits, in seconds. If nobody is there to visit it looks again after a moment.
+# When it visits a head: after how long of holding still, how close to flowers in metres, how long it stays, and how often one of
+# everyone gets a visit, in seconds
 const STILL := 20.0
 const FROM_FLOWERS := 4.0
 const VISITS_FOR := Vector2(8, 25)
-const VISITS_EVERY := Vector2(60, 180)
-const LOOKS_AGAIN := 2.0
+const VISITS_EVERY := 100.0
 const MOVES := 0.3
 
 # Who has one on their head, or on its way there
 var host: Visitor
 var _guest: Critter
-var _leaves_in := 0.0
-var next_visit := randf_range(VISITS_EVERY.x, VISITS_EVERY.y) / 2
+# The last visit that is over, as there's only one each time
+var _visited := -1
 
 func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("butterflies", its_creatures, SEEN, ROOM, material)
 
 func sits_on(visitor: Visitor) -> bool: return host != null and host == visitor and _guest.is_resting and _guest.awake > 0
 
-func visit(seconds: float, is_bedtime: bool) -> void:
+# Every now and then one comes to sit on the head of someone who has been still for a while. When, and on whose, is up to the time, so
+# everyone sees the same one there.
+func visit(is_bedtime: bool) -> void:
+	var visit_now := floori(SharedTime.exact / VISITS_EVERY)
+	var random := chances_of(["guest", visit_now])
+	var since := SharedTime.exact - visit_now * VISITS_EVERY - random.next() * (VISITS_EVERY - VISITS_FOR.y)
+	var is_time := since > 0 and since < random.between(VISITS_FOR.x, VISITS_FOR.y) and not is_bedtime
 	if host:
-		_leaves_in -= seconds
-		if is_bedtime or _leaves_in <= 0 or host.still < MOVES or not host in creatures.people: _send_off()
+		if is_time and host.still > MOVES and host in creatures.people: return
+		# Off it goes, with a start, faster than whoever jumps up under it
+		_guest.speed = Vector3(0, 2.5, 0)
+		_guest.is_resting = false
+		_guest = null
+		host = null
+		_visited = visit_now
 		return
-	next_visit -= seconds
-	if next_visit > 0 or is_bedtime: return
-	next_visit = LOOKS_AGAIN
+	if not is_time or _visited == visit_now: return
+	var least := INF
 	for visitor in creatures.people:
 		# None of them leave their flowers for the beach, or the dock
-		if visitor.still < STILL or not visitor.is_shown or not creatures.flower_map.has_near(visitor.at, FROM_FLOWERS): continue
+		if visitor.still < STILL or not visitor.is_shown or creatures.flower_map.closest(visitor.at.x, visitor.at.z, FROM_FLOWERS) == Vector3.INF: continue
 		if Roofs.is_under(creatures.land, visitor.at.x, visitor.at.z, Creatures.ROOF_MARGIN): continue
-		for critter in near:
-			if not _guest or critter.at.distance_squared_to(visitor.at) < _guest.at.distance_squared_to(visitor.at): _guest = critter
-		if not _guest: return
+		var chance := chances_of(["guest", visit_now, visitor.id]).next()
+		if chance >= least: continue
+		least = chance
 		host = visitor
-		_leaves_in = randf_range(VISITS_FOR.x, VISITS_FOR.y)
-		creatures.is_clear(_guest.at, host.at, _guest)
-		return
+	if not host: return
+	# The one that lives the closest
+	for critter in critters: if not _guest or _away(critter) < _away(_guest): _guest = critter
+	if not _guest: host = null
 
-func _send_off() -> void:
-	_guest.is_resting = false
-	_guest.lands = false
-	_guest.target = _guest.at + Vector3(randf_range(-3, 3), 1.2, randf_range(-3, 3))
-	_guest.left = 2
-	# With a start, faster than whoever jumps up under it
-	_guest.speed = Vector3(0, 2.5, 0)
-	_guest = null
-	host = null
-	next_visit = randf_range(VISITS_EVERY.x, VISITS_EVERY.y)
+func _away(critter: Critter) -> float: return Vector2(critter.home.x - host.at.x, critter.home.z - host.at.z).length_squared()
+
+# It flutters around its flowers, and sits down on some
+func plan(number: int) -> Trip:
+	var random := chances_of([name, number])
+	var home := creatures.flower_map.home(creatures.land, random)
+	if home == Vector3.INF: return null
+	var trip := Trip.new()
+	var from := home
+	var rests := true
+	for i in STOPS:
+		rests = not rests and random.next() < SITS
+		for k in TRIES:
+			var x := home.x + random.between(-FAR, FAR)
+			var z := home.z + random.between(-FAR, FAR)
+			var aside := Vector3(random.between(-ASIDE, ASIDE), 0, 0)
+			aside.z = random.between(-ASIDE, ASIDE)
+			var up := random.between(HEIGHT.x, HEIGHT.y)
+			var there := creatures.flower_map.closest(x, z, NEAR)
+			if there == Vector3.INF: continue
+			there.y += 0.02
+			if not rests:
+				there += aside
+				there.y = creatures.land.floor_height(there.x, there.z) + up
+			if not creatures.is_clear(from, there): continue
+			from = there
+			break
+		trip.add(from, random.between(SITS_FOR.x, SITS_FOR.y) if rests else random.between(FLIES_FOR.x, FLIES_FOR.y), rests)
+	return trip.finish(GETS_THERE, random.next())
 
 func move(critter: Critter, seconds: float) -> bool:
 	var to := host if critter == _guest else null
@@ -83,12 +117,10 @@ func move(critter: Critter, seconds: float) -> bool:
 		critter.is_resting = critter.at.distance_to(critter.target) < LANDS
 		if critter.is_resting: critter.at = critter.target
 	else:
-		critter.left -= seconds
-		if critter.is_resting and critter.left > 0:
-			for visitor in critter.around:
-				if (visitor.still < CALM and visitor.beside(critter.at) < SCARED) or (visitor.is_shown and visitor.away_from(critter.at) < room): critter.left = 0
-		if critter.left <= 0: _think(critter)
-		elif critter.lands and not critter.is_resting and critter.at.distance_to(critter.target) < LANDS: critter.is_resting = true
+		var stop := critter.trip.stop
+		var is_scared := critter.trip.is_rest and critter.around.any(func(one: Visitor) -> bool: return one.still < CALM and one.beside(stop) < SCARED)
+		var waits := head(critter, is_scared)
+		critter.is_resting = not waits and critter.trip.is_rest and critter.at.distance_to(critter.target) < LANDS
 	if critter.is_resting:
 		hold(critter, RESTS)
 		critter.speed = Vector3.ZERO
@@ -98,26 +130,9 @@ func move(critter: Critter, seconds: float) -> bool:
 	var distance := critter.fly(seconds, PACE_TO_HOST if to else PACE, AGILITY)
 	# Until it's about to land
 	var loose := minf(1, distance) * LOOSE * seconds
-	var time := creatures.time
+	var time := SharedTime.short()
 	critter.at += Vector3(sin(time * 3.1 + critter.number), cos(time * 12), cos(time * 2.7 + critter.number * 2)) * loose
-	if stop_at_roof(critter, before):
-		critter.left = 0
-		if to: _leaves_in = 0
+	stop_at_roof(critter, before)
 	# The closer it is to the head it sits down on, the less room it needs there
 	go_around(critter, seconds, to, minf(room, (critter.at.distance_to(critter.target) - LANDS) / 2))
 	return true
-
-func _think(critter: Critter) -> void:
-	critter.lands = not critter.is_resting and randf() < SITS
-	critter.is_resting = false
-	for i in TRIES:
-		var flower := creatures.flower_map.pick(critter.home, critter.home)
-		var there := flower + Vector3.UP * 0.02
-		if not critter.lands:
-			there += Vector3(randf_range(-ASIDE, ASIDE), 0, randf_range(-ASIDE, ASIDE))
-			there.y = creatures.land.floor_height(there.x, there.z) + randf_range(HEIGHT.x, HEIGHT.y)
-		if creatures.is_taken(there, room * STAYS) or not creatures.is_clear(critter.at, there, critter): continue
-		critter.target = there
-		critter.home = flower
-		break
-	critter.left = randf_range(SITS_FOR.x, SITS_FOR.y) if critter.lands else randf_range(FLIES_FOR.x, FLIES_FOR.y)

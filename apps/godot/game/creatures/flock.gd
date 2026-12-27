@@ -1,7 +1,8 @@
 @abstract
 class_name Flock
 extends MultiMeshInstance3D
-# All animals of one kind, drawn at once. Only those around the camera move, the others wait for it to come back.
+# All animals of one kind, drawn at once. Only those around the camera move, the others are looked at now and then: for where they
+# should be by now. That is up to their trips and the time, so it's the same on every screen.
 
 # It looks at some of them in each frame: which are close to the camera, and who is close to them. This long until it did for all.
 const ROUNDS := 8
@@ -20,6 +21,8 @@ const TURNS_FROM := 3.0
 const TURNS := 14.0
 const TURNS_UP := 0.6
 const STAYS := 1.5
+# How far above someone one waits who is in its way, in metres
+const ABOVE_THEM := 2.0
 # From far away enough for the haze to have hidden it already
 const EVERYWHERE := 10000.0
 
@@ -50,31 +53,57 @@ func _init(kind: String, its_creatures: Creatures, its_seen: float, its_room: fl
 	multimesh.mesh = Creatures.shape(kind)
 	visible = false
 
-# One at each of these spots
-func settle(homes: PackedVector3Array, tints: Array[String], random: PawRandom) -> void:
-	multimesh.instance_count = homes.size()
+# Everything about one animal is up to this, so it's the same on every screen, whatever else there is
+static func chances_of(about: Array) -> PawRandom: return PawRandom.new(Rounds.seed_of(about))
+
+# One for each of these trips
+func settle(trips: Array[Trip], tints: Array[String]) -> void:
+	multimesh.instance_count = trips.size()
 	multimesh.visible_instance_count = 0
-	for i in homes.size():
+	for i in trips.size():
+		var random := chances_of([name, i, "looks"])
 		var critter := Critter.new()
 		critter.number = i
-		critter.at = homes[i]
-		critter.home = homes[i]
-		critter.target = homes[i]
-		critter.from = homes[i]
-		critter.heading = random.next() * TAU
-		critter.left = random.next() * 3
-		critter.phase = random.next() * TAU
 		critter.size = random.between(SIZES.x, SIZES.y)
 		critter.bedtime = random.between(BEDTIME.x, BEDTIME.y)
+		critter.heading = random.next() * TAU
+		critter.phase = random.next() * TAU
 		critter.tint = Color(tints[i % tints.size()]).srgb_to_linear()
 		critter.tint.a = seen
 		critters.append(critter)
+		send(critter, trips[i])
+
+# Has one go another way from now on
+func send(critter: Critter, trip: Trip) -> void:
+	critter.trip = trip
+	critter.home = trip.places[0]
+	critter.roofs = creatures.roofs_near(critter.home)
+
+# Puts one where it would be by now if nobody was in its way
+func put(critter: Critter) -> void:
+	var trip := critter.trip
+	critter.target = trip.stop
+	critter.at = trip.from.lerp(trip.stop, trip.done())
+	critter.speed = Vector3.ZERO
+	critter.heading = trip.heading
+	critter.is_resting = false
+
+# Has one go where it should be at this time, or wait where it comes from while someone is there. Returns whether it waits.
+func head(critter: Critter, is_scared := false) -> bool:
+	var trip := critter.trip
+	var waits := is_scared or not critter.around.is_empty() and creatures.is_taken(trip.stop, room * STAYS)
+	critter.target = trip.from if waits else trip.stop
+	# Above them, if they're there as well
+	if waits and (trip.from == trip.stop or creatures.is_taken(trip.from, room * STAYS)):
+		critter.target.y = maxf(critter.target.y, creatures.land.floor_height(critter.target.x, critter.target.z)) + ABOVE_THEM
+	return waits
 
 # `tired` is how dark it is for them, or how bad the weather
 func update(seconds: float, eye: Vector3, tired: float) -> void:
 	_look_around(eye, tired)
 	var are_out := false
 	for critter in near:
+		critter.trip.follow(SharedTime.exact)
 		var awake := move_toward(critter.awake, float(tired < critter.bedtime), seconds / LEAVES)
 		var changes := awake != critter.awake
 		critter.awake = awake
@@ -88,6 +117,9 @@ func _look_around(eye: Vector3, tired: float) -> void:
 	for i in ceili(critters.size() / float(ROUNDS)):
 		_next = (_next + 1) % critters.size()
 		var critter := critters[_next]
+		if critter.slot < 0:
+			critter.trip.follow(SharedTime.exact)
+			put(critter)
 		if critter.at.distance_squared_to(eye) > reach:
 			if critter.slot >= 0: _leave(critter)
 			continue
@@ -99,8 +131,14 @@ func _look_around(eye: Vector3, tired: float) -> void:
 		for visitor in creatures.people:
 			if visitor.at.distance_squared_to(critter.at) < CLOSE * CLOSE: critter.around.append(visitor)
 
-# Looks at all of them at once, for when the camera is somewhere else all of a sudden
-func look_again(eye: Vector3, tired: float) -> void: for i in ROUNDS: _look_around(eye, tired)
+# Looks at all of them at once, for when the camera is somewhere else all of a sudden. If the time is, too, all of them are put where
+# they should be.
+func look_again(eye: Vector3, tired: float, is_other_time: bool) -> void:
+	if is_other_time:
+		for critter in near:
+			critter.trip.follow(SharedTime.exact)
+			put(critter)
+	for i in ROUNDS: _look_around(eye, tired)
 
 func _join(critter: Critter) -> void:
 	critter.slot = near.size()

@@ -176,6 +176,11 @@ func _words(node: Node) -> Array:
 	return found
 
 # Which face everyone makes, and at which moment: [id, moment, mood, eyes, mouth]
+# Where the animals of a kind are that move, and when that was
+func animals(kind: String) -> Array:
+	var flock: Flock = world.scene.creatures.get_node(kind)
+	return [world.session.now(), flock.near.map(func(one: Critter) -> Array: return [one.number, one.at.x, one.at.y, one.at.z])]
+
 func faces() -> Array:
 	var all := []
 	for id: String in world.everyone:

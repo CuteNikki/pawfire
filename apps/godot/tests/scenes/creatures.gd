@@ -82,11 +82,17 @@ func _ready() -> void:
 		visitor.head = me + Vector3.UP
 		visitor.still = 60
 		visitors.append(visitor)
-		creatures.butterflies.next_visit = 0
-	for i in roundi(spec.get("after", 5) / STEP): creatures.update(STEP, visitors, heaven.dark, 0, camera)
+		# Up to where one of them comes to visit
+		SharedTime.exact = 0.0
+		while not creatures.host: _go()
+	for i in roundi(spec.get("after", 5) / STEP): _go()
 	if spec.has("follows"): _follow(spec.follows)
 	is_ready = true
 	add_child(Shot.new())
+
+func _go() -> void:
+	SharedTime.exact += STEP
+	creatures.update(STEP, visitors, heaven.dark, 0, camera)
 
 # The one that has the most others around it
 func _follow(kind: String) -> void:
@@ -100,12 +106,12 @@ func _follow(kind: String) -> void:
 			best = critter
 	var offset := Shot.point(Shot.spec.camera) - Shot.point(Shot.spec.at)
 	camera.look_at_from_position(best.at + offset, best.at)
-	for i in roundi(5 / STEP): creatures.update(STEP, visitors, heaven.dark, 0, camera)
+	for i in roundi(5 / STEP): _go()
 	if not Shot.spec.has("scares"): return
 	visitor.at = best.at + Vector3.RIGHT
 	visitor.head = visitor.at + Vector3.UP
 	visitors.append(visitor)
-	for i in roundi(Shot.spec.scares / STEP): creatures.update(STEP, visitors, heaven.dark, 0, camera)
+	for i in roundi(Shot.spec.scares / STEP): _go()
 	visitors.clear()
 	camera.look_at_from_position(best.at + offset, best.at)
 

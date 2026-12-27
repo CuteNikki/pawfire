@@ -3,6 +3,8 @@ extends RefCounted
 # Someone on the island, as the animals see them. Keep the same one for as long as they're around, and change it before each
 # `Creatures.update`.
 
+# Who they are, the same on every screen
+var id := ""
 # Where their feet are
 var at := Vector3.ZERO
 # How many seconds they've been standing or sitting still. Someone who is patted, or has a paw on their head, isn't.
