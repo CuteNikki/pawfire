@@ -13,7 +13,7 @@ const float BEHIND = 0.025;
 const int HEAD = 2;
 const int NECKWEAR = 3;
 const int HAT = 5;
-const float HEAD_BEHIND = 0.033;
+const float HEAD_BEHIND = 0.045;
 const float HAT_BEHIND = 0.045;
 
 void vertex() {
