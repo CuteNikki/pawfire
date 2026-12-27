@@ -177,7 +177,7 @@ static func _buttons(theme: Theme) -> void:
 	_button(theme, &"Item", null, &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
 	_button(theme, &"ItemOn", &"accent", &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
 	_button(theme, &"Send", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(8, 8) })
-	_button(theme, &"SwitchRow", null, [&"accent", 0.5], &"foreground", { &"radius": RADIUS_PANEL, &"room": sides(Rows.side(), 14) })
+	_button(theme, &"SwitchRow", null, null, &"foreground", { &"radius": RADIUS_PANEL, &"room": sides(Rows.side(), 14) })
 	_button(theme, &"Link", null, null, &"primary", { &"room": sides(0, 2) })
 
 static func _panel(theme: Theme, name: StringName, style: StyleBox) -> void:
