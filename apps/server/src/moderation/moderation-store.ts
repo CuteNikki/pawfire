@@ -373,9 +373,12 @@ export class ModerationStore {
     return rows.map(({ id, name, look }) => ({ id, name: cleanName(name), look: parseSavedLook(look) }));
   }
 
+  /** Whether that changed anything. */
   async setGameModerator(account: string, on: boolean) {
     const sql = await this.database.get();
-    await sql`UPDATE accounts SET is_moderator = ${on} WHERE id = ${account}`;
+    const changed: unknown[] = await sql`
+      UPDATE accounts SET is_moderator = ${on} WHERE id = ${account} AND is_moderator <> ${on} RETURNING id`;
+    return changed.length > 0;
   }
 
   /** What someone is called and looks like. */

@@ -482,6 +482,21 @@ describe.skipIf(!url)('moderation', () => {
     expect(heard.map(({ type }) => type)).toEqual(['bars']);
   });
 
+  test('making someone what they are already is nothing to write down', async () => {
+    visit('dev');
+    const mod = visit('mod');
+    visit('anna');
+    const pick = () => moderation.pickGameModerator(visitorOf('dev'), 'anna', 'anna');
+    const drop = (who: Who) => moderation.dropGameModerator(visitorOf('dev'), people[who]);
+    await drop('ben');
+    expect(await Promise.all([pick(), pick()])).toEqual(['done', 'done']);
+    await Promise.all([drop('anna'), drop('anna')]);
+    await Bun.sleep(100);
+    const actions = (await moderation.history(null, '', null)).events.map(({ action }) => action);
+    expect(actions).toEqual(['drop-game-moderator', 'pick-game-moderator']);
+    expect(mod.heard.filter(({ type }) => type === 'game-moderator').length).toBe(2);
+  });
+
   test('what those who look after the game do is kept, once', async () => {
     const dev = visit('dev');
     visit('mod');

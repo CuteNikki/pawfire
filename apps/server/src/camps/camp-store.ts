@@ -163,9 +163,12 @@ export class CampStore {
     });
   }
 
+  /** Whether they were one until now. */
   async removeCampModerator(camp: string, account: string) {
     const sql = await this.database.get();
-    await sql`DELETE FROM camp_moderators WHERE camp = ${camp} AND account = ${account}`;
+    const gone: unknown[] = await sql`
+      DELETE FROM camp_moderators WHERE camp = ${camp} AND account = ${account} RETURNING id`;
+    return gone.length > 0;
   }
 }
 

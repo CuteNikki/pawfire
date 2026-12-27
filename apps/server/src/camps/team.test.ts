@@ -292,6 +292,27 @@ describe.skipIf(!url)('those who look after a camp', () => {
     expect((await read()).events.map(({ action }) => action)).toEqual(['pick-camp-moderator']);
   });
 
+  test('what is asked for twice at once is only done once', async () => {
+    await visit('anna');
+    await visit('ben');
+    await visit('cleo');
+    await visit('guest');
+    await pick('anna', 'ben');
+    const place = await placeOf('anna');
+    const [moderator] = await team.campModerators(place);
+    const drop = () => team.dropCampModerator(people.anna, place, moderator?.id ?? '');
+    await Promise.all([drop(), drop()]);
+    expect(await drop()).toBe(false);
+    for (const player of ['cleo', 'guest'])
+      await Promise.all([sendOut('anna', player, true), sendOut('anna', player, true)]);
+    expect((await read()).events.map(({ action, whom }) => `${action} ${whom?.name}`)).toEqual([
+      'keep-out guest',
+      'keep-out cleo',
+      'drop-camp-moderator ben',
+      'pick-camp-moderator ben',
+    ]);
+  });
+
   test('whoever is sent out can tell who did it by the words they get', async () => {
     await visit('anna');
     await visit('ben');

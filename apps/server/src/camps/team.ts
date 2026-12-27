@@ -112,7 +112,8 @@ export class Team {
   }
 
   private async drop(by: string, { id, camp }: Place, account: string) {
-    await this.store.removeCampModerator(id, account);
+    // Asked for twice at once
+    if (!(await this.store.removeCampModerator(id, account))) return;
     this.change(camp, account, false);
     void this.history.add(id, { action: 'drop-camp-moderator', by, about: { account, name: '', look: null } });
   }

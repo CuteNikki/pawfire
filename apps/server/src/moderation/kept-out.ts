@@ -60,14 +60,18 @@ export class Doors {
       void this.team.history.add(id, { action: 'send-out', by, about });
       return 'done';
     }
+    let isNew = true;
     if (account !== null) {
       const sql = await this.database.get();
-      await sql`INSERT INTO kept_out (owner, account) VALUES (${owner}, ${account}) ON CONFLICT DO NOTHING`;
+      const added: unknown[] = await sql`
+        INSERT INTO kept_out (owner, account) VALUES (${owner}, ${account}) ON CONFLICT DO NOTHING RETURNING id`;
+      // Asked for twice at once
+      isNew = added.length > 0;
     }
     const { browser, address, name, look } = visit;
     this.passing.add(owner, { player, account, browser, address, name, look }, []);
     visit.close(CLOSE_BLOCKED, 'The owner does not want them there');
-    void this.team.history.add(id, { action: 'keep-out', by, about });
+    if (isNew) void this.team.history.add(id, { action: 'keep-out', by, about });
     if (account !== null) await this.team.forget(owner, account);
     return 'done';
   }

@@ -551,7 +551,8 @@ export class Moderation {
   }
 
   private async changeGameModerator(by: Visitor, account: string, on: boolean) {
-    await this.store.setGameModerator(account, on);
+    // They were one already, or none, or it was asked for twice at once
+    if (!(await this.store.setGameModerator(account, on))) return;
     const [whom, developer] = await Promise.all([this.store.whoIs(account), this.nameOf(by)]);
     this.note(by, { action: on ? 'pick-game-moderator' : 'drop-game-moderator', whom });
     if (!on) this.listenFor(account, null);
