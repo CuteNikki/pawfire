@@ -53,6 +53,7 @@ func run() -> void:
 	_landings()
 	_points()
 	_head_turns()
+	_swims()
 
 func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
 	var is_at_head := false
@@ -153,6 +154,21 @@ func _head_turns() -> void:
 				before = now
 			animal.free()
 		is_true(worst < HEAD_JUMP, "a head jumps %.1f cm %s" % [worst * 100.0, place])
+
+# Nobody scratches their head or draws on the ground while they swim
+func _swims() -> void:
+	for style in Poses.ways_of(&"idle").size():
+		var animal := _make("none", &"idle", style)
+		animal.has_floatie = true
+		var state := _state(&"idle", &"")
+		state.floating = true
+		state.depth = INF
+		var highest := 0.0
+		for i in int(LASTS / FRAME):
+			animal.update(state, FRAME)
+			highest = maxf(highest, maxf(animal.pose.left_head, animal.pose.right_head))
+		is_equal(highest, 0.0, "%s in the water, paws at the head" % Poses.ways_of(&"idle")[style].get_method())
+		animal.free()
 
 # Waving right after a paw was at the head
 func _jump() -> void:

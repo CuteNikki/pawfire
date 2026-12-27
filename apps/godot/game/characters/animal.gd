@@ -883,7 +883,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	if action == &"pat": side = -1 if way_to(reach_for) > 0.0 else 1
 	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
 	var is_calm := action == &"idle" or action == &"sit"
-	if is_calm and (notice or busy): style = 0
+	# Whoever swims has all paws in the water
+	if is_calm and (notice or busy or (state.floating and not does)): style = 0
 	var take: Callable = Poses.ways_of(set_name)[style]
 	if is_calm and _mood == action:
 		var its := Fidgets.face_of(take, _takes.since)
