@@ -7,4 +7,6 @@ func _ready() -> void:
 	var scene := GAME
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--scene="): scene = argument.trim_prefix("--scene=")
-	get_tree().change_scene_to_file.call_deferred(scene)
+	var packed: PackedScene = load(scene)
+	await BrowserPage.wait_for_shaders()
+	get_tree().change_scene_to_packed.call_deferred(packed)

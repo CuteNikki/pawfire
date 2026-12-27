@@ -4,6 +4,8 @@ extends RefCounted
 
 # How often to look at the connection while nobody looks at the game, in ms
 const BACKGROUND := 1000
+# How long to wait for shaders at most, in ms
+const SHADERS := 15_000
 
 var window: JavaScriptObject
 # The browser forgets those that nobody holds on to
@@ -24,6 +26,18 @@ func run_in_background(step: Callable) -> void:
 	var callback := JavaScriptBridge.create_callback(func(_arguments: Array) -> void: if window.document.hidden: step.call())
 	callbacks.append(callback)
 	window.setInterval(callback, BACKGROUND)
+
+# Waits until the page has compiled what the first picture needs, which it only does the first time (tools/shaders/page.ts)
+static func wait_for_shaders() -> void:
+	if not OS.has_feature("web"): return
+	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
+	while shaders and shaders.areComing and Time.get_ticks_msec() < SHADERS: await Engine.get_main_loop().process_frame
+
+# After the first picture, those that are needed later
+static func compile_other_shaders() -> void:
+	if not OS.has_feature("web"): return
+	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
+	if shaders: shaders.goOn()
 
 func go_to(path: String) -> void: window.location.assign(path)
 

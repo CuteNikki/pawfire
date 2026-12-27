@@ -43,6 +43,7 @@ func _ready() -> void:
 	# The first pictures take the longest
 	for i in 2: await RenderingServer.frame_post_draw
 	print("ARRIVED after %d ms" % Time.get_ticks_msec())
+	BrowserPage.compile_other_shaders()
 	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
 
 func _add_layer(at: int, parts: Array) -> void:
