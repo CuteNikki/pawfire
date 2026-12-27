@@ -1,0 +1,221 @@
+class_name Noises
+extends RefCounted
+# What everyone sounds like, from where they are (noises.ts). What happens in one moment is told by calling its function, and
+# `update` hears the rest from what everyone does. Feet are `at`, a Vector3, and `ground` is what `Footing.felt_at` says: 'grass',
+# 'dirt', 'sand', 'wetSand', 'snow', 'wood', 'stone', 'puddle', or nothing on cloth.
+
+# From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, and of a torch
+const STEPS := 13.0
+const USUAL := 18.0
+const SPLASH := 28.0
+const TORCH := 7.0
+# How loud someone's own steps are next to those of others, as they hear them all the time
+const OWN := 0.75
+# Someone runs this fast, in m/s
+const RUNNING := 6.4
+# Someone slower than this in the water isn't getting anywhere
+const DRIFTING := 0.4
+# A little stick falls to the ground, or into a puddle, where it's a lot lighter than a foot: how loud and how high
+const STICK_DRY := [0.4, 1.9]
+const STICK_WET := [0.18, 1.9]
+# How often bubbles come up from those who go under, in seconds, and when they stop beating the water
+const GURGLES := 0.55
+const SINKS := 1.9
+# When someone presses a snowball together, in seconds after they began to make it
+const PRESSED := 0.4
+# What's crisp still crunches between the teeth, but less and less
+const CRUMBS: Array[float] = [0.55, 0.38, 0.26]
+# When the rod swings forwards and when the bobber hits the water, in seconds after the cast began
+const WHIPS := 0.3
+const LANDS := 0.95
+# Things smaller than this sound like the bobber, where 1 is a cat
+const SMALL := 0.4
+# Someone only dives in where it's this deep, in metres
+const DEEP := 0.45
+# How much of someone shakes: just a foot is quieter and quicker than all of them
+const SHAKES := { &"feet": [0.4, 1.45], &"belly": [0.7, 1.12], &"all": [1.0, 0.95] }
+const SHAKING := 0.15
+# A bell that swings slower than this stays silent, and one that's this fast is at its loudest, in radians per second. It rings
+# again after so many seconds, or sooner on someone who shakes themselves.
+const BELL_FROM := 1.2
+const BELL_LOUDEST := 15.0
+const BELL_APART := 0.3
+const BELL_SHAKEN := 0.13
+# What there is to hear of a snowball
+const SNOW_SOUNDS := {
+	&"scoop": [[&"snow", 0.8, 0.95]],
+	&"press": [[&"snow", 0.5, 1.3]],
+	&"throw": [[&"clothes", 0.9, 1.3]],
+	&"breaks": [[&"snow", 1.0, 0.75]],
+	&"hits": [[&"snow", 1.2, 0.8], [&"landing", 0.5, 1.3]],
+}
+# A piece is put down on a board, on another one, or falls into its place
+const PIECES := { &"put": [0.4, 2.1], &"takes": [0.6, 1.7], &"falls": [0.45, 2.6] }
+
+# What everyone close by was doing a moment ago, by their ids
+var _before: Dictionary[String, Audible] = {}
+var _torch := Sounds.loop(&"fire", true)
+
+# How loud someone is for how fast they are
+static func effort(speed: float) -> float: return 0.4 + 0.6 * minf(1.0, speed / RUNNING)
+
+# A foot comes down, harder the faster they are. Those `in_water` wade, unless they swim. `extra` is for those who come down on both.
+func step(at: Vector3, speed: float, ground: StringName, in_water: bool, is_me: bool, afloat := false, extra := 1.0) -> void:
+	if in_water:
+		if not afloat: Sounds.play_at(&"wade", at, USUAL, effort(speed))
+		return
+	var volume := effort(speed) * extra * (OWN if is_me else 1.0)
+	Sounds.play_at(_of(ground), at, STEPS, volume)
+
+static func _of(ground: StringName) -> StringName:
+	match ground:
+		&"": return &"tent_floor"
+		&"wetSand": return &"wet_sand"
+		&"puddle": return &"splat"
+	return ground
+
+func jump(at: Vector3, is_me: bool) -> void: Sounds.play_at(&"jump", at, STEPS, OWN if is_me else 1.0)
+
+# Back on the ground, up to 1 for the hardest landing. Water has a splash of its own.
+func land(at: Vector3, speed: float, strength: float, ground: StringName, in_water: bool, is_me: bool, has_bell := false) -> void:
+	if in_water: return
+	Sounds.play_at(&"landing", at, USUAL, 0.25 + 0.75 * strength, 1.15 - 0.3 * strength)
+	# The splash of both feet has all there is to hear of a step
+	if ground == &"puddle": Sounds.play_at(&"puddle", at, USUAL, 0.6 + 0.4 * strength)
+	else: step(at, speed, ground, false, is_me, false, 1.2)
+	if has_bell: Sounds.play_at(&"bell", at, STEPS, strength)
+
+# Plants that someone walks through, up to 1 for the loudest
+func brush(at: Vector3, speed: float, amount: float) -> void:
+	Sounds.play_at(&"rustle", at, STEPS, amount * (0.35 + 0.65 * minf(1.0, speed / RUNNING)))
+
+# Something falls into the water, as big as `size`, where 1 is a cat
+func plop(at: Vector3, size: float) -> void: Sounds.play_at(&"plop" if size > SMALL else &"bobber", at, SPLASH, 0.4 + 0.6 * size)
+
+# Someone jumps into water that is so deep, in metres, up to 1 for the hardest
+func jump_in(at: Vector3, depth: float, strength: float) -> void:
+	Sounds.play_at(&"splash" if depth > DEEP else &"splash_shallow", at, SPLASH, 0.4 + 0.6 * strength)
+
+# Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on something or on someone: see SNOW_SOUNDS
+func snow(at: Vector3, what: StringName) -> void:
+	for one: Array in SNOW_SOUNDS[what]: Sounds.play_at(one[0], at, USUAL, one[1], one[2])
+
+# On a board: 'put', 'takes' or 'falls'
+func piece(at: Vector3, how: StringName) -> void: Sounds.play_at(&"wood", at, STEPS, PIECES[how][0], PIECES[how][1])
+
+# A bird flies off
+func take_off(at: Vector3) -> void: Sounds.play_at(&"wings", at, USUAL)
+
+# A campfire is lit, or goes out
+func fire(at: Vector3, lit: bool) -> void: Sounds.play_at(&"flare" if lit else &"out", at, USUAL)
+
+# Every frame, with an `Audible` of everyone there by their ids, and the player's own id
+func update(seconds: float, everyone: Dictionary, me: String) -> void:
+	var ears := Sounds.the().ears.position
+	var torch := 0.0
+	var torch_at := Vector3.ZERO
+	for id: String in _before.keys():
+		if not everyone.has(id): _before.erase(id)
+	for id: String in everyone:
+		var now: Audible = everyone[id]
+		# Nobody hears anything of those who are further away
+		if now.at.distance_squared_to(ears) > SPLASH * SPLASH:
+			_before.erase(id)
+			continue
+		# A tail that burns crackles as well
+		if now.light == &"torch" or now.burning:
+			var burns := now.light_at if now.light == &"torch" else now.at
+			var loud := Sounds.fading(burns.distance_to(ears), TORCH)
+			if loud > torch:
+				torch = loud
+				torch_at = burns
+		var last: Audible = _before.get(id)
+		if last: _hear(now, last, seconds, id == me)
+		else:
+			last = Audible.new()
+			_before[id] = last
+		last.copy(now)
+	_torch.set_volume(torch * 0.4, torch_at)
+
+func _hear(now: Audible, last: Audible, seconds: float, is_me: bool) -> void:
+	last._gurgles -= seconds
+	last._silent -= seconds
+	var pulls := now.strokes != last.strokes
+	if pulls and now.afloat and not now.emote and now.speed > DRIFTING: Sounds.play_at(&"swim", now.at, USUAL, effort(now.speed))
+	var shakes := now.shaking > SHAKING
+	_ring(now, last, shakes)
+	if now.fishing or last.fishing: _fish(now, last, is_me)
+	if now.meal or last.meal or now.sticks != last.sticks: _cook(now, last, is_me)
+	if now.snow == &"scoop":
+		if last.snow != &"scoop": snow(now.at, &"scoop")
+		elif last.snow_time < PRESSED and now.snow_time >= PRESSED: snow(now.at, &"press")
+	if shakes and last.shaking <= SHAKING:
+		var how: Array = SHAKES.get(now.soaked, SHAKES[&"all"])
+		Sounds.play_at(&"shake", now.at, USUAL, how[0], how[1])
+	if now.burning and not last.burning: Sounds.play_at(&"flare", now.at, USUAL)
+	if now.floatie != last.floatie: Sounds.play_at(&"floatie" if now.floatie else &"floatie_off", now.at, USUAL)
+	if now.light != last.light: Sounds.play_at(now.light if now.light else &"out", now.at, USUAL)
+	if now.emote and now.emote != last.emote and now.emote != &"pat":
+		Sounds.play_at(&"clothes", now.at, STEPS, 1.0 if now.emote == &"hug" else 0.5)
+	if now.pats != last.pats and now.pats > 0: Sounds.play_at(now.pats_how, now.head, STEPS)
+	_sink(now, last, pulls)
+
+# The ball in a bell hits it whenever that's at its fastest
+func _ring(now: Audible, last: Audible, shakes: bool) -> void:
+	var rose := last._rises
+	last._rises = now.bell > last.bell
+	# Not for a foot, which is far away from it
+	if now.bell > 0.0 and shakes and now.soaked != &"feet":
+		if last._silent > 0.0: return
+		last._silent = BELL_SHAKEN
+		Sounds.play_at(&"bell", now.at, STEPS, now.shaking)
+		return
+	if last._rises or not rose or last._silent > 0.0 or last.bell < BELL_FROM: return
+	last._silent = BELL_APART
+	Sounds.play_at(&"bell", now.at, STEPS, minf(1.0, last.bell / BELL_LOUDEST) ** 1.5)
+
+# Goes under, and `beats` the water in this moment
+func _sink(now: Audible, last: Audible, beats: bool) -> void:
+	if now.sinking < 0.0: return
+	if now.sinking <= SINKS:
+		if beats and _splashing(now.sinking) > 0.2: Sounds.play_at(&"struggle", now.at, USUAL)
+	elif last._gurgles <= 0.0:
+		last._gurgles = GURGLES * randf_range(0.85, 1.15)
+		Sounds.play_at(&"gurgle", now.at, USUAL)
+
+# How hard someone who goes under beats the water, as in cat-poses.ts
+static func _splashing(time: float) -> float: return smoothstep(0.15, 0.45, time) * (1.0 - smoothstep(SINKS - 0.2, SINKS + 0.35, time))
+
+# The water is heard by itself, with whatever falls into it
+func _fish(now: Audible, last: Audible, is_me: bool) -> void:
+	if now.fishing == &"cast":
+		if last.fishing_time < WHIPS and now.fishing_time >= WHIPS: Sounds.play_at(&"whip", now.at, USUAL)
+		if last.fishing_time < LANDS and now.fishing_time >= LANDS: Sounds.play_at(&"bobber", now.bobber, USUAL)
+	if now.nibbles > last.nibbles: Sounds.play_at(&"nibble", now.bobber, USUAL)
+	if now.fishing == last.fishing: return
+	match now.fishing:
+		&"bite": Sounds.play_at(&"bite", now.at, USUAL)
+		&"reel": Sounds.play_at(&"reel", now.at, USUAL)
+		&"toss": Sounds.play_at(&"whip", now.at, USUAL, 0.6)
+		# Whoever has it for longer already carries it from the start
+		&"carry": if last.fishing == &"pull": Sounds.play_at(&"special" if is_me and now.is_new else &"caught", now.at, STEPS, 1.0 if is_me else 0.6)
+		&"": if last.fishing == &"reel" and is_me: Sounds.play(&"missed")
+
+func _cook(now: Audible, last: Audible, is_me: bool) -> void:
+	# With the teeth coming together
+	if now.bites > last.bites: Sounds.play_at(&"crunch" if now.is_crisp else &"munch", now.at, STEPS)
+	if now.chews > last.chews:
+		Sounds.play_at(&"chew", now.at, STEPS)
+		if now.is_crisp: Sounds.play_at(&"crunch", now.at, STEPS, CRUMBS[last.chews % CRUMBS.size()])
+	if now.sticks > last.sticks:
+		var how: Array = STICK_WET if now.stick_is_wet else STICK_DRY
+		Sounds.play_at(&"splat" if now.stick_is_wet else &"wood", now.at, STEPS, how[0], how[1])
+	if now.charred and not last.charred: Sounds.play_at(&"flare", now.at, USUAL, 0.45, 1.3)
+	if now.meal == last.meal: return
+	if now.meal == &"roast" or last.meal == &"get": Sounds.play_at(&"clothes", now.at, STEPS, 0.7)
+	if last.meal != &"roast" or now.meal != &"hold": return
+	if now.stage == &"burning": Sounds.play_at(&"out", now.at, USUAL)
+	else: Sounds.play_at(&"whip", now.at, USUAL, 0.4)
+	if now.stage == &"golden": Sounds.play_at(&"caught", now.at, STEPS, 0.8 if is_me else 0.4)
+
+func stop() -> void: _torch.stop()
