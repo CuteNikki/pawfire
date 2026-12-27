@@ -293,7 +293,8 @@ func keep_someone_out() -> void:
 	for session: Session in [ada, cat, bee]: session.join({ code = code, name = "" })
 	await until(func() -> bool: return ada.players.size() == 3 and cat.phase == "playing" and bee.phase == "playing", "at her camp again")
 	ada.camp_team.send_out(cat.you, "Cat", false)
-	await until(func() -> bool: return cat.phase == "menu" and cat.error != "", "sent out")
+	await until(func() -> bool: return cat.phase == "menu", "sent out")
+	is_equal(cat.error, Session.ERRORS.kicked, "by the owner, and not by a game moderator")
 	cat.join({ code = code, name = "" })
 	await until(func() -> bool: return cat.phase == "playing" and ada.players.size() == 3, "but can come back")
 	ada.camp_team.send_out(cat.you, "Cat", true)
@@ -373,9 +374,15 @@ func have_help_with_a_camp() -> void:
 	is_equal(ada.camp.about, about.merged({ name = "Cosiest corner" }, true), "and nothing else")
 	bee.camp_team.send_out(ada.you, "Ada", true)
 	await says(bee, "Ada looks after this camp too")
+	bee.camp_team.send_out(cat.you, "Cat", false)
+	await until(func() -> bool: return cat.phase == "menu", "she is out for now")
+	is_equal(cat.error, Session.ERRORS.kicked, "by a camp moderator, and not by a game moderator")
+	cat.join({ code = about.code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and bee.players.size() == 3, "and back")
 	bee.camp_team.send_out(cat.you, "Cat", true)
 	await says(bee, "Cat can't come to Cosiest corner anymore")
 	await until(func() -> bool: return cat.phase == "menu", "she is out")
+	is_equal(cat.error, Session.ERRORS.blocked, "and hears that it's this camp")
 	var kept: Array = await bee.camp_team.read_kept_out(bee.camp_team.here())
 	is_equal([kept.size(), await bee.camp_team.let_in(about.code, kept[0].id)], [1, true], "and let in again")
 	is_equal([await bee.moderation.read(), await bee.moderation.read_history()], [{}, {}], "nothing about the whole game")
@@ -384,10 +391,10 @@ func have_help_with_a_camp() -> void:
 	is_equal(ada.my_role(), "", "least of all this")
 	# What there is to read about it
 	var past: Array = (await ada.camp_team.read_history(CampTeamCalls.OWN)).events
-	is_equal(past.slice(0, 4).map(func(event: Dictionary) -> Array: return [event.by.name, HistoryWords.camp_event(event)]), [
-		["Bee", "Let Cat, a guest in again"], ["Bee", "Kept out Cat, a guest"], ["Bee", "Changed the camp"], ["Ada", "Made Bee a camp moderator"],
+	is_equal(past.slice(0, 5).map(func(event: Dictionary) -> Array: return [event.by.name, HistoryWords.camp_event(event)]), [
+		["Bee", "Let Cat, a guest in again"], ["Bee", "Kept out Cat, a guest"], ["Bee", "Sent out Cat, a guest"], ["Bee", "Changed the camp"], ["Ada", "Made Bee a camp moderator"],
 	], "who did what")
-	is_true(["Name", about.name, "Cosiest corner"] in past[2].edits.map(HistoryWords.edit), "with what it was before")
+	is_true(["Name", about.name, "Cosiest corner"] in past[3].edits.map(HistoryWords.edit), "with what it was before")
 	is_equal((await bee.camp_team.read_history(about.code)).events, past, "the same for her")
 	var before: String = past[1].id
 	is_equal((await ada.camp_team.read_history(CampTeamCalls.OWN, before)).events, past.slice(2), "and what was before something")
