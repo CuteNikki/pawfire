@@ -72,7 +72,7 @@ vec3 skin_color(float along, float up) {
 // Where a shoelace is so far from its beginning, in metres: over the edge of the shoe, and then down
 vec3 hangs(vec3 from, vec3 out_of, float far, float long_all, float beat) {
 	float part = far / long_all;
-	float over = 0.11 * (1.0 - exp(-far * 22.0));
+	float over = 0.06 * (1.0 - exp(-far * 22.0));
 	vec3 flutter = vec3(sin(beat - part * 9.0), 0.0, cos(beat * 1.1 - part * 9.0)) * length(laces_swing) * 0.12 * part;
 	vec3 to_side = laces_swing * part * part + flutter;
 	return from + out_of * over + DOWN * max(far - over * 0.5 - length(to_side) * 0.3, 0.0) + to_side;
