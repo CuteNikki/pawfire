@@ -1,8 +1,8 @@
-// bun tools/play.ts steps.ts [--no-export] [--release] [--cold]: plays the whole game in a browser nobody sees, on a Pawfire server of its own that is
-// started here on a free port, in an empty folder, and stopped again. `steps.ts` has
+// bun tools/play.ts steps.ts [--no-export] [--release] [--cold]: plays the whole game in a browser nobody sees, on a Pawfire
+// server of its own that is started here on a free port, in an empty folder, and stopped again. `steps.ts` has
 // `export default async ({ open, sleep, address }) => {}`: `open(name?, options)` opens the game for one more player, and gives
 // back Playwright's page with `shot(name)`, which saves build/shots/<name>.png. With `init` as an option, that script runs in the
-// page before anything else does.
+// page before anything else does. --cold leaves out the shaders that are compiled beforehand.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
