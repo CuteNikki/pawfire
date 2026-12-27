@@ -56,6 +56,7 @@ var melts := Callable():
 var melted: Array[float] = []
 var flames: MultiMesh
 var logs: Dictionary[Prop, int] = {}
+var table_lights: Array[Lamps.Glow] = []
 var is_made := false
 var season := &"summer":
 	set(value):
@@ -116,6 +117,7 @@ func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORK
 	if pause.is_due(): await pause.over()
 	add_child(spots)
 	await spots.make(land, lamps, pause)
+	table_lights = spots.tables
 	shelf.forget()
 	decorations.season = season
 	add_child(decorations)
@@ -243,6 +245,8 @@ func _show_fire(i: int) -> void:
 	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow, 0.0001)), foot))
 
 
-func _exit_tree() -> void:
-	if not is_queued_for_deletion(): return
+# `Lamps` stays when an island goes. Leaving the tree isn't enough to tell: that also happens to whatever only moves.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE or not is_instance_valid(lamps): return
 	for fire in fires: lamps.fires.erase(fire)
+	for light in table_lights: lamps.remove(light)
