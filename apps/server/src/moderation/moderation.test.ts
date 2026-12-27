@@ -24,6 +24,7 @@ import { Doors } from './kept-out';
 import { Moderation, type Person } from './moderation';
 import { ModerationStore } from './moderation-store';
 import { moderationRoutes } from './routes';
+import { sendSlowly } from './slowly';
 
 /** These need a database of their own, which they empty: see the README. */
 const url = Bun.env['TEST_DATABASE_URL'];
@@ -614,11 +615,12 @@ describe.skipIf(!url)('moderation', () => {
   test('only those who look after the game get to see and do anything', async () => {
     const { team } = teamOf();
     const doors = new Doors(database, moderation, team);
+    const without = new Set<Who>();
     const visitors = {
       origin: ORIGIN,
       visitorOf: async (request: Request) => {
         const who = request.headers.get('Who') as Who | null;
-        return who && visitorOf(who);
+        return who && { ...visitorOf(who), role: without.has(who) ? null : visitorOf(who).role };
       },
       accountOf: async (request: Request) => people[request.headers.get('Who') as Who] ?? null,
     };
@@ -627,7 +629,7 @@ describe.skipIf(!url)('moderation', () => {
       const response = await fetch(new URL(path, server.url), {
         method,
         headers: { Origin: origin, ...(who && { Who: who }) },
-        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: body instanceof ReadableStream ? body : JSON.stringify(body) }),
       });
       return response.status;
     };
@@ -664,6 +666,23 @@ describe.skipIf(!url)('moderation', () => {
     const heard = [];
     for (const who of [null, 'ben', 'anna', 'mod', 'dev'] as const) heard.push(await ask(who, 'GET', path));
     expect(heard).toEqual([404, 404, 404, 200, 200]);
+
+    // What they may count is what they are once all of it is there, not when they began to send it
+    const late = [
+      ['mod', '/api/moderation/measures', { player: 'anna', ...asked('chat') }],
+      ['dev', '/api/moderation/game-moderators', { player: 'anna', name: 'anna' }],
+    ] as const;
+    for (const [who, to, said] of late) {
+      without.delete(who);
+      const { body, finish } = sendSlowly(said);
+      const answered = ask(who, 'POST', to, body);
+      await Bun.sleep(100);
+      without.add(who);
+      finish();
+      expect(await answered).toBe(404);
+    }
+    expect(moderation.mayWrite('anna')).toBe(true);
+    expect(await store.isGameModerator('discord anna')).toBe(false);
     await server.stop(true);
   });
 });

@@ -19,6 +19,7 @@ import { Doors } from '../moderation/kept-out';
 import { Moderation } from '../moderation/moderation';
 import { ModerationStore } from '../moderation/moderation-store';
 import { moderationRoutes } from '../moderation/routes';
+import { sendSlowly } from '../moderation/slowly';
 import { CampHistory } from './camp-history';
 import { CampStore } from './camp-store';
 import { Camps } from './camps';
@@ -149,7 +150,7 @@ describe.skipIf(!url)('those who look after a camp', () => {
       const response = await fetch(new URL(`/api/${path}`, server.url), {
         method,
         headers: { Origin: origin, ...(who && { Who: who }) },
-        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: body instanceof ReadableStream ? body : JSON.stringify(body) }),
       });
       return { status: response.status, body: (await response.json()) as unknown };
     };
@@ -356,6 +357,22 @@ describe.skipIf(!url)('those who look after a camp', () => {
     there.does({ type: 'weather', change: 'snow' });
     expect(there.camp.about.name).toBe('Quiet corner');
     expect(there.heard.map(({ type }) => type)).not.toContain('weather');
+    await stop();
+  });
+
+  test('nobody goes on with what they began to send while they still helped', async () => {
+    const { ask, stop } = serve();
+    await visit('anna');
+    await visit('ben');
+    const cleo = await visit('cleo');
+    await pick('anna', 'ben');
+    const { body, finish } = sendSlowly({ player: 'cleo', stays: true });
+    const answered = ask('ben', 'POST', `camps/${code}/kept-out`, body);
+    await Bun.sleep(100);
+    expect(await team.dropCampModerator(people.anna, await placeOf('anna'), 'ben')).toBe(true);
+    finish();
+    expect((await answered).status).toBe(404);
+    expect(cleo.seen.closed).toBeNull();
     await stop();
   });
 

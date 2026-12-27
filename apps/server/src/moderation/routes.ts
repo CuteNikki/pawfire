@@ -12,7 +12,7 @@ import {
 } from '@campfire/shared';
 
 import type { Visitor } from '../accounts/accounts';
-import { countAsking, isId, readBody, signedIn } from '../accounts/requests';
+import { countAsking, isId, readBody } from '../accounts/requests';
 import type { Visitors } from '../accounts/routes';
 import type { Place, Team } from '../camps/team';
 import { answer, onlyFrom, safely, type Handler, type Routes } from '../http';
@@ -27,21 +27,28 @@ const idOf = (request: BunRequest) => {
 /** Where an answer of the history ended: a time and an id. */
 const BEFORE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z [\da-f-]{36}(?:-lift)?$/;
 
-/** For those who look after the game or a camp, and for everyone to report someone. */
+/** What was sent along, as an object. */
+type Body = Awaited<ReturnType<typeof readBody>>;
+
+/**
+ * For those who look after the game or a camp, and for everyone to report someone. Only once all of a request is there do
+ * these look who it's from and what they are, as nobody goes on with what they may not do anymore by sending it slowly.
+ */
 export function moderationRoutes(moderation: Moderation, doors: Doors, team: Team, visitors: Visitors): Routes {
   const { origin } = visitors;
   const isTooOften = countAsking();
-  type Handle = (visitor: Visitor, request: BunRequest) => Response | Promise<Response>;
+  type Handle = (visitor: Visitor, request: BunRequest, body: Body) => Response | Promise<Response>;
   /** Everyone else doesn't even learn that there is something. */
   const staff =
     (handle: Handle): Handler =>
     async (request) => {
+      const body = await readBody(request);
       const visitor = await visitors.visitorOf(request);
-      return visitor?.role ? handle(visitor, request) : answer({ error: 'no such thing' }, 404);
+      return visitor?.role ? handle(visitor, request, body) : answer({ error: 'no such thing' }, 404);
     };
   const developer = (handle: Handle) =>
-    staff((visitor, request) =>
-      visitor.role === 'developer' ? handle(visitor, request) : answer({ error: 'only for developers' }, 403),
+    staff((visitor, request, body) =>
+      visitor.role === 'developer' ? handle(visitor, request, body) : answer({ error: 'only for developers' }, 403),
     );
   const nobody = () => answer({ error: 'nobody meant' }, 400);
   const dropGameModerator = onlyFrom(
@@ -51,15 +58,19 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
       return id && (await moderation.dropGameModerator(visitor, id)) ? answer({}) : nobody();
     }),
   );
-  type HandleAt = (account: string, place: Place, request: BunRequest) => Response | Promise<Response>;
+  type HandleAt = (account: string, place: Place, request: BunRequest, body: Body) => Response | Promise<Response>;
   /** Only for the owner of a camp and those who help. `mine` is one's own, which no code looks like. */
-  const atCamp = (handle: HandleAt) =>
-    signedIn(visitors, async (account, request) => {
+  const atCamp =
+    (handle: HandleAt): Handler =>
+    async (request) => {
+      const body = await readBody(request);
+      const account = await visitors.accountOf(request);
+      if (!account) return answer({ error: 'signed out' }, 401);
       const { code: written = '' } = (request as BunRequest<'/:code'>).params;
       const code = parseCode(written);
       const place = written === 'mine' || code ? await team.placeOf(account, code) : null;
-      return place ? handle(account, place, request) : answer({ error: 'no such camp' }, 404);
-    });
+      return place ? handle(account, place, request, body) : answer({ error: 'no such camp' }, 404);
+    };
 
   return {
     '/api/moderation': { GET: safely(staff(async (visitor) => answer(await moderation.answer(visitor)))) },
@@ -78,8 +89,7 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
     '/api/moderation/measures': {
       POST: onlyFrom(
         origin,
-        staff(async (visitor, request) => {
-          const body = await readBody(request);
+        staff(async (visitor, _, body) => {
           const { player, report } = body;
           const asked = parseMeasure(body);
           if (!asked) return answer({ error: 'not a measure' }, 400);
@@ -121,8 +131,7 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
     '/api/moderation/game-moderators': {
       POST: onlyFrom(
         origin,
-        developer(async (visitor, request) => {
-          const { player, name } = await readBody(request);
+        developer(async (visitor, _, { player, name }) => {
           if (typeof player !== 'string' || typeof name !== 'string') return nobody();
           return answer({ result: await moderation.pickGameModerator(visitor, player, name) });
         }),
@@ -133,8 +142,8 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
     '/api/moderation/moderators/:id': { DELETE: dropGameModerator },
     '/api/reports': {
       POST: onlyFrom(origin, async (request) => {
-        const from = (await visitors.accountOf(request)) ?? parseBrowser(request.headers.get(BROWSER_HEADER));
         const body = await readBody(request);
+        const from = (await visitors.accountOf(request)) ?? parseBrowser(request.headers.get(BROWSER_HEADER));
         const because = parseReport(body);
         if (!from || !because || typeof body['player'] !== 'string') return nobody();
         if (isTooOften(from)) return answer({ error: 'too often' }, 429);
@@ -145,8 +154,7 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
       GET: safely(atCamp(async (_, place) => answer({ keptOut: await doors.list(place) }))),
       POST: onlyFrom(
         origin,
-        atCamp(async (account, place, request) => {
-          const { player, stays } = await readBody(request);
+        atCamp(async (account, place, _, { player, stays }) => {
           if (typeof player !== 'string' || typeof stays !== 'boolean') return nobody();
           return answer({ result: await doors.sendOut(account, place, player, stays) });
         }),
@@ -167,8 +175,7 @@ export function moderationRoutes(moderation: Moderation, doors: Doors, team: Tea
       GET: safely(atCamp(async (_, place) => answer({ campModerators: await team.campModerators(place) }))),
       POST: onlyFrom(
         origin,
-        atCamp(async (account, place, request) => {
-          const { player } = await readBody(request);
+        atCamp(async (account, place, _, { player }) => {
           if (typeof player !== 'string') return nobody();
           return answer({ result: await team.pickCampModerator(account, place, player) });
         }),
