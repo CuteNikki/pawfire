@@ -12,10 +12,11 @@ var side := 16.0:
 	set(next):
 		side = next
 		custom_minimum_size = Vector2(next, next)
+# &"" for whoever holds it to color it
 var color := &"foreground":
 	set(next):
 		color = next
-		self_modulate = Ui.color(next)
+		_paint()
 
 func _init() -> void:
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -26,7 +27,9 @@ func _init() -> void:
 	custom_minimum_size = Vector2(side, side)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED: self_modulate = Ui.color(color)
+	if what == NOTIFICATION_THEME_CHANGED: _paint()
+
+func _paint() -> void: if color: self_modulate = Ui.color(color)
 
 # In white, for whoever shows it to give it a color. It stays sharp at any size of the screen's pixels.
 static func of(name: StringName) -> DPITexture:
