@@ -76,12 +76,13 @@ var _cuts_in: Array[Array] = []
 var _islets_in: Array[Array] = []
 
 
+## Without anything random it's only the squares, for an island whose corners are all known.
 func _init(random: LandRandom, plan: Dictionary, shape: StringName) -> void:
 	super(plan.half)
 	_core = plan.core
 	_blocks = ceili(half * 2 / BLOCK)
 	_forget()
-	_make(random, plan, shape)
+	if random: _make(random, plan, shape)
 
 
 func _forget() -> void:
