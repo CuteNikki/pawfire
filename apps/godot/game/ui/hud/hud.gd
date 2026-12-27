@@ -125,8 +125,8 @@ func act(action: StringName, is_down: bool) -> bool:
 	match action:
 		&"emotes": open_wheel(&"emotes", action)
 		&"interact":
-			if TablePanel.is_on(): if _table: _table.give_up()
-			else: open_wheel(&"games" if TablePanel.is_between() else &"interact", action)
+			if not TablePanel.is_on(): open_wheel(&"games" if TablePanel.is_between() else &"interact", action)
+			elif _table: _table.give_up()
 		&"offer":
 			if state.board: Ui.game.next_at_table()
 			elif OfferButton.wheel(): open_wheel(OfferButton.wheel(), action)
@@ -159,7 +159,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var is_mine := action != &""
 	if not event.echo:
 		if action: act(action, true)
-		elif char(event.unicode) == "/": props.ui.chat.open("/")
+		elif event.unicode == "/".unicode_at(0): props.ui.chat.open("/")
 		elif code >= KEY_1 and code < KEY_1 + QUICK.size(): Ui.game.emote(QUICK[code - KEY_1])
 		else: return
 		is_mine = true
@@ -275,7 +275,7 @@ func _thumbs() -> Array:
 	var seen: float = Settings.of(&"touch_visibility") / 100.0
 	var button := func(icon: StringName, label: String, side: float, does: Callable, is_there: bool) -> Dictionary:
 		return HudButton.of(icon, label, &"", does, {
-			&"theme_type_variation": &"Thumb", &"is_quick": true, &"least": Vector2(side, side) * large, &"modulate": Color(1, 1, 1, seen if is_there else 0.0), &"disabled": not is_there, &"size_flags_horizontal": H.MIDDLE,
+			&"theme_type_variation": &"Thumb", &"icon_alignment": HORIZONTAL_ALIGNMENT_CENTER, &"is_quick": true, &"least": Vector2(side, side) * large, &"modulate": Color(1, 1, 1, seen if is_there else 0.0), &"disabled": not is_there, &"size_flags_horizontal": H.MIDDLE,
 		})
 	const EDGE := 12.0
 	return [_free(Ui.safe + Vector4(EDGE, 0, EDGE, EDGE * 2 * large), [
