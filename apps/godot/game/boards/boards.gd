@@ -39,6 +39,7 @@ func make(its_land: Land) -> void:
 	glass.shader = preload("res://game/boards/ghost.gdshader")
 	ghost.material_override = glass
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.layers = Lamps.ONE_ROUND
 	ghost.visible = false
 	# Over what cells are marked with
 	glass.render_priority = 1

@@ -30,6 +30,7 @@ func make(its_land: Land) -> void:
 	material.render_priority = -9
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layers = Lamps.ONE_ROUND
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true

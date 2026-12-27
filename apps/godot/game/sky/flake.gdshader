@@ -4,6 +4,7 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabl
 // began, as particles.gd writes them: how fast it goes, then when it began, after how long it lands and which way it faces, then
 // how far over it is, how fast it tumbles, and which kind of thing it is with its size.
 #define LAMBERT
+#define ONE_ROUND
 #include "res://game/light.gdshaderinc"
 
 uniform float time;

@@ -3,6 +3,7 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, blend_mix, 
 // Paw prints, which fade by themselves: footprints.ts of Pawfire. INSTANCE_CUSTOM has when one was made, how long it lasts, and
 // how well it shows. Lit like the ground, whichever way it's turned.
 #define LAMBERT
+#define ONE_ROUND
 #include "res://game/light.gdshaderinc"
 global uniform float air_time;
 // The share of its time that a print takes to fade

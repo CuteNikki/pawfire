@@ -11,6 +11,8 @@
 // `source_color` uniforms and pictures aren't in this renderer: they take `linear()`.
 // With `#define SOFT` before it, it's for characters: a softer edge, a line of light along the top, and only shadows from the
 // sun on them, but none of their own.
+// With `#define ONE_ROUND`, it's drawn only once, with all light on it, but no shadows from the fire and the lamp. Characters are, and
+// everything on the layer `Lamps.ONE_ROUND`.
 // With `#define LAMBERT`, light gets weaker evenly the more something turns away from it, instead of in steps: the ground,
 // grass, and what lies on the ground.
 
@@ -45,6 +47,7 @@ const float DARKEST = 0.345098;
 const float MIDDLE = 0.764706;
 
 #ifdef SOFT
+#define ONE_ROUND
 // Whether a character is in the shade is looked up this far towards the sun from it, in metres, so none of its own is in the way.
 // It needs `STEP_OUT`, and has no use for `VERTEX` and `VIEW` in `fragment()`.
 const float PAST_ITSELF = 1.3;
@@ -144,8 +147,8 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
 	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);
-#ifdef SOFT
-	// The two with shadows as well, which only the sun has on characters: they aren't drawn again for each
+#ifdef ONE_ROUND
+	// The two with shadows as well, but without those
 	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal);
 #endif
 	if (is_sun) return in_haze(seen(light));

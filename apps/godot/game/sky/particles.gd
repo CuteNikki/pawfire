@@ -112,6 +112,7 @@ static func make_node(count: int, shader: String) -> MultiMeshInstance3D:
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = EVERYWHERE
+	node.layers = Lamps.ONE_ROUND
 	node.visible = false
 	return node
 
