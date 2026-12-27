@@ -103,6 +103,10 @@ float sun_tone(float towards, float shadow) {
 #endif
 }
 
+// Flames are wide, so what they cast gets weaker on its way: from here to there, as a share of how far their light reaches
+const vec2 CAST_FADES = vec2(0.17, 0.55);
+float of_shadow(vec4 at, float attenuation) { return mix(attenuation, 1.0, smoothstep(CAST_FADES.x, CAST_FADES.y, distance(at.xyz, stands_at) / at.w)); }
+
 // Fires and lamps glow softly instead of in steps
 vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	vec3 way = at.xyz - stands_at;
@@ -154,8 +158,8 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
-		return added(light, light + fire * attenuation);
+		return added(light, light + fire * of_shadow(fire_at, attenuation));
 	}
 	light += of_lamp(fire_at, fire_light, normal);
-	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * attenuation);
+	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * of_shadow(lamp_at, attenuation));
 }
