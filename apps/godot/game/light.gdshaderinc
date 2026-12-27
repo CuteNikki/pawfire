@@ -77,17 +77,23 @@ vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	return light.rgb * window * window / max(pow(far, light.a), 0.01) * smoothstep(-0.4, 1.0, dot(normal, way / max(far, 0.0001)));
 }
 
-// What there is to see for this much light
+// What there is to see for this much light, without any haze
 vec3 seen(vec3 light) {
 	vec3 color = paint * light + glow;
 #ifdef SOFT
 	color = (color + paint * rim) * 0.9;
 #endif
-	return mix(color, haze_color, smoothstep(haze_near, haze_far, is_away));
+	return color;
+}
+float haze_at(float away) { return smoothstep(haze_near, haze_far, away); }
+// Haze comes over everything last, in the colors of the screen, as in three.js. Up close there's none to work out.
+vec3 in_haze(vec3 color) {
+	float haze = haze_at(is_away);
+	return haze > 0.0 ? linear(mix(screen(color), screen(haze_color), haze)) : color;
 }
 
 // What another light makes of it, in linear colors that get the right step on the screen when they're added there
-vec3 added(vec3 before, vec3 after) { return linear(screen(seen(after)) - screen(seen(before))); }
+vec3 added(vec3 before, vec3 after) { return linear((screen(seen(after)) - screen(seen(before))) * (1.0 - haze_at(is_away))); }
 
 // What `LIGHT_UP` adds. The fire's light is red for Godot, and that of the lamp green, to tell them apart. Neither gets
 // weaker with distance there but at the very end of its reach.
@@ -96,7 +102,7 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
 	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);
-	if (is_sun) return seen(light);
+	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
 		return added(light, light + fire * attenuation);
