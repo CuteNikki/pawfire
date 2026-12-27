@@ -96,7 +96,7 @@ static func _focused(layer: Control) -> Control:
 static func _find(node: Node, check: Callable, into: Array[Control]) -> Array[Control]:
 	for child in node.get_children():
 		if child is Control and not child.visible: continue
-		if check.call(child): into.append(child)
+		if child is Control and check.call(child): into.append(child)
 		_find(child, check, into)
 	return into
 
