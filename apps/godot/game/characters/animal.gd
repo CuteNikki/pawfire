@@ -1074,6 +1074,9 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_yaw_before = yaw
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	# As it feels it: from ahead, behind or a side
+	var breeze := Wind.at(global_position).rotated(rotation.y)
+	_tail.breeze = breeze
 	_tail.update(pose, turning, _rising, seconds)
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
@@ -1086,6 +1089,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_ears.soaked = float(state.sinking or (wet.is_dripping() and wet.soaked != &"feet" and not shakes))
 	_ears.ducked = state.ducked
 	_ears.wind = minf(1.0, state.speed / RUN_SPEED) ** 2
+	_ears.breeze = breeze
 	_ears.shaking = 0.0 if wet.soaked == &"feet" else shakes
 	_ears.tickled = has_guest
 	_ears.update(_face_eyes, _face_mouth, pose.rest, _seed, _time, seconds)
