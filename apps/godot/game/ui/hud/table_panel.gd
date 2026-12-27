@@ -90,5 +90,5 @@ func render() -> Variant:
 			H.label("What does your pawn become?" if board.get("promotes") else describe(board, name), &"Bold"),
 			H.label("%ds" % left, &"Problem") if left >= 0 else null,
 		], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }),
-		H.of(HFlowContainer, { &"alignment": FlowContainer.ALIGNMENT_CENTER, &"theme_override_constants/h_separation": 8, &"theme_override_constants/v_separation": 8, &"custom_minimum_size": Vector2(minf(Ui.size.x - 56, 380), 0) }, buttons),
+		H.of(HFlowContainer, { &"alignment": FlowContainer.ALIGNMENT_CENTER, &"theme_override_constants/h_separation": 8, &"theme_override_constants/v_separation": 8, &"custom_minimum_size": Vector2(minf(Ui.size.x - 56, 440), 0) }, buttons),
 	])), H.every(TICK, rerender) if is_on() and board.get("until") != null else null]

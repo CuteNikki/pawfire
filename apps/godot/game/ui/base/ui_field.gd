@@ -21,4 +21,9 @@ func _init() -> void:
 	text_changed.connect(func(next: String) -> void:
 		shown = next
 		typed.emit(next))
-	text_submitted.connect(func(_text: String) -> void: sent.emit())
+	text_submitted.connect(func(last: String) -> void:
+		# What was typed right before it only comes afterwards otherwise
+		if last != shown:
+			shown = last
+			typed.emit(last)
+		sent.emit())
