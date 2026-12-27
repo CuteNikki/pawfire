@@ -46,17 +46,23 @@ func plan(number: int) -> Trip:
 func _trip_from(home: Vector3, random: PawRandom) -> Trip:
 	var trip := Trip.new()
 	var from := home + Vector3.UP * ABOVE
+	# Whether it gets to a flower from another one, as it comes across the same ones again and again
+	var known: Dictionary[Vector3, Dictionary] = {}
 	trip.add(from, random.between(STAYS_FOR.x, STAYS_FOR.y))
 	for i in STOPS:
 		var next := Vector3.INF
 		var least := INF
 		var seen_so_far := 0
+		if not known.has(from): known[from] = {}
+		var gets_to := known[from]
 		for k in TRIES:
 			if seen_so_far == LOOKS_AT: break
 			var flower := creatures.flower_map.closest(home.x + random.between(-FAR, FAR), home.z + random.between(-FAR, FAR), NEAR)
 			if flower == Vector3.INF: continue
 			var away := Vector2(flower.x - from.x, flower.z - from.z).length()
-			if away < SAME or not creatures.obstacles.is_way_open(from, flower + Vector3.UP * ABOVE, CLEAR, CLEAR_AT_ENDS): continue
+			if away < SAME: continue
+			if not gets_to.has(flower): gets_to[flower] = creatures.obstacles.is_way_open(from, flower + Vector3.UP * ABOVE, CLEAR, CLEAR_AT_ENDS)
+			if not gets_to[flower]: continue
 			seen_so_far += 1
 			if away >= least: continue
 			least = away
