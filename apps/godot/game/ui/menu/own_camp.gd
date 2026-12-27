@@ -4,6 +4,9 @@ extends UiView
 
 const PROBLEM := "That didn't work. Check your connection and try again."
 
+# What guests see instead of any of it
+static func sign_in() -> Dictionary: return UiScroll.around(AccountPage.sign_in_first("Sign in to make a camp of your own, which stays as you leave it."))
+
 var _tab := "Camp"
 # { camp, sky, now }, or empty until that's known
 var _own := {}
@@ -15,7 +18,7 @@ var _ahead := 0.0
 var _line: Array[Array] = []
 
 func mounted() -> void:
-	watch(&"is_moving", &"phase")
+	watch(&"is_moving", &"phase", &"account")
 	_read()
 
 func _now() -> float: return CampTime.calendar() + _ahead
@@ -52,6 +55,7 @@ func _pick(tab: String) -> void:
 	rerender()
 
 func render() -> Variant:
+	if UiState.the.is_guest(): return sign_in()
 	if _has_none: return H.view(NewCamp, { &"join": props.join })
 	var problem: Variant = H.text(PROBLEM, &"Problem") if _has_failed else null
 	if not _own: return problem if problem else H.panel(&"Muted", null)

@@ -21,7 +21,7 @@ static func row(one: Dictionary, more := {}) -> Dictionary:
 	]), 8)
 
 # As wide as it is, with whatever is beside it right next to it, until there's no more room
-static func name_of(name: String, kind := &"Bold") -> Dictionary:
+static func name_of(name: String, kind := &"BoldLarge") -> Dictionary:
 	return H.label(name, kind, { &"size_flags_horizontal": H.FILL, &"text_overrun_behavior": TextServer.OVERRUN_TRIM_ELLIPSIS })
 
 static func badge(icon: StringName, words: String) -> Dictionary:

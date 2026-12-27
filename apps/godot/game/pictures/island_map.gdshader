@@ -1,10 +1,12 @@
 shader_type canvas_item;
 // An island from above, out of a few numbers for each square metre or so: see `island_map.gd`
-uniform sampler2D ground : filter_linear, repeat_disable;
-// How high the numbers go, and how many metres the map and one of its pixels show
-uniform float highest;
+uniform sampler2D heights : filter_linear, repeat_disable;
+// The third number is how deep in the woods it is, and the last how far it is to bare ground
+uniform sampler2D about : filter_linear, repeat_disable;
+// How far it is to the coast
+uniform sampler2D coast : filter_linear, repeat_disable;
+// How many metres the map shows
 uniform float across;
-uniform float spots_reach;
 uniform vec3 flowers[8];
 uniform int flower_count;
 uniform vec3 springs[8];
@@ -22,18 +24,25 @@ const vec3 BLOOMS = vec3(0.886, 0.643, 0.745);
 // 1 within so many metres, with a smooth edge
 float inside(float away, float metres) { return smoothstep(metres, -metres, away); }
 
+// The first and the last of their numbers are at the edges
+vec4 at_spot(sampler2D numbers, vec2 uv) {
+	vec2 count = vec2(textureSize(numbers, 0));
+	return textureLod(numbers, (uv * (count - 1.0) + 0.5) / count, 0.0);
+}
+
 void fragment() {
-	vec4 here = texture(ground, UV);
+	vec4 here = at_spot(about, UV);
+	float shore = at_spot(coast, UV).r;
 	float metre = across * fwidth(UV.x);
 	vec2 at = (UV - 0.5) * across;
-	float height = here.r;
+	float height = at_spot(heights, UV).r;
 	float deep = smoothstep(0.45, 2.6, -height);
-	vec3 sea = mix(mix(SHALLOW, DEEP, deep), FAR, smoothstep(10.0, 27.0, here.g));
+	vec3 sea = mix(mix(SHALLOW, DEEP, deep), FAR, smoothstep(10.0, 27.0, shore));
 	// Lit from the top left
 	vec2 step = vec2(1.0 / across);
-	float slope = texture(ground, UV + step).r - texture(ground, UV - step).r;
+	float slope = at_spot(heights, UV + step).r - at_spot(heights, UV - step).r;
 	float light = clamp(1.0 - slope * 0.16, 0.78, 1.14);
-	float inland = smoothstep(8.0, 15.0, -here.g);
+	float inland = smoothstep(8.0, 15.0, -shore);
 	float beach = 0.92 - 0.66 * inland;
 	vec3 land = mix(mix(MEADOW, WOODS, here.b * 0.75), SAND, inside(height - beach, 0.04));
 	for (int i = 0; i < flower_count; i++) land = mix(land, BLOOMS, inside(distance(at, flowers[i].xy) - flowers[i].z, metre));

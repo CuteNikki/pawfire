@@ -3,14 +3,19 @@ extends SubViewport
 # A map of an island with north up, drawn once: the ground by a shader out of a few numbers for each square metre, and what stands
 # there on top of it. Its texture is the picture.
 
+# How wide it is in pixels, and once someone looks at it more closely
 const PIXELS := 720
-# How many metres it is from one of those numbers to the next
+const FINE_PIXELS := 2160
+# How many metres it is from one of those numbers to the next, and between those about how far the coast is
 const APART := 1.0
+const COAST_APART := 4.0
+# There's only deep water this far from the coast, in metres
+const FAR_OUT := 14.0
 # Heights and distances further than this look the same as this
 const MOST := 30.0
 const MOST_SPOTS := 8
 # How long working out the numbers may take in a frame, in ms
-const WORKS := 4.0
+const WORKS := 6.0
 
 const PINE: Array[Color] = [Color("#2f6b4a"), Color("#4d9160")]
 const OAK: Array[Color] = [Color("#4b8a45"), Color("#86bf5f")]
@@ -31,48 +36,81 @@ const SCALED := { &"pine": [1.5, PINE], &"oak": [2.0, OAK], &"birch": [1.1, BIRC
 const ROUND := { &"oldTree": [4.6, OAK], &"stone": [0.8, STONE], &"lighthouse": [2.1, LIGHTHOUSE], &"campfire": [1.5, FIRE] }
 
 var land: Land
+# What the island around the player is drawn with, which knows all of it already
+var _maps: GroundMaps
 var _ground := ColorRect.new()
 var _things := Node2D.new()
 
-func _init(its_land: Land) -> void:
+func _init(its_land: Land, maps: GroundMaps = null) -> void:
 	land = its_land
-	size = Vector2i(PIXELS, PIXELS)
+	_maps = maps
 	disable_3d = true
 	render_target_update_mode = UPDATE_DISABLED
-	_ground.size = size
 	add_child(_ground)
-	var share := PIXELS / (land.half * 2)
-	_things.transform = Transform2D(Vector2(share, 0), Vector2(0, share), Vector2(size) / 2.0)
 	_things.draw.connect(_draw_things)
 	add_child(_things)
+	_fit(PIXELS)
+
+func _fit(pixels: int) -> void:
+	size = Vector2i(pixels, pixels)
+	_ground.size = size
+	var share := pixels / (land.half * 2)
+	_things.transform = Transform2D(Vector2(share, 0), Vector2(0, share), Vector2(size) / 2.0)
+
+# Draws it once more, sharp enough to get closer to
+func sharpen(on: bool) -> void:
+	var pixels := FINE_PIXELS if on else PIXELS
+	if size.x == pixels: return
+	_fit(pixels)
+	render_target_update_mode = UPDATE_ONCE
+
+# So many numbers in a row, from one edge to the other
+func _count(apart: float) -> int: return ceili(land.half * 2 / apart) + 1
+
+static func _picture(numbers: PackedFloat32Array, count: int, format: Image.Format, halves: Image.Format) -> ImageTexture:
+	var picture := Image.create_from_data(count, count, false, format, numbers.to_byte_array())
+	# Those with halves are the finest that every browser smooths
+	picture.convert(halves)
+	return ImageTexture.create_from_image(picture)
 
 func make() -> void:
-	var count := ceili(land.half * 2 / APART)
-	var numbers := PackedFloat32Array()
-	numbers.resize(count * count * 4)
-	var began := ServerClock.here()
-	var i := 0
-	for row in count:
-		var z := (row + 0.5) / count * land.half * 2 - land.half
-		for column in count:
-			var x := (column + 0.5) / count * land.half * 2 - land.half
-			var height := land.terrain_height(x, z)
-			numbers[i] = clampf(height, -MOST, MOST)
-			numbers[i + 1] = clampf(land.coast_distance(x, z), -MOST, MOST)
-			if height > 0:
-				numbers[i + 2] = land.woods(x, z)
-				numbers[i + 3] = clampf(land.bare_distance(x, z), -MOST, MOST)
-			else: numbers[i + 3] = MOST
-			i += 4
-		if ServerClock.here() - began > WORKS and is_inside_tree():
-			await get_tree().process_frame
-			began = ServerClock.here()
-	var picture := Image.create_from_data(count, count, false, Image.FORMAT_RGBAF, numbers.to_byte_array())
-	# Those with halves are the finest that every browser smooths
-	picture.convert(Image.FORMAT_RGBAH)
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://game/pictures/island_map.gdshader")
-	paint.set_shader_parameter(&"ground", ImageTexture.create_from_image(picture))
+	var pause := Pause.new(WORKS)
+	var coarse := _count(COAST_APART)
+	var coast := PackedFloat32Array()
+	coast.resize(coarse * coarse)
+	for i in coast.size():
+		coast[i] = clampf(land.coast_distance((i % coarse) * COAST_APART - land.half, (i / coarse) * COAST_APART - land.half), -MOST, MOST)
+		if pause.is_due(): await pause.over()
+	paint.set_shader_parameter(&"coast", _picture(coast, coarse, Image.FORMAT_RF, Image.FORMAT_RH))
+	if _maps:
+		paint.set_shader_parameter(&"heights", _maps.smooth_heights)
+		paint.set_shader_parameter(&"about", _maps.about)
+	else:
+		var count := _count(APART)
+		var heights := PackedFloat32Array()
+		var about := PackedFloat32Array()
+		heights.resize(count * count)
+		heights.fill(-MOST)
+		about.resize(count * count * 4)
+		for row in count:
+			var z := row * APART - land.half
+			var coast_row := roundi(row * APART / COAST_APART) * coarse
+			for column in count:
+				if coast[coast_row + roundi(column * APART / COAST_APART)] > FAR_OUT: continue
+				var x := column * APART - land.half
+				var height := land.terrain_height(x, z)
+				var i := row * count + column
+				heights[i] = clampf(height, -MOST, MOST)
+				# As in `GroundMaps`: the third is how deep in the woods it is, and the last how far it is to bare ground
+				if height > 0:
+					about[i * 4 + 2] = land.woods(x, z)
+					about[i * 4 + 3] = clampf(land.bare_distance(x, z), -MOST, MOST)
+				else: about[i * 4 + 3] = MOST
+			if pause.is_due(): await pause.over()
+		paint.set_shader_parameter(&"heights", _picture(heights, count, Image.FORMAT_RF, Image.FORMAT_RH))
+		paint.set_shader_parameter(&"about", _picture(about, count, Image.FORMAT_RGBAF, Image.FORMAT_RGBAH))
 	paint.set_shader_parameter(&"across", land.half * 2)
 	var blooms := land.spots.filter(func(spot: Spot) -> bool: return spot.kind == &"flowers").map(func(spot: Spot) -> Vector3: return Vector3(spot.x, spot.z, Spot.FLOWERS.reach))
 	var water := land.springs.map(func(spring: Spring) -> Vector3: return Vector3(spring.x, spring.z, Spot.SPRING.radius))

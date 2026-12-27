@@ -7,6 +7,8 @@ const KEPT := 8
 var _kept: Dictionary[String, IslandMap] = {}
 var _waiting := {}
 var _is_busy := false
+# What the island around the player is drawn with, by its land: { land, maps }
+var around := {}
 
 func picture_of(size: String, seed_number: int, then: Callable) -> Texture2D:
 	var name := "%s %d" % [size, seed_number]
@@ -16,6 +18,11 @@ func picture_of(size: String, seed_number: int, then: Callable) -> Texture2D:
 	if not _is_busy: _work()
 	return null
 
+# Whether someone looks at one so closely that it should be sharper. Those take a lot of memory.
+func sharpen(size: String, seed_number: int, on: bool) -> void:
+	var map: IslandMap = _kept.get("%s %d" % [size, seed_number])
+	if map: map.sharpen(on)
+
 func _work() -> void:
 	_is_busy = true
 	while _waiting:
@@ -24,7 +31,7 @@ func _work() -> void:
 		var wanted: Array = _waiting[name]
 		var land := Here.land
 		if not land or String(land.size) != wanted[0] or land.seed != wanted[1]: land = await Land.found(StringName(wanted[0]), wanted[1])
-		var map := IslandMap.new(land)
+		var map := IslandMap.new(land, around.maps if around.get("land") == land else null)
 		add_child(map)
 		await map.make()
 		if _kept.size() >= KEPT:

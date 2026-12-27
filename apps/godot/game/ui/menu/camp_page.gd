@@ -17,7 +17,8 @@ func render() -> Variant:
 	var invite: Variant = H.view(InviteRow, { &"code": about.code }) if about.code else null
 	if not camp.mayChange: return UiScroll.around([invite, H.text(
 		"Bring your friends along with an invite. Only the owner can change this camp, or its time and weather." if about.code
-		else "The big island belongs to everyone, so nobody can change it. To decide on the time, the weather and who can come, make a camp of your own in Menu > Other camps."
+		else "The big island belongs to everyone, so nobody can change it. To decide on the time, the weather and who can come, make a camp of your own in Menu > Other camps.",
+		&"Large",
 	)])
 	var sky := H.view(SkySettings, { &"sky": camp.sky, &"now": Ui.game.now, &"is_patient": true, &"change": Ui.game.change_sky, &"about": "This is for everyone at the camp. A sky of your own is in Settings > View." })
 	# On a server without accounts, there's only the sky to change

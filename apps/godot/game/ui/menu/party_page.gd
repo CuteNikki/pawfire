@@ -59,14 +59,14 @@ func _none() -> Array:
 		&"status": "%d of %d" % [one.size, Parties.PARTY_SIZE], &"buttons": People.short("Join party", run.bind(Ui.game.join_party.bind(one.id, one.name, one.look))),
 	}))
 	return [
-		H.column([H.text(STAY), H.button("Create a party", &"Primary", run.bind(Ui.game.create_party), { &"least": Vector2(0, 40) })], 16),
+		H.column([H.text(STAY, &"Large"), H.button("Create a party", &"Primary", run.bind(Ui.game.create_party), { &"least": Vector2(0, 40) })], 16),
 		Rows.group("Public parties", rows),
 	]
 
 func render() -> Variant:
 	var state := UiState.the
 	if not state.called(): return UiScroll.around([
-		H.text(STAY + " Pick a name first, for the others to know you."), H.button("Pick a name", &"Primary", props.introduce, { &"least": Vector2(0, 40) }),
+		H.text(STAY + " Pick a name first, for the others to know you.", &"Large"), H.button("Pick a name", &"Primary", props.introduce, { &"least": Vector2(0, 40) }),
 	])
 	return [
 		UiScroll.around([

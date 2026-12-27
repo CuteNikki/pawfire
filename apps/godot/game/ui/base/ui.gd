@@ -24,9 +24,11 @@ static func is_small() -> bool: return size.x < 768 or size.y < 576
 # One that's held upright, or a window as narrow
 static func is_narrow() -> bool: return size.x < 768
 # The smallest of them
-static func is_tiny() -> bool: return size.x <= 352
+static func is_tiny() -> bool: return size.x < 352
 # Laptops, where long menus don't fit in one column
 static func is_low() -> bool: return size.y < 864
+# Laptops with little room left for the page, where the menu that the game opens with has to be lower
+static func is_short() -> bool: return size.y < 760
 
 static func color(name: StringName, alpha := 1.0) -> Color:
 	var found: Color = (UiColors.dark if is_dark else UiColors.light)[name]

@@ -141,6 +141,7 @@ func travel(size: String, seed_number: int) -> void:
 	Here.settle(land)
 	if before: before.leave()
 	next.visible = true
+	maps.around = { land = land, maps = next.nature.maps }
 	heaven.settle(land, PackedVector3Array(), next.nature.puddles)
 	heaven.feet.plants = next.nature.growing
 	heaven.feet.footprints = next.nature.footprints

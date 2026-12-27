@@ -34,13 +34,13 @@ static func sign_in_button() -> Dictionary:
 	return H.button("Continue with Discord", &"Primary", Ui.game.sign_in, { &"icon": &"discord", &"least": Vector2(0, 40) })
 
 # For what only works with an account
-static func sign_in_first(why: String) -> Dictionary: return H.column([H.text(why), sign_in_button(), terms()], 16)
+static func sign_in_first(why: String) -> Dictionary: return H.column([H.text(why, &"Large"), sign_in_button(), terms()], 16)
 
 func render() -> Variant:
 	var failed := H.text("That didn't work. Check your connection and try again.", &"Problem") if _has_failed else {}
 	if not UiState.the.is_signed_in():
 		return H.column([
-			H.text("Sign in to save your characters and catches, and to have them on all your devices."),
+			H.text("Sign in to save your characters and catches, and to have them on all your devices.", &"Large"),
 			sign_in_button(),
 			H.text("Signing in didn't work. Please try again.", &"Problem") if UiState.the.has_sign_in_failed else null,
 			H.text("Of your Discord account, only the ID, name and picture are saved. Pawfire can't see your email address, your messages or your servers.", &"Muted"),
@@ -49,7 +49,7 @@ func render() -> Variant:
 	var button := func(words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
 	if _is_deleting:
 		return H.column([
-			H.text("Delete your account? Your camp and your friends are gone then. Your characters and catches stay in this browser, but are gone from all other devices."),
+			H.text("Delete your account? Your camp and your friends are gone then. Your characters and catches stay in this browser, but are gone from all other devices.", &"Large"),
 			# Not where the button before was, for those who click twice
 			H.grid(2, [button.call("Delete", &"Danger", _run.bind(Ui.game.delete_account)), button.call("Cancel", &"Outline", _set_deleting.bind(false))]),
 			failed if failed else null,
@@ -58,9 +58,9 @@ func render() -> Variant:
 	return H.column([
 		H.row([
 			H.of(PersonPicture, { &"side": 44 }),
-			H.column([H.label(name, &"Bold", { &"size_flags_horizontal": H.FILL }) if name else null, H.label("Signed in with Discord", &"Muted" if name else &"")], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
+			H.column([H.label(name, &"BoldLarge", { &"size_flags_horizontal": H.FILL }) if name else null, H.label("Signed in with Discord", &"Muted" if name else &"Large")], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 		], 12),
-		H.text("Your name, characters and catches are saved, and come with you to all your devices."),
+		H.text("Your name, characters and catches are saved, and come with you to all your devices.", &"Large"),
 		H.grid(2, [button.call("Sign out", &"Outline", _run.bind(Ui.game.sign_out)), button.call("Delete account", &"Danger", _set_deleting.bind(true))]),
 		failed if failed else null,
 	], 16)

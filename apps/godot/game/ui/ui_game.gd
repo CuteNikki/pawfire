@@ -157,6 +157,8 @@ func get_up() -> void: pass
 func whereabouts() -> Dictionary: return {}
 # The land that is there, for its map, or of another island
 func picture_of_island(_size: String, _seed: int, _then: Callable) -> Texture2D: return null
+# Has that picture be sharp enough to get closer to, or not anymore
+func sharpen_island(_size: String, _seed: int, _on: bool) -> void: pass
 
 # --- The voices of others, and the player's own
 func set_muted(_id: String, _name: String, _on: bool) -> void: pass

@@ -89,4 +89,4 @@ func render() -> Variant:
 		]
 		_: content = _outfit()
 	var panels := ["Coat", "Eyes", "Face", OUTFIT].map(func(name: String) -> Array: return [name, content if name == _tab else null])
-	return Tabs.of(panels, _tab, func(name: String) -> void: _open(name, _piece))
+	return Tabs.of(panels, _tab, func(name: String) -> void: _open(name, _piece), 16, true)
