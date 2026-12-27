@@ -2,7 +2,10 @@ class_name UiButtonWords
 extends HBoxContainer
 # An icon and words in the middle of a button, in its colors and its font
 
-var icon := &""
+var icon := &"":
+	set(next):
+		icon = next
+		if _icon: _icon.icon = next
 var words := "":
 	set(next):
 		words = next
