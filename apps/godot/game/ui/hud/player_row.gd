@@ -40,7 +40,7 @@ func _actions(id: String, name: String) -> Variant:
 		]),
 		# Too many words for half of the list
 		People.small("Make camp moderator", _asks("camp-moderator", id, name)) if may_pick and not is_helping else null,
-		People.small("Remove as camp moderator", _does.bind(Ui.game.drop_camp_moderator_here.bind(id, name))) if may_pick and is_helping else null,
+		People.small("Remove as camp moderator", _asks("drop-camp-moderator", id, name)) if may_pick and is_helping else null,
 		People.buttons([
 			People.small("Go to", _does.bind(Ui.game.go_to.bind(id))) if mine else null,
 			People.small("Warn or ban", _does.bind(func() -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = "warn" } }))) if Moderation.outranks(mine, theirs) else null,

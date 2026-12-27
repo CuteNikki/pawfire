@@ -403,9 +403,12 @@ func have_help_with_a_camp() -> void:
 	is_equal((await bee.camp_team.read_history(about.code)).events, past, "the same for her")
 	var before: String = past[1].id
 	is_equal((await ada.camp_team.read_history(CampTeamCalls.OWN, before)).events, past.slice(2), "and what was before something")
-	# And not anymore, with the same command
+	# And not anymore, with the same command, which asks first as well
 	is_equal((await ada.camp_team.read(CampTeamCalls.OWN)).map(func(one: Dictionary) -> String: return one.name), ["Bee"], "who helps")
 	type(ada, "/camp-moderator @bee")
+	is_equal([ada.asking, bee.camp_rank()], [{ about = "drop-camp-moderator", id = bee.you, name = "Bee" }, "camp-moderator"], "nobody is removed by mistake")
+	ada.update({ asking = {} })
+	game.drop_camp_moderator(bee.you, "Bee", ada.camp.about.name)
 	await says(ada, "Bee isn't a camp moderator of Cosiest corner anymore")
 	await says(bee, "You aren't a camp moderator of Cosiest corner anymore")
 	is_equal([bee.camp_rank(), await bee.camp_team.read_kept_out(about.code)], ["", null], "nor can she do any of it")

@@ -294,9 +294,8 @@ func moderate(asked: Dictionary) -> void:
 		"bring": session.bring(asked.to.id)
 		"report": session.update({ asking = { about = "report", id = asked.to.id, name = asked.to.name } })
 		"camp-moderator":
-			# Doing without someone needs no question
-			if session.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR: session.camp_team.drop_here(asked.to.id, asked.to.name)
-			else: session.update({ asking = { about = "camp-moderator", id = asked.to.id, name = asked.to.name } })
+			var is_helping := session.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR
+			session.update({ asking = { about = "drop-camp-moderator" if is_helping else "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": session.update({ asking = { about = "measure", target = { player = asked.to.id }, name = asked.to.name, measure = "warn" } })
 
 # Takes one of the suggestions

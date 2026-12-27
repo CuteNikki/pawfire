@@ -223,9 +223,8 @@ static func _do(asked: Dictionary) -> void:
 		"bring": Ui.game.bring(asked.to.id)
 		"report": state.change({ &"asking": { about = "report", id = asked.to.id, name = asked.to.name } })
 		"camp-moderator":
-			# Doing without someone needs no question
-			if state.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR: Ui.game.drop_camp_moderator_here(asked.to.id, asked.to.name)
-			else: state.change({ &"asking": { about = "camp-moderator", id = asked.to.id, name = asked.to.name } })
+			var is_helping := state.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR
+			state.change({ &"asking": { about = "drop-camp-moderator" if is_helping else "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": state.change({ &"asking": { about = "measure", target = { player = asked.to.id }, measure = "warn", name = asked.to.name } })
 
 # Writes to the party, or has everything go there from now on if there's nothing to write yet

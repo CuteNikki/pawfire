@@ -117,8 +117,7 @@ func read_kept_out(_camp: String) -> Variant: return []
 func let_in(_camp: String, _id: String) -> bool: return true
 # Only for the player's own camp
 func pick_camp_moderator(_player: String, _name: String) -> void: pass
-func drop_camp_moderator(_id: String) -> bool: return true
-func drop_camp_moderator_here(_player: String, _name: String) -> void: pass
+func drop_camp_moderator(_id: String, _name: String, _camp: String) -> void: pass
 func stop_helping(_camp: String) -> bool: return true
 func read_camp_moderators(_camp: String) -> Variant: return []
 # What was done there, see CampTeam. Empty if that didn't work.

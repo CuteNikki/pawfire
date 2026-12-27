@@ -115,6 +115,5 @@ static func pick_interaction(what: String, id: String, name: String) -> void:
 		"mute": Ui.game.set_muted(id, name, not UiState.the.muted.has(id))
 		"unblock": Ui.game.unblock_player(id, name)
 		"whisper": write_to(id, name)
-		"drop-camp-moderator": Ui.game.drop_camp_moderator_here(id, name)
-		"block", "report", "send-out", "keep-out", "camp-moderator": UiState.the.change({ &"asking": { about = what, id = id, name = name } })
+		"block", "report", "send-out", "keep-out", "camp-moderator", "drop-camp-moderator": UiState.the.change({ &"asking": { about = what, id = id, name = name } })
 		_: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = what.trim_prefix("measure ") } })

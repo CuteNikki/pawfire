@@ -73,6 +73,7 @@ var bars: Dictionary = {}
 var ghost: Dictionary = { &"hidden": false, &"flying": false }
 var reports := 0
 # What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "camp-moderator",
+# "drop-camp-moderator" (with the name of a `camp` that isn't this one), "stop-helping" (id is the address of the camp, and name its name),
 # "game-moderator" or "report", id, name }, with { look, camp, since } to tell whom that's about for a game moderator, or { about: "measure", target: { player } or { report }, measure, reason, name }
 var asking: Dictionary = {}
 # Their party, and those who want them in theirs, see Parties

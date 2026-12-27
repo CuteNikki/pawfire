@@ -111,9 +111,7 @@ func change_sky(event: Dictionary) -> void:
 	print("asked: change sky ", event)
 	UiState.the.change({ &"camp": UiState.the.camp.merged({ sky = CampSky.change_sky(UiState.the.camp.sky, event, now(), CampTime.calendar()) }, true) })
 func read_camp_moderators(_camp: String) -> Variant: return [{ id = "c1", name = "Biscuit", look = fox }, { id = "c2", name = "Clover", look = bun }]
-func drop_camp_moderator(id: String) -> bool:
-	print("asked: drop camp moderator ", id)
-	return true
+func drop_camp_moderator(id: String, name: String, its_camp: String) -> void: print("asked: drop camp moderator ", id, " ", name, " of ", its_camp)
 func pick_camp_moderator(_player: String, name: String) -> void: print("asked: make camp moderator ", name)
 func pick_game_moderator(_player: String, name: String, typed: String) -> void: print("asked: make game moderator ", name, ", typed ", typed)
 func read_camp_history(_camp: String, before: String) -> Dictionary:

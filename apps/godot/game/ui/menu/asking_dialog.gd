@@ -16,6 +16,8 @@ const QUESTIONS := {
 	"send-out": ["Send out", "Send out", "Send {name} out of {camp}? They can come back."],
 	"keep-out": ["Keep out", "Keep out", "Send {name} out of {camp} for good? You can let them in again under Camp > People. Guests stay out for a day."],
 	"camp-moderator": ["Camp moderator", "Make camp moderator", MAKE_CAMP_MODERATOR],
+	"drop-camp-moderator": ["Camp moderator", "Remove", "Remove {name} as a camp moderator of {camp}? To pick them again, both of you have to be there."],
+	"stop-helping": ["Camp moderator", "Stop", "Stop being a camp moderator of {name}? Only its owner can pick you again."],
 }
 
 var _asking := {}
@@ -75,13 +77,20 @@ func _take_measure() -> void:
 	await Ui.game.take_measure(_asking.target, _asking.name, { measure = _measure, reason = _reason, note = _note, hours = _hours if Moderation.is_ban(_measure) else null })
 	close()
 
+func _camp() -> String: return _asking.get("camp", UiState.the.about().get("name", "your camp"))
+
 func _ask() -> void:
+	_is_busy = true
+	rerender()
 	match _asking.about:
 		"report": Ui.game.report(_asking.id, _asking.name, _reason, _note)
 		"block": Ui.game.block_player(_asking.id, _asking.name)
 		"send-out": Ui.game.send_out(_asking.id, _asking.name, false)
 		"keep-out": Ui.game.send_out(_asking.id, _asking.name, true)
 		"camp-moderator": Ui.game.pick_camp_moderator(_asking.id, _asking.name)
+		# The list behind it is read again once it's gone, and has to know of it by then
+		"drop-camp-moderator": await Ui.game.drop_camp_moderator(_asking.id, _asking.name, _camp())
+		"stop-helping": await Ui.game.stop_helping(_asking.id)
 	close()
 
 func _make_game_moderator() -> void:
@@ -159,8 +168,8 @@ func render() -> Variant:
 		var question: Array = QUESTIONS[asking.about]
 		title = question[0]
 		action = question[1]
-		if is_good: mark = People.camp_badge()
-		content = [H.text(question[2].format({ name = name, camp = UiState.the.about().get("name", "your camp") }))]
+		if title == QUESTIONS["camp-moderator"][0]: mark = People.camp_badge()
+		content = [H.text(question[2].format({ name = name, camp = _camp() }))]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	return [
 		H.of(ColorRect, { &"color": Color(0, 0, 0, 0.5) }, null, { &"gui_input": func(event: InputEvent) -> void: if event is InputEventMouseButton and event.pressed: close() }),

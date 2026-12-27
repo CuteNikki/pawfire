@@ -48,13 +48,9 @@ func pick(player: String, called: String) -> void:
 	session.chat.add_about(who, problems.get(answer.get("result"), FriendCalls.FAILED), "error")
 
 # Does without someone, by their id on the list, or their id at the camp
-func drop(id: String) -> bool: return await session.api.change("DELETE", _at(OWN, "camp-moderators/" + id))
-
-# The same for someone who is there, and says so
-func drop_here(player: String, called: String) -> void:
-	var who := session.chat.who_is(player, called)
-	var camp := _name_here()
-	if await drop(player): session.chat.add_about(who, "{name} isn't a camp moderator of %s anymore" % camp)
+func drop(id: String, called: String, camp: String) -> void:
+	var who := session.chat.who_is(id, called)
+	if await session.api.change("DELETE", _at(OWN, "camp-moderators/" + id)): session.chat.add_about(who, "{name} isn't a camp moderator of %s anymore" % camp)
 	else: session.chat.add_about(who, FriendCalls.FAILED, "error")
 
 # The player doesn't help with a camp anymore
