@@ -181,7 +181,7 @@ func _shape_of(prop: Prop, number: int) -> ThingShape:
 		&"table": return shelf.shape("table %d" % (number % 4))
 		&"shelter": return shelf.shape("shelter %d" % prop.shape)
 		&"stone": return shelf.shape("stone %d" % (prop.shape % 9))
-		&"oldTree": return shelf.shape("old tree")
+		&"oldTree": return SpotLights.loosen(shelf.shape("old tree"))
 		&"sign": return Signs.shape_of(prop)
 	return shelf.shape(prop.kind)
 

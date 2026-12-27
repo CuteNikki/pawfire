@@ -5,6 +5,8 @@
 // - CLOTH: tents, with what's printed on them.
 // - LETTERS: signs, with the names of places on them.
 // - FESTIVE: pictures, flags and balloons, and a pine with snow of its own.
+// - LOOSE: some of it hangs, and swings in the wind. The last number in CUSTOM1 says so, after where a corner is, seen from what it
+//   hangs on: see `ThingShape`.
 #include "res://game/light.gdshaderinc"
 #include "res://game/island/settled.gdshaderinc"
 #include "res://game/island/see_through.gdshaderinc"
@@ -126,15 +128,23 @@ vec3 bulged(vec3 faces) {
 	return normalize(faces - sign(dot(faces, off)) * (down_there * steeper.x * TENT.x / length(TENT.xy) + ahead * steeper.y));
 }
 #endif
+#ifdef FESTIVE
+#define LOOSE
+#endif
+#ifdef LOOSE
+#include "res://game/sky/wind.gdshaderinc"
+global uniform float air_time;
+const float HANGS = 3.0;
+#endif
 #ifdef LETTERS
 uniform sampler2D letters : filter_linear_mipmap_anisotropic;
 const vec3 WRITTEN = vec3(0.06847817, 0.02842604, 0.01444384);
 varying vec2 spot;
 #endif
 #ifdef FESTIVE
+// Whether all of it is a tree that bends in the wind, with its foot where it is
+uniform bool is_tree = false;
 uniform sampler2DArray pictures : repeat_enable, filter_linear_mipmap_anisotropic;
-#include "res://game/sky/wind.gdshaderinc"
-global uniform float air_time;
 varying vec2 spot;
 
 const float FLAG_WIDE = 1.2;
@@ -203,6 +213,15 @@ void vertex() {
 #ifdef FESTIVE
 	spot = UV;
 	if (kind == PICTURE) tint.r += INSTANCE_CUSTOM.x;
+	if (is_tree) {
+		vec3 by = tree_blown(MODEL_MATRIX[3].xz, VERTEX.y * length(MODEL_MATRIX[1].xyz), air_time);
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * by / dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
+	} else if (INSTANCE_CUSTOM.y > 0.0) {
+		// Copies that hang so far below something, which is so high up in a tree
+		vec3 top = MODEL_MATRIX[3].xyz + normalize(MODEL_MATRIX[1].xyz) * INSTANCE_CUSTOM.y;
+		vec3 by = hung_blown(top, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - top, air_time) + tree_blown(top.xz, INSTANCE_CUSTOM.z, air_time);
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * by;
+	}
 	if (kind == FLAG) {
 		vec3 front = NORMAL * CUSTOM1.z;
 		vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), front));
@@ -213,6 +232,8 @@ void vertex() {
 		float up = (flying(CUSTOM1.xy + vec2(0.0, 0.01), blow).z - by.z) * 100.0;
 		VERTEX += right * by.x + vec3(0.0, by.y, 0.0) + front * by.z;
 		NORMAL = normalize(front - right * along - vec3(0.0, up, 0.0)) * CUSTOM1.z;
+	} else if (CUSTOM1.w > HANGS - 0.5) {
+		// Below
 	} else if (CUSTOM1.w > STRING - 0.5) {
 		VERTEX += string_blown(VERTEX.xz, CUSTOM1.x, air_time);
 	} else if (CUSTOM1.w > 0.5 && CUSTOM1.x * CUSTOM1.x + CUSTOM1.y * CUSTOM1.y > 0.0) {
@@ -223,6 +244,13 @@ void vertex() {
 		mat3 sways = turned(vec3(CUSTOM1.y + lean.y + sin(air_time * fits(0.9) + i * 1.7) * 0.05, sin(air_time * fits(0.35) + i * 2.1) * 0.35, -CUSTOM1.x - lean.x + sin(air_time * fits(0.7) + i * 2.6) * 0.06));
 		VERTEX = sways * (VERTEX - TIED) + TIED;
 		NORMAL = sways * NORMAL;
+	}
+#endif
+#ifdef LOOSE
+	if (CUSTOM1.w > HANGS - 0.5) {
+		vec3 from = mat3(MODEL_MATRIX) * CUSTOM1.xyz;
+		vec3 by = hung_blown((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - from, from, air_time);
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * by / dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
 	}
 #endif
 	if (kind >= LINE && kind <= LINE_STAYS) {

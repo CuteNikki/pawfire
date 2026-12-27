@@ -11,6 +11,8 @@ global uniform float dark;
 
 // How much of their glow is left by day
 const float BY_DAY = 0.14;
+const float HANGS = 3.0;
+const float BENDS = 4.0;
 // Bulbs are a little taller than wide
 const float TALL = 1.25;
 
@@ -23,9 +25,13 @@ varying flat float tall;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
-	// How far the wind may take it is where it would be turned
+	// How far the wind may take it is where it would be turned, along with what it moves with and where that is: see fairy_lights.gd
 	float loose = MODEL_MATRIX[1].x;
 	if (loose > 0.0) at += string_blown(at.xz, loose, air_time);
+	float how = MODEL_MATRIX[1].y;
+	vec3 from = MODEL_MATRIX[0].xyz;
+	if (how > BENDS - 0.5) at += tree_blown((at - from).xz, from.y, air_time);
+	else if (how > HANGS - 0.5) at += hung_blown(at - from, from, air_time);
 	vec3 middle = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	float bulb_size = INSTANCE_CUSTOM.x;
 	float wide = max(abs(INSTANCE_CUSTOM.y) * 0.5, bulb_size * TALL);

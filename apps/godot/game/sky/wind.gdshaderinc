@@ -25,6 +25,28 @@ float gust_at(vec2 at, float clock) {
 // How hard it blows at a spot right now, from 0 to almost 2 in the gusts of a blizzard
 float blows_at(vec2 at, float clock) { return wind * (0.3 + 1.2 * gust_at(at, clock)); }
 
+// How far something swings that hangs from `top`, for a corner of it that's `from` there, both seen in the world
+vec3 hung_blown(vec3 top, vec3 from, float clock) {
+	float blow = blows_at(top.xz, clock);
+	// Each in its own time
+	float beat = dot(top, vec3(3.1, 5.3, 4.7));
+	vec2 aside = WIND_WAY * blow * (0.15 + 0.1 * sin(clock * fits(2.7) + beat)) + vec2(-WIND_WAY.y, WIND_WAY.x) * blow * 0.07 * sin(clock * fits(2.2) + beat * 1.7);
+	float angle = length(aside);
+	if (angle < 1e-4) return vec3(0.0);
+	vec3 way = vec3(aside.x, 0.0, aside.y) / angle;
+	float along = dot(from, way);
+	return way * (along * (cos(angle) - 1.0) - from.y * sin(angle)) + vec3(0.0, from.y * (cos(angle) - 1.0) + along * sin(angle), 0.0);
+}
+
+// How far a tree of a season bends, for a corner of it that's so high above its foot. Trees in the woods bend further, but nothing is
+// tied to those, and what lies around this one stays.
+vec3 tree_blown(vec2 foot, float high, float clock) {
+	float up = max(high - 0.5, 0.0);
+	float blow = blows_at(foot, clock);
+	float rocks = sin(clock * fits(1.6) + dot(foot, vec2(0.35, 0.25)));
+	return vec3(WIND_WAY.x, 0.0, WIND_WAY.y) * blow * (0.0055 + 0.0022 * rocks) * up * up;
+}
+
 // How far a string that hangs between two spots is blown aside here, in metres, with `loose` from 0 where it's tied to 1 in its middle
 vec3 string_blown(vec2 at, float loose, float clock) {
 	float blow = blows_at(at, clock);

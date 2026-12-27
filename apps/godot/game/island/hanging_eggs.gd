@@ -36,7 +36,6 @@ func _init(tree: Prop, shelf: ThingShelf, paint: Material) -> void:
 	eggs.use_custom_data = true
 	eggs.mesh = shelf.shape("egg").mesh()
 	eggs.instance_count = from.size()
-	for i in from.size(): eggs.set_instance_custom_data(i, Color(i % DESIGNS, 0, 0))
 	var string := ThingBuilder.new()
 	string.kind = ThingBuilder.BARE
 	string.post(STRING, STRING, 1, 5, Transform3D.IDENTITY, Color("#fff6ea").srgb_to_linear())
@@ -44,6 +43,11 @@ func _init(tree: Prop, shelf: ThingShelf, paint: Material) -> void:
 	strings.use_custom_data = true
 	strings.mesh = string.shape().mesh()
 	strings.instance_count = from.size()
+	# How far below what it hangs on the middle of each is, and how high up in the tree that is: the wind takes them in the shader
+	for i in from.size():
+		var high := from[i].y - at.origin.y
+		eggs.set_instance_custom_data(i, Color(i % DESIGNS, lengths[i], high))
+		strings.set_instance_custom_data(i, Color(0, (lengths[i] - EGG_TOP) / 2, high))
 	for copies: MultiMesh in [eggs, strings]:
 		copies.custom_aabb = AABB(at.origin + Vector3(-4, 0, -4), Vector3(8, 7, 8))
 		var node := FestiveSpots._many(copies, paint)
