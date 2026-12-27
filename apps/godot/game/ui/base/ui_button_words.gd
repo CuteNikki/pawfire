@@ -2,7 +2,10 @@ class_name UiButtonWords
 extends HBoxContainer
 # An icon and words in the middle of a button, in its colors and its font
 
-var icon := &""
+var icon := &"":
+	set(next):
+		icon = next
+		if _icon: _icon.icon = next
 var words := "":
 	set(next):
 		words = next
@@ -29,6 +32,7 @@ func _follow() -> void:
 	if button == null: return
 	_is_following = true
 	_icon.icon = icon
+	_icon.color = &""
 	_icon.side = button.get_theme_constant(&"icon_max_width")
 	_icon.self_modulate = button.get_theme_color(&"font_color")
 	add_theme_constant_override(&"separation", button.get_theme_constant(&"h_separation"))

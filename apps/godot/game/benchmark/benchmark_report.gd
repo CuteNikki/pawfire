@@ -1,0 +1,178 @@
+class_name BenchmarkReport
+# What a run says in the end (benchmark/report.ts). A report is
+#   at: when it was, machine: see Machine, settings: what the player has chosen
+#   page: how large the picture is in pixels of the page, pixels: in those of the screen, sharpness: the share of them that is drawn
+#   empty: how it went with nothing to do, see FrameSums, refresh: for how long the screen shows each picture then, in ms
+#   scenes: { name, loads, loading, arriving: how it went right after getting there, played: and once nothing was new anymore,
+#       flat: what drawing costs without waiting for the screen, others: how many there were, nodes, arithmetic }
+#   qualities: the same scene with each of them
+#   costs: { name, saves: how much faster a frame is drawn without it, apart: how far apart the tries were }
+#   errors: what went wrong in the game meanwhile, stopped: { at, why }, or empty if it wasn't
+
+# With slower screens, there are never quite as many as they show
+const OF_SCREEN := 0.85
+# Fewer than this in the slowest hundredth of them can be felt
+const UNEVEN := 30.0
+# When something changes, the game may take this long for a frame, in ms, until that feels like it stops
+const STOPS := 100.0
+# In how many scenes there have to be how many pauses that aren't the game's for them to be worth a word
+const FOREIGN_SCENES := 3
+const FOREIGN_EACH := 3
+# Up to how many scenes are named that stutter
+const NAMED := 3
+# Browsers don't show more than this, in frames a second, on phones that save power
+const SAVING := 35.0
+# How much slower the same arithmetic is at the end for a device to have slowed down, and how much slower the game
+const SLOWER_ARITHMETIC := 1.3
+const SLOWER_GAME := 1.25
+# Up to how many MB more on the graphics card at the end are fine
+const GROWN := 100.0
+# Hitches that bring more than this to the graphics card, in MB, say so
+const SENT := 0.1
+const TOLD_PARTS := 12
+const TITLES := { "low": "Low", "medium": "Medium", "high": "High" }
+
+static var _software := RegEx.create_from_string("(?i)swiftshader|llvmpipe|softpipe|basic render|software")
+
+static func fps_of(time: float) -> float: return 1000.0 / maxf(0.001, time)
+
+# Whether a scene doesn't feel smooth
+static func is_slow(scene: Dictionary, refresh: float) -> bool: return scene.played.fps < minf(QualityKeeper.SMOOTH, fps_of(refresh) * OF_SCREEN)
+# Whether it stutters, however fast it is otherwise
+static func is_uneven(scene: Dictionary) -> bool: return scene.played.low < UNEVEN
+
+static func _list(names: Array) -> String:
+	return names[0] if names.size() == 1 else "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+# What everyone should know who ran it, in plain words: what's likely wrong, and what helps
+static func findings(report: Dictionary) -> Array[String]:
+	var found: Array[String] = []
+	var refresh: float = report.refresh
+	var scenes: Array = report.scenes
+	match report.stopped.get("why", ""):
+		"program": found.append("The game ended during \"%s\" the last time. Phones do that when a page needs too much memory. This is what there was by then." % report.stopped.at)
+		"error": found.append("Something went wrong during \"%s\"." % report.stopped.at)
+	if _software.search(report.machine.card): found.append("The game draws without your graphics card, which is many times slower. In a browser, turn on hardware acceleration in its settings.")
+	if not report.machine.isSecure: found.append("This page was opened without https, where some browsers run games much slower.")
+	if report.empty:
+		if fps_of(refresh) < SAVING: found.append("Your device only shows %d frames a second, whatever the game does. Phones do that to save power." % roundi(fps_of(refresh)))
+		if report.empty.hitch_count > 2: found.append("It stutters even while the game stands still, so something else keeps your device or browser busy.")
+	var slow := scenes.filter(is_slow.bind(refresh))
+	if slow:
+		var worst: Dictionary = slow.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return b if b.played.fps < a.played.fps else a)
+		var where := "everywhere" if slow.size() == scenes.size() else "in %d of %d scenes" % [slow.size(), scenes.size()]
+		var helps := "Auto would lower the quality there by itself." if report.settings[&"auto_quality"] else "A lower quality would help."
+		found.append("It doesn't run smoothly %s, least of all in \"%s\". %s" % [where, worst.name, helps])
+	var uneven := scenes.filter(func(scene: Dictionary) -> bool: return is_uneven(scene) and not is_slow(scene, refresh))
+	if uneven:
+		var names := uneven.slice(0, NAMED).map(func(scene: Dictionary) -> String: return "\"%s\"" % scene.name)
+		if uneven.size() > NAMED: names.append("%d more" % (uneven.size() - NAMED))
+		found.append("It's fast enough, but stutters in %s." % _list(names))
+	_add_stops(report, found)
+	var paused := scenes.filter(func(scene: Dictionary) -> bool: return scene.played.foreign >= FOREIGN_EACH)
+	if paused.size() >= FOREIGN_SCENES:
+		found.append("There are short pauses in %d of %d scenes that don't come from the game. Something else on your device was busy, so close other programs and tabs and run it again." % [paused.size(), scenes.size()])
+	_compare_ends(scenes, found)
+	return found
+
+static func _add_stops(report: Dictionary, found: Array[String]) -> void:
+	var changes := []
+	for scene: Dictionary in report.scenes: if not scene.loads: changes.append(["\"%s\"" % scene.name, scene.arriving.slowest])
+	for scene: Dictionary in report.qualities: changes.append(["the change to %s quality" % scene.name, scene.arriving.slowest])
+	changes = changes.filter(func(change: Array) -> bool: return change[1] >= STOPS)
+	if not changes: return
+	var longest: Array = changes.reduce(func(a: Array, b: Array) -> Array: return b if b[1] > a[1] else a)
+	found.append("The game stops for a moment when a lot changes at once: %s, for up to %d ms at the beginning of %s." % ["%d times" % changes.size() if changes.size() > 1 else "once", roundi(longest[1]), longest[0]])
+
+static func _compare_ends(scenes: Array, found: Array[String]) -> void:
+	if scenes.size() < 2 or scenes[-1].name != scenes[0].name + BenchmarkScenes.AGAIN: return
+	var first: Dictionary = scenes[0]
+	var last: Dictionary = scenes[-1]
+	if last.arithmetic > first.arithmetic * SLOWER_ARITHMETIC and last.flat.all > first.flat.all * SLOWER_GAME: found.append("Your device got slower along the way, most likely as it got warm.")
+	var more: float = last.played.memory - first.played.memory
+	if more > GROWN: found.append("The game needed %d MB more on the graphics card at the end." % roundi(more))
+
+# --- All of it as text, for whoever looks into it
+
+static func _ms(time: float) -> String: return ("%.1f ms" if time < 100 else "%.0f ms") % time
+static func _thousands(count: float) -> String: return "%dk" % roundi(count / 1000)
+
+# Columns of numbers, each as wide as it has to be, with the names at the end
+static func _table(rows: Array) -> Array[String]:
+	var lines: Array[String] = []
+	for row: Array in rows:
+		var cells := PackedStringArray()
+		for column: int in row.size():
+			var wide: int = rows.map(func(one: Array) -> int: return one[column].length()).max()
+			cells.append(row[column] if column == row.size() - 1 else String(row[column]).lpad(wide))
+		lines.append("  ".join(cells))
+	return lines
+
+static func _parts(parts: Array, most: int) -> String: return ", ".join(parts.slice(0, most).map(func(part: Array) -> String: return "%s %.2f" % part))
+
+static func _row(scene: Dictionary) -> Array:
+	var played: Dictionary = scene.played
+	return [
+		"%.0f" % played.fps, "%.0f" % played.low, "%.1f" % played.middle, "%.1f" % played.slowest, "loading" if scene.loads else "%.1f" % scene.arriving.slowest if scene.arriving.slowest else "-",
+		str(played.hitch_count), "%.1f" % played.scripts, "%.1f" % played.drawing, "%.1f" % scene.flat.all, "%.0f" % played.calls,
+		_thousands(played.triangles), "%.0f" % played.memory, scene.name,
+	]
+const HEAD: Array[String] = ["FPS", "1% low", "middle", "worst", "at first", "hitches", "scripts", "drawing", "flat", "calls", "triangles", "MB"]
+
+static func _hitch(what: String, count: int, hitch: Dictionary) -> String:
+	var sent := ", %.1f MB sent to the graphics card" % hitch.sent if hitch.sent >= SENT else ""
+	return "%s (%d): %s at %.1f s, scripts %s, drawing %s: %s%s" % [what, count, _ms(hitch.gap), hitch.at / 1000, _ms(hitch.scripts), _ms(hitch.drawing), _parts(hitch.most, 3), sent]
+
+static func _describe(scene: Dictionary) -> Array:
+	var played: Dictionary = scene.played
+	var stays: Array = played.stays.filter(func(one: Array) -> bool: return one[1] >= 0.005).map(func(one: Array) -> String: return "%d: %d%%" % [one[0], roundi(one[1] * 100)])
+	return [
+		"", "## " + scene.name,
+		"%d frames, refreshes per frame %s" % [played.frames, ", ".join(stays)],
+		"without waiting for the screen %s to draw a frame, of which the processor %s%s; arithmetic %.2f ms" % [_ms(scene.flat.all), _ms(scene.flat.busy), "; graphics card %s" % _ms(played.card) if played.card else "", scene.arithmetic],
+		"%d calls (%d for the interface), %s triangles (%s for shadows), %d nodes, %d others" % [roundi(played.calls), roundi(played.interface_calls), _thousands(played.triangles), _thousands(played.shadow_triangles), scene.nodes, scene.others],
+		"scripts: " + _parts(played.parts, TOLD_PARTS),
+		"making the island took %s" % _ms(scene.loading) if scene.loading else null,
+		scene.arriving.hitches.map(func(hitch: Dictionary) -> String: return _hitch("arriving", scene.arriving.hitch_count, hitch)),
+		"%d of %d hitches aren't the game's" % [played.foreign, played.hitch_count] if played.foreign else null,
+		played.hitches.map(func(hitch: Dictionary) -> String: return _hitch("hitch", played.hitch_count, hitch)),
+	]
+
+# Only what has something to do with how it runs
+static func _describe_settings(settings: Dictionary) -> String:
+	var names: Array = Settings.GRAPHICS + ([&"frames", &"field_of_view", &"names", &"less_motion", &"text_size"] as Array[StringName])
+	return ("Auto, now with " if settings[&"auto_quality"] else "") + ", ".join(names.map(func(name: StringName) -> String: return "%s %s" % [name, settings[name]]))
+
+static func text(report: Dictionary) -> String:
+	var machine: Dictionary = report.machine
+	var loading: Dictionary = machine.loading
+	var lines: Array = [
+		"# Pawfire benchmark (Godot), %s UTC, build %s UTC" % [report.at, machine.build],
+		"ended early at \"%s\": %s" % [report.stopped.at, report.stopped.why] if report.stopped else null,
+		findings(report).map(func(one: String) -> String: return "- " + one),
+		report.errors.map(func(one: String) -> String: return "error: " + one),
+		"", "runs in: " + machine.program, "graphics: %s, %s" % [machine.card, machine.api],
+		"computer: %s%d threads, %d GB or more, %s, %s" % [machine.processor + ", " if machine.processor else "", machine.threads, machine.memory, "touch" if machine.touch else "mouse", "https" if machine.isSecure else "NOT https"],
+		"screen: %dx%d at %.2f, %.0f Hz, game %dx%d, drawn with %dx%d" % [machine.screen[0], machine.screen[1], machine.ratio, fps_of(report.refresh), report.page[0], report.page[1], roundi(report.pixels[0] * report.sharpness), roundi(report.pixels[1] * report.sharpness)],
+		"settings: " + _describe_settings(report.settings),
+		"loading: engine began after %s, island there after %s, %d files, %.1f MB loaded" % [_ms(loading.engine), _ms(loading.island), loading.files, loading.loaded],
+		"game standing still: %.0f FPS, 1%% low %.0f, worst %s, %d hitches" % [report.empty.fps, report.empty.low, _ms(report.empty.slowest), report.empty.hitch_count] if report.empty else null,
+		"", "Times in ms. At first: the worst frame right after getting there. Drawing: until the graphics card was told. Flat: a frame drawn without waiting for the screen, until the graphics card is done. Steps: what goes on over several frames, and what the benchmark itself changes.",
+		_table([HEAD + (["scene"] as Array[String])] + report.scenes.map(_row)),
+		["", _table([HEAD + (["quality"] as Array[String])] + report.qualities.map(_row))] if report.qualities else null,
+	]
+	if report.costs:
+		var costs: Array = report.costs.duplicate()
+		costs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.saves > b.saves)
+		lines.append_array(["", "What drawing a frame saves without, in ms, and how far apart the tries were:"])
+		lines.append(_table([["saves", "apart", "part"]] + costs.map(func(cost: Dictionary) -> Array: return ["%.2f" % cost.saves, "%.2f" % cost.apart, cost.name])))
+	lines.append(report.scenes.map(_describe))
+	for scene: Dictionary in report.qualities: lines.append(_describe(scene.merged({ name = "Quality: " + scene.name }, true)))
+	return "\n".join(_flat(lines))
+
+static func _flat(lines: Array) -> PackedStringArray:
+	var all := PackedStringArray()
+	for line: Variant in lines:
+		if line is Array or line is PackedStringArray: all.append_array(_flat(line))
+		elif line != null: all.append(line)
+	return all

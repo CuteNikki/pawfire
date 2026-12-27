@@ -1,0 +1,63 @@
+class_name Machine
+# What the game runs on, as far as anyone tells (benchmark/device.ts)
+
+const MEGABYTE := 1048576.0
+# Written by addons/build-time
+const BUILD := "res://build.txt"
+# How often the same is worked out, and how often that's tried, as something else may get in between
+const STEPS := 20000
+const TRIES := 4
+
+# Everything a browser knows that Godot doesn't ask for
+const PAGE := "JSON.stringify((() => {
+	const gl = document.createElement('canvas').getContext('webgl2');
+	const more = gl?.getExtension('WEBGL_debug_renderer_info');
+	const files = performance.getEntriesByType('resource');
+	const about = {
+		program: navigator.userAgent, card: gl ? String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '',
+		api: gl ? String(gl.getParameter(gl.VERSION)) : '', threads: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0,
+		screen: [screen.width, screen.height], ratio: devicePixelRatio, touch: matchMedia('(pointer: coarse)').matches, isSecure: isSecureContext,
+		now: performance.now(), files: files.length, loaded: files.reduce((all, { transferSize }) => all + (transferSize || 0), 0),
+	};
+	gl?.getExtension('WEBGL_lose_context')?.loseContext();
+	return about;
+})())"
+# Phones would turn the screen off, as nobody touches it
+const STAY_AWAKE := "navigator.wakeLock?.request('screen').then((lock) => { window.pawfireAwake = lock; }, () => {});"
+const MAY_SLEEP := "window.pawfireAwake?.release(); delete window.pawfireAwake;"
+
+# { program, card, api, threads, memory in GB, screen, ratio, touch, isSecure, build, loading }. `loading` has when the engine
+# began and when there was an island, in ms since the page was opened, and how many files and MB came for that.
+static func read() -> Dictionary:
+	var made := FileAccess.get_file_as_string(BUILD) if FileAccess.file_exists(BUILD) else "not exported"
+	var about := {
+		program = "%s %s, Godot %s" % [OS.get_distribution_name(), OS.get_version(), Engine.get_version_info().string],
+		card = "%s %s" % [RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()],
+		api = RenderingServer.get_video_adapter_api_version(), threads = OS.get_processor_count(), memory = roundi(OS.get_memory_info().physical / MEGABYTE / 1024),
+		screen = [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], ratio = Ui.density, touch = Ui.is_coarse, isSecure = true,
+		processor = OS.get_processor_name(), loading = { engine = 0.0, island = FrameReport.arrived_after, files = 0, loaded = 0.0 },
+	}
+	if OS.has_feature("web"):
+		var page: Dictionary = JSON.parse_string(JavaScriptBridge.eval(PAGE, true))
+		# The engine's own clock begins later than the page's
+		var engine: float = page.now - Time.get_ticks_msec()
+		about.loading = { engine = engine, island = engine + FrameReport.arrived_after, files = int(page.files), loaded = page.loaded / MEGABYTE }
+		about.merge(page, true)
+		about.program += ", Godot %s" % Engine.get_version_info().string
+		about.processor = ""
+	about.build = made
+	return about
+
+static func stay_awake(on: bool) -> void:
+	if OS.has_feature("web"): JavaScriptBridge.eval(STAY_AWAKE if on else MAY_SLEEP, true)
+	else: DisplayServer.screen_set_keep_on(on)
+
+# How long the same bit of arithmetic takes, in ms: longer on a slow device, or once it gets hot
+static func time_arithmetic() -> float:
+	var best := INF
+	for i in TRIES:
+		var from := Time.get_ticks_usec()
+		var value := 1.0
+		for step in STEPS: value = fmod(sqrt(value * 1.0001 + step), 1000.0)
+		best = minf(best, (Time.get_ticks_usec() - from) / 1000.0)
+	return best

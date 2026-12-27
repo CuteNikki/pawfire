@@ -5,6 +5,9 @@ extends Node
 const ARGUMENT := "--frames"
 const EVERY := 2.0
 
+# How long it took until there was an island, in ms since the program began
+static var arrived_after := 0
+
 var _times: Array[float] = []
 var _work := 0.0
 var _since := 0.0
@@ -20,6 +23,16 @@ static func mark(what: StringName) -> void:
 	var now := Time.get_ticks_usec()
 	_spent[what] = _spent.get(what, 0) + now - _at
 	_at = now
+
+# For whoever reads them instead, such as the benchmark: once that listens, `take` has how long each took since the last time, in
+# microseconds
+static func listen(on: bool) -> void:
+	_is_on = on or is_wanted()
+	_spent = {}
+static func take() -> Dictionary[StringName, int]:
+	var spent := _spent
+	_spent = {}
+	return spent
 
 static func is_wanted() -> bool: return ARGUMENT in OS.get_cmdline_user_args()
 

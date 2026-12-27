@@ -1,0 +1,93 @@
+extends "res://tests/checks.gd"
+# What the benchmark makes of frames, what it says about them, and the camp it plays at, all without a world
+
+func run() -> void:
+	sums()
+	report()
+	stage()
+
+func _frame(gap: float, scripts := 2.0, memory := 0.0) -> Dictionary:
+	return {
+		at = 0.0, gap = gap, scripts = scripts, drawing = 1.0, card = 0.0, parts = { &"sky": 500, &"others": roundi(scripts * 1000) - 500 }, calls = 200.0, triangles = 90000.0,
+		shadow_triangles = 30000.0, interface_calls = 10.0, memory = memory * FrameSums.MEGABYTE,
+	}
+
+func _frames(gaps: Array) -> Array[Dictionary]:
+	var frames: Array[Dictionary] = []
+	for gap: float in gaps: frames.append(_frame(gap))
+	return frames
+
+func sums() -> void:
+	var gaps := []
+	for i in 199: gaps.append(10.0)
+	var frames := _frames(gaps + [50.0])
+	frames[-1].memory = 3 * FrameSums.MEGABYTE
+	var found := FrameSums.of(frames, 10.0)
+	is_near(found.fps, 1000 / 10.2, "frames a second", 1e-9)
+	is_near(found.low, 1000 / 30.0, "the slowest hundredth", 1e-9)
+	is_equal([found.middle, found.slowest, found.hitch_count, found.foreign], [10.0, 50.0, 1, 1], "one that stands out, which the game had nothing to do with")
+	is_equal(found.away, 50.0, "how long it was away")
+	is_equal(found.stays, [[1, 0.995], [5, 0.005]], "how long each stays")
+	is_equal(found.parts, [["others", 1.5], ["sky", 0.5]], "what the scripts do")
+	is_near(found.hitches[0].sent, 3.0, "what came to the graphics card", 1e-9)
+	is_near(FrameSums.refresh_of([16.0, 17.0, 17.0, 16.0, 17.0, 90.0, 2.0]), 16.6, "how long a screen shows a picture", 1e-9)
+	is_equal(FrameSums.of([], 10.0).fps, 0.0, "nothing at all")
+
+func _scene(name: String, gaps: Array, more := {}) -> Dictionary:
+	return {
+		name = name, loads = false, loading = 0.0, arriving = { slowest = 20.0, hitches = [], hitch_count = 0 }, played = FrameSums.of(_frames(gaps), 16.7),
+		flat = { all = 3.0, busy = 1.0 }, others = 0, nodes = 900, arithmetic = 1.0,
+	}.merged(more, true)
+
+func _report(scenes: Array) -> Dictionary:
+	return {
+		at = "2026-12-27 12:00", settings = Settings.usual, page = [1280, 720], pixels = [1280, 720], sharpness = 1.0, empty = FrameSums.of(_frames([16.7, 16.7]), 16.7), refresh = 16.7,
+		machine = {
+			program = "Chrome", card = "A card", api = "WebGL 2.0", threads = 8, memory = 8, processor = "", screen = [1280, 720], ratio = 1.0, touch = false, isSecure = true, build = "today",
+			loading = { engine = 900.0, island = 2500.0, files = 6, loaded = 30.0 },
+		},
+		scenes = scenes, qualities = [], costs = [{ name = "sea", saves = 0.4, apart = 0.1 }], errors = [], stopped = {},
+	}
+
+func _says(report_: Dictionary, what: String) -> bool: return BenchmarkReport.findings(report_).any(func(one: String) -> bool: return what in one)
+
+func report() -> void:
+	var smooth := [16.7, 16.7, 16.7]
+	var fine := _report([_scene("Camp by day", smooth), _scene("Camp by day, once more", smooth)])
+	is_equal(BenchmarkReport.findings(fine), [], "nothing to say when all is well")
+	is_true("Camp by day, once more" in BenchmarkReport.text(fine) and "0.40   0.10  sea" in BenchmarkReport.text(fine), "all of it is in the text")
+	is_true(_says(_report([_scene("Rain", [40.0, 40.0]), _scene("Sun", smooth)]), "in 1 of 2 scenes, least of all in \"Rain\""), "a slow scene")
+	is_true(_says(_report([_scene("Rain", smooth + smooth + smooth + smooth + smooth + [60.0])]), "stutters in \"Rain\""), "one that stutters")
+	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "for up to 240 ms at the beginning of \"Rain\""), "a change that takes long")
+	var warm := _report([_scene("Camp by day", smooth), _scene("Camp by day, once more", smooth, { arithmetic = 2.0, flat = { all = 6.0, busy = 1.0 } })])
+	is_true(_says(warm, "got slower along the way"), "a device that got warm")
+	fine.stopped = { at = "Blizzard", why = "program" }
+	is_true(_says(fine, "ended during \"Blizzard\""), "a page that was gone in the middle of it")
+
+func stage() -> void:
+	Here.move_to(&"small", 3)
+	var session := Session.new(Storage.new("user://test-benchmark"), "http://127.0.0.1:1")
+	root.add_child(session)
+	var heard := {}
+	session.heard.connect(func(event: Dictionary, _arrived: float) -> void: heard[event.type] = heard.get(event.type, 0) + 1)
+	var looks := []
+	for i in 2:
+		var there := Stage.new(12, Camps.EVERYONES_CAMP.merged({ island = "small", seed = 3 }, true), session.look)
+		session.island = { size = "small", seed = 3 }
+		there.is_busy = true
+		session.stand_in = there
+		if session.phase == "playing": session.move_to_camp({})
+		else: session.join({})
+		session.stand_in = null
+		for frame in 60: await process_frame
+		is_equal([session.phase, session.is_moving, session.players.size(), session.motions.size()], ["playing", false, 13, 12], "at the camp")
+		looks.append(session.players["other-7"].look)
+	is_equal(looks[0], looks[1], "the same others every time")
+	is_true(heard.get("moves", 0) > 5, "some of them walk")
+	is_true(heard.has("light") or heard.has("chat") or heard.has("emote") or heard.has("snowball"), "and do something")
+	var before: Dictionary = Settings.the.values.duplicate()
+	Settings.change({ &"plants": &"few" }, false)
+	is_equal(Settings.of(&"plants"), &"few", "a setting for now")
+	Settings.change({ &"plants": before[&"plants"] }, false)
+	session.leave()
+	is_equal(session.phase, "menu", "and back")

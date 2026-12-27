@@ -28,7 +28,7 @@ func _process(_seconds: float) -> void:
 	var name: String = _waiting.keys()[0]
 	var wanted: Array = _waiting[name]
 	if _shown: _shown.free()
-	var shoe := Prize.SHOES.find(wanted[0])
+	var shoe := Collection.SHOES.find(wanted[0])
 	_shown = Prize.new({ kind = "boot" if shoe >= 0 else wanted[0], size = SIZE, style = maxi(shoe, 0) })
 	_shown.rotation = TURN
 	_shown.scale = Vector3.ONE * _shown.length
