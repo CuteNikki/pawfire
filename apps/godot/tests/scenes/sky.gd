@@ -13,11 +13,16 @@ const REPORTS := 300
 
 # A round island
 class Round:
+	extends Land
 	const WIDE := 60.0
+	func _init() -> void: super(&"small", 0)
 	func coast_distance(x: float, z: float) -> float: return Vector2(x, z).length() - WIDE
 
 func _ready() -> void:
-	heaven.land = Round.new()
+	var land := Round.new()
+	if Shot.is_taken(): for one: Array in spec.props: land.props.append(Prop.make(StringName(one[0]), one[1], 0, one[2], 1, one[3], 1, one[4]))
+	heaven.settle(land, PackedVector3Array([Vector3.ZERO, Vector3(4, 0, 2), Vector3(-3, 0, -2)]))
+	heaven.rainbow_at = Vector2(0, -10)
 	add_child(camera)
 	camera.near = 0.1
 	camera.far = 600
@@ -39,10 +44,17 @@ func _ready() -> void:
 	heaven.aurora = spec.aurora
 	if spec.lightning: heaven.lightning = spec.lightning
 	heaven.clouds.shown = spec.clouds
+	heaven.now = spec.now
+	heaven.precipitation.visible = spec.falls
+	# Out of sight
+	if not spec.flies: heaven.fireflies.position.y = -1000
+	for one: Array in spec.dust: heaven.flying.burst(Vector3(one[0], one[1], one[2]), one[3])
 	var time := 0.0
 	while time < spec.seconds:
+		heaven.now = spec.now - (spec.seconds - time) * 1000
 		heaven.update(STEP, eyes, camera)
 		time += STEP
+	heaven.now = spec.now
 	add_child(Shot.new())
 
 func _process(seconds: float) -> void:
