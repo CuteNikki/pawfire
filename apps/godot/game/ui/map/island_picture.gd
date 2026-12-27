@@ -15,8 +15,12 @@ var island := {}:
 		if next == island: return
 		island = next
 		_ask()
-# Whether it's always as high as it is wide, for where there's room for that
-var is_square := true
+# Whether it's always as high as it is wide, for where there's room for that. On the page of the map it isn't, and what it's in has
+# the round corners: Godot shows nothing of what's cut out of something that's cut out itself.
+var is_square := true:
+	set(next):
+		is_square = next
+		clip_children = CLIP_CHILDREN_ONLY if next else CLIP_CHILDREN_DISABLED
 
 var _picture: Texture2D
 # Drawn within the round corners of this
@@ -46,10 +50,8 @@ func _ask() -> void:
 		_half = Land.PLANS[StringName(island.size)].half
 	_inner.queue_redraw()
 
-# What can be seen of it. On the page of the map, that has the round corners.
-func _draw() -> void:
-	var corner := UiTheme.RADIUS_LARGE if is_square else 0
-	draw_style_box(UiTheme.box(Color.WHITE, corner), Rect2(Vector2.ZERO, size))
+# What can be seen of it
+func _draw() -> void: if is_square: draw_style_box(UiTheme.box(Color.WHITE, UiTheme.RADIUS_LARGE), Rect2(Vector2.ZERO, size))
 
 func _draw_inner() -> void:
 	var all := Rect2(Vector2.ZERO, size)

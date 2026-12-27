@@ -18,8 +18,11 @@ extends Node
 #   find: "Settings"     where a button with that name is, as `window.found`, or a field with that text in it
 #   controls: true     everything there is to press, drag or write into, as `window.controls`: see _controls()
 #   mouse: [x, y, right, down]     moves the mouse by that while it's at a place, also while it's held, which programs say is the middle of the window
+#   weigh: true     prints how many triangles there are of what: see weigh.gd
 #   words: true     everything there is to read, as `window.words`
 #   offers: { ... }     what's offered or a neighbor, held against the world changing it: the same as `state`, again every frame
+
+const Weigh := preload("res://tests/weigh.gd")
 
 var world: World
 var _cast := preload("res://tests/cast.gd").new()
@@ -93,6 +96,7 @@ func _do(what: Dictionary) -> void:
 		world.orbit.yaw = what.turn[0]
 		world.orbit.pitch = what.turn[1]
 		world.orbit.distance = what.turn[2]
+	if what.has("weigh"): Weigh.start(world)
 	if what.has("send"): world.session.send(what.send)
 	var answer: Variant = null
 	if what.has("do"):
