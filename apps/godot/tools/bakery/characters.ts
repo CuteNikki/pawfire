@@ -16,6 +16,8 @@ const { seenOf, slim } = await import('./slim.ts');
 type Field = (x: number, y: number, z: number) => number;
 /** How far off the shapes of each level are at most, in metres: less than a pixel from where on they're shown. */
 const LEVELS = (process.env.LEVELS ?? '0.001,0.003,0.008').split(',').map(Number);
+/** The same for what's made of many small things, where half a millimetre more doesn't show. */
+const LEVELS_OF_SMALL = [0.0015, ...LEVELS.slice(1)];
 /** How deep something has to be inside of something else to be left out, in metres. */
 const DEEP = 0.012;
 
@@ -46,7 +48,7 @@ let triangles = 0;
 /** Which corners aren't worth drawing: whether that's so by where one is, what it's a piece of, and whether it can move by itself. */
 type Hides = (spot: [number, number, number], piece: number, isLoose: boolean) => boolean;
 /** `hides` says what's never seen, and `under` what isn't with each of the things worn over it. */
-async function save(name: string, parts: any[], hides: Hides = () => false, under: Record<string, Hides> = {}) {
+async function save(name: string, parts: any[], hides: Hides = () => false, under: Record<string, Hides> = {}, levels = LEVELS) {
   const shape = joinParts(parts, 0);
   const numbers = (key: string) => shape.getAttribute(key).array;
   const [piece, fold, position, joints, weights] = ['piece', 'fold', 'position', 'skinIndex', 'skinWeight'].map(numbers);
@@ -66,7 +68,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
   // The last number of its own is only for fabric, from 0 to 4: which piece it is and how much of a fold it's in go along
   const own = Float32Array.from(numbers('own'));
   for (let k = 0; k < all; k++) own[k * 4 + 3]! += piece[k] * 8 + fold[k] * 0.9;
-  for (const [i, error] of LEVELS.entries()) {
+  for (const [i, error] of levels.entries()) {
     const index = Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, error), (corner) => corner + first)));
     // The front of a triangle is on the other side there
     for (let k = 0; k < index.length; k += 3) [index[k + 1], index[k + 2]] = [index[k + 2]!, index[k + 1]!];
@@ -153,7 +155,7 @@ for (const kind of CLOTHES) {
 }
 /** A hat's name, and what it's called on wool if that's another shape. */
 const hatFiles = HATS.flatMap((hat: string) => (shapes.isOpen(hat) ? [[hat, 'cat', hat], [hat, 'sheep', `${hat}-wool`]] : [[hat, 'cat', hat]]));
-for (const [hat, on, name] of hatFiles) if (hat !== 'none') await save(`hat-${name}`, dressed({ hat, species: on }, 'hat'), deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on)));
+for (const [hat, on, name] of hatFiles) if (hat !== 'none') await save(`hat-${name}`, dressed({ hat, species: on }, 'hat'), deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on)), {}, hat === 'flowers' ? LEVELS_OF_SMALL : LEVELS);
 for (const kind of NECKWEAR) if (kind !== 'none') await save(`neck-${kind}`, dressed({ neck: kind }, 'neckwear', 'bell'), (spot, piece) => piece === 3 && shapes.BODY(...spot) < -DEEP);
 /** The corners that can be the lowest one of a part, whichever way it's turned: enough to be right within a millimetre. */
 const WAYS = Array.from({ length: 160 }, (_, i) => {
