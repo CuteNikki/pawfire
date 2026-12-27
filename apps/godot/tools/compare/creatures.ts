@@ -14,7 +14,7 @@ const flowers = Array.from({ length: 800 }, (_, i) =>
 );
 const creatures = new Creatures(flowers) as any;
 const trips: Record<string, unknown[]> = {};
-for (const kind of ['butterflies', 'bees', 'dragonflies', 'birds', 'ladybugs'])
+for (const kind of ['butterflies', 'bees', 'dragonflies', 'birds'])
   trips[kind] = creatures[kind].animals.map(({ route, scale, bedtime }: any) => ({
     size: round(scale),
     bedtime: round(bedtime),

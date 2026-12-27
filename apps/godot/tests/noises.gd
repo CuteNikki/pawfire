@@ -117,7 +117,9 @@ func around() -> void:
 		var ambience := Ambience.new()
 		for name: String in changes: ambience.set(name, changes[name])
 		Sounds.listen(Vector3(x, maxf(0.0, Here.land.terrain_height(x, z)) + up, z), 0.0)
-		for i in 100: ambience.update(0.1)
+		for i in 100:
+			SharedTime.exact += 0.1
+			ambience.update(0.1)
 		return ambience
 	var night := { dark = 1.0, wind = 0.2 }
 	var middle: Ambience = here.call(-10, 0, 1, night)
