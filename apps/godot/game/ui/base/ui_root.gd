@@ -1,0 +1,80 @@
+class_name UiRoot
+extends Control
+# What all of the interface is in. It has the theme, and knows the screen and what the player plays with.
+
+# The screen, the theme or what the player uses has changed
+signal changed
+
+# How far a stick has to be pushed to count as what the player uses now
+const PUSHED := 0.5
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+
+func _enter_tree() -> void:
+	Ui.root = self
+	Ui.is_coarse = _is_for_fingers()
+	if Ui.is_coarse: Ui.device = &"touch"
+	_measure()
+	Settings.the.changed.connect(_follow_setting)
+	get_window().size_changed.connect(_measure)
+
+func _exit_tree() -> void:
+	Settings.the.changed.disconnect(_follow_setting)
+	get_window().size_changed.disconnect(_measure)
+	if Ui.root == self: Ui.root = null
+
+func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_size", &"less_motion"]: _measure()
+
+# Whether the screen is mostly touched, as those of phones and tablets are, and not as those of some laptops
+static func _is_for_fingers() -> bool:
+	if Settings.is_phone(): return true
+	const LARGEST_TABLET := 1100.0
+	var screen := Vector2(DisplayServer.screen_get_size()) / DisplayServer.screen_get_scale()
+	return DisplayServer.is_touchscreen_available() and minf(screen.x, screen.y) < LARGEST_TABLET
+
+# Finds out what the screen is like, and has everything go by it
+func _measure() -> void:
+	var window := get_window()
+	var density := DisplayServer.screen_get_scale() if OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("macos") else 1.0
+	if window.content_scale_factor != density: window.content_scale_factor = density
+	var before := [Ui.size, Ui.density, Ui.is_dark, Ui.text_scale, Ui.is_calm, Ui.safe]
+	var wanted: StringName = Settings.of(&"theme")
+	Ui.size = Vector2(window.size) / density
+	Ui.density = density
+	Ui.is_dark = DisplayServer.is_dark_mode() if wanted == &"system" else wanted == &"dark"
+	Ui.text_scale = Settings.TEXT_SIZES[Settings.of(&"text_size")]
+	Ui.is_calm = Settings.of(&"less_motion")
+	Ui.safe = _safe_edges(window, density)
+	if theme and before == [Ui.size, Ui.density, Ui.is_dark, Ui.text_scale, Ui.is_calm, Ui.safe]: return
+	var is_same_look := theme != null and before.slice(1, 4) == [Ui.density, Ui.is_dark, Ui.text_scale] and _small_before == Ui.is_small()
+	_small_before = Ui.is_small()
+	if not is_same_look: theme = UiTheme.make()
+	changed.emit()
+
+var _small_before := false
+
+static func _safe_edges(window: Window, density: float) -> Vector4:
+	if not OS.has_feature("mobile"): return Vector4.ZERO
+	var area := DisplayServer.get_display_safe_area()
+	return Vector4(area.position.x, area.position.y, window.size.x - area.end.x, window.size.y - area.end.y) / density
+
+func set_device(device: StringName) -> void:
+	if Ui.device == device: return
+	Ui.device = device
+	if device == &"pad": UiState.the.change({ &"has_pad": true })
+	changed.emit()
+
+func _input(event: InputEvent) -> void:
+	var is_real := event.device != InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventScreenTouch and is_real: set_device(&"touch")
+	elif event is InputEventMouseButton and event.pressed and is_real: set_device(&"keys")
+	elif event is InputEventKey and event.pressed and not event.echo:
+		Keys.learn(event)
+		# Phones type with keys too
+		if not get_viewport().gui_get_focus_owner() is LineEdit: set_device(&"keys")
+	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > PUSHED:
+		Pad.family = Pad.family_of(Input.get_joy_name(event.device))
+		set_device(&"pad")

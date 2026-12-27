@@ -1,0 +1,20 @@
+[
+  {"name":"sunrise","hour":5.6,"camera":[0,2,0],"at":[-5,3.5,4],"ground":false},
+  {"name":"morning","hour":7,"at":[-6,4,-10]},
+  {"name":"to-sun","hour":18.5,"camera":[0,2,0],"at":[8,6,-1],"ground":false},
+  {"name":"sunset","hour":20.1,"camera":[0,2,0],"at":[10,4,-6]},
+  {"name":"dusk","hour":21.2,"camera":[0,2,0],"at":[-10,4,6]},
+  {"name":"cloudy","weather":"cloudy","at":[-3,5,-10]},
+  {"name":"rain","weather":"rain","hour":16,"at":[3,5,-10]},
+  {"name":"storm","weather":"storm","hour":19,"at":[3,4,-10],"lightning":{"ago":60,"turn":2.8,"far":0.5,"shape":77}},
+  {"name":"storm-close","weather":"storm","hour":0,"at":[3,4,-10],"lightning":{"ago":160,"turn":2.8,"far":0.1,"shape":1234}},
+  {"name":"fog","weather":"fog","at":[-3,3,-10]},
+  {"name":"fog-night","weather":"fog","hour":23,"at":[-3,3,-10]},
+  {"name":"snow","weather":"snow","hour":10,"at":[-3,3,-10]},
+  {"name":"blizzard","weather":"blizzard","hour":10,"at":[-3,3,-10]},
+  {"name":"aurora","aurora":"always","hour":23,"seconds":12,"camera":[0,2,0],"at":[0.5,7,-10]},
+  {"name":"aurora-side","aurora":"always","hour":0,"seconds":20,"camera":[0,2,0],"at":[-10,3,-1],"fov":70},
+  {"name":"rainbow","season":"pride","hour":10,"seconds":8,"at":[-1,4,-10]},
+  {"name":"high","hour":12,"camera":[0,120,0],"at":[40,80,-100]},
+  {"name":"high-evening","hour":19,"camera":[0,60,0],"at":[40,55,-100]}
+]
