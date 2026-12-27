@@ -1,0 +1,87 @@
+class_name Tail
+extends RefCounted
+## A tail in four parts that hang together like springs, each trailing behind the one before.
+
+const PARTS := 4
+## How much of a curl, a wag and a flick each part does.
+const CURL: Array[float] = [0.0, 0.3, 0.8, 1.2]
+const WAG: Array[float] = [0.3, 0.5, 0.7, 0.9]
+const FLICK: Array[float] = [0.0, 0.1, 0.6, 1.0]
+## How firmly each part follows the one before. The tip is the loosest.
+const FIRMNESS: Array[float] = [260.0, 190.0, 140.0, 105.0]
+## How fast it shakes, in radians a second, and how much later each part does.
+const SHAKE_SPEED := 29.0
+const SHAKE_DELAY := 0.7
+## Below 1 it swings past where it should be, and back.
+const DAMPING := 0.42
+## How far turning and jumping bend each part, and the most they do.
+const TURN_BEND := 0.035
+const RISE_BEND := 0.06
+const MOST_TURNING := 8.0
+const MOST_RISING := 6.0
+## How much of all that a short tail does.
+const SHORT_SHARE := 0.4
+## Longer steps would make the springs overshoot more and more.
+const LONGEST_STEP := 1.0 / 60.0
+
+## A short one is a single piece, and moves less.
+var short := false
+## How each part is turned, and how big the first one is.
+var turns: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY, Quaternion.IDENTITY]
+var size := Vector3.ONE
+
+var _time := 0.0
+## How steeply each part goes up while the cat just stands there.
+var _steepness: Array[float] = []
+var _bend: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _side: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _bending: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _siding: Array[float] = [0.0, 0.0, 0.0, 0.0]
+
+
+## `line` are the spots from the root to the tip.
+func _init(line: Array) -> void:
+	for i in PARTS: _steepness.append(atan2(line[i + 1][1] - line[i][1], line[i][2] - line[i + 1][2]))
+
+
+## `turning_` is in radians a second and `rising_` in m/s.
+func update(pose: Pose, turning_: float, rising_: float, seconds: float) -> void:
+	# Whoever lies down has the ground right there, so nothing swings about
+	var free := 1.0 - pose.rest
+	var turning := clampf(turning_, -MOST_TURNING, MOST_TURNING) * TURN_BEND * free
+	var rising := clampf(rising_, -MOST_RISING, MOST_RISING) * RISE_BEND * free
+	var damping := DAMPING + (1.0 - DAMPING) * pose.rest
+	var share := SHORT_SHARE if short else 1.0
+	_time += seconds
+	var steps := maxi(1, ceili(seconds / LONGEST_STEP))
+	var step := seconds / steps
+	for i in PARTS:
+		var steepness := _steepness[i]
+		var firmness := FIRMNESS[i]
+		var flat := (_steepness[i - 1] if i else 0.0) - steepness
+		var bend_to := (pose.tail_lift + pose.tail_curl * CURL[i] + pose.tail_flat * flat - rising) * share
+		var side_to := (pose.tail_wag * WAG[i] + pose.tail_swing + pose.tail_tip * FLICK[i] - turning) * share
+		var slowing := 2.0 * damping * sqrt(firmness)
+		var bend := _bend[i]
+		var side := _side[i]
+		var bending := _bending[i]
+		var siding := _siding[i]
+		for n in steps:
+			bending += ((bend_to - bend) * firmness - bending * slowing) * step
+			siding += ((side_to - side) * firmness - siding * slowing) * step
+			bend += bending * step
+			side += siding * step
+		_bend[i] = bend
+		_side[i] = side
+		_bending[i] = bending
+		_siding[i] = siding
+		# To the side of wherever the part points, or the upright ones would only turn around themselves
+		var slope := steepness + bend
+		var shake := sin(_time * SHAKE_SPEED - i * SHAKE_DELAY) * pose.tail_shake
+		turns[i] = (
+			Quaternion(Vector3(0.0, cos(slope), sin(slope)), side + shake)
+			* Quaternion(Vector3.RIGHT, bend)
+			* Quaternion(Vector3.BACK, pose.tail_roll * WAG[i])
+		)
+	# Fluffed up to the sides rather than longer
+	size = Vector3(1.0 + pose.tail_puff * 0.7, 1.0 + pose.tail_puff * 0.25, 1.0 + pose.tail_puff * 0.25)

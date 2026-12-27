@@ -1,0 +1,206 @@
+class_name Pose
+extends RefCounted
+## Everything that moves, as one set of numbers, so any pose can blend into any other.
+
+var hop := 0.0
+## Of the hips, from here on, and how far they are to the left of the feet, in metres.
+var lean := 0.0
+var sway := 0.0
+var twist := 0.0
+var shift := 0.0
+## How far the whole cat is ahead of where it would be at an even speed, in metres.
+var surge := 0.0
+## Of the chest against the hips. The head and the arms go along.
+var chest_lean := 0.0
+var chest_sway := 0.0
+var chest_twist := 0.0
+var squash := 0.0
+var nod := 0.0
+var tilt := 0.0
+var left_arm := 0.45
+var right_arm := 0.45
+var left_arm_swing := 0.0
+var right_arm_swing := 0.0
+## 1 for a paw that goes to the spot the cat reaches for, whatever its arm does otherwise.
+var left_reach := 0.0
+var right_reach := 0.0
+## How much longer both arms get, to fit around someone. 1 for twice as long.
+var stretch := 0.0
+## How far beside and above that spot, in metres.
+var reach_side := 0.0
+var reach_up := 0.0
+var left_leg := 0.0
+var right_leg := 0.0
+var leg_spread := 0.0
+## 1 for legs that hang over an edge.
+var dangle := 0.0
+## Every part of the tail further up than the one before, or to the left.
+var tail_lift := 0.0
+var tail_wag := 0.0
+## Around its root instead of to the side, for lying down.
+var tail_roll := 0.0
+## The tip ahead, over the back, or below 0 away from it.
+var tail_curl := 0.0
+## All of it around to one side, and only the tip.
+var tail_swing := 0.0
+var tail_tip := 0.0
+## 1 for straight out behind instead of curved up.
+var tail_flat := 0.0
+## How far it shakes from side to side, too fast for anything but a tail.
+var tail_shake := 0.0
+## 1 for all its fur on end.
+var tail_puff := 0.0
+## How far the head is off the middle of the shoulders, to the left, in metres.
+var head_shift := 0.0
+## The same, to the front.
+var head_ahead := 0.0
+## How far the head presses into what it lies on, in metres.
+var head_sink := 0.0
+## The head turned to its left, for shaking it.
+var head_turn := 0.0
+var look_turn := 0.0
+var look_tilt := 0.0
+var look_nod := 0.0
+## Around its own length, for lying on something else than the belly.
+var roll := 0.0
+## 1 to press the bell against the neck, where there's no room for it to hang.
+var bell_tuck := 0.0
+## 1 for legs that go along with the hips in the air, instead of standing on the ground.
+var loose := 0.0
+## 1 to rest on whatever part of it is lowest, 0 to stand on its feet.
+var rest := 0.0
+
+
+func copy(from: Pose) -> Pose:
+	hop = from.hop
+	lean = from.lean
+	sway = from.sway
+	twist = from.twist
+	shift = from.shift
+	surge = from.surge
+	chest_lean = from.chest_lean
+	chest_sway = from.chest_sway
+	chest_twist = from.chest_twist
+	squash = from.squash
+	nod = from.nod
+	tilt = from.tilt
+	left_arm = from.left_arm
+	right_arm = from.right_arm
+	left_arm_swing = from.left_arm_swing
+	right_arm_swing = from.right_arm_swing
+	left_reach = from.left_reach
+	right_reach = from.right_reach
+	stretch = from.stretch
+	reach_side = from.reach_side
+	reach_up = from.reach_up
+	left_leg = from.left_leg
+	right_leg = from.right_leg
+	leg_spread = from.leg_spread
+	dangle = from.dangle
+	tail_lift = from.tail_lift
+	tail_wag = from.tail_wag
+	tail_roll = from.tail_roll
+	tail_curl = from.tail_curl
+	tail_swing = from.tail_swing
+	tail_tip = from.tail_tip
+	tail_flat = from.tail_flat
+	tail_shake = from.tail_shake
+	tail_puff = from.tail_puff
+	head_shift = from.head_shift
+	head_ahead = from.head_ahead
+	head_sink = from.head_sink
+	head_turn = from.head_turn
+	look_turn = from.look_turn
+	look_tilt = from.look_tilt
+	look_nod = from.look_nod
+	roll = from.roll
+	bell_tuck = from.bell_tuck
+	loose = from.loose
+	rest = from.rest
+	return self
+
+
+## Goes a part of the way to another one, and another part of it with where it looks.
+func blend(to: Pose, share: float, look_share: float) -> void:
+	hop += (to.hop - hop) * share
+	lean += (to.lean - lean) * share
+	sway += (to.sway - sway) * share
+	twist += (to.twist - twist) * share
+	shift += (to.shift - shift) * share
+	surge += (to.surge - surge) * share
+	chest_lean += (to.chest_lean - chest_lean) * share
+	chest_sway += (to.chest_sway - chest_sway) * share
+	chest_twist += (to.chest_twist - chest_twist) * share
+	squash += (to.squash - squash) * share
+	nod += (to.nod - nod) * share
+	tilt += (to.tilt - tilt) * share
+	left_arm += (to.left_arm - left_arm) * share
+	right_arm += (to.right_arm - right_arm) * share
+	left_arm_swing += (to.left_arm_swing - left_arm_swing) * share
+	right_arm_swing += (to.right_arm_swing - right_arm_swing) * share
+	left_reach += (to.left_reach - left_reach) * share
+	right_reach += (to.right_reach - right_reach) * share
+	stretch += (to.stretch - stretch) * share
+	reach_side += (to.reach_side - reach_side) * share
+	reach_up += (to.reach_up - reach_up) * share
+	left_leg += (to.left_leg - left_leg) * share
+	right_leg += (to.right_leg - right_leg) * share
+	leg_spread += (to.leg_spread - leg_spread) * share
+	dangle += (to.dangle - dangle) * share
+	tail_lift += (to.tail_lift - tail_lift) * share
+	tail_wag += (to.tail_wag - tail_wag) * share
+	tail_roll += (to.tail_roll - tail_roll) * share
+	tail_curl += (to.tail_curl - tail_curl) * share
+	tail_swing += (to.tail_swing - tail_swing) * share
+	tail_tip += (to.tail_tip - tail_tip) * share
+	tail_flat += (to.tail_flat - tail_flat) * share
+	tail_shake += (to.tail_shake - tail_shake) * share
+	tail_puff += (to.tail_puff - tail_puff) * share
+	head_shift += (to.head_shift - head_shift) * share
+	head_ahead += (to.head_ahead - head_ahead) * share
+	head_sink += (to.head_sink - head_sink) * share
+	head_turn += (to.head_turn - head_turn) * share
+	roll += (to.roll - roll) * share
+	bell_tuck += (to.bell_tuck - bell_tuck) * share
+	loose += (to.loose - loose) * share
+	rest += (to.rest - rest) * share
+	look_turn += (to.look_turn - look_turn) * look_share
+	look_tilt += (to.look_tilt - look_tilt) * look_share
+	look_nod += (to.look_nod - look_nod) * look_share
+
+
+## A part of the way to only some of the numbers.
+func lean_to(some: Dictionary[StringName, float], share: float) -> void:
+	for key: StringName in some:
+		set(key, lerpf(get(key), some[key], share))
+
+
+## The same in a mirror.
+func mirror() -> void:
+	sway = -sway
+	roll = -roll
+	twist = -twist
+	shift = -shift
+	chest_sway = -chest_sway
+	chest_twist = -chest_twist
+	tilt = -tilt
+	head_shift = -head_shift
+	head_turn = -head_turn
+	tail_wag = -tail_wag
+	tail_roll = -tail_roll
+	tail_swing = -tail_swing
+	tail_tip = -tail_tip
+	reach_side = -reach_side
+	var kept := 0.0
+	kept = left_arm
+	left_arm = right_arm
+	right_arm = kept
+	kept = left_arm_swing
+	left_arm_swing = right_arm_swing
+	right_arm_swing = kept
+	kept = left_reach
+	left_reach = right_reach
+	right_reach = kept
+	kept = left_leg
+	left_leg = right_leg
+	right_leg = kept
