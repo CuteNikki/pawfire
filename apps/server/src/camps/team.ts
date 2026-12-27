@@ -71,8 +71,10 @@ export class Team {
     if (!other.visitor) return 'guest';
     const { id: account } = other.visitor;
     if (camp.rankOf(account)) return 'done';
-    if ((await this.store.campModerators(id)).length >= MOST_CAMP_MODERATORS) return 'full';
-    await this.store.addCampModerator(id, account);
+    const added = await this.store.addCampModerator(id, account, MOST_CAMP_MODERATORS);
+    if (added === 'full') return 'full';
+    // Picked twice at once
+    if (added === 'there') return 'done';
     this.change(camp, account, true);
     void this.history.add(id, { action: 'pick-camp-moderator', by, about: { account, name: '', look: null } });
     return 'done';

@@ -265,6 +265,33 @@ describe.skipIf(!url)('those who look after a camp', () => {
     ]);
   });
 
+  test('there are never more than so many, however fast they are picked', async () => {
+    const { camp } = await visit('anna');
+    const place = await placeOf('anna');
+    const players = await Promise.all(
+      Array.from({ length: MOST_CAMP_MODERATORS + 4 }, async (_, n) => {
+        const id = Bun.randomUUIDv7();
+        await sql`INSERT INTO accounts (id, discord_id) VALUES (${id}, ${id})`;
+        const [player, visitor, look] = [`${n}`, { id, discordId: id, role: null }, randomLook()];
+        const [send, close] = [() => {}, () => {}];
+        moderation.enter({ player, visitor, name: player, look, browser: null, address: null, camp, send, close });
+        return player;
+      }),
+    );
+    const results = await Promise.all(players.map((player) => team.pickCampModerator(people.anna, place, player)));
+    expect(results.toSorted().filter((result) => result === 'full').length).toBe(4);
+    expect((await team.campModerators(place)).length).toBe(MOST_CAMP_MODERATORS);
+
+    // Nor is someone picked twice
+    await read();
+    await sql`DELETE FROM camp_moderators`;
+    await sql`DELETE FROM camp_history`;
+    await visit('ben');
+    const twice = await Promise.all([pick('anna', 'ben'), pick('anna', 'ben')]);
+    expect(twice).toEqual(['done', 'done']);
+    expect((await read()).events.map(({ action }) => action)).toEqual(['pick-camp-moderator']);
+  });
+
   test('whoever is sent out can tell who did it by the words they get', async () => {
     await visit('anna');
     await visit('ben');

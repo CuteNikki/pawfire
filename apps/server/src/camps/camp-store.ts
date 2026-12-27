@@ -148,9 +148,19 @@ export class CampStore {
     return rows.map(({ id, account, name, look }) => ({ id, account, name: nameIn(name), look: parseSavedLook(look) }));
   }
 
-  async addCampModerator(camp: string, account: string) {
+  /** Has someone help with a camp, one after the other, so that there are never more than `most`. */
+  async addCampModerator(camp: string, account: string, most: number): Promise<'added' | 'there' | 'full'> {
     const sql = await this.database.get();
-    await sql`INSERT INTO camp_moderators (camp, account) VALUES (${camp}, ${account}) ON CONFLICT DO NOTHING`;
+    return sql.begin(async (step) => {
+      await step`SELECT 1 FROM camps WHERE id = ${camp} FOR UPDATE`;
+      const [row]: { count: number; is_there: boolean }[] = await step`
+        SELECT count(*)::integer AS count, coalesce(bool_or(account = ${account}), false) AS is_there
+        FROM camp_moderators WHERE camp = ${camp}`;
+      if (row?.is_there) return 'there';
+      if (!row || row.count >= most) return 'full';
+      await step`INSERT INTO camp_moderators (camp, account) VALUES (${camp}, ${account})`;
+      return 'added';
+    });
   }
 
   async removeCampModerator(camp: string, account: string) {
