@@ -518,6 +518,13 @@ func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 
 # --- Every frame
 
+# While the mouse is held there's no cursor to press anything with. Programs still say that it's in the middle of the window, and
+# whatever is shown there would keep it from the camera.
+func _input(event: InputEvent) -> void:
+	if not scene or not event is InputEventMouse or not HeldMouse.is_held() or HeldMouse.points: return
+	_unhandled_input(event)
+	get_viewport().set_input_as_handled()
+
 # What nobody in the interface wanted
 func _unhandled_input(event: InputEvent) -> void:
 	if not scene: return

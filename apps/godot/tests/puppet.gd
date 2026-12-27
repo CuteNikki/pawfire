@@ -16,6 +16,7 @@ extends Node
 # `window.told` has the rest: where everything is, and how loud what goes on is.
 #   state: { account = "guest" }     as in game/ui/ui_state.gd
 #   find: "Settings"     where a button with that name is, as `window.found`, or a field with that text in it
+#   mouse: [x, y, right, down]     moves the mouse by that while it's at a place, also while it's held, which programs say is the middle of the window
 #   words: true     everything there is to read, as `window.words`
 #   offers: { ... }     what's offered or a neighbor, held against the world changing it: the same as `state`, again every frame
 
@@ -70,6 +71,12 @@ func _do(what: Dictionary) -> void:
 	if what.has("state"): _change(what.state)
 	if what.has("offers"): _held = what.offers if what.offers else {}
 	if what.has("find"): _tell("found", _find(what.find))
+	if what.has("mouse"):
+		var moved := InputEventMouseMotion.new()
+		moved.position = Vector2(what.mouse[0], what.mouse[1])
+		moved.global_position = moved.position
+		moved.relative = Vector2(what.mouse[2], what.mouse[3])
+		Input.parse_input_event(moved)
 	if what.has("words"): _tell("words", _words(Ui.root.get_parent()))
 	if what.has("join"):
 		world.session.update({ my_name = str(what.join) })
