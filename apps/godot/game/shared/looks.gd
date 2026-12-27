@@ -150,6 +150,8 @@ const EMOTE_SECONDS := {
 
 # What came later. Looks from before then, and games and servers from before then, don't have it.
 const LATER := { glasses = "none", glassesColor = "coal" }
+# Servers from before these ignore every look with one, so nobody could join them. This can go once there are none of those.
+const NEW_HATS: Array[String] = ["party", "crown", "witch", "antennae", "sprout", "ribbon"]
 
 # A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
 # there wasn't yet. Everything that a server says goes through this, see `read_looks`.
@@ -173,6 +175,9 @@ static func parse_look(value: Variant) -> Dictionary:
 	if not value is Dictionary: return {}
 	for part: String in OPTIONS: if not value.get(part, LATER.get(part)) is String: return {}
 	return known_look(value)
+
+# The look as a server from before the NEW_HATS knows it
+static func older_look(look: Dictionary) -> Dictionary: return look.merged({ hat = "none" }, true) if look.hat in NEW_HATS else look
 
 # Whether two cats look just the same
 static func is_same_look(a: Dictionary, b: Dictionary) -> bool:
