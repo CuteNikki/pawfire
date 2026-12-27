@@ -35,11 +35,11 @@ const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy
 const LASHES := { &"none": "None", &"short": "Short", &"long": "Long" }
 const BROWS := { &"none": "None", &"dots": "Dots", &"lines": "Lines" }
 const MOUTHS := { &"cat": "Cat", &"smile": "Smile", &"fang": "Fang", &"smirk": "Smirk", &"tiny": "Tiny", &"tongue": "Tongue" }
-const NECKS := { &"none": "None", &"collar": "Collar", &"bandana": "Bandana", &"scarf": "Scarf", &"bow": "Bow" }
+const NECKS := { &"none": "None", &"collar": "Collar", &"bandana": "Bandana", &"scarf": "Scarf", &"bow": "Bow tie" }
 const HATS := {
 	&"none": "None", &"beanie": "Beanie", &"santa": "Santa hat", &"straw": "Straw hat", &"flowers": "Flowers", &"frog": "Frog",
 	&"mushroom": "Mushroom", &"party": "Party hat", &"crown": "Crown", &"witch": "Witch hat", &"antennae": "Antennae", &"sprout": "Sprout",
-	&"ribbon": "Bow",
+	&"ribbon": "Hair bow",
 }
 # Those with fabric to print on
 const PRINTED_HATS := [&"beanie", &"frog"]
