@@ -40,7 +40,7 @@ static func button_row(label: String, about: String, button: Dictionary) -> Dict
 
 # On or off. All of the row turns it.
 static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false) -> Dictionary:
-	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"least": Vector2(0, 48), &"accessibility_name": label }, H.row([
+	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"least": Vector2(0, 48), &"accessibility_name": label, &"clicks": &"switch_off" if value else &"switch_on" }, H.row([
 		_name(label, about),
 		H.of(TextureRect, { &"texture": UiTheme.switch_picture(value), &"stretch_mode": TextureRect.STRETCH_KEEP, &"size_flags_vertical": 0 if about else H.MIDDLE }),
 	], 16))

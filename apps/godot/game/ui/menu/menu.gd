@@ -30,7 +30,9 @@ var page := &"":
 	set(next):
 		if page == next: return
 		var is_open := next != &""
-		if (page != &"") != is_open: Ui.game.set_menu_open(is_open)
+		if (page != &"") != is_open:
+			Ui.game.set_menu_open(is_open)
+			Ui.sound(&"open" if is_open else &"close")
 		if is_open: Ui.lend_cursor(self)
 		else: Ui.give_back_cursor(self)
 		page = next

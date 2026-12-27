@@ -24,7 +24,7 @@ func _init(its_session: Session, its_world: Object = null) -> void:
 	session = its_session
 	world = its_world
 
-func play_sound(name: StringName) -> void: Sounds.play(name)
+func play_sound(name: StringName) -> void: InterfaceSounds.play(name)
 func set_menu_open(on: bool) -> void: world.set_menu_open(on)
 
 # Whoever builds the page tells it where the terms are, or doesn't. Nobody can sign in with the program yet, so it needs none.
