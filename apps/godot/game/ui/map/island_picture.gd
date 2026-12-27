@@ -31,9 +31,11 @@ func _init() -> void:
 	resized.connect(func() -> void: if is_square: custom_minimum_size.y = size.x)
 
 func _ask() -> void:
+	modulate.a = 0.6
+	# It may be there before this comes back
 	var picture := Ui.game.picture_of_island(island.size, island.seed, _ask)
-	modulate.a = 1.0 if picture else 0.6
 	if picture:
+		modulate.a = 1
 		_picture = picture
 		_half = Land.PLANS[StringName(island.size)].half
 	queue_redraw()
