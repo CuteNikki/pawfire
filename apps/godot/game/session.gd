@@ -1,0 +1,811 @@
+class_name Session
+extends Node
+# apps/game/src/session.ts and the parts of store.ts that are about the camp: what the game knows about the player, everyone else
+# and the camp, and everything it can tell the server. It draws nothing. Whoever shows something reads it from here, and hears
+# from `changed` when it's something else now.
+#
+# What comes from the server stays as it is in there, with the same names in camelCase: see Protocol, Looks, CampTime, Weather,
+# Camps, Friends, Parties and TableRules for what's in it. Where Pawfire has null, the properties below are empty.
+#
+# To play: add it to the tree, set `make_island` and `pose_now`, call `start`, and then `join`.
+
+# One of the properties below has another value. They are never changed in place, other than `players`, `motions`, `tables`,
+# `lit` and what's in `chat`.
+signal changed(what: StringName)
+# Something the server said while at a camp, after everything here is up to date with it. `arrived` is this device's clock then,
+# see ServerClock.here. Others are seen a moment late: RemoteMotion.delay says how long to wait with what they do.
+signal heard(event: Dictionary, arrived: float)
+# The player isn't at that camp anymore: they are in the menu, or about to be somewhere else, where a `welcome` follows
+signal stopped
+# The player's line came in: what was on it, which may be nothing, and what's special about it, such as "Your first!"
+signal caught(what: Dictionary, news: String)
+# A message, or someone who comes and goes: "sent", "message", "whisper", "partyMessage", "joined", "left", "asked", "friendly" or
+# "wrong"
+signal sound_wanted(sound: StringName, pitch: float)
+# What lets the player into a voice chat, { url, token, listensOnly, unseen }. The chat is &"near" for the camp's, or &"party".
+signal voice_entered(chat: StringName, pass_to_it: Dictionary)
+# The same is over, also if there was none
+signal voice_left(chat: StringName)
+# Whoever changes the sky for everyone wants to see that, instead of one of their own: { time, weather, aurora }, each "camp"
+signal settings_wanted(change: Dictionary)
+# /fly was typed. Taking off is only asking the server with `set_flying`, but coming down is up to whoever moves the player.
+signal flying_wanted(on: bool)
+
+const ERRORS := {
+	full = "The camp is full right now. Try again in a bit.",
+	gone = CampCalls.NO_SUCH_CAMP,
+	blocked = "The owner of this camp doesn't let you in.",
+	guest = "This camp is only for players with an account. Sign in to join.",
+	banned = "You can't play right now.",
+	kicked = "The owner sent you out of the camp. You can come back, if you leave the others in peace.",
+	elsewhere = "You're playing in another tab or on another device. Press Play to go on here.",
+	unreachable = "Can't reach the camp. Check your connection and try again.",
+}
+# What someone did who changed the weather, or the season
+const CALLED := {
+	clear = "cleared up the sky",
+	cloudy = "brought the clouds",
+	rain = "made it rain",
+	storm = "called a thunderstorm",
+	fog = "let the fog in",
+	snow = "made it snow",
+	blizzard = "called a blizzard",
+	aurora = "called an aurora",
+	stop = "stopped the weather from changing",
+	go = "let the weather change by itself",
+}
+const TURNED := { stop = "stopped the seasons from changing", go = "let the seasons change by themselves" }
+const FRIEND_SOUNDS := { asked = &"asked", invited = &"asked", accepted = &"friendly", online = &"friendly" }
+const PARTY_SOUNDS := { invited = &"asked", called = &"asked", joined = &"friendly", promoted = &"friendly", left = &"left", declined = &"left", removed = &"left", ended = &"left" }
+# Hears from the server before everyone else looks at what's here
+const FIRST := -100
+
+# What the world has to do, both may stay empty:
+# Makes another island, `make_island(size: String, seed: int)`, and may take its time, while what the server says waits
+var make_island := Callable()
+# Where the player is, `pose_now() -> Pose`, for coming back to the same place after losing the connection
+var pose_now := Callable()
+
+# "menu", "joining", "playing" or "reconnecting"
+var phase := "menu"
+# What went wrong, in words, or ""
+var error := ""
+# They are at a camp, and on their way to another one
+var is_moving := false
+
+# Who the player is. Wardrobe changes these.
+var my_name := ""
+var look := {}
+# The characters they saved, to go back to
+var kept := []
+# What they have caught, see Collection
+var catches := {}
+# "guest" or "signed-in". Empty until the server has said so, or when it has no accounts.
+var account := ""
+# Who they are at Discord, while they are signed in and the server knows
+var person := {}
+# What others see of them, while they are signed in and the server has said so
+var privacy := {}
+# Who their friends are, once the server has said so
+var friends := {}
+# They came back from Discord without an account
+var has_sign_in_failed := false
+
+# Everyone at the camp by id, oneself included, as in Protocol. `pose` is only where they were when they came, or when the player
+# did: see `motions`. One's own has what was last told to the server.
+var players := {}
+# One's own id, and the one before losing the connection
+var you := ""
+var was_you := ""
+# Where the others are, as RemoteMotion by id
+var motions := {}
+# The ids by the short number that's sent with `moves`
+var numbered := {}
+var clock := ServerClock.new()
+# How long it takes to each of them and back, in ms, once that's known
+var pings := {}
+# What it's like at the camp, for everyone there: { about, mayChange: whether the player can change any of it, time, weather,
+# season }
+var camp := {}
+# The island that's there now, { size, seed }, also in the menu
+var island := {}
+# Which of the island's smaller fires burn, by their number. The one in the middle, 0, always does.
+var lit := {}
+# What goes on at the tables: { state, match: a BoardMatch or null }
+var tables := []
+# The camp to join next, { code, name }, or empty for everyone's
+var target := {}
+# Whether the player holds their lantern or torch
+var light := false
+
+# What the player can't do for now, and why: { chat, voice }, each { reason, note, until }
+var bars := {}
+# For those who look after the game: whether nobody sees them, whether they fly, and how many reports are open
+var ghost := { hidden = false, flying = false }
+var reports := 0
+# What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "appoint" or
+# "report", id, name }, or { about: "measure", target: { player } or { report }, measure, name, reason? }
+var asking := {}
+# Their party, and those who want them in theirs
+var party := {}
+var party_invites := []
+# Those whose voice the player doesn't want to hear, by their ids at the camp and in the party
+var muted := {}
+# How loud someone's voice is for them, by the ids they go by: see VoiceCalls.volume_of_player
+var volumes := {}
+# Who gets what is typed into the chat, unless it's everyone: { id, name, friend? }. Or whether that's their party.
+var whisper_to := {}
+var to_party := false
+# How often something else than the chat has opened it to write to someone
+var chat_opened := 0
+# Who whispered to the player last
+var last_whisper := ""
+
+var storage: Storage
+var browser := BrowserPage.new()
+var api: Api
+var chat: ChatLines
+# What can be done about all kinds of things. These ask the server over HTTP, and most of them can be awaited.
+var accounts: Accounts
+var wardrobe: Wardrobe
+var friend_calls: FriendCalls
+var party_calls: PartyCalls
+var moderation: ModerationCalls
+var camp_calls: CampCalls
+var voices: VoiceCalls
+
+var connection: Connection
+# To the camp the player is on their way to, while they are still at another one
+var next: Connection
+# Whom they follow there
+var following := {}
+# While the player is in the menu
+var lobby: Lobby
+# What was done about the player last, right before the connection ends
+var last_measure := ""
+# What the server said, one after the other. Another island takes a moment to make, and the rest waits for it.
+var waiting: Array[Array] = []
+var is_busy := false
+# When everyone sees a new look, or 0
+var look_due_at := 0.0
+var last_pose := {}
+var pose_told_at := 0.0
+
+# Another folder and server are for tests
+func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	process_priority = FIRST
+	storage = its_storage
+	api = Api.new(storage, origin)
+	add_child(api)
+	chat = ChatLines.new(self)
+	accounts = Accounts.new(self)
+	wardrobe = Wardrobe.new(self)
+	friend_calls = FriendCalls.new(self)
+	party_calls = PartyCalls.new(self)
+	moderation = ModerationCalls.new(self)
+	camp_calls = CampCalls.new(self)
+	voices = VoiceCalls.new(self)
+	lobby = Lobby.new(self)
+	var first := accounts.first_state()
+	for part: String in first: set(part, first[part])
+	volumes = voices.read_volumes()
+	var last_island := storage.read_island()
+	island = last_island if last_island else { size = Camps.EVERYONES_CAMP.island, seed = Camps.EVERYONES_CAMP.seed }
+
+# Finds out who plays, and which camp is next
+func start() -> void:
+	browser.run_in_background(step)
+	accounts.start()
+	camp_calls.start()
+	friend_calls.check()
+	lobby.update()
+
+func _process(_delta: float) -> void: step()
+
+func step() -> void:
+	var now := ServerClock.here()
+	if connection: connection.step()
+	if next: next.step()
+	lobby.step(now)
+	accounts.step(now)
+	if look_due_at > 0 and now >= look_due_at: show_look()
+
+func _exit_tree() -> void:
+	disconnect_all()
+	lobby.close()
+
+# Changes any of the properties above, all of them before anyone hears about it
+func update(changes: Dictionary) -> void:
+	var news: Array[StringName] = []
+	for part: String in changes:
+		if is_same_part(get(part), changes[part]): continue
+		set(part, changes[part])
+		news.append(StringName(part))
+	if &"phase" in news or &"account" in news:
+		if &"account" in news: lobby.close()
+		lobby.update()
+	elif &"my_name" in news or &"look" in news: lobby.update_in(Lobby.SETTLED)
+	if &"account" in news: friend_calls.check()
+	if &"look" in news: look_due_at = ServerClock.here() + Lobby.SETTLED
+	if &"my_name" in news or &"look" in news or &"kept" in news or &"catches" in news: accounts.keep()
+	for part in news: changed.emit(part)
+
+static func is_same_part(before: Variant, after: Variant) -> bool:
+	if before is Dictionary or before is Array: return is_same(before, after)
+	return Checked.is_same_value(before, after)
+
+# --- Coming and going
+
+func new_line(hello: Callable) -> Connection: return Connection.new(hello, ServerAddress.socket_of(api.origin), api.headers())
+
+# Goes to a camp, { code, name }, or to everyone's with an empty one
+func join(to := target) -> void:
+	disconnect_all()
+	following = {}
+	camp_calls.set_target(to)
+	chat.go_along()
+	# At a camp, everyone is there to talk to
+	update({ phase = "joining", error = "", whisper_to = {}, to_party = false })
+	connection = connect_to(to)
+
+# Goes from this camp to another one. The player stays here until they are let in there.
+func move_to_camp(to: Dictionary) -> void:
+	if next: next.close()
+	following = {}
+	update({ is_moving = true, error = "" })
+	next = connect_to(to)
+
+# Goes where the leader of the party went
+func follow(event: Dictionary, from_menu := false) -> void:
+	var to := {} if event.camp.code == null else { code = event.camp.code, name = event.camp.name }
+	if from_menu: join(to)
+	else: move_to_camp(to)
+	following = chat.who_is("", event.name, event.look)
+
+# Back to the menu, with what went wrong if something did
+func leave(why := "") -> void:
+	disconnect_all()
+	stopped.emit()
+	chat.go_along()
+	clear_camp()
+	update({ phase = "menu", error = why, whisper_to = anywhere(whisper_to), camp = {}, light = false, ghost = { hidden = false, flying = false }, reports = 0 })
+
+func clear_camp() -> void:
+	players = {}
+	motions = {}
+	numbered = {}
+	tables = []
+	lit = {}
+	for part: StringName in [&"players", &"tables", &"lit"]: changed.emit(part)
+
+func disconnect_all() -> void:
+	voice_left.emit(&"near")
+	voice_left.emit(&"party")
+	if connection: connection.close()
+	if next: next.close()
+	connection = null
+	next = null
+	waiting.clear()
+	if is_moving: update({ is_moving = false })
+
+func is_in_menu() -> bool: return phase == "menu" or phase == "joining"
+
+# Whether they are where so many come and go that nobody wants to read about each of them
+func is_at_hub() -> bool: return not camp.is_empty() and Camps.is_hub(camp.about)
+
+# Whom they still can whisper to from somewhere else
+static func anywhere(to: Dictionary) -> Dictionary: return { id = to.friend, name = to.name, friend = to.friend } if to.get("friend") else {}
+
+func connect_to(to: Dictionary) -> Connection:
+	var line := new_line(hello.bind(to))
+	# By its number, as a line that knows itself would never be freed
+	var id := line.get_instance_id()
+	line.heard.connect(take.bind(id))
+	line.lost.connect(func() -> void: if is_line(connection, id): update({ phase = "reconnecting" }))
+	line.failed.connect(fail.bind(id))
+	return line
+
+static func is_line(line: Connection, id: int) -> bool: return line != null and line.get_instance_id() == id
+func is_ours(id: int) -> bool: return is_line(connection, id) or is_line(next, id)
+
+func hello(again: bool, to: Dictionary) -> Dictionary:
+	var event := { type = "join", name = my_name, look = look, camp = to.get("code"), browser = storage.read_browser() }
+	if ghost.hidden: event.hidden = true
+	if not again: return event
+	if pose_now.is_valid(): event.at = pose_now.call().to_message()
+	elif last_pose: event.at = last_pose
+	if you: event.was = you
+	return event
+
+func fail(reason: String, line: int) -> void:
+	# It's the player themselves who got in at the next camp
+	if reason == "elsewhere" and is_line(connection, line) and next: return
+	var text: String = last_measure if reason in ["banned", "kicked"] and last_measure else ERRORS[reason]
+	last_measure = ""
+	if is_line(next, line):
+		next = null
+		update({ is_moving = false, error = text })
+		tell_followed(text)
+		return
+	if not is_line(connection, line): return
+	if reason in ["gone", "blocked"]: camp_calls.set_target({})
+	leave(text)
+
+func take(event: Dictionary, arrived: float, line: int) -> void:
+	waiting.append([event, arrived, line])
+	if is_busy: return
+	is_busy = true
+	while waiting:
+		var first: Array = waiting.pop_front()
+		if is_ours(first[2]) and first[0].has("about") and make_island.is_valid():
+			var about: Dictionary = first[0].about
+			@warning_ignore("redundant_await")
+			if not is_here(about): await make_island.call(about.island, int(about.seed))
+		# Not from a camp that the player has left in the meantime
+		if is_ours(first[2]): handle(first[0], first[1], first[2])
+	is_busy = false
+
+func is_here(about: Dictionary) -> bool: return island.size == about.island and island.seed == int(about.seed)
+
+# The other camp has let the player in, so they leave this one
+func arrive() -> void:
+	voice_left.emit(&"near")
+	if connection: connection.close()
+	connection = next
+	next = null
+	stopped.emit()
+	chat.go_along()
+	update({ phase = "playing", is_moving = false, whisper_to = anywhere(whisper_to), last_whisper = "", light = false })
+	tell_followed()
+
+# Tells the player whom they went along with, or why they couldn't
+func tell_followed(why := "") -> void:
+	if not following: return
+	if why: chat.add_about(following, "You couldn't go along with {name}. " + why, "error")
+	else: chat.add_about(following, "You went along with {name}")
+	following = {}
+
+# --- What the server says
+
+func handle(event: Dictionary, arrived: float, line: int) -> void:
+	# Whoever is blocked talks to everyone else
+	if event.type == "chat" and friend_calls.relation_to(event.id) == "blocked": return
+	play_sound_of(event)
+	match event.type:
+		"measure":
+			# Before they are even there, if they don't get in
+			var text := ModerationCalls.describe_event(event)
+			if not event.lifted and event.measure in ["game", "kick"]: last_measure = text
+			else: chat.add_line("", text, "news" if event.lifted else "error")
+			return
+		"friends":
+			friend_calls.hear(event.news)
+			return
+	if is_line(next, line): arrive()
+	match event.type:
+		"voice":
+			voice_entered.emit(&"near", event)
+			return
+		"party-voice":
+			voice_entered.emit(&"party", event)
+			return
+		"whisper-closed":
+			if whisper_to.get("id") == event.to: update({ whisper_to = {} })
+			chat.add_done(event.to, "doesn't take whispers right now, so they didn't get that", "error")
+			return
+		"follow":
+			follow(event)
+			return
+	var was_lost := phase == "reconnecting"
+	var me: Dictionary = players.get(you, {})
+	apply(event, arrived)
+	match event.type:
+		"party": hear_from_party(event)
+		"welcome", "about":
+			if event.type == "welcome":
+				if was_lost: go_on(me)
+				tell_followed()
+			# The next time it's this one again, by the name it has now
+			camp_calls.set_target({} if event.about.code == null else { code = event.about.code, name = event.about.name })
+			if not event.about.voice: voice_left.emit(&"near")
+	heard.emit(event, arrived)
+
+# After losing the connection, the camp has to hear what the player is still doing
+func go_on(before: Dictionary) -> void:
+	if before.get("floatie"): set_floatie(true)
+	if light: set_light(true)
+	if before.get("emote") and Looks.is_lasting(before.emote): emote(before.emote, before.dance.seed if before.get("dance") else -1)
+
+func hear_from_party(event: Dictionary) -> void:
+	if not event.party: voice_left.emit(&"party")
+	# It says who of them is in it
+	friend_calls.read()
+	if event.news: party_calls.hear(event.news)
+
+# Keeps everything here up to date with what the server said
+func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
+	var one: Dictionary = players.get(event.id, {}) if event.get("id") is String else {}
+	match event.type:
+		"welcome": be_welcomed(event, arrived)
+		"about":
+			update({ camp = camp.merged({ about = event.about }, true) })
+			settle(event.about)
+		"pings": update({ pings = event.pings })
+		"joined":
+			add_player(event.player)
+			changed.emit(&"players")
+			if not is_at_hub(): chat.add_about(chat.who_is(event.player.id, event.player.name, event.player.look), "{name} joined", "joined")
+		"left":
+			if not one: return
+			if not is_at_hub(): chat.add_about(chat.who_is(event.id, one.name), "{name} left", "left")
+			players.erase(event.id)
+			motions.erase(event.id)
+			if numbered.get(int(one.number)) == event.id: numbered.erase(int(one.number))
+			changed.emit(&"players")
+		"moves":
+			clock.sync(event.time, arrived)
+			for move: Array in event.moves:
+				var motion: RemoteMotion = motions.get(numbered.get(move[0], ""))
+				if motion: motion.add(event.time, move[1])
+		"emote":
+			if not one: return
+			one.emote = event.emote if Looks.is_lasting(event.emote) else null
+			one.dance = event.dance if event.emote == "dance" else null
+		"look": change_player(one, { look = event.look })
+		"floatie", "light", "snowball": change_player(one, { event.type: event.on })
+		"fishing": change_player(one, { fishing = event.at })
+		"catch":
+			change_player(one, { fishing = null, carries = event.catch })
+			if event.id == you: caught.emit(event.catch if event.catch else {}, wardrobe.count_catch(event.catch) if event.catch else "")
+		"release": change_player(one, { carries = null })
+		"snack":
+			change_player(one, { snack = event.snack })
+			# What hung on the rod is on the stick now
+			if one and event.how == "cook" and event.snack and event.snack.food is Dictionary: one.carries = null
+		"throw": change_player(one, { snowball = false })
+		"fire":
+			if event.lit: lit[int(event.fire)] = true
+			else: lit.erase(int(event.fire))
+			changed.emit(&"lit")
+		"table":
+			set_table(int(event.table), event.state)
+			changed.emit(&"tables")
+		"played":
+			var table: Dictionary = tables[int(event.table)] if event.table < tables.size() else {}
+			if not table or not table.match or not table.match.play(event.move): return
+			table.state = table.state.merged({ moves = table.match.moves, until = event.until }, true)
+			changed.emit(&"tables")
+		"time":
+			update({ camp = camp.merged({ time = event.campTime }, true) })
+			if event.id == null: return
+			var time := CampTime.clock_time(event.campTime.hour)
+			var place := ", as in " + CampTime.place_of(event.campTime.zone) if event.campTime.zone else ""
+			if event.set: chat.add_done(event.id, "set the time to %s%s" % [time, place])
+			else: chat.add_done(event.id, "let time go on" if event.campTime.moves else "stopped the time at " + time)
+		"weather":
+			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather }, true) })
+			chat.add_done(event.id, CALLED[event.change])
+		"season":
+			update({ camp = camp.merged({ season = event.campSeason }, true) })
+			if event.id == null: chat.add_line("", SeasonWords.WORDS[event.campSeason.season].began)
+			else: chat.add_done(event.id, TURNED[event.change] if TURNED.has(event.change) else SeasonWords.WORDS[event.change].turned)
+		"camp", "rule":
+			update({ camp = camp.merged({ time = event.campTime, weather = event.campWeather, season = event.campSeason }, true) })
+			if event.type == "rule": chat.add_done(event.id, "set %s to %s" % [event.rule, Commands.rule_text(event.value)])
+		"role":
+			if event.get("isNew"):
+				var news := "You help to look after the game now. Look under Menu > Moderation, or interact with someone"
+				chat.add_line("", news if event.role else "You don't look after the game anymore", "news")
+			change_player(one, { role = event.role })
+			if camp and event.has("mayChange"): update({ camp = camp.merged({ mayChange = event.mayChange }, true) })
+		"ghost": update({ ghost = { hidden = event.hidden, flying = event.flying } })
+		"bars": update({ bars = event.bars })
+		"reports":
+			update({ reports = int(event.open) })
+			if event.news: chat.add_about(chat.who_is("", event.news.by, event.news.look), "{name} reported %s. Look under Menu > Moderation" % event.news.name, "news")
+		"announcement": chat.add_line("Pawfire", event.text, "news")
+		"correct":
+			last_pose = Pose.from(event.pose).to_message()
+			if event.get("by"): chat.add_about(chat.who_is("", event.by, event.get("look")), "{name} brought you here")
+		"party":
+			update({ party = event.party if event.party else {}, party_invites = event.invites })
+			if not event.party: update({ to_party = false })
+		"party-chat": chat.add(chat.who_is(event.id, event.name), "to the party", "party", event.text)
+		"friend-chat":
+			if event.sent: chat.add(chat.yourself(), "whispers to " + event.name, "whisper", event.text)
+			else:
+				chat.add(chat.who_is(event.friend, event.name), "whispers to you", "whisper", event.text)
+				update({ last_whisper = event.friend })
+		"friend-missed":
+			var called := "Your friend"
+			for friend: Dictionary in friends.get("friends", []): if friend.id == event.friend: called = friend.name
+			var why := "isn't playing right now" if event.why == "away" else "doesn't take whispers right now"
+			chat.add_about(chat.who_is(event.friend, called), "{name} %s, so they didn't get that" % why, "error")
+		"chat":
+			if not event.has("to"): chat.add(chat.who_is(event.id, event.name), "", "", event.text)
+			elif event.id == you: chat.add(chat.yourself(), "whispers to " + players.get(event.to, { name = "someone" }).name, "whisper", event.text)
+			else:
+				chat.add(chat.who_is(event.id, event.name), "whispers to you", "whisper", event.text)
+				update({ last_whisper = event.id })
+
+func be_welcomed(event: Dictionary, arrived: float) -> void:
+	if phase == "reconnecting": chat.add_line("", "Back online")
+	was_you = you
+	players = {}
+	motions = {}
+	numbered = {}
+	lit = {}
+	tables = []
+	clock = ServerClock.new()
+	clock.sync(event.time, arrived)
+	you = event.you
+	for player: Dictionary in event.players: add_player(player)
+	for fire: float in event.lit: lit[int(fire)] = true
+	for at: int in event.tables.size(): set_table(at, event.tables[at])
+	last_pose = Pose.from(players[you].pose).to_message() if players.has(you) else {}
+	settle(event.about)
+	# Before the phase, for whoever looks at all of it then
+	for part: StringName in [&"you", &"players", &"lit", &"tables"]: changed.emit(part)
+	update({
+		camp = { about = event.about, mayChange = event.mayChange, time = event.campTime, weather = event.campWeather, season = event.campSeason },
+		pings = {},
+		bars = {},
+		error = "",
+	})
+	update({ phase = "playing" })
+
+func settle(about: Dictionary) -> void:
+	if is_here(about): return
+	storage.write_island(about.island, int(about.seed))
+	update({ island = { size = about.island, seed = int(about.seed) } })
+
+func add_player(player: Dictionary) -> void:
+	players[player.id] = player
+	numbered[int(player.number)] = player.id
+	if player.id != you: motions[player.id] = RemoteMotion.new(Pose.from(player.pose))
+
+func change_player(one: Dictionary, change: Dictionary) -> void:
+	if not one: return
+	one.merge(change, true)
+	changed.emit(&"players")
+
+func set_table(at: int, state: Dictionary) -> void:
+	while tables.size() <= at: tables.append({ state = {}, match = null })
+	var table: Dictionary = tables[at]
+	var before: Dictionary = table.state
+	table.state = state
+	if state.moves == null:
+		table.match = null
+		return
+	# The same game goes on, unless something was missed
+	var is_same_game: bool = table.match != null and before.game == state.game and before.first == state.first and table.match.moves.size() == state.moves.size()
+	if not is_same_game: table.match = BoardMatch.new(state.game, state.moves)
+
+# Everyone's notes are a little higher or lower than those of others, and always the same
+static func voice_of(called: String) -> float:
+	var sum := 7
+	for i in called.length(): sum = (sum * 31 + called.unicode_at(i)) % 997
+	return pow(2, (sum / 997.0 - 0.5) * 0.6)
+
+# What someone wrote, who came and went, and what friends and the party want
+func play_sound_of(event: Dictionary) -> void:
+	var sound: Variant = null
+	var pitch := 1.0
+	match event.type:
+		"chat", "party-chat", "friend-chat":
+			var is_mine: bool = event.sent if event.type == "friend-chat" else event.id == (you if event.type == "chat" else party.get("you", ""))
+			if is_mine: sound = &"sent"
+			else:
+				sound = &"partyMessage" if event.type == "party-chat" else (&"message" if event.type == "chat" and not event.has("to") else &"whisper")
+				pitch = voice_of(event.name)
+		"joined", "left": if not is_at_hub(): sound = StringName(event.type)
+		"friends": if event.news: sound = FRIEND_SOUNDS.get(event.news.kind)
+		"party": if event.news: sound = PARTY_SOUNDS.get(event.news.kind)
+	if sound != null: sound_wanted.emit(sound, pitch)
+
+# --- What it's like at the camp right now
+
+# The camp's clock, in ms
+func now() -> float: return clock.time()
+
+# One's own entry in `players`, or an empty one
+func myself() -> Dictionary: return players.get(you, {})
+
+# "moderator", "developer" or ""
+func my_role() -> String:
+	var role: Variant = myself().get("role")
+	return role if role else ""
+
+# The time of day in hours, what the weather is and which season it is, for everyone there. Only while at a camp.
+func hour() -> float: return CampTime.hour_at(camp.time, now())
+func weather() -> String: return Weather.weather_at(camp.weather, camp.season.season, now())
+func season() -> String: return camp.season.season
+func rules() -> Dictionary: return GameRules.rules_of(camp.time, camp.weather, camp.season)
+
+func burns(fire: int) -> bool: return fire == 0 or lit.has(fire)
+
+# Where someone sits: { table, seat }, or empty
+func seat_of(id: String) -> Dictionary:
+	for at in tables.size():
+		var seat: int = tables[at].state.seats.find(id)
+		if seat >= 0: return { table = at, seat = seat }
+	return {}
+
+# What there is to say about the game of someone who sits at a table. Empty if they don't.
+#   table, seat, game, other: the id of the other one, or null
+#   turn: "mine", "theirs", or "" before and after a game
+#   outcome: { result: "won", "lost" or "draw", how }, or empty before that and while it goes on
+#   check: whether the king of whoever's turn it is, is in danger
+#   wants: { mine, theirs }, what both want to play next, or null
+#   until: until when whoever's turn it is has to move, on the server's clock
+func play_of(id := you) -> Dictionary:
+	var found := seat_of(id)
+	if not found: return {}
+	var state: Dictionary = tables[found.table].state
+	var game: BoardMatch = tables[found.table].match
+	var seat: int = found.seat
+	var other := TableRules.other_seat(seat)
+	var is_on := game != null and not game.is_over() and state.ended == null
+	var is_mine: bool = is_on and (game.position.turn == 0) == (seat == int(state.first))
+	var outcome := {}
+	if state.ended: outcome = { result = "draw" if state.ended.winner == null else ("won" if int(state.ended.winner) == seat else "lost"), how = state.ended.how }
+	return {
+		table = found.table,
+		seat = seat,
+		game = state.game,
+		other = state.seats[other],
+		turn = ("mine" if is_mine else "theirs") if is_on else "",
+		outcome = outcome,
+		check = is_on and state.game == "chess" and not game.rules.marked(game.position).is_empty(),
+		wants = { mine = state.wants[seat], theirs = state.wants[other] },
+		until = state.until,
+	}
+
+# --- What the player tells the server
+
+func send(event: Dictionary) -> void: if connection: connection.send(event)
+
+# To everyone at the camp
+func show_look() -> void:
+	look_due_at = 0
+	if not connection or not players.has(you): return
+	send({ type = "look", look = look })
+	change_player(myself(), { look = look })
+
+# Where the player is. Call it as often as you like, such as every frame: it only goes out if it's something else, and not more
+# often than the server wants. With `at_once` it doesn't wait for that, for before something that has to be done standing still.
+func tell_pose(pose: Pose, at_once := false) -> void:
+	var time := ServerClock.here()
+	if not at_once and time - pose_told_at < RemoteMotion.INTERVAL: return
+	var message := pose.to_message()
+	if message == last_pose: return
+	# Whoever goes on does nothing else anymore
+	var me := myself()
+	if me and (me.emote or me.fishing) and (message.x != last_pose.get("x") or message.z != last_pose.get("z") or not pose.grounded):
+		change_player(me, { emote = null, dance = null, fishing = null })
+	last_pose = message
+	pose_told_at = time
+	send({ type = "move", pose = message })
+
+# `seed_number` is that of a dance, or which way an emote is done, and `to` is whom they open their arms for
+func emote(emote_name: String, seed_number := -1, to := "") -> void:
+	var event := { type = "emote", emote = emote_name }
+	if seed_number >= 0: event.seed = seed_number
+	if to: event.to = to
+	send(event)
+	change_player(myself(), {
+		emote = emote_name if Looks.is_lasting(emote_name) else null,
+		dance = { seed = seed_number, since = now() } if emote_name == "dance" else null,
+	})
+
+func stop_emote() -> void:
+	send({ type = "emote", emote = null })
+	change_player(myself(), { emote = null, dance = null })
+
+# Pats or hugs someone within Protocol.TOUCH_REACH. A hug only happens if they have their arms open for the player.
+func touch(kind: String, to: String, seed_number := 0) -> void: send({ type = "touch", touch = kind, to = to, seed = seed_number })
+
+func set_floatie(on: bool) -> void:
+	send({ type = "floatie", on = on })
+	change_player(myself(), { floatie = on })
+
+func set_light(on: bool) -> void:
+	send({ type = "light", on = on })
+	change_player(myself(), { light = on })
+	update({ light = on })
+
+func cast(x: float, z: float) -> void:
+	send({ type = "cast", at = { x = x, z = z } })
+	change_player(myself(), { fishing = { x = x, z = z } })
+func reel() -> void: send({ type = "reel" })
+# Gives the sea back what hangs on the rod
+func release(x: float, z: float) -> void:
+	send({ type = "release", at = { x = x, z = z } })
+	change_player(myself(), { carries = null })
+
+# One of Cooking.FOODS, or "catch" for what hangs on the rod
+func cook(food: String) -> void: send({ type = "cook", food = food })
+# Lights the campfire they stand at
+func kindle() -> void: send({ type = "kindle" })
+# Takes it off the fire. Walking off does that too.
+func take_off() -> void: send({ type = "take" })
+func eat() -> void: send({ type = "eat" })
+func offer(to: String) -> void: send({ type = "offer", to = to })
+func accept(from: String) -> void: send({ type = "accept", from = from })
+
+func make_snowball() -> void:
+	send({ type = "snowball" })
+	change_player(myself(), { snowball = true })
+func throw_snowball(from: Vector3, velocity: Vector3) -> void:
+	send({ type = "throw", from = place_of(from), velocity = place_of(velocity) })
+	change_player(myself(), { snowball = false })
+# The player's snowball hit someone
+func hit(to: String) -> void: send({ type = "splat", to = to })
+
+static func place_of(at: Vector3) -> Dictionary: return { x = at.x, y = at.y, z = at.z }
+
+# Sits down at a table to play. Whoever is there first picks the game, and the other one has to want the same.
+func sit_down(table: int, seat: int, game: String) -> void: send({ type = "sit-down", table = table, seat = seat, game = game })
+func get_up() -> void: send({ type = "get-up" })
+# One of the options of the match at the player's table
+func play(move: Dictionary) -> void:
+	var found := seat_of(you)
+	if found and tables[found.table].match: send({ type = "play", move = move, at = tables[found.table].match.moves.size() })
+# Loses the game, but stays at the table
+func give_up() -> void: send({ type = "give-up" })
+# While they wait for someone, or for after this one
+func want_game(game: String) -> void: send({ type = "next-game", game = game })
+
+# Goes back to the fire in the middle
+func respawn() -> void: send({ type = "respawn" })
+
+# Asks how long an answer takes, which is `delay` in ms then. That's -1 until it's known.
+func measure_delay() -> void: if connection: connection.ping()
+func delay() -> float: return connection.delay() if connection else -1.0
+
+# What the camp is called, who can come, and how many: see Camps
+func change_details(details: Dictionary) -> void:
+	var wanted := details.duplicate()
+	wanted.erase("code")
+	send({ type = "details", details = wanted })
+
+# Changes the time, the weather, the season or how they go on, for everyone. One of the four events for that, see CampSky.
+func change_sky(event: Dictionary) -> void:
+	send(event)
+	match event.type:
+		"time": settings_wanted.emit({ time = "camp" })
+		"weather": settings_wanted.emit({ weather = "camp", time = "camp", aurora = "camp" } if event.change == "aurora" else { weather = "camp" })
+		"rule": if event.rule == "auroras": settings_wanted.emit({ aurora = "camp" })
+# { hour }, { moves } or { zone }
+func change_time(change: Dictionary) -> void: change_sky({ type = "time" }.merged(change))
+# One of Weather.WEATHERS, "stop", "go" or "aurora"
+func change_weather(change: String) -> void: change_sky({ type = "weather", change = change })
+# One of Season.SEASONS, "stop" or "go"
+func change_season(change: String) -> void: change_sky({ type = "season", change = change })
+# { rule, value }, see GameRules
+func change_rule(change: Dictionary) -> void: change_sky({ type = "rule" }.merged(change))
+
+# To everyone, or only to the player with the id `to`
+func say(text: String, to := "") -> void: send({ type = "chat", text = text, to = to } if to else { type = "chat", text = text })
+# What goes to friends and the party goes through this, as the menu has a connection of its own
+func line_anywhere() -> Connection: return lobby.connection if is_in_menu() else connection
+# To a friend, wherever they are, by the id of the friendship
+func say_to_friend(text: String, friend: String) -> void: if line_anywhere(): line_anywhere().send({ type = "friend-chat", to = friend, text = text })
+func say_to_party(text: String) -> void: if line_anywhere(): line_anywhere().send({ type = "party-chat", text = text })
+# Opens the chat to write to someone, or to the party
+func write_to(someone: Dictionary) -> void: update({ whisper_to = someone, to_party = false, chat_opened = chat_opened + 1 })
+func write_to_party() -> void: update({ whisper_to = {}, to_party = true, chat_opened = chat_opened + 1 })
+
+# Everything from here on is only for those who look after the game. Has nobody see the player, or everyone again.
+func set_hidden(on: bool) -> void: send({ type = "ghost", hidden = on })
+# The server says yes with `ghost`. To come down, only tell it once they are on the ground.
+func set_flying(on: bool) -> void: send({ type = "ghost", flying = on })
+# Goes to someone, wherever they are
+func go_to(to: String) -> void: send({ type = "go-to", to = to })
+# Has someone at the same camp come
+func bring(who: String) -> void: send({ type = "bring", who = who })
+# Goes to whom a report is about, without anyone seeing that
+func look_into(report: String) -> void: send({ type = "look-into", report = report })
+# Tells something to everyone who plays
+func announce(text: String) -> void: send({ type = "announce", text = text })
