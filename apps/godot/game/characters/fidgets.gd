@@ -133,10 +133,16 @@ static func _named() -> Dictionary[StringName, Array]:
 	return found
 
 
+## `FACES` by the whole name of a method, also of those who sit.
+static var _faces: Dictionary[StringName, Array] = {}
+
+
 ## The face that goes with one of them by then, or null.
 static func face_of(take: Callable, time: float) -> Expressions.Beat:
 	var left := time
-	for beat: Expressions.Beat in FACES.get(StringName(String(take.get_method()).trim_suffix("_seated")), []):
+	var method := take.get_method()
+	if method not in _faces: _faces[method] = FACES.get(StringName(String(method).trim_suffix("_seated")), [])
+	for beat: Expressions.Beat in _faces[method]:
 		left -= beat.seconds
 		if left < 0.0: return beat
 	return null
