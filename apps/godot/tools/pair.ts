@@ -4,6 +4,9 @@
 //   await both.camera([1, 2, 6], [0, 1, 0], 50)            holds the camera there, and lets go of it without anything
 //   await both.set({ season: 'fall', time: 'night' })      changes settings, with the names Pawfire has for them
 //   await both.press('KeyE') / down / up / click(x, y) / move(x, y) / wheel(x, y) / type('hi')
+//   await both.open('Settings')                             clicks on the button with that name, or that begins like it
+//   await both.state({ account: 'guest' })                  has the interface show that: names and values as in Pawfire's store.ts
+//   await both.words('name')                                says which texts are somewhere else, look different or are missing
 //   await both.shot('name')                                build/shots/name.png: left Pawfire, right Godot
 // `theirs` and `mine` are the pages of Playwright, for what isn't the same in both. In `theirs`, `window.game` is the whole game.
 // Another size or a phone: `export const options = { width: 390, height: 844, isPhone: true, dark: true, settings: { season: 'fall' }, look: {}, joins: false, together: true }`.
@@ -62,6 +65,13 @@ async function openTheirs(address: string) {
     localStorage.setItem('campfire:look', JSON.stringify(look));
   }, { usual, look: guest });
   page.on('pageerror', (error) => console.log('Pawfire:', error.message));
+  // What its interface shows, which it keeps to itself otherwise
+  await page.route(/\/assets\/hud-.*\.js$/, async (route) => {
+    const text = await (await route.fetch()).text();
+    const store = /([\w$]+)=((?:\([^;]{1,60}\)|[\w$]+)\(\(\)=>\(\{session:null,phase:)/;
+    if (!store.test(text)) console.log('Pawfire: its store is made in another way now');
+    await route.fulfill({ body: text.replace(store, '$1=window.store=$2'), contentType: 'text/javascript' });
+  });
   await page.goto(address);
   await page.waitForFunction(() => 'game' in window, undefined, { timeout: 30_000 });
   await Bun.sleep(1500);
@@ -106,6 +116,92 @@ async function openMine(address: string) {
 }
 const tell = (page: Page, what: object) => page.evaluate((text) => (window as any).puppet(text), JSON.stringify(what));
 
+type Place = [x: number, y: number, width: number, height: number];
+const middle = ([x, y, width, height]: Place): [number, number] => [x + width / 2, y + height / 2];
+async function ask(page: Page, what: object, answer: string) {
+  await page.evaluate((answer) => void ((window as any)[answer] = undefined), answer);
+  await tell(page, what);
+  return page.waitForFunction((answer) => (window as any)[answer] !== undefined && { it: (window as any)[answer] }, answer, { timeout: 5000 }).then(async (found) => ((await found.jsonValue()) as any).it);
+}
+async function find(page: Page, name: string): Promise<Place | null> {
+  const first = await ask(page, { find: name }, 'found');
+  if (!first) return null;
+  // Once it has scrolled there
+  await Bun.sleep(50);
+  return ask(page, { find: name }, 'found');
+}
+
+type Word = [text: string, x: number, y: number, width: number, height: number, size: number, color: string];
+/** Everything there is to read on the page, a line at a time. */
+function readWords(): Word[] {
+  const found: Word[] = [];
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const hex = (color: string) => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    const paint = [...canvas.getImageData(0, 0, 1, 1).data];
+    // What's see-through looks different than it's called
+    return paint[3]! < 255 ? '' : paint.slice(0, 3).map((part) => part.toString(16).padStart(2, '0')).join('');
+  };
+  const add = (text: string, rect: DOMRect, element: Element) => {
+    const style = getComputedStyle(element);
+    if (!text.trim() || rect.width < 2 || style.visibility === 'hidden') return;
+    for (let up: Element | null = element; up; up = up.parentElement) {
+      const { overflowY } = getComputedStyle(up);
+      const box = up.getBoundingClientRect();
+      if (up.classList.contains('sr-only') || (overflowY !== 'visible' && (rect.bottom <= box.top || rect.top >= box.bottom))) return;
+    }
+    found.push([text, Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height), parseFloat(style.fontSize), hex(style.color)]);
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let last: Element | null = null;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    const element = node.parentElement;
+    if (!element || ['SCRIPT', 'STYLE'].includes(element.tagName)) continue;
+    range.selectNodeContents(node);
+    const rect = range.getClientRects()[0] ?? new DOMRect();
+    // React has a text for each part of a sentence
+    const before = found.at(-1);
+    if (element === last && before && node.data.trim() && before[1] <= rect.x + 1) before[0] += node.data;
+    else {
+      add(node.data.trimStart(), rect, element);
+      last = found.at(-1) === before ? null : element;
+      continue;
+    }
+  }
+  for (const input of document.querySelectorAll('input')) if (input.type !== 'radio') add(input.value || input.placeholder, input.getBoundingClientRect(), input);
+  return found;
+}
+/** How many pixels something may be somewhere else without anyone seeing it, and how far colors may be apart. */
+const NEAR = 4;
+const ALIKE = 12;
+function compareWords(name: string, left: Word[], right: Word[]) {
+  const lines: string[] = [];
+  const rest = [...right];
+  const apart = (a: string, b: string) => Math.max(...[0, 2, 4].map((i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16))));
+  for (const [text, x, y, , height, size, color] of left) {
+    const like = rest.filter(([other]) => other.trim() === text.trim()).toSorted((a, b) => Math.hypot(a[1] - x, a[2] - y) - Math.hypot(b[1] - x, b[2] - y))[0];
+    if (!like) {
+      lines.push(`  only in Pawfire: "${text.slice(0, 70)}" at ${x}, ${y}`);
+      continue;
+    }
+    rest.splice(rest.indexOf(like), 1);
+    // The middle, as fonts have other heights
+    const [right, down] = [like[1] - x, Math.round(like[2] + like[4] / 2 - y - height / 2)];
+    const notes = [
+      (Math.abs(right) > NEAR || Math.abs(down) > NEAR) && `${right} right, ${down} down`,
+      like[5] !== size && `size ${like[5]} for ${size}`,
+      like[6] !== 'ffffff' && color && apart(like[6], color) > ALIKE && `color ${like[6]} for ${color}`,
+    ].filter(Boolean);
+    if (notes.length) lines.push(`  "${text.slice(0, 50)}" at ${x}, ${y}: ${notes.join(', ')}`);
+  }
+  for (const [text, x, y] of rest) lines.push(`  only in Godot: "${text.slice(0, 70).replaceAll('\n', ' ')}" at ${x}, ${y}`);
+  console.log(`${name}: ${lines.length ? `\n${lines.slice(0, 40).join('\n')}` : 'the same'}`);
+}
+
 try {
   const first = await serve(`${PAWFIRE}/../pawfire-godot/build/reference`);
   const second = together ? first : await serve(`${PAWFIRE}/../pawfire-godot/build/reference`);
@@ -142,6 +238,25 @@ try {
     click: (x: number, y: number) => each((page) => (isPhone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))),
     move: (x: number, y: number) => each((page) => page.mouse.move(x, y)),
     wheel: (x: number, y: number) => each((page) => page.mouse.wheel(x, y)),
+    state: async (changes: Record<string, unknown>) => {
+      await theirs.evaluate((changes) => (window as any).store.setState(changes), changes);
+      await tell(mine, { state: forGodot(changes) });
+    },
+    open: async (name: string) => {
+      const place = await find(mine, name);
+      if (!place) console.log(`Godot: no "${name}"`);
+      const begins = { name: new RegExp(`^${name.replaceAll(/[^\w ]/g, '.')}`) };
+      const [first, ...others] = (['button', 'radio', 'tab', 'switch', 'checkbox'] as const).map((role) => theirs.getByRole(role, begins));
+      const all = others.reduce((some, other) => some.or(other), first!);
+      await Promise.all([
+        all.first().click({ timeout: 3000, force: true }).catch(() => console.log(`Pawfire: no "${name}"`)),
+        place && (isPhone ? mine.touchscreen.tap(...middle(place)) : mine.mouse.click(...middle(place))),
+      ]);
+    },
+    words: async (name: string) => {
+      const right = await ask(mine, { words: true }, 'words');
+      compareWords(name, await theirs.evaluate(readWords), right);
+    },
     shot: async (name: string) => {
       const [left, right] = (await Promise.all(pages.map((page) => page.screenshot()))) as [Buffer, Buffer];
       await Bun.write(`${SHOTS}/${name}-theirs.png`, left);
