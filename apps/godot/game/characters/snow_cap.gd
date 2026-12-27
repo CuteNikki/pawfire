@@ -69,7 +69,7 @@ func face() -> Array[StringName]:
 
 
 ## Changes the pose. Whoever doesn't stand only moves their head.
-func flinch(pose: Pose, standing: bool) -> void:
+func flinch(pose: Joints, standing: bool) -> void:
 	if not is_on(): return
 	var push := Poses.during(-0.12, FLINCH, _time)
 	pose.nod -= cos(_from) * push * 0.22

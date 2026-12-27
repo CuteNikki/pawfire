@@ -181,7 +181,7 @@ var emote := &""
 ## For how long, in seconds.
 var emote_seconds := 0.0
 var look: Dictionary = {}
-var pose := Pose.new()
+var pose := Joints.new()
 var wings := Wings.new()
 var wet: Wet
 var snow := SnowCap.new()
@@ -229,7 +229,7 @@ var _feet := Footfalls.new()
 var _change: Change
 var _action := &"idle"
 var _way := ""
-var _target := Pose.new()
+var _target := Joints.new()
 var _face_eyes := &"open"
 var _face_mouth := &"smile"
 ## What it's up to, since when in seconds, and a number for this time.
@@ -705,9 +705,9 @@ func _feel(mood: StringName, seed_: int) -> void:
 	_mood_seed = seed_
 
 
-static var _rest := Pose.new()
+static var _rest := Joints.new()
 
-func _pose(state: State, seconds: float) -> Pose:
+func _pose(state: State, seconds: float) -> Joints:
 	var speed := state.speed
 	var to := _target.copy(_rest)
 	to.look_turn = _beat.turn
@@ -804,7 +804,7 @@ func _in_the_air(state: State) -> StringName:
 
 
 ## Turns to what has its attention, as far as what it does allows, and is happy with whom it's about.
-func _attend(to: Pose, still: bool) -> void:
+func _attend(to: Joints, still: bool) -> void:
 	var hands := snacking != null and snacking.hands
 	var eats := snacking != null and snacking.eats
 	var way := way_to(notice.at)

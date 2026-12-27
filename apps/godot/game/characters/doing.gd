@@ -17,7 +17,7 @@ var is_delicious := false
 
 
 ## Changes the pose. `free` is whether it stands there and does nothing else.
-func play(_pose: Pose, _free: bool) -> void: pass
+func play(_pose: Joints, _free: bool) -> void: pass
 
 
 ## Its eyes and its mouth, or nothing if it doesn't make a face of its own.

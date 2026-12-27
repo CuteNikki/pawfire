@@ -1,4 +1,4 @@
-class_name Pose
+class_name Joints
 extends RefCounted
 ## Everything that moves, as one set of numbers, so any pose can blend into any other.
 
@@ -71,7 +71,7 @@ var loose := 0.0
 var rest := 0.0
 
 
-func copy(from: Pose) -> Pose:
+func copy(from: Joints) -> Joints:
 	hop = from.hop
 	lean = from.lean
 	sway = from.sway
@@ -121,7 +121,7 @@ func copy(from: Pose) -> Pose:
 
 
 ## Goes a part of the way to another one, and another part of it with where it looks.
-func blend(to: Pose, share: float, look_share: float) -> void:
+func blend(to: Joints, share: float, look_share: float) -> void:
 	hop += (to.hop - hop) * share
 	lean += (to.lean - lean) * share
 	sway += (to.sway - sway) * share
