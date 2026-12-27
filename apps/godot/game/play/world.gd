@@ -48,6 +48,7 @@ var everyone: Dictionary = {}
 
 var heaven := Heaven.new()
 var lamps := Lamps.new()
+var far_shadows := FarShadows.new()
 var scene: IslandScene
 var snowballs := Snowballs.new()
 var awareness := Awareness.new()
@@ -91,7 +92,7 @@ func _init(its_session: Session) -> void:
 	me = Avatar.new(session.look)
 	table = AtTable.new(session)
 	everyone[""] = me
-	for part: Node in [heaven, lamps, me, snowballs, orbit, portraits, finds, maps]: add_child(part)
+	for part: Node in [heaven, lamps, me, far_shadows, snowballs, orbit, portraits, finds, maps]: add_child(part)
 	above.add(me.tag)
 	_wet_rod(me.angler)
 	player = Player.new(self)
@@ -579,6 +580,7 @@ func _process(delta: float) -> void:
 	_show_others(now, seconds)
 	FrameReport.mark(&"others")
 	_use_paws(seconds)
+	far_shadows.update(everyone.values(), me.at())
 	FrameReport.mark(&"paws")
 	player.find_neighbor()
 	player.find_offer()

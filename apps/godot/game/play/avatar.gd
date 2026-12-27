@@ -67,9 +67,9 @@ var _behind := 0.0
 # From 0 to 1, how much they duck to get under planks
 var _ducked := 0.0
 
-func _init(look: Dictionary, its_name := "") -> void:
+func _init(look: Dictionary, its_name := "", level := 0) -> void:
 	called = its_name
-	animal = Animal.new(look)
+	animal = Animal.new(look, level)
 	angler = Angler.new(animal)
 	skewer = Skewer.new(animal)
 	thrower = Thrower.new(animal)

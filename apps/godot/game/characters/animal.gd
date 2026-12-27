@@ -130,6 +130,14 @@ const LEVELS_FILE: Array[int] = [0, 0, 1, 2, 2]
 ## a crowd.
 const LINGERS := 0.9
 const CROWDED := 0.6
+## The level that whoever just came has, until there was time for a finer shape: it's quick to make.
+const ARRIVES := 3
+## The shape a shadow is made of, by that of its owner: nobody can tell from it how fine they are, but it's drawn once more for
+## every side of every light.
+const SHADOWS_FILE: Array[int] = [1, 2, 2]
+## From how many metres away on it's not even that, but the simple one all of them have together: usually, and in a crowd.
+const FAR := 16.0
+const FAR_CROWDED := 7.0
 ## How much of the world a pixel covers a metre away from the camera, on a usual screen 1080 pixels high, and on this one.
 static var usual_pixel := 2.0 * tan(deg_to_rad(50.0 / 2.0)) / 1080.0
 static var pixel := usual_pixel
@@ -187,7 +195,9 @@ var has_lamp := false:
 	set(value):
 		if value == has_lamp: return
 		has_lamp = value
-		_mesh.layers = HAS_LIGHT if value else IS_ONE
+		for one: MeshInstance3D in [_mesh, _caster]: one.layers = HAS_LIGHT if value else IS_ONE
+## Whether it's so far away that `FarShadows` has its shadow.
+var is_far := false
 var has_floatie := false:
 	set(on):
 		has_floatie = on
@@ -210,11 +220,15 @@ var bell_speed := 0.0
 
 var _skeleton := Skeleton3D.new()
 var _mesh := MeshInstance3D.new()
+## What its shadow is made of, while that's not the same.
+var _caster := MeshInstance3D.new()
 var _skin: Skin
 var _paint := ShaderMaterial.new()
 var _key := ""
 var _level := 0
 var _wanted_key := ""
+var _caster_key := ""
+var _wanted_caster := ""
 var _colors: Dictionary[String, Color] = {}
 var _face: Face
 
@@ -308,7 +322,8 @@ var _hearts: Floating
 var _snores: Floating
 
 
-func _init(first_look: Dictionary) -> void:
+func _init(first_look: Dictionary, level := 0) -> void:
+	_level = level
 	wet = Wet.new(func() -> float: return Rounds.chance_of([_seed, _now()]))
 	var blinks := PackedFloat64Array()
 	blinks.resize(BLINK_TIMES)
@@ -319,11 +334,13 @@ func _init(first_look: Dictionary) -> void:
 	_face = Face.new(_paint)
 	_paint.next_pass = line() if has_lines else null
 	_mesh.material_override = _paint
-	_mesh.layers = IS_ONE
-	# Around it in any pose. Without it that would be worked out anew for every one.
-	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.9, -1.4), Vector3(2.8, 2.9, 2.8))
 	add_child(_skeleton)
-	_skeleton.add_child(_mesh)
+	for one: MeshInstance3D in [_mesh, _caster]:
+		one.layers = IS_ONE
+		# Around it in any pose. Without it that would be worked out anew for every one.
+		one.custom_aabb = AABB(Vector3(-1.4, -0.9, -1.4), Vector3(2.8, 2.9, 2.8))
+		_skeleton.add_child(one)
+	_caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(_shadow)
 	set_look(first_look)
 	_bounce = 10.0
@@ -353,7 +370,7 @@ func set_look(to: Dictionary) -> void:
 	_padding = CharacterShapes.info.thickness[look.clothes]
 	_set_paint()
 	_face.become(look, _colors)
-	_wanted_key = CharacterShapes.key_of(look, LEVELS_FILE[_level])
+	_want_shapes()
 	_show_shape(_key == "")
 	if _floatie: _color_floatie()
 	_bounce = 0.0
@@ -420,8 +437,9 @@ func _become(species: String) -> void:
 		for i in parts:
 			var at := _vector(known.ears[i].at)
 			bind.call(EARS + side * parts + i, Vector3(at.x if side == 0 else -at.x, at.y, at.z))
-	_mesh.skin = _skin
-	_mesh.skeleton = _mesh.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
+	for one: MeshInstance3D in [_mesh, _caster]:
+		one.skin = _skin
+		one.skeleton = one.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
 	_left_shown = 0.0
 	_right_shown = 0.0
 
@@ -468,11 +486,14 @@ func set_distance(distance: float, crowded: bool) -> void:
 	var away := distance * maxf(1.0, pixel / usual_pixel) / (CROWDED if crowded else 1.0)
 	var level := _level_at(away)
 	if level < _level: level = mini(_level, _level_at(away / LINGERS))
-	if level != _level:
+	var far := distance > (FAR_CROWDED if crowded else FAR) * (LINGERS if is_far else 1.0)
+	if level != _level or far != is_far:
 		_level = level
-		_wanted_key = CharacterShapes.key_of(look, LEVELS_FILE[level])
+		is_far = far
+		_want_shapes()
+		_cast()
 	_paint.next_pass = line() if has_lines and _level < LEVELS_FROM.size() - 1 else null
-	if _key != _wanted_key: _show_shape(false, away)
+	if _key != _wanted_key or _caster_key != _wanted_caster: _show_shape(false, away)
 
 
 ## Whether it looks like it should by now, or still like before, as its shape is made when there's time.
@@ -486,14 +507,35 @@ static func _level_at(away: float) -> int:
 	return 0
 
 
+func _want_shapes() -> void:
+	var file := LEVELS_FILE[_level]
+	_wanted_key = CharacterShapes.key_of(look, file)
+	var shadow := SHADOWS_FILE[file]
+	_wanted_caster = "" if is_far or shadow == file else CharacterShapes.key_of(look, shadow)
+
+
 ## Until there's time to make the right one, it keeps the shape it has.
 func _show_shape(now: bool, away := 0.0) -> void:
-	if _key == _wanted_key: return
-	var mesh := CharacterShapes.take(_wanted_key, now, away)
-	if not mesh: return
-	if _key: CharacterShapes.release(_key)
-	_key = _wanted_key
-	_mesh.mesh = mesh
+	_key = _change_shape(_mesh, _key, _wanted_key, now, away)
+	_caster_key = _change_shape(_caster, _caster_key, _wanted_caster, now, away)
+	_cast()
+
+
+## Its own shape is good enough until there's one for its shadow.
+func _cast() -> void:
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_far or _caster_key else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## Returns the key of the shape it has from now on.
+static func _change_shape(node: MeshInstance3D, key: String, wanted: String, now: bool, away: float) -> String:
+	if key == wanted: return key
+	var mesh: ArrayMesh = null
+	if wanted:
+		mesh = CharacterShapes.take(wanted, now, away)
+		if not mesh: return key
+	if key: CharacterShapes.release(key)
+	node.mesh = mesh
+	return wanted
 
 
 # What it's told
@@ -1159,4 +1201,4 @@ func _float_up(state: State, seconds: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _key: CharacterShapes.release(_key)
+	if what == NOTIFICATION_PREDELETE: for key: String in [_key, _caster_key]: if key: CharacterShapes.release(key)

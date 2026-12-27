@@ -10,6 +10,9 @@ const FAR := 22.0
 const SLOW := 1.0 / 24
 # What they do is seen this much later than where they are, in ms
 const EMOTES_WAIT := 50.0
+# Those of what they hold that would have a shadow, if they were closer, and how often to look for them, in ms
+const BARE := &"without shadow"
+const LOOKS_EVERY := 1000.0
 
 var id := ""
 var motion: RemoteMotion
@@ -17,11 +20,14 @@ var motion: RemoteMotion
 var is_away := false
 # Seconds that passed since they last moved a limb
 var _owed := 0.0
+# Whether what they hold has no shadow, as they are too far away for that, and when to look for something new among it
+var _is_bare := false
+var _looks_at := 0.0
 # What they do next: { emote, dance, to, seed, at }
 var _pending := {}
 
 func _init(player: Dictionary, its_motion: RemoteMotion) -> void:
-	super(player.look, player.name)
+	super(player.look, player.name, Animal.ARRIVES)
 	id = player.id
 	motion = its_motion
 	animal.set_who(id)
@@ -45,11 +51,26 @@ func play_later(event: Dictionary, now: float) -> void:
 		times = int(times) if times != null else -1, at = now + motion.delay() + EMOTES_WAIT,
 	}
 
+func _cast_held(now: float) -> void:
+	_is_bare = animal.is_far
+	_looks_at = now + LOOKS_EVERY
+	const ON := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for part: Node in [angler, skewer, thrower, lamp]:
+		for one: MeshInstance3D in part.find_children("*", "MeshInstance3D", true, false):
+			if _is_bare and one.cast_shadow == ON:
+				one.cast_shadow = OFF
+				one.add_to_group(BARE)
+			elif not _is_bare and one.is_in_group(BARE):
+				one.cast_shadow = ON
+				one.remove_from_group(BARE)
+
 # `distance` is how far away the camera is, `away` the player, and `is_seen` whether they're in the picture. `now` is this device's
 # clock. Returns whether what's above them can be seen.
 func show_at(clock: ServerClock, now: float, seconds: float, view: float, distance: float, away: float, is_seen: bool, is_crowded: bool) -> bool:
 	var to := motion.at(clock.playback_time(now))
 	animal.set_distance(distance, is_crowded)
+	if animal.is_far != _is_bare or (_is_bare and now >= _looks_at): _cast_held(now)
 	is_away = not is_seen and distance > AWAY
 	var has_label := fade_label(away, is_crowded)
 	_owed += seconds
