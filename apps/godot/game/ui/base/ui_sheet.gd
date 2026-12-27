@@ -37,7 +37,12 @@ func _enter_tree() -> void:
 	modulate.a = 0
 	create_tween().tween_property(self, ^"modulate:a", 1.0, APPEARS)
 
-func _notification(what: int) -> void: if what == NOTIFICATION_SORT_CHILDREN: _sort()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SORT_CHILDREN: _sort()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and is_visible_in_tree():
+		# Something else may have been in its place meanwhile
+		_placed = Rect2()
+		queue_sort()
 
 func _sort() -> void:
 	var from := Vector2(edges.x, edges.y)
