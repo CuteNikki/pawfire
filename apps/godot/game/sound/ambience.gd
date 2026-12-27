@@ -36,8 +36,14 @@ const CRICKETS := { "spring": 0.6, "summer": 1.0, "fall": 0.5, "winter": 0.0 }
 const BIRDS := { "spring": 1.0, "summer": 0.8, "fall": 0.5, "winter": 0.25 }
 const GRASSHOPPERS := { "spring": 0.3, "summer": 1.0, "fall": 0.4, "winter": 0.0 }
 const LEAVES := { "spring": 0.8, "summer": 1.0, "fall": 1.0, "winter": 0.25 }
-# Seconds between two of a kind, when there are as many as there can be
-const EVERY := { &"bird": [2.5, 8.0], &"gull": [14.0, 34.0], &"owl": [30.0, 75.0], &"grasshopper": [4.0, 11.0], &"sizzle": [0.05, 0.5] }
+# One of a kind calls once in so many seconds, when there are as many as there can be: at some moment that is up to the time. Whoever
+# comes later than `LATE`, in seconds, has missed it.
+const EVERY := { &"bird": 5.2, &"gull": 24.0, &"owl": 52.0, &"grasshopper": 6.0 }
+const LATE := 0.5
+# Seconds between two drops that hit the fire
+const SIZZLES := Vector2(0.05, 0.5)
+# How wide the squares are in each of which a grasshopper lives, in metres
+const MEADOW := 8.0
 # How likely another bird answers, and after how long, in seconds
 const ANSWERS := 0.4
 const ANSWER_AFTER := 1.6
@@ -78,7 +84,9 @@ var _river := Sounds.loop(&"river", true)
 var _crickets := Sounds.loop(&"crickets")
 var _bee := Sounds.loop(&"bee", true)
 var _fire := Sounds.loop(&"fire", true)
-var _left := { &"bird": 2.0, &"gull": 9.0, &"owl": 14.0, &"grasshopper": 4.0, &"sizzle": 0.0 }
+# The last call of each kind that was due
+var _called: Dictionary[StringName, int] = {}
+var _next_drop := 0.0
 var _next_look := 0.0
 # How loud each is where the player is, and where it comes from
 var _trees := 0.0
@@ -110,7 +118,7 @@ func update(seconds: float) -> void:
 	_flow(seconds)
 	_burn(seconds, ears)
 	_thunder(seconds, ears)
-	_live(seconds, ears)
+	_live(ears)
 
 func _look(ears: Vector3) -> void:
 	var land := Here.land
@@ -182,7 +190,10 @@ func _flow(seconds: float) -> void:
 func _burn(seconds: float, ears: Vector3) -> void:
 	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]), _flames)
 	# Most drops are small
-	if _comes(&"sizzle", seconds, rain): Sounds.play_at(&"sizzle", _flames, REACH[&"sizzle"], 0.2 + 0.8 * randf() ** 2)
+	_next_drop -= seconds * rain
+	if rain <= 0.0 or _next_drop > 0.0: return
+	_next_drop = randf_range(SIZZLES.x, SIZZLES.y)
+	Sounds.play_at(&"sizzle", _flames, REACH[&"sizzle"], 0.2 + 0.8 * randf() ** 2)
 
 # Everyone hears it as late and as loud as they see it far away
 func _thunder(seconds: float, ears: Vector3) -> void:
@@ -199,7 +210,7 @@ func _thunder(seconds: float, ears: Vector3) -> void:
 		var place := ears + Vector3(sin(one.turn), 0.0, cos(one.turn)) * SOMEWHERE
 		Sounds.play_from(&"strike" if is_close else &"thunder", place, 1.0 if is_close else 1.0 - (1.0 - FAINT) * one.far)
 
-func _live(seconds: float, ears: Vector3) -> void:
+func _live(ears: Vector3) -> void:
 	# Whoever doesn't see them doesn't want to hear them either
 	var out := float(animals)
 	var day := out * (1.0 - dark)
@@ -207,31 +218,47 @@ func _live(seconds: float, ears: Vector3) -> void:
 	_crickets.set_volume(out * CRICKETS[nature] * maxf(0.0, dark * 2.0 - 1.0) * dry * _meadow)
 	if bee is Vector3 and animals: _bee.set_volume(Sounds.fading(ears.distance_to(bee), REACH[&"bee"]), bee)
 	else: _bee.set_volume(0.0)
-	if _comes(&"bird", seconds, BIRDS[nature] * day * (0.15 + 0.85 * dry)) and birds:
-		_sing(0.0)
-		if randf() < ANSWERS: _sing(ANSWER_AFTER * randf_range(0.6, 1.6))
-	if _comes(&"gull", seconds, day * (0.3 + 0.7 * dry)) and gulls: Sounds.play_at(&"gull", gulls[randi() % gulls.size()], REACH[&"gull"])
+	var random := _calls(&"bird", BIRDS[nature] * day * (0.15 + 0.85 * dry))
+	if random and birds:
+		_sing(random, 0.0)
+		if random.next() < ANSWERS: _sing(random, ANSWER_AFTER * (0.6 + random.next()))
+	random = _calls(&"gull", day * (0.3 + 0.7 * dry))
+	if random and gulls: Sounds.play_at(&"gull", gulls[int(random.next() * gulls.size())], REACH[&"gull"])
 	# Somewhere in the woods, wherever that is
-	if _comes(&"owl", seconds, out * dry if dark > 0.7 else 0.0): Sounds.play_from(&"owl", _around(ears, SOMEWHERE), randf_range(0.4, 1.0) * _treetops)
-	if _comes(&"grasshopper", seconds, GRASSHOPPERS[nature] * day * dry):
-		var place := _around(ears, randf_range(3.0, 11.0))
+	random = _calls(&"owl", out * dry if dark > 0.7 else 0.0)
+	if random:
+		var volume := random.between(0.4, 1.0)
+		var turn := random.next() * TAU
+		Sounds.play_from(&"owl", ears + Vector3(sin(turn), 0.0, cos(turn)) * SOMEWHERE, volume * _treetops)
+	random = _calls(&"grasshopper", GRASSHOPPERS[nature] * day * dry)
+	if random:
+		# The one in some square around the player, the same one for everyone who is close to it
+		var column := _square(ears.x, int(random.next() * 3))
+		var row := _square(ears.z, int(random.next() * 3))
+		var lives := Flock.chances_of(["grasshopper", _called[&"grasshopper"], column, row])
+		var place := Vector3((column + lives.next()) * MEADOW, 0.0, 0.0)
+		place.z = (row + lives.next()) * MEADOW
 		place.y = Here.land.terrain_height(place.x, place.z)
 		# They live in the grass
 		if place.y > 1.0: Sounds.play_at(&"grasshopper", place, REACH[&"grasshopper"])
 
+static func _square(at: float, one: int) -> int:
+	var first := floori(at / MEADOW) - 1
+	return first + posmod(one - first, 3)
+
 # One of the birds that are there, close by or in the distance
-func _sing(after: float) -> void: Sounds.play_at(&"bird", birds[randi() % birds.size()], REACH[&"bird"], 1.0, 1.0, after)
+func _sing(random: PawRandom, after: float) -> void: Sounds.play_at(&"bird", birds[int(random.next() * birds.size())], REACH[&"bird"], 1.0, 1.0, after)
 
-func _around(ears: Vector3, far: float) -> Vector3:
-	var turn := randf() * TAU
-	return ears + Vector3(sin(turn), 0.0, cos(turn)) * far
-
-# Whether another one of a kind is due, as often as there are `many` of it, from 0 to 1
-func _comes(kind: StringName, seconds: float, many: float) -> bool:
-	_left[kind] -= seconds * many
-	if _left[kind] > 0.0 or many <= 0.0: return false
-	_left[kind] = randf_range(EVERY[kind][0], EVERY[kind][1])
-	return true
+# Whether one of a kind calls now, as often as there are `many` of it, from 0 to 1. When it does, and everything about it, is up to
+# the time, so that everyone hears the same: it comes with the chances for that.
+func _calls(kind: StringName, many: float) -> PawRandom:
+	var count := floori(SharedTime.exact / EVERY[kind])
+	if _called.get(kind, -1) == count: return null
+	var random := Flock.chances_of([kind, count])
+	var since: float = SharedTime.exact - (count + random.next()) * EVERY[kind]
+	if since < 0.0 or since > LATE: return null
+	_called[kind] = count
+	return random if random.next() < many else null
 
 func stop() -> void:
 	for one: SoundLoop in [_wind, _gale, _blizzard, _leaves, _rain, _rain_on_tent, _waves, _surf, _river, _crickets, _bee, _fire]: one.stop()
