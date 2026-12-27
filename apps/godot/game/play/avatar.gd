@@ -139,7 +139,12 @@ func show_voice(level: float, is_talking := false, is_silenced := false) -> void
 # Whether they move, which ends whatever they do that goes on until then. `rise` is how fast they go up.
 static func moves_on(its_pose: Pose, rise: float) -> bool: return its_pose.speed > STILL or (not its_pose.grounded and absf(rise) > STILL)
 
+# Somewhere else at once, where there may be water, or a roof, unlike where they were
 func place(to: Pose) -> void:
+	_put(to)
+	_looked_ago = INF
+
+func _put(to: Pose) -> void:
 	pose.copy(to)
 	animal.position = Vector3(to.x, to.y + _lift - _behind, to.z)
 	animal.rotation.y = to.yaw
@@ -204,7 +209,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_lift += (seated - deep - _lift) * eased
 	_ducked += (deep / DUCK_DEEP - _ducked) * eased
 	_step(to, seconds)
-	place(to)
+	_put(to)
 	_state.speed = to.speed
 	_state.grounded = to.grounded
 	_state.flies = to.flies

@@ -87,7 +87,6 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	if rests:
 		if to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw:
 			place(to)
-			_looked_ago = INF
 			rests = false
 		return has_label
 	var passed := _owed
