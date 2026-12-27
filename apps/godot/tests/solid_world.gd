@@ -6,6 +6,11 @@ extends RefCounted
 const SOFT: Array[StringName] = [&"daisy", &"lavender", &"tulip", &"rose", &"fern", &"reeds", &"mushroom", &"red-mushroom", &"pebble", &"shell", &"star", &"fallen"]
 # Bits for what it hits
 const ALWAYS := 1
+# Light and what's as good as air, and many of the same at once that can be bumped into
+const NOTHING: Array[String] = ["spill.gdshader", "grin.gdshader", "beams.gdshader", "spring.gdshader"]
+const COPIED := { "buoy.gdshader": "buoy", "festive.gdshader": "egg" }
+# The flames of a campfire, as wide at the bottom and as high as they look, and how far above the ground they begin, in metres
+const FLAMES := { wide = 0.3, high = 1.0, above = 0.14 }
 # The one of a holiday, from the first of `SEASONS` on
 const FIRST_SEASON := 2
 const SEASONS: Array[StringName] = [&"winter", &"christmas", &"newyear", &"valentines", &"easter", &"pride", &"halloween"]
@@ -58,6 +63,23 @@ func add_crowd(crowd: Crowd) -> void:
 func add_things(things: Things) -> void:
 	props.append_array(things.land.props)
 	for node in things.get_children() + things.spots.get_children(): _add_node(node, ALWAYS)
+	var fire := CylinderMesh.new()
+	fire.bottom_radius = FLAMES.wide
+	fire.top_radius = 0
+	fire.height = FLAMES.high
+	for prop in things.land.props:
+		if prop.kind == &"campfire": add(fire, Transform3D(Basis.IDENTITY, Vector3(prop.x, prop.y + FLAMES.above + FLAMES.high / 2, prop.z)), "flames")
+
+# What can be on a table: the board that stands, and the pieces of the game that has the highest ones
+func add_games(land: Land) -> void:
+	var shapes := BoardShapes.open()
+	var cells: String = BoardMatch.new("chess").position.cells
+	for prop in land.props:
+		if prop.kind != &"table": continue
+		var table := Transform3D(Basis(Vector3.UP, prop.rotation), Vector3(prop.x, prop.y, prop.z))
+		add(shapes.shape("connectFour", "board", true), table, "game")
+		for cell in cells.length():
+			if cells[cell] != BoardRules.EMPTY: add(shapes.shape("chess", BoardSizes.shape_of("chess", cells[cell]), true), table.translated_local(BoardSizes.spot_of("chess", cell)), "piece")
 
 func add_season(things: Things, extras: Extras, season: StringName) -> void:
 	things.season = season
@@ -67,11 +89,14 @@ func add_season(things: Things, extras: Extras, season: StringName) -> void:
 	for node in things.decorations.party.get_children(): _add_node(node, FIRST_SEASON << SEASONS.find(season))
 
 func _add_node(node: Node, layer: int) -> void:
+	var many := node as MultiMeshInstance3D
+	if many and many.material_override is ShaderMaterial:
+		var label: String = COPIED.get((many.material_override as ShaderMaterial).shader.resource_path.get_file(), "")
+		if label: for i in many.multimesh.instance_count: add(many.multimesh.mesh, many.global_transform * many.multimesh.get_instance_transform(i), label, layer)
 	var drawn := node as MeshInstance3D
 	if not drawn or drawn.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not drawn.mesh is ArrayMesh: return
-	# Light on the ground is nothing to bump into
 	var paint := drawn.material_override as ShaderMaterial
-	if paint and paint.shader.resource_path.get_file() in ["spill.gdshader", "grin.gdshader"]: return
+	if paint and paint.shader.resource_path.get_file() in NOTHING: return
 	add(drawn.mesh, drawn.global_transform, "", layer)
 
 func _name_of(body: RID, at: Vector3) -> String:
