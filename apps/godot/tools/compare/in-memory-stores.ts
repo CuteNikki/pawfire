@@ -21,7 +21,7 @@ const isPair = (one: any, a: string, b: string) => (one.by === a && one.to === b
 Object.assign(Accounts.prototype, {
   async signIn({ id: discordId, name }: any) {
     let account = [...accounts.values()].find((one) => one.discordId === discordId);
-    if (!account) accounts.set((account = { id: newId(), revision: 0, save: null, discordId, privacy: {}, isModerator: false }).id, account);
+    if (!account) accounts.set((account = { id: newId(), revision: 0, save: null, discordId, privacy: {}, isModerator: false, since: Date.now() }).id, account);
     account.name = name;
     const token = newId();
     sessions.set(token, account.id);
@@ -201,6 +201,7 @@ Object.assign(ModerationStore.prototype, {
     const named = (name = '') => name.toLowerCase().includes(search.toLowerCase());
     return { events: all.filter((one) => (!actions || actions.includes(one.action)) && (named(one.by) || named(one.whom?.name))).sort((a, b) => b.at - a.at).slice(0, 50), next: null };
   },
+  async sinceWhen(ids: string[]) { return new Map(ids.map((id) => [id, accounts.get(id)?.since])); },
   async whoIs(id: string) { return { name: nameOf(id), look: lookOf(id) }; },
   async isGameModerator(discordId: string) { return [...accounts.values()].some((one) => one.discordId === discordId && one.isModerator); },
   async gameModerators() { return [...accounts.values()].filter((one) => one.isModerator).map(({ id }) => ({ id, name: nameOf(id), look: lookOf(id) })); },

@@ -7,6 +7,8 @@ const HOURS := { 1: "1 hour", 24: "1 day", 168: "7 days", 720: "30 days", null: 
 const START := &"start"
 # How much more room than Cancel a button with many words needs on the narrowest phones
 const LONGER := 2.0
+# How large whoever is to look after the whole game is shown
+const PICTURE := 56.0
 const MAKE_CAMP_MODERATOR := "Make {name} a camp moderator of {camp}? Only at {camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps."
 # The title, what the button says, and the question
 const QUESTIONS := {
@@ -91,9 +93,19 @@ func _make_game_moderator() -> void:
 
 # Having someone look after the whole game, which looks like nothing else that's asked, and takes typing their name. No key does
 # it: Enter does nothing in the field, and it starts at Cancel.
-func _warning(name: String) -> Array:
+func _warning(asking: Dictionary) -> Array:
+	var name: String = asking.name
 	var can := func(what: String) -> Dictionary: return H.row([H.label("\u2022", &"OnDanger", { &"size_flags_vertical": 0 }), H.text(what, &"OnDanger")])
 	return [
+		# Someone else may be called the same
+		H.row([
+			LookPicture.of(asking.look, PICTURE),
+			H.column([
+				H.text(name, &"BoldLarge"),
+				H.text("At " + asking.camp, &"Muted"),
+				H.text(ModerationCalls.describe_since(asking.since), &"Muted") if asking.since else null,
+			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
+		], 12),
 		H.panel(&"DangerBox", H.column([
 			H.row([H.icon(&"triangle-alert", 20, &"white"), H.text("For the whole game", &"OnDangerLarge")]),
 			H.text("As a game moderator, %s can:" % name, &"OnDanger"),
@@ -142,7 +154,7 @@ func render() -> Variant:
 	elif is_warning:
 		title = "Game moderator"
 		mark = People.role_badge("moderator")
-		content = _warning(name)
+		content = _warning(asking)
 	else:
 		var question: Array = QUESTIONS[asking.about]
 		title = question[0]

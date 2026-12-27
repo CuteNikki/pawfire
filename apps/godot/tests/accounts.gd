@@ -426,6 +426,9 @@ func pick_a_game_moderator() -> void:
 	dev.moderation.pick_game_moderator(bee.you, "Bee", "Bee")
 	await says(ada, "Bee is a game moderator now, picked by Dev")
 	var known := await dev.moderation.read()
+	var since: float = known.playing.filter(func(one: Dictionary) -> bool: return one.player == ada.you)[0].since
+	is_true(absf(since - CampTime.calendar()) < 600_000, "since when she has an account, to tell her from another Ada")
+	is_true((await ada.moderation.read()).playing.all(func(one: Dictionary) -> bool: return not one.has("since")), "which is only for developers")
 	is_equal(known.moderators.map(func(one: Dictionary) -> String: return one.name), ["Ada", "Bee"], "both on the list")
 	is_equal(await dev.moderation.drop_game_moderator(known.moderators[1].id), true, "removed in one step")
 	await says(ada, "Bee isn't a game moderator anymore, removed by Dev")

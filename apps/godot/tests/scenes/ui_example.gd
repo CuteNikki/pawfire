@@ -170,8 +170,9 @@ func read_moderation() -> Dictionary:
 			{ player = "p1", name = "Shot", look = ginger, role = "developer", isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
 			{ player = "p3", name = "Mochi", look = bun, role = "moderator", isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
 			{ player = "p9", name = "Grumble", look = bear, role = null, isGuest = true, camp = { name = "Everyone's camp" }, bars = { chat = {} } },
-			{ player = "p2", name = "Biscuit", look = fox, role = null, isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
-			{ player = "p4", name = "Juniper with a long name", look = bear, role = null, isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
+			{ player = "p2", name = "Biscuit", look = fox, role = null, isGuest = false, camp = { name = "Shot's camp" }, bars = {}, since = at - 4e9 },
+			{ player = "p8", name = "biscuit", look = bun, role = null, isGuest = false, camp = { name = "Mochi's camp" }, bars = {}, since = at - 1e8 },
+			{ player = "p4", name = "Juniper with a long name", look = bear, role = null, isGuest = false, camp = { name = "Shot's camp" }, bars = {}, since = at - 5e8 },
 		],
 		measures = [
 			{ id = "m1", measure = "chat", name = "Grumble", look = bear, isGuest = true, by = "Shot", at = at, until = at + 86400000.0, liftedBy = null, isOn = true, reason = "insults", note = "" },

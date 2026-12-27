@@ -26,6 +26,9 @@ static func moment_of(at: float) -> String:
 	var hour: int = (date.hour + 11) % 12 + 1
 	return "%s %d, %d, %d:%02d %s" % [MONTHS[date.month - 1], date.day, date.year, hour, date.minute, "PM" if date.hour > 11 else "AM"]
 
+# Since when someone has their account, to tell them from others who are called the same
+static func describe_since(at: float) -> String: return "Account since " + moment_of(at)
+
 static func describe_until(until: Variant) -> String: return "for good" if until == null else "until " + moment_of(until)
 
 static func because(reason: String, note: String) -> String:

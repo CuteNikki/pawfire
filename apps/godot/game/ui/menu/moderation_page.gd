@@ -125,13 +125,18 @@ func _pick_game_moderator() -> Dictionary:
 	if not _is_picking: return People.small("Add a game moderator", toggle.bind(true))
 	var wanted := _wanted.strip_edges().to_lower()
 	var some: Array = _found.playing.filter(func(one: Dictionary) -> bool: return not one.isGuest and not one.role and (not wanted or wanted in one.name.to_lower()))
+	var choose := func(one: Dictionary) -> void:
+		UiState.the.change({ &"asking": { about = "game-moderator", id = one.player, name = one.name, look = one.look, camp = one.camp.name, since = one.get("since", 0) } })
+	# Where names are the same, there's more to tell them apart
+	var is_twice := func(one: Dictionary) -> bool: return some.any(func(other: Dictionary) -> bool: return other.player != one.player and Moderation.is_name_of(other.name, one.name))
 	return H.column([
 		H.of(UiField, { &"shown": _wanted, &"placeholder_text": "Who plays right now, with an account", &"accessibility_name": "Search players with an account" }, null, { &"typed": func(text: String) -> void:
 			_wanted = text
 			rerender() }),
 		Rows.group("", some.slice(0, CHOICES).map(func(one: Dictionary) -> Dictionary: return H.keyed(one.player, People.row(one, {
 			&"status": one.camp.name,
-			&"buttons": People.short("Choose", func() -> void: UiState.the.change({ &"asking": { about = "game-moderator", id = one.player, name = one.name } }), false, "Make %s a game moderator" % one.name),
+			&"buttons": People.short("Choose", choose.bind(one), false, "Make %s a game moderator" % one.name),
+			&"below": H.text(ModerationCalls.describe_since(one.since), &"Muted") if one.get("since") and is_twice.call(one) else null,
 		}))) if some else [People.nobody("Nobody who plays with an account has that name.")]),
 		People.small("Done", toggle.bind(false)),
 	], 12)
