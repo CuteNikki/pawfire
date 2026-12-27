@@ -40,7 +40,10 @@ func _ready() -> void:
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))
+	# The first pictures take the longest
+	for i in 2: await RenderingServer.frame_post_draw
 	print("ARRIVED after %d ms" % Time.get_ticks_msec())
+	BrowserPage.compile_other_shaders()
 	create_tween().tween_property(_curtain, ^"modulate:a", 0.0, FADES).finished.connect(_curtain.queue_free)
 
 func _add_layer(at: int, parts: Array) -> void:
@@ -59,5 +62,7 @@ func _follow_setting(setting: StringName) -> void:
 			Engine.max_fps = 0 if limit == &"all" else int(String(limit))
 		&"resolution":
 			# On screens with very fine pixels, twice as many as the page has are enough
-			var most := minf(1.0, 2.0 / maxf(1.0, get_window().content_scale_factor))
-			get_viewport().scaling_3d_scale = most * Settings.RESOLUTIONS[Settings.of(&"resolution")]
+			var density := maxf(1.0, get_window().content_scale_factor)
+			var scale: float = minf(1.0, 2.0 / density) * Settings.RESOLUTIONS[Settings.of(&"resolution")]
+			get_viewport().scaling_3d_scale = scale
+			world.fineness = density * scale

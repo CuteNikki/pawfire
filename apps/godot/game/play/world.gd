@@ -65,6 +65,11 @@ var voice: Voice:
 var portraits := Portraits.new()
 var finds := FindPictures.new()
 var maps := IslandMaps.new()
+# How many pixels the 3D picture has in one of the page: lines as thin as on other screens would only flicker on fine ones
+var fineness := 1.0:
+	set(value):
+		fineness = value
+		if scene: scene.things.set_fineness(value)
 
 # Those who are here but not to be seen yet, the closest first
 var _waiting: Array[Dictionary] = []
@@ -123,17 +128,20 @@ func is_ready() -> bool: return scene != null
 func travel(size: String, seed_number: int) -> void:
 	var tell := func(progress: float) -> void: traveled.emit(progress)
 	tell.call(0.0)
-	var land := await Land.grown(StringName(size), seed_number, func(part: float) -> void: tell.call(part * IslandScene.GROWS))
+	var before := scene
+	var hurries := before == null
+	var growing := func(part: float) -> void: tell.call(part * IslandScene.GROWS)
+	var land := await Land.found(StringName(size), seed_number, growing, IslandScene.HURRIES if hurries else Land.WORKS)
 	var next := IslandScene.new()
 	next.visible = false
 	add_child(next)
-	await next.make(land, lamps, season_seen(), tell)
-	var before := scene
+	await next.make(land, lamps, season_seen(), tell, hurries)
 	scene = next
+	scene.things.set_fineness(fineness)
 	Here.settle(land)
-	if before: before.queue_free()
+	if before: before.leave()
 	next.visible = true
-	heaven.settle(land, next.nature.growing.flowers, next.nature.puddles)
+	heaven.settle(land, PackedVector3Array(), next.nature.puddles)
 	heaven.feet.plants = next.nature.growing
 	heaven.feet.footprints = next.nature.footprints
 	Avatar.puddles = next.nature.puddles
@@ -145,6 +153,12 @@ func travel(size: String, seed_number: int) -> void:
 	table.settle(next.boards)
 	if not player.is_playing: go_home()
 	arrived.emit()
+	_grow(next)
+
+# Plants and grass come up while the player is there already
+func _grow(island: IslandScene) -> void:
+	await island.grow()
+	if island == scene: heaven.fireflies.settle(island.nature.growing.flowers, island.land)
 
 # To the middle of the island, where the menu shows the player's character
 func go_home() -> void:

@@ -14,10 +14,11 @@ func run() -> void:
 	nature.season = &"fall"
 	root.add_child(nature)
 	var began := Time.get_ticks_msec()
-	await nature.make(Here.land, Callable(), INF)
+	await nature.make(Here.land, INF)
 	print("made in %d ms" % (Time.get_ticks_msec() - began))
 	is_true(nature.is_made, "is made")
 	_look_at_ground(nature)
+	await _look_at_pictures(nature.maps)
 	if FileAccess.file_exists(PLACES): _look_at_places(nature)
 	nature.free()
 
@@ -34,6 +35,12 @@ func _look_at_ground(nature: Nature) -> void:
 	is_true(not nature.growing.flowers.is_empty(), "there are flowers")
 	var top := nature.growing.flowers[0]
 	is_true(nature.growing.loose_near(top.x, top.z).any(func(it: Plants.Loose) -> bool: return it.at.distance_to(top) < CLOSE), "a flower rustles where it is")
+
+# If this is wrong, tools/bakery/land.gd has to make them again
+func _look_at_pictures(maps: GroundMaps) -> void:
+	var kept := GroundPictures.of(maps.land)
+	var now := await maps.ask(Pause.new(INF))
+	is_true(kept.about.get_data() == now.about.get_data() and kept.beaches.get_data() == now.beaches.get_data(), "the kept pictures of the ground")
 
 func _look_at_places(nature: Nature) -> void:
 	var wanted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PLACES))

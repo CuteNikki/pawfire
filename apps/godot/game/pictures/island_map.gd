@@ -38,7 +38,6 @@ func _init(its_land: Land) -> void:
 	land = its_land
 	size = Vector2i(PIXELS, PIXELS)
 	disable_3d = true
-	msaa_2d = Viewport.MSAA_4X
 	render_target_update_mode = UPDATE_DISABLED
 	_ground.size = size
 	add_child(_ground)

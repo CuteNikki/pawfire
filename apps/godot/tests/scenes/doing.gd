@@ -1,8 +1,8 @@
 extends ShotScene
 # What characters do with their paws, on a plain meadow. The spec has `does`: a list of what happens when, such as
-# [0.5, 0, "angler", "cast", [[3, 4]]], with the time in seconds, who does it, with what, what that's told, and with what, where "#1" is the stick of the second one. `others` has
-# where more characters stand, as [x, z, yaw] seen from the first one, and `seconds` for how long all of that goes on before the
-# picture. `emotes` has one for each of them, `sheet` shows shapes instead: "fish", "boots" or "foods".
+# [0.5, 0, "angler", "cast", [[3, 4]]], with the time in seconds, who does it, with what, what that's told, and with what, where
+# "#1" is the stick of the second one. `others` has where more characters stand, as [x, z, yaw] seen from the first one, and
+# `seconds` for how long all of that goes on before the picture. `emotes` has one for each of them.
 
 const STEP := 1.0 / 60.0
 # Only noon and night, which is all there is to see here
