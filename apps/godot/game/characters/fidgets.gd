@@ -243,10 +243,11 @@ static func _looks_at_paws(pose: Joints, time: float, _effort: float) -> void:
 static func _dusts(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.2, 2.5, time, 0.3)
 	var strokes := sin(time * 12.0) * up
-	pose.right_arm = 0.45 - up * 0.3
-	pose.left_arm = pose.right_arm
-	pose.left_arm_swing = up * (-0.55 + strokes * 0.3)
-	pose.right_arm_swing = up * (-0.55 - strokes * 0.3)
+	pose.left_arm = 0.45 - up * (0.18 - strokes * 0.1)
+	pose.right_arm = 0.45 - up * (0.18 + strokes * 0.1)
+	pose.left_arm_swing = up * (-0.95 + strokes * 0.26)
+	pose.right_arm_swing = up * (-0.95 - strokes * 0.26)
+	pose.stretch = up * 0.12
 	pose.chest_lean = up * 0.16
 	pose.look_nod = up * 0.2
 	pose.chest_twist = up * sin(time * 2.4) * 0.16

@@ -13,8 +13,9 @@ const THERE := 0.5
 # furthest from the head that it still touches, as below a wide brim, in metres
 const JUMP := 0.09
 const TOUCHES := 0.1
-# How far below the middle of a head its chin is, as a direction
+# How far below the middle of a head its chin is, as a direction, and how far ahead of the chest the middle of a paw is on a belly
 const CHIN := -0.6
+const BELLY := 0.09
 
 # Does only one of all things, and that from its beginning
 class Fixed extends Takes:
@@ -41,6 +42,7 @@ func run() -> void:
 	for manner in MANNERS: for action: StringName in [&"idle", &"sit"]: _stay_out(action, &"", 0, manner, manner)
 	_jump()
 	_chin()
+	_belly()
 
 func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
 	var is_at_head := false
@@ -74,6 +76,18 @@ func _chin() -> void:
 		var on := animal._head.affine_inverse() * (animal._chest * _paw(animal, is_left))
 		is_true(on.normalized().y < CHIN, "a chin in paws has them below it, not at %.2f" % on.normalized().y)
 	animal.free()
+
+# Dusting off its belly is done from outside
+func _belly() -> void:
+	for clothes in Looks.CLOTHES:
+		var animal := _make("none", &"idle", Fidgets.CALM.size() + Fidgets.MOMENTS.find(Fidgets._dusts), clothes)
+		var least := INF
+		for i in int(LASTS / FRAME):
+			animal.update(_state(&"idle", &""), FRAME)
+			if i * FRAME < 0.7 or i * FRAME > 2.0: continue
+			for is_left: bool in [true, false]: least = minf(least, (Transform3D(Basis(animal._chest_turn), Vector3.ZERO) * _paw(animal, is_left)).z)
+		is_true(least > BELLY, "a paw that dusts off %s is %.1f cm ahead" % [clothes, least * 100.0])
+		animal.free()
 
 # Waving right after a paw was at the head
 func _jump() -> void:
