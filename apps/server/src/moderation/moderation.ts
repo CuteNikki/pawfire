@@ -569,13 +569,17 @@ export class Moderation {
   }
 
   async answer({ role }: Visitor): Promise<ModerationAnswer> {
-    const [reports, measures, moderators] = await Promise.all([
+    const isDeveloper = role === 'developer';
+    const accounts = isDeveloper ? [...this.visits.values()].flatMap(({ visitor }) => visitor?.id ?? []) : [];
+    const [reports, measures, moderators, sinceWhen] = await Promise.all([
       this.store.reports(),
       this.store.measures(),
-      role === 'developer' ? this.store.gameModerators() : [],
+      isDeveloper ? this.store.gameModerators() : [],
+      accounts.length ? this.store.sinceWhen(accounts) : new Map<string, number>(),
     ]);
     const playing = [...this.visits.values()].map((visit): Playing => {
       const { code, name } = visit.camp.about;
+      const since = visit.visitor && sinceWhen.get(visit.visitor.id);
       return {
         player: visit.player,
         name: visit.name,
@@ -584,6 +588,7 @@ export class Moderation {
         isGuest: visit.visitor === null,
         camp: { code, name },
         bars: this.barsOf(visit),
+        ...(since && { since }),
       };
     });
     return {

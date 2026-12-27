@@ -20,10 +20,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { blockPlayer } from '@/friends';
-import { MEASURE_NAMES, pickGameModerator, REASON_NAMES, reportPlayer, takeMeasure } from '@/moderation';
+import { describeSince, MEASURE_NAMES, pickGameModerator, REASON_NAMES, reportPlayer, takeMeasure } from '@/moderation';
 import { useCursor } from '@/mouse';
 import { useStore, type Asking } from '@/store';
 
+import { Picture } from './picture';
 import { CampModeratorBadge, GAME_MODERATOR, RoleBadge } from './role-badge';
 import { PickRow, Rows, WideRow } from './rows';
 import { blockQuestion, Sure } from './sure';
@@ -205,11 +206,27 @@ function QuestionForm({ about, id, name, onDone }: { about: Question; id: string
  * Having someone look after the whole game, which looks like nothing else that's asked, and takes typing their name. No key does it: the
  * field isn't part of a form, and it starts at Cancel.
  */
-function GameModeratorForm({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+function GameModeratorForm({
+  asking: { id, name, look, camp, since },
+  onDone,
+}: {
+  asking: Extract<Asking, { about: 'game-moderator' }>;
+  onDone: () => void;
+}) {
   const field = useId();
   const [typed, setTyped] = useState('');
   return (
     <>
+      <div className='flex items-center gap-3 text-sm wrap-anywhere text-muted-foreground'>
+        <span className='size-14 shrink-0 overflow-hidden rounded-full bg-accent'>
+          <Picture look={look} />
+        </span>
+        <div className='min-w-0'>
+          <p className='text-base font-bold text-foreground'>{name}</p>
+          <p>At {camp}</p>
+          {since && <p>{describeSince(since)}</p>}
+        </div>
+      </div>
       <div className='grid gap-3 rounded-lg bg-destructive-fill p-4 text-sm text-white'>
         <p className='flex items-center gap-2 text-base font-bold'>
           <TriangleAlert aria-hidden className='size-5 shrink-0' />
@@ -293,7 +310,7 @@ export function AskingDialog() {
           ) : asking.about === 'report' ? (
             <ReportForm id={asking.id} name={asking.name} onDone={close} />
           ) : asking.about === 'game-moderator' ? (
-            <GameModeratorForm id={asking.id} name={asking.name} onDone={close} />
+            <GameModeratorForm asking={asking} onDone={close} />
           ) : (
             <QuestionForm about={asking.about} id={asking.id} name={asking.name} onDone={close} />
           )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState, type ComponentProps, type Reac
 
 import {
   cleanText,
+  isNameOf,
   MAX_CHAT_LENGTH,
   outranks,
   type Bars,
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   closeReport,
+  describeSince,
   describeUntil,
   dropGameModerator,
   liftMeasure,
@@ -263,6 +265,10 @@ function PickGameModerator({ playing }: Pick<ModerationAnswer, 'playing'>) {
   const [search, setSearch] = useState('');
   const wanted = search.trim().toLowerCase();
   const some = playing.filter(({ name, role, isGuest }) => !isGuest && !role && name.toLowerCase().includes(wanted));
+  const choose = ({ player: id, name, look, camp, since }: (typeof some)[number]) =>
+    useStore.setState({
+      asking: { about: 'game-moderator', id, name, look, camp: camp.name, ...(since && { since }) },
+    });
   if (!open) return <Small onClick={() => setOpen(true)}>Add a game moderator</Small>;
   return (
     <div className='grid gap-3'>
@@ -281,16 +287,15 @@ function PickGameModerator({ playing }: Pick<ModerationAnswer, 'playing'>) {
               one={one}
               status={one.camp.name}
               buttons={
-                <Small
-                  aria-label={`Make ${one.name} a game moderator`}
-                  onClick={() =>
-                    useStore.setState({ asking: { about: 'game-moderator', id: one.player, name: one.name } })
-                  }
-                >
+                <Small aria-label={`Make ${one.name} a game moderator`} onClick={() => choose(one)}>
                   Choose
                 </Small>
               }
-            />
+            >
+              {one.since && some.some((other) => other !== one && isNameOf(other.name, one.name)) && (
+                <p className='text-sm text-muted-foreground'>{describeSince(one.since)}</p>
+              )}
+            </Row>
           ))
         ) : (
           <Nobody>Nobody who plays with an account has that name.</Nobody>

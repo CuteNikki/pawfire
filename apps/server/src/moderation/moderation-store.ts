@@ -357,6 +357,15 @@ export class ModerationStore {
     return row !== undefined;
   }
 
+  /** Since when some have their accounts, in ms. */
+  async sinceWhen(accounts: string[]): Promise<Map<string, number>> {
+    const sql = await this.database.get();
+    const rows: { id: string; created_at: Date }[] = await sql`
+      SELECT id, created_at FROM accounts
+      WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(accounts)}::text::jsonb))`;
+    return new Map(rows.map(({ id, created_at }) => [id, created_at.getTime()]));
+  }
+
   async gameModerators() {
     const sql = await this.database.get();
     const rows: { id: string; name: string | null; look: unknown }[] = await sql`

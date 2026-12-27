@@ -459,8 +459,14 @@ describe.skipIf(!url)('moderation', () => {
     // Everyone else who looks after the game hears of it
     for (const { heard } of [dev, mod])
       expect(heard.at(-1)).toMatchObject({ type: 'game-moderator', on: true, name: 'anna', by: 'dev' });
-    const { moderators } = await moderation.answer(visitorOf('dev'));
+    const { moderators, playing } = await moderation.answer(visitorOf('dev'));
     expect(moderators.map(({ name }) => name)).toEqual(['mod', 'anna']);
+    // Two of them may have the same name, the same look and be at the same camp
+    const [{ at }] = (await sql`SELECT created_at AS at FROM accounts WHERE id = ${people.anna}`) as [{ at: Date }];
+    expect(playing.find(({ name }) => name === 'anna')?.since).toBe(at.getTime());
+    expect(playing.find(({ name }) => name === 'guest')).not.toHaveProperty('since');
+    const forMods = (await moderation.answer(visitorOf('mod'))).playing;
+    expect(forMods.some((one) => 'since' in one)).toBe(false);
     expect(await moderation.dropGameModerator(visitorOf('mod'), people.anna)).toBe(false);
     expect(await store.isGameModerator('discord anna')).toBe(true);
     expect(await moderation.dropGameModerator(visitorOf('dev'), people.anna)).toBe(true);

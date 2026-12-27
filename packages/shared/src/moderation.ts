@@ -87,6 +87,8 @@ export interface Playing {
   isGuest: boolean;
   camp: Place;
   bars: Bars;
+  /** Since when they have an account, for developers to tell apart whom they pick to look after the game. */
+  since?: number;
 }
 
 /** Something that was done about someone. */

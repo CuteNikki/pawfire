@@ -15,13 +15,13 @@ import {
 } from '@campfire/shared';
 
 import { FAILED, send } from './friends';
-import { describeUntil, MEASURE_NAMES, momentOf, REASON_NAMES } from './moderation-words';
+import { describeSince, describeUntil, MEASURE_NAMES, momentOf, REASON_NAMES } from './moderation-words';
 import { readBrowser } from './storage';
 import { addAbout, addLine, useStore, whoIs } from './store';
 
 const ADDRESS = '/api/moderation';
 
-export { describeUntil, MEASURE_NAMES, momentOf, REASON_NAMES };
+export { describeSince, describeUntil, MEASURE_NAMES, momentOf, REASON_NAMES };
 
 const because = ({ reason, note }: Because) => {
   const why = [REASON_NAMES[reason], note].filter(Boolean).join(', ');
