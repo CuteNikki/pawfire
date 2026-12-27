@@ -45,9 +45,10 @@ static func hypot(x: float, y: float) -> float:
 	return sqrt(x * x + y * y)
 
 
-static func atan(x: float) -> float:
-	if x < 0: return -atan(-x)
-	if x > 1: return PI / 2 - atan(1 / x)
+## By another name, or Godot would take its own one below.
+static func _arc(x: float) -> float:
+	if x < 0: return -_arc(-x)
+	if x > 1: return PI / 2 - _arc(1 / x)
 	# Half of the angle, twice, which leaves little to add up
 	var small := x / (1 + sqrt(1 + x * x))
 	small /= 1 + sqrt(1 + small * small)
@@ -61,8 +62,8 @@ static func atan(x: float) -> float:
 
 
 static func atan2(y: float, x: float) -> float:
-	if x > 0: return atan(y / x)
-	if x < 0: return atan(y / x) + (-PI if y < 0 else PI)
+	if x > 0: return _arc(y / x)
+	if x < 0: return _arc(y / x) + (-PI if y < 0 else PI)
 	if y == 0: return 0.0
 	return PI / 2 if y > 0 else -PI / 2
 
