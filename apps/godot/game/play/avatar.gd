@@ -50,7 +50,7 @@ const SUNNY := Vector2(9.5, 17)
 # Slower than this is standing, or staying where one is in the air, in m/s
 const STILL := 0.1
 
-# What it's like at the camp, see `CampNow`. The main scene sets these every frame.
+# What it's like at the camp, see `CampNow`. The main scene sets these.
 static var rain := 0.0
 static var puddles: Puddles
 static var puddles_full := 0.0

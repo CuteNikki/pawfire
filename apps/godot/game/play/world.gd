@@ -771,8 +771,8 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 
 # What it's like at the camp, whatever the player picked for their own eyes, for characters to do the same on every screen
 func _follow_camp(seconds: float) -> void:
-	if session.camp: camp_now.follow(session.camp, session.now(), seconds)
-	else: camp_now.imagine(heaven.hour, heaven.season, heaven.weather, seconds)
+	if not session.camp: camp_now.imagine(heaven.hour, heaven.season, heaven.weather, seconds)
+	elif not camp_now.follow(session.camp, session.now(), seconds): return
 	Avatar.rain = camp_now.weather_now.rain
 	Avatar.puddles_full = camp_now.puddles()
 	Avatar.weather = StringName(camp_now.weather)

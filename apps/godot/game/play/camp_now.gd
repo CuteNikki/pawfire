@@ -35,12 +35,13 @@ func arrive() -> void:
 	_owed = INF
 
 
-# `now` is the server's clock in ms
-func follow(sky: Dictionary, now: float, seconds: float) -> void:
-	hour = CampTime.hour_at(sky.time, now)
-	lightning = Weather.lightning_at(sky.weather, now) if weather_now.is_stormy() else {}
+# `now` is the server's clock in ms. Whether it looked again: only lightning can't wait for that.
+func follow(sky: Dictionary, now: float, seconds: float) -> bool:
+	if weather_now.is_stormy(): lightning = Weather.lightning_at(sky.weather, now)
+	elif lightning: lightning = {}
 	_owed += seconds
-	if _owed < LOOKS: return
+	if _owed < LOOKS: return false
+	hour = CampTime.hour_at(sky.time, now)
 	season = sky.season.season
 	nature = Season.nature_of(season)
 	spell = Weather.spell_at(sky.weather, now)
@@ -56,6 +57,7 @@ func follow(sky: Dictionary, now: float, seconds: float) -> void:
 	if sky.weather.auroras == "always": shown = 1.0
 	elif sky.weather.auroras != "never" and CampTime.has_aurora(sky.time, now): shown = 1.0 - weather_now.overcast
 	aurora = smoothstep(AURORAS.x, AURORAS.y, dark) * shown
+	return true
 
 
 # Without a camp nobody else sees what the player's character does, so it may as well go along with what they see
