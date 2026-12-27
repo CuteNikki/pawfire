@@ -829,6 +829,10 @@ export const TALLER: Record<Species, number> = {
   sheep: 0,
   axolotl: 0,
 };
+/** The same for hats that go up further than any ears of a cat. */
+const TALL_HATS: Partial<Record<Hat, number>> = { party: 0.1, witch: 0.14 };
+/** How much higher someone is than a cat, in metres. */
+export const tallerWith = (species: Species, hat: Hat) => Math.max(TALLER[species], TALL_HATS[hat] ?? 0);
 
 /** Hats that leave the top of a head free, with whatever grows there. */
 export const OPEN_HATS = [

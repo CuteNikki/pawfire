@@ -59,7 +59,7 @@ import {
   stretchJoints,
   TAIL,
   tailOf,
-  TALLER,
+  tallerWith,
 } from './cat-shapes';
 import { ContactShadow } from './contact-shadow';
 import { finenessAt, hasLines, levelAt, seenFrom, setDetail } from './detail';
@@ -695,7 +695,7 @@ export class Cat {
 
   /** How much higher it is than a cat, in metres. */
   get taller() {
-    return this.species ? TALLER[this.species] : 0;
+    return this.wears ? tallerWith(this.wears.species, this.wears.hat) : 0;
   }
 
   get currentEmote() {
