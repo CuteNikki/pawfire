@@ -166,10 +166,10 @@ func _reader() -> Dictionary:
 		}) if state.whisper_to or state.to_party else null,
 	], 5), { &"size_flags_vertical": H.MIDDLE })
 
-func _form() -> Dictionary:
+func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the
 	var needs := ChatTalk.needs_reader()
-	return H.keyed(&"form", H.panel(&"ChatForm", H.row([
+	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
 		_reader() if not needs else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
 			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"keep_editing_on_text_submit": true, &"accessibility_name": "Chat message",
@@ -198,4 +198,4 @@ func render() -> Variant:
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, Ui.size.y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))
 	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },
-		H.made(H.panel(&"ChatPanel", H.column([_form(), body] if is_touch else [body, _form()], 0)), func(panel: Control) -> void: _panel = panel)))
+		H.made(H.panel(&"ChatPanel", H.column([_form(not body), body] if is_touch else [body, _form(not body)], 0)), func(panel: Control) -> void: _panel = panel)))

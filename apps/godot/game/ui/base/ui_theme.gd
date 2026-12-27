@@ -209,6 +209,8 @@ static func _panels(theme: Theme) -> void:
 	var form := box(Ui.color(&"muted"), 0, sides(6, 6))
 	for corner: Corner in [CORNER_TOP_LEFT, CORNER_TOP_RIGHT] if Ui.device == &"touch" else [CORNER_BOTTOM_LEFT, CORNER_BOTTOM_RIGHT]: form.set_corner_radius(corner, RADIUS_PANEL - 1)
 	_panel(theme, &"ChatForm", form)
+	# Without anything said yet, it fills the panel
+	_panel(theme, &"ChatFormAlone", box(Ui.color(&"muted"), RADIUS_PANEL - 1, sides(6, 6)))
 	_panel(theme, &"Reader", box(Ui.color(&"accent"), ROUND, Vector4(10, 2, 10, 2)))
 	_panel(theme, &"ReaderParty", box(Ui.color(&"party"), ROUND, Vector4(10, 2, 3, 2)))
 	_panel(theme, &"ReaderWhisper", box(Ui.color(&"whisper"), ROUND, Vector4(10, 2, 3, 2)))
