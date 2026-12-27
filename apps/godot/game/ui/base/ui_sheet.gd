@@ -23,12 +23,6 @@ var place := Vector2(0.5, 0.5):
 		place = next
 		queue_sort()
 
-# Whether its top is where it would be if it were as high as it can be, so titles stay in their place from page to page
-var keeps_top := false:
-	set(next):
-		keeps_top = next
-		queue_sort()
-
 # Where the menu is now
 signal placed(rect: Rect2)
 var _placed := Rect2()
@@ -59,10 +53,8 @@ func _sort() -> void:
 		var height := minf(most.y, free.y)
 		# Text takes as many lines as it needs at this width, which it only knows once it has it
 		if child.size.x != width: child.size.x = width
-		var top := (free.y - height) * place.y
 		if not is_tall: height = minf(height, child.get_combined_minimum_size().y + _scrolled(child))
 		var rect := Rect2(from + (free - Vector2(width, height)) * place, Vector2(width, height)).abs()
-		if keeps_top: rect.position.y = from.y + top
 		rect.position = rect.position.round()
 		fit_child_in_rect(child, rect)
 		if rect != _placed:

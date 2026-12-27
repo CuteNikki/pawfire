@@ -111,13 +111,13 @@ func _logo() -> Dictionary:
 		&"texture": UiIcon.logo(&"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 48), &"size_flags_vertical": 0, &"mouse_filter": MOUSE_FILTER_IGNORE,
 	})))
 
-# The menu that the game opens with always begins in the same place, and is as high as what's in it, but for pages that change a lot
+# The menu that the game opens with is as high as what's in it, but for pages that change a lot
 func _frame(key: Variant, inner: Dictionary, set_on := {}, kind := &"MenuHome") -> Dictionary:
 	var narrow := Ui.is_narrow()
 	var side := maxf(Ui.size.x * ASIDE, Ui.safe.x)
 	var edges := Ui.safe + Vector4(GAP, GAP, GAP, GAP) if narrow else Vector4(side, GAP, GAP, GAP)
 	return H.keyed(key, H.of(UiSheet, {
-		&"edges": edges, &"most": Vector2(4096, 4096) if narrow else HOME, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow and (page in TALL or page == &"character"), &"keeps_top": not narrow,
+		&"edges": edges, &"most": Vector2(4096, 4096) if narrow else HOME, &"place": Vector2(0, 1 if narrow else 0.5), &"is_tall": not narrow and (page in TALL or page == &"character"),
 	}.merged(set_on, true), H.panel(kind, inner), { &"placed": _make_room }))
 
 func _home() -> Dictionary:
