@@ -45,6 +45,9 @@ const vec3 STUDIO_SHAPE = vec3(0.27468, 0.14413, 0.09084);
 // The tone of the shade, out of the three steps light falls in
 const float DARKEST = 0.345098;
 const float MIDDLE = 0.764706;
+// Whatever is turned away from the sun, or almost, is in its own shadow. Those of Godot aren't fine enough to tell that right
+// where light only just grazes something, which would be stripes and spots.
+const float GRAZED = 0.06;
 
 #ifdef SOFT
 #define ONE_ROUND
@@ -97,8 +100,7 @@ float sun_tone(float towards, float shadow) {
 #ifdef SOFT
 	return min(free, mix(DARKEST, 1.0, smoothstep(-0.05, 0.05, towards)));
 #else
-	float step_at = towards * 0.5 + 0.5;
-	return min(free, step_at < 0.33333 ? DARKEST : (step_at < 0.66667 ? MIDDLE : 1.0));
+	return towards < GRAZED ? DARKEST : min(free, towards < 0.33333 ? MIDDLE : 1.0);
 #endif
 #endif
 }

@@ -207,6 +207,9 @@ function add(part: Part, mesh: any, kindName?: string, finest = FINEST, moreOf?:
   });
 }
 
+/** How thick the shadows of sheets are to either side, in metres. */
+const SHEET = 0.04;
+
 /** What the shadow of a thing is made of. */
 function cast(shadow: { places: number[]; index: number[] }, mesh: any) {
   const line = mesh.children.find((child: any) => child.isMesh && isLineMaterial(child.material));
@@ -214,19 +217,28 @@ function cast(shadow: { places: number[]; index: number[] }, mesh: any) {
   let shape = (hard ? line.geometry : mesh.geometry).clone();
   for (const name of Object.keys(shape.attributes)) if (name !== 'position') shape.deleteAttribute(name);
   shape = mergeVertices(shape, 1e-4).applyMatrix4(mesh.matrixWorld);
+  shape.computeVertexNormals();
   const position = Float32Array.from(shape.getAttribute('position').array);
+  const normal = shape.getAttribute('normal').array;
   const less = simpler(Uint32Array.from(shape.index.array), position, [], SHADOW_ERROR);
-  const places = new Map<number, number>();
-  for (let i = 0; i < less.length; i += 3)
-    for (const corner of [less[i]!, less[i + 2]!, less[i + 1]!]) {
-      let place = places.get(corner);
-      if (place === undefined) {
-        place = shadow.places.length / 3;
-        places.set(corner, place);
-        shadow.places.push(...position.subarray(corner * 3, corner * 3 + 3));
+  // Only sides away from the sun cast shadows. Sheets that can be seen from both have two of them, each a little past the sheet, for
+  // the side in the light to have none on it.
+  const sides = mesh.material.side === THREE.DoubleSide ? [SHEET, -SHEET] : [0];
+  for (const off of sides) {
+    const places = new Map<number, number>();
+    for (let i = 0; i < less.length; i += 3) {
+      const corners = off < 0 ? [less[i]!, less[i + 1]!, less[i + 2]!] : [less[i]!, less[i + 2]!, less[i + 1]!];
+      for (const corner of corners) {
+        let place = places.get(corner);
+        if (place === undefined) {
+          place = shadow.places.length / 3;
+          places.set(corner, place);
+          for (let axis = 0; axis < 3; axis++) shadow.places.push(position[corner * 3 + axis]! + normal[corner * 3 + axis]! * off);
+        }
+        shadow.index.push(place);
       }
-      shadow.index.push(place);
     }
+  }
 }
 
 /** The pictures of a season, each a layer of one picture. */
@@ -325,6 +337,8 @@ const land = new Land(landOf(EVERYONES_CAMP));
     style = i;
     const tent = usual(makeTent(air, i));
     const [cloth, back] = tent.children;
+    // Without it the sun would shine through onto the bed
+    back.castShadow = true;
     shelf.put(`tent ${i}`, tent, (mesh) => (mesh === cloth ? 'cloth' : mesh === back ? 'back wall' : undefined));
   }
 

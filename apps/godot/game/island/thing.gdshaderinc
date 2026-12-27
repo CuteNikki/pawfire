@@ -222,11 +222,7 @@ void fragment() {
 		glow = tint * does.w;
 #ifdef CLOTH
 		if (kind == CLOTHS) paint = printed(int(tint.r + 0.5), spot);
-		if (kind == BACK_WALL) {
-			paint = laced(int(tint.r + 0.5), spot);
-			// With the sun behind it, trees would have their shadows on the side in here
-			shade = smoothstep(0.0, 0.1, dot((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, sun_way));
-		}
+		if (kind == BACK_WALL) paint = laced(int(tint.r + 0.5), spot);
 #endif
 #ifdef LETTERS
 		if (kind == WRITING) paint = mix(tint, WRITTEN, texture(letters, spot).r);
