@@ -6,6 +6,8 @@ extends Node3D
 const CROWD := 16
 # What nobody can tell from every frame is only done this often, in seconds: always, on a screen that shows 60 of them a second
 const OFTEN := 1.0 / 75
+# The same for small animals, which are quick
+const QUITE_OFTEN := 1.0 / 125
 # A frame never counts for more than this, so a pause doesn't end in a leap
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
@@ -89,6 +91,8 @@ var _points_at_board := false
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
 var _hearing_owed := OFTEN
+# Seconds since small animals last moved
+var _creatures_owed := 0.0
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -732,8 +736,11 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var weather := heaven.weather_now
 	scene.creatures.season = String(nature)
 	scene.creatures.flowers = scene.nature.growing.flowers
-	scene.creatures.update(seconds, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
-	for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
+	_creatures_owed += seconds
+	if _creatures_owed >= QUITE_OFTEN:
+		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
+		_creatures_owed = 0.0
+		for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
 	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
