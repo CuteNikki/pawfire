@@ -46,6 +46,9 @@ Object.assign(Accounts.prototype, {
     return { written, account: { id, revision: account.revision, save: account.save } };
   },
   async signOut(token: string) { sessions.delete(token); },
+  async dataOf(id: string) {
+    return accounts.has(id) ? { account: { id } } : null;
+  },
   async remove(id: string) {
     accounts.delete(id);
     friends = friends.filter((one) => one.by !== id && one.to !== id);

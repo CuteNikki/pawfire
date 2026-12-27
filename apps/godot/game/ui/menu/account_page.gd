@@ -8,6 +8,9 @@ var _has_failed := false
 
 func mounted() -> void: watch(&"account", &"person")
 
+static func delete_question() -> String:
+	return "Delete your account? Your camp and your friends are gone then. Your characters and catches stay %s, but are gone from all other devices." % ("in this browser" if OS.has_feature("web") else "on this device")
+
 func _run(action: Callable) -> void:
 	_is_busy = true
 	_has_failed = false
@@ -45,7 +48,7 @@ func render() -> Variant:
 	var button := func(words: String, kind: StringName, does: Callable) -> Dictionary: return H.button(words, kind, does, { &"is_off": _is_busy, &"size_flags_horizontal": H.FILL, &"least": Vector2(0, 40) })
 	if _is_deleting:
 		return H.column([
-			H.text("Delete your account? Your camp and your friends are gone then. Your characters and catches stay %s, but are gone from all other devices." % ("in this browser" if OS.has_feature("web") else "on this device"), &"Large"),
+			H.text(delete_question(), &"Large"),
 			# Not where the button before was, for those who click twice
 			H.grid(2, [button.call("Delete", &"Danger", _run.bind(Ui.game.delete_account)), button.call("Cancel", &"Outline", _set_deleting.bind(false))]),
 			failed if failed else null,

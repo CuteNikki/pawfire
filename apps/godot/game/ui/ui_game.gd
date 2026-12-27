@@ -62,6 +62,8 @@ func open_sign_in() -> void: pass
 func cancel_sign_in() -> void: pass
 func sign_out() -> bool: return true
 func delete_account() -> bool: return true
+# The name of the file, or "" if that didn't work
+func download_data() -> String: return "pawfire-data.json"
 func change_privacy(changes: Dictionary) -> bool:
 	UiState.the.change({ &"privacy": UiState.the.privacy.merged(changes, true) })
 	return true

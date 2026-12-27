@@ -74,6 +74,7 @@ func open_sign_in() -> void: session.accounts.program.open()
 func cancel_sign_in() -> void: session.accounts.program.cancel()
 func sign_out() -> bool: return await session.accounts.sign_out()
 func delete_account() -> bool: return await session.accounts.delete_account()
+func download_data() -> String: return await session.accounts.download_data()
 func change_privacy(changes: Dictionary) -> bool: return await session.accounts.change_privacy(changes)
 
 func picture_at(address: String, then: Callable) -> Texture2D:

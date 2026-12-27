@@ -344,6 +344,13 @@ func look_after_the_game() -> void:
 	is_equal(bee.error, Session.ERRORS.banned, "and hears that")
 
 func end_accounts() -> void:
+	var folder := "user://test-accounts/downloads"
+	DirAccess.make_dir_recursive_absolute(folder)
+	for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder.path_join(file))
+	is_equal([await ada.accounts.download_data(folder), await ada.accounts.download_data(folder)], ["pawfire-data.json", "pawfire-data-2.json"], "saves what's stored about her, twice")
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("pawfire-data-2.json")))
+	is_true(data is Dictionary and data.account.id, "with who she is")
+	is_equal(await cat.accounts.download_data(folder), "", "but nothing for guests")
 	var look: Dictionary = ada.look
 	is_equal(await ada.accounts.delete_account(), true, "deletes the account")
 	is_equal([ada.account, ada.look, ada.catches.size(), ada.api.cookies], ["guest", look, 1, {}], "with everything still on this device")
