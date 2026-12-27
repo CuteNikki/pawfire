@@ -1,12 +1,14 @@
 extends Node3D
 # Everyone's camp with everything made by hand, under the sky and among everything that grows there. Next to what tools/shot asks
 # for, a picture may have `bare` to leave out what grows, and `lit` for which of the smaller fires burn,
-# and `size` and `seed` for another island.
+# `size` and `seed` for another island, `then` for the season it changes to, and `tails` for where burning tails are, each as
+# [x, y, z, how long it has burned].
 
 const HOURS := { sunrise = 6.0, noon = 12.0, evening = 18.5, sunset = 20.1, night = 0.0 }
 const NATURES := { winter = &"winter", christmas = &"winter", newyear = &"winter", valentines = &"spring", easter = &"spring", spring = &"spring", pride = &"summer", summer = &"summer", halloween = &"fall", fall = &"fall" }
 const STEP := 0.1
 const SETTLES := 60.0
+const CHANGES := 2.0
 
 var heaven := Heaven.new()
 var nature := Nature.new()
@@ -17,6 +19,7 @@ var eyes := Vector3(0, 1.0, 5)
 var is_bare := false
 var frames := 0
 var spent := 0
+var tails: Array[TailFire] = []
 
 func _ready() -> void:
 	add_child(camera)
@@ -55,6 +58,16 @@ func _ready() -> void:
 	for i in roundi(SETTLES / STEP):
 		heaven.update(STEP, eyes, camera)
 		lamps.update(STEP, eyes)
+	if spec.has("then"):
+		await get_tree().create_timer(CHANGES).timeout
+		things.season = StringName(spec.then)
+		await get_tree().create_timer(CHANGES).timeout
+	for one: Array in spec.get("tails", []):
+		var tail := TailFire.new()
+		add_child(tail)
+		tail.position = Vector3(one[0], one[1], one[2])
+		tail.light()
+		tails.append(tail)
 	_turn(0)
 	add_child(Shot.new())
 
@@ -70,6 +83,7 @@ func _process(seconds: float) -> void:
 func _turn(seconds: float) -> void:
 	heaven.update(seconds, eyes, camera)
 	if not is_bare: nature.update(seconds, {}, camera, eyes, heaven.weather_now)
+	for i in tails.size(): tails[i].age = Shot.spec.tails[i][3]
 	var began := Time.get_ticks_usec()
 	things.update(seconds, camera, eyes, heaven.dark)
 	lamps.update(seconds, eyes)

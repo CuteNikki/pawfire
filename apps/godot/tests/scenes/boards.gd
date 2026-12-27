@@ -1,38 +1,36 @@
-extends ShotScene
-# The four tables of everyone's island with a game on each, for pictures. Next to what tools/shot asks for, `games` has what goes
-# on at each: { game, moves, first, seat: whose view it is, picked, cursor }.
+extends Node3D
+# The four tables of everyone's island with a game on each, among everything made by hand and under the sky, for pictures. Next to
+# what tools/shot asks for, `games` has what goes on at each: { game, moves, first, seat: whose view it is, picked, cursor }.
 
-const LIGHT := { night = { sun_light = Vector3(0.0783, 0.1089, 0.1974), air_above = Vector3(0.0314, 0.051, 0.1471), air_below = Vector3(0.0068, 0.0084, 0.0241) } }
-const GROUND := 1.6
+const HOURS := { sunrise = 6.0, noon = 12.0, evening = 18.5, sunset = 20.1, night = 0.0 }
+const STEP := 0.1
+const SETTLES := 60.0
 
 var boards := Boards.new()
+var heaven := Heaven.new()
+var lamps := Lamps.new()
+var nature := Nature.new()
+var things := Things.new()
+var camera := Camera3D.new()
+var eyes := Vector3(0, 2.5, 5)
 var frames := 0
 var spent := 0
 
 func _ready() -> void:
-	super()
-	var land: Land = preload("res://tests/boards.gd").make_land()
-	Here.land = land
-	for name: String in LIGHT.get(Shot.spec.get("time", "noon"), {}): RenderingServer.global_shader_parameter_set(name, LIGHT[Shot.spec.time][name])
-	var shelf := ThingShelf.open("island")
-	var wood := ShaderMaterial.new()
-	wood.shader = load("res://game/island/thing.gdshader")
-	for i in land.props.size():
-		var prop := land.props[i]
-		var node := MeshInstance3D.new()
-		node.mesh = shelf.shape("table %d" % i).mesh()
-		node.material_override = wood
-		node.position = Vector3(prop.x, prop.y, prop.z)
-		node.rotation.y = prop.rotation
-		add_child(node)
-	var ground := MeshInstance3D.new()
-	ground.mesh = PlaneMesh.new()
-	ground.mesh.size = Vector2(300, 300)
-	ground.position.y = GROUND
-	ground.material_override = ShaderMaterial.new()
-	ground.material_override.shader = load("res://game/toon.gdshader")
-	ground.material_override.set_shader_parameter("color", Color("#8fae5c"))
-	add_child(ground)
+	add_child(camera)
+	camera.near = 0.1
+	camera.far = 600
+	if Shot.is_taken(): Shot.aim(camera)
+	for part: Node in [heaven, lamps, nature, things]: add_child(part)
+	heaven.set_shadows("simple")
+	heaven.hour = HOURS[Shot.spec.get("time", "noon")]
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
+	var land := Here.land
+	await nature.maps.make(land, Pause.new(INF))
+	nature.add_child(nature.terrain)
+	await nature.terrain.make(nature.maps, Pause.new(INF))
+	await things.make(land, Here.extras, lamps)
+	things.melts = nature.melt
 	add_child(boards)
 	boards.make(land)
 	for at: int in Shot.spec.get("games", []).size():
@@ -56,11 +54,23 @@ func _ready() -> void:
 			choice.cursor = int(about.get("picked", -1))
 			choice.pick(false)
 			choice._set_cursor(int(about.cursor))
-	for i in 200: boards.update(1 / 60.0, camera)
+	eyes = camera.position
+	for i in roundi(SETTLES / STEP):
+		heaven.update(STEP, eyes, camera)
+		things.update(STEP, camera, eyes, heaven.dark)
+		lamps.update(STEP, eyes)
+		boards.update(STEP / 5, camera, heaven.dark)
+	add_child(Shot.new())
+	set_process(true)
+
+func _init() -> void: set_process(false)
 
 func _process(seconds: float) -> void:
+	heaven.update(seconds, eyes, camera)
+	things.update(seconds, camera, eyes, heaven.dark)
+	lamps.update(seconds, eyes)
 	var began := Time.get_ticks_usec()
-	boards.update(seconds, camera)
+	boards.update(seconds, camera, heaven.dark)
 	spent += Time.get_ticks_usec() - began
 	frames += 1
 	if frames != 90: return

@@ -88,6 +88,7 @@ func _init(its_session: Session) -> void:
 	everyone[""] = me
 	for part: Node in [heaven, lamps, me, snowballs, orbit, portraits, finds, maps]: add_child(part)
 	above.add(me.tag)
+	_wet_rod(me.angler)
 	player = Player.new(self)
 	view = MenuView.new(self)
 	orbit.spun.connect(func(angle: float) -> void: player.yaw += angle)
@@ -136,6 +137,7 @@ func travel(size: String, seed_number: int) -> void:
 	heaven.feet.plants = next.nature.growing
 	heaven.feet.footprints = next.nature.footprints
 	Avatar.puddles = next.nature.puddles
+	DroppedStick.puddles = next.nature.puddles
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
@@ -236,6 +238,13 @@ func _add_other(one: Dictionary) -> void:
 	everyone[one.id] = other
 	add_child(other)
 	above.add(other.tag)
+	_wet_rod(other.angler)
+
+# What someone's line does to the water
+func _wet_rod(angler: Angler) -> void:
+	angler.splashed.connect(func(at: Vector3, size: float) -> void: scene.nature.splashes.plop(at.x, at.z, size))
+	angler.rippled.connect(func(at: Vector3, wide: float) -> void: scene.nature.splashes.ring(at.x, at.z, wide))
+	angler.sprayed.connect(func(at: Vector3, count: int, speed: float) -> void: scene.nature.splashes.spray(at, count, speed))
 
 func _remove_other(id: String) -> void:
 	_waiting = _waiting.filter(func(one: Dictionary) -> bool: return one.id != id)
@@ -416,8 +425,13 @@ func stop() -> void:
 
 # --- Snowballs
 
+# What there is to hit for a part of the year only
+func _things() -> Array[Prop]:
+	if Here.extras: return Here.extras.in_season(StringName(session.season()))
+	return Extras.NONE
+
 func throw(id: String, from: Vector3, velocity: Vector3) -> void:
-	snowballs.add(id, from, velocity, Here.extras.in_season(StringName(session.season())))
+	snowballs.add(id, from, velocity, _things())
 
 func _hit(to: String) -> void:
 	session.hit(to)
@@ -499,9 +513,11 @@ func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS
 func _process(delta: float) -> void:
 	if not scene: return
 	var seconds := minf(LONGEST_FRAME, delta)
+	FrameReport.start()
 	var now := ServerClock.here()
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.let_go()
 	if player.is_playing: player.walk(seconds)
+	FrameReport.mark(&"walk")
 	_look(seconds)
 	if _soon: _do_soon(now)
 	_join_paws()
@@ -509,20 +525,28 @@ func _process(delta: float) -> void:
 	Avatar.rain = heaven.weather_now.rain
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
+	FrameReport.mark(&"me")
 	_add_waiting()
+	FrameReport.mark(&"arrivals")
 	_show_others(now, seconds)
+	FrameReport.mark(&"others")
 	_use_paws(seconds)
+	FrameReport.mark(&"paws")
 	player.find_neighbor()
 	player.find_offer()
 	player.find_snow(seconds)
+	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
 	view.update(seconds)
 	var eyes := view.eyes()
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
+	FrameReport.mark(&"camera")
 	_place_labels()
+	FrameReport.mark(&"labels")
 	_show_world(seconds, eyes)
 	_listen(seconds)
+	FrameReport.mark(&"sounds")
 
 # Turns and zooms the camera with a controller
 func _look(seconds: float) -> void:
@@ -599,7 +623,8 @@ func _use_paws(seconds: float) -> void:
 		one.skewer.update(seconds, time, has_no_paws or one.angler.phase != &"", animals)
 		one.lamp.update(seconds)
 	snowballs.update(seconds, session.you, everyone)
-	snowballs.preview(player.aimed() if me.thrower.is_ready and not view.is_posing() else {})
+	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
+	else: snowballs.preview({})
 
 # Looks at the board while the player plays
 func _lean_over(seconds: float) -> void:
@@ -621,22 +646,30 @@ func _place_labels() -> void:
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()
 	_find_walkers(seconds)
+	FrameReport.mark(&"walkers")
 	var camera := orbit.camera
 	heaven.update(seconds, eyes, camera)
+	FrameReport.mark(&"sky")
 	if heaven.weather_now.is_stormy and heaven.lightning and heaven.lightning.shape != _storm_shape:
 		_storm_shape = heaven.lightning.shape
 		awareness.flash(heaven.lightning)
 	heaven.feet.follow(_walkers, eyes, seconds, heaven)
+	FrameReport.mark(&"feet")
 	var nature := StringName(Season.nature_of(heaven.season))
 	if scene.nature.season != nature: scene.nature.season = nature
 	if scene.things.season != StringName(heaven.season): scene.things.season = StringName(heaven.season)
 	scene.things.update(seconds, camera, eyes, heaven.dark)
+	FrameReport.mark(&"things")
 	scene.boards.update(seconds, camera, heaven.dark)
+	FrameReport.mark(&"boards")
 	scene.nature.update(seconds, _walkers, camera, eyes, heaven.weather_now)
+	FrameReport.mark(&"nature")
 	var weather := heaven.weather_now
 	scene.creatures.season = String(nature)
+	scene.creatures.flowers = scene.nature.growing.flowers
 	scene.creatures.update(seconds, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 	for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
+	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
 		one.skewer.stir(splashes)
@@ -644,6 +677,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
 		if animal.soaked(): splashes.fling(one.at(), animal.soaked(), animal.shaking(), seconds)
 	lamps.update(seconds, eyes)
+	FrameReport.mark(&"lamps")
 
 func _follow_sky() -> void:
 	var own := {}

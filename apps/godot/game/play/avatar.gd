@@ -60,6 +60,7 @@ var talks := false
 var audible := Audible.new()
 
 var _state := Animal.State.new()
+var _tail_fire: TailFire
 var _lift := 0.0
 # How far they're still below where their feet are, after a step up, in metres, and above it after one down
 var _behind := 0.0
@@ -85,6 +86,19 @@ func set_look(look: Dictionary) -> void:
 	lamp.set_look(look)
 
 func at() -> Vector3: return animal.position
+
+# Who sat down in a campfire takes some of it along
+func _burn() -> void:
+	if animal.is_burning() and not _tail_fire:
+		_tail_fire = TailFire.new()
+		add_child(_tail_fire)
+		_tail_fire.light()
+	if not _tail_fire: return
+	_tail_fire.global_position = animal.tail_tip()
+	if _tail_fire.visible: return
+	_tail_fire.queue_free()
+	_tail_fire = null
+
 func taller() -> float: return CharacterShapes.species(animal.look.species).taller
 func label_spot() -> Vector3: return animal.position + Vector3(0, LABEL_HEIGHT + taller(), 0)
 
@@ -209,6 +223,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.moment = moment
 	_state.view = view
 	animal.update(_state, seconds)
+	_burn()
 
 func is_afloat() -> bool: return _state.floating
 

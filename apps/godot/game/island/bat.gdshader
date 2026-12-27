@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabled;
+render_mode specular_disabled, ambient_light_disabled, fog_disabled;
 // Bats, whose wings flap in the shader. INSTANCE_CUSTOM is each one's own time.
 #define LAMBERT
 #include "res://game/light.gdshaderinc"

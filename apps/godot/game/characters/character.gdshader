@@ -103,6 +103,7 @@ void vertex() {
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
+	STEP_OUT;
 }
 
 // 1 where a value is below an edge, softened by a pixel
@@ -347,7 +348,7 @@ void fragment() {
 	} else paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.08, 1.0);
 	// A thin line of light along the top of the shape, inside the drawn outline
 	if (piece != HEAD && piece != BELL) {
-		float edge = 1.0 - max(dot(normalize(VIEW), NORMAL), 0.0);
+		float edge = 1.0 - max(dot(normalize(-(VIEW_MATRIX * vec4(stands_at, 1.0)).xyz), NORMAL), 0.0);
 		rim = smoothstep(0.62, 0.68, edge) * smoothstep(0.1, 0.5, NORMAL.y) * 0.22;
 	}
 }

@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="Pawfire engine test"
+config/name="Pawfire"
 run/main_scene="res://start.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.96, 0.9, 0.8, 1)
