@@ -73,6 +73,7 @@ func start() -> void:
 	Machine.stay_awake(true)
 	seed(SEED)
 	(Ui.root as GameUi).instead = null
+	HudButton.are_covered = true
 	run = BenchmarkRun.new(world)
 	run.progressed.connect(_hear)
 	_step = -1
@@ -97,6 +98,7 @@ func _finish() -> void:
 	OS.remove_logger(_errors)
 	Machine.stay_awake(false)
 	randomize()
+	HudButton.are_covered = false
 	(Ui.root as GameUi).menu.close()
 	session.stand_in = null
 	session.leave()

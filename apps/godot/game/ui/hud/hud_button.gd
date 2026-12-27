@@ -28,9 +28,12 @@ static func of(icon: StringName, label: String, action: StringName, on_press: Ca
 		&"theme_type_variation": &"Round", &"icon": UiIcon.of(icon), &"tooltip_text": about, &"accessibility_name": label, &"corner": KeyCap.shown(action) if action else "", &"size_flags_vertical": H.MIDDLE,
 	}.merged(more, true), null, { &"pressed": on_press })
 
+# While something covers them that has buttons of its own, such as the benchmark
+static var are_covered := false
+
 # Godot only makes clicks of the first finger, which may be the one that walks
 func _input(event: InputEvent) -> void:
-	if not event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION or not is_visible_in_tree(): return
+	if not event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION or not is_visible_in_tree() or are_covered: return
 	if event.pressed:
 		if disabled or not (is_quick or event.index) or not get_global_rect().has_point(event.position): return
 		_finger = event.index
