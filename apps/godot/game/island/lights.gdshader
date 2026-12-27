@@ -6,6 +6,7 @@ render_mode skip_vertex_transform, unshaded, blend_premul_alpha, cull_disabled, 
 // around y, or -10 for all ways. The size of the glow is below 0 for those that never make way for the player.
 #include "res://game/island/glowing.gdshaderinc"
 #include "res://game/island/see_through.gdshaderinc"
+#include "res://game/sky/wind.gdshaderinc"
 global uniform float dark;
 
 // How much of their glow is left by day
@@ -21,12 +22,16 @@ varying flat float left_there;
 varying flat float tall;
 
 void vertex() {
-	vec3 middle = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	vec3 at = MODEL_MATRIX[3].xyz;
+	// How far the wind may take it is where it would be turned
+	float loose = MODEL_MATRIX[1].x;
+	if (loose > 0.0) at += string_blown(at.xz, loose, air_time);
+	vec3 middle = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	float bulb_size = INSTANCE_CUSTOM.x;
 	float wide = max(abs(INSTANCE_CUSTOM.y) * 0.5, bulb_size * TALL);
 	float shown = INSTANCE_CUSTOM.y < 0.0 ? 1.0 : 1.0 - hidden_at(-middle, 0.5, 0.0);
 	left_there = shown;
-	vec3 way = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+	vec3 way = normalize(CAMERA_POSITION_WORLD - at);
 	// From above, they are as round as they are wide
 	tall = sqrt(mix(TALL * TALL, 1.0, way.y * way.y));
 	core = bulb_size / wide;

@@ -27,9 +27,10 @@ func _init() -> void:
 
 
 # `size` is how big the bulb itself is, or 0 to leave it out, `faces` the only way it shines, as a turn around y,
-# and `makes_way` whether it's left out where it's between the camera and the player
-func add(at: Vector3, color: Color, size := 0.05, glow := GLOW, faces := ALL_WAYS, makes_way := true) -> void:
-	numbers.append_array([1.0, 0.0, 0.0, at.x, 0.0, 1.0, 0.0, at.y, 0.0, 0.0, 1.0, at.z, color.r, color.g, color.b, 1.0, size, glow if makes_way else -glow, randf() * 100, faces])
+# `makes_way` whether it's left out where it's between the camera and the player, and `loose` how far the wind may take it, as in
+# game/sky/wind.gdshaderinc: 0 where it's tied
+func add(at: Vector3, color: Color, size := 0.05, glow := GLOW, faces := ALL_WAYS, makes_way := true, loose := 0.0) -> void:
+	numbers.append_array([1.0, loose, 0.0, at.x, 0.0, 1.0, 0.0, at.y, 0.0, 0.0, 1.0, at.z, color.r, color.g, color.b, 1.0, size, glow if makes_way else -glow, randf() * 100, faces])
 
 
 func finish() -> void:
