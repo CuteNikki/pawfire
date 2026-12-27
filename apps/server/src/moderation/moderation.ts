@@ -491,7 +491,7 @@ export class Moderation {
     const me = this.visits
       .values()
       .find(({ visitor, browser, camp }) => (visitor?.id ?? browser) === from && camp === other?.camp);
-    if (!other || !me || other === me) return 'gone';
+    if (!other || !me || other === me || other.camp.isHidden(player)) return 'gone';
     const whom = whomOf(other);
     const pair = `${from} ${whom.discordId ?? whom.browser ?? player}`;
     if (this.reported.has(pair)) return 'often';
@@ -599,10 +599,10 @@ export class Moderation {
     };
   }
 
-  /** Someone at a camp, for its owner to send them out. */
+  /** Someone at a camp whom the others there see. Nobody else is there, as far as anyone can tell. */
   at(camp: Camp, player: string) {
     const visit = this.visits.get(player);
-    return visit?.camp === camp ? visit : null;
+    return visit?.camp === camp && !camp.isHidden(player) ? visit : null;
   }
 }
 

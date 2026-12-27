@@ -308,6 +308,23 @@ describe.skipIf(!url)('those who look after a camp', () => {
     expect(cleo.seen).toEqual({ closed: CLOSE_KICKED, why: 'They were sent out' });
   });
 
+  test('nobody can find out about someone who is unseen', async () => {
+    await visit('anna');
+    await visit('ben');
+    await pick('anna', 'ben');
+    const staff = await visit('staff');
+    expect(await sendOut('ben', 'staff')).toBe('staff');
+    staff.does({ type: 'ghost', hidden: true });
+    const report = { reason: 'spam', note: '' } as const;
+    for (const player of ['staff', 'nobody']) {
+      expect([await sendOut('anna', player), await sendOut('ben', player, true)]).toEqual(['gone', 'gone']);
+      expect(await pick('anna', player)).toBe('gone');
+      expect(await moderation.report(people.anna, player, report)).toBe('gone');
+    }
+    expect(staff.seen.closed).toBeNull();
+    expect(await team.placeOf(people.staff, code)).toBeNull();
+  });
+
   test('there are only so many, and they can stop by themselves', async () => {
     await visit('anna');
     await visit('ben');
