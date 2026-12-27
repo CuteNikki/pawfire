@@ -63,6 +63,8 @@ const IS_ONE := 1 << 3
 ## The layer of whoever has a lantern or torch. A lamp needs it left out of its `shadow_caster_mask`: so close to it, they would keep
 ## its light off half of everything around them, and off themselves.
 const HAS_LIGHT := 1 << 2
+## The longest a step of its bell may be, in seconds.
+const BELL_STEP := 1.0 / 60
 ## How long a blink lasts, in seconds, how long until it blinks again, and so many times until that starts over.
 const BLINK := 0.12
 const BLINK_EVERY := Vector2(1.5, 5.5)
@@ -1056,11 +1058,15 @@ func _swing_bell(state: State, seconds: float) -> void:
 		return
 	var to_z := (pose.sway + pose.chest_sway) * -2.5 + (pose.twist + pose.chest_twist) * -0.8 + sin(_stride) * minf(1.0, state.speed) * 0.25
 	var to_x := pose.hop * -4.0 + (pose.lean + pose.chest_lean) * -0.5 * (1.0 - pose.bell_tuck)
-	_bell_speed_z += ((to_z - _bell_z) * 160.0 - _bell_speed_z * 5.0) * seconds
-	_bell_speed_x += ((to_x - _bell_x) * 160.0 - _bell_speed_x * 5.0) * seconds
-	_bell_z = clampf(_bell_z + _bell_speed_z * seconds, -0.8, 0.8)
-	# Backwards there is a chest in the way
-	_bell_x = clampf(_bell_x + _bell_speed_x * seconds, -0.7, 0.05)
+	# Those who can't be seen move seldom, and with steps that long it would swing more and more, and ring, all by itself
+	var steps := ceili(seconds / BELL_STEP)
+	var step := seconds / maxi(1, steps)
+	for i in steps:
+		_bell_speed_z += ((to_z - _bell_z) * 160.0 - _bell_speed_z * 5.0) * step
+		_bell_speed_x += ((to_x - _bell_x) * 160.0 - _bell_speed_x * 5.0) * step
+		_bell_z = clampf(_bell_z + _bell_speed_z * step, -0.8, 0.8)
+		# Backwards there is a chest in the way
+		_bell_x = clampf(_bell_x + _bell_speed_x * step, -0.7, 0.05)
 	bell_speed = Vector2(_bell_speed_x, _bell_speed_z).length()
 
 
