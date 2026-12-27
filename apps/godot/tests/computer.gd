@@ -4,9 +4,19 @@ extends "res://tests/checks.gd"
 func run() -> void:
 	is_equal(Computer.between({ at = 10.0, main = 5.0, game = 6.0, busy = 100, all = 1000 }, { at = 12.0, main = 6.0, game = 9.0, busy = 200, all = 1400 }), { main = 0.5, threads = 1.5, all = 0.25 }, "what was worked")
 	is_equal(Computer.between({}, {}), {}, "nobody knows")
-	is_equal(Computer.card_of("83, 60.5, 2715, 153.94, 3564"), { busy = 0.83, heat = 60.5, clock = 2715.0, power = 153.94, memory = 3564.0 }, "a card")
-	is_equal(Computer.card_of("83, 60, [N/A], [Not Supported], 3564"), { busy = 0.83, heat = 60.0, memory = 3564.0 }, "one that doesn't know all of it")
+	is_equal(Computer.card_of("83, 60.5, 2715, 153.94, 3564, 16303"), { busy = 0.83, heat = 60.5, clock = 2715.0, power = 153.94, memory = 3564.0, room = 16303.0 }, "a card")
+	is_equal(Computer.card_of("83, 60, [N/A], [Not Supported], 3564, 16303"), { busy = 0.83, heat = 60.0, memory = 3564.0, room = 16303.0 }, "one that doesn't know all of it")
 	is_equal(Computer.card_of("Failed to initialize NVML"), {}, "no card")
+	var users: PackedStringArray = [
+		"# gpu         pid   type     sm    mem    enc    dec    jpg    ofa     fb   ccpm    command ",
+		"    0       1862   C+G     45      8      -      -      -      -    278      0    kwin_wayland   ",
+		"    0       4368     G      9      1      -      -      -      -    349      0    pawfire-test.x8",
+		"    0       4368     G      -      -      -      -      -      -    351      0    pawfire-test.x8",
+	]
+	is_equal(Computer.own_of(users, 1862), { busy = 0.45, memory = 278.0 }, "a program's own part of it")
+	is_equal(Computer.own_of(users, 4368), { busy = 0.0, memory = 351.0 }, "the newest line, with nothing to do")
+	is_equal(Computer.own_of(users, 278), {}, "one that doesn't use it")
+	is_equal(Computer.own_of(["    0       4368     G      -      -      -      -      -      -      -      -    pawfire"], 4368), {}, "or where nobody knows")
 	var one := Computer.new()
 	root.add_child(one)
 	# Keeps one thread busy meanwhile

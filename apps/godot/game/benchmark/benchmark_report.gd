@@ -134,6 +134,7 @@ static func _describe_computer(now: Dictionary) -> Variant:
 	var units := { "busy": "%d%% busy", "heat": "%d °C", "clock": "%d MHz", "power": "%d W", "memory": "%d MB in use" }
 	var told: Array = units.keys().filter(func(part: String) -> bool: return card.has(part)).map(func(part: String) -> String: return units[part] % roundi(card[part] * says[part]))
 	if told: parts.append("graphics card with all other programs " + ", ".join(told))
+	if now.has("own"): parts.append("the game's part of it %d%%, and %d MB" % [roundi(now.own.busy * 100), roundi(now.own.memory)])
 	return "computer: " + "; ".join(parts) if parts else null
 
 static func _describe(scene: Dictionary) -> Array:

@@ -30,7 +30,7 @@ static func rows() -> Array:
 		Rows.group("", [
 			Rows.pick_row("Quality", { &"auto": "Auto", &"low": "Low", &"medium": "Medium", &"high": "High" }, [&"auto", &"low", &"medium", &"high"], quality, _pick_quality, ABOUT[quality]),
 			SettingsPage.pick("Frame rate limit", &"frames", { &"30": "30", &"60": "60", &"120": "120", &"all": "None" }, "A lower one saves battery."),
-			SettingsPage.pick("Show performance", &"performance", { &"off": "Off", &"fps": "FPS", &"all": "Details" }, "Counts your frames per second. Details also tells how busy your computer is." if Computer.can_tell() else "Counts your frames per second."),
+			SettingsPage.pick("Show performance", &"performance", { &"off": "Off", &"fps": "FPS", &"line": "Line", &"small": "Small", &"all": "Details" }, "Counts your frames per second. The larger ones also tell how busy and how hot your computer is." if Computer.can_tell() else "Counts your frames per second. The larger ones tell more."),
 			Rows.button_row("Benchmark", "Tests how well the game runs on your device. You leave the camp for it.", SettingsPage.small_button("Open", Ui.game.open_benchmark)),
 		]),
 		Rows.group("Details", [

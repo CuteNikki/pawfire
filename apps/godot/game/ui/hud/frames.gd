@@ -60,8 +60,6 @@ func _init() -> void:
 	custom_minimum_size = Vector2(0, 32)
 	mouse_filter = MOUSE_FILTER_IGNORE
 
-func _ready() -> void: add_child(Computer.new())
-
 func _enter_tree() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	get_tree().process_frame.connect(_begin)

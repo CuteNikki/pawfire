@@ -5,7 +5,9 @@ extends Node
 #   main: how much of one thread the game's own takes, from 0 to 1, threads: how many threads' work all of the game is
 #   all: how busy the whole computer is, from 0 to 1, heat: how hot the processor is, in degrees
 #   memory: what the game has in there, in MB
-#   card: what NVIDIA's driver says about the graphics card, whoever uses it: { busy, heat, clock in MHz, power in W, memory in MB }
+#   card: what NVIDIA's driver says about the graphics card, whoever uses it: { busy, heat, clock in MHz, power in W, and memory
+#     in MB, of `room` }
+#   own: what the game has of it: { busy, memory }, on Linux
 # Whatever nobody can say is left out.
 
 const EVERY := 1000
@@ -16,16 +18,17 @@ const KILOBYTE := 1024.0
 const CHIPS: Array[String] = ["k10temp", "zenpower", "coretemp"]
 const CHIP_FOLDER := "/sys/class/hwmon"
 const NVIDIA: Dictionary[String, String] = { "Linux": "/usr/bin/nvidia-smi", "Windows": "C:/Windows/System32/nvidia-smi.exe" }
-const ASKS: Array[String] = ["utilization.gpu", "temperature.gpu", "clocks.gr", "power.draw", "memory.used"]
-const TELLS: Array[String] = ["busy", "heat", "clock", "power", "memory"]
+const ASKS: Array[String] = ["utilization.gpu", "temperature.gpu", "clocks.gr", "power.draw", "memory.used", "memory.total"]
+const TELLS: Array[String] = ["busy", "heat", "clock", "power", "memory", "room"]
 
 static var now := {}
 
 var _read_at := 0
 var _before := {}
 var _chip := ""
+# Programs that go on telling about the card, and about who uses it: { pid, stdio, said }, see OS.execute_with_pipe
 var _driver := {}
-var _said := ""
+var _users := {}
 
 static func can_tell() -> bool: return OS.get_name() in NVIDIA
 
@@ -38,12 +41,15 @@ func _enter_tree() -> void:
 	_read_at = Time.get_ticks_msec()
 	_chip = _find_chip()
 	var program := NVIDIA[OS.get_name()]
-	# One that stays and says it again every second, as starting it takes long
-	if FileAccess.file_exists(program): _driver = OS.execute_with_pipe(program, ["--query-gpu=" + ",".join(ASKS), "--format=csv,noheader,nounits", "--id=0", "--loop-ms=%d" % EVERY], false)
+	if not FileAccess.file_exists(program): return
+	# They stay and say it again every second, as starting them takes long
+	_driver = OS.execute_with_pipe(program, ["--query-gpu=" + ",".join(ASKS), "--format=csv,noheader,nounits", "--id=0", "--loop-ms=%d" % EVERY], false)
+	if OS.get_name() == "Linux": _users = OS.execute_with_pipe(program, ["pmon", "--select", "um", "--id", "0", "--delay", "1"], false)
 
 func _exit_tree() -> void:
-	if _driver: OS.kill(_driver.pid)
+	for one: Dictionary in [_driver, _users]: if one: OS.kill(one.pid)
 	_driver = {}
+	_users = {}
 	now = {}
 
 func _process(_seconds: float) -> void:
@@ -55,8 +61,12 @@ func _process(_seconds: float) -> void:
 	if _chip: found.heat = _first_line(_chip).to_float() / 1000
 	var memory := memory_used()
 	if memory: found.memory = memory
-	var card := _ask_card()
+	var said := _news_of(_driver)
+	var card: Dictionary = card_of(said[-1]) if said else now.get("card", {})
 	if card: found.card = card
+	var own := own_of(_news_of(_users), OS.get_process_id())
+	if not own: own = now.get("own", {})
+	if own: found.own = own
 	now = found
 
 # How much was worked since the computer was started: `main` and `game` in seconds, `busy` and `all` in what Linux counts them in
@@ -109,15 +119,25 @@ static func _find_chip() -> String:
 		if _first_line(place.path_join("name")) in CHIPS: return place.path_join("temp1_input")
 	return ""
 
-func _ask_card() -> Dictionary:
-	if not _driver: return {}
-	var bytes: PackedByteArray = _driver.stdio.get_buffer(4096)
-	_said += bytes.get_string_from_ascii()
-	var lines := _said.split("\n")
-	if lines.size() < 2: return now.get("card", {})
+# The lines that one of the programs has said since it was last asked
+static func _news_of(teller: Dictionary) -> PackedStringArray:
+	if not teller: return []
+	var bytes: PackedByteArray = teller.stdio.get_buffer(16384)
+	var lines := (teller.get("said", "") + bytes.get_string_from_ascii() as String).split("\n")
 	# Whatever comes after the last end of a line isn't all there yet
-	_said = lines[-1]
-	return card_of(lines[-2])
+	teller.said = lines[-1]
+	return lines.slice(0, -1)
+
+# What a program has of the card, from the newest of these lines about it. Above them, the names of what they tell.
+static func own_of(lines: PackedStringArray, pid: int) -> Dictionary:
+	const PLACES := { pid = 1, busy = 3, memory = 9 }
+	var found := {}
+	for line in lines:
+		var parts := line.split(" ", false)
+		if parts.size() <= PLACES.memory or parts[PLACES.pid] != str(pid) or not parts[PLACES.memory].is_valid_float(): continue
+		# It says nothing about those that had nothing to do
+		found = { busy = parts[PLACES.busy].to_float() / 100 if parts[PLACES.busy].is_valid_float() else 0.0, memory = parts[PLACES.memory].to_float() }
+	return found
 
 # What one line of it says. Some cards don't know all of it.
 static func card_of(line: String) -> Dictionary:

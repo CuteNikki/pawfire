@@ -72,7 +72,7 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	# How many frames there are in a second at most
 	&"frames": [&"30", &"60", &"120", &"all"],
 	# What to show about how well it runs
-	&"performance": [&"off", &"fps", &"all"],
+	&"performance": [&"off", &"fps", &"line", &"small", &"all"],
 	# What the sky looks like for this player alone, or as it is at the camp
 	&"time": [&"camp", &"sunrise", &"noon", &"evening", &"sunset", &"night"],
 	&"weather": [&"camp", &"clear", &"cloudy", &"rain", &"storm", &"fog", &"snow", &"blizzard"],
