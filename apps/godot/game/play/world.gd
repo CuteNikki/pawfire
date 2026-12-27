@@ -521,6 +521,9 @@ func _come_down(id: Variant, pose: Pose, strength: float) -> void:
 # While the mouse is held there's no cursor to press anything with. Programs still say that it's in the middle of the window, and
 # whatever is shown there would keep it from the camera.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_MIDDLE and HeldMouse.toggle():
+		get_viewport().set_input_as_handled()
+		return
 	if not scene or not event is InputEventMouse or not HeldMouse.is_held() or HeldMouse.points: return
 	_unhandled_input(event)
 	get_viewport().set_input_as_handled()
@@ -528,7 +531,12 @@ func _input(event: InputEvent) -> void:
 # What nobody in the interface wanted
 func _unhandled_input(event: InputEvent) -> void:
 	if not scene: return
-	if event is InputEventMouseButton and event.pressed: HeldMouse.update()
+	if event is InputEventMouseButton and event.pressed:
+		# A click on the world is for playing on
+		if HeldMouse.is_free() and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			HeldMouse.toggle()
+			return
+		HeldMouse.update()
 	if table.leans and table.input(event): return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and HeldMouse.is_held() and me.thrower.is_ready:
 		player.snowball()
@@ -545,7 +553,9 @@ func _show_board(board: Dictionary) -> void:
 	if board.get("turn") == "mine" and UiState.the.board.get("turn") == "theirs": Ui.game.buzz()
 	UiState.the.change({ &"board": board })
 
-func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and controls: controls.let_go()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and controls: controls.let_go()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN: HeldMouse.set_away(what == NOTIFICATION_APPLICATION_FOCUS_OUT)
 
 func _process(delta: float) -> void:
 	if not scene: return

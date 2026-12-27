@@ -62,7 +62,7 @@ func render() -> Variant:
 	return Rows.group("Keys", [
 		SettingsPage.switch("Show keys on buttons", &"show_keys", "Small reminders of which key does the same as a button."),
 		rows,
-		ControlsSettings.list([["Mouse", "Look around"], ["Scroll", "Zoom"], ["Tap " + _walk_keys(), "Turn on the spot"], ["1 to 6", "Quick emotes"], ["Esc", "Menu"]]),
+		ControlsSettings.list([["Mouse", "Look around"], ["Scroll", "Zoom"], ["Press the wheel", "Show your cursor"], ["Tap " + _walk_keys(), "Turn on the spot"], ["1 to 6", "Quick emotes"], ["Esc", "Menu"]]),
 	], {
 		# Room for as many lines as it takes, so nothing moves when it says something else
 		&"about": H.text(_news, &"Muted", { &"custom_minimum_size": Vector2(0, 20 if Rows.is_wide() else 40), &"vertical_alignment": VERTICAL_ALIGNMENT_TOP }),
