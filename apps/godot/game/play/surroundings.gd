@@ -42,6 +42,13 @@ const PUT_UP: Dictionary[StringName, float] = {
 }
 const SPOOKY: Dictionary[StringName, float] = { &"pumpkins": 0.35, &"grinningTree": 1.8 }
 
+# How hard a gust has to be, from 0 to 1, to make someone brace themselves, and where to look for it, against `Wind.WAY`, in metres
+const GUST := 0.62
+const GUST_FROM := Vector3(-8.6, 0.4, -5.0)
+const WINDY: Array[String] = ["storm", "blizzard"]
+
+# How hard a gust blows at a spot right now, from 0 to 1, the same on every screen: `Wind.gust_at`, once there is one
+var gust_at := func(_place: Vector3) -> float: return 0.0
 # Called with the tree, the spot and the camp's nature
 var drop := Callable()
 var _camp: CampNow
@@ -64,6 +71,7 @@ func follow(happenings: Happenings) -> void:
 	happenings.show(&"leaf", _find_leaf if _camp.nature == "fall" or _camp.nature == "spring" else Callable())
 	happenings.show(&"puddle", _find_puddle if _camp.puddles() > WATER else Callable())
 	happenings.show(&"sea", _find_sea)
+	happenings.show(&"gust", _find_gust if _camp.weather in WINDY else Callable())
 	happenings.show(&"cooking", _find_food)
 	happenings.show(&"festive", _find_festive if Here.extras.in_season(_camp.season) else Callable())
 	happenings.show(&"spooky", _find_spooky if _camp.season == "halloween" and _camp.dark > SPOOKY_FROM else Callable())
@@ -123,6 +131,13 @@ func _find_sea(one: Avatar, _at: float) -> Happenings.Sight:
 	if out.length_squared() < 1.0: return null
 	out = out.normalized() * SEA
 	return _sight(one, Vector3(one.pose.x + out.x, 0.0, one.pose.z + out.y))
+
+
+# Whoever it is that turns to it only does so in the gust itself
+func _find_gust(one: Avatar, _at: float) -> Happenings.Sight:
+	if Causes.has_roof(one): return null
+	var blows := func(who: Avatar) -> Variant: return Causes.head(who) + GUST_FROM if gust_at.call(who.pose.place()) > GUST else null
+	return Happenings.Sight.new(one.pose.place() + GUST_FROM, blows)
 
 
 func _find_food(one: Avatar, _at: float) -> Happenings.Sight:

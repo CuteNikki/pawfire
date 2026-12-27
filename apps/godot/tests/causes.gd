@@ -187,6 +187,10 @@ func _finds_things() -> void:
 	is_true(sea != null and land.terrain_height(sea.at.x, sea.at.z) < 0.0, "from the beach they do")
 	_put(who, shore.x, shore.z, Vector3.ZERO)
 	is_true(around._find_sea(who, 0.0) == null, "but nobody turns around for it")
+	var gust := around._find_gust(who, 0.0)
+	is_true(gust.find.call(who) == null, "nobody braces themselves without a gust")
+	around.gust_at = func(_place: Vector3) -> float: return 1.0
+	is_true(gust.find.call(who) != null, "but they do in one")
 	Avatar.puddles = Puddles.new()
 	await Avatar.puddles.make(land, Pause.new(INF))
 	var puddle := Avatar.puddles.all[0]

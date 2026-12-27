@@ -54,6 +54,10 @@ const KINDS := {
 	&"sunset": { share = 0.6, little = true, far = INF, every = 34.0, lasts = Vector2(5.0, 11.0), weight = 1, ways = [
 		[0.6, &"", &"wonder"], [0.3, &"", &"glad"], [0.1, &"points", &"wonder"],
 	] },
+	# Only while it blows hard enough
+	&"gust": { share = 0.6, little = true, far = INF, every = 13.0, lasts = Vector2(1.6, 3.2), weight = 1, ways = [
+		[0.6, &"braces", &"grumbles"], [0.2, &"ducks", &"spooked"], [0.2, &"", &"startled"],
+	] },
 	&"stars": { share = 0.5, little = true, far = INF, every = 38.0, lasts = Vector2(3.5, 8.0), weight = 1, ways = [
 		[0.8, &"", &"wonder"], [0.2, &"points", &"wonder"],
 	] },
