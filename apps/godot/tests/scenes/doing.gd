@@ -17,6 +17,7 @@ class Someone:
 	var lamp: Lamp
 	var angler: Angler
 	var skewer: Skewer
+	var thrower: Thrower
 
 var lamps := Lamps.new()
 var everyone: Array[Someone] = []
@@ -43,7 +44,6 @@ func _ready() -> void:
 	add_child(ground)
 	add_child(lamps)
 	lamps.set_shadows("simple")
-	lamps.lamp_light.shadow_caster_mask &= ~Animal.HAS_LIGHT
 	var places: Array = [[0, 0, 0]] + spec.get("others", [])
 	for place: Array in places: join(feet + Vector3(place[0], 0, place[1]), me.yaw + place[2])
 	left = spec.get("does", [])
@@ -66,6 +66,8 @@ func join(at: Vector3, yaw: float) -> void:
 	lamps.add(one.lamp.light)
 	one.angler = Angler.new(one.animal)
 	one.skewer = Skewer.new(one.animal)
+	one.thrower = Thrower.new(one.animal)
+	add_child(one.thrower)
 	add_child(one.angler)
 	add_child(one.skewer)
 	if everyone.is_empty() and spec.get("counts"):
@@ -90,6 +92,7 @@ func step(seconds: float) -> void:
 	for one in everyone:
 		one.lamp.update(seconds)
 		one.angler.update(seconds)
+		one.thrower.update(seconds)
 		one.skewer.update(seconds, now * 1000.0, false, animals)
 	var eyes := everyone[0].animal.position + Vector3.UP * 0.85
 	lamps.update(seconds, eyes)

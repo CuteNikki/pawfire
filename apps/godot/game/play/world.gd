@@ -88,6 +88,7 @@ func _init(its_session: Session) -> void:
 	everyone[""] = me
 	for part: Node in [heaven, lamps, me, snowballs, orbit, portraits, finds, maps]: add_child(part)
 	above.add(me.tag)
+	_wet_rod(me.angler)
 	player = Player.new(self)
 	view = MenuView.new(self)
 	orbit.spun.connect(func(angle: float) -> void: player.yaw += angle)
@@ -136,6 +137,7 @@ func travel(size: String, seed_number: int) -> void:
 	heaven.feet.plants = next.nature.growing
 	heaven.feet.footprints = next.nature.footprints
 	Avatar.puddles = next.nature.puddles
+	DroppedStick.puddles = next.nature.puddles
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
@@ -236,6 +238,13 @@ func _add_other(one: Dictionary) -> void:
 	everyone[one.id] = other
 	add_child(other)
 	above.add(other.tag)
+	_wet_rod(other.angler)
+
+# What someone's line does to the water
+func _wet_rod(angler: Angler) -> void:
+	angler.splashed.connect(func(at: Vector3, size: float) -> void: scene.nature.splashes.plop(at.x, at.z, size))
+	angler.rippled.connect(func(at: Vector3, wide: float) -> void: scene.nature.splashes.ring(at.x, at.z, wide))
+	angler.sprayed.connect(func(at: Vector3, count: int, speed: float) -> void: scene.nature.splashes.spray(at, count, speed))
 
 func _remove_other(id: String) -> void:
 	_waiting = _waiting.filter(func(one: Dictionary) -> bool: return one.id != id)
@@ -416,8 +425,13 @@ func stop() -> void:
 
 # --- Snowballs
 
+# What there is to hit for a part of the year only
+func _things() -> Array[Prop]:
+	if Here.extras: return Here.extras.in_season(StringName(session.season()))
+	return Extras.NONE
+
 func throw(id: String, from: Vector3, velocity: Vector3) -> void:
-	snowballs.add(id, from, velocity, Here.extras.in_season(StringName(session.season())))
+	snowballs.add(id, from, velocity, _things())
 
 func _hit(to: String) -> void:
 	session.hit(to)
@@ -609,7 +623,7 @@ func _use_paws(seconds: float) -> void:
 		one.skewer.update(seconds, time, has_no_paws or one.angler.phase != &"", animals)
 		one.lamp.update(seconds)
 	snowballs.update(seconds, session.you, everyone)
-	snowballs.preview(player.aimed() if me.thrower.is_ready and not view.is_posing() else {})
+	snowballs.preview(player.aimed() if me.thrower.is_ready and not view.is_posing() else {}, _things())
 
 # Looks at the board while the player plays
 func _lean_over(seconds: float) -> void:

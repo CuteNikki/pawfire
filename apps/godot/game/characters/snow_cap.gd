@@ -65,7 +65,8 @@ func face() -> Array[StringName]:
 	if _time > CALM - 0.15: return [&"happy", &"grin"]
 	if _time > SHAKE: return [&"squeezed", &"smile"]
 	if _chance < 0.4: return [&"happy", &"laugh"]
-	return [&"up", &"oh"] if _chance < 0.75 else [&"up", &"pout"]
+	if _chance < 0.75: return [&"up", &"oh"]
+	return [&"up", &"pout"]
 
 
 ## Changes the pose. Whoever doesn't stand only moves their head.
