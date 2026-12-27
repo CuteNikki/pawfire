@@ -623,7 +623,8 @@ func _use_paws(seconds: float) -> void:
 		one.skewer.update(seconds, time, has_no_paws or one.angler.phase != &"", animals)
 		one.lamp.update(seconds)
 	snowballs.update(seconds, session.you, everyone)
-	snowballs.preview(player.aimed() if me.thrower.is_ready and not view.is_posing() else {}, _things())
+	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
+	else: snowballs.preview({})
 
 # Looks at the board while the player plays
 func _lean_over(seconds: float) -> void:
