@@ -70,7 +70,7 @@ func type(session: Session, text: String) -> ChatInput:
 func go(session: Session, spot: Dictionary, yaw := 0.0) -> void:
 	var before := session.you
 	session.pose_now = func() -> Pose: return Pose.at(Vector3(spot.x, spot.y, spot.z), yaw)
-	session.connection.socket.close()
+	session.connection.line.close()
 	await until(func() -> bool: return session.phase == "reconnecting", "lost the connection")
 	await until(func() -> bool: return session.phase == "playing" and session.you != before, "and is back")
 	is_true(Pose.from(session.myself().pose).place().distance_to(Vector3(spot.x, spot.y, spot.z)) < 0.01, "at the same place")

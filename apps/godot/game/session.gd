@@ -222,6 +222,7 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	disconnect_all()
 	lobby.close()
+	Line.wait_for_closed()
 
 # Changes any of the properties above, all of them before anyone hears about it
 func update(changes: Dictionary) -> void:

@@ -29,22 +29,16 @@ const UNREACHABLE := "unreachable"
 # so what the server says about it right before that is never heard.
 const BY_MODERATOR := "They were sent out"
 const SENT_OUT := "sent-out"
-# How much can arrive between two frames: a few minutes of a full camp, for tabs in the background, which hardly get any
-const HOLDS := 1 << 22
-const HOLDS_PACKETS := 1 << 14
 
 var address: String
 # What goes along when the connection begins, which only the program has to say itself: who is signed in, and where from
 var headers: PackedStringArray
-var socket: WebSocketPeer
+var line: Line
 var tries := 0
 # When to try again, or 0
 var retry_at := 0.0
 var was_welcomed := false
 var has_greeted := false
-# When the last question was asked that isn't answered yet, or 0
-var pinged_at := 0.0
-var last_delay := -1.0
 
 func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers := PackedStringArray()) -> void:
 	hello = says
@@ -53,60 +47,44 @@ func _init(says: Callable, its_address := ServerAddress.socket_of(), its_headers
 	open()
 
 func send(event: Dictionary) -> void:
-	if is_open(): socket.send_text(JSON.stringify(event))
+	if is_open(): line.send(JSON.stringify(event))
 
-func is_open() -> bool: return socket != null and socket.get_ready_state() == WebSocketPeer.STATE_OPEN
+func is_open() -> bool: return line != null and line.state() == WebSocketPeer.STATE_OPEN
 
-# Asks the server for an answer, unless one is still on its way, for `delay` to say how long that takes
-func ping() -> void:
-	if pinged_at > 0 or not is_open(): return
-	pinged_at = ServerClock.here()
-	send({ type = "ping" })
-
-# How long the last answer took, in ms, or how long the next one has been taking if that's more. -1 until that's known.
-func delay() -> float:
-	if last_delay < 0 or pinged_at == 0: return last_delay
-	return maxf(last_delay, ServerClock.here() - pinged_at)
+# Asks the server for an answer, for `delay` to say how long that takes, in ms. That's -1 until it's known.
+func ping() -> void: if is_open(): line.ask()
+func delay() -> float: return line.delay() if line else -1.0
 
 # Without `failed` or anything else after it
 func close() -> void:
 	retry_at = 0
-	if socket: socket.close()
-	socket = null
+	if line: line.close()
+	line = null
 
 func open() -> void:
 	retry_at = 0
-	pinged_at = 0
-	last_delay = -1
 	has_greeted = false
-	socket = WebSocketPeer.new()
-	socket.inbound_buffer_size = HOLDS
-	socket.max_queued_packets = HOLDS_PACKETS
-	if not OS.has_feature("web"): socket.handshake_headers = headers
-	if socket.connect_to_url(address) != OK: closed(-1)
+	line = Line.new()
+	if not line.open(address, headers): closed(-1)
 
 func step() -> void:
 	if retry_at > 0 and ServerClock.here() >= retry_at: open()
-	if not socket: return
+	if not line: return
 	# Whoever hears something may close this, or open it again
-	var current := socket
-	current.poll()
-	var state := current.get_ready_state()
+	var current := line
+	var state := current.state()
 	if state == WebSocketPeer.STATE_OPEN and not has_greeted:
 		has_greeted = true
 		send(hello.call(was_welcomed))
-	var now := ServerClock.here()
-	while socket == current and current.get_available_packet_count() > 0:
-		var packet := current.get_packet()
-		hear(Protocol.read(packet, current.was_string_packet()), now)
-	if socket == current and state == WebSocketPeer.STATE_CLOSED: closed(current.get_close_code(), current.get_close_reason())
+	for packet: Array in current.take():
+		if line != current: return
+		hear(Protocol.read(packet[0], packet[1]), packet[2])
+	if line == current and state == WebSocketPeer.STATE_CLOSED:
+		var ending := current.ending()
+		closed(ending[0], ending[1])
 
 func hear(event: Dictionary, now: float) -> void:
 	if event.is_empty(): return
-	if event.type == "pong":
-		if pinged_at > 0: last_delay = now - pinged_at
-		pinged_at = 0
-		return
 	if event.type == "welcome":
 		was_welcomed = true
 		tries = 0
@@ -119,7 +97,7 @@ func closed(code: int, why := "") -> void:
 		close()
 		failed.emit(reason)
 		return
-	socket = null
+	line = null
 	retry_at = ServerClock.here() + RETRIES[tries]
 	tries += 1
 	if tries == 1: lost.emit()
