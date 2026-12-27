@@ -121,8 +121,12 @@ Object.assign(CampStore.prototype, {
   async campModerators(camp: string) {
     return campModerators.filter((one) => one.camp === camp && accounts.has(one.account)).map(({ id, account }) => ({ id, account, name: nameOf(account), look: lookOf(account) }));
   },
-  async addCampModerator(this: any, camp: string, account: string) {
-    if (!campModerators.some((one) => one.camp === camp && one.account === account)) campModerators.push({ id: newId(), camp, account });
+  async addCampModerator(this: any, camp: string, account: string, most: number) {
+    const there = campModerators.filter((one) => one.camp === camp);
+    if (there.some((one) => one.account === account)) return 'there';
+    if (there.length >= most) return 'full';
+    campModerators.push({ id: newId(), camp, account });
+    return 'added';
   },
   async removeCampModerator(camp: string, account: string) { campModerators = campModerators.filter((one) => one.camp !== camp || one.account !== account); },
   async create(this: any, owner: string, details: any, sky: any) {
