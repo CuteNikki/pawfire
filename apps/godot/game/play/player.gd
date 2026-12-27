@@ -398,7 +398,7 @@ func find_neighbor() -> void:
 		var distance := Vector2(at.x - here.x, at.z - here.z).length()
 		var is_known: bool = id == neighbor.get("id")
 		if distance > (FAR if is_known else NEAR) or absf(at.y - here.y) > SAME_LEVEL or other.animal.emote == &"hug": continue
-		var food: Dictionary = other.skewer.ready if is_free and treat.get("from") == id else {}
+		var food: Dictionary = other.skewer.offers if is_free and treat.get("from") == id else {}
 		# Whoever holds something out to the player comes first
 		var rank := -1.0 if is_known and keeps_neighbor else (0.0 if food else distance)
 		if rank >= least: continue

@@ -73,7 +73,7 @@ func _init(look: Dictionary, its_name := "") -> void:
 	skewer = Skewer.new(animal)
 	thrower = Thrower.new(animal)
 	lamp = Lamp.new(animal, look)
-	for part: Node in [animal, angler, skewer, lamp]: add_child(part)
+	for part: Node in [animal, angler, skewer, thrower, lamp]: add_child(part)
 	tag = NameTag.new(its_name)
 	angler.showed.connect(_show_catch)
 
