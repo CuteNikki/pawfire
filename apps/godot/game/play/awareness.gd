@@ -56,6 +56,8 @@ const THANKS := 1.5
 const LITTLE: Array[StringName] = [&"waves", &"cheers", &"laughs", &"loves", &"dances", &"talks", &"throws", &"comes"]
 const CARES := 0.75
 const CARES_FOR := 12.0
+# How many of those who watch a dance bob along
+const BOBS := 0.35
 # Whoever goes faster than this, in m/s, has no time for what happens around them
 const STILL := 0.1
 # How often they look around, in seconds. What they look at already is followed all the time.
@@ -179,7 +181,7 @@ func _think(id: String, one: Avatar, people: Dictionary, seconds: float, looks: 
 		happenings.drop(id, _now)
 		return null
 	if looks: _look_around(id, one, people, mind)
-	var watches := _watch(id, mind, people, seconds)
+	var watches := _watch(id, one, mind, people, seconds)
 	# Whoever plays looks at the board
 	var board: Variant = boards.call(id)
 	var is_busy := board != null or one.skewer.phase or one.angler.phase or one.thrower.phase
@@ -303,7 +305,7 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 	mind.sight = best
 	mind.who = best_who
 
-func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
+func _watch(id: String, one: Avatar, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	if not mind.key: return false
 	var other: Avatar = people.get(mind.who)
 	if not other:
@@ -328,4 +330,7 @@ func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	var dance := other.animal.dance()
 	var which := dance.seed_ if dance else other.animal.count
 	_with(_note(mind.notice, SIGHTS[mind.sight][FEELING], at, SIGHTS[mind.sight][JOY]), mind.time, str(Rounds.seed_of([mind.who, which])))
+	if dance and one.pose.speed <= STILL and Rounds.chance_of([id, mind.who, dance.seed_, "bobs"]) < BOBS:
+		mind.notice.manner = &"bobs"
+		mind.notice.lasts = mind.time + mind.left
 	return true

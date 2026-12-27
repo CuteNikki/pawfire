@@ -5,6 +5,8 @@ extends RefCounted
 ## How long it takes to begin and to end, in seconds.
 const EASES := 0.35
 const LEAST := 0.01
+## How often a second someone bobs along with a dance.
+const BEATS := 1.9
 ## How far to the side, down and up an arm points, in radians, and how far aside it stays at least, for what's ahead and what's high up.
 const POINTS_ASIDE := 1.4
 const POINTS_DOWN := 0.5
@@ -37,6 +39,8 @@ static func play(manner: StringName, pose: Joints, time: float, lasts: float, wa
 		&"hops": _hop(pose, time, much, is_standing, has_free_paws)
 		&"sniffs": _sniff(pose, time, much, has_free_paws)
 		&"dips": _dip(pose, time, much, is_standing)
+		&"braces": _brace(pose, time, much, way.x, is_standing, has_free_paws)
+		&"bobs": _bob(pose, time, much, is_standing, has_free_paws)
 
 
 # Towards it, up on its toes
@@ -153,7 +157,7 @@ static func _hop(pose: Joints, time: float, much: float, is_standing: bool, has_
 # Nose up and ahead, for a bit more of that smell
 static func _sniff(pose: Joints, time: float, much: float, has_free_paws: bool) -> void:
 	var sniffs := maxf(0.0, sin(time * 17.0)) * (Poses.held(0.4, 1.1, time, 0.1) + Poses.held(1.6, 2.5, time, 0.1))
-	pose.look_nod = lerpf(pose.look_nod, -0.16, much * 0.7) - sniffs * 0.05 * liveliness()
+	pose.look_nod = lerpf(pose.look_nod, -0.24, much * 0.8) - sniffs * 0.05 * liveliness()
 	pose.head_ahead += much * 0.02
 	pose.chest_lean += much * 0.08 + sniffs * 0.02 * liveliness()
 	pose.tail_wag += sin(time * 6.0) * 0.3 * much
@@ -171,6 +175,37 @@ static func _dip(pose: Joints, time: float, much: float, is_standing: bool) -> v
 	pose.sway = lerpf(pose.sway, -0.06, much)
 	pose.left_arm = lerpf(pose.left_arm, 0.95 + dips * 0.25, much)
 	pose.right_arm = lerpf(pose.right_arm, 0.95, much)
+
+
+# Into the wind, wherever it comes from, and a little back with each push of it
+static func _brace(pose: Joints, time: float, much: float, way: float, is_standing: bool, has_free_paws: bool) -> void:
+	var push := sin(time * 9.0) * 0.03 * liveliness()
+	var into := much * (0.2 + push)
+	pose.chest_lean += into * cos(way) * 0.6
+	pose.chest_sway -= into * sin(way) * 0.6
+	pose.squash -= much * 0.05
+	pose.tail_flat = maxf(pose.tail_flat, much * 0.6)
+	if is_standing:
+		pose.lean += into * cos(way)
+		pose.sway -= into * sin(way)
+		pose.leg_spread += much * 0.12
+	if not has_free_paws: return
+	_raise_arm(pose, way > 0.0, much, 0.9, -0.5)
+	_raise_arm(pose, way <= 0.0, much, 0.7, 0.3)
+
+
+# Along with whoever dances there, in the knees
+static func _bob(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
+	var beat := time * BEATS * PI
+	var down := absf(sin(beat)) * much * liveliness()
+	var side := sin(beat) * much * liveliness()
+	pose.squash -= down * 0.05
+	pose.tilt += side * 0.09
+	pose.chest_sway += side * 0.05
+	pose.tail_wag += side * 0.35
+	if is_standing: pose.shift += side * 0.018
+	if not has_free_paws: return
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.45, -0.85 - down * 0.3)
 
 
 static func _tremble(pose: Joints, time: float, amount: float) -> void:

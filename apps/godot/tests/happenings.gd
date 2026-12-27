@@ -53,6 +53,7 @@ func run() -> void:
 	_is_crowded()
 	_is_calm()
 	_is_busy()
+	_bobs()
 
 func _watcher(step: float, late: float, count := PEOPLE) -> Watcher:
 	var one := Watcher.new()
@@ -166,6 +167,25 @@ func _is_busy() -> void:
 		is_equal(watcher.seen.is_empty(), "little" in Happenings.KINDS[kind], "%s while they hold food" % kind)
 		_free([watcher] as Array[Watcher])
 
+# Some of those who watch a dance bob along, the same ones on both screens
+func _bobs() -> void:
+	var bobs: Array[PackedStringArray] = []
+	for step: float in [1.0 / 75, 1.0 / 30]:
+		var watcher := _watcher(step, 0.0)
+		(watcher.people["person 0"] as Avatar).animal.play(&"dance", Choreography.new(77, BEGINS * 1000.0))
+		var found: Dictionary[String, bool] = {}
+		for i in ceili(8.0 / step):
+			watcher.go(BEGINS + i * step)
+			for id: String in watcher.people:
+				var notice: Notice = watcher.people[id].animal.notice
+				if notice and notice.manner == &"bobs": found[id] = true
+		var ids := PackedStringArray(found.keys())
+		ids.sort()
+		bobs.append(ids)
+		_free([watcher] as Array[Watcher])
+	is_true(bobs[0].size() > 0 and bobs[0].size() < PEOPLE / 2, "some bob along: %d" % bobs[0].size())
+	is_equal(bobs[1], bobs[0], "the same ones on both screens")
+
 # Of two things at once it's the same one on both screens, also when they heard of them the other way round
 func _is_in_order() -> void:
 	var watchers: Array[Watcher] = [_watcher(1.0 / 75, 0.0), _watcher(1.0 / 75, 0.0)]
@@ -179,7 +199,7 @@ func _is_in_order() -> void:
 
 # Nobody trembles or jumps for those who want less motion
 func _is_calm() -> void:
-	for manner: StringName in [&"leans", &"points", &"waves", &"hides", &"backs off", &"ducks", &"feels", &"hops", &"sniffs", &"dips"]:
+	for manner: StringName in [&"leans", &"points", &"waves", &"hides", &"backs off", &"ducks", &"feels", &"hops", &"sniffs", &"dips", &"braces", &"bobs"]:
 		var jumps: Array[float] = []
 		var trembles: Array[float] = []
 		for calm: bool in [false, true]:
@@ -197,7 +217,9 @@ func _is_calm() -> void:
 			is_true(jumps[0] > 0.05, "%s: off the ground" % manner)
 			is_equal(jumps[1], 0.0, "%s: stays there with less motion" % manner)
 		if manner in [&"hides", &"ducks"]: is_true(trembles[0] > 0.005, "%s: trembles" % manner)
-		is_equal(trembles[1], 0.0, "%s: doesn't tremble with less motion" % manner)
+		# Those two lean over and sway slowly
+		if manner in [&"braces", &"bobs"]: is_true(trembles[1] < maxf(trembles[0], 0.06), "%s: not more of it with less motion" % manner)
+		else: is_equal(trembles[1], 0.0, "%s: doesn't tremble with less motion" % manner)
 	for take: Callable in [Fidgets._hops, Fidgets._stamps, Fidgets._shakes_paws]:
 		var moves: Array[float] = []
 		for calm: bool in [false, true]:
