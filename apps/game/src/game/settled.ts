@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { HANGOUTS, type Point } from '@campfire/shared';
 
@@ -74,12 +75,44 @@ function prepare(shader: Parameters<THREE.Material['onBeforeCompile']>[0]) {
 }
 
 /**
- * Lets snow settle on whatever faces up, more and more of it. `steep` is how steep it can still lie, from 0 for
- * upright walls to 1 for only where it's flat.
+ * For something with flat sides, such as a rock: remembers as the `cap` of each corner how much it would face up if the shape
+ * was round. Snow then ends at one line around it, instead of covering some of its sides and leaving out others.
  */
-export const snowy = <Material extends THREE.Material>(material: Material, steep = 0.5) =>
-  changeShader(material, `snowy-${steep}`, (shader) => {
+export function rounded(geometry: THREE.BufferGeometry) {
+  const bare = new THREE.BufferGeometry();
+  bare.setAttribute('position', geometry.getAttribute('position'));
+  bare.setIndex(geometry.index);
+  const round = toCreasedNormals(mergeVertices(bare, 1e-3), Math.PI);
+  const normal = round.getAttribute('normal');
+  const cap = Float32Array.from({ length: normal.count }, (_, i) => normal.getY(i));
+  return geometry.setAttribute('cap', new THREE.BufferAttribute(cap, 1));
+}
+
+/**
+ * Lets snow settle on whatever faces up, more and more of it. `steep` is how steep it can still lie, from 0 for
+ * upright walls to 1 for only where it's flat. Shapes that are `rounded` have to say so.
+ */
+export const snowy = <Material extends THREE.Material>(material: Material, steep = 0.5, isRounded = false) =>
+  changeShader(material, `snowy-${steep}-${isRounded}`, (shader) => {
     prepare(shader);
+    if (isRounded) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float cap;\nvarying float capped;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\ncapped = cap;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float capped;')
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+      if (snowCover > 0.0) {
+        // Not so rough that there are holes in it, or patches next to it
+        float rough = settledNoise(settledAt.xz * 2.6 + settledAt.y * 1.7) * 0.3 + settledNoise(settledAt.xz * 7.0) * 0.07;
+        float least = mix(1.25, ${steep.toFixed(2)}, snowCover) + rough - 0.2;
+        diffuseColor.rgb = mix(diffuseColor.rgb, snowColor, settledAbove(capped - least));
+      }`,
+        );
+      return;
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>

@@ -19,7 +19,7 @@ import { Rustle } from './rustle';
 import { seeThrough, type Air } from './scatter';
 import { Scenery } from './scenery';
 import { Sea } from './sea';
-import { melt, snowy } from './settled';
+import { melt, rounded, snowy } from './settled';
 import { sharedTime } from './shared-time';
 import { makeShelter } from './shelter';
 import { makeSign } from './sign';
@@ -229,8 +229,8 @@ function shapeOf(triangles: readonly number[]) {
 }
 
 function makeRocks(air: Air) {
-  const material = seeThrough(snowy(toon({ color: STONE })), air, CLEARS.floors.closest);
-  return ROCKS.map((triangles, shape) => standing('rock', shapeOf(triangles), material, '#d8c9b4', { shape }));
+  const material = seeThrough(snowy(toon({ color: STONE }), 0.5, true), air, CLEARS.floors.closest);
+  return ROCKS.map((triangles, shape) => standing('rock', rounded(shapeOf(triangles)), material, '#d8c9b4', { shape }));
 }
 
 /** `index` counts those of the same kind, for no two to be the same. */
