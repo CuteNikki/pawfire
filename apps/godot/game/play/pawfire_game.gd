@@ -93,6 +93,7 @@ func _fetch_picture(address: String, then: Callable) -> void:
 		var answer: Array = await request.request_completed
 		var image := Image.new()
 		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == HTTPClient.RESPONSE_OK and image.load_png_from_buffer(answer[3]) == OK:
+			image.generate_mipmaps()
 			_pictures[address] = ImageTexture.create_from_image(image)
 			if then.is_valid(): then.call()
 	request.queue_free()

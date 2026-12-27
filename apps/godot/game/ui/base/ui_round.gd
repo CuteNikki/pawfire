@@ -40,19 +40,27 @@ func _draw() -> void:
 	var picture := Ui.game.picture_of(look, queue_redraw)
 	if picture: draw_round(self, picture, middle, inner)
 
-# A picture, cut to a circle
+# A picture, cut to a circle, whose edge fades out over a pixel, or it would have steps
 static func draw_round(on: CanvasItem, picture: Texture2D, middle: Vector2, reach: float) -> void:
 	const CORNERS := 48
+	const EDGE := 0.5
 	# Those of a sheet are only a part of it
 	var part := Rect2(0, 0, 1, 1)
 	if picture is AtlasTexture:
 		var sheet: Texture2D = picture.atlas
 		part = Rect2(picture.region.position / sheet.get_size(), picture.region.size / sheet.get_size())
 		picture = sheet
-	var points := PackedVector2Array()
-	var places := PackedVector2Array()
+	var points: PackedVector2Array = [middle]
+	var places: PackedVector2Array = [part.get_center()]
+	var colors: PackedColorArray = [Color.WHITE]
+	var triangles := PackedInt32Array()
 	for i in CORNERS:
 		var way := Vector2.from_angle(TAU * i / CORNERS)
-		points.append(middle + way * reach)
-		places.append(part.position + (Vector2(0.5, 0.5) + way / 2) * part.size)
-	on.draw_colored_polygon(points, Color.WHITE, places, picture)
+		points.append_array([middle + way * (reach - EDGE), middle + way * (reach + EDGE)])
+		var place := part.get_center() + way / 2 * part.size
+		places.append_array([place, place])
+		colors.append_array([Color.WHITE, Color(1, 1, 1, 0)])
+		var inside := 1 + i * 2
+		var next := 1 + (i + 1) % CORNERS * 2
+		triangles.append_array([0, inside, next, inside, inside + 1, next, next, inside + 1, next + 1])
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), triangles, points, colors, places, PackedInt32Array(), PackedFloat32Array(), picture.get_rid())

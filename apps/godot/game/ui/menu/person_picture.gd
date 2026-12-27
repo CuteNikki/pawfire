@@ -11,6 +11,8 @@ func _init() -> void:
 	size_flags_horizontal = SIZE_SHRINK_CENTER
 	size_flags_vertical = SIZE_SHRINK_CENTER
 	mouse_filter = MOUSE_FILTER_IGNORE
+	# Discord's are a lot larger than they are shown
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func _ready() -> void: UiState.the.changed.connect(_follow)
 func _exit_tree() -> void: UiState.the.changed.disconnect(_follow)
