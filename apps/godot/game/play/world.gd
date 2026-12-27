@@ -4,6 +4,8 @@ extends Node3D
 
 # From this many others on it's a crowd, where names far away would only cover each other
 const CROWD := 16
+# What nobody can tell from every frame is only done this often, in seconds: always, on a screen that shows 60 of them a second
+const OFTEN := 1.0 / 75
 # A frame never counts for more than this, so a pause doesn't end in a leap
 const LONGEST_FRAME := 0.05
 # How many ms of a frame there are for making the characters of those who are here already
@@ -84,6 +86,9 @@ var _visitor_of: Dictionary[String, Visitor] = {}
 var _others_in_view: Array[Plane] = []
 var _storm_shape := -1
 var _points_at_board := false
+# Seconds since everyone last looked around, and since what there is to hear was last looked for
+var _noticing_owed := OFTEN
+var _hearing_owed := OFTEN
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -570,7 +575,10 @@ func _process(delta: float) -> void:
 	_look(seconds)
 	if _soon: _do_soon(now)
 	_join_paws()
-	awareness.update(seconds, session.now(), everyone, scene.boards.watched_by)
+	_noticing_owed += seconds
+	if _noticing_owed >= OFTEN:
+		awareness.update(_noticing_owed, session.now(), everyone, scene.boards.watched_by)
+		_noticing_owed = 0.0
 	Avatar.rain = heaven.weather_now.rain
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
@@ -665,14 +673,20 @@ func _use_paws(seconds: float) -> void:
 	var animals: Array[Animal] = []
 	for one: Avatar in everyone.values(): animals.append(one.animal)
 	for one: Avatar in everyone.values():
-		var is_other := one != me
-		if is_other: one.lamp.reach(seconds, one.has_no_paws())
+		var passed := seconds
+		if one is RemoteAvatar:
+			# What they hold only moves along with them
+			one.holding_owed += seconds
+			if one.rests: continue
+			passed = one.holding_owed
+			one.holding_owed = 0.0
+			one.lamp.reach(passed, one.has_no_paws())
 		var has_no_paws := one.has_no_paws()
-		one.thrower.update(seconds, has_no_paws)
+		one.thrower.update(passed, has_no_paws)
 		if one.angler.is_fishing and (one.pose.speed > 0.1 or not one.pose.grounded): one.angler.stop()
-		one.angler.update(seconds, has_no_paws)
-		one.skewer.update(seconds, time, has_no_paws or one.angler.phase != &"", animals)
-		one.lamp.update(seconds)
+		one.angler.update(passed, has_no_paws)
+		one.skewer.update(passed, time, has_no_paws or one.angler.phase != &"", animals)
+		one.lamp.update(passed)
 	snowballs.update(seconds, session.you, everyone)
 	if me.thrower.is_ready and not view.is_posing(): snowballs.preview(player.aimed(), _things())
 	else: snowballs.preview({})
@@ -773,6 +787,10 @@ func _find_walkers(seconds: float) -> void:
 # What there is to hear around the player
 func _listen(seconds: float) -> void:
 	Sounds.listen(me.at(), orbit.yaw)
+	_hearing_owed += seconds
+	if _hearing_owed < OFTEN: return
+	seconds = _hearing_owed
+	_hearing_owed = 0.0
 	for id: String in everyone:
 		var one: Avatar = everyone[id]
 		one.hear_all()

@@ -4,10 +4,13 @@ extends Avatar
 
 # How far shadows can fall into the picture from outside of it: those of fires and lamps are long at night
 const AWAY := 14.0
-# How many seconds may pass until someone moves again: out of the picture, and further away than so many metres
+# How many seconds may pass until someone moves their limbs again: out of the picture, and by how far away they are, in metres, usually
+# and in a crowd. Where they are is always up to date. A screen that shows 60 frames a second never leaves one out up to FAR.
 const UNSEEN := 1.0 / 8
-const FAR := 22.0
-const SLOW := 1.0 / 24
+const NEAR := { usual = 7.0, crowded = 4.0 }
+const QUICK := 1.0 / 75
+const FAR := { usual = 22.0, crowded = 12.0 }
+const SLOW := 1.0 / 32
 # What they do is seen this much later than where they are, in ms
 const EMOTES_WAIT := 50.0
 # Those of what they hold that would have a shadow, if they were closer, and how often to look for them, in ms
@@ -18,8 +21,11 @@ var id := ""
 var motion: RemoteMotion
 # Whether they're far away behind the camera, where not even their shadow matters
 var is_away := false
-# Seconds that passed since they last moved a limb
-var _owed := 0.0
+# Whether they only stand around in this frame, with every limb where it was, and seconds since what they hold last moved
+var rests := false
+var holding_owed := 0.0
+# Seconds that passed since they last moved a limb. They begin anywhere, for not all of them to do so in the same frame.
+var _owed := randf() * SLOW
 # Whether what they hold has no shadow, as they are too far away for that, and when to look for something new among it
 var _is_bare := false
 var _looks_at := 0.0
@@ -75,9 +81,13 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 	var has_label := fade_label(away, is_crowded)
 	_owed += seconds
 	# From far away nobody sees every little move, but where they are matters
-	var every := UNSEEN if not is_seen else (SLOW if distance > FAR else 0.0)
-	if _owed < every and not _pending:
-		if to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw: place(to)
+	var room := &"crowded" if is_crowded else &"usual"
+	var every := UNSEEN if not is_seen else (SLOW if distance > FAR[room] else (QUICK if distance > NEAR[room] else 0.0))
+	rests = _owed < every and not _pending
+	if rests:
+		if to.x != pose.x or to.y != pose.y or to.z != pose.z or to.yaw != pose.yaw:
+			place(to)
+			rests = false
 		return has_label
 	var passed := _owed
 	_owed = 0.0
