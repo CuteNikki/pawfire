@@ -180,6 +180,8 @@ func set_muted(id: String, name: String, on: bool) -> void: session.voices.set_m
 func set_volume(id: String, percent: int) -> void: session.voices.set_volume(id, percent)
 func volume_of(id: String) -> int: return session.voices.volume_of_player(id)
 func set_talking(on: bool, channel := &"near") -> void: world.set_talking(on, channel)
+func press_talk(channel: StringName, is_down: bool) -> void: world.voice.press(channel, is_down)
+func loudness_in_party(id: String) -> float: return world.voice.in_party[id].level if id in world.voice.in_party else -1.0
 func microphones() -> Array: return world.microphones()
 func try_microphone(on: bool) -> bool: return await world.try_microphone(on)
 func microphone_level() -> float: return world.microphone_level()
