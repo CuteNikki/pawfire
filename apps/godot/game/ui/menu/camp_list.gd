@@ -78,7 +78,7 @@ func render() -> Variant:
 		own,
 		H.column([
 			H.label("Open camps", &"BoldLarge"),
-			open.map(func(camp: Dictionary) -> Dictionary: return _row(camp, false)) if answer else H.panel(&"Muted", null, { &"custom_minimum_size": Vector2(0, 86) }),
+			open.map(func(camp: Dictionary) -> Dictionary: return _row(camp, false)) if answer else H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 86) }),
 		]),
 		H.column([
 			H.label("Join with a code", &"BoldLarge"),

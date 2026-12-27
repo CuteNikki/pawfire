@@ -4,6 +4,10 @@ class_name ChatLinesView
 const NAMES: Array[StringName] = [&"name-orange", &"name-green", &"name-violet", &"name-blue", &"name-pink"]
 const FACE := 32.0
 const GAP := 6
+# Bubbles that are less than this apart in width end at about the same place, in pixels: as much as a round corner takes
+const ALIKE := 20.0
+# How much of a message there is in its bubble
+const MOST_LINES := 3
 # What only some can read. The icons are those of the text field, as not everyone sees the colors apart.
 const CIRCLES := {
 	party = { icon = &"headset", ink = &"party-foreground", panel = &"SaidParty", bubble = &"BubbleParty" },
@@ -66,8 +70,8 @@ static func _panel_note(line: Dictionary, width: float) -> Dictionary:
 	var is_news: bool = line.tone == "news"
 	var ink := &"destructive" if line.tone == "error" else &"muted-foreground"
 	var set_on := { &"theme_override_colors/default_color": Ui.color(&"foreground" if is_news else ink), &"size_flags_horizontal": Control.SIZE_SHRINK_CENTER }
-	var words := H.row([_note_icon(line, ink), rich(words_of(line.parts), _plain(line.parts), width - 60, &"Note", true, set_on)], 6, { &"alignment": BoxContainer.ALIGNMENT_BEGIN if line.title else BoxContainer.ALIGNMENT_CENTER })
-	var all := H.column([H.label(line.title, &"Bold") if line.title else null, words], 0)
+	var words := H.row([_note_icon(line, ink), rich(words_of(line.parts), _plain(line.parts), width - (20 if ICONS.has(line.tone) else 0), &"Note", true, set_on)], 6, { &"alignment": BoxContainer.ALIGNMENT_BEGIN if line.title else BoxContainer.ALIGNMENT_CENTER })
+	var all := H.column([H.label(line.title, &"Bold") if line.title else null, words], -2 if line.title else 0)
 	return H.panel(&"News", all) if is_news else H.room(Vector4(8, 0, 8, 0), all)
 
 # --- On top of the world, up to `width` wide. The bubbles of one person are next to their face.
@@ -77,7 +81,7 @@ static func in_world(group: Dictionary, width: float) -> Dictionary:
 	var is_top := Ui.device == &"touch"
 	if not first.from:
 		var ink: StringName = { error = &"white", news = &"foreground" }.get(first.tone, &"tag-foreground")
-		var note := H.row([_note_icon(first, ink), rich(words_of(first.parts), _plain(first.parts), width - FACE - GAP - 50, &"Note", true, { &"theme_override_colors/default_color": Ui.color(ink) })], 6)
+		var note := H.row([_note_icon(first, ink), rich(words_of(first.parts), _plain(first.parts), width - FACE - GAP - 32 - (20 if ICONS.has(first.tone) else 0), &"Note", true, { &"theme_override_colors/default_color": Ui.color(ink) })], 6)
 		return H.keyed(group.key, H.row([
 			LookPicture.of(first.who.look, FACE) if first.who else H.of(Control, { &"custom_minimum_size": Vector2(FACE, 0) }),
 			H.panel({ error = &"BubbleWarning", news = &"News" }.get(first.tone, &"BubbleNote"), H.column([H.label(first.title, &"Bold", { &"theme_override_colors/font_color": Ui.color(ink) }) if first.title else null, note], 0)),
@@ -86,10 +90,51 @@ static func in_world(group: Dictionary, width: float) -> Dictionary:
 	face[&"set"][&"size_flags_vertical"] = 0 if is_top else Control.SIZE_SHRINK_END
 	return H.keyed(group.key, H.row([
 		face,
-		H.column(group.lines.map(_bubble.bind(first, width - FACE - GAP - 28)), 2),
+		H.column(_bubbles(group.lines, width - FACE - GAP - 32), 2),
 	], GAP))
 
-static func _bubble(line: Dictionary, first: Dictionary, width: float) -> Dictionary:
-	var kind: StringName = CIRCLES[line.tone].bubble if CIRCLES.has(line.tone) else &"Bubble"
-	var inner := [_name(line) if line == first else null, rich(words_of(line.parts), _plain(line.parts), width, &"Chat")]
-	return H.keyed(line.key, H.panel(kind, H.column(inner, 0), { &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN }))
+# They point to the face, and are joined on that side. On the other side they are wherever both reach (joined.ts).
+static func _bubbles(lines: Array, width: float) -> Array:
+	var widths := lines.map(func(line: Dictionary) -> float:
+		var wide := _wide(_plain(line.parts), UiTheme.TEXT * Ui.text_scale)
+		if line == lines[0]: wide = maxf(wide, _wide(line.from.name, UiTheme.TEXT) + (_wide(line.title, UiTheme.TEXT_SMALL) + 24 if CIRCLES.has(line.tone) else 0.0))
+		return minf(wide, width))
+	var reaches := func(i: int, other: int) -> bool: return other >= 0 and other < widths.size() and widths[other] > widths[i] - ALIKE
+	var is_top := Ui.device == &"touch"
+	var last := lines.size() - 1
+	return range(lines.size()).map(func(i: int) -> Dictionary:
+		var line: Dictionary = lines[i]
+		var kind: StringName = CIRCLES[line.tone].bubble if CIRCLES.has(line.tone) else &"Bubble"
+		# Top left, top right, bottom right, bottom left
+		var are_joined := [i > 0 or is_top, reaches.call(i, i - 1), reaches.call(i, i + 1), not is_top or last > 0]
+		var parts := _short(line.parts, width)
+		var inner := [_name(line) if i == 0 else null, rich(words_of(parts), _plain(parts), width, &"Chat")]
+		return H.keyed(line.key, H.of(FadesOut, { &"at": line.at + ChatBox.STAYS, &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN }, H.panel(kind, H.column(inner, 0), { &"theme_override_styles/panel": _shape(kind, are_joined) }))))
+
+static func _wide(text: String, size: float) -> float: return UiFonts.of(&"sans", 700).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
+
+# The box of a kind of bubble, with small corners where it's joined
+static var _shapes := {}
+static func _shape(kind: StringName, are_joined: Array) -> StyleBoxFlat:
+	var by := [Ui.root.theme, kind, are_joined]
+	if not _shapes.has(by):
+		var box: StyleBoxFlat = Ui.root.theme.get_stylebox(&"panel", kind).duplicate()
+		for corner in 4: if are_joined[corner]: box.set_corner_radius(corner, UiTheme.RADIUS_SMALL)
+		_shapes[by] = box
+	return _shapes[by]
+
+# No more of it than a few lines, as it's in the way of the world. All of it is in the panel.
+static func _short(parts: Array, width: float) -> Array:
+	var size := roundi(UiTheme.TEXT * Ui.text_scale)
+	var font := UiFonts.of(&"sans", 700)
+	var most := font.get_height(size) * (MOST_LINES + 0.5)
+	var fits := func(text: String) -> bool: return font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, size).y <= most
+	var words := _plain(parts)
+	if fits.call(words): return parts
+	var from := 0
+	var to := words.length()
+	while to - from > 1:
+		@warning_ignore("integer_division") var middle := (from + to) / 2
+		if fits.call(words.left(middle) + "..."): from = middle
+		else: to = middle
+	return [{ text = words.left(from).strip_edges() + "...", mention = false }]

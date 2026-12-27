@@ -18,7 +18,7 @@ func _let_in(id: String) -> bool:
 	return await _read()
 
 func render() -> Variant:
-	var rows: Array = [Rows.inset(H.panel(&"Muted", null, { &"custom_minimum_size": Vector2(0, 40) }))]
+	var rows: Array = [Rows.inset(H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 40) }))]
 	if _list != null: rows = _list.map(func(one: Dictionary) -> Dictionary: return People.row(one, {
 		&"status": "Guest, for a day" if one.get("isGuest") else "", &"buttons": People.short("Let in", run.bind(_let_in.bind(one.id))),
 	})) if _list else [People.nobody("Everyone can come.")]

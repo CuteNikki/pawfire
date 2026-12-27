@@ -12,7 +12,7 @@ static func _look_of(id: String) -> Dictionary:
 	return {}
 
 static func _two_lines(title: String, more: String, about: String) -> Dictionary:
-	return H.column([H.row([H.label(title, &"Bold"), H.label(more, &"", { &"size_flags_horizontal": H.FILL }) if more else null], 4), H.label(about, &"Small", { &"size_flags_horizontal": H.FILL })], -1)
+	return H.column([H.row([H.label(title, &"Bold"), H.label(more, &"", { &"size_flags_horizontal": H.FILL }) if more else null], 4), H.label(about, &"Small", { &"size_flags_horizontal": H.FILL })], 0)
 
 static func _inner(one: Dictionary) -> Dictionary:
 	match one.kind:
@@ -26,5 +26,5 @@ static func _inner(one: Dictionary) -> Dictionary:
 
 static func list(found: Array[Dictionary], picked: int, on_pick: Callable) -> Dictionary:
 	return UiScroll.around(range(found.size()).map(func(i: int) -> Dictionary:
-		return H.button("", &"ItemOn" if i == picked else &"Item", on_pick.bind(found[i]), { &"focus_mode": Control.FOCUS_NONE, &"seen": i == picked }, _inner(found[i]))
+		return H.button("", &"SuggestionOn" if i == picked else &"Suggestion", on_pick.bind(found[i]), { &"focus_mode": Control.FOCUS_NONE, &"seen": i == picked }, _inner(found[i]))
 	), 2)

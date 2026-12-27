@@ -7,6 +7,7 @@ extends RefCounted
 #   who: whom it's about, for the game to say so next to their face. The same, or empty.
 #   title: what goes above what the game says, or next to the name of whoever wrote it, such as "whispers to you"
 #   parts: see Mentions
+#   at: when it was said, in what Time.get_ticks_msec() counts
 #   tone: "whisper", "party", "error", "news", "joined", "left", or "" for everything else
 
 # How many lines the chat keeps
@@ -41,7 +42,7 @@ func add(from: Dictionary, title: String, tone: String, text: String) -> void:
 func add_parts(from: Dictionary, who: Dictionary, title: String, tone: String, parts: Array[Dictionary]) -> void:
 	# The game says the same thing only once, however often it's asked for
 	if not from and not title and lines and not lines[-1].from and not lines[-1].title and lines[-1].parts == parts: lines.pop_back()
-	lines.append({ key = next_key, from = from, who = who, title = title, parts = parts, tone = tone })
+	lines.append({ key = next_key, from = from, who = who, title = title, parts = parts, tone = tone, at = Time.get_ticks_msec() })
 	next_key += 1
 	if lines.size() > MOST: lines.pop_front()
 	session.changed.emit(&"chat")

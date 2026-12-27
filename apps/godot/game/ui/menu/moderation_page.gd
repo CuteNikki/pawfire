@@ -60,7 +60,7 @@ func _report(report: Dictionary) -> Dictionary:
 		&"status": "%sReported by %s, %s" % ["Guest. " if report.isGuest else "", report.by, ModerationCalls.moment_of(report.at)],
 		&"buttons": People.short("Done", _does.bind(Ui.game.close_report.bind(report.id))),
 		&"below": [
-			H.panel(&"Muted", H.column([
+			H.panel(&"MutedBox", H.column([
 				H.text(_reason(report), &"Bold"), H.text(facts, &"Muted"), report.lines.map(func(line: String) -> Dictionary: return H.text('"%s"' % line)), ReportSound.of(report),
 			], 4)),
 			People.buttons([

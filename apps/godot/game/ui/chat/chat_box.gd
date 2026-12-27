@@ -6,16 +6,15 @@ extends UiView
 # How many lines show while it isn't open. On phones there's less room.
 const RECENT := 5
 const RECENT_TOUCH := 3
-# They fade once nothing has been said for this long, in seconds
-const FADE_AFTER := 12.0
-const FADES := 0.5
+# Each of them goes this long after it was said, however often the chat is opened and closed meanwhile, in ms. What's older only
+# shows in the open chat.
+const STAYS := 12_000
 const WIDTH := 384.0
 const HIGHEST := 448.0
+# For the bar of what scrolls, at the right
+const BAR := 12
 # How much of a phone its keyboard leaves free
 const ABOVE_KEYBOARD := 0.48
-
-# The last line that has shown already, in the menu or at the camp before
-static var shown_up_to := -1
 
 signal opened(on: bool)
 
@@ -26,37 +25,24 @@ var _picked := 0
 var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
-var _faded_at := -1
-var _fade: Tween
 var _wait := Timer.new()
 
 func mounted() -> void:
 	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase")
 	watch_screen()
 	_follow(UiState.the.changed, _hear)
-	_faded_at = shown_up_to
 	_wait.one_shot = true
-	_wait.timeout.connect(_fade_out)
+	_wait.timeout.connect(rerender)
 	add_child(_wait)
 
-func _last() -> int: return UiState.the.chat[-1].key if UiState.the.chat else -1
+func _hear(name: StringName) -> void: if name == &"chat_opened": open()
 
-func _hear(name: StringName) -> void:
-	if name == &"chat_opened": open()
-	if name != &"chat" or is_open: return
-	shown_up_to = _last()
-	if _fade: _fade.kill()
-	modulate.a = 1
-	_wait.start(FADE_AFTER)
-
-func _fade_out() -> void:
-	if is_open: return
-	_fade = create_tween()
-	_fade.tween_property(self, ^"modulate:a", 0.0, 0.0 if Ui.is_calm else FADES)
-	_fade.tween_callback(func() -> void:
-		_faded_at = _last()
-		modulate.a = 1
-		rerender())
+# The last lines that are still to be seen while it's closed. Looks again once the first of them has to go.
+func _recent() -> Array:
+	var now := Time.get_ticks_msec()
+	var recent := UiState.the.chat.slice(-(RECENT_TOUCH if Ui.device == &"touch" else RECENT)).filter(func(line: Dictionary) -> bool: return now < line.at + STAYS)
+	if recent: _wait.start((recent[0].at + STAYS - now) / 1000.0 + 0.01)
+	return recent
 
 # --- Open and closed
 
@@ -64,8 +50,6 @@ func open(text := "") -> void:
 	if text: _text = text
 	if not is_open:
 		is_open = true
-		if _fade: _fade.kill()
-		modulate.a = 1
 		Ui.lend_cursor(self)
 		ChatTalk.pick_reader()
 		opened.emit(true)
@@ -76,12 +60,9 @@ func open(text := "") -> void:
 func close() -> void:
 	if not is_open: return
 	is_open = false
-	shown_up_to = _last()
-	_faded_at = -1
 	# It's gone with the next frame, unless someone opens the chat again before that
 	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
-	_wait.start(FADE_AFTER)
 	opened.emit(false)
 	rerender()
 
@@ -113,6 +94,11 @@ func _typed() -> String: return _text.left(_field.caret_column) if is_instance_v
 func _suggested() -> Array[Dictionary]:
 	if not is_open or _closed_for == _text: return []
 	return ChatTalk.suggest(_typed()).slice(0, Suggestions.MOST)
+
+# The keyboard of a phone sends no keys, so the suggestions haven't had a say in it there
+func _on_sent() -> void:
+	var found := _suggested()
+	if not found or not _enter(found[mini(_picked, found.size() - 1)]): _submit()
 
 func _submit() -> void: _write(ChatTalk.send(_text))
 func _complete(picked: Dictionary) -> void: _write(ChatTalk.complete(picked, _typed(), _text.substr(_typed().length())))
@@ -172,9 +158,9 @@ func _form(is_alone: bool) -> Dictionary:
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
 		_reader() if not needs else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
-			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
+			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"custom_minimum_size": Vector2(0, 32), &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party else "Say something, or / for more",
-		}, null, { &"typed": _type, &"sent": _submit, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
+		}, null, { &"typed": _type, &"sent": _on_sent, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
 		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
 	], 6)))
 
@@ -184,8 +170,8 @@ func render() -> Variant:
 	var width := minf(WIDTH, Ui.size.x - edges.x - edges.z)
 	var lines := UiState.the.chat
 	if not is_open:
-		var recent := lines.slice(-(RECENT_TOUCH if is_touch else RECENT))
-		if not recent or recent[-1].key <= _faded_at: return null
+		var recent := _recent()
+		if not recent: return null
 		return H.room(edges, H.column(ChatGroups.group(recent).map(ChatLinesView.in_world.bind(width)), 8, {
 			&"alignment": BoxContainer.ALIGNMENT_BEGIN if props.place.y == 0 else BoxContainer.ALIGNMENT_END, &"custom_minimum_size": Vector2(width, 0),
 			&"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if props.place.x == 0 else Control.SIZE_SHRINK_END, &"mouse_filter": MOUSE_FILTER_IGNORE,
@@ -193,8 +179,8 @@ func render() -> Variant:
 	var found := _suggested()
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _picked, _complete))
-	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(ChatLinesView.in_panel.bind(width - 80)), 10))
-	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, 6, 6) if found else Vector4(12, 10, 12, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
+	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(ChatLinesView.in_panel.bind(width - 43)), 12))
+	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, BAR if found.size() == Suggestions.MOST else 6, 6) if found else Vector4(7, 10, BAR, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, Ui.size.y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))
 	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },

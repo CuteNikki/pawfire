@@ -8,7 +8,7 @@ func render() -> Variant:
 	var state := UiState.the
 	if not state.is_signed_in(): return UiScroll.around(AccountPage.sign_in_first("Sign in to add friends, see who is online and go to the same camp."))
 	var refresh := H.every(MenuLists.REFRESH, Ui.game.read_friends)
-	if not state.friends: return [H.panel(&"Muted", null, { &"custom_minimum_size": Vector2(0, 40), &"size_flags_vertical": 0 }), refresh]
+	if not state.friends: return [H.panel(&"MutedBox", null, { &"custom_minimum_size": Vector2(0, 40), &"size_flags_vertical": 0 }), refresh]
 	var friends: Array = state.friends.friends
 	var online := friends.filter(func(one: Dictionary) -> bool: return one.isOnline).size()
 	return [UiScroll.around([
