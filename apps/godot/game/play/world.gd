@@ -735,7 +735,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	FrameReport.mark(&"nature")
 	var weather := heaven.weather_now
 	scene.creatures.season = String(nature)
-	scene.creatures.flowers = scene.nature.growing.flowers
+	scene.creatures.flowers = scene.nature.growing.shared_flowers
 	_creatures_owed += seconds
 	if _creatures_owed >= QUITE_OFTEN:
 		scene.creatures.update(_creatures_owed, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)

@@ -23,7 +23,10 @@ const FLIES_FOR := Vector2(0.3, 2)
 const ASIDE := 2.5
 const HEIGHT := Vector2(0.6, 1.9)
 const NEAR := 2.5
-const TRIES := 12
+const TRIES := 18
+# How far from everything its way leads, and how close it gets when it left that, in metres
+const CLEAR := 0.4
+const CLOSEST := 0.12
 # Whoever moved in the last so many seconds scares one that sits this close, in metres
 const CALM := 0.5
 const SCARED := 1.3
@@ -70,7 +73,7 @@ func visit(is_bedtime: bool) -> void:
 	for visitor in creatures.people:
 		# None of them leave their flowers for the beach, or the dock
 		if visitor.still < STILL or not visitor.is_shown or creatures.flower_map.closest(visitor.at.x, visitor.at.z, FROM_FLOWERS) == Vector3.INF: continue
-		if Roofs.is_under(creatures.land, visitor.at.x, visitor.at.z, Creatures.ROOF_MARGIN): continue
+		if not creatures.obstacles.is_open(visitor.head, CLEAR): continue
 		var chance := chances_of(["guest", visit_now, visitor.id]).next()
 		if chance >= least: continue
 		least = chance
@@ -85,7 +88,7 @@ func _away(critter: Critter) -> float: return Vector2(critter.home.x - host.at.x
 # It flutters around its flowers, and sits down on some
 func plan(number: int) -> Trip:
 	var random := chances_of([name, number])
-	var home := creatures.flower_map.home(creatures.land, random)
+	var home := creatures.find_flower(random)
 	if home == Vector3.INF: return null
 	var trip := Trip.new()
 	var from := home
@@ -104,7 +107,7 @@ func plan(number: int) -> Trip:
 			if not rests:
 				there += aside
 				there.y = creatures.land.floor_height(there.x, there.z) + up
-			if not creatures.is_clear(from, there): continue
+			if not creatures.obstacles.is_way_open(from, there, CLEAR): continue
 			from = there
 			break
 		trip.add(from, random.between(SITS_FOR.x, SITS_FOR.y) if rests else random.between(FLIES_FOR.x, FLIES_FOR.y), rests)
@@ -126,13 +129,12 @@ func move(critter: Critter, seconds: float) -> bool:
 		critter.speed = Vector3.ZERO
 		return to != null
 	hold(critter, FLIES)
-	var before := critter.at
 	var distance := critter.fly(seconds, PACE_TO_HOST if to else PACE, AGILITY)
-	# Until it's about to land
-	var loose := minf(1, distance) * LOOSE * seconds
+	# Once it's on its way, until it's about to land
+	var loose := minf(minf(1, distance), critter.trip.since) * LOOSE * seconds
 	var time := SharedTime.short()
 	critter.at += Vector3(sin(time * 3.1 + critter.number), cos(time * 12), cos(time * 2.7 + critter.number * 2)) * loose
-	stop_at_roof(critter, before)
+	stay_out(critter, CLOSEST)
 	# The closer it is to the head it sits down on, the less room it needs there
 	go_around(critter, seconds, to, minf(room, (critter.at.distance_to(critter.target) - LANDS) / 2))
 	return true

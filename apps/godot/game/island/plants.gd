@@ -85,6 +85,8 @@ var giving_way: GivingWay
 var room := Room.new()
 var kinds: Array[Kind] = []
 var flowers := PackedVector3Array()
+# Those that are there whatever the player's settings are, for animals to do the same on every screen
+var shared_flowers := PackedVector3Array()
 var amount := 1.0
 var nature := &"summer"
 var loose: Dictionary[int, PackedInt32Array] = {}
@@ -596,6 +598,7 @@ func _collect() -> void:
 	if not _is_made: return
 	loose.clear()
 	var blooming := PackedVector3Array()
+	var always := PackedVector3Array()
 	for number in kinds.size():
 		var kind := kinds[number]
 		kind.crowd.set_share(amount)
@@ -608,9 +611,23 @@ func _collect() -> void:
 			var key := square.x * 4096 + square.y
 			if not loose.has(key): loose[key] = PackedInt32Array()
 			loose[key].append((number << 20) | i)
-		if kind.loose == &"petal": blooming.append_array(kind.tops.slice(0, shown))
+		if kind.loose != &"petal": continue
+		blooming.append_array(kind.tops.slice(0, shown))
+		always.append_array(kind.tops.slice(0, roundi(kind.tops.size() * (Nature.SHARES[&"few"] as float))))
 	# Without any flowers the bees sleep, and need to know where
 	if blooming: flowers = blooming
+	if always: shared_flowers = always
+
+# Where all of the bushes are, and how big they are in w. The same whatever the settings are.
+func bushes() -> PackedVector4Array:
+	var found := PackedVector4Array()
+	for kind in kinds:
+		if kind.loose != &"leaf": continue
+		for i in kind.tops.size():
+			var scale := kind.reaches[i] / 0.5
+			var top := kind.tops[i]
+			found.append(Vector4(top.x, top.y - 0.4 * scale, top.z, scale))
+	return found
 
 # What rustles when it's touched, close to a spot
 func loose_near(x: float, z: float) -> Array[Loose]:

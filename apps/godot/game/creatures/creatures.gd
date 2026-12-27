@@ -6,8 +6,9 @@ extends Node3D
 #
 #   var creatures := Creatures.new()
 #   creatures.took_off.connect(...)                          # a bird flies off, for the sound of its wings
-#   creatures.flowers = nature.growing.flowers               # the tops of all flowers. Again when the season or the setting changes them.
+#   creatures.flowers = nature.growing.shared_flowers        # the tops of those that are there on every screen. Again in another season.
 #   creatures.log_top = things.log_top                       # once those are made: how high a log is, for ladybugs to walk on it
+#   creatures.bushes = nature.growing.bushes()               # for them to go around those, as around everything else
 #   add_child(creatures)
 #   await creatures.make(Here.land)
 #   # Before every picture, with a `Visitor` for everyone who's there:
@@ -22,22 +23,14 @@ signal took_off(at: Vector3)
 # How many there are on an island with this much land, in square metres. Few enough ladybugs that it's nice to find one.
 const LAND := 5000.0
 const COUNTS := { butterflies = 26, bees = 18, ladybugs = 7, dragonflies = 12, birds = 14 }
-# How far the small ones stay away from tents: where they go, and on the way there, and how closely they look at that, in metres
-const ROOF_MARGIN := 0.35
-const ROOF_WINGS := 0.12
-const ROOF_STEP := 0.3
-# Further than this from its middle no roof gets, for one that isn't scaled, and this close to one they watch out for it
-const ROOF_REACH := 4.0
-const ROOF_NEAR := 1.0
 # Whoever is further from the camera than this has no animals around them that move, in metres
 const MEETS := 55.0
 # If the camera moved further than this between two pictures it's somewhere else, in metres
 const JUMPS := 5.0
 # When the time is suddenly another one by more than this, in seconds, all animals are put where they should be
 const TIME_JUMPS := 1.0
-# How long it thinks of other ways for them in each frame, in milliseconds, and how far away roofs matter, in metres
+# How long it thinks of other ways for them in each frame, in milliseconds
 const PLANS := 1.0
-const ROOF_FAR := 16.0
 # After this long the time for shaders starts over, in seconds: all wings beat a multiple of 0.2 times in TAU seconds
 const STARTS_OVER := TAU * 5
 # How often it looks which birds are awake, in seconds
@@ -45,6 +38,8 @@ const LISTENS := 0.5
 # A shore is this high, in metres, and it looks for one so many times
 const SHORE := Vector2(-0.8, 0.3)
 const TRIES := 400
+# And so many times for a flower to live by that has enough room
+const HOMES := 20
 # A log to those without `log_top`: where its middle is, how round and how long it is, in metres
 const LOG_MIDDLE := 0.24
 const LOG_RADIUS := 0.28
@@ -69,6 +64,9 @@ var flowers: PackedVector3Array:
 		flower_map = FlowerMap.new(value)
 		if is_made: _plan_again()
 var log_top := Callable()
+var bushes := PackedVector4Array()
+# What they get around
+var obstacles: Obstacles
 var is_made := false
 # Who has a butterfly on their head, or on its way there, or null
 var host: Visitor:
@@ -87,7 +85,6 @@ var dragonflies := Dragonflies.new(self, material)
 var all_birds := Birds.new(self, material)
 var all_gulls := Gulls.new(self, material)
 var _flocks: Array[Flock] = [butterflies, bees, ladybugs, dragonflies, all_birds, all_gulls]
-var _roofs: Array[Prop] = []
 # Those who have to go other ways, now that there are other flowers
 var _unplanned: Array[Critter] = []
 var _eye := Vector3.INF
@@ -103,8 +100,9 @@ func _init() -> void:
 
 func make(its_land: Land, milliseconds := WORKS) -> void:
 	land = its_land
-	_roofs.assign(land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"tent" or prop.kind == &"shelter"))
 	var pause := Pause.new(milliseconds)
+	obstacles = Obstacles.new(land, Extras.new(land), bushes)
+	if pause.is_due(): await pause.over()
 	await _settle(dragonflies, dragonflies.plan, Dragonflies.TINTS, pause)
 	await _settle(all_birds, all_birds.plan, Birds.TINTS, pause)
 	var climbed := land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"log" or prop.kind == &"rock")
@@ -117,12 +115,12 @@ func make(its_land: Land, milliseconds := WORKS) -> void:
 		await _settle(ladybugs, plan, Ladybugs.TINTS, pause)
 		for critter in ladybugs.critters: critter.lives_on = chosen[critter.number]
 	var circles: Array[Trip] = []
-	for i in Gulls.COUNT: circles.append(_standing(Vector3(0, Flock.chances_of(["gulls", i]).between(Gulls.HEIGHT.x, Gulls.HEIGHT.y), 0)))
+	for i in Gulls.COUNT: circles.append(all_gulls.plan(i))
 	all_gulls.settle(circles, Gulls.TINTS)
 	# Those who live by flowers aren't anywhere until it's known where that is
 	for flock: Flock in [butterflies, bees]:
 		var nowhere: Array[Trip] = []
-		for i in _many(flock.name): nowhere.append(_standing(NOWHERE))
+		for i in _many(flock.name): nowhere.append(standing(NOWHERE))
 		flock.settle(nowhere, Butterflies.TINTS if flock == butterflies else Bees.TINTS)
 	_plan_again()
 	while _unplanned:
@@ -131,7 +129,7 @@ func make(its_land: Land, milliseconds := WORKS) -> void:
 	is_made = true
 
 # Stays where it is
-static func _standing(spot: Vector3) -> Trip:
+static func standing(spot: Vector3) -> Trip:
 	var trip := Trip.new()
 	trip.add(spot, 60)
 	return trip.finish(1)
@@ -151,15 +149,23 @@ func find_shore(random: PawRandom) -> Vector3:
 	for i in TRIES:
 		var spot := land.anywhere(random.next)
 		var there := on_ground(spot.x, spot.z)
-		if there.y > SHORE.x and there.y < SHORE.y: return there
+		if there.y > SHORE.x and there.y < SHORE.y and obstacles.is_open(Vector3(there.x, maxf(0, there.y) + Dragonflies.HEIGHT.x, there.z), Dragonflies.CLEAR): return there
 	return on_ground(land.spawn.x, land.spawn.z)
 
 func find_meadow(random: PawRandom) -> Vector3:
 	for i in TRIES:
 		var spot := land.anywhere(random.next)
 		var there := on_ground(spot.x, spot.z)
-		if there.y > Birds.MEADOW and is_free(there, Birds.LAND_ROOM, Birds.FROM_CAMPS): return there
+		if there.y > Birds.MEADOW and is_free(there, Birds.LAND_ROOM, Birds.FROM_CAMPS) and all_birds.has_room(there): return there
 	return on_ground(land.spawn.x, land.spawn.z)
+
+# Some flower to live by that nothing is above
+func find_flower(random: PawRandom) -> Vector3:
+	var home := Vector3.INF
+	for i in HOMES:
+		home = flower_map.home(land, random)
+		if home == Vector3.INF or obstacles.is_open(home + Vector3.UP * Bees.ABOVE, Bees.CLOSEST): break
+	return home
 
 # There are others in each season, and fewer if the player wants less of them. It takes a few frames until everyone knows.
 func _plan_again() -> void:
@@ -238,26 +244,6 @@ func is_free(spot: Vector3, margin: float, beyond: float) -> bool:
 func is_taken(spot: Vector3, room: float) -> bool:
 	for visitor in people: if visitor.is_shown and visitor.away_from(spot) < room: return true
 	return false
-
-# Those a small one that lives somewhere has to watch out for
-func roofs_near(home: Vector3) -> Array[Prop]:
-	return _roofs.filter(func(roof: Prop) -> bool: return Vector2(roof.x - home.x, roof.z - home.z).length() < ROOF_FAR)
-
-# Whether a small one gets from one spot to another without flying through a tent
-func is_clear(from: Vector3, to: Vector3) -> bool:
-	var a := Vector2(from.x, from.z)
-	var b := Vector2(to.x, to.z)
-	var close: Array[Prop] = []
-	for roof in _roofs:
-		var middle := Vector2(roof.x, roof.z)
-		if Geometry2D.get_closest_point_to_segment(middle, a, b).distance_to(middle) < ROOF_REACH * roof.scale + ROOF_NEAR: close.append(roof)
-	for roof in close:
-		var steps := ceili(a.distance_to(b) / ROOF_STEP)
-		for i in range(1, steps + 1):
-			var spot := a.lerp(b, i / float(steps))
-			# It may be close to one already
-			if Roofs.outside(roof, spot.x, spot.y, ROOF_MARGIN if i == steps else ROOF_WINGS) <= 0: return false
-	return true
 
 # How high the log or rock is that a ladybug lives on, or NAN next to it
 func top_of(prop: Prop, x: float, z: float) -> float:

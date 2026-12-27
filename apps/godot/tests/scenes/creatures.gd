@@ -58,7 +58,8 @@ func _ready() -> void:
 		add_child(person)
 		person.set_who("test")
 		for i in 60: person.update(Animal.State.new(), 1.0 / 60.0)
-	creatures.flowers = nature.growing.flowers
+	creatures.flowers = nature.growing.shared_flowers
+	creatures.bushes = nature.growing.bushes()
 	await creatures.make(Here.land, INF)
 	for i in roundi(SETTLES / STEP): SharedTime.exact += STEP; heaven.update(STEP, me, camera)
 	if spec.has("thump"): heaven.flying.thump(me, &"dirt", spec.thump)

@@ -25,9 +25,15 @@ var phase := 0.0
 # Which of its kind it is, and which of those that are drawn, or -1
 var number := 0
 var slot := -1
-# Who is close to it, and which roofs there are where it lives
+# Who is close to it, and whether that made it leave its way, which leads around everything
 var around: Array[Visitor] = []
-var roofs: Array[Prop] = []
+var strays := false
+# Another way it takes from now on, once nobody sees it, and whether nobody saw it yet
+var next_trip: Trip
+var is_new := true
+# How much higher than usual it flies, for those that fly in one go, and for which stop of its trip that is
+var climb := 1.0
+var climbs_for := -1
 # What it lives on, for those that crawl
 var lives_on: Prop
 

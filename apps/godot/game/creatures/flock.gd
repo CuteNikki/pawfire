@@ -23,6 +23,8 @@ const TURNS_UP := 0.6
 const STAYS := 1.5
 # How far above someone one waits who is in its way, in metres
 const ABOVE_THEM := 2.0
+# This close to where it's going one is back on its way, in metres
+const BACK := 0.4
 # From far away enough for the haze to have hidden it already
 const EVERYWHERE := 10000.0
 
@@ -73,11 +75,19 @@ func settle(trips: Array[Trip], tints: Array[String]) -> void:
 		critters.append(critter)
 		send(critter, trips[i])
 
-# Has one go another way from now on
+# Has one go another way from now on. It may be far from there, so it goes away first and comes up again there.
 func send(critter: Critter, trip: Trip) -> void:
-	critter.trip = trip
-	critter.home = trip.places[0]
-	critter.roofs = creatures.roofs_near(critter.home)
+	critter.next_trip = trip
+	if critter.slot < 0 or critter.awake == 0: _begin(critter)
+
+func _begin(critter: Critter) -> void:
+	critter.trip = critter.next_trip
+	critter.next_trip = null
+	critter.home = critter.trip.places[0]
+	critter.strays = false
+	critter.climbs_for = -1
+	critter.trip.follow(SharedTime.exact)
+	put(critter)
 
 # Puts one where it would be by now if nobody was in its way
 func put(critter: Critter) -> void:
@@ -104,10 +114,13 @@ func update(seconds: float, eye: Vector3, tired: float) -> void:
 	var are_out := false
 	for critter in near:
 		critter.trip.follow(SharedTime.exact)
-		var awake := move_toward(critter.awake, float(tired < critter.bedtime), seconds / LEAVES)
+		var awake := move_toward(critter.awake, float(tired < critter.bedtime and not critter.next_trip), seconds / LEAVES)
 		var changes := awake != critter.awake
 		critter.awake = awake
 		are_out = are_out or awake > 0
+		if awake == 0 and critter.next_trip: _begin(critter)
+		if critter.around: critter.strays = true
+		elif critter.strays and (critter.is_resting or critter.at.distance_squared_to(critter.trip.stop) < BACK * BACK): critter.strays = false
 		if (awake > 0 and move(critter, seconds)) or changes: _place(critter)
 	multimesh.visible_instance_count = near.size()
 	visible = are_out
@@ -122,10 +135,13 @@ func _look_around(eye: Vector3, tired: float) -> void:
 			put(critter)
 		if critter.at.distance_squared_to(eye) > reach:
 			if critter.slot >= 0: _leave(critter)
+			if critter.next_trip: _begin(critter)
+			critter.is_new = false
 			continue
 		if critter.slot < 0:
-			# Nobody saw it fall asleep, or wake up
-			critter.awake = float(tired < critter.bedtime)
+			# Nobody saw it fall asleep, or wake up. The first ones come up along with the plants.
+			critter.awake = 0.0 if critter.is_new else float(tired < critter.bedtime)
+			critter.is_new = false
 			_join(critter)
 		critter.around.clear()
 		for visitor in creatures.people:
@@ -193,13 +209,12 @@ func go_around(critter: Critter, seconds: float, host: Visitor = null, host_room
 			critter.speed.y += turned * TURNS_UP
 		if distance < wants: critter.at += way * (wants - distance)
 
-# Stops one that came from `before` at the cloth of a tent, and returns whether it had to
-func stop_at_roof(critter: Critter, before: Vector3) -> bool:
-	for roof in critter.roofs:
-		if Roofs.outside(roof, critter.at.x, critter.at.z, Creatures.ROOF_WINGS) > 0: continue
-		# One that is in there already gets out
-		if Roofs.outside(roof, before.x, before.z, Creatures.ROOF_WINGS) <= 0: continue
-		critter.at = Vector3(before.x, critter.at.y, before.z)
-		critter.speed = Vector3(0, critter.speed.y, 0)
-		return true
-	return false
+# Keeps one that left its way because of someone out of everything that stands around
+func stay_out(critter: Critter, margin: float) -> void:
+	if not critter.strays: return
+	critter.at.y = maxf(critter.at.y, creatures.land.terrain_height(critter.at.x, critter.at.z) + margin)
+	var way := creatures.obstacles.out_of(critter.at, margin)
+	if way == Vector3.ZERO: return
+	critter.at += way
+	way = way.normalized()
+	critter.speed += way * maxf(0, -critter.speed.dot(way))
