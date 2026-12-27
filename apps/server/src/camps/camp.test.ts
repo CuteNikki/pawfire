@@ -923,6 +923,25 @@ describe('those who look after the game', () => {
     expect(camp.sky.season.season).toBe('christmas');
   });
 
+  test('a whisper to someone unseen is like one to someone who left, until they whisper themselves', () => {
+    const { camp, join } = withRoles();
+    const [mod, anna, ben] = [join('mod', 'moderator'), join('anna'), join('ben')];
+    camp.haunt('mod', { hidden: true });
+    const whispers = (from: string, to: string) => {
+      const before = [mod, anna, ben].map(({ length }) => length);
+      camp.handle(from, { type: 'chat', text: 'psst', to });
+      return [mod, anna, ben].map(({ length }, i) => length - before[i]!);
+    };
+    expect(whispers('anna', 'mod')).toEqual(whispers('anna', 'gone'));
+    expect(whispers('mod', 'anna')).toEqual([1, 1, 0]);
+    expect(whispers('anna', 'mod')).toEqual([1, 1, 0]);
+    expect(whispers('ben', 'mod')).toEqual([0, 0, 0]);
+    // The next time nobody sees them starts anew
+    camp.haunt('mod', { hidden: false });
+    camp.haunt('mod', { hidden: true });
+    expect(whispers('anna', 'mod')).toEqual([0, 0, 0]);
+  });
+
   test('a role can come later, and go again', () => {
     const { camp, join } = withRoles();
     const [dev, anna] = [join('dev'), join('anna')];

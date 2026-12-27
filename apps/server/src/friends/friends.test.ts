@@ -66,11 +66,18 @@ describe.skipIf(!url)('friends', () => {
     friends.isUnwanted({ ...tracesOf(who, crypto.randomUUID(), traces), name: who, look: randomLook() }, camp);
 
   /** Someone at a camp. Their id there is their name, unless they're there twice. */
-  async function visit(who: Who | 'guest', camp: Camp, player: string = who, traces: Partial<Traces> = {}) {
+  async function visit(
+    who: Who | 'guest',
+    camp: Camp,
+    player: string = who,
+    traces: Partial<Traces> = {},
+    isHidden = () => false,
+  ) {
     const heard: (FriendNews | null)[] = [];
     const seen = { removed: false };
     await friends.enter({
       ...tracesOf(who, player, traces),
+      isHidden,
       look: randomLook(),
       name: who,
       camp,
@@ -128,6 +135,21 @@ describe.skipIf(!url)('friends', () => {
     expect(await friends.ask(people.anna, 'guest')).toBe('guest');
     expect(await friends.ask(people.anna, 'anna')).toBe('already');
     expect(await friends.ask(people.cleo, 'anna')).toBe('gone');
+  });
+
+  test('someone unseen is as good as gone, for whoever met them before', async () => {
+    let hidden = false;
+    await visit('anna', everyones);
+    const ben = await visit('ben', everyones, 'ben', {}, () => hidden);
+    expect(await friends.setMuted(people.anna, 'ben', true)).toBe('done');
+    hidden = true;
+    expect(await friends.ask(people.anna, 'ben')).toBe('gone');
+    expect(await friends.block(people.anna, 'ben')).toBe('gone');
+    expect(await friends.setMuted(people.anna, 'ben', false)).toBe('gone');
+    expect(friends.neighbor(people.anna, 'ben')).toBeNull();
+    expect(ben.news()).toEqual([]);
+    hidden = false;
+    expect(await friends.ask(people.anna, 'ben')).toBe('asked');
   });
 
   test('a no stays between whoever says it and the server', async () => {

@@ -369,8 +369,8 @@ export class Friends {
   /** Asks someone who is at the same camp. */
   async ask(account: string, player: string): Promise<AskResult> {
     const me = this.where(account);
-    const other = this.visits.get(player);
-    if (!me?.camp || other?.camp !== me.camp) return 'gone';
+    const other = this.neighbor(account, player);
+    if (!me?.camp || !other) return 'gone';
     if (other.account === null) return 'guest';
     // Themselves, in another window
     if (other.account === account) return 'already';
@@ -408,10 +408,10 @@ export class Friends {
     return ties.find((one) => one.id === id && one.kind === 'friend')?.account ?? null;
   }
 
-  /** Someone at the camp that `account` is at, by their id there. */
+  /** Someone at the camp that `account` is at, by their id there. Whoever is unseen is as good as gone, also for those who met them before. */
   neighbor(account: string, player: string) {
     const other = this.visits.get(player);
-    return other?.camp && other.camp === this.where(account)?.camp ? other : null;
+    return other?.camp && other.camp === this.where(account)?.camp && !other.isHidden?.() ? other : null;
   }
 
   /** Invites a friend to the camp someone is at. False if one of them isn't there anymore, or they don't want that. */
@@ -476,9 +476,8 @@ export class Friends {
 
   /** Blocks someone at the same camp. */
   async block(account: string, player: string): Promise<BlockResult> {
-    const camp = this.where(account)?.camp;
-    const other = this.visits.get(player);
-    if (!camp || other?.camp !== camp || other.account === account) return 'gone';
+    const other = this.neighbor(account, player);
+    if (!other || other.account === account) return 'gone';
     if (other.account !== null) {
       await this.blockAccount(account, other.account);
       return 'blocked';

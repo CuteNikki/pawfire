@@ -64,6 +64,8 @@ interface Member {
   /** Whether nobody sees them, and whether they fly, for those who look after the game. */
   hidden: boolean;
   flies: boolean;
+  /** Whom they whispered to while nobody saw them, by their ids. */
+  whispersTo: Set<string>;
   send: (event: ServerEvent) => void;
   ping: Ping | null;
   distance: DistanceBudget;
@@ -355,6 +357,7 @@ export class Camp {
       account,
       mayChange,
       hidden,
+      whispersTo: new Set(),
       flies: false,
       send,
       ping,
@@ -429,6 +432,7 @@ export class Camp {
       this.tables.getUp(id);
       if (hidden) this.broadcast({ type: 'left', id }, id);
       member.hidden = hidden;
+      member.whispersTo.clear();
       if (!hidden) this.broadcast({ type: 'joined', player: member.player }, id);
     }
     if (flying !== undefined) member.flies = flying;
@@ -859,7 +863,13 @@ export class Camp {
     this.turn++;
   }
 
-  private say({ player: { id, name }, send, hidden }: Member, text: string, to: string | undefined) {
+  /** Whether a whisper gets to someone. One to someone unseen only does as an answer, or it would tell that they are here. */
+  reaches(from: string, to: string) {
+    const other = this.members.get(to);
+    return other !== undefined && (!other.hidden || other.whispersTo.has(from));
+  }
+
+  private say({ player: { id, name }, send, hidden, whispersTo }: Member, text: string, to: string | undefined) {
     if (to === undefined) {
       // They would give away that they are here
       if (hidden) return;
@@ -867,7 +877,8 @@ export class Camp {
       return;
     }
     const other = this.members.get(to);
-    if (!other || to === id) return;
+    if (!other || to === id || !this.reaches(id, to)) return;
+    if (hidden) whispersTo.add(to);
     for (const tell of [send, other.send]) tell({ type: 'chat', id, name, text, to });
   }
 
