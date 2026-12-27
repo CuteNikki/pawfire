@@ -258,6 +258,8 @@ var _mood_seed := 0
 ## Who it is, which decides what it does when, and what goes on in the same way on every screen, in seconds.
 var _seed := randi() % AHEAD
 var _time := float(_seed)
+## Whether it closes its eyes now and then, which it doesn't for pictures.
+var blinks := true
 var _stride := 0.0
 ## How far beside its nose what it looks at is, as far as its head goes, in radians to its left.
 var _glance := 0.0
@@ -467,6 +469,12 @@ func set_distance(distance: float, crowded: bool) -> void:
 		_wanted_key = CharacterShapes.key_of(look, LEVELS_FILE[level])
 	_paint.next_pass = line() if has_lines and _level < LEVELS_FROM.size() - 1 else null
 	if _key != _wanted_key: _show_shape(false, away)
+
+
+## Whether it looks like it should by now, or still like before, as its shape is made when there's time.
+func has_its_shape() -> bool:
+	_show_shape(false)
+	return _key == _wanted_key
 
 
 static func _level_at(away: float) -> int:
@@ -1100,7 +1108,7 @@ func _update_face(state: State, seconds: float) -> void:
 	if eyes == &"open" and absf(_glance) > LOOK_EYES: eyes = &"left" if _glance > 0.0 else &"right"
 	_face_eyes = eyes
 	_face_mouth = mouth
-	if eyes in BLINKING and _blinks.at(_seed, _time).since < BLINK: eyes = &"closed"
+	if blinks and eyes in BLINKING and _blinks.at(_seed, _time).since < BLINK: eyes = &"closed"
 	# Mouths open and close about four times a second
 	if _talking > 0.0: mouth = &"talk" if sin(_time * 26.0) > 0.0 else &"smile"
 	_face.wear(eyes, mouth)

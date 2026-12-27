@@ -12,6 +12,8 @@ const SHEET := Vector2i(8, 8)
 const APART := 40.0
 
 var _animal: Animal
+# Whose look it has on
+var _shown := ""
 # Looks by their names, and who waits for each
 var _waiting := {}
 var _taken_at := -APART
@@ -36,15 +38,20 @@ func picture_of(look: Dictionary, then: Callable) -> Texture2D:
 
 func _process(_seconds: float) -> void:
 	if not _waiting or ServerClock.here() - _taken_at < APART: return
-	_taken_at = ServerClock.here()
 	var name: String = _waiting.keys()[0]
 	var look: Dictionary = _waiting[name][0]
-	if _animal: _animal.set_look(look)
-	else:
+	if not _animal:
 		_animal = Animal.new(look)
 		_animal.rotation.y = TURN
+		_animal.blinks = false
 		add_child(_animal)
-	_animal.set_studio(IN_STUDIO)
+	if _shown != name:
+		_shown = name
+		_animal.set_look(look)
+		_animal.set_studio(IN_STUDIO)
+	# It looks like the one before until its shape is made
+	if not _animal.has_its_shape(): return
+	_taken_at = ServerClock.here()
 	take(name)
 	for then: Callable in _waiting[name][1]: if then.is_valid(): then.call()
 	_waiting.erase(name)
