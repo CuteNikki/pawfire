@@ -3,7 +3,8 @@
 // - SWAY: moves in the wind, more the higher up. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
 // each season. - SHED: loses its leaves in winter. - SEASONAL: its greens change. - FADING: gets smaller far away.
 // - SNOWY, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - SAME_BEHIND: lit the same from
-// behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned.
+// behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned. - BOTH_SIDES_CAST: also the
+// sides in the light cast shadows, which would be stripes on those themselves, if they weren't moved away from the sun for it.
 #include "res://game/light.gdshaderinc"
 #include "res://game/island/settled.gdshaderinc"
 #ifdef CLEAR
@@ -24,6 +25,8 @@ const float GIVES_WAY = 20.0;
 // Copies start to shrink at this share of how far away they can be seen
 const float FADES = 0.8;
 const vec2 RANK = vec2(1.618, 7.236);
+// In metres
+const float OFF_ITSELF = 0.2;
 const vec3 BRIGHTNESS = vec3(0.2126, 0.7152, 0.0722);
 
 uniform vec3 color : source_color = vec3(1.0);
@@ -124,6 +127,9 @@ void vertex() {
 #endif
 #ifdef FROM_ABOVE
 	NORMAL = vec3(0.0, 1.0, 0.0);
+#endif
+#ifdef BOTH_SIDES_CAST
+	if (IN_SHADOW_PASS) VERTEX -= transpose(mat3(MODEL_MATRIX)) * sun_way * OFF_ITSELF / dot(MODEL_MATRIX[1].xyz, MODEL_MATRIX[1].xyz);
 #endif
 }
 #endif

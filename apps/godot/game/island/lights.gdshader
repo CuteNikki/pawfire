@@ -17,21 +17,26 @@ varying vec2 spot;
 varying flat vec3 bulb;
 varying flat vec3 glow;
 varying flat float core;
+varying flat float left_there;
+varying flat float tall;
 
 void vertex() {
 	vec3 middle = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	float bulb_size = INSTANCE_CUSTOM.x;
 	float wide = max(abs(INSTANCE_CUSTOM.y) * 0.5, bulb_size * TALL);
 	float shown = INSTANCE_CUSTOM.y < 0.0 ? 1.0 : 1.0 - hidden_at(-middle, 0.5, 0.0);
+	left_there = shown;
+	vec3 way = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+	// From above, they are as round as they are wide
+	tall = sqrt(mix(TALL * TALL, 1.0, way.y * way.y));
 	core = bulb_size / wide;
 	spot = VERTEX.xy;
 	float beat = INSTANCE_CUSTOM.z;
 	vec3 color = COLOR.rgb;
-	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat)) * shown;
+	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat));
 	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * 1.7 + beat)) * shown * 0.5;
 	if (INSTANCE_CUSTOM.w > -9.0) {
 		// Less and less from the side
-		vec3 way = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
 		glow *= smoothstep(0.45, 0.95, dot(vec3(sin(INSTANCE_CUSTOM.w), 0.0, cos(INSTANCE_CUSTOM.w)), way));
 	}
 	// In front of its bulb, and of what that is in, which would hide half of it
@@ -44,8 +49,8 @@ void fragment() {
 	float left = left_in_haze(-VERTEX.z);
 	vec3 around = screen(glow * pow(max(1.0 - away, 0.0), 2.4));
 	float soft = fwidth(away);
-	float inside = 1.0 - smoothstep(core - soft, core + soft, length(spot * vec2(1.0, 1.0 / TALL)));
-	if (core <= 0.0) inside = 0.0;
+	float inside = 1.0 - smoothstep(core - soft, core + soft, length(spot * vec2(1.0, 1.0 / tall)));
+	inside *= core > 0.0 ? left_there : 0.0;
 	ALBEDO = unlit(min(around + screen(bulb) * inside, 1.0) * left);
 	ALPHA = inside * left;
 }

@@ -3,4 +3,5 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabl
 // Pines where nobody can be behind them
 #define SWAY
 #define SNOW_CAPPED
+#define BOTH_SIDES_CAST
 #include "res://game/island/plant.gdshaderinc"

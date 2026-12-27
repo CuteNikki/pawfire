@@ -667,7 +667,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var camera := orbit.camera
 	heaven.update(seconds, eyes, camera)
 	FrameReport.mark(&"sky")
-	if heaven.weather_now.is_stormy and heaven.lightning and heaven.lightning.shape != _storm_shape:
+	if heaven.weather_now.is_stormy() and heaven.lightning and heaven.lightning.shape != _storm_shape:
 		_storm_shape = heaven.lightning.shape
 		awareness.flash(heaven.lightning)
 	heaven.feet.follow(_walkers, eyes, seconds, heaven)
@@ -752,7 +752,7 @@ func _listen(seconds: float) -> void:
 	ambience.snow = weather.snow
 	ambience.wind = weather.wind
 	ambience.nature = Season.nature_of(heaven.season)
-	ambience.lightning = heaven.lightning if weather.is_stormy else {}
+	ambience.lightning = heaven.lightning if weather.is_stormy() else {}
 	ambience.has_roof = Surfaces.has_roof_above(Here.land, me.at())
 	ambience.animals = scene.creatures.are_shown
 	ambience.birds = scene.creatures.birds()

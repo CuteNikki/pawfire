@@ -7,4 +7,5 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabl
 #define SAME_BEHIND
 #define SNOWY
 #define CLEAR
+#define BOTH_SIDES_CAST
 #include "res://game/island/plant.gdshaderinc"

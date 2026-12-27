@@ -139,7 +139,7 @@ func _fill(made: Party, name: StringName, pause: Pause) -> void:
 	if tied: FestiveWires.hang(land, tied, about.colors, lights, together)
 	if together.places:
 		var shape := together.shape()
-		_draw(made, shape.mesh(), made.paints.whole)
+		_stand(made, shape.mesh(), Transform3D.IDENTITY)
 		_cast(made, shape.shadow())
 	_cast(made, casts.shape().shadow())
 	lights.finish()
