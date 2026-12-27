@@ -14,29 +14,33 @@ const HIPS := [Vector3(0, 0.05, 0), Vector3(0.19, 0.26, 0.17)]
 const EAR_LEANS := 0.3
 const EAR_AT := Vector3(0.25, 0.4, 0)
 
-var heads := _make(true)
-var hips := _make(false)
+var plain: Array[MultiMeshInstance3D] = [_make(true, Animal.IS_ONE), _make(false, Animal.IS_ONE)]
+# Of those with a light in their paw, which would shine on nothing but the inside of these
+var lit: Array[MultiMeshInstance3D] = [_make(true, Animal.HAS_LIGHT), _make(false, Animal.HAS_LIGHT)]
 
 
 func update(avatars: Array, player: Vector3) -> void:
-	var count := 0
-	var box := AABB(player, Vector3.ZERO)
+	var counts := [0, 0]
+	var boxes: Array[AABB] = [AABB(player, Vector3.ZERO), AABB(player, Vector3.ZERO)]
 	for one: Avatar in avatars:
 		var animal := one.animal
 		var at := animal.position
+		var kind := int(animal.has_lamp)
+		var count: int = counts[kind]
 		if not animal.is_far or not one.visible or count == MOST or at.distance_to(player) > REACH: continue
-		heads.multimesh.set_instance_transform(count, animal.head_place())
-		hips.multimesh.set_instance_transform(count, animal.hips_place())
-		box = box.expand(at) if count else AABB(at, Vector3.ZERO)
-		count += 1
-	box = box.grow(AROUND)
-	for node: MultiMeshInstance3D in [heads, hips]:
-		node.visible = count > 0
-		node.multimesh.visible_instance_count = count
-		node.custom_aabb = box
+		var copies := lit if kind else plain
+		copies[0].multimesh.set_instance_transform(count, animal.head_place())
+		copies[1].multimesh.set_instance_transform(count, animal.hips_place())
+		boxes[kind] = boxes[kind].expand(at) if count else AABB(at, Vector3.ZERO)
+		counts[kind] = count + 1
+	for kind in 2:
+		for node in lit if kind else plain:
+			node.visible = counts[kind] > 0
+			node.multimesh.visible_instance_count = counts[kind]
+			node.custom_aabb = boxes[kind].grow(AROUND)
 
 
-static func _make(is_head: bool) -> MultiMeshInstance3D:
+static func _make(is_head: bool, layer: int) -> MultiMeshInstance3D:
 	var parts := SurfaceTool.new()
 	parts.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ball := SphereMesh.new()
@@ -62,8 +66,8 @@ static func _make(is_head: bool) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = copies
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	node.layers = Animal.IS_ONE
+	node.layers = layer
 	return node
 
 
-func _init() -> void: for node: MultiMeshInstance3D in [heads, hips]: add_child(node)
+func _init() -> void: for node in plain + lit: add_child(node)
