@@ -1,8 +1,8 @@
 class_name Obstacles
 extends RefCounted
 # Everything on an island that animals can't fly or walk through, for finding ways around it: trees, bushes, rocks, tents, signs,
-# lanterns, docks, and what stands there at any holiday, all year, so that their ways are the same in every season. `Outlines` has
-# how far each of them reaches at every height, from the shapes that are drawn.
+# lanterns, docks, hot springs, and what stands there at any holiday, all year, so that their ways are the same in every season.
+# `Outlines` has how far each of them reaches at every height, from the shapes that are drawn.
 #
 #   var obstacles := Obstacles.new(land, extras, nature.growing.bushes())
 #   obstacles.is_open(spot, margin)            # whether nothing is within so many metres of a spot
@@ -89,6 +89,7 @@ func _init(its_land: Land, extras: Extras, bushes := PackedVector4Array()) -> vo
 				_add_prop(prop)
 	for bush in bushes: _add(&"bush", Vector3(bush.x, bush.y, bush.z), 0, bush.w)
 	if land.winter: _add_wires()
+	for spring in land.springs: _add_water(spring)
 
 func _add_prop(prop: Prop) -> void:
 	if IGNORED.has(prop.kind): return
@@ -118,6 +119,17 @@ func _add_wires() -> void:
 	body.low = WIRES.x
 	body.high = WIRES.y
 	for spot: Point in land.winter.canes + [land.winter.tree]: body.reach = maxf(body.reach, sqrt(spot.x * spot.x + spot.z * spot.z) + WIRES_REACH)
+	_keep(body)
+
+# Nobody lands on the ground under the water of a hot spring
+func _add_water(spring: Spring) -> void:
+	var body := Thing.new()
+	body.kind = &"spring"
+	body.x = spring.x
+	body.y = spring.water
+	body.z = spring.z
+	body.low = -spring.water
+	body.reach = Spot.SPRING.radius
 	_keep(body)
 
 func _keep(body: Thing) -> void:
