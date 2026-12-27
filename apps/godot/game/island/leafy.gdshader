@@ -1,0 +1,9 @@
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled, fog_disabled, cull_disabled;
+// Trees with leaves where nobody can be behind them
+#define SWAY
+#define SHED
+#define SEASONAL
+#define SAME_BEHIND
+#define SNOWY
+#include "res://game/island/plant.gdshaderinc"
