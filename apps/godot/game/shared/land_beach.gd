@@ -155,6 +155,18 @@ func _was_seen(column: int, row: int) -> bool:
 	return seen[(row >> 1) * seen_side + (column >> 1)] == 1
 
 
+## Whether there's nothing but the seabed in a square.
+func is_seabed(block: int) -> bool:
+	var matters := _matters[block]
+	if matters == 0: matters = _look_around(block)
+	return matters & (NEAR_LEVELED | NEAR_STRAND) == 0 and coast.low(block) >= BEACH_OUT
+
+
+## Whether it matters in a square how far the coast is: not out at sea, and not far inland.
+func is_coast_needed(block: int) -> bool:
+	return coast.low(block) < BEACH_OUT and (coast.high(block) >= -BEACH_WIDE or _matters[block] & NEAR_STRAND != 0)
+
+
 ## Finds out what matters in a square.
 func _look_around(block: int) -> int:
 	var x := (block % _blocks + 0.5) * LandCoast.BLOCK - half
@@ -191,7 +203,8 @@ func raw(column: int, row: int, early: bool) -> float:
 	var from_middle := sqrt(x * x + z * z)
 	var to_coast := INF
 	# Far out there's nothing but the seabed
-	if coast.low(block) < BEACH_OUT: to_coast = coast.corner(row * side + column)
+	if coast.low(block) < BEACH_OUT:
+		to_coast = coast.corner(row * side + column) if is_coast_needed(block) else -BEACH_WIDE
 	if to_coast < BEACH_OUT or from_middle < _dry_at_camp:
 		var land := LEVEL
 		if not early:

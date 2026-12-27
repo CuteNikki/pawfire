@@ -94,6 +94,12 @@ static func _to_way(pieces: PackedFloat64Array, x: float, z: float) -> float:
 	return least
 
 
+## At least so far is it to a way from anywhere in a square.
+func low(block: int) -> float:
+	if is_nan(_low[block]): _look_around(block)
+	return _low[block]
+
+
 func _work_out(column: int, row: int) -> float:
 	var block := mini(_blocks - 1, row >> 4) * _blocks + mini(_blocks - 1, column >> 4)
 	if is_nan(_low[block]): _look_around(block)

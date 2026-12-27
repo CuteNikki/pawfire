@@ -201,6 +201,7 @@ static func _flat(things: Array, names: Array[String]) -> PackedFloat64Array:
 
 ## Every corner of the ground, for finding out where a difference comes from.
 func _check_whole(land: Land) -> void:
+	land.terrain_corners()
 	var fields := {
 		wholeCoast = land._coast, wholeBeach = land._beach, wholeTerrain = land._terrain, wholePaths = land._paths,
 		wholeBare = land._bare,

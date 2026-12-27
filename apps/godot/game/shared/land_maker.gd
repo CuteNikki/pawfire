@@ -159,6 +159,8 @@ const APART_HEIGHT := 1.15
 ## What is made level gets as high as the ground around it this much further out, in metres.
 const LEVELED := 3.5
 
+## How much of the work is done once everything has its place.
+const GROWN := 0.7
 ## How often to look for a better island, and how much of its land has to be in one piece.
 const ATTEMPTS := 24
 const WHOLE := 0.9
@@ -266,7 +268,7 @@ func _random_for(part: int) -> LandRandom:
 ## Lets a frame pass if this one has worked long enough. `done` is how much of the island is there.
 func _breathe(done: float) -> void:
 	if most == 0 or Time.get_ticks_usec() < _until: return
-	if progress.is_valid(): progress.call(done)
+	if progress.is_valid(): progress.call(done * GROWN)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 	_until = Time.get_ticks_usec() + most
 
@@ -293,7 +295,7 @@ func make() -> void:
 	land._beach = _beach
 	_terrain = LandTerrain.new(_beach)
 	land._terrain = _terrain
-	_terrain.find_sea()
+	await _terrain.find_sea(_breathe.bind(0.25))
 	await _breathe(0.3)
 	for bridge in bridges: _beach.crossings.append(bridge.middle())
 	_beach.settle_hills(_place_hills(_random_for(5)))
@@ -338,6 +340,11 @@ func make() -> void:
 	land._find_planks()
 	await _breathe(0.8)
 	await _place_things()
+	# All of the ground is drawn anyway
+	if most:
+		for i in land._rows():
+			land._paint_row()
+			await _breathe((1 + (1 / GROWN - 1) * i / land._rows()))
 	if progress.is_valid(): progress.call(1.0)
 
 
@@ -473,7 +480,7 @@ func _measure_efforts() -> PackedFloat64Array:
 	efforts.fill(INF)
 	var side := _terrain.side
 	for row in range(1, count - 1):
-		if row & 7 == 0: await _breathe(0.3 + 0.15 * row / count)
+		await _breathe(0.3 + 0.15 * row / count)
 		for column in range(1, count - 1):
 			# There's nothing to walk on far out, and four squares in a row are in the same one of these
 			if _coast.low((row >> 2) * _coast._blocks + (column >> 2)) > LandBeach.ALWAYS_DEEP: continue
