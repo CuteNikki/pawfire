@@ -1,7 +1,8 @@
 class_name Wheel
 extends Control
-# A wheel to pick from. Hold its key, or tap it, or use a button that opens it, and click on something. Or press the numbers.
-# Letting go of the key closes it again without picking anything, and so does a right click. Without a cursor, going all the way to the edge of a group opens it while the key is still held.
+# A wheel to pick from. Hold its key, point and let go. Or tap the key, or use a button that opens it, and click. Or press the
+# numbers. Letting go counts as a left click, so that a group stays open after it. With nothing pointed at, it closes the wheel,
+# and so does a right click.
 #
 # Entries are { id, label, icon, is_off: stays where it is, but can't be picked }. Similar things are a group: that and `slices`,
 # which get the wheel to themselves once it's picked.
@@ -19,9 +20,9 @@ const GAP := 5.0
 # Around the outside of a group, as there's more that way
 const RIM := OUTER + 4
 const RIM_WIDTH := 3.0
-# How long the mouse is ignored after a flick into a group, in ms, as the hand is still on its way
+# How long a mouse without a cursor is ignored after a click into a group, in ms, as the hand may still be moving
 const SETTLE := 160
-# Letting go of the key within this time, in ms, leaves the wheel open to click on
+# Letting go of the key this soon after the wheel or a group opened, in ms, leaves it open to click on
 const TAP := 220
 # How far a stick has to be pushed to point at a slice
 const POINTED := 0.55
@@ -88,6 +89,8 @@ func _show(group: Dictionary) -> void:
 	_group = group
 	_pointed = -1
 	_aim = Vector2.ZERO
+	_opened_at = Time.get_ticks_msec()
+	_settled_at = _opened_at + SETTLE
 	_pop()
 	queue_redraw()
 
@@ -147,7 +150,8 @@ func _hear_key(event: InputEventKey) -> void:
 func let_go() -> void:
 	if not is_held: return
 	is_held = false
-	if Time.get_ticks_msec() - _opened_at >= TAP: close()
+	if _pointed >= 0: _pick(_pointed)
+	elif Time.get_ticks_msec() - _opened_at >= TAP: close()
 
 func _hear_mouse(event: InputEventMouse) -> void:
 	get_viewport().set_input_as_handled()
@@ -158,15 +162,10 @@ func _hear_mouse(event: InputEventMouse) -> void:
 			# Never further than the edge, so it's a small move back from there
 			_aim = (_aim + event.relative).limit_length(OUTER)
 			way = _aim
-		if Time.get_ticks_msec() < _settled_at:
+		if not has_cursor and Time.get_ticks_msec() < _settled_at:
 			_aim = Vector2.ZERO
 			return
-		var at := -1 if way.length() < INNER or has_cursor and way.length() > RIM + GAP else _slice_at(way)
-		if at >= 0 and not has_cursor and is_held and way.length() >= OUTER - 0.5 and slices()[at].has("slices") and not slices()[at].get("is_off", false):
-			_settled_at = Time.get_ticks_msec() + SETTLE
-			_show(slices()[at])
-			return
-		_point(at)
+		_point(-1 if way.length() < INNER or has_cursor and way.length() > RIM + GAP else _slice_at(way))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed: close()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
