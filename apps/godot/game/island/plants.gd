@@ -251,7 +251,7 @@ func _mushrooms(name: StringName) -> void:
 		kind.crowd.add(x, y, z, turn, scale, Color.WHITE * random.between(0.92, 1.05)))
 
 # Every other row of the fields, from the first or the second one on, for flowers that share them with others
-class Rows:
+class FieldRows:
 	extends RefCounted
 	# How many flowers there's room for
 	var count := 0
@@ -293,7 +293,7 @@ func _daisies(taken: Array[Beds.Bed]) -> void:
 	var kind := _flowers(&"daisy", 0.3, 0.25, 0.35)
 	kind.colors = DAISIES.map(func(one: String) -> Array: return [one])
 	var beds := Beds.made(random, land, many(22), 1, 3.6, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 1), taken)
-	var rows := Rows.new(random, land, 0)
+	var rows := FieldRows.new(random, land, 0)
 	var count := many(900) + rows.count
 	var tints: Array = DAISIES.map(SeasonLook.linear)
 	await scatter(kind, count, func() -> void:
@@ -333,7 +333,7 @@ func _lavender(taken: Array[Beds.Bed]) -> void:
 	var kind := _flowers(&"lavender", 0.25, 0.3, 0.45)
 	kind.colors = [LAVENDER]
 	var beds := Beds.made(random, land, many(8), 1.2, 2.4, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 1.2), taken)
-	var rows := Rows.new(random, land, 1)
+	var rows := FieldRows.new(random, land, 1)
 	var count := many(520) + rows.count
 	var tints: Array = LAVENDER_TINTS.map(SeasonLook.linear)
 	await scatter(kind, count, func() -> void:
@@ -355,7 +355,7 @@ func _tulips(taken: Array[Beds.Bed]) -> void:
 	var kind := _flowers(&"tulip", 0.2, 0.25, 0.4)
 	kind.colors = TULIPS.map(func(one: String) -> Array: return [one])
 	var beds := Beds.made(random, land, many(14), 0.7, 1.9, func(x: float, y: float, z: float) -> bool: return is_meadow(x, y, z, 0.8), taken)
-	var rows := Rows.new(random, land, 1)
+	var rows := FieldRows.new(random, land, 1)
 	var count := many(460) + rows.count
 	var tints: Array = TULIPS.map(SeasonLook.linear)
 	await scatter(kind, count, func() -> void:
@@ -379,7 +379,7 @@ func _tulips(taken: Array[Beds.Bed]) -> void:
 # Christmas roses, the only flowers that bloom in the snow. They grow in the fields where the others are the rest of the year.
 func _roses() -> void:
 	var random := Lots.new(24)
-	var rows := Rows.new(random, land, 1)
+	var rows := FieldRows.new(random, land, 1)
 	var kind := _flowers(&"rose", 0.2, 0.25, 0.35, 0.0)
 	kind.colors = ROSES.map(func(one: String) -> Array: return [one])
 	var tints: Array = ROSES.map(SeasonLook.linear)
