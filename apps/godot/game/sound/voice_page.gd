@@ -4,9 +4,11 @@ extends VoiceLine
 # (tools/voice/page.ts, the only JavaScript there is). It gets how all should be as text, and answers with how it is.
 
 const SCRIPT := "voices.js"
-const CALLED := "pawfireVoices"
+# When to get it again, if it isn't there by then, in ms
+const AGAIN := 15_000
 
-var _script: JavaScriptObject
+var _window := JavaScriptBridge.get_interface("window")
+var _again_at := 0
 var _voices: JavaScriptObject
 
 func apply(wants: Wants) -> void:
@@ -34,12 +36,14 @@ func apply(wants: Wants) -> void:
 	devices.assign(answer.devices)
 
 func _load() -> void:
-	if _script == null:
-		var document := JavaScriptBridge.get_interface("document")
-		_script = document.createElement("script")
-		_script.src = SCRIPT
-		document.head.appendChild(_script)
-	_voices = JavaScriptBridge.get_interface(CALLED)
+	var now := Time.get_ticks_msec()
+	if now >= _again_at:
+		_again_at = now + AGAIN
+		var document: JavaScriptObject = _window.document
+		var script: JavaScriptObject = document.createElement("script")
+		script.src = SCRIPT
+		document.head.appendChild(script)
+	_voices = _window.pawfireVoices
 
 static func _describe(room: Chat) -> Dictionary:
 	var places := {}

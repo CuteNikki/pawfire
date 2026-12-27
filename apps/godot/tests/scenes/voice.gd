@@ -2,26 +2,6 @@ extends Node3D
 # Someone in tools/voice/check.ts, in a browser or in the program. It says how it's with the voices, over and over, and gets told
 # what to do: --told-by=<url> --me=<id>
 
-# What the program has instead of a microphone: a tone
-class Tone extends "res://game/sound/voice_program.gd":
-	const HEIGHT := 440.0
-	const LOUD := 0.2
-	var _from := 0
-	var _said := 0
-	func _open(_called: String) -> bool:
-		_from = Time.get_ticks_usec()
-		_said = 0
-		return true
-	func _shut() -> void: pass
-	func _frames() -> PackedVector2Array:
-		var frames := PackedVector2Array()
-		var until := int((Time.get_ticks_usec() - _from) * RATE / 1e6)
-		while _said < until:
-			frames.append(Vector2.ONE * LOUD * sin(TAU * HEIGHT * _said / RATE))
-			_said += 1
-		return frames
-	func _find_devices() -> void: devices = [{ id = "tone", name = "A tone" }]
-
 const OFTEN := 0.1
 
 var session: Session
@@ -41,7 +21,7 @@ func _ready() -> void:
 	session = Session.new(Storage.new("user://test-voices/" + me))
 	add_child(session)
 	session.update({ you = me, camp = { about = { voice = true } } })
-	voice = Voice.new(session, null if OS.has_feature("web") else Tone.new())
+	voice = Voice.new(session, null if OS.has_feature("web") else load("res://tests/scenes/voice_tone.gd").new())
 	voice.places = func() -> Dictionary: return there.duplicate()
 	add_child(voice)
 	AudioServer.add_bus_effect(0, speakers)

@@ -46,7 +46,6 @@ var has_test_failed := false
 var _settings := USUAL.duplicate()
 var _rooms: Dictionary[StringName, VoiceChannel] = { NEAR: VoiceChannel.new(), PARTY: VoiceChannel.new() }
 var _next_step := 0.0
-var _is_away := false
 var _was_asking := false
 var _me := Hearing.Heard.new()
 var _spoke_at := -Hearing.GAP
@@ -117,11 +116,9 @@ func test(on: bool) -> void:
 func my_level() -> float: return Hearing.fill_for(line.level) if line.level > 0.0 else 0.0
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		_is_away = true
-		# Nobody hears the key go up from there
-		for chat in _rooms: if not _rooms[chat].is_open_mode: _rooms[chat].press(false)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN: _is_away = false
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT: return
+	# The key goes up somewhere else, where the game doesn't hear of it
+	for chat in _rooms: if not _rooms[chat].is_open_mode: _rooms[chat].press(false)
 
 func _soon() -> void: _next_step = 0.0
 
@@ -151,7 +148,7 @@ func step() -> void:
 	wants.ears = ears.position
 	wants.yaw = ears.rotation.y
 	wants.silent_at = _settings.hears_until
-	wants.loudness = 0.0 if _is_away and _settings.background == &"nothing" else (_settings.main_volume / 100.0) ** 2
+	wants.loudness = 0.0 if Sounds.is_away() and _settings.background == &"nothing" else (_settings.main_volume / 100.0) ** 2
 	wants.microphone = _settings.microphone_id
 	wants.without_noise = _settings.noise_suppression
 	wants.without_echo = _settings.echo_cancellation

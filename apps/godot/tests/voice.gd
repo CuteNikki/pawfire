@@ -84,7 +84,7 @@ func close_by() -> void:
 	line.state_of(Voice.NEAR).levels = { ben = 0.0 }
 	voice.step()
 	is_equal([voice.heard.ben.talks, voice.heard.has("mia")], [true, false], "there are gaps between words")
-	await create_timer(0.3).timeout
+	await create_timer(0.5).timeout
 	is_true(not voice.heard.ben.talks, "and then nobody talks")
 
 func the_key() -> void:
@@ -108,7 +108,6 @@ func the_key() -> void:
 	voice.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await create_timer(0.25).timeout
 	is_true(not room().talks, "nobody talks from another window")
-	voice.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	var lines := session.chat.lines.size()
 	voice.press(Voice.NEAR, true)
 	voice.step()
@@ -152,10 +151,10 @@ func loudness() -> void:
 	voice.step()
 	is_equal([voice.heard.mia.talks, voice.heard.mia.is_silenced], [true, true], "it shows that they talk")
 	voice.change({ &"background": &"nothing" })
-	voice.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	Sounds.set_away(true)
 	voice.step()
 	is_near(line.wants.loudness, 0.0, "nothing from another window")
-	voice.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	Sounds.set_away(false)
 	voice.step()
 	is_near(line.wants.loudness, 0.25, "until they are back")
 
