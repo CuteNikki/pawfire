@@ -37,7 +37,7 @@ void vertex() {
 	sandy = 0.0;
 	// Under water it's all the same
 	if (high >= -0.3) {
-		vec3 about_here = about_at(at);
+		vec4 about_here = about_at(at);
 		green = grass_color(at, about_here.b);
 		float is_green = smoothstep(0.01, 0.06, green.g - green.r);
 		float bright = dot(green, vec3(0.2126, 0.7152, 0.0722));
@@ -54,7 +54,7 @@ float above(float edge, float value) {
 
 void fragment() {
 	BEGIN;
-	float edge = bare_at(spot.xz);
+	float edge = about_at(spot.xz).a;
 	vec2 p = spot.xz;
 	float ragged = sin(p.x * 2.3 + p.y * 1.1) * 0.1 + sin(p.y * 3.1 - p.x * 1.7) * 0.1
 		+ sin(p.x * 9.0 + sin(p.y * 7.0) * 1.5) * 0.035 + sin(p.y * 11.0 + sin(p.x * 8.0) * 1.5) * 0.035;

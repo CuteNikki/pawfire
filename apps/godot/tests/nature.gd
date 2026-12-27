@@ -4,16 +4,12 @@ extends "res://tests/checks.gd"
 # any island is looked at.
 
 const PLACES := "res://raw/nature-places.json"
-const STANDIN := "res://tests/standin.res"
 # How far off a plant may be, in metres
 const CLOSE := 0.02
-# These keep away from what stands around in some seasons, which has to be known for them
-const SHARES_GROUND := ["pebble", "fallen"]
 const NAMES := { &"old-tree": &"oldTree" }
 
 func run() -> void:
-	# Until the land works itself out
-	Here.land = StandinLand.new(load(STANDIN))
+	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
 	var nature := Nature.new()
 	nature.season = &"fall"
 	root.add_child(nature)
@@ -42,7 +38,7 @@ func _look_at_ground(nature: Nature) -> void:
 func _look_at_places(nature: Nature) -> void:
 	var wanted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PLACES))
 	for name: String in wanted:
-		if name.begins_with("grass") or (not Here.extras and name in SHARES_GROUND): continue
+		if name.begins_with("grass"): continue
 		var crowd: Crowd = nature.find_child(NAMES.get(StringName(name), name), true, false)
 		if not crowd:
 			is_true(false, name + " is missing")
