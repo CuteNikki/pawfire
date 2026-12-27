@@ -83,6 +83,8 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	flare = { group = WORLD, level = 0.36, varies = 0.08 },
 	fire = { group = WORLD, level = 0.19, loops = true },
 	sizzle = { group = WORLD, level = 0.42, varies = 0.14 },
+	hiss = { group = WORLD, level = 0.42, varies = 0.1 },
+	hiss_in_snow = { group = WORLD, level = 0.42, varies = 0.1 },
 	# Nature
 	wind = { group = NATURE, level = 0.3, loops = true },
 	gale = { group = NATURE, level = 0.12, loops = true },
@@ -108,7 +110,7 @@ const ALL: Dictionary[StringName, Dictionary] = {
 # Sounds that players can turn off by themselves, whatever their group's volume is. Those in two of them go with either one.
 const KINDS: Dictionary[StringName, Array] = {
 	&"wind": [&"wind", &"gale", &"blizzard", &"leaves"],
-	&"rain": [&"rain", &"rain_on_tent", &"sizzle"],
+	&"rain": [&"rain", &"rain_on_tent", &"sizzle", &"hiss"],
 	&"thunder": [&"strike", &"thunder"],
 	&"waves": [&"waves", &"surf"],
 	&"river": [&"river"],
@@ -122,7 +124,7 @@ const KINDS: Dictionary[StringName, Array] = {
 		&"floatie_off",
 	],
 	&"fishing": [&"whip", &"bobber", &"nibble", &"bite", &"reel", &"caught", &"special", &"missed"],
-	&"fire": [&"fire", &"flare", &"torch", &"lantern", &"out", &"sizzle"],
+	&"fire": [&"fire", &"flare", &"torch", &"lantern", &"out", &"sizzle", &"hiss", &"hiss_in_snow"],
 	&"hugs": [&"clothes", &"pat", &"stroke"],
 	&"eating": [&"munch", &"crunch", &"chew"],
 }

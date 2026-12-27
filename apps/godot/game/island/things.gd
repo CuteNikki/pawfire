@@ -265,7 +265,7 @@ func _fall_into_fires() -> void:
 	_hissing = turn
 	var hisses := PackedVector4Array()
 	for i in fires.size():
-		var hiss := Hisses.at(i, turn, rain, snow)
+		var hiss := Hisses.at(fires[i].at.x, fires[i].at.z, turn, rain, snow)
 		hisses.append(Vector4(fposmod(hiss.from, SharedTime.STARTS_OVER), hiss.strength * fires[i].glow, hiss.turn, 0.0))
 	_flames_paint.set_shader_parameter(&"hisses", hisses)
 

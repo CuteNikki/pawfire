@@ -35,5 +35,8 @@ What sounds better recorded than made. Those that are in the public domain or CC
 | puddle-*.ogg        | Single splashes from [Water splash and splosh](https://archive.org/details/GOLD_TAPE_53_54_Water), [Walking and Running in water](https://archive.org/details/Red_Library_Footsteps_2) and [Heavy splashing in water and Jumping into water](https://archive.org/details/Red_Library_Water_2) of the USC and Sunset Editorial sound effects, over a smack made in code                | CC0                                                       |
 | splat-*.ogg         | Single splashes from [Water splash and splosh](https://archive.org/details/GOLD_TAPE_53_54_Water) of the USC and Sunset Editorial sound effects, slower                                                                                                                                                                                                                               | CC0                                                       |
 
+In this version only, in tools/bakery/own-sounds: `hiss` and `hiss_in_snow`, longer pieces of [Water vaporizing on hot
+stones](https://commons.wikimedia.org/wiki/File:Water_vaporizing_on_hot_stones.ogg) by natalie, public domain, made softer.
+
 Those that go on and on have 0.1 seconds more of themselves at both ends, which the game leaves out: that's where formats such as
 Opus aren't exact.

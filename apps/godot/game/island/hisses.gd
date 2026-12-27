@@ -21,10 +21,10 @@ class Hiss:
 
 static func round_of(time: float) -> int: return floori(time / EVERY)
 
-# The one of a fire in such a round
-static func at(fire: int, turn: int, rain: float, snow: float) -> Hiss:
+# The one of the fire at such a spot in such a round
+static func at(x: float, z: float, turn: int, rain: float, snow: float) -> Hiss:
 	var hiss := Hiss.new()
-	var chance := Rounds.Chance.new(Rounds.seed_of(["hiss", fire, turn]))
+	var chance := Rounds.Chance.new(Rounds.seed_of(["hiss", roundi(x), roundi(z), turn]))
 	if chance.next() < maxf(rain * IN_RAIN, snow * IN_SNOW): hiss.strength = lerpf(LEAST, 1.0, chance.next())
 	else: chance.next()
 	hiss.from = (turn + chance.next() * LATEST) * EVERY

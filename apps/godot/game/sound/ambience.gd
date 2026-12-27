@@ -87,6 +87,7 @@ var _fire := Sounds.loop(&"fire", true)
 # The last call of each kind that was due
 var _called: Dictionary[StringName, int] = {}
 var _drops := 0
+var _hissed := 0
 var _next_look := 0.0
 # How loud each is where the player is, and where it comes from
 var _trees := 0.0
@@ -189,6 +190,7 @@ func _flow(seconds: float) -> void:
 
 func _burn(ears: Vector3) -> void:
 	_fire.set_volume(Sounds.fading(_flames.distance_to(ears), REACH[&"fire"]), _flames)
+	_hiss()
 	var drops := floori(SharedTime.exact / SIZZLES)
 	if drops == _drops: return
 	_drops = drops
@@ -196,6 +198,16 @@ func _burn(ears: Vector3) -> void:
 	if random.next() >= rain: return
 	# Most drops are small
 	Sounds.play_at(&"sizzle", _flames, REACH[&"sizzle"], 0.2 + 0.8 * random.next() ** 2, 1.0, random.next() * SIZZLES)
+
+# Together with the steam, see `Things`
+func _hiss() -> void:
+	var turn := Hisses.round_of(SharedTime.exact)
+	if turn == _hissed: return
+	var hiss := Hisses.at(_flames.x, _flames.z, turn, rain, snow)
+	var since := SharedTime.exact - hiss.from
+	if since < 0.0: return
+	_hissed = turn
+	if since < LATE: Sounds.play_at(&"hiss_in_snow" if snow > rain else &"hiss", _flames, REACH[&"sizzle"], hiss.strength)
 
 # Everyone hears it as late and as loud as they see it far away
 func _thunder(seconds: float, ears: Vector3) -> void:
