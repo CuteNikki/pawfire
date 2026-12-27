@@ -45,14 +45,26 @@ func over_time() -> void:
 
 func trace() -> void:
 	var all := BenchmarkTrace.new()
+	for i in 60: all.add(10.0)
+	is_equal([all.points.size(), all.bars.size(), roundi(all.fps())], [0, 5, 100], "before the first scene there's only something to show")
+	all.is_aside = true
 	for i in 5: all.add(500.0)
-	is_equal(all.points.size(), 0, "not while it does something else")
+	is_equal([all.points.size(), all.bars.size()], [0, 5], "and nothing while it does something else")
+	all.forget()
 	all.is_aside = false
+	all.is_told = true
+	all.scene = "Rain"
 	all.add(900.0)
 	for i in 100: all.add(20.0)
 	is_equal(all.points.size(), 2, "one for every second, without the frame that began before")
 	is_near(all.points[1].fps, 50.0, "frames a second", 1e-9)
 	is_equal([all.points[1].worst, all.bars.size(), all.bars[0]], [20.0, 20, 20.0], "the slowest")
+	all.add(300.0)
+	all.scene = "Sun"
+	for i in 51: all.add(20.0)
+	all.is_told = true
+	is_equal(all.points.slice(2).map(func(point: Dictionary) -> Array: return [point.scene, point.worst, point.at]), [["Rain", 300.0, 2.3], ["Sun", 20.0, 3.32]], "a long frame stays with its scene, however little there is of that second")
+	is_equal(BenchmarkTrace.spans([{ scene = "Rain", at = 1.0 }, { scene = "Rain", at = 2.0 }, { scene = "Sun", at = 4.0 }]), [{ scene = "Rain", from = 0.0, to = 0.5 }, { scene = "Sun", from = 0.5, to = 1.0 }], "which scene was when")
 	for i in 10000: all.add(20.0)
 	is_true(all.bars.size() <= BenchmarkTrace.BARS * 2, "only the last ones are kept")
 	var known := [{ computer = { heat = 60.0 } }, { computer = {} }]
@@ -96,15 +108,15 @@ func report() -> void:
 	is_true("computer: A processor, 8 threads, 32 GB, mouse\n" in says and "900 MB of RAM, 11.0 of 32 GB with all other programs" in says and "loading: island there after 2500 ms\n" in says, "a program")
 	is_equal([Machine.card_name("NVIDIA", "NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2"), Machine.card_name("Intel", "Mesa Graphics")], ["NVIDIA GeForce RTX 5070 Ti/PCIe/SSE2", "Intel Mesa Graphics"], "a card")
 	var other := _report([_scene("Rain", smooth + smooth + [60.0], { computer = { all = 0.5, threads = 1.0 } })])
-	for i in 6: other.get_or_add("trace", []).append({ at = i + 1.0, scene = "Rain", fps = 60.0, worst = 17.0 + i, memory = 150.0, computer = { heat = 70.0, others = { "/opt/a/racer.exe": 0.3, "/usr/bin/kwin_wayland": 0.4 } if i % 2 else {} } })
+	for i in 10: other.get_or_add("trace", []).append({ at = i + 1.0, scene = "Rain" if i < 6 else "Sun", fps = 60.0, worst = 17.0 + i, memory = 150.0, computer = { heat = 70.0, others = { "/opt/a/racer.exe": 0.3, "/usr/bin/kwin_wayland": 0.4 } if i % 2 else {} } })
 	is_true(_says(other, "racer.exe (15%) used your graphics card too") and not _says(other, "kwin"), "who else uses the graphics card")
 	var copied := BenchmarkReport.text(other)
 	is_true("Another program (15%) used" in copied and "on average: the desktop: 20.0%, another program: 15.0%" in copied, "how much others had is in the text")
 	is_true(not "racer" in copied and not "kwin" in copied, "but not who")
 	is_true(_says(other, "Other programs had 38% of your processor"), "and the processor")
 	var lines := BenchmarkReport.text(other).split("\n")
-	var at := lines.find("How the whole run went, every 5 seconds:")
-	is_equal(Array(lines.slice(at + 1, at + 4)), ["s  FPS  worst  CPU °C  VRAM  scene", "1   60   21.0      70   150  Rain", "6   60   22.0      70   150  Rain"], "the whole run")
+	var at := lines.find("How the whole run went, in up to 5 seconds of a scene at a time, and until when:")
+	is_equal(Array(lines.slice(at + 1, at + 5)), [" s  FPS  worst  CPU °C  VRAM  scene", " 5   60   21.0      70   150  Rain", " 6   60   22.0      70   150  Rain", "10   60   26.0      70   150  Sun"], "the whole run")
 	is_true("60.0 ms  in \"Rain\", not the game's" in BenchmarkReport.text(other), "the longest frames")
 	var warm := _report([_scene("Camp by day", smooth), _scene("Camp by day, once more", smooth, { arithmetic = 2.0, flat = { all = 6.0, busy = 1.0 } })])
 	is_true(_says(warm, "got slower along the way"), "a device that got warm")

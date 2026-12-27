@@ -1,6 +1,7 @@
 class_name LiveResults
 extends Control
-# How the benchmark is going right now: the frames a second, how hot the computer is, and the slowest frames of the last seconds.
+# How the benchmark is going right now: the frames a second, how hot the computer is, and the slowest frames of the last seconds. While
+# it finds out what costs how much, it's how long frames take without which part.
 # It's part of what's measured, so it draws everything by itself, and rarely.
 
 const HIGH := 52.0
@@ -36,12 +37,12 @@ func _draw() -> void:
 	var end := RunGraph.even_end(maxf(1.0, usual * ROOM))
 	var room := BenchmarkGraph.draw_ground(self, graph, end, "ms")
 	if bars: BenchmarkGraph.draw_bars(self, room, bars, BenchmarkTrace.BARS, end)
-	var fps := "-"
-	if bars and trace.points: fps = str(roundi(trace.points[-1].fps))
-	_say(fps + " FPS", HORIZONTAL_ALIGNMENT_LEFT, UiFonts.of(&"sans", 700, true), UiTheme.TEXT, &"foreground")
+	var fps := trace.fps() if trace else 0.0
+	var is_trying := trace != null and trace.is_aside and trace.tries != ""
+	_say("Without %s" % trace.tries if is_trying else "%s FPS" % (str(roundi(fps)) if fps else "-"), HORIZONTAL_ALIGNMENT_LEFT, UiFonts.of(&"sans", 700, true), UiTheme.TEXT, &"foreground")
 	var small := UiFonts.of(&"sans", 400, true)
-	_say("Slowest %s" % Numbers._ms(BenchmarkTrace.most(bars)) if bars else "", HORIZONTAL_ALIGNMENT_RIGHT, small, UiTheme.TEXT_SMALL, &"muted-foreground")
-	if size.x >= WIDE: _say("   ".join(_heats()), HORIZONTAL_ALIGNMENT_CENTER, small, UiTheme.TEXT_SMALL, &"muted-foreground")
+	if bars: _say("%s a frame" % Numbers._ms(trace.tried) if is_trying else "Slowest %s" % Numbers._ms(BenchmarkTrace.most(bars)), HORIZONTAL_ALIGNMENT_RIGHT, small, UiTheme.TEXT_SMALL, &"muted-foreground")
+	if size.x >= WIDE and not is_trying: _say("   ".join(_heats()), HORIZONTAL_ALIGNMENT_CENTER, small, UiTheme.TEXT_SMALL, &"muted-foreground")
 	costs.times += 1
 	costs.spent += Time.get_ticks_usec() - from
 

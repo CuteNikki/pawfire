@@ -212,13 +212,18 @@ static func _describe_trace(points: Array) -> Array[String]:
 		var line := BenchmarkTrace.line(points, ways[title])
 		if BenchmarkTrace.is_known(line): columns.append([title, line])
 	rows = [["s"] + columns.map(func(column: Array) -> String: return column[0]) + ["scene"]]
-	for from in range(0, points.size(), LINE_SECONDS):
-		var cells := ["%.0f" % points[from].at]
+	var from := 0
+	while from < points.size():
+		# Each line is about one scene, however short that was
+		var until := from + 1
+		while until < mini(points.size(), from + LINE_SECONDS) and points[until].scene == points[from].scene: until += 1
+		var cells := ["%.0f" % points[until - 1].at]
 		for column: Array in columns:
-			var known := Array(column[1].slice(from, from + LINE_SECONDS)).filter(func(value: float) -> bool: return not is_nan(value))
+			var known := Array(column[1].slice(from, until)).filter(func(value: float) -> bool: return not is_nan(value))
 			var value: float = (known.max() if column[0] == "worst" else FrameSums.mean(known)) * (100.0 if column[0].ends_with("%") else 1.0) if known else 0.0
 			cells.append(("%.1f" if column[0] == "worst" else "%.0f") % value if known else "-")
 		rows.append(cells + [points[from].scene])
+		from = until
 	return _table(rows)
 
 # `is_kept` if frames wait for the screen
@@ -278,7 +283,7 @@ static func text(report: Dictionary) -> String:
 		var hitch: Dictionary = one.hitch
 		var why: String = { &"other": "not the game's", &"drawing": "drawing %s" % _ms(hitch.drawing), &"game": "scripts %s: %s" % [_ms(hitch.scripts), _parts(hitch.most, 1)] }[cause_of(hitch)]
 		return [_ms(hitch.gap), "%s, %s%s" % [one.what, why, _brings(hitch)]]))])
-	if report.get("trace"): lines.append_array(["", "How the whole run went, every %d seconds:" % LINE_SECONDS, _describe_trace(report.trace)])
+	if report.get("trace"): lines.append_array(["", "How the whole run went, in up to %d seconds of a scene at a time, and until when:" % LINE_SECONDS, _describe_trace(report.trace)])
 	var live: Dictionary = report.get("live", {})
 	if live.get("times"): lines.append("showing this meanwhile took %.2f ms, %d times" % [live.spent / 1000.0 / live.times, live.times])
 	if report.costs:

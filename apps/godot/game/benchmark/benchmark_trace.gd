@@ -6,18 +6,32 @@ extends RefCounted
 const EVERY := 1000.0
 const BAR_EVERY := 100.0
 const BARS := 120
+# After how many ms of a new second it can tell how many frames there will be
+const SOON := 250.0
 
-# One for every second: { at: when it ended, in seconds, not counting what nothing is told about, scene, fps, worst: how long the
+# One for every second, and one for what's left of a scene: { at: when it ended, in seconds, not counting what nothing is told about, scene, fps, worst: how long the
 # slowest frame took, in ms, memory: what Godot has put on the graphics card, in MB, computer: see Computer.now }
 var points: Array[Dictionary] = []
 # How long the slowest frame of each of the last moments took, in ms
 var bars := PackedFloat32Array()
-# Which scene it is
-var scene := ""
-# While the benchmark does something that isn't playing the game, frames say nothing about it
-var is_aside := true
+# Which scene it is. What's left of the one before belongs to that one.
+var scene := "":
+	set(value):
+		if value != scene: _keep()
+		scene = value
+# Whether it's about a scene now, for there to be points about it
+var is_told := false:
+	set(value):
+		_keep()
+		is_told = value
+# While the benchmark does something else than letting the game run, how long frames take says nothing
+var is_aside := false
+# What it does then: which part it leaves out, and how long a frame took with that, in ms
+var tries := ""
+var tried := 0.0
 
 var _skips := true
+var _fps := 0.0
 var _sum := 0.0
 var _count := 0
 var _worst := 0.0
@@ -42,15 +56,48 @@ func add(gap: float) -> void:
 		if bars.size() > BARS * 2: bars = bars.slice(-BARS)
 		_bar_sum = 0.0
 		_bar = 0.0
-	if _sum < EVERY: return
-	_all += _sum
-	points.append({ at = _all / EVERY, scene = scene, fps = _count * EVERY / _sum, worst = _worst, memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / FrameSums.MEGABYTE, computer = Computer.now })
+	if _sum >= EVERY: _keep()
+
+func _keep() -> void:
+	if not _count: return
+	_fps = _count * EVERY / _sum
+	if is_told:
+		_all += _sum
+		# Too little to say how many frames there are
+		if _sum < SOON and points and points[-1].scene == scene:
+			points[-1].at = _all / EVERY
+			points[-1].worst = maxf(points[-1].worst, _worst)
+		else: points.append({ at = _all / EVERY, scene = scene, fps = _fps, worst = _worst, memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / FrameSums.MEGABYTE, computer = Computer.now })
 	_sum = 0.0
 	_count = 0
 	_worst = 0.0
 
-# Nothing to show anymore, or not yet
-func forget() -> void: bars.clear()
+# How many frames there are in a second, or 0 if it's too soon to say
+func fps() -> float: return _count * EVERY / _sum if _sum >= SOON else _fps
+
+# From now on it's about something else
+func forget() -> void:
+	bars.clear()
+	_fps = 0.0
+	_sum = 0.0
+	_count = 0
+	_worst = 0.0
+
+# A frame took this long without a part of the game, in ms
+func try_without(part: String, time: float) -> void:
+	tries = part
+	tried = time
+	bars.append(time)
+
+# Which scenes there were, and where in the whole run, from 0 to 1: { scene, from, to }
+static func spans(of: Array) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var before := 0.0
+	for point: Dictionary in of:
+		if not found or found[-1].scene != point.scene: found.append({ scene = point.scene, from = before, to = before })
+		before = point.at / of[-1].at
+		found[-1].to = before
+	return found
 
 # One number of each point, given the names on the way to it, with NAN where nobody knew
 static func line(of: Array, way: Array) -> PackedFloat32Array:

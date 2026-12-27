@@ -137,6 +137,7 @@ func _look_at_nothing() -> void:
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	screen.disable_3d = true
 	await _go(BenchmarkScene.new("", {}), 0, LOOKS)
+	probe.trace.forget()
 	probe.record()
 	await _go(BenchmarkScene.new("", {}), 0, EMPTY)
 	var frames := probe.read()
@@ -152,7 +153,7 @@ func _play(scene: BenchmarkScene) -> Dictionary:
 
 func _play_once(scene: BenchmarkScene) -> Dictionary:
 	var trace := probe.trace
-	trace.is_aside = false
+	trace.is_told = true
 	probe.record()
 	actor.set_sky(scene.sky)
 	@warning_ignore("redundant_await")
@@ -204,6 +205,7 @@ func _find_costs() -> void:
 	await _settle(scene, from)
 	var saves := {}
 	from = ServerClock.here()
+	probe.trace.is_told = false
 	probe.trace.is_aside = true
 	probe.trace.forget()
 	for turn: int in COSTS.rounds:
@@ -218,6 +220,7 @@ func _find_costs() -> void:
 			var first := _measure()
 			var put_back: Callable = part[1].call()
 			var without := _measure() + _measure()
+			probe.trace.try_without(part[0], without / 2)
 			put_back.call()
 			saves.get_or_add(part[0], []).append((first + _measure() - without) / 2)
 			await _frame()
