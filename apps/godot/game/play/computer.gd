@@ -70,6 +70,19 @@ func _process(_seconds: float) -> void:
 	if own: found.own = own
 	now = found
 
+# How much memory is built in, in GB, for as much as can be used, in MB: the system and the driver keep a bit of it for themselves
+static func built_in(room: float) -> int:
+	const GIGABYTE := 1024.0
+	# There are no others than these from here on
+	const EVEN := 12
+	var whole := ceili(room / GIGABYTE)
+	return whole if whole <= EVEN else ceili(whole / 4.0) * 4
+
+# Without what's in the name of every one
+static func short_name(name: String) -> String:
+	var rest := RegEx.create_from_string("\\((R|TM)\\)| CPU\\b.*| @.*| \\S+-Core Processor.*| Processor$| with Radeon.*")
+	return rest.sub(name, "", true).strip_edges()
+
 # How much was worked since the computer was started: `main` and `game` in seconds, `busy` and `all` in what Linux counts them in
 static func work() -> Dictionary:
 	if OS.get_name() != "Linux": return {}

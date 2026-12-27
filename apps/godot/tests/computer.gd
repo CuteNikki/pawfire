@@ -19,6 +19,8 @@ func run() -> void:
 	is_equal(Computer.own_of(["    0       4368     G      -      -      -      -      -      -      -      -    pawfire"], 4368), {}, "or where nobody knows")
 	is_equal(Computer.memory_of(["MemTotal:       32000000 kB", "MemFree:         1000000 kB", "MemAvailable:   20480000 kB", ""]), { used = 11250.0, room = 31250.0 }, "how much memory is in use")
 	is_equal(Computer.memory_of([]), {}, "or nobody knows")
+	is_equal([16303, 8188, 11264, 10240, 24564, 31719, 15800, 7600].map(Computer.built_in), [16, 8, 11, 10, 24, 32, 16, 8], "how much is built in")
+	is_equal(["AMD Ryzen 7 9800X3D 8-Core Processor", "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz", "13th Gen Intel(R) Core(TM) i5-13600K", "AMD Ryzen 7 7840U with Radeon 780M Graphics"].map(Computer.short_name), ["AMD Ryzen 7 9800X3D", "Intel Core i7-9700K", "13th Gen Intel Core i5-13600K", "AMD Ryzen 7 7840U"], "short names")
 	var one := Computer.new()
 	root.add_child(one)
 	# Keeps one thread busy meanwhile

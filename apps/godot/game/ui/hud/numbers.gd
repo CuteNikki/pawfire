@@ -149,19 +149,19 @@ static func _computer() -> Array:
 	var now := Computer.now
 	var card: Dictionary = now.get("card", {})
 	var own: Dictionary = now.get("own", {})
-	var rows := [H.label("GPU", &"Bold")]
+	var rows := [_heading("GPU", RenderingServer.get_video_adapter_name())]
 	if card.has("heat"): rows.append(_row("Temperature", _heat(card.heat)))
 	if own: rows.append(_row("Busy with the game", _part(own.busy)))
 	if card.has("busy"): rows.append(_row("With all programs", _part(card.busy)))
 	if card.has("clock"): rows.append(_row("Clock", "%d MHz" % roundi(card.clock)))
 	if card.has("power"): rows.append(_row("Power", "%d W" % roundi(card.power)))
-	if card.has("memory") and card.has("room"): rows.append(_row("VRAM in use", "%.1f of %.1f GB" % [card.memory / GIGABYTE, card.room / GIGABYTE]))
-	rows += [_name(RenderingServer.get_video_adapter_name()), H.label("CPU", &"Bold")]
+	if card.has("memory") and card.has("room"): rows.append(_row("VRAM in use", "%.1f of %d GB" % [card.memory / GIGABYTE, Computer.built_in(card.room)]))
+	rows.append(_heading("CPU", Computer.short_name(OS.get_processor_name())))
 	if now.has("heat"): rows.append(_row("Temperature", _heat(now.heat)))
 	if now.has("main"): rows += [_row("Main thread", _part(now.main)), _row("Threads of the game", "%.1f of %d" % [now.threads, OS.get_processor_count()]), _row("With all programs", _part(now.all))]
-	if now.has("room"): rows.append(_row("RAM in use", "%.1f of %.1f GB" % [now.used / GIGABYTE, now.room / GIGABYTE]))
-	rows.append(_name(OS.get_processor_name()))
+	if now.has("room"): rows.append(_row("RAM in use", "%.1f of %d GB" % [now.used / GIGABYTE, Computer.built_in(now.room)]))
 	return rows
 
+static func _heading(words: String, name: String) -> Dictionary: return H.row([H.label(words, &"Bold"), H.label(name, &"Small", { &"size_flags_horizontal": H.FILL, &"horizontal_alignment": HORIZONTAL_ALIGNMENT_RIGHT })], 12)
 static func _part(share: float) -> String: return "%d%%" % roundi(share * 100)
 static func _name(words: String) -> Dictionary: return H.label(words, &"Small", { &"size_flags_horizontal": H.FILL })
