@@ -1,73 +1,47 @@
-extends SceneTree
-# Compares the sky with what Pawfire's own code makes of it: godot --headless --path . --script tests/sky.gd
-# The numbers to compare with are from tools/compare/sky.ts.
+extends "res://tests/checks.gd"
+# Time, weather, seasons and rules, against what Pawfire says (tools/compare/sky.ts)
 
-const EXPECTED := "res://tests/expected/sky.json"
-# How far off a number may be, as a share of 1 or of itself if it's larger
-const CLOSE := 2e-5
-const STEP := 0.1
+# Godot reads the last digit of some numbers in JSON a little differently.
+# Moments and hours are far from 0, so the last digits may differ
+const OFF := 1e-6
 
-var worst := {}
-var wrong := 0
+func run() -> void:
+	var wanted: Dictionary = expected("sky")
+	for one: Dictionary in wanted.randoms:
+		var random := PawRandom.new(int(one.seed))
+		for value: float in one.values: is_near(random.next(), value, "random %s" % one.seed)
+	for day: Array in wanted.seasons: is_equal(Season.season_on(day[0], day[1], day[2]), day[3], "season on %s" % str(day))
+	for one: Dictionary in wanted.weathers:
+		for i: int in one.got.size(): is_equal(Weather.weather_at(one.weather, one.season, i * Weather.SPELL + 6000), one.got[i], "weather %d" % i)
+	for one: Dictionary in wanted.lightning:
+		var got := Weather.lightning_at({ seed = one.seed }, one.now)
+		if one.got == null: is_true(got.is_empty(), "no lightning at %s" % one.now)
+		else: is_close(got, one.got, "lightning at %s" % one.now)
+	for one: Array in wanted.hours: is_near(CampTime.hour_in(one[0], one[1]), one[2], "hour in %s at %s" % [one[0], one[1]], OFF)
+	for one: Array in wanted.rules: is_equal(GameRules.parse_rule(one[0], one[1]), one[2] if one[2] != null else {}, "rule %s %s" % [one[0], one[1]])
+	for story: Dictionary in wanted.stories: tell(story)
 
-func check(where: String, name: String, mine: Variant, theirs: Variant) -> void:
-	var values: Array = [mine]
-	if mine is Color: values = [mine.r, mine.g, mine.b]
-	elif mine is Vector3: values = [mine.x, mine.y, mine.z]
-	elif mine is Array: values = mine
-	var wanted: Array = theirs if theirs is Array else [theirs]
-	for i in wanted.size():
-		var off := absf(values[i] - wanted[i]) / maxf(1.0, absf(wanted[i]))
-		worst[name] = maxf(worst.get(name, 0.0), off)
-		if off <= CLOSE: continue
-		wrong += 1
-		if wrong < 20: print("%s: %s is %s instead of %s" % [where, name, values, wanted])
+func tell(story: Dictionary) -> void:
+	var sky: Dictionary = story.first
+	for step: Dictionary in story.steps:
+		match step.kind:
+			"correct": sky = CampSky.correct_sky(sky, step.now, step.today)
+			"turn": sky = CampSky.turn_season(sky, step.now, step.today)
+			"shift": sky = CampSky.shift_sky(sky, step.shift)
+			_: sky = CampSky.change_sky(sky, step.event, step.now, step.today)
+		var what := "%s %s" % [step.kind, step.event]
+		is_close(sky, step.sky, what)
+		is_equal(Weather.weather_at(sky.weather, sky.season.season, step.now), step.weather, "weather after " + what)
+		is_near(CampTime.hour_at(sky.time, step.now), step.hour, "hour after " + what, OFF)
+		is_near(CampTime.days_at(sky.time, step.now), step.days, "days after " + what, OFF)
+		is_equal(CampTime.has_aurora(sky.time, step.now), step.aurora, "aurora after " + what)
+		is_equal(CampTime.clock_time(CampTime.hour_at(sky.time, step.now)), step.clock, "clock after " + what)
+		is_close(GameRules.rules_of(sky.time, sky.weather, sky.season), step.rules, "rules after " + what)
 
-func look(where: String, heaven: Heaven, eye: Vector3, wanted: Dictionary) -> void:
-	var day := heaven.daylight
-	var light := day.light
-	# As they are set for the shaders
-	heaven.set_light()
-	heaven.set_haze(eye.y)
-	heaven.place_islands(eye)
-	var mine := {
-		sun = heaven.values.sun_light, way = day.source, above = heaven.values.air_above, below = heaven.values.air_below, fog = heaven.values.haze_color,
-		near = heaven.values.haze_near, far = heaven.values.haze_far, dark = heaven.dark,
-		top = light.colors[Daylight.TOP], middle = light.colors[Daylight.MIDDLE], horizon = light.colors[Daylight.HORIZON], glow = light.colors[Daylight.SUN],
-		to_sun = day.sun, to_moon = day.moon, tint = day.tint, mirror = day.mirror,
-		islands = heaven.islands_material.get_shader_parameter("color"),
-	}
-	for name: String in mine: check(where, name, mine[name], wanted[name])
-
-func _initialize() -> void:
-	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EXPECTED))
-	for moment: Dictionary in expected.moments:
-		var heaven := Heaven.new()
-		var now := heaven.weather_now
-		now.update(moment.weather, 0, moment.ago, 0.5)
-		heaven.daylight.update(moment.hour, 0, now.overcast, now.gloom, now.flash)
-		look("%s at %s" % [moment.weather, moment.hour], heaven, Vector3(0, moment.height, 0), moment)
-		heaven.free()
-	var heaven := Heaven.new()
-	var i := 0
-	for step: Dictionary in expected.steps:
-		var now := heaven.weather_now
-		if step.i < i: i = 0
-		while i <= step.i:
-			now.update(step.weather, STEP, i * 50, 0.3, false, 0.92 if step.lies else 0.0, step.lies and i < 10)
-			var clear := 1.0 - now.overcast
-			# Pawfire looks at how dark it was before for the aurora
-			heaven.daylight.update(step.hour, STEP, now.overcast, now.gloom, now.flash)
-			heaven.curtains.update(smoothstep(0.7, 1.0, heaven.dark) * clear, STEP)
-			i += 1
-		var where := "%s after %s steps" % [step.weather, step.i]
-		look(where, heaven, Vector3(0, 3, 0), step)
-		check(where, "aurora", heaven.curtains.strength, step.aurora)
-		check(where, "now", [now.overcast, now.gloom, now.haze, now.rain, now.snow, now.wind], step.now)
-		check(where, "settled", [now.snow_cover, now.wetness, now.puddles], step.settled)
-		check(where, "bolt", now.bolt, step.bolt)
-		check(where, "flash", now.flash, step.flash)
-	heaven.free()
-	print("Furthest off, as a share: ", worst)
-	print("%d numbers are wrong" % wrong if wrong else "All as in Pawfire")
-	quit(1 if wrong else 0)
+func is_close(got: Dictionary, wanted: Dictionary, what: String) -> void:
+	is_equal(got.keys().size(), wanted.keys().size(), "parts of " + what)
+	for part: String in wanted:
+		var value: Variant = got.get(part)
+		if value is Dictionary and wanted[part] is Dictionary: is_close(value, wanted[part], "%s of %s" % [part, what])
+		elif Checked.is_number(value) and Checked.is_number(wanted[part]): is_near(value, wanted[part], "%s of %s" % [part, what], OFF)
+		else: is_equal(value, wanted[part], "%s of %s" % [part, what])

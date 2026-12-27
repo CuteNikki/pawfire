@@ -1,4 +1,4 @@
-/** What tools/compare/pictures.ts takes a picture of, in both games. */
+/** What tools/compare/pictures/take.ts takes a picture of, in both games. */
 export interface Moment {
   name: string;
   camera: [number, number, number];

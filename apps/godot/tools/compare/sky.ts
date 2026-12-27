@@ -1,77 +1,93 @@
-// bun tools/compare/sky.ts: what Pawfire's own code makes of the sky at all hours and in every kind of weather, for
-// tests/sky.gd to compare with. Writes tests/expected/sky.json.
-import * as THREE from '../../../pawfire/apps/game/node_modules/three';
-import { WEATHERS, type Weather } from '../../../pawfire/packages/shared/src/index';
-import { Daylight } from '../../../pawfire/apps/game/src/game/daylight';
-import { Sky } from '../../../pawfire/apps/game/src/game/sky';
-import { WeatherNow } from '../../../pawfire/apps/game/src/game/weather';
+// Time, weather, seasons, game rules and how a camp's sky goes on, for tests/sky.gd
+import { picker, shared, write } from './write';
 
-const PER_HOUR = 4;
-/** How high up the camera is, in metres. */
-const HEIGHTS = [3, 60, 200];
-const round = (value: number) => Math.round(value * 1e6) / 1e6;
-const rgb = ({ r, g, b }: THREE.Color) => [r, g, b].map(round);
-const xyz = ({ x, y, z }: THREE.Vector3) => [x, y, z].map(round);
-const lightning = (ago: number, far = 0.5) => ({ ago, turn: 1, far, shape: 7 });
-const calm = { hidden: false, lies: 0, turning: false };
+const { changeSky, correctSky, turnSeason, shiftSky, openSky, weatherAt, lightningAt, hasAurora, hourAt, daysAt, clockTime } = shared;
+const { random, pick } = picker(7);
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+const START = Date.UTC(2026, 11, 27, 12);
 
-/** Everything the light and the haze are made of. */
-function look(sky: any) {
-  const { sun, air, fog, daylight, islands } = sky;
-  return {
-    sun: rgb(sun.color.clone().multiplyScalar(sun.intensity / Math.PI)),
-    way: xyz(daylight.source),
-    above: rgb(air.color.clone().multiplyScalar(air.intensity / Math.PI)),
-    below: rgb(air.groundColor.clone().multiplyScalar(air.intensity / Math.PI)),
-    fog: rgb(fog.color),
-    near: round(fog.near),
-    far: round(fog.far),
-    dark: round(sky.dark),
-    top: rgb(daylight.light.top),
-    middle: rgb(daylight.light.middle),
-    horizon: rgb(daylight.light.horizon),
-    glow: rgb(daylight.light.sun),
-    to_sun: xyz(daylight.sun),
-    to_moon: xyz(daylight.moon),
-    tint: rgb(Daylight.tint.value),
-    mirror: rgb(Daylight.mirror.value),
-    islands: rgb(islands.material.color),
-  };
-}
-const player = new THREE.Vector3();
-const moments = [];
-for (const weather of WEATHERS) {
-  for (let i = 0; i < 24 * PER_HOUR; i++) {
-    const hour = i / PER_HOUR;
-    const height = HEIGHTS[i % HEIGHTS.length]!;
-    const flash = weather === 'storm' && i % 2 ? lightning((i * 37) % 600) : null;
-    const now = new WeatherNow();
-    now.update(weather, 0, flash, calm);
-    const sky = new Sky();
-    sky.hour = hour;
-    Object.assign(sky.weather, { overcast: now.now.overcast, gloom: now.now.gloom, haze: now.now.haze, bolt: now.bolt, flash: now.flash });
-    sky.update(0, player, new THREE.Vector3(0, height, 0));
-    moments.push({ weather, hour, height, ago: flash?.ago ?? -1, ...look(sky) });
+const randoms = [0, 1, 7, 153, 123456789, 2 ** 31, 2 ** 32 - 1, 2 ** 32 + 5, -3].map((seed) => {
+  const next = shared.createRandom(seed);
+  return { seed, values: Array.from({ length: 50 }, next) };
+});
+
+const seasons = Array.from({ length: 365 * 12 }, (_, i) => {
+  const date = new Date(2024, 0, 1 + i, 12);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate(), shared.seasonOn(date)];
+});
+
+const weathers = [];
+for (const season of shared.SEASONS) {
+  for (const seed of [1, 987654, Math.floor(random() * 2 ** 31)]) {
+    const weather = { picked: null, seed, length: shared.SPELL, spell: 0, since: 5000, auroras: 'rare' as const };
+    const got = [];
+    for (let i = 0; i < 3 * 288; i++) got.push(weatherAt(weather, season, i * shared.SPELL + 6000));
+    weathers.push({ weather, season, got });
   }
 }
-
-// From one kind of weather and time to the next, over some seconds
-const steps = [];
-const sky = new Sky() as any;
-const now = new WeatherNow();
-const STEP = 0.1;
-const CHANGES: [Weather, number, boolean][] = [['clear', 12, false], ['storm', 19, false], ['snow', 1, true], ['clear', 23, false]];
-sky.aurora = 'clear';
-for (const [weather, hour, lies] of CHANGES) {
-  for (let i = 0; i < 40; i++) {
-    const flash = lightning(i * 50, 0.3);
-    now.update(weather, STEP, flash, { hidden: false, lies: lies ? 0.92 : 0, turning: lies && i < 10 });
-    sky.hour = hour;
-    Object.assign(sky.weather, { overcast: now.now.overcast, gloom: now.now.gloom, haze: now.now.haze, bolt: now.bolt, flash: now.flash });
-    sky.update(STEP, player, new THREE.Vector3(0, 3, 0));
-    if (i % 5 === 4) steps.push({ weather, hour, lies, i, ...look(sky), aurora: round(sky.lights.strength), now: Object.values(now.now).map(round), settled: Object.values(now.settled).map(round), bolt: round(now.bolt), flash: round(now.flash) });
-  }
+const lightning = [];
+for (const seed of [3, 1234567, 2 ** 31 - 5]) {
+  const weather = { picked: 'storm' as const, seed, length: shared.SPELL, spell: 0, since: 0, auroras: 'rare' as const };
+  for (let i = 0; i < 400; i++) lightning.push({ seed, now: i * 3777, got: lightningAt(weather, i * 3777) });
 }
-const lines = (all: object[]) => `[\n${all.map((one) => JSON.stringify(one)).join(',\n')}\n]`;
-await Bun.write(`${import.meta.dir}/../../tests/expected/sky.json`, `{ "moments": ${lines(moments)},\n"steps": ${lines(steps)} }\n`);
-console.log(moments.length, 'moments', steps.length, 'steps');
+
+const zones = ['Europe/Berlin', 'America/New_York', 'Asia/Kolkata', 'Australia/Lord_Howe', 'Pacific/Apia', 'Africa/Casablanca', 'UTC', 'America/Sao_Paulo', 'Asia/Kathmandu'];
+const hours = [];
+for (const zone of zones) for (let i = 0; i < 300; i++) {
+  const at = START + i * 37 * HOUR;
+  hours.push([zone, at, shared.hourIn(zone, new Date(at))]);
+}
+
+/** Changes one after the other, and what it's like after each. */
+const stories = Array.from({ length: 40 }, () => {
+  let now = Math.floor(random() * 1e6);
+  let today = START + Math.floor(random() * 400) * DAY;
+  const first = openSky(now, new Date(today), random);
+  let sky = first;
+  const steps = Array.from({ length: 60 }, () => {
+    const passed = Math.floor(random() * pick([5000, 600_000, 9_000_000]));
+    now += passed;
+    today += passed;
+    const kind = pick(['time', 'zone', 'weather', 'season', 'rule', 'correct', 'turn', 'shift']);
+    let event: any = null;
+    let shift = 0;
+    if (kind === 'time') {
+      event = { type: 'time' };
+      if (random() < 0.7) event.hour = random() * 24;
+      if (random() < 0.4) event.moves = random() < 0.5;
+    } else if (kind === 'zone') event = { type: 'time', zone: pick(zones) };
+    else if (kind === 'weather') event = { type: 'weather', change: pick([...shared.WEATHERS, 'stop', 'go', 'aurora']) };
+    else if (kind === 'season') event = { type: 'season', change: pick([...shared.SEASONS, 'stop', 'go']) };
+    else if (kind === 'rule') {
+      event = { type: 'rule', ...pick([
+        { rule: 'timeCycle', value: random() < 0.5 },
+        { rule: 'weatherCycle', value: random() < 0.5 },
+        { rule: 'seasonCycle', value: random() < 0.5 },
+        { rule: 'dayMinutes', value: Math.ceil(random() * 100) },
+        { rule: 'weatherMinutes', value: Math.ceil(random() * 100) },
+        { rule: 'seasonDays', value: random() < 0.3 ? null : Math.ceil(random() * 9) },
+        { rule: 'auroras', value: pick(shared.AURORAS) },
+      ]) };
+    } else if (kind === 'shift') shift = Math.floor(random() * 1000) - 500;
+    const date = new Date(today);
+    if (event) sky = changeSky(sky, event, now, date);
+    else if (kind === 'correct') sky = correctSky(sky, now, date);
+    else if (kind === 'turn') sky = turnSeason(sky, now, date);
+    else sky = shiftSky(sky, shift);
+    return {
+      kind, event, shift, now, today, sky,
+      weather: weatherAt(sky.weather, sky.season.season, now),
+      hour: hourAt(sky.time, now), days: daysAt(sky.time, now), aurora: hasAurora(sky.time, now),
+      clock: clockTime(hourAt(sky.time, now)), rules: shared.rulesOf(sky.time, sky.weather, sky.season),
+    };
+  });
+  return { first, steps };
+});
+
+const rules = [];
+for (const rule of [...shared.RULE_NAMES, 'nothing', 5, null]) {
+  for (const value of [true, false, null, 0, 1, 2.5, 100, 101, 1440, 1441, 'rare', 'never', 'sometimes']) rules.push([rule, value, shared.parseRule(rule, value)]);
+}
+
+await write('sky', { randoms, seasons, weathers, lightning, hours, stories, rules });
