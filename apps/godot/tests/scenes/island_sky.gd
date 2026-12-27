@@ -33,7 +33,7 @@ func _ready() -> void:
 	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
 	add_child(nature)
 	await nature.make(Here.land)
-	heaven.settle(Here.land, nature.growing.flowers, nature.puddles)
+	heaven.settle(Here.land, nature.growing.shared_flowers, nature.puddles)
 	for i in roundi(SETTLES / STEP): SharedTime.exact += STEP; heaven.update(STEP, eyes, camera)
 	add_child(Shot.new())
 

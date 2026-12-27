@@ -18,6 +18,8 @@ const TRIES := 12
 # How much quicker it walks to catch up, and how far ahead it feels how steep it is, in metres
 const HURRIES := 2.0
 const AHEAD := 0.03
+# How much room it needs on what it lives on, below what else is there, in metres
+const UNDER := 0.05
 
 func _init(its_creatures: Creatures, material: ShaderMaterial) -> void: super("ladybugs", its_creatures, SEEN, ROOM, material)
 
@@ -32,7 +34,7 @@ func plan(prop: Prop, random: PawRandom) -> Trip:
 			var there := from + Vector3(sin(turn), 0, cos(turn)) * far
 			there.y = creatures.top_of(prop, there.x, there.z)
 			# Not where it gets steep, or ends
-			if is_nan(there.y) or absf(there.y - from.y) > far: continue
+			if is_nan(there.y) or absf(there.y - from.y) > far or not creatures.obstacles.is_open(there + Vector3.UP * UNDER, UNDER, prop): continue
 			from = there
 			break
 		var is_thinking := random.next() < THINKS

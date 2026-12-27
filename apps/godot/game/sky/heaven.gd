@@ -16,7 +16,7 @@ extends Node3D
 #   heaven.update(seconds, eyes, camera)        # where the player looks at, whom the shadows are around, and the Camera3D
 # Instead of the first five, `heaven.follow(sky, now)` takes the camp's sky as `CampSky` keeps it, and works them out.
 #
-# For another island: `heaven.settle(Here.land, nature.growing.flowers, nature.puddles)`.
+# For another island: `heaven.settle(Here.land, nature.growing.shared_flowers, nature.puddles)`.
 # `heaven.particles` is the share of all particles from the settings, `heaven.feet` tells what everyone's feet do, and
 # `heaven.flying.burst(...)` is for snowballs.
 #

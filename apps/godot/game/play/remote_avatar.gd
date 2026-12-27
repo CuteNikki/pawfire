@@ -9,7 +9,7 @@ const AWAY := 14.0
 const UNSEEN := 1.0 / 8
 const NEAR := { usual = 7.0, crowded = 4.0 }
 const QUICK := 1.0 / 75
-const FAR := { usual = 22.0, crowded = 12.0 }
+const FAR := { usual = 22.0, crowded = 16.0 }
 const SLOW := 1.0 / 32
 # What they do is seen this much later than where they are, in ms
 const EMOTES_WAIT := 50.0
