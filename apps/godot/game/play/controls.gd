@@ -15,6 +15,8 @@ var _jumped := false
 var _sprints := false
 # With the setting for that, a press starts to run and another one ends it
 var _is_toggled := false
+# The trigger of a controller, which isn't a button that is heard of
+var _was_pulled := false
 
 func _init(its_stick: TouchStick) -> void: stick = its_stick
 
@@ -41,11 +43,13 @@ func _press_button(event: InputEventJoypadButton) -> bool:
 		_: return false
 	return true
 
-# A key let go of in another window, or in a text field, is never heard of here
-func let_go() -> void:
-	# On some keyboards, the slash that starts a command needs Shift
+# A key let go of in another window is never heard of here
+func let_go() -> void: _held.clear()
+
+# Nor is one let go of in a text field. On some keyboards, the slash that starts a command needs Shift.
+func type() -> void:
 	if _is_held(&"run"): _toggle()
-	_held.clear()
+	let_go()
 
 static func _way_of(code: int) -> StringName:
 	if code in ARROWS: return ARROWS[code]
@@ -63,6 +67,10 @@ func _pushed() -> Vector2:
 	return stick.pushed
 
 func runs() -> bool:
+	var is_pulled: bool = Pad.held.get(&"r2", false)
+	if is_pulled and not _was_pulled and Pad.mode == &"play": _toggle()
+	_was_pulled = is_pulled
+	if Settings.of(&"run") != &"toggle": _is_toggled = false
 	if not _pushed(): _sprints = false
 	return stick.runs or _sprints or (_is_toggled if Settings.of(&"run") == &"toggle" else _holds_run())
 

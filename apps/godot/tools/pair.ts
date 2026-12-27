@@ -7,7 +7,7 @@
 //   await both.shot('name')                                build/shots/name.png: left Pawfire, right Godot
 // `theirs` and `mine` are the pages of Playwright, for what isn't the same in both. In `theirs`, `window.game` is the whole game.
 // Another size or a phone: `export const options = { width: 390, height: 844, isPhone: true, dark: true, settings: { season: 'fall' }, look: {}, joins: false, together: true }`.
-// `together` has both at one camp, to see each other.
+// `together` has both at one camp, to see each other. The server lets both go as far as they like at once.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -44,7 +44,7 @@ async function serve(files: string) {
   await free.stop(true);
   // Without the settings for developing, which have accounts and a database
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), HOST: '127.0.0.1', GAME_FILES: files };
-  servers.push(Bun.spawn(['bun', `${PAWFIRE}/apps/server/src/index.ts`], { cwd: folder, env, stdout: 'ignore', stderr: 'inherit' }));
+  servers.push(Bun.spawn(['bun', '--preload', `${import.meta.dir}/pair-server.ts`, `${PAWFIRE}/apps/server/src/index.ts`], { cwd: folder, env, stdout: 'ignore', stderr: 'inherit' }));
   const address = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 200 && !(await fetch(address).catch(() => null))?.ok; i++) await Bun.sleep(50);
   return address;

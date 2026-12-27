@@ -15,6 +15,8 @@ var is_off := false:
 		modulate.a = 0.5 if next else 1.0
 # Whether what's in it makes up its size
 var holds := true
+# What a press sounds like
+var clicks := &"click"
 # Finds it again, such as after coming back from what it opened
 var mark := &""
 
@@ -29,10 +31,12 @@ func _show_me() -> void:
 	while node and not node is ScrollContainer: node = node.get_parent()
 	if node and is_inside_tree(): (node as ScrollContainer).ensure_control_visible(self)
 
+# Before whatever a press does, as that may change what it sounds like
+func _init() -> void: pressed.connect(func() -> void: Ui.sound(clicks))
+
 func _ready() -> void:
 	mouse_entered.connect(func() -> void: if not disabled and Ui.device == &"keys": Ui.sound(&"tick"))
 	focus_entered.connect(func() -> void: if Ui.device == &"pad": Ui.sound(&"tick"))
-	pressed.connect(func() -> void: Ui.sound(&"click"))
 	child_entered_tree.connect(_take_in)
 	for child in get_children(): _take_in(child)
 

@@ -55,6 +55,7 @@ func _ready() -> void:
 	var room := Vector2(OUTER, OUTER) + Vector2(8, 8)
 	_center = _center.clamp(room, (Ui.size - room).max(room))
 	_pop()
+	Ui.sound(&"open")
 
 func _exit_tree() -> void:
 	HeldMouse.points = false
@@ -80,6 +81,7 @@ func change(next: Array) -> void:
 func close() -> void:
 	if is_queued_for_deletion(): return
 	queue_free()
+	Ui.sound(&"close")
 	closed.emit()
 
 func _show(group: Dictionary) -> void:
@@ -92,7 +94,6 @@ func _show(group: Dictionary) -> void:
 func _pick(at: int) -> void:
 	if at < 0 or at >= slices().size() or slices()[at].get("is_off", false): return
 	var one: Dictionary = slices()[at]
-	Ui.sound(&"click")
 	if one.has("slices"):
 		_show(one)
 		return
@@ -180,8 +181,11 @@ func _hear_mouse(event: InputEventMouse) -> void:
 			_point(maxi(on, -1))
 			if on == -2: close()
 		elif on == _pressed_on and on != -2:
+			if slices()[on].get("is_off", false) if on >= 0 else not _group and not middle.has("does"): return
+			# If that closes it, only that is heard
+			Ui.sound(&"click")
 			if on >= 0: _pick(on)
-			elif _group or middle.has("does"): _pick_middle()
+			else: _pick_middle()
 
 # With a controller, either stick points. What it pointed at last stays, as the stick springs back first.
 func _process(_seconds: float) -> void:

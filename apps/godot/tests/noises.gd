@@ -17,7 +17,7 @@ var heard: Array[String] = []
 func run() -> void:
 	root.add_child(Camera3D.new())
 	var sounds := Sounds.the()
-	sounds.played.connect(func(name: StringName, volume: float) -> void: heard.append("%s %.2f" % [name, volume]))
+	sounds.played.connect(func(name: StringName, volume: float, _pitch: float, _place: Variant) -> void: heard.append("%s %.2f" % [name, volume]))
 	await create_timer(0.1).timeout
 	await feet()
 	await doing()

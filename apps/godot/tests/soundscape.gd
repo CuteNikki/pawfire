@@ -6,7 +6,7 @@ var heard: Array[StringName] = []
 
 func run() -> void:
 	root.add_child(Camera3D.new())
-	Sounds.the().played.connect(func(name: StringName, _volume: float) -> void: heard.append(name))
+	Sounds.the().played.connect(func(name: StringName, _volume: float, _pitch: float, _place: Variant) -> void: heard.append(name))
 	await process_frame
 	await process_frame
 	var session := Session.new(Storage.new("user://test-soundscape"))

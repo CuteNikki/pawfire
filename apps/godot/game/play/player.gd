@@ -421,6 +421,7 @@ func find_neighbor() -> void:
 		if _others.has(neighbor.get("id", "")): _others[neighbor.id].tag.slot = null
 		if closest: _others[closest.id].tag.slot = AboveWorld.neighbor_slot
 		else: world.above.hide_label(AboveWorld.neighbor_slot)
+	if closest.get("treat") and not neighbor.get("treat"): Ui.game.buzz()
 	neighbor = closest
 	UiState.the.change({ &"neighbor": closest })
 
@@ -736,6 +737,7 @@ func find_offer() -> void:
 	if kind: next = { kind = kind, seat = seat } if seat else { kind = kind }
 	if next == offer: return
 	if not next: world.above.hide_label(AboveWorld.offer_slot)
+	if kind == &"hooked": Ui.game.buzz()
 	offer = next
 	UiState.the.change({ &"offer": next })
 

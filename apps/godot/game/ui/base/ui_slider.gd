@@ -18,5 +18,7 @@ func _init() -> void:
 	# The wheel is for the page
 	scrollable = false
 	mouse_filter = MOUSE_FILTER_PASS
-	value_changed.connect(func(next: float) -> void: picked.emit(next))
+	value_changed.connect(func(next: float) -> void:
+		picked.emit(next)
+		Ui.sound(&"tick"))
 	drag_ended.connect(func(_has_changed: bool) -> void: let_go.emit(value))

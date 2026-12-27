@@ -106,7 +106,7 @@ func _init(its_session: Session) -> void:
 	session.flying_wanted.connect(player.fly)
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
-	table.changed.connect(func(board: Dictionary) -> void: UiState.the.change({ &"board": board }))
+	table.changed.connect(_show_board)
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
@@ -489,7 +489,10 @@ func ground_below(pose: Pose) -> StringName:
 		if on == &"cloth": on = &""
 	return Footing.felt_at(land, at.x, at.z, on, heaven.weather_now.snow_cover, scene.nature.puddles)
 
-static func _is_in_water(pose: Pose) -> bool: return pose.y < 0 or Here.land.in_spring(pose.x, pose.y, pose.z) > 0
+static func _is_in_water(pose: Pose) -> bool:
+	# Not on the wet sand right at the edge
+	const IN_WATER := 0.05
+	return (pose.y < -IN_WATER and Here.land.terrain_height(pose.x, pose.z) < 0) or Here.land.in_spring(pose.x, pose.y, pose.z) > 0
 
 func _step(id: Variant, pose: Pose) -> void:
 	var ground := ground_below(pose)
@@ -525,6 +528,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not stick.input(event): orbit.input(event)
 
+func _show_board(board: Dictionary) -> void:
+	if board.get("turn") == "mine" and UiState.the.board.get("turn") == "theirs": Ui.game.buzz()
+	UiState.the.change({ &"board": board })
+
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and controls: controls.let_go()
 
 func _process(delta: float) -> void:
@@ -532,7 +539,7 @@ func _process(delta: float) -> void:
 	var seconds := minf(LONGEST_FRAME, delta)
 	FrameReport.start()
 	var now := ServerClock.here()
-	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.let_go()
+	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.type()
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)

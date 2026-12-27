@@ -247,6 +247,7 @@ func hear_all() -> void:
 	now.light_at = lamp.at
 	now.bell = animal.bell_speed
 	now.pats = animal.pats() if animal.is_patting() else 0
+	now.pats_how = &"stroke" if animal.pat_style() == 0 else &"pat"
 	now.strokes = animal.strokes()
 	now.sinking = animal.sinking() if animal.sinking() > 0 else -1.0
 	now.fishing = angler.phase

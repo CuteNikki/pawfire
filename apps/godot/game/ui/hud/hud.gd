@@ -207,7 +207,10 @@ func _talk_button(channel: StringName) -> Variant:
 func _show_players() -> void:
 	if _players or not is_instance_valid(_players_button): return
 	_players = UiPopover.open(_players_button, func() -> Variant: return H.view(PlayerList, { &"whisper": _whisper }), 0, &"List")
-	_players.closed.connect(func() -> void: _players = null)
+	Ui.sound(&"open")
+	_players.closed.connect(func() -> void:
+		_players = null
+		Ui.sound(&"close"))
 
 func _whisper(id: String, name: String) -> void:
 	if _players: _players.close()
