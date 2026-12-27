@@ -71,6 +71,8 @@ var land: Land:
 		if land: for prop in land.props: if CROWNS.has(prop.kind): trees.append(prop)
 # The share of all that there are, from the settings
 var share := 1.0
+# How much of fall it is, from 0 to 1
+var fall := 0.0
 var time := 0.0
 var puffs := make_node(PUFFS, "res://game/sky/puff.gdshader")
 var flakes := make_node(FLAKES, "res://game/sky/flake.gdshader")
@@ -162,7 +164,7 @@ func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3) -> void:
 
 # Where something is so many seconds after it started, as in the shader but for its swinging
 static func place_after(is_like: Dictionary, at: Vector3, speed: Vector3, seconds: float) -> Vector3:
-	var goes := (WIND if is_like.floats else Vector3.ZERO) + Vector3.DOWN * is_like.falls
+	var goes: Vector3 = (WIND if is_like.floats else Vector3.ZERO) + Vector3.DOWN * is_like.falls
 	return at + goes * seconds + (speed - goes) * (1 - exp(-is_like.drag * seconds)) / is_like.drag
 
 func height_at(x: float, z: float, y: float) -> float: return maxf(0, land.floor_height(x, z, y) if land else 0.0) + LYING
@@ -172,13 +174,13 @@ func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3) -> float:
 	var seconds := 0.0
 	var ground := height_at(at.x, at.z, at.y)
 	for look in 3:
-		var fall: float = is_like.falls
+		var falls: float = is_like.falls
 		# As if it had stopped already, which only is too early, and then closer and closer
-		seconds = maxf(0, (at.y - ground + (speed.y + fall) / is_like.drag) / fall)
+		seconds = maxf(0, (at.y - ground + (speed.y + falls) / is_like.drag) / falls)
 		for i in 3:
 			var left := exp(-is_like.drag * seconds)
-			var height: float = at.y - fall * seconds + (speed.y + fall) * (1 - left) / is_like.drag - ground
-			var falling: float = fall - (speed.y + fall) * left
+			var height: float = at.y - falls * seconds + (speed.y + falls) * (1 - left) / is_like.drag - ground
+			var falling: float = falls - (speed.y + falls) * left
 			if falling < 0.01: break
 			seconds = maxf(0, seconds + height / falling)
 		var there := place_after(is_like, at, speed, seconds)
@@ -192,7 +194,7 @@ func bits(at: Vector3, ground: StringName, count: int, up: float, out: Callable)
 	if not GRAINS.has(ground) and ground != &"grass": return
 	var is_grass := ground == &"grass"
 	var color := SeasonLook.linear(BLADE if is_grass else GRAINS[ground])
-	if is_grass: color = color.lerp(SeasonLook.linear(DRY), SeasonLook.share_of(&"fall") * 0.8)
+	if is_grass: color = color.lerp(SeasonLook.linear(DRY), fall * 0.8)
 	for i in count:
 		var speed: Vector3 = out.call()
 		speed.y = up * randf_range(0.5, 1)

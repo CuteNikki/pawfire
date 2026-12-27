@@ -1,0 +1,170 @@
+class_name OrbitCamera
+extends Node3D
+# A camera on a string around the player: move the mouse or drag to turn, scroll or pinch to zoom (controls.ts)
+#
+#   orbit.input(event)                        # for whatever nobody else wanted
+#   orbit.follow(target, seconds, in_air)     # every frame
+
+# How far up and down it looks, in radians. Below `PITCH_LOW` it stays where it is and only looks up.
+const PITCH_MIN := -1.2
+const PITCH_LOW := -0.1
+const PITCH_MAX := 1.25
+# How close it gets to the player, and how far away, in metres
+const CLOSEST := 2.0
+const FURTHEST := 12.0
+# How far a drag goes, in radians for every pixel, and a mouse that is held in place, which does nothing else
+const DRAG := Vector2(0.005, 0.004)
+const LOOK := Vector2(0.003, 0.0025)
+# The character turns this much further than the camera would, as there's nothing else to look at
+const SPIN := 2.4
+# How much closer one step of the wheel gets
+const WHEEL := 1.155
+# It goes up and down with the player so quickly, or least of all in the air for those who want less motion, and more the further
+# off they get, from and to so many metres, as that's no jump anymore
+const RISES := 10.0
+const RISES_LEAST := 0.6
+const RISES_FROM := 1.5
+const RISES_TO := 3.0
+const GLIDES := 12.0
+const ZOOMS := 6.0
+const FOLLOWS := 18.0
+# How high it stays above whatever is below it, in metres, and above the sea
+const ABOVE_FLOOR := 0.45
+const ABOVE_SEA := 0.1
+const NEAR := 0.1
+const FAR := Sea.ENDS
+
+# The sideways part of a drag goes here instead, in radians, to turn something else than the camera
+signal spun(angle: float)
+
+var camera := Camera3D.new()
+var yaw := 0.0
+var pitch := 0.3
+var distance := 5.2
+var closest := CLOSEST
+var furthest := FURTHEST
+# How much further than usual it turns and zooms
+var sensitivity := 1.0
+var zoom_speed := 1.0
+var is_reversed := false
+# Whether it stays right with the player, who may be faster than anyone on foot
+var keeps_up := false
+# Whether it turns without a glide, and stays down when the player jumps
+var is_steady := false
+# Whether it can turn away from the player, up to the sky
+var looks_up := true
+# Whether something else has the mouse and the fingers
+var is_off := false
+var spins := false
+
+var _fingers: Dictionary[int, Vector2] = {}
+var _is_dragging := false
+var _focus := Vector3.ZERO
+var _yaw := 0.0
+var _pitch := 0.3
+var _distance := 5.2
+
+func _init() -> void:
+	camera.near = NEAR
+	camera.far = FAR
+	camera.fov = 50.0
+	add_child(camera)
+
+func input(event: InputEvent) -> void:
+	# What the engine makes of fingers for menus
+	if event.device == InputEvent.DEVICE_ID_EMULATION: return
+	if event is InputEventMouseButton: _press(event)
+	elif event is InputEventMouseMotion: _move(event)
+	elif event is InputEventScreenTouch:
+		if event.pressed and not is_off: _fingers[event.index] = event.position
+		else: _fingers.erase(event.index)
+	elif event is InputEventScreenDrag: _drag(event)
+	elif event is InputEventMagnifyGesture and not is_off: zoom(1.0 / event.factor)
+
+func _press(event: InputEventMouseButton) -> void:
+	match event.button_index:
+		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE: _is_dragging = event.pressed and not HeldMouse.is_held() and not is_off
+		MOUSE_BUTTON_WHEEL_UP: if event.pressed and not is_off: zoom(pow(WHEEL, -_steps(event)))
+		MOUSE_BUTTON_WHEEL_DOWN: if event.pressed and not is_off: zoom(pow(WHEEL, _steps(event)))
+
+# Touchpads scroll by parts of a step
+static func _steps(event: InputEventMouseButton) -> float: return clampf(event.factor, 0.05, 1.0) if event.factor > 0 else 1.0
+
+func _move(event: InputEventMouseMotion) -> void:
+	if HeldMouse.is_held():
+		if HeldMouse.points: return
+		turn(event.relative.x * LOOK.x * sensitivity)
+		tilt(event.relative.y * LOOK.y * sensitivity)
+		return
+	# Let go where nobody noticed
+	if not event.button_mask: _is_dragging = false
+	if _is_dragging and not is_off: _pull(event.relative)
+
+func _drag(event: InputEventScreenDrag) -> void:
+	if is_off or not event.index in _fingers: return
+	var apart := _apart()
+	# Two fingers each count for half, and zoom by how much further apart they get
+	var by := (event.position - _fingers[event.index]) / _fingers.size()
+	_fingers[event.index] = event.position
+	if apart: zoom(apart / maxf(1.0, _apart()))
+	_pull(by)
+
+func _pull(by: Vector2) -> void:
+	turn(by.x * DRAG.x * (SPIN if spins else sensitivity))
+	tilt(by.y * DRAG.y * (1.0 if spins else sensitivity))
+
+func _apart() -> float:
+	if _fingers.size() != 2: return 0.0
+	var both := _fingers.values()
+	return (both[0] as Vector2).distance_to(both[1])
+
+# Around the player, or the player themselves if they are what spins, in radians
+func turn(angle: float) -> void:
+	if spins: spun.emit(angle)
+	else: yaw -= angle
+
+func tilt(angle: float) -> void:
+	# Not next to a menu, where it's the character that is dragged around
+	var way := -1.0 if is_reversed and not spins else 1.0
+	pitch = clampf(pitch + angle * way, PITCH_MIN if looks_up else PITCH_LOW, PITCH_MAX)
+
+# Closer below 1, further away above it
+func zoom(factor: float) -> void:
+	distance = clampf(distance * pow(factor, 1.0 if spins else zoom_speed), closest, furthest)
+
+# Goes straight to where it is headed, without the glide
+func snap(target: Vector3) -> void:
+	_focus = target
+	_yaw = yaw
+	_pitch = pitch
+	_distance = distance
+
+# Goes along to where the player was put, seeing them from the same side as before, on its way to where it is headed
+func carry(shift: Vector3, turned: float) -> void:
+	_focus += shift
+	# The short way around
+	_yaw = yaw - angle_difference(_yaw + turned, yaw)
+
+func follow(target: Vector3, seconds: float, in_air := false) -> void:
+	var glide := 1.0 if is_steady else 1.0 - exp(-GLIDES * seconds)
+	var height := _focus.y
+	# Over to wherever someone washes ashore at an even pace, rather than in a flash
+	var far := 0.0 if keeps_up else maxf(0.0, _focus.distance_to(target) - 1.0)
+	_focus = _focus.lerp(target, 1.0 - exp(-FOLLOWS / (1.0 + far * 1.5) * seconds))
+	# Gently up and down, for whoever lies down or gets up
+	var rises := lerpf(RISES_LEAST, RISES, smoothstep(RISES_FROM, RISES_TO, absf(target.y - height))) if is_steady and in_air else RISES
+	if not keeps_up: _focus.y = lerpf(height, target.y, 1.0 - exp(-rises * seconds))
+	_yaw += (yaw - _yaw) * glide
+	_pitch += (pitch - _pitch) * glide
+	_distance += (distance - _distance) * (1.0 if is_steady else 1.0 - exp(-ZOOMS * seconds))
+	var tilted := maxf(_pitch, PITCH_LOW)
+	var at := _focus + Vector3(sin(_yaw) * cos(tilted), sin(tilted), cos(_yaw) * cos(tilted)) * _distance
+	if Here.land: at.y = maxf(at.y, maxf(Here.land.floor_height(at.x, at.z, _focus.y) + ABOVE_FLOOR, ABOVE_SEA))
+	camera.look_at_from_position(at, _focus)
+	camera.rotate_object_local(Vector3.RIGHT, tilted - _pitch)
+
+# How far the picture is moved over, as a share of its height, for the character to stand next to a menu
+func shift(by: Vector2) -> void:
+	# Half of the picture is as high as this at the distance of `near`
+	var half := NEAR * tan(deg_to_rad(camera.fov / 2.0))
+	camera.set_frustum(half * 2.0, Vector2(by.x, -by.y) * half * 2.0, NEAR, FAR) if by else camera.set_perspective(camera.fov, NEAR, FAR)
