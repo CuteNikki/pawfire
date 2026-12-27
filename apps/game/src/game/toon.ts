@@ -11,6 +11,9 @@ export function toon(parameters: THREE.MeshToonMaterialParameters) {
   return new THREE.MeshToonMaterial({ gradientMap: steps, ...parameters });
 }
 
+/** Where the sun only grazes a surface, as the cosine of the angle between them: from shade to light. */
+const GRAZED = { from: '0.06', to: '0.14' };
+
 /** How deep the space is that the sun's shadows cover, in metres. */
 export const SHADOW_DEPTH = 119;
 /** Nothing closer than this casts a shadow on a cat, which is a little more than its own size. */
@@ -99,7 +102,9 @@ function shareShadowTone() {
     #ifdef SOFT_TOON
       return vec3( min( lit, mix( darkest, 1.0, smoothstep( -0.05, 0.05, dotNL ) ) ) );
     #else
-      return vec3( min( lit, textureLod( gradientMap, coord, 0.0 ).r ) );
+      // What the sun only grazes is in the shade, before the edge of its own shadow can leave teeth on it
+      float grazed = mix( darkest, 1.0, smoothstep( ${GRAZED.from}, ${GRAZED.to}, dotNL ) );
+      return vec3( min( min( lit, grazed ), textureLod( gradientMap, coord, 0.0 ).r ) );
     #endif`,
   )}`;
 }

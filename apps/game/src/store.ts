@@ -133,6 +133,8 @@ interface State {
   account: 'guest' | 'signed-in' | null;
   /** Who they are at Discord, while they are signed in and the server knows. */
   person: Person | null;
+  /** Whether they look after the whole game, as the account says. Without a camp, it's all there is to go by. */
+  accountRole: Role | null;
   /** What others see of them, while they are signed in and the server has said so. */
   privacy: Privacy | null;
   /** Who their friends are, once the server has said so. */
@@ -232,6 +234,7 @@ export const useStore = create<State>(() => ({
   ...(readAccount()?.mine ?? readGuest()),
   account: readAccount() ? 'signed-in' : null,
   person: null,
+  accountRole: null,
   privacy: null,
   friends: null,
   signInFailed: false,
@@ -439,9 +442,13 @@ export function setPortrait(id: string, portrait: string) {
 
 const someoneOf = ({ name, isOwner, role }: Player): Someone => ({ name, isOwner, role, portrait: null });
 
-/** Whether the player looks after the whole game. */
-export const myRole = ({ players, you }: Pick<State, 'players' | 'you'> = useStore.getState()) =>
-  (you && players[you]?.role) || null;
+/** Whether the player looks after the whole game, also without a camp. */
+export const myRole = (
+  { players, you, accountRole }: Pick<State, 'players' | 'you' | 'accountRole'> = useStore.getState(),
+) => {
+  const me = you ? players[you] : undefined;
+  return me ? me.role : accountRole;
+};
 
 /** Keeps what's new about the camp, which some events bring along. */
 function updateCamp(event: ServerEvent) {
@@ -534,6 +541,7 @@ export function applyEvent(event: ServerEvent) {
           'news',
         );
       if (player) useStore.setState({ players: { ...players, [id]: { ...player, role } } });
+      if (id === useStore.getState().you) useStore.setState({ accountRole: role });
       const { camp } = useStore.getState();
       if (camp && mayChange !== undefined) useStore.setState({ camp: { ...camp, mayChange } });
       break;

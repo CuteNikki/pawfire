@@ -36,6 +36,9 @@ import { useKeyName } from './use-key';
 /** How often it's read again, in ms. */
 const REFRESH = 5000;
 
+/** Going to players, being unseen and the like need a camp to be at. */
+const useIsAtCamp = () => useStore((state) => state.camp !== null);
+
 interface Props {
   session: Session;
   /** Closes the menu, to see where the player went. */
@@ -61,6 +64,7 @@ const reasonOf = ({ reason, note }: Pick<Report, 'reason' | 'note'>) =>
   [REASON_NAMES[reason], note].filter(Boolean).join(', ');
 
 function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<ListProps, 'found'>) {
+  const isAtCamp = useIsAtCamp();
   const { id, name, isGuest, by, at, camp, lines, player, before } = report;
   return (
     <Row
@@ -82,7 +86,7 @@ function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<Lis
         <ReportSound report={report} />
       </div>
       <Buttons>
-        {player && (
+        {player && isAtCamp && (
           <Small
             onClick={() => {
               session.lookInto(id);
@@ -109,6 +113,7 @@ function ReportRow({ report, session, run, onGo }: { report: Report } & Omit<Lis
 const barNames = (bars: Bars) => Object.keys(bars).map((ban) => MEASURE_NAMES[ban as keyof Bars]);
 
 function PlayingRow({ one, session, onGo }: { one: Playing } & Props) {
+  const isAtCamp = useIsAtCamp();
   const you = useStore((state) => state.you);
   const isHere = useStore((state) => one.player in state.players);
   const mine = useStore((state) => myRole(state));
@@ -121,18 +126,22 @@ function PlayingRow({ one, session, onGo }: { one: Playing } & Props) {
       status={[camp.name, isGuest && 'guest', ...barNames(bars)].filter(Boolean).join(', ')}
     >
       {player !== you && (
-        <div className='grid grid-cols-3 gap-2'>
-          <Small
-            onClick={() => {
-              session.goTo(player);
-              onGo();
-            }}
-          >
-            Go to
-          </Small>
-          <Small disabled={!isBelow || !isHere} onClick={() => session.bring(player)}>
-            Bring
-          </Small>
+        <div className='grid grid-cols-3 gap-2 *:only:col-span-full'>
+          {isAtCamp && (
+            <>
+              <Small
+                onClick={() => {
+                  session.goTo(player);
+                  onGo();
+                }}
+              >
+                Go to
+              </Small>
+              <Small disabled={!isBelow || !isHere} onClick={() => session.bring(player)}>
+                Bring
+              </Small>
+            </>
+          )}
           <Small
             disabled={!isBelow}
             onClick={() =>
@@ -247,6 +256,7 @@ function Announce({ session }: { session: Session }) {
 
 /** What those who look after the game can do for themselves, and whom developers pick to help them. */
 function Tools({ found: { moderators }, session, run }: ListProps) {
+  const isAtCamp = useIsAtCamp();
   const isDeveloper = useStore((state) => myRole(state) === 'developer');
   const { hidden, flying } = useStore((state) => state.ghost);
   const touch = useStore((state) => state.device === 'touch');
@@ -257,19 +267,29 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
   const fastKey = useKeyName('run');
   return (
     <>
-      <Rows>
-        <SwitchRow
-          label={touch ? 'Invisible' : `Invisible (${hideKey})`}
-          value={hidden}
-          onChange={(on) => session.setHidden(on)}
-        />
-        <SwitchRow label={touch ? 'Fly' : `Fly (${flyKey})`} value={flying} onChange={(on) => session.setFlying(on)}>
-          {touch
-            ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
-            : `While flying, ${upKey} goes up and ${downKey} down, and ${fastKey} is faster. Nothing is in your way.`}
-        </SwitchRow>
-        {isDeveloper && <Announce session={session} />}
-      </Rows>
+      {isAtCamp ? (
+        <Rows>
+          <SwitchRow
+            label={touch ? 'Invisible' : `Invisible (${hideKey})`}
+            value={hidden}
+            onChange={(on) => session.setHidden(on)}
+          />
+          <SwitchRow label={touch ? 'Fly' : `Fly (${flyKey})`} value={flying} onChange={(on) => session.setFlying(on)}>
+            {touch
+              ? 'While flying, every tap on the jump button lifts you. Nothing is in your way.'
+              : `While flying, ${upKey} goes up and ${downKey} down, and ${fastKey} is faster. Nothing is in your way.`}
+          </SwitchRow>
+          {isDeveloper && <Announce session={session} />}
+        </Rows>
+      ) : (
+        <Rows list>
+          <Nobody>
+            {isDeveloper
+              ? 'Being invisible, flying and telling everyone something work once you are at a camp.'
+              : 'Being invisible and flying work once you are at a camp.'}
+          </Nobody>
+        </Rows>
+      )}
       {isDeveloper && (
         <Rows list title='Moderators'>
           {moderators.length ? (
