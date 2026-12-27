@@ -151,10 +151,13 @@ static func _buttons(theme: Theme) -> void:
 	for how: Array in [["", TEXT], ["Small", TEXT_SMALL]]:
 		_button(theme, StringName("Choice" + how[0]), null, &"accent", &"foreground", { &"room": sides(3, 5), &"line": &"input", &"weight": 600, &"size": how[1] })
 		_button(theme, StringName("ChoiceOn" + how[0]), &"primary", &"primary", &"primary-foreground", { &"room": sides(3, 5), &"line": &"primary", &"weight": 600, &"size": how[1] })
+	# Lighter than what's around it, also in the dark
+	var picked: Variant = [&"input", 0.3] if Ui.is_dark else &"background"
+	var line := &"input" if Ui.is_dark else &"background"
 	_button(theme, &"Tab", null, null, &"muted-foreground", { &"room": sides(6, 4), &"hover_ink": &"foreground" })
-	_button(theme, &"TabOn", &"background", &"background", &"foreground", { &"room": sides(6, 4), &"shadow": 2 })
+	_button(theme, &"TabOn", picked, picked, &"foreground", { &"line": line, &"room": sides(6, 4), &"shadow": 2 })
 	_button(theme, &"TabSmall", null, null, &"muted-foreground", { &"room": sides(1, 4), &"hover_ink": &"foreground", &"size": TEXT_SMALL })
-	_button(theme, &"TabOnSmall", &"background", &"background", &"foreground", { &"room": sides(1, 4), &"shadow": 2, &"size": TEXT_SMALL })
+	_button(theme, &"TabOnSmall", picked, picked, &"foreground", { &"line": line, &"room": sides(1, 4), &"shadow": 2, &"size": TEXT_SMALL })
 	_button(theme, &"RoundPick", null, null, &"foreground", { &"radius": ROUND, &"room": Vector4.ZERO })
 	_button(theme, &"SmallRound", &"card", &"accent", &"foreground", { &"radius": ROUND, &"room": sides(4, 4), &"line": &"input", &"icon": 14 })
 	_button(theme, &"Kind", null, &"accent", &"muted-foreground", { &"room": sides(10, 5), &"line": &"border", &"weight": 600 })
