@@ -31,7 +31,7 @@ var material := ShaderMaterial.new()
 var shape := -1
 var corners := PackedVector3Array()
 var tones := PackedColorArray()
-var random: Callable
+var random: SkyRandom
 
 func _init() -> void:
 	mesh = ArrayMesh.new()
@@ -69,13 +69,11 @@ static func off_the_beach(turn: float, land: Object) -> Vector3:
 		if away >= MOST: return at
 	return Vector3.ZERO
 
-func between(low: float, high: float) -> float: return low + random.call() * (high - low)
-
 func make(seed_of_it: int, kind: Array) -> void:
-	random = SkyRandom.new(seed_of_it).next
+	random = SkyRandom.new(seed_of_it)
 	corners.clear()
 	tones.clear()
-	line(Vector3(0, kind[0], WIDE * kind[1]), ENDS, between(-0.15, 0.15), DEEP, kind[2], kind[3])
+	line(Vector3(0, kind[0], WIDE * kind[1]), ENDS, random.between(-0.15, 0.15), DEEP, kind[2], kind[3])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = corners
@@ -92,13 +90,13 @@ func strip(at: Vector3, next: Vector3, left: float, left_bright: float, right: f
 
 func line(at: Vector3, end: float, leans: float, branches: int, short: float, long: float) -> void:
 	while at.y > end:
-		var down := between(short, long)
-		var next := Vector3(at.x + (between(-1, 1) + leans) * down, at.y - down, at.z * 0.97)
+		var down := random.between(short, long)
+		var next := Vector3(at.x + (random.between(-1, 1) + leans) * down, at.y - down, at.z * 0.97)
 		strip(at, next, -1, 1, 1, 1)
 		strip(at, next, -GLOWS, 0, 0, BRIGHT)
 		strip(at, next, 0, BRIGHT, GLOWS, 0)
-		if branches and random.call() < BRANCHES:
-			var lowest := maxf(0.0, next.y - between(2.5, 6) * long)
-			var side := -1.0 if random.call() < 0.5 else 1.0
-			line(Vector3(next.x, next.y, next.z * 0.5), lowest, side * between(0.35, 0.8), branches - 1, short, long)
+		if branches and random.next() < BRANCHES:
+			var lowest := maxf(0.0, next.y - random.between(2.5, 6) * long)
+			var side := -1.0 if random.next() < 0.5 else 1.0
+			line(Vector3(next.x, next.y, next.z * 0.5), lowest, side * random.between(0.35, 0.8), branches - 1, short, long)
 		at = next

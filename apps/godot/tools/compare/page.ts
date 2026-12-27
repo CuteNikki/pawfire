@@ -4,6 +4,7 @@ import * as THREE from '../../../pawfire/apps/game/node_modules/three';
 import { castShadows } from '../../../pawfire/apps/game/src/game/casters';
 import { CHOSEN } from '../../../pawfire/apps/game/src/game/chosen';
 import { Fireflies } from '../../../pawfire/apps/game/src/game/fireflies';
+import { land } from '../../../pawfire/apps/game/src/game/here';
 import { Precipitation } from '../../../pawfire/apps/game/src/game/precipitation';
 import { findCastersOnce } from '../../../pawfire/apps/game/src/game/shadow-pass';
 import { Sky } from '../../../pawfire/apps/game/src/game/sky';
@@ -15,7 +16,15 @@ import type { Moment } from './moment';
 
 const REACH = 26;
 const STEP = 0.05;
+/** A round island that the scene in Godot can have as well, with the rainbow straight ahead. */
+const ROUND = 60;
+function simplify() {
+  Object.assign(land.winter.tree, { x: 0, z: -10 });
+  land.coastDistance = (x, z) => Math.hypot(x, z) - ROUND;
+}
+
 async function show(spec: Moment) {
+  simplify();
   document.body.replaceChildren();
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(innerWidth, innerHeight);

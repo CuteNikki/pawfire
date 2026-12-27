@@ -11,7 +11,13 @@ var eyes := Vector3(0, 0.85, 0)
 # How often to say how long its frames take, in frames
 const REPORTS := 300
 
+# A round island
+class Round:
+	const WIDE := 60.0
+	func coast_distance(x: float, z: float) -> float: return Vector2(x, z).length() - WIDE
+
 func _ready() -> void:
+	heaven.land = Round.new()
 	add_child(camera)
 	camera.near = 0.1
 	camera.far = 600
@@ -24,6 +30,9 @@ func _ready() -> void:
 	eyes = Shot.point(spec.eyes)
 	if spec.ground: make_ground(spec.boxes, spec.balls, spec.trunks)
 	heaven.set_shadows(spec.shadows, spec.distance)
+	# To try others
+	if spec.has("bias"): heaven.sun.shadow_bias = spec.bias
+	if spec.has("normal_bias"): heaven.sun.shadow_normal_bias = spec.normal_bias
 	heaven.hour = spec.hour
 	heaven.weather = spec.weather
 	heaven.season = spec.season
