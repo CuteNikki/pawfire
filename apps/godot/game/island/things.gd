@@ -31,6 +31,9 @@ const FLAMES_ABOVE := 0.14
 # How long a fire takes to burn after someone lit it, and to go out, in seconds
 const CATCHES := 2.2
 const GOES_OUT := 6.0
+# How much lower flames burn in heavy rain and in heavy snow, as a share of their height
+const LOWER_IN_RAIN := 0.34
+const LOWER_IN_SNOW := 0.2
 # The eyes of whoever is on a dock or a bridge are at least this far above where it begins, in metres
 const ON_DECK := 0.3
 # What may be in the way of the camera, and from how far away nobody can be behind it. All that's lower than 0.7 m stays whole.
@@ -55,9 +58,15 @@ var melts := Callable():
 		melted.fill(-1.0)
 var melted: Array[float] = []
 var flames: MultiMesh
+# How much of each there is, from 0 to 1 (`WeatherNow`)
+var rain := 0.0
+var snow := 0.0
 var logs: Dictionary[Prop, int] = {}
 var table_lights: Array[Lamps.Glow] = []
 var is_made := false
+var _flames_paint: ShaderMaterial
+var _height := 1.0
+var _hissing := -1
 var season := &"summer":
 	set(value):
 		season = value
@@ -135,6 +144,7 @@ func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> voi
 		melted[i] = fire.glow
 		_show_fire(i)
 		if melts: melts.call(i, fire.at.x, fire.at.z, fire.glow)
+	_fall_into_fires()
 	spots.update(seconds, eyes, dark)
 	decorations.update(seconds, camera, eyes, dark)
 
@@ -225,12 +235,14 @@ func _add_fire(prop: Prop, number: int) -> void:
 func _make_flames() -> void:
 	flames = MultiMesh.new()
 	flames.transform_format = MultiMesh.TRANSFORM_3D
-	flames.mesh = Flames.sheets(Flames.EMBERS, 0)
+	flames.mesh = Flames.sheets(Flames.EMBERS, Flames.PUFFS)
 	flames.instance_count = fires.size()
 	for i in fires.size(): _show_fire(i)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = flames
-	node.material_override = Flames.material(1.0)
+	_flames_paint = Flames.material(1.0)
+	_flames_paint.set_shader_parameter(&"is_campfire", true)
+	node.material_override = _flames_paint
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
@@ -240,6 +252,22 @@ func _show_fire(i: int) -> void:
 	paints.set_burning(i, fire.glow)
 	var foot := fire.at + Vector3.DOWN * (LIGHT_ABOVE - FLAMES_ABOVE)
 	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow, 0.0001)), foot))
+
+
+# What rain and snow do to the flames
+func _fall_into_fires() -> void:
+	var height := 1.0 - maxf(rain * LOWER_IN_RAIN, snow * LOWER_IN_SNOW)
+	if height != _height:
+		_height = height
+		_flames_paint.set_shader_parameter(&"height", height)
+	var turn := Hisses.round_of(SharedTime.exact)
+	if turn == _hissing: return
+	_hissing = turn
+	var hisses := PackedVector4Array()
+	for i in fires.size():
+		var hiss := Hisses.at(i, turn, rain, snow)
+		hisses.append(Vector4(fposmod(hiss.from, SharedTime.STARTS_OVER), hiss.strength * fires[i].glow, hiss.turn, 0.0))
+	_flames_paint.set_shader_parameter(&"hisses", hisses)
 
 
 # `Lamps` stays when an island goes. Leaving the tree isn't enough to tell: that also happens to whatever only moves.

@@ -729,6 +729,8 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var nature := StringName(Season.nature_of(heaven.season))
 	if scene.nature.season != nature: scene.nature.season = nature
 	if scene.things.season != StringName(heaven.season): scene.things.season = StringName(heaven.season)
+	scene.things.rain = heaven.weather_now.rain
+	scene.things.snow = heaven.weather_now.snow
 	scene.things.update(seconds, camera, eyes, heaven.dark)
 	FrameReport.mark(&"things")
 	scene.boards.update(seconds, camera, heaven.dark)

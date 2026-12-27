@@ -20,6 +20,9 @@ const FIRE_BRIGHT := 16.0
 const FIRE_FLICKERS := 1.6
 # How far it wanders as the flames do, in metres, which its shadows show best
 const WANDERS := 0.025
+# How much more of both there is in the wind, for how hard it blows, and how far that takes the light along, in metres
+const RESTLESS := 1.6
+const BLOWN := 0.14
 # How far its light gets, in metres, and how quickly it fades on the way
 const FIRE_REACH := 12.0
 const FIRE_FADES := 1.25
@@ -152,8 +155,10 @@ func update(seconds: float, eyes: Vector3) -> void:
 	fire_strength = clampf(fire_strength + (seconds if wanted == fire else -seconds) / MOVES, 0, 1)
 	if fire_strength == 0: fire = wanted
 	var fire_bright := 0.0
-	if fire: fire_bright = (FIRE_BRIGHT + (sin(time * 11) + sin(time * 7.3)) * FIRE_FLICKERS) * fire_strength * fire.glow
-	var at := fire.at + Vector3(sin(time * 8.1), sin(time * 6.7), sin(time * 9.7)) * WANDERS if fire else Vector3.ZERO
+	var blow := Wind.at(fire.at) if fire else Vector2.ZERO
+	var restless := 1.0 + minf(blow.length(), 1.5) * RESTLESS
+	if fire: fire_bright = (FIRE_BRIGHT + (sin(time * 11) + sin(time * 7.3)) * FIRE_FLICKERS * restless) * fire_strength * fire.glow
+	var at := fire.at + Vector3(sin(time * 8.1), sin(time * 6.7), sin(time * 9.7)) * WANDERS * restless + Vector3(blow.x, 0.0, blow.y) * BLOWN if fire else Vector3.ZERO
 	var shown := smoothstep(DUSK.x, DUSK.y, dark) if has_shadows else 0.0
 	var shadows := shown * (1 - smoothstep(SHADOWS_FROM, SHADOWS_TO, eyes.distance_to(at)))
 	fire_light.visible = fire_bright > 0 and shadows > 0
