@@ -46,5 +46,5 @@ void fragment() {
 	color *= smoothstep(-BELOW, 0.0, spot.y);
 	// Fainter where it turns away, for softer folds
 	color *= mix(0.4, 1.0, smoothstep(0.0, 0.5, abs(dot(normalize(across), normalize(towards)))));
-	ALBEDO = screen(color);
+	ALBEDO = unlit(screen(color));
 }
