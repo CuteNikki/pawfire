@@ -44,7 +44,7 @@ func make(land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pause) -> vo
 		bats.append(bat)
 	var close := Flyways.close_to(land, props, SQUARE * ROW / 2 + 6)
 	for row in ROW:
-		for i in ROW: lowest.append(Flyways.over_trees(close, (i - ROW / 2.0) * SQUARE, (row - ROW / 2.0) * SQUARE, ABOVE))
+		for i in ROW: lowest.append(Flyways.over_trees(close, (i - ROW / 2.0) * SQUARE, (row - ROW / 2.0) * SQUARE, ABOVE, SQUARE / sqrt(2)))
 		if pause.is_due(): await pause.over()
 	copies.transform_format = MultiMesh.TRANSFORM_3D
 	copies.use_custom_data = true

@@ -38,12 +38,12 @@ static func is_open(close: Array[Prop], x: float, z: float, margin: float) -> bo
 	return true
 
 
-# How high something has to fly at a spot to get over all trees, `above` metres from their tops
-static func over_trees(close: Array[Prop], x: float, z: float, above: float) -> float:
+# How high something has to fly at a spot, or up to `wide` metres next to it, to get over all trees, `above` metres from their tops
+static func over_trees(close: Array[Prop], x: float, z: float, above: float, wide := 0.0) -> float:
 	var height := 0.0
 	for prop in close:
 		if not TREES.has(prop.kind): continue
-		height = maxf(height, prop.y + TREES[prop.kind].y * prop.scale + above - sqrt((x - prop.x) ** 2 + (z - prop.z) ** 2) * CLIMB)
+		height = maxf(height, prop.y + TREES[prop.kind].y * prop.scale + above - maxf(0, sqrt((x - prop.x) ** 2 + (z - prop.z) ** 2) - wide) * CLIMB)
 	return height
 
 
