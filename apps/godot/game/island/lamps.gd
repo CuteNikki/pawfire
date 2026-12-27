@@ -42,6 +42,9 @@ const MOST := 12
 const SEEN := 45.0
 # A little further than the light, for its end to be where the shaders have it
 const MARGIN := 1.05
+# How many pixels wide each of the six sides of a shadow is with these settings. Godot doesn't soften this kind, so only more of
+# them make edges smoother.
+const PIXELS := { &"simple": 1024, &"fine": 2048 }
 
 
 # Something that shines. Those with `reach` and `fades` of their own can be brighter or smaller than a lamp.
@@ -117,7 +120,14 @@ func add(lamp: Glow) -> void: all.append(lamp)
 func remove(lamp: Glow) -> void: all.erase(lamp)
 
 
-func set_shadows(kind: String) -> void: has_shadows = kind == "simple" or kind == "fine"
+func set_shadows(kind: String) -> void:
+	has_shadows = PIXELS.has(StringName(kind))
+	if not has_shadows or not is_inside_tree(): return
+	# Two lights have shadows, so each gets all of a quarter of the room there is
+	var screen := get_viewport()
+	screen.positional_shadow_atlas_size = PIXELS[StringName(kind)] * 2
+	for quarter in 2: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	for quarter in [2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)
 
 
 func update(seconds: float, eyes: Vector3) -> void:

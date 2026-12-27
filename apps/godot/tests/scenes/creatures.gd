@@ -2,7 +2,7 @@ extends Node3D
 # The animals of everyone's camp with what grows there, under the sky. Next to what tools/shot asks for, a picture may have `stage`
 # for one of each kind in a row around that spot, holding still, `after` for how many seconds went by before, and `guest` for
 # someone who sits still long enough to get a butterfly on their head. With `follows`, the camera is next to one of that kind, and
-# someone who runs into it so many seconds before the picture `scares` it.
+# someone who runs into it so many seconds before the picture `scares` it. `person` has the player stand there.
 
 const HOURS := { sunrise = 6.0, noon = 12.0, evening = 18.5, sunset = 20.1, night = 0.0 }
 const STEP := 0.05
@@ -44,10 +44,19 @@ func _ready() -> void:
 	await nature.make(Here.land, INF)
 	things.season = StringName(spec.season)
 	add_child(lamps)
+	lamps.set_shadows("fine")
+	heaven.set_shadows("fine")
 	add_child(things)
 	await things.make(Here.land, Here.extras, lamps)
 	creatures.log_top = things.log_top
 	add_child(creatures)
+	if spec.has("person"):
+		var person := Animal.new(spec.look)
+		person.position = me
+		person.rotation.y = spec.me.yaw
+		add_child(person)
+		person.set_who("test")
+		for i in 60: person.update(Animal.State.new(), 1.0 / 60.0)
 	creatures.flowers = nature.growing.flowers
 	await creatures.make(Here.land, INF)
 	for i in roundi(SETTLES / STEP): heaven.update(STEP, me, camera)
