@@ -52,8 +52,9 @@ const PAGE = 'small:p-3 max-sm:max-w-[calc(100%-1rem)]';
 const MAP_SIZE = 'flex flex-col sm:max-w-[min(48rem,calc(100dvh-4rem))]';
 
 const isWorld = (target: EventTarget | null) => target instanceof HTMLCanvasElement;
-/** What can be used without closing what's open in the menu. */
-const isBeside = (target: EventTarget | null) => isWorld(target) || isInChat(target);
+/** What can be used without closing what's open in the menu, such as a question about someone that was asked from there. */
+const isBeside = (target: EventTarget | null) =>
+  isWorld(target) || isInChat(target) || useStore.getState().asking !== null;
 
 /** Up and down through the buttons. */
 export function moveFocus(event: KeyboardEvent<HTMLElement>) {

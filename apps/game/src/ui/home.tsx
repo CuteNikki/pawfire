@@ -1,4 +1,4 @@
-import { Signpost, Tent } from 'lucide-react';
+import { Shield, Signpost, Tent } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { cleanText, EVERYONES_CAMP, MAX_NAME_LENGTH } from '@campfire/shared';
@@ -6,8 +6,9 @@ import { setTarget, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Session } from '@/session';
-import { setName, useStore } from '@/store';
+import { myRole, setName, useStore } from '@/store';
 
+import { AskingDialog } from './asking';
 import { Problem, useCampList } from './camps';
 import { Logo } from './logo';
 import { MenuChat } from './menu-chat';
@@ -60,6 +61,8 @@ export function Home({ session }: { session: Session | null }) {
   const target = useStore((state) => state.target);
   /** Without a name for as long as that isn't known. */
   const camp = target ? (target.name ?? 'The camp') : EVERYONES_CAMP.name;
+  const isStaff = useStore((state) => myRole(state) !== null);
+  const reports = useStore((state) => state.reports);
   const { answer } = useCampList();
   const [page, setPage] = useState<MenuPage | null>(() => (useStore.getState().signInFailed ? 'account' : null));
   /** They were on their way to a camp, but have to say who they are first. */
@@ -153,6 +156,15 @@ export function Home({ session }: { session: Session | null }) {
                     />
                   </>
                 )}
+                {isStaff && (
+                  <Entry
+                    {...opens('moderation')}
+                    icon={<Shield />}
+                    title='Moderation'
+                    status={reports ? count(reports, 'open report') : 'Players and bans'}
+                    asks={reports > 0}
+                  />
+                )}
               </Entries>
               {account && (
                 <Footer>
@@ -163,6 +175,7 @@ export function Home({ session }: { session: Session | null }) {
           </Place>
         </>
       )}
+      <AskingDialog />
       {session && account && <MenuChat session={session} className={BESIDE} />}
       <MenuPages
         session={session}
