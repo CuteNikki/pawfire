@@ -21,36 +21,66 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
       return { out, at: onHead(out, head) };
     };
     const spots = [-62, -37, -13, 12, 36, 61, 118, 149, 180, 211, 242].map(wreath);
+    /** What the flowers are on, in so many steps, with so many sides. */
+    const vine = (steps: number, sides: number) => {
+      const line = new THREE.CatmullRomCurve3(
+        Array.from({ length: 24 }, (_, i) => {
+          const { at, out } = wreath((i / 24) * 360 - 180);
+          return at.addScaledVector(out, 0.008);
+        }),
+        true,
+      );
+      return piece(thinLine(new THREE.TubeGeometry(line, steps, 0.014, sides, true)), 'own', LEAVES[0]);
+    };
+    /** Puts a part of a flower where that is, facing away from the head. */
+    const placed = (at: THREE.Vector3, out: THREE.Vector3, i: number) => {
+      const size = [1.12, 0.84, 1, 0.9][i % 4] ?? 1;
+      const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
+      const { x, y, z } = at.clone().addScaledVector(out, 0.022);
+      return (shape: THREE.BufferGeometry) =>
+        thinLine(shape.scale(size, size, size).applyQuaternion(facing).translate(x, y, z), 0.35);
+    };
+    const leaves = (around: number, up: number, i: number, place: ReturnType<typeof placed>) =>
+      [-1, 1].map((side) => {
+        const leaf = new THREE.SphereGeometry(1, around, up).scale(0.014, 0.034, 0.007).translate(0, 0.06, -0.012);
+        return piece(place(leaf.rotateZ(side * 1.35 + i * 0.4)), 'own', LEAVES[i % 2 ? 1 : 0]);
+      });
     return {
       field: (x, y, z) => min(...spots.map(({ at }) => hypot(x - at.x, y - at.y, z - at.z) - 0.05)),
-      pieces: () => {
-        const vine = new THREE.CatmullRomCurve3(
-          Array.from({ length: 24 }, (_, i) => {
-            const { at, out } = wreath((i / 24) * 360 - 180);
-            return at.addScaledVector(out, 0.008);
-          }),
-          true,
-        );
-        const pieces = [piece(thinLine(new THREE.TubeGeometry(vine, 80, 0.014, 7, true)), 'own', LEAVES[0])];
-        spots.forEach(({ at, out }, i) => {
-          const size = [1.12, 0.84, 1, 0.9][i % 4] ?? 1;
-          const facing = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
-          const place = (geometry: THREE.BufferGeometry) => {
-            const { x, y, z } = at.clone().addScaledVector(out, 0.022);
-            return thinLine(geometry.scale(size, size, size).applyQuaternion(facing).translate(x, y, z), 0.35);
-          };
-          for (let petal = 0; petal < 5; petal++) {
-            const shape = new THREE.SphereGeometry(1, 12, 8).scale(0.024, 0.03, 0.011).translate(0, 0.031, 0);
-            pieces.push(piece(place(shape.rotateZ((petal / 5) * TURN + i)), i % 2 ? 'mark' : 'plain'));
+      pieces: () => [
+        vine(66, 6),
+        ...spots.flatMap(({ at, out }, i) => {
+          const place = placed(at, out, i);
+          const petals = [0, 1, 2, 3, 4].map((petal) => {
+            const shape = new THREE.SphereGeometry(1, 8, 5).scale(0.024, 0.03, 0.011).translate(0, 0.031, 0);
+            return piece(place(shape.rotateZ((petal / 5) * TURN + i)), i % 2 ? 'mark' : 'plain');
+          });
+          const middle = new THREE.SphereGeometry(0.017, 8, 5).translate(0, 0, 0.007);
+          return [...petals, piece(place(middle), 'own', '#f5bd3d'), ...leaves(6, 4, i, place)];
+        }),
+      ],
+      simpler: () => [
+        vine(33, 4),
+        ...spots.flatMap(({ at, out }, i) => {
+          const place = placed(at, out, i);
+          // All petals at once: flat, with five notches
+          const petals = new THREE.SphereGeometry(1, 15, 2).rotateX(PI / 2);
+          const position = petals.getAttribute('position');
+          for (let k = 0; k < position.count; k++) {
+            const [x, y] = [position.getX(k), position.getY(k)];
+            const far = 0.033 + 0.028 * min(1, 1.35 * (1 - spikes(atan2(x, y) + TURN / 10, 5)));
+            position.setXYZ(k, x * far, y * far, position.getZ(k) * 0.011);
+            // Lit like what faces ahead, as petals are
+            if (hypot(x, y) > 0.5) petals.getAttribute('normal').setXYZ(k, x * 0.6, y * 0.6, 0.8);
           }
-          pieces.push(piece(place(new THREE.SphereGeometry(0.017, 12, 8).translate(0, 0, 0.007)), 'own', '#f5bd3d'));
-          for (const side of [-1, 1]) {
-            const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.014, 0.034, 0.007).translate(0, 0.06, -0.012);
-            pieces.push(piece(place(leaf.rotateZ(side * 1.35 + i * 0.4)), 'own', LEAVES[i % 2 ? 1 : 0]));
-          }
-        });
-        return pieces;
-      },
+          const middle = new THREE.SphereGeometry(0.017, 5, 3).translate(0, 0, 0.007);
+          return [
+            piece(place(petals.rotateZ(i)), i % 2 ? 'mark' : 'plain'),
+            piece(place(middle), 'own', '#f5bd3d'),
+            ...leaves(4, 2, i, place),
+          ];
+        }),
+      ],
     };
   },
   party: (head) => {

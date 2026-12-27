@@ -51,6 +51,8 @@ export interface HatShape {
   /** What it does to ears that would stick through it. */
   ears?: Partial<Record<Species, EarRoom>>;
   pieces: () => THREE.BufferGeometry[];
+  /** What looks the same from a few metres away, for one of many small things. Only converted games have it. */
+  simpler?: () => THREE.BufferGeometry[];
 }
 
 /** How big ears still are under a hat, as a share, and how far it pushes them down, in metres. */
@@ -440,6 +442,11 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
 
 export const hatShape = (hat: Exclude<Hat, 'none'>, species: Species) =>
   once(hatName(hat, species), () => mergeGeometries(hatOf(hat, species).pieces()));
+/** The same from a few metres away, for the converter. */
+export const simplerHat = (hat: Exclude<Hat, 'none'>, species: Species) => {
+  const { simpler } = hatOf(hat, species);
+  return simpler ? mergeGeometries(simpler()) : null;
+};
 export const garmentShape = (kind: Exclude<Clothes, 'none'>) =>
   once(kind, () => bendWithBody(mergeGeometries(GARMENTS[kind].body())));
 /** What clothes hide of whoever wears them, for the converter to leave out. */
