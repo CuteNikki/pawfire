@@ -1,11 +1,11 @@
-// bun tools/compare/sounds.ts [name]: every sound as Godot plays it next to the one Pawfire makes or loads: how long and how loud it
+// bun tools/bakery/sounds_check.ts [name]: every sound as Godot plays it next to the one Pawfire makes or loads: how long and how loud it
 // is, what's in it from low to high, and for those that go on whether their end fits their beginning. Ends with code 1 if one
 // of them is off.
 import { rm } from 'node:fs/promises';
 import { RATE } from '../../../pawfire/apps/game/src/sound/dsp';
 import { cook, filesOf, recipeOf, SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
 import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
-import { decode, randomFor, snake, wavOf } from '../bakery/sounds';
+import { cutLoop, decode, FEWER, randomFor, snake, wavOf } from './sounds';
 
 const ROOT = `${import.meta.dir}/../..`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
@@ -77,7 +77,7 @@ const powerOf = (samples: Float32Array) => samples.reduce((sum, one) => sum + on
 
 if (import.meta.main) {
   await rm(`${ROOT}/build/heard`, { recursive: true, force: true });
-  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/compare/sounds.gd']);
+  Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/bakery/sounds_check.gd']);
   let isFine = true;
   const worst = { seconds: 0, loudness: 0, band: 0, seam: 0 };
   for (const name of SOUND_NAMES) {
@@ -85,7 +85,7 @@ if (import.meta.main) {
     const files = filesOf(name);
     const { loops = false, variants = 1 } = recipeOf(name);
     const off = { seconds: 0, loudness: 0, band: 0, at: 0, seam: 0 };
-    for (let i = 0; i < (files?.length ?? variants); i++) {
+    for (let i = 0; i < (FEWER[name] ?? files?.length ?? variants); i++) {
       const file = files?.[i] ? new URL(files[i]).pathname : '';
       const cooked = files ? [] : cook(name, i, randomFor(name, i));
       if (!files) await Bun.write(`${ROOT}/build/heard/theirs.wav`, wavOf(cooked));
@@ -93,8 +93,7 @@ if (import.meta.main) {
       const all = new Float32Array(await Bun.file(`${ROOT}/build/heard/${snake(name)}-${i}.f32`).arrayBuffer());
       const extra = loops ? Math.round(PADDING * HEARD) : 0;
       made.ears.forEach((samples, ear) => {
-        const padding = files && loops ? extra : 0;
-        const theirs = samples.slice(padding, samples.length - padding);
+        const theirs = files && loops ? cutLoop(samples, HEARD) : samples;
         const whole = all.filter((_, at) => at % 2 === ear);
         const mine = whole.slice(extra, whole.length - extra);
         off.seconds = Math.max(off.seconds, Math.abs(mine.length / HEARD - theirs.length / HEARD));

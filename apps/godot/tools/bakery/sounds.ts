@@ -4,7 +4,7 @@
 // after Pawfire's recipes or recordings changed: the same sounds come out as long as they didn't.
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { createRandom } from '../../../pawfire/packages/shared/src';
-import { RATE, type Samples } from '../../../pawfire/apps/game/src/sound/dsp';
+import { goAround, RATE, type Samples } from '../../../pawfire/apps/game/src/sound/dsp';
 import { cook, filesOf, recipeOf, SOUND_NAMES } from '../../../pawfire/apps/game/src/sound/recipes';
 import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
 
@@ -14,6 +14,11 @@ const RECORDINGS = `${ROOT}/../pawfire/apps/game/src/sound/recordings`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's too long for QOA is kept, from -1 to 10. */
 const QUALITY = 2;
+/** Phones have to load, unpack and remember all of it, so what goes on starts over a bit sooner than in Pawfire. In seconds. */
+const LONGEST_LOOP = 16;
+const OVERLAP = 1;
+/** For the same reason there are fewer of the longest ones. */
+export const FEWER: Record<string, number> = { thunder: 5, strike: 4 };
 /** Shorter ones, all variants of a sound together, are smaller and quicker to load as QOA. In seconds. */
 const LONG = 5;
 
@@ -76,29 +81,36 @@ async function encode(wav: string) {
   await rm(wav);
 }
 
+/** What's between the ends of a recording that goes on, which aren't exact in Opus, and not more than there should be. */
+export function cutLoop(ear: Samples, rate: number) {
+  const extra = Math.round(PADDING * rate);
+  const inner = ear.slice(extra, -extra);
+  if (inner.length <= LONGEST_LOOP * rate) return inner;
+  return goAround(inner.slice(0, (LONGEST_LOOP + OVERLAP) * rate), (OVERLAP * rate) / RATE);
+}
+
 /** A recording as Godot can play it. */
 async function record(file: string, to: string, loops: boolean) {
   const { codec, rate, ears } = decode(file);
-  if (codec === 'vorbis') {
+  if (codec === 'vorbis' && !loops) {
     await cp(file, `${to}.ogg`);
     return;
   }
-  // What's at its ends isn't exact in Opus
-  const extra = Math.round(PADDING * rate);
-  const cut = loops ? ears.map((ear) => padded(ear.slice(extra, -extra), rate)) : ears;
-  await Bun.write(`${to}.wav`, wavOf(cut, rate));
+  await Bun.write(`${to}.wav`, wavOf(loops ? ears.map((ear) => padded(cutLoop(ear, rate), rate)) : ears, rate));
   await encode(`${to}.wav`);
 }
 
 if (import.meta.main) {
   await rm(OUT, { recursive: true, force: true });
+  await rm(`${ROOT}/made/sounds`, { recursive: true, force: true });
+  await mkdir(`${ROOT}/made/sounds/later`, { recursive: true });
   for (const name of SOUND_NAMES) {
     const folder = `${OUT}/${snake(name)}`;
     await mkdir(folder, { recursive: true });
     const files = filesOf(name);
     if (files) {
       const { loops = false } = recipeOf(name);
-      for (const [i, file] of files.entries()) await record(new URL(file).pathname, `${folder}/${i}`, loops);
+      for (const [i, file] of files.slice(0, FEWER[name]).entries()) await record(new URL(file).pathname, `${folder}/${i}`, loops);
       continue;
     }
     const { variants = 1, loops = false } = recipeOf(name);
