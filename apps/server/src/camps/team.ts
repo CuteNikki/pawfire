@@ -100,6 +100,15 @@ export class Team {
     if (place?.camp.rankOf(account) === 'camp-moderator') await this.drop(owner, place, account);
   }
 
+  /** An account is gone, and with it what it was at the camps in use. Its own is nobody's then, until everyone has left. */
+  forgetAccount(account: string) {
+    for (const camp of this.camps.all) {
+      const rank = camp.rankOf(account);
+      if (rank === 'camp-moderator') this.change(camp, account, false);
+      if (rank === 'owner') for (const helper of camp.giveUp()) this.change(camp, helper, false);
+    }
+  }
+
   private async drop(by: string, { id, camp }: Place, account: string) {
     await this.store.removeCampModerator(id, account);
     this.change(camp, account, false);

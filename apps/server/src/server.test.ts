@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { randomLook, type ClientEvent, type ServerEvent } from '@campfire/shared';
+import { CLOSE_AGAIN, randomLook, type CampListing, type ClientEvent, type ServerEvent } from '@campfire/shared';
 
 import { openDatabase } from './database';
 
@@ -87,6 +87,11 @@ describe.skipIf(!url)('the server', () => {
     });
     return { status: response.status, body: (await response.json()) as unknown };
   }
+  async function makeCamp(who: Someone) {
+    const details = { name: 'Cozy corner', isPublic: true, accountsOnly: false, voice: false, size: 8, tags: [] };
+    const made = await ask(who, 'POST', 'camps', { details: { ...details, island: 'medium', seed: 3 }, changes: [] });
+    return (made.body as CampListing).code ?? '';
+  }
   /** Opens a connection, which isn't at a camp until it joins one. */
   async function connect(who: Someone) {
     const socket = new Connection(new URL('/ws', address).href, { headers: headersOf(who) });
@@ -119,5 +124,42 @@ describe.skipIf(!url)('the server', () => {
     await Bun.sleep(MOMENT);
     expect([early.get('ghost'), early.get('role'), early.get('reports')]).toEqual([[], [], []]);
     early.close();
+  });
+
+  test('whoever deletes their account has nothing to say anymore, and neither have those they picked', async () => {
+    const [anna, ben, cleo] = [await person('anna'), await person('ben'), await person('cleo')];
+    const code = await makeCamp(anna);
+    const annas = await connect(anna);
+    await annas.join(code);
+    const [bens, cleos] = [await connect(ben), await connect(cleo)];
+    for (const player of [await bens.join(code), await cleos.join(code)]) {
+      const picked = await ask(anna, 'POST', `camps/${code}/camp-moderators`, { player });
+      expect(picked.body).toEqual({ result: 'done' });
+    }
+    const benIs = annas.get('camp-moderator')[0]?.id;
+
+    // A helper, whose game comes back as a guest's
+    expect((await ask(ben, 'DELETE', 'account')).status).toBe(200);
+    await until(() => bens.seen.closed === CLOSE_AGAIN);
+    await until(() => annas.get('left').some(({ id }) => id === benIs));
+    const back = await connect(ben);
+    await back.join(code);
+    expect(back.get('welcome')[0]?.players.map((one) => one.isCampModerator)).toEqual([false, true, false]);
+    const { campModerators } = (await ask(anna, 'GET', 'camps/mine/camp-moderators')).body as {
+      campModerators: { name: string }[];
+    };
+    expect(campModerators.map(({ name }) => name)).toEqual(['cleo']);
+
+    // The owner. Those who are there can stay, but nobody looks after it.
+    expect((await ask(cleo, 'GET', `camps/${code}/history`)).status).toBe(200);
+    expect((await ask(anna, 'DELETE', 'account')).status).toBe(200);
+    await until(() => annas.seen.closed === CLOSE_AGAIN);
+    await until(() => cleos.get('camp-moderator').some(({ on }) => !on));
+    expect((await ask(cleo, 'GET', `camps/${code}/history`)).status).toBe(404);
+    cleos.does({ type: 'weather', change: 'snow' });
+    await Bun.sleep(MOMENT);
+    expect(cleos.get('weather')).toEqual([]);
+    expect(cleos.seen.closed).toBeNull();
+    for (const { close } of [back, cleos]) close();
   });
 });

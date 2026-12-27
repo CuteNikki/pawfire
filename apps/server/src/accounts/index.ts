@@ -10,6 +10,7 @@ export const readDevelopers = (list = '') => new Set(list.split(/[\s,]+/).filter
 export function setUpAccounts(
   env: Record<string, string | undefined>,
   database: Database | null,
+  onRemoved: (account: string) => void = () => {},
 ): { routes: Routes; visitors: Visitors | null } {
   const { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL } = env;
   const needed = { DATABASE_URL: database, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL };
@@ -30,5 +31,6 @@ export function setUpAccounts(
     origin,
     website: env['SITE_URL'] ? new URL(env['SITE_URL']).origin : null,
     proxies: Number(env['PROXIES'] ?? 0),
+    onRemoved,
   });
 }

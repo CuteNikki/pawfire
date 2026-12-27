@@ -83,7 +83,8 @@ export class Camps {
   private openStored({ id, owner, campModerators, about, sky }: StoredCamp): OpenCamp {
     const camp = new Camp(undefined, undefined, undefined, about, { account: owner }, new Set(campModerators));
     camp.restoreSky(sky);
-    camp.onEdit = (by, edits) => this.onEdit(id, by, edits);
+    // Once its owner's account is gone, there is nothing left to write it to
+    camp.onEdit = (by, edits) => void (camp.ownedBy !== null && this.onEdit(id, by, edits));
     camp.onVoice = () => this.onVoice(camp);
     const keeper = new CampKeeper(camp, async () => this.store?.save(id, camp.about, camp.savedSky()));
     return { id, camp, owner, keeper, lastUsed: this.now() };
@@ -142,7 +143,8 @@ export class Camps {
     return stored ? { ...stored.about, players: 0 } : null;
   }
 
-  private get all() {
+  /** Those in use. */
+  get all() {
     return [this.everyones, ...[...this.open.values()].map(({ camp }) => camp)];
   }
 

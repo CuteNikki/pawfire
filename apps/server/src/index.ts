@@ -1,4 +1,5 @@
 import {
+  CLOSE_AGAIN,
   CLOSE_BANNED,
   CLOSE_BLOCKED,
   CLOSE_ELSEWHERE,
@@ -77,7 +78,7 @@ const CLOSE_ERROR = 1011;
 const PROXIES = Number(Bun.env.PROXIES ?? 0);
 
 const database = Bun.env.DATABASE_URL ? openDatabase(Bun.env.DATABASE_URL) : null;
-const { routes, visitors } = setUpAccounts(Bun.env, database);
+const { routes, visitors } = setUpAccounts(Bun.env, database, forgetAccount);
 const friends = database && visitors && new Friends(new FriendStore(database));
 const moderation =
   database && visitors && new Moderation(new ModerationStore(database), readDevelopers(Bun.env.DEVELOPERS));
@@ -111,6 +112,12 @@ if (friends && team) {
     team.forget(account, other).catch((error: unknown) => console.error('Doing without someone:', error));
   };
 }
+/** An account is gone. Whoever plays with it comes back as a guest, and can do nothing until then. */
+function forgetAccount(account: string) {
+  team?.forgetAccount(account);
+  for (const { close } of moderation?.playing(account) ?? []) close(CLOSE_AGAIN, 'Their account is gone');
+}
+
 /** Everyone at a camp, by their ids. */
 const sockets = new Map<string, Socket>();
 if (moderation) {

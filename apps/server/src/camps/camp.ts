@@ -305,6 +305,12 @@ export class Camp {
     }
   }
 
+  /** The account of its owner is gone, so it's nobody's. Tells who has helped them. */
+  giveUp() {
+    this.owner = 'nobody';
+    return [...this.campModerators];
+  }
+
   /** Its owner can change it, and developers can change the one that belongs to nobody. */
   private mayChange(isOwner: boolean, role: Role | null) {
     return isOwner || this.owner === 'anyone' || (this.owner === 'nobody' && role === 'developer');
