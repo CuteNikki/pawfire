@@ -15,6 +15,9 @@ const EDGE := 12.0
 const FILE := "pawfire-benchmark.txt"
 # How long it says so after copying, in seconds
 const SAYS := 2.0
+# How large the graphs of the scenes are, in times of how high most bars of the slowest one are, and how many slow moments are shown
+const GRAPH := 1.5
+const MOMENTS := 3
 
 var benchmark: Benchmark:
 	get: return props.benchmark
@@ -86,6 +89,7 @@ func _running() -> Array:
 				], 0, { &"size_flags_horizontal": H.FILL }),
 				H.button("Stop", &"Outline", _stop, { &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
 			], 12),
+			H.of(LiveResults, { &"trace": run.probe.trace if run and run.probe else null }),
 			H.of(ProgressBar, { &"max_value": run.steps if run else 1, &"value": run.step if run else 1, &"show_percentage": false, &"custom_minimum_size": Vector2(0, 6), &"accessibility_name": "Benchmark" }),
 		])), { &"mouse_filter": MOUSE_FILTER_STOP }))),
 	]
@@ -100,16 +104,22 @@ func _result() -> Array:
 	var report := benchmark.report
 	var found := BenchmarkReport.findings(report)
 	var refresh: float = report.refresh
-	var rows := func(scenes: Array, names := {}) -> Array: return scenes.map(func(scene: Dictionary) -> Dictionary:
-		return Rows.row(names.get(scene.name, scene.name), _frames(scene.played, BenchmarkReport.is_slow(scene, refresh) or BenchmarkReport.is_uneven(scene))))
+	var usual: Array = (report.scenes + report.qualities).map(func(scene: Dictionary) -> float: return FrameSums.middle(Array(scene.played.line)))
+	var end := RunGraph.even_end(usual.max() * GRAPH) if usual else 1.0
+	var rows := func(scenes: Array, names := {}) -> Array: return scenes.map(func(scene: Dictionary) -> Dictionary: return Rows.inset(H.column([
+		H.row([H.label(names.get(scene.name, scene.name), &"Bold", { &"size_flags_horizontal": H.FILL }), _frames(scene.played, BenchmarkReport.is_slow(scene, refresh) or BenchmarkReport.is_uneven(scene))], 16),
+		H.of(BenchmarkGraph, { &"end": end, &"bars": scene.played.line, &"accessibility_name": "Slowest frames over time" }),
+	], 6)))
 	return [
 		H.label("Benchmark, not finished" if report.stopped else "Benchmark", &"Title"),
 		UiScroll.around([
 			H.text("The game runs smoothly on your device, everywhere and all the time.") if not found and not report.stopped else null,
 			found.map(func(one: String) -> Dictionary: return H.row([H.label("•", &"", { &"size_flags_vertical": 0 }), H.text(one)])),
-			Rows.group("Scenes", rows.call(report.scenes)) if report.scenes else null,
+			_whole_run(report),
+			_worst(report),
+			Rows.group("Scenes", rows.call(report.scenes), { &"about": H.text("With how long the slowest frames took over time.", &"Muted") }) if report.scenes else null,
 			Rows.group("Each quality, at Christmas", rows.call(report.qualities, BenchmarkReport.TITLES)) if report.qualities else null,
-			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings.", &"Muted"),
+			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and which other programs used your graphics card" if BenchmarkReport.others_of(report) else ""), &"Muted"),
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,
 		H.grid(2, [
@@ -119,6 +129,51 @@ func _result() -> Array:
 			_button("Back", &"Outline", benchmark.close),
 		]),
 	]
+
+# What changed over all of it, as far as anyone tells
+func _whole_run(report: Dictionary) -> Variant:
+	var points: Array = report.get("trace", [])
+	if points.size() < 2: return null
+	var vram := ["computer", "own", "memory"]
+	if not BenchmarkTrace.is_known(BenchmarkTrace.line(points, vram)): vram = ["memory"]
+	return Rows.group("The whole run", [
+		_drawn(points, [["Frames a second", ["fps"], "%d"]], ""),
+		_drawn(points, [["GPU", ["computer", "card", "heat"], "%d °C"], ["CPU", ["computer", "heat"], "%d °C"]], "°C"),
+		_drawn(points, [["Power of the GPU", ["computer", "card", "power"], "%d W"]], "W"),
+		_drawn(points, [["VRAM", vram, "%d MB"], ["RAM", ["computer", "memory"], "%d MB"]], "MB"),
+	], { &"about": H.text("Each with the most there was.", &"Muted") })
+
+# Lines of the same unit in one graph: [name, where it is in a point, how it's written], without those that nobody knows
+static func _drawn(points: Array, about: Array, unit: String) -> Variant:
+	var lines := about.map(func(one: Array) -> PackedFloat32Array: return BenchmarkTrace.line(points, one[1]))
+	var known := range(about.size()).filter(func(i: int) -> bool: return BenchmarkTrace.is_known(lines[i]))
+	if not known: return null
+	return Rows.inset(H.column([
+		known.map(func(i: int) -> Dictionary: return H.row([
+			H.row([
+				H.label(about[i][0], &"Bold"),
+				H.of(ColorRect, { &"color": Ui.color(RunGraph.COLORS[i]), &"custom_minimum_size": Vector2(8, 8), &"size_flags_vertical": H.MIDDLE }) if known.size() > 1 else null,
+			], 6, { &"size_flags_horizontal": H.FILL }),
+			H.label(about[i][2] % roundi(BenchmarkTrace.most(lines[i]))),
+		], 16)),
+		H.of(BenchmarkGraph, {
+			&"end": RunGraph.even_end(known.map(func(i: int) -> float: return BenchmarkTrace.most(lines[i])).max()), &"unit": unit,
+			&"lines": known.map(func(i: int) -> Array: return [lines[i], RunGraph.COLORS[i]]),
+		}),
+	], 6))
+
+const CAUSES: Dictionary[StringName, String] = { &"other": "Something else on your device", &"drawing": "Something new to draw", &"game": "A lot to do for the game" }
+
+func _worst(report: Dictionary) -> Variant:
+	# One for each scene
+	var worst := []
+	for one: Dictionary in BenchmarkReport.worst(report, 1000):
+		if worst.size() < MOMENTS and not worst.any(func(other: Dictionary) -> bool: return other.what == one.what): worst.append(one)
+	if not worst: return null
+	return Rows.group("Slowest moments", worst.map(func(one: Dictionary) -> Dictionary: return Rows.inset(H.row([
+		H.column([H.text(one.what.substr(0, 1).to_upper() + one.what.substr(1), &"Bold"), H.text(CAUSES[BenchmarkReport.cause_of(one.hitch)], &"Muted")], 2, { &"size_flags_horizontal": H.FILL }),
+		H.label(Numbers._ms(one.hitch.gap)),
+	], 16))))
 
 static func _frames(played: Dictionary, is_slow: bool) -> Array:
 	return [

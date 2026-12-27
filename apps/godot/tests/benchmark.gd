@@ -3,13 +3,15 @@ extends "res://tests/checks.gd"
 
 func run() -> void:
 	sums()
+	over_time()
+	trace()
 	report()
 	stage()
 
 func _frame(gap: float, scripts := 2.0, memory := 0.0) -> Dictionary:
 	return {
 		at = 0.0, gap = gap, scripts = scripts, drawing = 1.0, card = 0.0, parts = { &"sky": 500, &"others": roundi(scripts * 1000) - 500 }, calls = 200.0, triangles = 90000.0,
-		shadow_triangles = 30000.0, interface_calls = 10.0, memory = memory * FrameSums.MEGABYTE,
+		shadow_triangles = 30000.0, interface_calls = 10.0, memory = memory * FrameSums.MEGABYTE, nodes = 900.0,
 	}
 
 func _frames(gaps: Array) -> Array[Dictionary]:
@@ -32,6 +34,29 @@ func sums() -> void:
 	is_near(found.hitches[0].sent, 3.0, "what came to the graphics card", 1e-9)
 	is_near(FrameSums.refresh_of([16.0, 17.0, 17.0, 16.0, 17.0, 90.0, 2.0]), 16.6, "how long a screen shows a picture", 1e-9)
 	is_equal(FrameSums.of([], 10.0).fps, 0.0, "nothing at all")
+
+func over_time() -> void:
+	var frames := _frames([10.0, 30.0, 10.0, 10.0])
+	for i in 4: frames[i].at = [0.0, 10.0, 40.0, 50.0][i]
+	is_equal(Array(FrameSums.over_time(frames, 6)), [10.0, 30.0, 30.0, 30.0, 10.0, 10.0], "a long frame is there for as long as it took")
+	is_equal(FrameSums.over_time([], 6).size(), 0, "nothing at all")
+	is_equal(BenchmarkReport._fewer(PackedFloat32Array([1, 5, 2, 3, 4]), 3), [5.0, 3.0, 4.0], "the most of a few of them")
+
+func trace() -> void:
+	var all := BenchmarkTrace.new()
+	for i in 5: all.add(500.0)
+	is_equal(all.points.size(), 0, "not while it does something else")
+	all.is_aside = false
+	all.add(900.0)
+	for i in 100: all.add(20.0)
+	is_equal(all.points.size(), 2, "one for every second, without the frame that began before")
+	is_near(all.points[1].fps, 50.0, "frames a second", 1e-9)
+	is_equal([all.points[1].worst, all.bars.size(), all.bars[0]], [20.0, 20, 20.0], "the slowest")
+	for i in 10000: all.add(20.0)
+	is_true(all.bars.size() <= BenchmarkTrace.BARS * 2, "only the last ones are kept")
+	var known := [{ computer = { heat = 60.0 } }, { computer = {} }]
+	is_equal(Array(BenchmarkTrace.line(known, ["computer", "heat"])).map(func(value: float) -> bool: return is_nan(value)), [false, true], "where nobody knew")
+	is_true(not BenchmarkTrace.is_known(BenchmarkTrace.line(known, ["computer", "card", "heat"])), "or never")
 
 func _scene(name: String, gaps: Array, more := {}) -> Dictionary:
 	return {
@@ -62,6 +87,15 @@ func report() -> void:
 	is_true(_says(_report([_scene("Rain", [40.0, 40.0]), _scene("Sun", smooth)]), "in 1 of 2 scenes, least of all in \"Rain\""), "a slow scene")
 	is_true(_says(_report([_scene("Rain", smooth + smooth + smooth + smooth + smooth + [60.0])]), "stutters in \"Rain\""), "one that stutters")
 	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "for up to 240 ms at the beginning of \"Rain\""), "a change that takes long")
+	is_true(not "How the whole run went" in told, "nothing about the whole run")
+	var other := _report([_scene("Rain", smooth + smooth + [60.0], { computer = { all = 0.5, threads = 1.0 } })])
+	for i in 6: other.get_or_add("trace", []).append({ at = i + 1.0, scene = "Rain", fps = 60.0, worst = 17.0 + i, memory = 150.0, computer = { heat = 70.0, others = { "chrome": 0.3, "kwin_wayland": 0.4 } if i % 2 else {} } })
+	is_true(_says(other, "chrome (15%) used your graphics card too") and not _says(other, "kwin"), "who else uses the graphics card")
+	is_true(_says(other, "Other programs had 38% of your processor"), "and the processor")
+	var lines := BenchmarkReport.text(other).split("\n")
+	var at := lines.find("How the whole run went, every 5 seconds:")
+	is_equal(Array(lines.slice(at + 1, at + 4)), ["s  FPS  worst  CPU °C  VRAM  scene", "1   60   21.0      70   150  Rain", "6   60   22.0      70   150  Rain"], "the whole run")
+	is_true("60.0 ms  in \"Rain\", not the game's" in BenchmarkReport.text(other), "the longest frames")
 	var warm := _report([_scene("Camp by day", smooth), _scene("Camp by day, once more", smooth, { arithmetic = 2.0, flat = { all = 6.0, busy = 1.0 } })])
 	is_true(_says(warm, "got slower along the way"), "a device that got warm")
 	fine.stopped = { at = "Blizzard", why = "program" }

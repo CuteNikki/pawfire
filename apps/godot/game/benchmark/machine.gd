@@ -26,7 +26,7 @@ const PAGE := "JSON.stringify((() => {
 const STAY_AWAKE := "navigator.wakeLock?.request('screen').then((lock) => { window.pawfireAwake = lock; }, () => {});"
 const MAY_SLEEP := "window.pawfireAwake?.release(); delete window.pawfireAwake;"
 
-# { program, card, api, threads, memory in GB, screen, ratio, touch, isSecure, build, loading }. `loading` has when the engine
+# { program, card, api, threads, memory in GB, screen, hertz or 0, ratio, touch, isSecure, build, loading }. `loading` has when the engine
 # began and when there was an island, in ms since the page was opened, and how many files and MB came for that.
 static func read() -> Dictionary:
 	var made := FileAccess.get_file_as_string(BUILD) if FileAccess.file_exists(BUILD) else "not exported"
@@ -34,7 +34,7 @@ static func read() -> Dictionary:
 		program = "%s %s, Godot %s" % [OS.get_distribution_name(), OS.get_version(), Engine.get_version_info().string],
 		card = "%s %s" % [RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()],
 		api = RenderingServer.get_video_adapter_api_version(), threads = OS.get_processor_count(), memory = roundi(OS.get_memory_info().physical / MEGABYTE / 1024),
-		screen = [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], ratio = Ui.density, touch = Ui.is_coarse, isSecure = true,
+		screen = [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], hertz = maxf(0, DisplayServer.screen_get_refresh_rate()), ratio = Ui.density, touch = Ui.is_coarse, isSecure = true,
 		processor = OS.get_processor_name(), driver = " ".join(OS.get_video_adapter_driver_info()), loading = { engine = 0.0, island = FrameReport.arrived_after, files = 0, loaded = 0.0 },
 	}
 	if OS.has_feature("web"):

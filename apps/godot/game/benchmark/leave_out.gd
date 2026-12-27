@@ -18,6 +18,7 @@ static func parts(world: World) -> Array[Array]:
 		["other players", _hide(others)],
 		["names and messages above heads", _hide([world.above])],
 		["the rest of the interface", _hide([Ui.root])],
+		["what the benchmark shows meanwhile", _hide(Ui.root.find_children("*", "LiveResults", true, false))],
 		["all shadows", _without_shadows(world)],
 		["half of the pixels", _set_on(screen, &"scaling_3d_scale", screen.scaling_3d_scale * sqrt(0.5))],
 		["bushes, flowers and the like", _hide([nature.growing])],

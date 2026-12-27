@@ -8,6 +8,7 @@ extends Node
 #   card: what NVIDIA's driver says about the graphics card, whoever uses it: { busy, heat, clock in MHz, power in W, and memory
 #     in MB, of `room` }
 #   own: what the game has of it: { busy, memory }, on Linux
+#   others: which other programs use it, and how much of it: { name: busy }, on Linux
 # Whatever nobody can say is left out.
 
 const EVERY := 1000
@@ -20,6 +21,8 @@ const CHIP_FOLDER := "/sys/class/hwmon"
 const NVIDIA: Dictionary[String, String] = { "Linux": "/usr/bin/nvidia-smi", "Windows": "C:/Windows/System32/nvidia-smi.exe" }
 const ASKS: Array[String] = ["utilization.gpu", "temperature.gpu", "clocks.gr", "power.draw", "memory.used", "memory.total"]
 const TELLS: Array[String] = ["busy", "heat", "clock", "power", "memory", "room"]
+# Where these are in a line about who uses it
+const PLACES := { pid = 1, busy = 3, memory = 9 }
 
 static var now := {}
 
@@ -65,9 +68,11 @@ func _process(_seconds: float) -> void:
 	var said := _news_of(_driver)
 	var card: Dictionary = card_of(said[-1]) if said else now.get("card", {})
 	if card: found.card = card
-	var own := own_of(_news_of(_users), OS.get_process_id())
+	var users := _news_of(_users)
+	var own := own_of(users, OS.get_process_id())
 	if not own: own = now.get("own", {})
 	if own: found.own = own
+	if _users: found.others = others_of(users, OS.get_process_id())
 	now = found
 
 # How much memory is built in, in GB, for as much as can be used, in MB: the system and the driver keep a bit of it for themselves
@@ -151,13 +156,35 @@ static func _news_of(teller: Dictionary) -> PackedStringArray:
 
 # What a program has of the card, from the newest of these lines about it. Above them, the names of what they tell.
 static func own_of(lines: PackedStringArray, pid: int) -> Dictionary:
-	const PLACES := { pid = 1, busy = 3, memory = 9 }
 	var found := {}
 	for line in lines:
 		var parts := line.split(" ", false)
 		if parts.size() <= PLACES.memory or parts[PLACES.pid] != str(pid) or not parts[PLACES.memory].is_valid_float(): continue
 		# It says nothing about those that had nothing to do
 		found = { busy = parts[PLACES.busy].to_float() / 100 if parts[PLACES.busy].is_valid_float() else 0.0, memory = parts[PLACES.memory].to_float() }
+	return found
+
+# The other programs that had it do something, by their names
+static func others_of(lines: PackedStringArray, pid: int) -> Dictionary:
+	var found := {}
+	for line in lines:
+		var parts := line.split(" ", false)
+		if parts.size() <= PLACES.memory or parts[PLACES.pid] == str(pid) or not parts[PLACES.busy].is_valid_float() or not parts[PLACES.pid].is_valid_int(): continue
+		var busy := parts[PLACES.busy].to_float() / 100
+		if not busy: continue
+		# The driver only has the end of it
+		var name := _first_line("/proc/%s/comm" % parts[PLACES.pid])
+		if not name: name = parts[-1]
+		found[name] = maxf(found.get(name, 0.0), busy)
+	return found
+
+# All of several of these together, each number the average of those who know it. `is_whole` is for lists of all there are, where
+# whatever is missing had nothing to do.
+static func average(all: Array, is_whole := false) -> Dictionary:
+	var found := {}
+	for one: Dictionary in all: for part: String in one: if not part in found:
+		var known := all.filter(func(other: Dictionary) -> bool: return part in other).map(func(other: Dictionary) -> Variant: return other[part])
+		found[part] = average(known, part == "others") if known[0] is Dictionary else FrameSums.sum(known) / (all if is_whole else known).size()
 	return found
 
 # What one line of it says. Some cards don't know all of it.
