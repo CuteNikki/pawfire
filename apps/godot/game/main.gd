@@ -102,8 +102,7 @@ func _follow_setting(setting: StringName) -> void:
 			var called := speakers if speakers and speakers in AudioServer.get_output_device_list() else "Default"
 			if AudioServer.output_device != called: AudioServer.output_device = called
 		&"resolution":
-			# On screens with very fine pixels, twice as many as the page has are enough
-			var density := maxf(1.0, get_window().content_scale_factor)
-			var scale: float = minf(1.0, 2.0 / density) * Settings.RESOLUTIONS[Settings.of(&"resolution")]
-			get_viewport().scaling_3d_scale = scale
-			world.fineness = density * scale
+			var is_scaled := get_viewport().scaling_3d_scale != 1.0
+			if world.scene and is_scaled != (Settings.picture_scale() != 1.0): await BrowserPage.prepare_shaders(world.season_seen())
+			get_viewport().scaling_3d_scale = Settings.picture_scale()
+			world.fineness = Settings.pixel_density() * Settings.picture_scale()

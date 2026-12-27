@@ -27,14 +27,14 @@ func run_in_background(step: Callable) -> void:
 	callbacks.append(callback)
 	window.setInterval(callback, BACKGROUND)
 
-# Has the page compile what it takes to draw an island in a season, with shadows or without, and waits for it: without that, the
+# Has the page compile what it takes to draw an island in a season with these settings, and waits for it: without that, the
 # game would stop for each of them at the moment it's first drawn (tools/shaders/page.ts)
 static func prepare_shaders(season: String) -> void:
 	if not OS.has_feature("web"): return
 	var shaders: JavaScriptObject = JavaScriptBridge.get_interface("window").pawfireShaders
 	if not shaders: return
 	var until := Time.get_ticks_msec() + SHADERS
-	shaders.prepare(season, Settings.of(&"shadows") != &"off")
+	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), FrameReport.arrived_after > 0)
 	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
 
 # How far the game is, from 0 to 1, for the page's loading screen

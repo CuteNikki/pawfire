@@ -190,6 +190,10 @@ static func _usual() -> Dictionary[StringName, Variant]:
 	return all
 
 # Whether it's a device that's mostly used with fingers
+# How many pixels the island is drawn with for each one of the page, along one side. On screens with very fine pixels, twice as many
+# as the page has are enough.
+static func picture_scale() -> float: return minf(1.0, 2.0 / pixel_density()) * RESOLUTIONS[of(&"resolution")]
+static func pixel_density() -> float: return maxf(1.0, (Engine.get_main_loop() as SceneTree).root.content_scale_factor)
 static func is_phone() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
 
 var values: Dictionary[StringName, Variant] = {}
