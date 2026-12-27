@@ -23,6 +23,8 @@ const COSTS := { frames = 6, before = 3, rounds = 4, budget = 25000.0 }
 const TRAIL := "user://benchmark"
 const PLAYER := "player"
 const OTHER_STEPS := 5
+# What a step with one of the qualities is called, before its name
+const QUALITY_STEP := "Quality: "
 # For trying something out over and over, only the scenes with these words in their names: -- "--scenes=99 others,Blizzard"
 const ONLY := "--scenes="
 
@@ -187,7 +189,7 @@ func _try_qualities(chosen: Dictionary) -> void:
 	await scene.begin.call(actor)
 	await _settle(scene, ServerClock.here())
 	for quality: StringName in Settings.QUALITIES:
-		if not _begin("Quality: %s" % quality): return
+		if not _begin(QUALITY_STEP + quality): return
 		# Everyone is there already, so it's only about the change
 		var change := func(its_actor: BenchmarkActor) -> void: its_actor.change(Settings.QUALITIES[quality])
 		var result := await _play(BenchmarkScene.new(String(quality), { sky = scene.sky, begin = change, go = scene.go, settles = QUALITY.settles, lasts = QUALITY.lasts }))

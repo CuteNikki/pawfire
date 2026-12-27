@@ -7,8 +7,8 @@ extends Control
 const HIGH := 52.0
 # How often it's drawn, in microseconds
 const EVERY := 250000
-# How large the graph is, in times of a usual frame
-const ROOM := 4.0
+# How large the graph is at least, in ms
+const LEAST_END := 1.0
 # From this width on, in pixels, there's room for the temperatures too
 const WIDE := 300.0
 
@@ -33,8 +33,7 @@ func _draw() -> void:
 	var from := Time.get_ticks_usec()
 	var graph := Rect2(0, HIGH - BenchmarkGraph.HIGH, size.x, BenchmarkGraph.HIGH)
 	var bars := trace.bars.slice(-BenchmarkTrace.BARS) if trace else PackedFloat32Array()
-	var usual := FrameSums.middle(Array(bars))
-	var end := RunGraph.even_end(maxf(1.0, usual * ROOM))
+	var end := maxf(LEAST_END, BenchmarkGraph.end_for(bars))
 	var room := BenchmarkGraph.draw_ground(self, graph, end, "ms")
 	if bars: BenchmarkGraph.draw_bars(self, room, bars, BenchmarkTrace.BARS, end)
 	var fps := trace.fps() if trace else 0.0

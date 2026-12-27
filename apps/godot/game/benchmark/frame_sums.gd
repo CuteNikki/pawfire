@@ -63,7 +63,7 @@ static func over_time(frames: Array[Dictionary], pieces := PIECES) -> PackedFloa
 #   hitches: the worst ones in the order they came in, and hitch_count: how many there were in all
 #   foreign: how many of those came from something else than the game, which was done long before, and away: how long the longest took
 #   calls, triangles, shadow_triangles, interface_calls, memory in MB
-#   line: how it went over time, see `over_time`
+#   line: how it went over time, see `over_time`, and seconds: how long all of it was
 # `refresh` is how long the screen shows each picture for.
 static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
 	var gaps := _all(frames, "gap")
@@ -98,7 +98,7 @@ static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
 		middle = usual, slowest = gaps[0] if gaps else 0.0,
 		stays = stays.map(func(one: int) -> Array: return [one, float(counts[one]) / gaps.size()]),
 		parts = _largest(spent, maxi(1, frames.size())), hitches = worst, hitch_count = hitches.size(), foreign = foreign, away = away,
-		line = over_time(frames),
+		line = over_time(frames), seconds = (frames[-1].at + frames[-1].gap - frames[0].at) / SECOND if frames else 0.0,
 	}
 	for part: String in ["scripts", "drawing", "card", "calls", "triangles", "shadow_triangles", "interface_calls", "memory"]: found[part] = mean(_all(frames, part))
 	found.memory /= MEGABYTE

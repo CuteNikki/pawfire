@@ -5,6 +5,7 @@ func run() -> void:
 	sums()
 	over_time()
 	trace()
+	graphs()
 	report()
 	stage()
 
@@ -70,6 +71,17 @@ func trace() -> void:
 	var known := [{ computer = { heat = 60.0 } }, { computer = {} }]
 	is_equal(Array(BenchmarkTrace.line(known, ["computer", "heat"])).map(func(value: float) -> bool: return is_nan(value)), [false, true], "where nobody knew")
 	is_true(not BenchmarkTrace.is_known(BenchmarkTrace.line(known, ["computer", "card", "heat"])), "or never")
+
+func graphs() -> void:
+	var line := PackedVector2Array([Vector2(0, 0), Vector2(12, 0), Vector2(12, 12)])
+	var cut := BenchmarkGraph.dashes(line)
+	is_equal(cut.map(func(dash: PackedVector2Array) -> Array: return Array(dash)), [
+		[Vector2(0, 0), Vector2(5, 0)], [Vector2(8, 0), Vector2(12, 0), Vector2(12, 1)], [Vector2(12, 4), Vector2(12, 9)],
+	], "dashes go around corners")
+	is_equal(BenchmarkGraph.end_for(PackedFloat32Array([2, 2, 2.4])), 3.0, "a graph ends right above what's in it")
+	is_equal(BenchmarkGraph.end_for(PackedFloat32Array([2, 2, 200])), 10.0, "but for what's much longer")
+	is_equal(BenchmarkPage._told(PackedFloat32Array([300, 60, 90]), ""), "150 on average, 60 at the slowest", "not only the best")
+	is_equal(BenchmarkPage._told(PackedFloat32Array([60, 71, 70]), "%d °C"), "71 °C", "and the most of anything else")
 
 func _scene(name: String, gaps: Array, more := {}) -> Dictionary:
 	return {
