@@ -62,14 +62,11 @@ export async function pickCampModerator(player: string, name: string) {
   addAbout(who, result ? problems[result] : FAILED, 'error');
 }
 
-/** Does without someone, by their id on the list, or their id at the camp. */
-export const dropCampModerator = async (id: string) =>
-  (await send('DELETE', at(OWN_CAMP, `camp-moderators/${id}`))) !== null;
-/** The same for someone who is there, and says so. */
-export async function dropCampModeratorHere(player: string, name: string) {
-  const who = whoIs(player, name);
-  const camp = nameHere();
-  if (await dropCampModerator(player)) addAbout(who, `{name} isn't a camp moderator of ${camp} anymore`);
+/** Does without someone at the player's camp, by their id on the list, or their id there. */
+export async function dropCampModerator(id: string, name: string, camp: string) {
+  const who = whoIs(id, name);
+  if (await send('DELETE', at(OWN_CAMP, `camp-moderators/${id}`)))
+    addAbout(who, `{name} isn't a camp moderator of ${camp} anymore`);
   else addAbout(who, FAILED, 'error');
 }
 /** The player doesn't help with a camp anymore. */

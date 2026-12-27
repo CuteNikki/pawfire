@@ -2,12 +2,12 @@ import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 
 import { MOST_CAMP_MODERATORS, type CampModerator } from '@campfire/shared';
-import { dropCampModerator, OWN_CAMP, readCampModerators, stopHelping, type CampAddress } from '@/camp-team';
+import { OWN_CAMP, readCampModerators, type CampAddress } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { campRank, useStore } from '@/store';
 
 import { Problem } from './camps';
-import { Nobody, Row, type Run } from './people';
+import { Nobody, Row } from './people';
 import { CampModeratorBadge } from './role-badge';
 import { ROW, Rows } from './rows';
 import { useIsShown } from './shown';
@@ -54,11 +54,10 @@ export function CampModerators({ camp, name, isHere }: { camp: CampAddress; name
     if (answer) setList(answer);
   };
   const isShown = useIsShown();
+  const isAsking = useStore((state) => state.asking !== null);
   useEffect(() => {
-    if (isShown) void readCampModerators(camp).then(take);
-  }, [camp, here, isShown]);
-  const run: Run = (action) =>
-    void action.then((worked) => (worked ? readCampModerators(camp).then(take) : setFailed(true)));
+    if (isShown && !isAsking) void readCampModerators(camp).then(take);
+  }, [camp, here, isShown, isAsking]);
 
   return (
     <>
@@ -94,7 +93,11 @@ export function CampModerators({ camp, name, isHere }: { camp: CampAddress; name
                   size='sm'
                   className='font-bold'
                   aria-label={`Remove ${one.name} as a camp moderator`}
-                  onClick={() => run(dropCampModerator(one.id))}
+                  onClick={() =>
+                    useStore.setState({
+                      asking: { about: 'drop-camp-moderator', id: one.id, name: one.name, camp: name },
+                    })
+                  }
                 >
                   Remove
                 </Button>
@@ -118,7 +121,7 @@ export function CampModerators({ camp, name, isHere }: { camp: CampAddress; name
           type='button'
           variant='outline'
           className='font-bold @lg:col-span-full'
-          onClick={() => void stopHelping(camp).then((worked) => setFailed(!worked))}
+          onClick={() => useStore.setState({ asking: { about: 'stop-helping', id: camp, name } })}
         >
           Stop being a camp moderator here
         </Button>

@@ -73,7 +73,12 @@ export interface Someone {
 
 /** What the player is asked once more before it's done about someone, by their id at the camp. */
 export type Asking = { name: string } & (
-  | { about: 'block' | 'send-out' | 'keep-out' | 'camp-moderator' | 'report'; id: string }
+  | { about: 'report'; id: string }
+  | { about: 'block' | 'send-out' | 'keep-out' | 'camp-moderator'; id: string }
+  /** Also by their id on the list of a camp that the player may not be at. */
+  | { about: 'drop-camp-moderator'; id: string; camp?: string }
+  /** The player themselves, by the address of the camp, and with its name. */
+  | { about: 'stop-helping'; id: string }
   /** With what tells them from someone else who is called the same. */
   | { about: 'game-moderator'; id: string; look: Look; camp: string; since?: number }
   /** Someone who plays, or whom a report is about. */

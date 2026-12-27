@@ -2,7 +2,6 @@ import { Crown, Ellipsis, MessageCircle, Users, Volume2, VolumeX } from 'lucide-
 import { useState } from 'react';
 
 import { mayAct, outranks, USUAL_PLAYERS } from '@campfire/shared';
-import { dropCampModeratorHere } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
@@ -44,7 +43,7 @@ function PlayerActions({
   /** Undefined on older servers, which have none. */
   const isHelping = useStore(({ players }) => players[id]?.isCampModerator);
   /** Asks once more, or for the reason. */
-  const ask = (about: 'block' | 'report' | 'send-out' | 'keep-out' | 'camp-moderator') => {
+  const ask = (about: 'block' | 'report' | 'send-out' | 'keep-out' | 'camp-moderator' | 'drop-camp-moderator') => {
     useStore.setState({ asking: { about, id, name } });
     onDone();
   };
@@ -107,14 +106,7 @@ function PlayerActions({
           variant='outline'
           size='sm'
           className='col-span-full font-bold'
-          onClick={() => {
-            if (!isHelping) {
-              ask('camp-moderator');
-              return;
-            }
-            void dropCampModeratorHere(id, name);
-            onDone();
-          }}
+          onClick={() => ask(isHelping ? 'drop-camp-moderator' : 'camp-moderator')}
         >
           {isHelping ? 'Remove as camp moderator' : 'Make camp moderator'}
         </Button>

@@ -14,7 +14,6 @@ import {
   type TimeChange,
   type Weather,
 } from '@campfire/shared';
-import { dropCampModeratorHere } from '@/camp-team';
 import {
   commandsFor,
   isQuestion,
@@ -442,9 +441,8 @@ export function ChatField({ session }: { session: Session }) {
       write('');
       close();
       const { id, name } = asked.to;
-      // Doing without someone needs no question
-      if (campRank(useStore.getState(), id) === 'camp-moderator') void dropCampModeratorHere(id, name);
-      else useStore.setState({ asking: { about: 'camp-moderator', id, name } });
+      const isHelping = campRank(useStore.getState(), id) === 'camp-moderator';
+      useStore.setState({ asking: { about: isHelping ? 'drop-camp-moderator' : 'camp-moderator', id, name } });
       return;
     }
     if (asked?.name === 'party') {

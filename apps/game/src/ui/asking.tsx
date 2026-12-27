@@ -15,7 +15,7 @@ import {
   type Measure,
   type Reason,
 } from '@campfire/shared';
-import { pickCampModerator, sendOut } from '@/camp-team';
+import { dropCampModerator, pickCampModerator, sendOut, stopHelping } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -149,6 +149,8 @@ const TITLES: Record<Asking['about'], (name: string) => string> = {
   'send-out': () => 'Send out',
   'keep-out': () => 'Keep out',
   'camp-moderator': () => 'Camp moderator',
+  'drop-camp-moderator': () => 'Camp moderator',
+  'stop-helping': () => 'Camp moderator',
   'game-moderator': () => 'Game moderator',
   report: (name) => `Report ${name}`,
   measure: (name) => name,
@@ -161,7 +163,7 @@ const QUESTIONS: Record<
     action: string;
     isGood?: boolean;
     ask: (name: string, camp: string) => string;
-    run: (id: string, name: string) => Promise<void>;
+    run: (id: string, name: string, camp: string) => Promise<unknown>;
   }
 > = {
   block: { action: 'Block', ask: blockQuestion, run: blockPlayer },
@@ -183,19 +185,32 @@ const QUESTIONS: Record<
       `Make ${name} a camp moderator of ${camp}? Only at ${camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps.`,
     run: pickCampModerator,
   },
+  'drop-camp-moderator': {
+    action: 'Remove',
+    ask: (name: string, camp: string) =>
+      `Remove ${name} as a camp moderator of ${camp}? To pick them again, both of you have to be there.`,
+    run: dropCampModerator,
+  },
+  'stop-helping': {
+    action: 'Stop',
+    ask: (name: string) => `Stop being a camp moderator of ${name}? Only its owner can pick you again.`,
+    run: (id: string) => stopHelping(id),
+  },
 };
 
-function QuestionForm({ about, id, name, onDone }: { about: Question; id: string; name: string; onDone: () => void }) {
+function QuestionForm({ asking, onDone }: { asking: Extract<Asking, { about: Question }>; onDone: () => void }) {
+  const { about, id, name } = asking;
   const { action, isGood = false, ask, run } = QUESTIONS[about];
-  const camp = useStore((state) => state.camp?.about.name ?? 'your camp');
+  const here = useStore((state) => state.camp?.about.name ?? 'your camp');
+  const camp = ('camp' in asking && asking.camp) || here;
   return (
     <Sure
       question={ask(name, camp)}
       action={action}
       isGood={isGood}
       onYes={() => {
-        void run(id, name);
-        onDone();
+        // The list behind it is read again once it's gone, and has to know of it by then
+        void run(id, name, camp).finally(onDone);
       }}
       onNo={onDone}
     />
@@ -302,7 +317,7 @@ export function AskingDialog() {
         >
           <DialogTitle className='flex items-center gap-2 pr-8 font-display text-2xl leading-normal font-normal'>
             <span className='truncate'>{TITLES[asking.about](asking.name)}</span>
-            {asking.about === 'camp-moderator' && <CampModeratorBadge />}
+            {TITLES[asking.about] === TITLES['camp-moderator'] && <CampModeratorBadge />}
             {asking.about === 'game-moderator' && <RoleBadge role={GAME_MODERATOR} />}
           </DialogTitle>
           {asking.about === 'measure' ? (
@@ -312,7 +327,7 @@ export function AskingDialog() {
           ) : asking.about === 'game-moderator' ? (
             <GameModeratorForm asking={asking} onDone={close} />
           ) : (
-            <QuestionForm about={asking.about} id={asking.id} name={asking.name} onDone={close} />
+            <QuestionForm asking={asking} onDone={close} />
           )}
         </DialogContent>
       )}

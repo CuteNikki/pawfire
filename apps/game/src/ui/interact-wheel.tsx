@@ -28,7 +28,6 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { mayAct, MEASURES, outranks, type Measure } from '@campfire/shared';
-import { dropCampModeratorHere } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
 import { setMuted } from '@/mutes';
@@ -41,22 +40,18 @@ import { useKey } from './use-key';
 import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
 /** What is asked about once more, or needs a reason. */
-type Asked = Exclude<Asking['about'], 'measure' | 'game-moderator'>;
+type Asked = Exclude<Asking['about'], 'measure' | 'game-moderator' | 'stop-helping'>;
 type Interaction =
-  | 'give'
-  | 'pat'
-  | 'hug'
-  | 'dance'
-  | 'whisper'
-  | 'friend'
-  | 'party'
-  | 'mute'
-  | 'unblock'
-  | 'drop-camp-moderator'
-  | Asked
-  | `measure ${Measure}`;
+  'give' | 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'unblock' | Asked | `measure ${Measure}`;
 
-const ASKED: readonly Interaction[] = ['block', 'report', 'send-out', 'keep-out', 'camp-moderator'] satisfies Asked[];
+const ASKED: readonly Interaction[] = [
+  'block',
+  'report',
+  'send-out',
+  'keep-out',
+  'camp-moderator',
+  'drop-camp-moderator',
+] satisfies Asked[];
 const isAsked = (interaction: Interaction): interaction is Asked => ASKED.includes(interaction);
 
 const MEASURE_SLICES: readonly Slice<Interaction>[] = [
@@ -192,7 +187,6 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
     else if (interaction === 'party') void inviteToParty({ id: neighbor.id, name });
     else if (interaction === 'mute') void setMuted(neighbor.id, name, !isMuted);
-    else if (interaction === 'drop-camp-moderator') void dropCampModeratorHere(neighbor.id, name);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (isAsked(interaction)) useStore.setState({ asking: { about: interaction, id: neighbor.id, name } });
     else if (interaction !== 'whisper') {
