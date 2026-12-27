@@ -8,10 +8,15 @@ that parts made at the same time fit together. **Pawfire itself is only read, ne
 - **A complete rewrite.** No JavaScript runs in the game. GDScript everywhere, typed. Shapes that Pawfire makes with code may
   be converted once into Godot files by a tool in `tools/bakery` (Bun may import Pawfire's code there); what depends on an
   island's seed has to be worked out in GDScript.
-- **The same result as Pawfire**, to the eye and in numbers: read the original, keep its constants, its behavior and its names
-  (snake_case here), so that it's easy to find where something comes from. Don't leave parts out quietly: list what's missing.
-- **It has to look like Pawfire.** Compare every visible thing with `tools/shot` (see its README), look at the pictures
-  yourself, and go on until they match: light, colors, outlines, sizes.
+- **It feels like Pawfire, but it's no exact copy** (Nikki, 2026-12-27: "if there is a better or more performant way to do any of
+  this, we should try, even if the end result may not look the exact same"). Read the original for what there is and how it
+  behaves, then do it the way that's best in Godot: its particles, shaders, shared pictures and shapes made beforehand come
+  before copying what Pawfire does in code. Where the faster way looks a little different, take the faster way.
+- **Exact is only what the server or other players have to agree on**: the land and its heights, movement, what comes out of a
+  seed or the server's clock, and messages. That gets compared in numbers.
+- Don't leave features out quietly: list what's missing, and what looks different on purpose.
+- Look at pictures of both games next to each other (`tools/shot`, see its README): the same style, light, colors and outlines.
+  Don't spend time on differences that nobody would notice while playing.
 - **Fast on phones.** The browser on an iPhone is the slowest target: no per-frame loops over thousands of things in GDScript,
   as few draw calls as possible (MultiMesh, joined meshes), shaders for what moves by itself, nothing made anew every frame.
   Loading an island may take 2 seconds, spread over frames where possible.
