@@ -24,6 +24,7 @@ func make(its_land: Land, lamps: Lamps, season: String, progress: Callable) -> v
 	await things.make(land, Extras.new(land), lamps)
 	things.melts = nature.melt
 	creatures.flowers = nature.growing.flowers
+	creatures.log_top = things.log_top
 	@warning_ignore("redundant_await")
 	await creatures.make(land)
 	boards.make(land)

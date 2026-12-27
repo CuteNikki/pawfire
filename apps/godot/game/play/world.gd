@@ -635,6 +635,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	scene.nature.update(seconds, _walkers, camera, eyes, heaven.weather_now)
 	var weather := heaven.weather_now
 	scene.creatures.season = String(nature)
+	scene.creatures.flowers = scene.nature.growing.flowers
 	scene.creatures.update(seconds, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 	for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
 	var splashes := scene.nature.splashes
