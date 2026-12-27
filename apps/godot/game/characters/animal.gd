@@ -1101,7 +1101,7 @@ func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
 	# The arm's joint goes along a little, and is put back by the next pose
 	var shrug := spot.normalized() * SHRUG * amount
 	spot -= shrug
-	var longer := clampf((spot.length() - PAW) / ARM_LENGTH - 1.0, 0.0, LONGEST_REACH) * amount
+	var longer := lerpf(_left_longer if is_left else _right_longer, clampf((spot.length() - PAW) / ARM_LENGTH - 1.0, 0.0, LONGEST_REACH), amount)
 	var turned := (_left_turn if is_left else _right_turn).slerp(Quaternion(Vector3.DOWN, spot.normalized()), amount)
 	if is_left:
 		_left_at += shrug
