@@ -531,7 +531,7 @@ func _process(delta: float) -> void:
 	var seconds := minf(LONGEST_FRAME, delta)
 	FrameReport.start()
 	var now := ServerClock.here()
-	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.let_go()
+	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.type()
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)
