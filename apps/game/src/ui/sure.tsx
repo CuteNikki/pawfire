@@ -1,3 +1,5 @@
+import { cn } from 'cn';
+
 import { Button } from '@/components/ui/button';
 
 interface Props {
@@ -15,7 +17,8 @@ export function Sure({ question, action, isGood = false, onYes, onNo }: Props) {
   return (
     <div className='grid gap-2'>
       <p className='text-sm'>{question}</p>
-      <div className='grid grid-cols-2 gap-2'>
+      {/* Good things are said in more words, which don't fit into half of the narrowest phones */}
+      <div className={cn('grid gap-2', isGood ? 'grid-cols-[1fr_auto] sm:grid-cols-2' : 'grid-cols-2')}>
         <Button type='button' variant='outline' size='sm' className='font-bold' onClick={onNo}>
           Cancel
         </Button>
