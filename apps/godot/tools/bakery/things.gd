@@ -6,6 +6,7 @@ const FROM := "res://build/bake/things/"
 const TO := "res://made/things/"
 const LAYER := Vector2i(1024, 512)
 const GRIN := Vector2i(256, 256)
+const SIGNS := Vector2i(1024, 1024)
 
 
 func _init() -> void:
@@ -28,7 +29,19 @@ func _init() -> void:
 		# It is packed already, but for the pictures
 		ResourceSaver.save(shelf, TO + name + ".res", ResourceSaver.FLAG_COMPRESS if shelf.pictures else ResourceSaver.FLAG_NONE)
 		print(name, " ", shelf.entries.size(), " ", shelf.packed.size())
+	save_signs()
 	quit()
+
+
+# The names on signs, with where each is in their picture
+func save_signs() -> void:
+	var shelf := ThingShelf.new()
+	var cells: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FROM + "signs.cells.json"))
+	for name: String in cells: shelf.entries[name] = cells[name]
+	var ink := Image.create_from_data(SIGNS.x, SIGNS.y, false, Image.FORMAT_R8, FileAccess.get_file_as_bytes(FROM + "signs.r8"))
+	ink.generate_mipmaps()
+	shelf.picture = ImageTexture.create_from_image(ink)
+	ResourceSaver.save(shelf, TO + "signs.res", ResourceSaver.FLAG_COMPRESS)
 
 
 func pictures(name: String) -> Texture2DArray:

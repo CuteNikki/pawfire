@@ -3,6 +3,7 @@
 // whole camp to be drawn at once. Before it, `#define` what's needed:
 // - CLEAR: may be between the camera and the player, and gives way to them. That costs a lot on phones.
 // - CLOTH: tents, with what's printed on them.
+// - LETTERS: signs, with the names of places on them.
 // - FESTIVE: pictures, flags and balloons, and a pine with snow of its own.
 #include "res://game/light.gdshaderinc"
 #include "res://game/island/settled.gdshaderinc"
@@ -10,7 +11,7 @@
 
 // What there is of each kind, in the order of KINDS in tools/bakery/things.ts: how steep snow still lies on it, or below 0 for none,
 // how close to the player it gives way and how much wider, or 0 for never, and how much it shines by itself
-const vec4 KINDS[24] = {
+const vec4 KINDS[25] = {
 	vec4(0.5, 0.5, 0.0, 0.0), // snowy
 	vec4(-1.0, 0.5, 0.0, 0.0), // bare
 	vec4(0.5, 1.0, 0.0, 0.0), // snowy floor
@@ -34,7 +35,8 @@ const vec4 KINDS[24] = {
 	vec4(-1.0, 0.5, 0.0, 0.0), // gleams
 	vec4(0.5, 0.5, 0.0, 0.0), // flag
 	vec4(-1.0, 0.5, 0.0, 0.0), // grin
-	vec4(-1.0, 0.0, 0.0, 0.35) // ghost
+	vec4(-1.0, 0.0, 0.0, 0.35), // ghost
+	vec4(-1.0, 0.5, 0.0, 0.0) // writing
 };
 const int SHINES = 5;
 const int LINE = 6;
@@ -47,6 +49,7 @@ const int CAPPED = 18;
 const int SHINES_STAYS = 19;
 const int GLEAMS = 20;
 const int FLAG = 21;
+const int WRITING = 24;
 // The widest line there is, in metres, which a corner has as 1
 const float WIDEST = 0.02;
 const vec3 INK = vec3(0.02415763, 0.01444384, 0.02955684);
@@ -67,6 +70,11 @@ varying vec3 tint;
 varying flat vec4 does;
 varying flat int kind;
 #ifdef CLOTH
+varying vec2 spot;
+#endif
+#ifdef LETTERS
+uniform sampler2D letters : filter_linear_mipmap_anisotropic;
+const vec3 WRITTEN = vec3(0.06847817, 0.02842604, 0.01444384);
 varying vec2 spot;
 #endif
 #ifdef FESTIVE
@@ -96,6 +104,9 @@ void vertex() {
 	does = KINDS[kind];
 	tint = CUSTOM0.rgb;
 #ifdef CLOTH
+	spot = UV;
+#endif
+#ifdef LETTERS
 	spot = UV;
 #endif
 #ifdef FESTIVE
@@ -206,6 +217,9 @@ void fragment() {
 #ifdef CLOTH
 		if (kind == CLOTHS) paint = printed(int(tint.r + 0.5), spot);
 		if (kind == BACK_WALL) paint = laced(int(tint.r + 0.5), spot);
+#endif
+#ifdef LETTERS
+		if (kind == WRITING) paint = mix(tint, WRITTEN, texture(letters, spot).r);
 #endif
 #ifdef FESTIVE
 		if (kind == PICTURE) {
