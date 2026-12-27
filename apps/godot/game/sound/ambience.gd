@@ -207,7 +207,7 @@ func _hiss() -> void:
 	var since := SharedTime.exact - hiss.from
 	if since < 0.0: return
 	_hissed = turn
-	if since < LATE: Sounds.play_at(&"hiss_in_snow" if snow > rain else &"hiss", _flames, REACH[&"sizzle"], hiss.strength)
+	if since < LATE: Sounds.play_take(&"hiss_in_snow" if snow > rain else &"hiss", hiss.take, hiss.higher, _flames, REACH[&"sizzle"], hiss.strength)
 
 # Everyone hears it as late and as loud as they see it far away
 func _thunder(seconds: float, ears: Vector3) -> void:

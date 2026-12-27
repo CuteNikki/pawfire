@@ -13,11 +13,13 @@ const IN_SNOW := 0.6
 const LEAST := 0.35
 
 # Since when it has been hissing, in seconds on the clock of `SharedTime.exact`, how strong it is, or 0 for not at all, and on which
-# side of the fire, as a turn
+# side of the fire, as a turn. `take` says which recording of it is heard, and `higher` how much its pitch is off, from -1 to 1.
 class Hiss:
 	var from := 0.0
 	var strength := 0.0
 	var turn := 0.0
+	var take := 0
+	var higher := 0.0
 
 static func round_of(time: float) -> int: return floori(time / EVERY)
 
@@ -29,4 +31,7 @@ static func at(x: float, z: float, turn: int, rain: float, snow: float) -> Hiss:
 	else: chance.next()
 	hiss.from = (turn + chance.next() * LATEST) * EVERY
 	hiss.turn = chance.next() * TAU
+	# One after the other, for the same one never to come twice in a row
+	hiss.take = turn
+	hiss.higher = chance.next() * 2.0 - 1.0
 	return hiss

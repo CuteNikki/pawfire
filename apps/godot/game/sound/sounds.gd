@@ -95,6 +95,12 @@ static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.
 	var away := the().ears.position.distance_to(place)
 	the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
 
+# The same for what everyone around hears at once: always that `take` of it, counted on and on, and exactly that pitch, where
+# `higher` goes from -1 to 1 for as much as the recipe says it varies
+static func play_take(name: StringName, take: int, higher: float, place: Vector3, reach: float, volume := 1.0) -> void:
+	var away := the().ears.position.distance_to(place)
+	the()._play(name, volume * fading(away, reach), 1.0, 0.0, place if away > HERE else null, take, higher)
+
 # The same from a direction, wherever that is
 static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0) -> void: the()._play(name, volume, pitch, 0.0, place)
 
@@ -184,7 +190,7 @@ func is_silenced(name: StringName) -> bool:
 	var silenced: Array = settings.silenced
 	return not silenced.is_empty() and SoundRecipes.kinds_of(name).any(func(kind: StringName) -> bool: return kind in silenced)
 
-func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant) -> void:
+func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, take := -1, higher := 0.0) -> void:
 	if volume <= SMALL or not _is_awake or not is_inside_tree() or is_silenced(name): return
 	var now := Time.get_ticks_msec()
 	if after > 0.0:
@@ -194,14 +200,14 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	var last: Vector2i = _last.get(name, Vector2i(-1, -APART))
 	if one == null or _playing >= MOST or now - last.y < APART: return
 	var count := one.variants.size()
-	var variant := (last.x + 1 + randi() % maxi(1, count - 1)) % count
+	var variant := (last.x + 1 + randi() % maxi(1, count - 1)) % count if take < 0 else take % count
 	_last[name] = Vector2i(variant, now)
 	var recipe := SoundRecipes.ALL[name]
 	var varies: float = recipe.get(&"varies", 0.0)
 	var player := _player(place)
 	player.stream = one.variants[variant]
 	player.bus = recipe.group
-	player.pitch_scale = pitch * 2.0 ** randf_range(-varies, varies)
+	player.pitch_scale = pitch * 2.0 ** (randf_range(-varies, varies) if take < 0 else higher * varies)
 	player.volume_linear = recipe.level * volume * (MIDDLE if place == null else 1.0)
 	_playing += 1
 	player.play()
