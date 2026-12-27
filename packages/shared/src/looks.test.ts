@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { parseLook, parseSavedLook, randomLook, readLooks, type Look } from './looks';
+import { olderLook, parseLook, parseSavedLook, randomLook, readLooks, type Look } from './looks';
 
 test('every random look is a valid one, with a pattern that shows', () => {
   for (let i = 0; i < 200; i++) {
@@ -64,6 +64,12 @@ test('every look in what a server says is one that can be drawn', () => {
   expect(heard.players).toEqual([{ look: whole }, { look: { ...whole, hat: 'none' } }]);
   expect(heard.news).toEqual({ look: null });
   expect(parseLook(heard.party.members[0]?.look)).not.toBeNull();
+});
+
+test('older servers hear of no hats that they do not know', () => {
+  const look: Look = { ...randomLook(), hat: 'santa' };
+  expect(olderLook(look)).toBe(look);
+  expect(olderLook({ ...look, hat: 'witch' })).toEqual({ ...look, hat: 'none' });
 });
 
 test('a look saved before there were hats and clothes stays the same cat', () => {

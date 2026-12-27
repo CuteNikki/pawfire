@@ -6,6 +6,7 @@ import {
   CLOSE_GONE,
   CLOSE_GUEST,
   CLOSE_KICKED,
+  olderLook,
   readLooks,
   readMoves,
   type ClientEvent,
@@ -14,6 +15,8 @@ import {
 
 /** Waits between tries to reconnect, in ms. After the last one it gives up. */
 const RETRIES = [500, 1000, 2000, 4000, 8000, 8000, 8000];
+/** How long a server can take to let someone in, in ms. One that doesn't understand them never answers. */
+const ANSWERS_WITHIN = 15_000;
 
 /** Why the server doesn't want to go on. */
 const REASONS = {
@@ -52,6 +55,10 @@ export class Connection implements Line {
   private tries = 0;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private welcomed = false;
+  /** Until the server has let the player in. */
+  private patience: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the server is from before there was something that they can wear. */
+  private isOlder = false;
   private pingedAt: number | null = null;
   private lastDelay: number | null = null;
 
@@ -60,7 +67,30 @@ export class Connection implements Line {
   }
 
   send(event: ClientEvent) {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(event));
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    const said = event.type === 'look' && this.isOlder ? { ...event, look: olderLook(event.look) } : event;
+    this.socket.send(JSON.stringify(said));
+  }
+
+  /**
+   * Says who comes. An older server doesn't answer if they wear something that it doesn't know, so it hears about them
+   * without that, too: servers go by the first one who joins on a connection, and by the last one in the menu.
+   */
+  private greet() {
+    const hello = this.handlers.hello(this.welcomed);
+    const both = [hello];
+    if ('look' in hello) {
+      const look = olderLook(hello.look);
+      if (look !== hello.look) both.splice(hello.type === 'join' ? 1 : 0, 0, { ...hello, look });
+    }
+    for (const one of both) this.send(one);
+    if (hello.type !== 'join') return;
+    this.patience = setTimeout(() => {
+      const { socket } = this;
+      this.socket = null;
+      socket?.close();
+      this.closed();
+    }, ANSWERS_WITHIN);
   }
 
   /** Asks the server for an answer, unless one is still on its way. */
@@ -78,6 +108,7 @@ export class Connection implements Line {
 
   close() {
     clearTimeout(this.retry);
+    clearTimeout(this.patience);
     const { socket } = this;
     this.socket = null;
     socket?.close();
@@ -91,7 +122,7 @@ export class Connection implements Line {
     this.pingedAt = this.lastDelay = null;
 
     socket.addEventListener('open', () => {
-      if (socket === this.socket) this.send(this.handlers.hello(this.welcomed));
+      if (socket === this.socket) this.greet();
     });
     socket.addEventListener('message', (message) => {
       if (socket !== this.socket) return;
@@ -103,6 +134,9 @@ export class Connection implements Line {
         return;
       }
       if (event.type === 'welcome') {
+        clearTimeout(this.patience);
+        // One that knows glasses says of everyone whether they wear any
+        this.isOlder = typeof data === 'string' && !data.includes('"glasses":');
         this.welcomed = true;
         this.tries = 0;
       }
@@ -113,7 +147,8 @@ export class Connection implements Line {
     });
   }
 
-  private closed(code: number) {
+  private closed(code = -1) {
+    clearTimeout(this.patience);
     const wait = RETRIES[this.tries];
     const reason = (REASONS as Partial<Record<number, Failure>>)[code] ?? 'unreachable';
     if (reason !== 'unreachable' || !this.welcomed || wait === undefined) {

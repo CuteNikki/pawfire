@@ -212,6 +212,11 @@ export function parseLook(value: unknown): Look | null {
   return PARTS.every((part) => typeof given[part] === 'string') ? knownLook(given) : null;
 }
 
+/** Servers from before these ignore every look with one, so nobody could join them. This can go once there are none of those. */
+const NEW_HATS: readonly Hat[] = ['party', 'crown', 'witch', 'antennae', 'sprout', 'ribbon'];
+/** The look as a server from before then knows it, or the same one if it does. */
+export const olderLook = (look: Look): Look => (NEW_HATS.includes(look.hat) ? { ...look, hat: 'none' } : look);
+
 /** Whether two cats look just the same. */
 export const sameLook = (a: Look, b: Look) => PARTS.every((part) => a[part] === b[part]);
 
