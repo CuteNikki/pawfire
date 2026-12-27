@@ -336,10 +336,10 @@ func _be_welcomed(event: Dictionary) -> void:
 
 func _hear_offer(event: Dictionary, now: float) -> void:
 	var giver: Avatar = everyone.get(event.id)
-	if not giver or not giver.skewer.ready: return
+	if not giver or not giver.skewer.offers: return
 	awareness.offer(event.id, event.to, Cooking.OFFER_TIME / 1000)
 	if event.to == session.you: player.treat = { from = event.id, until = now + Cooking.OFFER_TIME }
-	var what := Cooking.describe_snack(giver.skewer.ready, session.now())
+	var what := Cooking.describe_snack(giver.skewer.offers, session.now())
 	giver.tag.tell(what.left(1).to_upper() + what.substr(1) + "?", OFFER_SECONDS)
 
 func _correct(event: Dictionary) -> void:
