@@ -18,5 +18,5 @@ ln -sfn "linux-$version" build/programs/linux
 # Older ones go, but for any that still runs
 for old in build/programs/*-*; do
   case "$old" in *"-$version") continue ;; esac
-  pgrep -f "$(basename "$old")/pawfire" >/dev/null || rm -r "$old"
+  ls -l /proc/[0-9]*/exe 2>/dev/null | grep -q "/$old/" || rm -r "$old"
 done
