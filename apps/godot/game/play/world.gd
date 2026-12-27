@@ -56,6 +56,7 @@ var far_shadows := FarShadows.new()
 var scene: IslandScene
 var snowballs := Snowballs.new()
 var awareness := Awareness.new()
+var causes: Causes
 var noises := Noises.new()
 var ambience := Ambience.new()
 # Who talks, if there's anyone to talk to
@@ -86,7 +87,6 @@ var _audible := {}
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 var _others_in_view: Array[Plane] = []
-var _storm_shape := -1
 var _points_at_board := false
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
@@ -120,6 +120,7 @@ func _init(its_session: Session) -> void:
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
+	causes = Causes.new(awareness.happenings, heaven, everyone)
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
@@ -160,6 +161,7 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
+	causes.settle(next.creatures)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
 	if not player.is_playing: go_home()
@@ -323,7 +325,9 @@ func _hear(event: Dictionary, now: float) -> void:
 	var is_me := id == session.you
 	match event.type:
 		"welcome": _be_welcomed(event)
-		"joined": _add_other(event.player)
+		"joined":
+			_add_other(event.player)
+			causes.arrive(event.player.id, session.now())
 		"left": _remove_other(id)
 		"table":
 			_celebrate(event)
@@ -375,6 +379,7 @@ static func _vector(at: Dictionary) -> Vector3: return Vector3(at.x, at.y, at.z)
 func _be_welcomed(event: Dictionary) -> void:
 	_clear_others()
 	heaven.arrive()
+	causes.forget_weather()
 	for part: Object in [me.angler, me.skewer, me.thrower]: part.stop()
 	snowballs.clear()
 	everyone.erase(session.was_you)
@@ -383,6 +388,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone[session.you] = me
 	me.animal.set_who(session.you)
 	me.called = session.my_name
+	causes.arrive(session.you, session.now())
 	_follow_session(&"lit")
 	for at in session.tables.size(): scene.boards.set_table(at, session.tables[at])
 	# Until the server knows that they are back, the seat belongs to who they were
@@ -724,9 +730,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var camera := orbit.camera
 	heaven.update(seconds, eyes, camera)
 	FrameReport.mark(&"sky")
-	if heaven.weather_now.is_stormy() and heaven.lightning and heaven.lightning.shape != _storm_shape:
-		_storm_shape = heaven.lightning.shape
-		awareness.flash(heaven.lightning)
+	causes.update(seconds, session.now(), session.camp.weather if session.camp else {}, scene.things.decorations)
 	heaven.feet.follow(_walkers, eyes, seconds, heaven)
 	FrameReport.mark(&"feet")
 	var nature := StringName(Season.nature_of(heaven.season))

@@ -18,6 +18,8 @@ extends Node3D
 
 # A bird flies off, because someone came too close
 signal took_off(at: Vector3)
+# Which one, and to where. This one is for whoever wants to follow it.
+signal flew_up(critter: Critter, to: Vector3)
 
 # How many there are on an island with this much land, in square metres. Few enough ladybugs that it's nice to find one.
 const LAND := 5000.0
@@ -205,6 +207,24 @@ func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: flo
 
 # Whether a butterfly sits on this visitor's head right now
 func sits_on(visitor: Visitor) -> bool: return are_shown and butterflies.sits_on(visitor)
+
+# The butterfly that is closest to a spot at a time on the server's clock, in seconds, within so many metres, or null. That is up to
+# their trips, as they never fly quite the same.
+func butterfly_near(spot: Vector3, time: float, within: float) -> Critter:
+	if not is_made or not are_shown: return null
+	var best: Critter
+	var least := within * within
+	for critter in butterflies.critters:
+		if critter.awake < 0.5: continue
+		var trip := critter.trip
+		trip.follow(time)
+		var at := trip.from.lerp(trip.stop, trip.done())
+		trip.follow(SharedTime.exact)
+		var away := Vector2(at.x - spot.x, at.z - spot.z).length_squared()
+		if away >= least: continue
+		least = away
+		best = critter
+	return best
 
 # Where those that are awake are, for their sounds
 func birds() -> PackedVector3Array: return _awake_birds if are_shown else PackedVector3Array()

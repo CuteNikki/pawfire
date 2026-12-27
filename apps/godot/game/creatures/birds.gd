@@ -126,6 +126,7 @@ func move(critter: Critter, seconds: float) -> bool:
 		critter.is_resting = false
 		hold(critter, FLIES)
 		creatures.took_off.emit(critter.at)
+		creatures.flew_up.emit(critter, _goal(critter))
 		return true
 	hold(critter, PECKS if hops.since > PECKS_AFTER else FOLDED)
 	# It stays where it is until the next hop

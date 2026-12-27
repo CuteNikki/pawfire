@@ -1,0 +1,124 @@
+extends "res://tests/checks.gd"
+# What happens around people, and that they react to it in the same way on every screen, each in their own way and time, some not at
+# all, and nobody who is on their way
+
+const PEOPLE := 40
+# When it is, on the server's clock in seconds
+const BEGINS := 1790000000.0
+const LASTS := 6.0
+# How closely the times have to agree when both were told about it at another moment, in seconds
+const CLOSE := 0.05
+
+var look := Looks.random_look(func() -> float: return 0.3)
+
+# One of two that look at the same people
+class Watcher:
+	var awareness := Awareness.new()
+	var people: Dictionary = {}
+	var step := 0.0
+	# When it hears of something, in seconds after it was
+	var late := 0.0
+	# For each one: what they did, and when that began
+	var seen: Dictionary[String, Array] = {}
+
+	func go(now: float) -> void:
+		awareness.update(step, now * 1000.0, people, func(_id: String) -> Variant: return null)
+		for id: String in people:
+			var notice: Notice = people[id].animal.notice
+			# Not what they make of each other
+			if not notice or not notice.lasts or id in seen: continue
+			seen[id] = [notice.manner, notice.feeling, notice.at, now - notice.time, notice.lasts]
+
+func run() -> void:
+	Here.land = FlatLand.new(0.3, Vector2(0.0, 1.3), 20.0)
+	for kind: StringName in Happenings.KINDS:
+		var ways: Array = Happenings.KINDS[kind].ways
+		is_near(ways.reduce(func(sum: float, way: Array) -> float: return sum + way[0], 0.0), 1.0, "the ways to react to %s add up" % kind, 1e-6)
+		for way: Array in ways: is_true(way[2] in Expressions.FACES, "there's a face for %s" % way[2])
+	for kind: StringName in [&"lightning", &"bird", &"rain", &"arrives"]: _happens(kind)
+	for kind: StringName in [&"ghost", &"fireworks", &"aurora"]: _shows(kind)
+	_moves()
+
+func _watcher(step: float, late: float) -> Watcher:
+	var one := Watcher.new()
+	one.step = step
+	one.late = late
+	for i in PEOPLE:
+		var avatar := Avatar.new(look, "someone")
+		root.add_child(avatar)
+		avatar.animal.set_who("person %d" % i)
+		# All around it, out of the way of each other
+		var turn := TAU * i / PEOPLE
+		avatar.pose.x = sin(turn) * 5.0
+		avatar.pose.z = cos(turn) * 5.0
+		avatar.pose.grounded = true
+		avatar.animal.position = avatar.pose.place()
+		one.people["person %d" % i] = avatar
+	return one
+
+func _free(watchers: Array[Watcher]) -> void: for one in watchers: for avatar: Avatar in one.people.values(): avatar.free()
+
+func _go(watchers: Array[Watcher], seconds: float, each: Callable) -> void:
+	for one in watchers:
+		var told := false
+		for i in ceili(seconds / one.step):
+			var now := BEGINS + i * one.step
+			if not told and now >= BEGINS + one.late:
+				told = true
+				each.call(one, now)
+			one.go(now)
+
+static func _find(_one: Avatar) -> Variant: return Vector3(0, 3, 0)
+
+func _agree(what: StringName, watchers: Array[Watcher]) -> void:
+	var a := watchers[0].seen
+	var b := watchers[1].seen
+	is_equal(a.keys().size(), b.keys().size(), "%s: as many react on both screens" % what)
+	var begins: Array[float] = []
+	var ways: Dictionary[String, bool] = {}
+	for id: String in a:
+		if not is_same(id in b, true):
+			is_true(false, "%s: %s reacts on both" % [what, id])
+			continue
+		for part in 3: is_equal(b[id][part], a[id][part], "%s: %s does the same on both" % [what, id])
+		is_near(b[id][3], a[id][3], "%s: %s begins at the same time on both" % [what, id], CLOSE)
+		is_near(b[id][4], a[id][4], "%s: %s does it for as long on both" % [what, id], 1e-6)
+		begins.append(a[id][3])
+		ways["%s %s" % [a[id][0], a[id][1]]] = true
+	is_true(a.size() > PEOPLE * 0.2, "%s: some react, %d of %d" % [what, a.size(), PEOPLE])
+	is_true(a.size() < PEOPLE, "%s: some don't, %d of %d" % [what, a.size(), PEOPLE])
+	is_true(ways.size() > 1, "%s: they don't all do the same" % what)
+	begins.sort()
+	is_true(begins and begins[-1] - begins[0] > 0.2, "%s: they don't begin at once" % what)
+
+func _happens(kind: StringName) -> void:
+	var watchers: Array[Watcher] = [_watcher(1.0 / 75, 0.0), _watcher(1.0 / 30, 0.02)]
+	_go(watchers, LASTS, func(one: Watcher, _now: float) -> void: one.awareness.happenings.happen(kind, "it 1", BEGINS, _find, one.people))
+	_agree(kind, watchers)
+	_free(watchers)
+
+func _shows(kind: StringName) -> void:
+	var watchers: Array[Watcher] = [_watcher(1.0 / 75, 0.0), _watcher(1.0 / 30, 0.0)]
+	var find := func(_one: Avatar, _at: float) -> Callable: return _find
+	_go(watchers, Happenings.KINDS[kind].every * 2.0, func(one: Watcher, _now: float) -> void: one.awareness.happenings.shows[kind] = find)
+	_agree(kind, watchers)
+	_free(watchers)
+
+func _moves() -> void:
+	var watcher := _watcher(1.0 / 60, 0.0)
+	var happenings := watcher.awareness.happenings
+	for avatar: Avatar in watcher.people.values(): avatar.pose.speed = 2.0
+	happenings.happen(&"lightning", "it 2", BEGINS, _find, watcher.people)
+	for i in 60: watcher.go(BEGINS + 0.01 + i / 60.0)
+	is_equal(watcher.seen.size(), 0, "nobody who walks reacts")
+	# Whoever stops afterwards doesn't begin in the middle of it
+	for avatar: Avatar in watcher.people.values(): avatar.pose.speed = 0.0
+	for i in 60: watcher.go(BEGINS + 1.02 + i / 60.0)
+	is_equal(watcher.seen.size(), 0, "nor those who stop a moment later")
+	happenings.happen(&"lightning", "it 3", BEGINS + 3.0, _find, watcher.people)
+	for i in 40: watcher.go(BEGINS + 3.0 + i / 60.0)
+	is_true(watcher.seen.size() > 0, "those who stand there do")
+	for avatar: Avatar in watcher.people.values(): avatar.pose.speed = 2.0
+	watcher.go(BEGINS + 3.7)
+	is_true(watcher.people.values().all(func(avatar: Avatar) -> bool: return not avatar.animal.notice), "and stop as soon as they move")
+	_free([watcher] as Array[Watcher])
