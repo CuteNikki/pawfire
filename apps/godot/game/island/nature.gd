@@ -8,12 +8,12 @@ extends Node3D
 #   nature.plants = &"some"                        # &"few", &"some" or &"all", as in the settings, also later on
 #   nature.season = &"winter"                      # the nature of the season, not a holiday
 #   add_child(nature)
-#   await nature.make(Here.land, progress)          # over many frames. `progress` gets numbers from 0 to 1, and may be left out.
+#   await nature.make(Here.land)                   # over many frames, or first `make_ground` and then `grow`
 #   # Before every picture:
 #   nature.update(seconds, visitors, camera, eyes, weather_now)
 #
-# `seen` is emitted once the ground, the water, the trees and the rocks are there, about two thirds of the way. Whoever doesn't want
-# to wait longer can walk around from then on, while plants and grass still come up.
+# After `make_ground` the ground, the water, the trees and the rocks are there, and people can walk around, while `grow` brings up
+# the plants and the grass. `is_made` is true once that's done, and `grown` is emitted.
 #
 # `visitors` has everyone who is around: any id > { at = where their feet are, speed = in m/s }. `eyes` is the head of the player,
 # which nothing may hide. To go to another island, free this one and make a new one.
@@ -29,7 +29,7 @@ extends Node3D
 # The light, `air_time`, `wind`, `season`, `snow_cover` and so on are global uniforms, which `game/sky` sets. This sets `sight` and
 # `pushes_a` to `pushes_c`.
 
-signal seen
+signal grown
 
 # The share of all plants there is for each choice in the settings
 const SHARES := { &"few": 0.3, &"some": 0.65, &"all": 1.0 }
@@ -44,6 +44,7 @@ const TREES := {
 }
 # Snow lies where it's no steeper, from 0 for upright walls to 1
 const LEAVES_STEEP := 0.3
+const SHAPES := "res://made/nature.res"
 const ROCKS := 5
 const ROCK_COLOR := "#9ba1a8"
 const ROCK_TINT := "#d8c9b4"
@@ -54,8 +55,9 @@ const EAVES := 0.08
 const GRASS_COMES := 2.0
 # How much of a bush there's no grass under, as a share of its size, in metres
 const UNDER_BUSH := 0.42
-# How long it works on an island in each frame while it's made, in milliseconds
+# How long it works on an island in each frame while it's made, and while someone already walks around on it, in milliseconds
 const WORKS := 12.0
+const GROWS := 5.0
 
 var land: Land
 var plants_shown := &"all"
@@ -82,9 +84,14 @@ var splashes := Splashes.new()
 var can_be_seen := false
 var is_made := false
 
-func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void:
+func make(its_land: Land, milliseconds := WORKS) -> void:
+	await make_ground(its_land, Callable(), milliseconds)
+	await grow(milliseconds)
+
+# `progress` gets numbers from 0 to 1, and may be left out
+func make_ground(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void:
 	land = its_land
-	var shapes: NatureShapes = load("res://made/nature.res")
+	var shapes: NatureShapes = load(SHAPES)
 	var pause := Pause.new(milliseconds)
 	_set_amount()
 	var tell := func(share: float) -> void: if progress.is_valid(): progress.call(share)
@@ -102,7 +109,7 @@ func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void
 	splashes.name = "Splashes"
 	add_child(splashes)
 	splashes.make(land)
-	tell.call(0.55)
+	tell.call(0.6)
 	for kind: StringName in TREES: await _stand(_tree(kind, shapes), kind, 0, TREES[kind].tint, pause)
 	var rock := _rock("rock")
 	var clear_rock := _rock("rock_clear")
@@ -114,21 +121,23 @@ func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void
 		look.has_shadow = true
 		await _stand(look, &"rock", shape, ROCK_TINT, pause)
 	can_be_seen = true
-	seen.emit()
+	tell.call(1.0)
+
+func grow(milliseconds := GROWS) -> void:
+	var shapes: NatureShapes = load(SHAPES)
+	var pause := Pause.new(milliseconds)
 	puddles.name = "Puddles"
 	add_child(puddles)
 	await puddles.make(land, pause)
-	tell.call(0.65)
 	growing.name = "Growing"
 	add_child(growing)
 	await growing.make(land, shapes, pause, giving_way)
-	tell.call(0.9)
 	await _clear(pause)
 	grass.name = "Grass"
 	add_child(grass)
 	await grass.make(maps, shapes, pause)
 	is_made = true
-	tell.call(1.0)
+	grown.emit()
 
 func _set_amount() -> void:
 	growing.set_amount(SHARES[plants_shown])

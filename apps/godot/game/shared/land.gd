@@ -107,6 +107,9 @@ const BUOYS := 0.7
 ## How wide the squares are that things are sorted into, to find those close to a spot.
 const NEARBY := 4
 
+## How many milliseconds of a frame go into growing one.
+const WORKS := 8.0
+
 ## What the island looks like as a whole.
 class Character:
 	extends RefCounted
@@ -191,7 +194,7 @@ func _init(its_size: StringName, its_seed: int, now := true) -> void:
 
 ## The same as `Land.new`, but takes a break whenever a frame has worked on it for `most` milliseconds. `progress` gets
 ## numbers from 0 to 1.
-static func grown(its_size: StringName, its_seed: int, progress := Callable(), most := 8.0) -> Land:
+static func grown(its_size: StringName, its_seed: int, progress := Callable(), most := WORKS) -> Land:
 	var land := Land.new(its_size, its_seed, false)
 	var maker := LandMaker.new(land)
 	maker.progress = progress
@@ -201,9 +204,9 @@ static func grown(its_size: StringName, its_seed: int, progress := Callable(), m
 
 
 ## The same for one that's in a file already, as everyone's camp is. Those take no time at all.
-static func found(its_size: StringName, its_seed: int, progress := Callable()) -> Land:
+static func found(its_size: StringName, its_seed: int, progress := Callable(), most := WORKS) -> Land:
 	var land := LandFile.read(its_size, its_seed)
-	return land if land else await grown(its_size, its_seed, progress)
+	return land if land else await grown(its_size, its_seed, progress, most)
 
 
 static func is_land_seed(value: Variant) -> bool:

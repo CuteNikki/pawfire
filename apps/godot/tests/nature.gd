@@ -14,7 +14,7 @@ func run() -> void:
 	nature.season = &"fall"
 	root.add_child(nature)
 	var began := Time.get_ticks_msec()
-	await nature.make(Here.land, Callable(), INF)
+	await nature.make(Here.land, INF)
 	print("made in %d ms" % (Time.get_ticks_msec() - began))
 	is_true(nature.is_made, "is made")
 	_look_at_ground(nature)
