@@ -12,7 +12,7 @@ const THERE := 0.5
 # The furthest a paw moves in a frame of a 60th of a second, which is as quick as those of someone who begins to wave are, and the
 # furthest from the head that it still touches, as below a wide brim, in metres
 const JUMP := 0.09
-const TOUCHES := 0.1
+const TOUCHES := 0.11
 # How far below the middle of a head its chin is, as a direction, and how far ahead of the chest the middle of a paw is on a belly
 const CHIN := -0.6
 const BELLY := 0.09
