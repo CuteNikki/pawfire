@@ -204,7 +204,7 @@ func _state(action: StringName, place: StringName) -> Animal.State:
 	state.grounded = true
 	state.rain = &"none"
 	state.place = place
-	state.speed = { &"walk": 1.5, &"run": 4.0 }.get(action, 0.0)
+	state.speed = { &"walk": 1.5, &"run": 6.0 }.get(action, 0.0)
 	return state
 
 func _notice(at: Vector3, time: float, manner: StringName) -> Notice:

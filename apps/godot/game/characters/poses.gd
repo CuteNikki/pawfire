@@ -60,10 +60,10 @@ static var TAILS := {
 static var POSES: Dictionary[StringName, Array] = {
 	&"walk": [step, _walk_2, _walk_3, _walk_4, skip, _walk_6, _walk_7],
 	&"run": [step, skip, _run_3, bound, _run_5],
-	&"walk rain": [_walk_huddled, _walk_covered, step, _walk_huddled, _walk_2],
-	&"run rain": [_run_covered, step, _run_3, _run_covered],
-	&"walk blizzard": [_walk_braced, _walk_shielded, _walk_braced],
-	&"run blizzard": [_run_braced, _walk_shielded],
+	&"walk rain": [_walk_huddled, _walk_covered, step, _walk_hurried, _walk_2],
+	&"run rain": [_run_covered, step, _run_3, _run_ducked],
+	&"walk blizzard": [_walk_braced, _walk_shielded, _walk_huddled, _walk_held_on],
+	&"run blizzard": [_run_braced, _walk_shielded, _run_ducked],
 	&"jump": [_jump_1, _jump_2, _jump_3, _jump_4, _jump_5],
 	&"hover": HOVERING,
 	&"fly": FLYING,
@@ -552,6 +552,19 @@ static func _walk_covered(pose: Joints, stride: float, effort: float) -> void:
 	pose.tail_lift = -0.1
 
 
+# Small quick steps, with its arms close: nearly there
+static func _walk_hurried(pose: Joints, stride: float, effort: float) -> void:
+	step(pose, stride, effort)
+	pose.left_arm = 0.12
+	pose.right_arm = pose.left_arm
+	pose.left_arm_swing = -0.45 - sin(stride) * 0.5
+	pose.right_arm_swing = -0.45 + sin(stride) * 0.5
+	pose.lean += 0.1
+	pose.nod = 0.1
+	pose.squash = -0.04
+	pose.tail_lift = -0.15
+
+
 # Out of here, with both of them up there
 static func _run_covered(pose: Joints, stride: float, effort: float) -> void:
 	step(pose, stride, effort)
@@ -561,6 +574,19 @@ static func _run_covered(pose: Joints, stride: float, effort: float) -> void:
 	pose.lean = effort * 0.24
 	pose.chest_lean = 0.12
 	pose.nod = -0.08
+
+
+# Head first, and arms behind it
+static func _run_ducked(pose: Joints, stride: float, effort: float) -> void:
+	step(pose, stride, effort)
+	pose.lean = effort * 0.32
+	pose.chest_lean = 0.2
+	pose.nod = -0.12
+	pose.left_arm = 0.5
+	pose.right_arm = pose.left_arm
+	pose.left_arm_swing = 0.75 - sin(stride) * 0.12
+	pose.right_arm_swing = 0.75 + sin(stride) * 0.12
+	pose.tail_flat = 0.6
 
 
 # Leaning into the wind, one heavy step after the other
@@ -587,6 +613,16 @@ static func _walk_shielded(pose: Joints, stride: float, effort: float) -> void:
 	pose.look_turn += 0.12
 	pose.left_arm = 0.7
 	pose.left_arm_swing = 0.25 - sin(stride) * 0.3
+
+
+# Whatever is on its head stays there
+static func _walk_held_on(pose: Joints, stride: float, effort: float) -> void:
+	_walk_braced(pose, stride, effort)
+	pose.right_head = 1.0
+	pose.paw_height = Fidgets.HAT
+	pose.nod = 0.04
+	pose.left_arm = 0.6
+	pose.left_arm_swing = -0.2 - sin(stride) * 0.3
 
 
 static func _run_braced(pose: Joints, stride: float, effort: float) -> void:

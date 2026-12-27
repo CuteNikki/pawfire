@@ -21,19 +21,19 @@ static var CALM: Array[Callable] = [_still, _shifts, _paws_together, _taps, _roc
 static var MOMENTS: Array[Callable] = [_stretches, _scratches, _looks_at_paws, _dusts, _swings_arms, _hops, _draws, _hums, _looks_out, _looks_at_tail]
 static var LATE: Array[Callable] = [_yawns, _rubs_eye, _nods_off]
 static var SUN: Array[Callable] = [_basks, _fans, _spreads_arms]
-static var RAIN: Array[Callable] = [_huddles, _covers_head, _feels_drops, _covers_head, _shakes_paws]
+static var RAIN: Array[Callable] = [_huddles, _covers_head, _feels_drops, _shakes_paws, _shakes_head, _scolds, _dabbles, _squirms]
 static var SNOW: Array[Callable] = [_catches_flake, _brushes_off, _rubs_paws, _shivers]
-static var BLIZZARD: Array[Callable] = [_hugs_itself, _holds_on, _shields_face, _stamps, _hugs_itself, _breathes_on_paws]
-static var WARM: Array[Callable] = [_warms_paws, _rubs_warm, _warms_one_paw, _warms_paws, _warms_back]
+static var BLIZZARD: Array[Callable] = [_hugs_itself, _holds_on, _shields_face, _stamps, _breathes_on_paws, _braces, _shakes_head]
+static var WARM: Array[Callable] = [_warms_paws, _rubs_warm, _warms_one_paw, _warms_back]
 
 static var SEATED: Array[Callable] = [_sits, _swings_feet, _leans_back, _hums_seated, _paws_on_knees]
 static var SEATED_MOMENTS: Array[Callable] = [_wiggles_feet, _hugs_knees, _chin_in_paws, _looks_up, _stretches_seated, _scratches_seated]
 static var SEATED_LATE: Array[Callable] = [_yawns_seated, _rubs_eye_seated, _nods_off_seated]
 static var SEATED_SUN: Array[Callable] = [_basks_seated, _fans_seated]
-static var SEATED_RAIN: Array[Callable] = [_huddles_seated, _covers_head_seated, _feels_drops_seated]
+static var SEATED_RAIN: Array[Callable] = [_huddles_seated, _covers_head_seated, _feels_drops_seated, _shakes_head_seated, _scolds_seated, _squirms_seated]
 static var SEATED_SNOW: Array[Callable] = [_catches_flake_seated, _brushes_off_seated, _shivers_seated]
-static var SEATED_BLIZZARD: Array[Callable] = [_hugs_itself_seated, _holds_on_seated, _shields_face_seated, _hugs_knees, _breathes_on_paws_seated]
-static var SEATED_WARM: Array[Callable] = [_warms_paws_seated, _rubs_warm_seated, _warms_paws_seated, _warms_feet]
+static var SEATED_BLIZZARD: Array[Callable] = [_hugs_itself_seated, _holds_on_seated, _shields_face_seated, _hugs_knees, _breathes_on_paws_seated, _shakes_head_seated]
+static var SEATED_WARM: Array[Callable] = [_warms_paws_seated, _rubs_warm_seated, _warms_feet]
 
 ## The first of each is what they go back to as soon as something has their attention.
 static var STANDING := _sets_of(CALM, MOMENTS, [[], LATE, SUN, RAIN, SNOW, BLIZZARD, WARM, WARM])
@@ -61,12 +61,17 @@ static var FACES: Dictionary[StringName, Array] = {
 	&"_covers_head": [_beat(&"up", &"pout", 1.6), _beat(&"squeezed", &"pout", 1.0), _beat(&"open", &"pout", 1.4)],
 	&"_feels_drops": [_beat(&"up", &"smile", 1.4), _beat(&"open", &"oh", 1.0), _beat(&"open", &"smile", 1.2)],
 	&"_shakes_paws": [_beat(&"squeezed", &"pout", 1.4), _beat(&"open", &"smile", 1.0)],
+	&"_shakes_head": [_beat(&"squeezed", &"pout", 1.5), _beat(&"open", &"smile", 1.2)],
+	&"_scolds": [_beat(&"up", &"pout", 0.6), _beat(&"up", &"ouch", 1.9), _beat(&"open", &"pout", 1.2)],
+	&"_dabbles": [_beat(&"open", &"oh", 0.8), _beat(&"open", &"grin", 2.4)],
+	&"_squirms": [_beat(&"wide", &"oh", 0.5), _beat(&"squeezed", &"ouch", 1.5), _beat(&"open", &"pout", 1.0)],
 	&"_catches_flake": [_beat(&"up", &"blep", 2.4), _beat(&"happy", &"grin", 1.2)],
 	&"_brushes_off": [_beat(&"up", &"pout", 0.6), _beat(&"squeezed", &"smile", 1.2), _beat(&"happy", &"smile", 1.0)],
 	&"_rubs_paws": [_beat(&"open", &"smile", 1.6), _beat(&"happy", &"smile", 1.4)],
 	&"_shivers": [_beat(&"squeezed", &"ouch", 1.6), _beat(&"open", &"pout", 1.0)],
 	&"_hugs_itself": [_beat(&"squeezed", &"ouch", 1.8), _beat(&"sleepy", &"pout", 1.4), _beat(&"squeezed", &"ouch", 2.4)],
 	&"_holds_on": [_beat(&"squeezed", &"oh", 1.6), _beat(&"open", &"pout", 1.2), _beat(&"squeezed", &"pout", 3.0)],
+	&"_braces": [_beat(&"squeezed", &"pout", 2.2), _beat(&"open", &"ouch", 1.0), _beat(&"squeezed", &"pout", 3.0)],
 	&"_shields_face": [_beat(&"squeezed", &"pout", 2.6), _beat(&"open", &"pout", 1.0), _beat(&"squeezed", &"pout", 2.0)],
 	&"_stamps": [_beat(&"open", &"ouch", 1.4), _beat(&"squeezed", &"ouch", 1.6)],
 	&"_breathes_on_paws": [_beat(&"closed", &"oh", 1.1), _beat(&"open", &"smile", 1.0), _beat(&"closed", &"oh", 1.0), _beat(&"cozy", &"smile", 0.8)],
@@ -85,15 +90,14 @@ static func _beat(eyes: StringName, mouth: StringName, seconds: float) -> Expres
 
 
 ## By the names that `standing` and `sitting` have for them, for every place. In bad weather, and by a fire, there's less room for
-## other things.
+## other things. Nothing is in there twice, or it would come twice in a row.
 static func _sets_of(calm: Array[Callable], moments: Array[Callable], places: Array) -> Array:
 	var sets := []
 	for i in PLACES.size():
 		var its: Array = places[i]
 		match PLACES[i]:
-			&"": sets.append(calm + moments + calm.slice(1))
-			&"late", &"sun", &"snow": sets.append(calm + moments + its)
-			&"rain": sets.append(its + calm.slice(1, 3) + its)
+			&"", &"late", &"sun", &"snow": sets.append(calm + moments + its)
+			&"rain": sets.append(its + calm.slice(1, 4))
 			&"blizzard": sets.append(its)
 			&"warm": sets.append(its + calm.slice(1, 4) + moments.slice(0, 4))
 			&"warmLate": sets.append(its + (SEATED_LATE if calm == SEATED else LATE) + calm.slice(1, 4))
@@ -456,6 +460,71 @@ static func _shakes_paws(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_lift = -0.12
 
 
+# Out of its ears with it
+static func _shakes_head(pose: Joints, time: float, _effort: float) -> void:
+	var shake := Poses.held(0.35, 1.35, time, 0.25)
+	var beat := time * 27.0
+	var much := shake * Reactions.liveliness()
+	pose.tilt = sin(beat) * 0.17 * much
+	pose.head_turn = sin(beat - 0.5) * 0.24 * much
+	pose.chest_twist = sin(beat - 1.1) * 0.12 * much
+	pose.nod = shake * 0.1 + Poses.during(0.0, 0.5, time) * -0.08
+	pose.chest_lean = shake * 0.1
+	pose.right_arm = 0.45 + shake * 0.4
+	pose.left_arm = pose.right_arm
+	pose.squash = shake * -0.03 + Poses.during(1.35, 1.8, time) * 0.04
+	pose.tail_puff = Poses.held(1.3, 2.3, time, 0.3) * 0.4
+
+
+# You, up there! With a paw that says how much is enough
+static func _scolds(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.2, 2.6, time, 0.35)
+	var wags := sin(time * 13.0) * up * Reactions.liveliness()
+	pose.right_arm = 0.45 + up * 1.7
+	pose.right_arm_swing = up * 0.1 + wags * 0.3
+	pose.raised_stretch = up * Poses.WAVES_HIGH
+	pose.left_arm = 0.45 + up * 0.3
+	pose.left_arm_swing = up * 0.35
+	pose.nod = up * -0.24
+	pose.chest_lean = up * -0.08
+	pose.tilt = up * 0.08
+	pose.tail_flat = up * 0.5
+	pose.tail_swing = sin(time * 7.0) * 0.3 * up
+
+
+# If it's wet anyway: a foot in and out of it
+static func _dabbles(pose: Joints, time: float, _effort: float) -> void:
+	var much := Poses.held(0.2, 3.1, time, 0.35)
+	var dab := maxf(0.0, sin(time * 5.2)) * much
+	pose.left_leg = dab * -0.55
+	pose.shift = much * -0.03
+	pose.sway = much * -0.05
+	pose.look_nod = much * 0.26
+	pose.look_turn = much * 0.12
+	pose.right_arm = 0.45 + much * 0.5
+	pose.left_arm = 0.45 + much * (0.4 + dab * 0.2)
+	pose.chest_lean = much * 0.06
+	pose.tail_wag = sin(time * 5.2) * 0.3 * much
+
+
+# One of the drops found its neck
+static func _squirms(pose: Joints, time: float, _effort: float) -> void:
+	var much := Poses.held(0.1, 2.0, time, 0.2)
+	var wriggle := sin(time * 11.0) * much * Reactions.liveliness()
+	pose.head_ahead = much * 0.015
+	pose.nod = much * 0.16
+	pose.tilt = much * 0.12 + wriggle * 0.03
+	pose.chest_twist = wriggle * 0.16
+	pose.twist = wriggle * -0.07
+	pose.squash = much * -0.05
+	pose.right_arm = 0.45 + much * 0.35
+	pose.left_arm = pose.right_arm
+	pose.right_arm_swing = much * (0.45 + wriggle * 0.2)
+	pose.left_arm_swing = much * (0.45 - wriggle * 0.2)
+	pose.tail_lift = much * 0.2
+	pose.tail_puff = much * 0.7
+
+
 # --- In the snow
 
 # Tongue out, and after one of them
@@ -541,6 +610,18 @@ static func _hugs_itself(pose: Joints, time: float, _effort: float) -> void:
 	_hug(pose, 1.0)
 	_tremble(pose, time, 0.7 + sin(time * 2.0) * 0.3)
 	pose.nod = 0.1
+
+
+# Arms out, one foot ahead, and not a step back
+static func _braces(pose: Joints, time: float, _effort: float) -> void:
+	_brace(pose, time)
+	pose.lean += 0.06
+	pose.left_leg = -0.2
+	pose.right_arm = 0.95 + sin(time * 4.3 + 1.0) * 0.12 * Reactions.liveliness()
+	pose.left_arm = 0.95 - sin(time * 3.7) * 0.12 * Reactions.liveliness()
+	pose.right_arm_swing = 0.3
+	pose.left_arm_swing = 0.3
+	pose.nod = 0.06
 
 
 # Hat, ears or whatever else could fly away
@@ -802,6 +883,21 @@ static func _covers_head_seated(pose: Joints, time: float, _effort: float) -> vo
 
 static func _feels_drops_seated(pose: Joints, time: float, _effort: float) -> void:
 	_feels_drops(pose, time, 0.0)
+	_seat(pose, time)
+
+
+static func _shakes_head_seated(pose: Joints, time: float, _effort: float) -> void:
+	_shakes_head(pose, time, 0.0)
+	_seat(pose, time)
+
+
+static func _scolds_seated(pose: Joints, time: float, _effort: float) -> void:
+	_scolds(pose, time, 0.0)
+	_seat(pose, time)
+
+
+static func _squirms_seated(pose: Joints, time: float, _effort: float) -> void:
+	_squirms(pose, time, 0.0)
 	_seat(pose, time)
 
 
