@@ -138,7 +138,7 @@ const HEAD_REACH := 1.9
 const HEAD_SHRUG := 0.06
 ## From this share of the way to its head on, a paw goes around it instead of through it.
 const HEAD_AROUND := 0.3
-const BAD_WEATHER: Array[StringName] = [&"rain", &"blizzard"]
+const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
 ## It can hardly wait.

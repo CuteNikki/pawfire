@@ -205,18 +205,22 @@ func _what_place(to: Pose, has_roof: bool) -> StringName:
 	if to.speed > STILL: return &"" if has_roof else _WALKS_IN.get(weather, &"")
 	if _owl < 0.0: _owl = Rounds.chance_of([animal.who(), "owl"])
 	var is_late := hour >= LATE.x + _owl * LATE_MORE or hour < LATE.y
-	if weather in OUTSIDE or nature == &"winter" or hour < DARK.x or hour > DARK.y:
+	var is_cold := weather in OUTSIDE or nature == &"winter" or hour < DARK.x or hour > DARK.y
+	var is_sunny := weather == &"clear" and nature != &"winter" and hour > SUNNY.x and hour < SUNNY.y
+	if is_cold or (is_sunny and nature == &"summer"):
 		var fire := Here.burning_near(to.x, to.z)
 		var level := Here.land.terrain_height(fire.x, fire.z) if fire else INF
 		if fire and Exact.hypot(fire.x - to.x, fire.z - to.z) < WARMS and absf(level - to.y) < WARMS_LEVEL:
-			if absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED: return &"warmLate" if is_late else &"warm"
+			if absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED:
+				if not is_cold: return &"hot"
+				return &"warmLate" if is_late else &"warm"
 	if not has_roof and weather in OUTSIDE: return OUTSIDE[weather]
 	if is_late: return &"late"
-	return &"sun" if weather == &"clear" and nature != &"winter" and hour > SUNNY.x and hour < SUNNY.y and not has_roof else &""
+	return &"sun" if is_sunny and not has_roof else &""
 
 # What someone notices of the weather without a roof, and what they do about it on their way
-const OUTSIDE: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"rain", &"snow": &"snow", &"blizzard": &"blizzard" }
-const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"rain", &"blizzard": &"blizzard" }
+const OUTSIDE: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"storm", &"snow": &"snow", &"blizzard": &"blizzard" }
+const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"storm", &"blizzard": &"blizzard" }
 
 # `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from
 func update(to: Pose, seconds: float, time: float, view: float, moment := time) -> void:

@@ -15,13 +15,16 @@ const SIDE := 1.0
 const HAT := 1.5
 
 ## Where they are, as far as that matters, and what they do there. `standing` and `sitting` find the name for it.
-const PLACES: Array[StringName] = [&"", &"late", &"sun", &"rain", &"snow", &"blizzard", &"warm", &"warmLate"]
+const PLACES: Array[StringName] = [&"", &"late", &"sun", &"rain", &"snow", &"blizzard", &"warm", &"warmLate", &"storm", &"hot"]
 
 static var CALM: Array[Callable] = [_still, _shifts, _paws_together, _taps, _rocks]
 static var MOMENTS: Array[Callable] = [_stretches, _scratches, _looks_at_paws, _dusts, _swings_arms, _hops, _draws, _hums, _looks_out, _looks_at_tail]
 static var LATE: Array[Callable] = [_yawns, _rubs_eye, _nods_off]
 static var SUN: Array[Callable] = [_basks, _fans, _spreads_arms]
 static var RAIN: Array[Callable] = [_huddles, _covers_head, _feels_drops, _shakes_paws, _shakes_head, _scolds, _dabbles, _squirms]
+static var STORM: Array[Callable] = [_holds_on, _braces, _shields_face, _hugs_itself]
+## By a fire on a warm day.
+static var HOT: Array[Callable] = [_fans, _steps_back, _wipes_brow]
 static var SNOW: Array[Callable] = [_catches_flake, _brushes_off, _rubs_paws, _shivers]
 static var BLIZZARD: Array[Callable] = [_hugs_itself, _holds_on, _shields_face, _stamps, _breathes_on_paws, _braces, _shakes_head]
 static var WARM: Array[Callable] = [_warms_paws, _rubs_warm, _warms_one_paw, _warms_back]
@@ -31,13 +34,17 @@ static var SEATED_MOMENTS: Array[Callable] = [_wiggles_feet, _hugs_knees, _chin_
 static var SEATED_LATE: Array[Callable] = [_yawns_seated, _rubs_eye_seated, _nods_off_seated]
 static var SEATED_SUN: Array[Callable] = [_basks_seated, _fans_seated]
 static var SEATED_RAIN: Array[Callable] = [_huddles_seated, _covers_head_seated, _feels_drops_seated, _shakes_head_seated, _scolds_seated, _squirms_seated]
+static var SEATED_STORM: Array[Callable] = [_holds_on_seated, _shields_face_seated, _hugs_itself_seated]
+static var SEATED_HOT: Array[Callable] = [_fans_seated, _wipes_brow_seated]
 static var SEATED_SNOW: Array[Callable] = [_catches_flake_seated, _brushes_off_seated, _shivers_seated]
 static var SEATED_BLIZZARD: Array[Callable] = [_hugs_itself_seated, _holds_on_seated, _shields_face_seated, _hugs_knees, _breathes_on_paws_seated, _shakes_head_seated]
 static var SEATED_WARM: Array[Callable] = [_warms_paws_seated, _rubs_warm_seated, _warms_feet]
 
 ## The first of each is what they go back to as soon as something has their attention.
-static var STANDING := _sets_of(CALM, MOMENTS, [[], LATE, SUN, RAIN, SNOW, BLIZZARD, WARM, WARM])
-static var SITTING := _sets_of(SEATED, SEATED_MOMENTS, [[], SEATED_LATE, SEATED_SUN, SEATED_RAIN, SEATED_SNOW, SEATED_BLIZZARD, SEATED_WARM, SEATED_WARM])
+static var STANDING := _sets_of(CALM, MOMENTS, [[], LATE, SUN, RAIN, SNOW, BLIZZARD, WARM, WARM, STORM + RAIN, HOT])
+static var SITTING := _sets_of(SEATED, SEATED_MOMENTS, [
+	[], SEATED_LATE, SEATED_SUN, SEATED_RAIN, SEATED_SNOW, SEATED_BLIZZARD, SEATED_WARM, SEATED_WARM, SEATED_STORM + SEATED_RAIN, SEATED_HOT,
+])
 
 ## The faces that go with some of them. The others have the usual ones.
 static var FACES: Dictionary[StringName, Array] = {
@@ -56,6 +63,8 @@ static var FACES: Dictionary[StringName, Array] = {
 	&"_nods_off": [_beat(&"sleepy", &"smile", 1.0), _beat(&"closed", &"smile", 1.7), _beat(&"wide", &"oh", 0.6), _beat(&"sleepy", &"smile", 0.9)],
 	&"_basks": [_beat(&"closed", &"smile", 3.6)],
 	&"_fans": [_beat(&"open", &"blep", 1.8), _beat(&"closed", &"blep", 1.0)],
+	&"_steps_back": [_beat(&"squeezed", &"pout", 1.2), _beat(&"open", &"oh", 1.4), _beat(&"open", &"smile", 1.2)],
+	&"_wipes_brow": [_beat(&"closed", &"pout", 2.0), _beat(&"open", &"oh", 0.9), _beat(&"happy", &"smile", 1.0)],
 	&"_spreads_arms": [_beat(&"happy", &"smile", 3.2)],
 	&"_huddles": [_beat(&"open", &"pout", 2.0), _beat(&"closed", &"pout", 1.4)],
 	&"_covers_head": [_beat(&"up", &"pout", 1.6), _beat(&"squeezed", &"pout", 1.0), _beat(&"open", &"pout", 1.4)],
@@ -98,8 +107,8 @@ static func _sets_of(calm: Array[Callable], moments: Array[Callable], places: Ar
 		match PLACES[i]:
 			&"", &"late", &"sun", &"snow": sets.append(calm + moments + its)
 			&"rain": sets.append(its + calm.slice(1, 4))
-			&"blizzard": sets.append(its)
-			&"warm": sets.append(its + calm.slice(1, 4) + moments.slice(0, 4))
+			&"blizzard", &"storm": sets.append(its)
+			&"warm", &"hot": sets.append(its + calm.slice(1, 4) + moments.slice(0, 4))
 			&"warmLate": sets.append(its + (SEATED_LATE if calm == SEATED else LATE) + calm.slice(1, 4))
 	return sets
 
@@ -108,8 +117,8 @@ static func standing(place: StringName) -> StringName: return _names[0][PLACES.f
 static func sitting(place: StringName) -> StringName: return _names[1][PLACES.find(place)]
 
 static var _names := [
-	[&"idle", &"idle late", &"idle sun", &"idle rain", &"idle snow", &"idle blizzard", &"idle warm", &"idle warmLate"],
-	[&"sit", &"sit late", &"sit sun", &"sit rain", &"sit snow", &"sit blizzard", &"sit warm", &"sit warmLate"],
+	[&"idle", &"idle late", &"idle sun", &"idle rain", &"idle snow", &"idle blizzard", &"idle warm", &"idle warmLate", &"idle storm", &"idle hot"],
+	[&"sit", &"sit late", &"sit sun", &"sit rain", &"sit snow", &"sit blizzard", &"sit warm", &"sit warmLate", &"sit storm", &"sit hot"],
 ]
 
 
@@ -395,6 +404,37 @@ static func _fans(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = up * -0.08
 	pose.left_arm = 0.45 + up * 0.25
 	pose.chest_lean = up * -0.05
+
+
+# That's more than warm: off it, with its paws between
+static func _steps_back(pose: Joints, time: float, _effort: float) -> void:
+	var much := Poses.held(0.1, 2.6, time, 0.35)
+	pose.lean = much * -0.14
+	pose.chest_lean = much * -0.12
+	pose.surge = much * -0.03
+	pose.left_leg = much * 0.22
+	pose.right_arm = 0.45 - much * 0.05
+	pose.left_arm = 0.45 + much * 0.1
+	pose.right_arm_swing = much * -1.45
+	pose.left_arm_swing = much * -1.3
+	pose.head_turn = much * 0.4
+	pose.tilt = much * -0.1
+	pose.nod = much * 0.06
+	pose.tail_flat = much * 0.5
+
+
+# Phew: a paw over its forehead, from one side to the other, and shaken
+static func _wipes_brow(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.2, 2.2, time, 0.35)
+	_touch_head(pose, 0.0, up, lerpf(EAR, BROW, Poses.smooth(0.6, 1.5, time)))
+	pose.nod = up * -0.07
+	pose.tilt = up * -0.1
+	pose.chest_lean = up * -0.04
+	pose.head_turn = up * lerpf(-0.1, 0.12, Poses.smooth(0.6, 1.5, time))
+	var flick := Poses.held(2.4, 3.1, time, 0.15)
+	pose.right_arm += flick * 0.4
+	pose.right_arm_swing = flick * (-0.5 + sin(time * 30.0) * 0.25 * Reactions.liveliness())
+	pose.squash = Poses.during(2.9, 3.8, time) * -0.03
 
 
 # What a day
@@ -868,6 +908,11 @@ static func _basks_seated(pose: Joints, time: float, _effort: float) -> void:
 
 static func _fans_seated(pose: Joints, time: float, _effort: float) -> void:
 	_fans(pose, time, 0.0)
+	_seat(pose, time)
+
+
+static func _wipes_brow_seated(pose: Joints, time: float, _effort: float) -> void:
+	_wipes_brow(pose, time, 0.0)
 	_seat(pose, time)
 
 

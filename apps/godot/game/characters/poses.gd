@@ -62,6 +62,8 @@ static var POSES: Dictionary[StringName, Array] = {
 	&"run": [step, skip, _run_3, bound, _run_5],
 	&"walk rain": [_walk_huddled, _walk_covered, step, _walk_hurried, _walk_2],
 	&"run rain": [_run_covered, step, _run_3, _run_ducked],
+	&"walk storm": [_walk_braced, _walk_covered, _walk_huddled, _walk_shielded, _walk_hurried],
+	&"run storm": [_run_braced, _run_covered, _run_ducked, _run_3],
 	&"walk blizzard": [_walk_braced, _walk_shielded, _walk_huddled, _walk_held_on],
 	&"run blizzard": [_run_braced, _walk_shielded, _run_ducked],
 	&"jump": [_jump_1, _jump_2, _jump_3, _jump_4, _jump_5],
