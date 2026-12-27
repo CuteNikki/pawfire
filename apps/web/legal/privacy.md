@@ -96,7 +96,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 
 ## How long it's kept
 
-- Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
+- Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account, or under Settings > Privacy. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
 - Your session, until you sign out or 90 days after your last visit.
 - What you say in the voice chat, for 60 seconds. With a report about it, until a moderator is done with that, for 14 days at most.
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
@@ -105,7 +105,7 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 
 ## Your rights
 
-Under the GDPR, you have the right to **access** the data stored about you (Art. 15), to have it **corrected** (Art. 16) or **deleted** (Art. 17), to have its processing **restricted** (Art. 18), to get it in a common format to **take it elsewhere** (Art. 20), and to **object** to processing based on legitimate interest (Art. 21). An email is enough, and it's answered within a month.
+Under the GDPR, you have the right to **access** the data stored about you (Art. 15), to have it **corrected** (Art. 16) or **deleted** (Art. 17), to have its processing **restricted** (Art. 18), to get it in a common format to **take it elsewhere** (Art. 20), and to **object** to processing based on legitimate interest (Art. 21). In the game, Settings > Privacy has buttons to download what's stored about you and to delete your account. Reports about you aren't in the download, only how many there are, as they could tell who sent them. For those and everything else, an email is enough, and it's answered within a month.
 
 You can also complain to a data protection authority, such as the one where you live.
 

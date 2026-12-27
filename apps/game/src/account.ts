@@ -19,6 +19,8 @@ const SETTLED = 1000;
 /** When to try again after the server couldn't be reached, in ms. */
 const RETRY = 15_000;
 const ADDRESS = '/api/account';
+/** Everything that's stored about whoever is signed in, as a file. */
+export const DATA = '/api/account/data';
 
 /** Goes to Discord, which leads back here. */
 export const signIn = () => location.assign('/api/auth/discord');

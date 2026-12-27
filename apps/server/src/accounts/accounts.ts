@@ -1,6 +1,7 @@
 import { parsePrivacy, parseSave, type Person, type Privacy, type Role, type Save } from '@campfire/shared';
 
 import type { Database } from '../database';
+import { dataOf } from './data';
 import { pictureOf, type DiscordUser } from './discord';
 
 /** How long someone stays signed in without coming back, in days, and after how many it starts over. */
@@ -115,6 +116,11 @@ export class Accounts {
   async signOut(token: string) {
     const sql = await this.database.get();
     await sql`DELETE FROM sessions WHERE token_hash = ${hash(token)}`;
+  }
+
+  /** Everything that's stored about whose it is. */
+  async dataOf(id: string) {
+    return dataOf(await this.database.get(), id);
   }
 
   /** With everything saved in it, and on every device. */

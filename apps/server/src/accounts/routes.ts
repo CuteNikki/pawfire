@@ -126,6 +126,20 @@ export function accountRoutes({ accounts, discord, origin, website = null, proxi
         return answer({});
       }),
     },
+    '/api/account/data': {
+      GET: safely(async (request) => {
+        const account = await whoIs(request);
+        const data = account && (await accounts.dataOf(account.id));
+        if (!data) return answer({ error: 'signed out' }, 401);
+        return new Response(JSON.stringify(data, null, 2), {
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Disposition': 'attachment; filename="pawfire-data.json"',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }),
+    },
     '/api/sign-out': {
       POST: fromHere(async (request) => {
         const token = request.cookies.get(SESSION);

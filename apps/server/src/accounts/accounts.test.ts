@@ -176,6 +176,49 @@ describe.skipIf(!url)('accounts', () => {
     expect(await one.account()).toMatchObject({ revision: 0, save: null });
   });
 
+  test('hands out everything about someone, but nothing about who reported them', async () => {
+    const [one, other] = [browser(), browser()];
+    const data = async () => (await one.go('/api/account/data')).json();
+    expect((await one.go('/api/account/data')).status).toBe(401);
+    await one.signIn('888');
+    await other.signIn('999');
+    const mine = save('Mochi');
+    await one.put(0, mine);
+    await other.put(0, save('Maple'));
+    const [{ id }, { id: friend }] = (await Promise.all([one.account(), other.account()])) as { id: string }[] as [
+      { id: string },
+      { id: string },
+    ];
+    await sql`INSERT INTO friends (asked_by, asked, state) VALUES (${id}, ${friend}, 'declined')`;
+    await sql`INSERT INTO blocks (account, blocked) VALUES (${friend}, ${id})`;
+    await sql`INSERT INTO mutes (account, muted) VALUES (${id}, ${friend})`;
+    await sql`
+      INSERT INTO camps (code, owner_id, name, is_public, size, tags, sky)
+      VALUES ('BCDFGH', ${id}, 'Hollow', true, 20, '[]', '{}')`;
+    await sql`
+      INSERT INTO measures (discord_id, name, reason, note, measure, taken_by)
+      VALUES ('888', 'Mochi', 'spam', 'Too much', 'warning', 'Mod Hazel')`;
+    await sql`
+      INSERT INTO reports (discord_id, name, reason, note, reported_by, camp, lines)
+      VALUES ('888', 'Mochi', 'spam', 'He wrote to me', 'Clover', 'Hollow', '[]')`;
+    const found = (await data()) as Record<string, unknown>;
+    expect(found).toMatchObject({
+      account: { id, timesSaved: 1 },
+      discord: { id: '888', name: 'someone' },
+      player: mine,
+      camp: { name: 'Hollow', code: 'BCDFGH' },
+      // Not that it was declined
+      friends: [{ name: 'Maple', state: 'asked by you' }],
+      blocked: [],
+      muted: [{ name: 'Maple' }],
+      warningsAndBans: [{ measure: 'warning', note: 'Too much' }],
+      reports: { count: 1 },
+    });
+    expect((found['signedIn'] as unknown[]).length).toBe(1);
+    const text = JSON.stringify(found);
+    for (const hidden of ['Clover', 'He wrote to me', 'Mod Hazel', 'token']) expect(text).not.toContain(hidden);
+  });
+
   test('keeps nothing that could be used to sign in, and ends old sessions', async () => {
     const one = browser();
     await one.signIn('666');
