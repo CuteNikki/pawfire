@@ -56,6 +56,10 @@ func feet() -> void:
 	noises.plop(near, 0.2)
 	noises.snow(near, &"hits")
 	is_equal(await since(), ["bobber 0.52", "snow_hits 1.00"], "a pebble and a snowball")
+	noises.comes(Vector3(0, 1, 0), Vector3(-3, 1, 0), 0.1)
+	is_equal(await since(), ["snow_comes 1.00"], "a snowball flies right past")
+	noises.comes(Vector3(0, 9, 0), Vector3(-3, 9, 0), 0.0)
+	is_equal(await since(), [], "and one far above")
 	noises.snow(Vector3(27, 0, 0), &"breaks")
 	is_equal(await since(), ["snow_breaks 0.18"], "a snowball as far away as they land")
 

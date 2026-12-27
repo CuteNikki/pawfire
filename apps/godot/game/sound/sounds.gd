@@ -96,8 +96,8 @@ static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.
 	var away := the().ears.position.distance_to(place)
 	the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
 
-# The same from a direction, wherever that is
-static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0) -> void: the()._play(name, volume, pitch, 0.0, place)
+# The same from a direction, wherever that is, without the first `skip` seconds of it
+static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, skip)
 
 # A sound that goes on, silent until it gets a volume. One that comes from somewhere is `placed`.
 static func loop(name: StringName, placed := false) -> SoundLoop: return SoundLoop.new(the(), name, placed)
@@ -188,7 +188,7 @@ func is_silenced(name: StringName) -> bool:
 	var silenced: Array = settings.silenced
 	return not silenced.is_empty() and SoundRecipes.kinds_of(name).any(func(kind: StringName) -> bool: return kind in silenced)
 
-func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant) -> void:
+func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, skip := 0.0) -> void:
 	if volume <= SMALL or not _is_awake or not is_inside_tree() or is_silenced(name): return
 	var now := Time.get_ticks_msec()
 	if after > 0.0:
@@ -208,7 +208,7 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.pitch_scale = pitch * 2.0 ** randf_range(-varies, varies)
 	player.volume_linear = recipe.level * volume * (MIDDLE if place == null else 1.0)
 	_playing += 1
-	player.play()
+	player.play(skip)
 	played.emit(name, volume, pitch, place)
 
 # One that's free. Those that come from a place have it.

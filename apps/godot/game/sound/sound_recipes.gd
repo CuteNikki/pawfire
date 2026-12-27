@@ -111,6 +111,7 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	snow_throw = { group = WORLD, level = 0.1, varies = 0.08 },
 	snow_breaks = { group = WORLD, level = 0.38, varies = 0.08 },
 	snow_hits = { group = WORLD, level = 0.46, varies = 0.08 },
+	snow_comes = { group = WORLD, level = 0.26, varies = 0.08 },
 }
 
 # Sounds that players can turn off by themselves, whatever their group's volume is. Those in two of them go with either one.
@@ -124,7 +125,7 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"insects": [&"bee", &"crickets", &"grasshopper"],
 	&"steps": [
 		&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone", &"jump", &"landing", &"snow_scoop",
-		&"snow_press", &"snow_throw", &"snow_breaks", &"snow_hits",
+		&"snow_press", &"snow_throw", &"snow_breaks", &"snow_hits", &"snow_comes",
 	],
 	&"bell": [&"bell"],
 	&"plants": [&"rustle"],
