@@ -3,6 +3,7 @@ extends Node
 #   me: { x, z, y, yaw }     puts the player there, on the ground without a `y`
 #   camera: [[x, y, z], [x, y, z], fov]     holds the camera there, looking at the second, or null to let go of it
 #   settings: { season = "fall" }     as in game/ui/settings.gd
+#   settle: true     has the light, the weather and the season be there at once
 #   emote: "wave"
 #   join: "Ada"     goes to everyone's camp with that name
 
@@ -37,6 +38,11 @@ func _do(what: Dictionary) -> void:
 	if what.has("join"):
 		world.session.update({ my_name = str(what.join) })
 		world.session.join()
+	if what.has("settle"):
+		var heaven := world.heaven
+		heaven.weather_now.started = false
+		heaven.season_now.started = false
+		heaven.daylight.started = false
 	if what.has("emote"): world.player.emote(StringName(str(what.emote)))
 	var at := world.player.body
 	print("PUPPET ", JSON.stringify({ x = at.x, y = at.y, z = at.z, yaw = world.player.yaw, playing = world.player.is_playing }))
