@@ -78,9 +78,12 @@ export class Team {
     return 'done';
   }
 
-  /** The owner does without someone, by their id on the list. */
+  /** The owner does without someone, by their id on the list, or their id at the camp if they are there. */
   async dropCampModerator(by: string, place: Place, moderator: string) {
-    const other = (await this.store.campModerators(place.id)).find(({ id }) => id === moderator);
+    const there = this.players.at(place.camp, moderator)?.visitor?.id;
+    const other = (await this.store.campModerators(place.id)).find(
+      ({ id, account }) => id === moderator || account === there,
+    );
     if (place.rank !== 'owner' || !other) return false;
     await this.drop(by, place, other.account);
     return true;

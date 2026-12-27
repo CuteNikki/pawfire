@@ -4,12 +4,14 @@ interface Props {
   question: string;
   /** What happens then, in a word. */
   action: string;
+  /** Whether it takes nothing away, and is no reason to be alarmed. */
+  isGood?: boolean;
   onYes: () => void;
   onNo: () => void;
 }
 
 /** Asks once more, in place of what was clicked. */
-export function Sure({ question, action, onYes, onNo }: Props) {
+export function Sure({ question, action, isGood = false, onYes, onNo }: Props) {
   return (
     <div className='grid gap-2'>
       <p className='text-sm'>{question}</p>
@@ -17,7 +19,13 @@ export function Sure({ question, action, onYes, onNo }: Props) {
         <Button type='button' variant='outline' size='sm' className='font-bold' onClick={onNo}>
           Cancel
         </Button>
-        <Button type='button' variant='destructive' size='sm' className='font-bold' onClick={onYes}>
+        <Button
+          type='button'
+          variant={isGood ? 'default' : 'destructive'}
+          size='sm'
+          className='font-bold'
+          onClick={onYes}
+        >
           {action}
         </Button>
       </div>

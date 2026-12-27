@@ -1,7 +1,8 @@
 import { Crown, Ellipsis, MessageCircle, Users, Volume2, VolumeX } from 'lucide-react';
 import { useState } from 'react';
 
-import { outranks, USUAL_PLAYERS } from '@campfire/shared';
+import { mayAct, outranks, USUAL_PLAYERS } from '@campfire/shared';
+import { dropCampModeratorHere } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
@@ -10,7 +11,7 @@ import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
 import { useMenuSound } from '@/sound/interface';
-import { myRole, useStore, writeTo, type Someone } from '@/store';
+import { campRank, myRole, useStore, writeTo, type Someone } from '@/store';
 
 import { Problem } from './camps';
 import { ConnectionSign } from './connection-sign';
@@ -19,7 +20,7 @@ import { CornerKey } from './key';
 import { InviteRow } from './party';
 import { Section, type Run } from './people';
 import { PlayerVolume } from './player-volume';
-import { RoleBadge } from './role-badge';
+import { CampModeratorBadge, RoleBadge } from './role-badge';
 import { useKey, useKeyName } from './use-key';
 
 /** What can be done about someone, besides writing to them. */
@@ -38,9 +39,12 @@ function PlayerActions({
   const asked = useStore((state) => partyAsk(id, state));
   const mine = useStore(myRole);
   const theirs = useStore(({ players }) => players[id]?.role ?? null);
-  const isOwner = useStore(({ players, you }) => (you && players[you]?.isOwner) || false);
+  const rank = useStore((state) => campRank(state));
+  const theirRank = useStore((state) => campRank(state, id));
+  /** Undefined on older servers, which have none. */
+  const isHelping = useStore(({ players }) => players[id]?.isCampModerator);
   /** Asks once more, or for the reason. */
-  const ask = (about: 'block' | 'report' | 'send-out' | 'keep-out' | 'appoint') => {
+  const ask = (about: 'block' | 'report' | 'send-out' | 'keep-out' | 'camp-moderator') => {
     useStore.setState({ asking: { about, id, name } });
     onDone();
   };
@@ -88,7 +92,7 @@ function PlayerActions({
       <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('report')}>
         Report
       </Button>
-      {isOwner && !theirs && (
+      {mayAct(rank, theirRank) && !theirs && (
         <>
           <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('send-out')}>
             Send out
@@ -97,6 +101,23 @@ function PlayerActions({
             Keep out
           </Button>
         </>
+      )}
+      {rank === 'owner' && isHelping !== undefined && (
+        <Button
+          variant='outline'
+          size='sm'
+          className='col-span-full font-bold'
+          onClick={() => {
+            if (!isHelping) {
+              ask('camp-moderator');
+              return;
+            }
+            void dropCampModeratorHere(id, name);
+            onDone();
+          }}
+        >
+          {isHelping ? 'Remove as camp moderator' : 'Make camp moderator'}
+        </Button>
       )}
       {mine && (
         <Button
@@ -121,12 +142,7 @@ function PlayerActions({
             onDone();
           }}
         >
-          Moderate
-        </Button>
-      )}
-      {mine === 'developer' && !theirs && (
-        <Button variant='outline' size='sm' className='font-bold' onClick={() => ask('appoint')}>
-          Pick as mod
+          Warn or ban
         </Button>
       )}
     </div>
@@ -141,7 +157,13 @@ interface RowProps {
   onWhisper: () => void;
 }
 
-function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, isYou, onWhisper }: RowProps) {
+function PlayerRow({
+  session,
+  id,
+  someone: { name, isOwner, isCampModerator, role, portrait },
+  isYou,
+  onWhisper,
+}: RowProps) {
   const hasAccounts = useStore((state) => state.account !== null);
   const isBlocked = useStore(({ friends }) => relationTo(id, friends) === 'blocked');
   const hasVoice = useStore((state) => state.channels.near !== null);
@@ -162,6 +184,7 @@ function PlayerRow({ session, id, someone: { name, isOwner, role, portrait }, is
                 <span className='sr-only'>Owns this camp</span>
               </span>
             )}
+            {isCampModerator && <CampModeratorBadge />}
             <RoleBadge role={role} />
           </p>
           <ConnectionSign id={id} />

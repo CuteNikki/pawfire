@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { changeSky, type CampDetails as Details, type OwnCamp as Own, type SkyChange } from '@campfire/shared';
+import { OWN_CAMP } from '@/camp-team';
 import { changeOwnCamp, readOwnCamp, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 
 import { CampDetails } from './camp-details';
+import { CampModerators } from './camp-moderators';
 import { Invite } from './camp-page';
 import { SkySettings } from './camp-settings';
 import { NewCamp, Problem, targetOf, useBusy } from './camps';
+import { CampHistory } from './history';
 import { IslandPicker } from './island-picker';
 import { KeptOutList } from './kept-out';
 import { Panels } from './settings';
@@ -76,6 +79,7 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
           },
           {
             name: 'Time and weather',
+            short: 'Weather',
             content: (
               <SkySettings
                 sky={sky}
@@ -90,7 +94,16 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
               </SkySettings>
             ),
           },
-          { name: 'Kept out', content: <KeptOutList /> },
+          {
+            name: 'People',
+            content: (
+              <>
+                <CampModerators camp={OWN_CAMP} name={camp.name} isHere={false} />
+                <KeptOutList camp={OWN_CAMP} />
+              </>
+            ),
+          },
+          { name: 'History', content: <CampHistory camp={OWN_CAMP} /> },
         ]}
       />
       {problem}

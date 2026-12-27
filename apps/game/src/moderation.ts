@@ -3,44 +3,25 @@ import {
   isBan,
   type Bar,
   type Because,
-  type KeptOut,
   type Measure,
   type MeasureAsked,
   type MeasureResult,
   type ModerationAnswer,
-  type Reason,
+  type PickGameModeratorResult,
   type ReportResult,
-  type SendOutResult,
   type ServerEvent,
+  type StaffHistoryAnswer,
+  type StaffKind,
 } from '@campfire/shared';
 
 import { FAILED, send } from './friends';
+import { describeUntil, MEASURE_NAMES, momentOf, REASON_NAMES } from './moderation-words';
 import { readBrowser } from './storage';
 import { addAbout, addLine, useStore, whoIs } from './store';
 
 const ADDRESS = '/api/moderation';
-const KEPT_OUT = '/api/camps/mine/kept-out';
 
-export const REASON_NAMES: Record<Reason, string> = {
-  insults: 'Insults',
-  harassment: 'Bullying',
-  spam: 'Spam',
-  voice: 'Voice chat',
-  name: 'Bad name',
-  cheating: 'Cheating',
-  other: 'Other',
-};
-export const MEASURE_NAMES: Record<Measure, string> = {
-  warn: 'Warning',
-  kick: 'Kick',
-  chat: 'Chat ban',
-  voice: 'Voice ban',
-  game: 'Ban',
-};
-
-const day = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' });
-export const momentOf = (at: number) => day.format(at);
-export const describeUntil = (until: number | null) => (until === null ? 'for good' : `until ${momentOf(until)}`);
+export { describeUntil, MEASURE_NAMES, momentOf, REASON_NAMES };
 
 const because = ({ reason, note }: Because) => {
   const why = [REASON_NAMES[reason], note].filter(Boolean).join(', ');
@@ -51,8 +32,8 @@ const because = ({ reason, note }: Because) => {
 export function describeMeasure({ measure, until, lifted, ...why }: Extract<ServerEvent, { type: 'measure' }>) {
   if (lifted) return { chat: 'You can write again', voice: 'You can talk again' }[measure as 'chat' | 'voice'];
   const what = {
-    warn: 'A moderator warns you.',
-    kick: 'A moderator sent you out. You can come back, if you leave the others in peace.',
+    warn: 'A game moderator warns you.',
+    kick: 'A game moderator sent you out. You can come back, if you leave the others in peace.',
     chat: `You can't write ${describeUntil(until)}.`,
     voice: `You can't talk ${describeUntil(until)}.`,
     game: `You can't play ${describeUntil(until)}.`,
@@ -111,14 +92,27 @@ export async function readReportSound(id: string) {
   return response?.ok ? response.blob() : null;
 }
 
-/** Has someone help to look after the game. */
-export async function appoint(player: string, name: string) {
-  const who = whoIs(player, name);
-  const answer = await send('POST', `${ADDRESS}/moderators`, { player });
-  if (answer?.['result'] === 'done') addAbout(who, '{name} is a moderator now');
-  else addAbout(who, answer ? '{name} needs an account for that' : FAILED, 'error');
+/** Has someone look after the whole game, once a developer has typed their name. The server tells everyone who does so. */
+export async function pickGameModerator(player: string, name: string, typed: string) {
+  const answer = await send('POST', `${ADDRESS}/game-moderators`, { player, name: typed });
+  const result = answer?.['result'] as PickGameModeratorResult | undefined;
+  if (result === 'done') return;
+  const problems = {
+    gone: "{name} isn't playing anymore",
+    guest: '{name} needs an account for that',
+    name: "That isn't {name}'s name",
+    forbidden: 'Only developers can do that',
+  };
+  addAbout(whoIs(player, name), result ? problems[result] : FAILED, 'error');
 }
-export const dismiss = async (id: string) => (await send('DELETE', `${ADDRESS}/moderators/${id}`)) !== null;
+export const dropGameModerator = async (id: string) =>
+  (await send('DELETE', `${ADDRESS}/game-moderators/${id}`)) !== null;
+
+/** What those who look after the game did, from the last one on or before another one. Null if that didn't work. */
+export async function readStaffHistory(kind: StaffKind | null, name: string, before: string | null) {
+  const asked = new URLSearchParams({ ...(kind && { kind }), ...(name && { name }), ...(before && { before }) });
+  return (await send('GET', `${ADDRESS}/history?${asked}`)) as unknown as StaffHistoryAnswer | null;
+}
 
 /** Tells those who look after the game about someone. */
 export async function reportPlayer(player: string, name: string, why: Because) {
@@ -126,25 +120,9 @@ export async function reportPlayer(player: string, name: string, why: Because) {
   const answer = await send('POST', '/api/reports', { player, ...why }, { [BROWSER_HEADER]: readBrowser() });
   const result = answer?.['result'] as ReportResult | undefined;
   if (result === 'done') {
-    addAbout(who, 'Thank you, a moderator will look at what {name} did. You can also block them');
+    addAbout(who, 'Thank you, a game moderator will look at what {name} did. You can also block them');
     return;
   }
   const problems = { gone: "{name} isn't here anymore", often: 'You have just reported {name}' };
   addAbout(who, result ? problems[result] : FAILED, 'error');
 }
-
-/** Sends someone out of the player's own camp, and maybe keeps them out. */
-export async function sendOut(player: string, name: string, stays: boolean) {
-  const who = whoIs(player, name);
-  const answer = await send('POST', KEPT_OUT, { player, stays });
-  const result = answer?.['result'] as SendOutResult | undefined;
-  if (result === 'done') {
-    addAbout(who, stays ? "{name} can't come to your camp anymore" : 'You sent {name} out');
-    return;
-  }
-  const problems = { gone: "{name} isn't here anymore", staff: '{name} looks after the game, and can stay' };
-  addAbout(who, result ? problems[result] : FAILED, 'error');
-}
-/** Everyone who can't come to the player's camp. Null if that didn't work. */
-export const readKeptOut = async () => ((await send('GET', KEPT_OUT))?.['keptOut'] as KeptOut[] | undefined) ?? null;
-export const letIn = async (id: string) => (await send('DELETE', `${KEPT_OUT}/${id}`)) !== null;

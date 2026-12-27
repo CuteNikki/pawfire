@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import {
   closeReport,
   describeUntil,
-  dismiss,
+  dropGameModerator,
   liftMeasure,
   MEASURE_NAMES,
   momentOf,
@@ -26,15 +26,18 @@ import type { Session } from '@/session';
 import { myRole, useStore } from '@/store';
 
 import { Problem } from './camps';
+import { StaffHistory } from './history';
 import { Nobody, Row, Section, type Run } from './people';
 import { ReportSound } from './report-sound';
-import { RoleBadge } from './role-badge';
+import { GAME_MODERATOR, RoleBadge } from './role-badge';
 import { Rows, SwitchRow, WideRow } from './rows';
 import { Panels } from './settings';
 import { useKeyName } from './use-key';
 
 /** How often it's read again, in ms. */
 const REFRESH = 5000;
+/** How many are listed to pick from. More are found by typing. */
+const CHOICES = 8;
 
 /** Going to players, being unseen and the like need a camp to be at. */
 const useIsAtCamp = () => useStore((state) => state.camp !== null);
@@ -126,7 +129,7 @@ function PlayingRow({ one, session, onGo }: { one: Playing } & Props) {
       status={[camp.name, isGuest && 'guest', ...barNames(bars)].filter(Boolean).join(', ')}
     >
       {player !== you && (
-        <div className='grid grid-cols-3 gap-2 *:only:col-span-full'>
+        <div className='grid grid-cols-[1fr_1fr_auto] gap-2 *:only:col-span-full'>
           {isAtCamp && (
             <>
               <Small
@@ -148,7 +151,7 @@ function PlayingRow({ one, session, onGo }: { one: Playing } & Props) {
               useStore.setState({ asking: { about: 'measure', target: { player }, name, measure: 'warn' } })
             }
           >
-            Moderate
+            Warn or ban
           </Small>
         </div>
       )}
@@ -254,8 +257,52 @@ function Announce({ session }: { session: Session }) {
   );
 }
 
+/** Everyone who plays whom a developer could pick to look after the whole game. That's asked again, in a window of its own. */
+function PickGameModerator({ playing }: Pick<ModerationAnswer, 'playing'>) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const wanted = search.trim().toLowerCase();
+  const some = playing.filter(({ name, role, isGuest }) => !isGuest && !role && name.toLowerCase().includes(wanted));
+  if (!open) return <Small onClick={() => setOpen(true)}>Add a game moderator</Small>;
+  return (
+    <div className='grid gap-3'>
+      <Input
+        aria-label='Search players with an account'
+        placeholder='Who plays right now, with an account'
+        value={search}
+        autoComplete='off'
+        onChange={({ target }) => setSearch(target.value)}
+      />
+      <Rows list>
+        {some.length ? (
+          some.slice(0, CHOICES).map((one) => (
+            <Row
+              key={one.player}
+              one={one}
+              status={one.camp.name}
+              buttons={
+                <Small
+                  aria-label={`Make ${one.name} a game moderator`}
+                  onClick={() =>
+                    useStore.setState({ asking: { about: 'game-moderator', id: one.player, name: one.name } })
+                  }
+                >
+                  Choose
+                </Small>
+              }
+            />
+          ))
+        ) : (
+          <Nobody>Nobody who plays with an account has that name.</Nobody>
+        )}
+      </Rows>
+      <Small onClick={() => setOpen(false)}>Done</Small>
+    </div>
+  );
+}
+
 /** What those who look after the game can do for themselves, and whom developers pick to help them. */
-function Tools({ found: { moderators }, session, run }: ListProps) {
+function Tools({ found: { moderators, playing }, session, run }: ListProps) {
   const isAtCamp = useIsAtCamp();
   const isDeveloper = useStore((state) => myRole(state) === 'developer');
   const { hidden, flying } = useStore((state) => state.ghost);
@@ -287,15 +334,41 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
         </Rows>
       )}
       {isDeveloper && (
-        <Rows list title='Moderators'>
-          {moderators.length ? (
-            moderators.map((one) => (
-              <Row key={one.id} one={one} buttons={<Small onClick={() => run(dismiss(one.id))}>Remove</Small>} />
-            ))
-          ) : (
-            <Nobody>None yet. Interact with someone, or find them in the list of players, to pick them.</Nobody>
-          )}
-        </Rows>
+        <>
+          <Rows
+            list
+            title='Game moderators'
+            about={
+              <p className='text-sm text-muted-foreground'>
+                They look after the whole game, at every camp. Camp moderators are something else: owners pick those for
+                their own camp.
+              </p>
+            }
+          >
+            {moderators.length ? (
+              moderators.map((one) => (
+                <Row
+                  key={one.id}
+                  one={one}
+                  mark={<RoleBadge role={GAME_MODERATOR} />}
+                  buttons={
+                    <Small
+                      aria-label={`Remove ${one.name} as a game moderator`}
+                      onClick={() => run(dropGameModerator(one.id))}
+                    >
+                      Remove
+                    </Small>
+                  }
+                />
+              ))
+            ) : (
+              <Nobody>None yet.</Nobody>
+            )}
+          </Rows>
+          <Whole>
+            <PickGameModerator playing={playing} />
+          </Whole>
+        </>
       )}
     </>
   );
@@ -332,6 +405,7 @@ export function ModerationPage(props: Props) {
   const list = { ...props, found, run };
   return (
     <>
+      <p className='-mt-3 text-sm text-muted-foreground'>For the whole game, at every camp.</p>
       <Panels
         panels={[
           {
@@ -348,6 +422,7 @@ export function ModerationPage(props: Props) {
           },
           { name: 'Players', content: <Players {...list} /> },
           { name: 'Bans', content: <Measures {...list} /> },
+          { name: 'History', content: <StaffHistory /> },
           { name: 'Tools', content: <Tools {...list} /> },
         ]}
       />

@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogPanel, DialogTitle } from '@/components/ui
 import { codeOf } from '@/keys';
 import type { Session } from '@/session';
 import { useMenuSound } from '@/sound/interface';
-import { useStore } from '@/store';
+import { campRank, useStore } from '@/store';
 
 import { AccountPanel, SignInFirst } from './account';
 import { CampPage } from './camp-page';
@@ -161,7 +161,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
   const isGuest = useStore((state) => state.account === 'guest');
   /** What the camp is called that they are at. */
   const here = useStore((state) => state.camp?.about.name);
-  const mayChange = useStore((state) => state.camp?.mayChange ?? false);
+  const mayChange = useStore((state) => (state.camp?.mayChange ?? false) || campRank(state) !== null);
   const mapKey = useStore((state) => state.settings.keys.map);
 
   useMenuSound(page !== null);
@@ -271,7 +271,7 @@ export function MenuPages({ session, page, onPageChange, onJoin, list, panel, ch
       )}
       {page === 'moderation' && session && (
         <Page {...at(SETTINGS_SIZE)}>
-          <Heading onBack={back}>Moderation</Heading>
+          <Heading onBack={back}>Game moderation</Heading>
           <ModerationPage session={session} onGo={() => onPageChange(null)} />
         </Page>
       )}

@@ -14,6 +14,7 @@ import {
   type TimeChange,
   type Weather,
 } from '@campfire/shared';
+import { dropCampModeratorHere } from '@/camp-team';
 import {
   commandsFor,
   isQuestion,
@@ -63,7 +64,7 @@ import {
 } from '@/party';
 import { SEASON_WORDS } from '@/season-words';
 import type { Session } from '@/session';
-import { addAbout, addLine, isInMenu, myRole, useStore, whoIs, type Whispered } from '@/store';
+import { addAbout, addLine, campRank, isInMenu, myRole, useStore, whoIs, type Whispered } from '@/store';
 
 import { statusOf } from './friends';
 import { keepsFocus } from './keep-focus';
@@ -72,7 +73,7 @@ import { MOST_SUGGESTIONS, optionId, Suggestions } from './suggestions';
 import { useKey } from './use-key';
 
 function showHelp() {
-  for (const command of commandsFor({ staff: myRole(), inMenu: isInMenu() })) {
+  for (const command of commandsFor({ staff: myRole(), inMenu: isInMenu(), owns: campRank() === 'owner' })) {
     const isShorter = command.short && command.short.length < command.name.length;
     addLine(usageOf(command), isShorter ? `${command.about}. Short: /${command.short}` : command.about);
   }
@@ -126,6 +127,7 @@ const WITH_NAME: readonly Command['name'][] = [
   'unmute',
   'block',
   'report',
+  'camp-moderator',
   'goto',
   'bring',
   'moderate',
@@ -158,6 +160,7 @@ export function ChatField({ session }: { session: Session }) {
     party: partyOthers({ party }),
     role: party && (isLeader({ party }) ? 'leader' : 'member'),
     isPublic: party?.isPublic ?? false,
+    owns: useStore((state) => campRank(state) === 'owner'),
     staff: useStore(myRole),
     inMenu,
   };
@@ -228,15 +231,12 @@ export function ChatField({ session }: { session: Session }) {
     input.current?.setSelectionRange(at, at);
   };
 
-  /** Whether the player can change the camp. Tells them if they can't. */
-  const mayChange = () => {
+  /** Whether the player can change the camp, or its sky, which camp moderators can as well. Tells them if they can't. */
+  const mayChange = (what: 'camp' | 'sky') => {
     const { camp } = useStore.getState();
-    if (camp?.mayChange) return true;
-    addLine(
-      null,
-      camp?.about.code ? "Only the camp's owner can change that" : 'Only owners can, at camps of their own',
-      'error',
-    );
+    if (camp?.mayChange || (what === 'sky' && campRank() !== null)) return true;
+    const who = what === 'sky' ? "Only the camp's owner and its camp moderators" : "Only the camp's owner";
+    addLine(null, camp?.about.code ? `${who} can change that` : 'Only owners can, at camps of their own', 'error');
     return false;
   };
 
@@ -244,7 +244,7 @@ export function ChatField({ session }: { session: Session }) {
   const setTime = (change: TimeChange | null) => {
     write('');
     if (change) {
-      if (mayChange()) session.changeTime(change);
+      if (mayChange('sky')) session.changeTime(change);
       close();
       return;
     }
@@ -260,7 +260,7 @@ export function ChatField({ session }: { session: Session }) {
   const setWeather = (change: ChangeOf<'weather'> | null) => {
     write('');
     if (change) {
-      if (mayChange()) session.changeWeather(change);
+      if (mayChange('sky')) session.changeWeather(change);
       close();
       return;
     }
@@ -272,7 +272,7 @@ export function ChatField({ session }: { session: Session }) {
   const setSeason = (change: ChangeOf<'season'> | null) => {
     write('');
     if (change) {
-      if (mayChange()) session.changeSeason(change);
+      if (mayChange('sky')) session.changeSeason(change);
       close();
       return;
     }
@@ -284,7 +284,7 @@ export function ChatField({ session }: { session: Session }) {
   const setRule = (rule: RuleName | null, change: RuleChange | null) => {
     write('');
     if (change) {
-      if (mayChange()) session.changeRule(change);
+      if (mayChange('sky')) session.changeRule(change);
       close();
       return;
     }
@@ -304,7 +304,7 @@ export function ChatField({ session }: { session: Session }) {
     }
     // Everyone's stays where it is, also on a server without accounts, where anyone can change the rest
     if (!about.code) addLine(null, 'Only owners can, at camps of their own', 'error');
-    else if (mayChange()) session.changeDetails({ ...about, seed });
+    else if (mayChange('camp')) session.changeDetails({ ...about, seed });
     close();
   };
 
@@ -436,6 +436,15 @@ export function ChatField({ session }: { session: Session }) {
       write('');
       close();
       void setMuted(asked.to.id, asked.to.name, asked.name === 'mute');
+      return;
+    }
+    if (asked?.name === 'camp-moderator') {
+      write('');
+      close();
+      const { id, name } = asked.to;
+      // Doing without someone needs no question
+      if (campRank(useStore.getState(), id) === 'camp-moderator') void dropCampModeratorHere(id, name);
+      else useStore.setState({ asking: { about: 'camp-moderator', id, name } });
       return;
     }
     if (asked?.name === 'party') {

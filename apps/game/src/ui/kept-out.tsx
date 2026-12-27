@@ -2,26 +2,27 @@ import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 
 import type { KeptOut } from '@campfire/shared';
+import { letIn, readKeptOut, type CampAddress } from '@/camp-team';
 import { Button } from '@/components/ui/button';
-import { letIn, readKeptOut } from '@/moderation';
 
 import { Problem } from './camps';
 import { Nobody, Row } from './people';
 import { ROW, Rows } from './rows';
 
-/** Everyone who can't come to the player's camp, to let them in again. */
-export function KeptOutList() {
+/** Everyone who can't come to a camp, to let them in again. */
+export function KeptOutList({ camp }: { camp: CampAddress }) {
   const [list, setList] = useState<KeptOut[] | null>(null);
   const [failed, setFailed] = useState(false);
   const take = (answer: KeptOut[] | null) => {
     setFailed(!answer);
     if (answer) setList(answer);
   };
-  useEffect(() => void readKeptOut().then(take), []);
+  useEffect(() => void readKeptOut(camp).then(take), [camp]);
 
   return (
     <Rows
       list
+      title='Kept out'
       about={
         <>
           <p className='text-sm text-muted-foreground'>
@@ -48,7 +49,9 @@ export function KeptOutList() {
               variant='outline'
               size='sm'
               className='font-bold'
-              onClick={() => void letIn(one.id).then((worked) => (worked ? readKeptOut().then(take) : setFailed(true)))}
+              onClick={() =>
+                void letIn(camp, one.id).then((worked) => (worked ? readKeptOut(camp).then(take) : setFailed(true)))
+              }
             >
               Let in
             </Button>

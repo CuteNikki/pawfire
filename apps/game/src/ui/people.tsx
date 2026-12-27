@@ -13,13 +13,14 @@ export type Run = (action: Promise<boolean>) => void;
 
 /** Someone, with what can be done about them. */
 export function Row({
-  one: { name, look },
+  one: { name, look, portrait },
   mark,
   status,
   buttons,
   children,
 }: {
-  one: { name: string; look: Look | null };
+  /** With a picture that was taken already, if they are at the camp. */
+  one: { name: string; look: Look | null; portrait?: string | null };
   /** Beside the name. */
   mark?: ReactNode;
   status?: string;
@@ -30,7 +31,7 @@ export function Row({
     <li className={cn(ROW, 'grid grid-cols-1 gap-2')}>
       <div className='flex items-center gap-3'>
         <span className='size-10 shrink-0 overflow-hidden rounded-full bg-accent'>
-          {look && <Picture look={look} />}
+          {portrait ? <img src={portrait} alt='' className='size-full' /> : look && <Picture look={look} />}
         </span>
         <div className='min-w-0 flex-1 leading-snug'>
           <p className='flex items-center gap-1.5 font-bold'>

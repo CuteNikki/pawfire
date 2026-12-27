@@ -14,8 +14,8 @@ import {
   MicOff,
   Music,
   Shield,
-  ShieldPlus,
   Tent,
+  TentTree,
   TriangleAlert,
   Undo2,
   UserPlus,
@@ -27,24 +27,36 @@ import {
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { MEASURES, outranks, type Measure } from '@campfire/shared';
+import { mayAct, MEASURES, outranks, type Measure } from '@campfire/shared';
+import { dropCampModeratorHere } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { askFriend, ASKS, relationTo, unblockPlayer, whispered } from '@/friends';
 import { setMuted } from '@/mutes';
 import { inviteToParty, partyAsk } from '@/party';
 import type { Session } from '@/session';
-import { myRole, useStore, writeTo, type Asking } from '@/store';
+import { campRank, myRole, useStore, writeTo, type Asking } from '@/store';
 
 import { ActionKey, KEY_IN } from './key';
 import { useKey } from './use-key';
 import { groupOf, Wheel, type Entry, type Slice } from './wheel';
 
 /** What is asked about once more, or needs a reason. */
-type Asked = Exclude<Asking['about'], 'measure'>;
+type Asked = Exclude<Asking['about'], 'measure' | 'game-moderator'>;
 type Interaction =
-  'give' | 'pat' | 'hug' | 'dance' | 'whisper' | 'friend' | 'party' | 'mute' | 'unblock' | Asked | `measure ${Measure}`;
+  | 'give'
+  | 'pat'
+  | 'hug'
+  | 'dance'
+  | 'whisper'
+  | 'friend'
+  | 'party'
+  | 'mute'
+  | 'unblock'
+  | 'drop-camp-moderator'
+  | Asked
+  | `measure ${Measure}`;
 
-const ASKED: readonly Interaction[] = ['block', 'report', 'send-out', 'keep-out', 'appoint'] satisfies Asked[];
+const ASKED: readonly Interaction[] = ['block', 'report', 'send-out', 'keep-out', 'camp-moderator'] satisfies Asked[];
 const isAsked = (interaction: Interaction): interaction is Asked => ASKED.includes(interaction);
 
 const MEASURE_SLICES: readonly Slice<Interaction>[] = [
@@ -69,7 +81,10 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
   const relation = useStore(({ friends }) => (neighbor ? relationTo(neighbor.id, friends) : null));
   const role = useStore(myRole);
   const theirs = useStore(({ players }) => (neighbor && players[neighbor.id]?.role) || null);
-  const isOwner = useStore(({ players, you }) => (you && players[you]?.isOwner) || false);
+  const rank = useStore((state) => campRank(state));
+  const theirRank = useStore((state) => (neighbor ? campRank(state, neighbor.id) : null));
+  /** Undefined on older servers, which have none. */
+  const isHelping = useStore(({ players }) => (neighbor ? players[neighbor.id]?.isCampModerator : undefined));
   const there = neighbor !== null && name !== undefined;
   const hasVoice = useStore((state) => state.channels.near !== null);
   const isMuted = useStore(({ muted }) => neighbor !== null && neighbor.id in muted);
@@ -133,22 +148,23 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
         ]
       : []),
   ];
-  /** For the owner of the camp, and for those who look after all of them. */
-  const camp: Slice<Interaction>[] =
-    isOwner && !theirs
+  /** For the owner of the camp and those who help, which has nothing to do with those who look after the whole game. */
+  const camp: Slice<Interaction>[] = [
+    ...(mayAct(rank, theirRank) && !theirs
       ? [
-          { id: 'send-out', label: 'Send out', icon: DoorOpen },
-          { id: 'keep-out', label: 'Keep out', icon: DoorClosed },
+          { id: 'send-out' as const, label: 'Send out', icon: DoorOpen },
+          { id: 'keep-out' as const, label: 'Keep out', icon: DoorClosed },
         ]
-      : [];
-  const moderation: Slice<Interaction>[] = outranks(role, theirs)
-    ? [
-        ...MEASURE_SLICES,
-        ...(role === 'developer' && !theirs
-          ? [{ id: 'appoint' as const, label: 'Pick as mod', icon: ShieldPlus }]
-          : []),
-      ]
-    : [];
+      : []),
+    ...(rank === 'owner' && isHelping !== undefined
+      ? [
+          isHelping
+            ? { id: 'drop-camp-moderator' as const, label: 'Remove camp moderator', icon: TentTree }
+            : { id: 'camp-moderator' as const, label: 'Make camp moderator', icon: TentTree },
+        ]
+      : []),
+  ];
+  const moderation = outranks(role, theirs) ? [...MEASURE_SLICES] : [];
   const slices: Entry<Interaction>[] = [
     {
       id: 'group cuddle',
@@ -163,7 +179,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     { id: 'whisper', label: 'Whisper', icon: MessageCircle, disabled: isBlocked },
     ...groupOf({ id: 'group player', label: 'Player', icon: UserRound }, manage),
     ...groupOf({ id: 'group camp', label: 'Camp', icon: Tent }, camp),
-    ...groupOf({ id: 'group moderation', label: 'Moderate', icon: Shield }, moderation),
+    ...groupOf({ id: 'group moderation', label: 'Whole game', icon: Shield }, moderation),
     ...(gives ? [{ id: 'give' as const, label: 'Offer food', icon: Utensils, disabled: !hungry }] : []),
     // Last, so that all others have the same number either way
     ...(danced ? [{ id: 'dance' as const, label: 'Dance along', icon: Music, disabled: !dances }] : []),
@@ -176,6 +192,7 @@ export function InteractWheel({ session, open, onOpenChange }: Props) {
     else if (interaction === 'friend') void askFriend(neighbor.id, name);
     else if (interaction === 'party') void inviteToParty({ id: neighbor.id, name });
     else if (interaction === 'mute') void setMuted(neighbor.id, name, !isMuted);
+    else if (interaction === 'drop-camp-moderator') void dropCampModeratorHere(neighbor.id, name);
     else if (interaction === 'unblock') void unblockPlayer(neighbor.id, name);
     else if (isAsked(interaction)) useStore.setState({ asking: { about: interaction, id: neighbor.id, name } });
     else if (interaction !== 'whisper') {

@@ -255,12 +255,28 @@ test('only those who look after the game find out about their commands', () => {
   expect(asMod('/fly')).toEqual({ name: 'fly' });
   expect(asMod('/tp @Mochi')).toEqual({ name: 'goto', to: mochi });
   expect(asMod('/moderate Clover')).toEqual({ error: expect.any(String) });
+  // Which could be about a camp moderator just as well
+  expect(asMod('/mod Mochi')).toEqual({ error: expect.stringContaining('There is no /mod') });
   expect(asMod('/announce hi')).toEqual({ error: expect.any(String) });
   expect(readCommand('/announce hi there', people, { ...NOBODY, staff: 'developer' })).toEqual({
     name: 'announce',
     text: 'hi there',
   });
   expect(read('/report @Mo')).toEqual({ name: 'report', to: mo });
+});
+
+test('only owners pick camp moderators', () => {
+  const owner = { ...NOBODY, owns: true };
+  expect(readCommand('/camp-moderator @Mochi', people, owner)).toEqual({ name: 'camp-moderator', to: mochi });
+  expect(suggest('/camp-m', people, owner).map((one) => one.kind === 'command' && one.command.name)).toEqual([
+    'camp-moderator',
+  ]);
+  expect(suggest('/camp-moderator @Mochi', people, owner)[0]).toMatchObject({ kind: 'person', someone: mochi });
+  // Looking after the whole game has nothing to do with it
+  for (const circle of [NOBODY, { ...NOBODY, staff: 'developer' as const }, { ...owner, inMenu: true }]) {
+    expect(readCommand('/camp-moderator @Mochi', people, circle)).toEqual({ error: expect.any(String) });
+    expect(suggest('/camp-m', people, circle)).toEqual([]);
+  }
 });
 
 test('what the game says about someone has their name in it, whatever that is', () => {

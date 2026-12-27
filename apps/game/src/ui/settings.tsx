@@ -39,7 +39,12 @@ export function Scrolling({ children, ...props }: ComponentProps<'div'>) {
 }
 
 /** Tabs of the same size, whatever is in them. A single one needs no tabs. */
-export function Panels({ panels }: { panels: { name: string; content: ReactNode }[] }) {
+export function Panels({
+  panels,
+}: {
+  /** `short` is for where there's no room for the name. */
+  panels: { name: string; short?: string; content: ReactNode }[];
+}) {
   const [first] = panels;
   if (!first) return null;
   if (panels.length === 1) {
@@ -52,9 +57,16 @@ export function Panels({ panels }: { panels: { name: string; content: ReactNode 
   return (
     <Tabs defaultValue={first.name} className='min-h-0 gap-4'>
       <TabsList className='w-full'>
-        {panels.map(({ name }) => (
+        {panels.map(({ name, short }) => (
           <TabsTrigger key={name} value={name} className='font-bold max-sm:flex-auto max-sm:px-0.5 max-sm:text-xs'>
-            {name}
+            {short ? (
+              <>
+                <span className='max-sm:hidden'>{name}</span>
+                <span className='sm:hidden'>{short}</span>
+              </>
+            ) : (
+              name
+            )}
           </TabsTrigger>
         ))}
       </TabsList>

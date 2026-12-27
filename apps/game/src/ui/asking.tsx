@@ -1,8 +1,12 @@
+import { cn } from 'cn';
+import { TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import {
   BAN_HOURS,
   isBan,
+  isNameOf,
+  MAX_NAME_LENGTH,
   MAX_NOTE_LENGTH,
   MEASURES,
   REASONS,
@@ -11,14 +15,16 @@ import {
   type Measure,
   type Reason,
 } from '@campfire/shared';
+import { pickCampModerator, sendOut } from '@/camp-team';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { blockPlayer } from '@/friends';
-import { appoint, MEASURE_NAMES, REASON_NAMES, reportPlayer, sendOut, takeMeasure } from '@/moderation';
+import { MEASURE_NAMES, pickGameModerator, REASON_NAMES, reportPlayer, takeMeasure } from '@/moderation';
 import { useCursor } from '@/mouse';
 import { useStore, type Asking } from '@/store';
 
+import { CampModeratorBadge, GAME_MODERATOR, RoleBadge } from './role-badge';
 import { PickRow, Rows, WideRow } from './rows';
 import { blockQuestion, Sure } from './sure';
 
@@ -121,8 +127,8 @@ function ReportForm({ id, name, onDone }: { id: string; name: string; onDone: ()
       </Rows>
       <p className='text-sm text-muted-foreground'>
         {why.reason === 'voice'
-          ? 'The moderators also hear what they say now.'
-          : 'The moderators also get what they wrote last.'}{' '}
+          ? 'The game moderators also hear what they say now.'
+          : 'The game moderators also get what they wrote last.'}{' '}
         {name} isn&apos;t told about it.
       </p>
       <Buttons
@@ -141,48 +147,115 @@ const TITLES: Record<Asking['about'], (name: string) => string> = {
   block: () => 'Block',
   'send-out': () => 'Send out',
   'keep-out': () => 'Keep out',
-  appoint: () => 'Moderator',
+  'camp-moderator': () => 'Camp moderator',
+  'game-moderator': () => 'Game moderator',
   report: (name) => `Report ${name}`,
   measure: (name) => name,
 };
 
-type Question = Exclude<Asking['about'], 'measure' | 'report'>;
+type Question = Exclude<Asking['about'], 'measure' | 'report' | 'game-moderator'>;
 const QUESTIONS: Record<
   Question,
-  { action: string; ask: (name: string) => string; run: (id: string, name: string) => Promise<void> }
+  {
+    action: string;
+    isGood?: boolean;
+    ask: (name: string, camp: string) => string;
+    run: (id: string, name: string) => Promise<void>;
+  }
 > = {
   block: { action: 'Block', ask: blockQuestion, run: blockPlayer },
   'send-out': {
     action: 'Send out',
-    ask: (name: string) => `Send ${name} out of your camp? They can come back.`,
+    ask: (name: string, camp: string) => `Send ${name} out of ${camp}? They can come back.`,
     run: (id: string, name: string) => sendOut(id, name, false),
   },
   'keep-out': {
     action: 'Keep out',
-    ask: (name: string) =>
-      `Send ${name} out of your camp for good? You can let them in again under Camp > Kept out. Guests stay out for a day.`,
+    ask: (name: string, camp: string) =>
+      `Send ${name} out of ${camp} for good? You can let them in again under Camp > People. Guests stay out for a day.`,
     run: (id: string, name: string) => sendOut(id, name, true),
   },
-  appoint: {
-    action: 'Pick',
-    ask: (name: string) =>
-      `Have ${name} help to look after the whole game? They can warn, kick and ban others then, and go to every camp.`,
-    run: appoint,
+  'camp-moderator': {
+    action: 'Make camp moderator',
+    isGood: true,
+    ask: (name: string, camp: string) =>
+      `Make ${name} a camp moderator of ${camp}? Only at ${camp}, they can send visitors out and keep them out, and change its name, tags, time, weather and season. They can do nothing at other camps.`,
+    run: pickCampModerator,
   },
 };
 
 function QuestionForm({ about, id, name, onDone }: { about: Question; id: string; name: string; onDone: () => void }) {
-  const { action, ask, run } = QUESTIONS[about];
+  const { action, isGood = false, ask, run } = QUESTIONS[about];
+  const camp = useStore((state) => state.camp?.about.name ?? 'your camp');
   return (
     <Sure
-      question={ask(name)}
+      question={ask(name, camp)}
       action={action}
+      isGood={isGood}
       onYes={() => {
         void run(id, name);
         onDone();
       }}
       onNo={onDone}
     />
+  );
+}
+
+/**
+ * Having someone look after the whole game, which looks like nothing else that's asked, and takes typing their name. No key does it: the
+ * field isn't part of a form, and it starts at Cancel.
+ */
+function GameModeratorForm({ id, name, onDone }: { id: string; name: string; onDone: () => void }) {
+  const field = useId();
+  const [typed, setTyped] = useState('');
+  return (
+    <>
+      <div className='grid gap-3 rounded-lg bg-destructive-fill p-4 text-sm text-white'>
+        <p className='flex items-center gap-2 text-base font-bold'>
+          <TriangleAlert aria-hidden className='size-5 shrink-0' />
+          For the whole game
+        </p>
+        <p>
+          As a game moderator, <span className='font-bold wrap-anywhere'>{name}</span> can:
+        </p>
+        <ul className='grid list-disc gap-1 pl-5'>
+          <li>warn, kick and ban anyone from the whole game, at every camp</li>
+          <li>read every report, and hear what was said around it</li>
+          <li>go to every camp, also without being seen</li>
+        </ul>
+        <p>For only one camp, its owner picks a camp moderator.</p>
+      </div>
+      <div className='grid gap-2 text-sm'>
+        <label htmlFor={field} className='font-bold wrap-anywhere'>
+          Type {name} to go on
+        </label>
+        <Input
+          id={field}
+          value={typed}
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete='off'
+          spellCheck={false}
+          onChange={({ target }) => setTyped(target.value)}
+        />
+      </div>
+      <div className='grid gap-2'>
+        <Button type='button' variant='outline' className='font-bold' data-start onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          type='button'
+          variant='destructive'
+          className='font-bold'
+          disabled={!isNameOf(name, typed)}
+          onClick={() => {
+            // The list behind it is read again once it's gone
+            void pickGameModerator(id, name, typed).finally(onDone);
+          }}
+        >
+          Make game moderator
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -197,9 +270,12 @@ export function AskingDialog() {
         <DialogContent
           aria-describedby={undefined}
           data-keys
-          // What is chosen, and not the first there is to choose
+          className={cn(asking.about === 'game-moderator' && 'border-4 border-destructive-fill')}
+          // What is chosen, and not the first there is to choose, or where nothing happens by accident
           onOpenAutoFocus={(event) => {
-            const chosen = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('input:checked');
+            const chosen = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+              'input:checked, [data-start]',
+            );
             if (!chosen) return;
             event.preventDefault();
             chosen.focus();
@@ -207,13 +283,17 @@ export function AskingDialog() {
           // To the game
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <DialogTitle className='truncate pr-8 font-display text-2xl leading-normal font-normal'>
-            {TITLES[asking.about](asking.name)}
+          <DialogTitle className='flex items-center gap-2 pr-8 font-display text-2xl leading-normal font-normal'>
+            <span className='truncate'>{TITLES[asking.about](asking.name)}</span>
+            {asking.about === 'camp-moderator' && <CampModeratorBadge />}
+            {asking.about === 'game-moderator' && <RoleBadge role={GAME_MODERATOR} />}
           </DialogTitle>
           {asking.about === 'measure' ? (
             <MeasureForm asking={asking} onDone={close} />
           ) : asking.about === 'report' ? (
             <ReportForm id={asking.id} name={asking.name} onDone={close} />
+          ) : asking.about === 'game-moderator' ? (
+            <GameModeratorForm id={asking.id} name={asking.name} onDone={close} />
           ) : (
             <QuestionForm about={asking.about} id={asking.id} name={asking.name} onDone={close} />
           )}

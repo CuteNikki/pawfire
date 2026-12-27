@@ -13,6 +13,7 @@ import {
   SPECIES_COATS,
   type Bars,
   type CampAbout,
+  type CampRank,
   type CampSeason,
   type CampTime,
   type CampWeather,
@@ -62,6 +63,8 @@ export interface Someone {
   name: string;
   /** Whether the camp is theirs. */
   isOwner: boolean;
+  /** Whether the owner has picked them to help with this camp. Undefined if the server doesn't know such a thing. */
+  isCampModerator?: boolean | undefined;
   /** Whether they look after the whole game. */
   role: Role | null;
   /** A picture of their cat, once it's taken. */
@@ -70,7 +73,7 @@ export interface Someone {
 
 /** What the player is asked once more before it's done about someone, by their id at the camp. */
 export type Asking = { name: string } & (
-  | { about: 'block' | 'send-out' | 'keep-out' | 'appoint' | 'report'; id: string }
+  | { about: 'block' | 'send-out' | 'keep-out' | 'camp-moderator' | 'game-moderator' | 'report'; id: string }
   /** Someone who plays, or whom a report is about. */
   | {
       about: 'measure';
@@ -431,7 +434,13 @@ export function setPortrait(id: string, portrait: string) {
   if (player) useStore.setState({ players: { ...players, [id]: { ...player, portrait } } });
 }
 
-const someoneOf = ({ name, isOwner, role }: Player): Someone => ({ name, isOwner, role, portrait: null });
+const someoneOf = ({ name, isOwner, isCampModerator, role }: Player): Someone => ({
+  name,
+  isOwner,
+  isCampModerator,
+  role,
+  portrait: null,
+});
 
 /** Whether the player looks after the whole game, also without a camp. */
 export const myRole = (
@@ -440,6 +449,15 @@ export const myRole = (
   const me = you ? players[you] : undefined;
   return me ? me.role : accountRole;
 };
+
+/** What someone is at this camp, if it's more than a visitor. The player themselves, if nobody else is meant. */
+export function campRank(
+  { players, you }: Pick<State, 'players' | 'you'> = useStore.getState(),
+  id = you,
+): CampRank | null {
+  const someone = id === null ? undefined : players[id];
+  return someone?.isOwner ? 'owner' : someone?.isCampModerator ? 'camp-moderator' : null;
+}
 
 /** Keeps what's new about the camp, which some events bring along. */
 function updateCamp(event: ServerEvent) {
@@ -527,14 +545,42 @@ export function applyEvent(event: ServerEvent) {
         addLine(
           null,
           role
-            ? 'You help to look after the game now. Look under Menu > Moderation, or interact with someone'
-            : "You don't look after the game anymore",
+            ? 'You are a game moderator now, and look after the whole game, at every camp. Look under Menu > Game moderation, or interact with someone'
+            : "You aren't a game moderator anymore",
           'news',
         );
       if (player) useStore.setState({ players: { ...players, [id]: { ...player, role } } });
       if (id === useStore.getState().you) useStore.setState({ accountRole: role });
       const { camp } = useStore.getState();
       if (camp && mayChange !== undefined) useStore.setState({ camp: { ...camp, mayChange } });
+      break;
+    }
+    case 'camp-moderator': {
+      const { id, on, camp } = event;
+      const player = id === null ? undefined : players[id];
+      if (id !== null && player)
+        useStore.setState({ players: { ...players, [id]: { ...player, isCampModerator: on } } });
+      // Only who it is about hears what the camp is called
+      if (camp !== undefined)
+        addLine(
+          null,
+          on
+            ? `You are a camp moderator of ${camp} now, and only there. Look under Menu > Camp, or interact with someone`
+            : `You aren't a camp moderator of ${camp} anymore`,
+          'news',
+        );
+      break;
+    }
+    case 'game-moderator': {
+      const { on, name, look, by } = event;
+      const undo = myRole() === 'developer' ? '. Not right? Remove them under Menu > Game moderation > Tools' : '';
+      addAbout(
+        whoIs(null, name, look),
+        on
+          ? `{name} is a game moderator now, picked by ${by}${undo}`
+          : `{name} isn't a game moderator anymore, removed by ${by}`,
+        'news',
+      );
       break;
     }
     case 'bars':
@@ -544,7 +590,7 @@ export function applyEvent(event: ServerEvent) {
       useStore.setState({ reports: event.open });
       if (event.news) {
         const { by, look, name } = event.news;
-        addAbout(whoIs(null, by, look), `{name} reported ${name}. Look under Menu > Moderation`, 'news');
+        addAbout(whoIs(null, by, look), `{name} reported ${name}. Look under Menu > Game moderation`, 'news');
       }
       break;
     case 'announcement':

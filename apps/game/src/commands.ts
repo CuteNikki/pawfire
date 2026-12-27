@@ -38,6 +38,8 @@ export type Circle = Record<
 > & {
   /** What the player is in their party, if they are in one. */
   role: 'leader' | 'member' | null;
+  /** Whether the camp they are at is theirs. */
+  owns: boolean;
   /** Whether they look after the whole game. */
   staff: Role | null;
   isPublic: boolean;
@@ -52,6 +54,7 @@ export const NOBODY: Circle = {
   invites: [],
   party: [],
   role: null,
+  owns: false,
   staff: null,
   isPublic: false,
   inMenu: false,
@@ -112,7 +115,13 @@ export const COMMANDS = [
   { name: 'unmute', short: null, needs: '@name', about: 'You hear them again' },
   { name: 'block', short: null, needs: '@name', about: "They can't come to your camp or talk to you" },
   { name: 'unblock', short: null, needs: 'name', about: 'Lets them again' },
-  { name: 'report', short: null, needs: '@name', about: 'Tells the moderators about them' },
+  { name: 'report', short: null, needs: '@name', about: 'Tells the game moderators about them' },
+  {
+    name: 'camp-moderator',
+    short: null,
+    needs: '@name',
+    about: 'They help with this camp only, or not anymore',
+  },
   { name: 'time', short: null, needs: 'night, 18:30, Berlin', about: 'What time it is, or changes it' },
   { name: 'weather', short: null, needs: 'rain, aurora, stop, go', about: 'What the weather is, or changes it' },
   { name: 'season', short: null, needs: 'fall, winter, stop, go', about: 'Which season it is, or changes it' },
@@ -124,7 +133,7 @@ export const COMMANDS = [
   { name: 'vanish', short: null, needs: null, about: 'Nobody sees you, or everyone again' },
   { name: 'goto', short: 'tp', needs: '@name', about: 'Takes you to them' },
   { name: 'bring', short: null, needs: '@name', about: 'Brings them to you' },
-  { name: 'moderate', short: 'mod', needs: '@name', about: 'Warns, kicks or bans them' },
+  { name: 'moderate', short: null, needs: '@name', about: 'Warns, kicks or bans them from the whole game' },
   { name: 'announce', short: null, needs: 'message', about: 'Everyone who plays reads it' },
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -140,10 +149,11 @@ const STAFF: Partial<Record<Command['name'], Role>> = {
 /** What works in the menu too, as it isn't about a camp. */
 const ANYWHERE: readonly Command['name'][] = ['whisper', 'friend', 'party', 'partychat', 'unblock', 'help'];
 /** All that someone can use. */
-export const commandsFor = ({ staff, inMenu }: Pick<Circle, 'staff' | 'inMenu'>) =>
+export const commandsFor = ({ staff, inMenu, owns }: Pick<Circle, 'staff' | 'inMenu' | 'owns'>) =>
   COMMANDS.filter(({ name }) => {
     const least = STAFF[name];
     if (inMenu && !ANYWHERE.includes(name)) return false;
+    if (name === 'camp-moderator') return owns;
     return !least || staff === 'developer' || staff === least;
   });
 
@@ -320,6 +330,7 @@ export type Asked =
   | { name: 'bring'; to: Someone }
   | { name: 'moderate'; to: Someone }
   | { name: 'report'; to: Someone }
+  | { name: 'camp-moderator'; to: Someone }
   | { name: 'announce'; text: string }
   | { name: 'mute'; to: Someone }
   | { name: 'unmute'; to: Someone }
@@ -477,7 +488,7 @@ export function suggestReaders(typed: string, { party, elsewhere }: Circle): Sug
 
 /** What the text in front of the cursor could become. */
 export function suggest(typed: string, others: readonly Someone[], circle = NOBODY): Suggestion[] {
-  const start = /^\/(\p{L}*)$/u.exec(typed)?.[1]?.toLowerCase();
+  const start = /^\/([\p{L}-]*)$/u.exec(typed)?.[1]?.toLowerCase();
   if (start !== undefined) {
     return commandsFor(circle)
       .filter(({ name, short }) => name.startsWith(start) || short === start)
@@ -535,7 +546,7 @@ export function suggest(typed: string, others: readonly Someone[], circle = NOBO
       whole: someone.name.toLowerCase() === partyName.toLowerCase(),
     }));
   const [, command, action, block, name = ''] =
-    /^(\/friends?\s+(add|accept|decline|remove)\s+|\/(block|unblock|mute|unmute|report|goto|tp|bring|moderate|mod)\s+)@?(.*)$/isu.exec(
+    /^(\/friends?\s+(add|accept|decline|remove)\s+|\/(block|unblock|mute|unmute|report|camp-moderator|goto|tp|bring|moderate)\s+)@?(.*)$/isu.exec(
       typed,
     ) ?? [];
   if (command) {

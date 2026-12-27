@@ -287,6 +287,10 @@ describe.skipIf(!url)('those who look after a camp', () => {
     expect(await pick('anna', 'ben')).toBe('full');
     await sql`DELETE FROM camp_moderators`;
     expect(await pick('anna', 'ben')).toBe('done');
+    // The wheel only knows who it is at the camp
+    expect(await team.dropCampModerator(people.anna, await placeOf('anna'), 'anna')).toBe(false);
+    expect(await team.dropCampModerator(people.anna, await placeOf('anna'), 'ben')).toBe(true);
+    expect(await pick('anna', 'ben')).toBe('done');
     // Wherever they are by then
     const ben = await visit('ben', '');
     await team.resign(people.ben, await placeOf('ben'));

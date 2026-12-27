@@ -168,8 +168,8 @@ picked and removed, announcements, changes to everyone's camp and where they wer
 
 ### At a camp
 
-Owners can send players out of their camp, or keep them out until they let them in again under Camp > Kept out. They can also pick up to ten
-camp moderators among those who are there and have an account: in the interact wheel, in the list of players, under Camp > Team or with
+Owners can send players out of their camp, or keep them out until they let them in again under Camp > People. They can also pick up to ten
+camp moderators among those who are there and have an account: in the interact wheel, in the list of players, under Camp > People or with
 `/camp-moderator @name`. A tent beside their name shows who is one. That has nothing to do with the game moderators, and counts only at that
 camp. Camp moderators send visitors out, keep them out and let them in again, and change the camp's name and tags, its time, weather and
 season. Everything else stays with the owner, and nobody can do that to the owner, to each other or to those who look after the game.
