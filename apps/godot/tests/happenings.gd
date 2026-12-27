@@ -38,6 +38,8 @@ func run() -> void:
 	for kind: StringName in [&"lightning", &"bird", &"rain", &"arrives"]: _happens(kind)
 	for kind: StringName in [&"ghost", &"fireworks", &"aurora"]: _shows(kind)
 	_moves()
+	_is_in_order()
+	_is_calm()
 
 func _watcher(step: float, late: float) -> Watcher:
 	var one := Watcher.new()
@@ -122,3 +124,37 @@ func _moves() -> void:
 	watcher.go(BEGINS + 3.7)
 	is_true(watcher.people.values().all(func(avatar: Avatar) -> bool: return not avatar.animal.notice), "and stop as soon as they move")
 	_free([watcher] as Array[Watcher])
+
+# Of two things at once it's the same one on both screens, also when they heard of them the other way round
+func _is_in_order() -> void:
+	var watchers: Array[Watcher] = [_watcher(1.0 / 75, 0.0), _watcher(1.0 / 75, 0.0)]
+	var both: Array[Array] = [[&"arrives", "it 4", 0.0], [&"rain", "it 5", 0.3], [&"arrives", "it 6", 0.6]]
+	_go(watchers, LASTS, func(one: Watcher, _now: float) -> void:
+		var order := both.duplicate()
+		if one == watchers[1]: order.reverse()
+		for its: Array in order: one.awareness.happenings.happen(its[0], its[1], BEGINS + its[2], _find, one.people))
+	_agree(&"several", watchers)
+	_free(watchers)
+
+# Nobody trembles or jumps for those who want less motion
+func _is_calm() -> void:
+	for manner: StringName in [&"leans", &"points", &"waves", &"hides", &"backs off", &"ducks", &"feels", &"hops"]:
+		var jumps: Array[float] = []
+		var trembles: Array[float] = []
+		for calm: bool in [false, true]:
+			Reactions.is_calm = calm
+			var high := 0.0
+			var sways := 0.0
+			for i in 120:
+				var pose := Joints.new()
+				Reactions.play(manner, pose, i / 60.0, 2.0, 0.5, true, true)
+				high = maxf(high, pose.hop)
+				sways = maxf(sways, maxf(absf(pose.chest_sway), absf(pose.tilt)))
+			jumps.append(high)
+			trembles.append(sways)
+		if manner in [&"backs off", &"hops"]:
+			is_true(jumps[0] > 0.05, "%s: off the ground" % manner)
+			is_equal(jumps[1], 0.0, "%s: stays there with less motion" % manner)
+		if manner in [&"hides", &"ducks"]: is_true(trembles[0] > 0.005, "%s: trembles" % manner)
+		is_equal(trembles[1], 0.0, "%s: doesn't tremble with less motion" % manner)
+	Reactions.is_calm = false
