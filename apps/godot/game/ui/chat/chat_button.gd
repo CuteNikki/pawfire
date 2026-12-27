@@ -18,5 +18,6 @@ func render() -> Variant:
 	if not UiState.the.is_in_menu() or props.ui.chat.is_open or not is_useful(): return null
 	const EDGE := 16.0
 	return H.room(Ui.safe + Vector4(EDGE, EDGE, EDGE, EDGE), HudButton.of(&"message-circle", "Chat", &"", props.ui.chat.open, {
+		&"opens_field": true,
 		&"size_flags_horizontal": Control.SIZE_SHRINK_END, &"size_flags_vertical": Control.SIZE_SHRINK_BEGIN if Ui.is_narrow() else Control.SIZE_SHRINK_END,
 	}), { &"mouse_filter": MOUSE_FILTER_IGNORE })

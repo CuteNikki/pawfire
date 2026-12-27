@@ -78,8 +78,8 @@ func close() -> void:
 	is_open = false
 	shown_up_to = _last()
 	_faded_at = -1
-	if _field and _field.has_focus(): _field.release_focus()
-	_field = null
+	# It's gone with the next frame, unless someone opens the chat again before that
+	if is_instance_valid(_field) and _field.has_focus(): _field.release_focus()
 	Ui.give_back_cursor(self)
 	_wait.start(FADE_AFTER)
 	opened.emit(false)
@@ -103,7 +103,7 @@ func _type(text: String) -> void:
 
 func _write(next: Dictionary) -> void:
 	_type(next.text)
-	if _field:
+	if is_open and is_instance_valid(_field):
 		_field.shown = next.text
 		_field.caret_column = next.get("at", next.text.length())
 	if next.closes: _done()
@@ -164,7 +164,7 @@ func _reader() -> Dictionary:
 			&"icon": &"x", &"least": Vector2(24, 24), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Write to someone else" if state.is_in_menu() else "Talk to everyone again",
 			&"theme_override_constants/icon_max_width": 14,
 		}) if state.whisper_to or state.to_party else null,
-	], 5), { &"size_flags_vertical": H.MIDDLE })
+	], 5), { &"size_flags_vertical": H.MIDDLE, &"custom_minimum_size": Vector2(0, 28) })
 
 func _form(is_alone: bool) -> Dictionary:
 	var state := UiState.the
@@ -172,7 +172,7 @@ func _form(is_alone: bool) -> Dictionary:
 	return H.keyed(&"form", H.panel(&"ChatFormAlone" if is_alone else &"ChatForm", H.row([
 		_reader() if not needs else null,
 		H.keyed(&"field", H.made(H.of(UiField, {
-			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"keep_editing_on_text_submit": true, &"accessibility_name": "Chat message",
+			&"shown": _text, &"max_length": Protocol.MAX_CHAT_LENGTH, &"theme_type_variation": &"ChatField", &"keep_editing_on_text_submit": true, &"keeps_keyboard": true, &"accessibility_name": "Chat message",
 			&"placeholder_text": "Who is it for?" if needs else "Say something" if state.whisper_to or state.to_party else "Say something, or / for more",
 		}, null, { &"typed": _type, &"sent": _submit, &"gui_input": _on_key }), func(field: UiField) -> void: _field = field)),
 		H.button("", &"Send", _submit, { &"icon": &"send-horizontal", &"least": Vector2(32, 32), &"focus_mode": FOCUS_NONE, &"accessibility_name": "Send", &"size_flags_vertical": H.MIDDLE }),
@@ -194,7 +194,7 @@ func render() -> Variant:
 	var inner: Variant = null
 	if found: inner = H.keyed(&"found", Suggestions.list(found, _picked, _complete))
 	elif lines: inner = H.keyed(&"lines", UiScroll.at_end(ChatGroups.group(lines).map(ChatLinesView.in_panel.bind(width - 80)), 10))
-	var body: Variant = H.keyed(&"body", H.room(Vector4(12, 10, 12, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
+	var body: Variant = H.keyed(&"body", H.room(Vector4(6, 6, 6, 6) if found else Vector4(12, 10, 12, 10), inner, { &"size_flags_vertical": H.FILL })) if inner else null
 	# On phones it's at the top of what the keyboard leaves free while someone types
 	var most := Vector2(width, Ui.size.y * ABOVE_KEYBOARD if is_touch else minf(HIGHEST, Ui.size.y * 0.7))
 	return H.keyed(&"open", H.of(UiSheet, { &"edges": Ui.safe + Vector4(8, 8, 8, 8) if is_touch else edges, &"most": most, &"place": Vector2(0.5, 0) if is_touch else props.place },

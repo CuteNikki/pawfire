@@ -41,10 +41,17 @@
       #canvas:focus {
         outline: none;
       }
-      /* What Godot types into on phones. Anything smaller has iPhones zoom in on it. */
-      input,
-      textarea {
+      /* On top of what the game draws itself: see pawfireFields */
+      .cover {
+        position: fixed;
+        z-index: 1;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        opacity: 0;
+        /* Anything smaller has iPhones zoom in on it */
         font-size: 16px;
+        touch-action: none;
       }
       #problem {
         position: fixed;
@@ -150,25 +157,89 @@
       }
       // The game says how far the island is, from 0 to 1: BrowserPage.show_progress
       window.pawfireProgress = (its) => rise(LOADED + its * (1 - LOADED));
-      // Phones only open their keyboard for a field that gets the focus while a finger lifts, and Godot gives it when the finger
-      // comes down. So whatever got it at any other time gets it again then: BrowserPage.open_keyboard_in_time
-      let isLifting = false;
-      let isWaiting = false;
-      addEventListener('touchend', () => (isLifting = true), { capture: true });
-      addEventListener('focusin', () => (isWaiting = !isLifting));
-      window.pawfireLifted = () => {
-        const field = document.activeElement;
-        if (isWaiting && field.matches('input, textarea')) {
-          const { selectionStart, selectionEnd } = field;
-          // Godot hides it and turns it off then
-          field.blur();
-          field.disabled = false;
-          field.style.display = 'block';
-          field.focus();
-          field.setSelectionRange(selectionStart, selectionEnd);
+      // The real text fields and buttons on top of those of the game, for phones: see phone_fields.gd. Each is `{ id, x, y, wide,
+      // high, name }`, and those to type into also have `{ text, at, most, has, stays, numbers }`.
+      const canvas = document.getElementById('canvas');
+      const covers = new Map();
+      const tell = (id, what, text = '', at = 0) => window.pawfireHeard(id, what, text, at);
+      const active = () => [...covers.values()].find((one) => one.element === document.activeElement);
+      // How far a finger moves until it's no tap, in pixels
+      const DRAGS = 10;
+      function cover(about) {
+        const isField = 'text' in about;
+        const element = document.createElement(isField ? 'input' : 'button');
+        element.className = 'cover';
+        element.ariaLabel = about.name;
+        const one = { element, about };
+        const { id } = about;
+        if (isField) {
+          Object.assign(element, { type: 'text', autocomplete: 'off', enterKeyHint: 'done', inputMode: about.numbers ? 'numeric' : 'text' });
+          element.addEventListener('focus', () => tell(id, 'focus'));
+          element.addEventListener('blur', () => {
+            // Safari doesn't always move the page back
+            scrollTo(0, 0);
+            if (covers.has(id)) tell(id, 'blur');
+          });
+          element.addEventListener('input', () => tell(id, 'text', element.value, element.selectionEnd));
+          element.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' || event.isComposing) return;
+            event.preventDefault();
+            tell(id, 'sent', element.value);
+            if (!one.about.stays) element.blur();
+          });
+        } else element.addEventListener('click', () => tell(id, 'press'));
+        // A finger that starts here and moves on is for what's below, such as a page that scrolls
+        let from = null;
+        let isPassed = false;
+        const pass = (type, { changedTouches, touches, targetTouches }, given = changedTouches) =>
+          canvas.dispatchEvent(new TouchEvent(type, { changedTouches: [...given], touches: [...touches], targetTouches: [...targetTouches], bubbles: true }));
+        element.addEventListener('touchstart', (event) => {
+          from ??= event.changedTouches[0];
+          isPassed = false;
+        }, { passive: true });
+        element.addEventListener('touchmove', (event) => {
+          const now = event.changedTouches[0];
+          if (!isPassed && from && Math.hypot(now.clientX - from.clientX, now.clientY - from.clientY) > DRAGS) {
+            isPassed = true;
+            pass('touchstart', event, [from]);
+          }
+          if (isPassed) pass('touchmove', event);
+        }, { passive: true });
+        for (const type of ['touchend', 'touchcancel'])
+          element.addEventListener(type, (event) => {
+            if (isPassed) pass(type, event);
+            from = null;
+          }, { passive: true });
+        document.body.append(element);
+        return one;
+      }
+      window.pawfireFields = (json) => {
+        const all = JSON.parse(json);
+        const ids = new Set(all.map(({ id }) => id));
+        for (const [id, { element }] of covers)
+          if (!ids.has(id)) {
+            covers.delete(id);
+            element.remove();
+          }
+        for (const about of all) {
+          if (!covers.has(about.id)) covers.set(about.id, cover(about));
+          const one = covers.get(about.id);
+          const { element } = one;
+          const before = one.about;
+          one.about = about;
+          Object.assign(element.style, { left: `${about.x}px`, top: `${about.y}px`, width: `${about.wide}px`, height: `${about.high}px` });
+          if (!('text' in about)) continue;
+          if (about.most) element.maxLength = about.most;
+          if (element.value !== about.text) {
+            element.value = about.text;
+            if (element === document.activeElement) element.setSelectionRange(about.at, about.at);
+          }
+          if (about.has && element !== document.activeElement) element.focus({ preventScroll: true });
+          else if (!about.has && before.has && element === document.activeElement) element.blur();
         }
-        isLifting = false;
       };
+      // Godot gives the focus to its picture with every touch, which would close the keyboard
+      canvas.focus = (options) => active()?.about.stays || HTMLElement.prototype.focus.call(canvas, options);
       function fail(text, error) {
         console.error(error);
         const problem = document.getElementById('problem');

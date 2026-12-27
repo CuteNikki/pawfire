@@ -6,6 +6,9 @@ signal typed(text: String)
 # Enter, or whatever a phone has for it
 signal sent
 
+# Whether a phone's keyboard stays open while something else is tapped
+var keeps_keyboard := false
+
 var shown := "":
 	set(next):
 		shown = next
@@ -17,6 +20,9 @@ func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_PASS
 	context_menu_enabled = false
+	# See PhoneFields. Godot's own keyboard for pages doesn't open on iPhones.
+	add_to_group(&"fields")
+	if OS.has_feature("web"): virtual_keyboard_enabled = false
 	select_all_on_focus = false
 	text_changed.connect(func(next: String) -> void:
 		shown = next

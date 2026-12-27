@@ -25,6 +25,7 @@ func _ready() -> void:
 	for part: Control in [hud, chat, menu, _chat_button, asking, photo]:
 		add_child(part)
 		part.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(PhoneFields.new())
 	changed.connect(place_chat)
 	UiState.the.changed.connect(_follow_state)
 

@@ -201,7 +201,6 @@ func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void
 # Finds out who plays, and which camp is next
 func start() -> void:
 	browser.run_in_background(step)
-	browser.open_keyboard_in_time()
 	accounts.start()
 	camp_calls.start()
 	friend_calls.check()

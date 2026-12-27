@@ -253,7 +253,7 @@ func _row(is_touch: bool) -> Array:
 		# Everyone else has keys for these, and a mouse that looks around instead of clicking
 		[
 			H.keyed(&"emotes", HudButton.of(&"smile", "Emotes", &"", open_wheel.bind(&"emotes"))),
-			H.keyed(&"chat", HudButton.of(&"message-circle", "Chat", &"", props.ui.chat.open)),
+			H.keyed(&"chat", HudButton.of(&"message-circle", "Chat", &"", props.ui.chat.open, { &"opens_field": true })),
 			H.keyed(&"menu", HudButton.of(&"menu", "Menu", &"", props.ui.show_page.bind(&"list"), { &"count": asking(), &"corner": "%d FPS" % Engine.get_frames_per_second() if is_counting else "" })),
 			H.every(TICK, rerender) if is_counting else null,
 		] if is_touch else null,

@@ -13,6 +13,12 @@ var is_off := false:
 		is_off = next
 		disabled = next
 		modulate.a = 0.5 if next else 1.0
+# Whether it leads to something to type into, which phones have to know right as it's tapped: see PhoneFields
+var opens_field := false:
+	set(next):
+		opens_field = next
+		if next: add_to_group(&"fields")
+		elif is_in_group(&"fields"): remove_from_group(&"fields")
 # Whether what's in it makes up its size
 var holds := true
 # What a press sounds like
