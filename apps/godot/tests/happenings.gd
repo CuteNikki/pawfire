@@ -147,7 +147,7 @@ func _is_calm() -> void:
 			var sways := 0.0
 			for i in 120:
 				var pose := Joints.new()
-				Reactions.play(manner, pose, i / 60.0, 2.0, 0.5, true, true)
+				Reactions.play(manner, pose, i / 60.0, 2.0, Vector2(0.5, 0.0), true, true)
 				high = maxf(high, pose.hop)
 				sways = maxf(sways, maxf(absf(pose.chest_sway), absf(pose.tilt)))
 			jumps.append(high)

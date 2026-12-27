@@ -18,6 +18,8 @@ const CHIN := -0.6
 const BELLY := 0.09
 # From this chance on someone lands like a hero
 const HERO := 0.8
+# In radians, as an arm has to go around the head for what's high up
+const POINTS_OFF := 0.6
 
 # Does only one of all things, and that from its beginning
 class Fixed extends Takes:
@@ -46,6 +48,7 @@ func run() -> void:
 	_chin()
 	_belly()
 	_landings()
+	_points()
 
 func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
 	var is_at_head := false
@@ -111,6 +114,21 @@ func _landings() -> void:
 			lowest = minf(lowest, animal.paw_spot(false).y)
 		is_true(lowest > 0.1 if flies else absf(lowest) < 0.03, "%s: the lowest paw is %.1f cm up" % ["after flying" if flies else "after a fall", lowest * 100.0])
 		is_near(animal._fell, 0.0 if flies else 1.0, "how hard it is %s" % ("after flying" if flies else "after a fall"))
+		animal.free()
+
+# At what's up in the sky, and at what's on the ground, past the head
+func _points() -> void:
+	for at: Vector3 in [Vector3(1.0, 5.0, 4.0), Vector3(-4.0, 6.0, 1.0), Vector3(2.0, 0.6, 3.0), Vector3(-3.0, 0.3, 1.0)]:
+		var animal := _make("none", &"idle", 0)
+		for i in 40:
+			animal.notice = _notice(at, i * FRAME, &"points")
+			animal.update(_state(&"idle", &""), FRAME)
+		var is_left := at.x > 0.0
+		var shoulder := animal._chest * (animal._left_at if is_left else animal._right_at)
+		var arm := (animal._chest * _paw(animal, is_left) - shoulder).normalized()
+		var off := arm.angle_to(at - shoulder)
+		is_true(off < POINTS_OFF, "pointing at %s is %.2f rad off" % [at, off])
+		is_true(_out_of_head(animal, is_left, "none") > 0.03, "a paw that points at %s is %.1f cm out of the head" % [at, _out_of_head(animal, is_left, "none") * 100.0])
 		animal.free()
 
 # Waving right after a paw was at the head

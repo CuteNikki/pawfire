@@ -5,20 +5,26 @@ extends RefCounted
 ## How long it takes to begin and to end, in seconds.
 const EASES := 0.35
 const LEAST := 0.01
+## How far to the side, down and up an arm points, in radians, and how far aside it stays at least, for what's ahead and what's high up.
+const POINTS_ASIDE := 1.4
+const POINTS_DOWN := 0.5
+const POINTS_UP := 1.1
+const PAST_CHEST := 0.45
+const PAST_HEAD := 1.1
 
 ## Whether nobody trembles or starts, as the player asked for less motion.
 static var is_calm := false
 
 
-## Changes the pose of someone who stands or sits. `way` is where it is, in radians to their left, `time` for how long they have been
-## at it, and `lasts` for how long they will be, both in seconds.
-static func play(manner: StringName, pose: Joints, time: float, lasts: float, way: float, is_standing: bool, has_free_paws: bool) -> void:
+## Changes the pose of someone who stands or sits. `way` is where it is, in radians to their left and up, `time` for how long they
+## have been at it, and `lasts` for how long they will be, both in seconds.
+static func play(manner: StringName, pose: Joints, time: float, lasts: float, way: Vector2, is_standing: bool, has_free_paws: bool) -> void:
 	var much := Poses.held(0.0, lasts, time, EASES)
 	if much < LEAST: return
 	match manner:
 		&"leans": _lean(pose, much, is_standing)
 		&"points": _point(pose, time, much, way, has_free_paws)
-		&"waves": _wave(pose, time, much, way, has_free_paws)
+		&"waves": _wave(pose, time, much, way.x, has_free_paws)
 		&"hides": _hide(pose, time, lasts, has_free_paws)
 		&"backs off": _back_off(pose, time, lasts, is_standing, has_free_paws)
 		&"ducks": _duck(pose, time, much, is_standing, has_free_paws)
@@ -36,12 +42,20 @@ static func _lean(pose: Joints, much: float, is_standing: bool) -> void:
 
 
 ## The arm on that side goes there, with a paw that says it twice.
-static func _point(pose: Joints, time: float, much: float, way: float, has_free_paws: bool) -> void:
+static func _point(pose: Joints, time: float, much: float, way: Vector2, has_free_paws: bool) -> void:
 	if not has_free_paws: return
 	var up := much * Poses.smooth(0.15, 0.5, time)
 	var jabs := Poses.during(0.6, 0.95, time) + Poses.during(1.0, 1.35, time)
-	var side := clampf(absf(way), 0.0, 1.4)
-	_raise_arm(pose, way > 0.0, up, 0.55 + side * 0.65, -1.45 + side * 0.75 - jabs * 0.18)
+	# Seen from the chest, which may be turned and lean already
+	var side := 1.0 if way.x > 0.0 else -1.0
+	var ahead := clampf((way.x - pose.twist - pose.chest_twist) * side, 0.0, POINTS_ASIDE)
+	var high := clampf(way.y + pose.lean + pose.chest_lean, -POINTS_DOWN, POINTS_UP) - jabs * 0.18
+	var to := Vector3(sin(ahead) * cos(high), sin(high), cos(ahead) * cos(high))
+	# Past the head, which is wider than the shoulders
+	to.x = maxf(to.x, lerpf(PAST_CHEST, PAST_HEAD, Poses.smooth(0.0, POINTS_UP, high)))
+	to = to.normalized()
+	_raise_arm(pose, way.x > 0.0, up, asin(to.x), atan2(-to.z, -to.y))
+	pose.raised_stretch = maxf(pose.raised_stretch, up * Poses.WAVES_HIGH)
 	pose.hop += jabs * 0.012 * float(pose.rest == 0.0)
 
 

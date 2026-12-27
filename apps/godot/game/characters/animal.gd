@@ -117,8 +117,8 @@ const LOOK_BEHIND := 2.5
 const LOOK_UP := 0.4
 const LOOK_DOWN := 0.35
 const LOOK_LEAN := 0.07
-## An arm is up from here on, and all the way there, in radians, for `Joints.raised_stretch`.
-const ARM_UP := Vector2(0.9, 1.7)
+## An arm is up from here on, and all the way there, by how much of it goes up, for `Joints.raised_stretch`.
+const ARM_UP := Vector2(-0.62, 0.13)
 ## For what's high up, its chest leans back for this much of what its head can't do, and at most so far, in radians.
 const LOOK_BACK := 0.6
 const LOOK_BACK_MOST := 0.28
@@ -959,6 +959,8 @@ func _attend(to: Joints, still: bool) -> void:
 	var hands := snacking != null and snacking.hands
 	var eats := snacking != null and snacking.eats
 	var way := way_to(notice.at)
+	var eyes := head_place().origin
+	var down := atan2(eyes.y - notice.at.y, Vector2(notice.at.x - eyes.x, notice.at.z - eyes.z).length())
 	if absf(way) < LOOK_BEHIND:
 		# Whoever has something in its paws only turns its head
 		var free := still and ((not snacking and not fishing) or hands)
@@ -966,8 +968,6 @@ func _attend(to: Joints, still: bool) -> void:
 		var body := clampf(way * (LOOK_HANDS if hands else LOOK_CHEST), -most, most) if free else 0.0
 		var left := way - body - to.twist - to.chest_twist
 		var turned := clampf(left, -LOOK_HEAD, LOOK_HEAD)
-		var eyes := head_place().origin
-		var down := atan2(eyes.y - notice.at.y, Vector2(notice.at.x - eyes.x, notice.at.z - eyes.z).length())
 		var much := LOOK_EATING if eats else 1.0
 		to.chest_twist += body
 		to.look_turn += (turned - to.look_turn) * much
@@ -976,7 +976,7 @@ func _attend(to: Joints, still: bool) -> void:
 		_glance = left - turned
 	if still and notice.feeling in LEANING: to.chest_lean += LOOK_LEAN
 	var paws_free := not snacking and not fishing and not has_lamp
-	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, way, to.rest == 0.0, paws_free)
+	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, Vector2(way, -down), to.rest == 0.0, paws_free)
 	if notice.joy and still and not eats: Poses.rejoice(to, notice.time, notice.joy, to.rest == 0.0, paws_free)
 
 
@@ -1001,8 +1001,8 @@ func _apply() -> void:
 	_left_longer = pose.stretch
 	_right_longer = pose.stretch
 	if pose.raised_stretch:
-		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.left_arm)
-		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.right_arm)
+		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.left_arm) * cos(pose.left_arm_swing))
+		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.right_arm) * cos(pose.right_arm_swing))
 	_left_leg = _leg(1.0, pose.left_leg)
 	_right_leg = _leg(-1.0, pose.right_leg)
 
