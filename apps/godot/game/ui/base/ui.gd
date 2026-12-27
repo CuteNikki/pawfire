@@ -1,0 +1,34 @@
+class_name Ui
+# What everything in the interface goes by: how large the screen is, what the player plays with, light or dark. In pixels of the
+# page: a screen with small pixels has several for each of them.
+
+static var size := Vector2(1280, 720)
+# How many pixels of the screen there are to one of the page
+static var density := 1.0
+# What a phone has at its edges: left, top, right, bottom
+static var safe := Vector4.ZERO
+static var is_dark := false
+# &"keys", &"pad" or &"touch": what the player used last
+static var device := &"keys"
+# Whether the screen is made for fingers
+static var is_coarse := false
+static var text_scale := 1.0
+# Whether everything that comes and goes is there and gone at once
+static var is_calm := false
+static var root: UiRoot
+# What does what the player asks for: the game sets its own
+static var game := UiGame.new()
+
+# A phone, whichever way it's held
+static func is_small() -> bool: return size.x < 768 or size.y < 576
+# One that's held upright, or a window as narrow
+static func is_narrow() -> bool: return size.x < 768
+# Laptops, where long menus don't fit in one column
+static func is_low() -> bool: return size.y < 864
+
+static func color(name: StringName, alpha := 1.0) -> Color:
+	var found: Color = (UiColors.dark if is_dark else UiColors.light)[name]
+	return Color(found, found.a * alpha)
+
+# Plays one of the interface's own sounds
+static func sound(name: StringName) -> void: game.play_sound(name)
