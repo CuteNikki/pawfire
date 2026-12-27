@@ -16,6 +16,8 @@ const float SEEN_THROUGH = 0.5;
 // The color of whoever would put it there, linear, as a mesh of its own has none
 uniform vec3 own;
 #endif
+// Whether there are any lines: 1 or 0, as in the settings
+global uniform float lines;
 varying flat int kind;
 varying vec3 tint;
 
@@ -34,6 +36,7 @@ void vertex() {
 		// Upside down in this renderer, so it may be below 0
 		bool is_seen = LINE_WIDTH * abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y > 2.0 * THINNEST * away;
 		if (is_seen) VERTEX += NORMAL * LINE_WIDTH;
+		if (lines == 0.0) VERTEX = vec3(0.0);
 #endif
 	}
 }

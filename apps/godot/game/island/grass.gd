@@ -77,6 +77,8 @@ func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 		copies.custom_aabb = AABB(Vector3(-SQUARE / 2, -100, -SQUARE / 2), Vector3(SQUARE, 200, SQUARE))
 		levels.append(copies)
 	_lay(maps)
+	# Even if the camera stays where it is
+	looked_from = Vector3.INF
 	if pause.is_due(): await pause.over()
 
 # With all of them at the last level

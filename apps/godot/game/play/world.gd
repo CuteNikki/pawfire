@@ -185,7 +185,10 @@ func _follow_setting(name: StringName) -> void:
 		&"lamps": lamps.count = int(String(value))
 		&"plants": if scene: scene.nature.plants = value
 		&"particles": heaven.particles = Settings.SHARES[value]
-		&"clouds": heaven.clouds.visible = value
+		&"clouds": heaven.clouds.shown = value
+		&"outlines":
+			Animal.has_lines = value
+			RenderingServer.global_shader_parameter_set("lines", float(value))
 		&"animals": if scene:
 			scene.creatures.are_shown = value
 			scene.things.shows_animals = value

@@ -3,6 +3,7 @@ extends Node
 #   me: { x, z, y, yaw }     puts the player there, on the ground without a `y`
 #   camera: [[x, y, z], [x, y, z], fov]     holds the camera there, looking at the second, or null to let go of it
 #   settings: { season = "fall" }     as in game/ui/settings.gd
+#   settle: true     has the light, the weather and the season be there at once
 #   emote: "wave"
 #   look: { ... }     what the player looks like
 #   cast: [{ ... }]     more characters: see cast.gd. What their joints do is in `window.told` then.
@@ -63,6 +64,11 @@ func _do(what: Dictionary) -> void:
 	if what.has("join"):
 		world.session.update({ my_name = str(what.join) })
 		world.session.join()
+	if what.has("settle"):
+		var heaven := world.heaven
+		heaven.weather_now.started = false
+		heaven.season_now.started = false
+		heaven.daylight.started = false
 	if what.has("emote"): world.player.emote(StringName(str(what.emote)))
 	if what.has("turn"):
 		world.orbit.yaw = what.turn[0]

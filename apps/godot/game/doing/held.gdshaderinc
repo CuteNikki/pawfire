@@ -17,6 +17,8 @@ const vec3 INK = vec3(0.02415763, 0.01444384, 0.02955684);
 uniform vec3 palette[12];
 // How wide the line is, in the size of the shape
 uniform float line = 0.0066;
+// Whether there are any lines: 1 or 0, as in the settings
+global uniform float lines;
 // What the fire did to it, outside and where it was bitten into, and how much it shines by itself
 uniform vec3 browned = vec3(1.0);
 uniform vec3 browned_inside = vec3(1.0);
@@ -134,6 +136,7 @@ void vertex() {
 	VERTEX.yz = middle + vec2(VERTEX.y * c - VERTEX.z * s, VERTEX.y * s + VERTEX.z * c);
 	NORMAL.yz = vec2(NORMAL.y * c - NORMAL.z * s, NORMAL.y * s + NORMAL.z * c);
 #endif
+	if (lines == 0.0 && (kind == LINE || kind == LACE_LINE)) VERTEX = vec3(0.0);
 }
 
 void fragment() {

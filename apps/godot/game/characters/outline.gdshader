@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 // The drawn line around a character: the same shape a little bigger and inside out. In folds it gets thinner.
 #include "res://game/light.gdshaderinc"
+// Whether there are any lines: 1 or 0, as in the settings
+global uniform float lines;
 const float WIDTH = 0.011;
 const vec3 INK = vec3(0.02416, 0.01444, 0.02956);
 
@@ -22,5 +24,6 @@ void vertex() {
 	vec4 further = PROJECTION_MATRIX * (seen - vec4(0.0, 0.0, behind, 0.0));
 	POSITION = PROJECTION_MATRIX * seen;
 	POSITION.z = further.z / further.w * POSITION.w;
+	if (lines == 0.0) POSITION = vec4(0.0);
 }
 void fragment() { ALBEDO = screen(mix(INK, haze_color, smoothstep(haze_near, haze_far, -VERTEX.z))); }

@@ -15,6 +15,7 @@ var world: World
 var soundscape: Soundscape
 var bridge: SessionBridge
 var ui: GameUi
+var grading := Grading.new()
 var _curtain := ColorRect.new()
 
 func _ready() -> void:
@@ -25,6 +26,7 @@ func _ready() -> void:
 	soundscape = Soundscape.new(session)
 	world.voice = soundscape.voice
 	add_child(world)
+	add_child(grading)
 	add_child(soundscape)
 	bridge = SessionBridge.new(session)
 	Ui.game = PawfireGame.new(session, world)
@@ -71,6 +73,7 @@ func _add_layer(at: int, parts: Array) -> void:
 
 func _follow_setting(setting: StringName) -> void:
 	match setting:
+		&"brightness", &"colors": grading.follow()
 		&"frames":
 			var limit: StringName = Settings.of(&"frames")
 			Engine.max_fps = 0 if limit == &"all" else int(String(limit))
