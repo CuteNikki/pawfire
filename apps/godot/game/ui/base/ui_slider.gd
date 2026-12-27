@@ -15,9 +15,9 @@ func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	size_flags_vertical = SIZE_SHRINK_CENTER
 	custom_minimum_size = Vector2(60, 26)
-	# The wheel is for the page
+	# The wheel is for the page, which gets it anyway. Fingers aren't, or it would scroll along with them.
 	scrollable = false
-	mouse_filter = MOUSE_FILTER_PASS
+	mouse_filter = MOUSE_FILTER_STOP
 	value_changed.connect(func(next: float) -> void:
 		picked.emit(next)
 		Ui.sound(&"tick"))
