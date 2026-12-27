@@ -65,6 +65,11 @@ var voice: Voice:
 var portraits := Portraits.new()
 var finds := FindPictures.new()
 var maps := IslandMaps.new()
+# How many pixels the 3D picture has in one of the page: lines as thin as on other screens would only flicker on fine ones
+var fineness := 1.0:
+	set(value):
+		fineness = value
+		if scene: scene.things.set_fineness(value)
 
 # Those who are here but not to be seen yet, the closest first
 var _waiting: Array[Dictionary] = []
@@ -130,6 +135,7 @@ func travel(size: String, seed_number: int) -> void:
 	await next.make(land, lamps, season_seen(), tell)
 	var before := scene
 	scene = next
+	scene.things.set_fineness(fineness)
 	Here.settle(land)
 	if before: before.queue_free()
 	next.visible = true
