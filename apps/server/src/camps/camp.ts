@@ -5,10 +5,12 @@ import {
   CAMPFIRE,
   canThrow,
   CAST_REACH,
+  changedByHelper,
   changeSky,
   COOK_REACH,
   correctSky,
   DistanceBudget,
+  editsBetween,
   EVERYONES_CAMP,
   hasFish,
   hasSnow,
@@ -23,6 +25,7 @@ import {
   mayHit,
   OFFER_TIME,
   openSky,
+  partsOf,
   pickCatch,
   shiftSky,
   tablesOn,
@@ -31,6 +34,8 @@ import {
   turnSeason,
   type CampAbout,
   type CampDetails,
+  type CampEdit,
+  type CampRank,
   type ClientEvent,
   type Dance,
   type Food,
@@ -52,6 +57,8 @@ import { Tables } from './tables';
 
 interface Member {
   player: Player;
+  /** Their account, as far as it was known when they came. */
+  account: string | null;
   /** Whether they can change what the camp is like. */
   mayChange: boolean;
   /** Whether nobody sees them, and whether they fly, for those who look after the game. */
@@ -87,6 +94,12 @@ const LOOKS = { most: 10, window: 5000 };
 const SNOW = { most: 8, window: 5000 };
 /** A reel that comes this late may only have been slow to get here, in ms. */
 const SLACK = 300;
+
+/** Who changes something: a player who is there, or its owner from somewhere else. */
+export interface Editor {
+  player: string | null;
+  account: string | null;
+}
 
 /** Whose camp it is: an account's, nobody's, or anyone's on a server without accounts. */
 export type Owner = { account: string } | 'nobody' | 'anyone';
@@ -143,6 +156,8 @@ export class Camp {
   sky: Sky;
   /** Hears when its owner has turned the voice chat on. */
   onVoice: () => void = () => {};
+  /** Hears what someone has changed. */
+  onEdit: (by: Editor, edits: CampEdit[]) => void = () => {};
 
   /** `now` is a clock in ms and `today` a calendar, which tests replace. */
   constructor(
@@ -151,6 +166,8 @@ export class Camp {
     private today: () => Date = () => new Date(),
     public about: CampAbout = EVERYONES_CAMP,
     private owner: Owner = 'anyone',
+    /** The accounts of those its owner has picked to help. */
+    private campModerators = new Set<string>(),
   ) {
     this.sky = openSky(this.time, this.today(), this.random);
   }
@@ -176,10 +193,21 @@ export class Camp {
 
   /** For its owner, who may be somewhere else. */
   change(details: CampDetails | null, changes: readonly SkyChange[]) {
-    if (details) this.decide(details);
-    if (!changes.length) return;
-    this.sky = changes.reduce((sky, change) => changeSky(sky, change, this.time, this.today()), this.sky);
-    this.broadcast({ type: 'camp', ...this.skyParts });
+    this.note({ player: null, account: this.ownedBy }, (now) => {
+      if (details) this.decide({ ...this.about, ...details });
+      if (!changes.length) return;
+      this.sky = changes.reduce((sky, change) => changeSky(sky, change, now, this.today()), this.sky);
+      this.broadcast({ type: 'camp', ...this.skyParts });
+    });
+  }
+
+  /** Changes something, and tells what is different then. */
+  private note(by: Editor, change: (now: number) => void) {
+    const now = this.time;
+    const before = partsOf(this.about, this.sky, now);
+    change(now);
+    const edits = editsBetween(before, partsOf(this.about, this.sky, now));
+    if (edits.length) this.onEdit(by, edits);
   }
 
   /** Its island, which takes a moment to make, and nobody needs before someone is there. */
@@ -195,10 +223,10 @@ export class Camp {
   }
 
   /** What its owner wants it to be like. On another island, everyone starts at the fire. */
-  private decide(details: CampDetails) {
-    const isMoved = details.seed !== this.about.seed || details.island !== this.about.island;
+  private decide(about: CampAbout) {
+    const isMoved = about.seed !== this.about.seed || about.island !== this.about.island;
     const { voice } = this.about;
-    this.about = { ...this.about, ...details };
+    this.about = about;
     if (isMoved) {
       this.island = this.games = null;
       this.fires.clear();
@@ -260,6 +288,29 @@ export class Camp {
     return account !== null && this.ownedBy === account;
   }
 
+  /** What an account is there, if it's more than a visitor. */
+  rankOf(account: string | null): CampRank | null {
+    if (account === null) return null;
+    return this.isOwnedBy(account) ? 'owner' : this.campModerators.has(account) ? 'camp-moderator' : null;
+  }
+
+  /** Someone helps the owner from now on, or doesn't anymore. Whoever it is hears that in another way. */
+  setCampModerator(account: string, on: boolean) {
+    if (on) this.campModerators.add(account);
+    else this.campModerators.delete(account);
+    for (const { player, account: theirs } of this.members.values()) {
+      if (theirs !== account) continue;
+      player.isCampModerator = on;
+      this.broadcast({ type: 'camp-moderator', id: player.id, on }, player.id);
+    }
+  }
+
+  /** The account of its owner is gone, so it's nobody's. Tells who has helped them. */
+  giveUp() {
+    this.owner = 'nobody';
+    return [...this.campModerators];
+  }
+
   /** Its owner can change it, and developers can change the one that belongs to nobody. */
   private mayChange(isOwner: boolean, role: Role | null) {
     return isOwner || this.owner === 'anyone' || (this.owner === 'nobody' && role === 'developer');
@@ -283,6 +334,7 @@ export class Camp {
       number: this.freeNumber(),
       name: event.name,
       isOwner,
+      isCampModerator: this.rankOf(account) === 'camp-moderator',
       role,
       look: event.look,
       pose,
@@ -300,6 +352,7 @@ export class Camp {
     if (!hidden) this.broadcast({ type: 'joined', player });
     this.members.set(id, {
       player,
+      account,
       mayChange,
       hidden,
       flies: false,
@@ -473,14 +526,20 @@ export class Camp {
       case 'weather':
       case 'season':
       case 'rule':
-        if (!member.mayChange || !member.emotes.take(this.now())) return;
-        this.sky = changeSky(this.sky, event, this.time, this.today());
-        this.broadcast(this.changed(id, event));
+        if (!(member.mayChange || player.isCampModerator) || !member.emotes.take(this.now())) return;
+        this.note({ player: id, account: member.account }, (now) => {
+          this.sky = changeSky(this.sky, event, now, this.today());
+          this.broadcast(this.changed(id, event));
+        });
         return;
       case 'details':
         // The one that's always there stays what it is
-        if (!player.isOwner || !member.emotes.take(this.now())) return;
-        this.decide(event.details);
+        if (!(player.isOwner || player.isCampModerator) || !member.emotes.take(this.now())) return;
+        this.note({ player: id, account: member.account }, () =>
+          this.decide(
+            player.isOwner ? { ...this.about, ...event.details } : changedByHelper(this.about, event.details),
+          ),
+        );
         return;
       case 'cast':
         this.cast(member, event.at);

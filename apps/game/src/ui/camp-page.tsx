@@ -1,17 +1,20 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { campHere } from '@/camp-team';
 import { inviteTo } from '@/camps';
 import { Button } from '@/components/ui/button';
 import type { Session } from '@/session';
-import { useStore } from '@/store';
+import { campRank, useStore } from '@/store';
 
 import { CampDetails } from './camp-details';
+import { CampModerators } from './camp-moderators';
 import { SkySettings } from './camp-settings';
+import { CampHistory } from './history';
 import { IslandPicker } from './island-picker';
 import { KeptOutList } from './kept-out';
+import { Panels } from './panels';
 import { Rows, WideRow } from './rows';
-import { Panels } from './settings';
 
 /** How long it says so after copying, in ms. */
 const COPIED = 2000;
@@ -52,9 +55,12 @@ export function Invite({ code }: { code: string }) {
   );
 }
 
-/** About the camp the player is at. Its owner changes it here. */
+/** About the camp the player is at. Its owner changes it here, and camp moderators some of it. */
 export function CampPage({ session }: { session: Session }) {
   const camp = useStore((state) => state.camp);
+  const rank = useStore(campRank);
+  /** Older servers have neither camp moderators nor a history. */
+  const isNew = useStore(({ players, you }) => (you && players[you]?.isCampModerator !== undefined) || false);
   if (!camp) return null;
   const { about, mayChange } = camp;
 
@@ -64,13 +70,13 @@ export function CampPage({ session }: { session: Session }) {
     </SkySettings>
   );
   const invite = about.code && <Invite code={about.code} />;
-  if (!mayChange) {
+  if (!mayChange && !rank) {
     return (
       <div className='grid gap-4'>
         {invite}
         <p>
           {about.code
-            ? 'Bring your friends along with an invite. Only the owner can change this camp, or its time and weather.'
+            ? 'Bring your friends along with an invite. Only the owner and the camp moderators can change this camp, or its time and weather.'
             : 'The big island belongs to everyone, so nobody can change it. To decide on the time, the weather and who can come, make a camp of your own in Menu > Other camps.'}
         </p>
       </div>
@@ -78,6 +84,17 @@ export function CampPage({ session }: { session: Session }) {
   }
   // On a server without accounts, there's only the sky to change
   if (!about.code) return <Panels panels={[{ name: 'Time and weather', content: sky }]} />;
+  const address = campHere();
+  const island = {
+    name: 'Island',
+    content: (
+      <IslandPicker
+        key={`${about.island} ${about.seed}`}
+        picked={about}
+        onChange={(picked) => session.changeDetails({ ...about, ...picked })}
+      />
+    ),
+  };
   return (
     <Panels
       panels={[
@@ -86,22 +103,26 @@ export function CampPage({ session }: { session: Session }) {
           content: (
             <>
               {invite}
-              <CampDetails details={about} onChange={(details) => session.changeDetails(details)} />
+              <CampDetails
+                details={about}
+                isOwner={rank === 'owner'}
+                onChange={(details) => session.changeDetails(details)}
+              />
             </>
           ),
         },
+        ...(rank === 'owner' ? [island] : []),
+        { name: 'Time and weather', short: 'Weather', content: sky },
         {
-          name: 'Island',
+          name: 'People',
           content: (
-            <IslandPicker
-              key={`${about.island} ${about.seed}`}
-              picked={about}
-              onChange={(picked) => session.changeDetails({ ...about, ...picked })}
-            />
+            <>
+              {isNew && <CampModerators camp={address} name={about.name} isHere />}
+              <KeptOutList camp={address} />
+            </>
           ),
         },
-        { name: 'Time and weather', content: sky },
-        { name: 'Kept out', content: <KeptOutList /> },
+        ...(isNew ? [{ name: 'History', content: <CampHistory camp={address} /> }] : []),
       ]}
     />
   );

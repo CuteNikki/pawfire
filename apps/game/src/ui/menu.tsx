@@ -81,7 +81,7 @@ function List({
           <Entry
             {...opens('moderation')}
             icon={<Shield />}
-            title='Moderation'
+            title='Game moderation'
             status={reports ? count(reports, 'open report') : 'Players, bans and tools'}
             asks={reports > 0}
           />

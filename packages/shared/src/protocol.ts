@@ -85,6 +85,8 @@ export interface Player {
   name: string;
   /** Whether the camp is theirs. */
   isOwner: boolean;
+  /** Whether its owner has picked them to help with it. Older servers don't know. */
+  isCampModerator?: boolean;
   /** Whether they look after the whole game. */
   role: Role | null;
   look: Look;
@@ -315,6 +317,13 @@ export type ServerEvent =
   | { type: 'correct'; pose: Pose; by?: string; look?: Look }
   /** Someone looks after the game, or doesn't anymore. They hear themselves what it lets them do, and whether a developer has just decided it. */
   | { type: 'role'; id: string; role: Role | null; mayChange?: boolean; isNew?: boolean }
+  /** For those who look after the game: someone does so as well from now on, or doesn't anymore, as a developer decided. */
+  | { type: 'game-moderator'; on: boolean; name: string; look: Look | null; by: string }
+  /**
+   * Someone helps the owner with the camp, or doesn't anymore. They hear themselves what the camp is called, also when
+   * they are somewhere else, without an `id` then.
+   */
+  | { type: 'camp-moderator'; id: string | null; on: boolean; camp?: string }
   /** Whether nobody sees them, and whether they can fly. */
   | { type: 'ghost'; hidden: boolean; flying: boolean }
   /** What they can't do for now. */

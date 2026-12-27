@@ -1,5 +1,5 @@
 import { ArrowLeft, type LucideIcon } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { isForInterface } from '@/game/controls';
 import { codeOf, type Action } from '@/keys';
@@ -8,6 +8,8 @@ import { pad } from '@/pad';
 import { useMenuSound } from '@/sound/interface';
 import { sounds } from '@/sound/sounds';
 import { useStore } from '@/store';
+
+import { closerFor, INNER, type Box } from './wheel-layout';
 
 interface Look {
   label: string;
@@ -33,7 +35,6 @@ export const groupOf = <Id extends string>(
 
 const SIZE = 304;
 const OUTER = SIZE / 2;
-const INNER = 46;
 /** How far from the middle the labels are, and the keys that do the same: at the edge, as on a clock. */
 const LABELS = 96;
 const KEYS = OUTER - 13;
@@ -103,7 +104,6 @@ export function Wheel<Id extends string>(props: Props<Id>) {
   const settledAt = useRef(0);
   const angle = (Math.PI * 2) / slices.length;
   const holdCode = useStore((state) => state.settings.keys[holdKey]);
-  const hasKeys = useStore((state) => state.device === 'keys');
 
   /** The slice in a direction from the middle, if it can be picked. */
   const sliceAt = (dx: number, dy: number) => {
@@ -312,35 +312,16 @@ export function Wheel<Id extends string>(props: Props<Id>) {
             </Fragment>
           ))}
         </svg>
-        {slices.map((slice, i) => {
-          const { id, label, icon: Icon, disabled } = slice;
-          const [x, y] = point(i * angle, LABELS);
-          const [keyX, keyY] = point(i * angle, KEYS - LABELS);
-          return (
-            <button
-              key={id}
-              type='button'
-              disabled={disabled}
-              aria-keyshortcuts={String(i + 1)}
-              aria-haspopup={'slices' in slice || undefined}
-              className={`absolute flex size-16 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm leading-tight font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${id === pointed ? 'text-primary-foreground' : ''}`}
-              style={{ left: OUTER + x, top: OUTER + y }}
-              onClick={() => pick(slice)}
-            >
-              <Icon className='size-6 shrink-0' aria-hidden />
-              {label}
-              {hasKeys && (
-                <kbd
-                  aria-hidden
-                  className={`absolute top-1/2 left-1/2 rounded-sm border px-1 font-sans text-xs ${id === pointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
-                  style={{ transform: `translate(-50%, -50%) translate(${keyX}px, ${keyY}px)` }}
-                >
-                  {i + 1}
-                </kbd>
-              )}
-            </button>
-          );
-        })}
+        {slices.map((slice, i) => (
+          <SliceButton
+            key={slice.id}
+            slice={slice}
+            index={i}
+            angle={i * angle}
+            isPointed={slice.id === pointed}
+            onPick={() => pick(slice)}
+          />
+        ))}
         {(group || children) && (
           <div
             // Without a cursor there's nothing to hover over it
@@ -352,6 +333,69 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         )}
       </fieldset>
     </div>
+  );
+}
+
+interface SliceProps {
+  slice: Entry<string>;
+  index: number;
+  angle: number;
+  isPointed: boolean;
+  onPick: () => void;
+}
+
+/** What's on a slice, and the key that does the same. */
+function SliceButton({ slice, index, angle, isPointed, onPick }: SliceProps) {
+  const { label, icon: Icon, disabled } = slice;
+  const hasKeys = useStore((state) => state.device === 'keys');
+  const words = useRef<HTMLSpanElement>(null);
+  const key = useRef<HTMLElement>(null);
+  /** How far a long name is towards the middle, away from the key. */
+  const [closer, setCloser] = useState(0);
+
+  useLayoutEffect(() => {
+    const wheel = words.current?.closest('fieldset')?.getBoundingClientRect();
+    if (!words.current || !key.current || !wheel) return;
+    // It may still be popping up
+    const scale = wheel.width / SIZE;
+    const way = point(angle, 1);
+    const boxOf = ({ left, top, right, bottom }: DOMRect, moved = 0): Box => ({
+      left: (left - wheel.left) / scale - OUTER + way[0] * moved,
+      top: (top - wheel.top) / scale - OUTER + way[1] * moved,
+      right: (right - wheel.left) / scale - OUTER + way[0] * moved,
+      bottom: (bottom - wheel.top) / scale - OUTER + way[1] * moved,
+    });
+    const lines = [...words.current.getClientRects()].map((line) => boxOf(line, closer));
+    setCloser(closerFor(lines, boxOf(key.current.getBoundingClientRect()), way));
+  }, [label, angle, hasKeys, closer]);
+
+  const [x, y] = point(angle, LABELS - closer);
+  const [keyX, keyY] = point(angle, KEYS - LABELS + closer);
+  return (
+    <button
+      type='button'
+      disabled={disabled}
+      aria-keyshortcuts={String(index + 1)}
+      aria-haspopup={'slices' in slice || undefined}
+      className={`absolute flex size-16 -translate-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-sm leading-tight font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 ${isPointed ? 'text-primary-foreground' : ''}`}
+      style={{ left: OUTER + x, top: OUTER + y }}
+      onClick={onPick}
+    >
+      <Icon className='size-6 shrink-0' aria-hidden />
+      <span>
+        <span ref={words}>{label}</span>
+      </span>
+      {hasKeys && (
+        <kbd
+          ref={key}
+          aria-hidden
+          className={`absolute top-1/2 left-1/2 rounded-sm border px-1 font-sans text-xs ${isPointed ? 'border-primary-foreground/50' : 'border-input bg-muted text-muted-foreground'}`}
+          style={{ transform: `translate(-50%, -50%) translate(${keyX}px, ${keyY}px)` }}
+        >
+          {index + 1}
+        </kbd>
+      )}
+    </button>
   );
 }
 

@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 
 import { randomLook } from './looks';
-import { MAX_CHAT_LENGTH, parseClientEvent } from './protocol';
-import { cleanText } from './text';
+import { isNameOf } from './moderation';
+import { MAX_CHAT_LENGTH, MAX_NAME_LENGTH, parseClientEvent } from './protocol';
+import { cleanText, shorten } from './text';
 
 const parse = (event: unknown) => parseClientEvent(JSON.stringify(event));
 const pose = { x: 1, y: 2, z: 3, yaw: 0, speed: 0, grounded: true };
@@ -133,4 +134,7 @@ test('cleans text without breaking emoji', () => {
   expect(cleanText('a\n\n b\u202e\tc', 20)).toBe('a b c');
   expect(cleanText('👩‍🍳 soup', 20)).toBe('👩‍🍳 soup');
   expect([...cleanText('🔥'.repeat(500), MAX_CHAT_LENGTH)].length).toBe(MAX_CHAT_LENGTH);
+  // What someone types can be as long as their name
+  const name = cleanText('🔥'.repeat(30), MAX_NAME_LENGTH);
+  expect(isNameOf(name, shorten(name + 'a', MAX_NAME_LENGTH))).toBe(true);
 });

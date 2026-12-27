@@ -15,12 +15,16 @@ import {
 
 import type { Visitor } from '../accounts/accounts';
 import { Camp } from '../camps/camp';
-import type { Camps } from '../camps/camps';
+import { CampHistory } from '../camps/camp-history';
+import { CampStore } from '../camps/camp-store';
+import { Camps } from '../camps/camps';
+import { Team } from '../camps/team';
 import { openDatabase } from '../database';
 import { Doors } from './kept-out';
 import { Moderation, type Person } from './moderation';
 import { ModerationStore } from './moderation-store';
 import { moderationRoutes } from './routes';
+import { sendSlowly } from './slowly';
 
 /** These need a database of their own, which they empty: see the README. */
 const url = Bun.env['TEST_DATABASE_URL'];
@@ -55,7 +59,7 @@ describe.skipIf(!url)('moderation', () => {
   let annas: Camp;
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
     await database.get();
   });
   const start = async () => {
@@ -67,9 +71,12 @@ describe.skipIf(!url)('moderation', () => {
     await Bun.sleep(20);
   };
   beforeEach(async () => {
+    // What the last test did may still be written down
+    await Bun.sleep(100);
     await sql`DELETE FROM accounts`;
     await sql`DELETE FROM measures`;
     await sql`DELETE FROM reports`;
+    await sql`DELETE FROM staff_actions`;
     for (const [name, id] of Object.entries(people))
       await sql`
         INSERT INTO accounts (id, discord_id, save, is_moderator)
@@ -83,6 +90,11 @@ describe.skipIf(!url)('moderation', () => {
     await Promise.all([database.close(), sql.close()]);
   });
 
+  /** Those who look after a camp, with a server that has just started. */
+  const teamOf = () => {
+    const camps = new Camps(new CampStore(database), true, () => clock.now);
+    return { camps, team: new Team(camps, new CampStore(database), new CampHistory(database), moderation) };
+  };
   const visitorOf = (who: Who): Visitor => ({ id: people[who], discordId: `discord ${who}`, role: roles[who] ?? null });
   const person = (who: Who | 'guest', more: Partial<Person> = {}): Person => ({
     player: crypto.randomUUID(),
@@ -427,75 +439,233 @@ describe.skipIf(!url)('moderation', () => {
     expect(await look()).toBe(false);
   });
 
-  test('developers pick moderators, who can start right away', async () => {
-    visit('dev');
+  test('developers pick game moderators by name, who can start right away', async () => {
+    const dev = visit('dev');
+    const mod = visit('mod');
     const anna = visit('anna');
     visit('guest');
-    expect(await moderation.appoint('guest')).toBe(false);
-    expect(await moderation.appoint('anna')).toBe(true);
+    const pick = (by: Who, player: string, name: string) => moderation.pickGameModerator(visitorOf(by), player, name);
+    expect(await pick('dev', 'guest', 'guest')).toBe('guest');
+    expect(await pick('dev', 'nobody', 'nobody')).toBe('gone');
+    for (const name of ['', ' ', 'ann', 'ben']) expect(await pick('dev', 'anna', name)).toBe('name');
+    for (const who of ['mod', 'anna', 'ben'] as const) expect(await pick(who, 'anna', 'anna')).toBe('forbidden');
+    expect(await store.isGameModerator('discord anna')).toBe(false);
+
+    expect(await pick('dev', 'anna', ' Anna ')).toBe('done');
     expect(anna.heard.slice(-2)).toMatchObject([
       { type: 'role', role: 'moderator', mayChange: false, isNew: true },
       { type: 'reports' },
     ]);
-    expect((await moderation.answer(visitorOf('dev'))).moderators.map(({ name }) => name)).toEqual(['mod', 'anna']);
-    await moderation.setModerator(people.anna, false);
+    // Everyone else who looks after the game hears of it
+    for (const { heard } of [dev, mod])
+      expect(heard.at(-1)).toMatchObject({ type: 'game-moderator', on: true, name: 'anna', by: 'dev' });
+    const { moderators, playing } = await moderation.answer(visitorOf('dev'));
+    expect(moderators.map(({ name }) => name)).toEqual(['mod', 'anna']);
+    // Two of them may have the same name, the same look and be at the same camp
+    const [{ at }] = (await sql`SELECT created_at AS at FROM accounts WHERE id = ${people.anna}`) as [{ at: Date }];
+    expect(playing.find(({ name }) => name === 'anna')?.since).toBe(at.getTime());
+    expect(playing.find(({ name }) => name === 'guest')).not.toHaveProperty('since');
+    const forMods = (await moderation.answer(visitorOf('mod'))).playing;
+    expect(forMods.some((one) => 'since' in one)).toBe(false);
+    expect(await moderation.dropGameModerator(visitorOf('mod'), people.anna)).toBe(false);
+    expect(await store.isGameModerator('discord anna')).toBe(true);
+    expect(await moderation.dropGameModerator(visitorOf('dev'), people.anna)).toBe(true);
     expect(anna.heard.at(-1)).toMatchObject({ type: 'role', role: null });
-    expect(await store.isModerator('discord anna')).toBe(false);
+    expect(mod.heard.at(-1)).toMatchObject({ type: 'game-moderator', on: false, name: 'anna', by: 'dev' });
+    expect(await store.isGameModerator('discord anna')).toBe(false);
+
+    // In the menu they are nothing anymore, either
+    const heard: ServerEvent[] = [];
+    moderation.wait({ ...person('mod'), send: (event) => void heard.push(event), close: () => {} });
+    await moderation.dropGameModerator(visitorOf('dev'), people.mod);
+    await pick('dev', 'anna', 'anna');
+    expect(heard.map(({ type }) => type)).toEqual(['bars']);
+  });
+
+  test('making someone what they are already is nothing to write down', async () => {
+    visit('dev');
+    const mod = visit('mod');
+    visit('anna');
+    const pick = () => moderation.pickGameModerator(visitorOf('dev'), 'anna', 'anna');
+    const drop = (who: Who) => moderation.dropGameModerator(visitorOf('dev'), people[who]);
+    await drop('ben');
+    expect(await Promise.all([pick(), pick()])).toEqual(['done', 'done']);
+    await Promise.all([drop('anna'), drop('anna')]);
+    await Bun.sleep(100);
+    const actions = (await moderation.history(null, '', null)).events.map(({ action }) => action);
+    expect(actions).toEqual(['drop-game-moderator', 'pick-game-moderator']);
+    expect(mod.heard.filter(({ type }) => type === 'game-moderator').length).toBe(2);
+  });
+
+  test('what those who look after the game do is kept, once', async () => {
+    const dev = visit('dev');
+    visit('mod');
+    visit('anna');
+    const read = async (...asked: Partial<Parameters<Moderation['history']>>) => {
+      // Some of it is written down on the side
+      await Bun.sleep(100);
+      return moderation.history(asked[0] ?? null, asked[1] ?? '', asked[2] ?? null);
+    };
+    const actions = async (...asked: Parameters<typeof read>) =>
+      (await read(...asked)).events.map(({ action }) => action);
+
+    visit('ben');
+    await act('mod', 'ben', 'chat', 24);
+    const [ban] = (await moderation.answer(visitorOf('mod'))).measures;
+    await moderation.lift(visitorOf('dev'), ban?.id ?? '');
+    expect(await moderation.report(people.anna, 'ben', { reason: 'spam', note: 'Too much' })).toBe('done');
+    const [report] = (await moderation.answer(visitorOf('mod'))).reports;
+    expect(await actions()).toEqual(['lift', 'measure']);
+    await moderation.handleReport(visitorOf('mod'), report?.id ?? '');
+    moderation.handle('mod', { type: 'announce', text: 'Not for moderators' });
+    moderation.handle('dev', { type: 'announce', text: 'The server restarts soon' });
+    await read();
+    await moderation.pickGameModerator(visitorOf('dev'), 'anna', 'anna');
+    await read();
+    await moderation.dropGameModerator(visitorOf('dev'), people.anna);
+    const { events, next } = await read();
+    expect(next).toBeNull();
+    expect(events).toMatchObject([
+      { action: 'drop-game-moderator', by: 'dev', whom: { name: 'anna' } },
+      { action: 'pick-game-moderator', by: 'dev', whom: { name: 'anna' } },
+      { action: 'announce', by: 'dev', whom: null, note: 'The server restarts soon' },
+      { action: 'report', by: 'mod', whom: { name: 'ben', isGuest: false }, reason: 'spam', note: 'Too much' },
+      { action: 'lift', by: 'dev', measure: 'chat', whom: { name: 'ben' } },
+      { action: 'measure', by: 'mod', measure: 'chat', whom: { name: 'ben' }, reason: 'insults' },
+    ]);
+    expect(events[5]?.until).toBeGreaterThan(clock.now);
+    // Measures and reports are only where they always were
+    const [kept] = await sql`SELECT count(*)::int AS count FROM staff_actions`;
+    expect(kept).toEqual({ count: 3 });
+
+    expect(await actions('players')).toEqual(['lift', 'measure']);
+    expect(await actions('reports')).toEqual(['report']);
+    expect(await actions('others')).toEqual(['drop-game-moderator', 'pick-game-moderator', 'announce']);
+    expect(await actions(null, 'BEN')).toEqual(['report', 'lift', 'measure']);
+    expect(await actions('players', 'dev')).toEqual(['lift']);
+    expect(await actions(null, '%')).toEqual([]);
+
+    // Being unseen is one visit, however often they show themselves in between
+    const hide = (hidden: boolean) => moderation.handle('dev', { type: 'ghost', hidden });
+    for (const hidden of [true, true, false, true]) hide(hidden);
+    expect(dev.types()).toContain('ghost');
+    expect((await read('unseen')).events).toMatchObject([{ action: 'unseen', by: 'dev', camp: "Everyone's camp" }]);
+    hide(false);
+    clock.now += 11 * 60_000;
+    moderation.goOn();
+    hide(true);
+    expect(await actions('unseen')).toEqual(['unseen', 'unseen']);
+
+    // Names stay after an account is gone, as they do on the other tabs
+    await sql`DELETE FROM accounts WHERE id = ${people.dev}`;
+    expect((await read('others')).events[0]).toMatchObject({ by: 'dev' });
+    await sql`UPDATE staff_actions SET created_at = now() - interval '366 days' WHERE action = 'announce'`;
+    await store.clean();
+    expect(await actions('others')).toEqual(['drop-game-moderator', 'pick-game-moderator']);
+  });
+
+  test("nothing vanishes from what was changed at everyone's camp by changing it back", async () => {
+    visit('dev');
+    const change = (before: string, after: string) => moderation.noteEdits('dev', [{ what: 'weather', before, after }]);
+    change('clear', 'storm');
+    change('storm', 'clear');
+    const { events } = await moderation.history(null, '', null);
+    expect(events).toMatchObject([
+      {
+        action: 'edit',
+        by: 'dev',
+        edits: [
+          { what: 'weather', before: 'clear', after: 'storm' },
+          { what: 'weather', before: 'storm', after: 'clear' },
+        ],
+      },
+    ]);
+  });
+
+  test('a long history comes in parts, with nothing twice or left out', async () => {
+    // Many of them at the very same time
+    await sql`
+      INSERT INTO staff_actions (id, action, taken_by, note, edits, created_at)
+      SELECT gen_random_uuid(), 'announce', 'dev', 'Number ' || n, '[]', now() - make_interval(secs => n / 10)
+      FROM generate_series(1, 120) n`;
+    const seen: string[] = [];
+    const sizes: number[] = [];
+    for (let before: string | null = null; ;) {
+      const part = await moderation.history(null, '', before);
+      seen.push(...part.events.map(({ id }) => id));
+      sizes.push(part.events.length);
+      if (!part.next) break;
+      before = part.next;
+    }
+    expect(sizes).toEqual([50, 50, 20]);
+    expect(new Set(seen).size).toBe(120);
   });
 
   test('owners send others out of their camp, and keep them out', async () => {
-    const doors = new Doors(database, moderation, () => clock.now);
+    const { team, camps } = teamOf();
+    const doors = new Doors(database, moderation, team, () => clock.now);
+    await camps.create(people.anna, details, []);
+    const place = await team.placeOf(people.anna, null);
+    if (!place) throw new Error('She has just made it');
+    const annas = place.camp;
     visit('anna', annas);
     visit('mod', annas);
     const ben = visit('ben', annas, { browser: 'bens' });
     const guest = visit('guest', annas, { browser: 'guests' });
-    expect(await doors.sendOut(people.ben, annas, 'guest', false)).toBe('gone');
-    expect(await doors.sendOut(people.anna, annas, 'anna', false)).toBe('gone');
-    expect(await doors.sendOut(people.anna, annas, 'mod', false)).toBe('staff');
-    expect(await doors.sendOut(people.anna, annas, 'guest', false)).toBe('done');
+    expect(await team.placeOf(people.ben, null)).toBeNull();
+    expect(await team.placeOf(people.ben, annas.about.code)).toBeNull();
+    expect(await doors.sendOut(people.anna, place, 'anna', false)).toBe('gone');
+    expect(await doors.sendOut(people.anna, place, 'mod', false)).toBe('staff');
+    expect(await doors.sendOut(people.anna, place, 'guest', false)).toBe('done');
     expect(guest.seen.closed).toBe(CLOSE_KICKED);
     expect(await doors.isShut(annas, person('guest', { browser: 'guests' }))).toBe(false);
 
-    expect(await doors.sendOut(people.anna, annas, 'ben', true)).toBe('done');
+    expect(await doors.sendOut(people.anna, place, 'ben', true)).toBe('done');
     expect(ben.seen.closed).toBe(CLOSE_BLOCKED);
     visit('guest', annas, { browser: 'guests' });
-    expect(await doors.sendOut(people.anna, annas, 'guest', true)).toBe('done');
+    expect(await doors.sendOut(people.anna, place, 'guest', true)).toBe('done');
     expect(await doors.isShut(annas, person('ben'))).toBe(true);
     expect(await doors.isShut(annas, person('guest', { browser: 'bens' }))).toBe(true);
     expect(await doors.isShut(annas, person('guest', { browser: 'guests' }))).toBe(true);
     expect(await doors.isShut(hub, person('ben'))).toBe(false);
 
-    const list = await doors.list(people.anna);
+    const list = await doors.list(place);
     expect(list).toMatchObject([
       { name: 'guest', isGuest: true },
       { name: 'ben', isGuest: false },
     ]);
-    for (const { id } of list) await doors.letIn(people.anna, id);
-    expect(await doors.list(people.anna)).toEqual([]);
+    for (const { id } of list) await doors.letIn(people.anna, place, id);
+    expect(await doors.list(place)).toEqual([]);
     expect(await doors.isShut(annas, person('ben'))).toBe(false);
     expect(await doors.isShut(annas, person('guest', { browser: 'guests' }))).toBe(false);
   });
 
   test('only those who look after the game get to see and do anything', async () => {
-    const doors = new Doors(database, moderation);
-    const camps = { ownedBy: async () => null } as unknown as Camps;
+    const { team } = teamOf();
+    const doors = new Doors(database, moderation, team);
+    const without = new Set<Who>();
     const visitors = {
       origin: ORIGIN,
       visitorOf: async (request: Request) => {
         const who = request.headers.get('Who') as Who | null;
-        return who && visitorOf(who);
+        return who && { ...visitorOf(who), role: without.has(who) ? null : visitorOf(who).role };
       },
       accountOf: async (request: Request) => people[request.headers.get('Who') as Who] ?? null,
     };
-    const server = Bun.serve({ port: 0, routes: moderationRoutes(moderation, doors, camps, visitors) });
+    const server = Bun.serve({ port: 0, routes: moderationRoutes(moderation, doors, team, visitors) });
     const ask = async (who: Who | null, method: string, path: string, body?: unknown, origin = ORIGIN) => {
       const response = await fetch(new URL(path, server.url), {
         method,
         headers: { Origin: origin, ...(who && { Who: who }) },
-        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: body instanceof ReadableStream ? body : JSON.stringify(body) }),
       });
       return response.status;
     };
+    const histories = [];
+    for (const who of [null, 'anna', 'mod', 'dev'] as const)
+      histories.push(await ask(who, 'GET', '/api/moderation/history?kind=players&name=b'));
+    expect(histories).toEqual([404, 404, 200, 200]);
+    expect(await ask('mod', 'GET', '/api/moderation/history?before=yesterday')).toBe(400);
     visit('ben');
     const ban = { player: 'ben', ...asked('game') };
     const statuses = [];
@@ -504,7 +674,11 @@ describe.skipIf(!url)('moderation', () => {
     expect(await ask('anna', 'POST', '/api/moderation/measures', ban)).toBe(404);
     expect(await ask('mod', 'POST', '/api/moderation/measures', ban, 'http://elsewhere.test')).toBe(403);
     expect(await ask('mod', 'POST', '/api/moderation/measures', { ...ban, hours: 5 })).toBe(400);
-    expect(await ask('mod', 'POST', '/api/moderation/moderators', { player: 'ben' })).toBe(403);
+    expect(await ask('mod', 'POST', '/api/moderation/game-moderators', { player: 'ben', name: 'ben' })).toBe(403);
+    // Games from before have a button for that which doesn't ask for the name, so it doesn't work anymore
+    expect(await ask('dev', 'POST', '/api/moderation/moderators', { player: 'ben' })).toBe(404);
+    expect(await ask('dev', 'POST', '/api/moderation/game-moderators', { player: 'ben' })).toBe(400);
+    expect(await ask('mod', 'DELETE', `/api/moderation/moderators/${people.mod}`)).toBe(403);
     expect(letsIn(person('ben'))).toBe(true);
     expect(await ask('mod', 'POST', '/api/moderation/measures', ban)).toBe(200);
     expect(letsIn(person('ben'))).toBe(false);
@@ -520,6 +694,23 @@ describe.skipIf(!url)('moderation', () => {
     const heard = [];
     for (const who of [null, 'ben', 'anna', 'mod', 'dev'] as const) heard.push(await ask(who, 'GET', path));
     expect(heard).toEqual([404, 404, 404, 200, 200]);
+
+    // What they may count is what they are once all of it is there, not when they began to send it
+    const late = [
+      ['mod', '/api/moderation/measures', { player: 'anna', ...asked('chat') }],
+      ['dev', '/api/moderation/game-moderators', { player: 'anna', name: 'anna' }],
+    ] as const;
+    for (const [who, to, said] of late) {
+      without.delete(who);
+      const { body, finish } = sendSlowly(said);
+      const answered = ask(who, 'POST', to, body);
+      await Bun.sleep(100);
+      without.add(who);
+      finish();
+      expect(await answered).toBe(404);
+    }
+    expect(moderation.mayWrite('anna')).toBe(true);
+    expect(await store.isGameModerator('discord anna')).toBe(false);
     await server.stop(true);
   });
 });

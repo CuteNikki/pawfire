@@ -165,7 +165,7 @@ export function Home({ session }: { session: Session | null }) {
                   <Entry
                     {...opens('moderation')}
                     icon={<Shield />}
-                    title='Moderation'
+                    title='Game moderation'
                     status={reports ? count(reports, 'open report') : 'Players and bans'}
                     asks={reports > 0}
                   />

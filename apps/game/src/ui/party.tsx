@@ -30,10 +30,10 @@ import {
 import { isInMenu, useStore, writeTo } from '@/store';
 
 import { Problem, useBusy, useWrong } from './camps';
+import { Scrolling } from './panels';
 import { MoreButton, Nobody, Row, Section, type Run } from './people';
 import { PlayerVolume } from './player-volume';
 import { Rows, SwitchRow } from './rows';
-import { Scrolling } from './settings';
 import { Sure } from './sure';
 
 /** How often public parties are read again while they show, in ms. */

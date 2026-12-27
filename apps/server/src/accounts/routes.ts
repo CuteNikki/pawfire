@@ -25,6 +25,8 @@ export interface AccountSetup {
   website?: string | null;
   /** How many reverse proxies are in front of this server. */
   proxies?: number;
+  /** Hears of an account that was deleted. */
+  onRemoved?: (account: string) => void;
 }
 
 /** Whether there are accounts, for a server that has none. */
@@ -46,7 +48,14 @@ const FOR_PROGRAM = 'program.';
 const isForProgram = (request: Request) =>
   new URL(request.url).searchParams.get('state')?.startsWith(FOR_PROGRAM) ?? false;
 
-export function accountRoutes({ accounts, discord, origin, website = null, proxies = 0 }: AccountSetup): {
+export function accountRoutes({
+  accounts,
+  discord,
+  origin,
+  website = null,
+  proxies = 0,
+  onRemoved = () => {},
+}: AccountSetup): {
   routes: Routes;
   visitors: Visitors;
 } {
@@ -121,7 +130,10 @@ export function accountRoutes({ accounts, discord, origin, website = null, proxi
       }),
       DELETE: fromHere(async (request) => {
         const account = await whoIs(request);
-        if (account) await accounts.remove(account.id);
+        if (account) {
+          await accounts.remove(account.id);
+          onRemoved(account.id);
+        }
         forget(request, SESSION);
         return answer({});
       }),

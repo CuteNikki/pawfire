@@ -31,43 +31,67 @@ export async function dataOf(sql: SQL, id: string) {
   if (!account) return null;
   const discordId = String(account['discord_id']);
   const avatar = account['discord_avatar'] as string | null;
-  const [sessions, camps, friends, blocked, muted, keptOut, measures, reports]: [
-    Row[],
-    Row[],
-    Friend[],
-    Row[],
-    Row[],
-    Row[],
-    Row[],
-    { count: number }[],
-  ] = await Promise.all([
-    sql`SELECT expires_at AS "endsAt" FROM sessions WHERE account_id = ${id} ORDER BY expires_at`,
-    sql`
+  const [
+    sessions,
+    camps,
+    friends,
+    blocked,
+    muted,
+    keptOut,
+    measures,
+    reports,
+    campModerators,
+    moderates,
+    happened,
+    did,
+  ]: [Row[], Row[], Friend[], Row[], Row[], Row[], Row[], { count: number }[], Row[], Row[], Row[], Row[]] =
+    await Promise.all([
+      sql`SELECT expires_at AS "endsAt" FROM sessions WHERE account_id = ${id} ORDER BY expires_at`,
+      sql`
       SELECT name, code, is_public AS "isPublic", accounts_only AS "accountsOnly", voice, size, island, seed::text, tags, sky,
         created_at AS "madeAt", saved_at AS "savedAt"
       FROM camps WHERE owner_id = ${id}`,
-    sql`
+      sql`
       SELECT other.save->>'name' AS name, friends.asked = ${id} AS asked_by_them, state, friends.created_at AS since
       FROM friends JOIN accounts other ON other.id = CASE WHEN asked_by = ${id} THEN asked ELSE asked_by END
       WHERE asked_by = ${id} OR asked = ${id} ORDER BY friends.created_at`,
-    sql`
+      sql`
       SELECT other.save->>'name' AS name, blocks.created_at AS since
       FROM blocks JOIN accounts other ON other.id = blocked WHERE account = ${id} ORDER BY blocks.created_at`,
-    sql`
+      sql`
       SELECT other.save->>'name' AS name, mutes.created_at AS since
       FROM mutes JOIN accounts other ON other.id = muted WHERE account = ${id} ORDER BY mutes.created_at`,
-    sql`
+      sql`
       SELECT other.save->>'name' AS name, kept_out.created_at AS since
       FROM kept_out JOIN accounts other ON other.id = account WHERE owner = ${id} ORDER BY kept_out.created_at`,
-    sql`
+      sql`
       SELECT measure, name, look, reason, note, created_at AS "takenAt", until, lifted_at AS "liftedAt"
       FROM measures WHERE discord_id = ${discordId} ORDER BY created_at`,
-    sql`SELECT count(*)::int AS count FROM reports WHERE discord_id = ${discordId}`,
-  ]);
+      sql`SELECT count(*)::int AS count FROM reports WHERE discord_id = ${discordId}`,
+      sql`
+      SELECT other.save->>'name' AS name, camp_moderators.created_at AS since
+      FROM camp_moderators JOIN camps ON camps.id = camp JOIN accounts other ON other.id = account
+      WHERE owner_id = ${id} ORDER BY camp_moderators.created_at`,
+      sql`
+      SELECT camps.name AS camp, camp_moderators.created_at AS since
+      FROM camp_moderators JOIN camps ON camps.id = camp WHERE account = ${id} ORDER BY camp_moderators.created_at`,
+      // Someone who was only sent out or kept out somewhere isn't told by whom, as in the game
+      sql`
+      SELECT camps.name AS camp, action, edits, camp_history.created_at AS at,
+        CASE WHEN owner_id = ${id} OR by_account = ${id} THEN coalesce(them.save->>'name', 'Someone') END AS by,
+        CASE WHEN action <> 'edit' THEN coalesce(guest_name, whom.save->>'name', 'Someone') END AS about
+      FROM camp_history JOIN camps ON camps.id = camp
+      LEFT JOIN accounts them ON them.id = by_account
+      LEFT JOIN accounts whom ON whom.id = account
+      WHERE owner_id = ${id} OR by_account = ${id} OR account = ${id} ORDER BY camp_history.id`,
+      sql`
+      SELECT action, name AS about, note, camp, edits, created_at AS at
+      FROM staff_actions WHERE by_account = ${id} ORDER BY created_at`,
+    ]);
   return {
     account: {
       id,
-      isModerator: account['is_moderator'],
+      isGameModerator: account['is_moderator'],
       madeAt: account['created_at'],
       savedAt: account['saved_at'],
       timesSaved: account['revision'],
@@ -89,6 +113,12 @@ export async function dataOf(sql: SQL, id: string) {
     blocked,
     muted,
     keptOutOfYourCamp: keptOut,
+    campModeratorsOfYourCamp: campModerators,
+    campModeratorOf: moderates,
+    /** At their own camp, and what they did or what was done about them at others. */
+    campHistory: happened,
+    /** What they did to look after the game. */
+    asGameModerator: did,
     warningsAndBans: measures,
     reports: {
       count: reports[0]?.count ?? 0,

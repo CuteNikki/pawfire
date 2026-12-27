@@ -1,8 +1,12 @@
 import {
+  cleanText,
   EVERYONES_CAMP,
+  MAX_NAME_LENGTH,
   newCode,
+  parseSavedLook,
   type CampAbout,
   type CampDetails,
+  type CampModerator,
   type IslandSize,
   type Sky,
   type Tag,
@@ -16,6 +20,8 @@ const EVERYONES = 'everyone';
 export interface StoredCamp {
   id: string;
   owner: string;
+  /** The accounts of those who help. */
+  campModerators: string[];
   about: CampAbout;
   /** Without what an older server didn't know about yet. Its times are on the calendar's clock. */
   sky: Partial<Sky>;
@@ -35,6 +41,7 @@ interface Row {
   /** As text, since it could be larger than a number. */
   seed: string;
   sky: Partial<Sky>;
+  camp_moderators?: string[] | null;
 }
 const read = ({
   id,
@@ -49,9 +56,11 @@ const read = ({
   island,
   seed,
   sky,
+  camp_moderators,
 }: Row): StoredCamp => ({
   id,
   owner: owner_id,
+  campModerators: camp_moderators ?? [],
   about: {
     code,
     name,
@@ -88,7 +97,9 @@ export class CampStore {
 
   async byCode(code: string) {
     const sql = await this.database.get();
-    const [row]: Row[] = await sql`SELECT * FROM camps WHERE code = ${code} AND owner_id IS NOT NULL`;
+    const [row]: Row[] = await sql`
+      SELECT *, (SELECT json_agg(account) FROM camp_moderators WHERE camp = camps.id) AS camp_moderators
+      FROM camps WHERE code = ${code} AND owner_id IS NOT NULL`;
     return row ? read(row) : null;
   }
 
@@ -126,4 +137,40 @@ export class CampStore {
         sky = ${JSON.stringify(sky)}::text::jsonb, saved_at = now()
       WHERE id = ${id}`;
   }
+
+  /** Those who help with a camp, in the order they were picked. Their accounts are only for the server. */
+  async campModerators(camp: string): Promise<(CampModerator & { account: string })[]> {
+    const sql = await this.database.get();
+    const rows: { id: string; account: string; name: string | null; look: unknown }[] = await sql`
+      SELECT camp_moderators.id, account, save->>'name' AS name, save->'look' AS look
+      FROM camp_moderators JOIN accounts ON accounts.id = account
+      WHERE camp = ${camp} ORDER BY camp_moderators.created_at`;
+    return rows.map(({ id, account, name, look }) => ({ id, account, name: nameIn(name), look: parseSavedLook(look) }));
+  }
+
+  /** Has someone help with a camp, one after the other, so that there are never more than `most`. */
+  async addCampModerator(camp: string, account: string, most: number): Promise<'added' | 'there' | 'full'> {
+    const sql = await this.database.get();
+    return sql.begin(async (step) => {
+      await step`SELECT 1 FROM camps WHERE id = ${camp} FOR UPDATE`;
+      const [row]: { count: number; is_there: boolean }[] = await step`
+        SELECT count(*)::integer AS count, coalesce(bool_or(account = ${account}), false) AS is_there
+        FROM camp_moderators WHERE camp = ${camp}`;
+      if (row?.is_there) return 'there';
+      if (!row || row.count >= most) return 'full';
+      await step`INSERT INTO camp_moderators (camp, account) VALUES (${camp}, ${account})`;
+      return 'added';
+    });
+  }
+
+  /** Whether they were one until now. */
+  async removeCampModerator(camp: string, account: string) {
+    const sql = await this.database.get();
+    const gone: unknown[] = await sql`
+      DELETE FROM camp_moderators WHERE camp = ${camp} AND account = ${account} RETURNING id`;
+    return gone.length > 0;
+  }
 }
+
+/** What someone is called, whose account may be gone. */
+export const nameIn = (name: string | null | undefined) => cleanText(name ?? '', MAX_NAME_LENGTH) || 'Someone';

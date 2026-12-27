@@ -20,15 +20,15 @@ You can delete your account at any time in the game, under Escape > your account
 
 Don't insult, harass or threaten others, don't spam, don't pretend to be someone else, and don't share anything that's against the law. That goes for your name and your camp, for the chat and for the voice chat. Don't cheat, and don't try to break the game for others.
 
-Whoever does that can be warned, sent out or banned by a moderator: from writing, from talking or from the whole game, for a while or for good. If you think that was wrong, write to us, and a person looks at it again.
+Whoever does that can be warned, sent out or banned by a game moderator: from writing, from talking or from the whole game, for a while or for good. If you think that was wrong, write to us, and a person looks at it again.
 
 ## The voice chat is recorded
 
 By talking in the voice chat, you agree to this:
 
 - Our server remembers the last 60 seconds of what you say, at camps and in parties. Everything older is deleted right away, all the time, and nobody can listen to it.
-- Only if someone reports you for what you say, the 60 seconds before and after that are kept, for the moderators to listen to. They're deleted once a moderator is done with the report, and after 14 days at the latest.
-- To check such a report, a moderator can also listen at your camp without you seeing them.
+- Only if someone reports you for what you say, the 60 seconds before and after that are kept, for the game moderators to listen to. They're deleted once a game moderator is done with the report, and after 14 days at the latest.
+- To check such a report, a game moderator can also listen at your camp without you seeing them.
 
 If you don't want that, don't talk. You can still play and listen. The [privacy policy](/privacy#voice-chat) has the details.
 

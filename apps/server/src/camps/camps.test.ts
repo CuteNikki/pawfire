@@ -65,7 +65,7 @@ describe.skipIf(!url)('camps in the database', () => {
   };
 
   beforeAll(async () => {
-    await sql`DROP TABLE IF EXISTS sessions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
+    await sql`DROP TABLE IF EXISTS sessions, camp_moderators, camp_history, staff_actions, camps, friends, blocks, mutes, kept_out, measures, report_sounds, reports, accounts, migrations`;
     await database.get();
     for (const id of [anna, ben]) await sql`INSERT INTO accounts (id, discord_id) VALUES (${id}, ${id})`;
   });
@@ -199,6 +199,7 @@ describe.skipIf(!url)('camps in the database', () => {
     expect(await get('/api/camps/mine', ben)).toMatchObject({
       camp: { code, players: 1 },
       sky: { season: { moves: false } },
+      hasTeam: true,
     });
     expect((await put({ changes: [] }, {})).status).toBe(401);
     expect((await put({ changes: [] }, { Account: ben, Origin: 'http://elsewhere.test' })).status).toBe(403);

@@ -18,17 +18,18 @@ import {
   type CampDetails as Details,
   type SkyChange,
 } from '@campfire/shared';
+import { ISLAND_NAMES, TAG_NAMES } from '@/camp-words';
 import { listCamps, makeCamp, NO_SUCH_CAMP, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { isInMenu, useStore } from '@/store';
 
-import { CampDetails, TAG_NAMES } from './camp-details';
+import { CampDetails } from './camp-details';
 import { SkySettings } from './camp-settings';
 import { IslandMap } from './island-map';
-import { ISLAND_NAMES, IslandPicker } from './island-picker';
-import { Panels, Scrolling } from './settings';
+import { IslandPicker } from './island-picker';
+import { Panels, Scrolling } from './panels';
 
 /** How wide the list of camps is. */
 export const CAMPS_SIZE = 'flex flex-col sm:max-w-md';

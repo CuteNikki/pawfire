@@ -6,7 +6,7 @@ What the game Pawfire and this website store about you, why, on what legal basis
 
 ## In short
 
-You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. There are no ads, no analytics and no trackers, and nothing is sold.
+You can play without an account, and then nothing about you is stored on our server for longer than you play, unless something goes wrong, someone blocks or reports you, or a game moderator has to step in. With an account, we store what you save in it, until you delete it. If you talk in the voice chat, the last 60 seconds of it are remembered for reports. There are no ads, no analytics and no trackers, and nothing is sold.
 
 ## Who is responsible
 
@@ -45,9 +45,13 @@ You sign in with Discord, which tells us your ID there, your name and your pictu
 - your Discord ID, name and the address of your picture, as they were when you last signed in. Only you see the name and the picture, not other players
 - your name in the game, your characters and what you caught
 - your camp: its name, its code, who may join, its settings and its island
+- who the camp moderators of your camp are, and at which camps you are one
+- the history of your camp: who changed what there, and who was sent out, kept out, let in again, or picked or removed as a camp moderator
 - your friends, who asked whom to be friends, whom you blocked and whom you muted
 - what you chose under Settings > Privacy
 - when your account and your camp were made and last saved
+
+The history of a camp is only for its owner and its camp moderators. It shows who did something by the name and the character they have in the game. If it's about someone without an account, it has the name and the character they had then.
 
 Friends see your name in the game, your character, whether you're online and at which camp. You can turn that off under Settings > Privacy.
 
@@ -55,7 +59,7 @@ A cookie whose name ends in `session` keeps you signed in for 90 days since your
 
 If you sign in to the game outside of your browser, our server remembers the IP address of that device in its memory for up to 10 minutes, to warn you if someone else tries to get into your account that way. The game keeps you signed in with a file on your device, until you sign out.
 
-**Legal basis:** providing the account you asked for (Art. 6(1)(b) GDPR). For blocks and mutes, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR).
+**Legal basis:** providing the account you asked for (Art. 6(1)(b) GDPR). For blocks and mutes, the legitimate interest of players in being left alone (Art. 6(1)(f) GDPR). For the history of camps, the legitimate interest of owners in knowing what happens at their camp (Art. 6(1)(f) GDPR).
 
 ## Voice chat
 
@@ -64,20 +68,22 @@ Only players with an account can talk in the voice chat, everyone else can liste
 So that insults and harassment can be checked, what you say is recorded, which you agree to with the [terms](/terms) when you sign in:
 
 - Our server remembers the last 60 seconds of what you say, at camps and in parties. That's only in its memory, and everything older is deleted right away, all the time. Without a report, nobody can listen to it, and it's gone when you leave.
-- If someone reports you for what you say in the voice chat, what you said in the 60 seconds before and after that is stored with the report. It's only your voice, and what you said to a party is only in it if whoever reports you is in the same party. Only the moderators can listen to it. It's deleted as soon as one of them is done with the report, and after 14 days at the latest.
-- To check such a report, a moderator can also come to your camp and listen to you and those around you without you seeing them. They can't do that without a report, or in a party.
+- If someone reports you for what you say in the voice chat, what you said in the 60 seconds before and after that is stored with the report. It's only your voice, and what you said to a party is only in it if whoever reports you is in the same party. Only the game moderators can listen to it. It's deleted as soon as one of them is done with the report, and after 14 days at the latest.
+- To check such a report, a game moderator can also come to your camp and listen to you and those around you without you seeing them. They can't do that without a report, or in a party.
 
 If you don't want that, don't talk: nothing is recorded unless your microphone is on, and you can still play and listen. Settings > Audio turns the voice chat off altogether. If you're younger than 16, your parents have to agree to it as well.
 
-**Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR). For recording what you say and for moderators listening unseen, your consent (Art. 6(1)(a) GDPR), which you can take back at any time by not talking anymore or by email, and the legitimate interest of all players in a game without insults and harassment (Art. 6(1)(f) GDPR).
+**Legal basis:** providing voice chat when you use it (Art. 6(1)(b) GDPR). For recording what you say and for game moderators listening unseen, your consent (Art. 6(1)(a) GDPR), which you can take back at any time by not talking anymore or by email, and the legitimate interest of all players in a game without insults and harassment (Art. 6(1)(f) GDPR).
 
 ## Reports and bans
 
 Players can report each other to those who look after the game. A report has who reported whom, the reason, at which camp it was, and the last few things the reported player wrote, as far as whoever reported them could read them. That's the only way something you write is ever stored. If it's about the voice chat, it also has what they said around that time, as described [above](#voice-chat).
 
-If a moderator warns you, sends you out or bans you, we store what it was, the reason, until when it lasts and who did it, together with your name and character in the game. So that a ban can't be escaped, it's stored with your Discord ID and stays when you delete your account. If you play without an account, it's stored with the random number your browser made up.
+If a game moderator warns you, sends you out or bans you, we store what it was, the reason, until when it lasts and who did it, together with your name and character in the game. So that a ban can't be escaped, it's stored with your Discord ID and stays when you delete your account. If you play without an account, it's stored with the random number your browser made up.
 
-Owners of a camp can keep players with an account out of it. That's stored until they let them in again, or until one of the two deletes their account.
+So that nobody abuses it, we also store what those who look after the game do: whom they made game moderator or removed, what they announced or changed at everyone's camp, and when they were at a camp without being seen. That has their name, the camp and the name and character of whoever it was about.
+
+Owners of a camp and its camp moderators can keep players with an account out of it. That's stored until they let them in again, or until one of the two deletes their account.
 
 **Legal basis:** the legitimate interest of all players in a game without insults, harassment and cheating (Art. 6(1)(f) GDPR). If you think a ban is wrong, write to us, and a person looks at it again.
 
@@ -98,7 +104,9 @@ Every night, an encrypted backup is made and kept on {backups}. The provider can
 
 - Your account and all that's in it, until you delete it in the game under Escape > your account > Delete account, or under Settings > Privacy. That deletes your camp, your friends, your blocks and your mutes right away. Your characters and catches stay in your browser, until you clear it.
 - Your session, until you sign out or 90 days after your last visit.
-- What you say in the voice chat, for 60 seconds. With a report about it, until a moderator is done with that, for 14 days at most.
+- What you say in the voice chat, for 60 seconds. With a report about it, until a game moderator is done with that, for 14 days at most.
+- The history of a camp, for 90 days, or until the camp is deleted. When you delete your account, your name and character go from the history of other camps right away.
+- What those who look after the game do, for a year.
 - Reports, for a year. Warnings, for a year, and bans for as long as they last and a year after that.
 - Notes about errors, for 14 days.
 - What the server only has in memory, until you leave, or a day for blocks and bans.

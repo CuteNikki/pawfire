@@ -10,8 +10,8 @@ import { useStore, writeTo } from '@/store';
 
 import { SignInFirst } from './account';
 import { Problem, useBusy, useWrong } from './camps';
+import { Scrolling } from './panels';
 import { MoreButton, Row, Section, type Run } from './people';
-import { Scrolling } from './settings';
 import { blockQuestion, Sure } from './sure';
 
 /** How often the list is read again while it's open, in ms. News come by themselves while playing. */

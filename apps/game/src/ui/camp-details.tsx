@@ -8,20 +8,12 @@ import {
   TAGS,
   type CampSize,
   type CampDetails as Details,
-  type Tag,
 } from '@campfire/shared';
+import { TAG_NAMES } from '@/camp-words';
 import { Input } from '@/components/ui/input';
 
 import { PickRow, PicksRow, Rows, SwitchRow, WideRow } from './rows';
 
-export const TAG_NAMES: Record<Tag, string> = {
-  chill: 'Chill',
-  newcomers: 'Newcomers',
-  talkative: 'Talkative',
-  quiet: 'Quiet',
-  fishing: 'Fishing',
-  roleplay: 'Roleplay',
-};
 const SIZES = CAMP_SIZES.map((size) => String(size) as `${CampSize}`);
 const SIZE_NAMES = Object.fromEntries(SIZES.map((size) => [size, size])) as Record<`${CampSize}`, string>;
 /** How long nobody has to type before a name counts, in ms. */
@@ -59,12 +51,40 @@ function CampName({ name, onChange }: { name: string; onChange: (name: string) =
   );
 }
 
-/** What a camp's owner decides about it. */
-export function CampDetails({ details, onChange }: { details: Details; onChange: (details: Details) => void }) {
+/** What a camp's owner decides about it. Camp moderators only change its name and its tags. */
+export function CampDetails({
+  details,
+  isOwner = true,
+  onChange,
+}: {
+  details: Details;
+  isOwner?: boolean;
+  onChange: (details: Details) => void;
+}) {
   const change = (part: Partial<Details>) => onChange({ ...details, ...part });
+  const name = <CampName name={details.name} onChange={(name) => change({ name })} />;
+  const tags = (
+    <PicksRow
+      label='Tags'
+      about={`Up to ${MOST_TAGS}, for others to see in the list of camps.`}
+      names={TAG_NAMES}
+      options={TAGS}
+      most={MOST_TAGS}
+      picked={details.tags}
+      onChange={(tags) => change({ tags })}
+    />
+  );
+  if (!isOwner) {
+    return (
+      <Rows>
+        {name}
+        {tags}
+      </Rows>
+    );
+  }
   return (
     <Rows>
-      <CampName name={details.name} onChange={(name) => change({ name })} />
+      {name}
       <PickRow
         label='Who can come'
         about='Everyone puts it in the list of open camps.'
@@ -91,15 +111,7 @@ export function CampDetails({ details, onChange }: { details: Details; onChange:
         value={`${details.size as CampSize}`}
         onChange={(size) => change({ size: Number(size) as CampSize })}
       />
-      <PicksRow
-        label='Tags'
-        about={`Up to ${MOST_TAGS}, for others to see in the list of camps.`}
-        names={TAG_NAMES}
-        options={TAGS}
-        most={MOST_TAGS}
-        picked={details.tags}
-        onChange={(tags) => change({ tags })}
-      />
+      {tags}
     </Rows>
   );
 }

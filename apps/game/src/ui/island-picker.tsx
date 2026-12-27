@@ -2,6 +2,7 @@ import { Dices, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { ISLAND_SIZES, isLandSeed, landOf, newSeed, type CampDetails, type IslandSize } from '@campfire/shared';
+import { ISLAND_NAMES } from '@/camp-words';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -11,12 +12,6 @@ import { Sure } from './sure';
 
 type Picked = Pick<CampDetails, 'island' | 'seed'>;
 
-export const ISLAND_NAMES: Record<IslandSize, string> = {
-  small: 'Small',
-  medium: 'Medium',
-  large: 'Large',
-  huge: 'Huge',
-};
 const ABOUT: Record<IslandSize, string> = {
   small: 'Everything is close by.',
   medium: 'With a lookout, a beach and a river.',

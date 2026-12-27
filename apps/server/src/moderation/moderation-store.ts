@@ -3,14 +3,21 @@ import {
   isBan,
   MAX_NAME_LENGTH,
   parseSavedLook,
+  STAFF_ACTIONS,
   type Because,
+  type CampEdit,
   type Look,
   type Measure,
   type MeasureTaken,
   type Reason,
   type Report,
+  type StaffAction,
+  type StaffEvent,
+  type StaffHistoryAnswer,
+  type StaffKind,
 } from '@campfire/shared';
 
+import { AT_IT } from '../camps/camp-history';
 import type { Database } from '../database';
 import { REMEMBERED } from '../recorder/voices';
 
@@ -30,6 +37,36 @@ export interface Taken extends Whom, Because {
   at: Date;
   /** Null if it's for good. */
   until: Date | null;
+}
+
+/** What someone who looks after the game did, besides measures and reports. */
+export interface Deed {
+  action: Exclude<StaffAction, 'measure' | 'lift' | 'report'>;
+  by: { account: string; name: string };
+  whom?: { name: string; look: Look | null } | null;
+  /** What was announced. */
+  note?: string;
+  /** Where. */
+  camp?: string | null;
+  edits?: CampEdit[];
+}
+
+interface HappenedRow {
+  key: string;
+  action: StaffAction;
+  /** To the microsecond, for the next ones to go on from there. */
+  exact: string;
+  at: Date;
+  taken_by: string;
+  measure: Measure | null;
+  until: Date | null;
+  name: string | null;
+  look: unknown;
+  is_guest: boolean;
+  reason: Reason | null;
+  note: string;
+  camp: string | null;
+  edits: CampEdit[] | null;
 }
 
 interface WhomRow {
@@ -63,6 +100,8 @@ interface ReportRow extends WhomRow {
 
 /** How many of what was done are listed, besides the bans that are still on. */
 const LISTED = 100;
+/** How much of the history is read at once. */
+const PAGE = 50;
 /** How long everything is kept after it's over, in days. */
 const KEPT_DAYS = 365;
 /** The same for what someone said, if nobody gets to the report about it. The website says so. */
@@ -106,6 +145,7 @@ export class ModerationStore {
         < now() - make_interval(days => ${KEPT_DAYS})`;
     await sql`DELETE FROM report_sounds WHERE created_at < now() - make_interval(days => ${SOUND_DAYS})`;
     await sql`DELETE FROM reports WHERE created_at < now() - make_interval(days => ${KEPT_DAYS})`;
+    await sql`DELETE FROM staff_actions WHERE created_at < now() - make_interval(days => ${KEPT_DAYS})`;
   }
 
   /** The bans that are on. */
@@ -240,22 +280,113 @@ export class ModerationStore {
     });
   }
 
-  async isModerator(discordId: string) {
+  async addDeed({ action, by, whom = null, note = '', camp = null, edits = [] }: Deed) {
+    const sql = await this.database.get();
+    if (action === 'edit' && (await this.goesOn(by.account, edits))) return;
+    await sql`
+      INSERT INTO staff_actions (id, action, by_account, taken_by, name, look, note, camp, edits)
+      VALUES (${Bun.randomUUIDv7()}, ${action}, ${by.account}, ${by.name}, ${whom?.name ?? null},
+        ${JSON.stringify(whom?.look ?? null)}::text::jsonb, ${note}, ${camp}, ${JSON.stringify(edits)}::text::jsonb)`;
+  }
+
+  /** Whether someone only went on with the change they made last. */
+  private async goesOn(account: string, edits: CampEdit[]) {
+    const sql = await this.database.get();
+    const [last]: unknown[] = await sql`
+      UPDATE staff_actions SET edits = edits || ${JSON.stringify(edits)}::text::jsonb
+      WHERE id = (SELECT id FROM staff_actions WHERE by_account = ${account} ORDER BY created_at DESC, id DESC LIMIT 1)
+        AND action = 'edit' AND jsonb_array_length(edits) < ${AT_IT.most}
+        AND created_at > now() - make_interval(secs => ${AT_IT.seconds})
+      RETURNING 1`;
+    return last !== undefined;
+  }
+
+  /**
+   * Everything that those who look after the game did, the last things first: measures and when they ended early,
+   * reports that were dealt with, and the rest. Only of one kind, and with a name in it, if that's asked for. `before` is
+   * where the last answer ended.
+   */
+  async history(kind: StaffKind | null, search: string, before: string | null): Promise<StaffHistoryAnswer> {
+    const sql = await this.database.get();
+    const actions = JSON.stringify(kind ? STAFF_ACTIONS[kind] : Object.values(STAFF_ACTIONS).flat());
+    const [at, key] = before?.split(' ') ?? [null, null];
+    const rows: HappenedRow[] = await sql`
+      WITH happened AS (
+        SELECT id::text AS key, 'measure' AS action, created_at AS at, taken_by, measure, until, name, look,
+          discord_id IS NULL AS is_guest, reason, note, NULL AS camp, NULL::jsonb AS edits
+        FROM measures
+        UNION ALL
+        SELECT id || '-lift', 'lift', lifted_at, lifted_by, measure, until, name, look, discord_id IS NULL, reason, note, NULL, NULL
+        FROM measures WHERE lifted_at IS NOT NULL
+        UNION ALL
+        SELECT id::text, 'report', handled_at, handled_by, NULL, NULL, name, look, discord_id IS NULL, reason, note, camp, NULL
+        FROM reports WHERE handled_at IS NOT NULL
+        UNION ALL
+        SELECT id::text, action, created_at, taken_by, NULL, NULL, name, look, false, NULL, note, camp, edits
+        FROM staff_actions
+      )
+      SELECT *, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS exact FROM happened
+      WHERE ${actions}::text::jsonb ? action
+        AND (${search} = '' OR position(lower(${search}) IN lower(taken_by)) > 0
+          OR position(lower(${search}) IN lower(coalesce(name, ''))) > 0)
+        AND (${at}::timestamptz IS NULL OR (at, key) < (${at}::timestamptz, ${key}::text))
+      ORDER BY at DESC, key DESC LIMIT ${PAGE + 1}`;
+    const listed = rows.slice(0, PAGE);
+    const last = listed.at(-1);
+    return {
+      events: listed.map((row): StaffEvent => ({
+        id: row.key,
+        at: row.at.getTime(),
+        action: row.action,
+        by: row.taken_by,
+        measure: row.measure,
+        until: row.until?.getTime() ?? null,
+        whom: row.name === null ? null : { name: row.name, look: parseSavedLook(row.look), isGuest: row.is_guest },
+        reason: row.reason,
+        note: row.note,
+        camp: row.camp,
+        edits: row.edits ?? [],
+      })),
+      next: last && rows.length > PAGE ? `${last.exact} ${last.key}` : null,
+    };
+  }
+
+  async isGameModerator(discordId: string) {
     const sql = await this.database.get();
     const [row]: unknown[] = await sql`SELECT 1 FROM accounts WHERE discord_id = ${discordId} AND is_moderator`;
     return row !== undefined;
   }
 
-  async moderators() {
+  /** Since when some have their accounts, in ms. */
+  async sinceWhen(accounts: string[]): Promise<Map<string, number>> {
+    const sql = await this.database.get();
+    const rows: { id: string; created_at: Date }[] = await sql`
+      SELECT id, created_at FROM accounts
+      WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(accounts)}::text::jsonb))`;
+    return new Map(rows.map(({ id, created_at }) => [id, created_at.getTime()]));
+  }
+
+  async gameModerators() {
     const sql = await this.database.get();
     const rows: { id: string; name: string | null; look: unknown }[] = await sql`
       SELECT id, save->>'name' AS name, save->'look' AS look FROM accounts WHERE is_moderator ORDER BY created_at`;
     return rows.map(({ id, name, look }) => ({ id, name: cleanName(name), look: parseSavedLook(look) }));
   }
 
-  async setModerator(account: string, on: boolean) {
+  /** Whether that changed anything. */
+  async setGameModerator(account: string, on: boolean) {
     const sql = await this.database.get();
-    await sql`UPDATE accounts SET is_moderator = ${on} WHERE id = ${account}`;
+    const changed: unknown[] = await sql`
+      UPDATE accounts SET is_moderator = ${on} WHERE id = ${account} AND is_moderator <> ${on} RETURNING id`;
+    return changed.length > 0;
+  }
+
+  /** What someone is called and looks like. */
+  async whoIs(account: string) {
+    const sql = await this.database.get();
+    const [row]: { name: string | null; look: unknown }[] = await sql`
+      SELECT save->>'name' AS name, save->'look' AS look FROM accounts WHERE id = ${account}`;
+    return { name: cleanName(row?.name), look: parseSavedLook(row?.look) };
   }
 
   async nameOf(account: string) {

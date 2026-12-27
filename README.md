@@ -144,11 +144,12 @@ that the game opens with. Parties last as long as their members have the game op
 ## Moderation
 
 Whoever is listed in `DEVELOPERS` looks after the whole game, by their IDs at Discord (turn on Discord's Settings > Advanced > Developer
-Mode, then right-click a name and copy the user ID). Developers pick moderators in the game, by interacting with someone or in the list of
-players. A shield beside their name in that list shows who is one, which nobody can fake.
+Mode, then right-click a name and copy the user ID). Developers pick game moderators under Escape > Game moderation > Tools, and only there: a
+window says what it means for the whole game, and wants the name typed before it does anything. A shield beside their name shows who is one,
+which nobody can fake. Everyone who looks after the game hears when someone is picked or removed.
 
 Both warn, kick and ban: from writing, from talking or from the whole game, for an hour or for good, with a reason that the player gets to
-read. That's in the interact wheel, in the list of players and under Escape > Moderation, which also has what players reported, who plays at
+read. That's in the interact wheel, in the list of players and under Escape > Game moderation, which also has what players reported, who plays at
 which camp, and everything that was done. They can fly (G), be invisible (H), go to anyone at any camp (`/goto @name`) and bring someone at
 the same camp to them (`/bring @name`). Nobody can do any of that to someone of their own rank or above. Only developers write to everyone
 who plays (`/announce`), and change the time, weather and season at everyone's camp.
@@ -160,8 +161,20 @@ Everyone can report someone at the same camp. The report has what they wrote las
 next to a report, takes whoever looks into it right next to that player, wherever they are, without anyone seeing it. If the report is about
 the voice chat, they also hear those around them, until they show themselves, go somewhere else or the report is done. Otherwise nobody
 hears anyone while they are invisible. Such a report also has what the player said in the voice chat a minute before and after it, if they said
-anything: only their own voice, for moderators to play until one of them is done with the report, and for two weeks at most. Owners can
-send players out of their camp, or keep them out until they let them in again under Camp > Kept out.
+anything: only their own voice, for game moderators to play until one of them is done with the report, and for two weeks at most.
+
+Game moderation > History has everything they did for a year: warnings, kicks and bans, and who ended them, reports they dealt with, who was
+picked and removed, announcements, changes to everyone's camp and where they were unseen.
+
+### At a camp
+
+Owners can send players out of their camp, or keep them out until they let them in again under Camp > People. They can also pick up to ten
+camp moderators among those who are there and have an account: in the interact wheel, in the list of players, under Camp > People or with
+`/camp-moderator @name`. A tent beside their name shows who is one. That has nothing to do with the game moderators, and counts only at that
+camp. Camp moderators send visitors out, keep them out and let them in again, and change the camp's name and tags, its time, weather and
+season. Everything else stays with the owner, and nobody can do that to the owner, to each other or to those who look after the game.
+
+Camp > History shows both of them who did what there in the last 90 days, and what it was like before.
 
 ## Privacy
 

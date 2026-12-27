@@ -4,16 +4,19 @@ import {
   CLOSE_BANNED,
   CLOSE_KICKED,
   isBan,
+  isNameOf,
   outranks,
   type Ban,
   type Bar,
   type Bars,
   type Because,
+  type CampEdit,
   type ClientEvent,
   type Look,
   type MeasureAsked,
   type MeasureResult,
   type ModerationAnswer,
+  type PickGameModeratorResult,
   type Playing,
   type ReportResult,
   type Role,
@@ -23,7 +26,7 @@ import {
 import type { Visitor } from '../accounts/accounts';
 import type { Camp } from '../camps/camp';
 import { PassingBlocks, type Traces } from '../friends/passing-blocks';
-import type { ModerationStore, Taken, Whom } from './moderation-store';
+import type { Deed, ModerationStore, Taken, Whom } from './moderation-store';
 
 /** Someone who plays, or wants to. */
 export interface Person extends Omit<Traces, 'account'> {
@@ -59,6 +62,8 @@ const LINES = 12;
 const REPORTED = 10 * 60_000;
 /** How long to wait before asking the database again, after it wasn't there, in ms. */
 const AGAIN = 10_000;
+/** Coming back to where someone was unseen within this long, in ms, is still the same visit. */
+const SAME_VISIT = 10 * 60_000;
 
 const tracesOf = ({ player, visitor, browser, address }: Person): Traces => ({
   player,
@@ -131,6 +136,7 @@ export class Moderation {
     }
     for (const ban of this.bans.values()) if (ban.until && ban.until.getTime() <= now) this.end(ban);
     for (const [who, at] of this.reported) if (now - at > REPORTED) this.reported.delete(who);
+    for (const [who, at] of this.unseen) if (now - at > SAME_VISIT) this.unseen.delete(who);
   }
 
   private isAbout(ban: Taken, who: Person) {
@@ -199,12 +205,53 @@ export class Moderation {
     return [...this.visits.values()].map(tracesOf);
   }
 
+  /** Everyone with that account, at a camp or in the menu. */
+  playing(account: string): (Waiting & { camp?: Camp })[] {
+    return this.everyone.filter(({ visitor }) => visitor?.id === account);
+  }
+
+  /** When someone was last unseen at a camp, by their account and the camp. */
+  private unseen = new Map<string, number>();
+
+  /** One after the other, as the next change may belong to the last one. */
+  private line: Promise<unknown> = Promise.resolve();
+
+  /** Writes down what someone who looks after the game did. It counts either way. */
+  private note(by: Visitor, deed: Omit<Deed, 'by'>) {
+    this.line = this.line
+      .then(() => this.nameOf(by))
+      .then((name) => this.store.addDeed({ ...deed, by: { account: by.id, name } }))
+      .catch((error: unknown) => console.error('Writing down what was done:', error));
+  }
+
+  /** Someone is unseen at a camp, `why` if that's to look into a report. */
+  private noteUnseen(by: Visitor, { about }: Camp, why: { whom: Whom; note: string } | null = null) {
+    const visit = `${by.id} ${about.code}`;
+    const isNew = !this.unseen.has(visit);
+    this.unseen.set(visit, this.now());
+    if (why) this.note(by, { action: 'look-into', camp: about.name, ...why });
+    else if (isNew) this.note(by, { action: 'unseen', camp: about.name });
+  }
+
+  /** A developer changed everyone's camp, which belongs to nobody. */
+  noteEdits(player: string | null, edits: CampEdit[]) {
+    const by = player === null ? null : this.visits.get(player)?.visitor;
+    if (by?.role) this.note(by, { action: 'edit', edits });
+  }
+
+  async history(...asked: Parameters<ModerationStore['history']>) {
+    // With what has just been done
+    await this.line;
+    return this.store.history(...asked);
+  }
+
   /** Someone came to a camp. */
   enter(presence: Presence) {
     const visit = { ...presence, lines: [] };
     this.visits.set(visit.player, visit);
     if (!this.check(visit) || !visit.visitor?.role) return;
     visit.camp.setRole(visit.player, visit.visitor.role);
+    if (visit.camp.isHidden(visit.player)) this.noteUnseen(visit.visitor, visit.camp);
     void this.store
       .countReports()
       .then((open) => visit.send({ type: 'reports', open, news: null }))
@@ -240,6 +287,7 @@ export class Moderation {
     const other = report && this.visitsOf(report.whom)[0];
     // Neither may be there anymore, and nobody looks into what is said about themselves
     if (!me?.visitor?.role || !other || other.visitor?.id === me.visitor.id) return false;
+    this.noteUnseen(me.visitor, other.camp, { whom: report.whom, note: '' });
     me.camp.haunt(player, { hidden: true });
     this.listenFor(me.visitor.id, report.reason === 'voice' ? id : null);
     this.goTo(me, other);
@@ -278,7 +326,8 @@ export class Moderation {
     if (visit) visit.lines = [...visit.lines, { text, to }].slice(-LINES);
   }
 
-  private roleOf(player: string) {
+  /** What someone at a camp is to the whole game right now. */
+  roleOf(player: string) {
     return this.visits.get(player)?.visitor?.role ?? null;
   }
 
@@ -289,6 +338,7 @@ export class Moderation {
     if (!visit?.visitor || !role) return;
     switch (event.type) {
       case 'ghost':
+        if (event.hidden && !visit.camp.isHidden(player)) this.noteUnseen(visit.visitor, visit.camp);
         visit.camp.haunt(player, event);
         if (event.hidden === false) this.listenFor(visit.visitor.id, null);
         return;
@@ -306,8 +356,9 @@ export class Moderation {
         return;
       }
       case 'announce':
-        if (role === 'developer')
-          for (const { send } of this.visits.values()) send({ type: 'announcement', text: event.text });
+        if (role !== 'developer') return;
+        for (const { send } of this.visits.values()) send({ type: 'announcement', text: event.text });
+        this.note(visit.visitor, { action: 'announce', note: event.text });
     }
   }
 
@@ -393,7 +444,7 @@ export class Moderation {
   private async roleFor(whom: Whom): Promise<Role | null> {
     if (whom.discordId === null) return null;
     if (this.developers.has(whom.discordId)) return 'developer';
-    return (await this.store.isModerator(whom.discordId)) ? 'moderator' : null;
+    return (await this.store.isGameModerator(whom.discordId)) ? 'moderator' : null;
   }
 
   private async nameOf({ id }: Visitor) {
@@ -440,7 +491,7 @@ export class Moderation {
     const me = this.visits
       .values()
       .find(({ visitor, browser, camp }) => (visitor?.id ?? browser) === from && camp === other?.camp);
-    if (!other || !me || other === me) return 'gone';
+    if (!other || !me || other === me || other.camp.isHidden(player)) return 'gone';
     const whom = whomOf(other);
     const pair = `${from} ${whom.discordId ?? whom.browser ?? player}`;
     if (this.reported.has(pair)) return 'often';
@@ -478,33 +529,58 @@ export class Moderation {
     await this.tellStaff(null);
   }
 
-  /** Has someone at a camp help to look after the game. False if they have no account. */
-  async appoint(player: string) {
-    const other = this.visits.get(player)?.visitor;
-    if (!other) return false;
-    await this.setModerator(other.id, true);
+  /**
+   * A developer has someone at a camp help to look after the whole game. They have to say who it is by name as well, so that it's never
+   * someone else by accident.
+   */
+  async pickGameModerator(by: Visitor, player: string, name: string): Promise<PickGameModeratorResult> {
+    if (by.role !== 'developer') return 'forbidden';
+    const visit = this.visits.get(player);
+    if (!visit) return 'gone';
+    if (!visit.visitor) return 'guest';
+    if (!isNameOf(visit.name, name)) return 'name';
+    if (!visit.visitor.role) await this.changeGameModerator(by, visit.visitor.id, true);
+    return 'done';
+  }
+
+  /** A developer does without someone, by their account. */
+  async dropGameModerator(by: Visitor, account: string) {
+    if (by.role !== 'developer') return false;
+    await this.changeGameModerator(by, account, false);
     return true;
   }
 
-  async setModerator(account: string, on: boolean) {
-    await this.store.setModerator(account, on);
+  private async changeGameModerator(by: Visitor, account: string, on: boolean) {
+    // They were one already, or none, or it was asked for twice at once
+    if (!(await this.store.setGameModerator(account, on))) return;
+    const [whom, developer] = await Promise.all([this.store.whoIs(account), this.nameOf(by)]);
+    this.note(by, { action: on ? 'pick-game-moderator' : 'drop-game-moderator', whom });
     if (!on) this.listenFor(account, null);
+    const role = on ? 'moderator' : null;
+    for (const one of this.everyone)
+      if (one.visitor?.id === account && one.visitor.role !== 'developer') one.visitor = { ...one.visitor, role };
     for (const visit of this.visits.values()) {
       if (visit.visitor?.id !== account || visit.visitor.role === 'developer') continue;
-      visit.visitor = { ...visit.visitor, role: on ? 'moderator' : null };
-      visit.camp.setRole(visit.player, visit.visitor.role, true);
+      visit.camp.setRole(visit.player, role, true);
       if (on) visit.send({ type: 'reports', open: await this.store.countReports(), news: null });
     }
+    // The others who look after the game notice at once if that was a mistake
+    for (const { visitor, send } of this.everyone)
+      if (visitor?.role && visitor.id !== account) send({ type: 'game-moderator', on, ...whom, by: developer });
   }
 
   async answer({ role }: Visitor): Promise<ModerationAnswer> {
-    const [reports, measures, moderators] = await Promise.all([
+    const isDeveloper = role === 'developer';
+    const accounts = isDeveloper ? [...this.visits.values()].flatMap(({ visitor }) => visitor?.id ?? []) : [];
+    const [reports, measures, moderators, sinceWhen] = await Promise.all([
       this.store.reports(),
       this.store.measures(),
-      role === 'developer' ? this.store.moderators() : [],
+      isDeveloper ? this.store.gameModerators() : [],
+      accounts.length ? this.store.sinceWhen(accounts) : new Map<string, number>(),
     ]);
     const playing = [...this.visits.values()].map((visit): Playing => {
       const { code, name } = visit.camp.about;
+      const since = visit.visitor && sinceWhen.get(visit.visitor.id);
       return {
         player: visit.player,
         name: visit.name,
@@ -513,6 +589,7 @@ export class Moderation {
         isGuest: visit.visitor === null,
         camp: { code, name },
         bars: this.barsOf(visit),
+        ...(since && { since }),
       };
     });
     return {
@@ -523,10 +600,10 @@ export class Moderation {
     };
   }
 
-  /** Someone at a camp, for its owner to send them out. */
+  /** Someone at a camp whom the others there see. Nobody else is there, as far as anyone can tell. */
   at(camp: Camp, player: string) {
     const visit = this.visits.get(player);
-    return visit?.camp === camp ? visit : null;
+    return visit?.camp === camp && !camp.isHidden(player) ? visit : null;
   }
 }
 

@@ -56,10 +56,11 @@ import { Voice } from './voice/voice';
 const ERRORS = {
   full: 'The camp is full right now. Try again in a bit.',
   gone: NO_SUCH_CAMP,
-  blocked: "The owner of this camp doesn't let you in.",
+  blocked: "Those who look after this camp don't let you in.",
   guest: 'This camp is only for players with an account. Sign in to join.',
   banned: "You can't play right now.",
-  kicked: 'The owner sent you out of the camp. You can come back, if you leave the others in peace.',
+  kicked:
+    'The owner or a camp moderator sent you out of the camp. You can come back, if you leave the others in peace.',
   elsewhere: "You're playing in another tab or on another device. Press Play to go on here.",
   unreachable: "Can't reach the camp. Check your connection and try again.",
 };

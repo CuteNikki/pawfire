@@ -57,6 +57,8 @@ export interface OwnCamp {
   /** Its times are on the calendar's clock, as the server has it: `now`, in ms. */
   sky: Sky;
   now: number;
+  /** That it can have camp moderators and a history. Older servers know neither. */
+  hasTeam?: true;
 }
 
 export const EVERYONES_CAMP: CampAbout = {
