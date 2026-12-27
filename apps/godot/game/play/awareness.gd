@@ -1,6 +1,7 @@
 class_name Awareness
 extends RefCounted
-# Lets everyone take notice of what others around them do: they look, and are happy or sorry along with them (awareness.ts)
+# Lets everyone take notice of what others around them do: they look, and are happy or sorry along with them (awareness.ts), and of
+# whatever else happens there, see `Happenings`
 
 # Something that others look up for: the feeling, how hard it is to sit still then, from 0 to 1, how much it matters, from how far
 # away it's noticed, in metres, and for how long it's interesting, in seconds
@@ -25,6 +26,8 @@ const SIGHTS := {
 	&"loves": [&"glad", 0.0, 3, 6.0, 2.4],
 	&"dances": [&"glad", 0.0, 2, 8.0, 3.6],
 	&"talks": [&"curious", 0.0, 3, 7.0, 5.0],
+	# They throw a snowball
+	&"throws": [&"curious", 0.0, 4, 9.0, 1.6],
 	# They come close
 	&"comes": [&"glad", 0.0, 1, 3.0, 1.8],
 }
@@ -49,11 +52,14 @@ const GONE := 9.0
 const LEVEL := 3.5
 # How long two of them look at each other after one gave something to the other, in seconds
 const THANKS := 1.5
-# Lightning this close makes them jump, from 0 to 1, for so long, in seconds, if they see it before so many ms have passed
-const STARTLES_FAR := 0.3
-const STARTLES_FOR := 1.8
-const STARTLES_LATE := 600.0
-const STARTLES_AT := Vector2(60, 12)
+# Little things that not everyone cares for, how many do, and for how long they stay with that, in seconds
+const LITTLE: Array[StringName] = [&"waves", &"cheers", &"laughs", &"loves", &"dances", &"talks", &"throws", &"comes"]
+const CARES := 0.75
+const CARES_FOR := 12.0
+# How many of those who watch a dance bob along
+const BOBS := 0.35
+# Whoever goes faster than this, in m/s, has no time for what happens around them
+const STILL := 0.1
 # How often they look around, in seconds. What they look at already is followed all the time.
 const LOOKS := 0.2
 
@@ -73,6 +79,9 @@ class Mind:
 	# For how long there has been something between them and one other
 	var between := &""
 	var between_time := 0.0
+	# What happened around them, and the number of that
+	var happening: Happenings.Reaction
+	var about := ""
 	var notice := Notice.new()
 
 var _time := 0.0
@@ -84,19 +93,12 @@ var _minds: Dictionary[String, Mind] = {}
 var _sights: Dictionary[String, StringName] = {}
 var _counts: Dictionary[String, int] = {}
 var _offers: Array[Dictionary] = []
-var _startled_way := 0.0
-var _startled_at := -INF
+var happenings := Happenings.new()
 
 # Someone offers another what's on their stick, for so many seconds
 func offer(from: String, to: String, seconds: float) -> void:
 	_offers = _offers.filter(func(one: Dictionary) -> bool: return one.from != from)
 	_offers.append({ from = from, to = to, since = _time, until = _time + seconds })
-
-# Lightning struck, as `Weather.lightning_at` has it
-func flash(lightning: Dictionary) -> void:
-	if lightning.far >= STARTLES_FAR or lightning.ago >= STARTLES_LATE: return
-	_startled_way = lightning.turn
-	_startled_at = _time
 
 # How it goes for this one depends on who and what it is about, so it's the same on every screen
 static func _pick(limits: Vector2, about: Array) -> float: return lerpf(limits.x, limits.y, Rounds.chance_of(about))
@@ -114,6 +116,7 @@ static func sight_of(one: Avatar) -> StringName:
 			return &"rare" if Fish.CATCH_INFO[angler.caught.kind].get("rare", false) else &"fish"
 		&"bite", &"pull": return &"tugs"
 		&"reel": return &"tugs" if angler.caught else &"missed"
+	if one.thrower.phase == &"throw": return &"throws"
 	if one.skewer.phase == &"roast" and one.skewer.stage == &"burning": return &"chars"
 	if animal.emote in EMOTES: return EMOTES[animal.emote]
 	return &"talks" if animal.is_talking() else &""
@@ -145,6 +148,7 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 		_minds.erase(id)
 		_sights.erase(id)
 		_counts.erase(id)
+		happenings.forget(id)
 	if _offers: _offers = _offers.filter(func(one: Dictionary) -> bool: return _time < one.until and people.has(one.from) and people[one.from].skewer.phase == &"hold")
 	for id: String in people:
 		var sight := sight_of(people[id])
@@ -153,7 +157,9 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 		_sights[id] = sight
 	_looked += seconds
 	var looks := _looked >= LOOKS
-	if looks: _looked = 0.0
+	if looks:
+		_looked = 0.0
+		happenings.update(_now, people)
 	for id: String in people:
 		var one: Avatar = people[id]
 		one.animal.notice = null if one is RemoteAvatar and one.is_away else _think(id, one, people, seconds, looks, boards)
@@ -172,26 +178,39 @@ func _think(id: String, one: Avatar, people: Dictionary, seconds: float, looks: 
 	mind.between = &""
 	if not _is_open(one):
 		mind.key = ""
+		happenings.drop(id, _now)
 		return null
-	if _time - _startled_at < STARTLES_FOR:
-		var up := _head(one) + Vector3(sin(_startled_way) * STARTLES_AT.x, STARTLES_AT.y, cos(_startled_way) * STARTLES_AT.x)
-		return _with(_note(mind.notice, &"startled", up), _time - _startled_at, _written(_startled_way))
 	if looks: _look_around(id, one, people, mind)
-	if _watch(id, mind, people, seconds): return mind.notice
+	var watches := _watch(id, one, mind, people, seconds)
 	# Whoever plays looks at the board
 	var board: Variant = boards.call(id)
+	var is_busy := board != null or one.skewer.phase or one.angler.phase or one.thrower.phase
+	if _find_happening(id, one, mind, SIGHTS[mind.sight][WEIGHT] if watches else 0, is_busy) or watches: return mind.notice
 	return _with(_note(mind.notice, &"curious", board), _now) if board != null else null
 
-# A number as browsers write it, with as many digits as it takes, as others may see this in Pawfire
-static func _written(number: float) -> String:
-	const MOST := 17
-	for digits in MOST: if String.num(number, digits).to_float() == number: return String.num(number, digits)
-	return String.num(number, MOST)
+# What happens around someone, if it matters at least that much
+func _find_happening(id: String, one: Avatar, mind: Mind, weight: int, is_busy: bool) -> bool:
+	if not one.pose.grounded or one.pose.speed > STILL:
+		happenings.drop(id, _now)
+		return false
+	var its := happenings.of(id, _now)
+	if not its or its.weight < weight or (its.is_little and is_busy): return false
+	var at: Variant = its.find.call(one)
+	if at == null: return false
+	if mind.happening != its:
+		mind.happening = its
+		mind.about = str(Rounds.seed_of([its.key]))
+	_with(_note(mind.notice, its.feeling, at), _now - its.from, mind.about)
+	mind.notice.manner = its.manner
+	mind.notice.lasts = its.until - its.from
+	return true
 
 static func _note(notice: Notice, feeling: StringName, at: Vector3, joy := 0.0) -> Notice:
 	notice.feeling = feeling
 	notice.at = at
 	notice.joy = joy
+	notice.manner = &""
+	notice.lasts = 0.0
 	return notice
 
 static func _with(notice: Notice, time: float, about := "0") -> Notice:
@@ -263,6 +282,10 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 		var key := who + " comes" if sight == &"comes" else "%s %d" % [who, _counts[who]]
 		if sight == &"dances" and _into_dance(id, who, other.animal.dance()) >= _long(id, who, sight): continue
 		if key == mind.key or mind.bored.get(key, 0.0) > _time: continue
+		# Not worth it for some, this time
+		if sight in LITTLE and Rounds.chance_of([id, who, sight, floori(_now / CARES_FOR)]) >= CARES:
+			mind.bored[key] = _time + CARES_FOR - fposmod(_now, CARES_FOR)
+			continue
 		most = matters
 		best_key = key
 		best = sight
@@ -282,7 +305,7 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 	mind.sight = best
 	mind.who = best_who
 
-func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
+func _watch(id: String, one: Avatar, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	if not mind.key: return false
 	var other: Avatar = people.get(mind.who)
 	if not other:
@@ -307,4 +330,7 @@ func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	var dance := other.animal.dance()
 	var which := dance.seed_ if dance else other.animal.count
 	_with(_note(mind.notice, SIGHTS[mind.sight][FEELING], at, SIGHTS[mind.sight][JOY]), mind.time, str(Rounds.seed_of([mind.who, which])))
+	if dance and one.pose.speed <= STILL and Rounds.chance_of([id, mind.who, dance.seed_, "bobs"]) < BOBS:
+		mind.notice.manner = &"bobs"
+		mind.notice.lasts = mind.time + mind.left
 	return true

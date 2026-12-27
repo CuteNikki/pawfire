@@ -97,6 +97,9 @@ static func light_at(hour: float) -> Light:
 	for i in AMOUNTS: now.amounts[i] = lerpf(from.amounts[i], to.amounts[i], part)
 	return now
 
+# How dark it is at a time of day, from 0 to 1
+static func dark_at(hour: float) -> float: return light_at(hour).amounts[DARK]
+
 # Clouds take the color out of the sky, and light away: `overcast` is how much of it they cover, `gloom` how dark they are
 static func cover(now: Light, overcast: float, gloom: float) -> void:
 	if overcast < 0.001: return
