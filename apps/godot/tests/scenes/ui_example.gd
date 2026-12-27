@@ -28,6 +28,11 @@ static func say_line(key: int, from: String, title: String, text: String, tone :
 
 func fill(account: String, phase: String) -> void:
 	var state := UiState.the
+	var first := CampTime.calendar() - 86400000.0 * 3
+	state.change({ &"catches": {
+		minnow = { counts = { here = 12 }, smallest = 4, biggest = 9, first = first }, goldfish = { counts = { here = 1 }, smallest = 21, biggest = 21, first = first },
+		rainBoot = { counts = { here = 3 }, smallest = 27, biggest = 31, first = first },
+	} })
 	state.change({ &"my_name": "Shot", &"look": ginger, &"kept": [ginger, bun, fox], &"account": StringName(account) })
 	state.change({ &"camps": { camps = [camp(null, "Everyone's camp", { island = "huge", size = 100, players = 3 }), camp("BCDFGH", "Mochi's camp", { tags = ["chill", "fishing"] }), camp("GHJKMN", "A very long name of it", { accountsOnly = true, voice = false, players = 12 })], mine = camp("RRTTVV", "Shot's camp", { isPublic = false, players = 0 }) if account == "signed-in" else null } })
 	if account == "signed-in":
@@ -50,6 +55,7 @@ func fill(account: String, phase: String) -> void:
 		})
 	if phase != "playing": return
 	var now := Time.get_ticks_msec()
+	Here.move_to(&"medium", 7)
 	state.change({
 		&"phase": &"playing", &"you": "p1",
 		&"camp": { about = camp("RRTTVV", "Shot's camp", { tags = ["chill"] }), mayChange = true, sky = CampSky.open_sky(now, CampTime.calendar()) },
@@ -87,3 +93,47 @@ func emote(name: String, move_name := "") -> void: print("asked: emote ", name, 
 func read_own_camp() -> Variant:
 	var now := CampTime.calendar()
 	return { camp = camp("RRTTVV", "Shot's camp", { isPublic = false }), sky = CampSky.open_sky(now, now), now = now }
+func change_own_camp(details: Dictionary, events: Array) -> bool:
+	print("asked: change own camp ", details, events)
+	return true
+func make_camp(details: Dictionary, events: Array) -> Dictionary:
+	print("asked: make camp ", details, events)
+	return camp("NNPPQQ", details.name)
+func change_details(details: Dictionary) -> void:
+	print("asked: change camp ", details)
+	UiState.the.change({ &"camp": UiState.the.camp.merged({ about = UiState.the.about().merged(details, true) }, true) })
+func change_sky(event: Dictionary) -> void:
+	print("asked: change sky ", event)
+	UiState.the.change({ &"camp": UiState.the.camp.merged({ sky = CampSky.change_sky(UiState.the.camp.sky, event, now(), CampTime.calendar()) }, true) })
+func read_kept_out() -> Variant: return [{ id = "k1", name = "Grumble", look = bear, isGuest = true }]
+func read_public_parties() -> Variant: return [{ id = "o1", name = "Mochi", look = bun, size = 3 }]
+func whereabouts() -> Dictionary:
+	var turn := Time.get_ticks_msec() / 4000.0
+	return { you = { x = 6.0, z = 8.0, facing = turn, floor = 0.0 }, others = { p2 = { x = -20.0, z = 14.0 }, p3 = { x = 30.0 + sin(turn) * 5, z = -12.0 }, p4 = { x = 2.0, z = -40.0 } } }
+func read_moderation() -> Dictionary:
+	var at := CampTime.calendar() - 3600000.0
+	return {
+		reports = [
+			{ id = "r1", name = "Grumble", look = bear, isGuest = true, by = "Mochi", at = at, camp = "Everyone's camp", lines = ["You are all bad at fishing", "Go away"], player = "p4", before = 1, reason = "insults", note = "Shouts at everyone", sound = "there" },
+			{ id = "r2", name = "Thorn", look = fox, isGuest = false, by = "Biscuit", at = at, camp = "Mochi's camp", lines = [], player = null, before = 0, reason = "voice", note = "", sound = "soon" },
+		],
+		playing = [
+			{ player = "p1", name = "Shot", look = ginger, role = "developer", isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
+			{ player = "p3", name = "Mochi", look = bun, role = "moderator", isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
+			{ player = "p9", name = "Grumble", look = bear, role = null, isGuest = true, camp = { name = "Everyone's camp" }, bars = { chat = {} } },
+		],
+		measures = [
+			{ id = "m1", measure = "chat", name = "Grumble", look = bear, isGuest = true, by = "Shot", at = at, until = at + 86400000.0, liftedBy = null, isOn = true, reason = "insults", note = "" },
+			{ id = "m2", measure = "warn", name = "Thorn", look = fox, isGuest = false, by = "Mochi", at = at, until = null, liftedBy = null, isOn = false, reason = "spam", note = "Again and again" },
+		],
+		moderators = [{ id = "p3", name = "Mochi", look = bun }],
+	}
+func take_measure(target: Dictionary, name: String, asked: Dictionary) -> bool:
+	print("asked: measure ", target, name, asked)
+	return true
+var _maps: IslandMaps
+func picture_of_island(size: String, its_seed: int, then: Callable) -> Texture2D:
+	if not _maps:
+		_maps = IslandMaps.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_maps)
+	return _maps.picture_of(size, its_seed, then)

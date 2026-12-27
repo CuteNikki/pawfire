@@ -6,4 +6,4 @@ func mounted() -> void: watch(&"catches")
 
 func render() -> Variant:
 	var found := Collection.FINDS.filter(func(find: String) -> bool: return UiState.the.catches.has(find)).size()
-	return H.label("%d of %d" % [found, Collection.FINDS.size()], &"MutedNumber")
+	return H.label("%d/%d" % [found, Collection.FINDS.size()], &"MutedNumber")

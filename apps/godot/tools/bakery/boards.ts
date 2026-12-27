@@ -105,6 +105,14 @@ function shapeOf(root: any, error: number, own?: any): Shape {
 }
 
 const maker = new PieceMaker();
+/** The second bar of a cross goes this far down, as where both are at the same height the light of a fire would count twice. */
+const LOWER = 0.0008;
+function lower(geometry: any) {
+  const position = geometry.getAttribute('position');
+  const isDone = geometry.userData.isLower;
+  for (let i = position.count / 2; !isDone && i < position.count; i++) position.setY(i, position.getY(i) - LOWER);
+  geometry.userData.isLower = true;
+}
 const shapes: Record<string, Shape> = {};
 const report = (name: string) => console.log(name, shapes[name]!.index.length / 3, 'triangles', shapes[name]!.places.length / 3, 'corners');
 const PIECES: [game: string, letters: string][] = [['ticTacToe', 'Oo'], ['connectFour', 'O'], ['checkers', 'MK'], ['chess', 'PRNBQK']];
@@ -114,8 +122,10 @@ for (const [game, letters] of PIECES)
     const own = new THREE.Color(letter === 'o' ? '#4f93a8' : FIRST[game]);
     for (const [how, error] of Object.entries(ERRORS)) {
       // Those of the other side are the same ones turned around, but for crosses and rings
+      const piece = maker.make(game, letter);
+      if (letter === 'O' && game === 'ticTacToe') lower(piece.geometry);
       const name = `${game} ${game === 'ticTacToe' ? (letter === 'O' ? 'cross' : 'ring') : letter.toLowerCase()} ${how}`;
-      shapes[name] = shapeOf(maker.make(game, letter), error, own);
+      shapes[name] = shapeOf(piece, error, own);
       if (!shapes[name].paints.some((one, i) => i % 4 === 3 && one === KINDS.own)) throw new Error(`${name} has nobody's color`);
       report(name);
     }

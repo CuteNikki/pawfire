@@ -73,13 +73,15 @@ func settle(homes: PackedVector3Array, tints: Array[String], random: PawRandom) 
 # `tired` is how dark it is for them, or how bad the weather
 func update(seconds: float, eye: Vector3, tired: float) -> void:
 	_look_around(eye, tired)
+	var are_out := false
 	for critter in near:
 		var awake := move_toward(critter.awake, float(tired < critter.bedtime), seconds / LEAVES)
 		var changes := awake != critter.awake
 		critter.awake = awake
+		are_out = are_out or awake > 0
 		if (awake > 0 and move(critter, seconds)) or changes: _place(critter)
 	multimesh.visible_instance_count = near.size()
-	visible = not near.is_empty()
+	visible = are_out
 
 func _look_around(eye: Vector3, tired: float) -> void:
 	var reach := (seen + EARLY) * (seen + EARLY)

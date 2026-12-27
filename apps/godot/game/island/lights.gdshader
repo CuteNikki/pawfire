@@ -10,6 +10,8 @@ global uniform float dark;
 
 // How much of their glow is left by day
 const float BY_DAY = 0.14;
+// Bulbs are a little taller than wide
+const float TALL = 1.25;
 
 varying vec2 spot;
 varying flat vec3 bulb;
@@ -19,7 +21,7 @@ varying flat float core;
 void vertex() {
 	vec3 middle = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	float bulb_size = INSTANCE_CUSTOM.x;
-	float wide = max(INSTANCE_CUSTOM.y * 0.5, bulb_size);
+	float wide = max(INSTANCE_CUSTOM.y * 0.5, bulb_size * TALL);
 	core = bulb_size / wide;
 	spot = VERTEX.xy;
 	float beat = INSTANCE_CUSTOM.z;
@@ -42,8 +44,8 @@ void fragment() {
 	float left = left_in_haze(-VERTEX.z);
 	vec3 around = screen(glow * pow(max(1.0 - away, 0.0), 2.4));
 	float soft = fwidth(away);
-	float inside = 1.0 - smoothstep(core - soft, core + soft, away);
+	float inside = 1.0 - smoothstep(core - soft, core + soft, length(spot * vec2(1.0, 1.0 / TALL)));
 	if (core <= 0.0) inside = 0.0;
-	ALBEDO = unlit((around * (1.0 - inside) + screen(bulb) * inside) * left);
+	ALBEDO = unlit(min(around + screen(bulb) * inside, 1.0) * left);
 	ALPHA = inside * left;
 }

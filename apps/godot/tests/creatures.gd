@@ -18,6 +18,7 @@ func run() -> void:
 	await visits()
 	await birds()
 	await sleep()
+	await steps()
 	await whole_island()
 
 func on_ground(x: float, z: float) -> Vector3: return Vector3(x, land.terrain_height(x, z), z)
@@ -139,6 +140,23 @@ func sleep() -> void:
 	is_equal(out.call(), [false, true, true], "in winter")
 	creatures.are_shown = false
 	is_equal(out.call(), [false, false, false], "switched off")
+	creatures.free()
+
+# Whether all of them move smoothly, without any jumps, and turn no faster than they can
+func steps() -> void:
+	var creatures := await made(meadow())
+	camera.global_position = on_ground(land.spawn.x, land.spawn.z) + Vector3.UP * 2
+	creatures.update(STEP, [], 0, 0, camera)
+	var fastest := {}
+	var before := {}
+	for i in 3000:
+		creatures.update(STEP, [], 0, 0, camera)
+		for flock in creatures._flocks:
+			for critter in flock.near:
+				if before.has(critter): fastest[flock.name] = maxf(fastest.get(flock.name, 0.0), before[critter].distance_to(critter.at) / STEP)
+				before[critter] = critter.at
+	print("  fastest: ", fastest)
+	for kind: String in fastest: is_true(fastest[kind] < 8, "%s jumps: %s m/s" % [kind, fastest[kind]])
 	creatures.free()
 
 # How long all of it takes, with 30 people, and whether ladybugs stay on what they live on

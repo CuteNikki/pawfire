@@ -43,6 +43,12 @@ const vec3 STUDIO_SHAPE = vec3(0.27468, 0.14413, 0.09084);
 const float DARKEST = 0.345098;
 const float MIDDLE = 0.764706;
 
+#ifdef SOFT
+// Whether a character is in the shade is looked up this far towards the sun from it, in metres, so none of its own is in the way.
+// It needs `STEP_OUT`, and has no use for `VERTEX` and `VIEW` in `fragment()`.
+const float PAST_ITSELF = 1.3;
+#endif
+
 // The color of what's there, light of its own, and 1 in the light and 0 where something is painted to be in the shade
 varying vec3 paint;
 varying vec3 glow;
@@ -71,7 +77,9 @@ vec3 unlit(vec3 on_screen) {
 
 // Godot only lets `fragment()` itself set these, so what begins and ends every shader are macros
 #ifdef SOFT
-#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; rim = 0.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
+#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; rim = 0.0; ALBEDO = vec3(1.0)
+// The last thing in `vertex()`. Godot looks for shadows where `VERTEX` is, but draws at `POSITION`.
+#define STEP_OUT stands_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)); if (!IN_SHADOW_PASS) VERTEX += transpose(mat3(MODEL_MATRIX)) * sun_way * PAST_ITSELF
 #else
 #define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
 #endif

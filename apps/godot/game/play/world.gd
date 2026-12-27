@@ -513,9 +513,11 @@ func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS
 func _process(delta: float) -> void:
 	if not scene: return
 	var seconds := minf(LONGEST_FRAME, delta)
+	FrameReport.start()
 	var now := ServerClock.here()
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.let_go()
 	if player.is_playing: player.walk(seconds)
+	FrameReport.mark(&"walk")
 	_look(seconds)
 	if _soon: _do_soon(now)
 	_join_paws()
@@ -523,20 +525,28 @@ func _process(delta: float) -> void:
 	Avatar.rain = heaven.weather_now.rain
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
+	FrameReport.mark(&"me")
 	_add_waiting()
+	FrameReport.mark(&"arrivals")
 	_show_others(now, seconds)
+	FrameReport.mark(&"others")
 	_use_paws(seconds)
+	FrameReport.mark(&"paws")
 	player.find_neighbor()
 	player.find_offer()
 	player.find_snow(seconds)
+	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
 	view.update(seconds)
 	var eyes := view.eyes()
 	orbit.follow(eyes, seconds, not player.body.grounded)
 	_lean_over(seconds)
+	FrameReport.mark(&"camera")
 	_place_labels()
+	FrameReport.mark(&"labels")
 	_show_world(seconds, eyes)
 	_listen(seconds)
+	FrameReport.mark(&"sounds")
 
 # Turns and zooms the camera with a controller
 func _look(seconds: float) -> void:
@@ -636,22 +646,30 @@ func _place_labels() -> void:
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()
 	_find_walkers(seconds)
+	FrameReport.mark(&"walkers")
 	var camera := orbit.camera
 	heaven.update(seconds, eyes, camera)
+	FrameReport.mark(&"sky")
 	if heaven.weather_now.is_stormy and heaven.lightning and heaven.lightning.shape != _storm_shape:
 		_storm_shape = heaven.lightning.shape
 		awareness.flash(heaven.lightning)
 	heaven.feet.follow(_walkers, eyes, seconds, heaven)
+	FrameReport.mark(&"feet")
 	var nature := StringName(Season.nature_of(heaven.season))
 	if scene.nature.season != nature: scene.nature.season = nature
 	if scene.things.season != StringName(heaven.season): scene.things.season = StringName(heaven.season)
 	scene.things.update(seconds, camera, eyes, heaven.dark)
+	FrameReport.mark(&"things")
 	scene.boards.update(seconds, camera, heaven.dark)
+	FrameReport.mark(&"boards")
 	scene.nature.update(seconds, _walkers, camera, eyes, heaven.weather_now)
+	FrameReport.mark(&"nature")
 	var weather := heaven.weather_now
 	scene.creatures.season = String(nature)
+	scene.creatures.flowers = scene.nature.growing.flowers
 	scene.creatures.update(seconds, _visitors, heaven.dark, maxf(maxf(weather.rain, weather.snow), maxf(weather.snow_cover, heaven.season_now.share_of("winter"))), camera)
 	for id in _visitor_of: if everyone.has(id): everyone[id].animal.has_guest = scene.creatures.sits_on(_visitor_of[id])
+	FrameReport.mark(&"creatures")
 	var splashes := scene.nature.splashes
 	for one: Avatar in everyone.values():
 		one.skewer.stir(splashes)
@@ -659,6 +677,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
 		if animal.soaked(): splashes.fling(one.at(), animal.soaked(), animal.shaking(), seconds)
 	lamps.update(seconds, eyes)
+	FrameReport.mark(&"lamps")
 
 func _follow_sky() -> void:
 	var own := {}

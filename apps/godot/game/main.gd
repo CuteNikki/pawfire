@@ -32,6 +32,7 @@ func _ready() -> void:
 	_add_layer(LABELS_LAYER, [_curtain, world.above, world.stick])
 	_add_layer(MENU_LAYER, [ui])
 	add_child(QualityKeeper.new())
+	if FrameReport.is_wanted(): add_child(FrameReport.new())
 	Settings.the.changed.connect(_follow_setting)
 	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))

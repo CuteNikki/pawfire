@@ -3,7 +3,7 @@ class_name Tabs
 
 static func bar(names: Array, picked: String, on_pick: Callable) -> Dictionary:
 	# Five of them don't fit on a phone otherwise
-	var is_tight := names.size() > 3 and Ui.size.x < 640
+	var is_tight := names.size() > 2 and Ui.size.x < 640
 	return H.panel(&"Track", H.row(names.map(func(name: String) -> Dictionary:
 		return H.button(name, StringName(("Tab" if name != picked else "TabOn") + ("Small" if is_tight else "")), on_pick.bind(name), { &"least": Vector2(0, 28), &"size_flags_horizontal": H.FILL, &"size_flags_stretch_ratio": name.length() + 2.0 if is_tight else 1.0 })
 	), 0))

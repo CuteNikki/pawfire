@@ -46,9 +46,18 @@ func mounted() -> void:
 	watch(&"phase", &"account", &"target", &"camps", &"error", &"is_unsupported", &"my_name", &"look", &"friends", &"party", &"party_invites", &"catches", &"person", &"players", &"camp", &"reports", &"is_moving", &"has_sign_in_failed")
 	watch_screen()
 	watch_settings(&"keys", &"show_keys")
+	UiState.the.changed.connect(_follow_phase)
 	if UiState.the.has_sign_in_failed: page = &"account"
 
 func _is_home() -> bool: return UiState.the.is_in_menu()
+
+# Whoever arrives at a camp wants to see that, and whoever leaves it gets to the first page
+var _was_home := true
+func _follow_phase(what: StringName) -> void:
+	if what != &"phase" or _was_home == _is_home(): return
+	_was_home = _is_home()
+	is_introducing = false
+	page = &""
 
 # --- Going from page to page
 
@@ -148,7 +157,15 @@ func _page() -> Variant:
 		&"camps": return H.view(CampList, { &"join": join, &"make": show_page.bind(&"new-camp") if not _is_home() else Callable() }, fills)
 		&"settings": return H.view(SettingsPage, {}, fills)
 		&"account": return UiScroll.around(H.view(AccountPage))
-	return UiScroll.around(H.text("Soon"))
+		&"catches": return H.view(CatchesPage, {}, fills)
+		&"map": return H.of(MapPage)
+		&"camp": return H.view(CampPage, {}, fills)
+		&"new-camp": return H.view(NewCamp, { &"join": join }, fills)
+		&"own-camp": return H.view(OwnCamp, { &"join": join }, fills)
+		&"friends": return H.view(FriendsPage, { &"join": join, &"write": close }, fills)
+		&"party": return H.view(PartyPage, { &"join": join, &"write": close, &"introduce": show_page.bind(&"character") }, fills)
+		&"moderation": return H.view(ModerationPage, { &"go": close }, fills)
+	return null
 
 # --- Joining
 
