@@ -144,8 +144,8 @@ func puff(at: Vector3, color: Color, size: float, speed: Vector3) -> void:
 	next_puff = (next_puff + 1) % PUFFS
 	puffs_end = maxf(puffs_end, time + lasts)
 
-func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3) -> void:
-	if share < 1.0 and randf() > share: return
+func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3, always := false) -> void:
+	if share < 1.0 and not always and randf() > share: return
 	var is_like: Dictionary = KINDS[kind]
 	var lands := lands_after(is_like, at, speed)
 	var gone: float = time + lands + is_like.rests + SHRINKS
@@ -259,14 +259,14 @@ func kick(at: Vector3, yaw: float, speed: float) -> bool:
 static func along(yaw: float, speed: float) -> Vector3:
 	return Vector3(sin(yaw) * speed * 0.35 + randf_range(-0.5, 0.5), randf_range(1, 2.2), cos(yaw) * speed * 0.35 + randf_range(-0.5, 0.5))
 
-# Lets one go from a spot in a tree, as it is in a season
-func let_go(tree: Prop, at: Vector3, nature: StringName) -> void:
+# Lets one go from a spot in a tree, as it is in a season, and always if someone looks at it. It's the same one on every screen.
+func let_go(tree: Prop, at: Vector3, nature: StringName, always := false) -> void:
 	# The same half of them as in their shader
 	var blossoms := nature == &"spring" and (tree.kind == &"oldTree" or tree.kind == &"oak" and SeasonLook.lot_of(tree.x, tree.z) < 0.5)
-	var color: String = LEAVES[tree.kind].pick_random()
+	var color: String = SeasonLook.drawn(LEAVES[tree.kind], at.x, at.z)
 	if blossoms: color = SeasonLook.BLOSSOM
 	elif nature == &"fall" and tree.kind != &"pine": color = SeasonLook.drawn(SeasonLook.GOLDEN if tree.kind == &"birch" else SeasonLook.FALL_LEAVES, tree.x, tree.z)
-	flake(&"petal" if blossoms else &"leaf", at, SeasonLook.linear(color), Vector3.ZERO)
+	flake(&"petal" if blossoms else &"leaf", at, SeasonLook.linear(color), Vector3.ZERO, always)
 
 # Where one is so many seconds later
 static func leaf_at(from: Vector3, seconds: float) -> Vector3: return place_after(KINDS[&"leaf"], from, Vector3.ZERO, maxf(0.0, seconds))

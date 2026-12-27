@@ -58,6 +58,7 @@ func run() -> void:
 	await _is_the_same(&"spooky", "halloween", 23.0, LITTLE_FOR)
 	await _is_the_same(&"sunset", "summer", 20.0, LITTLE_FOR)
 	await _finds_things()
+	_falls()
 	await _is_there(&"ghost", "fall")
 	await _is_there(&"fireworks", "christmas")
 
@@ -209,6 +210,19 @@ func _finds_things() -> void:
 	other.skewer.phase = &""
 	is_true(food != null and food.find.call(who) == null, "it's over once they stop")
 	one.free_all()
+
+# A leaf that someone looks at has to be there, even for a player who picked hardly any of them
+func _falls() -> void:
+	var some := Particles.new()
+	some.land = land
+	some.share = 0.0
+	var tree: Prop = land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"oak")[0]
+	var from := Vector3(tree.x, tree.y + 3.0, tree.z)
+	some.let_go(tree, from, &"fall")
+	is_equal(some.next_flake, 0, "without many of them, others don't fall")
+	some.let_go(tree, from, &"fall", true)
+	is_equal(some.next_flake, 1, "a leaf that's looked at always does")
+	some.free()
 
 func _put(who: Avatar, x: float, z: float, to: Vector3) -> void:
 	who.pose.x = x

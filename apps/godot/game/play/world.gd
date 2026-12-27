@@ -729,7 +729,7 @@ func _place_labels() -> void:
 
 # Not where the player sees bare trees
 func _drop_leaf(tree: Prop, at: Vector3, nature: StringName) -> void:
-	if Season.nature_of(heaven.season) != "winter": heaven.flying.let_go(tree, at, nature)
+	if Season.nature_of(heaven.season) != "winter": heaven.flying.let_go(tree, at, nature, true)
 
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()
