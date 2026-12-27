@@ -66,6 +66,8 @@ const float GLEAM = 0.264;
 uniform float burning[8];
 // How many real pixels there are in one that people can make out, as on phones
 uniform float fineness = 1.0;
+// Whether there are any lines: 1 or 0, as in the settings
+global uniform float lines;
 
 varying vec3 tint;
 varying flat vec4 does;
@@ -134,6 +136,8 @@ void vertex() {
 		float pixel = 2.0 * away * fineness / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		// Back in the thing itself: other corners of the same triangle may still be close enough
 		if (pixel * THINNEST < USUAL_LINE) VERTEX += NORMAL * CUSTOM0.r * WIDEST;
+		// Nothing is left of a triangle with all of its corners in one spot
+		if (lines == 0.0) VERTEX = vec3(0.0);
 	}
 }
 

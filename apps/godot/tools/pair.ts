@@ -7,8 +7,8 @@
 //   await both.press('KeyE') / down / up / click(x, y) / move(x, y) / wheel(x, y) / type('hi')
 //   await both.shot('name')                                build/shots/name.png: left Pawfire, right Godot
 // `theirs` and `mine` are the pages of Playwright, for what isn't the same in both. In `theirs`, `window.game` is the whole game.
-// Another size or a phone: `export const options = { width: 390, height: 844, isPhone: true, dark: true, settings: { season: 'fall' }, look: {}, joins: false, together: true }`.
-// `together` has both at one camp, to see each other.
+// Another size or a phone: `export const options = { width: 390, height: 844, isPhone: true, dark: true, settings: { season: 'fall' }, look: {}, joins: false, together: true, roams: true }`.
+// `together` has both at one camp, to see each other. `roams` lets the player be anywhere at once, but for the server they stay behind.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -33,7 +33,7 @@ if (!process.argv.includes('--no-export')) {
 await buildShaders(OUT);
 
 const { default: play, options = {} } = await import(resolve(steps!));
-const { width = 1000, height = 700, isPhone = false, dark = false, settings = {}, look = {}, joins = true, together = false } = options;
+const { width = 1000, height = 700, isPhone = false, dark = false, settings = {}, look = {}, joins = true, together = false, roams = false } = options;
 const snake = (name: string) => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const forGodot = (all: Record<string, unknown>) => Object.fromEntries(Object.entries(all).map(([name, value]) => [snake(name), value]));
 
@@ -54,8 +54,17 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 // Each server has auroras in other nights
 const usual = { autoQuality: false, aurora: 'off', resolution: 'most', time: 'noon', weather: 'clear', season: 'summer', ...settings };
 const guest = { name: 'Shot', look: { ...LOOK, ...look }, kept: [], catches: {} };
-const context = () =>
-  browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', ...(isPhone && { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) });
+const context = async () => {
+  const made = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', ...(isPhone && { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) });
+  if (roams)
+    await made.routeWebSocket(/./, (page) => {
+      const server = page.connectToServer();
+      server.onMessage((message) => {
+        if (!/^\{"type":"correct"/.test(String(message))) page.send(message);
+      });
+    });
+  return made;
+};
 
 async function openTheirs(address: string) {
   const page = await (await context()).newPage();
@@ -98,6 +107,7 @@ async function openMine(address: string) {
     const text = message.text();
     if (/^ARRIVED/.test(text)) there = true;
     if (/^PUPPET.*"playing":true/.test(text)) plays = true;
+    if (/^PUPPET/.test(text)) mineAt = JSON.parse(text.slice(7));
     if (/^Godot Engine|OpenGL API|^\s*$|^Build config|^PUPPET|^ARRIVED/.test(text) || seen.has(text) || seen.size > 40) return;
     seen.add(text);
     console.log('Godot:', text);
@@ -111,6 +121,8 @@ async function openMine(address: string) {
   if (joins) await Bun.sleep(700);
   return page;
 }
+/** Where the Godot version last said that its player is. */
+let mineAt = { x: Infinity, z: Infinity };
 const tell = (page: Page, what: object) => page.evaluate((text) => (window as any).puppet(text), JSON.stringify(what));
 
 try {
@@ -122,8 +134,17 @@ try {
   const both = {
     at: async (place: { x: number; z: number; y?: number; yaw?: number }) => {
       const { me } = complete({ camera: [0, 0, 0], at: [0, 0, 0], me: { yaw: 0, ...place } });
-      await theirs.evaluate((me) => (window as any).game.moveTo({ ...me, speed: 0, grounded: true }), me);
-      await tell(mine, { me });
+      const isThere = (at: { x: number; z: number }) => Math.hypot(at.x - me.x, at.z - me.z) < 1;
+      // The server sends those back who get too far too quickly
+      for (let i = 0; i < 12; i++) {
+        const [here, there] = [isThere(await theirs.evaluate(() => (window as any).game.me.pose)), isThere(mineAt)];
+        if (i && here && there) break;
+        if (!here) await theirs.evaluate((me) => (window as any).game.moveTo({ ...me, speed: 0, grounded: true }), me);
+        if (!there) await tell(mine, { me });
+        await Bun.sleep(500);
+        await tell(mine, {});
+        await Bun.sleep(100);
+      }
     },
     camera: async (from?: number[], to?: number[], fov = 50) => {
       await theirs.evaluate(({ from, to, fov }) => {
