@@ -83,6 +83,8 @@ func picture_at(address: String, then: Callable) -> Texture2D:
 # Not with the session's own `Api`, as nobody else gets to see who is signed in here
 func _fetch_picture(address: String, then: Callable) -> void:
 	var request := HTTPRequest.new()
+	# The browser has unpacked what comes already
+	request.accept_gzip = not OS.has_feature("web")
 	request.timeout = TIMEOUT
 	session.add_child(request)
 	if request.request(address) == OK:
