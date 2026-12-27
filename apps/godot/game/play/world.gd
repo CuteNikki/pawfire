@@ -518,7 +518,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event is InputEventKey and event.pressed and not event.echo and Keys.code_of(event) == Keys.of(&"snowball") and player.is_playing: player.snowball()
 		elif controls.input(event): get_viewport().set_input_as_handled()
-		if event is InputEventKey and not event.echo: HeldMouse.update.call_deferred()
+		# Not when Escape comes up again, which gave it back
+		if event is InputEventKey and event.pressed and not event.echo: HeldMouse.update.call_deferred()
 		return
 	if not stick.input(event): orbit.input(event)
 
@@ -551,6 +552,7 @@ func _process(delta: float) -> void:
 	player.find_snow(seconds)
 	FrameReport.mark(&"find")
 	if player.is_playing: session.tell_pose(player.pose())
+	if HeldMouse.has_lost_it(get_window()): Ui.root.show_page(&"list")
 	view.update(seconds)
 	var eyes := view.eyes()
 	orbit.follow(eyes, seconds, not player.body.grounded)
