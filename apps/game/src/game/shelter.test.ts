@@ -1,8 +1,18 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-import { createRandom, LONG, PLANKS, ROUND, ROUND_POSTS, SHELTER_KINDS, type Prop } from '@campfire/shared';
+import {
+  createRandom,
+  LONG,
+  PLANKS,
+  roofOver,
+  ROUND,
+  ROUND_POSTS,
+  SHELTER_KINDS,
+  SHELTERS,
+  type Prop,
+} from '@campfire/shared';
 
 import { bench } from './carpentry';
 import { makeBoat } from './round-shelters';
@@ -41,6 +51,9 @@ test('benches at an angle meet without running into each other', () => {
   for (const { x, z } of parts.flatMap(corners)) expect(Math.abs(x)).toBeLessThan(z * Math.tan(Math.PI / sides));
 });
 
+/** How far feet may be above or below what they stand on, in metres, on nearly all of a roof. */
+const CLOSE = 0.12;
+
 /** How many edges of a shape have a triangle on one side only. */
 function openEdges(geometry: THREE.BufferGeometry) {
   const bare = new THREE.BufferGeometry();
@@ -62,4 +75,27 @@ function openEdges(geometry: THREE.BufferGeometry) {
 
 test('there is no hole in the boat, nor in its keel', () => {
   for (const part of makeBoat(createRandom(9)).roof) expect(openEdges(part)).toBe(0);
+});
+
+describe('people stand on the roof they see', () => {
+  test.each(SHELTER_KINDS.map((kind, shape) => [kind, shape] as const))('%s', (kind, shape) => {
+    const shelter = SHELTERS[kind];
+    const made = makeShelter(3, { shape } as Parameters<typeof makeShelter>[1]);
+    made.updateMatrixWorld(true);
+    const roof = made.children[1]!;
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    const off: number[] = [];
+    for (let i = -12; i <= 12; i++) {
+      for (let k = -12; k <= 12; k++) {
+        const [x, z] = [(i / 12.5) * shelter.roof.half, (k / 12.5) * shelter.roof.depth];
+        if (roofOver(shelter, x, z) === null) continue;
+        ray.set(new THREE.Vector3(x, 9, z), down);
+        const [hit] = ray.intersectObject(roof, false);
+        if (hit) off.push(Math.abs(hit.point.y - shelter.top(x, z)));
+      }
+    }
+    expect(off.length).toBeGreaterThan(300);
+    expect(off.filter((far) => far > CLOSE).length / off.length).toBeLessThan(0.03);
+  });
 });

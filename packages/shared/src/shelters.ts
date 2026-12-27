@@ -34,6 +34,8 @@ interface Block {
 
 export interface Shelter {
   roof: Roof;
+  /** How high the top of its roof is at a spot, which is where people stand on it. */
+  top: (x: number, z: number) => number;
   /** Half the width and depth of what it stands on, where the ground has to be level. */
   ground: { x: number; z: number };
   /** Its planks, which reach as far as `radius` for a round one. */
@@ -106,6 +108,19 @@ export const HULL = {
   /** How round it is: the power of how much of the way up to the keel is left. */
   round: 0.75,
 };
+function hullTop(x: number, z: number) {
+  const along = Math.max(-1, Math.min(1, x / BOAT.roof.half));
+  const [wide, side] = [HULL.wide(along), HULL.side(along)];
+  const across = wide ? Math.min(1, Math.abs(z) / wide) : 1;
+  return side + (HULL.keel(along) - side) * (1 - across * across) ** (HULL.round / 2);
+}
+
+/** How much higher than what it lies on the top of boards and of straw is, and the bundle at the top of the straw. */
+const [BOARDS, STRAW] = [0.085, 0.15];
+const TIP = { radius: 0.34, high: 0.43 };
+/** The top of a roof that is the same everywhere as what's below it, and so much higher. */
+const above = (roof: Roof, thick: number) => (x: number, z: number) => bottomOf(roof, x, z) + thick;
+const straw = above(ROUND.roof, STRAW);
 
 /** Between which posts there are benches. */
 export const ROUND_SIDES = [1, 2, 3, 4, 5].map((side) => (side * Math.PI) / 3);
@@ -113,6 +128,7 @@ export const ROUND_POSTS = [0, 1, 2, 3, 4, 5].map((side) => ((side + 0.5) * Math
 
 const hut: Shelter = {
   roof: HUT.roof,
+  top: above(HUT.roof, BOARDS),
   ground: { x: 1.8, z: 1.5 },
   floor: HUT.floor,
   step: HUT.step,
@@ -140,6 +156,7 @@ export const SHELTERS: Record<ShelterKind, Shelter> = {
   hut,
   long: {
     roof: LONG.roof,
+    top: above(LONG.roof, BOARDS),
     ground: { x: 2.9, z: 1.75 },
     floor: LONG.floor,
     step: { ...LONG.step, around: true },
@@ -160,6 +177,7 @@ export const SHELTERS: Record<ShelterKind, Shelter> = {
   },
   round: {
     roof: ROUND.roof,
+    top: (x, z) => Math.max(straw(x, z), ROUND.roof.ridge + TIP.high * (1 - hypot(x, z) / TIP.radius)),
     ground: { x: 1.9, z: 1.9 },
     floor: { half: ROUND.floor, depth: ROUND.floor, round: true },
     step: { half: ROUND.step, depth: ROUND.step, around: true },
@@ -180,6 +198,7 @@ export const SHELTERS: Record<ShelterKind, Shelter> = {
   },
   mushroom: {
     roof: MUSHROOM.roof,
+    top: (x, z) => CAP.from + CAP.high * Math.sqrt(Math.max(0, 1 - (x * x + z * z) / MUSHROOM.roof.half ** 2)),
     ground: { x: 1.6, z: 1.6 },
     floor: null,
     step: null,
@@ -188,6 +207,7 @@ export const SHELTERS: Record<ShelterKind, Shelter> = {
   },
   boat: {
     roof: BOAT.roof,
+    top: hullTop,
     ground: { x: 1.6, z: 1.1 },
     floor: null,
     step: null,
@@ -199,18 +219,21 @@ export const SHELTERS: Record<ShelterKind, Shelter> = {
 export const shelterKind = (shape: number): ShelterKind => SHELTER_KINDS[shape] ?? 'hut';
 
 /** How far a spot is from the middle of a roof to its edge, where 1 is right below that. */
-const outward = ({ half, depth, falls }: Roof, x: number, z: number) =>
-  falls === 'around'
-    ? hypot(x / half, z / depth)
-    : falls === 'sides'
-      ? Math.max(Math.abs(x) / half, Math.abs(z) > depth ? 2 : 0)
-      : Math.max(Math.abs(z) / depth, Math.abs(x) > half ? 2 : 0);
+function outward({ half, depth, falls }: Roof, x: number, z: number) {
+  if (falls === 'around') return hypot(x / half, z / depth);
+  if (falls === 'sides') return Math.max(Math.abs(x) / half, Math.abs(z) > depth ? 2 : 0);
+  return Math.max(Math.abs(z) / depth, Math.abs(x) > half ? 2 : 0);
+}
+
+function bottomOf(roof: Roof, x: number, z: number) {
+  return roof.ridge - (roof.ridge - roof.eaves) * Math.min(1, outward(roof, x, z));
+}
 
 /** How high the bottom of a roof is above a spot, or null for one that isn't below it or within `margin` of that. */
 export function roofOver({ roof }: Shelter, x: number, z: number, margin = 0) {
   const wider = margin ? { ...roof, half: roof.half + margin, depth: roof.depth + margin } : roof;
   if (outward(wider, x, z) > 1) return null;
-  return roof.ridge - (roof.ridge - roof.eaves) * Math.min(1, outward(roof, x, z));
+  return bottomOf(roof, x, z);
 }
 
 /** A spot as seen from the middle of a block, along its sides. */

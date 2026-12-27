@@ -3,7 +3,7 @@ import type { Land } from './land';
 import { PROP_KINDS } from './prop-kinds';
 import { seenFrom, type Prop } from './props';
 import { natureOf, type Season } from './season';
-import { topOf } from './surfaces';
+import { topOf, undersideOf } from './surfaces';
 
 /** Somewhere in the world, or a way through it. */
 export interface Place {
@@ -89,9 +89,9 @@ function hitsProp(prop: Prop, before: Place, at: Place): Hit | null {
   if (top === null) return null;
   if (snowballs === 'top') return at.y < top ? 'solid' : null;
   // Through the cloth or the planks, from either side
-  const last = topOf(prop, before.x, before.z);
-  if (last === null) return at.y < top && at.y > top - EDGE ? 'solid' : null;
-  return before.y < last !== at.y < top ? 'solid' : null;
+  const [last, under] = [topOf(prop, before.x, before.z), undersideOf(prop, at.x, at.z) ?? top];
+  if (last === null) return at.y < top && at.y > Math.min(under, top - EDGE) ? 'solid' : null;
+  return (before.y < last ? at.y >= under : at.y < top) ? 'solid' : null;
 }
 
 /** When and where it ends if nobody is in its way, the same for everyone who sees it. `others` are more things to hit. */

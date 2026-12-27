@@ -49,6 +49,8 @@ interface Shape {
   reach: number;
   /** How high its top is at a spot, or null where there's nothing to stand on. */
   top: (x: number, z: number) => number | null;
+  /** How high its underside is at a spot, for what is so thick that something can end up in between. */
+  under?: (x: number, z: number) => number | null;
   /** What it takes up at a height, for those who are next to it on the side of a spot. */
   outline: (y: number, x: number, z: number) => Outline;
   /** How high what lies inside it is at a spot, below its top. */
@@ -106,15 +108,13 @@ const tent: Shape = {
 };
 
 const makeShelter = (shelter: Shelter): Shape => ({
-  height: shelter.roof.ridge + CLOTH,
+  height: shelter.top(0, 0),
   reach: hypot(
     Math.max(shelter.roof.half, shelter.step?.half ?? 0),
     Math.max(shelter.roof.depth, shelter.step?.depth ?? 0),
   ),
-  top: (x, z) => {
-    const roof = roofOver(shelter, x, z);
-    return roof === null ? null : roof + CLOTH;
-  },
+  top: (x, z) => (roofOver(shelter, x, z) === null ? null : shelter.top(x, z)),
+  under: (x, z) => roofOver(shelter, x, z),
   outline: () => ({ halfX: shelter.roof.half, halfZ: shelter.roof.depth, radius: 0 }),
   floor: (x, z) => floorBelow(shelter, x, z),
   push: (x, z, y, radius) => pushOutOf(shelter, x, z, y, Math.min(radius, FEET_RADIUS), radius),
@@ -229,7 +229,7 @@ const isClimbed = (kind: PropKind): kind is ClimbedKind => kind in SHAPES;
 const shapeOf = ({ kind, shape }: Prop) => (isClimbed(kind) ? SHAPES[kind][shape] : undefined);
 
 /** The highest anything to stand on gets above the ground. */
-export const HIGHEST_TOP = Math.max(TENT.height, ...Object.values(SHELTERS).map(({ roof }) => roof.ridge)) + CLOTH;
+export const HIGHEST_TOP = Math.max(TENT.height + CLOTH, ...Object.values(SHELTERS).map(({ top }) => top(0, 0)));
 
 /** A spot as a prop sees it, from its middle, before it was turned and scaled. */
 function toLocal(prop: Prop, x: number, z: number) {
@@ -253,6 +253,13 @@ export function topOf(prop: Prop, x: number, z: number) {
   return top === null ? null : prop.y + top * prop.scale;
 }
 
+/** How high its underside is there, which is as high as its top for most of them. */
+export function undersideOf(prop: Prop, x: number, z: number) {
+  const local = toLocal(prop, x, z);
+  const under = shapeOf(prop)?.under?.(local.x, local.z) ?? null;
+  return under === null ? topOf(prop, x, z) : prop.y + under * prop.scale;
+}
+
 /** Whether someone is in the campfire, or so close above it that they feel it. */
 export function isInFire(land: Land, { x, y, z }: { x: number; y: number; z: number }) {
   const fire = land.fireNear(x, z);
@@ -271,9 +278,10 @@ export function surfaceAt(
   for (const prop of land.near(x, z)) {
     const top = topOf(prop, x, z);
     if (top === null) continue;
-    // On top of it, or on what lies inside it
-    const height = top <= y + step ? top : floorOf(prop, x, z);
-    if (height !== null && height <= y + step && height > surface.height) surface = { height, prop };
+    // On top of it, also for those who got into its side, or on what lies below it
+    const isOnTop = top <= y + step || y >= (undersideOf(prop, x, z) ?? top);
+    const height = isOnTop ? top : floorOf(prop, x, z);
+    if (height !== null && (isOnTop || height <= y + step) && height > surface.height) surface = { height, prop };
   }
   return surface;
 }
@@ -306,9 +314,9 @@ export const isUnderTent = (land: Land, x: number, z: number, margin = 0) =>
 /** The roof a player with their feet at `y` is under, if any. */
 const shelterAround = (land: Land, { x, y, z }: { x: number; y: number; z: number }) =>
   land.near(x, z).find((prop) => {
-    if (prop.kind !== 'shelter') return false;
-    const top = topOf(prop, x, z);
-    return top !== null && y < top - PLAYER_HEIGHT / 2;
+    if (prop.kind !== 'shelter' || topOf(prop, x, z) === null) return false;
+    const under = undersideOf(prop, x, z);
+    return under !== null && y < under - PLAYER_HEIGHT / 2;
   }) ?? null;
 
 /** Whether a spot on the ground is in a tent or has another roof above it, or is within `margin` metres of that. */
