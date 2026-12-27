@@ -16,6 +16,8 @@ void vertex() {
 	VERTEX += NORMAL * WIDTH * (1.0 - fract(CUSTOM0.w + 0.01) / 0.9);
 	int piece = int(CUSTOM0.w + 0.01) / 8;
 	float behind = piece == NECKWEAR ? 0.0 : (piece == HAT ? HAT_BEHIND : BEHIND);
+	// Not below it, where that would be in the ground it stands or lies on
+	behind *= smoothstep(-0.8, -0.3, normalize(mat3(MODEL_MATRIX) * NORMAL).y);
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 further = PROJECTION_MATRIX * (seen - vec4(0.0, 0.0, behind, 0.0));
 	POSITION = PROJECTION_MATRIX * seen;
