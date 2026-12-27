@@ -10,6 +10,7 @@ import {
   MAX_NOTE_LENGTH,
   MEASURES,
   REASONS,
+  shorten,
   type BanHours,
   type Because,
   type Measure,
@@ -264,10 +265,9 @@ function GameModeratorForm({
         <Input
           id={field}
           value={typed}
-          maxLength={MAX_NAME_LENGTH}
           autoComplete='off'
           spellCheck={false}
-          onChange={({ target }) => setTyped(target.value)}
+          onChange={({ target }) => setTyped(shorten(target.value, MAX_NAME_LENGTH))}
         />
       </div>
       <div className='grid gap-2'>
