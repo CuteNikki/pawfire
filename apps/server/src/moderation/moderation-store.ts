@@ -1,7 +1,6 @@
 import {
   cleanText,
   isBan,
-  joinEdits,
   MAX_NAME_LENGTH,
   parseSavedLook,
   STAFF_ACTIONS,
@@ -18,7 +17,7 @@ import {
   type StaffKind,
 } from '@campfire/shared';
 
-import { STILL_AT_IT } from '../camps/camp-history';
+import { AT_IT } from '../camps/camp-history';
 import type { Database } from '../database';
 import { REMEMBERED } from '../recorder/voices';
 
@@ -293,14 +292,13 @@ export class ModerationStore {
   /** Whether someone only went on with the change they made last. */
   private async goesOn(account: string, edits: CampEdit[]) {
     const sql = await this.database.get();
-    const [last]: { id: string; edits: CampEdit[] }[] = await sql`
-      SELECT id, edits FROM staff_actions
-      WHERE action = 'edit' AND by_account = ${account} AND created_at > now() - make_interval(secs => ${STILL_AT_IT})
-      ORDER BY created_at DESC LIMIT 1`;
-    if (!last) return false;
-    const joined = JSON.stringify(joinEdits(last.edits, edits));
-    await sql`UPDATE staff_actions SET edits = ${joined}::text::jsonb WHERE id = ${last.id}`;
-    return true;
+    const [last]: unknown[] = await sql`
+      UPDATE staff_actions SET edits = edits || ${JSON.stringify(edits)}::text::jsonb
+      WHERE id = (SELECT id FROM staff_actions WHERE by_account = ${account} ORDER BY created_at DESC, id DESC LIMIT 1)
+        AND action = 'edit' AND jsonb_array_length(edits) < ${AT_IT.most}
+        AND created_at > now() - make_interval(secs => ${AT_IT.seconds})
+      RETURNING 1`;
+    return last !== undefined;
   }
 
   /**

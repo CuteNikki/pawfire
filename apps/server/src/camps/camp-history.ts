@@ -1,5 +1,4 @@
 import {
-  joinEdits,
   parseSavedLook,
   type CampAction,
   type CampEdit,
@@ -29,8 +28,8 @@ export interface Happened {
 const KEPT_DAYS = 90;
 /** How many are read at once. */
 const PAGE = 50;
-/** Whoever changes more within so many seconds is still at it, so it stays one change. */
-export const STILL_AT_IT = 120;
+/** Whoever changes more within so many seconds is still at it, so it's all listed together, up to so many changes. */
+export const AT_IT = { seconds: 120, most: 20 };
 
 interface Row {
   id: string;
@@ -89,19 +88,16 @@ export class CampHistory {
         ${JSON.stringify(guest?.look ?? null)}::text::jsonb, ${JSON.stringify(edits)}::text::jsonb)`;
   }
 
-  /** Whether it was part of the last change. Nothing is left of one that was taken back. */
+  /** Whether it was part of the last change. What was taken back stays in there as well, for everyone to see. */
   private async goesOn(camp: string, by: string, edits: CampEdit[]) {
     const sql = await this.database.get();
-    const [last]: { id: string; action: CampAction; by_account: string | null; edits: CampEdit[]; is_new: boolean }[] =
-      await sql`
-        SELECT id, action, by_account, edits, created_at > now() - make_interval(secs => ${STILL_AT_IT}) AS is_new
-        FROM camp_history WHERE camp = ${camp} ORDER BY id DESC LIMIT 1`;
-    if (!last?.is_new || last.action !== 'edit' || last.by_account !== by) return false;
-    const joined = joinEdits(last.edits, edits);
-    if (joined.length)
-      await sql`UPDATE camp_history SET edits = ${JSON.stringify(joined)}::text::jsonb WHERE id = ${last.id}`;
-    else await sql`DELETE FROM camp_history WHERE id = ${last.id}`;
-    return true;
+    const [last]: unknown[] = await sql`
+      UPDATE camp_history SET edits = edits || ${JSON.stringify(edits)}::text::jsonb
+      WHERE id = (SELECT id FROM camp_history WHERE camp = ${camp} ORDER BY id DESC LIMIT 1)
+        AND action = 'edit' AND by_account = ${by} AND jsonb_array_length(edits) < ${AT_IT.most}
+        AND created_at > now() - make_interval(secs => ${AT_IT.seconds})
+      RETURNING 1`;
+    return last !== undefined;
   }
 
   /** What happened last, or before something else. */

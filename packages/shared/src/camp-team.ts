@@ -66,13 +66,6 @@ export function editsBetween(before: Record<CampPart, PartValue>, after: Record<
     .map((what) => ({ what, before: before[what], after: after[what] }));
 }
 
-/** Two changes after each other as one. What is as it was before isn't in there anymore. */
-export function joinEdits(first: readonly CampEdit[], then: readonly CampEdit[]): CampEdit[] {
-  const joined = new Map(first.map((edit) => [edit.what, edit]));
-  for (const edit of then) joined.set(edit.what, { ...edit, before: (joined.get(edit.what) ?? edit).before });
-  return [...joined.values()].filter(({ before, after }) => !isSame(before, after));
-}
-
 /** What the owner of a camp and those who help do there. */
 export type CampAction = 'edit' | 'send-out' | 'keep-out' | 'let-in' | 'pick-camp-moderator' | 'drop-camp-moderator';
 
@@ -84,7 +77,7 @@ export interface CampEvent {
   /** By the names they have now. Someone who deleted their account has none anymore. */
   by: { name: string; look: Look | null };
   whom: { name: string; look: Look | null; isGuest: boolean } | null;
-  /** What was changed, for `edit`. */
+  /** What was changed, for `edit`, one after the other. The same part may be in there again, also as it was before. */
   edits: CampEdit[];
 }
 

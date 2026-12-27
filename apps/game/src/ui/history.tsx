@@ -79,10 +79,11 @@ function usePast<Event extends { id: string }>(read: Read<Event>) {
 
 /** What it was before, and what it is since then. */
 const Edits = ({ edits }: { edits: readonly CampEdit[] }) =>
-  edits.map((edit) => {
+  edits.map((edit, at) => {
     const { what, before, after } = describeEdit(edit);
     return (
-      <p key={edit.what}>
+      // The same part may have been changed more than once, and they only ever get more
+      <p key={at}>
         <span className='font-bold'>{what}: </span>
         <span className='text-muted-foreground'>{before} &gt; </span>
         {after}

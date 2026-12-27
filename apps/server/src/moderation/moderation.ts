@@ -213,9 +213,13 @@ export class Moderation {
   /** When someone was last unseen at a camp, by their account and the camp. */
   private unseen = new Map<string, number>();
 
+  /** One after the other, as the next change may belong to the last one. */
+  private line: Promise<unknown> = Promise.resolve();
+
   /** Writes down what someone who looks after the game did. It counts either way. */
   private note(by: Visitor, deed: Omit<Deed, 'by'>) {
-    void this.nameOf(by)
+    this.line = this.line
+      .then(() => this.nameOf(by))
       .then((name) => this.store.addDeed({ ...deed, by: { account: by.id, name } }))
       .catch((error: unknown) => console.error('Writing down what was done:', error));
   }
@@ -235,7 +239,9 @@ export class Moderation {
     if (by?.role) this.note(by, { action: 'edit', edits });
   }
 
-  history(...asked: Parameters<ModerationStore['history']>) {
+  async history(...asked: Parameters<ModerationStore['history']>) {
+    // With what has just been done
+    await this.line;
     return this.store.history(...asked);
   }
 

@@ -535,6 +535,24 @@ describe.skipIf(!url)('moderation', () => {
     expect(await actions('others')).toEqual(['drop-game-moderator', 'pick-game-moderator']);
   });
 
+  test("nothing vanishes from what was changed at everyone's camp by changing it back", async () => {
+    visit('dev');
+    const change = (before: string, after: string) => moderation.noteEdits('dev', [{ what: 'weather', before, after }]);
+    change('clear', 'storm');
+    change('storm', 'clear');
+    const { events } = await moderation.history(null, '', null);
+    expect(events).toMatchObject([
+      {
+        action: 'edit',
+        by: 'dev',
+        edits: [
+          { what: 'weather', before: 'clear', after: 'storm' },
+          { what: 'weather', before: 'storm', after: 'clear' },
+        ],
+      },
+    ]);
+  });
+
   test('a long history comes in parts, with nothing twice or left out', async () => {
     // Many of them at the very same time
     await sql`

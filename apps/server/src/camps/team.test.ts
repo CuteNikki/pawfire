@@ -3,12 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:tes
 
 import {
   CLOSE_KICKED,
-  joinEdits,
   mayAct,
   MOST_CAMP_MODERATORS,
   randomLook,
   type CampDetails,
-  type CampEdit,
   type CampHistoryAnswer,
   type ClientEvent,
   type ServerEvent,
@@ -46,16 +44,6 @@ test('owners act on anyone, and those who help only on visitors', () => {
   expect(acts('owner')).toEqual([false, true, true]);
   expect(acts('camp-moderator')).toEqual([false, false, true]);
   expect(acts(null)).toEqual([false, false, false]);
-});
-
-test('changes after each other are one, and none if all is as before', () => {
-  const renamed: CampEdit = { what: 'name', before: 'One', after: 'Two' };
-  const tagged: CampEdit = { what: 'tags', before: [], after: ['chill'] };
-  expect(joinEdits([renamed], [{ what: 'name', before: 'Two', after: 'Three' }, tagged])).toEqual([
-    { what: 'name', before: 'One', after: 'Three' },
-    tagged,
-  ]);
-  expect(joinEdits([renamed], [{ what: 'name', before: 'Two', after: 'One' }])).toEqual([]);
 });
 
 describe.skipIf(!url)('those who look after a camp', () => {
@@ -381,7 +369,7 @@ describe.skipIf(!url)('those who look after a camp', () => {
     await stop();
   });
 
-  test('changes are kept with what it was before, and one after the other is one', async () => {
+  test('changes are kept with what it was before, together with those right after them', async () => {
     const anna = await visit('anna');
     const ben = await visit('ben');
     await pick('anna', 'ben');
@@ -398,9 +386,9 @@ describe.skipIf(!url)('those who look after a camp', () => {
     expect(events.length).toBe(3);
     expect(events[0]).toMatchObject({ by: { name: 'ben' }, whom: null });
     expect(events[0]?.edits).toContainEqual(expect.objectContaining({ what: 'season', after: 'winter' }));
-    expect(events[0]?.edits.map(({ what }) => what)).not.toContain('name');
     expect(events[1]).toMatchObject({ action: 'edit', by: { name: 'anna' } });
-    expect(events[1]?.edits).toContainEqual({ what: 'name', before: 'Cozy corner', after: 'Rainy corner' });
+    expect(events[1]?.edits).toContainEqual({ what: 'name', before: 'Cozy corner', after: 'Rainy' });
+    expect(events[1]?.edits).toContainEqual({ what: 'name', before: 'Rainy', after: 'Rainy corner' });
     expect(events[1]?.edits).toContainEqual(expect.objectContaining({ what: 'weather', after: 'rain' }));
 
     // Those who are gone have no name anymore, and what is long ago is forgotten
@@ -413,6 +401,32 @@ describe.skipIf(!url)('those who look after a camp', () => {
     await sql`UPDATE camp_history SET created_at = now() - interval '91 days' WHERE action = 'pick-camp-moderator'`;
     await team.history.clean();
     expect((await read()).events.length).toBe(2);
+  });
+
+  test('nothing vanishes from the history by changing it back', async () => {
+    const ben = await visit('ben');
+    await visit('anna');
+    await pick('anna', 'ben');
+    const call = (name: string) => ben.does({ type: 'details', details: { ...details, name } });
+    call('Something rude');
+    call('Cozy corner');
+    const [back] = (await read()).events;
+    expect(back?.edits).toEqual([
+      { what: 'name', before: 'Cozy corner', after: 'Something rude' },
+      { what: 'name', before: 'Something rude', after: 'Cozy corner' },
+    ]);
+    // Nor with a lot of changes, which are no endless entry
+    const names = Array.from({ length: 60 }, (_, n) => `Corner ${n}`);
+    for (const after of names)
+      void team.history.add((await placeOf('anna')).id, {
+        action: 'edit',
+        by: people.ben,
+        edits: [{ what: 'name', before: '', after }],
+      });
+    const { events } = await read();
+    expect(events.length).toBe(5);
+    const listed = events.toReversed().flatMap(({ edits }) => edits.map(({ after }) => after));
+    expect(listed).toEqual(['Something rude', 'Cozy corner', ...names]);
   });
 
   test('everyone gets what is stored about them, and only what they could see', async () => {
