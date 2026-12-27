@@ -488,7 +488,10 @@ func ground_below(pose: Pose) -> StringName:
 		if on == &"cloth": on = &""
 	return Footing.felt_at(land, at.x, at.z, on, heaven.weather_now.snow_cover, scene.nature.puddles)
 
-static func _is_in_water(pose: Pose) -> bool: return pose.y < 0 or Here.land.in_spring(pose.x, pose.y, pose.z) > 0
+static func _is_in_water(pose: Pose) -> bool:
+	# Not on the wet sand right at the edge
+	const IN_WATER := 0.05
+	return (pose.y < -IN_WATER and Here.land.terrain_height(pose.x, pose.z) < 0) or Here.land.in_spring(pose.x, pose.y, pose.z) > 0
 
 func _step(id: Variant, pose: Pose) -> void:
 	var ground := ground_below(pose)
