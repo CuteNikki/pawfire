@@ -306,7 +306,7 @@ func _go_back(seconds: float) -> Dictionary:
 	if _before.left > 0: return {}
 	var is_far := Exact.hypot(_before.x - body.x, _before.z - body.z) > ARRIVED
 	# There's no walking up onto a log
-	var can_reach := Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
+	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
 	if is_far and can_reach and _before.left > -BACK_SECONDS: return _before
 	heading = _before.yaw
 	is_calm = true
