@@ -451,7 +451,7 @@ func set_distance(distance: float, crowded: bool) -> void:
 		_level = level
 		_wanted_key = CharacterShapes.key_of(look, LEVELS_FILE[level])
 	_paint.next_pass = line() if has_lines and _level < LEVELS_FROM.size() - 1 else null
-	if _key != _wanted_key: _show_shape(false)
+	if _key != _wanted_key: _show_shape(false, away)
 
 
 static func _level_at(away: float) -> int:
@@ -460,9 +460,9 @@ static func _level_at(away: float) -> int:
 
 
 ## Until there's time to make the right one, it keeps the shape it has.
-func _show_shape(now: bool) -> void:
+func _show_shape(now: bool, away := 0.0) -> void:
 	if _key == _wanted_key: return
-	var mesh := CharacterShapes.take(_wanted_key, now)
+	var mesh := CharacterShapes.take(_wanted_key, now, away)
 	if not mesh: return
 	if _key: CharacterShapes.release(_key)
 	_key = _wanted_key

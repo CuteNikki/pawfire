@@ -5,6 +5,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { bots } from './bots';
 import { chromium, type Page } from '../../pawfire/branding/src/node_modules/playwright-core';
 
 const ROOT = resolve(import.meta.dir, '..');
@@ -72,7 +73,7 @@ async function open(name = '', { width = 1280, height = 720, args = [] as string
 }
 try {
   const { default: play } = await import(resolve(steps!));
-  await play({ open, sleep: Bun.sleep, address });
+  await play({ open, sleep: Bun.sleep, address, bots: (count: number) => bots(address, count) });
 } finally {
   await browser.close();
   server.kill();

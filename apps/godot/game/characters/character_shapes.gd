@@ -5,12 +5,20 @@ extends RefCounted
 
 const FOLDER := "res://made/characters/"
 ## No more than one is put together within so many ms, as each takes a moment.
+## How many meshes that nobody uses are kept.
+const KEPT := 48
 const EVERY := 12
 
 static var info: Dictionary = _load_info()
 static var _parts: Dictionary[String, CharacterPart] = {}
 ## Those that are made, and how many use them.
 static var _made: Dictionary[String, ArrayMesh] = {}
+static var _unused: Array[String] = []
+# Whose turn it is, and who is the closest of those who asked in this frame
+static var _frame := -1
+static var _next := ""
+static var _closest := ""
+static var _closest_away := INF
 static var _users: Dictionary[String, int] = {}
 static var _last_at := -EVERY
 
@@ -44,22 +52,40 @@ static func key_of(look: Dictionary, level: int) -> String:
 	return " ".join(parts)
 
 
-## The mesh for a key, or null if there was no time to make it. Whoever gets one has to `release` it again.
-static func take(key: String, now := false) -> ArrayMesh:
+## The mesh for a key, or null if it's still somebody else's turn: that of whoever is closest comes first. `now` doesn't wait.
+## Whoever gets one has to `release` it again.
+static func take(key: String, now := false, away := 0.0) -> ArrayMesh:
 	if key not in _made:
-		var at := Time.get_ticks_msec()
-		if not now and at - _last_at < EVERY: return null
+		if not now and not _is_next(key, away): return null
 		_made[key] = _join(key)
 		_last_at = Time.get_ticks_msec()
 	_users[key] = _users.get(key, 0) + 1
+	_unused.erase(key)
 	return _made[key]
 
 
+static func _is_next(key: String, away: float) -> bool:
+	var frame := Engine.get_process_frames()
+	if frame != _frame:
+		_frame = frame
+		_next = _closest
+		_closest = ""
+		_closest_away = INF
+	if away < _closest_away:
+		_closest = key
+		_closest_away = away
+	if key != _next or Time.get_ticks_msec() - _last_at < EVERY: return false
+	_next = ""
+	return true
+
+
+## The last ones nobody uses are kept, as people walk back and forth.
 static func release(key: String) -> void:
 	_users[key] -= 1
 	if _users[key] > 0: return
 	_users.erase(key)
-	_made.erase(key)
+	_unused.append(key)
+	if _unused.size() > KEPT: _made.erase(_unused.pop_front())
 
 
 static func _part(name: String) -> CharacterPart:
