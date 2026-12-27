@@ -141,7 +141,7 @@ func picture_of_island(size: String, its_seed: int, then: Callable) -> Texture2D
 		_maps = IslandMaps.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_maps)
 	return _maps.picture_of(size, its_seed, then)
-# As --board=ticTacToe, and with "won" after it once it's over
+# How: the name of the game, and "won" after it once it's over
 func sit_down(how: String) -> void:
 	var is_over := how.ends_with("won")
 	UiState.the.change({ &"offer": {}, &"neighbor": {}, &"board": {

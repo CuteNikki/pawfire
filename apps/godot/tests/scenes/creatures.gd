@@ -41,7 +41,7 @@ func _ready() -> void:
 	creatures.season = spec.season
 	Here.move_to(Land.HUB_SIZE, Land.HUB_SEED)
 	add_child(nature)
-	await nature.make(Here.land, Callable(), INF)
+	await nature.make(Here.land, INF)
 	things.season = StringName(spec.season)
 	add_child(lamps)
 	add_child(things)

@@ -62,5 +62,7 @@ func _follow_setting(setting: StringName) -> void:
 			Engine.max_fps = 0 if limit == &"all" else int(String(limit))
 		&"resolution":
 			# On screens with very fine pixels, twice as many as the page has are enough
-			var most := minf(1.0, 2.0 / maxf(1.0, get_window().content_scale_factor))
-			get_viewport().scaling_3d_scale = most * Settings.RESOLUTIONS[Settings.of(&"resolution")]
+			var density := maxf(1.0, get_window().content_scale_factor)
+			var scale: float = minf(1.0, 2.0 / density) * Settings.RESOLUTIONS[Settings.of(&"resolution")]
+			get_viewport().scaling_3d_scale = scale
+			world.fineness = density * scale

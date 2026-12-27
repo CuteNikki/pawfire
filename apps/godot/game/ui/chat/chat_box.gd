@@ -127,13 +127,14 @@ func _on_key(event: InputEvent) -> void:
 	if key == KEY_ESCAPE:
 		if found: _closed_for = _text
 		else: close()
-	elif key == KEY_TAB: if found: _complete(found[mini(_picked, found.size() - 1)])
+	elif key == KEY_TAB:
+		if found: _complete(found[mini(_picked, found.size() - 1)])
 	elif found and key == KEY_DOWN: _picked = (_picked + 1) % found.size()
 	elif found and key == KEY_UP: _picked = (_picked - 1 + found.size()) % found.size()
 	elif found and key in [KEY_ENTER, KEY_KP_ENTER] and not event.shift_pressed: takes = _enter(found[mini(_picked, found.size() - 1)])
 	else: takes = false
 	if not takes: return
-	_field.accept_event()
+	get_viewport().set_input_as_handled()
 	rerender()
 
 # Whether it finishes the text with the suggestion, instead of sending it
