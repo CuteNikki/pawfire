@@ -1,0 +1,355 @@
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled, fog_disabled;
+// All paint of a character: fur, face, neckwear, hat and clothes, each by where a corner was before it was bent.
+#define SOFT
+#include "res://game/light.gdshaderinc"
+
+// What corners know: CUSTOM0 has the three numbers of their own that go by the piece (which side of the body, how far from
+// the colored parts of a head, or the color of fabric), and in the last one 8 times the piece, how fabric is dyed, and how
+// much of a fold it's in times 0.9. CUSTOM1 is where they were.
+const int BODY = 0;
+const int ARM = 1;
+const int HEAD = 2;
+const int NECKWEAR = 3;
+const int BELL = 4;
+const int HAT = 5;
+const int CLOTHES = 6;
+
+// What an animal has on its body whatever the pattern
+const int RINGED = 1;
+const int BARE = 2;
+const int DAPPLED = 3;
+const int WOOLLY = 4;
+
+// How fabric is dyed
+const int DYE_OWN = 0;
+const int DYE_PRINTED = 1;
+const int DYE_MARK = 2;
+const int DYE_WOVEN = 3;
+const int DYE_DARK = 5;
+
+const float ARM_LENGTH = 0.2;
+const float NECK_HEIGHT = 0.487;
+const vec3 HORNS = vec3(0.71569, 0.50888, 0.27468);
+// As if a head were an egg: the muzzle and the ears would bend the edge of the shade into odd shapes
+const vec3 EGG = vec3(0.13, 0.09, 0.09);
+
+// All colors are linear
+uniform sampler2D faces : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray furs : filter_linear_mipmap, repeat_enable;
+// What's on the head, see `face.gd`. These colors are as on the screen, for they're mixed like that.
+uniform vec3 iris_left;
+uniform vec3 iris_right;
+uniform vec3 eye_line;
+uniform vec3 mouth_line;
+uniform vec3 nose_color;
+uniform vec3 blush;
+uniform vec3 whisker_line;
+// A cell, how big it is, and how far it's moved, or where it is
+uniform vec4 left_eye = vec4(0.0, 1.0, 0.0, 0.0);
+uniform vec4 right_eye = vec4(1.0, 1.0, 0.0, 0.0);
+uniform vec4 left_lash = vec4(-1.0, 1.0, 0.0, 0.0);
+uniform vec4 right_lash = vec4(-1.0, 1.0, 0.0, 0.0);
+uniform vec3 brow;
+uniform int brow_kind;
+uniform bool is_scared;
+uniform bool has_tears;
+uniform int mouth_cell;
+uniform vec3 nose = vec3(-1.0, 1.0, 1.0);
+uniform int cheek_cell = -1;
+uniform int whisker_cell = -1;
+uniform ivec2 fur_layers;
+uniform vec3 face_light;
+uniform vec3 face_dark;
+uniform vec3 pattern_color;
+uniform bool pattern_under;
+uniform bool pattern_fades;
+uniform mat3 head_turn = mat3(1.0);
+uniform vec3 coat;
+uniform vec3 fair;
+uniform vec3 paws;
+uniform vec3 beans;
+uniform vec3 inner_ear;
+uniform vec3 bands;
+uniform vec3 marks;
+uniform vec3 spots;
+uniform vec3 left_ear;
+uniform vec3 right_ear;
+uniform int kind;
+uniform bool spotted;
+uniform vec2 hat_line = vec2(-1.0, 0.0);
+uniform vec4 tail_end = vec4(0.0, 0.0, -9.0, 0.0);
+uniform vec3 bell_middle;
+uniform vec3 cloth_color;
+uniform vec3 cloth_mark;
+uniform int cloth_print;
+uniform vec3 hat_dye;
+uniform vec3 hat_mark;
+uniform int hat_print;
+uniform vec3 clothes_dye;
+uniform vec3 clothes_mark;
+uniform int clothes_print;
+
+varying vec3 own;
+varying vec3 spot;
+varying vec3 egg;
+varying flat int piece;
+varying flat int dye;
+
+void vertex() {
+	own = CUSTOM0.xyz;
+	spot = CUSTOM1.xyz;
+	piece = int(CUSTOM0.w + 0.01) / 8;
+	dye = int(CUSTOM0.w + 0.01) % 8;
+	// Turned with the head, but not with its ears
+	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
+}
+
+// 1 where a value is below an edge, softened by a pixel
+float below(float edge, float value) {
+	float soft = max(fwidth(value), 1e-5);
+	return 1.0 - smoothstep(edge - soft, edge + soft, value);
+}
+
+float ball(vec3 p, vec3 middle, vec3 size) {
+	vec3 q = (p - middle) / size;
+	return length(q) * (length(q) - 1.0) / max(length(q / size), 1e-4);
+}
+float melt(float a, float b, float k) {
+	float near = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - near * near * k * 0.25;
+}
+float oval(vec2 at, vec2 size) { return (length(at / size) - 1.0) * min(size.x, size.y); }
+// How far a spot is from the soft parts under a paw: a pad, and three toes further up
+float to_paw(vec2 at) {
+	at.x = abs(at.x);
+	float pad = melt(oval(at - vec2(0.0, -0.012), vec2(0.024, 0.02)), oval(at - vec2(0.015, -0.023), vec2(0.017, 0.014)), 0.012);
+	float toes = min(oval(at - vec2(0.0, 0.034), vec2(0.0125, 0.0155)), oval(at - vec2(0.033, 0.021), vec2(0.0115, 0.0145)));
+	return min(pad, toes);
+}
+
+// Fur, by how far a spot is from the fair, bands, marks, paws, spots and the soft parts under a paw
+vec3 fur_color(float to_light, float to_bands, float to_marks, float to_paws, float to_spots, float to_beans, bool under) {
+	vec3 fur = mix(coat, bands, below(0.0, to_bands));
+	float marked = below(0.0, to_marks);
+	if (kind != WOOLLY) fur = mix(fur, marks, marked);
+	fur = mix(fur, paws, below(0.0, to_paws));
+	float spotty = below(0.0, to_spots);
+	if (spotted) fur = mix(fur, spots, spotty);
+	fur = mix(fur, fair, below(0.0, to_light));
+	if (kind == WOOLLY) fur *= 1.0 - 0.13 * marked;
+	float soft = below(0.0, to_beans);
+	return mix(fur, beans, under ? soft : 0.0);
+}
+
+vec3 body_color(vec3 p, float aside) {
+	// The belly, up to the chin
+	float to_light = melt(ball(p, vec3(0.0, 0.25, 0.17), vec3(0.125, 0.15, 0.1)), ball(p, vec3(0.0, 0.42, 0.14), vec3(0.085, 0.13, 0.08)), 0.08);
+	to_light = max(to_light, p.y - NECK_HEIGHT);
+	to_light = min(to_light, distance(p, tail_end.xyz) - tail_end.w);
+	// Feet and the tip of the tail, unless that is light
+	float to_paws = max(p.y - 0.1, -0.16 - p.z);
+	if (tail_end.w == 0.0 && kind == 0) to_paws = min(to_paws, max(0.4 - p.y, p.z + 0.3));
+	float to_beans = to_paw(vec2(abs(p.x) - 0.105, p.z - 0.032) / 1.2);
+	// Three strokes across the back that end in a point, and rings around the tail
+	float curve = p.y - abs(p.x) * 0.3;
+	float back = min(min(abs(curve - 0.2), abs(curve - 0.28)), abs(curve - 0.36));
+	back -= 0.019 * (1.0 - smoothstep(-0.1, 0.0, p.z)) - 0.003;
+	float to_bands = p.z < -0.2 ? abs(mod(p.y - p.z * 0.8, 0.1) - 0.05) - 0.016 : back;
+	float to_marks = 1.0;
+	if (kind == RINGED) {
+		to_marks = max((abs(fract(aside * 1.45) - 0.5) - 0.23) * 0.08, (0.6 - aside) * 0.1);
+		to_bands = max(to_bands, -0.2 - p.z);
+	}
+	if (kind == BARE) to_marks = (0.75 - aside) * 0.1;
+	if (kind == DAPPLED) {
+		// In rows down its back, every other one half a step along
+		vec2 at = vec2(atan(p.x, -p.z) * 0.17, p.y - 0.17) / vec2(0.075, 0.062);
+		at.x += mod(floor(at.y), 2.0) * 0.5;
+		to_marks = max(length((fract(at) - 0.5) * vec2(0.075, 0.062)) - 0.0135, max(abs(p.y - 0.294) - 0.124, max(p.z + 0.03, -0.19 - p.z)));
+	}
+	if (kind == WOOLLY) {
+		// Little arcs in rows, all the way around
+		vec2 at = vec2(atan(p.x, p.z) * 0.17, p.y - 0.15) / vec2(0.089, 0.066);
+		at.x += mod(floor(at.y), 2.0) * 0.5;
+		vec2 curl = (fract(at) - 0.5) * vec2(0.089, 0.066);
+		to_marks = max(abs(length(curl) - 0.017) - 0.0032, max(curl.y - 0.004, max(abs(p.y - 0.282) - 0.132, -0.15 - p.z)));
+	}
+	float to_spots = min(
+		min(ball(p, vec3(0.14, 0.33, -0.1), vec3(0.12, 0.12, 0.13)), ball(p, vec3(-0.13, 0.15, 0.03), vec3(0.11, 0.12, 0.15))),
+		ball(p, vec3(0.0, 0.3, -0.42), vec3(0.12, 0.1, 0.12)));
+	// A tail with colors of its own keeps them
+	if (kind == RINGED || kind == BARE) to_spots = max(to_spots, -0.2 - p.z);
+	return fur_color(to_light, to_bands, to_marks, to_paws, to_spots, to_beans, p.y < 0.077);
+}
+
+vec3 arm_color(vec3 p, float aside) {
+	float outward = p.x * aside;
+	float to_bands = min(abs(p.y + 0.07), abs(p.y + 0.115)) - (0.0155 * smoothstep(-0.06, 0.05, outward) - 0.003);
+	// On the palm, which faces ahead and down, with the toes towards the tip
+	vec3 q = p - vec3(0.0, -ARM_LENGTH, 0.006);
+	float to_beans = to_paw(vec2(q.x, dot(q, vec3(0.0, -0.893, -0.45))));
+	// One arm only
+	float to_spots = aside > 0.0 ? ball(p, vec3(0.03, -0.17, 0.0), vec3(0.1, 0.075, 0.1)) : 1.0;
+	return fur_color(1.0, to_bands, 1.0, p.y + ARM_LENGTH * 0.72, to_spots, to_beans, dot(q, vec3(0.0, -0.45, 0.893)) > 0.0);
+}
+
+// The same numbers as in `face_cells.gd`
+const vec2 CELLS = vec2(10.0, 9.0);
+const vec2 EYE_SPAN = vec2(52.0, 39.76);
+const vec2 MOUTH_SPAN = vec2(30.0, 22.94);
+const vec2 CHEEK_SPAN = vec2(60.0, 45.88);
+const float FUR_FAR = 16.0;
+const vec3 INK = vec3(0.2, 0.14118, 0.18039);
+const vec3 WHITE = vec3(1.0, 0.98039, 0.94902);
+const vec3 MOUTH = vec3(0.70980, 0.28235, 0.35294);
+const vec3 TONGUE = vec3(1.0, 0.60392, 0.61961);
+const vec3 FRECKLE = vec3(0.43137, 0.19608, 0.17647);
+const vec3 WET = vec3(0.83137, 0.94510, 1.0);
+const vec3 TEAR = vec3(0.74902, 0.90980, 1.0);
+
+// How much of each of its colors is in a spot of a cell, this many degrees from its middle
+vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
+	vec2 place = vec2(at.x, -at.y) / span;
+	if (number < 0 || abs(place.x) > 0.49 || abs(place.y) > 0.49) return vec4(0.0);
+	vec2 size = 1.0 / (span * CELLS);
+	return textureGrad(faces, (vec2(float(number % 10), float(number / 10)) + 0.5 + place) / CELLS, dx * size, dy * size);
+}
+// Lays the colors of a cell over the fur: those of its red, green and blue, and of what is none of them
+void lay(inout vec3 fur, vec4 parts, vec3 red, vec3 green, vec3 blue, vec3 black) {
+	if (parts.a < 0.004) return;
+	vec3 color = parts.r * red + parts.g * green + parts.b * blue + max(parts.a - parts.r - parts.g - parts.b, 0.0) * black;
+	fur = mix(fur, linear(color / parts.a), parts.a);
+}
+float to_brow(vec2 at) {
+	if (brow_kind == 1 && !is_scared) {
+		vec2 q = at - vec2(26.5, brow.y - 2.6);
+		return oval(vec2(q.x * 0.96891 - q.y * 0.24740, q.x * 0.24740 + q.y * 0.96891), vec2(3.3, 2.2));
+	}
+	vec2 ends = is_scared ? vec2(22.0, 38.5) : vec2(23.0, 37.0);
+	float t = clamp((at.x - ends.x) / (ends.y - ends.x), 0.0, 1.0);
+	float y = mix(mix(brow.x, brow.y, t), mix(brow.y, brow.z, t), t);
+	float slope = 2.0 * mix(brow.y - brow.x, brow.z - brow.y, t) / (ends.y - ends.x);
+	return length(vec2(at.x - mix(ends.x, ends.y, t), (at.y - y) / sqrt(1.0 + slope * slope))) - 1.35;
+}
+
+vec3 head_color(vec3 ear) {
+	vec3 look = normalize(spot);
+	vec2 angles = degrees(vec2(atan(look.x, look.z), asin(clamp(look.y, -1.0, 1.0))));
+	// At the back the angle jumps from one end to the other, which isn't a real step
+	vec2 dx = dFdx(angles);
+	vec2 dy = dFdy(angles);
+	dx.x -= 360.0 * round(dx.x / 360.0);
+	dy.x -= 360.0 * round(dy.x / 360.0);
+	const vec2 AROUND = vec2(1.0 / 360.0, -1.0 / 180.0);
+	vec2 around = angles * AROUND + 0.5;
+	float soft = max(length(vec2(length(dx), length(dy))) * 0.7, 0.05);
+	vec4 far = vec4(textureGrad(furs, vec3(around, float(fur_layers.x)), dx * AROUND, dy * AROUND).rg,
+		textureGrad(furs, vec3(around, float(fur_layers.y)), dx * AROUND, dy * AROUND).rg);
+	vec4 covers = 1.0 - smoothstep(-soft, soft, (far * 2.0 - 1.0) * FUR_FAR);
+	if (pattern_fades) covers.z = 1.0 - smoothstep(0.12, 0.85, far.z);
+	vec3 fur = coat;
+	if (pattern_under) fur = mix(fur, pattern_color, covers.z);
+	fur = mix(fur, face_light, covers.x);
+	fur = mix(fur, face_dark, covers.y);
+	if (!pattern_under) fur = mix(mix(fur, pattern_color, covers.z), face_light, covers.w);
+	fur = mix(fur, spot.x > 0.0 ? left_ear : right_ear, below(0.0, ear.y));
+	fur = mix(fur, HORNS, below(0.0, ear.z));
+
+	// Everything of a face is on its front
+	if (abs(angles.x) < 85.0 && abs(angles.y) < 45.0) {
+		bool is_left = angles.x > 0.0;
+		vec2 side = vec2(is_left ? 1.0 : -1.0, 1.0);
+		vec2 half_way = angles * side;
+		vec2 cheek = half_way - vec2(49.0, -23.0);
+		lay(fur, cell(cheek_cell, cheek, CHEEK_SPAN, dx, dy), blush, FRECKLE, blush, blush);
+		lay(fur, cell(whisker_cell, cheek, CHEEK_SPAN, dx, dy), whisker_line, whisker_line, whisker_line, whisker_line);
+		vec4 eye = is_left ? left_eye : right_eye;
+		vec4 lash = is_left ? left_lash : right_lash;
+		vec2 at = (angles - vec2(30.0 * side.x, -8.0) - eye.zw) / eye.y;
+		lay(fur, cell(int(eye.x), at, EYE_SPAN, dx, dy), is_left ? iris_left : iris_right, WHITE, eye_line, INK);
+		lay(fur, cell(int(lash.x), half_way - lash.zw, EYE_SPAN, dx, dy), eye_line, eye_line, eye_line, eye_line);
+		if (brow_kind > 0 || is_scared) fur = mix(fur, linear(eye_line), 1.0 - smoothstep(-soft, soft, to_brow(half_way)));
+		if (has_tears) {
+			fur = mix(fur, linear(WET), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(30.0, -16.6), vec2(6.4, 2.6))));
+			fur = mix(fur, linear(TEAR), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(36.2, -17.6), vec2(2.5, 3.4))));
+			fur = mix(fur, linear(WHITE), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(35.6, -16.8), vec2(0.9, 1.1))));
+		}
+		lay(fur, cell(mouth_cell, angles - vec2(0.0, -24.0), MOUTH_SPAN, dx, dy), MOUTH, TONGUE, mouth_line, WHITE);
+		vec2 grown = (angles - vec2(0.0, -15.8)) / nose.yz - vec2(0.0, 1.8);
+		lay(fur, cell(int(nose.x), grown, MOUTH_SPAN, dx, dy), nose_color, nose_color, mouth_line, nose_color);
+	}
+	// Only out of the top of a hat
+	float inner = below(0.0, ear.x) * step(hat_line.x + spot.z * hat_line.y, spot.y);
+	return mix(fur, inner_ear, inner);
+}
+
+vec3 cloth_paint() {
+	// Laid out flat: metres around the neck, and up
+	vec2 sheet = vec2(atan(spot.x, spot.z) * 0.15, spot.y);
+	float stripe = abs(mod(sheet.x * 0.8 + sheet.y, 0.052) - 0.026) - 0.009;
+	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.044) - 0.022;
+	float marked = cloth_print > 1 ? length(cell) - 0.0095 : (cloth_print > 0 ? stripe : 1.0);
+	return mix(cloth_color, cloth_mark, below(0.0, marked));
+}
+
+// A seam, a slit that ends in a round hole, and a shine
+vec3 bell_paint() {
+	vec3 p = spot - bell_middle;
+	vec3 gold = vec3(0.93011, 0.50888, 0.03560);
+	float hole = min(length(p.xy - vec2(0.0, -0.02)) - 0.009, max(abs(p.x) - 0.0035, p.y + 0.02));
+	float front = p.z > 0.0 ? 1.0 : 0.0;
+	gold = mix(gold, vec3(0.16, 0.06, 0.03), below(0.0, hole) * front);
+	// The seam between its two halves
+	gold = mix(gold, vec3(0.62, 0.3, 0.05), below(0.0, abs(p.y - 0.004) - 0.0028));
+	float shine = length((p.xy - vec2(-0.019, 0.026)) * vec2(1.0, 1.5)) - 0.0085;
+	return mix(gold, vec3(1.0, 0.95, 0.75), below(0.0, shine) * front);
+}
+
+// Fabric, whose print is laid out this far around the middle, in metres, and this big
+vec3 fabric(vec3 dyed, vec3 mark, int print, float radius, float size) {
+	// Rings from the middle out, as straw is laid
+	float strand = below(0.0, abs(mod(length(spot.xz) + spot.y * 0.6, 0.034) - 0.017) - 0.0022);
+	bool above = piece == HAT && normalize(spot).y > 0.8;
+	vec2 sheet = (above ? spot.xz : vec2(atan(spot.x, spot.z) * radius, spot.y)) / size;
+	float stripe = abs(mod(spot.y / size, 0.062) - 0.031) - 0.0125;
+	vec2 cell = mod(vec2(sheet.x + sheet.y, sheet.x - sheet.y), 0.074) - 0.037;
+	float marked = below(0.0, print > 1 ? length(cell) - 0.0165 : (print > 0 ? stripe : 1.0));
+	if (dye == DYE_OWN) return own;
+	if (dye == DYE_MARK) return mark;
+	if (dye == DYE_DARK) return dyed * 0.78;
+	if (dye == DYE_WOVEN) return mix(own, own * 0.84, strand);
+	return dye == DYE_PRINTED ? mix(dyed, mark, marked) : dyed;
+}
+
+void fragment() {
+	BEGIN;
+	// Shade under the chin
+	float chin = below(NECK_HEIGHT - 0.055 + spot.x * spot.x * 1.2, spot.y);
+	float collar = below(NECK_HEIGHT + 0.004, spot.y);
+	if (piece == BODY) {
+		paint = body_color(spot, own.x);
+		// Where the coat goes on without the belly
+		shade = spot.z < -0.2 ? 1.0 : chin;
+	} else if (piece == ARM) paint = arm_color(spot, own.x);
+	else if (piece == HEAD) {
+		paint = head_color(own);
+		NORMAL = normalize(egg);
+	} else if (piece == NECKWEAR) {
+		paint = cloth_paint();
+		shade = collar;
+	// Metal isn't softened like all the rest
+	} else if (piece == BELL) paint = bell_paint() / 0.9;
+	else if (piece == HAT) paint = fabric(hat_dye, hat_mark, hat_print, 0.3, 1.35);
+	else if (piece == CLOTHES) {
+		paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.17, 1.0);
+		shade = chin;
+	} else paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.08, 1.0);
+	// A thin line of light along the top of the shape, inside the drawn outline
+	if (piece != HEAD && piece != BELL) {
+		float edge = 1.0 - max(dot(normalize(VIEW), NORMAL), 0.0);
+		rim = smoothstep(0.62, 0.68, edge) * smoothstep(0.1, 0.5, NORMAL.y) * 0.22;
+	}
+}
+
+void light() { LIGHT_UP; }

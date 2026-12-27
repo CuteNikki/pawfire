@@ -1,0 +1,1102 @@
+class_name Animal
+extends Node3D
+## A character: what it looks like, how it moves and which face it makes. `set_look` takes a look as the server sends it,
+## `update` goes on by some seconds.
+
+## From where on anything looks like running, in m/s, and how fast someone runs.
+const WALK_SPEED := 3.6
+const RUN_SPEED := 6.4
+const RUNNING := (WALK_SPEED + RUN_SPEED) / 2.0
+## How long an emote plays, in seconds. The others go on until the player moves.
+const EMOTE_SECONDS: Dictionary[StringName, float] = {
+	&"wave": 2.2, &"bow": 2.2, &"yes": 1.7, &"no": 1.9, &"shrug": 1.8, &"kiss": 2.2, &"cheer": 2.2, &"laugh": 2.4, &"love": 2.8, &"shy": 2.8,
+	&"gasp": 1.9, &"cry": 3.2, &"grumpy": 2.6, &"stretch": 2.8, &"pat": 3.0, &"hug": 4.2,
+}
+
+# Bones, in the order of the skeleton
+const HIPS := 0
+const HEAD := 1
+const LEFT_ARM := 2
+const RIGHT_ARM := 3
+const LEFT_LEG := 4
+const RIGHT_LEG := 5
+const CHEST := 6
+const TAIL := 7
+const BELL := 11
+const STRETCH := 12
+const EARS := 16
+
+const HIPS_AT := Vector3(0, 0.2, 0)
+const CHEST_AT := Vector3(0, 0.33, 0)
+const HEAD_AT := Vector3(0, 0.795, 0.01)
+const ARM_AT := Vector3(0.112, 0.425, 0)
+const LEG_AT := Vector3(0.1, 0.18, 0)
+const ARM_LENGTH := 0.2
+## Where the paw begins.
+const WRIST := -0.12
+const BELL_AT := Vector3(0, 0.475, 0.158)
+const BELL_MIDDLE := Vector3(0, -0.042, 0.016)
+const NECK := HEAD_AT - CHEST_AT
+const LEFT_SHOULDER := ARM_AT - CHEST_AT
+const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
+## Far away from any tail.
+const NOWHERE := Vector4(0, 0, -9, 0)
+
+## Room for the drawn line under whatever touches the ground.
+const GAP := 0.012
+const SOLES := 0.022
+## Puts the soles just off the ground.
+const STAND := GAP - SOLES
+## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
+const SINK := 0.02
+## How long a blink lasts, in seconds, how long until it blinks again, and so many times until that starts over.
+const BLINK := 0.12
+const BLINK_EVERY := Vector2(1.5, 5.5)
+const BLINK_TIMES := 8
+## What it does for a moment is the same on every screen if it began within the same so many seconds.
+const MOMENT := 2.0
+## Not all of them breathe at the same time: some are up to this far ahead, in seconds.
+const AHEAD := 600
+## Whoever is in the air for longer than any jump, in seconds, falls, and gets ready to land this high up, in metres.
+const FALLS_AFTER := 1.1
+const FALLS_LANDS := 2.5
+const BLINKING: Array[StringName] = [&"open", &"wide", &"left", &"right", &"up"]
+## How long a landing presses the cat down, and how long it has to fall for that, in seconds.
+const LANDING := 0.22
+const SHORT_FALL := 0.25
+## How long a tail burns, and how long that shows on a face.
+const BURN_SECONDS := 3.4
+const HURT_SECONDS := 5.0
+## How far the bell gives way to the ground when the cat lies on it, in metres.
+const TUCK := 0.01
+## From the middle of a paw to where it touches something, and how far an arm stretches.
+const PAW := 0.07
+const LONGEST_REACH := 0.9
+## How far down the paw it holds something, from its middle at 0 to where it ends at 1.
+const GRIPPED := 0.7
+## These need both arms, whatever is in its paw.
+const FREE_ARMS: Array[StringName] = [&"cheer", &"laugh", &"dance", &"shrug", &"stretch", &"openArms"]
+## When the hearts begin to float up, in seconds, the snoring once it's asleep, and once it has eaten something just right.
+const HEARTS_AFTER: Dictionary[StringName, float] = {&"hug": 0.6, &"love": 0.3, &"kiss": 0.8}
+const SNORES_AFTER := 2.0
+## How far a shoulder goes along.
+const SHRUG := 0.05
+## A head this high is easy to reach. Lower ones need some bending down.
+const EASY_REACH := 0.75
+## How far to its own side of someone's head a cat puts its paw. 0 is right on top.
+const PAT_SIDE := 0.9
+## How long someone still enjoys a paw on their head once it's gone, in seconds.
+const PAT_SECONDS := 0.25
+## How it turns to what has its attention, in radians: how much of the way its chest goes along, and how far at most, also
+## while it hands something over, and then its head. Its eyes do the rest, and what's behind it is too far.
+const LOOK_CHEST := 0.3
+const LOOK_CHEST_MOST := 0.3
+const LOOK_HANDS := 0.7
+const LOOK_HANDS_MOST := 0.75
+const LOOK_HEAD := 1.0
+const LOOK_EYES := 0.25
+const LOOK_BEHIND := 2.5
+const LOOK_UP := 0.4
+const LOOK_DOWN := 0.35
+const LOOK_LEAN := 0.07
+## How much of it is left while it has a stick in its mouth.
+const LOOK_EATING := 0.2
+## It can hardly wait.
+const LEANING: Array[StringName] = [&"hungry", &"hopeful"]
+## One for every way to jump.
+static var JUMP_FACES := [[&"wide", &"oh"], [&"happy", &"grin"], [&"open", &"grin"], [&"stars", &"laugh"], [&"wide", &"grin"]]
+
+## How far away the shapes of a level begin, in metres on a usual screen, and which files they are. The last one
+## has no lines anymore.
+const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0, 34.0]
+const LEVELS_FILE: Array[int] = [0, 0, 1, 2, 2]
+## How much closer someone has to come again for more, for nobody to go back and forth, and how much closer all of this is in
+## a crowd.
+const LINGERS := 0.9
+const CROWDED := 0.6
+## How much of the world a pixel covers a metre away from the camera, on a usual screen 1080 pixels high, and on this one.
+static var usual_pixel := 2.0 * tan(deg_to_rad(50.0 / 2.0)) / 1080.0
+static var pixel := usual_pixel
+## Whether there are lines around everything.
+static var has_lines := true
+
+static var _line: ShaderMaterial
+
+## What a frame is about for a character.
+class State:
+	var speed := 0.0
+	var grounded := true
+	## Whether it flies, instead of only being in the air.
+	var flies := false
+	## Which way is up from the ground, seen from the cat, and whether it's on the ground at all, not on top of something.
+	var ground := Vector3.UP
+	var is_on_ground := true
+	## How high it is over what's below it, in metres, or below 0 for water.
+	var above := 0.0
+	## Whether it sits on an edge, with its legs over it.
+	var dangling := false
+	var sinking := false
+	## How deep it stands or swims in the water, in metres.
+	var depth := 0.0
+	## Whether it stands in a puddle.
+	var splashes := false
+	## Whether it rains on it, or on the roof above it: none, falls or roof.
+	var rain := &"none"
+	## Whether its floatie carries it.
+	var floating := false
+	## From 0 to 1, how much it ducks to get under something.
+	var ducked := 0.0
+	## The server's clock in ms, which dances go by, or below 0 for none.
+	var time := -1.0
+	## The moment on that clock in which it is seen, in ms. Others are always seen a little late. Below 0 for none.
+	var moment := -1.0
+	## The way the camera looks from, in radians around y.
+	var view := 0.0
+
+signal snow_off
+
+## Whether a butterfly sits on its head.
+var has_guest := false
+## Whose head it pats, or whom it hugs.
+var other := ""
+## The spot in the world that it reaches for, while it pats someone.
+var reach_for := Vector3(0, EASY_REACH, 1)
+var fishing: Doing
+var snacking: Doing
+var snowing: Doing
+var notice: Notice
+## Where its left paw holds a lantern or a torch, seen from its chest.
+var lamp := Vector3.ZERO
+var has_lamp := false
+var has_floatie := false:
+	set(on):
+		has_floatie = on
+		_show_floatie()
+## Whether it hops along on both feet at once.
+var feet_together := false
+## How many times it did what it does now, as far as everyone who sees it knows.
+var count := 0
+## What it does because it was told to, or an empty name.
+var emote := &""
+## For how long, in seconds.
+var emote_seconds := 0.0
+var look: Dictionary = {}
+var pose := Joints.new()
+var wings := Wings.new()
+var wet: Wet
+var snow := SnowCap.new()
+## How fast its bell swings, in radians a second, or 0 without one.
+var bell_speed := 0.0
+
+var _skeleton := Skeleton3D.new()
+var _mesh := MeshInstance3D.new()
+var _skin: Skin
+var _paint := ShaderMaterial.new()
+var _key := ""
+var _level := 0
+var _wanted_key := ""
+var _colors: Dictionary[String, Color] = {}
+var _face: Face
+
+var _hips := Transform3D.IDENTITY
+var _chest := Transform3D.IDENTITY
+var _head := Transform3D.IDENTITY
+## The parts of the hips and the head that aren't in those.
+var _hips_turn := Quaternion.IDENTITY
+var _hips_size := Vector3.ONE
+var _chest_turn := Quaternion.IDENTITY
+var _head_turn := Quaternion.IDENTITY
+var _left_turn := Quaternion.IDENTITY
+var _right_turn := Quaternion.IDENTITY
+var _left_at := LEFT_SHOULDER
+var _right_at := RIGHT_SHOULDER
+var _left_longer := 0.0
+var _right_longer := 0.0
+var _left_shown := 0.0
+var _right_shown := 0.0
+var _left_leg := Transform3D.IDENTITY
+var _right_leg := Transform3D.IDENTITY
+
+var _tail := Tail.new(CharacterShapes.info.tail)
+var _ears := Ears.new()
+var _takes := Takes.new()
+var _choreography: Choreography
+var _hug: Choreography
+var _expressions := Expressions.new()
+var _beat: Expressions.Beat = Expressions.CALM
+var _blinks: Rounds
+var _feet := Footfalls.new()
+var _change: Change
+var _action := &"idle"
+var _way := ""
+var _target := Joints.new()
+var _face_eyes := &"open"
+var _face_mouth := &"smile"
+## What it's up to, since when in seconds, and a number for this time.
+var _mood := &"idle"
+var _mood_time := 0.0
+var _mood_seed := 0
+
+## Who it is, which decides what it does when, and what goes on in the same way on every screen, in seconds.
+var _seed := randi() % AHEAD
+var _time := float(_seed)
+var _stride := 0.0
+## How far beside its nose what it looks at is, as far as its head goes, in radians to its left.
+var _glance := 0.0
+var _left_spot := Vector3.ZERO
+var _right_spot := Vector3.ZERO
+## From 0 to 1, how much its paws are there.
+var _left_holds := 0.0
+var _right_holds := 0.0
+## Where it was a moment ago, for the tail to trail behind, and how its head was turned, for the ears.
+var _yaw_before := 0.0
+var _height_before := 0.0
+var _tilt_before := 0.0
+var _nod_before := 0.0
+var _turning := 0.0
+var _rising := 0.0
+## Seconds since it last burned itself, there was a paw on its head, and one on its way, and where that comes from.
+var _hurt := INF
+var _patted := INF
+var _offered := INF
+var _patted_from := 0.0
+var _talking := 0.0
+## Seconds it has been in deep water, in the air, and since it landed from a real jump.
+var _under := 0.0
+var _airborne := 0.0
+var _landed := INF
+## When it jumped, as a number for that jump.
+var _jumped := 0
+## Its speed of a moment ago, in m/s.
+var _usual_speed := 0.0
+## Seconds since the look last changed, for a little bounce.
+var _bounce := 10.0
+## How far its clothes keep the bell from its chest, in metres.
+var _padding := 0.0
+var _bell_x := 0.0
+var _bell_z := 0.0
+var _bell_speed_x := 0.0
+var _bell_speed_z := 0.0
+var _floatie: MeshInstance3D
+var _tries_floatie := false
+var _shadow := ContactShadow.new()
+var _hearts: Floating
+var _snores: Floating
+
+
+func _init(first_look: Dictionary) -> void:
+	wet = Wet.new(func() -> float: return Rounds.chance_of([_seed, _now()]))
+	var blinks := PackedFloat64Array()
+	blinks.resize(BLINK_TIMES)
+	blinks.fill(BLINK)
+	_blinks = Rounds.new(blinks, BLINK_EVERY)
+	_paint.shader = preload("res://game/characters/character.gdshader")
+	_paint.set_shader_parameter(&"bell_middle", BELL_MIDDLE)
+	_face = Face.new(_paint)
+	_paint.next_pass = line() if has_lines else null
+	_mesh.material_override = _paint
+	# Around it in any pose. Without it that would be worked out anew for every one.
+	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.9, -1.4), Vector3(2.8, 2.9, 2.8))
+	add_child(_skeleton)
+	_skeleton.add_child(_mesh)
+	add_child(_shadow)
+	set_look(first_look)
+	_bounce = 10.0
+	_apply()
+	_show_bones()
+
+
+## The drawn line around everything about characters, to be drawn after something's paint.
+static func line() -> ShaderMaterial:
+	if not _line:
+		_line = ShaderMaterial.new()
+		_line.shader = preload("res://game/characters/outline.gdshader")
+	return _line
+
+
+## Takes a look as the server sends it.
+func set_look(to: Dictionary) -> void:
+	if look.get("species") != to.species: _become(to.species)
+	look = to.duplicate()
+	var covered := CharacterShapes.covers(look.hat)
+	_ears.under_hat = covered
+	_colors = Paints.of_coat(look)
+	_padding = CharacterShapes.info.thickness[look.clothes]
+	_set_paint()
+	_face.become(look, _colors)
+	_wanted_key = CharacterShapes.key_of(look, LEVELS_FILE[_level])
+	_show_shape(_key == "")
+	if _floatie: _color_floatie()
+	_bounce = 0.0
+	_bell_speed_z += 4.0
+	_update_face(State.new(), 0.0)
+
+
+func _become(species: String) -> void:
+	var known := CharacterShapes.species(species)
+	_tail.short = known.tail.short
+	_ears.become(known.ears)
+	var parts: int = known.ears.size()
+	_skeleton.clear_bones()
+	var add := func(bone_name: String, parent: int, at: Vector3) -> int:
+		var bone := _skeleton.add_bone(bone_name)
+		_skeleton.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
+		_skeleton.set_bone_pose_position(bone, at)
+		if parent >= 0: _skeleton.set_bone_parent.call_deferred(bone, parent) if parent > bone else _skeleton.set_bone_parent(bone, parent)
+		return bone
+	add.call("hips", -1, HIPS_AT)
+	add.call("head", -1, NECK)
+	add.call("left arm", -1, LEFT_SHOULDER)
+	add.call("right arm", -1, RIGHT_SHOULDER)
+	add.call("left leg", HIPS, LEG_AT - HIPS_AT)
+	add.call("right leg", HIPS, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z) - HIPS_AT)
+	add.call("chest", HIPS, CHEST_AT - HIPS_AT)
+	for bone: int in [HEAD, LEFT_ARM, RIGHT_ARM]: _skeleton.set_bone_parent(bone, CHEST)
+	var spine: Array = CharacterShapes.info.tail
+	for i in Tail.PARTS:
+		add.call("tail %d" % i, TAIL + i - 1 if i else HIPS, _vector(spine[i]) - (_vector(spine[i - 1]) if i else HIPS_AT))
+	add.call("bell", CHEST, BELL_AT - CHEST_AT)
+	add.call("left upper", LEFT_ARM, Vector3.ZERO)
+	add.call("left paw", LEFT_ARM, Vector3.ZERO)
+	add.call("right upper", RIGHT_ARM, Vector3.ZERO)
+	add.call("right paw", RIGHT_ARM, Vector3.ZERO)
+	for side: float in [1.0, -1.0]:
+		var before := Vector3.ZERO
+		for i in parts:
+			var at := _vector(known.ears[i].at)
+			at.x *= side
+			var bone := _skeleton.get_bone_count()
+			add.call("ear %d" % bone, bone - 1 if i else HEAD, at - before)
+			before = at
+	# What the joints of the shapes are, with where they were when those were made. Some are the same ones, but the shape on
+	# them was made around 0, 0, 0.
+	_skin = Skin.new()
+	var bind := func(bone: int, at: Vector3) -> void: _skin.add_bind(bone, Transform3D(Basis.IDENTITY, -at))
+	bind.call(HIPS, HIPS_AT)
+	bind.call(HEAD, HEAD_AT)
+	bind.call(LEFT_ARM, ARM_AT)
+	bind.call(RIGHT_ARM, Vector3(-ARM_AT.x, ARM_AT.y, ARM_AT.z))
+	bind.call(LEFT_LEG, LEG_AT)
+	bind.call(RIGHT_LEG, Vector3(-LEG_AT.x, LEG_AT.y, LEG_AT.z))
+	bind.call(CHEST, CHEST_AT)
+	for i in Tail.PARTS: bind.call(TAIL + i, _vector(spine[i]))
+	bind.call(HEAD, Vector3.ZERO)
+	bind.call(CHEST, CHEST_AT)
+	bind.call(BELL, Vector3.ZERO)
+	for arm: Array in [[LEFT_ARM, STRETCH], [RIGHT_ARM, STRETCH + 2]]:
+		bind.call(arm[0], Vector3.ZERO)
+		bind.call(arm[1], Vector3.ZERO)
+		bind.call(arm[1] + 1, Vector3.ZERO)
+	for side in 2:
+		for i in parts:
+			var at := _vector(known.ears[i].at)
+			bind.call(EARS + side * parts + i, Vector3(at.x if side == 0 else -at.x, at.y, at.z))
+	_mesh.skin = _skin
+	_mesh.skeleton = _mesh.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
+	_left_shown = 0.0
+	_right_shown = 0.0
+
+
+static func _vector(from: Array) -> Vector3: return Vector3(from[0], from[1], from[2])
+
+
+func _set_paint() -> void:
+	var known := CharacterShapes.species(look.species)
+	var soft := Paints.NOSES[look.beans]
+	var patched: bool = look.pattern == "patches"
+	var one_ear: bool = patched and look.species not in Paints.OWN_EARS
+	var kinds: Array[String] = ["plain", "ringed", "bare", "dappled", "woolly"]
+	var kind: String = known.tail.kind
+	if look.species == "deer" and look.pattern != "tabby": kind = "dappled"
+	elif look.species == "sheep": kind = "woolly"
+	var tip: Variant = known.tail.light
+	var edge: Array = CharacterShapes.info.hats["none" if known.aside else look.hat].edge
+	for part: Array in [
+		[&"coat", _colors.coat], [&"fair", _colors.belly], [&"paws", _colors.paws], [&"beans", soft],
+		[&"inner_ear", Paints.inside_ear(soft, _colors.coat if look.species == "fox" else _colors.ears)],
+		[&"bands", _colors.bands], [&"marks", _colors.marks], [&"spots", _colors.spots],
+		[&"left_ear", _colors.spots if one_ear else _colors.ears], [&"right_ear", _colors.ears],
+		[&"cloth_color", Paints.CLOTHS[look.neckColor]], [&"cloth_mark", Paints.CLOTHS[look.neckMark]],
+		[&"hat_dye", Paints.CLOTHS[look.hatColor]], [&"hat_mark", Paints.CLOTHS[look.hatMark]],
+		[&"clothes_dye", Paints.CLOTHS[look.clothesColor]], [&"clothes_mark", Paints.CLOTHS[look.clothesMark]],
+	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
+	_paint.set_shader_parameter(&"kind", kinds.find(kind))
+	_paint.set_shader_parameter(&"spotted", patched)
+	_paint.set_shader_parameter(&"hat_line", Vector2(edge[0], edge[1]))
+	_paint.set_shader_parameter(&"tail_end", Vector4(tip.middle[0], tip.middle[1], tip.middle[2], tip.size) if tip else NOWHERE)
+	_paint.set_shader_parameter(&"cloth_print", Paints.PRINTS.find(look.neckPattern))
+	_paint.set_shader_parameter(&"hat_print", Paints.PRINTS.find(look.hatPattern))
+	_paint.set_shader_parameter(&"clothes_print", Paints.PRINTS.find(look.clothesPattern))
+
+
+# Shapes by how far away it is
+
+## Leaves out what can't be seen from this far away, in metres.
+func set_distance(distance: float, crowded: bool) -> void:
+	var away := distance * maxf(1.0, pixel / usual_pixel) / (CROWDED if crowded else 1.0)
+	var level := _level_at(away)
+	if level < _level: level = mini(_level, _level_at(away / LINGERS))
+	if level != _level:
+		_level = level
+		_wanted_key = CharacterShapes.key_of(look, LEVELS_FILE[level])
+	_paint.next_pass = line() if has_lines and _level < LEVELS_FROM.size() - 1 else null
+	if _key != _wanted_key: _show_shape(false)
+
+
+static func _level_at(away: float) -> int:
+	for level in range(LEVELS_FROM.size() - 1, 0, -1): if away >= LEVELS_FROM[level]: return level
+	return 0
+
+
+## Until there's time to make the right one, it keeps the shape it has.
+func _show_shape(now: bool) -> void:
+	if _key == _wanted_key: return
+	var mesh := CharacterShapes.take(_wanted_key, now)
+	if not mesh: return
+	if _key: CharacterShapes.release(_key)
+	_key = _wanted_key
+	_mesh.mesh = mesh
+
+
+# What it's told
+
+## Who it is, for it to do the same on every screen.
+func set_who(id: String) -> void: _seed = Rounds.seed_of([id])
+
+
+## The moment it is, for what begins now to be the same on every screen.
+func _now() -> int: return floori(_time / MOMENT)
+
+
+static func is_lying(what: StringName) -> bool: return what == &"sleep" or what in Change.LYING
+static func is_touch(what: StringName) -> bool: return what == &"pat" or what == &"hug"
+static func is_lasting(what: StringName) -> bool: return what != &"" and what not in EMOTE_SECONDS
+## What its face goes by: whichever side it lies on, it's the same, unless it sleeps.
+static func _mood_of(what: StringName) -> StringName: return &"lie" if what in Change.LYING else what
+## Whether a cat stands while it does this.
+static func _is_up(what: StringName) -> bool: return what != &"sit" and not is_lying(what)
+
+
+## `dance` is what a dance and a hug go by, `whom` who's with it, and `times` how many times it did that, for it to look the
+## same on every screen.
+func play(what: StringName, dance: Choreography = null, whom := "", times := -1) -> void:
+	emote = what
+	other = whom
+	_choreography = dance if what == &"dance" else null
+	_hug = dance if what == &"hug" else null
+	_hurt = INF
+	emote_seconds = 0.0
+	count = times if times >= 0 else _now()
+	_feel(_mood_of(what), dance.seed_ if dance else Rounds.seed_of([_seed, count]))
+
+
+## The dance it's dancing, or null.
+func dance() -> Choreography: return _choreography if emote == &"dance" else null
+
+
+## The server knows best when a dance began.
+func correct(right: Choreography) -> void:
+	var now := dance()
+	if now and now.seed_ == right.seed_ and now.since != right.since: _choreography = right
+
+
+## Ends an emote that would otherwise go on, as sitting does, or that keeps it in its place.
+func stop_looping() -> void: if is_lasting(emote) or is_touch(emote): emote = &""
+
+
+## Someone sat down in the campfire.
+func burn() -> void:
+	if _hurt > 0.3: _feel(&"hurt", Rounds.seed_of([_seed, "hurt", _now()]))
+	_hurt = 0.0
+	wet.dry()
+
+
+## A snowball hits it, coming from `from`.
+func pelt(from: Vector3) -> void: snow.hit(way_to(from), Rounds.chance_of([_seed, _now()]))
+
+
+## Someone at `from` reaches for its head, and `touches` it.
+func pat(from: Vector3, touches: bool) -> void:
+	_offered = 0.0
+	if touches: _patted = 0.0
+	_patted_from = way_to(from)
+
+
+## Moves the mouth, for as long as it takes to say something.
+func talk(seconds: float) -> void: _talking = maxf(_talking, seconds)
+
+
+## Shows the floatie it would get, without it carrying anyone.
+func try_floatie(on: bool) -> void:
+	_tries_floatie = on
+	_show_floatie()
+
+
+func _show_floatie() -> void:
+	var shown := has_floatie or _tries_floatie
+	if shown == (_floatie != null and _floatie.visible): return
+	if not _floatie:
+		_floatie = MeshInstance3D.new()
+		_floatie.mesh = SwimRing.shape()
+		add_child(_floatie)
+		_color_floatie()
+	_floatie.visible = shown
+	_bounce = 0.0
+
+
+func _color_floatie() -> void: _floatie.material_override = SwimRing.paint(Paints.CLOTHS[look.floatie])
+
+
+# What it's up to
+
+func is_talking() -> bool: return _talking > 0.0
+## Whether its tail is on fire.
+func is_burning() -> bool: return _hurt < BURN_SECONDS
+## Seconds since it last burned itself.
+func since_burned() -> float: return _hurt
+func is_patted() -> bool: return _patted < PAT_SECONDS
+## Seconds it has been in deep water, or 0 if it isn't.
+func sinking() -> float: return _under
+## How many steps it has taken.
+func steps() -> int: return _feet.count
+## Whether its paw is where it reaches for.
+func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
+## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
+func strokes() -> int: return Poses.beats_until(_under) if _under else Poses.strokes_until(_time)
+## How it pats someone, 0 for strokes, and how often its paw came down by now. Below 0 if it doesn't.
+func pat_style() -> int: return _takes.style if is_patting() else -1
+func pats() -> int: return Poses.pats_until(_takes.style, emote_seconds)
+
+
+## Whether it has the time to shake itself. What's more than its feet, it can do while it sits.
+func _shakes() -> bool: return emote == &"" or (emote == &"sit" and wet.soaked != &"feet")
+## How hard it shakes the water out of its fur, up to 1.
+func shaking() -> float: return wet.shaking() if _shakes() else 0.0
+## What's still dripping of it: feet, belly, all or an empty name.
+func soaked() -> StringName: return wet.soaked if wet.is_dripping() else &""
+## Whether it bows down for a pat, which every other emote waits for.
+func _bows() -> bool: return _offered < PAT_SECONDS and not is_touch(emote)
+
+
+## The way to a spot in the world, in radians to its left.
+func way_to(spot: Vector3) -> float:
+	return angle_difference(rotation.y, atan2(spot.x - position.x, spot.z - position.z))
+
+
+# Where its parts are
+
+## For what it holds: its chest in the world.
+func chest_place() -> Transform3D: return global_transform * _chest
+func head_place() -> Transform3D: return global_transform * _head
+func hips_place() -> Transform3D: return global_transform * _hips
+
+
+## A bone's place in the world, such as that of the tip of its tail.
+func bone_place(bone: int) -> Transform3D: return global_transform * _skeleton.get_bone_global_pose(bone)
+
+
+## The spot where its tail ends, in the world.
+func tail_tip() -> Vector3:
+	var end: Dictionary = CharacterShapes.species(look.species).tail.end
+	return bone_place(TAIL + int(end.bone)) * _vector(end.spot)
+
+
+## Where something in its left or right paw is, in the world.
+func paw_spot(is_left := true) -> Vector3:
+	var longer := _left_longer if is_left else _right_longer
+	var arm := Transform3D(Basis(_left_turn if is_left else _right_turn), _left_at if is_left else _right_at)
+	return chest_place() * arm * Vector3(0.0, -ARM_LENGTH * (1.0 + longer) - PAW * GRIPPED, 0.0)
+
+
+## The highest spot on its head, whichever way it's turned: between the ears while standing, a cheek on its side. Looking
+## around doesn't change which spot that is, so what sits there moves along.
+func head_top() -> Vector3:
+	var calm := (global_basis * _chest.basis).orthonormalized() * Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ)
+	return head_place() * CharacterShapes.on_head(calm.transposed() * Vector3.UP, look.hat)
+
+
+## A spot on top of its head, a little to the side that `from` is on.
+func head_spot(from: Vector3) -> Vector3:
+	var place := head_place()
+	var way := from - place.origin
+	way.y = 0.0
+	way = (way.normalized() * PAT_SIDE + Vector3.UP).normalized()
+	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, look.hat)
+
+
+## Where its head ends in a direction from its middle, in the world.
+func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterShapes.on_head(way, "none")
+
+
+# Every frame
+
+func update(state: State, seconds: float) -> void:
+	_time = _time + seconds if state.moment < 0.0 else state.moment / 1000.0 + (_seed % AHEAD)
+	emote_seconds += seconds
+	var together := _choreography if emote == &"dance" else (_hug if emote == &"hug" else null)
+	if together and state.time >= 0.0: emote_seconds = maxf(0.0, (state.time - together.since) / 1000.0)
+	_bounce += seconds
+	if snow.update(seconds): snow_off.emit()
+	_hurt += seconds
+	_patted += seconds
+	_offered += seconds
+	_landed += seconds
+	# It starts over on the ground, not in the air
+	_under = _under + seconds if state.sinking else 0.0
+	wet.update(state.depth, state.grounded, not state.grounded or state.speed > 0.1, seconds)
+	var lands := state.grounded and _airborne > SHORT_FALL
+	wet.puddle(state.splashes, lands, seconds)
+	wet.weather(state.rain, state.grounded and (emote == &"" or emote == &"sit"), seconds)
+	_usual_speed += (state.speed - _usual_speed) * (1.0 - exp(-6.0 * seconds))
+	if lands: _landed = 0.0
+	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
+	else: wings.rest()
+	# Whoever stops flying hasn't jumped, but falls from there
+	if state.grounded: _airborne = 0.0
+	elif state.flies: _airborne = FALLS_AFTER
+	else:
+		# One jump looks the same until the landing
+		if not _airborne: _jumped = _now()
+		_airborne += seconds
+	if emote in EMOTE_SECONDS and emote_seconds > EMOTE_SECONDS[emote]: emote = &""
+
+	_feel_about(state, seconds)
+	_glance = 0.0
+	var target := _pose(state, seconds)
+	# Changes are smooth by themselves
+	var pace := -90.0 if shaking() > 0.0 or snow.shaking() > 0.0 else (-30.0 if _change else -14.0)
+	var share := 1.0 - exp(pace * seconds)
+	# Looking around is calmer than everything else
+	pose.blend(target, share, share if _change else 1.0 - exp(-6.0 * seconds))
+	_apply()
+	_settle(state.ground if state.is_on_ground else Vector3.UP)
+	_find_places()
+	if pose.left_reach >= 0.01: _put_paw(true, pose.left_reach, _reached())
+	if pose.right_reach >= 0.01: _put_paw(false, pose.right_reach, _reached())
+	_hold(seconds)
+	_shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
+	_swing_tail(state, seconds)
+	_swing_bell(state, seconds)
+	_update_face(state, seconds)
+	_show_bones()
+	_float_up(state, seconds)
+
+
+## Decides on a mood, and on the face for it.
+func _feel_about(state: State, seconds: float) -> void:
+	var still := state.grounded and state.speed <= 0.1
+	var calm := emote == &"" or emote == &"sit" or is_lying(emote)
+	var usual := _mood_of(emote) if emote else (&"walk" if state.speed > 0.1 else &"idle")
+	if has_guest and still and calm: usual = &"guest"
+	var mood := notice.feeling if calm and notice and state.grounded else usual
+	if _hurt < HURT_SECONDS: mood = &"hurt"
+	elif is_patted() and usual != &"hug": mood = &"patted"
+	if mood != _mood:
+		_feel(mood, Rounds.seed_of([_seed, notice.about]) if notice and mood == notice.feeling else Rounds.seed_of([_seed, mood, _now()]))
+	else: _mood_time += seconds
+	if Expressions.is_ongoing(mood): _beat = _expressions.at(mood, _seed, _time)
+	else: _beat = _expressions.at(mood, _mood_seed, _mood_time)
+
+
+## Starts on a mood, also when it's the one it is in already.
+func _feel(mood: StringName, seed_: int) -> void:
+	_mood = mood
+	_mood_time = 0.0
+	_mood_seed = seed_
+
+
+static var _rest := Joints.new()
+
+func _pose(state: State, seconds: float) -> Joints:
+	var speed := state.speed
+	var to := _target.copy(_rest)
+	to.look_turn = _beat.turn
+	to.look_tilt = _beat.tilt
+	to.look_nod = _beat.nod
+	to.squash = sin(_time * 2.2) * 0.012
+
+	var walking := state.grounded and speed > 0.1
+	var gait := &"run" if speed > RUNNING else &"walk"
+	# Dancing and waving wait for a pat, and go on after it
+	var still := state.grounded and not walking
+	var does := &"" if _bows() and still and _is_up(emote) else emote
+	var action := does
+	if not action: action = gait if walking else (&"idle" if state.grounded else _in_the_air(state))
+	var style := 0
+	var side := 1
+	if action == &"dance" and _choreography:
+		_choreography.at(emote_seconds)
+		style = _choreography.style
+		side = _choreography.side
+	elif action == &"hug" and _hug: style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
+	else:
+		_takes.update(action, _seed, _time, count if does else _jumped)
+		style = _takes.style
+		side = _takes.side
+	# Waves with the paw that's free, and pats with the one on that side
+	if action == &"pat": side = -1 if way_to(reach_for) > 0.0 else 1
+	elif action == &"wave" and has_lamp: side = 1
+	if is_lying(does): to.tail_roll = sin(_time * 1.7) * 0.16
+	# Emotes move the tail themselves, and those who dance together do so in sync
+	elif not walking and (not does or does == &"sit"): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
+	if _hurt < HURT_SECONDS: to.tail_puff = 1.0 - _hurt / HURT_SECONDS
+	# Whatever it does, that fire has to go out
+	if is_burning(): to.tail_shake = 0.26
+	elif _hurt < HURT_SECONDS: to.tail_shake = 0.08
+	if walking:
+		_stride += seconds * (5.0 + speed * 1.7)
+		var effort := minf(1.0, speed / RUN_SPEED)
+		_takes.wag(gait, to, _seed, _time, _stride, effort)
+		(Poses.POSES[gait][style] as Callable).call(to, _stride, effort)
+		_feet.update(to.hop)
+		feet_together = to.left_leg == to.right_leg
+	else:
+		# Every stop makes the next walk start with either foot
+		_stride = 0.0 if side > 0 else PI
+		if not does: (Poses.POSES[action][style] as Callable).call(to, _time, 0.0)
+	if does: Poses.perform(Poses.POSES[does][style], to, emote_seconds)
+	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
+	if does == &"pat":
+		# Down to those who sit or lie
+		var down := clampf(EASY_REACH - (reach_for.y - position.y), 0.0, 0.5)
+		to.sway += down * 0.9 * to.right_reach
+		to.chest_sway += down * 1.1 * to.right_reach
+		to.tilt += down * 0.6 * to.right_reach
+	if not does and still: Poses.shuffle(to, _time, clampf(absf(_turning) / 2.0 - 0.2, 0.0, 1.0))
+	# Into it to get going, and back to stop
+	if not does and state.grounded: to.lean += clampf((speed - _usual_speed) * 0.05, -0.24, 0.12)
+	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
+	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed)
+	if state.floating and does != &"sit": Poses.swim(to, _time, speed)
+	if state.sinking: Poses.struggle(to, _under)
+	if wet.is_dripping() and _shakes(): wet.shake_off(to, not still or does == &"sit")
+	var free := still and not does and not state.floating
+	if fishing: fishing.play(to, free)
+	if snacking: snacking.play(to, free)
+	if snowing: snowing.play(to, free)
+	snow.flinch(to, still and not is_lying(does))
+	if side < 0 and not walking: to.mirror()
+	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
+	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
+	# Cheek to cheek, with their faces to whoever is looking
+	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
+	if notice and state.grounded and (not does or does == &"sit"): _attend(to, still)
+	if _bows() and still: Poses.enjoy(to, _time, _patted_from)
+	if state.flies and not does: wings.steer(to)
+	var way := "%s %d %d" % [action, style, side]
+	if way != _way:
+		_change = Change.new(pose, _action, action)
+		_action = action
+		_way = way
+	var next := _change.update(to, seconds) if _change else to
+	# However often it rolled over
+	var around := roundf((pose.roll - to.roll) / TAU) * TAU
+	if next == to: next.roll += around
+	if _change and _change.progress >= 1.0: _change = null
+	return next
+
+
+## What it does in the air.
+func _in_the_air(state: State) -> StringName:
+	if state.flies: return wings.action
+	# Feet first in the end
+	return &"fall" if _airborne > FALLS_AFTER and state.above > FALLS_LANDS else &"jump"
+
+
+## Turns to what has its attention, as far as what it does allows, and is happy with whom it's about.
+func _attend(to: Joints, still: bool) -> void:
+	var hands := snacking != null and snacking.hands
+	var eats := snacking != null and snacking.eats
+	var way := way_to(notice.at)
+	if absf(way) < LOOK_BEHIND:
+		# Whoever has something in its paws only turns its head
+		var free := still and ((not snacking and not fishing) or hands)
+		var most := LOOK_HANDS_MOST if hands else LOOK_CHEST_MOST
+		var body := clampf(way * (LOOK_HANDS if hands else LOOK_CHEST), -most, most) if free else 0.0
+		var left := way - body - to.twist - to.chest_twist
+		var turned := clampf(left, -LOOK_HEAD, LOOK_HEAD)
+		var eyes := head_place().origin
+		var down := atan2(eyes.y - notice.at.y, Vector2(notice.at.x - eyes.x, notice.at.z - eyes.z).length())
+		var much := LOOK_EATING if eats else 1.0
+		to.chest_twist += body
+		to.look_turn += (turned - to.look_turn) * much
+		to.look_nod += (clampf(down, -LOOK_UP, LOOK_DOWN) - to.look_nod) * much
+		_glance = left - turned
+	if still and notice.feeling in LEANING: to.chest_lean += LOOK_LEAN
+	var paws_free := not snacking and not fishing and not has_lamp
+	if notice.joy and still and not eats: Poses.rejoice(to, notice.time, notice.joy, to.rest == 0.0, paws_free)
+
+
+static func _turned(x: float, y: float, z: float) -> Quaternion:
+	return Quaternion(Basis.from_euler(Vector3(x, y, z), EULER_ORDER_XYZ))
+
+
+func _apply() -> void:
+	_hips_turn = _turned(pose.lean, pose.twist + pose.roll, pose.sway)
+	var landing := sin(_landed / LANDING * PI) * -0.16 if _landed < LANDING else 0.0
+	var squash := pose.squash + landing + sin(_bounce * 22.0) * 0.09 * exp(-_bounce * 7.0)
+	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
+	# Squashed from its soles up, which stay where they are
+	_hips.origin = Vector3(pose.shift, STAND + pose.hop + SOLES + (HIPS_AT.y - SOLES) * (1.0 + squash), pose.surge)
+	_chest_turn = _turned(pose.chest_lean, pose.chest_twist, pose.chest_sway)
+	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
+	_head_turn = _turned(pose.nod + pose.look_nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
+	_left_turn = _turned(pose.left_arm_swing, 0.0, pose.left_arm)
+	_right_turn = _turned(pose.right_arm_swing, 0.0, -pose.right_arm)
+	_left_at = LEFT_SHOULDER
+	_right_at = RIGHT_SHOULDER
+	_left_longer = pose.stretch
+	_right_longer = pose.stretch
+	_left_leg = _leg(1.0, pose.left_leg)
+	_right_leg = _leg(-1.0, pose.right_leg)
+
+
+## While it stands, the feet stay where they are and the hips move over them.
+func _leg(side: float, swing: float) -> Transform3D:
+	var planting := 1.0 - maxf(pose.rest, pose.loose)
+	var turned := Quaternion(Basis.from_euler(Vector3(swing, pose.leg_spread * side, 0.0), EULER_ORDER_YXZ))
+	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, 0.0)
+	if planting < 0.01: return Transform3D(Basis(turned), at)
+	var back := _hips_turn.inverse()
+	# Where the leg would be if the hips were straight up
+	var place := at * _hips_size
+	place.x -= pose.shift
+	at = at.lerp((back * place) / _hips_size, planting)
+	return Transform3D(Basis(turned.slerp(back * turned, planting)), at)
+
+
+## Lays the cat down on whatever part of it is lowest, so nothing hangs in the air. Breathing and looking around don't count,
+## or the whole cat would rock along: only the head makes up for where it looks.
+func _settle(ground: Vector3) -> void:
+	if pose.rest < 0.01: return
+	var body := Transform3D(Basis(_hips_turn), _hips.origin)
+	var trunk := body * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
+	var calm := Transform3D(Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ), _head.origin)
+	var head_low := CharacterShapes.lowest("head", trunk * calm)
+	var low := minf(minf(head_low + pose.head_sink, CharacterShapes.lowest("hips", body)), CharacterShapes.lowest("chest", trunk))
+	low = minf(low, CharacterShapes.lowest("leftArm", trunk * Transform3D(Basis(_left_turn), _left_at)))
+	low = minf(low, CharacterShapes.lowest("rightArm", trunk * Transform3D(Basis(_right_turn), _right_at)))
+	var legs := minf(low, CharacterShapes.lowest("leftLeg", body * _left_leg))
+	legs = minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg))
+	# Over an edge there's nothing below them
+	low = lerpf(legs, low, pose.dangle)
+	var lift := GAP - SINK * pose.rest - low
+	_hips.origin.y += lift if lift > 0.0 else lift * pose.rest
+
+	var raised := head_low - CharacterShapes.lowest("head", trunk * Transform3D(Basis(_head_turn), _head.origin))
+	_head.origin += (_hips_turn * _chest_turn).inverse() * Vector3.UP * raised * pose.rest
+
+	# And along the slope
+	if ground == Vector3.UP: return
+	var slope := Quaternion(Vector3.UP, ground).slerp(Quaternion.IDENTITY, 1.0 - pose.rest)
+	_hips.origin = slope * _hips.origin
+	_hips_turn = slope * _hips_turn
+
+
+## Where hips, chest and head are, seen from where it stands.
+func _find_places() -> void:
+	_hips.basis = Basis(_hips_turn) * Basis.from_scale(_hips_size)
+	_chest = _hips * Transform3D(Basis(_chest_turn), CHEST_AT - HIPS_AT)
+	_head_at = _head.origin
+	_head = _chest * Transform3D(Basis(_head_turn), _head_at)
+
+## The same for its head, but seen from its chest.
+var _head_at := NECK
+
+
+## The spot it reaches for, seen from its chest.
+func _reached() -> Vector3:
+	var spot := reach_for + Vector3(cos(rotation.y) * pose.reach_side, pose.reach_up, -sin(rotation.y) * pose.reach_side)
+	return chest_place().affine_inverse() * spot
+
+
+## Its paws on what it holds.
+func _hold(seconds: float) -> void:
+	var has_left := false
+	var has_right := false
+	var left := Vector3.ZERO
+	var right := Vector3.ZERO
+	if has_lamp and emote not in FREE_ARMS:
+		has_left = true
+		left = lamp
+	for one: Doing in [snowing, snacking, fishing]:
+		if not one: continue
+		if one.has_left:
+			has_left = true
+			left = one.left
+		if one.has_right:
+			has_right = true
+			right = one.right
+	var share := 1.0 - exp(-14.0 * seconds)
+	var follow := 1.0 - exp(-24.0 * seconds)
+	_left_holds += (float(has_left) - _left_holds) * share
+	_right_holds += (float(has_right) - _right_holds) * share
+	if has_left: _left_spot = _left_spot.lerp(left, 1.0 if _left_holds < 0.05 else follow)
+	if has_right: _right_spot = _right_spot.lerp(right, 1.0 if _right_holds < 0.05 else follow)
+	if _left_holds > 0.01: _put_paw(true, _left_holds, _left_spot)
+	if _right_holds > 0.01: _put_paw(false, _right_holds, _right_spot)
+
+
+## Brings a paw to a spot, seen from the chest, or as close as it gets.
+func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
+	var spot := to - (_left_at if is_left else _right_at)
+	# The arm's joint goes along a little, and is put back by the next pose
+	var shrug := spot.normalized() * SHRUG * amount
+	spot -= shrug
+	var longer := clampf((spot.length() - PAW) / ARM_LENGTH - 1.0, 0.0, LONGEST_REACH) * amount
+	var turned := (_left_turn if is_left else _right_turn).slerp(Quaternion(Vector3.DOWN, spot.normalized()), amount)
+	if is_left:
+		_left_at += shrug
+		_left_turn = turned
+		_left_longer = longer
+	else:
+		_right_at += shrug
+		_right_turn = turned
+		_right_longer = longer
+
+
+## What one paw holds goes to the other.
+func pass_paw(to_left: bool) -> void:
+	if to_left: _left_spot = _right_spot
+	else: _right_spot = _left_spot
+
+
+## A spot, seen from the chest, or where one of its paws gets on the way there, if it's too far away.
+func within_reach(is_left: bool, spot: Vector3) -> Vector3:
+	var at := LEFT_SHOULDER if is_left else RIGHT_SHOULDER
+	return (spot - at).limit_length(ARM_LENGTH * (1.0 + LONGEST_REACH) + PAW + SHRUG) + at
+
+
+## The tail and the ears trail behind when the cat turns, jumps or falls.
+func _swing_tail(state: State, seconds: float) -> void:
+	var yaw := rotation.y + pose.twist
+	var height := position.y + pose.hop
+	var turning := angle_difference(_yaw_before, yaw) / seconds if seconds else 0.0
+	_rising = (height - _height_before) / seconds if seconds else 0.0
+	_yaw_before = yaw
+	_height_before = height
+	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	_tail.update(pose, turning, _rising, seconds)
+
+	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
+	var nod := pose.nod + pose.look_nod + pose.lean + pose.chest_lean
+	var shakes := shaking()
+	_ears.rising = _rising
+	_ears.turning = turning
+	_ears.tilting = (tilt - _tilt_before) / seconds if seconds else 0.0
+	_ears.nodding = (nod - _nod_before) / seconds if seconds else 0.0
+	_ears.soaked = float(state.sinking or (wet.is_dripping() and wet.soaked != &"feet" and not shakes))
+	_ears.ducked = state.ducked
+	_ears.wind = minf(1.0, state.speed / RUN_SPEED) ** 2
+	_ears.shaking = 0.0 if wet.soaked == &"feet" else shakes
+	_ears.tickled = has_guest
+	_ears.update(_face_eyes, _face_mouth, pose.rest, _seed, _time, seconds)
+	_tilt_before = tilt
+	_nod_before = nod
+
+
+## The bell trails behind the body like a little pendulum.
+func _swing_bell(state: State, seconds: float) -> void:
+	if look.neck != "collar":
+		bell_speed = 0.0
+		return
+	var to_z := (pose.sway + pose.chest_sway) * -2.5 + (pose.twist + pose.chest_twist) * -0.8 + sin(_stride) * minf(1.0, state.speed) * 0.25
+	var to_x := pose.hop * -4.0 + (pose.lean + pose.chest_lean) * -0.5 * (1.0 - pose.bell_tuck)
+	_bell_speed_z += ((to_z - _bell_z) * 160.0 - _bell_speed_z * 5.0) * seconds
+	_bell_speed_x += ((to_x - _bell_x) * 160.0 - _bell_speed_x * 5.0) * seconds
+	_bell_z = clampf(_bell_z + _bell_speed_z * seconds, -0.8, 0.8)
+	# Backwards there is a chest in the way
+	_bell_x = clampf(_bell_x + _bell_speed_x * seconds, -0.7, 0.05)
+	bell_speed = Vector2(_bell_speed_x, _bell_speed_z).length()
+
+
+## Hands all of that to the skeleton.
+func _show_bones() -> void:
+	var bones := _skeleton
+	bones.set_bone_pose(HIPS, _hips)
+	bones.set_bone_pose_rotation(CHEST, _chest_turn)
+	bones.set_bone_pose_position(HEAD, _head_at)
+	bones.set_bone_pose_rotation(HEAD, _head_turn)
+	bones.set_bone_pose_position(LEFT_ARM, _left_at)
+	bones.set_bone_pose_rotation(LEFT_ARM, _left_turn)
+	bones.set_bone_pose_position(RIGHT_ARM, _right_at)
+	bones.set_bone_pose_rotation(RIGHT_ARM, _right_turn)
+	bones.set_bone_pose(LEFT_LEG, _left_leg)
+	bones.set_bone_pose(RIGHT_LEG, _right_leg)
+	if _left_longer != _left_shown: _stretch(STRETCH, _left_longer)
+	if _right_longer != _right_shown: _stretch(STRETCH + 2, _right_longer)
+	_left_shown = _left_longer
+	_right_shown = _right_longer
+	for i in Tail.PARTS: bones.set_bone_pose_rotation(TAIL + i, _tail.turns[i])
+	bones.set_bone_pose_scale(TAIL, _tail.size)
+	if look.neck == "collar":
+		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
+		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
+	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
+	_paint.set_shader_parameter(&"head_turn", _head.basis)
+	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.IDENTITY, Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y, 0.0))
+
+
+## Makes an arm longer, by that many times its own length: what's above the paw stretches, and the paw only moves.
+func _stretch(bone: int, longer: float) -> void:
+	_skeleton.set_bone_pose_scale(bone, Vector3(1.0, 1.0 - ARM_LENGTH * longer / WRIST, 1.0))
+	_skeleton.set_bone_pose_position(bone + 1, Vector3(0.0, -ARM_LENGTH * longer, 0.0))
+
+
+func _update_face(state: State, seconds: float) -> void:
+	_talking -= seconds
+	var eyes := _beat.eyes
+	var mouth := _beat.mouth
+	if emote == &"" and not state.grounded and not state.flies and _hurt > HURT_SECONDS:
+		var jumps: Array = JUMP_FACES[_takes.style] if _takes.style < JUMP_FACES.size() else JUMP_FACES[0]
+		eyes = jumps[0]
+		mouth = jumps[1]
+	if state.flies and emote == &"" and wings.action == &"soar": mouth = &"grin"
+	# Holding its breath in the end
+	if state.sinking:
+		var is_up := _under < Poses.SINKING_DOWN + 0.2
+		eyes = &"scared" if is_up else &"squeezed"
+		mouth = &"wail" if is_up else &"ouch"
+	# What it does with its paws says more than the water in its fur
+	var other_face: Array[StringName] = []
+	if snacking: other_face = snacking.face()
+	if not other_face and fishing: other_face = fishing.face()
+	if not other_face: other_face = snow.face()
+	if not other_face and snowing: other_face = snowing.face()
+	if not other_face and _shakes(): other_face = wet.face()
+	if other_face:
+		eyes = other_face[0]
+		mouth = other_face[1]
+	# It takes some effort, and then it's fun
+	if _change and _change.onto:
+		eyes = &"squeezed" if _change.progress < 0.6 else &"happy"
+		mouth = &"smile" if _change.progress < 0.6 else &"grin"
+	if eyes == &"open" and absf(_glance) > LOOK_EYES: eyes = &"left" if _glance > 0.0 else &"right"
+	_face_eyes = eyes
+	_face_mouth = mouth
+	if eyes in BLINKING and _blinks.at(_seed, _time).since < BLINK: eyes = &"closed"
+	# Mouths open and close about four times a second
+	if _talking > 0.0: mouth = &"talk" if sin(_time * 26.0) > 0.0 else &"smile"
+	_face.wear(eyes, mouth)
+
+
+## Hearts when it feels loved, Zs while it sleeps, and the snow on its head.
+func _float_up(state: State, seconds: float) -> void:
+	var is_delicious := snacking != null and snacking.is_delicious
+	var loved: bool = is_patted() or is_delicious or (emote in HEARTS_AFTER and emote_seconds > HEARTS_AFTER[emote])
+	var asleep := emote == &"sleep" and emote_seconds > SNORES_AFTER
+	if loved and not _hearts:
+		_hearts = Floating.new(true)
+		add_child(_hearts)
+	if asleep and not _snores:
+		_snores = Floating.new(false)
+		add_child(_snores)
+	if _hearts: _hearts.update(loved, self, state.view, seconds)
+	if _snores: _snores.update(asleep, self, state.view, seconds)
+	if not snow.is_on() and not snow.root: return
+	if not snow.root: add_child(snow.make())
+	snow.place(_head, CharacterShapes.on_head(Vector3.UP, look.hat))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _key: CharacterShapes.release(_key)
