@@ -743,7 +743,8 @@ export class Cat {
     this.hurt = Infinity;
     this.emoteTime = 0;
     this.count = count;
-    this.feel(moodOf(emote), dance?.seed ?? seedOf(this.seed, count));
+    // Those who dance together still each have a face of their own
+    this.feel(moodOf(emote), seedOf(this.seed, dance?.seed ?? count));
   }
 
   /** Someone sat down in the campfire. */
@@ -906,7 +907,8 @@ export class Cat {
     const mood = this.hurt < HURT_SECONDS ? 'hurt' : this.isPatted && usual !== 'hug' ? 'patted' : own;
     const notice = mood === this.notice?.feeling ? this.notice : null;
     if (mood !== this.mood.name || this.mood.about !== notice?.about) {
-      this.feel(mood, notice ? seedOf(this.seed, notice.about) : undefined);
+      const about = notice?.about ?? (mood === this.emote ? together?.seed : undefined);
+      this.feel(mood, about === undefined ? undefined : seedOf(this.seed, about));
       this.mood.about = notice?.about;
     } else this.mood.time += seconds;
     // What they look at, and what they do together, began at the same moment for everyone, also for those who came later
