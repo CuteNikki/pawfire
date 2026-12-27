@@ -57,8 +57,9 @@ static func is_uneven(scene: Dictionary) -> bool: return scene.played.low < UNEV
 static func _list(names: Array) -> String:
 	return names[0] if names.size() == 1 else "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
 
-# What everyone should know who ran it, in plain words: what's likely wrong, and what helps
-static func findings(report: Dictionary) -> Array[String]:
+# What everyone should know who ran it, in plain words: what's likely wrong, and what helps. Which other programs run is only for
+# the player's own eyes, so without `names_others` it only says how much they had.
+static func findings(report: Dictionary, names_others := true) -> Array[String]:
 	var found: Array[String] = []
 	var refresh: float = report.refresh
 	var scenes: Array = report.scenes
@@ -85,7 +86,7 @@ static func findings(report: Dictionary) -> Array[String]:
 	var paused := scenes.filter(func(scene: Dictionary) -> bool: return scene.played.foreign >= FOREIGN_EACH)
 	if paused.size() >= FOREIGN_SCENES:
 		found.append("There are short pauses in %d of %d scenes that don't come from the game. Something else on your device was busy, so close other programs and tabs and run it again." % [paused.size(), scenes.size()])
-	_find_others(report, found)
+	_find_others(report, found, names_others)
 	_compare_ends(scenes, found)
 	return found
 
@@ -93,14 +94,18 @@ static func findings(report: Dictionary) -> Array[String]:
 static func others_of(report: Dictionary) -> Dictionary:
 	return Computer.average(report.get("trace", []).map(func(point: Dictionary) -> Dictionary: return point.computer)).get("others", {})
 
-static func _find_others(report: Dictionary, found: Array[String]) -> void:
+static func _find_others(report: Dictionary, found: Array[String], names_others: bool) -> void:
 	var others := others_of(report)
-	var names := others.keys().filter(func(one: String) -> bool: return others[one] >= OTHERS_CARD and not one in DESKTOPS)
+	var names := others.keys().filter(func(one: String) -> bool: return others[one] >= OTHERS_CARD and not _is_desktop(one))
 	names.sort_custom(func(a: String, b: String) -> bool: return others[a] > others[b])
-	if names: found.append("%s used your graphics card too, so the game got less of it. Close %s for a better result." % [_list(names.map(func(one: String) -> String: return "%s (%d%%)" % [one, roundi(others[one] * 100)])), "them" if names.size() > 1 else "it"])
+	var says := names.map(func(one: String) -> String: return "%s (%d%%)" % [ProgramNames.name_of(one) if names_others else "another program", roundi(others[one] * 100)])
+	if names: found.append("%s used your graphics card too, so the game got less of it. Close %s for a better result." % [_sentence(_list(says)), "them" if names.size() > 1 else "it"])
 	var known: Array = report.scenes.map(func(scene: Dictionary) -> Dictionary: return scene.get("computer", {})).filter(func(now: Dictionary) -> bool: return now.has("all") and now.has("threads"))
 	var rest := FrameSums.mean(known.map(func(now: Dictionary) -> float: return now.all - now.threads / report.machine.threads))
 	if rest >= OTHERS_PROCESSOR: found.append("Other programs had %d%% of your processor meanwhile. Close them for a better result." % roundi(rest * 100))
+
+static func _is_desktop(file: String) -> bool: return file.get_file() in DESKTOPS
+static func _sentence(words: String) -> String: return words.left(1).to_upper() + words.substr(1) if words.begins_with("another") else words
 
 # The longest frames of the whole run, but for those while an island was made: { what, hitch }
 static func worst(report: Dictionary, count := WORST) -> Array:
@@ -180,10 +185,11 @@ static func _describe_computer(now: Dictionary) -> Variant:
 	if now.get("others"): parts.append("others using the graphics card: " + _shares(now.others))
 	return "computer: " + "; ".join(parts) if parts else null
 
+# Without their names, as this is for others
 static func _shares(others: Dictionary) -> String:
 	var names := others.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return others[a] > others[b])
-	return ", ".join(names.map(func(one: String) -> String: return "%s %.1f%%" % [one, others[one] * 100]))
+	return ", ".join(names.map(func(one: String) -> String: return "%s: %.1f%%" % ["the desktop" if _is_desktop(one) else "another program", others[one] * 100]))
 
 static func _numbers(values: Array) -> String: return " ".join(values.map(func(value: float) -> String: return "%.1f" % value))
 # The same in fewer parts, each with the most there was
@@ -242,7 +248,7 @@ static func text(report: Dictionary) -> String:
 	var lines: Array = [
 		"# Pawfire benchmark (Godot), %s UTC, build %s UTC" % [report.at, machine.build],
 		"ended early at \"%s\": %s" % [report.stopped.at, report.stopped.why] if report.stopped else null,
-		findings(report).map(func(one: String) -> String: return "- " + one),
+		findings(report, false).map(func(one: String) -> String: return "- " + one),
 		report.errors.map(func(one: String) -> String: return "error: " + one),
 		"", "runs in: " + machine.program, "graphics: %s, %s%s" % [machine.card, machine.api, ", driver " + machine.driver if machine.get("driver") else ""],
 		"computer: %s%d threads, %d GB or more, %s, %s" % [machine.processor + ", " if machine.processor else "", machine.threads, machine.memory, "touch" if machine.touch else "mouse", "https" if machine.isSecure else "NOT https"],

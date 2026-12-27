@@ -39,6 +39,7 @@ func over_time() -> void:
 	var frames := _frames([10.0, 30.0, 10.0, 10.0])
 	for i in 4: frames[i].at = [0.0, 10.0, 40.0, 50.0][i]
 	is_equal(Array(FrameSums.over_time(frames, 6)), [10.0, 30.0, 30.0, 30.0, 10.0, 10.0], "a long frame is there for as long as it took")
+	is_equal(Array(FrameSums.over_time(frames, 1)), [30.0], "the slowest of several in one part, not the last")
 	is_equal(FrameSums.over_time([], 6).size(), 0, "nothing at all")
 	is_equal(BenchmarkReport._fewer(PackedFloat32Array([1, 5, 2, 3, 4]), 3), [5.0, 3.0, 4.0], "the most of a few of them")
 
@@ -89,8 +90,11 @@ func report() -> void:
 	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "for up to 240 ms at the beginning of \"Rain\""), "a change that takes long")
 	is_true(not "How the whole run went" in told, "nothing about the whole run")
 	var other := _report([_scene("Rain", smooth + smooth + [60.0], { computer = { all = 0.5, threads = 1.0 } })])
-	for i in 6: other.get_or_add("trace", []).append({ at = i + 1.0, scene = "Rain", fps = 60.0, worst = 17.0 + i, memory = 150.0, computer = { heat = 70.0, others = { "chrome": 0.3, "kwin_wayland": 0.4 } if i % 2 else {} } })
-	is_true(_says(other, "chrome (15%) used your graphics card too") and not _says(other, "kwin"), "who else uses the graphics card")
+	for i in 6: other.get_or_add("trace", []).append({ at = i + 1.0, scene = "Rain", fps = 60.0, worst = 17.0 + i, memory = 150.0, computer = { heat = 70.0, others = { "/opt/a/racer.exe": 0.3, "/usr/bin/kwin_wayland": 0.4 } if i % 2 else {} } })
+	is_true(_says(other, "racer.exe (15%) used your graphics card too") and not _says(other, "kwin"), "who else uses the graphics card")
+	var copied := BenchmarkReport.text(other)
+	is_true("Another program (15%) used" in copied and "on average: the desktop: 20.0%, another program: 15.0%" in copied, "how much others had is in the text")
+	is_true(not "racer" in copied and not "kwin" in copied, "but not who")
 	is_true(_says(other, "Other programs had 38% of your processor"), "and the processor")
 	var lines := BenchmarkReport.text(other).split("\n")
 	var at := lines.find("How the whole run went, every 5 seconds:")

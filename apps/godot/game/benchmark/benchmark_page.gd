@@ -119,7 +119,7 @@ func _result() -> Array:
 			_worst(report),
 			Rows.group("Scenes", rows.call(report.scenes), { &"about": H.text("With how long the slowest frames took over time.", &"Muted") }) if report.scenes else null,
 			Rows.group("Each quality, at Christmas", rows.call(report.qualities, BenchmarkReport.TITLES)) if report.qualities else null,
-			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and which other programs used your graphics card" if BenchmarkReport.others_of(report) else ""), &"Muted"),
+			H.text("The report has a lot more in it, for finding out what to make faster: every slow moment, what caused it, your device, your graphics card and your graphics settings%s." % (", and how much of your graphics card other programs used, without their names" if BenchmarkReport.others_of(report) else ""), &"Muted"),
 		], 16),
 		H.text(_done, &"Muted") if _done and _done != "copied" else null,
 		H.grid(2, [
