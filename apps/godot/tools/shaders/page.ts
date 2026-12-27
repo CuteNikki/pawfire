@@ -1,11 +1,9 @@
 /**
- * Has the graphics driver compile the game's shaders while the game itself is still being loaded, all at once. Godot compiles one
- * after the other and waits for each, which takes several times as long. Drivers remember what they have compiled, so by the time
- * Godot asks for them, most are there.
+ * Compiles the game's shaders before the game asks for them, and hands them over once it does. Godot makes each at the moment it's
+ * first drawn and waits for it, which stops everything for as long as that takes: up to several seconds where a lot is new. In here,
+ * the graphics driver works on all of them at once, while the game itself is still being loaded.
  *
- * It has nothing to do with the game otherwise: without this file, or with an old one, everything is the same but slower the first
- * time. The game waits while `areComing` and says when to `goOn` (BrowserPage), as both at once would take longer than one after the
- * other.
+ * It has nothing to do with the game otherwise. For any shader that isn't in the recording, everything goes on as without this file.
  */
 interface Recorded {
   /** Every line there is in any of them, once. */
@@ -19,88 +17,192 @@ interface Program {
   vertex: number[];
   fragment: number[];
   /** Where the numbers of each corner go. */
-  places: [number, string][];
+  places: Place[];
   /** What the vertex shader hands back, for particles. */
-  hands: [string[], number] | null;
+  hands: Hands | null;
+}
+type Place = [at: number, name: string];
+type Hands = [names: string[], mode: number];
+
+/** What the game has said about one of its own, which only happens for real if there is none to hand over. */
+interface Wanted {
+  shaders: WebGLShader[];
+  places: Place[];
+  hands: Hands | null;
 }
 declare global {
   interface Window {
     pawfireShaders: { areComing: boolean; goOn(): void };
   }
+  interface WebGLProgram {
+    wanted?: Wanted;
+    /** The one that was compiled before, in its place. */
+    ready?: WebGLProgram;
+  }
+  interface WebGLShader {
+    text?: string;
+  }
 }
-/** Which recording this is, put in by build.ts. */
-declare const RECORDING: string;
-/** Where the browser remembers which one it has compiled already. */
-const DONE = 'pawfire.shaders';
+
+/** The same as Godot asks for, but for the better graphics card, where there are two. */
+const ATTRIBUTES: WebGLContextAttributes = {
+  alpha: false,
+  depth: true,
+  stencil: false,
+  antialias: false,
+  premultipliedAlpha: true,
+  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance',
+};
 /** For how long to work on them before the page gets its turn, in ms. */
 const WORKS = 8;
 /** How often to look whether they are done, in ms. */
 const LOOKS = 20;
-/** One that was compiled before has to take at most this share of the time, or it isn't remembered here. */
-const REMEMBERED = 0.5;
-/** How often to try that, as the game itself may hold it up. */
-const TRIES = 5;
+/** What isn't needed at first comes in rounds of so many, for all of the processor to work on at once: the game waits for whole ones. */
+const ROUND = Math.max(4, navigator.hardwareConcurrency);
+/** Once there's something to see, with so many ms in between. */
+const RESTS = 500;
+/** All of these take the program first. */
+const ABOUT_PROGRAMS = [
+  'getActiveAttrib', 'getActiveUniform', 'getActiveUniformBlockName', 'getActiveUniformBlockParameter', 'getActiveUniforms',
+  'getAttribLocation', 'getFragDataLocation', 'getProgramInfoLog', 'getProgramParameter', 'getTransformFeedbackVarying', 'getUniform',
+  'getUniformBlockIndex', 'getUniformIndices', 'getUniformLocation', 'uniformBlockBinding', 'useProgram', 'validateProgram',
+] as const;
 
 const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A number that's different for every other text (cyrb53). */
+function hash(text: string) {
+  let [one, two] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    one = Math.imul(one ^ code, 2654435761);
+    two = Math.imul(two ^ code, 1597334677);
+  }
+  one = Math.imul(one ^ (one >>> 16), 2246822507) ^ Math.imul(two ^ (two >>> 13), 3266489909);
+  two = Math.imul(two ^ (two >>> 16), 2246822507) ^ Math.imul(one ^ (one >>> 13), 3266489909);
+  return 4294967296 * (2097151 & two) + (one >>> 0);
+}
+const keyOf = (vertex: string, fragment: string, places: readonly Place[], hands: Hands | null) =>
+  [hash(vertex), hash(fragment), JSON.stringify(places), JSON.stringify(hands)].join();
+
 class Compiler {
-  private readonly gl = document.createElement('canvas').getContext('webgl2');
-  private readonly parallel = this.gl?.getExtension('KHR_parallel_shader_compile');
-  private waiting: WebGLProgram[] = [];
+  private readonly parallel;
+  /** Those that nobody has asked for yet. */
+  private readonly ready = new Map<string, WebGLProgram>();
+  /** What the game had to make by itself, as it came before they were begun. */
+  private readonly made = new Set<string>();
+  private readonly own;
+  lines: string[] = [];
 
-  constructor(private readonly lines: string[]) {
+  constructor(private readonly gl: WebGL2RenderingContext) {
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile');
     // As Godot does, since that changes what comes out
-    for (const name of this.gl?.getSupportedExtensions() ?? []) this.gl!.getExtension(name);
+    for (const name of gl.getSupportedExtensions() ?? []) gl.getExtension(name);
+    this.own = {
+      shaderSource: gl.shaderSource.bind(gl),
+      compileShader: gl.compileShader.bind(gl),
+      attachShader: gl.attachShader.bind(gl),
+      bindAttribLocation: gl.bindAttribLocation.bind(gl),
+      transformFeedbackVaryings: gl.transformFeedbackVaryings.bind(gl),
+      linkProgram: gl.linkProgram.bind(gl),
+      deleteProgram: gl.deleteProgram.bind(gl),
+      getShaderParameter: gl.getShaderParameter.bind(gl),
+      getProgramParameter: gl.getProgramParameter.bind(gl),
+    };
+    this.listen();
+    this.remember();
   }
 
-  /** Where it would only happen one after the other, the game would have to wait even longer. */
-  get isUseful() {
-    return !!this.parallel;
+  /** The game asks for this in every frame, and the browser would have it wait until the graphics card is done with everything before. */
+  private remember() {
+    const { gl } = this;
+    const [enable, disable, getParameter] = [gl.enable.bind(gl), gl.disable.bind(gl), gl.getParameter.bind(gl)];
+    let isScissor = false;
+    gl.enable = (what) => {
+      if (what === gl.SCISSOR_TEST) isScissor = true;
+      enable(what);
+    };
+    gl.disable = (what) => {
+      if (what === gl.SCISSOR_TEST) isScissor = false;
+      disable(what);
+    };
+    gl.getParameter = (what: number) => (what === gl.SCISSOR_TEST ? isScissor : getParameter(what));
   }
 
+  /** From now on, the game gets what's ready. */
+  private listen() {
+    const { gl, own } = this;
+    const wantedOf = (program: WebGLProgram) => (program.wanted ??= { shaders: [], places: [], hands: null });
+    gl.shaderSource = (shader, text) => void (shader.text = text);
+    gl.compileShader = () => {};
+    // Whether it's right shows once it's linked, and to ask earlier would mean to wait
+    gl.getShaderParameter = (shader: WebGLShader, about: number) => (about === gl.COMPILE_STATUS ? true : own.getShaderParameter(shader, about));
+    gl.attachShader = (program, shader) => void wantedOf(program).shaders.push(shader);
+    gl.detachShader = () => {};
+    gl.bindAttribLocation = (program, at, name) => void wantedOf(program).places.push([at, name]);
+    gl.transformFeedbackVaryings = (program: WebGLProgram, names: Iterable<string>, mode: number) => void (wantedOf(program).hands = [[...names], mode]);
+    gl.linkProgram = (program) => this.link(program, wantedOf(program));
+    gl.deleteProgram = (program) => {
+      if (program?.ready) own.deleteProgram(program.ready);
+      own.deleteProgram(program);
+    };
+    const all = gl as unknown as Record<string, (program: WebGLProgram | null, ...others: unknown[]) => unknown>;
+    for (const name of ABOUT_PROGRAMS) {
+      const before = all[name]!.bind(gl);
+      all[name] = (program, ...others) => before(program?.ready ?? program, ...others);
+    }
+  }
+
+  private link(program: WebGLProgram, { shaders, places, hands }: Wanted) {
+    const { gl, own } = this;
+    const textOf = (kind: number) => shaders.find((shader) => own.getShaderParameter(shader, gl.SHADER_TYPE) === kind)?.text ?? '';
+    const key = keyOf(textOf(gl.VERTEX_SHADER), textOf(gl.FRAGMENT_SHADER), places, hands);
+    const ready = this.ready.get(key);
+    // Each has values of its own, so nobody else can have it as well
+    this.ready.delete(key);
+    program.ready = ready;
+    program.wanted = undefined;
+    if (ready) return;
+    this.made.add(key);
+    for (const shader of shaders) {
+      own.shaderSource(shader, shader.text ?? '');
+      own.compileShader(shader);
+      own.attachShader(program, shader);
+    }
+    this.finishLink(program, places, hands);
+  }
+
+  private finishLink(program: WebGLProgram, places: readonly Place[], hands: Hands | null) {
+    for (const [at, name] of places) this.own.bindAttribLocation(program, at, name);
+    if (hands) this.own.transformFeedbackVaryings(program, hands[0], hands[1]);
+    this.own.linkProgram(program);
+  }
+
+  /** Whether there was still something to do. */
   begin({ vertex, fragment, places, hands }: Program) {
-    const gl = this.gl!;
+    const { gl, own } = this;
+    const [above, below] = [this.textOf(vertex), this.textOf(fragment)];
+    const key = keyOf(above, below, places, hands);
+    if (this.made.has(key)) return false;
     const program = gl.createProgram();
-    for (const [kind, parts] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    for (const [kind, text] of [[gl.VERTEX_SHADER, above], [gl.FRAGMENT_SHADER, below]] as const) {
       const shader = gl.createShader(kind)!;
-      gl.shaderSource(shader, this.textOf(parts));
-      gl.compileShader(shader);
-      gl.attachShader(program, shader);
+      own.shaderSource(shader, text);
+      own.compileShader(shader);
+      own.attachShader(program, shader);
       gl.deleteShader(shader);
     }
-    for (const [at, name] of places) gl.bindAttribLocation(program, at, name);
-    if (hands) gl.transformFeedbackVaryings(program, hands[0], hands[1]);
-    gl.linkProgram(program);
-    this.waiting.push(program);
+    this.finishLink(program, places, hands);
+    this.ready.set(key, program);
+    return true;
   }
 
+  /** Until the driver is done with all of them, where that can be asked without waiting for it. */
   async finish() {
-    const isDone = (program: WebGLProgram) => this.gl!.getProgramParameter(program, this.parallel!.COMPLETION_STATUS_KHR);
-    while (!this.gl!.isContextLost() && !this.waiting.every(isDone)) await pause(LOOKS);
-    this.waiting = [];
-  }
-
-  async all(programs: Program[]) {
-    let until = performance.now() + WORKS;
-    for (const program of programs) {
-      this.begin(program);
-      if (performance.now() < until) continue;
-      await pause();
-      until = performance.now() + WORKS;
-    }
-    await this.finish();
-  }
-
-  /** How long one takes, in ms. */
-  async time(program: Program) {
-    const began = performance.now();
-    this.begin(program);
-    await this.finish();
-    return performance.now() - began;
-  }
-
-  end() {
-    this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!this.parallel) return;
+    const isDone = (program: WebGLProgram) => this.own.getProgramParameter(program, this.parallel!.COMPLETION_STATUS_KHR);
+    while (!this.gl.isContextLost() && ![...this.ready.values()].every(isDone)) await pause(LOOKS);
   }
 
   private textOf(parts: number[]) {
@@ -110,42 +212,42 @@ class Compiler {
   }
 }
 
-let goOn = () => {};
-/** Until the first island is there, which is held up by nothing then. */
-const isThere = new Promise<void>((resolve) => (goOn = resolve));
-window.pawfireShaders = { areComing: false, goOn };
+/** Whether the first island is there. */
+let isThere = false;
+window.pawfireShaders = { areComing: false, goOn: () => (isThere = true) };
 
 async function compile() {
-  // Another version of the browser begins anew
-  const now = `${RECORDING} ${navigator.userAgent}`;
-  // Not tried on phones yet, which have less memory
-  if (localStorage.getItem(DONE) === now || matchMedia('(pointer: coarse)').matches) return;
-  window.pawfireShaders.areComing = true;
   const answer = await fetch('shaders.bin');
-  if (!answer.ok || !answer.body) return;
-  const text = await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
-  const { lines, first, programs } = JSON.parse(text) as Recorded;
-  const compiler = new Compiler(lines);
-  if (!compiler.isUseful) return;
-  // Whether the game's own picture gets what this one has compiled is up to the browser and the driver, so one is tried twice
-  const longest = programs.slice(0, first).reduce((one, other) => (other.fragment.length > one.fragment.length ? other : one));
-  const alone = await compiler.time(longest);
-  let isRemembered = false;
-  for (let i = 0; i < TRIES && !isRemembered; i++) {
-    const other = new Compiler(lines);
-    const again = await other.time(longest);
-    other.end();
-    isRemembered = again <= Math.max(alone * REMEMBERED, LOOKS * 2);
+  // Not tried on phones yet, which have less memory
+  if (!answer.ok || !answer.body || matchMedia('(pointer: coarse)').matches) return;
+  window.pawfireShaders.areComing = true;
+  const text = new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
+  if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
+  if (!gl) return;
+  const compiler = new Compiler(gl);
+  const { lines, first, programs } = JSON.parse(await text) as Recorded;
+  compiler.lines = lines;
+  let until = performance.now() + WORKS;
+  for (const program of programs.slice(0, first)) {
+    compiler.begin(program);
+    if (performance.now() < until) continue;
+    await pause();
+    until = performance.now() + WORKS;
   }
-  if (!isRemembered) return compiler.end();
-  await compiler.all(programs.slice(0, first));
+  performance.mark('first shaders begun');
+  await compiler.finish();
   performance.mark('first shaders compiled');
   window.pawfireShaders.areComing = false;
-  await isThere;
-  await compiler.all(programs.slice(first));
+  let left = ROUND;
+  for (const program of programs.slice(first)) {
+    if (!compiler.begin(program) || --left) continue;
+    await compiler.finish();
+    if (isThere) await pause(RESTS);
+    left = ROUND;
+  }
+  await compiler.finish();
   performance.mark('shaders compiled');
-  compiler.end();
-  localStorage.setItem(DONE, now);
 }
 
 compile()
