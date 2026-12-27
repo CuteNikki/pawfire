@@ -21,6 +21,8 @@ const BLOWS_TO := 1.0
 # How fast it goes in a lull and how much faster in a gust, as a share of that
 const IN_LULL := 0.5
 const IN_GUST := 1.0
+# How hard it blows all the time for those who want less motion, as a share of a gust
+const EVENLY := 0.5
 # Less than this can't be seen
 const LEAST := 0.02
 
@@ -107,7 +109,7 @@ func update(seconds: float, now: WeatherNow, eyes: Vector3, share := 1.0) -> voi
 	time += seconds
 	if land and eyes.distance_to(looked_at) > LOOKS_AGAIN: find_roofs(eyes)
 	var blows := smoothstep(BLOWS_FROM, BLOWS_TO, now.wind)
-	var gust := IN_LULL + IN_GUST * Wind.gust_at(eyes)
+	var gust := IN_LULL + IN_GUST * (EVENLY if WeatherNow.less_motion else Wind.gust_at(eyes))
 	fall("rain", rain, now.rain * share, speed(RAIN.falls, RAIN.wind * now.wind * gust), seconds, eyes)
 	fall("snow", snow, now.snow * lerpf(CALM_FLAKES, 1.0, blows) * share, speed(lerpf(SNOW.falls, BLIZZARD.falls, blows), lerpf(SNOW.wind, BLIZZARD.wind, blows) * now.wind * gust), seconds, eyes)
 	splash(seconds, now.rain * share, eyes)
