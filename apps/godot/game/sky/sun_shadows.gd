@@ -10,10 +10,9 @@ const FINE := 3.25
 const DISTANCES := { near = 0.6, usual = 1.0, far = 1.7 }
 # With fewer pixels to them, simple ones would be too coarse all the way
 const SIMPLE_REACH := 0.7
-# How many pixels both layers have together, up and down
-const PIXELS := { "static": 4096, "simple": 2048, "fine": 8192 }
-# It would be 128 MB, which phones don't have to spare
-const PHONE_MOST := 4096
+# How many pixels both layers have together, up and down. Twice as many take a graphics card three times as long, and soft edges
+# look smoother than those would.
+const PIXELS := { "static": 4096, "simple": 2048, "fine": 4096 }
 # What moves is on this layer (20), and not in static shadows
 const MOVING := 1 << 19
 # The camera goes closer and further away. Splits only follow in steps this large, as shadows shimmer with every change.
@@ -50,9 +49,9 @@ func set_kind(shadows: String, distance: String) -> void:
 	if not shadow_enabled: return
 	shadow_caster_mask = 0xffffffff & ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT) if shadows == "static" else 0xffffffff
 	# A millimetre is fine enough for how deep they are, and it's half of the memory
-	RenderingServer.directional_shadow_atlas_set_size(mini(PIXELS[shadows], PHONE_MOST) if Settings.is_phone() else PIXELS[shadows], true)
+	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
 	# The same for all of them, as each quality takes shaders of its own
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if Settings.is_phone() else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 
 # `way` is that to the sun, and `player` who they are around
 func follow(way: Vector3, player: Vector3, camera: Camera3D) -> void:
