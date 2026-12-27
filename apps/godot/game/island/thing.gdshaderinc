@@ -11,7 +11,7 @@
 
 // What there is of each kind, in the order of KINDS in tools/bakery/things.ts: how steep snow still lies on it, or below 0 for none,
 // how close to the player it gives way and how much wider, or 0 for never, and how much it shines by itself
-const vec4 KINDS[25] = {
+const vec4 KINDS[26] = {
 	vec4(0.5, 0.5, 0.0, 0.0), // snowy
 	vec4(-1.0, 0.5, 0.0, 0.0), // bare
 	vec4(0.5, 1.0, 0.0, 0.0), // snowy floor
@@ -36,7 +36,8 @@ const vec4 KINDS[25] = {
 	vec4(0.5, 0.5, 0.0, 0.0), // flag
 	vec4(-1.0, 0.5, 0.0, 0.0), // grin
 	vec4(-1.0, 0.0, 0.0, 0.35), // ghost
-	vec4(-1.0, 0.5, 0.0, 0.0) // writing
+	vec4(-1.0, 0.5, 0.0, 0.0), // writing
+	vec4(-1.0, 1.0, 0.0, 0.0) // bare floor
 };
 const int SHINES = 5;
 const int LINE = 6;
@@ -120,7 +121,8 @@ void vertex() {
 		float up = (flying(CUSTOM1.xy + vec2(0.0, 0.01)).z - by.z) * 100.0;
 		VERTEX += right * by.x + vec3(0.0, by.y, 0.0) + front * by.z;
 		NORMAL = normalize(front - right * along - vec3(0.0, up, 0.0)) * CUSTOM1.z;
-	} else if (CUSTOM1.w > 0.5) {
+	} else if (CUSTOM1.w > 0.5 && CUSTOM1.x * CUSTOM1.x + CUSTOM1.y * CUSTOM1.y > 0.0) {
+		// A balloon. Shapes without these numbers have 0, 0, 0 and 1 here.
 		float i = CUSTOM1.z;
 		mat3 sways = turned(vec3(CUSTOM1.y + sin(air_time * 0.9 + i * 1.7) * 0.05, sin(air_time * 0.35 + i * 2.1) * 0.35, -CUSTOM1.x + sin(air_time * 0.7 + i * 2.6) * 0.06));
 		VERTEX = sways * (VERTEX - TIED) + TIED;

@@ -1,0 +1,248 @@
+class_name Things
+extends Node3D
+# Everything made by hand on an island: campfires, logs, tents, shelters, tables, signs, docks and bridges, the racks and buoys, the
+# bench and the lanterns of the old tree, the stone circle, the wreck, the lighthouse and hot springs, and what only stands there in
+# a season (island.ts, spots.ts, boards.ts and decorations.ts of Pawfire).
+#
+#   var things := Things.new()
+#   things.season = &"christmas"                  # also a nature, such as &"winter", and whenever it changes
+#   add_child(things)
+#   await things.make(Here.land, Here.extras, lamps)   # over many frames. `lamps` is a `Lamps`, which has all light of fires.
+#   things.melts = nature.melt                    # fires and hot springs keep the snow away
+#   # Before every picture, and before `lamps.update(seconds, eyes)`:
+#   things.update(seconds, camera, eyes, dark)    # the Camera3D, the head of the player, and how dark it is, from 0 to 1
+#
+# To go to another island, free this one and make a new one. Fires burn while `Here.is_lit(i)` says so, and take a moment to.
+#
+# Others can ask or tell:
+# - `glow_of(fire)`: how much a fire burns, from 0 to 1. `flames_at(fire)` is where its light comes from.
+# - `log_top(prop, x, z)`: how high the top of a log really is there, or NAN next to it. What else can be stood on is in `Land`.
+# - `set_fineness(pixels)`: how many real pixels there are in one, on phones.
+# - `shape(name)`: another shape, such as `board chess`, for the games. `paints.things.whole` is what it's made of.
+# - `shows_animals`: whether bats fly around at Halloween.
+
+const WORKS := 10.0
+# Things this close to a fire, or to the middle of a place, are drawn along with it, and all others in squares this wide, in metres
+const TOGETHER := 18.0
+const SQUARE := 36.0
+# How high above the ground the light of a fire comes from, and its flames begin, in metres
+const LIGHT_ABOVE := 1.0
+const FLAMES_ABOVE := 0.14
+# How long a fire takes to burn after someone lit it, and to go out, in seconds
+const CATCHES := 2.2
+const GOES_OUT := 6.0
+# The eyes of whoever is on a dock or a bridge are at least this far above where it begins, in metres
+const ON_DECK := 0.3
+# What may be in the way of the camera, and from how far away nobody can be behind it. All that's lower than 0.7 m stays whole.
+const SINGLE: Array[StringName] = [&"sign", &"rack", &"tent", &"shelter", &"oldTree", &"wreck", &"lighthouse"]
+const LOW: Array[StringName] = [&"campfire", &"log", &"table"]
+# How far the wind, or a line around it, may take something out of its box, in metres
+const SWAYS := 0.5
+
+var land: Land
+var lamps: Lamps
+var paints := ThingPaints.new()
+var shelf: ThingShelf
+var giving_way := GivingWay.new()
+var decks: Array[Deck] = []
+var deck_ways: Array[GivingWay] = []
+var fires: Array[Lamps.Glow] = []
+var spots := SpotLights.new()
+var decorations := Decorations.new()
+var melts := Callable():
+	set(value):
+		melts = value
+		melted.fill(-1.0)
+var melted: Array[float] = []
+var flames: MultiMesh
+var logs: Dictionary[Prop, int] = {}
+var is_made := false
+var season := &"summer":
+	set(value):
+		season = value
+		decorations.season = value
+var shows_animals := true:
+	set(value):
+		shows_animals = value
+		decorations.shows_animals = value
+
+
+func make(its_land: Land, extras: Extras, its_lamps: Lamps, milliseconds := WORKS) -> void:
+	land = its_land
+	lamps = its_lamps
+	shelf = ThingShelf.open("island")
+	var pause := Pause.new(milliseconds)
+	var groups: Dictionary[String, ThingJoiner] = {}
+	var casts: Dictionary[String, ThingJoiner] = {}
+	# Fires would only have shadows of their own wood
+	var wood := ThingJoiner.new()
+	var stones := ThingJoiner.new()
+	var counts := {}
+	for prop in land.props:
+		if not SINGLE.has(prop.kind) and not LOW.has(prop.kind) and prop.kind != &"stone": continue
+		var number: int = counts.get(prop.kind, 0)
+		counts[prop.kind] = number + 1
+		var shape := _shape_of(prop, number)
+		var at := place_of(prop)
+		var key := _group_of(prop)
+		if not casts.has(key): casts[key] = ThingJoiner.new()
+		(wood if prop.kind == &"campfire" else casts[key]).add_shadow(shape, at)
+		if SINGLE.has(prop.kind): _stand(shape, at, paints.tents if prop.kind == &"tent" else paints.signs if prop.kind == &"sign" else paints.things)
+		elif prop.kind == &"stone": stones.add(shape, at)
+		else:
+			if not groups.has(key): groups[key] = ThingJoiner.new()
+			groups[key].add(shape, at, number if prop.kind == &"campfire" else -1)
+			if prop.kind == &"log": logs[prop] = number
+			if prop.kind == &"campfire": _add_fire(prop, number)
+		if pause.is_due(): await pause.over()
+	for i in land.decks.size():
+		var deck := land.decks[i]
+		var at := Transform3D(Basis(Vector3.UP, deck.rotation), Vector3(deck.x, 0, deck.z))
+		var way := GivingWay.new()
+		var shape := Decks.shape_of(deck, i)
+		_stand(shape, at, paints.things, way)
+		var cast := ThingJoiner.new()
+		cast.add_shadow(shape, at)
+		casts["deck %d" % i] = cast
+		decks.append(deck)
+		deck_ways.append(way)
+		if pause.is_due(): await pause.over()
+	for key in groups: _draw(groups[key].shape().mesh(), paints.things.whole)
+	if pause.is_due(): await pause.over()
+	if stones.places: _stand(stones.shape(), Transform3D.IDENTITY, paints.things)
+	for key in casts: _cast(casts[key])
+	_cast(wood).layers = Crowd.SUN_ONLY
+	_make_flames()
+	if pause.is_due(): await pause.over()
+	add_child(spots)
+	await spots.make(land, lamps, pause)
+	shelf.forget()
+	decorations.season = season
+	add_child(decorations)
+	await decorations.make(land, extras)
+	is_made = true
+
+
+func update(seconds: float, camera: Camera3D, eyes: Vector3, dark: float) -> void:
+	if not is_made: return
+	var from := camera.global_position
+	giving_way.look(from, eyes)
+	# Whoever is on top of one, or higher up than that, has nothing of it in the way
+	for i in decks.size(): deck_ways[i].look(from, from if eyes.y > decks[i].top + ON_DECK else eyes)
+	for i in fires.size():
+		var fire := fires[i]
+		fire.glow = clampf(fire.glow + (seconds / CATCHES if Here.is_lit(i) else -seconds / GOES_OUT), 0, 1)
+		if fire.glow == melted[i]: continue
+		melted[i] = fire.glow
+		_show_fire(i)
+		if melts: melts.call(i, fire.at.x, fire.at.z, fire.glow)
+	spots.update(seconds, eyes, dark)
+	decorations.update(seconds, camera, eyes, dark)
+
+
+func glow_of(fire: int) -> float: return fires[fire].glow
+func flames_at(fire: int) -> Vector3: return fires[fire].at
+func set_fineness(pixels: float) -> void:
+	paints.set_fineness(pixels)
+	decorations.fineness = pixels
+func shape(name: String) -> ThingShape: return shelf.shape(name)
+
+
+func log_top(prop: Prop, x: float, z: float) -> float:
+	if not logs.has(prop): return NAN
+	var found := shelf.shape("log %d" % (logs[prop] % 36))
+	var at := place_of(prop)
+	var from := at.affine_inverse() * Vector3(x, prop.y + 2, z)
+	var best := NAN
+	for i in range(0, found.cast_index.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, found.cast_places[found.cast_index[i]], found.cast_places[found.cast_index[i + 1]], found.cast_places[found.cast_index[i + 2]])
+		if hit != null and (is_nan(best) or hit.y > best): best = hit.y
+	return best if is_nan(best) else prop.y + best * prop.scale
+
+
+static func place_of(prop: Prop) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, prop.rotation).scaled(Vector3.ONE * prop.scale), Vector3(prop.x, prop.y, prop.z))
+
+
+# How a thing looks. `number` counts those of the same kind, for no two next to each other to be the same.
+func _shape_of(prop: Prop, number: int) -> ThingShape:
+	match prop.kind:
+		&"log": return shelf.shape("log %d" % (number % 36))
+		&"tent": return shelf.shape("tent %d" % (number % 4))
+		&"table": return shelf.shape("table %d" % (number % 4))
+		&"shelter": return shelf.shape("shelter %d" % prop.shape)
+		&"stone": return shelf.shape("stone %d" % (prop.shape % 9))
+		&"oldTree": return shelf.shape("old tree")
+		&"sign": return Signs.shape_of(prop)
+	return shelf.shape(prop.kind)
+
+
+# Which of them are drawn together
+func _group_of(prop: Prop) -> String:
+	var best := ""
+	var least := TOGETHER
+	for list: Array in [land.fires, land.spots]:
+		for i in list.size():
+			var away := prop.distance_to(list[i])
+			if away >= least: continue
+			least = away
+			best = "%s %d" % ["fire" if list == land.fires else "spot", i]
+	return best if best else "%d %d" % [floori(prop.x / SQUARE), floori(prop.z / SQUARE)]
+
+
+func _draw(mesh: Mesh, paint: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = paint
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+# Something tall enough for the player to be behind it
+func _stand(shape: ThingShape, at: Transform3D, pair: ThingPaints.Pair, way := giving_way) -> void:
+	var node := _draw(shape.mesh(), pair.whole)
+	node.transform = at
+	var box := at * shape.mesh().get_aabb()
+	way.add(node, box.get_center(), box.size.length() / 2 + SWAYS, pair.whole, pair.clear)
+
+
+func _cast(joiner: ThingJoiner) -> MeshInstance3D:
+	var node := _draw(joiner.shape().shadow(), null)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return node
+
+
+func _add_fire(prop: Prop, number: int) -> void:
+	var fire := Lamps.Glow.new()
+	fire.at = Vector3(prop.x, prop.y + LIGHT_ABOVE, prop.z)
+	fire.glow = float(Here.is_lit(number))
+	fires.append(fire)
+	melted.append(-1.0)
+	lamps.fires.append(fire)
+
+
+# All of them at once
+func _make_flames() -> void:
+	flames = MultiMesh.new()
+	flames.transform_format = MultiMesh.TRANSFORM_3D
+	flames.mesh = Flames.sheets(Flames.EMBERS, 0)
+	flames.instance_count = fires.size()
+	for i in fires.size(): _show_fire(i)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = flames
+	node.material_override = Flames.material(1.0)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+func _show_fire(i: int) -> void:
+	var fire := fires[i]
+	paints.set_burning(i, fire.glow)
+	var foot := fire.at + Vector3.DOWN * (LIGHT_ABOVE - FLAMES_ABOVE)
+	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow, 0.0001)), foot))
+
+
+func _exit_tree() -> void:
+	if not is_queued_for_deletion(): return
+	for fire in fires: lamps.fires.erase(fire)

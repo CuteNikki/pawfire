@@ -20,14 +20,15 @@ func _init() -> void:
 		shelf.packed = bytes.compress(FileAccess.COMPRESSION_ZSTD)
 		shelf.unpacked_size = bytes.size()
 		shelf.errors = PackedFloat32Array(about.errors)
+		shelf.about = about.about
 		for entry: Dictionary in about.entries: shelf.entries[entry.name] = entry
-		if FileAccess.file_exists(FROM + name + "-0.rgba"): shelf.pictures = pictures(name)
+		if FileAccess.file_exists(FROM + name + "-0.rgba"): shelf.layers = pictures(name)
 		if name == "halloween":
 			var grin := Image.create_from_data(GRIN.x, GRIN.y, false, Image.FORMAT_RGBA8, FileAccess.get_file_as_bytes(FROM + "grin-0.rgba"))
 			grin.generate_mipmaps()
 			shelf.picture = ImageTexture.create_from_image(grin)
 		# It is packed already, but for the pictures
-		ResourceSaver.save(shelf, TO + name + ".res", ResourceSaver.FLAG_COMPRESS if shelf.pictures else ResourceSaver.FLAG_NONE)
+		ResourceSaver.save(shelf, TO + name + ".res", ResourceSaver.FLAG_COMPRESS if shelf.layers else ResourceSaver.FLAG_NONE)
 		print(name, " ", shelf.entries.size(), " ", shelf.packed.size())
 	save_signs()
 	quit()
@@ -44,13 +45,10 @@ func save_signs() -> void:
 	ResourceSaver.save(shelf, TO + "signs.res", ResourceSaver.FLAG_COMPRESS)
 
 
-func pictures(name: String) -> Texture2DArray:
+func pictures(name: String) -> Array[Image]:
 	var layers: Array[Image] = []
 	while FileAccess.file_exists(FROM + "%s-%d.rgba" % [name, layers.size()]):
 		var data := FileAccess.get_file_as_bytes(FROM + "%s-%d.rgba" % [name, layers.size()])
 		var layer := Image.create_from_data(LAYER.x, LAYER.y, false, Image.FORMAT_RGBA8, data)
-		layer.generate_mipmaps()
 		layers.append(layer)
-	var made := Texture2DArray.new()
-	made.create_from_images(layers)
-	return made
+	return layers
