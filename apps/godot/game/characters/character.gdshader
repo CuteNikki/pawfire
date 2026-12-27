@@ -56,6 +56,8 @@ uniform bool is_scared;
 uniform bool has_tears;
 uniform int mouth_cell;
 uniform vec3 nose = vec3(-1.0, 1.0, 1.0);
+// Whether there's a line from it down to the lips
+uniform bool nose_line;
 uniform int cheek_cell = -1;
 uniform int whisker_cell = -1;
 uniform ivec2 fur_layers;
@@ -281,6 +283,8 @@ vec3 head_color(vec3 ear) {
 			fur = mix(fur, linear(WHITE), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(35.6, -16.8), vec2(0.9, 1.1))));
 		}
 		lay(fur, cell(mouth_cell, angles - vec2(0.0, -24.0), MOUTH_SPAN, dx, dy), MOUTH, TONGUE, mouth_line, WHITE);
+		// As thick for everyone, however big their nose
+		if (nose_line) fur = mix(fur, linear(mouth_line), 1.0 - smoothstep(-soft, soft, max(abs(angles.x) - 1.0, abs(angles.y + 16.7) - 1.7)));
 		vec2 grown = (angles - vec2(0.0, -15.8)) / nose.yz - vec2(0.0, 1.8);
 		lay(fur, cell(int(nose.x), grown, MOUTH_SPAN, dx, dy), nose_color, nose_color, mouth_line, nose_color);
 	}

@@ -84,7 +84,9 @@ func wear(eyes: StringName, mouth: StringName) -> void:
 	_mouth = mouth
 	_paint.set_shader_parameter(&"mouth_cell", FaceCells.mouth(mouth, _look.mouth, _look.species))
 	var nose: Vector2 = NOSES.get(_look.species, Vector2.ONE)
-	var kind := FaceCells.NONE if _look.species not in NOSES else FaceCells.FIRST_NOSE + (1 if _look.mouth == "smile" else 0)
+	var has_nose: bool = _look.species in NOSES
+	var kind := FaceCells.NOSE if has_nose else FaceCells.NONE
+	_paint.set_shader_parameter(&"nose_line", has_nose and _look.mouth != "smile")
 	_paint.set_shader_parameter(&"nose", Vector3(kind, nose.x, nose.y))
 
 
