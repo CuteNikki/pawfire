@@ -37,11 +37,12 @@ void vertex() {
 	sandy = 0.0;
 	// Under water it's all the same
 	if (high >= -0.3) {
-		green = grass_color(at);
+		vec3 about_here = about_at(at);
+		green = grass_color(at, about_here.b);
 		float is_green = smoothstep(0.01, 0.06, green.g - green.r);
 		float bright = dot(green, vec3(0.2126, 0.7152, 0.0722));
 		for (int i = 0; i < 4; i++) green = mix(green, tints[i].rgb * bright, is_green * season[i] * tints[i].a);
-		sandy = sand_line(at, coast_at(at));
+		sandy = about_here.g;
 	}
 }
 

@@ -82,8 +82,10 @@ func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void
 	var tell := func(share: float) -> void: if progress.is_valid(): progress.call(share)
 	await maps.make(land, pause)
 	tell.call(0.15)
+	terrain.name = "Terrain"
 	add_child(terrain)
 	await terrain.make(maps, pause)
+	sea.name = "Sea"
 	add_child(sea)
 	await sea.make(maps, pause)
 	tell.call(0.25)
@@ -97,16 +99,21 @@ func make(its_land: Land, progress := Callable(), milliseconds := WORKS) -> void
 		look.clear = clear_rock
 		look.has_shadow = true
 		await _stand(look, &"rock", shape, ROCK_TINT, pause)
+	growing.name = "Growing"
 	add_child(growing)
 	await growing.make(land, shapes, pause, giving_way)
 	tell.call(0.75)
 	await _clear(pause)
+	grass.name = "Grass"
 	add_child(grass)
 	await grass.make(maps, shapes, pause)
+	puddles.name = "Puddles"
 	add_child(puddles)
 	await puddles.make(land, pause)
+	footprints.name = "Footprints"
 	add_child(footprints)
 	footprints.make(land)
+	splashes.name = "Splashes"
 	add_child(splashes)
 	splashes.make(land)
 	_set_amount()
@@ -147,6 +154,7 @@ func _stand(look: Crowd.Look, kind: StringName, shape: int, tint: String, pause:
 	for prop in land.props:
 		if prop.kind == kind and prop.shape == shape: crowd.add(prop.x, prop.y, prop.z, prop.rotation, prop.scale, Color.WHITE.lerp(tinted, fmod(crowd.count * 0.37, 1)))
 	crowd.finish(giving_way)
+	crowd.name = kind + (str(shape) if shape else "")
 	add_child(crowd)
 	if pause.is_due(): await pause.over()
 
