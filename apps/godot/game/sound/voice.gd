@@ -14,8 +14,6 @@ extends Node
 signal channels_changed
 # The browser asks the player for their microphone, or doesn't anymore. They need the mouse for that.
 signal asked(is_asking: bool)
-# There are other microphones now
-signal devices_changed
 
 const PROGRAM := "res://game/sound/voice_program.gd"
 const NEAR := &"near"
@@ -38,10 +36,11 @@ var in_party: Dictionary[String, Hearing.Heard]:
 	get: return _rooms[PARTY].heard
 # { near, party }, each { is_connected, is_on, listens_only, unseen }, or empty without one
 var channels := { NEAR: {}, PARTY: {} }
-var devices: Array[Dictionary] = []
-# Whether the player tries their microphone, and whether that didn't work
+# The microphones there are, { id, name }. Browsers only tell once the player has let the game use one.
+var microphones: Array[Dictionary]:
+	get: return line.devices
+# Whether the player tries their microphone
 var is_testing := false
-var has_test_failed := false
 
 var _settings := USUAL.duplicate()
 var _rooms: Dictionary[StringName, VoiceChannel] = { NEAR: VoiceChannel.new(), PARTY: VoiceChannel.new() }
@@ -106,11 +105,13 @@ func _may_talk(chat: StringName) -> bool:
 	else: return not session.moderation.is_barred("voice")
 	return false
 
-# Opens the microphone for the player to see `my_level`, without sending it to anyone
-func test(on: bool) -> void:
+# Opens the microphone for the player to see `my_level`, without sending it to anyone, until it's called with false. Returns
+# whether there is one that may be used, once the player has answered their browser.
+func try_microphone(on: bool) -> bool:
 	is_testing = on
-	has_test_failed = false
-	_soon()
+	step()
+	while is_testing and line.level < 0.0: await get_tree().process_frame
+	return is_testing
 
 # How loud the player is, from 0 to 1, while their microphone is on or they try it
 func my_level() -> float: return Hearing.fill_for(line.level) if line.level > 0.0 else 0.0
@@ -185,15 +186,10 @@ func _take() -> void:
 		if one.is_on != one.wanted: _soon()
 	if is_testing:
 		_soon()
-		if line.has_failed:
-			is_testing = false
-			has_test_failed = true
+		if line.has_failed: is_testing = false
 	if line.is_asking != _was_asking:
 		_was_asking = line.is_asking
 		asked.emit(_was_asking)
-	if line.devices != devices:
-		devices = line.devices.duplicate()
-		devices_changed.emit()
 
 func _say_why() -> void:
 	session.chat.fail("There's no microphone, or your %s doesn't let the game use it" % ("browser" if OS.has_feature("web") else "device"))
