@@ -8,8 +8,8 @@ const LABELS_LAYER := 0
 const MENU_LAYER := 1
 # Above everything, until there's something to see
 const CURTAIN_LAYER := 2
-# How much of the loading screen's light is the island's, the first time
-const ISLAND_PART := 0.15
+# How much of the loading screen's light is that of the shaders, the first time
+const SHADERS_PART := 0.9
 
 var session := Session.new()
 var world: World
@@ -49,18 +49,17 @@ func _ready() -> void:
 	WindowMode.start(get_window())
 	for setting: StringName in [&"display", &"frames", &"resolution", &"smoothing", &"speakers_id"]: _follow_setting(setting)
 	get_window().size_changed.connect(_follow_setting.bind(&"resolution"))
-	# What's shown once takes much longer than the island
-	_curtain.has_words = ShaderTour.is_due()
-	var island := ISLAND_PART if ShaderTour.is_due() else 1.0
+	# That takes much longer than the island
+	var shaders := SHADERS_PART if ShaderTour.is_due() else 0.0
+	if shaders:
+		_curtain.has_words = true
+		var tour := ShaderTour.new()
+		tour.progressed.connect(func(progress: float) -> void: _curtain.part = progress * shaders)
+		await tour.run(self)
 	var tell := func(progress: float) -> void:
-		_curtain.part = progress * island
+		_curtain.part = lerpf(shaders, 1.0, progress)
 		BrowserPage.show_progress(progress)
 	world.traveled.connect(tell)
-	if ShaderTour.is_due():
-		await world.travel(String(session.island.size), int(session.island.seed))
-		var tour := ShaderTour.new(world)
-		tour.progressed.connect(func(progress: float) -> void: _curtain.part = lerpf(island, 1.0, progress))
-		await tour.run()
 	session.start()
 	# What the menu shows, until the player goes somewhere else
 	if not world.scene: await world.travel(String(session.island.size), int(session.island.seed))

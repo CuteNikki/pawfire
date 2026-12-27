@@ -44,6 +44,8 @@ const MOST := 12
 # see game/light.gdshaderinc. Nothing that's lit and seen through can do without: Godot would draw all of them once for every light,
 # one kind after the other, and where they are in front of each other, that adds up to far too much.
 const ONE_ROUND := 1 << 4
+# The layers that the two lights with shadows have light on by themselves
+const LIGHTS := ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND)
 # From so far away, in metres, nobody sees what a lamp shines on
 const SEEN := 45.0
 # A little further than the light, for its end to be where the shaders have it
@@ -96,8 +98,8 @@ var slots: Array[Slot] = []
 var has_shadows := true
 # How dark it is, from 0 to 1
 var dark := 1.0
-var fire_light := OmniLight3D.new()
-var lamp_light := OmniLight3D.new()
+var fire_light := make_light(true)
+var lamp_light := make_light(false)
 var picture: ImageTexture
 var numbers := PackedFloat32Array()
 var fire_color := Color(FIRE_COLOR).srgb_to_linear()
@@ -107,22 +109,33 @@ var _eyes := Vector3.ZERO
 
 func _init() -> void:
 	for i in MOST: slots.append(_slot(i))
-	for light: OmniLight3D in [fire_light, lamp_light]:
-		# Only says where there are shadows: see game/light.gdshaderinc
-		light.light_color = Color.RED if light == fire_light else Color.GREEN
-		light.omni_attenuation = 0
-		light.omni_range = (FIRE_REACH if light == fire_light else LAMP_REACH) * MARGIN
-		light.light_specular = 0
-		light.shadow_enabled = true
-		light.light_cull_mask = ~(Animal.IS_ONE | Animal.HAS_LIGHT | ONE_ROUND)
-		light.shadow_caster_mask = ~Crowd.SUN_ONLY if light == fire_light else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT)
-		light.shadow_normal_bias = 1.0
-		light.shadow_bias = 0.05
-		light.visible = false
-		add_child(light)
+	for light in [fire_light, lamp_light]: add_child(light)
 	numbers.resize(MOST * 2 * 4 + 8)
 	picture = ImageTexture.create_from_image(_image())
 	RenderingServer.global_shader_parameter_set("lamps", picture)
+
+
+# The light of the closest fire, or that of the closest lamp. It only says where there are shadows: see game/light.gdshaderinc
+static func make_light(is_fire: bool) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_color = Color.RED if is_fire else Color.GREEN
+	light.omni_attenuation = 0
+	light.omni_range = (FIRE_REACH if is_fire else LAMP_REACH) * MARGIN
+	light.light_specular = 0
+	light.shadow_enabled = true
+	light.light_cull_mask = LIGHTS
+	light.shadow_caster_mask = ~Crowd.SUN_ONLY if is_fire else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT)
+	light.shadow_normal_bias = 1.0
+	light.shadow_bias = 0.05
+	light.visible = false
+	return light
+
+
+# For the shadows of both. Each gets all of a quarter of the room there is.
+static func make_room(screen: Viewport, pixels: int) -> void:
+	screen.positional_shadow_atlas_size = pixels * 2
+	for quarter in 2: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
+	for quarter in [2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)
 
 
 func add(lamp: Glow) -> void: all.append(lamp)
@@ -134,12 +147,7 @@ func set_shadows(kind: String) -> void:
 	has_shadows = PIXELS.has(StringName(kind))
 	# At once, or the next picture would have shadows of lamps but none of the sun, which takes shaders of its own
 	if has_shadows != had_shadows: update(0, _eyes)
-	if not has_shadows or not is_inside_tree(): return
-	# Two lights have shadows, so each gets all of a quarter of the room there is
-	var screen := get_viewport()
-	screen.positional_shadow_atlas_size = PIXELS[StringName(kind)] * 2
-	for quarter in 2: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1)
-	for quarter in [2, 3]: screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_DISABLED)
+	if has_shadows and is_inside_tree(): make_room(get_viewport(), PIXELS[StringName(kind)])
 
 
 func update(seconds: float, eyes: Vector3) -> void:
