@@ -6,7 +6,9 @@ const NATURE := &"nature"
 const WORLD := &"world"
 const MENUS := &"menus"
 const MESSAGES := &"messages"
-const GROUPS: Array[StringName] = [NATURE, WORLD, MENUS, MESSAGES]
+# See `Music`
+const MUSIC := &"music"
+const GROUPS: Array[StringName] = [NATURE, WORLD, MENUS, MESSAGES, MUSIC]
 
 # For each sound:
 #   group: whose volume it has

@@ -23,14 +23,15 @@ const PACK := "sounds.pck"
 # 'messages' or 'nothing', and `silenced` has the kinds of `SoundRecipes` that are turned off.
 const USUAL := {
 	&"main_volume": 100, &"nature_volume": 100, &"world_volume": 100, &"menu_volume": 100, &"message_volume": 100,
+	&"music_volume": 100,
 	&"background": &"messages", &"silenced": [],
 }
 const VOLUMES: Dictionary[StringName, StringName] = {
 	SoundRecipes.NATURE: &"nature_volume", SoundRecipes.WORLD: &"world_volume", SoundRecipes.MENUS: &"menu_volume",
-	SoundRecipes.MESSAGES: &"message_volume",
+	SoundRecipes.MESSAGES: &"message_volume", SoundRecipes.MUSIC: &"music_volume",
 }
 # What isn't heard while the player is somewhere else, unless they want all of it
-const IN_SIGHT: Array[StringName] = [SoundRecipes.NATURE, SoundRecipes.WORLD]
+const IN_SIGHT: Array[StringName] = [SoundRecipes.NATURE, SoundRecipes.WORLD, SoundRecipes.MUSIC]
 
 # How loud all of it is next to voices, with everything at its loudest: Pawfire's 0.28, and the 4 decibels that its limit adds
 const LOUDNESS := 0.45
@@ -122,6 +123,9 @@ static func set_away(is_away: bool) -> void:
 	if is_away: the()._ease_volumes(INF)
 
 static func is_away() -> bool: return the()._is_away
+
+# Whether anything can be heard yet
+func is_awake() -> bool: return _is_awake
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -225,6 +229,13 @@ func _player(place: Variant) -> Node:
 func _set_up(player: Node) -> void:
 	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if _is_sampled else AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(player)
+
+# One for both ears that's in the middle, for whoever takes care of it themselves
+func make_wide(group: StringName) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = group
+	_set_up(player)
+	return player
 
 # Godot only works out the side something comes from: how loud it is far away is up to `fading`
 func make_placed() -> AudioStreamPlayer3D:

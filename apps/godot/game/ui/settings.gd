@@ -140,6 +140,7 @@ const OPTIONS: Dictionary[StringName, Variant] = {
 	&"world_volume": PERCENT,
 	&"menu_volume": PERCENT,
 	&"message_volume": PERCENT,
+	&"music_volume": PERCENT,
 	# What there is to hear while the player is in another tab, voices with all but `nothing`
 	&"background": [&"all", &"messages", &"nothing"],
 	# Which sounds the player doesn't want to hear at all
@@ -270,7 +271,8 @@ const PAGES: Dictionary[StringName, Array] = {
 	],
 	&"view": [&"time", &"weather", &"season", &"aurora", &"brightness", &"colors", &"theme", &"text_size", &"interface_size", &"names", &"less_motion"],
 	&"audio": [
-		&"main_volume", &"nature_volume", &"world_volume", &"menu_volume", &"message_volume", &"silenced", &"background", &"speakers_id", &"voice",
+		&"main_volume", &"nature_volume", &"world_volume", &"menu_volume", &"message_volume", &"music_volume", &"silenced",
+		&"background", &"speakers_id", &"voice",
 		&"hears_until", &"heard_until", &"voice_volume", &"party_volume", &"microphone", &"party_microphone", &"microphone_id",
 		&"noise_suppression", &"echo_cancellation",
 	],
