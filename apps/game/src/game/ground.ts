@@ -1,4 +1,4 @@
-import { isUnderTent, PROP_KINDS, smoothstep, surfaceAt } from '@campfire/shared';
+import { isUnderTent, PROP_KINDS, smoothstep, surfaceAt, topOf } from '@campfire/shared';
 
 import { burningNear, land } from './here';
 import { isInPuddle } from './puddles';
@@ -53,8 +53,9 @@ export const GROUND_SHADER = `vec2 p = spot.xz;
 /** What someone with their feet at `y` stands on, or null in the water, and on what nothing comes off. */
 export function groundAt(x: number, y: number, z: number): Ground | null {
   const height = land.terrainHeight(x, z);
-  if (!isOnGround({ x, y, z })) {
-    const kind = surfaceAt(land, x, z, y, ABOVE).prop?.kind;
+  const kind = surfaceAt(land, x, z, y, ABOVE).prop?.kind;
+  // The step of a shelter is hardly higher than the ground
+  if (kind === 'shelter' || !isOnGround({ x, y, z })) {
     if (!kind) return land.floorHeight(x, z, y + ABOVE) > height ? 'wood' : null;
     const { floor } = PROP_KINDS[kind];
     return floor === 'cloth' ? null : floor;
@@ -88,11 +89,19 @@ export function wayToSnow({ x, y, z }: { x: number; y: number; z: number }, yaw:
   return null;
 }
 
+/** Whether they stand on something that snow never gets to: all of a shelter but its roof. */
+function isDry(x: number, y: number, z: number) {
+  const { prop } = surfaceAt(land, x, z, y, ABOVE);
+  if (prop?.kind !== 'shelter') return false;
+  const roof = topOf(prop, x, z);
+  return roof === null || y < roof - ABOVE;
+}
+
 /** The same, but on snow once enough of it lies there, and in puddles after it poured. */
 export function feltAt(x: number, y: number, z: number): Ground | 'puddle' | null {
   const ground = groundAt(x, y, z);
   if (ground === 'dirt' && isInPuddle(x, z)) return 'puddle';
-  if (SETTLED.snowCover.value < DEEP || !ground || ground === 'wetSand') return ground;
+  if (SETTLED.snowCover.value < DEEP || !ground || ground === 'wetSand' || isDry(x, y, z)) return ground;
   // It flies up from rocks and logs as well, where it's too thin for prints
   const fire = burningNear(x, z);
   // Nor is there much where everyone walks
