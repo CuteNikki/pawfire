@@ -8,7 +8,7 @@ extends Node
 #   card: what NVIDIA's driver says about the graphics card, whoever uses it: { busy, heat, clock in MHz, power in W, and memory
 #     in MB, of `room` }
 #   own: what the game has of it: { busy, memory }, on Linux
-#   others: which other programs use it, and how much of it: { name: busy }, on Linux
+#   others: which other programs use it, and how much of it: { file: busy }, on Linux. See ProgramNames for what they are called.
 # Whatever nobody can say is left out.
 
 const EVERY := 1000
@@ -164,18 +164,25 @@ static func own_of(lines: PackedStringArray, pid: int) -> Dictionary:
 		found = { busy = parts[PLACES.busy].to_float() / 100 if parts[PLACES.busy].is_valid_float() else 0.0, memory = parts[PLACES.memory].to_float() }
 	return found
 
-# The other programs that had it do something, by their names
+# The other programs that had it do something, by where they are
 static func others_of(lines: PackedStringArray, pid: int) -> Dictionary:
-	var found := {}
+	# There may be several lines about each, and some programs are several of these
+	var each := {}
+	var names := {}
 	for line in lines:
 		var parts := line.split(" ", false)
 		if parts.size() <= PLACES.memory or parts[PLACES.pid] == str(pid) or not parts[PLACES.busy].is_valid_float() or not parts[PLACES.pid].is_valid_int(): continue
 		var busy := parts[PLACES.busy].to_float() / 100
 		if not busy: continue
+		var other := parts[PLACES.pid].to_int()
+		each[other] = maxf(each.get(other, 0.0), busy)
 		# The driver only has the end of it
-		var name := _first_line("/proc/%s/comm" % parts[PLACES.pid])
-		if not name: name = parts[-1]
-		found[name] = maxf(found.get(name, 0.0), busy)
+		names[other] = parts[-1]
+	var found := {}
+	for other: int in each:
+		var file := ProgramNames.file_of(other)
+		if not file: file = names[other]
+		found[file] = found.get(file, 0.0) + each[other]
 	return found
 
 # All of several of these together, each number the average of those who know it. `is_whole` is for lists of all there are, where
