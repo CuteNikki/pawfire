@@ -66,6 +66,8 @@ const FIRST := -100
 var make_island := Callable()
 # Where the player is, `pose_now() -> Pose`, for coming back to the same place after losing the connection
 var pose_now := Callable()
+# What the next camp is instead of the server, such as the benchmark's
+var stand_in: Connection
 
 # "menu", "joining", "playing" or "reconnecting"
 var phase := "menu"
@@ -299,7 +301,7 @@ func is_at_hub() -> bool: return not camp.is_empty() and Camps.is_hub(camp.about
 static func anywhere(to: Dictionary) -> Dictionary: return { id = to.friend, name = to.name, friend = to.friend } if to.get("friend") else {}
 
 func connect_to(to: Dictionary) -> Connection:
-	var line := new_line(hello.bind(to))
+	var line: Connection = stand_in if stand_in else new_line(hello.bind(to))
 	# By its number, as a line that knows itself would never be freed
 	var id := line.get_instance_id()
 	line.heard.connect(take.bind(id))
