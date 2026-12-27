@@ -4,6 +4,8 @@ extends "res://tests/checks.gd"
 
 class Asked extends UiExample:
 	var said: Array[String] = []
+	# As from a server without camp moderators and histories
+	var is_old := false
 	func read_camp_history(camp: String, before: String) -> Dictionary:
 		said.append("read history")
 		return super(camp, before)
@@ -13,6 +15,10 @@ class Asked extends UiExample:
 	func read_camp_moderators(camp: String) -> Variant:
 		said.append("read camp moderators")
 		return super(camp)
+	func read_own_camp() -> Variant:
+		var own: Dictionary = super()
+		if is_old: own.erase("hasTeam")
+		return own
 	func stop_helping(camp: String) -> bool:
 		said.append("stop helping " + camp)
 		return true
@@ -26,17 +32,19 @@ func run() -> void:
 	await read_what_is_shown()
 	await tell_players_apart()
 	await ask_before_removing()
+	await know_old_servers()
 	keep_words_apart()
 	there.free()
 	await fit_on_small_phones()
 	Ui.game = UiGame.new()
 
 # Shows something, as if it were a page of the menu
-func show(what: Variant) -> void:
+func show(what: Variant, is_old := false) -> void:
 	if there: there.free()
 	there = UiRoot.new()
 	root.add_child(there)
 	asked = Asked.new()
+	asked.is_old = is_old
 	Ui.game = asked
 	asked.fill("signed-in", "playing")
 	H.fill(there, what)
@@ -80,6 +88,14 @@ func tell_players_apart() -> void:
 	is_true("At Mochi's camp" in said and since[1] in said and since[0] not in said, "and says which of them: %s" % [said])
 	is_equal(window().find_children("*", "LookPicture", true, false).map(func(one: LookPicture) -> Dictionary: return one.props.look), [UiExample.bun], "with a picture")
 	UiState.the.change({ &"asking": {} })
+
+func know_old_servers() -> void:
+	for is_old: bool in [false, true]:
+		await show(H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass }), is_old)
+		is_equal(Scene._find(there, "History") == null, is_old, "an old server has no history")
+		await press("People")
+		is_equal(asked.said, [] if is_old else ["read camp moderators"], "nor camp moderators")
+		is_equal(there.find_children("*", "KeptOutList", true, false).size(), 1, "but who is kept out")
 
 # Someone can only be picked again while they are there
 func ask_before_removing() -> void:

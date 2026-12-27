@@ -97,7 +97,7 @@ func say(text: String) -> void:
 func emote(name: String, move_name := "") -> void: print("asked: emote ", name, " ", move_name)
 func read_own_camp() -> Variant:
 	var now := CampTime.calendar()
-	return { camp = camp("RRTTVV", "Shot's camp", { isPublic = false }), sky = CampSky.open_sky(now, now), now = now }
+	return { camp = camp("RRTTVV", "Shot's camp", { isPublic = false }), sky = CampSky.open_sky(now, now), now = now, hasTeam = true }
 func change_own_camp(details: Dictionary, events: Array) -> bool:
 	print("asked: change own camp ", details, events)
 	return true

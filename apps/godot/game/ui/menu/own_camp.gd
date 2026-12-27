@@ -8,7 +8,7 @@ const PROBLEM := "That didn't work. Check your connection and try again."
 static func sign_in() -> Dictionary: return UiScroll.around(AccountPage.sign_in_first("Sign in to make a camp of your own, which stays as you leave it."))
 
 var _tab := "Camp"
-# { camp, sky, now }, or empty until that's known
+# { camp, sky, now, hasTeam }, or empty until that's known
 var _own := {}
 var _has_none := false
 var _has_failed := false
@@ -60,14 +60,15 @@ func render() -> Variant:
 	var problem: Variant = H.text(PROBLEM, &"Problem") if _has_failed else null
 	if not _own: return problem if problem else H.panel(&"MutedBox", null)
 	var camp: Dictionary = _own.camp
+	# Older servers know neither camp moderators nor histories
+	var has_team: bool = _own.get("hasTeam", false)
 	return H.column([
 		Tabs.of([
 			["Camp", [H.view(InviteRow, { &"code": camp.code }) if camp.code else null, CampDetails.rows(CampDetails.only(camp), _change)]],
 			["Island", H.keyed("%s %d" % [camp.island, camp.seed], H.view(IslandPicker, { &"island": camp.island, &"seed": camp.seed, &"is_new": false, &"change": func(picked: Dictionary) -> void: _change(CampDetails.only(_own.camp).merged(picked, true)) }))],
 			["Time and weather", H.view(SkySettings, { &"sky": _own.sky, &"now": _now, &"is_patient": true, &"change": _change_sky, &"about": "This is for everyone at the camp, right away." })],
-			["People", [H.view(CampModerators, { &"camp": CampTeamCalls.OWN, &"name": camp.name, &"is_here": false }), H.view(KeptOutList, { &"camp": CampTeamCalls.OWN })], 24],
-			["History", H.view(CampHistory, { &"camp": CampTeamCalls.OWN })],
-		], _tab, _pick),
+			["People", [H.view(CampModerators, { &"camp": CampTeamCalls.OWN, &"name": camp.name, &"is_here": false }) if has_team else null, H.view(KeptOutList, { &"camp": CampTeamCalls.OWN })], 24],
+		] + ([["History", H.view(CampHistory, { &"camp": CampTeamCalls.OWN })]] if has_team else []), _tab, _pick),
 		problem,
 		H.button("Join " + camp.name, &"Primary", func() -> void: props.join.call(CampList.target_of(camp)), { &"least": Vector2(0, 40), &"size_flags_horizontal": H.FILL, &"is_off": UiState.the.is_busy() }),
 	], 16)
