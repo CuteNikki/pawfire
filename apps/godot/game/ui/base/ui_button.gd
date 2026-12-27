@@ -18,6 +18,17 @@ var holds := true
 # Finds it again, such as after coming back from what it opened
 var mark := &""
 
+# Has what it's in scroll to it
+var seen := false:
+	set(next):
+		if next and not seen: _show_me.call_deferred()
+		seen = next
+
+func _show_me() -> void:
+	var node := get_parent()
+	while node and not node is ScrollContainer: node = node.get_parent()
+	if node and is_inside_tree(): (node as ScrollContainer).ensure_control_visible(self)
+
 func _ready() -> void:
 	mouse_entered.connect(func() -> void: if not disabled and Ui.device == &"keys": Ui.sound(&"tick"))
 	focus_entered.connect(func() -> void: if Ui.device == &"pad": Ui.sound(&"tick"))

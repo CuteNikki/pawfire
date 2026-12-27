@@ -19,9 +19,10 @@ func _ready() -> void:
 	example.fill(given.get("account", "guest" if is_home and page.size() == 1 else "signed-in"), "menu" if is_home else "playing")
 	var ui := GameUi.new()
 	add_child(ui)
-	if page.size() > 1: ui.show_page(StringName(page[1]))
+	if page.size() > 1 and page[1] == "chat": ui.chat.open(page[2].replace("_", " ") if page.size() > 2 else "")
+	elif page.size() > 1 and page[1]: ui.show_page(StringName(page[1]))
 	await get_tree().create_timer(0.6).timeout
-	for step in page.slice(2): await _do(step)
+	for step in page.slice(2) if page.size() > 1 and page[1] != "chat" else PackedStringArray(): await _do(step)
 	print("SHOT")
 
 # Presses the button with these words, for what's further in

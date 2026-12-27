@@ -3,8 +3,12 @@ extends UiRoot
 # All of the interface. The game adds it above the world, and sets `Ui.game` before.
 
 var menu := Menu.new()
+var chat := ChatBox.new()
 
 func _ready() -> void:
+	chat.props = { &"edges": Vector4(16, 72, 16, 16), &"place": Vector2(0, 1) }
+	add_child(chat)
+	chat.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(menu)
 	menu.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 

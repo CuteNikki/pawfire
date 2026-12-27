@@ -120,6 +120,16 @@ func say_to_party(_text: String) -> void: pass
 func add_line(title: String, text: String, tone := "") -> void:
 	var line := { key = Time.get_ticks_usec(), from = {}, who = {}, title = title, parts = [{ text = text, mention = false }], tone = tone }
 	UiState.the.change({ &"chat": UiState.the.chat + [line] })
+# The same about someone, next to their face. Their name goes where the text has {name}. `id` is theirs at the camp, in the
+# party, or that of a friendship or an invite.
+func add_about(_id: String, name: String, text: String, tone := "") -> void: add_line("", text.replace("{name}", name), tone)
+# Whether the player has an account, and whether there are parties on this server. Both tell them if not.
+func has_account() -> bool: return UiState.the.is_signed_in()
+func has_parties() -> bool: return UiState.the.account != &""
+# Tells them that they can't write ("chat") or talk ("voice"), if that's so
+func is_barred(_from: String) -> bool: return false
+# What someone is to the player: "friend", "asking", "asked", "blocked" or ""
+func relation_to(_id: String) -> String: return ""
 
 # --- Playing
 func emote(_name: String, _move := "") -> void: pass

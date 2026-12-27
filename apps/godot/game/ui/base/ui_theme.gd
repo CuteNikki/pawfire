@@ -74,7 +74,11 @@ static func _labels(theme: Theme) -> void:
 	_label(theme, &"OnTag", scaled, 700, &"tag-foreground")
 	_label(theme, &"Said", scaled, 600, &"card-foreground")
 	_label(theme, &"SaidWarning", scaled, 600, &"white")
+	_label(theme, &"SaidName", scaled, 800, &"foreground")
+	_label(theme, &"SaidTitle", roundi(TEXT_SMALL * Ui.text_scale), 600, &"foreground")
 	theme.set_type_variation(&"Chat", &"RichTextLabel")
+	theme.set_type_variation(&"Note", &"RichTextLabel")
+	for part: StringName in [&"normal_font_size", &"bold_font_size"]: theme.set_font_size(part, &"Note", roundi(TEXT_SMALL * Ui.text_scale))
 	for part: Array in [[&"normal_font", 400], [&"bold_font", 700]]: theme.set_font(part[0], &"RichTextLabel", UiFonts.of(&"sans", part[1]))
 	for part: StringName in [&"normal_font_size", &"bold_font_size"]:
 		theme.set_font_size(part, &"RichTextLabel", TEXT)
@@ -150,6 +154,8 @@ static func _buttons(theme: Theme) -> void:
 	_button(theme, &"Pill", &"card", &"accent", &"card-foreground", { &"radius": ROUND, &"room": Vector4(8, 6, 14, 6), &"shadow": 5 })
 	# In a list that opens
 	_button(theme, &"Item", null, &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
+	_button(theme, &"ItemOn", &"accent", &"accent", &"foreground", { &"radius": RADIUS_SMALL, &"room": sides(8, 6), &"weight": 600 })
+	_button(theme, &"Send", &"primary", [&"primary", 0.9], &"primary-foreground", { &"radius": ROUND, &"room": sides(8, 8) })
 	_button(theme, &"SwitchRow", null, [&"accent", 0.5], &"foreground", { &"radius": RADIUS_PANEL, &"room": sides(16 if Ui.size.x >= 360 else 12, 12) })
 	_button(theme, &"Link", null, null, &"primary", { &"room": sides(0, 2) })
 
@@ -176,6 +182,17 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"BubbleWhisper", shaded(box(Ui.color(&"whisper"), RADIUS_LARGE, sides(12, 6)), 4, 2))
 	_panel(theme, &"BubbleParty", shaded(box(Ui.color(&"party"), RADIUS_LARGE, sides(12, 6)), 4, 2))
 	_panel(theme, &"BubbleWarning", shaded(box(Ui.color(&"destructive-fill"), RADIUS_LARGE, sides(12, 6)), 4, 2))
+	_panel(theme, &"BubbleNote", box(Ui.color(&"tag", 0.75), RADIUS_LARGE, sides(14, 7)))
+	_panel(theme, &"News", lined(box(Ui.color(&"muted"), RADIUS_LARGE, sides(12, 7)), Ui.color(&"primary"), 2))
+	_panel(theme, &"SaidParty", box(Ui.color(&"party"), RADIUS_LARGE, sides(8, 8)))
+	_panel(theme, &"SaidWhisper", box(Ui.color(&"whisper"), RADIUS_LARGE, sides(8, 8)))
+	_panel(theme, &"ChatPanel", shaded(card.call(RADIUS_PANEL, 0), 18, 12))
+	var form := box(Ui.color(&"muted"), 0, sides(6, 6))
+	for corner: Corner in [CORNER_TOP_LEFT, CORNER_TOP_RIGHT] if Ui.device == &"touch" else [CORNER_BOTTOM_LEFT, CORNER_BOTTOM_RIGHT]: form.set_corner_radius(corner, RADIUS_PANEL - 1)
+	_panel(theme, &"ChatForm", form)
+	_panel(theme, &"Reader", box(Ui.color(&"accent"), ROUND, Vector4(10, 2, 10, 2)))
+	_panel(theme, &"ReaderParty", box(Ui.color(&"party"), ROUND, Vector4(10, 2, 3, 2)))
+	_panel(theme, &"ReaderWhisper", box(Ui.color(&"whisper"), ROUND, Vector4(10, 2, 3, 2)))
 	theme.set_stylebox(&"separator", &"HSeparator", _line())
 	theme.set_constant(&"separation", &"HSeparator", 1)
 
@@ -196,6 +213,8 @@ static func _fields(theme: Theme) -> void:
 		theme.set_color(&"caret_color", type, Ui.color(&"foreground"))
 		theme.set_color(&"selection_color", type, Ui.color(&"primary", 0.35))
 		theme.set_font_size(&"font_size", type, TEXT_LARGE if Ui.is_coarse else TEXT)
+	theme.set_type_variation(&"ChatField", &"LineEdit")
+	for state: StringName in [&"normal", &"focus", &"read_only"]: theme.set_stylebox(state, &"ChatField", box(Color.TRANSPARENT, 0, sides(4, 4)))
 	# The switch
 	for state: Array in [[&"checked", true], [&"unchecked", false], [&"checked_disabled", true], [&"unchecked_disabled", false]]:
 		theme.set_icon(state[0], &"CheckButton", switch_picture(state[1]))

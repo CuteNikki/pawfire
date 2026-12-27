@@ -19,11 +19,15 @@ func _init() -> void:
 	add_child(_label)
 
 func _enter_tree() -> void: _follow()
-func _notification(what: int) -> void: if what == NOTIFICATION_THEME_CHANGED: _follow()
+func _notification(what: int) -> void: if what == NOTIFICATION_THEME_CHANGED and not _is_following: _follow()
+
+# What it sets on itself is a change of the theme, too
+var _is_following := false
 
 func _follow() -> void:
 	var button := get_parent() as Button
 	if button == null: return
+	_is_following = true
 	_icon.icon = icon
 	_icon.side = button.get_theme_constant(&"icon_max_width")
 	_icon.self_modulate = button.get_theme_color(&"font_color")
@@ -32,3 +36,4 @@ func _follow() -> void:
 	_label.add_theme_font_override(&"font", button.get_theme_font(&"font"))
 	_label.add_theme_font_size_override(&"font_size", button.get_theme_font_size(&"font_size"))
 	_label.add_theme_color_override(&"font_color", button.get_theme_color(&"font_color"))
+	_is_following = false
