@@ -19,8 +19,8 @@ export interface Throw {
 }
 
 export const SNOWBALL = {
-  /** How fast they are thrown and pulled down, in m/s and m/s². */
-  speed: 12.5,
+  /** How fast they are thrown and pulled down, in m/s and m/s²: 27 metres far at most where it's flat. */
+  speed: 17,
   gravity: 11,
   radius: 0.075,
   /** How long it takes to make one, and to throw it after that, in seconds. */
@@ -38,7 +38,7 @@ const CLOSE_ENOUGH = 2.2;
 /** Nobody throws one so far that it takes longer than this, in seconds. */
 export const LONGEST_THROW = 5;
 /** How often it's worked out where one is, in seconds. */
-const TICK = 1 / 90;
+const TICK = 1 / 120;
 /** Above this there's snow on the ground, and further than this above that nobody reaches it, in metres. */
 const SNOW = { from: 0.23, reach: 0.12 };
 

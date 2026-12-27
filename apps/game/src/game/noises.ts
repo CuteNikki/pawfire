@@ -12,9 +12,9 @@ import { DEPTHS } from './wet';
 
 /**
  * From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, and of a snowball
- * that lands, which is about 17 metres from whoever threw it.
+ * that lands, which is up to 27 metres from whoever threw it.
  */
-const REACH = { steps: 13, usual: 18, splash: 28, snowball: 28, torch: 7 };
+const REACH = { steps: 13, usual: 18, splash: 28, snowball: 45, torch: 7 };
 /** How loud someone's own steps are next to those of others, as they hear them all the time. */
 const OWN = 0.75;
 /** Someone runs this fast, in m/s. */

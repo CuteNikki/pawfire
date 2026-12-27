@@ -23,13 +23,13 @@ import { outline, outlined } from './toon';
 /** How big someone is for a snowball, in metres: around their middle, and up to the top of them standing and lying. */
 const BODY = { wide: 0.34, tall: 1.15, flat: 0.5 };
 /** Whom it helps to aim at: this far away in metres, and this far beside where the player looks, in radians and metres. */
-const HELP = { far: 13, aside: 0.13, wide: 0.5 };
+const HELP = { far: 24, aside: 0.13, wide: 0.5 };
 /** Where on them, in metres above their feet. */
 const CHEST = 0.75;
 /** How steep it goes when the camera looks at the player as it usually does, and how that changes with it, in radians. */
 const STEEP = { usual: 0.2, pitch: 0.3, share: 0.75, min: -0.35, max: 0.95 };
 /** The dots that show where it would go, and how far apart they are, in seconds. */
-const DOTS = { most: 14, every: 0.075, size: 0.026 };
+const DOTS = { most: 24, every: 0.06, size: 0.026 };
 /** The ring around where it would land, and how much bigger it is around the feet of someone, in metres. */
 const RING = 0.17;
 const AROUND_FEET = 2.3;
@@ -177,7 +177,7 @@ export class Snowballs {
       const until = Math.min(ball.time, ball.end.time);
       if (ball.id === mine) {
         // Every few centimetres, however long the frame was
-        for (let time = Math.max(0, before); time <= until; time += 0.008) {
+        for (let time = Math.max(0, before); time <= until; time += 0.006) {
           const at = flightAt(ball.thrown, time);
           const hit = [...targets].find(([id, target]) => id !== mine && touches(at, target));
           if (!hit) continue;
