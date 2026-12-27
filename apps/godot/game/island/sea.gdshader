@@ -3,7 +3,8 @@ render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, ambient_lig
 // The water all around the island and in its river, which are both as high: sea.ts of Pawfire
 #include "res://game/island/water.gdshaderinc"
 
-const float CELL = 0.5;
+// So deep that no waves break there, in metres
+const float CALM = 3.0;
 // In how many ways glints can lie, each of them drawn by itself, as noise that's bent would be torn
 const float WAYS = 10.0;
 // The river slows down towards its ends, this far from them, and where one without a pond parts it's calm, in metres
@@ -13,9 +14,10 @@ const vec2 PARTS = vec2(4.0, 14.0);
 const float FADES = 0.75;
 uniform float ends = 3250.0;
 
-// How high the ground is, how high if the beach went on, and how far along and beside the middle of the river a spot is
+// How high the ground is, how high if the beach went on, how far it is to the coast, and how far along and beside the middle of the river a spot is
 uniform highp sampler2D ground : filter_linear, repeat_disable;
 uniform highp sampler2D beaches : filter_linear, repeat_disable;
+uniform highp sampler2D coast : filter_linear, repeat_disable;
 uniform highp sampler2D flowing : filter_linear, repeat_disable;
 // Which way glints lie: the cosine and sine of twice the angle
 uniform highp sampler2D lies : filter_linear, repeat_disable;
@@ -31,8 +33,8 @@ varying vec2 spot;
 
 void vertex() { spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
 
-// A spot on a picture with a pixel for each corner of squares, `cell` metres wide
-vec2 on_map(sampler2D map, float cell) { return spot / (vec2(textureSize(map, 0)) * cell) + 0.5; }
+// A spot on a picture with a pixel for each corner of squares
+vec2 on_map(vec2 pixels) { return spot / (2.0 * half_wide) * (pixels - 1.0) / pixels + 0.5; }
 
 // Long, thin glints that drift along, all of them lying one way
 float streaks(float way) {
@@ -46,11 +48,12 @@ float streaks(float way) {
 void fragment() {
 	float away = -VERTEX.z;
 	float time = air_time;
-	vec2 map = on_map(ground, 2.0 * half_wide / float(textureSize(ground, 0).x - 1));
-	float depth = -texture(ground, map).r;
+	float depth = -texture(ground, on_map(vec2(textureSize(ground, 0)))).r;
 	// Waves don't care about the shallows levelling off
-	float beach = -texture(beaches, on_map(beaches, 2.0 * half_wide / float(textureSize(beaches, 0).x - 1))).r;
-	vec2 flow = texture(flowing, on_map(flowing, 2.0 * half_wide / float(textureSize(flowing, 0).x - 1))).rg;
+	vec2 there = on_map(vec2(textureSize(coast, 0)));
+	// They don't roll further inland than so many metres from the coast
+	float beach = -mix(texture(beaches, there).r, -CALM, smoothstep(3.0, 9.0, -texture(coast, there).r));
+	vec2 flow = texture(flowing, on_map(vec2(textureSize(flowing, 0)))).rg;
 	float along = flow.x;
 	float aside = flow.y;
 	// 1 in the middle of the river, where it's the fastest
