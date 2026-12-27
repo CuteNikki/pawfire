@@ -254,6 +254,8 @@ var _face_mouth := &"smile"
 var _mood := &"idle"
 var _mood_time := 0.0
 var _mood_seed := 0
+## What it was about when it began, if that was something around it.
+var _mood_about := ""
 
 ## Who it is, which decides what it does when, and what goes on in the same way on every screen, in seconds.
 var _seed := randi() % AHEAD
@@ -667,7 +669,7 @@ func surface_of_head(way: Vector3) -> Vector3: return head_place() * CharacterSh
 func update(state: State, seconds: float) -> void:
 	_time = _time + seconds if state.moment < 0.0 else state.moment / 1000.0 + (_seed % AHEAD)
 	emote_seconds += seconds
-	var together := _choreography if emote == &"dance" else (_hug if emote == &"hug" else null)
+	var together := _together()
 	if together and state.time >= 0.0: emote_seconds = maxf(0.0, (state.time - together.since) / 1000.0)
 	_bounce += seconds
 	if snow.update(seconds): snow_off.emit()
@@ -716,6 +718,10 @@ func update(state: State, seconds: float) -> void:
 	_float_up(state, seconds)
 
 
+## The dance or the hug, while it's at it.
+func _together() -> Choreography: return _choreography if emote == &"dance" else (_hug if emote == &"hug" else null)
+
+
 ## Decides on a mood, and on the face for it.
 func _feel_about(state: State, seconds: float) -> void:
 	var still := state.grounded and state.speed <= 0.1
@@ -728,6 +734,13 @@ func _feel_about(state: State, seconds: float) -> void:
 	if mood != _mood:
 		_feel(mood, Rounds.seed_of([_seed, notice.about]) if notice and mood == notice.feeling else Rounds.seed_of([_seed, mood, _now()]))
 	else: _mood_time += seconds
+	# What they do together began at the same moment for everyone, also for those who came later
+	if mood == emote and _together(): _mood_time = emote_seconds
+	# And what they look at has been going on for as long as it has
+	elif notice and mood == notice.feeling:
+		if notice.about != _mood_about: _feel(mood, Rounds.seed_of([_seed, notice.about]))
+		_mood_about = notice.about
+		_mood_time = notice.time
 	if Expressions.is_ongoing(mood): _beat = _expressions.at(mood, _seed, _time)
 	else: _beat = _expressions.at(mood, _mood_seed, _mood_time)
 

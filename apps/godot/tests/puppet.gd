@@ -174,3 +174,11 @@ func _words(node: Node) -> Array:
 			parent = parent.get_parent()
 		if is_seen: found.append([text, roundf(rect.position.x), roundf(rect.position.y), roundf(rect.size.x), roundf(rect.size.y), high, color.to_html(false)])
 	return found
+
+# Which face everyone makes, and at which moment: [id, moment, mood, eyes, mouth]
+func faces() -> Array:
+	var all := []
+	for id: String in world.everyone:
+		var one: Avatar = world.everyone[id]
+		all.append([id if id else world.session.you, one._state.time if one.animal.dance() else one._state.moment, one.animal._mood, one.animal._beat.eyes, one.animal._beat.mouth])
+	return all

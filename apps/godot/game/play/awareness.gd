@@ -76,6 +76,8 @@ class Mind:
 	var notice := Notice.new()
 
 var _time := 0.0
+# The server's clock, in seconds: what goes on for long is looked at now and then by that, at the same times on every screen
+var _now := 0.0
 var _looked := 0.0
 var _minds: Dictionary[String, Mind] = {}
 # What there is to see about everyone, and how many things that were by now
@@ -126,9 +128,18 @@ static func _is_open(one: Avatar) -> bool:
 
 static func _head(one: Avatar) -> Vector3: return one.animal.head_place().origin
 
-# `people` are all avatars by id. `boards.call(id)` is where those who play look, while nothing else happens, or null.
-func update(seconds: float, people: Dictionary, boards: Callable) -> void:
+# For how long someone has been looking at a dance this time, in seconds, which may be longer than they do
+func _into_dance(id: String, who: String, dance: Choreography) -> float:
+	return fposmod(_now - dance.since / 1000.0, _long(id, who, &"dances") + _pick(AGAIN, [id, who, &"dances"]))
+
+# For how long they look at it, with what it takes to notice
+static func _long(id: String, who: String, sight: StringName) -> float:
+	return _pick(DELAY, [id, who, sight]) + SIGHTS[sight][LASTS] * _pick(ENOUGH, [id, who, sight, "lasts"])
+
+# `now` is the server's clock in ms, and `people` are all avatars by id. `boards.call(id)` is where those who play look, while nothing else happens, or null.
+func update(seconds: float, now: float, people: Dictionary, boards: Callable) -> void:
 	_time += seconds
+	_now = now / 1000.0
 	for id: String in _minds.keys():
 		if people.has(id): continue
 		_minds.erase(id)
@@ -164,12 +175,18 @@ func _think(id: String, one: Avatar, people: Dictionary, seconds: float, looks: 
 		return null
 	if _time - _startled_at < STARTLES_FOR:
 		var up := _head(one) + Vector3(sin(_startled_way) * STARTLES_AT.x, STARTLES_AT.y, cos(_startled_way) * STARTLES_AT.x)
-		return _with(_note(mind.notice, &"startled", up), _time - _startled_at, "%.2f" % _startled_way)
+		return _with(_note(mind.notice, &"startled", up), _time - _startled_at, _written(_startled_way))
 	if looks: _look_around(id, one, people, mind)
 	if _watch(id, mind, people, seconds): return mind.notice
 	# Whoever plays looks at the board
 	var board: Variant = boards.call(id)
-	return _with(_note(mind.notice, &"curious", board), _time) if board != null else null
+	return _with(_note(mind.notice, &"curious", board), _now) if board != null else null
+
+# A number as browsers write it, with as many digits as it takes, as others may see this in Pawfire
+static func _written(number: float) -> String:
+	const MOST := 17
+	for digits in MOST: if String.num(number, digits).to_float() == number: return String.num(number, digits)
+	return String.num(number, MOST)
 
 static func _note(notice: Notice, feeling: StringName, at: Vector3, joy := 0.0) -> Notice:
 	notice.feeling = feeling
@@ -177,7 +194,7 @@ static func _note(notice: Notice, feeling: StringName, at: Vector3, joy := 0.0) 
 	notice.joy = joy
 	return notice
 
-static func _with(notice: Notice, time: float, about := "") -> Notice:
+static func _with(notice: Notice, time: float, about := "0") -> Notice:
 	notice.time = time
 	notice.about = about
 	return notice
@@ -244,6 +261,7 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 		var matters: float = its[WEIGHT] + 0.9 * (1 - away / its[FAR])
 		if matters <= most: continue
 		var key := who + " comes" if sight == &"comes" else "%s %d" % [who, _counts[who]]
+		if sight == &"dances" and _into_dance(id, who, other.animal.dance()) >= _long(id, who, sight): continue
 		if key == mind.key or mind.bored.get(key, 0.0) > _time: continue
 		most = matters
 		best_key = key
@@ -254,6 +272,12 @@ func _look_around(id: String, one: Avatar, people: Dictionary, mind: Mind) -> vo
 	mind.delay = 0.0 if mind.key and mind.who == best_who else _pick(DELAY, [id, best_who, best])
 	mind.left = SIGHTS[best][LASTS] * _pick(ENOUGH, [id, best_who, best, "lasts"])
 	mind.time = 0.0
+	if best == &"dances":
+		# Whoever came later sees the rest of it
+		var into := _into_dance(id, best_who, (people[best_who] as Avatar).animal.dance())
+		mind.delay = maxf(0.0, _pick(DELAY, [id, best_who, best]) - into)
+		mind.time = maxf(0.0, into - _pick(DELAY, [id, best_who, best]))
+		mind.left -= mind.time
 	mind.key = best_key
 	mind.sight = best
 	mind.who = best_who
@@ -270,7 +294,7 @@ func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	mind.left -= seconds
 	if mind.left <= 0:
 		for key: String in mind.bored.keys(): if mind.bored[key] < _time: mind.bored.erase(key)
-		mind.bored[mind.key] = _time + _pick(AGAIN, [id, mind.who, mind.sight])
+		if mind.sight != &"dances": mind.bored[mind.key] = _time + _pick(AGAIN, [id, mind.who, mind.sight])
 		mind.met[mind.who] = true
 		mind.key = ""
 		return false
@@ -279,5 +303,8 @@ func _watch(id: String, mind: Mind, people: Dictionary, seconds: float) -> bool:
 	var at := _head(other)
 	if angler.carried: at = angler.carried.global_position
 	elif angler.phase == &"bite": at = angler.spot
-	_with(_note(mind.notice, SIGHTS[mind.sight][FEELING], at, SIGHTS[mind.sight][JOY]), mind.time, "%s %d" % [mind.who, other.animal.count])
+	# Dances have a number that everyone knows, also those who came later
+	var dance := other.animal.dance()
+	var which := dance.seed_ if dance else other.animal.count
+	_with(_note(mind.notice, SIGHTS[mind.sight][FEELING], at, SIGHTS[mind.sight][JOY]), mind.time, str(Rounds.seed_of([mind.who, which])))
 	return true

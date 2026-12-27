@@ -549,7 +549,7 @@ func _process(delta: float) -> void:
 	_look(seconds)
 	if _soon: _do_soon(now)
 	_join_paws()
-	awareness.update(seconds, everyone, scene.boards.watched_by)
+	awareness.update(seconds, session.now(), everyone, scene.boards.watched_by)
 	Avatar.rain = heaven.weather_now.rain
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
