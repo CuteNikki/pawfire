@@ -35,7 +35,10 @@ static func name_of(file: String) -> String:
 
 static func find(file: String, installed: Array[Dictionary]) -> String:
 	var command := file.get_file().to_lower()
-	for one in installed: if one.command == command: return one.name
+	var same := installed.filter(func(one: Dictionary) -> bool: return one.command == command)
+	# Others may start it for something else, such as one game of a store
+	for one: Dictionary in same: if one.id == command: return one.name
+	if same: return same[0].name
 	# Some are started by a script with another name, but their folder tells
 	var folders := "-%s-" % file.to_lower().trim_prefix("/").replace("/", "-")
 	for one in installed: if one.id.length() >= ID_LEAST and "-%s-" % one.id in folders: return one.name
@@ -48,6 +51,8 @@ static func read(id: String, lines: PackedStringArray) -> Dictionary:
 		# After the program itself come other things it can do
 		if line.begins_with("[") and about: break
 		var key := line.get_slice("=", 0)
+		# Not one that anyone sees, but something for other programs
+		if line == "NoDisplay=true": return {}
 		if key in ["Name", "Exec"] and not about.has(key): about[key] = line.trim_prefix(key + "=").strip_edges()
 	if about.size() < 2: return {}
 	var words: PackedStringArray = about.Exec.replace("\"", "").split(" ", false)
