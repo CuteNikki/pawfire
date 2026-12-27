@@ -27,7 +27,6 @@ var bats: Array[Bat] = []
 var lowest := PackedFloat32Array()
 var ground := 0.0
 var copies := MultiMesh.new()
-var time := 0.0
 
 
 func make(land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pause) -> void:
@@ -56,8 +55,8 @@ func make(land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pause) -> vo
 	add_child(FestiveSpots._many(copies, FestiveSpots._material("bat")))
 
 
-func move(seconds: float, _eyes: Vector3, dark: float) -> void:
-	time += seconds
+func move(_seconds: float, _eyes: Vector3, dark: float) -> void:
+	var time := SharedTime.exact
 	var there := smoothstep(Ghosts.FROM, Ghosts.BY, dark)
 	visible = there > 0
 	if not visible: return

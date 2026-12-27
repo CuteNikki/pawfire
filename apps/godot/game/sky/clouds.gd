@@ -17,7 +17,6 @@ var material := ShaderMaterial.new()
 var shown := true
 # How far they fade into the haze, from 0 to 1
 var haze := 0.0
-var time := 0.0
 
 func _init() -> void:
 	material.shader = load(SHADER)
@@ -36,10 +35,9 @@ func _init() -> void:
 		node.custom_aabb = EVERYWHERE
 		add_child(node)
 
-func update(seconds: float) -> void:
-	time += seconds
-	rotation.y += seconds * DRIFT
+func update() -> void:
+	rotation.y = fposmod(SharedTime.exact * DRIFT, TAU)
 	visible = shown and haze < GONE
 	if not visible: return
-	material.set_shader_parameter("time", time)
+	material.set_shader_parameter("time", SharedTime.slow())
 	material.set_shader_parameter("haze", haze)

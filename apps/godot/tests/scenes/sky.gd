@@ -57,7 +57,7 @@ func _ready() -> void:
 	var time := 0.0
 	while time < spec.seconds:
 		heaven.now = spec.now - (spec.seconds - time) * 1000
-		heaven.update(STEP, eyes, camera)
+		SharedTime.exact += STEP; heaven.update(STEP, eyes, camera)
 		if spec.walks: heaven.feet.follow({ me = walker(time) }, eyes, STEP, heaven)
 		time += STEP
 	heaven.now = spec.now
@@ -67,6 +67,7 @@ func _ready() -> void:
 func _process(seconds: float) -> void:
 	if not Shot.is_taken(): heaven.hour = fmod(heaven.hour + seconds, 24)
 	var start := Time.get_ticks_usec()
+	SharedTime.exact += 0.0 if Shot.is_taken() else seconds
 	heaven.update(0.0 if Shot.is_taken() else seconds, eyes, camera)
 	spent += Time.get_ticks_usec() - start
 	frames += 1

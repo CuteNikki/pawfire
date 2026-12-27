@@ -18,7 +18,6 @@ const PRIORITY := -119
 # How bright it looks, and how strong its light is, from 0 to 1
 var looks := 0.0
 var strength := 0.0
-var time := 0.0
 
 func _init() -> void:
 	mesh = make_curtains()
@@ -54,4 +53,3 @@ func update(goal: float, seconds: float) -> void:
 	looks += (pow(goal, 1.0 / GAMMA) - looks) * (1.0 - exp(-EASE * seconds))
 	visible = looks > FAINT
 	strength = pow(looks, GAMMA) if visible else 0.0
-	time += seconds

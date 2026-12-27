@@ -17,7 +17,6 @@ var starts := PackedFloat32Array()
 var highs := PackedFloat32Array()
 var copies := MultiMesh.new()
 var land: Land
-var time := 0.0
 
 
 func make(its_land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pause) -> void:
@@ -38,8 +37,8 @@ func make(its_land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pause) -
 	add_child(node)
 
 
-func move(seconds: float, _eyes: Vector3, dark: float) -> void:
-	time += seconds
+func move(_seconds: float, _eyes: Vector3, dark: float) -> void:
+	var time := SharedTime.exact
 	var there := smoothstep(FROM, BY, dark)
 	visible = there > 0
 	if not visible: return

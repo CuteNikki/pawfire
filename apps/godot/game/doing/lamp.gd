@@ -78,7 +78,6 @@ var _before := Vector3.INF
 # How fast it moves, in m/s, a moment late
 var _wind := Vector3.ZERO
 var _swing := Pendulum.new()
-var _time := randf() * 10.0
 
 
 func _init(animal: Animal, look: Dictionary) -> void:
@@ -154,7 +153,6 @@ func update(seconds: float) -> void:
 		_before = Vector3.INF
 		_swing.reset()
 		return
-	_time += seconds
 	var grip := _animal.paw_spot(true)
 	_feel_wind(grip, seconds)
 	var yaw := _animal.global_rotation.y
@@ -180,7 +178,7 @@ func update(seconds: float) -> void:
 	var upright := Basis(Quaternion(Vector3.UP, (blown + Vector3.UP).normalized())) * flame * size
 	_flames.global_transform = Transform3D(upright, global_transform * Vector3(0.0, FLAME_AT[kind], 0.0))
 	_halo.position.y = MIDDLE[kind]
-	_halo.scale = Vector3.ONE * HALO[kind] * glow * (1.0 + sin(_time * 9.0) * 0.03)
+	_halo.scale = Vector3.ONE * HALO[kind] * glow * (1.0 + sin(_animal.moment() * 9.0) * 0.03)
 
 
 func _feel_wind(grip: Vector3, seconds: float) -> void:

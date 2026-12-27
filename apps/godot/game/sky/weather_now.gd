@@ -27,6 +27,8 @@ const PUDDLES_GO := 130.0
 const POURS := 0.3
 # How long either takes when a new season begins
 const TURNING := 4.0
+# After so many seconds, nothing is left to see of how the ground was before
+const SETTLED_AFTER := 130
 # How lightning flickers: when it lights up, in ms, how bright, and how quickly that fades, in ms. More than three flashes within a
 # second would be dangerous for some people's eyes.
 const FLICKERS := [[0.0, 0.7, 60.0], [150.0, 0.85, 90.0], [150.0, 0.15, 420.0]]

@@ -60,9 +60,9 @@ func _ready() -> void:
 		for i in 60: person.update(Animal.State.new(), 1.0 / 60.0)
 	creatures.flowers = nature.growing.flowers
 	await creatures.make(Here.land, INF)
-	for i in roundi(SETTLES / STEP): heaven.update(STEP, me, camera)
+	for i in roundi(SETTLES / STEP): SharedTime.exact += STEP; heaven.update(STEP, me, camera)
 	if spec.has("thump"): heaven.flying.thump(me, &"dirt", spec.thump)
-	if spec.has("thump"): for i in 4: heaven.update(STEP, me, camera)
+	if spec.has("thump"): for i in 4: SharedTime.exact += STEP; heaven.update(STEP, me, camera)
 	if spec.has("stage"):
 		for kind: String in STAGE:
 			var flock: Flock = creatures.get_node(kind)
@@ -110,7 +110,7 @@ func _follow(kind: String) -> void:
 	camera.look_at_from_position(best.at + offset, best.at)
 
 func _process(seconds: float) -> void:
-	heaven.update(seconds, camera.global_position, camera)
+	SharedTime.exact += seconds; heaven.update(seconds, camera.global_position, camera)
 	if not things.is_made: return
 	things.update(seconds, camera, camera.global_position, heaven.dark)
 	lamps.dark = heaven.dark

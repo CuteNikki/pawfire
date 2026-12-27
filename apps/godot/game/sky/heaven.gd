@@ -12,6 +12,7 @@ extends Node3D
 #   heaven.season = "winter"                    # or a holiday, such as "pride", which has a rainbow
 #   heaven.aurora = "clear"                     # "none", only where the sky is "clear", or "always"
 #   heaven.now = clock.now()                    # the server's clock in ms, for what everyone sees at the same time
+#   SharedTime.follow(clock.now(), seconds)     # and for everything that moves by itself
 #   heaven.update(seconds, eyes, camera)        # where the player looks at, whom the shadows are around, and the Camera3D
 # Instead of the first five, `heaven.follow(sky, now)` takes the camp's sky as `CampSky` keeps it, and works them out.
 #
@@ -100,7 +101,6 @@ var hearts: FloatingHearts
 var dome := ShaderMaterial.new()
 var islands := MeshInstance3D.new()
 var islands_material := ShaderMaterial.new()
-var time := 0.0
 var rainbow := 0.0
 # Up to where anything can be seen, in metres
 var sight := CLEAR_FAR
@@ -148,12 +148,23 @@ func follow(sky: Dictionary, at: float, own := {}) -> void:
 	season = own.get("season", sky.season.season)
 	# In a season of their own, the weather goes along with it, unless the camp's is fixed
 	weather = own.get("weather", Weather.weather_at(sky.weather, season, now))
+	# Whoever comes to a camp finds the puddles that the last rain left
+	if not weather_now.started:
+		for ago in range(WeatherNow.SETTLED_AFTER, 0, -1):
+			var before: String = own.get("weather", Weather.weather_at(sky.weather, season, now - ago * 1000.0))
+			weather_now.update(before, 1.0, -1.0, 0.0, is_posing, lying_snow())
 	# Whether any of it is seen is up to `weather_now`
 	lightning = Weather.lightning_at(sky.weather, now)
 	if own.has("aurora"): aurora = "always" if own.aurora == "on" else "none"
 	elif is_posing or sky.weather.auroras == "never": aurora = "none"
 	elif sky.weather.auroras == "always": aurora = "always"
 	else: aurora = "clear" if CampTime.has_aurora(sky.time, now) else "none"
+
+# How much of it there always is, from 0 to 1
+func lying_snow() -> float: return season_now.share_of("winter") * WINTER_SNOW
+
+# Comes to a camp, where the weather is what it is there at once
+func arrive() -> void: weather_now = WeatherNow.new()
 
 # Goes to another island. `flowers` are where fireflies live.
 func settle(its_land: Land, flowers := PackedVector3Array(), puddles: Puddles = null) -> void:
@@ -167,7 +178,6 @@ func settle(its_land: Land, flowers := PackedVector3Array(), puddles: Puddles = 
 	if land and land.winter: rainbow_at = Vector2(land.winter.tree.x, land.winter.tree.z)
 
 func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
-	time += seconds
 	change_weather(seconds)
 	var eye := camera.global_position
 	var weathers := weather_now
@@ -183,7 +193,7 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	place_islands(eye)
 	# Nobody sees them behind a sky full of clouds
 	clouds.haze = maxf(weathers.haze, smoothstep(0.6, 0.9, weathers.overcast))
-	clouds.update(seconds)
+	clouds.update()
 	set_sky(seconds)
 	strike(eye)
 	flying.share = particles
@@ -191,7 +201,7 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	flying.update(seconds, player, Season.nature_of(season))
 	precipitation.update(seconds, weather_now, player, particles)
 	# They stay in while it rains
-	fireflies.update(seconds, dark * (1.0 - maxf(weather_now.rain, weather_now.snow)), particles)
+	fireflies.update(dark * (1.0 - maxf(weather_now.rain, weather_now.snow)), particles)
 	celebrate()
 
 func celebrate() -> void:
@@ -217,14 +227,14 @@ func celebrate() -> void:
 
 func change_weather(seconds: float) -> void:
 	season_now.update(Season.nature_of(season), seconds)
-	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, season_now.share_of("winter") * WINTER_SNOW, season_now.turning)
+	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, lying_snow(), season_now.turning)
 	tell("season", season_now.shares)
 	tell("snow_cover", weather_now.snow_cover)
 	tell("wetness", weather_now.wetness)
 	tell("puddles", weather_now.puddles)
 	tell("rain", weather_now.rain)
 	tell("wind", weather_now.wind)
-	tell("air_time", time)
+	tell("air_time", SharedTime.short())
 
 # Sets one of the global uniforms, if it's another value than before
 func tell(uniform: String, value: Variant) -> void:
@@ -250,7 +260,7 @@ func set_light() -> void:
 	tell("daylight", vector(daylight.tint))
 	tell("mirror", vector(daylight.mirror))
 	tell("overcast", weather_now.overcast)
-	tell("aurora_time", curtains.time)
+	tell("aurora_time", SharedTime.slow())
 	tell("aurora_strength", strength)
 
 func set_haze(height: float) -> void:
@@ -282,7 +292,7 @@ func set_sky(seconds: float) -> void:
 		if clouds.visible: clouds.material.set_shader_parameter(name, tone)
 	clouds.material.set_shader_parameter("source", daylight.source)
 	var looks := {
-		sun = daylight.sun, moon = daylight.moon, darkness = dark, time = time, rainbow = rainbow, overcast = weathers.overcast, haze = weathers.haze,
+		sun = daylight.sun, moon = daylight.moon, darkness = dark, time = SharedTime.short(), rainbow = rainbow, overcast = weathers.overcast, haze = weathers.haze,
 		bolt = weathers.bolt, flash = weathers.flash, bow = Vector3(rainbow_at.x, -rainbow_at.length() * tan(RAINBOW_BELOW), rainbow_at.y).normalized(),
 	}
 	for name: String in looks: dome.set_shader_parameter(name, looks[name])

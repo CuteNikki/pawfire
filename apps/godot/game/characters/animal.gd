@@ -501,6 +501,10 @@ func set_who(id: String) -> void: _seed = Rounds.seed_of([id])
 
 
 ## The moment it is, for what begins now to be the same on every screen.
+## Goes on in the same way on every screen, in seconds.
+func moment() -> float: return _time
+
+
 func _now() -> int: return floori(_time / MOMENT)
 
 

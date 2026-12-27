@@ -40,6 +40,9 @@ func make(its_land: Land) -> void:
 	multimesh.visible_instance_count = 0
 	multimesh.custom_aabb = AABB(Vector3(-land.half, -2, -land.half), Vector3(land.half * 2, 30, land.half * 2))
 
+# How late it is, in seconds, for those who leave them
+func tell(time: float) -> void: (material_override as ShaderMaterial).set_shader_parameter("time", time)
+
 func _paw() -> ArrayMesh:
 	var places := PackedVector3Array()
 	var normals := PackedVector3Array()

@@ -34,12 +34,12 @@ func _ready() -> void:
 	add_child(nature)
 	await nature.make(Here.land)
 	heaven.settle(Here.land, nature.growing.flowers, nature.puddles)
-	for i in roundi(SETTLES / STEP): heaven.update(STEP, eyes, camera)
+	for i in roundi(SETTLES / STEP): SharedTime.exact += STEP; heaven.update(STEP, eyes, camera)
 	add_child(Shot.new())
 
 func _process(seconds: float) -> void:
 	if not nature.is_made: return
-	heaven.update(seconds, eyes, camera)
+	SharedTime.exact += seconds; heaven.update(seconds, eyes, camera)
 	nature.update(seconds, { me = { at = eyes - Vector3.UP * EYES, speed = 0.0 } }, camera, eyes, heaven.weather_now)
 	frames += 1
 	if frames == COUNTED: print("%d draw calls, %d triangles" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])

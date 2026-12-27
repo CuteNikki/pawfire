@@ -41,7 +41,7 @@ func _ready() -> void:
 	await nature.make(Here.land)
 	print("made in %d ms" % (Time.get_ticks_msec() - began))
 	nature.melt(0, 0, 0, 1)
-	for i in roundi(SETTLES / STEP): heaven.update(STEP, eyes, camera)
+	for i in roundi(SETTLES / STEP): SharedTime.exact += STEP; heaven.update(STEP, eyes, camera)
 	_turn_camera(0)
 	if spec.get("acts"): await _act(spec.acts)
 	add_child(Shot.new())
@@ -57,7 +57,7 @@ func _process(seconds: float) -> void:
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), 1000 / maxf(1, Performance.get_monitor(Performance.TIME_FPS))])
 
 func _turn_camera(seconds: float) -> void:
-	heaven.update(seconds, eyes, camera)
+	SharedTime.exact += seconds; heaven.update(seconds, eyes, camera)
 	nature.update(seconds, visitors, camera, eyes, heaven.weather_now)
 
 # What each part takes, by what's left without it
@@ -88,7 +88,8 @@ func _act(way: Array) -> void:
 		var ground := Here.land.terrain_height(at.x, at.y)
 		var feet := Vector3(at.x, maxf(ground, -0.5), at.y)
 		visitors.walker = { at = feet, speed = speed }
-		if i % 18 == 0: nature.footprints.leave(feet, yaw, Footing.ground_at(Here.land, at.x, at.y), 1 if i % 36 else -1, heaven.time)
+		if i % 18 == 0: nature.footprints.leave(feet, yaw, Footing.ground_at(Here.land, at.x, at.y), 1 if i % 36 else -1, SharedTime.exact)
+		nature.footprints.tell(SharedTime.exact)
 		if i == STEPS - 14: nature.splashes.puddle(feet, 1)
 		if i == STEPS - 25: nature.splashes.plop(at.x, at.y, 1)
 		_turn_camera(SECONDS / STEPS)

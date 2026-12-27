@@ -94,7 +94,7 @@ func live_through_days() -> void:
 				var now := frames * 1000.0
 				heaven.follow(sky, now)
 				var start := Time.get_ticks_usec()
-				heaven.update(STEP, Vector3(i * 0.1, 1, 0), camera)
+				SharedTime.exact += STEP; heaven.update(STEP, Vector3(i * 0.1, 1, 0), camera)
 				spent += Time.get_ticks_usec() - start
 				if weather != "go": expect(heaven.weather == weather, "%s is %s" % [weather, heaven.weather])
 				expect(absf(heaven.hour - CampTime.hour_at(sky.time, now)) < CLOSE, "the hour in " + season)

@@ -5,13 +5,13 @@ render_mode specular_disabled, ambient_light_disabled, fog_disabled, blend_mix, 
 #define LAMBERT
 #define ONE_ROUND
 #include "res://game/light.gdshaderinc"
-global uniform float air_time;
+uniform float time;
 // The share of its time that a print takes to fade
 const float FADING = 0.45;
 varying float shows;
 
 void vertex() {
-	float age = (air_time - INSTANCE_CUSTOM.x) / INSTANCE_CUSTOM.y;
+	float age = (time - INSTANCE_CUSTOM.x) / INSTANCE_CUSTOM.y;
 	shows = INSTANCE_CUSTOM.z * (1.0 - smoothstep(1.0 - FADING, 1.0, age));
 	// Nothing left to draw
 	if (age >= 1.0) VERTEX = vec3(0.0);

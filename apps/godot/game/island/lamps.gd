@@ -93,7 +93,6 @@ var fires: Array[Glow] = []
 var fire: Glow
 var fire_strength := 0.0
 var slots: Array[Slot] = []
-var time := 0.0
 var has_shadows := true
 # How dark it is, from 0 to 1
 var dark := 1.0
@@ -140,7 +139,7 @@ func set_shadows(kind: String) -> void:
 
 
 func update(seconds: float, eyes: Vector3) -> void:
-	time += seconds
+	var time := SharedTime.exact
 	var in_picture := 0
 	# The fire
 	var wanted: Glow = null

@@ -56,7 +56,7 @@ func _ready() -> void:
 			choice._set_cursor(int(about.cursor))
 	eyes = camera.position
 	for i in roundi(SETTLES / STEP):
-		heaven.update(STEP, eyes, camera)
+		SharedTime.exact += STEP; heaven.update(STEP, eyes, camera)
 		things.update(STEP, camera, eyes, heaven.dark)
 		lamps.update(STEP, eyes)
 		boards.update(STEP / 5, camera, heaven.dark)
@@ -66,7 +66,7 @@ func _ready() -> void:
 func _init() -> void: set_process(false)
 
 func _process(seconds: float) -> void:
-	heaven.update(seconds, eyes, camera)
+	SharedTime.exact += seconds; heaven.update(seconds, eyes, camera)
 	things.update(seconds, camera, eyes, heaven.dark)
 	lamps.update(seconds, eyes)
 	var began := Time.get_ticks_usec()

@@ -16,7 +16,6 @@ const FIRST := 0.5
 const ALL := 0.95
 const PRIORITY := 15
 
-var time := 0.0
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
@@ -47,12 +46,11 @@ func settle(flowers: PackedVector3Array, land: Land = null) -> void:
 static func near(flower: Vector3, random: PawRandom) -> Vector3:
 	return flower + Vector3(random.between(-AROUND, AROUND), 0, random.between(-AROUND, AROUND))
 
-func update(seconds: float, dark: float, share := 1.0) -> void:
-	time += seconds
+func update(dark: float, share := 1.0) -> void:
 	var out := smoothstep(FIRST, ALL, dark)
 	visible = out > 0 and share > 0
 	if not visible: return
 	multimesh.visible_instance_count = ceili(COUNT * share)
 	var material: ShaderMaterial = material_override
-	material.set_shader_parameter("time", time)
+	material.set_shader_parameter("time", SharedTime.short())
 	material.set_shader_parameter("strength", out)

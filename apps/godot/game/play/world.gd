@@ -362,6 +362,7 @@ static func _vector(at: Dictionary) -> Vector3: return Vector3(at.x, at.y, at.z)
 
 func _be_welcomed(event: Dictionary) -> void:
 	_clear_others()
+	heaven.arrive()
 	for part: Object in [me.angler, me.skewer, me.thrower]: part.stop()
 	snowballs.clear()
 	everyone.erase(session.was_you)
@@ -544,6 +545,7 @@ func _process(delta: float) -> void:
 	var seconds := minf(LONGEST_FRAME, delta)
 	FrameReport.start()
 	var now := ServerClock.here()
+	SharedTime.follow(session.now(), seconds)
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit: controls.type()
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")

@@ -56,7 +56,7 @@ func _ready() -> void:
 	print("things made in %d ms" % (Time.get_ticks_msec() - began))
 	things.melts = nature.melt
 	for i in roundi(SETTLES / STEP):
-		heaven.update(STEP, eyes, camera)
+		SharedTime.exact += STEP; heaven.update(STEP, eyes, camera)
 		lamps.update(STEP, eyes)
 	if spec.has("then"):
 		await get_tree().create_timer(CHANGES).timeout
@@ -81,7 +81,7 @@ func _process(seconds: float) -> void:
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), spent / 90000.0])
 
 func _turn(seconds: float) -> void:
-	heaven.update(seconds, eyes, camera)
+	SharedTime.exact += seconds; heaven.update(seconds, eyes, camera)
 	if not is_bare: nature.update(seconds, {}, camera, eyes, heaven.weather_now)
 	for i in tails.size(): tails[i].age = Shot.spec.tails[i][3]
 	var began := Time.get_ticks_usec()

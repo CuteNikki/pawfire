@@ -48,14 +48,16 @@ var footprints: Footprints
 var ground_at := func(_pose: Pose) -> StringName: return &"sand"
 # How dry the ground is, from 0 to 1
 var dry := 1.0
-var air_time := 0.0
+# Its own clock, in seconds, for how old prints are
+var time := 0.0
 var seen: Dictionary[Variant, Seen] = {}
 
 func _init(its_particles: Particles) -> void: particles = its_particles
 
 func follow(walkers: Dictionary, eyes: Vector3, seconds: float, heaven: Heaven) -> void:
 	dry = 1.0 - heaven.weather_now.wetness
-	air_time = heaven.time
+	time += seconds
+	if footprints: footprints.tell(time)
 	for id: Variant in seen.keys(): if not walkers.has(id): seen.erase(id)
 	if seconds <= 0: return
 	for id: Variant in walkers:
@@ -108,7 +110,7 @@ func walk(id: Variant, pose: Pose, at: Vector3, last: Seen, falls: float, walker
 func leave_print(pose: Pose, at: Vector3, side: int) -> void:
 	if not footprints: return
 	var ground: StringName = ground_at.call(pose)
-	if ground: footprints.leave(at, pose.yaw, ground, side, air_time)
+	if ground: footprints.leave(at, pose.yaw, ground, side, time)
 
 # What comes off plants, and fallen leaves, when someone moves through them
 func brush(id: Variant, pose: Pose, at: Vector3) -> void:
