@@ -14,13 +14,16 @@ const IN_SNOW := 0.25
 const CALMER := 0.35
 
 static var strength := 0.0
+# The same without less motion, for what has to land in the same spot on every screen
+static var whole := 0.0
 
 # Once a frame, by the sky
 static func follow(weather: WeatherNow) -> void:
-	strength = weather.wind * (1.0 + weather.snow * weather.wind * IN_SNOW) * (CALMER if WeatherNow.less_motion else 1.0)
+	whole = weather.wind * (1.0 + weather.snow * weather.wind * IN_SNOW)
+	strength = whole * (CALMER if WeatherNow.less_motion else 1.0)
 
-static func gust_at(place: Vector3) -> float:
-	var time := SharedTime.short()
+# `time` is on the clock of `SharedTime.short`
+static func gust_at(place: Vector3, time := SharedTime.short()) -> float:
 	var along := place.x * WAY.x + place.z * WAY.y
 	var across := place.z * WAY.x - place.x * WAY.y
 	var front := sin(along * 0.16 - time * 1467.0 * A_ROUND + sin(across * 0.07 + time * 126.0 * A_ROUND) * 1.4)
@@ -29,5 +32,8 @@ static func gust_at(place: Vector3) -> float:
 	return clampf(0.5 + front * 0.28 + lull * 0.17 + eddy * 0.1, 0.0, 1.0)
 
 static func blows_at(place: Vector3) -> float: return strength * (0.3 + 1.2 * gust_at(place))
+
+# What blew, or will blow, at a moment on the clock of `SharedTime.exact`, whatever the settings say
+static func blew_at(place: Vector3, moment: float) -> float: return whole * (0.3 + 1.2 * gust_at(place, fposmod(moment, SharedTime.STARTS_OVER)))
 
 static func at(place: Vector3) -> Vector2: return WAY * blows_at(place)
