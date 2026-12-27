@@ -24,7 +24,7 @@ static func say_line(key: int, from: String, title: String, text: String, tone :
 	var state := UiState.the
 	var who := {}
 	for id: String in state.players: if state.players[id].name == from: who = { name = from, player = id, look = state.players[id].look }
-	return { key = key, from = who, who = {}, title = title, parts = Mentions.split(text, state.players.values()), tone = tone }
+	return { key = key, at = Time.get_ticks_msec(), from = who, who = {}, title = title, parts = Mentions.split(text, state.players.values()), tone = tone }
 
 func fill(account: String, phase: String) -> void:
 	var state := UiState.the
@@ -75,10 +75,10 @@ func fill(account: String, phase: String) -> void:
 		say_line(1, "Mochi", "", "Hello everyone! Who wants to go fishing?"),
 		say_line(2, "Mochi", "", "The dock by the lighthouse is free"),
 		say_line(3, "Biscuit", "", "Me! Wait for me @Mochi"),
-		{ key = 4, from = {}, who = { name = "Juniper with a long name", player = "p4", look = bear }, title = "", parts = Mentions.with_name("{name} joined", "Juniper with a long name"), tone = "joined" },
+		{ key = 4, at = Time.get_ticks_msec(), from = {}, who = { name = "Juniper with a long name", player = "p4", look = bear }, title = "", parts = Mentions.with_name("{name} joined", "Juniper with a long name"), tone = "joined" },
 		say_line(5, "Mochi", "whispers to you", "I found a goldfish", "whisper"),
 		say_line(6, "Biscuit", "to the party", "Shall we make some food later?", "party"),
-		{ key = 7, from = {}, who = {}, title = "", parts = [{ text = "Nobody here and no friend of yours has that name", mention = false }], tone = "error" },
+		{ key = 7, at = Time.get_ticks_msec(), from = {}, who = {}, title = "", parts = [{ text = "Nobody here and no friend of yours has that name", mention = false }], tone = "error" },
 	] })
 
 func join(target: Dictionary) -> void:
