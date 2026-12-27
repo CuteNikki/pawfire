@@ -372,6 +372,9 @@ func have_help_with_a_camp() -> void:
 	bee.change_details(about.merged({ name = "Cosiest corner", seed = 5, size = 2, isPublic = false }, true))
 	await until(func() -> bool: return ada.camp.about.name == "Cosiest corner", "another name")
 	is_equal(ada.camp.about, about.merged({ name = "Cosiest corner" }, true), "and nothing else")
+	# Changing something back hides nothing
+	for its_name: String in ["Something rude", "Cosiest corner"]: bee.change_details(ada.camp.about.merged({ name = its_name }, true))
+	await create_timer(0.3).timeout
 	bee.camp_team.send_out(ada.you, "Ada", true)
 	await says(bee, "Ada looks after this camp too")
 	bee.camp_team.send_out(cat.you, "Cat", false)
@@ -394,7 +397,9 @@ func have_help_with_a_camp() -> void:
 	is_equal(past.slice(0, 5).map(func(event: Dictionary) -> Array: return [event.by.name, HistoryWords.camp_event(event)]), [
 		["Bee", "Let Cat, a guest in again"], ["Bee", "Kept out Cat, a guest"], ["Bee", "Sent out Cat, a guest"], ["Bee", "Changed the camp"], ["Ada", "Made Bee a camp moderator"],
 	], "who did what")
-	is_true(["Name", about.name, "Cosiest corner"] in past[3].edits.map(HistoryWords.edit), "with what it was before")
+	is_equal(past[3].edits.map(HistoryWords.edit).filter(func(words: Array) -> bool: return words[0] == "Name"), [
+		["Name", about.name, "Cosiest corner"], ["Name", "Cosiest corner", "Something rude"], ["Name", "Something rude", "Cosiest corner"],
+	], "with what it was before, also what was changed back")
 	is_equal((await bee.camp_team.read_history(about.code)).events, past, "the same for her")
 	var before: String = past[1].id
 	is_equal((await ada.camp_team.read_history(CampTeamCalls.OWN, before)).events, past.slice(2), "and what was before something")

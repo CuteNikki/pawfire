@@ -7,7 +7,7 @@ const { CampStore } = await import(`${source}/camps/camp-store.ts`);
 const { ModerationStore } = await import(`${source}/moderation/moderation-store.ts`);
 const { CampHistory } = await import(`${source}/camps/camp-history.ts`);
 const { Doors } = await import(`${source}/moderation/kept-out.ts`);
-const { parsePrivacy, newCode, isBan, joinEdits, STAFF_ACTIONS } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
+const { parsePrivacy, newCode, isBan, STAFF_ACTIONS } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
 
 const newId = () => Bun.randomUUIDv7();
 const accounts = new Map<string, any>();
@@ -141,9 +141,8 @@ Object.assign(CampHistory.prototype, {
   async add(camp: string, { action, by, about, edits = [] }: any) {
     const last = campEvents[0];
     const isGoingOn = action === 'edit' && last?.camp === camp && last.action === 'edit' && last.account === by;
-    if (isGoingOn) last.edits = joinEdits(last.edits, edits);
+    if (isGoingOn) last.edits = [...last.edits, ...edits];
     else campEvents.unshift({ id: newId(), camp, at: Date.now(), action, account: by, about, edits });
-    if (isGoingOn && !last.edits.length) campEvents.shift();
   },
   async list(camp: string, before: string | null) {
     const found = campEvents.filter((one) => one.camp === camp && (!before || one.id < before)).map(({ id, at, action, account, about, edits }) => ({
