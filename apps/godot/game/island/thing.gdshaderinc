@@ -76,7 +76,7 @@ varying flat int kind;
 #include "res://game/sky/wind.gdshaderinc"
 global uniform float air_time;
 varying vec2 spot;
-// Where a spot of the cloth is, seen from the tent, which way the tent is turned, and how hard it blows there
+// Where a spot of the cloth is, seen from the tent, which way the tent is turned, and how hard it blows there for its shade
 varying vec2 hangs;
 varying flat vec3 hung;
 
@@ -90,6 +90,8 @@ const int LINE_TENT = 8;
 const float BILLOWS = 0.13;
 const float RIPPLES = 0.05;
 const float TREMBLES = 0.03;
+// On calm days nobody could tell how it bulges by its shade, so it isn't worked out up to here
+const float UNSEEN = 0.25;
 // How much further away the lines of blown cloth are than they look, in metres: they have fewer corners than the cloth, and would
 // come through it between them
 const float LINES_BEHIND = 0.09;
@@ -184,7 +186,7 @@ void vertex() {
 			if (kind == LINE_TENT) behind = LINES_BEHIND * blow * sqrt(max(loose_at(at), 0.0));
 			if (kind == CLOTHS) {
 				hangs = VERTEX.xz;
-				hung = vec3(normalize(MODEL_MATRIX[0].xz), blow);
+				hung = vec3(normalize(MODEL_MATRIX[0].xz), max(blow - UNSEEN, 0.0));
 			}
 		}
 	}
