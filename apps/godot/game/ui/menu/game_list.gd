@@ -32,5 +32,6 @@ func render() -> Variant:
 			MenuLists.account(props.open) if state.account else null,
 			MenuEntries.footer_entry(&"flame-kindling", "Back to the fire", respawn),
 			MenuEntries.footer_entry(&"log-out", "Leave the camp", Ui.game.leave),
+			MenuLists.quit(),
 		]),
 	], 12 if Ui.is_small() else 20), MenuLists.refresh()]

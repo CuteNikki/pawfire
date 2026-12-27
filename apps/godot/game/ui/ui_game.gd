@@ -18,6 +18,8 @@ func join(_target: Dictionary) -> void: pass
 func move(_target: Dictionary) -> void: pass
 func leave() -> void: pass
 func respawn() -> void: pass
+# Only programs can: browsers have their own way
+func quit() -> void: pass
 
 # --- Camps
 # Reads UiState.camps again

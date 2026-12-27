@@ -42,4 +42,14 @@ static func account(open: Callable) -> Dictionary:
 	var person: String = UiState.the.person.get("name", "")
 	return MenuEntries.footer_entry(H.of(PersonPicture, { &"side": 24 if Ui.is_small() else 32 }), "Sign in with Discord" if UiState.the.is_guest() else person if person else "Account", open.bind(&"account"), { &"mark": &"account" })
 
+static func quit() -> Variant: return MenuEntries.footer_entry(&"power", "Quit the game", Ui.game.quit) if WindowMode.can_change() else null
+
+# At the end of the menu that the game opens with, on one line
+static func account_and_quit(open: Callable) -> Variant:
+	const QUIT_WIDE := 104
+	var there := UiState.the.account != &""
+	if not WindowMode.can_change(): return account(open) if there else null
+	if not there: return quit()
+	return H.row([account(open), H.button("Quit", &"FooterEntry", Ui.game.quit, { &"icon": &"power", &"least": Vector2(QUIT_WIDE, 44) })], 4, { &"size_flags_horizontal": H.FILL })
+
 static func refresh() -> Array: return [H.every(REFRESH, Ui.game.read_camps), H.every(REFRESH, Ui.game.read_friends)]

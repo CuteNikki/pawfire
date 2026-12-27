@@ -88,6 +88,7 @@ func leave() -> void:
 	print("asked: leave")
 	UiState.the.change({ &"phase": &"menu", &"players": {}, &"camp": {} })
 func respawn() -> void: print("asked: respawn")
+func quit() -> void: print("asked: quit")
 func move(target: Dictionary) -> void: print("asked: move ", target)
 func sign_in() -> void: print("asked: sign in")
 func say(text: String) -> void:

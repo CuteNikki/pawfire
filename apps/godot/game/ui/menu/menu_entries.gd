@@ -49,16 +49,22 @@ static func _dot(across: int, down: int) -> Dictionary: return H.panel(&"Dot", n
 
 # In columns, as many as there's room for. One left over takes all of its line.
 static func entries(children: Array, columns: int) -> Dictionary:
-	var gap := 6 if Ui.is_tiny() else 8
 	var shown := children.filter(func(one: Variant) -> bool: return one != null)
 	for one: Dictionary in shown: one.set[&"least"] = Vector2(0, _high(columns))
+	return _in_columns(shown, columns, 6 if Ui.is_tiny() else 8)
+
+static func _in_columns(children: Array, columns: int, gap: int) -> Dictionary:
 	var rows: Array = []
-	for i in range(0, shown.size(), columns): rows.append(H.row(shown.slice(i, i + columns), gap))
+	for i in range(0, children.size(), columns): rows.append(H.row(children.slice(i, i + columns), gap))
 	return H.column(rows, gap)
 
 # Below the rest, for what isn't about the game. At the very end of a page that's higher than what's on it.
-static func footer(children: Variant, is_last := false) -> Dictionary:
-	return H.column([H.line(), H.row(children, 4) if Ui.is_small() and not Ui.size.x < 640 else H.column(children, 4)], 8 if Ui.is_small() else 16, { &"size_flags_vertical": Control.SIZE_EXPAND | Control.SIZE_SHRINK_END } if is_last else {})
+static func footer(children: Array, is_last := false) -> Dictionary:
+	var shown := children.filter(func(one: Variant) -> bool: return one != null)
+	# More than three of them would be too high for a usual window
+	const HIGH := 3
+	var columns := 2 if shown.size() > HIGH and not Ui.is_small() else 1
+	return H.column([H.line(), H.row(shown, 4) if Ui.is_small() and not Ui.size.x < 640 else _in_columns(shown, columns, 4)], 8 if Ui.is_small() else 16, { &"size_flags_vertical": Control.SIZE_EXPAND | Control.SIZE_SHRINK_END } if is_last else {})
 
 static func footer_entry(icon: Variant, title: String, on_press: Callable, more := {}) -> Dictionary:
 	return H.button("", &"FooterEntry", on_press, { &"least": Vector2(0, 44), &"mark": more.get(&"mark", &""), &"size_flags_horizontal": H.FILL, &"accessibility_name": title }, H.row([
