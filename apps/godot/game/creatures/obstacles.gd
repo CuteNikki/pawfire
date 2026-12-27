@@ -4,7 +4,8 @@ extends RefCounted
 # lanterns, docks, hot springs, and what stands there at any holiday, all year, so that their ways are the same in every season.
 # `Outlines` has how far each of them reaches at every height, from the shapes that are drawn.
 #
-#   var obstacles := Obstacles.new(land, extras, nature.growing.bushes())
+#   var obstacles := Obstacles.new(land)
+#   await obstacles.gather(extras, nature.growing.bushes(), pause)
 #   obstacles.is_open(spot, margin)            # whether nothing is within so many metres of a spot
 #   obstacles.is_way_open(from, to, margin)    # the same for all of a straight way. Closer to its ends it may be narrower.
 #   obstacles.out_of(spot, margin)             # how to get out of what is there, or no way at all
@@ -74,11 +75,14 @@ var land: Land
 var bodies: Array[Thing] = []
 var _squares: Dictionary[Vector2i, Array] = {}
 
-# `bushes` are where they grow, and in w how big they are
-func _init(its_land: Land, extras: Extras, bushes := PackedVector4Array()) -> void:
+func _init(its_land: Land) -> void:
 	land = its_land
 	if not outlines: outlines = load("res://made/creatures/outlines.res")
-	for prop in land.props: _add_prop(prop)
+
+func gather(extras: Extras, bushes: Array[Prop], pause: Pause) -> void:
+	for prop: Prop in land.props + bushes:
+		_add_prop(prop)
+		if pause.is_due(): await pause.over()
 	var known: Array[Prop] = []
 	if extras:
 		for season: StringName in Decorations.FESTIVITIES:
@@ -87,7 +91,7 @@ func _init(its_land: Land, extras: Extras, bushes := PackedVector4Array()) -> vo
 				if prop.shape > 0 or known.has(prop): continue
 				known.append(prop)
 				_add_prop(prop)
-	for bush in bushes: _add(&"bush", Vector3(bush.x, bush.y, bush.z), 0, bush.w)
+		if pause.is_due(): await pause.over()
 	if land.winter: _add_wires()
 	for spring in land.springs: _add_water(spring)
 

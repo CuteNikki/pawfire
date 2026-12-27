@@ -64,7 +64,7 @@ var flowers: PackedVector3Array:
 		flower_map = FlowerMap.new(value)
 		if is_made: _plan_again()
 var log_top := Callable()
-var bushes := PackedVector4Array()
+var bushes: Array[Prop] = []
 # What they get around
 var obstacles: Obstacles
 var is_made := false
@@ -101,8 +101,8 @@ func _init() -> void:
 func make(its_land: Land, milliseconds := WORKS) -> void:
 	land = its_land
 	var pause := Pause.new(milliseconds)
-	obstacles = Obstacles.new(land, Extras.new(land), bushes)
-	if pause.is_due(): await pause.over()
+	obstacles = Obstacles.new(land)
+	await obstacles.gather(Extras.new(land), bushes, pause)
 	await _settle(dragonflies, dragonflies.plan, Dragonflies.TINTS, pause)
 	await _settle(all_birds, all_birds.plan.bind(pause), Birds.TINTS, pause)
 	var climbed := land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"log" or prop.kind == &"rock")

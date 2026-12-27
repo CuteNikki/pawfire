@@ -51,6 +51,8 @@ const LAVENDER_TINTS: Array[String] = ["#ffffff", "#e2ecff", "#ffe4fb"]
 const TULIPS: Array[String] = ["#f2596b", "#ffb84d", "#ff9dbb", "#fff3e2", "#b98ae0"]
 const ROSES: Array[String] = ["#ffffff", "#ffdbe4", "#f3c3d6"]
 const BUSHES := { &"bush": ["#3c8752", "#86c96c"], &"berries": ["#2f7350", "#6bb36a"] }
+# How far a bush reaches, and how high up the middle of its leaves is, in metres
+const BUSH := Vector2(0.5, 0.4)
 const PEBBLE_COLORS: Array[String] = ["#a9adb2", "#c5b8a4", "#8e9299", "#d8cbb4"]
 const SHELLS: Array[String] = ["#ffe3d3", "#fbc9c4", "#fff6ea", "#e8d3ec"]
 const STARS: Array[String] = ["#f28a5c", "#ec6f73", "#f2b45c"]
@@ -74,6 +76,8 @@ class Kind:
 	var loose: StringName
 	var tops := PackedVector3Array()
 	var reaches := PackedFloat32Array()
+	# Only for bushes: which way each is turned
+	var turns := PackedFloat32Array()
 	var picks := PackedByteArray()
 	# The colors of what falls off, for each pick
 	var colors: Array = []
@@ -219,7 +223,8 @@ func _bushes(name: StringName, taken: Array[Beds.Bed]) -> void:
 		if y < 1 or not is_free(x, z, 0.6, 3.4) or not room.take(x, z, 0.6 * scale): return
 		var turn := random.next() * TAU
 		kind.crowd.add(x, y, z, turn, scale, Color.WHITE * random.between(0.9, 1.06))
-		_rustles(kind, Vector3(x, y + 0.4 * scale, z), 0.5 * scale))
+		kind.turns.append(turn)
+		_rustles(kind, Vector3(x, y + BUSH.y * scale, z), BUSH.x * scale))
 
 func _rustles(kind: Kind, top: Vector3, reach := 0.0, pick := 0) -> void:
 	kind.tops.append(top)
@@ -618,15 +623,14 @@ func _collect() -> void:
 	if blooming: flowers = blooming
 	if always: shared_flowers = always
 
-# Where all of the bushes are, and how big they are in w. The same whatever the settings are.
-func bushes() -> PackedVector4Array:
-	var found := PackedVector4Array()
+# All of the bushes. The same whatever the settings are.
+func bushes() -> Array[Prop]:
+	var found: Array[Prop] = []
 	for kind in kinds:
-		if kind.loose != &"leaf": continue
-		for i in kind.tops.size():
-			var scale := kind.reaches[i] / 0.5
+		for i in kind.turns.size():
 			var top := kind.tops[i]
-			found.append(Vector4(top.x, top.y - 0.4 * scale, top.z, scale))
+			var scale := kind.reaches[i] / BUSH.x
+			found.append(Prop.make(kind.name, top.x, top.y - BUSH.y * scale, top.z, kind.reaches[i], kind.turns[i], scale))
 	return found
 
 # What rustles when it's touched, close to a spot
