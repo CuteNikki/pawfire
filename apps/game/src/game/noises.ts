@@ -49,15 +49,12 @@ const BELL = { from: 1.2, loudest: 15, apart: 0.3, shaken: 0.13 };
 
 /** What there is to hear of a snowball. */
 const SNOW_SOUNDS = {
-  scoop: [{ name: 'snow', volume: 0.8, pitch: 0.95 }],
-  press: [{ name: 'snow', volume: 0.5, pitch: 1.3 }],
-  throw: [{ name: 'clothes', volume: 0.9, pitch: 1.3 }],
-  breaks: [{ name: 'snow', volume: 1, pitch: 0.75 }],
-  hits: [
-    { name: 'snow', volume: 1.2, pitch: 0.8 },
-    { name: 'landing', volume: 0.5, pitch: 1.3 },
-  ],
-} as const satisfies Record<string, readonly ({ name: SoundName } & HowToPlay)[]>;
+  scoop: 'snowScoop',
+  press: 'snowPress',
+  throw: 'snowThrow',
+  breaks: 'snowBreaks',
+  hits: 'snowHits',
+} as const satisfies Record<string, SoundName>;
 
 /** A piece is put down on a board, on another one, or falls into its place. */
 const PIECES = {
@@ -170,7 +167,7 @@ export class Noises {
 
   /** Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on someone or on something. */
   snow(place: Place, what: keyof typeof SNOW_SOUNDS) {
-    for (const { name, ...how } of SNOW_SOUNDS[what]) this.at(place, name, REACH.usual, how);
+    this.at(place, SNOW_SOUNDS[what]);
   }
 
   piece(at: Place, how: keyof typeof PIECES) {
