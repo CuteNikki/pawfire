@@ -40,6 +40,8 @@ var land: Land
 var _maps: GroundMaps
 var _ground := ColorRect.new()
 var _things := Node2D.new()
+# How many pixels a metre is. Everything is drawn in pixels, as edges are only smooth over one of them then.
+var _share := 1.0
 
 func _init(its_land: Land, maps: GroundMaps = null) -> void:
 	land = its_land
@@ -54,8 +56,9 @@ func _init(its_land: Land, maps: GroundMaps = null) -> void:
 func _fit(pixels: int) -> void:
 	size = Vector2i(pixels, pixels)
 	_ground.size = size
-	var share := pixels / (land.half * 2)
-	_things.transform = Transform2D(Vector2(share, 0), Vector2(0, share), Vector2(size) / 2.0)
+	_share = pixels / (land.half * 2)
+	_things.position = Vector2(size) / 2.0
+	_things.queue_redraw()
 
 # Draws it once more, sharp enough to get closer to
 func sharpen(on: bool) -> void:
@@ -121,18 +124,25 @@ func make() -> void:
 	_ground.material = paint
 	render_target_update_mode = UPDATE_ONCE
 
-# --- In metres, around the fire
+# --- Given in metres, around the fire
 
 static func _flat(at: Point) -> Vector2: return Vector2(at.x, at.z)
 
 func _round(at: Vector2, radius: float, colors: Array) -> void:
-	_things.draw_circle(at, radius, colors[0])
-	_things.draw_circle(at - Vector2(0.22, 0.26) * radius, radius * 0.62, colors[1])
+	_disc(at, radius, colors[0])
+	_disc(at - Vector2(0.22, 0.26) * radius, radius * 0.62, colors[1])
+
+func _disc(at: Vector2, radius: float, color: Color) -> void: _things.draw_circle(at * _share, radius * _share, color, true, -1, true)
+
+func _box(from: Vector2, room: Vector2, color: Color) -> void: _things.draw_rect(Rect2(from * _share, room * _share), color, true, -1, true)
+
+# Has everything be seen from there, until it's back at the fire
+func _stand(at := Vector2.ZERO, turned := 0.0) -> void: _things.draw_set_transform(at * _share, turned)
 
 # From one end to the other, as wide as it is
 func _bar(from: Vector2, to: Vector2, wide: float, color: Color, is_round := true) -> void:
-	_things.draw_line(from, to, color, wide)
-	if is_round: for end: Vector2 in [from, to]: _things.draw_circle(end, wide / 2, color)
+	_things.draw_line(from * _share, to * _share, color, wide * _share, true)
+	if is_round: for end: Vector2 in [from, to]: _disc(end, wide / 2, color)
 
 func _draw_things() -> void:
 	for deck in land.decks:
@@ -154,26 +164,27 @@ func _draw_things() -> void:
 					_bar(ends[0], ends[1], 2.4, WOOD[0])
 					_bar(ends[0], ends[1], 1.2, WOOD[1])
 				&"tent":
-					_things.draw_set_transform(at, -prop.rotation)
-					_things.draw_rect(Rect2(-1.8, -1.9, 3.6, 3.8), TENT[1])
-					_things.draw_rect(Rect2(-0.3, -1.9, 0.6, 3.8), TENT[0])
+					_stand(at, -prop.rotation)
+					_box(Vector2(-1.8, -1.9), Vector2(3.6, 3.8), TENT[1])
+					_box(Vector2(-0.3, -1.9), Vector2(0.6, 3.8), TENT[0])
 				&"shelter": _draw_roof(prop)
-			_things.draw_set_transform(Vector2.ZERO)
+			_stand()
 
 func _draw_roof(prop: Prop) -> void:
 	var kind: StringName = Shelters.NAMES[prop.shape]
 	var roof: Dictionary = Shelters.KINDS[prop.shape].roof
 	var colors: Array = ROOFS[kind]
-	_things.draw_set_transform(_flat(prop), -prop.rotation)
+	_stand(_flat(prop), -prop.rotation)
 	# One half of it, and then the other one
 	if roof.falls == &"around":
-		_things.draw_circle(Vector2.ZERO, roof.half, colors[0])
+		_disc(Vector2.ZERO, roof.half, colors[0])
 		var points := PackedVector2Array()
-		for i in 25: points.append(Vector2.from_angle(PI + PI * i / 24) * Vector2(roof.half, roof.depth))
+		for i in 25: points.append(Vector2.from_angle(PI + PI * i / 24) * Vector2(roof.half, roof.depth) * _share)
 		_things.draw_colored_polygon(points, colors[1])
+		_things.draw_polyline(points, colors[1], 1, true)
 	elif roof.falls == &"sides":
-		_things.draw_rect(Rect2(0, -roof.depth, roof.half, roof.depth * 2), colors[0])
-		_things.draw_rect(Rect2(-roof.half, -roof.depth, roof.half, roof.depth * 2), colors[1])
+		_box(Vector2(0, -roof.depth), Vector2(roof.half, roof.depth * 2), colors[0])
+		_box(Vector2(-roof.half, -roof.depth), Vector2(roof.half, roof.depth * 2), colors[1])
 	else:
-		_things.draw_rect(Rect2(-roof.half, 0, roof.half * 2, roof.depth), colors[0])
-		_things.draw_rect(Rect2(-roof.half, -roof.depth, roof.half * 2, roof.depth), colors[1])
+		_box(Vector2(-roof.half, 0), Vector2(roof.half * 2, roof.depth), colors[0])
+		_box(Vector2(-roof.half, -roof.depth), Vector2(roof.half * 2, roof.depth), colors[1])

@@ -8,7 +8,7 @@ const FAR := Color("#3a89ab")
 var compares := false:
 	set(next):
 		compares = next
-		queue_redraw()
+		_inner.queue_redraw()
 # { size, seed }
 var island := {}:
 	set(next):
@@ -19,6 +19,8 @@ var island := {}:
 var is_square := true
 
 var _picture: Texture2D
+# Drawn within the round corners of this
+var _inner := Control.new()
 var _half := 0.0
 
 static func of(size: Variant, seed: Variant, more := {}) -> Dictionary: return H.of(IslandPicture, { &"island": { size = str(size), seed = int(seed) } }.merged(more))
@@ -26,7 +28,11 @@ static func of(size: Variant, seed: Variant, more := {}) -> Dictionary: return H
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size_flags_horizontal = SIZE_EXPAND_FILL
-	clip_contents = true
+	clip_children = CLIP_CHILDREN_ONLY
+	_inner.mouse_filter = MOUSE_FILTER_IGNORE
+	_inner.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_inner.draw.connect(_draw_inner)
+	add_child(_inner)
 	accessibility_name = "The island from above"
 	resized.connect(func() -> void: if is_square: custom_minimum_size.y = size.x)
 
@@ -38,16 +44,21 @@ func _ask() -> void:
 		modulate.a = 1
 		_picture = picture
 		_half = Land.PLANS[StringName(island.size)].half
-	queue_redraw()
+	_inner.queue_redraw()
 
+# What can be seen of it. On the page of the map, that has the round corners.
 func _draw() -> void:
+	var corner := UiTheme.RADIUS_LARGE if is_square else 0
+	draw_style_box(UiTheme.box(Color.WHITE, corner), Rect2(Vector2.ZERO, size))
+
+func _draw_inner() -> void:
 	var all := Rect2(Vector2.ZERO, size)
 	if not _picture:
-		draw_style_box(UiTheme.box(Ui.color(&"muted"), UiTheme.RADIUS_LARGE), all)
+		_inner.draw_rect(all, Ui.color(&"muted"))
 		return
 	if not compares:
-		draw_texture_rect(_picture, all, false)
+		_inner.draw_texture_rect(_picture, all, false)
 		return
-	draw_rect(all, FAR)
+	_inner.draw_rect(all, FAR)
 	var side := size * _half / Land.WIDEST
-	draw_texture_rect(_picture, Rect2((size - side) / 2, side), false)
+	_inner.draw_texture_rect(_picture, Rect2((size - side) / 2, side), false)

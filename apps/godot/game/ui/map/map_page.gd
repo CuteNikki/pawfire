@@ -46,7 +46,9 @@ var _named_width := 0.0
 func _init() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_IGNORE
-	_frame.clip_contents = true
+	# Whatever is in it ends at its round corners
+	_frame.clip_children = CLIP_CHILDREN_ONLY
+	_frame.draw.connect(func() -> void: _frame.draw_style_box(UiTheme.box(Color.WHITE, UiTheme.RADIUS_LARGE), Rect2(Vector2.ZERO, _frame.size)))
 	_frame.gui_input.connect(_look)
 	add_child(_frame)
 	_map.is_square = false
