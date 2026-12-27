@@ -4,10 +4,12 @@ extends RefCounted
 # `update` hears the rest from what everyone does. Feet are `at`, a Vector3, and `ground` is what `Footing.felt_at` says: 'grass',
 # 'dirt', 'sand', 'wetSand', 'snow', 'wood', 'stone', 'puddle', or nothing on cloth.
 
-# From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, and of a torch
+# From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, of a snowball that
+# lands, which is about 17 metres from whoever threw it, and of a torch
 const STEPS := 13.0
 const USUAL := 18.0
 const SPLASH := 28.0
+const SNOWBALL := 28.0
 const TORCH := 7.0
 # How loud someone's own steps are next to those of others, as they hear them all the time
 const OWN := 0.75
@@ -94,7 +96,7 @@ func jump_in(at: Vector3, depth: float, strength: float) -> void:
 
 # Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on something or on someone: see SNOW_SOUNDS
 func snow(at: Vector3, what: StringName) -> void:
-	Sounds.play_at(SNOW_SOUNDS[what], at, USUAL)
+	Sounds.play_at(SNOW_SOUNDS[what], at, SNOWBALL if what == &"breaks" or what == &"hits" else USUAL)
 
 # On a board: 'put', 'takes' or 'falls'
 func piece(at: Vector3, how: StringName) -> void: Sounds.play_at(&"wood", at, STEPS, PIECES[how][0], PIECES[how][1])
