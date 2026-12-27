@@ -21,6 +21,7 @@ const ROCKETS_BACK := 6
 
 var happenings: Happenings
 var wildlife: Wildlife
+var surroundings: Surroundings
 var _people: Dictionary
 var _camp: CampNow
 var _weather := ""
@@ -33,13 +34,14 @@ func _init(its_happenings: Happenings, camp: CampNow, people: Dictionary) -> voi
 	_camp = camp
 	_people = people
 	wildlife = Wildlife.new(camp)
+	surroundings = Surroundings.new(camp, people, wildlife)
 
 
 # Someone comes to the camp. Also for whoever comes themselves, as others look at them.
 func arrive(id: String, now: float) -> void:
 	var find := func(one: Avatar) -> Variant:
 		var them: Avatar = _people.get(id)
-		return _head(them) if them and them != one else null
+		return head(them) if them and them != one else null
 	happenings.happen(&"arrives", "arrives " + id, now / 1000.0, find, _people)
 
 
@@ -57,15 +59,11 @@ func update(seconds: float, now: float, decorations: Decorations) -> void:
 	_change_weather(now)
 	for one in wildlife.scared(_people, now / 1000.0): _fly_up(one)
 	var is_clear := _camp.is_clear()
-	_show(&"ghost", wildlife.ghosts != null, _find_ghost)
-	_show(&"butterfly", true, _find_butterfly)
-	_show(&"fireworks", _camp.season == "newyear" and _camp.dark > FIREWORKS_SEEN and is_clear, _find_rocket)
-	_show(&"aurora", _camp.aurora > AURORA_SEEN and is_clear, _find_aurora)
-
-
-func _show(kind: StringName, is_there: bool, find: Callable) -> void:
-	if is_there: happenings.shows[kind] = find
-	else: happenings.shows.erase(kind)
+	happenings.show(&"ghost", _find_ghost if wildlife.ghosts else Callable())
+	happenings.show(&"butterfly", _find_butterfly)
+	happenings.show(&"fireworks", _find_rocket if _camp.season == "newyear" and _camp.dark > FIREWORKS_SEEN and is_clear else Callable())
+	happenings.show(&"aurora", _find_aurora if _camp.aurora > AURORA_SEEN and is_clear else Callable())
+	surroundings.follow(happenings)
 
 
 func _fly_up(one: Wildlife.Flight) -> void:
@@ -90,7 +88,7 @@ func _change_weather(now: float) -> void:
 	var was: StringName = Happenings.WEATHERS.get(StringName(before), &"clears")
 	var kind: StringName = Happenings.WEATHERS.get(StringName(_weather), &"clears")
 	if was == kind: return
-	var find := func(one: Avatar) -> Variant: return null if _has_roof(one) else _from(one, one.pose.yaw, DROPS_FROM)
+	var find := func(one: Avatar) -> Variant: return null if has_roof(one) else _from(one, one.pose.yaw, DROPS_FROM)
 	happenings.happen(kind, "%s %d" % [kind, _camp.spell], minf(now, _camp.weather_since) / 1000.0, find, _people)
 
 
@@ -115,7 +113,7 @@ func _find_butterfly(one: Avatar, at: float) -> Happenings.Sight:
 
 # The last one that went up by then
 func _find_rocket(one: Avatar, at: float) -> Happenings.Sight:
-	if _has_roof(one): return null
+	if has_roof(one): return null
 	var turn := floori(at * 1000.0 / Fireworks.EVERY) - ROCKETS_AFTER
 	for back in ROCKETS_BACK:
 		var rocket := Fireworks.rocket_of(turn - back)
@@ -124,13 +122,13 @@ func _find_rocket(one: Avatar, at: float) -> Happenings.Sight:
 
 
 func _find_aurora(one: Avatar, at: float) -> Happenings.Sight:
-	if _has_roof(one): return null
+	if has_roof(one): return null
 	var way := Rounds.chance_of([one.animal.who(), "aurora", floori(at)]) * TAU
 	return Happenings.Sight.new(_from(one, way, AURORA_AT))
 
 
-static func _from(one: Avatar, way: float, far: Vector2) -> Vector3: return _head(one) + Vector3(sin(way) * far.x, far.y, cos(way) * far.x)
+static func _from(one: Avatar, way: float, far: Vector2) -> Vector3: return head(one) + Vector3(sin(way) * far.x, far.y, cos(way) * far.x)
 
-static func _head(one: Avatar) -> Vector3: return one.animal.head_place().origin
+static func head(one: Avatar) -> Vector3: return one.animal.head_place().origin
 
-static func _has_roof(one: Avatar) -> bool: return Surfaces.has_roof_above(Here.land, one.at())
+static func has_roof(one: Avatar) -> bool: return Surfaces.has_roof_above(Here.land, one.at())

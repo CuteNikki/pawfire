@@ -180,18 +180,19 @@ func _think(id: String, one: Avatar, people: Dictionary, seconds: float, looks: 
 		return null
 	if looks: _look_around(id, one, people, mind)
 	var watches := _watch(id, mind, people, seconds)
-	if _find_happening(id, one, mind, SIGHTS[mind.sight][WEIGHT] if watches else 0) or watches: return mind.notice
 	# Whoever plays looks at the board
 	var board: Variant = boards.call(id)
+	var is_busy := board != null or one.skewer.phase or one.angler.phase or one.thrower.phase
+	if _find_happening(id, one, mind, SIGHTS[mind.sight][WEIGHT] if watches else 0, is_busy) or watches: return mind.notice
 	return _with(_note(mind.notice, &"curious", board), _now) if board != null else null
 
 # What happens around someone, if it matters at least that much
-func _find_happening(id: String, one: Avatar, mind: Mind, weight: int) -> bool:
+func _find_happening(id: String, one: Avatar, mind: Mind, weight: int, is_busy: bool) -> bool:
 	if not one.pose.grounded or one.pose.speed > STILL:
 		happenings.drop(id, _now)
 		return false
 	var its := happenings.of(id, _now)
-	if not its or its.weight < weight: return false
+	if not its or its.weight < weight or (its.is_little and is_busy): return false
 	var at: Variant = its.find.call(one)
 	if at == null: return false
 	if mind.happening != its:

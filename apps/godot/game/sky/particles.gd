@@ -259,6 +259,18 @@ func kick(at: Vector3, yaw: float, speed: float) -> bool:
 static func along(yaw: float, speed: float) -> Vector3:
 	return Vector3(sin(yaw) * speed * 0.35 + randf_range(-0.5, 0.5), randf_range(1, 2.2), cos(yaw) * speed * 0.35 + randf_range(-0.5, 0.5))
 
+# Lets one go from a spot in a tree, as it is in a season
+func let_go(tree: Prop, at: Vector3, nature: StringName) -> void:
+	# The same half of them as in their shader
+	var blossoms := nature == &"spring" and (tree.kind == &"oldTree" or tree.kind == &"oak" and SeasonLook.lot_of(tree.x, tree.z) < 0.5)
+	var color: String = LEAVES[tree.kind].pick_random()
+	if blossoms: color = SeasonLook.BLOSSOM
+	elif nature == &"fall" and tree.kind != &"pine": color = SeasonLook.drawn(SeasonLook.GOLDEN if tree.kind == &"birch" else SeasonLook.FALL_LEAVES, tree.x, tree.z)
+	flake(&"petal" if blossoms else &"leaf", at, SeasonLook.linear(color), Vector3.ZERO)
+
+# Where one is so many seconds later
+static func leaf_at(from: Vector3, seconds: float) -> Vector3: return place_after(KINDS[&"leaf"], from, Vector3.ZERO, maxf(0.0, seconds))
+
 # Lets a leaf go now and then
 func shed(eyes: Vector3, nature: StringName, seconds: float) -> void:
 	if trees.is_empty(): return
@@ -276,12 +288,7 @@ func shed(eyes: Vector3, nature: StringName, seconds: float) -> void:
 		var reach: Vector2 = CROWNS[tree.kind][0]
 		var height: Vector2 = CROWNS[tree.kind][1]
 		var at := Vector3(tree.x, tree.y + randf_range(height.x, height.y) * tree.scale, tree.z) + Vector3(randf_range(reach.x, reach.y) * tree.scale, 0, 0).rotated(Vector3.UP, randf() * TAU)
-		# The same half of them as in their shader
-		var blossoms := nature == &"spring" and (tree.kind == &"oldTree" or tree.kind == &"oak" and SeasonLook.lot_of(tree.x, tree.z) < 0.5)
-		var color: String = LEAVES[tree.kind].pick_random()
-		if blossoms: color = SeasonLook.BLOSSOM
-		elif nature == &"fall" and tree.kind != &"pine": color = SeasonLook.drawn(SeasonLook.GOLDEN if tree.kind == &"birch" else SeasonLook.FALL_LEAVES, tree.x, tree.z)
-		flake(&"petal" if blossoms else &"leaf", at, SeasonLook.linear(color), Vector3.ZERO)
+		let_go(tree, at, nature)
 
 func update(seconds: float, eyes: Vector3, nature: StringName) -> void:
 	time += seconds

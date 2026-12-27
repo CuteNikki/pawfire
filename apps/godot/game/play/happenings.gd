@@ -5,12 +5,12 @@ extends RefCounted
 # whether they have an eye for it, and `Reactions` has what it looks like.
 #
 #   happenings.happen(&"bird", "bird 3 1041", since, find, people)   # once for each. `find.call(who)` is where it is for an avatar, or null.
-#   happenings.shows[&"ghost"] = see                                 # what goes on for longer: `see.call(who, at)` returns a `Sight`, or null
+#   happenings.show(&"ghost", see)                                   # what goes on for longer: `see.call(who, at)` returns a `Sight`, or null
 
 # For each kind: which share of people would react to it, and how many of those in one place do at most, from how far away, in metres,
 # how long after it, and for how long, in seconds, how much it matters next to `Awareness.SIGHTS`, and what they do about it and
 # feel, with how likely that is. What goes on for longer has `every`: each of them may look up once in so many seconds. With `later`
-# that share of them only looks because the others do.
+# that share of them only looks because the others do. What's `little` is for those with nothing else to do, and only now and then.
 const KINDS := {
 	# One takes off close by
 	&"bird": { share = 0.75, most = 4, later = 0.4, far = 9.0, after = Vector2(0.08, 0.9), lasts = Vector2(1.3, 3.2), weight = 4, ways = [
@@ -28,6 +28,34 @@ const KINDS := {
 	] },
 	&"aurora": { share = 0.35, far = INF, every = 30.0, lasts = Vector2(3.5, 8.0), weight = 2, ways = [
 		[0.75, &"", &"wonder"], [0.15, &"points", &"wonder"], [0.1, &"leans", &"glad"],
+	] },
+	# What there is around them anyway, see `Surroundings`
+	&"leaf": { share = 0.5, little = true, far = INF, every = 21.0, lasts = Vector2(2.6, 4.6), weight = 1, ways = [
+		[0.45, &"", &"wonder"], [0.3, &"feels", &"glad"], [0.25, &"", &"curious"],
+	] },
+	&"puddle": { share = 0.5, little = true, far = INF, every = 23.0, lasts = Vector2(2.2, 4.0), weight = 1, ways = [
+		[0.4, &"dips", &"glad"], [0.35, &"leans", &"curious"], [0.25, &"", &"curious"],
+	] },
+	&"sea": { share = 0.5, little = true, far = INF, every = 27.0, lasts = Vector2(3.0, 7.0), weight = 1, ways = [
+		[0.55, &"", &"wonder"], [0.25, &"", &"glad"], [0.2, &"leans", &"curious"],
+	] },
+	&"cooking": { share = 0.6, little = true, far = INF, every = 19.0, lasts = Vector2(2.4, 4.4), weight = 1, ways = [
+		[0.6, &"sniffs", &"hungry"], [0.25, &"leans", &"hungry"], [0.15, &"", &"hopeful"],
+	] },
+	&"festive": { share = 0.5, little = true, far = INF, every = 25.0, lasts = Vector2(2.4, 5.5), weight = 1, ways = [
+		[0.45, &"", &"wonder"], [0.25, &"leans", &"glad"], [0.18, &"points", &"delighted"], [0.12, &"hops", &"delighted"],
+	] },
+	&"spooky": { share = 0.5, little = true, far = INF, every = 25.0, lasts = Vector2(2.0, 4.0), weight = 1, ways = [
+		[0.4, &"", &"curious"], [0.25, &"leans", &"wonder"], [0.2, &"backs off", &"startled"], [0.15, &"hides", &"spooked"],
+	] },
+	&"firefly": { share = 0.5, little = true, far = INF, every = 22.0, lasts = Vector2(2.6, 5.0), weight = 1, ways = [
+		[0.5, &"", &"wonder"], [0.35, &"feels", &"glad"], [0.15, &"leans", &"curious"],
+	] },
+	&"sunset": { share = 0.6, little = true, far = INF, every = 34.0, lasts = Vector2(5.0, 11.0), weight = 1, ways = [
+		[0.6, &"", &"wonder"], [0.3, &"", &"glad"], [0.1, &"points", &"wonder"],
+	] },
+	&"stars": { share = 0.5, little = true, far = INF, every = 38.0, lasts = Vector2(3.5, 8.0), weight = 1, ways = [
+		[0.8, &"", &"wonder"], [0.2, &"points", &"wonder"],
 	] },
 	# Right off the beach, or further out
 	&"lightning": { share = 0.92, most = 7, later = 0.35, far = INF, after = Vector2(0.02, 0.7), lasts = Vector2(1.2, 2.8), weight = 9, ways = [
@@ -62,6 +90,8 @@ const ONE_IN := 4
 # What goes on for longer has no more than this share of those in one place looking at once, on average, and no more than so many
 const LOOKING := 0.17
 const LOOKING_MOST := 1.8
+# This much of that for what's little, as there are several of those at a time
+const LITTLE := 0.3
 # How long it takes until someone looks where the others do, in seconds
 const LATER := Vector2(1.4, 5.0)
 # Some always react to a kind of thing in the way they are, and it's up to chance otherwise
@@ -82,6 +112,7 @@ class Reaction:
 	var manner := &""
 	var feeling := &""
 	var find: Callable
+	var is_little := false
 
 # Where something is when someone looks up for it, and from then on, if it moves
 class Sight:
@@ -102,13 +133,15 @@ class Recent:
 	var known: Dictionary[String, bool] = {}
 
 # What goes on right now, by kind
-var shows: Dictionary[StringName, Callable] = {}
+var _shows: Dictionary[StringName, Callable] = {}
 # All of theirs that are still to come or go on
 var _reactions: Dictionary[String, Array] = {}
 var _recent: Array[Recent] = []
 # In which of its turns someone is for each of the shows, and how much sooner theirs begin than those of others
 var _turns: Dictionary[String, Dictionary] = {}
 var _sooner: Dictionary[String, Dictionary] = {}
+# When it's someone's turn again for any of them
+var _due: Dictionary[String, float] = {}
 
 # Something happened at `since`, on the server's clock in seconds. The key is the same for it on every screen. Who is close enough is up
 # to where it was then, which is the `spot`, or else where it can be found at first.
@@ -122,7 +155,15 @@ func happen(kind: StringName, key: String, since: float, find: Callable, people:
 	_recent.append(one)
 	_tell(one, people)
 
+# What goes on for as long as `see` is something to call
+func show(kind: StringName, see: Callable) -> void:
+	if see.is_valid() == (kind in _shows): return
+	if see: _shows[kind] = see
+	else: _shows.erase(kind)
+	_due.clear()
+
 func forget(id: String) -> void:
+	_due.erase(id)
 	_reactions.erase(id)
 	_turns.erase(id)
 	_sooner.erase(id)
@@ -150,14 +191,18 @@ func update(now: float, people: Dictionary) -> void:
 	for one: Recent in _recent: _tell(one, people)
 	if _recent and now - _recent[0].since > RECENT: _recent.pop_front()
 	for id: String in people:
+		if now < _due.get(id, 0.0): continue
 		var turns: Dictionary = _turns.get_or_add(id, {})
-		for kind: StringName in shows:
+		var due := INF
+		for kind: StringName in _shows:
 			var every: float = KINDS[kind].every
 			var sooner: float = _sooner.get_or_add(id, {}).get_or_add(kind, Rounds.chance_of([id, kind, "sooner"]))
 			var turn := floori(now / every + sooner)
+			due = minf(due, (turn + 1 - sooner) * every)
 			if turns.get(kind) == turn: continue
 			turns[kind] = turn
 			_look_up(kind, id, people, turn, (turn - sooner) * every)
+		_due[id] = due
 
 func _tell(one: Recent, people: Dictionary) -> void:
 	if one.known.size() == people.size(): return
@@ -224,10 +269,10 @@ func _look_up(kind: StringName, id: String, people: Dictionary, turn: int, begin
 	var everyone := PackedVector2Array()
 	for other: Avatar in people.values(): everyone.append(_place(other))
 	var near := _count(everyone, _place(one), everyone.size())
-	var share := minf(way.share, minf(LOOKING, LOOKING_MOST / near) * way.every / ((way.lasts.x + way.lasts.y) / 2.0))
+	var share := minf(way.share, minf(LOOKING, LOOKING_MOST / near) * (LITTLE if "little" in way else 1.0) * way.every / ((way.lasts.x + way.lasts.y) / 2.0))
 	if chance >= share: return
 	var from: float = begins + Rounds.chance_of([id, key, "after"]) * (way.every - way.lasts.y)
-	var sight: Sight = shows[kind].call(one, from)
+	var sight: Sight = _shows[kind].call(one, from)
 	if sight and chance < share * _nearness(way, one, sight.find, sight.at): _react(kind, key, id, from, sight.find, false)
 
 # Whoever only looks because of the others doesn't do more than that
@@ -240,6 +285,7 @@ func _react(kind: StringName, key: String, id: String, from: float, find: Callab
 	its.from = from
 	its.until = from + _pick(way.lasts, [id, key, "lasts"])
 	its.find = find
+	its.is_little = "little" in way
 	var is_usual := Rounds.chance_of([id, key, "usual"]) < IS_USUAL
 	var left := Rounds.chance_of([id, kind, "way"] if is_usual else [id, key, "way"])
 	for one_way: Array in way.ways:

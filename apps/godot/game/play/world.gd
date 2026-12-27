@@ -123,6 +123,7 @@ func _init(its_session: Session) -> void:
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
 	causes = Causes.new(awareness.happenings, camp_now, everyone)
+	causes.surroundings.drop = _drop_leaf
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
@@ -725,6 +726,10 @@ func _place_labels() -> void:
 	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
 	above.update(orbit.camera)
+
+# Not where the player sees bare trees
+func _drop_leaf(tree: Prop, at: Vector3, nature: StringName) -> void:
+	if Season.nature_of(heaven.season) != "winter": heaven.flying.let_go(tree, at, nature)
 
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()

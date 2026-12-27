@@ -6,6 +6,8 @@ const BEGINS := 1790000000.0
 const STEP := 0.1
 const PEOPLE := 24
 const HOUR := 60 * 60 * 1000.0
+# How long it takes until some have looked at the little things around them, in seconds
+const LITTLE_FOR := 150.0
 
 var land := Land.new(Land.HUB_SIZE, Land.HUB_SEED)
 var camera := Camera3D.new()
@@ -50,6 +52,12 @@ func run() -> void:
 	await _is_the_same(&"ghost", "halloween", 23.0, 40.0)
 	await _is_the_same(&"bird", "summer", 11.0, 60.0)
 	await _is_the_same(&"fireworks", "newyear", 23.0, 20.0)
+	await _is_the_same(&"firefly", "summer", 23.0, LITTLE_FOR)
+	await _is_the_same(&"leaf", "fall", 12.0, LITTLE_FOR)
+	await _is_the_same(&"festive", "christmas", 12.0, LITTLE_FOR)
+	await _is_the_same(&"spooky", "halloween", 23.0, LITTLE_FOR)
+	await _is_the_same(&"sunset", "summer", 20.0, LITTLE_FOR)
+	await _finds_things()
 	await _is_there(&"ghost", "fall")
 	await _is_there(&"fireworks", "christmas")
 
@@ -100,6 +108,7 @@ func _screen(season: String, hour: float, sees: String, shows_animals: bool) -> 
 	root.add_child(one.decorations)
 	one.decorations.season = StringName(sees)
 	await one.decorations.make(land, Here.extras)
+	var trees := land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"oak")
 	for i in PEOPLE:
 		var avatar := Avatar.new(look, "someone")
 		root.add_child(avatar)
@@ -107,6 +116,12 @@ func _screen(season: String, hour: float, sees: String, shows_animals: bool) -> 
 		var turn := TAU * i / PEOPLE
 		avatar.pose.x = sin(turn) * (4.0 + i % 3 * 4.0)
 		avatar.pose.z = cos(turn) * (4.0 + i % 3 * 4.0)
+		# Some of them stand under trees, and they look all around
+		if i % 4 == 1:
+			var tree: Prop = trees[i]
+			avatar.pose.x = tree.x + sin(turn) * 2.5
+			avatar.pose.z = tree.z + cos(turn) * 2.5
+		avatar.pose.yaw = turn + PI if i % 4 == 1 else turn
 		avatar.pose.y = land.terrain_height(avatar.pose.x, avatar.pose.z)
 		avatar.pose.grounded = true
 		avatar.animal.position = avatar.pose.place()
@@ -158,6 +173,44 @@ func _is_the_same(kind: StringName, season: String, hour: float, seconds: float)
 	is_true(all[0].size() > 2, "%s: some react, %d times" % [kind, all[0].size()])
 	is_equal(all[1], all[0], "%s: the same for someone who sees another season" % kind)
 	is_equal(all[2], all[0], "%s: the same for someone who sees no animals" % kind)
+
+# The sea, puddles and what others cook, for those who are there and look that way
+func _finds_things() -> void:
+	var one := await _screen("summer", 12.0, "summer", true)
+	var around := one.causes.surroundings
+	var who: Avatar = one.people["person 1"]
+	var other: Avatar = one.people["person 2"]
+	is_true(around._find_sea(who, 0.0) == null, "nobody looks at the sea from the middle of the island")
+	var shore := land.shore_near(land.half * 2.0, 0.0)
+	_put(who, shore.x, shore.z, Vector3(land.half * 3.0, 0, 0))
+	var sea := around._find_sea(who, 0.0)
+	is_true(sea != null and land.terrain_height(sea.at.x, sea.at.z) < 0.0, "from the beach they do")
+	_put(who, shore.x, shore.z, Vector3.ZERO)
+	is_true(around._find_sea(who, 0.0) == null, "but nobody turns around for it")
+	Avatar.puddles = Puddles.new()
+	await Avatar.puddles.make(land, Pause.new(INF))
+	var puddle := Avatar.puddles.all[0]
+	_put(who, puddle.x + 1.5, puddle.z, Vector3(puddle.x, 0, puddle.z))
+	is_true(around._find_puddle(who, 0.0) == null, "there's no puddle on a dry day")
+	one.camp.weather_now.puddles = 1.0
+	is_true(around._find_puddle(who, 0.0) != null, "there's one after the rain")
+	Avatar.puddles.free()
+	Avatar.puddles = null
+	_put(other, puddle.x, puddle.z, Vector3.ZERO)
+	is_true(around._find_food(who, 0.0) == null, "nobody cooks")
+	other.skewer.phase = &"roast"
+	other.skewer.at = other.pose.place()
+	var food := around._find_food(who, 0.0)
+	is_true(food != null, "someone cooks")
+	other.skewer.phase = &""
+	is_true(food != null and food.find.call(who) == null, "it's over once they stop")
+	one.free_all()
+
+func _put(who: Avatar, x: float, z: float, to: Vector3) -> void:
+	who.pose.x = x
+	who.pose.z = z
+	who.pose.yaw = atan2(to.x - x, to.z - z)
+	who.animal.position = who.pose.place()
 
 # Someone who picked a holiday for themselves is the only one who sees ghosts and fireworks, so nobody looks up
 func _is_there(kind: StringName, season: String) -> void:

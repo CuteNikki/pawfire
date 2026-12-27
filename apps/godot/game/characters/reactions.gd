@@ -35,6 +35,8 @@ static func play(manner: StringName, pose: Joints, time: float, lasts: float, wa
 		&"ducks": _duck(pose, time, much, is_standing, has_free_paws)
 		&"feels": _feel(pose, time, much, has_free_paws)
 		&"hops": _hop(pose, time, much, is_standing, has_free_paws)
+		&"sniffs": _sniff(pose, time, much, has_free_paws)
+		&"dips": _dip(pose, time, much, is_standing)
 
 
 # Towards it, up on its toes
@@ -146,6 +148,29 @@ static func _hop(pose: Joints, time: float, much: float, is_standing: bool, has_
 	pose.tail_wag += sin(time * 11.0) * 0.35 * much * liveliness()
 	if not has_free_paws: return
 	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.5 + up * 0.5 * liveliness(), -0.8 - up * 0.35 * liveliness())
+
+
+# Nose up and ahead, for a bit more of that smell
+static func _sniff(pose: Joints, time: float, much: float, has_free_paws: bool) -> void:
+	var sniffs := maxf(0.0, sin(time * 17.0)) * (Poses.held(0.4, 1.1, time, 0.1) + Poses.held(1.6, 2.5, time, 0.1))
+	pose.look_nod = lerpf(pose.look_nod, -0.16, much * 0.7) - sniffs * 0.05 * liveliness()
+	pose.head_ahead += much * 0.02
+	pose.chest_lean += much * 0.08 + sniffs * 0.02 * liveliness()
+	pose.tail_wag += sin(time * 6.0) * 0.3 * much
+	if not has_free_paws: return
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.3, -0.85)
+
+
+# A foot into it and out again, and a look at what that did
+static func _dip(pose: Joints, time: float, much: float, is_standing: bool) -> void:
+	pose.chest_lean += much * 0.08
+	if not is_standing: return
+	var dips := maxf(0.0, sin((time - 0.3) * 4.6)) * much * Poses.held(0.3, 3.2, time, 0.2)
+	pose.left_leg = lerpf(pose.left_leg, -0.2 - dips * 0.5, much)
+	pose.shift = lerpf(pose.shift, -0.035, much)
+	pose.sway = lerpf(pose.sway, -0.06, much)
+	pose.left_arm = lerpf(pose.left_arm, 0.95 + dips * 0.25, much)
+	pose.right_arm = lerpf(pose.right_arm, 0.95, much)
 
 
 static func _tremble(pose: Joints, time: float, amount: float) -> void:

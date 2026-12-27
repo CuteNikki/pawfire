@@ -52,6 +52,7 @@ func run() -> void:
 	_is_in_order()
 	_is_crowded()
 	_is_calm()
+	_is_busy()
 
 func _watcher(step: float, late: float, count := PEOPLE) -> Watcher:
 	var one := Watcher.new()
@@ -114,7 +115,7 @@ func _happens(kind: StringName) -> void:
 func _shows(kind: StringName) -> void:
 	var watchers: Array[Watcher] = [_watcher(1.0 / 75, 0.0), _watcher(1.0 / 30, 0.0)]
 	var find := func(_one: Avatar, _at: float) -> Happenings.Sight: return Happenings.Sight.new(Vector3(0, 3, 0))
-	_go(watchers, Happenings.KINDS[kind].every * 2.0, func(one: Watcher, _now: float) -> void: one.awareness.happenings.shows[kind] = find)
+	_go(watchers, Happenings.KINDS[kind].every * 2.0, func(one: Watcher, _now: float) -> void: one.awareness.happenings.show(kind, find))
 	_agree(kind, watchers)
 	_free(watchers)
 
@@ -147,13 +148,23 @@ func _is_crowded() -> void:
 				watcher.awareness = Awareness.new()
 				var happenings := watcher.awareness.happenings
 				var begins := BEGINS + crowd * 731.0
-				if "every" in Happenings.KINDS[kind]: happenings.shows[kind] = func(_one: Avatar, _at: float) -> Happenings.Sight: return Happenings.Sight.new(Vector3(0, 1, 0))
+				if "every" in Happenings.KINDS[kind]: happenings.show(kind, func(_one: Avatar, _at: float) -> Happenings.Sight: return Happenings.Sight.new(Vector3(0, 1, 0)))
 				else: happenings.happen(kind, "it %d" % crowd, begins, _find, watcher.people)
 				for i in int(LASTS / watcher.step):
 					watcher.go(begins + i * watcher.step)
 					most = maxi(most, watcher.people.values().filter(func(one: Avatar) -> bool: return one.animal.notice and one.animal.notice.lasts > 0.0).size())
 			is_true(most <= AT_ONCE and most <= maxf(FEW, ceilf(count * A_THIRD)), "%s: %d of %d at once" % [kind, most, count])
 			_free([watcher] as Array[Watcher])
+
+# Whoever cooks or plays has no eye for little things, but still for what matters
+func _is_busy() -> void:
+	for kind: StringName in [&"sea", &"fireworks"]:
+		var watcher := _watcher(0.1, 0.0)
+		for one: Avatar in watcher.people.values(): one.skewer.phase = &"hold"
+		watcher.awareness.happenings.show(kind, func(_one: Avatar, _at: float) -> Happenings.Sight: return Happenings.Sight.new(Vector3(0, 1, 0)))
+		for i in int(Happenings.KINDS[kind].every * 3.0 / watcher.step): watcher.go(BEGINS + i * watcher.step)
+		is_equal(watcher.seen.is_empty(), "little" in Happenings.KINDS[kind], "%s while they hold food" % kind)
+		_free([watcher] as Array[Watcher])
 
 # Of two things at once it's the same one on both screens, also when they heard of them the other way round
 func _is_in_order() -> void:
@@ -168,7 +179,7 @@ func _is_in_order() -> void:
 
 # Nobody trembles or jumps for those who want less motion
 func _is_calm() -> void:
-	for manner: StringName in [&"leans", &"points", &"waves", &"hides", &"backs off", &"ducks", &"feels", &"hops"]:
+	for manner: StringName in [&"leans", &"points", &"waves", &"hides", &"backs off", &"ducks", &"feels", &"hops", &"sniffs", &"dips"]:
 		var jumps: Array[float] = []
 		var trembles: Array[float] = []
 		for calm: bool in [false, true]:
