@@ -1,13 +1,28 @@
 class_name PersonPicture
-extends UiView
-# The player's picture at Discord, or a sign for one. Props: side.
+extends Control
+# The player's picture at Discord, or a sign for one
 
-func mounted() -> void: watch(&"person")
+var side := 32.0:
+	set(next):
+		side = next
+		custom_minimum_size = Vector2(side, side)
 
-func render() -> Variant:
-	var side: float = props.side
+func _init() -> void:
+	size_flags_horizontal = SIZE_SHRINK_CENTER
+	size_flags_vertical = SIZE_SHRINK_CENTER
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+func _ready() -> void: UiState.the.changed.connect(_follow)
+func _exit_tree() -> void: UiState.the.changed.disconnect(_follow)
+func _follow(name: StringName) -> void: if name == &"person": queue_redraw()
+
+func _draw() -> void:
+	var middle := size / 2
 	var address: Variant = UiState.the.person.get("picture")
-	var picture := Ui.game.picture_at(address, rerender) if address else null
-	return H.panel(&"Circle", [
-		H.of(TextureRect, { &"texture": picture, &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_COVERED }) if picture else H.icon(&"user", side / 2),
-	], { &"custom_minimum_size": Vector2(side, side), &"clip_children": Control.CLIP_CHILDREN_AND_DRAW, &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })
+	var picture := Ui.game.picture_at(address, queue_redraw) if address else null
+	if picture:
+		UiRound.draw_round(self, picture, middle, side / 2)
+		return
+	draw_circle(middle, side / 2, Ui.color(&"accent"), true, -1, true)
+	var icon := side / 2
+	draw_texture_rect(UiIcon.of(&"user"), Rect2(middle - Vector2(icon, icon) / 2, Vector2(icon, icon)), false, Ui.color(&"foreground"))

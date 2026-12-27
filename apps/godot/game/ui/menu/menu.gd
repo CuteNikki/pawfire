@@ -87,7 +87,13 @@ func _input(event: InputEvent) -> void:
 func render() -> Variant:
 	if page == &"" and not _is_home(): return null
 	_focus_soon.call_deferred()
-	return [_home() if page == &"" else null, _sheet() if page != &"" else null]
+	return [_logo() if page == &"" and Ui.is_narrow() else null, _home() if page == &"" else null, _sheet() if page != &"" else null]
+
+# There's no room for it in the menu on a phone
+func _logo() -> Dictionary:
+	return H.keyed(&"logo", H.room(Vector4(0, Ui.safe.y + GAP, 0, 0), H.of(TextureRect, {
+		&"texture": UiIcon.logo(&"logo"), &"expand_mode": TextureRect.EXPAND_IGNORE_SIZE, &"stretch_mode": TextureRect.STRETCH_KEEP_ASPECT_CENTERED, &"custom_minimum_size": Vector2(0, 48), &"size_flags_vertical": 0, &"mouse_filter": MOUSE_FILTER_IGNORE,
+	})))
 
 # The menu that the game opens with is always in the same place
 func _frame(key: Variant, inner: Dictionary, set_on := {}) -> Dictionary:
@@ -109,7 +115,7 @@ func _sheet() -> Array:
 	if _is_home(): return [_frame(page, content, { &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) } if page == &"character" and Ui.is_narrow() else {})]
 	if page == &"character":
 		var narrow := Ui.is_narrow()
-		return [_frame(page, content, { &"edges": Ui.safe + Vector4(GAP, GAP, GAP, GAP) * (1 if narrow else 2), &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) if narrow else Vector2(WIDTHS[page], 4096), &"is_tall": false })]
+		return [_frame(page, content, { &"edges": Ui.safe + Vector4(GAP, GAP, GAP, GAP) * (1 if narrow else 2), &"most": Vector2(4096, Ui.size.y * CHARACTER_HIGH) if narrow else Vector2(WIDTHS[page], MOST_TALL), &"is_tall": true })]
 	var edge := 8.0 if Ui.is_small() else 24.0
 	var width: float = WIDTHS.get(page, USUAL_WIDTH)
 	if page == &"list" and Ui.size.y < MenuEntries.ROOMY: width = 576
@@ -138,6 +144,7 @@ func _page() -> Variant:
 	var fills := { &"size_flags_vertical": H.FILL }
 	match page:
 		&"list": return H.view(GameList, { &"open": show_page, &"close": close }, fills)
+		&"character": return H.view(CharacterPage, { &"is_home": _is_home(), &"is_introducing": is_introducing, &"join": func() -> void: Ui.game.join(UiState.the.target) }, fills)
 		&"camps": return H.view(CampList, { &"join": join, &"make": show_page.bind(&"new-camp") if not _is_home() else Callable() }, fills)
 		&"account": return UiScroll.around(H.view(AccountPage))
 	return UiScroll.around(H.text("Soon"))

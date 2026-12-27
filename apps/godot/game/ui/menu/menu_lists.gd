@@ -32,7 +32,7 @@ static func own(open: Callable) -> Array:
 	return [
 		entry.call(&"friends", &"users", "Friends", _friend_status(), { &"asks": state.friends and state.friends.asking.size() > 0 }) if state.account else null,
 		entry.call(&"party", &"headset", "Party", _party_status(), { &"asks": state.party_invites.size() > 0 }) if state.account else null,
-		entry.call(&"character", H.view(LookPicture, { &"look": state.look, &"side": 24 if Ui.is_small() else 40 }), "Character", "%s, %s" % [state.called(), species] if state.called() else species),
+		entry.call(&"character", LookPicture.of(state.look, 24 if Ui.is_small() else 40), "Character", "%s, %s" % [state.called(), species] if state.called() else species),
 		entry.call(&"catches", &"fish", "Catches", "%d of %d found" % [found, Collection.FINDS.size()]),
 		entry.call(&"settings", &"settings", "Settings", "Graphics and controls"),
 	]
@@ -40,6 +40,6 @@ static func own(open: Callable) -> Array:
 # Who they are signed in as
 static func account(open: Callable) -> Dictionary:
 	var person: String = UiState.the.person.get("name", "")
-	return MenuEntries.footer_entry(H.view(PersonPicture, { &"side": 24 if Ui.is_small() else 32 }), "Sign in with Discord" if UiState.the.is_guest() else person if person else "Account", open.bind(&"account"), { &"mark": &"account" })
+	return MenuEntries.footer_entry(H.of(PersonPicture, { &"side": 24 if Ui.is_small() else 32 }), "Sign in with Discord" if UiState.the.is_guest() else person if person else "Account", open.bind(&"account"), { &"mark": &"account" })
 
 static func refresh() -> Array: return [H.every(REFRESH, Ui.game.read_camps), H.every(REFRESH, Ui.game.read_friends)]

@@ -57,7 +57,7 @@ func render() -> Variant:
 	var name: String = UiState.the.person.get("name", "")
 	return H.column([
 		H.row([
-			H.view(PersonPicture, { &"side": 44 }),
+			H.of(PersonPicture, { &"side": 44 }),
 			H.column([H.label(name, &"Bold", { &"size_flags_horizontal": H.FILL }) if name else null, H.label("Signed in with Discord", &"Muted" if name else &"")], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
 		], 12),
 		H.text("Your name, characters and catches are saved, and come with you to all your devices."),

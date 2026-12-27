@@ -15,6 +15,11 @@ static func keyed(key: Variant, element: Dictionary) -> Dictionary:
 	element[&"key"] = key
 	return element
 
+# Tells about the control once it's there, for whoever has to find it again
+static func made(element: Dictionary, tell: Callable) -> Dictionary:
+	element.on[&"made"] = tell
+	return element
+
 # --- The usual ones
 
 static func column(children: Variant, gap := 8, set_on := {}) -> Dictionary:
@@ -61,7 +66,12 @@ static func button(words: String, kind: StringName, on_press: Callable, set_on :
 		&"text": words, &"theme_type_variation": kind, &"least": Vector2(0, 36), &"mouse_filter": Control.MOUSE_FILTER_PASS,
 		&"accessibility_name": words,
 	}.merged(set_on, true)
-	if all.get(&"icon") is StringName: all[&"icon"] = UiIcon.of(all.icon)
+	if words and all.get(&"icon") is StringName:
+		# Godot's own keeps the icon at the edge
+		children = of(UiButtonWords, { &"icon": all.icon, &"words": words })
+		all.erase(&"icon")
+		all.erase(&"text")
+	elif all.get(&"icon") is StringName: all[&"icon"] = UiIcon.of(all.icon)
 	if words and all.get(&"size_flags_horizontal", 0) == FILL: all[&"text_overrun_behavior"] = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return of(UiButton, all, children, { &"pressed": on_press })
 

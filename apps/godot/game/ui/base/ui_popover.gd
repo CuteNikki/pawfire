@@ -5,6 +5,7 @@ extends Control
 
 const GAP := 6
 const EDGE := 8
+const MOST_TALL := 520.0
 
 static var opened: UiPopover
 
@@ -53,8 +54,8 @@ func _place() -> void:
 	var tall := inner.get_combined_minimum_size().y + room.get_minimum_size().y
 	var below := size.y - by.end.y - GAP - EDGE
 	var above := by.position.y - GAP - EDGE
-	var is_below := tall <= below or below >= above
-	var height := minf(tall, below if is_below else above)
+	var is_below := minf(tall, MOST_TALL) <= below or below >= above
+	var height := minf(minf(tall, MOST_TALL), below if is_below else above)
 	var at := Vector2(clampf(by.position.x if by.get_center().x < size.x / 2 else by.end.x - wanted, EDGE, size.x - EDGE - wanted), by.end.y + GAP if is_below else by.position.y - GAP - height)
 	_panel.position = at.round()
 	_panel.size = Vector2(wanted, height).ceil()

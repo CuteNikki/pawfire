@@ -47,8 +47,7 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 			fact.call(&"tree-palm", ISLAND_NAMES[camp.island] + " island"),
 		]),
 	], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }))
-	var peek := H.button("", &"Outline", func() -> void: _peek(camp, kept), { &"icon": &"map", &"least": Vector2(40, 40), &"tooltip_text": "Look at the map", &"accessibility_name": "Map of " + camp.name })
-	peek.on[&"made"] = func(node: Node) -> void: kept.append(node)
+	var peek := H.made(H.button("", &"Outline", func() -> void: _peek(camp, kept), { &"icon": &"map", &"least": Vector2(40, 40), &"tooltip_text": "Look at the map", &"accessibility_name": "Map of " + camp.name }), func(node: Node) -> void: kept.append(node))
 	return H.keyed(camp.code, H.row([button, peek]))
 
 func _join_code() -> void:

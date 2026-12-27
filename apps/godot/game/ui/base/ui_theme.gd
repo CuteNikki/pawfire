@@ -134,10 +134,14 @@ static func _buttons(theme: Theme) -> void:
 	# Words to pick one from, inside of a track or next to each other
 	_button(theme, &"Option", null, &"accent", &"foreground", { &"radius": RADIUS, &"room": sides(4, 3), &"weight": 600 })
 	_button(theme, &"OptionOn", &"primary", &"primary", &"primary-foreground", { &"radius": RADIUS, &"room": sides(4, 3), &"weight": 600 })
-	_button(theme, &"Choice", null, &"accent", &"foreground", { &"room": sides(6, 5), &"line": &"input", &"weight": 600 })
-	_button(theme, &"ChoiceOn", &"primary", &"primary", &"primary-foreground", { &"room": sides(6, 5), &"line": &"primary", &"weight": 600 })
+	_button(theme, &"Choice", null, &"accent", &"foreground", { &"room": sides(3, 5), &"line": &"input", &"weight": 600, &"size": TEXT_SMALL if Ui.size.x < 640 else TEXT })
+	_button(theme, &"ChoiceOn", &"primary", &"primary", &"primary-foreground", { &"room": sides(3, 5), &"line": &"primary", &"weight": 600, &"size": TEXT_SMALL if Ui.size.x < 640 else TEXT })
 	_button(theme, &"Tab", null, null, &"muted-foreground", { &"room": sides(6, 4), &"hover_ink": &"foreground" })
 	_button(theme, &"TabOn", &"background", &"background", &"foreground", { &"room": sides(6, 4), &"shadow": 2 })
+	_button(theme, &"TabSmall", null, null, &"muted-foreground", { &"room": sides(1, 4), &"hover_ink": &"foreground", &"size": TEXT_SMALL })
+	_button(theme, &"TabOnSmall", &"background", &"background", &"foreground", { &"room": sides(1, 4), &"shadow": 2, &"size": TEXT_SMALL })
+	_button(theme, &"RoundPick", null, null, &"foreground", { &"radius": ROUND, &"room": Vector4.ZERO })
+	_button(theme, &"SmallRound", &"card", &"accent", &"foreground", { &"radius": ROUND, &"room": sides(4, 4), &"line": &"input", &"icon": 14 })
 	_button(theme, &"Kind", null, &"accent", &"muted-foreground", { &"room": sides(10, 5), &"line": &"border", &"weight": 600 })
 	_button(theme, &"KindOn", &"muted", &"accent", &"foreground", { &"room": sides(10, 5), &"line": &"border", &"weight": 600 })
 	# On top of the world

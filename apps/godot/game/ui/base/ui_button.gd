@@ -13,6 +13,8 @@ var is_off := false:
 		is_off = next
 		disabled = next
 		modulate.a = 0.5 if next else 1.0
+# Whether what's in it makes up its size
+var holds := true
 # Finds it again, such as after coming back from what it opened
 var mark := &""
 
@@ -40,7 +42,7 @@ func _notification(what: int) -> void:
 
 # What's in it goes inside of its margins
 func _fit() -> void:
-	if not is_inside_tree(): return
+	if not is_inside_tree() or not holds: return
 	var room := get_theme_stylebox(&"normal")
 	var start := Vector2(room.get_margin(SIDE_LEFT), room.get_margin(SIDE_TOP))
 	var around := start + Vector2(room.get_margin(SIDE_RIGHT), room.get_margin(SIDE_BOTTOM))

@@ -5,6 +5,8 @@ extends ScrollContainer
 
 func _init() -> void:
 	horizontal_scroll_mode = SCROLL_MODE_DISABLED
+	# Always with room for the bar, or what's in it would change its size along with it
+	vertical_scroll_mode = SCROLL_MODE_RESERVE
 	follow_focus = true
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	size_flags_vertical = SIZE_EXPAND_FILL
@@ -28,4 +30,5 @@ static func around(children: Variant, gap := 16) -> Dictionary: return beside_ba
 static func beside_bar(inner: Dictionary) -> Dictionary:
 	const EDGE := 4
 	const BAR := 12
-	return H.room(Vector4(-EDGE, -EDGE, -BAR, -EDGE), H.of(UiScroll, {}, H.room(Vector4(EDGE, EDGE, BAR, EDGE), inner, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })), { &"size_flags_vertical": H.FILL, &"size_flags_horizontal": H.FILL })
+	const WIDTH := 6
+	return H.room(Vector4(-EDGE, -EDGE, -BAR, -EDGE), H.of(UiScroll, {}, H.room(Vector4(EDGE, EDGE, BAR - WIDTH, EDGE), inner, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.FILL })), { &"size_flags_vertical": H.FILL, &"size_flags_horizontal": H.FILL })
