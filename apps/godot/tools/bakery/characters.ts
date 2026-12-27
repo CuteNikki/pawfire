@@ -142,7 +142,6 @@ for (const kind of SPECIES) {
       rests: skeleton.boneInverses.map((rest: any) => rest.toArray()),
       ears: shapes.earsOf(kind),
       aside: shapes.earsAside(kind),
-      taller: shapes.TALLER[kind],
       tail: (({ line, end, light, kind: own }: any) => ({ short: !line, end, light: light ?? null, kind: own ?? 'plain' }))(shapes.tailOf(kind)),
     };
   }
@@ -177,6 +176,7 @@ const hats = Object.fromEntries(HATS.map((hat: string) => [hat, {
   edge: wardrobe.hatEdge(hat),
   covers: shapes.isCovered(hat),
   open: shapes.isOpen(hat),
+  taller: Object.fromEntries(SPECIES.map((kind: string) => [kind, shapes.tallerWith(kind, hat)])),
   ears: Object.fromEntries(SPECIES.map((kind: string) => [kind, wardrobe.earRoom(hat, kind)]).filter(([, { size, down }]: any) => size !== 1 || down !== 0)),
 }]));
 /** How far a head reaches with each hat, in the directions of the table in game/characters/ways.gd. */

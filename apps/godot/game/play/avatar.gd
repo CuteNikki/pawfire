@@ -99,7 +99,7 @@ func _burn() -> void:
 	_tail_fire.queue_free()
 	_tail_fire = null
 
-func taller() -> float: return CharacterShapes.species(animal.look.species).taller
+func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
 func label_spot() -> Vector3: return animal.position + Vector3(0, LABEL_HEIGHT + taller(), 0)
 
 # Tells the player, and nobody else, that something doesn't work

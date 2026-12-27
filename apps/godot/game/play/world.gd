@@ -215,7 +215,7 @@ func _follow_session(what: StringName) -> void:
 		&"look":
 			var taller := me.taller()
 			me.set_look(session.look)
-			# Long ears need more room next to the menu
+			# Long ears and tall hats need more room next to the menu
 			if me.taller() != taller: view.resize()
 		&"lit": for i in Here.land.fires.size() if Here.land else 0: Here.set_lit(i, session.burns(i))
 
