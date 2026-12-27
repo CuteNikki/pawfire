@@ -5,6 +5,7 @@ import { cleanText, EVERYONES_CAMP, MAX_NAME_LENGTH } from '@campfire/shared';
 import { setTarget, type Target } from '@/camps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { readModeration } from '@/moderation';
 import type { Session } from '@/session';
 import { myRole, setName, useStore } from '@/store';
 
@@ -64,6 +65,10 @@ export function Home({ session }: { session: Session | null }) {
   const isStaff = useStore((state) => myRole(state) !== null);
   const reports = useStore((state) => state.reports);
   const { answer } = useCampList();
+  // How many reports are open, which only a camp would tell by itself
+  useEffect(() => {
+    if (isStaff) void readModeration();
+  }, [isStaff]);
   const [page, setPage] = useState<MenuPage | null>(() => (useStore.getState().signInFailed ? 'account' : null));
   /** They were on their way to a camp, but have to say who they are first. */
   const [introducing, setIntroducing] = useState(false);
