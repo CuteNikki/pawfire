@@ -19,6 +19,9 @@ var ui: GameUi
 var grading := Grading.new()
 var _curtain := LoadingScreen.new()
 
+# When the program ends, after everything in it
+func _exit_tree() -> void: AboveWorld.free_slots()
+
 func _ready() -> void:
 	name = "Main"
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)

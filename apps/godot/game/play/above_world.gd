@@ -31,6 +31,9 @@ func _exit_tree() -> void:
 	# They are there for as long as the program, and the next one may take them
 	for slot in [neighbor_slot, offer_slot]: if slot.get_parent() == self: remove_child(slot)
 
+# With the program, as nobody takes them anymore
+static func free_slots() -> void: for slot in [neighbor_slot, offer_slot]: slot.free()
+
 func add(label: Control) -> void:
 	label.visible = false
 	add_child(label)
