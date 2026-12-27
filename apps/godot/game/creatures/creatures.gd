@@ -62,7 +62,8 @@ var flowers: PackedVector3Array:
 	set(value):
 		if value == flower_map.flowers: return
 		flower_map = FlowerMap.new(value)
-		if is_made: _plan_again()
+		# Also while they're being made, or those who are done already would keep the old ones
+		if butterflies.critters: _plan_again()
 var log_top := Callable()
 var bushes: Array[Prop] = []
 # What they get around
