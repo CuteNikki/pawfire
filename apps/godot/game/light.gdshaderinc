@@ -1,0 +1,106 @@
+// Light, shade and haze as Pawfire has them, for every shader in the world. See `game/toon.gdshader` for how to use it.
+//
+// Godot's renderer for browsers and phones draws everything once for each light with shadows, and adds that to the picture in the
+// colors of the screen. three.js adds up all light first and turns only the sum into those. That makes everything look different,
+// so all light is worked out in here, in `lit()`, and Godot only says where there are shadows:
+// - The round of the sun has all of the light but that of the two others with shadows.
+// - Those of the fire and of the lamp have what they add to it.
+//
+// A shader sets `paint`, and `glow`, `shade` and so on if it needs them, after `BEGIN`, and
+// has `LIGHT_UP` in `light()`. All colors in here are linear, but those of
+// `source_color` uniforms and pictures aren't in this renderer: they take `linear()`.
+// With `#define SOFT` before it, it's for characters: a softer edge, a line of light along the top, and no shadows of their own.
+
+// What `game/sky` works out for every picture: the light of the sun or the moon, of the sky and of the ground, each times its
+// strength and divided by PI, and the way to the sun
+global uniform vec3 sun_light;
+global uniform vec3 sun_way;
+global uniform vec3 air_above;
+global uniform vec3 air_below;
+global uniform vec3 haze_color;
+global uniform float haze_near;
+global uniform float haze_far;
+// The two that have shadows: where they are and how far they reach, and their light with how it fades
+global uniform vec4 fire_at;
+global uniform vec4 fire_light;
+global uniform vec4 lamp_at;
+global uniform vec4 lamp_light;
+// All others, two pixels for each: the same as above
+global uniform sampler2D lamps : filter_nearest, repeat_disable;
+global uniform int lamp_count;
+
+// The tone of the shade, out of the three steps light falls in
+const float DARKEST = 0.345098;
+const float MIDDLE = 0.764706;
+
+// The color of what's there, light of its own, and 1 in the light and 0 where something is painted to be in the shade
+varying vec3 paint;
+varying vec3 glow;
+varying float shade;
+varying vec3 stands_at;
+varying float is_away;
+#ifdef SOFT
+varying float rim;
+#endif
+
+vec3 linear(vec3 color) { return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), step(0.04045, color)); }
+vec3 screen(vec3 color) {
+	vec3 all = max(color, 0.0);
+	return mix(all * 12.92, pow(all, vec3(0.41666)) * 1.055 - 0.055, step(0.0031308, all));
+}
+
+// Godot only lets `fragment()` itself set these, so what begins and ends every shader are macros
+#ifdef SOFT
+#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; rim = 0.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
+#else
+#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
+#endif
+#define LIGHT_UP DIFFUSE_LIGHT += lit(NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, ATTENUATION, INV_VIEW_MATRIX)
+
+float sun_tone(float towards, float shadow) {
+	float free = mix(DARKEST, 1.0, min(shade, smoothstep(0.3, 0.7, shadow)));
+#ifdef SOFT
+	return min(free, mix(DARKEST, 1.0, smoothstep(-0.05, 0.05, towards)));
+#else
+	float step_at = towards * 0.5 + 0.5;
+	return min(free, step_at < 0.33333 ? DARKEST : (step_at < 0.66667 ? MIDDLE : 1.0));
+#endif
+}
+
+// Fires and lamps glow softly instead of in steps
+vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
+	vec3 way = at.xyz - stands_at;
+	float far = length(way);
+	float share = far / at.w;
+	share *= share;
+	float window = clamp(1.0 - share * share, 0.0, 1.0);
+	return light.rgb * window * window / max(pow(far, light.a), 0.01) * smoothstep(-0.4, 1.0, dot(normal, way / max(far, 0.0001)));
+}
+
+// What there is to see for this much light
+vec3 seen(vec3 light) {
+	vec3 color = paint * light + glow;
+#ifdef SOFT
+	color = (color + paint * rim) * 0.9;
+#endif
+	return mix(color, haze_color, smoothstep(haze_near, haze_far, is_away));
+}
+
+// What another light makes of it, in linear colors that get the right step on the screen when they're added there
+vec3 added(vec3 before, vec3 after) { return linear(screen(seen(after)) - screen(seen(before))); }
+
+// What `LIGHT_UP` adds. The fire's light is red for Godot, and that of the lamp green, to tell them apart. Neither gets
+// weaker with distance there but at the very end of its reach.
+vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inverse_view) {
+	vec3 normal = normalize((inverse_view * vec4(view_normal, 0.0)).xyz);
+	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
+	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
+	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);
+	if (is_sun) return seen(light);
+	if (color.r > color.g) {
+		vec3 fire = of_lamp(fire_at, fire_light, normal);
+		return added(light, light + fire * attenuation);
+	}
+	light += of_lamp(fire_at, fire_light, normal);
+	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * attenuation);
+}

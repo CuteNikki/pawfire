@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Pawfire engine test"
-run/main_scene="res://main.tscn"
+run/main_scene="res://start.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.96, 0.9, 0.8, 1)
 
@@ -30,3 +30,86 @@ lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+
+[shader_globals]
+
+sun_light={
+"type": "vec3",
+"value": Vector3(0.7958, 0.6297, 0.4146)
+}
+sun_way={
+"type": "vec3",
+"value": Vector3(0.38842, 0.76123, 0.51929)
+}
+air_above={
+"type": "vec3",
+"value": Vector3(0.3277, 0.4156, 0.4796)
+}
+air_below={
+"type": "vec3",
+"value": Vector3(0.3068, 0.2397, 0.1335)
+}
+haze_color={
+"type": "vec3",
+"value": Vector3(0.9823, 0.7682, 0.521)
+}
+haze_near={
+"type": "float",
+"value": 45.0
+}
+haze_far={
+"type": "float",
+"value": 260.0
+}
+fire_at={
+"type": "vec4",
+"value": Vector4(0, -1000, 0, 1)
+}
+fire_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 2)
+}
+lamp_at={
+"type": "vec4",
+"value": Vector4(0, -1000, 0, 1)
+}
+lamp_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 2)
+}
+lamps={
+"type": "sampler2D",
+"value": ""
+}
+lamp_count={
+"type": "int",
+"value": 0
+}
+air_time={
+"type": "float",
+"value": 0.0
+}
+wind={
+"type": "float",
+"value": 0.0
+}
+dark={
+"type": "float",
+"value": 0.0
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+wetness={
+"type": "float",
+"value": 0.0
+}
+puddles={
+"type": "float",
+"value": 0.0
+}
+rain={
+"type": "float",
+"value": 0.0
+}
