@@ -4,7 +4,7 @@ class_name BenchmarkReport
 #   page: how large the picture is in pixels of the page, pixels: in those of the screen, sharpness: the share of them that is drawn
 #   empty: how it went with nothing to do, see FrameSums, refresh: for how long the screen shows each picture then, in ms
 #   scenes: { name, loads, loading, arriving: how it went right after getting there, played: and once nothing was new anymore,
-#       flat: what drawing costs without waiting for the screen, others: how many there were, nodes, arithmetic }
+#       flat: what drawing costs without waiting for the screen, computer: how busy that was, see Computer, others: how many there were, nodes, arithmetic }
 #   qualities: the same scene with each of them
 #   costs: { name, saves: how much faster a frame is drawn without it, apart: how far apart the tries were }
 #   errors: what went wrong in the game meanwhile, stopped: { at, why }, or empty if it wasn't
@@ -123,6 +123,19 @@ static func _hitch(what: String, count: int, hitch: Dictionary) -> String:
 	var sent := ", %.1f MB sent to the graphics card" % hitch.sent if hitch.sent >= SENT else ""
 	return "%s (%d): %s at %.1f s, scripts %s, drawing %s: %s%s" % [what, count, _ms(hitch.gap), hitch.at / 1000, _ms(hitch.scripts), _ms(hitch.drawing), _parts(hitch.most, 3), sent]
 
+# { computer } as text, or null if nobody knows
+static func _describe_computer(now: Dictionary) -> Variant:
+	var parts := []
+	if now.has("main"): parts.append("main thread %d%% busy, %.1f threads' work in all, %d%% of the computer with all other programs" % [roundi(now.main * 100), now.threads, roundi(now.all * 100)])
+	if now.has("heat"): parts.append("processor %d °C" % roundi(now.heat))
+	if now.has("memory"): parts.append("%d MB of memory" % roundi(now.memory))
+	var card: Dictionary = now.get("card", {})
+	var says := { "busy": 100.0, "heat": 1.0, "clock": 1.0, "power": 1.0, "memory": 1.0 }
+	var units := { "busy": "%d%% busy", "heat": "%d °C", "clock": "%d MHz", "power": "%d W", "memory": "%d MB in use" }
+	var told: Array = units.keys().filter(func(part: String) -> bool: return card.has(part)).map(func(part: String) -> String: return units[part] % roundi(card[part] * says[part]))
+	if told: parts.append("graphics card with all other programs " + ", ".join(told))
+	return "computer: " + "; ".join(parts) if parts else null
+
 static func _describe(scene: Dictionary) -> Array:
 	var played: Dictionary = scene.played
 	var stays: Array = played.stays.filter(func(one: Array) -> bool: return one[1] >= 0.005).map(func(one: Array) -> String: return "%d: %d%%" % [one[0], roundi(one[1] * 100)])
@@ -131,6 +144,7 @@ static func _describe(scene: Dictionary) -> Array:
 		"%d frames, refreshes per frame %s" % [played.frames, ", ".join(stays)],
 		"without waiting for the screen %s to draw a frame, of which the processor %s%s; arithmetic %.2f ms" % [_ms(scene.flat.all), _ms(scene.flat.busy), "; graphics card %s" % _ms(played.card) if played.card else "", scene.arithmetic],
 		"%d calls (%d for the interface), %s triangles (%s for shadows), %d nodes, %d others" % [roundi(played.calls), roundi(played.interface_calls), _thousands(played.triangles), _thousands(played.shadow_triangles), scene.nodes, scene.others],
+		_describe_computer(scene.get("computer", {})),
 		"scripts: " + _parts(played.parts, TOLD_PARTS),
 		"making the island took %s" % _ms(scene.loading) if scene.loading else null,
 		scene.arriving.hitches.map(func(hitch: Dictionary) -> String: return _hitch("arriving", scene.arriving.hitch_count, hitch)),
@@ -151,7 +165,7 @@ static func text(report: Dictionary) -> String:
 		"ended early at \"%s\": %s" % [report.stopped.at, report.stopped.why] if report.stopped else null,
 		findings(report).map(func(one: String) -> String: return "- " + one),
 		report.errors.map(func(one: String) -> String: return "error: " + one),
-		"", "runs in: " + machine.program, "graphics: %s, %s" % [machine.card, machine.api],
+		"", "runs in: " + machine.program, "graphics: %s, %s%s" % [machine.card, machine.api, ", driver " + machine.driver if machine.get("driver") else ""],
 		"computer: %s%d threads, %d GB or more, %s, %s" % [machine.processor + ", " if machine.processor else "", machine.threads, machine.memory, "touch" if machine.touch else "mouse", "https" if machine.isSecure else "NOT https"],
 		"screen: %dx%d at %.2f, %.0f Hz, game %dx%d, drawn with %dx%d" % [machine.screen[0], machine.screen[1], machine.ratio, fps_of(report.refresh), report.page[0], report.page[1], roundi(report.pixels[0] * report.sharpness), roundi(report.pixels[1] * report.sharpness)],
 		"settings: " + _describe_settings(report.settings),

@@ -40,7 +40,7 @@ func mounted() -> void:
 func _exit_tree() -> void:
 	for one: Above in [_offer, _neighbor]: if is_instance_valid(one): one.queue_free()
 
-func _process(seconds: float) -> void: Frames.note(seconds)
+func _process(_seconds: float) -> void: Frames.note()
 
 func _hear(name: StringName) -> void:
 	if name == &"snowball":

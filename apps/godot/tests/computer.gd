@@ -1,0 +1,31 @@
+extends "res://tests/checks.gd"
+# What the computer says about itself. This one has to be Linux; without a card of NVIDIA there's nothing about that.
+
+func run() -> void:
+	is_equal(Computer.between({ at = 10.0, main = 5.0, game = 6.0, busy = 100, all = 1000 }, { at = 12.0, main = 6.0, game = 9.0, busy = 200, all = 1400 }), { main = 0.5, threads = 1.5, all = 0.25 }, "what was worked")
+	is_equal(Computer.between({}, {}), {}, "nobody knows")
+	is_equal(Computer.card_of("83, 60.5, 2715, 153.94, 3564"), { busy = 0.83, heat = 60.5, clock = 2715.0, power = 153.94, memory = 3564.0 }, "a card")
+	is_equal(Computer.card_of("83, 60, [N/A], [Not Supported], 3564"), { busy = 0.83, heat = 60.0, memory = 3564.0 }, "one that doesn't know all of it")
+	is_equal(Computer.card_of("Failed to initialize NVML"), {}, "no card")
+	var one := Computer.new()
+	root.add_child(one)
+	# Keeps one thread busy meanwhile
+	var until := Time.get_ticks_msec() + 3400
+	while Time.get_ticks_msec() < until:
+		var from := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - from < 20: pass
+		await process_frame
+	var now := Computer.now
+	print("  ", now)
+	is_true(now.main > 0.8 and now.main <= 1.0, "the main thread is busy")
+	is_true(now.threads >= now.main - 0.05 and now.threads < 3, "all of them together")
+	is_true(now.all > 0.0 and now.all <= 1.0, "the whole computer")
+	is_true(now.memory > 20 and now.memory < 4000, "its memory")
+	var driver: int = one._driver.get("pid", 0)
+	is_true(not driver or now.get("card", {}).has("busy"), "the card")
+	one.queue_free()
+	await process_frame
+	await process_frame
+	OS.delay_msec(100)
+	is_true(not driver or not DirAccess.dir_exists_absolute("/proc/%d" % driver) or Computer._first_line("/proc/%d/stat" % driver).get_slice(") ", 1).begins_with("Z"), "nothing goes on after it")
+	is_equal(Computer.now, {}, "and nothing is known")

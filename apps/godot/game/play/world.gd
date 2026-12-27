@@ -228,6 +228,7 @@ func performance() -> Dictionary:
 		fps = Engine.get_frames_per_second(),
 		calls = Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		triangles = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		shadow_triangles = RenderingServer.viewport_get_render_info(get_viewport().get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 		memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
 	}
 func set_posing(on: bool) -> void: view.set_posing(on)

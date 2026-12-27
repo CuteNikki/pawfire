@@ -35,7 +35,7 @@ static func read() -> Dictionary:
 		card = "%s %s" % [RenderingServer.get_video_adapter_vendor(), RenderingServer.get_video_adapter_name()],
 		api = RenderingServer.get_video_adapter_api_version(), threads = OS.get_processor_count(), memory = roundi(OS.get_memory_info().physical / MEGABYTE / 1024),
 		screen = [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y], ratio = Ui.density, touch = Ui.is_coarse, isSecure = true,
-		processor = OS.get_processor_name(), loading = { engine = 0.0, island = FrameReport.arrived_after, files = 0, loaded = 0.0 },
+		processor = OS.get_processor_name(), driver = " ".join(OS.get_video_adapter_driver_info()), loading = { engine = 0.0, island = FrameReport.arrived_after, files = 0, loaded = 0.0 },
 	}
 	if OS.has_feature("web"):
 		var page: Dictionary = JSON.parse_string(JavaScriptBridge.eval(PAGE, true))

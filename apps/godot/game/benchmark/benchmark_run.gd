@@ -29,6 +29,7 @@ const ONLY := "--scenes="
 var world: World
 var actor: BenchmarkActor
 var probe := FrameProbe.new()
+var computer := Computer.new()
 # What it's doing, which of the steps that is, and how many there are
 var name := "Getting ready"
 var step := 0
@@ -55,6 +56,7 @@ func run(chosen: Dictionary) -> void:
 	actor.change({ &"auto_quality": false, &"frames": &"all", &"performance": &"off" })
 	report.sharpness = world.get_viewport().scaling_3d_scale
 	world.add_child(probe)
+	world.add_child(computer)
 	await _play_all(chosen)
 	_end()
 
@@ -67,6 +69,7 @@ func _end() -> void:
 	if why: report.stopped = { at = name, why = why }
 	probe.queue_free()
 	probe = null
+	computer.queue_free()
 	actor.end()
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	world.get_viewport().disable_3d = false
@@ -153,15 +156,17 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 	await _settle(scene, from)
 	var arriving := FrameSums.of(probe.read(), report.refresh)
 	probe.record()
+	var before := Computer.work()
 	await _go(scene, from, scene.lasts)
 	var played := FrameSums.of(probe.read(), report.refresh)
+	var busy := Computer.now.merged(Computer.between(before, Computer.work()), true)
 	var flat := await probe.flat() if not why else {}
 	if scene.end: scene.end.call(actor)
 	if why or not played.frames: return {}
 	return {
 		name = scene.name, loads = scene.loads, loading = actor.loading if scene.loads else 0.0,
 		arriving = { slowest = arriving.slowest, hitches = arriving.hitches, hitch_count = arriving.hitch_count, away = arriving.away }, played = played, flat = flat,
-		others = world.others.size(), nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = Machine.time_arithmetic(),
+		others = world.others.size(), nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = Machine.time_arithmetic(), computer = busy,
 	}
 
 func _try_qualities(chosen: Dictionary) -> void:

@@ -15,6 +15,7 @@ const MILLISECOND := 1000.0
 
 # How long each of them took, in seconds
 static var times := PackedFloat32Array()
+static var _last_at := 0
 
 # What a frame takes on average, in ms: the scripts, telling the graphics card what to draw, and the card for that, or 0 where
 # nobody can say
@@ -26,8 +27,11 @@ var _since := 0
 var _count := 0
 var _sums := Vector3.ZERO
 
-static func note(seconds: float) -> void:
-	times.append(seconds)
+# Once in every frame. What Godot says about how long they take is smoothed.
+static func note() -> void:
+	var at := Time.get_ticks_usec()
+	if _last_at: times.append((at - _last_at) / 1000000.0)
+	_last_at = at
 	const MOST := 2000
 	if times.size() > MOST: times = times.slice(MOST / 2)
 
@@ -40,19 +44,23 @@ static func last() -> PackedFloat32Array:
 		sum += times[at]
 	return times.slice(at)
 
-# { slowest: in ms, low: how many frames a second there would be with only the slowest hundredth of them }
+# { usual: how long they take on average, and slowest, in ms, low: how many frames a second there would be with only the slowest hundredth of them }
 static func read() -> Dictionary:
 	var there := last()
-	if not there: return { slowest = 0.0, low = 0 }
+	if not there: return { usual = 0.0, slowest = 0.0, low = 0 }
+	var all := 0.0
+	for time in there: all += time
 	there.sort()
 	var worst := there.slice(-maxi(1, there.size() / 100))
 	var sum := 0.0
 	for time in worst: sum += time
-	return { slowest = there[-1] * 1000, low = roundi(worst.size() / sum) if sum else 0 }
+	return { usual = all / there.size() * 1000, slowest = there[-1] * 1000, low = roundi(worst.size() / sum) if sum else 0 }
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 32)
 	mouse_filter = MOUSE_FILTER_IGNORE
+
+func _ready() -> void: add_child(Computer.new())
 
 func _enter_tree() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
