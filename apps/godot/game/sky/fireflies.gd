@@ -20,9 +20,7 @@ var time := 0.0
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_2D
-	multimesh.use_custom_data = true
-	multimesh.use_colors = true
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = QuadMesh.new()
 	multimesh.instance_count = COUNT
 	material_override = ShaderMaterial.new()
@@ -42,7 +40,7 @@ func settle(flowers: PackedVector3Array, land: Land = null) -> void:
 			if not land or not Roofs.is_under(land, home.x, home.z, DRIFTS): break
 			home = near(flower, random)
 		home.y = flower.y + random.between(HEIGHT.x, HEIGHT.y)
-		multimesh.set_instance_transform_2d(i, Transform2D(Vector2(home.x, home.y), Vector2(home.z, random.next() * 100), Vector2.ZERO))
+		multimesh.set_instance_transform(i, Transform3D(Basis(Vector3(random.next() * 100, 0, 0), Vector3.ZERO, Vector3.ZERO), home))
 		bounds = AABB(home, Vector3.ZERO) if i == 0 else bounds.expand(home)
 	custom_aabb = bounds.grow(AROUND)
 
