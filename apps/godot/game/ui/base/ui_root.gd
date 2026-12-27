@@ -46,7 +46,7 @@ func _measure() -> void:
 	var wanted: StringName = Settings.of(&"theme")
 	Ui.size = Vector2(window.size) / density
 	Ui.density = density
-	Ui.is_dark = DisplayServer.is_dark_mode() if wanted == &"system" else wanted == &"dark"
+	Ui.is_dark = _prefers_dark() if wanted == &"system" else wanted == &"dark"
 	Ui.text_scale = Settings.TEXT_SIZES[Settings.of(&"text_size")]
 	Ui.is_calm = Settings.of(&"less_motion")
 	Ui.safe = _safe_edges(window, density)
@@ -56,6 +56,17 @@ func _measure() -> void:
 	if not is_same_look: theme = UiTheme.make()
 	changed.emit()
 
+# Godot doesn't know it in browsers
+func _prefers_dark() -> bool:
+	if not OS.has_feature("web"): return DisplayServer.is_dark_mode()
+	if not _dark_query:
+		_dark_query = JavaScriptBridge.get_interface("window").matchMedia("(prefers-color-scheme: dark)")
+		_on_dark = JavaScriptBridge.create_callback(func(_event: Array) -> void: _measure())
+		_dark_query.addEventListener("change", _on_dark)
+	return _dark_query.matches
+
+var _dark_query: JavaScriptObject
+var _on_dark: JavaScriptObject
 var _small_before := false
 
 # Around the notch and the bar at the bottom of phones
