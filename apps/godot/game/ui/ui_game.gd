@@ -165,8 +165,9 @@ func volume_of(_id: String) -> int: return VoiceLimits.USUAL
 func set_talking(_on: bool, _channel := &"near") -> void: pass
 # { id, name } of each
 func microphones() -> Array: return []
-# How loud the microphone is right now, from 0 to 1, for as long as it's tried
-func try_microphone(_on: bool) -> void: pass
+# Starts or stops trying the microphone, without sending it to anyone. Returns whether there is one that may be used.
+func try_microphone(_on: bool) -> bool: return true
+# How loud it is right now, from 0 to 1, for as long as it's tried
 func microphone_level() -> float: return 0
 
 # --- Settings

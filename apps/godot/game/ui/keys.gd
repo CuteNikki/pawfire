@@ -95,7 +95,8 @@ static func name_of(code: int) -> String:
 	if is_pad_number(code): return "Num %d" % (code - KEY_KP_0)
 	if is_letter(code) or code in [KEY_QUOTELEFT, KEY_MINUS, KEY_EQUAL, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_SEMICOLON, KEY_APOSTROPHE, KEY_BACKSLASH, KEY_COMMA, KEY_PERIOD, KEY_SLASH]:
 		if code in _written: return _written[code]
-		var label := DisplayServer.keyboard_get_label_from_physical(code as Key)
+		var is_known := not OS.has_feature("web") and DisplayServer.get_name() != "headless"
+		var label := DisplayServer.keyboard_get_label_from_physical(code as Key) if is_known else code as Key
 		var letter := OS.get_keycode_string(label) if label else ""
 		if letter.length() == 1: return letter.to_upper()
 	return NAMES.get(code, OS.get_keycode_string(code as Key))
