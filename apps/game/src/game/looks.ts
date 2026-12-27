@@ -149,7 +149,7 @@ export const NECK_NAMES: Record<Neckwear, string> = {
   collar: 'Collar',
   bandana: 'Bandana',
   scarf: 'Scarf',
-  bow: 'Bow',
+  bow: 'Bow tie',
 };
 
 export const HAT_NAMES: Record<Hat, string> = {
@@ -165,7 +165,7 @@ export const HAT_NAMES: Record<Hat, string> = {
   witch: 'Witch hat',
   antennae: 'Antennae',
   sprout: 'Sprout',
-  ribbon: 'Bow',
+  ribbon: 'Hair bow',
 };
 /** Those with fabric to print on. */
 export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
