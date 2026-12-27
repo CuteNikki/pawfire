@@ -479,6 +479,7 @@ func _set_paint() -> void:
 		[&"left_ear", _colors.spots if one_ear else _colors.ears], [&"right_ear", _colors.ears],
 		[&"cloth_color", Paints.CLOTHS[look.neckColor]], [&"cloth_mark", Paints.CLOTHS[look.neckMark]],
 		[&"hat_dye", Paints.CLOTHS[look.hatColor]], [&"hat_mark", Paints.CLOTHS[look.hatMark]],
+		[&"glasses_dye", Paints.CLOTHS[look.glassesColor]],
 		[&"clothes_dye", Paints.CLOTHS[look.clothesColor]], [&"clothes_mark", Paints.CLOTHS[look.clothesMark]],
 	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
 	_paint.set_shader_parameter(&"kind", kinds.find(kind))

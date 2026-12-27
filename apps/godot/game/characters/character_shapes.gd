@@ -61,6 +61,7 @@ static func key_of(look: Dictionary, level: int) -> String:
 	var parts := PackedStringArray([body, "%s-covered-%d/%s" % [look.species, level, look.hat] if covers(look.hat) else "%s-bare-%d" % [look.species, level]])
 	if look.clothes != "none": parts.append("clothes-%s-%d" % [look.clothes, level])
 	if look.hat != "none": parts.append("hat-%s-%d" % [hat_on(look), level])
+	if look.glasses != "none": parts.append("glasses-%s-%d" % [look.glasses, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
 	return " ".join(parts)
 

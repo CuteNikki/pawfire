@@ -14,6 +14,7 @@ const int NECKWEAR = 3;
 const int BELL = 4;
 const int HAT = 5;
 const int CLOTHES = 6;
+const int GLASSES = 8;
 
 // What an animal has on its body whatever the pattern
 const int RINGED = 1;
@@ -92,6 +93,7 @@ uniform vec4 neck_bottom = vec4(0.487, 0.15, 0.03, 1.08);
 uniform vec3 hat_dye;
 uniform vec3 hat_mark;
 uniform int hat_print;
+uniform vec3 glasses_dye;
 uniform vec3 clothes_dye;
 uniform vec3 clothes_mark;
 uniform int clothes_print;
@@ -367,6 +369,7 @@ void fragment() {
 	// Metal isn't softened like all the rest
 	} else if (piece == BELL) paint = bell_paint() / 0.9;
 	else if (piece == HAT) paint = fabric(hat_dye, hat_mark, hat_print, 0.3, 1.35);
+	else if (piece == GLASSES) paint = fabric(glasses_dye, glasses_dye, 0, 0.3, 1.35);
 	else if (piece == CLOTHES) {
 		paint = fabric(clothes_dye, clothes_mark, clothes_print, 0.17, 1.0);
 		shade = chin;

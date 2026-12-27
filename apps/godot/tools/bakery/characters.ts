@@ -7,7 +7,7 @@ const PAWFIRE = `${import.meta.dir}/../../../pawfire`;
 const GAME = `${PAWFIRE}/apps/game/src/game`;
 const OUT = `${import.meta.dir}/../../raw/characters`;
 mkdirSync(OUT, { recursive: true });
-const { CLOTHES, HATS, NECKWEAR, randomLook, createRandom, SPECIES } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
+const { CLOTHES, GLASSES, HATS, NECKWEAR, randomLook, createRandom, SPECIES } = await import(`${PAWFIRE}/packages/shared/src/index.ts`);
 const { Cat } = await import(`${GAME}/cat.ts`);
 const { joinParts } = await import(`${GAME}/whole-cat.ts`);
 const shapes = await import(`${GAME}/cat-shapes.ts`);
@@ -106,7 +106,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
   }
 }
 
-const plain = { ...randomLook(createRandom(1)), hat: 'none', clothes: 'none', neck: 'none' };
+const plain = { ...randomLook(createRandom(1)), hat: 'none', glasses: 'none', clothes: 'none', neck: 'none' };
 const species: Record<string, unknown> = {};
 let any: any;
 const deep = (field: Field, by = DEEP): Hides => (spot) => field(...spot) < -by;
@@ -157,6 +157,7 @@ for (const kind of CLOTHES) {
 const hatFiles = HATS.flatMap((hat: string) => (shapes.isOpen(hat) ? [[hat, 'cat', hat], [hat, 'sheep', `${hat}-wool`]] : [[hat, 'cat', hat]]));
 for (const [hat, on, name] of hatFiles) if (hat !== 'none') await save(`hat-${name}`, dressed({ hat, species: on }, 'hat'), deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on)), {}, hat === 'flowers' ? LEVELS_OF_SMALL : LEVELS);
 for (const kind of NECKWEAR) if (kind !== 'none') await save(`neck-${kind}`, dressed({ neck: kind }, 'neckwear', 'bell'), (spot, piece) => piece === 3 && shapes.BODY(...spot) < -DEEP);
+for (const kind of GLASSES) if (kind !== 'none') await save(`glasses-${kind}`, dressed({ glasses: kind }, 'glasses'), deep(shapes.SKULL, 0.004), {}, LEVELS_OF_SMALL);
 /** The corners that can be the lowest one of a part, whichever way it's turned: enough to be right within a millimetre. */
 const WAYS = Array.from({ length: 160 }, (_, i) => {
   const y = 1 - ((i + 0.5) / 160) * 2;
