@@ -7,6 +7,8 @@ extends RefCounted
 const PUSHES := 10
 # A plant that was brushed against swings for this many seconds
 const SWING_SECONDS := 1.4
+# Whoever is faster than this walks, in m/s
+const WALKS := 0.1
 # Metres between two of those spots
 const SPACING := 0.5
 const GLOBALS := ["pushes_a", "pushes_b", "pushes_c"]
@@ -28,7 +30,7 @@ func update(seconds: float, visitors: Dictionary, eyes: Vector3) -> void:
 	for id: Variant in visitors:
 		var at: Vector3 = visitors[id].at
 		# Whoever walks shakes them too
-		pushes.append(Vector4(at.x, at.y, at.z, 1 + (sin(time * 24) * 0.25 if visitors[id].still < 0.1 else 0.0)))
+		pushes.append(Vector4(at.x, at.y, at.z, 1 + (sin(time * 24) * 0.25 if visitors[id].speed > WALKS else 0.0)))
 		if last.has(id):
 			var before := last[id]
 			if Vector2(before.x - at.x, before.z - at.z).length() < SPACING: continue

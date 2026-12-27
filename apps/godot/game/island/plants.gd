@@ -89,6 +89,7 @@ var amount := 1.0
 var nature := &"summer"
 var loose: Dictionary[int, PackedInt32Array] = {}
 var materials: Array[ShaderMaterial] = []
+func is_made() -> bool: return _is_made
 var _is_made := false
 
 # `pause` lets a frame pass every now and then
