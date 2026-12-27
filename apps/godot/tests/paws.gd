@@ -13,6 +13,8 @@ const THERE := 0.5
 # furthest from the head that it still touches, as below a wide brim, in metres
 const JUMP := 0.09
 const TOUCHES := 0.1
+# How far below the middle of a head its chin is, as a direction
+const CHIN := -0.6
 
 # Does only one of all things, and that from its beginning
 class Fixed extends Takes:
@@ -38,6 +40,7 @@ func run() -> void:
 				_stay_out(action, place, style, method, &"")
 	for manner in MANNERS: for action: StringName in [&"idle", &"sit"]: _stay_out(action, &"", 0, manner, manner)
 	_jump()
+	_chin()
 
 func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
 	var is_at_head := false
@@ -63,6 +66,15 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 		is_true(most <= TOUCHES, "%s with %s: a paw is %.1f cm away from the head" % [what, hat, most * 100.0])
 	if manner: is_true(is_at_head, "%s has paws at the head" % what)
 
+# Below the eyes they would look like tears are wiped off
+func _chin() -> void:
+	var animal := _make("none", &"sit", Fidgets.SEATED.size() + Fidgets.SEATED_MOMENTS.find(Fidgets._chin_in_paws))
+	for i in 60: animal.update(_state(&"sit", &""), FRAME)
+	for is_left: bool in [true, false]:
+		var on := animal._head.affine_inverse() * (animal._chest * _paw(animal, is_left))
+		is_true(on.normalized().y < CHIN, "a chin in paws has them below it, not at %.2f" % on.normalized().y)
+	animal.free()
+
 # Waving right after a paw was at the head
 func _jump() -> void:
 	for its_emote: StringName in [&"wave", &"cheer", &""]:
@@ -82,8 +94,8 @@ func _jump() -> void:
 			is_true(worst < JUMP, "%s after way %d in the rain: a paw jumps %.1f cm" % [its_emote if its_emote else &"notices", style, worst * 100.0])
 			animal.free()
 
-func _make(hat: String, action: StringName, style: int) -> Animal:
-	var animal := Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ hat = hat }, true))
+func _make(hat: String, action: StringName, style: int, clothes := "none") -> Animal:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(7).next).merged({ hat = hat, clothes = clothes }, true))
 	root.add_child(animal)
 	animal.set_who("someone")
 	var takes := Fixed.new()

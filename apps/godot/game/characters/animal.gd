@@ -122,8 +122,9 @@ const ARM_UP := Vector2(0.9, 1.7)
 ## For what's high up, its chest leans back for this much of what its head can't do, and at most so far, in radians.
 const LOOK_BACK := 0.6
 const LOOK_BACK_MOST := 0.28
-## Where a paw goes on its own head: at its mouth, its eye, and its cheek below the ear. Higher up there's only something to hold
-## for those with a hat.
+## Where a paw goes on its own head: below its chin, at its mouth, its eye, and its cheek below the ear. Higher up there's only
+## something to hold for those with a hat.
+const AT_CHIN := Vector3(0.5, -1.0, 0.75)
 const AT_MOUTH := Vector3(0.2, -0.5, 1.0)
 const AT_EYE := Vector3(0.62, 0.0, 1.0)
 const AT_SIDE := Vector3(1.0, 0.0, 0.2)
@@ -1067,6 +1068,7 @@ func _touch_head(is_left: bool, amount: float) -> void:
 	var side := 1.0 if is_left else -1.0
 	var height := pose.paw_height * 2.0
 	var way := AT_MOUTH.lerp(AT_EYE, height)
+	if height < 0.0: way = AT_MOUTH.lerp(AT_CHIN, -height)
 	if height > 1.0: way = AT_EYE.lerp(AT_SIDE, height - 1.0)
 	if height > 2.0: way = AT_SIDE.lerp(CharacterShapes.hat_edge(look.hat), height - 2.0)
 	way.x *= side
