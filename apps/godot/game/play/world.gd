@@ -77,6 +77,7 @@ var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 var _others_in_view: Array[Plane] = []
 var _storm_shape := -1
+var _points_at_board := false
 
 func _init(its_session: Session) -> void:
 	session = its_session
@@ -287,7 +288,7 @@ func _hear(event: Dictionary, now: float) -> void:
 			scene.boards.set_table(int(event.table), session.tables[int(event.table)])
 			table.check(int(event.table), player.body.place())
 		"played":
-			scene.boards.played(int(event.table), session.tables[int(event.table)], event.move)
+			scene.boards.played(int(event.table), session.tables[int(event.table)])
 			table.check(int(event.table), player.body.place())
 		"emote":
 			if not is_me:
@@ -603,6 +604,10 @@ func _use_paws(seconds: float) -> void:
 # Looks at the board while the player plays
 func _lean_over(seconds: float) -> void:
 	table.look(seconds, view.is_posing(), orbit.camera)
+	if table.needs_cursor != _points_at_board:
+		_points_at_board = table.needs_cursor
+		if _points_at_board: HeldMouse.lend(table)
+		else: HeldMouse.give_back(table)
 	if orbit.is_off != table.leans:
 		orbit.is_off = table.leans
 		stick.is_on = player.is_playing and not table.leans and not view.is_posing()
