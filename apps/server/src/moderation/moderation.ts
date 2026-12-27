@@ -326,7 +326,8 @@ export class Moderation {
     if (visit) visit.lines = [...visit.lines, { text, to }].slice(-LINES);
   }
 
-  private roleOf(player: string) {
+  /** What someone at a camp is to the whole game right now. */
+  roleOf(player: string) {
     return this.visits.get(player)?.visitor?.role ?? null;
   }
 
@@ -554,10 +555,12 @@ export class Moderation {
     const [whom, developer] = await Promise.all([this.store.whoIs(account), this.nameOf(by)]);
     this.note(by, { action: on ? 'pick-game-moderator' : 'drop-game-moderator', whom });
     if (!on) this.listenFor(account, null);
+    const role = on ? 'moderator' : null;
+    for (const one of this.everyone)
+      if (one.visitor?.id === account && one.visitor.role !== 'developer') one.visitor = { ...one.visitor, role };
     for (const visit of this.visits.values()) {
       if (visit.visitor?.id !== account || visit.visitor.role === 'developer') continue;
-      visit.visitor = { ...visit.visitor, role: on ? 'moderator' : null };
-      visit.camp.setRole(visit.player, visit.visitor.role, true);
+      visit.camp.setRole(visit.player, role, true);
       if (on) visit.send({ type: 'reports', open: await this.store.countReports(), news: null });
     }
     // The others who look after the game notice at once if that was a mistake

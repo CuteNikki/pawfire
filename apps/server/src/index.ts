@@ -41,7 +41,9 @@ import { campRoom, partyRoom, setUpVoice } from './voice';
 
 interface SocketData {
   id: string;
-  /** Who it is, if they are signed in. */
+  /** Looks who it is, if they are signed in, and what they are by then. */
+  whoIs: () => Promise<Visitor | null>;
+  /** The answer to that from when they said why they are here, and null until then. */
   visitor: Promise<Visitor | null>;
   /** The id that their browser made up for itself, once they have asked to join. */
   browser: string | null;
@@ -218,7 +220,7 @@ async function join(socket: Socket, event: Extract<ClientEvent, { type: 'join' }
     giveVoice();
     socket.data.giveVoice = giveVoice;
     const remove = () => {
-      if (!visitor?.role) close(CLOSE_BLOCKED, 'The owner does not want them there');
+      if (!moderation?.roleOf(id)) close(CLOSE_BLOCKED, 'The owner does not want them there');
     };
     const isHidden = () => camp.isHidden(id);
     friends?.enter({ ...who, account: visitor?.id ?? null, camp, send, remove, isHidden }).catch(cantTell);
@@ -278,11 +280,12 @@ const server = Bun.serve<SocketData>({
     if (pathname === '/ws') {
       // Another website that someone has open can't act as them
       const isFromHere = visitors && request.headers.get('Origin') === visitors.origin;
-      const visitor = isFromHere ? visitors.visitorOf(request).catch(() => null) : Promise.resolve(null);
+      const whoIs = async () => (isFromHere ? visitors.visitorOf(request).catch(() => null) : null);
       const address = addressOf(request, self.requestIP(request)?.address, PROXIES);
       const data: SocketData = {
         id: crypto.randomUUID(),
-        visitor,
+        whoIs,
+        visitor: Promise.resolve(null),
         browser: null,
         address,
         joining: false,
@@ -316,6 +319,7 @@ const server = Bun.serve<SocketData>({
       if (event.type === 'menu' && !data.joining) {
         data.joining = true;
         data.browser = event.browser;
+        data.visitor = data.whoIs();
         data.menu = new RateLimit(...MENU_CHANGES, performance.now());
       }
       if (event.type === 'menu' || data.menu) {
@@ -362,6 +366,8 @@ const server = Bun.serve<SocketData>({
       if (data.joining) return;
       data.joining = true;
       data.browser = event.browser;
+      // Not any sooner, as nobody could tell them about what changes until now
+      data.visitor = data.whoIs();
       join(socket, event).catch(failed);
     },
     pong({ data }, message) {

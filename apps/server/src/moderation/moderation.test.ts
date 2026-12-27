@@ -467,6 +467,13 @@ describe.skipIf(!url)('moderation', () => {
     expect(anna.heard.at(-1)).toMatchObject({ type: 'role', role: null });
     expect(mod.heard.at(-1)).toMatchObject({ type: 'game-moderator', on: false, name: 'anna', by: 'dev' });
     expect(await store.isGameModerator('discord anna')).toBe(false);
+
+    // In the menu they are nothing anymore, either
+    const heard: ServerEvent[] = [];
+    moderation.wait({ ...person('mod'), send: (event) => void heard.push(event), close: () => {} });
+    await moderation.dropGameModerator(visitorOf('dev'), people.mod);
+    await pick('dev', 'anna', 'anna');
+    expect(heard.map(({ type }) => type)).toEqual(['bars']);
   });
 
   test('what those who look after the game do is kept, once', async () => {
