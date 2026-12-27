@@ -44,6 +44,7 @@ func _test() -> void:
 		_check(things.glow_of(small) == 0.0, "a fire goes out")
 		_check(things.glow_of(0) == 1.0, "the one in the middle doesn't")
 		for prop in Here.land.props:
+			for board in prop.boards: _board(board)
 			if prop.kind != &"log": continue
 			var top := things.log_top(prop, prop.x, prop.z)
 			_check(top > prop.y and top < prop.y + 1.5, "a log has a top")
@@ -53,6 +54,16 @@ func _test() -> void:
 		_check(lamps.fires.is_empty() and lamps.all.is_empty(), "its lights go along with it")
 	print("%d problems" % problems)
 	quit(1 if problems else 0)
+
+# Lamps shine on every sheet by itself, so twice where the name on a board and its arrow lie over each other
+func _board(board: Prop.Board) -> void:
+	var made := ThingBuilder.new()
+	Signs._board(made, board, Transform3D.IDENTITY)
+	var ends: Array[Vector2] = []
+	for first in [made.places.size() - 8, made.places.size() - 4]:
+		var spots := range(first, first + 4).map(func(i: int) -> float: return made.places[i].x)
+		ends.append(Vector2(spots.min(), spots.max()))
+	_check(ends[0].y <= ends[1].x or ends[1].y <= ends[0].x, "the name and the arrow of %s are apart" % board.name)
 
 func _check(is_right: bool, what: String) -> void:
 	if is_right: return
