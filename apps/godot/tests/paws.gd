@@ -20,6 +20,9 @@ const BELLY := 0.09
 const HERO := 0.8
 # In radians, as an arm has to go around the head for what's high up
 const POINTS_OFF := 0.6
+# For how many frames someone changes from one thing into another, at most, and how far a head gets in one of them, in metres
+const CHANGE := 40
+const HEAD_JUMP := 0.055
 
 # Does only one of all things, and that from its beginning
 class Fixed extends Takes:
@@ -49,6 +52,7 @@ func run() -> void:
 	_belly()
 	_landings()
 	_points()
+	_head_turns()
 
 func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
 	var is_at_head := false
@@ -130,6 +134,25 @@ func _points() -> void:
 		is_true(off < POINTS_OFF, "pointing at %s is %.2f rad off" % [at, off])
 		is_true(_out_of_head(animal, is_left, "none") > 0.03, "a paw that points at %s is %.1f cm out of the head" % [at, _out_of_head(animal, is_left, "none") * 100.0])
 		animal.free()
+
+# Looking somewhere at any moment while what it does changes: the head turns there without a start
+func _head_turns() -> void:
+	for place: StringName in [&"", &"sun"]:
+		var worst := 0.0
+		for wait in CHANGE:
+			var animal := _make("none", &"sit", 3)
+			var state := _state(&"sit", place)
+			var takes: Fixed = animal._takes
+			var before := Vector3.ZERO
+			for i in 180:
+				if i == 60: takes.its_style = 0
+				animal.notice = _notice(Vector3(3.0, 2.0, 3.0), (i - 60 - wait) / 60.0, &"feels") if i >= 60 + wait and i < 120 + wait else null
+				animal.update(state, 1.0 / 60)
+				var now := animal.head_place() * Vector3(0.0, 0.2, 0.2)
+				if i > 50: worst = maxf(worst, now.distance_to(before))
+				before = now
+			animal.free()
+		is_true(worst < HEAD_JUMP, "a head jumps %.1f cm %s" % [worst * 100.0, place])
 
 # Waving right after a paw was at the head
 func _jump() -> void:

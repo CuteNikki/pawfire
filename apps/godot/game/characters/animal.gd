@@ -122,6 +122,9 @@ const ARM_UP := Vector2(-0.62, 0.13)
 ## For what's high up, its chest leans back for this much of what its head can't do, and at most so far, in radians.
 const LOOK_BACK := 0.6
 const LOOK_BACK_MOST := 0.28
+## How quickly it turns there and back, a second, and what's as good as back.
+const TURNS_TO := 11.0
+const TURNED_BACK := 1e-6
 ## Where a paw goes on its own head: below its chin, at its mouth, its eye, and its cheek below the ear. Higher up there's only
 ## something to hold for those with a hat.
 const AT_CHIN := Vector3(0.5, -1.0, 0.75)
@@ -304,6 +307,8 @@ var blinks := true
 var _stride := 0.0
 ## How far beside its nose what it looks at is, as far as its head goes, in radians to its left.
 var _glance := 0.0
+## How far its chest and its head are turned to what has its attention: around, around, down and ahead.
+var _turned_to := Vector4.ZERO
 var _left_spot := Vector3.ZERO
 var _right_spot := Vector3.ZERO
 ## From 0 to 1, how much its paws are there.
@@ -931,7 +936,18 @@ func _pose(state: State, seconds: float) -> Joints:
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
 	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
-	if notice and state.grounded and (not does or does == &"sit"): _attend(to, still)
+	# Without a start, whatever else changes in that moment
+	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)
+	var attends := notice and state.grounded and (not does or does == &"sit")
+	if attends: _attend(to, still)
+	if attends or _turned_to:
+		_turned_to += (Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean) - before - _turned_to) * (1.0 - exp(-TURNS_TO * seconds))
+		if not attends and _turned_to.length_squared() < TURNED_BACK: _turned_to = Vector4.ZERO
+		to.chest_twist = before.x + _turned_to.x
+		to.look_turn = before.y + _turned_to.y
+		to.look_nod = before.z + _turned_to.z
+		to.chest_lean = before.w + _turned_to.w
+	if attends: _react(to, still)
 	if _bows() and still: Poses.enjoy(to, _time, _patted_from)
 	if state.flies and not does: wings.steer(to)
 	var way := "%s %d %d" % [set_name, style, side]
@@ -975,8 +991,15 @@ func _attend(to: Joints, still: bool) -> void:
 		if still and not eats: to.chest_lean -= clampf((-down - LOOK_UP) * LOOK_BACK, 0.0, LOOK_BACK_MOST)
 		_glance = left - turned
 	if still and notice.feeling in LEANING: to.chest_lean += LOOK_LEAN
+
+
+## What it does about it.
+func _react(to: Joints, still: bool) -> void:
 	var paws_free := not snacking and not fishing and not has_lamp
-	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, Vector2(way, -down), to.rest == 0.0, paws_free)
+	var eats := snacking != null and snacking.eats
+	var eyes := head_place().origin
+	var way := Vector2(way_to(notice.at), atan2(notice.at.y - eyes.y, Vector2(notice.at.x - eyes.x, notice.at.z - eyes.z).length()))
+	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, way, to.rest == 0.0, paws_free)
 	if notice.joy and still and not eats: Poses.rejoice(to, notice.time, notice.joy, to.rest == 0.0, paws_free)
 
 
