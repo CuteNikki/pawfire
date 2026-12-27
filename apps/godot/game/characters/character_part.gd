@@ -11,3 +11,7 @@ extends Resource
 @export var joints: PackedInt32Array
 @export var weights: PackedFloat32Array
 @export var index: PackedInt32Array
+## The same with only what can still be seen under something worn over it, by its name, and which corners that needs: from where to
+## where, as pairs. The index counts only those.
+@export var under: Dictionary[String, PackedInt32Array]
+@export var under_corners: Dictionary[String, PackedInt32Array]

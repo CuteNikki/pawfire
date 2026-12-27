@@ -1,0 +1,44 @@
+// What makes converted shapes cheap to draw: leaves out what nobody can see, and joins the rest with as few triangles as it takes
+// to be off by no more than a few millimetres.
+export type Field = (x: number, y: number, z: number) => number;
+interface Shape {
+  getAttribute(name: string): { array: ArrayLike<number>; count: number };
+  index: { array: ArrayLike<number> };
+}
+/** How far off a shape may be where one of these numbers of a corner is off by 1, in metres. Colors have edges, light hasn't. */
+const WEIGHTS = { normal: 0.03, own: 0.004, fold: 0.004 };
+/** How close to an edge between two colors of fur it matters, in metres, and how much worse it is to move that than the shape. */
+const EDGE = { near: 0.02, weight: 1 };
+const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../pawfire/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
+await MeshoptSimplifier.ready;
+
+/** The triangles that have a corner that isn't hidden. */
+export function seenOf(index: ArrayLike<number>, isHidden: (corner: number) => boolean) {
+  const seen: number[] = [];
+  for (let k = 0; k < index.length; k += 3) {
+    const three = [index[k]!, index[k + 1]!, index[k + 2]!];
+    if (!three.every(isHidden)) seen.push(...three);
+  }
+  return Uint32Array.from(seen);
+}
+
+/** As few triangles as it takes, for shapes that are off by `error` metres at most. */
+export function slim(shape: Shape, index: Uint32Array, error: number) {
+  const position = Float32Array.from(shape.getAttribute('position').array);
+  const count = position.length / 3;
+  const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map((name) => shape.getAttribute(name).array) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
+  const each = 7;
+  const known = new Float32Array(count * each);
+  for (let i = 0; i < count; i++) {
+    // Only heads have edges between colors in between their corners
+    const isHead = piece[i] === 2;
+    for (let k = 0; k < 3; k++) {
+      known[i * each + k] = normal[i * 3 + k]! * WEIGHTS.normal;
+      known[i * each + 3 + k] = isHead ? Math.max(-EDGE.near, Math.min(EDGE.near, own[i * 4 + k]!)) * EDGE.weight : own[i * 4 + k]! * WEIGHTS.own;
+    }
+    known[i * each + 6] = fold[i]! * WEIGHTS.fold;
+  }
+  // It measures those as a share of the size of the shape
+  const size = MeshoptSimplifier.getScale(position, 3);
+  return MeshoptSimplifier.simplifyWithAttributes(index, position, 3, known, each, Array(each).fill(1 / size), null, 0, error, ['ErrorAbsolute'])[0] as Uint32Array;
+}

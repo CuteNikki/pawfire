@@ -22,7 +22,7 @@ export interface Spec {
   height?: number;
 }
 export const LOOK = {
-  species: 'cat', coat: 'ginger', pattern: 'tabby', mark: 'cinnamon', eyes: 'leaf', otherEye: 'leaf', eyeShape: 'round', lashes: 'none', brows: 'none', nose: 'coral', mouth: 'cat', beans: 'coral', cheeks: 'blush', blush: 'pink', whiskers: 'short', neck: 'none', neckColor: 'cherry', neckPattern: 'plain', neckMark: 'chalk', hat: 'none', hatColor: 'pumpkin', hatPattern: 'plain', hatMark: 'chalk', clothes: 'none', clothesColor: 'lagoon', clothesPattern: 'stripes', clothesMark: 'chalk', floatie: 'cherry', light: 'lantern', lightColor: 'cherry',
+  species: 'cat', coat: 'ginger', pattern: 'tabby', mark: 'cinnamon', eyes: 'leaf', otherEye: 'leaf', eyeShape: 'round', lashes: 'none', brows: 'none', nose: 'coral', mouth: 'cat', beans: 'coral', cheeks: 'blush', blush: 'pink', whiskers: 'short', neck: 'none', neckColor: 'cherry', neckPattern: 'plain', neckMark: 'chalk', hat: 'none', hatColor: 'pumpkin', hatPattern: 'plain', hatMark: 'chalk', glasses: 'none', glassesColor: 'coal', clothes: 'none', clothesColor: 'lagoon', clothesPattern: 'stripes', clothesMark: 'chalk', floatie: 'cherry', light: 'lantern', lightColor: 'cherry',
 };
 export const ROOT = `${import.meta.dir}/../..`;
 export const PAWFIRE = `${ROOT}/../pawfire`;

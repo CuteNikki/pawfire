@@ -4,7 +4,7 @@ extends UiView
 
 const OUTFIT := "Outfit"
 # What an outfit is made of, each with options of its own
-const PIECES := { hat = "Hat", neck = "Neck", clothes = "Clothes", floatie = "Floatie", light = "Light" }
+const PIECES := { hat = "Hat", glasses = "Glasses", neck = "Neck", clothes = "Clothes", floatie = "Floatie", light = "Light" }
 
 var _tab := "Coat"
 var _piece := "hat"
@@ -54,6 +54,10 @@ func _outfit() -> Array:
 	var pieces: Array = []
 	match _piece:
 		"hat": pieces = _cloth("hat", LookNames.HATS, Ui.game.set_hat, look.hat in LookNames.PRINTED_HATS)
+		"glasses": pieces = [
+			Picks.words("Wearing", LookNames.GLASSES, look.glasses, Ui.game.set_glasses),
+			_swatches("Color", LookNames.CLOTHS, "glassesColor", look.glasses == "none"),
+		]
 		"neck": pieces = _cloth("neck", LookNames.NECKS, _changer("neck"), look.neck != "none")
 		"clothes": pieces = _cloth("clothes", LookNames.CLOTHES, Ui.game.set_clothes, look.clothes != "none")
 		"floatie": pieces = [_swatches("Color", LookNames.CLOTHS, "floatie")]

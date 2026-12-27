@@ -1,0 +1,186 @@
+extends "res://tests/checks.gd"
+# Characters and all they can wear: that there's a shape for everything, and that it all fits together
+
+const LEVELS := 3
+# Everything a corner has several numbers of
+const OWN := CharacterShapes.OWN_BYTES
+const JOINTS := 4
+# In metres. Ears move, so they need a bit of room under a hat, and a bit of one looks like a mistake.
+const ROOM := 0.01
+const CLEARLY := 0.09
+# How far a name is above whatever is on top of a head
+const NAME_GAP := 0.05
+const HIGH := 2.0
+# The first joint of ears in the shapes, which has others than the skeleton, and those of a tail
+const EARS := 20
+const TAIL := 7
+const BEHIND_TAIL := 11
+# Where a tail comes out of any clothes
+const TAIL_OUT := -0.14
+
+var known: Dictionary[String, CharacterPart] = {}
+
+func run() -> void:
+	for level in LEVELS:
+		for species: String in Looks.SPECIES:
+			for clothes: String in Looks.CLOTHES: is_there({ species = species, clothes = clothes }, level)
+			for hat: String in Looks.HATS: is_there({ species = species, hat = hat }, level)
+		for glasses: String in Looks.GLASSES: is_there({ glasses = glasses }, level)
+		for neck: String in Looks.NECKWEAR: is_there({ neck = neck }, level)
+	for name in known: is_whole(name, known[name])
+	for species: String in Looks.SPECIES:
+		for level in LEVELS:
+			for clothes: String in Looks.CLOTHES: if clothes != "none": fits_under("%s-body-%d" % [species, level], clothes)
+			for hat: String in Looks.HATS: if CharacterShapes.covers(hat): fits_under("%s-covered-%d" % [species, level], hat)
+	joins()
+	sits()
+	ears()
+	names()
+
+func wearing(what: Dictionary) -> Dictionary:
+	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true)
+
+func is_there(what: Dictionary, level: int) -> void:
+	for name in CharacterShapes.key_of(wearing(what), level).split(" "):
+		var file := name.get_slice("/", 0)
+		if file not in known:
+			var path := CharacterShapes.FOLDER + file + ".res"
+			var part: CharacterPart = load(path) if ResourceLoader.exists(path) else null
+			is_true(part != null, "there's no %s" % file)
+			if not part: continue
+			known[file] = part
+		if "/" in name:
+			var by := name.get_slice("/", 1)
+			is_true(by in known[file].under and by in known[file].under_corners, "%s doesn't know what's seen under %s" % [file, by])
+
+func is_whole(name: String, part: CharacterPart) -> void:
+	var count := part.positions.size()
+	is_true(count > 0 and part.index.size() > 0 and part.index.size() % 3 == 0, "%s has no triangles" % name)
+	is_equal([part.normals.size(), part.own.size(), part.joints.size(), part.weights.size()], [count, count * OWN, count * JOINTS, count * JOINTS], "numbers for each corner of %s" % name)
+	is_true(range_of(part.index) < count, "%s has triangles without corners" % name)
+
+func range_of(index: PackedInt32Array) -> int:
+	var most := -1
+	for one in index: most = maxi(most, one)
+	return most
+
+# What's left of a part is some of its own triangles, and nothing is left out that shows
+func fits_under(name: String, by: String) -> void:
+	var part: CharacterPart = known.get(name)
+	if not part or by not in part.under: return
+	var what := "%s under %s" % [name, by]
+	var corners := PackedInt32Array()
+	var pairs := part.under_corners[by]
+	var in_order := pairs.size() % 2 == 0
+	var before := 0
+	for i in range(0, pairs.size(), 2):
+		in_order = in_order and pairs[i] >= before and pairs[i + 1] > pairs[i] and pairs[i + 1] <= part.positions.size()
+		before = pairs[i + 1]
+		for corner in range(pairs[i], pairs[i + 1]): corners.append(corner)
+	is_true(in_order, "%s: corners are out of order" % what)
+	var index := part.under[by]
+	if range_of(index) >= corners.size():
+		is_true(false, "%s: triangles without corners" % what)
+		return
+	var left: Dictionary[Vector3i, bool] = {}
+	for i in range(0, index.size(), 3): left[Vector3i(corners[index[i]], corners[index[i + 1]], corners[index[i + 2]])] = true
+	var found := 0
+	var missing := 0
+	for i in range(0, part.index.size(), 3):
+		var one := Vector3i(part.index[i], part.index[i + 1], part.index[i + 2])
+		if one in left: found += 1
+		elif is_shown(part, one): missing += 1
+	is_equal(found, left.size(), "%s: triangles that it has itself" % what)
+	# From far away there may be so few that all of them show
+	is_true(found > 0 and (found * 3 < part.index.size() or name.ends_with("2")), "%s: %d of %d triangles are left" % [what, found, part.index.size() / 3])
+	is_equal(missing, 0, "%s: missing triangles of a tail or an ear" % what)
+
+# Those that move on their own, and so aren't always where they'd be covered
+func is_shown(part: CharacterPart, triangle: Vector3i) -> bool:
+	for i in 3:
+		var joint := part.joints[triangle[i] * JOINTS]
+		var is_tail := joint >= TAIL and joint < BEHIND_TAIL and part.positions[triangle[i]].z < TAIL_OUT
+		if joint < EARS and not is_tail: return false
+	return true
+
+# All of it in one mesh, each with its own triangles
+func joins() -> void:
+	for species: String in Looks.SPECIES:
+		var key := CharacterShapes.key_of(wearing({ species = species, clothes = "sweater", hat = "beanie", glasses = "round", neck = "scarf" }), 1)
+		var mesh := CharacterShapes.take(key, true)
+		var arrays := mesh.surface_get_arrays(0)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var at := 0
+		var off := 0
+		for name in key.split(" "):
+			var part := known[name.get_slice("/", 0)]
+			var by := name.get_slice("/", 1) if "/" in name else ""
+			var wanted := part.under[by] if by else part.index
+			var corners := PackedVector3Array()
+			if by: for i in range(0, part.under_corners[by].size(), 2): corners.append_array(part.positions.slice(part.under_corners[by][i], part.under_corners[by][i + 1]))
+			else: corners = part.positions
+			for i in wanted.size():
+				if not positions[index[at + i]].is_equal_approx(corners[wanted[i]]): off += 1
+			at += wanted.size()
+		is_equal([at, off], [index.size(), 0], "a whole %s" % species)
+		CharacterShapes.release(key)
+
+# Only what leaves the top of a head free has another shape for wool
+func sits() -> void:
+	for hat: String in Looks.HATS:
+		if hat == "none": continue
+		var open: bool = CharacterShapes.info.hats[hat].open
+		for species: String in Looks.SPECIES:
+			var on := CharacterShapes.hat_on({ hat = hat, species = species })
+			is_equal(on, hat + "-wool" if open and species == "sheep" else hat, "%s of a %s" % [hat, species])
+			is_true(on in CharacterShapes.info.crowns, "nobody knows how high %s is" % on)
+		if open: is_true(top_of(hat, "sheep") > top_of(hat, "cat"), "%s is as low on wool as on fur" % hat)
+
+func top_of(hat: String, species: String) -> float:
+	var top := -INF
+	for at in known["hat-%s-0" % CharacterShapes.hat_on({ hat = hat, species = species })].positions: top = maxf(top, at.y)
+	return top
+
+# On an animal that wears it, ears come clearly out of a hat or are under it
+func ears() -> void:
+	var look := Looks.random_look(PawRandom.new(3).next)
+	var animal := Animal.new(look)
+	root.add_child(animal)
+	for hat: String in Looks.HATS:
+		if not CharacterShapes.covers(hat): continue
+		var part := known["hat-%s-1" % hat]
+		var faces := PackedVector3Array()
+		for corner in part.index: faces.append(part.positions[corner])
+		var shape := TriangleMesh.new()
+		shape.create_from_faces(faces)
+		for species: String in Looks.SPECIES:
+			animal.set_look(look.merged({ species = species, hat = hat }, true))
+			var bones := animal._skeleton
+			var was := bones.get_bone_global_rest(Animal.EARS).origin - bones.get_bone_global_rest(Animal.HEAD).origin
+			var place := bones.get_bone_pose_position(Animal.EARS)
+			var size := bones.get_bone_pose_scale(Animal.EARS)
+			var last: int = EARS + CharacterShapes.species(species).ears.size()
+			var head := known["%s-covered-1" % species]
+			var count := 0
+			var above := -INF
+			for i in head.positions.size():
+				var joint := head.joints[i * JOINTS]
+				if joint < EARS or joint >= last: continue
+				count += 1
+				var at := (head.positions[i] - was) * size + place
+				var hit := shape.intersect_ray(Vector3(at.x, HIGH, at.z), Vector3.DOWN)
+				if hit: above = maxf(above, at.y - hit.position.y)
+			is_true(count > 0, "a %s has no ears" % species)
+			is_true(above < -ROOM or above > CLEARLY, "ears of a %s are %.3f above its %s" % [species, above, hat])
+	animal.queue_free()
+
+# A name is above whatever is on a head, but not far off
+func names() -> void:
+	for hat: String in Looks.HATS:
+		if hat == "none": continue
+		for species: String in Looks.SPECIES:
+			var taller: float = CharacterShapes.info.hats[hat].taller[species]
+			var gap := Avatar.LABEL_HEIGHT + taller - Animal.HEAD_AT.y - top_of(hat, species)
+			is_true(gap > NAME_GAP, "the name of a %s is %.3f above its %s" % [species, gap, hat])
+			is_true(taller >= 0.0 and taller < 0.4, "%s makes a %s %.3f taller" % [hat, species, taller])
