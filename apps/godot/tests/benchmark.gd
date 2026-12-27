@@ -26,6 +26,7 @@ func sums() -> void:
 	is_near(found.fps, 1000 / 10.2, "frames a second", 1e-9)
 	is_near(found.low, 1000 / 30.0, "the slowest hundredth", 1e-9)
 	is_equal([found.middle, found.slowest, found.hitch_count, found.foreign], [10.0, 50.0, 1, 1], "one that stands out, which the game had nothing to do with")
+	is_equal(found.away, 50.0, "how long it was away")
 	is_equal(found.stays, [[1, 0.995], [5, 0.005]], "how long each stays")
 	is_equal(found.parts, [["others", 1.5], ["sky", 0.5]], "what the scripts do")
 	is_near(found.hitches[0].sent, 3.0, "what came to the graphics card", 1e-9)
@@ -35,7 +36,7 @@ func sums() -> void:
 func _scene(name: String, gaps: Array, more := {}) -> Dictionary:
 	return {
 		name = name, loads = false, loading = 0.0, arriving = { slowest = 20.0, hitches = [], hitch_count = 0 }, played = FrameSums.of(_frames(gaps), 16.7),
-		flat = { all = 3.0, busy = 1.0 }, nodes = 900, arithmetic = 1.0,
+		flat = { all = 3.0, busy = 1.0 }, others = 0, nodes = 900, arithmetic = 1.0,
 	}.merged(more, true)
 
 func _report(scenes: Array) -> Dictionary:

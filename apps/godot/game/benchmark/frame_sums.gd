@@ -44,7 +44,7 @@ static func _describe_hitch(frame: Dictionary, sent: float) -> Dictionary:
 #   stays: [for how many pictures of the screen frames stayed, their share], which tells an even 45 from 60 and 30 mixed
 #   scripts, drawing, card: what a frame takes on average, and parts: what the scripts do in it, the longest first
 #   hitches: the worst ones in the order they came in, and hitch_count: how many there were in all
-#   foreign: how many of those came from something else than the game, which was done long before
+#   foreign: how many of those came from something else than the game, which was done long before, and away: how long the longest took
 #   calls, triangles, shadow_triangles, interface_calls, memory in MB
 # `refresh` is how long the screen shows each picture for.
 static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
@@ -62,11 +62,14 @@ static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
 	var spent := {}
 	var hitches: Array[Dictionary] = []
 	var foreign := 0
+	var away := 0.0
 	for i in frames.size():
 		var frame := frames[i]
 		for part: StringName in frame.parts: spent[part] = spent.get(part, 0) + frame.parts[part]
 		if frame.gap <= usual * HITCH_TIMES or frame.gap <= usual + HITCH_LONGER: continue
-		if frame.scripts + frame.drawing < frame.gap * OWN: foreign += 1
+		if frame.scripts + frame.drawing < frame.gap * OWN:
+			foreign += 1
+			away = maxf(away, frame.gap)
 		# Whatever is new on the graphics card
 		hitches.append(_describe_hitch(frame, maxf(0.0, (frame.memory - frames[i - 1].memory) / MEGABYTE) if i else 0.0))
 	var worst := hitches.duplicate()
@@ -77,7 +80,7 @@ static func of(frames: Array[Dictionary], refresh: float) -> Dictionary:
 		frames = frames.size(), fps = SECOND / mean(gaps) if gaps else 0.0, low = SECOND / mean(slow) if slow else 0.0,
 		middle = usual, slowest = gaps[0] if gaps else 0.0,
 		stays = stays.map(func(one: int) -> Array: return [one, float(counts[one]) / gaps.size()]),
-		parts = _largest(spent, maxi(1, frames.size())), hitches = worst, hitch_count = hitches.size(), foreign = foreign,
+		parts = _largest(spent, maxi(1, frames.size())), hitches = worst, hitch_count = hitches.size(), foreign = foreign, away = away,
 	}
 	for part: String in ["scripts", "drawing", "card", "calls", "triangles", "shadow_triangles", "interface_calls", "memory"]: found[part] = mean(_all(frames, part))
 	found.memory /= MEGABYTE

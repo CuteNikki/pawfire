@@ -29,7 +29,8 @@ const AGAIN := ", once more"
 static func _turn(actor: BenchmarkActor, _since: float, seconds: float) -> void: actor.turn(seconds * TURNS)
 static func _at_fire(actor: BenchmarkActor) -> void: actor.put_at(actor.fire())
 
-static func _with(count: int, actor: BenchmarkActor) -> void:
+# In this order, as what's bound to it comes last
+static func _with(actor: BenchmarkActor, count: int) -> void:
 	await actor.arrive(count)
 	actor.put_at(actor.fire(), CROWD_AWAY)
 
@@ -77,14 +78,14 @@ static func all() -> Array[BenchmarkScene]:
 		# The same as before, but for what they do
 		_around("With %d others who all write" % FULL, {}, {
 			begin = func(actor: BenchmarkActor) -> void:
-				await _with(FULL, actor)
+				await _with(actor, FULL)
 				actor.stage.is_writing = true,
 			end = func(actor: BenchmarkActor) -> void: actor.stage.is_writing = false,
 		}),
 		_around("Full and busy camp at Christmas", CHRISTMAS, {
 			lasts = 8.0,
 			begin = func(actor: BenchmarkActor) -> void:
-				await _with(FULL, actor)
+				await _with(actor, FULL)
 				actor.stage.is_busy = true,
 			end = func(actor: BenchmarkActor) -> void: actor.stage.is_busy = false,
 		}),

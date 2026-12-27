@@ -6,8 +6,8 @@ extends Node
 #   probe.read()          # a list of what came since, see `_finish`
 #   await probe.flat()    # what drawing a frame costs when nothing waits for the screen
 
-# When everything in a frame has begun, once what the server said is done, once the interface is, and after the world
-const BEGINS := -1000
+# Before all others, once what the server said is done, once the interface is, and after the world
+const BEFORE_ALL := -1000
 const AFTER_MESSAGES := -99
 const AFTER_INTERFACE := 9
 const AFTER_WORLD := 1000
@@ -39,8 +39,7 @@ var _pixel := SubViewport.new()
 
 func _init() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	add_child(Marker.new(BEGINS, _begin))
-	for one: Array in [[AFTER_MESSAGES, &"messages"], [AFTER_INTERFACE, &"interface"], [AFTER_WORLD, &"after the world"]]:
+	for one: Array in [[BEFORE_ALL, &"steps"], [AFTER_MESSAGES, &"messages"], [AFTER_INTERFACE, &"interface"], [AFTER_WORLD, &"after the world"]]:
 		add_child(Marker.new(one[0], FrameReport.mark.bind(one[1])))
 	_pixel.size = Vector2i(2, 2)
 	_pixel.disable_3d = true
@@ -49,22 +48,26 @@ func _init() -> void:
 
 func _enter_tree() -> void:
 	FrameReport.listen(true)
+	# Before any `_process`, and before whatever goes on over several frames, which waits for this too. That's what "steps" are.
+	get_tree().process_frame.connect(_begin)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	RenderingServer.frame_pre_draw.connect(_begin_drawing)
 	RenderingServer.frame_post_draw.connect(_end_drawing)
 
 func _exit_tree() -> void:
 	FrameReport.listen(false)
+	get_tree().process_frame.disconnect(_begin)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), false)
 	RenderingServer.frame_pre_draw.disconnect(_begin_drawing)
 	RenderingServer.frame_post_draw.disconnect(_end_drawing)
 
+# Counts what's left of this frame too, as that's when things change
 func record() -> void:
 	_frames = []
 	_is_on = true
-	_began = 0
 	_done = 0
 	_start = Time.get_ticks_usec()
+	_start_frame(_start)
 
 func read() -> Array[Dictionary]:
 	_is_on = false
@@ -73,7 +76,10 @@ func read() -> Array[Dictionary]:
 func _begin() -> void:
 	var now := Time.get_ticks_usec()
 	last_at = ServerClock.here()
-	if _is_on and _began and _done > _began: _finish(now)
+	if _is_on and _done > _began: _finish(now)
+	_start_frame(now)
+
+func _start_frame(now: int) -> void:
 	_began = now
 	FrameReport.take()
 	FrameReport.start()

@@ -4,7 +4,7 @@ class_name BenchmarkReport
 #   page: how large the picture is in pixels of the page, pixels: in those of the screen, sharpness: the share of them that is drawn
 #   empty: how it went with nothing to do, see FrameSums, refresh: for how long the screen shows each picture then, in ms
 #   scenes: { name, loads, loading, arriving: how it went right after getting there, played: and once nothing was new anymore,
-#       flat: what drawing costs without waiting for the screen, nodes, arithmetic }
+#       flat: what drawing costs without waiting for the screen, others: how many there were, nodes, arithmetic }
 #   qualities: the same scene with each of them
 #   costs: { name, saves: how much faster a frame is drawn without it, apart: how far apart the tries were }
 #   errors: what went wrong in the game meanwhile, stopped: { at, why }, or empty if it wasn't
@@ -113,7 +113,7 @@ static func _parts(parts: Array, most: int) -> String: return ", ".join(parts.sl
 static func _row(scene: Dictionary) -> Array:
 	var played: Dictionary = scene.played
 	return [
-		"%.0f" % played.fps, "%.0f" % played.low, "%.1f" % played.middle, "%.1f" % played.slowest, "loading" if scene.loads else "%.1f" % scene.arriving.slowest,
+		"%.0f" % played.fps, "%.0f" % played.low, "%.1f" % played.middle, "%.1f" % played.slowest, "loading" if scene.loads else "%.1f" % scene.arriving.slowest if scene.arriving.slowest else "-",
 		str(played.hitch_count), "%.1f" % played.scripts, "%.1f" % played.drawing, "%.1f" % scene.flat.all, "%.0f" % played.calls,
 		_thousands(played.triangles), "%.0f" % played.memory, scene.name,
 	]
@@ -130,7 +130,7 @@ static func _describe(scene: Dictionary) -> Array:
 		"", "## " + scene.name,
 		"%d frames, refreshes per frame %s" % [played.frames, ", ".join(stays)],
 		"without waiting for the screen %s to draw a frame, of which the processor %s%s; arithmetic %.2f ms" % [_ms(scene.flat.all), _ms(scene.flat.busy), "; graphics card %s" % _ms(played.card) if played.card else "", scene.arithmetic],
-		"%d calls (%d for the interface), %s triangles (%s for shadows), %d nodes" % [roundi(played.calls), roundi(played.interface_calls), _thousands(played.triangles), _thousands(played.shadow_triangles), scene.nodes],
+		"%d calls (%d for the interface), %s triangles (%s for shadows), %d nodes, %d others" % [roundi(played.calls), roundi(played.interface_calls), _thousands(played.triangles), _thousands(played.shadow_triangles), scene.nodes, scene.others],
 		"scripts: " + _parts(played.parts, TOLD_PARTS),
 		"making the island took %s" % _ms(scene.loading) if scene.loading else null,
 		scene.arriving.hitches.map(func(hitch: Dictionary) -> String: return _hitch("arriving", scene.arriving.hitch_count, hitch)),
@@ -157,7 +157,7 @@ static func text(report: Dictionary) -> String:
 		"settings: " + _describe_settings(report.settings),
 		"loading: engine began after %s, island there after %s, %d files, %.1f MB loaded" % [_ms(loading.engine), _ms(loading.island), loading.files, loading.loaded],
 		"game standing still: %.0f FPS, 1%% low %.0f, worst %s, %d hitches" % [report.empty.fps, report.empty.low, _ms(report.empty.slowest), report.empty.hitch_count] if report.empty else null,
-		"", "Times in ms. At first: the worst frame right after getting there. Drawing: until the graphics card was told. Flat: a frame drawn without waiting for the screen, until the graphics card is done.",
+		"", "Times in ms. At first: the worst frame right after getting there. Drawing: until the graphics card was told. Flat: a frame drawn without waiting for the screen, until the graphics card is done. Steps: what goes on over several frames, and what the benchmark itself changes.",
 		_table([HEAD + (["scene"] as Array[String])] + report.scenes.map(_row)),
 		["", _table([HEAD + (["quality"] as Array[String])] + report.qualities.map(_row))] if report.qualities else null,
 	]

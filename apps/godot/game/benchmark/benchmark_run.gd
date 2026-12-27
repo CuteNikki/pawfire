@@ -13,7 +13,8 @@ const EMPTY := 2.0
 const ARRIVES := 12.0
 # How often it looks whether they are, in seconds
 const LOOKS := 0.1
-# Browsers draw nothing for a page that nobody sees. If a frame took longer than this, in ms, the scene is played once more.
+# Browsers draw nothing for a page that nobody sees. If the game had nothing to do for longer than this, in ms, the scene is played
+# once more.
 const AWAY := 3000.0
 # How many frames are drawn each time with something left out or not, how many come first for everything to be as it stays, how
 # often all of that is done at most, and after how many ms no other round begins
@@ -118,6 +119,12 @@ func _go(scene: BenchmarkScene, from: float, seconds: float) -> void:
 		if scene.go: scene.go.call(actor, (now - from) / 1000, (now - before) / 1000)
 		before = now
 
+# Waits until things are as they stay. A frame that takes long doesn't count for more than LOOKS, as what it brought is only there
+# after it. As long as others are still on their way, it's not what a scene is about either.
+func _settle(scene: BenchmarkScene, from: float) -> void:
+	for i in roundi(scene.settles / LOOKS): if not why: await _go(scene, from, LOOKS)
+	while not actor.is_all_there() and ServerClock.here() - from < ARRIVES * 1000 and not why: await _go(scene, from, LOOKS)
+
 # How long frames take that have nothing in them, which is up to the screen
 func _look_at_nothing() -> void:
 	var screen := world.get_viewport()
@@ -135,7 +142,7 @@ func _look_at_nothing() -> void:
 
 func _play(scene: BenchmarkScene) -> Dictionary:
 	var found := await _play_once(scene)
-	return await _play_once(scene) if found and maxf(found.played.slowest, found.arriving.slowest) > AWAY and not scene.loads and not why else found
+	return await _play_once(scene) if found and maxf(found.played.away, found.arriving.away) > AWAY and not scene.loads and not why else found
 
 func _play_once(scene: BenchmarkScene) -> Dictionary:
 	probe.record()
@@ -143,9 +150,7 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 	@warning_ignore("redundant_await")
 	await scene.begin.call(actor)
 	var from := ServerClock.here()
-	await _go(scene, from, scene.settles)
-	# As long as others are still on their way, it's not what this is about
-	while not actor.is_all_there() and ServerClock.here() - from < ARRIVES * 1000 and not why: await _go(scene, from, LOOKS)
+	await _settle(scene, from)
 	var arriving := FrameSums.of(probe.read(), report.refresh)
 	probe.record()
 	await _go(scene, from, scene.lasts)
@@ -155,8 +160,8 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 	if why or not played.frames: return {}
 	return {
 		name = scene.name, loads = scene.loads, loading = actor.loading if scene.loads else 0.0,
-		arriving = { slowest = arriving.slowest, hitches = arriving.hitches, hitch_count = arriving.hitch_count }, played = played, flat = flat,
-		nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = Machine.time_arithmetic(),
+		arriving = { slowest = arriving.slowest, hitches = arriving.hitches, hitch_count = arriving.hitch_count, away = arriving.away }, played = played, flat = flat,
+		others = world.others.size(), nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), arithmetic = Machine.time_arithmetic(),
 	}
 
 func _try_qualities(chosen: Dictionary) -> void:
@@ -164,7 +169,7 @@ func _try_qualities(chosen: Dictionary) -> void:
 	if not _begin(scene.name): return
 	actor.set_sky(scene.sky)
 	await scene.begin.call(actor)
-	await _go(scene, ServerClock.here(), scene.settles)
+	await _settle(scene, ServerClock.here())
 	for quality: StringName in Settings.QUALITIES:
 		if not _begin("Quality: %s" % quality): return
 		# Everyone is there already, so it's only about the change
@@ -181,8 +186,7 @@ func _find_costs() -> void:
 	actor.set_sky(scene.sky)
 	await scene.begin.call(actor)
 	var from := ServerClock.here()
-	await _go(scene, from, scene.settles)
-	while not actor.is_all_there() and ServerClock.here() - from < ARRIVES * 1000 and not why: await _go(scene, from, LOOKS)
+	await _settle(scene, from)
 	var saves := {}
 	from = ServerClock.here()
 	for turn: int in COSTS.rounds:
