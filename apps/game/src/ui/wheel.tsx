@@ -41,9 +41,9 @@ const KEYS = OUTER - 13;
 const GAP = 5;
 /** Around the outside of a group, as there's more that way. */
 const RIM = { radius: OUTER + 4, width: 3 };
-/** How long the mouse is ignored after a flick into a group, in ms, as the hand is still on its way. */
+/** How long a mouse without a cursor is ignored after a click into a group, in ms, as the hand may still be moving. */
 const SETTLE = 160;
-/** Letting go of the key within this time, in ms, leaves the wheel open to click on. */
+/** Letting go of the key this soon after the wheel or a group opened, in ms, leaves it open to click on. */
 const TAP = 220;
 /** The buttons of a mouse. */
 const LEFT = 0;
@@ -85,9 +85,9 @@ interface Props<Id extends string> {
 }
 
 /**
- * Hold the key, or tap it, or use a button that opens it, and click on something. Or press the numbers. Letting go of the
- * key closes it again without picking anything, and so does a right click.
- * Without a cursor, going all the way to the edge of a group opens it while the key is still held.
+ * Hold the key, point and let go. Or tap the key, or use a button that opens it, and click. Or press the numbers.
+ * Letting go counts as a left click, so that a group stays open after it. With nothing pointed at, it closes the wheel, and
+ * so does a right click.
  */
 export function Wheel<Id extends string>(props: Props<Id>) {
   const { label, open, holdKey, available = true, onOpenChange, onPick, onPickMiddle, children } = props;
@@ -116,6 +116,8 @@ export function Wheel<Id extends string>(props: Props<Id>) {
     setGroupId(id);
     setPointed(null);
     aim.current = { x: 0, y: 0 };
+    settledAt.current = performance.now() + SETTLE;
+    if (pressedAt.current !== null) pressedAt.current = performance.now();
   };
 
   const close = () => {
@@ -170,18 +172,11 @@ export function Wheel<Id extends string>(props: Props<Id>) {
           const part = Math.min(1, OUTER / Math.hypot(dx, dy));
           aim.current = { x: dx * part, y: dy * part };
         }
-        if (event.timeStamp < settledAt.current) {
+        if (mouse.held && event.timeStamp < settledAt.current) {
           aim.current = { x: 0, y: 0 };
           return;
         }
-        const far = Math.hypot(dx, dy);
-        const slice = far < INNER ? null : sliceAt(dx, dy);
-        if (slice && 'slices' in slice && mouse.held && pressedAt.current !== null && far >= OUTER) {
-          settledAt.current = event.timeStamp + SETTLE;
-          show(slice.id);
-          return;
-        }
-        setPointed(slice?.id ?? null);
+        setPointed(Math.hypot(dx, dy) < INNER ? null : (sliceAt(dx, dy)?.id ?? null));
       },
       { signal },
     );
@@ -245,7 +240,8 @@ export function Wheel<Id extends string>(props: Props<Id>) {
         if (codeOf(event) !== holdCode || pressedAt.current === null) return;
         const tapped = event.timeStamp - pressedAt.current < TAP;
         pressedAt.current = null;
-        if (!tapped) close();
+        if (pointed) pickPointed();
+        else if (!tapped) close();
       },
       { signal },
     );
