@@ -8,8 +8,10 @@ var spec := Shot.spec
 var heaven := Heaven.new()
 var camera := Camera3D.new()
 var eyes := Vector3(0, 0.85, 0)
-# How often to say how long its frames take, in frames
-const REPORTS := 300
+# With `counts`, it says how much there is to draw, and how long an update takes, over so many frames
+const COUNTED := 60
+var frames := 0
+var spent := 0
 
 # A round island
 class Round:
@@ -59,7 +61,13 @@ func _ready() -> void:
 
 func _process(seconds: float) -> void:
 	if not Shot.is_taken(): heaven.hour = fmod(heaven.hour + seconds, 24)
+	var start := Time.get_ticks_usec()
 	heaven.update(0.0 if Shot.is_taken() else seconds, eyes, camera)
+	spent += Time.get_ticks_usec() - start
+	frames += 1
+	if frames == COUNTED and spec.get("counts"):
+		var count := func(what: RenderingServer.RenderingInfo) -> int: return RenderingServer.get_rendering_info(what)
+		print("%s: %d draw calls, %d objects, %d triangles, an update takes %.2f ms" % [spec.name, count.call(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), count.call(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME), count.call(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), spent / 1000.0 / frames])
 
 func make_ground(boxes: Array, balls: Array, trunks: Array) -> void:
 	var sand := PlaneMesh.new()

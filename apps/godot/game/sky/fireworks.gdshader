@@ -90,7 +90,7 @@ void vertex() {
 		end += flown(way, max(0.0, since - TAIL));
 		float left = 1.0 - since / look.z;
 		// They crackle at the end
-		bright = min(1.0, left * 1.8) * (left < 0.45 ? 0.55 + 0.45 * sin(time * 30.0 + hash(float(i), look.w) * 57.0) : 1.0) * 1.15;
+		bright = min(1.0, left * 1.8) * (left < 0.45 ? 0.55 + 0.45 * sin(time * 30.0 + hash(float(i), look.w) * 57.0) : 1.0) * 1.5;
 		wide = SPARK_WIDE * (0.55 + left * 0.45);
 		light = colors[rocket * 2 + ((kind == 1 || kind == 2) && i % 3 == 0 ? 1 : 0)].rgb;
 	}
