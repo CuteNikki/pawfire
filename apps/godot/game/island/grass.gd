@@ -36,9 +36,9 @@ var amount := 1.0
 
 func make(maps: GroundMaps, shapes: NatureShapes, pause: Pause) -> void:
 	var land := maps.land
-	for name: String in { far = FAR, thins = THINS, sways = 0.9, gives = 0.24, size = 0.35, frost = 0.72 }:
-		material.set_shader_parameter(name, { far = FAR, thins = THINS, sways = 0.9, gives = 0.24, size = 0.35, frost = 0.72 }[name])
 	material.shader = preload("res://game/island/grass.gdshader")
+	var values := { far = FAR, thins = THINS, sways = 0.9, gives = 0.24, size = 0.35, frost = 0.72 }
+	for name: String in values: material.set_shader_parameter(name, values[name])
 	SeasonLook.tint(material, SeasonLook.GRASS)
 	maps.tell(material)
 	material.set_shader_parameter("clear", maps.clear)
@@ -85,12 +85,8 @@ func _count_at(level: int, count: int) -> int: return ceili(count * (level + 1.0
 func _grows(land: Land, x: float, z: float) -> float:
 	if land.bare_distance(x, z) < 0.2 or land.camp_distance(x, z) < GRASS_FROM: return 0.0
 	var y := land.terrain_height(x, z)
-	if y < 0.39 or (y < 1.05 and y < _sand_line(land, x, z) + 0.13): return 0.0
+	if y < 0.39 or (y < 1.05 and y < Footing.sand_line(land, x, z) + 0.13): return 0.0
 	return 0.25 + 0.75 * smoothstep(0.35, 0.8, Beds.patches(x * 2.3 + 9, z * 2.3))
-
-# Below this height there's sand at a spot
-static func _sand_line(land: Land, x: float, z: float) -> float:
-	return lerpf(0.92, 0.26, smoothstep(8, 15, -land.coast_distance(x, z)) * (1 - land.on_strand(x, z)))
 
 func _lay(maps: GroundMaps) -> void:
 	var half := maps.land.half

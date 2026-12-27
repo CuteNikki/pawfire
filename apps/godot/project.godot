@@ -137,3 +137,19 @@ season={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
 }
+sight={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+pushes_a={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+pushes_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+pushes_c={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}

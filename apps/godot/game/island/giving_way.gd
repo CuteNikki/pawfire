@@ -42,7 +42,7 @@ func look(camera: Vector3, eyes: Vector3) -> void:
 		looked_from = camera
 		looked_far = length + MOVES
 		# Those that aren't close anymore are whole again
-		for thing in close: _set(thing, false)
+		for thing in close: _change(thing, false)
 		close.clear()
 		for thing in things:
 			if thing.middle.distance_to(camera) - thing.radius < looked_far * (1 + ASIDE) + NEAR_CAMERA + MOVES: close.append(thing)
@@ -50,9 +50,9 @@ func look(camera: Vector3, eyes: Vector3) -> void:
 	for thing in close:
 		var to := thing.middle - camera
 		var along := clampf(to.dot(way), 0, length)
-		_set(thing, (to - way * along).length() < thing.radius + maxf(NEAR_CAMERA, along * ASIDE))
+		_change(thing, (to - way * along).length() < thing.radius + maxf(NEAR_CAMERA, along * ASIDE))
 
-func _set(thing: Thing, is_clear: bool) -> void:
+func _change(thing: Thing, is_clear: bool) -> void:
 	if thing.is_clear == is_clear: return
 	thing.is_clear = is_clear
 	thing.node.material_override = thing.clear if is_clear else thing.whole

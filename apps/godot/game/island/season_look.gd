@@ -1,12 +1,11 @@
 class_name SeasonLook
 extends RefCounted
-# The colors of nature in each season: seasons.ts of Pawfire. The season itself is the global `season` of all shaders.
+# The colors of nature in each season: seasons.ts of Pawfire. The season itself is the global `season` of all shaders,
+# which `game/sky` turns.
 
 const NATURES: Array[StringName] = [&"spring", &"summer", &"fall", &"winter"]
 # Everything that there can be something for at a camp, nature and holidays
 const SEASONS: Array[StringName] = [&"spring", &"summer", &"fall", &"winter", &"valentines", &"easter", &"pride", &"halloween", &"christmas", &"newyear"]
-# How long it takes to get from one season to another, in seconds
-const TURNS := 4.0
 # The leaves of trees in fall, those of birches, and blossom in spring
 const FALL_LEAVES: Array[String] = ["#ea8a35", "#d9572f", "#efb83a"]
 const GOLDEN: Array[String] = ["#f7c63f", "#ffd95e", "#f3b235"]
@@ -48,22 +47,6 @@ const OLD_TREE := {
 	spring = { colors = [BLOSSOM], share = 0.94, light = 1.42 },
 	fall = { colors = ["#f0933b"], share = 0.95, light = 1.08 },
 }
-
-# How much of each season it is around the player: spring, summer, fall and winter, together always 1
-static var now := Vector4(0, 1, 0, 0)
-
-# Goes a step towards a season, or all the way for `seconds` = INF. Whether there's more of the way to go.
-static func turn(nature: StringName, seconds: float) -> bool:
-	var is_turning := false
-	for i in NATURES.size():
-		var goal := float(NATURES[i] == nature)
-		if now[i] != goal: is_turning = true
-		now[i] = move_toward(now[i], goal, seconds / TURNS)
-	RenderingServer.global_shader_parameter_set("season", now)
-	return is_turning
-
-# How much of a season it is, from 0 to 1
-static func share_of(nature: StringName) -> float: return now[NATURES.find(nature)]
 
 # A number from 0 to 1 for whatever stands at a spot, which its colors are picked by. The shaders have the same.
 static func lot_of(x: float, z: float) -> float: return fposmod(x * 7.13 + z * 3.71, 1.0)
