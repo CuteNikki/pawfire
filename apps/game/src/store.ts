@@ -5,6 +5,7 @@ import {
   clockTime,
   CLOTHES_COLORS,
   findOf,
+  GLASSES_COLORS,
   HAT_COLORS,
   isHub,
   KEPT_LOOKS,
@@ -21,6 +22,7 @@ import {
   type Collection,
   type Eyes,
   type FriendsAnswer,
+  type Glasses,
   type Hat,
   type Look,
   type Measure,
@@ -305,6 +307,7 @@ export function countCatch(caught: Catch) {
 /** The fur the player had as each animal, and the colors of each hat and piece of clothing, to find them like that again. */
 const speciesCoats = { ...SPECIES_COATS };
 const hatColors = { ...HAT_COLORS };
+const glassesColors = { ...GLASSES_COLORS };
 const clothesColors = { ...CLOTHES_COLORS };
 
 /** Both eyes, as long as they are the same. */
@@ -323,6 +326,12 @@ export function setHat(hat: Hat) {
   const { hat: before, hatColor, hatPattern, hatMark } = useStore.getState().look;
   if (before !== 'none') hatColors[before] = { hatColor, hatPattern, hatMark };
   setLook({ hat, ...hatColors[hat] });
+}
+
+export function setGlasses(glasses: Glasses) {
+  const { glasses: before, glassesColor } = useStore.getState().look;
+  if (before !== 'none') glassesColors[before] = { glassesColor };
+  setLook({ glasses, ...glassesColors[glasses] });
 }
 
 export function setClothes(clothes: Clothes) {

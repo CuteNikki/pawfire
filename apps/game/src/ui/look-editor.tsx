@@ -10,6 +10,7 @@ import {
   COATS,
   EYE_SHAPES,
   EYES,
+  GLASSES,
   HATS,
   LASHES,
   LIGHTS,
@@ -34,6 +35,7 @@ import {
   COAT_PAINTS,
   EYE_PAINTS,
   EYE_SHAPE_NAMES,
+  GLASSES_NAMES,
   HAT_NAMES,
   LASH_NAMES,
   LIGHT_NAMES,
@@ -45,17 +47,18 @@ import {
   PRINTED_HATS,
   WHISKER_NAMES,
 } from '@/game/looks';
-import { setClothes, setEyes, setHat, setLook, setSpecies, useStore } from '@/store';
+import { setClothes, setEyes, setGlasses, setHat, setLook, setSpecies, useStore } from '@/store';
 
 import { Animals } from './animals';
 import { Choices, Swatches } from './options';
 
 const OUTFIT = 'Outfit';
 /** What it's made of, each with options of its own. */
-const PIECES = ['hat', 'neck', 'clothes', 'floatie', 'light'] as const;
+const PIECES = ['hat', 'glasses', 'neck', 'clothes', 'floatie', 'light'] as const;
 type Piece = (typeof PIECES)[number];
 const PIECE_NAMES: Record<Piece, string> = {
   hat: 'Hat',
+  glasses: 'Glasses',
   neck: 'Neck',
   clothes: 'Clothes',
   floatie: 'Floatie',
@@ -113,6 +116,19 @@ export function LookEditor() {
           value={look.hatMark}
           disabled={!hasMark(look.hat, look.hatPattern, PRINTED_HATS.includes(look.hat))}
           onChange={(hatMark) => setLook({ hatMark })}
+        />
+      </>
+    ),
+    glasses: (
+      <>
+        <Choices label='Wearing' options={GLASSES} names={GLASSES_NAMES} value={look.glasses} onChange={setGlasses} />
+        <Swatches
+          label='Color'
+          options={CLOTHS}
+          paints={CLOTH_PAINTS}
+          value={look.glassesColor}
+          disabled={look.glasses === 'none'}
+          onChange={(glassesColor) => setLook({ glassesColor })}
         />
       </>
     ),

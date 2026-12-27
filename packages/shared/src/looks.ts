@@ -98,6 +98,10 @@ export const HATS = [
 ] as const;
 export type Hat = (typeof HATS)[number];
 
+/** Worn together with any hat. */
+export const GLASSES = ['none', 'round', 'square', 'hearts', 'stars', 'shades'] as const;
+export type Glasses = (typeof GLASSES)[number];
+
 export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as const;
 export type Clothes = (typeof CLOTHES)[number];
 
@@ -132,6 +136,8 @@ export interface Look {
   hatColor: Cloth;
   hatPattern: ClothPattern;
   hatMark: Cloth;
+  glasses: Glasses;
+  glassesColor: Cloth;
   clothes: Clothes;
   clothesColor: Cloth;
   clothesPattern: ClothPattern;
@@ -167,6 +173,8 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
   hatColor: CLOTHS,
   hatPattern: CLOTH_PATTERNS,
   hatMark: CLOTHS,
+  glasses: GLASSES,
+  glassesColor: CLOTHS,
   clothes: CLOTHES,
   clothesColor: CLOTHS,
   clothesPattern: CLOTH_PATTERNS,
@@ -177,10 +185,13 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
 };
 const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 
+/** What came later. Looks from before then, and games that are still open from before then, don't have it. */
+const LATER = { glasses: 'none', glassesColor: 'coal' } as const satisfies Partial<Look>;
+
 /** Reads a look someone sent or saved, or returns null if any part of it isn't one of the options. */
 export function parseLook(value: unknown): Look | null {
   if (typeof value !== 'object' || value === null) return null;
-  const given = value as Record<string, unknown>;
+  const given: Record<string, unknown> = { ...LATER, ...value };
   if (!PARTS.every((part) => (OPTIONS[part] as readonly unknown[]).includes(given[part]))) return null;
   return Object.fromEntries(PARTS.map((part) => [part, given[part]])) as unknown as Look;
 }
@@ -223,6 +234,14 @@ export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   antennae: { hatColor: 'coal', hatPattern: 'plain', hatMark: 'sun' },
   sprout: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
   ribbon: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'cherry' },
+};
+export const GLASSES_COLORS: Record<Glasses, Partial<Look>> = {
+  none: {},
+  round: { glassesColor: 'coal' },
+  square: { glassesColor: 'cherry' },
+  hearts: { glassesColor: 'petal' },
+  stars: { glassesColor: 'sun' },
+  shades: { glassesColor: 'coal' },
 };
 export const CLOTHES_COLORS: Record<Clothes, Partial<Look>> = {
   none: {},
@@ -277,6 +296,7 @@ export function randomLook(random: () => number = Math.random): Look {
   const hatKind = random() < 0.4 ? 'none' : pick(HATS);
   const clothesKind = random() < 0.4 ? 'none' : pick(CLOTHES);
   const eyes = pick(EYES);
+  const glasses = random() < 0.75 ? 'none' : pick(GLASSES);
   return {
     species: pick(SPECIES),
     coat,
@@ -304,6 +324,9 @@ export function randomLook(random: () => number = Math.random): Look {
     hatMark: hat.mark,
     // Every other one as it looks best
     ...(random() < 0.5 && HAT_COLORS[hatKind]),
+    glasses,
+    glassesColor: pick(CLOTHS),
+    ...(random() < 0.5 && GLASSES_COLORS[glasses]),
     clothes: clothesKind,
     clothesColor: clothes.color,
     clothesPattern: clothes.print,

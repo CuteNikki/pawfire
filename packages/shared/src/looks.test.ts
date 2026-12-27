@@ -19,6 +19,14 @@ test('refuses parts that are missing or made up, and drops anything extra', () =
   expect(parseLook(null)).toBeNull();
 });
 
+test('a game from before there were glasses can still join', () => {
+  const { glasses, glassesColor, ...look } = randomLook();
+  expect([glasses, glassesColor]).not.toContain(undefined);
+  expect(parseLook(look)).toEqual({ ...look, glasses: 'none', glassesColor: 'coal' });
+  expect(parseSavedLook(look)).toEqual({ ...look, glasses: 'none', glassesColor: 'coal' });
+  expect(parseLook({ ...look, glasses: 'monocle' })).toBeNull();
+});
+
 test('a look saved before there were hats and clothes stays the same cat', () => {
   const old = {
     coat: 'honey',

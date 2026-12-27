@@ -8,6 +8,7 @@ import type {
   Coat,
   Eyes,
   EyeShape,
+  Glasses,
   Hat,
   Lashes,
   Light,
@@ -168,6 +169,15 @@ export const HAT_NAMES: Record<Hat, string> = {
 };
 /** Those with fabric to print on. */
 export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
+
+export const GLASSES_NAMES: Record<Glasses, string> = {
+  none: 'None',
+  round: 'Round',
+  square: 'Square',
+  hearts: 'Hearts',
+  stars: 'Stars',
+  shades: 'Shades',
+};
 
 export const CLOTHES_NAMES: Record<Clothes, string> = {
   none: 'None',

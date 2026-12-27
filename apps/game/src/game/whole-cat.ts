@@ -8,7 +8,7 @@ import { REACH } from './figure';
 import { EDGE, jointOutline, RIM_LIGHT, SOFTER, softToon } from './toon';
 
 /** What a character is made of. The numbers are the ones the shader knows. */
-const PIECES = { body: 0, arm: 1, head: 2, neckwear: 3, bell: 4, hat: 5, clothes: 6, sleeve: 7 } as const;
+const PIECES = { body: 0, arm: 1, head: 2, neckwear: 3, bell: 4, hat: 5, clothes: 6, sleeve: 7, glasses: 8 } as const;
 type Piece = keyof typeof PIECES;
 
 /** One part of a character, as it's drawn up close. */
@@ -44,6 +44,10 @@ const OWN: Record<Piece, readonly (readonly [name: string, at: number])[]> = {
     ['dye', 3],
   ],
   sleeve: [
+    ['color', 0],
+    ['dye', 3],
+  ],
+  glasses: [
     ['color', 0],
     ['dye', 3],
   ],
@@ -121,10 +125,13 @@ export function joinParts(parts: readonly WholePart[], level: number) {
   return whole.setIndex(new THREE.BufferAttribute(count > 65535 ? index : new Uint16Array(index), 1));
 }
 
+/** What the player picked a color for, by what it is. */
+type Fabrics = Record<'hat' | 'glasses' | 'clothes', Fabric>;
+
 /** Everything that colors a character, in one material: each piece has the same paint as it has up close. */
-function wholePaint(paint: CatPaint, hat: Fabric, clothes: Fabric, head: number) {
+function wholePaint(paint: CatPaint, { hat, glasses, clothes }: Fabrics, head: number) {
   const material = softToon({});
-  const fabric = (place: 'hat' | 'body' | 'sleeve', from: 'hat' | 'clothes') => `vec3 dyeColor = ${from}Dye;
+  const fabric = (place: 'hat' | 'body' | 'sleeve', from: keyof Fabrics) => `vec3 dyeColor = ${from}Dye;
     vec3 markColor = ${from}Mark;
     float print = ${from}Print;
     ${fabricColor(place)}`;
@@ -137,6 +144,7 @@ function wholePaint(paint: CatPaint, hat: Fabric, clothes: Fabric, head: number)
     hat: fabric('hat', 'hat'),
     clothes: fabric('body', 'clothes'),
     sleeve: fabric('sleeve', 'clothes'),
+    glasses: fabric('hat', 'glasses'),
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, paint.uniforms, {
@@ -145,6 +153,9 @@ function wholePaint(paint: CatPaint, hat: Fabric, clothes: Fabric, head: number)
       hatDye: hat.uniforms.dyeColor,
       hatMark: hat.uniforms.markColor,
       hatPrint: hat.uniforms.print,
+      glassesDye: glasses.uniforms.dyeColor,
+      glassesMark: glasses.uniforms.markColor,
+      glassesPrint: glasses.uniforms.print,
       clothesDye: clothes.uniforms.dyeColor,
       clothesMark: clothes.uniforms.markColor,
       clothesPrint: clothes.uniforms.print,
@@ -187,6 +198,9 @@ function wholePaint(paint: CatPaint, hat: Fabric, clothes: Fabric, head: number)
         uniform vec3 hatDye;
         uniform vec3 hatMark;
         uniform float hatPrint;
+        uniform vec3 glassesDye;
+        uniform vec3 glassesMark;
+        uniform float glassesPrint;
         uniform vec3 clothesDye;
         uniform vec3 clothesMark;
         uniform float clothesPrint;
@@ -246,13 +260,12 @@ export class WholeCat {
    */
   constructor(
     paint: CatPaint,
-    hat: Fabric,
-    clothes: Fabric,
+    fabrics: Fabrics,
     joints: readonly (readonly [bone: THREE.Bone, rest: THREE.Matrix4])[],
     head: number,
     middle: THREE.Vector3,
   ) {
-    this.material = wholePaint(paint, hat, clothes, head);
+    this.material = wholePaint(paint, fabrics, head);
     this.skeleton = new THREE.Skeleton(
       joints.map(([bone]) => bone),
       joints.map(([, rest]) => rest),

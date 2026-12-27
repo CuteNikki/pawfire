@@ -25,6 +25,8 @@ const BASE: Look = {
   hatColor: 'pumpkin',
   hatPattern: 'plain',
   hatMark: 'chalk',
+  glasses: 'none',
+  glassesColor: 'coal',
   clothes: 'none',
   clothesColor: 'sun',
   clothesPattern: 'plain',
