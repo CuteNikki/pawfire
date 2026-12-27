@@ -26,7 +26,6 @@ func _ready() -> void:
 		for slot: Array in [[AboveWorld.neighbor_slot, Vector2(-80, 0)], [AboveWorld.offer_slot, Vector2(60, 90)]]:
 			slot[0].position = middle + slot[1]
 			slot[0].visible = true
-	if given.has("board"): example.sit_down(given.board)
 	var ui := GameUi.new()
 	add_child(ui)
 	if page.size() > 1 and page[1] == "chat": ui.chat.open(page[2].replace("_", " ") if page.size() > 2 else "")
@@ -37,6 +36,23 @@ func _ready() -> void:
 
 # Presses the button with these words, for what's further in
 func _do(words: String) -> void:
+	# A place to point at, such as at=640/360
+	if words.begins_with("at="):
+		var to := InputEventMouseMotion.new()
+		to.position = Vector2(words.trim_prefix("at=").get_slice("/", 0).to_float(), words.get_slice("/", 1).to_float())
+		Input.parse_input_event(to)
+		await get_tree().create_timer(0.1).timeout
+		return
+	# At a table, such as board=ticTacToe, and with "won" after it once it's over
+	if words.begins_with("board="):
+		Ui.game.sit_down(words.trim_prefix("board="))
+		await get_tree().create_timer(0.2).timeout
+		return
+	# A setting, such as set=performance/details
+	if words.begins_with("set="):
+		Settings.change({ StringName(words.trim_prefix("set=").get_slice("/", 0)): StringName(words.get_slice("/", 1)) })
+		await get_tree().create_timer(0.8).timeout
+		return
 	# A key, such as key=81
 	if words.begins_with("key="):
 		for is_down: bool in [true, false]:
