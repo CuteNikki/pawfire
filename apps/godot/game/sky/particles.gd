@@ -21,8 +21,12 @@ const SHRINKS := 0.6
 const LYING := 0.02
 # Nothing falls for longer than this, in seconds
 const LONGEST := 20.0
-# What takes leaves and petals along, in m/s
-const WIND := Vector3(0.34, 0, 0.2)
+# How fast the wind takes leaves and petals along, in m/s: on a calm day, and more for how hard it blows once it's more than that
+const DRIFTS := 0.39
+const BLOWN := 2.6
+const CALM := 0.2
+# How many more of them it tears off
+const TEARS := 2.0
 # How long puffs last, in seconds
 const PUFF_LASTS := Vector2(0.4, 0.65)
 
@@ -52,6 +56,15 @@ const CROWNS := {
 	&"oak": [Vector2(0.9, 1.7), Vector2(2.3, 3.2)], &"birch": [Vector2(0.4, 0.9), Vector2(2.4, 4.4)],
 	&"oldTree": [Vector2(1.5, 4.2), Vector2(4, 5.4)], &"pine": [Vector2(0.7, 1.3), Vector2(1.6, 3)],
 }
+# Gusts that are at least this strong blow snow off the trees, up to once in so many seconds each, and that likely
+const SNOWY_GUST := 0.62
+const SNOWY_WIND := 0.6
+const DUSTS_EVERY := 1.2
+const DUSTS := 0.35
+# How much snow there has to be on them, from 0 to 1, how much comes off at once, and how fast that goes, in m/s
+const DEEP := 0.4
+const DUSTS_PUFFS := 5
+const DUSTS_SPEED := 12.0
 # Most of them come off trees that aren't pines
 const LEAFY := 0.9
 const LEAFY_IN_SUMMER := 0.6
@@ -90,6 +103,9 @@ var close: Array[Prop] = []
 var close_leafy: Array[Prop] = []
 var looked_at := Vector3.INF
 var to_fall := 0.0
+# How much snow lies on the trees, from 0 to 1
+var snow_cover := 0.0
+var _dusted := -1
 
 func _init() -> void:
 	puffs.multimesh.mesh = QuadMesh.new()
@@ -135,9 +151,9 @@ static func shaded(color: Color, least: float, most: float) -> Color:
 	return Color(color.r * by, color.g * by, color.b * by)
 
 # Colors are linear in here
-func puff(at: Vector3, color: Color, size: float, speed: Vector3) -> void:
+func puff(at: Vector3, color: Color, size: float, speed: Vector3, longer := 1.0) -> void:
 	if share < 1.0 and randf() > share: return
-	var lasts := randf_range(PUFF_LASTS.x, PUFF_LASTS.y)
+	var lasts := randf_range(PUFF_LASTS.x, PUFF_LASTS.y) * longer
 	puffs.multimesh.set_instance_transform(next_puff, Transform3D(Basis(speed, Vector3(time, lasts, size * randf_range(0.7, 1.2)), Vector3.ZERO), at + Vector3.UP * size * 0.4))
 	puffs.multimesh.set_instance_color(next_puff, shaded(color, 0.94, 1.05))
 	puffs.multimesh.visible_instance_count = maxi(puffs.multimesh.visible_instance_count, next_puff + 1)
@@ -147,31 +163,33 @@ func puff(at: Vector3, color: Color, size: float, speed: Vector3) -> void:
 func flake(kind: StringName, at: Vector3, color: Color, speed: Vector3) -> void:
 	if share < 1.0 and randf() > share: return
 	var is_like: Dictionary = KINDS[kind]
-	var lands := lands_after(is_like, at, speed)
+	var drift := DRIFTS + maxf(0.0, Wind.blows_at(at) - CALM) * BLOWN if is_like.floats else 0.0
+	var lands := lands_after(is_like, at, speed, drift)
 	var gone: float = time + lands + is_like.rests + SHRINKS
 	var i := next_flake
 	var spin := randf_range(2, 6) * (1 if randf() < 0.5 else -1)
 	var says := Basis(speed, Vector3(time, lands, randf() * TAU), Vector3(randf() * TAU, spin, is_like.id + randf_range(0.75, 1.25) / 2))
 	flakes.multimesh.set_instance_transform(i, Transform3D(says, at))
-	flakes.multimesh.set_instance_color(i, shaded(color, 0.92, 1.08))
+	# How fast the wind takes it along is where it would be seen through
+	flakes.multimesh.set_instance_color(i, Color(shaded(color, 0.92, 1.08), drift))
 	flakes.multimesh.visible_instance_count = maxi(flakes.multimesh.visible_instance_count, i + 1)
 	next_flake = (i + 1) % FLAKES
 	flakes_end = maxf(flakes_end, gone)
 	if kind == &"leaf":
-		lying[i] = place_after(is_like, at, speed, lands)
+		lying[i] = place_after(is_like, at, speed, lands, drift)
 		lies_from[i] = time + lands
 		lies_until[i] = gone - SHRINKS
 	else: lying.erase(i)
 
 # Where something is so many seconds after it started, as in the shader but for its swinging
-static func place_after(is_like: Dictionary, at: Vector3, speed: Vector3, seconds: float) -> Vector3:
-	var goes: Vector3 = (WIND if is_like.floats else Vector3.ZERO) + Vector3.DOWN * is_like.falls
+static func place_after(is_like: Dictionary, at: Vector3, speed: Vector3, seconds: float, drift: float) -> Vector3:
+	var goes := Vector3(Wind.WAY.x * drift, -is_like.falls, Wind.WAY.y * drift)
 	return at + goes * seconds + (speed - goes) * (1 - exp(-is_like.drag * seconds)) / is_like.drag
 
 func height_at(x: float, z: float, y: float) -> float: return maxf(0, land.floor_height(x, z, y) if land else 0.0) + LYING
 
 # When it reaches the ground, in seconds. The ground is different where it lands, so that takes a second look.
-func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3) -> float:
+func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3, drift: float) -> float:
 	var seconds := 0.0
 	var ground := height_at(at.x, at.z, at.y)
 	for look in 3:
@@ -184,7 +202,7 @@ func lands_after(is_like: Dictionary, at: Vector3, speed: Vector3) -> float:
 			var falling: float = falls - (speed.y + falls) * left
 			if falling < 0.01: break
 			seconds = maxf(0, seconds + height / falling)
-		var there := place_after(is_like, at, speed, seconds)
+		var there := place_after(is_like, at, speed, seconds, drift)
 		var other := height_at(there.x, there.z, at.y)
 		if absf(other - ground) < LYING: break
 		ground = other
@@ -259,15 +277,37 @@ func kick(at: Vector3, yaw: float, speed: float) -> bool:
 static func along(yaw: float, speed: float) -> Vector3:
 	return Vector3(sin(yaw) * speed * 0.35 + randf_range(-0.5, 0.5), randf_range(1, 2.2), cos(yaw) * speed * 0.35 + randf_range(-0.5, 0.5))
 
+func find_trees(eyes: Vector3) -> void:
+	if looked_at.distance_to(eyes) <= FALLING / 10: return
+	looked_at = eyes
+	close.assign(trees.filter(func(tree: Prop) -> bool: return Vector2(tree.x - eyes.x, tree.z - eyes.z).length() < FALLING))
+	close_leafy.assign(close.filter(func(tree: Prop) -> bool: return tree.kind != &"pine"))
+
+# Gusts blow snow off the pines, off the same ones at the same time for everyone
+func dust(eyes: Vector3) -> void:
+	if trees.is_empty() or snow_cover < DEEP or Wind.strength < SNOWY_WIND: return
+	var count := floori(SharedTime.exact / DUSTS_EVERY)
+	if count == _dusted: return
+	_dusted = count
+	find_trees(eyes)
+	var way := Vector3(Wind.WAY.x, 0.0, Wind.WAY.y)
+	var white := SeasonLook.linear(DUST[&"snow"])
+	for tree in close:
+		if tree.kind != &"pine" or Rounds.chance_of(["dust", roundi(tree.x * 8), roundi(tree.z * 8), count]) > DUSTS: continue
+		var foot := Vector3(tree.x, tree.y, tree.z)
+		if Wind.gust_at(foot) < SNOWY_GUST: continue
+		var height := lerpf(1.6, 3.2, Rounds.chance_of(["height", roundi(tree.x * 8), count])) * tree.scale
+		for i in DUSTS_PUFFS:
+			var at := foot + Vector3.UP * (height + randf_range(-0.3, 0.3)) + way * randf_range(0.5, 1.1) * tree.scale + way.rotated(Vector3.UP, PI / 2) * randf_range(-0.6, 0.6) * tree.scale
+			puff(at, white, randf_range(0.16, 0.3), way * DUSTS_SPEED * randf_range(0.6, 1.1) + Vector3.UP * randf_range(-0.5, 0.4), 2.2)
+
 # Lets a leaf go now and then
 func shed(eyes: Vector3, nature: StringName, seconds: float) -> void:
 	if trees.is_empty(): return
-	to_fall = minf(to_fall + seconds * OFTEN[nature], OFTEN[nature])
+	var often: float = OFTEN[nature] * (1.0 + maxf(0.0, Wind.strength - CALM) * TEARS)
+	to_fall = minf(to_fall + seconds * often, often)
 	if to_fall < 1: return
-	if looked_at.distance_to(eyes) > FALLING / 10:
-		looked_at = eyes
-		close.assign(trees.filter(func(tree: Prop) -> bool: return Vector2(tree.x - eyes.x, tree.z - eyes.z).length() < FALLING))
-		close_leafy.assign(close.filter(func(tree: Prop) -> bool: return tree.kind != &"pine"))
+	find_trees(eyes)
 	while to_fall >= 1:
 		to_fall -= 1
 		var from := close_leafy if close_leafy and randf() < (LEAFY_IN_SUMMER if nature == &"summer" else LEAFY) else close
@@ -286,6 +326,7 @@ func shed(eyes: Vector3, nature: StringName, seconds: float) -> void:
 func update(seconds: float, eyes: Vector3, nature: StringName) -> void:
 	time += seconds
 	shed(eyes, nature, seconds)
+	dust(eyes)
 	puffs.visible = time < puffs_end
 	flakes.visible = time < flakes_end
 	if puffs.visible: (puffs.material_override as ShaderMaterial).set_shader_parameter("time", time)

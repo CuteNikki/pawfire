@@ -198,6 +198,7 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	strike(eye)
 	flying.share = particles
 	flying.fall = season_now.share_of("fall")
+	flying.snow_cover = weather_now.snow_cover
 	flying.update(seconds, player, Season.nature_of(season))
 	precipitation.update(seconds, weather_now, player, particles)
 	# They stay in while it rains
