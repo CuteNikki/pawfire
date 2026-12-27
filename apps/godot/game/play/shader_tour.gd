@@ -32,6 +32,7 @@ const DISTANCE := 9.0
 
 var world: World
 var actor: BenchmarkActor
+var gallery := ShaderGallery.new()
 var _done := 0
 
 func _init(its_world: World) -> void: world = its_world
@@ -55,7 +56,9 @@ func run() -> void:
 	actor.change({ &"auto_quality": false, &"frames": &"all", &"frames_away": &"all", &"vsync": &"off", &"performance": &"off" })
 	await actor.arrive(OTHERS, { island = session.island.size, seed = session.island.seed })
 	await _wait(actor.is_all_there)
+	world.add_child(gallery)
 	await _show_all()
+	gallery.queue_free()
 	world.player.stop_emote()
 	world.me.animal.emote = &""
 	actor.end()
@@ -88,9 +91,11 @@ func _show_all() -> void:
 	for weather in WEATHERS: for hour in HOURS: stops.append({ time = hour, season = now, weather = weather })
 	for hour in DUSKS: stops.append({ time = hour, season = now, aurora = &"on" })
 	for season in seasons.slice(1): for hour in HOURS: stops.append({ time = hour, season = season, goes = hour == HOURS[0] })
+	# By now the gallery has all there is, for which only the light and the picture still matter
+	stops.append({ time = &"night", season = now, lights = true })
 	for quality in others:
-		for season in seasons: for hour in HOURS: stops.append({ time = hour, season = season, quality = quality, goes = season == now })
-		stops.append({ time = &"night", season = now, aurora = &"on", colors = &"vivid", quality = quality })
+		stops.append({ time = &"noon", season = now, quality = quality })
+		stops.append({ time = &"night", season = now, aurora = &"on", colors = &"vivid", quality = quality, lights = true })
 		for weather: StringName in [&"storm", &"blizzard"]: stops.append({ time = &"night", season = now, weather = weather, quality = quality })
 	for stop in stops:
 		await _show(stop, own)
@@ -107,11 +112,14 @@ func _show(stop: Dictionary, own: Dictionary) -> void:
 	elif world.player.is_playing: world.player.stop_emote()
 	await _draw()
 	await _wait(world.scene.things.decorations.is_made)
+	gallery.collect(world)
+	gallery.global_position = world.player.eyes()
 	if stop.time == &"night": await _wait(_is_lit)
 	for turn in TURNS:
 		actor.look(turn * TAU / TURNS, PITCH)
 		world.orbit.distance = DISTANCE
 		await _draw()
+	if stop.get("lights", false): await _show_lights()
 	if not stop.get("goes", false): return
 	for place in actor.land().hangouts:
 		actor.put_at(place)
@@ -122,6 +130,18 @@ func _show(stop: Dictionary, own: Dictionary) -> void:
 		for spot in SPOTS:
 			var turn := spot * TAU / SPOTS
 			actor.put(BenchmarkActor.standing(Point.new(cos(turn) * ring, sin(turn) * ring), atan2(-cos(turn), -sin(turn))))
+			await _draw()
+
+# In the light of only the fire, only a lantern, and nothing at all
+func _show_lights() -> void:
+	for is_away: bool in [false, true]:
+		if is_away: BenchmarkScenes._on_dock(actor)
+		for is_on: bool in ([true, false] if is_away else [false]):
+			world.set_light(is_on)
+			gallery.global_position = world.player.eyes()
+			await _wait(func() -> bool: return world.me.lamp.light.glow == float(is_on))
+			await _draw()
+			await _wait(_is_lit)
 			await _draw()
 
 # Whether the closest fire and lantern have their shadows, which take a moment to get to them
