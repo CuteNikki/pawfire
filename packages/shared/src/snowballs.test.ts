@@ -61,7 +61,8 @@ describe('throwing', () => {
   });
 
   test('has an end to how far it goes', () => {
-    expect(aimAt({ x: 0, y: 1, z: 0 }, { x: 40, y: 0, z: 0 })).toBeNull();
+    expect(aimAt({ x: 0, y: 1, z: 0 }, { x: 26, y: 0, z: 0 })).not.toBeNull();
+    expect(aimAt({ x: 0, y: 1, z: 0 }, { x: 29, y: 0, z: 0 })).toBeNull();
   });
 
   test('only works from close to where someone is, and not faster than anyone can', () => {
