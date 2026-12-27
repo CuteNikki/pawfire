@@ -90,8 +90,9 @@ float flame(float size, float speed) {
 	// Round at the bottom, widest low down, and pointed at the top, with tongues of different heights next to each other
 	float wide = 0.58 * sqrt(smoothstep(0.01, 0.2, at.y)) * pow(max(0.0, 1.0 - up), 0.85);
 	wide += (noise(vec2(at.x * 4.0 + 3.0, at.y * 1.6 - time * speed * 0.9)) - 0.5) * 0.42 * smoothstep(0.1, 0.55, up) * (1.0 - up * 0.6);
-	// Nothing at all past its ends
-	return wide - abs(x) - smoothstep(0.85, 1.0, at.y) * 0.5 - (1.0 - smoothstep(0.0, 0.03, at.y)) * 0.3;
+	// Nothing at all past its ends, and less and less towards its top, for a tongue there to have a tip instead of being cut off
+	float past = max(0.0, at.y - 0.55) / 0.45;
+	return wide - abs(x) - past * past * 0.5 - (1.0 - smoothstep(0.0, 0.03, at.y)) * 0.3;
 }
 float inside(float value) {
 	float soft = max(fwidth(value), 1e-4);
