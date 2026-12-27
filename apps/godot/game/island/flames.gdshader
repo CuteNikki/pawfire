@@ -17,11 +17,16 @@ const vec3 SMOKE = vec3(0.46667, 0.43922, 0.48627);
 // How far a campfire leans over in the wind, and how far embers and steam drift with it on their way, in metres
 const float LEANS = 0.62;
 const float DRIFTS = 1.7;
-// Steam from where rain or snow hisses in the embers: how long it lasts in seconds, how far out in the fire, how high and how wide
-const float STEAMS = 1.5;
+// Steam from where rain or snow hisses in the embers: how long each puff of it lasts and how much later the next one begins, in
+// seconds, how far out in the fire, how high, how wide, how well it covers what's behind it, and what the fire makes of its white.
+// All of them have to be gone before `Hisses` can have the next one, which is half of its `EVERY` later.
+const float STEAMS = 2.2;
+const float STEAM_AFTER = 0.16;
 const float STEAM_OUT = 0.26;
-const float STEAM_HIGH = 1.25;
-const float STEAM_SIZE = 0.3;
+const float STEAM_HIGH = 1.5;
+const float STEAM_SIZE = 0.36;
+const float STEAM_COVERS = 0.5;
+const vec3 STEAM_LIT = vec3(1.0, 0.82, 0.66);
 const float STEAM = 2.0;
 
 // How large the flames are, and how far along each puff of smoke is, only for a tail: below 0 there are none
@@ -40,7 +45,7 @@ varying vec2 spot;
 varying flat float kind;
 varying flat float beat;
 varying float shows;
-// How hard the wind pulls at it
+// How hard the wind pulls at it, and for steam how much of its time is over
 varying flat float blow;
 
 void vertex() {
@@ -76,13 +81,15 @@ void vertex() {
 		} else if (is_campfire) {
 			vec4 hiss = hisses[INSTANCE_ID];
 			float i = COLOR.g * 5.0;
-			float age = (air_time - hiss.x - i * 0.09) / STEAMS;
+			float age = (air_time - hiss.x - i * STEAM_AFTER) / STEAMS;
 			float side = hiss.z + (i - 2.0) * 0.35;
-			at = vec3(sin(side), 0.0, cos(side)) * STEAM_OUT * (1.0 + age * 0.5) + vec3(sin(i * 2.1 + age * 3.0) * 0.07, 0.12 + age * STEAM_HIGH * (0.75 + 0.1 * i), 0.0);
+			at = vec3(sin(side), 0.0, cos(side)) * STEAM_OUT * (1.0 + age * 0.5) + vec3(sin(i * 2.1 + age * 3.0) * 0.13, 0.12 + age * STEAM_HIGH * (0.6 + 0.2 * i), 0.0);
 			at += downwind * blow * age * age * DRIFTS * 0.7;
-			shows = age > 0.0 && age < 1.0 ? smoothstep(0.0, 0.12, age) * (1.0 - age) * (1.0 - age) * 0.6 * hiss.y * min(size, 1.0) : 0.0;
+			shows = age > 0.0 && age < 1.0 ? smoothstep(0.0, 0.1, age) * smoothstep(1.0, 0.25, age) * STEAM_COVERS * (0.5 + 0.5 * hiss.y) * step(0.01, hiss.y) * min(size, 1.0) : 0.0;
 			wide = STEAM_SIZE * (0.45 + age * 1.3) * (0.7 + 0.3 * hiss.y) * 2.0;
 			kind = STEAM;
+			beat += i * 5.0;
+			blow = age;
 		} else {
 			float i = COLOR.g * 5.0;
 			float age = (smokes + 0.2 - i * 0.14) / 0.9;
@@ -132,9 +139,12 @@ float inside(float value) {
 
 void fragment() {
 	if (kind > STEAM - 0.5) {
+		// Curls that come apart, instead of a ball
+		float curls = noise(spot * 2.2 + vec2(beat, -blow * 3.0)) * 0.6 + noise(spot * 5.0 + vec2(beat, -blow * 5.0)) * 0.4;
 		float soft = 1.0 - min(1.0, dot(spot, spot));
-		ALBEDO = unlit(screen(mix(daylight, vec3(1.0), 0.3)));
-		ALPHA = shows * soft * soft * left_in_haze(-VERTEX.z);
+		vec3 lit = max(daylight, STEAM_LIT * (0.75 - 0.45 * blow));
+		ALBEDO = unlit(screen(mix(lit, vec3(1.0), 0.3)));
+		ALPHA = shows * smoothstep(0.0, 0.75, soft - (1.0 - curls) * (0.25 + 0.5 * blow)) * left_in_haze(-VERTEX.z);
 	} else if (kind > 0.25) {
 		bool is_ember = kind < 0.75;
 		float round_edge = inside(1.0 - length(spot));
