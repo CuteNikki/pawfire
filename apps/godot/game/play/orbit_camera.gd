@@ -55,6 +55,8 @@ var is_steady := false
 var looks_up := true
 # Whether something else has the mouse and the fingers
 var is_off := false
+# Where tests hold it, as [its place, what it looks at] in the world, or nothing
+var held: Array[Vector3] = []
 var spins := false
 
 var _fingers: Dictionary[int, Vector2] = {}
@@ -146,6 +148,9 @@ func carry(shift: Vector3, turned: float) -> void:
 	_yaw = yaw - angle_difference(_yaw + turned, yaw)
 
 func follow(target: Vector3, seconds: float, in_air := false) -> void:
+	if held:
+		camera.look_at_from_position(held[0], held[1])
+		return
 	var glide := 1.0 if is_steady else 1.0 - exp(-GLIDES * seconds)
 	var height := _focus.y
 	# Over to wherever someone washes ashore at an even pace, rather than in a flash

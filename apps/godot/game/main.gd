@@ -33,6 +33,8 @@ func _ready() -> void:
 	_add_layer(MENU_LAYER, [ui])
 	ui.changed.connect(world.stick.look_again)
 	add_child(QualityKeeper.new())
+	# Lets tests put the player and the camera where they want: tools/pair.ts
+	if "--puppet" in OS.get_cmdline_user_args(): add_child(load("res://tests/puppet.gd").new(world))
 	if FrameReport.is_wanted(): add_child(FrameReport.new())
 	Settings.the.changed.connect(_follow_setting)
 	for setting: StringName in [&"frames", &"resolution"]: _follow_setting(setting)
