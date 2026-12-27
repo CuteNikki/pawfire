@@ -22,6 +22,7 @@ func run() -> void:
 	await steps()
 	await whole_island()
 	await together()
+	await chased()
 	await as_in_pawfire()
 
 # The time goes on, and everything with it
@@ -266,9 +267,78 @@ func together() -> void:
 				if critter.at.distance_to(camera.global_position) < 12: most[flock.name] = maxf(most.get(flock.name, 0.0), critter.at.distance_to(others.critters[critter.number].at))
 	print("  apart at most, in metres: ", most)
 	is_true(most.size() > 2, "there are animals around")
-	for kind: String in most: if kind != "birds": is_true(most[kind] < NEARLY, "%s are in other places: %s m" % [kind, most[kind]])
+	for kind: String in most: is_true(most[kind] < NEARLY, "%s are in other places: %s m" % [kind, most[kind]])
 	first.free()
 	second.free()
+
+# Whether birds that some people run after go to the same places on two screens, one of which hears of everyone later and shows half as many
+# pictures. They can't always.
+func chased() -> void:
+	const PEOPLE := 12
+	const SECONDS := 90.0
+	const PACE := 4.5
+	# After a bird for so many seconds out of so many, and how far they go for one, in metres
+	const RUNS := 6.0
+	const EVERY := 10.0
+	const FAR := 20.0
+	# How many steps later the second screen hears of them
+	const LATER := 3
+	const APART := 2.0
+	const ALLOWED := 0.08
+	var both: Array[Creatures] = [await made(meadow()), await made(meadow())]
+	var birds := both[0].all_birds
+	var around := func(spot: Vector3) -> int: return birds.critters.filter(func(one: Critter) -> bool: return one.at.distance_to(spot) < FAR).size()
+	go(both[0], [], 0, 0)
+	for one in birds.critters:
+		one.trip.follow(SharedTime.exact)
+		one.at = one.trip.stop
+	var middle: Vector3 = birds.critters.map(func(one: Critter) -> Vector3: return one.at).reduce(func(best: Vector3, spot: Vector3) -> Vector3: return spot if around.call(spot) > around.call(best) else best)
+	camera.global_position = middle + Vector3.UP * 2
+	var random := PawRandom.new(5)
+	var folk: Array[Array] = [[] as Array[Visitor], [] as Array[Visitor]]
+	var at: Array[Vector3] = []
+	for i in PEOPLE:
+		at.append(on_ground(middle.x + random.between(-FAR, FAR) / 2, middle.z + random.between(-FAR, FAR) / 2))
+		for list: Array[Visitor] in folk:
+			list.append(someone(at[i]))
+			list[i].id = str(i)
+	var past: Array[Array] = []
+	var seen := 0
+	var apart := 0
+	var flew := 0
+	for i in roundi(SECONDS / STEP):
+		if fmod(i * STEP, EVERY) < RUNS:
+			for k in PEOPLE:
+				var goal := middle
+				var least := FAR
+				for one in birds.near:
+					var far := Vector2(one.at.x - at[k].x, one.at.z - at[k].z).length()
+					if not one.is_resting or far >= least or one.at.distance_to(middle) > FAR * 1.5: continue
+					least = far
+					goal = one.at
+				var way := Vector2(goal.x - at[k].x, goal.z - at[k].z).limit_length(PACE * STEP)
+				if not land.is_blocked(at[k].x + way.x, at[k].z + way.y): at[k] = on_ground(at[k].x + way.x, at[k].z + way.y)
+		past.append(at.duplicate())
+		if past.size() > LATER + 1: past.pop_front()
+		SharedTime.exact += STEP
+		for s in 2:
+			if s and i % 2: continue
+			for k in PEOPLE:
+				var visitor: Visitor = folk[s][k]
+				var now: Vector3 = past[0 if s else -1][k]
+				visitor.still = visitor.still + STEP * (1 + s) if visitor.at.is_equal_approx(now) else 0.0
+				visitor.at = now
+				visitor.head = now + Vector3.UP * TALL
+			both[s].update(STEP * (1 + s), folk[s], 0, 0, camera)
+		if i % 2: continue
+		for one in birds.near:
+			seen += 1
+			flew += int(not one.is_resting)
+			apart += int(one.at.distance_to(both[1].all_birds.critters[one.number].at) > APART)
+	print("  birds with %d people after them: %.1f %% of the time in the air, %.1f %% more than %.0f m apart on two screens" % [PEOPLE, 100.0 * flew / seen, 100.0 * apart / seen, APART])
+	is_true(flew > 0.1 * seen, "they fly off")
+	is_true(apart < ALLOWED * seen, "they are where they are on another screen")
+	for creatures in both: creatures.free()
 
 # Whether there are as many as in Pawfire, that look the same and sleep at the same times. They go other ways: around everything.
 func as_in_pawfire() -> void:
