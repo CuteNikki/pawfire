@@ -1,5 +1,5 @@
 class_name UiView
-extends UiBox
+extends MarginContainer
 # A part of the interface with a life of its own: `render` says what's in it, and is asked again whenever `props` or anything
 # that it watches changes.
 
@@ -16,29 +16,31 @@ var _is_rendered := false
 func render() -> Variant: return null
 # Once it's there for the first time
 func mounted() -> void: pass
-# After everything has its place
-func placed() -> void: pass
 
 func _enter_tree() -> void:
-	super()
 	if _is_rendered: return
 	_is_rendered = true
-	# What's in it goes by what it's in itself, which has its style by now
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	H.fill(self, render())
 	mounted()
 
 # Has it made anew before the next frame is drawn
 func rerender() -> void:
-	if _is_queued or not is_inside_tree() or not Ui.root: return
+	if _is_queued or not is_inside_tree(): return
 	_is_queued = true
-	Ui.root.queue(self)
+	_rerender_now.call_deferred()
 
-func rerender_now() -> void:
+func _rerender_now() -> void:
 	_is_queued = false
 	if is_inside_tree(): H.fill(self, render())
 
 # Makes it anew whenever one of these changes in the state of the game
-func watch(...names: Array) -> void:
-	var on_change := func(name: StringName) -> void: if name in names: rerender()
-	UiState.the.changed.connect(on_change)
-	tree_exiting.connect(func() -> void: UiState.the.changed.disconnect(on_change), CONNECT_ONE_SHOT)
+func watch(...names: Array) -> void: _follow(UiState.the.changed, func(name: StringName) -> void: if name in names: rerender())
+func watch_settings(...names: Array) -> void:
+	_follow(Settings.the.changed, func(name: StringName) -> void: if name in names or not names: rerender())
+# Or when the size of the screen does, or what the player uses
+func watch_screen() -> void: _follow(Ui.root.changed, rerender)
+
+func _follow(from: Signal, does: Callable) -> void:
+	from.connect(does)
+	tree_exiting.connect(func() -> void: from.disconnect(does), CONNECT_ONE_SHOT)

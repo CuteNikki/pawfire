@@ -1,37 +1,39 @@
 class_name UiIcon
-extends UiBox
-# One of the icons, in the color of the text around it
+extends TextureRect
+# One of the icons (lucide's), in one of the theme's colors
+
+static var _made: Dictionary[StringName, DPITexture] = {}
 
 var icon: StringName:
 	set(next):
-		if next == icon: return
 		icon = next
-		queue_redraw()
-# What it's filled with, by the name of a color, if it is
-var fill := &"":
+		texture = of(next)
+var side := 16.0:
 	set(next):
-		fill = next
-		queue_redraw()
+		side = next
+		custom_minimum_size = Vector2(next, next)
+var color := &"foreground":
+	set(next):
+		color = next
+		self_modulate = Ui.color(next)
 
-static var _made: Dictionary[String, DPITexture] = {}
+func _init() -> void:
+	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	custom_minimum_size = Vector2(side, side)
 
-static func texture(name: StringName, side: float, stroke := 2.0, filled := false) -> DPITexture:
-	var key := "%s %s %s %s" % [name, side, stroke, filled]
-	if key in _made: return _made[key]
-	var svg := (
-		"<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='%s' stroke='%s' stroke-width='%s' stroke-linecap='round' stroke-linejoin='round'>%s</svg>"
-		% ["white" if filled else "none", "white" if stroke > 0 else "none", stroke, Icons.ALL[name]]
-	)
-	_made[key] = DPITexture.create_from_string(svg, side / 24)
-	return _made[key]
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED: self_modulate = Ui.color(color)
 
-func wide(_which: int) -> float: return UiLength.of(style.width, 0) if style.width.x != INF and style.width.y == 0.0 else ink.icon
-func tall(_width: float) -> float: return UiLength.of(style.height, 0) if style.height.x != INF and style.height.y == 0.0 else ink.icon
+# In white, for whoever shows it to give it a color. It stays sharp at any size of the screen's pixels.
+static func of(name: StringName) -> DPITexture:
+	if not name in _made:
+		_made[name] = DPITexture.create_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>%s</svg>" % Icons.ALL[name])
+	return _made[name]
 
-func _draw_inside() -> void:
-	var side := minf(size.x, size.y)
-	if side <= 0: return
-	var rect := Rect2((size - Vector2.ONE * side) / 2, Vector2.ONE * side)
-	var stroke := style.stroke if style.stroke else 2.0
-	if fill: draw_texture_rect(texture(icon, side, 0, true), rect, false, Ui.color(fill))
-	draw_texture_rect(texture(icon, side, stroke), rect, false, ink.color)
+static func logo(name: StringName) -> DPITexture:
+	if not name in _made: _made[name] = DPITexture.create_from_string(Icons.LOGOS[name], 0.5)
+	return _made[name]

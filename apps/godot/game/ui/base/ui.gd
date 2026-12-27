@@ -1,12 +1,6 @@
 class_name Ui
 # What everything in the interface goes by: how large the screen is, what the player plays with, light or dark. In pixels of the
-# page, as in CSS: a screen with small pixels has several for each of them.
-
-const REM := 16.0
-# One step of Tailwind's spacing
-const STEP := 4.0
-# How long most transitions take, in seconds, and how they go
-const TRANSITION := 0.15
+# page: a screen with small pixels has several for each of them.
 
 static var size := Vector2(1280, 720)
 # How many pixels of the screen there are to one of the page
@@ -21,43 +15,20 @@ static var is_coarse := false
 static var text_scale := 1.0
 # Whether everything that comes and goes is there and gone at once
 static var is_calm := false
-# Whether the focus is to be seen, as the player goes through things with keys or a controller
-static var shows_focus := false
-# Counts up with every change of the above, for styles to be worked out anew
-static var version := 0
 static var root: UiRoot
-# What's going on somewhere that changes how other things look, for "is-..." before a class: see `set_flag`
-static var flags: Dictionary[StringName, bool] = {}
+# What does what the player asks for: the game sets its own
+static var game := UiGame.new()
 
-static func set_flag(name: StringName, is_so: bool) -> void:
-	if (name in flags) == is_so: return
-	if is_so: flags[name] = true
-	else: flags.erase(name)
-	if root: root.renew()
-
-static func colors() -> Dictionary[StringName, Color]: return UiColors.dark if is_dark else UiColors.light
+# A phone, whichever way it's held
+static func is_small() -> bool: return size.x < 768 or size.y < 576
+# One that's held upright, or a window as narrow
+static func is_narrow() -> bool: return size.x < 768
+# Laptops, where long menus don't fit in one column
+static func is_low() -> bool: return size.y < 864
 
 static func color(name: StringName, alpha := 1.0) -> Color:
-	var found := colors()[name]
+	var found: Color = (UiColors.dark if is_dark else UiColors.light)[name]
 	return Color(found, found.a * alpha)
 
-# Whether a condition of a class holds that only the screen decides about
-static func holds(condition: String) -> bool:
-	match condition:
-		"dark": return is_dark
-		"touch": return device == &"touch"
-		"pointer-coarse": return is_coarse
-		"low": return size.y < 54 * REM
-		"short": return size.y < 47.5 * REM
-		"small": return size.x < 48 * REM or size.y < 36 * REM
-		"sm": return size.x >= 40 * REM
-		"md": return size.x >= 48 * REM
-		"lg": return size.x >= 64 * REM
-		"xl": return size.x >= 80 * REM
-		"max-sm": return size.x < 40 * REM
-		"max-md": return size.x < 48 * REM
-		"max-lg": return size.x < 64 * REM
-		"max-[22rem]": return size.x < 22 * REM
-		"landscape": return size.x >= size.y
-	push_error("No condition called " + condition)
-	return false
+# Plays one of the interface's own sounds
+static func sound(name: StringName) -> void: game.play_sound(name)
