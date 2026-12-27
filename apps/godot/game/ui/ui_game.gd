@@ -57,6 +57,9 @@ func picture_of_find(_find: String, _is_known: bool, _then: Callable) -> Texture
 
 # --- The account
 func sign_in() -> void: pass
+# While the program waits for that: opens the page again, or gives up
+func open_sign_in() -> void: pass
+func cancel_sign_in() -> void: pass
 func sign_out() -> bool: return true
 func delete_account() -> bool: return true
 func change_privacy(changes: Dictionary) -> bool:

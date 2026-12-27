@@ -11,12 +11,10 @@ const SIGN_IN := "/api/auth/discord"
 const SETTLED := 1000.0
 # When to try again after the server couldn't be reached, in ms
 const RETRY := 15000.0
-# What a player hears who wants to sign in with the program. The server can't do that yet: Discord leads back to the website,
-# whose cookie the program never gets to see. It takes a way to sign in in the browser with a code that the program shows or
-# opens, and one to ask with that code for a session, which goes into Storage.COOKIES and from there into every request.
-const ONLY_IN_BROWSER := "Signing in only works in the browser for now"
 
 var session: Session
+# How the program does it
+var program: ProgramSignIn
 # The account's save on this device, see Storage.read_account, while someone is signed in
 var copy: Dictionary
 # When to send it, or 0
@@ -30,6 +28,7 @@ signal privacy_answered
 
 func _init(its_session: Session) -> void:
 	session = its_session
+	program = ProgramSignIn.new(session)
 	copy = session.storage.read_account()
 
 # What the player has made theirs before the server has said anything
@@ -80,6 +79,7 @@ func change(next: Dictionary) -> void:
 func schedule(wait: float) -> void: due_at = ServerClock.here() + wait
 
 func step(now: float) -> void:
+	program.step(now)
 	if due_at == 0 or now < due_at: return
 	due_at = 0
 	send()
@@ -172,13 +172,10 @@ func check() -> void:
 			session.update({ account = "signed-in" })
 			schedule(RETRY)
 
-static func can_sign_in() -> bool: return OS.has_feature("web")
-
-# Goes to Discord, which leads back here. False where that doesn't work yet, which is said under what's wrong.
-func sign_in() -> bool:
-	if can_sign_in(): session.browser.go_to(SIGN_IN)
-	else: session.update({ error = ONLY_IN_BROWSER })
-	return can_sign_in()
+# Goes to Discord, which leads back here. The program stays, and has a browser do that.
+func sign_in() -> void:
+	if OS.has_feature("web"): session.browser.go_to(SIGN_IN)
+	else: program.start()
 
 # Leaves the account's characters to the account, and goes back to the ones on this device. False when it didn't work.
 func sign_out() -> bool:

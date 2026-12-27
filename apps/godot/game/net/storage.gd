@@ -17,8 +17,10 @@ const ISLAND := "campfire:island"
 const CAMP := "campfire:camp"
 # How loud friends are
 const VOLUMES := "campfire:volumes"
-# The cookies of whoever is signed in. Browsers have their own.
+# The cookies of whoever is signed in, by the server they are for. Browsers have their own.
 const COOKIES := "campfire:cookies"
+# Nobody else on this computer gets to read what's saved: the cookies would let them in. On Windows, the folder is like that.
+const ONLY_ME := FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER
 const LETTERS := "0123456789abcdefghijklmnopqrstuvwxyz"
 
 var folder: String
@@ -56,6 +58,7 @@ func write(key: String, value: Variant) -> void:
 	if file == null:
 		unwritten[key] = value
 		return
+	FileAccess.set_unix_permissions(path_of(key) + ".new", ONLY_ME)
 	file.store_string(text)
 	file.close()
 	DirAccess.rename_absolute(path_of(key) + ".new", path_of(key))

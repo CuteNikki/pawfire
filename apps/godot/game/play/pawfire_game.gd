@@ -27,7 +27,7 @@ func _init(its_session: Session, its_world: Object = null) -> void:
 func play_sound(name: StringName) -> void: InterfaceSounds.play(name)
 func set_menu_open(on: bool) -> void: world.set_menu_open(on)
 
-# Whoever builds the page tells it where the terms are, or doesn't. Nobody can sign in with the program yet, so it needs none.
+# Whoever builds the page tells it where the terms are, or doesn't. With the program, the page to sign in on has them.
 func website() -> String:
 	if not OS.has_feature("web"): return ""
 	var link: JavaScriptObject = JavaScriptBridge.get_interface("document").querySelector("link[rel=terms-of-service]")
@@ -70,6 +70,8 @@ func picture_of_find(find: String, is_known: bool, then: Callable) -> Texture2D:
 
 # --- The account
 func sign_in() -> void: session.accounts.sign_in()
+func open_sign_in() -> void: session.accounts.program.open()
+func cancel_sign_in() -> void: session.accounts.program.cancel()
 func sign_out() -> bool: return await session.accounts.sign_out()
 func delete_account() -> bool: return await session.accounts.delete_account()
 func change_privacy(changes: Dictionary) -> bool: return await session.accounts.change_privacy(changes)
@@ -91,6 +93,7 @@ func _fetch_picture(address: String, then: Callable) -> void:
 		var answer: Array = await request.request_completed
 		var image := Image.new()
 		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == HTTPClient.RESPONSE_OK and image.load_png_from_buffer(answer[3]) == OK:
+			image.generate_mipmaps()
 			_pictures[address] = ImageTexture.create_from_image(image)
 			if then.is_valid(): then.call()
 	request.queue_free()

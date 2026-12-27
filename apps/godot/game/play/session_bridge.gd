@@ -9,7 +9,7 @@ extends RefCounted
 
 # Called the same in both, and never changed in place
 const SAME: Array[StringName] = [
-	&"error", &"is_moving", &"my_name", &"look", &"kept", &"catches", &"person", &"privacy", &"friends", &"has_sign_in_failed", &"pings",
+	&"error", &"is_moving", &"my_name", &"look", &"kept", &"catches", &"person", &"privacy", &"friends", &"has_sign_in_failed", &"signing_in", &"pings",
 	&"target", &"you", &"light", &"bars", &"ghost", &"reports", &"asking", &"party", &"party_invites", &"muted", &"volumes",
 	&"whisper_to", &"to_party", &"chat_opened", &"last_whisper",
 ]

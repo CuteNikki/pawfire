@@ -25,6 +25,12 @@ Object.assign(Accounts.prototype, {
     sessions.set(token, account.id);
     return token;
   },
+  async signInTo(id: string) {
+    if (!accounts.has(id)) return null;
+    const token = newId();
+    sessions.set(token, id);
+    return token;
+  },
   async find(this: any, token: string) {
     const account = accounts.get(sessions.get(token) ?? '');
     if (!account) return null;
