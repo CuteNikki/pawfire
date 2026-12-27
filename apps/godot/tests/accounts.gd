@@ -25,6 +25,8 @@ func run() -> void:
 	for session: Session in [ada, bee, cat, dev]: await until(func() -> bool: return session.account == "guest", "plays as a guest")
 	await sign_in_everyone()
 	await is_shown("sign_in_everyone")
+	await sign_in_with_the_program()
+	await is_shown("sign_in_with_the_program")
 	await share_a_save()
 	await is_shown("share_a_save")
 	await have_a_camp()
@@ -99,8 +101,6 @@ func sign_in(session: Session, id: String) -> void:
 	await session.accounts.check()
 
 func sign_in_everyone() -> void:
-	is_equal([Accounts.can_sign_in(), ada.accounts.sign_in(), ada.error], [false, false, Accounts.ONLY_IN_BROWSER], "the program can't sign in yet, and says so")
-	ada.update({ error = "" })
 	ada.wardrobe.set_hat("frog")
 	ada.wardrobe.keep()
 	ada.wardrobe.count_catch({ kind = "perch", size = 20, rare = false })
@@ -116,6 +116,57 @@ func sign_in_everyone() -> void:
 	await sign_in(dev, IDS.dev)
 	is_equal(Storage.new("user://test-accounts/ada").read_part(Storage.COOKIES).size(), 1, "stays signed in on this device")
 	for session: Session in [ada, bee, dev]: await until(func() -> bool: return not session.accounts.is_news(), "the server has it")
+
+# What the page that the program opens is for: this browser is signed in already, sees who asks, and answers
+func answer_page(browser: Session, code: String, says: String) -> String:
+	var form := func(path: String, fields: String) -> Array:
+		var line := HTTPRequest.new()
+		line.max_redirects = 0
+		root.add_child(line)
+		line.request(browser.api.origin + path, browser.api.headers() + PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]), HTTPClient.METHOD_POST, fields)
+		var answer: Array = await line.request_completed
+		line.queue_free()
+		return answer
+	var answered: Array = await form.call("/link/answer", "code=%s&account=%s&answer=%s" % [code, browser.accounts.copy.id, says])
+	for header: String in answered[2]: if header.to_lower().begins_with("location:"): return header.get_slice("/link/", 1)
+	return ""
+
+func sign_in_with_the_program() -> void:
+	var other := new_player("ada", "ada-3")
+	await until(func() -> bool: return other.account == "guest", "a program without an account")
+	if (await other.api.ask("POST", ProgramSignIn.CANCEL, { secret = ProgramSignIn.new_secret() })).status == HTTPClient.RESPONSE_NOT_FOUND:
+		other.accounts.sign_in()
+		await until(func() -> bool: return other.signing_in.get("state") == "too_old", "a server that can't do that yet")
+		other.queue_free()
+		print("  This server can't sign in programs, so that isn't tested")
+		return
+	var program := other.accounts.program
+	program.opens = false
+	for says: String in ["no", "nothing", "yes"]:
+		other.accounts.sign_in()
+		await until(program.is_waiting, "waits with a code")
+		is_equal(other.signing_in.address, other.api.origin.trim_prefix("http://") + "/link", "and where to type it")
+		var code: String = other.signing_in.code
+		var secret := program.secret
+		if says == "nothing":
+			program.cancel()
+			is_equal([other.signing_in, program.secret], [{}, ""], "gives up")
+			await create_timer(0.3).timeout
+			is_equal(await answer_page(ada, code, "yes"), "", "and nobody gets in with that anymore")
+			continue
+		is_equal(await answer_page(ada, code, says), "done" if says == "yes" else "declined", "answered in the browser")
+		program.ask_now()
+		await until(func() -> bool: return not program.is_waiting() and not other.signing_in.get("state") == "starting", "hears that")
+		is_equal([other.signing_in, program.secret], [{} if says == "yes" else { state = "over" }, ""], "and forgets the secret")
+		is_true(not secret in str(other.storage.read_part(Storage.COOKIES)), "which was never saved")
+	is_equal([other.account, other.person.name, other.my_name], ["signed-in", "discord-100", "Ada"], "signed in as whoever said yes")
+	var file := other.storage.path_of(Storage.COOKIES)
+	is_equal(other.storage.read_part(Storage.COOKIES).keys(), [other.api.origin], "kept for this server only")
+	if OS.get_name() == "Linux": is_equal(FileAccess.get_unix_permissions(file), Storage.ONLY_ME, "and readable by nobody else")
+	is_equal(Api.new(Storage.new("user://test-accounts/ada-3"), "http://127.0.0.1:1").cookies, {}, "so that others don't get it")
+	is_equal(await other.accounts.sign_out(), true, "signs out")
+	is_equal([other.account, other.api.cookies, ada.account], ["guest", {}, "signed-in"], "only there")
+	other.queue_free()
 
 # Two devices with the same account change something at the same time
 func share_a_save() -> void:

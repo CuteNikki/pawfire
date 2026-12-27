@@ -19,7 +19,10 @@ func _init(its_storage: Storage, its_origin := ServerAddress.origin) -> void:
 	storage = its_storage
 	origin = its_origin
 	process_mode = PROCESS_MODE_ALWAYS
-	if not OS.has_feature("web"): cookies = storage.read_part(Storage.COOKIES)
+	if not OS.has_feature("web"): cookies = saved_cookies().get(origin, {})
+
+# Each server only gets those that it gave out itself, also if the program is started with another one
+func saved_cookies() -> Dictionary: return storage.read_part(Storage.COOKIES)
 
 # What a request from the program says that a browser says by itself: which game it comes from, and who is signed in
 func headers() -> PackedStringArray:
@@ -36,6 +39,8 @@ func ask(method: String, path: String, body: Variant = null, more: Dictionary = 
 		# The browser has unpacked what comes already
 		request.accept_gzip = not OS.has_feature("web")
 		request.timeout = TIMEOUT
+		# Godot would take the cookies along to wherever an answer leads. Nothing here ever leads anywhere.
+		if not OS.has_feature("web"): request.max_redirects = 0
 		add_child(request)
 	var said := headers()
 	for header: String in more: said.append("%s: %s" % [header, more[header]])
@@ -79,4 +84,4 @@ func keep_cookies(answered: PackedStringArray) -> void:
 		for part in parts: if part.strip_edges().to_lower() == "max-age=0": is_over = true
 		if is_over: cookies.erase(key)
 		else: cookies[key] = value
-	if cookies != before: storage.write(Storage.COOKIES, cookies)
+	if cookies != before: storage.write(Storage.COOKIES, saved_cookies().merged({ origin: cookies }, true))

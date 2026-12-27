@@ -93,6 +93,8 @@ var privacy := {}
 var friends := {}
 # They came back from Discord without an account
 var has_sign_in_failed := false
+# How far signing in with the program is, see ProgramSignIn
+var signing_in := {}
 
 # Everyone at the camp by id, oneself included, as in Protocol. `pose` is only where they were when they came, or when the player
 # did: see `motions`. One's own has what was last told to the server.
@@ -214,6 +216,9 @@ func step() -> void:
 	accounts.step(now)
 	if look_due_at > 0 and now >= look_due_at: show_look()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and accounts: accounts.program.ask_now()
+
 func _exit_tree() -> void:
 	disconnect_all()
 	lobby.close()
@@ -253,11 +258,16 @@ func join(to := target) -> void:
 	connection = connect_to(to)
 
 # Goes from this camp to another one. The player stays here until they are let in there.
-func move_to_camp(to: Dictionary) -> void:
+func move_to_camp(to: Dictionary, stays := false) -> void:
 	if next: next.close()
 	following = {}
 	update({ is_moving = true, error = "" })
-	next = connect_to(to)
+	next = connect_to(to, stays)
+
+# Comes to the same camp once more, as who they are by now, and stays where they are
+func come_again() -> void:
+	if phase == "joining": join()
+	else: move_to_camp({} if is_at_hub() or not camp else { code = camp.about.code, name = camp.about.name }, true)
 
 # Goes where the leader of the party went
 func follow(event: Dictionary, from_menu := false) -> void:
@@ -300,8 +310,8 @@ func is_at_hub() -> bool: return not camp.is_empty() and Camps.is_hub(camp.about
 # Whom they still can whisper to from somewhere else
 static func anywhere(to: Dictionary) -> Dictionary: return { id = to.friend, name = to.name, friend = to.friend } if to.get("friend") else {}
 
-func connect_to(to: Dictionary) -> Connection:
-	var line: Connection = stand_in if stand_in else new_line(hello.bind(to))
+func connect_to(to: Dictionary, stays := false) -> Connection:
+	var line: Connection = stand_in if stand_in else new_line(hello.bind(to, stays))
 	# By its number, as a line that knows itself would never be freed
 	var id := line.get_instance_id()
 	line.heard.connect(take.bind(id))
@@ -312,10 +322,10 @@ func connect_to(to: Dictionary) -> Connection:
 static func is_line(line: Connection, id: int) -> bool: return line != null and line.get_instance_id() == id
 func is_ours(id: int) -> bool: return is_line(connection, id) or is_line(next, id)
 
-func hello(again: bool, to: Dictionary) -> Dictionary:
+func hello(again: bool, to: Dictionary, stays := false) -> Dictionary:
 	var event := { type = "join", name = my_name, look = look, camp = to.get("code"), browser = storage.read_browser() }
 	if ghost.hidden: event.hidden = true
-	if not again: return event
+	if not again and not stays: return event
 	if pose_now.is_valid(): event.at = pose_now.call().to_message()
 	elif last_pose: event.at = last_pose
 	if you: event.was = you

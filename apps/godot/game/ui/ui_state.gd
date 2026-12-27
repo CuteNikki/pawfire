@@ -31,6 +31,8 @@ var privacy: Dictionary = {}
 # See Friends, once the server has said so
 var friends: Dictionary = {}
 var has_sign_in_failed := false
+# How far signing in with the program is: empty, or { state, code, address }, see ProgramSignIn
+var signing_in: Dictionary = {}
 # Whether there has been a controller since the game began
 var has_pad := false
 # Whether there's only the world to see, for a picture of it
