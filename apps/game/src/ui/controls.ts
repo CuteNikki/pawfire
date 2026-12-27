@@ -49,8 +49,10 @@ export function useFixedKeys(): readonly Control[] {
     [`Tap ${walk}`, 'Turn on the spot'],
     ['1 to 6', 'Quick emotes'],
     ['1 to 9', 'Pick from an open wheel'],
+    ['Right click', 'Close a wheel'],
     ['/', 'Write a command'],
     ['Tab', 'Fill in a name or command in the chat'],
+    ['Backspace', 'Write to everyone again'],
     ['Arrows, + and -', 'Move and zoom the map'],
     ['Esc', 'Menu, or go back'],
   ];
