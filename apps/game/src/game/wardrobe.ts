@@ -135,9 +135,15 @@ const HATS: Record<Exclude<Hat, 'none'>, HatShape> = {
       const up = abs(y - height(x, z)) - 0.004;
       return (hypot(max(across, 0), max(up, 0)) + min(0, max(across, up)) - 0.015) * 0.9;
     };
+    // As wide as the head at its foot, which would stick out of the brim around it otherwise
     const crown = cut(
       0.02,
-      join(0.05, ball([0, 0.27, -0.03], [0.215, 0.19, 0.205]), stick([0, 0.2, -0.02], [0, 0.32, -0.035], 0.2, 0.17)),
+      join(
+        0.05,
+        ball([0, 0.27, -0.03], [0.215, 0.19, 0.205]),
+        stick([0, 0.2, -0.02], [0, 0.32, -0.035], 0.2, 0.17),
+        grow(SKULL, 0.012),
+      ),
       (x, y, z) => y - height(x, z),
     );
     const ribbon: Field = keep(grow(crown, 0.012), (x, y, z) => abs(y - height(x, z) - 0.045) - 0.03);
