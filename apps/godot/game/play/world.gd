@@ -106,7 +106,7 @@ func _init(its_session: Session) -> void:
 	session.flying_wanted.connect(player.fly)
 	session.changed.connect(_follow_session)
 	Settings.the.changed.connect(_follow_setting)
-	table.changed.connect(func(board: Dictionary) -> void: UiState.the.change({ &"board": board }))
+	table.changed.connect(_show_board)
 	snowballs.thrown.connect(func(at: Vector3) -> void: noises.snow(at, &"throw"))
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
@@ -526,6 +526,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventKey and event.pressed and not event.echo: HeldMouse.update.call_deferred()
 		return
 	if not stick.input(event): orbit.input(event)
+
+func _show_board(board: Dictionary) -> void:
+	if board.get("turn") == "mine" and UiState.the.board.get("turn") == "theirs": Ui.game.buzz()
+	UiState.the.change({ &"board": board })
 
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and controls: controls.let_go()
 
