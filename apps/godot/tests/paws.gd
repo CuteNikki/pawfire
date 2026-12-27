@@ -16,6 +16,8 @@ const TOUCHES := 0.1
 # How far below the middle of a head its chin is, as a direction, and how far ahead of the chest the middle of a paw is on a belly
 const CHIN := -0.6
 const BELLY := 0.09
+# From this chance on someone lands like a hero
+const HERO := 0.8
 
 # Does only one of all things, and that from its beginning
 class Fixed extends Takes:
@@ -43,6 +45,7 @@ func run() -> void:
 	_jump()
 	_chin()
 	_belly()
+	_landings()
 
 func _stay_out(action: StringName, place: StringName, style: int, what: StringName, manner: StringName) -> void:
 	var is_at_head := false
@@ -87,6 +90,27 @@ func _belly() -> void:
 			if i * FRAME < 0.7 or i * FRAME > 2.0: continue
 			for is_left: bool in [true, false]: least = minf(least, (Transform3D(Basis(animal._chest_turn), Vector3.ZERO) * _paw(animal, is_left)).z)
 		is_true(least > BELLY, "a paw that dusts off %s is %.1f cm ahead" % [clothes, least * 100.0])
+		animal.free()
+
+# Whoever falls from high up may land with a paw on the ground, but those who flew down there don't fall at all
+func _landings() -> void:
+	for flies: bool in [true, false]:
+		var animal := _make("none", &"idle", 0)
+		var state := _state(&"idle", &"")
+		state.grounded = false
+		state.flies = flies
+		state.above = 2.0
+		for i in int(LASTS / FRAME): animal.update(state, FRAME)
+		state.grounded = true
+		state.flies = false
+		state.above = 0.0
+		while Rounds.chance_of([animal._seed, animal._jumped, "lands"]) < HERO: animal._jumped += 1
+		var lowest := INF
+		for i in int(1.0 / FRAME):
+			animal.update(state, FRAME)
+			lowest = minf(lowest, animal.paw_spot(false).y)
+		is_true(lowest > 0.1 if flies else absf(lowest) < 0.03, "%s: the lowest paw is %.1f cm up" % ["after flying" if flies else "after a fall", lowest * 100.0])
+		is_near(animal._fell, 0.0 if flies else 1.0, "how hard it is %s" % ("after flying" if flies else "after a fall"))
 		animal.free()
 
 # Waving right after a paw was at the head

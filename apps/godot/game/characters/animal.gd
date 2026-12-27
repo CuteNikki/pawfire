@@ -325,6 +325,8 @@ var _talking := 0.0
 ## Seconds it has been in deep water, in the air, and since it landed from a real jump.
 var _under := 0.0
 var _airborne := 0.0
+## The same without the time it flew.
+var _falling := 0.0
 var _landed := INF
 ## How far it fell then, from 0 to 1.
 var _fell := 0.0
@@ -764,9 +766,10 @@ func update(state: State, seconds: float) -> void:
 	_usual_speed += (state.speed - _usual_speed) * (1.0 - exp(-6.0 * seconds))
 	if lands:
 		_landed = 0.0
-		_fell = smoothstep(SHORT_FALL, LONG_FALL, _airborne)
+		_fell = smoothstep(SHORT_FALL, LONG_FALL, _falling)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
 	else: wings.rest()
+	_falling = 0.0 if state.grounded or state.flies else _falling + seconds
 	# Whoever stops flying hasn't jumped, but falls from there
 	if state.grounded: _airborne = 0.0
 	elif state.flies: _airborne = FALLS_AFTER
