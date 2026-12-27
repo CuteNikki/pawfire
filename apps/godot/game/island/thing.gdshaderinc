@@ -76,6 +76,9 @@ varying flat int kind;
 #include "res://game/sky/wind.gdshaderinc"
 global uniform float air_time;
 varying vec2 spot;
+// Where a spot of the cloth is, seen from the tent, which way the tent is turned, and how hard it blows there
+varying vec2 hangs;
+varying flat vec3 hung;
 
 // Half as wide as a tent is, how high, and half as deep, in metres, and how far past that its ropes go
 const vec3 TENT = vec3(1.7, 2.3, 1.75);
@@ -87,15 +90,32 @@ const int LINE_TENT = 8;
 const float BILLOWS = 0.13;
 const float RIPPLES = 0.05;
 const float TREMBLES = 0.03;
+// How much further away the lines of blown cloth are than they look, in metres: they have fewer corners than the cloth, and would
+// come through it between them
+const float LINES_BEHIND = 0.09;
 
+// How loose the cloth is at a spot: it's tied at its poles and pegged to the ground
+float loose_at(vec2 at) { return sin(clamp(at.x / TENT.x, 0.0, 1.0) * PI) * sin(clamp(at.y / TENT.z * 0.5 + 0.5, 0.0, 1.0) * PI); }
 // How far a spot of the cloth is out of its place, straight away from the roof, for how hard and which way it blows, seen from the tent
 float billow(vec2 at, float side, float blow, vec2 way) {
 	float down = clamp(at.x / TENT.x, 0.0, 1.0);
-	float along = clamp(at.y / TENT.z * 0.5 + 0.5, 0.0, 1.0);
-	// It's tied at its poles and pegged to the ground
-	float loose = sin(down * PI) * sin(along * PI);
+	float loose = loose_at(at);
 	float ripple = sin(at.y * 4.5 * sign(way.y + 0.01) - air_time * 8.3 + down * 2.0) + 0.6 * sin(down * 7.0 - air_time * 11.0 + at.y * 1.7);
 	return loose * blow * (way.x * side * BILLOWS + ripple * RIPPLES * (0.4 + 0.6 * loose));
+}
+// Which way a spot of the cloth faces as it bulges, in the world, for the light to show it. Its corners are too far apart for that:
+// the shade had their shape.
+vec3 bulged(vec3 faces) {
+	const float NEXT = 0.05;
+	vec3 right = vec3(hung.x, 0.0, hung.y);
+	vec3 ahead = vec3(-hung.y, 0.0, hung.x);
+	vec2 way = vec2(dot(right.xz, WIND_WAY), dot(ahead.xz, WIND_WAY));
+	float side = sign(hangs.x);
+	vec2 at = vec2(abs(hangs.x), hangs.y);
+	vec2 steeper = (vec2(billow(at + vec2(NEXT, 0.0), side, hung.z, way), billow(at + vec2(0.0, NEXT), side, hung.z, way)) - billow(at, side, hung.z, way)) / NEXT;
+	vec3 down_there = normalize(right * side * TENT.x - vec3(0.0, TENT.y, 0.0));
+	vec3 off = right * side * TENT.y + vec3(0.0, TENT.x, 0.0);
+	return normalize(faces - sign(dot(faces, off)) * (down_there * steeper.x * TENT.x / length(TENT.xy) + ahead * steeper.y));
 }
 #endif
 #ifdef LETTERS
@@ -140,6 +160,8 @@ void vertex() {
 #ifdef CLOTH
 	spot = UV;
 	vec3 blown = vec3(0.0);
+	float behind = 0.0;
+	hung = vec3(0.0);
 	if (wind > 0.0 && (kind == CLOTHS || kind == LINE_TENT || kind == BARE_TENT || kind == BACK_WALL)) {
 		vec3 middle = MODEL_MATRIX[3].xyz;
 		float blow = blows_at(middle.xz, air_time);
@@ -159,12 +181,10 @@ void vertex() {
 			float out_by = billow(at, side, blow, way);
 			vec3 off = normalize(vec3(side * TENT.y, TENT.x, 0.0));
 			blown = off * out_by;
+			if (kind == LINE_TENT) behind = LINES_BEHIND * blow * sqrt(max(loose_at(at), 0.0));
 			if (kind == CLOTHS) {
-				// The light shows how it bulges
-				vec2 steeper = vec2(billow(at + vec2(0.05, 0.0), side, blow, way), billow(at + vec2(0.0, 0.05), side, blow, way)) - out_by;
-				vec3 down_there = normalize(vec3(side * TENT.x, -TENT.y, 0.0));
-				float faces = sign(dot(NORMAL, off));
-				NORMAL = normalize(NORMAL - faces * (down_there * steeper.x * 20.0 * TENT.x / length(TENT.xy) + vec3(0.0, 0.0, steeper.y * 20.0)));
+				hangs = VERTEX.xz;
+				hung = vec3(normalize(MODEL_MATRIX[0].xz), blow);
 			}
 		}
 	}
@@ -207,7 +227,12 @@ void vertex() {
 	}
 #ifdef CLOTH
 	// Its shadow is that of cloth without any wind, so Godot has to look for that where it would hang then
-	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX + blown, 1.0));
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX + blown, 1.0);
+	POSITION = PROJECTION_MATRIX * seen;
+	if (behind > 0.0) {
+		vec4 further = PROJECTION_MATRIX * (seen - vec4(0.0, 0.0, behind, 0.0));
+		POSITION.z = further.z / further.w * POSITION.w;
+	}
 #endif
 }
 
@@ -306,7 +331,11 @@ void fragment() {
 		}
 		if (kind == GLEAMS) glow = vec3(GLEAM);
 #endif
-		float faces = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
+		vec3 faced = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float faces = faced.y;
+#ifdef CLOTH
+		if (kind == CLOTHS && hung.z > 0.0) NORMAL = mat3(VIEW_MATRIX) * bulged(faced);
+#endif
 		if (does.x >= 0.0) paint = snowy(paint, faces, stands_at, does.x);
 #ifdef FESTIVE
 		if (kind == CAPPED) paint = snow_capped(paint, faces, stands_at, spot.x);
