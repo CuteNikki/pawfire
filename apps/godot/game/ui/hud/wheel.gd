@@ -1,7 +1,7 @@
 class_name Wheel
 extends Control
-# A wheel to pick from. Hold its key, point and let go. Or tap the key, or use a button that opens it, and click. Or press the
-# numbers. Without a cursor, going all the way to the edge of a group opens it while the key is still held.
+# A wheel to pick from. Hold its key, or tap it, or use a button that opens it, and click on something. Or press the numbers.
+# Letting go of the key closes it again without picking anything, and so does a right click. Without a cursor, going all the way to the edge of a group opens it while the key is still held.
 #
 # Entries are { id, label, icon, is_off: stays where it is, but can't be picked }. Similar things are a group: that and `slices`,
 # which get the wheel to themselves once it's picked.
@@ -147,8 +147,7 @@ func _hear_key(event: InputEventKey) -> void:
 func let_go() -> void:
 	if not is_held: return
 	is_held = false
-	if _pointed >= 0: _pick(_pointed)
-	elif Time.get_ticks_msec() - _opened_at >= TAP: close()
+	if Time.get_ticks_msec() - _opened_at >= TAP: close()
 
 func _hear_mouse(event: InputEventMouse) -> void:
 	get_viewport().set_input_as_handled()
@@ -168,6 +167,8 @@ func _hear_mouse(event: InputEventMouse) -> void:
 			_show(slices()[at])
 			return
 		_point(at)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed: close()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not has_cursor:
 			if not event.pressed: return
