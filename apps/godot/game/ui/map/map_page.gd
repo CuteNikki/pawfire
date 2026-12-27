@@ -147,7 +147,8 @@ func _look(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT: _is_dragging = event.pressed
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			var turned: float = event.factor if event.factor else 1.0
+			# Browsers count one notch as several
+			var turned := clampf(event.factor, 0.05, 1.0) if event.factor > 0 else 1.0
 			_zoom_by(pow(WHEEL, turned if event.button_index == MOUSE_BUTTON_WHEEL_UP else -turned), event.position / _frame.size)
 	elif event is InputEventMouseMotion and _is_dragging: _drag(event.position - event.relative, event.position, 1)
 	else: return
