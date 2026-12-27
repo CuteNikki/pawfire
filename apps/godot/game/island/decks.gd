@@ -13,7 +13,7 @@ static func shape_of(deck: Deck, index: int) -> ThingShape:
 	var made := ThingBuilder.new()
 	made.kind = ThingBuilder.SNOWY_FLOOR
 	made.line_kind = ThingBuilder.FLOOR_LINES
-	var random := LandRandom.new(8 + index)
+	var random := PawRandom.new(8 + index)
 	if deck.kind == &"dock": _dock(made, deck, random)
 	else: _bridge(made, deck, random)
 	return made.shape()
@@ -26,7 +26,7 @@ static func _at(x: float, y: float, z: float) -> Transform3D: return Transform3D
 
 
 # One after the other, none of them quite like the next one
-static func _planks(made: ThingBuilder, deck: Deck, random: LandRandom, size: float) -> void:
+static func _planks(made: ThingBuilder, deck: Deck, random: PawRandom, size: float) -> void:
 	var count := roundi(deck.length / size)
 	var step := deck.length / count
 	var light := paint(LIGHT)
@@ -46,7 +46,7 @@ static func _post(made: ThingBuilder, x: float, y: float, z: float, height: floa
 	made.post(thin, thick, height, 9, _at(x, y - height / 2, z), paint(BARK))
 
 
-static func _dock(made: ThingBuilder, deck: Deck, random: LandRandom) -> void:
+static func _dock(made: ThingBuilder, deck: Deck, random: PawRandom) -> void:
 	_planks(made, deck, random, 0.5)
 	var high := Deck.BEAMS - Deck.PLANK
 	for part: float in [-0.6, 0.6]:
@@ -58,7 +58,7 @@ static func _dock(made: ThingBuilder, deck: Deck, random: LandRandom) -> void:
 
 
 # An arch of planks from one bank to the other, with rails
-static func _bridge(made: ThingBuilder, deck: Deck, random: LandRandom) -> void:
+static func _bridge(made: ThingBuilder, deck: Deck, random: PawRandom) -> void:
 	_planks(made, deck, random, 0.36)
 	var length := deck.length
 	var rail: float = Deck.BRIDGE.rail

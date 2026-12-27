@@ -56,7 +56,7 @@ const { outside, CLEARS } = await at('outside');
 const air = { time: { value: 0 }, pushes: { value: [] }, sight: { value: new THREE.Vector3() } };
 
 /** What the shader does with a corner: see game/island/thing.gdshaderinc, which has the same list. */
-const KINDS = ['snowy', 'bare', 'snowy floor', 'stays', 'bare tent', 'shines', 'line', 'line floor', 'line tent', 'line stays', 'glows', 'glimmers', 'snowy stays', 'coals', 'cloth', 'back wall', 'picture', 'snowy glimmers', 'capped', 'shines stays', 'gleams', 'flag', 'grin', 'ghost'];
+const KINDS = ['snowy', 'bare', 'snowy floor', 'stays', 'bare tent', 'shines', 'line', 'line floor', 'line tent', 'line stays', 'glows', 'glimmers', 'snowy stays', 'coals', 'cloth', 'back wall', 'picture', 'snowy glimmers', 'capped', 'shines stays', 'gleams', 'flag', 'grin', 'ghost', 'writing', 'bare floor'];
 /** The widest line there is, which 1 stands for. */
 const WIDEST = 0.02;
 /** How far off the finest shape and those further away may be, in metres. The last ones are the same as in Pawfire's detail.ts. */
@@ -121,7 +121,7 @@ function kindOf(material: any): { kind: string; color: any; flip: boolean; doubl
   if (glows) return { ...base, kind: glow === 0.55 ? 'glows' : steep ? 'snowy glimmers' : 'glimmers' };
   if (steep && steep !== '0.5') return { ...base, kind: 'cloth' };
   if (steep) return give({ '0.5': 'snowy', '1': 'snowy floor', none: 'snowy stays' });
-  return give({ '0.5': 'bare', '1': 'bare', '0.12': 'bare tent', none: 'stays' });
+  return give({ '0.5': 'bare', '1': 'bare floor', '0.12': 'bare tent', none: 'stays' });
 }
 
 /** Which of the tents is being made. */
@@ -250,6 +250,8 @@ type Entry = { name: string; at: number; corners: number; index: number; lods: n
 class Shelf {
   private entries: Entry[] = [];
   private bytes: Uint8Array[] = [];
+  /** What else the game needs to know about them. */
+  about: Record<string, unknown> = {};
   constructor(private name: string) {}
 
   private get size() {
@@ -298,7 +300,7 @@ class Shelf {
 
   async save() {
     await Bun.write(`${OUT}/${this.name}.bin`, Buffer.concat(this.bytes));
-    await Bun.write(`${OUT}/${this.name}.json`, JSON.stringify({ errors: ERRORS, entries: this.entries }));
+    await Bun.write(`${OUT}/${this.name}.json`, JSON.stringify({ errors: ERRORS, entries: this.entries, about: this.about }));
   }
 }
 
@@ -377,6 +379,9 @@ const made = (season: string, kind: string) => usual(FESTIVITIES[season].make[ki
 const pictured = (mesh: any) => (mesh.isMesh && mesh.material.map ? (mesh.material.transparent ? null : 'picture') : undefined);
 /** What moves in a season, without where it is. */
 const movingOf = (season: string) => [...FESTIVITIES[season].moving(extras.in(season))];
+/** The small lights on something, seen from where it stands. */
+const lightsOf = (season: string, kind: string) =>
+  FESTIVITIES[season].bulbs([nowhere(kind)]).map(({ at: { x, y, z }, color, size, glow, faces }: any) => ({ at: [x, y, z], color, size: size < 0.01 ? 0 : size, glow, faces: Boolean(faces) }));
 /** A bunch of balloons, in the middle of the world. Each corner knows which one it's of, and how far that leans. */
 async function balloons(shelf: Shelf, season: string) {
   const bunch: any = [...FESTIVITIES[season].moving([nowhere('balloons')])].at(-1);
@@ -404,6 +409,7 @@ async function balloons(shelf: Shelf, season: string) {
   shelf.put('christmasTree', group(...tree.children.slice(1)), undefined, FESTIVE);
   shelf.put('christmasTree green', made('christmas', 'christmasTree').children[0], () => 'capped', { finest: 0 });
   shelf.put('cane', made('christmas', 'cane'), undefined, FESTIVE);
+  shelf.about = { lights: { christmasTree: lightsOf('christmas', 'christmasTree') } };
   await shelf.save();
 }
 {
@@ -413,6 +419,7 @@ async function balloons(shelf: Shelf, season: string) {
   const [hearts] = movingOf('valentines') as any[];
   shelf.put('small heart', new THREE.Mesh(hearts.root.geometry, new THREE.MeshToonMaterial()), () => 'stays', { finest: 0.02 });
   await balloons(shelf, 'valentines');
+  shelf.about = { lights: { heart: lightsOf('valentines', 'heart') } };
   await shelf.save();
 }
 {
@@ -438,6 +445,9 @@ async function balloons(shelf: Shelf, season: string) {
   shelf.put('eggBasket', made('easter', 'eggBasket'), pictured, FESTIVE);
   shelf.put('ribbonPole', made('easter', 'ribbonPole'), pictured, FESTIVE);
   shelf.put('eggTree', made('easter', 'eggTree'), undefined, FESTIVE);
+  // Where the eggs hang, seen from the foot of their tree, and how far down
+  const [, atHome] = [...FESTIVITIES.easter.moving([nowhere('eggTree')])] as any[];
+  shelf.about = { hanging: atHome.hanging.all.map(({ from: { x, y, z }, length }: any) => [x, y, z, length]) };
   await savePictures('easter');
   await shelf.save();
 }
@@ -505,6 +515,7 @@ async function balloons(shelf: Shelf, season: string) {
   const sheet = ghost.children[0].material;
   shelf.put('ghost', ghost, (mesh) => (mesh.material === sheet ? 'ghost' : undefined), FESTIVE);
   shelf.put('bat', new THREE.Mesh(bats.root.geometry, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })), () => 'stays', FLYING);
+  shelf.about = { lights: { lanternPole: lightsOf('halloween', 'lanternPole'), grinningTree: lightsOf('halloween', 'grinningTree') } };
   await savePictures('halloween');
   await Bun.write(`${OUT}/grin.pictures.json`, JSON.stringify([{ map: stepsOf(grin.material.map) }]));
   await shelf.save();

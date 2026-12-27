@@ -1,0 +1,219 @@
+class_name Lamps
+extends Node3D
+# The light of fires and lamps: fire-light.ts and lamp.ts of Pawfire. All others know of it only through the global uniforms that
+# game/light.gdshaderinc reads. The closest fire and the closest lamp have shadows, up to twelve others are in a picture.
+#
+#   var lamps := Lamps.new()
+#   add_child(lamps)
+#   lamps.set_shadows("simple")            # as in the settings: fires and lamps only have some with "simple" and "fine"
+#   lamps.count = 6                        # how many lamps give light at once, up to 12
+#   var lamp := Lamps.Glow.new()           # anything that shines: a lantern in a paw, a pumpkin
+#   lamp.at = Vector3(1, 2, 3)             # and so on, whenever it moves
+#   lamp.glow = 1.0                        # how bright it is, from 0 to 1
+#   lamps.add(lamp)                        # and `remove(lamp)`
+#   # Before every picture, once all of them are where they belong:
+#   lamps.update(seconds, eyes)
+
+# The light of a fire, linear, times how bright it is: on average, and how far it flickers up and down from there
+const FIRE_COLOR := "#ff9a4a"
+const FIRE_BRIGHT := 16.0
+const FIRE_FLICKERS := 1.6
+# How far it wanders as the flames do, in metres, which its shadows show best
+const WANDERS := 0.025
+# How far its light gets, in metres, and how quickly it fades on the way
+const FIRE_REACH := 12.0
+const FIRE_FADES := 1.25
+# From this far away, in metres, its shadows fade, until they are gone and don't have to be drawn
+const SHADOWS_FROM := 22.0
+const SHADOWS_TO := 28.0
+# How long it takes to go out in one fire and to light up in another one, in seconds
+const MOVES := 0.5
+# The same for lamps
+const LAMP_COLOR := "#ffa552"
+const LAMP_BRIGHT := 2.4
+const LAMP_FLICKERS := 0.12
+const LAMP_REACH := 7.5
+const LAMP_FADES := 0.5
+const SWITCHES := 0.25
+# Another lamp gets the shadows once it's this much closer, in metres
+const CLOSER := 1.5
+const MOST := 12
+# From so far away, in metres, nobody sees what a lamp shines on
+const SEEN := 45.0
+# A little further than the light, for its end to be where the shaders have it
+const MARGIN := 1.05
+
+
+# Something that shines. Those with `reach` and `fades` of their own can be brighter or smaller than a lamp.
+class Glow:
+	extends RefCounted
+	var at := Vector3.ZERO
+	# From 0 to 1
+	var glow := 0.0
+	# Linear, times how bright it is
+	var color := Color(LAMP_COLOR).srgb_to_linear() * LAMP_BRIGHT
+	var reach := LAMP_REACH
+	var fades := LAMP_FADES
+
+
+# A light that goes from one lamp to another
+class Slot:
+	extends RefCounted
+	var lamp: Glow
+	var strength := 0.0
+	var beat := 0.0
+
+	func shine(wanted: Glow, seconds: float) -> void:
+		var stays := lamp == wanted and wanted != null
+		strength = clampf(strength + (seconds if stays else -seconds) / SWITCHES, 0, 1)
+		if strength == 0: lamp = wanted
+
+	func bright(time: float) -> float:
+		if not lamp: return 0
+		return lamp.glow * strength * (1 + (sin(time * 10.3 + beat) + sin(time * 6.9 + beat)) * LAMP_FLICKERS / LAMP_BRIGHT)
+
+
+# How many lamps give light at once
+var count := MOST:
+	set(value):
+		count = clampi(value, 1, MOST)
+		for i in range(count, MOST): slots[i] = _slot(i)
+# Those that are always asked, and the fires, of which the closest one that burns is the brightest thing there is
+var all: Array[Glow] = []
+var fires: Array[Glow] = []
+var fire: Glow
+var fire_strength := 0.0
+var slots: Array[Slot] = []
+var time := 0.0
+var has_shadows := true
+var fire_light := OmniLight3D.new()
+var lamp_light := OmniLight3D.new()
+var picture: ImageTexture
+var numbers := PackedFloat32Array()
+var fire_color := Color(FIRE_COLOR).srgb_to_linear()
+var shown_count := -1
+
+
+func _init() -> void:
+	for i in MOST: slots.append(_slot(i))
+	for light: OmniLight3D in [fire_light, lamp_light]:
+		# Only says where there are shadows: see game/light.gdshaderinc
+		light.light_color = Color.RED if light == fire_light else Color.GREEN
+		light.omni_attenuation = 0
+		light.omni_range = (FIRE_REACH if light == fire_light else LAMP_REACH) * MARGIN
+		light.light_specular = 0
+		light.shadow_enabled = true
+		light.shadow_caster_mask = ~Crowd.SUN_ONLY
+		light.shadow_normal_bias = 1.0
+		light.shadow_bias = 0.05
+		light.visible = false
+		add_child(light)
+	numbers.resize(MOST * 2 * 4 + 8)
+	picture = ImageTexture.create_from_image(_image())
+	RenderingServer.global_shader_parameter_set("lamps", picture)
+
+
+func add(lamp: Glow) -> void: all.append(lamp)
+func remove(lamp: Glow) -> void: all.erase(lamp)
+
+
+func set_shadows(kind: String) -> void: has_shadows = kind == "simple" or kind == "fine"
+
+
+func update(seconds: float, eyes: Vector3) -> void:
+	time += seconds
+	var in_picture := 0
+	# The fire
+	var wanted: Glow = null
+	var least := INF
+	for one in fires:
+		var away := one.at.distance_squared_to(eyes)
+		if one.glow > 0 and away < least:
+			least = away
+			wanted = one
+	fire_strength = clampf(fire_strength + (seconds if wanted == fire else -seconds) / MOVES, 0, 1)
+	if fire_strength == 0: fire = wanted
+	var fire_bright := 0.0
+	if fire: fire_bright = (FIRE_BRIGHT + (sin(time * 11) + sin(time * 7.3)) * FIRE_FLICKERS) * fire_strength * fire.glow
+	var at := fire.at + Vector3(sin(time * 8.1), sin(time * 6.7), sin(time * 9.7)) * WANDERS if fire else Vector3.ZERO
+	var shadows := 1 - smoothstep(SHADOWS_FROM, SHADOWS_TO, eyes.distance_to(at)) if has_shadows else 0.0
+	fire_light.visible = fire_bright > 0 and shadows > 0
+	if fire_light.visible:
+		fire_light.position = at
+		fire_light.shadow_opacity = shadows
+		_tell("fire", at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
+	elif fire_bright > 0: in_picture = _put(in_picture, at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
+	# Lamps, and the other fires, which only shine like one
+	var shining: Array[Glow] = []
+	var far := {}
+	for list: Array[Glow] in [all, fires]:
+		for one in list:
+			if one.glow <= 0 or one == fire: continue
+			var away := one.at.distance_to(eyes)
+			if away - one.reach > SEEN: continue
+			far[one] = away
+			shining.append(one)
+	shining.sort_custom(func(a: Glow, b: Glow) -> bool: return far[a] < far[b])
+	if shining.size() > count: shining.resize(count)
+	var first := slots[0]
+	var closest: Glow = shining[0] if shining else null
+	var stays: bool = first.lamp and closest and far.has(first.lamp) and far[first.lamp] < far[closest] + CLOSER
+	var shadowed := first.lamp if stays else closest
+	shining.erase(shadowed)
+	first.shine(shadowed, seconds)
+	var taken: Array[Glow] = []
+	for i in range(1, count):
+		if slots[i].lamp: taken.append(slots[i].lamp)
+	var waiting := shining.filter(func(one: Glow) -> bool: return not taken.has(one))
+	for i in range(1, count):
+		var slot := slots[i]
+		slot.shine((slot.lamp if shining.has(slot.lamp) else null) if slot.lamp else (waiting.pop_front() if waiting else null), seconds)
+	lamp_light.visible = false
+	for i in count:
+		var slot := slots[i]
+		var bright := slot.bright(time)
+		if bright <= 0: continue
+		var lamp := slot.lamp
+		if i == 0 and has_shadows and lamp.at.distance_to(eyes) < SHADOWS_FROM:
+			lamp_light.visible = true
+			lamp_light.position = lamp.at
+			lamp_light.omni_range = lamp.reach * MARGIN
+			_tell("lamp", lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
+		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
+	if in_picture: picture.update(_image())
+	if in_picture != shown_count:
+		shown_count = in_picture
+		RenderingServer.global_shader_parameter_set("lamp_count", in_picture)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("lamp_count", 0)
+	shown_count = -1
+
+
+static func _slot(i: int) -> Slot:
+	var slot := Slot.new()
+	slot.beat = i * 2.3
+	return slot
+
+
+# For one of the two with shadows
+static func _tell(which: String, at: Vector3, reach: float, color: Color, fades: float) -> void:
+	RenderingServer.global_shader_parameter_set(which + "_at", Vector4(at.x, at.y, at.z, reach))
+	RenderingServer.global_shader_parameter_set(which + "_light", Vector4(color.r / PI, color.g / PI, color.b / PI, fades))
+
+
+func _put(i: int, at: Vector3, reach: float, color: Color, fades: float) -> int:
+	var to := i * 8
+	numbers[to] = at.x
+	numbers[to + 1] = at.y
+	numbers[to + 2] = at.z
+	numbers[to + 3] = reach
+	numbers[to + 4] = color.r / PI
+	numbers[to + 5] = color.g / PI
+	numbers[to + 6] = color.b / PI
+	numbers[to + 7] = fades
+	return i + 1
+
+
+func _image() -> Image: return Image.create_from_data((MOST + 1) * 2, 1, false, Image.FORMAT_RGBAF, numbers.to_byte_array())
