@@ -57,7 +57,7 @@ void vertex() {
 	if (kind < 0.25) {
 		size *= flames * height;
 		middle += look * size * AHEAD;
-		up = normalize(normalize(up) + downwind * blow * (LEANS + 0.2 * sin(air_time * 5.3 + beat)));
+		up = normalize(normalize(up) + downwind * blow * (LEANS + 0.2 * sin(air_time * fits(5.3) + beat)));
 		// Seen from above it leans back, or there'd be next to nothing of it
 		up = normalize(up - look * dot(up, look) * 0.6);
 		vec3 right = normalize(cross(up, look));
@@ -69,7 +69,7 @@ void vertex() {
 			// Embers rise and go around in circles that get wider
 			float i = COLOR.g * EMBERS;
 			float age = fract(air_time * 0.35 + COLOR.g);
-			float angle = i * 2.4 + air_time * 0.8;
+			float angle = i * 2.4 + air_time * fits(0.8);
 			at = vec3(cos(angle) * 0.35 * age, 0.26 + age * 2.6, sin(angle) * 0.35 * age) + downwind * blow * age * DRIFTS;
 			shows = size * flames;
 			wide = EMBER_SIZE;

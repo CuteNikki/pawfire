@@ -100,12 +100,12 @@ vec3 moved(vec3 corner, vec3 back, mat4 matrix, vec3 eye) {
 	vec3 root = matrix[3].xyz;
 #ifdef SWAY
 	float blow = blows_at(root.xz, air_time);
-	float rock = sin(air_time * 1.6 + root.x * 0.35 + root.z * 0.25) + 0.4 * sin(air_time * 3.7 + root.x);
-	float aside = sin(air_time * 2.3 + root.x * 0.6 - root.z * 0.45);
+	float rock = sin(air_time * fits(1.6) + root.x * 0.35 + root.z * 0.25) + 0.4 * sin(air_time * fits(3.7) + root.x);
+	float aside = sin(air_time * fits(2.3) + root.x * 0.6 - root.z * 0.45);
 	vec2 pushed = WIND_WAY * (rock * ROCKS + blow * (LEANS + rock * ROCKS_MORE)) + vec2(-WIND_WAY.y, WIND_WAY.x) * aside * (ROCKS * 0.4 + blow * ROCKS_MORE);
 	pushed *= sways * corner.y * corner.y;
 #ifdef TREE
-	pushed += vec2(sin(air_time * 9.0 + dot(corner, vec3(7.0, 5.0, 3.0))), cos(air_time * 7.7 + dot(corner, vec3(4.0, 6.0, 8.0)))) * FLUTTERS * blow * smoothstep(TRUNK.x, TRUNK.y, length(corner.xz));
+	pushed += vec2(sin(air_time * fits(9.0) + dot(corner, vec3(7.0, 5.0, 3.0))), cos(air_time * fits(7.7) + dot(corner, vec3(4.0, 6.0, 8.0)))) * FLUTTERS * blow * smoothstep(TRUNK.x, TRUNK.y, length(corner.xz));
 #endif
 	// The wind doesn't turn along with the plant, which only gets as far over as it's long
 	vec3 bent = corner + vec3(dot(matrix[0].xz, pushed), 0.0, dot(matrix[2].xz, pushed)) / length(matrix[1].xyz);

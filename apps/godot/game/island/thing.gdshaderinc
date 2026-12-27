@@ -101,13 +101,13 @@ const float LINES_BEHIND = 0.02;
 float loose_at(vec2 at) { return sin(clamp(at.x / TENT.x, 0.0, 1.0) * PI) * sin(clamp(at.y / TENT.z * 0.5 + 0.5, 0.0, 1.0) * PI); }
 // How far the wind pushes all of a side out of its place where it's loosest, straight away from the roof: for how hard and which way
 // it blows, seen from the tent
-float pushed(float side, float blow, vec2 way) { return blow * BILLOWS * (way.x * side + BREATHES * sin(air_time * 3000.0 * A_ROUND + side)); }
+float pushed(float side, float blow, vec2 way) { return blow * BILLOWS * (way.x * side + BREATHES * sin(air_time * fits(2.6) + side)); }
 // How high the ripples stand on the cloth. They are in its shade only: where one hid the next, seen at a flat angle, there was a
 // black line along it as around everything that's in front of something.
 float rippled(vec2 at, float blow, vec2 way) {
 	float down = clamp(at.x / TENT.x, 0.0, 1.0);
 	float loose = loose_at(at);
-	float ripple = sin(at.y * 4.5 * sign(way.y + 0.01) - air_time * 9511.0 * A_ROUND + down * 2.0) + 0.6 * sin(down * 7.0 - air_time * 12605.0 * A_ROUND + at.y * 1.7);
+	float ripple = sin(at.y * 4.5 * sign(way.y + 0.01) - air_time * fits(8.3) + down * 2.0) + 0.6 * sin(down * 7.0 - air_time * fits(11.0) + at.y * 1.7);
 	return loose * blow * ripple * RIPPLES * (0.4 + 0.6 * loose);
 }
 float billow(vec2 at, float side, float blow, vec2 way) { return loose_at(at) * pushed(side, blow, way) + rippled(at, blow, way); }
@@ -145,11 +145,11 @@ const float STRING = 2.0;
 // How a flag moves in the wind: along it, up, and to its front
 vec3 flying(vec2 at, float blow) {
 	float loose = at.x / FLAG_WIDE;
-	float wave = sin(at.x * 6.5 - air_time * 4.2 + at.y * 1.4) * 0.085 + sin(at.x * 3.1 - air_time * 2.3) * 0.05;
+	float wave = sin(at.x * 6.5 - air_time * fits(4.2) + at.y * 1.4) * 0.085 + sin(at.x * 3.1 - air_time * fits(2.3)) * 0.05;
 	// It cracks in a storm, and hangs a little in a lull
-	wave += sin(at.x * 9.5 - air_time * 12.6 + at.y * 2.0) * 0.06 * min(blow, 1.5);
+	wave += sin(at.x * 9.5 - air_time * fits(12.6) + at.y * 2.0) * 0.06 * min(blow, 1.5);
 	float hangs = 0.03 + 0.16 * exp(-blow * 6.0);
-	return vec3(at.x * -0.03 - loose * hangs * 0.4, -loose * loose * hangs * 1.3 + sin(at.x * 5.0 - air_time * 3.4) * 0.02 * loose, wave * pow(max(loose, 0.0), 0.8));
+	return vec3(at.x * -0.03 - loose * hangs * 0.4, -loose * loose * hangs * 1.3 + sin(at.x * 5.0 - air_time * fits(3.4)) * 0.02 * loose, wave * pow(max(loose, 0.0), 0.8));
 }
 mat3 turned(vec3 by) {
 	vec3 s = sin(by);
@@ -178,7 +178,7 @@ void vertex() {
 		if (abs(VERTEX.z) > TENT.z + ROPES.x) {
 			float part = clamp((abs(VERTEX.z) - TENT.z - ROPES.x) / (ROPES.y - ROPES.x), 0.0, 1.0);
 			float beat = sign(VERTEX.x) * 1.3 + sign(VERTEX.z) * 2.1;
-			blown = vec3(way.x + sin(air_time * 13.0 + beat), 0.3 * sin(air_time * 9.7 + beat), way.y) * sin(part * PI) * TREMBLES * blow;
+			blown = vec3(way.x + sin(air_time * fits(13.0) + beat), 0.3 * sin(air_time * fits(9.7) + beat), way.y) * sin(part * PI) * TREMBLES * blow;
 		} else if (kind == BACK_WALL) {
 			float up = clamp(VERTEX.y / TENT.y, 0.0, 1.0);
 			float loose = sin(up * PI) * max(0.0, 1.0 - abs(VERTEX.x) / max(TENT.x * (1.0 - up), 0.05));
@@ -219,8 +219,8 @@ void vertex() {
 		// A balloon. Shapes without these numbers have 0, 0, 0 and 1 here.
 		float i = CUSTOM1.z;
 		float blow = min(blows_at(MODEL_MATRIX[3].xz, air_time), 2.0);
-		vec2 lean = vec2(dot(MODEL_MATRIX[0].xz, WIND_WAY), dot(MODEL_MATRIX[2].xz, WIND_WAY)) / length(MODEL_MATRIX[1].xyz) * min(blow * (LEANS + 0.16 * sin(air_time * 5.2 + i * 1.9)), LEANS_MOST);
-		mat3 sways = turned(vec3(CUSTOM1.y + lean.y + sin(air_time * 0.9 + i * 1.7) * 0.05, sin(air_time * 0.35 + i * 2.1) * 0.35, -CUSTOM1.x - lean.x + sin(air_time * 0.7 + i * 2.6) * 0.06));
+		vec2 lean = vec2(dot(MODEL_MATRIX[0].xz, WIND_WAY), dot(MODEL_MATRIX[2].xz, WIND_WAY)) / length(MODEL_MATRIX[1].xyz) * min(blow * (LEANS + 0.16 * sin(air_time * fits(5.2) + i * 1.9)), LEANS_MOST);
+		mat3 sways = turned(vec3(CUSTOM1.y + lean.y + sin(air_time * fits(0.9) + i * 1.7) * 0.05, sin(air_time * fits(0.35) + i * 2.1) * 0.35, -CUSTOM1.x - lean.x + sin(air_time * fits(0.7) + i * 2.6) * 0.06));
 		VERTEX = sways * (VERTEX - TIED) + TIED;
 		NORMAL = sways * NORMAL;
 	}

@@ -38,8 +38,8 @@ void vertex() {
 	spot = VERTEX.xy;
 	float beat = INSTANCE_CUSTOM.z;
 	vec3 color = COLOR.rgb;
-	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat));
-	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * 1.7 + beat)) * shown * 0.5;
+	bulb = color * (0.86 + 0.24 * sin(air_time * fits(1.7) + beat));
+	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * fits(1.7) + beat)) * shown * 0.5;
 	if (INSTANCE_CUSTOM.w > -9.0) {
 		// Less and less from the side
 		glow *= smoothstep(0.45, 0.95, dot(vec3(sin(INSTANCE_CUSTOM.w), 0.0, cos(INSTANCE_CUSTOM.w)), way));

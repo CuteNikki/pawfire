@@ -21,7 +21,7 @@ vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	float blow = blows_at(at, air_time);
 	vec3 seen = normalize(transpose(mat3(model)) * vec3(WIND_WAY.x, 0.0, WIND_WAY.y)) * blow;
 	// Everyone's at another moment, by where they are
-	float flutter = sin(air_time * 11.0 - rest.y * 22.0 + at.x * 1.7 + at.y) + 0.5 * sin(air_time * 17.0 + rest.x * 25.0 + at.y * 2.3);
+	float flutter = sin(air_time * fits(11.0) - rest.y * 22.0 + at.x * 1.7 + at.y) + 0.5 * sin(air_time * fits(17.0) + rest.x * 25.0 + at.y * 2.3);
 	float aside = seen.x * ENDS_ASIDE * (1.0 + 0.3 * flutter);
 	float lifted = (abs(seen.x) * 0.5 + max(seen.z, 0.0)) * ENDS_LIFTED * (1.2 + 0.5 * flutter);
 	return vec3(clamp(aside, -ENDS_MOST, ENDS_MOST), min(lifted, ENDS_MOST) * 0.4, clamp(lifted, 0.0, ENDS_MOST)) * loose;

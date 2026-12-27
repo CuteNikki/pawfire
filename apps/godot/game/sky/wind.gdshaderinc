@@ -8,6 +8,8 @@ global uniform float wind;
 const vec2 WIND_WAY = vec2(0.864533, 0.502577);
 // How often something can happen until the clock of the shaders starts over, for nothing to jump there
 const float A_ROUND = TAU / 7200.0;
+// For anything else that goes by that clock: about this speed, but one that's around a whole number of times by then
+float fits(float speed) { return round(speed / A_ROUND) * A_ROUND; }
 
 // From 0 in a lull to 1 in the middle of a gust. Fronts some 39 metres apart come along at 8 m/s, bent, with smaller ones in
 // between, and every half a minute it's calmer for a while.
