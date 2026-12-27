@@ -13,7 +13,7 @@ import { NewCamp, Problem, targetOf, useBusy } from './camps';
 import { CampHistory } from './history';
 import { IslandPicker } from './island-picker';
 import { KeptOutList } from './kept-out';
-import { Panels } from './settings';
+import { Panels } from './panels';
 
 /** The player's own camp, to change it or go there, or to make one. */
 export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void }) {

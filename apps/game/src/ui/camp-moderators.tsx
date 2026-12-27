@@ -10,6 +10,7 @@ import { Problem } from './camps';
 import { Nobody, Row, type Run } from './people';
 import { CampModeratorBadge } from './role-badge';
 import { ROW, Rows } from './rows';
+import { useIsShown } from './shown';
 
 /** Everyone at the camp whom its owner could pick. */
 function Here() {
@@ -52,7 +53,10 @@ export function CampModerators({ camp, name, isHere }: { camp: CampAddress; name
     setFailed(!answer);
     if (answer) setList(answer);
   };
-  useEffect(() => void readCampModerators(camp).then(take), [camp, here]);
+  const isShown = useIsShown();
+  useEffect(() => {
+    if (isShown) void readCampModerators(camp).then(take);
+  }, [camp, here, isShown]);
   const run: Run = (action) =>
     void action.then((worked) => (worked ? readCampModerators(camp).then(take) : setFailed(true)));
 

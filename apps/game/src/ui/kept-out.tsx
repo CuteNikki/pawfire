@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Problem } from './camps';
 import { Nobody, Row } from './people';
 import { ROW, Rows } from './rows';
+import { useIsShown } from './shown';
 
 /** Everyone who can't come to a camp, to let them in again. */
 export function KeptOutList({ camp }: { camp: CampAddress }) {
@@ -17,7 +18,10 @@ export function KeptOutList({ camp }: { camp: CampAddress }) {
     setFailed(!answer);
     if (answer) setList(answer);
   };
-  useEffect(() => void readKeptOut(camp).then(take), [camp]);
+  const isShown = useIsShown();
+  useEffect(() => {
+    if (isShown) void readKeptOut(camp).then(take);
+  }, [camp, isShown]);
 
   return (
     <Rows

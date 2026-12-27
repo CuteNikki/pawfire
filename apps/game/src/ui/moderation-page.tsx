@@ -27,11 +27,11 @@ import { myRole, useStore } from '@/store';
 
 import { Problem } from './camps';
 import { StaffHistory } from './history';
+import { Panels } from './panels';
 import { Nobody, Row, Section, type Run } from './people';
 import { ReportSound } from './report-sound';
 import { GAME_MODERATOR, RoleBadge } from './role-badge';
 import { Rows, SwitchRow, WideRow } from './rows';
-import { Panels } from './settings';
 import { useKeyName } from './use-key';
 
 /** How often it's read again, in ms. */

@@ -13,8 +13,8 @@ import { SkySettings } from './camp-settings';
 import { CampHistory } from './history';
 import { IslandPicker } from './island-picker';
 import { KeptOutList } from './kept-out';
+import { Panels } from './panels';
 import { Rows, WideRow } from './rows';
-import { Panels } from './settings';
 
 /** How long it says so after copying, in ms. */
 const COPIED = 2000;

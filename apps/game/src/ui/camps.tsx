@@ -29,7 +29,7 @@ import { CampDetails } from './camp-details';
 import { SkySettings } from './camp-settings';
 import { IslandMap } from './island-map';
 import { IslandPicker } from './island-picker';
-import { Panels, Scrolling } from './settings';
+import { Panels, Scrolling } from './panels';
 
 /** How wide the list of camps is. */
 export const CAMPS_SIZE = 'flex flex-col sm:max-w-md';

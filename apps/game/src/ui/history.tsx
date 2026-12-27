@@ -19,6 +19,7 @@ import { Problem } from './camps';
 import { Nobody } from './people';
 import { Picture } from './picture';
 import { PickRow, ROW, Rows } from './rows';
+import { useIsShown } from './shown';
 
 /** How often it looks for something new, in ms. */
 const REFRESH = 10_000;
@@ -40,23 +41,21 @@ function withNewest<Event extends { id: string }>(old: Part<Event> | null, newes
   return { events: [...newest.events, ...old.events.slice(at + 1)], next: old.next };
 }
 
-/** A part of a history at a time, from the newest on. `read` has to stay the same as long as the same is asked for. */
+/** A part of a history at a time, from the newest on, only while it's shown. `read` has to stay the same as long as the same is asked for. */
 function usePast<Event extends { id: string }>(read: Read<Event>) {
-  const [past, setPast] = useState<Part<Event> | null>(null);
+  const isShown = useIsShown();
+  /** With what it's the answer to, as that stays until there's one to something else. */
+  const [answer, setAnswer] = useState<{ read: Read<Event>; past: Part<Event> } | null>(null);
   const [failed, setFailed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   useEffect(() => {
+    if (!isShown) return;
     let isOver = false;
-    let isFirst = true;
     const look = () =>
       void read(null).then((newest) => {
         if (isOver) return;
         setFailed(!newest);
-        if (!newest) return;
-        // The first answer is about something else than what was there before
-        const replaces = isFirst;
-        isFirst = false;
-        setPast((old) => (replaces ? newest : withNewest(old, newest)));
+        if (newest) setAnswer((old) => ({ read, past: old?.read === read ? withNewest(old.past, newest) : newest }));
       });
     look();
     const timer = setInterval(look, REFRESH);
@@ -64,14 +63,18 @@ function usePast<Event extends { id: string }>(read: Read<Event>) {
       isOver = true;
       clearInterval(timer);
     };
-  }, [read]);
+  }, [read, isShown]);
+  const past = answer?.past ?? null;
   const goOn = () => {
-    if (!past?.next) return;
+    if (!past?.next || answer?.read !== read) return;
     setIsBusy(true);
     void read(past.next).then((older) => {
       setIsBusy(false);
       setFailed(!older);
-      if (older) setPast((old) => old && { events: [...old.events, ...older.events], next: older.next });
+      if (!older) return;
+      setAnswer((old) =>
+        old?.read === read ? { read, past: { events: [...old.past.events, ...older.events], next: older.next } } : old,
+      );
     });
   };
   return { past, failed, isBusy, goOn };

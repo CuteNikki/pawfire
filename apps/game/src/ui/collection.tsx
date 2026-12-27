@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { FINDS, nameOfFind, totalOf, type Caught, type Find } from '@campfire/shared';
 import { useStore } from '@/store';
 
-import { Scrolling } from './settings';
+import { Scrolling } from './panels';
 
 /** The pictures taken so far. */
 const pictures = new Map<string, string>();
