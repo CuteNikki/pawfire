@@ -427,6 +427,9 @@ async function balloons(shelf: Shelf, season: string) {
   const [hidden, hanging] = movingOf('easter') as any[];
   // For their pictures to be in the right order
   hanging.eggs.slice(0, 5).forEach((egg: any) => layerOf(egg.material));
+  // Not where the first one hangs
+  hanging.eggs[0].position.set(0, 0, 0);
+  hanging.eggs[0].rotation.set(0, 0, 0);
   shelf.put('egg', usual(hanging.eggs[0]), (mesh) => (mesh.material.map ? 'picture' : undefined));
   const plain = (geometry: any) => new THREE.Mesh(geometry, hanging.eggs[0].material);
   const { SphereGeometry } = THREE;
