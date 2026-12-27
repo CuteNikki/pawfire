@@ -31,6 +31,10 @@ var raised_stretch := 0.0
 ## How far beside and above that spot, in metres.
 var reach_side := 0.0
 var reach_up := 0.0
+## 1 for a paw on its own head, and how high up there it is: 0 at its mouth, and 1 on top.
+var left_head := 0.0
+var right_head := 0.0
+var paw_height := 0.0
 var left_leg := 0.0
 var right_leg := 0.0
 var leg_spread := 0.0
@@ -93,11 +97,14 @@ func copy(from: Joints) -> Joints:
 	left_reach = from.left_reach
 	right_reach = from.right_reach
 	stretch = from.stretch
+	raised_stretch = from.raised_stretch
 	reach_side = from.reach_side
 	reach_up = from.reach_up
+	left_head = from.left_head
+	right_head = from.right_head
+	paw_height = from.paw_height
 	left_leg = from.left_leg
 	right_leg = from.right_leg
-	raised_stretch = from.raised_stretch
 	leg_spread = from.leg_spread
 	dangle = from.dangle
 	tail_lift = from.tail_lift
@@ -144,14 +151,18 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 	left_reach += (to.left_reach - left_reach) * share
 	right_reach += (to.right_reach - right_reach) * share
 	stretch += (to.stretch - stretch) * share
+	raised_stretch += (to.raised_stretch - raised_stretch) * share
 	reach_side += (to.reach_side - reach_side) * share
 	reach_up += (to.reach_up - reach_up) * share
+	left_head += (to.left_head - left_head) * share
+	right_head += (to.right_head - right_head) * share
+	# A paw that's on its way there, or on its way back, goes straight to it
+	if to.left_head > 0.0 or to.right_head > 0.0: paw_height += (to.paw_height - paw_height) * share
 	left_leg += (to.left_leg - left_leg) * share
 	right_leg += (to.right_leg - right_leg) * share
 	leg_spread += (to.leg_spread - leg_spread) * share
 	dangle += (to.dangle - dangle) * share
 	tail_lift += (to.tail_lift - tail_lift) * share
-	raised_stretch += (to.raised_stretch - raised_stretch) * share
 	tail_wag += (to.tail_wag - tail_wag) * share
 	tail_roll += (to.tail_roll - tail_roll) * share
 	tail_curl += (to.tail_curl - tail_curl) * share
@@ -205,6 +216,9 @@ func mirror() -> void:
 	kept = left_reach
 	left_reach = right_reach
 	right_reach = kept
+	kept = left_head
+	left_head = right_head
+	right_head = kept
 	kept = left_leg
 	left_leg = right_leg
 	right_leg = kept

@@ -1,0 +1,135 @@
+class_name Reactions
+extends RefCounted
+## What someone does when something around them has their attention, on top of looking there. See `Happenings` for what that is.
+
+## How long it takes to begin and to end, in seconds.
+const EASES := 0.35
+const LEAST := 0.01
+
+## Whether nobody trembles or starts, as the player asked for less motion.
+static var is_calm := false
+
+
+## Changes the pose of someone who stands or sits. `way` is where it is, in radians to their left, `time` for how long they have been
+## at it, and `lasts` for how long they will be, both in seconds.
+static func play(manner: StringName, pose: Joints, time: float, lasts: float, way: float, is_standing: bool, has_free_paws: bool) -> void:
+	var much := Poses.held(0.0, lasts, time, EASES)
+	if much < LEAST: return
+	match manner:
+		&"leans": _lean(pose, much, is_standing)
+		&"points": _point(pose, time, much, way, has_free_paws)
+		&"waves": _wave(pose, time, much, way, has_free_paws)
+		&"hides": _hide(pose, time, lasts, has_free_paws)
+		&"backs off": _back_off(pose, time, lasts, is_standing, has_free_paws)
+		&"ducks": _duck(pose, time, much, is_standing, has_free_paws)
+		&"feels": _feel(pose, time, much, has_free_paws)
+		&"hops": _hop(pose, time, much, is_standing, has_free_paws)
+
+
+# Towards it, up on its toes
+static func _lean(pose: Joints, much: float, is_standing: bool) -> void:
+	pose.chest_lean += much * 0.1
+	pose.nod -= much * 0.08
+	if not is_standing: return
+	pose.lean += much * 0.07
+	pose.hop += much * 0.02
+
+
+## The arm on that side goes there, with a paw that says it twice.
+static func _point(pose: Joints, time: float, much: float, way: float, has_free_paws: bool) -> void:
+	if not has_free_paws: return
+	var up := much * Poses.smooth(0.15, 0.5, time)
+	var jabs := Poses.during(0.6, 0.95, time) + Poses.during(1.0, 1.35, time)
+	var side := clampf(absf(way), 0.0, 1.4)
+	_raise_arm(pose, way > 0.0, up, 0.55 + side * 0.65, -1.45 + side * 0.75 - jabs * 0.18)
+	pose.hop += jabs * 0.012 * float(pose.rest == 0.0)
+
+
+static func _wave(pose: Joints, time: float, much: float, way: float, has_free_paws: bool) -> void:
+	if not has_free_paws: return
+	_raise_arm(pose, way > 0.0, much, 2.2 + sin(time * 13.0) * 0.32, 0.35)
+	pose.raised_stretch = maxf(pose.raised_stretch, much * Poses.WAVES_HIGH)
+	pose.tail_wag += sin(time * 9.0) * 0.3 * much
+
+
+## One arm to the side and to the front, both in radians.
+static func _raise_arm(pose: Joints, is_left: bool, much: float, aside: float, swing: float) -> void:
+	if is_left:
+		pose.left_head *= 1.0 - much
+		pose.left_arm = lerpf(pose.left_arm, aside, much)
+		pose.left_arm_swing = lerpf(pose.left_arm_swing, swing, much)
+	else:
+		pose.right_head *= 1.0 - much
+		pose.right_arm = lerpf(pose.right_arm, aside, much)
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, swing, much)
+
+
+# Paws over its eyes, but one has to look
+static func _hide(pose: Joints, time: float, lasts: float, has_free_paws: bool) -> void:
+	var much := Poses.held(0.0, lasts, time, EASES)
+	var peeks := Poses.held(lasts * 0.4, lasts * 0.75, time, 0.25)
+	pose.squash -= much * 0.06
+	pose.chest_lean += much * 0.1
+	pose.tail_lift -= much * 0.2
+	pose.tail_puff = maxf(pose.tail_puff, much * 0.5)
+	# It turns away for as long as it doesn't look
+	pose.look_nod = lerpf(pose.look_nod, 0.2, much * (1.0 - peeks))
+	pose.look_turn *= 1.0 - much * (1.0 - peeks)
+	_tremble(pose, time, much * 0.7)
+	if not has_free_paws: return
+	pose.left_head = much
+	pose.right_head = much
+	pose.paw_height = Fidgets.EYE - peeks * 0.42
+
+
+static func _back_off(pose: Joints, time: float, lasts: float, is_standing: bool, has_free_paws: bool) -> void:
+	var start := Poses.smooth(0.0, 0.12, time) * (1.0 - Poses.smooth(lasts * 0.4, lasts, time))
+	pose.chest_lean -= start * 0.13
+	pose.tail_puff = maxf(pose.tail_puff, start * 0.8)
+	pose.tail_lift += start * 0.3
+	if is_standing:
+		if not is_calm: pose.hop += Poses.during(0.0, 0.32, time) * 0.12
+		pose.lean -= start * 0.1
+		pose.surge -= start * 0.07
+	if not has_free_paws: return
+	pose.left_head *= 1.0 - start
+	pose.right_head *= 1.0 - start
+	pose.left_arm = lerpf(pose.left_arm, 1.35, start)
+	pose.right_arm = lerpf(pose.right_arm, 1.35, start)
+	pose.left_arm_swing = lerpf(pose.left_arm_swing, -0.4, start)
+	pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.4, start)
+
+
+# As small as possible
+static func _duck(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
+	pose.squash -= much * (0.13 if is_standing else 0.06)
+	pose.chest_lean += much * 0.2
+	pose.nod += much * 0.12
+	pose.tail_lift -= much * 0.25
+	pose.tail_puff = maxf(pose.tail_puff, much * 0.6)
+	_tremble(pose, time, much)
+	if not has_free_paws: return
+	pose.left_head = much
+	pose.right_head = much
+	pose.paw_height = Fidgets.HAT
+
+
+# A paw out: was that a drop?
+static func _feel(pose: Joints, time: float, much: float, has_free_paws: bool) -> void:
+	if not has_free_paws: return
+	_raise_arm(pose, false, much, 0.6, -1.4 + sin(time * 2.2) * 0.08)
+
+
+static func _hop(pose: Joints, time: float, much: float, is_standing: bool, has_free_paws: bool) -> void:
+	var up := absf(sin(time * 8.0)) * much * Poses.held(0.0, 1.6, time, 0.2)
+	if is_standing and not is_calm: pose.hop += up * 0.08
+	pose.squash += (up - 0.5 * much) * 0.05
+	pose.tail_wag += sin(time * 11.0) * 0.35 * much
+	if not has_free_paws: return
+	for is_left: bool in [true, false]: _raise_arm(pose, is_left, much, 0.5 + up * 0.5, -0.8 - up * 0.35)
+
+
+static func _tremble(pose: Joints, time: float, amount: float) -> void:
+	if is_calm: return
+	pose.chest_sway += sin(time * 41.0) * 0.016 * amount
+	pose.tilt += sin(time * 37.0) * 0.016 * amount

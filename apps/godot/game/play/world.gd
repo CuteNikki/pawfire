@@ -204,7 +204,9 @@ func _follow_setting(name: StringName) -> void:
 			scene.creatures.are_shown = value
 			scene.things.shows_animals = value
 		&"hears_until": Avatar.hears_until = value
-		&"less_motion": orbit.is_steady = value
+		&"less_motion":
+			orbit.is_steady = value
+			Reactions.is_calm = value
 		&"sensitivity": orbit.sensitivity = value / 100.0
 		&"zoom_speed": orbit.zoom_speed = value / 100.0
 		&"reverse_look": orbit.is_reversed = value
@@ -584,6 +586,9 @@ func _process(delta: float) -> void:
 		awareness.update(_noticing_owed, session.now(), everyone, scene.boards.watched_by)
 		_noticing_owed = 0.0
 	Avatar.rain = heaven.weather_now.rain
+	Avatar.weather = StringName(heaven.weather)
+	Avatar.hour = heaven.hour
+	Avatar.nature = StringName(Season.nature_of(heaven.season))
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
 	FrameReport.mark(&"me")

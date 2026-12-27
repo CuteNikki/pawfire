@@ -37,12 +37,26 @@ const STEPS_SPEED := 14.0
 const EASE := 8.0
 # From this much rain on, people get wet
 const POURS := 0.3
+# This close to a fire, in metres, and turned to it as far as this, in radians, they warm themselves, if it's cold or dark
+const WARMS := 2.9
+const WARMS_TURNED := 0.9
+const WARMS_LEVEL := 1.0
+const DARK := Vector2(8, 18.5)
+# When someone gets sleepy, and until when, in hours, and how much later that is for some
+const LATE := Vector2(22, 5)
+const LATE_MORE := 1.5
+# When the sun is worth it
+const SUNNY := Vector2(9.5, 17)
 # Slower than this is standing, or staying where one is in the air, in m/s
 const STILL := 0.1
 
 # What it's like where everyone is. The main scene sets these every frame.
 static var rain := 0.0
 static var puddles: Puddles
+# The weather as `Weather` calls it, the time of day in hours, and the nature of the season
+static var weather := &"clear"
+static var hour := 12.0
+static var nature := &"summer"
 static var hears_until := 20.0
 
 var called := ""
@@ -60,6 +74,8 @@ var talks := false
 var audible := Audible.new()
 
 var _state := Animal.State.new()
+# From 0 to 1, how much of a night owl they are
+var _owl := -1.0
 var _tail_fire: TailFire
 var _lift := 0.0
 # How far they're still below where their feet are, after a step up, in metres, and above it after one down
@@ -183,6 +199,24 @@ func _step(to: Pose, seconds: float) -> void:
 	if not to.grounded or (climbed < 0 and not pose.grounded): return
 	if absf(climbed) > STEPS_LEAST + to.speed * STEPS_SLOPE * seconds and absf(climbed) < STEPS_MOST: _behind += climbed
 
+# What it's like where they are, one of `Fidgets.PLACES`
+func _what_place(to: Pose, has_roof: bool) -> StringName:
+	if to.speed > STILL: return &"" if has_roof else _WALKS_IN.get(weather, &"")
+	if _owl < 0.0: _owl = Rounds.chance_of([animal.who(), "owl"])
+	var is_late := hour >= LATE.x + _owl * LATE_MORE or hour < LATE.y
+	if weather in OUTSIDE or nature == &"winter" or hour < DARK.x or hour > DARK.y:
+		var fire := Here.burning_near(to.x, to.z)
+		var level := Here.land.terrain_height(fire.x, fire.z) if fire else INF
+		if fire and Exact.hypot(fire.x - to.x, fire.z - to.z) < WARMS and absf(level - to.y) < WARMS_LEVEL:
+			if absf(angle_difference(to.yaw, atan2(fire.x - to.x, fire.z - to.z))) < WARMS_TURNED: return &"warmLate" if is_late else &"warm"
+	if not has_roof and weather in OUTSIDE: return OUTSIDE[weather]
+	if is_late: return &"late"
+	return &"sun" if weather == &"clear" and nature != &"winter" and hour > SUNNY.x and hour < SUNNY.y and not has_roof else &""
+
+# What someone notices of the weather without a roof, and what they do about it on their way
+const OUTSIDE: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"rain", &"snow": &"snow", &"blizzard": &"blizzard" }
+const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"rain", &"blizzard": &"blizzard" }
+
 # `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from
 func update(to: Pose, seconds: float, time: float, view: float, moment := time) -> void:
 	var land := Here.land
@@ -216,7 +250,10 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.sinking = is_sinking
 	_state.depth = depth
 	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z)
-	_state.rain = &"none" if rain < POURS else (&"roof" if Surfaces.has_roof_above(land, spot) else &"falls")
+	var is_wet := rain >= POURS
+	var has_roof := (is_wet or weather in OUTSIDE) and Surfaces.has_roof_above(land, spot)
+	_state.rain = &"none" if not is_wet else (&"roof" if has_roof else &"falls")
+	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, has_roof)
 	_state.floating = is_floating
 	_state.ducked = _ducked
 	_state.time = time

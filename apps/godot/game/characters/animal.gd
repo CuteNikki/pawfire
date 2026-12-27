@@ -115,8 +115,6 @@ const LOOK_BEHIND := 2.5
 const LOOK_UP := 0.4
 const LOOK_DOWN := 0.35
 const LOOK_LEAN := 0.07
-## How much of it is left while it has a stick in its mouth.
-const LOOK_EATING := 0.2
 ## An arm is up from here on, and all the way there, in radians, for `Joints.raised_stretch`.
 const ARM_UP := Vector2(0.9, 1.7)
 ## For what's high up, its chest leans back for this much of what its head can't do, and at most so far, in radians.
@@ -132,6 +130,8 @@ const PAW_OUT := 0.045
 const BAD_WEATHER: Array[StringName] = [&"rain", &"blizzard"]
 ## It can hardly wait.
 const LEANING: Array[StringName] = [&"hungry", &"hopeful"]
+## How much of it is left while it has a stick in its mouth.
+const LOOK_EATING := 0.2
 ## One for every way to jump.
 static var JUMP_FACES := [[&"wide", &"oh"], [&"happy", &"grin"], [&"open", &"grin"], [&"stars", &"laugh"], [&"wide", &"grin"]]
 
@@ -185,6 +185,8 @@ class State:
 	var ducked := 0.0
 	## The server's clock in ms, which dances go by, or below 0 for none.
 	var time := -1.0
+	## What it's like where it is, as far as that matters to those who only stand or sit there, or walk: one of `Fidgets.PLACES`.
+	var place := &""
 	## The moment on that clock in which it is seen, in ms. Others are always seen a little late. Below 0 for none.
 	var moment := -1.0
 	## The way the camera looks from, in radians around y.
@@ -561,6 +563,10 @@ func set_who(id: String) -> void: _seed = Rounds.seed_of([id])
 ## Goes on in the same way on every screen, in seconds.
 func moment() -> float: return _time
 
+## A number for who it is.
+func who() -> int: return _seed
+
+
 
 func _now() -> int: return floori(_time / MOMENT)
 
@@ -775,6 +781,9 @@ func update(state: State, seconds: float) -> void:
 	_shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
 	_swing_tail(state, seconds)
 	_swing_bell(state, seconds)
+	# Not the one that has something in it
+	if pose.left_head >= 0.01: _put_paw(true, pose.left_head * (1.0 - _left_holds), _on_own_head(1.0))
+	if pose.right_head >= 0.01: _put_paw(false, pose.right_head * (1.0 - _right_holds), _on_own_head(-1.0))
 	_update_face(state, seconds)
 	_show_bones()
 	_float_up(state, seconds)
@@ -821,9 +830,6 @@ static var _rest := Joints.new()
 func _pose(state: State, seconds: float) -> Joints:
 	var speed := state.speed
 	var to := _target.copy(_rest)
-	to.look_turn = _beat.turn
-	to.look_tilt = _beat.tilt
-	to.look_nod = _beat.nod
 	to.squash = sin(_time * 2.2) * 0.012
 
 	var walking := state.grounded and speed > 0.1
@@ -839,14 +845,30 @@ func _pose(state: State, seconds: float) -> Joints:
 		_choreography.at(emote_seconds)
 		style = _choreography.style
 		side = _choreography.side
+	# What it does there, by where that is. Whoever has something in its paws, or on its mind, has no time for that.
+	var busy := fishing != null or snacking != null or snowing != null
+	var set_name := action
+	if not busy:
+		if action == &"idle": set_name = Fidgets.standing(state.place)
+		elif action == &"sit": set_name = Fidgets.sitting(state.place)
+		elif walking and not does and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
 	elif action == &"hug" and _hug: style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
 	else:
-		_takes.update(action, _seed, _time, count if does else _jumped)
+		_takes.update(set_name, _seed, _time, count if does else _jumped)
 		style = _takes.style
 		side = _takes.side
 	# Waves with the paw that's free, and pats with the one on that side
 	if action == &"pat": side = -1 if way_to(reach_for) > 0.0 else 1
-	elif action == &"wave" and has_lamp: side = 1
+	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
+	var is_calm := action == &"idle" or action == &"sit"
+	if is_calm and (notice or busy): style = 0
+	var take: Callable = Poses.POSES[set_name][style]
+	if is_calm and _mood == action:
+		var its := Fidgets.face_of(take, _takes.since)
+		if its: _beat = its
+	to.look_turn = _beat.turn
+	to.look_tilt = _beat.tilt
+	to.look_nod = _beat.nod
 	if is_lying(does): to.tail_roll = sin(_time * 1.7) * 0.16
 	# Emotes move the tail themselves, and those who dance together do so in sync
 	elif not walking and (not does or does == &"sit"): _takes.wag(&"guest" if has_guest else (&"sit" if emote == &"sit" else &"idle"), to, _seed, _time, _time)
@@ -858,14 +880,14 @@ func _pose(state: State, seconds: float) -> Joints:
 		_stride += seconds * (5.0 + speed * 1.7)
 		var effort := minf(1.0, speed / RUN_SPEED)
 		_takes.wag(gait, to, _seed, _time, _stride, effort)
-		(Poses.POSES[gait][style] as Callable).call(to, _stride, effort)
+		take.call(to, _stride, effort)
 		_feet.update(to.hop)
 		feet_together = to.left_leg == to.right_leg
 	else:
 		# Every stop makes the next walk start with either foot
 		_stride = 0.0 if side > 0 else PI
-		if not does: (Poses.POSES[action][style] as Callable).call(to, _time, 0.0)
-	if does: Poses.perform(Poses.POSES[does][style], to, emote_seconds)
+		if not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
+	if does: Poses.perform(take, to, _takes.since if does == &"sit" else emote_seconds)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	if does == &"pat":
 		# Down to those who sit or lie
@@ -894,7 +916,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if notice and state.grounded and (not does or does == &"sit"): _attend(to, still)
 	if _bows() and still: Poses.enjoy(to, _time, _patted_from)
 	if state.flies and not does: wings.steer(to)
-	var way := "%s %d %d" % [action, style, side]
+	var way := "%s %d %d" % [set_name, style, side]
 	if way != _way:
 		_change = Change.new(pose, _action, action)
 		_action = action
@@ -967,6 +989,9 @@ func _leg(side: float, swing: float) -> Transform3D:
 	var planting := 1.0 - maxf(pose.rest, pose.loose)
 	var turned := Quaternion(Basis.from_euler(Vector3(swing, pose.leg_spread * side, 0.0), EULER_ORDER_YXZ))
 	var at := Vector3(LEG_AT.x * side, LEG_AT.y - HIPS_AT.y, 0.0)
+	if pose.raised_stretch:
+		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.left_arm)
+		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.right_arm)
 	if planting < 0.01: return Transform3D(Basis(turned), at)
 	var back := _hips_turn.inverse()
 	# Where the leg would be if the hips were straight up
@@ -989,9 +1014,6 @@ func _settle(ground: Vector3) -> void:
 	low = minf(low, CharacterShapes.lowest("rightArm", trunk * Transform3D(Basis(_right_turn), _right_at)))
 	var legs := minf(low, CharacterShapes.lowest("leftLeg", body * _left_leg))
 	legs = minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg))
-	if pose.raised_stretch:
-		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.left_arm)
-		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.right_arm)
 	# Over an edge there's nothing below them
 	low = lerpf(legs, low, pose.dangle)
 	var lift := GAP - SINK * pose.rest - low
@@ -1033,6 +1055,17 @@ func _hold(seconds: float) -> void:
 	if has_lamp and emote not in FREE_ARMS:
 		has_left = true
 		left = lamp
+## Where a paw goes on its own head, seen from its chest: 1 for the left one, and -1 for the right one.
+func _on_own_head(side: float) -> Vector3:
+	var height := pose.paw_height * 2.0
+	var way := AT_MOUTH.lerp(AT_EYE, height) if height < 1.0 else AT_EYE.lerp(AT_SIDE, height - 1.0)
+	way.x *= side
+	way = way.normalized()
+	var at := _chest.affine_inverse() * (_head * (CharacterShapes.on_head(way, look.hat) + way * PAW_OUT))
+	# The middle of the paw goes there, and not its tip
+	return at + (at - (_left_at if side > 0.0 else _right_at)).normalized() * PAW
+
+
 	for one: Doing in [snowing, snacking, fishing]:
 		if not one: continue
 		if one.has_left:

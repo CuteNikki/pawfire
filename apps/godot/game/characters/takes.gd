@@ -4,7 +4,25 @@ extends RefCounted
 
 ## How long to stay with one way of doing something, in seconds. The others last as long as they're done.
 const LENGTHS: Dictionary[StringName, Vector2] = {
-	&"idle": Vector2(4, 9),
+	&"idle late": Vector2(4.5, 9),
+	&"idle sun": Vector2(4.5, 9),
+	&"idle rain": Vector2(4.5, 8),
+	&"idle snow": Vector2(4.5, 9),
+	&"idle blizzard": Vector2(4.5, 8),
+	&"idle warm": Vector2(4.5, 10),
+	&"idle warmLate": Vector2(4.5, 10),
+	&"sit late": Vector2(4.5, 10),
+	&"sit sun": Vector2(4.5, 10),
+	&"sit rain": Vector2(4.5, 9),
+	&"sit snow": Vector2(4.5, 10),
+	&"sit blizzard": Vector2(4.5, 8),
+	&"sit warm": Vector2(4.5, 11),
+	&"sit warmLate": Vector2(4.5, 11),
+	&"walk rain": Vector2(4, 9),
+	&"walk blizzard": Vector2(4, 9),
+	&"run rain": Vector2(4, 8),
+	&"run blizzard": Vector2(4, 8),
+	&"idle": Vector2(4.5, 9),
 	&"walk": Vector2(4, 9),
 	&"run": Vector2(4, 8),
 	&"hover": Vector2(6, 11),
@@ -27,6 +45,8 @@ const TAIL_LENGTHS := Vector2(4, 9)
 var style := 0
 ## 1 as described, -1 mirrored.
 var side := 1
+## For how long it has been doing it this way, in seconds, if it goes on for longer.
+var since := 0.0
 
 var _rounds: Dictionary[StringName, Rounds] = {}
 var _tails: Dictionary[StringName, Rounds] = {}
@@ -46,6 +66,7 @@ func update(action: StringName, seed_: int, time: float, count: int) -> void:
 		_rounds[action] = rounds
 	rounds.at(seed_, time if lasts else float(count))
 	style = rounds.which
+	since = rounds.since if lasts else 0.0
 	side = SIDES.get(action, 1 if rounds.chance < 0.5 else -1)
 
 
