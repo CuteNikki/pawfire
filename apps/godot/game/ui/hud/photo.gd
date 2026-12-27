@@ -1,0 +1,47 @@
+class_name Photo
+extends UiView
+# Hides everything but the world, unless something is open, and says for a moment how to get everything back. Props: ui: GameUi
+
+const SAYS := 3.0
+# A touch that's no longer than this, in ms, and goes no further, in pixels, isn't meant to walk or to look around
+const TAP := 250
+const MOVES := 10.0
+
+var _says := false
+var _touched := Vector2.ZERO
+var _touched_at := 0
+
+func mounted() -> void:
+	watch_screen()
+	_follow(UiState.the.changed, func(name: StringName) -> void: if name in [&"is_photo", &"asking"]: _update(name == &"is_photo"))
+	props.ui.menu.page_changed.connect(func(_page: StringName) -> void: _update(false))
+
+func _is_hidden() -> bool: return UiState.the.is_photo and not props.ui.is_covered()
+
+func _update(is_new: bool) -> void:
+	# It may have been turned on with something open
+	if props.ui.menu.page and UiState.the.is_photo and not is_new:
+		UiState.the.change({ &"is_photo": false })
+		return
+	for one: CanvasItem in [props.ui.hud, props.ui.chat, AboveWorld.offer_slot.get_parent()]: if one: one.visible = not _is_hidden()
+	if is_new and UiState.the.is_photo: _say()
+	rerender()
+
+func _say() -> void:
+	_says = true
+	await get_tree().create_timer(SAYS).timeout
+	_says = false
+	rerender()
+
+# Without keys, a tap brings everything back
+func _input(event: InputEvent) -> void:
+	if not _is_hidden() or not event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION or event.index: return
+	if event.pressed:
+		_touched = event.position
+		_touched_at = Time.get_ticks_msec()
+	elif Time.get_ticks_msec() - _touched_at < TAP and event.position.distance_to(_touched) < MOVES: UiState.the.change({ &"is_photo": false })
+
+func render() -> Variant:
+	if not UiState.the.is_photo or not _says: return null
+	var how: String = { &"touch": "Tap the screen", &"keys": "Press " + Keys.name_for(&"photo"), &"pad": "Open the menu" }[Ui.device]
+	return H.panel(&"Sign", H.label(how + " to bring everything back", &"Bold"), { &"size_flags_horizontal": H.MIDDLE, &"size_flags_vertical": H.MIDDLE })

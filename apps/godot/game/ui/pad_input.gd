@@ -1,0 +1,178 @@
+class_name PadInput
+extends Node
+# Plays the game, and goes through its menus, with a controller
+
+# What the buttons do while playing, next to jumping and snowballs
+const ACTIONS: Dictionary[StringName, StringName] = {
+	&"west": &"offer", &"north": &"interact", &"east": &"accept", &"l1": &"emotes", &"r1": &"light", &"l2": &"talk", &"left": &"party", &"view": &"players",
+}
+# Those that open a wheel, and can close it again
+const WHEELS: Array[StringName] = [&"l1", &"north", &"west"]
+const WAYS: Dictionary[StringName, Vector2] = { &"up": Vector2.UP, &"down": Vector2.DOWN, &"left": Vector2.LEFT, &"right": Vector2.RIGHT }
+# How long a direction has to be held to go on by itself, and then between two steps, in seconds
+const FIRST := 0.38
+const NEXT := 0.12
+# How far the stick has to be pushed to go through a menu
+const PUSHED := 0.6
+# How much of what's shown of a list goes by with one step, where there's nothing to pick in it
+const SCROLLED := 0.3
+# How much worse it is to be off to the side than to be further away
+const ASIDE := 3.0
+
+var ui: GameUi
+var _which := 0
+var _way := Vector2.ZERO
+var _wait := 0.0
+# The buttons that did something while playing, to let go of
+var _down: Dictionary[StringName, StringName] = {}
+var _wheel_button := &""
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		if absf(event.axis_value) > PUSHED:
+			_which = event.device
+			ui.use_pad(event.device)
+		# Godot goes through buttons with it by itself otherwise
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and Pad.BUTTONS.has(event.button_index):
+		_which = event.device
+		ui.use_pad(event.device)
+		var button := Pad.BUTTONS[event.button_index]
+		_hold(button, event.pressed)
+		# Pressing a stick runs, which is up to the player's legs
+		if button in [&"l3", &"r3"]: return
+		get_viewport().set_input_as_handled()
+
+func _hold(button: StringName, is_down: bool) -> void:
+	if Pad.held.get(button, false) == is_down: return
+	Pad.held[button] = is_down
+	if is_down: _press(button)
+	else: _lift(button)
+
+func _lift(button: StringName) -> void:
+	if button == _wheel_button:
+		_wheel_button = &""
+		if ui.hud.wheel(): ui.hud.wheel().let_go()
+	if _down.has(button):
+		ui.hud.act(_down[button], false)
+		_down.erase(button)
+
+func _press(button: StringName) -> void:
+	var wheel := ui.hud.wheel()
+	if wheel:
+		if button in WHEELS: wheel.close()
+		else: wheel.press_pad(button)
+		return
+	var layer := ui.layer()
+	if layer: _press_in(layer, button)
+	elif button == &"menu": ui.show_page(&"list")
+	elif button == &"south": Ui.game.jump()
+	elif button == &"right": Ui.game.snowball()
+	elif ACTIONS.has(button):
+		if button == &"east" and UiState.the.ghost.flying: return
+		_down[button] = ACTIONS[button]
+		ui.hud.act(ACTIONS[button], true)
+		if ui.hud.wheel(): _wheel_button = button
+
+# --- In a menu
+
+func _press_in(layer: Control, button: StringName) -> void:
+	var focused := _focused(layer)
+	match button:
+		&"south":
+			if focused is Button:
+				if not focused.disabled: focused.pressed.emit()
+			elif focused is LineEdit: focused.edit()
+			else: _move(layer, Vector2.DOWN)
+		&"east", &"menu": ui.go_back(button == &"menu")
+		&"view": if layer is UiPopover: layer.close()
+		&"l1": _change_tab(layer, -1)
+		&"r1": _change_tab(layer, 1)
+
+static func _focused(layer: Control) -> Control:
+	var focused := layer.get_viewport().gui_get_focus_owner()
+	return focused if focused and layer.is_ancestor_of(focused) else null
+
+static func _find(node: Node, check: Callable, into: Array[Control]) -> Array[Control]:
+	for child in node.get_children():
+		if child is Control and not child.visible: continue
+		if check.call(child): into.append(child)
+		_find(child, check, into)
+	return into
+
+# The tab before or after the one that's open
+func _change_tab(layer: Control, step: int) -> void:
+	var tabs := _find(layer, func(one: Node) -> bool: return one is UiButton and String(one.theme_type_variation).begins_with("Tab"), [])
+	for i in tabs.size():
+		if not String(tabs[i].theme_type_variation).begins_with("TabOn"): continue
+		var next: UiButton = tabs[posmod(i + step, tabs.size())]
+		next.pressed.emit()
+		next.grab_focus()
+		return
+
+func _move(layer: Control, way: Vector2) -> void:
+	var focused := _focused(layer)
+	if focused is HSlider and way.x:
+		focused.value += focused.step * way.x
+		if focused is UiSlider: focused.let_go.emit(focused.value)
+		return
+	var controls := _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is ScrollContainer, [])
+	var next: Control = nearest(focused, controls, way) if focused else (controls[0] if controls else null)
+	if next: next.grab_focus()
+	if way.y and (not next or next == focused): _scroll(layer, way.y)
+
+func _scroll(layer: Control, way: float) -> void:
+	for scroll: ScrollContainer in _find(layer, func(one: Node) -> bool: return one is ScrollContainer, []): scroll.scroll_vertical += roundi(way * scroll.size.y * SCROLLED)
+
+# The next one in a direction, or null
+static func nearest(from: Control, controls: Array[Control], way: Vector2) -> Control:
+	var turned := func(control: Control) -> Vector4:
+		var box := control.get_global_rect()
+		# Turned until the direction is to the right: near, far, low and high
+		if way == Vector2.RIGHT: return Vector4(box.position.x, box.end.x, box.position.y, box.end.y)
+		if way == Vector2.LEFT: return Vector4(-box.end.x, -box.position.x, box.position.y, box.end.y)
+		if way == Vector2.DOWN: return Vector4(box.position.y, box.end.y, box.position.x, box.end.x)
+		return Vector4(-box.end.y, -box.position.y, box.position.x, box.end.x)
+	var start: Vector4 = turned.call(from)
+	var best: Control = null
+	var least := INF
+	for control in controls:
+		var box: Vector4 = turned.call(control)
+		# Only what's past the middle of where we are
+		if control == from or box.x + box.y <= start.x + start.y + 1 or box.x < (start.x + start.y) / 2: continue
+		var aside := maxf(0, maxf(box.z - start.w, start.z - box.w))
+		var cost := maxf(0, box.x - start.y) + aside * ASIDE + absf(box.z + box.w - start.z - start.w) * 0.05
+		if cost >= least: continue
+		least = cost
+		best = control
+	return best
+
+# --- The sticks
+
+func _process(seconds: float) -> void:
+	var layer := ui.layer()
+	var wheel := ui.hud.wheel()
+	Pad.mode = &"look" if ui.is_dressing() else &"menu" if layer or wheel else &"play"
+	if not Input.get_connected_joypads(): return
+	var rest: float = Settings.of(&"dead_zone") / 100.0
+	var axis := func(which: JoyAxis) -> float: return Input.get_joy_axis(_which, which)
+	var left := Pad.stick(Vector2(axis.call(JOY_AXIS_LEFT_X), axis.call(JOY_AXIS_LEFT_Y)), rest)
+	var right := Pad.stick(Vector2(axis.call(JOY_AXIS_RIGHT_X), axis.call(JOY_AXIS_RIGHT_Y)), rest)
+	var is_swapped: bool = Settings.of(&"swap_sticks")
+	Pad.walk = right if is_swapped else left
+	Pad.look = left if is_swapped else right
+	_hold(&"l2", axis.call(JOY_AXIS_TRIGGER_LEFT) > Pad.PULLED)
+	_hold(&"r2", axis.call(JOY_AXIS_TRIGGER_RIGHT) > Pad.PULLED)
+	var before := _way
+	# On the map the stick goes over that
+	_way = _pointed() if layer and not wheel and not (layer == ui.menu and ui.menu.page == &"map") else Vector2.ZERO
+	if not _way: return
+	_wait -= seconds
+	if _way == before and _wait > 0: return
+	_wait = NEXT if _way == before else FIRST
+	_move(layer, _way)
+
+func _pointed() -> Vector2:
+	for button in WAYS: if Pad.held.get(button, false): return WAYS[button]
+	if Pad.walk.length() < PUSHED: return Vector2.ZERO
+	return Vector2(signf(Pad.walk.x), 0) if absf(Pad.walk.x) > absf(Pad.walk.y) else Vector2(0, signf(Pad.walk.y))

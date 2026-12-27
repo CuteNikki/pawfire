@@ -80,5 +80,8 @@ func _input(event: InputEvent) -> void:
 		# Phones type with keys too
 		if not get_viewport().gui_get_focus_owner() is LineEdit: set_device(&"keys")
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion and absf(event.axis_value) > PUSHED:
-		Pad.family = Pad.family_of(Input.get_joy_name(event.device))
-		set_device(&"pad")
+		use_pad(event.device)
+
+func use_pad(which: int) -> void:
+	Pad.family = Pad.family_of(Input.get_joy_name(which))
+	set_device(&"pad")

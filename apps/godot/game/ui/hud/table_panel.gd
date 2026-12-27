@@ -1,0 +1,94 @@
+class_name TablePanel
+extends UiView
+# What goes on at the table the player sits at, and what they can do besides playing. Props: open(wheel)
+
+const PIECES := { q = "Queen", r = "Rook", b = "Bishop", n = "Knight" }
+# From when on it shows how much time is left for a move, in seconds
+const HURRY := 30
+# How long it asks whether they really want to give up, in seconds
+const ASKED_FOR := 4.0
+const TICK := 0.25
+
+var _is_asked := false
+var _asked_at := 0
+
+func mounted() -> void:
+	watch(&"board", &"players")
+	watch_screen()
+	watch_settings(&"keys")
+	_follow(UiState.the.changed, func(name: StringName) -> void: if name == &"board" and not is_on(): _is_asked = false)
+
+static func is_on() -> bool: return UiState.the.board.get("turn", "") != ""
+static func is_between() -> bool: return not UiState.the.board.is_empty() and not is_on()
+
+func give_up() -> void:
+	if _is_asked: Ui.game.give_up()
+	else: _forget_soon()
+	_is_asked = not _is_asked
+	rerender()
+
+# Whoever doesn't answer goes on
+func _forget_soon() -> void:
+	var mine := Time.get_ticks_msec()
+	_asked_at = mine
+	await get_tree().create_timer(ASKED_FOR).timeout
+	if _asked_at != mine: return
+	_is_asked = false
+	rerender()
+
+# How many seconds are left for the move, once there aren't many, or below 0
+static func _left() -> int:
+	var until: Variant = UiState.the.board.get("until")
+	if not is_on() or until == null: return -1
+	var seconds := ceili((float(until) - Ui.game.now()) / 1000)
+	return maxi(0, seconds) if seconds <= HURRY else -1
+
+# What's going on, in a few words
+static func describe(board: Dictionary, name: String) -> String:
+	var game: String = BoardGames.GAME_NAMES[board.game]
+	if board.outcome:
+		var who := name if name else "The other one"
+		var how: String = board.outcome.how
+		if board.wants.theirs: return "%s wants to play %s" % [who, "again" if board.wants.theirs == board.game else BoardGames.GAME_NAMES[board.wants.theirs].to_lower()]
+		if board.outcome.result == "draw": return "It's a draw"
+		if board.outcome.result == "won": return { played = "You won!", gaveUp = who + " gave up, you won", left = "They left, you won", slow = "They took too long, you won" }[how]
+		return "You gave up" if how == "gaveUp" else who + " won"
+	if not board.turn: return game + ": waiting for someone to join"
+	if board.other != null and not name: return "Waiting for them to come back"
+	var danger := ", check!" if board.check else ""
+	return ("Your turn" if board.turn == "mine" else name + "'s turn") + danger
+
+func _button(words: String, does: Callable, action: StringName, which: StringName, kind := &"Soft", is_off := false) -> Dictionary:
+	var key: Variant = KeyCap.action(action, which) if action else null
+	var ink := &"foreground" if kind == &"Soft" else &"white" if kind == &"SoftDanger" else &"primary-foreground"
+	return H.of(UiButton, { &"theme_type_variation": kind, &"focus_mode": FOCUS_NONE, &"least": Vector2(0, 32), &"is_off": is_off, &"accessibility_name": words },
+		H.row([key, H.label(words, &"Bold", { &"theme_override_colors/font_color": Ui.color(ink) })], 6), { &"pressed": does })
+
+func render() -> Variant:
+	var board := UiState.the.board
+	if not board: return null
+	var other: Variant = board.other
+	var name: String = UiState.the.players.get(other, {}).get("name", "") if other else ""
+	var left := _left()
+	var mine: Variant = board.wants.mine
+	# What they'd play next, and whether they have said so already
+	var next: String = board.wants.theirs if board.wants.theirs else mine if mine else board.game
+	var is_waiting: bool = mine == next
+	var buttons := []
+	if board.get("promotes"): buttons = PIECES.keys().map(func(piece: String) -> Dictionary: return _button(PIECES[piece], Ui.game.promote_pawn.bind(piece), &"", &"", &"SoftOn" if piece == board.promotes else &"Soft"))
+	elif is_on(): buttons = [
+		_button("Look around" if board.get("looks", "board") == "board" else "Back to the board", Ui.game.next_at_table, &"offer", &"west"),
+		_button("Sure?" if _is_asked else "Give up", give_up, &"interact", &"north", &"SoftDanger" if _is_asked else &"Soft"),
+	]
+	else: buttons = [
+		_button("Waiting for " + (name if name else "them") if is_waiting else "Play again" if next == board.game else "Play " + BoardGames.GAME_NAMES[next].to_lower(), Ui.game.next_at_table, &"offer", &"west", &"SoftOn", is_waiting) if board.outcome and other != null else null,
+		_button("Other games", props.open.bind(&"games"), &"interact", &"north"),
+		_button("Get up", Ui.game.jump if Ui.device == &"pad" else Ui.game.get_up, &"jump", &"south"),
+	]
+	return [H.panel(&"Table", H.column([
+		H.row([
+			H.label("What does your pawn become?" if board.get("promotes") else describe(board, name), &"Bold"),
+			H.label("%ds" % left, &"Problem") if left >= 0 else null,
+		], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }),
+		H.of(HFlowContainer, { &"alignment": FlowContainer.ALIGNMENT_CENTER, &"theme_override_constants/h_separation": 8, &"theme_override_constants/v_separation": 8, &"custom_minimum_size": Vector2(minf(Ui.size.x - 56, 380), 0) }, buttons),
+	])), H.every(TICK, rerender) if is_on() and board.get("until") != null else null]

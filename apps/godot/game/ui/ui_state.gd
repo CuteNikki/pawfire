@@ -48,17 +48,19 @@ var camps: Dictionary = {}
 var is_camps_unreachable := false
 # One's own id
 var you := ""
-# Who is close enough to do something with: { id, name, dance, offers: what they hold out, or "", takes: what they would take }
+# Who is close enough to do something with: { id, name, open: waits for a hug, dances: does something to join, hungry: takes food,
+# treat: what they hold out, or "" }
 var neighbor: Dictionary = {}
-# What there is to do right here: { icon, label, action: the key it has }
+# What there is to do right here: { kind: see OfferButton.LABELS, seat: { table, seat, game, other } to &"play" }
 var offer: Dictionary = {}
-# The game they play at a table, if they sit at one
+# The game they play at a table, if they sit at one: what Session.play_of says, and `promotes`: what their pawn is about to become,
+# and `looks`: "board" or "around"
 var board: Dictionary = {}
 # Whether there's snow within reach to make a snowball of (&"near"), or one in the player's paw (&"held")
 var snowball := &""
 # Whether the player holds their lantern or torch
 var light := false
-# The voice chats there are for the player, near and party: { isConnected, isOn, listensOnly, unseen }
+# The voice chats there are for the player, near and party: { is_connected, is_on, listens_only, unseen }, or an empty one
 var channels: Dictionary = { &"near": {}, &"party": {} }
 # What the player can't do for now, and why, see Moderation
 var bars: Dictionary = {}

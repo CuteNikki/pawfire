@@ -67,6 +67,10 @@ func fill(account: String, phase: String) -> void:
 		},
 		&"pings": { p1 = 24, p2 = 61, p3 = 180, p4 = 420 },
 	})
+	state.change({
+		&"neighbor": { id = "p2", name = "Biscuit", open = true, dances = false, hungry = true, treat = "" }, &"offer": { kind = &"cook" }, &"snowball": &"near",
+		&"channels": { &"near": { is_connected = true, is_on = false, listens_only = false, unseen = false }, &"party": { is_connected = true, is_on = true, listens_only = false, unseen = false } },
+	})
 	state.change({ &"chat": [
 		say_line(1, "Mochi", "", "Hello everyone! Who wants to go fishing?"),
 		say_line(2, "Mochi", "", "The dock by the lighthouse is free"),
@@ -137,3 +141,23 @@ func picture_of_island(size: String, its_seed: int, then: Callable) -> Texture2D
 		_maps = IslandMaps.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(_maps)
 	return _maps.picture_of(size, its_seed, then)
+# As --board=ticTacToe, and with "won" after it once it's over
+func sit_down(how: String) -> void:
+	var is_over := how.ends_with("won")
+	UiState.the.change({ &"offer": {}, &"neighbor": {}, &"board": {
+		table = 0, seat = 0, game = how.trim_suffix("won"), other = "p2", turn = "" if is_over else "mine", outcome = { result = "won", how = "played" } if is_over else {}, check = false,
+		wants = { mine = null, theirs = null }, until = now() + 20000 if not is_over else null, promotes = "", looks = "board",
+	} })
+func loudness_in_party(_id: String) -> float: return 0.6
+func performance() -> Dictionary: return { fps = 60, drawing = 4.2, calls = 210, triangles = 412000, memory = 280000000, delay = 34.0 }
+func set_talking(on: bool, channel := &"near") -> void:
+	print("asked: talk ", channel, " ", on)
+	UiState.the.change({ &"channels": UiState.the.channels.merged({ channel: UiState.the.channels[channel].merged({ is_on = on }, true) }, true) })
+func set_light(on: bool) -> void: UiState.the.change({ &"light": on })
+func jump() -> void: print("asked: jump")
+func snowball() -> void: print("asked: snowball")
+func touch(what: String) -> void: print("asked: touch ", what)
+func cook(food: String) -> void: print("asked: cook ", food)
+func take_offer() -> void: print("asked: take offer")
+func set_muted(id: String, _name: String, on: bool) -> void: print("asked: mute ", id, " ", on)
+func relation_to(id: String) -> String: return "friend" if id == "p2" else ""

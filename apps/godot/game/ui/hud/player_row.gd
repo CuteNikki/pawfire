@@ -1,0 +1,69 @@
+class_name PlayerRow
+extends UiView
+# Someone at the camp, and what can be done about them. Props: id, whisper(id, name)
+
+var _is_open := false
+
+func mounted() -> void: watch(&"players", &"pings", &"friends", &"party", &"channels", &"muted", &"account", &"volumes")
+
+func _open(on: bool) -> void:
+	_is_open = on
+	rerender()
+
+# Does it, or asks once more, or for the reason, and there's nothing more to choose then
+func _does(action: Callable) -> void:
+	_open(false)
+	action.call()
+
+func _asks(about: String, id: String, name: String) -> Callable: return _does.bind(func() -> void: UiState.the.change({ &"asking": { about = about, id = id, name = name } }))
+
+# What can be done about them, besides writing to them
+func _actions(id: String, name: String) -> Variant:
+	var state := UiState.the
+	var relation := Ui.game.relation_to(id)
+	var asked := Wheels.party_ask(id)
+	var theirs: Variant = state.players[id].role
+	var mine: Variant = state.my_role() if state.my_role() else null
+	var is_owner: bool = state.players.get(state.you, {}).get("isOwner", false)
+	var may_send: bool = is_owner and not theirs
+	return People.buttons([
+		People.small(Wheels.RELATIONS[relation][0], _does.bind(Ui.game.ask_player.bind(id, name)), { &"is_off": Wheels.RELATIONS[relation][1] }),
+		People.small(asked if asked else "Invite to party", _does.bind(Ui.game.invite_to_party.bind(id, name)), { &"is_off": asked != "" or relation == "blocked" }),
+		People.small("Unblock", _does.bind(Ui.game.unblock_player.bind(id, name))) if relation == "blocked" else People.small("Block", _asks("block", id, name)),
+		People.small("Report", _asks("report", id, name)),
+		People.small("Send out", _asks("send-out", id, name)) if may_send else null,
+		People.small("Keep out", _asks("keep-out", id, name)) if may_send else null,
+		People.small("Go to", _does.bind(Ui.game.go_to.bind(id))) if mine else null,
+		People.small("Moderate", _does.bind(func() -> void: UiState.the.change({ &"asking": { about = "measure", target = { player = id }, name = name, measure = "warn" } }))) if Moderation.outranks(mine, theirs) else null,
+		People.small("Pick as mod", _asks("appoint", id, name)) if mine == "developer" and not theirs else null,
+	])
+
+func _icon(icon: StringName, label: String, about: String, does: Callable, is_off := false) -> Dictionary:
+	return H.button("", &"IconButton", does, { &"icon": icon, &"tooltip_text": label, &"accessibility_name": about, &"is_off": is_off })
+
+func render() -> Variant:
+	var state := UiState.the
+	var id: String = props.id
+	if not state.players.has(id): return null
+	var someone: Dictionary = state.players[id]
+	var name: String = someone.name
+	var is_blocked := Ui.game.relation_to(id) == "blocked"
+	var has_voice: bool = not state.channels.near.is_empty()
+	var is_muted := state.muted.has(id)
+	const PICTURE := 48.0
+	return H.room(Vector4(6, 6, 6, 6), H.column([
+		H.row([
+			LookPicture.of(someone.look, PICTURE),
+			H.column([
+				UiSnug.of(People.name_of(name), [People.badge(&"crown", "Owns this camp") if someone.isOwner else null, People.role_badge(someone.role)]),
+				ConnectionSign.of(id),
+			], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE }),
+			H.panel(&"Reader", H.label("You", &"SmallBold"), { &"size_flags_vertical": H.MIDDLE }) if id == state.you else H.row([
+				_icon(&"message-circle", "Whisper", "Whisper to " + name, props.whisper.bind(id, name), is_blocked),
+				_icon(&"volume-x" if is_muted else &"volume-2", "Unmute" if is_muted else "Mute", "Mute " + name, Ui.game.set_muted.bind(id, name, not is_muted), is_blocked) if has_voice else null,
+				People.more_button(name, _open.bind(not _is_open)) if state.account or has_voice else null,
+			], 0),
+		], 12),
+		People.volume(id, name) if _is_open and has_voice else null,
+		_actions(id, name) if _is_open and state.account else null,
+	]))

@@ -162,7 +162,14 @@ func picture_of_island(_size: String, _seed: int, _then: Callable) -> Texture2D:
 func set_muted(_id: String, _name: String, _on: bool) -> void: pass
 func set_volume(_id: String, _percent: int) -> void: pass
 func volume_of(_id: String) -> int: return VoiceLimits.USUAL
+# Turns the microphone on or off
 func set_talking(_on: bool, _channel := &"near") -> void: pass
+# The key for it was pressed or let go of. Depending on the settings, that's for as long as it's held, or until the next time.
+func press_talk(channel: StringName, is_down: bool) -> void:
+	if Settings.of(&"microphone" if channel == &"near" else &"party_microphone") != &"open": set_talking(is_down, channel)
+	elif is_down: set_talking(not UiState.the.channels[channel].get("is_on", false), channel)
+# How loud someone in the party is right now, from 0 to 1, by their id there. Below 0 while their microphone is off.
+func loudness_in_party(_id: String) -> float: return -1
 # { id, name } of each
 func microphones() -> Array: return []
 # Starts or stops trying the microphone, without sending it to anyone. Returns whether there is one that may be used.
@@ -175,5 +182,5 @@ func open_benchmark() -> void: pass
 # Shakes the controller or the phone for a moment
 func buzz() -> void: pass
 func can_vibrate() -> bool: return OS.has_feature("mobile") or OS.has_feature("web_android")
-# { fps, slowest, drawn: draw calls, triangles, graphics: ms, delay: ms to the server and back }
+# { fps, drawing: ms, calls, triangles, memory: bytes, delay: ms to the server and back, or below 0 }
 func performance() -> Dictionary: return { fps = Engine.get_frames_per_second() }

@@ -30,15 +30,23 @@ static func open(by: Control, shows: Callable, its_width := 0.0, its_kind := &"P
 
 func _init() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
+func _exit_tree() -> void: Ui.give_back_cursor(self)
+
 func _ready() -> void:
+	Ui.lend_cursor(self)
 	_panel.theme_type_variation = kind
 	add_child(_panel)
 	_panel.add_child(_scroll)
 	anchor.tree_exiting.connect(close, CONNECT_ONE_SHOT)
 	refresh()
 	_place()
+	if Ui.device == &"pad": _focus_first.call_deferred()
 	# Once the text in it knows how many lines it takes
 	get_tree().process_frame.connect(_place)
+
+func _focus_first() -> void:
+	var first := Menu.find_button(_scroll)
+	if first: first.grab_focus()
 
 # Has it show what's new
 func refresh() -> void:
