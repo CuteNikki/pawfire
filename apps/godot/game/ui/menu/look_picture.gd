@@ -18,7 +18,7 @@ static func of(look: Variant, side: float) -> Dictionary: return H.of(LookPictur
 func _draw() -> void:
 	var middle := size / 2
 	var reach: float = props.side / 2.0
-	draw_circle(middle, reach, Ui.color(&"accent"), true, -1, true)
+	draw_circle(middle, reach, UiButton.behind(self, queue_redraw), true, -1, true)
 	if not props.look: return
 	var picture := Ui.game.picture_of(props.look, queue_redraw)
 	if picture: UiRound.draw_round(self, picture, middle, reach)

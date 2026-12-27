@@ -25,6 +25,6 @@ func _draw() -> void:
 	if picture:
 		UiRound.draw_round(self, picture, middle, side / 2, Ui.color(&"accent"))
 		return
-	draw_circle(middle, side / 2, Ui.color(&"accent"), true, -1, true)
+	draw_circle(middle, side / 2, UiButton.behind(self, queue_redraw), true, -1, true)
 	var icon := side / 2
 	draw_texture_rect(UiIcon.of(&"user"), Rect2(middle - Vector2(icon, icon) / 2, Vector2(icon, icon)), false, Ui.color(&"foreground"))

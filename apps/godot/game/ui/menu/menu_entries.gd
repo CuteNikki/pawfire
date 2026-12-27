@@ -18,7 +18,7 @@ static func main(title: String, status: String, on_press: Callable, set_on := {}
 
 # Around an icon. Small menus have no room for it.
 static func circle(inner: Dictionary, side := 40) -> Dictionary:
-	return H.panel(&"Circle", H.of(CenterContainer, {}, inner), { &"custom_minimum_size": Vector2(side, side), &"size_flags_vertical": H.MIDDLE, &"clip_children": Control.CLIP_CHILDREN_AND_DRAW })
+	return H.of(UiCircle, { &"custom_minimum_size": Vector2(side, side), &"size_flags_vertical": H.MIDDLE }, inner)
 
 # An icon's name, or something that is round already
 static func picture(icon: Variant, side: int, icon_side: int) -> Dictionary:

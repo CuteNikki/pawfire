@@ -207,7 +207,6 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"Group", lined(box(Color.TRANSPARENT, RADIUS_PANEL, Vector4.ONE), Ui.color(&"border")))
 	_panel(theme, &"Track", box(Ui.color(&"muted"), RADIUS_LARGE, sides(4, 4)))
 	_panel(theme, &"MutedBox", box(Ui.color(&"muted"), RADIUS_LARGE, sides(12, 10)))
-	_panel(theme, &"Circle", box(Ui.color(&"accent"), ROUND))
 	_panel(theme, &"Dot", box(Ui.color(&"primary"), ROUND))
 	_panel(theme, &"Alert", box(Ui.color(&"destructive", 0.12), RADIUS_LARGE, sides(12, 10)))
 	_panel(theme, &"KeyCap", lined(box(Ui.color(&"muted"), RADIUS_SMALL, sides(7, 1)), Ui.color(&"input")))

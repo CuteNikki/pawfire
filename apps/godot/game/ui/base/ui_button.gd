@@ -2,6 +2,9 @@ class_name UiButton
 extends Button
 # A button that can have other things in it than text and an icon, and is then as large as they need it to be. It sounds, too.
 
+# It took on the color that circles in it have, or lost it: see `behind`
+signal colored
+
 # How small it can get, whatever is in it
 var least := Vector2.ZERO:
 	set(next):
@@ -32,6 +35,25 @@ var seen := false:
 		if next and not seen: _show_me.call_deferred()
 		seen = next
 
+var _is_accent := false
+
+# What's behind an icon or a face in a circle: it has to stand out from the button it's in, if there is one, which gets the same
+# color with the mouse on it. `redraw` is called whenever this may have changed.
+static func behind(node: Control, redraw := Callable()) -> Color:
+	var button := node.get_parent()
+	while button and not button is UiButton: button = button.get_parent()
+	if not button: return Ui.color(&"accent")
+	if redraw and not button.colored.is_connected(redraw): button.colored.connect(redraw)
+	return Ui.color(&"card" if button._is_accent else &"accent")
+
+func _look_at_color() -> void:
+	const BOXES: Array[StringName] = [&"normal", &"pressed", &"hover", &"disabled", &"hover_pressed"]
+	var shown := get_theme_stylebox(BOXES[get_draw_mode()]) as StyleBoxFlat
+	var next := shown != null and shown.bg_color.is_equal_approx(Ui.color(&"accent"))
+	if next == _is_accent: return
+	_is_accent = next
+	colored.emit()
+
 func _show_me() -> void:
 	var node := get_parent()
 	while node and not node is ScrollContainer: node = node.get_parent()
@@ -41,6 +63,7 @@ func _show_me() -> void:
 func _init() -> void: pressed.connect(func() -> void: Ui.sound(clicks))
 
 func _ready() -> void:
+	draw.connect(_look_at_color)
 	mouse_entered.connect(func() -> void: if not disabled and Ui.device == &"keys": Ui.sound(&"tick"))
 	focus_entered.connect(func() -> void: if Ui.device == &"pad": Ui.sound(&"tick"))
 	child_entered_tree.connect(_take_in)
