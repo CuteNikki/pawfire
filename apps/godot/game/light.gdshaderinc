@@ -88,9 +88,38 @@ vec3 unlit(vec3 on_screen) {
 // The last thing in `vertex()`. Godot looks for shadows where `VERTEX` is, but draws at `POSITION`.
 #define STEP_OUT stands_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)); if (!IN_SHADOW_PASS) VERTEX += transpose(mat3(MODEL_MATRIX)) * sun_way * PAST_ITSELF
 #else
-#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
+#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0); SPREAD
 #endif
+#ifdef ONE_ROUND
+#define SPREAD
 #define LIGHT_UP DIFFUSE_LIGHT += lit(NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, ATTENUATION, INV_VIEW_MATRIX)
+#else
+#define SPREAD LIGHT_VERTEX = VERTEX + spread(NORMAL, FRAGCOORD.xy)
+#define LIGHT_UP DIFFUSE_LIGHT += lit(NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, LIGHT_IS_DIRECTIONAL ? ATTENUATION : together(ATTENUATION, FRAGCOORD.xy), INV_VIEW_MATRIX)
+
+// Soft edges for the shadows of the fire and the lamp, which Godot has no way for. Pixels are worked out in squares of two by two:
+// each of the four looks for its shadow a little to another side, and then they share what they found.
+// How far apart that is for every metre of the way to the light, as flames are wide and shadows get softer on their way, and at
+// least, in metres.
+const float SPREADS = 0.014;
+const float SPREADS_LEAST = 0.012;
+
+vec2 corner_of(vec2 pixel) { return mod(floor(pixel), 2.0) * 2.0 - 1.0; }
+// Along the surface, or it would be in its own shadow. All of it is as the camera sees it.
+vec3 spread(vec3 normal, vec2 pixel) {
+	vec2 corner = corner_of(pixel);
+	vec3 across = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+	float far = min(fire_light.r > 0.0 ? distance(fire_at.xyz, stands_at) : 100.0, lamp_light.r > 0.0 ? distance(lamp_at.xyz, stands_at) : 100.0);
+	// A little askew, for no two to be in a row
+	vec2 way = vec2(corner.x + corner.y * 0.5, corner.y - corner.x * 0.5);
+	return (across * way.x + cross(normal, across) * way.y) * (SPREADS_LEAST + min(far, 15.0) * SPREADS);
+}
+float together(float shadow, vec2 pixel) {
+	vec2 corner = corner_of(pixel);
+	shadow -= dFdx(shadow) * corner.x * 0.5;
+	return clamp(shadow - dFdy(shadow) * corner.y * 0.5, 0.0, 1.0);
+}
+#endif
 
 float sun_tone(float towards, float shadow) {
 #ifdef LAMBERT
