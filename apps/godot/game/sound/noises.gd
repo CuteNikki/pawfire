@@ -43,11 +43,7 @@ const BELL_APART := 0.3
 const BELL_SHAKEN := 0.13
 # What there is to hear of a snowball
 const SNOW_SOUNDS := {
-	&"scoop": [[&"snow", 0.8, 0.95]],
-	&"press": [[&"snow", 0.5, 1.3]],
-	&"throw": [[&"clothes", 0.9, 1.3]],
-	&"breaks": [[&"snow", 1.0, 0.75]],
-	&"hits": [[&"snow", 1.2, 0.8], [&"landing", 0.5, 1.3]],
+	&"scoop": &"snow_scoop", &"press": &"snow_press", &"throw": &"snow_throw", &"breaks": &"snow_breaks", &"hits": &"snow_hits",
 }
 # A piece is put down on a board, on another one, or falls into its place
 const PIECES := { &"put": [0.4, 2.1], &"takes": [0.6, 1.7], &"falls": [0.45, 2.6] }
@@ -98,7 +94,7 @@ func jump_in(at: Vector3, depth: float, strength: float) -> void:
 
 # Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on something or on someone: see SNOW_SOUNDS
 func snow(at: Vector3, what: StringName) -> void:
-	for one: Array in SNOW_SOUNDS[what]: Sounds.play_at(one[0], at, USUAL, one[1], one[2])
+	Sounds.play_at(SNOW_SOUNDS[what], at, USUAL)
 
 # On a board: 'put', 'takes' or 'falls'
 func piece(at: Vector3, how: StringName) -> void: Sounds.play_at(&"wood", at, STEPS, PIECES[how][0], PIECES[how][1])
