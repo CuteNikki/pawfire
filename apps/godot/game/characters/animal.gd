@@ -117,6 +117,19 @@ const LOOK_DOWN := 0.35
 const LOOK_LEAN := 0.07
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
+## An arm is up from here on, and all the way there, in radians, for `Joints.raised_stretch`.
+const ARM_UP := Vector2(0.9, 1.7)
+## For what's high up, its chest leans back for this much of what its head can't do, and at most so far, in radians.
+const LOOK_BACK := 0.6
+const LOOK_BACK_MOST := 0.28
+## Where a paw goes on its own head: at its mouth, its eye, and the side with an ear or the hat's brim, which is as high as such
+## short arms get around it.
+const AT_MOUTH := Vector3(0.2, -0.5, 1.0)
+const AT_EYE := Vector3(0.62, 0.0, 1.0)
+const AT_SIDE := Vector3(1.0, 0.0, 0.2)
+## How much of a paw stays outside of what it touches, in metres.
+const PAW_OUT := 0.045
+const BAD_WEATHER: Array[StringName] = [&"rain", &"blizzard"]
 ## It can hardly wait.
 const LEANING: Array[StringName] = [&"hungry", &"hopeful"]
 ## One for every way to jump.
@@ -976,6 +989,9 @@ func _settle(ground: Vector3) -> void:
 	low = minf(low, CharacterShapes.lowest("rightArm", trunk * Transform3D(Basis(_right_turn), _right_at)))
 	var legs := minf(low, CharacterShapes.lowest("leftLeg", body * _left_leg))
 	legs = minf(legs, CharacterShapes.lowest("rightLeg", body * _right_leg))
+	if pose.raised_stretch:
+		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.left_arm)
+		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, pose.right_arm)
 	# Over an edge there's nothing below them
 	low = lerpf(legs, low, pose.dangle)
 	var lift := GAP - SINK * pose.rest - low

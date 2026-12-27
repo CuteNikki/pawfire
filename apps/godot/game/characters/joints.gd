@@ -26,6 +26,8 @@ var left_reach := 0.0
 var right_reach := 0.0
 ## How much longer both arms get, to fit around someone. 1 for twice as long.
 var stretch := 0.0
+## The same, but only for an arm that's up, to get past such a big head.
+var raised_stretch := 0.0
 ## How far beside and above that spot, in metres.
 var reach_side := 0.0
 var reach_up := 0.0
@@ -95,6 +97,7 @@ func copy(from: Joints) -> Joints:
 	reach_up = from.reach_up
 	left_leg = from.left_leg
 	right_leg = from.right_leg
+	raised_stretch = from.raised_stretch
 	leg_spread = from.leg_spread
 	dangle = from.dangle
 	tail_lift = from.tail_lift
@@ -148,6 +151,7 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 	leg_spread += (to.leg_spread - leg_spread) * share
 	dangle += (to.dangle - dangle) * share
 	tail_lift += (to.tail_lift - tail_lift) * share
+	raised_stretch += (to.raised_stretch - raised_stretch) * share
 	tail_wag += (to.tail_wag - tail_wag) * share
 	tail_roll += (to.tail_roll - tail_roll) * share
 	tail_curl += (to.tail_curl - tail_curl) * share
