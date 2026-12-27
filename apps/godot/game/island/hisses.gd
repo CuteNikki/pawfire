@@ -4,11 +4,11 @@ class_name Hisses
 # server's clock and by which fire it is, for everyone around it to hear and see the same.
 
 # There's one at most in so many seconds, at some moment in the first part of them
-const EVERY := 1.7
-const LATEST := 0.35
+const EVERY := 6.0
+const LATEST := 0.5
 # How likely there is one in heavy rain and in heavy snow
 const IN_RAIN := 0.6
-const IN_SNOW := 0.45
+const IN_SNOW := 0.6
 # How strong the weakest is
 const LEAST := 0.35
 
