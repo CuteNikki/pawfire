@@ -85,26 +85,32 @@ const vec3 TENT = vec3(1.7, 2.3, 1.75);
 const vec2 ROPES = vec2(0.05, 1.1);
 const int BARE_TENT = 4;
 const int LINE_TENT = 8;
-// How far the wind presses the cloth in on its side and draws it out on the other one, how far that ripples, and how far the ropes
-// tremble, in metres
+// How far the wind presses the cloth in on its side and draws it out on the other one, how much of that comes and goes, how high
+// the ripples are that run over it, and how far the ropes tremble, in metres
 const float BILLOWS = 0.13;
+const float BREATHES = 0.3;
 const float RIPPLES = 0.05;
 const float TREMBLES = 0.03;
 // On calm days nobody could tell how it bulges by its shade, so it isn't worked out up to here
 const float UNSEEN = 0.25;
-// How much further away the lines of blown cloth are than they look, in metres: they have fewer corners than the cloth, and would
-// come through it between them
-const float LINES_BEHIND = 0.09;
+// How much further away the lines of blown cloth are than they look, in metres: their corners aren't where the cloth has its own, and
+// between them they would come through it
+const float LINES_BEHIND = 0.02;
 
 // How loose the cloth is at a spot: it's tied at its poles and pegged to the ground
 float loose_at(vec2 at) { return sin(clamp(at.x / TENT.x, 0.0, 1.0) * PI) * sin(clamp(at.y / TENT.z * 0.5 + 0.5, 0.0, 1.0) * PI); }
-// How far a spot of the cloth is out of its place, straight away from the roof, for how hard and which way it blows, seen from the tent
-float billow(vec2 at, float side, float blow, vec2 way) {
+// How far the wind pushes all of a side out of its place where it's loosest, straight away from the roof: for how hard and which way
+// it blows, seen from the tent
+float pushed(float side, float blow, vec2 way) { return blow * BILLOWS * (way.x * side + BREATHES * sin(air_time * 3000.0 * A_ROUND + side)); }
+// How high the ripples stand on the cloth. They are in its shade only: where one hid the next, seen at a flat angle, there was a
+// black line along it as around everything that's in front of something.
+float rippled(vec2 at, float blow, vec2 way) {
 	float down = clamp(at.x / TENT.x, 0.0, 1.0);
 	float loose = loose_at(at);
-	float ripple = sin(at.y * 4.5 * sign(way.y + 0.01) - air_time * 8.3 + down * 2.0) + 0.6 * sin(down * 7.0 - air_time * 11.0 + at.y * 1.7);
-	return loose * blow * (way.x * side * BILLOWS + ripple * RIPPLES * (0.4 + 0.6 * loose));
+	float ripple = sin(at.y * 4.5 * sign(way.y + 0.01) - air_time * 9511.0 * A_ROUND + down * 2.0) + 0.6 * sin(down * 7.0 - air_time * 12605.0 * A_ROUND + at.y * 1.7);
+	return loose * blow * ripple * RIPPLES * (0.4 + 0.6 * loose);
 }
+float billow(vec2 at, float side, float blow, vec2 way) { return loose_at(at) * pushed(side, blow, way) + rippled(at, blow, way); }
 // Which way a spot of the cloth faces as it bulges, in the world, for the light to show it. Its corners are too far apart for that:
 // the shade had their shape.
 vec3 bulged(vec3 faces) {
@@ -176,11 +182,11 @@ void vertex() {
 		} else if (kind == BACK_WALL) {
 			float up = clamp(VERTEX.y / TENT.y, 0.0, 1.0);
 			float loose = sin(up * PI) * max(0.0, 1.0 - abs(VERTEX.x) / max(TENT.x * (1.0 - up), 0.05));
-			blown.z = loose * blow * (way.y * BILLOWS + sin(VERTEX.y * 5.0 - air_time * 8.3 + VERTEX.x * 3.0) * RIPPLES);
+			blown.z = loose * pushed(1.0, blow, way.yx);
 		} else {
 			float side = sign(VERTEX.x);
 			vec2 at = vec2(abs(VERTEX.x), VERTEX.z);
-			float out_by = billow(at, side, blow, way);
+			float out_by = loose_at(at) * pushed(side, blow, way);
 			vec3 off = normalize(vec3(side * TENT.y, TENT.x, 0.0));
 			blown = off * out_by;
 			if (kind == LINE_TENT) behind = LINES_BEHIND * blow * sqrt(max(loose_at(at), 0.0));
