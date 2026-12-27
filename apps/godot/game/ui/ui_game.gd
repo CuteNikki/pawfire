@@ -22,7 +22,7 @@ func respawn() -> void: pass
 # --- Camps
 # Reads UiState.camps again
 func read_camps() -> void: pass
-func invite_to(code: String) -> String: return "https://pawfire.xyz/?camp=" + code
+func invite_to(code: String) -> String: return ServerAddress.LIVE + "/?camp=" + code
 # The player's own, see `mine` of the server: { about, sky, ... }. Null if they have none, or "unreachable".
 func read_own_camp() -> Variant: return null
 func change_own_camp(_details: Dictionary, _changes: Array) -> bool: return true
