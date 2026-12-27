@@ -1,4 +1,11 @@
-import type { Acquaintance, AskResult, BlockResult, FriendNews, FriendsAnswer } from '@campfire/shared';
+import {
+  readLooks,
+  type Acquaintance,
+  type AskResult,
+  type BlockResult,
+  type FriendNews,
+  type FriendsAnswer,
+} from '@campfire/shared';
 
 import { addAbout, addLine, isInMenu, useStore, whoIs, type Whispered } from './store';
 
@@ -49,7 +56,7 @@ export async function send(method: string, address: string, body?: unknown, head
       headers,
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
-    return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
+    return response.ok ? (JSON.parse(await response.text(), readLooks) as Record<string, unknown>) : null;
   } catch {
     return null;
   }

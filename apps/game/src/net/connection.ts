@@ -6,6 +6,7 @@ import {
   CLOSE_GONE,
   CLOSE_GUEST,
   CLOSE_KICKED,
+  readLooks,
   readMoves,
   type ClientEvent,
   type ServerEvent,
@@ -95,7 +96,7 @@ export class Connection implements Line {
     socket.addEventListener('message', (message) => {
       if (socket !== this.socket) return;
       const { data } = message as MessageEvent<string | ArrayBuffer>;
-      const event = typeof data === 'string' ? (JSON.parse(data) as ServerEvent) : readMoves(data);
+      const event = typeof data === 'string' ? (JSON.parse(data, readLooks) as ServerEvent) : readMoves(data);
       if (event.type === 'pong') {
         if (this.pingedAt !== null) this.lastDelay = performance.now() - this.pingedAt;
         this.pingedAt = null;

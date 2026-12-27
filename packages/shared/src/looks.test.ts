@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { parseLook, parseSavedLook, randomLook } from './looks';
+import { parseLook, parseSavedLook, randomLook, readLooks, type Look } from './looks';
 
 test('every random look is a valid one, with a pattern that shows', () => {
   for (let i = 0; i < 200; i++) {
@@ -10,11 +10,11 @@ test('every random look is a valid one, with a pattern that shows', () => {
   }
 });
 
-test('refuses parts that are missing or made up, and drops anything extra', () => {
+test('refuses what is no look, and drops anything extra', () => {
   const look = randomLook();
   expect(parseLook({ ...look, wings: true })).toEqual(look);
-  expect(parseLook({ ...look, coat: 'plaid' })).toBeNull();
   expect(parseLook({ ...look, eyes: undefined })).toBeNull();
+  expect(parseLook({ ...look, eyes: 5 })).toBeNull();
   expect(parseLook('cat')).toBeNull();
   expect(parseLook(null)).toBeNull();
 });
@@ -24,7 +24,46 @@ test('a game from before there were glasses can still join', () => {
   expect([glasses, glassesColor]).not.toContain(undefined);
   expect(parseLook(look)).toEqual({ ...look, glasses: 'none', glassesColor: 'coal' });
   expect(parseSavedLook(look)).toEqual({ ...look, glasses: 'none', glassesColor: 'coal' });
-  expect(parseLook({ ...look, glasses: 'monocle' })).toBeNull();
+});
+
+test('what a newer game made up only leaves out what is not known yet', () => {
+  const look = randomLook();
+  const newer = {
+    ...look,
+    species: 'yak',
+    hat: 'sombrero',
+    glasses: 'monocle',
+    clothes: 'kilt',
+    neck: 'tie',
+    hatPattern: 'plaid',
+  };
+  const known = {
+    ...look,
+    species: 'cat',
+    hat: 'none',
+    glasses: 'none',
+    clothes: 'none',
+    neck: 'none',
+    hatPattern: 'plain',
+  };
+  expect(parseLook(newer)).toEqual(known as Look);
+  // Or the account would be saved over as if it had nothing in it
+  expect(parseSavedLook(newer)).toEqual(known as Look);
+});
+
+test('every look in what a server says is one that can be drawn', () => {
+  const { glasses, glassesColor, ...before } = { ...randomLook(), hat: 'beanie' };
+  expect([glasses, glassesColor]).not.toContain(undefined);
+  const said = {
+    players: [{ look: before }, { look: { ...before, hat: 'sombrero' } }],
+    news: { look: null },
+    party: { members: [{ name: 'look', look: {} }] },
+  };
+  const heard = JSON.parse(JSON.stringify(said), readLooks) as typeof said;
+  const whole = { ...before, glasses: 'none', glassesColor: 'coal' };
+  expect(heard.players).toEqual([{ look: whole }, { look: { ...whole, hat: 'none' } }]);
+  expect(heard.news).toEqual({ look: null });
+  expect(parseLook(heard.party.members[0]?.look)).not.toBeNull();
 });
 
 test('a look saved before there were hats and clothes stays the same cat', () => {

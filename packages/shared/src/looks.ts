@@ -185,15 +185,31 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
 };
 const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 
-/** What came later. Looks from before then, and games that are still open from before then, don't have it. */
-const LATER = { glasses: 'none', glassesColor: 'coal' } as const satisfies Partial<Look>;
+/** What came later. Looks from before then, and games and servers from before then, don't have it. */
+const LATER: Partial<Look> = { glasses: 'none', glassesColor: 'coal' };
 
-/** Reads a look someone sent or saved, or returns null if any part of it isn't one of the options. */
+/**
+ * A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
+ * there wasn't yet. Everything that a server says goes through this, see `readLooks`.
+ */
+export const knownLook = (value: object): Look =>
+  Object.fromEntries(
+    PARTS.map((part) => {
+      const options: readonly unknown[] = OPTIONS[part];
+      const given = (value as Record<string, unknown>)[part];
+      return [part, options.includes(given) ? given : (LATER[part] ?? options[0])];
+    }),
+  ) as unknown as Look;
+
+/** For `JSON.parse`: has every look in what a server says be one that can be drawn. */
+export const readLooks = (key: string, value: unknown) =>
+  key === 'look' && typeof value === 'object' && value !== null ? knownLook(value) : value;
+
+/** Reads a look someone sent or saved, or returns null if it isn't one. What a newer game made only lacks what isn't known here. */
 export function parseLook(value: unknown): Look | null {
   if (typeof value !== 'object' || value === null) return null;
   const given: Record<string, unknown> = { ...LATER, ...value };
-  if (!PARTS.every((part) => (OPTIONS[part] as readonly unknown[]).includes(given[part]))) return null;
-  return Object.fromEntries(PARTS.map((part) => [part, given[part]])) as unknown as Look;
+  return PARTS.every((part) => typeof given[part] === 'string') ? knownLook(given) : null;
 }
 
 /** Whether two cats look just the same. */
