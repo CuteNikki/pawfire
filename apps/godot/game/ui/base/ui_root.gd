@@ -31,6 +31,8 @@ func _follow_setting(name: StringName) -> void: if name in [&"theme", &"text_siz
 # Whether the screen is mostly touched, as those of phones and tablets are, and not as those of some laptops
 static func _is_for_fingers() -> bool:
 	if Settings.is_phone(): return true
+	# Some browsers can be touched with a mouse only
+	if OS.has_feature("web"): return true if JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches") else false
 	const LARGEST_TABLET := 1100.0
 	var screen := Vector2(DisplayServer.screen_get_size()) / DisplayServer.screen_get_scale()
 	return DisplayServer.is_touchscreen_available() and minf(screen.x, screen.y) < LARGEST_TABLET

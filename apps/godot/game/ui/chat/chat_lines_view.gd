@@ -82,15 +82,14 @@ static func in_world(group: Dictionary, width: float) -> Dictionary:
 			LookPicture.of(first.who.look, FACE) if first.who else H.of(Control, { &"custom_minimum_size": Vector2(FACE, 0) }),
 			H.panel({ error = &"BubbleWarning", news = &"News" }.get(first.tone, &"BubbleNote"), H.column([H.label(first.title, &"Bold", { &"theme_override_colors/font_color": Ui.color(ink) }) if first.title else null, note], 0)),
 		], GAP))
-	var circle: Dictionary = CIRCLES.get(first.tone, {})
 	var face := LookPicture.of(first.from.look, FACE)
 	face[&"set"][&"size_flags_vertical"] = 0 if is_top else Control.SIZE_SHRINK_END
 	return H.keyed(group.key, H.row([
 		face,
-		H.column(group.lines.map(func(line: Dictionary) -> Dictionary:
-			return H.keyed(line.key, H.panel(circle.get("bubble", &"Bubble"), H.column([
-				_name(line) if line == first else null,
-				rich(words_of(line.parts), _plain(line.parts), width - FACE - GAP - 28, &"Chat"),
-			], 0), { &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN }))
-		), 2),
+		H.column(group.lines.map(_bubble.bind(first, width - FACE - GAP - 28)), 2),
 	], GAP))
+
+static func _bubble(line: Dictionary, first: Dictionary, width: float) -> Dictionary:
+	var kind: StringName = CIRCLES[line.tone].bubble if CIRCLES.has(line.tone) else &"Bubble"
+	var inner := [_name(line) if line == first else null, rich(words_of(line.parts), _plain(line.parts), width, &"Chat")]
+	return H.keyed(line.key, H.panel(kind, H.column(inner, 0), { &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN }))
