@@ -170,7 +170,7 @@ func update(seconds: float, player: Vector3, camera: Camera3D) -> void:
 	var eye := camera.global_position
 	var weathers := weather_now
 	daylight.update(hour, seconds, weathers.overcast, weathers.gloom, weathers.flash)
-	sun.follow(daylight.source, player, camera, seconds)
+	sun.follow(daylight.source, player, camera)
 	# Not before the last of the sunset is gone
 	var shown := 0.0
 	if aurora == "always": shown = 1.0

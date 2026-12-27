@@ -6,7 +6,7 @@ extends DirectionalLight3D
 
 # How far around the player there are shadows, in metres, and how much closer the fine ones end
 const REACH := 26.0
-const FINER := 4.0
+const FINER := 8.0
 const DISTANCES := { near = 0.6, usual = 1.0, far = 1.7 }
 # With fewer pixels to them, simple ones would be too coarse all the way
 const SIMPLE_REACH := 0.7
@@ -16,17 +16,20 @@ const PIXELS := { "static": 4096, "simple": 2048, "fine": 4096 }
 const MOVING := 1 << 19
 # The camera goes closer and further away. Splits only follow in steps this large, as shadows shimmer with every change.
 const STEP := 1.25
-# It only turns every so many seconds, as it does so too slowly to be seen, but edges shimmer all the time it does
-const TURNS := 0.25
+# Edges shimmer all the time it turns, so it only does once the shadow of something `TALL` moved on by `MOVED`, both in metres: now
+# and then at noon, and with every frame while the sun is low
+const TALL := 6.0
+const MOVED := 0.02
 # Shadows get weaker from this part of the way on
 const FADES := 0.85
 # Only far sides cast shadows, so those are moved towards the sun: shadows touch what they are of, and dark sides have no stripes
 const BIAS := -0.3
-const NORMAL_BIAS := 2.0
+const NORMAL_BIAS := 0.6
 
 var reach := REACH
 var kind := ""
-var age := INF
+# Where the shadow of something 1 m tall ended when it last turned
+var tip := Vector2.INF
 
 func _init() -> void:
 	directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -39,7 +42,7 @@ func _init() -> void:
 
 func set_kind(shadows: String, distance: String) -> void:
 	kind = shadows
-	age = INF
+	tip = Vector2.INF
 	reach = REACH * DISTANCES[distance] * (SIMPLE_REACH if shadows == "simple" else 1.0)
 	shadow_enabled = shadows != "off"
 	if not shadow_enabled: return
@@ -50,11 +53,11 @@ func set_kind(shadows: String, distance: String) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
 
 # `way` is that to the sun, and `player` who they are around
-func follow(way: Vector3, player: Vector3, camera: Camera3D, seconds: float) -> void:
+func follow(way: Vector3, player: Vector3, camera: Camera3D) -> void:
 	if not shadow_enabled: return
-	age += seconds
-	if age >= TURNS:
-		age = 0.0
+	var next := Vector2(way.x, way.z) / maxf(way.y, 0.01)
+	if not tip.is_finite() or next.distance_to(tip) * TALL >= MOVED:
+		tip = next
 		# On its side: its finer pixels go along with the light, where shadows are drawn out on the ground
 		global_basis = Basis.looking_at(-way, Vector3.UP) * Basis(Vector3.BACK, PI / 2)
 	var away := camera.global_position.distance_to(player)
