@@ -199,6 +199,7 @@ describe.skipIf(!url)('camps in the database', () => {
     expect(await get('/api/camps/mine', ben)).toMatchObject({
       camp: { code, players: 1 },
       sky: { season: { moves: false } },
+      hasTeam: true,
     });
     expect((await put({ changes: [] }, {})).status).toBe(401);
     expect((await put({ changes: [] }, { Account: ben, Origin: 'http://elsewhere.test' })).status).toBe(403);

@@ -128,7 +128,7 @@ export class Camps {
     const camp = code ? await this.find(code) : null;
     if (!camp) return null;
     camp.change(details, changes);
-    return { camp: listingOf(camp), sky: camp.savedSky(), now: Date.now() };
+    return { camp: listingOf(camp), sky: camp.savedSky(), now: Date.now(), hasTeam: true };
   }
 
   /** Makes someone's camp, with the sky they want. Null if they have one already. */

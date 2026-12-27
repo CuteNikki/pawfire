@@ -48,7 +48,7 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
   const problem = <Problem>{failed ? "That didn't work. Check your connection and try again." : null}</Problem>;
   if (own === null) return <NewCamp onMade={onJoin} />;
   if (!own) return failed ? problem : <div className='min-h-0 flex-1 animate-pulse rounded-lg bg-muted' />;
-  const { camp, sky } = own;
+  const { camp, sky, hasTeam } = own;
   const change = ({ name, isPublic, accountsOnly, voice, size, tags, island, seed }: Details) => {
     const details = { name, isPublic, accountsOnly, voice, size, tags, island, seed };
     setOwn((before) => before && { ...before, camp: { ...before.camp, ...details } });
@@ -98,12 +98,12 @@ export function OwnCamp({ onJoin }: { onJoin: (target: Target | null) => void })
             name: 'People',
             content: (
               <>
-                <CampModerators camp={OWN_CAMP} name={camp.name} isHere={false} />
+                {hasTeam && <CampModerators camp={OWN_CAMP} name={camp.name} isHere={false} />}
                 <KeptOutList camp={OWN_CAMP} />
               </>
             ),
           },
-          { name: 'History', content: <CampHistory camp={OWN_CAMP} /> },
+          ...(hasTeam ? [{ name: 'History', content: <CampHistory camp={OWN_CAMP} /> }] : []),
         ]}
       />
       {problem}
