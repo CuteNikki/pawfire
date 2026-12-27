@@ -93,5 +93,6 @@ static func _hits(
 	if snowballs.up_to == &'top': return &'solid' if y < top else &''
 	# Through the cloth or the planks, from either side
 	var last := Surfaces.top_of(prop, before_x, before_z)
-	if last == -INF: return &'solid' if y < top and y > top - EDGE else &''
-	return &'solid' if (before_y < last) != (y < top) else &''
+	var under := Surfaces.underside_of(prop, x, z)
+	if last == -INF: return &'solid' if y < top and y > minf(under, top - EDGE) else &''
+	return &'solid' if (y >= under if before_y < last else y < top) else &''
