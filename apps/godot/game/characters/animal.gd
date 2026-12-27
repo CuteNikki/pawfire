@@ -57,6 +57,9 @@ const SOLES := 0.022
 const STAND := GAP - SOLES
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
+## The layer of characters. Fires and lamps leave it out of their `light_cull_mask`, as `game/light.gdshaderinc` has their light on
+## characters already: Godot would draw them once more for each, and with their own shadows on them.
+const IS_ONE := 1 << 3
 ## The layer of whoever has a lantern or torch. A lamp needs it left out of its `shadow_caster_mask`: so close to it, they would keep
 ## its light off half of everything around them, and off themselves.
 const HAS_LIGHT := 1 << 2
@@ -182,7 +185,7 @@ var has_lamp := false:
 	set(value):
 		if value == has_lamp: return
 		has_lamp = value
-		_mesh.layers = HAS_LIGHT if value else 1
+		_mesh.layers = HAS_LIGHT if value else IS_ONE
 var has_floatie := false:
 	set(on):
 		has_floatie = on
@@ -310,6 +313,7 @@ func _init(first_look: Dictionary) -> void:
 	_face = Face.new(_paint)
 	_paint.next_pass = line() if has_lines else null
 	_mesh.material_override = _paint
+	_mesh.layers = IS_ONE
 	# Around it in any pose. Without it that would be worked out anew for every one.
 	_mesh.custom_aabb = AABB(Vector3(-1.4, -0.9, -1.4), Vector3(2.8, 2.9, 2.8))
 	add_child(_skeleton)

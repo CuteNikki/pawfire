@@ -106,6 +106,7 @@ func _init() -> void:
 		light.omni_range = (FIRE_REACH if light == fire_light else LAMP_REACH) * MARGIN
 		light.light_specular = 0
 		light.shadow_enabled = true
+		light.light_cull_mask = ~(Animal.IS_ONE | Animal.HAS_LIGHT)
 		light.shadow_caster_mask = ~Crowd.SUN_ONLY if light == fire_light else ~(Crowd.SUN_ONLY | Animal.HAS_LIGHT)
 		light.shadow_normal_bias = 1.0
 		light.shadow_bias = 0.05
@@ -152,7 +153,9 @@ func update(seconds: float, eyes: Vector3) -> void:
 		fire_light.position = at
 		fire_light.shadow_opacity = shadows
 		_tell("fire", at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
-	elif fire_bright > 0: in_picture = _put(in_picture, at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
+	else:
+		RenderingServer.global_shader_parameter_set("fire_light", Vector4.ZERO)
+		if fire_bright > 0: in_picture = _put(in_picture, at, FIRE_REACH, fire_color * fire_bright, FIRE_FADES)
 	# Lamps, and the other fires, which only shine like one
 	var shining: Array[Glow] = []
 	var far := {}
@@ -190,6 +193,7 @@ func update(seconds: float, eyes: Vector3) -> void:
 			lamp_light.omni_range = lamp.reach * MARGIN
 			_tell("lamp", lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
 		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
+	if not lamp_light.visible: RenderingServer.global_shader_parameter_set("lamp_light", Vector4.ZERO)
 	if in_picture: picture.update(_image())
 	if in_picture != shown_count:
 		shown_count = in_picture

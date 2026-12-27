@@ -9,7 +9,8 @@
 // A shader sets `paint`, and `glow`, `shade` and so on if it needs them, after `BEGIN`, and
 // has `LIGHT_UP` in `light()`. All colors in here are linear, but those of
 // `source_color` uniforms and pictures aren't in this renderer: they take `linear()`.
-// With `#define SOFT` before it, it's for characters: a softer edge, a line of light along the top, and no shadows of their own.
+// With `#define SOFT` before it, it's for characters: a softer edge, a line of light along the top, and only shadows from the
+// sun on them, but none of their own.
 // With `#define LAMBERT`, light gets weaker evenly the more something turns away from it, instead of in steps: the ground,
 // grass, and what lies on the ground.
 
@@ -143,6 +144,10 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
 	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);
+#ifdef SOFT
+	// The two with shadows as well, which only the sun has on characters: they aren't drawn again for each
+	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal);
+#endif
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
 		vec3 fire = of_lamp(fire_at, fire_light, normal);

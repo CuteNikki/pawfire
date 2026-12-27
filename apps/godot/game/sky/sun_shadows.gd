@@ -43,7 +43,7 @@ func set_kind(shadows: String, distance: String) -> void:
 	reach = REACH * DISTANCES[distance] * (SIMPLE_REACH if shadows == "simple" else 1.0)
 	shadow_enabled = shadows != "off"
 	if not shadow_enabled: return
-	shadow_caster_mask = 0xffffffff & ~MOVING if shadows == "static" else 0xffffffff
+	shadow_caster_mask = 0xffffffff & ~(MOVING | Animal.IS_ONE | Animal.HAS_LIGHT) if shadows == "static" else 0xffffffff
 	# A millimetre is fine enough for how deep they are, and it's half of the memory
 	RenderingServer.directional_shadow_atlas_set_size(PIXELS[shadows], true)
 	var soft := RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if shadows == "simple" else RenderingServer.SHADOW_QUALITY_SOFT_LOW
