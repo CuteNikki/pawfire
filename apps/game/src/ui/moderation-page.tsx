@@ -283,7 +283,11 @@ function Tools({ found: { moderators }, session, run }: ListProps) {
         </Rows>
       ) : (
         <Rows list>
-          <Nobody>Being invisible, flying and telling everyone something work once you are at a camp.</Nobody>
+          <Nobody>
+            {isDeveloper
+              ? 'Being invisible, flying and telling everyone something work once you are at a camp.'
+              : 'Being invisible and flying work once you are at a camp.'}
+          </Nobody>
         </Rows>
       )}
       {isDeveloper && (
