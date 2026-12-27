@@ -166,8 +166,6 @@ func fit_on_small_phones() -> void:
 	for page: Array in [["Players"], ["History"], ["Tools", "Add a game moderator"]]:
 		for step: String in page: await press(step, scene)
 		for field: UiField in scene.find_children("*", "UiField", true, false):
-			# Beside a button there's less room, and its name is above it
-			if field.accessibility_name == "Tell everyone who plays": continue
 			var room := field.size.x - field.get_theme_stylebox(&"normal").get_minimum_size().x
 			var wide := field.get_theme_font(&"font").get_string_size(field.placeholder_text, HORIZONTAL_ALIGNMENT_LEFT, -1, field.get_theme_font_size(&"font_size")).x
 			is_true(wide <= room, "'%s' fits: %.0f of %.0f" % [field.placeholder_text, wide, room])

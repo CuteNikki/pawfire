@@ -165,7 +165,7 @@ func _tools() -> Array:
 			Rows.switch_row("Fly" if is_touch else "Fly (%s)" % key.call(&"fly"), state.ghost.flying, Ui.game.set_flying,
 				"While flying, every tap on the jump button lifts you. Nothing is in your way." if is_touch else "While flying, %s goes up and %s down, and %s is faster. Nothing is in your way." % [key.call(&"jump"), key.call(&"sink"), key.call(&"run")]),
 			Rows.wide_row("Tell everyone who plays", H.row([
-				H.of(UiField, { &"shown": _announced, &"max_length": Protocol.MAX_CHAT_LENGTH, &"placeholder_text": "The game restarts in 5 minutes", &"accessibility_name": "Tell everyone who plays" }, null, { &"typed": type, &"sent": _announce }),
+				H.of(UiField, { &"shown": _announced, &"max_length": Protocol.MAX_CHAT_LENGTH, &"placeholder_text": "Back in 5 minutes", &"accessibility_name": "Tell everyone who plays" }, null, { &"typed": type, &"sent": _announce }),
 				People.short("Send", _announce, not _announced.strip_edges()),
 			])) if is_developer else null,
 		]) if _is_at_camp() else Rows.group("", [People.nobody("Being invisible, flying and telling everyone something work once you are at a camp.")]),
