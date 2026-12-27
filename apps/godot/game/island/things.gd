@@ -254,9 +254,14 @@ func _show_fire(i: int) -> void:
 	flames.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(fire.glow, 0.0001)), foot))
 
 
+# How high flames burn in rain and snow, as a share of their height
+static func flames_height(in_rain: float, in_snow: float) -> float:
+	return 1.0 - maxf(in_rain * LOWER_IN_RAIN, in_snow * LOWER_IN_SNOW)
+
+
 # What rain and snow do to the flames
 func _fall_into_fires() -> void:
-	var height := 1.0 - maxf(rain * LOWER_IN_RAIN, snow * LOWER_IN_SNOW)
+	var height := flames_height(rain, snow)
 	if height != _height:
 		_height = height
 		_flames_paint.set_shader_parameter(&"height", height)
