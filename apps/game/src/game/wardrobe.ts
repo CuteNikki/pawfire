@@ -322,6 +322,8 @@ function hatOf(hat: Exclude<Hat, 'none'>, species: Species) {
 }
 
 interface Garment {
+  /** What there's no fur to see of, on the body and on an arm, as solid shapes. */
+  covers: { body: Field; arm?: Field };
   body: () => THREE.BufferGeometry[];
   /** On an arm that hangs down from its shoulder. */
   sleeve?: () => THREE.BufferGeometry[];
@@ -344,37 +346,47 @@ const button = (x: number, y: number, by: number, wide = 0.015) =>
 /** Where clothes end at the neck, just inside the neckwear. */
 const COLLAR = 0.5;
 
+const SHIRT = between(grow(BODY, 0.018), 0.185, COLLAR);
+const SHIRT_SLEEVE = between(grow(ARM, 0.018), -0.085, 0.1);
+const SWEATER = between(grow(BODY, 0.026), 0.18, COLLAR);
+const SWEATER_SLEEVE = between(grow(ARM, 0.022), -0.165, 0.1);
+/** How far a raincoat stands off: wider and wider towards the bottom. */
+const wide = (y: number) => 0.022 + max(0, 0.38 - y) * 0.17;
+const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95, 0.125, COLLAR);
+const RAINCOAT_SLEEVE = between((x, y, z) => ARM(x, y, z) - 0.02 + min(0, y) * 0.06, -0.175, 0.1);
+const TROUSERS = between(grow(BODY, 0.018), 0.098, 0.335);
+
 const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   shirt: {
+    covers: { body: SHIRT, arm: SHIRT_SLEEVE },
     body: () => [
-      piece(sculptGarment(between(grow(BODY, 0.018), 0.185, COLLAR)), 'printed'),
+      piece(sculptGarment(SHIRT), 'printed'),
       piece(sculptGarment(ring([0, 0.472, 0.004], [0.134, 0.132], 0.014)), 'mark'),
     ],
     sleeve: () => [
-      piece(sculptSleeve(between(grow(ARM, 0.018), -0.085, 0.1)), 'printed'),
+      piece(sculptSleeve(SHIRT_SLEEVE), 'printed'),
       piece(sculptSleeve(between(grow(ARM, 0.025), -0.1, -0.066)), 'mark'),
     ],
   },
   sweater: {
+    covers: { body: SWEATER, arm: SWEATER_SLEEVE },
     body: () => [
-      piece(sculptGarment(between(grow(BODY, 0.026), 0.18, COLLAR)), 'printed'),
+      piece(sculptGarment(SWEATER), 'printed'),
       piece(sculptGarment(between(grow(BODY, 0.033), 0.165, 0.205)), 'dark'),
       piece(sculptGarment(ring([0, 0.468, 0.004], [0.142, 0.138], 0.024)), 'dark'),
     ],
     sleeve: () => [
-      piece(sculptSleeve(between(grow(ARM, 0.022), -0.165, 0.1)), 'printed'),
+      piece(sculptSleeve(SWEATER_SLEEVE), 'printed'),
       piece(sculptSleeve(between(grow(ARM, 0.031), -0.185, -0.14)), 'dark'),
     ],
   },
   raincoat: {
+    covers: { body: RAINCOAT, arm: RAINCOAT_SLEEVE },
     body: () => {
-      // Wider and wider towards the bottom
-      const wide = (y: number) => 0.022 + max(0, 0.38 - y) * 0.17;
-      const coat = between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95, 0.125, COLLAR);
-      const more = (by: number, ...only: Field[]) => keep(grow(coat, by), ...only);
+      const more = (by: number, ...only: Field[]) => keep(grow(RAINCOAT, by), ...only);
       const front: Field = (_, __, z) => 0.02 - z;
       return [
-        piece(sculptGarment(coat), 'printed'),
+        piece(sculptGarment(RAINCOAT), 'printed'),
         // The hood hangs down its back
         piece(
           sculptGarment(
@@ -410,11 +422,12 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       ];
     },
     sleeve: () => [
-      piece(sculptSleeve(between((x, y, z) => ARM(x, y, z) - 0.02 + min(0, y) * 0.06, -0.175, 0.1)), 'printed'),
+      piece(sculptSleeve(RAINCOAT_SLEEVE), 'printed'),
       piece(sculptSleeve(between((x, y, z) => ARM(x, y, z) - 0.028 + min(0, y) * 0.06, -0.19, -0.155)), 'dark'),
     ],
   },
   overalls: {
+    covers: { body: TROUSERS },
     body: () => {
       const front: Field = (_, __, z) => 0.02 - z;
       const bib = keep(
@@ -437,7 +450,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         (_, y) => abs(y - 0.355) - 0.03,
       );
       return [
-        piece(sculptGarment(join(0.004, between(grow(BODY, 0.018), 0.098, 0.335), bib)), 'printed'),
+        piece(sculptGarment(join(0.004, TROUSERS, bib)), 'printed'),
         piece(sculptGarment(straps, 0.0105), 'dark'),
         patch(sculptGarment(pocket, 0.0105)),
         piece(sculptGarment(between(grow(BODY, 0.028), 0.082, 0.118)), 'mark'),
@@ -451,6 +464,8 @@ export const hatShape = (hat: Exclude<Hat, 'none'>, species: Species) =>
   once(hatName(hat, species), () => mergeGeometries(hatOf(hat, species).pieces()));
 export const garmentShape = (kind: Exclude<Clothes, 'none'>) =>
   once(kind, () => bendWithBody(mergeGeometries(GARMENTS[kind].body())));
+/** What clothes hide of whoever wears them, for the converter to leave out. */
+export const coveredBy = (kind: Exclude<Clothes, 'none'>) => GARMENTS[kind].covers;
 export function sleeveShape(kind: Exclude<Clothes, 'none'>) {
   const { sleeve } = GARMENTS[kind];
   return sleeve ? once(`${kind} sleeve`, () => stretchable(mergeGeometries(sleeve()))) : null;
