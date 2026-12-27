@@ -304,6 +304,12 @@ func _open(called: String) -> bool:
 func _shut() -> void: AudioServer.set_input_device_active(false)
 func _frames() -> PackedVector2Array: return AudioServer.get_input_frames(AudioServer.get_input_frames_available())
 
+# Those there were when it last looked
+var _listed := PackedStringArray()
+
 func _find_devices() -> void:
-	devices.clear()
-	for called in AudioServer.get_input_device_list(): if called != "Default": devices.append({ id = called, name = called })
+	var there := AudioServer.get_input_device_list()
+	# Finding out their names takes a moment
+	if there == _listed: return
+	_listed = there
+	devices.assign(MicrophoneNames.of(Array(there).filter(func(called: String) -> bool: return called != "Default")))
