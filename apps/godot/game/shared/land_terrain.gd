@@ -28,6 +28,8 @@ var _deep: PackedByteArray
 ## What is deep, but not a part of the open sea.
 var _cut_off := PackedInt32Array()
 var _scratch: PackedFloat32Array = [0.0]
+## As high as the seabed is, with half of the digits.
+var _seabed: PackedFloat32Array
 
 
 func _init(its_beach: LandBeach) -> void:
@@ -40,6 +42,39 @@ func _work_out(column: int, row: int) -> float:
 	var own := shallows(beach.corner(row * side + column))
 	if own > -FILLED: return own
 	return own if open[((row + 1) >> 1) * metres + ((column + 1) >> 1)] else -FILLED
+
+
+## The same as for any field, but most of the sea is nothing but its bed, whose height is known.
+func finish_row(row: int) -> void:
+	var cells := LandCoast.BLOCK_CELLS
+	var blocks := beach.coast._blocks
+	var is_last := row == blocks - 1
+	if _seabed.is_empty():
+		_seabed.resize(cells + 1)
+		_seabed.fill(shallows(Land.SEABED))
+	for block_column in blocks:
+		var wide := cells + 1 if block_column == blocks - 1 else cells
+		var first_row := row * cells
+		var first := block_column * cells
+		var is_seabed := beach.is_seabed(row * blocks + block_column) and _is_all_open(row, block_column)
+		if not is_seabed and beach.is_coast_needed(row * blocks + block_column):
+			beach.coast.finish_block(row * blocks + block_column)
+		for at_row in range(first_row, first_row + cells + (1 if is_last else 0)):
+			var begin := at_row * side + first
+			if is_seabed:
+				for i in range(begin, begin + wide): values[i] = _seabed[0]
+				continue
+			for i in range(begin, begin + wide):
+				if is_nan(values[i]): values[i] = _work_out(i - at_row * side, at_row)
+
+
+## Whether all of a square belongs to the open sea.
+func _is_all_open(row: int, column: int) -> bool:
+	for at_row in range(row * METRES, row * METRES + METRES + 1):
+		var begin := at_row * metres + column * METRES
+		var closed := open.find(0, begin)
+		if closed >= 0 and closed <= begin + METRES: return false
+	return true
 
 
 ## What becomes of the beach under water.
@@ -57,12 +92,14 @@ func _is_deep(height: float) -> bool:
 
 
 ## Finds the open sea, before there are hills.
-func find_sea() -> void:
+## `breathe` may let frames pass meanwhile.
+func find_sea(breathe: Callable) -> void:
 	var coast := beach.coast
 	var deep := PackedByteArray()
 	deep.resize(metres * metres)
 	var blocks := coast._blocks
 	for block in blocks * blocks:
+		if block % blocks == 0: await breathe.call()
 		if coast.high(block) < LandBeach.NEVER_DEEP: continue
 		var first_row := block / blocks * METRES
 		var first_column := block % blocks * METRES

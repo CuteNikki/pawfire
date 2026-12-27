@@ -14,7 +14,16 @@ const LUMPS := 4.6
 ## Where ways and clearings meet, their edges run into each other over this many metres.
 const MEETS := 1.6
 
+## Nobody sees how far it is to bare ground if it's more than that, in metres.
+const SEEN := 3.0
+## Its picture has every so many corners.
+const EVERY := 2
+const SEEN_WAY := SEEN + (BEND + WIDTH) / 2 + MEETS / 4
+
 var paths: LandPaths
+## Every other of its corners for a picture of it, `picture_side` in a row: those that are further away than `SEEN`, or in the sea, only have about that.
+var picture: PackedFloat32Array
+var picture_side: int
 ## The clearings: x, z, how far they reach, how wide their lumps are, and how far they can reach at most.
 var _camps := PackedFloat64Array()
 var _lumps: Array[LandNoise] = []
@@ -62,3 +71,32 @@ func _work_out(column: int, row: int) -> float:
 	if is_inf(camp): return way
 	var apart := maxf(0, 1 - absf(way - camp) / MEETS)
 	return minf(way, camp) - (apart * apart * MEETS) / 4
+
+
+## Works out one row of the picture's squares of `LandCoast.BLOCK`, where the ground is higher than `above`.
+func paint_row(row: int, heights: PackedFloat32Array, above: float) -> void:
+	if picture.is_empty():
+		picture_side = (side - 1) / EVERY + 1
+		picture.resize(picture_side * picture_side)
+		picture.fill(SEEN)
+	var cells := LandCoast.BLOCK_CELLS
+	var blocks := paths._blocks
+	var z := (row + 0.5) * LandCoast.BLOCK - half
+	for block_column in blocks:
+		var x := (block_column + 0.5) * LandCoast.BLOCK - half
+		var is_by_camp := _is_by_camp(x, z)
+		if not is_by_camp and paths.low(row * blocks + block_column) >= SEEN_WAY: continue
+		for at_row in range(row * cells, row * cells + cells, EVERY):
+			for column in range(block_column * cells, block_column * cells + cells, EVERY):
+				var i := at_row * side + column
+				if heights[i] < above: continue
+				if is_by_camp or paths.corner(i) < SEEN_WAY:
+					picture[at_row / EVERY * picture_side + column / EVERY] = minf(SEEN, corner(i))
+
+
+## Whether any bare ground of a camp may be seen in the square with its middle at a spot.
+func _is_by_camp(x: float, z: float) -> bool:
+	var reach := LandCoast.BLOCK_REACH + SEEN + MEETS / 4
+	for k in range(0, _camps.size(), 5):
+		if Exact.hypot(x - _camps[k], z - _camps[k + 1]) < _camps[k + 4] + reach: return true
+	return false
