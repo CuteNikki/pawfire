@@ -14,6 +14,8 @@ const DROPS_FROM := Vector2(1.0, 1.5)
 # How strong northern lights have to be, and how dark it is for fireworks, from 0 to 1
 const AURORA_SEEN := 0.3
 const FIREWORKS_SEEN := 0.4
+# How thick the haze may be to still see anything of either, from 0 to 1
+const HAZE := 0.5
 # It takes a rocket so many turns to be seen, and there's one in one of those before that
 const ROCKETS_AFTER := 2
 const ROCKETS_BACK := 6
@@ -64,10 +66,11 @@ func update(seconds: float, now: float, weather: Dictionary, decorations: Decora
 		_party = decorations.party
 		_ghosts = null
 		if decorations.party: for one: Node in decorations.party.moving: if one is Ghosts: _ghosts = one
+	var is_clear := _heaven.weather_now.haze < HAZE
 	_show(&"ghost", _ghosts != null and _ghosts.visible, _find_ghost)
 	_show(&"butterfly", _creatures != null and _creatures.are_shown, _find_butterfly)
-	_show(&"fireworks", _heaven.fireworks != null and _heaven.dark > FIREWORKS_SEEN, _find_rocket)
-	_show(&"aurora", _heaven.curtains.strength > AURORA_SEEN, _find_aurora)
+	_show(&"fireworks", _heaven.fireworks != null and _heaven.dark > FIREWORKS_SEEN and is_clear, _find_rocket)
+	_show(&"aurora", _heaven.curtains.strength > AURORA_SEEN and is_clear, _find_aurora)
 
 
 func _show(kind: StringName, is_there: bool, find: Callable) -> void:

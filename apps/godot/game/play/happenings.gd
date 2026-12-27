@@ -83,7 +83,8 @@ class Recent:
 
 # What goes on right now, by kind
 var shows: Dictionary[StringName, Callable] = {}
-var _reactions: Dictionary[String, Reaction] = {}
+# All of theirs that are still to come or go on
+var _reactions: Dictionary[String, Array] = {}
 var _recent: Array[Recent] = []
 # In which of its turns someone is for each of the shows, and how much sooner theirs begin than those of others
 var _turns: Dictionary[String, Dictionary] = {}
@@ -104,16 +105,23 @@ func forget(id: String) -> void:
 	_turns.erase(id)
 	_sooner.erase(id)
 
-# What someone does about something right now, or null
+# What someone does about something right now, or null. Of two at once it's the one that matters more, or began earlier, and nobody
+# gets back to the other one: that doesn't depend on which of them was known first, which may differ from screen to screen.
 func of(id: String, now: float) -> Reaction:
-	var its: Reaction = _reactions.get(id)
-	if not its or now < its.from: return null
-	if now < its.until: return its
-	_reactions.erase(id)
-	return null
+	var all: Array = _reactions.get(id, [])
+	if not all: return null
+	var its: Reaction = null
+	var others := 0
+	for one: Reaction in all:
+		if now < one.from: continue
+		others += 1
+		if now < one.until and (not its or one.weight > its.weight or (one.weight == its.weight and one.from < its.from)): its = one
+	if others > int(its != null): _reactions[id] = all.filter(func(one: Reaction) -> bool: return now < one.from or one == its)
+	return its
 
 # Whoever has something else to do is done with it, unless it's still to come
-func drop(id: String, now: float) -> void: if of(id, now): _reactions.erase(id)
+func drop(id: String, now: float) -> void:
+	if of(id, now): _reactions[id] = _reactions[id].filter(func(one: Reaction) -> bool: return now < one.from)
 
 # Now and then is enough: everything begins a moment after it's known
 func update(now: float, people: Dictionary) -> void:
@@ -149,8 +157,6 @@ func _look_up(kind: StringName, id: String, one: Avatar, turn: int, begins: floa
 
 func _decide(kind: StringName, key: String, id: String, one: Avatar, from: float, find: Callable) -> void:
 	var way: Dictionary = KINDS[kind]
-	var before: Reaction = _reactions.get(id)
-	if before and before.until > from and before.weight >= way.weight: return
 	var share: float = way.share
 	if way.far < INF:
 		var at: Variant = find.call(one)
@@ -171,6 +177,6 @@ func _decide(kind: StringName, key: String, id: String, one: Avatar, from: float
 		its.feeling = one_way[2]
 		left -= one_way[0]
 		if left < 0.0: break
-	_reactions[id] = its
+	_reactions.get_or_add(id, []).append(its)
 
 static func _pick(limits: Vector2, about: Array) -> float: return lerpf(limits.x, limits.y, Rounds.chance_of(about))
