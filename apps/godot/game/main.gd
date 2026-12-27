@@ -105,4 +105,6 @@ func _follow_setting(setting: StringName) -> void:
 			var is_scaled := get_viewport().scaling_3d_scale != 1.0
 			if world.scene and is_scaled != (Settings.picture_scale() != 1.0): await BrowserPage.prepare_shaders(world.season_seen())
 			get_viewport().scaling_3d_scale = Settings.picture_scale()
+			# Shapes may be off by as much as a pixel, and these are bigger
+			get_viewport().mesh_lod_threshold = 1.0 / minf(1.0, Settings.picture_scale())
 			world.fineness = Settings.pixel_density() * Settings.picture_scale()

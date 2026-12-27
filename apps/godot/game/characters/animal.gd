@@ -122,10 +122,11 @@ const LEANING: Array[StringName] = [&"hungry", &"hopeful"]
 ## One for every way to jump.
 static var JUMP_FACES := [[&"wide", &"oh"], [&"happy", &"grin"], [&"open", &"grin"], [&"stars", &"laugh"], [&"wide", &"grin"]]
 
-## How far away the shapes of a level begin, in metres on a usual screen, and which files they are. The last one
-## has no lines anymore.
-const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0, 34.0]
-const LEVELS_FILE: Array[int] = [0, 0, 1, 2, 2]
+## How far away the shapes of a level begin, in metres on a usual screen, and which files they are.
+const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0]
+const LEVELS_FILE: Array[int] = [0, 0, 1, 2]
+## From here on it has no lines anymore.
+const LINES_END := 34.0
 ## How much closer someone has to come again for more, for nobody to go back and forth, and how much closer all of this is in
 ## a crowd.
 const LINGERS := 0.9
@@ -141,6 +142,8 @@ const FAR_CROWDED := 7.0
 ## How much of the world a pixel covers a metre away from the camera, on a usual screen 1080 pixels high, and on this one.
 static var usual_pixel := 2.0 * tan(deg_to_rad(50.0 / 2.0)) / 1080.0
 static var pixel := usual_pixel
+## How many are drawn for each of them along one side: fewer than one where the picture is only enlarged to that size.
+static var fineness := 1.0
 ## Whether there are lines around everything.
 static var has_lines := true
 
@@ -226,6 +229,7 @@ var _skin: Skin
 var _paint := ShaderMaterial.new()
 var _key := ""
 var _level := 0
+var _is_plain := false
 var _wanted_key := ""
 var _caster_key := ""
 var _wanted_caster := ""
@@ -483,7 +487,10 @@ func _set_paint() -> void:
 
 ## Leaves out what can't be seen from this far away, in metres.
 func set_distance(distance: float, crowded: bool) -> void:
-	var away := distance * maxf(1.0, pixel / usual_pixel) / (CROWDED if crowded else 1.0)
+	var away := distance / (CROWDED if crowded else 1.0)
+	_is_plain = away * maxf(1.0, pixel / usual_pixel) > LINES_END * (LINGERS if _is_plain else 1.0)
+	# Bigger pixels hide more of a shape, also those that are only drawn that big
+	away *= maxf(1.0, pixel / minf(1.0, fineness) / usual_pixel)
 	var level := _level_at(away)
 	if level < _level: level = mini(_level, _level_at(away / LINGERS))
 	var far := distance > (FAR_CROWDED if crowded else FAR) * (LINGERS if is_far else 1.0)
@@ -492,7 +499,7 @@ func set_distance(distance: float, crowded: bool) -> void:
 		is_far = far
 		_want_shapes()
 		_cast()
-	_paint.next_pass = line() if has_lines and _level < LEVELS_FROM.size() - 1 else null
+	_paint.next_pass = line() if has_lines and not _is_plain else null
 	if _key != _wanted_key or _caster_key != _wanted_caster: _show_shape(false, away)
 
 

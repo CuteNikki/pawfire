@@ -74,6 +74,7 @@ var maps := IslandMaps.new()
 var fineness := 1.0:
 	set(value):
 		fineness = value
+		Animal.fineness = value
 		if scene: scene.things.set_fineness(value)
 
 # Those who are here but not to be seen yet, the closest first
