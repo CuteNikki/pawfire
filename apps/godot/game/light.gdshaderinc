@@ -10,6 +10,8 @@
 // has `LIGHT_UP` in `light()`. All colors in here are linear, but those of
 // `source_color` uniforms and pictures aren't in this renderer: they take `linear()`.
 // With `#define SOFT` before it, it's for characters: a softer edge, a line of light along the top, and no shadows of their own.
+// With `#define LAMBERT`, light gets weaker evenly the more something turns away from it, instead of in steps: the ground,
+// grass, and what lies on the ground.
 
 // What `game/sky` works out for every picture: the light of the sun or the moon, of the sky and of the ground, each times its
 // strength and divided by PI, and the way to the sun
@@ -58,12 +60,16 @@ vec3 screen(vec3 color) {
 #define LIGHT_UP DIFFUSE_LIGHT += lit(NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, ATTENUATION, INV_VIEW_MATRIX)
 
 float sun_tone(float towards, float shadow) {
+#ifdef LAMBERT
+	return max(towards, 0.0) * min(shade, shadow);
+#else
 	float free = mix(DARKEST, 1.0, min(shade, smoothstep(0.3, 0.7, shadow)));
 #ifdef SOFT
 	return min(free, mix(DARKEST, 1.0, smoothstep(-0.05, 0.05, towards)));
 #else
 	float step_at = towards * 0.5 + 0.5;
 	return min(free, step_at < 0.33333 ? DARKEST : (step_at < 0.66667 ? MIDDLE : 1.0));
+#endif
 #endif
 }
 
@@ -74,7 +80,13 @@ vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	float share = far / at.w;
 	share *= share;
 	float window = clamp(1.0 - share * share, 0.0, 1.0);
-	return light.rgb * window * window / max(pow(far, light.a), 0.01) * smoothstep(-0.4, 1.0, dot(normal, way / max(far, 0.0001)));
+	float towards = dot(normal, way / max(far, 0.0001));
+#ifdef LAMBERT
+	towards = max(towards, 0.0);
+#else
+	towards = smoothstep(-0.4, 1.0, towards);
+#endif
+	return light.rgb * window * window / max(pow(far, light.a), 0.01) * towards;
 }
 
 // What there is to see for this much light
