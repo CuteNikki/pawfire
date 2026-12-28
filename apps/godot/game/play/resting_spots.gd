@@ -15,6 +15,7 @@ extends RefCounted
 ## How far they go for it, in metres, in rings around where they are, and in how many ways each. There are so many ways to turn.
 const RINGS: Array[float] = [0.15, 0.3, 0.45, 0.6]
 const FURTHER: Array[float] = [0.8, 1.0]
+const ASIDE: Array[float] = [0.08, 0.16, 0.24, 0.32, 0.4, 0.5]
 const AROUND := 12
 const TURNS := 16
 ## What turning all the way around counts for, in metres of walking.
@@ -70,6 +71,11 @@ const EARS: Dictionary[String, Vector2] = {
 	otter = Vector2(0.38, 0.41), deer = Vector2(0.49, 0.56), sheep = Vector2(0.38, 0.51), axolotl = Vector2(0.38, 0.57),
 }
 const EARS_WIDE := 0.24
+## What's looked for to step aside from what's in the way of someone who stands there, how far things may get into them, and from how low
+## down arms are next to them, in metres.
+const ASIDE_FROM := &"aside"
+const TOUCHES := 0.04
+const ARMS_LOW := 0.15
 ## How long tails are, from a body on, in metres. Those that aren't in here are in their fur. They may touch things, but nobody else.
 const TAILS: Dictionary[String, float] = {
 	cat = 0.45, dog = 0.42, fox = 0.52, redPanda = 0.56, raccoon = 0.5, monkey = 0.62, mouse = 0.42, otter = 0.43, axolotl = 0.43,
@@ -107,6 +113,8 @@ class Shape:
 static var _tries: Array[Vector4] = _in_order(RINGS)
 ## The same for those who only stand up, as they have to get out of someone.
 static var _ways_out: Array[Vector4] = _in_order(RINGS + FURTHER)
+## The same for those who only step aside from what they stand against, and keep facing the way they do.
+static var _steps_aside: Array[Vector4] = _in_order(ASIDE, 1)
 static var _shapes: Dictionary[String, Shape] = {}
 
 var land: Land
@@ -123,6 +131,8 @@ var found := {}
 var _shape: Shape
 var _left: Array[Vector4] = []
 var _tried := 0
+## Whether that's a list of its own rather than one of those that are the same everywhere.
+var _is_listed := false
 var _is_narrow := false
 ## Whether it only turns them, and there's no way to get to anywhere.
 var _only_turns := false
@@ -153,10 +163,10 @@ var _taken := PackedFloat32Array()
 var _hangs := PackedFloat32Array()
 
 
-static func _in_order(rings: Array[float]) -> Array[Vector4]:
+static func _in_order(rings: Array[float], turns := TURNS) -> Array[Vector4]:
 	var all: Array[Vector4] = []
 	var half := TURNS / 2.0
-	for turn in range(1 - TURNS / 2, TURNS / 2 + 1):
+	for turn in range((1 - turns) / 2, turns / 2 + 1):
 		var turning := absf(turn) / half * TURNING
 		all.append(Vector4(0, 0, turn, turning))
 		for far in rings: for way in AROUND: all.append(Vector4(far, way * TAU / AROUND, turn, far + turning))
@@ -231,7 +241,8 @@ func look_for(kind: StringName) -> void:
 	var line := _line_for(kind)
 	_begin(kind, not line.is_empty(), false)
 	if line: _list_along(line)
-	else: _left = _tries if kind else _ways_out
+	else: _left = _steps_aside if kind == ASIDE_FROM else (_tries if kind else _ways_out)
+	_is_listed = not line.is_empty()
 
 
 ## Begins to look for the closest to `way` that they can turn to where they are.
@@ -248,6 +259,7 @@ func look_where_to_turn(kind: StringName, way: float) -> void:
 		if counts < most: _left.append(Vector4(body.x, body.z, to, counts))
 	_left.append(Vector4(body.x, body.z, yaw, most))
 	_sort_left()
+	_is_listed = true
 
 
 func _begin(kind: StringName, is_narrow: bool, only_turns: bool) -> void:
@@ -264,14 +276,13 @@ func _sort_left() -> void: _left.sort_custom(func(a: Vector4, b: Vector4) -> boo
 ## Goes on looking for about so many millionths of a second. Returns whether that's all, and `found` has it.
 func go_on(micro := INF) -> bool:
 	var ends := Time.get_ticks_usec() + micro
-	var is_listed := not is_same(_left, _tries) and not is_same(_left, _ways_out)
 	while _tried < _left.size():
 		var place := _left[_tried]
 		_tried += 1
 		var x := place.x
 		var z := place.y
 		var way := place.z
-		if not is_listed:
+		if not _is_listed:
 			x = body.x + sin(place.y) * place.x
 			z = body.z + cos(place.y) * place.x
 			way = yaw + place.z * TAU / TURNS
@@ -469,6 +480,7 @@ static func _shape_of(animal: Animal, kind: StringName) -> Shape:
 	var how := "stand"
 	match kind:
 		&"sit": how = "sit"
+		ASIDE_FROM: how = "aside"
 		&"lie": how = "belly"
 		&"lieBack": how = "back"
 		&"lieLeft", &"lieRight", &"sleep": how = "side"
@@ -492,13 +504,17 @@ static func _make_shape(how: String, species: String, hat: String, has_ring: boo
 	var up := maxf(EARS[species].x, CharacterShapes.on_head(Vector3.UP, hat).length())
 	var aside := EARS[species].y
 	if has_ring: _add_round(shape, Vector2.ZERO, SwimRing.RADIUS + SwimRing.THICKNESS, 0.0, SwimRing.HEIGHT + SwimRing.THICKNESS)
-	if how in ["sit", "stand"]:
+	if how in ["sit", "stand", "aside"]:
 		var head := SITS_HEAD if how == "sit" else STANDS_HEAD
-		_add_round(shape, Vector2.ZERO, WIDE, 0.0, head)
-		_add_ball(shape, Vector3(0, head, 0), HEAD)
+		var less := TOUCHES if how == "aside" else 0.0
+		aside -= less
+		brim -= less
+		_add_round(shape, Vector2.ZERO, WIDE - less, 0.0, head)
+		_add_ball(shape, Vector3(0, head, 0), HEAD - less)
 		shape.firm = shape.columns.size()
 		_add_box(shape, Vector2(-aside, 0), Vector2(aside, 0), head, head + up)
 		if brim > HEAD: _add_round(shape, Vector2.ZERO, brim, head, head + up)
+		if how == "aside": _add_box(shape, Vector2(less - ARMS_SIT, 0), Vector2(ARMS_SIT - less, 0), ARMS_LOW, ARMS_HIGH)
 		if how == "sit":
 			_add_box(shape, Vector2(-WIDE, LEGS_FROM), Vector2(WIDE, LEGS_TO), 0.0, LEGS_HIGH)
 			_add_box(shape, Vector2(-ARMS_SIT, 0), Vector2(ARMS_SIT, 0), BRIM_LOW, ARMS_HIGH)

@@ -10,6 +10,11 @@ const EACH := 5
 const PLACES := 6
 # So many ways to turn to
 const WAYS := 6
+# How long someone walks against something, in seconds, how far it may be in their head without being told, in metres, and how many of
+# those who had it in there still may
+const WALKS := 1.5
+const STILL_IN := 0.1
+const STAYS_IN := 0.45
 const KINDS: Array[StringName] = [&"sleep", &"lie", &"lieLeft", &"lieBack", &"lieRight", &"sit"]
 const ON: Array[StringName] = [&"log", &"shelter", &"oldTree", &"rock", &"tent", &"wreck"]
 const BESIDE: Array[StringName] = [&"log", &"shelter", &"oldTree", &"rock", &"tent", &"wreck", &"table", &"pine", &"oak", &"birch", &"stone", &"sign", &"rack", &"post", &"rail", &"campfire", &"lighthouse"]
@@ -157,6 +162,7 @@ func _on(island: String) -> void:
 		var along := random.next() * deck.length
 		var across := (random.next() * 2.0 - 1.0) * deck.half
 		_try("%s %s" % [island, deck.kind], deck.x + along * deck.ahead + across * deck.aside, deck.z + along * deck.aside - across * deck.ahead, INF, i)
+	_against_things(island)
 	# On the beach and on slopes
 	for i in PLACES * 12:
 		var random := PawRandom.new(hash([island, i]))
@@ -220,6 +226,50 @@ func _find(body: Body, yaw: float, animal: Animal, kind: StringName) -> Dictiona
 		if least < SLOWEST: break
 	times.append(least)
 	return place
+
+# Walks against everything as far as anyone gets, and steps aside from there: hardly any head, ear or hat is in it any more. A few can't
+# help it, such as those who walked in below the boards of a sign.
+func _against_things(island: String) -> void:
+	var tried := {}
+	var heads := 0
+	var before := 0
+	var after := 0
+	var none: Array[Prop] = []
+	for prop in land.props:
+		tried[prop.kind] = tried.get(prop.kind, 0) + 1
+		if tried[prop.kind] > EACH: continue
+		for i in WAYS:
+			var way := (i + 0.2) * TAU / WAYS
+			var far := Surfaces.reach_of(prop) + 1.2
+			var body := _body_at(prop.x + sin(way) * far, prop.z + cos(way) * far)
+			if body.y < 0 or not Movement.is_reachable(land, body.x, body.y, body.z): continue
+			var intent := Intent.new()
+			intent.x = -sin(way)
+			intent.z = -cos(way)
+			for k in ceili(WALKS / FRAME): Movement.step(land, body, intent, FRAME, none)
+			for who in PEOPLE:
+				var name := "%s %s" % [who[0], who[1]]
+				var place := RestingSpots.new(land, none, body, way + PI, animals[name]).find(RestingSpots.ASIDE_FROM)
+				heads += 1
+				before += int(_is_in_head(name, body.place(), way + PI))
+				if not place: place = { x = body.x, z = body.z, yaw = way + PI }
+				is_equal(place.yaw, way + PI, "nobody turns to step aside")
+				var at := Vector3(place.x, Surfaces.ground_at(land, place.x, place.z, body.y, Movement.PROP_STEP), place.z)
+				is_true(Movement.is_reachable(land, at.x, at.y, at.z) or not Movement.is_reachable(land, body.x, body.y, body.z), "%s: steps aside to where nobody gets" % prop.kind)
+				after += int(_is_in_head(name, at, way + PI))
+				if tells and _is_in_head(name, at, way + PI): _count("still in at %s, %s" % [prop.kind, "nowhere" if at == body.place() else "moved"])
+	if tells: print("  %s: %d of %d heads were in things, and %d are after a step aside" % [island, before, heads, after])
+	is_true(after < before * STAYS_IN, "%s: %d heads of %d are still in things" % [island, after, before])
+
+func _is_in_head(name: String, at: Vector3, yaw: float) -> bool:
+	var stands := Transform3D(Basis(Vector3.UP, yaw), at)
+	var shape := posed[name + " "]
+	var middle := stands * shape.middles[0]
+	for corner in shape.parts[0]:
+		var end := stands * corner
+		var hit := world.through(middle, middle.lerp(end, maxf(0.0, 1.0 - STILL_IN / middle.distance_to(end))))
+		if hit and hit not in GIVES_WAY: return true
+	return false
 
 # Whoever is there turns to other ways, but only as far as there's room
 func _turn(of: String, there: Body, yaw: float, name: String, kind: StringName, others: Array[Animal], n: int) -> void:

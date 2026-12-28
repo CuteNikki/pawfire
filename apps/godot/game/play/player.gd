@@ -50,6 +50,8 @@ const HANDING := 1.1
 const SAME_WAY_ROUND := 0.03
 # How often those who lie or sit look whether somebody is in them, and how close together two begin at the same time, in seconds
 const LOOKS_BESIDE := 0.5
+# Whoever has been standing for so long, in seconds, steps away from what they are in
+const STANDS_STILL := 0.25
 # For how long at most they look for a place to lie or sit in each frame, in millionths of a second
 const LOOKS_FOR := 1000
 const SAME_MOMENT := 0.7
@@ -145,6 +147,8 @@ var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
 var _before := {}
 var _looked_beside := 0.0
+# For how long they have been standing where they are, in seconds, up to where they step aside
+var _stands_for := 0.0
 # The place they look for right now: { kinds, spots, then }
 var _looks := {}
 # What was found out about where they turn to while they sit or lie: { asked, yaw }
@@ -352,6 +356,22 @@ func _give_way(seconds: float) -> void:
 			if place: _settle_at(place, kind)
 			else: stop_emote())
 		return
+
+# Whoever has come to a stop against a post, a trunk or a wall takes half a step back, or their head would be in it. How far they can
+# walk is the same as ever.
+func _step_aside(seconds: float, goes_on: bool) -> void:
+	var emote := emote_now()
+	if goes_on or speed > 0.0 or not body.grounded or is_in_water():
+		_stands_for = 0.0
+		return
+	if _stands_for >= STANDS_STILL: return
+	_stands_for += seconds
+	if _stands_for < STANDS_STILL: return
+	if _looks or _seat or _errand or _before or _hands or _patting or is_touching() or is_busy() or table.sits: return
+	if emote == &"sit" or Animal.is_lying(emote): return
+	_look_for([RestingSpots.ASIDE_FROM], RestingSpots.new(Here.land, _things(), body, yaw, me.animal), func(_kind: StringName, place: Dictionary) -> void:
+		if place and Exact.hypot(place.x - body.x, place.z - body.z) > ARRIVED:
+			_seat = { x = place.x, z = place.z, yaw = yaw, left = ERRAND_SECONDS, arrive = func() -> void: _seat = {} })
 
 # Joins the neighbor's dance, move for move
 func dance_along() -> void:
@@ -856,6 +876,7 @@ func walk(seconds: float) -> void:
 	if _patting: _before = _remember()
 	_look_on()
 	_give_way(seconds)
+	_step_aside(seconds, is_steering or jumps)
 	var back := _go_back(seconds)
 	if _hands:
 		_hands.left -= seconds
