@@ -12,6 +12,8 @@ const TURNS := 4.0
 const FALL_LEAVES: Array[String] = ["#ea8a35", "#d9572f", "#efb83a"]
 const GOLDEN: Array[String] = ["#f7c63f", "#ffd95e", "#f3b235"]
 const BLOSSOM := "#ffb9cf"
+# How bright each part of a linear color is
+const BRIGHTNESS := Vector3(0.2126, 0.7152, 0.0722)
 # Colors a season has at most for one kind of plant
 const MOST := 4
 
@@ -71,6 +73,19 @@ static func lot_of(x: float, z: float) -> float: return fposmod(x * 7.13 + z * 3
 # One of a few for a spot, the way the shaders pick them
 static func drawn(items: Array, x: float, z: float) -> Variant: return items[mini(items.size() - 1, floori(lot_of(x, z) * items.size()))]
 
+# What becomes of a green in the season it is right now, for a plant that stands at a spot, linear: `in_season` of the shaders, for
+# what comes off one
+static func in_season(green: Color, tints: Dictionary, x: float, z: float) -> Color:
+	var turns := smoothstep(0.01, 0.06, green.g - green.r)
+	var bright := green.r * BRIGHTNESS.x + green.g * BRIGHTNESS.y + green.b * BRIGHTNESS.z
+	for nature in NATURES:
+		var one: Dictionary = tints.get(nature, {})
+		var color: String = drawn(one.colors, x, z) if one else ""
+		if not color: continue
+		var hue := hue_of(color, one.get("light", 1.0), one.share)
+		green = green.lerp(Color(hue.x * bright, hue.y * bright, hue.z * bright), turns * share_of(nature) * hue.w)
+	return green
+
 static func linear(color: String) -> Color: return Color(color).srgb_to_linear()
 
 # Tells a shader what becomes of green
@@ -88,5 +103,5 @@ static func tint(material: ShaderMaterial, tints: Dictionary) -> void:
 # A color with the brightness of 1, times `light`, and how much of it there is
 static func hue_of(name: String, light: float, share: float) -> Vector4:
 	var color := linear(name)
-	var scale := light / (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722)
+	var scale := light / (color.r * BRIGHTNESS.x + color.g * BRIGHTNESS.y + color.b * BRIGHTNESS.z)
 	return Vector4(color.r * scale, color.g * scale, color.b * scale, share)
