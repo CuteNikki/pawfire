@@ -214,6 +214,11 @@ export class Avatar {
     this.cat.talk(Math.min(3, 0.6 + text.length * 0.05));
   }
 
+  /** Shows three dots where their next message will be. */
+  set isTyping(on: boolean) {
+    this.bubbles.areTyping = on;
+  }
+
   /** Without a name, there's still what they say and whether they talk. */
   set isNameless(nameless: boolean) {
     if (nameless === this.nameless) return;

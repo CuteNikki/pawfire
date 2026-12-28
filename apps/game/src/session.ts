@@ -51,6 +51,7 @@ import {
   type Sender,
   type Whispered,
 } from './store';
+import { Typing } from './typing';
 import { Voice } from './voice/voice';
 
 const ERRORS = {
@@ -196,7 +197,7 @@ export class Session {
       event: (event) =>
         this.inTurn(connection, event, (arrived) => {
           // Whoever is blocked talks to everyone else
-          if (event.type === 'chat' && relationTo(event.id) === 'blocked') return;
+          if ((event.type === 'chat' || event.type === 'typing') && relationTo(event.id) === 'blocked') return;
           playEvent(event);
           // Before they are even there, if they don't get in
           if (event.type === 'measure') {
@@ -487,6 +488,12 @@ export class Session {
   announce(text: string) {
     this.connection?.send({ type: 'announce', text });
   }
+
+  /** For everyone to see that the player writes something. */
+  readonly typing = new Typing((on, to) => {
+    this.connection?.send({ type: 'typing', on, to });
+    this.game.isTyping = on;
+  });
 
   /** To everyone, or only to the player with the id `to`. */
   say(text: string, to?: string) {

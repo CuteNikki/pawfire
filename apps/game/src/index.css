@@ -120,6 +120,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.5);
   --animate-pop: pop 120ms ease-out;
+  --animate-typing: typing 1.2s ease-in-out infinite;
 }
 
 /* Room to the edges of the screen, and to whatever a phone has there */
@@ -139,6 +140,17 @@
   --text-base: calc(1rem * var(--text-scale, 1));
 }
 
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+    translate: 0 -0.2rem;
+  }
+}
 @keyframes pop {
   from {
     opacity: 0;
@@ -261,6 +273,9 @@ html[data-photo] :is(.game-hud, .game-labels, .game-stick) {
   /* As errors in the chat */
   .player-bubble[data-kind='warning'] {
     @apply rounded-full bg-destructive-fill text-white;
+  }
+  .player-typing {
+    @apply mx-auto flex h-8 w-fit items-center gap-1 [&_span]:size-1.5 [&_span]:animate-typing [&_span]:rounded-full [&_span]:bg-current [&_span:nth-child(2)]:[animation-delay:160ms] [&_span:nth-child(3)]:[animation-delay:320ms];
   }
   .player-bubble-text {
     /* It cuts off what sticks out, which some letters do a little */

@@ -214,6 +214,16 @@ export function ChatField({ session }: { session: Session }) {
     useStore.setState({ toParty: isForParty, whisperTo: isForParty ? null : friend });
   };
 
+  const isBanned = useStore((state) => state.bars.chat !== undefined);
+  /** Who sees that the player is writing. Not for commands, nor for friends elsewhere and the party, whom it isn't above their heads for. */
+  const isWriting = focused && text.trim() !== '' && !text.startsWith('/') && !inMenu && !toParty && !isBanned;
+  const whisperToId = whisperTo?.id;
+  const isHere = whisperToId === undefined || players[whisperToId] !== undefined;
+  useEffect(() => {
+    const reader = whisperToId === undefined ? 'everyone' : { id: whisperToId };
+    session.typing.write(isWriting && isHere ? reader : null);
+  }, [session, text, isWriting, isHere, whisperToId]);
+
   /** Back to the game, which has the same keys. The menu doesn't need them, but phones do need the room. */
   const close = () => {
     if (!inMenu || isTouch) input.current?.blur();
