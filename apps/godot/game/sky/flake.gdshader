@@ -19,6 +19,8 @@ const float GROWS = 0.25;
 const float SWINGS = 2.6;
 const float ASIDE = 0.24;
 const float LEANS = 0.9;
+// They get smaller from this far away on until there's nothing left of them, in metres: no further than trees lose any
+const vec2 TOO_FAR = vec2(13.0, 20.0);
 
 void vertex() {
 	vec3 speed = MODEL_MATRIX[0].xyz;
@@ -50,6 +52,7 @@ void vertex() {
 		vec3 spot = VERTEX * SIZES[kind] * fract(turns.z) * 2.0 * left * (floats ? min(1.0, age / GROWS) : 1.0);
 		spot.yz = vec2(spot.y * cos(pitch) - spot.z * sin(pitch), spot.y * sin(pitch) + spot.z * cos(pitch));
 		spot.xz = vec2(spot.x * cos(yaw) + spot.z * sin(yaw), spot.z * cos(yaw) - spot.x * sin(yaw));
+		spot *= 1.0 - smoothstep(TOO_FAR.x, TOO_FAR.y, distance(at, CAMERA_POSITION_WORLD));
 		VERTEX = (VIEW_MATRIX * vec4(at + spot, 1.0)).xyz;
 	}
 	NORMAL = mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0);

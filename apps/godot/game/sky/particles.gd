@@ -60,6 +60,8 @@ const CROWNS := {
 # Most of them come off trees that aren't pines
 const LEAFY := 0.9
 const LEAFY_IN_SUMMER := 0.6
+# But no tree on its own loses more than this a second, however few there are around it. Pines stay green, and hardly lose any.
+const MOST_OFF := { &"oak": 0.8, &"birch": 0.6, &"oldTree": 1.8, &"pine": 0.1 }
 # Each tree decides once in so many seconds what falls next, and how many times ago for one that just came into sight, as those are
 # still in the air or on the ground. A frame asks a few trees whether it's their turn, and only lets so many of them decide.
 const TURN := 1.0
@@ -327,7 +329,8 @@ func find_trees(eyes: Vector3) -> void:
 	looked_at = eyes
 	close.clear()
 	for one in trees:
-		if is_near(one.tree, eyes.x, eyes.z): close.append(one)
+		# Whoever flies high above them sees none either
+		if absf(one.tree.y - eyes.y) < FALLING and is_near(one.tree, eyes.x, eyes.z): close.append(one)
 
 static func is_near(tree: Prop, x: float, z: float) -> bool: return (tree.x - x) ** 2 + (tree.z - z) ** 2 < FALLING * FALLING
 
@@ -342,7 +345,8 @@ func _count_around(one: Shedding) -> void:
 # Lets leaves go now and then
 func shed(eyes: Vector3, nature: StringName) -> void:
 	if trees.is_empty(): return
-	var often: float = OFTEN[nature] * (1.0 + maxf(0.0, Wind.whole - CALM) * TEARS)
+	var torn := 1.0 + maxf(0.0, Wind.whole - CALM) * TEARS
+	var often: float = OFTEN[nature] * torn
 	if often == 0.0: return
 	find_trees(eyes)
 	var leafy := LEAFY_IN_SUMMER if nature == &"summer" else LEAFY
@@ -357,6 +361,7 @@ func shed(eyes: Vector3, nature: StringName) -> void:
 		var much: float = often * TURN
 		if one.is_pine(): much *= (1.0 - leafy if one.leafy else 1.0) / one.pines
 		else: much *= (leafy if one.pines else 1.0) / one.leafy
+		much = minf(much, MOST_OFF[one.tree.kind] * torn * TURN)
 		for turn in range(maxi(one.decided, now - TURNS_AGO) + 1, now + 1):
 			var random := one.chances(turn)
 			for k in floori(much + random.next()): _drop(one.tree, nature, random, (turn - one.phase + random.next()) * TURN - SharedTime.exact)

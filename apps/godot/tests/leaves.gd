@@ -64,5 +64,28 @@ func _initialize() -> void:
 				wrong += 1
 				print("%s: %d leaves are the same, %d only the second one sees, %d only the first one" % [nature, shared, strange, missed])
 			for guest: Guest in [first, second]: guest.particles.free()
-	print("leaves.gd: %d right, %d wrong (%s)" % [4 - wrong, wrong, ", ".join(said)])
+	var alone := _alone()
+	for what: String in alone: if not alone[what]:
+		wrong += 1
+		print("wrong: ", what)
+	print("leaves.gd: %d right, %d wrong (%s)" % [4 + alone.size() - wrong, wrong, ", ".join(said)])
 	quit(1 if wrong else 0)
+
+# A tree with no others around it loses as few as any other, and those far below lose none
+func _alone() -> Dictionary[String, bool]:
+	var land := Here.land
+	var said: Dictionary[String, bool] = {}
+	for kind: StringName in Particles.CROWNS:
+		var tree: Prop = null
+		for prop in land.props: if prop.kind == kind: tree = prop
+		if not tree: continue
+		for up: float in [1.0, 30.0]:
+			var guest := Guest.new(30.0)
+			guest.particles.trees = [Particles.Shedding.new(tree)]
+			guest.look(LOOKS, Vector3(tree.x, tree.y + up, tree.z), &"fall")
+			# Those of a few seconds before are there as well
+			var most: float = Particles.MOST_OFF[kind] * (1.0 + Particles.TEARS) * (LOOKS + Particles.TURNS_AGO) * 1.3 + 2.0
+			var count := guest.particles.next_flake
+			said["%d leaves of a %s on its own, %d m up" % [count, kind, up]] = count == 0 if up > Particles.FALLING else count <= most and (kind == &"pine" or count > 5)
+			guest.particles.free()
+	return said
