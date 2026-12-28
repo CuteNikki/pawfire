@@ -305,7 +305,7 @@ func touch(what: StringName) -> void:
 	if what == &"pat" and whom and _bows_for_me(whom):
 		_errand.waits = WAITS_FOR_THEM
 		_errand.spots = _spots_to_pat(whom)
-		_next_spot(whom)
+		if not _next_spot(whom): leave_plans(false, true)
 
 # What to go back to, which may be from before it all started
 func _remember() -> Dictionary:
@@ -362,8 +362,8 @@ func _finish_errand() -> void:
 	if errand.touch == &"pat": me.animal.play(&"pat", null, errand.to, times)
 	session.touch(String(errand.touch), errand.to, times)
 
-# Whether someone bows for a pat. Those who lie or swim don't.
-func _bows_for_me(other: Avatar) -> bool: return other.animal.can_bow() and not me.animal.has_floatie
+# Whether someone bows for a pat. Those who lie don't.
+func _bows_for_me(other: Avatar) -> bool: return other.animal.can_bow()
 
 func _flat() -> Vector2: return Vector2(body.x, body.z)
 
@@ -406,7 +406,9 @@ func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
 	if _errand.get("waited"):
 		_errand.waited = false
 		_errand.spots = _spots_to_pat(other)
-		_next_spot(other)
+		if not _next_spot(other):
+			leave_plans(false, true)
+			return Vector2.ZERO
 	var path: PackedVector2Array = _errand.path
 	if _is_taken(Vector2(other.at().x, other.at().z) + path[-1], other) and not _next_spot(other):
 		leave_plans(false, true)

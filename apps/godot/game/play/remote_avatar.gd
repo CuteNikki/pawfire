@@ -13,6 +13,8 @@ const FAR := { usual = 22.0, crowded = 16.0 }
 const SLOW := 1.0 / 32
 # What they do is seen this much later than where they are, in ms
 const EMOTES_WAIT := 50.0
+# For how long after they began something they can still be on their way there, in seconds
+const ARRIVES_LATE := 0.3
 # Those of what they hold that would have a shadow, if they were closer, and how often to look for them, in ms
 const BARE := &"without shadow"
 const LOOKS_EVERY := 1000.0
@@ -92,7 +94,8 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 		return has_label
 	var passed := _owed
 	_owed = 0.0
-	if moves_on(to, (to.y - pose.y) / passed if passed else 0.0): animal.stop_looping()
+	# The last bit of the way there may be late, and wouldn't be the way off again
+	if animal.emote_seconds > ARRIVES_LATE and moves_on(to, (to.y - pose.y) / passed if passed else 0.0): animal.stop_looping()
 	if _pending and now >= _pending.at:
 		if _pending.emote: animal.play(_pending.emote, _pending.dance, _pending.to, _pending.times)
 		else: animal.stop_looping()
