@@ -32,4 +32,6 @@ func at(seconds: float) -> void:
 	_takes.update(&"dance", seed_, floorf(time / Dances.PHRASE) * Dances.PHRASE, 0)
 	# A dance whose number is that of a move has no others
 	style = seed_ if seed_ < Dances.MOVES.size() else _takes.style
+	# Nobody gets into the middle of a turn, which would have to be caught up with
+	if time < Dances.PHRASE and _began > 0.0 and style in Dances.TURNS: style = Dances.INSTEAD
 	side = _takes.side

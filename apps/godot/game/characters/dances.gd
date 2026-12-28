@@ -15,6 +15,10 @@ static var MOVES: Array = [
 	_heels, _jog, _vine, _spin, _charleston, _swim, _bird, _rolls, _hops, _cancan, _shimmy, _glide, _squats, _roof, _waltz, _shows_tail, _sprinkler,
 ]
 
+## Those that turn all the way around, and what whoever begins in the middle of one does until the next phrase.
+const TURNS: Array[int] = [12, 24]
+const INSTEAD := 0
+
 ## How far the hips go over the foot that carries it, in metres.
 const OVER := 0.045
 ## Feet beside each other again, and out to the side, as far as they get.
