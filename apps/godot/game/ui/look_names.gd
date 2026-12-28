@@ -33,7 +33,10 @@ const CHEEKS := { &"none": "None", &"blush": "Blush", &"rosy": "Rosy", &"freckle
 const WHISKERS := { &"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots" }
 const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly" }
 const LASHES := { &"none": "None", &"short": "Short", &"long": "Long" }
-const BROWS := { &"none": "None", &"dots": "Dots", &"lines": "Lines" }
+const BROWS := {
+	&"none": "None", &"dots": "Dots", &"lines": "Lines", &"thick": "Thick", &"bushy": "Bushy", &"arched": "Arched",
+	&"worried": "Worried", &"cross": "Stern", &"raised": "Raised", &"notched": "Notched", &"wavy": "Wavy",
+}
 const MOUTHS := {
 	&"cat": "Cat", &"smile": "Smile", &"fang": "Fang", &"smirk": "Smirk", &"tiny": "Tiny", &"tongue": "Tongue",
 	&"fangs": "Fangs", &"grin": "Grin", &"underbite": "Underbite", &"blep": "Blep", &"wobbly": "Wobbly", &"pout": "Pout",

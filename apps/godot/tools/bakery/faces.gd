@@ -20,8 +20,10 @@ func cell(at: Vector2, span: Vector2, size := FaceCells.CELL) -> Drawing:
 	art.use_degrees(pixels, span.x / 2.0 - at.x, size.y / pixels / 2.0 + at.y)
 	return art
 
+func small_cell(at: Vector2) -> Drawing: return cell(at, FaceCells.MOUTH_SPAN, FaceCells.CELL / FaceCells.SMALL)
+
 func mouth(shape: String, kind: String) -> Drawing:
-	var art := cell(FaceCells.MOUTH_AT, FaceCells.MOUTH_SPAN, FaceCells.CELL / FaceCells.SMALL)
+	var art := small_cell(FaceCells.MOUTH_AT)
 	Art.mouth(art, mouths[kind][shape])
 	return art
 
@@ -33,13 +35,12 @@ func place(some: Array[Drawing], picture: Image, size: Vector2i, columns: int, f
 		picture.blit_rect(one, Rect2i(Vector2i.ZERO, size), Vector2i((first + i) % columns, (first + i) / columns) * size)
 
 func features() -> void:
-	var all: Array[Drawing] = []
+	var narrow := Vector2i(FaceCells.CELL.x / FaceCells.SMALL, FaceCells.CELL.y)
+	var eyes: Array[Drawing] = []
 	for kind in FaceCells.EYES: for side: float in [1.0, -1.0]:
-		all.append(cell(FaceCells.EYE_AT * Vector2(side, 1.0), FaceCells.EYE_SPAN))
-		Art.eye(all[-1], kind, side)
-	for kind in FaceCells.LASHES:
-		all.append(cell(Vector2.ZERO, FaceCells.EYE_SPAN))
-		Art.lashes(all[-1], kind.trim_suffix("Closed"), 0.9 if kind.ends_with("Closed") else 0.0)
+		eyes.append(cell(FaceCells.EYE_AT * Vector2(side, 1.0), FaceCells.EYE_SPAN, narrow))
+		Art.eye(eyes[-1], kind, side)
+	var all: Array[Drawing] = []
 	for has_line: bool in [true, false]:
 		all.append(cell(FaceCells.NOSE_AT, FaceCells.MOUTH_SPAN))
 		Art.nose(all[-1], has_line)
@@ -53,15 +54,24 @@ func features() -> void:
 	for shape in FaceCells.PLAIN_MOUTHS: small.append(mouth(shape, "cat"))
 	for kind in FaceCells.MOUTHS: for shape in FaceCells.OWN_MOUTHS: small.append(mouth(shape, kind))
 	for kind in FaceCells.TOOTHY: small.append(mouth("yawn", kind))
-	assert(all.size() <= FaceCells.SMALL_FROM * FaceCells.COLUMNS and FaceCells.FIRST_YAWN + FaceCells.TOOTHY.size() == FaceCells.FIRST_MOUTH + small.size())
+	for kind in FaceCells.LASHES:
+		small.append(small_cell(Vector2.ZERO))
+		Art.lashes(small[-1], kind.trim_suffix("Closed"), 0.9 if kind.ends_with("Closed") else 0.0)
+	for kind in FaceCells.BROWS:
+		small.append(small_cell(Vector2.ZERO))
+		Art.brow(small[-1], kind)
+	assert(eyes.size() <= FaceCells.LARGE_FROM * FaceCells.COLUMNS * FaceCells.SMALL and FaceCells.FIRST_NOSE + all.size() <= FaceCells.SMALL_FROM * FaceCells.COLUMNS)
+	assert(FaceCells.FIRST_BROW + FaceCells.BROWS.size() == FaceCells.FIRST_MOUTH + small.size())
+	assert(FaceCells.FIRST_MOUTH + small.size() <= FaceCells.ROWS * FaceCells.SMALL * FaceCells.COLUMNS * FaceCells.SMALL)
 	var picture := Image.create_empty(FaceCells.CELL.x * FaceCells.COLUMNS, FaceCells.CELL.y * FaceCells.ROWS, false, Image.FORMAT_RGBA8)
-	place(all, picture, FaceCells.CELL, FaceCells.COLUMNS, 0)
+	place(eyes, picture, narrow, FaceCells.COLUMNS * FaceCells.SMALL, 0)
+	place(all, picture, FaceCells.CELL, FaceCells.COLUMNS, FaceCells.FIRST_NOSE)
 	place(small, picture, FaceCells.CELL / FaceCells.SMALL, FaceCells.COLUMNS * FaceCells.SMALL, FaceCells.FIRST_MOUTH)
 	picture.save_png("res://raw/characters/faces.png")
 	picture.premultiply_alpha()
 	picture.generate_mipmaps()
 	ResourceSaver.save(ImageTexture.create_from_image(picture), OUT + "faces.res", ResourceSaver.FLAG_COMPRESS)
-	print(all.size(), " cells and ", small.size(), " small ones, ", picture.get_size())
+	print(eyes.size(), " eyes, ", all.size(), " cells and ", small.size(), " small ones, ", picture.get_size())
 
 # How far each number of a line is from the closest one that counts, squared, with what they have already
 func spread(line: PackedFloat32Array) -> PackedFloat32Array:

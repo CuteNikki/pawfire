@@ -3,7 +3,7 @@ class_name Looks
 # A look is a dictionary with one of the options for every part, by the names in OPTIONS, as it's sent and saved.
 
 ## Which looks this game knows, sent along with everything that's saved: `LOOKS_VERSION` there. The server keeps what older games can't know.
-const VERSION := 3
+const VERSION := 4
 
 const SPECIES: Array[String] = ["cat", "dog", "fox", "bunny", "bear", "redPanda", "raccoon", "monkey", "mouse", "otter", "deer", "sheep", "axolotl"]
 const COATS: Array[String] = ["snow", "cream", "honey", "ginger", "rose", "cinnamon", "cocoa", "smoke", "slate", "midnight"]
@@ -12,7 +12,7 @@ const EYES: Array[String] = ["ink", "amber", "leaf", "sea", "violet", "berry"]
 const NOSES: Array[String] = ["pink", "coral", "mauve", "cocoa", "ink"]
 const EYE_SHAPES: Array[String] = ["round", "almond", "dreamy", "button", "slit", "sparkly"]
 const LASHES: Array[String] = ["none", "short", "long"]
-const BROWS: Array[String] = ["none", "dots", "lines"]
+const BROWS: Array[String] = ["none", "dots", "lines", "thick", "bushy", "arched", "worried", "cross", "raised", "notched", "wavy"]
 const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "fangs", "grin", "underbite", "blep", "wobbly", "pout"]
 const CHEEKS: Array[String] = ["none", "blush", "rosy", "freckles", "hearts", "lines"]
 const BLUSHES: Array[String] = ["pink", "peach", "berry", "lilac"]
@@ -199,6 +199,7 @@ const LATER := {
 # Servers from before these ignore every look with one, so nobody could join them: what comes closest there. Whatever is new to a
 # list goes here. This can go once there are no such servers.
 const OLDER := {
+	brows = { thick = "lines", bushy = "lines", arched = "lines", worried = "lines", cross = "lines", raised = "lines", notched = "lines", wavy = "lines" },
 	mouth = { fangs = "fang", grin = "smile", underbite = "fang", blep = "tongue", wobbly = "cat", pout = "tiny" },
 	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none", tiara = "none", bucket = "straw", headphones = "none", earmuffs = "none", chef = "none" },
 	clothes = { pinafore = "overalls", hoodie = "sweater", pyjamas = "shirt", vest = "none", robe = "none", dragon = "overalls", sailor = "shirt", coat = "raincoat" },

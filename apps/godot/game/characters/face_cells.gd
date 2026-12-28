@@ -3,13 +3,14 @@ extends RefCounted
 ## Which cell of the picture with everyone's faces is what: `tools/bakery/faces.gd` draws them in this order.
 
 const COLUMNS := 10
-const ROWS := 7
-## Mouths are in cells half as wide and high, below all others.
+const ROWS := 8
+## Eyes are in cells half as wide, above all others, and mouths, lashes and brows in ones half as wide and high, below them.
 const SMALL := 2
+const LARGE_FROM := 3
 const SMALL_FROM := 5
 ## In pixels, and how many degrees of a head are in one of each kind.
 const CELL := Vector2i(204, 156)
-const EYE_SPAN := Vector2(52, 39.76)
+const EYE_SPAN := Vector2(26, 39.76)
 const MOUTH_SPAN := Vector2(30, 22.94)
 const CHEEK_SPAN := Vector2(60, 45.88)
 ## What's in the middle of them.
@@ -22,6 +23,8 @@ const EYES: Array[String] = [
 	"round", "almond", "dreamy", "button", "slit", "sparkly", "stars", "sleepyRound", "sleepySlit", "sleepyButton", "closed", "cozy", "happy", "squeezed",
 ]
 const LASHES: Array[String] = ["short", "long", "shortClosed", "longClosed"]
+## Those that are only raised on one side look like `lines`.
+const BROWS: Array[String] = ["dots", "lines", "thick", "bushy", "arched", "worried", "cross", "notched", "wavy"]
 ## Those that look the same whatever mouth someone has, and those that don't, for each of them. Only some have teeth to see in a
 ## yawn.
 const PLAIN_MOUTHS: Array[String] = ["ouch", "wail", "oh", "yawn", "pout"]
@@ -32,8 +35,7 @@ const CHEEKS: Array[String] = ["blush", "rosy", "freckles", "hearts", "lines"]
 const WHISKERS: Array[String] = ["short", "long", "curly", "droopy", "dots"]
 const NONE := -1
 
-const FIRST_LASHES := 28
-const FIRST_NOSE := FIRST_LASHES + 4
+const FIRST_NOSE := LARGE_FROM * COLUMNS
 ## Its line down to the lips is drawn by the paint, or it would grow along with the nose.
 const NOSE := FIRST_NOSE + 1
 const FIRST_CHEEK := FIRST_NOSE + 2
@@ -42,6 +44,8 @@ const FIRST_WHISKERS := FIRST_CHEEK + 5
 const FIRST_MOUTH := SMALL_FROM * SMALL * COLUMNS * SMALL
 const FIRST_OWN_MOUTH := FIRST_MOUTH + 5
 const FIRST_YAWN := FIRST_OWN_MOUTH + 65
+const FIRST_LASHES := FIRST_YAWN + 5
+const FIRST_BROW := FIRST_LASHES + 4
 
 ## The layers of the picture with what's on the fur of heads. Those that end in 2 leave the forehead free for a pattern.
 const FURS: Array[String] = [
@@ -53,6 +57,7 @@ const FUR_FINE := 1
 const FUR_FAR := 16.0
 
 
+## Counted in the narrow cells of eyes.
 static func eye(kind: String, is_left: bool) -> int: return EYES.find(kind) * 2 + (0 if is_left else 1)
 
 
@@ -63,6 +68,8 @@ static func mouth(shape: String, kind: String, species: String) -> int:
 	return FIRST_OWN_MOUTH + MOUTHS.find(kind) * OWN_MOUTHS.size() + OWN_MOUTHS.find(shape)
 
 
+static func lash(kind: String) -> int: return FIRST_LASHES + LASHES.find(kind)
+static func brow(kind: String) -> int: return FIRST_BROW + BROWS.find(kind)
 static func cheek(kind: String) -> int: return NONE if kind == "none" else FIRST_CHEEK + CHEEKS.find(kind)
 static func whiskers(kind: String) -> int: return NONE if kind == "none" else FIRST_WHISKERS + WHISKERS.find(kind)
 

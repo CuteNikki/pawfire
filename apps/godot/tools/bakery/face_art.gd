@@ -33,6 +33,8 @@ const WHISKER_LINES: Dictionary[String, Array] = {
 	"droopy": [[0.0, 3.0, 14.0, 6.0, 19.0, -5.0], [-1.0, -2.0, 10.0, -2.0, 14.0, -13.0]],
 	"dots": [],
 }
+## Wide where it starts, and pointed at its outer end.
+const THICK_BROW := "M-6.8 -2.6C-10 -1.4 -9.4 3.4 -6 4.2C0 5.6 6.4 4 9.8 -1.6C4.6 0 0 -0.6 -6.8 -2.6Z"
 const SIDES: Array[float] = [-1.0, 1.0]
 
 
@@ -289,6 +291,56 @@ static func lashes(art: Sketch, kind: String, angle: float) -> void:
 		art.move_to(lash[0], y)
 		art.quad(lash[0] + to_x * 0.6, y + to_y * 0.3, lash[0] + to_x, y + to_y)
 	art.stroke(LINE, 1.9)
+
+
+## The left brow around where the ends of a thin one are, with its outer end at the right.
+static func brow(art: Sketch, kind: String) -> void:
+	match kind:
+		"dots":
+			art.oval(-3.5, 0.0, 3.3, 2.2, LINE, -0.25)
+			return
+		"thick", "notched":
+			# The second one only beside a gap in it
+			for part: String in ["M-12 -9H12V9H-12Z"] if kind == "thick" else ["M-12 -9H-0.6L1.4 9H-12Z", "M2.4 -9H12V9H4.4Z"]:
+				art.save()
+				art.take(part)
+				art.clip()
+				art.take(THICK_BROW)
+				art.fill(LINE)
+				art.restore()
+			return
+		# Tufts that lean outwards
+		"bushy":
+			art.begin()
+			art.move_to(-7.6, -2.4)
+			for tuft: Array in [[-9.8, 0.6, -8.6, 3.4], [-6.4, 2.4, -5.0, 6.2], [-3.0, 3.6, -0.4, 6.8], [1.2, 3.6, 4.6, 5.8], [4.6, 2.4, 9.6, 1.8], [6.4, 0.2, 9.2, -2.6]]:
+				art.line_to(tuft[0], tuft[1])
+				art.line_to(tuft[2], tuft[3])
+			art.quad(1.0, 0.4, -7.6, -2.4)
+			art.close()
+			art.fill(LINE)
+			art.stroke(LINE, 1.1)
+			return
+	art.begin()
+	match kind:
+		"lines":
+			art.move_to(-7.0, -0.6)
+			art.quad(0.0, 2.6, 7.0, -1.4)
+		"arched":
+			art.move_to(-6.8, 0.0)
+			art.quad(2.0, 9.4, 8.4, -0.6)
+		"worried":
+			art.move_to(-6.6, 3.4)
+			art.quad(0.5, 3.0, 7.6, -3.0)
+		"cross":
+			art.move_to(-7.4, -3.0)
+			art.quad(1.0, 0.2, 7.8, 3.8)
+		"wavy":
+			art.move_to(-8.0, -0.8)
+			art.quad(-5.0, 4.6, -2.4, 1.0)
+			art.quad(0.0, -2.4, 2.6, 1.0)
+			art.quad(5.2, 4.6, 8.0, -0.4)
+	art.stroke(LINE, { "arched": 1.9, "cross": 3.4 }.get(kind, 2.7))
 
 
 ## All mouths in all shapes, each from the inside out, as Pawfire draws them: see `tools/bakery/mouths.ts`.

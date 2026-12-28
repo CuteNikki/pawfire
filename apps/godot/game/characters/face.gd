@@ -4,8 +4,11 @@ extends RefCounted
 
 const ARCS: Dictionary[StringName, float] = {&"closed": -9.0, &"cozy": -8.0, &"happy": -10.5}
 const LIFTS: Dictionary[StringName, float] = {
-	&"wide": 1.6, &"stars": 1.6, &"up": 2.0, &"squeezed": -3.0, &"closed": -2.0, &"cozy": -1.5, &"sleepy": -1.0,
+	&"wide": 1.6, &"stars": 1.6, &"up": 2.0, &"squeezed": -3.0, &"closed": -2.0, &"cozy": -1.5, &"sleepy": -1.0, &"scared": -1.0,
 }
+## How high brows are, and how far they turn down on the outside, in radians.
+const BROWS_UP := 7.4
+const WORRIES: Dictionary[StringName, float] = {&"teary": 0.28, &"scared": 0.3}
 const SIZES: Dictionary[StringName, float] = {&"wide": 1.13, &"stars": 1.13, &"scared": 1.1, &"teary": 1.1}
 ## How far eyes move to look somewhere, in degrees.
 const GLANCES: Dictionary[StringName, Vector2] = {&"left": Vector2(3.4, 0), &"right": Vector2(-3.4, 0), &"up": Vector2(0, 3.4)}
@@ -17,6 +20,7 @@ const NOSES: Dictionary[String, Vector2] = {
 }
 ## The ones whose cheeks have the color of the coat.
 const DARK_CHEEKS: Array[String] = ["bunny", "bear", "dog", "mouse", "deer", "axolotl"]
+const LIGHT_BROWS: Array[String] = ["redPanda", "raccoon"]
 ## Those in one curve, which goes along further down than the line from the nose.
 const LOW_MOUTHS: Array[String] = ["smile", "underbite"]
 const SHOWS_TONGUE: Array[String] = ["tongue", "blep"]
@@ -64,10 +68,12 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	var mark := Paints.COATS[look.mark]
 	var around_mouth := colors.eyes if pointed else colors.light
 	var on_cheeks := mark if pointed else (colors.coat if species in DARK_CHEEKS else colors.light)
+	# Above the dark parts around eyes, where some are light
+	var on_brows := colors.light if species in LIGHT_BROWS else (colors.coat if look.pattern == "mask" and species not in Paints.OWN_FACES else colors.eyes)
 	var iris := func(name: String) -> Color: return Paints.EYES[name]
 	for part: Array in [
 		[&"iris_left", iris.call(look.otherEye)], [&"iris_right", iris.call(look.eyes)], [&"eye_line", Paints.line_on(colors.eyes)],
-		[&"mouth_line", Paints.line_on(around_mouth)], [&"nose_color", Paints.NOSES[look.nose]], [&"blush", Paints.BLUSHES[look.blush]],
+		[&"brow_line", Paints.line_on(on_brows)], [&"mouth_line", Paints.line_on(around_mouth)], [&"nose_color", Paints.NOSES[look.nose]], [&"blush", Paints.BLUSHES[look.blush]],
 		[&"whisker_line", Paints.line_on(on_cheeks)],
 	]: _paint.set_shader_parameter(part[0], _screen(part[1]))
 	_paint.set_shader_parameter(&"face_light", Paints.linear(colors.light))
@@ -79,7 +85,6 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	_paint.set_shader_parameter(&"pattern_fades", look.pattern == "points")
 	_paint.set_shader_parameter(&"cheek_cell", FaceCells.cheek(look.cheeks))
 	_paint.set_shader_parameter(&"whisker_cell", FaceCells.whiskers(look.whiskers))
-	_paint.set_shader_parameter(&"brow_kind", ["none", "dots", "lines"].find(look.brows))
 
 
 static func _screen(color: Color) -> Vector3: return Vector3(color.r, color.g, color.b)
@@ -132,14 +137,22 @@ func _place_eye(eyes: StringName, is_left: bool) -> void:
 	_paint.set_shader_parameter(&"left_eye" if is_left else &"right_eye", Vector4(FaceCells.eye(kind, is_left), size, glance.x, glance.y))
 	var lash := NOWHERE
 	if _look.lashes != "none" and corner:
-		lash = Vector4(FaceCells.FIRST_LASHES + FaceCells.LASHES.find(_look.lashes + ("Closed" if closed else "")), 1.0, corner.x + glance.x * (1.0 if is_left else -1.0), corner.y + glance.y)
+		lash = Vector4(FaceCells.lash(_look.lashes + ("Closed" if closed else "")), 1.0, corner.x + glance.x * (1.0 if is_left else -1.0), corner.y + glance.y)
 	_paint.set_shader_parameter(&"left_lash" if is_left else &"right_lash", lash)
 
 
-## How high the inner end, the middle and the outer end of a brow are.
+## They go up and down with the eyes, and up in the middle for whoever is sad or scared.
 func _place_brows(eyes: StringName) -> void:
-	var y: float = 7.4 + LIFTS.get(eyes, 0.0)
-	var worry := 2.0 if eyes == &"teary" else 0.0
-	# Scared eyes come with their own, whatever brows there are
-	_paint.set_shader_parameter(&"is_scared", eyes == &"scared")
-	_paint.set_shader_parameter(&"brow", Vector3(7.6, 6.2, 1.6) if eyes == &"scared" else Vector3(y - 0.6 + worry, y + 2.6, y - 1.4 - worry))
+	var kind: String = _look.brows
+	var scared := eyes == &"scared"
+	var up: float = BROWS_UP + LIFTS.get(eyes, 0.0)
+	var worry: float = WORRIES.get(eyes, 0.0)
+	# Everyone has some while they're scared
+	if kind == "none" and scared: kind = "lines"
+	# Still cross, but less so
+	if kind == "cross": worry *= 0.6
+	for is_left: bool in [true, false]:
+		var brow := Vector3(FaceCells.NONE, 0, 0)
+		if kind == "raised": brow = Vector3(FaceCells.brow("lines"), up + (3.6 if is_left else -1.2), worry - (0.16 if is_left else 0.0))
+		elif kind != "none": brow = Vector3(FaceCells.brow(kind), up, worry)
+		_paint.set_shader_parameter(&"left_brow" if is_left else &"right_brow", brow)

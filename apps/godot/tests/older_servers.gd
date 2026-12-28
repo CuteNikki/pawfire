@@ -20,6 +20,7 @@ func run() -> void:
 	is_equal(bare, look.merged({ hat = "none", mouth = "fang" }, true), "only the hat and the mouth are what older servers don't let in")
 	is_equal(Looks.older_look(bare), bare, "and they know the rest")
 	for mouth in Looks.MOUTHS: is_true(Looks.older_look(look.merged({ mouth = mouth }, true)).mouth in ["cat", "smile", "fang", "smirk", "tiny", "tongue"], "they know a mouth like " + mouth)
+	for brows in Looks.BROWS: is_true(Looks.older_look(look.merged({ brows = brows }, true)).brows in ["none", "dots", "lines"], "and brows like " + brows)
 	for hat in Looks.HATS: is_true(Looks.older_look(look.merged({ hat = hat }, true)).hat in ["none", "beanie", "straw", "frog", "mushroom", "flowers", "santa"], "and a hat for " + hat)
 	for clothes in Looks.CLOTHES: is_true(Looks.older_look(look.merged({ clothes = clothes }, true)).clothes in ["none", "shirt", "sweater", "raincoat", "overalls"], "and clothes for " + clothes)
 
