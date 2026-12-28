@@ -420,24 +420,44 @@ func act(what: StringName, dance: Choreography = null, other := "") -> void:
 # --- Others
 
 # Walks up to whoever is there, to pat or hug them. Those who don't expect a hug see open arms first.
-func touch(what: StringName) -> void:
-	if not is_playing or not neighbor or _errand: return
-	if what == &"hug" and not neighbor.open:
+func touch(what: StringName) -> void: if neighbor: _touch(what, neighbor.id)
+
+# The same with someone who may not be the closest, and says why if it can't be
+func touch_someone(what: StringName, id: String) -> void:
+	var whom: RemoteAvatar = _others.get(id)
+	if not is_playing or not whom: return
+	if table.sits: me.warn("I have to get up first", WARNS)
+	elif _errand or Animal.is_touch(emote_now()) or sinking >= 0: me.warn("Not right now", WARNS)
+	elif whom.animal.emote == &"hug": Ui.game.add_about(id, whom.called, "{name} is being hugged already", "error")
+	elif not _is_close(whom, FAR): Ui.game.add_about(id, whom.called, "{name} is too far away", "error")
+	else: _touch(what, id)
+
+func _is_close(other: RemoteAvatar, most: float) -> bool:
+	var here := me.at()
+	var at := other.at()
+	return Vector2(at.x - here.x, at.z - here.z).length() <= most and absf(at.y - here.y) <= SAME_LEVEL
+
+# Open arms are for one player, and nobody else gets to hug them
+func _is_open(other: RemoteAvatar) -> bool: return other.animal.emote == &"openArms" and other.animal.other == session.you
+
+func _touch(what: StringName, id: String) -> void:
+	var whom: RemoteAvatar = _others.get(id)
+	if not is_playing or not whom or _errand: return
+	if what == &"hug" and not _is_open(whom):
 		if emote_now() == &"openArms":
 			stop_emote()
 			return
 		_choose(&"openArms")
-		act(&"openArms", null, neighbor.id)
-		session.say(OFFERS.pick_random(), neighbor.id)
+		act(&"openArms", null, id)
+		session.say(OFFERS.pick_random(), id)
 		return
 	var before := _remember() if what == &"hug" else {}
 	if Animal.is_lasting(emote_now()): stop_emote()
 	_before = before
 	leave_plans(false, true, true, true)
 	me.thrower.stop()
-	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
-	var whom: RemoteAvatar = _others.get(neighbor.id)
-	if what == &"pat" and whom and _bows_for_me(whom):
+	_errand = { touch = what, to = id, left = ERRAND_SECONDS }
+	if what == &"pat" and _bows_for_me(whom):
 		_errand.waits = WAITS_FOR_THEM
 		_errand.spots = _spots_to_pat(whom)
 		if not _next_spot(whom): leave_plans(false, true)
@@ -674,8 +694,7 @@ func find_neighbor() -> void:
 		var mine := me.animal.dance()
 		closest = {
 			id = id, name = other.called,
-			# Open arms are for one player, and nobody else gets to hug them
-			open = other.animal.emote == &"openArms" and other.animal.other == session.you,
+			open = _is_open(other),
 			dances = dance != null and (mine == null or mine.seed_ != dance.seed_),
 			hungry = me.skewer.phase == &"hold" and not other.skewer.phase and not other.angler.phase,
 			treat = Cooking.describe_snack(food, session.now()) if food else "",
@@ -1140,13 +1159,23 @@ func take_offer() -> void:
 		&"takeOff", &"takeOffDone", &"takeOffBurning": session.take_off()
 		&"eat": session.eat()
 		&"takeFloatie", &"returnFloatie":
-			me.animal.has_floatie = offer.kind == &"takeFloatie"
-			session.set_floatie(me.animal.has_floatie)
+			_wear_floatie(offer.kind == &"takeFloatie")
 		&"cast": _cast()
 		&"reel", &"hooked": session.reel()
 		&"letGo", &"throwBack":
 			var water: Variant = _find_water()
 			if water != null: _let_go(water)
+
+func _wear_floatie(on: bool) -> void:
+	me.animal.has_floatie = on
+	session.set_floatie(on)
+
+# Puts a floatie on or takes it off, away from the racks as well. Not where only that keeps them from going under.
+func toggle_floatie() -> void:
+	if not is_playing: return
+	if sinking >= 0: me.warn("Too late!", WARNS)
+	elif me.animal.has_floatie and not flight and Here.land.is_deep(body.x, body.z, body.y): me.warn("Too deep here", WARNS)
+	else: _wear_floatie(not me.animal.has_floatie)
 
 # Where the player's line would go: into the water ahead, if they're standing or sitting still. A Vector2, or null.
 func _find_fish() -> Variant:

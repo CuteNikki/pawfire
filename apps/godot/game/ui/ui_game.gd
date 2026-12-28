@@ -162,11 +162,15 @@ func current_emote() -> String: return ""
 func jump() -> void: pass
 func snowball() -> void: pass
 func set_light(_on: bool) -> void: pass
+# Puts it on, or takes it off
+func toggle_floatie() -> void: pass
 func take_offer() -> void: pass
 # Keeps the neighbor from changing, for as long as there's a choice to make about them
 func keep_neighbor(_on: bool) -> void: pass
 # "pat" or "hug"
 func touch(_touch: String) -> void: pass
+# The same with someone who may not be the closest
+func touch_someone(_touch: String, _id: String) -> void: pass
 func dance_along() -> void: pass
 func cook(_food: String) -> void: pass
 func offer_food() -> void: pass
