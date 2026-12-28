@@ -72,11 +72,12 @@ static func _skip_unused() -> void:
 			file.store_buffer(HEAD.to_ascii_buffer())
 			for number in EMPTY: file.store_32(number)
 
-func run(on: Node) -> void:
+# `looks` says which shadows and sizes to go through, as in `_looks`
+func run(on: Node, looks := _looks()) -> void:
 	_skip_unused()
 	var gallery := ShaderGallery.new()
 	on.add_child(gallery)
-	var stops := _stops(gallery)
+	var stops := _stops(gallery, looks)
 	var all: float = stops.reduce(func(sum: float, stop: Stop) -> float: return sum + stop.work, 0.0)
 	var done := 0.0
 	# Nothing has to wait for the screen here
@@ -104,18 +105,22 @@ func run(on: Node) -> void:
 	if file: file.store_string("%s\n%s" % [_driver(), _shaders()])
 	_due = 0
 
-# What's needed first comes first, in case someone closes it. All kinds of shadows take the same programs, but none at all takes others.
-# So does a picture that's drawn smaller than it's shown: that has its colors changed in the end, not with every thing.
-func _stops(gallery: ShaderGallery) -> Array[Stop]:
+# Whether there are shadows and whether the picture is drawn smaller than it's shown, for each time it goes through everything. What's needed
+# first comes first, in case someone closes it. All kinds of shadows take the same programs, but none at all takes others. So does a picture
+# that's drawn smaller: that has its colors changed in the end, not with every thing.
+static func _looks() -> Array[Array]:
+	var has_shadows: bool = Settings.of(&"shadows") != &"off"
+	var is_scaled := Settings.picture_scale() != 1.0
+	return [[has_shadows, is_scaled], [has_shadows, not is_scaled], [not has_shadows, is_scaled], [not has_shadows, not is_scaled]]
+
+func _stops(gallery: ShaderGallery, looks: Array[Array]) -> Array[Stop]:
 	var stops: Array[Stop] = []
 	for path in ShaderKinds.shaders("canvas_item"):
 		var stop := Stop.new()
 		stop.canvas = path
 		stops.append(stop)
-	var has_shadows: bool = Settings.of(&"shadows") != &"off"
-	var is_scaled := Settings.picture_scale() != 1.0
 	var kinds := ShaderKinds.read()
-	for look: Array in [[has_shadows, is_scaled], [has_shadows, not is_scaled], [not has_shadows, is_scaled], [not has_shadows, not is_scaled]]:
+	for look in looks:
 		gallery.has_shadows = look[0]
 		for kind in kinds.all:
 			for step: int in ShaderGallery.STEPS:

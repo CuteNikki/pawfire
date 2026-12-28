@@ -7,6 +7,7 @@ extends Node
 #   emote: "wave"
 #   look: { ... }     what the player looks like
 #   cast: [{ ... }]     more characters: see cast.gd. What their joints do is in `window.told` then.
+#   gallery: [true, false]     draws one of everything there is, with or without shadows, scaled or not: see game/play/shader_tour.gd. Says so once done
 #   bare: true     without anything of the interface
 #   join: "Ada"     goes to everyone's camp with that name
 #   turn: [yaw, pitch, distance]     has the camera go there by itself
@@ -97,6 +98,7 @@ func _do(what: Dictionary) -> void:
 		world.orbit.pitch = what.turn[1]
 		world.orbit.distance = what.turn[2]
 	if what.has("weigh"): Weigh.start(world)
+	if what.has("gallery"): _show_gallery(what.gallery)
 	if what.has("send"): world.session.send(what.send)
 	var answer: Variant = null
 	if what.has("do"):
@@ -109,6 +111,10 @@ func _do(what: Dictionary) -> void:
 	if what.has("quiet"): return
 	var at := world.player.body
 	print("PUPPET ", JSON.stringify({ x = at.x, y = at.y, z = at.z, yaw = world.player.yaw, playing = world.player.is_playing }))
+
+func _show_gallery(look: Array) -> void:
+	await ShaderTour.new().run(self, [look])
+	print("GALLERY is done")
 
 func _told() -> Dictionary:
 	var player := world.player
