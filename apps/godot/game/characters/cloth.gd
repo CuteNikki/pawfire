@@ -28,6 +28,11 @@ const MOST_RISING := 5.0
 const FLOATS_WIDER := 0.1
 ## With legs this far ahead someone begins to sit, and does.
 const LEGS_AHEAD := Vector2(0.45, 1.15)
+## A leg that kicks gets this far ahead below a hem, and one that's no further than the first isn't held back at all. Beyond that it
+## would come through the cloth.
+const LEG_KICKS := Vector2(0.45, 0.72)
+## And less than that by this much of how far out it is, as a hem is closer there.
+const LESS_ASIDE := 0.6
 ## Longer steps would make the spring overshoot more and more, and after a longer time than this it's where it should be.
 const LONGEST_STEP := 1.0 / 60.0
 const FORGETS := 0.25
@@ -91,6 +96,15 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 		var up := hips.basis.y.normalized()
 		waist = Vector4(up.x, up.z, up.dot(hips * (Vector3.UP * _from - Animal.HIPS_AT)), _from)
 	is_new = (legs - _legs_shown).length_squared() > ALMOST * ALMOST or (waist - _waist_shown).length_squared() > ALMOST * ALMOST or (hem - _hem_shown).length_squared() > ALMOST * ALMOST
+
+
+## How far a leg that `swing`s ahead gets, in radians below 0, with this around it: whoever sits has it on their lap.
+func holds_back(swing: float, out: float, rest: float) -> float:
+	if not _from: return swing
+	var free := maxf(0.0, LEG_KICKS.x - maxf(0.0, out) * LESS_ASIDE)
+	if swing >= -free: return swing
+	var most := LEG_KICKS.y - LEG_KICKS.x
+	return lerpf(-free - most * tanh((-swing - free) / most), swing, rest)
 
 
 ## Nothing swings any more.
