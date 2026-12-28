@@ -31,6 +31,8 @@ const BOWS := 2.75
 const HUG_PATIENCE := 1.0
 # How long it shows what someone offers, and that an empty hook came up, in seconds
 const OFFER_SECONDS := 4.0
+# And of what a dice or a coin shows
+const ROLL_SECONDS := 5.0
 const MISSED_SECONDS := 2.0
 # What others do is seen this much later than where they are, in ms
 const OTHERS_WAIT := 50.0
@@ -400,6 +402,9 @@ func _hear(event: Dictionary, now: float) -> void:
 			var one: Avatar = everyone.get(id)
 			if one and event.get("action"): one.say_action(event.text, session.players.values())
 			elif one: one.say(event.text, event.get("to") != null, session.players.values())
+		"roll":
+			var one: Avatar = everyone.get(id)
+			if one: one.tag.tell("Rolled a " + Session.side_of(event) if event.of == "dice" else Session.side_of(event).capitalize(), ROLL_SECONDS)
 		"typing": if others.has(id): others[id].is_typing = event.on
 		"ghost": player.be_ghost(event.hidden, event.flying)
 		"correct": _correct(event)

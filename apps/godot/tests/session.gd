@@ -117,6 +117,11 @@ func do_things() -> void:
 	ada.say_action("waves at @bee")
 	await until(func() -> bool: return bee.chat.lines[-1].tone == "action", "sees what she does")
 	is_equal([last_line(bee), last_line(ada)], ["Ada waves at @Bee", "Ada waves at @Bee"], "with her name in it")
+	for of: String in ["dice", "coin"]:
+		ada.roll(of)
+		await until(func() -> bool: return bee.chat.lines[-1].tone == of and ada.chat.lines[-1].tone == of, "everyone sees the " + of)
+		is_equal(last_line(ada), last_line(bee), "and the same side of it")
+	is_true(last_line(bee) in ["Ada flipped a coin: heads", "Ada flipped a coin: tails"], "which is one of two")
 
 func change_the_sky() -> void:
 	var wanted := []

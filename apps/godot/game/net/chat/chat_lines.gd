@@ -8,11 +8,13 @@ extends RefCounted
 #   title: what goes above what the game says, or next to the name of whoever wrote it, such as "whispers to you"
 #   parts: see Mentions
 #   at: when it was said, in what Time.get_ticks_msec() counts
-#   tone: "whisper", "party", "error", "news", "joined", "left", "action" for what
+#   tone: "whisper", "party", "error", "news", "joined", "left", "dice", "coin", "action" for what
 #       someone does, where the parts begin with their name, or "" for everything else
 
 # How many lines the chat keeps
 const MOST := 60
+# What can come up twice in a row, and is news both times
+const CHANCE: Array[String] = ["dice", "coin"]
 
 var session: Session
 var lines: Array[Dictionary] = []
@@ -46,7 +48,7 @@ func add(from: Dictionary, title: String, tone: String, text: String) -> void:
 
 func add_parts(from: Dictionary, who: Dictionary, title: String, tone: String, parts: Array[Dictionary]) -> void:
 	# The game says the same thing only once, however often it's asked for
-	if not from and not title and lines and not lines[-1].from and not lines[-1].title and lines[-1].parts == parts: lines.pop_back()
+	if not from and not title and not tone in CHANCE and lines and not lines[-1].from and not lines[-1].title and lines[-1].parts == parts: lines.pop_back()
 	lines.append({ key = next_key, from = from, who = who, title = title, parts = parts, tone = tone, at = Time.get_ticks_msec() })
 	next_key += 1
 	if lines.size() > MOST: lines.pop_front()

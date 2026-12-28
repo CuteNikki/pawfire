@@ -2,7 +2,7 @@ extends "res://tests/checks.gd"
 # What is typed into the chat, against what Pawfire makes of it (tools/compare/commands.ts), and what belongs together there
 
 # Those that the first Pawfire doesn't have
-const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", "volume", "camp", "invite", "me", "snowball", "cook", "map", "players", "photo"]
+const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", "volume", "camp", "invite", "me", "roll", "flip", "snowball", "cook", "map", "players", "photo"]
 
 func run() -> void:
 	own_ones()

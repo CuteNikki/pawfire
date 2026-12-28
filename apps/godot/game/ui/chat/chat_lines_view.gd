@@ -13,7 +13,7 @@ const CIRCLES := {
 	party = { icon = &"headset", ink = &"party-foreground", panel = &"SaidParty", bubble = &"BubbleParty" },
 	whisper = { icon = &"lock", ink = &"whisper-foreground", panel = &"SaidWhisper", bubble = &"BubbleWhisper" },
 }
-const ICONS := { joined = &"log-in", left = &"log-out", error = &"triangle-exclamation-point" }
+const ICONS := { joined = &"log-in", left = &"log-out", error = &"triangle-exclamation-point", dice = &"dices", coin = &"coins" }
 
 # Always the same one for a name
 static func color_of(name: String) -> StringName:

@@ -72,6 +72,8 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "light", short = "", needs = "", about = "Takes out your lantern or torch, or puts it away" },
 	{ name = "floatie", short = "", needs = "", about = "Puts one on, or takes it off" },
 	{ name = "me", short = "", needs = "looks at the stars", about = "Tells everyone here what you do" },
+	{ name = "roll", short = "", needs = "", about = "Rolls a dice, for everyone to see" },
+	{ name = "flip", short = "", needs = "", about = "Flips a coin, for everyone to see" },
 	{ name = "snowball", short = "", needs = "", about = "Makes one, or throws it" },
 	{ name = "cook", short = "", needs = "marshmallow, corn", about = "At a fire that burns" },
 	{ name = "map", short = "", needs = "", about = "Shows the island" },
@@ -85,7 +87,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "announce", short = "", needs = "message", about = "Everyone who plays reads it" },
 ]
 # Even more names for them
-const ALIASES := { lantern = "light", torch = "light", lamp = "light" }
+const ALIASES := { lantern = "light", torch = "light", lamp = "light", dice = "roll", coin = "flip" }
 # Every emote, which are commands of their own too, and what it does
 const EMOTE_WORDS := {
 	wave = "Says hello", bow = "Very polite", yes = "Nods", no = "Shakes your head", shrug = "Who knows", kiss = "Blows a kiss",
@@ -151,7 +153,7 @@ const RULES := {
 const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "calendar": null }
 
 # The commands that are all there is to say
-const ALONE_WORDS: Array[String] = ["help", "respawn", "fly", "vanish", "light", "floatie", "invite", "snowball", "map", "players", "photo"]
+const ALONE_WORDS: Array[String] = ["help", "respawn", "fly", "vanish", "light", "floatie", "invite", "roll", "flip", "snowball", "map", "players", "photo"]
 
 const AT_CAMP := "That only works at a camp"
 const NOBODY_HERE := "Nobody here and no friend of yours has that name"
