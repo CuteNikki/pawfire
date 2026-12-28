@@ -18,6 +18,8 @@ const FACES = [25, -5] as const;
 /** How far in front of the fur the middle of a lens is, and how thick the wire is, in metres. */
 const AWAY = 0.024;
 const WIRE = 0.0095;
+/** How far off the fur the middle of a wire that lies on it is. */
+const ON_FUR = 0.0075;
 
 /** The edge of a lens, by the angle around its middle: across, away from the nose, and up. */
 type Edge = (angle: number) => [across: number, up: number];
@@ -52,6 +54,7 @@ function make(kind: Exclude<Glasses, 'none'>) {
   const edge = EDGES[kind];
   const pieces: THREE.BufferGeometry[] = [];
   const inner: THREE.Vector3[] = [];
+  const temples: THREE.Vector3[][] = [];
   for (const side of [-1, 1]) {
     const facing = new THREE.Quaternion().setFromUnitVectors(AHEAD, towards(FACES[0] * side, FACES[1]));
     const middle = spot(side, ...EYE, AWAY);
@@ -87,14 +90,15 @@ function make(kind: Exclude<Glasses, 'none'>) {
         pieces.push(piece(thinLine(wire([from, from.clone().lerp(to, 0.5), to], thick * 0.6), 1), 'own', CREAM));
       }
     }
-    // Along the side of the head and around it, to a thicker end that's bent down and holds on to the fur
     const outermost = around.reduce((best, at) => (at.x * side > best.x * side ? at : best));
     inner.push(place(edge(kind === 'hearts' ? TURN * 0.8 : PI * 0.96)));
-    const bend = [spot(side, 98, 3, 0.008), spot(side, 109, 1, 0.008)];
-    const temple = [outermost, spot(side, 60, -2, 0.019), spot(side, 78, 1, 0.01), ...bend];
-    const end = [...bend, spot(side, 117, -7, 0.008), spot(side, 120, -17, 0.006)];
-    pieces.push(piece(wire(temple, WIRE * 0.85), 'plain'), piece(wire(end, WIRE * 1.35), 'plain'));
+    // Along the side of the head, and lower behind it, where hats end
+    const temple = [outermost, spot(side, 60, -2, 0.019), spot(side, 78, 1, 0.01), spot(side, 98, 1, ON_FUR)];
+    temples.push([...temple, spot(side, 122, -3, ON_FUR), spot(side, 150, -10, ON_FUR)]);
   }
+  // One wire all around the head: ends would lie on the fur with nothing to hold on to, as most ears are on top
+  const [from, to] = temples as [THREE.Vector3[], THREE.Vector3[]];
+  pieces.push(piece(wire([...from, spot(1, 180, -13, ON_FUR), ...to.reverse()], WIRE * 0.85, false, 44), 'plain'));
   const [right, left] = inner as [THREE.Vector3, THREE.Vector3];
   const over = right.clone().lerp(left, 0.5);
   over.set(0, over.y + 0.012, onHead(towards(0, -3)).z + 0.02);
