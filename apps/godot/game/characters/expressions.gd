@@ -110,6 +110,20 @@ static var FACES := {
 		[Beat.new(&"teary", &"pout", 1.4, 0.0, 0.14), Beat.new(&"cozy", &"smile", 1.6)],
 		[Beat.new(&"open", &"pout", 1.3, 0.0, -0.14), Beat.new(&"happy", &"smile", 1.6)],
 	]},
+	# What happens around them
+	&"wonder": {"pause": Vector2.ZERO, "acts": [
+		[Beat.new(&"wide", &"oh", 1.1), Beat.new(&"stars", &"grin", 2.2), Beat.new(&"happy", &"smile", 1.6)],
+		[Beat.new(&"open", &"oh", 1.8), Beat.new(&"open", &"smile", 2.0, 0.0, 0.08)],
+		[Beat.new(&"stars", &"oh", 1.6), Beat.new(&"stars", &"smile", 2.4)],
+	]},
+	&"spooked": {"pause": Vector2.ZERO, "acts": [
+		[Beat.new(&"scared", &"oh", 0.8), Beat.new(&"squeezed", &"ouch", 1.2), Beat.new(&"scared", &"pout", 2.0)],
+		[Beat.new(&"squeezed", &"pout", 1.6), Beat.new(&"wide", &"oh", 0.7), Beat.new(&"squeezed", &"ouch", 1.4)],
+	]},
+	&"grumbles": {"pause": Vector2.ZERO, "acts": [
+		[Beat.new(&"open", &"pout", 1.3), Beat.new(&"squeezed", &"pout", 0.9), Beat.new(&"open", &"pout", 1.6, 0.0, -0.1)],
+		[Beat.new(&"squeezed", &"oh", 0.6), Beat.new(&"open", &"pout", 2.6)],
+	]},
 	&"startled": {"pause": Vector2.ZERO, "acts": [
 		[Beat.new(&"scared", &"oh", 0.7), Beat.new(&"squeezed", &"ouch", 0.6), Beat.new(&"wide", &"smile", 1.0)],
 		[Beat.new(&"wide", &"yawn", 0.8), Beat.new(&"scared", &"oh", 1.2)],

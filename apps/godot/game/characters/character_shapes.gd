@@ -11,7 +11,18 @@ const EVERY := 12
 ## Four numbers with half the bits.
 const OWN_BYTES := 8
 
+## How far around the head a paw holds a hat, from the front, in degrees. It's one to hold on to if it begins no higher than this,
+## covers the head this far up, both in degrees, and is so thick there, in metres. Paws hold it from below, with their tips at its edge.
+const HAT_TURN := 76.0
+const HAT_LOWEST := 38
+const HAT_COVERS := 66.0
+const HAT_HIGH := 0.05
+const HAT_THICK := 0.02
+const HAT_GRIP := -9.0
+const NO_HAT := Vector3(0.95, 0.04, 0.32)
+
 static var info: Dictionary = _load_info()
+static var _edges: Dictionary[String, Vector3] = {}
 static var _parts: Dictionary[String, CharacterPart] = {}
 ## Those that are made, and how many use them.
 static var _made: Dictionary[String, ArrayMesh] = {}
@@ -46,6 +57,28 @@ static func ear_room(look: Dictionary) -> Dictionary: return info.hats[look.hat]
 ## How far a head with a hat reaches in a direction, in metres. `hat` is its name on that animal.
 static func on_head(way: Vector3, hat: String) -> Vector3:
 	return way * Ways.between(info.crowns[hat], way)
+
+
+## Where a paw takes hold of a hat, as a direction from the middle of the head to its left. That goes by how far down it comes and how
+## much it covers: for those who wear none, or something small on top, it's the forehead.
+static func hat_edge(hat: String) -> Vector3:
+	if hat not in _edges: _edges[hat] = _find_edge(hat)
+	return _edges[hat]
+
+
+static func _find_edge(hat: String) -> Vector3:
+	if _adds(hat, HAT_COVERS) < HAT_HIGH: return NO_HAT.normalized()
+	for up in range(0, HAT_LOWEST): if _adds(hat, up) > HAT_THICK: return _way_up(up + HAT_GRIP)
+	return NO_HAT.normalized()
+
+
+## How far it sticks out, so many degrees up from the middle of the head.
+static func _adds(hat: String, up: float) -> float:
+	var way := _way_up(up)
+	return on_head(way, hat).length() - on_head(way, "none").length()
+
+
+static func _way_up(up: float) -> Vector3: return Vector3.BACK.rotated(Vector3.LEFT, deg_to_rad(up)).rotated(Vector3.UP, deg_to_rad(HAT_TURN))
 
 
 ## How low a part of the body reaches when it's placed like this.

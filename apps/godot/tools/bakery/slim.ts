@@ -9,6 +9,8 @@ interface Shape {
 const WEIGHTS = { normal: 0.03, own: 0.004, fold: 0.004 };
 /** How close to an edge between two colors of fur it matters, in metres, and how much worse it is to move that than the shape. */
 const EDGE = { near: 0.02, weight: 1 };
+/** Arms bend, for which they need corners all along: how far their middle is off the line at most, and where the paw begins, in metres. */
+const ARM = { pieces: [1, 7], bend: 0.2, wrist: -0.12 };
 const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../pawfire/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
 
@@ -27,7 +29,7 @@ export function slim(shape: Shape, index: Uint32Array, error: number) {
   const position = Float32Array.from(shape.getAttribute('position').array);
   const count = position.length / 3;
   const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map((name) => shape.getAttribute(name).array) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
-  const each = 7;
+  const each = 8;
   const known = new Float32Array(count * each);
   for (let i = 0; i < count; i++) {
     // Only heads have edges between colors in between their corners
@@ -37,6 +39,8 @@ export function slim(shape: Shape, index: Uint32Array, error: number) {
       known[i * each + 3 + k] = isHead ? Math.max(-EDGE.near, Math.min(EDGE.near, own[i * 4 + k]!)) * EDGE.weight : own[i * 4 + k]! * WEIGHTS.own;
     }
     known[i * each + 6] = fold[i]! * WEIGHTS.fold;
+    const along = ARM.pieces.includes(piece[i]!) ? Math.min(1, Math.max(0, position[i * 3 + 1]! / ARM.wrist)) : 0;
+    known[i * each + 7] = 4 * along * (1 - along) * ARM.bend;
   }
   // It measures those as a share of the size of the shape
   const size = MeshoptSimplifier.getScale(position, 3);

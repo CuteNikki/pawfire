@@ -584,6 +584,14 @@ func _fallen() -> void:
 		color *= random.between(0.82, 1.08)
 		kind.crowd.add(x, y + up, z, turn, size, color))
 
+# The shared ones of another season than the one that's shown
+func flowers_in(its_nature: StringName) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for kind in kinds:
+		if kind.loose != &"petal" or SIZES[kind.name][SeasonLook.NATURES.find(its_nature)] == 0: continue
+		found.append_array(kind.tops.slice(0, roundi(kind.tops.size() * (Nature.SHARES[&"few"] as float))))
+	return found
+
 # Shows only this share of them, from 0 to 1
 func set_amount(share: float) -> void:
 	if amount == share: return

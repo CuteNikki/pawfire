@@ -51,11 +51,13 @@ var others: Dictionary[String, RemoteAvatar] = {}
 var everyone: Dictionary = {}
 
 var heaven := Heaven.new()
+var camp_now := CampNow.new()
 var lamps := Lamps.new()
 var far_shadows := FarShadows.new()
 var scene: IslandScene
 var snowballs := Snowballs.new()
 var awareness := Awareness.new()
+var causes: Causes
 var noises := Noises.new()
 var ambience := Ambience.new()
 # Who talks, if there's anyone to talk to
@@ -86,7 +88,6 @@ var _audible := {}
 var _visitors: Array[Visitor] = []
 var _visitor_of: Dictionary[String, Visitor] = {}
 var _others_in_view: Array[Plane] = []
-var _storm_shape := -1
 var _points_at_board := false
 # Seconds since everyone last looked around, and since what there is to hear was last looked for
 var _noticing_owed := OFTEN
@@ -122,6 +123,8 @@ func _init(its_session: Session) -> void:
 	snowballs.coming.connect(noises.comes)
 	snowballs.hit.connect(_hit)
 	snowballs.landed.connect(_land_snowball)
+	causes = Causes.new(awareness.happenings, camp_now, everyone)
+	causes.surroundings.drop = _drop_leaf
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
@@ -162,6 +165,7 @@ func travel(size: String, seed_number: int) -> void:
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
 	next.creatures.took_off.connect(noises.take_off)
+	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
 	if not player.is_playing: go_home()
@@ -171,7 +175,10 @@ func travel(size: String, seed_number: int) -> void:
 # Plants and grass come up while the player is there already
 func _grow(island: IslandScene) -> void:
 	await island.grow()
-	if island == scene: heaven.fireflies.settle(island.nature.growing.shared_flowers, island.land, island.creatures.obstacles)
+	if island != scene: return
+	# Always those of the summer, for them to be at the same spots whatever season someone picked
+	heaven.fireflies.settle(island.nature.growing.flowers_in(&"summer"), island.land, island.creatures.obstacles)
+	causes.surroundings.know_fireflies(heaven.fireflies.homes, heaven.fireflies.beats, heaven.fireflies.spot)
 
 # To the middle of the island, where the menu shows the player's character
 func go_home() -> void:
@@ -206,7 +213,9 @@ func _follow_setting(name: StringName) -> void:
 			scene.creatures.are_shown = value
 			scene.things.shows_animals = value
 		&"hears_until": Avatar.hears_until = value
-		&"less_motion": orbit.is_steady = value
+		&"less_motion":
+			orbit.is_steady = value
+			Reactions.is_calm = value
 		&"sensitivity": orbit.sensitivity = value / 100.0
 		&"zoom_speed": orbit.zoom_speed = value / 100.0
 		&"reverse_look": orbit.is_reversed = value
@@ -325,7 +334,9 @@ func _hear(event: Dictionary, now: float) -> void:
 	var is_me := id == session.you
 	match event.type:
 		"welcome": _be_welcomed(event)
-		"joined": _add_other(event.player)
+		"joined":
+			_add_other(event.player)
+			causes.arrive(event.player.id, _vector(event.player.pose), session.now())
 		"left": _remove_other(id)
 		"table":
 			_celebrate(event)
@@ -377,6 +388,8 @@ static func _vector(at: Dictionary) -> Vector3: return Vector3(at.x, at.y, at.z)
 func _be_welcomed(event: Dictionary) -> void:
 	_clear_others()
 	heaven.arrive()
+	camp_now.arrive()
+	causes.forget_weather()
 	for part: Object in [me.angler, me.skewer, me.thrower]: part.stop()
 	snowballs.clear()
 	everyone.erase(session.was_you)
@@ -385,6 +398,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone[session.you] = me
 	me.animal.set_who(session.you)
 	me.called = session.my_name
+	causes.arrive(session.you, _vector(session.players[session.you].pose), session.now())
 	_follow_session(&"lit")
 	for at in session.tables.size(): scene.boards.set_table(at, session.tables[at])
 	# Until the server knows that they are back, the seat belongs to who they were
@@ -572,13 +586,13 @@ func _process(delta: float) -> void:
 	if player.is_playing: player.walk(seconds)
 	FrameReport.mark(&"walk")
 	_look(seconds)
+	_follow_camp(seconds)
 	if _soon: _do_soon(now)
 	_join_paws()
 	_noticing_owed += seconds
 	if _noticing_owed >= OFTEN:
 		awareness.update(_noticing_owed, session.now(), everyone, scene.boards.watched_by)
 		_noticing_owed = 0.0
-	Avatar.rain = heaven.weather_now.rain
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
 	FrameReport.mark(&"me")
@@ -708,6 +722,10 @@ func _place_labels() -> void:
 	else: above.hide_label(me.tag)
 	above.update(orbit.camera)
 
+# Not where the player sees bare trees
+func _drop_leaf(tree: Prop, at: Vector3, nature: StringName) -> void:
+	if Season.nature_of(heaven.season) != "winter": heaven.flying.let_go(tree, at, nature, true)
+
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()
 	_find_walkers(seconds)
@@ -715,9 +733,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var camera := orbit.camera
 	heaven.update(seconds, eyes, camera)
 	FrameReport.mark(&"sky")
-	if heaven.weather_now.is_stormy() and heaven.lightning and heaven.lightning.shape != _storm_shape:
-		_storm_shape = heaven.lightning.shape
-		awareness.flash(heaven.lightning)
+	causes.update(seconds, session.now(), scene.things.decorations)
 	heaven.feet.follow(_walkers, eyes, seconds, heaven)
 	FrameReport.mark(&"feet")
 	var nature := StringName(Season.nature_of(heaven.season))
@@ -747,6 +763,16 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	lamps.dark = heaven.dark
 	lamps.update(seconds, eyes)
 	FrameReport.mark(&"lamps")
+
+# What it's like at the camp, whatever the player picked for their own eyes, for characters to do the same on every screen
+func _follow_camp(seconds: float) -> void:
+	if not session.camp: camp_now.imagine(heaven.hour, heaven.season, heaven.weather, seconds)
+	elif not camp_now.follow(session.camp, session.now(), seconds): return
+	Avatar.rain = camp_now.weather_now.rain
+	Avatar.puddles_full = camp_now.puddles()
+	Avatar.weather = StringName(camp_now.weather)
+	Avatar.hour = camp_now.hour
+	Avatar.nature = StringName(camp_now.nature)
 
 func _follow_sky() -> void:
 	var own := {}

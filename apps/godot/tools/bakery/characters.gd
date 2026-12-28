@@ -5,6 +5,12 @@ const OUT := "res://made/characters/"
 # How exact numbers have to be. The files get smaller with less.
 const FINE := Vector3.ONE / 16384.0
 const ROUGH := Vector3.ONE / 512.0
+# The joints of what stretches of each arm, and what comes after those of both. Pawfire's arms are straight, and these can bend: there
+# are joints at a third and at two thirds of the way from the shoulder to the wrist too, and each spot goes with all four as a Bezier
+# curve goes with its points. That's smooth all along, and stretches without scaling anything.
+const UPPER_ARMS: Array[int] = [15, 18]
+const LOWER_ARMS := 20
+const WRIST := -0.12
 var bytes: PackedByteArray
 var base := 0
 
@@ -16,6 +22,20 @@ func halves(from: PackedFloat32Array) -> PackedByteArray:
 	all.resize(from.size() * 2)
 	for i in from.size(): all.encode_half(i * 2, from[i])
 	return all
+
+# Those of the ears come after them then
+func bendable(made: CharacterPart) -> void:
+	for i in made.joints.size(): if made.joints[i] >= LOWER_ARMS: made.joints[i] += UPPER_ARMS.size()
+	for i in made.positions.size():
+		var arm := UPPER_ARMS.find(made.joints[i * 4])
+		if arm < 0: continue
+		var upper := UPPER_ARMS[arm]
+		var chain: Array[int] = [upper - 1, upper, LOWER_ARMS + arm, upper + 1]
+		var t := clampf(made.positions[i].y / WRIST, 0.0, 1.0)
+		var shares: Array[float] = [(1.0 - t) ** 3, 3.0 * t * (1.0 - t) ** 2, 3.0 * t * t * (1.0 - t), t ** 3]
+		for k in 4:
+			made.joints[i * 4 + k] = chain[k]
+			made.weights[i * 4 + k] = shares[k]
 
 func snapped_to(from: PackedVector3Array, size: Vector3) -> PackedVector3Array:
 	for i in from.size(): from[i] = from[i].snapped(size)
@@ -82,6 +102,7 @@ func _initialize() -> void:
 		made.own = halves(own)
 		made.joints = part(from.joints).to_int32_array()
 		made.weights = part(from.weights).to_float32_array()
+		bendable(made)
 		for i in made.weights.size(): made.weights[i] = roundf(made.weights[i] * 255.0) / 255.0
 		for by: String in from.under:
 			made.under[by] = made.index if from.under[by].index[1] == from.index[1] else part(from.under[by].index).to_int32_array()

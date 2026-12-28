@@ -12,7 +12,7 @@ const CLEARLY := 0.09
 const NAME_GAP := 0.05
 const HIGH := 2.0
 # The first joint of ears in the shapes, which has others than the skeleton, and those of a tail
-const EARS := 20
+const EARS := 22
 const TAIL := 7
 const BEHIND_TAIL := 11
 # Where a tail comes out of any clothes

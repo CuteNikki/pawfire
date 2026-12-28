@@ -183,7 +183,11 @@ func _plan_one() -> void:
 # `dark` goes from 0 by day to 1 at night, and `shelters` from 0 in nice weather to 1 when small animals stay at home: the most of
 # rain, snow, lying snow and winter
 func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: float, camera: Camera3D) -> void:
-	if not is_made or not are_shown: return
+	if not is_made: return
+	# Also for those who don't see them, as characters look at them on every screen
+	if not are_shown:
+		if _unplanned: _plan_one()
+		return
 	var is_other_time := absf(SharedTime.exact - time) > TIME_JUMPS
 	time = SharedTime.exact
 	material.set_shader_parameter("time", fmod(time, STARTS_OVER))
