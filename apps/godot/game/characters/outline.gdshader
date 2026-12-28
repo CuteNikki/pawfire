@@ -34,6 +34,10 @@ const float HAT_STRIP_NEARER = 0.02;
 // Lines that would be thinner than this share of the usual width are gone instead of a hair
 const vec2 HAIR = vec2(0.15, 0.4);
 const float FOLDS_BEHIND = 0.012;
+// The inside of a skirt that lies in a lap is further behind, as that's bent: it would come through the outside from further away
+const float LAP_BEHIND = 0.06;
+// And its outside is hardly round anymore where it bends: by how much less
+const float LAP_FLAT = 0.8;
 // Knitted ones, but not their lower edges: ribs of sweaters, and of hats, where CUSTOM2.y is 1
 const float RIBS_BEHIND = 0.045;
 
@@ -47,6 +51,9 @@ void vertex() {
 	vec3 out_of_it = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
 	float faces = dot(out_of_it, to_eye);
 	float round_there = CUSTOM2.x * ROUNDEST;
+	// How much of a lap this lies in
+	float lap = piece == CLOTHES && CUSTOM2.w > 0.0 ? legs.x : 0.0;
+	round_there *= 1.0 - LAP_FLAT * lap;
 	float nearer = min(NEARER, round_there * NEARER_SHARE);
 	if (piece == NECKWEAR) {
 		round_there *= NECKWEAR_SHARE;
@@ -58,7 +65,7 @@ void vertex() {
 	float thick = (1.0 - fold) * is_there;
 	seen.xyz += (out_of_it - to_eye * faces) * WIDTH * thick;
 	float forward = nearer - faces * round_there;
-	forward = mix(-FOLDS_BEHIND, forward, is_there);
+	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
 	forward = mix(forward, -RIBS_BEHIND, CUSTOM2.y);
 	if (fold > STRIP_FROM) forward = piece == HAT ? HAT_STRIP_NEARER : CUSTOM2.z * ROUGH_STRIPS_NEARER - STRIP_BEHIND;
 	seen.xyz += to_eye * forward;
