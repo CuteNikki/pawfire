@@ -11,6 +11,8 @@ const TICK := 0.25
 
 var _is_asked := false
 var _asked_at := 0
+# Whom they play against, which still counts once that one has got up after a game
+var _against := ""
 
 func mounted() -> void:
 	watch(&"board", &"players")
@@ -44,12 +46,12 @@ static func _left() -> int:
 	return maxi(0, seconds) if seconds <= HURRY else -1
 
 # What's going on, in a few words
-static func describe(board: Dictionary, name: String) -> String:
+static func describe(board: Dictionary, name: String, against := name) -> String:
 	var game: String = BoardGames.GAME_NAMES[board.game]
 	if board.outcome:
-		var who := name if name else "The other one"
+		var who := against if against else "The other one"
 		var how: String = board.outcome.how
-		if board.wants.theirs: return "%s wants to play %s" % [who, "again" if board.wants.theirs == board.game else BoardGames.GAME_NAMES[board.wants.theirs].to_lower()]
+		if board.wants.theirs: return "%s wants to play %s" % [name if name else "The other one", "again" if board.wants.theirs == board.game else BoardGames.GAME_NAMES[board.wants.theirs].to_lower()]
 		if board.outcome.result == "draw": return "It's a draw"
 		if board.outcome.result == "won": return { played = "You won!", gaveUp = who + " gave up, you won", left = "They left, you won", slow = "They took too long, you won" }[how]
 		return "You gave up" if how == "gaveUp" else who + " won"
@@ -69,6 +71,7 @@ func render() -> Variant:
 	if not board: return null
 	var other: Variant = board.other
 	var name: String = UiState.the.players.get(other, {}).get("name", "") if other else ""
+	if name and not board.outcome: _against = name
 	var left := _left()
 	var mine: Variant = board.wants.mine
 	# What they'd play next, and whether they have said so already
@@ -87,7 +90,7 @@ func render() -> Variant:
 	]
 	return [H.panel(&"Table", H.column([
 		H.row([
-			H.label("What does your pawn become?" if board.get("promotes") else describe(board, name), &"Bold"),
+			H.label("What does your pawn become?" if board.get("promotes") else describe(board, name, _against), &"Bold"),
 			H.label("%ds" % left, &"Problem") if left >= 0 else null,
 		], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }),
 		H.of(HFlowContainer, { &"alignment": FlowContainer.ALIGNMENT_CENTER, &"theme_override_constants/h_separation": 8, &"theme_override_constants/v_separation": 8, &"custom_minimum_size": Vector2(minf(Ui.size.x - 56, 440), 0) }, buttons),

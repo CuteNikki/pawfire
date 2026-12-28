@@ -36,6 +36,8 @@ func run() -> void:
 	not_their_turn()
 	pawns()
 	full_columns()
+	same_column()
+	who_won()
 	moves_one_piece()
 	points()
 	is_in_front()
@@ -115,6 +117,8 @@ func with_keys() -> void:
 	go_to(ann, 28)
 	is_equal(ann.pick(true), move(12, 28), "Ann's move")
 	play(move(12, 28))
+	ann.refresh()
+	is_equal(ann.cursor, 28, "the next one starts there")
 	var ben := BoardChoice.new(boards, BEN)
 	ben.refresh()
 	go_to(ben, 52, -1)
@@ -154,6 +158,29 @@ func full_columns() -> void:
 	ann.steer(1, 0)
 	is_true(first != 3 and ann.cursor != 3 and first >= 0, "past the full column")
 	is_true(ann.pick(true).has("to"), "puts one there")
+
+# With keys, the next one goes on top of the last without looking for that column again. A mouse is somewhere by itself.
+func same_column() -> void:
+	sit_at("connectFour")
+	var ann := BoardChoice.new(boards, ANN)
+	go_to(ann, 2)
+	var column := ann.cursor % 7
+	var first := ann.pick(true)
+	play(first)
+	ann.refresh()
+	play({ from = null, to = (column + 1) % 7 })
+	ann.refresh()
+	is_equal(ann.cursor, column + 7, "right above the first one")
+	is_equal(ann.pick(true).get("to"), column + 7, "puts it there")
+	ann.steer(1, 0)
+	ann.pick(false)
+	is_equal(ann.cursor, -1, "nowhere after a click")
+
+# Whoever has got up after a game still has a name in how it ended
+func who_won() -> void:
+	var board := { game = "checkers", outcome = { result = "lost", how = "played" }, wants = { mine = null, theirs = null }, turn = "", other = null }
+	is_equal(TablePanel.describe(board, "", "Ben"), "Ben won", "the winner has got up")
+	is_equal(TablePanel.describe(board, "Ben"), "Ben won", "the winner still sits there")
 
 func settle(seconds: float) -> void:
 	camera.position = boards.views[2].middle() + Vector3(0, 2, 2)

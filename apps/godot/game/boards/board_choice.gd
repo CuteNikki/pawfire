@@ -65,7 +65,7 @@ func steer(x: int, y: int) -> void:
 # Picks up what's under the cursor, or puts it there. Returns the move once it's clear which one, or else nothing.
 func pick(with_keys: bool) -> Dictionary:
 	# Clicking somewhere else means neither of them
-	if promoting and with_keys: return promote(into)
+	if promoting and with_keys: return promote(into, true)
 	var view := _view()
 	if not _is_on() or cursor < 0: return {}
 	var options := view.play.options.filter(func(move: Dictionary) -> bool: return move.to == cursor and _from(move) == picked)
@@ -73,7 +73,8 @@ func pick(with_keys: bool) -> Dictionary:
 		picked = -1
 		promoting = options[0] if options.size() > 1 else {}
 		into = BoardRules.PROMOTIONS[0]
-		if not promoting: cursor = -1
+		# With keys, the next move starts where this one ended
+		if not promoting and not with_keys: cursor = -1
 		_show()
 		return {} if promoting else options[0]
 	promoting = {}
@@ -83,10 +84,10 @@ func pick(with_keys: bool) -> Dictionary:
 	return {}
 
 # What a pawn becomes, or "" to leave it where it was. Returns the move.
-func promote(what: String) -> Dictionary:
+func promote(what: String, with_keys := false) -> Dictionary:
 	var move := promoting
 	promoting = {}
-	cursor = -1
+	if not with_keys: cursor = -1
 	_show()
 	return { from = move.from, to = move.to, into = what } if move and what else {}
 
@@ -96,8 +97,16 @@ func refresh() -> void:
 	if not _is_on(): picked = -1
 	var own := _view()
 	if not own: cursor = -1
+	elif own.stands() and cursor >= 0: _go_up(own)
 	for view in boards.views: if view != own: view.show()
 	_show()
+
+# Where pieces fall into a column, the next one goes on top of the last
+func _go_up(view: BoardView) -> void:
+	if not _is_on(): return
+	var column := cursor % int(view.play.rules.columns)
+	cursor = -1
+	for move in view.play.options: if int(move.to) % int(view.play.rules.columns) == column: cursor = move.to
 
 func _view() -> BoardView:
 	var found := boards.seat_of(who)
