@@ -13,6 +13,7 @@ const [FULL, SCALED] = ['full', 'most'];
 const through = (shadows: string, resolution: string) => [
   ...SEASONS.flatMap((season) => [NOON, NIGHT].map((time) => ({ season, ...time, shadows, resolution, weather: 'clear' }))),
   { season: USUAL, ...NIGHT, shadows, resolution, weather: 'storm' },
+  { season: USUAL, ...NIGHT, shadows, resolution, weather: 'clear', aurora: 'on' },
 ];
 const skies = (shadows: string, resolution: string) =>
   [
@@ -44,11 +45,19 @@ const PHONE = {
 };
 /** How long each of them takes to be there with everything, in ms. */
 const SETTLES = 1300;
-/** Where to go meanwhile, for what's only seen there: around the fire, the dock, the woods, the meadow and the cove. */
-const PLACES = [[3, 3], [-26, 60], [36, -88], [60, -6], [9, 7], [0, -9]] as const;
+/** Where everything is looked at, as most players are there and most lamps are: around the fire. */
+const FIRE = [3, 3] as const;
+/** Where to go as well, for what's only seen there: one for each look, so there's an odd number of them for days and nights to take turns. */
+const PLACES = [[-26, 60], [36, -88], [60, -6], [9, 7], [0, -9]] as const;
 const DOES = ['wave', 'dance', 'sit', 'love', 'cry', 'sleep'];
 
 const TO = '--to=';
+/**
+ * How the light falls on something, and how big the picture is. Which lamps are near is a matter of chance, so whatever is there in every
+ * season may need all of these in every season, not only in those in which that was seen.
+ */
+const LIGHT = /^#define (DISABLE_LIGHT_\w+|SHADOW_MODE\w+|LIGHT_USE_PSSM\w*|USE_ADDITIVE_LIGHTING|ADDITIVE_\w+|BASE_PASS|APPLY_TONEMAPPING)\s*$/gm;
+const withoutLight = ({ vertex, fragment }: Heard) => (vertex + fragment).replace(LIGHT, '');
 
 /** Runs in the page before the game does. */
 const LISTEN = `(() => {
@@ -136,8 +145,7 @@ export default async ({ open, sleep, bots }: any) => {
     await tell({ join: `Tour ${i}` });
     await sleep(3000);
     for (const [at, settings] of tour.entries()) {
-      const [x, z] = PLACES[at % PLACES.length]!;
-      await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length] });
+      for (const [x, z] of [FIRE, PLACES[at % PLACES.length]!]) await look(settings, false, { me: { x, z }, emote: DOES[at % DOES.length] });
     }
     // A few at a time, as all of them are longer than what can be said at once
     const heard: Heard[] = [];
@@ -180,12 +188,14 @@ export default async ({ open, sleep, bots }: any) => {
     }
     return ranges;
   };
-  const programs = [...found.values()].map(({ vertex, fragment, first, seasons, shadows, scaled, phone, ...others }) => ({
-    vertex: parts(vertex),
-    fragment: parts(fragment),
+  const seasonsOf = new Map<string, Set<string>>();
+  for (const one of found.values()) seasonsOf.set(withoutLight(one), one.seasons.union(seasonsOf.get(withoutLight(one)) ?? new Set()));
+  const programs = [...found.values()].map(({ first, seasons: _, shadows, scaled, phone, ...others }) => ({
     ...others,
+    vertex: parts(others.vertex),
+    fragment: parts(others.fragment),
     ...(first.size && { first: first.has(NOON.time) ? 'always' : 'dark' }),
-    ...(!seasons.has(USUAL) && { seasons: [...seasons] }),
+    ...(!seasonsOf.get(withoutLight(others))!.has(USUAL) && { seasons: [...seasonsOf.get(withoutLight(others))!] }),
     ...(shadows.size === 1 && { shadows: [...shadows][0] }),
     ...(scaled.size === 1 && { scaled: [...scaled][0] }),
     ...(phone.size === 1 && { phone: [...phone][0] }),
