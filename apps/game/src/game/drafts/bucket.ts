@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
+import { FOOT, inkBelow } from '../bands';
 import { SKULL } from '../cat-shapes';
 import { ball, cut, join, stick, type Field } from '../sculpt';
 import { grow, piece, sculptOnHead, thinLine, union } from '../sewing';
-import { abs, atan2, hypot, max, min, NO_LINE, sin } from './kit';
+import { abs, atan2, band, cos, hypot, max, min, NO_LINE, PI, reach, sin } from './kit';
 
 /** DRAFTS: a bucket hat, which covers the head as the game's own caps do. */
 export function addCovering(covering: object, ears: object) {
@@ -34,11 +35,38 @@ export function addCovering(covering: object, ears: object) {
     (x, y, z) => y - height(x, z),
   );
   const whole = join(0.03, brim, crown);
-  const on = (by: number, only: Field) => cut(0.008, grow(whole, by), (x, y, z) => -only(x, y, z));
-  const band = on(0.009, (_, y, z) => abs(y - EDGE - z * SLOPE - 0.055) - 0.019);
-  const stitches = [0.325].map((out) =>
-    on(0.0055, (x, y, z) => max(abs(hypot(x, z * 1.04) - out) - 0.004, height(x, z) - y)),
-  );
+  const WAYS = Array.from({ length: 28 }, (_, i) => (i / 28) * PI * 2);
+  /** Around the foot of its crown. */
+  const ribbon = () => {
+    const spots = WAYS.map((angle) => {
+      let y = EDGE + 0.055;
+      let spot = new THREE.Vector3();
+      for (let i = 0; i < 6; i++) {
+        const far = reach(whole, angle, y, 0, 1, -0.02);
+        spot = new THREE.Vector3(sin(angle) * far, y, cos(angle) * far - 0.02);
+        y = EDGE + 0.055 + spot.z * SLOPE;
+      }
+      return spot;
+    });
+    return band(whole, spots, { half: 0.018, thick: 0.008, isClosed: true, line: FOOT });
+  };
+  /** On top of its brim, so far out. */
+  const ring = (out: number, by = 0) =>
+    WAYS.map((angle) => {
+      const [x, z] = [sin(angle) * out, (cos(angle) * out) / 1.04];
+      return new THREE.Vector3(x, height(x, z) + by, z);
+    });
+  const EDGE_OUT = 0.388;
+  /** Its brim has one even line below it, instead of its own from below, which has teeth. */
+  const hat = () => {
+    const geometry = sculptOnHead(whole, 0.0105);
+    const [position, fold] = [geometry.getAttribute('position'), geometry.getAttribute('fold')];
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      if (y < height(x, z) - 0.006 && hypot(x, z * 1.04) < EDGE_OUT - 0.008) fold.setX(i, NO_LINE);
+    }
+    return geometry;
+  };
   Object.assign(covering, {
     bucket: {
       field: union(brim, crown),
@@ -46,9 +74,16 @@ export function addCovering(covering: object, ears: object) {
       // Its brim comes further down than others do
       ears: { ...ears, dog: { size: 0.9, down: 0.22 }, monkey: { size: 1, down: 0.08 } },
       pieces: (): THREE.BufferGeometry[] => [
-        piece(sculptOnHead(whole, 0.0105), 'printed'),
-        piece(thinLine(sculptOnHead(band, 0.0085), NO_LINE), 'mark'),
-        ...stitches.map((one) => piece(thinLine(sculptOnHead(one, 0.0065), NO_LINE), 'dark')),
+        piece(hat(), 'printed'),
+        inkBelow(ring(EDGE_OUT, -0.013), 0.014),
+        piece(thinLine(ribbon(), 0.75), 'mark'),
+        piece(
+          thinLine(
+            band(whole, ring(0.325, 0.021), { half: 0.0042, thick: 0.0025, isClosed: true, sink: 0.002 }),
+            NO_LINE,
+          ),
+          'dark',
+        ),
       ],
     },
   });
