@@ -14,6 +14,8 @@ const SHAKE_SPEED := 29.0
 const SHAKE_DELAY := 0.7
 ## Below 1 it swings past where it should be, and back.
 const DAMPING := 0.42
+## And in the water, where it's more than that: it only gets there slowly.
+const HELD_BACK := 1.7
 ## How far turning and jumping bend each part, and the most they do.
 const TURN_BEND := 0.035
 const RISE_BEND := 0.06
@@ -51,6 +53,8 @@ var clock := 0.0
 ## Whether a swim ring is above it, and how high that is, from 0 to 1.
 var has_ring := false
 var ring_up := 0.0
+## How much the water holds it back, from 0 to 1.
+var held_back := 0.0
 
 var _time := 0.0
 ## How steeply each part goes up while the cat just stands there.
@@ -81,7 +85,7 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	var free := 1.0 - pose.rest
 	var turning := clampf(turning_, -MOST_TURNING, MOST_TURNING) * TURN_BEND * free
 	var rising := clampf(rising_, -MOST_RISING, MOST_RISING) * RISE_BEND * free
-	var damping := DAMPING + (1.0 - DAMPING) * pose.rest
+	var damping := lerpf(DAMPING + (1.0 - DAMPING) * pose.rest, HELD_BACK, held_back)
 	_time += seconds
 	var steps := maxi(1, ceili(seconds / LONGEST_STEP))
 	var step := seconds / steps
@@ -90,8 +94,8 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 	var up := Vector4(lift, lift, lift, lift) + pose.tail_curl * CURL
 	var out := Vector4(aside, aside, aside, aside) + pose.tail_wag * WAG + pose.tail_tip * FLICK
 	if pose.tail_flat: up += pose.tail_flat * _flatter
-	if breeze:
-		var blown := breeze.limit_length(MOST_BREEZE) * free
+	if breeze and held_back < 1.0:
+		var blown := breeze.limit_length(MOST_BREEZE) * free * (1.0 - held_back)
 		var sways := clock * SWAY_SPEED
 		var pushed := BLOWN * (Vector4.ONE + SWAY * (sin(sways) * SWAY_COS - cos(sways) * SWAY_SIN))
 		up += blown.y * pushed * _upright

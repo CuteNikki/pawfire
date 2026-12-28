@@ -14,16 +14,17 @@ const FOLDS := 0.62
 const LOOKS_UP := 0.4
 
 
-## Hips, back and head of someone so far down, from 0 to 1. Each goes there by its own share, as the head comes after the back.
-static func body(pose: Joints, deep: float, hips: float, back: float, head: float) -> void:
+## Hips, back and head of someone so far down, from 0 to 1. Each goes there by its own share, as the head comes after the back. `folds` is
+## how much of its back folds over its knees.
+static func body(pose: Joints, deep: float, hips: float, back: float, head: float, folds := 1.0) -> void:
 	pose.rise = lerpf(pose.rise, -DEEP * deep, hips)
 	pose.surge = lerpf(pose.surge, 0.0, hips)
-	pose.lean = lerpf(pose.lean, LEANS * deep, hips)
+	pose.lean = lerpf(pose.lean, LEANS * deep * folds, hips)
 	pose.sway = lerpf(pose.sway, 0.0, hips)
-	pose.chest_lean = lerpf(pose.chest_lean, FOLDS * deep, back)
+	pose.chest_lean = lerpf(pose.chest_lean, FOLDS * deep * folds, back)
 	pose.chest_sway = lerpf(pose.chest_sway, 0.0, back)
 	pose.chest_twist = lerpf(pose.chest_twist, 0.0, back)
-	pose.nod = lerpf(pose.nod, -LOOKS_UP * deep, head)
+	pose.nod = lerpf(pose.nod, -LOOKS_UP * deep * folds, head)
 	pose.tilt = lerpf(pose.tilt, 0.0, head)
 
 

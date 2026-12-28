@@ -10,6 +10,10 @@ render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
 // Whether there are any lines: 1 or 0, as in the settings
 global uniform float lines;
 const float WIDTH = 0.011;
+// Of a bell, which is so small that the usual one would be a thick ring around it
+const float BELL_WIDTH = 0.0045;
+// And it would be a thicker one the closer it comes
+const float BELL_NEARER = 0.002;
 const vec3 INK = vec3(0.02416, 0.01444, 0.02956);
 // What 1 stands for in CUSTOM2.x, in metres
 const float ROUNDEST = 0.05;
@@ -25,6 +29,7 @@ const float NECKWEAR_SHARE = 0.6;
 const int BODY = 0;
 const int HEAD = 2;
 const int NECKWEAR = 3;
+const int BELL = 4;
 const int HAT = 5;
 const int CLOTHES = 6;
 const int SLEEVES = 7;
@@ -69,6 +74,7 @@ void vertex() {
 	float lap = piece == CLOTHES && CUSTOM2.w > 0.0 ? legs.x : 0.0;
 	round_there *= 1.0 - LAP_FLAT * lap;
 	float nearer = min(NEARER, round_there * NEARER_SHARE);
+	if (piece == BELL) nearer = BELL_NEARER;
 	if (piece == NECKWEAR) {
 		round_there *= NECKWEAR_SHARE;
 		// As if it were a little higher up, or what's far behind would come through where that begins
@@ -77,7 +83,7 @@ void vertex() {
 	float fold = fract(CUSTOM0.w + 0.01) / 0.9;
 	float is_there = smoothstep(HAIR.x, HAIR.y, 1.0 - fold);
 	float thick = (1.0 - fold) * is_there;
-	seen.xyz += (out_of_it - to_eye * faces) * WIDTH * thick;
+	seen.xyz += (out_of_it - to_eye * faces) * (piece == BELL ? BELL_WIDTH : WIDTH) * thick;
 	float forward = nearer - faces * round_there - max(faces, 0.0) * NEAR_SIDE_BEHIND;
 	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
 	forward -= LAP_LOWER * lap;
