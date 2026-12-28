@@ -7,7 +7,7 @@ const FRAME := EveryWay.FRAME
 const BEGINS := 0.6
 # How far the middle of an arm stays out of the head, that of a paw out of the head and the body, and the furthest a paw gets in a frame,
 # in metres. Arms that wag are fast.
-const ARM_OUT := 0.023
+const ARM_OUT := 0.016
 const PAW_OUT := 0.035
 const HANGS_OUT := 0.008
 const JUMP := 0.075

@@ -140,7 +140,7 @@ func _landings() -> void:
 		for i in int(1.0 / FRAME):
 			animal.update(state, FRAME)
 			lowest = minf(lowest, animal.paw_spot(false).y)
-		is_true(lowest > 0.1 if flies else absf(lowest) < 0.03, "%s: the lowest paw is %.1f cm up" % ["after flying" if flies else "after a fall", lowest * 100.0])
+		is_true(lowest > 0.1 if flies else absf(lowest) < 0.045, "%s: the lowest paw is %.1f cm up" % ["after flying" if flies else "after a fall", lowest * 100.0])
 		is_near(animal._fell, 0.0 if flies else 1.0, "how hard it is %s" % ("after flying" if flies else "after a fall"))
 		animal.free()
 

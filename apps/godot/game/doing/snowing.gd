@@ -20,8 +20,11 @@ func play(pose: Joints, free: bool) -> void:
 		pose.look_nod += (0.25 - pose.look_nod) * maxf(down, 0.6)
 		pose.look_turn *= 0.2
 		if free:
-			pose.lean += down * 0.35
-			pose.squash -= down * 0.16
+			pose.lean += down * 0.5
+			pose.squash -= down * 0.05
+			# One foot ahead, as it bends down that far
+			pose.left_leg -= down * 0.5
+			pose.right_leg += down * 0.6
 		pose.tail_lift += down * 0.12
 	if phase != &"throw": return
 	var leaves := SnowballRules.WIND_UP

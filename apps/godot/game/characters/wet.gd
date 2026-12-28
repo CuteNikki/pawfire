@@ -186,7 +186,7 @@ func _shake_hips(pose: Joints, walking: bool) -> void:
 	if walking: return
 	pose.lean += 0.16 * strength
 	pose.chest_lean -= 0.1 * strength
-	pose.squash += Poses.during(CALM[&"belly"] - 0.1, FLUFFY[&"belly"], _time) * 0.08 - strength * 0.04
+	pose.squash += Poses.during(CALM[&"belly"] - 0.1, FLUFFY[&"belly"], _time) * 0.055 - strength * 0.03
 
 
 ## The head starts, and the turns run down through its chest and hips into the tail.
@@ -220,9 +220,10 @@ func _shake_all(pose: Joints, walking: bool) -> void:
 	pose.tail_puff = maxf(pose.tail_puff, Poses.smooth(CALM[&"all"] - 0.3, CALM[&"all"], _time) * 0.5)
 	if walking: return
 	pose.lean += crouch * 0.2 + strength * 0.14
-	pose.squash -= crouch * 0.09 + strength * 0.03
+	pose.squash -= crouch * 0.045 + strength * 0.02
+	pose.leg_spread += crouch * 0.2
 	# And up on its toes, all fluffy
-	pose.squash += Poses.during(CALM[&"all"] - 0.1, FLUFFY[&"all"], _time) * 0.1
+	pose.squash += Poses.during(CALM[&"all"] - 0.1, FLUFFY[&"all"], _time) * 0.06
 
 
 ## Hopping on one foot, with that ear down and a paw against it.
