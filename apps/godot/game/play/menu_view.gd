@@ -5,6 +5,8 @@ extends RefCounted
 
 # From where the camera looks: that much beside where the character does
 const YAW := 0.12
+# The same for what's on its back, a bit from the side, as tails are in front of it
+const YAW_BEHIND := 2.6
 const PITCH := 0.05
 const DISTANCE := 2.6
 # The room the character gets, in metres, the height of its middle, and the least part of the screen for it
@@ -75,6 +77,12 @@ func set_posing(on: bool) -> void:
 	resize()
 
 func forget() -> void: _posing = {}
+
+# Around to what the character has on its back, or to its front again, the short way
+func look_behind(on: bool) -> void:
+	if not is_posing(): return
+	var orbit := world.orbit
+	orbit.yaw += angle_difference(orbit.yaw, world.player.yaw + (YAW_BEHIND if on else YAW))
 
 func eyes() -> Vector3:
 	if not is_posing(): return world.player.eyes()

@@ -53,6 +53,7 @@ func set_posing(_on: bool) -> void: pass
 # Shows the floatie, or what gives light, while its color is picked
 func try_floatie(_on: bool) -> void: pass
 func try_light(_on: bool) -> void: pass
+func look_behind(_on: bool) -> void: pass
 # How much of the screen a menu covers, from the left, the bottom and the top, for the character to stand in the rest
 func set_menu_size(_left: float, _bottom: float, _top: float) -> void: pass
 # A picture of someone's face, or null while there's none. `then` is called once there is.

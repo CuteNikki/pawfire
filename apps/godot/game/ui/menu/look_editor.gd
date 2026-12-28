@@ -16,14 +16,16 @@ func mounted() -> void:
 
 func _exit_tree() -> void: _try("")
 
-# They only see their floatie and light on their character otherwise once they take one
+# They only see their floatie and light on their character otherwise once they take one, and their back once they turn it around
 func _try(piece: String) -> void:
 	if piece == _tries: return
 	if _tries == "floatie": Ui.game.try_floatie(false)
 	if _tries == "light": Ui.game.try_light(false)
+	if _tries == "back": Ui.game.look_behind(false)
 	_tries = piece
 	if piece == "floatie": Ui.game.try_floatie(true)
 	if piece == "light": Ui.game.try_light(true)
+	if piece == "back": Ui.game.look_behind(true)
 
 func _open(tab: String, piece: String) -> void:
 	_tab = tab
