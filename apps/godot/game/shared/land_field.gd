@@ -60,3 +60,49 @@ func at(x: float, z: float) -> float:
 	var far := values[i + side + 1]
 	if is_nan(far): far = corner(i + side + 1)
 	return far + (1 - fx) * (below - far) + (1 - fz) * (right - far)
+
+
+## Adds what it's `at` some of the steps of a straight way: all at once, as this is asked very often.
+func add_along(found: PackedFloat32Array, from: Vector3, to: Vector3, steps: int, first: int, last: int) -> void:
+	var most := side - 1
+	for step in range(first, last + 1):
+		var spot := from.lerp(to, step / float(steps))
+		var gx := clampf((spot.x + half) / Land.CELL, 0, most)
+		var gz := clampf((spot.z + half) / Land.CELL, 0, most)
+		var column := mini(most - 1, int(gx))
+		var row := mini(most - 1, int(gz))
+		var fx := gx - column
+		var fz := gz - row
+		var i := row * side + column
+		var right := values[i + 1]
+		var below := values[i + side]
+		var other := values[i] if fx + fz <= 1 else values[i + side + 1]
+		if is_nan(right + below + other): found.append(at(spot.x, spot.z))
+		elif fx + fz <= 1: found.append(other + fx * (right - other) + fz * (below - other))
+		else: found.append(other + (1 - fx) * (below - other) + (1 - fz) * (right - other))
+
+
+## Whether a straight way, without its two ends, stays above it, and above 0: `least` at its ends, and up to `most` further from
+## those, by `grows` for all of the way.
+func is_below(from: Vector3, to: Vector3, steps: int, least: float, grows: float, most: float) -> bool:
+	var end := side - 1
+	for step in range(1, steps):
+		var share := step / float(steps)
+		var spot := from.lerp(to, share)
+		var above := spot.y - minf(most, least + minf(share, 1 - share) * grows)
+		if above < 0: return false
+		var gx := clampf((spot.x + half) / Land.CELL, 0, end)
+		var gz := clampf((spot.z + half) / Land.CELL, 0, end)
+		var column := mini(end - 1, int(gx))
+		var row := mini(end - 1, int(gz))
+		var fx := gx - column
+		var fz := gz - row
+		var i := row * side + column
+		var right := values[i + 1]
+		var below := values[i + side]
+		var other := values[i] if fx + fz <= 1 else values[i + side + 1]
+		if is_nan(right + below + other): other = at(spot.x, spot.z)
+		elif fx + fz <= 1: other += fx * (right - other) + fz * (below - other)
+		else: other += (1 - fx) * (below - other) + (1 - fz) * (right - other)
+		if above < other: return false
+	return true

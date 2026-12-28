@@ -38,7 +38,7 @@ static func hearts(land: Land, props: Array[Prop], shelf: ThingShelf, pause: Pau
 		copies.set_instance_custom_data(i, Color(random.between(9, 15), random.next(), random.between(0.07, 0.14)))
 		if pause.is_due(): await pause.over()
 	var node := _many(copies, _material("hearts"))
-	node.custom_aabb = AABB(Vector3(-15, 0, -15), Vector3(30, 14, 30))
+	node.custom_aabb = AABB(Vector3(-18, 0, -18), Vector3(36, 14, 36))
 	return node
 
 
@@ -134,9 +134,9 @@ static func spill(land: Land, props: Array[Prop]) -> MeshInstance3D:
 	return node
 
 
-static func _material(shader: String) -> ShaderMaterial:
+static func _material(kind: String) -> ShaderMaterial:
 	var made := ShaderMaterial.new()
-	made.shader = load("res://game/island/%s.gdshader" % shader)
+	made.shader = ThingPaints.shader(kind)
 	return made
 
 

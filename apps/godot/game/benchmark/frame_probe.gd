@@ -26,6 +26,8 @@ class Marker extends Node:
 
 # When there was a frame the last time, on this device's clock
 var last_at := 0.0
+# Hears about every frame
+var trace := BenchmarkTrace.new()
 
 var _frames: Array[Dictionary] = []
 var _is_on := false
@@ -76,6 +78,7 @@ func read() -> Array[Dictionary]:
 func _begin() -> void:
 	var now := Time.get_ticks_usec()
 	last_at = ServerClock.here()
+	if _began: trace.add((now - _began) / MILLISECOND)
 	if _is_on and _done > _began: _finish(now)
 	_start_frame(now)
 
@@ -101,7 +104,7 @@ func _end_drawing() -> void:
 		triangles = Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		shadow_triangles = RenderingServer.viewport_get_render_info(screen, shadows, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 		interface_calls = RenderingServer.viewport_get_render_info(screen, canvas, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
-		memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
+		memory = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED), nodes = Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		card = RenderingServer.viewport_get_measured_render_time_gpu(screen),
 	}
 

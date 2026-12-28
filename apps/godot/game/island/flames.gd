@@ -56,5 +56,6 @@ static func sheets(embers: int, puffs: int) -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = index
 	var made := ArrayMesh.new()
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	made.custom_aabb = AABB(Vector3(-1, -0.2, -1), Vector3(2, 3.4 if embers else 1.8, 2))
+	# Embers and steam drift off in the wind
+	made.custom_aabb = AABB(Vector3(-4, -0.2, -4), Vector3(8, 3.4, 8)) if embers else AABB(Vector3(-1, -0.2, -1), Vector3(2, 1.8, 2))
 	return made

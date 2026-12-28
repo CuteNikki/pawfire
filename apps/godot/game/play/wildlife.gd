@@ -29,6 +29,7 @@ class Flight:
 		return from + way * (time * FLIES) + Vector3.UP * minf(time * RISES, RISES_TO)
 
 # Those that are out, or null
+var _at_once := Pause.new(INF)
 var ghosts: Ghosts
 var _camp: CampNow
 var _creatures: Creatures
@@ -100,11 +101,11 @@ func _plan() -> void:
 		_trips.clear()
 		_trips_for = _camp.nature
 	if _trips.size() == _creatures.butterflies.critters.size(): return
-	# They plan with the flowers the player sees
+	# They plan with the flowers the player sees, so none may take a break before those are back
 	var seen := _creatures.flower_map
 	_creatures.flower_map = _flowers
 	var until := Time.get_ticks_usec() + PLANS * 1000
-	while _trips.size() < _creatures.butterflies.critters.size() and Time.get_ticks_usec() < until: _trips.append(_creatures.butterflies.plan(_trips.size()))
+	while _trips.size() < _creatures.butterflies.critters.size() and Time.get_ticks_usec() < until: _trips.append(await _creatures.butterflies.plan(_trips.size(), _at_once))
 	_creatures.flower_map = seen
 
 

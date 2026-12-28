@@ -11,6 +11,7 @@ import { PADDING } from '../../../pawfire/apps/game/src/sound/recordings';
 const ROOT = `${import.meta.dir}/../..`;
 const OUT = `${ROOT}/build/sounds`;
 const RECORDINGS = `${ROOT}/../pawfire/apps/game/src/sound/recordings`;
+const OWN = `${import.meta.dir}/own-sounds`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's too long for QOA is kept, from -1 to 10. */
 const QUALITY = 2;
@@ -122,6 +123,8 @@ if (import.meta.main) {
       if (loops || seconds >= LONG) await encode(wav);
     }
   }
+  // Those that only this version has
+  await cp(OWN, OUT, { recursive: true });
   // Where they are from has to stay with them
   await cp(`${RECORDINGS}/README.md`, `${ROOT}/made/sounds/README.md`);
   const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/bakery/sounds.gd']);

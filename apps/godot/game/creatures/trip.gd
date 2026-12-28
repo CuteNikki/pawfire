@@ -21,6 +21,9 @@ var heading := 0.0
 # How many stops there were before this one, which no other time has
 var count := 0
 
+# How fast it goes, in metres a second, and how many places there are until it goes back
+var _pace := 0.0
+var _there := 0
 var _starts := PackedFloat64Array()
 var _ways := PackedFloat64Array()
 var _headings := PackedFloat32Array()
@@ -36,6 +39,8 @@ func add(place: Vector3, its_stay: float, is_its_rest := false) -> void:
 # Once all of them are there. `pace` is how fast it goes, in metres a second.
 func finish(pace: float, it_begins := 0.0) -> Trip:
 	begins = it_begins
+	_pace = pace
+	_there = places.size()
 	for i in range(places.size() - 2, 0, -1): add(places[i], stays[i], rests[i] == 1)
 	# Whoever stays where they are looks the same way as before, also at the start
 	for once in 2:
@@ -50,6 +55,17 @@ func finish(pace: float, it_begins := 0.0) -> Trip:
 			_headings.append(heading)
 			_long += there.length() / pace + stays[i]
 	return self
+
+# All that's needed to make the same one again
+func packed() -> Array: return [places.slice(0, _there), stays.slice(0, _there), rests.slice(0, _there), _pace, begins]
+
+static func unpacked(all: Array) -> Trip:
+	var trip := Trip.new()
+	# The way back gets added to these
+	trip.places = all[0].duplicate()
+	trip.stays = all[1].duplicate()
+	trip.rests = all[2].duplicate()
+	return trip.finish(all[3], all[4])
 
 # Goes on, or back, to a time in seconds
 func follow(time: float) -> void:

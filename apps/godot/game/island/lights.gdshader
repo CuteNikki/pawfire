@@ -6,10 +6,13 @@ render_mode skip_vertex_transform, unshaded, blend_premul_alpha, cull_disabled, 
 // around y, or -10 for all ways. The size of the glow is below 0 for those that never make way for the player.
 #include "res://game/island/glowing.gdshaderinc"
 #include "res://game/island/see_through.gdshaderinc"
+#include "res://game/sky/wind.gdshaderinc"
 global uniform float dark;
 
 // How much of their glow is left by day
 const float BY_DAY = 0.14;
+const float HANGS = 3.0;
+const float BENDS = 4.0;
 // Bulbs are a little taller than wide
 const float TALL = 1.25;
 
@@ -21,20 +24,28 @@ varying flat float left_there;
 varying flat float tall;
 
 void vertex() {
-	vec3 middle = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	vec3 at = MODEL_MATRIX[3].xyz;
+	// How far the wind may take it is where it would be turned, along with what it moves with and where that is: see fairy_lights.gd
+	float loose = MODEL_MATRIX[1].x;
+	if (loose > 0.0) at += string_blown(at.xz, loose, air_time);
+	float how = MODEL_MATRIX[1].y;
+	vec3 from = MODEL_MATRIX[0].xyz;
+	if (how > BENDS - 0.5) at += tree_blown((at - from).xz, from.y, air_time);
+	else if (how > HANGS - 0.5) at += hung_blown(at - from, from, air_time);
+	vec3 middle = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	float bulb_size = INSTANCE_CUSTOM.x;
 	float wide = max(abs(INSTANCE_CUSTOM.y) * 0.5, bulb_size * TALL);
 	float shown = INSTANCE_CUSTOM.y < 0.0 ? 1.0 : 1.0 - hidden_at(-middle, 0.5, 0.0);
 	left_there = shown;
-	vec3 way = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
+	vec3 way = normalize(CAMERA_POSITION_WORLD - at);
 	// From above, they are as round as they are wide
 	tall = sqrt(mix(TALL * TALL, 1.0, way.y * way.y));
 	core = bulb_size / wide;
 	spot = VERTEX.xy;
 	float beat = INSTANCE_CUSTOM.z;
 	vec3 color = COLOR.rgb;
-	bulb = color * (0.86 + 0.24 * sin(air_time * 1.7 + beat));
-	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * 1.7 + beat)) * shown * 0.5;
+	bulb = color * (0.86 + 0.24 * sin(air_time * fits(1.7) + beat));
+	glow = color * mix(BY_DAY, 1.0, dark) * (0.8 + 0.3 * sin(air_time * fits(1.7) + beat)) * shown * 0.5;
 	if (INSTANCE_CUSTOM.w > -9.0) {
 		// Less and less from the side
 		glow *= smoothstep(0.45, 0.95, dot(vec3(sin(INSTANCE_CUSTOM.w), 0.0, cos(INSTANCE_CUSTOM.w)), way));

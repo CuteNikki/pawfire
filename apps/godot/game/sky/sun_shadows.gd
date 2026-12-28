@@ -27,13 +27,15 @@ const FADES := 0.85
 const BIAS := -0.3
 const NORMAL_BIAS := 0.6
 
+const MODE := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+
 var reach := REACH
 var kind := ""
 # Where the shadow of something 1 m tall ended when it last turned
 var tip := Vector2.INF
 
 func _init() -> void:
-	directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	directional_shadow_mode = MODE
 	directional_shadow_fade_start = FADES
 	# The far sides of things cast them, as in three.js, so what's lit has none of its own on it
 	shadow_reverse_cull_face = true

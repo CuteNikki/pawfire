@@ -38,7 +38,7 @@ func _init() -> void:
 	material_override = ShaderMaterial.new()
 	material_override.shader = load("res://game/sky/floating_hearts.gdshader")
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-AWAY.y, -1, -AWAY.y) * 1.2, Vector3(AWAY.y * 2, 20, AWAY.y * 2) * 1.2)
+	custom_aabb = AABB(Vector3(-AWAY.y, -1, -AWAY.y) * 1.4, Vector3(AWAY.y * 2, 20, AWAY.y * 2) * 1.4)
 	visible = false
 	var random := PawRandom.new(SEED)
 	for i in COUNT:

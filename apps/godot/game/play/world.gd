@@ -76,6 +76,7 @@ var maps := IslandMaps.new()
 var fineness := 1.0:
 	set(value):
 		fineness = value
+		Animal.fineness = value
 		if scene: scene.things.set_fineness(value)
 
 # Those who are here but not to be seen yet, the closest first
@@ -125,6 +126,7 @@ func _init(its_session: Session) -> void:
 	snowballs.landed.connect(_land_snowball)
 	causes = Causes.new(awareness.happenings, camp_now, everyone)
 	causes.surroundings.drop = _drop_leaf
+	causes.surroundings.gust_at = Wind.gust_at
 	heaven.feet.stepped.connect(_step)
 	heaven.feet.jumped.connect(_jump)
 	heaven.feet.landed.connect(_come_down)
@@ -216,6 +218,7 @@ func _follow_setting(name: StringName) -> void:
 		&"less_motion":
 			orbit.is_steady = value
 			Reactions.is_calm = value
+			WeatherNow.less_motion = value
 		&"sensitivity": orbit.sensitivity = value / 100.0
 		&"zoom_speed": orbit.zoom_speed = value / 100.0
 		&"reverse_look": orbit.is_reversed = value
@@ -667,7 +670,10 @@ func _show_others(now: float, seconds: float) -> void:
 		var other := others[id]
 		var at := other.at()
 		var is_seen := true
-		for plane in _others_in_view: if plane.distance_to(at) > AROUND: is_seen = false
+		for plane in _others_in_view:
+			if plane.distance_to(at) <= AROUND: continue
+			is_seen = false
+			break
 		other.tag.is_nameless = names == &"nobody" or (names == &"friends" and not session.friend_calls.is_close(id))
 		var has_label := other.show_at(session.clock, now, seconds, orbit.yaw, at.distance_to(from), at.distance_to(me.at()), is_seen, crowded)
 		if has_label or other.tag.slot: above.place(other.tag, other.label_spot())
@@ -723,8 +729,10 @@ func _place_labels() -> void:
 	above.update(orbit.camera)
 
 # Not where the player sees bare trees
-func _drop_leaf(tree: Prop, at: Vector3, nature: StringName) -> void:
-	if Season.nature_of(heaven.season) != "winter": heaven.flying.let_go(tree, at, nature, true)
+func _drop_leaf(tree: Prop, at: Vector3, nature: StringName, moment: float) -> void:
+	if Season.nature_of(heaven.season) == "winter": return
+	var random := Rounds.Chance.new(Rounds.seed_of(["looked at", roundi(at.x * 10), roundi(at.z * 10), floori(moment)]))
+	heaven.flying.let_go(tree, at, nature, random, moment - SharedTime.exact, true)
 
 func _show_world(seconds: float, eyes: Vector3) -> void:
 	_follow_sky()
@@ -739,6 +747,8 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 	var nature := StringName(Season.nature_of(heaven.season))
 	if scene.nature.season != nature: scene.nature.season = nature
 	if scene.things.season != StringName(heaven.season): scene.things.season = StringName(heaven.season)
+	scene.things.rain = heaven.weather_now.rain
+	scene.things.snow = heaven.weather_now.snow
 	scene.things.update(seconds, camera, eyes, heaven.dark)
 	FrameReport.mark(&"things")
 	scene.boards.update(seconds, camera, heaven.dark)

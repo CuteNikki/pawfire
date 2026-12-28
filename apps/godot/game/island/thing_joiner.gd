@@ -18,8 +18,8 @@ var cast_places := PackedVector3Array()
 var cast_index := PackedInt32Array()
 
 
-# Adds a thing where it stands. `fire` is which one it is, for a campfire.
-func add(shape: ThingShape, at: Transform3D, fire := -1) -> void:
+# Adds a thing where it stands. `fire` is which one it is, for a campfire, and `casts` whether its shadow is made here too.
+func add(shape: ThingShape, at: Transform3D, fire := -1, casts := true) -> void:
 	var first := places.size()
 	places.append_array(at * shape.places)
 	normals.append_array(Transform3D(at.basis.orthonormalized()) * shape.normals)
@@ -35,14 +35,14 @@ func add(shape: ThingShape, at: Transform3D, fire := -1) -> void:
 		uvs.resize(places.size())
 	if shape.more or more:
 		more.resize(first * 4)
-		more.append_array(shape.more)
+		more.append_array(_turned(shape.more, at.basis))
 		more.resize(places.size() * 4)
 	index.append_array(_moved(shape.index, first))
 	var less := shape.index
 	for i in ERRORS.size():
 		less = shape.lods.get(ERRORS[i], less)
 		lods[i].append_array(_moved(less, first))
-	add_shadow(shape, at)
+	if casts: add_shadow(shape, at)
 
 
 # Only what its shadow is made of
@@ -68,6 +68,17 @@ func shape() -> ThingShape:
 	made.cast_places = cast_places
 	made.cast_index = cast_index
 	return made
+
+
+# What hangs says where it is, seen from what holds it: see `ThingShape`
+static func _turned(numbers: PackedFloat32Array, basis: Basis) -> PackedFloat32Array:
+	if basis == Basis.IDENTITY: return numbers
+	var turned := numbers.duplicate()
+	for i in range(0, turned.size(), 4):
+		if turned[i + 3] < ThingShape.HANGS: continue
+		var from := basis * Vector3(turned[i], turned[i + 1], turned[i + 2])
+		for k in 3: turned[i + k] = from[k]
+	return turned
 
 
 static func _moved(corners: PackedInt32Array, by: int) -> PackedInt32Array:
