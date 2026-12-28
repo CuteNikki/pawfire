@@ -22,8 +22,8 @@ const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
 const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.75, &"food": 0.95 }
 # How far to turn past a head to pat it, as an arm only gets past its own head to the side
 const PAT_TURN := 1.35
-# How much higher or lower than somebody it's possible to pat them from, in metres
-const PATS_LEVEL := 0.3
+# How much higher or lower than somebody it's possible to pat them from, in metres, first for the best places and then for any
+const PATS_LEVELS: Array[float] = [0.12, 0.3]
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
 const ARRIVED := 0.04
 const SLOW_DOWN := 0.4
@@ -352,20 +352,21 @@ func _spot_to_pat(other: RemoteAvatar) -> Vector2:
 	var animal := other.animal
 	var hat := CharacterShapes.hat_on(animal.look)
 	var from := animal.way_to(me.at())
+	var spots: Array[Vector2] = []
 	for angle in Pats.ways_around(from, animal.emote == &"sit", hat, CharacterShapes.hat_on(me.animal.look)):
 		var way := Vector2(sin(animal.rotation.y + angle), cos(animal.rotation.y + angle))
-		var spot := way * Pats.stands(angle, animal.emote == &"sit", hat, CharacterShapes.hat_on(me.animal.look), 0.0)
-		if _has_room_to_pat(spot + Vector2(at.x, at.z), at.y, other): return spot
+		spots.append(way * Pats.stands(angle, animal.emote == &"sit", hat, CharacterShapes.hat_on(me.animal.look), 0.0))
+	for level in PATS_LEVELS: for spot in spots: if _has_room_to_pat(spot + Vector2(at.x, at.z), at.y, level, other): return spot
 	# From where they are, then
 	return Vector2(body.x - at.x, body.z - at.z)
 
-func _has_room_to_pat(spot: Vector2, level: float, whom: Avatar) -> bool:
+func _has_room_to_pat(spot: Vector2, height: float, level: float, whom: Avatar) -> bool:
 	var land := Here.land
 	var there := Body.new()
 	there.x = spot.x
 	there.z = spot.y
-	there.y = land.floor_height(spot.x, spot.y, level + Movement.STEP_HEIGHT)
-	if absf(there.y - level) > PATS_LEVEL or there.y < -PATS_LEVEL: return false
+	there.y = land.floor_height(spot.x, spot.y, height + Movement.STEP_HEIGHT)
+	if absf(there.y - height) > level or there.y < -PATS_LEVELS[-1]: return false
 	if not Movement.has_room(land, there, Here.extras.in_season(StringName(world.season_seen()))): return false
 	for other: RemoteAvatar in _others.values():
 		if other != whom and Vector2(other.at().x, other.at().z).distance_to(spot) < ELBOW_ROOM: return false
