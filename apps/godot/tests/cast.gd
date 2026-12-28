@@ -81,5 +81,5 @@ func numbers() -> Array:
 			bones[key] = [place.origin.x, place.origin.y, place.origin.z, ahead.x, ahead.y, ahead.z]
 		var ears := []
 		for turned: Quaternion in animal._ears.turns: ears.append([turned.x, turned.y, turned.z, turned.w])
-		all.append({ joints = bent, bones = bones, ears = ears, face = [animal._face_eyes, animal._face_mouth], way = animal._way })
+		all.append({ joints = bent, bones = bones, ears = ears, face = [animal._face_eyes, animal._face_mouth], way = "%s %d" % [animal._way_name, animal._way_style] })
 	return all
