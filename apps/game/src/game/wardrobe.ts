@@ -361,10 +361,10 @@ const SHIRT = between(grow(BODY, 0.018), 0.185, COLLAR);
 const SHIRT_SLEEVE = between(grow(ARM, 0.018), -0.085, 0.1);
 const SWEATER = between(grow(BODY, 0.026), 0.18, COLLAR);
 const SWEATER_SLEEVE = between(grow(ARM, 0.022), -0.165, 0.1);
-/** How far a raincoat stands off: wider and wider towards the bottom. */
-const wide = (y: number) => 0.022 + max(0, 0.38 - y) * 0.17;
+/** How far a raincoat stands off: a bit wider towards the bottom. */
+const wide = (y: number) => 0.022 + max(0, 0.32 - y) * 0.14;
 const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95, 0.125, COLLAR);
-const RAINCOAT_SLEEVE = between((x, y, z) => ARM(x, y, z) - 0.02 + min(0, y) * 0.06, -0.175, 0.1);
+const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
 /** A trouser leg, which lies on the foot in front instead of ending in it. */
 const trouserLeg = (by: number) =>
   mirrored(union(grow(SHIN, by), (x, y, z) => max(LEG(x, y, z) - by + 0.004, SHIN(x, y, z) - by - 0.024)));
@@ -433,47 +433,48 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   raincoat: {
     covers: { body: RAINCOAT, arm: RAINCOAT_SLEEVE },
     body: () => {
-      const more = (by: number, ...only: Field[]) => keep(grow(RAINCOAT, by), ...only);
       const front: Field = (_, __, z) => 0.02 - z;
+      const on = (by: number, ...only: Field[]) => sculptGarment(keep(grow(RAINCOAT, by), ...only), 0.0105);
+      // Folded down around the neck, and open in front
+      const collar = keep(
+        grow(TORSO, 0.037),
+        (_, y, z) => 0.452 - z * 0.1 - y,
+        (_, y) => y - 0.502,
+        (x, y, z) => (z > 0 ? 0.004 + max(0, 0.485 - y) * 0.55 - abs(x) : -1),
+      );
+      // The hood hangs down behind it: as wide as the neck, with a round tip, and open at the top
+      const hood = cut(
+        0.02,
+        join(0.05, ball([0, 0.44, -0.158], [0.125, 0.056, 0.062]), ball([0, 0.378, -0.178], [0.07, 0.072, 0.045])),
+        ball([0, 0.5, -0.168], [0.085, 0.034, 0.036]),
+      );
+      const seam = [0.445, 0.415, 0.38, 0.345, 0.318].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
       return [
         piece(sculptGarment(RAINCOAT), 'printed'),
-        // The hood hangs down its back
-        piece(
-          sculptGarment(
-            join(0.03, ball([0, 0.455, -0.145], [0.118, 0.07, 0.055]), ring([0, 0.478, 0], [0.142, 0.14], 0.02)),
-          ),
-          'dark',
-        ),
-        // Where it's closed, and two pockets
+        piece(sculptGarment(between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95 - 0.009, 0.115, 0.146)), 'dark'),
+        piece(sculptThing(hood, 0.0115), 'dark'),
+        piece(thinLine(wire(seam, 0.0055), 1), 'printed'),
+        piece(thinLine(sculptGarment(collar, 0.0105), 0.5), 'dark'),
+        // Where it's closed, from the collar to the hem
         patch(
-          sculptGarment(
-            more(
-              0.01,
-              front,
-              (x) => abs(x) - 0.022,
-              (_, y) => 0.14 - y,
-              (_, y) => y - 0.46,
-            ),
-            0.0105,
+          on(
+            0.009,
+            front,
+            (x) => abs(x) - 0.023,
+            (_, y) => 0.122 - y,
+            (_, y) => y - 0.475,
           ),
         ),
-        patch(
-          sculptGarment(
-            more(
-              0.013,
-              front,
-              (x) => abs(abs(x) - 0.105) - 0.042,
-              (_, y) => abs(y - 0.275) - 0.02,
-            ),
-            0.0105,
-          ),
-        ),
-        ...[0.41, 0.33, 0.25].map((y) => piece(button(0, y, wide(y) + 0.0105), 'mark')),
+        // Two pockets, each with a flap over it
+        patch(on(0.008, front, sewnOn(0.102, 0.215, 0.036, 0.034, 0.016))),
+        piece(thinLine(on(0.0155, front, sewnOn(0.102, 0.245, 0.043, 0.0145, 0.01)), 1), 'printed'),
+        ...[0.415, 0.335, 0.255, 0.175].map((y) => piece(button(0, y, wide(y) + 0.0095), 'mark')),
       ];
     },
     sleeve: () => [
       piece(sculptSleeve(RAINCOAT_SLEEVE), 'printed'),
-      piece(sculptSleeve(between((x, y, z) => ARM(x, y, z) - 0.028 + min(0, y) * 0.06, -0.19, -0.155)), 'dark'),
+      // Turned up at the wrist
+      piece(sculptSleeve(between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 'dark'),
     ],
   },
   overalls: {
@@ -565,7 +566,7 @@ export const TAIL_OUT: Record<Clothes, number> = {
   none: 0,
   shirt: 0.018,
   sweater: 0.026,
-  raincoat: 0.045,
+  raincoat: 0.037,
   overalls: 0.02,
 };
 
