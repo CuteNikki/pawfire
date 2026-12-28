@@ -307,17 +307,41 @@ const isPhone = () => matchMedia('(pointer: coarse)').matches;
 /** Phones only compile them earlier with ?shaders in the address: it's not tried on them yet, and they have less memory. */
 const WISHED = 'shaders';
 const FILE = 'shaders.bin';
+/** For how long nothing may come of the file until the game goes on without it, in ms: whatever waits for shaders waits for that too. */
+const STALLS = 8000;
+
+/** All of a file, or null if it isn't there or stops coming. */
+async function fetchAll(path: string): Promise<Blob | null> {
+  const stop = new AbortController();
+  let patience = setTimeout(() => stop.abort(), STALLS);
+  try {
+    const answer = await fetch(path, { signal: stop.signal });
+    if (!answer.ok || !answer.body) return null;
+    const parts: BlobPart[] = [];
+    const reader = answer.body.getReader();
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      parts.push(next.value);
+      clearTimeout(patience);
+      patience = setTimeout(() => stop.abort(), STALLS);
+    }
+    return new Blob(parts);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(patience);
+  }
+}
 
 async function load() {
   const isWanted = !isPhone() || new URLSearchParams(location.search).has(WISHED);
-  const file = isWanted ? fetch(window.pawfireFiles?.[FILE] ?? FILE).catch(() => null) : null;
+  const file = isWanted ? fetchAll(window.pawfireFiles?.[FILE] ?? FILE) : null;
   if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
   const gl = document.querySelector('canvas')?.getContext('webgl2', ATTRIBUTES);
   if (!gl) return null;
   const compiler = new Compiler(gl);
-  const answer = await file;
-  if (!answer?.ok || !answer.body) return null;
-  const text = new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).text();
+  const packed = await file;
+  if (!packed) return null;
+  const text = new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).text();
   const { lines, programs } = JSON.parse(await text) as Recorded;
   compiler.lines = lines;
   window.pawfireShaders.made = () => compiler.made.size;
