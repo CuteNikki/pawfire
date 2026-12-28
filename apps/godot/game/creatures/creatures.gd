@@ -52,7 +52,7 @@ const WORKS := 8.0
 var land: Land
 # The nature of the season: 'spring', 'summer', 'fall' or 'winter', when only birds are out
 var season := "summer"
-# The setting `animals`
+# Whether they are out: at a camp, unless the setting `animals` is off
 var are_shown := true:
 	set(value):
 		are_shown = value

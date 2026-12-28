@@ -164,6 +164,7 @@ func travel(size: String, seed_number: int) -> void:
 	add_child(next)
 	await next.make(land, lamps, season_seen(), tell, hurries)
 	scene = next
+	_show_animals()
 	scene.things.set_fineness(fineness)
 	Here.settle(land)
 	if before: before.leave()
@@ -221,9 +222,7 @@ func _follow_setting(name: StringName) -> void:
 		&"outlines":
 			Animal.has_lines = value
 			RenderingServer.global_shader_parameter_set("lines", float(value))
-		&"animals": if scene:
-			scene.creatures.are_shown = value
-			scene.things.shows_animals = value
+		&"animals": _show_animals()
 		&"hears_until": Avatar.hears_until = value
 		&"less_motion":
 			orbit.is_steady = value
@@ -233,6 +232,13 @@ func _follow_setting(name: StringName) -> void:
 		&"zoom_speed": orbit.zoom_speed = value / 100.0
 		&"reverse_look": orbit.is_reversed = value
 		&"field_of_view": view.resize()
+
+# None on the home screen, to be seen or heard: they only come out at a camp
+func _show_animals() -> void:
+	if not scene: return
+	var are_shown: bool = player.is_playing and Settings.of(&"animals")
+	scene.creatures.are_shown = are_shown
+	scene.things.shows_animals = are_shown
 
 func _follow_session(what: StringName) -> void:
 	match what:
@@ -425,6 +431,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	_waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return here.distance_squared_to(_vector(a.pose)) < here.distance_squared_to(_vector(b.pose)))
 	var was_playing := player.is_playing
 	player.is_playing = true
+	_show_animals()
 	orbit.spins = false
 	if not was_playing:
 		orbit.pitch = MenuView.PLAY_PITCH
@@ -470,6 +477,7 @@ func _celebrate(event: Dictionary) -> void:
 # Back to the menu, or on the way to another camp
 func stop() -> void:
 	player.is_playing = false
+	_show_animals()
 	player.flight = &""
 	HeldMouse.stop()
 	view.forget()
