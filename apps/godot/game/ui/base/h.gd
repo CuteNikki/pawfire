@@ -48,9 +48,9 @@ static func label(text: Variant, kind := &"", set_on := {}) -> Dictionary:
 	if all.get(&"size_flags_horizontal", 0) == FILL: all[&"text_overrun_behavior"] = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return of(Label, all)
 
-# As many lines as it takes
+# As many lines as it takes, without a single word on the last one
 static func text(content: String, kind := &"", set_on := {}) -> Dictionary:
-	return of(Label, { &"text": content, &"theme_type_variation": kind, &"autowrap_mode": TextServer.AUTOWRAP_WORD_SMART, &"size_flags_horizontal": FILL }.merged(set_on, true))
+	return of(Label, { &"text": EvenLines.kept(content), &"theme_type_variation": kind, &"autowrap_mode": TextServer.AUTOWRAP_WORD_SMART, &"size_flags_horizontal": FILL }.merged(set_on, true))
 
 static func icon(name: StringName, side := 16.0, color := &"foreground", set_on := {}) -> Dictionary:
 	return of(UiIcon, { &"icon": name, &"side": side, &"color": color }.merged(set_on))

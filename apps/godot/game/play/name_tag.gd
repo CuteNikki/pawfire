@@ -163,11 +163,14 @@ func _bubble(parts: Array, seconds: float, kind: StringName) -> Bubble:
 	words.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.max_lines_visible = LINES
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE | TextServer.BREAK_TRIM_END_EDGE_SPACES
 	if kind in ICONS: words.add_object(kind, Vector2(ICON, ICON) * Ui.text_scale + Vector2(GAP, 0), INLINE_ALIGNMENT_CENTER)
 	for part: Dictionary in parts: words.add_string(part.text, UiFonts.of(&"sans", 800 if part.mention else 600, false, kind == &"action"), text_size())
 	var most := widest() - BUBBLE_PAD.x * 2
-	words.width = most
+	var lines_at := func(wide: float) -> int:
+		words.width = wide
+		return words.get_line_count()
+	words.width = EvenLines.narrowest(most, lines_at)
 	# As wide as its longest line, which the others are in the middle of
 	words.width = minf(ceilf(words.get_size().x) + 1.0, most)
 	bubble.words = words

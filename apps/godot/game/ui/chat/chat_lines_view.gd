@@ -31,11 +31,17 @@ static func words_of(parts: Array) -> String:
 # Text with names in it, up to `width` wide, and no wider than it needs to be if `is_snug`
 static func rich(code: String, plain: String, width: float, kind: StringName, is_snug := true, set_on := {}) -> Dictionary:
 	var size := roundi((UiTheme.TEXT_SMALL if kind == &"Note" else UiTheme.TEXT) * Ui.text_scale)
-	var needed := UiFonts.of(&"sans", 700).get_multiline_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, width, size).x
 	return H.of(RichTextLabel, {
-		&"bbcode_enabled": true, &"fit_content": true, &"scroll_active": false, &"text": code, &"theme_type_variation": kind, &"mouse_filter": Control.MOUSE_FILTER_IGNORE,
-		&"custom_minimum_size": Vector2(minf(ceilf(needed) + 2, width) if is_snug else 0.0, 0), &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if is_snug else H.FILL,
+		&"bbcode_enabled": true, &"fit_content": true, &"scroll_active": false, &"text": code if is_snug else EvenLines.kept(code), &"theme_type_variation": kind, &"mouse_filter": Control.MOUSE_FILTER_IGNORE,
+		&"custom_minimum_size": Vector2(_snug(plain, width, size) if is_snug else 0.0, 0), &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN if is_snug else H.FILL,
 	}.merged(set_on, true))
+
+# As wide as text that breaks before `width` has to be, for all of its lines to be about as long
+static func _snug(plain: String, width: float, size: int) -> float:
+	var font := UiFonts.of(&"sans", 700)
+	var lines_at := func(wide: float) -> int: return roundi(font.get_multiline_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, wide, size).y / font.get_height(size))
+	var wide := EvenLines.narrowest(width, lines_at)
+	return minf(ceilf(font.get_multiline_string_size(plain, HORIZONTAL_ALIGNMENT_LEFT, wide, size).x) + 2, width)
 
 static func _plain(parts: Array) -> String:
 	var words := ""
@@ -96,7 +102,7 @@ static func in_world(group: Dictionary, width: float) -> Dictionary:
 # They point to the face, and are joined on that side. On the other side they are wherever both reach (joined.ts).
 static func _bubbles(lines: Array, width: float) -> Array:
 	var widths := lines.map(func(line: Dictionary) -> float:
-		var wide := _wide(_plain(line.parts), UiTheme.TEXT * Ui.text_scale)
+		var wide := _snug(_plain(line.parts), width, roundi(UiTheme.TEXT * Ui.text_scale))
 		if line == lines[0]: wide = maxf(wide, _wide(line.from.name, UiTheme.TEXT) + (_wide(line.title, UiTheme.TEXT_SMALL) + 24 if CIRCLES.has(line.tone) else 0.0))
 		return minf(wide, width))
 	var reaches := func(i: int, other: int) -> bool: return other >= 0 and other < widths.size() and widths[other] > widths[i] - ALIKE

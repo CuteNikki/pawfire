@@ -247,7 +247,7 @@ static func layout(label: String, index: int, count: int) -> Dictionary:
 	for widest: float in [WIDE, NARROW] if count <= FEW else [NARROW]:
 		var words := TextParagraph.new()
 		words.width = widest
-		words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+		words.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_TRIM_END_EDGE_SPACES
 		words.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.line_spacing = -2
 		words.add_string(label, UiFonts.of(&"sans", 700), UiTheme.TEXT)
