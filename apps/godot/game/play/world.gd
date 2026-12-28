@@ -176,7 +176,8 @@ func travel(size: String, seed_number: int) -> void:
 	DroppedStick.puddles = next.nature.puddles
 	next.nature.splashes.plopped.connect(noises.plop)
 	next.nature.splashes.jumped_in.connect(noises.jump_in)
-	next.creatures.took_off.connect(noises.take_off)
+	# Not on the home screen, where wings flap in the middle of the music
+	next.creatures.took_off.connect(func(at: Vector3) -> void: if player.is_playing: noises.take_off(at))
 	causes.wildlife.settle(next.creatures, next.nature.growing)
 	next.boards.piece_moved.connect(noises.piece)
 	table.settle(next.boards)
