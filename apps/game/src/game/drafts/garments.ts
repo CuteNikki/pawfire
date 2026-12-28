@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
+import { FOOT } from '../bands';
 import { ARM, bendWithBody, BODY, SHIN, TORSO } from '../cat-shapes';
-import { ball, cut, join, markLine, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from '../sculpt';
+import { ball, cut, join, measure, mirrored, ring, sculpt, stick, type Field, type Vector } from '../sculpt';
 import {
   between,
   CREAM,
@@ -23,11 +24,13 @@ import { OUTLINE_WIDTH } from '../toon';
 import {
   abs,
   band,
+  capFolds,
   cos,
   crease,
   drape,
   folds,
   hypot,
+  markLine,
   max,
   min,
   NO_LINE,
@@ -108,6 +111,13 @@ const inFront = (ground: Field) => (x: number, y: number, by: number) => {
 };
 const sewn = (ground: Field, shape: (x: number, y: number) => number, middle: Flat, thick = 0.006, step = 0.011) =>
   thinLine(sheet({ place: inFront(ground), outline: traced(shape, middle, step), thick, under: 0.008 }), 0.6);
+/** Without a line where nobody should see one. */
+function noLineAt(geometry: THREE.BufferGeometry, where: Field) {
+  const [position, fold] = [geometry.getAttribute('position'), geometry.getAttribute('fold')];
+  for (let i = 0; i < position.count; i++)
+    if (where(position.getX(i), position.getY(i), position.getZ(i)) < 0) fold.setX(i, NO_LINE);
+  return geometry;
+}
 /** Printed on, so there's no line around it. */
 const print = (ground: Field, shape: (x: number, y: number) => number, middle: Flat, step = 0.011) =>
   thinLine(
@@ -221,7 +231,7 @@ const atTail = (angle: number, wide: number) => {
   return off < 1 ? (0.5 + 0.5 * cos(off * PI)) ** 0.8 : 0;
 };
 
-/** From the top of the bag over the shoulder, down in front and back below the arm to its bottom. */
+/** From the top of the bag over the shoulder and down in front, to where it gets narrow. */
 export const backpackStrap = (shoulders: Field, side: number) =>
   band(
     shoulders,
@@ -233,18 +243,34 @@ export const backpackStrap = (shoulders: Field, side: number) =>
         [0.112, 0.486, 0],
         [0.112, 0.468, 0.08],
         [0.118, 0.425, 0.125],
-        [0.142, 0.375, 0.115],
-        [0.175, 0.334, 0.06],
-        [0.188, 0.312, -0.01],
-        [0.17, 0.308, -0.09],
-        [0.09, 0.32, -0.15],
+        [0.124, 0.385, 0.14],
+        [STRAP_END[0], STRAP_END[1], STRAP_END[2]],
       ] as const
     ).map(([x, y, z]) => new THREE.Vector3(x * side, y, z)),
     { half: 0.021, thick: 0.011, sink: 0.004 },
   );
+const STRAP_END = [0.128, 0.345, 0.14] as const;
+/** What it hangs on: a thin strap from there back below the arm to the bottom of the bag. */
+const thinStrap = (shoulders: Field, side: number) =>
+  band(
+    shoulders,
+    (
+      [
+        STRAP_END,
+        [0.145, 0.318, 0.12],
+        [0.176, 0.3, 0.06],
+        [0.188, 0.296, -0.01],
+        [0.168, 0.3, -0.09],
+        [0.09, 0.315, -0.15],
+      ] as const
+    ).map(([x, y, z]) => new THREE.Vector3(x * side, y, z)),
+    { half: 0.0095, thick: 0.007, sink: 0.004 },
+  );
 
 export function addDrafts(tools: Tools) {
-  const { SHOULDERS, BIB, STRAPS, trouserLeg, HEM, sewnOn, hem, wrist, sculptThing, sculptArm, top, step } = tools;
+  const { SHOULDERS, BIB, STRAPS, trouserLeg, HEM, sewnOn, hem, wrist, top, step } = tools;
+  const sculptThing: Tools['sculptThing'] = (...of) => capFolds(tools.sculptThing(...of));
+  const sculptArm: Tools['sculptArm'] = (...of) => capFolds(tools.sculptArm(...of));
   const { HOOD_FRONT, HOOD_HIGH, HOOD_BACK } = tools;
   const DRAFTS: Partial<Record<string, Garment>> = {};
 
@@ -635,8 +661,14 @@ export function addDrafts(tools: Tools) {
         lineOf(side).map((spot) => new THREE.Vector3(...spot)),
         { half: 0.0185, thick: 0.008, sink: 0.012 },
       );
-    const sash = between(grow(TORSO, 0.036), 0.262, 0.332);
-    const cord = between(grow(TORSO, 0.043), 0.289, 0.305, 0.006);
+    /** All around it, level. */
+    const around = (y: number, on: Field) =>
+      Array.from({ length: 24 }, (_, i) => {
+        const angle = (i / 24) * PI * 2;
+        const far = reach(on, angle, y, 0);
+        return new THREE.Vector3(sin(angle) * far, y, cos(angle) * far * 0.92);
+      });
+    const SASH = { y: 0.297, half: 0.035, thick: 0.012 };
     const bow = join(
       0.012,
       // High enough for a short tail to come out below it
@@ -658,13 +690,17 @@ export function addDrafts(tools: Tools) {
         ),
         piece(thinLine(collarOf(-1, 0), 0.6), 'mark'),
         piece(thinLine(collarOf(1, 0.005), 0.6), 'mark'),
-        piece(sculptThing(sash, 0.0105), 'mark'),
-        patch(sculptThing(cord, 0.0095)),
+        piece(
+          band(whole, around(SASH.y, whole), { half: SASH.half, thick: SASH.thick, isClosed: true, line: FOOT }),
+          'mark',
+        ),
         inkOn(
-          sash,
-          keep(robe, (_, y) => abs(y - 0.297) - 0.06),
-          0.003,
-          0.0105,
+          keep(grow(whole, SASH.thick), (_, y) => abs(y - SASH.y) - SASH.half),
+          robe,
+          0.004,
+        ),
+        patch(
+          band(grow(whole, SASH.thick - 0.001), around(SASH.y, whole), { half: 0.0085, thick: 0.007, isClosed: true }),
         ),
         piece(sculptBig(bow, 0.0105), 'mark'),
         // Where it's wrapped over
@@ -685,7 +721,22 @@ export function addDrafts(tools: Tools) {
           sleeve,
           OUTLINE_WIDTH,
         );
-        return [piece(cloth, 'printed'), wrist(sleeve, 0.02)];
+        // Its top is inside of the robe, where its line would come through in spots
+        return [
+          piece(
+            noLineAt(cloth, (_, y) => -0.005 - y),
+            'printed',
+          ),
+          // Only down at its opening: further up this would come out through the cloth
+          rim(
+            sleeve,
+            keep(ARM, (_, y) => y + 0.1),
+            0.02,
+            [-0.17, -0.31, -0.17],
+            [0.17, 0.12, 0.17],
+            0.0095,
+          ),
+        ];
       },
     };
   }
@@ -836,7 +887,6 @@ export function addDrafts(tools: Tools) {
       (hypot(hypot(x, z * 1.03) - 0.16, (y - 0.476) * 0.9) - 0.036 - tufts(x, y, z)) * 0.85;
     const sleeve = between(grow(ARM, 0.024), -0.165, 0.1);
     const cuff = between((x, y, z) => (ARM(x, y, z) - 0.034 - tufts(x, y, z)) * 0.85, -0.185, -0.14, 0.02);
-    const flap = sewnOn(0, 0.29, 0.024, 0.15, 0.012);
     const pocket = sewnOn(0.12, 0.23, 0.032, 0.03, 0.012);
     DRAFTS.coat = {
       covers: { body: coat, arm: sleeve },
@@ -853,19 +903,30 @@ export function addDrafts(tools: Tools) {
             0.022,
             0.012,
           ),
-          piece(sculptBig(collar, 0.0125), 'mark'),
+          // Not on its inside, where a chin is
+          piece(
+            noLineAt(sculptBig(collar, 0.0125), (x, y, z) => max(hypot(x, z * 1.03) - 0.165, 0.462 - y)),
+            'mark',
+          ),
           inkOn(
             collar,
             keep(coat, (_, y) => 0.38 - y),
             0.003,
           ),
           piece(
-            sewn(coat, (x, y) => flap(x, y, 0), [0, 0.29], 0.007, 0.015),
+            thinLine(
+              band(
+                coat,
+                [0.45, 0.39, 0.33, 0.27, 0.21, 0.14].map((y) => spotOn(coat, 0, y, 0.3).at),
+                { half: 0.024, thick: 0.008 },
+              ),
+              0.6,
+            ),
             'dark',
           ),
           ...[-1, 1].map((side) =>
             piece(
-              sewn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.12, 0.23], 0.007, 0.012),
+              sewn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.12, 0.23], 0.0095, 0.008),
               'dark',
             ),
           ),
@@ -925,7 +986,15 @@ export function addDrafts(tools: Tools) {
         piece(make(flapOver, 0.0095), 'dark'),
         piece(make(pocket, 0.0095), 'mark'),
         piece(dot(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009]), 'own', GOLD),
-        ...[-1, 1].map((side) => piece(thinLine(backpackStrap(SHOULDERS, side), 0.6), 'dark')),
+        ...[-1, 1].flatMap((side) => {
+          const { at, out } = spotOn(SHOULDERS, STRAP_END[0] * side, STRAP_END[1], STRAP_END[2]);
+          return [
+            piece(thinLine(thinStrap(SHOULDERS, side), 0.6), 'dark'),
+            piece(thinLine(backpackStrap(SHOULDERS, side), 0.6), 'dark'),
+            // Its end is round
+            piece(thinLine(dot(at, out, [0.0225, 0.012]), 0.6), 'dark'),
+          ];
+        }),
       ],
     };
   }
