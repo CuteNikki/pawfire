@@ -235,6 +235,42 @@ test('what someone does is told apart from what they say', () => {
   ]);
 });
 
+test('everyone sees the same side of a dice or a coin, but not as a flood', () => {
+  let next = 0;
+  const camp = new Camp(
+    () => 0,
+    () => next,
+  );
+  const inboxes = ['anna', 'ben'].map((id) => {
+    const inbox: ServerEvent[] = [];
+    camp.join(id, { type: 'join', name: id, look: randomLook(), camp: null, browser: null }, (event) =>
+      inbox.push(event),
+    );
+    return inbox;
+  });
+  const rolls = (inbox: ServerEvent[] = []) => inbox.filter((event) => event.type === 'roll');
+  for (const [of, chance] of [
+    ['dice', 0],
+    ['dice', 0.999],
+    ['coin', 0],
+    ['coin', 0.999],
+  ] as const) {
+    next = chance;
+    camp.handle('anna', { type: 'roll', of });
+  }
+  const [anna, ben] = inboxes.map(rolls);
+  expect(anna?.map(({ of, side }) => [of, side])).toEqual([
+    ['dice', 1],
+    ['dice', 6],
+    ['coin', 1],
+    ['coin', 2],
+  ]);
+  expect(ben).toEqual(anna);
+  expect(ben?.[0]).toEqual({ type: 'roll', id: 'anna', name: 'anna', of: 'dice', side: 1 });
+  for (let i = 0; i < 20; i++) camp.handle('anna', { type: 'roll', of: 'dice' });
+  expect(rolls(inboxes[1]).length).toBe(5);
+});
+
 test('a camp fills up, with everyone on a free spot of their own', () => {
   const { camp, join } = setup();
   const inboxes = Array.from({ length: HUB_PLAYERS }, (_, i) => join(`p${i}`, NOWHERE));
@@ -1064,6 +1100,7 @@ describe('those who look after the game', () => {
     camp.handle('dev', { type: 'light', on: true });
     camp.handle('dev', { type: 'look', look: randomLook() });
     camp.handle('dev', { type: 'chat', text: 'boo' });
+    camp.handle('dev', { type: 'roll', of: 'dice' });
     camp.handle('dev', { type: 'touch', touch: 'pat', to: 'anna' });
     clock.now = 1000;
     camp.handle('dev', { type: 'move', pose: poseAt(SPAWN.x + 1, SPAWN.z) });

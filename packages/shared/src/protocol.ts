@@ -17,6 +17,9 @@ import { isWeather, type CampWeather, type WeatherChange } from './weather';
 
 export const MAX_NAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 160;
+/** What can be left to chance, and how many sides it has. */
+export const ROLLS = { dice: 6, coin: 2 } as const;
+export type Roll = keyof typeof ROLLS;
 /** How often positions are sent, both ways, per second. */
 export const SEND_RATE = 15;
 /** How many different dances there are. */
@@ -196,6 +199,8 @@ export type ClientEvent =
   | { type: 'respawn' }
   /** `to` is for a whisper, which only that player gets. An `action` is what they do, such as "looks at the stars", for everyone. */
   | { type: 'chat'; text: string; to?: string | undefined; action?: true | undefined }
+  /** Rolls a dice or flips a coin. The server does it, so nobody can pick what comes up. */
+  | { type: 'roll'; of: Roll }
   /** They began to write something like that, or stopped again. Sending it does that too. */
   | { type: 'typing'; on: boolean; to?: string | undefined }
   /** To everyone in their party, wherever they are. */
@@ -306,6 +311,8 @@ export type ServerEvent =
   | { type: 'offer'; id: string; to: string }
   /** With `to` it's a whisper, which goes to that player and back to the one who sent it. */
   | { type: 'chat'; id: string; name: string; text: string; to?: string; action?: true }
+  /** Which side came up, from 1 on. The first one of a coin is heads. Everyone hears about their own as well. */
+  | { type: 'roll'; id: string; name: string; of: Roll; side: number }
   /** Someone else writes something, or doesn't anymore. If it's a whisper, only the one who gets it hears that. */
   | { type: 'typing'; id: string; on: boolean }
   /** That player doesn't take whispers, or not from them. */
@@ -388,6 +395,8 @@ function parseMove(value: unknown): Move | null {
 
 const isSeed = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < SEEDS;
+
+const isRoll = (value: unknown): value is Roll => typeof value === 'string' && Object.hasOwn(ROLLS, value);
 
 /** Reads a client's message, or returns null if it isn't one. Never trust what a client sends. */
 export function parseClientEvent(message: string): ClientEvent | null {
@@ -515,6 +524,8 @@ export function readClientEvent(event: unknown): ClientEvent | null {
       if (event.action !== undefined && (event.action !== true || to !== undefined)) return null;
       return { type: 'chat', text, to, action: event.action };
     }
+    case 'roll':
+      return isRoll(event.of) ? { type: 'roll', of: event.of } : null;
     case 'typing': {
       const { on, to } = event;
       if (typeof on !== 'boolean' || (to !== undefined && typeof to !== 'string')) return null;
