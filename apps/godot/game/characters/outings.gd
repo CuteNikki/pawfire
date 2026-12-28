@@ -4,13 +4,13 @@ extends RefCounted
 ## don't, as their game or the server is older, everyone finds it out like this: what's up to chance about it comes from the spot they stood on.
 
 ## Whoever stops for less than this only turned around or bumped into something, in ms.
-const SHORT := 800.0
+const SHORT := 450.0
 ## Whoever is on their way for this long gets into another way of walking the next time it's their turn, which is about this often, in ms, by
 ## the server's clock: also those who came later know when that is. How much of that is up to chance.
 const LONG := 20000.0
 const TURNS := 35000.0
 const TURNS_VARY := 0.3
-## How much it matters that someone's own ways to walk and to run aren't the same twice in a row, against those in bad weather and in the air.
+## How much it matters that the ways to walk and to run aren't the same twice in a row where someone is, against those in other weather and in the air.
 const OWN := 10
 ## This much of it is all right, as the best of all would always be one of a few.
 const ENOUGH := 3
@@ -27,6 +27,8 @@ var outing := Outing.new()
 var who := 0
 ## Which animal they are, as each has its own ways.
 var species := ""
+## In which of `Animal.BAD_WEATHER` they are, if any, where they walk in ways of their own.
+var weather := &""
 
 var _is_new := true
 var _moves := false
@@ -99,7 +101,7 @@ func _same(one: int) -> int:
 	if not outing.number: return same
 	for gait: StringName in GAITS:
 		if Outing.way_of(Gaits.of(gait, species), one) == outing.way(Gaits.of(gait, species)): same += OWN
-	for named: StringName in OTHERS: if Outing.way_of(named, one) == outing.way(named): same += 1
+	for named: StringName in OTHERS: if Outing.way_of(named, one) == outing.way(named): same += OWN if weather and named.ends_with(" " + weather) else 1
 	return same
 
 

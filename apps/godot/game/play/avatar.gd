@@ -318,6 +318,7 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	if not outing:
 		_outings.who = animal.who()
 		_outings.species = animal.look.species
+		_outings.weather = _state.place if _state.place in Animal.BAD_WEATHER else &""
 		outing = _outings.add(moment, to)
 		to.gait = outing.number
 	_state.outing = outing

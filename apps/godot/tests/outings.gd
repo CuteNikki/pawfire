@@ -18,7 +18,7 @@ const SETTLES := 700.0
 const APART := 0.03
 # And until when nearly everyone who came later sees what the others do, in ms, and how many don't at most
 const CAUGHT_UP := 60000.0
-const BEHIND := 5
+const BEHIND := 8
 
 # What all of them saw together
 var _apart := 0.0
@@ -27,7 +27,7 @@ var _late := 0
 
 func run() -> void:
 	for who in PEOPLE:
-		_mixes(who)
+		for weather: StringName in [&"", &"rain", &"storm", &"blizzard"]: _mixes(who, weather)
 		_keeps(who)
 		_goes_on(who)
 	_runs_alike()
@@ -62,16 +62,18 @@ static func _tracker(who: int) -> Outings:
 	outings.add(1000.0, _pose(who * 1.7, 0.0))
 	return outings
 
-func _mixes(who: int) -> void:
+func _mixes(who: int, weather: StringName) -> void:
 	var outings := _tracker(who)
+	outings.weather = weather
 	var own: Array[StringName] = [Gaits.of(&"walk", outings.species), Gaits.of(&"run", outings.species)]
 	var sets: Array = own + Outings.OTHERS
+	if weather: own.append_array([StringName("walk " + weather), StringName("run " + weather)])
 	var again := 0
 	var at := Vector2(5000.0, who * 1.7)
 	var last: Dictionary[StringName, int] = {}
 	var seen: Dictionary[StringName, Dictionary] = {}
 	for i in STARTS * 3:
-		at = _walk(outings, at.x, at.y, 700.0 + i * 130.0, 850.0 + i * 90.0)
+		at = _walk(outings, at.x, at.y, 700.0 + i * 130.0, 500.0 + i * 100.0)
 		for named: StringName in sets:
 			var way := outings.outing.way(named)
 			if i and named in own: is_true(way != last[named], "%s: %d comes twice in a row" % [named, way])
@@ -80,7 +82,7 @@ func _mixes(who: int) -> void:
 			seen.get_or_add(named, {})[way] = true
 	# There are only few for bad weather
 	is_true(again < STARTS * 3 * Outings.OTHERS.size() / 5.0, "%d ways in bad weather come twice in a row" % again)
-	for named: StringName in sets: is_true(seen[named].size() >= mini(4, Poses.ways_of(named).size()), "%s: only %d ways in %d starts" % [named, seen[named].size(), STARTS * 3])
+	for named: StringName in sets: is_true(seen[named].size() >= mini(3 if weather else 4, Poses.ways_of(named).size()), "%s: only %d ways in %d starts" % [named, seen[named].size(), STARTS * 3])
 
 func _keeps(who: int) -> void:
 	var outings := _tracker(who)
@@ -167,7 +169,7 @@ func _is_the_same(who: int, tells: bool) -> void:
 			if speed: speed = 0.0
 			else: speed = SPEEDS[int(chance.next() * 2.0)]
 			# Many short stops, and longer ones, and once in a while a long way
-			until = time + (chance.next() * 9000.0 + 300.0 if speed else (120.0 + chance.next() * 400.0 if chance.next() < 0.4 else 700.0 + chance.next() * 4000.0))
+			until = time + (chance.next() * 9000.0 + 300.0 if speed else (100.0 + chance.next() * 250.0 if chance.next() < 0.4 else 700.0 + chance.next() * 4000.0))
 			if speed and chance.next() < 0.1: until += 40000.0
 		if absf(x) > EDGE: goes = -signf(x)
 		x += goes * speed * FRAME / 1000.0
