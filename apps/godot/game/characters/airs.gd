@@ -37,8 +37,11 @@ const REACHES := -0.2
 ## How much later the right leg does what the left one does, as `rising` goes.
 const LEG_LATE := 0.25
 ## When arms are up after the start, and the lower half of them, in seconds.
-const ARMS_UP := Vector2(0.02, 0.2)
-const ELBOWS_OPEN := Vector2(0.07, 0.3)
+const ARMS_UP := Vector2(0.0, 0.15)
+const ELBOWS_OPEN := Vector2(0.03, 0.22)
+## How far out feet are that reach for the ground, and arms meanwhile, in radians.
+const REACHES_OUT := 0.28
+const FALLS_ARMS := 1.55
 
 
 ## How much it pushes, floats and reaches at that moment, which is 1 together.
@@ -53,31 +56,33 @@ static func _legs(pose: Joints, rising: float, apart: float, tucks: float) -> vo
 	for is_left: bool in [true, false]:
 		var part := _part(rising if is_left else minf(1.0, rising + LEG_LATE))
 		var ahead := apart if is_left else -apart
-		var swing := part.x * 0.34 - part.y * tucks * 0.95 - part.z * 0.24 - ahead * (0.55 * part.x + part.y + 0.5 * part.z)
+		var swing := part.x * 0.5 - part.y * tucks * 0.95 - part.z * 0.3 - ahead * (0.55 * part.x + part.y + 0.5 * part.z)
 		var most := Stride.most_bent(swing)
 		var knee := minf(most, part.y * (0.3 + tucks * 0.5 + maxf(0.0, -ahead) * 1.3) + part.z * 0.2)
-		var toes := maxf(knee - most, part.x * -0.8 - part.y * 0.3 + part.z * 0.16)
+		var toes := maxf(knee - most, part.x * -0.75 - part.y * 0.3 - part.z * 0.4)
 		var lift := part.y * tucks * 0.045
 		if is_left:
 			pose.left_leg = swing
 			pose.left_knee = knee
 			pose.left_toes = toes
 			pose.left_lift = lift
+			pose.left_leg_out = part.z * REACHES_OUT
 		else:
 			pose.right_leg = swing
 			pose.right_knee = knee
 			pose.right_toes = toes
 			pose.right_lift = lift
+			pose.right_leg_out = part.z * REACHES_OUT
 
 
 # The body over them: stretched on the way up, a little round at the top, and eyes on where it lands
 static func _body(pose: Joints, rising: float) -> void:
 	var part := _part(rising)
-	pose.squash = part.x * 0.07 - part.y * 0.02 + part.z * 0.03
-	pose.chest_lean = part.x * -0.12 + part.y * 0.06 + part.z * 0.1
-	pose.lean = part.z * 0.05
-	pose.nod = part.x * -0.08 + part.z * 0.1
-	pose.tail_lift = 0.16
+	pose.squash = part.x * 0.105 + part.z * 0.045
+	pose.chest_lean = part.x * -0.2 + part.y * 0.06 + part.z * 0.12
+	pose.lean = part.z * 0.08
+	pose.nod = part.x * -0.14 + part.z * 0.22
+	pose.tail_lift = 0.16 - part.x * 0.3 + part.z * 0.5
 
 
 # Arms that are thrown up from behind, float there, and are blown up a little on the way down. Elbows follow
@@ -85,9 +90,9 @@ static func _arms(pose: Joints, time: float, rising: float, high: float, ahead: 
 	var up := smoothstep(ARMS_UP.x, ARMS_UP.y, time)
 	var opens := smoothstep(ELBOWS_OPEN.x, ELBOWS_OPEN.y, time)
 	var part := _part(rising)
-	pose.left_arm = lerpf(0.5, high, up) + part.z * 0.18
+	pose.left_arm = lerpf(lerpf(0.5, high, up), FALLS_ARMS, part.z)
 	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = lerpf(0.6, -ahead, up)
+	pose.left_arm_swing = lerpf(lerpf(0.6, -ahead, up), 0.15, part.z)
 	pose.right_arm_swing = pose.left_arm_swing
 	pose.left_elbow = lerpf(1.1, 0.2, opens) + part.z * 0.55
 	pose.right_elbow = pose.left_elbow
@@ -107,7 +112,7 @@ static func _opens_up(pose: Joints, time: float, rising: float) -> void:
 	_body(pose, rising)
 	_arms(pose, time, rising, 1.5, 0.0)
 	var part := _part(rising)
-	pose.left_leg_out = part.y * 0.5 + part.z * 0.12
+	pose.left_leg_out += part.y * 0.5
 	pose.right_leg_out = pose.left_leg_out
 
 
@@ -185,8 +190,8 @@ static func _arms_against(pose: Joints, time: float, rising: float, far: float, 
 	var goes := smoothstep(ARMS_UP.x, ARMS_UP.y, time)
 	var opens := smoothstep(ELBOWS_OPEN.x, ELBOWS_OPEN.y, time)
 	var part := _part(rising)
-	pose.left_arm = lerpf(0.5, high, goes) + part.z * 0.15
-	pose.right_arm = lerpf(0.5, high * 0.9, goes) + part.z * 0.2
+	pose.left_arm = lerpf(lerpf(0.5, high, goes), FALLS_ARMS, part.z * 0.8)
+	pose.right_arm = lerpf(lerpf(0.5, high * 0.9, goes), FALLS_ARMS, part.z * 0.8)
 	pose.left_arm_swing = far * goes * (1.0 - part.z * 0.7)
 	pose.right_arm_swing = -far * 1.25 * goes * (1.0 - part.z * 0.7)
 	pose.left_elbow = lerpf(0.7, 0.35, opens) + part.z * 0.4
@@ -221,8 +226,8 @@ static func _clicks_heels(pose: Joints, time: float, rising: float) -> void:
 	_body(pose, rising)
 	_arms(pose, time, rising, 1.5, 0.0)
 	var top := _part(rising).y
-	pose.left_leg_out = top * 0.62
-	pose.right_leg_out = top * -0.3
+	pose.left_leg_out += top * 0.62
+	pose.right_leg_out += top * -0.3
 	pose.sway = top * 0.14
 	pose.chest_sway = top * -0.2
 	pose.tilt = top * 0.1
@@ -248,7 +253,7 @@ static func _hurdles(pose: Joints, time: float, rising: float) -> void:
 	_body(pose, rising)
 	_arms_against(pose, time, rising, 0.6, 1.25)
 	var part := _part(rising)
-	pose.right_leg_out = part.y * 0.42
+	pose.right_leg_out += part.y * 0.42
 	pose.lean += 0.1 + part.y * 0.12
 	pose.nod -= 0.08 + part.y * 0.12
 	pose.chest_twist = part.y * -0.15
@@ -285,7 +290,7 @@ static func _twists(pose: Joints, time: float, rising: float) -> void:
 	pose.twist = top * 0.5
 	pose.chest_twist = top * -0.55
 	pose.chest_sway = top * 0.12
-	pose.left_leg_out = top * 0.3
+	pose.left_leg_out += top * 0.3
 
 
 # --- Hovering

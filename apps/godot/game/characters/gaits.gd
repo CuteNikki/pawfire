@@ -549,7 +549,7 @@ static func _huddled(pose: Joints, stride: float, effort: float) -> void:
 	pose.lean = effort * 0.1
 	pose.chest_lean += 0.14
 	head(pose, 0.7)
-	pose.squash = -0.035
+	pose.squash -= 0.035
 	pose.tail_lift = -0.12
 
 
@@ -560,7 +560,7 @@ static func _covered(pose: Joints, stride: float, effort: float) -> void:
 	pose.paw_height = Fidgets.HAT
 	pose.chest_lean += 0.1
 	pose.nod += 0.02
-	pose.squash = -0.03
+	pose.squash -= 0.03
 	pose.tail_lift = -0.1
 
 
@@ -572,7 +572,7 @@ static func _hurried(pose: Joints, stride: float, effort: float) -> void:
 	arms(pose, quick, 0.2, -0.4, 0.4, 0.9, 0.5)
 	pose.lean = effort * 0.2 + 0.1
 	head(pose, 0.7)
-	pose.squash = -0.04
+	pose.squash -= 0.04
 	pose.tail_lift = -0.15
 
 
@@ -606,7 +606,7 @@ static func _braced(pose: Joints, stride: float, effort: float) -> void:
 	pose.chest_lean += 0.12
 	pose.nod = -0.1
 	pose.head_turn -= (pose.twist + pose.chest_twist) * HEAD_CALM
-	pose.squash = -0.05
+	pose.squash -= 0.05
 	pose.tail_flat = 0.7
 	pose.tail_lift = -0.05
 

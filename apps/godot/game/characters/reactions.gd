@@ -127,6 +127,7 @@ static func _back_off(pose: Joints, time: float, lasts: float, is_standing: bool
 	if is_standing:
 		if not is_calm: pose.hop += Poses.during(0.0, 0.32, time) * 0.12
 		pose.lean -= start * 0.1
+		pose.squash += start * 0.05
 		pose.surge -= start * 0.07
 	if not has_free_paws: return
 	# Paws up: it wasn't me

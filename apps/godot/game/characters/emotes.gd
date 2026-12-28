@@ -46,6 +46,10 @@ const HOME_OUT := Vector4(0, 0, 0.12, 0)
 const CARRIES_OUT := 0.2
 ## How much of what a landing takes is done by the knees.
 const KNEES_GIVE := 0.35
+## And how much more than in other little jumps the rest of the body gives.
+const JUMPS_GIVE := 1.35
+## How much taller someone is for a moment who gets a fright.
+const STARTLED := 0.06
 
 
 # --- Arms that several of them need
@@ -136,6 +140,7 @@ static func _tiptoes(pose: Joints, share: float, turned := 0.0) -> void:
 static func _jumps(pose: Joints, phase: float, height: float, left := 1.0, right := 1.0) -> float:
 	var up := Poses.bounce(pose, phase, height)
 	pose.rise += minf(0.0, pose.squash) * KNEES_GIVE
+	pose.squash *= JUMPS_GIVE
 	_folds(pose, true, up * left)
 	_folds(pose, false, up * right)
 	return up
@@ -317,6 +322,7 @@ static func _bow_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = down * 0.5
 	pose.nod = down * 0.22
 	pose.rise = down * -0.016
+	pose.squash = down * -0.035
 	pose.shift = steps * 0.02
 	Arms.right(pose, Arms.BELLY, Poses.held(0.0, 2.1, time, 0.3))
 	pose.left_arm = 0.4 + down * 0.8
@@ -342,7 +348,7 @@ static func _bow_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.8
 	pose.left_elbow_way = pose.right_elbow_way
 	pose.rise = down * -0.03
-	pose.squash = down * -0.03
+	pose.squash = down * -0.04
 	pose.shift = steps * -0.02
 	pose.chest_lean = down * 0.22
 	pose.nod = down * 0.2
@@ -363,6 +369,7 @@ static func _bow_3(pose: Joints, time: float, _effort: float) -> void:
 	pose.lean = down * 0.2
 	pose.chest_lean = down * 0.4 - tips * 0.06
 	pose.nod = down * 0.26 - tips * 0.04
+	pose.squash = tips * 0.025 - down * 0.035
 	_tiptoes(pose, tips, on * 0.35)
 	# One foot after the other goes out, and back until its heel is at the other one
 	Footwork.raise(pose, false, Poses.during(0.0, 0.4, time), -0.1, 0.1, 0.025, 0.5)
@@ -379,6 +386,7 @@ static func _bow_4(pose: Joints, time: float, _effort: float) -> void:
 	pose.surge = down * -0.025
 	pose.shift = steps * -0.025
 	pose.rise = down * -0.024
+	pose.squash = down * -0.035
 	pose.lean = down * 0.16
 	pose.chest_lean = down * 0.46 - steps * 0.06
 	pose.nod = down * 0.2 - (steps - down) * 0.1
@@ -414,6 +422,7 @@ static func _bow_5(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = down * 0.42
 	pose.nod = down * 0.18
 	pose.rise = down * -0.016
+	pose.squash = down * -0.035
 	_on(pose, side)
 	pose.tail_wag = side * 0.35
 	pose.tail_lift = down * 0.15
@@ -428,6 +437,7 @@ static func _yes_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = nod * 0.34 - 0.06
 	pose.chest_lean = nod * 0.1
 	pose.rise = nod * -0.016
+	pose.squash = nod * -0.03
 	_on(pose, on * side * 0.9)
 	pose.right_arm = 0.4 + nod * 0.06
 	pose.left_arm = 0.4 + nod * 0.06
@@ -524,6 +534,7 @@ static func _yes_6(pose: Joints, time: float, _effort: float) -> void:
 	pose.surge = on * 0.02
 	pose.shift = on * -0.02
 	pose.rise = nod * -0.018
+	pose.squash = nod * -0.035
 	pose.nod = nod * 0.32 - on * 0.04
 	pose.chest_lean = nod * 0.12
 	pose.chest_twist = gives * -0.14 + (on - gives) * 0.1
@@ -662,6 +673,7 @@ static func _no_6(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = on * 0.1
 	pose.shift = on * side * -OVER
 	pose.rise = on * -0.02 * (1.0 - foot)
+	pose.squash = on * (foot * 0.05 - 0.035)
 	_stamps(pose, true, foot if side > 0.0 else 0.0)
 	_stamps(pose, false, foot if side < 0.0 else 0.0)
 	pose.tail_swing = side * 0.5
@@ -702,6 +714,7 @@ static func _shrug_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.tilt = up * 0.24 - again * 0.08
 	pose.chest_sway = up * -0.05
 	pose.rise = up * 0.006 - again * 0.014
+	pose.squash = up * 0.025 - again * 0.045
 	_on(pose, up)
 
 
@@ -718,6 +731,7 @@ static func _shrug_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = up * -0.08
 	pose.tilt = up * -0.1
 	pose.rise = up * -0.01 * absf(looks)
+	pose.squash = up * (0.025 - absf(looks) * 0.015)
 	_on(pose, up * looks)
 
 
@@ -733,6 +747,7 @@ static func _shrug_3(pose: Joints, time: float, _effort: float) -> void:
 	pose.tilt = up * 0.2 - again * 0.06
 	pose.head_turn = up * -0.15 + again * 0.12
 	pose.rise = again * -0.012
+	pose.squash = up * 0.025 - again * 0.045
 	Footwork.put(pose, true, Vector4(0, 0, up * 0.2, 0))
 	Footwork.put(pose, false, Vector4(up * 0.045, up * 0.085, up * 0.35, up * 0.6), 0.03 * sin(up * PI))
 	pose.tail_swing = up * 0.4
@@ -745,7 +760,7 @@ static func _shrug_4(pose: Joints, time: float, _effort: float) -> void:
 	_offer(pose, up * again)
 	_tiptoes(pose, up * (again - 0.4) / 0.6)
 	pose.rise -= up * (1.0 - again) * 0.03
-	pose.squash = up * (1.0 - again) * -0.03
+	pose.squash = up * (0.025 - (1.0 - again) * 0.09)
 	# Down again from one foot to the other
 	_lifts(pose, sin(time * 9.0) * up, 0.7)
 	pose.head_turn = sin(time * 9.0) * 0.16 * up
@@ -763,6 +778,7 @@ static func _shrug_5(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_sway = up * -0.05
 	pose.shift = up * OVER
 	pose.rise = again * 0.03
+	pose.squash = up * 0.015 + again * 0.15
 	Footwork.put(pose, true, HOME_OUT * up * 1.5)
 	_kicks_back(pose, false, up * (0.75 + again))
 
@@ -781,6 +797,7 @@ static func _shrug_6(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = thinks * -0.05 + up * 0.07
 	pose.head_turn = thinks * 0.16
 	pose.rise = up * 0.004 - Poses.during(0.65, 1.05, time) * 0.02
+	pose.squash = up * 0.025 - Poses.during(0.65, 1.05, time) * 0.045
 	_on(pose, on * (thinks - up))
 	pose.tail_swing = thinks * 0.4 - up * 0.3
 
@@ -819,6 +836,7 @@ static func _kiss_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = up * (0.02 + away * 0.1)
 	pose.nod = up * (0.06 - away * 0.12)
 	pose.rise = Poses.during(0.4, 0.8, time) * -0.026 - Poses.during(1.15, 1.55, time) * 0.026
+	pose.squash = jump * 0.05 - (Poses.during(0.4, 0.8, time) + Poses.during(1.15, 1.55, time)) * 0.05
 	Footwork.put(pose, true, Vector4(0, 0, up * -0.15, 0))
 	Footwork.put(pose, false, Vector4(0, 0, up * -0.15, 0))
 	pose.hop = jump * 0.08
@@ -869,6 +887,7 @@ static func _kiss_4(pose: Joints, time: float, _effort: float) -> void:
 	pose.rise -= Poses.during(0.25, 0.65, time) * 0.02
 	pose.surge = up * away * 0.015
 	pose.hop = Poses.during(0.6, 0.95, time) * 0.05
+	pose.squash = (Poses.during(0.6, 0.95, time) - Poses.during(0.25, 0.65, time)) * 0.045
 	pose.chest_lean = up * (away * 0.16 - 0.03)
 	pose.nod = up * (0.06 - away * 0.12)
 	pose.chest_sway = waves * -0.16
@@ -939,6 +958,7 @@ static func _love_2(pose: Joints, time: float, _effort: float) -> void:
 	var hops := Poses.bounce(pose, Poses.beat_of(time) * 0.9, 0.045)
 	var is_left := int(time * 1.8) % 2 == 0
 	pose.rise = minf(0.0, pose.squash) * KNEES_GIVE
+	pose.squash *= JUMPS_GIVE
 	Arms.both(pose, Arms.CLASPED, up)
 	pose.left_elbow -= hops * 0.2
 	pose.right_elbow -= hops * 0.2
@@ -1021,7 +1041,7 @@ static func _love_6(pose: Joints, time: float, _effort: float) -> void:
 	var slow := sin(time * 2.6)
 	_both(pose, 0.75, -0.25, 1.7 - beats * 0.4, -0.25, up)
 	pose.chest_lean = up * -0.06 - beats * 0.05
-	pose.squash = beats * 0.04
+	pose.squash = beats * 0.055
 	pose.rise = up * -0.016 + beats * 0.026
 	pose.tilt = slow * 0.14
 	pose.chest_twist = slow * 0.12
@@ -1196,6 +1216,7 @@ static func _gasp_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.lean = start * -0.1
 	pose.chest_lean = start * -0.12
 	pose.rise = Poses.during(0.3, 0.8, time) * -0.03
+	pose.squash = jump * 0.065 - Poses.during(0.3, 0.8, time) * 0.05
 	pose.right_arm = 0.4 + start * 0.7
 	pose.left_arm = pose.right_arm
 	pose.right_arm_swing = start * -0.2
@@ -1223,6 +1244,7 @@ static func _gasp_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.head_turn = sin(time * 26.0) * 0.03 * start * (1.0 - sinks)
 	_tiptoes(pose, start * (1.0 - sinks), start * -0.3)
 	pose.hop = Poses.during(0.0, 0.3, time) * 0.07
+	pose.squash = Poses.during(0.0, 0.3, time) * STARTLED
 	pose.rise -= start * sinks * 0.012
 	# Stepping on the spot until it calms down
 	var steps := sin(time * 15.0) * start * (1.0 - sinks)
@@ -1246,6 +1268,7 @@ static func _gasp_3(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = start * -0.06
 	pose.surge = start * -0.05
 	pose.rise = start * -0.014
+	pose.squash = Poses.during(0.0, 0.35, time) * STARTLED
 	pose.shift = start * -0.02
 	pose.head_turn = start * sin(time * 5.0) * 0.06
 	Footwork.put(pose, true, Vector4(0, 0, 0, start * 0.45))
@@ -1261,6 +1284,7 @@ static func _gasp_4(pose: Joints, time: float, _effort: float) -> void:
 	_up(pose, true, 0.15 + shakes * 0.15, start)
 	_up(pose, false, 0.15 - shakes * 0.15, start)
 	pose.hop = Poses.during(0.0, 0.28, time) * 0.08
+	pose.squash = Poses.during(0.0, 0.28, time) * STARTLED - start * 0.02
 	pose.rise = start * -0.024 + shakes * 0.003
 	pose.nod = start * -0.05
 	pose.chest_lean = start * -0.05
@@ -1284,6 +1308,7 @@ static func _gasp_5(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_elbow += wobbles * 0.1
 	pose.right_elbow -= wobbles * 0.1
 	pose.hop = Poses.during(0.0, 0.3, time) * 0.06
+	pose.squash = Poses.during(0.0, 0.3, time) * STARTLED
 	pose.shift = start * OVER + wobbles * 0.005
 	pose.sway = wobbles * 0.03
 	pose.chest_sway = start * 0.05 - wobbles * 0.06
@@ -1307,7 +1332,7 @@ static func _cry_1(pose: Joints, time: float, _effort: float) -> void:
 	Fidgets.touch_head(pose, up, up, Fidgets.EYE + rub * 0.08)
 	pose.chest_lean = up * 0.12 + sobs * 0.03
 	pose.nod = up * 0.28
-	pose.squash = up * -0.02
+	pose.squash = sobs * 0.035 - up * 0.03
 	pose.rise = up * -0.018 + sobs * 0.012
 	var side := sin(time * 3.0) * up
 	pose.chest_sway = side * 0.05
@@ -1333,7 +1358,7 @@ static func _cry_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_elbow = 0.3 + up * (0.75 + sob * 0.12) - side * 0.12
 	pose.right_elbow_way = Poses.ELBOW_UP * 0.35
 	pose.left_elbow_way = pose.right_elbow_way
-	pose.squash = up * sob * 0.02
+	pose.squash = up * sob * 0.03
 	pose.rise = up * -0.014 + absf(side) * 0.008
 	pose.shift = side * -0.03
 	Footwork.put(pose, true, Vector4(0, 0, up * -0.25, 0))
@@ -1371,7 +1396,7 @@ static func _cry_4(pose: Joints, time: float, _effort: float) -> void:
 	pose.right_elbow += on * sob * 0.08
 	pose.chest_lean = on * (0.2 + sob * 0.03)
 	pose.nod = on * (0.24 + sob * 0.03)
-	pose.squash = on * (sob * 0.014 - 0.03)
+	pose.squash = on * (sob * 0.025 - 0.03)
 	pose.rise = on * (sob * 0.004 - 0.02)
 	pose.shift = on * slow * OVER * 0.7
 	pose.chest_sway = on * slow * 0.05
@@ -1397,7 +1422,7 @@ static func _cry_5(pose: Joints, time: float, _effort: float) -> void:
 	pose.rise = up * -0.012
 	_stamps(pose, true, up * maxf(0.0, side) * 0.9)
 	_stamps(pose, false, up * maxf(0.0, -side) * 0.9)
-	pose.squash = up * absf(sob) * 0.015
+	pose.squash = up * (absf(sob) * 0.045 - 0.025)
 	pose.tail_lift = -0.28
 
 
@@ -1408,7 +1433,7 @@ static func _cry_6(pose: Joints, time: float, _effort: float) -> void:
 	var sob := sin(time * 10.0) * (0.6 + 0.4 * sin(time * 3.1)) * up
 	Fidgets.touch_head(pose, up, up, Fidgets.CHEEK + 0.7)
 	pose.rise = down * -0.04 + sob * 0.004
-	pose.squash = down * -0.05
+	pose.squash = down * -0.05 + sob * 0.018
 	pose.lean = down * 0.12
 	pose.chest_lean = down * 0.14 + sob * 0.025
 	pose.nod = down * 0.2 + up * 0.08
@@ -1429,7 +1454,7 @@ static func _grumpy_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.shift = on * side * -OVER
 	pose.sway = side * 0.02
 	pose.rise = (1.0 - foot) * -0.022 * on
-	pose.squash = (1.0 - foot) * -0.02
+	pose.squash = on * (foot * 0.05 - 0.035)
 	Footwork.put(pose, true, Vector4(on * 0.015, 0, on * 0.2, 0))
 	Footwork.put(pose, false, Vector4(on * 0.015, 0, on * 0.2, 0))
 	_stamps(pose, true, foot if side > 0.0 else 0.0)
@@ -1565,7 +1590,7 @@ static func _stretch_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_elbow = 0.8 + up * (0.65 - over * 0.75) + leans * 0.1
 	pose.right_elbow_way = RAISED_WAY
 	pose.left_elbow_way = RAISED_WAY
-	pose.squash = up * 0.06
+	pose.squash = up * 0.03 + far * 0.04
 	pose.chest_lean = up * -0.14
 	pose.chest_sway = leans * 0.07
 	pose.nod = up * -0.12
@@ -1617,7 +1642,7 @@ static func _stretch_3(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = on * -0.08 - far * 0.16
 	pose.nod = far * -0.16 + rolls * 0.08
 	pose.tilt = sin(time * 2.6) * 0.14 * far
-	pose.squash = far * 0.05
+	pose.squash = far * 0.065
 	pose.rise = far * 0.024 - rolls * 0.012
 	Footwork.put(pose, true, Vector4(0, 0, on * 0.15, far * -0.6 + rolls * 0.6))
 	Footwork.put(pose, false, Vector4(0, 0, on * 0.15, far * -0.6 + rolls * 0.6))
@@ -1709,7 +1734,7 @@ static func _stretch_6(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = down * 0.14 - up * 0.12
 	pose.surge = down * -0.03
 	pose.rise = down * -0.01 + up * 0.03
-	pose.squash = up * 0.05
+	pose.squash = up * 0.065 - down * 0.02
 	Footwork.put(pose, true, Vector4(0, 0, down * 0.1, down * 0.3 - up * 0.6))
 	Footwork.put(pose, false, Vector4(0, 0, down * 0.1, down * 0.3 - up * 0.6))
 	pose.tail_lift = 0.05 + down * 0.25 + up * 0.2
@@ -1752,6 +1777,7 @@ static func _cheer_2(pose: Joints, time: float, _effort: float) -> void:
 static func _cheer_3(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.bounce(pose, Poses.beat_of(time), 0.24)
 	pose.rise = minf(0.0, pose.squash) * KNEES_GIVE
+	pose.squash *= JUMPS_GIVE
 	Arms.left(pose, Arms.HIP, Poses.smooth(0.0, 0.25, time))
 	pose.left_elbow -= up * 0.15
 	_up(pose, false, 0.9 - up * 1.6, 1.0, 1.15 + up * 0.7)
@@ -1774,7 +1800,7 @@ static func _cheer_4(pose: Joints, time: float, _effort: float) -> void:
 	var lands := Poses.during(0.82, 1.05, round_)
 	pose.hop = up * 0.2
 	pose.rise = low * -0.036 - lands * 0.024
-	pose.squash = low * -0.03 + star * 0.03
+	pose.squash = (low + lands) * -0.065 + star * 0.065
 	pose.chest_lean = low * 0.14 - star * 0.12
 	pose.nod = low * 0.1 - star * 0.12
 	_both(pose, 0.7, 0.2, 1.2, 0.4, 1.0)
@@ -1818,6 +1844,7 @@ static func _cheer_6(pose: Joints, time: float, _effort: float) -> void:
 	pose.loose = Poses.held(0.4, 1.12, time, 0.08)
 	pose.hop = up * 0.17
 	pose.rise = low * (1.0 - around) * -0.034 - lands * 0.03 - there * 0.006 * (1.0 + beats)
+	pose.squash = (low * (1.0 - around) + lands) * -0.06 + up * 0.055
 	_both(pose, 0.7, -0.2, 1.4, -0.2, 1.0)
 	_up(pose, false, 0.0, low, 1.35)
 	_up(pose, true, beats * 0.5, there, 1.5)
@@ -1839,7 +1866,7 @@ static func _laugh_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.right_elbow -= 0.08 + shake * 0.08
 	pose.chest_lean = -0.1 + shake * 0.05
 	pose.nod = -0.22 - shake * 0.05
-	pose.squash = shake * 0.015
+	pose.squash = shake * 0.025
 	pose.rise = on * (-0.016 + shake * 0.004)
 	pose.chest_sway = slow * 0.07
 	pose.shift = slow * -0.022
@@ -1861,7 +1888,7 @@ static func _laugh_2(pose: Joints, time: float, _effort: float) -> void:
 	pose.lean = 0.08 + down * 0.1
 	pose.chest_lean = 0.12 + down * 0.24 + shake * 0.045
 	pose.nod = down * 0.1 + shake * 0.05
-	pose.squash = down * -0.03
+	pose.squash = down * -0.03 + shake * 0.015 - stamps * 0.015
 	pose.rise = on * -0.01 - down * 0.014
 	pose.shift = on * -OVER * 0.8
 	Footwork.put(pose, false, Vector4(0, 0, on * 0.2, 0))
@@ -1883,6 +1910,7 @@ static func _laugh_3(pose: Joints, time: float, _effort: float) -> void:
 	pose.chest_lean = 0.2 - slap * 0.12 + shake * 0.03
 	pose.chest_twist = slap * 0.12
 	pose.rise = on * (slap * 0.01 - 0.014)
+	pose.squash = shake * 0.02
 	# Up from the elbow, and down again
 	pose.right_arm = 0.55
 	pose.right_arm_swing = -0.25
@@ -1902,7 +1930,7 @@ static func _laugh_4(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = -0.12 - rocks * 0.12 + shake * 0.05
 	pose.chest_lean = 0.12 + rocks * 0.14 + shake * 0.03
 	pose.chest_sway = rocks * 0.07
-	pose.squash = shake * 0.012
+	pose.squash = shake * 0.022
 	pose.rise = on * (shake * 0.004 - 0.02)
 	pose.surge = on * rocks * 0.012
 	Footwork.put(pose, true, Vector4(0.055, 0, 0.3, -0.5 * maxf(0.0, rocks) + 0.6 * maxf(0.0, -rocks)) * on)
@@ -1922,7 +1950,7 @@ static func _laugh_5(pose: Joints, time: float, _effort: float) -> void:
 	pose.nod = on * (0.12 + shake * 0.03)
 	pose.tilt = on * (0.12 + slow * 0.05)
 	pose.twist = on * slow * 0.14
-	pose.squash = on * shake * 0.012
+	pose.squash = on * shake * 0.022
 	pose.rise = on * (shake * 0.005 - 0.016)
 	pose.shift = on * slow * OVER * 0.8
 	Footwork.put(pose, true, Vector4(0, 0, -0.35, 0) * on)

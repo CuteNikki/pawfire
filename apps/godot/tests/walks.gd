@@ -9,10 +9,9 @@ const RUN := 6.4
 # last moment
 const DOWN := 0.004
 const SLIDES := 0.5
-# Feet are down for a moment only, so they're looked at this often in a second, and how many of these belong to touching and leaving it, one more for
-# touching
-const OFTEN := 240
-const TOUCHES := 3
+# Feet are down for a moment only, so they're looked at this often in a second, and how many of these belong to touching and leaving it, nearly as long as a frame
+const OFTEN := 360
+const TOUCHES := 5
 # No sole gets into the ground further than this, in metres
 const SINKS := 0.012
 # How far an elbow bends at least from its straightest to its furthest, in radians, and how much later than its shoulder, as a share of a
@@ -26,7 +25,7 @@ const SWINGS := 0.2
 const JUMP := 0.083
 const FOOT_JUMP := 0.05
 const SWEEPS := 1.2
-const HEAD_JUMP := 0.042
+const HEAD_JUMP := 0.045
 const SETTLED := 90
 # As slow as with a stick that's hardly pushed, in m/s, and how suddenly a foot may change its speed then, in m/s from one frame to the next
 const SLOW := 0.6

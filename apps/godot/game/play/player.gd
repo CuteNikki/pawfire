@@ -46,6 +46,11 @@ const LIES_IN := 0.05
 # How far away someone can be to get food out of their paw, in metres, and how long both face each other then
 const ARMS_LENGTH := 1.25
 const HANDING := 1.1
+# Turned this far, in radians, they face the same way already
+const SAME_WAY_ROUND := 0.03
+# How often those who lie or sit look whether somebody is in them, and how close together two begin at the same time, in seconds
+const LOOKS_BESIDE := 0.5
+const SAME_MOMENT := 0.7
 # Those who touch stand side by side as seen from the camera, or one would hide the other. At most this much of the way between
 # them, from 0 to 1, goes towards the camera or away from it.
 const IN_LINE := 0.05
@@ -137,6 +142,9 @@ var _hops := false
 var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
 var _before := {}
+var _looked_beside := 0.0
+# What was found out about where they turn to while they sit or lie: { asked, yaw }
+var _room := {}
 # Who they hand food to or get it from, and for how long they face each other: { other, left }
 var _hands := {}
 var _patting: Avatar = null
@@ -241,25 +249,76 @@ func emote(picked: StringName, move := "") -> void:
 	if next != picked and next == now: return
 	_choose(next)
 	# With a line in the water or something over the fire they sit down right here
-	var seat := Edges.seat_nearby(body.place(), yaw) if next == &"sit" and body.grounded and not is_busy() else {}
-	if seat:
-		stop_emote()
-		_seat = seat.merged({ left = ERRAND_SECONDS, arrive = act.bind(&"sit") })
+	if body.grounded and not is_in_water() and (Animal.is_lying(next) or (next == &"sit" and not is_busy())):
+		_rest(next)
 		return
-	if Animal.is_lying(next) and not Animal.is_lying(now) and body.grounded:
-		var way := _way_to_lie(yaw)
-		if way != yaw:
-			# Somebody is where their head would go
-			stop_emote()
-			_seat = { x = body.x, z = body.z, yaw = way, left = ERRAND_SECONDS, arrive = act.bind(next) }
-			return
 	act(next, Choreography.new(Protocol.DANCE_MOVES.find(move) if move else _mixed_dance(), session.now()) if next == &"dance" else null)
 
-# The closest to `way` that has room for them to lie down
-func _way_to_lie(way: float) -> float:
+# Lies down or sits where all of them has room, with a step or a turn for that if it takes one. Without that they sit instead of lying
+# down, or stay as they are.
+func _rest(what: StringName) -> void:
+	var now := emote_now()
+	var spots := _resting_spots(yaw)
+	if Animal.is_lying(now) and what != &"sleep" and Animal.is_lying(what):
+		# Over onto the next side that has room
+		for i in Looks.LYING.size():
+			if spots.fits(what):
+				act(what)
+				return
+			what = StringName(Looks.lie_down(String(what)))
+		me.warn("No room to roll over", WARNS)
+		return
+	var place := _place_for(what, spots)
+	if not place and Animal.is_lying(what):
+		me.warn("No room to lie down here", WARNS)
+		if now == &"sit" or Animal.is_lying(now): return
+		what = &"sit"
+		place = _place_for(what, spots)
+	elif not place: me.warn("No room to sit here", WARNS)
+	if place: _settle_at(place, what)
+
+func _settle_at(place: Dictionary, what: StringName) -> void:
+	if Exact.hypot(place.x - body.x, place.z - body.z) <= ARRIVED and absf(angle_difference(yaw, place.yaw)) < SAME_WAY_ROUND:
+		act(what)
+		return
+	stop_emote()
+	_seat = { x = place.x, z = place.z, yaw = place.yaw, left = ERRAND_SECONDS, arrive = act.bind(what) }
+
+# On an edge with their legs over it, if there's one and that's what they are about to do
+func _place_for(what: StringName, spots: RestingSpots) -> Dictionary:
+	var seat := Edges.seat_nearby(body.place(), yaw) if what == &"sit" else {}
+	return seat if seat and spots.fits(what, seat) else spots.find(what)
+
+func _resting_spots(way: float) -> RestingSpots:
 	var others: Array[Animal] = []
-	for other: RemoteAvatar in _others.values(): others.append(other.animal)
-	return LyingSpots.way_for(Here.land, _things(), body, way, me.animal, others)
+	var soon := PackedVector3Array()
+	for other: RemoteAvatar in _others.values():
+		others.append(other.animal)
+		var faces := other.animal.rotation.y
+		if other.pose.speed > COMES_AT: soon.append(other.animal.position + Vector3(sin(faces), 0.0, cos(faces)) * other.pose.speed * LOOKS_AHEAD)
+	return RestingSpots.new(Here.land, _things(), body, way, me.animal, others, soon)
+
+# When two lie down in the same place at once, whoever came second sits up, or whose name comes later if nobody can tell
+func _give_way(seconds: float) -> void:
+	_looked_beside -= seconds
+	if _looked_beside > 0: return
+	_looked_beside = LOOKS_BESIDE
+	var emote := emote_now()
+	if table.sits or not body.grounded or is_in_water() or is_busy() or (emote != &"sit" and not Animal.is_lying(emote)): return
+	for id: String in _others:
+		var other := _others[id].animal
+		if other.emote != &"sit" and not Animal.is_lying(other.emote): continue
+		if not RestingSpots.are_in_each_other(me.animal, other): continue
+		var before := other.emote_seconds - me.animal.emote_seconds
+		# The other one may believe the same about them
+		var is_stuck := minf(other.emote_seconds, me.animal.emote_seconds) > SAME_MOMENT + LOOKS_BESIDE * 4
+		if absf(before) > SAME_MOMENT and not is_stuck:
+			if before < 0: continue
+		elif session.you < id: continue
+		var place := _place_for(&"sit", _resting_spots(yaw))
+		if place: _settle_at(place, &"sit")
+		else: stop_emote()
+		return
 
 # Joins the neighbor's dance, move for move
 func dance_along() -> void:
@@ -350,7 +409,9 @@ func _go_back(seconds: float) -> Dictionary:
 	# There's no walking up onto a log
 	var can_reach: bool = Surfaces.surface_at(Here.land, _before.x, _before.z, body.y, 0.0).height > _before.y - SAME_HEIGHT
 	if is_far and can_reach and _before.left > -BACK_SECONDS: return _before
-	if not is_far and Animal.is_lying(_before.emote): _before.yaw = _way_to_lie(_before.yaw)
+	if not is_far and not _before.get("has_room"):
+		_before.has_room = true
+		if not _finds_room_again(): return {}
 	heading = _before.yaw
 	is_calm = true
 	var resumes: bool = not is_far and _before.emote and not emote_now()
@@ -367,6 +428,20 @@ func _go_back(seconds: float) -> Dictionary:
 		if not dance: dance = Choreography.new(before.seed, session.now())
 	act(before.emote, dance)
 	return {}
+
+# Someone else may be there by now. Returns whether they are where they go on.
+func _finds_room_again() -> bool:
+	var what: StringName = _before.emote
+	if not body.grounded or is_in_water() or (what != &"sit" and not Animal.is_lying(what)): return true
+	var spots := _resting_spots(_before.yaw)
+	var place := {}
+	for kind: StringName in ([what, &"sit"] if what != &"sit" else [what]):
+		_before.emote = kind
+		place = spots.find(kind)
+		if place: break
+	if not place: _before.emote = &""
+	else: _before.merge(place, true)
+	return not place or Exact.hypot(_before.x - body.x, _before.z - body.z) <= ARRIVED
 
 # Arrived. A hug starts once the server says so, for both at once.
 func _finish_errand() -> void:
@@ -745,6 +820,7 @@ func walk(seconds: float) -> void:
 	# Whoever takes over the wheel has changed their mind
 	if is_steering or jumps: leave_plans(false, false, true)
 	if _patting: _before = _remember()
+	_give_way(seconds)
 	var back := _go_back(seconds)
 	if _hands:
 		_hands.left -= seconds
@@ -816,6 +892,12 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 	var pats_back := _patting != null and emote_now() == &"pat"
 	var lies := Animal.is_lying(emote_now())
 	var is_down: bool = (lies or emote_now() == &"sit") and body.grounded and not is_floating()
+	if facing == null or not is_down: _room = {}
+	else:
+		# They swing all of their body around, or their legs
+		var is_heading: bool = heading != null and facing == heading
+		facing = _room_to_turn(facing)
+		if is_heading: heading = facing
 	if is_down and (facing != null or _scoots.is_on()): yaw = _scoots.turn(yaw, facing if facing != null else yaw, seconds, lies)
 	elif facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
 		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
@@ -826,6 +908,12 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 		if facing != null: yaw += angle_difference(yaw, facing) * (1 - exp(-10 * seconds))
 	if not is_down: _scoots.stop()
 	if heading != null and absf(angle_difference(yaw, heading)) < 0.01: heading = null
+
+# The closest to `way` that whoever sits or lies has room to turn to
+func _room_to_turn(way: float) -> float:
+	if not _room or minf(absf(angle_difference(_room.asked, way)), absf(angle_difference(_room.yaw, way))) > SAME_WAY_ROUND:
+		_room = { asked = way, yaw = _resting_spots(yaw).turn_to(emote_now(), way) if absf(angle_difference(yaw, way)) > SAME_WAY_ROUND else way }
+	return _room.yaw
 
 # On a bench at a table, or on the way onto it or off it
 func _stay(seconds: float) -> void:

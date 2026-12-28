@@ -131,7 +131,7 @@ func _burn() -> void:
 	_tail_fire = null
 
 func taller() -> float: return CharacterShapes.info.hats[animal.look.hat].taller[animal.look.species]
-func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller(), 0)
+func label_spot() -> Vector3: return animal.position + Vector3(0, Animal.head_height() + LABEL_HEIGHT + taller() + animal.grows(), 0)
 
 # Tells the player, and nobody else, that something doesn't work
 func warn(text: String, seconds: float) -> void: tag.tell(text, seconds, &"warning")
@@ -187,29 +187,39 @@ func fade_label(away: float, is_crowded: bool) -> bool:
 	tag.name_shown = roundf(clampf((until - away) / names[1], 0.0, 1.0) * PALER) / PALER
 	return tag.name_shown > 0 or (tag.has_bubbles() and away < BUBBLES_END)
 
-# Which way is up from the ground they are on, seen from them. False if they are on top of something.
+# Which way is up from what they are on, seen from them
 func _find_slope(to: Pose) -> void:
 	var land := Here.land
-	_state.is_on_ground = false
-	_state.ground = Vector3.UP
-	if to.y > land.floor_height(to.x, to.z, to.y + Movement.STEP_HEIGHT) + 0.05: return
-	# What there is to stand on is level, unlike the island itself
-	var deck := land.deck_at(to.x, to.z)
-	if deck and to.y > land.terrain_height(to.x, to.z) + 0.05 and _to_edge(deck, to) < REACH: return
+	var at := to.place()
+	var climb := climb_at(land, at)
 	var ahead := Vector2(sin(to.yaw), cos(to.yaw))
-	var side := Vector2(ahead.y, -ahead.x)
-	_state.is_on_ground = true
-	_state.ground = Vector3(-_climb(to, side), 1.0, -_climb(to, ahead)).normalized()
+	_state.ground = Vector3(climb.x * -ahead.y + climb.y * ahead.x, 1.0, -climb.dot(ahead)).normalized()
+	# Whether there's ground all around them, which has room for their shadow
+	var deck := _planks_below(land, at)
+	_state.is_on_ground = not _is_on_top(land, at) and (not deck or _to_edge(deck, at) >= REACH)
 
-static func _to_edge(deck: Deck, to: Pose) -> float:
+# How much what someone is on goes up for each metre towards x and z. What there is to stand on is level, unlike the island itself, and
+# bridges go up along their planks.
+static func climb_at(land: Land, at: Vector3) -> Vector2:
+	if _is_on_top(land, at): return Vector2.ZERO
+	var deck := _planks_below(land, at)
+	if not deck: return Vector2(_climb(land, at, REACH, 0.0), _climb(land, at, 0.0, REACH))
+	var along := (at.x - deck.x) * deck.ahead + (at.z - deck.z) * deck.aside
+	return Vector2(deck.ahead, deck.aside) * deck.arch * PI / deck.length * cos(PI * along / deck.length)
+
+static func _is_on_top(land: Land, at: Vector3) -> bool: return at.y > land.floor_height(at.x, at.z, at.y + Movement.STEP_HEIGHT) + 0.05
+
+static func _planks_below(land: Land, at: Vector3) -> Deck:
+	var deck := land.deck_at(at.x, at.z)
+	return deck if deck and deck.top_at(at.x, at.z) > land.terrain_height(at.x, at.z) and at.y > deck.top_at(at.x, at.z) - 0.05 else null
+
+static func _to_edge(deck: Deck, to: Vector3) -> float:
 	var dx := to.x - deck.x
 	var dz := to.z - deck.z
 	return minf(deck.half - absf(dx * deck.aside - dz * deck.ahead), deck.length - (dx * deck.ahead + dz * deck.aside))
 
-static func _climb(to: Pose, way: Vector2) -> float:
-	var up := to.y + Movement.STEP_HEIGHT
-	var land := Here.land
-	return (land.floor_height(to.x + way.x * REACH, to.z + way.y * REACH, up) - land.floor_height(to.x - way.x * REACH, to.z - way.y * REACH, up)) / (2 * REACH)
+static func _climb(land: Land, at: Vector3, x: float, z: float) -> float:
+	return (land.terrain_height(at.x + x, at.z + z) - land.terrain_height(at.x - x, at.z - z)) / (2 * REACH)
 
 # How far they go down in their floatie to fit under a dock or a bridge, ears and all
 static func _duck(to: Pose) -> float:
