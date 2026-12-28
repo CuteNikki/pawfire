@@ -10,7 +10,7 @@ const NOSES: Array[String] = ["pink", "coral", "mauve", "cocoa", "ink"]
 const EYE_SHAPES: Array[String] = ["round", "almond", "dreamy", "button", "slit", "sparkly"]
 const LASHES: Array[String] = ["none", "short", "long"]
 const BROWS: Array[String] = ["none", "dots", "lines"]
-const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue"]
+const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "fangs", "grin", "underbite", "blep", "wobbly", "pout"]
 const CHEEKS: Array[String] = ["none", "blush", "rosy", "freckles", "hearts", "lines"]
 const BLUSHES: Array[String] = ["pink", "peach", "berry", "lilac"]
 const WHISKERS: Array[String] = ["none", "short", "long", "curly", "droopy", "dots"]
@@ -150,10 +150,14 @@ const EMOTE_SECONDS := {
 
 # What came later. Looks from before then, and games and servers from before then, don't have it.
 const LATER := { glasses = "none", glassesColor = "coal" }
-# Servers from before these ignore every look with one, so nobody could join them. This can go once there are none of those.
-const NEW_HATS: Array[String] = ["party", "crown", "witch", "antennae", "sprout", "ribbon"]
+# Servers from before these ignore every look with one, so nobody could join them: what comes closest there. Whatever is new to a
+# list goes here. This can go once there are no such servers.
+const OLDER := {
+	mouth = { fangs = "fang", grin = "smile", underbite = "fang", blep = "tongue", wobbly = "cat", pout = "tiny" },
+	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none" },
+}
 
-# A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
+# A look that another version of the game made, as far as this one knows it: without anything that only comes later, and with what
 # there wasn't yet. Everything that a server says goes through this, see `read_looks`.
 static func known_look(value: Dictionary) -> Dictionary:
 	var look := {}
@@ -176,8 +180,11 @@ static func parse_look(value: Variant) -> Dictionary:
 	for part: String in OPTIONS: if not value.get(part, LATER.get(part)) is String: return {}
 	return known_look(value)
 
-# The look as a server from before the NEW_HATS knows it
-static func older_look(look: Dictionary) -> Dictionary: return look.merged({ hat = "none" }, true) if look.hat in NEW_HATS else look
+# The look as a server from before what's in OLDER knows it
+static func older_look(look: Dictionary) -> Dictionary:
+	var older := look.duplicate()
+	for part: String in OLDER: older[part] = OLDER[part].get(look[part], look[part])
+	return older
 
 # Whether two cats look just the same
 static func is_same_look(a: Dictionary, b: Dictionary) -> bool:

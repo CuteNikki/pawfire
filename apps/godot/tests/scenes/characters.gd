@@ -18,7 +18,7 @@ func other_look() -> Dictionary:
 	look.eyes = pick(Paints.EYES.keys())
 	look.otherEye = look.eyes
 	look.eyeShape = pick(FaceCells.EYES.slice(0, 6))
-	look.mouth = pick(FaceCells.MOUTHS.slice(0, 6))
+	look.mouth = pick(Looks.MOUTHS)
 	look.hat = pick(CharacterShapes.info.hats.keys())
 	look.clothes = pick(CharacterShapes.info.thickness.keys())
 	look.glasses = pick(Looks.GLASSES)

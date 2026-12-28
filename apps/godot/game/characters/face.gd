@@ -17,6 +17,8 @@ const NOSES: Dictionary[String, Vector2] = {
 }
 ## The ones whose cheeks have the color of the coat.
 const DARK_CHEEKS: Array[String] = ["bunny", "bear", "dog", "mouse", "deer", "axolotl"]
+## Those in one curve, which goes along further down than the line from the nose.
+const LOW_MOUTHS: Array[String] = ["smile", "underbite"]
 const NOWHERE := Vector4(FaceCells.NONE, 1, 0, 0)
 
 static var _furs: Texture2DArray
@@ -95,7 +97,7 @@ func wear(eyes: StringName, mouth: StringName) -> void:
 	var nose: Vector2 = NOSES.get(_look.species, Vector2.ONE)
 	var has_nose: bool = _look.species in NOSES
 	var kind := FaceCells.NOSE if has_nose else FaceCells.NONE
-	_paint.set_shader_parameter(&"nose_line", has_nose and _look.mouth != "smile")
+	_paint.set_shader_parameter(&"nose_line", has_nose and _look.mouth not in LOW_MOUTHS)
 	_paint.set_shader_parameter(&"nose", Vector3(kind, nose.x, nose.y))
 
 

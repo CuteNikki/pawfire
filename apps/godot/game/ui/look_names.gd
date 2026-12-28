@@ -34,7 +34,10 @@ const WHISKERS := { &"none": "None", &"short": "Short", &"long": "Long", &"curly
 const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly" }
 const LASHES := { &"none": "None", &"short": "Short", &"long": "Long" }
 const BROWS := { &"none": "None", &"dots": "Dots", &"lines": "Lines" }
-const MOUTHS := { &"cat": "Cat", &"smile": "Smile", &"fang": "Fang", &"smirk": "Smirk", &"tiny": "Tiny", &"tongue": "Tongue" }
+const MOUTHS := {
+	&"cat": "Cat", &"smile": "Smile", &"fang": "Fang", &"smirk": "Smirk", &"tiny": "Tiny", &"tongue": "Tongue",
+	&"fangs": "Fangs", &"grin": "Grin", &"underbite": "Underbite", &"blep": "Blep", &"wobbly": "Wobbly", &"pout": "Pout",
+}
 const NECKS := { &"none": "None", &"collar": "Collar", &"bandana": "Bandana", &"scarf": "Scarf", &"bow": "Bow tie" }
 const HATS := {
 	&"none": "None", &"beanie": "Beanie", &"santa": "Santa hat", &"straw": "Straw hat", &"flowers": "Flowers", &"frog": "Frog",

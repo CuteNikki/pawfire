@@ -32,10 +32,30 @@ func run() -> void:
 		for level in LEVELS:
 			for clothes: String in Looks.CLOTHES: if clothes != "none": fits_under("%s-body-%d" % [species, level], clothes)
 			for hat: String in Looks.HATS: if CharacterShapes.covers(hat): fits_under("%s-covered-%d" % [species, level], hat)
+	mouths()
 	joins()
 	sits()
 	ears()
 	names()
+
+# Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
+func mouths() -> void:
+	var picture: Image = (load("res://made/characters/faces.res") as Texture2D).get_image()
+	if picture.is_compressed(): picture.decompress()
+	var size := FaceCells.CELL / FaceCells.SMALL
+	var columns := FaceCells.COLUMNS * FaceCells.SMALL
+	var taken: Dictionary[int, String] = {}
+	for kind in Looks.MOUTHS:
+		for species: String in ["cat", "mouse"]:
+			for shape in FaceCells.OWN_MOUTHS + FaceCells.PLAIN_MOUTHS:
+				var cell := FaceCells.mouth(shape, kind, species)
+				var what := "%s of a %s with %s" % [shape, species, kind]
+				if shape in FaceCells.OWN_MOUTHS and species == "cat":
+					is_true(cell not in taken, "%s looks like %s" % [what, taken.get(cell, "")])
+					taken[cell] = what
+				var one := picture.get_region(Rect2i(Vector2i(cell % columns, cell / columns) * size, size))
+				var used := one.get_used_rect()
+				is_true(used.has_area() and Rect2i(Vector2i.ZERO, size).grow(-1).encloses(used), "%s isn't within its cell: %s" % [what, used])
 
 func wearing(what: Dictionary) -> Dictionary:
 	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true)

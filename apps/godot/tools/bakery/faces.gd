@@ -9,11 +9,23 @@ const OUT := "res://made/characters/"
 # How many times finer the fur is drawn than it's kept
 const FINER := 5
 
-func cell(at: Vector2, span: Vector2) -> Drawing:
-	var pixels := FaceCells.CELL.x / span.x
-	var art := Drawing.new(FaceCells.CELL.x, FaceCells.CELL.y)
-	art.use_degrees(pixels, span.x / 2.0 - at.x, FaceCells.CELL.y / pixels / 2.0 + at.y)
+func cell(at: Vector2, span: Vector2, size := FaceCells.CELL) -> Drawing:
+	var pixels := size.x / span.x
+	var art := Drawing.new(size.x, size.y)
+	art.use_degrees(pixels, span.x / 2.0 - at.x, size.y / pixels / 2.0 + at.y)
 	return art
+
+func mouth(shape: String, kind: String) -> Drawing:
+	var art := cell(FaceCells.MOUTH_AT, FaceCells.MOUTH_SPAN, FaceCells.CELL / FaceCells.SMALL)
+	Art.mouth(art, shape, kind)
+	return art
+
+# Puts all of these into the picture, in rows, from cell number `first` on
+func place(some: Array[Drawing], picture: Image, size: Vector2i, columns: int, first: int) -> void:
+	for i in some.size():
+		var one := some[i].picture()
+		one.convert(Image.FORMAT_RGBA8)
+		picture.blit_rect(one, Rect2i(Vector2i.ZERO, size), Vector2i((first + i) % columns, (first + i) / columns) * size)
 
 func features() -> void:
 	var all: Array[Drawing] = []
@@ -23,12 +35,6 @@ func features() -> void:
 	for kind in FaceCells.LASHES:
 		all.append(cell(Vector2.ZERO, FaceCells.EYE_SPAN))
 		Art.lashes(all[-1], kind.trim_suffix("Closed"), 0.9 if kind.ends_with("Closed") else 0.0)
-	for shape in FaceCells.PLAIN_MOUTHS:
-		all.append(cell(FaceCells.MOUTH_AT, FaceCells.MOUTH_SPAN))
-		Art.mouth(all[-1], shape, "cat")
-	for kind in FaceCells.MOUTHS: for shape in FaceCells.OWN_MOUTHS:
-		all.append(cell(FaceCells.MOUTH_AT, FaceCells.MOUTH_SPAN))
-		Art.mouth(all[-1], shape, kind)
 	for has_line: bool in [true, false]:
 		all.append(cell(FaceCells.NOSE_AT, FaceCells.MOUTH_SPAN))
 		Art.nose(all[-1], has_line)
@@ -38,16 +44,19 @@ func features() -> void:
 	for kind in FaceCells.WHISKERS:
 		all.append(cell(FaceCells.CHEEK_AT, FaceCells.CHEEK_SPAN))
 		Art.whiskers(all[-1], kind)
+	var small: Array[Drawing] = []
+	for shape in FaceCells.PLAIN_MOUTHS: small.append(mouth(shape, "cat"))
+	for kind in FaceCells.MOUTHS: for shape in FaceCells.OWN_MOUTHS: small.append(mouth(shape, kind))
+	for kind in FaceCells.TOOTHY: small.append(mouth("yawn", kind))
+	assert(all.size() <= FaceCells.SMALL_FROM * FaceCells.COLUMNS and FaceCells.FIRST_YAWN + FaceCells.TOOTHY.size() == FaceCells.FIRST_MOUTH + small.size())
 	var picture := Image.create_empty(FaceCells.CELL.x * FaceCells.COLUMNS, FaceCells.CELL.y * FaceCells.ROWS, false, Image.FORMAT_RGBA8)
-	for i in all.size():
-		var one := all[i].picture()
-		one.convert(Image.FORMAT_RGBA8)
-		picture.blit_rect(one, Rect2i(Vector2i.ZERO, FaceCells.CELL), Vector2i(i % FaceCells.COLUMNS, i / FaceCells.COLUMNS) * FaceCells.CELL)
+	place(all, picture, FaceCells.CELL, FaceCells.COLUMNS, 0)
+	place(small, picture, FaceCells.CELL / FaceCells.SMALL, FaceCells.COLUMNS * FaceCells.SMALL, FaceCells.FIRST_MOUTH)
 	picture.save_png("res://raw/characters/faces.png")
 	picture.premultiply_alpha()
 	picture.generate_mipmaps()
 	ResourceSaver.save(ImageTexture.create_from_image(picture), OUT + "faces.res", ResourceSaver.FLAG_COMPRESS)
-	print(all.size(), " cells, ", picture.get_size())
+	print(all.size(), " cells and ", small.size(), " small ones, ", picture.get_size())
 
 # How far each number of a line is from the closest one that counts, squared, with what they have already
 func spread(line: PackedFloat32Array) -> PackedFloat32Array:
