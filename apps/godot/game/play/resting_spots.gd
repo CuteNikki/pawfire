@@ -15,7 +15,7 @@ extends RefCounted
 ## How far they go for it, in metres, in rings around where they are, and in how many ways each. There are so many ways to turn.
 const RINGS: Array[float] = [0.15, 0.3, 0.45, 0.6]
 const FURTHER: Array[float] = [0.8, 1.0]
-const ASIDE: Array[float] = [0.08, 0.16, 0.24, 0.32, 0.4, 0.5]
+const ASIDE: Array[float] = [0.08, 0.16, 0.24, 0.32, 0.4, 0.5, 0.6]
 const AROUND := 12
 const TURNS := 16
 ## What turning all the way around counts for, in metres of walking.
@@ -40,6 +40,9 @@ const STEP := 0.2
 const SOFT := 0.03
 const UPHILL := 0.1
 const THIN := 0.06
+## About how many columns looking at a cell and at a way to a place count for.
+const CELLS_COUNT := 8
+const WAYS_COUNT := 30
 ## Closer than this is where they are, in metres.
 const HERE := 0.02
 ## How closely together somebody's shape is looked at, in metres.
@@ -76,11 +79,19 @@ const EARS_WIDE := 0.24
 const ASIDE_FROM := &"aside"
 const TOUCHES := 0.04
 const ARMS_LOW := 0.15
-## How long tails are, from a body on, in metres. Those that aren't in here are in their fur. They may touch things, but nobody else.
+## How far tails get from where they begin, wherever they swing, in metres. Those that aren't in here are in their fur. They may touch
+## things and each other, but no one. For whoever sits or stands they begin that far behind the feet and swing all around there, and for
+## those who lie on their side they get so far down and up beside them, as seen from above, and up to so high.
 const TAILS: Dictionary[String, float] = {
-	cat = 0.45, dog = 0.42, fox = 0.52, redPanda = 0.56, raccoon = 0.5, monkey = 0.62, mouse = 0.42, otter = 0.43, axolotl = 0.43,
+	cat = 0.54, dog = 0.51, fox = 0.62, redPanda = 0.66, raccoon = 0.59, monkey = 0.69, mouse = 0.5, otter = 0.51, axolotl = 0.52,
 }
-const TAIL_HIGH := 0.4
+const TAIL_BEGINS := 0.16
+const TAIL_BESIDE := Vector2(-0.2, 0.3)
+const TAIL_BELOW := Vector2(0.12, -0.4)
+const TAIL_HIGH := 0.45
+## On their belly it's up in the air above them: from where to where, and from how high up on.
+const TAIL_ABOVE := Rect2(-0.18, -0.28, 0.36, 0.33)
+const TAIL_ABOVE_FROM := 0.3
 ## How far to their side arms get for those who lie on their belly or back, on their side, and who sit or stand, from where on they are, as
 ## seen from the feet, and how high up.
 const ARMS_LIE := 0.37
@@ -127,6 +138,8 @@ var one: Animal
 var _middle: Vector2
 ## What `go_on` found: { x, z, yaw }, or empty.
 var found := {}
+## How much work it was, for tests, as the time that takes depends on what else a computer does: columns that were looked at.
+var worked := 0
 ## What it's looking for: their shape, the places to try as x, z, which way they face and what it counts for, and how many it has tried.
 var _shape: Shape
 var _left: Array[Vector4] = []
@@ -161,6 +174,7 @@ var _known := PackedByteArray()
 ## The same for others who are there.
 var _taken := PackedFloat32Array()
 var _hangs := PackedFloat32Array()
+var _tails := PackedFloat32Array()
 
 
 static func _in_order(rings: Array[float], turns := TURNS) -> Array[Vector4]:
@@ -245,6 +259,13 @@ func look_for(kind: StringName) -> void:
 	_is_listed = not line.is_empty()
 
 
+## Begins to look whether they fit in right where they are.
+func look_right_here(kind: StringName) -> void:
+	_begin(kind, not _line_for(kind).is_empty(), false)
+	_left = [Vector4(body.x, body.z, yaw, 0.0)]
+	_is_listed = true
+
+
 ## Begins to look for the closest to `way` that they can turn to where they are.
 func look_where_to_turn(kind: StringName, way: float) -> void:
 	var line := _line_for(kind)
@@ -318,6 +339,7 @@ func _gets_to(x: float, z: float) -> bool:
 	var way := Vector2(x - body.x, z - body.z)
 	if way not in _ways:
 		var far := way.length()
+		worked += WAYS_COUNT
 		_ways[way] = far < HERE or Movement.free_way(land, body, way / far, far, things) >= far
 	return _ways[way]
 
@@ -370,22 +392,27 @@ func _add_other(shape: Shape, at: Vector3, way: float) -> void:
 		_taken.resize(SIDE * SIDE)
 		_hangs.resize(SIDE * SIDE)
 		_taken.fill(-INF)
+		_tails.resize(SIDE * SIDE)
+		_tails.fill(-INF)
 		_hangs.fill(INF)
 	var ahead_x := sin(way)
 	var ahead_z := cos(way)
 	var up := at.y - body.y
-	for column in shape.columns:
+	for n in shape.columns.size():
+		var column := shape.columns[n]
 		var x := (at.x - _middle.x + column.x * ahead_z + column.y * ahead_x) / CELL + MIDDLE
 		var z := (at.z - _middle.y + column.y * ahead_z - column.x * ahead_x) / CELL + MIDDLE
 		for cell_x: int in [floori(x), ceili(x)]: for cell_z: int in [floori(z), ceili(z)]:
 			if cell_x < 0 or cell_z < 0 or cell_x >= SIDE or cell_z >= SIDE: continue
 			var cell := cell_z * SIDE + cell_x
-			if column.z < HANGS_FROM: _taken[cell] = maxf(_taken[cell], up + column.w)
+			if n >= shape.hard: _tails[cell] = maxf(_tails[cell], up + column.w)
+			elif column.z < HANGS_FROM: _taken[cell] = maxf(_taken[cell], up + column.w)
 			else: _hangs[cell] = minf(_hangs[cell], up + column.z)
 
 
 func _look_at(cell: int, x: float, z: float) -> void:
 	_known[cell] = 1
+	worked += CELLS_COUNT
 	var solid := -INF
 	var above := INF
 	var branches := INF
@@ -450,6 +477,7 @@ func _fits(shape: Shape, x: float, z: float, way: float, is_narrow := false) -> 
 	var ahead_x := sin(way)
 	var ahead_z := cos(way)
 	for i in shape.order.size():
+		worked += 1
 		var n := shape.order[i]
 		var column := shape.columns[n]
 		var out_x := column.x * ahead_z + column.y * ahead_x
@@ -461,7 +489,7 @@ func _fits(shape: Shape, x: float, z: float, way: float, is_narrow := false) -> 
 		var low := level + column.z
 		var high := level + column.w
 		if (n < shape.hard and (_solid[cell] > low + SOFT or _ground[cell] > low + UPHILL or _above[cell] < high or (n < shape.firm and _branches[cell] < high))) \
-			or (_has_others and (_taken[cell] > low + SOFT or _hangs[cell] < high)):
+			or (_has_others and (_taken[cell] > low + SOFT or _hangs[cell] < high or (n < shape.hard and _tails[cell] > low + SOFT))):
 			shape.order[i] = shape.order[i / 2]
 			shape.order[i / 2] = n
 			return false
@@ -537,11 +565,12 @@ static func _make_shape(how: String, species: String, hat: String, has_ring: boo
 	return shape
 
 
-# On its belly it's up in the air, and on its back below it
 static func _add_tail(shape: Shape, how: String, long: float) -> void:
 	if not long: return
-	if how == "side": _add_box(shape, Vector2(BODY_WIDE, -BODY_WIDE), Vector2(BODY_WIDE + long, BODY_WIDE / 2), BRIM_LOW, TAIL_HIGH)
-	elif how != "belly": _add_box(shape, Vector2(-WIDE / 2, -WIDE - long), Vector2(WIDE / 2, -WIDE), BRIM_LOW, TAIL_HIGH)
+	if how == "belly": _add_box(shape, TAIL_ABOVE.position, TAIL_ABOVE.end, TAIL_ABOVE_FROM, TAIL_ABOVE_FROM + long)
+	elif how == "side": _add_box(shape, Vector2(BODY_WIDE, TAIL_BESIDE.x), Vector2(BODY_WIDE + long, TAIL_BESIDE.y), BRIM_LOW, TAIL_HIGH)
+	elif how == "back": _add_box(shape, Vector2(-TAIL_BELOW.x, TAIL_BELOW.y), Vector2(TAIL_BELOW.x, BODY_FROM), BRIM_LOW, TAIL_HIGH)
+	else: for spot in _spots(Vector2(0, -TAIL_BEGINS), long): if spot.y <= 0.0: shape.columns.append(Vector4(spot.x, spot.y, BRIM_LOW, TAIL_HIGH))
 
 
 static func _add_box(shape: Shape, from: Vector2, to: Vector2, low: float, high: float) -> void:

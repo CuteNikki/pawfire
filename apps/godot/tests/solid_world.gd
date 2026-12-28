@@ -26,6 +26,8 @@ var ray := PhysicsRayQueryParameters3D.new()
 var round_one := PhysicsShapeQueryParameters3D.new()
 var ball := SphereShape3D.new()
 var count := 0
+# Where `through` found something the last time
+var last_hit := Vector3.ZERO
 
 func _init() -> void:
 	space = PhysicsServer3D.space_create()
@@ -117,7 +119,9 @@ func through(from: Vector3, to: Vector3, mask := ALWAYS) -> String:
 	ray.to = to
 	ray.collision_mask = mask
 	var hit := state.intersect_ray(ray)
-	return _name_of(hit.rid, hit.position) if hit else ""
+	if not hit: return ""
+	last_hit = hit.position
+	return _name_of(hit.rid, hit.position)
 
 # What something round touches, or ""
 func touches(at: Vector3, radius: float, mask := ALWAYS) -> String:
