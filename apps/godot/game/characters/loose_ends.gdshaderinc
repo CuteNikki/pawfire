@@ -46,7 +46,8 @@ vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	float aside = seen.x * ENDS_ASIDE * (1.0 + 0.3 * flutter);
 	float lifted = (abs(seen.x) * 0.5 + max(seen.z, 0.0)) * ENDS_LIFTED * (1.2 + 0.5 * flutter);
 	aside += (hem.x + rest.z * hem.z) * ENDS_SWING;
-	lifted += max(hem.w + hem.y, 0.0) * ENDS_SWING;
+	// Those of someone who runs lie on the chest, and still lift in a jump: so what swings back isn't taken off
+	lifted += (max(hem.w, 0.0) + max(hem.y, 0.0)) * ENDS_SWING;
 	return vec3(clamp(aside, -ENDS_MOST, ENDS_MOST), min(lifted, ENDS_MOST) * 0.4, clamp(lifted, 0.0, ENDS_MOST)) * loose;
 }
 

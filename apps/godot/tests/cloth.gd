@@ -16,6 +16,9 @@ func run() -> void:
 	settles()
 	trails()
 	sits()
+	lifts()
+	leaps()
+	changes()
 	only_what_hangs()
 
 func moved(way: Dictionary, rate := 60, seconds := LASTS, cloth := Cloth.new(KNOWN)) -> Cloth:
@@ -49,6 +52,56 @@ func sits() -> void:
 	pose = Joints.new()
 	Poses.lie(pose, 0.0, 0.0)
 	is_true(moved({ pose = pose }).legs.x == 0.0, "it lies in the lap of someone who lies on their belly")
+
+# As the shader does it, with the line itself
+func lifts() -> void:
+	var line := RegEx.create_from_string("lifted \\+= (.*hem.*);").search(FileAccess.get_file_as_string("res://game/characters/loose_ends.gdshaderinc"))
+	var lifted := Expression.new()
+	is_true(line and lifted.parse(line.get_string(1), ["hem", "ENDS_SWING"]) == OK, "nothing says how far the ends of a scarf lift")
+	var far := func(way: Dictionary) -> float: return lifted.execute([moved(way).hem, 1.0])
+	is_true(far.call({ speed = Animal.RUN_SPEED }) < NEARLY, "the ends of a scarf lift off the chest of whoever runs")
+	var usual: float = far.call({ rising = -FALLING })
+	is_true(usual > CLEARLY, "the ends of a scarf don't lift in a fall")
+	is_true(far.call({ speed = Animal.RUN_SPEED, rising = -FALLING }) > usual - NEARLY, "the ends of a scarf lift less in a fall while running")
+
+func leaps() -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0))
+	look.neck = "scarf"
+	var animal := Animal.new(look, 0)
+	var state := Animal.State.new()
+	state.time = 0.0
+	var go := func(count: int) -> float:
+		var most := 0.0
+		for i in count:
+			state.time += 1000.0 / 60.0
+			animal.position.z += state.speed / 60.0
+			animal.update(state, 1.0 / 60.0)
+			most = maxf(most, animal._cloth.hem.length())
+		return most
+	state.speed = Animal.RUN_SPEED
+	is_true(go.call(60) > CLEARLY, "a scarf doesn't move with whoever runs")
+	state.speed = 0.0
+	go.call(120)
+	animal.position += Vector3(30.0, 12.0, 8.0)
+	animal.rotation.y += 2.5
+	is_true(go.call(60) < CLEARLY, "a scarf swings after whoever is suddenly somewhere else")
+	animal.free()
+
+func changes() -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0))
+	look.neck = "scarf"
+	var animal := Animal.new(look, 0)
+	var state := Animal.State.new()
+	state.speed = Animal.RUN_SPEED
+	for i in 60:
+		state.time = i * 1000.0 / 60.0
+		animal.update(state, 1.0 / 60.0)
+	is_true(animal._mesh.get_instance_shader_parameter(&"hem").length() > CLEARLY, "nobody sees how a scarf swings")
+	look.neck = "none"
+	animal.set_look(look)
+	for one: MeshInstance3D in [animal._mesh, animal._caster]: for what: StringName in [&"hem", &"legs"]:
+		is_equal(one.get_instance_shader_parameter(what), Vector4.ZERO, "%s without a scarf" % what)
+	animal.free()
 
 # Nobody else needs any of that
 func only_what_hangs() -> void:

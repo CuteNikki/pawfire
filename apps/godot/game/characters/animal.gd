@@ -255,6 +255,9 @@ const LEANING: Array[StringName] = [&"hungry", &"hopeful"]
 ## One for every way to jump.
 static var JUMP_FACES := [[&"wide", &"oh"], [&"happy", &"grin"], [&"open", &"grin"], [&"stars", &"laugh"], [&"wide", &"grin"]]
 
+## Nobody gets this far from one picture to the next, in metres, and for each second between them.
+const LEAPS := 2.0
+const LEAPS_FASTER := 50.0
 ## How far away the shapes of a level begin, in metres on a usual screen, and which files they are.
 const LEVELS_FROM: Array[float] = [0.0, 4.0, 7.5, 18.0]
 const LEVELS_FILE: Array[int] = [0, 0, 1, 2]
@@ -485,6 +488,8 @@ var _falling := 0.0
 var _landed := INF
 ## How far it fell then, from 0 to 1.
 var _fell := 0.0
+## Where it was in the picture before.
+var _was_at := Vector3.INF
 ## When it jumped, as a number for that jump.
 var _jumped := 0
 ## Its speed of a moment ago, in m/s.
@@ -659,6 +664,7 @@ func _wear_cloth() -> void:
 	_hangs = hangs
 	_cloth = Cloth.new(known.get(hangs, {})) if hangs else null
 	if _cloth: _cloth.put_on([_mesh, _caster])
+	else: Cloth.take_off([_mesh, _caster])
 
 
 ## Has clothes let its tail out, and a hat its ears.
@@ -1922,10 +1928,22 @@ func _feel_shelter(state: State, seconds: float) -> void:
 	_mesh.set_instance_shader_parameter(&"in_wind", in_wind)
 
 
+## Whether it's suddenly somewhere else, as after a way through a gate: that isn't a movement, so nothing swings from it.
+func _has_leapt(seconds: float) -> bool:
+	var far := position.distance_to(_was_at)
+	_was_at = position
+	return far > LEAPS + LEAPS_FASTER * seconds
+
+
 ## The tail and the ears trail behind when the cat turns, jumps or falls.
 func _swing_tail(state: State, seconds: float) -> void:
 	var yaw := rotation.y + pose.twist
 	var height := position.y + pose.hop
+	if _has_leapt(seconds):
+		_yaw_before = yaw
+		_height_before = height
+		_turning = 0.0
+		if _cloth: _cloth.come_to_rest()
 	var turning := angle_difference(_yaw_before, yaw) / seconds if seconds else 0.0
 	_rising = (height - _height_before) / seconds if seconds else 0.0
 	_yaw_before = yaw

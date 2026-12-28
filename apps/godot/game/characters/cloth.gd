@@ -81,10 +81,21 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 	is_new = (legs - _legs_shown).length_squared() > ALMOST * ALMOST or (hem - _hem_shown).length_squared() > ALMOST * ALMOST
 
 
+## Nothing swings any more.
+func come_to_rest() -> void:
+	hem = Vector4.ZERO
+	_speed = Vector4.ZERO
+
+
 ## Has meshes know what kind of cloth it is.
 func put_on(meshes: Array[MeshInstance3D]) -> void:
 	for one in meshes: one.set_instance_shader_parameter(&"cloth_around", _around)
 	show_on(meshes)
+
+
+## Has meshes forget how the last one hung, or whatever hangs there next would begin like that.
+static func take_off(meshes: Array[MeshInstance3D]) -> void:
+	for one in meshes: for what: StringName in [&"hem", &"legs", &"cloth_around"]: one.set_instance_shader_parameter(what, Vector4.ZERO)
 
 
 ## Hands it to what's drawn.

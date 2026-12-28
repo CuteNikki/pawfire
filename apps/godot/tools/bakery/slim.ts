@@ -11,6 +11,8 @@ const WEIGHTS = { normal: 0.03, own: 0.004, fold: 0.004 };
 const EDGE = { near: 0.02, weight: 1 };
 /** Arms bend, for which they need corners all along: how far their middle is off the line at most, and where the paw begins, in metres. */
 const ARM = { pieces: [1, 7], bend: 0.2, wrist: -0.12 };
+/** How close to a line that fur comes out of cloth at it matters, in metres, and how much worse it is to move that than the shape. */
+const COMES_OUT = { near: 0.02, weight: 2 };
 /** So does cloth that hangs, less far. */
 const CLOTH_BENDS = 0.07;
 const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../pawfire/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
@@ -26,24 +28,30 @@ export function seenOf(index: ArrayLike<number>, isHidden: (corner: number) => b
   return Uint32Array.from(seen);
 }
 
-/** As few triangles as it takes, for shapes that are off by `error` metres at most. `hangs` is how far down cloth each corner is, from 0 to 1. */
-export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (corner: number) => number) {
+/**
+ * As few triangles as it takes, for shapes that are off by `error` metres at most. `hangs` is how far down cloth each corner is,
+ * from 0 to 1, `covers` how far outside of things that it comes out of, and `care` how much more it matters there how round it is.
+ */
+export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (corner: number) => number, covers: Field[] = [], care: (x: number, y: number, z: number) => number = () => 1) {
   const position = Float32Array.from(shape.getAttribute('position').array);
   const count = position.length / 3;
   const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map((name) => shape.getAttribute(name).array) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
-  const each = 8;
+  const each = 8 + covers.length;
   const known = new Float32Array(count * each);
   for (let i = 0; i < count; i++) {
     // Only heads have edges between colors in between their corners
     const isHead = piece[i] === 2;
+    const spot = [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!] as const;
+    const round = WEIGHTS.normal * care(...spot);
     for (let k = 0; k < 3; k++) {
-      known[i * each + k] = normal[i * 3 + k]! * WEIGHTS.normal;
+      known[i * each + k] = normal[i * 3 + k]! * round;
       known[i * each + 3 + k] = isHead ? Math.max(-EDGE.near, Math.min(EDGE.near, own[i * 4 + k]!)) * EDGE.weight : own[i * 4 + k]! * WEIGHTS.own;
     }
     known[i * each + 6] = fold[i]! * WEIGHTS.fold;
     const along = ARM.pieces.includes(piece[i]!) ? Math.min(1, Math.max(0, position[i * 3 + 1]! / ARM.wrist)) : 0;
     const down = hangs?.(i) ?? 0;
     known[i * each + 7] = 4 * along * (1 - along) * ARM.bend + 4 * down * (1 - down) * CLOTH_BENDS;
+    covers.forEach((field, k) => (known[i * each + 8 + k] = Math.max(-COMES_OUT.near, Math.min(COMES_OUT.near, field(...spot))) * COMES_OUT.weight));
   }
   // It measures those as a share of the size of the shape
   const size = MeshoptSimplifier.getScale(position, 3);
