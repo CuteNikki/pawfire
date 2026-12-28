@@ -83,6 +83,7 @@ func _make_ghosts() -> void:
 	_makes_ghosts = true
 	var land := Here.land
 	var made := Ghosts.new()
+	await Later.arrives(Later.THINGS)
 	await made.make(land, Here.extras.in_season(&"halloween"), ThingShelf.open("halloween"), Pause.new(PLANS))
 	_makes_ghosts = false
 	if land == Here.land: _own_ghosts = made

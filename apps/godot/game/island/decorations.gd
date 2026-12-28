@@ -106,6 +106,7 @@ func _change() -> void:
 	if party: party.queue_free()
 	party = null
 	if not FESTIVITIES.has(wanted): return
+	await Later.arrives(Later.THINGS)
 	await BrowserPage.prepare_shaders(String(wanted))
 	var made := Party.new()
 	await _fill(made, wanted, Pause.new(WORKS))

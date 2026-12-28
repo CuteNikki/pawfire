@@ -43,6 +43,12 @@ static func show_progress(part: float) -> void:
 	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
 	if window.pawfireProgress: window.pawfireProgress(part)
 
+# Where one of the files next to the page is, as they are named after what's in them: tools/publish.ts
+static func address_of(file: String) -> String:
+	var window: JavaScriptObject = JavaScriptBridge.get_interface("window")
+	var named: Variant = window.pawfireFiles[file] if window.pawfireFiles else null
+	return str(window.document.baseURI).get_slice("?", 0).get_slice("#", 0).get_base_dir().path_join(str(named) if named else file)
+
 # The first picture is there: takes away the page's loading screen
 static func show_game() -> void:
 	if not OS.has_feature("web"): return

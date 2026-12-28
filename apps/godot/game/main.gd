@@ -27,6 +27,7 @@ func _ready() -> void:
 	name = "Main"
 	RenderingServer.set_default_clear_color(LoadingScreen.SKY)
 	add_child(session)
+	Later.arrives(Later.THINGS)
 	world = World.new(session)
 	soundscape = Soundscape.new(session)
 	world.voice = soundscape.voice

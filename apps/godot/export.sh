@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 GODOT="$HOME/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64"
 "$GODOT" --headless --path . --export-release Web 2>&1 | grep -iE "error|fail"
 # What the browser gets once the game runs
-"$GODOT" --headless --path . --script tools/sound/pack.gd -- build/web/sounds.pck 2>&1 | grep -iE "error|fail"
+"$GODOT" --headless --path . --script tools/pack.gd -- build/web 2>&1 | grep -iE "error|fail"
 # The page loads this for those who talk to others
 bun tools/voice/build.ts build/web
 # And these, for the first picture to be there much sooner
