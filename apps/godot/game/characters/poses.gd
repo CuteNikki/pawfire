@@ -1161,9 +1161,7 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 ## Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose.
 static func swim(pose: Joints, time: float, speed: float) -> void:
 	var stroke := minf(1.0, speed / 2.0)
-	var kick := sin(time * (2.4 + stroke * 9.0)) * (0.22 + stroke * 0.3)
-	pose.left_leg = 0.15 + stroke * 0.55 + kick
-	pose.right_leg = 0.15 + stroke * 0.55 - kick
+	kick(pose, time, stroke)
 	pose.surge = 0.0
 	pose.shift = 0.0
 	pose.twist = pose.shift
@@ -1171,6 +1169,13 @@ static func swim(pose: Joints, time: float, speed: float) -> void:
 	pose.nod = -0.04 - stroke * 0.18
 	pose.hop = sin(time * 1.9) * 0.022
 	pose.sway = sin(time * 1.4) * 0.05
+
+
+## Its legs while a floatie carries it, up to a `stroke` of 1 as fast as it swims.
+static func kick(pose: Joints, time: float, stroke: float) -> void:
+	var goes := sin(time * (2.4 + stroke * 9.0)) * (0.22 + stroke * 0.3)
+	pose.left_leg = 0.15 + stroke * 0.55 + goes
+	pose.right_leg = 0.15 + stroke * 0.55 - goes
 
 
 ## From 0 to 1 between two moments, slowly at first and in the end.

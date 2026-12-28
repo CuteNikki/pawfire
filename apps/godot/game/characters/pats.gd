@@ -78,8 +78,8 @@ const HANGING: Array[StringName] = [&"left_leg", &"right_leg", &"left_arm_swing"
 
 ## Whoever gives it with its right paw, `share` of the way there. Changes the pose. `turned` is how far the other one is to its left.
 ## `closer` is how far it steps towards them for it, in metres, and `further` from 0 to 1 how far that shoulder goes ahead for those who are
-## out of reach otherwise.
-static func give(pose: Joints, turned: float, share: float, closer := 0.0, further := 0.0) -> void:
+## out of reach otherwise. `over` is how much more it leans over, in radians.
+static func give(pose: Joints, turned: float, share: float, closer := 0.0, further := 0.0, over := 0.0) -> void:
 	# Only once the other one is out of the way
 	var steps := closer * smoothstep(0.35, 1.0, share)
 	pose.surge += steps * cos(turned)
@@ -93,7 +93,7 @@ static func give(pose: Joints, turned: float, share: float, closer := 0.0, furth
 	# That shoulder up
 	pose.chest_sway = lerpf(pose.chest_sway, -0.2, share)
 	pose.sway = lerpf(pose.sway, -0.03, share)
-	pose.lean = lerpf(pose.lean, 0.02, share)
+	pose.lean = lerpf(pose.lean, 0.02 + over, share)
 	pose.chest_lean = lerpf(pose.chest_lean, 0.1, share)
 	# Its head stays behind, and looks at the other's face
 	pose.head_turn = lerpf(pose.head_turn, -1.09 - further * FURTHER.z, share)
@@ -250,28 +250,40 @@ static func _closest(both: Array[Joints], is_left: bool, angle: float, sits: boo
 	return far - clampf(_between_arm_and_head(both, is_left, angle, sits, hat, higher, far) - TOO_FAR, 0.0, SPARE_AIR)
 
 
-## The same for two who pat each other. Nobody bows then: both lean over to the same side, with their heads past each other.
-static func apart_from_each_other(hat: String, own_hat: String, higher: float) -> float:
-	return _remember(&"each other", _find_apart_from_each_other, 0.0, false, hat, own_hat, higher)
+## How far apart two have to stay for the swim rings they wear, in metres.
+static func beside_rings(one: Animal, other: Animal) -> float: return BESIDE_RINGS[int(one.has_floatie) + int(other.has_floatie)]
+
+const BESIDE_RINGS: Array[float] = [0.0, 0.54, 0.68]
+## How much further two who pat each other lean over then, in radians, as there are two rings between them.
+static func over_rings(least: float) -> float: return OVER_RINGS if least == BESIDE_RINGS[2] else 0.0
+
+const OVER_RINGS := 0.12
 
 
-static func spot_on_each_other(is_left: bool, hat: String, own_hat: String, higher: float) -> Vector3:
-	var spot: Vector3 = _remember(&"spot on each other", _find_spot_on_each_other, 0.0, false, hat, own_hat, higher)
+## The same for two who pat each other. Nobody bows then: both lean over to the same side, with their heads past each other. `least` is how
+## far apart they have to stay.
+static func apart_from_each_other(hat: String, own_hat: String, higher: float, least := 0.0) -> float:
+	return maxf(least, _remember(StringName("each other from %.2f" % least), _find_apart_from_each_other.bind(least), 0.0, false, hat, own_hat, higher))
+
+
+static func spot_on_each_other(is_left: bool, hat: String, own_hat: String, higher: float, least := 0.0) -> Vector3:
+	var what := StringName("spot on each other from %.2f" % least)
+	var spot: Vector3 = _remember(what, _find_spot_on_each_other.bind(least), 0.0, false, hat, own_hat, higher)
 	return Vector3(-spot.x, spot.y, spot.z) if is_left else spot
 
 
-static func _find_spot_on_each_other(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> Vector3:
-	return _spot_of(_while_patting_each_other(), false, angle, sits, hat, higher, apart_from_each_other(hat, own_hat, higher)).normalized()
+static func _find_spot_on_each_other(angle: float, sits: bool, hat: String, own_hat: String, higher: float, least: float) -> Vector3:
+	return _spot_of(_while_patting_each_other(least), false, angle, sits, hat, higher, apart_from_each_other(hat, own_hat, higher, least)).normalized()
 
 
-static func _while_patting_each_other() -> Array[Joints]:
+static func _while_patting_each_other(least: float) -> Array[Joints]:
 	var both: Array[Joints] = [Joints.new(), Joints.new()]
-	for one in both: give(one, 0.0, 1.0)
+	for one in both: give(one, 0.0, 1.0, 0.0, 0.0, over_rings(least))
 	return both
 
 
-static func _find_apart_from_each_other(angle: float, sits: bool, hat: String, own_hat: String, higher: float) -> float:
-	return _closest(_while_patting_each_other(), false, angle, sits, hat, own_hat, higher)
+static func _find_apart_from_each_other(angle: float, sits: bool, hat: String, own_hat: String, higher: float, least: float) -> float:
+	return _closest(_while_patting_each_other(least), false, angle, sits, hat, own_hat, higher)
 
 
 ## The same for where they stand before and after it, when both have their heads up. From there it takes a step closer.

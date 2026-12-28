@@ -506,6 +506,7 @@ var _pat_room := 0.0
 var _pat_on := Vector3.UP
 ## How far its shoulder goes ahead for it, from 0 to 1.
 var _pat_further := 0.0
+var _pat_over := 0.0
 ## What its paw really reaches for, which never jumps.
 var _reached_for := Vector3.ZERO
 var _talking := 0.0
@@ -890,7 +891,7 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 	var angle := whom.way_to(position)
 	var is_new := not _pat_side
 	if is_new:
-		_pats_well = whom.can_bow() and not has_floatie
+		_pats_well = whom.can_bow()
 		_pat_side = Pats.side_of(angle, has_lamp) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 and not has_lamp else 1)
 		# With the same paw for both, as those are on either side of them
 		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
@@ -901,10 +902,12 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
 		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
 		var higher := whom.position.y - position.y
+		var least := Pats.beside_rings(self, whom)
 		# Both come half of the way
-		if _pats_each_other: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher)) / 2.0
-		else: _pat_steps_to = far - Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher)
-		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher)
+		if _pats_each_other: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher, least)) / 2.0
+		else: _pat_steps_to = far - maxf(least, Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher))
+		_pat_over = Pats.over_rings(least) if _pats_each_other else 0.0
+		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher, least)
 		else: _pat_on = Pats.spot_on(angle, whom.emote == &"sit", whom._hat, _hat, higher)
 		_pat_steps_to = clampf(_pat_steps_to, -Pats.STEPS, minf(_pat_room, Pats.STEPS))
 		if is_new:
@@ -932,7 +935,7 @@ func is_about_to_pat() -> bool: return not _pat_side
 
 
 ## Whether it gets out of the way of someone's head for a pat, on its feet or its seat.
-func can_bow() -> bool: return not has_floatie and not is_lying(emote)
+func can_bow() -> bool: return not is_lying(emote)
 
 
 ## Someone at `from` reaches for its head, and `touches` it.
@@ -1304,7 +1307,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if does == &"pat":
 		if _pats_longer: to.right_reach = Poses.reach_at(emote_seconds - _pats_longer)
 		_pat_steps = move_toward(_pat_steps, _pat_steps_to + _pat_closer, Pats.STEPS_AT * seconds)
-		if _pats_well: Pats.give(to, _pat_way * side, to.right_reach, _pat_steps, _pat_further)
+		if _pats_well: Pats.give(to, _pat_way * side, to.right_reach, _pat_steps, _pat_further, _pat_over)
 		# Down to those who sit or lie
 		var down := clampf(EASY_REACH - (reach_for.y - position.y), 0.0, 0.5) if not _pats_well else 0.0
 		to.sway += down * 0.9 * to.right_reach
@@ -1316,7 +1319,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	if still and not does: Poses.land(to, _landed, _fell, Rounds.chance_of([_seed, _jumped, "lands"]) if _landed < Poses.LANDS + Poses.LANDS_HARD else 0.0)
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed)
-	if state.floating and does != &"sit": Poses.swim(to, _time, speed)
+	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
+	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if state.sinking: Poses.struggle(to, _under)
 	if wet.is_dripping() and _shakes(): wet.shake_off(to, not still or does == &"sit")
 	var free := still and not does and not state.floating
@@ -1345,7 +1349,9 @@ func _pose(state: State, seconds: float) -> Joints:
 	var enjoys := _bows() and still
 	_bowed = move_toward(_bowed, float(enjoys), seconds / Pats.BOWS_FOR)
 	_bows_far = move_toward(_bows_far, float(not is_between_two()), seconds / Pats.BOWS_FOR)
-	if _bowed and can_bow(): Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))
+	if _bowed and can_bow():
+		Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))
+		if _floatie and _floatie.visible: Poses.arms_over_ring(to, false, _time, 0.0)
 	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
 	if state.flies and not does: wings.steer(to)
 	if set_name != _way_name or style != _way_style or side != _way_side:

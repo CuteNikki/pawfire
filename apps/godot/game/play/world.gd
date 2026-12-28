@@ -676,7 +676,7 @@ func _room_to_step(one: Avatar, other: Avatar) -> float:
 	body.z = one.at().z
 	body.grounded = true
 	var way := Vector2(other.at().x - body.x, other.at().z - body.z)
-	return Movement.free_way(Here.land, body, way.normalized(), Pats.STEPS, Here.extras.in_season(StringName(season_seen()))) if way else 0.0
+	return Movement.free_way(Here.land, body, way.normalized(), Pats.STEPS, Here.extras.in_season(StringName(season_seen())), one.animal.has_floatie) if way else 0.0
 
 # Everyone else where they are, with less care for those who are far away or not in the picture
 func _show_others(now: float, seconds: float) -> void:
