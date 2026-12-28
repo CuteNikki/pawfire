@@ -993,6 +993,7 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 ## Carried by a floatie: bobbing along, legs kicking behind it. Changes the pose.
 static func swim(pose: Joints, time: float, speed: float) -> void:
 	var stroke := minf(1.0, speed / 2.0)
+	Footwork.hang(pose)
 	kick(pose, time, stroke)
 	pose.surge = 0.0
 	pose.shift = 0.0

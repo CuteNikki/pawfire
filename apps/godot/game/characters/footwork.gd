@@ -79,3 +79,19 @@ static func raise(pose: Joints, is_left: bool, share: float, swing: float, knee:
 ## Its heel comes up, and its knee gives: the foot that carries nothing.
 static func rest_on_toes(pose: Joints, is_left: bool, share: float, turned := 0.0) -> void:
 	put(pose, is_left, Vector4(0.0, 0.0, turned * share, -0.5 * share))
+
+
+## Legs that hang down in the water, whatever they were doing on the ground.
+static func hang(pose: Joints) -> void:
+	pose.left_leg_out = 0.0
+	pose.right_leg_out = 0.0
+	pose.left_leg_turn = 0.0
+	pose.right_leg_turn = 0.0
+	pose.left_knee = 0.0
+	pose.right_knee = 0.0
+	pose.left_toes = 0.0
+	pose.right_toes = 0.0
+	pose.left_lift = 0.0
+	pose.right_lift = 0.0
+	pose.rise = 0.0
+	pose.loose = 0.0
