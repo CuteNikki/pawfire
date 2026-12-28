@@ -317,6 +317,14 @@ func emote(picked: StringName, move := "") -> void:
 		return
 	act(next, Choreography.new(Protocol.DANCE_MOVES.find(move) if move else _mixed_dance(), session.now()) if next == &"dance" else null)
 
+# Away until they move. Meanwhile they doze off, unless they are in the middle of something.
+func set_away(on: bool) -> void:
+	if not is_playing or session.myself().get("afk", false) == on: return
+	if on and not is_busy() and not table.sits and not Animal.is_lasting(emote_now()): emote(&"sleep")
+	session.set_afk(on)
+	me.tag.is_afk = on
+	Ui.game.add_line("", "You're away now, until you move" if on else "Welcome back")
+
 # Lies down or sits where all of them has room, with a step or a turn for that if it takes one. Without that they sit instead of lying
 # down, or stay as they are.
 func _rest(what: StringName) -> void:
@@ -1058,7 +1066,9 @@ func walk(seconds: float) -> void:
 		jumps = false
 	jumps = _get_low(seconds, jumps)
 	# Whoever takes over the wheel has changed their mind
-	if is_steering or jumps: leave_plans(false, false, true)
+	if is_steering or jumps:
+		leave_plans(false, false, true)
+		set_away(false)
 	if _patting: _before = _remember()
 	_look_on()
 	_give_way(seconds)
@@ -1300,7 +1310,10 @@ func _find_meal() -> Dictionary:
 
 # Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. One of `Cooking.FOODS`, or "catch".
 func cook(food: String) -> void:
-	if not is_playing or not offer.get("kind") in [&"cook", &"cookCatch"]: return
+	if not is_playing: return
+	if not offer.get("kind") in [&"cook", &"cookCatch"]:
+		me.warn("My paws are full" if is_busy() else "The fire has to burn first" if offer.get("kind") == &"kindle" else "I have to be closer to a fire", WARNS)
+		return
 	var fire := Here.land.fire_near(body.x, body.z)
 	var way := atan2(body.x - fire.x, body.z - fire.z)
 	var best := Vector2.INF

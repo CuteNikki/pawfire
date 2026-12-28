@@ -14,6 +14,10 @@ const GAP := 4.0
 const TEXT := 14
 const LINES := 4
 const NAME_PAD := Vector2(10, 2)
+# What comes after the name of whoever is away, and how much of it there is to see
+const AWAY := "away"
+const AWAY_PALE := 0.75
+const AWAY_GAP := 6.0
 const BUBBLE_PAD := Vector2(16, 6)
 const CORNER := 10
 const ICON := 14.0
@@ -66,6 +70,13 @@ var slot: Control = null:
 		if slot == to: return
 		slot = to
 		queue_redraw()
+# Whether they said that they are away for a while
+var is_afk := false:
+	set(on):
+		if is_afk == on: return
+		is_afk = on
+		_name_size = Vector2.ZERO
+		queue_redraw()
 # How loud they are, from 0 to 1, or below 0 without a microphone that is on
 var level := -1.0
 var is_silenced := false
@@ -90,6 +101,7 @@ var _remark: Bubble = null
 var _action: Bubble = null
 var _typed_for := 0.0
 var _name_line := TextLine.new()
+var _away_line := TextLine.new()
 var _name_size := Vector2.ZERO
 
 func _init(its_name := "") -> void:
@@ -111,9 +123,9 @@ static func reading_time(text: String) -> float: return maxf(SHOWN_LEAST, NOTICE
 func has_bubbles() -> bool: return not _said.is_empty() or _remark != null or _action != null or is_typing
 
 # `parts` are { text, mention }, as Mentions has them
-func say(parts: Array, seconds: float, is_whisper: bool) -> void:
+func say(parts: Array, seconds: float, kind := &"usual") -> void:
 	if _said.size() == MOST: _said.pop_front()
-	_said.append(_bubble(parts, seconds, &"whisper" if is_whisper else &"usual"))
+	_said.append(_bubble(parts, seconds, kind))
 	queue_redraw()
 
 # Something short about what they do, such as what they caught. There's only one, so the next takes its place.
@@ -184,8 +196,12 @@ func _shape_name() -> void:
 	_name_line.add_string(called, UiFonts.of(&"sans", 700), text_size())
 	_name_line.width = -1
 	_name_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if _name_line.get_size().x > widest() - NAME_PAD.x * 2: _name_line.width = widest() - NAME_PAD.x * 2
-	_name_size = _name_line.get_size().ceil() + NAME_PAD * 2
+	_away_line.clear()
+	if is_afk: _away_line.add_string(AWAY, UiFonts.of(&"sans", 600), text_size())
+	var room := _away_line.get_size().x + AWAY_GAP * Ui.text_scale if is_afk else 0.0
+	var most := widest() - NAME_PAD.x * 2 - room
+	if _name_line.get_size().x > most: _name_line.width = most
+	_name_size = (_name_line.get_size() + Vector2(room, 0)).ceil() + NAME_PAD * 2
 
 static func _box(color: Color, corner: int, has_shadow: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -208,6 +224,7 @@ func _draw() -> void:
 			var at := Vector2(-_name_size.x / 2.0, -_name_size.y).round()
 			draw_style_box(_box(Ui.color(&"tag", 0.75 * name_shown), roundi(_name_size.y / 2.0), false), Rect2(at, _name_size))
 			_name_line.draw(get_canvas_item(), at + NAME_PAD, Ui.color(&"tag-foreground", name_shown))
+			if is_afk: _away_line.draw(get_canvas_item(), at + NAME_PAD + Vector2(_name_line.get_size().x + AWAY_GAP * Ui.text_scale, 0), Ui.color(&"tag-foreground", AWAY_PALE * name_shown))
 			if level >= 0: _draw_meter(Vector2(_name_size.x / 2.0 + GAP + METER / 2.0, -METER / 2.0), METER)
 		bottom -= _name_size.y
 	elif level >= 0:

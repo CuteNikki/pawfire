@@ -42,6 +42,7 @@ func _init(player: Dictionary, its_motion: RemoteMotion) -> void:
 	place(Pose.from(player.pose))
 	animal.has_floatie = player.floatie
 	if player.light: lamp.hold()
+	tag.is_afk = player.get("afk", false)
 	if player.fishing: angler.cast(Vector2(player.fishing.x, player.fishing.z), true)
 	if player.carries: angler.carry(player.carries)
 	if player.snack: skewer.take(player.snack, true)

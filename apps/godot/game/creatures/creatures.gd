@@ -87,6 +87,7 @@ var ladybugs := Ladybugs.new(self, material)
 var dragonflies := Dragonflies.new(self, material)
 var all_birds := Birds.new(self, material)
 var all_gulls := Gulls.new(self, material)
+var flushed := Flushed.new(material)
 var _flocks: Array[Flock] = [butterflies, bees, ladybugs, dragonflies, all_birds, all_gulls]
 # Those who have to go other ways, now that there are other flowers
 var _unplanned: Array[Critter] = []
@@ -105,6 +106,7 @@ func _init() -> void:
 	name = "Creatures"
 	material.shader = load("res://game/creatures/creature.gdshader")
 	for flock in _flocks: add_child(flock)
+	add_child(flushed)
 
 func make(its_land: Land, milliseconds := WORKS) -> void:
 	land = its_land
@@ -229,11 +231,19 @@ func update(seconds: float, visitors: Array[Visitor], dark: float, shelters: flo
 		var minds := dark if flock == all_birds or flock == all_gulls else (shelters if flock == ladybugs else tired)
 		if is_elsewhere: flock.look_again(eye, minds, is_other_time)
 		flock.update(seconds, eye, minds)
+	flushed.update()
 	_listens_in -= seconds
 	if _listens_in > 0: return
 	_listens_in = LISTENS
 	_awake_birds.clear()
 	for critter in all_birds.critters: if dark < critter.bedtime: _awake_birds.append(critter.at)
+
+# A bird flies out of a bush that rustles, at a moment on the clock of `SharedTime.exact`. Returns it, or null if there is none.
+func flush(stir: Stirs.Stir, since: float) -> Flushed.Flight:
+	if not is_made or not are_shown: return null
+	var one := flushed.fly(stir, since, obstacles)
+	if one: took_off.emit(one.from)
+	return one
 
 # Whether a butterfly sits on this visitor's head right now
 func sits_on(visitor: Visitor) -> bool: return are_shown and butterflies.sits_on(visitor)

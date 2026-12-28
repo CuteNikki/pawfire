@@ -13,7 +13,7 @@ const CIRCLES := {
 	party = { icon = &"headset", ink = &"party-foreground", panel = &"SaidParty", bubble = &"BubbleParty" },
 	whisper = { icon = &"lock", ink = &"whisper-foreground", panel = &"SaidWhisper", bubble = &"BubbleWhisper" },
 }
-const ICONS := { joined = &"log-in", left = &"log-out", error = &"triangle-exclamation-point" }
+const ICONS := { joined = &"log-in", left = &"log-out", error = &"triangle-exclamation-point", dice = &"dices", coin = &"coins" }
 
 # Always the same one for a name
 static func color_of(name: String) -> StringName:
@@ -27,6 +27,11 @@ static func words_of(parts: Array) -> String:
 	var words := ""
 	for part: Dictionary in parts: words += "[b]%s[/b]" % escaped(part.text) if part.mention else escaped(part.text)
 	return words
+
+# The words of a message. What someone does begins with their name, in its color.
+static func _code_of(line: Dictionary, parts: Array) -> String:
+	if line.tone != "action": return words_of(parts)
+	return "[color=#%s]%s[/color]%s" % [Ui.color(color_of(line.from.name)).to_html(false), words_of(parts.slice(0, 1)), words_of(parts.slice(1))]
 
 # Text with names in it, up to `width` wide, and no wider than it needs to be if `is_snug`
 static func rich(code: String, plain: String, width: float, kind: StringName, is_snug := true, set_on := {}) -> Dictionary:
@@ -67,7 +72,7 @@ static func in_panel(group: Dictionary, width: float) -> Dictionary:
 	var circle: Dictionary = CIRCLES.get(first.tone, {})
 	var said := H.row([
 		LookPicture.of(first.from.look, FACE).merged({ &"key": &"face" }),
-		H.column([_name(first), group.lines.map(func(line: Dictionary) -> Dictionary: return H.keyed(line.key, rich(words_of(line.parts), "", width, &"Chat", false)))], 0, { &"size_flags_horizontal": H.FILL }),
+		H.column([_name(first) if first.tone != "action" else null, group.lines.map(func(line: Dictionary) -> Dictionary: return H.keyed(line.key, rich(_code_of(line, line.parts), "", width, &"Chat", false)))], 0, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE if first.tone == "action" else H.FILL }),
 	], 10)
 	said.children[0][&"set"][&"size_flags_vertical"] = 0
 	return H.keyed(group.key, H.panel(circle.panel, said) if circle else H.room(Vector4(8, 0, 8, 0), said))
@@ -103,7 +108,7 @@ static func in_world(group: Dictionary, width: float) -> Dictionary:
 static func _bubbles(lines: Array, width: float) -> Array:
 	var widths := lines.map(func(line: Dictionary) -> float:
 		var wide := _snug(_plain(line.parts), width, roundi(UiTheme.TEXT * Ui.text_scale))
-		if line == lines[0]: wide = maxf(wide, _wide(line.from.name, UiTheme.TEXT) + (_wide(line.title, UiTheme.TEXT_SMALL) + 24 if CIRCLES.has(line.tone) else 0.0))
+		if line == lines[0] and line.tone != "action": wide = maxf(wide, _wide(line.from.name, UiTheme.TEXT) + (_wide(line.title, UiTheme.TEXT_SMALL) + 24 if CIRCLES.has(line.tone) else 0.0))
 		return minf(wide, width))
 	var reaches := func(i: int, other: int) -> bool: return other >= 0 and other < widths.size() and widths[other] > widths[i] - ALIKE
 	var is_top := Ui.device == &"touch"
@@ -114,7 +119,7 @@ static func _bubbles(lines: Array, width: float) -> Array:
 		# Top left, top right, bottom right, bottom left
 		var are_joined := [i > 0 or is_top, reaches.call(i, i - 1), reaches.call(i, i + 1), not is_top or last > 0]
 		var parts := _short(line.parts, width)
-		var inner := [_name(line) if i == 0 else null, rich(words_of(parts), _plain(parts), width, &"Chat")]
+		var inner := [_name(line) if i == 0 and line.tone != "action" else null, rich(_code_of(line, parts), _plain(parts), width, &"Chat")]
 		return H.keyed(line.key, H.of(FadesOut, { &"at": line.at + ChatBox.STAYS, &"size_flags_horizontal": Control.SIZE_SHRINK_BEGIN }, H.panel(kind, H.column(inner, 0), { &"theme_override_styles/panel": _shape(kind, are_joined) }))))
 
 static func _wide(text: String, size: float) -> float: return UiFonts.of(&"sans", 700).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
@@ -143,4 +148,14 @@ static func _short(parts: Array, width: float) -> Array:
 		@warning_ignore("integer_division") var middle := (from + to) / 2
 		if fits.call(words.left(middle) + "..."): from = middle
 		else: to = middle
-	return [{ text = words.left(from).strip_edges() + "...", mention = false }]
+	return cut(parts, from)
+
+# The first `length` letters of it, where names stay names
+static func cut(parts: Array, length: int) -> Array:
+	var kept := []
+	for part: Dictionary in parts:
+		if length <= 0: break
+		kept.append(part.merged({ text = part.text.left(length) }, true))
+		length -= part.text.length()
+	if kept: kept[-1].text = kept[-1].text.strip_edges(false)
+	return kept + [{ text = "...", mention = false }]
