@@ -1286,7 +1286,10 @@ func _find_meal() -> Dictionary:
 
 # Goes to where the stick reaches the fire, next to whoever stands there already, and cooks. One of `Cooking.FOODS`, or "catch".
 func cook(food: String) -> void:
-	if not is_playing or not offer.get("kind") in [&"cook", &"cookCatch"]: return
+	if not is_playing: return
+	if not offer.get("kind") in [&"cook", &"cookCatch"]:
+		me.warn("My paws are full" if is_busy() else "The fire has to burn first" if offer.get("kind") == &"kindle" else "I have to be closer to a fire", WARNS)
+		return
 	var fire := Here.land.fire_near(body.x, body.z)
 	var way := atan2(body.x - fire.x, body.z - fire.z)
 	var best := Vector2.INF

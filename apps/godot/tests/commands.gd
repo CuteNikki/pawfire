@@ -2,7 +2,7 @@ extends "res://tests/checks.gd"
 # What is typed into the chat, against what Pawfire makes of it (tools/compare/commands.ts), and what belongs together there
 
 # Those that the first Pawfire doesn't have
-const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie"]
+const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", "volume", "camp", "invite", "snowball", "cook", "map", "players", "photo"]
 
 func run() -> void:
 	own_ones()
@@ -59,6 +59,26 @@ func own_ones() -> void:
 	for typed: String in ["/emote", "/emote nope", "/dance waltz", "/wave you", "/nope"]: is_true(Commands.read(typed, others).has("error"), typed + " says what there is")
 	is_equal(Commands.read("/wave", others, menu), { error = Commands.AT_CAMP }, "nobody waves in the menu")
 	for typed: String in ["/light", "/lantern", "/torch", "/lamp", "/LAMP"]: is_equal(Commands.read(typed, others), { name = "light" }, typed)
+	for one: String in Commands.ALONE_WORDS: if not one in Commands.STAFF: is_equal(Commands.read("/" + one, others), { name = one }, "/" + one)
+	for one in Commands.COMMANDS: is_equal(one.name in Commands.ALONE_WORDS, not one.needs and not one.name in ["friend", "party"], "whether there's more to say for /" + one.name)
+	for alias: String in Commands.ALIASES: is_equal(Commands.read("/" + alias, others), { name = Commands.ALIASES[alias] }, "/" + alias)
+	is_equal(Commands.FOOD_WORDS.keys(), Cooking.FOODS, "a word for each food")
+	is_equal(Commands.read("/cook Corn", others), { name = "cook", food = "corn" }, "a food")
+	for typed: String in ["/cook", "/cook boot"]: is_true(Commands.read(typed, others).has("error"), typed + " says what there is")
+	is_equal(names.call("/cook m"), ["marshmallow", "mushroom"], "foods after their command")
+	is_equal(names.call("/cook m", menu), [], "but not in the menu")
+	for typed: String in ["/volume @Mochi 50", "/volume mochi 50%", "/volume @Mochi  52 %"]: is_equal(Commands.read(typed, others), { name = "volume", to = others[1], percent = 50 }, typed)
+	is_equal(Commands.read("/volume @Mo", others), { name = "volume", to = others[0], percent = null }, "how loud someone is")
+	is_equal([Commands.read("/volume Mo 0", others).percent, Commands.read("/volume Mo 200", others).percent], [0, 200], "as quiet and as loud as it gets")
+	for typed: String in ["/volume", "/volume 50", "/volume @Mo 201", "/volume @Mo -5", "/volume @Mo loud", "/volume @Mo 5 5"]: is_true(Commands.read(typed, others).has("error"), typed + " doesn't work")
+	is_equal(names.call("/volume @m"), ["Mo", "Mochi"], "whose volume")
+	for typed: String in ["/camp bcd-fgh", "/camp BCDFGH"]:
+		is_equal(Commands.read(typed, others), { name = "camp", code = "BCDFGH" }, typed)
+		is_equal(Commands.read(typed, others, menu), { name = "camp", code = "BCDFGH" }, typed + " in the menu")
+	is_equal(Commands.read("/camp", others), { name = "camp", code = "" }, "which camp it is")
+	is_equal([Commands.is_question("/camp"), Commands.is_question("/camp BCDFGH")], [true, false], "is a question")
+	is_true(Commands.read("/camp", others, menu).has("error") and Commands.read("/camp nope", others).has("error"), "no camp")
+	is_equal(names.call("/camp", Commands.NOBODY.merged({ owns = true }, true)), ["camp", "camp-moderator"], "the short one comes first")
 	is_equal(Commands.read("/floatie", others), { name = "floatie" }, "a floatie")
 	is_equal(Commands.read("/hug @mochi", others), { name = "hug", to = others[1] }, "a hug")
 	is_equal(Commands.read("/pat Mo", others), { name = "pat", to = others[0] }, "a pat")

@@ -52,9 +52,12 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "partychat", short = "pc", needs = "message", about = "Only your party can read it" },
 	{ name = "mute", short = "", needs = "@name", about = "You don't hear their voice" },
 	{ name = "unmute", short = "", needs = "@name", about = "You hear them again" },
+	{ name = "volume", short = "", needs = "@name 50", about = "How loud you hear them, from 0 to 200" },
 	{ name = "block", short = "", needs = "@name", about = "They can't come to your camp or talk to you" },
 	{ name = "unblock", short = "", needs = "name", about = "Lets them again" },
 	{ name = "report", short = "", needs = "@name", about = "Tells the game moderators about them" },
+	{ name = "camp", short = "", needs = "code", about = "Which camp this is, or goes to another one" },
+	{ name = "invite", short = "", needs = "", about = "Copies the link to this camp" },
 	{ name = "camp-moderator", short = "", needs = "@name", about = "They help with this camp only, or not anymore" },
 	{ name = "time", short = "", needs = "night, 18:30, Berlin", about = "What time it is, or changes it" },
 	{ name = "weather", short = "", needs = "rain, aurora, stop, go", about = "What the weather is, or changes it" },
@@ -68,6 +71,11 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "hug", short = "", needs = "@name", about = "Opens your arms for them, or hugs them back" },
 	{ name = "light", short = "", needs = "", about = "Takes out your lantern or torch, or puts it away" },
 	{ name = "floatie", short = "", needs = "", about = "Puts one on, or takes it off" },
+	{ name = "snowball", short = "", needs = "", about = "Makes one, or throws it" },
+	{ name = "cook", short = "", needs = "marshmallow, corn", about = "At a fire that burns" },
+	{ name = "map", short = "", needs = "", about = "Shows the island" },
+	{ name = "players", short = "", needs = "", about = "Shows who is here" },
+	{ name = "photo", short = "", needs = "", about = "Hides everything for a picture" },
 	{ name = "fly", short = "", needs = "", about = "Starts or stops flying" },
 	{ name = "vanish", short = "", needs = "", about = "Nobody sees you, or everyone again" },
 	{ name = "goto", short = "tp", needs = "@name", about = "Takes you to them" },
@@ -89,10 +97,12 @@ const DANCE_WORDS := {
 }
 # What they are called on the wheel
 const DANCE_ALIASES := { kicks = "kick", paws = "arms" }
+# Every food there is to cook, and what it's like
+const FOOD_WORDS := { marshmallow = "Sweet, and gone in no time", bread = "Dough around a stick", sausage = "Hearty", corn = "Straight from the cob", mushroom = "From the forest" }
 # Those only for who looks after the game, and the least it takes
 const STAFF := { fly = "moderator", vanish = "moderator", goto = "moderator", bring = "moderator", moderate = "moderator", announce = "developer" }
 # What works in the menu too, as it isn't about a camp
-const ANYWHERE: Array[String] = ["whisper", "reply", "friend", "party", "partychat", "unblock", "help"]
+const ANYWHERE: Array[String] = ["whisper", "reply", "friend", "party", "partychat", "unblock", "camp", "help"]
 
 # What can be said instead of an hour, and what it does. `here` is the time zone of the player.
 static var times := {
@@ -139,6 +149,9 @@ const RULES := {
 }
 const RULE_WORDS := { "on": true, "true": true, "off": false, "false": false, "calendar": null }
 
+# The commands that are all there is to say
+const ALONE_WORDS: Array[String] = ["help", "respawn", "fly", "vanish", "light", "floatie", "invite", "snowball", "map", "players", "photo"]
+
 const AT_CAMP := "That only works at a camp"
 const NOBODY_HERE := "Nobody here and no friend of yours has that name"
 
@@ -147,7 +160,7 @@ static var digits := RegEx.create_from_string("^\\d+$")
 static var clock := RegEx.create_from_string("^(\\d{1,2})(?::(\\d{2}))?$")
 static var slash := RegEx.create_from_string("(?s)^\\s*/(\\S*)\\s*(.*)$")
 static var word_and_name := RegEx.create_from_string("(?s)^(\\S*)\\s*@?(.*)$")
-static var question := RegEx.create_from_string("(?i)^/(time|weather|season|seed|gamerules?|friends?|p(?:arty)?)\\s*(\\w*)\\s*$")
+static var question := RegEx.create_from_string("(?i)^/(time|weather|season|seed|camp|gamerules?|friends?|p(?:arty)?)\\s*(\\w*)\\s*$")
 static var begun_command := RegEx.create_from_string("^/([\\p{L}-]*)$")
 static var begun_place := RegEx.create_from_string("(?i)^/time\\s+(\\p{L}[\\p{L} '-]*)$")
 static var begun_change := RegEx.create_from_string("(?i)^/(time|weather|season)\\s+(\\p{L}*)$")
@@ -155,9 +168,11 @@ static var begun_rule := RegEx.create_from_string("(?i)^/gamerules?\\s+(\\p{L}*)
 static var begun_friend := RegEx.create_from_string("(?i)^/friends?\\s+(\\p{L}*)$")
 static var begun_party := RegEx.create_from_string("(?i)^/p(?:arty)?\\s+(\\p{L}*)$")
 static var begun_member := RegEx.create_from_string("(?is)^(/p(?:arty)?\\s+(invite|join|accept|decline|promote|kick)\\s+)@?(.*)$")
-static var begun_person := RegEx.create_from_string("(?is)^(/friends?\\s+(add|accept|decline|remove)\\s+|/(block|unblock|mute|unmute|report|camp-moderator|goto|tp|bring|moderate|pat|hug)\\s+)@?(.*)$")
+static var begun_person := RegEx.create_from_string("(?is)^(/friends?\\s+(add|accept|decline|remove)\\s+|/(block|unblock|mute|unmute|volume|report|camp-moderator|goto|tp|bring|moderate|pat|hug)\\s+)@?(.*)$")
 static var begun_reply := RegEx.create_from_string("(?i)^/r(?:eply)?\\s+$")
 static var begun_emote := RegEx.create_from_string("(?i)^/emote\\s+(\\p{L}*)$")
+static var begun_food := RegEx.create_from_string("(?i)^/cook\\s+(\\p{L}*)$")
+static var percent := RegEx.create_from_string("^(\\d{1,3})\\s*%?$")
 static var begun_dance := RegEx.create_from_string("(?i)^/(?:emote\\s+)?dance\\s+(\\p{L}*)$")
 static var begun_whisper := RegEx.create_from_string("(?is)^/w(?:hisper)?\\s+@?(.*)$")
 static var begun_mention := RegEx.create_from_string("(?<!\\S)@[^@]*$")
@@ -241,6 +256,7 @@ static func about_word(picked: Dictionary) -> String:
 		"party": return PARTY_WORDS[picked.word]
 		"emote": return EMOTE_WORDS[picked.word]
 		"dance": return DANCE_WORDS[picked.word]
+		"food": return FOOD_WORDS[picked.word]
 	return year[picked.word]
 
 # A word for a time, a place, or one as on a clock, such as 18 or 18:30. A change of CampTime, or empty.
@@ -311,6 +327,14 @@ static func read_emote(typed: String) -> Dictionary:
 	var move: String = DANCE_ALIASES.get(words[1], words[1])
 	return { name = "emote", emote = emote, move = move } if DANCE_WORDS.has(move) else { error = "Try /dance with one of these: " + one_of_these(DANCE_WORDS.keys()) }
 
+# How loud someone should be, or only the question how loud they are
+static func read_volume(to: Dictionary, typed: String) -> Dictionary:
+	if not typed: return { name = "volume", to = to, percent = null }
+	var found := percent.search(typed)
+	var loud := int(found.get_string(1)) if found else -1
+	if loud < VoiceLimits.LEAST or loud > VoiceLimits.MOST: return { error = "Volume can be from %d to %d" % [VoiceLimits.LEAST, VoiceLimits.MOST] }
+	return { name = "volume", to = to, percent = snappedi(loud, VoiceLimits.STEP) }
+
 # What a typed line asks for. Empty for a plain message: whatever starts with a slash is never one. Otherwise `name` is the
 # command, or there's only an `error`. What else is in it:
 #   time, weather, season: change, which is empty if it's only a question
@@ -320,8 +344,11 @@ static func read_emote(typed: String) -> Dictionary:
 #   emote: emote, and move, which is empty for a mix or anything but a dance
 #   friend, party: action, and to if it's about someone
 #   partychat, announce: text
+#   camp: code, or nothing if it's only a question
+#   volume: to, and percent, or null if it's only a question
+#   cook: food
 #   block, unblock, mute, unmute, report, camp-moderator, goto, bring, moderate, pat, hug: to
-#   help, respawn, fly, vanish, light, floatie
+#   any of ALONE_WORDS: nothing else
 static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Dictionary:
 	var found := slash.search(line)
 	if not found: return {}
@@ -335,8 +362,8 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 		return { error = ("There is no /%s. " % typed if typed else "") + "Type /help to see what there is." }
 	var command: Dictionary = meant[0]
 	var word := rest.strip_edges().to_lower()
+	if command.name in ALONE_WORDS: return { name = command.name }
 	match command.name:
-		"help", "respawn", "fly", "vanish", "light", "floatie": return { name = command.name }
 		"emote": return read_emote(rest)
 		"reply": return { name = "whisper", to = circle.last, text = rest.strip_edges() } if circle.last else { error = "There's nobody to answer" }
 		"announce":
@@ -355,6 +382,11 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 			if not word: return { name = "seed", seed = null }
 			var seed_number := Camps.new_seed() if word == "new" else (int(word) if digits.search(word) and word.length() < 16 else -1)
 			return { name = "seed", seed = seed_number } if Camps.is_land_seed(seed_number) else { error = "Try /seed new, or /seed with the number of another island" }
+		"camp":
+			if not word and not circle.inMenu: return { name = "camp", code = "" }
+			var code := Camps.parse_code(word)
+			return { name = "camp", code = code } if code else { error = "Write it like this: /camp BCD-FGH, with the code of a camp" }
+		"cook": return { name = "cook", food = word } if FOOD_WORDS.has(word) else { error = "Try /cook with one of these: " + one_of_these(FOOD_WORDS.keys()) }
 		"gamerules": return read_rule(rest.strip_edges())
 		"friend": return read_friend(rest.strip_edges(), others, circle)
 		"party": return read_party(rest.strip_edges(), others, circle)
@@ -364,6 +396,7 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 	var asked := people_for(command.name, others, circle)
 	var to := Mentions.name_at_start(words, asked.people)
 	if not to: return { error = asked.nobody }
+	if command.name == "volume": return read_volume(to, words.substr(to.name.length()).strip_edges())
 	if command.name != "whisper": return { name = command.name, to = to }
 	return { name = "whisper", to = to, text = words.substr(to.name.length()).strip_edges() }
 
@@ -402,7 +435,7 @@ static func people_from(command: String, part: String, people: Array) -> Array[D
 
 # What the text in front of the cursor could become: ways to finish it, by their `kind`.
 #   command { command: one of COMMANDS }
-#   time, weather, season, friend, party, emote, dance { word }: about_word says what it does
+#   time, weather, season, friend, party, emote, dance, food { word }: about_word says what it does
 #   zone { place, zone }: a place whose real time the camp's can follow
 #   person { command, someone, whole }: whom a command is about, which is written before their name
 #   rule { rule }, value { rule, value: what to set it to }
@@ -441,6 +474,8 @@ static func suggest(typed: String, others: Array, circle: Dictionary = NOBODY) -
 	if not circle.inMenu:
 		found = begun_dance.search(lower)
 		if found: return words_from("dance", DANCE_WORDS.keys(), found.get_string(1))
+		found = begun_food.search(lower)
+		if found: return words_from("food", FOOD_WORDS.keys(), found.get_string(1))
 		found = begun_emote.search(lower)
 		if found: return words_from("emote", EMOTE_WORDS.keys(), found.get_string(1))
 	if circle.last and begun_reply.search(typed): return [{ kind = "whisper", someone = circle.last }]

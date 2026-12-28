@@ -220,7 +220,7 @@ func _talk_button(channel: StringName) -> Variant:
 
 # --- Who is here
 
-func _show_players() -> void:
+func show_players() -> void:
 	if _players or not is_instance_valid(_players_button): return
 	_players = UiPopover.open(_players_button, func() -> Variant: return H.view(PlayerList, { &"whisper": _whisper }), 0, &"List")
 	Ui.sound(&"open")
@@ -235,7 +235,7 @@ func _whisper(id: String, name: String) -> void:
 func _hold_players(is_down: bool) -> void:
 	if is_down:
 		_is_players_held = _players == null
-		_show_players()
+		show_players()
 	elif _is_players_held:
 		_is_players_held = false
 		if _players: _players.close()
@@ -260,7 +260,7 @@ func _row(is_touch: bool) -> Array:
 	if not Ui.is_tiny() or not is_touch: count += " / %d" % about.get("size", Camps.USUAL_PLAYERS)
 	var is_counting: bool = is_touch and Settings.of(&"performance") == &"fps"
 	return [
-		H.keyed(&"players", H.made(HudButton.of(&"users", "Players", &"players", _show_players, {
+		H.keyed(&"players", H.made(HudButton.of(&"users", "Players", &"players", show_players, {
 			&"text": count, &"theme_type_variation": &"RoundWords", &"least": Vector2(0, ROW), &"count": 0 if is_touch else asking(),
 		}), func(button: HudButton) -> void: _players_button = button)),
 		_talk_button(&"party") if not is_touch else null,

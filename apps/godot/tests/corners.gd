@@ -77,7 +77,7 @@ func _measure_playing(ui: GameUi, example: UiExample, wide: int) -> void:
 			UiState.the.change({ &"snowball": snowball })
 			await _settle()
 			for part: Node in [ui] + slots: _measure(part, "%s playing with %s" % [wide, device])
-		ui.hud._show_players()
+		ui.hud.show_players()
 		await _settle()
 		_measure(ui, "%s players with %s" % [wide, device])
 		if UiPopover.opened: UiPopover.opened.close()
