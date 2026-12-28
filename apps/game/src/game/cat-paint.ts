@@ -1108,7 +1108,7 @@ export class CatPaint {
     if (mouth === 'blep' && eyes === 'open' && SHOWS_TONGUE.has(look.mouth)) eyes = 'happy';
     const colors = coatColors(look);
     const aroundMouth = look.pattern === 'points' && !OWN_FACES.has(look.species) ? colors.eyes : colors.light;
-    // Newer brows, lashes and whiskers are only drawn in the Godot game: here they look like what's closest
+    // Newer eyes, brows, lashes and whiskers are only drawn in the Godot game: here they look like what's closest
     uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, olderLook(look), lineOn(colors.eyes), fineness));
     uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(aroundMouth), fineness));
   }

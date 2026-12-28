@@ -271,7 +271,7 @@ export function LookEditor() {
         <>
           <Choices
             label='Shape'
-            options={EYE_SHAPES}
+            options={EYE_SHAPES.filter((eyeShape) => olderLook({ ...look, eyeShape }).eyeShape === eyeShape)}
             names={EYE_SHAPE_NAMES}
             value={look.eyeShape}
             onChange={(eyeShape) => setLook({ eyeShape })}

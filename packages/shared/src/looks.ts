@@ -90,7 +90,24 @@ export const MORE_NOSES: readonly OwnColor[] = ['#f0a987', '#c4517a', '#6b7183',
 export const NOSES = namesOf(NOSE_COLORS);
 export type Nose = (typeof NOSES)[number] | OwnColor;
 
-export const EYE_SHAPES = ['round', 'almond', 'dreamy', 'button', 'slit', 'sparkly'] as const;
+export const EYE_SHAPES = [
+  'round',
+  'almond',
+  'dreamy',
+  'button',
+  'slit',
+  'sparkly',
+  'shiny',
+  'tilted',
+  'droopy',
+  'tired',
+  'fierce',
+  'cartoon',
+  'tiny',
+  'heart',
+  'star',
+  'swirl',
+] as const;
 export type EyeShape = (typeof EYE_SHAPES)[number];
 
 export const LASHES = ['none', 'short', 'long', 'winged', 'curled', 'full', 'lower', 'doll'] as const;
@@ -407,6 +424,18 @@ export function parseLook(value: unknown): Look | null {
  * list goes here. This can go once there are no such servers.
  */
 const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } = {
+  eyeShape: {
+    shiny: 'round',
+    tilted: 'almond',
+    droopy: 'dreamy',
+    tired: 'dreamy',
+    fierce: 'almond',
+    cartoon: 'round',
+    tiny: 'button',
+    heart: 'sparkly',
+    star: 'sparkly',
+    swirl: 'round',
+  },
   whiskers: {
     wide: 'long',
     wavy: 'curly',
@@ -469,6 +498,7 @@ export function olderLook(look: Look): Look {
 export const LOOKS_VERSION = 4;
 export const FIRST_LOOKS = 1;
 const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
+  eyeShape: { shiny: 4, tilted: 4, droopy: 4, tired: 4, fierce: 4, cartoon: 4, tiny: 4, heart: 4, star: 4, swirl: 4 },
   whiskers: { wide: 4, wavy: 4, bent: 4, single: 4, bushy: 4, moustache: 4, walrus: 4 },
   lashes: { winged: 4, curled: 4, full: 4, lower: 4, doll: 4 },
   brows: { thick: 4, bushy: 4, arched: 4, worried: 4, cross: 4, raised: 4, notched: 4, wavy: 4 },

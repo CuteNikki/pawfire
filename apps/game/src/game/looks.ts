@@ -148,6 +148,16 @@ export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
   button: 'Button',
   slit: 'Kitty',
   sparkly: 'Sparkly',
+  shiny: 'Shiny',
+  tilted: 'Tilted',
+  droopy: 'Droopy',
+  tired: 'Tired',
+  fierce: 'Fierce',
+  cartoon: 'Cartoon',
+  tiny: 'Tiny',
+  heart: 'Hearts',
+  star: 'Stars',
+  swirl: 'Dizzy',
 };
 
 export const LASH_NAMES: Record<Lashes, string> = {
