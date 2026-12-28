@@ -25,10 +25,10 @@ import { OPEN } from './open-hats';
 import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
   between,
+  bobble,
   CREAM,
   cutAt,
   dot,
-  fluff,
   GOLD,
   grow,
   INK,
@@ -110,7 +110,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       (x, y, z) => SKULL(x, y, z) - 0.05 - sin(atan2(x, z) * 36) * 0.0035,
       (_, y, z) => abs(y - edge - z * 0.34) - 0.034,
     );
-    const pompom: Field = (x, y, z) => hypot(x, y - 0.4, z + 0.03) - 0.072 - fluff(x, y, z);
+    const pompom = bobble([0, 0.405, -0.03], 0.073);
     return {
       field: union(wool, cuff, pompom),
       edge: [edge, 0.34],
@@ -119,7 +119,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
         piece(sculptOnHead(wool), 'printed'),
         piece(sculptOnHead(cuff, 0.0105), 'dark'),
         under(cuff, edge, 0.34),
-        piece(sculptOnHead(pompom, 0.0115), 'mark'),
+        piece(sculptOnHead(pompom, 0.0085), 'mark'),
       ],
     };
   })(),
@@ -138,7 +138,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       (x, y, z) => SKULL(x, y, z) - 0.058 - wool(x, y, z),
       (_, y, z) => abs(y - edge - z * 0.34) - 0.045,
     );
-    const pompom: Field = (x, y, z) => hypot(x - 0.315, y - 0.36, z + 0.07) - 0.068 - wool(x * 2, y * 2, z * 2) * 0.8;
+    const pompom = bobble([0.315, 0.36, -0.07], 0.069);
     return {
       field: union(felt, brim, pompom),
       edge: [edge, 0.34],
@@ -147,7 +147,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
         piece(sculptOnHead(felt), 'plain'),
         piece(sculptOnHead(brim, 0.0115), 'mark'),
         under(brim, edge, 0.34),
-        piece(sculptOnHead(pompom, 0.0115), 'mark'),
+        piece(sculptOnHead(pompom, 0.0085), 'mark'),
       ],
     };
   })(),
@@ -344,7 +344,8 @@ interface Garment {
 
 const LOW: Vector = [-0.32, 0.03, -0.3];
 const HIGH: Vector = [0.32, 0.56, 0.32];
-const sculptThing = (field: Field, cell = 0.0125) => markLine(sculpt(field, LOW, HIGH, cell), field, OUTLINE_WIDTH);
+const sculptThing = (field: Field, cell = 0.0125, high = HIGH[1]) =>
+  markLine(sculpt(field, LOW, [HIGH[0], high, HIGH[2]], cell), field, OUTLINE_WIDTH);
 const ARM_LOW: Vector = [-0.14, -0.31, -0.14];
 const ARM_HIGH: Vector = [0.14, 0.12, 0.14];
 const sculptArm = (field: Field) => markLine(sculpt(field, ARM_LOW, ARM_HIGH, 0.0115), field, OUTLINE_WIDTH);
@@ -384,6 +385,17 @@ const COLLAR = 0.5;
 
 /** From 0 to 1 around a height, for a band that's a bit thicker than the cloth. */
 const step = (y: number, height: number) => THREE.MathUtils.smoothstep(y, height - 0.006, height + 0.006);
+/** How much lower a round neckline is, all in front. */
+const dip = (z: number) => 0.022 * THREE.MathUtils.smoothstep(z, 0.02, 0.13);
+/** Cut in two along a line as far below the neckline everywhere. */
+function cutAtNeck(geometry: THREE.BufferGeometry, height: number) {
+  const move = (shape: THREE.BufferGeometry, by: number) => {
+    const at = shape.getAttribute('position');
+    for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + dip(at.getZ(i)) * by);
+    return shape;
+  };
+  return cutAt(move(geometry, 1), height).map((half) => move(half, -1)) as ReturnType<typeof cutAt>;
+}
 /**
  * A top that lies so far off the body, a bit less towards the hem, with a neckband from one height on and maybe a band along the hem up
  * to another, both so much thicker.
@@ -394,11 +406,11 @@ const top =
     BODY(x, y, z) -
     by +
     0.004 * THREE.MathUtils.smoothstep(-y, -0.27, -0.19) -
-    neckMore * step(y, neck) -
+    neckMore * step(y + dip(z), neck) -
     waistMore * (1 - step(y, waist));
 /** Where bands end, between two rows of the dots there may be. */
 const [SHIRT_NECK, SHIRT_CUFF] = [0.469, -0.062];
-const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), 0.185, COLLAR);
+const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), 0.185, COLLAR, 0.012, dip);
 /** Short, and a bit wider where it ends. */
 const SHIRT_SLEEVE = between(
   (x, y, z) =>
@@ -407,15 +419,20 @@ const SHIRT_SLEEVE = between(
   0.1,
 );
 const [SWEATER_NECK, SWEATER_WAIST, SWEATER_CUFF] = [0.464, 0.2035, -0.136];
-const SWEATER = between(top(0.015, SWEATER_NECK, 0.009, SWEATER_WAIST, 0.004), 0.168, COLLAR);
+const SWEATER = between(top(0.015, SWEATER_NECK, 0.009, SWEATER_WAIST, 0.004), 0.168, COLLAR, 0.012, dip);
 const SWEATER_SLEEVE = between((x, y, z) => ARM(x, y, z) - 0.012 - 0.005 * (1 - step(y, SWEATER_CUFF)), -0.182, 0.1);
 /** How far a raincoat stands off: a bit wider towards the bottom, but hardly in front, where feet come up when someone sits down. */
 const wide = (y: number, z = 1) =>
   0.022 + max(0, 0.32 - y) * (0.14 - 0.115 * THREE.MathUtils.smoothstep(z, -0.02, 0.11));
-const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, COLLAR);
+/** Its neck goes on up into the head: whoever looks up would show fur above the collar otherwise. */
+const [COAT_NECK, IN_HEAD] = [0.488, 0.605];
+const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, IN_HEAD);
+/** How far something is from the head above it, as that sits. */
+const BELOW_HEAD: Field = (x, y, z) => SKULL(x - JOINTS.head[0], y - JOINTS.head[1], z - JOINTS.head[2]);
 const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
-/** How far behind the neck the edge of its hood is. */
+/** How far behind the neck the edge of its hood is, and how high up it begins at the collar and is behind the neck. */
 const HOOD_BACK = 0.2;
+const [HOOD_FRONT, HOOD_HIGH] = [0.503, 0.507];
 /** At the wrist. */
 const TURNED_UP = between(grow(ARM, 0.03), -0.18, -0.138, 0.018);
 /** A trouser leg, which lies on the foot in front instead of ending in it. */
@@ -423,35 +440,59 @@ const trouserLeg = (by: number) =>
   mirrored(union(grow(SHIN, by), (x, y, z) => max(LEG(x, y, z) - by + 0.004, SHIN(x, y, z) - by - 0.024)));
 /** How high its hem is: over the toes it's higher. */
 const HEM = (z: number) => 0.097 + (z + hypot(z, 0.05)) * 0.15;
+const LEGS = join(0.03, grow(TORSO, 0.02), trouserLeg(0.018));
 const TROUSERS = keep(
-  join(0.03, grow(TORSO, 0.02), trouserLeg(0.018)),
+  LEGS,
   (_, y, z) => HEM(z) - y,
   (_, y) => y - 0.335,
 );
 /** What lies over a shoulder: arms turn around the middle of theirs, so it stays the same whatever they do. */
 const SHOULDERS = join(0.03, TORSO, mirrored(ball(JOINTS.leftArm, [0.062, 0.062, 0.062])));
-/** Where both of these are above 0, with a round corner. */
-const corner = (a: number, b: number, round: number) =>
-  hypot(max(round - a, 0), max(round - b, 0)) - round + min(0, max(round - a, round - b));
-/** What a bib and its straps lie on, and a bit less on the shoulders for them to be thinner there, where they're seen from the side. */
-const UNDER_BIB: Field = (x, y, z) => SHOULDERS(x, y, z) + 0.008 * THREE.MathUtils.smoothstep(y, 0.43, 0.475);
-/**
- * What there is of overalls above the waist, so far off the fur: a bib, a back and two straps in one piece. Its edge goes straight
- * up in front of an arm, over the shoulder right next to it, and down again behind it.
- * `more` is how much further than usual its edges go, for what's sewn on along them.
- */
-const bib = (by: number, more = 0): Field =>
-  keep(
-    grow(UNDER_BIB, by),
-    // Below an arm, and what's beside it
-    (x, y) => -corner(abs(x) - 0.108 - more, 0.466 - more - y, 0.045),
-    // The neck
-    (x, y) => -corner(0.062 - more + max(0, y - 0.435) * 0.55 - abs(x), y - 0.435, 0.012),
-    (x) => abs(x) - 0.147 - more,
-    (_, y) => 0.32 - y,
-    (_, y) => y - 0.503 - more,
+/** How far something is from a line along some spots, which is drawn in one smooth curve right on a shape. */
+function along(shape: Field, spots: Vector[]): Field {
+  const line = new THREE.CatmullRomCurve3(
+    spots.map((spot) => onto(shape, new THREE.Vector3(...spot), 0).at),
+    false,
+    'centripetal',
+  )
+    .getSpacedPoints(40)
+    .map((at) => onto(shape, at, 0).at.toArray());
+  const parts = line.slice(1).map((to, i) => stick(line[i]!, to, 0, 0));
+  return (x, y, z) => {
+    let nearest = Infinity;
+    for (const part of parts) nearest = min(nearest, part(x, y, z));
+    return nearest;
+  };
+}
+/** The middle of a strap over the left shoulder, from the bib to the waist behind: just as wide all along, however it's bent. */
+const OVER_SHOULDER = mirrored(
+  along(SHOULDERS, [
+    [0.08, 0.4, 0.15],
+    [0.084, 0.43, 0.13],
+    [0.104, 0.466, 0.09],
+    [0.128, 0.485, 0],
+    [0.104, 0.466, -0.09],
+    [0.084, 0.43, -0.13],
+    [0.078, 0.37, -0.16],
+    [0.077, 0.31, -0.17],
+  ]),
+);
+const STRAP = 0.025;
+/** Within so far to both sides, below a height and above the waist, wider in a round line towards that. */
+const panel = (across: number, high: number): Field =>
+  cut(
+    0.03,
+    (x, y) => max(abs(x) - across - 0.075 * max(0, (0.372 - y) / 0.05) ** 2, 0.315 - y),
+    (_, y) => high - y,
   );
-const OVERALLS = join(0.004, TROUSERS, bib(0.02));
+/** What there is of overalls above the waist, below their straps: a bib in front and a back, each going over into the straps. */
+const BIB = keep(
+  grow(SHOULDERS, 0.012),
+  (x, y, z) =>
+    join(0.03, OVER_SHOULDER, grow(panel(0.077, z > 0 ? 0.425 : 0.415), -STRAP + 0.0015))(x, y, z) - STRAP + 0.0015,
+);
+const STRAPS = keep(grow(SHOULDERS, 0.0175), grow(OVER_SHOULDER, STRAP), (_, y) => 0.318 - y);
+const OVERALLS = join(0.004, TROUSERS, BIB);
 /** Within so far of a spot to both sides, and up and down, with round corners. */
 const sewnOn =
   (x0: number, y0: number, across: number, up: number, round: number): Field =>
@@ -464,7 +505,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   shirt: {
     covers: { body: SHIRT, arm: SHIRT_SLEEVE },
     body: () => {
-      const [cloth, neck] = cutAt(sculptThing(SHIRT), SHIRT_NECK);
+      const [cloth, neck] = cutAtNeck(sculptThing(SHIRT), SHIRT_NECK);
       return [piece(cloth, 'printed'), piece(neck, 'mark'), hem(SHIRT, 0.005)];
     },
     sleeve: () => {
@@ -476,7 +517,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     covers: { body: SWEATER, arm: SWEATER_SLEEVE },
     body: () => {
       const [waist, rest] = cutAt(sculptThing(SWEATER), SWEATER_WAIST);
-      const [cloth, neck] = cutAt(rest, SWEATER_NECK);
+      const [cloth, neck] = cutAtNeck(rest, SWEATER_NECK);
       return [piece(cloth, 'printed'), piece(waist, 'ribbed'), piece(neck, 'ribbed'), hem(SWEATER, 0.009)];
     },
     sleeve: () => {
@@ -489,36 +530,48 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     body: () => {
       const front: Field = (_, __, z) => 0.02 - z;
       const on = (by: number, ...only: Field[]) => sculptThing(keep(grow(RAINCOAT, by), ...only), 0.0105);
-      // Folded down around the neck, up to the hood behind it, and open in front
+      // Folded down around the neck, up to the hood behind it, and open in front. It ends right below the head all around.
       const collar = keep(
         grow(TORSO, 0.037),
-        (_, y, z) => 0.452 - z * 0.1 - y,
-        (_, y) => y - 0.502,
+        (_, y, z) => 0.466 - z * 0.1 - y,
+        (x, y, z) => 0.006 - BELOW_HEAD(x, y, z),
+        (_, y) => y - 0.57,
         (_, __, z) => -0.05 - z,
-        (x, y, z) => (z > 0 ? 0.004 + max(0, 0.485 - y) * 0.55 - abs(x) : -1),
+        (x, y, z) => (z > 0 ? 0.004 + max(0, 0.505 - y) * 0.6 - abs(x) : -1),
       );
       // The hood, folded back: its edge is a soft roll from one shoulder to the other, right behind the collar, and a bag hangs from it
       const edge = Array.from({ length: 15 }, (_, i) => (i - 7) * 11).map((degrees): [spot: Vector, thick: number] => {
         const [aside, back] = [sin((degrees * PI) / 180), cos((degrees * PI) / 180)];
-        return [[aside * 0.158, 0.483 - back * 0.011, -0.012 - back * HOOD_BACK], 0.02 + back * 0.014];
+        return [
+          [aside * 0.158, HOOD_FRONT + (HOOD_HIGH - HOOD_FRONT) * back, -0.012 - back * HOOD_BACK],
+          0.02 + back * 0.014,
+        ];
       });
       const roll = join(0.012, ...edge.slice(1).map(([to, thick], i) => stick(edge[i]![0], to, edge[i]![1], thick)));
       const bag = cut(
         0.012,
-        join(0.06, ball([0, 0.43, -0.164], [0.15, 0.066, 0.086]), ball([0, 0.385, -0.178], [0.075, 0.045, 0.064])),
+        join(
+          0.06,
+          ball([0, HOOD_HIGH - 0.042, -0.164], [0.15, 0.066, 0.086]),
+          ball([0, HOOD_HIGH - 0.087, -0.178], [0.075, 0.045, 0.064]),
+        ),
         // Open at the top
-        ball([0, 0.5, -0.15], [0.13, 0.05, 0.062]),
+        ball([0, HOOD_HIGH + 0.028, -0.15], [0.13, 0.05, 0.062]),
       );
       const hood = union(roll, bag);
       // It's dark in there
       const inside = new THREE.CircleGeometry(1, 16, 0, PI)
         .rotateX(-PI / 2)
         .scale(0.158, 1, HOOD_BACK)
-        .translate(0, 0.474, -0.012);
-      const seam = [0.43, 0.4, 0.37, 0.35].map((y) => onto(bag, new THREE.Vector3(0, y, -0.3), 0).at);
+        .translate(0, HOOD_HIGH + 0.002, -0.012);
+      const seam = [-0.042, -0.072, -0.102, -0.122].map(
+        (y) => onto(bag, new THREE.Vector3(0, HOOD_HIGH + y, -0.3), 0).at,
+      );
+      const [cloth, neck] = cutAt(sculptThing(RAINCOAT, 0.0125, IN_HEAD + 0.02), COAT_NECK);
       const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
-        piece(sculptThing(RAINCOAT), 'printed'),
+        piece(cloth, 'printed'),
+        piece(neck, 'dark'),
         piece(sculptThing(seamed), 'dark'),
         rim(
           union(RAINCOAT, seamed),
@@ -536,16 +589,16 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         piece(thinLine(wire(seam, 0.0055, false, 6), 1), 'dark'),
         rim(
           hood,
-          keep(RAINCOAT, (_, y) => y - 0.47),
+          keep(RAINCOAT, (_, y) => y - HOOD_HIGH),
           0.004,
           [-0.24, 0.27, -0.28],
-          [0.24, 0.5, 0.02],
+          [0.24, 0.54, 0.02],
           0.0125,
         ),
-        piece(thinLine(sculptThing(collar, 0.0105), 1), 'dark'),
+        piece(thinLine(sculptThing(collar, 0.0105, 0.6), 1), 'dark'),
         rim(
           collar,
-          keep(TORSO, (_, y) => y - 0.495),
+          keep(TORSO, (_, y) => y - 0.515),
           0.034,
           // Not behind it, where the hood is
           [LOW[0], LOW[1], -0.05],
@@ -559,7 +612,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
             front,
             (x) => abs(x) - 0.023,
             (_, y) => 0.122 - y,
-            (_, y) => y - 0.475,
+            (_, y) => y - 0.49,
           ),
         ),
         // Two pockets, each with a flap over it
@@ -581,16 +634,13 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     body: () => {
       const front: Field = (_, __, z) => 0.02 - z;
       const back: Field = (_, __, z) => z + 0.02;
-      // From the buttons to the waist behind
-      const straps = keep(
-        bib(0.0265, 0.003),
-        (x) => 0.06 - abs(x),
-        (_, y, z) => (z > 0 ? 0.4 : 0.32) - y,
-      );
-      const cuffs = keep(
-        trouserLeg(0.03),
-        (_, y, z) => abs(y - HEM(z) - 0.006) - 0.019,
-        (x) => 0.004 - abs(x),
+      // In front of the belly too, so that they don't end in it, with a gap between them
+      const cuffs = [
+        (_: number, y: number, z: number) => abs(y - HEM(z) - 0.008) - 0.021,
+        (x: number) => 0.008 - abs(x),
+      ].reduce(
+        (kept, only) => cut(0.02, kept, (x, y, z) => -only(x, y, z)),
+        grow(join(0.06, TORSO, mirrored(SHIN)), 0.032),
       );
       /** Where the legs meet, in front and behind. */
       const seams = [1, -1].map((side) =>
@@ -604,13 +654,12 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         piece(sculptThing(OVERALLS), 'printed'),
         patch(sculptThing(waist)),
         rim(
-          union(OVERALLS, waist),
-          keep(UNDER_BIB, (_, y) => 0.325 - y),
-          0.017,
+          union(OVERALLS, STRAPS, waist),
+          keep(SHOULDERS, (_, y) => 0.325 - y),
+          0.006,
           LOW,
           HIGH,
-          0.0105,
-          0.008,
+          0.0095,
         ),
         rim(
           union(TROUSERS, cuffs),
@@ -620,13 +669,13 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
           HIGH,
           0.0105,
         ),
-        patch(sculptThing(straps, 0.0095)),
+        patch(sculptThing(STRAPS, 0.0095)),
         ...seams.map((seam) => patch(seam)),
-        patch(sculptThing(keep(grow(TORSO, 0.027), front, sewnOn(0, 0.375, 0.046, 0.028, 0.014)), 0.0095)),
+        patch(sculptThing(keep(grow(TORSO, 0.018), front, sewnOn(0, 0.375, 0.038, 0.026, 0.014)), 0.0095)),
         patch(sculptThing(keep(grow(TROUSERS, 0.007), back, sewnOn(0.108, 0.245, 0.034, 0.032, 0.014)), 0.0095)),
         piece(sculptThing(cuffs, 0.0105), 'mark'),
-        ...[-0.084, 0.084].map((x) => {
-          const { at, out } = onto(straps, new THREE.Vector3(x, 0.42, 0.14), 0.002);
+        ...[-0.08, 0.08].map((x) => {
+          const { at, out } = onto(STRAPS, new THREE.Vector3(x, 0.402, 0.16), 0.002);
           return piece(dot(at, out, [0.017, 0.008]), 'own', GOLD);
         }),
       ];

@@ -25,12 +25,12 @@ export const union =
   (...fields: Field[]): Field =>
   (x, y, z) =>
     min(...fields.map((field) => field(x, y, z)));
-/** What's left between two heights, with soft edges. */
-export const between = (field: Field, low: number, high: number, melt = 0.012) =>
+/** What's left between two heights, with soft edges. `dip` is how much lower the upper one is, by how far ahead. */
+export const between = (field: Field, low: number, high: number, melt = 0.012, dip = (_z: number) => 0) =>
   cut(
     melt,
     cut(melt, field, (_, y) => y - low),
-    (_, y) => high - y,
+    (_, y, z) => high - dip(z) - y,
   );
 
 /** One piece in one color. `color` is for those that keep their own, whatever the player picks. */
@@ -210,7 +210,10 @@ export class Seat {
   }
 }
 
-/** Uneven like fluff. */
-export const fluff = (x: number, y: number, z: number) => (sin(x * 95) + sin(y * 95) + sin(z * 95)) * 0.0035;
+/** A round one of soft wool, with tufts so wide that it stays round. */
+export const bobble =
+  ([cx, cy, cz]: Vector, size: number): Field =>
+  (x, y, z) =>
+    Math.hypot(x - cx, y - cy, z - cz) - size - (sin(x * 62) + sin(y * 62 + 1) + sin(z * 62)) * 0.03 * size;
 /** From 0 to 1 and back, so many times around, with a point where it's 1. */
 export const spikes = (angle: number, times: number) => 1 - abs(sin((angle * times) / 2));
