@@ -8,7 +8,8 @@ extends RefCounted
 #   title: what goes above what the game says, or next to the name of whoever wrote it, such as "whispers to you"
 #   parts: see Mentions
 #   at: when it was said, in what Time.get_ticks_msec() counts
-#   tone: "whisper", "party", "error", "news", "joined", "left", or "" for everything else
+#   tone: "whisper", "party", "error", "news", "joined", "left", "action" for what
+#       someone does, where the parts begin with their name, or "" for everything else
 
 # How many lines the chat keeps
 const MOST := 60
@@ -34,6 +35,10 @@ func add_about(who: Dictionary, text: String, tone := "") -> void:
 func add_done(id: String, what: String, tone := "") -> void:
 	if session.players.has(id): add_about(who_is(id, session.players[id].name), "{name} " + what, tone)
 	else: add_line("", "Someone " + what, tone)
+
+# What someone does, in their own words
+func add_action(from: Dictionary, text: String) -> void:
+	add_parts(from, {}, "", "action", Mentions.action(from.name, text, session.players.values()))
 
 # Names are found now, as they may be gone later
 func add(from: Dictionary, title: String, tone: String, text: String) -> void:

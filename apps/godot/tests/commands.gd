@@ -2,7 +2,7 @@ extends "res://tests/checks.gd"
 # What is typed into the chat, against what Pawfire makes of it (tools/compare/commands.ts), and what belongs together there
 
 # Those that the first Pawfire doesn't have
-const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", "volume", "camp", "invite", "snowball", "cook", "map", "players", "photo"]
+const NEW: Array[String] = ["reply", "emote", "pat", "hug", "light", "floatie", "volume", "camp", "invite", "me", "snowball", "cook", "map", "players", "photo"]
 
 func run() -> void:
 	own_ones()
@@ -62,6 +62,8 @@ func own_ones() -> void:
 	for one: String in Commands.ALONE_WORDS: if not one in Commands.STAFF: is_equal(Commands.read("/" + one, others), { name = one }, "/" + one)
 	for one in Commands.COMMANDS: is_equal(one.name in Commands.ALONE_WORDS, not one.needs and not one.name in ["friend", "party"], "whether there's more to say for /" + one.name)
 	for alias: String in Commands.ALIASES: is_equal(Commands.read("/" + alias, others), { name = Commands.ALIASES[alias] }, "/" + alias)
+	is_equal(Commands.read("/me  looks at @Mo ", others), { name = "me", text = "looks at @Mo" }, "what someone does")
+	is_true(Commands.read("/me", others).has("error"), "but not nothing")
 	is_equal(Commands.FOOD_WORDS.keys(), Cooking.FOODS, "a word for each food")
 	is_equal(Commands.read("/cook Corn", others), { name = "cook", food = "corn" }, "a food")
 	for typed: String in ["/cook", "/cook boot"]: is_true(Commands.read(typed, others).has("error"), typed + " says what there is")

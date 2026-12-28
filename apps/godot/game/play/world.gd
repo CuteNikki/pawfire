@@ -398,7 +398,8 @@ func _hear(event: Dictionary, now: float) -> void:
 		"offer": _hear_offer(event, now)
 		"chat":
 			var one: Avatar = everyone.get(id)
-			if one: one.say(event.text, event.get("to") != null, session.players.values())
+			if one and event.get("action"): one.say_action(event.text, session.players.values())
+			elif one: one.say(event.text, event.get("to") != null, session.players.values())
 		"typing": if others.has(id): others[id].is_typing = event.on
 		"ghost": player.be_ghost(event.hidden, event.flying)
 		"correct": _correct(event)

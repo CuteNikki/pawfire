@@ -34,7 +34,7 @@ class_name Protocol
 #   snowball, throw { from, velocity: { x, y, z } }, splat { to }
 #   sit-down { table, seat, game }, get-up, play { move, at: how many moves there were before }, give-up, next-game { game }
 #   ping, respawn
-#   chat { text, to? }, party-chat { text }, friend-chat { to: the friendship's id, text }
+#   chat { text, to?, action?: whether it's what they do, never with `to` }, party-chat { text }, friend-chat { to: the friendship's id, text }
 #   ghost { hidden?, flying? }, go-to { to }, bring { who }, look-into { report }, announce { text }
 #
 # What the server sends:
@@ -56,7 +56,7 @@ class_name Protocol
 #   fire { fire, lit }, table { table, state }, played { table, move, until }
 #   snowball { id, on }: one's own only comes back if they couldn't, throw { id, from, velocity }, splat { id, to }
 #   offer { id, to }: only the two of them hear about it
-#   chat { id, name, text, to? }: with `to` it's a whisper, which also goes back to the one who sent it
+#   chat { id, name, text, to?, action? }: with `to` it's a whisper, which also goes back to the one who sent it
 #   whisper-closed { to }, friend-chat { friend, name: always the friend's, text, sent }, friend-missed { friend, why: "away" or
 #       "closed" }
 #   friends { news }, party { party, invites, news }, party-chat { id, name, text }

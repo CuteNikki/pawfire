@@ -24,6 +24,7 @@ func run() -> void:
 	is_equal(ada.players[bee.you].look, bee.look, "what the other one looks like")
 	is_equal([ada.camp.about.code, ada.camp.mayChange, ada.tables.size()], [null, true, 4], "everyone's camp")
 	await talk()
+	await do_things()
 	await change_the_sky()
 	await move_and_dance()
 	await play_a_game()
@@ -111,6 +112,11 @@ func talk() -> void:
 	ada.measure_delay()
 	await until(func() -> bool: return ada.delay() >= 0, "how long an answer takes")
 	is_true(ada.delay() < 500, "which isn't long")
+
+func do_things() -> void:
+	ada.say_action("waves at @bee")
+	await until(func() -> bool: return bee.chat.lines[-1].tone == "action", "sees what she does")
+	is_equal([last_line(bee), last_line(ada)], ["Ada waves at @Bee", "Ada waves at @Bee"], "with her name in it")
 
 func change_the_sky() -> void:
 	var wanted := []

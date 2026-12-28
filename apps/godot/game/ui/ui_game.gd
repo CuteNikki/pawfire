@@ -138,6 +138,8 @@ func announce(_text: String) -> void: pass
 func write(_on: bool, _player: String) -> void: pass
 func say(_text: String) -> void: pass
 func whisper(_text: String, _player: String) -> void: pass
+# What the player does, for everyone to read
+func say_action(_text: String) -> void: pass
 func say_to_friend(_text: String, _friend: String) -> void: pass
 func say_to_party(_text: String) -> void: pass
 # Something that only the player reads

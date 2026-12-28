@@ -600,7 +600,8 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			var why := "isn't playing right now" if event.why == "away" else "doesn't take whispers right now"
 			chat.add_about(chat.who_is(event.friend, called), "{name} %s, so they didn't get that" % why, "error")
 		"chat":
-			if not event.has("to"): chat.add(chat.who_is(event.id, event.name), "", "", event.text)
+			if event.get("action"): chat.add_action(chat.who_is(event.id, event.name), event.text)
+			elif not event.has("to"): chat.add(chat.who_is(event.id, event.name), "", "", event.text)
 			elif event.id == you: chat.add(chat.yourself(), "whispers to " + players.get(event.to, { name = "someone" }).name, "whisper", event.text)
 			else:
 				chat.add(chat.who_is(event.id, event.name), "whispers to you", "whisper", event.text)
@@ -671,7 +672,7 @@ func play_sound_of(event: Dictionary) -> void:
 	var pitch := 1.0
 	match event.type:
 		"chat", "party-chat", "friend-chat":
-			var is_mine: bool = event.sent if event.type == "friend-chat" else event.id == (you if event.type == "chat" else party.get("you", ""))
+			var is_mine: bool = event.sent if event.type == "friend-chat" else event.id == (party.get("you", "") if event.type == "party-chat" else you)
 			if is_mine: sound = &"sent"
 			else:
 				sound = &"party_message" if event.type == "party-chat" else (&"message" if event.type == "chat" and not event.has("to") else &"whisper")
@@ -870,6 +871,8 @@ func change_rule(change: Dictionary) -> void: change_sky({ type = "rule" }.merge
 func write(on: bool, to := "") -> void: typing.write(on, to, ServerClock.here())
 func _tell_typing(on: bool, to: String) -> void: send({ type = "typing", on = on, to = to } if to else { type = "typing", on = on })
 # To everyone, or only to the player with the id `to`
+# What the player does, such as "looks at the stars", for everyone at the camp
+func say_action(text: String) -> void: send({ type = "chat", text = text, action = true })
 func say(text: String, to := "") -> void: send({ type = "chat", text = text, to = to } if to else { type = "chat", text = text })
 # What goes to friends and the party goes through this, as the menu has a connection of its own
 func line_anywhere() -> Connection: return lobby.connection if is_in_menu() else connection

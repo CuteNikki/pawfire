@@ -71,6 +71,7 @@ const COMMANDS: Array[Dictionary] = [
 	{ name = "hug", short = "", needs = "@name", about = "Opens your arms for them, or hugs them back" },
 	{ name = "light", short = "", needs = "", about = "Takes out your lantern or torch, or puts it away" },
 	{ name = "floatie", short = "", needs = "", about = "Puts one on, or takes it off" },
+	{ name = "me", short = "", needs = "looks at the stars", about = "Tells everyone here what you do" },
 	{ name = "snowball", short = "", needs = "", about = "Makes one, or throws it" },
 	{ name = "cook", short = "", needs = "marshmallow, corn", about = "At a fire that burns" },
 	{ name = "map", short = "", needs = "", about = "Shows the island" },
@@ -343,7 +344,7 @@ static func read_volume(to: Dictionary, typed: String) -> Dictionary:
 #   whisper: to, text, which is also what a reply is
 #   emote: emote, and move, which is empty for a mix or anything but a dance
 #   friend, party: action, and to if it's about someone
-#   partychat, announce: text
+#   partychat, announce, me: text
 #   camp: code, or nothing if it's only a question
 #   volume: to, and percent, or null if it's only a question
 #   cook: food
@@ -366,9 +367,9 @@ static func read(line: String, others: Array, circle: Dictionary = NOBODY) -> Di
 	match command.name:
 		"emote": return read_emote(rest)
 		"reply": return { name = "whisper", to = circle.last, text = rest.strip_edges() } if circle.last else { error = "There's nobody to answer" }
-		"announce":
+		"announce", "me":
 			var text := rest.strip_edges()
-			return { name = "announce", text = text } if text else { error = "Write it like this: " + usage_of(command) }
+			return { name = command.name, text = text } if text else { error = "Write it like this: " + usage_of(command) }
 		"time":
 			if not word: return { name = "time", change = {} }
 			var change := read_time(word)

@@ -271,6 +271,10 @@ static func _do(asked: Dictionary) -> void:
 		"snowball": Ui.game.snowball()
 		"cook": Ui.game.cook(asked.food)
 		"invite": _copy_invite()
+		"me":
+			if Ui.game.is_barred("chat"): return
+			if state.ghost.hidden: tell(UNSEEN, "error")
+			else: Ui.game.say_action(Texts.clean_text(asked.text, Protocol.MAX_CHAT_LENGTH))
 		# These need the chat out of their way first
 		"map": Ui.root.menu.open_map.call_deferred()
 		"players": Ui.root.hud.show_players.call_deferred()

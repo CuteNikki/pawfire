@@ -111,9 +111,9 @@ static func reading_time(text: String) -> float: return maxf(SHOWN_LEAST, NOTICE
 func has_bubbles() -> bool: return not _said.is_empty() or _remark != null or _action != null or is_typing
 
 # `parts` are { text, mention }, as Mentions has them
-func say(parts: Array, seconds: float, is_whisper: bool) -> void:
+func say(parts: Array, seconds: float, kind := &"usual") -> void:
 	if _said.size() == MOST: _said.pop_front()
-	_said.append(_bubble(parts, seconds, &"whisper" if is_whisper else &"usual"))
+	_said.append(_bubble(parts, seconds, kind))
 	queue_redraw()
 
 # Something short about what they do, such as what they caught. There's only one, so the next takes its place.

@@ -175,8 +175,12 @@ func serve(event: Dictionary, other: Avatar, now: float) -> void:
 
 # `people` are those whose names stand out in it, { name }
 func say(text: String, is_whisper: bool, people: Array) -> void:
-	tag.say(Mentions.split(text, people), NameTag.reading_time(text), is_whisper)
+	tag.say(Mentions.split(text, people), NameTag.reading_time(text), &"whisper" if is_whisper else &"usual")
 	animal.talk(minf(3.0, 0.6 + text.length() * 0.05))
+
+# What they do in their own words, which isn't something they say. With their name, to tell it apart.
+func say_action(text: String, people: Array) -> void:
+	tag.say(Mentions.action(called, text, people), NameTag.reading_time(text))
 
 # Shows three dots where their next message will be
 var is_typing := false:

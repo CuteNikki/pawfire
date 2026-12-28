@@ -34,6 +34,11 @@ static func split(text: String, people: Array) -> Array[Dictionary]:
 	if done < text.length(): parts.append({ text = text.substr(done), mention = false })
 	return parts
 
+# What someone does, after their name
+static func action(someones: String, text: String, people: Array) -> Array[Dictionary]:
+	var parts: Array[Dictionary] = [{ text = someones, mention = true }, { text = " ", mention = false }]
+	return parts + split(text, people)
+
 # What the game says about someone, with their name wherever the text has `{name}`
 static func with_name(text: String, someones: String) -> Array[Dictionary]:
 	var parts: Array[Dictionary] = []

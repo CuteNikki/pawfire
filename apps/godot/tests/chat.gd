@@ -54,6 +54,8 @@ func field() -> void:
 	is_equal(session.chat.lines.size() - before, Commands.commands_for("", false, false).size(), "a line for each command")
 	for i in 2: session.chat.fail("Twice the same")
 	is_true(session.chat.lines[-2].parts != session.chat.lines[-1].parts, "said once")
+	session.apply({ type = "chat", id = "b", name = "Bee", text = "is {name}", action = true })
+	is_equal(session.chat.lines[-1].parts.map(func(part: Dictionary) -> String: return part.text), ["Bee", " ", "is {name}"], "what someone does stays in their own words")
 	for i in 100: session.chat.add_line("", str(i))
 	is_equal(session.chat.lines.size(), ChatLines.MOST, "no more than it keeps")
 	session.chat.go_along()
