@@ -16,6 +16,8 @@ const NEXT := 0.12
 const PUSHED := 0.6
 # How much of what's shown of a list goes by with one step, where there's nothing to pick in it
 const SCROLLED := 0.3
+# How many of these it takes to go all the way along a slider while a direction is held, if it has more steps than that
+const SLIDES := 40
 # How much worse it is to be off to the side than to be further away
 const ASIDE := 3.0
 
@@ -126,16 +128,20 @@ func _change_tab(layer: Control, step: int) -> void:
 		next.grab_focus()
 		return
 
-func _move(layer: Control, way: Vector2) -> void:
+func _move(layer: Control, way: Vector2, goes_on := false) -> void:
 	var focused := _focused(layer)
 	if focused is HSlider and way.x:
-		focused.value += focused.step * way.x
+		focused.value += slides(focused, goes_on) * way.x
 		if focused is UiSlider: focused.let_go.emit(focused.value)
 		return
 	var controls := _find(layer, func(one: Node) -> bool: return one.focus_mode == Control.FOCUS_ALL and not (one is Button and one.disabled) and not one is ScrollBar and not one is ScrollContainer, [])
 	var next: Control = nearest(focused, controls, way) if focused else (controls[0] if controls else null)
 	if next: next.grab_focus()
 	if way.y and (not next or next == focused): _scroll(layer, way.y)
+
+# How far a slider goes at once: a single step for each press, and more of them while it's held
+static func slides(slider: Range, goes_on: bool) -> float:
+	return maxf(slider.step, snappedf((slider.max_value - slider.min_value) / SLIDES, slider.step)) if goes_on else slider.step
 
 func _scroll(layer: Control, way: float) -> void:
 	for scroll: ScrollContainer in _find(layer, func(one: Node) -> bool: return one is ScrollContainer, []): scroll.scroll_vertical += roundi(way * scroll.size.y * SCROLLED)
@@ -186,7 +192,7 @@ func _process(seconds: float) -> void:
 	_wait -= seconds
 	if _way == before and _wait > 0: return
 	_wait = NEXT if _way == before else FIRST
-	_move(layer, _way)
+	_move(layer, _way, _way == before)
 
 func _pointed() -> Vector2:
 	for button in WAYS: if Pad.held.get(button, false): return WAYS[button]

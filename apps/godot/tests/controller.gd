@@ -25,9 +25,19 @@ func _push(which: int, axis: JoyAxis, by: float) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+func _slides() -> void:
+	var slider := HSlider.new()
+	slider.max_value = 360
+	is_equal([PadInput.slides(slider, false), PadInput.slides(slider, true)], [1, 9], "through all colors in a few seconds, or one at a time")
+	slider.max_value = 100
+	slider.step = 5
+	is_equal([PadInput.slides(slider, false), PadInput.slides(slider, true)], [5, 5], "a few steps are never skipped")
+	slider.free()
+
 func run() -> void:
 	var game := Game.new()
 	Ui.game = game
+	_slides()
 	var ui := GameUi.new()
 	root.add_child(ui)
 	await process_frame
