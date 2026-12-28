@@ -17,6 +17,10 @@ const SEEN: Array[float] = [0.9, 0.8, 0.6]
 # Hoods begin this far around, in degrees, and a bow is in front of everything up to there
 const HOOD := 85.0
 const BOW := 60.0
+# From how far around on something is behind, in degrees
+const BEHIND := 115.0
+# What has a hood, which is on the collar of a cape
+const HOODS: Array[String] = ["raincoat", "hoodie", "dragon"]
 
 var known: Dictionary[String, Variant] = {}
 
@@ -28,6 +32,27 @@ func run() -> void:
 	for back: String in ["none", "cape"]: for clothes: String in Looks.CLOTHES:
 		if clothes == "none" and back == "none": continue
 		for neck: String in Looks.NECKWEAR: if neck != "none": _look_at(clothes, neck, back)
+	for clothes: String in Looks.CLOTHES: if clothes != "none" and clothes not in HOODS: for neck: String in ["none", "bow"]: _collar_of_cape(clothes, neck)
+
+# Without a band over it, all of the collar of a cape is seen from behind
+func _collar_of_cape(clothes: String, neck: String) -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0)).merged({ clothes = clothes, neck = neck, back = "cape" }, true)
+	var animal := Animal.new(look, 0)
+	var out: Vector3 = animal._mesh.get_instance_shader_parameter(&"back_out")
+	for level in LEVELS:
+		var cape: CharacterPart = load(CharacterShapes.FOLDER + "back-cape-%d.res" % level)
+		var worn: CharacterPart = load(CharacterShapes.FOLDER + "clothes-%s-%d.res" % [clothes, level])
+		var collar := PackedVector3Array()
+		for corner in cape.index(): collar.append(cape.positions[corner] + _on_back(cape.positions[corner], out))
+		var over := PackedVector3Array()
+		for corner in worn.index(): over.append(worn.positions[corner])
+		var shares := _seen_of(_faces(collar), _faces(over), false)
+		var pieces := 0
+		for i in ANGLES:
+			var angle := absf(rad_to_deg(angle_difference(0.0, i * TAU / ANGLES)))
+			if angle > BEHIND and shares[i] < SEEN[level]: pieces += 1
+		is_true(pieces == 0, "a cape over %s with neck %s at level %d has a collar in pieces at %d angles: %s" % [clothes, neck, level, pieces, shares.map(func(one: float) -> int: return roundi(one * 100.0))])
+	animal.free()
 
 func _look_at(clothes: String, neck: String, back: String) -> void:
 	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0)).merged({ clothes = clothes, neck = neck, back = back }, true)
@@ -100,4 +125,5 @@ func _on_neck(rest: Vector3, out: float) -> Vector3:
 func _on_back(rest: Vector3, out: Vector3) -> Vector3:
 	var behind := smoothstep(0.0, known.BACK_BEHIND, -rest.z)
 	if out.x == 0.0: behind *= 1.0 - smoothstep(known.COLLAR.x, known.COLLAR.y, rest.y)
-	return (rest - known.BACK_MIDDLE as Vector3).normalized() * lerpf(out.x, out.y, behind)
+	var chest := -out.x * smoothstep(known.CLASP.x, known.CLASP.y, absf(rest.x)) if out.x < 0.0 else out.x
+	return (rest - known.BACK_MIDDLE as Vector3).normalized() * lerpf(chest, out.y, behind)

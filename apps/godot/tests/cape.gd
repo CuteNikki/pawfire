@@ -1,5 +1,5 @@
 extends "res://tests/checks.gd"
-# Whether arms stay in front of a cape, whatever they do. That's done where it's drawn, so this does the same as `on_back` and
+# Whether arms and short tails stay in front of a cape, whatever they do. That's done where it's drawn, so this does the same as `on_back` and
 # `cloth_moved` in loose_ends.gdshaderinc without any wind, with the numbers from there.
 
 const SHADER := "res://game/characters/loose_ends.gdshaderinc"
@@ -8,6 +8,11 @@ const JOINTS := 4
 # Arms and their sleeves, as joints of the shapes
 const ARMS: Array[int] = [2, 3, 14, 15, 16, 17, 18, 19, 20, 21]
 const CLOTHES: Array[String] = ["none", "sweater", "raincoat", "robe", "coat"]
+# The same for tails, with whose clothes and in what that's looked at
+const TAILS: Array[int] = [7]
+const WITH_TAILS: Array[String] = ["none", "pinafore"]
+const MOVES: Array[StringName] = [&"walk", &"run", &"jump", &"fall", &"sit", &"dance"]
+const TAIL_OUT := 0.004
 # How far an arm may be out at the back of a cape at each level, and how far that's looked for, in metres
 const OUT: Array[float] = [0.006, 0.0, 0.015]
 const DEEP := 0.5
@@ -41,7 +46,7 @@ func run() -> void:
 		known[found.get_string(1)] = number.execute()
 	for clothes in CLOTHES:
 		var all: Array[Shapes] = []
-		for level in LEVELS: all.append(_shapes(clothes, level))
+		for level in LEVELS: all.append(_shapes("cat", clothes, level, ARMS))
 		for named: StringName in EveryWay.sets(): for style in Poses.ways_of(named).size(): _goes(EveryWay.new({ back = "cape", clothes = clothes }).does(named, style), all)
 		for i in LEVELS.size():
 			var what := "%s-%d" % [clothes, LEVELS[i]]
@@ -49,15 +54,22 @@ func run() -> void:
 			is_true(all[i].worst < OUT[LEVELS[i]], "with %s an arm is %.1f cm out of the cape: %s" % [what, all[i].worst * 100.0, all[i].how])
 			is_true(all[i].moved < MOST_MOVED, "with %s the cape is pulled %.1f cm" % [what, all[i].moved * 100.0])
 
-func _shapes(clothes: String, level: int) -> Shapes:
+	for species in Animal.SHORT_TAILS: for clothes in WITH_TAILS:
+		var all: Array[Shapes] = [_shapes(species, clothes, 0, TAILS)]
+		for named in MOVES: for style in Poses.ways_of(named).size(): _goes(EveryWay.new({ species = species, back = "cape", clothes = clothes }).does(named, style), all)
+		print("  %s with %s: %.1f cm at most, %s" % [species, clothes, all[0].worst * 100.0, all[0].how])
+		is_true(all[0].worst < TAIL_OUT, "the tail of a %s with %s is %.1f cm out of the cape: %s" % [species, clothes, all[0].worst * 100.0, all[0].how])
+		is_true(all[0].moved < MOST_MOVED, "the tail of a %s with %s pulls the cape %.1f cm" % [species, clothes, all[0].moved * 100.0])
+
+func _shapes(species: String, clothes: String, level: int, joints: Array[int]) -> Shapes:
 	var all := Shapes.new()
 	all.cape = load(CharacterShapes.FOLDER + "back-cape-%d.res" % level)
 	var index := all.cape.index()
 	for i in range(0, index.size(), 3): if range(i, i + 3).all(func(k: int) -> bool: return all.cape.rounds[index[k] * 4 + 3] > BELOW_COLLAR): all.index.append_array(index.slice(i, i + 3))
-	for file: String in ["cat-body"] + ([] if clothes == "none" else ["clothes-" + clothes]):
+	for file: String in [species + "-body"] + ([] if clothes == "none" else ["clothes-" + clothes]):
 		var part: CharacterPart = load(CharacterShapes.FOLDER + "%s-%d.res" % [file, level])
 		var corners: Dictionary[int, bool] = {}
-		for corner in part.index(clothes) if clothes in part.under_corners else part.index(): if part.joints[corner * JOINTS] in ARMS: corners[corner] = true
+		for corner in part.index(clothes) if clothes in part.under_corners else part.index(): if part.joints[corner * JOINTS] in joints: corners[corner] = true
 		var some := PackedInt32Array()
 		for corner in corners: if corner % SOME == 0 or level: some.append(corner)
 		all.arms.append(part)
@@ -124,6 +136,8 @@ func _on_back(at: Vector3, facing: Vector3, rest: Vector3, down: float, animal: 
 	var thick: float = animal._mesh.get_instance_shader_parameter(&"left_shoulder").w
 	var far := -INF
 	for i: int in [0, 1, 3, 4]: far = maxf(far, _behind_half(at, way, arms[i], arms[i + 1], thick))
+	var tail := animal._tail_shown
+	if tail.w > 0.0: far = maxf(far, _behind_half(at, way, Vector3(tail.x, tail.y, tail.z), Vector3(tail.x, tail.y, tail.z), tail.w))
 	far += (known.CAPE_THICK.x + known.CAPE_THICK.y * maxf(far, 0.0)) * smoothstep(-known.CAPE_OUTSIDE, known.CAPE_OUTSIDE, facing.dot(way))
 	far = maxf(far, 0.0) * smoothstep(known.CAPE_FREE.x, known.CAPE_FREE.y, down)
 	return [at, at + way * far + Vector3.UP * far * known.CAPE_RISES]
