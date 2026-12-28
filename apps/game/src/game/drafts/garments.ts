@@ -595,17 +595,19 @@ export function addDrafts(tools: Tools) {
     const robe = keep(whole, (x, y, z) => (z > 0 ? (y - 0.374 - abs(x)) * 0.7 : -1));
     /** Its collar's middle line on one side, from the neck down across the chest into the sash. */
     const lineOf = (side: number): Vector[] => [
-      [side * -0.03, 0.487, -0.14],
-      [side * 0.1, 0.489, -0.09],
+      [side * -0.006, 0.487, -0.142],
+      [side * 0.055, 0.487, -0.13],
+      [side * 0.107, 0.487, -0.085],
       [side * 0.137, 0.486, 0],
       [side * 0.105, 0.462, 0.1],
       [side * 0.06, 0.418, 0.15],
       [side * 0.012, 0.36, 0.17],
       [side * -0.034, 0.3, 0.18],
     ];
+    /** Behind the neck both halves lie at the same height, so that they look like one. */
     const collarOf = (side: number, by: number) =>
       band(
-        grow(whole, by),
+        (x, y, z) => whole(x, y, z) - by * smooth(z, -0.12, 0.05) - (by && 0.0006),
         lineOf(side).map((spot) => new THREE.Vector3(...spot)),
         { half: 0.0185, thick: 0.008, sink: 0.012 },
       );
