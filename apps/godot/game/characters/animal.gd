@@ -1402,6 +1402,11 @@ static func _elbow(paw: Vector3, bend: Vector3) -> Vector3:
 	return paw.normalized() * (paw.length() - WRIST_TO_PAW) / 2.0 + bend * 2.0
 
 
+## Where an arm is, `along` of the way from the shoulder at 0 to the wrist at 1, seen from its shoulder.
+static func _along_arm(elbow: Vector3, wrist: Vector3, along: float) -> Vector3:
+	return elbow * 2.0 * along * (1.0 - along) + wrist * along * along
+
+
 func _update_face(state: State, seconds: float) -> void:
 	_talking -= seconds
 	var eyes := _beat.eyes

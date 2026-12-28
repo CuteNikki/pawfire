@@ -101,6 +101,7 @@ func _initialize() -> void:
 		made.positions = snapped_to(part(from.position).to_vector3_array(), FINE)
 		made.normals = snapped_to(normals, ROUGH)
 		made.own = halves(own)
+		made.rounds = part(from.round)
 		made.joints = part(from.joints).to_int32_array()
 		made.weights = part(from.weights).to_float32_array()
 		bendable(made)

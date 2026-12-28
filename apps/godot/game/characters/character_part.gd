@@ -7,6 +7,8 @@ var positions: PackedVector3Array
 var normals: PackedVector3Array
 ## What only its paint knows: see `character.gdshader`.
 var own: PackedByteArray
+## How round it is at each corner, for the line around it: see `outline.gdshader`. Four numbers each: that, how much it's knitted, how far strips of ink are brought forward, and nothing.
+var rounds: PackedByteArray
 ## Four joints for each corner, and how much each of them has to say.
 var joints: PackedInt32Array
 var weights: PackedFloat32Array
@@ -19,7 +21,7 @@ var _steps: Dictionary[String, PackedInt32Array]
 ## All of it in one piece, for files that are half as big as Godot's own: how much it is, and then that, packed.
 @export var packed: PackedByteArray:
 	get:
-		var all := var_to_bytes([positions, normals, own, joints, weights, under_corners, _steps])
+		var all := var_to_bytes([positions, normals, own, joints, weights, under_corners, _steps, rounds])
 		var piece := PackedByteArray([0, 0, 0, 0])
 		piece.encode_u32(0, all.size())
 		return piece + all.compress(FileAccess.COMPRESSION_ZSTD)
@@ -32,6 +34,7 @@ var _steps: Dictionary[String, PackedInt32Array]
 		weights = all[4]
 		under_corners = all[5]
 		_steps = all[6]
+		rounds = all[7]
 
 
 ## Its triangles, or those that can still be seen under something, for corners that begin at `from`.

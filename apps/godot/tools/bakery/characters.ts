@@ -16,6 +16,7 @@ const shapes = await import(`${GAME}/cat-shapes.ts`);
 const wardrobe = await import(`${GAME}/wardrobe.ts`);
 const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
 const { seenOf, slim } = await import('./slim.ts');
+const { roundOf, ROUNDEST } = await import('./line.ts');
 type Field = (x: number, y: number, z: number) => number;
 type Levels = Record<number, number>;
 /** How far off the shapes of each level are at most, in metres: less than a pixel from where on they're shown. */
@@ -29,8 +30,12 @@ const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1050], hat: [5700
 const COARSER = 1.04;
 /** How deep what's sewn on has to be inside of the cloth to be left out, in metres. */
 const SEWN_IN = 0.004;
-/** How deep something has to be inside of something else to be left out, in metres. */
+/**
+ * How deep something has to be inside of something else to be left out, in metres, and for fur under cloth at each level: rough shapes
+ * would come through each other.
+ */
 const DEEP = 0.012;
+const DEEP_AT = [DEEP, 0.006, 0.001];
 
 /** The number of a piece for a hat that lies so close to the head that its line would sink into it: see outline.gdshader. */
 const CLOSE_HAT = 9;
@@ -108,25 +113,44 @@ function withRings(part: any) {
 }
 
 /** Which corners aren't worth drawing: whether that's so by where one is, what it's a piece of, and whether it can move by itself. */
-type Hides = (spot: [number, number, number], piece: number, isLoose: boolean) => boolean;
+type Hides = (spot: [number, number, number], piece: number, isLoose: boolean, level: number) => boolean;
+/** How cloth is dyed that has ribs, tufts or a thin edge in its shape, by what it's on. Each of them would have a line of its own. */
+const KNITTED: Record<string, number[]> = { 'hat-beanie': [5], 'hat-santa': [2], 'hat-frog': [5], 'clothes-sweater': [6] };
+/** How far strips of ink are brought forward at each level, as a share of the most: rough shapes would cut through them. */
+const STRIPS_NEARER = [0, 0.4, 1];
+/** From where on a knitted part faces down enough to be its lower edge, which does have a line, and how softly that begins. */
+const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
+const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
 /** `hides` says what's never seen, and `under` what isn't with each of the things worn over it. */
 async function save(name: string, parts: any[], hides: Hides = () => false, under: Record<string, Hides> = {}, levels = LEVELS) {
   const shape = joinParts(parts, 0);
   const numbers = (key: string) => shape.getAttribute(key).array;
   const [piece, fold, position, joints, weights] = ['piece', 'fold', 'position', 'skinIndex', 'skinWeight'].map(numbers);
   const all = position.length / 3;
-  const hidden = (by: Hides) => Array.from({ length: all }, (_, i) => by([position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], piece[i], joints[i * 4] !== joints[0] || weights[i * 4] < 0.99));
+  const hidden = (by: Hides, level = 0) => Array.from({ length: all }, (_, i) => by([position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], piece[i], joints[i * 4] !== joints[0] || weights[i * 4] < 0.99, level));
   const never = hidden(hides);
   const seen = seenOf(shape.index.array, (i: number) => never[i]!);
   // One after the other: both arms are in the same place before they're bound to their joints
   let from = 0;
+  /** How round it is at each corner, for those that are drawn. */
+  const rounds = new Map<number, number>();
+  const roundThere = (corner: number) => {
+    let known = rounds.get(corner);
+    if (known === undefined) {
+      const part = each.findLast(({ first }) => first <= corner)!;
+      known = part.roundAt(corner - part.first);
+      rounds.set(corner, known);
+    }
+    return known;
+  };
   const each = parts.map((part) => {
     const alone = joinParts([part], 0);
     const first = from;
     from += alone.getAttribute('position').count;
-    return { alone, first, seen: seen.filter((corner: number) => corner >= first && corner < from).map((corner: number) => corner - first) };
+    const [spots, ways] = [alone.getAttribute('position').array, alone.getAttribute('normal').array];
+    const roundAt = roundOf(spots, ways);
+    return { alone, first, roundAt, seen: seen.filter((corner: number) => corner >= first && corner < from).map((corner: number) => corner - first) };
   });
-  const covered = Object.entries(under).map(([by, hide]) => [by, hidden(hide)] as const);
   // The last number of its own is only for fabric, from 0 to 4: which piece it is and how much of a fold it's in go along
   const own = Float32Array.from(numbers('own'));
   const close = name.startsWith('hat-ribbon');
@@ -141,6 +165,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
     // The front of a triangle is on the other side there
     for (let k = 0; k < index.length; k += 3) [index[k + 1], index[k + 2]] = [index[k + 2]!, index[k + 1]!];
     if (i === 0) triangles += index.length / 3;
+    const covered = Object.entries(under).map(([by, hide]) => [by, hidden(hide, i)] as const);
     // Corners are in groups by what they're covered by, for each look to get only those it needs
     const versions = covered.map(([, hides]) => seenOf(index, (corner: number) => hides[corner]!));
     const groups = new Uint32Array(all);
@@ -156,6 +181,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
       position: pack.add(pick(position, 3)),
       normal: pack.add(pick(numbers('normal'), 3)),
       own: pack.add(pick(own, 4)),
+      round: pack.add(Uint8Array.from(used.flatMap((corner) => [(roundThere(corner) / ROUNDEST) * 255, isKnitted(name, own[corner * 4 + 3]!) ? Math.min(1, Math.max(0, 1 + (numbers('normal')[corner * 3 + 1]! + LOWER_EDGE) / SOFT_EDGE)) * 255 : 0, STRIPS_NEARER[i]! * 255, 0]), Math.round)),
       joints: pack.add(Int32Array.from(pick(joints, 4))),
       weights: pack.add(pick(weights, 4)),
       index: pack.add(place(index, used)),
@@ -181,10 +207,10 @@ const deep = (field: Field, by = DEEP): Hides => (spot) => field(...spot) < -by;
 /** What no cloth lets out: fur has to be almost as deep in there as cloth is thick. */
 const underClothes = Object.fromEntries(CLOTHES.filter((kind: string) => kind !== 'none').map((kind: string) => {
   const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
-  return [kind, (([x, y, z], piece) => {
-    if (piece === 1) return arm !== undefined && arm(x, y, z) < -DEEP;
+  return [kind, (([x, y, z], piece, _, level) => {
+    if (piece === 1) return arm !== undefined && arm(x, y, z) < -DEEP_AT[level]!;
     // A tail comes out of it
-    return body(x, y, z) < -DEEP && z > -0.14;
+    return body(x, y, z) < -DEEP_AT[level]! && z > -0.14;
   }) satisfies Hides];
 }));
 /** The skull under a hat, but not the ears, which move. */

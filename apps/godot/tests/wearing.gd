@@ -142,6 +142,7 @@ func is_whole(name: String, part: CharacterPart) -> void:
 	is_true(count > 0 and index.size() > 0 and index.size() % 3 == 0, "%s has no triangles" % name)
 	is_equal([part.normals.size(), part.own.size(), part.joints.size(), part.weights.size()], [count, count * OWN, count * JOINTS, count * JOINTS], "numbers for each corner of %s" % name)
 	is_true(range_of(index) < count, "%s has triangles without corners" % name)
+	is_true(part.rounds.size() == count * CharacterShapes.ROUND_BYTES, "%s: not all corners know how round they are for their line" % name)
 
 func range_of(index: PackedInt32Array) -> int:
 	var most := -1
@@ -272,8 +273,9 @@ func bows() -> void:
 		for at in bow.positions: middle += at / bow.positions.size()
 		var faces := PackedVector3Array()
 		var out := middle.normalized()
-		for i in range(0, bow.index.size(), 3):
-			var corners := bow.index.slice(i, i + 3)
+		var corners_of := bow.index()
+		for i in range(0, corners_of.size(), 3):
+			var corners := corners_of.slice(i, i + 3)
 			if bow.normals[corners[0]].dot(out) > FRONT: for corner in corners: faces.append(bow.positions[corner])
 		var shape := TriangleMesh.new()
 		shape.create_from_faces(faces)
@@ -299,9 +301,10 @@ func cuts(animal: Animal, head: CharacterPart, shape: TriangleMesh) -> bool:
 		if head.joints[i * JOINTS] < EARS: continue
 		at[i] = Vector3.ZERO
 		for j in range(i * JOINTS, (i + 1) * JOINTS): at[i] += turned[head.joints[j]] * head.positions[i] * head.weights[j]
-	for i in head.index.size():
-		var from := head.index[i]
-		var to := head.index[i - i % 3 + (i + 1) % 3]
+	var corners_of := head.index()
+	for i in corners_of.size():
+		var from := corners_of[i]
+		var to := corners_of[i - i % 3 + (i + 1) % 3]
 		if from in at and to in at and shape.intersect_segment(at[from], at[to]): return true
 	return false
 
@@ -376,8 +379,9 @@ func soles_free() -> void:
 # Only a left leg
 func foot_of(body: CharacterPart) -> TriangleMesh:
 	var faces := PackedVector3Array()
-	for i in range(0, body.index.size(), 3):
-		var three := body.index.slice(i, i + 3)
+	var corners_of := body.index()
+	for i in range(0, corners_of.size(), 3):
+		var three := corners_of.slice(i, i + 3)
 		if Array(three).all(func(corner: int) -> bool: return body.joints[corner * JOINTS] == LEFT_LEG): for corner in three: faces.append(body.positions[corner])
 	var foot := TriangleMesh.new()
 	foot.create_from_faces(faces)
@@ -393,7 +397,8 @@ func closes() -> void:
 		for species: String in Looks.SPECIES:
 			var head: CharacterPart = known["%s-bare-%d" % [species, level]]
 			var faces := PackedVector3Array()
-			for corner in head.index: faces.append(head.positions[corner] + up)
+			var corners_of := head.index()
+			for corner in corners_of: faces.append(head.positions[corner] + up)
 			var shape := TriangleMesh.new()
 			shape.create_from_faces(faces)
 			var most := -INF
@@ -430,9 +435,10 @@ func stands_off(name: String, is_arm: bool, heights: Array) -> float:
 # Only an arm of it, which is around the middle there, or only all the rest
 func solid(part: CharacterPart, is_arm: bool) -> TriangleMesh:
 	var faces := PackedVector3Array()
-	for i in range(0, part.index.size(), 3):
-		var joint := part.joints[part.index[i] * JOINTS]
-		if joint in LEFT_ARM if is_arm else joint not in LEFT_ARM + RIGHT_ARM: for k in 3: faces.append(part.positions[part.index[i + k]])
+	var corners_of := part.index()
+	for i in range(0, corners_of.size(), 3):
+		var joint := part.joints[corners_of[i] * JOINTS]
+		if joint in LEFT_ARM if is_arm else joint not in LEFT_ARM + RIGHT_ARM: for k in 3: faces.append(part.positions[corners_of[i + k]])
 	if not faces: return null
 	var shape := TriangleMesh.new()
 	shape.create_from_faces(faces)

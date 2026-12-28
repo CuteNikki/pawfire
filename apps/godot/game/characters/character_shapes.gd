@@ -10,6 +10,7 @@ const KEPT := 48
 const EVERY := 12
 ## Four numbers with half the bits.
 const OWN_BYTES := 8
+const ROUND_BYTES := 4
 
 ## How far around the head a paw holds a hat, from the front, in degrees. It's one to hold on to if it begins no higher than this,
 ## covers the head this far up, both in degrees, and is so thick there, in metres. Paws hold it from below, with their tips at its edge.
@@ -144,6 +145,7 @@ static func _join(key: String) -> ArrayMesh:
 	var positions := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var own := PackedByteArray()
+	var rounds := PackedByteArray()
 	var joints := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var index := PackedInt32Array()
@@ -159,12 +161,14 @@ static func _join(key: String) -> ArrayMesh:
 				positions.append_array(part.positions.slice(first, last))
 				normals.append_array(part.normals.slice(first, last))
 				own.append_array(part.own.slice(first * OWN_BYTES, last * OWN_BYTES))
+				rounds.append_array(part.rounds.slice(first * ROUND_BYTES, last * ROUND_BYTES))
 				joints.append_array(part.joints.slice(first * 4, last * 4))
 				weights.append_array(part.weights.slice(first * 4, last * 4))
 		else:
 			positions.append_array(part.positions)
 			normals.append_array(part.normals)
 			own.append_array(part.own)
+			rounds.append_array(part.rounds)
 			joints.append_array(part.joints)
 			weights.append_array(part.weights)
 	var arrays := []
@@ -174,10 +178,12 @@ static func _join(key: String) -> ArrayMesh:
 	arrays[Mesh.ARRAY_CUSTOM0] = own
 	# Where each corner was before it's bent, for its paint
 	arrays[Mesh.ARRAY_CUSTOM1] = positions.to_byte_array().to_float32_array()
+	arrays[Mesh.ARRAY_CUSTOM2] = rounds
 	arrays[Mesh.ARRAY_BONES] = joints
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = index
 	var mesh := ArrayMesh.new()
-	var custom := (Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	var custom := (Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, custom)
 	return mesh
+
