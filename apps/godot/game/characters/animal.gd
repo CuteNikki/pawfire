@@ -995,6 +995,7 @@ static func _change_shape(node: MeshInstance3D, key: String, wanted: String, now
 ## Who it is, for it to do the same on every screen.
 func set_who(id: String) -> void:
 	_seed = Rounds.seed_of([id])
+	_time = float(_seed % AHEAD)
 	_open_until = 0.0
 
 
