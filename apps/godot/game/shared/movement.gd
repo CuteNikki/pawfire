@@ -141,8 +141,9 @@ static func has_room(land: Land, body: Body, things: Array[Prop]) -> bool:
 	return _is_free(land, body, things) and _can_stand(land, body.x, body.z, body.y, STEP_HEIGHT, 0.0)
 
 
-## How far someone could walk from where `body` is before something is in the way, in metres and at most `length`. `way` is one metre long.
-static func free_way(land: Land, body: Body, way: Vector2, length: float, things: Array[Prop]) -> float:
+## How far someone could walk from where `body` is before something is in the way, in metres and at most `length`. `way` is one metre long,
+## and whoever `floats` swims where it's deep.
+static func free_way(land: Land, body: Body, way: Vector2, length: float, things: Array[Prop], floats := false) -> float:
 	var walks := Body.new()
 	walks.x = body.x
 	walks.y = body.y
@@ -153,10 +154,11 @@ static func free_way(land: Land, body: Body, way: Vector2, length: float, things
 		var next := minf(length, gone + PATH_STEP)
 		var x := body.x + way.x * next
 		var z := body.z + way.y * next
-		if not _can_enter(land, walks, x, z, false): return gone
+		if not _can_enter(land, walks, x, z, floats): return gone
 		walks.x = x
 		walks.z = z
 		walks.y = Surfaces.surface_at(land, x, z, walks.y, PROP_STEP, things).height
+		if floats: walks.y = maxf(walks.y, -FLOAT_DEPTH)
 		if not _is_free(land, walks, things): return gone
 		gone = next
 	return length
