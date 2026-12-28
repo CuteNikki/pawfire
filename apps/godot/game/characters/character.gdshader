@@ -118,7 +118,9 @@ void vertex() {
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
 	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
+	vec4 closer = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, hangs_nearer(spot), 0.0));
 	STEP_OUT;
+	if (piece == NECKWEAR && !IN_SHADOW_PASS) POSITION.z = closer.z / closer.w * POSITION.w;
 }
 
 // 1 where a value is below an edge, softened by a pixel
