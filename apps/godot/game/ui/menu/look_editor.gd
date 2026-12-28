@@ -4,7 +4,7 @@ extends UiView
 
 const OUTFIT := "Outfit"
 # What an outfit is made of, each with options of its own
-const PIECES := { hat = "Hat", glasses = "Glasses", neck = "Neck", clothes = "Clothes", floatie = "Floatie", light = "Light" }
+const PIECES := { hat = "Hat", glasses = "Glasses", face = "Face", neck = "Neck", clothes = "Clothes", back = "Back", floatie = "Floatie", light = "Light" }
 
 var _tab := "Coat"
 var _piece := "hat"
@@ -58,8 +58,13 @@ func _outfit() -> Array:
 			Picks.words("Wearing", LookNames.GLASSES, look.glasses, Ui.game.set_glasses),
 			_swatches("Color", LookNames.CLOTHS, "glassesColor", look.glasses == "none"),
 		]
+		"face": pieces = [
+			Picks.words("Wearing", LookNames.FACES, look.face, Ui.game.set_face),
+			_swatches("Color", LookNames.CLOTHS, "faceColor", look.face == "none"),
+		]
 		"neck": pieces = _cloth("neck", LookNames.NECKS, _changer("neck"), look.neck != "none")
 		"clothes": pieces = _cloth("clothes", LookNames.CLOTHES, Ui.game.set_clothes, look.clothes != "none")
+		"back": pieces = _cloth("back", LookNames.BACKS, Ui.game.set_back, look.back != "none")
 		"floatie": pieces = [_swatches("Color", LookNames.CLOTHS, "floatie")]
 		"light": pieces = [_words("Holding", LookNames.LIGHTS, "light", false, 2), _swatches("Color", LookNames.CLOTHS, "lightColor")]
 	return [Picks.words("Piece", PIECES, _piece, func(piece: String) -> void: _open(OUTFIT, piece)), pieces]
