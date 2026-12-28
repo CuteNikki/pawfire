@@ -4,7 +4,7 @@ extends "res://tests/checks.gd"
 func run() -> void:
 	loudness()
 	field()
-	typed_field()
+	await typed_field()
 	writing()
 
 func loudness() -> void:
@@ -67,7 +67,24 @@ func typed_field() -> void:
 	is_equal([typed.text, typed.caret_column], ["hey", 3], "and comes back the same")
 	typed.shown = ""
 	is_equal(typed.text, "", "gone once it's sent")
+	# All within one frame
+	var heard := []
+	typed.typed.connect(func(text: String) -> void: heard.append(text))
+	typed.gui_input.connect(func(event: InputEventKey) -> void: if event.keycode == KEY_ENTER: heard.append("enter"))
+	typed.grab_focus()
+	for letter in "/me": _press(OS.find_keycode_from_string(letter), letter)
+	_press(KEY_ENTER)
+	is_equal(heard.slice(-2), ["/me", "enter"], "Enter comes after everything that was typed before it")
+	await process_frame
+	is_equal(heard.count("/me"), 1, "which is only told once")
 	typed.free()
+
+func _press(key: Key, letter := "") -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.unicode = letter.unicode_at(0) if letter else 0
+	event.pressed = true
+	root.push_input(event)
 
 func writing() -> void:
 	var told := []

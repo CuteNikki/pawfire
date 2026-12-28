@@ -26,12 +26,15 @@ func _init() -> void:
 	add_to_group(&"fields")
 	if OS.has_feature("web"): virtual_keyboard_enabled = false
 	select_all_on_focus = false
-	text_changed.connect(func(next: String) -> void:
-		shown = next
-		typed.emit(next))
+	text_changed.connect(_tell)
+	# Letters are only told about with the next frame. When that takes a moment, Enter would be about what was there before them, so
+	# keys tell about those first. Nobody else has heard of the key by then, as this is the first to listen.
+	gui_input.connect(func(event: InputEvent) -> void: if event is InputEventKey: _tell(text))
 	text_submitted.connect(func(last: String) -> void:
-		# What was typed right before it only comes afterwards otherwise
-		if last != shown:
-			shown = last
-			typed.emit(last)
+		_tell(last)
 		sent.emit())
+
+func _tell(newest: String) -> void:
+	if newest == shown: return
+	shown = newest
+	typed.emit(newest)
