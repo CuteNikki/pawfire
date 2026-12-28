@@ -38,7 +38,7 @@ func mounted() -> void:
 func close() -> void: UiState.the.change({ &"asking": {} })
 
 func _input(event: InputEvent) -> void:
-	if not UiState.the.asking or not event.is_action_pressed(&"ui_cancel"): return
+	if not UiState.the.asking or not Ui.goes_back(event, self): return
 	get_viewport().set_input_as_handled()
 	close()
 

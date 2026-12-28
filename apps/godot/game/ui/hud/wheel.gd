@@ -1,8 +1,8 @@
 class_name Wheel
 extends Control
 # A wheel to pick from. Hold its key, point and let go. Or tap the key, or use a button that opens it, and click. Or press the
-# numbers. Letting go counts as a left click, so that a group stays open after it. With nothing pointed at, it closes the wheel,
-# and so does a right click.
+# numbers. Letting go counts as a left click, so that a group stays open after it. With nothing pointed at, it closes the wheel.
+# A right click goes back a step: out of a group, or it closes the wheel.
 #
 # Entries are { id, label, icon, is_off: stays where it is, but can't be picked }. Similar things are a group: that and `slices`,
 # which get the wheel to themselves once it's picked.
@@ -105,9 +105,13 @@ func _pick(at: int) -> void:
 	close()
 	picked.emit(one.id)
 
+func _step_back() -> void:
+	if _group: _show({})
+	else: close()
+
 func _pick_middle() -> void:
 	if _group:
-		_show({})
+		_step_back()
 		return
 	close()
 	if middle.has("does"): middle.does.call()
@@ -137,9 +141,7 @@ func _hear_key(event: InputEventKey) -> void:
 		if code == key: let_go()
 		return
 	if event.echo or event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return
-	if code == KEY_ESCAPE:
-		if _group: _show({})
-		else: close()
+	if code == KEY_ESCAPE: _step_back()
 	elif code >= KEY_1 and code <= KEY_9:
 		# The key can go now, and it stays open for the next number
 		is_held = false
@@ -169,7 +171,7 @@ func _hear_mouse(event: InputEventMouse) -> void:
 			return
 		_point(-1 if way.length() < INNER or has_cursor and way.length() > RIM + GAP else _slice_at(way))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		if event.pressed: close()
+		if event.pressed: _step_back()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not has_cursor:
 			if not event.pressed: return
@@ -196,8 +198,8 @@ func _process(_seconds: float) -> void:
 
 func press_pad(button: StringName) -> void:
 	if button == &"south": _pick(_pointed)
-	elif button == &"east" and _group: _show({})
-	elif button in [&"east", &"menu"]: close()
+	elif button == &"east": _step_back()
+	elif button == &"menu": close()
 
 # --- What it looks like
 

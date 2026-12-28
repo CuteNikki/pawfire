@@ -90,7 +90,7 @@ func open_map() -> void:
 func _input(event: InputEvent) -> void:
 	if UiPopover.opened or UiState.the.asking: return
 	var typing := get_viewport().gui_get_focus_owner() is LineEdit
-	if event.is_action_pressed(&"ui_cancel") and page != &"":
+	if page != &"" and Ui.goes_back(event, self):
 		get_viewport().set_input_as_handled()
 		back()
 	elif event is InputEventKey and event.pressed and not event.echo and not typing and page in [&"list", &"map"] and Keys.code_of(event) == Keys.of(&"map"):

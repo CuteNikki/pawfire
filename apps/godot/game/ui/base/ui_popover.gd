@@ -72,7 +72,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed: close()
 
 func _input(event: InputEvent) -> void:
-	if not event.is_action_pressed(&"ui_cancel"): return
+	if not Ui.goes_back(event, self): return
 	get_viewport().set_input_as_handled()
 	close()
 

@@ -29,7 +29,9 @@ func _pick(action: StringName, news: String) -> void:
 # Before anything else hears about it, such as the menu, which Escape closes
 func _input(event: InputEvent) -> void:
 	if not _picking: return
-	if event is InputEventMouseButton and event.pressed: _pick(&"", HOW)
+	if event is InputEventMouseButton and event.pressed:
+		_pick(&"", HOW)
+		if event.button_index == MOUSE_BUTTON_RIGHT: get_viewport().set_input_as_handled()
 	if not event is InputEventKey: return
 	get_viewport().set_input_as_handled()
 	if not event.pressed or event.echo: return

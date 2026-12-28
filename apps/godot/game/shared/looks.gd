@@ -6,19 +6,25 @@ class_name Looks
 const VERSION := 4
 
 const SPECIES: Array[String] = ["cat", "dog", "fox", "bunny", "bear", "redPanda", "raccoon", "monkey", "mouse", "otter", "deer", "sheep", "axolotl"]
-const COATS: Array[String] = ["snow", "cream", "honey", "ginger", "rose", "cinnamon", "cocoa", "smoke", "slate", "midnight"]
+const COAT_COLORS := { snow = "#fbf6ee", cream = "#f3dcb8", honey = "#e5b36c", ginger = "#ea8f48", rose = "#eeb0b4", cinnamon = "#b8693f", cocoa = "#7b5142", smoke = "#a9adb8", slate = "#6b7183", midnight = "#413d50" }
+# The other ones there are to pick, next to those that the player makes
+const MORE_COATS: Array[String] = ["#f4b183", "#99472f", "#5b3a30", "#25222c", "#9cc3e0", "#a9d8b8", "#c3aede", "#f08bb4", "#f5e08a"]
 const PATTERNS: Array[String] = ["plain", "socks", "tabby", "flame", "patches", "points", "mittens", "mask"]
-const EYES: Array[String] = ["ink", "amber", "leaf", "sea", "violet", "berry"]
-const NOSES: Array[String] = ["pink", "coral", "mauve", "cocoa", "ink"]
+const EYE_COLORS := { ink = "#4a3540", amber = "#d98a2b", leaf = "#6a9f45", sea = "#3f8fc4", violet = "#8d6bc9", berry = "#c4517a" }
+const MORE_EYES: Array[String] = ["#e9b93c", "#b55a34", "#8c7a3a", "#2f8f6b", "#62c2a4", "#6db7ea", "#35508f", "#b49be8", "#ec7fa5", "#c23b3f", "#7b4a35", "#8f9bab", "#26222b"]
+const NOSE_COLORS := { pink = "#e58a94", coral = "#d9635c", mauve = "#a8708c", cocoa = "#7a4a3c", ink = "#3a2a33" }
+const MORE_NOSES: Array[String] = ["#f0a987", "#c4517a", "#6b7183", "#1f1a22"]
 const EYE_SHAPES: Array[String] = ["round", "almond", "dreamy", "button", "slit", "sparkly"]
 const LASHES: Array[String] = ["none", "short", "long"]
 const BROWS: Array[String] = ["none", "dots", "lines", "thick", "bushy", "arched", "worried", "cross", "raised", "notched", "wavy"]
 const MOUTHS: Array[String] = ["cat", "smile", "fang", "smirk", "tiny", "tongue", "fangs", "grin", "underbite", "blep", "wobbly", "pout"]
 const CHEEKS: Array[String] = ["none", "blush", "rosy", "freckles", "hearts", "lines"]
-const BLUSHES: Array[String] = ["pink", "peach", "berry", "lilac"]
+const BLUSH_COLORS := { pink = "#f0696e", peach = "#f58a4e", berry = "#d14b86", lilac = "#a06fd0" }
+const MORE_BLUSHES: Array[String] = ["#f7a3b5", "#e0483f", "#f0b23c", "#6cc5a1", "#6bb3e6"]
 const WHISKERS: Array[String] = ["none", "short", "long", "curly", "droopy", "dots"]
 const NECKWEAR: Array[String] = ["none", "collar", "bandana", "scarf", "bow"]
-const CLOTHS: Array[String] = ["cherry", "pumpkin", "sun", "pine", "lagoon", "denim", "plum", "petal", "chalk", "coal"]
+const CLOTH_COLORS := { cherry = "#d14b4b", pumpkin = "#e8833a", sun = "#f2c14e", pine = "#4f8a5b", lagoon = "#4aa3a0", denim = "#4d75b3", plum = "#8a5a9e", petal = "#ee9dae", chalk = "#f5efe4", coal = "#46414b" }
+const MORE_CLOTHS: Array[String] = ["#7d2f3d", "#a8553a", "#a5c14a", "#a6dcc0", "#8fc3ea", "#2e3f69", "#b9a2dc", "#c8447c", "#7a523f"]
 const CLOTH_PATTERNS: Array[String] = ["plain", "stripes", "dots"]
 const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom", "party", "crown", "witch", "antennae", "sprout", "ribbon", "tiara",
 	"bucket", "headphones", "earmuffs", "chef"]
@@ -31,51 +37,52 @@ const CLOTHES: Array[String] = ["none", "shirt", "sweater", "raincoat", "overall
 const BACKS: Array[String] = ["none", "backpack", "wings", "cape"]
 const LIGHTS: Array[String] = ["lantern", "torch"]
 
+# What there is for every part. Those with a color have it for each name there is, and take any other as well: see `is_own_color`.
 const OPTIONS := {
 	species = SPECIES,
-	coat = COATS,
+	coat = COAT_COLORS,
 	pattern = PATTERNS,
 	# The color of the pattern
-	mark = COATS,
-	eyes = EYES,
+	mark = COAT_COLORS,
+	eyes = EYE_COLORS,
 	# The color of the eye on its left, which is the same for most cats
-	otherEye = EYES,
+	otherEye = EYE_COLORS,
 	eyeShape = EYE_SHAPES,
 	lashes = LASHES,
 	brows = BROWS,
-	nose = NOSES,
+	nose = NOSE_COLORS,
 	mouth = MOUTHS,
 	# The color of the soft parts under the paws and in the ears
-	beans = NOSES,
+	beans = NOSE_COLORS,
 	cheeks = CHEEKS,
-	blush = BLUSHES,
+	blush = BLUSH_COLORS,
 	whiskers = WHISKERS,
 	neck = NECKWEAR,
-	neckColor = CLOTHS,
+	neckColor = CLOTH_COLORS,
 	neckPattern = CLOTH_PATTERNS,
 	# The color of what's printed on it
-	neckMark = CLOTHS,
+	neckMark = CLOTH_COLORS,
 	hat = HATS,
-	hatColor = CLOTHS,
+	hatColor = CLOTH_COLORS,
 	hatPattern = CLOTH_PATTERNS,
-	hatMark = CLOTHS,
+	hatMark = CLOTH_COLORS,
 	glasses = GLASSES,
-	glassesColor = CLOTHS,
+	glassesColor = CLOTH_COLORS,
 	face = FACES,
-	faceColor = CLOTHS,
+	faceColor = CLOTH_COLORS,
 	clothes = CLOTHES,
-	clothesColor = CLOTHS,
+	clothesColor = CLOTH_COLORS,
 	clothesPattern = CLOTH_PATTERNS,
-	clothesMark = CLOTHS,
+	clothesMark = CLOTH_COLORS,
 	back = BACKS,
-	backColor = CLOTHS,
+	backColor = CLOTH_COLORS,
 	backPattern = CLOTH_PATTERNS,
-	backMark = CLOTHS,
+	backMark = CLOTH_COLORS,
 	# The color of the floatie they get when they take one
-	floatie = CLOTHS,
+	floatie = CLOTH_COLORS,
 	# What they hold when they want some light
 	light = LIGHTS,
-	lightColor = CLOTHS,
+	lightColor = CLOTH_COLORS,
 }
 
 # The fur most of them have, until the player picks something else. Every part, or it would keep that of the animal before.
@@ -205,13 +212,38 @@ const OLDER := {
 	clothes = { pinafore = "overalls", hoodie = "sweater", pyjamas = "shirt", vest = "none", robe = "none", dragon = "overalls", sailor = "shirt", coat = "raincoat" },
 }
 
+static var _own_color := RegEx.create_from_string("^#[\\da-f]{6}\\z")
+# A color that has no name here: `#` and six small hexadecimal digits
+static func is_own_color(value: Variant) -> bool: return value is String and _own_color.search(value) != null
+
+# The color itself, for one with a name or any other
+static func color_of(colors: Dictionary, value: String) -> Color: return Color(value if value.begins_with("#") else colors[value])
+
+static func _knows(part: String, value: Variant) -> bool: return value is String and (value in OPTIONS[part] or OPTIONS[part] is Dictionary and is_own_color(value))
+static func _first(part: String) -> String: return OPTIONS[part].keys()[0] if OPTIONS[part] is Dictionary else OPTIONS[part][0]
+
+# The one with a name that's closest to another color
+static func closest(colors: Dictionary, color: String) -> String:
+	var parts := func(one: String) -> Array: return [1, 3, 5].map(func(at: int) -> int: return one.substr(at, 2).hex_to_int())
+	var wanted: Array = parts.call(color)
+	var found := ""
+	var nearest := INF
+	for name: String in colors:
+		var away := 0.0
+		var its: Array = parts.call(colors[name])
+		for i in 3: away += (its[i] - wanted[i]) ** 2
+		if away < nearest:
+			nearest = away
+			found = name
+	return found
+
 # A look that another version of the game made, as far as this one knows it: without anything that only comes later, and with what
 # there wasn't yet. Everything that a server says goes through this, see `read_looks`.
 static func known_look(value: Dictionary) -> Dictionary:
 	var look := {}
 	for part: String in OPTIONS:
 		var picked: Variant = value.get(part)
-		look[part] = picked if picked is String and picked in OPTIONS[part] else LATER.get(part, OPTIONS[part][0])
+		look[part] = picked if _knows(part, picked) else LATER.get(part, _first(part))
 	return look
 
 # Has every look in what a server says be one that can be drawn
@@ -232,6 +264,7 @@ static func parse_look(value: Variant) -> Dictionary:
 static func older_look(look: Dictionary) -> Dictionary:
 	var older := look.duplicate()
 	for part: String in OLDER: older[part] = OLDER[part].get(look[part], look[part])
+	for part: String in OPTIONS: if OPTIONS[part] is Dictionary and is_own_color(look[part]): older[part] = closest(OPTIONS[part], look[part])
 	return older
 
 # Whether two cats look just the same
@@ -290,16 +323,22 @@ static func fitting(look: Dictionary, kept := "face") -> Dictionary:
 	if no_hat: off.hat = "none"
 	return look.merged(off, true)
 
+static var ALL_COATS: Array = COAT_COLORS.keys() + MORE_COATS
+static var ALL_EYES: Array = EYE_COLORS.keys() + MORE_EYES
+static var ALL_NOSES: Array = NOSE_COLORS.keys() + MORE_NOSES
+static var ALL_BLUSHES: Array = BLUSH_COLORS.keys() + MORE_BLUSHES
+static var ALL_CLOTHS: Array = CLOTH_COLORS.keys() + MORE_CLOTHS
+
 # A surprise, with a pattern that can be told from the coat. `random` gives a number from 0 up to 1.
 static func random_look(random: Callable = randf) -> Dictionary:
 	var pick := func(options: Array) -> String: return options[floori(random.call() * options.size())]
 	var others := func(options: Array, but: String) -> Array: return options.filter(func(one: String) -> bool: return one != but)
-	var coat: String = pick.call(COATS)
+	var coat: String = pick.call(ALL_COATS)
 	# A color for fabric, what's on it, and another color for that
 	var dyes := func() -> Array:
-		var color: String = pick.call(CLOTHS)
+		var color: String = pick.call(ALL_CLOTHS)
 		var print_on_it: String = pick.call(CLOTH_PATTERNS)
-		return [color, print_on_it, pick.call(others.call(CLOTHS, color))]
+		return [color, print_on_it, pick.call(others.call(ALL_CLOTHS, color))]
 	var neck: Array = dyes.call()
 	var hat: Array = dyes.call()
 	var clothes: Array = dyes.call()
@@ -307,7 +346,7 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	# Not everyone wears something, or nobody's ears and pattern would show
 	var hat_kind: String = "none" if random.call() < 0.4 else pick.call(HATS)
 	var clothes_kind: String = "none" if random.call() < 0.4 else pick.call(CLOTHES)
-	var eyes: String = pick.call(EYES)
+	var eyes: String = pick.call(ALL_EYES)
 	var glasses: String = "none" if random.call() < 0.75 else pick.call(GLASSES)
 	var face: String = "none" if random.call() < 0.8 else pick.call(FACES)
 	var back_kind: String = "none" if random.call() < 0.8 else pick.call(BACKS)
@@ -315,18 +354,18 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	look.species = pick.call(SPECIES)
 	look.coat = coat
 	look.pattern = pick.call(PATTERNS)
-	look.mark = pick.call(others.call(COATS, coat))
+	look.mark = pick.call(others.call(ALL_COATS, coat))
 	look.eyes = eyes
 	# As rare as it is special
-	look.otherEye = pick.call(EYES) if random.call() < 0.1 else eyes
+	look.otherEye = pick.call(ALL_EYES) if random.call() < 0.1 else eyes
 	look.eyeShape = pick.call(EYE_SHAPES)
 	look.lashes = pick.call(LASHES)
 	look.brows = "none" if random.call() < 0.6 else pick.call(BROWS)
-	look.nose = pick.call(NOSES)
+	look.nose = pick.call(ALL_NOSES)
 	look.mouth = pick.call(MOUTHS)
-	look.beans = pick.call(NOSES)
+	look.beans = pick.call(ALL_NOSES)
 	look.cheeks = pick.call(CHEEKS)
-	look.blush = pick.call(BLUSHES)
+	look.blush = pick.call(ALL_BLUSHES)
 	look.whiskers = pick.call(WHISKERS)
 	look.neck = pick.call(NECKWEAR)
 	look.neckColor = neck[0]
@@ -339,10 +378,10 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	# Every other one as it looks best
 	if random.call() < 0.5: look.merge(HAT_COLORS[hat_kind], true)
 	look.glasses = glasses
-	look.glassesColor = pick.call(CLOTHS)
+	look.glassesColor = pick.call(ALL_CLOTHS)
 	if random.call() < 0.5: look.merge(GLASSES_COLORS[glasses], true)
 	look.face = face
-	look.faceColor = pick.call(CLOTHS)
+	look.faceColor = pick.call(ALL_CLOTHS)
 	if random.call() < 0.5: look.merge(FACE_COLORS[face], true)
 	look.clothes = clothes_kind
 	look.clothesColor = clothes[0]
@@ -354,9 +393,9 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	look.backPattern = back[1]
 	look.backMark = back[2]
 	if random.call() < 0.5: look.merge(BACK_COLORS[back_kind], true)
-	look.floatie = pick.call(CLOTHS)
+	look.floatie = pick.call(ALL_CLOTHS)
 	look.light = pick.call(LIGHTS)
-	look.lightColor = pick.call(CLOTHS)
+	look.lightColor = pick.call(ALL_CLOTHS)
 	return fitting(look)
 
 # An emote is its name, or null for none

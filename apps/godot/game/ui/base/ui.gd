@@ -40,3 +40,10 @@ static func sound(name: StringName) -> void: game.play_sound(name)
 # While something on the screen needs a cursor. Playing holds the mouse otherwise. Both may be called twice.
 static func lend_cursor(to: Object) -> void: HeldMouse.lend(to)
 static func give_back_cursor(from: Object) -> void: HeldMouse.give_back(from)
+
+# What goes back a step in a menu: Escape, or a right click on it, unless something is typed there, which a slip would lose
+static func goes_back(event: InputEvent, menu: Control) -> bool:
+	if event.is_action_pressed(&"ui_cancel"): return true
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT: return false
+	var on := menu.get_viewport().gui_get_hovered_control()
+	return on != null and (on == menu or menu.is_ancestor_of(on)) and not on is LineEdit
