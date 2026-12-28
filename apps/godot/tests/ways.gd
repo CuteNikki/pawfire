@@ -10,6 +10,9 @@ const BEGINS := 0.6
 const ARM_OUT := 0.012
 const PAW_OUT := 0.035
 const HANGS_OUT := 0.008
+# On all fours paws stand below the chest and pass the hips, so they're closer to both
+const BELOW_CHEST := 0.012
+const BELOW_HIPS := 0.005
 const JUMP := 0.075
 # How far an arm at least is bent at its elbow in an emote, if it's raised this far, in radians, as a straight one looks like a tube. Not
 # while it goes up or down, in seconds after it began and before it ends.
@@ -137,8 +140,8 @@ func _look_at(one: EveryWay, clothes := "none") -> void:
 	var which := one.title if clothes == "none" else "%s in %s" % [one.title, clothes]
 	is_true(arm >= ARM_OUT, "%s: an arm is %.1f cm out of the head" % [which, arm * 100.0])
 	is_true(head >= PAW_OUT, "%s: a paw is %.1f cm out of the head" % [which, head * 100.0])
-	is_true(body >= PAW_OUT, "%s: a paw is %.1f cm out of the chest" % [which, body * 100.0])
-	is_true(hips >= HANGS_OUT, "%s: a paw is %.1f cm out of the hips" % [which, hips * 100.0])
+	is_true(body >= (BELOW_CHEST if one.action == &"crawl" else PAW_OUT), "%s: a paw is %.1f cm out of the chest" % [which, body * 100.0])
+	is_true(hips >= (BELOW_HIPS if one.action == &"crawl" else HANGS_OUT), "%s: a paw is %.1f cm out of the hips" % [which, hips * 100.0])
 	is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [which, long * 100.0])
 	is_true(bent >= BENT, "%s: a raised arm is bent by %.2f" % [which, bent])
 	if folds: is_true(apart >= (PAWS_APART if clothes != "none" else 0.0), "%s: the paws are %.1f cm apart" % [which, apart * 100.0])

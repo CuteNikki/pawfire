@@ -19,7 +19,7 @@ const EVERY := 13
 # How fast a paw may slide while it's down, in m/s, and for how long after touching the ground it doesn't count, in frames
 const SLIDES := 0.35
 const OFTEN := 240
-const TOUCHES := 6
+const TOUCHES := 12
 # Paws roll over the ground, and their middle goes up and down by this much on the way, in metres
 const DOWN := 0.016
 

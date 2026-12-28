@@ -18,11 +18,11 @@ const FOURS_LEAN := 0.8
 const FOURS_FOLD := 0.12
 const FOURS_NOD := -0.76
 ## Where paws stand then, out to their own side and ahead of the hips, in metres, and how far feet are behind and out.
-const PAW_AT := Vector2(0.115, 0.255)
+const PAW_AT := Vector2(0.145, 0.26)
 const FOOT_AT := Vector4(0.02, -0.055, 0.2, 0.0)
 ## How far a paw gets with each step, for how much of a round it's on the ground, and how high it's lifted in between, in metres.
 const PAW_REACHES := 0.075
-const PAW_DOWN := 0.6
+const PAW_DOWN := 0.52
 const PAW_LIFTS := 0.06
 
 # For the feet of those who sneak and of those who crawl, see `Gaits`
