@@ -366,9 +366,10 @@ const SHIRT = between(grow(BODY, 0.018), 0.185, COLLAR);
 const SHIRT_SLEEVE = between(grow(ARM, 0.018), -0.085, 0.1);
 const SWEATER = between(grow(BODY, 0.026), 0.18, COLLAR);
 const SWEATER_SLEEVE = between(grow(ARM, 0.022), -0.165, 0.1);
-/** How far a raincoat stands off: a bit wider towards the bottom. */
-const wide = (y: number) => 0.022 + max(0, 0.32 - y) * 0.14;
-const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95, 0.125, COLLAR);
+/** How far a raincoat stands off: a bit wider towards the bottom, but hardly in front, where feet come up when someone sits down. */
+const wide = (y: number, z = 1) =>
+  0.022 + max(0, 0.32 - y) * (0.14 - 0.115 * THREE.MathUtils.smoothstep(z, -0.02, 0.11));
+const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, COLLAR);
 const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
 /** A trouser leg, which lies on the foot in front instead of ending in it. */
 const trouserLeg = (by: number) =>
@@ -459,14 +460,14 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         ball([0, 0.5, -0.168], [0.085, 0.034, 0.036]),
       );
       const seam = [0.445, 0.415, 0.38, 0.345, 0.318].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
-      const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95 - 0.009, 0.115, 0.146);
+      const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
         piece(sculptThing(RAINCOAT), 'printed'),
         piece(sculptThing(seamed), 'dark'),
         rim(
           union(RAINCOAT, seamed),
           keep(
-            (x, y, z) => BODY(x, y, z) - wide(y),
+            (x, y, z) => BODY(x, y, z) - wide(y, z),
             (_, y) => y - 0.2,
           ),
           -0.003,
