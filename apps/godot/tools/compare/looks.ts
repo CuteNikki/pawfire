@@ -97,7 +97,7 @@ const flights = aims.flatMap(({ from, to, aim }) => aim ? [0.1, 0.5, 1.3].map((s
 
 await write('looks', { randomLooks, parsed, lyings, catches, collections, added, collectionsRead, saves, savesRead, snacks, codes, camps, privacy, texts, aims, flights,
   constants: {
-    EMOTES: shared.EMOTES, EMOTE_SECONDS: shared.EMOTE_SECONDS, SPECIES_COATS: shared.SPECIES_COATS, HAT_COLORS: shared.HAT_COLORS, GLASSES_COLORS: shared.GLASSES_COLORS, CLOTHES_COLORS: shared.CLOTHES_COLORS,
+    LOOKS_VERSION: shared.LOOKS_VERSION, EMOTES: shared.EMOTES, EMOTE_SECONDS: shared.EMOTE_SECONDS, SPECIES_COATS: shared.SPECIES_COATS, HAT_COLORS: shared.HAT_COLORS, GLASSES_COLORS: shared.GLASSES_COLORS, CLOTHES_COLORS: shared.CLOTHES_COLORS,
     CATCH_INFO: Object.fromEntries(Object.entries(shared.CATCH_INFO).map(([kind, info]) => [kind, { rare: false, ...info }])), FINDS: shared.FINDS, TABLES: shared.TABLES, TABLE: shared.TABLE, EVERYONES_CAMP: shared.EVERYONES_CAMP, LIMITS: shared.LIMITS, REASONS: shared.REASONS,
     BAN_HOURS: shared.BAN_HOURS, MEASURES: shared.MEASURES, GAME_NAMES: shared.GAME_NAMES, DANCE_MOVES: shared.DANCE_MOVES, HOLIDAYS: Object.fromEntries(shared.SEASONS.map((season) => [season, shared.natureOf(season)])),
   } });
