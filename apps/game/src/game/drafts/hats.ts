@@ -14,6 +14,7 @@ import {
   groundOf,
   hypot,
   level,
+  lineOn,
   made,
   max,
   min,
@@ -35,8 +36,10 @@ function over(ground: Field, from: number, ahead = 0.42) {
     return onHead(new THREE.Vector3(cos(angle), sin(angle), ahead).normalize(), ground);
   });
 }
+/** How high above the fur ink on it is. */
+const FOOT = 0.004;
 const strapOver = (kind: string, species: Species, spots: THREE.Vector3[], half: number, thick: number) => {
-  const shape = band(groundOf(species), spots, { half, thick });
+  const shape = band(groundOf(species), spots, { half, thick, line: FOOT });
   straps.push({
     kind,
     species,
@@ -50,6 +53,30 @@ const strapOver = (kind: string, species: Species, spots: THREE.Vector3[], half:
 const cupAt = (species: Species) =>
   (['monkey', 'dog', 'sheep', 'otter', 'deer', 'axolotl'].includes(species) ? [64, 0.012] : [74, 0.0]) as Flat;
 
+function inked(corners: THREE.Vector3[], index: number[]) {
+  const strip = made(corners, index, undefined, () => 1);
+  const normal = strip.getAttribute('normal');
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, -1, 0);
+  return piece(strip, 'own', INK);
+}
+/** A strip of ink on the fur along the front of a strap: from the front it's seen so flat that its own line is too thin there. */
+function inkBefore(species: Species, spots: THREE.Vector3[], half: number) {
+  const ground = groundOf(species);
+  const line = lineOn(ground, spots, false);
+  const corners = line.flatMap((spot, i) => {
+    const along = line[min(line.length - 1, i + 1)]!.clone().sub(line[max(0, i - 1)]!);
+    const aside = along.cross(onto(ground, spot, 0).out).normalize();
+    if (aside.z < 0) aside.negate();
+    return [half - 0.004, half + 0.0145].map((by) => {
+      const { at: foot, out } = onto(ground, spot.clone().addScaledVector(aside, by), 0);
+      return foot.addScaledVector(out, FOOT);
+    });
+  });
+  const index = line.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]);
+  // Its spots go from right to left, or from left to right
+  if (line[0]!.x < line.at(-1)!.x) index.reverse();
+  return inked(corners, index);
+}
 /** A strip of ink on the fur around the foot of something: see `rim` in sewing.ts. */
 function inkAround(ground: Field, foot: THREE.Vector3[], middle: THREE.Vector3) {
   const corners = foot.flatMap((one) => {
@@ -62,18 +89,13 @@ function inkAround(ground: Field, foot: THREE.Vector3[], middle: THREE.Vector3) 
     });
   });
   const n = foot.length;
-  const strip = made(
+  return inked(
     corners,
     foot.flatMap((_, i) => {
       const j = (i + 1) % n;
       return [i * 2, j * 2, j * 2 + 1, i * 2, j * 2 + 1, i * 2 + 1];
     }),
-    undefined,
-    () => 1,
   );
-  const normal = strip.getAttribute('normal');
-  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, -1, 0);
-  return piece(strip, 'own', INK);
 }
 export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeometry[]> = {
   headphones: (species) => {
@@ -101,6 +123,8 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
     const soft = over(ground, 62);
     return [
       piece(strapOver('headphones', species, path, 0.0175, 0.017), 'plain'),
+      inkBefore(species, path, 0.0175),
+      inkBefore(species, over(ground, 60), 0.0235),
       piece(strapOver('headphones cushion', species, soft, 0.0235, 0.027), 'mark'),
       ...cups,
     ];
@@ -124,11 +148,10 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
       return piece(markLine(sculpt(field, low, high, 0.0125), field, OUTLINE_WIDTH), 'mark');
     });
     const from = onto(ground, around(ground, a, y + 0.02), 0).at;
+    const path = [from, ...over(ground, 26), from.clone().setX(-from.x)];
     return [
-      piece(
-        strapOver('earmuffs', species, [from, ...over(ground, 26), from.clone().setX(-from.x)], 0.0155, 0.0135),
-        'plain',
-      ),
+      piece(strapOver('earmuffs', species, path, 0.0155, 0.0135), 'plain'),
+      inkBefore(species, path, 0.0155),
       ...puffs,
     ];
   },

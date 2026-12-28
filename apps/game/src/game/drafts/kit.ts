@@ -83,6 +83,8 @@ export interface Band {
   isClosed?: boolean;
   /** How deep its edges go into the fur. */
   sink?: number;
+  /** How high up its line is, if not halfway: at its foot for what is seen along the ground, where halfway is in front of its side. */
+  line?: number;
 }
 /** Its middle line, right on the ground: evenly spaced, and smooth. */
 export function lineOn(ground: Field, spots: Spot[], isClosed: boolean, step = at(STEP)) {
@@ -141,10 +143,14 @@ const ACROSS = [
 /** Rough heads come through what lies as close to them as to a smooth one. */
 const HIGHER = [1, 1.1, 1.5] as const;
 /** A strap along some spots, lying flat on the ground all the way with the same width and height everywhere. */
-export function band(ground: Field, spots: Spot[], { half, thick: usual, isClosed = false, sink = 0.005 }: Band) {
+export function band(
+  ground: Field,
+  spots: Spot[],
+  { half, thick: usual, isClosed = false, sink = 0.005, line: foot }: Band,
+) {
   const thick = usual * at(HIGHER);
   // The line comes forward by as much as a share of how wide it is, and mustn't get in front of it
-  const line0 = level() ? max(-0.004, thick - half * 0.42 - at([0, 0.003, 0.005])) : thick * HALFWAY;
+  const line0 = foot ?? (level() ? max(-0.004, thick - half * 0.42 - at([0, 0.003, 0.005])) : thick * HALFWAY);
   const line = lineOn(ground, spots, isClosed);
   const ways = outOf(ground, line, isClosed);
   const profile = at(ACROSS as any) as readonly (readonly [number, number])[];
@@ -157,8 +163,8 @@ export function band(ground: Field, spots: Spot[], { half, thick: usual, isClose
       : [line[max(0, i - 1)]!, line[min(count - 1, i + 1)]!];
     const aside = ways[i]!.clone().cross(after.clone().sub(before)).normalize();
     for (const side of [-1, 1]) {
-      const foot = onto(ground, spot.clone().addScaledVector(aside, side * half), 0);
-      under.spots.push(foot.at.addScaledVector(foot.out, line0));
+      const edge = onto(ground, spot.clone().addScaledVector(aside, side * half), 0);
+      under.spots.push(edge.at.addScaledVector(edge.out, line0));
       under.ways.push(aside.clone().multiplyScalar(side));
       under.folds.push(isEnd(i) ? 1 : 0);
     }
