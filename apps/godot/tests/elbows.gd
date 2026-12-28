@@ -88,7 +88,7 @@ func _hangs_beside() -> void:
 			animal.update(state, FRAME)
 			for is_left: bool in [true, false]:
 				var paw := ArmSpots.paw(animal, is_left)
-				var room := Animal.CLOTHES_ROOM[clothes]
+				var room: float = CharacterShapes.info.besideArm[clothes].body
 				least = minf(least, minf(ArmSpots.out_of_chest(paw), ArmSpots.out_of_hips(animal, paw)) - room)
 				var way := paw - ArmSpots.shoulder(animal, is_left)
 				most = maxf(most, atan2(absf(way.x), Vector2(way.y, way.z).length()))

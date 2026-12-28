@@ -175,8 +175,6 @@ const HANG_TRIES := 2
 ## What began this close to each other is the same, in seconds.
 const SAME_TAKE := 0.05
 const FOLDED := 0.5
-## How much further that is with something on, in metres, by `clothes`.
-const CLOTHES_ROOM: Dictionary[String, float] = { "none": 0.0, "shirt": 0.018, "sweater": 0.032, "raincoat": 0.042, "overalls": 0.03 }
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## Where they need their paws for their hat and to stay on their feet.
 const ROUGH: Array[StringName] = [&"storm", &"blizzard"]
@@ -466,7 +464,7 @@ func set_look(to: Dictionary) -> void:
 	_colors = Paints.of_coat(look)
 	_hat = CharacterShapes.hat_on(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
-	_room = CLOTHES_ROOM[look.clothes]
+	_room = CharacterShapes.info.besideArm[look.clothes].body
 	_make_room()
 	_set_paint()
 	_face.become(look, _colors)
