@@ -132,6 +132,11 @@ func around() -> void:
 	is_near(middle._crickets._wanted, 1.0, "crickets on the ground", 0.001)
 	is_true(middle._leaves._wanted > 0.1 and middle._waves._wanted < 0.05, "leaves in the middle, and no waves")
 	is_true(middle._fire._wanted > 0.1, "the fire")
+	var home: Ambience = here.call(-10, 0, 1, { is_home = true })
+	is_near(home._fire._wanted, middle._fire._wanted * Ambience.HOME_FIRE, "and less of it on the home screen", 0.001)
+	home.is_home = false
+	for i in 20: home.update(0.1)
+	is_near(home._fire._wanted, middle._fire._wanted, "which comes back at a camp", 0.001)
 	var beach: Ambience = here.call(41, 0, 1, night)
 	is_true(beach._waves._wanted > 0.5, "waves at the beach: %.2f" % beach._waves._wanted)
 	var inland: Ambience = here.call(30, 0, 1, night)
