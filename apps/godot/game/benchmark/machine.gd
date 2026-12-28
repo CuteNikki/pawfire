@@ -22,6 +22,7 @@ const PAGE := "JSON.stringify((() => {
 	gl?.getExtension('WEBGL_lose_context')?.loseContext();
 	return about;
 })())"
+const SHADERS := "JSON.stringify({ ...window.pawfireShaders?.about(), made: window.pawfireShaders?.made() })"
 # Phones would turn the screen off, as nobody touches it
 const STAY_AWAKE := "navigator.wakeLock?.request('screen').then((lock) => { window.pawfireAwake = lock; }, () => {});"
 const MAY_SLEEP := "window.pawfireAwake?.release(); delete window.pawfireAwake;"
@@ -47,6 +48,12 @@ static func read() -> Dictionary:
 		about.processor = ""
 	about.build = made
 	return about
+
+# { count, took, longest, made }: see tools/shaders/page.ts
+static func shaders() -> Dictionary: return JSON.parse_string(JavaScriptBridge.eval(SHADERS, true))
+
+# How much memory the page has for the game in MB, which never gets less again, or 0 for a program
+static func page_memory() -> float: return float(JavaScriptBridge.eval("HEAPU8.length")) / MEGABYTE if OS.has_feature("web") else 0.0
 
 # Most cards have their maker in their name already
 static func card_name(maker: String, name: String) -> String: return name if name.to_lower().begins_with(maker.to_lower()) else "%s %s" % [maker, name]

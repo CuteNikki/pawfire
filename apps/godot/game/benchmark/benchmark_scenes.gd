@@ -123,7 +123,9 @@ static func all() -> Array[BenchmarkScene]:
 		_in_menu("Going through the settings", &"settings", func(_actor: BenchmarkActor, time: int) -> void:
 			var page := _find_settings(_ui())
 			if page: page.open(TABS[time % TABS.size()])),
-		_in_menu("Going through the menu", PAGES[0], func(_actor: BenchmarkActor, time: int) -> void: _ui().show_page(PAGES[time % PAGES.size()])),
+		_in_menu("Going through the menu", PAGES[0], func(_actor: BenchmarkActor, time: int) -> void:
+			BenchmarkRun.note("%s for the %d. time" % [PAGES[time % PAGES.size()], time / PAGES.size() + 1])
+			_ui().show_page(PAGES[time % PAGES.size()])),
 		_around("On another island", {}, { loads = true, begin = func(actor: BenchmarkActor) -> void:
 			await actor.arrive(FEW, { island = "large", seed = 42 })
 			_at_fire(actor) }),

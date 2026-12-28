@@ -263,7 +263,7 @@ static func text(report: Dictionary) -> String:
 	var loading: Dictionary = machine.loading
 	var lines: Array = [
 		"# Pawfire benchmark (Godot), %s UTC, build %s UTC" % [report.at, machine.build],
-		"ended early at \"%s\": %s" % [report.stopped.at, report.stopped.why] if report.stopped else null,
+		"ended early at \"%s\": %s%s" % [report.stopped.at, report.stopped.why, ", last seen at " + report.stopped.last if report.stopped.get("last") else ""] if report.stopped else null,
 		findings(report, false).map(func(one: String) -> String: return "- " + one),
 		report.errors.map(func(one: String) -> String: return "error: " + one),
 		"", "runs in: " + machine.program, "graphics: %s, %s%s" % [machine.card, machine.api, ", driver " + machine.driver if machine.get("driver") else ""],
@@ -273,6 +273,8 @@ static func text(report: Dictionary) -> String:
 		"for the benchmark: VSync off and no limit, so there are as many frames as the %s; the quality stays as chosen" % ("browser lets the game draw" if OS.has_feature("web") else "computer can draw"),
 		"used the graphics card too, on average: " + _shares(others_of(report)) if others_of(report) else null,
 		"loading: " + ("engine began after %s, island there after %s, %d files, %.1f MB loaded" % [_ms(loading.engine), _ms(loading.island), loading.files, loading.loaded] if machine.is_page else "island there after %s" % _ms(loading.island)),
+		"shaders: %d made beforehand in %s, the longest wait for one %s, %d only once they were needed" % [machine.shaders.get("count", 0), _ms(machine.shaders.get("took", 0)), _ms(machine.shaders.get("longest", 0)), machine.shaders.get("made", 0)] if machine.get("shaders") else null,
+		"memory for the game: %d MB in the end" % report.heap if report.get("heap") else null,
 		"game standing still: %.0f FPS, 1%% low %.0f, worst %s, %d hitches" % [report.empty.fps, report.empty.low, _ms(report.empty.slowest), report.empty.hitch_count] if report.empty else null,
 		"", "Times in ms. At first: the worst frame right after getting there. Drawing: until the graphics card was told. Flat: a frame drawn without waiting for the screen, until the graphics card is done. Steps: what goes on over several frames, and what the benchmark itself changes.",
 		_table([HEAD + (["scene"] as Array[String])] + report.scenes.map(_row)),

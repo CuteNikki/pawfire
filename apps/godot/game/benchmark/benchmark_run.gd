@@ -29,6 +29,10 @@ const OTHER_STEPS := 5
 const QUALITY_STEP := "Quality: "
 # For trying something out over and over, only the scenes with these words in their names: -- "--scenes=99 others,Blizzard"
 const ONLY := "--scenes="
+# The same in a page's address: ?scenes=99 others,Blizzard
+const ONLY_IN_PAGE := "new URLSearchParams(location.search).get('scenes') ?? ''"
+# Where a page keeps what was going on last, as it's there at once and still is after the page was closed for taking too much
+const LAST_SEEN := "pawfire:benchmark"
 
 var world: World
 var actor: BenchmarkActor
@@ -78,6 +82,8 @@ func _end() -> void:
 	if not probe: return
 	if why: report.stopped = { at = name, why = why }
 	report.live = LiveResults.costs
+	report.heap = Machine.page_memory()
+	if OS.has_feature("web"): report.machine.shaders = Machine.shaders()
 	probe.queue_free()
 	probe = null
 	computer.queue_free()
@@ -111,7 +117,7 @@ func _play_all(chosen: Dictionary) -> void:
 
 static func _wanted_words() -> PackedStringArray:
 	for argument in OS.get_cmdline_user_args(): if argument.begins_with(ONLY): return argument.trim_prefix(ONLY).split(",", false)
-	return []
+	return str(JavaScriptBridge.eval(ONLY_IN_PAGE, true)).split(",", false) if OS.has_feature("web") else PackedStringArray()
 
 # Goes on with the next step, unless it's over
 func _begin(what: String) -> bool:
@@ -252,7 +258,20 @@ func _measure() -> float:
 	probe.burst(COSTS.before)
 	return probe.burst(COSTS.frames).all
 
+# Notes what's going on within a scene, for whoever wants to know what a page didn't survive
+static func note(what: String) -> void:
+	if not OS.has_feature("web"): return
+	JavaScriptBridge.get_interface("localStorage").setItem(LAST_SEEN, "%s, with %d MB for the game" % [what, Machine.page_memory()])
+
+static func _take_note() -> String:
+	if not OS.has_feature("web"): return ""
+	var kept: JavaScriptObject = JavaScriptBridge.get_interface("localStorage")
+	var found: Variant = kept.getItem(LAST_SEEN)
+	kept.removeItem(LAST_SEEN)
+	return str(found) if found else ""
+
 func _leave_trail() -> void:
+	note(name)
 	var file := FileAccess.open(TRAIL, FileAccess.WRITE)
 	if not file: return
 	file.store_var(report.merged({ stopped = { at = name, why = "program" } }, true))
@@ -260,9 +279,12 @@ func _leave_trail() -> void:
 
 # What there was before the program ended in the middle of it, or an empty one. Phones do that to pages that need too much memory.
 static func take_trail() -> Dictionary:
+	var last := _take_note()
 	if not FileAccess.file_exists(TRAIL): return {}
 	var file := FileAccess.open(TRAIL, FileAccess.READ)
 	var found: Variant = file.get_var() if file else null
 	if file: file.close()
 	DirAccess.remove_absolute(TRAIL)
-	return found if found is Dictionary and found.has("scenes") else {}
+	if not found is Dictionary or not found.has("scenes"): return {}
+	found.stopped.last = last
+	return found
