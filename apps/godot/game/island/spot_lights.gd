@@ -118,7 +118,8 @@ func _make_water(land: Land, spring: Spring) -> void:
 	arrays[Mesh.ARRAY_INDEX] = index
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_draw(mesh, "spring", -1).position = Vector3(spring.x, spring.water, spring.z)
+	# Below the rings and trails on it
+	_draw(mesh, "spring", -6).position = Vector3(spring.x, spring.water, spring.z)
 
 
 func _make_steam(springs: Array[Spring]) -> void:

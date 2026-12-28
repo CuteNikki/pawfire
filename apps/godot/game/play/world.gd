@@ -834,6 +834,7 @@ func _find_walkers(seconds: float) -> void:
 		walker.at = one.pose.place()
 		walker.speed = one.pose.speed
 		walker.steps = one.animal.steps()
+		walker.wide = 0.42 if one.is_afloat() else Splashes.WIDE
 		walker.feet_together = one.animal.feet_together
 		if not _visitor_of.has(id):
 			_visitor_of[id] = Visitor.new()
