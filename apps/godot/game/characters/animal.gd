@@ -177,6 +177,8 @@ const HANG_TRIES := 2
 const SAME_TAKE := 0.05
 const FOLDED := 0.5
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
+## Where someone with a lamp has time for something else than the weather and the fire.
+const LAMP_PLACES: Array[StringName] = [&"", &"late"]
 ## Where they need their paws for their hat and to stay on their feet.
 const ROUGH: Array[StringName] = [&"storm", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
@@ -962,6 +964,12 @@ func _thinks(state: State) -> StringName:
 	return &"sit" if is_seated else &"idle"
 
 
+# What it waits with, if that's all it does
+func _waits(state: State) -> StringName:
+	for one: Doing in [fishing, snacking, snowing]: if one: return one.waits()
+	return &"lamp" if has_lamp and state.place in LAMP_PLACES else &""
+
+
 static var _rest := Joints.new()
 
 func _pose(state: State, seconds: float) -> Joints:
@@ -976,10 +984,12 @@ func _pose(state: State, seconds: float) -> Joints:
 	var does := &"" if _bows() and still and _is_up(emote) else emote
 	var action := does
 	if not action: action = gait if walking else (&"idle" if state.grounded else _in_the_air(state))
-	# What it does there, by where that is. Whoever has something in its paws, or on its mind, has no time for that.
+	# What it does there, by where that is. Whoever has something in its paws only does what goes with that.
 	var busy := fishing != null or snacking != null or snowing != null
 	var set_name := action
-	if not busy:
+	var waits := _waits(state) if action == &"idle" or action == &"sit" else &""
+	if waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
+	elif not busy:
 		if action == &"idle": set_name = Fidgets.standing(state.place)
 		elif action == &"sit": set_name = Fidgets.sitting(state.place)
 		elif walking and not does and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
@@ -997,12 +1007,14 @@ func _pose(state: State, seconds: float) -> Joints:
 	# Waves with the paw that's free, and pats with the one on that side
 	if action == &"pat": side = -1 if way_to(reach_for) > 0.0 else 1
 	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
+	# With the paw that's free, as everything but a lamp is in the right one
+	elif waits: side = -1
 	var is_calm := action == &"idle" or action == &"sit"
 	# Whoever swims has all paws in the water
 	if is_calm:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
-		if notice or busy or state.is_typing or (state.floating and not does):
+		if notice or (busy and not waits) or state.is_typing or (state.floating and not does):
 			style = 0
 			_missed = began
 		elif absf(began - _missed) < SAME_TAKE: style = 0

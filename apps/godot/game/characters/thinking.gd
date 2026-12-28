@@ -177,7 +177,7 @@ func face() -> Expressions.Beat:
 # A paw at the chin, the other one on the hip, and the weight on one leg: also to be seen from behind
 static func _ponders(pose: Joints, time: float) -> void:
 	Fidgets.touch_head(pose, 0.0, 1.0, Fidgets.CHIN + _bouts(time, 1.2, 4.4) * absf(sin(time * 8.0)) * 0.1)
-	_put_on_hip(pose)
+	Arms.left(pose, Arms.HIP)
 	pose.sway = 0.07
 	pose.shift = 0.03
 	pose.chest_sway = -0.13
@@ -189,7 +189,7 @@ static func _ponders(pose: Joints, time: float) -> void:
 
 # Both paws behind the back, and back and forth on its feet
 static func _rocks(pose: Joints, time: float) -> void:
-	_put_behind(pose)
+	Arms.both(pose, Arms.BEHIND)
 	_rock(pose, time)
 
 
@@ -213,7 +213,7 @@ static func _wonders(pose: Joints, time: float) -> void:
 
 # Arms folded, and a foot that can't wait
 static func _waits(pose: Joints, time: float) -> void:
-	_fold_arms(pose)
+	Arms.fold(pose)
 	pose.chest_lean = -0.06
 	_tap_foot(pose, time)
 
@@ -225,24 +225,19 @@ static func _counts(pose: Joints, time: float) -> void:
 	pose.shift = 0.015
 
 
-# A foot that draws in the ground, and both paws behind the back
+# A foot that draws big circles in the ground, and an arm that keeps the balance
 static func _draws(pose: Joints, time: float) -> void:
-	_put_behind(pose)
+	Arms.left(pose, Arms.HIP)
+	pose.right_arm = 0.95 + sin(time * 2.6 + 1.0) * 0.12
+	pose.right_elbow = 0.4
+	pose.right_elbow_way = Poses.ELBOW_UP
 	_draw_with_foot(pose, time)
 
 
 # Can't wait to say it: up and down on its toes, with its paws together
 static func _looks_forward(pose: Joints, time: float) -> void:
 	var up := absf(sin(time * 4.6))
-	pose.left_arm = 0.64
-	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = -0.7
-	pose.right_arm_swing = pose.left_arm_swing
-	pose.left_elbow = 1.69
-	pose.right_elbow = pose.left_elbow
-	pose.left_elbow_way = -0.98
-	pose.right_elbow_way = pose.left_elbow_way
-	pose.stretch = 0.15
+	Arms.both(pose, Arms.CLASPED)
 	pose.hop = up * 0.03
 	pose.squash = up * 0.03
 	pose.tilt = sin(time * 2.3) * 0.12
@@ -274,19 +269,12 @@ static func _hums(pose: Joints, time: float) -> void:
 # Standing, with something in the other paw
 
 static func _waits_with_paw(pose: Joints, time: float) -> void:
-	pose.right_arm = 1.2
-	pose.right_arm_swing = 0.1
-	pose.right_elbow = 1.92
-	pose.right_elbow_way = Poses.ELBOW_DOWN * 0.25
-	pose.stretch = 0.35
+	Arms.right(pose, Arms.HIP)
 	_tap_foot(pose, time)
 
 
 static func _draws_with_paw(pose: Joints, time: float) -> void:
-	pose.right_arm = 0.71
-	pose.right_arm_swing = 1.2
-	pose.right_elbow = 1.69
-	pose.right_elbow_way = -1.29
+	Arms.right(pose, Arms.BEHIND)
 	_draw_with_foot(pose, time)
 
 
@@ -350,15 +338,7 @@ static func _hugs_knees(pose: Joints, time: float) -> void:
 	pose.leg_spread = 0.08
 	pose.left_leg = -1.85
 	pose.right_leg = -1.85
-	pose.left_arm = 0.34
-	pose.right_arm = 0.34
-	pose.left_arm_swing = -1.1
-	pose.right_arm_swing = -1.1
-	pose.left_elbow = 0.5
-	pose.right_elbow = 0.5
-	pose.left_elbow_way = -1.2
-	pose.right_elbow_way = -1.2
-	pose.stretch = 0.2
+	Arms.both(pose, Arms.AROUND_KNEES)
 	pose.lean = 0.02 + rock * 0.07
 	pose.nod = 0.03 - rock * 0.03
 	pose.tilt = sin(time * 0.95) * 0.1
@@ -510,39 +490,6 @@ static func _bouts(time: float, lasts: float, every: float) -> float: return Pos
 static func _taps(time: float) -> float: return _bouts(time, 1.4, 3.8) * absf(sin(time * 7.0)) * 0.12
 
 
-static func _put_on_hip(pose: Joints) -> void:
-	pose.left_arm = 1.2
-	pose.left_arm_swing = 0.1
-	pose.left_elbow = 1.92
-	pose.left_elbow_way = Poses.ELBOW_DOWN * 0.25
-	pose.stretch = 0.35
-
-
-static func _put_behind(pose: Joints) -> void:
-	pose.left_arm = 0.71
-	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = 1.2
-	pose.right_arm_swing = pose.left_arm_swing
-	pose.left_elbow = 1.69
-	pose.right_elbow = pose.left_elbow
-	pose.left_elbow_way = -1.29
-	pose.right_elbow_way = pose.left_elbow_way
-	pose.stretch = 0.2
-
-
-# The left one below the right one, or both would be in the same place
-static func _fold_arms(pose: Joints) -> void:
-	pose.left_arm = 0.45
-	pose.left_arm_swing = -0.3
-	pose.left_elbow = 1.98
-	pose.left_elbow_way = -1.16
-	pose.right_arm = 0.47
-	pose.right_arm_swing = -0.95
-	pose.right_elbow = 1.93
-	pose.right_elbow_way = -1.33
-	pose.stretch = 0.5
-
-
 static func _rock(pose: Joints, time: float) -> void:
 	var rock := sin(time * 2.4)
 	pose.lean = rock * 0.07
@@ -564,12 +511,14 @@ static func _tap_foot(pose: Joints, time: float) -> void:
 
 
 static func _draw_with_foot(pose: Joints, time: float) -> void:
-	pose.right_leg = -0.32 + sin(time * 2.6) * 0.24
-	pose.leg_spread = 0.12 + cos(time * 2.6) * 0.12
-	pose.shift = 0.035
-	pose.sway = 0.05
-	pose.twist = sin(time * 2.6 - 0.5) * 0.08
-	pose.chest_lean = 0.05
+	pose.right_leg = -0.36 + sin(time * 2.6) * 0.38
+	pose.leg_spread = 0.16 + cos(time * 2.6) * 0.16
+	pose.shift = 0.05
+	pose.sway = 0.11
+	pose.twist = sin(time * 2.6 - 0.5) * 0.18
+	pose.chest_sway = -0.06
+	pose.chest_lean = 0.1
+	pose.look_turn -= 0.25
 	pose.tilt = -0.1
 
 
@@ -584,11 +533,7 @@ static func _scratch(pose: Joints, time: float) -> void:
 
 static func _tap_cheek(pose: Joints, time: float) -> void:
 	Fidgets.touch_head(pose, 0.0, 1.0, Fidgets.CHEEK + _taps(time))
-	pose.left_arm = 0.7
-	pose.left_arm_swing = 0.0
-	pose.left_elbow = 1.97
-	pose.left_elbow_way = -0.81
-	pose.stretch = 0.2
+	Arms.left(pose, Arms.BELLY)
 	pose.chest_sway = -0.1
 	pose.tilt = 0.12
 
@@ -596,15 +541,11 @@ static func _tap_cheek(pose: Joints, time: float) -> void:
 # One paw comes down on the other for each
 static func _count(pose: Joints, time: float) -> void:
 	var lifts := Poses.during(0.35, 1.0, fposmod(time, 1.1))
-	pose.left_arm = 0.55
-	pose.left_arm_swing = -1.0
-	pose.left_elbow = 1.1
-	pose.left_elbow_way = -1.2
+	Arms.left(pose, Arms.PALM)
 	pose.right_arm = 0.5
 	pose.right_arm_swing = -1.15 - lifts * 0.2
 	pose.right_elbow = 1.0
 	pose.right_elbow_way = -1.2 + lifts * 0.5
-	pose.stretch = 0.12
 	pose.nod = 0.06 - lifts * 0.05
 	pose.tilt = 0.08
 

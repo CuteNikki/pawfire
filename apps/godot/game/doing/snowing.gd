@@ -35,6 +35,9 @@ func play(pose: Joints, free: bool) -> void:
 	if free: pose.lean += ahead * 0.1 - back * 0.06
 
 
+func waits() -> StringName: return &"ball" if phase == &"hold" else &""
+
+
 func face() -> Array[StringName]:
 	if phase == &"scoop": return [&"open", &"blep"]
 	if phase != &"throw": return []
