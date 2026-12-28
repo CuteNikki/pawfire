@@ -4,6 +4,7 @@ import {
   BACKS,
   CLOTHES,
   FACES,
+  fitting,
   HATS,
   lookAt,
   LOOKS_VERSION,
@@ -156,4 +157,18 @@ test('a game from before there was anything for the face and the back keeps what
     ['back', BACKS],
   ] as const)
     for (const one of options) expect(parseLook({ ...worn, [part]: one })?.[part]).toBe(one);
+});
+
+test('what has no room next to something on the face comes off, whichever was put on first', () => {
+  const look: Look = { ...randomLook(), face: 'snorkel', glasses: 'round', hat: 'straw' };
+  expect(fitting(look)).toEqual({ ...look, glasses: 'none', hat: 'none' });
+  expect(fitting(look, 'glasses')).toEqual({ ...look, face: 'none' });
+  expect(fitting(look, 'hat')).toEqual({ ...look, face: 'none' });
+  const fine: Look = { ...look, face: 'plaster' };
+  expect(fitting(fine)).toEqual(fine);
+  expect(fitting({ ...look, face: 'foxmask', hat: 'beanie' })).toMatchObject({ glasses: 'round', hat: 'beanie' });
+  for (let i = 0; i < 300; i++) {
+    const random = randomLook();
+    expect(fitting(random)).toEqual(random);
+  }
 });

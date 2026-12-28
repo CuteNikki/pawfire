@@ -412,7 +412,7 @@ export const FACE_COLORS: Record<FaceWear, Partial<Look>> = {
   foxmask: { faceColor: 'cherry' },
   eyepatch: { faceColor: 'coal' },
   snorkel: { faceColor: 'lagoon' },
-  plaster: { faceColor: 'pumpkin' },
+  plaster: { faceColor: 'petal' },
   blossom: { faceColor: 'petal' },
   bandit: { faceColor: 'cherry' },
 };
@@ -469,6 +469,22 @@ export function parseSavedLook(value: unknown): Look | null {
   });
 }
 
+/** What there's no room for next to something on the face: whatever covers the eyes goes without glasses, and brims are in the way. */
+const NO_ROOM: Partial<Record<FaceWear, { glasses?: true; hats?: readonly Hat[] }>> = {
+  eyepatch: { glasses: true },
+  snorkel: { glasses: true, hats: ['straw', 'mushroom', 'witch', 'bucket', 'headphones', 'earmuffs'] },
+  bandit: { glasses: true },
+  foxmask: { hats: ['straw', 'mushroom', 'witch', 'bucket'] },
+};
+/** Takes off what a look has no room for, but keeps what was just put on: that of `kept`. */
+export function fitting(look: Look, kept: 'face' | 'glasses' | 'hat' = 'face'): Look {
+  const { glasses, hats = [] } = NO_ROOM[look.face] ?? {};
+  const noGlasses = glasses === true && look.glasses !== 'none';
+  const noHat = hats.includes(look.hat);
+  if ((noGlasses && kept === 'glasses') || (noHat && kept === 'hat')) return { ...look, face: 'none' };
+  return { ...look, ...(noGlasses && { glasses: 'none' }), ...(noHat && { hat: 'none' }) };
+}
+
 /** A surprise, with a pattern that can be told from the coat. */
 export function randomLook(random: () => number = Math.random): Look {
   const pick = <T>(options: readonly T[]) => options[Math.floor(random() * options.length)] as T;
@@ -486,7 +502,7 @@ export function randomLook(random: () => number = Math.random): Look {
   const glasses = random() < 0.75 ? 'none' : pick(GLASSES);
   const face = random() < 0.8 ? 'none' : pick(FACES);
   const backKind = random() < 0.8 ? 'none' : pick(BACKS);
-  return {
+  return fitting({
     species: pick(SPECIES),
     coat,
     pattern: pick(PATTERNS),
@@ -532,7 +548,7 @@ export function randomLook(random: () => number = Math.random): Look {
     floatie: pick(CLOTHS),
     light: pick(LIGHTS),
     lightColor: pick(CLOTHS),
-  };
+  });
 }
 
 /** The emotes there are to pick from. */
