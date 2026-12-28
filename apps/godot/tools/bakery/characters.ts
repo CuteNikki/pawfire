@@ -14,6 +14,7 @@ const { Cat } = await import(`${GAME}/cat.ts`);
 const { joinParts } = await import(`${GAME}/whole-cat.ts`);
 const shapes = await import(`${GAME}/cat-shapes.ts`);
 const wardrobe = await import(`${GAME}/wardrobe.ts`);
+const { glassesFit } = await import(`${GAME}/glasses.ts`);
 const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
 const { seenOf, slim } = await import('./slim.ts');
 const { roundOf, ROUNDEST } = await import('./line.ts');
@@ -25,6 +26,8 @@ type Levels = Record<number, number>;
 const LEVELS: Levels = Object.fromEntries((process.env.LEVELS ?? '0.001,0.003,0.008').split(',').map((error, level) => [level, Number(error)]));
 /** The same for what's made of many small things, where half a millimetre more doesn't show. */
 const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
+// Their arms are flat, and end in a tip that bends down
+const LEVELS_OF_GLASSES: Levels = { 0: 0.0015, 1: 0.0025, 2: 0.0045 };
 /** Cloth is smooth, and shows it less than a face does. */
 const LEVELS_OF_CLOTHES: Levels = { 0: 0.0013, 1: 0.004, 2: 0.0095 };
 /** The lines around tails have few triangles to begin with. */
@@ -321,7 +324,12 @@ for (const [hat, on, name] of hatFiles) {
   await save(`hat-${name}`, parts.map((part: any) => ({ ...part, shape: simpler })), hides, {}, further);
 }
 for (const kind of NECKWEAR) if (kind !== 'none') await save(`neck-${kind}`, dressed({ neck: kind }, 'neckwear', 'bell'), (spot, piece) => piece === 3 && shapes.BODY(...spot) < -DEEP);
-for (const kind of GLASSES) if (kind !== 'none') await save(`glasses-${kind}`, dressed({ glasses: kind }, 'glasses'), deep(shapes.SKULL, 0.004), {}, LEVELS_OF_SMALL);
+/** What glasses are called that fit an animal. */
+const glassesFile = (kind: string, species: string) => (glassesFit(species) === 'usual' ? kind : `${kind}-${glassesFit(species)}`);
+const glasses = Object.fromEntries(GLASSES.filter((kind: string) => kind !== 'none').map((kind: string) => [kind, Object.fromEntries(SPECIES.map((species: string) => [species, glassesFile(kind, species)]))]));
+for (const [kind, files] of Object.entries(glasses) as [string, Record<string, string>][]) {
+  for (const [name, species] of new Map(Object.entries(files).map(([species, name]) => [name, species]))) await save(`glasses-${name}`, dressed({ glasses: kind, species }, 'glasses'), deep(shapes.SKULL, 0.004), {}, LEVELS_OF_GLASSES);
+}
 /** The corners that can be the lowest one of a part, whichever way it's turned: enough to be right within a millimetre. */
 const WAYS = Array.from({ length: 160 }, (_, i) => {
   const y = 1 - ((i + 0.5) / 160) * 2;
@@ -357,6 +365,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();

@@ -106,7 +106,7 @@ static func key_of(look: Dictionary, level: int) -> String:
 	var tail := "%s-%s" % [look.clothes, look.species]
 	if tail in info.rims: parts.append("tail-%s-%d" % [tail, level])
 	if look.hat != "none": parts.append("hat-%s-%d" % [hat_on(look), level])
-	if look.glasses != "none": parts.append("glasses-%s-%d" % [look.glasses, level])
+	if look.glasses != "none": parts.append("glasses-%s-%d" % [info.glasses[look.glasses][look.species], level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
 	return " ".join(parts)
 

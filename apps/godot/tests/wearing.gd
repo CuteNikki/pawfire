@@ -6,7 +6,14 @@ const LEVELS := 3
 const OWN := CharacterShapes.OWN_BYTES
 const JOINTS := 4
 # Where a bow is another one, by where ears are
-const ASIDE := { bunny = "-bunny", monkey = "-aside", dog = "-aside", otter = "-aside", deer = "-aside", axolotl = "-aside" }
+const ASIDE: Array[String] = ["monkey", "dog", "otter", "deer", "axolotl"]
+# Who has a wreath that goes around ears on top, and whose ears begin so far ahead that all else on the head goes around them too
+const EARS_ON_TOP: Array[String] = ["cat", "fox", "redPanda", "raccoon", "bear", "mouse"]
+const EARS_AHEAD: Array[String] = ["cat", "fox", "redPanda", "raccoon"]
+# What stands on a stalk, and goes around nothing
+const ON_A_STALK: Array[String] = ["sprout"]
+# How far behind the middle of a head, seen from the side, the arms of glasses may go, in metres
+const ARMS_END := 0.035
 # In metres. Ears move, so they need a bit of room under a hat, and a bit of one looks like a mistake.
 const ROOM := 0.01
 # The most that ears do, and for how many frames
@@ -60,7 +67,7 @@ func run() -> void:
 		for species: String in Looks.SPECIES:
 			for clothes: String in Looks.CLOTHES: is_there({ species = species, clothes = clothes }, level)
 			for hat: String in Looks.HATS: is_there({ species = species, hat = hat }, level)
-		for glasses: String in Looks.GLASSES: is_there({ glasses = glasses }, level)
+			for glasses: String in Looks.GLASSES: is_there({ species = species, glasses = glasses }, level)
 		for neck: String in Looks.NECKWEAR: is_there({ neck = neck }, level)
 	for name in known: is_whole(name, known[name])
 	for species: String in Looks.SPECIES:
@@ -70,6 +77,7 @@ func run() -> void:
 	mouths()
 	joins()
 	sits()
+	arms()
 	ears()
 	bows()
 	names()
@@ -222,9 +230,26 @@ func sits() -> void:
 		var open: bool = CharacterShapes.info.hats[hat].open
 		for species: String in Looks.SPECIES:
 			var on := CharacterShapes.hat_on({ hat = hat, species = species })
-			is_equal(on, hat + "-wool" if open and species == "sheep" else hat + ASIDE.get(species, "") if hat == "ribbon" else hat, "%s of a %s" % [hat, species])
+			is_equal(on, hat + fit_of(hat, species) if open else hat, "%s of a %s" % [hat, species])
 			is_true(on in CharacterShapes.info.crowns, "nobody knows how high %s is" % on)
 		if open: is_true(top_of(hat, "sheep") > top_of(hat, "cat"), "%s is as low on wool as on fur" % hat)
+
+# What the shape of something open on a head is called after, for an animal
+func fit_of(hat: String, species: String) -> String:
+	if species == "sheep": return "-wool"
+	if hat == "ribbon": return "-aside" if species in ASIDE else "-" + species
+	if hat in ON_A_STALK: return ""
+	return "-" + species if species in (EARS_ON_TOP if hat == "flowers" else EARS_AHEAD) else ""
+
+# The arms of glasses end at the sides of a head, on everyone: nothing goes around behind it
+func arms() -> void:
+	for glasses: String in Looks.GLASSES:
+		if glasses == "none": continue
+		for species: String in Looks.SPECIES:
+			for level in LEVELS:
+				var back := INF
+				for at in known["glasses-%s-%d" % [CharacterShapes.info.glasses[glasses][species], level]].positions: back = minf(back, at.z)
+				is_true(back > -ARMS_END and back < ARMS_END, "%s glasses of a %s end at %.3f at level %d" % [glasses, species, back, level])
 
 func top_of(hat: String, species: String) -> float:
 	var top := -INF
