@@ -109,6 +109,10 @@ export const HATS = [
   'sprout',
   'ribbon',
   'tiara',
+  'bucket',
+  'headphones',
+  'earmuffs',
+  'chef',
 ] as const;
 export type Hat = (typeof HATS)[number];
 
@@ -116,8 +120,30 @@ export type Hat = (typeof HATS)[number];
 export const GLASSES = ['none', 'round', 'square', 'hearts', 'stars', 'shades'] as const;
 export type Glasses = (typeof GLASSES)[number];
 
-export const CLOTHES = ['none', 'shirt', 'sweater', 'raincoat', 'overalls'] as const;
+/** On the face or over it, together with any hat. */
+export const FACES = ['none', 'sleepmask', 'foxmask', 'eyepatch', 'snorkel', 'plaster', 'blossom', 'bandit'] as const;
+export type FaceWear = (typeof FACES)[number];
+
+export const CLOTHES = [
+  'none',
+  'shirt',
+  'sweater',
+  'raincoat',
+  'overalls',
+  'pinafore',
+  'hoodie',
+  'pyjamas',
+  'vest',
+  'robe',
+  'dragon',
+  'sailor',
+  'coat',
+] as const;
 export type Clothes = (typeof CLOTHES)[number];
+
+/** On their back, over any clothes. */
+export const BACKS = ['none', 'backpack', 'wings', 'cape'] as const;
+export type BackWear = (typeof BACKS)[number];
 
 export const LIGHTS = ['lantern', 'torch'] as const;
 export type Light = (typeof LIGHTS)[number];
@@ -152,10 +178,16 @@ export interface Look {
   hatMark: Cloth;
   glasses: Glasses;
   glassesColor: Cloth;
+  face: FaceWear;
+  faceColor: Cloth;
   clothes: Clothes;
   clothesColor: Cloth;
   clothesPattern: ClothPattern;
   clothesMark: Cloth;
+  back: BackWear;
+  backColor: Cloth;
+  backPattern: ClothPattern;
+  backMark: Cloth;
   /** The color of the floatie they get when they take one. */
   floatie: Cloth;
   /** What they hold when they want some light. */
@@ -189,10 +221,16 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
   hatMark: CLOTHS,
   glasses: GLASSES,
   glassesColor: CLOTHS,
+  face: FACES,
+  faceColor: CLOTHS,
   clothes: CLOTHES,
   clothesColor: CLOTHS,
   clothesPattern: CLOTH_PATTERNS,
   clothesMark: CLOTHS,
+  back: BACKS,
+  backColor: CLOTHS,
+  backPattern: CLOTH_PATTERNS,
+  backMark: CLOTHS,
   floatie: CLOTHS,
   light: LIGHTS,
   lightColor: CLOTHS,
@@ -200,7 +238,16 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
 const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 
 /** What came later. Looks from before then, and games and servers from before then, don't have it. */
-const LATER: Partial<Look> = { glasses: 'none', glassesColor: 'coal' };
+const LATER: Partial<Look> = {
+  glasses: 'none',
+  glassesColor: 'coal',
+  face: 'none',
+  faceColor: 'lagoon',
+  back: 'none',
+  backColor: 'pine',
+  backPattern: 'plain',
+  backMark: 'sun',
+};
 
 /**
  * A look that another version of the game made, as far as this one knows it: without anything that only comes later, and with what
@@ -240,6 +287,20 @@ const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } 
     sprout: 'none',
     ribbon: 'none',
     tiara: 'none',
+    bucket: 'straw',
+    headphones: 'none',
+    earmuffs: 'none',
+    chef: 'none',
+  },
+  clothes: {
+    pinafore: 'overalls',
+    hoodie: 'sweater',
+    pyjamas: 'shirt',
+    vest: 'none',
+    robe: 'none',
+    dragon: 'overalls',
+    sailor: 'shirt',
+    coat: 'raincoat',
   },
 };
 /** The look as a server from before then knows it, or the same one if it does. */
@@ -253,16 +314,28 @@ export function olderLook(look: Look): Look {
 
 /**
  * Which looks this game knows, for the server to keep what an older one can't: it goes along with everything that's saved. It goes up
- * when anything new can be picked, which is then in `SINCE`. Games from before there was this know the first ones.
+ * when anything new can be picked, which is then in `SINCE`, or in `PARTS_SINCE` if it's a whole part. Games from before there was this know the first ones.
  */
-export const LOOKS_VERSION = 2;
+export const LOOKS_VERSION = 3;
 export const FIRST_LOOKS = 1;
 const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
   mouth: { fangs: 2, grin: 2, underbite: 2, blep: 2, wobbly: 2, pout: 2 },
-  hat: { tiara: 2 },
+  hat: { tiara: 2, bucket: 3, headphones: 3, earmuffs: 3, chef: 3 },
+  clothes: { pinafore: 3, hoodie: 3, pyjamas: 3, vest: 3, robe: 3, dragon: 3, sailor: 3, coat: 3 },
+};
+const PARTS_SINCE: Partial<Record<keyof Look, number>> = {
+  face: 3,
+  faceColor: 3,
+  back: 3,
+  backColor: 3,
+  backPattern: 3,
+  backMark: 3,
 };
 const isKnown = (part: keyof Look, value: string, version: number) =>
-  ((SINCE[part] as Record<string, number> | undefined)?.[value] ?? FIRST_LOOKS) <= version;
+  Math.max(
+    PARTS_SINCE[part] ?? FIRST_LOOKS,
+    (SINCE[part] as Record<string, number> | undefined)?.[value] ?? FIRST_LOOKS,
+  ) <= version;
 
 /** What a game that only knows the looks of that `version` makes of one, which is what it saves again: see `knownLook`. */
 export const lookAt = (version: number, look: Look): Look =>
@@ -320,6 +393,10 @@ export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   sprout: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
   ribbon: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'cherry' },
   tiara: { hatColor: 'sun', hatPattern: 'plain', hatMark: 'petal' },
+  bucket: { hatColor: 'sun', hatPattern: 'plain', hatMark: 'chalk' },
+  headphones: { hatColor: 'lagoon', hatPattern: 'plain', hatMark: 'chalk' },
+  earmuffs: { hatColor: 'cherry', hatPattern: 'plain', hatMark: 'chalk' },
+  chef: { hatColor: 'chalk', hatPattern: 'plain', hatMark: 'chalk' },
 };
 export const GLASSES_COLORS: Record<Glasses, Partial<Look>> = {
   none: {},
@@ -329,12 +406,36 @@ export const GLASSES_COLORS: Record<Glasses, Partial<Look>> = {
   stars: { glassesColor: 'sun' },
   shades: { glassesColor: 'coal' },
 };
+export const FACE_COLORS: Record<FaceWear, Partial<Look>> = {
+  none: {},
+  sleepmask: { faceColor: 'lagoon' },
+  foxmask: { faceColor: 'cherry' },
+  eyepatch: { faceColor: 'coal' },
+  snorkel: { faceColor: 'lagoon' },
+  plaster: { faceColor: 'pumpkin' },
+  blossom: { faceColor: 'petal' },
+  bandit: { faceColor: 'cherry' },
+};
 export const CLOTHES_COLORS: Record<Clothes, Partial<Look>> = {
   none: {},
   shirt: { clothesColor: 'lagoon', clothesPattern: 'stripes', clothesMark: 'chalk' },
   sweater: { clothesColor: 'cherry', clothesPattern: 'stripes', clothesMark: 'chalk' },
   raincoat: { clothesColor: 'sun', clothesPattern: 'plain', clothesMark: 'chalk' },
   overalls: { clothesColor: 'denim', clothesPattern: 'plain', clothesMark: 'chalk' },
+  pinafore: { clothesColor: 'petal', clothesPattern: 'plain', clothesMark: 'chalk' },
+  hoodie: { clothesColor: 'plum', clothesPattern: 'plain', clothesMark: 'chalk' },
+  pyjamas: { clothesColor: 'lagoon', clothesPattern: 'dots', clothesMark: 'chalk' },
+  vest: { clothesColor: 'pumpkin', clothesPattern: 'plain', clothesMark: 'chalk' },
+  robe: { clothesColor: 'denim', clothesPattern: 'dots', clothesMark: 'cherry' },
+  dragon: { clothesColor: 'pine', clothesPattern: 'plain', clothesMark: 'sun' },
+  sailor: { clothesColor: 'chalk', clothesPattern: 'plain', clothesMark: 'denim' },
+  coat: { clothesColor: 'cherry', clothesPattern: 'plain', clothesMark: 'chalk' },
+};
+export const BACK_COLORS: Record<BackWear, Partial<Look>> = {
+  none: {},
+  backpack: { backColor: 'pine', backPattern: 'plain', backMark: 'sun' },
+  wings: { backColor: 'petal', backPattern: 'plain', backMark: 'chalk' },
+  cape: { backColor: 'cherry', backPattern: 'plain', backMark: 'sun' },
 };
 
 /** Reads a look that may have been saved before there was all of this to pick, as the cat it was. */
@@ -377,12 +478,14 @@ export function randomLook(random: () => number = Math.random): Look {
     const color = pick(CLOTHS);
     return { color, print: pick(CLOTH_PATTERNS), mark: pick(CLOTHS.filter((other) => other !== color)) };
   };
-  const [neck, hat, clothes] = [dyes(), dyes(), dyes()];
+  const [neck, hat, clothes, back] = [dyes(), dyes(), dyes(), dyes()];
   // Not everyone wears something, or nobody's ears and pattern would show
   const hatKind = random() < 0.4 ? 'none' : pick(HATS);
   const clothesKind = random() < 0.4 ? 'none' : pick(CLOTHES);
   const eyes = pick(EYES);
   const glasses = random() < 0.75 ? 'none' : pick(GLASSES);
+  const face = random() < 0.8 ? 'none' : pick(FACES);
+  const backKind = random() < 0.8 ? 'none' : pick(BACKS);
   return {
     species: pick(SPECIES),
     coat,
@@ -413,11 +516,19 @@ export function randomLook(random: () => number = Math.random): Look {
     glasses,
     glassesColor: pick(CLOTHS),
     ...(random() < 0.5 && GLASSES_COLORS[glasses]),
+    face,
+    faceColor: pick(CLOTHS),
+    ...(random() < 0.5 && FACE_COLORS[face]),
     clothes: clothesKind,
     clothesColor: clothes.color,
     clothesPattern: clothes.print,
     clothesMark: clothes.mark,
     ...(random() < 0.5 && CLOTHES_COLORS[clothesKind]),
+    back: backKind,
+    backColor: back.color,
+    backPattern: back.print,
+    backMark: back.mark,
+    ...(random() < 0.5 && BACK_COLORS[backKind]),
     floatie: pick(CLOTHS),
     light: pick(LIGHTS),
     lightColor: pick(CLOTHS),

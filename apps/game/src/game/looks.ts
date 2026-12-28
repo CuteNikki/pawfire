@@ -173,9 +173,13 @@ export const HAT_NAMES: Record<Hat, string> = {
   sprout: 'Sprout',
   ribbon: 'Hair bow',
   tiara: 'Tiara',
+  bucket: 'Bucket hat',
+  headphones: 'Headphones',
+  earmuffs: 'Earmuffs',
+  chef: "Chef's hat",
 };
 /** Those with fabric to print on. */
-export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
+export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog', 'bucket'];
 
 export const GLASSES_NAMES: Record<Glasses, string> = {
   none: 'None',
@@ -192,6 +196,14 @@ export const CLOTHES_NAMES: Record<Clothes, string> = {
   sweater: 'Sweater',
   raincoat: 'Raincoat',
   overalls: 'Overalls',
+  pinafore: 'Dress',
+  hoodie: 'Hoodie',
+  pyjamas: 'Pajamas',
+  vest: 'Puffer vest',
+  robe: 'Festival robe',
+  dragon: 'Dragon onesie',
+  sailor: 'Sailor top',
+  coat: 'Winter coat',
 };
 
 /** Those with something in the color of the print, whatever is printed on them. */
@@ -209,6 +221,17 @@ export const MARKED: readonly (Hat | Clothes)[] = [
   'shirt',
   'raincoat',
   'overalls',
+  'bucket',
+  'headphones',
+  'earmuffs',
+  'pinafore',
+  'hoodie',
+  'pyjamas',
+  'vest',
+  'robe',
+  'dragon',
+  'sailor',
+  'coat',
 ];
 
 export const CLOTH_PATTERN_NAMES: Record<ClothPattern, string> = {
