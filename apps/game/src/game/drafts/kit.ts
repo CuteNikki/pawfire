@@ -15,7 +15,8 @@ const RAD = PI / 180;
 type Spot = THREE.Vector3;
 /** Which of the three levels is made. */
 export const level = () => Number(Reflect.get(globalThis, 'draftLevel') ?? 0);
-const at = <T>(of: readonly [T, T, T]) => of[level()]!;
+/** One of three things: for the level that's made. */
+export const at = <T>(of: readonly [T, T, T]) => of[level()]!;
 
 /** Where something is from outside, level with `y` and so many degrees around from the front to the left. */
 export function around(field: Field, degrees: number, y: number, by = 0) {

@@ -24,12 +24,14 @@ import { OUTLINE_WIDTH } from '../toon';
 import {
   abs,
   band,
+  at as byLevel,
   capFolds,
   cos,
   crease,
   drape,
   folds,
   hypot,
+  level,
   markLine,
   max,
   min,
@@ -666,7 +668,7 @@ export function addDrafts(tools: Tools) {
       band(
         (x, y, z) => whole(x, y, z) - by * smooth(z, -0.12, 0.05) - (by && 0.0006),
         lineOf(side).map((spot) => new THREE.Vector3(...spot)),
-        { half: 0.0185, thick: 0.008, sink: 0.012 },
+        { half: 0.0185, thick: byLevel([0.008, 0.014, 0.024]), sink: 0.012 },
       );
     /** All around it, level. */
     const around = (y: number, on: Field) =>
@@ -675,7 +677,9 @@ export function addDrafts(tools: Tools) {
         const far = reach(on, angle, y, 0);
         return new THREE.Vector3(sin(angle) * far, y, cos(angle) * far * 0.92);
       });
-    const SASH = { y: 0.297, half: 0.035, thick: 0.012 };
+    // Shapes from further away are rougher than its trims are thick, and the ink beside them would cover them
+    const SASH = { y: 0.297, half: 0.035 };
+    const sashThick = () => byLevel([0.012, 0.018, 0.03]);
     const bow = join(
       0.012,
       // High enough for a short tail to come out below it
@@ -698,17 +702,29 @@ export function addDrafts(tools: Tools) {
         piece(thinLine(collarOf(-1, 0), 0.6), 'mark'),
         piece(thinLine(collarOf(1, 0.005), 0.6), 'mark'),
         piece(
-          band(whole, around(SASH.y, whole), { half: SASH.half, thick: SASH.thick, isClosed: true, line: FOOT }),
+          band(whole, around(SASH.y, whole), { half: SASH.half, thick: sashThick(), isClosed: true, line: FOOT }),
           'mark',
         ),
-        inkOn(
-          keep(grow(whole, SASH.thick), (_, y) => abs(y - SASH.y) - SASH.half),
-          robe,
-          0.004,
-        ),
-        patch(
-          band(grow(whole, SASH.thick - 0.001), around(SASH.y, whole), { half: 0.0085, thick: 0.007, isClosed: true }),
-        ),
+        ...(level()
+          ? []
+          : [
+              inkOn(
+                keep(grow(whole, sashThick()), (_, y) => abs(y - SASH.y) - SASH.half),
+                robe,
+                0.004,
+              ),
+            ]),
+        ...(level() < 2
+          ? [
+              patch(
+                band(grow(whole, sashThick() - 0.001), around(SASH.y, whole), {
+                  half: 0.0085,
+                  thick: level() ? 0.012 : 0.007,
+                  isClosed: true,
+                }),
+              ),
+            ]
+          : []),
         piece(sculptBig(bow, 0.0105), 'mark'),
         // Where it's wrapped over
         piece(
@@ -925,7 +941,7 @@ export function addDrafts(tools: Tools) {
               band(
                 coat,
                 [0.45, 0.39, 0.33, 0.27, 0.21, 0.14].map((y) => spotOn(coat, 0, y, 0.3).at),
-                { half: 0.024, thick: 0.008 },
+                { half: 0.024, thick: byLevel([0.008, 0.014, 0.024]) },
               ),
               0.6,
             ),
@@ -940,12 +956,14 @@ export function addDrafts(tools: Tools) {
           // Wooden toggles in loops
           ...[0.395, 0.32, 0.245].flatMap((y) => {
             const spots = [-0.052, -0.026, 0, 0.026, 0.052].map((x) => spotOn(coat, x, y, 0.3, 0.009).at);
-            const { at } = spotOn(coat, 0, y, 0.3, 0.017);
+            const { at } = spotOn(coat, 0, y, 0.3, byLevel([0.017, 0.022, 0.03]));
             return [
-              piece(thinLine(wire(spots, 0.0055), 1), 'mark'),
+              ...(level() < 2 ? [piece(thinLine(wire(spots, 0.0055), 1), 'mark')] : []),
               piece(
                 thinLine(
-                  new THREE.CapsuleGeometry(0.0105, 0.032, 4, 10).rotateZ(PI / 2).translate(at.x, at.y, at.z),
+                  new THREE.CapsuleGeometry(0.0105, 0.032, byLevel([4, 3, 1]), byLevel([10, 7, 5]))
+                    .rotateZ(PI / 2)
+                    .translate(at.x, at.y, at.z),
                   0.6,
                 ),
                 'own',
