@@ -50,6 +50,7 @@ func _init() -> void:
 	camera.position = CAMERA
 	add_child(camera)
 	_sun.directional_shadow_mode = SunShadows.MODE
+	_sun.directional_shadow_blend_splits = true
 	_sun.look_at_from_position(Vector3.ZERO, SUN_FROM)
 	add_child(_sun)
 	for light in [_fire, _lamp]:

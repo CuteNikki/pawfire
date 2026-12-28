@@ -149,6 +149,10 @@ lines={
 "type": "float",
 "value": 1.0
 }
+shadow_split={
+"type": "vec2",
+"value": Vector2(0, 1)
+}
 sight={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

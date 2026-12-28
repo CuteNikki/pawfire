@@ -33,6 +33,9 @@ global uniform vec4 lamp_light;
 // All others, two pixels for each: the same as above
 global uniform sampler2D lamps : filter_nearest, repeat_disable;
 global uniform int lamp_count;
+// How far away the fine shadows of the sun end and the coarse ones begin, and over how many metres before that they change, see
+// `SunShadows`
+global uniform vec2 shadow_split;
 
 // For pictures of the interface (`Studio`): 1 for the light in there instead of what's outside, 2 for only its shape
 uniform int studio = 0;
@@ -62,6 +65,8 @@ varying vec3 glow;
 varying float shade;
 varying vec3 stands_at;
 varying float is_away;
+// How much closer than it is something is said to be, see `sooner_at`
+varying float sooner;
 #ifdef SOFT
 varying float rim;
 #endif
@@ -82,13 +87,19 @@ vec3 unlit(vec3 on_screen) {
 	return guess - (((guess * 0.305306011 + 0.682171111) * guess + 0.012522878) * guess - wanted) / ((guess * 0.915918033 + 1.364342222) * guess + 0.012522878);
 }
 
+// Godot has the fine shadows of the sun go over into the coarse ones all the way from the camera on, which makes even those right
+// around the player blurry. It only goes by how far away `LIGHT_VERTEX` is, which nothing else needs. So what's before the change is
+// said to be right at the camera, and what's in it further and further away. This is by how many metres.
+float sooner_at(float away) { return away < shadow_split.x ? away - shadow_split.x * max(1.0 - (shadow_split.x - away) / shadow_split.y, 0.0) : 0.0; }
+#define CHANGE_SOFTLY sooner = sooner_at(-VERTEX.z); if (!IN_SHADOW_PASS) LIGHT_VERTEX.z += sooner
+
 // Godot only lets `fragment()` itself set these, so what begins and ends every shader are macros
 #ifdef SOFT
-#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; rim = 0.0; ALBEDO = vec3(1.0)
+#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; rim = 0.0; ALBEDO = vec3(1.0); CHANGE_SOFTLY
 // The last thing in `vertex()`. Godot looks for shadows where `VERTEX` is, but draws at `POSITION`.
 #define STEP_OUT stands_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z; POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)); if (!IN_SHADOW_PASS) VERTEX += transpose(mat3(MODEL_MATRIX)) * sun_way * PAST_ITSELF
 #else
-#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0)
+#define BEGIN paint = vec3(1.0); glow = vec3(0.0); shade = 1.0; stands_at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; is_away = -VERTEX.z; ALBEDO = vec3(1.0); CHANGE_SOFTLY
 #endif
 #define LIGHT_UP DIFFUSE_LIGHT += lit(NORMAL, LIGHT_IS_DIRECTIONAL, LIGHT_COLOR, ATTENUATION, INV_VIEW_MATRIX)
 
@@ -107,7 +118,16 @@ float sun_tone(float towards, float shadow) {
 
 // Flames are wide, so what they cast gets weaker on its way: from here to there, as a share of how far their light reaches
 const vec2 CAST_FADES = vec2(0.17, 0.55);
-float of_shadow(vec4 at, float attenuation) { return mix(attenuation, 1.0, smoothstep(CAST_FADES.x, CAST_FADES.y, distance(at.xyz, stands_at) / at.w)); }
+// How much further Godot takes their light to reach (`MARGIN` of lamps.gd)
+const float REACH_MARGIN = 1.05;
+// `back` is the way to the camera's back. Godot's light gets weaker with how far away it takes something to be, which isn't where it is.
+float of_shadow(vec4 at, float attenuation, vec3 back) {
+	float far = distance(at.xyz, stands_at + back * sooner) / (at.w * REACH_MARGIN);
+	far *= far;
+	float left = max(1.0 - far * far, 0.0);
+	float shadow = left > 0.1 ? min(attenuation / (left * left), 1.0) : 1.0;
+	return mix(shadow, 1.0, smoothstep(CAST_FADES.x, CAST_FADES.y, distance(at.xyz, stands_at) / at.w));
+}
 
 // Fires and lamps glow softly instead of in steps
 vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
@@ -160,8 +180,8 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
 		vec3 fire = of_lamp(fire_at, fire_light, normal);
-		return added(light, light + fire * of_shadow(fire_at, attenuation));
+		return added(light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
 	}
 	light += of_lamp(fire_at, fire_light, normal);
-	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * of_shadow(lamp_at, attenuation));
+	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
 }
