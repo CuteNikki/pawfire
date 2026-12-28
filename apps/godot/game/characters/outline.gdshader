@@ -17,12 +17,16 @@ const float ROUNDEST = 0.05;
 // where something else touches it, or even sinks into it a little
 const float NEARER = 0.022;
 const float NEARER_SHARE = 0.4;
+// The near side isn't drawn, but where lines get thinner quickly some of its small triangles turn over, and would be splinters of ink. So
+// it's behind what it's the line of: by this much more where it faces the camera, in metres.
+const float NEAR_SIDE_BEHIND = 0.12;
 // What's around the neck has folds that lie close to each other: its line only comes this share of the way forward, and no further
 const float NECKWEAR_SHARE = 0.6;
 const int BODY = 0;
 const int NECKWEAR = 3;
 const int HAT = 5;
 const int CLOTHES = 6;
+const int SLEEVES = 7;
 const int BACK = 10;
 // Strips of ink along where cloth ends on something (`rim` in Pawfire's sewing.ts) are wholly in a fold. They're a little behind it, or
 // they'd come through its edge as teeth.
@@ -41,6 +45,9 @@ const float LAP_BEHIND = 0.06;
 const float LAP_FLAT = 0.8;
 // Knitted ones, but not their lower edges: ribs of sweaters, and of hats, where CUSTOM2.y is 1
 const float RIBS_BEHIND = 0.045;
+// Sleeves widen towards the shoulder, so of one that points at the camera hardly any far side is left to be a line, only strokes of it
+// next to the cuff. They have one where nothing is close behind them, and the paw has its own.
+const float SLEEVES_BEHIND = 0.1;
 
 void vertex() {
 	int piece = int(CUSTOM0.w + 0.01) / 8;
@@ -66,9 +73,10 @@ void vertex() {
 	float is_there = smoothstep(HAIR.x, HAIR.y, 1.0 - fold);
 	float thick = (1.0 - fold) * is_there;
 	seen.xyz += (out_of_it - to_eye * faces) * WIDTH * thick;
-	float forward = nearer - faces * round_there;
+	float forward = nearer - faces * round_there - max(faces, 0.0) * NEAR_SIDE_BEHIND;
 	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
-	forward = mix(forward, -RIBS_BEHIND, CUSTOM2.y);
+	if (piece == SLEEVES) forward = -SLEEVES_BEHIND;
+	else forward = mix(forward, -RIBS_BEHIND, CUSTOM2.y);
 	if (fold > STRIP_FROM) forward = piece == HAT ? HAT_STRIP_NEARER : CUSTOM2.z * ROUGH_STRIPS_NEARER - STRIP_BEHIND;
 	seen.xyz += to_eye * forward;
 	POSITION = PROJECTION_MATRIX * seen;
