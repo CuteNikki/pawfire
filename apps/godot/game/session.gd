@@ -435,7 +435,7 @@ func arrive() -> void:
 func tell_followed(why := "") -> void:
 	if not following: return
 	if why: chat.add_about(following, "You couldn't go along with {name}. " + why, "error")
-	else: chat.add_about(following, "You went along with {name}")
+	else: chat.add_about(following, "You joined {name}, and nobody sees you" if ghost.hidden else "You went along with {name}")
 	following = {}
 
 # --- What the server says
