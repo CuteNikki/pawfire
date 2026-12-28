@@ -288,20 +288,33 @@ static func _push_once(shape: int, x: float, z: float, y: float, feet: float, ra
 
 ## The same as `floor_below` with what nobody gets on top of as well, which is INF there and taken for so much `wider`.
 static func solid_at(shape: int, x: float, z: float, wider: float) -> float:
+	var top := -INF
 	var rounds := _rounds[shape]
-	# Planks stick out a bit as well, all around the middle
-	var top := maxf(floor_below(shape, x, z), floor_below(shape, signf(x) * maxf(0.0, absf(x) - wider), signf(z) * maxf(0.0, absf(z) - wider)))
 	for k in range(0, rounds.size(), 4):
-		if Exact.hypot(x - rounds[k], z - rounds[k + 1]) < rounds[k + 2] + wider: top = maxf(top, rounds[k + 3])
+		var from_x := x - rounds[k]
+		var from_z := z - rounds[k + 1]
+		var far := rounds[k + 2] + wider
+		if from_x * from_x + from_z * from_z < far * far: top = maxf(top, rounds[k + 3])
 	if top == INF: return INF
 	var blocks := _blocks[shape]
 	for k in range(0, blocks.size(), 7):
-		if blocks[k + 4] < WALL: continue
 		var dx := x - blocks[k]
 		var dz := z - blocks[k + 1]
-		if absf(dx * blocks[k + 6] - dz * blocks[k + 5]) < blocks[k + 2] + wider \
-			and absf(dx * blocks[k + 5] + dz * blocks[k + 6]) < blocks[k + 3] + wider: return INF
-	return top
+		var is_wall := blocks[k + 4] >= WALL
+		var more := wider if is_wall else 0.0
+		if absf(dx * blocks[k + 6] - dz * blocks[k + 5]) >= blocks[k + 2] + more: continue
+		if absf(dx * blocks[k + 5] + dz * blocks[k + 6]) >= blocks[k + 3] + more: continue
+		if is_wall: return INF
+		top = maxf(top, blocks[k + 4])
+	if top > -INF: return top
+	# Planks stick out a bit as well, all around the middle
+	var planks: Dictionary = KINDS[shape].floor
+	if planks.is_empty(): return -INF
+	x = maxf(0.0, absf(x) - wider)
+	var is_round: bool = planks.get('round', false)
+	if _reaches(planks, is_round, x, maxf(0.0, absf(z) - wider)): return PLANKS_FLOOR
+	var step: Dictionary = KINDS[shape].step
+	return PLANKS_STEP if (z > 0 or step.get('around', false)) and _reaches(step, is_round, x, maxf(0.0, absf(z) - wider)) else -INF
 
 
 ## The bench at a spot: the closest `spot` on its middle line, and which `way` that goes. Tables are no benches.
