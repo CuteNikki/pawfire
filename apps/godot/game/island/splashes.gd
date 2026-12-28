@@ -45,6 +45,8 @@ const JUMP := { drops = 95.0, up = 3.6, out = 2.5, big = 0.038, ring = 1.0 }
 # Someone in deep water beats it with their paws from here on, and starts to go under here, in seconds
 const STRUGGLES := Vector2(0.15, 0.45)
 const GOES_DOWN := 1.9
+# How often feet of those who swim throw up some, in a second
+const KICKS := 11.0
 
 # Something falls into the water at a spot, as big as `size`, where 1 is an animal
 signal plopped(at: Vector3, size: float)
@@ -191,6 +193,13 @@ func struggle(at: Vector3, time: float, seconds: float) -> void:
 	drop.at = Vector3(at.x + (randf() - 0.5) * 0.35, minf(-0.05, at.y + 0.8), at.z + (randf() - 0.5) * 0.35)
 	drop.size = 0.022 + randf() * 0.03
 	drop.bubble = BUBBLE_LASTS * (0.5 + randf())
+
+# Feet that beat the water behind someone who swims
+func kick(at: Vector3, seconds: float) -> void:
+	if randf() > seconds * KICKS: return
+	var spot := Vector3(at.x + (randf() - 0.5) * 0.25, _water_at(at.x, at.z) + SURFACE, at.z + (randf() - 0.5) * 0.25)
+	spray(spot, 3, 1.3)
+	if randf() < 0.25: ring(spot.x, spot.z, 0.35, spot.y - SURFACE)
 
 # Water leaving someone's fur: it drips down, and flies off to all sides when they shake themselves, up to 1
 func fling(at: Vector3, soaked: StringName, shaking: float, seconds: float) -> void:

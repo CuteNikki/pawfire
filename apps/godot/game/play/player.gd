@@ -1087,8 +1087,10 @@ func walk(seconds: float) -> void:
 		if me.animal.swimming.is_tired() and not _was_warned:
 			_was_warned = true
 			me.warn("You're getting tired, swim back!", TIRED_SECONDS)
-	else: _swam = false
-	if not me.animal.swimming.is_tired(): _was_warned = false
+	else:
+		_swam = false
+		# Whoever goes back in while still tired is told again
+		_was_warned = false
 	if Movement.is_deep_at(Here.land, body.x, body.y, body.z) and not me.animal.has_floatie and me.animal.swimming.is_over():
 		sinking = 0.0
 		body.grounded = false

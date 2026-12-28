@@ -58,7 +58,7 @@ func _looks() -> void:
 	state.swims = false
 	state.is_deep = false
 	state.depth = 0.0
-	for i in ceili(Swimming.LASTS / Swimming.RECOVERS * 60) + 2: one.step(i)
+	for i in ceili(Swimming.RECOVERS * 60) + 2: one.step(i)
 	is_equal(animal.swimming.time, 0.0, "rested")
 	animal.free()
 

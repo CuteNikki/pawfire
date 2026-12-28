@@ -67,6 +67,8 @@ const WOOL_HIGH := 0.06
 
 ## Room for the drawn line under whatever touches the ground.
 const GAP := 0.012
+## How closely someone who swims follows their strokes, as `FOLLOWS`.
+const STROKES_FOLLOW := 24.0
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
 ## The layer of characters. Fires and lamps leave it out of their `light_cull_mask`, as `game/light.gdshaderinc` has their light on
@@ -600,6 +602,7 @@ var _open_until := 0.0
 var _feet := Gait.new()
 ## How it keeps above deep water without a swim ring.
 var swimming := Swimming.new()
+var _swims := false
 var _change: Change
 var _action := &"idle"
 var _way_name := &""
@@ -1299,6 +1302,8 @@ func since_burned() -> float: return _hurt
 func is_patted() -> bool: return _patted < PAT_SECONDS
 ## Seconds it has been in deep water, or 0 if it isn't.
 func sinking() -> float: return _under
+## Whether it swims by itself.
+func swims() -> bool: return _swims
 ## How many steps it has taken.
 func steps() -> int: return _feet.count
 ## Which foot took the last one: 1 for the left, -1 for the right, 0 for both at once.
@@ -1311,7 +1316,7 @@ func foot_at(side: int) -> Vector3:
 ## Whether its paw is where it reaches for.
 func is_patting() -> bool: return emote == &"pat" and maxf(pose.left_reach, pose.right_reach) > 0.6
 ## How often a paw pulled through the water by now, while its floatie carries it, or beat the water without one.
-func strokes() -> int: return Poses.beats_until(_under) if _under else Poses.strokes_until(_time)
+func strokes() -> int: return Poses.beats_until(_under) if _under else (swimming.strokes() if _swims else Poses.strokes_until(_time))
 ## How it pats someone, 0 for strokes, and how often its paw came down by now. Below 0 if it doesn't.
 func pat_style() -> int: return _takes.style if is_patting() else -1
 func pats() -> int: return Poses.pats_until(_takes.style, emote_seconds)
@@ -1416,6 +1421,8 @@ func update(state: State, seconds: float) -> void:
 		_fell = smoothstep(JUMPS_LAST, LONG_FALL, _falling)
 		_landing.begin(_drops, Rounds.seed_of([_seed, _jumped, "lands"]), state.speed > 0.1, _has_free_paws())
 	_get_wet(state, lands, seconds)
+	_swims = state.swims
+	swimming.stroke = state.outing.number
 	swimming.update(state.swims, state.speed, seconds)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
 	elif wings.flew: wings.rest()
@@ -1440,7 +1447,9 @@ func update(state: State, seconds: float) -> void:
 	_glance = 0.0
 	# Changes are smooth by themselves
 	var pace := SHAKES if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (GOES_WITH if _change or _landing.is_on() or _gait.is_valid() or emote == &"dance" or _scoots else FOLLOWS)
-	if pace < SHAKES: pace *= lerpf(1.0, Wading.FOLLOWS, in_water)
+	# Strokes have the water in them already
+	if state.swims: pace = maxf(pace, STROKES_FOLLOW)
+	elif pace < SHAKES: pace *= lerpf(1.0, Wading.FOLLOWS, in_water)
 	_pace += (pace - _pace) * (1.0 - exp(-PACE_CHANGES * seconds))
 	var share := 1.0 - exp(-_pace * seconds)
 	_lags = (1.0 - share) * seconds / share if share else 0.0
@@ -1730,7 +1739,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _wears_ring(): Poses.arms_over_ring(to, state.floating and not does, _time, speed, walking and not state.floating)
 	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
-	elif state.swims: swimming.paddle(to, speed)
+	elif state.swims: swimming.paddle(to)
 	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if in_water and not does and state.grounded and not state.floating and not is_burning():
 		if walking: Wading.walk(to, in_water, _time, _stride, minf(1.0, speed / RUN_SPEED), _has_free_paws())

@@ -760,7 +760,9 @@ func _lean_over(seconds: float) -> void:
 	me.animal.visible = not table.is_inside
 
 func _place_labels() -> void:
-	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0: above.place(me.tag, me.label_spot())
+	var swimming := me.animal.swimming
+	me.tag.strength = swimming.left() if player.is_playing and player.sinking < 0 and (me.animal.swims() or swimming.time > 0.0) else -1.0
+	if player.is_playing and me.tag.has_bubbles() or me.tag.level >= 0 or me.tag.strength >= 0: above.place(me.tag, me.label_spot())
 	else: above.hide_label(me.tag)
 	above.update(orbit.camera)
 
@@ -805,6 +807,7 @@ func _show_world(seconds: float, eyes: Vector3) -> void:
 		one.skewer.stir(splashes)
 		var animal := one.animal
 		if animal.sinking() > 0: splashes.struggle(one.at(), animal.sinking(), seconds)
+		if animal.swims() and animal.swimming.kicks(): splashes.kick(animal.foot_at(0), seconds)
 		if animal.soaked(): splashes.fling(one.at(), animal.soaked(), animal.shaking(), seconds)
 	lamps.dark = heaven.dark
 	lamps.update(seconds, eyes)
