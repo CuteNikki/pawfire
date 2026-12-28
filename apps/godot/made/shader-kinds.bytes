@@ -1,5 +1,5 @@
 [
-{"casts":true,"layers":15,"lit":false,"many":false,"seen":false,"shader":""},
+{"casts":true,"layers":3,"lit":false,"many":false,"seen":false,"shader":""},
 {"casts":true,"layers":12,"lit":false,"many":true,"seen":false,"shader":""},
 {"casts":false,"layers":16,"lit":true,"many":false,"seen":true,"shader":"res://game/boards/ghost.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":true,"seen":true,"shader":"res://game/boards/mark.gdshader"},
@@ -7,7 +7,7 @@
 {"casts":true,"layers":12,"lit":true,"many":false,"seen":true,"shader":"res://game/characters/character.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":false,"seen":true,"shader":"res://game/characters/contact_shadow.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":false,"seen":true,"shader":"res://game/characters/floating.gdshader"},
-{"casts":true,"layers":13,"lit":false,"many":false,"seen":true,"shader":"res://game/characters/outline.gdshader"},
+{"casts":true,"layers":1,"lit":false,"many":false,"seen":true,"shader":"res://game/characters/outline.gdshader"},
 {"casts":true,"layers":1,"lit":true,"many":false,"seen":true,"shader":"res://game/characters/swim_ring.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":true,"seen":true,"shader":"res://game/creatures/creature.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":false,"seen":true,"shader":"res://game/doing/aim.gdshader"},
@@ -51,6 +51,7 @@
 {"casts":true,"layers":2,"lit":true,"many":true,"seen":true,"shader":"res://game/island/rock.gdshader"},
 {"casts":true,"layers":2,"lit":true,"many":true,"seen":true,"shader":"res://game/island/rock_clear.gdshader"},
 {"casts":false,"layers":1,"lit":false,"many":false,"seen":true,"shader":"res://game/island/sea.gdshader"},
+{"casts":false,"layers":1,"lit":false,"many":false,"seen":true,"shader":"res://game/island/seabed.gdshader"},
 {"casts":false,"layers":2,"lit":true,"many":true,"seen":true,"shader":"res://game/island/shell.gdshader"},
 {"casts":false,"layers":1,"lit":true,"many":false,"seen":true,"shader":"res://game/island/sign.gdshader"},
 {"casts":false,"layers":1,"lit":true,"many":false,"seen":true,"shader":"res://game/island/sign_clear.gdshader"},

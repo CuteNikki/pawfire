@@ -10,8 +10,11 @@ const SIDE := CELLS + 1
 const COARSE := 4
 const COARSE_FROM := 0.06
 const SKIRT := 0.7
-# There's no ground where all of it is deeper than this, as nobody sees it through the water
+# There's no ground where all of it is deeper than this, as nobody sees it through the water right above. From low over the shallows one
+# looks through them at what's further out, though, so there's a flat bottom so much below the deepest ground, and so many times as wide as
+# the island. Without it, the bright sky was there.
 const UNSEEN := -3.6
+const BOTTOM := { below = 0.05, wide = 3.0 }
 # A fire keeps the ground around it free of snow, this far out in metres
 const MELTED := 2.3
 # The same around the water of a hot spring
@@ -55,6 +58,18 @@ func make(maps: GroundMaps, pause: Pause) -> void:
 			piece.position = Vector3(first * Land.CELL - maps.land.half, 0, first_row * Land.CELL - maps.land.half)
 			piece.custom_aabb = AABB(Vector3(0, low - SKIRT - 0.3, 0), Vector3(wide, high - low + SKIRT + 0.6, wide))
 			add_child(piece)
+	add_child(_bottom(maps.land.half * 2))
+
+func _bottom(wide: float) -> MeshInstance3D:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * wide * BOTTOM.wide
+	var bottom := MeshInstance3D.new()
+	bottom.mesh = plane
+	bottom.material_override = ShaderMaterial.new()
+	bottom.material_override.shader = preload("res://game/island/seabed.gdshader")
+	bottom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bottom.position.y = Land.SEABED - BOTTOM.below
+	return bottom
 
 # Keeps the snow away from one of the island's fires, by how much it burns, from 0 to 1
 func melt(index: int, x: float, z: float, burns: float) -> void:
