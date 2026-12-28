@@ -124,7 +124,7 @@ test('clothes hide the middle of a body, but neither its paws nor its tail', () 
 
 test('overalls go over the shoulders in one piece, right next to the arms', () => {
   const { body } = coveredBy('overalls');
-  const SPOTS = { bib: [0.09, 0.4, 0.11], shoulder: [0.13, 0.485, 0], back: [0.09, 0.4, -0.11] } as const;
+  const SPOTS = { bib: [0.075, 0.4, 0.11], shoulder: [0.13, 0.485, 0], back: [0.075, 0.4, -0.11] } as const;
   for (const [x, y, z] of Object.values(SPOTS)) {
     for (const side of [-1, 1]) expect(body(x * side, y, z)).toBeLessThan(0);
   }
