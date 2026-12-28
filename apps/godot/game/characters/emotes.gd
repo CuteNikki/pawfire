@@ -8,7 +8,7 @@ static var SETS: Dictionary[StringName, Array] = {
 	&"bow": [_bow_1, _bow_2, _bow_3, _bow_4, _bow_5],
 	&"yes": [_yes_1, _yes_2, _yes_3, _yes_4, _yes_5, _yes_6, _yes_7],
 	&"no": [_no_1, _no_2, _no_3, _no_4, _no_5, _no_6, _no_7],
-	&"shrug": [_shrug_1, _shrug_2, _shrug_3, _shrug_4, _shrug_5],
+	&"shrug": [_shrug_1, _shrug_2, _shrug_3, _shrug_4, _shrug_5, _shrug_6],
 	&"kiss": [_kiss_1, _kiss_2, _kiss_3],
 	&"love": [_love_1, _love_2, _love_3, _love_4, _love_5, _love_6],
 	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4],
@@ -683,60 +683,92 @@ static func _no_7(pose: Joints, time: float, _effort: float) -> void:
 
 static func _shrug_1(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.05, 1.7, time)
-	_offer(pose, up)
-	pose.squash = up * -0.03
-	pose.nod = up * 0.06
-	pose.tilt = up * 0.24
+	# Shoulders come down a little and go up again
+	var again := Poses.during(0.7, 1.2, time)
+	_offer(pose, up * (1.0 - again * 0.25), 1.0, 1.0 - again * 0.12)
+	pose.nod = up * 0.06 + again * 0.04
+	pose.tilt = up * 0.24 - again * 0.08
 	pose.chest_sway = up * -0.05
+	pose.rise = up * 0.006 - again * 0.014
+	_on(pose, up)
 
 
-# Looking to either side, with its paws going up and down
+# Looking to either side, with its paws going up and down and its weight along
 static func _shrug_2(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.05, 1.7, time)
 	var side := sin(time * 7.0) * 0.16
+	var looks := sin(time * 3.6)
 	_offer(pose, up)
 	pose.left_elbow += up * side
 	pose.right_elbow -= up * side
-	pose.head_turn = sin(time * 3.6) * 0.3 * up
+	pose.head_turn = looks * 0.3 * up
+	pose.chest_twist = looks * 0.1 * up
 	pose.chest_lean = up * -0.08
 	pose.tilt = up * -0.1
+	pose.rise = up * -0.01 * absf(looks)
+	_on(pose, up * looks)
 
 
 # With only one paw, and the other on its hip
 static func _shrug_3(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.05, 1.7, time)
-	_offer(pose, up, 0.0)
+	var again := Poses.during(0.6, 1.15, time)
+	_offer(pose, up, 0.0, 1.0 - again * 0.3)
 	Arms.left(pose, Arms.HIP, up)
-	pose.shift = up * 0.03
+	pose.shift = up * OVER
 	pose.sway = up * 0.05
 	pose.chest_sway = up * -0.12
-	pose.tilt = up * 0.2
-	pose.head_turn = up * -0.15
+	pose.tilt = up * 0.2 - again * 0.06
+	pose.head_turn = up * -0.15 + again * 0.12
+	pose.rise = again * -0.012
+	Footwork.put(pose, true, Vector4(0, 0, up * 0.2, 0))
+	Footwork.put(pose, false, Vector4(up * 0.02, up * 0.05, up * 0.35, up * 0.3))
 	pose.tail_swing = up * 0.4
 
 
-# Twice, and shaking its head
+# Twice, up on its toes, and shaking its head
 static func _shrug_4(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.05, 1.75, time, 0.25)
 	var again := 1.0 - Poses.during(0.65, 1.05, time) * 0.6
 	_offer(pose, up * again)
-	pose.hop = up * again * 0.015
-	pose.squash = up * (1.0 - again) * -0.08
+	_tiptoes(pose, up * (again - 0.4) / 0.6)
+	pose.rise -= up * (1.0 - again) * 0.03
+	pose.squash = up * (1.0 - again) * -0.03
 	pose.head_turn = sin(time * 9.0) * 0.16 * up
 	pose.nod = up * -0.08
 	pose.tail_lift = up * again * 0.2
 
 
-# Arms wide, with both paws up: nobody knows
+# Arms wide, with both paws up and a heel behind it: nobody knows
 static func _shrug_5(pose: Joints, time: float, _effort: float) -> void:
 	var up := Poses.held(0.05, 1.7, time)
 	var again := Poses.during(0.6, 1.2, time) * 0.18
 	_both(pose, 0.95 + again, -0.1, 1.2 - again, 1.4, up)
-	pose.squash = up * -0.03
 	pose.nod = up * 0.06
 	pose.tilt = up * 0.24
 	pose.chest_sway = up * -0.05
-	pose.right_leg = up * 0.2
+	pose.shift = up * OVER
+	pose.rise = again * 0.03
+	Footwork.put(pose, true, HOME_OUT * up * 1.5)
+	_kicks_back(pose, false, up * (0.75 + again))
+
+
+# A paw at its head to think about it first, and then both of them out
+static func _shrug_6(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 1.7, time, 0.25)
+	var up := Poses.held(0.75, 1.7, time, 0.3)
+	var thinks := Poses.held(0.0, 0.95, time, 0.28)
+	var scratches := sin(time * 22.0) * 0.06
+	_offer(pose, up)
+	pose.left_arm = lerpf(pose.left_arm, 0.55, thinks)
+	pose.left_elbow = lerpf(pose.left_elbow, 0.7, thinks)
+	Fidgets.touch_head(pose, 0.0, thinks, Fidgets.BROW + scratches)
+	pose.tilt = thinks * -0.14 + up * 0.2
+	pose.nod = thinks * -0.05 + up * 0.07
+	pose.head_turn = thinks * 0.16
+	pose.rise = up * 0.004 - Poses.during(0.65, 1.05, time) * 0.02
+	_on(pose, on * (thinks - up), 1.0)
+	pose.tail_swing = thinks * 0.4 - up * 0.3
 
 
 # --- Kisses and love
