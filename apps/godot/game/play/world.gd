@@ -383,6 +383,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"chat":
 			var one: Avatar = everyone.get(id)
 			if one: one.say(event.text, event.get("to") != null, session.players.values())
+		"typing": if others.has(id): others[id].is_typing = event.on
 		"ghost": player.be_ghost(event.hidden, event.flying)
 		"correct": _correct(event)
 
@@ -597,6 +598,7 @@ func _process(delta: float) -> void:
 		awareness.update(_noticing_owed, session.now(), everyone, scene.boards.watched_by)
 		_noticing_owed = 0.0
 	me.lamp.reach(seconds, me.has_no_paws())
+	me.is_typing = session.typing.is_on
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
 	FrameReport.mark(&"me")
 	_add_waiting()

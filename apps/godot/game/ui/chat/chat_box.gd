@@ -26,9 +26,11 @@ var _closed_for: Variant = null
 var _field: UiField
 var _panel: Control
 var _wait := Timer.new()
+# What others last knew about the player writing, see _tell_writing
+var _told := []
 
 func mounted() -> void:
-	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase")
+	watch(&"chat", &"players", &"friends", &"party", &"party_invites", &"whisper_to", &"to_party", &"phase", &"bars")
 	watch_screen()
 	_follow(UiState.the.changed, _hear)
 	_wait.one_shot = true
@@ -66,7 +68,9 @@ func close() -> void:
 	opened.emit(false)
 	rerender()
 
-func _exit_tree() -> void: Ui.give_back_cursor(self)
+func _exit_tree() -> void:
+	Ui.give_back_cursor(self)
+	Ui.game.write(false, "")
 
 # Back to the game, which has the same keys. The menu doesn't need them, but phones do need the room.
 func _done() -> void: if not UiState.the.is_in_menu() or Ui.device == &"touch": close()
@@ -75,6 +79,14 @@ func _input(event: InputEvent) -> void:
 	if is_open and event is InputEventMouseButton and event.pressed and is_instance_valid(_panel) and not _panel.get_global_rect().has_point(event.position): close()
 
 # --- Typing
+
+# Only what the player changes counts as writing, not that something else is drawn anew
+func _tell_writing() -> void:
+	var seen := ChatTalk.who_sees(_text if is_open else "")
+	var news := [seen.on, seen.to, _text]
+	if news == _told: return
+	_told = news
+	Ui.game.write(seen.on, seen.to)
 
 func _type(text: String) -> void:
 	_text = text
@@ -165,6 +177,7 @@ func _form(is_alone: bool) -> Dictionary:
 	], 6)))
 
 func render() -> Variant:
+	_tell_writing()
 	var edges: Vector4 = props.edges
 	var is_touch := Ui.device == &"touch"
 	var width := minf(WIDTH, Ui.size.x - edges.x - edges.z)

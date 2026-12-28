@@ -1,7 +1,7 @@
 class_name NameTag
 extends Control
 # What floats above someone's head: their name, their microphone, and what they say (labels.ts, bubbles.ts, microphone.ts). It's
-# drawn anew only when it changes. Its place is the middle of its lower edge.
+# drawn anew only when it changes, or while its dots move. Its place is the middle of its lower edge.
 
 # How many messages of someone there are at once. The oldest makes room for a new one.
 const MOST := 4
@@ -22,6 +22,17 @@ const METER := 24.0
 const METER_ALONE := 32.0
 # The part of its icon that fills up, on 24 pixels
 const FULL := Rect2(9, 2, 6, 13)
+# The three dots while they write something, that go up one after the other: how big they are, how far they rise, and in seconds
+# how long a round takes, how much of it they move for, and how much later the next one is
+const DOTS := 3
+const DOT := 6.0
+const DOTS_HIGH := 32.0
+const DOTS_PAD := 12.0
+const DOT_RISE := 3.2
+const DOT_PALE := 0.4
+const DOT_ROUND := 1.2
+const DOT_MOVES := 0.72
+const DOT_LATER := 0.16
 const ICONS := { &"whisper": &"lock", &"warning": &"triangle-alert" }
 const COLORS := { &"usual": [&"card", &"card-foreground"], &"whisper": [&"whisper", &"card-foreground"], &"warning": [&"destructive-fill", &"white"] }
 
@@ -54,9 +65,17 @@ var slot: Control = null:
 # How loud they are, from 0 to 1, or below 0 without a microphone that is on
 var level := -1.0
 var is_silenced := false
+# Whether they are writing something, which is where the next message will be
+var is_typing := false:
+	set(on):
+		if is_typing == on: return
+		is_typing = on
+		_typed_for = 0.0
+		queue_redraw()
 
 var _said: Array[Bubble] = []
 var _remark: Bubble = null
+var _typed_for := 0.0
 var _name_line := TextLine.new()
 var _name_size := Vector2.ZERO
 
@@ -76,7 +95,7 @@ static func widest() -> float: return WIDEST * Ui.text_scale
 # Long ones stay longer, in seconds
 static func reading_time(text: String) -> float: return maxf(SHOWN_LEAST, NOTICE + text.length() / LETTERS)
 
-func has_bubbles() -> bool: return not _said.is_empty() or _remark != null
+func has_bubbles() -> bool: return not _said.is_empty() or _remark != null or is_typing
 
 # `parts` are { text, mention }, as Mentions has them
 func say(parts: Array, seconds: float, is_whisper: bool) -> void:
@@ -104,6 +123,9 @@ func show_voice(loud: float, silenced := false) -> void:
 	queue_redraw()
 
 func update(seconds: float) -> void:
+	if is_typing and not Ui.is_calm:
+		_typed_for += seconds
+		queue_redraw()
 	if _remark != null:
 		_remark.left -= seconds
 		if _remark.left <= 0: hush()
@@ -167,6 +189,7 @@ func _draw() -> void:
 		_draw_meter(Vector2(0, -METER_ALONE / 2.0), METER_ALONE)
 		bottom -= METER_ALONE
 	if _remark != null: bottom = _draw_bubble(_remark, bottom)
+	if is_typing: bottom = _draw_dots(bottom)
 	for i in range(_said.size() - 1, -1, -1): bottom = _draw_bubble(_said[i], bottom)
 
 func _draw_bubble(bubble: Bubble, bottom: float) -> float:
@@ -179,6 +202,20 @@ func _draw_bubble(bubble: Bubble, bottom: float) -> float:
 		var side := ICON * Ui.text_scale
 		var spot := Vector2(bubble.words.get_line_object_rect(0, bubble.kind).position.x, (bubble.words.get_line_size(0).y - side) / 2.0)
 		draw_texture_rect(UiIcon.of(ICONS[bubble.kind]), Rect2(at + BUBBLE_PAD + spot, Vector2.ONE * side), false, Ui.color(&"whisper-foreground" if bubble.kind == &"whisper" else &"white"))
+	return at.y
+
+func _draw_dots(bottom: float) -> float:
+	var grown := Ui.text_scale
+	var wide := (DOTS * DOT + (DOTS - 1) * GAP + DOTS_PAD * 2) * grown
+	var at := Vector2(-wide / 2.0, bottom - GAP - DOTS_HIGH * grown).round()
+	draw_style_box(_box(Ui.color(&"card"), CORNER, true), Rect2(at, Vector2(wide, DOTS_HIGH * grown)))
+	for i in DOTS:
+		var up := 0.0
+		if not Ui.is_calm:
+			var done := fposmod(_typed_for - i * DOT_LATER, DOT_ROUND) / DOT_MOVES if _typed_for > i * DOT_LATER else 0.0
+			if done < 1.0: up = (1.0 - cos(done * TAU)) / 2.0
+		var middle := at + Vector2(DOTS_PAD + DOT / 2.0 + i * (DOT + GAP), DOTS_HIGH / 2.0 - DOT_RISE * up) * grown
+		draw_circle(middle, DOT / 2.0 * grown, Ui.color(&"card-foreground", 1.0 if Ui.is_calm else lerpf(DOT_PALE, 1.0, up)), true, -1.0, true)
 	return at.y
 
 func _draw_meter(middle: Vector2, wide: float) -> void:

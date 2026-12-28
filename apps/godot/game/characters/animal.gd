@@ -222,6 +222,8 @@ class State:
 	var ducked := 0.0
 	## What it's like where it is, as far as that matters to those who only stand or sit there, or walk: one of `Fidgets.PLACES`.
 	var place := &""
+	## Whether they write something in the chat.
+	var is_typing := false
 	## The server's clock in ms, which dances go by, or below 0 for none.
 	var time := -1.0
 	## The moment on that clock in which it is seen, in ms. Others are always seen a little late. Below 0 for none.
