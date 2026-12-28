@@ -23,6 +23,7 @@ static func _pick_quality(picked: StringName) -> void:
 static func _detail(label: String, name: StringName, names: Dictionary, about: String, is_off := false) -> Dictionary: return SettingsPage.pick(label, name, names, about, is_off, _choose(name))
 static func _switch(label: String, name: StringName, about := "") -> Dictionary: return Rows.switch_row(label, Settings.of(name), _choose(name), about)
 
+const COOLER := "A lower one keeps your computer cooler and quieter."
 const LIMITS := { &"30": "30", &"60": "60", &"120": "120", &"144": "144", &"165": "165", &"240": "240", &"360": "360", &"all": "None" }
 
 # What only programs can do something about
@@ -36,9 +37,17 @@ static func _screen() -> Dictionary:
 		SettingsPage.pick("Display", &"display", { &"window": "Window", &"borderless": "Borderless", &"exclusive": "Fullscreen" }, "Borderless covers the screen, too, and is quicker to switch away from. F11 goes back and forth."),
 		SettingsPage.pick("Monitor", &"monitor", screens, "Which one the game is on.") if WindowMode.can_pick_screen() else null,
 		SettingsPage.pick("VSync", &"vsync", { &"on": "On", &"adaptive": "Adaptive", &"off": "Off" }, most + " Off reacts quicker, but the picture can tear."),
-		SettingsPage.pick("Frame rate limit", &"frames", LIMITS, "VSync also limits it, so turn that off to go higher." if is_waiting else "A lower one keeps your computer cooler and quieter."),
-		SettingsPage.pick("Limit in the background", &"frames_away", { &"30": "30", &"60": "60", &"all": "None" }, "While you are in another window."),
+		_limit("VSync also limits it, so turn that off to go higher." if is_waiting else COOLER),
+		_limit_away(),
 	])
+
+static func _limit(about: String) -> Dictionary: return SettingsPage.pick("Frame rate limit", &"frames", LIMITS, about)
+static func _limit_away() -> Dictionary: return SettingsPage.pick("Limit in the background", &"frames_away", { &"30": "30", &"60": "60", &"all": "None" }, "While you are in another window.")
+
+# Browsers never show more frames than the screen
+static func _limits_in_browser() -> Array:
+	if FrameLimit.is_on_computer(): return [_limit("Your browser never shows more than your screen can. " + COOLER), _limit_away()]
+	return [SettingsPage.pick("Frame rate limit", &"frames", { &"30": "30", &"60": "60", &"120": "120", &"all": "None" }, "A lower one saves battery.")]
 
 static func rows() -> Array:
 	var made_of := Settings.quality()
@@ -46,7 +55,7 @@ static func rows() -> Array:
 	return [
 		Rows.group("", [
 			Rows.pick_row("Quality", { &"auto": "Auto", &"low": "Low", &"medium": "Medium", &"high": "High" }, [&"auto", &"low", &"medium", &"high"], quality, _pick_quality, ABOUT[quality]),
-			SettingsPage.pick("Frame rate limit", &"frames", { &"30": "30", &"60": "60", &"120": "120", &"all": "None" }, "A lower one saves battery.") if not WindowMode.can_change() else null,
+			_limits_in_browser() if not WindowMode.can_change() else null,
 			SettingsPage.pick("Show performance", &"performance", { &"off": "Off", &"fps": "FPS", &"line": "Line", &"small": "Small", &"all": "Details" }, "Counts your frames per second. The larger ones also tell how busy and how hot your computer is." if Computer.can_tell() else "Counts your frames per second. The larger ones tell more."),
 			Rows.button_row("Benchmark", "Tests how well the game runs on your device. You leave the camp for it.", SettingsPage.small_button("Open", Ui.game.open_benchmark)),
 		]),
