@@ -22,6 +22,7 @@ import {
   TORSO,
   type OpenHat,
 } from './cat-shapes';
+import { bucketHat } from './drafts/bucket';
 import { OPEN } from './open-hats';
 import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
@@ -353,6 +354,8 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       },
     };
   })(),
+  // Its brim comes further down than others do
+  bucket: bucketHat({ ...UNDER_THE_EDGE, dog: { size: 0.9, down: 0.22 }, monkey: { size: 1, down: 0.08 } }),
 };
 
 const hats = new Map<string, HatShape>();
@@ -719,6 +722,8 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
 
 export const hatShape = (hat: Exclude<Hat, 'none'>, species: Species) =>
   once(hatName(hat, species), () => mergeGeometries(hatOf(hat, species).pieces()));
+/** The same at the level that's made, for the converter: see `level` in kit.ts. */
+export const freshHat = (hat: Exclude<Hat, 'none'>, species: Species) => mergeGeometries(hatOf(hat, species).pieces());
 /** The same from a few metres away, for the converter. */
 export const simplerHat = (hat: Exclude<Hat, 'none'>, species: Species) => {
   const { simpler } = hatOf(hat, species);

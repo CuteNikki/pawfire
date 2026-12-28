@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { band, FOOT, inkAlong, inkBeside, lineOn } from './bands';
 import { onHead, SKULL, type Fit, type OpenHat } from './cat-shapes';
+import { LIGHT_HATS } from './drafts/hats';
 import { ball, join, markLine, sculpt, stick, type Field } from './sculpt';
 import {
   bobble,
@@ -89,6 +90,7 @@ const LIFTED = 0.028;
 
 /** Hats that leave the top of a head free. They lie on whatever is there: a bare skull, or wool. */
 export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
+  ...LIGHT_HATS,
   flowers: (head, fit) => {
     /** The wreath lies in front of the ears, and behind them. Those on top of a head are inside of it: it goes around below them. */
     const isBelow = fit !== 'usual' && fit !== 'wool';

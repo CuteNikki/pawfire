@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Species } from '@campfire/shared';
+import type { FaceWear, Species } from '@campfire/shared';
 
 import { ball, cut, join, mirrored, sculpt, stick, wedge, type Field } from '../sculpt';
 import { CREAM, INK, onto, piece, rim, thinLine } from '../sewing';
@@ -25,7 +25,7 @@ import {
   type Flat,
 } from './kit';
 
-/** DRAFTS: things for the face, made for each animal on its real head. */
+/** Things for the face, made for each animal on its real head. */
 const at = <T>(of: readonly [T, T, T]) => of[level()]!;
 /** Where a strap goes on the side of a head: below ears, but over a monkey's and between an axolotl's gills. */
 const SIDE: Partial<Record<Species, number>> = { monkey: 0.17, axolotl: 0.079, sheep: -0.036, deer: 0.03 };
@@ -114,7 +114,7 @@ function seat(ground: Field, [a, y]: Flat, away: number, turn: number, faces?: T
   };
 }
 
-export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]> = {
+export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THREE.BufferGeometry[]> = {
   // Pushed up on the forehead
   sleepmask: (species) => {
     const place = onSides(groundOf(species));
@@ -386,17 +386,13 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
     const pad = traced((x, y) => box(x, y, 0.026, 0.02, 0.008), [0, 0], at([0.01, 0.016, 0.02]));
     const holes = [-0.056, -0.042, 0.042, 0.056].flatMap((x) =>
       [-0.009, 0.009].map((y) => {
-        const spot = place(x, y, 0.0085);
-        return piece(
-          thinLine(new THREE.SphereGeometry(0.0036, 6, 4).translate(spot.x, spot.y, spot.z), 1),
-          'own',
-          '#c98a63',
-        );
+        const spot = place(x, y, 0.012);
+        return piece(thinLine(new THREE.SphereGeometry(0.0036, 6, 4).translate(spot.x, spot.y, spot.z), 1), 'dark');
       }),
     );
     return [
-      piece(sheet({ place, outline: shape, thick: 0.0085 }), 'own', '#f0b98d'),
-      piece(thinLine(sheet({ place, outline: pad, thick: 0.0125, round: 0.005 }), 1), 'own', '#fbe3cb'),
+      piece(sheet({ place, outline: shape, thick: 0.012 }), 'plain'),
+      piece(thinLine(sheet({ place, outline: pad, thick: 0.0155, round: 0.005 }), 1), 'own', CREAM),
       ...holes,
     ];
   },
@@ -435,8 +431,8 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
           held.put(
             new THREE.SphereGeometry(1, at([10, 8, 6]), at([8, 5, 3]))
               .scale(0.027, 0.052, 0.01)
-              .rotateX(0.35)
-              .translate(0, 0.118, -0.016)
+              .rotateX(0.22)
+              .translate(0, 0.116, -0.007)
               .rotateZ(a),
           ),
           'own',
@@ -471,7 +467,8 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
           place,
           outline: traced(shape, [0, 0.005]),
           holes: [hole(1), hole(-1)],
-          thick: 0.0145,
+          // Rough heads would come through it
+          thick: at([0.0145, 0.017, 0.026]),
           round: 0.006,
           under: 0.007,
         }),

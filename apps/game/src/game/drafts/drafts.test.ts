@@ -8,7 +8,7 @@ import { ball, join, mirrored } from '../sculpt';
 import { onto } from '../sewing';
 import { FACES, straps } from './faces';
 import { addDrafts, backpackStrap, flares } from './garments';
-import { LIGHT_HATS } from './hats';
+import { PIECES } from './hats';
 import { groundOf } from './kit';
 
 /** How far into the fur a strap may go with its edges, and how far off it its top may be more than it's thick, in metres. */
@@ -31,7 +31,7 @@ describe('straps of drafts', () => {
       Reflect.set(globalThis, 'draftLevel', level);
       const wrong: string[] = [];
       for (const species of SPECIES) {
-        for (const make of Object.values({ ...FACES, ...LIGHT_HATS })) {
+        for (const make of Object.values({ ...FACES, ...PIECES })) {
           straps.length = 0;
           const pieces = make(species);
           for (const { shape, thick, ends, kind: name } of straps) {
