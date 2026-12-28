@@ -28,7 +28,7 @@ const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
 /** Cloth is smooth, and shows it less than a face does. */
 const LEVELS_OF_CLOTHES: Levels = { 0: 0.0013, 1: 0.004, 2: 0.0095 };
 /** The lines around tails have few triangles to begin with. */
-const LEVELS_OF_RIMS: Levels = { 0: 0.0003, 1: 0.001, 2: 0.002 };
+const LEVELS_OF_RIMS: Levels = { 0: 0.0003, 1: 0.0006, 2: 0.001 };
 /** How many triangles what's worn may have at each level, by what its name begins with, and how much further off it is with each try until then. */
 const MOST: Record<string, number[]> = { clothes: [7000, 2600, 1050], hat: [5700, 1800, 800], neck: [2600, 800, 300], glasses: [1200, 850, 300] };
 const COARSER = 1.04;

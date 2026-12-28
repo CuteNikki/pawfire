@@ -14,7 +14,7 @@ const [WIDTH, INSIDE] = [0.012, 0.016];
 /** How far above the cloth it is, and how far below it where it goes on: it would come through the fur there. */
 const [ABOVE, BELOW] = [0.004, 0.02];
 /** Where the cloth ends or something else lies on it, it's this much further away all at once. */
-const EDGE = 0.02;
+const EDGE = 0.045;
 /** It goes along with the tail by this much, and else with the cloth: so it's hardly left behind, nor lifted off on one side. */
 const WITH_TAIL = 0.85;
 const [TAIL_JOINT, TAIL_JOINTS] = [7, 4];
