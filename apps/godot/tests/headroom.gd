@@ -46,7 +46,7 @@ func run() -> void:
 	is_true(nowhere < stands * RARELY, "there's room to stand up again: %d of %d" % [nowhere, stands])
 	for animal: Animal in animals.values(): animal.free()
 
-func _kinds() -> Array[StringName]: return LOWS
+func _kinds() -> Array[StringName]: return LOWS + ([&""] as Array[StringName])
 
 func _try(where: String, x: float, z: float, from: float, n: int) -> void:
 	var start := Body.new()

@@ -357,8 +357,11 @@ func update(seconds: float) -> void:
 	for drop in flying:
 		if drop.size <= 0: continue
 		if drop.bubble > 0:
-			if drop.at.y < SURFACE: drop.at.y = minf(SURFACE, drop.at.y + BUBBLE_SPEED * seconds)
-			else: drop.bubble -= seconds
+			drop.at.y += BUBBLE_SPEED * seconds
+			# Places are rounded, so one that's put at the surface could be a little below it for good
+			if drop.at.y >= SURFACE:
+				drop.at.y = SURFACE
+				drop.bubble -= seconds
 			if drop.bubble <= 0:
 				ring(drop.at.x, drop.at.z, 0.16)
 				drop.size = 0

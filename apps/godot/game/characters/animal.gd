@@ -98,6 +98,8 @@ const AHEAD := 600
 ## Whoever is in the air for longer than any jump, in seconds, falls, and gets ready to land this high up, in metres.
 const FALLS_AFTER := 1.1
 const FALLS_LANDS := 2.5
+## Nobody gets down further in a frame than this, for each metre of how fast they fall.
+const FALLS_FURTHER := 1.5
 ## How soon it has the speed that it falls at: what's shown of others may be a little uneven.
 const DROPS_FOLLOWS := 60.0
 const BLINKING: Array[StringName] = [&"open", &"wide", &"left", &"right", &"up"]
@@ -316,8 +318,6 @@ const CROUCH_DUCKS := 0.2
 ## How much those who crouch lean along with a slope, from how far down on, and how much higher their hips are on it, as `CLIMBS_LOW`.
 const CROUCH_LEANS := 0.5
 const LEANS_FROM := 0.004
-## Whoever gets down faster than this was put there and didn't fall, in m/s.
-const FALLS_MOST := 36.0
 ## How much of ducking to push off someone who crouches does without.
 const CROUCH_PUSHES := 0.85
 ## How dark it is below someone on all fours, against someone who lies there.
@@ -853,6 +853,7 @@ func _stand_there() -> void:
 func _become(species: String) -> void:
 	var known := CharacterShapes.species(species)
 	_tail.short = known.tail.short
+	_tail.end_long = _vector(known.tail.end.spot).length()
 	_ears.become(known.ears)
 	var parts: int = known.ears.size()
 	_skeleton.clear_bones()
@@ -1790,12 +1791,12 @@ func _get_wet(state: State, lands: bool, seconds: float) -> void:
 	in_water += (Wading.how_much(state.depth) - in_water) * (1.0 - exp(-Wading.COMES * seconds))
 	if in_water < 0.001: in_water = 0.0
 	var is_in := state.depth > ANKLE_DEEP
-	var fell := maxf(0.0, _was_high - position.y)
-	if fell > FALLS_MOST * seconds: _plunge.stop()
-	elif is_in and not _was_in and (lands or not state.grounded) and not state.flies:
+	# Whoever got further down than anyone falls in that time was put there
+	var fell := clampf(_was_high - position.y, 0.0, _drops * seconds * FALLS_FURTHER)
+	if is_in and not _was_in and (lands or not state.grounded) and not state.flies and not state.sinking:
 		_plunge.begin(minf(state.depth, fell), _drops, _wears_ring())
-	elif state.sinking or not is_in or is_lying(emote): _plunge.stop()
-	else: _plunge.update(fell if lands or not state.grounded else 0.0, seconds)
+	elif not is_in or is_lying(emote): _plunge.stop()
+	else: _plunge.update(fell if (lands or not state.grounded) and not state.sinking else 0.0, seconds)
 	_was_in = is_in
 	_was_high = position.y
 

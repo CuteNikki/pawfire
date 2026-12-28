@@ -40,20 +40,21 @@ func make(maps: GroundMaps, pause: Pause) -> void:
 	for name: String in values: material.set_shader_parameter(name, values[name])
 	await _lies(maps, pause)
 
-# How far along and beside the middle of the river a spot is, with a pixel for every metre. Only what's in it and next to it
-# matters: elsewhere it's far away on the same side.
+# How far along and beside the middle of the river a spot is, with a pixel for every metre, and how far beside it on either side: that's a
+# picture of its own, as between two spots on different sides far away from it would be its middle. Only what's in it and next to it matters.
 func _river(land: Land) -> ImageTexture:
 	var wide := roundi(land.half * 2 / Land.CELL / EVERY) + 1
 	var cell := Land.CELL * EVERY
 	var half := land.river.length / 2 if land.river else 0.0
 	var values := PackedFloat32Array()
-	values.resize(wide * wide * 2)
+	values.resize(wide * wide * 4)
 	var least := PackedFloat32Array()
 	least.resize(wide * wide)
 	least.fill(INF)
 	for i in wide * wide:
-		values[i * 2] = half
-		values[i * 2 + 1] = AWAY
+		values[i * 4] = half
+		values[i * 4 + 1] = AWAY
+		values[i * 4 + 2] = AWAY
 	var bends: Array = land.river.bends if land.river else []
 	for i in range(1, bends.size()):
 		var a: River.Bend = bends[i - 1]
@@ -71,10 +72,11 @@ func _river(land: Land) -> ImageTexture:
 				var there := row * wide + column
 				if square >= least[there]: continue
 				least[there] = square
-				values[there * 2] = lerpf(a.along, b.along, at) - half
-				values[there * 2 + 1] = sqrt(square) * (-1 if dx * pz - dz * px < 0 else 1)
-	var image := Image.create_from_data(wide, wide, false, Image.FORMAT_RGF, values.to_byte_array())
-	image.convert(Image.FORMAT_RGH)
+				values[there * 4] = lerpf(a.along, b.along, at) - half
+				values[there * 4 + 1] = sqrt(square) * (-1 if dx * pz - dz * px < 0 else 1)
+				values[there * 4 + 2] = sqrt(square)
+	var image := Image.create_from_data(wide, wide, false, Image.FORMAT_RGBAF, values.to_byte_array())
+	image.convert(Image.FORMAT_RGBAH)
 	return ImageTexture.create_from_image(image)
 
 # Which way glints lie: the cosine and sine of twice the angle, for the ways between two of its pixels to be right. The ground in

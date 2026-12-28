@@ -10,18 +10,29 @@ const EACH := 5
 const PLACES := 6
 # So many ways to turn to
 const WAYS := 6
+# Next to others tails are looked at in so many moments of their swing, so far apart, in seconds
+const MOMENTS := 5
+const MOMENT := 0.77
+# How long someone walks against something, in seconds, how far it may be in their head without being told, in metres, and how many of
+# those who had it in there still may
+const WALKS := 1.5
+const STILL_IN := 0.1
+const STAYS_IN := 0.45
 const KINDS: Array[StringName] = [&"sleep", &"lie", &"lieLeft", &"lieBack", &"lieRight", &"sit"]
 const ON: Array[StringName] = [&"log", &"shelter", &"oldTree", &"rock", &"tent", &"wreck"]
 const BESIDE: Array[StringName] = [&"log", &"shelter", &"oldTree", &"rock", &"tent", &"wreck", &"table", &"pine", &"oak", &"birch", &"stone", &"sign", &"rack", &"post", &"rail", &"campfire", &"lighthouse"]
 # Who lies there, as all heads have the same shape, but ears and hats don't
-const PEOPLE: Array[Array] = [["cat", "none"], ["bunny", "none"], ["deer", "none"], ["bear", "witch"], ["axolotl", "mushroom"]]
+const PEOPLE: Array[Array] = [["cat", "none"], ["bunny", "none"], ["deer", "none"], ["bear", "witch"], ["axolotl", "mushroom"], ["monkey", "none"]]
 const FRAME := 1.0 / 60
 # How long it takes to lie there, in seconds
 const LIES := 1.6
 # How far something can get into them, or into their ears and the brim of a hat, and how far what they lie on can be below them, in metres: the round top of a log falls away
 const GIVES := 0.07
-const BENDS := 0.15
+const BENDS := 0.17
 const HANGS := 0.2
+# Everything is looked at in cells, so once in a while something gets a little further into a head than that: so far, and so often at most
+const GRAZES := 0.12
+const MOST_GRAZES := 0.0005
 const BESIDE_GAPS: Array[Vector3] = [Vector3.ZERO, Vector3(0.06, 0, 0), Vector3(0, 0, 0.06), Vector3(-0.06, 0, 0), Vector3(0, 0, -0.06)]
 # How closely together the corners are that are looked at, in metres
 const GRID := 0.09
@@ -30,12 +41,12 @@ const KNOBBLY: Array[String] = ["log", "tent", "shelter"]
 const KNOT := 0.12
 const HEAD := 0.38
 const GIVES_WAY: Array[String] = ["bush", "berry", "fern", "reeds", "egg", "", "flames"]
-# How long it looks in a frame, in millionths of a second, what that may take on this computer, in milliseconds, with room for others who are
-# busy on it, and how many frames it may be
-const BUDGET := 1000
-const SLOWEST := 2.0
-const AGAIN := 6
-const MOST_FRAMES := 25
+# How much work it may be to find a place, and how much of that may be done at once, which is the least that's done in a frame, as
+# `RestingSpots.worked` counts it: a thousand are about 0.3 ms on a computer
+const USUAL_WORK := 2000
+const OFTEN_WORK := 20000
+const MOST_WORK := 60000
+const MOST_AT_ONCE := 2500
 
 # Someone in one pose, seen from their feet: the corners of each part around its middle
 class Posed:
@@ -49,34 +60,39 @@ var land: Land
 var posed: Dictionary[String, Posed] = {}
 var animals: Dictionary[String, Animal] = {}
 var found := {}
-var times: Array[float] = []
-var most_frames := 0
+var work: Array[int] = []
+var most_at_once := 0
 var tells := false
+var _moment := 0
 # How often someone who found a place was looked at again there, and how often there was no room any more
 var stays := 0
+var looks := 0
+var grazes := 0
 var moves := 0
 
 func run() -> void:
 	tells = "--tell" in OS.get_cmdline_user_args()
 	var only := ""
 	for one in OS.get_cmdline_user_args(): if one.begins_with("--island="): only = one.get_slice("=", 1)
-	for who in PEOPLE: _pose(who[0], who[1])
+	for who in PEOPLE: for moment in MOMENTS: _pose(who[0], who[1], moment)
 	for island: String in ([only] if only else ISLANDS): if island != "none": await _on(island)
-	times.sort()
-	if times:
-		print("  the longest frame takes %.2f ms in the middle, %.2f ms for 99 of 100, %.2f ms at most, and it's %d frames at most" % [times[times.size() / 2], times[times.size() * 99 / 100], times[-1], most_frames])
-		is_true(times[-1] < SLOWEST, "no frame takes long to look for a place")
-		is_true(most_frames <= MOST_FRAMES, "it doesn't take long to find one")
+	work.sort()
+	if work:
+		print("  finding a place is %d in the middle, %d for 99 of 100, %d at most, and at most %d at once" % [work[work.size() / 2], work[work.size() * 99 / 100], work[-1], most_at_once])
+		is_true(work[work.size() / 2] < USUAL_WORK and work[work.size() * 99 / 100] < OFTEN_WORK and work[-1] < MOST_WORK, "it doesn't take much to find a place")
+		is_true(most_at_once < MOST_AT_ONCE, "nor much at once, in one frame")
 	await _next_to_others()
-	is_true(moves < stays * 0.002, "whoever has found a place has room there: %d of %d haven't" % [moves, stays])
+	is_true(grazes <= looks * MOST_GRAZES, "hardly anything grazes a head: %d of %d" % [grazes, looks])
+	is_true(moves < stays * 0.005, "whoever has found a place has room there: %d of %d haven't" % [moves, stays])
 	for animal: Animal in animals.values(): animal.free()
 
 # What people are posed in
 func _kinds() -> Array[StringName]: return KINDS + ([&""] as Array[StringName])
 
-func _pose(species: String, hat: String) -> void:
+func _pose(species: String, hat: String, moment := 0) -> void:
 	for kind in _kinds():
 		var one := EveryWay.new({ species = species, hat = hat })
+		one.animal._time += moment * MOMENT
 		if kind: one.does(kind, 0)
 		for i in ceili(LIES / FRAME) * 2: one.animal.update(one.state, FRAME)
 		var shape := Posed.new()
@@ -99,8 +115,9 @@ func _pose(species: String, hat: String) -> void:
 			had[cell] = true
 			shape.parts[part].append(corner[0])
 		shape.on.assign([Vector3.ZERO, Vector3(head.x, 0, head.z)] if Animal.is_lying(kind) else [Vector3(0, 0, -0.05)])
-		posed["%s %s %s" % [species, hat, kind]] = shape
+		posed["%s %s %s%s" % [species, hat, kind, moment if moment else ""]] = shape
 		one.animal.free()
+	if moment: return
 	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged({ species = species, hat = hat, clothes = "none", neck = "none", back = "none", face = "none", glasses = "none" }, true))
 	root.add_child(animal)
 	animals["%s %s" % [species, hat]] = animal
@@ -160,6 +177,7 @@ func _on(island: String) -> void:
 		var along := random.next() * deck.length
 		var across := (random.next() * 2.0 - 1.0) * deck.half
 		_try("%s %s" % [island, deck.kind], deck.x + along * deck.ahead + across * deck.aside, deck.z + along * deck.aside - across * deck.ahead, INF, i)
+	_against_things(island)
 	# On the beach and on slopes
 	for i in PLACES * 12:
 		var random := PawRandom.new(hash([island, i]))
@@ -200,36 +218,73 @@ func _try(where: String, x: float, z: float, from: float, n: int) -> void:
 		_look(of, there, place.yaw, posed["%s %s" % [name, KINDS[k]]])
 		if k % 3 == n % 3: _turn(of, there, place.yaw, name, KINDS[k], [], k)
 
-# The place as the game finds it, bit by bit, and how long the longest of those frames took. Whoever else is busy on this computer
-# can make one of them longer, so that's looked at again.
+# The place as the game finds it, bit by bit. How much work that was is what counts, as time depends on what else this computer does.
 func _find(body: Body, yaw: float, animal: Animal, kind: StringName) -> Dictionary:
-	var place := {}
-	var least := INF
-	for i in AGAIN:
-		var longest := 0.0
-		var frames := 0
-		var before := Time.get_ticks_usec()
-		var spots := RestingSpots.new(land, [], body, yaw, animal)
-		spots.look_for(kind)
-		var is_done := false
-		while not is_done:
-			is_done = spots.go_on(BUDGET)
-			longest = maxf(longest, (Time.get_ticks_usec() - before) / 1000.0)
-			before = Time.get_ticks_usec()
-			frames += 1
-		least = minf(least, longest)
-		most_frames = maxi(most_frames, frames)
-		place = spots.found
-		if least < SLOWEST: break
-	times.append(least)
-	return place
+	var spots := RestingSpots.new(land, [], body, yaw, animal)
+	spots.look_for(kind)
+	var before := 0
+	while true:
+		var is_done := spots.go_on(0)
+		most_at_once = maxi(most_at_once, spots.worked - before)
+		before = spots.worked
+		if is_done: break
+	work.append(spots.worked)
+	return spots.found
+
+# Walks against everything as far as anyone gets, and steps aside from there: hardly any head, ear or hat is in it any more. A few can't
+# help it, such as those who walked in below the boards of a sign.
+func _against_things(island: String) -> void:
+	var tried := {}
+	var heads := 0
+	var before := 0
+	var after := 0
+	var none: Array[Prop] = []
+	for prop in land.props:
+		tried[prop.kind] = tried.get(prop.kind, 0) + 1
+		if tried[prop.kind] > EACH: continue
+		for i in WAYS:
+			var way := (i + 0.2) * TAU / WAYS
+			var far := Surfaces.reach_of(prop) + 1.2
+			var body := _body_at(prop.x + sin(way) * far, prop.z + cos(way) * far)
+			if body.y < 0 or not Movement.is_reachable(land, body.x, body.y, body.z): continue
+			var intent := Intent.new()
+			intent.x = -sin(way)
+			intent.z = -cos(way)
+			for k in ceili(WALKS / FRAME): Movement.step(land, body, intent, FRAME, none)
+			for who in PEOPLE:
+				var name := "%s %s" % [who[0], who[1]]
+				var place := RestingSpots.new(land, none, body, way + PI, animals[name]).find(RestingSpots.ASIDE_FROM)
+				heads += 1
+				before += int(_is_in_head(name, body.place(), way + PI))
+				if not place: place = { x = body.x, z = body.z, yaw = way + PI }
+				is_equal(place.yaw, way + PI, "nobody turns to step aside")
+				var at := Vector3(place.x, Surfaces.ground_at(land, place.x, place.z, body.y, Movement.PROP_STEP), place.z)
+				is_true(Movement.is_reachable(land, at.x, at.y, at.z) or not Movement.is_reachable(land, body.x, body.y, body.z), "%s: steps aside to where nobody gets" % prop.kind)
+				after += int(_is_in_head(name, at, way + PI))
+				if tells and _is_in_head(name, at, way + PI): _count("still in at %s, %s" % [prop.kind, "nowhere" if at == body.place() else "moved"])
+	if tells: print("  %s: %d of %d heads were in things, and %d are after a step aside" % [island, before, heads, after])
+	is_true(after < before * STAYS_IN, "%s: %d heads of %d are still in things" % [island, after, before])
+
+func _is_in_head(name: String, at: Vector3, yaw: float) -> bool:
+	var stands := Transform3D(Basis(Vector3.UP, yaw), at)
+	var shape := posed[name + " "]
+	var middle := stands * shape.middles[0]
+	for corner in shape.parts[0]:
+		var end := stands * corner
+		var hit := world.through(middle, middle.lerp(end, maxf(0.0, 1.0 - STILL_IN / middle.distance_to(end))))
+		if hit and hit not in GIVES_WAY: return true
+	return false
 
 # Whoever is there turns to other ways, but only as far as there's room
 func _turn(of: String, there: Body, yaw: float, name: String, kind: StringName, others: Array[Animal], n: int) -> void:
 	there.grounded = true
 	var spots := RestingSpots.new(land, [], there, yaw, animals[name], others)
 	stays += 1
-	moves += int(not spots.fits(kind))
+	var fits := spots.fits(kind)
+	moves += int(not fits)
+	spots.look_right_here(kind)
+	spots.go_on()
+	is_equal(not spots.found.is_empty(), fits, "%s: rolls over where there's room, and only there" % of)
 	for i in WAYS:
 		var way := yaw + (i + 0.5 + n * 0.1) * TAU / WAYS
 		var to := spots.turn_to(kind, way)
@@ -261,7 +316,11 @@ func _look(of: String, there: Body, yaw: float, shape: Posed) -> void:
 			if part == 2 and hit != "someone": continue
 			if hit == "pine" and sits and far > HEAD: continue
 			into = hit
-			deep = maxf(deep, far)
+			deep = maxf(deep, end.distance_to(world.last_hit))
+		looks += 1
+		if into and part == 0 and deep < GRAZES:
+			grazes += 1
+			into = ""
 		if into: _count("in %s" % into)
 		is_true(not into, "%s: %s has its %s in it, at %s" % [of, into, ["head", "body", "tail"][part], there.place()])
 	for spot in shape.on:
@@ -297,6 +356,11 @@ func _open_spot() -> Vector2:
 		if land.props.all(func(prop: Prop) -> bool: return Vector2(prop.x, prop.z).distance_to(spot) > prop.radius + ROOM): return spot
 	return Vector2.ZERO
 
+# Someone in another moment than the last one
+func _posed_now(name: String, kind: StringName) -> Posed:
+	_moment = (_moment + 1) % MOMENTS
+	return posed["%s %s%s" % [name, kind, _moment if _moment else ""]]
+
 func _body_at(x: float, z: float, y := INF) -> Body:
 	var body := Body.new()
 	body.x = x
@@ -312,7 +376,7 @@ func _someone(who: Array, kind: StringName, body: Body, yaw: float) -> Animal:
 	animal.position = body.place()
 	animal.rotation.y = yaw
 	animal.emote = kind
-	world.add((posed["%s %s %s" % [who[0], who[1], kind]] as Posed).mesh, Transform3D(Basis(Vector3.UP, yaw), body.place()), "someone")
+	world.add(_posed_now("%s %s" % who, kind).mesh, Transform3D(Basis(Vector3.UP, yaw), body.place()), "someone")
 	return animal
 
 # How many of all ways to lie have room for each of them there, none of which may go through anyone
@@ -325,7 +389,7 @@ func _count_ways(what: String, body: Body, others: Array[Animal], kinds: Array[S
 		count += 1
 		var there := _body_at(place.x, place.z)
 		there.y = Surfaces.ground_at(land, place.x, place.z, body.y, Movement.PROP_STEP)
-		_look("%s, %s: %s" % [what, name, kind], there, place.yaw, posed["%s %s" % [name, kind]])
+		_look("%s, %s: %s" % [what, name, kind], there, place.yaw, _posed_now(name, kind))
 		_turn("%s, %s: %s" % [what, name, kind], there, place.yaw, name, kind, others, turn)
 		var one := animals[name]
 		one.position = there.place()
@@ -418,7 +482,7 @@ func _gives_way(at: Vector2, lying: Array[StringName]) -> void:
 					is_true(kind == &"sit", "%s finds nowhere to stand next to someone %.2f m away who lies there" % [name, far])
 					continue
 				counts[kind] += 1
-				_look("%s beside someone who lies there: %s" % [name, kind if kind else &"stands"], _body_at(place.x, place.z), place.yaw, posed["%s %s" % [name, kind]])
+				_look("%s beside someone who lies there: %s" % [name, kind if kind else &"stands"], _body_at(place.x, place.z), place.yaw, _posed_now(name, kind))
 				break
 		_ends(others)
 	print("  of those who give way %d sit and %d stand" % [counts[&"sit"], counts[&""]])

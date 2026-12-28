@@ -124,7 +124,10 @@ class One extends RefCounted:
 				animal.notice = notice
 			&"idle", &"turn", &"ring", &"burn": pass
 			_: animal.play(what, null, "", 0)
-		if was_up and state.grounded: time = 0.0
+		if was_up and state.grounded:
+			time = 0.0
+			# It's put there, and didn't fall all of that way within a frame
+			animal._was_high = 0.0
 
 	func step() -> void:
 		time += FRAME
@@ -238,7 +241,8 @@ func _from_to(from: StringName, to: StringName) -> Array[Dictionary]:
 
 static func _most(from: StringName, to: StringName) -> Array[float]:
 	if to in PUSHES_OFF: return MOST_JUMPING
-	if from in PUSHES_OFF: return MOST_LANDING
+	# The water catches whoever falls into it as the ground does
+	if from in PUSHES_OFF or from == &"fall": return MOST_LANDING
 	return MOST_ROLLING if Animal.is_lying(from) else MOST
 
 # The largest change of speed of each part within a frame, the largest speed, and when that was
