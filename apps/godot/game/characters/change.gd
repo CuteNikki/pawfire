@@ -65,6 +65,9 @@ var _pose := Joints.new()
 var _takes_its_time := false
 
 
+## How far a paw has to reach for something for that to take longer to end.
+const IS_OUT := 0.3
+
 ## Whether a paw is behind its back, from where it takes a while to get around the body.
 static func _is_behind(joints: Joints) -> bool:
 	return (joints.left_elbow > BEHIND_FOLD and joints.left_arm_swing > BEHIND_SWING) or (joints.right_elbow > BEHIND_FOLD and joints.right_arm_swing > BEHIND_SWING)
@@ -88,7 +91,10 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	# Air is soft
 	elif after in IN_THE_AIR: _seconds = 0.5
 	# Whoever walks off doesn't take their time
-	elif after == &"walk" or after == &"run": _seconds = 0.2 if was == "up" else 0.4
+	elif after == &"walk" or after == &"run":
+		# But a paw that's far out has a long way back
+		var is_out := maxf(from.left_reach, from.right_reach) > IS_OUT
+		_seconds = 0.2 if was == "up" and not is_out else 0.4
 	elif way:
 		_seconds = way[0]
 		_halfway = way[1]

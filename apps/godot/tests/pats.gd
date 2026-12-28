@@ -19,6 +19,10 @@ const LONGEST := 0.26
 # The furthest a paw and a head get in a frame, in metres
 const PAW_JUMP := 0.085
 const HEAD_JUMP := 0.037
+# When one of them does something else in the middle of it: how fast that one runs, in m/s, and how far a body and a paw get in a frame
+const RUNS := 4.0
+const BODY_JUMP := 0.045
+const RUSHES := 0.085
 # How far apart their heads stay while it pats, in metres
 const AIR := 0.01
 # How far up on the head the paw is at least, in radians from its middle
@@ -50,6 +54,7 @@ func run() -> void:
 	_pat({ angle = Pats.ASIDE, slow = true })
 	# The free paw, wherever there's room
 	for angle: float in [-Pats.AHEAD, -Pats.ASIDE, Pats.ASIDE]: _pat({ angle = angle, lamp = true })
+	for what: StringName in [&"sits", &"lies", &"gets up", &"runs off", &"is left"]: for when: float in [0.5, 1.6]: _changes(what, when)
 	# Everyone sees the same way, also from a little off
 	for angle: float in [0.45, 0.55, 1.4, -1.5]: is_equal(Pats.side_of(angle + 0.02, false), Pats.side_of(angle - 0.02, false), "%.2f: the same paw for everyone" % angle)
 
@@ -153,6 +158,52 @@ func _pat(how: Dictionary) -> void:
 	if ducks and not how.has("leaves"):
 		is_true(air >= AIR, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
 		is_true(least_up >= (UP_ELSEWHERE if up or how.has("apart") else UP), "%s: the paw is %.2f up on the head" % [named, least_up])
+	one.free()
+	other.free()
+
+# One of them does something else in the middle of it, `when` in seconds after it began
+func _changes(what: StringName, when: float) -> void:
+	var states: Array[Animal.State] = []
+	for i in 2:
+		states.append(Animal.State.new())
+		states[i].grounded = true
+	var other := _make("cat", "none", "other")
+	var sits := what == &"gets up"
+	if sits: other.play(&"sit")
+	var one := _make("bear", "none", "someone")
+	one.position = Vector3.BACK.rotated(Vector3.UP, Pats.ASIDE) * Pats.stands(Pats.ASIDE, sits, "none", "none", 0.0)
+	one.rotation.y = Pats.ASIDE + PI
+	for i in 60: for k in 2: [one, other][k].update(states[k], FRAME)
+	one.play(&"pat")
+	var before: Array[Vector3] = []
+	var most: Array[float] = [0.0, 0.0]
+	var is_done := false
+	for i in ceili((when + 2.0) / FRAME):
+		if i * FRAME >= when and not is_done:
+			is_done = true
+			match what:
+				&"sits": other.play(&"sit")
+				&"lies": other.play(&"sleep")
+				&"gets up": other.stop_looping()
+				&"runs off":
+					one.stop_looping()
+					states[0].speed = RUNS
+				&"is left": states[1].speed = RUNS
+		one.position -= one.basis.z * states[0].speed * FRAME
+		other.position += other.basis.z * states[1].speed * FRAME
+		if one.position.distance_to(other.position) > Protocol.TOUCH_REACH: one.stop_looping()
+		if one.emote == &"pat":
+			one.reach_for_head(other)
+			if one.emote_seconds < BOWS: other.pat(one.position, one.is_patting())
+		var now: Array[Vector3] = []
+		for k in 2:
+			var animal: Animal = [one, other][k]
+			animal.update(states[k], FRAME)
+			now.append_array([animal.to_local(animal.head_place().origin), animal.to_local(animal.hips_place().origin), animal.to_local(animal.paw_spot(true)), animal.to_local(animal.paw_spot(false))])
+		for k in before.size(): most[int(k % 4 > 1)] = maxf(most[int(k % 4 > 1)], now[k].distance_to(before[k]))
+		before = now
+	is_true(most[0] <= BODY_JUMP, "%s after %.1f s: a body jumps %.1f cm" % [what, when, most[0] * 100.0])
+	is_true(most[1] <= RUSHES, "%s after %.1f s: a paw jumps %.1f cm" % [what, when, most[1] * 100.0])
 	one.free()
 	other.free()
 

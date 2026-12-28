@@ -1593,11 +1593,18 @@ static func head_of(joints: Joints) -> Transform3D:
 var _head_at := NECK
 
 
+## Where it had its paw when it let go of a head, seen from where it stands.
+var _lets_go_at := Vector3.ZERO
+
 func _reach(seconds: float) -> void:
 	if maxf(pose.left_reach, pose.right_reach) < 0.01:
 		_reached_for = reach_for
 		return
-	_reached_for = _reached_for.move_toward(reach_for, Pats.PAW_SPEED * seconds)
+	if emote == &"pat":
+		_reached_for = _reached_for.move_toward(reach_for, Pats.PAW_SPEED * seconds)
+		_lets_go_at = global_transform.affine_inverse() * _reached_for
+	# Whoever leaves takes its paw along, and doesn't keep it where that head was
+	else: _reached_for = global_transform * _lets_go_at
 	if pose.left_reach >= 0.01: _put_paw(true, pose.left_reach, _reached())
 	if pose.right_reach >= 0.01: _put_paw(false, pose.right_reach, _reached())
 
