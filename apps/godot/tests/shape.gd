@@ -20,7 +20,7 @@ func run() -> void:
 	new.set_look(new.look.merged({ species = "fox" if new.look.species != "fox" else "bear" }, true))
 	is_true(new.bone_place(Animal.LEFT_ARM).is_equal_approx(arm), "and their arms beside them as another animal")
 	new.free()
-	for named: StringName in EveryWay.sets(): for style in Poses.ways_of(named).size():
+	for named: StringName in EveryWay.sets(): for style in EveryWay.styles(named):
 		var one := EveryWay.new({}).does(named, style)
 		_watch(one.title, one.animal, one.state, one.lasts)
 	for action: StringName in [&"idle", &"sit", &"walk"]: for manner in EveryWay.MANNERS + [&""]:

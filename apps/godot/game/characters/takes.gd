@@ -22,12 +22,6 @@ const LENGTHS: Dictionary[StringName, Vector2] = {
 	&"idle hot": Vector2(4.5, 9),
 	&"sit storm": Vector2(4.5, 8),
 	&"sit hot": Vector2(4.5, 10),
-	&"walk rain": Vector2(4, 9),
-	&"walk storm": Vector2(4, 9),
-	&"walk blizzard": Vector2(4, 9),
-	&"run rain": Vector2(4, 8),
-	&"run storm": Vector2(4, 8),
-	&"run blizzard": Vector2(4, 8),
 	&"idle": Vector2(4.5, 9),
 	&"idle lamp": Vector2(4.5, 9),
 	&"idle rod": Vector2(4.5, 9),
@@ -39,11 +33,7 @@ const LENGTHS: Dictionary[StringName, Vector2] = {
 	&"sit stick": Vector2(4.5, 9),
 	&"sit ball": Vector2(4.5, 9),
 	&"sit carry": Vector2(4.5, 9),
-	&"walk": Vector2(4, 9),
-	&"run": Vector2(4, 8),
 	&"hover": Vector2(6, 11),
-	&"fly": Vector2(5, 9),
-	&"soar": Vector2(6, 11),
 	&"dance": Vector2(2.8, 4.8),
 	&"sit": Vector2(5, 10),
 	&"openArms": Vector2(5, 9),
@@ -107,6 +97,13 @@ func update(action: StringName, seed_: int, time: float, count: int) -> void:
 	_count = count
 	_starts = rounds.starts
 	_ends = rounds.ends
+
+
+## The way someone gets along on that walk, which is the same until they stop, and longer than that if they set off again at once.
+func go(action: StringName, outing: Outing) -> void:
+	style = outing.way(action)
+	side = 1
+	since = 0.0
 
 
 ## What a tail does, on its own time, so that it doesn't always go with the same pose. Changes the pose. `beat` is what the

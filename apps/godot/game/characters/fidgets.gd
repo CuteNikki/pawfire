@@ -169,6 +169,75 @@ static func touch_head(pose: Joints, left: float, right: float, height: float) -
 
 # --- Standing there
 
+## How far a leg without weight on it is ahead, in metres, how far its heel is up and how far it's turned out, in radians.
+const RESTS_AHEAD := 0.025
+const RESTS_ON_TOES := -0.42
+const RESTS_TURNED := 0.24
+## How far its body goes ahead when it rocks, in metres, and how far its heels and its toes come up, in radians.
+const ROCKS_AHEAD := 0.015
+const ROCKS_UP := 0.42
+const ROCKS_BACK := 0.22
+## How far toes come up that tap the ground, in radians.
+const TAPS_UP := 0.55
+## How much arms that hang are bent, in radians.
+const HANGS := 0.18
+
+## A leg that only stands there with its toes, as the other one has the weight
+static func rests_leg(pose: Joints, is_left: bool, much: float) -> void:
+	if much <= 0.0: return
+	var stands := LegJoints.standing(RESTS_AHEAD * much, 0.0, RESTS_ON_TOES * much)
+	if is_left:
+		pose.left_leg = stands.x
+		pose.left_toes = stands.y
+		pose.left_lift = stands.z
+		pose.left_leg_turn = RESTS_TURNED * much
+	else:
+		pose.right_leg = stands.x
+		pose.right_toes = stands.y
+		pose.right_lift = stands.z
+		pose.right_leg_turn = RESTS_TURNED * much
+
+
+## Up onto its toes and back onto its heels, which stay where they are. `rock` is from -1 to 1.
+static func rock_feet(pose: Joints, rock: float) -> void:
+	var goes := rock * ROCKS_AHEAD
+	var stands := LegJoints.standing(-goes, 0.0, -rock * (ROCKS_UP if rock > 0.0 else ROCKS_BACK))
+	pose.surge = goes
+	pose.rise = stands.z
+	pose.left_leg = stands.x
+	pose.right_leg = stands.x
+	pose.left_toes = stands.y
+	pose.right_toes = stands.y
+	pose.left_lift = stands.z
+	pose.right_lift = stands.z
+
+
+## Taps the ground with its toes, `up` is from 0 to 1, and the heel stays where it is
+static func taps_toes(pose: Joints, is_left: bool, up: float) -> void:
+	var stands := LegJoints.standing(RESTS_AHEAD, 0.0, up * TAPS_UP)
+	if is_left:
+		pose.left_leg = stands.x
+		pose.left_toes = stands.y
+		pose.left_lift = stands.z
+	else:
+		pose.right_leg = stands.x
+		pose.right_toes = stands.y
+		pose.right_lift = stands.z
+
+
+# Arms that hang go with the body, a moment later, and the lower half of them later still. `goes` is where the body is on its
+# way from one side to the other, in radians
+static func _hangs(pose: Joints, goes: float, much: float) -> void:
+	var late := sin(goes - 0.7) * much
+	var later := sin(goes - 1.5) * much
+	pose.left_arm += late * 0.02
+	pose.right_arm -= late * 0.02
+	pose.left_arm_swing += late * 0.1
+	pose.right_arm_swing -= late * 0.1
+	pose.left_elbow = HANGS + later * 0.14
+	pose.right_elbow = HANGS - later * 0.14
+
+
 # With its weight on one leg, and then on the other
 static func _still(pose: Joints, time: float, _effort: float) -> void:
 	var side := Poses.smooth(0.0, 0.8, time) * (1.0 - 2.0 * Poses.smooth(3.4, 4.3, time))
@@ -176,8 +245,9 @@ static func _still(pose: Joints, time: float, _effort: float) -> void:
 	pose.sway = side * 0.05
 	pose.chest_sway = side * -0.08
 	pose.tilt = side * 0.07
-	pose.right_leg = side * 0.16
 	pose.twist = side * 0.06
+	rests_leg(pose, side < 0.0, absf(side))
+	_hangs(pose, time * 1.3, 0.5)
 
 
 # From one foot to the other
@@ -186,8 +256,9 @@ static func _shifts(pose: Joints, time: float, _effort: float) -> void:
 	pose.shift = side * 0.028
 	pose.sway = side * 0.05
 	pose.chest_sway = side * -0.08
-	pose.left_leg = maxf(0.0, -side) * -0.12
-	pose.right_leg = maxf(0.0, side) * -0.12
+	pose.twist = cos(time * 1.5) * -0.04
+	rests_leg(pose, side < 0.0, absf(side))
+	_hangs(pose, time * 1.5, 1.0)
 
 
 # Paws together in front
@@ -197,18 +268,28 @@ static func _paws_together(pose: Joints, time: float, _effort: float) -> void:
 	pose.left_arm_swing -= sin(time * 3.8) * 0.05
 	pose.twist = sin(time * 1.9) * 0.08
 	pose.chest_twist = sin(time * 1.9 - 0.4) * 0.14
+	pose.left_elbow += sin(time * 3.8 - 0.8) * 0.08
+	pose.right_elbow -= sin(time * 3.8 - 0.8) * 0.08
+	# Turned in, up on the toes of one and then of the other
+	rests_leg(pose, true, maxf(0.0, sin(time * 1.9)) * 0.8)
+	rests_leg(pose, false, maxf(0.0, -sin(time * 1.9)) * 0.8)
+	pose.left_leg_turn = -0.12
+	pose.right_leg_turn = -0.12
 
 
 # Tapping a foot, and thinking about it now and then
 static func _taps(pose: Joints, time: float, _effort: float) -> void:
 	var taps := Poses.held(0.2, 2.4, time, 0.2) + Poses.held(3.1, 4.6, time, 0.2)
-	pose.left_leg = -0.45 * maxf(0.0, sin(time * 11.0)) * taps
+	taps_toes(pose, true, maxf(0.0, sin(time * 11.0)) * taps)
+	pose.left_leg_turn = 0.2
+	_hangs(pose, time * 1.3, 0.6)
 	pose.nod = maxf(0.0, sin(time * 11.0)) * 0.03 * taps
 	pose.shift = -0.02
 	pose.sway = -0.03
 	pose.tilt = 0.1
 	pose.look_turn = sin(time * 1.3) * 0.3
 	Arms.left(pose, Arms.HIP)
+	pose.left_elbow += sin(time * 1.3 - 0.9) * 0.05
 
 
 # Paws behind its back, from its heels up onto its toes
@@ -216,9 +297,9 @@ static func _rocks(pose: Joints, time: float, _effort: float) -> void:
 	var rock := sin(time * 2.6)
 	Arms.both(pose, Arms.BEHIND)
 	pose.lean = rock * 0.05
-	pose.surge = rock * 0.018
-	pose.hop = maxf(0.0, rock) * 0.018
-	pose.chest_lean = rock * -0.03
+	pose.chest_lean = rock * -0.05
+	pose.nod = rock * -0.03
+	rock_feet(pose, rock)
 	pose.tail_wag = sin(time * 3.4) * 0.3
 	pose.tail_lift = 0.08
 
@@ -277,6 +358,8 @@ static func _dusts(pose: Joints, time: float, _effort: float) -> void:
 	pose.right_arm = 0.45 - up * (0.18 + strokes * 0.1)
 	pose.left_arm_swing = up * (-0.95 + strokes * 0.26)
 	pose.right_arm_swing = up * (-0.95 - strokes * 0.26)
+	pose.left_elbow = up * (0.35 - sin(time * 12.0 - 0.9) * 0.3)
+	pose.right_elbow = up * (0.35 + sin(time * 12.0 - 0.9) * 0.3)
 	pose.stretch = up * 0.12
 	pose.chest_lean = up * 0.16
 	pose.look_nod = up * 0.2
@@ -333,10 +416,10 @@ static func _hums(pose: Joints, time: float, _effort: float) -> void:
 	var beat := sin(time * 4.4) * much
 	pose.tilt = beat * 0.13
 	pose.chest_sway = beat * 0.07
-	pose.shift = beat * 0.02
+	pose.shift = beat * -0.022
 	pose.sway = beat * -0.02
-	pose.left_leg = maxf(0.0, beat) * -0.18
-	pose.right_leg = maxf(0.0, -beat) * -0.18
+	taps_toes(pose, true, maxf(0.0, beat) * 0.8)
+	taps_toes(pose, false, maxf(0.0, -beat) * 0.8)
 	pose.squash = absf(beat) * 0.02
 	pose.left_arm = 0.55 + beat * 0.12
 	pose.right_arm = 0.55 - beat * 0.12

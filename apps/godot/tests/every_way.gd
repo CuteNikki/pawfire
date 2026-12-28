@@ -19,9 +19,11 @@ const RUNS := 6.0
 class Fixed extends Takes:
 	var its_style := 0
 
-	func update(_action: StringName, _seed: int, time: float, _count: int) -> void:
-		style = its_style
+	func update(action: StringName, _seed: int, time: float, _count: int) -> void:
+		style = its_style % Poses.ways_of(action).size()
 		since = time
+
+	func go(action: StringName, _outing: Outing) -> void: style = its_style % Poses.ways_of(action).size()
 
 class Forced extends Thinking:
 	var way := Callable()
@@ -60,7 +62,16 @@ func _init(wears: Dictionary) -> void:
 	state.rain = &"none"
 
 # The names of all sets of ways, as `Poses.ways_of` has them
-static func sets() -> Array: return Poses.POSES.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys()
+static func sets() -> Array: return Poses.POSES.keys() + Gaits.SETS.keys() + Airs.SETS.keys() + Emotes.SETS.keys() + Fidgets.SETS.keys()
+
+# Those of a set, but for ways to walk and run that some animals share with everyone else
+static func styles(named: StringName) -> Array[int]:
+	var found: Array[int] = []
+	var ways := Poses.ways_of(named)
+	var is_own := named in Gaits.SETS and String(named).get_slice(" ", 1) in Gaits.KINDS.values()
+	var all: Array = Gaits.SETS[StringName(String(named).get_slice(" ", 0))] if is_own else []
+	for i in ways.size(): if ways[i] not in all: found.append(i)
+	return found
 
 func does(named: StringName, style: int) -> EveryWay:
 	action = StringName(String(named).get_slice(" ", 0))
@@ -75,9 +86,13 @@ func does(named: StringName, style: int) -> EveryWay:
 		state.above = 2.0
 		state.flies = action in [&"hover", &"fly", &"soar"]
 		if action == &"fly": state.speed = RUNS
+		if action == &"jump" and what in [&"walking", &"running"]:
+			state.speed = WALKS if what == &"walking" else RUNS
+			animal._usual_speed = state.speed
 	elif action != &"idle": animal.play(action, Choreography.new(style, 0) if action in [&"dance", &"hug"] else null, "", style)
 	if named in Waiting.SETS: holds(what)
-	else: state.place = what
+	elif what in Gaits.KINDS.values(): animal.set_look(animal.look.merged({ species = Gaits.KINDS.find_key(what) }, true))
+	elif action != &"jump": state.place = what
 	lasts = Animal.EMOTE_SECONDS.get(action, LASTS)
 	title = "%s: %s" % [named, (Poses.ways_of(named)[style] as Callable).get_method()]
 	return self

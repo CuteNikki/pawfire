@@ -25,10 +25,17 @@ var last_time := 0.0
 # The moment they were last shown in, on the server's clock
 var moment := 0.0
 var shown := Pose.new()
+# The walk they are on in that moment, and what tells them apart, with the one of each of those poses
+var outing: Outing
+var outings := Outings.new()
+var _outings: Array[Outing] = []
 
-func _init(pose: Pose) -> void:
+func _init(pose: Pose, who := "") -> void:
 	# The server's clock starts at 0, so this is before anything that follows
 	poses.append(pose)
+	outings.who = Rounds.seed_of([who])
+	outing = outings.add(0.0, pose)
+	_outings.append(outing)
 
 func add(time: float, pose: Pose) -> void:
 	var last := times[-1]
@@ -38,9 +45,11 @@ func add(time: float, pose: Pose) -> void:
 	if gap > INTERVAL * 2 and (poses[-1].speed < STILL or gap > longest_gap):
 		times.append(time - INTERVAL)
 		poses.append(poses[-1])
+		_outings.append(_outings[-1])
 	else: wanted = gap - INTERVAL if gap > INTERVAL * 1.5 else 0.0
 	times.append(time)
 	poses.append(pose)
+	_outings.append(outings.add(time, pose))
 
 # Where they are, at a time that only ever goes on. It's the same Pose every time, with other values.
 func at(playback: float) -> Pose:
@@ -49,10 +58,14 @@ func at(playback: float) -> Pose:
 	while times.size() > 2 and times[1] <= time:
 		times.remove_at(0)
 		poses.remove_at(0)
+		_outings.remove_at(0)
 	var from := poses[0]
 	shown.copy(from)
+	outing = _outings[0]
 	if times.size() < 2 or time <= times[0]: return shown
 	var to := poses[1]
+	# Whoever sets off is on the next one already
+	outing = _outings[1]
 	if time >= times[1]:
 		shown.copy(to)
 		return shown

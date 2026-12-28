@@ -45,3 +45,21 @@ static func foot(side: float, lift: Vector3, toes: float, knee: float, out: floa
 
 static func _around(at: Vector3, turn: Quaternion) -> Transform3D:
 	return Transform3D(Basis(turn), at - turn * at)
+
+
+## What a leg has to do for its foot to be `ahead` of where it stands and `up` from there, in metres, with its toes up by `tip` radians,
+## or its heel below 0. As how far it swings, how far its foot tips, and how far that's lifted.
+static func standing(ahead: float, up: float, tip: float) -> Vector3:
+	# What's on the ground is its heel or its toes, which are where they were while it was flat
+	var on := TOES.z if tip < 0.0 else HEEL.z
+	var over := TOES.z
+	var swing := _swing_to(ahead + on - (on - over) * cos(tip), over)
+	if tip + swing > 0.0:
+		over = HEEL.z
+		swing = _swing_to(ahead + on - (on - over) * cos(tip), over)
+	return Vector3(swing, tip + swing, up - LENGTH + LENGTH * cos(swing) + over * sin(swing) - (on - over) * sin(tip))
+
+
+# How far back a leg swings for a point of its sole, so far ahead in it, to be so far ahead
+static func _swing_to(ahead: float, on: float) -> float:
+	return atan2(on, LENGTH) - asin(clampf(ahead / sqrt(LENGTH * LENGTH + on * on), -1.0, 1.0))
