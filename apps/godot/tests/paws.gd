@@ -18,8 +18,6 @@ const ARM_IN := -0.015
 # How far below the middle of a head its chin is, as a direction, and how far ahead of the chest the middle of a paw is on a belly
 const CHIN := -0.6
 const BELLY := 0.09
-# From this chance on someone lands like a hero
-const HERO := 0.8
 # In radians, as an arm has to go around the head for what's high up
 const POINTS_OFF := 0.65
 # For how many frames someone changes from one thing into another, at most, and how far a head gets in one of them, in metres
@@ -123,26 +121,24 @@ func _belly() -> void:
 		is_true(least > BELLY, "a paw that dusts off %s is %.1f cm ahead" % [clothes, least * 100.0])
 		animal.free()
 
-# Whoever falls from high up may land with a paw on the ground, but those who flew down there don't fall at all
+# Those who flew down there don't fall. How others land is in landings.gd.
 func _landings() -> void:
-	for flies: bool in [true, false]:
-		var animal := _make("none", &"idle", 0)
-		var state := _state(&"idle", &"")
-		state.grounded = false
-		state.flies = flies
-		state.above = 2.0
-		for i in int(LASTS / FRAME): animal.update(state, FRAME)
-		state.grounded = true
-		state.flies = false
-		state.above = 0.0
-		while Rounds.chance_of([animal._seed, animal._jumped, "lands"]) < HERO: animal._jumped += 1
-		var lowest := INF
-		for i in int(1.0 / FRAME):
-			animal.update(state, FRAME)
-			lowest = minf(lowest, animal.paw_spot(false).y)
-		is_true(lowest > 0.1 if flies else absf(lowest) < 0.045, "%s: the lowest paw is %.1f cm up" % ["after flying" if flies else "after a fall", lowest * 100.0])
-		is_near(animal._fell, 0.0 if flies else 1.0, "how hard it is %s" % ("after flying" if flies else "after a fall"))
-		animal.free()
+	var animal := _make("none", &"idle", 0)
+	var state := _state(&"idle", &"")
+	state.grounded = false
+	state.flies = true
+	state.above = 2.0
+	for i in int(LASTS / FRAME): animal.update(state, FRAME)
+	state.grounded = true
+	state.flies = false
+	state.above = 0.0
+	var lowest := INF
+	for i in int(1.0 / FRAME):
+		animal.update(state, FRAME)
+		lowest = minf(lowest, animal.paw_spot(false).y)
+	is_true(lowest > 0.1, "after flying: the lowest paw is %.1f cm up" % (lowest * 100.0))
+	is_near(animal._landing.deep, 0.0, "how hard it is after flying")
+	animal.free()
 
 # At what's up in the sky, and at what's on the ground, past the head
 func _points() -> void:

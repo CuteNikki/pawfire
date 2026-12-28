@@ -28,9 +28,6 @@ const SHUFFLES := 12.0
 const SHUFFLE_FAR := 0.45
 ## How long it takes to come to rest after a walk, in seconds.
 const SETTLES := 0.9
-## How long a landing takes, and how much longer the hardest one, in seconds.
-const LANDS := 0.55
-const LANDS_HARD := 0.55
 
 ## How much longer an arm gets to wave next to its head instead of below it, by its own length.
 const WAVES_HIGH := 0.6
@@ -648,71 +645,8 @@ static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: 
 static func knock(time: float, after: float) -> float: return time / after * exp(1.0 - time / after) if time > 0.0 else 0.0
 
 
-## How long each part takes until it gives the most to a landing, in seconds, one after the other, and how much longer after a long fall.
-const KNEES_GIVE := 0.07
-const CHEST_GIVES := 0.1
-const ARMS_GIVE := 0.13
-const GIVES_LONGER := 0.05
-
-## Back on the ground after a real jump, `time` seconds ago: knees give first, then the back, then arms swing down, and paws last. `hard` is from
-## 0 to 1 how far it fell, and `chance` what it does about a hard one if it doesn't walk on. `much` is how much of that there is, and changes the pose.
-static func land(pose: Joints, time: float, hard: float, chance: float, walks: bool, much: float) -> void:
-	var over := LANDS + hard * LANDS_HARD
-	if time > over: return
-	var longer := hard * GIVES_LONGER
-	much *= (0.65 if walks else 1.0) * (1.0 - smooth(over * 0.6, over, time))
-	var knees := knock(time, KNEES_GIVE + longer) * much
-	var back := knock(time - 0.03, CHEST_GIVES + longer) * much
-	var arms := knock(time - 0.05, ARMS_GIVE + longer) * much
-	var paws := knock(time - 0.11, ARMS_GIVE + longer) * much
-	pose.rise -= knees * (0.04 + hard * 0.014)
-	pose.chest_lean += back * (0.15 + hard * 0.14)
-	pose.lean += back * (0.04 + hard * 0.08)
-	# Its head stays up first, and nods then
-	pose.nod += arms * 0.12 - back * (0.14 + hard * 0.16)
-	pose.left_arm += arms * 0.3
-	pose.right_arm += arms * 0.3
-	pose.left_elbow += paws * 0.45
-	pose.right_elbow += paws * 0.45
-	pose.tail_lift += back * 0.16 - paws * 0.12
-	if walks: return
-	var down := smooth(0.0, 0.1, time) * (1.0 - smooth(over * 0.25, over, time)) * much
-	pose.left_leg_turn += down * 0.15
-	pose.right_leg_turn += down * 0.15
-	pose.left_arm_swing += arms * 0.25
-	pose.right_arm_swing += arms * 0.25
-	if chance < 0.4 or hard < 0.25:
-		# One foot ahead
-		pose.left_leg -= down * (0.16 + hard * 0.3)
-		pose.right_leg += down * (0.14 + hard * 0.3)
-	elif chance < 0.75:
-		# Nearly over: arms going round until it stands
-		var wobble := sin(time * 16.0) * (1.0 - smooth(0.1, over, time))
-		pose.lean += wobble * 0.13
-		pose.nod -= wobble * 0.1
-		pose.left_arm = lerpf(pose.left_arm, 1.5, down)
-		pose.right_arm = lerpf(pose.right_arm, 1.5, down)
-		pose.left_arm_swing += wobble * 0.9
-		pose.right_arm_swing -= wobble * 0.9
-		pose.left_elbow += sin(time * 16.0 - 1.0) * 0.3 * down
-		pose.right_elbow -= sin(time * 16.0 - 1.0) * 0.3 * down
-		pose.left_toes += wobble * 0.3
-		pose.right_toes += wobble * 0.3
-	else:
-		# One paw on the ground, as a hero would
-		pose.lean += down * 0.86
-		pose.chest_lean += down * 0.6
-		# With that shoulder down, as an arm is only as long as it is
-		pose.chest_sway += down * 0.3
-		pose.nod -= down * 1.16
-		pose.right_elbow = lerpf(pose.right_elbow, 0.05, down)
-		pose.left_arm = lerpf(pose.left_arm, 1.4, down)
-		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.9, down)
-		pose.right_arm = lerpf(pose.right_arm, 0.1, down)
-		pose.right_arm_swing = lerpf(pose.right_arm_swing, -1.5, down)
-		pose.right_leg += down * 1.15
-		pose.left_leg -= down * 0.85
-		pose.hop -= down * 0.036
+## The same for something that gets going first.
+static func push(time: float, after: float) -> float: return pow(knock(time, after), 2.0)
 
 
 ## How long coming down in water goes on, in seconds, how quickly it bobs up and down, in radians a second, and how much of that is left
