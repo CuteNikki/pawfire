@@ -11,9 +11,14 @@ const ARM_OUT := 0.025
 const PAW_OUT := 0.035
 const HANGS_OUT := 0.008
 const JUMP := 0.075
-# No arm looks longer than this from its shoulder over its elbow to its paw, in metres, and none of those that get to the head
-const LONGEST := 0.48
-const LONGEST_TO_HEAD := 0.56
+# How far an arm at least is bent at its elbow in an emote, if it's raised this far, in radians, as a straight one looks like a tube. Not
+# while it goes up or down, in seconds after it began and before it ends.
+const BENT := 0.5
+const RAISED := 0.95
+const GOES_UP := 0.6
+const GOES_DOWN := 0.65
+# No arm is longer than this from its shoulder over its elbow to its paw, in metres
+const LONGEST := 0.26
 # Sets in which arms are somewhere else than beside the body: on the ground, in the air, or around somebody
 const NOT_HERE: Array[StringName] = [&"lie", &"lieLeft", &"lieRight", &"lieBack", &"sleep", &"hover", &"fly", &"soar", &"fall", &"jump"]
 
@@ -33,9 +38,10 @@ func _look_at(one: EveryWay) -> void:
 	var body := INF
 	var hips := INF
 	var long := 0.0
-	var long_to_head := 0.0
 	var jump := 0.0
+	var bent := INF
 	var before := {}
+	var ends: float = Animal.EMOTE_SECONDS.get(one.action, INF) - GOES_DOWN if one.action in Emotes.SETS else 0.0
 	for i in int(one.lasts / FRAME):
 		one.step(i)
 		for is_left: bool in [true, false]:
@@ -46,16 +52,16 @@ func _look_at(one: EveryWay) -> void:
 			if (animal.pose.left_reach if is_left else animal.pose.right_reach) == 0.0:
 				body = minf(body, ArmSpots.out_of_chest(paw))
 				hips = minf(hips, ArmSpots.out_of_hips(animal, paw))
-			if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.0: long_to_head = maxf(long_to_head, ArmSpots.length(animal, is_left))
-			else: long = maxf(long, ArmSpots.length(animal, is_left))
+			long = maxf(long, ArmSpots.length(animal, is_left))
 			if is_left in before and i * FRAME > (0.1 if one.action in Animal.EMOTE_SECONDS else BEGINS): jump = maxf(jump, paw.distance_to(before[is_left]))
 			before[is_left] = paw
+			if i * FRAME > GOES_UP and i * FRAME < ends and ArmSpots.raised(animal, is_left) > RAISED: bent = minf(bent, ArmSpots.bend(animal, is_left))
 	var which := one.title
 	is_true(arm >= ARM_OUT, "%s: an arm is %.1f cm out of the head" % [which, arm * 100.0])
 	is_true(head >= PAW_OUT, "%s: a paw is %.1f cm out of the head" % [which, head * 100.0])
 	is_true(body >= PAW_OUT, "%s: a paw is %.1f cm out of the chest" % [which, body * 100.0])
 	is_true(hips >= HANGS_OUT, "%s: a paw is %.1f cm out of the hips" % [which, hips * 100.0])
 	is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [which, long * 100.0])
-	is_true(long_to_head <= LONGEST_TO_HEAD, "%s: an arm to the head is %.1f cm long" % [which, long_to_head * 100.0])
+	is_true(bent >= BENT, "%s: a raised arm is bent by %.2f" % [which, bent])
 	is_true(jump <= JUMP, "%s: a paw gets %.1f cm in a frame" % [which, jump * 100.0])
 	animal.free()

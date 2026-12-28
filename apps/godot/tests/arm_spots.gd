@@ -23,6 +23,13 @@ static func paw(animal: Animal, is_left: bool) -> Vector3: return shoulder(anima
 static func elbow(animal: Animal, is_left: bool) -> Vector3:
 	return shoulder(animal, is_left) + turn(animal, is_left) * Animal._elbow(_straight(animal, is_left), animal._left_bend if is_left else animal._right_bend)
 
+# How far the lower part of an arm turns from where its upper part goes, in radians, and how far the paw is from hanging straight down
+static func bend(animal: Animal, is_left: bool) -> float:
+	var corner := elbow(animal, is_left)
+	return (corner - shoulder(animal, is_left)).angle_to(paw(animal, is_left) - corner)
+
+static func raised(animal: Animal, is_left: bool) -> float: return Vector3.DOWN.angle_to(paw(animal, is_left) - shoulder(animal, is_left))
+
 # How long the arm is, from its shoulder over its elbow to the middle of its paw
 static func length(animal: Animal, is_left: bool) -> float:
 	var corner := elbow(animal, is_left)
