@@ -11,7 +11,7 @@ export function addCovering(covering: object, ears: object) {
   /** Its brim hangs down softly all around, a little wavy. */
   const height = (x: number, z: number) => {
     const out = hypot(x, z * 1.04);
-    return EDGE + z * SLOPE - max(0, out - 0.2) * 0.62 + sin(atan2(x, z) * 5) * 0.03 * max(0, out - 0.26);
+    return EDGE + z * SLOPE - max(0, out - 0.255) * 0.84 + sin(atan2(x, z) * 5) * 0.03 * max(0, out - 0.26);
   };
   const flat: Field = (x, y, z) => (abs(y - height(x, z)) - 0.004) * 0.84;
   const brim: Field = (x, y, z) => {
@@ -36,7 +36,7 @@ export function addCovering(covering: object, ears: object) {
   const whole = join(0.03, brim, crown);
   const on = (by: number, only: Field) => cut(0.008, grow(whole, by), (x, y, z) => -only(x, y, z));
   const band = on(0.009, (_, y, z) => abs(y - EDGE - z * SLOPE - 0.055) - 0.019);
-  const stitches = [0.3, 0.338].map((out) =>
+  const stitches = [0.325].map((out) =>
     on(0.0055, (x, y, z) => max(abs(hypot(x, z * 1.04) - out) - 0.004, height(x, z) - y)),
   );
   Object.assign(covering, {
@@ -44,10 +44,10 @@ export function addCovering(covering: object, ears: object) {
       field: union(brim, crown),
       edge: [EDGE, SLOPE],
       // Its brim comes further down than others do
-      ears: { ...ears, dog: { size: 0.95, down: 0.17 }, monkey: { size: 1, down: 0.08 } },
+      ears: { ...ears, dog: { size: 0.9, down: 0.22 }, monkey: { size: 1, down: 0.08 } },
       pieces: (): THREE.BufferGeometry[] => [
         piece(sculptOnHead(whole, 0.0105), 'printed'),
-        piece(thinLine(sculptOnHead(band, 0.0105), 0.6), 'mark'),
+        piece(thinLine(sculptOnHead(band, 0.0085), NO_LINE), 'mark'),
         ...stitches.map((one) => piece(thinLine(sculptOnHead(one, 0.0065), NO_LINE), 'dark')),
       ],
     },
