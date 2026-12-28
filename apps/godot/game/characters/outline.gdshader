@@ -16,13 +16,16 @@ const int NECKWEAR = 3;
 const int HAT = 5;
 const float HEAD_BEHIND = 0.045;
 // A body and the lower part of an arm have none of those bumps. Closer, or the line of the one is gone in pieces where the other one
-// is right behind it. An arm goes on as part of the body up at its shoulder.
+// is right behind it. An arm goes on as part of the body up at its shoulder. Cuffs stand off, and have theirs all around.
 const int BODY = 0;
 const int ARM = 1;
 const int CLOTHES = 6;
+const int SLEEVES = 7;
 const float BODY_BEHIND = 0.012;
 const float ARM_BEHIND = 0.006;
+const float CUFF_BEHIND = -0.004;
 const vec2 ARM_FROM = vec2(-0.1, -0.17);
+const vec2 SLEEVES_FROM = vec2(-0.05, -0.1);
 const vec2 BODY_FROM = vec2(0.2, 0.26);
 const vec2 TAIL_UNTIL = vec2(-0.2, -0.15);
 const vec2 STRAPS = vec2(0.085, 0.115);
@@ -36,6 +39,7 @@ void vertex() {
 	VERTEX += NORMAL * WIDTH * (1.0 - fold);
 	float behind = piece == HAT ? HAT_BEHIND : (piece == HEAD ? HEAD_BEHIND : BEHIND);
 	if (piece == ARM) behind = mix(BEHIND, ARM_BEHIND, smoothstep(ARM_FROM.x, ARM_FROM.y, CUSTOM1.y));
+	if (piece == SLEEVES) behind = mix(BEHIND, CUFF_BEHIND, smoothstep(SLEEVES_FROM.x, SLEEVES_FROM.y, CUSTOM1.y));
 	if (piece == BODY || piece == CLOTHES) {
 		float is_side = piece == BODY ? 1.0 : smoothstep(STRAPS.x, STRAPS.y, abs(CUSTOM1.x));
 		behind = mix(BEHIND, BODY_BEHIND, smoothstep(BODY_FROM.x, BODY_FROM.y, CUSTOM1.y) * smoothstep(TAIL_UNTIL.x, TAIL_UNTIL.y, CUSTOM1.z) * is_side);
