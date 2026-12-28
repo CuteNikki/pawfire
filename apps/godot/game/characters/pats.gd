@@ -41,12 +41,12 @@ const SHRUGS := 0.03
 const SITS_LOWER := 0.115
 
 ## Whoever gets it, `share` of the way there: leaning into the paw a little, on its feet or its seat as it was. Nothing of it changes its
-## shape. Changes the pose. `angle` is where the other one is, to its left.
-static func bow(pose: Joints, angle: float, time: float, sits: bool, share: float) -> void:
+## shape. Changes the pose. `angle` is where the other one is, to its left, and `far` how much of that lean it does, from 0 to 1.
+static func bow(pose: Joints, angle: float, time: float, sits: bool, share: float, far := 1.0) -> void:
 	for key: StringName in STRAIGHT: pose.set(key, lerpf(pose.get(key), 0.0, share))
 	var bows := SITTING if sits else STANDING
-	var ahead := cos(angle)
-	var aside := -sin(angle)
+	var ahead := cos(angle) * far
+	var aside := -sin(angle) * far
 	pose.lean += bows.x * ahead * share
 	pose.sway += bows.x * aside * share
 	pose.chest_lean += bows.y * ahead * share
@@ -116,6 +116,8 @@ const STEPS := 0.45
 const STEPS_AT := 0.5
 ## How far whoever gets it can move before it's over, in metres.
 const GONE := 0.35
+## How much of a bow's way nobody makes up for, in metres.
+const STAYS_OFF := 0.02
 
 
 ## Which paw it takes: the one towards the other's face, where it's seen, or the one without a lamp. -1 for the left one.
@@ -196,6 +198,20 @@ static func _best_spot(hat: String, outline: PackedVector3Array, shoulder: Vecto
 		best = spot
 		from = best.normalized()
 	return best
+
+
+## How much closer a head gets by bowing, in metres, but for a little, as heads are rounder there.
+static func bows_by(angle: float, sits: bool) -> float:
+	var got := Joints.new()
+	bow(got, angle, 0.0, sits, 1.0)
+	return (Animal.head_of(got).origin - Animal.head_of(Joints.new()).origin).dot(Vector3(sin(angle), 0.0, cos(angle))) - STAYS_OFF
+
+
+## Where that spot is on a head that's only bowed so far, as `up` from 0 to 1 says.
+static func upright(spot: Vector3, angle: float, sits: bool, up: float) -> Vector3:
+	var got := Joints.new()
+	bow(got, angle, 0.0, sits, 1.0)
+	return Quaternion.IDENTITY.slerp(Animal.head_of(got).basis.get_rotation_quaternion(), up) * spot
 
 
 ## Where on the head that is, as a direction from its middle. It stays there, however the head moves.
