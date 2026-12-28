@@ -244,6 +244,9 @@ const FOLDED := 0.5
 const HANGS_UNTIL := 0.3
 ## In thick clothes elbows stay bent this far, in radians, if that's how far they are folded.
 const KEEPS_BENT := 0.9
+## How fast a paw gets from one place to another at most, in m/s, and how far it's behind when its elbow only follows it, in metres.
+const ARM_SPEED := 4.2
+const ELBOW_FOLLOWS := 0.1
 ## From when on somebody rests with all of their weight on the ground, with `rest` from 0 to 1.
 const RESTS_FROM := 0.35
 const CLOTH_TRIES := 6
@@ -1037,6 +1040,8 @@ func update(state: State, seconds: float) -> void:
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
 	if pose.right_head >= 0.01: _touch_head(false, pose.right_head * (1.0 - _right_holds))
+	_keep_pace(true, _left_hangs, seconds)
+	_keep_pace(false, _right_hangs, seconds)
 	_pass_head(true)
 	_pass_head(false)
 	_reach(seconds)
@@ -1376,8 +1381,48 @@ func _hang(is_left: bool, was: Hanging, far: float, way: float) -> void:
 	was.bend = _left_bend if is_left else _right_bend
 
 
-## What an arm was told, and what that made of it.
+## No paw gets further than an arm can swing, as it would be in front of the body in one moment and behind it in the next. What's too far
+## for that is done bit by bit, around its own side.
+func _keep_pace(is_left: bool, was: Hanging, seconds: float) -> void:
+	var shoulder := _left_at if is_left else _right_at
+	var turn := _left_turn if is_left else _right_turn
+	var down := turn * Vector3.DOWN
+	var paw := shoulder + down * ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer))
+	var before := was.paw
+	was.paw = paw
+	var most := ARM_SPEED * seconds
+	var left := paw.distance_to(before)
+	if is_far or left <= most or not before.is_finite(): return
+	var side := 1.0 if is_left else -1.0
+	var from := _around_middle(before, side)
+	var way := _around_middle(paw, side) - from
+	var share := minf(1.0, most / Vector3(way.x * (from.y + way.y / 2.0), way.y, way.z).length())
+	var now := from + way * share
+	was.paw = Vector3(sin(now.x) * now.y * side, now.z, cos(now.x) * now.y)
+	var arm := (was.paw - shoulder).limit_length(ARM_LONGEST)
+	var turned := Quaternion(down, arm.normalized()) * turn
+	var own := turn * (_left_bend if is_left else _right_bend)
+	var bend := turned.inverse() * own.lerp(_hanging(is_left, arm), minf(1.0, (left - most) / ELBOW_FOLLOWS))
+	if is_left:
+		_left_turn = turned
+		_left_longer = arm.length() / ARM_LENGTH - 1.0
+		_left_bend = bend
+	else:
+		_right_turn = turned
+		_right_longer = arm.length() / ARM_LENGTH - 1.0
+		_right_bend = bend
+
+
+## Where something is around the middle of the body: how far to its own side from straight ahead in radians, which goes on behind the back,
+## how far away, and how high.
+static func _around_middle(spot: Vector3, side: float) -> Vector3:
+	var around := atan2(spot.x * side, spot.z)
+	return Vector3(around + TAU if around < -PI / 2.0 else around, Vector2(spot.x, spot.z).length(), spot.y)
+
+
+## What an arm was told, and what that made of it. `paw` is where it ended in the last frame, seen from the chest.
 class Hanging:
+	var paw := Vector3.INF
 	var turn := Quaternion.IDENTITY
 	var chest := Quaternion.IDENTITY
 	var far := INF
