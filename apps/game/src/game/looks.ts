@@ -133,7 +133,19 @@ export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
 
 export const LASH_NAMES: Record<Lashes, string> = { none: 'None', short: 'Short', long: 'Long' };
 
-export const BROW_NAMES: Record<Brows, string> = { none: 'None', dots: 'Dots', lines: 'Lines' };
+export const BROW_NAMES: Record<Brows, string> = {
+  none: 'None',
+  dots: 'Dots',
+  lines: 'Lines',
+  thick: 'Thick',
+  bushy: 'Bushy',
+  arched: 'Arched',
+  worried: 'Worried',
+  cross: 'Stern',
+  raised: 'Raised',
+  notched: 'Notched',
+  wavy: 'Wavy',
+};
 
 export const MOUTH_NAMES: Record<Mouth, string> = {
   cat: 'Cat',

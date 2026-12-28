@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { CLOTH_PATTERNS, type Look, type Species, type Whiskers } from '@campfire/shared';
+import { CLOTH_PATTERNS, olderLook, type Look, type Species, type Whiskers } from '@campfire/shared';
 
 import { ARM_LENGTH, BELL_MIDDLE, earsAside, NECK_HEIGHT, tailOf } from './cat-shapes';
 import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
@@ -1107,7 +1107,8 @@ export class CatPaint {
     if (mouth === 'blep' && eyes === 'open' && SHOWS_TONGUE.has(look.mouth)) eyes = 'happy';
     const colors = coatColors(look);
     const aroundMouth = look.pattern === 'points' && !OWN_FACES.has(look.species) ? colors.eyes : colors.light;
-    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(colors.eyes), fineness));
+    // Newer brows are only drawn in the Godot game: here they look like what's closest
+    uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, olderLook(look), lineOn(colors.eyes), fineness));
     uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(aroundMouth), fineness));
   }
 

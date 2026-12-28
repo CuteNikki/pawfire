@@ -17,6 +17,7 @@ import {
   MOUTHS,
   NECKWEAR,
   NOSES,
+  olderLook,
   PATTERNS,
   WHISKERS,
   type Clothes,
@@ -292,7 +293,7 @@ export function LookEditor() {
           />
           <Choices
             label='Brows'
-            options={BROWS}
+            options={BROWS.filter((brows) => olderLook({ ...look, brows }).brows === brows)}
             names={BROW_NAMES}
             value={look.brows}
             onChange={(brows) => setLook({ brows })}

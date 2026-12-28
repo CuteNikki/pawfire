@@ -46,7 +46,19 @@ export type EyeShape = (typeof EYE_SHAPES)[number];
 export const LASHES = ['none', 'short', 'long'] as const;
 export type Lashes = (typeof LASHES)[number];
 
-export const BROWS = ['none', 'dots', 'lines'] as const;
+export const BROWS = [
+  'none',
+  'dots',
+  'lines',
+  'thick',
+  'bushy',
+  'arched',
+  'worried',
+  'cross',
+  'raised',
+  'notched',
+  'wavy',
+] as const;
 export type Brows = (typeof BROWS)[number];
 
 export const MOUTHS = [
@@ -278,6 +290,16 @@ export function parseLook(value: unknown): Look | null {
  * list goes here. This can go once there are no such servers.
  */
 const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } = {
+  brows: {
+    thick: 'lines',
+    bushy: 'lines',
+    arched: 'lines',
+    worried: 'lines',
+    cross: 'lines',
+    raised: 'lines',
+    notched: 'lines',
+    wavy: 'lines',
+  },
   mouth: { fangs: 'fang', grin: 'smile', underbite: 'fang', blep: 'tongue', wobbly: 'cat', pout: 'tiny' },
   hat: {
     party: 'none',
@@ -316,9 +338,10 @@ export function olderLook(look: Look): Look {
  * Which looks this game knows, for the server to keep what an older one can't: it goes along with everything that's saved. It goes up
  * when anything new can be picked, which is then in `SINCE`, or in `PARTS_SINCE` if it's a whole part. Games from before there was this know the first ones.
  */
-export const LOOKS_VERSION = 3;
+export const LOOKS_VERSION = 4;
 export const FIRST_LOOKS = 1;
 const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
+  brows: { thick: 4, bushy: 4, arched: 4, worried: 4, cross: 4, raised: 4, notched: 4, wavy: 4 },
   mouth: { fangs: 2, grin: 2, underbite: 2, blep: 2, wobbly: 2, pout: 2 },
   hat: { tiara: 2, bucket: 3, headphones: 3, earmuffs: 3, chef: 3 },
   clothes: { pinafore: 3, hoodie: 3, pyjamas: 3, vest: 3, robe: 3, dragon: 3, sailor: 3, coat: 3 },
