@@ -50,6 +50,9 @@ func _init(its_cell: Vector2i, its_cells: Vector2i, is_flat: bool) -> void:
 	add_child(stage)
 	_onto.texture = stage.get_texture()
 	_onto.centered = false
+	var copied := ShaderMaterial.new()
+	copied.shader = preload("res://game/pictures/copied.gdshader")
+	_onto.material = copied
 	add_child(_onto)
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_KEEP
