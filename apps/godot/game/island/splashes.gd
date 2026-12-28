@@ -27,6 +27,10 @@ const STEP := { lasts = 1.7, far = 0.45, shows = 0.42 }
 const WIDE := 0.22
 # From this speed on, steps throw up drops, in m/s
 const FAST := 2.2
+# How far someone in a puddle can go until it's measured again how much of it is around them, in metres, and how far beyond its edge
+# rings may get
+const MEASURES := 0.08
+const OVER := 0.04
 # Nobody gets this far from one frame to the next, unless they were put somewhere else, in metres
 const APART := 2.0
 # From this size on, drops make a ring where they come down, in metres
@@ -63,8 +67,12 @@ class Seen:
 	# Whether they were on their way up, or down, so fast that the water notices
 	var leaps := false
 	var falls := false
+	# How far they are from the edge of the puddle they're in, or below 0, and where they were when that was measured
+	var room := -1.0
+	var measured := Vector3.INF
 
 var land: Land
+var puddles: Puddles
 # The share of all particles there are, from 0 to 1
 var share := 1.0
 var rings := MultiMeshInstance3D.new()
@@ -199,11 +207,11 @@ func fling(at: Vector3, soaked: StringName, shaking: float, seconds: float) -> v
 		# Off along the way it turns
 		_throw(at + Vector3(dx * out, up, dz * out), Vector3((dx - dz * 0.6) * speed, shaking * (0.4 + randf() * 1.2), (dz + dx * 0.6) * speed), 0.012 + randf() * 0.014)
 
-# How high the water is at a spot: that of a hot spring, or the sea
+# How high the water is at a spot: that of a hot spring or a puddle, or the sea
 func _water_at(x: float, z: float) -> float:
 	var y := land.terrain_height(x, z)
 	var spring := land.in_spring(x, y, z)
-	return y + spring if spring > 0 else 0.0
+	return y + spring if spring > 0 else maxf(0.0, y)
 
 # Something falls into the water, as big as `size`, where 1 is an animal
 func plop(x: float, z: float, size: float) -> void:
@@ -223,6 +231,9 @@ func puddle(at: Vector3, strength: float) -> void:
 	var up := lerpf(FOOT.up, JUMP.up, strength)
 	var out := lerpf(FOOT.out, JUMP.out, strength)
 	var big := lerpf(FOOT.big, JUMP.big, strength)
+	# Not over the ground around it
+	var room := puddles.depth_at(at.x, at.z) if puddles else -1.0
+	if room > 0: wide = minf(wide, room + OVER)
 	ring(at.x, at.z, wide, at.y)
 	if strength > 0.5: ring(at.x, at.z, wide * 0.55, at.y)
 	# Most of it is pushed away to the sides, and a little goes straight up
@@ -281,7 +292,9 @@ func follow(visitors: Dictionary, seconds: float) -> void:
 				wakes[id].follow(Vector2(at.x, at.z), moving, seconds)
 				wakes[id].update(seconds, Vector2(at.x, at.z))
 			else: _leave_wake(id)
-		else: _leave_wake(id)
+		else:
+			_leave_wake(id)
+			if puddles and puddles.level > 0: _stir_puddle(last, at, speed, steps, seconds)
 		last.at = at
 		last.steps = steps
 		last.is_wet = wet
@@ -302,6 +315,22 @@ func _stir(last: Seen, top: Vector3, up: float, deep: float, wide: float) -> voi
 	elif last.is_wet and last.falls and up > -0.5:
 		ring(top.x, top.z, wide + 0.9, top.y, wide, 2.1, 0.8)
 		spray(top, 6, 1.4)
+
+# There's only so much room for rings in a puddle, and it's too shallow for a trail
+func _stir_puddle(last: Seen, at: Vector3, speed: float, steps: int, seconds: float) -> void:
+	if last.measured.distance_squared_to(at) > MEASURES * MEASURES or last.next <= 0:
+		last.measured = at
+		last.room = puddles.depth_at(at.x, at.z) if at.y < land.terrain_height(at.x, at.z) + 0.05 else -1.0
+	var room := last.room + OVER
+	if speed > 0.1: last.next = 0.25
+	else: last.next -= seconds
+	if last.room < Puddles.SHORE:
+		if last.next <= 0: last.next = CALM.every
+	elif speed > 0.1:
+		if steps != last.steps: ring(at.x, at.z, minf(room, WIDE + STEP.far), at.y, minf(room, WIDE) * 0.6, STEP.lasts, STEP.shows * 1.4)
+	elif last.next <= 0:
+		if room > WIDE * 1.2: ring(at.x, at.z, minf(room, WIDE + CALM.far * 0.8), at.y, WIDE * 0.8, CALM.lasts * 0.8, CALM.shows)
+		last.next = CALM.every
 
 func _wade(at: Vector3, top: float, speed: float, wide: float) -> void:
 	ring(at.x, at.z, wide + STEP.far, top, wide * 0.7, STEP.lasts, STEP.shows)

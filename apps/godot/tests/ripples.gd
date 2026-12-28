@@ -18,6 +18,7 @@ func run() -> void:
 	_look_at(Vector3(sea.x, DEEP, sea.y), 0.0, "in the sea")
 	is_true(not _land.springs.is_empty(), "there's a hot spring")
 	for spring in _land.springs: _look_at(Vector3(spring.x, spring.water + DEEP, spring.z), spring.water, "in a hot spring")
+	_in_a_puddle()
 	# Nothing on land
 	_count()
 	_stay(Vector3(_land.spawn.x, _land.terrain_height(_land.spawn.x, _land.spawn.z), _land.spawn.z), 3)
@@ -51,6 +52,31 @@ func _look_at(at: Vector3, top: float, where: String) -> void:
 	# Put somewhere else at once: no trail from there to here
 	_be(at + Vector3(0, 0, 3), 0.0, 3)
 	is_true(not _splashes.wakes.has(&"me") or _splashes.wakes.me.places.size() <= 1, "nothing is dragged along %s" % where)
+
+# Its rings stay in it, and there are none while it's dry
+func _in_a_puddle() -> void:
+	var puddles := Puddles.new()
+	var one := Puddles.Puddle.new()
+	one.x = _land.spawn.x
+	one.z = _land.spawn.z
+	one.size = 0.9
+	one.longer = 1.4
+	puddles.all.append(one)
+	_splashes.puddles = puddles
+	var at := Vector3(one.x, _land.terrain_height(one.x, one.z), one.z)
+	for full: float in [0.0, 1.0]:
+		puddles.level = full
+		_splashes.seen.clear()
+		_count()
+		_stay(at, 3)
+		is_equal(_count() >= 2, full > 0, "standing still in a puddle that's %d%% full" % (full * 100))
+		for i in 12: _be(at + Vector3(i * 0.02, 0, 0), 1.0, i / 4)
+		is_equal(_count() >= 2, full > 0, "steps in a puddle that's %d%% full" % (full * 100))
+	# Nothing beyond its edge
+	_stay(at + Vector3(0, 0, 2), 3)
+	is_equal(_count(), 0, "rings next to a puddle")
+	_splashes.puddles = null
+	puddles.free()
 
 func _be(at: Vector3, speed: float, steps: int) -> void:
 	_splashes.follow({ &"me": { at = at, speed = speed, steps = steps } }, FRAME)
