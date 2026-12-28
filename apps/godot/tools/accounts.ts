@@ -28,6 +28,8 @@ export async function openDatabase(name: string, port: number) {
     ...Object.entries(options).flatMap(([key, value]) => ['-e', `${key}=${value}`]), 'postgres:18-alpine',
   );
   if (!success) throw new Error(String(stderr));
+  // The very first time it starts twice, and only the second one listens to more than what's inside
+  for (let tries = 0; tries < 300 && !docker('exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'pawfire').success; tries++) await Bun.sleep(100);
   return `postgres://pawfire:${PASSWORD}@127.0.0.1:${port}/pawfire`;
 }
 
