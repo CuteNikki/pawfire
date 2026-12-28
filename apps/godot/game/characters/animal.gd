@@ -170,7 +170,7 @@ const RAISED_FROM := 0.1
 const PASS_TRIES := 5
 ## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
 ## how often it moves out for that.
-const ARM_OUT := 0.038
+const ARM_OUT := 0.04
 const ARM_SPOTS: Array[float] = [0.35, 0.5, 0.65, 0.8]
 const BEND_TRIES := 4
 ## How much longer an arm is that's folded all the way, as its curve cuts the corner at the elbow.

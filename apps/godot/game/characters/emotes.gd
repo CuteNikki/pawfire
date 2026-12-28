@@ -150,10 +150,12 @@ static func _wave_3(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_wag = sin(Poses.beat_of(time) * 1.3) * 0.35
 
 
-# Only a little one, with its other paw behind its back
+# Only a little one, with one foot up
 static func _wave_4(pose: Joints, time: float, _effort: float) -> void:
 	var wave := sin(Poses.beat_of(time) * 3.2) * Poses.held(0.15, 2.0, time, 0.25)
-	Arms.left(pose, Arms.BEHIND, Poses.held(0.0, 2.2, time, 0.3))
+	pose.left_arm = 0.4
+	pose.left_arm_swing = 0.3
+	pose.left_elbow = 0.6
 	_wave(pose, false, wave * 0.6, -0.12)
 	pose.chest_sway = -0.14
 	pose.tilt = -0.1 + wave * 0.02
@@ -215,7 +217,7 @@ static func _bow_2(pose: Joints, time: float, _effort: float) -> void:
 # Quick and proper, with its paws behind its back
 static func _bow_3(pose: Joints, time: float, _effort: float) -> void:
 	var down := Poses.held(0.15, 1.0, time, 0.3) + Poses.held(1.2, 2.0, time, 0.3) * 0.6
-	Arms.both(pose, Arms.BEHIND, Poses.held(0.0, 2.1, time, 0.3))
+	Arms.both(pose, Arms.BEHIND, Poses.held(0.0, 2.2, time, 0.45))
 	pose.lean = down * 0.2
 	pose.chest_lean = down * 0.4
 	pose.nod = down * 0.26
