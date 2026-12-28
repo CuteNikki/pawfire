@@ -5,6 +5,8 @@ extends RefCounted
 
 # Within this long, in ms
 const SAME := 120
+# What comes with a click is heard that much earlier at most, in ms: nobody clicks twice in that time
+const AT_ONCE := 20
 
 # When a click was heard, and a menu that opened or closed
 static var _clicked_at := -SAME
@@ -29,6 +31,6 @@ static func play(name: StringName) -> void:
 
 static func _click(began: int) -> void:
 	# A switch has its own
-	if _menu_at >= began or _clicked_at >= began: return
+	if maxi(_menu_at, _clicked_at) >= began - AT_ONCE: return
 	_clicked_at = began
 	Sounds.play(&"click")
