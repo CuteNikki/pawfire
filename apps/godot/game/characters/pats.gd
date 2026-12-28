@@ -15,7 +15,7 @@ const AIR := 0.07
 const LOOKS_AROUND := 0.08
 const CLOSEST := 0.38
 const FURTHEST := 1.25
-const TRIES := 9
+const TRIES := 7
 const MUCH_FURTHER := 0.18
 ## How long whoever gets it takes to duck and to come up again, in seconds.
 const DUCKS_FOR := 0.4
@@ -134,7 +134,8 @@ static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: 
 	var way := Vector3(sin(angle), 0.0, cos(angle))
 	var near := CLOSEST
 	var far := FURTHEST
-	var outline := _outline(hat)
+	# Only the half of it that's towards the other one
+	var outline := _outline(hat, head.basis.inverse() * way)
 	for time in TRIES:
 		var middle := (near + far) / 2.0
 		if _air(head, outline, own.translated(way * middle), own_hat) < AIR: near = middle
@@ -142,9 +143,12 @@ static func _between(got: Joints, given: Joints, angle: float, sits: bool, hat: 
 	return far
 
 
-static func _outline(hat: String) -> PackedVector3Array:
+static func _outline(hat: String, towards := Vector3.ZERO) -> PackedVector3Array:
 	var outline := PackedVector3Array()
-	for i in Ways.CELLS * Ways.CELLS: outline.append(CharacterShapes.on_head(Ways.way_of(i), hat))
+	var crown: PackedFloat32Array = CharacterShapes.info.crowns[hat]
+	for i in Ways.CELLS * Ways.CELLS:
+		var way := Ways.way_of(i)
+		if way.dot(towards) >= 0.0: outline.append(way * crown[i])
 	return outline
 
 
