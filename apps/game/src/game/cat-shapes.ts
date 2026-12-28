@@ -846,7 +846,7 @@ export const TALLER: Record<Species, number> = {
   axolotl: 0,
 };
 /** The same for hats that go up further than any ears of a cat. */
-const TALL_HATS: Partial<Record<Hat, number>> = { party: 0.1, witch: 0.14 };
+const TALL_HATS: Partial<Record<Hat, number>> = { party: 0.1, witch: 0.14, chef: 0.06 };
 /** How much higher someone is than a cat, in metres. */
 export const tallerWith = (species: Species, hat: Hat) => Math.max(TALLER[species], TALL_HATS[hat] ?? 0);
 
@@ -859,6 +859,9 @@ export const OPEN_HATS = [
   'sprout',
   'ribbon',
   'tiara',
+  'headphones',
+  'earmuffs',
+  'chef',
 ] as const satisfies readonly Hat[];
 export type OpenHat = (typeof OPEN_HATS)[number];
 export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]).includes(hat);
@@ -874,8 +877,11 @@ export type Fit = 'usual' | 'wool' | 'aside' | Species;
 const EARS_ON_TOP: ReadonlySet<Species> = new Set(['cat', 'fox', 'redPanda', 'raccoon', 'bear', 'mouse']);
 /** Whose ears begin so far ahead and so close to the middle that a band in front of them, or a crown between them, is on their feet. */
 const EARS_AHEAD: ReadonlySet<Species> = new Set(['cat', 'fox', 'redPanda', 'raccoon']);
+/** What goes over a head from one side to the other, or stands on it, and is made for each of them. */
+const OWN_FIT: ReadonlySet<Hat> = new Set(['headphones', 'earmuffs', 'chef']);
 const EARS_ASIDE: ReadonlySet<Species> = new Set(['monkey', 'dog', 'otter', 'deer', 'axolotl']);
 export function fitOf(hat: Hat, species: Species): Fit {
+  if (OWN_FIT.has(hat)) return species;
   if (isOpen(hat) && hasWool(species)) return 'wool';
   if (hat === 'flowers') return EARS_ON_TOP.has(species) ? species : 'usual';
   if (hat !== 'ribbon') return hat !== 'sprout' && isOpen(hat) && EARS_AHEAD.has(species) ? species : 'usual';

@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import type { Species } from '@campfire/shared';
 
 import { FOOT, inkAlong, inkBeside, made } from '../bands';
-import { onHead, SKULL } from '../cat-shapes';
+import { onHead, SKULL, type Fit, type OpenHat } from '../cat-shapes';
 import { ball, join, sculpt, type Field } from '../sculpt';
-import { onto, piece, thinLine } from '../sewing';
+import { onto, piece, thinLine, union } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
+import type { HatShape } from '../wardrobe';
 import { straps } from './faces';
 import {
+  abs,
   around,
   band,
   cos,
@@ -28,10 +30,11 @@ import {
   type Flat,
 } from './kit';
 
-/** DRAFTS: what leaves the top of a head free. */
+/** Hats that leave the top of a head free, made for each animal on its real head. */
 const at = <T>(of: readonly [T, T, T]) => of[level()]!;
 /** From one side over the top to the other, in front of the ears. */
-function over(ground: Field, from: number, ahead = 0.42) {
+const AHEAD_BY = 0.42;
+function over(ground: Field, from: number, ahead = AHEAD_BY) {
   return Array.from({ length: 15 }, (_, i) => {
     const angle = ((from + (i / 14) * (180 - from * 2)) * PI) / 180;
     return onHead(new THREE.Vector3(cos(angle), sin(angle), ahead).normalize(), ground);
@@ -59,20 +62,93 @@ const AHEAD = new THREE.Vector3(0, 0, 1);
 /** A strip of ink on the fur around the foot of something. */
 const inkAround = (ground: Field, foot: THREE.Vector3[], middle: THREE.Vector3) =>
   inkAlong(ground, foot, (one) => new THREE.Vector3(one.x - middle.x, 0, one.z - middle.z));
-export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeometry[]> = {
+
+/** Where a chef's hat stands on the plain head: between antlers, and in front of ears that leave no room for it. */
+function chefAt(species: Species) {
+  const ground = species === 'sheep' ? groundOf(species) : SKULL;
+  const middle = new THREE.Vector3(0, 0, species === 'deer' ? 0.012 : species === 'bunny' ? 0.112 : -0.004);
+  const size = species === 'deer' ? 0.62 : species === 'bunny' ? 0.7 : 1;
+  return { ground, middle, size };
+}
+/** A spot around its band. */
+function chefSpot(species: Species, angle: number, share = 1) {
+  const { middle, size } = chefAt(species);
+  return new THREE.Vector3(
+    middle.x + sin(angle) * 0.142 * size * share,
+    0,
+    middle.z + cos(angle) * 0.128 * size * share,
+  );
+}
+function heightOf(on: Field, x: number, z: number) {
+  let y = 0.6;
+  for (let i = 0; i < 60; i++) y -= max(0, on(x, y, z)) * 0.8;
+  return y;
+}
+/** How high the head is around its band. */
+function chefFeet(species: Species, n: number) {
+  let feet = Array.from({ length: n }, (_, i) => {
+    const { x, z } = chefSpot(species, (i / n) * TURN);
+    return heightOf(chefAt(species).ground, x, z);
+  });
+  // Wool is uneven, and a band isn't
+  if (species === 'sheep')
+    for (let k = 0; k < 6; k++) feet = feet.map((y, i) => (y * 2 + feet[(i + 1) % n]! + feet[(i + n - 1) % n]!) / 4);
+  return feet;
+}
+/** How high its band goes, if that's how high its foot is all around. */
+const chefTop = (species: Species, feet: number[]) => max(...feet) + 0.074 * (0.5 + chefAt(species).size / 2);
+function chefPuff(species: Species, top: number) {
+  const { middle, size } = chefAt(species);
+  const puffed = (x: number, y: number, z: number, a: number, b: number, c: number) =>
+    ball([x * size, top + y * size, middle.z + z * size], [a * size, b * size, c * size]);
+  return join(
+    0.03 * size,
+    puffed(0, 0.04, 0, 0.155, 0.07, 0.145),
+    ...Array.from({ length: 6 }, (_, i) => (i / 6) * TURN).map((angle) =>
+      puffed(sin(angle) * 0.1, 0.052, cos(angle) * 0.095, 0.08, 0.074, 0.08),
+    ),
+    puffed(0, 0.1, 0, 0.1, 0.055, 0.1),
+  );
+}
+/** What a strap over the head takes up, half as wide as that and so thick. */
+const strapField =
+  (ground: Field, half: number, thick: number): Field =>
+  (x, y, z) =>
+    max(abs(z - AHEAD_BY * hypot(x, y)) * 0.92 - half, ground(x, y, z) - thick, -y);
+/** The same for something round on both sides of a head, so wide and thick. */
+function cupField(species: Species, wide: number, thick: number): Field {
+  const ground = groundOf(species);
+  const [a, y] = cupAt(species);
+  const { at: foot, out } = onto(ground, around(ground, a, y), 0);
+  const round = min(wide, thick) * 0.4;
+  return (x, up, z) => {
+    const [p, q, r] = [abs(x) - foot.x, up - foot.y, z - foot.z];
+    const deep = p * out.x + q * out.y + r * out.z;
+    const far = Math.sqrt(max(0, p * p + q * q + r * r - deep * deep));
+    return hypot(max(0, far - wide + round), max(0, deep - thick + round)) - round;
+  };
+}
+type LightHat = 'headphones' | 'earmuffs' | 'chef';
+/** How fine the balls of earmuffs are, around and up. */
+const PUFF: readonly [[number, number], [number, number], [number, number]] = [
+  [26, 18],
+  [16, 11],
+  [10, 7],
+];
+/** How far apart corners are around the cups of headphones, which are small and round. */
+const CUP_STEP = [0.012, 0.024, 0.05] as const;
+export const PIECES: Record<LightHat, (species: Species) => THREE.BufferGeometry[]> = {
   headphones: (species) => {
     const ground = groundOf(species);
     const [a, y] = cupAt(species);
+    const ring = traced((x, y2) => hypot(x, y2 / 1.08) - 0.0765, [0, 0], at(CUP_STEP));
     const cups = [1, -1].flatMap((side) => {
       const place = onSpot(ground, around(ground, side * a, y));
-      const circle = (r: number, n: number) =>
-        Array.from({ length: n }, (_, i) => place(cos((i / n) * TURN) * r, sin((i / n) * TURN) * r * 1.08, 0));
-      const cushion = band(ground, circle(0.053, 14), { half: 0.0235, thick: 0.032, isClosed: true });
-      const shell = traced((x, y2) => hypot(x, y2 / 1.08) - 0.063, [0, 0]);
+      const shell = traced((x, y2) => hypot(x, y2 / 1.08) - 0.063, [0, 0], at(CUP_STEP));
       // As flat as the head isn't: its middle is what's furthest out
-      const lid = traced((x, y2) => hypot(x, y2 / 1.08) - 0.033, [0, 0]);
+      const lid = traced((x, y2) => hypot(x, y2 / 1.08) - 0.033, [0, 0], at(CUP_STEP));
       return [
-        piece(cushion, 'dark'),
+        piece(sheet({ place, outline: ring, thick: 0.032, round: 0.013 }), 'dark'),
         piece(sheet({ place, outline: shell, thick: 0.056, sink: -0.022, round: 0.017, half: 0.72 }), 'plain'),
         piece(
           thinLine(sheet({ place, outline: lid, thick: 0.0615, sink: -0.05, round: 0.006, half: 0.95 }), 0.6),
@@ -96,18 +172,10 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
     const [a, y] = cupAt(species);
     const puffs = [1, -1].map((side) => {
       const { at: foot, out } = onto(ground, around(ground, side * a, y), 0);
-      const middle = foot.clone().addScaledVector(out, 0.018);
-      const field: Field = (x, y2, z) => {
-        const [p, q, r] = [x - middle.x, y2 - middle.y, z - middle.z];
-        const deep = p * out.x + q * out.y + r * out.z;
-        const far = Math.sqrt(max(0, p * p + q * q + r * r - deep * deep));
-        return (hypot(far, deep * 1.35) - 0.086 - (sin(p * 62) + sin(q * 62 + 1) + sin(r * 62)) * 0.0026) * 0.75;
-      };
-      const [low, high] = [
-        [-0.12, -0.12, -0.12],
-        [0.12, 0.12, 0.12],
-      ].map((by) => [middle.x + by[0]!, middle.y + by[1]!, middle.z + by[2]!] as const) as any;
-      return piece(markLine(sculpt(field, low, high, 0.0125), field, OUTLINE_WIDTH), 'mark');
+      const ball = new THREE.SphereGeometry(1, ...at(PUFF)).scale(0.086, 0.086, 0.064);
+      ball.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(AHEAD, out));
+      const { x, y: up, z } = foot.addScaledVector(out, 0.018);
+      return piece(ball.translate(x, up, z), 'mark');
     });
     const from = onto(ground, around(ground, a, y + 0.02), 0).at;
     const path = [from, ...over(ground, 26), from.clone().setX(-from.x)];
@@ -118,28 +186,13 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
     ];
   },
   chef: (species) => {
-    // It stands on the plain head: between antlers, and in front of ears that leave no room for it
-    const ground = species === 'sheep' ? groundOf(species) : SKULL;
-    const middle = new THREE.Vector3(0, 0, species === 'deer' ? 0.012 : species === 'bunny' ? 0.112 : -0.004);
-    const size = species === 'deer' ? 0.62 : species === 'bunny' ? 0.7 : 1;
-    const [wide, deep] = [0.142 * size, 0.128 * size];
-    const spot = (angle: number, share = 1) =>
-      new THREE.Vector3(middle.x + sin(angle) * wide * share, 0, middle.z + cos(angle) * deep * share);
+    const { ground, middle } = chefAt(species);
+    const spot = (angle: number, share = 1) => chefSpot(species, angle, share);
     /** How high the head is there. */
-    const height = (x: number, z: number, on = ground) => {
-      let y = 0.6;
-      for (let i = 0; i < 60; i++) y -= max(0, on(x, y, z)) * 0.8;
-      return y;
-    };
+    const height = (x: number, z: number, on = ground) => heightOf(on, x, z);
     const n = at([40, 26, 16]);
-    let feet = Array.from({ length: n }, (_, i) => {
-      const { x, z } = spot((i / n) * TURN);
-      return height(x, z);
-    });
-    // Wool is uneven, and a band isn't
-    if (species === 'sheep')
-      for (let k = 0; k < 6; k++) feet = feet.map((y, i) => (y * 2 + feet[(i + 1) % n]! + feet[(i + n - 1) % n]!) / 4);
-    const top = max(...feet) + 0.074 * (0.5 + size / 2);
+    const feet = chefFeet(species, n);
+    const top = chefTop(species, feet);
     const rows = at<[number, number][]>([
       [
         [-1, 1],
@@ -173,16 +226,7 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
         const [p, q, r, s] = [i * w + k, ((i + 1) % n) * w + k, ((i + 1) % n) * w + k + 1, i * w + k + 1];
         index.push(p, q, r, p, r, s);
       }
-    const puffed = (x: number, y: number, z: number, a: number, b: number, c: number) =>
-      ball([x * size, top + y * size, middle.z + z * size], [a * size, b * size, c * size]);
-    const puff = join(
-      0.03 * size,
-      puffed(0, 0.04, 0, 0.155, 0.07, 0.145),
-      ...Array.from({ length: 6 }, (_, i) => (i / 6) * TURN).map((angle) =>
-        puffed(sin(angle) * 0.1, 0.052, cos(angle) * 0.095, 0.08, 0.074, 0.08),
-      ),
-      puffed(0, 0.1, 0, 0.1, 0.055, 0.1),
-    );
+    const puff = chefPuff(species, top);
     return [
       piece(made(corners, index), 'mark'),
       inkAround(
@@ -211,3 +255,26 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
     ];
   },
 };
+
+const FIELDS: Record<LightHat, (species: Species) => Field> = {
+  headphones: (species) => union(strapField(groundOf(species), 0.0235, 0.027), cupField(species, 0.075, 0.0615)),
+  earmuffs: (species) => union(strapField(groundOf(species), 0.0155, 0.0135), cupField(species, 0.088, 0.08)),
+  chef: (species) => {
+    const { middle, size } = chefAt(species);
+    const top = chefTop(species, chefFeet(species, 40));
+    const wide = 0.135 * size;
+    return union(chefPuff(species, top), (x, y, z) => max(hypot(x, z - middle.z) - wide, abs(y - top + 0.05) - 0.05));
+  },
+};
+/** Each of them is made for the animal that it fits. */
+const lightHat =
+  (hat: LightHat) =>
+  (_: Field, fit: Fit): HatShape => ({
+    field: FIELDS[hat](fit as Species),
+    pieces: () => PIECES[hat](fit as Species),
+  });
+export const LIGHT_HATS = {
+  headphones: lightHat('headphones'),
+  earmuffs: lightHat('earmuffs'),
+  chef: lightHat('chef'),
+} satisfies Partial<Record<OpenHat, unknown>>;
