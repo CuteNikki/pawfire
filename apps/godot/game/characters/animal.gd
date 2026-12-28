@@ -445,6 +445,8 @@ var _back_turned := Vector4.ZERO
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
+## Whether one of those two wears something like glasses, which the other one's face has to stay away from.
+var _hugs_glasses := false
 var _expressions := Expressions.new()
 var _beat: Expressions.Beat = Expressions.CALM
 var _blinks: Rounds
@@ -927,20 +929,24 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
 		_pat_room = room
 		_pat_began = whom.position - position
-	# Whoever lies down in the middle of it is done with that
-	elif _pats_well and not whom.can_bow():
+	# Whoever lies down in the middle of it is done with that, and so is whoever sits down instead of patting back
+	elif _pats_well and (not whom.can_bow() or (_pats_each_other and whom.emote == &"sit")):
 		stop_looping()
 		return
-	var hats := "%s %s" % [whom._hat, _hat]
+	var hats := "%s %s %s %s %s" % [whom._hat, _hat, whom.look.face, whom.look.glasses, look.glasses]
 	# Those who just arrived are seen getting there for a moment longer, and a new hat takes up other room
 	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other) or hats != _pat_hats):
 		_pat_hats = hats
+		# Nor does anyone go on through a snorkel that's put on
+		if not is_new and not is_mutual and Pats.is_in_the_way(whom.look.face, angle, whom.emote == &"sit", whom._hat, _hat, whom.position.y - position.y):
+			stop_looping()
+			return
 		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
 		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
 		var higher := whom.position.y - position.y
 		var least := Pats.beside_rings(self, whom)
 		# Both come half of the way
-		if _pats_each_other: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher, least)) / 2.0
+		if _pats_each_other: _pat_steps_to = (far - maxf(Pats.apart_from_each_other(whom._hat, _hat, higher, least), Pats.beside_glasses(self, whom, higher))) / 2.0
 		else: _pat_steps_to = far - maxf(least, Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher))
 		_pat_over = Pats.over_rings(least) if _pats_each_other else 0.0
 		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher, least)
@@ -959,6 +965,10 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 	else: reach_for = whom.pat_spot(position)
 	# Whoever walks off isn't followed by a paw
 	if (whom.position - position).distance_to(_pat_began) > Pats.GONE: stop_looping()
+
+
+## Hugs `whom`, in every frame of that.
+func hold(whom: Animal) -> void: _hugs_glasses = CharacterShapes.is_out_ahead(look) or CharacterShapes.is_out_ahead(whom.look)
 
 
 ## Whether they still can pat each other, or that one is about to be done.
@@ -1297,7 +1307,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_calm:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
-		if notice or (busy and not waits) or state.is_typing or (state.floating and not does):
+		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
+		if notice or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
 			style = 0
 			_missed = began
 		elif absf(began - _missed) < SAME_TAKE: style = 0
@@ -1363,7 +1374,9 @@ func _pose(state: State, seconds: float) -> Joints:
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
 	if _thinking.whole: _thinking.play(to)
-	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
+	if does == &"hug":
+		if _hugs_glasses: Poses.beside_glasses(to)
+		else: to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
 	# Without a start, whatever else changes in that moment
 	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)
 	var attends := notice and state.grounded and (not does or does == &"sit")

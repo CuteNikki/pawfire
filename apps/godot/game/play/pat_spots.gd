@@ -62,7 +62,7 @@ static func is_close_enough(land: Land, things: Array[Prop], body: Body, one: An
 	if absf(higher) > LEVELS[-1]: return false
 	var angle := whom.way_to(one.position)
 	var is_sitting := whom.emote == &"sit"
-	if not Pats.gets_there(angle, is_sitting, _hat(whom), _hat(one), higher): return false
+	if not _gets_there(angle, one, whom, higher): return false
 	if way.length() > Pats.stands(angle, is_sitting, _hat(whom), _hat(one), higher) + FURTHER: return false
 	var steps := way.length() - maxf(Pats.beside_rings(one, whom), Pats.apart(angle, is_sitting, _hat(whom), _hat(one), higher))
 	if steps < -TOO_CLOSE: return false
@@ -85,7 +85,14 @@ static func _spot(land: Land, things: Array[Prop], one: Animal, whom: Animal, an
 
 static func _reaches(land: Land, things: Array[Prop], one: Animal, whom: Animal, angle: float, spot: Vector2) -> bool:
 	var higher := whom.position.y - _standing_at(land, things, _flat(whom.position) + spot, whom.position.y, one.has_floatie).y
-	return Pats.gets_there(angle, whom.emote == &"sit", _hat(whom), _hat(one), higher)
+	return _gets_there(angle, one, whom, higher)
+
+
+## Whether a paw gets there, and no snorkel into the head that belongs to it.
+static func _gets_there(angle: float, one: Animal, whom: Animal, higher: float) -> bool:
+	var is_sitting := whom.emote == &"sit"
+	if Pats.is_in_the_way(whom.look.face, angle, is_sitting, _hat(whom), _hat(one), higher): return false
+	return Pats.gets_there(angle, is_sitting, _hat(whom), _hat(one), higher)
 
 
 static func _has_room(land: Land, things: Array[Prop], spot: Vector2, height: float, level: float, others: PackedVector2Array, floats: bool) -> bool:

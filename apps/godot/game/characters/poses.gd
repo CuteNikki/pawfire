@@ -446,6 +446,12 @@ static func hug(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_wag = sin(time * 4.0) * 0.3
 
 
+## The same with glasses on one of them or on both: their heads stay further apart, and those are tilted past each other.
+static func beside_glasses(pose: Joints) -> void:
+	pose.lean -= 0.07
+	pose.tilt += 0.15
+
+
 ## Up to 1 at `from`, and back down to 0 at `to`, `ease` seconds each.
 static func held(from: float, to: float, time: float, ease: float = 0.35) -> float:
 	return smooth(from, from + ease, time) * (1.0 - smooth(to - ease, to, time))

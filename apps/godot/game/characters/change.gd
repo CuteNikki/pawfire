@@ -17,6 +17,8 @@ const ON_ALL_FOURS: Dictionary[StringName, float] = {
 }
 ## Feeling for the ground behind it.
 const DOWN_TO_SIT: Dictionary[StringName, float] = {&"lean": 0.3, &"left_arm_swing": 0.7, &"right_arm_swing": 0.7, &"nod": -0.15}
+## The same right after a pat, when there's still a head ahead of it.
+const DOWN_BESIDE_A_HEAD: Dictionary[StringName, float] = {&"lean": -0.1, &"left_arm_swing": 0.7, &"right_arm_swing": 0.7, &"nod": 0.1}
 ## Leaning ahead to get its weight over its feet.
 const UP_FROM_SITTING: Dictionary[StringName, float] = {&"lean": 0.55, &"left_arm_swing": -1.0, &"right_arm_swing": -1.0, &"nod": -0.35}
 ## Getting from one posture into another: how long it takes, in seconds, and what the limbs do on the way.
@@ -65,8 +67,9 @@ var _pose := Joints.new()
 var _takes_its_time := false
 
 
-## How far a paw has to reach for something for that to take longer to end.
+## How far a paw has to reach for something for that to take longer to end, and how long that takes whoever jumps then, in seconds.
 const IS_OUT := 0.3
+const JUMPS_WITH_PAW_OUT := 0.3
 
 ## Whether a paw is behind its back, from where it takes a while to get around the body.
 static func _is_behind(joints: Joints) -> bool:
@@ -84,21 +87,20 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	var was := posture_of(before)
 	var is_now := posture_of(after)
 	var way: Array = WAYS.get(was + " " + is_now, [])
+	# A paw that's far out has a long way back
+	var is_out := maxf(from.left_reach, from.right_reach) > IS_OUT
 	if was == "down" and is_now == "down" and before != after:
 		onto = after
 		_seconds = ROLL_SECONDS
-	elif after == &"jump": _seconds = 0.4 if before == &"jump" else 0.12
+	elif after == &"jump": _seconds = 0.4 if before == &"jump" else (JUMPS_WITH_PAW_OUT if is_out else 0.12)
 	# Air is soft
 	elif after in IN_THE_AIR: _seconds = 0.5
 	# Whoever walks off doesn't take their time
-	elif after == &"walk" or after == &"run":
-		# But a paw that's far out has a long way back
-		var is_out := maxf(from.left_reach, from.right_reach) > IS_OUT
-		_seconds = 0.2 if was == "up" and not is_out else 0.4
+	elif after == &"walk" or after == &"run": _seconds = 0.2 if was == "up" and not is_out else 0.4
 	elif way:
 		_seconds = way[0]
-		_halfway = way[1]
-	else: _seconds = 0.55 if before == after else 0.32
+		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
+	else: _seconds = 0.55 if before == after or is_out else 0.32
 	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
 
 
