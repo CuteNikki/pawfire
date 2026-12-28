@@ -131,8 +131,9 @@ const LOOK_BACK_MOST := 0.28
 ## How quickly it turns there and back, a second, and what's as good as back.
 const TURNS_TO := 11.0
 const TURNED_BACK := 1e-6
-## Where a paw goes on its own head: below its chin, at its mouth, its eye, and its cheek below the ear. Higher up there's only
+## Where a paw goes on its own head: on its cheek beside the mouth, below its chin, at its mouth, its eye, and its cheek below the ear. Higher up there's only
 ## something to hold for those with a hat.
+const AT_CHEEK := Vector3(0.85, -0.6, 0.6)
 const AT_CHIN := Vector3(0.5, -1.0, 0.75)
 const AT_MOUTH := Vector3(0.2, -0.5, 1.0)
 const AT_EYE := Vector3(0.62, 0.0, 1.0)
@@ -938,10 +939,27 @@ func _feel(mood: StringName, seed_: int) -> void:
 ## Whoever types thinks about what to say, unless there's something else to do.
 func _think(state: State, seconds: float) -> void:
 	if not state.is_typing and not _thinking.is_on(): return
-	var is_calm := state.is_typing and state.grounded and state.speed <= 0.1 and not state.floating and not state.sinking and not is_burning() and not is_patted()
-	var holds := has_lamp or fishing != null or snacking != null or snowing != null
-	var is_busy := holds or has_guest or state.place in ROUGH or shaking() > 0.0 or snow.shaking() > 0.0
-	_thinking.update(seconds, is_calm and not emote and not is_busy, is_calm and (not emote or emote == &"sit"))
+	_thinking.update(seconds, _thinks(state), _seed, _time)
+
+
+# How whoever types can think: with both paws, with the one that's free, or with none
+func _thinks(state: State) -> StringName:
+	var is_calm := state.is_typing and state.grounded and state.speed <= 0.1 and not state.sinking and not is_burning() and not is_patted()
+	if not is_calm or shaking() > 0.0 or snow.shaking() > 0.0: return &""
+	if emote and emote != &"sit": return emote if emote in Thinking.WAYS else &""
+	var has_left := has_lamp
+	var has_right := false
+	for one: Doing in [snowing, snacking, fishing]:
+		if not one: continue
+		if one.eats: return &""
+		has_left = has_left or one.has_left
+		has_right = has_right or one.has_right
+	var is_seated := emote == &"sit"
+	if state.floating: return &"swim still" if has_guest or has_left or has_right else &"swim"
+	if has_guest or (has_left and has_right) or state.place in ROUGH: return &"sit still" if is_seated else &"idle still"
+	if has_left: return &"sit right" if is_seated else &"idle right"
+	if has_right: return &"sit left" if is_seated else &"idle left"
+	return &"sit" if is_seated else &"idle"
 
 
 static var _rest := Joints.new()
@@ -992,7 +1010,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_calm and _mood == action:
 		var its := Fidgets.face_of(take, _takes.since)
 		if its: _beat = its
-	if state.is_typing and _thinking.is_on() and is_calm: _beat = Thinking.face_at(_time)
+	if state.is_typing and _thinking.is_on() and is_calm: _beat = _thinking.face()
 	to.look_turn = _beat.turn
 	to.look_tilt = _beat.tilt
 	to.look_nod = _beat.nod
@@ -1040,7 +1058,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
-	if _thinking.is_on(): _thinking.play(to, _time, 1 if _seed % 2 else -1)
+	if _thinking.is_on(): _thinking.play(to)
 	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
 	# Without a start, whatever else changes in that moment
 	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)
@@ -1277,6 +1295,7 @@ func _touch_head(is_left: bool, amount: float) -> void:
 	var height := pose.paw_height * 2.0
 	var way := AT_MOUTH.lerp(AT_EYE, height)
 	if height < 0.0: way = AT_MOUTH.lerp(AT_CHIN, -height)
+	if height < -1.0: way = AT_CHIN.lerp(AT_CHEEK, -1.0 - height)
 	if height > 1.0: way = AT_EYE.lerp(AT_SIDE, height - 1.0)
 	if height > 2.0: way = AT_SIDE.lerp(CharacterShapes.hat_edge(_hat), height - 2.0)
 	way.x *= side

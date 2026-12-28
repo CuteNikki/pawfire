@@ -5,6 +5,7 @@ extends RefCounted
 ## before the next one can begin, `Takes.LENGTHS`.
 
 ## Paws on its own head, see `Joints.paw_height`.
+const CHEEK := -1.0
 const CHIN := -0.5
 const MOUTH := 0.0
 const EYE := 0.5
