@@ -61,13 +61,13 @@ func become(look: Dictionary, colors: Dictionary[String, Color]) -> void:
 	_mouth = &""
 	var species: String = look.species
 	var pointed: bool = look.pattern == "points" and species not in Paints.OWN_FACES
-	var mark := Paints.COATS[look.mark]
+	var mark := Looks.color_of(Looks.COAT_COLORS, look.mark)
 	var around_mouth := colors.eyes if pointed else colors.light
 	var on_cheeks := mark if pointed else (colors.coat if species in DARK_CHEEKS else colors.light)
-	var iris := func(name: String) -> Color: return Paints.EYES[name]
+	var iris := func(name: String) -> Color: return Looks.color_of(Looks.EYE_COLORS, name)
 	for part: Array in [
 		[&"iris_left", iris.call(look.otherEye)], [&"iris_right", iris.call(look.eyes)], [&"eye_line", Paints.line_on(colors.eyes)],
-		[&"mouth_line", Paints.line_on(around_mouth)], [&"nose_color", Paints.NOSES[look.nose]], [&"blush", Paints.BLUSHES[look.blush]],
+		[&"mouth_line", Paints.line_on(around_mouth)], [&"nose_color", Looks.color_of(Looks.NOSE_COLORS, look.nose)], [&"blush", Looks.color_of(Looks.BLUSH_COLORS, look.blush)],
 		[&"whisker_line", Paints.line_on(on_cheeks)],
 	]: _paint.set_shader_parameter(part[0], _screen(part[1]))
 	_paint.set_shader_parameter(&"face_light", Paints.linear(colors.light))

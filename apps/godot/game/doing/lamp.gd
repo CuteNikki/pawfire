@@ -123,7 +123,7 @@ func set_look(look: Dictionary) -> void:
 	var tools := HeldShapes.open("tools")
 	_body.mesh = tools.meshes[kind]
 	var colors := tools.colors_of(kind)
-	var cloth := Paints.linear(Paints.CLOTHS[look.lightColor])
+	var cloth := Paints.linear(Paints.cloth(look.lightColor))
 	for i in COLORED: colors[i] *= cloth
 	_paint.set_shader_parameter(&"palette", colors)
 	_glass.visible = kind == &"lantern"

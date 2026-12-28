@@ -4,23 +4,6 @@ extends RefCounted
 
 const INK := Color("33242e")
 const WHITE := Color("fffaf2")
-const COATS: Dictionary[String, Color] = {
-	"snow": Color("fbf6ee"), "cream": Color("f3dcb8"), "honey": Color("e5b36c"), "ginger": Color("ea8f48"), "rose": Color("eeb0b4"),
-	"cinnamon": Color("b8693f"), "cocoa": Color("7b5142"), "smoke": Color("a9adb8"), "slate": Color("6b7183"), "midnight": Color("413d50"),
-}
-const EYES: Dictionary[String, Color] = {
-	"ink": Color("4a3540"), "amber": Color("d98a2b"), "leaf": Color("6a9f45"), "sea": Color("3f8fc4"), "violet": Color("8d6bc9"), "berry": Color("c4517a"),
-}
-const NOSES: Dictionary[String, Color] = {
-	"pink": Color("e58a94"), "coral": Color("d9635c"), "mauve": Color("a8708c"), "cocoa": Color("7a4a3c"), "ink": Color("3a2a33"),
-}
-const CLOTHS: Dictionary[String, Color] = {
-	"cherry": Color("d14b4b"), "pumpkin": Color("e8833a"), "sun": Color("f2c14e"), "pine": Color("4f8a5b"), "lagoon": Color("4aa3a0"),
-	"denim": Color("4d75b3"), "plum": Color("8a5a9e"), "petal": Color("ee9dae"), "chalk": Color("f5efe4"), "coal": Color("46414b"),
-}
-const BLUSHES: Dictionary[String, Color] = {
-	"pink": Color("f0696e"), "peach": Color("f58a4e"), "berry": Color("d14b86"), "lilac": Color("a06fd0"),
-}
 const PRINTS: Array[String] = ["plain", "stripes", "dots"]
 
 ## What a monkey's face is like, without its fur.
@@ -31,6 +14,10 @@ const APART := 0.34
 const OWN_FACES: Array[String] = ["redPanda", "raccoon", "monkey", "sheep"]
 ## The ones whose ears don't have the color of the coat, so that a patch can't cover one of them.
 const OWN_EARS: Array[String] = ["redPanda", "raccoon", "sheep", "axolotl"]
+
+
+## The color of fabric, by its name or as it is.
+static func cloth(color: String) -> Color: return Looks.color_of(Looks.CLOTH_COLORS, color)
 
 
 ## A color between two others, as light mixes.
@@ -64,7 +51,7 @@ static func of_coat(look: Dictionary) -> Dictionary[String, Color]:
 	var colors := _of_pattern(look)
 	var coat := colors.coat
 	var paws := colors.paws
-	var mark := COATS[look.mark]
+	var mark := Looks.color_of(Looks.COAT_COLORS, look.mark)
 	var light := mix(coat, WHITE, 0.82)
 	# What is dark on them has the color of the pattern where that is about the same parts
 	var marked: bool = look.pattern in ["mittens", "mask", "points"]
@@ -81,21 +68,21 @@ static func of_coat(look: Dictionary) -> Dictionary[String, Color]:
 			colors.merge({"light": skin, "belly": skin, "paws": skin if paws == coat else paws, "eyes": skin}, true)
 		"dog":
 			if colors.ears == coat: colors.ears = mix(coat, INK, 0.3)
-		"mouse": colors.marks = inside_ear(NOSES[look.beans], coat)
+		"mouse": colors.marks = inside_ear(Looks.color_of(Looks.NOSE_COLORS, look.beans), coat)
 		"deer": colors.merge({"paws": legs, "marks": light}, true)
 		"sheep":
 			# Its face and legs, which have less wool
 			var skin := mark if marked or socks else mix(coat, SKIN, 0.7)
 			colors.merge({"light": skin, "belly": coat, "paws": skin if paws == coat else paws, "ears": skin, "eyes": skin}, true)
 		# Its gills
-		"axolotl": colors.ears = mark if marked else inside_ear(NOSES[look.beans], coat)
+		"axolotl": colors.ears = mark if marked else inside_ear(Looks.color_of(Looks.NOSE_COLORS, look.beans), coat)
 	return colors
 
 
 ## What a pattern colors on any animal.
 static func _of_pattern(look: Dictionary) -> Dictionary[String, Color]:
-	var coat := COATS[look.coat]
-	var mark := COATS[look.mark]
+	var coat := Looks.color_of(Looks.COAT_COLORS, look.coat)
+	var mark := Looks.color_of(Looks.COAT_COLORS, look.mark)
 	var light := mix(coat, WHITE, 0.82)
 	var colors: Dictionary[String, Color] = {
 		"coat": coat, "light": light, "belly": light, "paws": coat, "bands": coat, "marks": coat, "spots": coat, "ears": coat, "eyes": coat,

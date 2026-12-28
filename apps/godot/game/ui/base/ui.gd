@@ -41,7 +41,7 @@ static func sound(name: StringName) -> void: game.play_sound(name)
 static func lend_cursor(to: Object) -> void: HeldMouse.lend(to)
 static func give_back_cursor(from: Object) -> void: HeldMouse.give_back(from)
 
-# What goes back a step in a menu: Escape, or a right click on it, unless that's where something is typed, which has a menu of its own
+# What goes back a step in a menu: Escape, or a right click on it, unless something is typed there, which a slip would lose
 static func goes_back(event: InputEvent, menu: Control) -> bool:
 	if event.is_action_pressed(&"ui_cancel"): return true
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_RIGHT: return false

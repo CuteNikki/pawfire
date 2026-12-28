@@ -96,6 +96,8 @@ const BURN_SECONDS := 3.4
 const HURT_SECONDS := 5.0
 ## How far the bell gives way to the ground when the cat lies on it, in metres.
 const TUCK := 0.01
+## How long the little jump lasts with which something new is put on, in seconds.
+const BOUNCES := 0.4
 ## From the middle of a paw to where it touches something, and how far an arm stretches.
 const PAW := 0.07
 ## Never longer than that from its shoulder over its elbow to the middle of its paw, in metres, whatever it does: a fourth more than it
@@ -629,8 +631,9 @@ func set_look(to: Dictionary) -> void:
 	_want_shapes()
 	_show_shape(_key == "")
 	if _floatie: _color_floatie()
+	# Not over and over while someone mixes a color
+	if _bounce > BOUNCES: _bell_speed_z += 4.0
 	_bounce = 0.0
-	_bell_speed_z += 4.0
 	_update_face(State.new(), 0.0)
 	if is_new: _stand_there()
 
@@ -743,7 +746,7 @@ static func _vector(from: Array) -> Vector3: return Vector3(from[0], from[1], fr
 
 func _set_paint() -> void:
 	var known := CharacterShapes.species(look.species)
-	var soft := Paints.NOSES[look.beans]
+	var soft := Looks.color_of(Looks.NOSE_COLORS, look.beans)
 	var patched: bool = look.pattern == "patches"
 	var one_ear: bool = patched and look.species not in Paints.OWN_EARS
 	var kinds: Array[String] = ["plain", "ringed", "bare", "dappled", "woolly"]
@@ -757,12 +760,12 @@ func _set_paint() -> void:
 		[&"inner_ear", Paints.inside_ear(soft, _colors.coat if look.species == "fox" else _colors.ears)],
 		[&"bands", _colors.bands], [&"marks", _colors.marks], [&"spots", _colors.spots],
 		[&"left_ear", _colors.spots if one_ear else _colors.ears], [&"right_ear", _colors.ears],
-		[&"cloth_color", Paints.CLOTHS[look.neckColor]], [&"cloth_mark", Paints.CLOTHS[look.neckMark]],
-		[&"hat_dye", Paints.CLOTHS[look.hatColor]], [&"hat_mark", Paints.CLOTHS[look.hatMark]],
-		[&"glasses_dye", Paints.CLOTHS[look.glassesColor]],
-		[&"face_dye", Paints.CLOTHS[look.get("faceColor", Looks.LATER.faceColor)]],
-		[&"clothes_dye", Paints.CLOTHS[look.clothesColor]], [&"clothes_mark", Paints.CLOTHS[look.clothesMark]],
-		[&"back_dye", Paints.CLOTHS[look.backColor]], [&"back_mark", Paints.CLOTHS[look.backMark]],
+		[&"cloth_color", Paints.cloth(look.neckColor)], [&"cloth_mark", Paints.cloth(look.neckMark)],
+		[&"hat_dye", Paints.cloth(look.hatColor)], [&"hat_mark", Paints.cloth(look.hatMark)],
+		[&"glasses_dye", Paints.cloth(look.glassesColor)],
+		[&"face_dye", Paints.cloth(look.get("faceColor", Looks.LATER.faceColor))],
+		[&"clothes_dye", Paints.cloth(look.clothesColor)], [&"clothes_mark", Paints.cloth(look.clothesMark)],
+		[&"back_dye", Paints.cloth(look.backColor)], [&"back_mark", Paints.cloth(look.backMark)],
 	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
 	_paint.set_shader_parameter(&"kind", kinds.find(kind))
 	_paint.set_shader_parameter(&"spotted", patched)
@@ -1019,7 +1022,7 @@ func _show_floatie() -> void:
 	_bounce = 0.0
 
 
-func _color_floatie() -> void: _floatie.material_override = SwimRing.paint(Paints.CLOTHS[look.floatie])
+func _color_floatie() -> void: _floatie.material_override = SwimRing.paint(Paints.cloth(look.floatie))
 
 
 # What it's up to

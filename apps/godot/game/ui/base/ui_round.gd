@@ -37,10 +37,16 @@ func _draw() -> void:
 	var line := PICKED_LINE if is_picked else LINE
 	draw_circle(middle, reach + line / 2, Ui.color(&"primary") if is_picked else Ui.color(&"ring" if is_hovered() else &"input"), false, line, true)
 	var inner := reach - LINE
+	if paint == Color.TRANSPARENT and not look:
+		_draw_empty(middle, inner)
+		return
 	draw_circle(middle, inner, Ui.color(&"accent") if look else paint, true, -1, true)
 	if not look: return
 	var picture := Ui.game.picture_of(look, queue_redraw)
 	if picture: draw_round(self, picture, middle, inner)
+
+# For one without either
+func _draw_empty(_middle: Vector2, _reach: float) -> void: pass
 
 # A picture, cut to a circle
 static func draw_round(on: CanvasItem, picture: Texture2D, middle: Vector2, reach: float, edge := Color(Studio.WALL)) -> void:

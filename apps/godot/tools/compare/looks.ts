@@ -7,18 +7,21 @@ const JUNK = [null, undefined, 5, 'cat', [], {}, true];
 const randomLooks = Array.from({ length: 200 }, (_, seed) => [seed, shared.randomLook(shared.createRandom(seed))] as const);
 const look = () => shared.randomLook(random);
 const old = { coat: 'ginger', pattern: 'tabby', mark: 'cinnamon', eyes: 'leaf', nose: 'pink', cheeks: 'whiskers', neck: 'scarf', neckColor: 'chalk', neckPattern: 'plain' };
+const ownColor = () => `#${Math.floor(random() * 0x1000000).toString(16).padStart(6, '0')}`;
 /** With something missing, or something wrong in it. */
 const broken = () => {
   const one: any = look();
   const part = pick(Object.keys(one));
   if (random() < 0.5) delete one[part];
-  else one[part] = pick([...JUNK, 'whiskers', 'chalk', 'none']);
+  else one[part] = pick([...JUNK, 'whiskers', 'chalk', 'none', '#ff8800', '#FF8800', '#ff880', '#ff8800\n']);
   return one;
 };
 const parsed = [old, { ...old, cheeks: 'blush', neckColor: 'cherry' }, { ...old, floatie: 'sun' }, ...JUNK, ...Array.from({ length: 200 }, broken)]
   // As it's sent, where what's undefined isn't there at all
   .map((value) => JSON.parse(JSON.stringify(value ?? null)))
   .map((value) => ({ value, look: shared.parseLook(value), saved: shared.parseSavedLook(value), known: typeof value === 'object' && value && !Array.isArray(value) ? shared.knownLook(value) : null }));
+
+const older = Array.from({ length: 100 }, () => { const one = { ...look(), coat: ownColor(), clothesColor: ownColor(), eyes: ownColor() }; return [one, shared.olderLook(one)]; });
 
 const lyings = [null, ...shared.EMOTES, ...shared.LYING].map((emote) => [emote, shared.lieDown(emote as any), shared.isLying(emote as any), shared.isLasting(emote as any)]);
 const catches = Array.from({ length: 300 }, (_, seed) => {
@@ -95,9 +98,9 @@ const flights = aims.flatMap(({ from, to, aim }) => aim ? [0.1, 0.5, 1.3].map((s
   from, velocity: aim, since, to, at: shared.flightAt({ from, velocity: aim }, since), may: shared.mayHit({ from, velocity: aim }, since, to), can: shared.canThrow({ from, velocity: aim }, { ...from, y: from.y - 0.95 + since }),
 })) : []);
 
-await write('looks', { randomLooks, parsed, lyings, catches, collections, added, collectionsRead, saves, savesRead, snacks, codes, camps, privacy, texts, aims, flights,
+await write('looks', { randomLooks, parsed, older, lyings, catches, collections, added, collectionsRead, saves, savesRead, snacks, codes, camps, privacy, texts, aims, flights,
   constants: {
-    LOOKS_VERSION: shared.LOOKS_VERSION, EMOTES: shared.EMOTES, EMOTE_SECONDS: shared.EMOTE_SECONDS, SPECIES_COATS: shared.SPECIES_COATS, HAT_COLORS: shared.HAT_COLORS, GLASSES_COLORS: shared.GLASSES_COLORS, FACE_COLORS: shared.FACE_COLORS, CLOTHES_COLORS: shared.CLOTHES_COLORS, BACK_COLORS: shared.BACK_COLORS,
+    LOOKS_VERSION: shared.LOOKS_VERSION, COAT_COLORS: shared.COAT_COLORS, EYE_COLORS: shared.EYE_COLORS, NOSE_COLORS: shared.NOSE_COLORS, BLUSH_COLORS: shared.BLUSH_COLORS, CLOTH_COLORS: shared.CLOTH_COLORS, EMOTES: shared.EMOTES, EMOTE_SECONDS: shared.EMOTE_SECONDS, SPECIES_COATS: shared.SPECIES_COATS, HAT_COLORS: shared.HAT_COLORS, GLASSES_COLORS: shared.GLASSES_COLORS, FACE_COLORS: shared.FACE_COLORS, CLOTHES_COLORS: shared.CLOTHES_COLORS, BACK_COLORS: shared.BACK_COLORS,
     CATCH_INFO: Object.fromEntries(Object.entries(shared.CATCH_INFO).map(([kind, info]) => [kind, { rare: false, ...info }])), FINDS: shared.FINDS, TABLES: shared.TABLES, TABLE: shared.TABLE, EVERYONES_CAMP: shared.EVERYONES_CAMP, LIMITS: shared.LIMITS, REASONS: shared.REASONS,
     BAN_HOURS: shared.BAN_HOURS, MEASURES: shared.MEASURES, GAME_NAMES: shared.GAME_NAMES, DANCE_MOVES: shared.DANCE_MOVES, HOLIDAYS: Object.fromEntries(shared.SEASONS.map((season) => [season, shared.natureOf(season)])),
   } });
