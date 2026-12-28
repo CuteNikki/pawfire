@@ -24,6 +24,7 @@ func _ready() -> void:
 	tags[6].say([{ text = "Yes", mention = false }], 99, &"whisper")
 	tags[7].say([{ text = SAID, mention = false }], 99)
 	tags[7].tell("Marshmallow?", 99)
+	tags[0].is_afk = true
 	tags[2].say(Mentions.action("Player 2", "looks at the stars", []), 99)
 	await get_tree().create_timer(0.5).timeout
 	print("SHOT")

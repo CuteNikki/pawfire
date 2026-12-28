@@ -180,6 +180,7 @@ func sink(is_down: bool) -> void: world.controls.sink(is_down)
 func snowball() -> void: world.player.snowball()
 func set_light(on: bool) -> void: world.set_light(on)
 func toggle_floatie() -> void: world.player.toggle_floatie()
+func set_away(on: bool) -> void: world.player.set_away(on)
 func take_offer() -> void: world.player.take_offer()
 func keep_neighbor(on: bool) -> void: world.player.keeps_neighbor = on
 func touch(its_touch: String) -> void: world.player.touch(StringName(its_touch))

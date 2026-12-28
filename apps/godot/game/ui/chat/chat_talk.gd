@@ -271,6 +271,7 @@ static func _do(asked: Dictionary) -> void:
 		"snowball": Ui.game.snowball()
 		"cook": Ui.game.cook(asked.food)
 		"invite": _copy_invite()
+		"afk": Ui.game.set_away(not state.players.get(state.you, {}).get("afk", false))
 		"me":
 			if Ui.game.is_barred("chat"): return
 			if state.ghost.hidden: tell(UNSEEN, "error")

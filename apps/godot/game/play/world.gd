@@ -374,6 +374,7 @@ func _hear(event: Dictionary, now: float) -> void:
 		"look": if others.has(id): others[id].set_look(event.look)
 		"floatie": if others.has(id): others[id].animal.has_floatie = event.on
 		"light": if others.has(id): others[id].lamp.on = event.on
+		"afk": if others.has(id): others[id].tag.is_afk = event.on
 		"fishing": _for_other(id, now, func(one: Avatar) -> void:
 			if event.at: one.angler.cast(Vector2(event.at.x, event.at.z))
 			# What came up already is theirs to keep
@@ -424,6 +425,7 @@ func _be_welcomed(event: Dictionary) -> void:
 	everyone[session.you] = me
 	me.animal.set_who(session.you)
 	me.called = session.my_name
+	me.tag.is_afk = session.myself().get("afk", false)
 	causes.arrive(session.you, _vector(session.players[session.you].pose), session.now())
 	_follow_session(&"lit")
 	for at in session.tables.size(): scene.boards.set_table(at, session.tables[at])

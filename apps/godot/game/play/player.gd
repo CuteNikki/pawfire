@@ -303,6 +303,14 @@ func emote(picked: StringName, move := "") -> void:
 		return
 	act(next, Choreography.new(Protocol.DANCE_MOVES.find(move) if move else _mixed_dance(), session.now()) if next == &"dance" else null)
 
+# Away until they move. Meanwhile they doze off, unless they are in the middle of something.
+func set_away(on: bool) -> void:
+	if not is_playing or session.myself().get("afk", false) == on: return
+	if on and not is_busy() and not table.sits and not Animal.is_lasting(emote_now()): emote(&"sleep")
+	session.set_afk(on)
+	me.tag.is_afk = on
+	Ui.game.add_line("", "You're away now, until you move" if on else "Welcome back")
+
 # Lies down or sits where all of them has room, with a step or a turn for that if it takes one. Without that they sit instead of lying
 # down, or stay as they are.
 func _rest(what: StringName) -> void:
@@ -1044,7 +1052,9 @@ func walk(seconds: float) -> void:
 		jumps = false
 	jumps = _get_low(seconds, jumps)
 	# Whoever takes over the wheel has changed their mind
-	if is_steering or jumps: leave_plans(false, false, true)
+	if is_steering or jumps:
+		leave_plans(false, false, true)
+		set_away(false)
 	if _patting: _before = _remember()
 	_look_on()
 	_give_way(seconds)

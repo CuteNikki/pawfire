@@ -67,6 +67,7 @@ func run() -> void:
 	session.say_action("looks at the stars")
 	session.roll("dice")
 	session.roll("coin")
+	session.set_afk(true)
 	session.say_to_friend("hey", "f")
 	session.say_to_party("hey all")
 	session.set_hidden(true)

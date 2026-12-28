@@ -483,6 +483,7 @@ func handle(event: Dictionary, arrived: float, line: int) -> void:
 func go_on(before: Dictionary) -> void:
 	if before.get("floatie"): set_floatie(true)
 	if light: set_light(true)
+	if before.get("afk"): set_afk(true)
 	if before.get("emote") and Looks.is_lasting(before.emote): emote(before.emote, before.dance.seed if before.get("dance") else -1)
 
 func hear_from_party(event: Dictionary) -> void:
@@ -521,7 +522,7 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			one.emote = event.emote if Looks.is_lasting(event.emote) else null
 			one.dance = event.dance if event.emote == "dance" else null
 		"look": change_player(one, { look = event.look })
-		"floatie", "light", "snowball": change_player(one, { event.type: event.on })
+		"floatie", "light", "snowball", "afk": change_player(one, { event.type: event.on })
 		"fishing": change_player(one, { fishing = event.at })
 		"catch":
 			change_player(one, { fishing = null, carries = event.catch })
@@ -796,6 +797,11 @@ func set_light(on: bool) -> void:
 	send({ type = "light", on = on })
 	change_player(myself(), { light = on })
 	update({ light = on })
+
+# Away for a while, or back
+func set_afk(on: bool) -> void:
+	send({ type = "afk", on = on })
+	change_player(myself(), { afk = on })
 
 func cast(x: float, z: float) -> void:
 	send({ type = "cast", at = { x = x, z = z } })

@@ -169,6 +169,8 @@ func snowball() -> void: pass
 func set_light(_on: bool) -> void: pass
 # Puts it on, or takes it off
 func toggle_floatie() -> void: pass
+# Away for a while, or back
+func set_away(_on: bool) -> void: pass
 func take_offer() -> void: pass
 # Keeps the neighbor from changing, for as long as there's a choice to make about them
 func keep_neighbor(_on: bool) -> void: pass
