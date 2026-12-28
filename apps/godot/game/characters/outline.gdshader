@@ -44,6 +44,8 @@ const float FOLDS_BEHIND = 0.012;
 const float LAP_BEHIND = 0.06;
 // And its outside is hardly round anymore where it bends: by how much less
 const float LAP_FLAT = 0.8;
+// What faced away before it was bent may face the camera now, and its line would lie on it as a patch: so it's this much further back
+const float LAP_LOWER = 0.05;
 // Knitted ones, but not their lower edges: ribs of sweaters, and of hats, where CUSTOM2.y is 1
 const float RIBS_BEHIND = 0.045;
 // Wool on a head has a line around all of it, and none between its lumps
@@ -78,6 +80,7 @@ void vertex() {
 	seen.xyz += (out_of_it - to_eye * faces) * WIDTH * thick;
 	float forward = nearer - faces * round_there - max(faces, 0.0) * NEAR_SIDE_BEHIND;
 	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
+	forward -= LAP_LOWER * lap;
 	if (piece == SLEEVES) forward = -SLEEVES_BEHIND;
 	else forward = mix(forward, piece == HEAD ? -WOOL_BEHIND : -RIBS_BEHIND, CUSTOM2.y);
 	if (fold > STRIP_FROM) forward = piece == HAT ? HAT_STRIP_NEARER : CUSTOM2.z * ROUGH_STRIPS_NEARER - STRIP_BEHIND;

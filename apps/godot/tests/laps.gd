@@ -166,7 +166,8 @@ func _laid(cloth: CharacterPart, corner: int, bones: Array[Transform3D], lies: C
 	if down <= 0.0: return at
 	var legs := lies.legs
 	var around := Vector2(rest.x, rest.z) / maxf(Vector2(rest.x, rest.z).length(), 0.01)
-	var kick := maxf(lerpf(legs.z, legs.y, smoothstep(-0.12, 0.12, rest.x)) * around.y, 0.0) * down * (1.0 - legs.x)
+	var leg := lerpf(legs.z, legs.y, smoothstep(-0.12, 0.12, rest.x))
+	var kick := maxf(minf(leg, 1.0) * around.y, 0.0) * down * (1.0 - legs.x)
 	var by := Vector3(0.0, known.CLOTH_KICKED.y, known.CLOTH_KICKED.x * signf(around.y)) * kick
 	if legs.x <= 0.0: return at + by
 	var size := Vector2(lies._around.x, lies._around.z).lerp(Vector2(lies._around.y, lies._around.w), down)
@@ -175,6 +176,7 @@ func _laid(cloth: CharacterPart, corner: int, bones: Array[Transform3D], lies: C
 	var bends := smoothstep(known.LAP_SHARES.x, known.LAP_SHARES.y, down)
 	var to := Vector2(lerpf(lies._around.x, known.LAP_BEND.x, minf(down / known.LAP_SHARES.x, 1.0)), known.LAP_BEND.y).lerp(known.LAP_HEM, bends * bends * (down - known.LAP_SHARES.x) / (1.0 - known.LAP_SHARES.x))
 	to += Vector2(bends, 1.0 - bends * 0.8).normalized() * above
+	to.y += maxf(leg - 1.0, 0.0) * known.LAP_RISES * minf(down / known.LAP_SHARES.x, 1.0)
 	to.y -= known.LAP_SINKS * (1.0 - smoothstep(0.0, known.BETWEEN_LEGS, absf(rest.x)))
 	var there := smoothstep(0.0, known.LAP_BEGINS, down) * legs.x
 	var front := smoothstep(known.LAP_FRONT.x, known.LAP_FRONT.y, rest.z) * there * (1.0 - smoothstep(known.BESIDE_LEGS.x, known.BESIDE_LEGS.y, absf(rest.x)))

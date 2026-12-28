@@ -96,6 +96,8 @@ const vec2 LAP_HEM = vec2(0.232, 0.19);
 const vec2 LAP_SHARES = vec2(0.3, 0.62);
 // It's where it is at the waist, sinks in between the legs, and falls to the ground beside them
 const float LAP_BEGINS = 0.25;
+// A leg that's raised higher than straight ahead lifts it: by this much for each radian more
+const float LAP_RISES = 0.12;
 const float LAP_SINKS = 0.03;
 const float LAP_THICK = 0.06;
 // Around the legs it has to be wider, and at its sides just as much as in front
@@ -124,7 +126,8 @@ vec3 cloth_moved(vec3 vertex, vec3 rest, float down, float moves, mat4 model) {
 	aside += out_there * (hem.w + wave * length(aside) * CLOTH_FLUTTERS) + vec2(rest.z, -rest.x) * hem.z;
 	aside -= out_there * min(dot(aside, out_there), 0.0) * (1.0 - CLOTH_INWARD);
 	vec3 by = vec3(aside.x, max(dot(aside, out_there), 0.0) * CLOTH_RISES, aside.y) * loose;
-	float kick = max(mix(legs.z, legs.y, smoothstep(-0.12, 0.12, rest.x)) * out_there.y, 0.0) * down * (1.0 - legs.x);
+	float leg = mix(legs.z, legs.y, smoothstep(-0.12, 0.12, rest.x));
+	float kick = max(min(leg, 1.0) * out_there.y, 0.0) * down * (1.0 - legs.x);
 	by += vec3(0.0, CLOTH_KICKED.y, CLOTH_KICKED.x * sign(out_there.y)) * kick;
 	if (legs.x > 0.0) {
 		// How far it is above the cloth itself, for buttons and hems to stay on it
@@ -134,6 +137,7 @@ vec3 cloth_moved(vec3 vertex, vec3 rest, float down, float moves, mat4 model) {
 		float bends = smoothstep(LAP_SHARES.x, LAP_SHARES.y, down);
 		vec2 to = mix(vec2(mix(cloth_around.x, LAP_BEND.x, min(down / LAP_SHARES.x, 1.0)), LAP_BEND.y), LAP_HEM, bends * bends * (down - LAP_SHARES.x) / (1.0 - LAP_SHARES.x));
 		to += normalize(vec2(bends, 1.0 - bends * 0.8)) * above;
+		to.y += max(leg - 1.0, 0.0) * LAP_RISES * min(down / LAP_SHARES.x, 1.0);
 		to.y -= LAP_SINKS * (1.0 - smoothstep(0.0, BETWEEN_LEGS, abs(rest.x)));
 		float lies = smoothstep(0.0, LAP_BEGINS, down) * legs.x;
 		float front = smoothstep(LAP_FRONT.x, LAP_FRONT.y, rest.z) * lies;
