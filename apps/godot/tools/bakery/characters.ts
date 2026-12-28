@@ -388,6 +388,9 @@ for (const kind of SPECIES) {
   }
 }
 const dressed = (look: object, ...pieces: string[]) => any.parts({ ...plain, species: 'cat', ...look }).filter(({ piece }: any) => pieces.includes(piece));
+/** How far down the line around a tail goes at most, in metres: not onto cuffs, nor over a hem. And which clothes go down to where legs move them. */
+const CUFFS: Record<string, number> = { overalls: 0.14, raincoat: 0.127 };
+const LONG = ['overalls', 'raincoat'];
 /** Which animal has a line around its tail in which clothes. */
 const rims: string[] = [];
 const fur = Object.fromEntries(SPECIES.map((kind: string) => [kind, new Cat({ ...plain, species: kind }).parts({ ...plain, species: kind }).find(({ piece }: any) => piece === 'body').shape]));
@@ -399,7 +402,7 @@ for (const kind of CLOTHES) {
   await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), hides, {}, LEVELS_OF_CLOTHES);
   const [cloth] = dressed({ clothes: kind }, 'clothes');
   for (const animal of SPECIES) {
-    const shape = tailRim(THREE, cloth.shape, fur[animal], wardrobe.TAIL_OUT[kind]);
+    const shape = tailRim(THREE, cloth.shape, fur[animal], wardrobe.TAIL_OUT[kind], CUFFS[kind] ?? 0, LONG.includes(kind));
     if (!shape) continue;
     rims.push(`${kind}-${animal}`);
     await save(`tail-${kind}-${animal}`, [{ ...cloth, shape: dyed(thinLine(shape, 1), 'own', INK) }], undefined, {}, LEVELS_OF_RIMS);
