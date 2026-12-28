@@ -755,7 +755,7 @@ export const garmentShape = (kind: Exclude<Clothes, 'none'>, isTied = false) =>
   });
 /** Which clothes have another shape below some neckwear, and what that's called, for the converter. */
 export const BELOW_NECKWEAR: Partial<Record<Clothes, Partial<Record<Neckwear, string>>>> = {
-  coat: { bandana: 'coatTied', scarf: 'coatTied' },
+  coat: { collar: 'coatTied', bandana: 'coatTied', scarf: 'coatTied', bow: 'coatTied' },
 };
 const BACKS = backsOf(SHOULDERS);
 /** What's worn on the back, for the converter. */
@@ -823,6 +823,30 @@ export const BACK_OUT: Record<Clothes, [chest: number, back: number, cape: numbe
   dragon: [0.025, 0.1, 0.012],
   sailor: [0.032, 0.032, 0.032],
   coat: [0.034, 0.045, 0.045],
+};
+
+/** What's closed around the neck hides the band of a bow that's so much tighter, in metres. */
+const BOW_BELOW = -0.036;
+/**
+ * How much further out a band around the neck goes for clothes to be below it all around, up to the hood of those that have one: in
+ * bits it would look torn. That of a bow goes inwards instead, below whatever is closed around the neck.
+ */
+type NeckOut = Record<Exclude<Neckwear, 'none'>, number>;
+export const NECK_OUT: Record<Clothes | 'cape', NeckOut> = {
+  none: { collar: 0, bandana: 0, scarf: 0, bow: 0 },
+  shirt: { collar: 0.018, bandana: 0, scarf: 0.003, bow: BOW_BELOW },
+  sweater: { collar: 0.027, bandana: 0.003, scarf: 0.006, bow: BOW_BELOW },
+  raincoat: { collar: 0.042, bandana: 0.016, scarf: 0.003, bow: BOW_BELOW },
+  overalls: { collar: 0.022, bandana: 0, scarf: 0, bow: 0.036 },
+  pinafore: { collar: 0.024, bandana: 0, scarf: 0, bow: 0.036 },
+  hoodie: { collar: 0.028, bandana: 0.01, scarf: 0.003, bow: BOW_BELOW },
+  pyjamas: { collar: 0.04, bandana: 0.016, scarf: 0.024, bow: BOW_BELOW },
+  vest: { collar: 0.037, bandana: 0.012, scarf: 0.016, bow: BOW_BELOW },
+  robe: { collar: 0.034, bandana: 0.012, scarf: 0.012, bow: BOW_BELOW },
+  dragon: { collar: 0.028, bandana: 0.01, scarf: 0.003, bow: BOW_BELOW },
+  sailor: { collar: 0.026, bandana: 0.005, scarf: 0.012, bow: BOW_BELOW },
+  coat: { collar: 0.034, bandana: 0.015, scarf: 0.02, bow: BOW_BELOW },
+  cape: { collar: 0.031, bandana: 0, scarf: 0.006, bow: BOW_BELOW },
 };
 
 /**

@@ -194,7 +194,7 @@ export function backsOf(SHOULDERS: Field) {
           0.004,
         ),
         ...button(
-          new THREE.Vector3(0, 0.474, 0.16),
+          new THREE.Vector3(0, 0.46, 0.16),
           new THREE.Vector3(0, -0.1, 1).normalize(),
           [0.026, 0.014],
           'own',
