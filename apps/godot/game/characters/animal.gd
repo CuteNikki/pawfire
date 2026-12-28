@@ -834,19 +834,24 @@ func burn() -> void:
 func pelt(from: Vector3) -> void: snow.hit(way_to(from), Rounds.chance_of([_seed, _now()]))
 
 
-## Reaches for the head of `whom`, in every frame of a pat. How that's done is made up once, when it begins.
-func reach_for_head(whom: Animal) -> void:
+## Reaches for the head of `whom`, in every frame of a pat. How that's done is made up once, when it begins: with
+## at most so many metres to step closer for it.
+func reach_for_head(whom: Animal, room := Pats.STEPS) -> void:
 	var angle := whom.way_to(position)
 	if not _pat_side:
 		_pats_well = whom.can_bow() and not has_floatie
 		_pat_side = Pats.side_of(angle, has_lamp) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 and not has_lamp else 1)
 		_pats_seated = whom.emote == &"sit"
 		var apart := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
-		if _pats_well: _pat_steps = clampf(apart - Pats.apart(angle, _pats_seated, whom._hat, _hat, whom.position.y - position.y), -Pats.STEPS, Pats.STEPS)
+		if _pats_well: _pat_steps = clampf(apart - Pats.apart(angle, _pats_seated, whom._hat, _hat, whom.position.y - position.y), -Pats.STEPS, minf(room, Pats.STEPS))
 	_pat_angle = angle
 	_pat_way = way_to(whom.position)
 	if _pats_well: reach_for = whom.pat_spot_for(self, _pat_side)
 	else: reach_for = whom.pat_spot(position)
+
+
+## Whether it's yet to find out how to do that.
+func is_about_to_pat() -> bool: return not _pat_side
 
 
 ## Whether it gets out of the way of someone's head for a pat, on its feet or its seat.

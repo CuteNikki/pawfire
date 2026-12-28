@@ -141,6 +141,29 @@ static func has_room(land: Land, body: Body, things: Array[Prop]) -> bool:
 	return _is_free(land, body, things) and _can_stand(land, body.x, body.z, body.y, STEP_HEIGHT, 0.0)
 
 
+## How far someone could walk from where `body` is before something is in the way, in metres and at most `length`. `way` is one metre long.
+static func free_way(land: Land, body: Body, way: Vector2, length: float, things: Array[Prop]) -> float:
+	var walks := Body.new()
+	walks.x = body.x
+	walks.y = body.y
+	walks.z = body.z
+	walks.grounded = true
+	var gone := 0.0
+	while gone < length:
+		var next := minf(length, gone + PATH_STEP)
+		var x := body.x + way.x * next
+		var z := body.z + way.y * next
+		if not _can_enter(land, walks, x, z, false): return gone
+		walks.x = x
+		walks.z = z
+		walks.y = land.floor_height(x, z, walks.y + STEP_HEIGHT)
+		if not _is_free(land, walks, things): return gone
+		gone = next
+	return length
+
+const PATH_STEP := 0.1
+
+
 static func _can_enter(land: Land, body: Body, x: float, z: float, floats: bool) -> bool:
 	# In the air nobody gets up a step, only over it
 	var highest := STEP_HEIGHT if body.grounded else PROP_STEP

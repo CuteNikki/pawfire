@@ -1,0 +1,92 @@
+class_name PatSpots
+extends RefCounted
+## Finds out where someone can walk to so that they can pat somebody, with room for them there and nothing in between.
+
+## How much higher or lower than somebody it's possible to pat them from, in metres, first for the best places and then for any.
+const LEVELS: Array[float] = [0.12, 0.3]
+## How much lower it can be at most, as those who sit on a log bow deeper.
+const LOWER := 0.62
+## So many more places around them to try, and so many to walk past them from, which are this far away from them, in metres.
+const AROUND := 8
+const PAST := 1.1
+## How much further away than usual a paw still gets there from, in metres.
+const FURTHER := 0.2
+## How close is close enough, and how close to where somebody else is nobody can stand, in metres.
+const ARRIVED := 0.04
+const ELBOW_ROOM := 0.6
+
+
+## The places to pat `whom` from, the best one first. Each of them is a list of spots to walk to one after the other, seen from where
+## `whom` is. `others` is where everyone else is.
+static func find(land: Land, things: Array[Prop], body: Body, one: Animal, whom: Animal, others: PackedVector2Array) -> Array[PackedVector2Array]:
+	var root := _flat(whom.position)
+	var from := Vector2(body.x, body.z)
+	var comes_from := whom.way_to(one.position)
+	var around := Pats.ways_around(comes_from, whom.emote == &"sit", _hat(whom), _hat(one), one.has_lamp)
+	for i in AROUND: around.append(around[0] + ceilf(i / 2.0) * (1.0 if i % 2 else -1.0) * TAU / AROUND)
+	var spots: Array[PackedVector2Array] = []
+	var further: Array[Vector2] = []
+	for level in LEVELS: for angle in around:
+		var spot := _spot(land, one, whom, angle)
+		if spot in further or not _has_room(land, things, spot + root, whom.position.y, level, others): continue
+		further.append(spot)
+		if _gets_to(land, things, body.y, from, root + spot): spots.append(PackedVector2Array([spot]))
+	# Past something, or past them
+	if not spots: for spot in further:
+		for i in AROUND:
+			var past := Vector2.from_angle(i * TAU / AROUND) * PAST
+			if not _gets_to(land, things, body.y, from, root + past) or not _gets_to(land, things, body.y, root + past, root + spot): continue
+			spots.append(PackedVector2Array([past, spot]))
+			break
+	# As close as it gets, then
+	if not spots: spots.append(PackedVector2Array([_spot(land, one, whom, comes_from)]))
+	return spots
+
+
+## Whether a paw gets to `whom` from right where `body` is, with nothing in the way of the step ahead that takes.
+static func is_close_enough(land: Land, things: Array[Prop], body: Body, one: Animal, whom: Animal) -> bool:
+	var way := _flat(whom.position) - Vector2(body.x, body.z)
+	var higher := whom.position.y - body.y
+	if absf(higher) > LOWER: return false
+	var angle := whom.way_to(one.position)
+	var is_sitting := whom.emote == &"sit"
+	if way.length() > Pats.stands(angle, is_sitting, _hat(whom), _hat(one), higher) + FURTHER: return false
+	var steps := way.length() - Pats.apart(angle, is_sitting, _hat(whom), _hat(one), higher)
+	return steps <= ARRIVED or Movement.free_way(land, body, way.normalized(), steps, things) >= steps
+
+
+static func _flat(at: Vector3) -> Vector2: return Vector2(at.x, at.z)
+static func _hat(animal: Animal) -> String: return CharacterShapes.hat_on(animal.look)
+
+
+## Where to stand around `whom`, seen from them.
+static func _spot(land: Land, one: Animal, whom: Animal, angle: float) -> Vector2:
+	var at := whom.position
+	var way := Vector2(sin(whom.rotation.y + angle), cos(whom.rotation.y + angle))
+	var is_sitting := whom.emote == &"sit"
+	var far := Pats.stands(angle, is_sitting, _hat(whom), _hat(one), 0.0)
+	var higher := at.y - _standing_at(land, _flat(at) + way * far, at.y).y
+	return way * Pats.stands(angle, is_sitting, _hat(whom), _hat(one), clampf(higher, 0.0, LOWER))
+
+
+static func _has_room(land: Land, things: Array[Prop], spot: Vector2, height: float, level: float, others: PackedVector2Array) -> bool:
+	var there := _standing_at(land, spot, height)
+	var lower := level if level < LEVELS[-1] else LOWER
+	if there.y - height > level or height - there.y > lower or there.y < -LEVELS[-1]: return false
+	for other in others: if other.distance_to(spot) < ELBOW_ROOM: return false
+	return Movement.has_room(land, there, things)
+
+
+static func _standing_at(land: Land, spot: Vector2, height: float) -> Body:
+	var there := Body.new()
+	there.x = spot.x
+	there.z = spot.y
+	there.y = land.floor_height(spot.x, spot.y, height + Movement.STEP_HEIGHT)
+	there.grounded = true
+	return there
+
+
+## Whether nothing is in the way from one spot to another.
+static func _gets_to(land: Land, things: Array[Prop], height: float, from: Vector2, to: Vector2) -> bool:
+	var far := from.distance_to(to)
+	return far < ARRIVED or Movement.free_way(land, _standing_at(land, from, height), (to - from) / far, far, things) >= far
