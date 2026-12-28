@@ -61,6 +61,7 @@ var far_shadows := FarShadows.new()
 var scene: IslandScene
 var snowballs := Snowballs.new()
 var awareness := Awareness.new()
+var drowsy := Drowsy.new()
 var causes: Causes
 var noises := Noises.new()
 var ambience := Ambience.new()
@@ -140,6 +141,7 @@ func _init(its_session: Session) -> void:
 
 func _ready() -> void:
 	orbit.camera.make_current()
+	get_window().window_input.connect(drowsy.hear)
 	for name in Settings.OPTIONS: _follow_setting(name)
 
 # --- Islands
@@ -450,6 +452,7 @@ func _hear_offer(event: Dictionary, now: float) -> void:
 	giver.tag.tell(what.left(1).to_upper() + what.substr(1) + "?", OFFER_SECONDS)
 
 func _correct(event: Dictionary) -> void:
+	drowsy.stir()
 	# Whoever is going under ends up on the beach anyway, and would only start over
 	if player.sinking >= 0 and not event.get("by"): return
 	var to := Pose.from(event.pose)
@@ -510,6 +513,7 @@ func _splat(id: String, to: String) -> void:
 	var thrower: Avatar = everyone.get(id, target)
 	var animal := target.animal
 	animal.pelt(thrower.at())
+	if target == me: drowsy.stir()
 	for one in animal.snow_off.get_connections(): animal.snow_off.disconnect(one.callable)
 	animal.snow_off.connect(func() -> void: heaven.flying.burst(animal.head_top(), 0.8), CONNECT_ONE_SHOT)
 	noises.snow(animal.head_top(), &"hits")
@@ -610,6 +614,8 @@ func _process(delta: float) -> void:
 		_noticing_owed = 0.0
 	me.lamp.reach(seconds, me.has_no_paws())
 	me.is_typing = session.typing.is_on
+	drowsy.update(player.can_doze(), me.place_kind(), camp_now.lightning)
+	player.dozes = drowsy.dozes
 	me.update(player.pose(), seconds, session.now(), orbit.yaw)
 	FrameReport.mark(&"me")
 	_add_waiting()

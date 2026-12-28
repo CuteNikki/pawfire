@@ -89,6 +89,7 @@ func at(playback: float) -> Pose:
 	shown.grounded = to.grounded
 	shown.flies = to.flies
 	shown.low = to.low
+	shown.dozes = to.dozes
 	return shown
 
 # How much later to show them now, in ms

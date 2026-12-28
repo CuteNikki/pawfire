@@ -181,7 +181,7 @@ func update(seconds: float, now: float, people: Dictionary, boards: Callable) ->
 		happenings.update(_now, people)
 	for id: String in people:
 		var one: Avatar = people[id]
-		one.animal.notice = null if one is RemoteAvatar and one.is_away else _think(id, one, people, seconds, boards)
+		one.animal.notice = null if (one is RemoteAvatar and one.is_away) or one.pose.dozes else _think(id, one, people, seconds, boards)
 
 func _think(id: String, one: Avatar, people: Dictionary, seconds: float, boards: Callable) -> Notice:
 	var mind: Mind = _minds.get(id)
