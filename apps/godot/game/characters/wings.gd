@@ -28,6 +28,8 @@ const SINKING: Dictionary[StringName, float] = {
 
 ## One of hover, fly and soar.
 var action := &"hover"
+## Whether there's anything left of a flight.
+var flew := false
 var _pace := 0.0
 var _climb := 0.0
 var _bank := 0.0
@@ -35,6 +37,7 @@ var _bank := 0.0
 
 ## `speed` is over the ground and `rising` up, in m/s, and `turning` in radians a second.
 func update(speed: float, rising: float, turning: float, seconds: float) -> void:
+	flew = true
 	var ease_ := 1.0 - exp(-EASE * seconds)
 	_pace += (speed - _pace) * ease_
 	_climb += (rising - _climb) * ease_
@@ -46,6 +49,7 @@ func update(speed: float, rising: float, turning: float, seconds: float) -> void
 
 ## Nothing of the last flight is left for the next one.
 func rest() -> void:
+	flew = false
 	_pace = 0.0
 	_climb = 0.0
 	_bank = 0.0
