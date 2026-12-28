@@ -40,6 +40,9 @@ const UNDER_LOW: Array[float] = [-0.6, 0.0, 0.75, 1.5]
 const UNDER_HIGH: Array[float] = [-0.3, 0.25, 1.0, 1.55]
 ## The most each part turns to a side there, or all four would lead back into it.
 const UNDER_ASIDE := 0.3
+## How long it takes to get out of the way of one that is put on, and back up once it's gone, in seconds.
+const GOES_UNDER := 0.36
+const COMES_UP := 0.55
 ## How far behind the hips a tail stays when it goes up, in metres, how much further when a chest leans back over it, for each radian, and
 ## how early it gives way to that, in radians.
 const BEHIND := 0.33
@@ -62,6 +65,8 @@ var clock := 0.0
 ## Whether a swim ring is above it, and how high that is, from 0 to 1.
 var has_ring := false
 var ring_up := 0.0
+## How far it is on its way below that, from 0 to 1.
+var under := 0.0
 ## How much the water holds it back, from 0 to 1.
 var held_back := 0.0
 
@@ -125,14 +130,12 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 		_aside += _swinging * step
 	var bents := _bent
 	var asides := _aside
-	if has_ring:
-		asides = asides.clampf(-UNDER_ASIDE, UNDER_ASIDE)
-		# How far up all parts before this one are bent already
-		var risen := 0.0
-		for i in PARTS:
-			bents[i] = minf(bents[i], lerpf(UNDER_LOW[i], UNDER_HIGH[i], ring_up) - _steepness[i] - risen)
-			risen += bents[i]
-	elif not short: bents = _out_of_the_back(bents, BEHIND + BEHIND_MORE * maxf(0.0, -pose.chest_lean))
+	under = move_toward(under, float(has_ring), seconds / (GOES_UNDER if has_ring else COMES_UP))
+	if under < 1.0 and not short: bents = _out_of_the_back(bents, BEHIND + BEHIND_MORE * maxf(0.0, -pose.chest_lean))
+	if under > 0.0:
+		var share := smoothstep(0.0, 1.0, under)
+		asides = asides.lerp(asides.clampf(-UNDER_ASIDE, UNDER_ASIDE), share)
+		bents = bents.lerp(_below_a_ring(_bent), share)
 	var slopes := _steepness + bents
 	var shakes := pose.tail_shake
 	var rolls := pose.tail_roll
@@ -146,6 +149,16 @@ func update(pose: Joints, turning_: float, rising_: float, seconds: float) -> vo
 		turns[i] = turned
 	# Fluffed up to the sides rather than longer
 	size = Vector3(1.0 + pose.tail_puff * 0.7, 1.0 + pose.tail_puff * 0.25, 1.0 + pose.tail_puff * 0.25)
+
+
+## The same bends, but none of them so far that the tail would lead into the swim ring above it.
+func _below_a_ring(bents: Vector4) -> Vector4:
+	# How far up all parts before this one are bent already
+	var risen := 0.0
+	for i in PARTS:
+		bents[i] = minf(bents[i], lerpf(UNDER_LOW[i], UNDER_HIGH[i], ring_up) - _steepness[i] - risen)
+		risen += bents[i]
+	return bents
 
 
 ## The same bends, but none of them so far that the tail would lead over its owner's back into it. `behind` is how far away it stays.

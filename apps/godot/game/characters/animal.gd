@@ -783,6 +783,8 @@ var _sleeve := 0.0
 var _ring_up := 0.0
 ## How much of the way to where legs push it the ring gets in this frame, from 0 to 1.
 var _ring_goes := 1.0
+## Which way around the elbows get over it, in radians.
+var _swings_around := Vector2.ZERO
 ## Whether it was updated before.
 var _has_moved := false
 var _bell_x := 0.0
@@ -1282,7 +1284,9 @@ func _show_floatie() -> void:
 		_color_floatie()
 		_floatie.visible = false
 	# Whoever comes with one has it on already
-	if not is_inside_tree(): _ring = float(shown)
+	if not is_inside_tree():
+		_ring = float(shown)
+		_tail.under = _ring
 	if shown or _ring == 0.0: _floatie.visible = shown
 	_bounce = 0.0
 
@@ -2621,12 +2625,27 @@ func _lift_over_ring(is_left: bool, share: float) -> void:
 		_left_at += yields
 		_left_turn = _left_turn.slerp(turned, share)
 		_left_longer = lerpf(_left_longer, longer, share)
-		_left_bend = _left_bend.lerp(bend, share)
+		_left_bend = _swung(true, _left_bend, bend, share)
 	else:
 		_right_at += yields
 		_right_turn = _right_turn.slerp(turned, share)
 		_right_longer = lerpf(_right_longer, longer, share)
-		_right_bend = _right_bend.lerp(bend, share)
+		_right_bend = _swung(false, _right_bend, bend, share)
+
+
+## An elbow between two places. It goes around the arm from one to the other: halfway between two opposite ones it would be straight, and
+## then flip to the other side. It stays on the way around that it took first. An arm that swings by itself does neither.
+func _swung(is_left: bool, from: Vector3, to: Vector3, share: float) -> Vector3:
+	if share >= 1.0: return to
+	if not (_left_grips if is_left else _right_grips): return from.lerp(to, share)
+	var side := 0 if is_left else 1
+	var one := Vector2(from.x, from.z)
+	var other := Vector2(to.x, to.z)
+	var around := one.angle_to(other)
+	if absf(around) > PI / 2 and around * _swings_around[side] < 0.0: around -= signf(around) * TAU
+	_swings_around[side] = around
+	var aside := Vector2.from_angle(one.angle() + around * share) * lerpf(one.length(), other.length(), share)
+	return Vector3(aside.x, lerpf(from.y, to.y, share), aside.y)
 
 
 ## Where a paw gets instead, seen from its shoulder. The arm keeps its length: what's below the ring goes out to the side.
@@ -2690,7 +2709,7 @@ func _bent_over_ring(shoulder: Vector3, paw: Vector3, bend: Vector3) -> Vector3:
 func over_ring(spot: Vector3) -> float:
 	if not _floatie or not _floatie.visible: return 0.0
 	var on := _chest_turn * spot + Vector3.UP * (CHEST_OVER_RING - _ring_up)
-	return maxf(0.0, SwimRing.lies_at(Vector2(on.x, on.z).length(), PAW_THICK + _sleeve) - on.y)
+	return maxf(0.0, SwimRing.lies_at(Vector2(on.x, on.z).length(), PAW_THICK + _sleeve) - on.y) * smoothstep(0.0, 1.0, _ring)
 
 
 ## The last word about every arm: it's never longer than an arm. If it is, its elbow comes closer to the straight line, and if that's not
