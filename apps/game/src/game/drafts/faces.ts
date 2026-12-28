@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { FaceWear, Species } from '@campfire/shared';
 
+import { inkBothSides } from '../bands';
 import { ball, cut, join, mirrored, sculpt, stick, wedge, type Field } from '../sculpt';
 import { CREAM, INK, onto, piece, rim, thinLine } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
@@ -13,6 +14,7 @@ import {
   groundOf,
   hypot,
   level,
+  lineOn,
   markLine,
   max,
   min,
@@ -57,6 +59,9 @@ export const straps: {
   species: Species;
   shape: THREE.BufferGeometry;
   thick: number;
+  /** What it's laid on if that isn't the plain head, and how far it goes into it. */
+  ground?: Field;
+  sink?: number;
   /** Where it has to be held. */
   ends: THREE.Vector3[];
 }[] = [];
@@ -67,6 +72,16 @@ function strap(kind: string, species: Species, spots: Flat[], half: number, thic
   straps.push({ kind, species, shape: shape.clone(), thick, ends: isClosed ? [] : [on[0]!, on.at(-1)!] });
   return shape;
 }
+/** Seen flat from outside, its own line would only be there in bits, which go on in this one. From far away there's no room for both. */
+const strapInk = (species: Species, spots: Flat[], half: number, isClosed = false) =>
+  level() < 2
+    ? inkBothSides(
+        groundOf(species),
+        lineOn(groundOf(species), onHeadAt(groundOf(species), spots), isClosed),
+        half,
+        isClosed,
+      )
+    : [];
 /** Where an eye is, around the head in metres, and high. */
 const [EYE_X, EYE_Y] = [30 * DEGREE, -0.042];
 const oval = (x: number, y: number, a: number, b: number) => (hypot(x / a, y / b) - 1) * min(a, b);
@@ -143,6 +158,7 @@ export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THRE
         strap('sleepmask', species, strapSpots(species, [38, middle - 0.004], [-38, middle - 0.004]), 0.0145),
         'dark',
       ),
+      ...strapInk(species, strapSpots(species, [38, middle - 0.004], [-38, middle - 0.004]), 0.0145),
       ...(level() === 2 ? [] : lids.map((one) => piece(one, 'own', CREAM))),
     ];
   },
@@ -195,6 +211,15 @@ export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THRE
       knot.clone().add(new THREE.Vector3(x!, -0.045, z! * 0.4)),
       knot.clone().add(new THREE.Vector3(x! * 0.9, -0.105, z! * 0.5)),
     ]);
+    const loop: Flat[] = [
+      [36, 0.175],
+      [0, 0.18],
+      [-38, 0.135],
+      ...strapSpots(species, [36, 0.175], [-38, 0.135])
+        .slice(1, -1)
+        .reverse()
+        .map(([a, y]): Flat => [a - 360, y]),
+    ];
     return [
       piece(make(whole), 'own', '#fff8ec'),
       // Its chin and one cheek lie on the head
@@ -263,25 +288,8 @@ export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THRE
         red,
       ),
       piece(thinLine(held.put(new THREE.SphereGeometry(0.0125, 10, 8).translate(0, -0.05, 0.082)), 1), 'own', INK),
-      piece(
-        strap(
-          'foxmask',
-          species,
-          [
-            [36, 0.175],
-            [0, 0.18],
-            [-38, 0.135],
-            ...strapSpots(species, [36, 0.175], [-38, 0.135])
-              .slice(1, -1)
-              .reverse()
-              .map(([a, y]): Flat => [a - 360, y]),
-          ],
-          0.0085,
-          0.008,
-          true,
-        ),
-        'plain',
-      ),
+      piece(strap('foxmask', species, loop, 0.0085, 0.008, true), 'plain'),
+      ...strapInk(species, loop, 0.0085, true),
       ...tails.map((one) => piece(pipe(one, 0.0068, at([5, 3, 2]), at([6, 5, 4])), 'plain')),
       piece(new THREE.SphereGeometry(0.0125, 8, 6).translate(knot.x, knot.y, knot.z), 'plain'),
     ];
@@ -324,6 +332,7 @@ export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THRE
         'plain',
       ),
       piece(strap('eyepatch', species, loop, 0.0115, 0.009, true), 'dark'),
+      ...strapInk(species, loop, 0.0115, true),
     ];
   },
   snorkel: (species) => {
@@ -372,6 +381,7 @@ export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THRE
         'plain',
       ),
       piece(strap('snorkel', species, wide, 0.0185, 0.0105), 'dark'),
+      ...strapInk(species, wide, 0.0185),
       piece(round(tube, [34, 15, 8], 0.0195), 'plain'),
       piece(round(tip, [4, 3, 2], 0.0245), 'own', '#f2784b'),
       ...(level() === 2 ? [] : [piece(round(mouth, [4, 3, 2], 0.0235), 'dark')]),
@@ -475,6 +485,7 @@ export const FACES: Record<Exclude<FaceWear, 'none'>, (species: Species) => THRE
         'plain',
       ),
       piece(strap('bandit', species, strapSpots(species, [47, -0.012], [-47, -0.012]), 0.015), 'plain'),
+      ...strapInk(species, strapSpots(species, [47, -0.012], [-47, -0.012]), 0.015),
       ...ends.map((one) => piece(pipe(one, 0.0115, at([6, 4, 2]), at([7, 5, 4])), 'plain')),
       piece(new THREE.SphereGeometry(0.02, 10, 8).translate(knot.x, knot.y, knot.z), 'plain'),
     ];

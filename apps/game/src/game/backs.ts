@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { bendWithBody, TORSO } from './cat-shapes';
+import { bendWithBody } from './cat-shapes';
 import {
   abs,
   band,
@@ -18,7 +18,7 @@ import {
 } from './drafts/kit';
 import { atTail, flareOf, flares, inkOn, oval, sculptBig, spotOn } from './garments';
 import { ball, join, ring, sculpt, type Field, type Vector } from './sculpt';
-import { dot, GOLD, grow, keep, piece, thinLine } from './sewing';
+import { button, dot, GOLD, grow, keep, piece, thinLine } from './sewing';
 import { OUTLINE_WIDTH } from './toon';
 
 /** What's worn on the back, over any clothes. Only converted games draw it. */
@@ -114,7 +114,7 @@ export function backsOf(SHOULDERS: Field) {
         piece(make(bag), 'printed'),
         piece(make(flapOver, 0.0095), 'dark'),
         piece(make(pocket, 0.0095), 'mark'),
-        piece(dot(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009]), 'own', GOLD),
+        ...button(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009], 'own', GOLD),
         ...[-1, 1].flatMap((side) => {
           const { at, out } = spotOn(SHOULDERS, STRAP_END[0] * side, STRAP_END[1], STRAP_END[2]);
           return [
@@ -162,9 +162,9 @@ export function backsOf(SHOULDERS: Field) {
 
   // A short cape that ends above every tail
   {
-    const [FROM, TO] = [1.9, PI * 2 - 1.9];
+    const [FROM, TO] = [2.08, PI * 2 - 2.08];
     /** From the middle of its back to its front edges, where its hem comes up in one round line. */
-    const aside = (angle: number) => smooth(abs(angle - PI), 0.9, 2.4);
+    const aside = (angle: number) => smooth(abs(angle - PI), 0.8, 2.1);
     const FOLDS = 9;
     const shape: Drape = {
       far: (angle, down) => 0.15 + 0.02 * down + (0.145 + folds(angle, FOLDS) * 0.018) * down ** 1.6,
@@ -190,11 +190,13 @@ export function backsOf(SHOULDERS: Field) {
         piece(sculptBig(neck, 0.0105), 'mark'),
         inkOn(
           neck,
-          keep(TORSO, (_, y) => 0.42 - y),
-          0.003,
+          keep(SHOULDERS, (_, y) => 0.42 - y),
+          0.004,
         ),
-        piece(
-          dot(new THREE.Vector3(0, 0.474, 0.16), new THREE.Vector3(0, -0.1, 1).normalize(), [0.026, 0.014]),
+        ...button(
+          new THREE.Vector3(0, 0.46, 0.16),
+          new THREE.Vector3(0, -0.1, 1).normalize(),
+          [0.026, 0.014],
           'own',
           GOLD,
         ),

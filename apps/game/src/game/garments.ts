@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { FOOT } from './bands';
+import { FOOT, inkAlong } from './bands';
 import { ARM, bendWithBody, BODY, SHIN, TORSO } from './cat-shapes';
 import {
   abs,
@@ -31,6 +31,7 @@ import {
 import { ball, cut, join, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
   between,
+  button,
   CREAM,
   cutAt,
   dot,
@@ -120,6 +121,24 @@ const inFront = (ground: Field) => (x: number, y: number, by: number) => {
 };
 const sewn = (ground: Field, shape: (x: number, y: number) => number, middle: Flat, thick = 0.006, step = 0.011) =>
   thinLine(sheet({ place: inFront(ground), outline: traced(shape, middle, step), thick, under: 0.008 }), 0.6);
+/** A pocket with a line of ink all around it on the cloth: a usual one would only be there in bits, on something this flat. */
+function pocketOn(
+  ground: Field,
+  shape: (x: number, y: number) => number,
+  middle: Flat,
+  thick: number,
+  step: number,
+  color: Parameters<typeof piece>[1],
+) {
+  const outline = traced(shape, middle, step);
+  const foot = outline.map(([x, y]) => inFront(ground)(x, y, 0));
+  const inside = inFront(ground)(...middle, 0);
+  return [
+    piece(thinLine(sheet({ place: inFront(ground), outline, thick }), NO_LINE), color),
+    inkAlong(ground, foot, (spot) => spot.clone().sub(inside), true, POCKET_LINE),
+  ];
+}
+const POCKET_LINE = 0.0065;
 /** Without a line where nobody should see one. */
 function noLineAt(geometry: THREE.BufferGeometry, where: Field) {
   const [position, fold] = [geometry.getAttribute('position'), geometry.getAttribute('fold')];
@@ -141,7 +160,7 @@ const roundButton = (
   { color = CREAM, size = 0.014, by = 0.002 } = {},
 ) => {
   const { at, out } = spotOn(ground, x, y, 0.3, by);
-  return piece(dot(at, out, [size, 0.008]), dye, color);
+  return button(at, out, [size, 0.009], dye, color);
 };
 export const oval =
   (cx: number, cy: number, across: number, up: number, turn = 0) =>
@@ -381,9 +400,9 @@ export function laterGarments(tools: Tools) {
         ),
         patch(sculptThing(STRAPS, 0.0095)),
         piece(print(grow(SHOULDERS, 0.012), heart, [0, 0.39], 0.0075), 'mark'),
-        ...[-0.08, 0.08].map((x) => {
+        ...[-0.08, 0.08].flatMap((x) => {
           const { at, out } = spotOn(STRAPS, x, 0.402, 0.16, 0.002);
-          return piece(dot(at, out, [0.017, 0.008]), 'own', GOLD);
+          return button(at, out, [0.017, 0.009], 'own', GOLD);
         }),
       ],
     };
@@ -420,7 +439,7 @@ export function laterGarments(tools: Tools) {
             0.004,
             0.0125,
           ),
-          piece(sewn(cloth, pouch, [0, 0.262], 0.008, 0.016), 'dark'),
+          ...pocketOn(cloth, pouch, [0, 0.262], 0.008, 0.016, 'dark'),
           ...paw.map(([x, y, a, b]) => piece(print(cloth, oval(x, y, a, b), [x, y], 0.008), 'mark')),
           ...[-1, 1].flatMap((side) => {
             const spots = [0.468, 0.451, 0.434, 0.418].map(
@@ -442,7 +461,7 @@ export function laterGarments(tools: Tools) {
 
   // Pajamas
   {
-    const shirt = between(
+    const closed = between(
       join(
         0.02,
         grow(BODY, 0.02),
@@ -451,6 +470,8 @@ export function laterGarments(tools: Tools) {
       0.19,
       0.492,
     );
+    // Open between its lapels, where fur is seen
+    const shirt = keep(closed, (x, y, z) => (z > 0 ? ((y - 0.376) * 0.62 - abs(x)) * 0.85 : -1));
     const legs = keep(
       join(0.03, grow(TORSO, 0.012), trouserLeg(0.016)),
       (_, y, z) => HEM(z) - y,
@@ -469,7 +490,7 @@ export function laterGarments(tools: Tools) {
       );
     };
     const collar = between(grow(TORSO, 0.033), 0.446, 0.498, 0.014);
-    const open: Field = (x, y, z) => (z > 0.03 ? 0.05 + max(0, y - 0.45) * 0.4 - abs(x) : -1);
+    const open: Field = (x, y, z) => (z > 0.03 ? 0.034 + max(0, y - 0.45) * 0.45 - abs(x) : -1);
     const pocket = sewnOn(0.09, 0.345, 0.027, 0.027, 0.01);
     const trim = sewnOn(0.09, 0.368, 0.029, 0.006, 0.005);
     made.pyjamas = {
@@ -495,25 +516,32 @@ export function laterGarments(tools: Tools) {
           keep(shirt, (_, y) => y - 0.47),
           0.005,
         ),
-        ...[-1, 1].map((side) => piece(sewn(shirt, lapel(side), [side * 0.045, 0.435], 0.0085, 0.009), 'mark')),
+        ...[-1, 1].map((side) => piece(sewn(closed, lapel(side), [side * 0.045, 0.435], 0.0085, 0.009), 'mark')),
         ...legSeams(legs).map((seam) => patch(seam)),
         piece(
           thinLine(
             wire(
-              [0.37, 0.33, 0.28, 0.235, 0.202].map((y) => spotOn(shirt, 0.027, y, 0.3, 0.001).at),
+              [0.37, 0.33, 0.28, 0.235, 0.202].map((y) => spotOn(closed, 0.027, y, 0.3, 0.001).at),
               0.0045,
             ),
             1,
           ),
           'mark',
         ),
-        ...[0.345, 0.29, 0.235].map((y) => roundButton(shirt, 0, y, 'mark')),
-        piece(
-          sewn(shirt, (x, y) => (x < 0 ? 1 : pocket(x, y, 0)), [0.09, 0.345], 0.006, 0.01),
+        ...[0.345, 0.29, 0.235].flatMap((y) => roundButton(closed, 0, y, 'mark')),
+        ...pocketOn(
+          closed,
+          (x, y) => (x < 0 ? 1 : min(pocket(x, y, 0), trim(x, y, 0))),
+          [0.09, 0.345],
+          0.006,
+          0.01,
           'printed',
         ),
         piece(
-          sewn(shirt, (x, y) => (x < 0 ? 1 : trim(x, y, 0)), [0.09, 0.368], 0.01, 0.007),
+          thinLine(
+            sewn(closed, (x, y) => (x < 0 ? 1 : trim(x, y, 0)), [0.09, 0.368], 0.01, 0.007),
+            NO_LINE,
+          ),
           'mark',
         ),
       ],
@@ -892,7 +920,8 @@ export function laterGarments(tools: Tools) {
       (hypot(hypot(x, z * 1.03) - 0.16, (y - 0.476) * 0.9) - 0.036 - tufts(x, y, z)) * 0.85;
     const sleeve = between(grow(ARM, 0.024), -0.165, 0.1);
     const cuff = between((x, y, z) => (ARM(x, y, z) - 0.034 - tufts(x, y, z)) * 0.85, -0.185, -0.14, 0.02);
-    const pocket = sewnOn(0.12, 0.23, 0.032, 0.03, 0.012);
+    // Above where it bends in the lap of someone who sits, or it would stand up there
+    const pocket = sewnOn(0.112, 0.328, 0.027, 0.022, 0.01);
     const woolCollar = () => [
       // Not on its inside, where a chin is
       piece(
@@ -936,26 +965,24 @@ export function laterGarments(tools: Tools) {
           ),
           'dark',
         ),
-        ...[-1, 1].map((side) =>
-          piece(
-            sewn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.12, 0.23], 0.0095, 0.008),
-            'dark',
-          ),
+        ...[-1, 1].flatMap((side) =>
+          pocketOn(coat, (x, y) => (x * side < 0 ? 1 : pocket(x, y, 0)), [side * 0.112, 0.328], 0.008, 0.008, 'dark'),
         ),
         // Wooden toggles in loops. Under the end of a scarf there's only room for a flat one,
         // and at the roughest level a single one would be left as a splinter.
-        ...(hasCollar ? [0.395, 0.32, 0.245] : byLevel([[0.32, 0.245], [0.32, 0.245], []])).flatMap((y) => {
+        ...(hasCollar ? [0.395, 0.335, 0.283] : byLevel([[0.335, 0.283], [0.335, 0.283], []])).flatMap((y) => {
           const flat = !hasCollar && y > 0.3 ? byLevel([0.009, 0.013, 0]) : 0;
           const spots = [-0.052, -0.026, 0, 0.026, 0.052].map((x) => spotOn(coat, x, y, 0.3, 0.009 - flat * 0.6).at);
-          const { at } = spotOn(coat, 0, y, 0.3, byLevel([0.017, 0.022, 0.03]) - flat);
+          const { at } = spotOn(coat, 0, y, 0.3, byLevel([0.017, 0.022, 0.043]) - flat);
           return [
             ...(level() < 2 ? [piece(thinLine(wire(spots, 0.0055), 1), 'mark')] : []),
             piece(
               thinLine(
-                new THREE.CapsuleGeometry(0.0105, 0.032, byLevel([4, 3, 1]), byLevel([10, 7, 5]))
-                  .rotateZ(PI / 2)
-                  .translate(at.x, at.y, at.z),
-                0.6,
+                (level() < 2
+                  ? new THREE.CapsuleGeometry(0.0105, 0.032, byLevel([4, 3, 1]), byLevel([10, 7, 5])).rotateZ(PI / 2)
+                  : new THREE.BoxGeometry(0.054, 0.022, 0.024)
+                ).translate(at.x, at.y, at.z),
+                byLevel([0.6, 0.6, NO_LINE]),
               ),
               'own',
               '#a9713f',

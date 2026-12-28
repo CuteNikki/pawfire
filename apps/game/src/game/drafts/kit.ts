@@ -2,11 +2,11 @@ import * as THREE from 'three';
 
 import { band as bandAt, HALFWAY, lineOn as lineAt, made, STEP, type Band, type Under } from '../bands';
 import { markLine as markAll, type Field } from '../sculpt';
-import { onto } from '../sewing';
+import { NO_LINE, onto } from '../sewing';
 
 export { groundOf } from '../cat-shapes';
 
-export { made };
+export { made, NO_LINE };
 
 /** DRAFTS: thin things as meshes that are laid on what's below them: straps, masks and cloth that hangs. */
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
@@ -304,8 +304,6 @@ export interface Drape {
   rows?: readonly [number, number, number];
   middle?: number;
 }
-/** Any more would be a strip of ink. */
-export const NO_LINE = 0.94;
 /** Corners deep in a fold have no line at all, or they'd count as strips of ink there, which show as flecks. */
 export function capFolds(geometry: THREE.BufferGeometry) {
   const fold = geometry.getAttribute('fold');
@@ -341,7 +339,7 @@ export function drape({
         [1, 0.75],
       ],
       [[1, 0.5]],
-      [],
+      [[1, 0.5]],
     ]),
     ...outside
       .filter((down) => down > 1 - lining)
@@ -380,9 +378,12 @@ export function drape({
       }
     }
   }
-  // Its inside has no line but right at the hem, or that would come through in spots
-  const hemmed = m + at([2, 1, 0]) + 1;
-  return made(corners, index, undefined, (corner) => (corner % wide >= hemmed ? NO_LINE : 0));
+  // Its inside has no line above the hem but at front edges close by, or that would come through in spots
+  const hemmed = m + at([2, 1, 1]);
+  const isEdge = (column: number) => !isClosed && level() < 2 && (column === 0 || column === n);
+  return made(corners, index, undefined, (corner) =>
+    corner % wide >= hemmed && !isEdge(Math.floor(corner / wide)) ? NO_LINE : 0,
+  );
 }
 const FOLDS = { uneven: 0.35, by: 3 };
 /** Where the valleys of so many folds are, as angles. */

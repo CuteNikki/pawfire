@@ -50,7 +50,7 @@ export interface Band {
   isClosed?: boolean;
   /** How deep its edges go into the fur. */
   sink?: number;
-  /** How high up its line is, if not halfway: at its foot for what is seen along the ground, where halfway is in front of its side. */
+  /** How high up its line is, if not halfway: at its foot for what is seen along the ground from its side, where halfway is in front of that. */
   line?: number;
   /** 0 for the finest one, up to 2. */
   level?: number;
@@ -109,6 +109,12 @@ const ACROSS = [
     [1, 0.9],
   ],
 ] as const;
+/** The roughest one of something that's seen from its side, where a flat one would be gone. */
+const ROOF = [
+  [-1, -1],
+  [0, 1.1],
+  [1, -1],
+] as const;
 /** Rough heads come through what lies as close to them as to a smooth one. */
 const HIGHER = [1, 1.1, 1.5] as const;
 /** A strap along some spots, lying flat on the ground all the way with the same width and height everywhere. */
@@ -123,7 +129,10 @@ export function band(
   const line0 = foot ?? (level ? max(-0.004, thick - half * 0.42 - at([0, 0.003, 0.005])) : thick * HALFWAY);
   const line = lineOn(ground, spots, isClosed, at(STEP));
   const ways = outOf(ground, line, isClosed);
-  const profile = at(ACROSS as any) as readonly (readonly [number, number])[];
+  const profile = (foot !== undefined && level === 2 ? ROOF : at(ACROSS as any)) as readonly (readonly [
+    number,
+    number,
+  ])[];
   const [count, wide] = [line.length, profile.length];
   const under: Under = { spots: [], ways: [], folds: [], index: [] };
   const isEnd = (i: number) => !isClosed && (i === 0 || i === count - 1);
@@ -216,6 +225,23 @@ export function inkBeside(ground: Field, line: Spot[], half: number, towards: Sp
   });
   const foot = line.map((spot, i) => spot.clone().addScaledVector(ways[i]!, half));
   return inkAlong(ground, foot, (_, i) => ways[i]!, false, wide);
+}
+/** The same on both sides of a strap, whichever way that goes. */
+export function inkBothSides(ground: Field, line: Spot[], half: number, isClosed: boolean) {
+  const count = line.length;
+  const ways = line.map((spot, i) => {
+    const before = line[isClosed ? (i + count - 1) % count : max(0, i - 1)]!;
+    const after = line[isClosed ? (i + 1) % count : min(count - 1, i + 1)]!;
+    return after
+      .clone()
+      .sub(before)
+      .cross(onto(ground, spot, 0).out)
+      .normalize();
+  });
+  return [1, -1].map((side) => {
+    const foot = line.map((spot, i) => spot.clone().addScaledVector(ways[i]!, half * side));
+    return inkAlong(ground, foot, (_, i) => ways[i]!.clone().multiplyScalar(side), isClosed);
+  });
 }
 /** The line right below an edge that something is far behind: hanging down from it all around. */
 export function inkBelow(edge: Spot[], down: number) {

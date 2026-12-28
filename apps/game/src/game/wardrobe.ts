@@ -31,6 +31,7 @@ import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field
 import {
   between,
   bobble,
+  button,
   CREAM,
   cutAt,
   dot,
@@ -410,8 +411,6 @@ function onFront(x: number, y: number, by: number) {
   for (let i = 0; i < 20; i++) z -= (BODY(x, y, z) - by) * 0.8;
   return new THREE.Vector3(x, y, z);
 }
-const button = (x: number, y: number, by: number, wide = 0.015) =>
-  dot(onFront(x, y, by), new THREE.Vector3(x * 2, 0.1, 1).normalize(), [wide, 0.008]);
 
 /** Where clothes end at the neck, just inside the neckwear. */
 const COLLAR = 0.5;
@@ -656,7 +655,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         // Two pockets, each with a flap over it
         patch(on(0.006, front, sewnOn(0.142, 0.215, 0.034, 0.034, 0.016))),
         piece(thinLine(on(0.0095, front, sewnOn(0.142, 0.245, 0.039, 0.0145, 0.01)), 1), 'printed'),
-        ...[0.415, 0.335, 0.255, 0.175].map((y) => piece(button(0, y, wide(y) + 0.0095), 'mark')),
+        ...[0.415, 0.335, 0.255, 0.175].flatMap((y) =>
+          button(onFront(0, y, wide(y) + 0.0095), new THREE.Vector3(0, 0.1, 1).normalize(), [0.015, 0.009], 'mark'),
+        ),
       ];
     },
     sleeve: () => [
@@ -712,9 +713,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         patch(sculptThing(keep(grow(TORSO, 0.018), front, sewnOn(0, 0.375, 0.038, 0.026, 0.014)), 0.0095)),
         patch(sculptThing(keep(grow(TROUSERS, 0.007), back, sewnOn(0.108, 0.245, 0.034, 0.032, 0.014)), 0.0095)),
         piece(sculptThing(cuffs, 0.0105), 'mark'),
-        ...[-0.08, 0.08].map((x) => {
+        ...[-0.08, 0.08].flatMap((x) => {
           const { at, out } = onto(STRAPS, new THREE.Vector3(x, 0.402, 0.16), 0.002);
-          return piece(dot(at, out, [0.017, 0.008]), 'own', GOLD);
+          return button(at, out, [0.017, 0.009], 'own', GOLD);
         }),
       ];
     },
@@ -754,7 +755,7 @@ export const garmentShape = (kind: Exclude<Clothes, 'none'>, isTied = false) =>
   });
 /** Which clothes have another shape below some neckwear, and what that's called, for the converter. */
 export const BELOW_NECKWEAR: Partial<Record<Clothes, Partial<Record<Neckwear, string>>>> = {
-  coat: { bandana: 'coatTied', scarf: 'coatTied' },
+  coat: { collar: 'coatTied', bandana: 'coatTied', scarf: 'coatTied', bow: 'coatTied' },
 };
 const BACKS = backsOf(SHOULDERS);
 /** What's worn on the back, for the converter. */
@@ -822,6 +823,30 @@ export const BACK_OUT: Record<Clothes, [chest: number, back: number, cape: numbe
   dragon: [0.025, 0.1, 0.012],
   sailor: [0.032, 0.032, 0.032],
   coat: [0.034, 0.045, 0.045],
+};
+
+/** What's closed around the neck hides the band of a bow that's so much tighter, in metres. */
+const BOW_BELOW = -0.036;
+/**
+ * How much further out a band around the neck goes for clothes to be below it all around, up to the hood of those that have one: in
+ * bits it would look torn. That of a bow goes inwards instead, below whatever is closed around the neck.
+ */
+type NeckOut = Record<Exclude<Neckwear, 'none'>, number>;
+export const NECK_OUT: Record<Clothes | 'cape', NeckOut> = {
+  none: { collar: 0, bandana: 0, scarf: 0, bow: 0 },
+  shirt: { collar: 0.018, bandana: 0, scarf: 0.003, bow: BOW_BELOW },
+  sweater: { collar: 0.027, bandana: 0.003, scarf: 0.006, bow: BOW_BELOW },
+  raincoat: { collar: 0.042, bandana: 0.016, scarf: 0.003, bow: BOW_BELOW },
+  overalls: { collar: 0.022, bandana: 0, scarf: 0, bow: 0.036 },
+  pinafore: { collar: 0.024, bandana: 0, scarf: 0, bow: 0.036 },
+  hoodie: { collar: 0.028, bandana: 0.01, scarf: 0.003, bow: BOW_BELOW },
+  pyjamas: { collar: 0.04, bandana: 0.016, scarf: 0.024, bow: BOW_BELOW },
+  vest: { collar: 0.037, bandana: 0.012, scarf: 0.016, bow: BOW_BELOW },
+  robe: { collar: 0.034, bandana: 0.012, scarf: 0.012, bow: BOW_BELOW },
+  dragon: { collar: 0.028, bandana: 0.01, scarf: 0.003, bow: BOW_BELOW },
+  sailor: { collar: 0.026, bandana: 0.005, scarf: 0.012, bow: BOW_BELOW },
+  coat: { collar: 0.034, bandana: 0.015, scarf: 0.02, bow: BOW_BELOW },
+  cape: { collar: 0.031, bandana: 0, scarf: 0.006, bow: BOW_BELOW },
 };
 
 /**

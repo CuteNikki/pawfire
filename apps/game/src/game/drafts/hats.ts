@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import type { Species } from '@campfire/shared';
 
 import { FOOT, inkAlong, inkBeside, made } from '../bands';
-import { onHead, SKULL, type Fit, type OpenHat } from '../cat-shapes';
-import { ball, join, sculpt, type Field } from '../sculpt';
+import { hasWool, HEADS, onHead, SKULL, type Fit, type OpenHat } from '../cat-shapes';
+import { ball, join, mirrored, sculpt, type Field } from '../sculpt';
 import { onto, piece, thinLine, union } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
 import type { HatShape } from '../wardrobe';
@@ -12,6 +12,7 @@ import { straps } from './faces';
 import {
   abs,
   around,
+  atan2,
   band,
   cos,
   groundOf,
@@ -32,32 +33,109 @@ import {
 
 /** Hats that leave the top of a head free, made for each animal on its real head. */
 const at = <T>(of: readonly [T, T, T]) => of[level()]!;
-/** From one side over the top to the other, in front of the ears. */
-const AHEAD_BY = 0.42;
-function over(ground: Field, from: number, ahead = AHEAD_BY) {
-  return Array.from({ length: 15 }, (_, i) => {
-    const angle = ((from + (i / 14) * (180 - from * 2)) * PI) / 180;
-    return onHead(new THREE.Vector3(cos(angle), sin(angle), ahead).normalize(), ground);
-  });
+/** How far something is from ears and antlers, on both sides of a head. */
+function fromEars(species: Species): Field {
+  const { ear, crown } = HEADS[species];
+  return mirrored(crown?.horns ? union(ear, crown.field) : ear);
 }
+/** A direction over a head, `angle` up from its left side, and leaning so far to the front. */
+const upOver = (ground: Field, angle: number, ahead: number) =>
+  onHead(new THREE.Vector3(cos(angle), sin(angle), ahead).normalize(), ground);
+/**
+ * How far ahead of the middle of a head a strap over it goes at least and at most, how much more than where ears begin, how far that is
+ * from those on its sides, and how high up the foot of one on top, in metres.
+ */
+const [LEAST_AHEAD, MOST_AHEAD, MORE_AHEAD, EAR_ROOM, ON_FOOT] = [0.1, 0.36, 0.04, 0.024, 0.012];
+/** Between which angles up from its side it leans over to there from the middle of a cup, in radians. */
+const [LEANS_FROM, LEANS_TO] = [0.1, 0.85];
+/** Right in front of its ears. */
+const leans = new Map<Species, number>();
+function leanOf(species: Species) {
+  let lean = leans.get(species);
+  if (!lean) {
+    const { aside } = HEADS[species];
+    const [ground, ears] = [groundOf(species), fromEars(species)];
+    const isFree = (ahead: number) =>
+      Array.from({ length: 12 }, (_, i) => THREE.MathUtils.lerp(LEANS_TO, PI / 2, i / 11)).every((angle) => {
+        const spot = upOver(ground, angle, ahead);
+        if (aside) return ears(spot.x, spot.y, spot.z) > EAR_ROOM;
+        return spot.length() - upOver(SKULL, angle, ahead).length() < ON_FOOT;
+      });
+    lean = LEAST_AHEAD;
+    while (lean < MOST_AHEAD && !isFree(lean)) lean += 0.01;
+    if (!aside) lean = min(MOST_AHEAD, lean + MORE_AHEAD);
+    leans.set(species, lean);
+  }
+  return lean;
+}
+function aheadAt(species: Species, angle: number) {
+  const { x, z } = around(groundOf(species), ...cupAt(species));
+  const over = THREE.MathUtils.smoothstep(min(angle, PI - angle), LEANS_FROM, LEANS_TO);
+  return THREE.MathUtils.lerp(z / x, leanOf(species), over);
+}
+/** From one side over the top to the other. */
+const over = (species: Species, from: number) =>
+  Array.from({ length: 15 }, (_, i) => {
+    const angle = ((from + (i / 14) * (180 - from * 2)) * PI) / 180;
+    return upOver(strapGround(species), angle, aheadAt(species, angle));
+  });
+/** Wool is lumpy, and a strap over it is taut: it goes from one lump to the next. */
+const TAUT = ball([0, 0, 0], [0.36, 0.352, 0.3]);
+const tauts = new Map<Species, Field>();
+function strapGround(species: Species) {
+  let ground = tauts.get(species);
+  if (!ground)
+    tauts.set(species, (ground = hasWool(species) ? join(0.02, groundOf(species), TAUT) : groundOf(species)));
+  return ground;
+}
+/** So far it goes into the fur, and into the wool between lumps. */
+const sinks = (species: Species) => (hasWool(species) ? 0.012 : 0.005);
 const strapOver = (kind: string, species: Species, spots: THREE.Vector3[], half: number, thick: number) => {
-  const shape = band(groundOf(species), spots, { half, thick, line: FOOT });
+  const shape = band(strapGround(species), spots, { half, thick, sink: sinks(species), line: FOOT });
   straps.push({
     kind,
     species,
     shape: shape.clone(),
     thick,
+    ground: strapGround(species),
+    sink: sinks(species),
     ends: kind.includes('cushion') ? [] : [spots[0]!, spots.at(-1)!],
   });
   return shape;
 };
-/** Where a cup sits: on the side, in front of ears that are there. */
-const cupAt = (species: Species) =>
-  (['monkey', 'dog', 'sheep', 'otter', 'deer', 'axolotl'].includes(species) ? [64, 0.012] : [74, 0.0]) as Flat;
+/** How far the middle of a cup is from an ear, in metres: close enough to press on it. And how high up it sits, lower below ears there. */
+const CUP_ROOM = 0.06;
+/** How much of the way that its strap leans to the front it goes along, for that not to have a kink. */
+const CUP_LEANS = 0.45;
+const CUP_HEIGHT: Partial<Record<Species, number>> = { otter: -0.02, deer: -0.01 };
+/** Where a cup sits: on the side of a head, or right in front of ears that are there. */
+const cupsAt = new Map<Species, Flat>();
+function cupAt(species: Species): Flat {
+  let cup = cupsAt.get(species);
+  if (!cup) {
+    const [ground, ears] = [groundOf(species), fromEars(species)];
+    const y = CUP_HEIGHT[species] ?? 0.005;
+    let angle = Math.round((atan2(1, leanOf(species) * CUP_LEANS) / PI) * 180);
+    for (; angle > 60; angle--) {
+      const { at: foot, out } = onto(ground, around(ground, angle, y), 0);
+      const middle = foot.addScaledVector(out, 0.02);
+      if (ears(middle.x, middle.y, middle.z) > CUP_ROOM) break;
+    }
+    cupsAt.set(species, (cup = [angle, y]));
+  }
+  return cup;
+}
 
-/** From the front a strap over the head is seen so flat that its own line is too thin there. */
-const inkBefore = (species: Species, spots: THREE.Vector3[], half: number) =>
-  inkBeside(groundOf(species), lineOn(groundOf(species), spots, false), half, AHEAD);
+/** From the front and from behind a strap over the head is seen so flat that its own line is too thin there. */
+const inkBesides = (species: Species, spots: THREE.Vector3[], half: number) =>
+  [1, -1].map((side) =>
+    inkBeside(
+      strapGround(species),
+      lineOn(strapGround(species), spots, false),
+      half,
+      AHEAD.clone().multiplyScalar(side),
+    ),
+  );
 const AHEAD = new THREE.Vector3(0, 0, 1);
 /** A strip of ink on the fur around the foot of something. */
 const inkAround = (ground: Field, foot: THREE.Vector3[], middle: THREE.Vector3) =>
@@ -111,10 +189,11 @@ function chefPuff(species: Species, top: number) {
   );
 }
 /** What a strap over the head takes up, half as wide as that and so thick. */
-const strapField =
-  (ground: Field, half: number, thick: number): Field =>
-  (x, y, z) =>
-    max(abs(z - AHEAD_BY * hypot(x, y)) * 0.92 - half, ground(x, y, z) - thick, -y);
+function strapField(species: Species, half: number, thick: number): Field {
+  const ground = strapGround(species);
+  return (x, y, z) =>
+    max(abs(z - aheadAt(species, atan2(y, abs(x))) * hypot(x, y)) * 0.92 - half, ground(x, y, z) - thick, -y);
+}
 /** The same for something round on both sides of a head, so wide and thick. */
 function cupField(species: Species, wide: number, thick: number): Field {
   const ground = groundOf(species);
@@ -157,12 +236,12 @@ export const PIECES: Record<LightHat, (species: Species) => THREE.BufferGeometry
       ];
     });
     const from = onto(ground, around(ground, a, y + 0.03), 0).at;
-    const path = [from, ...over(ground, 26), from.clone().setX(-from.x)];
-    const soft = over(ground, 62);
+    const path = [from, ...over(species, 26), from.clone().setX(-from.x)];
+    const soft = over(species, 62);
     return [
       piece(strapOver('headphones', species, path, 0.0175, 0.017), 'plain'),
-      inkBefore(species, path, 0.0175),
-      inkBefore(species, over(ground, 60), 0.0235),
+      ...inkBesides(species, path, 0.0175),
+      ...inkBesides(species, over(species, 60), 0.0235),
       piece(strapOver('headphones cushion', species, soft, 0.0235, 0.027), 'mark'),
       ...cups,
     ];
@@ -178,10 +257,10 @@ export const PIECES: Record<LightHat, (species: Species) => THREE.BufferGeometry
       return piece(ball.translate(x, up, z), 'mark');
     });
     const from = onto(ground, around(ground, a, y + 0.02), 0).at;
-    const path = [from, ...over(ground, 26), from.clone().setX(-from.x)];
+    const path = [from, ...over(species, 26), from.clone().setX(-from.x)];
     return [
       piece(strapOver('earmuffs', species, path, 0.0155, 0.0135), 'plain'),
-      inkBefore(species, path, 0.0155),
+      ...inkBesides(species, path, 0.0155),
       ...puffs,
     ];
   },
@@ -257,8 +336,8 @@ export const PIECES: Record<LightHat, (species: Species) => THREE.BufferGeometry
 };
 
 const FIELDS: Record<LightHat, (species: Species) => Field> = {
-  headphones: (species) => union(strapField(groundOf(species), 0.0235, 0.027), cupField(species, 0.075, 0.0615)),
-  earmuffs: (species) => union(strapField(groundOf(species), 0.0155, 0.0135), cupField(species, 0.088, 0.08)),
+  headphones: (species) => union(strapField(species, 0.0235, 0.027), cupField(species, 0.075, 0.0615)),
+  earmuffs: (species) => union(strapField(species, 0.0155, 0.0135), cupField(species, 0.088, 0.08)),
   chef: (species) => {
     const { middle, size } = chefAt(species);
     const top = chefTop(species, chefFeet(species, 40));
