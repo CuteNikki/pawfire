@@ -1702,7 +1702,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		Pats.bow(to, _patted_from, _time, emote == &"sit", smoothstep(0.0, 1.0, _bowed), smoothstep(0.0, 1.0, _bows_far))
 		if _wears_ring(): Poses.arms_over_ring(to, false, _time, 0.0)
 	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
-	if state.flies and not does: wings.steer(to)
+	if state.flies and not does: wings.steer(to, _time)
 	if _began:
 		_began = false
 		_way_name = &""
