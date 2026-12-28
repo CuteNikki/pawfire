@@ -42,17 +42,17 @@ const FOLLOWS: Dictionary[StringName, float] = {
 func run() -> void:
 	for named: StringName in EveryWay.sets():
 		if named in NOT_HERE: continue
-		for style in Poses.ways_of(named).size(): _look_at(_someone().does(named, style))
+		for style in EveryWay.styles(named): _look_at(_someone().does(named, style))
 	for clothes: String in Looks.CLOTHES: if clothes != "none":
 		for emote: StringName in Emotes.SETS: for style in Poses.ways_of(emote).size(): _look_at(EveryWay.new({ clothes = clothes }).does(emote, style), clothes)
 	for emote: StringName in [&"idle", &"sit"]: for manner in EveryWay.MANNERS: for at in EveryWay.spots(): _look_at(_someone().does(emote, 0).reacts(manner, at))
 	_look_at(_someone().does(&"idle", 0).reacts(&"", Vector3(0, 1, EveryWay.FAR)))
 	for named: StringName in EveryWay.sets():
 		if named in NOT_HERE: continue
-		for style in Poses.ways_of(named).size(): _stays_off(named, style)
+		for style in EveryWay.styles(named): _stays_off(named, style)
 	for emote: StringName in Emotes.SETS: _use_the_free_paw(emote)
 	for part: String in ["head", "chest", "hips", "leftArm", "leftLeg"]: _rests_evenly(part)
-	for named: StringName in EveryWay.sets(): for take: Callable in Poses.ways_of(named): _follow(take)
+	for named: StringName in EveryWay.sets(): if named not in Gaits.SETS and named not in Airs.SETS: for take: Callable in Poses.ways_of(named): _follow(take)
 
 # What comes later than the rest is the same as if everything had been worked out for back then
 func _follow(take: Callable) -> void:

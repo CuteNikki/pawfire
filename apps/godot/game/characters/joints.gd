@@ -261,6 +261,65 @@ func copy_followers(from: Joints) -> Joints:
 	return self
 
 
+## What legs do in steps, and the body over them, for whoever has to be exact about that. How far one is from another.
+func legs_between(from: Joints, to: Joints) -> void:
+	hop = to.hop - from.hop
+	surge = to.surge - from.surge
+	rise = to.rise - from.rise
+	left_leg = to.left_leg - from.left_leg
+	right_leg = to.right_leg - from.right_leg
+	leg_spread = to.leg_spread - from.leg_spread
+	left_leg_out = to.left_leg_out - from.left_leg_out
+	right_leg_out = to.right_leg_out - from.right_leg_out
+	left_leg_turn = to.left_leg_turn - from.left_leg_turn
+	right_leg_turn = to.right_leg_turn - from.right_leg_turn
+	left_knee = to.left_knee - from.left_knee
+	right_knee = to.right_knee - from.right_knee
+	left_toes = to.left_toes - from.left_toes
+	right_toes = to.right_toes - from.right_toes
+	left_lift = to.left_lift - from.left_lift
+	right_lift = to.right_lift - from.right_lift
+
+
+## All of that as another one has it, but so far off.
+func legs_beside(to: Joints, off: Joints) -> void:
+	hop = to.hop + off.hop
+	surge = to.surge + off.surge
+	rise = to.rise + off.rise
+	left_leg = to.left_leg + off.left_leg
+	right_leg = to.right_leg + off.right_leg
+	leg_spread = to.leg_spread + off.leg_spread
+	left_leg_out = to.left_leg_out + off.left_leg_out
+	right_leg_out = to.right_leg_out + off.right_leg_out
+	left_leg_turn = to.left_leg_turn + off.left_leg_turn
+	right_leg_turn = to.right_leg_turn + off.right_leg_turn
+	left_knee = to.left_knee + off.left_knee
+	right_knee = to.right_knee + off.right_knee
+	left_toes = to.left_toes + off.left_toes
+	right_toes = to.right_toes + off.right_toes
+	left_lift = to.left_lift + off.left_lift
+	right_lift = to.right_lift + off.right_lift
+
+
+func legs_fade(left: float) -> void:
+	hop *= left
+	surge *= left
+	rise *= left
+	left_leg *= left
+	right_leg *= left
+	leg_spread *= left
+	left_leg_out *= left
+	right_leg_out *= left
+	left_leg_turn *= left
+	right_leg_turn *= left
+	left_knee *= left
+	right_knee *= left
+	left_toes *= left
+	right_toes *= left
+	left_lift *= left
+	right_lift *= left
+
+
 ## Goes a part of the way to another one, and another part of it with where it looks.
 func blend(to: Joints, share: float, look_share: float) -> void:
 	hop += (to.hop - hop) * share
@@ -334,6 +393,24 @@ func blend(to: Joints, share: float, look_share: float) -> void:
 func lean_to(some: Dictionary[StringName, float], share: float) -> void:
 	for key: StringName in some:
 		set(key, lerpf(get(key), some[key], share))
+
+
+## One leg on its way between two poses.
+func leg_between(is_left: bool, from: Joints, to: Joints, share: float) -> void:
+	if is_left:
+		left_leg = lerpf(from.left_leg, to.left_leg, share)
+		left_leg_out = lerpf(from.left_leg_out, to.left_leg_out, share)
+		left_leg_turn = lerpf(from.left_leg_turn, to.left_leg_turn, share)
+		left_toes = lerpf(from.left_toes, to.left_toes, share)
+		left_lift = lerpf(from.left_lift, to.left_lift, share)
+		left_knee = lerpf(from.left_knee, to.left_knee, share)
+	else:
+		right_leg = lerpf(from.right_leg, to.right_leg, share)
+		right_leg_out = lerpf(from.right_leg_out, to.right_leg_out, share)
+		right_leg_turn = lerpf(from.right_leg_turn, to.right_leg_turn, share)
+		right_toes = lerpf(from.right_toes, to.right_toes, share)
+		right_lift = lerpf(from.right_lift, to.right_lift, share)
+		right_knee = lerpf(from.right_knee, to.right_knee, share)
 
 
 ## The same in a mirror.

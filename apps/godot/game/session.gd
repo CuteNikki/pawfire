@@ -640,7 +640,7 @@ func settle(about: Dictionary) -> void:
 func add_player(player: Dictionary) -> void:
 	players[player.id] = player
 	numbered[int(player.number)] = player.id
-	if player.id != you: motions[player.id] = RemoteMotion.new(Pose.from(player.pose))
+	if player.id != you: motions[player.id] = RemoteMotion.new(Pose.from(player.pose), player.id)
 
 func change_player(one: Dictionary, change: Dictionary) -> void:
 	if not one: return

@@ -41,7 +41,7 @@ func run() -> void:
 	for action in ACTIONS:
 		for place in Fidgets.PLACES:
 			var its := String(action) if not place else "%s %s" % [action, place]
-			if action in [&"walk", &"run"] and its not in Poses.POSES: continue
+			if action in [&"walk", &"run"] and its not in Gaits.SETS: continue
 			var all := Poses.ways_of(its)
 			for style in all.size():
 				var method: StringName = all[style].get_method()

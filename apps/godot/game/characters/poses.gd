@@ -23,6 +23,11 @@ const SINKING_UP := 0.45
 const SINKING_DOWN := 1.9
 const SINKING_GONE := 3.4
 
+## How quickly someone steps from one foot to the other to turn around, in radians a second, and how far a foot turns at most.
+const SHUFFLES := 12.0
+const SHUFFLE_FAR := 0.45
+## How long it takes to come to rest after a walk, in seconds.
+const SETTLES := 0.9
 ## How long a landing takes, and how much longer the hardest one, in seconds.
 const LANDS := 0.45
 const LANDS_HARD := 0.55
@@ -45,18 +50,6 @@ const RIPPLE_UPPER := 0.75
 const RIPPLE_LOWER := 1.15
 const RIPPLE_ROOM := 0.3
 
-## Staying where it is, up there.
-static var HOVERING: Array[Callable] = [_hovering_1, _hovering_2, _hovering_3]
-
-## Getting along at an easy pace.
-static var FLYING: Array[Callable] = [_flying_1, _flying_2, _flying_3]
-
-## In a hurry.
-static var SOARING: Array[Callable] = [_soaring_1, _soaring_2, _soaring_3]
-
-## Dropping out of the sky, belly first and with everything stretched out.
-static var FALLING: Array[Callable] = [_falling_1, _falling_2]
-
 static var SIDE_TAKES: Array[Callable] = [lie_on_side, _side_2, _side_3]
 
 ## What tails do on their own, whatever the rest of the cat is up to. Moves that need the tail change it again.
@@ -71,21 +64,9 @@ static var TAILS := {
 }
 
 ## The different ways to do everything, described for one side: half of the time they're mirrored. What they do while they only stand
-## or sit there is in `Fidgets`, the emotes are in `Emotes`, and `ways_of` has them all.
+## or sit there is in `Fidgets`, the emotes are in `Emotes`, what gets them from one place to another in `Gaits` and `Airs`, and `ways_of`
+## has them all.
 static var POSES: Dictionary[StringName, Array] = {
-	&"walk": [step, _walk_2, _walk_3, _walk_4, skip, _walk_6, _walk_7],
-	&"run": [step, skip, _run_3, bound, _run_5],
-	&"walk rain": [_walk_huddled, _walk_covered, step, _walk_hurried, _walk_2],
-	&"run rain": [_run_covered, step, _run_3, _run_ducked],
-	&"walk storm": [_walk_braced, _walk_covered, _walk_huddled, _walk_shielded, _walk_hurried],
-	&"run storm": [_run_braced, _run_covered, _run_ducked, _run_3],
-	&"walk blizzard": [_walk_braced, _walk_shielded, _walk_huddled, _walk_held_on],
-	&"run blizzard": [_run_braced, _walk_shielded, _run_ducked],
-	&"jump": [_jump_1, _jump_2, _jump_3, _jump_4, _jump_5],
-	&"hover": HOVERING,
-	&"fly": FLYING,
-	&"soar": SOARING,
-	&"fall": FALLING,
 	&"sleep": [sleep, _sleep_2, _sleep_3, _sleep_4],
 	&"dance": [_dance_1, _dance_2, _dance_3, _dance_4, _dance_5, _dance_6, _dance_7, _dance_8, _dance_9],
 	&"openArms": [open_arms, _open_arms_2, _open_arms_3],
@@ -102,6 +83,8 @@ static var POSES: Dictionary[StringName, Array] = {
 ## All ways to do something. Only asked for once both classes are there: neither of them may need the other one to be made.
 static func ways_of(action: StringName) -> Array:
 	if action in POSES: return POSES[action]
+	if action in Gaits.SETS: return Gaits.SETS[action]
+	if action in Airs.SETS: return Airs.SETS[action]
 	return Emotes.SETS[action] if action in Emotes.SETS else Fidgets.SETS[action]
 
 
@@ -125,80 +108,6 @@ static func bounce(pose: Joints, phase: float, height: float) -> float:
 	pose.hop = up * height
 	pose.squash += fall * 0.04
 	return up
-
-
-## Nobody gets ahead evenly on their feet: every landing slows them down, and every push speeds them up again.
-## `phase` is that of the jumps, or the steps, and `reach` how far they get ahead and behind, in metres.
-static func surge(pose: Joints, phase: float, reach: float) -> void:
-	pose.surge = sin(phase * 2.0) * -reach
-
-
-## What every way of walking has in common.
-static func step(pose: Joints, stride: float, effort: float) -> void:
-	var swing := sin(stride) * (0.45 + effort * 0.55)
-	pose.left_leg = swing
-	pose.right_leg = -swing
-	pose.left_arm_swing = -swing * 0.9
-	pose.right_arm_swing = swing * 0.9
-	pose.right_arm = 0.45 + effort * 0.25
-	pose.left_arm = pose.right_arm
-	pose.hop = absf(sin(stride)) * (0.025 + effort * 0.04)
-	pose.lean = effort * 0.2
-	pose.nod = effort * -0.12
-	# The hips go along with the legs, and the shoulders with the arms
-	pose.twist = sin(stride) * (0.08 + effort * 0.06)
-	pose.chest_twist = sin(stride) * -(0.2 + effort * 0.12)
-	pose.shift = sin(stride) * 0.012
-	pose.sway = sin(stride) * 0.04
-	pose.chest_sway = sin(stride) * -0.05
-	surge(pose, stride, 0.03)
-
-
-## Skipping: a hop on every step, one knee up and the other paw ahead.
-static func skip(pose: Joints, stride: float, effort: float) -> void:
-	# Every hop takes as long as two steps
-	var side := sin(stride / 2.0)
-	var up := bounce(pose, stride / 2.0, 0.05 + effort * 0.15)
-	surge(pose, stride / 2.0, 0.07 + effort * 0.08)
-	pose.left_leg = maxf(0.0, side) * -1.15 + maxf(0.0, -side) * 0.5
-	pose.right_leg = maxf(0.0, -side) * -1.15 + maxf(0.0, side) * 0.5
-	pose.right_arm = 0.6 + up * 0.35
-	pose.left_arm = pose.right_arm
-	pose.left_arm_swing = side * 1.05
-	pose.right_arm_swing = -side * 1.05
-	pose.lean = effort * 0.08
-	pose.twist = side * -0.1
-	pose.chest_twist = side * 0.3
-	pose.chest_lean = 0.05 - up * 0.13
-	pose.tilt = side * 0.1
-	pose.tail_lift = 0.08 + up * 0.18
-	pose.tail_wag = side * 0.4
-
-
-## Bounding like a bunny, both feet at once: it slows down where it lands, pushes off and shoots ahead.
-static func bound(pose: Joints, stride: float, effort: float) -> void:
-	var part := fmod((stride / (PI * 2.6)), 1.0)
-	var landed := part < PUSH
-	var time := part / PUSH if landed else (part - PUSH) / (1.0 - PUSH)
-	# From 1 at the landing to -1 when it pushes off, and back in the air
-	var ahead := 1.0 - 2.0 * time if landed else 2.0 * smooth(0.0, 1.0, time) - 1.0
-	var up := 0.0 if landed else 4.0 * time * (1.0 - time)
-	pose.hop = up * effort * 0.34
-	pose.surge = ((ahead if landed else 2.0 * time - 1.0)) * effort * 0.3
-	pose.squash = sin(time * PI) * -0.06 if landed else 0.05 * (1.0 - time)
-	# The feet stay behind while they push, and reach ahead for the landing
-	pose.right_leg = 0.1 - ahead * 0.85
-	pose.left_leg = pose.right_leg
-	pose.right_arm = 0.75
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = -0.15 + ahead * 0.75
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.lean = effort * (0.16 - ahead * 0.1)
-	# Its back takes the landing
-	var down := sin(time * PI) if landed else 0.0
-	pose.chest_lean = 0.05 + ahead * 0.12 + down * 0.18
-	pose.nod = -0.1 - ahead * 0.06 - down * 0.08
-	pose.tail_lift = 0.05 + up * 0.25
 
 
 ## With its paws beside its hips. Any further in or ahead they would be inside the legs.
@@ -474,257 +383,6 @@ static func pats_until(style: int, time: float) -> int:
 	# Each stroke begins where the last one turned around
 	var turned := 0.5 if style % 2 == 0 else 0.0
 	return floori(((time - PATS_BEHIND) * (PATS_STROKE if style % 2 == 0 else PATS_PAT)) / PI - turned)
-
-
-# A spring in its step
-static func _walk_2(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.hop *= 1.7
-	pose.surge *= 1.7
-	pose.tilt = sin(stride) * 0.09
-	pose.tail_lift += 0.06
-
-
-# Arms out, like on a tightrope
-static func _walk_3(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.left_arm = 1.15 + sin(stride) * 0.22
-	pose.right_arm = 1.15 - sin(stride) * 0.22
-	pose.left_arm_swing *= 0.3
-	pose.right_arm_swing *= 0.3
-
-
-# Shoulders and hips along
-static func _walk_4(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.twist *= 1.9
-	pose.chest_twist *= 1.7
-	pose.sway *= 1.8
-	pose.shift *= 2.0
-	pose.tail_wag *= 1.5
-
-
-# Marching, knees and chin up
-static func _walk_6(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	var side := sin(stride)
-	pose.left_leg = maxf(0.0, side) * 0.3 - maxf(0.0, -side) * 1.05
-	pose.right_leg = maxf(0.0, -side) * 0.3 - maxf(0.0, side) * 1.05
-	pose.left_arm_swing = side * -0.95
-	pose.right_arm_swing = side * 0.95
-	pose.lean = 0.0
-	pose.chest_lean = -0.08
-	pose.nod = -0.06
-	pose.tail_lift = 0.16
-
-
-# Waddling like a penguin
-static func _walk_7(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	var side := sin(stride)
-	pose.left_leg *= 0.6
-	pose.right_leg *= 0.6
-	pose.shift = side * 0.03
-	pose.sway = side * 0.12
-	pose.chest_sway = side * 0.08
-	pose.tilt = side * -0.1
-	pose.right_arm = 0.85
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = 0.25
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.tail_wag = side * 0.5
-
-
-# Paws trailing behind, head first
-static func _run_3(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.lean = effort * 0.3
-	pose.chest_lean = 0.12
-	pose.nod = -0.32
-	pose.left_arm = 0.55 + sin(stride * 2.0) * 0.06
-	pose.right_arm = 0.55 - sin(stride * 2.0) * 0.06
-	pose.right_arm_swing = 1.15
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.chest_twist *= 0.4
-	pose.tail_lift = 0.05
-
-
-# Arms out, a plane that flies its curves
-static func _run_5(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	var curve := sin(stride / 5.0)
-	pose.left_arm = 1.5 + curve * 0.35
-	pose.right_arm = 1.5 - curve * 0.35
-	pose.right_arm_swing = 0.15
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.sway += curve * 0.08
-	pose.chest_sway = curve * 0.16
-	pose.chest_twist = curve * 0.1
-	pose.tilt = curve * -0.08
-
-
-# Shoulders up, and arms around itself
-static func _walk_huddled(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	Arms.fold(pose)
-	pose.chest_twist *= 0.5
-	pose.chest_lean = 0.14
-	pose.nod = 0.06
-	pose.squash = -0.035
-	pose.tail_lift = -0.12
-
-
-# One paw for a roof
-static func _walk_covered(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.right_head = 1.0
-	pose.paw_height = Fidgets.HAT
-	pose.chest_lean = 0.1
-	pose.nod = 0.06
-	pose.squash = -0.03
-	pose.tail_lift = -0.1
-
-
-# Small quick steps, with its arms close: nearly there
-static func _walk_hurried(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.left_arm = 0.12
-	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = -0.45 - sin(stride) * 0.5
-	pose.right_arm_swing = -0.45 + sin(stride) * 0.5
-	pose.lean += 0.1
-	pose.nod = 0.1
-	pose.squash = -0.04
-	pose.tail_lift = -0.15
-
-
-# Out of here, with both of them up there
-static func _run_covered(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.left_head = 1.0
-	pose.right_head = 1.0
-	pose.paw_height = Fidgets.HAT
-	pose.lean = effort * 0.24
-	pose.chest_lean = 0.12
-	pose.nod = -0.08
-
-
-# Head first, and arms behind it
-static func _run_ducked(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.lean = effort * 0.32
-	pose.chest_lean = 0.2
-	pose.nod = -0.12
-	pose.left_arm = 0.5
-	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = 0.75 - sin(stride) * 0.12
-	pose.right_arm_swing = 0.75 + sin(stride) * 0.12
-	pose.tail_flat = 0.6
-
-
-# Leaning into the wind, one heavy step after the other
-static func _walk_braced(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.lean = 0.2 + effort * 0.1 + sin(stride * 0.37) * 0.04
-	pose.chest_lean = 0.12
-	pose.nod = -0.1
-	pose.squash = -0.05
-	pose.sway *= 1.6
-	pose.left_arm = 0.4
-	pose.right_arm = pose.left_arm
-	pose.left_arm_swing = -0.55 - sin(stride) * 0.25
-	pose.right_arm_swing = -0.55 + sin(stride) * 0.25
-	pose.left_elbow = 0.9
-	pose.right_elbow = pose.left_elbow
-	pose.tail_flat = 0.7
-	pose.tail_lift = -0.05
-
-
-# The same, with an arm to see where it's going
-static func _walk_shielded(pose: Joints, stride: float, effort: float) -> void:
-	_walk_braced(pose, stride, effort)
-	pose.right_head = 1.0
-	pose.paw_height = Fidgets.BROW
-	pose.look_turn += 0.12
-	pose.left_arm = 0.7
-	pose.left_arm_swing = 0.25 - sin(stride) * 0.3
-
-
-# Whatever is on its head stays there
-static func _walk_held_on(pose: Joints, stride: float, effort: float) -> void:
-	_walk_braced(pose, stride, effort)
-	pose.right_head = 1.0
-	pose.paw_height = Fidgets.HAT
-	pose.nod = 0.04
-	pose.left_arm = 0.6
-	pose.left_arm_swing = -0.2 - sin(stride) * 0.3
-
-
-static func _run_braced(pose: Joints, stride: float, effort: float) -> void:
-	step(pose, stride, effort)
-	pose.lean = effort * 0.36
-	pose.chest_lean = 0.14
-	pose.nod = -0.22
-	pose.left_arm = 0.3
-	pose.right_arm = pose.left_arm
-	pose.tail_flat = 0.8
-
-
-static func _jump_1(pose: Joints, _time: float, _effort: float) -> void:
-	pose.left_arm = 1.7
-	pose.right_arm = 1.7
-	pose.left_leg = -0.5
-	pose.right_leg = 0.5
-	pose.squash = 0.06
-	pose.tail_lift = 0.18
-
-
-# Tucked up
-static func _jump_2(pose: Joints, _time: float, _effort: float) -> void:
-	pose.right_leg = -0.95
-	pose.left_leg = pose.right_leg
-	pose.leg_spread = 0.2
-	pose.right_arm = 1.2
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = -0.4
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.tail_lift = 0.22
-
-
-# One paw ahead, off to save the day
-static func _jump_3(pose: Joints, _time: float, _effort: float) -> void:
-	pose.left_arm = 2.2
-	pose.left_arm_swing = -0.5
-	pose.right_arm = 0.7
-	pose.right_arm_swing = 0.5
-	pose.left_leg = 0.65
-	pose.right_leg = 0.15
-	pose.lean = 0.16
-	pose.sway = 0.08
-	pose.tail_lift = 0.1
-
-
-# Both paws up, wiggling its feet
-static func _jump_4(pose: Joints, time: float, _effort: float) -> void:
-	pose.right_arm = 2.15
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = 0.35
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.left_leg = sin(time * 22.0) * 0.35
-	pose.right_leg = -pose.left_leg
-	pose.squash = 0.08
-
-
-# Heels up behind
-static func _jump_5(pose: Joints, _time: float, _effort: float) -> void:
-	pose.left_leg = 0.85
-	pose.right_leg = 0.7
-	pose.right_arm = 1.45
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = 0.4
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.lean = -0.08
-	pose.tail_lift = 0.2
 
 
 # Dreaming of running
@@ -1056,14 +714,47 @@ static func scratch(pose: Joints, time: float) -> void:
 	pose.chest_sway -= 0.05
 
 
-## Little steps, to turn around on the spot. `amount` goes up to 1. Changes the pose.
-static func shuffle(pose: Joints, time: float, amount: float) -> void:
-	var foot := sin(time * 13.0)
-	pose.left_leg += maxf(0.0, foot) * -0.5 * amount
-	pose.right_leg += maxf(0.0, -foot) * -0.5 * amount
-	pose.shift += foot * -0.012 * amount
-	pose.sway += foot * 0.03 * amount
-	pose.hop += absf(foot) * 0.018 * amount
+## Little steps, to turn around on the spot: one foot stays where it is on the ground while the body turns over it, and the other one is
+## lifted to where it stands next. `turning` is how fast, in radians a second, and `amount` goes up to 1. Changes the pose.
+static func shuffle(pose: Joints, time: float, turning: float, amount: float) -> void:
+	var step := time * SHUFFLES
+	var foot := sin(step)
+	var far := clampf(turning * PI / SHUFFLES / 2.0, -SHUFFLE_FAR, SHUFFLE_FAR) * amount
+	pose.left_leg_turn -= cos(step) * far
+	pose.right_leg_turn -= cos(step) * far
+	pose.left_lift += maxf(0.0, foot) * 0.04 * amount
+	pose.right_lift += maxf(0.0, -foot) * 0.04 * amount
+	pose.left_toes -= maxf(0.0, foot) * 0.3 * amount
+	pose.right_toes -= maxf(0.0, -foot) * 0.3 * amount
+	pose.shift += foot * -0.018 * amount
+	pose.sway += foot * 0.035 * amount
+	pose.rise -= (0.01 - absf(foot) * 0.012) * amount
+	# Shoulders and head are there first, and the paws last
+	pose.chest_twist += clampf(turning * 0.05, -0.25, 0.25) * amount
+	pose.look_turn += clampf(turning * 0.06, -0.3, 0.3) * amount
+	pose.left_elbow += (0.2 + 0.15 * sin(step - 0.9)) * amount
+	pose.right_elbow += (0.2 - 0.15 * sin(step - 0.9)) * amount
+	pose.left_arm += clampf(turning * 0.04, -0.1, 0.25) * amount
+	pose.right_arm += clampf(turning * -0.04, -0.1, 0.25) * amount
+
+
+## What's left of a walk that ended `time` seconds ago: the body goes on for a moment and comes back, and arms swing out. `hard` is from 0
+## to 1 how fast it was. Changes the pose.
+static func settle(pose: Joints, time: float, hard: float) -> void:
+	if time > SETTLES: return
+	var left := exp(-time * 5.0) * (1.0 - smooth(SETTLES * 0.6, SETTLES, time)) * hard
+	var swing := sin(time * 10.0) * left
+	var late := sin(time * 10.0 - 0.9) * left
+	pose.lean += swing * 0.09
+	pose.chest_lean += late * 0.13
+	pose.nod -= (swing * 0.09 + late * 0.13) * 0.6
+	pose.rise -= maxf(0.0, swing) * 0.03
+	pose.tail_lift -= late * 0.25
+	# Only arms that hang
+	pose.left_arm_swing -= late * 0.55 * maxf(0.0, 1.0 - pose.left_elbow)
+	pose.right_arm_swing -= late * 0.4 * maxf(0.0, 1.0 - pose.right_elbow)
+	pose.left_elbow += left * 0.35
+	pose.right_elbow += left * 0.35
 
 
 ## A burning tail comes before anything else: paws flapping, and hopping from one foot to the other.
@@ -1101,10 +792,20 @@ static func beats_until(time: float) -> int:
 	return floori(((time - PADDLE_BEHIND) * PADDLE_STRUGGLES) / PI + 0.5)
 
 
+## How far up arms are over a swim ring at most while its owner walks, in radians, and how much of their swing is left.
+const OVER_RING := 1.3
+const OVER_RING_SWINGS := 0.5
+
 ## Paws resting on the ring around its belly, or paddling beside it. Changes the pose.
-static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: float) -> void:
+static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: float, walks := false) -> void:
 	pose.left_arm = maxf(pose.left_arm, 1.05)
 	pose.right_arm = maxf(pose.right_arm, 1.05)
+	# There's little room for them to swing
+	if walks:
+		pose.left_arm = minf(pose.left_arm, OVER_RING)
+		pose.right_arm = minf(pose.right_arm, OVER_RING)
+		pose.left_arm_swing *= OVER_RING_SWINGS
+		pose.right_arm_swing *= OVER_RING_SWINGS
 	if not paddles:
 		return
 	var stroke := minf(1.0, speed / 2.0)
@@ -1112,6 +813,10 @@ static func arms_over_ring(pose: Joints, paddles: bool, paddling: float, speed: 
 	pose.left_arm = pose.right_arm
 	pose.left_arm_swing = -0.25 + sin(paddling * PADDLE_SWIMS) * 0.55 * stroke
 	pose.right_arm_swing = -0.25 - sin(paddling * PADDLE_SWIMS) * 0.55 * stroke
+	pose.left_elbow = (0.45 + sin(paddling * PADDLE_SWIMS - 1.1) * 0.35) * stroke
+	pose.right_elbow = (0.45 - sin(paddling * PADDLE_SWIMS - 1.1) * 0.35) * stroke
+	pose.left_elbow_way = 0.0
+	pose.right_elbow_way = 0.0
 
 
 ## Back on the ground after a real jump, `time` seconds ago, for whoever stays there. `hard` is from 0 to 1 how far it fell, and
@@ -1121,6 +826,7 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 	if time > over: return
 	var down := smooth(0.0, 0.07, time) * (1.0 - smooth(over * 0.25, over, time))
 	pose.squash -= down * (0.02 + hard * 0.03)
+	pose.rise -= down * (0.02 + hard * 0.015)
 	# Out of whatever they were folded to
 	pose.left_elbow = lerpf(pose.left_elbow, 0.35, down)
 	pose.right_elbow = lerpf(pose.right_elbow, 0.35, down)
@@ -1147,6 +853,10 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 		pose.right_arm = lerpf(pose.right_arm, 1.5, down)
 		pose.left_arm_swing += wobble * 0.9
 		pose.right_arm_swing -= wobble * 0.9
+		pose.left_elbow += sin(time * 16.0 - 1.0) * 0.3 * down
+		pose.right_elbow -= sin(time * 16.0 - 1.0) * 0.3 * down
+		pose.left_toes += wobble * 0.3
+		pose.right_toes += wobble * 0.3
 	else:
 		# One paw on the ground, as a hero would
 		pose.lean += down * 0.86
@@ -1177,11 +887,23 @@ static func swim(pose: Joints, time: float, speed: float) -> void:
 	pose.sway = sin(time * 1.4) * 0.05
 
 
-## Its legs while a floatie carries it, up to a `stroke` of 1 as fast as it swims.
+## Its legs while a floatie carries it, up to a `stroke` of 1 as fast as it swims: knees after hips, and toes last.
 static func kick(pose: Joints, time: float, stroke: float) -> void:
-	var goes := sin(time * (2.4 + stroke * 9.0)) * (0.22 + stroke * 0.3)
-	pose.left_leg = 0.15 + stroke * 0.55 + goes
-	pose.right_leg = 0.15 + stroke * 0.55 - goes
+	var beat := time * (2.4 + stroke * 9.0)
+	var goes := sin(beat) * (0.22 + stroke * 0.26)
+	var late := sin(beat - 1.1)
+	pose.left_leg = 0.1 + stroke * 0.45 + goes
+	pose.right_leg = 0.1 + stroke * 0.45 - goes
+	pose.left_knee = 0.3 + late * 0.25
+	pose.right_knee = 0.3 - late * 0.25
+	pose.left_toes = -0.25 + sin(beat - 1.9) * 0.2
+	pose.right_toes = -0.25 - sin(beat - 1.9) * 0.2
+	# Nothing of a step is left
+	pose.left_lift = 0.0
+	pose.right_lift = 0.0
+	pose.left_leg_out = 0.0
+	pose.right_leg_out = 0.0
+	pose.rise = 0.0
 
 
 ## From 0 to 1 between two moments, slowly at first and in the end.
@@ -1237,202 +959,6 @@ static func struggle(pose: Joints, time: float) -> void:
 	pose.stretch = strength * 0.5 + last * 0.9
 	pose.tail_lift = 0.15
 	pose.tail_wag = sin(time * 9.0) * 0.5 * strength
-
-
-## Legs and tail that trail behind a body that lies in the air.
-static func trail(pose: Joints, time: float) -> void:
-	pose.loose = 1.0
-	pose.bell_tuck = 0.6
-	pose.hop = sin(time * 2.1) * 0.03
-	pose.tail_curl = 0.0
-	pose.tail_wag = pose.tail_curl
-	pose.tail_flat = 0.4
-	pose.tail_lift = -0.3 + sin(time * 5.0) * 0.04
-	pose.tail_swing = sin(time * 2.6) * 0.12
-	pose.tail_tip = sin(time * 2.6 - 1.2) * 0.45
-
-
-## Up and down a little, with its legs dangling.
-static func drift(pose: Joints, time: float) -> void:
-	pose.loose = 1.0
-	pose.hop = 0.04 + sin(time * 1.9) * 0.055
-	pose.sway = sin(time * 1.2) * 0.05
-	pose.tail_curl = 0.0
-	pose.tail_wag = pose.tail_curl
-	pose.tail_lift = 0.04 + sin(time * 1.9 - 1.0) * 0.1
-	pose.tail_swing = sin(time * 1.3) * 0.16
-	pose.tail_tip = sin(time * 1.3 - 1.0) * 0.4
-
-
-# Treading the air, with its paws out to the sides
-static func _hovering_1(pose: Joints, time: float, _effort: float) -> void:
-	drift(pose, time)
-	var paddle := sin(time * 3.4)
-	pose.lean = 0.1
-	pose.nod = -0.08
-	pose.left_leg = 0.12 + paddle * 0.38
-	pose.right_leg = 0.12 - paddle * 0.38
-	pose.right_arm = 1.15 + sin(time * 1.9 + 0.8) * 0.25
-	pose.left_arm = pose.right_arm
-	pose.left_arm_swing = 0.1 - paddle * 0.2
-	pose.right_arm_swing = 0.1 + paddle * 0.2
-
-
-# Lying back as if in a hammock, with one foot swinging
-static func _hovering_2(pose: Joints, time: float, _effort: float) -> void:
-	drift(pose, time)
-	pose.lean = -0.95
-	pose.nod = 0.62
-	pose.right_arm = 0.3
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = -0.75
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.left_leg = -0.5
-	pose.right_leg = -0.15 + sin(time * 2.4) * 0.28
-	pose.tail_lift = -0.5
-
-
-# Sitting on nothing, legs crossed, paws on its knees
-static func _hovering_3(pose: Joints, time: float, _effort: float) -> void:
-	drift(pose, time)
-	pose.lean = -0.05
-	pose.right_leg = -1.3
-	pose.left_leg = pose.right_leg
-	pose.leg_spread = 0.42
-	pose.right_arm = 0.75
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = -0.45
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.tilt = sin(time * 0.95) * 0.08
-
-
-# Arms out like a plane, wobbling a bit
-static func _flying_1(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	var wobble := sin(time * 1.7)
-	pose.lean = 1.12
-	pose.nod = -1.02
-	pose.left_arm = 1.5 + wobble * 0.16
-	pose.right_arm = 1.5 - wobble * 0.16
-	pose.right_arm_swing = 0.12
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.roll = wobble * 0.12
-	var kick := sin(time * 5.2) * 0.14
-	pose.left_leg = 0.12 + kick
-	pose.right_leg = 0.12 - kick
-	pose.leg_spread = 0.1
-
-
-# Swimming through the air like a frog
-static func _flying_2(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	var stroke := fmod((time * 0.85), 1.0)
-	# Out and back with a push, then slowly to the front again
-	var push := (1.0 - cos((stroke / 0.4) * PI)) / 2.0 if stroke < 0.4 else (1.0 + cos(((stroke - 0.4) / 0.6) * PI)) / 2.0
-	pose.lean = 1.08 + push * 0.08
-	pose.nod = -1.0 + push * 0.06
-	pose.right_arm = 0.55 + sin(push * PI) * 0.85
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = -1.75 + push * 1.85
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_leg = 0.15 - (1.0 - push) * 0.75
-	pose.left_leg = pose.right_leg
-	pose.leg_spread = 0.12 + (1.0 - push) * 0.35
-	pose.surge = sin(time * 0.85 * PI * 2.0 - 0.9) * 0.09
-	pose.squash = (push - 0.5) * 0.06
-
-
-# Doggy-paddling
-static func _flying_3(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	var paddle := time * 7.0
-	pose.lean = 0.92
-	pose.nod = -0.86
-	pose.right_arm = 0.5
-	pose.left_arm = pose.right_arm
-	pose.left_arm_swing = -1.0 + sin(paddle) * 0.6
-	pose.right_arm_swing = -1.0 - sin(paddle) * 0.6
-	pose.left_leg = 0.05 - sin(paddle) * 0.4
-	pose.right_leg = 0.05 + sin(paddle) * 0.4
-	pose.chest_twist = sin(paddle) * 0.1
-
-
-# One paw ahead, off to save the day
-static func _soaring_1(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	pose.lean = 1.36
-	pose.nod = -1.22
-	# Beside its head, which would hide it otherwise
-	pose.left_arm = 2.3 + sin(time * 9.0) * 0.03
-	pose.left_arm_swing = -0.35
-	pose.stretch = 0.55
-	pose.right_arm = 0.42
-	pose.right_arm_swing = 0.3
-	pose.left_leg = 0.05 + sin(time * 11.0) * 0.05
-	pose.right_leg = -0.12 - sin(time * 11.0) * 0.05
-	pose.chest_twist = -0.16
-	pose.tail_lift -= 0.12
-	pose.tail_shake = 0.03
-
-
-# Both paws ahead
-static func _soaring_2(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	pose.lean = 1.38
-	pose.nod = -1.24
-	pose.left_arm = 2.25 + sin(time * 9.0) * 0.03
-	pose.right_arm = 2.25 + sin(time * 9.0 + 1.0) * 0.03
-	pose.right_arm_swing = -0.35
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.stretch = 0.55
-	pose.left_leg = 0.08 + sin(time * 11.0) * 0.05
-	pose.right_leg = 0.08 - sin(time * 11.0) * 0.05
-	pose.tail_lift -= 0.12
-	pose.tail_shake = 0.03
-
-
-# Arms swept back like a jet
-static func _soaring_3(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	pose.lean = 1.38
-	pose.nod = -1.24
-	pose.right_arm = 0.85 + sin(time * 8.0) * 0.03
-	pose.left_arm = pose.right_arm
-	pose.right_arm_swing = 0.55
-	pose.left_arm_swing = pose.right_arm_swing
-	pose.right_leg = 0.08 + sin(time * 11.0) * 0.04
-	pose.left_leg = pose.right_leg
-	pose.tail_lift -= 0.12
-	pose.tail_shake = 0.03
-
-
-static func _falling_1(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	pose.lean = 1.2
-	pose.nod = -1.0
-	pose.left_arm = 1.75 + sin(time * 13.0) * 0.12
-	pose.right_arm = 1.75 + sin(time * 13.0 + 2.0) * 0.12
-	pose.left_arm_swing = 0.5 + sin(time * 10.0) * 0.1
-	pose.right_arm_swing = 0.5 - sin(time * 10.0) * 0.1
-	pose.left_leg = 0.45 + sin(time * 12.0) * 0.12
-	pose.right_leg = 0.45 + sin(time * 12.0 + 2.0) * 0.12
-	pose.leg_spread = 0.5
-	pose.tail_shake = 0.08
-
-
-# On its back, with everything up in the air
-static func _falling_2(pose: Joints, time: float, _effort: float) -> void:
-	trail(pose, time)
-	pose.lean = -1.15
-	pose.nod = 0.7
-	pose.left_arm = 1.2 + sin(time * 13.0) * 0.15
-	pose.right_arm = 1.2 + sin(time * 13.0 + 2.0) * 0.15
-	pose.left_arm_swing = -1.2 + sin(time * 10.0) * 0.15
-	pose.right_arm_swing = -1.2 - sin(time * 10.0) * 0.15
-	pose.left_leg = -0.9 + sin(time * 12.0) * 0.2
-	pose.right_leg = -0.9 + sin(time * 12.0 + 2.0) * 0.2
-	pose.leg_spread = 0.35
-	pose.tail_shake = 0.08
 
 
 ## Adds what a cat is doing to its pose, one part of the body after the other rather than all as one: moves start in the

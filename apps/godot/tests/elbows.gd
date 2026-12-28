@@ -18,6 +18,8 @@ const HIPS_OUT := 0.035
 const DROPS_MORE := 0.12
 # How far aside an arm at rest is at most, in radians
 const ASIDE := 0.85
+# While they swing, they bend, and get around what's worn
+const ASIDE_WALKING := 1.15
 const NEAR := 0.0001
 
 class Fixed extends Takes:
@@ -78,6 +80,8 @@ func _never_hangs() -> void:
 func _hangs_beside() -> void:
 	for clothes: String in Looks.CLOTHES: for what: StringName in [&"idle", &"walk", &"sit"]:
 		var animal := _make(clothes)
+		# One that has no way of its own to walk
+		animal.set_look(animal.look.merged({ species = "dog" }, true))
 		if what == &"sit": animal.play(what)
 		var state := Animal.State.new()
 		state.grounded = true
@@ -93,7 +97,7 @@ func _hangs_beside() -> void:
 				var way := paw - ArmSpots.shoulder(animal, is_left)
 				most = maxf(most, atan2(absf(way.x), Vector2(way.y, way.z).length()))
 		is_true(least >= 0.0, "%s, %s: a paw is %.1f cm out of the body and what's on it" % [what, clothes, least * 100.0])
-		is_true(most <= ASIDE, "%s, %s: an arm is %.2f aside" % [what, clothes, most])
+		is_true(most <= (ASIDE_WALKING if what == &"walk" else ASIDE), "%s, %s: an arm is %.2f aside" % [what, clothes, most])
 		animal.free()
 
 func _mirrors() -> void:

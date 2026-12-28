@@ -254,6 +254,18 @@ const LEGS_PUSH := Vector2(0.5, 1.4)
 ## What began this close to each other is the same, in seconds.
 const SAME_TAKE := 0.05
 const FOLDED := 0.5
+## How long it takes to change from one way to walk into another, in seconds, and how quickly feet get into step.
+const GAIT_CHANGES := 0.55
+const GAIT_CHANGES_ON_THE_WAY := 2.5
+const STEPS_CATCH_UP := 18.0
+## How far it leans into a curve for each m/s and radian a second, and how far ahead it looks into it, in radians.
+const BANKS := 0.012
+const BANKS_MOST := 0.2
+const LOOKS_AHEAD := 0.07
+const LOOKS_AHEAD_MOST := 0.35
+## Landing while it goes on, in seconds and metres.
+const LANDS_WALKING := 0.28
+const LANDS_DEEP := 0.03
 ## And an arm that's folded less than this still hangs like a straight one, the more so the less it is.
 const HANGS_UNTIL := 0.3
 ## In thick clothes elbows stay bent this far, in radians, if that's how far they are folded.
@@ -342,6 +354,8 @@ class State:
 	var moment := -1.0
 	## The way the camera looks from, in radians around y.
 	var view := 0.0
+	## The walk it's on, or was on until it stopped.
+	var outing := Outing.new([])
 
 signal snow_off
 
@@ -482,6 +496,19 @@ var _time := float(_seed)
 ## Whether it closes its eyes now and then, which it doesn't for pictures.
 var blinks := true
 var _stride := 0.0
+## How it walks now, how it did before, and how much of that is left, from 1 to 0.
+var _gait := Callable()
+var _gait_before := Callable()
+var _gait_changes := 0.0
+var _gait_seconds := GAIT_CHANGES
+var _gait_outing: Outing
+var _gait_pose := Joints.new()
+## How far its legs still are from where its steps have them.
+var _steps_off := Joints.new()
+var _steps_anew := true
+## How long ago it stopped, in seconds, and how fast it was, from 0 to 1.
+var _stopped := INF
+var _stopped_from := 0.0
 ## How far beside its nose what it looks at is, as far as its head goes, in radians to its left.
 var _glance := 0.0
 ## How far its chest and its head are turned to what has its attention: around, around, down and ahead.
@@ -498,6 +525,8 @@ var _tilt_before := 0.0
 var _nod_before := 0.0
 var _turning := 0.0
 var _rising := 0.0
+## The same, but calmer.
+var _rises := 0.0
 ## Seconds since it last burned itself, there was a paw on its head, and one on its way, and where that comes from.
 var _hurt := INF
 var _patted := INF
@@ -1143,6 +1172,7 @@ func update(state: State, seconds: float) -> void:
 	_offered += seconds
 	_between += seconds
 	_landed += seconds
+	_stopped += seconds
 	# It starts over on the ground, not in the air
 	_under = _under + seconds if state.sinking else 0.0
 	var lands := state.grounded and _airborne > SHORT_FALL
@@ -1170,12 +1200,19 @@ func update(state: State, seconds: float) -> void:
 	_glance = 0.0
 	var target := _pose(state, seconds)
 	# Changes are smooth by themselves
-	var pace := -90.0 if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (-30.0 if _change else -14.0)
+	var steps := _gait.is_valid()
+	var pace := -90.0 if (not wet.is_dry and shaking() > 0.0) or (snow.is_there and snow.shaking() > 0.0) else (-30.0 if _change or steps else -14.0)
 	var share := 1.0 - exp(pace * seconds)
 	# Whole turns are over at once, and not turned back
 	if absf(target.twist - pose.twist) > PI: pose.twist += roundf((target.twist - pose.twist) / TAU) * TAU
 	# Looking around is calmer than everything else
 	pose.blend(target, share, share if _change else 1.0 - exp(-6.0 * seconds))
+	# Feet would slide if they were late
+	if steps:
+		if _steps_anew: _steps_off.legs_between(target, pose)
+		pose.legs_beside(target, _steps_off)
+		_steps_off.legs_fade(exp(-STEPS_CATCH_UP * seconds))
+	_steps_anew = not steps
 	_apply()
 	if pose.rest >= 0.01: _settle(state.ground if state.is_on_ground else Vector3.UP)
 	_find_places()
@@ -1298,6 +1335,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		if action == &"idle": set_name = Fidgets.standing(state.place)
 		elif action == &"sit": set_name = Fidgets.sitting(state.place)
 		elif walking and not does and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
+	if set_name == &"walk" or set_name == &"run": set_name = Gaits.of(set_name, look.species)
 	var style := 0
 	var side := 1
 	if action == &"dance" and _choreography:
@@ -1306,7 +1344,8 @@ func _pose(state: State, seconds: float) -> Joints:
 		side = _choreography.side
 	elif action == &"hug" and _hug: style = _hug.seed_ % (Poses.POSES[&"hug"] as Array).size()
 	else:
-		_takes.update(set_name, _seed, _time, count if does else _jumped)
+		if not does and (walking or action == &"fly" or action == &"soar"): _takes.go(set_name, state.outing)
+		else: _takes.update(set_name, _seed, _time, count if does else _jumped)
 		style = _takes.style
 		side = _takes.side
 	# Pats with the paw on that side, and does what takes only one with the one that's free
@@ -1346,16 +1385,22 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_burning(): to.tail_shake = 0.26
 	elif _hurt < HURT_SECONDS: to.tail_shake = 0.08
 	if walking:
-		_stride += seconds * (5.0 + speed * 1.7)
+		_stride += seconds * Stride.pace(speed)
 		var effort := minf(1.0, speed / RUN_SPEED)
 		_takes.wag(gait, to, _seed, _time, _stride, effort)
-		take.call(to, _stride, effort)
+		_walk(take, to, state.outing, effort, seconds)
 		_feet.update(to.hop)
 		feet_together = to.left_leg == to.right_leg
 	else:
 		# Every stop makes the next walk start with either foot
 		_stride = 0.0 if side > 0 else PI
-		if not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
+		if _gait.is_valid():
+			_gait = Callable()
+			_gait_changes = 0.0
+			_stopped = 0.0
+			_stopped_from = minf(1.0, _usual_speed / RUN_SPEED)
+		if action == &"jump": take.call(to, _airborne, clampf(_rises / Airs.RISES, -1.0, 1.0))
+		elif not does: take.call(to, _takes.since if action == &"idle" else _time, 0.0)
 	if does: Poses.perform(take, to, _takes.since if does == &"sit" else emote_seconds)
 	if does == &"sit" and state.dangling: Poses.dangle(to, _time)
 	if does == &"pat":
@@ -1367,12 +1412,22 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.sway += down * 0.9 * to.right_reach
 		to.chest_sway += down * 1.1 * to.right_reach
 		to.tilt += down * 0.6 * to.right_reach
-	if not does and still and absf(_turning) > 0.4: Poses.shuffle(to, _time, minf(absf(_turning) / 2.0 - 0.2, 1.0))
+	if not does and still and absf(_turning) > 0.4: Poses.shuffle(to, _time, _turning, minf(absf(_turning) / 2.0 - 0.2, 1.0))
+	if walking:
+		# Into the curve, with its head first
+		var into := clampf(_turning * speed * BANKS, -BANKS_MOST, BANKS_MOST)
+		to.sway -= into
+		to.chest_sway -= into * 0.5
+		to.tilt += into * 0.9
+		to.look_turn += clampf(_turning * LOOKS_AHEAD, -LOOKS_AHEAD_MOST, LOOKS_AHEAD_MOST)
+		# Whoever lands and goes on takes it with their knees
+		if _landed < LANDS_WALKING: to.rise -= sin(_landed / LANDS_WALKING * PI) * LANDS_DEEP
+	elif still and not does and _stopped < Poses.SETTLES and not state.floating: Poses.settle(to, _stopped, _stopped_from)
 	# Into it to get going, and back to stop
 	if not does and state.grounded: to.lean += clampf((speed - _usual_speed) * 0.05, -0.24, 0.12)
 	if still and not does and _landed < Poses.LANDS + Poses.LANDS_HARD: Poses.land(to, _landed, _fell, Rounds.chance_of([_seed, _jumped, "lands"]))
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
-	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed)
+	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed, walking and not state.floating)
 	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
 	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if state.sinking: Poses.struggle(to, _under)
@@ -1413,7 +1468,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	elif _bowed: Poses.enjoy(to, _time, _patted_from, smoothstep(0.0, 1.0, _bowed))
 	if state.flies and not does: wings.steer(to)
 	if set_name != _way_name or style != _way_style or side != _way_side:
-		_change = Change.new(pose, _action, action)
+		# From one way to walk into another it just goes on, see `_walk`
+		if not walking or _action != &"walk" and _action != &"run" or does: _change = Change.new(pose, _action, action)
 		_action = action
 		_way_name = set_name
 		_way_style = style
@@ -1425,6 +1481,28 @@ func _pose(state: State, seconds: float) -> Joints:
 	var next := _change.update(to, seconds)
 	if _change.progress >= 1.0: _change = null
 	return next
+
+
+## A moment of a walk or run. When someone changes how they do that, it's both ways for a while, more and more the new one: all of them
+## have the same steps. Changes the pose.
+func _walk(take: Callable, to: Joints, outing: Outing, effort: float, seconds: float) -> void:
+	if take != _gait:
+		if _gait.is_valid():
+			# Whatever is in between two of them right now is lost, so feet get there from where they are
+			if _gait_changes: _steps_anew = true
+			_gait_before = _gait
+			_gait_changes = 1.0
+			# Nobody has to notice what only changes for a change
+			_gait_seconds = GAIT_CHANGES_ON_THE_WAY if outing != _gait_outing and outing.goes_on() else GAIT_CHANGES
+		_gait = take
+	_gait_outing = outing
+	if _gait_changes: _gait_pose.copy(to)
+	take.call(to, _stride, effort)
+	if not _gait_changes: return
+	_gait_before.call(_gait_pose, _stride, effort)
+	var share := smoothstep(0.0, 1.0, _gait_changes)
+	to.blend(_gait_pose, share, share)
+	_gait_changes = maxf(0.0, _gait_changes - seconds / _gait_seconds)
 
 
 ## What it does in the air.
@@ -2168,6 +2246,7 @@ func _swing_tail(state: State, seconds: float) -> void:
 	_yaw_before = yaw
 	_height_before = height
 	_turning += (turning - _turning) * (1.0 - exp(-12.0 * seconds))
+	_rises += (_rising - _rises) * (1.0 - exp(-12.0 * seconds))
 	# As it feels it: from ahead, behind or a side
 	if in_wind != 1.0 or state.sheltered or state.sinking: _feel_shelter(state, seconds)
 	var breeze := Wind.at(position).rotated(rotation.y) * in_wind if Wind.strength and in_wind else Vector2.ZERO
