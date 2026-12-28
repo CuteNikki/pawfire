@@ -15,6 +15,15 @@ const HIGH := 2.0
 const EARS := 22
 const TAIL := 7
 const BEHIND_TAIL := 11
+# The two halves of each arm in the shapes
+const LEFT_ARM: Array[int] = [14, 16]
+const RIGHT_ARM: Array[int] = [17, 19]
+# Where an arm hangs beside a body, and how much of it is within its sleeve, from low to high and to the front and back, in metres
+const BESIDE := [0.17, 0.31]
+const ALONG_ARM := [-0.18, -0.06]
+const AROUND := 0.02
+# How well it's known how far something stands off
+const RIGHT := 0.003
 # Where a tail comes out of any clothes
 const TAIL_OUT := -0.14
 
@@ -32,10 +41,56 @@ func run() -> void:
 		for level in LEVELS:
 			for clothes: String in Looks.CLOTHES: if clothes != "none": fits_under("%s-body-%d" % [species, level], clothes)
 			for hat: String in Looks.HATS: if CharacterShapes.covers(hat): fits_under("%s-covered-%d" % [species, level], hat)
+	mouths()
 	joins()
 	sits()
 	ears()
 	names()
+	beside()
+
+# Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
+func mouths() -> void:
+	var picture: Image = (load("res://made/characters/faces.res") as Texture2D).get_image()
+	if picture.is_compressed(): picture.decompress()
+	var size := FaceCells.CELL / FaceCells.SMALL
+	var columns := FaceCells.COLUMNS * FaceCells.SMALL
+	var taken: Dictionary[int, String] = {}
+	for kind in Looks.MOUTHS:
+		for species: String in ["cat", "mouse"]:
+			for shape in FaceCells.OWN_MOUTHS + FaceCells.PLAIN_MOUTHS:
+				var cell := FaceCells.mouth(shape, kind, species)
+				var what := "%s of a %s with %s" % [shape, species, kind]
+				if shape in FaceCells.OWN_MOUTHS and species == "cat":
+					is_true(cell not in taken, "%s looks like %s" % [what, taken.get(cell, "")])
+					taken[cell] = what
+				var one := picture.get_region(Rect2i(Vector2i(cell % columns, cell / columns) * size, size))
+				var used := one.get_used_rect()
+				is_true(used.has_area() and Rect2i(Vector2i.ZERO, size).grow(-1).encloses(used), "%s isn't within its cell: %s" % [what, used])
+				if species == "cat": is_drawn(one, what, 2 if kind == "pout" and shape == "smile" else 1)
+				# The line down from a nose ends there, so it has to come up to it
+				if kind not in ["smile", "underbite"]:
+					var end := floori((0.5 - (-18.4 - FaceCells.MOUTH_AT.y) / FaceCells.MOUTH_SPAN.y) * size.y)
+					is_true(range(end + 1).any(func(y: int) -> bool: return one.get_pixel(size.x / 2, y).a > 0.5), "%s hangs below its nose" % what)
+
+# A line goes around all that's colored, and it's all in one piece, or as many as there are
+func is_drawn(one: Image, what: String, pieces: int) -> void:
+	var size := one.get_size()
+	var solid: Dictionary[Vector2i, bool] = {}
+	for y in size.y: for x in size.x: if one.get_pixel(x, y).a > 0.5: solid[Vector2i(x, y)] = true
+	var open := 0
+	for spot in solid:
+		if one.get_pixelv(spot).b > 0.5: continue
+		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: if spot + way not in solid: open += 1
+	is_equal(open, 0, "%s has a gap in its line" % what)
+	var found := 0
+	while solid:
+		found += 1
+		var next: Array[Vector2i] = [solid.keys()[0]]
+		solid.erase(next[0])
+		while next:
+			var spot: Vector2i = next.pop_back()
+			for y in range(-1, 2): for x in range(-1, 2): if solid.erase(spot + Vector2i(x, y)): next.append(spot + Vector2i(x, y))
+	is_equal(found, pieces, "pieces of %s" % what)
 
 func wearing(what: Dictionary) -> Dictionary:
 	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true)
@@ -184,3 +239,38 @@ func names() -> void:
 			var gap := Avatar.LABEL_HEIGHT + taller - Animal.HEAD_AT.y - top_of(hat, species)
 			is_true(gap > NAME_GAP, "the name of a %s is %.3f above its %s" % [species, gap, hat])
 			is_true(taller >= 0.0 and taller < 0.4, "%s makes a %s %.3f taller" % [hat, species, taller])
+
+# How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
+func beside() -> void:
+	for clothes: String in Looks.CLOTHES:
+		var off: Dictionary = CharacterShapes.info.besideArm[clothes]
+		var measured := { body = 0.0, sleeve = 0.0 }
+		if clothes != "none":
+			measured.body = stands_off("clothes-%s-0" % clothes, false, BESIDE)
+			measured.sleeve = stands_off("clothes-%s-0" % clothes, true, ALONG_ARM)
+		for what: String in measured: is_true(absf(measured[what] - off[what]) < RIGHT, "the %s of %s stands off by %.4f and not %.4f" % [what, clothes, measured[what], off[what]])
+
+# At most, to the side, and for an arm on the side that faces the body
+func stands_off(name: String, is_arm: bool, heights: Array) -> float:
+	var cloth := solid(known[name], is_arm)
+	if not cloth: return 0.0
+	var fur := solid(known["cat-body-0"], is_arm)
+	var side := Vector3.LEFT if is_arm else Vector3.RIGHT
+	var most := 0.0
+	for up in 12: for along in 7:
+		var from := Vector3(0.0, lerpf(heights[0], heights[1], up / 11.0), lerpf(-AROUND, AROUND, along / 6.0)) + side
+		var on := cloth.intersect_ray(from, -side)
+		var below := fur.intersect_ray(from, -side)
+		if on and below: most = maxf(most, (on.position - below.position).dot(side))
+	return most
+
+# Only an arm of it, which is around the middle there, or only all the rest
+func solid(part: CharacterPart, is_arm: bool) -> TriangleMesh:
+	var faces := PackedVector3Array()
+	for i in range(0, part.index.size(), 3):
+		var joint := part.joints[part.index[i] * JOINTS]
+		if joint in LEFT_ARM if is_arm else joint not in LEFT_ARM + RIGHT_ARM: for k in 3: faces.append(part.positions[part.index[i + k]])
+	if not faces: return null
+	var shape := TriangleMesh.new()
+	shape.create_from_faces(faces)
+	return shape

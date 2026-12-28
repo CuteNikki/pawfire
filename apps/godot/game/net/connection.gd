@@ -62,7 +62,8 @@ func send(event: Dictionary) -> void:
 func greet() -> void:
 	var event: Dictionary = hello.call(was_welcomed)
 	var both: Array[Dictionary] = [event]
-	if event.look.hat in Looks.NEW_HATS: both.insert(1 if event.type == "join" else 0, event.merged({ look = Looks.older_look(event.look) }, true))
+	var older := event.merged({ look = Looks.older_look(event.look) }, true)
+	if older.look != event.look: both.insert(1 if event.type == "join" else 0, older)
 	for one in both: send(one)
 	if event.type == "join": patience_ends_at = ServerClock.here() + ANSWERS_WITHIN
 

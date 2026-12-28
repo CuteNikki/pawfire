@@ -15,10 +15,12 @@ var look: Dictionary
 
 func run() -> void:
 	listener.listen(PORT, "127.0.0.1")
-	look = Looks.random_look(PawRandom.new(7).next).merged({ hat = "witch", glasses = "stars" }, true)
+	look = Looks.random_look(PawRandom.new(7).next).merged({ hat = "tiara", mouth = "fangs", glasses = "stars" }, true)
 	var bare := Looks.older_look(look)
-	is_equal(bare, look.merged({ hat = "none" }, true), "only the hat is what older servers don't let in")
+	is_equal(bare, look.merged({ hat = "none", mouth = "fang" }, true), "only the hat and the mouth are what older servers don't let in")
 	is_equal(Looks.older_look(bare), bare, "and they know the rest")
+	for mouth in Looks.MOUTHS: is_true(Looks.older_look(look.merged({ mouth = mouth }, true)).mouth in ["cat", "smile", "fang", "smirk", "tiny", "tongue"], "they know a mouth like " + mouth)
+	for hat in Looks.HATS: is_true(Looks.older_look(look.merged({ hat = hat }, true)).hat in ["none", "beanie", "straw", "frog", "mushroom", "flowers", "santa"], "and a hat for " + hat)
 
 	await come("join", look)
 	is_equal(told.map(func(event: Dictionary) -> Dictionary: return event.look), [look, bare], "the first one who joins counts")
@@ -30,7 +32,7 @@ func run() -> void:
 	is_equal(heard[0].players[1].look, before.merged(Looks.LATER).merged({ species = "cat", neck = "none" }, true), "and one that can be drawn")
 	connection.send({ type = "look", look = look })
 	await until(func() -> bool: return told.size() == 3, "a new look")
-	is_equal(told[-1].look, bare, "without a hat that it doesn't know")
+	is_equal(told[-1].look, bare, "without what it doesn't know")
 	say({ type = "look", id = "a", look = before })
 	say({ type = "party", party = { members = [{ look = before }] }, invites = [], news = { look = null } })
 	await until(func() -> bool: return heard.size() == 3, "more news")

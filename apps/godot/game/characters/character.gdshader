@@ -212,7 +212,8 @@ vec3 arm_color(vec3 p, float aside) {
 }
 
 // The same numbers as in `face_cells.gd`
-const vec2 CELLS = vec2(10.0, 9.0);
+const vec2 CELLS = vec2(10.0, 7.0);
+const vec2 SMALL_CELLS = CELLS * 2.0;
 const vec2 EYE_SPAN = vec2(52.0, 39.76);
 const vec2 MOUTH_SPAN = vec2(30.0, 22.94);
 const vec2 CHEEK_SPAN = vec2(60.0, 45.88);
@@ -226,12 +227,14 @@ const vec3 WET = vec3(0.83137, 0.94510, 1.0);
 const vec3 TEAR = vec3(0.74902, 0.90980, 1.0);
 
 // How much of each of its colors is in a spot of a cell, this many degrees from its middle
-vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
+vec4 cell_of(vec2 cells, int number, vec2 at, vec2 span, vec2 dx, vec2 dy) {
 	vec2 place = vec2(at.x, -at.y) / span;
 	if (number < 0 || abs(place.x) > 0.49 || abs(place.y) > 0.49) return vec4(0.0);
-	vec2 size = 1.0 / (span * CELLS);
-	return textureGrad(faces, (vec2(float(number % 10), float(number / 10)) + 0.5 + place) / CELLS, dx * size, dy * size);
+	vec2 size = 1.0 / (span * cells);
+	int columns = int(cells.x);
+	return textureGrad(faces, (vec2(float(number % columns), float(number / columns)) + 0.5 + place) / cells, dx * size, dy * size);
 }
+vec4 cell(int number, vec2 at, vec2 span, vec2 dx, vec2 dy) { return cell_of(CELLS, number, at, span, dx, dy); }
 // Lays the colors of a cell over the fur: those of its red, green and blue, and of what is none of them
 void lay(inout vec3 fur, vec4 parts, vec3 red, vec3 green, vec3 blue, vec3 black) {
 	if (parts.a < 0.004) return;
@@ -298,7 +301,7 @@ vec3 head_color(vec3 ear) {
 			fur = mix(fur, linear(TEAR), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(36.2, -17.6), vec2(2.5, 3.4))));
 			fur = mix(fur, linear(WHITE), 1.0 - smoothstep(-soft, soft, oval(half_way - vec2(35.6, -16.8), vec2(0.9, 1.1))));
 		}
-		lay(fur, cell(mouth_cell, angles - vec2(0.0, -24.0), MOUTH_SPAN, dx, dy), MOUTH, TONGUE, mouth_line, WHITE);
+		lay(fur, cell_of(SMALL_CELLS, mouth_cell, angles - vec2(0.0, -24.0), MOUTH_SPAN, dx, dy), MOUTH, TONGUE, mouth_line, WHITE);
 		// As thick for everyone, however big their nose
 		if (nose_line) fur = mix(fur, linear(mouth_line), 1.0 - smoothstep(-soft, soft, max(abs(angles.x) - 1.0, abs(angles.y + 16.7) - 1.7)));
 		vec2 grown = (angles - vec2(0.0, -15.8)) / nose.yz - vec2(0.0, 1.8);
