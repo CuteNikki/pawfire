@@ -41,7 +41,7 @@ func _load() -> void:
 		_again_at = now + AGAIN
 		var document: JavaScriptObject = _window.document
 		var script: JavaScriptObject = document.createElement("script")
-		script.src = SCRIPT
+		script.src = BrowserPage.address_of(SCRIPT)
 		document.head.appendChild(script)
 	_voices = _window.pawfireVoices
 

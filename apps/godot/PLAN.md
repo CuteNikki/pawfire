@@ -13,7 +13,8 @@ Goal: everything Pawfire can do today, in Godot, for the browser, phones and Ste
 
 - `game/main.gd` is the whole game: `Session` (who plays, what the server says), `World` (`game/play`: what there is to see and do), `Soundscape` (sounds, voices) and `GameUi` (`game/ui`). `PawfireGame` does what the interface asks for, `SessionBridge` shows it what the session knows.
 - `bun tools/play.ts steps.ts` plays it in a hidden browser on a server of its own; `tools/bots.ts` fills the camp. `--frames` as an argument of the game says what each frame is spent on.
-- `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows.
+- `bun tools/serve.ts` lets others try it: http://localhost:5175/godot/, phones over https on port 5174. `export.sh` builds what it shows, with `tools/publish.ts` as the last step: everything but the page goes to `assets/`, named after its content, so browsers keep it. The preset "Web with tests" is for tools only.
+- After changes to shaders or Godot's version, `bun tools/play.ts tools/shaders/record.ts --release --cold` records again what browsers compile beforehand (7 minutes).
 - `tools/check.py game tests` says what doesn't parse. `tools/compare` compares rules and numbers with Pawfire's own, `tools/shot` compares pictures.
 
 ## Steps
@@ -33,7 +34,7 @@ Each one ends with something to play and compare next to Pawfire.
 
 ## Open
 
-- The browser version has to load more than Pawfire, which has 10 MB: measure again now that the old test is out.
+- The browser version loads 17.7 MB before the menu (11.0 of the game, 6.7 of the engine) and 10.9 MB more meanwhile, where Pawfire has 10 MB. An engine without what the game doesn't use would save the most now.
 - Voice: only those close by may get it. Done for Linux, on Windows with our own build of the plugin until its next release after v0.4.0 has NodotProject/godot-livekit#34 (merged 2026-12-27). No way for consoles yet.
 - Signing in with the program (`game/net/program_sign_in.gd`) needs the routes on Pawfire's branch `program-sign-in` on the live server.
 - Everything new in Pawfire has to come here too until this one takes over.

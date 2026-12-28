@@ -9,6 +9,7 @@ GODOT="$HOME/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64"
 bun tools/voice/build.ts build/web
 # And these, for the first picture to be there much sooner
 bun tools/shaders/build.ts build/web
+bun tools/publish.ts build/web
 # A program reads from its own file for as long as it runs, so whoever plays with it needs theirs to stay: each one has its own
 version=$(date +%m%d-%H%M%S)
 mkdir -p "build/programs/linux-$version" "build/programs/windows-$version"
