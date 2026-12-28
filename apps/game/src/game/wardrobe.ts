@@ -51,7 +51,7 @@ import { OUTLINE_WIDTH } from './toon';
  * body's own shape, a little bigger and cut off, so they bend along with it.
  */
 
-const { abs, atan2, hypot, max, min, sin } = Math;
+const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
 
 export interface HatShape {
   /** What it takes up, for whoever lands on it. */
@@ -414,6 +414,10 @@ const wide = (y: number, z = 1) =>
   0.022 + max(0, 0.32 - y) * (0.14 - 0.115 * THREE.MathUtils.smoothstep(z, -0.02, 0.11));
 const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, COLLAR);
 const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
+/** How far behind the neck the edge of its hood is. */
+const HOOD_BACK = 0.2;
+/** At the wrist. */
+const TURNED_UP = between(grow(ARM, 0.03), -0.18, -0.138, 0.018);
 /** A trouser leg, which lies on the foot in front instead of ending in it. */
 const trouserLeg = (by: number) =>
   mirrored(union(grow(SHIN, by), (x, y, z) => max(LEG(x, y, z) - by + 0.004, SHIN(x, y, z) - by - 0.024)));
@@ -485,20 +489,33 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     body: () => {
       const front: Field = (_, __, z) => 0.02 - z;
       const on = (by: number, ...only: Field[]) => sculptThing(keep(grow(RAINCOAT, by), ...only), 0.0105);
-      // Folded down around the neck, and open in front
+      // Folded down around the neck, up to the hood behind it, and open in front
       const collar = keep(
         grow(TORSO, 0.037),
         (_, y, z) => 0.452 - z * 0.1 - y,
         (_, y) => y - 0.502,
+        (_, __, z) => -0.05 - z,
         (x, y, z) => (z > 0 ? 0.004 + max(0, 0.485 - y) * 0.55 - abs(x) : -1),
       );
-      // The hood hangs down behind it: as wide as the neck, with a round tip, and open at the top
-      const hood = cut(
-        0.02,
-        join(0.05, ball([0, 0.41, -0.164], [0.125, 0.052, 0.062]), ball([0, 0.35, -0.182], [0.07, 0.07, 0.045])),
-        ball([0, 0.466, -0.176], [0.085, 0.032, 0.036]),
+      // The hood, folded back: its edge is a soft roll from one shoulder to the other, right behind the collar, and a bag hangs from it
+      const edge = Array.from({ length: 15 }, (_, i) => (i - 7) * 11).map((degrees): [spot: Vector, thick: number] => {
+        const [aside, back] = [sin((degrees * PI) / 180), cos((degrees * PI) / 180)];
+        return [[aside * 0.158, 0.483 - back * 0.011, -0.012 - back * HOOD_BACK], 0.02 + back * 0.014];
+      });
+      const roll = join(0.012, ...edge.slice(1).map(([to, thick], i) => stick(edge[i]![0], to, edge[i]![1], thick)));
+      const bag = cut(
+        0.012,
+        join(0.06, ball([0, 0.43, -0.164], [0.15, 0.066, 0.086]), ball([0, 0.385, -0.178], [0.075, 0.045, 0.064])),
+        // Open at the top
+        ball([0, 0.5, -0.15], [0.13, 0.05, 0.062]),
       );
-      const seam = [0.415, 0.385, 0.35, 0.32, 0.292].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
+      const hood = union(roll, bag);
+      // It's dark in there
+      const inside = new THREE.CircleGeometry(1, 16, 0, PI)
+        .rotateX(-PI / 2)
+        .scale(0.158, 1, HOOD_BACK)
+        .translate(0, 0.474, -0.012);
+      const seam = [0.43, 0.4, 0.37, 0.35].map((y) => onto(bag, new THREE.Vector3(0, y, -0.3), 0).at);
       const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
         piece(sculptThing(RAINCOAT), 'printed'),
@@ -513,14 +530,25 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
           LOW,
           HIGH,
         ),
-        piece(sculptThing(hood, 0.0115), 'dark'),
-        piece(thinLine(wire(seam, 0.0055), 1), 'printed'),
+        piece(sculptThing(bag, 0.0145), 'printed'),
+        piece(sculptThing(roll, 0.0135), 'dark'),
+        piece(thinLine(inside, 1), 'own', INK),
+        piece(thinLine(wire(seam, 0.0055, false, 6), 1), 'dark'),
+        rim(
+          hood,
+          keep(RAINCOAT, (_, y) => y - 0.47),
+          0.004,
+          [-0.24, 0.27, -0.28],
+          [0.24, 0.5, 0.02],
+          0.0125,
+        ),
         piece(thinLine(sculptThing(collar, 0.0105), 1), 'dark'),
         rim(
           collar,
           keep(TORSO, (_, y) => y - 0.495),
           0.034,
-          LOW,
+          // Not behind it, where the hood is
+          [LOW[0], LOW[1], -0.05],
           HIGH,
           0.0105,
         ),
@@ -543,8 +571,8 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     sleeve: () => [
       piece(sculptArm(RAINCOAT_SLEEVE), 'printed'),
       // Turned up at the wrist
-      piece(sculptArm(between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 'dark'),
-      wrist(union(RAINCOAT_SLEEVE, between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 0.019),
+      piece(sculptArm(TURNED_UP), 'dark'),
+      wrist(union(RAINCOAT_SLEEVE, TURNED_UP), 0.019),
     ],
   },
   overalls: {
