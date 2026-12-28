@@ -189,6 +189,8 @@ export type ClientEvent =
   | { type: 'get-up' }
   /** To know how long an answer takes, which is a `pong`. */
   | { type: 'ping' }
+  /** Says every now and then that their game goes on, which stands still in a browser's tab in the background. */
+  | { type: 'awake' }
   /** `at` is how many moves there were before that one, to know which position it's for. */
   | { type: 'play'; move: Move; at: number }
   | { type: 'give-up' }
@@ -484,6 +486,7 @@ export function readClientEvent(event: unknown): ClientEvent | null {
     case 'snowball':
     case 'get-up':
     case 'ping':
+    case 'awake':
     case 'give-up':
       return { type: event.type };
     case 'sit-down': {

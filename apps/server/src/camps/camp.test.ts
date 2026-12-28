@@ -115,6 +115,34 @@ test('everyone learns who dozes, also who comes later, and that they go on sitti
   expect(join('cleo')[0]).toMatchObject({ players: [{}, { id: 'ben', emote: 'sit', pose: { dozes: true } }, {}, {}] });
 });
 
+test('whoever is not heard of for long dozes, until they are again', () => {
+  const { camp, clock, join } = setup();
+  const anna = join('anna');
+  const seen = () => {
+    camp.goOn();
+    camp.sendMoves();
+    const last = anna.at(-1);
+    return last?.type === 'moves' ? last.moves.find(([number]) => number === 1)?.[1].dozes : undefined;
+  };
+  join('ben');
+  camp.handle('anna', { type: 'weather', change: 'clear' });
+  clock.now = 200_000;
+  // An older game never says that it goes on
+  expect(seen()).toBeUndefined();
+  camp.handle('ben', { type: 'awake' });
+  clock.now += 80_000;
+  expect(seen()).toBeUndefined();
+  clock.now += 11_000;
+  expect(seen()).toBe(true);
+  camp.handle('ben', { type: 'awake' });
+  expect(seen()).toBeUndefined();
+  expect(join('cleo')[0]).toMatchObject({ players: [{}, { pose: { grounded: true } }, {}] });
+  // Not in the middle of a dance
+  camp.handle('ben', { type: 'emote', emote: 'dance', seed: 1 });
+  clock.now += 100_000;
+  expect(seen()).toBeUndefined();
+});
+
 test('nobody is seen flying just because they say so', () => {
   const { camp, join } = setup();
   const anna = join('anna');

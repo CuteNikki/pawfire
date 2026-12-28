@@ -32,12 +32,14 @@ import {
   TOUCH_REACH,
   turnsAt,
   turnSeason,
+  weatherAt,
   type CampAbout,
   type CampDetails,
   type CampEdit,
   type CampRank,
   type ClientEvent,
   type Dance,
+  type Emote,
   type Food,
   type Look,
   type Player,
@@ -49,6 +51,7 @@ import {
   type SkyChange,
   type Snack,
   type Throw,
+  type Weather,
 } from '@campfire/shared';
 
 import type { Ping } from '../ping';
@@ -89,7 +92,18 @@ interface Member {
   /** Their snowballs that may still be in the air, and since when. */
   thrown: { ball: Throw; at: number }[];
   snow: RateLimit;
+  /** When their game last said anything, if it's one that keeps doing so. */
+  heardAt: number | null;
+  /** Whether they doze because of that, and not because their game said so. */
+  isAway: boolean;
 }
+
+/** Whoever hasn't been heard of for so long isn't looking at the game, in ms. */
+const AWAY = 90_000;
+/** What wakes everyone without a roof, and nobody here knows who has one. */
+const TOO_WET: readonly Weather[] = ['rain', 'storm', 'blizzard'];
+/** In what they can fall asleep, besides standing there. */
+const RESTS: readonly Emote[] = ['sit', 'lie', 'lieLeft', 'lieBack', 'lieRight'];
 
 /** How long fish take to bite, in ms. */
 const PATIENCE = [3500, 11_000] as const;
@@ -390,6 +404,8 @@ export class Camp {
       opensFor: null,
       thrown: [],
       snow: new RateLimit(SNOW.most, SNOW.window, now),
+      heardAt: null,
+      isAway: false,
     });
     send({
       type: 'welcome',
@@ -488,6 +504,8 @@ export class Camp {
     const member = this.members.get(id);
     if (!member) return;
     const { player } = member;
+    if (event.type === 'awake' || member.heardAt !== null) member.heardAt = this.now();
+    if (member.isAway) this.setAway(member, false);
 
     switch (event.type) {
       case 'move': {
@@ -650,12 +668,37 @@ export class Camp {
   /** Keeps the clock right, goes on to the next season once its day has come, and lets fires go out. */
   goOn() {
     this.burnDown();
+    this.findAway();
     this.games?.goOn();
     const { time, season } = this.sky;
     this.sky = turnSeason(correctSky(this.sky, this.time, this.today()), this.time, this.today());
     const { campTime, campSeason } = this.skyParts;
     if (campTime !== time) this.broadcast({ type: 'time', id: null, campTime, set: false });
     if (campSeason !== season) this.broadcast({ type: 'season', id: null, campSeason, change: campSeason.season });
+  }
+
+  /** Games that stand still can't say that their players doze, so whoever isn't heard of anymore does. */
+  private findAway() {
+    const now = this.now();
+    const { weather, season } = this.sky;
+    const isWet = TOO_WET.includes(weatherAt(weather, season.season, this.time));
+    for (const member of this.members.values()) {
+      const { player, heardAt } = member;
+      if (heardAt === null) continue;
+      const isBusy =
+        player.fishing || player.carries || player.snack || player.snowball || this.tables.seatOf(player.id);
+      const rests = player.emote === null || RESTS.includes(player.emote);
+      const { grounded, low, dozes } = player.pose;
+      const isAway = now - heardAt > AWAY && !isWet && !isBusy && rests && grounded && !low;
+      if (isAway !== member.isAway && (member.isAway || !dozes)) this.setAway(member, isAway);
+    }
+  }
+
+  private setAway(member: Member, isAway: boolean) {
+    member.isAway = isAway;
+    const { dozes: _, ...pose } = member.player.pose;
+    member.player.pose = isAway ? { ...pose, dozes: true } : pose;
+    member.movedAt = this.turn;
   }
 
   /** Lets fish bite, and get away again. */
