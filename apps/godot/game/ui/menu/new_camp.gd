@@ -12,7 +12,9 @@ var _has_failed := false
 
 func _init() -> void:
 	const OF := "'s camp"
-	var name := Texts.clean_text(UiState.the.my_name, Camps.MAX_CAMP_NAME_LENGTH - OF.length()) + OF
+	var mine := Texts.clean_text(UiState.the.my_name, Camps.MAX_CAMP_NAME_LENGTH - OF.length())
+	# They may not have picked a name yet
+	var name := mine + OF if mine else "My camp"
 	_details = { name = name, isPublic = false, accountsOnly = false, voice = true, size = Camps.USUAL_PLAYERS, tags = [], island = "medium", seed = Camps.new_seed() }
 	_sky = CampSky.open_sky(_now(), CampTime.calendar())
 
