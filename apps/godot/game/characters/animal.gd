@@ -589,7 +589,8 @@ func set_studio(as_what: int) -> void: _paint.set_shader_parameter(&"studio", as
 ## Takes a look as the server sends it.
 func set_look(to: Dictionary) -> void:
 	if look.get("species") != to.species: _become(to.species)
-	look = to.duplicate()
+	# Looks from before there was a part don't have it
+	look = Looks.LATER.merged(to, true)
 	var covered := CharacterShapes.covers(look.hat)
 	_ears.under_hat = covered
 	_colors = Paints.of_coat(look)
