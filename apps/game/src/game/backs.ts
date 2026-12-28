@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { bendWithBody, TORSO } from './cat-shapes';
+import { bendWithBody } from './cat-shapes';
 import {
   abs,
   band,
@@ -190,8 +190,8 @@ export function backsOf(SHOULDERS: Field) {
         piece(sculptBig(neck, 0.0105), 'mark'),
         inkOn(
           neck,
-          keep(TORSO, (_, y) => 0.42 - y),
-          0.003,
+          keep(SHOULDERS, (_, y) => 0.42 - y),
+          0.004,
         ),
         piece(
           dot(new THREE.Vector3(0, 0.474, 0.16), new THREE.Vector3(0, -0.1, 1).normalize(), [0.026, 0.014]),

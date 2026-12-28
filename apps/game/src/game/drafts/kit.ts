@@ -341,7 +341,7 @@ export function drape({
         [1, 0.75],
       ],
       [[1, 0.5]],
-      [],
+      [[1, 0.5]],
     ]),
     ...outside
       .filter((down) => down > 1 - lining)
@@ -380,9 +380,12 @@ export function drape({
       }
     }
   }
-  // Its inside has no line but right at the hem, or that would come through in spots
-  const hemmed = m + at([2, 1, 0]) + 1;
-  return made(corners, index, undefined, (corner) => (corner % wide >= hemmed ? NO_LINE : 0));
+  // Its inside has no line above the hem but at front edges close by, or that would come through in spots
+  const hemmed = m + at([2, 1, 1]);
+  const isEdge = (column: number) => !isClosed && level() < 2 && (column === 0 || column === n);
+  return made(corners, index, undefined, (corner) =>
+    corner % wide >= hemmed && !isEdge(Math.floor(corner / wide)) ? NO_LINE : 0,
+  );
 }
 const FOLDS = { uneven: 0.35, by: 3 };
 /** Where the valleys of so many folds are, as angles. */
