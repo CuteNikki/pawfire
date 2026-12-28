@@ -33,6 +33,7 @@ static func _name_of(look: Dictionary) -> String:
 # The picture, or null if it's not taken yet: then `then` is called once it is
 func picture_of(look: Dictionary, then: Callable) -> Texture2D:
 	var name := _name_of(look)
+	_show_on(then.get_object_id(), name)
 	if has(name): return of(name)
 	var waiting: Array = _waiting.get_or_add(name, [look, []])[1]
 	if not then in waiting: waiting.append(then)
@@ -40,6 +41,9 @@ func picture_of(look: Dictionary, then: Callable) -> Texture2D:
 
 func _process(_seconds: float) -> void:
 	if not _waiting or ServerClock.here() - _taken_at < APART: return
+	# Whoever went through some animals quickly only waits for the faces of the last one
+	for one: String in _waiting.keys(): if not _waiting[one][1].any(func(then: Callable) -> bool: return then.is_valid()): _waiting.erase(one)
+	if not _waiting: return
 	var name: String = _waiting.keys()[0]
 	var look: Dictionary = _waiting[name][0]
 	if not _animal:

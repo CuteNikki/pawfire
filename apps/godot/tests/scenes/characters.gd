@@ -17,17 +17,17 @@ func other_look() -> Dictionary:
 	look.pattern = pick(["plain", "socks", "tabby", "flame", "patches", "points", "mittens", "mask"])
 	look.eyes = pick(Looks.ALL_EYES)
 	look.otherEye = look.eyes
-	look.eyeShape = pick(FaceCells.EYES.slice(0, 6))
+	look.eyeShape = pick(Looks.EYE_SHAPES)
 	look.mouth = pick(Looks.MOUTHS)
 	look.hat = pick(CharacterShapes.info.hats.keys())
 	look.clothes = pick(CharacterShapes.info.thickness.keys())
 	look.glasses = pick(Looks.GLASSES)
 	look.glassesColor = pick(Looks.ALL_CLOTHS)
 	look.neck = pick(["none", "collar", "bandana", "scarf"])
-	look.brows = pick(["none", "dots", "lines"])
-	look.lashes = pick(["none", "short", "long"])
+	look.brows = pick(Looks.BROWS)
+	look.lashes = pick(Looks.LASHES)
 	look.cheeks = pick(["none"] + FaceCells.CHEEKS)
-	look.whiskers = pick(["none"] + FaceCells.WHISKERS)
+	look.whiskers = pick(Looks.WHISKERS)
 	return look
 
 func place(look: Dictionary, at: Vector3, yaw: float) -> Animal:

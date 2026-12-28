@@ -9,6 +9,7 @@ const Sketch := preload("res://tools/bakery/sketch.gd")
 const IRIS := Color(1, 0, 0)
 const WHITE := Color(0, 1, 0)
 const LINE := Color(0, 0, 1)
+const EDGE := Color(0, 1, 0)
 const INK := Color(0, 0, 0)
 const MOUTH := Color(1, 0, 0)
 const TONGUE := Color(0, 1, 0)
@@ -24,15 +25,20 @@ const DARK := Color(0, 1, 0)
 const EYE := Vector2(30, -8)
 const EYE_WIDTH := 8.2
 const EYE_HEIGHT := 10.4
-## Whiskers on one side of the face, 1 being its left, by where they start, bend and end. The middle of the cheek is at 0, 0.
+## Whiskers of the left cheek, by where they start, bend and end, and bend and end again. The middle of the cheek is at 0, 0.
 const WHISKER_LINES: Dictionary[String, Array] = {
-	"none": [],
 	"short": [[-1.0, 2.5, 6.0, 4.1, 13.0, 5.8], [-1.0, -2.5, 6.0, -4.1, 13.0, -5.8]],
 	"long": [[0.0, 4.0, 14.0, 9.0, 27.0, 9.5], [1.0, 0.0, 15.0, 1.5, 29.0, -0.5], [0.0, -4.0, 13.0, -7.0, 26.0, -11.0]],
 	"curly": [[0.0, 3.0, 18.0, 4.0, 18.0, 12.0], [0.0, -3.0, 18.0, -5.0, 21.0, 2.0]],
 	"droopy": [[0.0, 3.0, 14.0, 6.0, 19.0, -5.0], [-1.0, -2.0, 10.0, -2.0, 14.0, -13.0]],
-	"dots": [],
+	"wide": [[-2.0, 2.4, 13.0, 4.2, 29.0, 4.4], [-2.0, -2.4, 13.0, -3.4, 29.0, -3.6]],
+	"wavy": [[-1.0, 3.0, 5.0, 9.0, 11.0, 5.4, 17.0, 1.6, 24.0, 7.6], [-1.0, -4.0, 5.0, 2.0, 11.0, -1.6, 17.0, -5.4, 24.0, 0.6]],
+	"bent": [[-1.0, 3.0, 5.0, 5.5, 11.0, 8.0, 15.0, 5.5, 19.0, 3.0], [-1.0, -2.0, 6.0, -2.0, 13.0, -2.0, 16.0, -5.5, 19.0, -9.0]],
+	"single": [[-2.0, 0.0, 12.0, 1.6, 26.0, 7.0]],
+	"bushy": [[-1.0, 6.0, 9.0, 12.6, 20.0, 15.0], [0.0, 3.4, 13.0, 7.8, 26.0, 8.6], [1.0, 0.4, 14.0, 2.0, 28.0, 1.0], [0.0, -2.6, 13.0, -4.4, 26.0, -7.0], [-1.0, -5.4, 9.0, -9.0, 20.0, -13.4]],
 }
+## Wide where it starts, and pointed at its outer end.
+const THICK_BROW := "M-6.8 -2.6C-10 -1.4 -9.4 3.4 -6 4.2C0 5.6 6.4 4 9.8 -1.6C4.6 0 0 -0.6 -6.8 -2.6Z"
 const SIDES: Array[float] = [-1.0, 1.0]
 
 
@@ -44,10 +50,63 @@ static func _sparkle(art: Sketch, x: float, y: float, size: float) -> void:
 	art.fill(WHITE)
 
 
+## In the light color of an eye, on a dark one.
+static func _heart(art: Sketch, x: float, y: float, size: float) -> void:
+	art.begin()
+	art.move_to(x, y - size * 0.95)
+	art.curve(x - size * 1.7, y + size * 0.1, x - size * 0.95, y + size * 1.3, x, y + size * 0.45)
+	art.curve(x + size * 0.95, y + size * 1.3, x + size * 1.7, y + size * 0.1, x, y - size * 0.95)
+	art.fill(IRIS.lerp(WHITE, 0.2))
+
+
+static func _star(art: Sketch, x: float, y: float, size: float) -> void:
+	art.begin()
+	for i in 10:
+		var to := Vector2.from_angle(PI / 2.0 + i * PI / 5.0) * size * (0.5 if i % 2 else 1.0)
+		if i: art.line_to(x + to.x, y + to.y)
+		else: art.move_to(x + to.x, y + to.y)
+	art.close()
+	art.fill(IRIS.lerp(WHITE, 0.2))
+	art.stroke(IRIS.lerp(WHITE, 0.2), 1.0)
+
+
+## Those with something else in them than a round pupil. Returns whether it was one of them.
+static func _special_eye(art: Sketch, kind: String, x: float, width: float, height: float) -> bool:
+	match kind:
+		"tiny": art.oval(x, EYE.y, width * 0.42, height * 0.43, LINE)
+		"cartoon":
+			# Mostly white, with both of them looking a little inwards
+			art.oval(x, EYE.y, width * 1.1, height * 1.1, INK)
+			art.oval(x, EYE.y, width * 1.1 - 1.5, height * 1.1 - 1.5, WHITE)
+			var pupil := x - signf(x) * width * 0.18
+			art.oval(pupil, EYE.y - height * 0.08, width * 0.72, height * 0.72, IRIS)
+			art.oval(pupil, EYE.y - height * 0.08, width * 0.5, height * 0.52, INK)
+			art.oval(pupil - width * 0.24, EYE.y + height * 0.2, width * 0.24, height * 0.2, WHITE)
+		"heart", "star":
+			art.oval(x, EYE.y, width, height, INK)
+			if kind == "heart": _heart(art, x, EYE.y - 0.4, width * 0.66)
+			else: _star(art, x, EYE.y - 0.3, width * 0.76)
+			art.oval(x - width * 0.42, EYE.y + height * 0.56, width * 0.2, height * 0.14, WHITE, 0.3)
+		"swirl":
+			art.oval(x, EYE.y, width, height, INK)
+			art.oval(x, EYE.y, width - 1.5, height - 1.6, IRIS.lerp(WHITE, 0.35))
+			art.begin()
+			art.move_to(x, EYE.y)
+			const STEPS := 40
+			for i in range(1, STEPS + 1):
+				var far := i / float(STEPS)
+				var way := Vector2.from_angle(far * TAU * 2.2) * far * 0.84
+				art.line_to(x + way.x * width, EYE.y + way.y * height)
+			art.stroke(INK, 1.5)
+		_: return false
+	return true
+
+
 ## A round eye with its shine, as most shapes have it.
 static func _round_eye(art: Sketch, look: Dictionary, x: float, size: float, sparkling: bool) -> void:
 	var width := EYE_WIDTH * size
 	var height := EYE_HEIGHT * size
+	if _special_eye(art, look.eyeShape, x, width, height): return
 	if look.eyeShape == "button":
 		art.oval(x, EYE.y, width * 0.74, height * 0.72, IRIS.darkened(0.6))
 		art.oval(x - width * 0.2, EYE.y + height * 0.28, width * 0.28, height * 0.22, WHITE, 0.3)
@@ -68,8 +127,15 @@ static func _round_eye(art: Sketch, look: Dictionary, x: float, size: float, spa
 		_sparkle(art, x - width * 0.12, EYE.y + height * 0.22, width * 0.78)
 		_sparkle(art, x + width * 0.42, EYE.y - height * 0.46, width * 0.36)
 		return
+	if look.eyeShape == "shiny":
+		# Wet all over, with light along the bottom
+		art.oval(x - width * 0.24, EYE.y + height * 0.36, width * 0.5, height * 0.42, WHITE, 0.3)
+		art.oval(x + width * 0.4, EYE.y - height * 0.3, width * 0.3, height * 0.24, WHITE)
+		art.oval(x + width * 0.5, EYE.y + height * 0.3, width * 0.14, height * 0.11, WHITE)
+		art.oval(x - width * 0.34, EYE.y - height * 0.5, width * 0.15, height * 0.12, WHITE)
+		return
 	# Below the lid, for those with one
-	var top := 0.2 if look.eyeShape in ["almond", "dreamy"] else 0.42
+	var top: float = { "almond": 0.2, "dreamy": 0.2, "droopy": 0.24, "tired": 0.0, "fierce": 0.0 }.get(look.eyeShape, 0.42)
 	art.oval(x - width * 0.28, EYE.y + height * top, width * 0.42, height * 0.36, WHITE, 0.3)
 	art.oval(x + width * 0.38, EYE.y - height * 0.42, width * 0.2, height * 0.17, WHITE)
 	art.oval(x + width * 0.42, EYE.y + height * 0.2, width * 0.1, height * 0.08, WHITE)
@@ -103,10 +169,38 @@ static func _open_eye(art: Sketch, look: Dictionary, x: float, size: float, spar
 	if look.eyeShape == "dreamy" and size <= 1.0:
 		_under_lid(art, look, x, size, sparkling, Vector3(4.0, 10.0, 3.0))
 		return
-	if look.eyeShape != "almond":
-		_round_eye(art, look, x, size, sparkling)
-		return
-	# Pointed at both ends, and up on the outside
+	match look.eyeShape:
+		"droopy": _under_lid(art, look, x, size, sparkling, Vector3(7.5, 11.0, -1.5))
+		"fierce": _under_lid(art, look, x, size, sparkling, Vector3(-1.0, 6.0, 9.0))
+		"tired":
+			_under_lid(art, look, x, size, sparkling, Vector3(3.0, 5.5, 1.5))
+			# A shade below it
+			art.begin()
+			art.move_to(x - side * 5.4, EYE.y - 13.2)
+			art.quad(x + side * 0.6, EYE.y - 15.8, x + side * 6.6, EYE.y - 12.4)
+			art.stroke(LINE, 1.5)
+		"shiny": _round_eye(art, look, x, size * 1.14, sparkling)
+		"tilted":
+			# Lying on its side, and up on the outside
+			art.save()
+			art.translate(x, EYE.y)
+			art.turn(side * 0.34)
+			art.oval(0.0, 0.0, 10.2, 7.6, INK)
+			art.oval(0.0, -0.6, 8.8, 5.9, art.along(0.0, -7.6, 0.0, 3.4, { 0.0: IRIS.lerp(WHITE, 0.25), 0.45: IRIS, 1.0: INK }))
+			art.restore()
+			art.oval(x - 2.6, EYE.y + 2.2, 3.2, 3.0, WHITE, 0.3)
+			art.oval(x + 3.4, EYE.y - 2.8, 1.6, 1.6, WHITE)
+			art.begin()
+			art.move_to(x - side * 9.8, EYE.y - 2.6)
+			art.quad(x - side * 2.6, EYE.y + 9.6, x + side * 11.0, EYE.y + 5.8)
+			art.stroke(LINE, 2.7)
+		"almond": _almond(art, look, x, size, sparkling)
+		_: _round_eye(art, look, x, size, sparkling)
+
+
+## Pointed at both ends, and up on the outside.
+static func _almond(art: Sketch, look: Dictionary, x: float, size: float, sparkling: bool) -> void:
+	var side := signf(x)
 	var inner := x - side * 9.4 * size
 	var outer := x + side * 10.0 * size
 	var low := EYE.y - 3.2 * size
@@ -161,19 +255,41 @@ static func _flame(art: Sketch, size: float, y: float, color: Color) -> void:
 	art.restore()
 
 
-static func _whiskers(art: Sketch, whiskers: String, side: float, color: Color) -> void:
-	var x := side * 49.0
-	var y := -23.0
-	if whiskers == "dots":
+## The whiskers of the left cheek.
+static func whiskers(art: Sketch, kind: String) -> void:
+	const X := 49.0
+	const Y := -23.0
+	match kind:
 		# Where they would grow, beside the mouth
-		for spot: Vector2 in [Vector2(-24, 0), Vector2(-20, -3.6), Vector2(-19, 2.4)]: art.oval(x + side * spot.x, y + spot.y, 1.0, 1.0, color)
-		return
-	if whiskers == "none": return
+		"dots":
+			for spot: Vector2 in [Vector2(-24, 0), Vector2(-20, -3.6), Vector2(-19, 2.4)]: art.oval(X + spot.x, Y + spot.y, 1.0, 1.0, LINE)
+		# Half of one, from below the nose up into a curl
+		"moustache":
+			art.begin()
+			art.move_to(0.6, -16.9)
+			art.curve(5.0, -14.2, 9.0, -16.6, 13.0, -17.6)
+			art.curve(18.0, -18.8, 21.6, -16.4, 20.6, -12.0)
+			art.curve(26.4, -16.4, 23.4, -23.0, 16.4, -23.0)
+			art.curve(9.6, -23.0, 6.0, -18.6, 0.6, -17.8)
+		# Hanging down over the corners of the mouth
+		"walrus":
+			art.begin()
+			art.move_to(0.4, -16.2)
+			art.curve(6.0, -13.6, 16.0, -15.0, 18.6, -23.0)
+			art.quad(20.2, -28.0, 18.4, -33.0)
+			for tuft: Array in [[15.8, -29.6, 13.6, -32.0], [12.2, -28.0, 10.0, -29.2], [8.4, -24.0, 6.4, -24.4], [4.6, -20.4, 0.4, -18.8]]: art.quad(tuft[0], tuft[1], tuft[2], tuft[3])
+	if kind in FaceCells.BELOW_NOSE:
+		# With a light edge, to be seen on dark fur as well
+		art.close()
+		art.stroke(EDGE, 1.6)
+		art.fill(LINE)
+	if kind not in WHISKER_LINES: return
 	art.begin()
-	for one: Array in WHISKER_LINES[whiskers]:
-		art.move_to(x + side * one[0], y + one[1])
-		art.quad(x + side * one[2], y + one[3], x + side * one[4], y + one[5])
-	art.stroke(color, 1.7)
+	for one: Array in WHISKER_LINES[kind]:
+		art.move_to(X + one[0], Y + one[1])
+		# Two numbers for each bend and each end
+		for at in range(2, one.size(), 4): art.quad(X + one[at], Y + one[at + 1], X + one[at + 2], Y + one[at + 3])
+	art.stroke(LINE, 2.6 if kind == "single" else 1.7)
 
 
 ## Draws the light part of a face, and whatever markings an animal has there.
@@ -273,22 +389,126 @@ static func eye(art: Sketch, kind: String, side: float) -> void:
 			art.line_to(x + side * 6.0, EYE.y - 6.0)
 			art.stroke(LINE, 2.7)
 		# Half open, under a heavy lid. It hangs down on the outside, as the other way around looks angry.
-		"sleepyRound", "sleepySlit", "sleepyButton": _under_lid(art, {"eyeShape": kind.trim_prefix("sleepy").to_lower()}, x, 1.0, false, Vector3(1.0, 7.5, -3.0))
+		"sleepyRound", "sleepySlit", "sleepyButton", "sleepyCartoon", "sleepyTiny", "sleepyHeart", "sleepyStar", "sleepySwirl": _under_lid(art, {"eyeShape": kind.trim_prefix("sleepy").to_lower()}, x, 1.0, false, Vector3(1.0, 7.5, -3.0))
 		"stars": _open_eye(art, {"eyeShape": "almond"}, x, 1.0, true)
 		_: _open_eye(art, {"eyeShape": kind}, x, 1.0)
 
 
-## Lashes around 0, 0, for the left eye, turned down by `angle` for closed ones, in radians.
-static func lashes(art: Sketch, kind: String, angle: float) -> void:
+## One of the lashes, from there on this far, this way in radians, bent up at its end.
+static func _lash(art: Sketch, from: Vector2, angle: float, length: float) -> void:
+	var to := Vector2.from_angle(angle) * length
+	art.move_to(from.x, from.y)
+	art.quad(from.x + to.x * 0.6, from.y + to.y * 0.3, from.x + to.x, from.y + to.y)
+
+
+## Lashes of the left eye. Most are around its outer corner, which is at 0, 0, and those all along it are around its middle.
+static func lashes(art: Sketch, kind: String, state: String) -> void:
+	# They hang down when it's closed
+	var closed := state == "closed"
+	var down := 0.9 if closed else 0.0
 	art.begin()
-	var all := [[0.0, 0.0, 0.45, 4.6]] if kind == "short" else [[0.6, -2.6, 0.12, 4.4], [0.0, 0.0, 0.55, 5.4], [-2.2, 2.2, 1.0, 4.6]]
-	for lash: Array in all:
-		var y: float = lash[1] * (0.4 if angle else 1.0)
-		var to_x: float = cos(lash[2] - angle) * lash[3]
-		var to_y: float = sin(lash[2] - angle) * lash[3]
-		art.move_to(lash[0], y)
-		art.quad(lash[0] + to_x * 0.6, y + to_y * 0.3, lash[0] + to_x, y + to_y)
+	match kind:
+		"short": _lash(art, Vector2.ZERO, 0.45 - down, 4.6)
+		"long": for lash: Array in [[0.6, -2.6, 0.12, 4.4], [0.0, 0.0, 0.55, 5.4], [-2.2, 2.2, 1.0, 4.6]]: _lash(art, Vector2(lash[0], lash[1] * (0.4 if closed else 1.0)), lash[2] - down, lash[3])
+		"winged":
+			# A drawn line that ends in a point
+			if closed:
+				art.move_to(-1.0, 1.3)
+				art.quad(3.4, 1.4, 8.4, 2.6)
+				art.quad(4.0, -1.8, -0.4, -1.3)
+			else:
+				art.move_to(-4.6, 3.4)
+				art.quad(0.6, 2.2, 7.8, 5.4)
+				art.quad(4.2, 0.2, 0.2, -2.6)
+				art.quad(-0.6, 1.2, -4.6, 3.4)
+			art.close()
+			art.fill(LINE)
+			return
+		"curled":
+			# Two big ones that curl up at the end
+			for lash: Array in [[0.4, -1.6, -0.25, 7.4], [-1.4, 1.6, 0.35, 7.8]]:
+				var from := Vector2(lash[0], lash[1] * (0.5 if closed else 1.0))
+				var out: Vector2 = Vector2.from_angle(lash[2] - down * 0.7) * lash[3]
+				var up := Vector2(-out.y, out.x) * 0.55
+				art.move_to(from.x, from.y)
+				art.curve(from.x + out.x * 0.5, from.y + out.y * 0.5, from.x + out.x * 1.05, from.y + out.y * 1.05, from.x + out.x * 0.86 + up.x, from.y + out.y * 0.86 + up.y)
+		"full", "lower", "doll": _lashes_around(art, kind, state)
 	art.stroke(LINE, 1.9)
+
+
+## All along an eye: how far around, 0 being at its top or bottom and 1 at its outer end, and how long.
+static func _lashes_around(art: Sketch, kind: String, state: String) -> void:
+	var above: Array = { "full": [[-0.42, 3.4], [-0.12, 3.8], [0.18, 4.2], [0.47, 4.6], [0.75, 4.8]], "doll": [[0.55, 4.0], [0.76, 4.8], [0.97, 4.4]] }.get(kind, [])
+	var below: Array = { "lower": [[0.08, 3.0], [0.36, 3.4], [0.62, 3.6]], "doll": [[0.42, 2.8], [0.68, 3.2]] }.get(kind, [])
+	match state:
+		"closed":
+			for lash: Array in above + (below if kind == "lower" else []):
+				var angle: float = lash[0] * PI / 2.0
+				_lash(art, Vector2(sin(angle) * 7.6, -cos(angle) * 4.0), angle - PI / 2.0, lash[1] * 0.85)
+			return
+		"lid":
+			for lash: Array in above:
+				# On the edge of a lid from its inner end over the middle to the outer one
+				var t: float = lash[0] * 0.5 + 0.5
+				var at := Vector2(-8.6, 4.0).lerp(Vector2(0.0, 10.0), t).lerp(Vector2(0.0, 10.0).lerp(Vector2(9.0, 3.0), t), t)
+				_lash(art, at, PI / 2.0 - lash[0] * 1.1, lash[1])
+		_:
+			for lash: Array in above:
+				var angle: float = lash[0] * PI / 2.0
+				_lash(art, Vector2(sin(angle) * EYE_WIDTH, cos(angle) * EYE_HEIGHT) * 0.97, PI / 2.0 - angle, lash[1])
+	for lash: Array in below:
+		var angle: float = lash[0] * PI / 2.0
+		_lash(art, Vector2(sin(angle) * EYE_WIDTH, -cos(angle) * EYE_HEIGHT) * 0.97, angle - PI / 2.0, lash[1])
+
+
+## The left brow around where the ends of a thin one are, with its outer end at the right.
+static func brow(art: Sketch, kind: String) -> void:
+	match kind:
+		"dots":
+			art.oval(-3.5, 0.0, 3.3, 2.2, LINE, -0.25)
+			return
+		"thick", "notched":
+			# The second one only beside a gap in it
+			for part: String in ["M-12 -9H12V9H-12Z"] if kind == "thick" else ["M-12 -9H-0.6L1.4 9H-12Z", "M2.4 -9H12V9H4.4Z"]:
+				art.save()
+				art.take(part)
+				art.clip()
+				art.take(THICK_BROW)
+				art.fill(LINE)
+				art.restore()
+			return
+		# Tufts that lean outwards
+		"bushy":
+			art.begin()
+			art.move_to(-7.6, -2.4)
+			for tuft: Array in [[-9.8, 0.6, -8.6, 3.4], [-6.4, 2.4, -5.0, 6.2], [-3.0, 3.6, -0.4, 6.8], [1.2, 3.6, 4.6, 5.8], [4.6, 2.4, 9.6, 1.8], [6.4, 0.2, 9.2, -2.6]]:
+				art.line_to(tuft[0], tuft[1])
+				art.line_to(tuft[2], tuft[3])
+			art.quad(1.0, 0.4, -7.6, -2.4)
+			art.close()
+			art.fill(LINE)
+			art.stroke(LINE, 1.1)
+			return
+	art.begin()
+	match kind:
+		"lines":
+			art.move_to(-7.0, -0.6)
+			art.quad(0.0, 2.6, 7.0, -1.4)
+		"arched":
+			art.move_to(-6.8, 0.0)
+			art.quad(2.0, 9.4, 8.4, -0.6)
+		"worried":
+			art.move_to(-6.6, 3.4)
+			art.quad(0.5, 3.0, 7.6, -3.0)
+		"cross":
+			art.move_to(-7.4, -3.0)
+			art.quad(1.0, 0.2, 7.8, 3.8)
+		"wavy":
+			art.move_to(-8.0, -0.8)
+			art.quad(-5.0, 4.6, -2.4, 1.0)
+			art.quad(0.0, -2.4, 2.6, 1.0)
+			art.quad(5.2, 4.6, 8.0, -0.4)
+	art.stroke(LINE, { "arched": 1.9, "cross": 3.4 }.get(kind, 2.7))
 
 
 ## All mouths in all shapes, each from the inside out, as Pawfire draws them: see `tools/bakery/mouths.ts`.
@@ -346,9 +566,6 @@ static func cheek(art: Sketch, kind: String) -> void:
 			art.stroke(Color(BLUSH, 0.8), 1.8)
 	if kind != "freckles": return
 	for spot: Vector2 in [Vector2(-5, 1.5), Vector2(0, -2), Vector2(4.5, 2)]: art.oval(x + spot.x, y + spot.y, 1.15, 1.25, Color(FRECKLE, 0.75))
-
-
-static func whiskers(art: Sketch, kind: String) -> void: _whiskers(art, kind, 1.0, LINE)
 
 
 ## What's on the fur of a head: the name of an animal, whose forehead has to stay free if it ends in 2, or of a pattern.

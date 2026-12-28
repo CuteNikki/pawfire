@@ -31,10 +31,22 @@ const PATTERNS := {
 	&"mittens": "Mittens", &"mask": "Mask",
 }
 const CHEEKS := { &"none": "None", &"blush": "Blush", &"rosy": "Rosy", &"freckles": "Freckles", &"hearts": "Hearts", &"lines": "Lines" }
-const WHISKERS := { &"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots" }
-const EYE_SHAPES := { &"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly" }
-const LASHES := { &"none": "None", &"short": "Short", &"long": "Long" }
-const BROWS := { &"none": "None", &"dots": "Dots", &"lines": "Lines" }
+const WHISKERS := {
+	&"none": "None", &"short": "Short", &"long": "Long", &"curly": "Curly", &"droopy": "Droopy", &"dots": "Dots", &"wide": "Wide", &"wavy": "Wavy",
+	&"bent": "Bent", &"single": "Single", &"bushy": "Bushy", &"moustache": "Moustache", &"walrus": "Walrus",
+}
+const EYE_SHAPES := {
+	&"round": "Round", &"almond": "Almond", &"dreamy": "Dreamy", &"button": "Button", &"slit": "Kitty", &"sparkly": "Sparkly",
+	&"shiny": "Shiny", &"tilted": "Tilted", &"droopy": "Droopy", &"tired": "Tired", &"fierce": "Fierce", &"cartoon": "Cartoon",
+	&"tiny": "Tiny", &"heart": "Hearts", &"star": "Stars", &"swirl": "Dizzy",
+}
+const LASHES := {
+	&"none": "None", &"short": "Short", &"long": "Long", &"winged": "Winged", &"curled": "Curled", &"full": "Full", &"lower": "Lower", &"doll": "Doll",
+}
+const BROWS := {
+	&"none": "None", &"dots": "Dots", &"lines": "Lines", &"thick": "Thick", &"bushy": "Bushy", &"arched": "Arched",
+	&"worried": "Worried", &"cross": "Stern", &"raised": "Raised", &"notched": "Notched", &"wavy": "Wavy",
+}
 const MOUTHS := {
 	&"cat": "Cat", &"smile": "Smile", &"fang": "Fang", &"smirk": "Smirk", &"tiny": "Tiny", &"tongue": "Tongue",
 	&"fangs": "Fangs", &"grin": "Grin", &"underbite": "Underbite", &"blep": "Blep", &"wobbly": "Wobbly", &"pout": "Pout",

@@ -27,6 +27,8 @@ var _at := Vector2i.ZERO
 # What's in each cell, the one that was used longest ago first
 var _kept := {}
 var _free: Array[Vector2i] = []
+# Which picture each control shows, by its instance id
+var _shown_by := {}
 
 func _init(its_cell: Vector2i, its_cells: Vector2i, is_flat: bool) -> void:
 	cell = its_cell
@@ -81,11 +83,24 @@ func of(name: String) -> Texture2D:
 	_kept[name] = picture
 	return picture
 
+# Notes what a control shows from now on, so nothing else takes that cell while it can be seen
+func _show_on(control_id: int, name: String) -> void: _shown_by[control_id] = name
+
+# The one that was used longest ago of those that nobody sees now, or of all if there's no such one
+func _oldest() -> String:
+	var seen := {}
+	for id: int in _shown_by.keys():
+		var control := instance_from_id(id) as CanvasItem
+		if not control: _shown_by.erase(id)
+		elif control.is_visible_in_tree(): seen[_shown_by[id]] = true
+	for name: String in _kept: if not seen.has(name): return name
+	return _kept.keys()[0]
+
 # Finds a cell for a picture, and draws what stands there now into it
 func take(name: String) -> AtlasTexture:
 	if _free: _at = _free.pop_front()
 	else:
-		var oldest: String = _kept.keys()[0]
+		var oldest := _oldest()
 		_at = Vector2i((_kept[oldest] as AtlasTexture).region.position) / cell
 		_kept.erase(oldest)
 	_aim()
