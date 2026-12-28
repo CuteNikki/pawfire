@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Species } from '@campfire/shared';
 
 import { ball, cut, join, markLine, mirrored, sculpt, stick, wedge, type Field } from '../sculpt';
-import { CREAM, INK, onto, piece, thinLine, wire } from '../sewing';
+import { CREAM, INK, onto, piece, thinLine } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
 import {
   abs,
@@ -17,6 +17,7 @@ import {
   min,
   onSides,
   onSpot,
+  pipe,
   sheet,
   traced,
   TURN,
@@ -266,7 +267,7 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
         ),
         'plain',
       ),
-      ...tails.map((one) => piece(wire(one, 0.0065), 'plain')),
+      ...tails.map((one) => piece(pipe(one, 0.0068, at([5, 3, 2]), at([6, 5, 4])), 'plain')),
       piece(new THREE.SphereGeometry(0.0125, 8, 6).translate(knot.x, knot.y, knot.z), 'plain'),
     ];
   },
@@ -339,17 +340,11 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
       up(0.36),
     ];
     const curve = new THREE.CatmullRomCurve3(tube, false, 'centripetal');
-    const round = (path: THREE.Curve<THREE.Vector3>, steps: readonly [number, number, number], thick: number) => {
-      const shape2 = new THREE.TubeGeometry(path, at(steps), thick, at([9, 6, 4]));
-      return thinLine(shape2, 0);
-    };
+    const round = (path: THREE.Vector3[], steps: readonly [number, number, number], thick: number) =>
+      pipe(path, thick, at(steps), at([9, 6, 4]));
     const end = up(0.36);
-    const tip = new THREE.CatmullRomCurve3([up(0.275), up(0.32), end]);
-    const mouth = new THREE.CatmullRomCurve3([
-      beside(8, -0.166, 0.026),
-      beside(14, -0.174, 0.029),
-      beside(21, -0.179, 0.031),
-    ]);
+    const tip = [up(0.275), up(0.32), end];
+    const mouth = [beside(8, -0.166, 0.026), beside(14, -0.174, 0.029), beside(21, -0.179, 0.031)];
     return [
       piece(
         sheet({
@@ -362,23 +357,11 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
         'plain',
       ),
       piece(strap('snorkel', species, wide, 0.0185, 0.0105), 'dark'),
-      piece(round(curve, [36, 16, 8], 0.0195), 'plain'),
+      piece(round(tube, [34, 15, 8], 0.0195), 'plain'),
       piece(round(tip, [4, 3, 2], 0.0245), 'own', '#f2784b'),
-      piece(
-        new THREE.SphereGeometry(0.0245, at([9, 6, 4]), at([6, 4, 3])).translate(end.x, end.y, end.z),
-        'own',
-        '#f2784b',
-      ),
       ...(level() === 2 ? [] : [piece(round(mouth, [4, 3, 2], 0.0235), 'dark')]),
       // What holds the tube on the strap
-      piece(
-        round(
-          new THREE.CatmullRomCurve3([curve.getPoint(0.56), curve.getPoint(0.6), curve.getPoint(0.635)]),
-          [3, 2, 1],
-          0.0255,
-        ),
-        'dark',
-      ),
+      piece(round([curve.getPoint(0.56), curve.getPoint(0.6), curve.getPoint(0.635)], [3, 2, 1], 0.0255), 'dark'),
     ];
   },
   plaster: (species) => {
@@ -480,7 +463,7 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
         'plain',
       ),
       piece(strap('bandit', species, strapSpots(species, [47, -0.012], [-47, -0.012]), 0.015), 'plain'),
-      ...ends.map((one) => piece(wire(one, 0.0115), 'plain')),
+      ...ends.map((one) => piece(pipe(one, 0.0115, at([6, 4, 2]), at([7, 5, 4])), 'plain')),
       piece(new THREE.SphereGeometry(0.02, 10, 8).translate(knot.x, knot.y, knot.z), 'plain'),
     ];
   },

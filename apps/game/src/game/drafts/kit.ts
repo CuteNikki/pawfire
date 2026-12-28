@@ -188,6 +188,32 @@ export function band(ground: Field, spots: Spot[], { half, thick: usual, isClose
   return strap;
 }
 
+/** A tube through some spots that's closed at both ends. */
+export function pipe(path: Spot[], thick: number, steps: number, sides: number) {
+  const curve = new THREE.CatmullRomCurve3(path, false, 'centripetal');
+  const rows = steps + 2;
+  const tube = new THREE.TubeGeometry(curve, rows, thick, sides);
+  const [position, normal] = [tube.getAttribute('position'), tube.getAttribute('normal')];
+  for (let i = 0; i <= rows; i++) {
+    const middle = curve.getPointAt(i / rows);
+    // The first and the last ring are a spot, and the ones next to them the edge around it
+    const share = min(1, max(0, (i - 1) / steps));
+    const place = curve.getPointAt(share);
+    const isEnd = i === 0 || i === rows;
+    const ahead = curve.getTangentAt(share).multiplyScalar(i < 2 ? -1 : i > rows - 2 ? 1 : 0);
+    for (let k = 0; k <= sides; k++) {
+      const n = i * (sides + 1) + k;
+      const out = new THREE.Vector3().fromBufferAttribute(position, n).sub(middle);
+      const spot = isEnd ? place : place.clone().add(out);
+      position.setXYZ(n, spot.x, spot.y, spot.z);
+      const way = isEnd ? ahead : new THREE.Vector3().fromBufferAttribute(normal, n).add(ahead).normalize();
+      normal.setXYZ(n, way.x, way.y, way.z);
+    }
+  }
+  tube.setAttribute('fold', new THREE.BufferAttribute(new Float32Array(position.count), 1));
+  return tube;
+}
+
 // ---- Flat things with any outline
 export type Flat = readonly [across: number, up: number];
 /** The outline of a flat field that's seen whole from a middle, evenly spaced. */
