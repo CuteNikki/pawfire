@@ -24,6 +24,10 @@ const PLAY_DISTANCE := 5.2
 # The time of day for looking at characters and their colors
 const HOUR := 10.0
 const SHIFTS := 12.0
+# How wide a board is at most to both sides, as a share of the height it has to fit in, and the room that all buttons at the top
+# need on a phone, in pixels
+const BOARD_HALF := 0.6
+const BUTTONS := 352.0
 
 var world: World
 # How much of the screen the menu covers, in pixels
@@ -118,7 +122,12 @@ func resize() -> void:
 
 func _wanted_shift() -> Vector2:
 	if is_posing(): return Vector2(-left / 2.0, (bottom - top) / 2.0)
-	return Vector2(0, world.table.panel() / 2.0 if world.table.wants_panel else 0.0)
+	if not world.table.wants_panel: return Vector2.ZERO
+	# On a phone held sideways, the buttons at the top would be over the far corner of the board
+	var size := world.above.size
+	var half := (size.y - world.table.panel()) * BOARD_HALF
+	var over := clampf(size.x / 2.0 + half - (size.x - BUTTONS - Ui.safe.z), 0.0, maxf(0.0, size.x / 2.0 - half)) if Ui.is_flat() and Ui.device == &"touch" else 0.0
+	return Vector2(over, world.table.panel() / 2.0)
 
 func update(seconds: float) -> void:
 	var wanted := _wanted_shift()
