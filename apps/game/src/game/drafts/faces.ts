@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 import type { Species } from '@campfire/shared';
 
-import { ball, cut, join, markLine, mirrored, sculpt, stick, wedge, type Field } from '../sculpt';
-import { CREAM, INK, onto, piece, thinLine } from '../sewing';
+import { ball, cut, join, mirrored, sculpt, stick, wedge, type Field } from '../sculpt';
+import { CREAM, INK, onto, piece, rim, thinLine } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
 import {
   abs,
@@ -13,6 +13,7 @@ import {
   groundOf,
   hypot,
   level,
+  markLine,
   max,
   min,
   onSides,
@@ -196,6 +197,20 @@ export const FACES: Record<string, (species: Species) => THREE.BufferGeometry[]>
     ]);
     return [
       piece(make(whole), 'own', '#fff8ec'),
+      // Its chin and one cheek lie on the head
+      held.put(
+        rim(
+          whole,
+          (x, y, z) => {
+            const spot = held.spot(x, y, z);
+            return ground(spot.x, spot.y, spot.z);
+          },
+          0.004,
+          [-0.14, -0.13, -0.08],
+          [0.14, 0.17, 0.11],
+          0.0105,
+        ),
+      ),
       piece(thinLine(make(inEars, 0.0065), 1), 'own', red),
       ...[-1, 1].flatMap((side) => [
         piece(
