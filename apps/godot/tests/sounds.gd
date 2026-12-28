@@ -40,6 +40,15 @@ func run() -> void:
 	is_near(half.x / click.x, 0.25, "half the volume", 0.03)
 	Sounds.change({ &"menu_volume": 100 })
 
+	# Voices come first
+	Sounds.make_room(true)
+	await wait(1.0)
+	is_near(sounds._now[SoundRecipes.NATURE], Sounds.BEHIND_VOICES[SoundRecipes.NATURE], "nature gets quieter while someone talks", 0.02)
+	is_near(sounds._now[SoundRecipes.MESSAGES], 1.0, "messages don't", 0.02)
+	Sounds.make_room(false)
+	await wait(2.5)
+	is_near(sounds._now[SoundRecipes.NATURE], 1.0, "and comes back", 0.02)
+
 	# From places: the camera looks along -z, so +x is on the right
 	Sounds.listen(Vector3(10, 1, 10), 0.0)
 	var right := await loudest(Vector3(15, 1, 10))

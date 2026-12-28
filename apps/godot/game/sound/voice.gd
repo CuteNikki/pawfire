@@ -113,6 +113,12 @@ func try_microphone(on: bool) -> bool:
 	while is_testing and line.level < 0.0: await get_tree().process_frame
 	return is_testing
 
+# Whether someone else says something that the player hears
+func is_talked_to() -> bool:
+	for all: Dictionary in [heard, in_party]:
+		for id: String in all: if id != session.you and all[id].talks and not all[id].is_silenced: return true
+	return false
+
 # How loud the player is, from 0 to 1, while their microphone is on or they try it
 func my_level() -> float: return Hearing.fill_for(line.level) if line.level > 0.0 else 0.0
 
