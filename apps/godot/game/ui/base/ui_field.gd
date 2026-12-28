@@ -11,6 +11,8 @@ var keeps_keyboard := false
 
 var shown := "":
 	set(next):
+		# Drawn again before the field has told about the newest letters, which would take them out
+		if next == shown: return
 		shown = next
 		# Whatever the player is typing comes back from the state the same
 		if text != next: text = next
