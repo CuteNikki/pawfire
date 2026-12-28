@@ -18,13 +18,13 @@ class Held:
 		stretch = stretch_
 
 static var HIP := Held.new(1.2, 0.1, 1.92, -0.39, 0.35)
-static var BEHIND := Held.new(0.71, 1.2, 1.69, -1.29, 0.2)
+static var BEHIND := Held.new(0.8, 1.2, 2.2, -1.2, 0.2)
 static var BELLY := Held.new(0.7, 0.0, 1.97, -0.81, 0.2)
 ## Both paws together ahead of the chest.
 static var CLASPED := Held.new(0.64, -0.7, 1.69, -0.98, 0.15)
 ## Crossed, one above the other, or both would be in the same place.
-static var FOLDED := Held.new(0.3, -1.3, 1.5, -1.45, 0.8)
-static var FOLDED_BELOW := Held.new(0.4, -0.85, 1.6, -1.3, 0.8)
+static var FOLDED := Held.new(0.4, -1.4, 1.6, -1.4, 0.0)
+static var FOLDED_BELOW := Held.new(0.3, -1.0, 1.4, -1.2, 0.0)
 ## Around both legs pulled up while sitting.
 static var AROUND_KNEES := Held.new(0.62, -0.75, 0.95, -1.35, 0.6)
 ## Clapping: the paws apart, and together.
