@@ -75,7 +75,7 @@ interface Tools {
 }
 /** How far each stands off: in front of the chest, at the tail, and where an arm and its sleeve hang. */
 const OFF: Record<string, [chest: number, tail: number, besideArm: number, sleeve: number]> = {
-  pinafore: [0.02, 0.072, 0.066, 0],
+  pinafore: [0.02, 0.085, 0.066, 0],
   hoodie: [0.024, 0.02, 0.022, 0.022],
   pyjamas: [0.026, 0.026, 0.028, 0.022],
   vest: [0.04, 0.045, 0.042, 0],
