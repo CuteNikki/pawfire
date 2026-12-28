@@ -12,7 +12,7 @@ const BEGINS := 0.6
 # How far something may be in there, in metres: air and cloth give way a little
 const PAW_IN := 0.006
 const ARM_IN := 0.015
-const LEG_IN := 0.015
+const LEG_IN := 0.017
 const TAIL_IN := 0.012
 # The furthest a paw gets in a frame, in metres
 const JUMP := 0.09
