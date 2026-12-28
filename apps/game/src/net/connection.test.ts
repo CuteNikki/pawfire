@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
 
-import { CLOSE_FULL, randomLook, type ClientEvent, type Look, type ServerEvent } from '@campfire/shared';
+import {
+  CLOSE_FULL,
+  FIRST_LOOKS,
+  lookAt,
+  randomLook,
+  type ClientEvent,
+  type Look,
+  type ServerEvent,
+} from '@campfire/shared';
 
 import { Connection, type Failure } from './connection';
 
@@ -39,7 +47,7 @@ afterEach(() => {
   Object.assign(globalThis, usual);
 });
 
-const witch: Look = { ...randomLook(), hat: 'witch', mouth: 'fangs', glasses: 'stars' };
+const witch: Look = { ...lookAt(FIRST_LOOKS, randomLook()), hat: 'witch', mouth: 'fangs', glasses: 'stars' };
 const bare: Look = { ...witch, hat: 'none', mouth: 'fang' };
 const { glasses: _glasses, glassesColor: _color, ...before } = bare;
 
