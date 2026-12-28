@@ -1011,7 +1011,9 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
 function makeNeckwear(kind: Exclude<Neckwear, 'none'>) {
   const { smoothstep } = THREE.MathUtils;
   const field = neckwearField(kind);
-  const geometry = sculpt(field, [-0.26, 0.24, -0.24], [0.26, 0.6, 0.3], 0.008);
+  // The edge of a cloth is so thin that it has teeth like a saw otherwise
+  const cell = kind === 'bandana' ? 0.0055 : 0.008;
+  const geometry = sculpt(field, [-0.26, 0.24, -0.24], [0.26, 0.6, 0.3], cell);
   markLine(geometry, field, OUTLINE_WIDTH);
   // No line along the side that faces the neck, where it would only peek out. What hangs down from there has one all around.
   const folds = geometry.getAttribute('fold');
