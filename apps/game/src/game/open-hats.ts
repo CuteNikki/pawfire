@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { onHead, type OpenHat } from './cat-shapes';
 import { ball, cut, join, markFolds, sculpt, stick, type Field } from './sculpt';
-import { dot, fluff, grow, keep, patch, piece, Seat, spikes, thinLine, towards, wire } from './sewing';
+import { dot, fluff, grow, keep, patch, piece, rim, Seat, spikes, thinLine, towards, wire } from './sewing';
 import type { HatShape } from './wardrobe';
 
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
@@ -305,6 +305,16 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
       field: place.placed(metal),
       pieces: () => [
         piece(thinLine(place.sculpt(metal, [-0.19, -0.09, -0.03], [0.19, 0.13, 0.19], 0.0085), 0.6), 'plain'),
+        // Where it stands on the forehead
+        rim(
+          place.placed(metal),
+          head,
+          0.008,
+          [-0.2, place.at.y - 0.12, place.at.z - 0.04],
+          [0.2, place.at.y + 0.06, place.at.z + 0.21],
+          0.0075,
+          0.0065,
+        ),
         // One stone in the middle, longer than wide
         piece(
           thinLine(

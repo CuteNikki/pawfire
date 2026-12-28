@@ -34,6 +34,7 @@ import {
   onto,
   patch,
   piece,
+  rim,
   sculptOnHead,
   thinLine,
   towards,
@@ -322,30 +323,32 @@ interface Garment {
   sleeve?: () => THREE.BufferGeometry[];
 }
 
+const LOW: Vector = [-0.32, 0.03, -0.3];
+const HIGH: Vector = [0.32, 0.56, 0.32];
+const sculptThing = (field: Field, cell = 0.0125) => markLine(sculpt(field, LOW, HIGH, cell), field, OUTLINE_WIDTH);
+const ARM_LOW: Vector = [-0.14, -0.31, -0.14];
+const ARM_HIGH: Vector = [0.14, 0.12, 0.14];
+const sculptArm = (field: Field) => markLine(sculpt(field, ARM_LOW, ARM_HIGH, 0.0115), field, OUTLINE_WIDTH);
 /**
- * No line along where cloth ends: it's thinner than lines are behind their shape, so one there would come out of the fur in bits,
- * or be a bit off the cloth. Only what faces away from the body as the body does itself gets one, which is around the whole.
+ * The line below the hem of what stands so far off the body, or off an arm. What's sewn on there gets none along its upper edge, as
+ * that's higher than the line is.
  */
-function hemmed(geometry: THREE.BufferGeometry, fur: Field) {
-  const [position, normal] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
-  const folds = geometry.getAttribute('fold');
-  const { smoothstep } = THREE.MathUtils;
-  for (let i = 0; i < folds.count; i++) {
-    const { out } = onto(fur, new THREE.Vector3().fromBufferAttribute(position, i), 0);
-    const along = out.dot(new THREE.Vector3().fromBufferAttribute(normal, i));
-    // The body faces down too right above its legs, where hems do
-    const down = smoothstep(-normal.getY(i), 0.4, 0.75);
-    folds.setX(i, max(folds.getX(i), 1 - smoothstep(along, 0.7, 0.93), down));
-  }
-  return geometry;
-}
-const sculptThing = (field: Field, cell = 0.0125) =>
-  markLine(sculpt(field, [-0.32, 0.03, -0.3], [0.32, 0.56, 0.32], cell), field, OUTLINE_WIDTH);
-const sculptArm = (field: Field) =>
-  markLine(sculpt(field, [-0.14, -0.31, -0.14], [0.14, 0.12, 0.14], 0.0115), field, OUTLINE_WIDTH);
-/** What lies on the fur, unlike what has a shape of its own or stands off, which gets a line all around. */
-const sculptGarment = (field: Field, cell = 0.0125) => hemmed(sculptThing(field, cell), BODY);
-const sculptSleeve = (field: Field) => hemmed(sculptArm(field), ARM);
+const hem = (around: Field, by: number) =>
+  rim(
+    around,
+    keep(BODY, (_, y) => y - 0.25),
+    by,
+    LOW,
+    HIGH,
+  );
+const wrist = (around: Field, by: number) =>
+  rim(
+    around,
+    keep(ARM, (_, y) => y + 0.03),
+    by,
+    ARM_LOW,
+    ARM_HIGH,
+  );
 
 /** The spot on the front of the body, `by` metres above the fur. */
 function onFront(x: number, y: number, by: number) {
@@ -382,6 +385,8 @@ const SHOULDERS = join(0.03, TORSO, mirrored(ball(JOINTS.leftArm, [0.062, 0.062,
 /** Where both of these are above 0, with a round corner. */
 const corner = (a: number, b: number, round: number) =>
   hypot(max(round - a, 0), max(round - b, 0)) - round + min(0, max(round - a, round - b));
+/** What a bib and its straps lie on, and a bit less on the shoulders for them to be thinner there, where they're seen from the side. */
+const UNDER_BIB: Field = (x, y, z) => SHOULDERS(x, y, z) + 0.008 * THREE.MathUtils.smoothstep(y, 0.43, 0.475);
 /**
  * What there is of overalls above the waist, so far off the fur: a bib, a back and two straps in one piece. Its edge goes straight
  * up in front of an arm, over the shoulder right next to it, and down again behind it.
@@ -389,8 +394,7 @@ const corner = (a: number, b: number, round: number) =>
  */
 const bib = (by: number, more = 0): Field =>
   keep(
-    // Thinner on the shoulders, where it's seen from its side
-    (x, y, z) => SHOULDERS(x, y, z) - by + 0.008 * THREE.MathUtils.smoothstep(y, 0.43, 0.475),
+    grow(UNDER_BIB, by),
     // Below an arm, and what's beside it
     (x, y) => -corner(abs(x) - 0.108 - more, 0.466 - more - y, 0.045),
     // The neck
@@ -412,24 +416,28 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   shirt: {
     covers: { body: SHIRT, arm: SHIRT_SLEEVE },
     body: () => [
-      piece(sculptGarment(SHIRT), 'printed'),
+      piece(sculptThing(SHIRT), 'printed'),
+      hem(SHIRT, 0.016),
       piece(sculptThing(ring([0, 0.472, 0.004], [0.134, 0.132], 0.014)), 'mark'),
     ],
     sleeve: () => [
-      piece(sculptSleeve(SHIRT_SLEEVE), 'printed'),
-      piece(sculptSleeve(between(grow(ARM, 0.025), -0.1, -0.066)), 'mark'),
+      piece(sculptArm(SHIRT_SLEEVE), 'printed'),
+      piece(sculptArm(between(grow(ARM, 0.025), -0.1, -0.066)), 'mark'),
+      wrist(union(SHIRT_SLEEVE, between(grow(ARM, 0.025), -0.1, -0.066)), 0.016),
     ],
   },
   sweater: {
     covers: { body: SWEATER, arm: SWEATER_SLEEVE },
     body: () => [
-      piece(sculptGarment(SWEATER), 'printed'),
-      piece(sculptGarment(between(grow(BODY, 0.033), 0.165, 0.205)), 'dark'),
+      piece(sculptThing(SWEATER), 'printed'),
+      piece(sculptThing(between(grow(BODY, 0.033), 0.165, 0.205)), 'dark'),
+      hem(union(SWEATER, between(grow(BODY, 0.033), 0.165, 0.205)), 0.024),
       piece(sculptThing(ring([0, 0.468, 0.004], [0.142, 0.138], 0.024)), 'dark'),
     ],
     sleeve: () => [
-      piece(sculptSleeve(SWEATER_SLEEVE), 'printed'),
-      piece(sculptSleeve(between(grow(ARM, 0.031), -0.185, -0.14)), 'dark'),
+      piece(sculptArm(SWEATER_SLEEVE), 'printed'),
+      piece(sculptArm(between(grow(ARM, 0.031), -0.185, -0.14)), 'dark'),
+      wrist(union(SWEATER_SLEEVE, between(grow(ARM, 0.031), -0.185, -0.14)), 0.02),
     ],
   },
   raincoat: {
@@ -451,12 +459,31 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
         ball([0, 0.5, -0.168], [0.085, 0.034, 0.036]),
       );
       const seam = [0.445, 0.415, 0.38, 0.345, 0.318].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
+      const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95 - 0.009, 0.115, 0.146);
       return [
         piece(sculptThing(RAINCOAT), 'printed'),
-        piece(sculptThing(between((x, y, z) => (BODY(x, y, z) - wide(y)) * 0.95 - 0.009, 0.115, 0.146)), 'dark'),
+        piece(sculptThing(seamed), 'dark'),
+        rim(
+          union(RAINCOAT, seamed),
+          keep(
+            (x, y, z) => BODY(x, y, z) - wide(y),
+            (_, y) => y - 0.2,
+          ),
+          -0.003,
+          LOW,
+          HIGH,
+        ),
         piece(sculptThing(hood, 0.0115), 'dark'),
         piece(thinLine(wire(seam, 0.0055), 1), 'printed'),
-        piece(thinLine(sculptThing(collar, 0.0105), 0.5), 'dark'),
+        piece(thinLine(sculptThing(collar, 0.0105), 1), 'dark'),
+        rim(
+          collar,
+          keep(TORSO, (_, y) => y - 0.495),
+          0.034,
+          LOW,
+          HIGH,
+          0.0105,
+        ),
         // Where it's closed, from the collar to the hem
         patch(
           on(
@@ -477,6 +504,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       piece(sculptArm(RAINCOAT_SLEEVE), 'printed'),
       // Turned up at the wrist
       piece(sculptArm(between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 'dark'),
+      wrist(union(RAINCOAT_SLEEVE, between(grow(ARM, 0.03), -0.18, -0.138, 0.018)), 0.019),
     ],
   },
   overalls: {
@@ -503,14 +531,32 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
           0.0055,
         ),
       );
+      const waist = between(grow(TORSO, 0.027), 0.312, 0.342);
       return [
-        piece(sculptGarment(OVERALLS), 'printed'),
-        patch(sculptGarment(between(grow(TORSO, 0.027), 0.312, 0.342))),
-        patch(sculptGarment(straps, 0.0095)),
+        piece(sculptThing(OVERALLS), 'printed'),
+        patch(sculptThing(waist)),
+        rim(
+          union(OVERALLS, waist),
+          keep(UNDER_BIB, (_, y) => 0.325 - y),
+          0.017,
+          LOW,
+          HIGH,
+          0.0105,
+          0.008,
+        ),
+        rim(
+          union(TROUSERS, cuffs),
+          keep(trouserLeg(0), (_, y) => y - 0.17),
+          0.016,
+          LOW,
+          HIGH,
+          0.0105,
+        ),
+        patch(sculptThing(straps, 0.0095)),
         ...seams.map((seam) => patch(seam)),
-        patch(sculptGarment(keep(grow(TORSO, 0.027), front, sewnOn(0, 0.375, 0.046, 0.028, 0.014)), 0.0095)),
-        patch(sculptGarment(keep(grow(TROUSERS, 0.007), back, sewnOn(0.108, 0.245, 0.034, 0.032, 0.014)), 0.0095)),
-        piece(sculptGarment(cuffs, 0.0105), 'mark'),
+        patch(sculptThing(keep(grow(TORSO, 0.027), front, sewnOn(0, 0.375, 0.046, 0.028, 0.014)), 0.0095)),
+        patch(sculptThing(keep(grow(TROUSERS, 0.007), back, sewnOn(0.108, 0.245, 0.034, 0.032, 0.014)), 0.0095)),
+        piece(sculptThing(cuffs, 0.0105), 'mark'),
         ...[-0.084, 0.084].map((x) => {
           const { at, out } = onto(straps, new THREE.Vector3(x, 0.42, 0.14), 0.002);
           return piece(dot(at, out, [0.017, 0.008]), 'own', GOLD);

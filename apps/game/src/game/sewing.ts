@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { painted } from './painted';
 import { cut, markFolds, measure, sculpt, type Field, type Vector } from './sculpt';
+import { OUTLINE_WIDTH } from './toon';
 
 /** What hats, glasses and clothes are put together from. */
 
@@ -45,6 +46,42 @@ export const thinLine = (geometry: THREE.BufferGeometry, share = 0.5) => measure
 
 /** Something flat sewn on, in another color: a line would only be there in bits. */
 export const patch = (geometry: THREE.BufferGeometry) => piece(thinLine(geometry, 1), 'dark');
+
+/**
+ * The line along where something ends that lies on something else: usual lines are a bigger shape of which only the far side is
+ * drawn, and there that's hidden by what it lies on. This is a strip of ink next to its edge instead, `by` metres above what's
+ * below it. It's inside out, so what draws lines draws it, and nothing else.
+ */
+export function rim(
+  around: Field,
+  below: Field,
+  by: number,
+  low: Vector,
+  high: Vector,
+  cell = 0.0125,
+  width = OUTLINE_WIDTH,
+) {
+  const strip = sculpt(
+    cut(0.003, grow(below, by), (x, y, z) => width - around(x, y, z)),
+    low,
+    high,
+    cell,
+  );
+  const [position, normal] = [strip.getAttribute('position'), strip.getAttribute('normal')];
+  const isHidden = Array.from({ length: position.count }, (_, i) => {
+    const spot = [position.getX(i), position.getY(i), position.getZ(i)] as const;
+    // Lines aren't moved back where they face down
+    normal.setXYZ(i, 0, -1, 0);
+    return around(...spot) < -0.0015 || below(...spot) < 0;
+  });
+  const index = Array.from(strip.index?.array ?? []);
+  const seen: number[] = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = index.slice(i, i + 3) as [number, number, number];
+    if (!(isHidden[a] && isHidden[b] && isHidden[c])) seen.push(a, c, b);
+  }
+  return piece(thinLine(strip.setIndex(seen), 1), 'own', INK);
+}
 
 const AHEAD = new THREE.Vector3(0, 0, 1);
 export const dot = (at: THREE.Vector3, out: THREE.Vector3, [wide, thick]: readonly [number, number]) =>
