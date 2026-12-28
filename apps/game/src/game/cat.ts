@@ -74,7 +74,7 @@ import { Wings } from './flying';
 import { Footfalls } from './footfalls';
 import { glassesShape } from './glasses';
 import { Head } from './head';
-import { CLOTH_PAINTS } from './looks';
+import { CLOTH_PAINTS, colorOf } from './looks';
 import type { MouthShape } from './mouths';
 import { Quiet } from './quiet';
 import { turn } from './remote-motion';
@@ -501,7 +501,7 @@ export class Cat {
     this.root.rests = false;
     this.become(look);
     this.paint.setLook(look);
-    this.floatie.setColor(CLOTH_PAINTS[look.floatie].color);
+    this.floatie.setColor(colorOf(CLOTH_PAINTS, look.floatie));
     this.neckwear.clear();
     if (look.neck !== 'none') {
       this.neckwear.add(outlined(catShapes.neckwear(look.neck), this.paint.cloth, neckOutline));

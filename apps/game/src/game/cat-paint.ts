@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CLOTH_PATTERNS, olderLook, type Look, type Species, type Whiskers } from '@campfire/shared';
 
 import { ARM_LENGTH, BELL_MIDDLE, earsAside, NECK_HEIGHT, tailOf } from './cat-shapes';
-import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
+import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, colorOf, EYE_PAINTS, NOSE_PAINTS } from './looks';
 import { drawLayers, LOW_MOUTHS, mouthKind, mouthLayers, SHOWS_TONGUE, type MouthShape } from './mouths';
 import { drawn, drawNearer, EDGE, RIM, SOFTER, softToon } from './toon';
 import { hatEdge } from './wardrobe';
@@ -139,7 +139,7 @@ function drawEyes(
     };
     /** A round eye with its shine, as most shapes have it. */
     const roundEye = (x: number, size: number, sparkling: boolean) => {
-      const color = EYE_PAINTS[x > 0 ? otherEye : eyes].color;
+      const color = colorOf(EYE_PAINTS, x > 0 ? otherEye : eyes);
       const [width, height] = [EYE.width * size, EYE.height * size];
       if (eyeShape === 'button') {
         oval(context, x, EYE.y, width * 0.74, height * 0.72, mix(color, INK, 0.6));
@@ -383,7 +383,7 @@ function drawMouth(
       context.lineTo(0, -18.4);
       context.stroke();
     }
-    context.fillStyle = NOSE_PAINTS[nose].color;
+    context.fillStyle = colorOf(NOSE_PAINTS, nose);
     // Bigger ones grow up from the same spot
     context.translate(0, -15.8);
     context.scale(...NOSE_SIZES[species]);
@@ -421,7 +421,7 @@ const OWN_EARS: ReadonlySet<Species> = new Set(['redPanda', 'raccoon', 'sheep', 
 function coatColors(look: Look): CoatColors {
   const colors = patternColors(look);
   const { coat, paws } = colors;
-  const mark = COAT_PAINTS[look.mark].color;
+  const mark = colorOf(COAT_PAINTS, look.mark);
   const light = mix(coat, WHITE, 0.82);
   // What is dark on them has the color of the pattern where that is about the same parts
   const marked = ['mittens', 'mask', 'points'].includes(look.pattern);
@@ -448,7 +448,7 @@ function coatColors(look: Look): CoatColors {
     case 'dog':
       return { ...colors, ears: colors.ears === coat ? mix(coat, INK, 0.3) : colors.ears };
     case 'mouse':
-      return { ...colors, marks: insideEar(NOSE_PAINTS[look.beans].color, coat) };
+      return { ...colors, marks: insideEar(colorOf(NOSE_PAINTS, look.beans), coat) };
     case 'deer':
       return { ...colors, paws: legs, marks: light };
     case 'sheep': {
@@ -465,7 +465,7 @@ function coatColors(look: Look): CoatColors {
     }
     case 'axolotl':
       // Its gills
-      return { ...colors, ears: marked ? mark : insideEar(NOSE_PAINTS[look.beans].color, coat) };
+      return { ...colors, ears: marked ? mark : insideEar(colorOf(NOSE_PAINTS, look.beans), coat) };
     default:
       return colors;
   }
@@ -473,8 +473,8 @@ function coatColors(look: Look): CoatColors {
 
 /** What a pattern colors on any animal. */
 function patternColors({ coat: coatName, pattern, mark: markName }: Look): CoatColors {
-  const coat = COAT_PAINTS[coatName].color;
-  const mark = COAT_PAINTS[markName].color;
+  const coat = colorOf(COAT_PAINTS, coatName);
+  const mark = colorOf(COAT_PAINTS, markName);
   const light = mix(coat, WHITE, 0.82);
   const colors = {
     coat,
@@ -677,7 +677,7 @@ const DARK_CHEEKS: ReadonlySet<Species> = new Set(['bunny', 'bear', 'dog', 'mous
 
 /** Draws the head's fur, all the way around, with the cheeks. */
 function drawCoat(look: Look, colors: CoatColors, fineness: number) {
-  const mark = COAT_PAINTS[look.mark].color;
+  const mark = colorOf(COAT_PAINTS, look.mark);
   const pixels = COAT_PIXELS * fineness;
   return drawn(360 * pixels, 180 * pixels, (context) => {
     useDegrees(context, pixels, 180, 90);
@@ -763,7 +763,7 @@ function drawCoat(look: Look, colors: CoatColors, fineness: number) {
       look.pattern === 'points' && !OWN_FACES.has(look.species) ? mark : lightCheeks ? colors.light : colors.coat;
     for (const side of [-1, 1]) {
       const [x, y] = [side * 49, -23];
-      const blush = BLUSH_PAINTS[look.blush].color;
+      const blush = colorOf(BLUSH_PAINTS, look.blush);
       switch (look.cheeks) {
         case 'blush':
         case 'freckles':
@@ -1059,7 +1059,7 @@ export class CatPaint {
     uniforms.coat.value.set(colors.coat);
     uniforms.light.value.set(colors.belly);
     uniforms.paws.value.set(colors.paws);
-    const soft = NOSE_PAINTS[look.beans].color;
+    const soft = colorOf(NOSE_PAINTS, look.beans);
     uniforms.beans.value.set(soft);
     uniforms.innerEar.value.set(insideEar(soft, look.species === 'fox' ? colors.coat : colors.ears));
     uniforms.bands.value.set(colors.bands);
@@ -1080,8 +1080,8 @@ export class CatPaint {
     uniforms.hatLine.value.set(...hatEdge(earsAside(look.species) ? 'none' : look.hat));
     uniforms.coatMap.value?.dispose();
     uniforms.coatMap.value = drawCoat(look, colors, this.fineness);
-    this.cloth.color.set(CLOTH_PAINTS[look.neckColor].color);
-    uniforms.clothMark.value.set(CLOTH_PAINTS[look.neckMark].color);
+    this.cloth.color.set(colorOf(CLOTH_PAINTS, look.neckColor));
+    uniforms.clothMark.value.set(colorOf(CLOTH_PAINTS, look.neckMark));
     uniforms.clothPattern.value = CLOTH_PATTERNS.indexOf(look.neckPattern);
     this.clearFeatures();
     this.look = look;

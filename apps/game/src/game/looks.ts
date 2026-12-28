@@ -1,71 +1,83 @@
-import type {
-  Blush,
-  Brows,
-  Cheeks,
-  Cloth,
-  Clothes,
-  ClothPattern,
-  Coat,
-  Eyes,
-  EyeShape,
-  Glasses,
-  Hat,
-  Lashes,
-  Light,
-  Mouth,
-  Neckwear,
-  Nose,
-  Pattern,
-  Species,
-  Whiskers,
+import {
+  BLUSH_COLORS,
+  CLOTH_COLORS,
+  COAT_COLORS,
+  EYE_COLORS,
+  isOwnColor,
+  NOSE_COLORS,
+  type BLUSHES,
+  type Brows,
+  type Cheeks,
+  type Clothes,
+  type ClothPattern,
+  type CLOTHS,
+  type COATS,
+  type EYES,
+  type EyeShape,
+  type Glasses,
+  type Hat,
+  type Lashes,
+  type Light,
+  type Mouth,
+  type Neckwear,
+  type NOSES,
+  type OwnColor,
+  type Pattern,
+  type Species,
+  type Whiskers,
 } from '@campfire/shared';
 
 interface Paint {
   name: string;
-  color: string;
+  color: OwnColor;
 }
+type Paints<Name extends string> = Record<Name, Paint>;
 
-export const COAT_PAINTS: Record<Coat, Paint> = {
-  snow: { name: 'Snow', color: '#fbf6ee' },
-  cream: { name: 'Cream', color: '#f3dcb8' },
-  honey: { name: 'Honey', color: '#e5b36c' },
-  ginger: { name: 'Ginger', color: '#ea8f48' },
-  rose: { name: 'Rose', color: '#eeb0b4' },
-  cinnamon: { name: 'Cinnamon', color: '#b8693f' },
-  cocoa: { name: 'Cocoa', color: '#7b5142' },
-  smoke: { name: 'Smoke', color: '#a9adb8' },
-  slate: { name: 'Slate', color: '#6b7183' },
-  midnight: { name: 'Midnight', color: '#413d50' },
+/** The color itself, for one with a name or any other. */
+export const colorOf = <Name extends string>(paints: Paints<Name>, value: Name | OwnColor): OwnColor =>
+  isOwnColor(value) ? value : paints[value as Name].color;
+
+export const COAT_PAINTS: Paints<(typeof COATS)[number]> = {
+  snow: { name: 'Snow', color: COAT_COLORS.snow },
+  cream: { name: 'Cream', color: COAT_COLORS.cream },
+  honey: { name: 'Honey', color: COAT_COLORS.honey },
+  ginger: { name: 'Ginger', color: COAT_COLORS.ginger },
+  rose: { name: 'Rose', color: COAT_COLORS.rose },
+  cinnamon: { name: 'Cinnamon', color: COAT_COLORS.cinnamon },
+  cocoa: { name: 'Cocoa', color: COAT_COLORS.cocoa },
+  smoke: { name: 'Smoke', color: COAT_COLORS.smoke },
+  slate: { name: 'Slate', color: COAT_COLORS.slate },
+  midnight: { name: 'Midnight', color: COAT_COLORS.midnight },
 };
 
-export const EYE_PAINTS: Record<Eyes, Paint> = {
-  ink: { name: 'Ink', color: '#4a3540' },
-  amber: { name: 'Amber', color: '#d98a2b' },
-  leaf: { name: 'Leaf', color: '#6a9f45' },
-  sea: { name: 'Sea', color: '#3f8fc4' },
-  violet: { name: 'Violet', color: '#8d6bc9' },
-  berry: { name: 'Berry', color: '#c4517a' },
+export const EYE_PAINTS: Paints<(typeof EYES)[number]> = {
+  ink: { name: 'Ink', color: EYE_COLORS.ink },
+  amber: { name: 'Amber', color: EYE_COLORS.amber },
+  leaf: { name: 'Leaf', color: EYE_COLORS.leaf },
+  sea: { name: 'Sea', color: EYE_COLORS.sea },
+  violet: { name: 'Violet', color: EYE_COLORS.violet },
+  berry: { name: 'Berry', color: EYE_COLORS.berry },
 };
 
-export const NOSE_PAINTS: Record<Nose, Paint> = {
-  pink: { name: 'Pink', color: '#e58a94' },
-  coral: { name: 'Coral', color: '#d9635c' },
-  mauve: { name: 'Mauve', color: '#a8708c' },
-  cocoa: { name: 'Cocoa', color: '#7a4a3c' },
-  ink: { name: 'Ink', color: '#3a2a33' },
+export const NOSE_PAINTS: Paints<(typeof NOSES)[number]> = {
+  pink: { name: 'Pink', color: NOSE_COLORS.pink },
+  coral: { name: 'Coral', color: NOSE_COLORS.coral },
+  mauve: { name: 'Mauve', color: NOSE_COLORS.mauve },
+  cocoa: { name: 'Cocoa', color: NOSE_COLORS.cocoa },
+  ink: { name: 'Ink', color: NOSE_COLORS.ink },
 };
 
-export const CLOTH_PAINTS: Record<Cloth, Paint> = {
-  cherry: { name: 'Cherry', color: '#d14b4b' },
-  pumpkin: { name: 'Pumpkin', color: '#e8833a' },
-  sun: { name: 'Sun', color: '#f2c14e' },
-  pine: { name: 'Pine', color: '#4f8a5b' },
-  lagoon: { name: 'Lagoon', color: '#4aa3a0' },
-  denim: { name: 'Denim', color: '#4d75b3' },
-  plum: { name: 'Plum', color: '#8a5a9e' },
-  petal: { name: 'Petal', color: '#ee9dae' },
-  chalk: { name: 'Chalk', color: '#f5efe4' },
-  coal: { name: 'Coal', color: '#46414b' },
+export const CLOTH_PAINTS: Paints<(typeof CLOTHS)[number]> = {
+  cherry: { name: 'Cherry', color: CLOTH_COLORS.cherry },
+  pumpkin: { name: 'Pumpkin', color: CLOTH_COLORS.pumpkin },
+  sun: { name: 'Sun', color: CLOTH_COLORS.sun },
+  pine: { name: 'Pine', color: CLOTH_COLORS.pine },
+  lagoon: { name: 'Lagoon', color: CLOTH_COLORS.lagoon },
+  denim: { name: 'Denim', color: CLOTH_COLORS.denim },
+  plum: { name: 'Plum', color: CLOTH_COLORS.plum },
+  petal: { name: 'Petal', color: CLOTH_COLORS.petal },
+  chalk: { name: 'Chalk', color: CLOTH_COLORS.chalk },
+  coal: { name: 'Coal', color: CLOTH_COLORS.coal },
 };
 
 export const LIGHT_NAMES: Record<Light, string> = { lantern: 'Lantern', torch: 'Torch' };
@@ -106,11 +118,11 @@ export const CHEEK_NAMES: Record<Cheeks, string> = {
   lines: 'Lines',
 };
 
-export const BLUSH_PAINTS: Record<Blush, Paint> = {
-  pink: { name: 'Pink', color: '#f0696e' },
-  peach: { name: 'Peach', color: '#f58a4e' },
-  berry: { name: 'Berry', color: '#d14b86' },
-  lilac: { name: 'Lilac', color: '#a06fd0' },
+export const BLUSH_PAINTS: Paints<(typeof BLUSHES)[number]> = {
+  pink: { name: 'Pink', color: BLUSH_COLORS.pink },
+  peach: { name: 'Peach', color: BLUSH_COLORS.peach },
+  berry: { name: 'Berry', color: BLUSH_COLORS.berry },
+  lilac: { name: 'Lilac', color: BLUSH_COLORS.lilac },
 };
 
 export const WHISKER_NAMES: Record<Whiskers, string> = {

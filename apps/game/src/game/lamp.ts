@@ -9,7 +9,7 @@ import { smooth } from './cat-poses';
 import { Flames } from './fire';
 import { setLightShadows, skipSunOnly, SUN_ONLY } from './fire-light';
 import { LOST_IN_FOG } from './in-fog';
-import { CLOTH_PAINTS } from './looks';
+import { CLOTH_PAINTS, colorOf } from './looks';
 import { painted } from './painted';
 import { Quiet } from './quiet';
 import { Pendulum } from './rope';
@@ -163,7 +163,7 @@ export class Lamp {
 
   setLook({ light, lightColor }: Look) {
     this.kind = light;
-    this.paint.color.set(CLOTH_PAINTS[lightColor].color);
+    this.paint.color.set(colorOf(CLOTH_PAINTS, lightColor));
     for (const kind of Object.keys(this.kinds) as Light[]) this.kinds[kind].visible = kind === light;
   }
 

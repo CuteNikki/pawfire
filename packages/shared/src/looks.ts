@@ -1,5 +1,11 @@
 /** Everything a player can pick for their character. The client decides what each looks like. */
 
+/** A color that has no name here: `#` and six small hexadecimal digits. Every part with a color takes any of them. */
+export type OwnColor = `#${string}`;
+const OWN_COLOR = /^#[\da-f]{6}$/;
+export const isOwnColor = (value: unknown): value is OwnColor => typeof value === 'string' && OWN_COLOR.test(value);
+const namesOf = <Name extends string>(colors: Record<Name, OwnColor>) => Object.keys(colors) as Name[];
+
 export const SPECIES = [
   'cat',
   'dog',
@@ -17,28 +23,72 @@ export const SPECIES = [
 ] as const;
 export type Species = (typeof SPECIES)[number];
 
-export const COATS = [
-  'snow',
-  'cream',
-  'honey',
-  'ginger',
-  'rose',
-  'cinnamon',
-  'cocoa',
-  'smoke',
-  'slate',
-  'midnight',
-] as const;
-export type Coat = (typeof COATS)[number];
+export const COAT_COLORS = {
+  snow: '#fbf6ee',
+  cream: '#f3dcb8',
+  honey: '#e5b36c',
+  ginger: '#ea8f48',
+  rose: '#eeb0b4',
+  cinnamon: '#b8693f',
+  cocoa: '#7b5142',
+  smoke: '#a9adb8',
+  slate: '#6b7183',
+  midnight: '#413d50',
+} as const;
+/** The other ones there are to pick, next to those that the player makes. */
+export const MORE_COATS: readonly OwnColor[] = [
+  '#f4b183',
+  '#99472f',
+  '#5b3a30',
+  '#25222c',
+  '#9cc3e0',
+  '#a9d8b8',
+  '#c3aede',
+  '#f08bb4',
+  '#f5e08a',
+];
+export const COATS = namesOf(COAT_COLORS);
+export type Coat = (typeof COATS)[number] | OwnColor;
 
 export const PATTERNS = ['plain', 'socks', 'tabby', 'flame', 'patches', 'points', 'mittens', 'mask'] as const;
 export type Pattern = (typeof PATTERNS)[number];
 
-export const EYES = ['ink', 'amber', 'leaf', 'sea', 'violet', 'berry'] as const;
-export type Eyes = (typeof EYES)[number];
+export const EYE_COLORS = {
+  ink: '#4a3540',
+  amber: '#d98a2b',
+  leaf: '#6a9f45',
+  sea: '#3f8fc4',
+  violet: '#8d6bc9',
+  berry: '#c4517a',
+} as const;
+export const MORE_EYES: readonly OwnColor[] = [
+  '#e9b93c',
+  '#b55a34',
+  '#8c7a3a',
+  '#2f8f6b',
+  '#62c2a4',
+  '#6db7ea',
+  '#35508f',
+  '#b49be8',
+  '#ec7fa5',
+  '#c23b3f',
+  '#7b4a35',
+  '#8f9bab',
+  '#26222b',
+];
+export const EYES = namesOf(EYE_COLORS);
+export type Eyes = (typeof EYES)[number] | OwnColor;
 
-export const NOSES = ['pink', 'coral', 'mauve', 'cocoa', 'ink'] as const;
-export type Nose = (typeof NOSES)[number];
+export const NOSE_COLORS = {
+  pink: '#e58a94',
+  coral: '#d9635c',
+  mauve: '#a8708c',
+  cocoa: '#7a4a3c',
+  ink: '#3a2a33',
+} as const;
+export const MORE_NOSES: readonly OwnColor[] = ['#f0a987', '#c4517a', '#6b7183', '#1f1a22'];
+export const NOSES = namesOf(NOSE_COLORS);
+export type Nose = (typeof NOSES)[number] | OwnColor;
 
 export const EYE_SHAPES = ['round', 'almond', 'dreamy', 'button', 'slit', 'sparkly'] as const;
 export type EyeShape = (typeof EYE_SHAPES)[number];
@@ -80,8 +130,15 @@ export type Mouth = (typeof MOUTHS)[number];
 export const CHEEKS = ['none', 'blush', 'rosy', 'freckles', 'hearts', 'lines'] as const;
 export type Cheeks = (typeof CHEEKS)[number];
 
-export const BLUSHES = ['pink', 'peach', 'berry', 'lilac'] as const;
-export type Blush = (typeof BLUSHES)[number];
+export const BLUSH_COLORS = {
+  pink: '#f0696e',
+  peach: '#f58a4e',
+  berry: '#d14b86',
+  lilac: '#a06fd0',
+} as const;
+export const MORE_BLUSHES: readonly OwnColor[] = ['#f7a3b5', '#e0483f', '#f0b23c', '#6cc5a1', '#6bb3e6'];
+export const BLUSHES = namesOf(BLUSH_COLORS);
+export type Blush = (typeof BLUSHES)[number] | OwnColor;
 
 export const WHISKERS = ['none', 'short', 'long', 'curly', 'droopy', 'dots'] as const;
 export type Whiskers = (typeof WHISKERS)[number];
@@ -89,19 +146,31 @@ export type Whiskers = (typeof WHISKERS)[number];
 export const NECKWEAR = ['none', 'collar', 'bandana', 'scarf', 'bow'] as const;
 export type Neckwear = (typeof NECKWEAR)[number];
 
-export const CLOTHS = [
-  'cherry',
-  'pumpkin',
-  'sun',
-  'pine',
-  'lagoon',
-  'denim',
-  'plum',
-  'petal',
-  'chalk',
-  'coal',
-] as const;
-export type Cloth = (typeof CLOTHS)[number];
+export const CLOTH_COLORS = {
+  cherry: '#d14b4b',
+  pumpkin: '#e8833a',
+  sun: '#f2c14e',
+  pine: '#4f8a5b',
+  lagoon: '#4aa3a0',
+  denim: '#4d75b3',
+  plum: '#8a5a9e',
+  petal: '#ee9dae',
+  chalk: '#f5efe4',
+  coal: '#46414b',
+} as const;
+export const MORE_CLOTHS: readonly OwnColor[] = [
+  '#7d2f3d',
+  '#a8553a',
+  '#a5c14a',
+  '#a6dcc0',
+  '#8fc3ea',
+  '#2e3f69',
+  '#b9a2dc',
+  '#c8447c',
+  '#7a523f',
+];
+export const CLOTHS = namesOf(CLOTH_COLORS);
+export type Cloth = (typeof CLOTHS)[number] | OwnColor;
 
 export const CLOTH_PATTERNS = ['plain', 'stripes', 'dots'] as const;
 export type ClothPattern = (typeof CLOTH_PATTERNS)[number];
@@ -247,6 +316,37 @@ const OPTIONS: { [Part in keyof Look]: readonly Look[Part][] } = {
   light: LIGHTS,
   lightColor: CLOTHS,
 };
+/** The parts that are a color, with those that have a name. */
+const COLORS: { [Part in keyof Look]?: Record<string, OwnColor> } = {
+  coat: COAT_COLORS,
+  mark: COAT_COLORS,
+  eyes: EYE_COLORS,
+  otherEye: EYE_COLORS,
+  nose: NOSE_COLORS,
+  beans: NOSE_COLORS,
+  blush: BLUSH_COLORS,
+  neckColor: CLOTH_COLORS,
+  neckMark: CLOTH_COLORS,
+  hatColor: CLOTH_COLORS,
+  hatMark: CLOTH_COLORS,
+  glassesColor: CLOTH_COLORS,
+  faceColor: CLOTH_COLORS,
+  clothesColor: CLOTH_COLORS,
+  clothesMark: CLOTH_COLORS,
+  backColor: CLOTH_COLORS,
+  backMark: CLOTH_COLORS,
+  floatie: CLOTH_COLORS,
+  lightColor: CLOTH_COLORS,
+};
+/** The one with a name that's closest to another color. */
+function closest(colors: Record<string, OwnColor>, color: OwnColor): string {
+  const parts = (one: OwnColor) => [1, 3, 5].map((at) => Number.parseInt(one.slice(at, at + 2), 16));
+  const wanted = parts(color);
+  const away = (one: OwnColor) => parts(one).reduce((sum, part, i) => sum + (part - (wanted[i] as number)) ** 2, 0);
+  const names = Object.keys(colors);
+  const distances = names.map((name) => away(colors[name] as OwnColor));
+  return names[distances.indexOf(Math.min(...distances))] as string;
+}
 const PARTS = Object.keys(OPTIONS) as (keyof Look)[];
 
 /** What came later. Looks from before then, and games and servers from before then, don't have it. */
@@ -270,7 +370,10 @@ export const knownLook = (value: object): Look =>
     PARTS.map((part) => {
       const options: readonly unknown[] = OPTIONS[part];
       const given = (value as Record<string, unknown>)[part];
-      return [part, options.includes(given) ? given : (LATER[part] ?? options[0])];
+      return [
+        part,
+        options.includes(given) || (part in COLORS && isOwnColor(given)) ? given : (LATER[part] ?? options[0]),
+      ];
     }),
   ) as unknown as Look;
 
@@ -327,10 +430,11 @@ const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } 
 };
 /** The look as a server from before then knows it, or the same one if it does. */
 export function olderLook(look: Look): Look {
-  const known = PARTS.map((part) => [
-    part,
-    (OLDER[part] as Record<string, string> | undefined)?.[look[part]] ?? look[part],
-  ]);
+  const known = PARTS.map((part) => {
+    const [value, colors] = [look[part], COLORS[part]];
+    if (colors && isOwnColor(value)) return [part, closest(colors, value)];
+    return [part, (OLDER[part] as Record<string, string> | undefined)?.[value] ?? value];
+  });
   return known.some(([part, value]) => look[part as keyof Look] !== value) ? Object.fromEntries(known) : look;
 }
 
@@ -354,8 +458,11 @@ const PARTS_SINCE: Partial<Record<keyof Look, number>> = {
   backPattern: 3,
   backMark: 3,
 };
+/** Until then, every color had a name. */
+const OWN_COLORS_SINCE = 4;
 const isKnown = (part: keyof Look, value: string, version: number) =>
   Math.max(
+    isOwnColor(value) ? OWN_COLORS_SINCE : FIRST_LOOKS,
     PARTS_SINCE[part] ?? FIRST_LOOKS,
     (SINCE[part] as Record<string, number> | undefined)?.[value] ?? FIRST_LOOKS,
   ) <= version;
@@ -370,8 +477,8 @@ export const lookAt = (version: number, look: Look): Look =>
 const FUR = ['species', 'coat', 'pattern', 'mark'] as const;
 /** The look that such a game sent, with what it couldn't know of the one from before if that's the same character. */
 export function withUnknown(version: number, before: Look, sent: Look): Look {
-  if (FUR.some((part) => before[part] !== sent[part])) return sent;
   const seen = lookAt(version, before);
+  if (FUR.some((part) => seen[part] !== sent[part])) return sent;
   return Object.fromEntries(
     PARTS.map((part) => [part, seen[part] !== before[part] && sent[part] === seen[part] ? before[part] : sent[part]]),
   ) as unknown as Look;
@@ -508,20 +615,25 @@ export function fitting(look: Look, kept: 'face' | 'glasses' | 'hat' = 'face'): 
   return { ...look, ...(noGlasses && { glasses: 'none' }), ...(noHat && { hat: 'none' }) };
 }
 
+const ALL_COATS: readonly Coat[] = [...COATS, ...MORE_COATS];
+const ALL_EYES: readonly Eyes[] = [...EYES, ...MORE_EYES];
+const ALL_NOSES: readonly Nose[] = [...NOSES, ...MORE_NOSES];
+const ALL_BLUSHES: readonly Blush[] = [...BLUSHES, ...MORE_BLUSHES];
+const ALL_CLOTHS: readonly Cloth[] = [...CLOTHS, ...MORE_CLOTHS];
 /** A surprise, with a pattern that can be told from the coat. */
 export function randomLook(random: () => number = Math.random): Look {
   const pick = <T>(options: readonly T[]) => options[Math.floor(random() * options.length)] as T;
-  const coat = pick(COATS);
+  const coat = pick(ALL_COATS);
   /** A color for fabric, and another one for what's on it. */
   const dyes = () => {
-    const color = pick(CLOTHS);
-    return { color, print: pick(CLOTH_PATTERNS), mark: pick(CLOTHS.filter((other) => other !== color)) };
+    const color = pick(ALL_CLOTHS);
+    return { color, print: pick(CLOTH_PATTERNS), mark: pick(ALL_CLOTHS.filter((other) => other !== color)) };
   };
   const [neck, hat, clothes, back] = [dyes(), dyes(), dyes(), dyes()];
   // Not everyone wears something, or nobody's ears and pattern would show
   const hatKind = random() < 0.4 ? 'none' : pick(HATS);
   const clothesKind = random() < 0.4 ? 'none' : pick(CLOTHES);
-  const eyes = pick(EYES);
+  const eyes = pick(ALL_EYES);
   const glasses = random() < 0.75 ? 'none' : pick(GLASSES);
   const face = random() < 0.8 ? 'none' : pick(FACES);
   const backKind = random() < 0.8 ? 'none' : pick(BACKS);
@@ -529,18 +641,18 @@ export function randomLook(random: () => number = Math.random): Look {
     species: pick(SPECIES),
     coat,
     pattern: pick(PATTERNS),
-    mark: pick(COATS.filter((color) => color !== coat)),
+    mark: pick(ALL_COATS.filter((color) => color !== coat)),
     eyes,
     // As rare as it is special
-    otherEye: random() < 0.1 ? pick(EYES) : eyes,
+    otherEye: random() < 0.1 ? pick(ALL_EYES) : eyes,
     eyeShape: pick(EYE_SHAPES),
     lashes: pick(LASHES),
     brows: random() < 0.6 ? 'none' : pick(BROWS),
-    nose: pick(NOSES),
+    nose: pick(ALL_NOSES),
     mouth: pick(MOUTHS),
-    beans: pick(NOSES),
+    beans: pick(ALL_NOSES),
     cheeks: pick(CHEEKS),
-    blush: pick(BLUSHES),
+    blush: pick(ALL_BLUSHES),
     whiskers: pick(WHISKERS),
     neck: pick(NECKWEAR),
     neckColor: neck.color,
@@ -553,10 +665,10 @@ export function randomLook(random: () => number = Math.random): Look {
     // Every other one as it looks best
     ...(random() < 0.5 && HAT_COLORS[hatKind]),
     glasses,
-    glassesColor: pick(CLOTHS),
+    glassesColor: pick(ALL_CLOTHS),
     ...(random() < 0.5 && GLASSES_COLORS[glasses]),
     face,
-    faceColor: pick(CLOTHS),
+    faceColor: pick(ALL_CLOTHS),
     ...(random() < 0.5 && FACE_COLORS[face]),
     clothes: clothesKind,
     clothesColor: clothes.color,
@@ -568,9 +680,9 @@ export function randomLook(random: () => number = Math.random): Look {
     backPattern: back.print,
     backMark: back.mark,
     ...(random() < 0.5 && BACK_COLORS[backKind]),
-    floatie: pick(CLOTHS),
+    floatie: pick(ALL_CLOTHS),
     light: pick(LIGHTS),
-    lightColor: pick(CLOTHS),
+    lightColor: pick(ALL_CLOTHS),
   });
 }
 
