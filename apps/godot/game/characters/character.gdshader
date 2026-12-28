@@ -16,6 +16,7 @@ const int BELL = 4;
 const int HAT = 5;
 const int CLOTHES = 6;
 const int GLASSES = 8;
+const int CLOSE_HAT = 9;
 
 // What an animal has on its body whatever the pattern
 const int RINGED = 1;
@@ -114,6 +115,7 @@ void vertex() {
 	own = CUSTOM0.xyz;
 	spot = CUSTOM1.xyz;
 	piece = int(CUSTOM0.w + 0.01) / 8;
+	if (piece == CLOSE_HAT) piece = HAT;
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));

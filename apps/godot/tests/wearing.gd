@@ -5,8 +5,19 @@ const LEVELS := 3
 # Everything a corner has several numbers of
 const OWN := CharacterShapes.OWN_BYTES
 const JOINTS := 4
+# Where a bow is another one, by where ears are
+const ASIDE := { bunny = "-bunny", monkey = "-aside", dog = "-aside", otter = "-aside", deer = "-aside", axolotl = "-aside" }
 # In metres. Ears move, so they need a bit of room under a hat, and a bit of one looks like a mistake.
 const ROOM := 0.01
+# The most that ears do, and for how many frames
+const EAR_MOVES := [
+	{ rising = 0.0, tilting = 0.0, nodding = 0.0, turning = 0.0, soaked = 0.0, ducked = 0.0, wind = 0.0, shaking = 0.0 },
+	{ rising = 6.0 }, { rising = -6.0 }, { nodding = 6.0 }, { nodding = -6.0 }, { tilting = 6.0 }, { tilting = -6.0 },
+	{ turning = 8.0 }, { turning = -8.0 }, { soaked = 1.0 }, { ducked = 1.0 }, { wind = 1.0 }, { shaking = 1.0 },
+]
+const MOVING := 40
+# How much something faces ahead to be its front
+const FRONT := 0.5
 const CLEARLY := 0.09
 # How far a name is above whatever is on top of a head
 const NAME_GAP := 0.05
@@ -45,6 +56,7 @@ func run() -> void:
 	joins()
 	sits()
 	ears()
+	bows()
 	names()
 	beside()
 
@@ -188,7 +200,7 @@ func sits() -> void:
 		var open: bool = CharacterShapes.info.hats[hat].open
 		for species: String in Looks.SPECIES:
 			var on := CharacterShapes.hat_on({ hat = hat, species = species })
-			is_equal(on, hat + "-wool" if open and species == "sheep" else hat, "%s of a %s" % [hat, species])
+			is_equal(on, hat + "-wool" if open and species == "sheep" else hat + ASIDE.get(species, "") if hat == "ribbon" else hat, "%s of a %s" % [hat, species])
 			is_true(on in CharacterShapes.info.crowns, "nobody knows how high %s is" % on)
 		if open: is_true(top_of(hat, "sheep") > top_of(hat, "cat"), "%s is as low on wool as on fur" % hat)
 
@@ -229,6 +241,51 @@ func ears() -> void:
 			is_true(count > 0, "a %s has no ears" % species)
 			is_true(above < -ROOM or above > CLEARLY, "ears of a %s are %.3f above its %s" % [species, above, hat])
 	animal.queue_free()
+
+# However ears move, a bow at the foot of one stays in front of it
+func bows() -> void:
+	var animal := Animal.new(Looks.random_look(PawRandom.new(3).next))
+	root.add_child(animal)
+	for species: String in Looks.SPECIES:
+		var look := { species = species, hat = "ribbon" }
+		animal.set_look(animal.look.merged(look, true))
+		var bow := known["hat-%s-1" % CharacterShapes.hat_on(look)]
+		var middle := Vector3.ZERO
+		for at in bow.positions: middle += at / bow.positions.size()
+		var faces := PackedVector3Array()
+		var out := middle.normalized()
+		for i in range(0, bow.index.size(), 3):
+			var corners := bow.index.slice(i, i + 3)
+			if bow.normals[corners[0]].dot(out) > FRONT: for corner in corners: faces.append(bow.positions[corner])
+		var shape := TriangleMesh.new()
+		shape.create_from_faces(faces)
+		var through := {}
+		for moved: Dictionary in EAR_MOVES:
+			for what: String in EAR_MOVES[0]: animal._ears.set(what, moved.get(what, EAR_MOVES[0][what]))
+			for frame in MOVING:
+				animal._ears.update(&"open", &"cat", 0.0, 1, frame / 60.0, 1.0 / 60.0)
+				if frame % 5 == 0 and cuts(animal, known["%s-bare-1" % species], shape): through[moved.keys()[0] if moved.size() == 1 else "rest"] = true
+		is_true(through.is_empty(), "an ear of a %s comes through its bow: %s" % [species, through.keys()])
+	animal.queue_free()
+
+# Whether an ear comes through something on a head
+func cuts(animal: Animal, head: CharacterPart, shape: TriangleMesh) -> bool:
+	var bones := animal._skeleton
+	for i in animal._ears.turns.size(): bones.set_bone_pose_rotation(Animal.EARS + i, animal._ears.turns[i])
+	var back := bones.get_bone_global_pose(Animal.HEAD).affine_inverse()
+	var turned: Array[Transform3D] = []
+	for bind in animal._skin.get_bind_count():
+		turned.append(back * bones.get_bone_global_pose(animal._skin.get_bind_bone(bind)) * animal._skin.get_bind_pose(bind))
+	var at: Dictionary[int, Vector3] = {}
+	for i in head.positions.size():
+		if head.joints[i * JOINTS] < EARS: continue
+		at[i] = Vector3.ZERO
+		for j in range(i * JOINTS, (i + 1) * JOINTS): at[i] += turned[head.joints[j]] * head.positions[i] * head.weights[j]
+	for i in head.index.size():
+		var from := head.index[i]
+		var to := head.index[i - i % 3 + (i + 1) % 3]
+		if from in at and to in at and shape.intersect_segment(at[from], at[to]): return true
+	return false
 
 # A name is above whatever is on a head, but not far off
 func names() -> void:

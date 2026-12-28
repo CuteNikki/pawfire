@@ -45,9 +45,9 @@ static func species(kind: String) -> Dictionary: return info.species[kind]
 static func covers(hat: String) -> bool: return info.hats[hat].covers
 
 
-## The name of a hat as it sits on an animal: those that leave the top of a head free have another shape on wool.
-static func hat_on(look: Dictionary) -> String:
-	return look.hat + "-wool" if info.hats[look.hat].open and look.species in info.wool else look.hat
+## The name of a hat as it sits on an animal: those that leave the top of a head free have another shape on wool, and a bow next to each
+## kind of ears.
+static func hat_on(look: Dictionary) -> String: return info.hats[look.hat].files[look.species]
 
 
 ## How big a hat leaves the ears, and how far it pushes them down, in metres.

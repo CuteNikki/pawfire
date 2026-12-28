@@ -23,6 +23,9 @@ const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
 /** How deep something has to be inside of something else to be left out, in metres. */
 const DEEP = 0.012;
 
+/** The number of a piece for a hat that lies so close to the head that its line would sink into it: see outline.gdshader. */
+const CLOSE_HAT = 9;
+
 /** One file: a list of what there is, and all numbers behind it. */
 class Pack {
   private parts: Uint8Array[] = [];
@@ -111,7 +114,8 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
   const covered = Object.entries(under).map(([by, hide]) => [by, hidden(hide)] as const);
   // The last number of its own is only for fabric, from 0 to 4: which piece it is and how much of a fold it's in go along
   const own = Float32Array.from(numbers('own'));
-  for (let k = 0; k < all; k++) own[k * 4 + 3]! += piece[k] * 8 + fold[k] * 0.9;
+  const close = name.startsWith('hat-ribbon');
+  for (let k = 0; k < all; k++) own[k * 4 + 3]! += (close ? CLOSE_HAT : piece[k]) * 8 + fold[k] * 0.9;
   for (const [i, error] of Object.entries(levels).map(([level, error]) => [Number(level), error] as const)) {
     const index = Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, error), (corner) => corner + first)));
     // The front of a triangle is on the other side there
@@ -231,8 +235,13 @@ for (const kind of CLOTHES) {
   // Clothes are solid shapes, with a body and arms in them
   await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP);
 }
-/** A hat's name, and what it's called on wool if that's another shape. */
-const hatFiles = HATS.flatMap((hat: string) => (shapes.isOpen(hat) ? [[hat, 'cat', hat], [hat, 'sheep', `${hat}-wool`]] : [[hat, 'cat', hat]]));
+/** What the shape of a hat is called that fits an animal. */
+const hatFile = (hat: string, kind: string) => {
+  const fit = shapes.fitOf(hat, kind);
+  return fit === 'usual' ? hat : `${hat}-${fit}`;
+};
+/** All of them, each with an animal that it fits. */
+const hatFiles = HATS.flatMap((hat: string) => [...new Map(SPECIES.map((kind: string) => [hatFile(hat, kind), kind]).reverse())].map(([name, kind]) => [hat, kind, name]));
 for (const [hat, on, name] of hatFiles) {
   if (hat === 'none') continue;
   const hides = deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on));
@@ -268,6 +277,7 @@ const hats = Object.fromEntries(HATS.map((hat: string) => [hat, {
   edge: wardrobe.hatEdge(hat),
   covers: shapes.isCovered(hat),
   open: shapes.isOpen(hat),
+  files: Object.fromEntries(SPECIES.map((kind: string) => [kind, hatFile(hat, kind)])),
   taller: Object.fromEntries(SPECIES.map((kind: string) => [kind, shapes.tallerWith(kind, hat)])),
   ears: Object.fromEntries(SPECIES.map((kind: string) => [kind, wardrobe.earRoom(hat, kind)]).filter(([, { size, down }]: any) => size !== 1 || down !== 0)),
 }]));
@@ -283,6 +293,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, wool: SPECIES.filter(shapes.hasWool), sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();
