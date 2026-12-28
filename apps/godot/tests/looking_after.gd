@@ -62,7 +62,7 @@ func press(words: String, within: Node = there) -> void:
 func window() -> Node: return there.find_children("*", "AskingDialog", true, false)[0]
 
 # Everything that is written there
-func words() -> Array: return there.find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text)
+func words() -> Array: return there.find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text.replace(EvenLines.UNBROKEN, " "))
 
 func read_what_is_shown() -> void:
 	for page: Dictionary in [H.view(CampPage), H.view(OwnCamp, { &"join": func(_to: Dictionary) -> void: pass })]:
