@@ -99,7 +99,7 @@ static func _peeks(pose: Joints, time: float, _effort: float) -> void:
 # Ready to go at any moment
 static func _one_paw_down(pose: Joints, time: float, _effort: float) -> void:
 	_crouch(pose, time)
-	Footwork.put(pose, true, Vector4(0.05, 0.075, 0.35, 0.0))
+	Footwork.put(pose, true, Vector4(0.05, 0.065, 0.35, 0.0))
 	Footwork.put(pose, false, Vector4(0.05, -0.07, 0.35, -0.6))
 	pose.lean += 0.12
 	pose.chest_twist += 0.12
@@ -160,7 +160,7 @@ static func _creeps(pose: Joints, stride: float, effort: float) -> void:
 
 # Lower still, and with arms back out of the way, as if it were about to pounce
 static func _stalks(pose: Joints, stride: float, effort: float) -> void:
-	var quick := _sneak(pose, SNEAKS, stride, effort, SNEAKS_DOWN * 1.12)
+	var quick := _sneak(pose, SNEAKS, stride, effort, SNEAKS_DOWN * 1.07)
 	pose.chest_lean += 0.14
 	pose.nod -= 0.16
 	Landing.arms(pose, 1.0, 0.6, 0.75, 0.55, 0.2)

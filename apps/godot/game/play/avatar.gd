@@ -100,6 +100,8 @@ var _has_roof := false
 var _asked_at := Vector3.INF
 var _asked_on: Land
 var _tail_fire: TailFire
+# When they dozed off, on the server's clock in ms
+var _dozes_since := 0.0
 var _lift := 0.0
 # How far they're still below where their feet are, after a step up, in metres, and above it after one down
 var _behind := 0.0
@@ -311,6 +313,10 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time, 
 	_state.grounded = to.grounded
 	_state.flies = to.flies
 	_state.low = to.low
+	# Whoever was asleep before anyone saw them has been for long
+	if to.dozes and not _state.dozes: _dozes_since = moment if _state.moment >= 0.0 else -INF
+	_state.dozes = to.dozes
+	_state.dozed = (moment - _dozes_since) / 1000.0 if to.dozes else 0.0
 	_state.ducked = _ducked
 	_state.time = time
 	_state.moment = moment
@@ -379,6 +385,9 @@ func _room_ahead(to: Pose) -> float:
 	return INF
 
 func is_afloat() -> bool: return _state.floating
+
+# What it's like where they are, one of `Fidgets.PLACES`
+func place_kind() -> StringName: return _state.place
 
 # Everyone stands around for most of the time, so it's only asked again once they are somewhere else
 func _is_sheltered(spot: Vector3) -> bool:

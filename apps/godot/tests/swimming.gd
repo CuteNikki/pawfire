@@ -80,13 +80,13 @@ func _jumps() -> void:
 
 # Everyone in there is at ease all the time, and nobody's face goes under
 func _soaks() -> void:
-	for named: StringName in [&"idle spring", &"sit spring"]: for style in EveryWay.styles(named):
+	for named: StringName in [&"idle spring", &"sit spring", &"doze spring", &"doze springSit"]: for style in EveryWay.styles(named):
 		var one := EveryWay.new({ species = "cat" }).does(named, style)
 		one.state.place = &"spring"
 		one.state.depth = 0.36
 		one.animal.position.y = -0.36
 		var lowest := INF
-		for i in 60 * 12:
+		for i in 60 * ceili(maxf(12.0, one.lasts)):
 			one.step(i)
 			if i > 60: lowest = minf(lowest, (one.animal.global_transform * one.animal._head * MOUTH).y)
 		is_true(lowest > 0.0, "%s: a mouth is %.1f cm in the water" % [one.title, -lowest * 100.0])

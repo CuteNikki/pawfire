@@ -130,6 +130,8 @@ const RACK_HIGH := 1.6
 # How often it looks for snow within reach, in seconds
 const SNOW_SEEN := 0.25
 const PROUD := Angler.PROUD
+# Whoever is faster than this is on their way, in m/s
+const SPEED_ASLEEP := 0.05
 
 var session: Session
 var world: World
@@ -190,6 +192,8 @@ var _spin := 0.0
 # How low they are, see `Pose.low`, for how long the button for that has been held, and for how long they have been in the air
 var _low := 0
 var _held_low := -1.0
+# Whether they doze, which `Drowsy` finds out
+var dozes := false
 var _in_air := 0.0
 # How far ahead of their feet their head is, whether they would like to stand up as soon as there's room, and how soon to look for that
 var _head_ahead := 0.0
@@ -226,6 +230,7 @@ func pose() -> Pose:
 	_pose.grounded = body.grounded
 	_pose.flies = flight == &"up"
 	_pose.low = _low
+	_pose.dozes = dozes
 	return _pose
 
 func tell() -> void: session.tell_pose(pose(), true)
@@ -233,6 +238,15 @@ func emote_now() -> StringName: return me.animal.emote
 func is_touching() -> bool: return not _errand.is_empty() or Animal.is_touch(emote_now())
 # Whether there's something in their paws that goes on while they sit down
 func is_busy() -> bool: return me.angler.is_fishing or me.skewer.phase != &""
+
+# Whether they only stand, sit or lie there, with nothing to do, see `Drowsy`
+func can_doze() -> bool:
+	var emote := emote_now()
+	var rests := emote == &"" or emote == &"sit" or (Animal.is_lying(emote) and emote != &"sleep")
+	if not is_playing or not rests or _low or speed > SPEED_ASLEEP or not body.grounded or flight or sinking >= 0 or (is_in_water() and me.place_kind() != &"spring"): return false
+	if _patting or not _errand.is_empty() or not _seat.is_empty() or not _hands.is_empty() or table.sits: return false
+	if is_busy() or me.angler.phase or me.thrower.phase or me.is_typing or me.talks: return false
+	return not me.animal.is_patted() and not me.animal.is_burning()
 
 # Where the camera looks at
 func eyes(low_as := -1.0) -> Vector3:

@@ -82,6 +82,7 @@ static func ways_of(action: StringName) -> Array:
 	if action in Gaits.SETS: return Gaits.SETS[action]
 	if action in Airs.SETS: return Airs.SETS[action]
 	if action in Sneaks.SETS: return Sneaks.SETS[action]
+	if action in Dozing.SETS: return Dozing.SETS[action]
 	if action == &"dance": return Dances.MOVES
 	return Emotes.SETS[action] if action in Emotes.SETS else Fidgets.SETS[action]
 

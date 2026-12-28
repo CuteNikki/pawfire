@@ -16,6 +16,8 @@ var flies := false
 var gait := 0
 # How low they are: standing at 0, crouched at 1 and on all fours at 2. Older games never say so.
 var low := 0
+# Whether they doze, as nothing has been done with them for long. Older games never say so.
+var dozes := false
 
 static func from(sent: Dictionary) -> Pose:
 	var pose := Pose.new()
@@ -28,6 +30,7 @@ static func from(sent: Dictionary) -> Pose:
 	pose.flies = sent.get("flies", false)
 	pose.gait = int(sent.get("gait", 0))
 	pose.low = int(sent.get("low", 0))
+	pose.dozes = sent.get("dozes", false)
 	return pose
 
 static func at(place: Vector3, faces := 0.0, pace := 0.0, stands := true, is_flying := false) -> Pose:
@@ -51,6 +54,7 @@ func copy(other: Pose) -> void:
 	flies = other.flies
 	gait = other.gait
 	low = other.low
+	dozes = other.dozes
 
 func place() -> Vector3: return Vector3(x, y, z)
 
@@ -60,4 +64,5 @@ func to_message() -> Dictionary:
 	if flies: sent.flies = true
 	if gait: sent.gait = gait
 	if low: sent.low = low
+	if dozes: sent.dozes = true
 	return sent

@@ -5,15 +5,17 @@ extends Node3D
 ## Half as wide as one is, in metres.
 const SIZE := 0.05
 const COUNT := 3
-## How long one takes to float away, in seconds, and how far up it gets, in metres.
+## How long one takes to float away, in seconds, and how far up it gets, in metres. Zs stay below the name of whoever sleeps.
 const LIFE := 1.4
 const RISE := 0.4
+const RISE_SNORES := 0.28
 const SNORES := 0.5
 
 static var _meshes: Dictionary[bool, ArrayMesh] = {}
 
 ## How fast they come and go.
 var _pace: float
+var _rise: float
 var _ages := PackedFloat32Array()
 var _alive: Array[bool] = []
 var _pieces: Array[MeshInstance3D] = []
@@ -21,6 +23,7 @@ var _pieces: Array[MeshInstance3D] = []
 
 func _init(is_heart: bool) -> void:
 	_pace = 1.0 if is_heart else SNORES
+	_rise = RISE if is_heart else RISE_SNORES
 	if is_heart not in _meshes: _meshes[is_heart] = _shape(is_heart)
 	for i in COUNT:
 		var piece := MeshInstance3D.new()
@@ -79,6 +82,6 @@ func update(flows: bool, animal: Animal, yaw: float, seconds: float) -> void:
 		piece.visible = _alive[i]
 		if not _alive[i]: continue
 		var part := _ages[i] / LIFE
-		piece.position.y += RISE / LIFE * seconds * _pace
+		piece.position.y += _rise / LIFE * seconds * _pace
 		piece.basis = Basis.from_euler(Vector3(0.0, yaw, sin(part * 7.0 + i * 2) * 0.25)) * Basis.from_scale(Vector3.ONE * maxf(0.01, minf(1.0, part * 5.0) * (1.0 - part * 0.3)))
 		piece.set_instance_shader_parameter(&"covers", minf(1.0, (1.0 - part) * 2.5))
