@@ -950,15 +950,26 @@ export const NECK_HEIGHT = 0.487;
 const NECK: Vector = [0, NECK_HEIGHT, 0.004];
 
 function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
+  const { smoothstep } = THREE.MathUtils;
   const [, y] = NECK;
   switch (kind) {
     case 'collar':
       // A strap: thin, but tall
       return ring([0, y + 0.006, 0.005], [0.139, 0.134], 0.018, 1.7);
     case 'bandana': {
-      const cloth = stick([0, y - 0.015, 0.138], [0, y - 0.155, 0.206], 0.098, 0.012, 0.3);
-      const knot = mirrored(stick([0.01, y, -0.15], [0.06, y - 0.055, -0.185], 0.022, 0.026, 0.6));
-      return join(0.035, ring(NECK, [0.15, 0.138], 0.032), cloth, knot);
+      // A cloth that lies on the chest, in a point, with a fold or two across it
+      const tip = y - 0.165;
+      const cloth: Field = (x, up, z) => {
+        const low = smoothstep(y - up, 0.02, 0.06);
+        const fold = 0.005 * Math.sin((up + Math.abs(x) * 0.7) * 52) * low * smoothstep(up, tip + 0.02, tip + 0.08);
+        const sheet = Math.abs(TORSO(x, up, z) - 0.03 - fold) - 0.004;
+        const edge = Math.max((Math.abs(x) - (up - tip) * 0.86) * 0.76, up - y - 0.01, 0.03 - z);
+        return Math.hypot(Math.max(sheet, 0), Math.max(edge, 0)) + Math.min(0, Math.max(sheet, edge)) - 0.006;
+      };
+      // Tied behind, with both ends to the sides
+      const knot = ball([0, y - 0.004, -0.182], [0.027, 0.026, 0.024]);
+      const ends = mirrored(stick([0.018, y - 0.006, -0.19], [0.082, y - 0.03, -0.184], 0.011, 0.024, 0.45));
+      return join(0.012, ring(NECK, [0.158, 0.148], 0.031), cloth, join(0.008, knot, ends));
     }
     case 'scarf': {
       const wrap = join(
@@ -966,13 +977,28 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
         ring([0, y + 0.014, 0.004], [0.158, 0.148], 0.04, 0.8),
         ring([0, y - 0.03, 0.008], [0.17, 0.158], 0.038, 0.8),
       );
-      const end = stick([0.075, y - 0.035, 0.175], [0.1, y - 0.19, 0.198], 0.042, 0.05, 0.5);
-      return join(0.012, wrap, end);
+      // Both ends come out of a loop that goes around it, each with a fringe
+      const loop = stick([0.068, y + 0.016, 0.158], [0.08, y - 0.048, 0.18], 0.036, 0.04, 0.75);
+      const end = (x: number, length: number, z: number, lean: number): Field => {
+        const at = (along: number, aside = 0): Vector => [x + along * lean + aside, y - 0.05 - along, z + along * 0.12];
+        const cloth = stick(at(0), at(length), 0.03, 0.04, 0.34);
+        const fringe = [-0.03, -0.01, 0.01, 0.03].map((aside) =>
+          stick(at(length + 0.02, aside), at(length + 0.056, aside * 1.15), 0.0095, 0.0085, 0.9),
+        );
+        return (a, b, c) => Math.min(cloth(a, b, c), ...fringe.map((one) => one(a, b, c)));
+      };
+      return join(0.006, wrap, loop, end(0.092, 0.105, 0.183, 0.2), end(0.05, 0.07, 0.178, -0.18));
     }
     case 'bow': {
-      const loop = mirrored(stick([0.022, y - 0.03, 0.172], [0.098, y - 0.024, 0.176], 0.02, 0.054, 0.55));
-      const middle = ball([0, y - 0.03, 0.179], [0.03, 0.034, 0.028]);
-      return join(0.01, ring(NECK, [0.132, 0.127], 0.021), loop, middle);
+      const loop = stick([0.022, y - 0.03, 0.172], [0.098, y - 0.024, 0.176], 0.02, 0.054, 0.55);
+      // Where the knot gathers the cloth
+      const folded = [0.3, -0.3].reduce<Field>(
+        (left, angle) =>
+          cut(0.006, left, stick([0.024, y - 0.03, 0.196], [0.082, y - 0.029 + 0.062 * angle, 0.212], 0.009, 0.004)),
+        loop,
+      );
+      const middle = ball([0, y - 0.03, 0.182], [0.028, 0.034, 0.03]);
+      return join(0.006, ring(NECK, [0.132, 0.127], 0.021), mirrored(folded), middle);
     }
   }
 }

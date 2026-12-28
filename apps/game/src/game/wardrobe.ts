@@ -478,10 +478,10 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       // The hood hangs down behind it: as wide as the neck, with a round tip, and open at the top
       const hood = cut(
         0.02,
-        join(0.05, ball([0, 0.44, -0.158], [0.125, 0.056, 0.062]), ball([0, 0.378, -0.178], [0.07, 0.072, 0.045])),
-        ball([0, 0.5, -0.168], [0.085, 0.034, 0.036]),
+        join(0.05, ball([0, 0.41, -0.164], [0.125, 0.052, 0.062]), ball([0, 0.35, -0.182], [0.07, 0.07, 0.045])),
+        ball([0, 0.466, -0.176], [0.085, 0.032, 0.036]),
       );
-      const seam = [0.445, 0.415, 0.38, 0.345, 0.318].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
+      const seam = [0.415, 0.385, 0.35, 0.32, 0.292].map((y) => onto(hood, new THREE.Vector3(0, y, -0.27), 0).at);
       const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
         piece(sculptThing(RAINCOAT), 'printed'),
