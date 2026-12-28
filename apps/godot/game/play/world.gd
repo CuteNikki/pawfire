@@ -25,7 +25,7 @@ const PAD_TURNS := 2.9
 const PAD_TILTS := 1.9
 const PAD_ZOOMS := 1.3
 # After a pat, the other one bows down for so long, in seconds, and a hug waits so long for the other one to join in
-const BOWS := 2.6
+const BOWS := 2.75
 const HUG_PATIENCE := 1.0
 # How long it shows what someone offers, and that an empty hook came up, in seconds
 const OFFER_SECONDS := 4.0
@@ -662,7 +662,7 @@ func _join_paws() -> void:
 		var other: Avatar = everyone.get(animal.other)
 		if not other or other.at().distance_to(one.at()) > Protocol.TOUCH_REACH: animal.stop_looping()
 		elif animal.emote == &"pat":
-			animal.reach_for = other.animal.pat_spot(one.at())
+			animal.reach_for_head(other.animal)
 			if animal.emote_seconds < BOWS: other.animal.pat(one.at(), animal.is_patting())
 		elif other.animal.emote != &"hug" and animal.emote_seconds > HUG_PATIENCE: animal.stop_looping()
 

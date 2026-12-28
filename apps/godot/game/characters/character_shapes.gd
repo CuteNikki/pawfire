@@ -92,10 +92,17 @@ static func _adds(hat: String, up: float) -> float:
 static func _way_up(up: float) -> Vector3: return Vector3.BACK.rotated(Vector3.LEFT, deg_to_rad(up)).rotated(Vector3.UP, deg_to_rad(HAT_TURN))
 
 
-## How low a part of the body reaches when it's placed like this.
+## How low a part of the body reaches when it's placed like this. Between those of the directions around it, or a slow turn would go in steps.
 static func lowest(part: String, placed: Transform3D) -> float:
 	var up := Vector3(placed.basis.x.y, placed.basis.y.y, placed.basis.z.y)
-	return up.dot((info.low[part] as PackedVector3Array)[Ways.nearest(up)]) + placed.origin.y
+	var low: PackedVector3Array = info.low[part]
+	var spot := Ways.spot_of(up)
+	var x := mini(int(spot.x), Ways.CELLS - 2)
+	var z := mini(int(spot.y), Ways.CELLS - 2)
+	var at := z * Ways.CELLS + x
+	var near := low[at].lerp(low[at + 1], spot.x - x)
+	var far := low[at + Ways.CELLS].lerp(low[at + Ways.CELLS + 1], spot.x - x)
+	return up.dot(near.lerp(far, spot.y - z)) + placed.origin.y
 
 
 ## What someone is made of: the names of the files, some with what covers a part of that.

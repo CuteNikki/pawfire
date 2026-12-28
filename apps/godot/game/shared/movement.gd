@@ -136,6 +136,11 @@ static func _is_free(land: Land, body: Body, things: Array[Prop]) -> bool:
 	return true
 
 
+## Whether someone could stand right there, with nothing in the way.
+static func has_room(land: Land, body: Body, things: Array[Prop]) -> bool:
+	return _is_free(land, body, things) and _can_stand(land, body.x, body.z, body.y, STEP_HEIGHT, 0.0)
+
+
 static func _can_enter(land: Land, body: Body, x: float, z: float, floats: bool) -> bool:
 	# In the air nobody gets up a step, only over it
 	var highest := STEP_HEIGHT if body.grounded else PROP_STEP

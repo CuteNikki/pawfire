@@ -383,7 +383,7 @@ static func _tail_guest_1(pose: Joints, time: float, _effort: float) -> void:
 
 ## Reaching for the head of someone to its right, and leaning away, or its own head would be in the way.
 static func reach_out(pose: Joints, time: float, _effort: float) -> void:
-	pose.right_reach = smooth(0.1, 0.5, time) * (1.0 - smooth(2.6, 2.95, time))
+	pose.right_reach = smooth(0.15, 0.7, time) * (1.0 - smooth(2.55, 2.95, time))
 	pose.sway = pose.right_reach * -0.06
 	pose.chest_sway = pose.right_reach * -0.14
 	# With that shoulder over to them and its head out of the way
@@ -1440,24 +1440,24 @@ static var _late := Joints.new()
 
 
 ## Enjoying a paw on its head, whatever else it's doing, and bowing down to it. `from` is the way to whoever that is,
-## in radians to the left. Changes the pose.
-static func enjoy(pose: Joints, time: float, from: float) -> void:
-	pose.look_nod = 0.14
-	pose.look_turn = 0.0
-	pose.look_tilt = sin(time * 8.0) * 0.07
+## in radians to the left. `share` of the way there. Changes the pose.
+static func enjoy(pose: Joints, time: float, from: float, share: float) -> void:
+	pose.look_nod = lerpf(pose.look_nod, 0.14, share)
+	pose.look_turn = lerpf(pose.look_turn, 0.0, share)
+	pose.look_tilt = lerpf(pose.look_tilt, sin(time * 8.0) * 0.07, share)
 	if absf(pose.lean) > 1.0: return
 	# Backwards nobody bows
-	var ahead := maxf(0.0, cos(from))
-	var left := sin(from)
+	var ahead := maxf(0.0, cos(from)) * share
+	var left := sin(from) * share
 	pose.chest_lean += ahead * 0.34
 	pose.chest_sway -= left * 0.34
 	if pose.rest > 0.0: return
-	# Far enough down that nobody has to reach up past their own head
-	pose.lean += ahead * 0.3
-	pose.sway -= left * 0.3
-	pose.squash -= 0.08
+	# Not so far that their heads would touch
+	pose.lean += ahead * 0.1
+	pose.sway -= left * 0.1
+	pose.squash -= 0.08 * share
 	raise(pose)
-	pose.tail_shake = 0.03
+	pose.tail_shake = lerpf(pose.tail_shake, 0.03, share)
 
 
 ## Happy for someone else: hopping on its feet or on its seat, and clapping if its paws are free. Changes the pose.

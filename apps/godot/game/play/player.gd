@@ -22,6 +22,8 @@ const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
 const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.75, &"food": 0.95 }
 # How far to turn past a head to pat it, as an arm only gets past its own head to the side
 const PAT_TURN := 1.35
+# How much higher or lower than somebody it's possible to pat them from, in metres, first for the best places and then for any
+const PATS_LEVELS: Array[float] = [0.12, 0.3]
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
 const ARRIVED := 0.04
 const SLOW_DOWN := 0.4
@@ -283,6 +285,8 @@ func touch(what: StringName) -> void:
 	leave_plans(false, true, true, true)
 	me.thrower.stop()
 	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
+	var whom: RemoteAvatar = _others.get(neighbor.id)
+	if what == &"pat" and whom and _ducks_for_me(whom): _errand.spot = _spot_to_pat(whom)
 
 # What to go back to, which may be from before it all started
 func _remember() -> Dictionary:
@@ -339,8 +343,42 @@ func _finish_errand() -> void:
 	if errand.touch == &"pat": me.animal.play(&"pat", null, errand.to, times)
 	session.touch(String(errand.touch), errand.to, times)
 
+# Whether someone ducks for a pat. Those who lie or swim don't.
+func _ducks_for_me(other: Avatar) -> bool: return other.animal.can_duck() and not me.animal.has_floatie
+
+# The best place to pat someone from that has room for the player, seen from them
+func _spot_to_pat(other: RemoteAvatar) -> Vector2:
+	var at := other.at()
+	var animal := other.animal
+	var hat := CharacterShapes.hat_on(animal.look)
+	var from := animal.way_to(me.at())
+	var own_hat := CharacterShapes.hat_on(me.animal.look)
+	var sits := animal.emote == &"sit"
+	# The same on both sides, and only worked out for those it comes to
+	var far: Dictionary[float, float] = {}
+	var around := Pats.ways_around(from, sits, hat, own_hat, me.animal.has_lamp)
+	for level in PATS_LEVELS: for angle in around:
+		if absf(angle) not in far: far[absf(angle)] = Pats.stands(angle, sits, hat, own_hat, 0.0)
+		var spot := Vector2(sin(animal.rotation.y + angle), cos(animal.rotation.y + angle)) * far[absf(angle)]
+		if _has_room_to_pat(spot + Vector2(at.x, at.z), at.y, level, other): return spot
+	# From where they are, then
+	return Vector2(body.x - at.x, body.z - at.z)
+
+func _has_room_to_pat(spot: Vector2, height: float, level: float, whom: Avatar) -> bool:
+	var land := Here.land
+	var there := Body.new()
+	there.x = spot.x
+	there.z = spot.y
+	there.y = land.floor_height(spot.x, spot.y, height + Movement.STEP_HEIGHT)
+	if absf(there.y - height) > level or there.y < -PATS_LEVELS[-1]: return false
+	if not Movement.has_room(land, there, Here.extras.in_season(StringName(world.season_seen()))): return false
+	for other: RemoteAvatar in _others.values():
+		if other != whom and Vector2(other.at().x, other.at().z).distance_to(spot) < ELBOW_ROOM: return false
+	return true
+
 # Where to stand to touch someone, coming from where the player is
 func _place_beside(other: RemoteAvatar, what: StringName) -> Vector2:
+	if _errand.has("spot"): return Vector2(other.at().x, other.at().z) + _errand.spot
 	var root := Vector2(other.at().x, other.at().z)
 	var top := other.animal.head_top()
 	var head := Vector2(top.x, top.z) if what == &"pat" else root
@@ -432,12 +470,14 @@ func _facing() -> Variant:
 		# A catch is for everyone to see, which is where the camera is
 		if shows: return orbit.yaw
 		return atan2(me.angler.spot.x - body.x, me.angler.spot.z - body.z)
-	if _patting and (not emote or emote == &"dance") and not _errand:
+	# Whoever ducks for a paw stays the way they are
+	if _patting and (not emote or emote == &"dance") and not _errand and not me.animal.can_duck():
 		return atan2(_patting.at().x - body.x, _patting.at().z - body.z)
 	var id: String = _errand.get("to", _hands.get("other", me.animal.other if Animal.is_touch(emote) or emote == &"openArms" else ""))
 	var other: RemoteAvatar = _others.get(id)
 	if not other: return null
 	var pats: bool = _errand.get("touch", emote) == &"pat"
+	if pats and _ducks_for_me(other): pats = false
 	var at := other.animal.head_top() if pats else other.at()
 	var way := atan2(at.x - body.x, at.z - body.z)
 	if not pats: return way
