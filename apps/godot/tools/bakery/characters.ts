@@ -283,6 +283,6 @@ const crowns = Object.fromEntries(hatFiles.map(([hat, on, name]: string[]) => {
   const field = wardrobe.headWith(hat, on);
   return [name, Array.from({ length: CELLS * CELLS }, (_, i) => shapes.onHead(cellWay(i), field).length())];
 }));
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, wool: SPECIES.filter(shapes.hasWool), sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, besideArm: wardrobe.BESIDE_ARM, wool: SPECIES.filter(shapes.hasWool), sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();
