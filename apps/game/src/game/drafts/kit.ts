@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { band as bandAt, HALFWAY, lineOn as lineAt, made, STEP, type Band, type Under } from '../bands';
-import type { Field } from '../sculpt';
+import { markLine as markAll, type Field } from '../sculpt';
 import { onto } from '../sewing';
 
 export { groundOf } from '../cat-shapes';
@@ -305,6 +305,14 @@ export interface Drape {
 }
 /** Any more would be a strip of ink. */
 export const NO_LINE = 0.94;
+/** Corners deep in a fold have no line at all, or they'd count as strips of ink there, which show as flecks. */
+export function capFolds(geometry: THREE.BufferGeometry) {
+  const fold = geometry.getAttribute('fold');
+  for (let i = 0; i < fold.count; i++) fold.setX(i, min(fold.getX(i), NO_LINE));
+  return geometry;
+}
+export const markLine = (geometry: THREE.BufferGeometry, field: Field, width: number) =>
+  capFolds(markAll(geometry, field, width));
 /** A skirt, a coat's lower half or a cape: one cloth with an inside and a thick round hem. */
 export function drape({
   far,

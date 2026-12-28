@@ -4,7 +4,7 @@ import type { Species } from '@campfire/shared';
 
 import { FOOT, inkAlong, inkBeside, made } from '../bands';
 import { onHead, SKULL } from '../cat-shapes';
-import { ball, join, markLine, sculpt, type Field } from '../sculpt';
+import { ball, join, sculpt, type Field } from '../sculpt';
 import { onto, piece, thinLine } from '../sewing';
 import { OUTLINE_WIDTH } from '../toon';
 import { straps } from './faces';
@@ -16,6 +16,7 @@ import {
   hypot,
   level,
   lineOn,
+  markLine,
   max,
   min,
   onSpot,
@@ -117,10 +118,10 @@ export const LIGHT_HATS: Record<string, (species: Species) => THREE.BufferGeomet
     ];
   },
   chef: (species) => {
-    // Between ears and antlers it stands on the plain head
+    // It stands on the plain head: between antlers, and in front of ears that leave no room for it
     const ground = species === 'sheep' ? groundOf(species) : SKULL;
-    const middle = new THREE.Vector3(0, 0, species === 'deer' ? 0.012 : -0.004);
-    const size = species === 'deer' ? 0.62 : 1;
+    const middle = new THREE.Vector3(0, 0, species === 'deer' ? 0.012 : species === 'bunny' ? 0.112 : -0.004);
+    const size = species === 'deer' ? 0.62 : species === 'bunny' ? 0.7 : 1;
     const [wide, deep] = [0.142 * size, 0.128 * size];
     const spot = (angle: number, share = 1) =>
       new THREE.Vector3(middle.x + sin(angle) * wide * share, 0, middle.z + cos(angle) * deep * share);
