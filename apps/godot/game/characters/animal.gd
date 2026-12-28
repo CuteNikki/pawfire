@@ -230,8 +230,6 @@ class State:
 	var moment := -1.0
 	## The way the camera looks from, in radians around y.
 	var view := 0.0
-	## Whether they are writing something to the others.
-	var is_typing := false
 
 signal snow_off
 
