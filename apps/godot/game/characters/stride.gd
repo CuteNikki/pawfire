@@ -25,6 +25,8 @@ const HEEL_UP_FROM := 0.45
 const BENDS_BEHIND := 0.25
 const BENDS_AHEAD := -0.15
 const BENDS := Vector2(1.6, 0.36)
+## From when on a foot in the air gets ready for the ground, as a share of how long it's up.
+const READY_FROM := 0.6
 ## How much of its jump a foot in the air goes along with.
 const GOES_ALONG := 0.85
 
@@ -140,6 +142,8 @@ func _foot(pose: Joints, is_left: bool, part: float, is_down: float, ahead: floa
 	var placed := LegJoints.standing(z, up, tip - toes)
 	if part >= is_down:
 		var bends := most_bent(placed.x)
+		# The ground will have it bent as far as it lands, which it gets to before that. Those who skip are too quick for it, with half as many steps.
+		if rate > 0.5: bends = maxf(bends, lerpf(bends, -placed.y, smoothstep(READY_FROM, 1.0, (part - is_down) / (1.0 - is_down))))
 		if placed.y < -bends: placed = LegJoints.standing(z, up, -bends - placed.x)
 		knee = minf(knee, placed.y + bends)
 	if is_left:
