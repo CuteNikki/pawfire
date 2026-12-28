@@ -74,6 +74,10 @@ func _before() -> Array:
 
 # --- While it runs
 
+# Nothing moves while it finds out what costs how much, as only one thing may change at a time
+static func _how_far(run: BenchmarkRun) -> String:
+	return ("%d of %d, frozen on purpose" if run.name == BenchmarkScenes.for_costs().name else "%d of %d") % [run.step, run.steps]
+
 func _running() -> Array:
 	var run := benchmark.run
 	var is_ending := benchmark.state == &"ending"
@@ -85,7 +89,7 @@ func _running() -> Array:
 			H.row([
 				H.column([
 					H.label(name, &"Bold", { &"size_flags_horizontal": H.FILL }),
-					H.label("%d of %d" % [run.step, run.steps] if run else "Done", &"MutedNumber"),
+					H.label(_how_far(run) if run else "Done", &"MutedNumber"),
 				], 0, { &"size_flags_horizontal": H.FILL }),
 				H.button("Stop", &"Outline", _stop, { &"least": Vector2(72, 32), &"is_off": is_ending or run.why != "", &"size_flags_vertical": H.MIDDLE }),
 			], 12),
