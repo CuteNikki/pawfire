@@ -11,6 +11,7 @@ import {
   crease,
   drape,
   folds,
+  hemLine,
   hypot,
   level,
   markLine,
@@ -296,7 +297,6 @@ export function laterGarments(tools: Tools) {
     folds: number;
     deepest: number;
     arch?: number;
-    in?: number;
     lining?: number;
   }
   const DEEP = 0.93;
@@ -306,25 +306,14 @@ export function laterGarments(tools: Tools) {
     waists.set(angle, known);
     return known;
   };
-  const skirt = ({
-    waist,
-    low,
-    flare,
-    hollow,
-    folds: times,
-    deepest,
-    arch = 0,
-    in: inside = 0,
-    lining = 1,
-  }: Skirt): Drape => ({
+  const skirt = ({ waist, low, flare, hollow, folds: times, deepest, arch = 0, lining = 1 }: Skirt): Drape => ({
     // Steeply down from the waistband, and out more and more: never a bulge, not in its folds and over a tail either
     far: (angle, down) =>
-      waistAt(angle) -
-      inside +
+      waistAt(angle) +
       (flare + folds(angle, times) * deepest * (1 - 0.9 * atTail(angle, 0.7)) + 0.016 * atTail(angle, 1.1)) *
         down ** hollow,
     top: () => waist,
-    low: (angle) => low - 0.005 * folds(angle, times) + arch * atTail(angle, 0.62),
+    low: (angle) => low - 0.003 * folds(angle, times) + arch * atTail(angle, 0.62),
     thick: 0.009,
     deep: DEEP,
     lining,
@@ -340,24 +329,44 @@ export function laterGarments(tools: Tools) {
       const [a, b] = [abs(x) / 0.029, (y - 0.386) / 0.029];
       return (hypot(a * 0.95, b - 0.75 * Math.sqrt(a + 0.002)) - 1) * 0.02;
     };
-    const SHAPE = { waist: 0.36, low: 0.152, flare: 0.1, hollow: 1.6, folds: 11, deepest: 0.017, arch: 0.07 };
+    const SHAPE = { waist: 0.36, low: 0.152, flare: 0.1, hollow: 1.6, folds: 11, deepest: 0.014, arch: 0.07 };
     const outer = skirt(SHAPE);
     flares.pinafore = { ...flareOf(outer), from: SHAPE.waist };
+    /** It goes on where the outer one ends, right behind that, or its hem would be a step at the sides. */
+    const below: Drape = {
+      ...outer,
+      far: (angle, down) => {
+        const [top, low] = [outer.top(angle), outer.low(angle)];
+        return outer.far(angle, (top - 0.32 + (0.32 - low + 0.02) * down) / (top - low)) - 0.0105;
+      },
+      top: () => 0.32,
+      low: (angle) => outer.low(angle) - 0.02,
+      lining: 0.45,
+    };
+    /** Below 0 from so far above the hem of the outer one. */
+    const pastHem =
+      (above: number): Field =>
+      (x, y, z) =>
+        y - outer.low(Math.atan2(x, z / DEEP)) - above;
+    const edges = union(BIB, STRAPS, waist);
     made.pinafore = {
       covers: { body: union(BIB, between(grow(BODY, 0.019), 0.235, 0.355)) },
       bends: hangs(0.34, 0.25),
       body: () => [
         piece(sculptThing(cloth), 'printed'),
-        piece(drape(outer), 'printed'),
+        // Its line along the hem is drawn on: the other one is right behind it
+        piece(noLineAt(drape(outer), pastHem(0.004)), 'printed'),
+        piece(hemLine(outer), 'own', INK),
         ...valleys(SHAPE.folds).map((angle, i) => piece(crease(outer, angle, 0.5 + (i % 2) * 0.17), 'dark')),
         // A light one below it that peeks out just as far everywhere
         piece(
-          drape(skirt({ ...SHAPE, waist: 0.32, low: SHAPE.low - 0.02, flare: 0.092, in: 0.01, lining: 0.45 })),
+          noLineAt(drape(below), (...at) => -pastHem(0.002)(...at)),
           'mark',
         ),
         patch(sculptThing(waist, 0.0105)),
         rim(
-          union(BIB, STRAPS, waist),
+          // It runs out along the band, below the arms
+          (x, y, z) => edges(x, y, z) + OUTLINE_WIDTH * smooth(abs(x), 0.095, 0.15) * (1 - smooth(y, 0.385, 0.41)),
           keep(SHOULDERS, (_, y) => 0.355 - y),
           0.006,
           BIG_LOW,
@@ -740,35 +749,19 @@ export function laterGarments(tools: Tools) {
     const cuffs = cuffsOf(grow(BODY, 0.032), 0.017, hemAt);
     const belly = oval(0, 0.29, 0.1, 0.13);
     const sleeve = between((x, y, z) => ARM(x, y, z) - 0.016 - 0.005 * (1 - step(y, -0.136)), -0.182, 0.1);
-    /** On the outside of the hood, which lies on the back upside down. */
-    const horns = mirrored(
-      join(
-        0.012,
-        stick([0.066, HOOD_HIGH - 0.06, -0.22], [0.09, HOOD_HIGH - 0.056, -0.27], 0.027, 0.019),
-        stick([0.09, HOOD_HIGH - 0.056, -0.27], [0.106, HOOD_HIGH - 0.016, -0.316], 0.019, 0.006),
-      ),
-    );
-    /** The spikes down its back: soft, and flat from side to side. */
-    const spike = (on: Field, y: number, size: number) => {
-      const { at, out } = spotOn(on, 0, y, -0.32, -0.012);
-      const up = new THREE.Vector3(0, 0.95, 0).add(out).normalize();
-      const profile = [
-        [0, 0],
-        [0.4, 0],
-        [0.37, 0.25],
-        [0.3, 0.52],
-        [0.21, 0.8],
-        [0.13, 1.05],
-        [0.07, 1.2],
-        [0, 1.26],
-      ];
-      return new THREE.LatheGeometry(
-        profile.map(([x, h]) => new THREE.Vector2(x! * size, h! * size)),
-        20,
+    /** Round and soft, out of something in a direction: what it looks like, and about where it is. */
+    const cone = (on: Field, near: Vector, to: Vector, long: number, thick: number) => {
+      const { at } = spotOn(on, ...near, -thick * 0.35);
+      const way = new THREE.Vector3(...to).normalize();
+      const shape = new THREE.LatheGeometry(
+        [0, 0.2, 0.42, 0.62, 0.79, 0.91, 0.98, 1].map(
+          (h) => new THREE.Vector2(thick * (1 - h ** 1.7) ** 0.6, long * h),
+        ),
+        byLevel([18, 10, 6]),
       )
-        .scale(0.55, 1, 1)
-        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up))
+        .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way))
         .translate(at.x, at.y, at.z);
+      return { shape, field: stick(at.toArray(), at.addScaledVector(way, long * 0.6).toArray(), thick, thick * 0.6) };
     };
     made.dragon = {
       covers: { body: cloth, arm: sleeve },
@@ -790,7 +783,20 @@ export function laterGarments(tools: Tools) {
             0.004,
             0.0125,
           ),
-          piece(sculptBig(horns, 0.0085), 'mark'),
+          // Two horns on the hood, and spikes from there down to above the tail
+          ...(
+            [
+              [hood.field, [cone(hood.field, [0, 0.436, -0.34], [0, 0.3, -1], 0.06, 0.028)]],
+              [
+                hood.field,
+                [-1, 1].map((side) => cone(hood.field, [side * 0.14, 0.46, -0.24], [side, 0.45, -0.75], 0.07, 0.024)),
+              ],
+              [cloth, [cone(cloth, [0, 0.358, -0.34], [0, 0.1, -1], 0.036, 0.018)]],
+            ] as const
+          ).flatMap(([on, cones]) => [
+            ...cones.map(({ shape }) => piece(shape, 'mark')),
+            inkOn(union(...cones.map(({ field }) => field)), on, 0.003, 0.0085),
+          ]),
           piece(sewn(cloth, belly, [0, 0.29], 0.01, 0.011), 'mark'),
           ...[0.363, 0.311, 0.259, 0.21].map((y) => {
             const half = 0.1 * Math.sqrt(1 - ((y - 0.29) / 0.13) ** 2) - 0.013;
@@ -806,13 +812,6 @@ export function laterGarments(tools: Tools) {
             );
           }),
           ...legSeams(cloth).map((seam) => patch(seam)),
-          ...(
-            [
-              [hood.field, HOOD_HIGH - 0.075, 0.075],
-              [cloth, 0.31, 0.09],
-              [cloth, 0.235, 0.08],
-            ] as const
-          ).map(([on, y, size]) => piece(spike(on, y, size), 'mark')),
         ];
       },
       sleeve: () => {

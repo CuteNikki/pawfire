@@ -411,6 +411,26 @@ export function crease({ far, top, low, deep = 0.92, middle = 0 }: Drape, angle:
   }
   return made(corners, index, undefined, () => NO_LINE);
 }
+/** A line right along the hem of a cloth that's closed all around, for one that has another right behind it. */
+export function hemLine(
+  { far, top, low, deep = 0.92, middle = 0, around: steps = [66, 36, 20] }: Drape,
+  wide = 0.0085,
+) {
+  const n = at(steps);
+  const corners = Array.from({ length: n }, (_, i) => (i / n) * TURN).flatMap((angle) =>
+    [low(angle) + wide * 0.75, low(angle) - wide * 0.25].map((y): Spot => {
+      const out = far(angle, min(1, (top(angle) - y) / (top(angle) - low(angle)))) + 0.0016;
+      return new THREE.Vector3(sin(angle) * out, y, cos(angle) * out * deep + middle);
+    }),
+  );
+  const index = Array.from({ length: n }, (_, i) => [
+    i * 2,
+    i * 2 + 1,
+    ((i + 1) % n) * 2 + 1,
+    ((i + 1) % n) * 2,
+  ]).flatMap(([a, b, c, d]) => [a!, b!, c!, a!, c!, d!]);
+  return made(corners, index, undefined, () => NO_LINE);
+}
 /**
  * Folds of cloth all around, from -1 in between two to 1: round on the outside, with narrow valleys. Not all are as wide, but they're the
  * same on both sides.
