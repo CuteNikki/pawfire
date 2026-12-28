@@ -1676,25 +1676,31 @@ func over_ring(spot: Vector3) -> float:
 ## enough, its paw to the shoulder.
 func _keep_length(is_left: bool) -> void:
 	var far := ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer))
-	var bend := _left_bend if is_left else _right_bend
-	if _length_of(far, bend) <= ARM_LONGEST: return
 	if far >= ARM_LONGEST:
-		bend = Vector3.ZERO
-		far = ARM_LONGEST
-	else:
-		var bends := 0.0
-		var too_much := 1.0
-		for time in LENGTH_TRIES:
-			var middle := (bends + too_much) / 2.0
-			if _length_of(far, bend * middle) > ARM_LONGEST: too_much = middle
-			else: bends = middle
-		bend *= bends
-	if is_left:
-		_left_longer = far / ARM_LENGTH - 1.0
-		_left_bend = bend
-	else:
-		_right_longer = far / ARM_LENGTH - 1.0
-		_right_bend = bend
+		if is_left:
+			_left_longer = LONGEST_REACH
+			_left_bend = Vector3.ZERO
+		else:
+			_right_longer = LONGEST_REACH
+			_right_bend = Vector3.ZERO
+		return
+	var bend := _left_bend if is_left else _right_bend
+	# What it takes in numbers only, as this is asked for every arm of everyone: how far the elbow is off the straight line, and on it
+	var off := (bend.x * bend.x + bend.z * bend.z) / (ELBOW_SHARE * ELBOW_SHARE)
+	var on := -bend.y / ELBOW_SHARE
+	var above := (far - WRIST_TO_PAW) / 2.0
+	var below := far - above
+	if sqrt(off + (above + on) * (above + on)) + sqrt(off + (below - on) * (below - on)) <= ARM_LONGEST: return
+	var bends := 0.0
+	var too_much := 1.0
+	for time in LENGTH_TRIES:
+		var middle := (bends + too_much) / 2.0
+		var aside := off * middle * middle
+		var along := on * middle
+		if sqrt(aside + (above + along) * (above + along)) + sqrt(aside + (below - along) * (below - along)) > ARM_LONGEST: too_much = middle
+		else: bends = middle
+	if is_left: _left_bend = bend * bends
+	else: _right_bend = bend * bends
 
 
 ## How long an arm is over its elbow, whose paw is that far away from its shoulder.
@@ -1824,17 +1830,21 @@ func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
 	var upper := STRETCH if is_left else STRETCH + 2
 	# Whatever it's longer goes below its joints, where no short sleeve is. They're even a bit higher up for it, as what's between two of
 	# them follows both.
-	var down := PackedFloat32Array([0.0])
-	var last := Vector3.ZERO
-	for i in range(1, CURVE_PARTS + 1):
-		var next := _along_arm(elbow, wrist, float(i) / CURVE_PARTS)
-		down.append(down[-1] + last.distance_to(next))
-		last = next
-	var more := down[-1] + WRIST
-	var spots: Array[float] = [_curve_at(down, down[-1] / 3.0), _curve_at(down, down[-1] * 2.0 / 3.0)]
-	if more > 0.0: spots = [_curve_at(down, -WRIST / 3.0 - more * SLEEVE_HOLDS / 2.0), _curve_at(down, -WRIST * 2.0 / 3.0 - more * SLEEVE_HOLDS)]
-	_show_joint(upper, first, _along_arm(elbow, wrist, spots[0]), _way_along(elbow, wrist, spots[0]), 1.0 / 3.0)
-	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, _along_arm(elbow, wrist, spots[1]), _way_along(elbow, wrist, spots[1]), 2.0 / 3.0)
+	var elbows := elbow.length_squared()
+	var both := elbow.dot(wrist)
+	var wrists := wrist.length_squared()
+	var down := 0.0
+	for part: Vector3 in _curve:
+		down += sqrt(elbows * part.x + both * part.y + wrists * part.z)
+		_down[_downs] = down
+		_downs += 1
+	_downs = 0
+	var more := maxf(0.0, down + WRIST)
+	var usual := minf(down, -WRIST)
+	var spot := _curve_at(usual / 3.0 - more * SLEEVE_HOLDS / 2.0)
+	_show_joint(upper, first, _along_arm(elbow, wrist, spot), _way_along(elbow, wrist, spot), 1.0 / 3.0)
+	spot = _curve_at(usual * 2.0 / 3.0 - more * SLEEVE_HOLDS)
+	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, _along_arm(elbow, wrist, spot), _way_along(elbow, wrist, spot), 2.0 / 3.0)
 	_show_joint(upper + 1, first, wrist, wrist - elbow, 1.0)
 
 
@@ -1857,10 +1867,37 @@ static func _along_arm(elbow: Vector3, wrist: Vector3, along: float) -> Vector3:
 	return elbow * 3.0 * along * (1.0 - along) + wrist * along * along * along
 
 
-## How much of the curve there is until so far down it, from 0 to 1, if `down` is how far down each of its parts ends.
-static func _curve_at(down: PackedFloat32Array, far: float) -> float:
-	for i in range(1, down.size()):
-		if down[i] >= far: return (i - 1 + (far - down[i - 1]) / (down[i] - down[i - 1])) / (down.size() - 1.0)
+## How far down the curve each of its parts ends, for the arm that's worked on. One for everyone, as making them takes time.
+static var _down := _zeros()
+static var _downs := 0
+## What each part of the curve takes from the elbow, from both and from the wrist, for the square of its length.
+static var _curve: Array[Vector3] = _parts_of_curve()
+
+
+static func _zeros() -> PackedFloat32Array:
+	var zeros := PackedFloat32Array()
+	zeros.resize(CURVE_PARTS)
+	return zeros
+
+
+static func _parts_of_curve() -> Array[Vector3]:
+	var parts: Array[Vector3] = []
+	for i in CURVE_PARTS:
+		var from := float(i) / CURVE_PARTS
+		var to := (i + 1.0) / CURVE_PARTS
+		var elbow := 3.0 * (to * (1.0 - to) - from * (1.0 - from))
+		var wrist := to * to * to - from * from * from
+		parts.append(Vector3(elbow * elbow, 2.0 * elbow * wrist, wrist * wrist))
+	return parts
+
+
+## How much of the curve there is until so far down it, from 0 to 1.
+static func _curve_at(far: float) -> float:
+	var before := 0.0
+	for i in CURVE_PARTS:
+		var here := _down[i]
+		if here >= far: return (i + (far - before) / (here - before)) / CURVE_PARTS
+		before = here
 	return 1.0
 
 
