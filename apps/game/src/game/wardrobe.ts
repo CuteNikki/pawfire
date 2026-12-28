@@ -25,10 +25,10 @@ import { OPEN } from './open-hats';
 import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
   between,
+  bobble,
   CREAM,
   cutAt,
   dot,
-  fluff,
   GOLD,
   grow,
   INK,
@@ -110,7 +110,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       (x, y, z) => SKULL(x, y, z) - 0.05 - sin(atan2(x, z) * 36) * 0.0035,
       (_, y, z) => abs(y - edge - z * 0.34) - 0.034,
     );
-    const pompom: Field = (x, y, z) => hypot(x, y - 0.4, z + 0.03) - 0.072 - fluff(x, y, z);
+    const pompom = bobble([0, 0.405, -0.03], 0.073);
     return {
       field: union(wool, cuff, pompom),
       edge: [edge, 0.34],
@@ -119,7 +119,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
         piece(sculptOnHead(wool), 'printed'),
         piece(sculptOnHead(cuff, 0.0105), 'dark'),
         under(cuff, edge, 0.34),
-        piece(sculptOnHead(pompom, 0.0115), 'mark'),
+        piece(sculptOnHead(pompom, 0.0085), 'mark'),
       ],
     };
   })(),
@@ -138,7 +138,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
       (x, y, z) => SKULL(x, y, z) - 0.058 - wool(x, y, z),
       (_, y, z) => abs(y - edge - z * 0.34) - 0.045,
     );
-    const pompom: Field = (x, y, z) => hypot(x - 0.315, y - 0.36, z + 0.07) - 0.068 - wool(x * 2, y * 2, z * 2) * 0.8;
+    const pompom = bobble([0.315, 0.36, -0.07], 0.069);
     return {
       field: union(felt, brim, pompom),
       edge: [edge, 0.34],
@@ -147,7 +147,7 @@ const COVERING: Record<Exclude<Hat, 'none' | OpenHat>, HatShape> = {
         piece(sculptOnHead(felt), 'plain'),
         piece(sculptOnHead(brim, 0.0115), 'mark'),
         under(brim, edge, 0.34),
-        piece(sculptOnHead(pompom, 0.0115), 'mark'),
+        piece(sculptOnHead(pompom, 0.0085), 'mark'),
       ],
     };
   })(),

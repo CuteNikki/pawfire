@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { headField, onHead, type Fit, type OpenHat } from './cat-shapes';
 import { ball, join, markLine, sculpt, stick, type Field } from './sculpt';
-import { dot, fluff, grow, keep, patch, piece, rim, Seat, spikes, thinLine, towards, union, wire } from './sewing';
+import { bobble, dot, grow, keep, patch, piece, rim, Seat, spikes, thinLine, towards, union, wire } from './sewing';
 import { OUTLINE_WIDTH } from './toon';
 import type { HatShape } from './wardrobe';
 
@@ -114,7 +114,7 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
       const wave = sin(atan2(x, z) * 11);
       return (hypot(hypot(x, z) - 0.092 - wave * 0.005, (y - 0.004) * 0.9) - 0.02) * 0.8;
     };
-    const pompom: Field = (x, y, z) => hypot(x, y - high - 0.012, z) - 0.043 - fluff(x, y, z) * 0.8;
+    const pompom = bobble([0, high + 0.012, 0], 0.044);
     const rows = [
       [0.062, 0, 0.0165],
       [0.122, 0.5, 0.0145],
@@ -126,7 +126,7 @@ export const OPEN: Record<OpenHat, (head: Field, fit: Fit) => HatShape> = {
         piece(place.sculpt(cone, [-0.13, -0.05, -0.13], [0.13, 0.27, 0.13], 0.011), 'plain'),
         piece(thinLine(place.sculpt(ruffle, [-0.14, -0.05, -0.14], [0.14, 0.05, 0.14], 0.0095), 0.35), 'mark'),
         onTop(place.placed(ruffle), head),
-        piece(place.sculpt(pompom, [-0.08, 0.17, -0.08], [0.08, 0.33, 0.08], 0.0095), 'mark'),
+        piece(place.sculpt(pompom, [-0.08, 0.17, -0.08], [0.08, 0.33, 0.08], 0.0075), 'mark'),
         ...rows.flatMap(([y, by, size]) =>
           [0, 1, 2, 3].map((i) => {
             const angle = ((i + by) / 4) * TURN;
