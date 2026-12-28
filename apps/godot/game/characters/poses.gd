@@ -381,9 +381,16 @@ static func _tail_guest_1(pose: Joints, time: float, _effort: float) -> void:
 	pose.tail_tip = sin(time * 6.0) * 0.25
 
 
+## When a paw comes down from a head again, in seconds.
+const LETS_GO := 2.55
+
+## How far a paw is on its way to a head, from 0 to 1.
+static func reach_at(time: float) -> float: return smooth(0.15, 0.7, time) * (1.0 - smooth(LETS_GO, 2.95, time))
+
+
 ## Reaching for the head of someone to its right, and leaning away, or its own head would be in the way.
 static func reach_out(pose: Joints, time: float, _effort: float) -> void:
-	pose.right_reach = smooth(0.15, 0.7, time) * (1.0 - smooth(2.55, 2.95, time))
+	pose.right_reach = reach_at(time)
 	pose.sway = pose.right_reach * -0.06
 	pose.chest_sway = pose.right_reach * -0.14
 	# With that shoulder over to them and its head out of the way

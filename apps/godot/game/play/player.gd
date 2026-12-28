@@ -22,8 +22,21 @@ const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
 const APART: Dictionary[StringName, float] = { &"hug": 0.37, &"pat": 0.75, &"food": 0.95 }
 # How far to turn past a head to pat it, as an arm only gets past its own head to the side
 const PAT_TURN := 1.35
-# How much higher or lower than somebody it's possible to pat them from, in metres, first for the best places and then for any
-const PATS_LEVELS: Array[float] = [0.12, 0.3]
+# How much time there is to walk to a place for a pat besides what that takes, or without getting any closer, in seconds
+const PATS_LATE := 0.5
+const GETS_CLOSER := 0.35
+const GETS_ON := 0.3
+# How long to wait for someone who may be on their way to pat them back, in seconds, and how fast those are at least, in m/s, and how
+# straight they come, in radians
+const WAITS_FOR_THEM := 1.2
+const COMES_AT := 0.4
+const COMES_FROM := 0.9
+# How long it can take from when they stop until everyone sees them begin, in seconds
+const BEGINS_IN := 0.4
+# How far ahead to look where others are going, in seconds, and which ways there are about as long, in metres
+const LOOKS_AHEAD := 0.6
+const SAME_WAY := 0.3
+const SEEN_LATE := 0.25
 # How close is close enough, in metres, from where on it slows down, and how long it tries to get there, in seconds
 const ARRIVED := 0.04
 const SLOW_DOWN := 0.4
@@ -115,8 +128,11 @@ var keeps_neighbor := false
 var neighbor := {}
 var offer := {}
 
-# On the way to someone, to touch them: { touch, to, left }
+# On the way to someone, to touch them: { touch, to, left }. For a pat also the places it's possible from, which are still to try, the way to
+# the one it's trying, and how close it got to that and for how long it hasn't come any closer: { spots, path, closest, stuck }
 var _errand := {}
+# Whether they hop onto something on the way
+var _hops := false
 # The place they're about to sit down at, or to cook: { x, z, yaw, left, arrive }
 var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
@@ -286,7 +302,10 @@ func touch(what: StringName) -> void:
 	me.thrower.stop()
 	_errand = { touch = what, to = neighbor.id, left = ERRAND_SECONDS }
 	var whom: RemoteAvatar = _others.get(neighbor.id)
-	if what == &"pat" and whom and _ducks_for_me(whom): _errand.spot = _spot_to_pat(whom)
+	if what == &"pat" and whom and _bows_for_me(whom):
+		_errand.waits = WAITS_FOR_THEM
+		_errand.spots = _spots_to_pat(whom)
+		_next_spot(whom)
 
 # What to go back to, which may be from before it all started
 func _remember() -> Dictionary:
@@ -343,42 +362,94 @@ func _finish_errand() -> void:
 	if errand.touch == &"pat": me.animal.play(&"pat", null, errand.to, times)
 	session.touch(String(errand.touch), errand.to, times)
 
-# Whether someone ducks for a pat. Those who lie or swim don't.
-func _ducks_for_me(other: Avatar) -> bool: return other.animal.can_duck() and not me.animal.has_floatie
+# Whether someone bows for a pat. Those who lie or swim don't.
+func _bows_for_me(other: Avatar) -> bool: return other.animal.can_bow() and not me.animal.has_floatie
 
-# The best place to pat someone from that has room for the player, seen from them
-func _spot_to_pat(other: RemoteAvatar) -> Vector2:
-	var at := other.at()
-	var animal := other.animal
-	var hat := CharacterShapes.hat_on(animal.look)
-	var from := animal.way_to(me.at())
-	var own_hat := CharacterShapes.hat_on(me.animal.look)
-	var sits := animal.emote == &"sit"
-	# The same on both sides, and only worked out for those it comes to
-	var far: Dictionary[float, float] = {}
-	var around := Pats.ways_around(from, sits, hat, own_hat, me.animal.has_lamp)
-	for level in PATS_LEVELS: for angle in around:
-		if absf(angle) not in far: far[absf(angle)] = Pats.stands(angle, sits, hat, own_hat, 0.0)
-		var spot := Vector2(sin(animal.rotation.y + angle), cos(animal.rotation.y + angle)) * far[absf(angle)]
-		if _has_room_to_pat(spot + Vector2(at.x, at.z), at.y, level, other): return spot
-	# From where they are, then
-	return Vector2(body.x - at.x, body.z - at.z)
+func _flat() -> Vector2: return Vector2(body.x, body.z)
 
-func _has_room_to_pat(spot: Vector2, height: float, level: float, whom: Avatar) -> bool:
-	var land := Here.land
-	var there := Body.new()
-	there.x = spot.x
-	there.z = spot.y
-	there.y = land.floor_height(spot.x, spot.y, height + Movement.STEP_HEIGHT)
-	if absf(there.y - height) > level or there.y < -PATS_LEVELS[-1]: return false
-	if not Movement.has_room(land, there, Here.extras.in_season(StringName(world.season_seen()))): return false
-	for other: RemoteAvatar in _others.values():
-		if other != whom and Vector2(other.at().x, other.at().z).distance_to(spot) < ELBOW_ROOM: return false
+func _spots_to_pat(whom: RemoteAvatar) -> Array[PackedVector2Array]:
+	var places := PackedVector2Array()
+	for other: RemoteAvatar in _others.values(): if other != whom: places.append(Vector2(other.at().x, other.at().z))
+	return PatSpots.find(Here.land, _things(), body, me.animal, whom.animal, places)
+
+func _things() -> Array[Prop]: return Here.extras.in_season(StringName(world.season_seen()))
+
+# On to the next place to pat someone from, if there's one left
+func _next_spot(other: RemoteAvatar) -> bool:
+	if not _errand.spots: return false
+	_errand.path = _errand.spots.pop_front()
+	_errand.closest = INF
+	_errand.stuck = 0.0
+	var from := _flat() - Vector2(other.at().x, other.at().z)
+	_errand.left = PATS_LATE
+	for spot: Vector2 in _errand.path:
+		_errand.left += from.distance_to(spot) / Movement.WALK_SPEED * 2.0
+		from = spot
 	return true
+
+# Walks to where someone can be patted from. Whoever doesn't get there does it from where they are if a paw still reaches, or tries
+# another place, and lets it be if there's none.
+func _go_to_pat(other: RemoteAvatar, seconds: float) -> Vector2:
+	# Those who are being patted by them do it from right where they are
+	if other.animal.emote == &"pat" and other.animal.other == session.you:
+		_finish_errand()
+		return Vector2.ZERO
+	# When both are on their way to each other, only one of them walks, or they'd go around in circles: whoever was first, if that's clear
+	if _errand.waits > 0.0 and (session.you < String(_errand.to) or not _errand.get("walks")):
+		var comes := _comes_here(other)
+		if comes or (_errand.get("waited") and _errand.stood < BEGINS_IN):
+			_errand.waits -= seconds
+			_errand.stood = 0.0 if comes else _errand.stood + seconds
+			_errand.waited = true
+			return Vector2.ZERO
+	_errand.walks = true
+	if _errand.get("waited"):
+		_errand.waited = false
+		_errand.spots = _spots_to_pat(other)
+		_next_spot(other)
+	var path: PackedVector2Array = _errand.path
+	if _is_taken(Vector2(other.at().x, other.at().z) + path[-1], other) and not _next_spot(other):
+		leave_plans(false, true)
+		return Vector2.ZERO
+	path = _errand.path
+	var spot := Vector2(other.at().x, other.at().z) + path[0]
+	_hops = path.size() == 1 and PatSpots.hops(Here.land, _things(), body, spot, other.at().y)
+	if not body.grounded: return _towards(spot.x, spot.y)
+	var far := spot.distance_to(_flat())
+	if far < (ARRIVED if path.size() == 1 else ELBOW_ROOM / 2.0):
+		if path.size() == 1:
+			_finish_errand()
+			return Vector2.ZERO
+		_errand.path = path.slice(1)
+		_errand.closest = INF
+	_errand.stuck = 0.0 if far < _errand.closest - GETS_ON * seconds else _errand.stuck + seconds
+	_errand.closest = minf(_errand.closest, far)
+	if _errand.stuck > GETS_CLOSER or _errand.left <= 0.0:
+		if PatSpots.is_close_enough(Here.land, _things(), body, me.animal, other.animal): _finish_errand()
+		elif not _next_spot(other): leave_plans(false, true)
+		return Vector2.ZERO
+	return _towards(spot.x, spot.y)
+
+# Whether someone else gets to a place first, by where they're going
+func _is_taken(spot: Vector2, whom: Avatar) -> bool:
+	var own := spot.distance_to(_flat())
+	for id: String in _others:
+		var other := _others[id]
+		if other == whom: continue
+		var at := Vector2(other.at().x, other.at().z)
+		var far := at.distance_to(spot)
+		var goes := at + Vector2(sin(other.animal.rotation.y), cos(other.animal.rotation.y)) * minf(far, other.pose.speed * LOOKS_AHEAD)
+		if goes.distance_to(spot) > PatSpots.ELBOW_ROOM: continue
+		# They're further by now than what's seen of them
+		far -= other.pose.speed * SEEN_LATE
+		if far < own - SAME_WAY or (far < own + SAME_WAY and id < session.you): return true
+	return false
+
+func _comes_here(other: RemoteAvatar) -> bool:
+	return other.pose.speed > COMES_AT and absf(other.animal.way_to(me.at())) < COMES_FROM
 
 # Where to stand to touch someone, coming from where the player is
 func _place_beside(other: RemoteAvatar, what: StringName) -> Vector2:
-	if _errand.has("spot"): return Vector2(other.at().x, other.at().z) + _errand.spot
 	var root := Vector2(other.at().x, other.at().z)
 	var top := other.animal.head_top()
 	var head := Vector2(top.x, top.z) if what == &"pat" else root
@@ -470,14 +541,14 @@ func _facing() -> Variant:
 		# A catch is for everyone to see, which is where the camera is
 		if shows: return orbit.yaw
 		return atan2(me.angler.spot.x - body.x, me.angler.spot.z - body.z)
-	# Whoever ducks for a paw stays the way they are
-	if _patting and (not emote or emote == &"dance") and not _errand and not me.animal.can_duck():
+	# Whoever bows for a paw stays the way they are
+	if _patting and (not emote or emote == &"dance") and not _errand and not me.animal.can_bow():
 		return atan2(_patting.at().x - body.x, _patting.at().z - body.z)
 	var id: String = _errand.get("to", _hands.get("other", me.animal.other if Animal.is_touch(emote) or emote == &"openArms" else ""))
 	var other: RemoteAvatar = _others.get(id)
 	if not other: return null
 	var pats: bool = _errand.get("touch", emote) == &"pat"
-	if pats and _ducks_for_me(other): pats = false
+	if pats and _bows_for_me(other): pats = false
 	var at := other.animal.head_top() if pats else other.at()
 	var way := atan2(at.x - body.x, at.z - body.z)
 	if not pats: return way
@@ -657,6 +728,7 @@ func walk(seconds: float) -> void:
 		_hands.left -= seconds
 		if _hands.left <= 0: _hands = {}
 	var way_back: Variant = null
+	_hops = false
 	if _errand: goes = _run_errand(goes, seconds)
 	elif _seat: goes = _go_to_seat(goes, seconds)
 	elif back:
@@ -669,7 +741,7 @@ func walk(seconds: float) -> void:
 	_intent.x = goes.x
 	_intent.z = goes.y
 	_intent.run = controls.runs()
-	_intent.jump = jumps
+	_intent.jump = jumps or _hops
 	_intent.floats = me.animal.has_floatie
 	_intent.is_cold = not Here.burns_near(body.x, body.z)
 	Movement.step(Here.land, body, _intent, seconds, Here.extras.in_season(StringName(world.season_seen())))
@@ -689,11 +761,14 @@ func _run_errand(goes: Vector2, seconds: float) -> Vector2:
 	_errand.left -= seconds
 	var other: RemoteAvatar = _others.get(_errand.to)
 	if not other: _errand = {}
-	# Something is in the way, so from here
-	elif _errand.left <= 0: _finish_errand()
+	elif _errand.has("path"): return _go_to_pat(other, seconds)
 	else:
 		var spot := _place_beside(other, _errand.touch)
-		if Vector2(spot.x - body.x, spot.y - body.z).length() < ARRIVED: _finish_errand()
+		# Something is in the way, so from here, if a paw gets there
+		if _errand.left <= 0:
+			if _errand.touch == &"pat" and spot.distance_to(_flat()) > PatSpots.FURTHER: _errand = {}
+			else: _finish_errand()
+		elif Vector2(spot.x - body.x, spot.y - body.z).length() < ARRIVED: _finish_errand()
 		else: return _towards(spot.x, spot.y)
 	return goes
 
@@ -715,7 +790,9 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 	shows = me.angler.phase == &"pull" or (me.angler.phase == &"carry" and me.angler.time < PROUD / 2)
 	var facing: Variant = null
 	if not is_moving: facing = way_back if way_back != null else (heading if heading != null else _facing())
-	if facing != null and (way_back != null or shows or (heading != null and is_calm)):
+	# Nor does anyone whirl around who is being patted
+	var pats_back := _patting != null and emote_now() == &"pat"
+	if facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
 		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
 		_spin += (wanted - _spin) * (1 - exp(-CALM_EASE * seconds))
 		yaw += _spin * seconds
