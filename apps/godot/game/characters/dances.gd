@@ -347,6 +347,7 @@ static func _jog(pose: Joints, time: float, _effort: float) -> void:
 static var VINE_LEFT: Array[Vector4] = [Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0.02, 0.2, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(0.02, 0, 0, 0), Vector4(-WIDE, 0.095, 0, 0), Vector4(-WIDE, 0.095, 0, 0), HOME]
 static var VINE_RIGHT: Array[Vector4] = [HOME, Vector4(-WIDE, -0.075, 0, -0.35), Vector4(-WIDE, -0.075, 0, -0.35), Vector4(-0.03, 0, 0, 0), Vector4(WIDE, 0, 0.1, 0), Vector4(WIDE, 0, 0.1, 0), HOME, HOME]
 static var VINE: PackedFloat32Array = [0.7, 1.1, 1.2, 0.9, -0.7, -1.1, -0.6, 0]
+static var VINE_TURNS: PackedFloat32Array = [0.05, -0.25, 0.0, 0.1, -0.05, -0.28, -0.1, 0]
 
 static func _vine(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
@@ -354,7 +355,7 @@ static func _vine(pose: Joints, time: float, _effort: float) -> void:
 	var claps := _between(count, 2.9, 4.0, 0.45) + _between(count, 6.9, 8.0, 0.45)
 	_weight(pose, side)
 	pose.rise = -0.018 * _hit(count)
-	pose.twist = _of(count, [0.05, -0.25, 0.0, 0.1, -0.05, -0.28, -0.1, 0])
+	pose.twist = _of(count, VINE_TURNS)
 	pose.chest_twist = -pose.twist * 0.8
 	pose.nod = 0.05
 	# Low and wide on the way
@@ -570,6 +571,8 @@ static func _hops(pose: Joints, time: float, _effort: float) -> void:
 
 
 # A knee up, down, and the whole leg up, with paws that swish a skirt nobody sees
+static var CANCAN: PackedFloat32Array = [-1, -1, 1, 1, -1, -1, 1, 0.6]
+
 static func _cancan(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
 	var half := fmod(count, 4.0)
@@ -579,7 +582,7 @@ static func _cancan(pose: Joints, time: float, _effort: float) -> void:
 	var knee := Poses.held(0.0, 0.95, into, 0.42)
 	var kick := Poses.held(1.0, 1.95, into, 0.42)
 	var up := knee + kick
-	pose.shift = _of(count, [-1, -1, 1, 1, -1, -1, 1, 0.6]) * 0.042
+	pose.shift = _of(count, CANCAN) * 0.042
 	pose.sway = side * 0.05 * up
 	pose.chest_sway = side * -0.07 * up
 	pose.hop = up * 0.02
@@ -726,6 +729,7 @@ static var WALTZ_LEFT: Array[Vector4] = [Vector4(0, 0.06, 0, 0), Vector4(0, 0.06
 static var WALTZ_RIGHT: Array[Vector4] = [HOME, Vector4(0.05, 0.06, 0, 0), Vector4(0.05, 0.06, 0, -0.3), Vector4(0.05, 0.06, 0, 0), Vector4(0.05, 0.06, 0, -0.4), Vector4(0.0, 0, 0, 0), HOME, HOME]
 static var WALTZ_AHEAD: PackedFloat32Array = [0.035, 0.055, 0.06, 0.055, 0.02, 0, 0, 0]
 static var WALTZ: PackedFloat32Array = [0.7, -0.7, -0.9, -0.5, 0.7, -0.6, 0.6, 0]
+static var WALTZ_UP: PackedFloat32Array = [-0.02, 0.0, 0.014, 0.0, -0.02, 0.0, 0.012, 0.0]
 
 static func _waltz(pose: Joints, time: float, _effort: float) -> void:
 	var count := _count(time)
@@ -733,7 +737,7 @@ static func _waltz(pose: Joints, time: float, _effort: float) -> void:
 	var slow := sin(count * PI / 4.0)
 	pose.surge = _of(count, WALTZ_AHEAD)
 	_weight(pose, side, 0.05)
-	pose.rise = _of(count, [-0.02, 0.0, 0.014, 0.0, -0.02, 0.0, 0.012, 0.0])
+	pose.rise = _of(count, WALTZ_UP)
 	pose.twist = slow * 0.32
 	pose.chest_twist = side * 0.12
 	pose.chest_sway += slow * 0.08
