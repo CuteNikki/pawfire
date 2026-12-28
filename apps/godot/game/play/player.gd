@@ -964,12 +964,14 @@ func _get_low(seconds: float, jumps: bool) -> bool:
 	var runs := controls.means_to_run()
 	var sinks := controls.take_sink() and body.grounded
 	_in_air = 0.0 if body.grounded else _in_air + seconds
+	# Someone who's about to get up may press again, as it can take a few steps. They still want to.
+	sinks = sinks and not _gets_up
 	if sinks and (Animal.is_lasting(emote_now()) or _seat): stop_emote()
 	if sinks:
 		_held_low = 0.0
 		_seat = {}
-		var goes_on := _low == CROUCHES and not _gets_up and _lowest(true) == CRAWLS
-		_gets_up = _low and not _gets_up and not goes_on
+		var goes_on := _low == CROUCHES and _lowest(true) == CRAWLS
+		_gets_up = _low and not goes_on
 		if goes_on: _low = CRAWLS
 		elif not _low: _low = CROUCHES
 	elif _held_low >= 0.0:
