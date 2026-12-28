@@ -304,6 +304,53 @@ test('a whisper reaches one player and nobody else', () => {
   expect(chats(anna).length).toBe(1);
 });
 
+describe('writing something', () => {
+  const typing = (inbox: ServerEvent[]) => inbox.flatMap((event) => (event.type === 'typing' ? [event.on] : []));
+
+  test('everyone else sees it, until they stop or send it', () => {
+    const { camp, join } = setup();
+    const [anna, ben] = [join('anna'), join('ben')];
+    camp.handle('anna', { type: 'typing', on: true });
+    expect(ben.at(-1)).toEqual({ type: 'typing', id: 'anna', on: true });
+    camp.handle('anna', { type: 'typing', on: false });
+    // Only once
+    camp.handle('anna', { type: 'typing', on: false });
+    expect(typing(ben)).toEqual([true, false]);
+    camp.handle('anna', { type: 'typing', on: true });
+    camp.handle('anna', { type: 'chat', text: 'hi' });
+    expect(ben.slice(-2).map(({ type }) => type)).toEqual(['typing', 'chat']);
+    expect(typing(ben)).toEqual([true, false, true, false]);
+    expect(typing(anna)).toEqual([]);
+  });
+
+  test('a whisper is only seen by the one who gets it', () => {
+    const { camp, join } = setup();
+    const [, ben, cleo] = [join('anna'), join('ben'), join('cleo')];
+    camp.handle('anna', { type: 'typing', on: true, to: 'ben' });
+    expect([typing(ben), typing(cleo)]).toEqual([[true], []]);
+    // On to someone else, and then to everyone
+    camp.handle('anna', { type: 'typing', on: true, to: 'cleo' });
+    expect([typing(ben), typing(cleo)]).toEqual([[true, false], [true]]);
+    camp.handle('anna', { type: 'typing', on: true });
+    expect([typing(ben), typing(cleo)]).toEqual([
+      [true, false, true],
+      [true, false, true],
+    ]);
+    camp.handle('anna', { type: 'typing', on: true, to: 'gone' });
+    camp.handle('anna', { type: 'typing', on: true, to: 'anna' });
+    expect([typing(ben).at(-1), typing(cleo).at(-1)]).toEqual([false, false]);
+  });
+
+  test('it always ends, however often they begin', () => {
+    const { camp, join } = setup();
+    const [, ben] = [join('anna'), join('ben')];
+    for (let i = 0; i < 50; i++) camp.handle('anna', { type: 'typing', on: true });
+    camp.handle('anna', { type: 'typing', on: false });
+    expect(typing(ben).length).toBeLessThan(20);
+    expect(typing(ben).at(-1)).toBe(false);
+  });
+});
+
 describe('at a table', () => {
   const props = tablesOn(land.props);
   const table = props.findIndex(({ shape }) => GAMES[shape] === 'ticTacToe');
@@ -940,6 +987,19 @@ describe('those who look after the game', () => {
     camp.haunt('mod', { hidden: false });
     camp.haunt('mod', { hidden: true });
     expect(whispers('anna', 'mod')).toEqual([0, 0, 0]);
+  });
+
+  test('nobody sees that someone unseen is writing, or that others write to them', () => {
+    const { camp, join } = withRoles();
+    const [mod, anna] = [join('mod', 'moderator'), join('anna')];
+    const typing = (inbox: ServerEvent[]) => inbox.flatMap((event) => (event.type === 'typing' ? [event.on] : []));
+    camp.handle('mod', { type: 'typing', on: true });
+    camp.haunt('mod', { hidden: true });
+    expect(typing(anna)).toEqual([true, false]);
+    camp.handle('mod', { type: 'typing', on: true });
+    camp.handle('mod', { type: 'typing', on: true, to: 'anna' });
+    camp.handle('anna', { type: 'typing', on: true, to: 'mod' });
+    expect([typing(mod), typing(anna)]).toEqual([[], [true, false]]);
   });
 
   test('a role can come later, and go again', () => {

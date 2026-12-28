@@ -63,6 +63,8 @@ test('reads the events it knows', () => {
   expect(parse({ type: 'chat', text: 'hi' })).toEqual({ type: 'chat', text: 'hi' });
   expect(parse({ type: 'party-chat', text: ' hi ' })).toEqual({ type: 'party-chat', text: 'hi' });
   expect(parse({ type: 'chat', text: 'hi', to: 'you' })).toEqual({ type: 'chat', text: 'hi', to: 'you' });
+  expect(parse({ type: 'typing', on: true })).toEqual({ type: 'typing', on: true });
+  expect(parse({ type: 'typing', on: false, to: 'you' })).toEqual({ type: 'typing', on: false, to: 'you' });
 });
 
 test('refuses anything else', () => {
@@ -125,6 +127,8 @@ test('refuses anything else', () => {
     { type: 'menu', name: ' ', look: randomLook() },
     { type: 'menu', name: 'Mochi' },
     { type: 'chat', text: 'hi', to: null },
+    { type: 'typing' },
+    { type: 'typing', on: true, to: null },
   ]) {
     expect(parse(event)).toBeNull();
   }

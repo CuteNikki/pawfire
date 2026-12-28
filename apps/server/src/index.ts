@@ -367,6 +367,11 @@ const server = Bun.serve<SocketData>({
           socket.send(JSON.stringify(closed));
           return;
         }
+        const typesTo = event.type === 'typing' && event.on && (event.to ?? null);
+        if (typesTo !== false) {
+          if (moderation?.mayWrite(data.id) === false) return;
+          if (typesTo !== null && friends?.hears(typesTo, data.id) === false) return;
+        }
         if (event.type === 'chat') moderation?.hear(data.id, event.text, event.to ?? null);
         data.camp?.handle(data.id, event);
         return;
