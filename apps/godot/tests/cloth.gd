@@ -16,6 +16,7 @@ func run() -> void:
 	settles()
 	trails()
 	sits()
+	pushed()
 	lifts()
 	leaps()
 	changes()
@@ -53,6 +54,20 @@ func sits() -> void:
 	pose = Joints.new()
 	Poses.lie(pose, 0.0, 0.0)
 	is_true(moved({ pose = pose }).legs.x == 0.0, "it lies in the lap of someone who lies on their belly")
+
+# A leg that steps aside would come through a hem that's still on its way there, or that's too stiff to get as far
+func pushed() -> void:
+	var pose := Joints.new()
+	pose.left_leg_out = 0.35
+	var gets := func(moves: float, after: float) -> float:
+		var known := KNOWN.duplicate()
+		known.moves = moves
+		var hem := moved({ pose = pose }, 60, after, Cloth.new(known)).hem
+		return (hem.x + hem.w) * moves
+	var far: float = gets.call(0.4, LASTS)
+	is_true(far > CLEARLY, "a leg pushes a hem only %.3f m aside" % far)
+	is_true(absf(gets.call(0.4, 1.0 / 60.0) - far) < NEARLY, "a hem is slower than the leg that pushes it")
+	is_true(absf(gets.call(0.25, LASTS) - far) < NEARLY, "a leg pushes a stiff hem less far")
 
 # As the shader does it, with the line itself
 func lifts() -> void:
