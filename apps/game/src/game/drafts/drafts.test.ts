@@ -3,9 +3,11 @@ import * as THREE from 'three';
 
 import { SPECIES } from '@campfire/shared';
 
-import { earsAside, headField } from '../cat-shapes';
+import { earsAside, headField, JOINTS, TORSO } from '../cat-shapes';
+import { ball, join, mirrored } from '../sculpt';
 import { onto } from '../sewing';
 import { FACES, straps } from './faces';
+import { backpackStrap } from './garments';
 import { LIGHT_HATS } from './hats';
 import { groundOf } from './kit';
 
@@ -58,4 +60,29 @@ describe('straps of drafts', () => {
       expect(wrong).toEqual([]);
     }, 60_000);
   }
+});
+
+/** Corners across a band, from one edge to the other: the outermost ones are in the fur. */
+const ACROSS = 7;
+/** How much wider or narrower it may get, as a share, and how sharply its edges may turn from one row to the next, in degrees. */
+const [WIDER, SHARPEST] = [0.12, 32];
+test('the straps of the backpack are as wide all along, without a corner', () => {
+  const shoulders = join(0.03, TORSO, mirrored(ball(JOINTS.leftArm, [0.062, 0.062, 0.062])));
+  const shape = backpackStrap(shoulders, 1);
+  const spots = spotsOf(shape);
+  const rows = Array.from({ length: shape.userData.rows }, (_, i) => [spots[i * ACROSS + 1]!, spots[i * ACROSS + 5]!]);
+  const widths = rows.map(([a, b]) => a!.distanceTo(b!));
+  const middle = widths.toSorted((a, b) => a - b)[widths.length >> 1]!;
+  expect(Math.min(...widths) / middle).toBeGreaterThan(1 - WIDER);
+  expect(Math.max(...widths) / middle).toBeLessThan(1 + WIDER);
+  for (const side of [0, 1]) {
+    const turns = rows.slice(1, -1).map(([...row], i) => {
+      const before = row[side]!.clone().sub(rows[i]![side]!);
+      return THREE.MathUtils.radToDeg(before.angleTo(rows[i + 2]![side]!.clone().sub(row[side]!)));
+    });
+    expect(Math.max(...turns)).toBeLessThan(SHARPEST);
+  }
+  const far = spots.slice(0, rows.length * ACROSS).map(({ x, y, z }) => shoulders(x, y, z));
+  expect(Math.min(...far)).toBeGreaterThan(-SUNK);
+  expect(Math.max(...far)).toBeLessThan(0.013);
 });

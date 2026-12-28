@@ -201,6 +201,28 @@ const atTail = (angle: number, wide: number) => {
   return off < 1 ? (0.5 + 0.5 * cos(off * PI)) ** 0.8 : 0;
 };
 
+/** From the top of the bag over the shoulder, down in front and back below the arm to its bottom. */
+export const backpackStrap = (shoulders: Field, side: number) =>
+  band(
+    shoulders,
+    (
+      [
+        [0.07, 0.43, -0.15],
+        [0.084, 0.45, -0.12],
+        [0.098, 0.474, -0.07],
+        [0.112, 0.486, 0],
+        [0.112, 0.468, 0.08],
+        [0.118, 0.425, 0.125],
+        [0.142, 0.375, 0.115],
+        [0.175, 0.334, 0.06],
+        [0.188, 0.312, -0.01],
+        [0.17, 0.308, -0.09],
+        [0.09, 0.32, -0.15],
+      ] as const
+    ).map(([x, y, z]) => new THREE.Vector3(x * side, y, z)),
+    { half: 0.021, thick: 0.011, sink: 0.004 },
+  );
+
 export function addDrafts(tools: Tools) {
   const { SHOULDERS, BIB, STRAPS, trouserLeg, HEM, sewnOn, hem, wrist, sculptThing, sculptArm, top, step } = tools;
   const { HOOD_FRONT, HOOD_HIGH, HOOD_BACK } = tools;
@@ -309,14 +331,14 @@ export function addDrafts(tools: Tools) {
     const waist = between(grow(TORSO, 0.0215), 0.343, 0.373);
     const cloth = keep(BIB, (_, y) => 0.335 - y);
     const heart = (x: number, y: number) => {
-      const [a, b] = [abs(x) / 0.026, (y - 0.39) / 0.026];
+      const [a, b] = [abs(x) / 0.029, (y - 0.386) / 0.029];
       return (hypot(a * 0.95, b - 0.75 * Math.sqrt(a + 0.002)) - 1) * 0.02;
     };
     const SHAPE = { waist: 0.36, from: 0.186, to: 0.258, low: 0.152, folds: 11, deepest: 0.015, arch: 0.07 };
     const outer = skirt(SHAPE);
     DRAFTS.pinafore = {
       covers: { body: union(BIB, between(grow(BODY, 0.012), 0.24, 0.35)) },
-      bends: hangs(0.34, 0.17),
+      bends: hangs(0.34, 0.25),
       body: () => [
         piece(sculptThing(cloth), 'printed'),
         piece(drape(outer), 'printed'),
@@ -333,7 +355,7 @@ export function addDrafts(tools: Tools) {
           0.0095,
         ),
         patch(sculptThing(STRAPS, 0.0095)),
-        piece(sewn(grow(SHOULDERS, 0.012), heart, [0, 0.39], 0.006, 0.008), 'mark'),
+        piece(print(grow(SHOULDERS, 0.012), heart, [0, 0.39], 0.0075), 'mark'),
         ...[-0.08, 0.08].map((x) => {
           const { at, out } = spotOn(STRAPS, x, 0.402, 0.16, 0.002);
           return piece(dot(at, out, [0.017, 0.008]), 'own', GOLD);
@@ -592,7 +614,7 @@ export function addDrafts(tools: Tools) {
     const bow = join(
       0.012,
       mirrored(stick([0.02, 0.318, -0.215], [0.085, 0.345, -0.215], 0.02, 0.038, 0.55)),
-      mirrored(stick([0.015, 0.3, -0.21], [0.055, 0.225, -0.214], 0.016, 0.026, 0.5)),
+      mirrored(stick([0.02, 0.302, -0.212], [0.088, 0.262, -0.206], 0.016, 0.026, 0.5)),
       ball([0, 0.315, -0.217], [0.025, 0.028, 0.026]),
     );
     const sleeve = between((x, y, z) => (ARM(x, y, z) - 0.014 - 0.036 * smooth(-y, 0, 0.15)) * 0.85, -0.15, 0.1, 0.014);
@@ -867,27 +889,6 @@ export function addDrafts(tools: Tools) {
     );
     const pocket = box(0, 0.333, -0.254, 0.064, 0.034, 0.028, 0.022);
     const make = (field: Field, cell = 0.0105) => markLine(sculpt(field, LOW, HIGH, cell), field, OUTLINE_WIDTH);
-    /** From the top of the bag over the shoulder, down in front and back below the arm to its bottom. */
-    const strap = (side: number) =>
-      band(
-        SHOULDERS,
-        (
-          [
-            [0.07, 0.43, -0.15],
-            [0.084, 0.45, -0.12],
-            [0.098, 0.474, -0.07],
-            [0.112, 0.486, 0],
-            [0.112, 0.468, 0.08],
-            [0.118, 0.425, 0.125],
-            [0.142, 0.375, 0.115],
-            [0.175, 0.334, 0.06],
-            [0.188, 0.312, -0.01],
-            [0.17, 0.308, -0.09],
-            [0.09, 0.32, -0.15],
-          ] as const
-        ).map(([x, y, z]) => new THREE.Vector3(x * side, y, z)),
-        { half: 0.021, thick: 0.011, sink: 0.004 },
-      );
     DRAFTS.backpack = {
       covers: { body: NOWHERE },
       bends: stiffBehind(-0.14),
@@ -896,7 +897,7 @@ export function addDrafts(tools: Tools) {
         piece(make(flapOver, 0.0095), 'dark'),
         piece(make(pocket, 0.0095), 'mark'),
         piece(dot(new THREE.Vector3(0, 0.408, -0.266), new THREE.Vector3(0, 0, -1), [0.017, 0.009]), 'own', GOLD),
-        ...[-1, 1].map((side) => piece(thinLine(strap(side), 0.6), 'dark')),
+        ...[-1, 1].map((side) => piece(thinLine(backpackStrap(SHOULDERS, side), 0.6), 'dark')),
       ],
     };
   }

@@ -7,7 +7,7 @@ import { join, mirrored, type Field } from '../sculpt';
 import { onto } from '../sewing';
 
 /** DRAFTS: thin things as meshes that are laid on what's below them: straps, masks and cloth that hangs. */
-const { abs, cos, hypot, max, min, PI, sin } = Math;
+const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
 const TURN = PI * 2;
 const RAD = PI / 180;
 type Spot = THREE.Vector3;
@@ -183,7 +183,9 @@ export function band(ground: Field, spots: Spot[], { half, thick: usual, isClose
       index.push(0, k, k + 1, last, last + k + 1, last + k);
     }
   }
-  return made(corners, index, under, (corner) => (isEnd(Math.floor(corner / wide)) ? 1 : 0));
+  const strap = made(corners, index, under, (corner) => (isEnd(Math.floor(corner / wide)) ? 1 : 0));
+  strap.userData.rows = count;
+  return strap;
 }
 
 // ---- Flat things with any outline
@@ -545,4 +547,4 @@ export function reach(field: Field, angle: number, y: number, by: number, deep =
   return max(0, far);
 }
 export const smooth = (value: number, from: number, to: number) => THREE.MathUtils.smoothstep(value, from, to);
-export { abs, cos, hypot, max, min, PI, sin, TURN };
+export { abs, atan2, cos, hypot, max, min, PI, sin, TURN };
