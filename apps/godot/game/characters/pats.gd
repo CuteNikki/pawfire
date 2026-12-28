@@ -43,7 +43,7 @@ static func _aside(angle: float) -> float: return smoothstep(AHEAD, ASIDE, absf(
 ## and `higher` by how much that one is further down, in metres.
 static func bow(pose: Joints, angle: float, time: float, sits: bool, share: float, higher := 0.0) -> void:
 	for key: StringName in STRAIGHT: pose.set(key, lerpf(pose.get(key), 0.0, share))
-	var bows := (SITTING if sits else STANDING) * (1.0 + clampf(higher, 0.0, HIGHEST) * DEEPER)
+	var bows := (SITTING if sits else STANDING) * (1.0 + clampf(higher, -LOWEST, HIGHEST) * DEEPER)
 	var ahead := cos(angle)
 	var aside := -sin(angle)
 	pose.lean += bows.x * ahead * share
@@ -70,9 +70,11 @@ static func bow(pose: Joints, angle: float, time: float, sits: bool, share: floa
 const STANDING := Vector3(0.26, 0.42, 0.05)
 const SITTING := Vector3(0.06, 0.45, 0.08)
 const TILTS := 0.24
-## How much deeper it bows for each metre the other one is further down a slope, and up to how many of them.
+## How much deeper it bows for each metre the other one is further down, up to how many of them, and up to how many it bows less for one
+## who is further up.
 const DEEPER := 1.2
-const HIGHEST := 0.25
+const HIGHEST := 0.6
+const LOWEST := 0.45
 const STRAIGHT: Array[StringName] = [&"lean", &"sway", &"twist", &"chest_lean", &"chest_sway", &"chest_twist", &"shift", &"squash", &"look_nod", &"look_turn",
 	&"head_turn", &"head_shift", &"head_ahead", &"surge", &"left_head", &"right_head", &"stretch", &"raised_stretch"]
 ## Those of a pose on its feet, whatever its arms did before.
