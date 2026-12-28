@@ -2,6 +2,7 @@
 // settled.ts and crowd.ts of Pawfire. Each kind of plant defines which of it there is:
 // - SWAY: moves in the wind, more the higher up. - TREE: bends further in it than what is small, and its leaves flutter. - GIVE_WAY: leans aside for whoever walks through. - GROWING: how big it gets in
 // each season. - SHED: loses its leaves in winter. - SEASONAL: its greens change. - FADING: gets smaller far away.
+// - BURIED: gone once a blizzard has covered everything.
 // - SNOWY, SNOW_ROUNDED, SNOW_CAPPED or FROSTED: what snow does to it. - CLEAR: nobody can hide behind it. - SAME_BEHIND: lit the same from
 // behind, as leaves would be dark there. - FROM_ABOVE: lit like the ground, whichever way it's turned. - BOTH_SIDES_CAST: also the
 // sides in the light cast shadows, which would be stripes on those themselves, if they weren't moved away from the sun for it.
@@ -14,6 +15,9 @@
 #include "res://game/sky/wind.gdshaderinc"
 #endif
 
+#ifdef BURIED
+global uniform float snow_blown;
+#endif
 // Seconds, for the wind
 global uniform float air_time;
 // How much of each season it is: spring, summer, fall and winter as x, y, z and w, together always 1
@@ -131,6 +135,10 @@ vec3 moved(vec3 corner, vec3 back, mat4 matrix, vec3 eye) {
 #endif
 #ifdef FROSTED
 	if (frost > 0.0) corner.y *= 1.0 - snow_cover * 0.55;
+#endif
+#ifdef BURIED
+	// Nothing so flat is still seen once a blizzard has blown over it
+	corner *= 1.0 - smoothstep(0.3, 0.8, snow_blown);
 #endif
 #ifdef FADING
 	float ends = far * mix(1.0, thins, fract(dot(root.xz, RANK)));

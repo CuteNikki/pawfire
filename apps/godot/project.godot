@@ -113,6 +113,10 @@ snow_cover={
 "type": "float",
 "value": 0.0
 }
+snow_blown={
+"type": "float",
+"value": 0.0
+}
 wetness={
 "type": "float",
 "value": 0.0

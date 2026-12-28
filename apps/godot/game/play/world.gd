@@ -172,7 +172,7 @@ func travel(size: String, seed_number: int) -> void:
 	if before: before.leave()
 	next.visible = true
 	maps.around = { land = land, maps = next.nature.maps }
-	heaven.settle(land, PackedVector3Array(), next.nature.puddles)
+	heaven.settle(land, PackedVector3Array(), next.nature.puddles, next.nature.maps)
 	heaven.feet.plants = next.nature.growing
 	heaven.feet.footprints = next.nature.footprints
 	Avatar.puddles = next.nature.puddles
@@ -540,7 +540,7 @@ func _land_snowball(at: Vector3, on: StringName, way: Vector3) -> void:
 
 # What is below someone's feet, for steps, prints and sounds
 func ground_below(at: Vector3) -> StringName:
-	return Footing.felt_below(Here.land, at, heaven.weather_now.snow_cover, scene.nature.puddles)
+	return Footing.felt_below(Here.land, at, heaven.weather_now.snow_cover, scene.nature.puddles, heaven.weather_now.snow_blown)
 
 static func _is_in_water(at: Vector3) -> bool:
 	# Not on the wet sand right at the edge

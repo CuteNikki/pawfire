@@ -169,12 +169,13 @@ func lying_snow() -> float: return season_now.share_of("winter") * WINTER_SNOW
 func arrive() -> void: weather_now = WeatherNow.new()
 
 # Goes to another island. `flowers` are where fireflies live.
-func settle(its_land: Land, flowers := PackedVector3Array(), puddles: Puddles = null) -> void:
+func settle(its_land: Land, flowers := PackedVector3Array(), puddles: Puddles = null, maps: GroundMaps = null) -> void:
 	land = its_land
 	flying.land = land
 	precipitation.land = land
 	precipitation.looked_at = Vector3.INF
 	precipitation.puddles = puddles
+	precipitation.settle(maps)
 	fireflies.settle(flowers, land)
 	if hearts: hearts.land = land
 	if land and land.winter: rainbow_at = Vector2(land.winter.tree.x, land.winter.tree.z)
@@ -243,6 +244,7 @@ func change_weather(seconds: float) -> void:
 	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, lying_snow(), season_now.turning)
 	tell("season", season_now.shares)
 	tell("snow_cover", weather_now.snow_cover)
+	tell("snow_blown", weather_now.snow_blown)
 	tell("wetness", weather_now.wetness)
 	tell("puddles", weather_now.puddles)
 	tell("rain", weather_now.rain)
