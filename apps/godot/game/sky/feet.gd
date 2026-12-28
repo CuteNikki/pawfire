@@ -112,10 +112,8 @@ func brush(id: Variant, pose: Pose, at: Vector3) -> void:
 		if plant.kind == &"fern" or plant.kind == &"reed" or randf() > 0.15 + effort * 0.45: continue
 		var from: Vector3 = plant.at.lerp(at + Vector3.UP * 0.3, 0.5 if plant.radius else 0.0)
 		for i in Particles.roughly(1.5 if plant.radius else 0.7):
-			var color: Variant = plant.colors.pick_random()
+			var color: Variant = Plants.leaf_color(plant.colors, randf(), plant.at.x, plant.at.z) if plant.kind == &"leaf" else plant.colors.pick_random()
 			if color is String: color = SeasonLook.linear(color)
-			# As the bush it comes from is in this season
-			if plant.kind == &"leaf": color = SeasonLook.in_season(color, SeasonLook.BUSH, plant.at.x, plant.at.z)
 			particles.flake(plant.kind, from, color, Particles.along(pose.yaw, pose.speed))
 	if particles.kick(at, pose.yaw, pose.speed): amount = maxf(amount, LITTER)
 	if amount: brushed.emit(id, pose, amount)

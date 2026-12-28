@@ -243,6 +243,7 @@ func change_weather(seconds: float) -> void:
 	season_now.update(Season.nature_of(season), seconds)
 	weather_now.update(weather, seconds, lightning.get("ago", -1.0), lightning.get("far", 0.0), is_posing, lying_snow(), season_now.turning)
 	tell("season", season_now.shares)
+	SeasonLook.now = season_now.shares
 	tell("snow_cover", weather_now.snow_cover)
 	tell("snow_blown", weather_now.snow_blown)
 	tell("wetness", weather_now.wetness)

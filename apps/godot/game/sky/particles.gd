@@ -313,8 +313,8 @@ func shake_off(stir: Stirs.Stir, shake: Stirs.Shake, snow_cover: float) -> void:
 	for i in roundi((OFF_SNOW if is_snowed_in else OFF_LEAVES) * shake.strength * (0.5 + random.next())):
 		var out := Vector3(1, 0, 0).rotated(Vector3.UP, random.next() * TAU)
 		var from := stir.middle + (out * lerpf(0.3, 0.8, random.next()) + Vector3.UP * 0.6) * bush.radius
-		var green := SeasonLook.linear(greens[int(random.next() * greens.size())])
-		var color := SeasonLook.linear(GRAINS[&"snow"]) if is_snowed_in else SeasonLook.in_season(green, SeasonLook.BUSH, bush.x, bush.z)
+		var leaf := Plants.leaf_color(greens, random.next(), bush.x, bush.z)
+		var color := SeasonLook.linear(GRAINS[&"snow"]) if is_snowed_in else leaf
 		var speed := out * lerpf(0.3, 1.0, random.next()) + Vector3.UP * lerpf(0.9, 2.0, random.next())
 		flake(&"grain" if is_snowed_in else &"leaf", from, color, speed, Rounds.Chance.new(int(random.next() * Rounds.MASK)))
 

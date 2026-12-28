@@ -51,6 +51,9 @@ const LAVENDER_TINTS: Array[String] = ["#ffffff", "#e2ecff", "#ffe4fb"]
 const TULIPS: Array[String] = ["#f2596b", "#ffb84d", "#ff9dbb", "#fff3e2", "#b98ae0"]
 const ROSES: Array[String] = ["#ffffff", "#ffdbe4", "#f3c3d6"]
 const BUSHES := { &"bush": ["#3c8752", "#86c96c"], &"berries": ["#2f7350", "#6bb36a"] }
+# How far from the darker to the lighter one the leaves are at least that come off: those outside, which the sun shines on. The dark
+# ones are deep inside, or close to the ground.
+const OUTSIDE := 0.5
 # How far a bush reaches, and how high up the middle of its leaves is, in metres
 const BUSH := Vector2(0.5, 0.4)
 const PEBBLE_COLORS: Array[String] = ["#a9adb2", "#c5b8a4", "#8e9299", "#d8cbb4"]
@@ -640,6 +643,11 @@ func _collect() -> void:
 
 # All of the bushes. The same whatever the settings are.
 func bushes() -> Array[Prop]: return _first_bushes(1.0)
+
+# The color of a leaf that comes off a bush, as the bush itself has it in this season. `lot` is which of its leaves, from 0 to 1.
+static func leaf_color(greens: Array, lot: float, x: float, z: float) -> Color:
+	var green := SeasonLook.linear(greens[0]).lerp(SeasonLook.linear(greens[1]), lerpf(OUTSIDE, 1.0, lot))
+	return SeasonLook.in_season(green, SeasonLook.BUSH, x, z)
 
 # Those that are there whatever the player's settings are
 func shared_bushes() -> Array[Prop]: return _first_bushes(Nature.SHARES[&"few"])

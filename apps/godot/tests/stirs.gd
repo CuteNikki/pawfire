@@ -41,20 +41,32 @@ func _sounds() -> void:
 		var most: float = parts.max()
 		for i in parts.size(): is_near(Stirs.LOUD[take][i] if i < Stirs.LOUD[take].size() else 0.0, parts[i] / most, "how loud recording %d is after %.2f s" % [take, i * Stirs.STEP], OFF)
 
-# Leaves have the color of the bush they come from: only some are orange in fall, and others stay green
+# Leaves have the color of the bush they come from in whatever season the sky has: only some are orange in fall, and others stay green.
+# And they're as bright as the bush looks from outside.
 func _leaves() -> void:
 	var before := SeasonLook.now
-	var green := SeasonLook.linear(Plants.BUSHES[&"bush"][0])
+	var heaven := Heaven.new()
+	var greens: Array = Plants.BUSHES[&"bush"]
 	var colors: Array = SeasonLook.BUSH.fall.colors
-	SeasonLook.now = Vector4(0, 1, 0, 0)
-	is_true(SeasonLook.in_season(green, SeasonLook.BUSH, 0, 0).is_equal_approx(green), "leaves are as they are in summer")
-	SeasonLook.now = Vector4(0, 0, 1, 0)
+	var in_summer := _leaves_of(heaven, "summer", greens, 0)
+	for i in in_summer.size(): is_true(in_summer[i].is_equal_approx(SeasonLook.linear(greens[0]).lerp(SeasonLook.linear(greens[1]), lerpf(Plants.OUTSIDE, 1.0, i))), "leaves are green in summer")
 	for i in colors.size():
 		# A spot whose lot is in the middle of that one
-		var leaf := SeasonLook.in_season(green, SeasonLook.BUSH, (i + 0.5) / colors.size() / 7.13, 0)
-		if colors[i]: is_true(absf(angle_difference(leaf.h * TAU, SeasonLook.linear(colors[i]).h * TAU)) < 0.25, "a leaf of a %s bush is %s" % [colors[i], leaf.to_html()])
-		else: is_true(leaf.is_equal_approx(green), "a green bush has green leaves")
+		var leaves := _leaves_of(heaven, "fall", greens, (i + 0.5) / colors.size() / 7.13)
+		for k in leaves.size():
+			if colors[i]: is_true(absf(angle_difference(leaves[k].h * TAU, SeasonLook.linear(colors[i]).h * TAU)) < 0.25, "a leaf of a %s bush is %s" % [colors[i], leaves[k].to_html()])
+			else: is_true(leaves[k].is_equal_approx(in_summer[k]), "a green bush has green leaves")
+			is_near(_bright(leaves[k]), _bright(in_summer[k]), "how bright a leaf of bush %d is in fall" % i, 0.02)
+	heaven.free()
 	SeasonLook.now = before
+
+# The darkest and the brightest leaf of a bush once it's that season
+func _leaves_of(heaven: Heaven, season: String, greens: Array, x: float) -> Array[Color]:
+	heaven.season = season
+	heaven.change_weather(SeasonNow.TURNS)
+	return [Plants.leaf_color(greens, 0.0, x, 0), Plants.leaf_color(greens, 1.0, x, 0)]
+
+static func _bright(color: Color) -> float: return Vector3(color.r, color.g, color.b).dot(SeasonLook.BRIGHTNESS)
 
 func _made(bushes: Array[Prop]) -> Stirs:
 	var stirs := Stirs.new()
