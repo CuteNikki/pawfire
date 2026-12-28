@@ -1,0 +1,61 @@
+extends "res://tests/checks.gd"
+# Everything that's done while standing, sitting or walking, one way after the other: no arm in the head, no paw in head, chest or hips, none of
+# them too long, and no jumps
+
+const FRAME := EveryWay.FRAME
+# How long it takes to get into it, in seconds
+const BEGINS := 0.6
+# How far the middle of an arm stays out of the head, that of a paw out of the head and the body, and the furthest a paw gets in a frame,
+# in metres. Arms that wag are fast.
+const ARM_OUT := 0.025
+const PAW_OUT := 0.035
+const HANGS_OUT := 0.008
+const JUMP := 0.075
+# No arm looks longer than this from its shoulder over its elbow to its paw, in metres, and none of those that get to the head
+const LONGEST := 0.48
+const LONGEST_TO_HEAD := 0.56
+# Sets in which arms are somewhere else than beside the body: on the ground, in the air, or around somebody
+const NOT_HERE: Array[StringName] = [&"lie", &"lieLeft", &"lieRight", &"lieBack", &"sleep", &"hover", &"fly", &"soar", &"fall", &"jump"]
+
+func run() -> void:
+	for named: StringName in EveryWay.sets():
+		if named in NOT_HERE: continue
+		for style in Poses.ways_of(named).size(): _look_at(_someone().does(named, style))
+	for emote: StringName in [&"idle", &"sit"]: for manner in EveryWay.MANNERS: for at in EveryWay.spots(): _look_at(_someone().does(emote, 0).reacts(manner, at))
+	_look_at(_someone().does(&"idle", 0).reacts(&"", Vector3(0, 1, EveryWay.FAR)))
+
+func _someone() -> EveryWay: return EveryWay.new({})
+
+func _look_at(one: EveryWay) -> void:
+	var animal := one.animal
+	var arm := INF
+	var head := INF
+	var body := INF
+	var hips := INF
+	var long := 0.0
+	var long_to_head := 0.0
+	var jump := 0.0
+	var before := {}
+	for i in int(one.lasts / FRAME):
+		one.step(i)
+		for is_left: bool in [true, false]:
+			if (animal._left_holds if is_left else animal._right_holds) > 0.01: continue
+			var paw := ArmSpots.paw(animal, is_left)
+			arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
+			head = minf(head, ArmSpots.out_of_head(animal, paw))
+			if (animal.pose.left_reach if is_left else animal.pose.right_reach) == 0.0:
+				body = minf(body, ArmSpots.out_of_chest(paw))
+				hips = minf(hips, ArmSpots.out_of_hips(animal, paw))
+			if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.0: long_to_head = maxf(long_to_head, ArmSpots.length(animal, is_left))
+			else: long = maxf(long, ArmSpots.length(animal, is_left))
+			if is_left in before and i * FRAME > (0.1 if one.action in Animal.EMOTE_SECONDS else BEGINS): jump = maxf(jump, paw.distance_to(before[is_left]))
+			before[is_left] = paw
+	var which := one.title
+	is_true(arm >= ARM_OUT, "%s: an arm is %.1f cm out of the head" % [which, arm * 100.0])
+	is_true(head >= PAW_OUT, "%s: a paw is %.1f cm out of the head" % [which, head * 100.0])
+	is_true(body >= PAW_OUT, "%s: a paw is %.1f cm out of the chest" % [which, body * 100.0])
+	is_true(hips >= HANGS_OUT, "%s: a paw is %.1f cm out of the hips" % [which, hips * 100.0])
+	is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [which, long * 100.0])
+	is_true(long_to_head <= LONGEST_TO_HEAD, "%s: an arm to the head is %.1f cm long" % [which, long_to_head * 100.0])
+	is_true(jump <= JUMP, "%s: a paw gets %.1f cm in a frame" % [which, jump * 100.0])
+	animal.free()

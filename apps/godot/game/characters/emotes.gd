@@ -1,0 +1,818 @@
+class_name Emotes
+extends RefCounted
+## All the ways to do each emote. As in `Poses`: a function with a pose to change, the seconds since it began and an effort. Arms are bent
+## wherever those of someone would be: `Arms` has the places that several of them need.
+
+static var SETS: Dictionary[StringName, Array] = {
+	&"wave": [_wave_1, _wave_2, _wave_3, _wave_4, _wave_5],
+	&"bow": [_bow_1, _bow_2, _bow_3],
+	&"yes": [_yes_1, _yes_2, _yes_3, _yes_4],
+	&"no": [_no_1, _no_2, _no_3, _no_4],
+	&"shrug": [_shrug_1, _shrug_2, _shrug_3, _shrug_4],
+	&"kiss": [_kiss_1, _kiss_2, _kiss_3],
+	&"love": [_love_1, _love_2, _love_3, _love_4],
+	&"shy": [_shy_1, _shy_2, _shy_3, _shy_4],
+	&"gasp": [_gasp_1, _gasp_2, _gasp_3],
+	&"cry": [_cry_1, _cry_2, _cry_3, _cry_4],
+	&"grumpy": [_grumpy_1, _grumpy_2, _grumpy_3],
+	&"stretch": [_stretch_1, _stretch_2, _stretch_3],
+	&"cheer": [_cheer_1, _cheer_2, _cheer_3],
+	&"laugh": [_laugh_1, _laugh_2, _laugh_3],
+}
+
+## A raised arm: how far its upper part is up, how far its elbow is folded, and by how much that changes from one side of a wave to the other.
+const UPPER := 1.2
+const FOLD := 1.2
+const SWINGS := 0.36
+# Beside the head, and a little ahead of it
+const AHEAD := -0.12
+const RAISED_WAY := Poses.ELBOW_UP * 0.9
+# Which way a forearm goes that offers something: ahead and out
+const OFFERS_WAY := 0.95
+
+
+# --- Arms that several of them need
+
+## A paw up beside the head, with the upper arm out. `swing` is from -1, where the lower arm leans out, to 1, where it's at the head.
+static func _up(pose: Joints, is_left: bool, swing: float, share := 1.0, upper := UPPER) -> void:
+	var fold := FOLD + swing * SWINGS
+	if is_left:
+		pose.left_arm = lerpf(pose.left_arm, upper, share)
+		pose.left_arm_swing = lerpf(pose.left_arm_swing, AHEAD, share)
+		pose.left_elbow = lerpf(pose.left_elbow, fold, share)
+		pose.left_elbow_way = RAISED_WAY
+	else:
+		pose.right_arm = lerpf(pose.right_arm, upper, share)
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, AHEAD, share)
+		pose.right_elbow = lerpf(pose.right_elbow, fold, share)
+		pose.right_elbow_way = RAISED_WAY
+
+
+## Elbows at its sides and paws out, as if to show that there's nothing in them.
+static func _offer(pose: Joints, share: float, left := 1.0, right := 1.0) -> void:
+	pose.left_arm = 0.3 + share * left * 0.32
+	pose.right_arm = 0.3 + share * right * 0.32
+	pose.left_arm_swing = share * left * -0.1
+	pose.right_arm_swing = share * right * -0.1
+	pose.left_elbow = 0.2 + share * left * 1.3
+	pose.right_elbow = 0.2 + share * right * 1.3
+	pose.left_elbow_way = OFFERS_WAY
+	pose.right_elbow_way = OFFERS_WAY
+
+
+## Fists ahead of its chest, with the elbows at its sides.
+static func _fists(pose: Joints, share := 1.0) -> void:
+	pose.left_arm = lerpf(pose.left_arm, 0.5, share)
+	pose.right_arm = lerpf(pose.right_arm, 0.5, share)
+	pose.left_arm_swing = lerpf(pose.left_arm_swing, -0.1, share)
+	pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.1, share)
+	pose.left_elbow = lerpf(pose.left_elbow, 1.5, share)
+	pose.right_elbow = lerpf(pose.right_elbow, 1.5, share)
+
+
+# --- Waving
+
+# From the elbow, beside its head
+static func _wave_1(pose: Joints, time: float, _effort: float) -> void:
+	var wave := sin(Poses.beat_of(time) * 2.2)
+	_up(pose, false, wave)
+	pose.left_elbow = 0.4
+	pose.shift = 0.03
+	pose.sway = 0.03
+	# Its head makes room for the paw
+	pose.chest_sway = -0.16 + wave * 0.02
+	pose.chest_twist = 0.1
+	pose.tilt = -0.16 - wave * 0.03
+	# The tail joins in
+	Poses.raise(pose)
+	pose.tail_wag = wave * -0.45
+
+
+# With both, which go apart and back
+static func _wave_2(pose: Joints, time: float, _effort: float) -> void:
+	var wave := sin(Poses.beat_of(time) * 1.9)
+	var side := sin(Poses.beat_of(time) * 0.95)
+	_up(pose, true, wave)
+	_up(pose, false, wave)
+	pose.shift = side * -0.03
+	pose.sway = side * -0.05
+	pose.chest_sway = side * 0.08
+	pose.tilt = side * 0.08
+	pose.tail_wag = side * 0.35
+
+
+# On its toes, to be seen from far away, and the other paw on its hip
+static func _wave_3(pose: Joints, time: float, _effort: float) -> void:
+	var wave := sin(Poses.beat_of(time) * 2.6)
+	Poses.bounce(pose, Poses.beat_of(time) * 1.3, 0.09)
+	Arms.left(pose, Arms.HIP, Poses.smooth(0.0, 0.3, time))
+	_up(pose, false, wave * 0.9, 1.0, UPPER + 0.25)
+	pose.chest_sway = -0.16 + wave * 0.03
+	pose.chest_lean = -0.05
+	pose.tilt = -0.14
+	pose.tail_wag = sin(Poses.beat_of(time) * 1.3) * 0.35
+
+
+# Only a little one, with its elbow at its side
+static func _wave_4(pose: Joints, time: float, _effort: float) -> void:
+	var wave := sin(Poses.beat_of(time) * 3.0) * Poses.held(0.15, 2.0, time, 0.25)
+	pose.right_arm = 0.75
+	pose.right_arm_swing = -0.2
+	pose.right_elbow = 1.75 + wave * 0.32
+	pose.right_elbow_way = Poses.ELBOW_UP * 0.72
+	Arms.left(pose, Arms.BEHIND, Poses.held(0.0, 2.2, time, 0.3))
+	pose.tilt = -0.17 - wave * 0.02
+	pose.chest_sway = -0.06
+	pose.chest_lean = 0.05
+	pose.twist = sin(time * 3.0) * 0.08
+	pose.left_leg = Poses.held(0.2, 2.0, time) * 0.3
+	pose.tail_wag = wave * 0.3
+
+
+# All of it goes along, slowly, as if someone was on a ship
+static func _wave_5(pose: Joints, time: float, _effort: float) -> void:
+	var side := sin(Poses.beat_of(time) * 0.9)
+	# The elbow leads, and the paw comes after it
+	var after := sin(Poses.beat_of(time) * 0.9 - 0.7)
+	_up(pose, false, after * 1.15, 1.0, UPPER + 0.1 + side * 0.22)
+	pose.left_arm = 0.6
+	pose.left_elbow = 0.5
+	pose.shift = side * -0.03
+	pose.sway = side * -0.04
+	pose.chest_sway = -0.1 + side * -0.08
+	pose.tilt = -0.1 + side * -0.06
+	pose.hop = Poses.held(0.2, 2.0, time) * 0.03
+	Poses.raise(pose)
+
+
+# --- Bowing
+
+# One paw on its belly, and the other one out of the way
+static func _bow_1(pose: Joints, time: float, _effort: float) -> void:
+	var down := Poses.held(0.1, 2.0, time, 0.5)
+	pose.lean = down * 0.24
+	pose.chest_lean = down * 0.5
+	pose.nod = down * 0.22
+	Arms.right(pose, Arms.BELLY, Poses.held(0.0, 2.1, time, 0.3))
+	pose.left_arm = 0.4 + down * 0.8
+	pose.left_arm_swing = down * 0.6
+	pose.left_elbow = 0.3 + down * 0.35
+	pose.tail_lift = down * 0.22
+
+
+# Paws out and one foot back, as with a dress
+static func _bow_2(pose: Joints, time: float, _effort: float) -> void:
+	var down := Poses.held(0.1, 2.0, time, 0.45)
+	pose.right_arm = 0.5 + down * 0.4
+	pose.left_arm = pose.right_arm
+	pose.right_arm_swing = 0.1
+	pose.left_arm_swing = pose.right_arm_swing
+	pose.right_elbow = 0.2 + down * 0.7
+	pose.left_elbow = pose.right_elbow
+	pose.right_elbow_way = Poses.ELBOW_UP * 0.8
+	pose.left_elbow_way = pose.right_elbow_way
+	pose.left_leg = down * 0.5
+	pose.squash = down * -0.08
+	pose.chest_lean = down * 0.22
+	pose.nod = down * 0.2
+	pose.tilt = down * 0.14
+	pose.tail_wag = sin(time * 5.0) * 0.25
+
+
+# Quick and proper, with its paws behind its back
+static func _bow_3(pose: Joints, time: float, _effort: float) -> void:
+	var down := Poses.held(0.15, 1.0, time, 0.3) + Poses.held(1.2, 2.0, time, 0.3) * 0.6
+	Arms.both(pose, Arms.BEHIND, Poses.held(0.0, 2.1, time, 0.3))
+	pose.lean = down * 0.2
+	pose.chest_lean = down * 0.4
+	pose.nod = down * 0.26
+	pose.tail_lift = 0.08 + down * 0.25
+
+
+# --- Yes and no
+
+static func _yes_1(pose: Joints, time: float, _effort: float) -> void:
+	var nod := maxf(0.0, sin(Poses.beat_of(time) * 1.9)) * Poses.held(0.0, 1.6, time, 0.15)
+	pose.nod = nod * 0.34 - 0.06
+	pose.chest_lean = nod * 0.09
+	pose.right_arm = 0.35
+	pose.left_arm = pose.right_arm
+	pose.right_elbow = 0.4 + nod * 0.25
+	pose.left_elbow = pose.right_elbow
+
+
+# With all of it, and its fists going along
+static func _yes_2(pose: Joints, time: float, _effort: float) -> void:
+	var nod := Poses.bounce(pose, Poses.beat_of(time) * 1.15, 0.05)
+	pose.nod = 0.26 - nod * 0.36
+	pose.chest_lean = 0.12 - nod * 0.14
+	_fists(pose, Poses.held(0.0, 1.7, time, 0.2))
+	pose.right_elbow += nod * 0.35
+	pose.left_elbow = pose.right_elbow
+	pose.tail_lift = 0.1 + nod * 0.15
+
+
+# Got it: a paw up, and pulled down
+static func _yes_3(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 1.65, time, 0.22)
+	var pulled := Poses.smooth(0.42, 0.58, time)
+	pose.left_elbow = 0.4 + on * 0.5
+	_up(pose, false, 0.2, on)
+	_pull(pose, on * pulled)
+	var again := absf(sin((time - 0.58) * 9.0)) * pulled * on
+	pose.nod = -0.08 * on + pulled * on * (0.12 + again * 0.1)
+	pose.squash = pulled * on * -0.05
+	pose.chest_twist = on * (0.14 - pulled * 0.3)
+	pose.chest_lean = pulled * on * 0.12
+	pose.left_leg = pulled * on * 0.35
+	pose.tail_lift = on * 0.2
+
+
+static func _pull(pose: Joints, share: float) -> void:
+	pose.right_arm = lerpf(pose.right_arm, 0.55, share)
+	pose.right_arm_swing = lerpf(pose.right_arm_swing, 0.35, share)
+	pose.right_elbow = lerpf(pose.right_elbow, 1.75, share)
+	pose.right_elbow_way = lerpf(pose.right_elbow_way, 0.15, share)
+
+
+# Clapping for it, and nodding along
+static func _yes_4(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 1.65, time, 0.22)
+	var claps := absf(sin(Poses.beat_of(time) * 1.25))
+	Arms.clap(pose, claps, on)
+	pose.nod = on * (0.2 - claps * 0.26)
+	pose.tilt = on * 0.1
+	pose.hop = on * claps * 0.02
+	pose.tail_wag = sin(Poses.beat_of(time) * 1.25) * 0.4
+
+
+static func _no_1(pose: Joints, time: float, _effort: float) -> void:
+	var side := sin(Poses.beat_of(time) * 1.5) * Poses.held(0.0, 1.8, time, 0.15)
+	pose.head_turn = side * 0.42
+	pose.chest_twist = side * -0.08
+	pose.nod = 0.05
+	pose.right_arm = 0.35
+	pose.left_arm = pose.right_arm
+	pose.right_elbow = 0.4
+	pose.left_elbow = pose.right_elbow
+
+
+# Both lower arms going along ahead of its chest: no no no
+static func _no_2(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 1.8, time, 0.2)
+	var side := sin(Poses.beat_of(time) * 1.8) * on
+	pose.head_turn = side * -0.36
+	_fists(pose, on)
+	pose.left_elbow_way = side * 0.6
+	pose.right_elbow_way = side * -0.6
+	pose.chest_lean = -0.06
+	pose.tail_wag = side * 0.3
+
+
+# Crossed, and that's it: both arms go apart
+static func _no_3(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 1.8, time, 0.25)
+	var apart := Poses.smooth(0.5, 0.75, time)
+	pose.right_arm = 0.35
+	pose.left_arm = 0.35
+	Arms.fold(pose, on * (1.0 - apart))
+	var side := sin(time * 13.0) * on
+	pose.left_arm = lerpf(pose.left_arm, 1.05, on * apart)
+	pose.right_arm = lerpf(pose.right_arm, 1.05, on * apart)
+	pose.left_elbow = lerpf(pose.left_elbow, 0.45, on * apart)
+	pose.right_elbow = lerpf(pose.right_elbow, 0.45, on * apart)
+	pose.head_turn = side * 0.3
+	pose.nod = on * 0.08
+	pose.chest_lean = on * (0.06 - apart * 0.12)
+	pose.tail_swing = on * apart * 0.5
+
+
+# A paw going from side to side: not like this
+static func _no_4(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 1.8, time, 0.25)
+	var side := sin(Poses.beat_of(time) * 2.1) * on
+	Arms.left(pose, Arms.HIP, on)
+	pose.right_arm = 0.3 + on * 0.5
+	pose.right_arm_swing = on * -0.3
+	pose.right_elbow = 0.2 + on * 1.5
+	pose.right_elbow_way = on * (Poses.ELBOW_UP * 0.62 + side * 0.32)
+	pose.head_turn = side * -0.16
+	pose.tilt = on * 0.12
+	pose.chest_lean = on * 0.08
+	pose.nod = on * 0.06
+	pose.tail_swing = side * 0.4
+
+
+# --- Who knows
+
+static func _shrug_1(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.05, 1.7, time)
+	_offer(pose, up)
+	pose.squash = up * -0.03
+	pose.nod = up * 0.06
+	pose.tilt = up * 0.24
+	pose.chest_sway = up * -0.05
+
+
+# Looking to either side, with its paws going up and down
+static func _shrug_2(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.05, 1.7, time)
+	var side := sin(time * 7.0) * 0.16
+	_offer(pose, up)
+	pose.left_elbow += up * side
+	pose.right_elbow -= up * side
+	pose.head_turn = sin(time * 3.6) * 0.3 * up
+	pose.chest_lean = up * -0.08
+	pose.tilt = up * -0.1
+
+
+# With only one paw, and the other on its hip
+static func _shrug_3(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.05, 1.7, time)
+	_offer(pose, up, 0.0)
+	Arms.left(pose, Arms.HIP, up)
+	pose.shift = up * 0.03
+	pose.sway = up * 0.05
+	pose.chest_sway = up * -0.12
+	pose.tilt = up * 0.2
+	pose.head_turn = up * -0.15
+	pose.tail_swing = up * 0.4
+
+
+# Twice, and shaking its head
+static func _shrug_4(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.05, 1.75, time, 0.25)
+	var again := 1.0 - Poses.during(0.65, 1.05, time) * 0.6
+	_offer(pose, up * again)
+	pose.hop = up * again * 0.015
+	pose.squash = up * (1.0 - again) * -0.08
+	pose.head_turn = sin(time * 9.0) * 0.16 * up
+	pose.nod = up * -0.08
+	pose.tail_lift = up * again * 0.2
+
+
+# --- Kisses and love
+
+# From the mouth, and off it goes from a flat paw
+static func _kiss_1(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.1, time, 0.3)
+	var away := Poses.smooth(0.75, 1.15, time)
+	Fidgets.touch_head(pose, 0.0, up * (1.0 - away), Fidgets.MOUTH)
+	_send(pose, false, up * Poses.smooth(0.55, 0.8, time))
+	pose.chest_lean = up * (-0.04 + away * 0.18)
+	pose.nod = up * (0.06 - away * 0.14)
+	pose.tilt = away * up * 0.14
+	pose.left_arm = 0.35
+	pose.left_elbow = 0.4 + away * up * 0.4
+	pose.left_leg = away * up * 0.5
+	Poses.raise(pose)
+
+
+# One with either paw
+static func _kiss_2(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.1, time, 0.3)
+	var away := Poses.smooth(0.7, 1.15, time)
+	Fidgets.touch_head(pose, up * (1.0 - away), up * (1.0 - away), Fidgets.MOUTH)
+	_send(pose, true, up * Poses.smooth(0.5, 0.75, time), 0.35)
+	_send(pose, false, up * Poses.smooth(0.5, 0.75, time), 0.35)
+	pose.chest_lean = up * (0.02 + away * 0.1)
+	pose.nod = up * (0.06 - away * 0.12)
+	pose.hop = Poses.during(0.7, 1.2, time) * 0.07
+	Poses.raise(pose)
+
+
+# Two of them, first to one side and then to the other
+static func _kiss_3(pose: Joints, time: float, _effort: float) -> void:
+	var first := Poses.held(0.0, 1.15, time, 0.25)
+	var second := Poses.held(0.95, 2.15, time, 0.25)
+	var away := Poses.smooth(0.45, 0.75, time)
+	var away_too := Poses.smooth(1.4, 1.7, time)
+	Fidgets.touch_head(pose, second * (1.0 - away_too), first * (1.0 - away), Fidgets.MOUTH)
+	_send(pose, false, first * away, 0.4)
+	_send(pose, true, second * away_too, 0.4)
+	pose.twist = second * away_too * 0.18 - first * away * 0.18
+	pose.tilt = first * away * 0.12 - second * away_too * 0.12
+	pose.chest_lean = (first * away + second * away_too) * 0.12
+	Poses.raise(pose)
+	pose.tail_wag = sin(time * 5.0) * 0.3
+
+
+## A paw that goes out to who it's for, up to `side` from straight ahead.
+static func _send(pose: Joints, is_left: bool, share: float, side := 0.15) -> void:
+	if is_left:
+		pose.left_arm = lerpf(pose.left_arm, 0.9 + side, share)
+		pose.left_arm_swing = lerpf(pose.left_arm_swing, -1.2, share)
+		pose.left_elbow = lerpf(pose.left_elbow, 0.35, share)
+	else:
+		pose.right_arm = lerpf(pose.right_arm, 0.9 + side, share)
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, -1.2, share)
+		pose.right_elbow = lerpf(pose.right_elbow, 0.35, share)
+
+
+# Paws at its cheeks, swaying
+static func _love_1(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.7, time)
+	var side := sin(time * 3.4)
+	Fidgets.touch_head(pose, up, up, Fidgets.CHEEK)
+	pose.shift = side * 0.03
+	pose.sway = side * 0.05
+	pose.chest_sway = side * 0.1
+	pose.tilt = side * 0.12
+	Poses.raise(pose)
+	pose.tail_wag = side * 0.4
+
+
+# Paws at its heart, and up on its toes
+static func _love_2(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.7, time)
+	Poses.bounce(pose, Poses.beat_of(time) * 1.2, 0.035)
+	Arms.both(pose, Arms.CLASPED, up)
+	pose.tilt = sin(time * 2.6) * 0.16
+	pose.chest_twist = sin(time * 2.6) * 0.16
+	pose.nod = -0.04
+	Poses.raise(pose)
+	pose.tail_tip = 0.7
+
+
+# From its heart to everyone: paws together, and then wide apart
+static func _love_3(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.7, time)
+	# Twice, as once is not enough
+	var gives := Poses.held(0.6, 1.45, time, 0.3) + Poses.held(1.75, 2.7, time, 0.3)
+	Arms.both(pose, Arms.CLASPED, up * (1.0 - gives))
+	pose.left_arm = lerpf(pose.left_arm, 1.15, gives)
+	pose.right_arm = lerpf(pose.right_arm, 1.15, gives)
+	pose.left_arm_swing = lerpf(pose.left_arm_swing, -0.45, gives)
+	pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.45, gives)
+	pose.left_elbow = lerpf(pose.left_elbow, 0.45, gives)
+	pose.right_elbow = lerpf(pose.right_elbow, 0.45, gives)
+	pose.chest_lean = up * 0.1 - gives * 0.16
+	pose.nod = up * 0.1 - gives * 0.18
+	pose.hop = gives * 0.03
+	Poses.raise(pose)
+	pose.tail_wag = sin(time * 6.0) * 0.35
+
+
+# Holding itself, as nobody else is close enough
+static func _love_4(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.7, time)
+	var side := sin(time * 2.9)
+	Arms.fold(pose, up)
+	pose.twist = side * 0.16 * up
+	pose.sway = side * 0.05
+	pose.shift = side * 0.02
+	pose.tilt = up * 0.16 + side * 0.06
+	pose.nod = up * 0.1
+	pose.squash = Poses.during(0.8, 1.4, time) * -0.03 + Poses.during(1.7, 2.3, time) * -0.03
+	Poses.raise(pose)
+	pose.tail_tip = 0.7
+
+
+# --- Shy
+
+# Turning from side to side, with a foot that doesn't know where to go
+static func _shy_1(pose: Joints, time: float, _effort: float) -> void:
+	var side := sin(time * 3.0)
+	Arms.both(pose, Arms.CLASPED, Poses.smooth(0.0, 0.3, time))
+	pose.twist = side * 0.2
+	pose.chest_twist = side * 0.16
+	pose.nod = 0.15
+	pose.tilt = 0.14
+	pose.left_leg = 0.3 + sin(time * 6.0) * 0.12
+	pose.tail_lift = -0.15
+	pose.tail_swing = 0.4
+
+
+# Hiding its face, and having a look after all
+static func _shy_2(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 2.6, time)
+	var looks := Poses.during(1.1, 1.9, time)
+	Fidgets.touch_head(pose, up, up, Fidgets.EYE - looks * 0.7)
+	pose.nod = up * (0.16 - looks * 0.1)
+	pose.chest_lean = 0.05
+	pose.twist = sin(time * 3.4) * 0.08
+	pose.squash = up * (1.0 - looks) * -0.04
+	pose.tail_lift = -0.2
+
+
+# Paws behind its back, drawing on the ground with a foot
+static func _shy_3(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.7, time)
+	var draws := sin(time * 4.2) * on
+	Arms.both(pose, Arms.BEHIND, on)
+	pose.right_leg = on * -0.18 + draws * 0.2
+	pose.shift = on * 0.03
+	pose.sway = on * 0.04
+	pose.chest_sway = sin(time * 2.1) * 0.06
+	pose.head_turn = on * -0.24
+	pose.nod = on * 0.2
+	pose.tilt = on * -0.1
+	pose.tail_lift = -0.12
+	pose.tail_swing = draws * 0.4
+
+
+# Rubbing its neck and not knowing where to look
+static func _shy_4(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.7, time)
+	Fidgets.touch_head(pose, 0.0, on, Fidgets.CHEEK + sin(time * 9.0) * 0.12)
+	Arms.left(pose, Arms.BELLY, on)
+	pose.head_turn = on * (0.22 + sin(time * 2.4) * 0.14)
+	pose.nod = on * 0.12
+	pose.twist = on * -0.12
+	pose.squash = on * -0.03
+	pose.left_leg = on * 0.22
+	pose.tail_lift = -0.15
+	pose.tail_tip = 0.5
+
+
+# --- Gasps
+
+# A jump back
+static func _gasp_1(pose: Joints, time: float, _effort: float) -> void:
+	var start := 1.0 - Poses.smooth(0.25, 1.7, time)
+	pose.hop = Poses.during(0.0, 0.35, time) * 0.16
+	pose.surge = Poses.smooth(0.0, 0.3, time) * -0.08 * start
+	pose.lean = start * -0.12
+	pose.chest_lean = start * -0.14
+	pose.right_arm = 0.4 + start * 0.75
+	pose.left_arm = pose.right_arm
+	pose.right_arm_swing = start * -0.2
+	pose.left_arm_swing = pose.right_arm_swing
+	pose.right_elbow = 0.3 + start * 0.85
+	pose.left_elbow = pose.right_elbow
+	pose.right_elbow_way = Poses.ELBOW_UP * 0.75
+	pose.left_elbow_way = pose.right_elbow_way
+	pose.tail_lift = start * 0.35
+	pose.tail_puff = start * 0.7
+
+
+# Paws at its cheeks
+static func _gasp_2(pose: Joints, time: float, _effort: float) -> void:
+	var start := Poses.held(0.0, 1.8, time, 0.18)
+	pose.hop = Poses.during(0.0, 0.3, time) * 0.08
+	Fidgets.touch_head(pose, start, start, Fidgets.CHEEK)
+	pose.nod = start * -0.06
+	pose.chest_lean = start * -0.1
+	pose.tail_lift = start * 0.3
+	pose.tail_puff = start * 0.7
+
+
+# A paw to its mouth, and the other one out to hold on to something
+static func _gasp_3(pose: Joints, time: float, _effort: float) -> void:
+	var start := Poses.held(0.0, 1.8, time, 0.2)
+	Fidgets.touch_head(pose, 0.0, start, Fidgets.MOUTH)
+	pose.left_arm = 0.3 + start * 0.7
+	pose.left_arm_swing = start * 0.25
+	pose.left_elbow = 0.3 + start * 0.5
+	pose.lean = start * -0.08
+	pose.chest_lean = start * -0.06
+	pose.surge = start * -0.05
+	pose.right_leg = start * 0.35
+	pose.head_turn = start * sin(time * 5.0) * 0.06
+	pose.tail_lift = start * 0.3
+	pose.tail_puff = start * 0.7
+
+
+# --- Crying
+
+# Rubbing its eyes
+static func _cry_1(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 3.1, time)
+	var rub := sin(time * 11.0)
+	Fidgets.touch_head(pose, up, up, Fidgets.EYE + rub * 0.08)
+	pose.chest_lean = up * 0.12
+	pose.nod = up * 0.14
+	pose.squash = sin(time * 14.0) * 0.012 - up * 0.04
+	pose.tail_lift = -0.28
+
+
+# Head back, for everyone to hear, with its fists at its sides
+static func _cry_2(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.0, 3.1, time)
+	var sob := sin(time * 9.0)
+	pose.nod = up * (-0.3 + sob * 0.03)
+	pose.chest_lean = up * (-0.08 + sob * 0.025)
+	pose.right_arm = 0.35 + up * (0.25 + sob * 0.05)
+	pose.left_arm = pose.right_arm
+	pose.right_arm_swing = up * 0.15
+	pose.left_arm_swing = pose.right_arm_swing
+	pose.right_elbow = 0.3 + up * (0.75 + sob * 0.12)
+	pose.left_elbow = pose.right_elbow
+	pose.right_elbow_way = Poses.ELBOW_UP * 0.35
+	pose.left_elbow_way = pose.right_elbow_way
+	pose.squash = up * sob * 0.02
+	pose.tail_lift = -0.28
+
+
+# One eye and then the other, with a sniff in between
+static func _cry_3(pose: Joints, time: float, _effort: float) -> void:
+	var first := Poses.held(0.0, 1.6, time, 0.3)
+	var second := Poses.held(1.4, 3.1, time, 0.3)
+	var sniffs := Poses.during(1.3, 1.65, time)
+	Fidgets.touch_head(pose, second, first, Fidgets.EYE + sin(time * 10.0) * 0.1)
+	pose.left_elbow = 0.4
+	pose.right_elbow = 0.4
+	pose.nod = (first + second) * 0.14 - sniffs * 0.24
+	pose.head_turn = second * -0.1 + first * 0.1
+	pose.chest_lean = 0.1 - sniffs * 0.1
+	pose.squash = sniffs * 0.04 - (first + second) * 0.03
+	pose.tail_lift = -0.28
+
+
+# Holding itself, shoulders shaking
+static func _cry_4(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 3.1, time)
+	var sob := sin(time * 12.0) * (0.6 + 0.4 * sin(time * 2.6))
+	Arms.fold(pose, on)
+	pose.chest_lean = on * (0.2 + sob * 0.03)
+	pose.nod = on * (0.24 + sob * 0.03)
+	pose.squash = on * (sob * 0.018 - 0.06)
+	pose.sway = sin(time * 1.6) * 0.04
+	pose.tail_lift = -0.28
+	pose.tail_tip = 0.5
+
+
+# --- Grumpy
+
+# Stomping, with fists
+static func _grumpy_1(pose: Joints, time: float, _effort: float) -> void:
+	var side := sin(Poses.beat_of(time) * 1.1)
+	var foot := pow(absf(side), 0.6)
+	pose.left_leg = foot * -0.75 if side > 0.0 else 0.0
+	pose.right_leg = foot * -0.75 if side < 0.0 else 0.0
+	pose.sway = side * -0.05
+	pose.squash = (1.0 - foot) * -0.05
+	_fists(pose, Poses.held(0.0, 2.5, time, 0.25))
+	pose.left_arm_swing = 0.3 - side * 0.3
+	pose.right_arm_swing = 0.3 + side * 0.3
+	pose.chest_lean = 0.13
+	pose.nod = 0.06
+	pose.tail_swing = side * 0.6
+	pose.tail_lift = -0.05
+
+
+# Arms crossed, not looking, one foot tapping
+static func _grumpy_2(pose: Joints, time: float, _effort: float) -> void:
+	var away := Poses.held(0.0, 2.5, time)
+	Arms.fold(pose, away)
+	pose.twist = away * 0.22
+	pose.head_turn = away * 0.4
+	pose.nod = away * -0.1
+	pose.left_leg = away * -0.28 * maxf(0.0, sin(time * 15.0))
+	pose.tail_swing = sin(time * 6.0) * 0.6
+
+
+# Paws on its hips, leaning ahead: really?
+static func _grumpy_3(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.5, time)
+	Arms.both(pose, Arms.HIP, on)
+	pose.lean = on * 0.1
+	pose.chest_lean = on * 0.08
+	pose.nod = on * 0.02
+	pose.head_turn = sin(time * 4.0) * 0.18 * Poses.held(0.6, 2.2, time)
+	pose.tilt = on * -0.1
+	pose.right_leg = on * -0.25 * maxf(0.0, sin(time * 12.0))
+	pose.tail_swing = sin(time * 7.0) * 0.6
+	pose.tail_puff = on * 0.3
+
+
+# --- Stretching
+
+# Both arms up, as far as they go
+static func _stretch_1(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.held(0.1, 2.6, time, 0.7)
+	var shake := sin(time * 26.0) * 0.02 * Poses.held(0.9, 2.0, time, 0.3)
+	# Folded on the way, and nearly straight up there
+	var over := Poses.smooth(0.7, 1.3, time)
+	pose.left_arm = 0.3 + up * (1.5 + shake + over * 0.25)
+	pose.right_arm = 0.3 + up * (1.5 - shake + over * 0.25)
+	pose.right_arm_swing = up * 0.2
+	pose.left_arm_swing = pose.right_arm_swing
+	pose.right_elbow = 0.2 + up * (1.0 - over * 0.45)
+	pose.left_elbow = pose.right_elbow
+	pose.right_elbow_way = RAISED_WAY
+	pose.left_elbow_way = RAISED_WAY
+	pose.squash = up * 0.08
+	pose.chest_lean = up * -0.16
+	pose.nod = up * -0.14
+	Poses.raise(pose)
+	pose.tail_lift = 0.05 + up * 0.3
+
+
+# To one side, and to the other, each time with a paw on its hip
+static func _stretch_2(pose: Joints, time: float, _effort: float) -> void:
+	var left := Poses.held(0.0, 1.4, time, 0.45)
+	var right := Poses.held(1.25, 2.7, time, 0.45)
+	var side := left - right
+	pose.left_arm = 0.4
+	pose.right_arm = 0.4
+	Arms.right(pose, Arms.HIP, left)
+	Arms.left(pose, Arms.HIP, right)
+	_up(pose, true, -0.5, left, UPPER + 0.4)
+	_up(pose, false, -0.5, right, UPPER + 0.4)
+	if left < right: pose.left_elbow_way = Arms.HIP.way
+	else: pose.right_elbow_way = Arms.HIP.way
+	# Over to the other side, which gives the raised arm its room
+	pose.shift = side * 0.04
+	pose.sway = side * 0.05
+	pose.chest_sway = side * 0.26
+	pose.tilt = side * 0.16
+	pose.tail_wag = side * 0.4
+
+
+# Paws behind its back, and its chest out
+static func _stretch_3(pose: Joints, time: float, _effort: float) -> void:
+	var on := Poses.held(0.0, 2.6, time, 0.6)
+	var far := Poses.held(0.7, 2.1, time, 0.4)
+	Arms.both(pose, Arms.BEHIND, on)
+	pose.lean = far * 0.08
+	pose.chest_lean = on * -0.08 - far * 0.16
+	pose.nod = far * -0.16
+	pose.tilt = sin(time * 2.6) * 0.14 * far
+	pose.hop = far * 0.03
+	pose.squash = far * 0.05
+	Poses.raise(pose)
+	pose.tail_lift = 0.1 + far * 0.25
+
+
+# --- Cheering and laughing
+
+# Both paws up, and higher with every jump
+static func _cheer_1(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.bounce(pose, Poses.beat_of(time) * 1.1, 0.22)
+	_up(pose, true, 0.5 - up * 1.3, 1.0, 1.3 + up * 0.5)
+	_up(pose, false, 0.5 - up * 1.3, 1.0, 1.3 + up * 0.5)
+	pose.left_leg = up * 0.35
+	pose.right_leg = up * -0.15
+	pose.chest_lean = 0.08 - up * 0.18
+	pose.nod = -0.02 - up * 0.16
+	pose.tail_lift = up * 0.15
+
+
+# One paw after the other
+static func _cheer_2(pose: Joints, time: float, _effort: float) -> void:
+	var side := sin(Poses.beat_of(time) * 1.4)
+	Poses.bounce(pose, Poses.beat_of(time) * 1.4, 0.12)
+	_up(pose, true, -side * 0.9, 1.0, 1.25 + side * 0.5)
+	_up(pose, false, side * 0.9, 1.0, 1.25 - side * 0.5)
+	pose.shift = side * 0.025
+	pose.chest_sway = side * 0.15
+	pose.chest_twist = side * -0.14
+	pose.nod = -0.1
+	# Round and round
+	pose.tail_flat = 0.5
+	pose.tail_lift = 0.16 + cos(Poses.beat_of(time) * 1.4) * 0.16
+	pose.tail_swing = side * 0.3
+
+
+# Kicking its feet up, with one fist in the air
+static func _cheer_3(pose: Joints, time: float, _effort: float) -> void:
+	var up := Poses.bounce(pose, Poses.beat_of(time), 0.26)
+	Arms.left(pose, Arms.HIP, Poses.smooth(0.0, 0.25, time))
+	_up(pose, false, 0.9 - up * 1.6, 1.0, 1.15 + up * 0.7)
+	pose.left_leg = up * -0.7
+	pose.right_leg = up * 0.6
+	pose.chest_twist = up * 0.18
+	pose.chest_lean = 0.08 - up * 0.16
+	pose.nod = up * -0.1
+	pose.tail_lift = up * 0.2
+
+
+# Holding its belly, shoulders shaking
+static func _laugh_1(pose: Joints, time: float, _effort: float) -> void:
+	var shake := sin(Poses.beat_of(time) * 4.0)
+	Arms.both(pose, Arms.BELLY)
+	pose.chest_lean = -0.1 + shake * 0.05
+	pose.nod = -0.22 - shake * 0.05
+	pose.squash = shake * 0.02
+	pose.chest_sway = sin(Poses.beat_of(time) * 0.7) * 0.07
+	pose.shift = sin(Poses.beat_of(time) * 0.7) * -0.015
+
+
+# Doubled over
+static func _laugh_2(pose: Joints, time: float, _effort: float) -> void:
+	var shake := sin(Poses.beat_of(time) * 3.4)
+	var down := 0.5 - cos(Poses.beat_of(time) * 0.8) * 0.5
+	Arms.fold(pose)
+	pose.lean = 0.08 + down * 0.1
+	pose.chest_lean = 0.12 + down * 0.24 + shake * 0.045
+	pose.nod = down * 0.1 + shake * 0.05
+	pose.squash = down * -0.05
+
+
+# Slapping its leg
+static func _laugh_3(pose: Joints, time: float, _effort: float) -> void:
+	var slap := absf(sin(Poses.beat_of(time) * 1.5))
+	var shake := sin(Poses.beat_of(time) * 3.4)
+	Arms.left(pose, Arms.BELLY)
+	pose.tilt = 0.14
+	pose.nod = -0.14 + shake * 0.05
+	pose.shift = -0.025
+	pose.chest_sway = 0.1 + slap * 0.05
+	pose.chest_lean = 0.2 - slap * 0.12 + shake * 0.03
+	pose.chest_twist = slap * 0.12
+	# Up from the elbow, and down again
+	pose.right_arm = 0.55
+	pose.right_arm_swing = -0.25
+	pose.right_elbow = 0.35 + slap * 1.25
+	pose.right_elbow_way = 0.25
