@@ -18,7 +18,7 @@ static func row(one: Dictionary, more := {}) -> Dictionary:
 			more.get(&"buttons"),
 		], 12, { &"custom_minimum_size": Vector2(0, PICTURE) }),
 		more.get(&"below"),
-	]), 8)
+	]))
 
 # As wide as it is, with whatever is beside it right next to it, until there's no more room
 static func name_of(name: String, kind := &"BoldLarge") -> Dictionary:
