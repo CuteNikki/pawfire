@@ -28,6 +28,14 @@ static func open(by: Control, shows: Callable, its_width := 0.0, its_kind := &"P
 	Ui.root.add_child(popover)
 	return popover
 
+# How much room there is for one below something, or above it: that has the most of both
+static func room_below(by: Control) -> float: return Ui.size.y - by.get_global_rect().end.y - GAP - EDGE
+static func room_above(by: Control) -> float: return by.get_global_rect().position.y - GAP - EDGE
+static func most_room(by: Control) -> float: return minf(maxf(room_below(by), room_above(by)), MOST_TALL)
+
+# For a picture, which is only as large as there's room for: no bar next to it, nor any room for one
+func never_scrolls() -> void: _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+
 func _init() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 func _exit_tree() -> void: Ui.give_back_cursor(self)
@@ -61,8 +69,8 @@ func _place() -> void:
 	# It can't be narrower than that, and would stick out on one side
 	wanted = minf(maxf(wanted, _panel.get_combined_minimum_size().x), size.x - EDGE * 2)
 	var tall := inner.get_combined_minimum_size().y + room.get_minimum_size().y
-	var below := size.y - by.end.y - GAP - EDGE
-	var above := by.position.y - GAP - EDGE
+	var below := room_below(anchor)
+	var above := room_above(anchor)
 	var is_below := minf(tall, MOST_TALL) <= below or below >= above
 	var height := minf(minf(tall, MOST_TALL), below if is_below else above)
 	var at := Vector2(clampf(by.position.x if by.get_center().x < size.x / 2 else by.end.x - wanted, EDGE, size.x - EDGE - wanted), by.end.y + GAP if is_below else by.position.y - GAP - height)

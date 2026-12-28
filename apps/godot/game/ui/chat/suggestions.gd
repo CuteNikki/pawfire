@@ -19,6 +19,8 @@ static func _inner(one: Dictionary) -> Dictionary:
 		"command": return _two_lines("/" + one.command.name, one.command.needs, one.command.about)
 		"zone": return _two_lines(one.place, "", CampTime.clock_time(CampTime.hour_in(one.zone)) + " right now")
 		"rule": return _two_lines(one.rule, "", Commands.RULES[one.rule].about)
+		# Those are commands of their own
+		"emote": return _two_lines("/" + one.word, "", Commands.about_word(one))
 		"value": return _two_lines(one.value, "", Commands.RULES[one.rule].values.get(one.value, ""))
 		"to-party": return H.row([MenuEntries.circle(H.icon(&"headset"), 28), H.label("Party", &"Bold")])
 	if one.has("word"): return _two_lines(one.word, "", Commands.about_word(one))

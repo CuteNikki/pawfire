@@ -95,6 +95,11 @@ func lift() -> float:
 	if by_key or Pad.mode != &"play": return by_key
 	return float(Pad.held.get(&"south", false)) - float(Pad.held.get(&"east", false))
 
+# Whether they hold anything for that, even if it's both and they stay where they are
+func holds_lift() -> bool:
+	if _is_held(&"jump") or _is_held(&"sink"): return true
+	return Pad.mode == &"play" and (Pad.held.get(&"south", false) or Pad.held.get(&"east", false))
+
 func jump() -> void: _jumped = true
 
 # Whether jump was pressed since the last time this was asked, however short the tap

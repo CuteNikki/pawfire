@@ -23,7 +23,7 @@ const ONLY_OWNERS := "Only owners can, at camps of their own"
 const ONLY_OWNER := "Only the camp's owner can change that"
 const ONLY_TEAM := "Only the camp's owner and its camp moderators can change that"
 # The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate"]
+const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate", "pat", "hug"]
 
 var session: Session
 var text := ""
@@ -35,7 +35,9 @@ func _init(its_session: Session) -> void: session = its_session
 func circle() -> Dictionary:
 	var elsewhere := []
 	for friend: Dictionary in session.friends.get("friends", []): if friend.isOnline and not friend.player: elsewhere.append({ id = friend.id, name = friend.name, friend = friend.id })
+	var wrote := (others() + elsewhere).filter(is_last)
 	return {
+		last = wrote[0] if wrote else {},
 		friends = session.friends.get("friends", []),
 		asking = session.friends.get("asking", []),
 		blocked = session.friends.get("blocked", []),
@@ -78,7 +80,7 @@ func sends(suggestion: Dictionary, is_first: bool) -> bool:
 	# Nothing was picked yet, so it only asks
 	if is_first and Commands.is_question(text): return true
 	# Nor is there more to say
-	return suggestion.kind == "command" and not suggestion.command.needs and text.strip_edges().to_lower() == Commands.usage_of(suggestion.command)
+	return suggestion.kind == "command" and Commands.is_whole(suggestion.command, text)
 
 # The field was opened: whoever wrote last is who an answer is for
 func pick_reader() -> void:
