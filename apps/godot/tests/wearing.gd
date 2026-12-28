@@ -14,6 +14,14 @@ const EARS_AHEAD: Array[String] = ["cat", "fox", "redPanda", "raccoon"]
 const ON_A_STALK: Array[String] = ["sprout"]
 # Those that are made for each head
 const ON_ANY_HEAD: Array[String] = ["headphones", "earmuffs", "chef"]
+# What has a cup over each ear, how much of its corners are the outer half of those, and how far ahead their middle may be for each metre
+# it's aside
+const WITH_CUPS: Array[String] = ["headphones", "earmuffs"]
+const CUP_SHARE := 0.96
+const CUP_AHEAD := 0.22
+# The same for the middle of what goes over the head, for each metre it's up
+const BAND_AHEAD := 0.36
+const BAND_MIDDLE := 0.06
 # How far behind the middle of a head, seen from the side, the arms of glasses may go, in metres
 const ARMS_END := 0.035
 # How far ahead they may end where an ear is in the way, how long the bend at their ends is, how far that goes down, and how far off an
@@ -89,6 +97,7 @@ func run() -> void:
 			for clothes: String in Looks.CLOTHES: if clothes != "none": fits_under("%s-body-%d" % [species, level], clothes)
 			for hat: String in Looks.HATS: if CharacterShapes.covers(hat): fits_under("%s-covered-%d" % [species, level], hat)
 	mouths()
+	cups()
 	joins()
 	sits()
 	arms()
@@ -102,6 +111,23 @@ func run() -> void:
 	tail_rims()
 	spikes()
 	below_neckwear()
+
+# Cups sit on the sides of a head, over ears or right in front of them, and never beside the eyes. What holds them goes over the top.
+func cups() -> void:
+	for species: String in Looks.SPECIES: for hat in WITH_CUPS:
+		var most := 0.0
+		var high := 0.0
+		var corners := known["hat-%s-%s-0" % [hat, species]].positions
+		for one in corners:
+			most = maxf(most, one.x)
+			high = maxf(high, one.y)
+		var cup := Vector3.ZERO
+		var top := Vector3.ZERO
+		for one in corners:
+			if one.x > most * CUP_SHARE: cup += one
+			if absf(one.x) < BAND_MIDDLE and one.y > high * CUP_SHARE: top += one
+		is_true(cup.z < cup.x * CUP_AHEAD, "the %s of a %s sit %.2f ahead" % [hat, species, cup.z / cup.x])
+		is_true(top.z < top.y * BAND_AHEAD, "the %s of a %s go over the forehead, by %.2f" % [hat, species, top.z / top.y])
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
