@@ -18,9 +18,9 @@ const RECORDINGS = `${ROOT}/../pawfire/apps/game/src/sound/recordings`;
 const OWN = `${import.meta.dir}/recordings`;
 /** Those that Pawfire has none of. They are as loud as their level in `SoundRecipes` needs them already. */
 const MORE = `${import.meta.dir}/own-sounds`;
-/** Steps in puddles, walking and running, and in water that's deeper: which of the sets in `puddles` each of them is from. Without
- *  one here, `wade` is Pawfire's. They are finished as well. */
-const STEPS_IN_WATER: Record<string, string> = { splat: 'paws', splat_hard: 'paws' };
+/** Steps in puddles, walking and running, and in water that's deeper: which of the sets in `puddles` each of them is from. They
+ *  are finished as well. */
+const STEPS_IN_WATER: Record<string, string> = { splat: 'paws', splat_hard: 'paws', wade: 'lake' };
 const SETS = `${import.meta.dir}/puddles`;
 const GODOT = `${process.env.HOME}/.local/share/godot-test/bin/Godot_v4.8-stable_linux.x86_64`;
 /** How well what's too long for QOA is kept, from -1 to 10. */
@@ -140,7 +140,10 @@ if (import.meta.main) {
     await cp(`${SETS}/${set}/${name}`, `${OUT}/${name}`, { recursive: true });
   }
   // Where they are from has to stay with them
-  await Bun.write(`${ROOT}/made/sounds/README.md`, `${await Bun.file(`${RECORDINGS}/README.md`).text()}${await Bun.file(`${OWN}/README.md`).text()}\n${await Bun.file(`${SETS}/README.md`).text()}`);
+  await Bun.write(
+    `${ROOT}/made/sounds/README.md`,
+    `${await Bun.file(`${RECORDINGS}/README.md`).text()}${await Bun.file(`${OWN}/README.md`).text()}\n${await Bun.file(`${SETS}/README.md`).text()}`,
+  );
   const { stdout, stderr } = Bun.spawnSync([GODOT, '--headless', '--path', ROOT, '--script', 'tools/bakery/sounds.gd']);
   console.log(`${stdout}${stderr}`.slice(0, 6000));
 }
