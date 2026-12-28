@@ -385,6 +385,17 @@ const COLLAR = 0.5;
 
 /** From 0 to 1 around a height, for a band that's a bit thicker than the cloth. */
 const step = (y: number, height: number) => THREE.MathUtils.smoothstep(y, height - 0.006, height + 0.006);
+/** How much lower a round neckline is, all in front. */
+const dip = (z: number) => 0.022 * THREE.MathUtils.smoothstep(z, 0.02, 0.13);
+/** Cut in two along a line as far below the neckline everywhere. */
+function cutAtNeck(geometry: THREE.BufferGeometry, height: number) {
+  const move = (shape: THREE.BufferGeometry, by: number) => {
+    const at = shape.getAttribute('position');
+    for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) + dip(at.getZ(i)) * by);
+    return shape;
+  };
+  return cutAt(move(geometry, 1), height).map((half) => move(half, -1)) as ReturnType<typeof cutAt>;
+}
 /**
  * A top that lies so far off the body, a bit less towards the hem, with a neckband from one height on and maybe a band along the hem up
  * to another, both so much thicker.
@@ -395,11 +406,11 @@ const top =
     BODY(x, y, z) -
     by +
     0.004 * THREE.MathUtils.smoothstep(-y, -0.27, -0.19) -
-    neckMore * step(y, neck) -
+    neckMore * step(y + dip(z), neck) -
     waistMore * (1 - step(y, waist));
 /** Where bands end, between two rows of the dots there may be. */
 const [SHIRT_NECK, SHIRT_CUFF] = [0.469, -0.062];
-const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), 0.185, COLLAR);
+const SHIRT = between(top(0.01, SHIRT_NECK, 0.005), 0.185, COLLAR, 0.012, dip);
 /** Short, and a bit wider where it ends. */
 const SHIRT_SLEEVE = between(
   (x, y, z) =>
@@ -408,7 +419,7 @@ const SHIRT_SLEEVE = between(
   0.1,
 );
 const [SWEATER_NECK, SWEATER_WAIST, SWEATER_CUFF] = [0.464, 0.2035, -0.136];
-const SWEATER = between(top(0.015, SWEATER_NECK, 0.009, SWEATER_WAIST, 0.004), 0.168, COLLAR);
+const SWEATER = between(top(0.015, SWEATER_NECK, 0.009, SWEATER_WAIST, 0.004), 0.168, COLLAR, 0.012, dip);
 const SWEATER_SLEEVE = between((x, y, z) => ARM(x, y, z) - 0.012 - 0.005 * (1 - step(y, SWEATER_CUFF)), -0.182, 0.1);
 /** How far a raincoat stands off: a bit wider towards the bottom, but hardly in front, where feet come up when someone sits down. */
 const wide = (y: number, z = 1) =>
@@ -494,7 +505,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
   shirt: {
     covers: { body: SHIRT, arm: SHIRT_SLEEVE },
     body: () => {
-      const [cloth, neck] = cutAt(sculptThing(SHIRT), SHIRT_NECK);
+      const [cloth, neck] = cutAtNeck(sculptThing(SHIRT), SHIRT_NECK);
       return [piece(cloth, 'printed'), piece(neck, 'mark'), hem(SHIRT, 0.005)];
     },
     sleeve: () => {
@@ -506,7 +517,7 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
     covers: { body: SWEATER, arm: SWEATER_SLEEVE },
     body: () => {
       const [waist, rest] = cutAt(sculptThing(SWEATER), SWEATER_WAIST);
-      const [cloth, neck] = cutAt(rest, SWEATER_NECK);
+      const [cloth, neck] = cutAtNeck(rest, SWEATER_NECK);
       return [piece(cloth, 'printed'), piece(waist, 'ribbed'), piece(neck, 'ribbed'), hem(SWEATER, 0.009)];
     },
     sleeve: () => {

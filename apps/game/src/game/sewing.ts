@@ -25,12 +25,12 @@ export const union =
   (...fields: Field[]): Field =>
   (x, y, z) =>
     min(...fields.map((field) => field(x, y, z)));
-/** What's left between two heights, with soft edges. */
-export const between = (field: Field, low: number, high: number, melt = 0.012) =>
+/** What's left between two heights, with soft edges. `dip` is how much lower the upper one is, by how far ahead. */
+export const between = (field: Field, low: number, high: number, melt = 0.012, dip = (_z: number) => 0) =>
   cut(
     melt,
     cut(melt, field, (_, y) => y - low),
-    (_, y) => high - y,
+    (_, y, z) => high - dip(z) - y,
   );
 
 /** One piece in one color. `color` is for those that keep their own, whatever the player picks. */
