@@ -13,6 +13,10 @@ const GRAPHS: Dictionary[StringName, Dictionary] = {
 	&"memory": { lines = [&"vram", &"ram"] as Array[StringName], unit = "MB", least = 100.0 },
 }
 const COLORS: Array[StringName] = [&"graph-first", &"graph-second"]
+# What's more than so many times the usual is a spike. Those only reach the top, or they'd flatten everything else.
+const SPIKE := 2.0
+# That many of the last ones are what's usual by now, if that's more than it was before
+const LATELY := 10
 # Where a graph may end, times whatever power of ten it takes
 const ENDS: Array[float] = [1.0, 1.5, 2.0, 3.0, 5.0, 7.5, 10.0]
 const THICK := 1.5
@@ -63,8 +67,16 @@ static func known(of: StringName) -> Array[StringName]:
 static func end_of(of: StringName) -> float:
 	var most: float = GRAPHS[of].least
 	for line: StringName in GRAPHS[of].lines:
-		for value in values.get(line, PackedFloat32Array()) as PackedFloat32Array: if value > most: most = value
+		var there := PackedFloat32Array(Array(values.get(line, PackedFloat32Array())).filter(func(value: float) -> bool: return not is_nan(value)))
+		if not there: continue
+		var usual := maxf(_middle(there), _middle(there.slice(-LATELY)))
+		for value in there: if value > most and value <= usual * SPIKE: most = value
 	return even_end(most)
+
+static func _middle(some: PackedFloat32Array) -> float:
+	var sorted := some.duplicate()
+	sorted.sort()
+	return sorted[sorted.size() >> 1]
 
 # The next even number that a graph can end at
 static func even_end(most: float) -> float:
@@ -84,7 +96,7 @@ static func pieces(line: StringName, end: float, room: Vector2, at: float) -> Ar
 		if is_nan(there[i]): continue
 		if times[i] - before > HOLE: all.append(PackedVector2Array())
 		before = times[i]
-		all[-1].append(Vector2(room.x * (1 - (at - times[i]) / SPAN), THICK + (room.y - 2 * THICK) * (1 - there[i] / end)))
+		all[-1].append(Vector2(room.x * (1 - (at - times[i]) / SPAN), THICK + (room.y - 2 * THICK) * maxf(0, 1 - there[i] / end)))
 	return all
 
 func _init() -> void:
