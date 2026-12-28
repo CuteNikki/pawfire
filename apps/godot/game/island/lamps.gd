@@ -238,7 +238,8 @@ func update(seconds: float, eyes: Vector3) -> void:
 			lamp_light.omni_range = lamp.reach * MARGIN
 			_tell("lamp", lamp.at, lamp.reach, lamp.color * bright, lamp.fades)
 			RenderingServer.global_shader_parameter_set("lamp_table", lamp.table)
-			_leave_out(lamp.cast)
+			# It goes with its island, which its light outlasts by a moment
+			_leave_out(lamp.cast if is_instance_valid(lamp.cast) else null)
 		else: in_picture = _put(in_picture, lamp.at, lamp.reach, lamp.color * bright, lamp.fades, lamp.table)
 	if not lamp_light.visible: RenderingServer.global_shader_parameter_set("lamp_light", Vector4.ZERO)
 	if in_picture: picture.update(_image())
@@ -260,8 +261,9 @@ static func _slot(i: int) -> Slot:
 
 # The table that the lamp with shadows stands on, or null for none, has no shadow from it but that of the shaders
 func _leave_out(cast: MeshInstance3D) -> void:
+	if not is_instance_valid(_left_out): _left_out = null
 	if cast == _left_out: return
-	if is_instance_valid(_left_out): _left_out.layers = 1
+	if _left_out: _left_out.layers = 1
 	_left_out = cast
 	if cast: cast.layers = OWN_TABLE
 
