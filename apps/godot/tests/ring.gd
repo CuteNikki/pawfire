@@ -43,7 +43,7 @@ func run() -> void:
 		_corners[clothes] = _corners_of(clothes)
 		for named: StringName in EveryWay.sets():
 			if named in NOT_HERE: continue
-			for style in Poses.ways_of(named).size():
+			for style in EveryWay.styles(named):
 				_look_at(_someone(clothes).does(named, style), clothes, "on land")
 				var is_calm := named == &"idle" or named == &"sit"
 				if (" " not in named and named not in [&"walk", &"run", &"jump", &"fall"] and not is_calm) or (is_calm and style == 0): _look_at(_someone(clothes).does(named, style), clothes, "treading water")

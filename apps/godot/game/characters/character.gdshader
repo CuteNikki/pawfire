@@ -134,10 +134,10 @@ void vertex() {
 	dye = int(CUSTOM0.w + 0.01) % 8;
 	// Turned with the head, but not with its ears
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
-	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
+	if (piece == NECKWEAR) VERTEX += on_neck(spot) + end_blown(VERTEX, spot, MODEL_MATRIX);
 	if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, spot, CUSTOM2.w, legs.w, MODEL_MATRIX);
 	else if (piece == BODY) VERTEX += below_lap(VERTEX, spot);
-	else if (piece == BACK) VERTEX += on_back(VERTEX, spot, CUSTOM2.w, MODEL_MATRIX);
+	else if (piece == BACK) VERTEX += on_back(VERTEX, NORMAL, spot, CUSTOM2.w, MODEL_MATRIX);
 	vec4 closer = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, hangs_nearer(spot), 0.0));
 	STEP_OUT;
 	if (piece == NECKWEAR && !IN_SHADOW_PASS) POSITION.z = closer.z / closer.w * POSITION.w;
@@ -276,6 +276,21 @@ void lay(inout vec3 fur, vec4 parts, vec3 red, vec3 green, vec3 blue, vec3 black
 	fur = mix(fur, linear(color / parts.a), parts.a);
 }
 
+// Little arcs in rows on a head, as on a body: all over it but for the face. Fewer fit around the higher up a row is.
+float to_wool(vec2 angles) {
+	const float HIGH = 14.0;
+	const float BIG = 0.33;
+	float row = floor(angles.y / HIGH);
+	float middle = (row + 0.5) * HIGH;
+	float many = max(round(cos(radians(middle)) * 21.0), 3.0);
+	float at = (angles.x / 360.0 + 0.5) * many + row * 0.5;
+	float side = ((floor(at) + 0.5 - row * 0.5) / many - 0.5) * 360.0;
+	side = abs(side - 360.0 * round(side / 360.0));
+	if (middle < mix(42.0, 0.0, smoothstep(50.0, 90.0, side))) return 1.0;
+	vec2 curl = vec2((fract(at) - 0.5) / many * TAU * cos(radians(angles.y)), radians(angles.y - middle)) * BIG;
+	return max(abs(length(curl) - 0.02) - 0.0035, curl.y - 0.004);
+}
+
 vec3 head_color(vec3 ear) {
 	vec2 to_ear = textureLod(ears, vec3(abs(spot.x) / 0.6, 0.7 - spot.y, float(ear_layer)), 0.0).rg;
 	ear.xy = max(ear.xy, (to_ear * 2.0 - 1.0) * EARS_FAR);
@@ -302,6 +317,7 @@ vec3 head_color(vec3 ear) {
 	fur = mix(fur, face_light, covers.x);
 	fur = mix(fur, face_dark, covers.y);
 	if (!pattern_under) fur = mix(mix(fur, pattern_color, covers.z), face_light, covers.w);
+	if (kind == WOOLLY) fur *= 1.0 - 0.13 * below(0.0, to_wool(angles)) * (1.0 - covers.x);
 	fur = mix(fur, spot.x > 0.0 ? left_ear : right_ear, below(0.0, ear.y));
 	fur = mix(fur, HORNS, below(0.0, ear.z));
 

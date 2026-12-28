@@ -79,6 +79,7 @@ var talks := false
 var audible := Audible.new()
 
 var _state := Animal.State.new()
+var _outings := Outings.new()
 # From 0 to 1, how much of a night owl they are
 var _owl := -1.0
 # Whether there's a roof above it, and where that was asked last
@@ -246,8 +247,9 @@ func _what_place(to: Pose, has_roof: bool) -> StringName:
 const OUTSIDE: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"storm", &"snow": &"snow", &"blizzard": &"blizzard" }
 const _WALKS_IN: Dictionary[StringName, StringName] = { &"rain": &"rain", &"storm": &"storm", &"blizzard": &"blizzard" }
 
-# `time` is the server's clock, `moment` when on it this was, and `view` the way the camera looks from
-func update(to: Pose, seconds: float, time: float, view: float, moment := time) -> void:
+# `time` is the server's clock, `moment` when on it this was, `view` the way the camera looks from and `outing` the walk
+# they are on. Without one it's the player's own, who chooses it, and `to` gets its number to tell everyone.
+func update(to: Pose, seconds: float, time: float, view: float, moment := time, outing: Outing = null) -> void:
 	tag.update(seconds)
 	if talks: animal.talk(MOUTH_SECONDS)
 	_looked_ago += seconds
@@ -268,6 +270,12 @@ func update(to: Pose, seconds: float, time: float, view: float, moment := time) 
 	_state.time = time
 	_state.moment = moment
 	_state.view = view
+	if not outing:
+		_outings.who = animal.who()
+		_outings.species = animal.look.species
+		outing = _outings.add(moment, to)
+		to.gait = outing.number
+	_state.outing = outing
 	_state.is_typing = is_typing
 	animal.update(_state, seconds)
 	_burn()

@@ -23,6 +23,7 @@ const float NEAR_SIDE_BEHIND = 0.12;
 // What's around the neck has folds that lie close to each other: its line only comes this share of the way forward, and no further
 const float NECKWEAR_SHARE = 0.6;
 const int BODY = 0;
+const int HEAD = 2;
 const int NECKWEAR = 3;
 const int HAT = 5;
 const int CLOTHES = 6;
@@ -43,18 +44,22 @@ const float FOLDS_BEHIND = 0.012;
 const float LAP_BEHIND = 0.06;
 // And its outside is hardly round anymore where it bends: by how much less
 const float LAP_FLAT = 0.8;
+// What faced away before it was bent may face the camera now, and its line would lie on it as a patch: so it's this much further back
+const float LAP_LOWER = 0.05;
 // Knitted ones, but not their lower edges: ribs of sweaters, and of hats, where CUSTOM2.y is 1
 const float RIBS_BEHIND = 0.045;
+// Wool on a head has a line around all of it, and none between its lumps
+const float WOOL_BEHIND = 0.15;
 // Sleeves widen towards the shoulder, so of one that points at the camera hardly any far side is left to be a line, only strokes of it
 // next to the cuff. They have one where nothing is close behind them, and the paw has its own.
 const float SLEEVES_BEHIND = 0.1;
 
 void vertex() {
 	int piece = int(CUSTOM0.w + 0.01) / 8;
-	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
+	if (piece == NECKWEAR) VERTEX += on_neck(CUSTOM1.xyz) + end_blown(VERTEX, CUSTOM1.xyz, MODEL_MATRIX);
 	else if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, CUSTOM1.xyz, CUSTOM2.w, legs.w, MODEL_MATRIX);
 	else if (piece == BODY) VERTEX += below_lap(VERTEX, CUSTOM1.xyz);
-	else if (piece == BACK) VERTEX += on_back(VERTEX, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);
+	else if (piece == BACK) VERTEX += on_back(VERTEX, NORMAL, CUSTOM1.xyz, CUSTOM2.w, MODEL_MATRIX);
 	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 to_eye = PROJECTION_MATRIX[3][3] == 1.0 ? vec3(0.0, 0.0, 1.0) : normalize(-seen.xyz);
 	vec3 out_of_it = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
@@ -75,8 +80,9 @@ void vertex() {
 	seen.xyz += (out_of_it - to_eye * faces) * WIDTH * thick;
 	float forward = nearer - faces * round_there - max(faces, 0.0) * NEAR_SIDE_BEHIND;
 	forward = mix(-FOLDS_BEHIND - LAP_BEHIND * lap, forward, is_there);
+	forward -= LAP_LOWER * lap;
 	if (piece == SLEEVES) forward = -SLEEVES_BEHIND;
-	else forward = mix(forward, -RIBS_BEHIND, CUSTOM2.y);
+	else forward = mix(forward, piece == HEAD ? -WOOL_BEHIND : -RIBS_BEHIND, CUSTOM2.y);
 	if (fold > STRIP_FROM) forward = piece == HAT ? HAT_STRIP_NEARER : CUSTOM2.z * ROUGH_STRIPS_NEARER - STRIP_BEHIND;
 	seen.xyz += to_eye * forward;
 	POSITION = PROJECTION_MATRIX * seen;

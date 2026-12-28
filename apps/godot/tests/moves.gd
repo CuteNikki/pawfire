@@ -16,4 +16,6 @@ func run() -> void:
 			for part: String in ["x", "y", "z", "yaw", "speed"]: is_near(pose.get(part), right[part], part)
 			is_equal(pose.grounded, right.grounded, "grounded")
 			is_equal(pose.flies, right.get("flies", false), "flies")
+			is_equal(pose.gait, int(right.get("gait", 0)), "gait")
+			is_equal(Pose.from(pose.to_message()).gait, pose.gait, "gait in a message")
 	for one: Array in wanted.turns: is_equal(MovePackets.turns_at(one[0]), one[1], "turns at %s" % one[0])

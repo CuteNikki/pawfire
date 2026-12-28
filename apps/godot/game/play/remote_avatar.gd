@@ -100,5 +100,5 @@ func show_at(clock: ServerClock, now: float, seconds: float, view: float, distan
 		if _pending.emote: animal.play(_pending.emote, _pending.dance, _pending.to, _pending.times)
 		else: animal.stop_looping()
 		_pending = {}
-	update(to, passed, clock.time(now), view, motion.moment)
+	update(to, passed, clock.time(now), view, motion.moment, motion.outing)
 	return has_label

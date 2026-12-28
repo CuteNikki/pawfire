@@ -56,7 +56,7 @@ func _look_at(one: EveryWay, species: String) -> void:
 # Down the middle of what's drawn
 func _sleeves() -> void:
 	var part: CharacterPart = load("res://made/characters/clothes-shirt-0.res")
-	for named: StringName in EveryWay.sets(): for style in Poses.ways_of(named).size():
+	for named: StringName in EveryWay.sets(): for style in EveryWay.styles(named):
 		var one := EveryWay.new({ species = "cat", clothes = "shirt" }).does(named, style)
 		var shortest := INF
 		var longest := 0.0

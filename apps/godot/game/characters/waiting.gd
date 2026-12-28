@@ -46,6 +46,8 @@ static func _beat(eyes: StringName, mouth: StringName, seconds: float) -> Expres
 
 static func _hip(pose: Joints, time: float, _effort: float) -> void:
 	Arms.right(pose, Arms.HIP)
+	Fidgets.rests_leg(pose, false, 1.0)
+	pose.right_elbow += sin(time * 1.1 - 0.9) * 0.05
 	pose.shift = 0.025
 	pose.sway = 0.05
 	pose.chest_sway = -0.08
@@ -89,23 +91,22 @@ static func _sways(pose: Joints, time: float, _effort: float) -> void:
 	pose.sway = beat * 0.05
 	pose.shift = beat * 0.028
 	pose.tilt = beat * 0.12
-	pose.left_leg = maxf(0.0, -beat) * -0.14
-	pose.right_leg = maxf(0.0, beat) * -0.14
+	Fidgets.rests_leg(pose, beat < 0.0, absf(beat))
 
 
 # From its heels up onto its toes
 static func _toes(pose: Joints, time: float, _effort: float) -> void:
 	var rock := sin(time * 2.3)
 	pose.lean = rock * 0.05
-	pose.surge = rock * 0.018
-	pose.hop = maxf(0.0, rock) * 0.02
-	pose.chest_lean = rock * -0.03
+	pose.chest_lean = rock * -0.05
+	Fidgets.rock_feet(pose, rock)
 	pose.tail_wag = sin(time * 3.0) * 0.3
 
 
 static func _taps_foot(pose: Joints, time: float, _effort: float) -> void:
 	var taps := Poses.held(0.2, 2.2, time, 0.2) + Poses.held(2.9, 4.4, time, 0.2)
-	pose.right_leg = -0.45 * maxf(0.0, sin(time * 10.0)) * taps
+	Fidgets.taps_toes(pose, false, maxf(0.0, sin(time * 10.0)) * taps)
+	pose.right_leg_turn = 0.2
 	pose.shift = 0.025
 	pose.sway = 0.04
 	pose.tilt = 0.1
@@ -128,7 +129,7 @@ static func _watches(pose: Joints, time: float, _effort: float) -> void:
 	pose.head_ahead = much * 0.03
 	pose.look_nod = much * 0.1
 	pose.tilt = much * sin(time * 1.8) * 0.14
-	pose.left_leg = much * 0.14
+	Fidgets.rests_leg(pose, true, much)
 
 
 static func _gazes(pose: Joints, time: float, _effort: float) -> void:
@@ -138,6 +139,7 @@ static func _gazes(pose: Joints, time: float, _effort: float) -> void:
 	pose.tilt = up * 0.08
 	pose.shift = up * 0.02
 	pose.sway = up * 0.03
+	Fidgets.rests_leg(pose, false, up)
 
 
 static func _looks_round(pose: Joints, time: float, _effort: float) -> void:

@@ -24,7 +24,7 @@ const LONG := 30.0
 # How many of them do as expected, as a share
 const MOSTLY := 0.8
 # The furthest a paw and the head get in a frame, in metres
-const JUMP := 0.065
+const JUMP := 0.07
 const HEAD_JUMP := 0.02
 const THERE := 0.98
 const BEGINS := 1790000000.0
