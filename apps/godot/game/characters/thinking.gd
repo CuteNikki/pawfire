@@ -408,7 +408,7 @@ static func _drums_on_ring(pose: Joints, time: float) -> void:
 static func _rests_on_ring(pose: Joints, time: float) -> void:
 	Fidgets.touch_head(pose, 0.0, 1.0, Fidgets.CHEEK + _taps(time))
 	pose.chest_lean = 0.05
-	pose.tilt = 0.18
+	pose.tilt = 0.12
 
 
 # Lying on its belly

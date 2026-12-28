@@ -171,6 +171,25 @@ const PAW_HANGS := 0.014
 const PAW_BESIDE := 0.066
 const HANG_TRIES := 2
 ## What began this close to each other is the same, in seconds.
+## How thick a paw, an arm and its shoulder are without cloth, from their middle to their fur, in metres, and how far they sink into a swim ring. Where on
+## an arm that counts, from its shoulder at 0 to its wrist at 1, and how often it's lifted out again.
+const PAW_THICK := 0.08
+const ARM_THICK := 0.07
+const SHOULDER_THICK := 0.065
+const RING_GIVES := 0.004
+const RING_SPOTS: Array[float] = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]
+const RING_TRIES := 3
+const LEAST_AWAY := 0.4
+const ALMOST_OUT := 0.001
+const CHEST_OVER_RING := CHEST_AT.y - SwimRing.HEIGHT
+## Where paws go that hung down in the hole of the ring, and how far up raised legs push it, in metres, from when on and until when they're
+## all up, in radians.
+const ONTO_RING := Vector3(0.9, 0.0, 0.45)
+const RING_RISES := 0.07
+## The most a shoulder makes room for it, in metres.
+const SHOULDER_YIELDS := 0.05
+const LEGS_PUSH := Vector2(0.5, 1.4)
+
 const SAME_TAKE := 0.05
 const FOLDED := 0.5
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
@@ -404,6 +423,9 @@ var _hat := "none"
 var _padding := 0.0
 ## How much further its arms are from its body for that.
 var _room := 0.0
+var _sleeve := 0.0
+## How far up its swim ring is, in metres.
+var _ring_up := 0.0
 var _bell_x := 0.0
 var _bell_z := 0.0
 var _bell_speed_x := 0.0
@@ -466,6 +488,7 @@ func set_look(to: Dictionary) -> void:
 	_hat = CharacterShapes.hat_on(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
 	_room = CharacterShapes.info.besideArm[look.clothes].body
+	_sleeve = CharacterShapes.info.besideArm[look.clothes].sleeve
 	_make_room()
 	_set_paint()
 	_face.become(look, _colors)
@@ -896,6 +919,9 @@ func update(state: State, seconds: float) -> void:
 	if pose.left_reach >= 0.01: _put_paw(true, pose.left_reach, _reached())
 	if pose.right_reach >= 0.01: _put_paw(false, pose.right_reach, _reached())
 	_hold(seconds)
+	if _floatie and _floatie.visible:
+		_lift_over_ring(true)
+		_lift_over_ring(false)
 	_shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
 	_swing_tail(state, seconds)
 	_swing_bell(state, seconds)
@@ -1172,6 +1198,7 @@ func _apply() -> void:
 	else: _right_turn = _hung(_right_turn, _right_at, _right_longer)
 	_left_leg = _leg(1.0, pose.left_leg)
 	_right_leg = _leg(-1.0, pose.right_leg)
+	if _floatie and _floatie.visible: _ring_up = RING_RISES * smoothstep(LEGS_PUSH.x, LEGS_PUSH.y, -minf(pose.left_leg, pose.right_leg))
 
 
 ## Folds an arm at its elbow, `far` in radians: its upper part stays where it is, and what's below it goes `way`, as in `Joints`. Only if
@@ -1417,6 +1444,85 @@ func _put_paw(is_left: bool, amount: float, to: Vector3) -> void:
 		_right_longer = longer
 
 
+## Takes an arm out of the swim ring it wears, whatever that does: the paw lies on it or hangs beside it, and the arm goes over it.
+func _lift_over_ring(is_left: bool) -> void:
+	var out := ONTO_RING if is_left else Vector3(-ONTO_RING.x, 0.0, ONTO_RING.z)
+	# Seen from the middle of the ring, which sits on the hips
+	var shoulder := _chest_turn * (_left_at if is_left else _right_at) + Vector3.UP * (CHEST_OVER_RING - _ring_up)
+	var tube := Vector3(shoulder.x, 0.0, shoulder.z).normalized() * SwimRing.RADIUS
+	var yields := (shoulder - tube).normalized() * clampf(SwimRing.THICKNESS + SHOULDER_THICK + _sleeve - shoulder.distance_to(tube), 0.0, SHOULDER_YIELDS)
+	shoulder += yields
+	var before := _chest_turn * (_left_turn if is_left else _right_turn)
+	var usual := before * Vector3.DOWN * ARM_LENGTH * (1.0 + (_left_longer if is_left else _right_longer)) - yields
+	var paw := _onto_ring(shoulder, usual, out)
+	if paw != usual: paw = _beside_head_on_ring(shoulder, paw)
+	var turned := Quaternion(before * Vector3.DOWN, paw.normalized()) * before
+	var bend := _bent_over_ring(shoulder, paw, turned * (_left_bend if is_left else _right_bend))
+	var longer := paw.length() / ARM_LENGTH - 1.0
+	yields = _chest_turn.inverse() * yields
+	if is_left:
+		_left_at += yields
+		_left_turn = _chest_turn.inverse() * turned
+		_left_longer = longer
+		_left_bend = turned.inverse() * bend
+	else:
+		_right_at += yields
+		_right_turn = _chest_turn.inverse() * turned
+		_right_longer = longer
+		_right_bend = turned.inverse() * bend
+
+
+## Where a paw gets instead, seen from its shoulder. The arm keeps its length: what's below the ring goes out to the side.
+func _onto_ring(shoulder: Vector3, usual: Vector3, out: Vector3) -> Vector3:
+	var thick := PAW_THICK + _sleeve - RING_GIVES
+	var length := usual.length()
+	var paw := usual
+	for time in RING_TRIES:
+		var lifted := SwimRing.lies_at(Vector2(shoulder.x + paw.x, shoulder.z + paw.z).length(), thick) - shoulder.y - usual.y
+		if lifted <= 0.0: return usual if time == 0 else paw
+		var flat := Vector3(usual.x, 0.0, usual.z)
+		flat += out * maxf(0.0, lifted - flat.length())
+		paw = flat.normalized() * sqrt(maxf(0.0, length * length - (usual.y + lifted) * (usual.y + lifted))) + Vector3.UP * (usual.y + lifted)
+	paw.y = maxf(paw.y, SwimRing.lies_at(Vector2(shoulder.x + paw.x, shoulder.z + paw.z).length(), thick) - shoulder.y)
+	return paw
+
+
+## The same, further out if it was lifted into the head.
+func _beside_head_on_ring(shoulder: Vector3, paw: Vector3) -> Vector3:
+	var head := Transform3D(Basis(_chest_turn * _head_turn), _chest_turn * _head_at + Vector3.UP * (CHEST_OVER_RING - _ring_up))
+	for time in RING_TRIES:
+		var spot := head.affine_inverse() * (shoulder + paw)
+		var outside := head * _beside_head(spot) - shoulder
+		var inside := outside.distance_to(paw)
+		if inside < ALMOST_OUT or (head.basis * spot).length() > (outside + shoulder - head.origin).length(): break
+		var away := Vector3(outside.x - paw.x, 0.0, outside.z - paw.z)
+		# Along the ground, which takes longer than straight out of it
+		paw += away.normalized() * inside * inside / maxf(away.length(), inside * LEAST_AWAY)
+	return paw
+
+
+## How far the middle of an arm has to go off the straight line for all of it to go over the ring, if it is `bend` by itself.
+func _bent_over_ring(shoulder: Vector3, paw: Vector3, bend: Vector3) -> Vector3:
+	var thick := ARM_THICK + _sleeve - RING_GIVES
+	for time in RING_TRIES:
+		var most := 0.0
+		var elbow := _elbow(paw, bend)
+		var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
+		for along: float in RING_SPOTS:
+			var on := shoulder + _along_arm(elbow, wrist, along)
+			most = maxf(most, (SwimRing.passes_at(Vector2(on.x, on.z).length(), thick) - on.y) / (4.0 * along * (1.0 - along)))
+		if most <= 0.0: break
+		bend.y += most
+	return bend
+
+
+## How much higher something has to be held to have the paw over the swim ring it wears, for a spot seen from its chest.
+func over_ring(spot: Vector3) -> float:
+	if not _floatie or not _floatie.visible: return 0.0
+	var on := _chest_turn * spot + Vector3.UP * (CHEST_OVER_RING - _ring_up)
+	return maxf(0.0, SwimRing.lies_at(Vector2(on.x, on.z).length(), PAW_THICK + _sleeve) - on.y)
+
+
 ## What one paw holds goes to the other.
 func pass_paw(to_left: bool) -> void:
 	if to_left: _left_spot = _right_spot
@@ -1452,6 +1558,8 @@ func _swing_tail(state: State, seconds: float) -> void:
 	var breeze := Wind.at(global_position).rotated(rotation.y) * in_wind
 	_tail.breeze = breeze
 	_tail.clock = _time
+	_tail.has_ring = _floatie and _floatie.visible
+	_tail.ring_up = _ring_up / RING_RISES
 	_tail.update(pose, turning, _rising, seconds)
 
 	var tilt := pose.tilt + pose.look_tilt + pose.sway + pose.chest_sway
@@ -1509,7 +1617,7 @@ func _show_bones() -> void:
 		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
 	_paint.set_shader_parameter(&"head_turn", _head.basis)
-	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.IDENTITY, Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y, 0.0))
+	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.IDENTITY, Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
 
 
 ## Shows an arm that's longer, by that many times its own length, and bent: its middle is so far off the straight line then. All that's
