@@ -172,6 +172,7 @@ export const HAT_NAMES: Record<Hat, string> = {
   antennae: 'Antennae',
   sprout: 'Sprout',
   ribbon: 'Hair bow',
+  tiara: 'Tiara',
 };
 /** Those with fabric to print on. */
 export const PRINTED_HATS: readonly Hat[] = ['beanie', 'frog'];
@@ -204,6 +205,7 @@ export const MARKED: readonly (Hat | Clothes)[] = [
   'witch',
   'antennae',
   'ribbon',
+  'tiara',
   'shirt',
   'raincoat',
   'overalls',

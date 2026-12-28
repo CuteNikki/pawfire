@@ -842,6 +842,7 @@ export const OPEN_HATS = [
   'antennae',
   'sprout',
   'ribbon',
+  'tiara',
 ] as const satisfies readonly Hat[];
 export type OpenHat = (typeof OPEN_HATS)[number];
 export const isOpen = (hat: Hat): hat is OpenHat => (OPEN_HATS as readonly Hat[]).includes(hat);

@@ -276,4 +276,67 @@ export const OPEN: Record<OpenHat, (head: Field) => HatShape> = {
       ],
     };
   },
+  tiara: (head) => {
+    const place = seat(head);
+    /** From one ear to the other over the front of the head, in radians to each side, in one arch with a soft tip. */
+    const reach = 1.2;
+    const wide = 0.158;
+    const height = (angle: number) => {
+      const share = min(1, abs(angle) / reach);
+      return 0.016 + 0.046 * (1 - share) ** 1.5 + 0.034 * max(0, 1 - share * 3.4) ** 1.3 - 0.06 * share ** 5;
+    };
+    const metal: Field = (x, y, z) => {
+      const angle = atan2(x, z);
+      const shell = abs(hypot(x, z) - wide - y * 0.15) - 0.008;
+      const edge = max((y - height(angle)) * 0.75, -y - 0.07, (abs(angle) - reach) * wide);
+      return max(shell, edge) * 0.9;
+    };
+    /** Where they are, and how big. */
+    const pearls = [
+      [0, 0.0155],
+      ...[-1, 1].flatMap((side) => [
+        [side * 0.19, 0.0125],
+        [side * 0.37, 0.0115],
+        [side * 0.55, 0.0105],
+        [side * 0.73, 0.0095],
+      ]),
+    ];
+    return {
+      field: place.placed(metal),
+      pieces: () => [
+        piece(thinLine(place.sculpt(metal, [-0.19, -0.09, -0.03], [0.19, 0.13, 0.19], 0.0085), 0.6), 'plain'),
+        // One stone in the middle, longer than wide
+        piece(
+          thinLine(
+            place.place(
+              new THREE.SphereGeometry(1, 16, 10).scale(0.0175, 0.025, 0.012).translate(0, 0.036, wide + 0.0125),
+            ),
+          ),
+          'mark',
+        ),
+        ...[-0.42, 0.42].map((angle) => {
+          const out = new THREE.Vector3(sin(angle), 0, cos(angle));
+          return piece(
+            place.place(
+              dot(
+                out
+                  .clone()
+                  .multiplyScalar(wide + 0.009)
+                  .setY(0.012),
+                out,
+                [0.0115, 0.007],
+              ),
+            ),
+            'mark',
+          );
+        }),
+        ...pearls.map(([angle = 0, size = 0]) => {
+          const y = height(angle) + size * 0.4;
+          const far = wide + y * 0.15;
+          const [x, z] = [sin(angle) * far, cos(angle) * far];
+          return piece(thinLine(place.place(new THREE.SphereGeometry(size, 10, 7).translate(x, y, z)), 0.5), 'plain');
+        }),
+      ],
+    };
+  },
 };

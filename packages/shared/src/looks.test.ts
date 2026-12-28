@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { olderLook, parseLook, parseSavedLook, randomLook, readLooks, type Look } from './looks';
+import { HATS, MOUTHS, olderLook, parseLook, parseSavedLook, randomLook, readLooks, type Look } from './looks';
 
 test('every random look is a valid one, with a pattern that shows', () => {
   for (let i = 0; i < 200; i++) {
@@ -66,10 +66,18 @@ test('every look in what a server says is one that can be drawn', () => {
   expect(parseLook(heard.party.members[0]?.look)).not.toBeNull();
 });
 
-test('older servers hear of no hats that they do not know', () => {
-  const look: Look = { ...randomLook(), hat: 'santa' };
+test('older servers hear of nothing that they do not know', () => {
+  const look: Look = { ...randomLook(), hat: 'santa', mouth: 'tongue' };
   expect(olderLook(look)).toBe(look);
   expect(olderLook({ ...look, hat: 'witch' })).toEqual({ ...look, hat: 'none' });
+  expect(olderLook({ ...look, hat: 'tiara', mouth: 'fangs' })).toEqual({ ...look, hat: 'none', mouth: 'fang' });
+  // What those from before the first new hat know
+  const known = {
+    hat: ['none', 'beanie', 'straw', 'frog', 'mushroom', 'flowers', 'santa'],
+    mouth: ['cat', 'smile', 'fang', 'smirk', 'tiny', 'tongue'],
+  };
+  for (const hat of HATS) expect(known.hat).toContain(olderLook({ ...look, hat }).hat);
+  for (const mouth of MOUTHS) expect(known.mouth).toContain(olderLook({ ...look, mouth }).mouth);
 });
 
 test('a look saved before there were hats and clothes stays the same cat', () => {

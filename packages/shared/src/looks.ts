@@ -108,6 +108,7 @@ export const HATS = [
   'antennae',
   'sprout',
   'ribbon',
+  'tiara',
 ] as const;
 export type Hat = (typeof HATS)[number];
 
@@ -238,6 +239,7 @@ const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } 
     antennae: 'none',
     sprout: 'none',
     ribbon: 'none',
+    tiara: 'none',
   },
 };
 /** The look as a server from before then knows it, or the same one if it does. */
@@ -287,6 +289,7 @@ export const HAT_COLORS: Record<Hat, Partial<Look>> = {
   antennae: { hatColor: 'coal', hatPattern: 'plain', hatMark: 'sun' },
   sprout: { hatColor: 'pine', hatPattern: 'plain', hatMark: 'chalk' },
   ribbon: { hatColor: 'petal', hatPattern: 'plain', hatMark: 'cherry' },
+  tiara: { hatColor: 'sun', hatPattern: 'plain', hatMark: 'petal' },
 };
 export const GLASSES_COLORS: Record<Glasses, Partial<Look>> = {
   none: {},
