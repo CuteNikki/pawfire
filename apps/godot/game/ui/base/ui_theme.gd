@@ -77,6 +77,8 @@ static func _labels(theme: Theme) -> void:
 	theme.set_font(&"font", &"Code", spaced)
 	_label(theme, &"Lead", 18, 600, &"foreground", &"display")
 	_label(theme, &"Problem", TEXT, 600, &"destructive")
+	_label(theme, &"OnDanger", TEXT, 400, &"white")
+	_label(theme, &"OnDangerLarge", TEXT_LARGE, 700, &"white")
 	_label(theme, &"OnPrimary", TEXT, 500, &"primary-foreground")
 	_label(theme, &"OnPrimaryLarge", 20, 700, &"primary-foreground", &"display")
 	# Those of what's seen on top of the world are as large as the player wants
@@ -211,6 +213,10 @@ static func _panels(theme: Theme) -> void:
 	_panel(theme, &"MutedBox", box(Ui.color(&"muted"), RADIUS_LARGE, sides(12, 10)))
 	_panel(theme, &"Dot", box(Ui.color(&"primary"), ROUND))
 	_panel(theme, &"Alert", box(Ui.color(&"destructive", 0.12), RADIUS_LARGE, sides(12, 10)))
+	# For what nobody should do by accident
+	_panel(theme, &"DangerMenu", shaded(lined(card.call(RADIUS_PANEL, 12 if Ui.is_tiny() else 16 if is_small else 24), Ui.color(&"destructive-fill"), 4), 18, 12))
+	_panel(theme, &"DangerBox", box(Ui.color(&"destructive-fill"), RADIUS_LARGE, sides(16, 14)))
+	_panel(theme, &"GameBadge", box(Ui.color(&"name-blue"), ROUND, sides(3, 3)))
 	_panel(theme, &"KeyCap", lined(box(Ui.color(&"muted"), RADIUS_SMALL, sides(7, 1)), Ui.color(&"input")))
 	_panel(theme, &"Tag", box(Ui.color(&"tag", 0.75), ROUND, sides(10, 3)))
 	_panel(theme, &"Bubble", shaded(box(Ui.color(&"card"), RADIUS_PANEL, sides(16, 8)), 4, 2))

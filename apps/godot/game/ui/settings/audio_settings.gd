@@ -31,6 +31,7 @@ static func rows() -> Array:
 	return [
 		Rows.group("Volume", [
 			_volume("Overall", &"main_volume"),
+			SettingsPage.slide("Music", &"music_volume", PERCENT, "%", "On the home screen, and now and then at a camp."),
 			_volume("Nature", &"nature_volume", { &"below": _kinds(NATURE) }),
 			_volume("Steps and actions", &"world_volume", { &"below": _kinds(WORLD) }),
 			_volume("Chat and notifications", &"message_volume"),

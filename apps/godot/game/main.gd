@@ -14,6 +14,7 @@ const SHADERS_PART := 0.9
 var session := Session.new()
 var world: World
 var soundscape: Soundscape
+var music: Music
 var bridge: SessionBridge
 var ui: GameUi
 var grading := Grading.new()
@@ -32,6 +33,8 @@ func _ready() -> void:
 	add_child(world)
 	add_child(grading)
 	add_child(soundscape)
+	music = Music.new(world, soundscape.voice)
+	add_child(music)
 	bridge = SessionBridge.new(session)
 	Ui.game = PawfireGame.new(session, world)
 	ui = GameUi.new()
@@ -70,6 +73,7 @@ func _ready() -> void:
 	print("ARRIVED after %d ms" % FrameReport.arrived_after)
 	BrowserPage.show_game()
 	_curtain.leave()
+	music.begin()
 
 func _add_layer(at: int, parts: Array) -> void:
 	var layer := CanvasLayer.new()

@@ -39,7 +39,8 @@ var signing_in: Dictionary = {}
 var has_pad := false
 # Whether there's only the world to see, for a picture of it
 var is_photo := false
-# Everyone at the camp by id, oneself included: { name, look, isOwner, role: one of Moderation.ROLES, or null }
+# Everyone at the camp by id, oneself included: { name, look, isOwner, isCampModerator: null on older servers, role: one
+# of Moderation.ROLES, or null }
 var players: Dictionary = {}
 # How long it takes to each of them and back, in ms, once that's known
 var pings: Dictionary = {}
@@ -71,8 +72,9 @@ var bars: Dictionary = {}
 # For those who look after the game: whether nobody sees them, whether they fly, and how many reports are open
 var ghost: Dictionary = { &"hidden": false, &"flying": false }
 var reports := 0
-# What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "appoint" or
-# "report", id, name }, or { about: "measure", target: { player } or { report }, measure, reason, name }
+# What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "camp-moderator",
+# "drop-camp-moderator" (with the name of a `camp` that isn't this one), "stop-helping" (id is the address of the camp, and name its name),
+# "game-moderator" or "report", id, name }, with { look, camp, since } to tell whom that's about for a game moderator, or { about: "measure", target: { player } or { report }, measure, reason, name }
 var asking: Dictionary = {}
 # Their party, and those who want them in theirs, see Parties
 var party: Dictionary = {}
@@ -113,6 +115,10 @@ func my_role() -> String:
 	var role: Variant = players.get(you, {}).get("role", account_role)
 	return role if role is String else ""
 func about() -> Dictionary: return camp.get("about", {})
+# What someone is at this camp, see CampTeam. The player themselves, if nobody else is meant.
+func camp_rank(id := you) -> String: return CampTeam.rank_of(players.get(id, {}))
+# How the camp they are at and look after is called when asking about it, see CampTeamCalls
+func camp_address() -> String: return CampTeamCalls.OWN if camp_rank() == CampTeam.OWNER or not about().get("code") else about().code
 func party_others() -> Array: return party.get("members", []).filter(func(member: Dictionary) -> bool: return member.id != party.you)
 
 # Opens the chat to write to someone, or to the party without anyone

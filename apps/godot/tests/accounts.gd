@@ -37,6 +37,8 @@ func run() -> void:
 	await is_shown("have_a_party")
 	await keep_someone_out()
 	await is_shown("keep_someone_out")
+	await have_help_with_a_camp()
+	await is_shown("have_help_with_a_camp")
 	await look_after_the_game()
 	await is_shown("look_after_the_game")
 	await end_accounts()
@@ -216,7 +218,7 @@ func have_a_camp() -> void:
 	await says(ada, "Cat joined")
 	is_equal(bee.camp.mayChange, false, "who can't change it")
 	type(bee, "/weather rain")
-	await says(bee, "Only the camp's owner can change that")
+	await says(bee, ChatInput.ONLY_TEAM)
 	type(ada, "/seed 78")
 	await until(func() -> bool: return bee.island.seed == 78 and ada.island.seed == 78, "another island for everyone")
 
@@ -290,16 +292,17 @@ func keep_someone_out() -> void:
 	var code: String = (await ada.camp_calls.read_own()).camp.code
 	for session: Session in [ada, cat, bee]: session.join({ code = code, name = "" })
 	await until(func() -> bool: return ada.players.size() == 3 and cat.phase == "playing" and bee.phase == "playing", "at her camp again")
-	ada.moderation.send_out(cat.you, "Cat", false)
-	await until(func() -> bool: return cat.phase == "menu" and cat.error != "", "sent out")
+	ada.camp_team.send_out(cat.you, "Cat", false)
+	await until(func() -> bool: return cat.phase == "menu", "sent out")
+	is_equal(cat.error, Session.ERRORS.kicked, "by the owner, and not by a game moderator")
 	cat.join({ code = code, name = "" })
 	await until(func() -> bool: return cat.phase == "playing" and ada.players.size() == 3, "but can come back")
-	ada.moderation.send_out(cat.you, "Cat", true)
+	ada.camp_team.send_out(cat.you, "Cat", true)
 	await until(func() -> bool: return cat.phase == "menu", "kept out")
 	is_equal([cat.target, cat.error], [{}, Session.ERRORS.blocked], "and not back there the next time")
-	var kept: Array = await ada.moderation.read_kept_out()
+	var kept: Array = await ada.camp_team.read_kept_out(CampTeamCalls.OWN)
 	is_equal([kept.size(), kept[0].name, kept[0].isGuest], [1, "Cat", true], "who can't come")
-	is_equal(await ada.moderation.let_in(kept[0].id), true, "can again")
+	is_equal(await ada.camp_team.let_in(CampTeamCalls.OWN, kept[0].id), true, "can again")
 	type(ada, "/block @bee")
 	await says(ada, "You blocked Bee")
 	await until(func() -> bool: return ada.friends.blocked.size() == 1 and ada.friends.friends.is_empty(), "no friend anymore")
@@ -311,7 +314,7 @@ func look_after_the_game() -> void:
 	await until(func() -> bool: return dev.players.size() == 4 and cat.players.size() == 4 and ada.phase == "playing" and bee.phase == "playing", "at everyone's camp")
 	is_equal([dev.my_role(), ada.my_role(), dev.camp.mayChange, ada.camp.mayChange], ["developer", "", true, false], "who runs it")
 	bee.moderation.report(cat.you, "Cat", "spam", "all the time")
-	await says(bee, "Thank you, a moderator will look at what Cat did. You can also block them")
+	await says(bee, "Thank you, a game moderator will look at what Cat did. You can also block them")
 	await until(func() -> bool: return dev.reports == 1, "heard")
 	var known := await dev.moderation.read()
 	is_equal([known.reports[0].name, known.reports[0].note], ["Cat", "all the time"], "what for")
@@ -335,13 +338,108 @@ func look_after_the_game() -> void:
 	await says(ada, "Dev brought you here")
 	is_equal(await dev.moderation.take_measure({ player = cat.you }, "Cat", { measure = "kick", reason = "spam", note = "" }), true, "sent out")
 	await until(func() -> bool: return cat.phase == "menu", "and in the menu")
-	is_equal(cat.error, Session.ERRORS.sent_out, "by a moderator, and not by an owner")
-	dev.moderation.appoint(ada.you, "Ada")
-	await until(func() -> bool: return ada.my_role() == "moderator", "helps now")
+	is_equal(cat.error, Session.ERRORS.sent_out, "by a game moderator, and not by an owner")
+	await pick_a_game_moderator()
 	is_equal(await dev.moderation.take_measure({ player = bee.you }, "Bee", { measure = "game", reason = "other", note = "a test", hours = Moderation.BAN_HOURS[0] }), true, "banned")
 	await until(func() -> bool: return bee.phase == "menu", "and gone")
 	# Until when and why comes together with the end of the connection, which Godot never lets anyone hear
 	is_equal(bee.error, Session.ERRORS.banned, "and hears that")
+
+# Bee helps with Ada's camp, and with nothing else
+func have_help_with_a_camp() -> void:
+	var about: Dictionary = ada.camp.about
+	# Blocking someone sends them out
+	for session: Session in [cat, bee]: session.join({ code = about.code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and bee.phase == "playing" and ada.players.size() == 3, "all of them are there")
+	is_equal([ada.camp_rank(), bee.camp_rank(), ada.players[bee.you].isCampModerator], ["owner", "", false], "nobody helps yet")
+	is_equal([await bee.camp_team.read(about.code), await bee.camp_team.read_history(about.code)], [null, {}], "which is nobody else's business")
+	type(cat, "/camp-moderator @bee")
+	await says(cat, "There is no /camp-moderator. Type /help to see what there is.")
+	type(ada, "/camp-moderator @bee")
+	is_equal(ada.asking, { about = "camp-moderator", id = bee.you, name = "Bee" }, "asks first")
+	ada.update({ asking = {} })
+	ada.camp_team.pick(cat.you, "Cat")
+	await says(ada, "Cat needs an account for that")
+	ada.camp_team.pick(bee.you, "Bee")
+	await says(ada, "Bee is a camp moderator of %s now" % about.name)
+	await says(bee, "You are a camp moderator of %s now, and only there. Look under Menu > Camp, or interact with someone" % about.name)
+	is_equal([bee.camp_rank(), bee.my_role(), bee.camp.mayChange, cat.players[bee.you].isCampModerator], ["camp-moderator", "", false, true], "right away, which everyone sees")
+	# What they can do
+	type(bee, "/weather storm")
+	await until(func() -> bool: return cat.weather() == "storm", "a storm for everyone")
+	type(bee, "/seed 5")
+	await says(bee, ChatInput.ONLY_OWNER)
+	bee.change_details(about.merged({ name = "Cosiest corner", seed = 5, size = 2, isPublic = false }, true))
+	await until(func() -> bool: return ada.camp.about.name == "Cosiest corner", "another name")
+	is_equal(ada.camp.about, about.merged({ name = "Cosiest corner" }, true), "and nothing else")
+	# Changing something back hides nothing
+	for its_name: String in ["Something rude", "Cosiest corner"]: bee.change_details(ada.camp.about.merged({ name = its_name }, true))
+	await create_timer(0.3).timeout
+	bee.camp_team.send_out(ada.you, "Ada", true)
+	await says(bee, "Ada looks after this camp too")
+	bee.camp_team.send_out(cat.you, "Cat", false)
+	await until(func() -> bool: return cat.phase == "menu", "she is out for now")
+	is_equal(cat.error, Session.ERRORS.kicked, "by a camp moderator, and not by a game moderator")
+	cat.join({ code = about.code, name = "" })
+	await until(func() -> bool: return cat.phase == "playing" and bee.players.size() == 3, "and back")
+	bee.camp_team.send_out(cat.you, "Cat", true)
+	await says(bee, "Cat can't come to Cosiest corner anymore")
+	await until(func() -> bool: return cat.phase == "menu", "she is out")
+	is_equal(cat.error, "Those who look after this camp don't let you in.", "and hears nothing about the owner, who had no part in it")
+	var kept: Array = await bee.camp_team.read_kept_out(bee.camp_team.here())
+	is_equal([kept.size(), await bee.camp_team.let_in(about.code, kept[0].id)], [1, true], "and let in again")
+	is_equal([await bee.moderation.read(), await bee.moderation.read_history()], [{}, {}], "nothing about the whole game")
+	bee.moderation.pick_game_moderator(ada.you, "Ada", "Ada")
+	await says(bee, FriendCalls.FAILED)
+	is_equal(ada.my_role(), "", "least of all this")
+	# What there is to read about it
+	var past: Array = (await ada.camp_team.read_history(CampTeamCalls.OWN)).events
+	is_equal(past.slice(0, 5).map(func(event: Dictionary) -> Array: return [event.by.name, HistoryWords.camp_event(event)]), [
+		["Bee", "Let Cat, a guest in again"], ["Bee", "Kept out Cat, a guest"], ["Bee", "Sent out Cat, a guest"], ["Bee", "Changed the camp"], ["Ada", "Made Bee a camp moderator"],
+	], "who did what")
+	is_equal(past[3].edits.map(HistoryWords.edit).filter(func(words: Array) -> bool: return words[0] == "Name"), [
+		["Name", about.name, "Cosiest corner"], ["Name", "Cosiest corner", "Something rude"], ["Name", "Something rude", "Cosiest corner"],
+	], "with what it was before, also what was changed back")
+	is_equal((await bee.camp_team.read_history(about.code)).events, past, "the same for her")
+	var before: String = past[1].id
+	is_equal((await ada.camp_team.read_history(CampTeamCalls.OWN, before)).events, past.slice(2), "and what was before something")
+	# And not anymore, with the same command, which asks first as well
+	is_equal((await ada.camp_team.read(CampTeamCalls.OWN)).map(func(one: Dictionary) -> String: return one.name), ["Bee"], "who helps")
+	type(ada, "/camp-moderator @bee")
+	is_equal([ada.asking, bee.camp_rank()], [{ about = "drop-camp-moderator", id = bee.you, name = "Bee" }, "camp-moderator"], "nobody is removed by mistake")
+	ada.update({ asking = {} })
+	game.drop_camp_moderator(bee.you, "Bee", ada.camp.about.name)
+	await says(ada, "Bee isn't a camp moderator of Cosiest corner anymore")
+	await says(bee, "You aren't a camp moderator of Cosiest corner anymore")
+	is_equal([bee.camp_rank(), await bee.camp_team.read_kept_out(about.code)], ["", null], "nor can she do any of it")
+	type(bee, "/weather rain")
+	await until(func() -> bool: return lines_of(bee)[-1] == ChatInput.ONLY_TEAM, "and is told so")
+
+# Only a developer can, by typing the name, and everyone who looks after the game hears about it
+func pick_a_game_moderator() -> void:
+	dev.moderation.pick_game_moderator(ada.you, "Ada", "Bee")
+	await says(dev, "That isn't Ada's name")
+	is_equal(ada.my_role(), "", "nothing by accident")
+	dev.moderation.pick_game_moderator(ada.you, "Ada", " ada ")
+	await until(func() -> bool: return ada.my_role() == "moderator", "looks after the game now")
+	await says(ada, "You are a game moderator now, and look after the whole game, at every camp. Look under Menu > Game moderation, or interact with someone")
+	ada.moderation.pick_game_moderator(bee.you, "Bee", "Bee")
+	await says(ada, FriendCalls.FAILED)
+	is_equal(bee.my_role(), "", "only developers can")
+	dev.moderation.pick_game_moderator(bee.you, "Bee", "Bee")
+	await says(ada, "Bee is a game moderator now, picked by Dev")
+	var known := await dev.moderation.read()
+	var since: float = known.playing.filter(func(one: Dictionary) -> bool: return one.player == ada.you)[0].since
+	is_true(absf(since - CampTime.calendar()) < 600_000, "since when she has an account, to tell her from another Ada")
+	is_true((await ada.moderation.read()).playing.all(func(one: Dictionary) -> bool: return not one.has("since")), "which is only for developers")
+	is_equal(known.moderators.map(func(one: Dictionary) -> String: return one.name), ["Ada", "Bee"], "both on the list")
+	is_equal(await dev.moderation.drop_game_moderator(known.moderators[1].id), true, "removed in one step")
+	await says(ada, "Bee isn't a game moderator anymore, removed by Dev")
+	await says(bee, "You aren't a game moderator anymore")
+	var past: Array = (await ada.moderation.read_history()).events.map(func(event: Dictionary) -> String: return HistoryWords.staff_event(event)[0])
+	for line: String in ["Removed Bee as a game moderator", "Made Bee a game moderator", "Made Ada a game moderator", "Kick for Cat, a guest", "Told everyone who plays", "Closed a report about Cat, a guest", "Was unseen at Everyone's camp"]:
+		is_true(line in past, "'%s' is in the history" % line)
+	is_equal((await ada.moderation.read_history("reports", "cat")).events.size(), 1, "or only some of it")
 
 func end_accounts() -> void:
 	var folder := "user://test-accounts/downloads"

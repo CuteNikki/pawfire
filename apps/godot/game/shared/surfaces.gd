@@ -41,8 +41,8 @@ const NO_JUMPING := 2.0
 ## Half the width of a table, and how far its benches reach. One block, as nobody fits in between.
 const TABLE_HALF := 0.46
 const TABLE_BENCH := 0.86
-## The highest anything to stand on gets above the ground: the roof of the round shelter.
-const HIGHEST_TOP := 3.5 + CLOTH
+## The highest anything to stand on gets above the ground: the tip of the round shelter's roof.
+const HIGHEST_TOP := 3.5 + 0.43
 ## What is this close to nothing is pushed out as if it was this far, in metres.
 const TINY := 0.001
 
@@ -132,7 +132,7 @@ static func _look_at(prop: Prop) -> void:
 			far = Exact.hypot(
 				maxf(kind.roof.half, kind.step.get('half', 0.0)), maxf(kind.roof.depth, kind.step.get('depth', 0.0))
 			)
-			prop.high = kind.roof.ridge + CLOTH
+			prop.high = Shelters.top_at(prop.shape, 0, 0)
 		Form.CAMPFIRE:
 			far = FIRE_RADIUS
 			prop.high = FIRE_HEIGHT
@@ -190,8 +190,7 @@ static func _top(prop: Prop, x: float, z: float) -> float:
 			if absf(x) > TENT_HALF or absf(z) > TENT_DEPTH: return -INF
 			return TENT_HEIGHT * (1 - absf(x) / TENT_HALF) + CLOTH
 		Form.SHELTER:
-			var roof := Shelters.roof_over(prop.shape, x, z)
-			return -INF if roof == INF else roof + CLOTH
+			return -INF if Shelters.roof_over(prop.shape, x, z) == INF else Shelters.top_at(prop.shape, x, z)
 		Form.CAMPFIRE:
 			return -INF if x * x + z * z > FIRE_RADIUS * FIRE_RADIUS else FIRE_HEIGHT
 		Form.RAIL:
@@ -205,6 +204,16 @@ static func _top(prop: Prop, x: float, z: float) -> float:
 			if absf(z) > Spot.WRECK.half or absf(x) > Spot.wreck_width(z / Spot.WRECK.half): return -INF
 			return _wreck_deck(x)
 	return -INF
+
+
+## How high its underside is there, which is as high as its top for most of them, or -INF.
+static func underside_of(prop: Prop, x: float, z: float) -> float:
+	var top := top_of(prop, x, z)
+	if top == -INF or prop.form != Form.SHELTER: return top
+	var dx := (x - prop.x) / prop.scale
+	var dz := (z - prop.z) / prop.scale
+	var under_it := Shelters.roof_over(prop.shape, dx * prop.aside - dz * prop.ahead, dx * prop.ahead + dz * prop.aside)
+	return prop.y + under_it * prop.scale
 
 
 ## How high what lies inside a prop is at a spot, below its top, or -INF for nothing.
@@ -229,8 +238,8 @@ static func ground_at(land: Land, x: float, z: float, y: float, step: float) -> 
 		if prop.form == Form.ROUND: continue
 		var top := top_of(prop, x, z)
 		if top == -INF: continue
-		# On top of it, or on what lies inside it
-		if top > y + step:
+		# On top of it, also for those who got into its side, or on what lies below it
+		if top > y + step and y < underside_of(prop, x, z):
 			top = _floor_of(prop, x, z)
 			if top > y + step: continue
 		if top > height:
@@ -270,7 +279,7 @@ static func tent_around(land: Land, x: float, z: float, y: float) -> Prop:
 ## The roof a player with their feet at `y` is under, or null.
 static func shelter_around(land: Land, x: float, z: float, y: float) -> Prop:
 	for prop in land.near(x, z):
-		if prop.kind == &'shelter' and y < top_of(prop, x, z) - PLAYER_HEIGHT / 2: return prop
+		if prop.kind == &'shelter' and y < underside_of(prop, x, z) - PLAYER_HEIGHT / 2: return prop
 	return null
 
 

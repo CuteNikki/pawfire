@@ -23,14 +23,15 @@ const PACK := "sounds.pck"
 # 'messages' or 'nothing', and `silenced` has the kinds of `SoundRecipes` that are turned off.
 const USUAL := {
 	&"main_volume": 100, &"nature_volume": 100, &"world_volume": 100, &"menu_volume": 100, &"message_volume": 100,
+	&"music_volume": 100,
 	&"background": &"messages", &"silenced": [],
 }
 const VOLUMES: Dictionary[StringName, StringName] = {
 	SoundRecipes.NATURE: &"nature_volume", SoundRecipes.WORLD: &"world_volume", SoundRecipes.MENUS: &"menu_volume",
-	SoundRecipes.MESSAGES: &"message_volume",
+	SoundRecipes.MESSAGES: &"message_volume", SoundRecipes.MUSIC: &"music_volume",
 }
 # What isn't heard while the player is somewhere else, unless they want all of it
-const IN_SIGHT: Array[StringName] = [SoundRecipes.NATURE, SoundRecipes.WORLD]
+const IN_SIGHT: Array[StringName] = [SoundRecipes.NATURE, SoundRecipes.WORLD, SoundRecipes.MUSIC]
 
 # How loud all of it is next to voices, with everything at its loudest: Pawfire's 0.28, and the 4 decibels that its limit adds
 const LOUDNESS := 0.45
@@ -95,8 +96,8 @@ static func play_at(name: StringName, place: Vector3, reach: float, volume := 1.
 	var away := the().ears.position.distance_to(place)
 	the()._play(name, volume * fading(away, reach), pitch, after, place if away > HERE else null)
 
-# The same from a direction, wherever that is
-static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0) -> void: the()._play(name, volume, pitch, 0.0, place)
+# The same from a direction, wherever that is, without the first `skip` seconds of it
+static func play_from(name: StringName, place: Vector3, volume := 1.0, pitch := 1.0, skip := 0.0) -> void: the()._play(name, volume, pitch, 0.0, place, skip)
 
 # A sound that goes on, silent until it gets a volume. One that comes from somewhere is `placed`.
 static func loop(name: StringName, placed := false) -> SoundLoop: return SoundLoop.new(the(), name, placed)
@@ -122,6 +123,9 @@ static func set_away(is_away: bool) -> void:
 	if is_away: the()._ease_volumes(INF)
 
 static func is_away() -> bool: return the()._is_away
+
+# Whether anything can be heard yet
+func is_awake() -> bool: return _is_awake
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -184,7 +188,7 @@ func is_silenced(name: StringName) -> bool:
 	var silenced: Array = settings.silenced
 	return not silenced.is_empty() and SoundRecipes.kinds_of(name).any(func(kind: StringName) -> bool: return kind in silenced)
 
-func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant) -> void:
+func _play(name: StringName, volume: float, pitch: float, after: float, place: Variant, skip := 0.0) -> void:
 	if volume <= SMALL or not _is_awake or not is_inside_tree() or is_silenced(name): return
 	var now := Time.get_ticks_msec()
 	if after > 0.0:
@@ -204,7 +208,7 @@ func _play(name: StringName, volume: float, pitch: float, after: float, place: V
 	player.pitch_scale = pitch * 2.0 ** randf_range(-varies, varies)
 	player.volume_linear = recipe.level * volume * (MIDDLE if place == null else 1.0)
 	_playing += 1
-	player.play()
+	player.play(skip)
 	played.emit(name, volume, pitch, place)
 
 # One that's free. Those that come from a place have it.
@@ -225,6 +229,13 @@ func _player(place: Variant) -> Node:
 func _set_up(player: Node) -> void:
 	player.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if _is_sampled else AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(player)
+
+# One for both ears that's in the middle, for whoever takes care of it themselves
+func make_wide(group: StringName) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = group
+	_set_up(player)
+	return player
 
 # Godot only works out the side something comes from: how loud it is far away is up to `fading`
 func make_placed() -> AudioStreamPlayer3D:

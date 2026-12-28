@@ -17,6 +17,8 @@ signal thrown(at: Vector3)
 signal hit(to: String)
 # One ended somewhere else, on something &"solid", in &"branches" or in &"water", going that `way`
 signal landed(at: Vector3, on: StringName, way: Vector3)
+# Someone else's comes `from` somewhere and gets close to the player. The first `skip` seconds of that are over.
+signal coming(closest: Vector3, from: Vector3, skip: float)
 
 # How big someone is for a snowball, in metres: around their middle, and up to the top of them standing and lying
 const WIDE := 0.34
@@ -25,7 +27,7 @@ const FLAT := 0.5
 const BELOW_FEET := 0.05
 # Whom it helps to aim at: this far away in metres, and this far beside where the player looks, in radians and metres, but never
 # further to the side than this
-const HELP_FAR := 13.0
+const HELP_FAR := 24.0
 const HELP_ASIDE := 0.13
 const HELP_WIDE := 0.5
 const HELP_MOST := 1.0
@@ -40,12 +42,19 @@ const STEEP_SHARE := 0.75
 const STEEP_LEAST := -0.35
 const STEEP_MOST := 0.95
 # How often it's worked out whether one touches someone, in seconds of its flight, however long the frame was
-const TOUCHES := 0.008
+const TOUCHES := 0.006
+# One that comes closer is heard this long before it's closest, in seconds. That's when its sound is the loudest.
+const COMING := 0.55
+# Those that don't get this much closer aren't, in metres, and from which side it comes is how it was so long before, in seconds
+const CLOSER := 1.5
+const BEFORE := 0.15
+# How exactly it's worked out when one is closest, in seconds
+const CLOSEST_STEP := 0.02
 # How it turns, in radians a second
 const TURNS := Vector3(9.0, 0.0, 6.0)
 # The dots that show where it would go, how far apart they are in seconds, and how much smaller the last ones are
-const DOTS := 14
-const DOTS_EVERY := 0.075
+const DOTS := 24
+const DOTS_EVERY := 0.06
 const DOTS_SIZE := 0.026
 const DOTS_SMALLER := 0.5
 # The ring around where it would land, how much bigger it is around the feet of someone, and how far above the ground, in metres
@@ -63,6 +72,8 @@ class Flying:
 	var time := -SnowballRules.WIND_UP
 	var ends: SnowballLanding
 	var ball: MeshInstance3D
+	# Whether it was heard coming, or never will be
+	var is_heard := false
 
 	func way() -> Vector3: return velocity + Vector3.DOWN * SnowballRules.GRAVITY * maxf(0.0, time)
 
@@ -188,6 +199,8 @@ func update(seconds: float, mine: String, targets: Dictionary) -> void:
 	for one: Flying in _flying.duplicate():
 		var before := one.time
 		one.time += seconds
+		var me: Avatar = targets.get(mine)
+		if me and one.id != mine and not one.is_heard: _listen_for(one, me.animal.position)
 		if one.time < 0.0: continue
 		if before < 0.0: thrown.emit(one.from)
 		if one.id == mine:
@@ -204,6 +217,30 @@ func update(seconds: float, mine: String, targets: Dictionary) -> void:
 		one.ball.visible = true
 		one.ball.position = SnowballRules.flight_at(one.from, one.velocity, one.time)
 		one.ball.rotation = TURNS * one.time
+
+
+# When one is closest to a spot from `since` on, in seconds after it left the paw
+static func closest_to(spot: Vector3, from: Vector3, velocity: Vector3, since: float, until: float) -> float:
+	var closest := since
+	var least := INF
+	var time := since
+	while time <= until:
+		var away := SnowballRules.flight_at(from, velocity, time).distance_to(spot)
+		if away < least:
+			least = away
+			closest = time
+		time += CLOSEST_STEP
+	return closest
+
+
+func _listen_for(one: Flying, ears: Vector3) -> void:
+	var since := maxf(0.0, one.time)
+	var closest := closest_to(ears, one.from, one.velocity, since, one.ends.time)
+	if closest - one.time > COMING: return
+	one.is_heard = true
+	var there := SnowballRules.flight_at(one.from, one.velocity, closest)
+	if SnowballRules.flight_at(one.from, one.velocity, since).distance_to(ears) - there.distance_to(ears) < CLOSER: return
+	coming.emit(there, SnowballRules.flight_at(one.from, one.velocity, maxf(0.0, closest - BEFORE)), COMING - (closest - one.time))
 
 
 # The id of whom it touched since `time`, or nothing

@@ -4,10 +4,13 @@ extends RefCounted
 # `update` hears the rest from what everyone does. Feet are `at`, a Vector3, and `ground` is what `Footing.felt_at` says: 'grass',
 # 'dirt', 'sand', 'wetSand', 'snow', 'wood', 'stone', 'puddle', or nothing on cloth.
 
-# From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, and of a torch
+# From how far away sounds can be heard, in metres: of steps, of whatever else someone does, of a big splash, of a snowball that
+# lands, which is up to 27 metres from whoever threw it, of one that flies past, and of a torch
 const STEPS := 13.0
 const USUAL := 18.0
 const SPLASH := 28.0
+const SNOWBALL := 45.0
+const PASSING := 8.0
 const TORCH := 7.0
 # How loud someone's own steps are next to those of others, as they hear them all the time
 const OWN := 0.75
@@ -43,11 +46,7 @@ const BELL_APART := 0.3
 const BELL_SHAKEN := 0.13
 # What there is to hear of a snowball
 const SNOW_SOUNDS := {
-	&"scoop": [[&"snow", 0.8, 0.95]],
-	&"press": [[&"snow", 0.5, 1.3]],
-	&"throw": [[&"clothes", 0.9, 1.3]],
-	&"breaks": [[&"snow", 1.0, 0.75]],
-	&"hits": [[&"snow", 1.2, 0.8], [&"landing", 0.5, 1.3]],
+	&"scoop": &"snow_scoop", &"press": &"snow_press", &"throw": &"snow_throw", &"breaks": &"snow_breaks", &"hits": &"snow_hits",
 }
 # A piece is put down on a board, on another one, or falls into its place
 const PIECES := { &"put": [0.4, 2.1], &"takes": [0.6, 1.7], &"falls": [0.45, 2.6] }
@@ -98,7 +97,11 @@ func jump_in(at: Vector3, depth: float, strength: float) -> void:
 
 # Someone's paws in the snow, a ball that leaves them, and one that breaks apart, on something or on someone: see SNOW_SOUNDS
 func snow(at: Vector3, what: StringName) -> void:
-	for one: Array in SNOW_SOUNDS[what]: Sounds.play_at(one[0], at, USUAL, one[1], one[2])
+	Sounds.play_at(SNOW_SOUNDS[what], at, SNOWBALL if what == &"breaks" or what == &"hits" else USUAL)
+
+# Someone else's snowball comes `from` somewhere, and is `closest` in a moment. The first `skip` seconds of it are over.
+func comes(closest: Vector3, from: Vector3, skip: float) -> void:
+	Sounds.play_from(&"snow_comes", from, Sounds.fading(Sounds.the().ears.position.distance_to(closest), PASSING), 1.0, skip)
 
 # On a board: 'put', 'takes' or 'falls'
 func piece(at: Vector3, how: StringName) -> void: Sounds.play_at(&"wood", at, STEPS, PIECES[how][0], PIECES[how][1])

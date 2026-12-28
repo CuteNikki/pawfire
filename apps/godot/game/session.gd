@@ -34,11 +34,11 @@ signal flying_wanted(on: bool)
 const ERRORS := {
 	full = "The camp is full right now. Try again in a bit.",
 	gone = CampCalls.NO_SUCH_CAMP,
-	blocked = "The owner of this camp doesn't let you in.",
+	blocked = "Those who look after this camp don't let you in.",
 	guest = "This camp is only for players with an account. Sign in to join.",
 	banned = "You can't play right now.",
-	kicked = "The owner sent you out of the camp. You can come back, if you leave the others in peace.",
-	sent_out = "A moderator sent you out. You can come back, if you leave the others in peace.",
+	kicked = "The owner or a camp moderator sent you out of the camp. You can come back, if you leave the others in peace.",
+	sent_out = "A game moderator sent you out. You can come back, if you leave the others in peace.",
 	elsewhere = "You're playing in another tab or on another device. Press Play to go on here.",
 	unreachable = "Can't reach the camp. Check your connection and try again.",
 }
@@ -130,8 +130,8 @@ var bars := {}
 # For those who look after the game: whether nobody sees them, whether they fly, and how many reports are open
 var ghost := { hidden = false, flying = false }
 var reports := 0
-# What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "appoint" or
-# "report", id, name }, or { about: "measure", target: { player } or { report }, measure, name, reason? }
+# What the player is asked once more before it's done about someone: { about: "block", "send-out", "keep-out", "camp-moderator",
+# "game-moderator" or "report", id, name }, or { about: "measure", target: { player } or { report }, measure, name, reason? }
 var asking := {}
 # Their party, and those who want them in theirs
 var party := {}
@@ -159,6 +159,7 @@ var friend_calls: FriendCalls
 var party_calls: PartyCalls
 var moderation: ModerationCalls
 var camp_calls: CampCalls
+var camp_team: CampTeamCalls
 var voices: VoiceCalls
 
 var connection: Connection
@@ -192,6 +193,7 @@ func _init(its_storage := Storage.new(), origin := ServerAddress.origin) -> void
 	party_calls = PartyCalls.new(self)
 	moderation = ModerationCalls.new(self)
 	camp_calls = CampCalls.new(self)
+	camp_team = CampTeamCalls.new(self)
 	voices = VoiceCalls.new(self)
 	lobby = Lobby.new(self)
 	var first := accounts.first_state()
@@ -511,16 +513,24 @@ func apply(event: Dictionary, arrived := ServerClock.here()) -> void:
 			if event.type == "rule": chat.add_done(event.id, "set %s to %s" % [event.rule, Commands.rule_text(event.value)])
 		"role":
 			if event.get("isNew"):
-				var news := "You help to look after the game now. Look under Menu > Moderation, or interact with someone"
-				chat.add_line("", news if event.role else "You don't look after the game anymore", "news")
+				var news := "You are a game moderator now, and look after the whole game, at every camp. Look under Menu > Game moderation, or interact with someone"
+				chat.add_line("", news if event.role else "You aren't a game moderator anymore", "news")
 			change_player(one, { role = event.role })
 			if event.id == you: update({ account_role = event.role if event.role else "" })
 			if camp and event.has("mayChange"): update({ camp = camp.merged({ mayChange = event.mayChange }, true) })
+		"camp-moderator":
+			if event.id != null: change_player(players.get(event.id, {}), { isCampModerator = event.on })
+			# Only who it is about hears what the camp is called
+			if event.has("camp"): chat.add_line("", ("You are a camp moderator of %s now, and only there. Look under Menu > Camp, or interact with someone" if event.on else "You aren't a camp moderator of %s anymore") % event.camp, "news")
+		"game-moderator":
+			var news := "{name} is a game moderator now, picked by %s" if event.on else "{name} isn't a game moderator anymore, removed by %s"
+			if event.on and my_role() == "developer": news += ". Not right? Remove them under Menu > Game moderation > Tools"
+			chat.add_about(chat.who_is("", event.name, event.look), news % event.by, "news")
 		"ghost": update({ ghost = { hidden = event.hidden, flying = event.flying } })
 		"bars": update({ bars = event.bars })
 		"reports":
 			update({ reports = int(event.open) })
-			if event.news: chat.add_about(chat.who_is("", event.news.by, event.news.look), "{name} reported %s. Look under Menu > Moderation" % event.news.name, "news")
+			if event.news: chat.add_about(chat.who_is("", event.news.by, event.news.look), "{name} reported %s. Look under Menu > Game moderation" % event.news.name, "news")
 		"announcement": chat.add_line("Pawfire", event.text, "news")
 		"correct":
 			last_pose = Pose.from(event.pose).to_message()
@@ -633,6 +643,9 @@ func myself() -> Dictionary: return players.get(you, {})
 func my_role() -> String:
 	var role: Variant = myself().get("role", account_role)
 	return role if role else ""
+
+# What someone is at this camp, see CampTeam. The player themselves, if nobody else is meant.
+func camp_rank(id := you) -> String: return CampTeam.rank_of(players.get(id, {}))
 
 # The time of day in hours, what the weather is and which season it is, for everyone there. Only while at a camp.
 func hour() -> float: return CampTime.hour_at(camp.time, now())

@@ -17,7 +17,9 @@ const WHISKERS: Array[String] = ["none", "short", "long", "curly", "droopy", "do
 const NECKWEAR: Array[String] = ["none", "collar", "bandana", "scarf", "bow"]
 const CLOTHS: Array[String] = ["cherry", "pumpkin", "sun", "pine", "lagoon", "denim", "plum", "petal", "chalk", "coal"]
 const CLOTH_PATTERNS: Array[String] = ["plain", "stripes", "dots"]
-const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom"]
+const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom", "party", "crown", "witch", "antennae", "sprout", "ribbon"]
+# Worn together with any hat
+const GLASSES: Array[String] = ["none", "round", "square", "hearts", "stars", "shades"]
 const CLOTHES: Array[String] = ["none", "shirt", "sweater", "raincoat", "overalls"]
 const LIGHTS: Array[String] = ["lantern", "torch"]
 
@@ -49,6 +51,8 @@ const OPTIONS := {
 	hatColor = CLOTHS,
 	hatPattern = CLOTH_PATTERNS,
 	hatMark = CLOTHS,
+	glasses = GLASSES,
+	glassesColor = CLOTHS,
 	clothes = CLOTHES,
 	clothesColor = CLOTHS,
 	clothesPattern = CLOTH_PATTERNS,
@@ -86,6 +90,20 @@ const HAT_COLORS := {
 	flowers = { hatColor = "petal", hatPattern = "plain", hatMark = "chalk" },
 	frog = { hatColor = "pine", hatPattern = "plain", hatMark = "chalk" },
 	mushroom = { hatColor = "cherry", hatPattern = "plain", hatMark = "chalk" },
+	party = { hatColor = "lagoon", hatPattern = "plain", hatMark = "sun" },
+	crown = { hatColor = "sun", hatPattern = "plain", hatMark = "cherry" },
+	witch = { hatColor = "plum", hatPattern = "plain", hatMark = "coal" },
+	antennae = { hatColor = "coal", hatPattern = "plain", hatMark = "sun" },
+	sprout = { hatColor = "pine", hatPattern = "plain", hatMark = "chalk" },
+	ribbon = { hatColor = "petal", hatPattern = "plain", hatMark = "cherry" },
+}
+const GLASSES_COLORS := {
+	none = {},
+	round = { glassesColor = "coal" },
+	square = { glassesColor = "cherry" },
+	hearts = { glassesColor = "petal" },
+	stars = { glassesColor = "sun" },
+	shades = { glassesColor = "coal" },
 }
 const CLOTHES_COLORS := {
 	none = {},
@@ -130,15 +148,36 @@ const EMOTE_SECONDS := {
 	hug = 4.2,
 }
 
-# Reads a look someone sent or saved, or returns an empty one if any part of it isn't one of the options
-static func parse_look(value: Variant) -> Dictionary:
+# What came later. Looks from before then, and games and servers from before then, don't have it.
+const LATER := { glasses = "none", glassesColor = "coal" }
+# Servers from before these ignore every look with one, so nobody could join them. This can go once there are none of those.
+const NEW_HATS: Array[String] = ["party", "crown", "witch", "antennae", "sprout", "ribbon"]
+
+# A look that another version of the game made, as far as this one knows it: without a hat that only comes later, and with what
+# there wasn't yet. Everything that a server says goes through this, see `read_looks`.
+static func known_look(value: Dictionary) -> Dictionary:
 	var look := {}
-	if not value is Dictionary: return look
 	for part: String in OPTIONS:
 		var picked: Variant = value.get(part)
-		if not (picked is String and picked in OPTIONS[part]): return {}
-		look[part] = picked
+		look[part] = picked if picked is String and picked in OPTIONS[part] else LATER.get(part, OPTIONS[part][0])
 	return look
+
+# Has every look in what a server says be one that can be drawn
+static func read_looks(said: Variant) -> void:
+	if said is Array: for one: Variant in said: read_looks(one)
+	if not said is Dictionary: return
+	for key: Variant in said:
+		if key is String and key == "look" and said[key] is Dictionary: said[key] = known_look(said[key])
+		else: read_looks(said[key])
+
+# Reads a look someone sent or saved, or returns an empty one if it isn't one. What a newer game made only lacks what isn't known here.
+static func parse_look(value: Variant) -> Dictionary:
+	if not value is Dictionary: return {}
+	for part: String in OPTIONS: if not value.get(part, LATER.get(part)) is String: return {}
+	return known_look(value)
+
+# The look as a server from before the NEW_HATS knows it
+static func older_look(look: Dictionary) -> Dictionary: return look.merged({ hat = "none" }, true) if look.hat in NEW_HATS else look
 
 # Whether two cats look just the same
 static func is_same_look(a: Dictionary, b: Dictionary) -> bool:
@@ -194,6 +233,7 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	var hat_kind: String = "none" if random.call() < 0.4 else pick.call(HATS)
 	var clothes_kind: String = "none" if random.call() < 0.4 else pick.call(CLOTHES)
 	var eyes: String = pick.call(EYES)
+	var glasses: String = "none" if random.call() < 0.75 else pick.call(GLASSES)
 	var look := {}
 	look.species = pick.call(SPECIES)
 	look.coat = coat
@@ -221,6 +261,9 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	look.hatMark = hat[2]
 	# Every other one as it looks best
 	if random.call() < 0.5: look.merge(HAT_COLORS[hat_kind], true)
+	look.glasses = glasses
+	look.glassesColor = pick.call(CLOTHS)
+	if random.call() < 0.5: look.merge(GLASSES_COLORS[glasses], true)
 	look.clothes = clothes_kind
 	look.clothesColor = clothes[0]
 	look.clothesPattern = clothes[1]

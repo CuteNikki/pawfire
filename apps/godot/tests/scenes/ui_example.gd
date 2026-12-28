@@ -24,7 +24,7 @@ static func say_line(key: int, from: String, title: String, text: String, tone :
 	var state := UiState.the
 	var who := {}
 	for id: String in state.players: if state.players[id].name == from: who = { name = from, player = id, look = state.players[id].look }
-	return { key = key, from = who, who = {}, title = title, parts = Mentions.split(text, state.players.values()), tone = tone }
+	return { key = key, at = Time.get_ticks_msec(), from = who, who = {}, title = title, parts = Mentions.split(text, state.players.values()), tone = tone }
 
 func fill(account: String, phase: String) -> void:
 	var state := UiState.the
@@ -60,10 +60,10 @@ func fill(account: String, phase: String) -> void:
 		&"phase": &"playing", &"you": "p1",
 		&"camp": { about = camp("RRTTVV", "Shot's camp", { tags = ["chill"] }), mayChange = true, sky = CampSky.open_sky(now, CampTime.calendar()) },
 		&"players": {
-			p1 = { name = "Shot", look = ginger, isOwner = true, role = "developer" if account == "signed-in" else null },
-			p2 = { name = "Biscuit", look = fox, isOwner = false, role = null },
-			p3 = { name = "Mochi", look = bun, isOwner = false, role = "moderator" },
-			p4 = { name = "Juniper with a long name", look = bear, isOwner = false, role = null },
+			p1 = { name = "Shot", look = ginger, isOwner = true, isCampModerator = false, role = "developer" if account == "signed-in" else null },
+			p2 = { name = "Biscuit", look = fox, isOwner = false, isCampModerator = true, role = null },
+			p3 = { name = "Mochi", look = bun, isOwner = false, isCampModerator = false, role = "moderator" },
+			p4 = { name = "Juniper with a long name", look = bear, isOwner = false, isCampModerator = false, role = null },
 		},
 		&"pings": { p1 = 24, p2 = 61, p3 = 180, p4 = 420 },
 	})
@@ -75,10 +75,10 @@ func fill(account: String, phase: String) -> void:
 		say_line(1, "Mochi", "", "Hello everyone! Who wants to go fishing?"),
 		say_line(2, "Mochi", "", "The dock by the lighthouse is free"),
 		say_line(3, "Biscuit", "", "Me! Wait for me @Mochi"),
-		{ key = 4, from = {}, who = { name = "Juniper with a long name", player = "p4", look = bear }, title = "", parts = Mentions.with_name("{name} joined", "Juniper with a long name"), tone = "joined" },
+		{ key = 4, at = Time.get_ticks_msec(), from = {}, who = { name = "Juniper with a long name", player = "p4", look = bear }, title = "", parts = Mentions.with_name("{name} joined", "Juniper with a long name"), tone = "joined" },
 		say_line(5, "Mochi", "whispers to you", "I found a goldfish", "whisper"),
 		say_line(6, "Biscuit", "to the party", "Shall we make some food later?", "party"),
-		{ key = 7, from = {}, who = {}, title = "", parts = [{ text = "Nobody here and no friend of yours has that name", mention = false }], tone = "error" },
+		{ key = 7, at = Time.get_ticks_msec(), from = {}, who = {}, title = "", parts = [{ text = "Nobody here and no friend of yours has that name", mention = false }], tone = "error" },
 	] })
 
 func join(target: Dictionary) -> void:
@@ -97,7 +97,7 @@ func say(text: String) -> void:
 func emote(name: String, move_name := "") -> void: print("asked: emote ", name, " ", move_name)
 func read_own_camp() -> Variant:
 	var now := CampTime.calendar()
-	return { camp = camp("RRTTVV", "Shot's camp", { isPublic = false }), sky = CampSky.open_sky(now, now), now = now }
+	return { camp = camp("RRTTVV", "Shot's camp", { isPublic = false }), sky = CampSky.open_sky(now, now), now = now, hasTeam = true }
 func change_own_camp(details: Dictionary, events: Array) -> bool:
 	print("asked: change own camp ", details, events)
 	return true
@@ -110,7 +110,49 @@ func change_details(details: Dictionary) -> void:
 func change_sky(event: Dictionary) -> void:
 	print("asked: change sky ", event)
 	UiState.the.change({ &"camp": UiState.the.camp.merged({ sky = CampSky.change_sky(UiState.the.camp.sky, event, now(), CampTime.calendar()) }, true) })
-func read_kept_out() -> Variant: return [{ id = "k1", name = "Grumble", look = bear, isGuest = true }]
+func read_camp_moderators(_camp: String) -> Variant: return [{ id = "c1", name = "Biscuit", look = fox }, { id = "c2", name = "Clover", look = bun }]
+func drop_camp_moderator(id: String, name: String, its_camp: String) -> void: print("asked: drop camp moderator ", id, " ", name, " of ", its_camp)
+func pick_camp_moderator(_player: String, name: String) -> void: print("asked: make camp moderator ", name)
+func pick_game_moderator(_player: String, name: String, typed: String) -> void: print("asked: make game moderator ", name, ", typed ", typed)
+func read_camp_history(_camp: String, before: String) -> Dictionary:
+	var at := CampTime.calendar()
+	var me := { name = "Shot", look = ginger }
+	var biscuit := { name = "Biscuit", look = fox }
+	var events := [
+		{ action = "edit", by = biscuit, whom = null, edits = [{ what = "name", before = "Cozy corner", after = "Shot's camp" }, { what = "tags", before = [], after = ["chill", "fishing"] }, { what = "weather", before = "clear", after = "storm" }] },
+		{ action = "keep-out", by = biscuit, whom = { name = "Grumble", look = bear, isGuest = true }, edits = [] },
+		{ action = "pick-camp-moderator", by = me, whom = { name = "Biscuit", look = fox, isGuest = false }, edits = [] },
+		{ action = "edit", by = me, whom = null, edits = [{ what = "isPublic", before = false, after = true }, { what = "size", before = 6.0, after = 12.0 }, { what = "zone", before = null, after = "America/New_York" }, { what = "seasonDays", before = 7.0, after = null }] },
+		{ action = "let-in", by = me, whom = { name = "Juniper with a long name", look = bear, isGuest = false }, edits = [] },
+		{ action = "drop-camp-moderator", by = me, whom = { name = "Someone", look = null, isGuest = false }, edits = [] },
+	]
+	return _page(events, at, before)
+# As many of them as `HISTORY` says in the environment, to see what a long one costs
+static func _page(events: Array, at: float, before: String) -> Dictionary:
+	const PAGE := 50
+	var pages := maxi(OS.get_environment("HISTORY").to_int(), 1)
+	var page := before.to_int() / 1000 + 1 if before else 0
+	var all := []
+	for i in PAGE if pages > 1 else events.size(): all.append(events[i % events.size()].merged({ id = "%d" % (page * 1000 + i), at = at - (page * PAGE + i) * 5400000.0 }))
+	var is_more := page + 1 < pages
+	return { events = all, more = is_more, next = "%d" % (page * 1000 + PAGE - 1) if is_more else null }
+func read_staff_history(kind: String, name: String, before: String) -> Dictionary:
+	if name == "nobody": return { events = [], next = null }
+	var grumble := { name = "Grumble", look = bear, isGuest = true }
+	var mochi := { name = "Mochi", look = bun, isGuest = false }
+	var nothing := { measure = null, until = null, whom = null, reason = null, note = "", camp = null, edits = [] }
+	var events := [
+		{ action = "measure", by = "Mochi", measure = "chat", until = CampTime.calendar() + 86400000.0, whom = grumble, reason = "insults", note = "Shouts at everyone" },
+		{ action = "pick-game-moderator", by = "Shot", whom = mochi },
+		{ action = "look-into", by = "Mochi", whom = grumble, camp = "Everyone's camp" },
+		{ action = "report", by = "Mochi", whom = grumble, reason = "spam", note = "", camp = "Everyone's camp" },
+		{ action = "lift", by = "Shot", measure = "voice", whom = { name = "Juniper with a long name", look = bear, isGuest = false }, reason = "voice", note = "" },
+		{ action = "unseen", by = "Mochi", camp = "Shot's camp" },
+		{ action = "announce", by = "Shot", note = "The game restarts in 5 minutes" },
+		{ action = "edit", by = "Shot", edits = [{ what = "season", before = "fall", after = "winter" }, { what = "timeCycle", before = true, after = false }] },
+	].map(func(one: Dictionary) -> Dictionary: return nothing.merged(one, true))
+	return _page(events if not kind else events.filter(func(one: Dictionary) -> bool: return one.measure != null) if kind == "players" else events.slice(1, 4), CampTime.calendar(), before)
+func read_kept_out(_camp: String) -> Variant: return [{ id = "k1", name = "Grumble", look = bear, isGuest = true }]
 func read_public_parties() -> Variant: return [{ id = "o1", name = "Mochi", look = bun, size = 3 }]
 func whereabouts() -> Dictionary:
 	var turn := Time.get_ticks_msec() / 4000.0
@@ -126,6 +168,9 @@ func read_moderation() -> Dictionary:
 			{ player = "p1", name = "Shot", look = ginger, role = "developer", isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
 			{ player = "p3", name = "Mochi", look = bun, role = "moderator", isGuest = false, camp = { name = "Shot's camp" }, bars = {} },
 			{ player = "p9", name = "Grumble", look = bear, role = null, isGuest = true, camp = { name = "Everyone's camp" }, bars = { chat = {} } },
+			{ player = "p2", name = "Biscuit", look = fox, role = null, isGuest = false, camp = { name = "Shot's camp" }, bars = {}, since = at - 4e9 },
+			{ player = "p8", name = "biscuit", look = bun, role = null, isGuest = false, camp = { name = "Mochi's camp" }, bars = {}, since = at - 1e8 },
+			{ player = "p4", name = "Juniper with a long name", look = bear, role = null, isGuest = false, camp = { name = "Shot's camp" }, bars = {}, since = at - 5e8 },
 		],
 		measures = [
 			{ id = "m1", measure = "chat", name = "Grumble", look = bear, isGuest = true, by = "Shot", at = at, until = at + 86400000.0, liftedBy = null, isOn = true, reason = "insults", note = "" },

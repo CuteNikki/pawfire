@@ -10,7 +10,7 @@ const STAYS := ", and stays that way"
 const NO_PARTY := "You aren't in a party. /party create starts one"
 const FAILED := "That didn't work. Try again in a moment."
 # The commands that are about someone at the camp
-const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "goto", "bring", "moderate"]
+const WITH_NAME: Array[String] = ["whisper", "mute", "unmute", "block", "report", "camp-moderator", "goto", "bring", "moderate"]
 
 static func tell(text: String, tone := "") -> void: Ui.game.add_line("", text, tone)
 
@@ -24,7 +24,7 @@ static func circle() -> Dictionary:
 	for one: Dictionary in friends.get("friends", []): if not one.player and one.isOnline: elsewhere.append({ id = one.id, name = one.name, friend = one.id })
 	return Commands.NOBODY.merged({
 		friends = friends.get("friends", []), asking = friends.get("asking", []), blocked = friends.get("blocked", []), elsewhere = elsewhere,
-		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), inMenu = state.is_in_menu(),
+		invites = state.party_invites, party = state.party_others(), isPublic = state.party.get("isPublic", false), staff = state.my_role(), owns = state.camp_rank() == CampTeam.OWNER, inMenu = state.is_in_menu(),
 		role = "" if not state.party else "leader" if state.party.leader == state.party.you else "member",
 	}, true)
 
@@ -64,7 +64,7 @@ static func pick_reader() -> void:
 # --- Commands
 
 static func show_help() -> void:
-	for command in Commands.commands_for(UiState.the.my_role(), UiState.the.is_in_menu()):
+	for command in Commands.commands_for(UiState.the.my_role(), UiState.the.is_in_menu(), UiState.the.camp_rank() == CampTeam.OWNER):
 		var is_shorter: bool = command.short and command.short.length() < command.name.length()
 		Ui.game.add_line(Commands.usage_of(command), "%s. Short: /%s" % [command.about, command.short] if is_shorter else command.about)
 
@@ -83,13 +83,13 @@ static func _show_party() -> void:
 	for one: Dictionary in state.party.get("members", []):
 		Ui.game.add_about(one.id, one.name, "{name}: %s%s" % ["You" if one.id == state.party.you else Status.of_member(one), ", leads the party" if one.id == state.party.leader else ""])
 
-# Whether the player can change the camp. Tells them if they can't.
-static func _may_change() -> bool:
-	if UiState.the.camp.get("mayChange", false): return true
-	tell("Only the camp's owner can change that" if UiState.the.about().get("code") else "Only owners can, at camps of their own", "error")
+# Whether the player can change the camp, or only its sky, which camp moderators can as well. Tells them if they can't.
+static func _may_change(is_sky := false) -> bool:
+	if UiState.the.camp.get("mayChange", false) or is_sky and UiState.the.camp_rank(): return true
+	tell((ChatInput.ONLY_TEAM if is_sky else ChatInput.ONLY_OWNER) if UiState.the.about().get("code") else "Only owners can, at camps of their own", "error")
 	return false
 
-static func _ask_sky(change: Dictionary) -> void: if _may_change(): Ui.game.change_sky(change)
+static func _ask_sky(change: Dictionary) -> void: if _may_change(true): Ui.game.change_sky(change)
 
 # What time it is, or another one for everyone. Weather, seasons and rules are the same.
 static func set_time(change: Dictionary) -> void:
@@ -222,6 +222,9 @@ static func _do(asked: Dictionary) -> void:
 		"goto": Ui.game.go_to(asked.to.id)
 		"bring": Ui.game.bring(asked.to.id)
 		"report": state.change({ &"asking": { about = "report", id = asked.to.id, name = asked.to.name } })
+		"camp-moderator":
+			var is_helping := state.camp_rank(asked.to.id) == CampTeam.CAMP_MODERATOR
+			state.change({ &"asking": { about = "drop-camp-moderator" if is_helping else "camp-moderator", id = asked.to.id, name = asked.to.name } })
 		"moderate": state.change({ &"asking": { about = "measure", target = { player = asked.to.id }, measure = "warn", name = asked.to.name } })
 
 # Writes to the party, or has everything go there from now on if there's nothing to write yet

@@ -52,6 +52,12 @@ const BOAT := {
 	posts = { x = 1.45, z = 0.98, radius = 0.085 },
 	bench = { half = 1.1, z = -0.5, depth = 0.2, height = 0.42 },
 }
+## How round the hull of the boat is: the power of how much of the way up to the keel is left.
+const HULL_ROUND := 0.75
+## How much higher than what it lies on the top of boards and of straw is, and the bundle at the top of the straw.
+const BOARDS := 0.085
+const STRAW := 0.15
+const TIP := { radius = 0.34, high = 0.43 }
 
 ## Between which posts there are benches.
 const ROUND_SIDES: Array[float] = [1 * PI / 3, 2 * PI / 3, 3 * PI / 3, 4 * PI / 3, 5 * PI / 3]
@@ -152,6 +158,30 @@ static func roof_over(shape: int, x: float, z: float, margin := 0.0) -> float:
 	var falls: StringName = roof.falls
 	if _outward(falls, half + margin, depth + margin, x, z) > 1: return INF
 	return roof.ridge - (roof.ridge - roof.eaves) * minf(1, _outward(falls, half, depth, x, z))
+
+
+## How high the top of a roof is at a spot, as seen from its middle, which is where people stand on it.
+static func top_at(shape: int, x: float, z: float) -> float:
+	var roof: Dictionary = KINDS[shape].roof
+	match NAMES[shape]:
+		&'mushroom':
+			# Half of a ball, pressed flat
+			var from: float = roof.eaves + 0.12
+			return from + (MUSHROOM.top - from) * sqrt(maxf(0, 1 - (x * x + z * z) / (roof.half * roof.half)))
+		&'boat': return _hull_top(x, z)
+	var bottom: float = roof.ridge - (roof.ridge - roof.eaves) * minf(1, _outward(roof.falls, roof.half, roof.depth, x, z))
+	if shape != NAMES.find(&'round'): return bottom + BOARDS
+	return maxf(bottom + STRAW, roof.ridge + TIP.high * (1 - Exact.hypot(x, z) / TIP.radius))
+
+
+static func _hull_top(x: float, z: float) -> float:
+	var roof: Dictionary = BOAT.roof
+	var along := absf(clampf(x / roof.half, -1, 1))
+	var wide: float = roof.depth * pow(maxf(0, 1 - pow(along, 2.6)), 0.6)
+	var side: float = roof.eaves - along * along * 0.1
+	var keel: float = roof.ridge - along * along * along * 0.42
+	var across := minf(1, absf(z) / wide) if wide else 1.0
+	return side + (keel - side) * pow(1 - across * across, HULL_ROUND / 2)
 
 
 static func _reaches(area: Dictionary, is_round: bool, x: float, z: float) -> bool:

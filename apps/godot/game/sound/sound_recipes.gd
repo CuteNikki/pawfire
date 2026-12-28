@@ -6,7 +6,9 @@ const NATURE := &"nature"
 const WORLD := &"world"
 const MENUS := &"menus"
 const MESSAGES := &"messages"
-const GROUPS: Array[StringName] = [NATURE, WORLD, MENUS, MESSAGES]
+# See `Music`
+const MUSIC := &"music"
+const GROUPS: Array[StringName] = [NATURE, WORLD, MENUS, MESSAGES, MUSIC]
 
 # For each sound:
 #   group: whose volume it has
@@ -103,6 +105,13 @@ const ALL: Dictionary[StringName, Dictionary] = {
 	# quieter there as soon as it's too much.
 	strike = { group = NATURE, level = 1.1, varies = 0.06 },
 	thunder = { group = NATURE, level = 0.9, varies = 0.1 },
+	# Snowballs
+	snow_scoop = { group = WORLD, level = 0.3, varies = 0.08 },
+	snow_press = { group = WORLD, level = 0.3, varies = 0.08 },
+	snow_throw = { group = WORLD, level = 0.1, varies = 0.08 },
+	snow_breaks = { group = WORLD, level = 0.38, varies = 0.08 },
+	snow_hits = { group = WORLD, level = 0.46, varies = 0.08 },
+	snow_comes = { group = WORLD, level = 0.26, varies = 0.08 },
 }
 
 # Sounds that players can turn off by themselves, whatever their group's volume is. Those in two of them go with either one.
@@ -114,7 +123,10 @@ const KINDS: Dictionary[StringName, Array] = {
 	&"river": [&"river"],
 	&"birds": [&"bird", &"gull", &"owl", &"wings"],
 	&"insects": [&"bee", &"crickets", &"grasshopper"],
-	&"steps": [&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone", &"jump", &"landing"],
+	&"steps": [
+		&"grass", &"dirt", &"sand", &"wet_sand", &"snow", &"tent_floor", &"wood", &"stone", &"jump", &"landing", &"snow_scoop",
+		&"snow_press", &"snow_throw", &"snow_breaks", &"snow_hits", &"snow_comes",
+	],
 	&"bell": [&"bell"],
 	&"plants": [&"rustle"],
 	&"water": [

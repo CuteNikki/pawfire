@@ -83,6 +83,9 @@ func _initialize() -> void:
 		made.joints = part(from.joints).to_int32_array()
 		made.weights = part(from.weights).to_float32_array()
 		for i in made.weights.size(): made.weights[i] = roundf(made.weights[i] * 255.0) / 255.0
+		for by: String in from.under:
+			made.under[by] = made.index if from.under[by].index[1] == from.index[1] else part(from.under[by].index).to_int32_array()
+			made.under_corners[by] = PackedInt32Array(from.under[by].corners)
 		corners += made.positions.size()
 		ResourceSaver.save(made, OUT + name + ".res", ResourceSaver.FLAG_COMPRESS)
 	info.erase("meshes")

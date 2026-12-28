@@ -313,6 +313,8 @@ var _jumped := 0
 var _usual_speed := 0.0
 ## Seconds since the look last changed, for a little bounce.
 var _bounce := 10.0
+## The name of its hat, as it sits on this animal.
+var _hat := "none"
 ## How far its clothes keep the bell from its chest, in metres.
 var _padding := 0.0
 var _bell_x := 0.0
@@ -371,7 +373,9 @@ func set_look(to: Dictionary) -> void:
 	var covered := CharacterShapes.covers(look.hat)
 	_ears.under_hat = covered
 	_colors = Paints.of_coat(look)
+	_hat = CharacterShapes.hat_on(look)
 	_padding = CharacterShapes.info.thickness[look.clothes]
+	_make_room()
 	_set_paint()
 	_face.become(look, _colors)
 	_want_shapes()
@@ -448,6 +452,16 @@ func _become(species: String) -> void:
 	_right_shown = 0.0
 
 
+## Has clothes let its tail out, and a hat its ears.
+func _make_room() -> void:
+	_skeleton.set_bone_pose_position(TAIL, _skeleton.get_bone_rest(TAIL).origin + Vector3.FORWARD * float(CharacterShapes.info.tailOut[look.clothes]))
+	var room := CharacterShapes.ear_room(look)
+	var parts: int = CharacterShapes.species(look.species).ears.size()
+	for ear: int in [EARS, EARS + parts]:
+		_skeleton.set_bone_pose_position(ear, _skeleton.get_bone_rest(ear).origin + Vector3.DOWN * float(room.down))
+		_skeleton.set_bone_pose_scale(ear, Vector3.ONE * float(room.size))
+
+
 static func _vector(from: Array) -> Vector3: return Vector3(from[0], from[1], from[2])
 
 
@@ -469,6 +483,7 @@ func _set_paint() -> void:
 		[&"left_ear", _colors.spots if one_ear else _colors.ears], [&"right_ear", _colors.ears],
 		[&"cloth_color", Paints.CLOTHS[look.neckColor]], [&"cloth_mark", Paints.CLOTHS[look.neckMark]],
 		[&"hat_dye", Paints.CLOTHS[look.hatColor]], [&"hat_mark", Paints.CLOTHS[look.hatMark]],
+		[&"glasses_dye", Paints.CLOTHS[look.glassesColor]],
 		[&"clothes_dye", Paints.CLOTHS[look.clothesColor]], [&"clothes_mark", Paints.CLOTHS[look.clothesMark]],
 	]: _paint.set_shader_parameter(part[0], Paints.linear(part[1]))
 	_paint.set_shader_parameter(&"kind", kinds.find(kind))
@@ -704,7 +719,7 @@ func paw_spot(is_left := true) -> Vector3:
 ## around doesn't change which spot that is, so what sits there moves along.
 func head_top() -> Vector3:
 	var calm := (global_basis * _chest.basis).orthonormalized() * Basis.from_euler(Vector3(pose.nod, 0.0, pose.tilt), EULER_ORDER_XYZ)
-	return head_place() * CharacterShapes.on_head(calm.transposed() * Vector3.UP, look.hat)
+	return head_place() * CharacterShapes.on_head(calm.transposed() * Vector3.UP, _hat)
 
 
 ## A spot on top of its head, a little to the side that `from` is on.
@@ -713,7 +728,7 @@ func head_spot(from: Vector3) -> Vector3:
 	var way := from - place.origin
 	way.y = 0.0
 	way = (way.normalized() * PAT_SIDE + Vector3.UP).normalized()
-	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, look.hat)
+	return place * CharacterShapes.on_head(place.basis.orthonormalized().transposed() * way, _hat)
 
 
 ## Where its head ends in a direction from its middle, in the world.
@@ -1204,7 +1219,7 @@ func _float_up(state: State, seconds: float) -> void:
 	if _snores: _snores.update(asleep, self, state.view, seconds)
 	if not snow.is_on() and not snow.root: return
 	if not snow.root: add_child(snow.make())
-	snow.place(_head, CharacterShapes.on_head(Vector3.UP, look.hat))
+	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat))
 
 
 func _notification(what: int) -> void:

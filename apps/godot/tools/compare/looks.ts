@@ -18,7 +18,7 @@ const broken = () => {
 const parsed = [old, { ...old, cheeks: 'blush', neckColor: 'cherry' }, { ...old, floatie: 'sun' }, ...JUNK, ...Array.from({ length: 200 }, broken)]
   // As it's sent, where what's undefined isn't there at all
   .map((value) => JSON.parse(JSON.stringify(value ?? null)))
-  .map((value) => ({ value, look: shared.parseLook(value), saved: shared.parseSavedLook(value) }));
+  .map((value) => ({ value, look: shared.parseLook(value), saved: shared.parseSavedLook(value), known: typeof value === 'object' && value && !Array.isArray(value) ? shared.knownLook(value) : null }));
 
 const lyings = [null, ...shared.EMOTES, ...shared.LYING].map((emote) => [emote, shared.lieDown(emote as any), shared.isLying(emote as any), shared.isLasting(emote as any)]);
 const catches = Array.from({ length: 300 }, (_, seed) => {
@@ -97,7 +97,7 @@ const flights = aims.flatMap(({ from, to, aim }) => aim ? [0.1, 0.5, 1.3].map((s
 
 await write('looks', { randomLooks, parsed, lyings, catches, collections, added, collectionsRead, saves, savesRead, snacks, codes, camps, privacy, texts, aims, flights,
   constants: {
-    EMOTES: shared.EMOTES, EMOTE_SECONDS: shared.EMOTE_SECONDS, SPECIES_COATS: shared.SPECIES_COATS, HAT_COLORS: shared.HAT_COLORS, CLOTHES_COLORS: shared.CLOTHES_COLORS,
+    EMOTES: shared.EMOTES, EMOTE_SECONDS: shared.EMOTE_SECONDS, SPECIES_COATS: shared.SPECIES_COATS, HAT_COLORS: shared.HAT_COLORS, GLASSES_COLORS: shared.GLASSES_COLORS, CLOTHES_COLORS: shared.CLOTHES_COLORS,
     CATCH_INFO: Object.fromEntries(Object.entries(shared.CATCH_INFO).map(([kind, info]) => [kind, { rare: false, ...info }])), FINDS: shared.FINDS, TABLES: shared.TABLES, TABLE: shared.TABLE, EVERYONES_CAMP: shared.EVERYONES_CAMP, LIMITS: shared.LIMITS, REASONS: shared.REASONS,
     BAN_HOURS: shared.BAN_HOURS, MEASURES: shared.MEASURES, GAME_NAMES: shared.GAME_NAMES, DANCE_MOVES: shared.DANCE_MOVES, HOLIDAYS: Object.fromEntries(shared.SEASONS.map((season) => [season, shared.natureOf(season)])),
   } });

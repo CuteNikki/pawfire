@@ -5,13 +5,15 @@ const { Accounts } = await import(`${source}/accounts/accounts.ts`);
 const { FriendStore } = await import(`${source}/friends/friend-store.ts`);
 const { CampStore } = await import(`${source}/camps/camp-store.ts`);
 const { ModerationStore } = await import(`${source}/moderation/moderation-store.ts`);
+const { CampHistory } = await import(`${source}/camps/camp-history.ts`);
 const { Doors } = await import(`${source}/moderation/kept-out.ts`);
-const { parsePrivacy, newCode, isBan } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
+const { parsePrivacy, newCode, isBan, STAFF_ACTIONS } = await import(`${process.env.PAWFIRE}/packages/shared/src/index.ts`);
 
 const newId = () => Bun.randomUUIDv7();
 const accounts = new Map<string, any>();
 const sessions = new Map<string, string>();
 let friends: any[] = [], blocks: any[] = [], mutes: any[] = [], camps: any[] = [], measures: any[] = [], reports: any[] = [], keptOut: any[] = [];
+let campModerators: any[] = [], campEvents: any[] = [], deeds: any[] = [];
 const nameOf = (id: string) => accounts.get(id)?.save?.name || 'Someone';
 const lookOf = (id: string) => accounts.get(id)?.save?.look ?? null;
 const isPair = (one: any, a: string, b: string) => (one.by === a && one.to === b) || (one.by === b && one.to === a);
@@ -19,7 +21,7 @@ const isPair = (one: any, a: string, b: string) => (one.by === a && one.to === b
 Object.assign(Accounts.prototype, {
   async signIn({ id: discordId, name }: any) {
     let account = [...accounts.values()].find((one) => one.discordId === discordId);
-    if (!account) accounts.set((account = { id: newId(), revision: 0, save: null, discordId, privacy: {}, isModerator: false }).id, account);
+    if (!account) accounts.set((account = { id: newId(), revision: 0, save: null, discordId, privacy: {}, isModerator: false, since: Date.now() }).id, account);
     account.name = name;
     const token = newId();
     sessions.set(token, account.id);
@@ -110,14 +112,30 @@ Object.assign(FriendStore.prototype, {
   async nameOf(account: string) { return nameOf(account); },
 });
 
+const withTeam = (camp: any) => camp ? { ...camp, campModerators: campModerators.filter((one) => one.camp === camp.id).map((one) => one.account) } : null;
 Object.assign(CampStore.prototype, {
   async everyonesSky() { return null; },
   async saveEveryonesSky() {},
-  async byCode(code: string) { return camps.find((one) => one.about.code === code) ?? null; },
-  async byOwner(account: string) { return camps.find((one) => one.owner === account) ?? null; },
+  async byCode(code: string) { return withTeam(camps.find((one) => one.about.code === code)); },
+  async byOwner(account: string) { return withTeam(camps.find((one) => one.owner === account)); },
+  async campModerators(camp: string) {
+    return campModerators.filter((one) => one.camp === camp && accounts.has(one.account)).map(({ id, account }) => ({ id, account, name: nameOf(account), look: lookOf(account) }));
+  },
+  async addCampModerator(this: any, camp: string, account: string, most: number) {
+    const there = campModerators.filter((one) => one.camp === camp);
+    if (there.some((one) => one.account === account)) return 'there';
+    if (there.length >= most) return 'full';
+    campModerators.push({ id: newId(), camp, account });
+    return 'added';
+  },
+  async removeCampModerator(camp: string, account: string) {
+    const before = campModerators.length;
+    campModerators = campModerators.filter((one) => one.camp !== camp || one.account !== account);
+    return campModerators.length < before;
+  },
   async create(this: any, owner: string, details: any, sky: any) {
     if (await this.byOwner(owner)) return null;
-    const camp = { id: newId(), owner, about: { ...details, code: newCode() }, sky };
+    const camp = { id: newId(), owner, about: { ...details, code: newCode() }, sky, campModerators: [] };
     camps.push(camp);
     return camp;
   },
@@ -127,13 +145,30 @@ Object.assign(CampStore.prototype, {
   },
 });
 
+Object.assign(CampHistory.prototype, {
+  async add(camp: string, { action, by, about, edits = [] }: any) {
+    const last = campEvents[0];
+    const isGoingOn = action === 'edit' && last?.camp === camp && last.action === 'edit' && last.account === by;
+    if (isGoingOn) last.edits = [...last.edits, ...edits];
+    else campEvents.unshift({ id: newId(), camp, at: Date.now(), action, account: by, about, edits });
+  },
+  async list(camp: string, before: string | null) {
+    const found = campEvents.filter((one) => one.camp === camp && (!before || one.id < before)).map(({ id, at, action, account, about, edits }) => ({
+      id, at, action, edits, by: { name: nameOf(account), look: lookOf(account) },
+      whom: about ? (about.account ? { name: nameOf(about.account), look: lookOf(about.account), isGuest: false } : { name: about.name, look: about.look, isGuest: true }) : null,
+    }));
+    return { events: found.slice(0, 50), more: found.length > 50 };
+  },
+  async clean() {},
+});
+
 const isOn = (one: any) => isBan(one.measure) && !one.liftedBy && (!one.until || one.until > new Date());
 const open = () => reports.filter((one) => !one.isHandled);
 Object.assign(ModerationStore.prototype, {
   async clean() {},
   async bans() { return measures.filter(isOn); },
   async add(taken: any) { measures.unshift({ ...taken, liftedBy: null }); },
-  async lift(id: string, by: string) { for (const one of measures) if (one.id === id) one.liftedBy ??= by; },
+  async lift(id: string, by: string) { for (const one of measures) if (one.id === id) one.liftedBy ??= (one.liftedAt = Date.now(), by); },
   async measures() {
     return measures.map((one) => {
       const { id, measure, name, look, reason, note, by, at, until, discordId, liftedBy } = one;
@@ -152,10 +187,34 @@ Object.assign(ModerationStore.prototype, {
     return open().map(({ whom, ...one }) => ({ ...one, name: whom.name, look: whom.look, isGuest: whom.discordId === null, whom, before: 0, sound: null }));
   },
   async reported(id: string) { return open().find((one) => one.id === id) ?? null; },
-  async handle(id: string) { for (const one of reports) if (one.id === id) one.isHandled = true; },
-  async isModerator(discordId: string) { return [...accounts.values()].some((one) => one.discordId === discordId && one.isModerator); },
-  async moderators() { return [...accounts.values()].filter((one) => one.isModerator).map(({ id }) => ({ id, name: nameOf(id), look: lookOf(id) })); },
-  async setModerator(id: string, on: boolean) { accounts.get(id).isModerator = on; },
+  async handle(id: string, by: string) { for (const one of reports) if (one.id === id) Object.assign(one, { isHandled: true, handledBy: by, handledAt: Date.now() }); },
+  async addDeed({ action, by, whom = null, note = '', camp = null, edits = [] }: any) {
+    deeds.push({ id: newId(), at: Date.now(), action, by: by.name, whom: whom && { ...whom, isGuest: false }, note, camp, edits });
+  },
+  async history(kind: keyof typeof STAFF_ACTIONS | null, search: string) {
+    const nothing = { measure: null, until: null, whom: null, reason: null, note: '', camp: null, edits: [] };
+    const whom = ({ name, look, discordId }: any) => ({ name, look, isGuest: discordId === null });
+    const about = (one: any) => ({ ...nothing, measure: one.measure, until: one.until?.getTime() ?? null, whom: whom(one), reason: one.reason, note: one.note });
+    const all = [
+      ...measures.map((one) => ({ ...about(one), id: one.id, at: one.at.getTime(), action: 'measure', by: one.by })),
+      ...measures.filter((one) => one.liftedAt).map((one) => ({ ...about(one), id: `${one.id}-lift`, at: one.liftedAt, action: 'lift', by: one.liftedBy })),
+      ...reports.filter((one) => one.isHandled).map((one) => ({ ...nothing, id: one.id, at: one.handledAt, action: 'report', by: one.handledBy, whom: whom(one.whom), reason: one.reason, note: one.note, camp: one.camp })),
+      ...deeds.map((one) => ({ ...nothing, ...one })),
+    ];
+    const actions: readonly string[] | null = kind && STAFF_ACTIONS[kind];
+    const named = (name = '') => name.toLowerCase().includes(search.toLowerCase());
+    return { events: all.filter((one) => (!actions || actions.includes(one.action)) && (named(one.by) || named(one.whom?.name))).sort((a, b) => b.at - a.at).slice(0, 50), next: null };
+  },
+  async sinceWhen(ids: string[]) { return new Map(ids.map((id) => [id, accounts.get(id)?.since])); },
+  async whoIs(id: string) { return { name: nameOf(id), look: lookOf(id) }; },
+  async isGameModerator(discordId: string) { return [...accounts.values()].some((one) => one.discordId === discordId && one.isModerator); },
+  async gameModerators() { return [...accounts.values()].filter((one) => one.isModerator).map(({ id }) => ({ id, name: nameOf(id), look: lookOf(id) })); },
+  async setGameModerator(id: string, on: boolean) {
+    const account = accounts.get(id);
+    const changes = !!account.isModerator !== on;
+    account.isModerator = on;
+    return changes;
+  },
   async nameOf(id: string) { return nameOf(id); },
 });
 

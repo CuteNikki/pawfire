@@ -19,7 +19,7 @@ const OFTEN: Array[StringName] = [&"players", &"chat"]
 # What the interface changes by itself
 const PICKED: Array[StringName] = [&"error", &"asking", &"whisper_to", &"to_party", &"chat_opened"]
 # What there is to know about someone in the interface
-const SHOWN: Array[String] = ["name", "look", "isOwner", "role"]
+const SHOWN: Array[String] = ["name", "look", "isOwner", "isCampModerator", "role"]
 
 var session: Session
 # Which of OFTEN are still to be copied
