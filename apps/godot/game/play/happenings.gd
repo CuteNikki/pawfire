@@ -168,6 +168,12 @@ func show(kind: StringName, see: Callable) -> void:
 	else: _shows.erase(kind)
 	_due.clear()
 
+# Nobody does anything about these anymore
+func stop(kinds: Array[StringName]) -> void:
+	var goes_on := func(one: Variant) -> bool: return one.kind not in kinds
+	_recent = _recent.filter(goes_on)
+	for id: String in _reactions: if not _reactions[id].all(goes_on): _reactions[id] = _reactions[id].filter(goes_on)
+
 func forget(id: String) -> void:
 	_due.erase(id)
 	_reactions.erase(id)

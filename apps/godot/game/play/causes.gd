@@ -2,7 +2,8 @@ class_name Causes
 extends RefCounted
 # Finds what `Happenings` need to know: birds that take off, who arrives, the weather, lightning, ghosts, fireworks and all that.
 # Only what is the same for everyone: what the server said, what it's like at the camp, and where things are by the server's clock.
-# Nothing here is up to what the player sees, as they may have picked another sky for themselves.
+# Nothing here is up to what the player sees, as they may have picked another sky for themselves. Only those who switched animals off
+# don't see anyone react to one.
 
 # How often it looks around, in seconds
 const LOOKS := 0.2
@@ -18,6 +19,8 @@ const FIREWORKS_SEEN := 0.4
 # It takes a rocket so many turns to be seen, and there's one in one of those before that
 const ROCKETS_AFTER := 2
 const ROCKETS_BACK := 6
+# What animals do
+const ANIMALS: Array[StringName] = [&"bird", &"butterfly"]
 
 var happenings: Happenings
 var wildlife: Wildlife
@@ -57,17 +60,18 @@ func update(seconds: float, now: float, decorations: Decorations) -> void:
 	_owed = 0.0
 	wildlife.update(decorations)
 	_change_weather(now)
-	for one in wildlife.scared(_people, now / 1000.0): _fly_up(one)
+	if wildlife.are_shown(): for one in wildlife.scared(_people, now / 1000.0): _fly_up(one)
+	else: happenings.stop(ANIMALS)
 	var is_clear := _camp.is_clear()
 	happenings.show(&"ghost", _find_ghost if wildlife.ghosts else Callable())
-	happenings.show(&"butterfly", _find_butterfly)
+	happenings.show(&"butterfly", _find_butterfly if wildlife.are_shown() else Callable())
 	happenings.show(&"fireworks", _find_rocket if _camp.season == "newyear" and _camp.dark > FIREWORKS_SEEN and is_clear else Callable())
 	happenings.show(&"aurora", _find_aurora if _camp.aurora > AURORA_SEEN and is_clear else Callable())
 	surroundings.follow(happenings)
 
 
 func _fly_up(one: Wildlife.Flight) -> void:
-	var find := func(_who: Avatar) -> Variant: return one.place(wildlife.are_shown())
+	var find := func(_who: Avatar) -> Variant: return one.place()
 	happenings.happen(&"bird", one.key, one.since, find, _people, one.from)
 
 
