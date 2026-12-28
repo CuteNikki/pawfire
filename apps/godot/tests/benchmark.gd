@@ -113,7 +113,7 @@ func report() -> void:
 	is_true("computer: main thread 50% busy, 1.2 threads' work in all, 20% of the computer with all other programs; 900 MB of RAM; graphics card with all other programs 40% busy, 61 °C" in told, "how busy the computer is")
 	is_true(_says(_report([_scene("Rain", [40.0, 40.0]), _scene("Sun", smooth)]), "in 1 of 2 scenes, least of all in \"Rain\""), "a slow scene")
 	is_true(_says(_report([_scene("Rain", smooth + smooth + smooth + smooth + smooth + [60.0])]), "stutters in \"Rain\""), "one that stutters")
-	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "for up to 240 ms at the beginning of \"Rain\""), "a change that takes long")
+	is_true(_says(_report([_scene("Rain", smooth, { arriving = { slowest = 240.0, hitches = [], hitch_count = 1 } })]), "once, for 240 ms at the beginning of \"Rain\""), "a change that takes long")
 	is_true(not "How the whole run went" in told, "nothing about the whole run")
 	is_true("computer: 8 threads, 8 GB or more, mouse, https\n" in told and "engine began after 900 ms" in told, "a browser")
 	var program := _report([_scene("Rain", smooth, { computer = { memory = 900.0, used = 11264.0, room = 31719.0 } })])

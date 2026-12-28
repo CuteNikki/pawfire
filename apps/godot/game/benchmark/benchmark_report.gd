@@ -130,7 +130,7 @@ static func _add_stops(report: Dictionary, found: Array[String]) -> void:
 	changes = changes.filter(func(change: Array) -> bool: return change[1] >= STOPS)
 	if not changes: return
 	var longest: Array = changes.reduce(func(a: Array, b: Array) -> Array: return b if b[1] > a[1] else a)
-	found.append("The game stops for a moment when a lot changes at once: %s, for up to %d ms at the beginning of %s." % ["%d times" % changes.size() if changes.size() > 1 else "once", roundi(longest[1]), longest[0]])
+	found.append("The game stops for a moment when a lot changes at once: %s %d ms at the beginning of %s." % ["%d times, for up to" % changes.size() if changes.size() > 1 else "once, for", roundi(longest[1]), longest[0]])
 
 static func _compare_ends(scenes: Array, found: Array[String]) -> void:
 	if scenes.size() < 2 or scenes[-1].name != scenes[0].name + BenchmarkScenes.AGAIN: return
