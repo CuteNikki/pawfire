@@ -130,7 +130,7 @@ const FACE_COLORS := {
 	foxmask = { faceColor = "cherry" },
 	eyepatch = { faceColor = "coal" },
 	snorkel = { faceColor = "lagoon" },
-	plaster = { faceColor = "pumpkin" },
+	plaster = { faceColor = "petal" },
 	blossom = { faceColor = "petal" },
 	bandit = { faceColor = "cherry" },
 }
@@ -270,6 +270,25 @@ static func parse_saved_look(value: Variant) -> Dictionary:
 	if had_whiskers: look.cheeks = "blush"
 	return parse_look(look)
 
+# What there's no room for next to something on the face: whatever covers the eyes goes without glasses, and brims are in the way
+const NO_ROOM := {
+	eyepatch = { glasses = true, hats = [] },
+	snorkel = { glasses = true, hats = ["straw", "mushroom", "witch", "bucket", "headphones", "earmuffs"] },
+	bandit = { glasses = true, hats = [] },
+	foxmask = { glasses = false, hats = ["straw", "mushroom", "witch", "bucket"] },
+}
+
+# Takes off what a look has no room for, but keeps what was just put on: that of `kept`, which is "face", "glasses" or "hat"
+static func fitting(look: Dictionary, kept := "face") -> Dictionary:
+	var room: Dictionary = NO_ROOM.get(look.face, {})
+	var no_glasses: bool = room.get("glasses", false) and look.glasses != "none"
+	var no_hat: bool = look.hat in room.get("hats", [])
+	if no_glasses and kept == "glasses" or no_hat and kept == "hat": return look.merged({ face = "none" }, true)
+	var off := {}
+	if no_glasses: off.glasses = "none"
+	if no_hat: off.hat = "none"
+	return look.merged(off, true)
+
 # A surprise, with a pattern that can be told from the coat. `random` gives a number from 0 up to 1.
 static func random_look(random: Callable = randf) -> Dictionary:
 	var pick := func(options: Array) -> String: return options[floori(random.call() * options.size())]
@@ -337,7 +356,7 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	look.floatie = pick.call(CLOTHS)
 	look.light = pick.call(LIGHTS)
 	look.lightColor = pick.call(CLOTHS)
-	return look
+	return fitting(look)
 
 # An emote is its name, or null for none
 static func is_emote(value: Variant) -> bool: return value is String and EMOTE_SECONDS.has(value)
