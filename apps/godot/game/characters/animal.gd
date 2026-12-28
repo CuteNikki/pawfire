@@ -132,6 +132,8 @@ const PAT_SIDE := 0.9
 const PAT_SECONDS := 0.25
 ## How long after it should let go of a head it can still go on because of being patted back, in seconds.
 const NEARLY_DONE := 0.1
+## For how long after it began it still finds out where that head is, in seconds.
+const SETTLES := 0.3
 ## From how far apart on two paws come from different sides, in radians.
 const ANOTHER_WAY := 0.3
 ## How it turns to what has its attention, in radians: how much of the way its chest goes along, and how far at most, also
@@ -863,14 +865,15 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
 		_pat_room = room
 		_pat_began = whom.position - position
-	if _pats_well and (is_new or (is_mutual and not _pats_each_other)):
-		_pats_each_other = is_mutual
+	# Those who just arrived are seen getting there for a moment longer
+	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other)):
+		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
 		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
 		var higher := whom.position.y - position.y
 		# Both come half of the way
-		if is_mutual: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher)) / 2.0
+		if _pats_each_other: _pat_steps_to = (far - Pats.apart_from_each_other(whom._hat, _hat, higher)) / 2.0
 		else: _pat_steps_to = far - Pats.apart(angle, whom.emote == &"sit", whom._hat, _hat, higher)
-		if is_mutual: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher)
+		if _pats_each_other: _pat_on = Pats.spot_on_each_other(_pat_side < 0, whom._hat, _hat, higher)
 		else: _pat_on = Pats.spot_on(angle, whom.emote == &"sit", whom._hat, _hat, higher)
 		_pat_steps_to = clampf(_pat_steps_to, -Pats.STEPS, minf(_pat_room, Pats.STEPS))
 		if is_new:

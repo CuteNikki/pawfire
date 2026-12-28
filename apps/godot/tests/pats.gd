@@ -22,7 +22,7 @@ const HEAD_JUMP := 0.037
 # When one of them does something else in the middle of it: how fast that one runs, in m/s, and how far a body and a paw get in a frame
 const RUNS := 4.0
 const BODY_JUMP := 0.045
-const RUSHES := 0.09
+const RUSHES := 0.1
 # How far apart their heads stay while it pats, in metres
 const AIR := 0.01
 # How far they can be in each other for a moment while one of them only begins to pat back
