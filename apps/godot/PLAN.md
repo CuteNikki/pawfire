@@ -36,4 +36,10 @@ Each one ends with something to play and compare next to Pawfire.
 - The browser version has to load more than Pawfire, which has 10 MB: measure again now that the old test is out.
 - Voice: only those close by may get it. Done for Linux, on Windows with our own build of the plugin until its next release after v0.4.0 has NodotProject/godot-livekit#34 (merged 2026-12-27). No way for consoles yet.
 - Signing in with the program (`game/net/program_sign_in.gd`) needs the routes on Pawfire's branch `program-sign-in` on the live server.
-- Everything new in Pawfire has to come here too until this one takes over.
+- This one takes over on the web as well, without a beta before (decided 2026-12-28). New things only come here, the first Pawfire only gets fixes and what both need to play together. Before that:
+  1. A real iPhone runs all of it well: a full camp, the keyboard, voice, half an hour.
+  2. The first start is short enough, with an empty cache, and as little as possible has to be loaded before one can play.
+  3. A crowd is as smooth as in the first Pawfire on the same computer.
+  4. Friends, parties, reports and what moderators do were tried by people.
+  5. What players have in their browser comes along: characters, catches, accounts, camp and volumes by themselves, settings and keys through `OldSettings`. Done.
+  6. The first Pawfire stays ready to go back to for a while.
