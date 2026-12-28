@@ -22,6 +22,11 @@ type Levels = Record<number, number>;
 const LEVELS: Levels = Object.fromEntries((process.env.LEVELS ?? '0.001,0.003,0.008').split(',').map((error, level) => [level, Number(error)]));
 /** The same for what's made of many small things, where half a millimetre more doesn't show. */
 const LEVELS_OF_SMALL: Levels = { ...LEVELS, 0: 0.0015 };
+/** Cloth is smooth, and shows it less than a face does. A coat has so many parts that each has to do with fewer. */
+const LEVELS_OF_CLOTHES: Levels = { 0: 0.0013, 1: 0.004, 2: 0.0095 };
+const LEVELS_OF_COATS: Levels = { 0: 0.0015, 1: 0.0045, 2: 0.012 };
+/** How deep what's sewn on has to be inside of the cloth to be left out, in metres. */
+const SEWN_IN = 0.004;
 /** How deep something has to be inside of something else to be left out, in metres. */
 const DEEP = 0.012;
 
@@ -234,8 +239,10 @@ for (const kind of SPECIES) {
 const dressed = (look: object, ...pieces: string[]) => any.parts({ ...plain, species: 'cat', ...look }).filter(({ piece }: any) => pieces.includes(piece));
 for (const kind of CLOTHES) {
   if (kind === 'none') continue;
-  // Clothes are solid shapes, with a body and arms in them
-  await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP);
+  // Clothes are solid shapes, with a body and arms in them, and what's sewn on goes on below them
+  const { body, arm } = wardrobe.coveredBy(kind) as { body: Field; arm?: Field };
+  const hides: Hides = (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP || (piece === 7 ? arm! : body)(...spot) < -SEWN_IN;
+  await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), hides, {}, kind === 'raincoat' ? LEVELS_OF_COATS : LEVELS_OF_CLOTHES);
 }
 /** What the shape of a hat is called that fits an animal. */
 const hatFile = (hat: string, kind: string) => {
