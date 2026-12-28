@@ -76,6 +76,9 @@ func _aim() -> void:
 	(_wall.mesh as QuadMesh).size = Vector2(high * cell.x / cell.y, high) * further
 	_wall.position = Vector3(middle.x, middle.y, -BEHIND)
 
+# Nothing is drawn while the window is minimized, so whatever was taken then would stay empty
+static func can_take() -> bool: return DisplayServer.window_can_draw()
+
 func has(name: String) -> bool: return _kept.has(name)
 
 func of(name: String) -> Texture2D:
