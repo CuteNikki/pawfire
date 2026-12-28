@@ -87,11 +87,13 @@ function make(kind: Exclude<Glasses, 'none'>) {
         pieces.push(piece(thinLine(wire([from, from.clone().lerp(to, 0.5), to], thick * 0.6), 1), 'own', CREAM));
       }
     }
-    // Along the side of the head and into the fur, before anyone behind them would see it end
+    // Along the side of the head and around it, to a thicker end that's bent down and holds on to the fur
     const outermost = around.reduce((best, at) => (at.x * side > best.x * side ? at : best));
     inner.push(place(edge(kind === 'hearts' ? TURN * 0.8 : PI * 0.96)));
-    const temple = [outermost, spot(side, 60, -3, 0.021), spot(side, 72, -2, 0.009), spot(side, 82, -1, -0.018)];
-    pieces.push(piece(wire(temple, WIRE * 0.85), 'plain'));
+    const bend = [spot(side, 98, 3, 0.008), spot(side, 109, 1, 0.008)];
+    const temple = [outermost, spot(side, 60, -2, 0.019), spot(side, 78, 1, 0.01), ...bend];
+    const end = [...bend, spot(side, 117, -7, 0.008), spot(side, 120, -17, 0.006)];
+    pieces.push(piece(wire(temple, WIRE * 0.85), 'plain'), piece(wire(end, WIRE * 1.35), 'plain'));
   }
   const [right, left] = inner as [THREE.Vector3, THREE.Vector3];
   const over = right.clone().lerp(left, 0.5);
