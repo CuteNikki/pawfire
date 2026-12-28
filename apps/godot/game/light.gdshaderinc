@@ -30,7 +30,9 @@ global uniform vec4 fire_at;
 global uniform vec4 fire_light;
 global uniform vec4 lamp_at;
 global uniform vec4 lamp_light;
-// All others, two pixels for each: the same as above
+// Which way the table is turned that this lamp stands on, as its cosine and sine, or 0 for one that stands on none
+global uniform vec2 lamp_table;
+// All others, three pixels for each: the same as above
 global uniform sampler2D lamps : filter_nearest, repeat_disable;
 global uniform int lamp_count;
 // How far away the fine shadows of the sun end and the coarse ones begin, and over how many metres before that they change, see
@@ -145,6 +147,33 @@ vec3 of_lamp(vec4 at, vec4 light, vec3 normal) {
 	return light.rgb * window * window / max(pow(far, light.a), 0.01) * towards;
 }
 
+// A table is so close to its own lantern that its shadow is a soft one, which Godot has none of. It's worked out from where the way to the
+// lamp goes through its top and its benches: how far they are to each side of its middle, with the middle of a bench last, and how
+// high up, in metres. Then where the light is, seen from the foot of the table, how soft a shadow is right there and further below, and how
+// much light is gone in it.
+const vec4 TABLE_TOP = vec4(0.46, 0.42, 0.0, 0.5);
+const vec4 TABLE_BENCH = vec4(0.44, 0.14, 0.72, 0.24);
+const vec3 TABLE_LAMP = vec3(0.2, 1.0, 0.0);
+const vec2 TABLE_SOFT = vec2(0.02, 0.42);
+const float TABLE_SHADE = 0.72;
+float behind(vec4 board, vec3 at) {
+	float below = board.w - at.y;
+	if (below < 0.03) return 0.0;
+	vec3 through = mix(TABLE_LAMP, at, (TABLE_LAMP.y - board.w) / (TABLE_LAMP.y - at.y));
+	vec2 past = abs(vec2(through.x, abs(through.z) - board.z)) - board.xy;
+	float far = length(max(past, 0.0)) + min(max(past.x, past.y), 0.0);
+	float soft = TABLE_SOFT.x + TABLE_SOFT.y * below;
+	return 1.0 - smoothstep(-soft, soft, far);
+}
+float past_table(vec4 lamp, vec2 turned) {
+	if (turned == vec2(0.0)) return 1.0;
+	vec3 at = stands_at - lamp.xyz;
+	at = vec3(at.x * turned.x - at.z * turned.y, at.y, at.x * turned.y + at.z * turned.x) + TABLE_LAMP;
+	float top = behind(TABLE_TOP, at);
+	float bench = behind(TABLE_BENCH, at);
+	return 1.0 - TABLE_SHADE * (1.0 - (1.0 - top) * (1.0 - bench));
+}
+
 // What there is to see for this much light, without any haze
 vec3 seen(vec3 light) {
 	vec3 color = paint * light + glow;
@@ -172,10 +201,13 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 	if (studio == 2) return shown(screen(STUDIO_SHAPE));
 	vec3 light = mix(air_below, air_above, normal.y * 0.5 + 0.5);
 	light += sun_light * sun_tone(dot(normal, sun_way), is_sun ? attenuation : 1.0);
-	for (int i = 0; i < lamp_count; i++) light += of_lamp(texelFetch(lamps, ivec2(i * 2, 0), 0), texelFetch(lamps, ivec2(i * 2 + 1, 0), 0), normal);
+	for (int i = 0; i < lamp_count; i++) {
+		vec4 at = texelFetch(lamps, ivec2(i * 3, 0), 0);
+		light += of_lamp(at, texelFetch(lamps, ivec2(i * 3 + 1, 0), 0), normal) * past_table(at, texelFetch(lamps, ivec2(i * 3 + 2, 0), 0).xy);
+	}
 #ifdef ONE_ROUND
 	// The two with shadows as well, but without those
-	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal);
+	light += of_lamp(fire_at, fire_light, normal) + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table);
 #endif
 	if (is_sun) return in_haze(seen(light));
 	if (color.r > color.g) {
@@ -183,5 +215,5 @@ vec3 lit(vec3 view_normal, bool is_sun, vec3 color, float attenuation, mat4 inve
 		return added(light, light + fire * of_shadow(fire_at, attenuation, inverse_view[2].xyz));
 	}
 	light += of_lamp(fire_at, fire_light, normal);
-	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
+	return added(light, light + of_lamp(lamp_at, lamp_light, normal) * past_table(lamp_at, lamp_table) * of_shadow(lamp_at, attenuation, inverse_view[2].xyz));
 }
