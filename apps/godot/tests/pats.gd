@@ -21,6 +21,8 @@ const PAW_JUMP := 0.085
 const HEAD_JUMP := 0.037
 # When one of them does something else in the middle of it: how fast that one runs, in m/s, and how far a body and a paw get in a frame
 const RUNS := 4.0
+# How high above the ground whoever jumps is, in metres
+const HOP := 0.3
 const BODY_JUMP := 0.045
 const RUSHES := 0.1
 # How far apart their heads stay while it pats, in metres
@@ -73,7 +75,7 @@ func run() -> void:
 	_pat({ angle = Pats.SIDE, slow = true })
 	# The free paw, wherever there's room
 	for angle: float in [-Pats.SIDE, Pats.SIDE]: _pat({ angle = angle, lamp = true })
-	for what: StringName in [&"sits", &"lies", &"gets up", &"runs off", &"is left"]: for when: float in [0.5, 1.6]: _changes(what, when)
+	for what: StringName in [&"sits", &"lies", &"gets up", &"runs off", &"jumps", &"is left"]: for when: float in [0.5, 1.6]: _changes(what, when)
 	for hats: Array in [["none", "mushroom"], ["mushroom", "none"], ["witch", "straw"]]: for sits: bool in [false, true]: _new_hat(hats[0], hats[1], sits)
 	# And two who pat each other, at once or one after the other. Whoever does that later than this walks to a place of their own first.
 	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _each_other(late, hats, angle)
@@ -216,6 +218,10 @@ func _changes(what: StringName, when: float) -> void:
 				&"runs off":
 					one.stop_looping()
 					states[0].speed = RUNS
+				&"jumps":
+					one.stop_looping()
+					states[0].grounded = false
+					states[0].above = HOP
 				&"is left": states[1].speed = RUNS
 		one.position -= one.basis.z * states[0].speed * FRAME
 		other.position += other.basis.z * states[1].speed * FRAME
