@@ -337,7 +337,7 @@ export function LookEditor() {
           />
           <Choices
             label='Whiskers'
-            options={WHISKERS}
+            options={WHISKERS.filter((whiskers) => olderLook({ ...look, whiskers }).whiskers === whiskers)}
             names={WHISKER_NAMES}
             value={look.whiskers}
             onChange={(whiskers) => setLook({ whiskers })}

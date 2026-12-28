@@ -514,28 +514,29 @@ const clear = (color: string, amount: number) =>
     .padStart(2, '0')}`;
 
 /** Whiskers on one side of the face, 1 being its left. They start by the middle of the cheek, at 0, 0. */
-const WHISKER_LINES: Record<Whiskers, readonly (readonly [number, number, number, number, number, number])[]> = {
-  none: [],
-  // From where, by where, and to where
-  short: [
-    [-1, 2.5, 6, 4.1, 13, 5.8],
-    [-1, -2.5, 6, -4.1, 13, -5.8],
-  ],
-  long: [
-    [0, 4, 14, 9, 27, 9.5],
-    [1, 0, 15, 1.5, 29, -0.5],
-    [0, -4, 13, -7, 26, -11],
-  ],
-  curly: [
-    [0, 3, 18, 4, 18, 12],
-    [0, -3, 18, -5, 21, 2],
-  ],
-  droopy: [
-    [0, 3, 14, 6, 19, -5],
-    [-1, -2, 10, -2, 14, -13],
-  ],
-  dots: [],
-};
+const WHISKER_LINES: Partial<Record<Whiskers, readonly (readonly [number, number, number, number, number, number])[]>> =
+  {
+    none: [],
+    // From where, by where, and to where
+    short: [
+      [-1, 2.5, 6, 4.1, 13, 5.8],
+      [-1, -2.5, 6, -4.1, 13, -5.8],
+    ],
+    long: [
+      [0, 4, 14, 9, 27, 9.5],
+      [1, 0, 15, 1.5, 29, -0.5],
+      [0, -4, 13, -7, 26, -11],
+    ],
+    curly: [
+      [0, 3, 18, 4, 18, 12],
+      [0, -3, 18, -5, 21, 2],
+    ],
+    droopy: [
+      [0, 3, 14, 6, 19, -5],
+      [-1, -2, 10, -2, 14, -13],
+    ],
+    dots: [],
+  };
 
 function drawWhiskers(context: CanvasRenderingContext2D, whiskers: Whiskers, side: number, color: string) {
   const [x, y] = [side * 49, -23];
@@ -553,7 +554,7 @@ function drawWhiskers(context: CanvasRenderingContext2D, whiskers: Whiskers, sid
   context.strokeStyle = color;
   context.lineWidth = 1.7;
   context.beginPath();
-  for (const [fromX, fromY, byX, byY, toX, toY] of WHISKER_LINES[whiskers]) {
+  for (const [fromX, fromY, byX, byY, toX, toY] of WHISKER_LINES[whiskers] ?? []) {
     context.moveTo(x + side * fromX, y + fromY);
     context.quadraticCurveTo(x + side * byX, y + byY, x + side * toX, y + toY);
   }
@@ -809,7 +810,7 @@ function drawCoat(look: Look, colors: CoatColors, fineness: number) {
           oval(context, x + side * dx, y + dy, 1.15, 1.25, 'rgb(110 50 45 / 0.75)');
         }
       }
-      drawWhiskers(context, look.whiskers, side, lineOn(whiskersOn));
+      drawWhiskers(context, olderLook(look).whiskers, side, lineOn(whiskersOn));
     }
   });
 }
@@ -1107,7 +1108,7 @@ export class CatPaint {
     if (mouth === 'blep' && eyes === 'open' && SHOWS_TONGUE.has(look.mouth)) eyes = 'happy';
     const colors = coatColors(look);
     const aroundMouth = look.pattern === 'points' && !OWN_FACES.has(look.species) ? colors.eyes : colors.light;
-    // Newer brows and lashes are only drawn in the Godot game: here they look like what's closest
+    // Newer brows, lashes and whiskers are only drawn in the Godot game: here they look like what's closest
     uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, olderLook(look), lineOn(colors.eyes), fineness));
     uniforms.mouthMap.value = this.feature(mouth, () => drawMouth(mouth, look, lineOn(aroundMouth), fineness));
   }

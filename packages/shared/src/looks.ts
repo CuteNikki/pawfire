@@ -140,7 +140,21 @@ export const MORE_BLUSHES: readonly OwnColor[] = ['#f7a3b5', '#e0483f', '#f0b23c
 export const BLUSHES = namesOf(BLUSH_COLORS);
 export type Blush = (typeof BLUSHES)[number] | OwnColor;
 
-export const WHISKERS = ['none', 'short', 'long', 'curly', 'droopy', 'dots'] as const;
+export const WHISKERS = [
+  'none',
+  'short',
+  'long',
+  'curly',
+  'droopy',
+  'dots',
+  'wide',
+  'wavy',
+  'bent',
+  'single',
+  'bushy',
+  'moustache',
+  'walrus',
+] as const;
 export type Whiskers = (typeof WHISKERS)[number];
 
 export const NECKWEAR = ['none', 'collar', 'bandana', 'scarf', 'bow'] as const;
@@ -393,6 +407,15 @@ export function parseLook(value: unknown): Look | null {
  * list goes here. This can go once there are no such servers.
  */
 const OLDER: { [Part in keyof Look]?: Partial<Record<Look[Part], Look[Part]>> } = {
+  whiskers: {
+    wide: 'long',
+    wavy: 'curly',
+    bent: 'droopy',
+    single: 'short',
+    bushy: 'long',
+    moustache: 'curly',
+    walrus: 'droopy',
+  },
   lashes: { winged: 'short', curled: 'long', full: 'long', lower: 'none', doll: 'long' },
   brows: {
     thick: 'lines',
@@ -446,6 +469,7 @@ export function olderLook(look: Look): Look {
 export const LOOKS_VERSION = 4;
 export const FIRST_LOOKS = 1;
 const SINCE: { [Part in keyof Look]?: Partial<Record<Look[Part], number>> } = {
+  whiskers: { wide: 4, wavy: 4, bent: 4, single: 4, bushy: 4, moustache: 4, walrus: 4 },
   lashes: { winged: 4, curled: 4, full: 4, lower: 4, doll: 4 },
   brows: { thick: 4, bushy: 4, arched: 4, worried: 4, cross: 4, raised: 4, notched: 4, wavy: 4 },
   mouth: { fangs: 2, grin: 2, underbite: 2, blep: 2, wobbly: 2, pout: 2 },

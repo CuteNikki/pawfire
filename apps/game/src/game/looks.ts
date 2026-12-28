@@ -132,6 +132,13 @@ export const WHISKER_NAMES: Record<Whiskers, string> = {
   curly: 'Curly',
   droopy: 'Droopy',
   dots: 'Dots',
+  wide: 'Wide',
+  wavy: 'Wavy',
+  bent: 'Bent',
+  single: 'Single',
+  bushy: 'Bushy',
+  moustache: 'Moustache',
+  walrus: 'Walrus',
 };
 
 export const EYE_SHAPE_NAMES: Record<EyeShape, string> = {
