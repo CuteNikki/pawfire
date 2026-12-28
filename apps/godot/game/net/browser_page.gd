@@ -7,6 +7,9 @@ const BACKGROUND := 1000
 # How long to wait for shaders at most, in ms
 const SHADERS := 15_000
 
+# How many wait for shaders right now
+static var preparing := 0
+
 var window: JavaScriptObject
 # The browser forgets those that nobody holds on to
 var callbacks: Array[JavaScriptObject] = []
@@ -41,7 +44,9 @@ static func prepare_shaders(season: String, is_waiting := false, is_dark := true
 	var how := "first" if not FrameReport.arrived_after else "all" if is_waiting else "gently"
 	var until := Time.get_ticks_msec() + SHADERS
 	shaders.prepare(season, Settings.of(&"shadows") != &"off", Settings.picture_scale() != 1.0, Settings.is_phone(), is_dark, how)
+	preparing += 1
 	while shaders.areComing and Time.get_ticks_msec() < until: await Engine.get_main_loop().process_frame
+	preparing -= 1
 
 # How far the game is, from 0 to 1, for the page's loading screen
 static func show_progress(part: float) -> void:

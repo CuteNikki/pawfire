@@ -1,7 +1,8 @@
 class_name QualityKeeper
 extends Timer
 # Goes down through the levels of quality while the game doesn't run smoothly, as others come along or a phone gets hot, and up
-# again once it does (quality.ts). If less to draw doesn't help, something else is slow, and it goes back to how it was.
+# again once it does (quality.ts). If less to draw doesn't help, something else is slow, and it goes back to how it was. Moments in
+# which everything stops don't count: they come from making something new, which another quality would only do more of.
 
 # Fewer frames than this in a second don't feel smooth, and with a limit there are never quite as many as that
 const SMOOTH := 50.0
@@ -18,6 +19,8 @@ const MOST_PATIENCE := 640
 # How long it waits when less to draw doesn't help, in seconds, and twice as long the next time
 const LEAST_REST := 60
 const MOST_REST := 960
+# How many times as long as usual a frame takes when the game stopped for a moment
+const STOPS := 4.0
 
 # The level it never goes above, which has the lowest number
 var best := 0
@@ -34,6 +37,9 @@ var _is_raised := false
 var _resting := 0
 var _rest := LEAST_REST
 var _was_auto := false
+# How long each frame of the last second took, in ms, and when the last one was
+var _frames: PackedFloat32Array = []
+var _last := 0
 
 func _init() -> void:
 	autostart = true
@@ -43,7 +49,29 @@ static func frames_wanted() -> float:
 	var limit: StringName = Settings.of(&"frames")
 	return SMOOTH if limit == &"all" else minf(SMOOTH, float(String(limit)) * OF_LIMIT)
 
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	if _last: _frames.append((now - _last) / 1000.0)
+	_last = now
+
+# How many frames there are in a second while the game doesn't stop, from how long each of them took
+static func smoothness(frames: PackedFloat32Array) -> float:
+	if not frames: return 0.0
+	var sorted := frames.duplicate()
+	sorted.sort()
+	@warning_ignore("integer_division")
+	var longest := sorted[sorted.size() / 2] * STOPS
+	var count := 0
+	var took := 0.0
+	for frame in sorted:
+		if frame > longest: break
+		count += 1
+		took += frame
+	return count * 1000.0 / maxf(took, 0.001)
+
 func _look() -> void:
+	var frames := _frames.duplicate()
+	_frames.clear()
 	var is_auto: bool = Settings.of(&"auto_quality")
 	if is_auto and not _was_auto:
 		best = maxi(0, _level_of(Settings.usual))
@@ -51,11 +79,12 @@ func _look() -> void:
 		level = now if now >= 0 else best
 	_was_auto = is_auto
 	if not is_auto: return
-	if UiState.the.phase != &"playing" or not get_window().has_focus():
+	# While shaders are made the last change may not be there yet, and that takes time of its own
+	if not frames or UiState.the.phase != &"playing" or not get_window().has_focus() or BrowserPage.preparing:
 		_counts.clear()
 		_skips = SETTLES
 		return
-	var next := add(Engine.get_frames_per_second(), frames_wanted())
+	var next := add(smoothness(frames), frames_wanted())
 	if next >= 0: Settings.change(Settings.levels[next])
 
 static func _level_of(values: Dictionary) -> int:
