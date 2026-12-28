@@ -675,7 +675,9 @@ static func _holds_on(pose: Joints, time: float, _effort: float) -> void:
 	_brace(pose, time)
 	var up := Poses.smooth(0.0, 0.45, time)
 	_touch_head(pose, up * Poses.held(1.3, 4.0, time, 0.5), up, HAT)
-	pose.tilt = sin(time * 4.3 + 1.0) * 0.05
+	# Into its paw, which has less far to go then
+	pose.tilt = up * 0.17 + sin(time * 4.3 + 1.0) * 0.03
+	pose.chest_sway = up * -0.07
 	pose.left_arm_swing = -0.5
 
 

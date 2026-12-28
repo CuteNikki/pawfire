@@ -13,6 +13,8 @@ const THERE := 0.5
 # furthest from the head that it still touches, as below a wide brim, in metres
 const JUMP := 0.09
 const TOUCHES := 0.11
+# How deep the middle of an arm gets into the head on its way around it, in metres
+const ARM_IN := -0.015
 # How far below the middle of a head its chin is, as a direction, and how far ahead of the chest the middle of a paw is on a belly
 const CHIN := -0.6
 const BELLY := 0.09
@@ -61,6 +63,7 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 		var animal := _make(hat, action, style)
 		var state := _state(action, place)
 		var least := INF
+		var arm := INF
 		var most := 0.0
 		for i in int(LASTS / FRAME):
 			# The head turns all over, as for whoever looks at something
@@ -71,11 +74,13 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 				if (animal.pose.left_head if is_left else animal.pose.right_head) < THERE: continue
 				var out := _out_of_head(animal, is_left, hat)
 				least = minf(least, out)
+				arm = minf(arm, _arm_out_of_head(animal, is_left))
 				if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.98: most = maxf(most, out)
 		animal.free()
 		if least == INF: break
 		is_at_head = true
 		is_true(least >= OUTSIDE, "%s with %s: the middle of a paw is %.1f cm out of the head" % [what, hat, least * 100.0])
+		is_true(arm >= ARM_IN, "%s with %s: an arm is %.1f cm in the head" % [what, hat, arm * -100.0])
 		is_true(most <= TOUCHES, "%s with %s: a paw is %.1f cm away from the head" % [what, hat, most * 100.0])
 	if manner: is_true(is_at_head, "%s has paws at the head" % what)
 
@@ -225,3 +230,16 @@ func _paw(animal: Animal, is_left: bool) -> Vector3:
 func _out_of_head(animal: Animal, is_left: bool, hat: String) -> float:
 	var on := animal._head.affine_inverse() * (animal._chest * _paw(animal, is_left))
 	return on.length() - CharacterShapes.on_head(on.normalized(), hat).length()
+
+# The same for the closest spot of its arm between shoulder and wrist, without a hat, as brims are above it
+func _arm_out_of_head(animal: Animal, is_left: bool) -> float:
+	var turn := animal._left_turn if is_left else animal._right_turn
+	var paw := Vector3.DOWN * Animal.ARM_LENGTH * (1.0 + (animal._left_longer if is_left else animal._right_longer))
+	var elbow := Animal._elbow(paw, animal._left_bend if is_left else animal._right_bend)
+	var wrist := paw + (elbow - paw).normalized() * Animal.WRIST_TO_PAW
+	var least := INF
+	for i in range(3, 11):
+		var spot := (animal._left_at if is_left else animal._right_at) + turn * Animal._along_arm(elbow, wrist, i / 10.0)
+		var on := animal._head.affine_inverse() * (animal._chest * spot)
+		least = minf(least, on.length() - CharacterShapes.on_head(on.normalized(), "none").length())
+	return least

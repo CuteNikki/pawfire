@@ -24,7 +24,8 @@ const CHEST := 6
 const TAIL := 7
 const BELL := 11
 const STRETCH := 12
-const EARS := 16
+const LOWER_ARM := 16
+const EARS := 18
 
 const HIPS_AT := Vector3(0, 0.2, 0)
 const CHEST_AT := Vector3(0, 0.33, 0)
@@ -34,6 +35,7 @@ const LEG_AT := Vector3(0.1, 0.18, 0)
 const ARM_LENGTH := 0.2
 ## Where the paw begins.
 const WRIST := -0.12
+const WRIST_TO_PAW := ARM_LENGTH + WRIST
 const BELL_AT := Vector3(0, 0.475, 0.158)
 const BELL_MIDDLE := Vector3(0, -0.042, 0.016)
 const NECK := HEAD_AT - CHEST_AT
@@ -134,10 +136,15 @@ const AT_SIDE := Vector3(1.0, 0.0, 0.2)
 ## How far the middle of a paw stays away from what it touches, in metres.
 const PAW_OUT := 0.045
 ## How much longer an arm gets for its own head, as that's so big, and how far its shoulder moves out of the way, in metres.
-const HEAD_REACH := 1.9
+const HEAD_REACH := 1.1
 const HEAD_SHRUG := 0.06
 ## From this share of the way to its head on, a paw goes around it instead of through it.
 const HEAD_AROUND := 0.3
+## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
+## how often it moves out for that.
+const ARM_OUT := 0.036
+const ARM_SPOTS: Array[float] = [0.35, 0.5, 0.65, 0.8]
+const BEND_TRIES := 4
 const BAD_WEATHER: Array[StringName] = [&"rain", &"storm", &"blizzard"]
 ## How much of it is left while it has a stick in its mouth.
 const LOOK_EATING := 0.2
@@ -272,8 +279,13 @@ var _left_at := LEFT_SHOULDER
 var _right_at := RIGHT_SHOULDER
 var _left_longer := 0.0
 var _right_longer := 0.0
-var _left_shown := 0.0
-var _right_shown := 0.0
+## How far the middle of each is off the straight line from the shoulder to the paw, seen from that arm.
+var _left_bend := Vector3.ZERO
+var _right_bend := Vector3.ZERO
+var _left_longer_shown := 0.0
+var _right_longer_shown := 0.0
+var _left_bend_shown := Vector3.ZERO
+var _right_bend_shown := Vector3.ZERO
 var _left_leg := Transform3D.IDENTITY
 var _right_leg := Transform3D.IDENTITY
 
@@ -442,6 +454,8 @@ func _become(species: String) -> void:
 	add.call("left paw", LEFT_ARM, Vector3.ZERO)
 	add.call("right upper", RIGHT_ARM, Vector3.ZERO)
 	add.call("right paw", RIGHT_ARM, Vector3.ZERO)
+	add.call("left lower", LEFT_ARM, Vector3.ZERO)
+	add.call("right lower", RIGHT_ARM, Vector3.ZERO)
 	for side: float in [1.0, -1.0]:
 		var before := Vector3.ZERO
 		for i in parts:
@@ -469,6 +483,8 @@ func _become(species: String) -> void:
 		bind.call(arm[0], Vector3.ZERO)
 		bind.call(arm[1], Vector3.ZERO)
 		bind.call(arm[1] + 1, Vector3.ZERO)
+	bind.call(LOWER_ARM, Vector3.ZERO)
+	bind.call(LOWER_ARM + 1, Vector3.ZERO)
 	for side in 2:
 		for i in parts:
 			var at := _vector(known.ears[i].at)
@@ -476,8 +492,10 @@ func _become(species: String) -> void:
 	for one: MeshInstance3D in [_mesh, _caster]:
 		one.skin = _skin
 		one.skeleton = one.get_path_to(_skeleton) if is_inside_tree() else NodePath("..")
-	_left_shown = 0.0
-	_right_shown = 0.0
+	_left_longer_shown = 0.0
+	_right_longer_shown = 0.0
+	_left_bend_shown = Vector3.ZERO
+	_right_bend_shown = Vector3.ZERO
 
 
 ## Has clothes let its tail out, and a hat its ears.
@@ -1039,6 +1057,8 @@ func _apply() -> void:
 	_right_at = RIGHT_SHOULDER
 	_left_longer = pose.stretch
 	_right_longer = pose.stretch
+	_left_bend = Vector3.ZERO
+	_right_bend = Vector3.ZERO
 	if pose.raised_stretch:
 		_left_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.left_arm) * cos(pose.left_arm_swing))
 		_right_longer += pose.raised_stretch * smoothstep(ARM_UP.x, ARM_UP.y, -cos(pose.right_arm) * cos(pose.right_arm_swing))
@@ -1129,14 +1149,37 @@ func _touch_head(is_left: bool, amount: float) -> void:
 	var before := _left_turn if is_left else _right_turn
 	var turned := (Quaternion(usual.normalized(), paw.normalized()) * before).slerp(Quaternion(Vector3.DOWN, paw.normalized()), amount)
 	var longer := paw.length() / ARM_LENGTH - 1.0
+	var bend := turned.inverse() * _around_head(head, shoulder, shoulder + paw)
 	if is_left:
+		_left_bend = bend
 		_left_at = shoulder
 		_left_turn = turned
 		_left_longer = longer
 	else:
+		_right_bend = bend
 		_right_at = shoulder
 		_right_turn = turned
 		_right_longer = longer
+
+
+## How far the middle of an arm has to go off the straight line from a shoulder to a paw, for all of it to stay outside of the head.
+func _around_head(head: Transform3D, shoulder: Vector3, paw: Vector3) -> Vector3:
+	var bend := Vector3.ZERO
+	var to_head := head.affine_inverse()
+	var reach := paw - shoulder
+	for time in BEND_TRIES:
+		var most := Vector3.ZERO
+		var elbow := _elbow(reach, bend)
+		var wrist := reach + (elbow - reach).normalized() * WRIST_TO_PAW
+		for along: float in ARM_SPOTS:
+			var on := to_head * (shoulder + _along_arm(elbow, wrist, along))
+			var way := on.normalized()
+			var inside := CharacterShapes.on_head(way, "none").length() + ARM_OUT - on.length()
+			# The closer to one of its ends, the more the middle has to move for it
+			if inside > 0.0 and inside * inside > most.length_squared(): most = head.basis * way * inside / (4.0 * along * (1.0 - along))
+		if not most: break
+		bend += most
+	return bend
 
 
 ## Where the middle of a paw is that touches the head, hat and all, in a direction from the middle of the head.
@@ -1256,16 +1299,10 @@ func _show_bones() -> void:
 	bones.set_bone_pose_rotation(CHEST, _chest_turn)
 	bones.set_bone_pose_position(HEAD, _head_at)
 	bones.set_bone_pose_rotation(HEAD, _head_turn)
-	bones.set_bone_pose_position(LEFT_ARM, _left_at)
-	bones.set_bone_pose_rotation(LEFT_ARM, _left_turn)
-	bones.set_bone_pose_position(RIGHT_ARM, _right_at)
-	bones.set_bone_pose_rotation(RIGHT_ARM, _right_turn)
 	bones.set_bone_pose(LEFT_LEG, _left_leg)
 	bones.set_bone_pose(RIGHT_LEG, _right_leg)
-	if _left_longer != _left_shown: _stretch(STRETCH, _left_longer)
-	if _right_longer != _right_shown: _stretch(STRETCH + 2, _right_longer)
-	_left_shown = _left_longer
-	_right_shown = _right_longer
+	_show_arm(true, _left_longer, _left_bend)
+	_show_arm(false, _right_longer, _right_bend)
 	for i in Tail.PARTS: bones.set_bone_pose_rotation(TAIL + i, _tail.turns[i])
 	bones.set_bone_pose_scale(TAIL, _tail.size)
 	if look.neck == "collar":
@@ -1276,10 +1313,47 @@ func _show_bones() -> void:
 	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.IDENTITY, Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y, 0.0))
 
 
-## Makes an arm longer, by that many times its own length: what's above the paw stretches, and the paw only moves.
-func _stretch(bone: int, longer: float) -> void:
-	_skeleton.set_bone_pose_scale(bone, Vector3(1.0, 1.0 - ARM_LENGTH * longer / WRIST, 1.0))
-	_skeleton.set_bone_pose_position(bone + 1, Vector3(0.0, -ARM_LENGTH * longer, 0.0))
+## Shows an arm that's longer, by that many times its own length, and bent: its middle is so far off the straight line then. All that's
+## above the paw is a curve through four joints, and the paw goes on in the direction it has there.
+func _show_arm(is_left: bool, longer: float, bend: Vector3) -> void:
+	var arm := LEFT_ARM if is_left else RIGHT_ARM
+	var turn := _left_turn if is_left else _right_turn
+	var paw := Vector3.DOWN * ARM_LENGTH * (1.0 + longer)
+	var elbow := _elbow(paw, bend)
+	var wrist := paw + (elbow - paw).normalized() * WRIST_TO_PAW
+	var first := Quaternion(Vector3.DOWN, elbow.normalized())
+	_skeleton.set_bone_pose_position(arm, _left_at if is_left else _right_at)
+	_skeleton.set_bone_pose_rotation(arm, turn * first)
+	if (_left_longer_shown if is_left else _right_longer_shown) == longer and (_left_bend_shown if is_left else _right_bend_shown) == bend: return
+	if is_left:
+		_left_longer_shown = longer
+		_left_bend_shown = bend
+	else:
+		_right_longer_shown = longer
+		_right_bend_shown = bend
+	var upper := STRETCH if is_left else STRETCH + 2
+	_show_joint(upper, first, elbow * 2.0 / 3.0, elbow * 4.0 / 3.0 + (wrist - elbow) * 2.0 / 3.0, 1.0 / 3.0)
+	_show_joint(LOWER_ARM if is_left else LOWER_ARM + 1, first, (elbow * 2.0 + wrist) / 3.0, elbow * 2.0 / 3.0 + (wrist - elbow) * 4.0 / 3.0, 2.0 / 3.0)
+	_show_joint(upper + 1, first, wrist, wrist - elbow, 1.0)
+
+
+# One of the joints of an arm, seen from its shoulder, which itself is turned by `first`: where it is, which way the arm goes there, and
+# how much of the way to the wrist that is
+func _show_joint(joint: int, first: Quaternion, at: Vector3, way: Vector3, along: float) -> void:
+	var turn := Quaternion(Vector3.DOWN, way.normalized())
+	var back := first.inverse()
+	_skeleton.set_bone_pose_rotation(joint, back * turn)
+	_skeleton.set_bone_pose_position(joint, back * (at - turn * Vector3(0.0, WRIST * along, 0.0)))
+
+
+## The corner that an arm goes around in a curve, seen from its shoulder.
+static func _elbow(paw: Vector3, bend: Vector3) -> Vector3:
+	return paw.normalized() * (paw.length() - WRIST_TO_PAW) / 2.0 + bend * 2.0
+
+
+## Where an arm is, from its shoulder at 0 to its wrist at 1.
+static func _along_arm(elbow: Vector3, wrist: Vector3, along: float) -> Vector3:
+	return elbow * 2.0 * along * (1.0 - along) + wrist * along * along
 
 
 func _update_face(state: State, seconds: float) -> void:

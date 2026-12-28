@@ -12,6 +12,7 @@ const { Cat } = await import(`${GAME}/cat.ts`);
 const { joinParts } = await import(`${GAME}/whole-cat.ts`);
 const shapes = await import(`${GAME}/cat-shapes.ts`);
 const wardrobe = await import(`${GAME}/wardrobe.ts`);
+const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
 const { seenOf, slim } = await import('./slim.ts');
 type Field = (x: number, y: number, z: number) => number;
 type Levels = Record<number, number>;
@@ -45,6 +46,48 @@ class Pack {
 const pack = new Pack();
 const meshes: Record<string, unknown> = {};
 let triangles = 0;
+
+/** How many rings an arm has from its shoulder to its wrist: it stretches to more than twice as long, and bends. */
+const RINGS = 18;
+const WRIST = -0.12;
+/** The same shape with every triangle cut where a ring goes through it, for all of its numbers. */
+function withRings(part: any) {
+  const from = part.shape;
+  const names = Object.keys(from.attributes);
+  const all: Record<string, number[]> = Object.fromEntries(names.map((name) => [name, Array.from(from.getAttribute(name).array)]));
+  const sizes: Record<string, number> = Object.fromEntries(names.map((name) => [name, from.getAttribute(name).itemSize]));
+  const height = (corner: number) => all.position![corner * 3 + 1]!;
+  let triangles: number[][] = [];
+  for (let k = 0; k < from.index.count; k += 3) triangles.push([0, 1, 2].map((i) => from.index.getX(k + i)));
+  for (let ring = 0; ring <= RINGS; ring++) {
+    // Not right at the ends, where corners are already
+    const y = (WRIST * ring) / RINGS;
+    const made = new Map<string, number>();
+    const between = (a: number, b: number) => {
+      const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+      let corner = made.get(key);
+      if (corner === undefined) {
+        corner = all.position!.length / 3;
+        const share = (y - height(a)) / (height(b) - height(a));
+        for (const name of names) for (let k = 0; k < sizes[name]!; k++) all[name]!.push(all[name]![a * sizes[name]! + k]! * (1 - share) + all[name]![b * sizes[name]! + k]! * share);
+        made.set(key, corner);
+      }
+      return corner;
+    };
+    const near = 0.0008;
+    triangles = triangles.flatMap((three) => {
+      const above = three.map((corner) => height(corner) > y);
+      const alone = [0, 1, 2].find((i) => above[i] !== above[(i + 1) % 3] && above[i] !== above[(i + 2) % 3]);
+      if (alone === undefined || three.some((corner) => Math.abs(height(corner) - y) < near)) return [three];
+      const [a, b, c] = [three[alone]!, three[(alone + 1) % 3]!, three[(alone + 2) % 3]!];
+      const [toB, toC] = [between(a, b), between(a, c)];
+      return [[a, toB, toC], [toB, b, c], [toB, c, toC]];
+    });
+  }
+  const shape = new THREE.BufferGeometry();
+  for (const name of names) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(all[name]!), sizes[name]!));
+  return { ...part, shape: shape.setIndex(triangles.flat()) };
+}
 
 /** Which corners aren't worth drawing: whether that's so by where one is, what it's a piece of, and whether it can move by itself. */
 type Hides = (spot: [number, number, number], piece: number, isLoose: boolean) => boolean;
@@ -167,7 +210,7 @@ for (const kind of SPECIES) {
     const parts = cat.parts(cat.wears);
     await save(`${kind}-${covered ? 'covered' : 'bare'}`, parts.filter(({ piece }: any) => piece === 'head').map((part: any) => withoutMap(part, kind)), undefined, covered ? underHats : {});
     if (covered) continue;
-    await save(`${kind}-body`, parts.filter(({ piece }: any) => piece === 'body' || piece === 'arm'), undefined, underClothes);
+    await save(`${kind}-body`, parts.filter(({ piece }: any) => piece === 'body' || piece === 'arm').map((part: any) => (part.piece === 'arm' ? withRings(part) : part)), undefined, underClothes);
     const { skeleton } = cat.whole;
     const { bones } = skeleton;
     species[kind] = {
@@ -186,7 +229,7 @@ const dressed = (look: object, ...pieces: string[]) => any.parts({ ...plain, spe
 for (const kind of CLOTHES) {
   if (kind === 'none') continue;
   // Clothes are solid shapes, with a body and arms in them
-  await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve'), (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP);
+  await save(`clothes-${kind}`, dressed({ clothes: kind }, 'clothes', 'sleeve').map((part: any) => (part.piece === 'sleeve' ? withRings(part) : part)), (spot, piece) => (piece === 7 ? shapes.ARM : shapes.BODY)(...spot) < -DEEP);
 }
 /** A hat's name, and what it's called on wool if that's another shape. */
 const hatFiles = HATS.flatMap((hat: string) => (shapes.isOpen(hat) ? [[hat, 'cat', hat], [hat, 'sheep', `${hat}-wool`]] : [[hat, 'cat', hat]]));
@@ -229,7 +272,6 @@ const hats = Object.fromEntries(HATS.map((hat: string) => [hat, {
   ears: Object.fromEntries(SPECIES.map((kind: string) => [kind, wardrobe.earRoom(hat, kind)]).filter(([, { size, down }]: any) => size !== 1 || down !== 0)),
 }]));
 /** How far a head reaches with each hat, in the directions of the table in game/characters/ways.gd. */
-const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
 const CELLS = 32;
 const cellWay = (i: number) => {
   let [x, y] = [((i % CELLS) / (CELLS - 1)) * 2 - 1, (Math.floor(i / CELLS) / (CELLS - 1)) * 2 - 1];

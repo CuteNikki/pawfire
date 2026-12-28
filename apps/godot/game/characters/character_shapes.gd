@@ -12,14 +12,14 @@ const EVERY := 12
 const OWN_BYTES := 8
 
 ## How far around the head a paw holds a hat, from the front, in degrees. It's one to hold on to if it begins no higher than this,
-## covers the head this far up, both in degrees, and is so thick there, in metres. Paws go a little above its edge.
-const HAT_TURN := 60.0
+## covers the head this far up, both in degrees, and is so thick there, in metres. Paws hold it from below, with their tips at its edge.
+const HAT_TURN := 76.0
 const HAT_LOWEST := 38
 const HAT_COVERS := 66.0
 const HAT_HIGH := 0.05
 const HAT_THICK := 0.02
-const HAT_GRIP := 4.0
-const NO_HAT := Vector3(0.8, 0.42, 0.62)
+const HAT_GRIP := -9.0
+const NO_HAT := Vector3(0.95, 0.04, 0.32)
 
 static var info: Dictionary = _load_info()
 static var _edges: Dictionary[String, Vector3] = {}
