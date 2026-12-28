@@ -611,6 +611,6 @@ const outOfFaces = Object.fromEntries(Object.entries(faceShapes).map(([kind, mak
   })))];
 }));
 makeFor(0);
-await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, outOfFaces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [, , moves]]) => [kind, { moves, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, backOut: wardrobe.BACK_OUT, belowNeckwear: wardrobe.BELOW_NECKWEAR, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
+await pack.save('characters.bin', { meshes, ears: { ...EARS, map: pack.add(earMap) }, species, hats, glasses, faces, outOfFaces, crowns, touching, thickness: wardrobe.THICKNESS, tailOut: wardrobe.TAIL_OUT, hangs: Object.fromEntries(Object.entries(HANGS).map(([kind, [from, , moves]]) => [kind, { moves, from, around: around[kind] ?? [0, 0, 0, 0] }])), besideArm: wardrobe.BESIDE_ARM, backOut: wardrobe.BACK_OUT, belowNeckwear: wardrobe.BELOW_NECKWEAR, rims, soles: shapes.SOLES, sculpted: shapes.JOINTS, tail: shapes.TAIL });
 console.log(Object.keys(meshes).length, 'meshes,', triangles, 'triangles in the finest ones');
 process.exit();

@@ -131,6 +131,7 @@ void vertex() {
 	egg = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (head_turn * (spot / EGG));
 	if (piece == NECKWEAR) VERTEX += end_blown(VERTEX, spot, MODEL_MATRIX);
 	if (piece == CLOTHES) VERTEX += cloth_moved(VERTEX, spot, CUSTOM2.w, legs.w, MODEL_MATRIX);
+	else if (piece == BODY) VERTEX += below_lap(VERTEX, spot);
 	else if (piece == BACK) VERTEX += on_back(VERTEX, spot, CUSTOM2.w, MODEL_MATRIX);
 	vec4 closer = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, hangs_nearer(spot), 0.0));
 	STEP_OUT;

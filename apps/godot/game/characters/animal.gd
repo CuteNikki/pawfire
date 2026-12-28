@@ -2184,7 +2184,7 @@ func _turn_back() -> void:
 
 ## The hem of a skirt, a coat or a cape trails behind too, and so do the ends of a scarf.
 func _swing_cloth(state: State, seconds: float) -> void:
-	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds)
+	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds, _hips)
 	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
 
 
