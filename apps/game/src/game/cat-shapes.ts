@@ -973,14 +973,14 @@ function neckwearField(kind: Exclude<Neckwear, 'none'>): Field {
       };
       // Tied behind, with both ends to the sides
       const knot = ball([0, y - 0.004, -0.182], [0.027, 0.026, 0.024]);
-      const ends = mirrored(stick([0.018, y - 0.006, -0.19], [0.082, y - 0.03, -0.184], 0.011, 0.024, 0.45));
+      const ends = mirrored(stick([0.018, y - 0.004, -0.186], [0.078, y - 0.012, -0.172], 0.011, 0.023, 0.45));
       return join(0.012, ring(NECK, [0.158, 0.148], 0.031), cloth, join(0.008, knot, ends));
     }
     case 'scarf': {
-      const wrap = join(
-        0.015,
-        ring([0, y + 0.014, 0.004], [0.158, 0.148], 0.04, 0.8),
-        ring([0, y - 0.03, 0.008], [0.17, 0.158], 0.038, 0.8),
+      // The lower turn climbs behind the neck, where it lies in a hood instead of cutting through it
+      const lower = ring([0, y - 0.03, 0.013], [0.17, 0.153], 0.038, 0.8);
+      const wrap = join(0.015, ring([0, y + 0.014, 0.004], [0.158, 0.148], 0.04, 0.8), (a, b, c) =>
+        lower(a, b - 0.03 * smoothstep(-c, -0.02, 0.09), c),
       );
       // Both ends come out of a loop that goes around it, each with a fringe
       const loop = stick([0.068, y + 0.016, 0.158], [0.08, y - 0.048, 0.18], 0.036, 0.04, 0.75);
