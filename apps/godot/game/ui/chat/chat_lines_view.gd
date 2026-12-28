@@ -137,4 +137,14 @@ static func _short(parts: Array, width: float) -> Array:
 		@warning_ignore("integer_division") var middle := (from + to) / 2
 		if fits.call(words.left(middle) + "..."): from = middle
 		else: to = middle
-	return [{ text = words.left(from).strip_edges() + "...", mention = false }]
+	return cut(parts, from)
+
+# The first `length` letters of it, where names stay names
+static func cut(parts: Array, length: int) -> Array:
+	var kept := []
+	for part: Dictionary in parts:
+		if length <= 0: break
+		kept.append(part.merged({ text = part.text.left(length) }, true))
+		length -= part.text.length()
+	if kept: kept[-1].text = kept[-1].text.strip_edges(false)
+	return kept + [{ text = "...", mention = false }]

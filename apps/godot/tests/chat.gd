@@ -3,6 +3,7 @@ extends "res://tests/checks.gd"
 
 func run() -> void:
 	loudness()
+	shortened()
 	field()
 	typed_field()
 	writing()
@@ -21,6 +22,12 @@ func loudness() -> void:
 	is_equal(VoiceCalls.volume_of("here", VoiceCalls.with_volume("member", 100, volumes, later, later_party), before, {}), 100, "whatever they go by")
 	is_equal(VoiceCalls.parse_volumes({ mia = 60, ben = 900, tom = "50", kim = -10 }), { mia = 60 }, "only volumes there can be")
 	is_equal(VoiceCalls.parse_volumes("loud"), {}, "nothing else")
+
+func shortened() -> void:
+	var parts := [{ text = "Eve", mention = true }, { text = " waves at ", mention = false }, { text = "@Dee", mention = true }]
+	var dots := { text = "...", mention = false }
+	is_equal(ChatLinesView.cut(parts, 10), [parts[0], { text = " waves", mention = false }, dots], "names stay names in a message that's too long")
+	is_equal(ChatLinesView.cut(parts, 15), [parts[0], parts[1].merged({ text = " waves at " }, true), { text = "@D", mention = true }, dots], "also in the middle of one")
 
 func field() -> void:
 	var session := Session.new(Storage.new("user://test-chat"), "http://127.0.0.1:1")
