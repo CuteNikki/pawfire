@@ -38,7 +38,6 @@ func run() -> void:
 
 # Whoever walks for a moment goes on with something they do while standing, not with the number of their walk
 func _stops_soon() -> void:
-	var outings := Outings.new()
 	for who in PEOPLE:
 		var seed_ := Rounds.seed_of(["person", who])
 		var takes := Takes.new()
@@ -48,5 +47,4 @@ func _stops_soon() -> void:
 			right.update(&"idle", seed_, time, 0)
 			takes.update(&"idle", seed_, time, 0)
 			is_equal(takes.style, right.style, "someone who stopped soon stands as if they hadn't walked")
-			outings.outing = Outing.new(PackedInt64Array([i * 7 + who]))
-			takes.go(&"walk", outings.outing)
+			takes.go(&"walk", Outing.new((i * 7 + who) % 15 + 1))
