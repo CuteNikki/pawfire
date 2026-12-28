@@ -291,6 +291,11 @@ func _count_ways(what: String, body: Body, others: Array[Animal], kinds: Array[S
 		there.y = Surfaces.ground_at(land, place.x, place.z, body.y, Movement.PROP_STEP)
 		_look("%s, %s: %s" % [what, name, kind], there, place.yaw, posed["%s %s" % [name, kind]])
 		_turn("%s, %s: %s" % [what, name, kind], there, place.yaw, name, kind, others, turn)
+		var one := animals[name]
+		one.position = there.place()
+		one.rotation.y = place.yaw
+		one.emote = kind
+		is_true(not others.any(func(other: Animal) -> bool: return RestingSpots.are_in_each_other(one, other)), "%s, %s: %s, but gets up again" % [what, name, kind])
 	return count
 
 func _starts() -> void:
@@ -378,6 +383,6 @@ func _in_each_other(at: Vector2, lying: Array[StringName]) -> void:
 		var says := RestingSpots.are_in_each_other(pair[0], pair[1])
 		is_equal(RestingSpots.are_in_each_other(pair[1], pair[0]), says, "both see the same")
 		# Two heads are one head's width apart where they touch
-		if heads < HEAD * 2 - 0.3: is_true(says, "%s and %s have their heads in each other, %.2f m apart" % [kinds[0], kinds[1], heads])
+		if heads < HEAD * 2 - 0.1: is_true(says, "%s and %s have their heads in each other, %.2f m apart" % [kinds[0], kinds[1], heads])
 		if says: is_true(middles[0].any(func(a: Vector3) -> bool: return middles[1].any(func(b: Vector3) -> bool: return a.distance_to(b) < HEAD * 2)), "%s and %s aren't in each other" % kinds)
 	for animal: Animal in animals.values(): animal.position = Vector3.ZERO

@@ -71,7 +71,7 @@ const NEAR := 2.5
 const HANGS_FROM := 0.5
 
 ## How far two can be in each other before one of them gets up, or for two who sit, in metres.
-const GIVES := 0.12
+const GIVES := 0.06
 const GIVES_SITTING := 0.3
 
 ## What someone takes up in one way to rest: columns of it with where they are, and from where to where they go up, in metres, and where
