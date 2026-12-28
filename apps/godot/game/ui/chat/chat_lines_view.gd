@@ -10,8 +10,8 @@ const ALIKE := 20.0
 const MOST_LINES := 3
 # What only some can read. The icons are those of the text field, as not everyone sees the colors apart.
 const CIRCLES := {
-	party = { icon = &"headset", ink = &"party-foreground", panel = &"SaidParty", bubble = &"BubbleParty" },
-	whisper = { icon = &"lock", ink = &"whisper-foreground", panel = &"SaidWhisper", bubble = &"BubbleWhisper" },
+	party = { icon = &"headset", ink = &"party-foreground", panel = &"SaidParty", bubble = &"BubbleParty", ring = &"party" },
+	whisper = { icon = &"lock", ink = &"whisper-foreground", panel = &"SaidWhisper", bubble = &"BubbleWhisper", ring = &"whisper" },
 }
 const ICONS := { joined = &"log-in", left = &"log-out", error = &"triangle-exclamation-point", dice = &"dices", coin = &"coins" }
 
@@ -94,10 +94,11 @@ static func in_world(group: Dictionary, width: float) -> Dictionary:
 		var ink: StringName = { error = &"white", news = &"foreground" }.get(first.tone, &"tag-foreground")
 		var note := H.row([_note_icon(first, ink), rich(words_of(first.parts), _plain(first.parts), width - FACE - GAP - 32 - (20 if ICONS.has(first.tone) else 0), &"Note", true, { &"theme_override_colors/default_color": Ui.color(ink) })], 6)
 		return H.keyed(group.key, H.row([
-			LookPicture.of(first.who.look, FACE) if first.who else H.of(Control, { &"custom_minimum_size": Vector2(FACE, 0) }),
+			LookPicture.of(first.who.look, FACE, &"card") if first.who else H.of(Control, { &"custom_minimum_size": Vector2(FACE, 0) }),
 			H.panel({ error = &"BubbleWarning", news = &"News" }.get(first.tone, &"BubbleNote"), H.column([H.label(first.title, &"Bold", { &"theme_override_colors/font_color": Ui.color(ink) }) if first.title else null, note], 0)),
 		], GAP))
-	var face := LookPicture.of(first.from.look, FACE)
+	# Of the same color as the bubble next to it
+	var face := LookPicture.of(first.from.look, FACE, CIRCLES[first.tone].ring if CIRCLES.has(first.tone) else &"card")
 	face[&"set"][&"size_flags_vertical"] = 0 if is_top else Control.SIZE_SHRINK_END
 	return H.keyed(group.key, H.row([
 		face,
