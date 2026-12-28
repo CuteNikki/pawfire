@@ -248,13 +248,19 @@ func arms() -> void:
 		for species: String in Looks.SPECIES:
 			for level in LEVELS:
 				var back := INF
-				for at in known["glasses-%s-%d" % [CharacterShapes.info.glasses[glasses][species], level]].positions: back = minf(back, at.z)
+				for part in parts_of({ glasses = glasses, species = species }, "glasses", level): for at in part.positions: back = minf(back, at.z)
 				is_true(back > -ARMS_END and back < ARMS_END, "%s glasses of a %s end at %.3f at level %d" % [glasses, species, back, level])
 
 func top_of(hat: String, species: String) -> float:
 	var top := -INF
-	for at in known["hat-%s-0" % CharacterShapes.hat_on({ hat = hat, species = species })].positions: top = maxf(top, at.y)
+	for part in parts_of({ hat = hat, species = species }, "hat", 0): for at in part.positions: top = maxf(top, at.y)
 	return top
+
+# All shapes that something worn is made of, on someone
+func parts_of(what: Dictionary, begins: String, level: int) -> Array[CharacterPart]:
+	var all: Array[CharacterPart] = []
+	for name in CharacterShapes.key_of(wearing(what), level).split(" "): if name.begins_with(begins + "-"): all.append(known[name])
+	return all
 
 # On an animal that wears it, ears come clearly out of a hat or are under it
 func ears() -> void:
@@ -296,15 +302,18 @@ func bows() -> void:
 	for species: String in Looks.SPECIES:
 		var look := { species = species, hat = "ribbon" }
 		animal.set_look(animal.look.merged(look, true))
-		var bow := known["hat-%s-1" % CharacterShapes.hat_on(look)]
+		var bow := parts_of(look, "hat", 1)
+		var spots := PackedVector3Array()
+		for part in bow: spots.append_array(part.positions)
 		var middle := Vector3.ZERO
-		for at in bow.positions: middle += at / bow.positions.size()
+		for at in spots: middle += at / spots.size()
 		var faces := PackedVector3Array()
 		var out := middle.normalized()
-		var corners_of := bow.index()
-		for i in range(0, corners_of.size(), 3):
-			var corners := corners_of.slice(i, i + 3)
-			if bow.normals[corners[0]].dot(out) > FRONT: for corner in corners: faces.append(bow.positions[corner])
+		for part in bow:
+			var corners_of := part.index()
+			for i in range(0, corners_of.size(), 3):
+				var corners := corners_of.slice(i, i + 3)
+				if part.normals[corners[0]].dot(out) > FRONT: for corner in corners: faces.append(part.positions[corner])
 		var shape := TriangleMesh.new()
 		shape.create_from_faces(faces)
 		var through := {}

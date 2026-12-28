@@ -17,6 +17,7 @@ const wardrobe = await import(`${GAME}/wardrobe.ts`);
 const { glassesFit } = await import(`${GAME}/glasses.ts`);
 const THREE = await import(`${GAME}/../../node_modules/three/build/three.module.js`);
 const { seenOf, slim } = await import('./slim.ts');
+const { inStrips } = await import('./order.ts');
 const { roundOf, ROUNDEST } = await import('./line.ts');
 const { tailRim } = await import('./tail_rims.ts');
 const { INK, piece: dyed, thinLine } = await import(`${GAME}/sewing.ts`);
@@ -130,15 +131,17 @@ const RIMS_NEARER = 1;
 /** From where on a knitted part faces down enough to be its lower edge, which does have a line, and how softly that begins. */
 const [LOWER_EDGE, SOFT_EDGE] = [0.5, 0.2];
 const isKnitted = (name: string, own: number) => (KNITTED[name]?.includes(Math.floor(own + 0.01) % 8)) ?? false;
-/** `hides` says what's never seen, and `under` what isn't with each of the things worn over it. */
-async function save(name: string, parts: any[], hides: Hides = () => false, under: Record<string, Hides> = {}, levels = LEVELS) {
+/** Fewer triangles for something at a level, that's off by up to so many metres. */
+interface Ready { made(off: number): Uint32Array; write(level: number, index: Uint32Array): void }
+/** `hides` says what's never seen, and `under` what isn't with each of the things worn over it. Of all pieces, only `kept` corners count. */
+function ready(name: string, parts: any[], hides: Hides, under: Record<string, Hides> = {}, kept?: Set<number>): Ready {
   const shape = joinParts(parts, 0);
   const numbers = (key: string) => shape.getAttribute(key).array;
   const [piece, fold, position, joints, weights] = ['piece', 'fold', 'position', 'skinIndex', 'skinWeight'].map(numbers);
   const all = position.length / 3;
   const hidden = (by: Hides, level = 0) => Array.from({ length: all }, (_, i) => by([position[i * 3], position[i * 3 + 1], position[i * 3 + 2]], piece[i], joints[i * 4] !== joints[0] || weights[i * 4] < 0.99, level));
   const never = hidden(hides);
-  const seen = seenOf(shape.index.array, (i: number) => never[i]!);
+  const seen = seenOf(shape.index.array, (i: number) => never[i]!).filter((corner: number) => !kept || kept.has(corner));
   // One after the other: both arms are in the same place before they're bound to their joints
   let from = 0;
   /** How round it is at each corner, for those that are drawn. */
@@ -164,13 +167,9 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
   const own = Float32Array.from(numbers('own'));
   const close = name.startsWith('hat-ribbon');
   for (let k = 0; k < all; k++) own[k * 4 + 3]! += (close ? CLOSE_HAT : piece[k]) * 8 + fold[k] * 0.9;
-  for (const [i, error] of Object.entries(levels).map(([level, error]) => [Number(level), error] as const)) {
-    const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off), (corner) => corner + first)));
-    const most = name.split('-').map((part) => MOST[part]).find((one) => one)?.[i] ?? Infinity;
-    let off = error;
-    let index = made(off);
-    while (index.length / 3 > most) index = made((off *= COARSER));
-    if (off > error) console.log(`${name}-${i} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`);
+  const made = (off: number) => Uint32Array.from(each.flatMap(({ alone, first, seen }) => Array.from(slim(alone, seen, off), (corner) => corner + first)));
+  const write = (i: number, few: Uint32Array) => {
+    const index = inStrips(few);
     // The front of a triangle is on the other side there
     for (let k = 0; k < index.length; k += 3) [index[k + 1], index[k + 2]] = [index[k + 2]!, index[k + 1]!];
     if (i === 0) triangles += index.length / 3;
@@ -179,7 +178,7 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
     const versions = covered.map(([, hides]) => seenOf(index, (corner: number) => hides[corner]!));
     const groups = new Uint32Array(all);
     versions.forEach((version, bit) => { for (const corner of version) groups[corner]! |= 1 << bit; });
-    const used = [...new Set(index)].sort((a, b) => groups[a]! - groups[b]! || a - b);
+    const used = [...new Set(index)].sort((a, b) => groups[a]! - groups[b]!);
     const place = (version: ArrayLike<number>, corners: number[]) => {
       const at = new Int32Array(all);
       corners.forEach((corner, k) => (at[corner] = k));
@@ -206,7 +205,89 @@ async function save(name: string, parts: any[], hides: Hides = () => false, unde
         return [covered[bit]![0], { index: pack.add(place(version, corners)), corners: runs }];
       })),
     };
+  };
+  return { made, write };
+}
+
+const mostOf = (name: string, level: number) => name.split('-').map((part) => MOST[part]).find((one) => one)?.[level] ?? Infinity;
+const perLevel = (levels: Levels) => Object.entries(levels).map(([level, error]) => [Number(level), error] as const);
+async function save(name: string, parts: any[], hides: Hides = () => false, under: Record<string, Hides> = {}, levels = LEVELS) {
+  const { made, write } = ready(name, parts, hides, under);
+  for (const [level, error] of perLevel(levels)) {
+    let off = error;
+    let index = made(off);
+    while (index.length / 3 > mostOf(name, level)) index = made((off *= COARSER));
+    if (off > error) console.log(`${name}-${level} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`);
+    write(level, index);
   }
+}
+
+/** Which pieces something is made of that aren't joined to each other, by all of its numbers, and the corners of each. */
+function loosePieces(parts: any[]) {
+  const shape = joinParts(parts, 0);
+  const all = ['position', 'normal', 'own', 'piece', 'fold'].map((name) => shape.getAttribute(name));
+  const [{ array: spots, count }] = all as [{ array: Float32Array; count: number }];
+  const up = Int32Array.from({ length: count }, (_, i) => i);
+  const top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; };
+  // Corners in the same place are the same one, whatever color they have
+  const places = new Map<string, number>();
+  for (let i = 0; i < count; i++) {
+    const place = `${spots[i * 3]} ${spots[i * 3 + 1]} ${spots[i * 3 + 2]}`;
+    const known = places.get(place);
+    if (known === undefined) places.set(place, i);
+    else up[top(i)] = top(known);
+  }
+  const { array: index } = shape.index;
+  for (let k = 0; k < index.length; k += 3) for (const by of [1, 2]) up[top(index[k + by]!)] = top(index[k]!);
+  const pieces = new Map<number, number[]>();
+  for (let i = 0; i < count; i++) pieces.set(top(i), [...(pieces.get(top(i)) ?? []), i]);
+  return new Map([...pieces.values()].map((corners) => {
+    const hash = new Bun.CryptoHasher('md5');
+    for (const { array, itemSize } of all as any[]) hash.update(Float32Array.from(corners.flatMap((corner) => Array.from({ length: itemSize }, (_, k) => array[corner * itemSize + k] as number))));
+    return [hash.digest('hex'), corners] as const;
+  }));
+}
+
+/** One of several shapes of the same thing. */
+interface Version { parts: any[]; hides: Hides }
+/**
+ * Saves shapes that have a lot in common, each piece only once: which files each of them is made of. `named` says what those files are
+ * called that some of them share, by their names.
+ */
+function saveShared(versions: Record<string, Version>, levels: Levels, named: (sharedBy: string[]) => string | undefined) {
+  const pieces = Object.entries(versions).map(([name, { parts }]) => [name, loosePieces(parts)] as const);
+  const sharedBy = new Map<string, string[]>();
+  for (const [name, own] of pieces) for (const piece of own.keys()) sharedBy.set(piece, [...(sharedBy.get(piece) ?? []), name]);
+  const files = new Map<string, { names: string[]; kept: Set<number> }>();
+  for (const [piece, names] of sharedBy) {
+    const key = names.join();
+    if (!files.has(key)) files.set(key, { names, kept: new Set() });
+    for (const corner of pieces.find(([name]) => name === names[0])![1].get(piece)!) files.get(key)!.kept.add(corner);
+  }
+  const [first] = Object.keys(versions) as [string];
+  const all = [...files.values()].map(({ names, kept }, i) => {
+    const name = named(names) ?? `${first}-with-${i}`;
+    // What only some of them hide is seen on the others
+    const hides: Hides = (...of) => names.every((one) => versions[one]!.hides(...of));
+    return { name, names, ...ready(name, versions[names[0]!]!.parts, hides, {}, kept) };
+  });
+  const made: Record<string, Record<number, string[]>> = Object.fromEntries(Object.keys(versions).map((name) => [name, {}]));
+  for (const [level, error] of perLevel(levels)) {
+    const each = all.map((file) => ({ ...file, off: error, index: file.made(error) }));
+    for (const name of Object.keys(versions)) {
+      const own = each.filter(({ names }) => names.includes(name));
+      while (own.reduce((sum, { index }) => sum + index.length / 3, 0) > mostOf(name, level)) {
+        const largest = own.reduce((a, b) => (b.index.length > a.index.length ? b : a));
+        largest.index = largest.made((largest.off *= COARSER));
+      }
+      made[name]![level] = own.filter(({ index }) => index.length).map((file) => file.name);
+    }
+    for (const { name, off, index, write } of each) {
+      if (off > error) console.log(`${name}-${level} is off by up to ${(off * 1000).toFixed(1)} mm instead of ${error * 1000} to have ${index.length / 3} triangles`);
+      if (index.length) write(level, index);
+    }
+  }
+  return made;
 }
 
 const plain = { ...randomLook(createRandom(1)), hat: 'none', glasses: 'none', clothes: 'none', neck: 'none' };
@@ -309,27 +390,44 @@ const hatFile = (hat: string, kind: string) => {
 };
 /** All of them, each with an animal that it fits. */
 const hatFiles = HATS.flatMap((hat: string) => [...new Map(SPECIES.map((kind: string) => [hatFile(hat, kind), kind]).reverse())].map(([name, kind]) => [hat, kind, name]));
-for (const [hat, on, name] of hatFiles) {
+/** Which files hats are made of, by what their shape is called and by level. */
+const hatPieces: Record<string, Record<number, string[]>> = {};
+for (const hat of HATS) {
   if (hat === 'none') continue;
-  const hides = deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on));
-  const parts = dressed({ hat, species: on }, 'hat');
-  // Many small things can't be joined with fewer triangles, so there are others for further away
-  const simpler = wardrobe.simplerHat(hat, on);
-  if (!simpler) {
-    await save(`hat-${name}`, parts, hides);
-    continue;
-  }
+  const own = hatFiles.filter(([kind]: string[]) => kind === hat) as [string, string, string][];
+  const versions = own.map(([, on, name]) => ({
+    name: `hat-${name}`,
+    parts: dressed({ hat, species: on }, 'hat'),
+    // Many small things can't be joined with fewer triangles, so there are others for further away
+    simpler: wardrobe.simplerHat(hat, on),
+    hides: deep(shapes.isOpen(hat) ? (shapes.hasWool(on) ? shapes.WOOLLY_SKULL : shapes.SKULL) : wardrobe.headWith(hat, on)),
+  }));
+  const some = (levels: Levels, isSimple: boolean) => {
+    const named = (names: string[]) => (names.length === versions.length ? `hat-${hat}` : names.length > 1 ? undefined : names[0] === `hat-${hat}` ? `hat-${hat}-usual` : names[0]);
+    const made = saveShared(Object.fromEntries(versions.map(({ name, parts, simpler, hides }) => [name, { hides, parts: isSimple ? parts.map((part: any) => ({ ...part, shape: simpler })) : parts }])), levels, named);
+    for (const { name } of versions) hatPieces[name] = { ...hatPieces[name], ...made[name] };
+  };
   const { 0: near, ...further } = LEVELS_OF_SMALL;
-  await save(`hat-${name}`, parts, hides, {}, { 0: near! });
-  await save(`hat-${name}`, parts.map((part: any) => ({ ...part, shape: simpler })), hides, {}, further);
+  if (versions[0]!.simpler) {
+    some({ 0: near! }, false);
+    some(further, true);
+  } else some(LEVELS, false);
 }
 for (const kind of NECKWEAR) if (kind !== 'none') await save(`neck-${kind}`, dressed({ neck: kind }, 'neckwear', 'bell'), (spot, piece) => piece === 3 && shapes.BODY(...spot) < -DEEP);
 /** What glasses are called that fit an animal. */
-const glassesFile = (kind: string, species: string) => (glassesFit(species) === 'usual' ? kind : `${kind}-${glassesFit(species)}`);
-const glasses = Object.fromEntries(GLASSES.filter((kind: string) => kind !== 'none').map((kind: string) => [kind, Object.fromEntries(SPECIES.map((species: string) => [species, glassesFile(kind, species)]))]));
-for (const [kind, files] of Object.entries(glasses) as [string, Record<string, string>][]) {
-  for (const [name, species] of new Map(Object.entries(files).map(([species, name]) => [name, species]))) await save(`glasses-${name}`, dressed({ glasses: kind, species }, 'glasses'), deep(shapes.SKULL, 0.004), {}, LEVELS_OF_GLASSES);
-}
+const glassesFile = (kind: string, species: string) => `glasses-${kind}-${glassesFit(species)}`;
+const worn = GLASSES.filter((kind: string) => kind !== 'none') as string[];
+const glassesPieces = saveShared(
+  Object.fromEntries(worn.flatMap((kind) => SPECIES.map((species: string) => [glassesFile(kind, species), species] as const).map(([name, species]: readonly [string, string]) => [name, { parts: dressed({ glasses: kind, species }, 'glasses'), hides: deep(shapes.SKULL, 0.004) }]))),
+  LEVELS_OF_GLASSES,
+  // Lenses are the same on everyone, and arms on all glasses
+  (names) => {
+    const [kinds, fits] = [1, 2].map((part) => new Set(names.map((name) => name.split('-')[part]!))) as [Set<string>, Set<string>];
+    if (kinds.size === 1 && fits.size > 1) return `glasses-${[...kinds][0]}`;
+    return kinds.size === worn.length && fits.size === 1 ? `glasses-arms-${[...fits][0]}` : undefined;
+  },
+);
+const glasses = Object.fromEntries(worn.map((kind) => [kind, Object.fromEntries(SPECIES.map((species: string) => [species, glassesPieces[glassesFile(kind, species)]]))]));
 /** The corners that can be the lowest one of a part, whichever way it's turned: enough to be right within a millimetre. */
 const WAYS = Array.from({ length: 160 }, (_, i) => {
   const y = 1 - ((i + 0.5) / 160) * 2;
@@ -350,6 +448,7 @@ const hats = Object.fromEntries(HATS.map((hat: string) => [hat, {
   covers: shapes.isCovered(hat),
   open: shapes.isOpen(hat),
   files: Object.fromEntries(SPECIES.map((kind: string) => [kind, hatFile(hat, kind)])),
+  pieces: hat === 'none' ? {} : Object.fromEntries(SPECIES.map((kind: string) => [kind, hatPieces[`hat-${hatFile(hat, kind)}`]])),
   taller: Object.fromEntries(SPECIES.map((kind: string) => [kind, shapes.tallerWith(kind, hat)])),
   ears: Object.fromEntries(SPECIES.map((kind: string) => [kind, wardrobe.earRoom(hat, kind)]).filter(([, { size, down }]: any) => size !== 1 || down !== 0)),
 }]));

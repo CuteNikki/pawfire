@@ -38,7 +38,9 @@ static var _last_at := -EVERY
 
 
 static func _load_info() -> Dictionary:
-	return FileAccess.open(FOLDER + "characters.bytes", FileAccess.READ).get_var()
+	var from := FileAccess.open(FOLDER + "characters.bytes", FileAccess.READ)
+	var size := from.get_32()
+	return bytes_to_var(from.get_buffer(from.get_length() - 4).decompress(size, FileAccess.COMPRESSION_ZSTD))
 
 
 static func species(kind: String) -> Dictionary: return info.species[kind]
@@ -97,8 +99,9 @@ static func key_of(look: Dictionary, level: int) -> String:
 	# The line on the cloth around where its tail comes out
 	var tail := "%s-%s" % [look.clothes, look.species]
 	if tail in info.rims: parts.append("tail-%s-%d" % [tail, level])
-	if look.hat != "none": parts.append("hat-%s-%d" % [hat_on(look), level])
-	if look.glasses != "none": parts.append("glasses-%s-%d" % [info.glasses[look.glasses][look.species], level])
+	# Those are of several pieces, as most of them are the same on everyone
+	if look.hat != "none": for piece: String in info.hats[look.hat].pieces[look.species][str(level)]: parts.append("%s-%d" % [piece, level])
+	if look.glasses != "none": for piece: String in info.glasses[look.glasses][look.species][str(level)]: parts.append("%s-%d" % [piece, level])
 	if look.neck != "none": parts.append("neck-%s-%d" % [look.neck, level])
 	return " ".join(parts)
 

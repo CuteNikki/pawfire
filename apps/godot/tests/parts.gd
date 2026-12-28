@@ -31,6 +31,11 @@ func run() -> void:
 		is_true(count <= MOST[kind][level], "%s has %d triangles, and should have %d at most" % [name, count, MOST[kind][level]])
 		# Sleeves are open where nobody sees it
 		if kind == "body": is_equal(_gaps(part), 0, "%s: edges of arms with only one side" % name)
+	# Hats and glasses are of several pieces
+	for species: String in Looks.SPECIES:
+		for level in LEVELS:
+			for hat: String in Looks.HATS: is_few("hat", { hat = hat, species = species }, level)
+			for glasses: String in Looks.GLASSES: is_few("glasses", { glasses = glasses, species = species }, level)
 	var random := PawRandom.new(5)
 	for i in LOOKS:
 		var look := Looks.random_look(random.next)
@@ -40,6 +45,12 @@ func run() -> void:
 				var part := CharacterShapes._part(piece.get_slice("/", 0))
 				sum += part.index(piece.get_slice("/", 1) if "/" in piece else "").size() / 3
 			is_true(sum <= WHOLE[level], "%d triangles for %s" % [sum, CharacterShapes.key_of(look, level)])
+
+func is_few(kind: String, what: Dictionary, level: int) -> void:
+	var sum := 0
+	for piece in CharacterShapes.key_of({ clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true), level).split(" "):
+		if piece.begins_with(kind + "-"): sum += CharacterShapes._part(piece).index().size() / 3
+	is_true(sum <= MOST[kind][level], "%s has %d triangles at level %d, and should have %d at most" % [what, sum, level, MOST[kind][level]])
 
 static func _kind_of(name: String) -> String:
 	var first := name.get_slice("-", 0)

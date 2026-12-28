@@ -121,9 +121,11 @@ func _initialize() -> void:
 	for name: String in info.touching: low[name] = lowest(info.touching[name])
 	info.erase("touching")
 	info.low = low
-	for hat: String in info.crowns: info.crowns[hat] = PackedFloat32Array(info.crowns[hat])
+	for hat: String in info.crowns: info.crowns[hat] = PackedFloat32Array(info.crowns[hat].map(func(far: float) -> float: return snappedf(far, FINE.x)))
 	var kept := FileAccess.open(OUT + "characters.bytes", FileAccess.WRITE)
-	kept.store_var(info)
+	var all := var_to_bytes(info)
+	kept.store_32(all.size())
+	kept.store_buffer(all.compress(FileAccess.COMPRESSION_ZSTD))
 	kept.close()
 	print(corners, " corners")
 	quit()
