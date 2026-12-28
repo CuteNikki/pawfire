@@ -3,7 +3,7 @@ class_name Looks
 # A look is a dictionary with one of the options for every part, by the names in OPTIONS, as it's sent and saved.
 
 ## Which looks this game knows, sent along with everything that's saved: `LOOKS_VERSION` there. The server keeps what older games can't know.
-const VERSION := 2
+const VERSION := 3
 
 const SPECIES: Array[String] = ["cat", "dog", "fox", "bunny", "bear", "redPanda", "raccoon", "monkey", "mouse", "otter", "deer", "sheep", "axolotl"]
 const COATS: Array[String] = ["snow", "cream", "honey", "ginger", "rose", "cinnamon", "cocoa", "smoke", "slate", "midnight"]
@@ -20,10 +20,15 @@ const WHISKERS: Array[String] = ["none", "short", "long", "curly", "droopy", "do
 const NECKWEAR: Array[String] = ["none", "collar", "bandana", "scarf", "bow"]
 const CLOTHS: Array[String] = ["cherry", "pumpkin", "sun", "pine", "lagoon", "denim", "plum", "petal", "chalk", "coal"]
 const CLOTH_PATTERNS: Array[String] = ["plain", "stripes", "dots"]
-const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom", "party", "crown", "witch", "antennae", "sprout", "ribbon", "tiara"]
+const HATS: Array[String] = ["none", "beanie", "santa", "straw", "flowers", "frog", "mushroom", "party", "crown", "witch", "antennae", "sprout", "ribbon", "tiara",
+	"bucket", "headphones", "earmuffs", "chef"]
 # Worn together with any hat
 const GLASSES: Array[String] = ["none", "round", "square", "hearts", "stars", "shades"]
-const CLOTHES: Array[String] = ["none", "shirt", "sweater", "raincoat", "overalls"]
+# On the face or over it, together with any hat
+const FACES: Array[String] = ["none", "sleepmask", "foxmask", "eyepatch", "snorkel", "plaster", "blossom", "bandit"]
+const CLOTHES: Array[String] = ["none", "shirt", "sweater", "raincoat", "overalls", "pinafore", "hoodie", "pyjamas", "vest", "robe", "dragon", "sailor", "coat"]
+# On their back, over any clothes
+const BACKS: Array[String] = ["none", "backpack", "wings", "cape"]
 const LIGHTS: Array[String] = ["lantern", "torch"]
 
 const OPTIONS := {
@@ -56,10 +61,16 @@ const OPTIONS := {
 	hatMark = CLOTHS,
 	glasses = GLASSES,
 	glassesColor = CLOTHS,
+	face = FACES,
+	faceColor = CLOTHS,
 	clothes = CLOTHES,
 	clothesColor = CLOTHS,
 	clothesPattern = CLOTH_PATTERNS,
 	clothesMark = CLOTHS,
+	back = BACKS,
+	backColor = CLOTHS,
+	backPattern = CLOTH_PATTERNS,
+	backMark = CLOTHS,
 	# The color of the floatie they get when they take one
 	floatie = CLOTHS,
 	# What they hold when they want some light
@@ -100,6 +111,10 @@ const HAT_COLORS := {
 	sprout = { hatColor = "pine", hatPattern = "plain", hatMark = "chalk" },
 	ribbon = { hatColor = "petal", hatPattern = "plain", hatMark = "cherry" },
 	tiara = { hatColor = "sun", hatPattern = "plain", hatMark = "petal" },
+	bucket = { hatColor = "sun", hatPattern = "plain", hatMark = "chalk" },
+	headphones = { hatColor = "lagoon", hatPattern = "plain", hatMark = "chalk" },
+	earmuffs = { hatColor = "cherry", hatPattern = "plain", hatMark = "chalk" },
+	chef = { hatColor = "chalk", hatPattern = "plain", hatMark = "chalk" },
 }
 const GLASSES_COLORS := {
 	none = {},
@@ -109,12 +124,36 @@ const GLASSES_COLORS := {
 	stars = { glassesColor = "sun" },
 	shades = { glassesColor = "coal" },
 }
+const FACE_COLORS := {
+	none = {},
+	sleepmask = { faceColor = "lagoon" },
+	foxmask = { faceColor = "cherry" },
+	eyepatch = { faceColor = "coal" },
+	snorkel = { faceColor = "lagoon" },
+	plaster = { faceColor = "pumpkin" },
+	blossom = { faceColor = "petal" },
+	bandit = { faceColor = "cherry" },
+}
 const CLOTHES_COLORS := {
 	none = {},
 	shirt = { clothesColor = "lagoon", clothesPattern = "stripes", clothesMark = "chalk" },
 	sweater = { clothesColor = "cherry", clothesPattern = "stripes", clothesMark = "chalk" },
 	raincoat = { clothesColor = "sun", clothesPattern = "plain", clothesMark = "chalk" },
 	overalls = { clothesColor = "denim", clothesPattern = "plain", clothesMark = "chalk" },
+	pinafore = { clothesColor = "petal", clothesPattern = "plain", clothesMark = "chalk" },
+	hoodie = { clothesColor = "plum", clothesPattern = "plain", clothesMark = "chalk" },
+	pyjamas = { clothesColor = "lagoon", clothesPattern = "dots", clothesMark = "chalk" },
+	vest = { clothesColor = "pumpkin", clothesPattern = "plain", clothesMark = "chalk" },
+	robe = { clothesColor = "denim", clothesPattern = "dots", clothesMark = "cherry" },
+	dragon = { clothesColor = "pine", clothesPattern = "plain", clothesMark = "sun" },
+	sailor = { clothesColor = "chalk", clothesPattern = "plain", clothesMark = "denim" },
+	coat = { clothesColor = "cherry", clothesPattern = "plain", clothesMark = "chalk" },
+}
+const BACK_COLORS := {
+	none = {},
+	backpack = { backColor = "pine", backPattern = "plain", backMark = "sun" },
+	wings = { backColor = "petal", backPattern = "plain", backMark = "chalk" },
+	cape = { backColor = "cherry", backPattern = "plain", backMark = "sun" },
 }
 
 # The emotes there are to pick from
@@ -153,12 +192,16 @@ const EMOTE_SECONDS := {
 }
 
 # What came later. Looks from before then, and games and servers from before then, don't have it.
-const LATER := { glasses = "none", glassesColor = "coal" }
+const LATER := {
+	glasses = "none", glassesColor = "coal", face = "none", faceColor = "lagoon",
+	back = "none", backColor = "pine", backPattern = "plain", backMark = "sun",
+}
 # Servers from before these ignore every look with one, so nobody could join them: what comes closest there. Whatever is new to a
 # list goes here. This can go once there are no such servers.
 const OLDER := {
 	mouth = { fangs = "fang", grin = "smile", underbite = "fang", blep = "tongue", wobbly = "cat", pout = "tiny" },
-	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none", tiara = "none" },
+	hat = { party = "none", crown = "none", witch = "none", antennae = "none", sprout = "none", ribbon = "none", tiara = "none", bucket = "straw", headphones = "none", earmuffs = "none", chef = "none" },
+	clothes = { pinafore = "overalls", hoodie = "sweater", pyjamas = "shirt", vest = "none", robe = "none", dragon = "overalls", sailor = "shirt", coat = "raincoat" },
 }
 
 # A look that another version of the game made, as far as this one knows it: without anything that only comes later, and with what
@@ -240,11 +283,14 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	var neck: Array = dyes.call()
 	var hat: Array = dyes.call()
 	var clothes: Array = dyes.call()
+	var back: Array = dyes.call()
 	# Not everyone wears something, or nobody's ears and pattern would show
 	var hat_kind: String = "none" if random.call() < 0.4 else pick.call(HATS)
 	var clothes_kind: String = "none" if random.call() < 0.4 else pick.call(CLOTHES)
 	var eyes: String = pick.call(EYES)
 	var glasses: String = "none" if random.call() < 0.75 else pick.call(GLASSES)
+	var face: String = "none" if random.call() < 0.8 else pick.call(FACES)
+	var back_kind: String = "none" if random.call() < 0.8 else pick.call(BACKS)
 	var look := {}
 	look.species = pick.call(SPECIES)
 	look.coat = coat
@@ -275,11 +321,19 @@ static func random_look(random: Callable = randf) -> Dictionary:
 	look.glasses = glasses
 	look.glassesColor = pick.call(CLOTHS)
 	if random.call() < 0.5: look.merge(GLASSES_COLORS[glasses], true)
+	look.face = face
+	look.faceColor = pick.call(CLOTHS)
+	if random.call() < 0.5: look.merge(FACE_COLORS[face], true)
 	look.clothes = clothes_kind
 	look.clothesColor = clothes[0]
 	look.clothesPattern = clothes[1]
 	look.clothesMark = clothes[2]
 	if random.call() < 0.5: look.merge(CLOTHES_COLORS[clothes_kind], true)
+	look.back = back_kind
+	look.backColor = back[0]
+	look.backPattern = back[1]
+	look.backMark = back[2]
+	if random.call() < 0.5: look.merge(BACK_COLORS[back_kind], true)
 	look.floatie = pick.call(CLOTHS)
 	look.light = pick.call(LIGHTS)
 	look.lightColor = pick.call(CLOTHS)

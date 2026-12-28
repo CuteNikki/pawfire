@@ -43,11 +43,21 @@ const HATS := {
 	&"none": "None", &"beanie": "Beanie", &"santa": "Santa hat", &"straw": "Straw hat", &"flowers": "Flowers", &"frog": "Frog",
 	&"mushroom": "Mushroom", &"party": "Party hat", &"crown": "Crown", &"witch": "Witch hat", &"antennae": "Antennae", &"sprout": "Sprout",
 	&"ribbon": "Hair bow", &"tiara": "Tiara",
+	&"bucket": "Bucket hat", &"headphones": "Headphones", &"earmuffs": "Earmuffs", &"chef": "Chef's hat",
 }
 # Those with fabric to print on
-const PRINTED_HATS := [&"beanie", &"frog"]
+const PRINTED_HATS := [&"beanie", &"frog", &"bucket"]
 const GLASSES := { &"none": "None", &"round": "Round", &"square": "Square", &"hearts": "Hearts", &"stars": "Stars", &"shades": "Shades" }
-const CLOTHES := { &"none": "None", &"shirt": "T-shirt", &"sweater": "Sweater", &"raincoat": "Raincoat", &"overalls": "Overalls" }
+const FACES := {
+	&"none": "None", &"sleepmask": "Sleep mask", &"foxmask": "Fox mask", &"eyepatch": "Eye patch", &"snorkel": "Snorkel", &"plaster": "Plaster", &"blossom": "Flower", &"bandit": "Hero mask",
+}
+const CLOTHES := {
+	&"none": "None", &"shirt": "T-shirt", &"sweater": "Sweater", &"raincoat": "Raincoat", &"overalls": "Overalls",
+	&"pinafore": "Dress", &"hoodie": "Hoodie", &"pyjamas": "Pajamas", &"vest": "Puffer vest", &"robe": "Festival robe", &"dragon": "Dragon onesie", &"sailor": "Sailor top", &"coat": "Winter coat",
+}
+const BACKS := { &"none": "None", &"backpack": "Backpack", &"wings": "Wings", &"cape": "Cape" }
 # Those with something in the color of the print, whatever is printed on them
-const MARKED := [&"beanie", &"santa", &"flowers", &"mushroom", &"party", &"crown", &"witch", &"antennae", &"ribbon", &"tiara", &"shirt", &"raincoat", &"overalls"]
+const MARKED := [&"beanie", &"santa", &"flowers", &"mushroom", &"party", &"crown", &"witch", &"antennae", &"ribbon", &"tiara", &"shirt", &"raincoat", &"overalls",
+	&"bucket", &"headphones", &"earmuffs", &"pinafore", &"hoodie", &"pyjamas", &"vest", &"robe", &"dragon", &"sailor", &"coat", &"backpack", &"wings", &"cape",
+]
 const CLOTH_PATTERNS := { &"plain": "Plain", &"stripes": "Stripes", &"dots": "Dots" }
