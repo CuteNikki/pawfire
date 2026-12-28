@@ -334,6 +334,10 @@ func _remember() -> Dictionary:
 # Back to how it was before a pat or a hug, once that's over. Returns the spot to walk to, if that's elsewhere.
 func _go_back(seconds: float) -> Dictionary:
 	if not _before: return {}
+	# Whoever lies down after it has picked a way to do that
+	if Animal.is_lying(emote_now()):
+		_before = {}
+		return {}
 	if _patting or is_touching() or emote_now() == &"openArms":
 		_before.left = AFTERGLOW
 		if is_calm: heading = null
