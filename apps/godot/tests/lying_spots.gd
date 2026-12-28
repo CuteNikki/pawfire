@@ -47,6 +47,8 @@ func _body(spot: Vector2) -> Body:
 func _make(hat: String, species: String, who: String) -> Animal:
 	var plain := { species = species, hat = hat, clothes = "none", neck = "none", back = "none", face = "none", glasses = "none" }
 	var animal := Animal.new(Looks.random_look(PawRandom.new(4).next).merged(plain, true))
+	# Fidgets the same way each time
+	animal._seed = 0
 	root.add_child(animal)
 	animal.set_who(who)
 	return animal

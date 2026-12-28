@@ -30,32 +30,32 @@ static func _flat(children: Array) -> Array:
 		elif one != null: found.append(one)
 	return found
 
-static func inset(inner: Variant, down := 10) -> Dictionary: return H.room(Vector4(side(), down, side(), down), inner)
+# How far what's in a row is from the lines above and below it, as in rows with a switch
+const DOWN := 14
+static func inset(inner: Variant, down := DOWN) -> Dictionary: return H.room(Vector4(side(), down, side(), down), inner)
 
 static func _name(label: String, about := "") -> Dictionary:
 	return H.column([H.text(label, &"Bold"), H.text(about, &"Muted") if about else null], 2, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })
 
 # Something short at the end of a row, next to its name
 static func row(label: String, children: Variant) -> Dictionary:
-	return inset(H.row([H.label(label, &"Bold", { &"size_flags_horizontal": H.FILL }), children], 16, { &"custom_minimum_size": Vector2(0, 36) }), 6)
+	return inset(H.row([H.label(label, &"Bold", { &"size_flags_horizontal": H.FILL }), children], 16, { &"custom_minimum_size": Vector2(0, 32) }), 10)
 
 # Something to do, with a button for it at the end
-static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_low(_name(label, about)), H.of(VBoxContainer, {}, button)], 16))
-# As far from the line above as in rows with a switch
-static func _low(name: Dictionary, below := 4) -> Dictionary: return H.room(Vector4(0, 4, 0, below), name, { &"size_flags_horizontal": H.FILL, &"size_flags_vertical": H.MIDDLE })
+static func button_row(label: String, about: String, button: Dictionary) -> Dictionary: return inset(H.row([_name(label, about), H.of(VBoxContainer, { &"size_flags_vertical": H.MIDDLE }, button)], 16))
 
 # On or off. All of the row turns it.
 static func switch_row(label: String, value: bool, on_change: Callable, about := "", is_off := false) -> Dictionary:
 	return H.button("", &"SwitchRow", func() -> void: on_change.call(not value), { &"is_off": is_off, &"least": Vector2(0, 48), &"accessibility_name": label, &"clicks": &"switch_off" if value else &"switch_on" }, H.row([
 		_name(label, about),
-		H.of(TextureRect, { &"texture": UiTheme.switch_picture(value), &"stretch_mode": TextureRect.STRETCH_KEEP, &"size_flags_vertical": 0 if about else H.MIDDLE }),
+		H.of(TextureRect, { &"texture": UiTheme.switch_picture(value), &"stretch_mode": TextureRect.STRETCH_KEEP, &"size_flags_vertical": H.MIDDLE }),
 	], 16))
 
 # Anything else to pick from or to do, as wide as in the rows around it
 static func wide_row(label: String, children: Variant, about := "", is_off := false) -> Dictionary:
 	var set_on := { &"modulate": Color(1, 1, 1, 0.4 if is_off else 1.0) }
-	if not is_wide(): return inset(H.column([_low(_name(label, about), 0), children], 8, set_on))
-	return inset(H.row([_low(_name(label, about)), H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE })], 24, set_on.merged({ &"custom_minimum_size": Vector2(0, 36) })))
+	if not is_wide(): return inset(H.column([_name(label, about), children], 8, set_on))
+	return inset(H.row([_name(label, about), H.column(children, 8, { &"custom_minimum_size": Vector2(WIDE, 0), &"size_flags_vertical": H.MIDDLE })], 24, set_on))
 
 static func _columns(options: Array) -> int: return { 2: 2, 4: 4, 5: 5 if is_wide() else 3, 7: 4 if is_wide() else 3, 8: 3 if is_tight() else 4 }.get(options.size(), 3)
 

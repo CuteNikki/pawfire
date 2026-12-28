@@ -15,6 +15,7 @@ var look: Dictionary
 
 func run() -> void:
 	listener.listen(PORT, "127.0.0.1")
+	# With colors that they know, as the others are in tests/looks.gd
 	look = Looks.older_look(Looks.random_look(PawRandom.new(7).next)).merged({ hat = "tiara", mouth = "fangs", glasses = "stars", clothes = "shirt" }, true)
 	var bare := Looks.older_look(look)
 	is_equal(bare, look.merged({ hat = "none", mouth = "fang" }, true), "only the hat and the mouth are what older servers don't let in")

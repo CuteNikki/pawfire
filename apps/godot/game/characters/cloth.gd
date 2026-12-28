@@ -13,6 +13,9 @@ const TRAILS := 0.019
 const MOST_SPEED := 7.0
 const STEPS := 0.028
 const SWAYS := 0.16
+## And for each radian that a leg goes out to its side, how far to that one and how much wider all around.
+const LEGS_ASIDE := 0.05
+const LEGS_WIDER := 0.06
 ## How far it's turned against the body, and how much wider it gets, for each radian a second.
 const TURNS := 0.05
 const TURNS_WIDER := 0.011
@@ -67,10 +70,10 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 	var turned := clampf(turning, -MOST_TURNING, MOST_TURNING)
 	var rises := clampf(rising, -MOST_RISING, MOST_RISING)
 	var to := Vector4(
-		sin(stride) * walks * STEPS - (pose.sway + pose.chest_sway) * SWAYS,
+		sin(stride) * walks * STEPS - (pose.sway + pose.chest_sway) * SWAYS + (pose.left_leg_out - pose.right_leg_out) * LEGS_ASIDE,
 		-minf(speed, MOST_SPEED) * TRAILS + cos(stride * 2.0) * walks * STEPS * 0.4,
 		-turned * TURNS,
-		absf(turned) * TURNS_WIDER + (-rises * FALLS_WIDER if rises < 0.0 else -rises * RISES_CLOSER) + float(is_sinking) * FLOATS_WIDER
+		absf(turned) * TURNS_WIDER + (absf(pose.left_leg_out) + absf(pose.right_leg_out)) * LEGS_WIDER + (-rises * FALLS_WIDER if rises < 0.0 else -rises * RISES_CLOSER) + float(is_sinking) * FLOATS_WIDER
 	) * free
 	if seconds > FORGETS:
 		hem = to
