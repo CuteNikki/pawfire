@@ -268,7 +268,14 @@ const FORK = { straight: 0.4, back: 5, ahead: 7 };
 /** How far branches reach, in metres, for a tree that isn't scaled. */
 const BRANCHES: Partial<Record<PropKind, number>> = { pine: 1.35, oak: 2.1, birch: 1.05 };
 /** How many grow on 100 square metres of land. */
-const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26 };
+const DENSITY = { oak: 0.3, pine: 2.4, rock: 0.26, youngPine: 0.55, youngOak: 0.08 };
+/** Young trees: how big they are, and how much more room they have, for everyone to get around them. */
+const YOUNG = { pine: [0.38, 0.66], oak: [0.5, 0.75], room: 0.2, inWoods: 0.12 } as const;
+/** How big a tree still gets out at the edge of its wood, next to one in the middle of it. */
+const AT_EDGE = { pine: 0.55, birch: 0.6 };
+/** How wide a trunk is, in metres, for a tree that isn't scaled. The branches of a small pine are too low to walk below. */
+const trunkOf = (kind: PropKind, size: number) =>
+  size * (kind === 'pine' ? 0.9 - 0.45 * smoothstep(0.6, 0.95, size) : 0.45);
 /** Moves where the woods begin: more of the island is one, or less of it. */
 const WOODED: Record<Character['woods'], number> = { few: 0.6, some: 0, many: -0.55 };
 /** How many more hills there are than usual, how high all but the first one are, and how high that one is, in metres. */
@@ -1630,9 +1637,20 @@ export class Land {
 
   private scatter(random: () => number, taken: readonly Prop[]) {
     const placed: Prop[] = [];
-    const cells = new Map<number, Prop[]>();
+    /** How far the branches and the trunk of each reach, as if all of them were as big as in the middle of a wood. */
+    const cells = new Map<number, { x: number; z: number; branches: number; radius: number; isRock: boolean }[]>();
     const rocks = () => placed.reduce((count, prop) => count + Number(prop.kind === 'rock'), 0);
-    const add = (kind: 'pine' | 'oak' | 'birch' | 'rock', x: number, z: number, size: number, lowest: number) => {
+    /** It has room for its `size`, and got as big as `grown` of that. */
+    const add = (
+      kind: 'pine' | 'oak' | 'birch' | 'rock',
+      x: number,
+      z: number,
+      size: number,
+      lowest: number,
+      grown = 1,
+    ) => {
+      const isRock = kind === 'rock';
+      const branches = (BRANCHES[kind] ?? 0) * size;
       const radius = (kind === 'rock' ? 0.85 : 0.45) * size;
       if (this.terrainHeight(x, z) < lowest) return false;
       const [level] = this.plan.level;
@@ -1651,21 +1669,19 @@ export class Land {
       const [column, row] = [Math.floor(x / NEARBY), Math.floor(z / NEARBY)];
       for (let dx = -2; dx <= 2; dx++) {
         for (let dz = -2; dz <= 2; dz++) {
-          for (const prop of cells.get(keyOf(column + dx, row + dz)) ?? []) {
-            const isRock = kind === 'rock' || prop.kind === 'rock';
-            const room = isRock
-              ? radius + prop.radius + 0.2
-              : (BRANCHES[kind] ?? 0) * size + (BRANCHES[prop.kind] ?? 0) * prop.scale;
-            if (hypot(prop.x - x, prop.z - z) < room) return false;
+          for (const other of cells.get(keyOf(column + dx, row + dz)) ?? []) {
+            const room = isRock || other.isRock ? radius + other.radius + 0.2 : branches + other.branches;
+            if (hypot(other.x - x, other.z - z) < room) return false;
           }
         }
       }
       // One after the other, for no two next to each other to be the same
-      const shape = kind === 'rock' ? rocks() % ROCKS.length : 0;
-      const prop = this.place(kind, { x, z }, radius, random() * Math.PI * 2, size, shape);
-      placed.push(prop);
+      const shape = isRock ? rocks() % ROCKS.length : 0;
+      const scale = size * grown;
+      const trunk = isRock ? radius : trunkOf(kind, scale);
+      placed.push(this.place(kind, { x, z }, trunk, random() * Math.PI * 2, scale, shape));
       const cell = keyOf(column, row);
-      cells.set(cell, [...(cells.get(cell) ?? []), prop]);
+      cells.set(cell, [...(cells.get(cell) ?? []), { x, z, branches, radius, isRock }]);
       return true;
     };
     const fill = (many: number, put: (x: number, z: number) => boolean) => {
@@ -1679,17 +1695,20 @@ export class Land {
     for (const wood of this.spots.filter(({ kind }) => kind === 'birches')) {
       let left = Math.round(BIRCHES.per * BIRCHES.reach ** 2 * Math.PI);
       for (let attempt = left * 40; attempt > 0 && left > 0; attempt--) {
-        // Fewer of them further out
-        const { x, z } = beside(wood, random() * Math.PI * 2, random() * BIRCHES.reach);
-        if (add('birch', x, z, between(random, 0.8, 1.25), 1)) left--;
+        // Fewer and smaller ones further out
+        const turn = random() * Math.PI * 2;
+        const out = random();
+        const { x, z } = beside(wood, turn, out * BIRCHES.reach);
+        if (add('birch', x, z, between(random, 0.8, 1.25), 1, 1 - (1 - AT_EDGE.birch) * out * out)) left--;
       }
     }
-    // Oaks out in the open, pines close together with small ones at the edge of the woods
+    // Oaks out in the open, pines close together and lower towards the edge of the woods
     fill(DENSITY.oak, (x, z) => this.woods(x, z) < 0.4 && add('oak', x, z, between(random, 0.85, 1.4), 1.2));
     fill(DENSITY.pine, (x, z) => {
       const depth = this.woods(x, z);
       if (random() > depth * depth) return false;
-      return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 1);
+      const grown = AT_EDGE.pine + (1 - AT_EDGE.pine) * smoothstep(0.2, 0.95, depth);
+      return add('pine', x, z, between(random, 0.6, 0.95) + depth * 0.4, 1, grown);
     });
     // Rocks lie together, a big one with smaller ones around it
     fill(DENSITY.rock, (x, z) => {
@@ -1700,6 +1719,17 @@ export class Land {
       }
       return true;
     });
+    // Young trees come up last, wherever there's still room: pines around the woods and a few of them inside, oaks in the open
+    const young = (kind: 'pine' | 'oak', x: number, z: number) => {
+      const [least, most] = YOUNG[kind];
+      const size = between(random, least, most);
+      return add(kind, x, z, size + YOUNG.room, 1, size / (size + YOUNG.room));
+    };
+    fill(DENSITY.youngPine, (x, z) => {
+      const depth = this.woods(x, z);
+      return random() < Math.max(4 * depth * (1 - depth), depth * YOUNG.inWoods) && young('pine', x, z);
+    });
+    fill(DENSITY.youngOak, (x, z) => this.woods(x, z) < 0.4 && young('oak', x, z));
     return placed;
   }
 

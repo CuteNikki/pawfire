@@ -37,6 +37,21 @@ test('the same seed makes the same island, and another one another', () => {
 describe.each(each)('the island of %s', (_, land) => {
   const all = (kind: string) => land.props.filter((prop) => prop.kind === kind);
 
+  test('has small trees around its woods and big ones in the middle, with room to get around each', () => {
+    const pines = all('pine');
+    const sizeWhere = (is: (depth: number) => boolean) => {
+      const some = pines.filter(({ x, z }) => is(land.woods(x, z)));
+      return some.reduce((sum, { scale }) => sum + scale, 0) / some.length;
+    };
+    expect(sizeWhere((depth) => depth < 0.4)).toBeLessThan(0.65);
+    expect(sizeWhere((depth) => depth > 0.9)).toBeGreaterThan(1);
+    expect(pines.filter(({ scale }) => scale < 0.7).length).toBeGreaterThan(pines.length / 10);
+    // Nobody can walk below the branches of a small one
+    expect(pines.every(({ scale, radius }) => radius > 0.44 * scale && (scale > 0.6 || radius > 0.85 * scale))).toBe(
+      true,
+    );
+  });
+
   test('has its trees and rocks, all on dry land and out of the river', () => {
     const pines = all('pine');
     expect(pines.length).toBeGreaterThan(90);
