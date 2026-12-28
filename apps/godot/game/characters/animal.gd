@@ -507,6 +507,7 @@ var _pat_on := Vector3.UP
 ## How far its shoulder goes ahead for it, from 0 to 1.
 var _pat_further := 0.0
 var _pat_over := 0.0
+var _pat_hats := ""
 ## What its paw really reaches for, which never jumps.
 var _reached_for := Vector3.ZERO
 var _talking := 0.0
@@ -897,8 +898,14 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
 		_pat_room = room
 		_pat_began = whom.position - position
-	# Those who just arrived are seen getting there for a moment longer
-	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other)):
+	# Whoever lies down in the middle of it is done with that
+	elif _pats_well and not whom.can_bow():
+		stop_looping()
+		return
+	var hats := "%s %s" % [whom._hat, _hat]
+	# Those who just arrived are seen getting there for a moment longer, and a new hat takes up other room
+	if _pats_well and (emote_seconds < SETTLES or (is_mutual and not _pats_each_other) or hats != _pat_hats):
+		_pat_hats = hats
 		_pats_each_other = is_mutual or (_pats_each_other and not is_new)
 		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
 		var higher := whom.position.y - position.y

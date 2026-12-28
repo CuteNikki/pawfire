@@ -25,6 +25,8 @@ const BODY_JUMP := 0.045
 const RUSHES := 0.1
 # How far apart their heads stay while it pats, in metres
 const AIR := 0.01
+# How long it takes to make room for a new hat, in seconds
+const ROOM_AFTER := 0.6
 # How far they can be in each other for a moment while one of them only begins to pat back
 const GRAZES := 0.04
 # How many pairs of hats may be so wide that only another angle works
@@ -72,6 +74,7 @@ func run() -> void:
 	# The free paw, wherever there's room
 	for angle: float in [-Pats.SIDE, Pats.SIDE]: _pat({ angle = angle, lamp = true })
 	for what: StringName in [&"sits", &"lies", &"gets up", &"runs off", &"is left"]: for when: float in [0.5, 1.6]: _changes(what, when)
+	for hats: Array in [["none", "mushroom"], ["mushroom", "none"], ["witch", "straw"]]: for sits: bool in [false, true]: _new_hat(hats[0], hats[1], sits)
 	# And two who pat each other, at once or one after the other. Whoever does that later than this walks to a place of their own first.
 	for late: float in [0.0, 0.4, 1.0, 1.6, 2.5]: for hats: Array in [["none", "none"], ["straw", "none"], ["mushroom", "witch"]]: for angle: float in [Pats.SIDE, -Pats.SIDE]: _each_other(late, hats, angle)
 	for late: float in [0.0, 1.0]: for rings: int in [1, 2]: for floats: bool in [false, true]: _each_other(late, ["none", "none"], Pats.SIDE, rings, floats)
@@ -231,6 +234,33 @@ func _changes(what: StringName, when: float) -> void:
 	is_true(most[1] <= RUSHES, "%s after %.1f s: a paw jumps %.1f cm" % [what, when, most[1] * 100.0])
 	one.free()
 	other.free()
+
+# Puts on another hat in the middle of it, which the other one makes room for
+func _new_hat(before: String, after: String, sits: bool) -> void:
+	var one := _make("bear", "none", "one")
+	var whom := _make("cat", before, "whom")
+	if sits: whom.play(&"sit")
+	var state := Animal.State.new()
+	state.grounded = true
+	one.position = Vector3.BACK.rotated(Vector3.UP, Pats.SIDE) * Pats.stands(Pats.SIDE, sits, before, "none", 0.0)
+	one.rotation.y = Pats.SIDE + PI
+	for i in 60: for animal: Animal in [one, whom]: animal.update(state, FRAME)
+	one.play(&"pat")
+	var air := INF
+	var miss := 0.0
+	for i in ceili(GOES / FRAME):
+		if i == ceili(THERE / FRAME): whom.set_look(whom.look.merged({ hat = after }, true))
+		one.reach_for_head(whom)
+		whom.pat(one.position, one.is_patting())
+		for animal: Animal in [one, whom]: animal.update(state, FRAME)
+		if i * FRAME < THERE + ROOM_AFTER: continue
+		air = minf(air, Pats.air(whom.head_place().orthonormalized(), whom._hat, one.head_place().orthonormalized(), one._hat))
+		miss = maxf(miss, one.paw_spot(one._pat_side < 0).distance_to(one.reach_for))
+	var named := "%s instead of %s%s" % [after, before, " sitting" if sits else ""]
+	is_true(air >= 0.0, "%s: their heads are %.1f cm apart" % [named, air * 100.0])
+	is_true(miss <= SLIPS_TO, "%s: the paw is %.1f cm from the head" % [named, miss * 100.0])
+	one.free()
+	whom.free()
 
 func _each_other(late: float, hats: Array, angle: float, rings := 0, floats := false) -> void:
 	var both: Array[Animal] = [_make("bear", hats[0], "someone"), _make("bunny", hats[1], "other")]
