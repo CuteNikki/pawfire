@@ -50,7 +50,7 @@ const RIGHT_SHOULDER := Vector3(-0.112, 0.095, 0)
 # than deep, as in `neckwearField` of Pawfire
 const TUBES := {
 	collar = [Vector4(0.493, 0.139, 0.018, 1.04)],
-	bandana = [Vector4(0.487, 0.15, 0.032, 1.09)],
+	bandana = [Vector4(0.487, 0.158, 0.031, 1.07)],
 	scarf = [Vector4(0.501, 0.158, 0.035, 1.07), Vector4(0.457, 0.17, 0.034, 1.08)],
 	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
 }
@@ -58,9 +58,6 @@ const NOWHERE := Vector4(0, 0, -9, 0)
 
 ## Room for the drawn line under whatever touches the ground.
 const GAP := 0.012
-const SOLES := 0.022
-## Puts the soles just off the ground.
-const STAND := GAP - SOLES
 ## How far a lying cat sinks into the ground, in metres, as something soft and heavy would.
 const SINK := 0.02
 ## The layer of characters. Fires and lamps leave it out of their `light_cull_mask`, as `game/light.gdshaderinc` has their light on
@@ -429,6 +426,7 @@ func _init(first_look: Dictionary, level := 0) -> void:
 	_blinks = Rounds.new(blinks, BLINK_EVERY)
 	_paint.shader = preload("res://game/characters/character.gdshader")
 	_paint.set_shader_parameter(&"bell_middle", BELL_MIDDLE)
+	_paint.set_shader_parameter(&"soles", CharacterShapes.info.soles)
 	_face = Face.new(_paint)
 	_paint.next_pass = line() if has_lines else null
 	_mesh.material_override = _paint
@@ -801,6 +799,10 @@ func head_place() -> Transform3D: return global_transform * _head
 func hips_place() -> Transform3D: return global_transform * _hips
 
 
+## How high above its soles the middle of its head is while it stands, in metres.
+static func head_height() -> float: return GAP + HEAD_AT.y - float(CharacterShapes.info.soles)
+
+
 ## A bone's place in the world, such as that of the tip of its tail.
 func bone_place(bone: int) -> Transform3D: return global_transform * _skeleton.get_bone_global_pose(bone)
 
@@ -1149,7 +1151,7 @@ func _apply() -> void:
 	var squash := pose.squash + landing + sin(_bounce * 22.0) * 0.09 * exp(-_bounce * 7.0)
 	_hips_size = Vector3(1.0 - squash / 2.0, 1.0 + squash, 1.0 - squash / 2.0)
 	# Squashed from its soles up, which stay where they are
-	_hips.origin = Vector3(pose.shift, STAND + pose.hop + SOLES + (HIPS_AT.y - SOLES) * (1.0 + squash), pose.surge)
+	_hips.origin = Vector3(pose.shift, GAP + pose.hop + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
 	_chest_turn = _turned(pose.chest_lean, pose.chest_twist, pose.chest_sway)
 	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
 	_head_turn = _turned(pose.nod + pose.look_nod, pose.head_turn + pose.look_turn, pose.tilt + pose.look_tilt)
