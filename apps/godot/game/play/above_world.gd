@@ -65,3 +65,20 @@ func update(camera: Camera3D) -> void:
 	# Whoever is closer is in front
 	_shown.sort_custom(func(a: Control, b: Control) -> bool: return from.distance_squared_to(_spots[a]) > from.distance_squared_to(_spots[b]))
 	for i in _shown.size(): if _shown[i].z_index != i: _shown[i].z_index = i
+	_arrange_slots()
+
+# What's to press is never cut off by the edge of the screen, below what someone says, or below each other
+func _arrange_slots() -> void:
+	const EDGE := 8.0
+	const GAP := 4.0
+	var above := Rect2()
+	for slot in [neighbor_slot, offer_slot]:
+		var inner: Control = slot.get_child(0) if slot.get_child_count() > 0 else null
+		if not slot.visible or not inner or not inner.visible or inner.size.x == 0: continue
+		slot.z_index = _shown.size() + 1
+		# It has it in its middle, at the bottom
+		var half := inner.size.x / 2 + EDGE
+		slot.position.x = clampf(slot.position.x, half, maxf(size.x - half, half))
+		var rect := Rect2(slot.position - Vector2(inner.size.x / 2, inner.size.y), inner.size)
+		if rect.intersects(above): slot.position.y += above.end.y + GAP - rect.position.y
+		above = rect

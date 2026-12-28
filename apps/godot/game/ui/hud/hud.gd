@@ -10,6 +10,7 @@ const TALKS := {
 	&"near": { label = "Talk", action = &"talk", on = &"mic", off = &"mic-off" }, &"party": { label = "Talk to your party", action = &"party", on = &"headset", off = &"headset" },
 }
 const ROW := 36.0
+const LOST := "Connection lost, reconnecting..."
 const TICK := 0.5
 
 # What the chat has to leave free at the top for fingers
@@ -296,6 +297,10 @@ func render() -> Variant:
 	var is_touch := Ui.device == &"touch"
 	var has_menu: bool = props.ui.menu.page != &""
 	var is_quiet := has_menu or _wheel != null
+	# What there is to press in the world would only shine through a wheel
+	for slot: Control in [AboveWorld.neighbor_slot, AboveWorld.offer_slot]: slot.modulate.a = 0.0 if _wheel else 1.0
+	# Pages take all of the screen on phones, and these would peek out behind them
+	var is_behind := has_menu and Ui.is_narrow()
 	# The chat takes its place while someone types
 	var is_typing: bool = is_touch and props.ui.chat.is_open
 	const EDGE := 12.0
@@ -309,11 +314,11 @@ func render() -> Variant:
 			# Small phones have no room for it in the row
 			H.row(_talk_button(&"party"), 0, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }) if is_touch and _has_talk(&"party") else null,
 			H.view(PartyList, {}, { &"size_flags_horizontal": Control.SIZE_SHRINK_END }),
-		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing else 1.0) }),
+		], Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, { &"modulate": Color(1, 1, 1, 0.0 if is_typing or is_behind else 1.0) }),
 		H.keyed(&"left", H.made(_free(beside, [_ghost() if is_touch else null, H.view(Numbers, { &"edges": beside + Vector4(0, ROW + 8 if is_touch and _ghost() else 0.0, 0, 0) })], Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN, { &"visible": not is_typing }), _measure_left)),
 		_free(below, [
 			_ghost() if not is_touch else null,
-			H.panel(&"Sign", H.label("Connection lost, reconnecting...", &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
+			H.panel(&"Sign", H.label(LOST, &"Bold"), { &"size_flags_horizontal": H.MIDDLE }) if is_lost else null,
 		], H.MIDDLE, Control.SIZE_SHRINK_BEGIN),
 		_thumbs() if is_touch and not has_menu and not state.board else null,
 		_free(_edges(0, 80), [_snow_hint(is_quiet)], H.MIDDLE, Control.SIZE_SHRINK_END),

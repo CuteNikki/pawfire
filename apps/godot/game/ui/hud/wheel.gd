@@ -54,7 +54,8 @@ func _ready() -> void:
 	_opened_at = Time.get_ticks_msec()
 	HeldMouse.points = true
 	Pad.mode = &"menu"
-	_center = _middle_of_screen() if not is_held or HeldMouse.is_held() else get_viewport().get_mouse_position()
+	# Around the cursor, for each slice to be the same small move away, but only for whoever moves one
+	_center = _middle_of_screen() if not is_held or HeldMouse.is_held() or Ui.device == &"pad" else get_viewport().get_mouse_position()
 	var room := Vector2(OUTER, OUTER) + Vector2(8, 8)
 	_center = _center.clamp(room, (Ui.size - room).max(room))
 	_pop()
