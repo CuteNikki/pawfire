@@ -59,6 +59,9 @@ const TUBES := {
 	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
 }
 const NOWHERE := Vector4(0, 0, -9, 0)
+## How much higher up snow lies on something narrow over the head, and on wool, in metres: that would come through it.
+const SNOW_OVER := { headphones = 0.035, earmuffs = 0.025 }
+const WOOL_HIGH := 0.06
 
 ## Room for the drawn line under whatever touches the ground.
 const GAP := 0.012
@@ -2432,7 +2435,7 @@ func _float_up(state: State, seconds: float) -> void:
 	if _snores: _snores.update(asleep, self, state.view, seconds)
 	if not snow.is_there and not (snow.root and snow.root.visible): return
 	if not snow.root: add_child(snow.make())
-	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat))
+	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat) + Vector3.UP * float(SNOW_OVER.get(look.hat, WOOL_HIGH if look.species == "sheep" and look.hat == "none" else 0.0)))
 
 
 func _notification(what: int) -> void:
