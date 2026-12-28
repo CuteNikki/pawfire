@@ -419,6 +419,9 @@ class State:
 	var rain := &"none"
 	## Whether its floatie carries it.
 	var floating := false
+	## Whether it swims by itself, which is floating as well, and whether nobody could stand where it is.
+	var swims := false
+	var is_deep := false
 	## From 0 to 1, how much it ducks to get under something.
 	var ducked := 0.0
 	## What it's like where it is, as far as that matters to those who only stand or sit there, or walk: one of `Fidgets.PLACES`.
@@ -561,6 +564,8 @@ var _blinks: Rounds
 var _open_from := 0.0
 var _open_until := 0.0
 var _feet := Gait.new()
+## How it keeps above deep water without a swim ring.
+var swimming := Swimming.new()
 var _change: Change
 var _action := &"idle"
 var _way_name := &""
@@ -1360,6 +1365,7 @@ func update(state: State, seconds: float) -> void:
 		_fell = smoothstep(JUMPS_LAST, LONG_FALL, _falling)
 		_landing.begin(_drops, Rounds.seed_of([_seed, _jumped, "lands"]), state.speed > 0.1, _has_free_paws())
 	_get_wet(state, lands, seconds)
+	swimming.update(state.swims, state.speed, seconds)
 	if state.flies: wings.update(state.speed, _rising, _turning, seconds)
 	elif wings.flew: wings.rest()
 	_falling = 0.0 if state.grounded or state.flies else _falling + seconds
@@ -1586,7 +1592,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
 		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
-		if notice or in_water > 0.5 or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
+		if notice or (in_water > 0.5 and state.place != &"spring") or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
 			style = 0
 			_missed = began
 		elif absf(began - _missed) < SAME_TAKE: style = 0
@@ -1600,6 +1606,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		var its := Fidgets.face_at(_take_faces, _takes.since)
 		if its: _beat = its
 	if state.is_typing and _thinking.is_on() and is_calm: _beat = _thinking.face()
+	if state.swims and swimming.is_tired(): _beat = swimming.face()
 	to.look_turn = _beat.turn
 	to.look_tilt = _beat.tilt
 	to.look_nod = _beat.nod
@@ -1662,6 +1669,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _wears_ring(): Poses.arms_over_ring(to, state.floating and not does, _time, speed, walking and not state.floating)
 	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
+	elif state.swims: swimming.paddle(to, speed)
 	elif state.floating and does != &"sit": Poses.swim(to, _time, speed)
 	if in_water and not does and state.grounded and not state.floating and not is_burning():
 		if walking: Wading.walk(to, in_water, _time, _stride, minf(1.0, speed / RUN_SPEED), _has_free_paws())
@@ -1707,7 +1715,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if _began:
 		_began = false
 		_way_name = &""
-	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_wears_ring()) * 4 + int(has_lamp) * 8 + int(busy) * 16 + int(attends) * 32 + int(walking and does != &"") * 64
+	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_wears_ring()) * 4 + int(has_lamp) * 8 + int(busy) * 16 + int(attends) * 32 + int(walking and does != &"") * 64 + int(state.swims) * 128
 	if set_name != _way_name or style != _way_style or side != _way_side:
 		# From one way to walk into another it just goes on, see `_walk`
 		if not walking or _action != &"walk" and _action != &"run" or does: _change = Change.new(pose, _action, action, _speed(), _lags)
@@ -1750,7 +1758,7 @@ func _get_wet(state: State, lands: bool, seconds: float) -> void:
 	# Whoever got further down than anyone falls in that time was put there
 	var fell := clampf(_was_high - position.y, 0.0, _drops * seconds * FALLS_FURTHER)
 	if is_in and not _was_in and (lands or not state.grounded) and not state.flies and not state.sinking:
-		_plunge.begin(minf(state.depth, fell), _drops, _wears_ring())
+		_plunge.begin(minf(state.depth, fell), _drops, _wears_ring() or state.is_deep)
 	elif not is_in or is_lying(emote): _plunge.stop()
 	else: _plunge.update(fell if (lands or not state.grounded) and not state.sinking else 0.0, seconds)
 	_was_in = is_in

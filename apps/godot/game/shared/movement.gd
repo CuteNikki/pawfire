@@ -32,6 +32,8 @@ const WADE_DEPTH := Land.WADE_DEPTH
 const WADING := 0.45
 ## How far a floatie lets someone sink in, in metres.
 const FLOAT_DEPTH := 0.28
+## How far down whoever swims without one is, with their chin just above the water, in metres.
+const SWIM_DEPTH := WADE_DEPTH + 0.03
 ## The furthest down anyone sinks.
 const SINK_DEPTH := 1.9
 ## How much deeper someone with a floatie goes to get under planks, in metres.
@@ -84,11 +86,12 @@ static func step(land: Land, body: Body, intent: Intent, seconds: float, things:
 
 	var floor_height := Surfaces.ground_at(land, body.x, body.z, body.y, PROP_STEP)
 	var under := Surfaces.under
-	var is_floating := intent.floats and floor_height < -FLOAT_DEPTH
-	if is_floating: floor_height = -FLOAT_DEPTH
+	var carried_at := FLOAT_DEPTH if intent.floats else SWIM_DEPTH
+	var is_floating := (intent.floats or intent.swims) and floor_height < -carried_at
+	if is_floating: floor_height = -carried_at
 	# There's nothing to push off from
 	if body.grounded and intent.jump and not is_floating:
-		body.rise = JUMP_SPEED
+		body.rise = JUMP_SPEED * intent.leaps
 		body.grounded = false
 	# Walking down a slope or a small step keeps the feet on the ground
 	if body.grounded and body.y - floor_height <= (STEP_HEIGHT if under == before else PROP_STEP):
@@ -191,6 +194,10 @@ static func is_reachable(land: Land, x: float, y: float, z: float) -> bool:
 	if not _can_stand(land, x, z, maxf(y, floor_height), STEP_HEIGHT, DUCK_DEPTH): return false
 	return y >= maxf(floor_height, -SINK_DEPTH) - LEEWAY \
 		and y <= maxf(floor_height, -WADE_DEPTH) + JUMP_HEIGHT + Surfaces.HIGHEST_TOP + LEEWAY
+
+
+## Whether someone with their feet there is where nobody can stand, and up to their chin in it.
+static func is_deep_at(land: Land, x: float, y: float, z: float) -> bool: return y <= -WADE_DEPTH and land.is_deep(x, z, y)
 
 
 ## Whether someone is in the campfire, or so close above it that they feel it.

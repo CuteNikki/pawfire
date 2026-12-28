@@ -24,6 +24,8 @@ const BUBBLES_END := 26.0
 const PALER := 12.0
 # Whoever has their feet this high isn't going under anymore, in metres
 const OUT_OF_WATER := 0.15
+# From how deep on a hot spring is one to relax in, in metres
+const SOAKS_IN := 0.15
 # What someone does in words, as that's easier to tell than to see. Whoever dances, sits or hugs needs none.
 const ACTS: Dictionary[StringName, String] = {
 	&"wave": "waves", &"yes": "agrees", &"no": "disagrees", &"shrug": "shrugs", &"bow": "bows", &"kiss": "blows a kiss",
@@ -324,11 +326,13 @@ func _look_around(to: Pose) -> void:
 	_is_in_fire = Movement.is_in_fire(land, spot) and Here.burns_near(to.x, to.z)
 	if _is_in_fire: animal.burn()
 	# Once they are, they come up a little now and then, but not out of the water
-	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.WADE_DEPTH / 2)
+	var is_low := to.y < (OUT_OF_WATER if animal.sinking() > 0 else -Movement.SWIM_DEPTH - 0.005)
 	var is_sinking := not to.grounded and is_low and land.is_deep(to.x, to.z, to.y)
 	var is_floating := animal.has_floatie and to.y <= -Movement.FLOAT_DEPTH and land.terrain_height(to.x, to.z) < -Movement.FLOAT_DEPTH
+	_state.is_deep = not animal.has_floatie and land.is_deep(to.x, to.z, to.y)
+	_state.swims = _state.is_deep and to.grounded and to.y <= -Movement.WADE_DEPTH
 	# Swimming, all of them gets wet
-	var depth := INF if is_sinking or is_floating else maxf(0.0, maxf(-to.y, land.in_spring(to.x, to.y, to.z)))
+	var depth := INF if is_sinking or is_floating or _state.swims else maxf(0.0, maxf(-to.y, land.in_spring(to.x, to.y, to.z)))
 	_state.dangling = animal.emote == &"sit" and Edges.dangles(spot, to.yaw)
 	if _state.dangling:
 		_state.is_on_ground = false
@@ -340,8 +344,10 @@ func _look_around(to: Pose) -> void:
 	_state.splashes = to.grounded and puddles != null and puddles.is_in(to.x, to.z, puddles_full)
 	_state.sheltered = _is_sheltered(spot)
 	_state.rain = &"none" if rain < POURS else (&"roof" if _state.sheltered else &"falls")
-	_state.place = &"" if depth > 0.0 or is_floating or not to.grounded else _what_place(to, _state.sheltered)
-	_state.floating = is_floating
+	if not to.grounded or _state.floating: _state.place = &""
+	elif land.in_spring(to.x, to.y, to.z) > SOAKS_IN: _state.place = &"" if to.speed > STILL else &"spring"
+	else: _state.place = &"" if depth > 0.0 else _what_place(to, _state.sheltered)
+	_state.floating = is_floating or _state.swims
 	_state.ahead = _room_ahead(to) if animal.is_jumping() else INF
 
 # How far ahead of their feet their head can get before it's in something
@@ -365,7 +371,7 @@ func _is_sheltered(spot: Vector3) -> bool:
 	return _has_roof
 
 # Whether they have no paw left to hold something
-func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0
+func has_no_paws() -> bool: return Animal.is_lying(animal.emote) or Animal.is_touch(animal.emote) or animal.sinking() > 0 or _state.swims
 
 # What can be heard of them right now, for `Noises`
 func hear_all() -> void:
