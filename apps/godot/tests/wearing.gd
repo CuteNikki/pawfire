@@ -45,6 +45,9 @@ const SOLE_AT := Vector2(0.105, 0.03)
 const SOLE_SIZE := Vector2(0.066, 0.082)
 # How far off the shapes for further away may be, in metres: much less than a pixel there
 const ROUGH: Array[float] = [0.0005, 0.0005, 0.003]
+# How far around a neck a coat is, and how much a chin goes up for whoever looks up, in metres
+const NECK_WIDE := 0.13
+const LOOKS_UP := 0.02
 # Where a tail comes out of any clothes
 const TAIL_OUT := -0.14
 
@@ -71,6 +74,7 @@ func run() -> void:
 	beside()
 	feet()
 	soles_free()
+	closes()
 
 # Every mouth has a cell of its own for each shape, with something in it that keeps clear of the cells around it
 func mouths() -> void:
@@ -376,6 +380,26 @@ func foot_of(body: CharacterPart) -> TriangleMesh:
 	var foot := TriangleMesh.new()
 	foot.create_from_faces(faces)
 	return foot
+
+# A raincoat goes on up into the head all around, with room to look up, so no fur of the neck shows above its collar
+func closes() -> void:
+	var up := Animal.HEAD_AT
+	for level in LEVELS:
+		var coat: CharacterPart = known["clothes-raincoat-%d" % level]
+		var top := -INF
+		for at in coat.positions: top = maxf(top, at.y)
+		for species: String in Looks.SPECIES:
+			var head: CharacterPart = known["%s-bare-%d" % [species, level]]
+			var faces := PackedVector3Array()
+			for corner in head.index: faces.append(head.positions[corner] + up)
+			var shape := TriangleMesh.new()
+			shape.create_from_faces(faces)
+			var most := -INF
+			for i in 24:
+				var from := Vector3(0, up.y - 0.35, 0) + Vector3.BACK.rotated(Vector3.UP, i / 24.0 * TAU) * NECK_WIDE
+				var chin := shape.intersect_ray(from, Vector3.UP)
+				if chin: most = maxf(most, chin.position.y)
+			is_true(top - most > LOOKS_UP, "a raincoat ends %.3f above the chin of a %s at level %d" % [top - most, species, level])
 
 # How far clothes stand off beside an arm is what's known about them, for arms to hang down next to them and not in them
 func beside() -> void:
