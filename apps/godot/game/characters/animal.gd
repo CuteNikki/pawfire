@@ -1618,7 +1618,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if _began:
 		_began = false
 		_way_name = &""
-	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_floatie != null and _floatie.visible) * 4 + int(has_lamp) * 8 + int(busy) * 16 + int(attends) * 32 + int(walking and does != &"") * 64
+	var now_in := int(state.floating) + int(state.sinking) * 2 + int(_wears_ring()) * 4 + int(has_lamp) * 8 + int(busy) * 16 + int(attends) * 32 + int(walking and does != &"") * 64
 	if set_name != _way_name or style != _way_style or side != _way_side:
 		# From one way to walk into another it just goes on, see `_walk`
 		if not walking or _action != &"walk" and _action != &"run" or does: _change = Change.new(pose, _action, action, _speed(), _lags)
