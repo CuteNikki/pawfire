@@ -1,0 +1,96 @@
+class_name Cloth
+extends RefCounted
+## The hem of a skirt, a coat or a cape, or the ends of a scarf: a little weight on a spring that trails behind whoever wears it. What it
+## does to each corner is in `loose_ends.gdshaderinc`.
+
+## Neckwear with ends that hang down.
+const ENDS: Array[String] = ["bandana", "scarf"]
+## How firmly it follows, and below 1 it swings past where it should be, and back.
+const FIRMNESS := 95.0
+const DAMPING := 0.42
+## How far it trails behind for each m/s, how far it swings from side to side with the steps and when the body sways, in metres.
+const TRAILS := 0.019
+const MOST_SPEED := 7.0
+const STEPS := 0.028
+const SWAYS := 0.16
+## How far it's turned against the body, and how much wider it gets, for each radian a second.
+const TURNS := 0.05
+const TURNS_WIDER := 0.011
+const MOST_TURNING := 9.0
+## How much wider it gets for each m/s of falling, how much closer it is on the way up, and the most of both.
+const FALLS_WIDER := 0.035
+const RISES_CLOSER := 0.012
+const MOST_RISING := 5.0
+## Under water it floats up.
+const FLOATS_WIDER := 0.1
+## With legs this far ahead someone begins to sit, and does.
+const LEGS_AHEAD := Vector2(0.55, 1.25)
+## Longer steps would make the spring overshoot more and more, and after a longer time than this it's where it should be.
+const LONGEST_STEP := 1.0 / 60.0
+const FORGETS := 0.25
+## Less than this can't be seen.
+const ALMOST := 0.0004
+
+## How far it swings aside and ahead, how far it's turned, and how much wider it is.
+var hem := Vector4.ZERO
+## How much it lies on the legs of someone who sits, from 0 to 1, how far ahead the left and the right leg are, from -1 to 1, and how
+## easily this kind of cloth moves.
+var legs := Vector4.ZERO
+## Whether any of that is different from what's shown.
+var is_new := false
+
+var _moves := 0.0
+var _around := Vector4.ZERO
+var _speed := Vector4.ZERO
+var _hem_shown := Vector4.ZERO
+var _legs_shown := Vector4.ZERO
+
+
+## `known` is what the bakery found out about a kind of clothes: how easily it moves, and how far around it is.
+func _init(known: Dictionary) -> void:
+	if not known: return
+	_moves = known.moves
+	_around = Vector4(known.around[0], known.around[1], known.around[2], known.around[3])
+
+
+## `turning` is in radians a second, `rising` in m/s, and `stride` where it is in its steps, in radians.
+func update(pose: Joints, speed: float, turning: float, rising: float, stride: float, is_sinking: bool, seconds: float) -> void:
+	# Whoever sits or lies there has it lying around them
+	var free := 1.0 - pose.rest
+	var walks := minf(1.0, speed)
+	var turned := clampf(turning, -MOST_TURNING, MOST_TURNING)
+	var rises := clampf(rising, -MOST_RISING, MOST_RISING)
+	var to := Vector4(
+		sin(stride) * walks * STEPS - (pose.sway + pose.chest_sway) * SWAYS,
+		-minf(speed, MOST_SPEED) * TRAILS + cos(stride * 2.0) * walks * STEPS * 0.4,
+		-turned * TURNS,
+		absf(turned) * TURNS_WIDER + (-rises * FALLS_WIDER if rises < 0.0 else -rises * RISES_CLOSER) + float(is_sinking) * FLOATS_WIDER
+	) * free
+	if seconds > FORGETS:
+		hem = to
+		_speed = Vector4.ZERO
+	else:
+		var steps := maxi(1, ceili(seconds / LONGEST_STEP))
+		var step := seconds / steps
+		var slowing := 2.0 * DAMPING * sqrt(FIRMNESS)
+		for i in steps:
+			_speed += ((to - hem) * FIRMNESS - _speed * slowing) * step
+			hem += _speed * step
+	var lap := smoothstep(LEGS_AHEAD.x, LEGS_AHEAD.y, -(pose.left_leg + pose.right_leg) / 2.0) * pose.rest
+	legs = Vector4(lap, -sin(pose.left_leg), -sin(pose.right_leg), _moves)
+	is_new = (legs - _legs_shown).length_squared() > ALMOST * ALMOST or (hem - _hem_shown).length_squared() > ALMOST * ALMOST
+
+
+## Has meshes know what kind of cloth it is.
+func put_on(meshes: Array[MeshInstance3D]) -> void:
+	for one in meshes: one.set_instance_shader_parameter(&"cloth_around", _around)
+	show_on(meshes)
+
+
+## Hands it to what's drawn.
+func show_on(meshes: Array[MeshInstance3D]) -> void:
+	for one in meshes:
+		one.set_instance_shader_parameter(&"hem", hem)
+		one.set_instance_shader_parameter(&"legs", legs)
+	_hem_shown = hem
+	_legs_shown = legs

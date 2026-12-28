@@ -1,0 +1,61 @@
+extends "res://tests/checks.gd"
+# Whether what hangs down trails behind, comes to rest again, and does the same however many pictures a second there are
+
+const RATES: Array[int] = [20, 60, 144, 360]
+const LASTS := 2.0
+const TURNING := 5.0
+const FALLING := 5.0
+# In metres and radians
+const NEARLY := 0.004
+const CLEARLY := 0.03
+# The furthest a hem gets, for it to never look torn
+const MOST := 0.3
+const KNOWN := { moves = 0.4, around = [0.2, 0.25, 0.2, 0.28] }
+
+func run() -> void:
+	settles()
+	trails()
+	sits()
+	only_what_hangs()
+
+func moved(way: Dictionary, rate := 60, seconds := LASTS, cloth := Cloth.new(KNOWN)) -> Cloth:
+	for i in roundi(seconds * rate):
+		cloth.update(way.get("pose", Joints.new()), way.get("speed", 0.0), way.get("turning", 0.0), way.get("rising", 0.0), 0.0, false, 1.0 / rate)
+		is_true(maxf(absf(cloth.hem.x), maxf(absf(cloth.hem.y), absf(cloth.hem.w))) < MOST, "a hem gets as far as %s" % cloth.hem)
+	return cloth
+
+func settles() -> void:
+	for rate in RATES:
+		var cloth := moved({ speed = Animal.RUN_SPEED, turning = TURNING, rising = -FALLING }, rate)
+		moved({}, rate, LASTS, cloth)
+		is_true(cloth.hem.length() < NEARLY, "at %d a second it still hangs at %s" % [rate, cloth.hem])
+	# Those who can't be seen move seldom
+	var cloth := Cloth.new(KNOWN)
+	cloth.update(Joints.new(), Animal.RUN_SPEED, 0.0, 0.0, 0.0, false, 3.0)
+	is_true(cloth.hem.y < -CLEARLY and cloth.hem.length() < MOST, "after a long time it hangs at %s" % cloth.hem)
+
+func trails() -> void:
+	var usual := moved({ speed = Animal.RUN_SPEED })
+	is_true(usual.hem.y < -CLEARLY, "it doesn't trail behind whoever runs")
+	is_true(moved({ rising = -FALLING }).hem.w > CLEARLY, "it doesn't lift in a fall")
+	is_true(moved({ turning = TURNING }).hem.z < -CLEARLY and moved({ turning = -TURNING }).hem.z > CLEARLY, "it doesn't trail behind whoever turns")
+	for rate in RATES: is_true((moved({ speed = Animal.RUN_SPEED }, rate).hem - usual.hem).length() < NEARLY, "at %d a second it's somewhere else" % rate)
+
+func sits() -> void:
+	var pose := Joints.new()
+	Poses.sit(pose, 0.0, 0.0)
+	is_true(moved({ pose = pose, speed = Animal.RUN_SPEED }).legs.x > 0.99, "it doesn't lie in the lap of someone who sits")
+	is_true(moved({}).legs.x == 0.0, "it lies in the lap of someone who stands")
+	pose = Joints.new()
+	Poses.lie(pose, 0.0, 0.0)
+	is_true(moved({ pose = pose }).legs.x == 0.0, "it lies in the lap of someone who lies on their belly")
+
+# Nobody else needs any of that
+func only_what_hangs() -> void:
+	var look := Looks.parse_look(Looks.random_look(func() -> float: return 0.0))
+	for neck: String in Looks.NECKWEAR:
+		look.neck = neck
+		look.clothes = "none"
+		var animal := Animal.new(look, 0)
+		is_true((animal._cloth != null) == (neck in Cloth.ENDS), "a %s is wrong about whether it hangs" % neck)
+		animal.free()

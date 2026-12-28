@@ -1,8 +1,17 @@
-// The loose ends of what's worn around the neck, in the wind. Both the character and the line around it need this, or they'd part.
+// The loose ends of what's worn around the neck, and the cloth of skirts, coats and capes, in the wind and with the steps. Both the character and the line around it need this, or they'd part.
 #include "res://game/sky/wind.gdshaderinc"
 global uniform float air_time;
 // How much of the wind gets to this one, from 0 to 1: see `Animal.in_wind`
 instance uniform float in_wind : instance_index(0) = 1.0;
+
+// How all of that hangs right now: how far the hem swings aside and ahead, how far it's turned against the
+// rest, and how much wider it is, in metres and radians. See `cloth.gd`.
+instance uniform vec4 hem : instance_index(1);
+// How much of it lies on the legs of someone who sits, from 0 to 1, how far ahead the left and the right leg are, from -1 to 1, and
+// how easily this kind of cloth moves, from 0 to 1
+instance uniform vec4 legs : instance_index(2);
+// How far ahead its front is where it begins to hang and at the hem, and how far to the side its sides are at both, in metres
+instance uniform vec4 cloth_around : instance_index(3);
 
 // Where an end begins below the knot, and where it's all loose
 const float KNOT = 0.44;
@@ -11,6 +20,8 @@ const float LOOSE = 0.27;
 const float ENDS_ASIDE = 0.05;
 const float ENDS_LIFTED = 0.045;
 const float ENDS_MOST = 0.1;
+// How much of what a hem does the ends do
+const float ENDS_SWING = 0.7;
 // Whoever lies down is this far from where they'd be standing, and has the ground in the way
 const float STANDS = 0.25;
 const float LIES = 0.45;
@@ -26,7 +37,7 @@ float hangs_nearer(vec3 rest) { return HANGS_NEARER * (1.0 - smoothstep(HANGS_FR
 // How far a corner is moved, by where it is, where it was before it was bent, and where the character is. Only ever away from the chest.
 vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	float loose = smoothstep(KNOT, LOOSE, rest.y) * smoothstep(0.08, 0.13, rest.z) * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest)));
-	if (loose * in_wind <= 0.0) return vec3(0.0);
+	if (loose <= 0.0) return vec3(0.0);
 	vec2 at = model[3].xz;
 	float blow = blows_at(at, air_time) * in_wind;
 	vec3 seen = normalize(transpose(mat3(model)) * vec3(WIND_WAY.x, 0.0, WIND_WAY.y)) * blow;
@@ -34,5 +45,72 @@ vec3 end_blown(vec3 vertex, vec3 rest, mat4 model) {
 	float flutter = sin(air_time * fits(11.0) - rest.y * 22.0 + at.x * 1.7 + at.y) + 0.5 * sin(air_time * fits(17.0) + rest.x * 25.0 + at.y * 2.3);
 	float aside = seen.x * ENDS_ASIDE * (1.0 + 0.3 * flutter);
 	float lifted = (abs(seen.x) * 0.5 + max(seen.z, 0.0)) * ENDS_LIFTED * (1.2 + 0.5 * flutter);
+	aside += (hem.x + rest.z * hem.z) * ENDS_SWING;
+	lifted += max(hem.w + hem.y, 0.0) * ENDS_SWING;
 	return vec3(clamp(aside, -ENDS_MOST, ENDS_MOST), min(lifted, ENDS_MOST) * 0.4, clamp(lifted, 0.0, ENDS_MOST)) * loose;
+}
+
+// Only once the line around a character does the same, or they'd part: see `cloth_moved` in outline.gdshader
+const bool CLOTH_MOVES = false;
+// How far a wind of 8 m/s moves the loosest hem, in metres, and how much it flutters
+const float CLOTH_BLOWN = 0.07;
+const float CLOTH_FLUTTERS = 0.4;
+// The body is in the way of what swings inward
+const float CLOTH_INWARD = 0.25;
+// How much higher up a hem is for each metre that it's further out
+const float CLOTH_RISES = 0.45;
+// How far a leg that's all the way ahead or back pushes the hem, and lifts it, in metres
+const vec2 CLOTH_KICKED = vec2(0.13, 0.05);
+// In the lap of someone who sits it goes up over the feet, bends there and hangs down over the toes: where that is, seen from the side
+// as how far ahead and how high, where the hem ends up, and how much of the way there the bend takes.
+const vec2 LAP_BEND = vec2(0.205, 0.285);
+const vec2 LAP_HEM = vec2(0.232, 0.19);
+const vec2 LAP_SHARES = vec2(0.3, 0.62);
+// It's where it is at the waist, sinks in between the legs, and falls to the ground beside them
+const float LAP_BEGINS = 0.25;
+const float LAP_SINKS = 0.03;
+const float LAP_THICK = 0.06;
+// Around the legs it has to be wider
+const float LAP_WIDER = 0.035;
+const vec2 LAP_SIDES = vec2(0.08, 0.17);
+const float BETWEEN_LEGS = 0.09;
+const vec2 BESIDE_LEGS = vec2(0.17, 0.25);
+const vec2 LAP_FRONT = vec2(0.0, 0.1);
+// It lies on the ground instead of in it, and spreads out there by as much
+const float CLOTH_LIES = 0.014;
+const float CLOTH_SPREADS = 0.7;
+
+// How far a corner of cloth is moved, where `down` is how far it is on the way to the hem, from 0 to 1
+vec3 cloth_moved(vec3 vertex, vec3 rest, float down, mat4 model) {
+	if (!CLOTH_MOVES || down <= 0.0) return vec3(0.0);
+	float loose = pow(down, 1.4) * legs.w * (1.0 - smoothstep(STANDS, LIES, distance(vertex, rest))) * (1.0 - legs.x);
+	vec2 out_there = rest.xz / max(length(rest.xz), 0.01);
+	vec2 at = model[3].xz;
+	vec3 blown = transpose(mat3(model)) * vec3(WIND_WAY.x, 0.0, WIND_WAY.y);
+	float blow = blows_at(at, air_time) * in_wind;
+	// Waves run around the hem, higher ones the more it moves. Everyone's at another moment, by where they are.
+	float around = atan(rest.x, rest.z);
+	float wave = sin(around * 5.0 + air_time * fits(7.0) + at.x * 1.7 + at.y) * 0.6 + sin(around * 3.0 - air_time * fits(4.3) + at.y * 2.3) * 0.4;
+	vec2 aside = hem.xy + normalize(blown.xz) * blow * CLOTH_BLOWN;
+	aside += out_there * (hem.w + wave * length(aside) * CLOTH_FLUTTERS) + vec2(rest.z, -rest.x) * hem.z;
+	aside -= out_there * min(dot(aside, out_there), 0.0) * (1.0 - CLOTH_INWARD);
+	vec3 by = vec3(aside.x, max(dot(aside, out_there), 0.0) * CLOTH_RISES, aside.y) * loose;
+	float kick = max(mix(legs.z, legs.y, smoothstep(-0.12, 0.12, rest.x)) * out_there.y, 0.0) * down * (1.0 - legs.x);
+	by += vec3(0.0, CLOTH_KICKED.y, CLOTH_KICKED.x * sign(out_there.y)) * kick;
+	if (legs.x > 0.0) {
+		// How far it is above the cloth itself, for buttons and hems to stay on it
+		vec2 around_there = mix(cloth_around.xz, cloth_around.yw, down);
+		float across = rest.x / max(around_there.y, 0.01);
+		float above = clamp(rest.z - around_there.x * sqrt(max(1.0 - across * across, 0.0)), -LAP_THICK, LAP_THICK);
+		float bends = smoothstep(LAP_SHARES.x, LAP_SHARES.y, down);
+		vec2 to = mix(vec2(mix(cloth_around.x, LAP_BEND.x, min(down / LAP_SHARES.x, 1.0)), LAP_BEND.y), LAP_HEM, bends * bends * (down - LAP_SHARES.x) / (1.0 - LAP_SHARES.x));
+		to += normalize(vec2(bends, 1.0 - bends * 0.8)) * above;
+		to.y -= LAP_SINKS * (1.0 - smoothstep(0.0, BETWEEN_LEGS, abs(rest.x)));
+		float front = smoothstep(LAP_FRONT.x, LAP_FRONT.y, rest.z) * smoothstep(0.0, LAP_BEGINS, down) * legs.x;
+		by.zy += (to - vertex.zy) * front * (1.0 - smoothstep(BESIDE_LEGS.x, BESIDE_LEGS.y, abs(rest.x)));
+		by.x += sign(rest.x) * smoothstep(LAP_SIDES.x, LAP_SIDES.y, abs(rest.x)) * LAP_WIDER * front;
+		float sunk = max(CLOTH_LIES - vertex.y - by.y, 0.0) * legs.x;
+		by += vec3(out_there.x * CLOTH_SPREADS, 1.0, out_there.y * CLOTH_SPREADS) * sunk;
+	}
+	return by;
 }

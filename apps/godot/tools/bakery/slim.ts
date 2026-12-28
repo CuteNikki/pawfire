@@ -11,6 +11,8 @@ const WEIGHTS = { normal: 0.03, own: 0.004, fold: 0.004 };
 const EDGE = { near: 0.02, weight: 1 };
 /** Arms bend, for which they need corners all along: how far their middle is off the line at most, and where the paw begins, in metres. */
 const ARM = { pieces: [1, 7], bend: 0.2, wrist: -0.12 };
+/** So does cloth that hangs, less far. */
+const CLOTH_BENDS = 0.07;
 const { MeshoptSimplifier } = await import(`${import.meta.dir}/../../../pawfire/apps/game/node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js`);
 await MeshoptSimplifier.ready;
 
@@ -24,8 +26,8 @@ export function seenOf(index: ArrayLike<number>, isHidden: (corner: number) => b
   return Uint32Array.from(seen);
 }
 
-/** As few triangles as it takes, for shapes that are off by `error` metres at most. */
-export function slim(shape: Shape, index: Uint32Array, error: number) {
+/** As few triangles as it takes, for shapes that are off by `error` metres at most. `hangs` is how far down cloth each corner is, from 0 to 1. */
+export function slim(shape: Shape, index: Uint32Array, error: number, hangs?: (corner: number) => number) {
   const position = Float32Array.from(shape.getAttribute('position').array);
   const count = position.length / 3;
   const [normal, own, fold, piece] = ['normal', 'own', 'fold', 'piece'].map((name) => shape.getAttribute(name).array) as [ArrayLike<number>, ArrayLike<number>, ArrayLike<number>, ArrayLike<number>];
@@ -40,7 +42,8 @@ export function slim(shape: Shape, index: Uint32Array, error: number) {
     }
     known[i * each + 6] = fold[i]! * WEIGHTS.fold;
     const along = ARM.pieces.includes(piece[i]!) ? Math.min(1, Math.max(0, position[i * 3 + 1]! / ARM.wrist)) : 0;
-    known[i * each + 7] = 4 * along * (1 - along) * ARM.bend;
+    const down = hangs?.(i) ?? 0;
+    known[i * each + 7] = 4 * along * (1 - along) * ARM.bend + 4 * down * (1 - down) * CLOTH_BENDS;
   }
   // It measures those as a share of the size of the shape
   const size = MeshoptSimplifier.getScale(position, 3);
