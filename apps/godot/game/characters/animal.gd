@@ -923,9 +923,11 @@ func _set_paint() -> void:
 	_paint.set_shader_parameter(&"back_print", Paints.PRINTS.find(look.backPattern))
 	var out: Array = CharacterShapes.info.backOut[look.clothes]
 	var caped: bool = look.back == "cape"
-	# The clasp and the collar of a cape are below what's around the neck
-	var chest: float = 0.0 if caped and look.neck != "none" else out[0]
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector3(chest, out[2 if caped else 1], _neck_out()))
+	var around := _neck_out()
+	# The clasp and the collar of a cape are below what's around the neck. Below a bow, whose band isn't seen, it's only the clasp.
+	var chest: float = out[0]
+	if caped and look.neck != "none": chest = 0.0 if around >= 0.0 else -chest
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector3(chest, out[2 if caped else 1], around))
 	_arms_shown.clear()
 	_tail_shown = Vector4.ZERO
 	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"short_tail", _tail_shown)

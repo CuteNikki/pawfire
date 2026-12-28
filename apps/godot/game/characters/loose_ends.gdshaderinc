@@ -15,7 +15,8 @@ instance uniform vec4 cloth_around : instance_index(3);
 // Where cloth that can lie in a lap begins to hang, as a plane that faces up: the x and z of its way up, how high that is now, and how
 // high it is on someone who stands. All 0 without such cloth.
 instance uniform vec4 waist : instance_index(6);
-// How much further out what's on the back is than on bare fur, on the chest and behind, and what's around the neck, in metres
+// How much further out what's on the back is than on bare fur, on the chest and behind, and what's around the neck, in metres. On the
+// chest it's less than 0 for a cape whose clasp stays below a bow.
 instance uniform vec3 back_out : instance_index(4);
 // How the chest is turned against the whole character, as the x, y and z of a quaternion, and how much a cape lies on it, from 0 to 1
 instance uniform vec4 back_turned : instance_index(5);
@@ -172,6 +173,8 @@ const vec3 BACK_MIDDLE = vec3(0.0, 0.38, 0.0);
 const float BACK_BEHIND = 0.1;
 // Between which heights the collar of a cape begins
 const vec2 COLLAR = vec2(0.45, 0.475);
+// How far to the side the clasp of a cape ends that stays below a bow, and from where on its collar is moved out
+const vec2 CLASP = vec2(0.05, 0.1);
 // On someone who lies down a cape falls onto the back: this far around the middle, and by how much of the way there
 const float CAPE_LIES = 0.197;
 const float CAPE_FLAT = 0.85;
@@ -216,7 +219,8 @@ vec3 on_back(vec3 vertex, vec3 facing, vec3 rest, float down, mat4 model) {
 	float behind = smoothstep(0.0, BACK_BEHIND, -rest.z);
 	// What isn't moved out in front has something tied over its collar, which stays below that all around
 	if (back_out.x == 0.0) behind *= 1.0 - smoothstep(COLLAR.x, COLLAR.y, rest.y);
-	vec3 by = out_there * mix(back_out.x, back_out.y, behind);
+	float chest = back_out.x < 0.0 ? -back_out.x * smoothstep(CLASP.x, CLASP.y, abs(rest.x)) : back_out.x;
+	vec3 by = out_there * mix(chest, back_out.y, behind);
 	if (down > 0.0) {
 		float around = length(rest.xz);
 		by.xz -= rest.xz / max(around, 0.01) * max(around - CAPE_LIES, 0.0) * CAPE_FLAT * back_turned.w;
