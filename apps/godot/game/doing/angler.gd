@@ -446,6 +446,10 @@ func _hold_rod(seconds: float) -> void:
 	var at := ON_BACK.lerp(BESIDE, part).lerp(BESIDE.lerp(_grip, part), part)
 	var up := lerpf(lerpf(ON_BACK_UP, BESIDE_UP, part), lerpf(BESIDE_UP, _held.x, part), part)
 	var over := lerpf(lerpf(ON_BACK_OVER, BESIDE_OVER, part), lerpf(BESIDE_OVER, _held.y, part), part)
+	var both := not one and _drawn > 0.8 and phase != &""
+	# Above a swim ring, if there's one around its owner
+	var lift := Vector3.UP * (maxf(_animal.over_ring(LEFT_ON_ROD), _animal.over_ring(RIGHT_ON_ROD)) if both else _animal.over_ring(at)) * part
+	at += lift
 	# It whips past where it's going to be
 	var whip := Poses.during(0.6, 1.0, _drawn)
 	var turn := Basis(Vector3.BACK, over) * Basis(Vector3.RIGHT, -up + whip * 0.3 + _pulled * PULLED_UP)
@@ -460,11 +464,10 @@ func _hold_rod(seconds: float) -> void:
 	_doing.drawn = _drawn
 	_doing.pulled = _pulled
 	_doing.caught = caught
-	var both := not one and _drawn > 0.8 and phase != &""
 	_doing.has_left = both
-	_doing.left = LEFT_ON_ROD
+	_doing.left = LEFT_ON_ROD + lift
 	_doing.has_right = true
-	_doing.right = RIGHT_ON_ROD if both else at
+	_doing.right = RIGHT_ON_ROD + lift if both else at
 	_animal.fishing = _doing
 
 
