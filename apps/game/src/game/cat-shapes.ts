@@ -77,6 +77,8 @@ function tailLine(joints: readonly Vector[], widths: readonly number[]) {
   });
 }
 type TailLine = ReturnType<typeof tailLine>;
+/** Whether monkeys have the tail of the new game, whose tools say so as well. */
+const CURLED = Boolean(Reflect.get(globalThis, 'curledTails'));
 
 interface TailShape {
   /** Missing for short ones, which move in one piece. */
@@ -88,14 +90,65 @@ interface TailShape {
   light?: { middle: Vector; size: number };
   /** Whether it has rings of another color, or is another color all over, whatever the pattern. */
   kind?: 'ringed' | 'bare';
+  /** For one that's thin and curled up: how finely its surface is looked for, and how close to itself it counts as folded, in metres. */
+  fine?: { cell: number; reach: number };
 }
 
-function longTail(line: TailLine, end: Vector, light?: TailShape['light']): TailShape & { line: TailLine } {
+/** Its pieces melt together where they're closer than `melt`. */
+function longTail(
+  line: TailLine,
+  end: Vector,
+  light?: TailShape['light'],
+  melt = 0.05,
+): TailShape & { line: TailLine } {
   const pieces = line.slice(1).map((to, i) => {
     const from = line[i] ?? to;
     return stick(from.spot.toArray(), to.spot.toArray(), from.width, to.width);
   });
-  return { line, field: join(0.05, ...pieces), end: { bone: TAIL.length - 2, spot: end }, ...(light && { light }) };
+  return { line, field: join(melt, ...pieces), end: { bone: TAIL.length - 2, spot: end }, ...(light && { light }) };
+}
+
+interface Curl {
+  /** The middle of the tail where it begins to curl, and which way, in radians from straight back to the left. */
+  from: Vector;
+  way: number;
+  /** How far from its middle it begins and ends, in metres. */
+  radius: readonly [number, number];
+  turns: number;
+  /** How thick the tail is at its root, where that begins, and at its tip. */
+  widths: readonly [number, number, number];
+}
+
+/** A tail that ends in a curl, which hangs on its last joint. */
+function curledTail({ from, way, radius, turns, widths }: Curl): TailShape {
+  const straight = TAIL.slice(0, -1);
+  const steps = Math.ceil(turns * 9);
+  const [back, left] = [-Math.cos(way), Math.sin(way)];
+  const curl = Array.from({ length: steps }, (_, i): Vector => {
+    const share = (i + 1) / steps;
+    const angle = share * turns * Math.PI * 2;
+    const far = THREE.MathUtils.lerp(...radius, share);
+    const out = radius[0] - far * Math.cos(angle);
+    return [from[0] + left * out, from[1] + far * Math.sin(angle), from[2] + back * out];
+  });
+  const joints = [...straight, from, ...curl];
+  const thick = joints.map((_, i) =>
+    i < straight.length
+      ? THREE.MathUtils.lerp(widths[0], widths[1], i / straight.length)
+      : THREE.MathUtils.lerp(widths[1], widths[2], (i - straight.length) / steps),
+  );
+  const [x, y, z] = TAIL.at(-2) ?? from;
+  const tip = joints.at(-1) ?? from;
+  // A fire is on top of the curl
+  const top: Vector = [
+    from[0] + left * radius[0] - x,
+    from[1] + radius[0] + widths[1] - y,
+    from[2] + back * radius[0] - z,
+  ];
+  return {
+    ...longTail(tailLine(joints, thick), top, { middle: tip, size: 0.042 }, 0.004),
+    fine: { cell: 0.011, reach: 0.018 },
+  };
 }
 
 const TAILS: Record<Species, TailShape> = {
@@ -147,6 +200,15 @@ const TAILS: Record<Species, TailShape> = {
   axolotl: longTail(tailLine(TAIL, [0.06, 0.11, 0.125, 0.105, 0.035]), [0, 0.09, 0]),
 };
 TAILS.axolotl.field = flat(TAILS.axolotl.field, 0.042);
+// Its curl sticks out to a side a little, so that it's seen from behind as well
+if (CURLED)
+  TAILS.monkey = curledTail({
+    from: [0, 0.48, -0.42],
+    way: 0.7,
+    radius: [0.095, 0.052],
+    turns: 0.78,
+    widths: [0.046, 0.036, 0.03],
+  });
 export const tailOf = (species: Species) => TAILS[species];
 
 /** How high up the round paws are cut off, for flat soles to stand on. */
@@ -184,12 +246,23 @@ const SKIN: [joint: number, field: Field][] = [
   [5, (x, y, z) => LEG(-x, y, z)],
 ];
 
+/** Towards its end a tail that's curled up is close to itself, and has a line all the same. */
+function openFolds(geometry: THREE.BufferGeometry, field: Field, tail: TailLine, reach: number) {
+  const [position, folds] = [geometry.getAttribute('position'), geometry.getAttribute('fold').clone()];
+  markFolds(geometry, field, reach);
+  const near = geometry.getAttribute('fold');
+  for (let i = 0; i < position.count; i++) {
+    const along = position.getZ(i) < -0.2 ? alongTail(tail, [position.getX(i), position.getY(i), position.getZ(i)]) : 0;
+    near.setX(i, THREE.MathUtils.lerp(folds.getX(i), near.getX(i), THREE.MathUtils.smoothstep(along, 2, 3)));
+  }
+}
+
 function makeBody(species: Species) {
   const tail = TAILS[species];
   const whole = join(0.05, TORSO, mirrored(LEG), tail.field);
   const field = cut(0.012, whole, (_x, y) => y - SOLES);
   const geometry = bend(
-    sculpt(field, [-0.46, -0.03, -0.7], [0.46, 0.75, 0.22], 0.0165),
+    sculpt(field, [-0.46, -0.03, -0.7], [0.46, 0.75, 0.22], tail.fine?.cell ?? 0.0165),
     [...SKIN, [TAIL_JOINT, tail.field]],
     tail.line,
   );
@@ -201,6 +274,7 @@ function makeBody(species: Species) {
       z < -0.1 ? alongTail(line, [x, y, z]) * (1 - THREE.MathUtils.smoothstep(tail.field(x, y, z), 0.02, 0.05)) : 0,
     );
   markFolds(geometry, field);
+  if (line && tail.fine) openFolds(geometry, field, line, tail.fine.reach);
   // No line inside the neckwear, where it would only peek out. A tail can be as high up as that, but further back.
   const position = geometry.getAttribute('position');
   const folds = geometry.getAttribute('fold');

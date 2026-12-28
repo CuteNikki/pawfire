@@ -272,10 +272,9 @@ const CELL_EDGES = CELL_CORNERS.flatMap((corner) =>
 
 /**
  * Marks where a shape folds in on itself, or lies against `around`, for the drawn line to thin out there as
- * a pen stroke would.
+ * a pen stroke would. What's further away than `reach`, in metres, doesn't count.
  */
-export function markFolds(geometry: THREE.BufferGeometry, around: Field) {
-  const reach = 0.045;
+export function markFolds(geometry: THREE.BufferGeometry, around: Field, reach = 0.045) {
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
   const folds = new Float32Array(position.count);
