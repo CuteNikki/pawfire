@@ -27,3 +27,6 @@ func run() -> void:
 			var older := Looks.older_look(look)
 			is_equal(Looks.older_look(older), older, "%s can be shown to servers from before" % name)
 	session.free()
+	for i in 50:
+		var stranger := Storage.new("user://nobody%d" % i).stranger
+		is_true(Presets.ALL[stranger.species].any(func(one: Dictionary) -> bool: return one.look == stranger), "someone new is one of them")

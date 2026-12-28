@@ -27,8 +27,8 @@ var folder: String
 var local: JavaScriptObject
 # What couldn't be written is only for this visit
 var unwritten := {}
-# Someone new gets a character that stays the same while the game is open
-var stranger := Looks.random_look()
+# Someone new gets a character that stays the same while the game is open: any of those to pick from, as they all look good
+var stranger := _anyone()
 var counter := new_counter()
 var browser := Protocol.new_browser()
 
@@ -36,6 +36,10 @@ var browser := Protocol.new_browser()
 func _init(its_folder := "user://saved") -> void:
 	folder = its_folder
 	if OS.has_feature("web"): local = JavaScriptBridge.get_interface("localStorage")
+
+static func _anyone() -> Dictionary:
+	var of_one: Array = Presets.ALL[Presets.ALL.keys().pick_random()]
+	return (of_one.pick_random().look as Dictionary).duplicate(true)
 
 # Null if there's nothing, or something that can't be read
 func read(key: String) -> Variant:
