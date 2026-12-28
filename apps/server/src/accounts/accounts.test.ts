@@ -141,8 +141,7 @@ describe.skipIf(!url)('accounts', () => {
     first.look.hat = 'tiara';
     await one.put(0, first, {}, LOOKS_VERSION);
     const bare = { ...first, name: 'Renamed', look: { ...first.look, hat: 'none' } };
-    const { hat } = lookAt(FIRST_LOOKS, first.look);
-    expect((await one.put(1, { ...bare, look: { ...first.look, hat } })).status).toBe(200);
+    expect((await one.put(1, { ...bare, look: lookAt(FIRST_LOOKS, first.look) })).status).toBe(200);
     expect(await one.account()).toMatchObject({ revision: 2, save: { name: 'Renamed', look: { hat: 'tiara' } } });
     // One that knows them can take it off
     await one.put(2, bare, {}, LOOKS_VERSION);
