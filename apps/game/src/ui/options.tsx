@@ -1,6 +1,8 @@
 import { cn } from 'cn';
 import { useId, type ReactNode } from 'react';
 
+import { isOwnColor, type OwnColor } from '@campfire/shared';
+
 interface Props<Option extends string> {
   /** What is being picked, such as "Eyes". */
   label: string;
@@ -36,12 +38,20 @@ export function Swatches<Option extends string>({
   paints,
   options,
   ...props
-}: Props<Option> & { paints: Record<Option, { name: string; color: string }> }) {
+}: Omit<Props<Option>, 'value'> & {
+  paints: Record<Option, { name: string; color: string }>;
+  /** Any other color comes from a newer game, which has more to pick from. */
+  value: Option | OwnColor;
+}) {
   const { label, value, onChange, disabled } = props;
   // Of its own, as only one of all options with the same name can be picked
   const name = useId();
   return (
-    <OptionGroup label={label} value={disabled ? '-' : paints[value].name} disabled={disabled}>
+    <OptionGroup
+      label={label}
+      value={disabled ? '-' : isOwnColor(value) ? 'Own color' : paints[value as Option].name}
+      disabled={disabled}
+    >
       <div className='grid grid-cols-10 gap-1.5'>
         {options.map((option) => (
           <label

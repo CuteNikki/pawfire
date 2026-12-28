@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CLOTH_PATTERNS, type Cloth, type ClothPattern } from '@campfire/shared';
 
 import { NECK_HEIGHT } from './cat-shapes';
-import { CLOTH_PAINTS } from './looks';
+import { CLOTH_PAINTS, colorOf } from './looks';
 import { DYES } from './sewing';
 import { EDGE, RIM, softToon } from './toon';
 
@@ -58,8 +58,8 @@ export class Fabric {
 
   set(color: Cloth, pattern: ClothPattern, mark: Cloth) {
     const { dyeColor, markColor, print } = this.uniforms;
-    dyeColor.value.set(CLOTH_PAINTS[color].color);
-    markColor.value.set(CLOTH_PAINTS[mark].color);
+    dyeColor.value.set(colorOf(CLOTH_PAINTS, color));
+    markColor.value.set(colorOf(CLOTH_PAINTS, mark));
     print.value = CLOTH_PATTERNS.indexOf(pattern);
   }
 

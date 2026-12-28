@@ -4,6 +4,7 @@ import {
   BACKS,
   CLOTHES,
   FACES,
+  FIRST_LOOKS,
   fitting,
   HATS,
   lookAt,
@@ -83,7 +84,7 @@ test('every look in what a server says is one that can be drawn', () => {
 });
 
 test('older servers hear of nothing that they do not know', () => {
-  const look: Look = { ...randomLook(), hat: 'santa', mouth: 'tongue', clothes: 'shirt' };
+  const look: Look = { ...lookAt(FIRST_LOOKS, randomLook()), hat: 'santa', mouth: 'tongue', clothes: 'shirt' };
   expect(olderLook(look)).toBe(look);
   expect(olderLook({ ...look, hat: 'witch' })).toEqual({ ...look, hat: 'none' });
   expect(olderLook({ ...look, hat: 'tiara', mouth: 'fangs' })).toEqual({ ...look, hat: 'none', mouth: 'fang' });
@@ -96,6 +97,22 @@ test('older servers hear of nothing that they do not know', () => {
   for (const hat of HATS) expect(known.hat).toContain(olderLook({ ...look, hat }).hat);
   for (const mouth of MOUTHS) expect(known.mouth).toContain(olderLook({ ...look, mouth }).mouth);
   for (const clothes of CLOTHES) expect(known.clothes).toContain(olderLook({ ...look, clothes }).clothes);
+});
+
+test('any color goes for whatever has one, and what is closest for older servers', () => {
+  const look: Look = { ...lookAt(FIRST_LOOKS, randomLook()), hat: 'none' };
+  const own: Look = { ...look, coat: '#ff8800', clothesColor: '#101010', otherEye: '#4090c8' };
+  expect(parseLook(own)).toEqual(own);
+  expect(parseSavedLook(own)).toEqual(own);
+  expect(olderLook(own)).toEqual({ ...look, coat: 'ginger', clothesColor: 'coal', otherEye: 'sea' });
+  for (const wrong of ['#FF8800', '#f80', 'ff8800', '#ff880011', '#ff880g', 'red', '#ff8800\n'])
+    expect(parseLook({ ...look, coat: wrong })?.coat).toBe('snow');
+  // Only for those
+  expect(parseLook({ ...look, hat: '#ff8800', pattern: '#ff8800' })).toMatchObject({ hat: 'none', pattern: 'plain' });
+  // A game that knows none of them changes something else, and all of them stay
+  const seen = lookAt(LOOKS_VERSION - 1, own);
+  expect(seen).toMatchObject({ coat: 'snow', clothesColor: 'cherry', otherEye: 'ink' });
+  expect(withUnknown(LOOKS_VERSION - 1, own, { ...seen, hat: 'frog' })).toEqual({ ...own, hat: 'frog' });
 });
 
 test('a look saved before there were hats and clothes stays the same cat', () => {
