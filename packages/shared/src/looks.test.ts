@@ -1,6 +1,21 @@
 import { expect, test } from 'bun:test';
 
-import { HATS, MOUTHS, olderLook, parseLook, parseSavedLook, randomLook, readLooks, type Look } from './looks';
+import {
+  BACKS,
+  CLOTHES,
+  FACES,
+  HATS,
+  lookAt,
+  LOOKS_VERSION,
+  MOUTHS,
+  olderLook,
+  parseLook,
+  parseSavedLook,
+  randomLook,
+  readLooks,
+  withUnknown,
+  type Look,
+} from './looks';
 
 test('every random look is a valid one, with a pattern that shows', () => {
   for (let i = 0; i < 200; i++) {
@@ -67,7 +82,7 @@ test('every look in what a server says is one that can be drawn', () => {
 });
 
 test('older servers hear of nothing that they do not know', () => {
-  const look: Look = { ...randomLook(), hat: 'santa', mouth: 'tongue' };
+  const look: Look = { ...randomLook(), hat: 'santa', mouth: 'tongue', clothes: 'shirt' };
   expect(olderLook(look)).toBe(look);
   expect(olderLook({ ...look, hat: 'witch' })).toEqual({ ...look, hat: 'none' });
   expect(olderLook({ ...look, hat: 'tiara', mouth: 'fangs' })).toEqual({ ...look, hat: 'none', mouth: 'fang' });
@@ -75,9 +90,11 @@ test('older servers hear of nothing that they do not know', () => {
   const known = {
     hat: ['none', 'beanie', 'straw', 'frog', 'mushroom', 'flowers', 'santa'],
     mouth: ['cat', 'smile', 'fang', 'smirk', 'tiny', 'tongue'],
+    clothes: ['none', 'shirt', 'sweater', 'raincoat', 'overalls'],
   };
   for (const hat of HATS) expect(known.hat).toContain(olderLook({ ...look, hat }).hat);
   for (const mouth of MOUTHS) expect(known.mouth).toContain(olderLook({ ...look, mouth }).mouth);
+  for (const clothes of CLOTHES) expect(known.clothes).toContain(olderLook({ ...look, clothes }).clothes);
 });
 
 test('a look saved before there were hats and clothes stays the same cat', () => {
@@ -111,4 +128,32 @@ test('a look saved before there were hats and clothes stays the same cat', () =>
   expect(parseSavedLook(now)).toEqual(now);
   expect(parseSavedLook(null)).toBeNull();
   expect(parseSavedLook('cat')).toBeNull();
+});
+
+test('a game from before there was anything for the face and the back keeps what others picked', () => {
+  const worn: Look = {
+    ...randomLook(),
+    hat: 'chef',
+    clothes: 'robe',
+    face: 'snorkel',
+    faceColor: 'sun',
+    back: 'cape',
+    backColor: 'plum',
+    backPattern: 'dots',
+    backMark: 'coal',
+  };
+  const seen = lookAt(2, worn);
+  expect(seen).toMatchObject({ hat: 'none', clothes: 'none', face: 'none', back: 'none' });
+  expect(lookAt(LOOKS_VERSION, worn)).toEqual(worn);
+  // It only changes the eyes, and says nothing of what it doesn't know
+  const { face, faceColor, back, backColor, backPattern, backMark, ...known } = seen;
+  expect([face, faceColor, back, backColor, backPattern, backMark]).not.toContain(undefined);
+  const sent = parseLook({ ...known, eyes: 'sea' }) as Look;
+  expect(withUnknown(2, worn, sent)).toEqual({ ...worn, eyes: 'sea' });
+  // What it does take off stays off
+  for (const [part, options] of [
+    ['face', FACES],
+    ['back', BACKS],
+  ] as const)
+    for (const one of options) expect(parseLook({ ...worn, [part]: one })?.[part]).toBe(one);
 });
