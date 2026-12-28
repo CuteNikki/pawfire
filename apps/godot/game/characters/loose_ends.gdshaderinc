@@ -19,6 +19,13 @@ instance uniform vec4 waist : instance_index(6);
 instance uniform vec2 back_out : instance_index(4);
 // How the chest is turned against the whole character, as the x, y and z of a quaternion, and how much a cape lies on it, from 0 to 1
 instance uniform vec4 back_turned : instance_index(5);
+// Where the arms of someone with a cape are: their shoulders and how thick those arms are, their elbows and their paws. All 0 without one.
+instance uniform vec4 left_shoulder : instance_index(7);
+instance uniform vec3 left_elbow : instance_index(8);
+instance uniform vec3 left_paw : instance_index(9);
+instance uniform vec4 right_shoulder : instance_index(10);
+instance uniform vec3 right_elbow : instance_index(11);
+instance uniform vec3 right_paw : instance_index(12);
 
 // Where an end begins below the knot, and where it's all loose
 const float KNOT = 0.44;
@@ -147,6 +154,40 @@ const vec2 COLLAR = vec2(0.45, 0.475);
 // On someone who lies down a cape falls onto the back: this far around the middle, and by how much of the way there
 const float CAPE_LIES = 0.197;
 const float CAPE_FLAT = 0.85;
+// A cape hangs behind the arms, whatever those do: it goes back from them, and a little aside the further aside it is, and rises with that.
+// It's laid over an arm like a tent, this many times as wide as it's thick, and only so far below its collar.
+const float CAPE_ASIDE = 1.2;
+const float CAPE_RISES = 0.3;
+const float TENT = 1.3;
+const vec2 CAPE_FREE = vec2(0.03, 0.2);
+
+// How far a spot has to go in a direction to be behind one half of an arm, which is so thick, or less than 0 where it is already
+float behind_half(vec3 at, vec3 way, vec3 from, vec3 to, float thick) {
+	vec3 there = at - from;
+	vec3 along = to - from;
+	float deep = dot(there, way);
+	float longer = dot(along, way);
+	vec3 aside = there - way * deep;
+	vec3 along_aside = along - way * longer;
+	float wide = 2.0 * thick * TENT;
+	// The spot of it that's furthest out from here
+	float share = clamp((longer * wide * 0.5 + dot(aside, along_aside)) / max(dot(along_aside, along_aside), 1e-6), 0.0, 1.0);
+	vec3 off = aside - along_aside * share;
+	return longer * share - deep + thick - dot(off, off) / wide;
+}
+
+vec3 behind_arms(vec3 at, vec3 rest, float down, vec3 way) {
+	float far = max(
+		max(behind_half(at, way, left_shoulder.xyz, left_elbow, left_shoulder.w), behind_half(at, way, left_elbow, left_paw, left_shoulder.w)),
+		max(behind_half(at, way, right_shoulder.xyz, right_elbow, right_shoulder.w), behind_half(at, way, right_elbow, right_paw, right_shoulder.w)));
+	far = max(far, 0.0) * smoothstep(CAPE_FREE.x, CAPE_FREE.y, down);
+	return way * far + vec3(0.0, far * CAPE_RISES, 0.0);
+}
+
+vec3 turned_with_back(vec3 way) {
+	return way + 2.0 * cross(back_turned.xyz, cross(back_turned.xyz, way) + sqrt(max(1.0 - dot(back_turned.xyz, back_turned.xyz), 0.0)) * way);
+}
+
 // A cape hangs as loosely as cloth can
 vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
 	vec3 out_there = normalize(rest - BACK_MIDDLE);
@@ -158,6 +199,7 @@ vec3 on_back(vec3 vertex, vec3 rest, float down, mat4 model) {
 		float around = length(rest.xz);
 		by.xz -= rest.xz / max(around, 0.01) * max(around - CAPE_LIES, 0.0) * CAPE_FLAT * back_turned.w;
 	}
-	vec3 turned = by + 2.0 * cross(back_turned.xyz, cross(back_turned.xyz, by) + sqrt(max(1.0 - dot(back_turned.xyz, back_turned.xyz), 0.0)) * by);
-	return turned + cloth_moved(vertex, rest, down, 1.0, model);
+	vec3 moved = turned_with_back(by) + cloth_moved(vertex, rest, down, 1.0, model);
+	if (down > 0.0 && left_shoulder.w > 0.0) moved += behind_arms(vertex + moved, rest, down, turned_with_back(normalize(vec3(rest.x * CAPE_ASIDE, 0.0, -1.0))));
+	return moved;
 }

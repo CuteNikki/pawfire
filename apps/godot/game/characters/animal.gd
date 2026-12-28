@@ -191,6 +191,10 @@ const UNSEEN_FAR := 0.004
 ## less than the first of these, and hangs from the second.
 const BACK_UNSEEN := 0.002
 const CAPE_FALLS := Vector2(0.3, 0.75)
+## How thick an arm is without a sleeve, with a little air around it, for a cape to stay behind it, in metres.
+const BEHIND_ARM := 0.082
+## Where on the lower joint of an arm the elbow is, as a share of the way to the wrist.
+const ELBOW_ON_LOWER := 0.55
 ## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
 ## how often it moves out for that.
 const ARM_OUT := 0.04
@@ -442,6 +446,8 @@ var _cloth: Cloth
 var _hangs := ""
 ## What the mesh knows about how its back is turned.
 var _back_turned := Vector4.ZERO
+## Only with a cape: where a shoulder, an elbow and a paw are as far as that knows, for both arms.
+var _arms_shown := PackedVector3Array()
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -780,6 +786,9 @@ func _set_paint() -> void:
 	# The clasp and the collar of a cape are below what's tied over them
 	var chest: float = 0.0 if caped and look.neck in Cloth.ENDS else out[0]
 	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector2(chest, out[2 if caped else 1]))
+	_arms_shown.clear()
+	if caped: _arms_shown.resize(6)
+	else: for one: MeshInstance3D in [_mesh, _caster]: for side: String in ["left", "right"]: one.set_instance_shader_parameter(StringName(side + "_shoulder"), Vector4.ZERO)
 
 
 # Shapes by how far away it is
@@ -2207,6 +2216,29 @@ func _swing_cloth(state: State, seconds: float) -> void:
 	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
 
 
+## Tells a cape where the arms are that it hangs behind.
+func _show_arms_to_cape() -> void:
+	var is_new := false
+	for i in _arms_shown.size():
+		var is_left := i < 3
+		var at := Vector3.ZERO
+		if i % 3 == 0: at = _skeleton.get_bone_global_pose(LEFT_ARM if is_left else RIGHT_ARM).origin
+		elif i % 3 == 1: at = _skeleton.get_bone_global_pose(LOWER_ARM if is_left else LOWER_ARM + 1) * Vector3(0.0, WRIST * ELBOW_ON_LOWER, 0.0)
+		else: at = _skeleton.get_bone_global_pose(STRETCH + 1 if is_left else STRETCH + 3) * Vector3(0.0, -ARM_LENGTH, 0.0)
+		if at.distance_squared_to(_arms_shown[i]) < UNSEEN * UNSEEN: continue
+		_arms_shown[i] = at
+		is_new = true
+	if not is_new: return
+	var thick: float = BEHIND_ARM + CharacterShapes.info.besideArm[look.clothes].sleeve
+	for one: MeshInstance3D in [_mesh, _caster]:
+		one.set_instance_shader_parameter(&"left_shoulder", Vector4(_arms_shown[0].x, _arms_shown[0].y, _arms_shown[0].z, thick))
+		one.set_instance_shader_parameter(&"left_elbow", _arms_shown[1])
+		one.set_instance_shader_parameter(&"left_paw", _arms_shown[2])
+		one.set_instance_shader_parameter(&"right_shoulder", Vector4(_arms_shown[3].x, _arms_shown[3].y, _arms_shown[3].z, thick))
+		one.set_instance_shader_parameter(&"right_elbow", _arms_shown[4])
+		one.set_instance_shader_parameter(&"right_paw", _arms_shown[5])
+
+
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
 	var bones := _skeleton
@@ -2223,6 +2255,7 @@ func _show_bones() -> void:
 		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
 		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
+	if _arms_shown: _show_arms_to_cape()
 	_paint.set_shader_parameter(&"head_turn", _head.basis)
 	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.IDENTITY, Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
 
