@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { Clothes, Hat, Species } from '@campfire/shared';
 
+import { backsOf, type BackKind } from './backs';
 import { inkBelow } from './bands';
 import {
   ARM,
@@ -23,6 +24,8 @@ import {
   type OpenHat,
 } from './cat-shapes';
 import { bucketHat } from './drafts/bucket';
+import { level } from './drafts/kit';
+import { LATER_BESIDE_ARM, LATER_TAIL_OUT, LATER_THICKNESS, laterGarments, type Garment } from './garments';
 import { OPEN } from './open-hats';
 import { ball, cut, join, markLine, measure, mirrored, sculpt, stick, type Field, type Vector } from './sculpt';
 import {
@@ -369,16 +372,6 @@ function hatOf(hat: Exclude<Hat, 'none'>, species: Species) {
   return shape;
 }
 
-interface Garment {
-  /** What there's no fur to see of, on the body and on an arm, as solid shapes. */
-  covers: { body: Field; arm?: Field };
-  body: () => THREE.BufferGeometry[];
-  /** Whether each leg has its own part of it. */
-  hasLegs?: true;
-  /** On an arm that hangs down from its shoulder. */
-  sleeve?: () => THREE.BufferGeometry[];
-}
-
 const LOW: Vector = [-0.32, 0.03, -0.3];
 const HIGH: Vector = [0.32, 0.56, 0.32];
 const sculptThing = (field: Field, cell = 0.0125, high = HIGH[1]) =>
@@ -466,6 +459,8 @@ const [COAT_NECK, IN_HEAD] = [0.488, 0.605];
 const RAINCOAT = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95, 0.125, IN_HEAD);
 /** How far something is from the head above it, as that sits. */
 const BELOW_HEAD: Field = (x, y, z) => SKULL(x - JOINTS.head[0], y - JOINTS.head[1], z - JOINTS.head[2]);
+/** Up to where its hem surely covers it. */
+const IN_HEM = 0.136;
 const RAINCOAT_SLEEVE = between(grow(ARM, 0.021), -0.17, 0.1);
 /** How far behind the neck the edge of its hood is, and how high up it begins at the collar and is behind the neck. */
 const HOOD_BACK = 0.2;
@@ -604,7 +599,9 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       const seam = [-0.042, -0.072, -0.102, -0.122].map(
         (y) => onto(bag, new THREE.Vector3(0, HOOD_HIGH + y, -0.3), 0).at,
       );
-      const [cloth, neck] = cutAt(sculptThing(RAINCOAT, 0.0125, IN_HEAD + 0.02), COAT_NECK);
+      const [below, neck] = cutAt(sculptThing(RAINCOAT, 0.0125, IN_HEAD + 0.02), COAT_NECK);
+      // Not what's in its hem, which would come through that where a leg is lifted
+      const cloth = cutAt(below, IN_HEM)[1];
       const seamed = between((x, y, z) => (BODY(x, y, z) - wide(y, z)) * 0.95 - 0.009, 0.115, 0.146);
       return [
         piece(cloth, 'printed'),
@@ -718,6 +715,23 @@ const GARMENTS: Record<Exclude<Clothes, 'none'>, Garment> = {
       ];
     },
   },
+  ...laterGarments({
+    SHOULDERS,
+    BIB,
+    STRAPS,
+    trouserLeg,
+    HEM,
+    sewnOn,
+    hem,
+    wrist,
+    sculptThing,
+    sculptArm,
+    top,
+    step,
+    HOOD_FRONT,
+    HOOD_HIGH,
+    HOOD_BACK,
+  }),
 };
 
 export const hatShape = (hat: Exclude<Hat, 'none'>, species: Species) =>
@@ -730,7 +744,13 @@ export const simplerHat = (hat: Exclude<Hat, 'none'>, species: Species) => {
   return simpler ? mergeGeometries(simpler()) : null;
 };
 export const garmentShape = (kind: Exclude<Clothes, 'none'>) =>
-  once(kind, () => bendWithBody(mergeGeometries(GARMENTS[kind].body()), GARMENTS[kind].hasLegs));
+  once(`${kind} ${level()}`, () => {
+    const { body, bends = bendWithBody, hasLegs } = GARMENTS[kind];
+    return bends(mergeGeometries(body()), hasLegs);
+  });
+const BACKS = backsOf(SHOULDERS);
+/** What's worn on the back, for the converter. */
+export const backShape = (kind: BackKind) => BACKS[kind].bends(mergeGeometries(BACKS[kind].pieces()));
 /** What clothes hide of whoever wears them, for the converter to leave out. */
 export const coveredBy = (kind: Exclude<Clothes, 'none'>) => GARMENTS[kind].covers;
 export function sleeveShape(kind: Exclude<Clothes, 'none'>) {
@@ -763,6 +783,7 @@ export const THICKNESS: Record<Clothes, number> = {
   sweater: 0.016,
   raincoat: 0.024,
   overalls: 0.02,
+  ...LATER_THICKNESS,
 };
 
 /** The same for the fur at the root of a tail, which comes out of them. */
@@ -772,6 +793,27 @@ export const TAIL_OUT: Record<Clothes, number> = {
   sweater: 0.015,
   raincoat: 0.037,
   overalls: 0.02,
+  ...LATER_TAIL_OUT,
+};
+
+/**
+ * How far out straps over them are, on the chest, what's on the back, where a hood or a thick collar may be, and a cape, which goes on
+ * below a hood.
+ */
+export const BACK_OUT: Record<Clothes, [chest: number, back: number, cape: number]> = {
+  none: [0, 0, 0],
+  shirt: [0.011, 0.011, 0.011],
+  sweater: [0.017, 0.017, 0.017],
+  raincoat: [0.03, 0.075, 0.012],
+  overalls: [0.024, 0.024, 0.024],
+  pinafore: [0.024, 0.024, 0.024],
+  hoodie: [0.025, 0.075, 0.012],
+  pyjamas: [0.028, 0.03, 0.03],
+  vest: [0.036, 0.036, 0.036],
+  robe: [0.028, 0.035, 0.06],
+  dragon: [0.025, 0.1, 0.012],
+  sailor: [0.032, 0.032, 0.032],
+  coat: [0.034, 0.045, 0.045],
 };
 
 /**
@@ -784,6 +826,7 @@ export const BESIDE_ARM: Record<Clothes, { body: number; sleeve: number }> = {
   sweater: { body: 0.0165, sleeve: 0.018 },
   raincoat: { body: 0.047, sleeve: 0.03 },
   overalls: { body: 0.0215, sleeve: 0 },
+  ...LATER_BESIDE_ARM,
 };
 
 /** What there is to do to have all hats and clothes ready. */
