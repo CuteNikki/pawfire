@@ -1,6 +1,6 @@
 extends "res://tests/checks.gd"
-# Every move of a dance: that legs and elbows do something in it, that feet stay on the ground, stand still while they carry somebody and
-# keep out of each other, and that nothing jumps, from one move to the next either
+# Every move of a dance and every way of an emote: that legs and elbows do something in it, that feet stay on the ground, stand still while
+# they carry somebody and keep out of each other, and that nothing jumps, from one move to the next either. And that nobody freezes.
 
 const FRAME := 1.0 / 60
 const JOINTS := 4
@@ -13,6 +13,12 @@ const SPECIES: Array[String] = ["cat", "mouse"]
 # What each leg and each elbow does at least, in metres that some corner of a foot gets around, and in radians against the upper arm
 const LEG_MOVES := 0.03
 const ELBOW_MOVES := 0.15
+# The same for emotes, which have less time for it, and only from when it's in the middle of them on
+const LEG_STIRS := 0.012
+const ELBOW_STIRS := 0.05
+# In so many frames of an emote some part of it gets this far, in metres
+const WINDOW := 15
+const STIRS := 0.003
 # How far lower a foot may be than when someone stands, which is a little above the ground, and what counts as standing on it, in metres
 const IN := 0.009
 const STANDS := 0.003
@@ -23,7 +29,7 @@ const FOOT_JUMPS := 0.045
 const PAW_JUMPS := 0.075
 const HEAD_JUMPS := 0.03
 # The same for a paw of someone who gets into the middle of a turn or out of it
-const PAW_TURNS := 0.095
+const PAW_TURNS := 0.085
 # How far into another foot a corner may be, as a share of that foot
 const IN_A_FOOT := 0.72
 # How close to where they always stand feet are when a phrase ends
@@ -43,9 +49,12 @@ var soles: Dictionary[int, PackedInt32Array] = {}
 var middles: Dictionary[int, AABB] = {}
 
 func run() -> void:
+	# What someone does before and after a dance is up to chance
+	seed(SEEDS[0])
 	for species in SPECIES:
 		_look_at(species)
-		for style in Dances.MOVES.size(): _moves(species, style)
+		for style in Dances.MOVES.size(): _moves(species, &"dance", style)
+		for emote: StringName in Emotes.SETS: for style in Poses.ways_of(emote).size(): _moves(species, emote, style)
 	_look_at(SPECIES[0])
 	for seed_ in SEEDS: _goes_on(seed_)
 	_starts_and_stops()
@@ -102,9 +111,10 @@ static func _bends(animal: Animal, is_left: bool) -> Vector2:
 	var elbow := animal.pose.left_elbow if is_left else animal.pose.right_elbow
 	return Vector2.from_angle(animal.pose.left_elbow_way if is_left else animal.pose.right_elbow_way) * elbow
 
-func _moves(species: String, style: int) -> void:
-	var named: StringName = (Dances.MOVES[style] as Callable).get_method()
-	var one := EveryWay.new({ species = species, back = "none" }).does(&"dance", style)
+func _moves(species: String, action: StringName, style: int) -> void:
+	var dances := action == &"dance"
+	var named: StringName = (Poses.ways_of(action)[style] as Callable).get_method()
+	var one := EveryWay.new({ species = species, back = "none" }).does(action, style)
 	var animal := one.animal
 	var least: Dictionary[int, PackedVector3Array] = {}
 	var most: Dictionary[int, PackedVector3Array] = {}
@@ -124,7 +134,10 @@ func _moves(species: String, style: int) -> void:
 	home = _bones(animal)
 	for foot in FEET: ground = minf(ground, _low(_foot(home, foot)))
 	var phrase := roundi(Dances.PHRASE / FRAME)
-	for i in phrase * PHRASES + SETTLES:
+	var frames := phrase * PHRASES + SETTLES if dances else int(one.lasts / FRAME)
+	var watched := {}
+	var least_move := INF
+	for i in frames:
 		one.step(i)
 		var bones := _bones(animal)
 		for foot in FEET:
@@ -156,32 +169,46 @@ func _moves(species: String, style: int) -> void:
 			arm_to[side] = arm_to[side].max(bends)
 			bent_least[side] = minf(bent_least[side], ArmSpots.bend(animal, side == 0))
 			bent_most[side] = maxf(bent_most[side], ArmSpots.bend(animal, side == 0))
-		if i > SETTLES and absf(fposmod(animal._choreography.time + Dances.PHRASE / 2.0, Dances.PHRASE) - Dances.PHRASE / 2.0) < FRAME / 2.0:
+		if not dances and i % WINDOW == 0 and i > SETTLES / 2.0 and i < frames - WINDOW * 1.5:
+			var spots := _parts(animal, before)
+			if watched:
+				var moved := 0.0
+				for part: String in spots: moved = maxf(moved, (spots[part] as Vector3).distance_to(watched[part]))
+				least_move = minf(least_move, moved)
+			watched = spots
+		if dances and i > SETTLES and absf(fposmod(animal._choreography.time + Dances.PHRASE / 2.0, Dances.PHRASE) - Dances.PHRASE / 2.0) < FRAME / 2.0:
 			for foot in FEET: off = maxf(off, _middle(before[foot]).distance_to(_middle(_foot(home, foot))))
 	animal.free()
 	var name_ := "%s, %s" % [species, named]
 	for foot in FEET:
 		var moves := 0.0
 		for k in least[foot].size(): moves = maxf(moves, least[foot][k].distance_to(most[foot][k]))
-		is_true(moves >= LEG_MOVES, "%s: a leg only gets around by %.1f cm" % [name_, moves * 100.0])
+		is_true(moves >= (LEG_MOVES if dances else LEG_STIRS), "%s: a leg only gets around by %.1f cm" % [name_, moves * 100.0])
 	for side in 2:
 		# Where it's told to go, or where a paw that reaches for something takes it
 		var bends := maxf(arm_from[side].distance_to(arm_to[side]), bent_most[side] - bent_least[side])
-		is_true(bends >= ELBOW_MOVES, "%s: an elbow only moves by %.2f" % [name_, bends])
+		is_true(bends >= (ELBOW_MOVES if dances else ELBOW_STIRS), "%s: an elbow only moves by %.2f" % [name_, bends])
 	is_true(lowest >= ground - IN, "%s: a foot is %.1f mm in the ground" % [name_, (ground - lowest) * 1000.0])
 	is_true(slides <= TURNS.get(named, SLIDES), "%s: a foot that stands slides by %.1f mm" % [name_, slides * 1000.0])
 	is_true(foot_jump <= FOOT_JUMPS, "%s: a foot jumps %.1f cm" % [name_, foot_jump * 100.0])
 	is_true(apart >= IN_A_FOOT, "%s: one foot is in the other, %.2f from its middle" % [name_, apart])
+	is_true(least_move >= STIRS, "%s: it doesn't move for a while, or only by %.1f mm" % [name_, least_move * 1000.0])
 	is_true(off <= HOME, "%s: a foot is %.1f cm from where it always stands when a phrase ends" % [name_, off * 100.0])
+
+# Where whatever can be seen moving is
+static func _parts(animal: Animal, feet: Dictionary[int, PackedVector3Array]) -> Dictionary[String, Vector3]:
+	var chest := animal._skeleton.get_bone_global_pose(Animal.CHEST)
+	var head := animal._skeleton.get_bone_global_pose(Animal.HEAD)
+	return {
+		"left foot": _middle(feet[FEET[0]]), "right foot": _middle(feet[FEET[1]]), "head": head.origin,
+		"left paw": chest * ArmSpots.paw(animal, true), "right paw": chest * ArmSpots.paw(animal, false),
+	}
 
 # Nothing jumps from one frame to the next, whatever comes after what. Returns how it is then.
 func _watch(animal: Animal, state: Animal.State, before: Dictionary, most: Dictionary) -> void:
 	animal.update(state, FRAME)
 	var bones := _bones(animal)
-	var now := { "left foot": _middle(_foot(bones, FEET[0])), "right foot": _middle(_foot(bones, FEET[1])) }
-	now["head"] = animal._skeleton.get_bone_global_pose(Animal.HEAD).origin
-	now["left paw"] = animal._skeleton.get_bone_global_pose(Animal.CHEST) * ArmSpots.paw(animal, true)
-	now["right paw"] = animal._skeleton.get_bone_global_pose(Animal.CHEST) * ArmSpots.paw(animal, false)
+	var now := _parts(animal, { FEET[0]: _foot(bones, FEET[0]), FEET[1]: _foot(bones, FEET[1]) })
 	for part: String in now:
 		if part in before: most[part] = maxf(most.get(part, 0.0), (now[part] as Vector3).distance_to(before[part]))
 		before[part] = now[part]
@@ -267,6 +294,13 @@ func _all_come() -> void:
 		var picked := Choreography.new(i, 0.0)
 		picked.at(100.0)
 		is_true(picked.style == i, "%s stays that" % Protocol.DANCE_MOVES[i])
+	for style in Dances.MOVES.size():
+		var pose := Joints.new()
+		var turned := 0.0
+		for i in 60:
+			(Dances.MOVES[style] as Callable).call(pose.reset(), Dances.PHRASE * i / 60.0, 0.0)
+			turned = maxf(turned, absf(pose.twist))
+		is_true((turned > PI) == (style in Dances.TURNS), "%s is known for whether it turns around" % (Dances.MOVES[style] as Callable).get_method())
 	var mixed := Choreography.new(SEEDS[0], 0.0)
 	var seen: Dictionary[int, bool] = {}
 	var was := -1
