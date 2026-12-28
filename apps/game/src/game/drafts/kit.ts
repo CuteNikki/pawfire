@@ -422,13 +422,15 @@ export interface Drape {
   /** Where it's open, as angles: from the one to the other. All the way around if left out. */
   from?: number;
   to?: number;
-  /** How far up its inside goes on, as a share. */
+  /** How far up its inside goes on, as a share. It closes with the outside there, or its line would come through it. */
   lining?: number;
   deep?: number;
   around?: readonly [number, number, number];
   rows?: readonly [number, number, number];
   middle?: number;
 }
+/** Any more would be a strip of ink. */
+export const NO_LINE = 0.94;
 /** A skirt, a coat's lower half or a cape: one cloth with an inside and a thick round hem. */
 export function drape({
   far,
@@ -446,9 +448,10 @@ export function drape({
   const isClosed = to - from > TURN - 0.001;
   const [n, m] = [at(steps), at(rows)];
   const columns = isClosed ? n : n + 1;
-  /** Down its outside, around the hem and up its inside again: how far down, and how far in. */
+  const outside = Array.from({ length: m }, (_, i) => (i / (m - 1)) ** 0.9 * 0.985);
+  /** Down its outside, around the hem and up its inside again, with corners right behind the others: how far down, and how far in. */
   const way: [number, number][] = [
-    ...Array.from({ length: m }, (_, i): [number, number] => [(i / (m - 1)) ** 0.9 * 0.985, 0]),
+    ...outside.map((down): [number, number] => [down, 0]),
     ...at<[number, number][]>([
       [
         [1, 0.25],
@@ -457,11 +460,10 @@ export function drape({
       [[1, 0.5]],
       [],
     ]),
-    ...at<number[]>([
-      [0, 0.5, 1],
-      [0, 1],
-      [0, 1],
-    ]).map((share): [number, number] => [0.985 - (0.985 - (1 - lining)) * share, 1]),
+    ...outside
+      .filter((down) => down > 1 - lining)
+      .reverse()
+      .map((down, i, all): [number, number] => [down, i < all.length - 1 ? 1 : 0.08]),
   ];
   const spot = (angle: number, down: number, inside: number) => {
     const y = top(angle) + (low(angle) - top(angle)) * down;
@@ -495,11 +497,46 @@ export function drape({
       }
     }
   }
-  return made(corners, index);
+  // Its inside has no line but right at the hem, or that would come through in spots
+  const hemmed = m + at([2, 1, 0]) + 1;
+  return made(corners, index, undefined, (corner) => (corner % wide >= hemmed ? NO_LINE : 0));
 }
-/** Soft folds all around: how far out one is at an angle, from -1 to 1. Not all are the same, but they're the same on both sides. */
-export const folds = (angle: number, times: number, uneven = 0.35) =>
-  cos(angle * times) * (1 - uneven + uneven * cos(angle * 3 + 0.4)) + uneven * 0.5 * cos(angle * (times - 4));
+const FOLDS = { uneven: 0.35, by: 3 };
+/** Where the valleys of so many folds are, as angles. */
+export const valleys = (times: number) =>
+  Array.from({ length: times }, (_, k) => {
+    const wanted = (k * TURN) / times;
+    let angle = wanted;
+    for (let i = 0; i < 20; i++) angle = wanted - (FOLDS.uneven / times) * sin(angle * FOLDS.by);
+    return angle;
+  });
+/** A soft darker stroke in a valley, thin at both ends, from so far down to the hem. */
+export function crease({ far, top, low, deep = 0.92, middle = 0 }: Drape, angle: number, from: number, wide = 0.0062) {
+  const corners: Spot[] = [];
+  const index: number[] = [];
+  const rows = 6;
+  for (let i = 0; i <= rows; i++) {
+    const down = from + (0.97 - from) * (i / rows);
+    const y = top(angle) + (low(angle) - top(angle)) * down;
+    const half = wide * (i / rows) ** 0.7;
+    for (const side of [-1, 1]) {
+      const turned = angle + (side * half) / far(angle, down);
+      const out = far(turned, down) + 0.0016;
+      corners.push(new THREE.Vector3(sin(turned) * out, y, cos(turned) * out * deep + middle));
+    }
+    if (i) index.push(i * 2 - 2, i * 2, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2 - 1);
+  }
+  return made(corners, index, undefined, () => NO_LINE);
+}
+/**
+ * Folds of cloth all around, from -1 in between two to 1: round on the outside, with narrow valleys. Not all are as wide, but they're the
+ * same on both sides.
+ */
+export function folds(angle: number, times: number) {
+  const { uneven, by } = FOLDS;
+  const moved = angle + (uneven / times) * sin(angle * by);
+  return 1 - 2 * abs(sin((moved * times) / 2 + PI / 2)) ** 5 * (1 - uneven * 0.5 + uneven * 0.5 * cos(angle * 2));
+}
 /** The furthest a body reaches in a direction, level with `y`. */
 export function reach(field: Field, angle: number, y: number, by: number, deep = 0.92, middle = 0) {
   const [x, z] = [sin(angle), cos(angle) * deep];
