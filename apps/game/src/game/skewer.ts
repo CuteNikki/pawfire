@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { doneness, stageAt, type Snack, type Stage } from '@campfire/shared';
 
 import type { Cat } from './cat';
-import type { EyesShape, MouthShape } from './cat-paint';
+import type { EyesShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { Flames } from './fire';
 import { BESIDE, ON_BACK } from './fishing';
 import { leftAfter, Morsel } from './foods';
 import { land } from './here';
 import { clearUnder, Litter } from './litter';
+import type { MouthShape } from './mouths';
 import { painted } from './painted';
 import { Quiet } from './quiet';
 import type { Splashes } from './splash';

@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { SNOWBALL } from '@campfire/shared';
 
 import type { Cat } from './cat';
-import type { EyesShape, MouthShape } from './cat-paint';
+import type { EyesShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
+import type { MouthShape } from './mouths';
 import { Quiet } from './quiet';
 import { outline, outlined, toon } from './toon';
 

@@ -1,5 +1,6 @@
-import type { EyesShape, MouthShape } from './cat-paint';
+import type { EyesShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
+import type { MouthShape } from './mouths';
 
 const { max, sin } = Math;
 

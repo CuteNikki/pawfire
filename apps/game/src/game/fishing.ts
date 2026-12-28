@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BITE_TIME, CATCH_INFO, type Catch, type Point } from '@campfire/shared';
 
 import type { Cat } from './cat';
-import type { EyesShape, MouthShape } from './cat-paint';
+import type { EyesShape } from './cat-paint';
 import { during, smooth, type Joints } from './cat-poses';
 import { lengthOf, Prize } from './catches';
 import { tinted } from './daylight';
+import type { MouthShape } from './mouths';
 import { painted } from './painted';
 import { Quiet } from './quiet';
 import { Pendulum, Rope } from './rope';

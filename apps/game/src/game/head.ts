@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import type { Species } from '@campfire/shared';
 
 import { castShadows } from './casters';
-import type { EyesShape, MouthShape } from './cat-paint';
+import type { EyesShape } from './cat-paint';
 import { catShapes, earsOf } from './cat-shapes';
+import type { MouthShape } from './mouths';
 import { chanceOf, Rounds } from './rounds';
 import { jointOutline } from './toon';
 import type { EarRoom } from './wardrobe';

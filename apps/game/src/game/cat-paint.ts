@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
-import { CLOTH_PATTERNS, type Look, type Mouth, type Species, type Whiskers } from '@campfire/shared';
+import { CLOTH_PATTERNS, type Look, type Species, type Whiskers } from '@campfire/shared';
 
 import { ARM_LENGTH, BELL_MIDDLE, earsAside, NECK_HEIGHT, tailOf } from './cat-shapes';
 import { BLUSH_PAINTS, CLOTH_PAINTS, COAT_PAINTS, EYE_PAINTS, NOSE_PAINTS } from './looks';
+import { drawLayers, LOW_MOUTHS, mouthKind, mouthLayers, SHOWS_TONGUE, type MouthShape } from './mouths';
 import { drawn, EDGE, RIM, SOFTER, softToon } from './toon';
 import { hatEdge } from './wardrobe';
 
@@ -31,7 +32,6 @@ export type EyesShape =
   | 'squeezed'
   | 'teary'
   | 'stars';
-export type MouthShape = 'smile' | 'grin' | 'laugh' | 'blep' | 'pout' | 'oh' | 'yawn' | 'talk' | 'ouch' | 'wail';
 
 /** The parts of the head the eyes and the mouth are drawn on, in degrees around their middle. */
 const EYES_AREA = { width: 104, height: 40, y: -6 };
@@ -366,11 +366,6 @@ const NOSE_SIZES: Record<Species, readonly [number, number]> = {
   axolotl: [0, 0],
 };
 
-/** Those with teeth to see when they yawn. */
-const TOOTHY: ReadonlySet<Mouth> = new Set(['fang', 'fangs', 'underbite', 'grin']);
-/** Those in one curve, which goes along further down. */
-const LOW_MOUTHS: ReadonlySet<Mouth> = new Set(['smile', 'underbite']);
-
 function drawMouth(
   shape: MouthShape,
   { species, mouth, nose }: Pick<Look, 'species' | 'mouth' | 'nose'>,
@@ -379,275 +374,8 @@ function drawMouth(
 ) {
   return drawOn(MOUTH_AREA, fineness, (context) => {
     context.strokeStyle = line;
+    drawLayers(context, mouthLayers(shape, mouthKind(mouth, species)), { mouth: MOUTH, tongue: TONGUE, tooth: WHITE });
     context.lineWidth = 2;
-    const hasFrontTeeth = species === 'bunny' || species === 'mouse';
-
-    /** Colors a tooth, which is the path there is. */
-    const fillTooth = (line = 1.2) => {
-      context.fillStyle = WHITE;
-      context.fill();
-      context.lineWidth = line;
-      context.stroke();
-      context.lineWidth = 2;
-    };
-    const triangle = (...[[ax, ay], [bx, by], [cx, cy]]: [[number, number], [number, number], [number, number]]) => {
-      context.beginPath();
-      context.moveTo(ax, ay);
-      context.lineTo(bx, by);
-      context.lineTo(cx, cy);
-      context.closePath();
-      fillTooth();
-    };
-    /** From cheek to cheek, all teeth, which are this high in the middle. */
-    const teeth = (size: number, height: number) => {
-      const wide = 9.6 * size;
-      const shape = new Path2D();
-      shape.moveTo(-wide, -17);
-      shape.quadraticCurveTo(0, -20.6, wide, -17);
-      shape.quadraticCurveTo(wide * 0.62, -18.8 - height * 1.28, 0, -18.8 - height);
-      shape.quadraticCurveTo(-wide * 0.62, -18.8 - height * 1.28, -wide, -17);
-      shape.closePath();
-      context.fillStyle = WHITE;
-      context.fill(shape);
-      context.save();
-      context.clip(shape);
-      context.lineWidth = 0.8;
-      context.beginPath();
-      for (const x of [-0.56, -0.19, 0.19, 0.56]) {
-        context.moveTo(x * wide, -16);
-        context.lineTo(x * wide, -30);
-      }
-      context.stroke();
-      context.restore();
-      context.lineWidth = 1.8;
-      context.stroke(shape);
-      context.lineWidth = 2;
-    };
-    /** A line that goes up and down, from one side of a mouth to the other. */
-    const wave = (path: CanvasRenderingContext2D | Path2D, size: number) => {
-      path.moveTo(-8.5 * size, -20);
-      for (let i = 0; i < 5; i++) {
-        path.quadraticCurveTo((-6.8 + i * 3.4) * size, i % 2 ? -23.2 : -16.8, (-5.1 + i * 3.4) * size, -20);
-      }
-    };
-    /** The cat's smile, `size` times as wide as usual. */
-    const lips = (size: number, kind = mouth) => {
-      if (kind === 'fang' && hasFrontTeeth) {
-        // Two front teeth, side by side
-        for (const side of [-1, 1]) {
-          context.beginPath();
-          context.roundRect(side === 1 ? 0 : -2.7 * size, -24.6, 2.7 * size, 5.6, 0.9);
-          fillTooth();
-        }
-      } else if (kind === 'fang' || kind === 'fangs') {
-        // One little tooth on its left, or one on both sides
-        for (const side of kind === 'fang' ? [1] : [-1, 1]) {
-          const [near, tip, far] = kind === 'fang' ? [2.6, -24.6, 6.6] : [2.1, -25.4, 7];
-          triangle([side * near * size, -20.4], [side * 4.4 * size, tip], [side * far * size, -20]);
-        }
-      } else if (kind === 'underbite') {
-        // Up from behind its lower lip
-        for (const side of [-1, 1]) {
-          triangle([side * 2.5 * size, -20.6], [side * 4.5 * size, -16.9], [side * 6.3 * size, -19.4]);
-        }
-      } else if (kind === 'grin') {
-        teeth(size, 6.4);
-        return;
-      }
-      context.beginPath();
-      if (kind === 'smile') {
-        context.moveTo(-7.4 * size, -18.8);
-        context.quadraticCurveTo(0, -25.4, 7.4 * size, -18.8);
-      } else if (kind === 'underbite') {
-        context.moveTo(-8.6 * size, -18);
-        context.quadraticCurveTo(0, -23.4, 8.6 * size, -18);
-      } else if (kind === 'wobbly') {
-        wave(context, size);
-      } else if (kind === 'pout') {
-        context.moveTo(-4.6 * size, -21.4);
-        context.quadraticCurveTo(0, -15.6, 4.6 * size, -21.4);
-        // A lip that sticks out
-        context.moveTo(-1.9 * size, -24);
-        context.quadraticCurveTo(0, -25.4, 1.9 * size, -24);
-      } else if (kind === 'smirk') {
-        // Up on one side
-        context.moveTo(-5.4 * size, -19.6);
-        context.quadraticCurveTo(-3.4 * size, -22.2, 0, -18.6);
-        context.quadraticCurveTo(6 * size, -23.4, 10.4 * size, -15.4);
-      } else {
-        context.moveTo(-8.4 * size, -17.6);
-        context.quadraticCurveTo(-4.8 * size, -23, 0, -18.4);
-        context.quadraticCurveTo(4.8 * size, -23, 8.4 * size, -17.6);
-      }
-      context.stroke();
-    };
-    /** A tongue that sticks out, `size` times as far as usual, or out of the corner of a mouth. */
-    const tongue = (size: number, aside = false) => {
-      context.save();
-      if (aside) {
-        context.translate(6.2, -19.4);
-        context.rotate(0.32);
-        context.translate(-2.6, 19);
-      }
-      context.fillStyle = TONGUE;
-      context.beginPath();
-      context.moveTo(2.6 - 3 * size, -19);
-      context.lineTo(2.6 + 3 * size, -20.4);
-      context.bezierCurveTo(
-        2.6 + 3.4 * size,
-        -20.4 - 8.1 * size,
-        2.6 - 2.6 * size,
-        -20.4 - 8.1 * size,
-        2.6 - 3 * size,
-        -19,
-      );
-      context.fill();
-      context.lineWidth = 1.5;
-      context.stroke();
-      context.restore();
-    };
-    /** Colors an open mouth, with a tongue lying in the bottom of it. */
-    const fillMouth = (shape: Path2D, bottom: number, width: number, height: number) => {
-      context.fillStyle = MOUTH;
-      context.fill(shape);
-      context.save();
-      context.clip(shape);
-      oval(context, 0, bottom, width, height, TONGUE);
-      context.restore();
-      context.lineWidth = 1.6;
-      context.stroke(shape);
-      context.lineWidth = 2;
-    };
-    /** The smile, with a mouth open under the middle of it, as deep as given. */
-    const opened = (size: number, depth: number) => {
-      // Whoever pouts still smiles about something funny
-      const kind = mouth === 'pout' ? 'cat' : mouth;
-      // The teeth stay together, only that there's more of them to see
-      if (kind === 'grin') return teeth(0.9 + (size - 0.9) * 0.6, 4.6 + depth * 0.55);
-      const shape = new Path2D();
-      if (kind === 'wobbly') {
-        wave(shape, size * 0.8);
-        shape.bezierCurveTo(6.2 * size, -20.5 - depth * 1.33, -6.2 * size, -20.5 - depth * 1.33, -6.8 * size, -20);
-        fillMouth(shape, -20.5 - depth, 4.2 * size, depth * 0.5);
-        return;
-      }
-      if (kind === 'smile' || kind === 'underbite') {
-        // The same curve all the way across, open below
-        const [side, top] = [5.4 * size, -19.4];
-        shape.moveTo(-side, top);
-        shape.quadraticCurveTo(0, top - 1.6, side, top);
-        shape.bezierCurveTo(side * 0.9, top - depth * 1.4, -side * 0.9, top - depth * 1.4, -side, top);
-        fillMouth(shape, top - depth, side * 0.8, depth * 0.5);
-        if (kind === 'smile') return;
-        // Two teeth stand on its lower lip
-        for (const at of [-side * 0.52, side * 0.52]) {
-          const low = -19.1 - depth * 0.97;
-          triangle([at - 1.9 * size, low], [at, low + 2.2 + depth * 0.22], [at + 1.9 * size, low]);
-        }
-        return;
-      }
-      const [side, top] = [4.5 * size, -20.5];
-      shape.moveTo(-side, top);
-      shape.quadraticCurveTo(-2.4 * size, -20.7, 0, -18.4);
-      shape.quadraticCurveTo(2.4 * size, -20.7, side, top);
-      shape.bezierCurveTo(side, top - depth * 1.33, -side, top - depth * 1.33, -side, top);
-      fillMouth(shape, top - depth, side * 0.8, depth * 0.5);
-      lips(size, kind);
-    };
-    const roundMouth = (width: number, height: number) => {
-      const shape = new Path2D();
-      shape.ellipse(0, -18.4 - height, width, height, 0, 0, Math.PI * 2);
-      fillMouth(shape, -18.4 - height * 2, width * 0.8, height * 0.7);
-      return shape;
-    };
-    /** The teeth there are to see in a mouth that's wide open. */
-    const teethIn = (shape: Path2D) => {
-      if (!TOOTHY.has(mouth)) return;
-      context.save();
-      context.clip(shape);
-      context.beginPath();
-      if (mouth === 'fang' && hasFrontTeeth) {
-        context.moveTo(-2.1, -17);
-        context.lineTo(-2.1, -21.6);
-        context.lineTo(2.1, -21.6);
-        context.lineTo(2.1, -17);
-      } else if (mouth === 'grin') {
-        context.moveTo(-5, -17);
-        context.lineTo(-5, -21);
-        context.quadraticCurveTo(0, -22, 5, -21);
-        context.lineTo(5, -17);
-      } else {
-        for (const side of mouth === 'fang' ? [1] : mouth === 'fangs' || mouth === 'underbite' ? [-1, 1] : []) {
-          const [from, tip] = mouth === 'underbite' ? [-29.6, -25] : [-18, -23.4];
-          context.moveTo(side * 0.35, from);
-          context.lineTo(side * 2.3, tip);
-          context.lineTo(side * 4.6, from);
-        }
-      }
-      fillTooth(1);
-      context.restore();
-      context.lineWidth = 1.6;
-      context.stroke(shape);
-      context.lineWidth = 2;
-    };
-
-    const small = mouth === 'tiny' ? 0.62 : 1;
-    const open = mouth === 'pout' ? 0.62 : small;
-    switch (shape) {
-      case 'ouch':
-        // Lips pressed together, trembling
-        context.beginPath();
-        context.moveTo(-7.5, -22.4);
-        for (let i = 0; i < 5; i++) {
-          const x = -7.5 + i * 3;
-          context.quadraticCurveTo(x + 1.5, i % 2 ? -25.2 : -18.4, x + 3, i === 4 ? -22.4 : -21.8);
-        }
-        context.stroke();
-        break;
-      case 'wail': {
-        // Wide open, with corners that hang down and a lip that trembles
-        const shape = new Path2D();
-        shape.moveTo(-7.6, -26.4);
-        shape.bezierCurveTo(-6.4, -17.4, 6.4, -17.4, 7.6, -26.4);
-        shape.quadraticCurveTo(5.4, -29.2, 3.6, -26.8);
-        shape.quadraticCurveTo(1.8, -24.6, 0, -26.8);
-        shape.quadraticCurveTo(-1.8, -29.2, -3.6, -26.8);
-        shape.quadraticCurveTo(-5.4, -24.6, -7.6, -26.4);
-        fillMouth(shape, -28.4, 5, 3.4);
-        break;
-      }
-      case 'smile':
-        if (mouth === 'tongue') tongue(0.62);
-        if (mouth === 'blep') tongue(0.74, true);
-        lips(small);
-        break;
-      case 'grin':
-        opened(open, 6 * open);
-        break;
-      case 'laugh':
-        opened(1.3 * open, 9.5 * open);
-        break;
-      case 'talk':
-        opened(0.9 * open, 4 * open);
-        break;
-      case 'oh':
-        roundMouth(2.3, 2.7);
-        break;
-      case 'yawn':
-        teethIn(roundMouth(4.4, 5.4));
-        break;
-      case 'pout':
-        context.beginPath();
-        context.moveTo(-4.2, -22);
-        context.quadraticCurveTo(0, -17.6, 4.2, -22);
-        context.stroke();
-        break;
-      case 'blep':
-        tongue(mouth === 'pout' ? 0.8 : 1, mouth === 'blep');
-        if (mouth === 'pout') lips(0.75, 'cat');
-        else lips(small);
-    }
-
     // Down to the lips, if they come up to it
     if (!LOW_MOUTHS.has(mouth) && species !== 'axolotl') {
       context.beginPath();
@@ -1375,6 +1103,8 @@ export class CatPaint {
     const { look, uniforms, fineness } = this;
     this.face = [eyes, mouth];
     if (!look) return;
+    // Whoever shows a tongue anyway has to look different with it out
+    if (mouth === 'blep' && eyes === 'open' && SHOWS_TONGUE.has(look.mouth)) eyes = 'happy';
     const colors = coatColors(look);
     const aroundMouth = look.pattern === 'points' && !OWN_FACES.has(look.species) ? colors.eyes : colors.light;
     uniforms.eyesMap.value = this.feature(eyes, () => drawEyes(eyes, look, lineOn(colors.eyes), fineness));
