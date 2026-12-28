@@ -1566,15 +1566,17 @@ static func land(pose: Joints, time: float, hard: float, chance: float) -> void:
 		pose.right_arm_swing -= wobble * 0.9
 	else:
 		# One paw on the ground, as a hero would
-		pose.squash -= down * 0.14
-		pose.lean += down * 0.5
-		pose.chest_lean += down * 0.3
-		pose.nod -= down * 0.6
-		pose.stretch += down * 0.5
+		pose.squash -= down * 0.24
+		pose.lean += down * 0.7
+		pose.chest_lean += down * 0.48
+		# With that shoulder down, as an arm is only as long as it is
+		pose.chest_sway += down * 0.12
+		pose.nod -= down * 0.95
+		pose.right_elbow = lerpf(pose.right_elbow, 0.05, down)
 		pose.left_arm = lerpf(pose.left_arm, 1.4, down)
 		pose.left_arm_swing = lerpf(pose.left_arm_swing, 0.9, down)
 		pose.right_arm = lerpf(pose.right_arm, 0.1, down)
-		pose.right_arm_swing = lerpf(pose.right_arm_swing, -0.85, down)
+		pose.right_arm_swing = lerpf(pose.right_arm_swing, -1.2, down)
 		pose.right_leg += down * 0.55
 
 

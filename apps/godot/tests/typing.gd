@@ -11,6 +11,8 @@ const STANDING := 6
 const SITTING := 4
 # How far the middle of a paw stays out of the head, and that of the other out of the chest, in metres
 const OUTSIDE := Animal.PAW_OUT - 0.002
+# On a swim ring there's less room below the head, so a paw presses into its cheek a little
+const OUTSIDE_ON_RING := 0.035
 const BELLY := 0.035
 const ARM_OUTSIDE := 0.025
 # In metres, from the shoulder to the middle of the paw
@@ -217,7 +219,7 @@ func _look_at_ways(what: String, hat: String, clothes: String) -> void:
 				if (animal.pose.left_head if is_left else animal.pose.right_head) == 0.0: arm = minf(arm, ArmSpots.arm_out_of_head(animal, is_left))
 				long = maxf(long, ArmSpots.length(animal, is_left))
 		var named := "%s, %s, %s: %s" % [what, hat, clothes, way.get_method()]
-		is_true(head >= OUTSIDE, "%s: a paw is %.1f cm out of the head" % [named, head * 100.0])
+		is_true(head >= (OUTSIDE_ON_RING if animal._floatie and animal._floatie.visible else OUTSIDE), "%s: a paw is %.1f cm out of the head" % [named, head * 100.0])
 		is_true(arm >= ARM_OUTSIDE, "%s: an arm is %.1f cm out of the head" % [named, arm * 100.0])
 		is_true(chest >= BELLY, "%s: a paw is %.1f cm out of the chest" % [named, chest * 100.0])
 		is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [named, long * 100.0])

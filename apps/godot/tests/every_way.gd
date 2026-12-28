@@ -112,9 +112,18 @@ func thinks(way: Callable) -> EveryWay:
 	title = "thinking: %s" % way.get_method()
 	return self
 
-func step(i: int) -> void:
-	if animal.notice: animal.notice.time = i * FRAME
-	animal.update(state, FRAME)
+func step(i: int, seconds := FRAME) -> void:
+	if animal.notice: animal.notice.time = i * seconds
+	animal.update(state, seconds)
+
+# Ready for the next thing, in the middle of this one
+func again() -> void:
+	animal.emote = &""
+	animal.has_lamp = false
+	animal.fishing = null
+	state = Animal.State.new()
+	state.grounded = true
+	state.rain = &"none"
 
 # Every spot that's looked at for each manner
 static func spots() -> Array[Vector3]:

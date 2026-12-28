@@ -392,9 +392,10 @@ static func _gazes(pose: Joints, time: float) -> void:
 
 static func _props_on_ring(pose: Joints, time: float) -> void:
 	Fidgets.touch_head(pose, 1.0, 1.0, Fidgets.CHEEK)
-	pose.chest_lean = 0.1
-	pose.nod = -0.1
-	pose.tilt = sin(time * 1.1) * 0.12
+	# Its head up, as the ring takes the room below it
+	pose.chest_lean = -0.1
+	pose.nod = -0.2
+	pose.tilt = sin(time * 1.1) * 0.06
 
 
 static func _drums_on_ring(pose: Joints, time: float) -> void:
@@ -402,13 +403,16 @@ static func _drums_on_ring(pose: Joints, time: float) -> void:
 	pose.right_arm = 1.15 + maxf(0.0, -sin(time * 6.0)) * 0.3
 	pose.left_arm_swing = -0.45
 	pose.right_arm_swing = -0.45
-	pose.tilt = sin(time * 1.5) * 0.13
+	pose.chest_lean = -0.08
+	pose.nod = -0.14
+	pose.tilt = sin(time * 1.5) * 0.07
 
 
 static func _rests_on_ring(pose: Joints, time: float) -> void:
 	Fidgets.touch_head(pose, 0.0, 1.0, Fidgets.CHEEK + _taps(time))
-	pose.chest_lean = 0.05
-	pose.tilt = 0.12
+	pose.chest_lean = -0.12
+	pose.nod = -0.2
+	pose.tilt = 0.03
 
 
 # Lying on its belly
