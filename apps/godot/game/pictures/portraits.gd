@@ -7,6 +7,8 @@ const FRAME := 1.16
 const ABOVE_HEAD := 0.005
 # How much more fits in it with a tall hat, as a share of how much higher that is: up to its tip
 const TALL_HATS := 1.4
+# How much higher than a cat's ears still fit in without that
+const FITS := 0.05
 const TURN := 0.28
 const PIXELS := Vector2i(128, 128)
 const SHEET := Vector2i(8, 8)
@@ -58,13 +60,14 @@ func _process(_seconds: float) -> void:
 	# It looks like the one before until its shape is made
 	if not _animal.has_its_shape(): return
 	_taken_at = ServerClock.here()
-	_frame(look.hat)
+	_frame(look)
 	take(name)
 	for then: Callable in _waiting[name][1]: if then.is_valid(): then.call()
 	_waiting.erase(name)
 
-# Has all of a hat be on the picture, and the chin where it always is
-func _frame(hat: String) -> void:
-	var more: float = CharacterShapes.info.hats[hat].taller.cat * TALL_HATS
+# Has all of a hat and of long ears be on the picture, and the chin where it always is
+func _frame(look: Dictionary) -> void:
+	var taller: Dictionary = CharacterShapes.info.hats[look.hat].taller
+	var more := maxf(taller.cat * TALL_HATS, taller[look.species] - FITS)
 	high = FRAME + more
 	middle = Vector2(0, Animal.head_height() + ABOVE_HEAD + more / 2)
