@@ -762,9 +762,11 @@ func fly(on: bool) -> void:
 		# Still allowed to until they are down, and caught in the middle of the fall
 		flight = &"up"
 		_drift = Vector3(body.vx, body.rise, body.vz)
+		_show_flight()
 	elif on: session.set_flying(true)
 	elif flight:
 		flight = &"landing"
+		_show_flight()
 		# On from there no faster than anyone can be on foot, or the server would put them back once they're down
 		var slower := minf(1.0, Movement.RUN_SPEED / maxf(Vector2(_drift.x, _drift.z).length(), 0.001))
 		body.vx = _drift.x * slower
@@ -789,6 +791,13 @@ func be_ghost(hidden: bool, flying: bool) -> void:
 		elif not flight: _drift = Vector3(body.vx, body.rise, body.vz)
 		flight = &"up"
 		sinking = -1.0
+	_show_flight()
+
+# Taking off has to wait for the server, but not coming down, or going up again before that. The server calls it flying until they
+# are down, and whatever turns flying on and off goes by what's shown.
+func _show_flight() -> void:
+	var flies := flight == &"up"
+	if session.ghost.flying != flies: session.update({ ghost = { hidden = session.ghost.hidden, flying = flies } })
 
 # Straight ahead, up, down and through everything
 func _soar(seconds: float) -> void:
