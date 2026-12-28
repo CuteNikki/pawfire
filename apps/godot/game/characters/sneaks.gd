@@ -166,6 +166,8 @@ static func _stalks(pose: Joints, stride: float, effort: float) -> void:
 	Landing.arms(pose, 1.0, 0.6, 0.75, 0.55, 0.2)
 	pose.left_arm_swing -= sin(quick) * 0.18
 	pose.right_arm_swing += sin(quick) * 0.18
+	pose.left_elbow += sin(quick - Gaits.ELBOW_LATE) * 0.15
+	pose.right_elbow -= sin(quick - Gaits.ELBOW_LATE) * 0.15
 	pose.tail_lift += 0.2
 	pose.tail_tip += sin(stride * 0.7) * 0.4
 

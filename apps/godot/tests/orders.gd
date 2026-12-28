@@ -10,7 +10,7 @@ const RUN := 6.4
 const JUMP_SPEED := 6.8
 const GRAVITY := 17.0
 const SECONDS := Vector2(0.15, 1.6)
-const DOES: Array[StringName] = [&"stand", &"walk", &"stand", &"jump", &"sit", &"stand", &"run", &"jump", &"walk", &"sit", &"wave", &"walk", &"stand", &"float"]
+const DOES: Array[StringName] = [&"stand", &"walk", &"stand", &"jump", &"sit", &"stand", &"run", &"jump", &"walk", &"sit", &"wave", &"walk", &"stand", &"float", &"crouch", &"sneak", &"crawl", &"fours", &"jump", &"crouch", &"walk"]
 
 func run() -> void:
 	for who in PEOPLE: _one_after_the_other(who)
@@ -32,7 +32,8 @@ func _one_after_the_other(who: int) -> void:
 		# In their order first, and then in any
 		var what := DOES[i if i < DOES.size() else int(chance.next() * DOES.size())]
 		animal.stop_looping()
-		state.speed = { walk = WALK, run = RUN }.get(what, state.speed if what == &"jump" else 0.0)
+		state.low = { crouch = 1, sneak = 1, fours = 2, crawl = 2 }.get(what, 0)
+		state.speed = { walk = WALK, run = RUN, sneak = EveryWay.SNEAKS, crawl = EveryWay.CRAWLS }.get(what, state.speed if what == &"jump" else 0.0)
 		state.floating = what == &"float"
 		state.depth = INF if state.floating else 0.0
 		if what == &"jump":

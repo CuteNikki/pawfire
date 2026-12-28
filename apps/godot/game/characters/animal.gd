@@ -276,6 +276,7 @@ const FOLDED := 0.5
 ## How long it takes to change from one way to walk into another, in seconds, and how quickly feet get into step.
 const GAIT_CHANGES := 0.55
 const GAIT_CHANGES_ON_THE_WAY := 2.5
+const STILL_BEFORE := 0.75
 const STEPS_CATCH_UP := 18.0
 ## They're there once this share of that is left.
 const CAUGHT_UP := 0.004
@@ -302,6 +303,12 @@ const CLIMBS_LOW := 0.08
 const LEGS_REST_AFTER := 0.35
 ## How much lower a head is that's crouched and on all fours, in metres, and how quickly what's above it follows.
 const CROUCH_DUCKS := 0.2
+## How much those who crouch lean along with a slope, from how far down on, and how much higher their hips are on it, as `CLIMBS_LOW`.
+const CROUCH_LEANS := 0.5
+const LEANS_FROM := 0.004
+## How dark it is below someone on all fours, against someone who lies there.
+const FOURS_SHADOW := 0.65
+const CROUCH_RISES := 0.1
 const FOURS_DUCK := 0.32
 const DUCKS_FOLLOWS := 10.0
 ## How long it takes to get paws on the ground or up from there, in seconds, and to jump off it. How long until they walk, how high they step
@@ -644,6 +651,8 @@ var _paws_stride := 0.0
 var _paws_speed := 0.0
 var _paws_up := Vector2.ZERO
 var _ducks := 0.0
+## How much of it leans along with a slope because it's low, from 0 to 1.
+var _leans := 0.0
 const TURNS_AT_ONCE := 40.0
 const SCOOTS_BEGIN := 24.0
 var _rising := 0.0
@@ -1415,12 +1424,16 @@ func update(state: State, seconds: float) -> void:
 	_steps_anew = not steps
 	_ring_goes = 1.0 - exp(-RING_FOLLOWS * seconds) if _has_moved else 1.0
 	var climb := Vector2.ZERO
-	if state.grounded and not state.floating: climb = (Vector2(-state.ground.x, -state.ground.z) / state.ground.y).limit_length(CLIMBS_MOST)
+	# The lower someone is the more of them leans along with the slope, or they'd be in it, and feet have to do the rest
+	_leans = maxf(CROUCH_LEANS * clampf(_ducks / CROUCH_DUCKS, 0.0, 1.0), smoothstep(0.0, 1.0, _fours)) if _ducks > LEANS_FROM or _fours else 0.0
+	if state.grounded and not state.floating:
+		var ground := _slope_for(state.ground, _leans).inverse() * state.ground if _leans else state.ground
+		climb = (Vector2(-ground.x, -ground.z) / ground.y).limit_length(CLIMBS_MOST)
 	if climb != _climb: _climb = climb if climb.is_equal_approx(_climb) or not _has_moved else _climb.lerp(climb, 1.0 - exp(-CLIMBS * seconds))
 	_apply()
 	_legs_rest = move_toward(_legs_rest, float(not _gait.is_valid()), seconds / LEGS_REST_AFTER)
 	if pose.rest >= 0.01: _settle(state.ground)
-	elif _fours: _lean_along(state.ground, smoothstep(0.0, 1.0, _fours))
+	elif _leans and state.grounded: _lean_along(state.ground, _leans)
 	_find_places()
 	# Not the one that has something in it
 	if pose.left_head >= 0.01: _touch_head(true, pose.left_head * (1.0 - _left_holds))
@@ -1439,7 +1452,8 @@ func update(state: State, seconds: float) -> void:
 	_has_moved = true
 	_keep_length(true)
 	_keep_length(false)
-	if pose.rest > 0.01 or ContactShadow.under_everyone or _shadow.visible: _shadow.show_for(pose.rest if state.is_on_ground else 0.0, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
+	var rests := maxf(pose.rest, _fours * FOURS_SHADOW) if state.is_on_ground else 0.0
+	if rests > 0.01 or ContactShadow.under_everyone or _shadow.visible: _shadow.show_for(rests, pose.lean, state.ground if state.is_on_ground else Vector3.UP, state.above)
 	# Of those far away, tails and ears don't move with every single frame
 	_swings += seconds
 	if not is_far or _swings >= FAR_SWINGS:
@@ -1755,8 +1769,10 @@ func _walk(take: Callable, to: Joints, outing: Outing, effort: float, seconds: f
 		if _gait.is_valid():
 			# Whatever is in between two of them right now is lost, so feet get there from where they are
 			if _gait_changes: _steps_anew = true
-			_gait_before = _gait
-			_gait_changes = 1.0
+			# Someone who sneaked and runs off is a walker for a few frames, and still closer to how they were before
+			if _gait_changes < STILL_BEFORE:
+				_gait_before = _gait
+				_gait_changes = 1.0
 			# Nobody has to notice what only changes for a change
 			_gait_seconds = GAIT_CHANGES_ON_THE_WAY if outing != _gait_outing and outing.goes_on else GAIT_CHANGES
 		_gait = take
@@ -1839,7 +1855,7 @@ func _apply() -> void:
 	_head_size = Springy.size_of(squash * Springy.HEAD)
 	# Squashed from its soles up, which stay where they are
 	var climbs := not is_far and _climb.length_squared() > CLIMBS_FROM * CLIMBS_FROM
-	var ducks := push * DUCKS + (_climb.length() * CLIMBS_LOW if climbs else 0.0)
+	var ducks := push * DUCKS + (_climb.length() * lerpf(CLIMBS_LOW, -CROUCH_RISES, _leans) if climbs else 0.0)
 	_hips.origin = Vector3(pose.shift, GAP + pose.hop - behind + (pose.rise - ducks) * _planting() + (HIPS_AT.y - float(CharacterShapes.info.soles)) * (1.0 + squash), pose.surge)
 	_chest_turn = _turned(pose.chest_lean + push * DUCKS_BENT.y, pose.chest_twist, pose.chest_sway)
 	_head.origin = NECK + Vector3(pose.head_shift, 0.0, pose.head_ahead)
@@ -2124,9 +2140,12 @@ func _settle(ground: Vector3) -> void:
 
 func _lean_along(ground: Vector3, share: float) -> void:
 	if ground == Vector3.UP: return
-	var slope := Quaternion(Vector3.UP, ground).slerp(Quaternion.IDENTITY, 1.0 - share)
+	var slope := _slope_for(ground, share)
 	_hips.origin = slope * _hips.origin
 	_hips_turn = slope * _hips_turn
+
+
+static func _slope_for(ground: Vector3, share: float) -> Quaternion: return Quaternion.IDENTITY.slerp(Quaternion(Vector3.UP, ground), share)
 
 
 ## How low it is, as far as what it does and what's in its paws allows.
@@ -2674,6 +2693,7 @@ func _turn_back() -> void:
 
 ## The hem of a skirt, a coat or a cape trails behind too, and so do the ends of a scarf.
 func _swing_cloth(state: State, seconds: float) -> void:
+	_cloth.low = clampf(_ducks / CROUCH_DUCKS, 0.0, 1.0) * (1.0 - _fours)
 	_cloth.update(pose, state.speed, _turning, _rising, _stride, state.sinking, seconds, _hips)
 	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
 

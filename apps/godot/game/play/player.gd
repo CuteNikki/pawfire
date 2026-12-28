@@ -15,7 +15,7 @@ const CROUCHES := 1
 const CRAWLS := 2
 # How long the button is held until someone who crouches gets down on all fours, in seconds
 const CRAWLS_AFTER := 0.4
-# How deep water can be for either, in metres, and how long someone can be in the air without getting up, in seconds
+# How deep water can be for either, in metres, where whoever has a floatie stands up sooner to swim, and how long someone can be in the air without getting up, in seconds
 const CROUCHES_IN := 0.25
 const CRAWLS_IN := 0.06
 const LOW_IN_AIR := 0.25
@@ -866,7 +866,7 @@ func _lowest(asks := false) -> int:
 	if _in_air > LOW_IN_AIR or is_floating(): return 0
 	var depth := Here.land.in_spring(body.x, body.y, body.z)
 	if Here.land.terrain_height(body.x, body.z) < 0: depth = maxf(depth, -body.y)
-	if depth > CROUCHES_IN: return 0
+	if depth > (CRAWLS_IN if me.animal.has_floatie else CROUCHES_IN): return 0
 	var why := ""
 	if depth > CRAWLS_IN: why = "Too deep to crawl"
 	elif me.animal.has_floatie: why = "Your floatie is in the way"
