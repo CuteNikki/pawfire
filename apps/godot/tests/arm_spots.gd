@@ -40,6 +40,11 @@ static func out_of_head(animal: Animal, spot: Vector3, hat := "none") -> float:
 	var on := animal._head.affine_inverse() * (animal._chest * spot)
 	return on.length() - CharacterShapes.on_head(on.normalized(), hat).length()
 
+# The same with what's worn on the face
+static func out_of_face(animal: Animal, spot: Vector3) -> float:
+	var way := (animal._head.affine_inverse() * (animal._chest * spot)).normalized()
+	return out_of_head(animal, spot) - (Ways.between(animal._mask, way) if animal._mask else 0.0)
+
 # The same for the closest spot of an arm. Without a hat, as brims are above it.
 static func arm_out_of_head(animal: Animal, is_left: bool) -> float:
 	var straight := _straight(animal, is_left)

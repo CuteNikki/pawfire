@@ -49,6 +49,7 @@ func run() -> void:
 				done[method] = true
 				_stay_out(action, place, style, method, &"")
 	for manner in MANNERS: for action: StringName in [&"idle", &"sit"]: _stay_out(action, &"", 0, manner, manner)
+	_masks()
 	_jump()
 	_chin()
 	_belly()
@@ -83,6 +84,23 @@ func _stay_out(action: StringName, place: StringName, style: int, what: StringNa
 		is_true(arm >= ARM_IN, "%s with %s: an arm is %.1f cm in the head" % [what, hat, arm * -100.0])
 		is_true(most <= TOUCHES, "%s with %s: a paw is %.1f cm away from the head" % [what, hat, most * 100.0])
 	if manner: is_true(is_at_head, "%s has paws at the head" % what)
+
+# Neither into what's worn on a face, for whatever is done with paws there
+func _masks() -> void:
+	for face in Looks.FACES:
+		if face == "none": continue
+		for manner in MANNERS:
+			var animal := _make("none", &"idle", 0)
+			animal.set_look(animal.look.merged({ face = face }, true))
+			var state := _state(&"idle", &"")
+			var least := INF
+			for i in int(LASTS / FRAME):
+				animal.notice = _notice(Vector3(0.0, 1.0, 2.0), i * FRAME, manner)
+				animal.update(state, FRAME)
+				for is_left: bool in [true, false]:
+					if (animal.pose.left_head if is_left else animal.pose.right_head) > 0.98: least = minf(least, ArmSpots.out_of_face(animal, ArmSpots.paw(animal, is_left)))
+			is_true(least >= OUTSIDE, "%s with %s: the middle of a paw is %.1f cm out of that" % [manner, face, least * 100.0])
+			animal.free()
 
 # Below the eyes they would look like tears are wiped off
 func _chin() -> void:

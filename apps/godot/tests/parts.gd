@@ -9,6 +9,7 @@ const MOST := {
 	hat = [5700, 1800, 800],
 	neck = [2600, 800, 300],
 	glasses = [1200, 850, 300],
+	face = [2000, 700, 250],
 	back = [2100, 700, 250],
 }
 # With everything on
@@ -32,11 +33,12 @@ func run() -> void:
 		is_true(count <= MOST[kind][level], "%s has %d triangles, and should have %d at most" % [name, count, MOST[kind][level]])
 		# Sleeves are open where nobody sees it
 		if kind == "body": is_equal(_gaps(part), 0, "%s: edges of arms with only one side" % name)
-	# Hats and glasses are of several pieces
+	# Hats, glasses and masks are of several pieces
 	for species: String in Looks.SPECIES:
 		for level in LEVELS:
 			for hat: String in Looks.HATS: is_few("hat", { hat = hat, species = species }, level)
 			for glasses: String in Looks.GLASSES: is_few("glasses", { glasses = glasses, species = species }, level)
+			for face: String in Looks.FACES: is_few("face", { face = face, species = species }, level)
 	var random := PawRandom.new(5)
 	for i in LOOKS:
 		var look := Looks.random_look(random.next)

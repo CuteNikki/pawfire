@@ -12,6 +12,8 @@ const EARS_ON_TOP: Array[String] = ["cat", "fox", "redPanda", "raccoon", "bear",
 const EARS_AHEAD: Array[String] = ["cat", "fox", "redPanda", "raccoon"]
 # What stands on a stalk, and goes around nothing
 const ON_A_STALK: Array[String] = ["sprout"]
+# Those that are made for each head
+const ON_ANY_HEAD: Array[String] = ["headphones", "earmuffs", "chef"]
 # How far behind the middle of a head, seen from the side, the arms of glasses may go, in metres
 const ARMS_END := 0.035
 # How far ahead they may end where an ear is in the way, how long the bend at their ends is, how far that goes down, and how far off an
@@ -78,6 +80,7 @@ func run() -> void:
 			for clothes: String in Looks.CLOTHES: is_there({ species = species, clothes = clothes }, level)
 			for hat: String in Looks.HATS: is_there({ species = species, hat = hat }, level)
 			for glasses: String in Looks.GLASSES: is_there({ species = species, glasses = glasses }, level)
+			for face: String in Looks.FACES: is_there({ species = species, face = face }, level)
 		for neck: String in Looks.NECKWEAR: is_there({ neck = neck }, level)
 		for back: String in Looks.BACKS: is_there({ back = back }, level)
 	for name in known: is_whole(name, known[name])
@@ -247,6 +250,7 @@ func sits() -> void:
 
 # What the shape of something open on a head is called after, for an animal
 func fit_of(hat: String, species: String) -> String:
+	if hat in ON_ANY_HEAD: return "-" + species
 	if species == "sheep": return "-wool"
 	if hat == "ribbon": return "-aside" if species in ASIDE else "-" + species
 	if hat in ON_A_STALK: return ""

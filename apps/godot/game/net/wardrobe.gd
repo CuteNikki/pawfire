@@ -16,6 +16,9 @@ func _init(its_session: Session) -> void: session = its_session
 # Any parts of a look
 func change(parts: Dictionary) -> void: session.update({ look = session.look.merged(parts, true) })
 
+# The same for something to wear, which takes off what it has no room for
+func _put_on(part: String, parts: Dictionary) -> void: session.update({ look = Looks.fitting(session.look.merged(parts, true), part) })
+
 # Those parts of what the player looks like now
 func parts_of(wanted: Array[String]) -> Dictionary:
 	var parts := {}
@@ -28,15 +31,15 @@ func set_species(species: String) -> void:
 
 func set_hat(hat: String) -> void:
 	if session.look.hat != "none": hat_colors[session.look.hat] = parts_of(["hatColor", "hatPattern", "hatMark"])
-	change({ hat = hat }.merged(hat_colors[hat]))
+	_put_on("hat", { hat = hat }.merged(hat_colors[hat]))
 
 func set_glasses(glasses: String) -> void:
 	if session.look.glasses != "none": glasses_colors[session.look.glasses] = parts_of(["glassesColor"])
-	change({ glasses = glasses }.merged(glasses_colors[glasses]))
+	_put_on("glasses", { glasses = glasses }.merged(glasses_colors[glasses]))
 
 func set_face(face: String) -> void:
 	if session.look.face != "none": face_colors[session.look.face] = parts_of(["faceColor"])
-	change({ face = face }.merged(face_colors[face]))
+	_put_on("face", { face = face }.merged(face_colors[face]))
 
 func set_clothes(clothes: String) -> void:
 	if session.look.clothes != "none": clothes_colors[session.look.clothes] = parts_of(["clothesColor", "clothesPattern", "clothesMark"])
