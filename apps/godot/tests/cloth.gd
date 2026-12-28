@@ -128,7 +128,7 @@ func backs() -> void:
 		is_true((animal._cloth != null) == (clothes in hangs or back in hangs), "%s is wrong about whether it hangs" % what)
 		if back != "none":
 			var out: Array = CharacterShapes.info.backOut[clothes]
-			for one: MeshInstance3D in [animal._mesh, animal._caster]: is_equal(one.get_instance_shader_parameter(&"back_out"), Vector2(out[0], out[2 if back == "cape" else 1]), "how far out %s is" % what)
+			for one: MeshInstance3D in [animal._mesh, animal._caster]: is_equal(one.get_instance_shader_parameter(&"back_out"), Vector3(out[0], out[2 if back == "cape" else 1], 0.0), "how far out %s is" % what)
 		animal.free()
 	# Its collar and its clasp stay below what's tied over them
 	look.clothes = "sweater"
@@ -136,7 +136,7 @@ func backs() -> void:
 	for neck: String in Looks.NECKWEAR:
 		look.neck = neck
 		var animal := Animal.new(look, 0)
-		is_equal(animal._mesh.get_instance_shader_parameter(&"back_out").x == 0.0, neck in Cloth.ENDS, "whether a cape is below a %s" % neck)
+		is_equal(animal._mesh.get_instance_shader_parameter(&"back_out").x == 0.0, neck != "none", "whether a cape is below a %s" % neck)
 		animal.free()
 	look.neck = "none"
 	look.clothes = "none"

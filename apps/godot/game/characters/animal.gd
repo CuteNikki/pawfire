@@ -61,6 +61,9 @@ const TUBES := {
 	bow = [Vector4(0.487, 0.132, 0.021, 1.04)],
 }
 const NOWHERE := Vector4(0, 0, -9, 0)
+## How much higher up snow lies on something narrow over the head, and on wool, in metres: that would come through it.
+const SNOW_OVER := { headphones = 0.035, earmuffs = 0.025 }
+const WOOL_HIGH := 0.06
 
 ## Room for the drawn line under whatever touches the ground.
 const GAP := 0.012
@@ -195,6 +198,10 @@ const UNSEEN_FAR := 0.004
 ## less than the first of these, and hangs from the second.
 const BACK_UNSEEN := 0.002
 const CAPE_FALLS := Vector2(0.3, 0.75)
+## How thick an arm is without a sleeve, with a little air around it, for a cape to stay behind it, in metres.
+const BEHIND_ARM := 0.082
+## Where on the lower joint of an arm the elbow is, as a share of the way to the wrist.
+const ELBOW_ON_LOWER := 0.55
 ## How far the middle of an arm stays away from the head, in metres, where on it that's looked at, from its shoulder to its wrist, and
 ## how often it moves out for that.
 const ARM_OUT := 0.04
@@ -390,6 +397,7 @@ var look: Dictionary = {}
 ## Whether a bell hangs at its neck, and whether there's anything on its back, as both are asked for in every frame.
 var _has_bell := false
 var _has_back := false
+var _is_neck_moved := false
 var pose := Joints.new()
 var wings := Wings.new()
 var wet: Wet
@@ -454,6 +462,8 @@ var _cloth: Cloth
 var _hangs := ""
 ## What the mesh knows about how its back is turned.
 var _back_turned := Vector4.ZERO
+## Only with a cape: where a shoulder, an elbow and a paw are as far as that knows, for both arms.
+var _arms_shown := PackedVector3Array()
 var _takes := Takes.new()
 var _choreography: Choreography
 var _hug: Choreography
@@ -628,10 +638,11 @@ func set_look(to: Dictionary) -> void:
 	_colors = Paints.of_coat(look)
 	_hat = CharacterShapes.hat_on(look)
 	_mask = CharacterShapes.out_of_face(look)
-	_padding = CharacterShapes.info.thickness[look.clothes]
+	_padding = maxf(CharacterShapes.info.thickness[look.clothes], _neck_out())
 	_room = CharacterShapes.info.besideArm[look.clothes].body
 	_has_bell = look.neck == "collar"
 	_has_back = look.back != "none"
+	_is_neck_moved = _neck_out() != 0.0
 	if not _has_bell: bell_speed = 0.0
 	_left_hangs.far = INF
 	_right_hangs.far = INF
@@ -759,6 +770,15 @@ func _make_room() -> void:
 		_skeleton.set_bone_pose_scale(ear, Vector3.ONE * float(room.size))
 
 
+## How much further out than on fur the band around its neck goes, for clothes and the collar of a cape to be below it, in metres.
+func _neck_out() -> float:
+	if look.neck == "none": return 0.0
+	var known: Dictionary = CharacterShapes.info.neckOut
+	var out: float = known[look.clothes][look.neck]
+	if look.back != "cape" or (out < 0.0): return out
+	return known.cape[look.neck] if look.clothes == "none" or known.cape[look.neck] < 0.0 else maxf(out, known.cape[look.neck])
+
+
 static func _vector(from: Array) -> Vector3: return Vector3(from[0], from[1], from[2])
 
 
@@ -798,9 +818,12 @@ func _set_paint() -> void:
 	_paint.set_shader_parameter(&"back_print", Paints.PRINTS.find(look.backPattern))
 	var out: Array = CharacterShapes.info.backOut[look.clothes]
 	var caped: bool = look.back == "cape"
-	# The clasp and the collar of a cape are below what's tied over them
-	var chest: float = 0.0 if caped and look.neck in Cloth.ENDS else out[0]
-	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector2(chest, out[2 if caped else 1]))
+	# The clasp and the collar of a cape are below what's around the neck
+	var chest: float = 0.0 if caped and look.neck != "none" else out[0]
+	for one: MeshInstance3D in [_mesh, _caster]: one.set_instance_shader_parameter(&"back_out", Vector3(chest, out[2 if caped else 1], _neck_out()))
+	_arms_shown.clear()
+	if caped: _arms_shown.resize(6)
+	else: for one: MeshInstance3D in [_mesh, _caster]: for side: String in ["left", "right"]: one.set_instance_shader_parameter(StringName(side + "_shoulder"), Vector4.ZERO)
 
 
 # Shapes by how far away it is
@@ -1231,7 +1254,7 @@ func update(state: State, seconds: float) -> void:
 		_swings = 0.0
 	if _has_bell: _swing_bell(state, seconds)
 	if _cloth: _swing_cloth(state, seconds)
-	if _has_back: _turn_back()
+	if _has_back or _is_neck_moved: _turn_back()
 	_update_face(state, seconds)
 	_show_bones()
 	if emote or snacking or is_patted() or _hearts or _snores or snow.is_there or snow.root: _float_up(state, seconds)
@@ -2262,6 +2285,29 @@ func _swing_cloth(state: State, seconds: float) -> void:
 	if _cloth.is_new: _cloth.show_on([_mesh, _caster])
 
 
+## Tells a cape where the arms are that it hangs behind.
+func _show_arms_to_cape() -> void:
+	var is_new := false
+	for i in _arms_shown.size():
+		var is_left := i < 3
+		var at := Vector3.ZERO
+		if i % 3 == 0: at = _skeleton.get_bone_global_pose(LEFT_ARM if is_left else RIGHT_ARM).origin
+		elif i % 3 == 1: at = _skeleton.get_bone_global_pose(LOWER_ARM if is_left else LOWER_ARM + 1) * Vector3(0.0, WRIST * ELBOW_ON_LOWER, 0.0)
+		else: at = _skeleton.get_bone_global_pose(STRETCH + 1 if is_left else STRETCH + 3) * Vector3(0.0, -ARM_LENGTH, 0.0)
+		if at.distance_squared_to(_arms_shown[i]) < UNSEEN * UNSEEN: continue
+		_arms_shown[i] = at
+		is_new = true
+	if not is_new: return
+	var thick: float = BEHIND_ARM + CharacterShapes.info.besideArm[look.clothes].sleeve
+	for one: MeshInstance3D in [_mesh, _caster]:
+		one.set_instance_shader_parameter(&"left_shoulder", Vector4(_arms_shown[0].x, _arms_shown[0].y, _arms_shown[0].z, thick))
+		one.set_instance_shader_parameter(&"left_elbow", _arms_shown[1])
+		one.set_instance_shader_parameter(&"left_paw", _arms_shown[2])
+		one.set_instance_shader_parameter(&"right_shoulder", Vector4(_arms_shown[3].x, _arms_shown[3].y, _arms_shown[3].z, thick))
+		one.set_instance_shader_parameter(&"right_elbow", _arms_shown[4])
+		one.set_instance_shader_parameter(&"right_paw", _arms_shown[5])
+
+
 ## Hands all of that to the skeleton.
 func _show_bones() -> void:
 	var bones := _skeleton
@@ -2285,6 +2331,7 @@ func _show_bones() -> void:
 		bones.set_bone_pose_rotation(BELL, _turned(_bell_x, 0.0, _bell_z))
 		bones.set_bone_pose_position(BELL, BELL_AT - CHEST_AT + Vector3(0.0, 0.0, _padding - pose.bell_tuck * TUCK))
 	for i in _ears.turns.size(): bones.set_bone_pose_rotation(EARS + i, _ears.turns[i])
+	if _arms_shown: _show_arms_to_cape()
 	_paint.set_shader_parameter(&"head_turn", _head.basis)
 	if _floatie and _floatie.visible: _floatie.transform = _hips * Transform3D(Basis.from_scale(Vector3.ONE * _ring_size()), Vector3(0.0, SwimRing.HEIGHT - HIPS_AT.y + _ring_up, 0.0))
 
@@ -2450,7 +2497,7 @@ func _float_up(state: State, seconds: float) -> void:
 	if _snores: _snores.update(asleep, self, state.view, seconds)
 	if not snow.is_there and not (snow.root and snow.root.visible): return
 	if not snow.root: add_child(snow.make())
-	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat))
+	snow.place(_head, CharacterShapes.on_head(Vector3.UP, _hat) + Vector3.UP * float(SNOW_OVER.get(look.hat, WOOL_HIGH if look.species == "sheep" and look.hat == "none" else 0.0)))
 
 
 func _notification(what: int) -> void:

@@ -86,11 +86,15 @@ func update(pose: Joints, speed: float, turning: float, rising: float, stride: f
 			_speed += ((to - hem) * FIRMNESS - _speed * slowing) * step
 			hem += _speed * step
 	var lap := smoothstep(LEGS_AHEAD.x, LEGS_AHEAD.y, -(pose.left_leg + pose.right_leg) / 2.0) * pose.rest
-	legs = Vector4(lap, -sin(pose.left_leg), -sin(pose.right_leg), _moves)
+	legs = Vector4(lap, _ahead(pose.left_leg), _ahead(pose.right_leg), _moves)
 	if _from and lap > 0.0:
 		var up := hips.basis.y.normalized()
 		waist = Vector4(up.x, up.z, up.dot(hips * (Vector3.UP * _from - Animal.HIPS_AT)), _from)
 	is_new = (legs - _legs_shown).length_squared() > ALMOST * ALMOST or (waist - _waist_shown).length_squared() > ALMOST * ALMOST or (hem - _hem_shown).length_squared() > ALMOST * ALMOST
+
+
+## How far ahead a leg is, and above 1 by how much it's raised higher than that.
+static func _ahead(leg: float) -> float: return -sin(leg) if leg > -PI / 2.0 else 1.0 - PI / 2.0 - leg
 
 
 ## Nothing swings any more.
