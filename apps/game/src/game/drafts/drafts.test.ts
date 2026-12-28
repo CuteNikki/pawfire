@@ -1,0 +1,61 @@
+import { describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
+
+import { SPECIES } from '@campfire/shared';
+
+import { earsAside, headField } from '../cat-shapes';
+import { onto } from '../sewing';
+import { FACES, straps } from './faces';
+import { LIGHT_HATS } from './hats';
+import { groundOf } from './kit';
+
+/** How far into the fur a strap may go with its edges, and how far off it its top may be more than it's thick, in metres. */
+const [SUNK, OFF] = [0.0065, 0.002];
+/** Rough shapes have straps that are thicker by this much. */
+const THICKER = [1, 1.1, 1.5];
+/** How far above the end of a strap what holds it may be, in metres. */
+const HELD = 0.12;
+const BOTH_SIDES = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+
+function spotsOf(shape: THREE.BufferGeometry) {
+  const position = shape.getAttribute('position');
+  return Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
+}
+
+describe('straps of drafts', () => {
+  for (const level of [0, 1, 2]) {
+    test(`lie on every head at level ${level}`, () => {
+      Reflect.set(globalThis, 'draftLevel', level);
+      const wrong: string[] = [];
+      for (const species of SPECIES) {
+        for (const make of Object.values({ ...FACES, ...LIGHT_HATS })) {
+          straps.length = 0;
+          const pieces = make(species);
+          for (const { shape, thick, ends, kind: name } of straps) {
+            const [ground, whole] = [groundOf(species), headField(species, true)];
+            const spots = spotsOf(shape);
+            const far = spots.map(({ x, y, z }) => ground(x, y, z));
+            const [low, high] = [Math.min(...far), Math.max(...far)];
+            if (low < -SUNK || high > thick * THICKER[level]! + OFF)
+              wrong.push(`${name} ${species}: ${low} to ${high}`);
+            // No ear that grows out of the top of a head is in its way
+            const top = spots.filter((_, i) => far[i]! > thick * 0.6);
+            if (!earsAside(species) && top.some(({ x, y, z }) => whole(x, y, z) < 0))
+              wrong.push(`${name} ${species}: in an ear`);
+            // Straight out from both of its ends there's a mask, or a cup
+            const holders = pieces.filter((piece) => piece.getAttribute('position').count !== spots.length);
+            for (const end of ends) {
+              const { at, out } = onto(ground, end, 0);
+              const ray = new THREE.Raycaster(at, out, 0, HELD);
+              const isHeld = holders.some((piece) => ray.intersectObject(new THREE.Mesh(piece, BOTH_SIDES)).length > 0);
+              if (!isHeld) wrong.push(`${name} ${species}: ends in nothing`);
+            }
+          }
+          expect(pieces.length).toBeGreaterThan(0);
+        }
+      }
+      Reflect.set(globalThis, 'draftLevel', 0);
+      expect(wrong).toEqual([]);
+    }, 60_000);
+  }
+});
