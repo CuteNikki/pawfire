@@ -114,6 +114,8 @@ const TIPTOES := 0.025
 const STEPS := 0.45
 ## How fast that changes once the other one pats it as well, in m/s.
 const STEPS_AT := 0.5
+## How far whoever gets it can move before it's over, in metres.
+const GONE := 0.35
 
 
 ## Which paw it takes: the one towards the other's face, where it's seen, or the one without a lamp. -1 for the left one.

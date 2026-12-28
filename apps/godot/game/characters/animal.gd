@@ -480,6 +480,8 @@ var _pats_each_other := false
 ## How much longer than usual it does that, in seconds, as both let go together.
 var _pats_longer := 0.0
 var _pat_way := 0.0
+## Where the other one was then, seen from here.
+var _pat_began := Vector3.ZERO
 ## How far it steps towards them.
 var _pat_steps := 0.0
 var _pat_steps_to := 0.0
@@ -854,6 +856,7 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		# With the same paw for both, as those are on either side of them
 		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
 		_pat_room = room
+		_pat_began = whom.position - position
 	if _pats_well and (is_new or (is_mutual and not _pats_each_other)):
 		_pats_each_other = is_mutual
 		var far := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
@@ -871,6 +874,8 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 	if is_mutual and whom.emote_seconds < Poses.LETS_GO: _pats_longer = maxf(_pats_longer, emote_seconds - Poses.LETS_GO)
 	if _pats_well: reach_for = whom.head_place() * CharacterShapes.on_head(_pat_on, whom._hat)
 	else: reach_for = whom.pat_spot(position)
+	# Whoever walks off isn't followed by a paw
+	if (whom.position - position).distance_to(_pat_began) > Pats.GONE: stop_looping()
 
 
 ## Whether they still can pat each other, or that one is about to be done.
