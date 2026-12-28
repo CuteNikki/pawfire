@@ -94,6 +94,8 @@ var body: Body
 var yaw: float
 var one: Animal
 
+## The middle of all cells, which are the same ones for everybody who's around there, or somebody would fit in and a step later wouldn't.
+var _middle: Vector2
 var _props: Array[Prop] = []
 ## How far each of them reaches, squared.
 var _reaches := PackedFloat32Array()
@@ -134,6 +136,7 @@ func _init(its_land: Land, its_things: Array[Prop], its_body: Body, its_yaw: flo
 	body = its_body
 	yaw = its_yaw
 	one = its_one
+	_middle = (Vector2(body.x, body.z) / CELL).round() * CELL
 	_look_around()
 	for other in others: _add_other(_shape_of(other, other.emote), other.position, other.rotation.y)
 	for spot in soon: _add_other(_shape_for("stand", "cat", "none", false), spot, 0.0)
@@ -142,7 +145,21 @@ func _init(its_land: Land, its_things: Array[Prop], its_body: Body, its_yaw: flo
 ## Whether they fit in right where they are, or in a place as `find` has it.
 func fits(kind: StringName, place := {}) -> bool:
 	if place: return _fits(_shape_of(one, kind), place.x, place.z, place.yaw)
-	return _fits(_shape_of(one, kind), body.x, body.z, yaw)
+	return _fits(_shape_of(one, kind), body.x, body.z, yaw, not _line_for(kind).is_empty())
+
+
+## The closest to `way` that whoever sits or lies there already can turn to without a step, which is how they are if nothing is closer.
+func turn_to(kind: StringName, way: float) -> float:
+	var shape := _shape_of(one, kind)
+	var line := _line_for(kind)
+	var ways: Array[float] = []
+	if line: ways = [line.yaw, line.yaw + PI]
+	else: for turn in range(1 - TURNS, TURNS + 1): ways.append(way + turn * PI / TURNS)
+	ways.sort_custom(func(a: float, b: float) -> bool: return absf(angle_difference(way, a)) < absf(angle_difference(way, b)))
+	for to in ways:
+		if absf(angle_difference(way, to)) >= absf(angle_difference(way, yaw)): break
+		if _fits(shape, body.x, body.z, to, not line.is_empty()): return to
+	return yaw
 
 
 ## Whether two who lie or sit are really in each other, rather than close.
@@ -172,9 +189,8 @@ static func _ahead(animal: Animal) -> Vector2: return Vector2(sin(animal.rotatio
 ## The closest place for it, or an empty one.
 func find(kind: StringName) -> Dictionary:
 	var shape := _shape_of(one, kind)
-	if Animal.is_lying(kind) and not _is_open:
-		var line := Surfaces.narrow_at(land, body.x, body.z, body.y)
-		if line: return _find_along(line, shape)
+	var line := _line_for(kind)
+	if line: return _find_along(line, shape)
 	if _fits(shape, body.x, body.z, yaw): return { x = body.x, z = body.z, yaw = yaw }
 	for place in _tries:
 		var x := body.x + sin(place.y) * place.x
@@ -203,6 +219,11 @@ func _find_along(line: Dictionary, shape: Shape) -> Dictionary:
 				least = counts
 				best = { x = x, z = z, yaw = way }
 	return best
+
+
+## The log or bench they would lie along.
+func _line_for(kind: StringName) -> Dictionary:
+	return Surfaces.narrow_at(land, body.x, body.z, body.y) if Animal.is_lying(kind) and not _is_open else {}
 
 
 func _gets_to(x: float, z: float) -> bool:
@@ -258,8 +279,8 @@ func _add_other(shape: Shape, at: Vector3, way: float) -> void:
 	var ahead_z := cos(way)
 	var up := at.y - body.y
 	for column in shape.columns:
-		var x := (at.x - body.x + column.x * ahead_z + column.y * ahead_x) / CELL + MIDDLE
-		var z := (at.z - body.z + column.y * ahead_z - column.x * ahead_x) / CELL + MIDDLE
+		var x := (at.x - _middle.x + column.x * ahead_z + column.y * ahead_x) / CELL + MIDDLE
+		var z := (at.z - _middle.y + column.y * ahead_z - column.x * ahead_x) / CELL + MIDDLE
 		for cell_x: int in [floori(x), ceili(x)]: for cell_z: int in [floori(z), ceili(z)]:
 			if cell_x < 0 or cell_z < 0 or cell_x >= SIDE or cell_z >= SIDE: continue
 			var cell := cell_z * SIDE + cell_x
@@ -302,10 +323,10 @@ func _place_at(x: float, z: float) -> Vector3:
 
 
 func _cell_at(x: float, z: float) -> int:
-	var column := clampi(roundi((x - body.x) / CELL) + MIDDLE, 0, SIDE - 1)
-	var row := clampi(roundi((z - body.z) / CELL) + MIDDLE, 0, SIDE - 1)
+	var column := clampi(roundi((x - _middle.x) / CELL) + MIDDLE, 0, SIDE - 1)
+	var row := clampi(roundi((z - _middle.y) / CELL) + MIDDLE, 0, SIDE - 1)
 	var cell := row * SIDE + column
-	if not _known[cell]: _look_at(cell, body.x + (column - MIDDLE) * CELL, body.z + (row - MIDDLE) * CELL)
+	if not _known[cell]: _look_at(cell, _middle.x + (column - MIDDLE) * CELL, _middle.y + (row - MIDDLE) * CELL)
 	return cell
 
 
@@ -391,7 +412,7 @@ static func _make_shape(how: String, species: String, hat: String, has_ring: boo
 		return shape
 	if up > HEAD: _add_box(shape, Vector2(-EARS_WIDE, HEAD_AHEAD + HEAD), Vector2(EARS_WIDE, HEAD_AHEAD + up), HEAD_HIGH / 2, HEAD_HIGH * 1.5)
 	# On its back they are to both sides, and on its side above and below it. Brims go all around.
-	if how == "back": _add_box(shape, Vector2(-aside, HEAD_AHEAD), Vector2(aside, HEAD_AHEAD), HEAD_HIGH / 2, HEAD_HIGH * 1.5)
+	if how == "back": _add_box(shape, Vector2(-aside, HEAD_AHEAD), Vector2(aside, HEAD_AHEAD + EARS_WIDE), HEAD_HIGH / 2, HEAD_HIGH * 1.5)
 	if brim > HEAD: _add_box(shape, Vector2(-brim, HEAD_AHEAD), Vector2(brim, HEAD_AHEAD + up), BRIM_LOW, HEAD_HIGH + brim)
 	return shape
 

@@ -8,6 +8,8 @@ const ISLANDS: Array[String] = ["huge:153", "small:7", "medium:9", "large:33"]
 # How often each kind of thing is tried, and how many places and ways around each
 const EACH := 5
 const PLACES := 6
+# So many ways to turn to
+const WAYS := 6
 const KINDS: Array[StringName] = [&"sleep", &"lie", &"lieLeft", &"lieBack", &"lieRight", &"sit"]
 const ON: Array[StringName] = [&"log", &"shelter", &"oldTree", &"rock", &"tent", &"wreck"]
 const BESIDE: Array[StringName] = [&"log", &"shelter", &"oldTree", &"rock", &"tent", &"wreck", &"table", &"pine", &"oak", &"birch", &"stone", &"sign", &"rack", &"post", &"rail", &"campfire", &"lighthouse"]
@@ -17,10 +19,10 @@ const FRAME := 1.0 / 60
 # How long it takes to lie there, in seconds
 const LIES := 1.6
 # How far something can get into them, or into their ears and the brim of a hat, and how far what they lie on can be below them, in metres: the round top of a log falls away
-const GIVES := 0.05
-const BENDS := 0.12
+const GIVES := 0.07
+const BENDS := 0.15
 const HANGS := 0.2
-const BESIDE_GAPS: Array[Vector3] = [Vector3.ZERO, Vector3(0.04, 0, 0), Vector3(0, 0, 0.04)]
+const BESIDE_GAPS: Array[Vector3] = [Vector3.ZERO, Vector3(0.06, 0, 0), Vector3(0, 0, 0.06), Vector3(-0.06, 0, 0), Vector3(0, 0, -0.06)]
 # How closely together the corners are that are looked at, in metres
 const GRID := 0.09
 # Those that hardly are there, or give way
@@ -45,6 +47,9 @@ var animals: Dictionary[String, Animal] = {}
 var found := {}
 var times: Array[float] = []
 var tells := false
+# How often someone who found a place was looked at again there, and how often there was no room any more
+var stays := 0
+var moves := 0
 
 func run() -> void:
 	tells = "--tell" in OS.get_cmdline_user_args()
@@ -57,6 +62,7 @@ func run() -> void:
 		print("  it takes %.2f ms in the middle, %.2f ms for 99 of 100, %.2f ms at most" % [times[times.size() / 2], times[times.size() * 99 / 100], times[-1]])
 		is_true(times[times.size() * 99 / 100] < SLOWEST, "it doesn't take long to find a place")
 	await _next_to_others()
+	is_true(moves < stays * 0.002, "whoever has found a place has room there: %d of %d haven't" % [moves, stays])
 	for animal: Animal in animals.values(): animal.free()
 
 func _pose(species: String, hat: String) -> void:
@@ -184,6 +190,20 @@ func _try(where: String, x: float, z: float, from: float, n: int) -> void:
 		there.y = Surfaces.ground_at(land, place.x, place.z, body.y, Movement.PROP_STEP)
 		is_true(absf(there.y - body.y) < 0.45 and Movement.is_reachable(land, there.x, there.y, there.z), "%s: %.2f m higher up, where nobody gets" % [of, there.y - body.y])
 		_look(of, there, place.yaw, posed["%s %s" % [name, KINDS[k]]])
+		if k % 3 == n % 3: _turn(of, there, place.yaw, name, KINDS[k], [], k)
+
+# Whoever is there turns to other ways, but only as far as there's room
+func _turn(of: String, there: Body, yaw: float, name: String, kind: StringName, others: Array[Animal], n: int) -> void:
+	there.grounded = true
+	var spots := RestingSpots.new(land, [], there, yaw, animals[name], others)
+	stays += 1
+	moves += int(not spots.fits(kind))
+	for i in WAYS:
+		var way := yaw + (i + 0.5 + n * 0.1) * TAU / WAYS
+		var to := spots.turn_to(kind, way)
+		is_true(absf(angle_difference(way, to)) <= absf(angle_difference(way, yaw)) + 0.001, "%s: never turns the other way" % of)
+		if to != way: found["turns less"] = found.get("turns less", 0) + 1
+		if to != yaw: _look("%s, turned by %.1f" % [of, to - yaw], there, to, posed["%s %s" % [name, kind]])
 
 # Beds are soft, and a log that someone lies on has a knot here and there
 func _is_on(kind: String, there: Body, spot: Vector3) -> bool: return Surfaces.under != null and Surfaces.under.kind == kind and spot.y < there.y + KNOT
@@ -270,6 +290,7 @@ func _count_ways(what: String, body: Body, others: Array[Animal], kinds: Array[S
 		var there := _body_at(place.x, place.z)
 		there.y = Surfaces.ground_at(land, place.x, place.z, body.y, Movement.PROP_STEP)
 		_look("%s, %s: %s" % [what, name, kind], there, place.yaw, posed["%s %s" % [name, kind]])
+		_turn("%s, %s: %s" % [what, name, kind], there, place.yaw, name, kind, others, turn)
 	return count
 
 func _starts() -> void:

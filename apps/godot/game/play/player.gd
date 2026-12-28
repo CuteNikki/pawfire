@@ -143,6 +143,8 @@ var _seat := {}
 # What they did before someone patted or hugged them: { x, y, z, yaw, emote, seed, left }
 var _before := {}
 var _looked_beside := 0.0
+# What was found out about where they turn to while they sit or lie: { asked, yaw }
+var _room := {}
 # Who they hand food to or get it from, and for how long they face each other: { other, left }
 var _hands := {}
 var _patting: Avatar = null
@@ -890,6 +892,12 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 	var pats_back := _patting != null and emote_now() == &"pat"
 	var lies := Animal.is_lying(emote_now())
 	var is_down: bool = (lies or emote_now() == &"sit") and body.grounded and not is_floating()
+	if facing == null or not is_down: _room = {}
+	else:
+		# They swing all of their body around, or their legs
+		var is_heading: bool = heading != null and facing == heading
+		facing = _room_to_turn(facing)
+		if is_heading: heading = facing
 	if is_down and (facing != null or _scoots.is_on()): yaw = _scoots.turn(yaw, facing if facing != null else yaw, seconds, lies)
 	elif facing != null and (way_back != null or shows or pats_back or (heading != null and is_calm)):
 		var wanted := clampf(angle_difference(yaw, facing) * CALM_SLOWS, -CALM_SPEED, CALM_SPEED)
@@ -900,6 +908,12 @@ func _turn_around(seconds: float, is_moving: bool, way: float, way_back: Variant
 		if facing != null: yaw += angle_difference(yaw, facing) * (1 - exp(-10 * seconds))
 	if not is_down: _scoots.stop()
 	if heading != null and absf(angle_difference(yaw, heading)) < 0.01: heading = null
+
+# The closest to `way` that whoever sits or lies has room to turn to
+func _room_to_turn(way: float) -> float:
+	if not _room or minf(absf(angle_difference(_room.asked, way)), absf(angle_difference(_room.yaw, way))) > SAME_WAY_ROUND:
+		_room = { asked = way, yaw = _resting_spots(yaw).turn_to(emote_now(), way) if absf(angle_difference(yaw, way)) > SAME_WAY_ROUND else way }
+	return _room.yaw
 
 # On a bench at a table, or on the way onto it or off it
 func _stay(seconds: float) -> void:
