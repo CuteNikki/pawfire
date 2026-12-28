@@ -353,7 +353,7 @@ func _spot_to_pat(other: RemoteAvatar) -> Vector2:
 	var hat := CharacterShapes.hat_on(animal.look)
 	var from := animal.way_to(me.at())
 	var spots: Array[Vector2] = []
-	for angle in Pats.ways_around(from, animal.emote == &"sit", hat, CharacterShapes.hat_on(me.animal.look)):
+	for angle in Pats.ways_around(from, animal.emote == &"sit", hat, CharacterShapes.hat_on(me.animal.look), me.animal.has_lamp):
 		var way := Vector2(sin(animal.rotation.y + angle), cos(animal.rotation.y + angle))
 		spots.append(way * Pats.stands(angle, animal.emote == &"sit", hat, CharacterShapes.hat_on(me.animal.look), 0.0))
 	for level in PATS_LEVELS: for spot in spots: if _has_room_to_pat(spot + Vector2(at.x, at.z), at.y, level, other): return spot

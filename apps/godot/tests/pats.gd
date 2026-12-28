@@ -42,8 +42,10 @@ func run() -> void:
 	for turned: float in [-1.35, 1.35]: _pat({ angle = 0.9, apart = 0.85, turned = turned })
 	_pat({ angle = Pats.ASIDE, leaves = true })
 	_pat({ angle = Pats.ASIDE, slow = true })
+	# The free paw, wherever there's room
+	for angle: float in [-Pats.AHEAD, -Pats.ASIDE, Pats.ASIDE]: _pat({ angle = angle, lamp = true })
 	# Everyone sees the same way, also from a little off
-	for angle: float in [0.45, 0.55, 1.4, -1.5]: is_equal(Pats.side_of(angle + 0.02), Pats.side_of(angle - 0.02), "%.2f: the same paw for everyone" % angle)
+	for angle: float in [0.45, 0.55, 1.4, -1.5]: is_equal(Pats.side_of(angle + 0.02, false), Pats.side_of(angle - 0.02, false), "%.2f: the same paw for everyone" % angle)
 
 func _pat(how: Dictionary) -> void:
 	var pose: StringName = how.get("how", &"")
@@ -74,6 +76,9 @@ func _pat(how: Dictionary) -> void:
 	takes.its_style = how.get("style", 0)
 	for i in 30: one.update(states[0], 0.03)
 	one._takes = takes
+	if how.has("lamp"):
+		one.has_lamp = true
+		one.lamp = Vector3(-EveryWay.HOLDS.x, EveryWay.HOLDS.y, EveryWay.HOLDS.z)
 	one.play(&"pat")
 	var miss := 0.0
 	var long := 0.0
@@ -112,6 +117,7 @@ func _pat(how: Dictionary) -> void:
 			least_up = minf(least_up, asin((place.basis.inverse() * (one.reach_for - place.origin)).normalized().y))
 	var named := str(how)
 	is_equal(sides.size(), 1, "%s: with how many paws" % named)
+	if how.has("lamp"): is_equal(one._pat_side, 1, "%s: with the free paw" % named)
 	is_true(long <= LONGEST, "%s: an arm is %.1f cm long" % [named, long * 100.0])
 	# Those who walk away or dance keep moving by themselves
 	var slower := 2.0 if how.has("slow") else 1.0

@@ -93,15 +93,15 @@ const LOOKS: Array[StringName] = [&"look_turn", &"look_nod", &"look_tilt"]
 const STEPS := 0.45
 
 
-## Which paw it takes: the one towards the other's face, where it's seen. -1 for the left one.
-static func side_of(angle: float) -> int: return -1 if angle >= 0.0 else 1
+## Which paw it takes: the one towards the other's face, where it's seen, or the one without a lamp. -1 for the left one.
+static func side_of(angle: float, has_lamp: bool) -> int: return -1 if angle >= 0.0 and not has_lamp else 1
 
 
 ## Where to stand for it, the best one first, as directions around whoever gets it. `from` is where the one who gives it comes from, and
 ## the last one is right there. Heads of those who sit are further up than of those who duck, so that's best done from the side.
-## Neither is it done from where a hat keeps them much further apart.
-static func ways_around(from: float, sits: bool, hat: String, own_hat: String) -> Array[float]:
-	var near := 1.0 if from >= 0.0 else -1.0
+## Neither is it done from where a hat keeps them much further apart. With a lamp it's better on the side of the free paw.
+static func ways_around(from: float, sits: bool, hat: String, own_hat: String, has_lamp: bool) -> Array[float]:
+	var near := 1.0 if from >= 0.0 and not has_lamp else -1.0
 	var ahead: Array[float] = [AHEAD * near, AHEAD * -near]
 	var aside: Array[float] = [ASIDE * near, ASIDE * -near]
 	var further := apart(aside[0], sits, hat, own_hat, 0.0) - apart(ahead[0], sits, hat, own_hat, 0.0)
@@ -118,7 +118,7 @@ static func apart(angle: float, sits: bool, hat: String, own_hat: String, higher
 	duck(got, angle, 0.0, sits, 1.0)
 	var given := Joints.new()
 	give(given, angle, 0.0, 1.0, sits)
-	if side_of(angle) < 0: given.mirror()
+	if angle >= 0.0: given.mirror()
 	return _between(got, given, angle, sits, hat, own_hat, higher)
 
 

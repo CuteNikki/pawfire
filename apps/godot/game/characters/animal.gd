@@ -825,7 +825,7 @@ func reach_for_head(whom: Animal) -> void:
 	var angle := whom.way_to(position)
 	if not _pat_side:
 		_pats_well = whom.can_duck() and not has_floatie
-		_pat_side = Pats.side_of(angle) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 else 1)
+		_pat_side = Pats.side_of(angle, has_lamp) if _pats_well else (-1 if way_to(whom.head_top()) > 0.0 and not has_lamp else 1)
 		_pats_seated = whom.emote == &"sit"
 		var apart := Vector2(whom.position.x - position.x, whom.position.z - position.z).length()
 		if _pats_well: _pat_steps = clampf(apart - Pats.apart(angle, _pats_seated, whom._hat, _hat, whom.position.y - position.y), -Pats.STEPS, Pats.STEPS)
@@ -1156,10 +1156,10 @@ func _pose(state: State, seconds: float) -> Joints:
 		_takes.update(set_name, _seed, _time, count if does else _jumped)
 		style = _takes.style
 		side = _takes.side
-	# Waves with the paw that's free, and pats with the one on that side. Straight ahead it's either, but always the same one.
+	# Pats with the paw on that side, and does what takes only one with the one that's free
 	if action == &"pat":
 		side = _pat_side if _pat_side else 1
-	elif has_lamp and (action == &"wave" or action == &"idle" or action == &"sit" or walking): side = 1
+	elif has_lamp and (action in Emotes.SETS or action == &"idle" or action == &"sit" or walking): side = 1
 	# With the paw that's free, as everything but a lamp is in the right one
 	elif waits: side = -1
 	var is_calm := action == &"idle" or action == &"sit"

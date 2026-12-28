@@ -19,6 +19,9 @@ const GOES_UP := 0.6
 const GOES_DOWN := 0.65
 # No arm is longer than this from its shoulder over its elbow to its paw, in metres
 const LONGEST := 0.26
+# How far something turns in a step, in radians, and how far down it gets by that at most, in metres
+const TURNS := 0.005
+const EVENLY := 0.005
 # Sets in which arms are somewhere else than beside the body: on the ground, in the air, or around somebody
 const NOT_HERE: Array[StringName] = [&"lie", &"lieLeft", &"lieRight", &"lieBack", &"sleep", &"hover", &"fly", &"soar", &"fall", &"jump"]
 # What's how many seconds behind
@@ -35,6 +38,8 @@ func run() -> void:
 		for style in Poses.ways_of(named).size(): _look_at(_someone().does(named, style))
 	for emote: StringName in [&"idle", &"sit"]: for manner in EveryWay.MANNERS: for at in EveryWay.spots(): _look_at(_someone().does(emote, 0).reacts(manner, at))
 	_look_at(_someone().does(&"idle", 0).reacts(&"", Vector3(0, 1, EveryWay.FAR)))
+	for emote: StringName in Emotes.SETS: _use_the_free_paw(emote)
+	for part: String in ["head", "chest", "hips", "leftArm", "leftLeg"]: _rests_evenly(part)
 	for named: StringName in EveryWay.sets(): for take: Callable in Poses.ways_of(named): _follow(take)
 
 # What comes later than the rest is the same as if everything had been worked out for back then
@@ -49,6 +54,27 @@ func _follow(take: Callable) -> void:
 			take.call(then, maxf(0.0, time - FOLLOWS[key]), 0.0)
 			off = maxf(off, absf(float(then.get(key)) - float(pose.get(key))))
 	is_true(off < 0.0001, "%s: something that follows is %.4f off" % [take.get_method(), off])
+
+# With a lamp in one paw, all ways of an emote are done with the other one
+func _use_the_free_paw(emote: StringName) -> void:
+	for side: int in [1, -1]:
+		var one := _someone().does(emote, 0)
+		one.holds(&"lamp")
+		one.animal._takes.side = side
+		for i in 10: one.step(i)
+		is_equal(one.animal._way_side, 1, "%s: the free paw" % emote)
+		one.animal.free()
+
+# How low a part gets while it turns slowly never goes in steps, or whoever sits or lies would hop
+func _rests_evenly(part: String) -> void:
+	var step := 0.0
+	for start in 6:
+		var before := INF
+		for i in ceili(TAU / TURNS):
+			var low := CharacterShapes.lowest(part, Transform3D(Basis.from_euler(Vector3(i * TURNS, 0.0, start * 0.5)), Vector3.ZERO))
+			if before < INF: step = maxf(step, absf(low - before))
+			before = low
+	is_true(step < EVENLY, "%s: goes %.2f cm in a step while it turns" % [part, step * 100.0])
 
 func _someone() -> EveryWay: return EveryWay.new({})
 
