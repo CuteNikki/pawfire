@@ -271,12 +271,13 @@ func _rest(what: StringName) -> void:
 	var spots := _resting_spots(yaw)
 	if Animal.is_lying(now) and what != &"sleep" and Animal.is_lying(what):
 		# Over onto the next side that has room
+		var sides: Array[StringName] = []
 		for i in Looks.LYING.size():
-			if spots.fits(what):
-				act(what)
-				return
+			sides.append(what)
 			what = StringName(Looks.lie_down(String(what)))
-		me.warn("No room to roll over", WARNS)
+		_look_for(sides, spots, func(side: StringName, place: Dictionary) -> void:
+			if place: act(side)
+			else: me.warn("No room to roll over", WARNS), true)
 		return
 	var kinds: Array[StringName] = [what]
 	if Animal.is_lying(what) and not now: kinds.append(&"sit")
@@ -285,28 +286,35 @@ func _rest(what: StringName) -> void:
 		if place: _settle_at(place, kind))
 
 # Has them look around for the closest place that has room for the first of `kinds` that finds one, and then calls `then` with that one and
-# the place, or with an empty one. That goes on for a few frames if it isn't easy, and ends if they do something else meanwhile.
-func _look_for(kinds: Array[StringName], spots: RestingSpots, then: Callable) -> void:
-	_looks = { kinds = kinds, spots = spots, then = then }
+# the place, or with an empty one. That goes on for a few frames if it isn't easy, and ends if they do something else meanwhile. Whoever
+# `stays` only gets the place where they are.
+func _look_for(kinds: Array[StringName], spots: RestingSpots, then: Callable, stays := false) -> void:
+	_looks = { kinds = kinds, spots = spots, then = then, stays = stays }
 	_begin_to_look()
 	_look_on()
 
 func _begin_to_look() -> void:
 	var spots: RestingSpots = _looks.spots
 	var kind: StringName = _looks.kinds[0]
+	if _looks.stays:
+		spots.look_right_here(kind)
+		return
 	# On an edge with their legs over it, if there's one
 	var seat := Edges.seat_nearby(body.place(), spots.yaw) if kind == &"sit" else {}
 	if seat and spots.fits(kind, seat): _found(seat)
 	else: spots.look_for(kind)
 
 func _look_on() -> void:
-	if not _looks or not (_looks.spots as RestingSpots).go_on(LOOKS_FOR): return
-	var place: Dictionary = _looks.spots.found
-	if place or _looks.kinds.size() == 1:
-		_found(place)
-		return
-	_looks.kinds.pop_front()
-	_begin_to_look()
+	var ends := Time.get_ticks_usec() + LOOKS_FOR
+	while _looks:
+		var left := ends - Time.get_ticks_usec()
+		if left <= 0 or not (_looks.spots as RestingSpots).go_on(left): return
+		var place: Dictionary = _looks.spots.found
+		if place or _looks.kinds.size() == 1:
+			_found(place)
+			return
+		_looks.kinds.pop_front()
+		_begin_to_look()
 
 func _found(place: Dictionary) -> void:
 	var looks := _looks
