@@ -140,13 +140,21 @@ static var _faces: Dictionary[StringName, Array] = {}
 
 
 ## The face that goes with one of them by then, or null.
-static func face_of(take: Callable, time: float) -> Expressions.Beat:
-	var left := time
+static func face_of(take: Callable, time: float) -> Expressions.Beat: return face_at(faces_of(take), time)
+
+
+## All of them, one after the other.
+static func faces_of(take: Callable) -> Array:
 	var method := take.get_method()
 	if method not in _faces:
 		var its := StringName(String(method).trim_suffix("_seated"))
 		_faces[method] = FACES[its] if its in FACES else Waiting.FACES.get(its, [])
-	for beat: Expressions.Beat in _faces[method]:
+	return _faces[method]
+
+
+static func face_at(faces: Array, time: float) -> Expressions.Beat:
+	var left := time
+	for beat: Expressions.Beat in faces:
 		left -= beat.seconds
 		if left < 0.0: return beat
 	return null

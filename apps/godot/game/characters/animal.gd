@@ -448,6 +448,9 @@ var _hug: Choreography
 var _expressions := Expressions.new()
 var _beat: Expressions.Beat = Expressions.CALM
 var _blinks: Rounds
+## From when to when its eyes stay open.
+var _open_from := 0.0
+var _open_until := 0.0
 var _feet := Gait.new()
 var _change: Change
 var _action := &"idle"
@@ -845,7 +848,9 @@ static func _change_shape(node: MeshInstance3D, key: String, wanted: String, now
 # What it's told
 
 ## Who it is, for it to do the same on every screen.
-func set_who(id: String) -> void: _seed = Rounds.seed_of([id])
+func set_who(id: String) -> void:
+	_seed = Rounds.seed_of([id])
+	_open_until = 0.0
 
 
 ## A number for who it is.
@@ -1136,7 +1141,7 @@ func update(state: State, seconds: float) -> void:
 	if emote and emote in EMOTE_SECONDS and emote_seconds - _pats_longer > EMOTE_SECONDS[emote]: emote = &""
 	if _pats_each_other and _offered > PAT_SECONDS and not is_touch(emote): _pats_each_other = false
 	is_typing = state.is_typing
-	if state.is_typing or _thinking.is_on(): _thinking.update(seconds, _thinks(state), _seed, _time)
+	if state.is_typing or _thinking.whole: _thinking.update(seconds, _thinks(state), _seed, _time)
 
 	_feel_about(state, seconds)
 	_glance = 0.0
@@ -1242,16 +1247,15 @@ func _waits(state: State) -> StringName:
 	return &"lamp" if has_lamp and state.place in LAMP_PLACES else &""
 
 
-static var _rest := Joints.new()
-
-# The way it does what it does, and what that is, as that's the same for a long time
+# The way it does what it does, the faces that come with it, and what that is, as that's the same for a long time
 var _take: Callable
+var _take_faces: Array = []
 var _take_of := &""
 var _take_style := -1
 
 func _pose(state: State, seconds: float) -> Joints:
 	var speed := state.speed
-	var to := _target.copy(_rest)
+	var to := _target.reset()
 	to.squash = sin(_time * 2.2) * 0.012
 
 	Arms.is_back_free = not _has_back
@@ -1265,9 +1269,9 @@ func _pose(state: State, seconds: float) -> Joints:
 	# What it does there, by where that is. Whoever has something in its paws only does what goes with that.
 	var busy := fishing != null or snacking != null or snowing != null
 	var set_name := action
-	var waits := _waits(state) if action == &"idle" or action == &"sit" else &""
+	var waits := _waits(state) if (busy or has_lamp) and (action == &"idle" or action == &"sit") else &""
 	if waits: set_name = Waiting.STANDING[waits] if action == &"idle" else Waiting.SITTING[waits]
-	elif not busy:
+	elif not busy and state.place:
 		if action == &"idle": set_name = Fidgets.standing(state.place)
 		elif action == &"sit": set_name = Fidgets.sitting(state.place)
 		elif walking and not does and state.place in BAD_WEATHER: set_name = StringName(gait + " " + state.place)
@@ -1299,11 +1303,12 @@ func _pose(state: State, seconds: float) -> Joints:
 		elif absf(began - _missed) < SAME_TAKE: style = 0
 	if set_name != _take_of or style != _take_style:
 		_take = Poses.ways_of(set_name)[style]
+		_take_faces = Fidgets.faces_of(_take)
 		_take_of = set_name
 		_take_style = style
 	var take := _take
-	if is_calm and _mood == action:
-		var its := Fidgets.face_of(take, _takes.since)
+	if _take_faces and is_calm and _mood == action:
+		var its := Fidgets.face_at(_take_faces, _takes.since)
 		if its: _beat = its
 	if state.is_typing and _thinking.is_on() and is_calm: _beat = _thinking.face()
 	to.look_turn = _beat.turn
@@ -1338,10 +1343,10 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.sway += down * 0.9 * to.right_reach
 		to.chest_sway += down * 1.1 * to.right_reach
 		to.tilt += down * 0.6 * to.right_reach
-	if not does and still: Poses.shuffle(to, _time, clampf(absf(_turning) / 2.0 - 0.2, 0.0, 1.0))
+	if not does and still and absf(_turning) > 0.4: Poses.shuffle(to, _time, minf(absf(_turning) / 2.0 - 0.2, 1.0))
 	# Into it to get going, and back to stop
 	if not does and state.grounded: to.lean += clampf((speed - _usual_speed) * 0.05, -0.24, 0.12)
-	if still and not does: Poses.land(to, _landed, _fell, Rounds.chance_of([_seed, _jumped, "lands"]) if _landed < Poses.LANDS + Poses.LANDS_HARD else 0.0)
+	if still and not does and _landed < Poses.LANDS + Poses.LANDS_HARD: Poses.land(to, _landed, _fell, Rounds.chance_of([_seed, _jumped, "lands"]))
 	if is_burning(): Poses.flail(to, _time, state.grounded and not walking)
 	if _floatie and _floatie.visible: Poses.arms_over_ring(to, state.floating and not does, _time, speed)
 	if state.floating and does == &"pat" and _pats_well: Poses.kick(to, _time, 0.0)
@@ -1357,7 +1362,7 @@ func _pose(state: State, seconds: float) -> Joints:
 	if has_lamp and does in FREE_ARMS: Poses.arm_out(to)
 	if _beat.scratch and not is_lying(does): Poses.scratch(to, _time)
 	# Cheek to cheek, with their faces to whoever is looking
-	if _thinking.is_on(): _thinking.play(to)
+	if _thinking.whole: _thinking.play(to)
 	if does == &"hug": to.look_turn = clampf(sin(state.view - rotation.y) * 2.0, -1.0, 1.0) * 0.6
 	# Without a start, whatever else changes in that moment
 	var before := Vector4(to.chest_twist, to.look_turn, to.look_nod, to.chest_lean)
@@ -1387,11 +1392,12 @@ func _pose(state: State, seconds: float) -> Joints:
 		_way_name = set_name
 		_way_style = style
 		_way_side = side
-	var next := _change.update(to, seconds) if _change else to
-	# However often it rolled over
-	var around := floorf((pose.roll - to.roll) / TAU + 0.5) * TAU
-	if next == to: next.roll += around
-	if _change and _change.progress >= 1.0: _change = null
+	if not _change:
+		# However often it rolled over
+		to.roll += floorf((pose.roll - to.roll) / TAU + 0.5) * TAU
+		return to
+	var next := _change.update(to, seconds)
+	if _change.progress >= 1.0: _change = null
 	return next
 
 
@@ -2344,7 +2350,11 @@ func _update_face(state: State, seconds: float) -> void:
 	if eyes == &"open" and absf(_glance) > LOOK_EYES: eyes = &"left" if _glance > 0.0 else &"right"
 	_face_eyes = eyes
 	_face_mouth = mouth
-	if blinks and eyes in BLINKING and _blinks.at(_seed, _time).since < BLINK: eyes = &"closed"
+	if blinks and (_time < _open_from or _time >= _open_until) and eyes in BLINKING:
+		var blink := _blinks.at(_seed, _time)
+		if blink.since < BLINK: eyes = &"closed"
+		_open_from = blink.starts + BLINK
+		_open_until = blink.ends
 	# Mouths open and close about four times a second
 	if _talking > 0.0: mouth = &"talk" if sin(_time * 26.0) > 0.0 else &"smile"
 	_face.wear(eyes, mouth)

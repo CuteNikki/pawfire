@@ -87,6 +87,12 @@ var _twitches: Rounds
 var _tickles: Rounds
 var _flops: Rounds
 var _flopped := -1
+## Which one twitches, whose ears they are, whether they were tickled, and from when to when they neither twitch nor flop over anew.
+var _twitching := 0
+var _seed := 0
+var _was_tickled := false
+var _quiet_from := 0.0
+var _quiet_until := 0.0
 ## The face they go with, and what they do along with it: how far down and back, how much further back the right one is than the left one,
 ## which of them winks, if any, and whether it's awake.
 var _eyes := &""
@@ -124,13 +130,8 @@ func become(joints: Array) -> void:
 func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: float, seconds: float) -> void:
 	var calm := 1.0 - rest
 	if eyes != _eyes or mouth != _mouth: _go_with(eyes, mouth)
-	var twitch := (_tickles if tickled else _twitches).at(seed_, time)
-	_flops.at(seed_, time)
-	if _flops.count != _flopped:
-		_flopped = _flops.count
-		for i in 2:
-			var chance := Rounds.chance_of([seed_, _flopped, 1 if i == 0 else -1])
-			_flop[i] = 0.0 if chance < FLOP_CHANCE else FLOP_LEAST + (1.0 - FLOP_LEAST) * ((chance - FLOP_CHANCE) / (1.0 - FLOP_CHANCE))
+	var twitching := 0.0
+	if time < _quiet_from or time >= _quiet_until or seed_ != _seed or tickled != _was_tickled: twitching = _twitch(seed_, time)
 	var trails := Vector4(rising, tilting, nodding, turning).clamp(-MOST_TRAILS, MOST_TRAILS) * TRAILS * calm
 	var down := _mood.x + soaked * 0.7 + ducked
 	var back := _mood.y + wind * 0.5 + ducked * 0.5 + trails.z
@@ -147,11 +148,9 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 	var behind := Vector2(back - _listening, back + _listening)
 	var swings := Vector2(trails.x + across, trails.x - across)
 	if _winking >= 0: droops[_winking] += 0.3
-	if twitch.since < TWITCH_SECONDS:
-		var twitching := sin(twitch.since / TWITCH_SECONDS * PI)
-		var ear := 0 if twitch.chance < 0.5 else 1
-		swings[ear] += twitching * TWITCH_FAR
-		behind[ear] += twitching * 0.2
+	if twitching:
+		swings[_twitching] += twitching * TWITCH_FAR
+		behind[_twitching] += twitching * 0.2
 	if shaking: swings += Vector2(sin(time * 42.0 + 1.0), sin(time * 42.0 - 1.0)) * shaking * 0.4
 	droops = droops.clampf(DROOP_LEAST, DROOP_MOST)
 	swings = swings.clampf(SWING_IN, SWING_OUT)
@@ -190,6 +189,23 @@ func update(eyes: StringName, mouth: StringName, rest: float, seed_: int, time: 
 			right *= Quaternion(Vector3.UP, -hanging.y * joint.twists)
 		turns[i] = left * Quaternion(joint.hinge, -bent.y)
 		turns[length + i] = right * Quaternion(joint.hinge_right, -bent.w)
+
+
+## How far one of them twitches, from 0 to 1, and which one, and how each flops over. Remembers from when to when nothing changes about that.
+func _twitch(seed_: int, time: float) -> float:
+	var twitch := (_tickles if tickled else _twitches).at(seed_, time)
+	_flops.at(seed_, time)
+	if _flops.count != _flopped:
+		_flopped = _flops.count
+		for i in 2:
+			var chance := Rounds.chance_of([seed_, _flopped, 1 if i == 0 else -1])
+			_flop[i] = 0.0 if chance < FLOP_CHANCE else FLOP_LEAST + (1.0 - FLOP_LEAST) * ((chance - FLOP_CHANCE) / (1.0 - FLOP_CHANCE))
+	_seed = seed_
+	_was_tickled = tickled
+	_quiet_from = maxf(twitch.starts + TWITCH_SECONDS, _flops.starts)
+	_quiet_until = minf(twitch.ends, _flops.ends)
+	_twitching = 0 if twitch.chance < 0.5 else 1
+	return sin(twitch.since / TWITCH_SECONDS * PI) if twitch.since < TWITCH_SECONDS else 0.0
 
 
 func _go_with(eyes: StringName, mouth: StringName) -> void:
