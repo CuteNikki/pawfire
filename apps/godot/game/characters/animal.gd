@@ -1404,7 +1404,7 @@ func _pose(state: State, seconds: float) -> Joints:
 		to.look_turn = before.y + _turned_to.y
 		to.look_nod = before.z + _turned_to.z
 		to.chest_lean = before.w + _turned_to.w
-	if attends: _react(to, still)
+	if attends: _react(to, still, state.time)
 	var enjoys := _bows() and still
 	# Whoever pats them back keeps its head at that paw until its own one comes up
 	var bows := minf(_bowed, Pats.BOWS_BACK * (1.0 - maxf(to.left_reach, to.right_reach))) if _pats_each_other and still and _offered < PAT_SECONDS else float(enjoys)
@@ -1461,12 +1461,13 @@ func _attend(to: Joints, still: bool) -> void:
 
 
 ## What it does about it.
-func _react(to: Joints, still: bool) -> void:
+func _react(to: Joints, still: bool, state_time: float) -> void:
 	var paws_free := not snacking and not fishing and not has_lamp
 	var eats := snacking != null and snacking.eats
 	var eyes := head_place().origin
 	var way := Vector2(way_to(notice.at), atan2(notice.at.y - eyes.y, Vector2(notice.at.x - eyes.x, notice.at.z - eyes.z).length()))
-	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, way, to.rest == 0.0, paws_free)
+	var beat := Choreography.beat_at(state_time / 1000.0) if state_time >= 0.0 else -1.0
+	if notice.manner and still: Reactions.play(notice.manner, to, notice.time, notice.lasts, way, to.rest == 0.0, paws_free, beat)
 	if notice.joy and still and not eats: Poses.rejoice(to, notice.time, notice.joy, to.rest == 0.0, paws_free)
 
 
