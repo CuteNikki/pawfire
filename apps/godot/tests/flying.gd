@@ -13,6 +13,9 @@ class Listener extends Connection:
 
 const HIGH := 60.0
 const FRAME := 1.0 / 60
+# The most that the speed up or down may change within a frame, and the fastest anyone gets that way, in m/s
+const SUDDEN := 3.5
+const FASTEST := 18.5
 # Falling from there takes less than this, in seconds
 const FALLS := 20.0
 
@@ -37,6 +40,7 @@ func run() -> void:
 	in_the_fall()
 	unseen_in_the_fall()
 	down_and_up_again()
+	smoothly_up_and_down()
 	world.free()
 	session.free()
 
@@ -84,3 +88,49 @@ func down_and_up_again() -> void:
 	answer(true, false)
 	press()
 	is_equal(line.said.back(), { type = "ghost", flying = true }, "and takes off again")
+
+func hold(action: StringName, on: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = Keys.of(action) as Key
+	event.keycode = event.physical_keycode
+	event.pressed = on
+	world.controls.input(event)
+
+# Up, down and up again with the keys, slowly and in a hurry, and flying turned off on the way up: never as if put somewhere else
+func smoothly_up_and_down() -> void:
+	answer(false, true)
+	for hurries: bool in [false, true]:
+		world.player.body.y = HIGH
+		walk(2.0)
+		hold(&"run", hurries)
+		var what := "in a hurry" if hurries else "at the usual speed"
+		is_smooth("%s, up" % what, func() -> void: hold(&"jump", true))
+		is_smooth("%s, from up to down" % what, func() -> void:
+			hold(&"jump", false)
+			hold(&"sink", true))
+		is_smooth("%s, from down to up" % what, func() -> void:
+			hold(&"sink", false)
+			hold(&"jump", true))
+		is_smooth("%s, turned off on the way up" % what, func() -> void:
+			hold(&"jump", false)
+			press())
+		is_smooth("%s, caught" % what, press)
+	hold(&"run", false)
+
+func is_smooth(what: String, does: Callable) -> void:
+	var body := world.player.body
+	var before := body.y
+	world.player.walk(FRAME)
+	var speed := (body.y - before) / FRAME
+	does.call()
+	var sudden := 0.0
+	var fastest := 0.0
+	for i in 36:
+		before = body.y
+		world.player.walk(FRAME)
+		var now := (body.y - before) / FRAME
+		sudden = maxf(sudden, absf(now - speed))
+		fastest = maxf(fastest, absf(now))
+		speed = now
+	print("  %s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])
+	is_true(sudden < SUDDEN and fastest < FASTEST, "%s: %.1f m/s more or less within a frame, %.1f m/s at most" % [what, sudden, fastest])

@@ -16,6 +16,9 @@ const SAME_LEVEL := 0.6
 const LEAP := 5.0
 # How quickly those who fly get to their speed, and stop
 const FLIGHT_EASE := 7.0
+# The same for up and down, where there's nothing around to see it coming, and how fast that is in a hurry, in m/s
+const LIFT_EASE := 5.0
+const LIFT_FAST := 18.0
 # What whoever opens their arms whispers
 const OFFERS: Array[String] = ["Hug?", "Hug? :3", "Wanna hug?"]
 # How far apart those who hug or hand over food are, and those who pat from the middle of the other's head, in metres
@@ -790,7 +793,7 @@ func fly(on: bool) -> void:
 		var slower := minf(1.0, Movement.RUN_SPEED / maxf(Vector2(_drift.x, _drift.z).length(), 0.001))
 		body.vx = _drift.x * slower
 		body.vz = _drift.z * slower
-		body.rise = minf(_drift.y, 0.0)
+		body.rise = _drift.y
 		body.pace = maxf(Movement.WALK_SPEED, Exact.hypot(body.vx, body.vz))
 		if not Here.land.is_too_far(body.x, body.z): return
 		# There's nothing out there to land on
@@ -821,12 +824,16 @@ func _show_flight() -> void:
 # Straight ahead, up, down and through everything
 func _soar(seconds: float) -> void:
 	# On phones, every tap gives a little push
-	if controls.take_jump(): _drift.y = Movement.FLIGHT_SPEED
+	if controls.take_jump() and not controls.holds_lift(): _drift.y = Movement.FLIGHT_SPEED
 	var pushed := controls.direction()
 	var ahead := Vector2(sin(orbit.yaw), cos(orbit.yaw))
 	var way := Vector3(pushed.x * ahead.y + pushed.y * ahead.x, controls.lift(), pushed.y * ahead.y - pushed.x * ahead.x).limit_length(1.0)
-	way *= Movement.FLIGHT_FAST if controls.runs() else Movement.FLIGHT_SPEED
+	var hurries := controls.runs()
+	var fast := Movement.FLIGHT_FAST if hurries else Movement.FLIGHT_SPEED
+	way *= Vector3(fast, LIFT_FAST if hurries else Movement.FLIGHT_SPEED, fast)
+	var lift := lerpf(_drift.y, way.y, 1 - exp(-LIFT_EASE * seconds))
 	_drift = _drift.lerp(way, 1 - exp(-FLIGHT_EASE * seconds))
+	_drift.y = lift
 	var x := body.x + _drift.x * seconds
 	var z := body.z + _drift.z * seconds
 	if Movement.can_fly_to(Here.land, x, z):
@@ -878,6 +885,8 @@ func walk(seconds: float) -> void:
 		if table.sits: table.forget()
 		_soar(seconds)
 		return
+	# Whoever was on their way up when they stopped flying doesn't stop dead
+	if flight == &"landing" and body.rise > 0: body.rise *= exp(-LIFT_EASE * seconds)
 	if flight == &"landing" and body.grounded:
 		flight = &""
 		tell()
