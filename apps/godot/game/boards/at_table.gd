@@ -43,6 +43,9 @@ var is_settled: bool:
 # Whether the camera looks at the board, or is on its way there: the picture makes room for the panel
 var wants_panel: bool:
 	get: return is_settled and not _looks_around and boards.views[_seated.table].play != null
+# Whether the camera is anywhere else than where the player has it
+var has_camera: bool:
+	get: return wants_panel or _leaning > 0
 # Whether the camera looks at the board, which has the mouse and the fingers for itself then
 var leans: bool:
 	get: return wants_panel and _leaning > LEAN.points

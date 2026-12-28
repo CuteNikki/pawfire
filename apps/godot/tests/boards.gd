@@ -38,6 +38,7 @@ func run() -> void:
 	full_columns()
 	moves_one_piece()
 	points()
+	is_in_front()
 	sits_down()
 	how_it_ends()
 	boards.free()
@@ -216,6 +217,27 @@ func points() -> void:
 				if game == "connectFour": is_equal(got % 7, cell % 7, "%s: column of %d" % [game, cell])
 				else: is_equal(got, cell, "%s: from seat %d" % [game, seat])
 				is_true(camera.is_position_in_frustum(spot), "%s: cell %d is in the picture" % [game, cell])
+
+# The camera leaves out what's closest to it, further so from high up. Over a board that would be all of it.
+func is_in_front() -> void:
+	var orbit := OrbitCamera.new()
+	root.add_child(orbit)
+	orbit.pitch = 1.0
+	orbit.snap(Vector3(0, GROUND + 1, 0))
+	for i in 2: orbit.follow(Vector3(0, GROUND + 1, 0), STEP)
+	is_true(orbit.camera.near > OrbitCamera.NEAR, "leaves out more from high up")
+	orbit.gets_closer = true
+	orbit.follow(Vector3(0, GROUND + 1, 0), STEP)
+	is_near(orbit.camera.near, OrbitCamera.NEAR, "and less over a board", 0.0001)
+	for game in BoardGames.GAMES:
+		sit_at(game)
+		var view := boards.views[2]
+		for seat in 2:
+			var from := view.view_from(seat, camera, 0.86)
+			for side: float in [-0.5, 0.5]:
+				var closest := view.root * Vector3(side * TableRules.TABLE.half, BoardSizes.TOP + (0.6 if view.stands() else 0.0), (-1 if seat == 1 else 1) * (BoardSizes.RACK.thick / 2.0 if view.stands() else TableRules.TABLE.depth))
+				is_true((from.affine_inverse() * closest).z < -orbit.camera.near, "%s: all of it is in front of the camera" % game)
+	orbit.queue_free()
 
 func sits_down() -> void:
 	sit_at("chess", null, { seats = [null, BEN] })
