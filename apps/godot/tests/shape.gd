@@ -9,8 +9,17 @@ const JUMPS: Array[float] = [0.3, 0.45, 0.7, 1.0, 1.5]
 const PEOPLE := 16
 const BATH := 0.6
 const DRIES := 9.0
+# How far the head of somebody new may be from where it goes when they stand, in metres
+const NEAR := 0.03
 
 func run() -> void:
+	# Little pictures are taken before anybody moves
+	var new := Animal.new(Looks.random_look())
+	is_true(absf(new.bone_place(Animal.HEAD).origin.y - Animal.head_height()) < NEAR, "somebody new has their head on their shoulders")
+	var arm := new.bone_place(Animal.LEFT_ARM)
+	new.set_look(new.look.merged({ species = "fox" if new.look.species != "fox" else "bear" }, true))
+	is_true(new.bone_place(Animal.LEFT_ARM).is_equal_approx(arm), "and their arms beside them as another animal")
+	new.free()
 	for named: StringName in EveryWay.sets(): for style in Poses.ways_of(named).size():
 		var one := EveryWay.new({}).does(named, style)
 		_watch(one.title, one.animal, one.state, one.lasts)

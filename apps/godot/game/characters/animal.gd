@@ -578,8 +578,7 @@ func _init(first_look: Dictionary, level := 0) -> void:
 	add_child(_shadow)
 	set_look(first_look)
 	_bounce = 10.0
-	_apply()
-	_show_bones()
+	_stand_there()
 
 
 ## The drawn line around everything about characters, to be drawn after something's paint.
@@ -596,7 +595,8 @@ func set_studio(as_what: int) -> void: _paint.set_shader_parameter(&"studio", as
 
 ## Takes a look as the server sends it.
 func set_look(to: Dictionary) -> void:
-	if look.get("species") != to.species: _become(to.species)
+	var is_new: bool = look.get("species") != to.species
+	if is_new: _become(to.species)
 	# Looks from before there was a part don't have it
 	look = Looks.LATER.merged(to, true)
 	var covered := CharacterShapes.covers(look.hat)
@@ -619,6 +619,14 @@ func set_look(to: Dictionary) -> void:
 	_bounce = 0.0
 	_bell_speed_z += 4.0
 	_update_face(State.new(), 0.0)
+	if is_new: _stand_there()
+
+
+## Has its bones be where its pose has them, for pictures that are taken before it moves.
+func _stand_there() -> void:
+	_apply()
+	_find_places()
+	_show_bones()
 
 
 func _become(species: String) -> void:
