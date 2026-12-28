@@ -30,11 +30,12 @@ var outing: Outing
 var outings := Outings.new()
 var _outings: Array[Outing] = []
 
-func _init(pose: Pose, who := "") -> void:
+func _init(pose: Pose, who := "", species := "") -> void:
 	# The server's clock starts at 0, so this is before anything that follows
 	poses.append(pose)
 	outings.who = Rounds.seed_of([who])
-	outing = outings.add(0.0, pose)
+	outings.species = species
+	outing = _outing_of(0.0, pose)
 	_outings.append(outing)
 
 func add(time: float, pose: Pose) -> void:
@@ -47,9 +48,16 @@ func add(time: float, pose: Pose) -> void:
 		poses.append(poses[-1])
 		_outings.append(_outings[-1])
 	else: wanted = gap - INTERVAL if gap > INTERVAL * 1.5 else 0.0
+	_outings.append(_outing_of(time, pose))
 	times.append(time)
 	poses.append(pose)
-	_outings.append(outings.add(time, pose))
+
+# The walk someone says they are on, or else what it seems to be
+func _outing_of(time: float, pose: Pose) -> Outing:
+	if not pose.gait: return outings.add(time, pose)
+	var last: Outing = _outings[-1] if _outings else null
+	if last and last.number == pose.gait: return last
+	return Outing.new(pose.gait, last != null and poses[-1].speed >= STILL)
 
 # Where they are, at a time that only ever goes on. It's the same Pose every time, with other values.
 func at(playback: float) -> Pose:

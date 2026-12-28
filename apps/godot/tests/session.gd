@@ -10,6 +10,8 @@ var spots: Dictionary
 var heard := { ada = [], bee = [] }
 var sounds := { ada = [], bee = [] }
 
+const ADAS_WALK := 9
+
 func run() -> void:
 	for argument in OS.get_cmdline_user_args(): if argument.begins_with("--spots="): spots = JSON.parse_string(argument.trim_prefix("--spots="))
 	ada = new_player("ada")
@@ -139,10 +141,13 @@ func move_and_dance() -> void:
 	# Around on the spot, and a little back and forth, for a second and a half
 	while Time.get_ticks_msec() - began < 1500:
 		turned = (Time.get_ticks_msec() - began) / 500.0
-		ada.tell_pose(Pose.at(Vector3(from.x + sin(turned) * 0.2, from.y, from.z), turned, 0.4))
+		var walks := Pose.at(Vector3(from.x + sin(turned) * 0.2, from.y, from.z), turned, 0.4)
+		walks.gait = ADAS_WALK
+		ada.tell_pose(walks)
 		await process_frame
 	ada.tell_pose(Pose.at(from.place(), turned), true)
 	await until(func() -> bool: return bee.motions[ada.you].poses[-1].speed == 0, "the last step arrives")
+	is_true(bee.motions[ada.you].poses.any(func(pose: Pose) -> bool: return pose.gait == ADAS_WALK), "and in which way she walked")
 	await seconds(0.5)
 	var motion: RemoteMotion = bee.motions[ada.you]
 	var shown := motion.at(bee.clock.playback_time())

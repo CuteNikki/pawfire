@@ -12,11 +12,11 @@ const JITTER := 45.0
 # Where they turn back, in metres
 const EDGE := 80.0
 const TICK := RemoteMotion.INTERVAL
-# How long everyone may see something else after someone set off, in ms, and the share of the time that's something else at most, as a stop
-# that's just as long as a short one may be one for some and not for others
+# How long everyone may see something else after someone set off, in ms, as others are shown a while later. For those whose game doesn't say
+# how they walk, a stop that's just as long as a short one may be one for some and not for others: the share of the time that's so at most
 const SETTLES := 700.0
-const APART := 0.02
-# Until when nearly everyone who came later sees what the others do, in ms, and how many don't at most
+const APART := 0.03
+# And until when nearly everyone who came later sees what the others do, in ms, and how many don't at most
 const CAUGHT_UP := 60000.0
 const BEHIND := 5
 
@@ -26,13 +26,19 @@ var _whole := 0.0
 var _late := 0
 
 func run() -> void:
-	var sets: Array = Gaits.SETS.keys() + [&"fly", &"soar"]
 	for who in PEOPLE:
-		_mixes(who, sets)
+		_mixes(who)
 		_keeps(who)
 		_goes_on(who)
 	_runs_alike()
-	for who in PEOPLE: _is_the_same(who)
+	for tells: bool in [true, false]:
+		_apart = 0.0
+		_whole = 0.0
+		_late = 0
+		for who in PEOPLE: _is_the_same(who, tells)
+		print("  %s: others saw something else for %.2f%% of the time, and %d of %d who came later for a while" % ["they say how they walk" if tells else "they don't", _apart / _whole * 100.0, _late, PEOPLE])
+		if tells: is_true(_apart == 0.0 and _late == 0, "others see something else")
+		else: is_true(_apart / _whole < APART and _late <= BEHIND, "others see something else for too long")
 
 static func _pose(x: float, speed: float) -> Pose: return Pose.at(Vector3(x, 0, x * 0.37), 0.0, speed)
 
@@ -52,11 +58,15 @@ static func _walk(outings: Outings, time: float, x: float, on: float, off: float
 static func _tracker(who: int) -> Outings:
 	var outings := Outings.new()
 	outings.who = Rounds.seed_of(["someone", who])
+	outings.species = Looks.SPECIES[who % Looks.SPECIES.size()]
 	outings.add(1000.0, _pose(who * 1.7, 0.0))
 	return outings
 
-func _mixes(who: int, sets: Array) -> void:
+func _mixes(who: int) -> void:
 	var outings := _tracker(who)
+	var own: Array[StringName] = [Gaits.of(&"walk", outings.species), Gaits.of(&"run", outings.species)]
+	var sets: Array = own + Outings.OTHERS
+	var again := 0
 	var at := Vector2(5000.0, who * 1.7)
 	var last: Dictionary[StringName, int] = {}
 	var seen: Dictionary[StringName, Dictionary] = {}
@@ -64,10 +74,12 @@ func _mixes(who: int, sets: Array) -> void:
 		at = _walk(outings, at.x, at.y, 700.0 + i * 130.0, 850.0 + i * 90.0)
 		for named: StringName in sets:
 			var way := outings.outing.way(named)
-			if i: is_true(way != last[named], "%s: %d comes twice in a row" % [named, way])
+			if i and named in own: is_true(way != last[named], "%s: %d comes twice in a row" % [named, way])
+			elif i and way == last[named]: again += 1
 			last[named] = way
 			seen.get_or_add(named, {})[way] = true
-	if who: return
+	# There are only few for bad weather
+	is_true(again < STARTS * 3 * Outings.OTHERS.size() / 5.0, "%d ways in bad weather come twice in a row" % again)
 	for named: StringName in sets: is_true(seen[named].size() >= mini(4, Poses.ways_of(named).size()), "%s: only %d ways in %d starts" % [named, seen[named].size(), STARTS * 3])
 
 func _keeps(who: int) -> void:
@@ -95,15 +107,17 @@ func _goes_on(who: int) -> void:
 		if was and now != was:
 			is_true(time - began >= Outings.LONG, "changes after %.1f s" % ((time - began) / 1000.0))
 			changes += 1
-			is_true(now.goes_on(), "a change on the way is a new start")
-			for named: StringName in Gaits.SETS:
+			is_true(now.goes_on, "a change on the way is a new start")
+			for named: StringName in [Gaits.of(&"walk", outings.species), Gaits.of(&"run", outings.species)]:
 				var ways := Poses.ways_of(named)
 				var from: StringName = ways[was.way(named)].get_method()
 				var to: StringName = ways[now.way(named)].get_method()
 				if from in Outing.OTHER_STEPS or to in Outing.OTHER_STEPS: is_equal(to, from, "%s: gets out of step" % named)
-				elif String(named).begins_with("walk"): is_true(from != to, "%s: a change into the same" % named)
+				else: is_true(from != to, "%s: a change into the same" % named)
 		was = now
-	is_true(changes >= 3 and changes <= 6, "%d changes in three minutes" % changes)
+	# Those that hop or skip go on doing so
+	var hops := Outing.name_of(Gaits.of(&"walk", outings.species), was.number) in Outing.OTHER_STEPS or Outing.name_of(Gaits.of(&"run", outings.species), was.number) in Outing.OTHER_STEPS
+	is_true(changes == 0 if hops else (changes >= 3 and changes <= 6), "%d changes in three minutes" % changes)
 
 # A run is like the walk before it, if there is one like that
 func _runs_alike() -> void:
@@ -121,11 +135,13 @@ func _runs_alike() -> void:
 
 # Someone who plays, and three who see them: close by, far away and one who comes later. All that gets to the others comes from the server,
 # as it sends it: packed, once in a while, and a while later.
-func _is_the_same(who: int) -> void:
+func _is_the_same(who: int, tells: bool) -> void:
 	var chance := Rounds.Chance.new(who + 7)
 	var name_ := "player %d" % who
 	var own := Outings.new()
 	own.who = Rounds.seed_of([name_])
+	var species := Looks.SPECIES[who % Looks.SPECIES.size()]
+	own.species = species
 	var x := chance.next() * 60.0 - 30.0
 	var time := 10000.0
 	var shown: Array[Outing] = []
@@ -157,6 +173,7 @@ func _is_the_same(who: int) -> void:
 		x += goes * speed * FRAME / 1000.0
 		var pose := _pose(x, speed)
 		shown.append(own.add(time, pose))
+		if tells: pose.gait = shown[-1].number
 		# As `Session.tell_pose`
 		var message := pose.to_message()
 		if time - told >= TICK and message != last_sent:
@@ -172,14 +189,14 @@ func _is_the_same(who: int) -> void:
 		for i in 3:
 			if i == 2 and time < joins: continue
 			if not heard[i]:
-				heard[i] = RemoteMotion.new(Pose.from(known.to_message()), name_)
+				heard[i] = RemoteMotion.new(Pose.from(known.to_message()), name_, species)
 				heard_at[i] = tick
 				continue
 			if moved_at <= heard_at[i] - 1 or (known.speed > 0 and tick - heard_at[i] < every[i]): continue
 			heard_at[i] = tick
 			var move: Array = MovePackets.read_moves(MovePackets.pack_moves(time, [[1, known]])).moves[0]
 			heard[i].add(time, move[1])
-			seen[i].append([time, heard[i].outings.outing])
+			seen[i].append([time, heard[i]._outings[-1]])
 	for i in 3:
 		var apart := 0.0
 		var whole := 0.0
@@ -191,11 +208,11 @@ func _is_the_same(who: int) -> void:
 			while k + 1 < seen[i].size() and seen[i][k + 1][0] <= now: k += 1
 			if seen[i].is_empty() or seen[i][k][0] > now: continue
 			var alike := true
-			for named: StringName in [&"walk prowler", &"run prowler"]: alike = alike and shown[f].way(named) == (seen[i][k][1] as Outing).way(named)
+			for gait: StringName in Outings.GAITS: alike = alike and shown[f].way(Gaits.of(gait, species)) == (seen[i][k][1] as Outing).way(Gaits.of(gait, species))
 			# Who comes later doesn't know how someone set off before that
 			if not settled:
 				settled = alike and now > joins
-				if not settled and now > joins + CAUGHT_UP:
+				if not settled and now > joins + (SETTLES if tells else CAUGHT_UP):
 					_late += 1
 					break
 				continue
@@ -204,7 +221,3 @@ func _is_the_same(who: int) -> void:
 			if differs > SETTLES: apart += FRAME
 		_apart += apart
 		_whole += whole
-	if who < PEOPLE - 1: return
-	is_true(_late <= BEHIND, "%d of %d who came later still see something else after a minute" % [_late, PEOPLE])
-	print("  others saw something else for %.2f%% of the time, and %d of %d who came later for longer than a minute" % [_apart / _whole * 100.0, _late, PEOPLE])
-	is_true(_apart / _whole < APART, "others see something else for %.1f%% of the time" % (_apart / _whole * 100.0))

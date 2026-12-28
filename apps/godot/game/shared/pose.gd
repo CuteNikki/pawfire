@@ -12,6 +12,8 @@ var speed := 0.0
 var grounded := true
 # Whether they fly, which only those who look after the game can
 var flies := false
+# In which way they walk, run or fly this time, from 1 on, or 0 if their game doesn't say, see `Outing`
+var gait := 0
 
 static func from(sent: Dictionary) -> Pose:
 	var pose := Pose.new()
@@ -22,6 +24,7 @@ static func from(sent: Dictionary) -> Pose:
 	pose.speed = sent.speed
 	pose.grounded = sent.grounded
 	pose.flies = sent.get("flies", false)
+	pose.gait = int(sent.get("gait", 0))
 	return pose
 
 static func at(place: Vector3, faces := 0.0, pace := 0.0, stands := true, is_flying := false) -> Pose:
@@ -43,6 +46,7 @@ func copy(other: Pose) -> void:
 	speed = other.speed
 	grounded = other.grounded
 	flies = other.flies
+	gait = other.gait
 
 func place() -> Vector3: return Vector3(x, y, z)
 
@@ -50,4 +54,5 @@ func place() -> Vector3: return Vector3(x, y, z)
 func to_message() -> Dictionary:
 	var sent := { x = snappedf(x, 0.001), y = snappedf(y, 0.001), z = snappedf(z, 0.001), yaw = snappedf(yaw, 0.001), speed = snappedf(speed, 0.001), grounded = grounded }
 	if flies: sent.flies = true
+	if gait: sent.gait = gait
 	return sent

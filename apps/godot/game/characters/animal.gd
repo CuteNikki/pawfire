@@ -397,7 +397,7 @@ class State:
 	## The way the camera looks from, in radians around y.
 	var view := 0.0
 	## The walk it's on, or was on until it stopped.
-	var outing := Outing.new([])
+	var outing := Outing.new()
 
 signal snow_off
 
@@ -1660,7 +1660,7 @@ func _walk(take: Callable, to: Joints, outing: Outing, effort: float, seconds: f
 			_gait_before = _gait
 			_gait_changes = 1.0
 			# Nobody has to notice what only changes for a change
-			_gait_seconds = GAIT_CHANGES_ON_THE_WAY if outing != _gait_outing and outing.goes_on() else GAIT_CHANGES
+			_gait_seconds = GAIT_CHANGES_ON_THE_WAY if outing != _gait_outing and outing.goes_on else GAIT_CHANGES
 		_gait = take
 	_gait_outing = outing
 	if _gait_changes: _gait_pose.copy(to)
