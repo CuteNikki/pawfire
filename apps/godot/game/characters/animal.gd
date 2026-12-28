@@ -927,8 +927,8 @@ func reach_for_head(whom: Animal, is_mutual := false, room := Pats.STEPS) -> voi
 		if is_mutual and whom._pat_side and not has_lamp: _pat_side = whom._pat_side
 		_pat_room = room
 		_pat_began = whom.position - position
-	# Whoever lies down in the middle of it is done with that
-	elif _pats_well and not whom.can_bow():
+	# Whoever lies down in the middle of it is done with that, and so is whoever sits down instead of patting back
+	elif _pats_well and (not whom.can_bow() or (_pats_each_other and whom.emote == &"sit")):
 		stop_looping()
 		return
 	var hats := "%s %s" % [whom._hat, _hat]

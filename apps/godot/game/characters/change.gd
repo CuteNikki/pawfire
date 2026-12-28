@@ -17,6 +17,8 @@ const ON_ALL_FOURS: Dictionary[StringName, float] = {
 }
 ## Feeling for the ground behind it.
 const DOWN_TO_SIT: Dictionary[StringName, float] = {&"lean": 0.3, &"left_arm_swing": 0.7, &"right_arm_swing": 0.7, &"nod": -0.15}
+## The same right after a pat, when there's still a head ahead of it.
+const DOWN_BESIDE_A_HEAD: Dictionary[StringName, float] = {&"lean": -0.1, &"left_arm_swing": 0.7, &"right_arm_swing": 0.7, &"nod": 0.1}
 ## Leaning ahead to get its weight over its feet.
 const UP_FROM_SITTING: Dictionary[StringName, float] = {&"lean": 0.55, &"left_arm_swing": -1.0, &"right_arm_swing": -1.0, &"nod": -0.35}
 ## Getting from one posture into another: how long it takes, in seconds, and what the limbs do on the way.
@@ -97,7 +99,7 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	elif after == &"walk" or after == &"run": _seconds = 0.2 if was == "up" and not is_out else 0.4
 	elif way:
 		_seconds = way[0]
-		_halfway = way[1]
+		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
 	else: _seconds = 0.55 if before == after else 0.32
 	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
 
