@@ -100,7 +100,7 @@ func _init(from: Joints, before: StringName, after: StringName) -> void:
 	elif way:
 		_seconds = way[0]
 		_halfway = way[1] if before != &"pat" or is_now != "sit" else DOWN_BESIDE_A_HEAD
-	else: _seconds = 0.55 if before == after else 0.32
+	else: _seconds = 0.55 if before == after or is_out else 0.32
 	_takes_its_time = was != "down" and is_now != "down" and after not in IN_THE_AIR and after not in [&"jump", &"walk", &"run"]
 
 

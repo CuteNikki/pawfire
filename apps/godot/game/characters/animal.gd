@@ -1297,7 +1297,8 @@ func _pose(state: State, seconds: float) -> Joints:
 	if is_calm:
 		# Nor does it join in halfway through something afterwards, which paws would have to rush to: it waits for the next
 		var began := _time - _takes.since
-		if notice or (busy and not waits) or state.is_typing or (state.floating and not does):
+		var has_paw_out := _action == &"pat" and maxf(pose.left_reach, pose.right_reach) > Change.IS_OUT
+		if notice or (busy and not waits) or state.is_typing or (state.floating and not does) or has_paw_out:
 			style = 0
 			_missed = began
 		elif absf(began - _missed) < SAME_TAKE: style = 0
