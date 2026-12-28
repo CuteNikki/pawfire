@@ -9,15 +9,18 @@ const NO_SUCH_CAMP := "There's no camp with that code. Codes have six letters an
 
 var _typed := ""
 var _is_wrong := false
+# The button for the map of each camp, by its code: it stays the same one when the list is drawn again
+var _maps := {}
 
 func mounted() -> void: watch(&"camps", &"is_camps_unreachable", &"account", &"error", &"camp", &"phase", &"is_moving")
 
 static func target_of(camp: Dictionary) -> Dictionary: return { code = camp.code, name = camp.name } if camp.code != null else {}
 
-func _peek(camp: Dictionary, button: Array) -> void:
+func _peek(camp: Dictionary) -> void:
 	const WIDTH := 304.0
+	var button: UiButton = _maps[camp.code]
 	var side := minf(minf(WIDTH, Ui.size.x - 40), Ui.size.y - 120)
-	UiPopover.open(button[0], func() -> Variant: return IslandPicture.of(camp.island, camp.seed, { &"custom_minimum_size": Vector2(side, side) }), 0)
+	UiPopover.open(button, func() -> Variant: return IslandPicture.of(camp.island, camp.seed, { &"custom_minimum_size": Vector2(side, side) }), 0)
 
 func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	var state := UiState.the
@@ -32,7 +35,6 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 	for tag: String in camp.tags: facts.append(TAG_NAMES[tag])
 	for i in range(1, facts.size()): facts[i] = facts[i].left(1).to_lower() + facts[i].substr(1)
 	var fact := func(icon: StringName, text: String) -> Dictionary: return H.row([H.icon(icon, 14, &"muted-foreground"), H.label(text, &"Muted")], 4)
-	var kept := []
 	var button := H.button("", &"CampHere" if is_here else &"CampButton", func() -> void: props.join.call(target_of(camp)), {
 		&"size_flags_horizontal": H.FILL, &"disabled": is_here, &"accessibility_name": camp.name,
 	}.merged({} if is_here else { &"is_off": state.is_busy() or is_full or (camp.accountsOnly and state.is_guest()) }), H.column([
@@ -49,7 +51,7 @@ func _row(camp: Dictionary, is_mine: bool) -> Dictionary:
 			fact.call(&"tree-palm", ISLAND_NAMES[camp.island] + " island"),
 		]),
 	], 4, { &"alignment": BoxContainer.ALIGNMENT_CENTER }))
-	var peek := H.made(H.button("", &"Outline", func() -> void: _peek(camp, kept), { &"icon": &"map", &"least": Vector2(36, 36), &"theme_type_variation": &"CampMap", &"tooltip_text": "Look at the map", &"accessibility_name": "Map of " + camp.name }), func(node: Node) -> void: kept.append(node))
+	var peek := H.made(H.button("", &"Outline", func() -> void: _peek(camp), { &"icon": &"map", &"least": Vector2(36, 36), &"theme_type_variation": &"CampMap", &"tooltip_text": "Look at the map", &"accessibility_name": "Map of " + camp.name }), func(node: Node) -> void: _maps[camp.code] = node)
 	return H.keyed(camp.code, H.row([button, peek]))
 
 func _join_code() -> void:
