@@ -8,6 +8,8 @@ func run() -> void:
 	graphs()
 	report()
 	stage()
+	places()
+	doing()
 
 func _frame(gap: float, scripts := 2.0, memory := 0.0) -> Dictionary:
 	return {
@@ -162,3 +164,66 @@ func stage() -> void:
 	Settings.change({ &"plants": before[&"plants"] }, false)
 	session.leave()
 	is_equal(session.phase, "menu", "and back")
+
+# Everyone stands where nothing else is, also not in the ropes of a tent
+func places() -> void:
+	for size: StringName in [&"small", &"medium"]:
+		Here.move_to(size, 3)
+		var there := _stage(60, size)
+		there._find_places()
+		var tents := Here.land.props.filter(func(prop: Prop) -> bool: return prop.kind == &"tent")
+		is_true(tents.size() > 0, "there are tents")
+		for tent: Prop in tents: is_true(not Stage.has_room(tent.beside(0.0, Stage.ROPES)), "ropes are in the way")
+		for i in range(1, 61):
+			var pose := there.place_of(i, 0.3)
+			is_true(Stage.has_room(Point.new(pose.x, pose.z)), "number %d has room on %s" % [i, size])
+
+func _stage(count: int, size := &"small") -> Stage: return Stage.new(count, Camps.EVERYONES_CAMP.merged({ island = String(size), seed = 3 }, true), {})
+
+# Plays a stage without a session, and tells what the game would hear of it
+func _hear(there: Stage, seconds: float) -> Array[Dictionary]:
+	var told: Array[Dictionary] = []
+	there.heard.connect(func(event: Dictionary, _arrived: float) -> void: told.append(event))
+	for i in roundi(seconds * Protocol.SEND_RATE): there._tick()
+	return told
+
+func doing() -> void:
+	Here.move_to(&"small", 3)
+	var dances := func(what: StringName) -> Array:
+		var there := _stage(12)
+		there.doing = what
+		return there._welcome().players.slice(1).map(func(one: Dictionary) -> Dictionary: return one.dance)
+	var same: Array = dances.call(&"dance along")
+	is_true(same.all(func(dance: Dictionary) -> bool: return dance == same[0]), "all dance the same at the same time")
+	var own: Array = dances.call(&"dance")
+	is_equal(range(own.size()).filter(func(i: int) -> bool: return own.find(own[i]) == i).size(), 12, "or each their own dance")
+	var swimmers := _stage(12)
+	swimmers.doing = &"swim"
+	is_true(swimmers._welcome().players.slice(1).all(func(one: Dictionary) -> bool: return one.floatie), "all who swim have a ring")
+	var writers := _stage(12)
+	writers._welcome()
+	writers.is_writing = true
+	var writing := {}
+	var said := 0
+	for event in _hear(writers, 12.0):
+		if event.type == "typing" and event.on: writing[event.id] = true
+		elif event.type == "typing": is_true(writing.erase(event.id), "nobody is done who hasn't begun")
+		elif event.type == "chat":
+			said += 1
+			is_true(not writing.has(event.id), "who said it isn't writing any more")
+	is_true(said >= 24, "everyone writes over and over: %d" % said)
+	is_true(writing.size() > 0, "and some still write")
+	var changing := _stage(12)
+	var there := {}
+	for one: Dictionary in changing._welcome().players: there[one.id] = one.look
+	changing.is_turning_over = true
+	var kinds := {}
+	for event in _hear(changing, 6.0):
+		kinds[event.type] = true
+		match event.type:
+			"left": is_true(there.erase(event.id), "only those leave who are there")
+			"joined":
+				is_true(not there.has(event.player.id), "someone new comes")
+				there[event.player.id] = event.player.look
+			"look": is_true(there.has(event.id), "only those change who are there")
+	is_equal([there.size(), kinds.has("left"), kinds.has("look")], [13, true, true], "as many as before")

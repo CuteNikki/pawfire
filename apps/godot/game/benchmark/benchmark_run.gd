@@ -4,6 +4,8 @@ extends RefCounted
 # it's stopped. Whoever starts it puts the game back to how it was afterwards.
 
 signal progressed
+# See `is_covered`
+signal covered
 
 # How long each quality settles and is looked at, in seconds
 const QUALITY := { settles = 1.5, lasts = 3.0 }
@@ -36,6 +38,11 @@ var computer := Computer.new()
 var name := "Getting ready"
 var step := 0
 var steps := 1
+# Whether nobody should see what goes on: from the end of a scene until the next one is as it stays
+var is_covered := true:
+	set(on):
+		is_covered = on
+		covered.emit()
 # See BenchmarkReport
 var report := {}
 # Why it ends before the end, or ""
@@ -86,6 +93,7 @@ func _play_all(chosen: Dictionary) -> void:
 	steps = scenes.size() + (2 if only else Settings.QUALITIES.size() + OTHER_STEPS)
 	if not _begin("Getting ready"): return
 	await actor.arrive(0)
+	actor.woods = actor.find_woods()
 	if not _begin("The game standing still"): return
 	await _look_at_nothing()
 	for scene in scenes:
@@ -132,6 +140,8 @@ func _go(scene: BenchmarkScene, from: float, seconds: float) -> void:
 func _settle(scene: BenchmarkScene, from: float) -> void:
 	for i in roundi(scene.settles / LOOKS): if not why: await _go(scene, from, LOOKS)
 	while not actor.is_all_there() and ServerClock.here() - from < ARRIVES * 1000 and not why: await _go(scene, from, LOOKS)
+	is_covered = false
+	await _go(scene, from, LOOKS)
 
 # How long frames take that have nothing in them, which is up to the screen
 func _look_at_nothing() -> void:
@@ -157,6 +167,7 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 	var trace := probe.trace
 	trace.is_told = true
 	probe.record()
+	actor.start_over()
 	actor.set_sky(scene.sky)
 	@warning_ignore("redundant_await")
 	await scene.begin.call(actor)
@@ -170,6 +181,7 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 	var played := FrameSums.of(probe.read(), report.refresh)
 	var seen := trace.points.slice(points).map(func(point: Dictionary) -> Dictionary: return point.computer)
 	var busy := Computer.average(seen).merged(Computer.between(before, Computer.work()), true)
+	is_covered = true
 	trace.is_aside = true
 	var flat := await probe.flat() if not why else {}
 	var arithmetic := Machine.time_arithmetic()
@@ -185,6 +197,7 @@ func _play_once(scene: BenchmarkScene) -> Dictionary:
 func _try_qualities(chosen: Dictionary) -> void:
 	var scene := BenchmarkScenes.for_quality()
 	if not _begin(scene.name): return
+	actor.start_over()
 	actor.set_sky(scene.sky)
 	await scene.begin.call(actor)
 	await _settle(scene, ServerClock.here())
@@ -201,6 +214,7 @@ func _try_qualities(chosen: Dictionary) -> void:
 # Leaves out one thing after the other, a few times, as devices get slower while they get hot
 func _find_costs() -> void:
 	var scene := BenchmarkScenes.for_costs()
+	actor.start_over()
 	actor.set_sky(scene.sky)
 	await scene.begin.call(actor)
 	var from := ServerClock.here()
