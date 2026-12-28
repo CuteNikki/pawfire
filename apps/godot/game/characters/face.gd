@@ -19,6 +19,7 @@ const NOSES: Dictionary[String, Vector2] = {
 const DARK_CHEEKS: Array[String] = ["bunny", "bear", "dog", "mouse", "deer", "axolotl"]
 ## Those in one curve, which goes along further down than the line from the nose.
 const LOW_MOUTHS: Array[String] = ["smile", "underbite"]
+const SHOWS_TONGUE: Array[String] = ["tongue", "blep"]
 const NOWHERE := Vector4(FaceCells.NONE, 1, 0, 0)
 
 static var _furs: Texture2DArray
@@ -85,6 +86,8 @@ static func _screen(color: Color) -> Vector3: return Vector3(color.r, color.g, c
 
 
 func wear(eyes: StringName, mouth: StringName) -> void:
+	# Whoever shows a tongue anyway has to look different with it out
+	if mouth == &"blep" and eyes == &"open" and _look.mouth in SHOWS_TONGUE: eyes = &"happy"
 	if eyes != _eyes:
 		_eyes = eyes
 		_place_eye(eyes, true)

@@ -56,6 +56,31 @@ func mouths() -> void:
 				var one := picture.get_region(Rect2i(Vector2i(cell % columns, cell / columns) * size, size))
 				var used := one.get_used_rect()
 				is_true(used.has_area() and Rect2i(Vector2i.ZERO, size).grow(-1).encloses(used), "%s isn't within its cell: %s" % [what, used])
+				if species == "cat": is_drawn(one, what, 2 if kind == "pout" and shape == "smile" else 1)
+				# The line down from a nose ends there, so it has to come up to it
+				if kind not in ["smile", "underbite"]:
+					var end := floori((0.5 - (-18.4 - FaceCells.MOUTH_AT.y) / FaceCells.MOUTH_SPAN.y) * size.y)
+					is_true(range(end + 1).any(func(y: int) -> bool: return one.get_pixel(size.x / 2, y).a > 0.5), "%s hangs below its nose" % what)
+
+# A line goes around all that's colored, and it's all in one piece, or as many as there are
+func is_drawn(one: Image, what: String, pieces: int) -> void:
+	var size := one.get_size()
+	var solid: Dictionary[Vector2i, bool] = {}
+	for y in size.y: for x in size.x: if one.get_pixel(x, y).a > 0.5: solid[Vector2i(x, y)] = true
+	var open := 0
+	for spot in solid:
+		if one.get_pixelv(spot).b > 0.5: continue
+		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: if spot + way not in solid: open += 1
+	is_equal(open, 0, "%s has a gap in its line" % what)
+	var found := 0
+	while solid:
+		found += 1
+		var next: Array[Vector2i] = [solid.keys()[0]]
+		solid.erase(next[0])
+		while next:
+			var spot: Vector2i = next.pop_back()
+			for y in range(-1, 2): for x in range(-1, 2): if solid.erase(spot + Vector2i(x, y)): next.append(spot + Vector2i(x, y))
+	is_equal(found, pieces, "pieces of %s" % what)
 
 func wearing(what: Dictionary) -> Dictionary:
 	return { species = "cat", clothes = "none", hat = "none", glasses = "none", neck = "none" }.merged(what, true)

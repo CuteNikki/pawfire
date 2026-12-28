@@ -1,13 +1,18 @@
 extends SceneTree
-# Draws all eyes, mouths, cheeks and markings of all animals: godot --headless --path . --script tools/bakery/faces.gd
+# Draws all eyes, mouths, cheeks and markings of all animals:
+# bun tools/bakery/mouths.ts && godot --headless --path . --script tools/bakery/faces.gd
 # made/characters/faces.res has a cell for each feature, and furs.res one picture below the other of how far each spot of a head is from its markings.
 # The numbers of `red`, `green` and `blue` there are times how much of a spot is covered.
 
 const Art := preload("res://tools/bakery/face_art.gd")
 const Drawing := preload("res://tools/bakery/sketch.gd")
 const OUT := "res://made/characters/"
+const MOUTHS := "res://raw/characters/mouths.json"
 # How many times finer the fur is drawn than it's kept
 const FINER := 5
+
+# What every mouth is drawn from
+var mouths: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MOUTHS))
 
 func cell(at: Vector2, span: Vector2, size := FaceCells.CELL) -> Drawing:
 	var pixels := size.x / span.x
@@ -17,7 +22,7 @@ func cell(at: Vector2, span: Vector2, size := FaceCells.CELL) -> Drawing:
 
 func mouth(shape: String, kind: String) -> Drawing:
 	var art := cell(FaceCells.MOUTH_AT, FaceCells.MOUTH_SPAN, FaceCells.CELL / FaceCells.SMALL)
-	Art.mouth(art, shape, kind)
+	Art.mouth(art, mouths[kind][shape])
 	return art
 
 # Puts all of these into the picture, in rows, from cell number `first` on

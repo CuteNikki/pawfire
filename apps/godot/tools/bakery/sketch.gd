@@ -65,6 +65,8 @@ func quad(bx: float, by: float, x: float, y: float) -> void: _path.append("Q%.3f
 func curve(ax: float, ay: float, bx: float, by: float, x: float, y: float) -> void:
 	_path.append("C%.3f %.3f %.3f %.3f %.3f %.3f" % [ax, ay, bx, by, x, y])
 func close() -> void: _path.append("Z")
+## A whole path that's written down already.
+func take(path: String) -> void: _path = PackedStringArray([path])
 
 
 ## Half of an ellipse, from its right to its left end, over the top or below.
